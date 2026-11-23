@@ -17,10 +17,12 @@ Open the local URL that Vite prints and click **Play** to capture the mouse.
 
 | Where | Controls |
 | --- | --- |
-| On foot | WASD walk, Shift run, Space jump, mouse look. Walk up to a vehicle and press **E**. |
-| Driving | W gas, S brake then reverse, A/D steer, Space handbrake (slide around corners!). |
-| Flying | Point the mouse where you want to go: the airplane banks and climbs to follow the circle. W/S set the throttle. Raise the mouse on the runway to take off. A/D and ↑/↓ override roll and pitch. Space brakes the wheels. |
+| On foot | WASD walk, Shift run, Space jump, mouse look. Walk up to a vehicle and press **E**. Walk up to a slow car in traffic and press **E** to take it! |
+| Driving | W gas, S brake then reverse, A/D steer, Space handbrake (slide around corners!). **E** gets out at any speed: you tuck and roll, or ragdoll if you're going fast, and it hurts. |
+| Flying | Point the mouse where you want to go: the airplane banks to follow the circle. Up and down work like a yoke: pull the mouse back (down) to climb. W/S set the throttle. On the runway, pull back to take off. A/D and ↓/↑ override roll and pitch. Space brakes the wheels. After a crash, E climbs out. |
 | Anywhere | **V** switches first and third person, **R** resets, and **Esc** pauses. The pause menu can jump you downtown, to the Old Railroad Grade, or to the airfield. |
+
+Your health bar is under your vehicle's name. Bailing out at speed, getting hit by a car, and crashing all hurt. Health slowly comes back while you rest. At zero you're knocked out and wake up downtown. Most drivers stop if you step in front of them, some swerve around you, and a few reckless ones might just run you over!
 
 The Trail pickup waits at the bottom of the **Old Railroad Grade**. Drive up through the start gate and race the three checkpoints to the finish. There's a muddy stretch on the way. The Cessna 172 and the A-37B jet are parked at **Richardson Bay Airfield**, a made-up island airstrip in the bay. Taxi onto the runway, take off, explore, and land back on the runway.
 

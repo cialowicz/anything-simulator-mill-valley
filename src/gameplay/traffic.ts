@@ -20,6 +20,16 @@ interface Step {
   forward: boolean;
 }
 
+/** How a driver reacts to the player in the road: stop, swerve around, or floor it. */
+export type Temper = 'cautious' | 'bold' | 'reckless';
+
+interface Blocker {
+  x: number;
+  z: number;
+  radius: number;
+  kind: 'walker' | 'vehicle' | 'person';
+}
+
 export interface NpcCar {
   id: number;
   edge: Edge;
@@ -46,6 +56,11 @@ export interface NpcCar {
   turning: boolean;
   turn: { p0: Point; c: Point; p2: Point; length: number; progress: number; lane: number; start: number } | null;
   travelled: number;
+  temper: Temper;
+  /** Sideways offset from the lane line while swerving, positive to the right. */
+  avoid: number;
+  /** Seconds a reckless driver behaves after hitting the player. */
+  calm: number;
 }
 
 export interface Person {
@@ -75,6 +90,8 @@ export interface Person {
   calm: number;
   waiting: number;
 }
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 const carKinds = new Set([Kind.Motorway, Kind.Primary, Kind.Secondary, Kind.Tertiary, Kind.Residential, Kind.Link]);
 const walkKinds = new Set([Kind.Primary, Kind.Secondary, Kind.Tertiary, Kind.Residential, Kind.Service, Kind.Track, Kind.Path, Kind.Footway]);
@@ -185,7 +202,8 @@ export class Traffic implements Npcs {
     return null;
   }
 
-  addCar(edge: Edge, forward: boolean, s: number): NpcCar {
+  addCar(edge: Edge, forward: boolean, s: number, temper?: Temper): NpcCar {
+    const roll = this.rand();
     const style = npcStyles[Math.floor(this.rand() * npcStyles.length)];
     const spec = specs[style];
     const lanes = laneCount(edge);
@@ -214,6 +232,9 @@ export class Traffic implements Npcs {
       turning: false,
       turn: null,
       travelled: 0,
+      temper: temper ?? (roll < 0.6 ? 'cautious' : roll < 0.9 ? 'bold' : 'reckless'),
+      avoid: 0,
+      calm: 0,
     };
     this.place(car);
     this.cars.push(car);
@@ -319,7 +340,7 @@ export class Traffic implements Npcs {
         dz = -Math.cos(car.yaw);
       }
     } else {
-      const p = this.pointAt(car.edge, car.forward, car.s, car.lane);
+      const p = this.pointAt(car.edge, car.forward, car.s, car.lane + car.avoid);
       ({ x, z, dx, dz } = p);
     }
     car.x = x;
@@ -362,6 +383,42 @@ export class Traffic implements Npcs {
   // ---------------------------------------------------------------------------------------
   // Simulation
 
+  /** The driver's door, on the left side, a little ahead of the middle. */
+  driverDoor(car: NpcCar) {
+    const fx = -Math.sin(car.yaw),
+      fz = -Math.cos(car.yaw);
+    // Left of travel (fx, fz) is (fz, -fx).
+    const out = car.width / 2 + 0.6,
+      ahead = car.length * 0.08;
+    return { x: car.x + fz * out + fx * ahead, z: car.z - fx * out + fz * ahead };
+  }
+
+  carAt(x: number, z: number, reach: number) {
+    let best: { id: number; name: string; distance: number } | undefined;
+    for (const car of this.cars) {
+      if (car.speed > 3 || Math.abs(car.x - x) > 8 || Math.abs(car.z - z) > 8) continue;
+      const door = this.driverDoor(car);
+      const distance = Math.hypot(door.x - x, door.z - z);
+      if (distance <= reach && (!best || distance < best.distance)) best = { id: car.id, name: specs[car.style].name, distance };
+    }
+    return best;
+  }
+
+  /** Removes a car from traffic for the player and puts its driver on the sidewalk. */
+  takeCar(id: number) {
+    const index = this.cars.findIndex((c) => c.id === id);
+    if (index < 0) return undefined;
+    const car = this.cars[index];
+    this.cars.splice(index, 1);
+    this.boxes = this.boxes.filter((b) => b.car !== car);
+    const driver = this.addPerson(car.edge, car.forward, car.s);
+    // Out the driver's door, then off toward the left-hand sidewalk.
+    driver.side = car.lane + car.avoid - (car.width / 2 + 0.7);
+    if (car.edge.kind <= Kind.Service) driver.baseSide = -Math.abs(driver.baseSide);
+    this.placePerson(driver);
+    return { style: car.style, paint: car.paint, x: car.x, z: car.z, yaw: car.yaw, speed: car.speed };
+  }
+
   obstacles(x: number, z: number, radius: number) {
     return this.boxes.filter((b) => Math.hypot(b.car.x - x, b.car.z - z) < radius + b.car.length);
   }
@@ -383,13 +440,19 @@ export class Traffic implements Npcs {
           this.placePerson(p);
         }
       }
-    // Things NPC cars stop for: the player's vehicles and the walker.
-    const blockers: { x: number; z: number; radius: number }[] = [];
-    for (const e of sim.vehicles) for (const c of e.physics.footprint()) blockers.push(c);
-    if (sim.mode === 'foot') blockers.push({ x: sim.walker.x, z: sim.walker.z, radius: 0.4 });
-    for (const p of this.people) blockers.push({ x: p.x, z: p.z, radius: 0.35 });
+    // Replace cars the player has taken, one per step.
+    if (this.cars.length < this.options.cars) {
+      const spot = this.pick(this.carEdges, player, ...this.respawn.cars, true);
+      if (spot) this.addCar(spot.edge, spot.forward, spot.s);
+    }
+    // Things NPC cars stop for (or swerve around): the player's vehicles, the walker and people.
+    const blockers: Blocker[] = [];
+    for (const e of sim.vehicles) for (const c of e.physics.footprint()) blockers.push({ ...c, kind: 'vehicle' });
+    if (sim.mode === 'foot') blockers.push({ x: sim.walker.x, z: sim.walker.z, radius: 0.4, kind: 'walker' });
+    for (const p of this.people) blockers.push({ x: p.x, z: p.z, radius: 0.35, kind: 'person' });
     this.rebuildHash();
-    for (const car of this.cars) this.drive(car, dt, blockers);
+    const walkerDown = sim.helpless;
+    for (const car of this.cars) this.drive(car, dt, blockers, walkerDown);
     // Kinematic boxes for collisions with the player's vehicle.
     this.boxes = this.cars.map((car) => {
       const fx = -Math.sin(car.yaw),
@@ -431,6 +494,8 @@ export class Traffic implements Npcs {
       next: null,
       turning: false,
       turn: null,
+      avoid: 0,
+      calm: 0,
     });
     this.place(car);
   }
@@ -457,7 +522,8 @@ export class Traffic implements Npcs {
     return out;
   }
 
-  private drive(car: NpcCar, dt: number, blockers: { x: number; z: number; radius: number }[]) {
+  private drive(car: NpcCar, dt: number, blockers: Blocker[], walkerDown: boolean) {
+    if (car.calm > 0) car.calm -= dt;
     if (car.stunned > 0) {
       car.stunned -= dt;
       car.speed = 0;
@@ -507,7 +573,39 @@ export class Traffic implements Npcs {
         if (ofx * fx + ofz * fz < -0.7) continue;
         consider(other.x, other.z, other.length / 2, other);
       }
-    for (const b of blockers) consider(b.x, b.z, b.radius, null);
+    let swerve = 0;
+    let charging = false;
+    for (const b of blockers) {
+      const rx = b.x - car.x,
+        rz = b.z - car.z;
+      const along = rx * fx + rz * fz;
+      const lateral = -rx * fz + rz * fx;
+      // Reckless drivers floor it at a pedestrian player standing in front of them.
+      if (car.temper === 'reckless' && b.kind === 'walker') {
+        if (walkerDown) car.calm = 10;
+        if (car.calm <= 0 && along > 0 && along < 15 && Math.abs(lateral) < 3) {
+          charging = true;
+          swerve = clamp(lateral, -2, 2);
+          continue;
+        }
+      }
+      // Bold drivers steer around people and parked player vehicles, passing on the left.
+      if (car.temper === 'bold') {
+        const clear = car.width / 2 + b.radius + 1.05;
+        if (along > -car.length / 2 - 1 && along < 25 && lateral > -clear && lateral < clear + 0.5) {
+          const need = clear - lateral;
+          swerve = Math.min(swerve, car.avoid - need);
+          target = Math.min(target, 4);
+          // Too close to get around safely yet: wait.
+          if (along > 0 && along < car.length / 2 + b.radius + 1.5 && Math.abs(lateral) < car.width / 2 + b.radius + 0.2) target = 0;
+          continue;
+        }
+      }
+      consider(b.x, b.z, b.radius, null);
+    }
+    if (charging) target = Math.max(target, 9);
+    // Ease toward the swerve, and back into the lane once clear.
+    car.avoid += clamp(swerve - car.avoid, -1.6 * dt, 1.6 * dt);
     car.blockedBy = target < 0.3 ? blocker : null;
     // Accelerate gently, brake firmly.
     car.speed += Math.max(-8 * dt, Math.min(2.5 * dt, target - car.speed));

@@ -275,3 +275,25 @@ details p {
   text-transform: uppercase;
   font-weight: 700;
 }
+
+#health {
+  margin-top: 0.35rem;
+  width: 150px;
+  height: 7px;
+  border-radius: 4px;
+  background: #ffffff26;
+  overflow: hidden;
+}
+#health span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #8fd162, #c5e78a);
+  transition: width 0.2s ease-out;
+}
+#health.hurt span {
+  background: linear-gradient(90deg, #e0a73a, #f2d36b);
+}
+#health.low span {
+  background: linear-gradient(90deg, #d4483b, #ef7a5e);
+}

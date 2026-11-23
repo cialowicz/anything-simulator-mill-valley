@@ -82,11 +82,21 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   status?.('Building the town…');
   const scenery = new WorldRenderer(app, world, forest, quality, layout.gates);
   scenery.prime(new Vec3(layout.start.x, 0, layout.start.z));
-  const vehicles = game.vehicles.map((e) => new PlayerVehicleActor(app, e));
+  // Player vehicles come and go as cars are taken from traffic.
+  const vehicles = new Map<string, PlayerVehicleActor>();
+  const syncVehicles = () => {
+    for (const e of game.vehicles) if (!vehicles.has(e.id)) vehicles.set(e.id, new PlayerVehicleActor(app, e));
+    for (const [id, actor] of vehicles)
+      if (!game.entry(id)) {
+        actor.destroy();
+        vehicles.delete(id);
+      }
+  };
+  syncVehicles();
   const walker = new WalkerActor(app);
   const npcs = traffic ? new NpcRenderer(app, traffic, traffic.air) : undefined;
   const rig = new CameraRig(camera, world);
-  const keys = bindControls(canvas, game);
+  const { keys, stepped } = bindControls(canvas, game);
   const projected = new Vec3();
   const hud = createHud(game, world, (x, y, z) => {
     const cam = camera.camera!;
@@ -124,12 +134,15 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       accumulator += Math.min(dt, 0.1);
       while (accumulator >= step) {
         game.step(step, keys);
+        stepped();
         accumulator -= step;
       }
     } else accumulator = 0;
     clock += dt;
-    for (const v of vehicles) v.update(dt);
-    walker.update(dt, game.walker, game.mode === 'foot' && (!game.firstPerson || !played));
+    syncVehicles();
+    for (const v of vehicles.values()) v.update(dt);
+    const tumbling = game.walker.tumble !== null || game.walker.getUp < 1;
+    walker.update(dt, game.walker, game.mode === 'foot' && (!game.firstPerson || tumbling || !played));
     rig.update(dt, game, !played);
     const eye = camera.getPosition();
     // See farther from the air, keep the haze close on the ground.

@@ -2,6 +2,10 @@ import { Simulation } from '../gameplay/simulation';
 
 export function bindControls(canvas: HTMLCanvasElement, game: Simulation) {
   const keys = new Set<string>();
+  // A quick tap can go down and up between two simulation steps. Hold released keys
+  // until a step has seen them, so taps (like a jump) are never lost.
+  const seen = new Set<string>();
+  const released = new Set<string>();
   const button = document.querySelector<HTMLButtonElement>('#play')!;
   const menu = document.getElementById('menu')!;
   const hud = document.getElementById('hud')!;
@@ -9,6 +13,7 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation) {
   const sync = () => {
     const playing = document.pointerLockElement === canvas;
     keys.clear();
+    released.clear();
     if (playing) {
       game.resume();
       started = true;
@@ -52,13 +57,26 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation) {
     if (game.paused) return;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
     keys.add(e.code);
+    released.delete(e.code);
+    seen.delete(e.code);
     if (e.repeat) return;
     if (e.code === 'KeyE') game.interact();
     if (e.code === 'KeyV') game.toggleView();
     if (e.code === 'KeyR') game.reset();
     if (e.code === 'Escape') release();
   });
-  window.addEventListener('keyup', (e) => keys.delete(e.code));
+  window.addEventListener('keyup', (e) => {
+    if (seen.has(e.code)) keys.delete(e.code);
+    else released.add(e.code);
+  });
   window.addEventListener('mousemove', (e) => game.look(e.movementX, e.movementY));
-  return keys;
+  return {
+    keys,
+    /** Call after each simulation step. */
+    stepped() {
+      for (const k of keys) seen.add(k);
+      for (const k of released) keys.delete(k);
+      released.clear();
+    },
+  };
 }

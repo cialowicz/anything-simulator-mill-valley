@@ -53,6 +53,25 @@ export class CameraRig {
     const pitch = sim.lookPitch;
     if (!c) {
       const eye = new Vec3(w.x, w.y + 1.55, w.z);
+      const tumbling = w.tumble !== null || w.getUp < 1;
+      if (tumbling) {
+        // Follow the tumble from behind its direction of travel, in third person.
+        const center = w.tumble ? w.tumble.center : new V3(w.x, w.y + 0.6, w.z);
+        const focus = new Vec3(center.x, center.y + 0.3, center.z);
+        const yaw = (w.tumble?.heading ?? w.yaw) + sim.lookYaw;
+        const range = 5.5,
+          e = 0.35 - pitch * 0.65;
+        const desired = new Vec3(
+          focus.x + Math.sin(yaw) * range * Math.cos(e),
+          focus.y + range * Math.sin(e),
+          focus.z + Math.cos(yaw) * range * Math.cos(e),
+        );
+        const point = this.clear(focus, desired);
+        this.smoothed = this.smoothed ? this.smoothed.lerp(this.smoothed, point, Math.min(1, dt * 6)) : point;
+        cam.setPosition(this.smoothed);
+        cam.lookAt(focus);
+        return;
+      }
       if (sim.firstPerson) {
         cam.setPosition(eye);
         cam.lookAt(
@@ -60,6 +79,7 @@ export class CameraRig {
         );
         return;
       }
+      this.smoothed = null;
       const focus = new Vec3(w.x, w.y + 1.45, w.z);
       const e = 0.25 - pitch * 0.65,
         range = 4.4;

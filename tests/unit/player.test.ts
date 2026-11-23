@@ -1,0 +1,243 @@
+import { describe, expect, it } from 'vitest';
+import { V3 } from '../../src/physics/math';
+import { buildEdge, Kind } from '../../src/world/map';
+import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
+import { aimSpeed, type Simulation } from '../../src/gameplay/simulation';
+import { specs } from '../../src/gameplay/vehicles';
+import { dt, hold, testGame } from './helpers';
+
+function inMaluch(game: Simulation, speed: number) {
+  game.resume();
+  game.interact();
+  expect(game.mode).toBe('maluch');
+  const body = game.car!.body;
+  body.wake();
+  body.velocity = body.forward.scale(speed);
+}
+
+describe('health', () => {
+  it('takes damage once per grace period and regenerates after resting', () => {
+    const game = testGame();
+    game.resume();
+    game.hurt(30);
+    expect(game.health).toBe(70);
+    game.hurt(30);
+    expect(game.health).toBe(70);
+    hold(game, [], 2);
+    game.hurt(10);
+    expect(game.health).toBe(60);
+    hold(game, [], 4.5);
+    expect(game.health).toBe(60);
+    hold(game, [], 2);
+    expect(game.health).toBeGreaterThan(60);
+    expect(game.health).toBeLessThan(64);
+    hold(game, [], 60);
+    expect(game.health).toBe(100);
+  });
+
+  it('knocks you out at zero and wakes you on the starting sidewalk', () => {
+    const game = testGame();
+    inMaluch(game, 0);
+    hold(game, ['KeyW'], 2);
+    game.hurt(200);
+    expect(game.health).toBe(0);
+    expect(game.knockedOut).toBeGreaterThan(0);
+    expect(game.notice).toMatch(/knocked out/i);
+    hold(game, [], 3.2);
+    expect(game.knockedOut).toBe(0);
+    expect(game.mode).toBe('foot');
+    expect(game.health).toBe(100);
+    expect(Math.hypot(game.walker.x - 5, game.walker.z)).toBeLessThan(1.5);
+  });
+
+  it('hurts the driver who crashes a car into a wall hard', () => {
+    const game = testGame({ boxes: [[-10, -40, 20, -35, 6]] });
+    inMaluch(game, 20);
+    hold(game, [], 2);
+    expect(game.health).toBeLessThan(100);
+    expect(game.health).toBeGreaterThan(0);
+  });
+});
+
+describe('getting out at speed', () => {
+  it('steps out at walking pace without a scratch', () => {
+    const game = testGame();
+    inMaluch(game, 2);
+    game.interact();
+    expect(game.mode).toBe('foot');
+    expect(game.walker.tumble).toBeNull();
+    expect(game.health).toBe(100);
+  });
+
+  it('tucks and rolls at 8 m/s, then gets up and walks again while the car coasts on', () => {
+    const game = testGame();
+    inMaluch(game, 8);
+    game.interact();
+    expect(game.mode).toBe('foot');
+    expect(game.walker.tumble?.mode).toBe('tuck');
+    expect(game.health).toBeCloseTo(100 - 0.45 * 16, 0);
+    // Out the driver's (left) door.
+    expect(game.walker.x).toBeLessThan(game.entry('maluch')!.physics.body.position.x);
+    hold(game, [], 0.5);
+    expect(game.entry('maluch')!.physics.speed).toBeGreaterThan(5);
+    let lowest = Infinity;
+    for (let t = 0; t < 8 && game.walker.tumble; t += dt) {
+      game.step(dt, new Set(['KeyW']));
+      if (game.walker.tumble) lowest = Math.min(lowest, game.walker.tumble.center.y);
+    }
+    expect(lowest).toBeGreaterThan(0.1);
+    expect(game.walker.tumble).toBeNull();
+    hold(game, [], 1.2);
+    const z = game.walker.z;
+    hold(game, ['KeyW'], 1);
+    expect(Math.abs(game.walker.z - z) + Math.abs(game.walker.x)).toBeGreaterThan(0);
+    expect(game.walker.speed).toBeGreaterThan(3);
+  });
+
+  it('ragdolls at 20 m/s and the damage knocks you out', () => {
+    const game = testGame();
+    inMaluch(game, 20);
+    game.interact();
+    expect(game.walker.tumble?.mode).toBe('flop');
+    expect(game.health).toBe(0);
+    expect(game.knockedOut).toBeGreaterThan(0);
+  });
+
+  it('tumbles off walls instead of through them', () => {
+    const game = testGame({ boxes: [[-3, -14, 3, -12, 4]] });
+    game.resume();
+    Object.assign(game.walker, { x: 0, z: 0 });
+    game.tumble(new V3(0, 2, -15));
+    let closest = Infinity;
+    for (let t = 0; t < 8 && game.walker.tumble; t += dt) {
+      game.step(dt, new Set());
+      closest = Math.min(closest, game.walker.z);
+    }
+    expect(closest).toBeGreaterThan(-12 + 0.2);
+    expect(game.walker.tumble).toBeNull();
+  });
+
+  it('still asks you to land and stop before leaving an airplane', () => {
+    const game = testGame();
+    game.resume();
+    game.mode = 'plane';
+    game.plane!.body.velocity = new V3(0, 0, -3);
+    game.interact();
+    expect(game.mode).toBe('plane');
+    expect(game.notice).toMatch(/stop/i);
+  });
+});
+
+describe('crashed aircraft', () => {
+  it('hurts the pilot, lets you climb out, and resets when you climb back in', () => {
+    const game = testGame();
+    game.resume();
+    Object.assign(game.walker, game.entryPoint('plane', -1));
+    game.interact();
+    game.plane!.crash('Crashed into the ground');
+    game.step(dt, new Set());
+    expect(game.health).toBe(70);
+    game.interact();
+    expect(game.mode).toBe('foot');
+    hold(game, [], 0.5);
+    Object.assign(game.walker, game.entryPoint('plane', 1));
+    expect(game.nearby()).toBe('plane');
+    game.interact();
+    expect(game.mode).toBe('plane');
+    game.reset();
+    expect(game.plane!.crashed).toBe(false);
+  });
+});
+
+describe('yoke-style flying', () => {
+  it('pulling the mouse back raises the aim, gently', () => {
+    const game = testGame();
+    game.resume();
+    Object.assign(game.walker, game.entryPoint('plane', -1));
+    game.interact();
+    const pitch = game.aimPitch,
+      yaw = game.aimYaw;
+    game.look(0, 100);
+    expect(game.aimPitch).toBeCloseTo(pitch + 100 * aimSpeed);
+    game.look(0, -200);
+    expect(game.aimPitch).toBeCloseTo(pitch - 100 * aimSpeed);
+    game.look(100, 0);
+    expect(game.aimYaw).toBeCloseTo(yaw - 100 * aimSpeed);
+    expect(aimSpeed).toBeCloseTo(0.0016);
+    game.step(dt, new Set(['ArrowDown']));
+    expect(game.plane!.controls.pitch).toBe(1);
+    game.step(dt, new Set(['ArrowUp']));
+    expect(game.plane!.controls.pitch).toBe(-1);
+  });
+});
+
+describe('carjacking', () => {
+  const street = (): RoadNetwork => {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -600 },
+    ];
+    return { nodes, edges: [buildEdge(0, 0, 1, nodes, Kind.Residential, 7)] };
+  };
+
+  function withTraffic(cars = 0) {
+    const game = testGame({}, [{ id: 'maluch', model: 'maluch', x: 200, z: 0, yaw: 0 }]);
+    game.resume();
+    const traffic = new Traffic(street(), game.world, { cars, people: 0, seed: 4 });
+    game.npcs = traffic;
+    Object.assign(game.walker, { x: 30, z: 0 });
+    return { game, traffic };
+  }
+
+  it('takes a stopped car, keeps its look and motion, and sends the driver off on foot', () => {
+    const { game, traffic } = withTraffic();
+    const car = traffic.addCar(traffic.network.edges[0], true, 100, 'cautious');
+    car.stunned = 1e9;
+    game.step(dt, new Set());
+    const door = traffic.driverDoor(car);
+    Object.assign(game.walker, { x: door.x, z: door.z });
+    const target = game.nearby();
+    expect(target).toBe('npc:' + car.id);
+    expect(game.targetName(target!)).toBe(specs[car.style].name);
+    game.interact();
+    const taken = game.current!;
+    expect(taken.spec.kind === 'car' && taken.spec.style).toBe(car.style);
+    expect(taken.paint).toBe(car.paint);
+    expect(taken.taken).toBe(true);
+    expect(Math.hypot(game.active.x - car.x, game.active.z - car.z)).toBeLessThan(0.3);
+    expect(traffic.cars).not.toContain(car);
+    expect(traffic.people.some((p) => Math.hypot(p.x - car.x, p.z - car.z) < 6)).toBe(true);
+    expect(game.notice).toMatch(/my car/i);
+  });
+
+  it('refills traffic and keeps at most six taken cars', () => {
+    const { game, traffic } = withTraffic(3);
+    traffic.spawnAll(game.walker, 0, 700);
+    for (let k = 0; k < 7; k++) {
+      const car = traffic.addCar(traffic.network.edges[0], true, 60 + k * 40, 'cautious');
+      car.stunned = 1e9;
+      game.step(dt, new Set());
+      const door = traffic.driverDoor(car);
+      Object.assign(game.walker, { x: door.x, z: door.z });
+      game.interact();
+      expect(game.mode).toMatch(/^taken-/);
+      game.current!.physics.body.velocity = new V3();
+      hold(game, [], 0.1);
+      game.interact();
+      expect(game.mode).toBe('foot');
+    }
+    expect(game.vehicles.filter((v) => v.taken)).toHaveLength(6);
+    hold(game, [], 0.5);
+    expect(traffic.cars.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('cannot take a car driving past at speed', () => {
+    const { game, traffic } = withTraffic();
+    const car = traffic.addCar(traffic.network.edges[0], true, 100, 'bold');
+    car.speed = 8;
+    game.step(dt, new Set());
+    const door = traffic.driverDoor(car);
+    Object.assign(game.walker, { x: door.x, z: door.z });
+    expect(game.nearby()).toBeUndefined();
+  });
+});

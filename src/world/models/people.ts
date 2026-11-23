@@ -1,5 +1,5 @@
-// Chunky, toy-like townsfolk. Each limb hangs from its own pivot so the renderer can swing
-// arms and legs while walking.
+// Chunky, toy-like townsfolk with knees and elbows. Each segment hangs from its own joint
+// so the renderer can animate walking, running, jumping and tumbling.
 import { MeshData, shade, type Vec3 } from '../lowpoly';
 import type { PersonLook, PersonModel } from './types';
 
@@ -87,29 +87,40 @@ export function personModel(look: PersonLook): PersonModel {
     head.box(0, cy - ry * 0.05, rz * 0.55, rx * 1.9, ry * 0.6, rz * 0.5, hair);
   }
 
-  // Arms: sleeve to the elbow, bare forearm, chunky hand.
-  const arm = new MeshData();
+  // Arms: a sleeved upper arm, and a bare forearm with a chunky hand from the elbow.
   const armL = H * (child ? 0.37 : 0.4);
   const armR = 0.05 * s * (1 + look.build * 0.2);
-  arm.cylinder([0, 0.045, 0], [0, -armL * 0.5, 0], armR * 1.12, armR, 6, look.shirt);
-  arm.cylinder([0, -armL * 0.48, 0], [0, -armL * 0.88, 0], armR * 0.85, armR * 0.75, 6, look.skin);
-  arm.box(0, -armL * 0.93, 0, armR * 1.4, armR * 2.2, armR * 1.7, look.skin);
+  const upperArmL = armL * 0.48;
+  const upperArm = new MeshData();
+  upperArm.cylinder([0, 0.045, 0], [0, -upperArmL - 0.02, 0], armR * 1.12, armR, 6, look.shirt);
+  const forearm = new MeshData();
+  forearm.cylinder([0, 0.02, 0], [0, -armL * 0.4, 0], armR * 0.85, armR * 0.75, 6, look.skin);
+  forearm.box(0, -armL * 0.45, 0, armR * 1.4, armR * 2.2, armR * 1.7, look.skin);
 
-  // Legs: tapered trousers and a shoe whose sole sits exactly on the ground.
-  const leg = new MeshData();
+  // Legs: a trouser thigh, then a shin and a shoe whose sole sits exactly on the ground.
   const shoeH = 0.08 * s;
   const legW = hipHalf * 1.05 + 0.03 * s;
-  leg.box(0, (0.03 - (hipY - shoeH)) / 2, 0, legW, hipY - shoeH + 0.03, legW * 1.05, look.pants);
-  leg.box(0, -hipY + shoeH / 2, -0.035 * s, legW * 1.02, shoeH, legW * 1.6, look.shoes, [0.95, 0.85]);
+  const thighL = (hipY - shoeH) * 0.5;
+  const shinL = hipY - thighL;
+  const thigh = new MeshData();
+  thigh.box(0, (0.03 - thighL - 0.02) / 2, 0, legW, thighL + 0.05, legW * 1.05, look.pants);
+  const shin = new MeshData();
+  shin.box(0, (0.02 - (shinL - shoeH)) / 2, 0, legW * 0.92, shinL - shoeH + 0.02, legW * 0.98, look.pants);
+  shin.box(0, -shinL + shoeH / 2, -0.035 * s, legW * 1.02, shoeH, legW * 1.6, look.shoes, [0.95, 0.85]);
 
   const armX = shoulderHalf + armR * 0.9;
+  const shoulder = shoulderY - 0.05 * s - hipY;
   const parts: PersonModel['parts'] = {
-    torso: { mesh: torso, pivot: [0, hipY, 0] },
-    head: { mesh: head, pivot: [0, shoulderY, 0] },
-    leftArm: { mesh: arm, pivot: [-armX, shoulderY - 0.05 * s, 0] as Vec3 },
-    rightArm: { mesh: arm, pivot: [armX, shoulderY - 0.05 * s, 0] as Vec3 },
-    leftLeg: { mesh: leg, pivot: [-hipHalf - 0.005, hipY, 0] as Vec3 },
-    rightLeg: { mesh: leg, pivot: [hipHalf + 0.005, hipY, 0] as Vec3 },
+    torso: { mesh: torso, pivot: [0, hipY, 0], parent: null },
+    head: { mesh: head, pivot: [0, shoulderY - hipY, 0], parent: 'torso' },
+    leftUpperArm: { mesh: upperArm, pivot: [-armX, shoulder, 0], parent: 'torso' },
+    rightUpperArm: { mesh: upperArm, pivot: [armX, shoulder, 0], parent: 'torso' },
+    leftForearm: { mesh: forearm, pivot: [0, -upperArmL, 0], parent: 'leftUpperArm' },
+    rightForearm: { mesh: forearm, pivot: [0, -upperArmL, 0], parent: 'rightUpperArm' },
+    leftThigh: { mesh: thigh, pivot: [-hipHalf - 0.005, hipY, 0], parent: null },
+    rightThigh: { mesh: thigh, pivot: [hipHalf + 0.005, hipY, 0], parent: null },
+    leftShin: { mesh: shin, pivot: [0, -thighL, 0], parent: 'leftThigh' },
+    rightShin: { mesh: shin, pivot: [0, -thighL, 0], parent: 'rightThigh' },
   };
   return { parts, height: H };
 }

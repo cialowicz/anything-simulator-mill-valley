@@ -23,9 +23,10 @@
             <summary>Controls</summary>
             <p>
               <b>On foot:</b> WASD walk, Shift run, Space jump, E enter a vehicle.<br />
-              <b>Driving:</b> W gas, S brake and reverse, A/D steer, Space handbrake.<br />
-              <b>Flying:</b> point with the mouse where you want to go. W/S throttle, Space wheel brakes;
-              A/D and ↑/↓ override roll and pitch.<br />
+              <b>Driving:</b> W gas, S brake and reverse, A/D steer, Space handbrake. E jumps out, even
+              at speed (ouch!). Walk up to a slow car in traffic and press E to take it.<br />
+              <b>Flying:</b> point with the mouse where you want to go; pull the mouse back to climb, like
+              a yoke. W/S throttle, Space wheel brakes; A/D and ↓/↑ override roll and pitch.<br />
               V switches view, R resets, Esc pauses.
             </p>
             <a href="%BASE_URL%ASSET_CREDITS.md" target="_blank" rel="noreferrer">Map data and credits</a>
@@ -36,7 +37,10 @@
       </section>
       <canvas id="overlay" aria-hidden="true"></canvas>
       <aside id="hud" hidden aria-label="Driving instruments">
-        <div class="instrument mode"><small id="view"></small><strong id="mode"></strong></div>
+        <div class="instrument mode">
+          <small id="view"></small><strong id="mode"></strong>
+          <div id="health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span></span></div>
+        </div>
         <div class="instrument mission">
           <small id="activity"></small><strong id="objective"></strong><span id="record"></span>
         </div>

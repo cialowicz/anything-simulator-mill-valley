@@ -1,0 +1,73 @@
+# Health, bailing out, and carjacking
+
+**Status** — Approved and implemented
+
+Your character can get hurt now. Jump out of a speeding car and you tuck and roll, or flop down the road like a rag doll. The faster you were going, the more it hurts. Health creeps back while you rest. Walk up to any slow or stopped car in traffic and take it. Most drivers stop when you step in front of them, some steer around you, and once in a while somebody floors it.
+
+## Health
+
+- You have 100 health, shown as a bar under the vehicle name. A red flash shows each hit.
+- Health regenerates at 1.5 per second once you have gone 5 seconds without getting hurt.
+- What hurts, with speeds in m/s:
+
+| Cause | Damage |
+| --- | --- |
+| Bailing out of a car faster than 4 m/s | 0.45 × (speed − 4)² |
+| Getting hit by a car faster than 3 m/s | 0.45 × speed² |
+| Crashing a car into a wall or vehicle faster than 8 m/s | 5 × (impact − 8) |
+| Crashing an airplane | 30 |
+| Landing from a fall faster than 9 m/s, or slamming into a wall while tumbling faster than 6 m/s | 6 × (speed − limit) |
+
+- After a hit you can't be hurt again for 1.5 s, so one crash counts once.
+- At 0 health you are **knocked out**. Any vehicle you were in stays where it is. After 3 s you wake up on the starting sidewalk with full health.
+
+## Getting out at speed
+
+- In a car, **E** works at any speed. You leave by the driver's door, or by the other door if that side is blocked. You carry the car's velocity plus a small push away from it.
+- Below 4 m/s you simply step out. From 4 to 11 m/s you **tuck and roll**: you curl into a ball and roll along the ground. Above 11 m/s you **ragdoll**: you tumble end over end with your limbs flailing.
+- Being hit by a car also knocks you into a ragdoll tumble.
+- A tumble has real motion. You fall under gravity, bounce off the ground, slide with friction, and get pushed off walls and trees. Once you have settled for about a second, you get back up over one second, facing your direction of travel. You can't walk while tumbling, and the camera follows in third person.
+- Nobody is driving the abandoned car. It coasts and slows gently, and rolls downhill if it's on a slope.
+- Airplanes still need to be stopped on the ground before you get out. A crashed airplane always lets you climb out of the wreck. To reset it, climb back in and press **R**.
+
+## Carjacking
+
+- On foot, come within 3 m of the driver's door of an NPC car going 3 m/s or slower. The prompt shows **E · Take the Sedan**, or whatever the car is.
+- Pressing **E** puts you in the driver's seat at the car's current speed and in its own color. The driver jumps out, shouts "Hey, that's my car!", and walks off along the sidewalk. Traffic soon replaces the car somewhere else.
+- A taken car becomes one of your vehicles. It stays where you leave it, you can get in and out like any other, and **R** returns it to where you took it. Up to six taken cars stick around. Taking a seventh clears out the oldest one you aren't driving.
+
+## How drivers react to you
+
+Every NPC driver has a temperament, picked when the car appears:
+
+| Temperament | Share | When you or your parked vehicle block the lane |
+| --- | --- | --- |
+| Cautious | 60% | Stops and waits, keeping at least 5 m back. |
+| Bold | 30% | Slows to 4 m/s, swerves around you with at least 1 m to spare, then returns to the lane. Bold drivers also swerve around pedestrians, but never around other NPC cars. |
+| Reckless | 10% | If you're on foot within 15 m ahead, they speed up and drive into you. After hitting you, they drive on as if they were cautious. |
+
+## More lifelike movement
+
+People have knees and elbows now. Arms and legs are each split into two segments that bend at the joint.
+
+- **Walking and running:** the stride lengthens and quickens with speed. The knee bends on the swing forward. Arms swing opposite the legs, with elbows bent more when running. The body bobs twice per stride, and you lean forward when running, with a little hip twist. Walking backwards plays the stride in reverse.
+- **Standing:** a gentle breathing sway with relaxed arms.
+- **Jumping:** knees tucked and arms raised in the air, then a short squat on landing. A long fall flails the arms.
+- **Swimming:** arm strokes and kicking legs.
+- **Tumbling:** a tight ball for a tuck and roll, or loose flailing limbs for a ragdoll. Getting up blends from lying down to standing.
+- Pedestrians use the same walk cycle.
+
+## Acceptance checks
+
+These checks are unit tests in `tests/unit/player.test.ts`, `tests/unit/animation.test.ts`, and `tests/unit/traffic.test.ts`, except where marked.
+
+| Check | Pass condition |
+| --- | --- |
+| Damage and recovery | Damage follows the table, respects the 1.5 s grace period, and regenerates only after 5 s. At 0 health the player wakes on the start sidewalk with 100 health after 3 s. |
+| Bail out | Leaving a car at 2 m/s steps out unharmed. At 8 m/s you tuck and roll with 7 damage. At 20 m/s you ragdoll with 115 damage, which knocks you out. The car keeps coasting. Each tumble comes to rest and you get up with control restored. |
+| Tumble physics | A tumbling body stays above the ground, can't pass through a wall, and slows to a stop on flat ground. |
+| Crashed aircraft | After an airplane crash, **E** leaves the wreck on foot. Climbing back in and pressing **R** resets it. |
+| Carjacking | Next to a stopped NPC car, the prompt names it. **E** turns it into a playable car with the same style, paint, position, and speed. The NPC car leaves the traffic list, a pedestrian appears beside it, and traffic refills. A seventh taken car removes the oldest. |
+| Driver temperaments | With the player in the lane, a cautious car stops at least 5 m back. A bold car passes with at least 1 m of clearance and keeps going. A reckless car hits the player, who tumbles and takes damage. |
+| Animation | Legs swing in opposite phase. Knees only bend backward and elbows only forward. Running swings wider and leans farther than walking. An airborne pose tucks the knees. Standing still stays near neutral. Tumble poses differ by mode. |
+| In the browser (e2e) | Bail out of the Maluch at speed: the health bar drops, then recovers. Then walk up to an NPC car stopped for you and take it. |

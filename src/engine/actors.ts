@@ -7,6 +7,7 @@ import { specs, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
 import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
 import { carModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
+import { Animator, joints, type Pose } from '../gameplay/animation';
 import { meshEntity, toMesh } from './meshes';
 
 const meshes = new Map<string, Mesh>();
@@ -65,8 +66,9 @@ export class PlayerVehicleActor {
     readonly entry: VehicleEntry,
   ) {
     const spec = entry.spec;
-    const model = vehicleModelFor(entry.model, () => (spec.kind === 'car' ? carModel(spec) : planeModel(spec)));
-    this.rig = new VehicleRig(app, entry.model, model);
+    const key = entry.paint === undefined ? entry.model : `${entry.model}-${entry.paint.toString(16)}`;
+    const model = vehicleModelFor(key, () => (spec.kind === 'car' ? carModel(spec, entry.paint) : planeModel(spec)));
+    this.rig = new VehicleRig(app, key, model);
   }
 
   update(dt: number) {
@@ -95,38 +97,60 @@ export class PlayerVehicleActor {
   get entity() {
     return this.rig.root;
   }
+
+  destroy() {
+    this.rig.root.destroy();
+  }
 }
 
-/** A person built from limb entities that swing while walking. */
+/** A jointed person whose pose comes from an Animator. */
 export class PersonActor {
   readonly root: Entity;
+  /** Carries the hip bob so the whole body moves together. */
+  private readonly body: Entity;
   private parts = new Map<PersonPart, Entity>();
+  readonly animator = new Animator();
+  readonly hipHeight: number;
 
-  constructor(app: AppBase, key: string, model: PersonModel) {
+  constructor(
+    app: AppBase,
+    key: string,
+    model: PersonModel,
+  ) {
     this.root = new Entity('Person');
-    for (const [name, part] of Object.entries(model.parts) as [PersonPart, PersonModel['parts'][PersonPart]][]) {
+    this.body = new Entity('Body');
+    this.root.addChild(this.body);
+    this.hipHeight = model.parts.torso.pivot[1];
+    const names = Object.keys(model.parts) as PersonPart[];
+    for (const name of names) {
+      const part = model.parts[name];
       const entity = meshEntity(app.graphicsDevice, name, cached(app, `${key}:${name}`, () => part.mesh));
       entity.setLocalPosition(...part.pivot);
-      this.root.addChild(entity);
       this.parts.set(name, entity);
+    }
+    for (const name of names) {
+      const parent = model.parts[name].parent;
+      (parent ? this.parts.get(parent)! : this.body).addChild(this.parts.get(name)!);
     }
     app.root.addChild(this.root);
   }
 
-  pose(x: number, y: number, z: number, yaw: number, phase: number, speed: number, swimming = false) {
+  apply(pose: Pose) {
+    this.body.setLocalPosition(0, pose.bob, 0);
+    for (const joint of joints) this.parts.get(joint)?.setLocalEulerAngles(...pose.joints[joint]);
+  }
+
+  /** Stands the person at their feet facing `yaw`. */
+  stand(x: number, y: number, z: number, yaw: number) {
     this.root.setPosition(x, y, z);
     this.root.setEulerAngles(0, (yaw * 180) / Math.PI, 0);
-    const swing = Math.min(1, speed / 1.4) * 32;
-    const s = Math.sin(phase) * swing;
-    if (swimming) {
-      this.parts.get('leftArm')?.setLocalEulerAngles(-150 + Math.sin(phase) * 60, 0, 0);
-      this.parts.get('rightArm')?.setLocalEulerAngles(-150 - Math.sin(phase) * 60, 0, 0);
-    } else {
-      this.parts.get('leftArm')?.setLocalEulerAngles(-s * 0.8, 0, 0);
-      this.parts.get('rightArm')?.setLocalEulerAngles(s * 0.8, 0, 0);
-    }
-    this.parts.get('leftLeg')?.setLocalEulerAngles(s, 0, 0);
-    this.parts.get('rightLeg')?.setLocalEulerAngles(-s, 0, 0);
+  }
+
+  /** Places a tumbling body by its center and orientation. */
+  tumble(center: Vec3, orientation: Quat) {
+    const offset = orientation.transformVector(new Vec3(0, this.hipHeight, 0));
+    this.root.setPosition(center.x - offset.x, center.y - offset.y, center.z - offset.z);
+    this.root.setRotation(orientation);
   }
 
   set visible(v: boolean) {
@@ -146,17 +170,45 @@ export const heroLook: PersonLook = {
   hairStyle: 'cap',
 };
 
+const toQuat = (q: { x: number; y: number; z: number; w: number }) => new Quat(q.x, q.y, q.z, q.w);
+
 export class WalkerActor {
   readonly person: PersonActor;
-  private phase = 0;
   constructor(app: AppBase) {
     this.person = new PersonActor(app, 'hero', personModel(heroLook));
   }
   update(dt: number, w: Walker, visible: boolean) {
     this.person.visible = visible;
+    const t = w.tumble;
+    const pose = this.person.animator.update(dt, {
+      forward: w.forward,
+      side: w.side,
+      airborne: w.airborne,
+      vy: w.vy,
+      swimming: w.swimming,
+      height: heroLook.height,
+      tumble: t ? { mode: t.mode, energy: Math.min(1, t.velocity.length() / 8 + t.spin.length() / 12), seed: t.seed } : undefined,
+      getUp: w.getUp < 1 ? w.getUp : undefined,
+    });
     if (!visible) return;
-    this.phase += dt * w.speed * 2.4;
-    this.person.pose(w.x, w.y, w.z, w.yaw, this.phase, w.speed, w.swimming);
+    this.person.apply(pose);
+    if (t) {
+      this.person.tumble(new Vec3(t.center.x, t.center.y, t.center.z), toQuat(t.orientation));
+      return;
+    }
+    if (w.getUp < 1 && w.lying) {
+      // Rise from where the tumble left the body to standing, facing the way we were going.
+      const k = w.getUp * w.getUp * (3 - 2 * w.getUp);
+      const upright = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0);
+      const q = new Quat().slerp(toQuat(w.lying), upright, k);
+      const lyingCenter = new Vec3(w.x, w.y + 0.35, w.z);
+      const offset = q.transformVector(new Vec3(0, this.person.hipHeight, 0));
+      const lyingRoot = lyingCenter.clone().sub(offset);
+      this.person.root.setPosition(lyingRoot.lerp(lyingRoot, new Vec3(w.x, w.y, w.z), k));
+      this.person.root.setRotation(q);
+      return;
+    }
+    this.person.stand(w.x, w.y, w.z, w.yaw);
   }
 }
 
@@ -234,7 +286,19 @@ export class NpcRenderer {
         this.people.set(p.id, actor);
       }
       actor.visible = !far;
-      if (!far) actor.pose(p.x, p.y, p.z, p.yaw, p.phase, p.speed);
+      if (far) continue;
+      const looks = p.child ? this.looks.child : this.looks.adult;
+      actor.apply(
+        actor.animator.update(dt, {
+          forward: p.speed,
+          side: 0,
+          airborne: p.hop > 0,
+          vy: 1,
+          swimming: false,
+          height: looks[p.look % looks.length].height,
+        }),
+      );
+      actor.stand(p.x, p.y, p.z, p.yaw);
     }
     if (this.air)
       this.air.planes.forEach((p, i) => {

@@ -1,23 +1,46 @@
-// Game rules: walking, entering and leaving vehicles, driving and flying controls, the time
-// trial, landings, resets and pause. Physics lives in src/physics; this file decides what the
-// player's keys and mouse do and keeps score.
+// Game rules: walking, entering and leaving vehicles (at any speed in a car), carjacking,
+// driving and flying controls, health, tumbles, the time trial, landings, resets and pause.
+// Physics lives in src/physics; this file decides what the player's keys and mouse do and
+// keeps score.
 import { Car } from '../physics/car';
-import { V3, clamp, degrees } from '../physics/math';
+import { Quat, V3, clamp, degrees } from '../physics/math';
 import { Plane, mouseAim } from '../physics/plane';
+import { gravity } from '../physics/rigid-body';
 import { Vehicle, type KinematicBox } from '../physics/vehicle';
 import type { PhysicsWorld } from '../physics/world';
 import type { Layout, ParkingSpot } from './fleet';
-import { specs, type ModelId, type VehicleSpec } from './vehicles';
+import { specs, type CarStyle, type ModelId, type VehicleSpec } from './vehicles';
 
 export const radians = degrees;
 export { clamp };
 
 const physicsStep = 1 / 120;
 const lookSpeed = 0.0025;
+/** Mouse-aim sensitivity for flying, radians per pixel. */
+export const aimSpeed = 0.0016;
 const walkSpeed = 4.2;
 const runSpeed = 7.5;
 /** How far beyond the map edge an aircraft may stray before warnings and then a crash. */
 const flightMargin = { warn: 2000, crash: 3000 };
+export const healthRules = { max: 100, regenDelay: 5, regenRate: 1.5, grace: 1.5, knockout: 3 };
+/** Most taken cars kept around at once. */
+const takenLimit = 6;
+
+export interface Tumble {
+  /** Tuck and roll, or a loose ragdoll. */
+  mode: 'tuck' | 'flop';
+  center: V3;
+  velocity: V3;
+  orientation: Quat;
+  /** World angular velocity. */
+  spin: V3;
+  /** Seconds settled on the ground. */
+  rest: number;
+  time: number;
+  seed: number;
+  /** Heading of travel when the tumble began, to face when getting up. */
+  heading: number;
+}
 
 export interface Walker {
   x: number;
@@ -28,7 +51,16 @@ export interface Walker {
   vy: number;
   /** Horizontal speed this step, for the walking animation. */
   speed: number;
+  /** Signed speeds along the heading and to the right, for the animation. */
+  forward: number;
+  side: number;
+  airborne: boolean;
   swimming: boolean;
+  tumble: Tumble | null;
+  /** 0–1 progress getting back up after a tumble; 1 when standing. */
+  getUp: number;
+  /** Body orientation when the last tumble ended, to blend from while getting up. */
+  lying: Quat | null;
 }
 
 export interface VehicleEntry {
@@ -39,6 +71,22 @@ export interface VehicleEntry {
   physics: Car | Plane;
   /** Plane only: landed and stopped on the runway after a flight. */
   complete: boolean;
+  /** Paint for cars taken from traffic; parked vehicles use their spec color. */
+  paint?: number;
+  /** Taken from an NPC driver. */
+  taken: boolean;
+  /** The pilot has already been hurt by this crash. */
+  crashHurt?: boolean;
+}
+
+/** What the simulation needs from a car about to be taken. */
+export interface TakenCar {
+  style: CarStyle;
+  paint: number;
+  x: number;
+  z: number;
+  yaw: number;
+  speed: number;
 }
 
 /** NPC systems the simulation steps and collides with. */
@@ -46,6 +94,10 @@ export interface Npcs {
   step(dt: number, sim: Simulation): void;
   /** Obstacles near (x, z) that player vehicles and the walker collide with. */
   obstacles(x: number, z: number, radius: number): (KinematicBox & { onHit?: () => void })[];
+  /** The NPC car whose driver's door is within reach and that is slow enough to take. */
+  carAt?(x: number, z: number, reach: number): { id: number; name: string; distance: number } | undefined;
+  /** Takes an NPC car out of traffic, puts its driver on the sidewalk and returns its pose. */
+  takeCar?(id: number): TakenCar | undefined;
 }
 
 const axis = (keys: ReadonlySet<string>, positive: string, negative: string) =>
@@ -71,19 +123,41 @@ export class Simulation {
   result: number | null = null;
   time = 0;
   npcs?: Npcs;
+  health = healthRules.max;
+  /** Simulation time of the last damage. */
+  lastHurt = -Infinity;
+  /** Seconds left until a knocked-out player wakes up. */
+  knockedOut = 0;
+  private takenCount = 0;
+  private npcNames = new Map<number, string>();
+  private frameImpact = 0;
 
   constructor(
     readonly world: PhysicsWorld,
     readonly layout: Layout,
   ) {
     const { start } = layout;
-    this.walker = { x: start.x, y: world.ground(start.x, start.z, 1e4).y, z: start.z, yaw: start.yaw, vy: 0, speed: 0, swimming: false };
+    this.walker = {
+      x: start.x,
+      y: world.ground(start.x, start.z, 1e4).y,
+      z: start.z,
+      yaw: start.yaw,
+      vy: 0,
+      speed: 0,
+      forward: 0,
+      side: 0,
+      airborne: false,
+      swimming: false,
+      tumble: null,
+      getUp: 1,
+      lying: null,
+    };
     this.vehicles = layout.vehicles.map((spot) => {
       const spec = specs[spot.model];
       const physics = spec.kind === 'car' ? new Car(spec) : new Plane(spec);
       physics.place(world, spot.x, spot.z, spot.yaw);
       this.park(physics);
-      const entry: VehicleEntry = { id: spot.id, model: spot.model, spec, spot, physics, complete: false };
+      const entry: VehicleEntry = { id: spot.id, model: spot.model, spec, spot, physics, complete: false, taken: false };
       this.byId.set(spot.id, entry);
       return entry;
     });
@@ -113,6 +187,10 @@ export class Simulation {
     const p = this.current?.physics;
     return p instanceof Car ? p : undefined;
   }
+  /** True while the player can't act: tumbling, getting up, or knocked out. */
+  get helpless() {
+    return this.walker.tumble !== null || this.walker.getUp < 1 || this.knockedOut > 0;
+  }
   /** Position, heading and speed of whatever the player controls. */
   get active() {
     const c = this.current;
@@ -135,7 +213,7 @@ export class Simulation {
     return this.world.ground(a.x, a.z, a.y + 0.5).surface;
   }
 
-  /** Door or cockpit step on one side of a vehicle (side -1 is the left). */
+  /** Door or cockpit step on one side of a vehicle (side -1 is the left, the driver's side). */
   entryPoint(id: string, side: number) {
     const e = this.byId.get(id)!;
     const half = e.spec.kind === 'car' ? e.spec.width / 2 : 0.9;
@@ -143,14 +221,15 @@ export class Simulation {
     return { x: p.x, z: p.z, y: p.y };
   }
 
+  /** The vehicle the player could get into right now: an id, or `npc:<id>` for traffic. */
   nearby(): string | undefined {
-    if (this.mode !== 'foot') return;
+    if (this.mode !== 'foot' || this.helpless) return;
     const w = this.walker;
     let nearest: string | undefined,
       distance = Infinity;
     for (const e of this.vehicles) {
       const p = e.physics;
-      if (Math.abs(p.speed) > 0.5 || (p instanceof Plane && (p.airborne || p.crashed))) continue;
+      if (Math.abs(p.speed) > 0.5 || (p instanceof Plane && p.airborne)) continue;
       for (const side of [-1, 1]) {
         const door = this.entryPoint(e.id, side);
         if (Math.abs(door.y - w.y) > 2.5) continue;
@@ -161,7 +240,18 @@ export class Simulation {
         }
       }
     }
+    const npc = this.npcs?.carAt?.(w.x, w.z, 3);
+    if (npc && npc.distance < distance) {
+      this.npcNames.set(npc.id, npc.name);
+      nearest = 'npc:' + npc.id;
+    }
     return nearest;
+  }
+
+  /** Display name for a `nearby()` target. */
+  targetName(target: string) {
+    if (target.startsWith('npc:')) return this.npcNames.get(Number(target.slice(4))) ?? 'car';
+    return this.byId.get(target)?.spec.name ?? '';
   }
 
   // ---------------------------------------------------------------------------------------
@@ -191,11 +281,12 @@ export class Simulation {
   look(dx: number, dy: number) {
     if (this.paused) return;
     if (this.flying) {
-      this.aimYaw -= dx * lookSpeed;
-      this.aimPitch = clamp(this.aimPitch - dy * lookSpeed, -1.45, 1.45);
+      // Like a yoke: pull back (move the mouse down) to raise the nose.
+      this.aimYaw -= dx * aimSpeed;
+      this.aimPitch = clamp(this.aimPitch + dy * aimSpeed, -1.45, 1.45);
       return;
     }
-    if (this.mode === 'foot') this.walker.yaw -= dx * lookSpeed;
+    if (this.mode === 'foot' && !this.walker.tumble) this.walker.yaw -= dx * lookSpeed;
     else this.lookYaw -= dx * lookSpeed;
     this.lookPitch = clamp(this.lookPitch - dy * lookSpeed, -1.05, 1.05);
   }
@@ -207,8 +298,10 @@ export class Simulation {
   interact() {
     if (this.paused) return;
     if (this.mode === 'foot') {
+      if (this.helpless) return;
       const target = this.nearby();
       if (!target) return;
+      if (target.startsWith('npc:')) return this.takeCar(Number(target.slice(4)));
       const e = this.byId.get(target)!;
       this.mode = target;
       e.physics.driven = true;
@@ -216,51 +309,106 @@ export class Simulation {
     } else {
       const e = this.current!;
       const p = e.physics;
-      if (p instanceof Plane && p.crashed) return this.message('Press R to reset');
-      if (p instanceof Plane && p.airborne) return this.message('Land before exiting');
-      if (Math.abs(p.speed) > 0.5) return this.message('Stop before exiting');
-      const exit = [-1, 1]
-        .map((side) => this.entryPoint(e.id, side))
-        .find((door) => this.standable(door.x, door.z, door.y, e.id));
+      if (p instanceof Plane && !p.crashed) {
+        if (p.airborne) return this.message('Land before exiting');
+        if (Math.abs(p.speed) > 0.5) return this.message('Stop before exiting');
+      }
+      const doors = [-1, 1].map((side) => ({ side, ...this.entryPoint(e.id, side) }));
+      let exit = doors.find((door) => this.standable(door.x, door.z, door.y, e.id));
+      // You can always scramble out of a wreck, even into the bay.
+      if (!exit && p instanceof Plane && p.crashed) exit = doors[0];
       if (!exit) return this.message('Find room to exit');
+      const b = p.body;
+      const doorWorld = new V3(exit.x, b.position.y, exit.z);
+      const velocity = b.pointVelocity(doorWorld);
+      const moving = Math.hypot(velocity.x, velocity.z);
       Object.assign(this.walker, {
         x: exit.x,
         z: exit.z,
         y: this.world.ground(exit.x, exit.z, exit.y + 1).y,
-        yaw: p.body.yaw,
+        yaw: b.yaw,
         vy: 0,
+        lying: null,
+        getUp: 1,
       });
-      this.park(p);
+      if (p instanceof Car && moving > 0.5) {
+        // Nobody at the wheel: the car coasts on.
+        p.driven = false;
+        p.controls = { throttle: 0, brake: 0.02, steer: 0, handbrake: false };
+      } else this.park(p);
       this.mode = 'foot';
+      this.center();
+      if (moving > 4) {
+        const out = b.right.scale(exit.side * 1.5);
+        this.tumble(velocity.add(out).add(new V3(0, 1.5, 0)));
+        this.hurt(0.45 * (moving - 4) ** 2);
+      }
+      return;
     }
     this.notice = '';
     this.center();
   }
 
+  /** Takes an NPC car out of traffic and puts the player at the wheel. */
+  private takeCar(id: number) {
+    const pose = this.npcs?.takeCar?.(id);
+    if (!pose) return;
+    const spec = specs[pose.style];
+    const physics = new Car(spec);
+    physics.place(this.world, pose.x, pose.z, pose.yaw);
+    physics.body.wake();
+    physics.body.velocity = physics.body.forward.scale(pose.speed);
+    physics.driven = true;
+    const entry: VehicleEntry = {
+      id: 'taken-' + ++this.takenCount,
+      model: pose.style,
+      spec,
+      spot: { id: '', model: pose.style, x: pose.x, z: pose.z, yaw: pose.yaw },
+      physics,
+      complete: false,
+      paint: pose.paint,
+      taken: true,
+    };
+    entry.spot.id = entry.id;
+    // Keep only a handful of taken cars around: clear out the oldest.
+    const taken = this.vehicles.filter((v) => v.taken);
+    if (taken.length >= takenLimit) this.removeVehicle(taken[0]);
+    this.vehicles.push(entry);
+    this.byId.set(entry.id, entry);
+    this.mode = entry.id;
+    this.center();
+    this.message("Hey, that's my car!");
+  }
+
+  private removeVehicle(e: VehicleEntry) {
+    const i = this.vehicles.indexOf(e);
+    if (i >= 0) this.vehicles.splice(i, 1);
+    this.byId.delete(e.id);
+  }
+
   /** Fast travel on foot to a named place. */
   travel(place: { x: number; z: number; yaw: number }) {
     if (this.mode !== 'foot') return this.message('Park and step out first');
-    Object.assign(this.walker, { x: place.x, z: place.z, yaw: place.yaw, vy: 0, y: this.world.ground(place.x, place.z, 1e4).y });
+    if (this.knockedOut > 0) return;
+    Object.assign(this.walker, {
+      x: place.x,
+      z: place.z,
+      yaw: place.yaw,
+      vy: 0,
+      y: this.world.ground(place.x, place.z, 1e4).y,
+      tumble: null,
+      getUp: 1,
+      lying: null,
+    });
     this.center();
   }
 
   reset() {
-    if (this.paused) return;
+    if (this.paused || this.knockedOut > 0) return;
     const e = this.current;
     if (!e) {
-      const s = this.layout.start;
-      for (let r = 0; r <= 12; r++)
-        for (const [dx, dz] of r ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : [[0, 0]]) {
-          const x = s.x + r * dx,
-            z = s.z + r * dz;
-          const y = this.world.ground(x, z, 1e4).y;
-          if (!this.standable(x, z, y, '')) continue;
-          Object.assign(this.walker, { x, z, y, yaw: s.yaw, vy: 0 });
-          this.notice = '';
-          this.center();
-          return;
-        }
-      return this.message('Starting sidewalk occupied');
+      if (!this.resetWalker()) this.message('Starting sidewalk occupied');
+      return;
     }
     if (this.spotOccupied(e)) return this.message('Parking spot occupied');
     const p = e.physics;
@@ -268,6 +416,7 @@ export class Simulation {
     p.place(this.world, e.spot.x, e.spot.z, e.spot.yaw);
     p.body.wake();
     e.complete = false;
+    e.crashHurt = false;
     this.notice = '';
     this.center();
     if (e.id === this.layout.raceVehicle) {
@@ -275,6 +424,23 @@ export class Simulation {
       this.elapsed = 0;
       this.result = null;
     }
+  }
+
+  /** Puts the walker back on the starting sidewalk, or nearby if a car is in the way. */
+  private resetWalker() {
+    const s = this.layout.start;
+    for (let r = 0; r <= 12; r++)
+      for (const [dx, dz] of r ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : [[0, 0]]) {
+        const x = s.x + r * dx,
+          z = s.z + r * dz;
+        const y = this.world.ground(x, z, 1e4).y;
+        if (!this.standable(x, z, y, '')) continue;
+        Object.assign(this.walker, { x, z, y, yaw: s.yaw, vy: 0, tumble: null, getUp: 1, lying: null });
+        this.notice = '';
+        this.center();
+        return true;
+      }
+    return false;
   }
 
   gate(index: number) {
@@ -292,6 +458,72 @@ export class Simulation {
   }
 
   // ---------------------------------------------------------------------------------------
+  // Health
+
+  /** Applies damage, unless the player was hurt moments ago. */
+  hurt(amount: number) {
+    if (amount <= 0 || this.knockedOut > 0) return;
+    if (this.time - this.lastHurt < healthRules.grace) return;
+    this.lastHurt = this.time;
+    this.health = Math.max(0, this.health - amount);
+    if (this.health > 0) {
+      if (amount >= 15) this.message('Ouch!', 1.2);
+      return;
+    }
+    this.knockedOut = healthRules.knockout;
+    this.message('Knocked out!', healthRules.knockout);
+    const e = this.current;
+    if (e) {
+      // Slump out beside the vehicle; it stays where it is.
+      const door = this.entryPoint(e.id, -1);
+      const p = e.physics;
+      if (p instanceof Car) {
+        p.driven = false;
+        p.controls = { throttle: 0, brake: 0.3, steer: 0, handbrake: false };
+      } else this.park(p);
+      Object.assign(this.walker, { x: door.x, z: door.z, y: this.world.ground(door.x, door.z, door.y + 1).y, vy: 0 });
+      this.mode = 'foot';
+      this.tumble(new V3(0, 0, 0), 'flop');
+    }
+  }
+
+  private wakeUp() {
+    this.knockedOut = 0;
+    this.health = healthRules.max;
+    this.lastHurt = this.time;
+    this.mode = 'foot';
+    this.resetWalker();
+    this.message('You wake up downtown, good as new.', 2.5);
+  }
+
+  /** Throws the walker into a tumble with the given velocity. */
+  tumble(velocity: V3, mode?: 'tuck' | 'flop') {
+    const w = this.walker;
+    const horizontal = Math.hypot(velocity.x, velocity.z);
+    const kind = mode ?? (horizontal > 11 ? 'flop' : 'tuck');
+    const radius = kind === 'tuck' ? 0.42 : 0.3;
+    const heading = horizontal > 0.5 ? Math.atan2(-velocity.x, -velocity.z) : w.yaw;
+    const seed = (this.time * 1000) % 97;
+    const spin =
+      kind === 'tuck'
+        ? new V3(0, 1, 0).cross(new V3(velocity.x, 0, velocity.z)).scale(1 / radius)
+        : new V3(Math.sin(seed), Math.cos(seed * 1.7), Math.sin(seed * 2.3)).normalize().scale(2 + horizontal * 0.6);
+    w.tumble = {
+      mode: kind,
+      center: new V3(w.x, Math.max(w.y, this.world.ground(w.x, w.z, w.y + 1).y) + 0.9, w.z),
+      velocity,
+      orientation: Quat.fromYawPitchRoll(heading),
+      spin,
+      rest: 0,
+      time: 0,
+      seed,
+      heading,
+    };
+    w.getUp = 1;
+    w.swimming = false;
+  }
+
+  // ---------------------------------------------------------------------------------------
   // Simulation step
 
   step(dt: number, keys: ReadonlySet<string>) {
@@ -302,17 +534,25 @@ export class Simulation {
       if (this.noticeTime <= 0) this.notice = '';
     }
     if (this.nextGate) this.elapsed += dt;
+    if (this.knockedOut > 0) {
+      this.knockedOut -= dt;
+      if (this.knockedOut <= 0) this.wakeUp();
+    } else if (this.time - this.lastHurt > healthRules.regenDelay)
+      this.health = Math.min(healthRules.max, this.health + healthRules.regenRate * dt);
     const c = this.current;
     const before = c ? this.active : undefined;
     if (c) this.control(c, dt, keys);
+    this.frameImpact = 0;
     for (let t = 0; t < dt - 1e-9; t += physicsStep) {
       const h = Math.min(physicsStep, dt - t);
       for (const e of this.vehicles) e.physics.step(h, this.world);
+      if (c?.physics instanceof Car) this.frameImpact = Math.max(this.frameImpact, c.physics.impact);
       this.collideVehicles();
     }
-    if (c) {
+    if (c && this.mode === c.id) {
       this.keepInBounds(c);
       this.updateFlight(c);
+      if (c.physics instanceof Car && this.frameImpact > 8) this.hurt(5 * (this.frameImpact - 8));
       if (c.id === this.layout.raceVehicle && before) this.checkGates(before, this.active);
     } else this.walk(dt, keys);
     this.npcs?.step(dt, this);
@@ -339,7 +579,8 @@ export class Simulation {
     const throttle = clamp(p.controls.throttle + axis(keys, 'KeyW', 'KeyS') * 0.5 * dt, 0, 1);
     const aim = mouseAim(p, this.aim);
     const side = axis(keys, 'KeyD', 'KeyA');
-    const nose = axis(keys, 'ArrowUp', 'ArrowDown');
+    // Yoke convention: ↓ pulls the nose up, ↑ pushes it down.
+    const nose = axis(keys, 'ArrowDown', 'ArrowUp');
     if (side) {
       if (p.onGround) aim.steer = side;
       else aim.roll = side;
@@ -357,6 +598,7 @@ export class Simulation {
 
   private collideVehicles() {
     const list = this.vehicles;
+    const c = this.current;
     for (let i = 0; i < list.length; i++) {
       const a = list[i].physics;
       for (let j = i + 1; j < list.length; j++) {
@@ -364,14 +606,17 @@ export class Simulation {
         if (a.body.sleeping && b.body.sleeping) continue;
         if (a.body.position.sub(b.body.position).length() > 14) continue;
         const [mover, other] = a.body.sleeping ? [b, a] : [a, b];
-        Vehicle.collide(mover, other);
+        const impact = Vehicle.collide(mover, other);
+        if (c && (c.physics === a || c.physics === b)) this.frameImpact = Math.max(this.frameImpact, impact);
       }
     }
-    const c = this.current;
     if (c && this.npcs) {
       const b = c.physics.body;
-      for (const box of this.npcs.obstacles(b.position.x, b.position.z, 12))
-        if (Vehicle.collide(c.physics, box) > 0.5) box.onHit?.();
+      for (const box of this.npcs.obstacles(b.position.x, b.position.z, 12)) {
+        const impact = Vehicle.collide(c.physics, box);
+        if (impact > 0.5) box.onHit?.();
+        this.frameImpact = Math.max(this.frameImpact, impact);
+      }
     }
   }
 
@@ -397,6 +642,11 @@ export class Simulation {
   private updateFlight(e: VehicleEntry) {
     const p = e.physics;
     if (!(p instanceof Plane)) return;
+    if (p.crashed && !e.crashHurt) {
+      e.crashHurt = true;
+      this.hurt(30);
+      return;
+    }
     if (p.airborne) e.complete = false;
     const a = this.active;
     if (p.landed && !p.airborne && this.layout.onRunway(a.x, a.z) && Math.abs(p.speed) <= 0.5) e.complete = true;
@@ -412,7 +662,7 @@ export class Simulation {
   }
 
   // ---------------------------------------------------------------------------------------
-  // Walking
+  // Walking and tumbling
 
   /** True if a person can stand at (x, z) without overlapping buildings or vehicles. */
   private standable(x: number, z: number, y: number, ignore: string) {
@@ -424,8 +674,28 @@ export class Simulation {
     );
   }
 
+  /** Vehicles around the walker as moving circles, for pushing out and getting hit. */
+  private movingCircles(x: number, z: number) {
+    const out: { x: number; z: number; radius: number; y0: number; y1: number; velocity: V3 }[] = [];
+    for (const e of this.vehicles) {
+      const b = e.physics.body;
+      if (Math.hypot(b.position.x - x, b.position.z - z) > 16) continue;
+      for (const c of e.physics.footprint()) out.push({ ...c, velocity: b.pointVelocity(new V3(c.x, b.position.y, c.z)) });
+    }
+    if (this.npcs) for (const o of this.npcs.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
+    return out;
+  }
+
   private walk(dt: number, keys: ReadonlySet<string>) {
     const w = this.walker;
+    if (w.tumble) return this.stepTumble(dt);
+    if (w.getUp < 1) {
+      w.getUp = Math.min(1, w.getUp + dt);
+      w.speed = w.forward = w.side = 0;
+      if (w.getUp >= 1) w.lying = null;
+      return;
+    }
+    if (this.knockedOut > 0) return;
     const forward = axis(keys, 'KeyW', 'KeyS'),
       right = axis(keys, 'KeyD', 'KeyA');
     const length = Math.max(1, Math.hypot(forward, right));
@@ -434,25 +704,32 @@ export class Simulation {
       c = Math.cos(w.yaw);
     let x = w.x + (right * c - forward * s) * pace * dt;
     let z = w.z + (-right * s - forward * c) * pace * dt;
-    // Push out of buildings, trees, vehicles and NPCs, sliding along them.
+    // Push out of buildings, trees, vehicles and NPCs, sliding along them. A vehicle that
+    // runs into you knocks you flying.
     for (let pass = 0; pass < 3; pass++) {
       const hit = this.world.solid(x, z, 0.35, w.y + 0.3, w.y + 1.7);
       if (hit) {
         x += hit.nx * hit.depth;
         z += hit.nz * hit.depth;
       }
-      const circles = this.vehicles.flatMap((e) => e.physics.footprint());
-      if (this.npcs) for (const o of this.npcs.obstacles(x, z, 3)) circles.push(...o.circles);
-      for (const k of circles) {
+      for (const k of this.movingCircles(x, z)) {
         if (k.y1 < w.y + 0.2 || k.y0 > w.y + 1.7) continue;
         const dx = x - k.x,
           dz = z - k.z;
         const d = Math.hypot(dx, dz),
           overlap = k.radius + 0.35 - d;
-        if (overlap > 0 && d > 1e-6) {
-          x += (dx / d) * overlap;
-          z += (dz / d) * overlap;
+        if (overlap <= 0 || d < 1e-6) continue;
+        const toward = (k.velocity.x * dx + k.velocity.z * dz) / d;
+        const speed = Math.hypot(k.velocity.x, k.velocity.z);
+        if (speed > 3 && toward > 1.5 && this.time - this.lastHurt >= healthRules.grace) {
+          w.x = x;
+          w.z = z;
+          this.tumble(new V3(k.velocity.x * 1.1 + (dx / d) * 2, 3 + speed * 0.15, k.velocity.z * 1.1 + (dz / d) * 2), speed > 9 ? 'flop' : undefined);
+          this.hurt(0.45 * speed * speed);
+          return;
         }
+        x += (dx / d) * overlap;
+        z += (dz / d) * overlap;
       }
     }
     const { minX, maxX, minZ, maxZ } = this.layout.bounds;
@@ -464,7 +741,11 @@ export class Simulation {
       x = w.x;
       z = w.z;
     }
-    w.speed = Math.hypot(x - w.x, z - w.z) / dt;
+    const mx = (x - w.x) / dt,
+      mz = (z - w.z) / dt;
+    w.speed = Math.hypot(mx, mz);
+    w.forward = -mx * s - mz * c;
+    w.side = mx * c - mz * s;
     w.x = x;
     w.z = z;
     const floor = this.world.ground(x, z, w.y + 0.7).y;
@@ -473,13 +754,69 @@ export class Simulation {
     w.swimming = floor < water;
     if (keys.has('Space') && w.vy === 0 && w.y <= support + 0.05 && !w.swimming) w.vy = 4.6;
     if (w.vy !== 0 || w.y > support + 0.45) {
-      w.vy -= 9.81 * dt;
+      w.vy -= gravity * dt;
       w.y += w.vy * dt;
       if (w.y <= support) {
+        if (w.vy < -9) this.hurt(6 * (-w.vy - 9));
         w.y = support;
         w.vy = 0;
       }
     } else w.y = support;
+    w.airborne = w.y > support + 0.05;
+  }
+
+  private stepTumble(dt: number) {
+    const w = this.walker;
+    const t = w.tumble!;
+    t.time += dt;
+    const radius = t.mode === 'tuck' ? 0.42 : 0.3;
+    let v = t.velocity.add(new V3(0, -gravity * dt, 0));
+    let c = t.center.addScaled(v, dt);
+    // Walls and trees push the body back out.
+    const hit = this.world.solid(c.x, c.z, radius, c.y - radius, c.y + radius);
+    if (hit) {
+      const n = new V3(hit.nx, 0, hit.nz);
+      c = c.addScaled(n, hit.depth);
+      const vn = v.dot(n);
+      if (vn < 0) {
+        if (-vn > 6) this.hurt(6 * (-vn - 6));
+        v = v.addScaled(n, -vn * 1.3);
+      }
+    }
+    const ground = this.world.ground(c.x, c.z, c.y + 0.5).y;
+    if (ground < this.world.waterLevel - 1.25 && c.y < this.world.waterLevel) {
+      // Splash: tumbling ends in the water.
+      Object.assign(w, { x: c.x, z: c.z, y: this.world.waterLevel - 1.25, vy: 0, tumble: null, getUp: 1, lying: null, swimming: true });
+      return;
+    }
+    let onGround = false;
+    if (c.y - radius <= ground) {
+      onGround = true;
+      const down = -v.y;
+      c = new V3(c.x, ground + radius, c.z);
+      if (down > 9) this.hurt(6 * (down - 9));
+      v = new V3(v.x, down > 1.5 ? down * 0.25 : 0, v.z);
+      // Ground friction: a tuck rolls on, a ragdoll scrapes to a stop.
+      const h = Math.hypot(v.x, v.z);
+      if (h > 0) {
+        const slowed = Math.max(0, h - (t.mode === 'tuck' ? 0.45 : 0.9) * gravity * dt);
+        v = new V3((v.x * slowed) / h, v.y, (v.z * slowed) / h);
+      }
+      if (t.mode === 'tuck') t.spin = new V3(0, 1, 0).cross(new V3(v.x, 0, v.z)).scale(1 / radius);
+      else t.spin = t.spin.scale(Math.max(0, 1 - 3 * dt));
+    }
+    t.orientation = t.orientation.integrate(t.spin, dt);
+    t.center = c;
+    t.velocity = v;
+    w.x = c.x;
+    w.z = c.z;
+    w.y = c.y - radius;
+    w.speed = Math.hypot(v.x, v.z);
+    w.forward = w.side = 0;
+    t.rest = onGround && v.length() < 0.6 ? t.rest + dt : 0;
+    if (t.rest > 0.9 && this.knockedOut <= 0) {
+      Object.assign(w, { tumble: null, getUp: 0, lying: t.orientation, y: ground, vy: 0, yaw: t.heading });
+    }
   }
 
   private spotOccupied(e: VehicleEntry) {

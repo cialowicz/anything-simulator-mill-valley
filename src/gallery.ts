@@ -159,18 +159,31 @@ async function start() {
     const p = new Entity('person');
     p.setLocalPosition(i * 0.9 - 3.2, 0, 0);
     let tris = 0;
-    for (const [name, part] of Object.entries(person.parts)) {
+    const entities = new Map<string, Entity>();
+    const jointAt = (name: keyof typeof person.parts): number[] => {
+      const part = person.parts[name];
+      const base = part.parent ? jointAt(part.parent) : [0, 0, 0];
+      return base.map((v, k) => v + part.pivot[k]);
+    };
+    for (const name of Object.keys(person.parts) as (keyof typeof person.parts)[]) {
+      const part = person.parts[name];
       const e = meshEntity(device, name, part.mesh);
       e.setLocalPosition(...part.pivot);
-      if (name === 'leftArm') e.setLocalEulerAngles(18, 0, 0);
-      if (name === 'rightLeg') e.setLocalEulerAngles(-12, 0, 0);
-      p.addChild(e);
+      // A mid-stride pose shows off the knees and elbows.
+      const pose: Record<string, number> = { leftUpperArm: 18, leftForearm: 30, rightUpperArm: -12, rightForearm: 15, leftThigh: -15, rightThigh: 22, rightShin: -35 };
+      e.setLocalEulerAngles(pose[name] ?? 0, 0, 0);
+      entities.set(name, e);
       tris += part.mesh.triangleCount;
       const b = part.mesh.bounds();
+      const at = jointAt(name);
       const m = new MeshData();
-      m.positions.push(...b.min.map((v, k) => v + part.pivot[k] + (k === 0 ? i * 0.9 - 3.2 : 0)));
-      m.positions.push(...b.max.map((v, k) => v + part.pivot[k] + (k === 0 ? i * 0.9 - 3.2 : 0)));
+      m.positions.push(...b.min.map((v, k) => v + at[k] + (k === 0 ? i * 0.9 - 3.2 : 0)));
+      m.positions.push(...b.max.map((v, k) => v + at[k] + (k === 0 ? i * 0.9 - 3.2 : 0)));
       crowdMeshes.push(m);
+    }
+    for (const name of Object.keys(person.parts) as (keyof typeof person.parts)[]) {
+      const parent = person.parts[name].parent;
+      (parent ? entities.get(parent)! : p).addChild(entities.get(name)!);
     }
     stats['person ' + i] = tris;
     crowd.addChild(p);
