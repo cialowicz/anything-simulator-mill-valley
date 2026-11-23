@@ -1,0 +1,38 @@
+# Walk up and take the wheel
+
+**Status** — Proposed for review
+
+You can drive the green Maluch to the trailhead, leave it there, race the pickup, then take either aircraft for a flight. When you return to the trailhead, the Maluch is where you left it. Every car, truck, and aircraft placed on this map works this way.
+
+## Vehicles on the map
+
+| Where to find it | What you can take |
+| --- | --- |
+| Starting sidewalk | The cheerful apple-green Fiat 126p Maluch, within reach when you start. |
+| Around the city block and its access road | Nine individually parked vehicles from the passenger pack. These are the compact, coupe, hatchback, minivan, off-roader, sedan, sports car, SUV, and wagon. |
+| Trailhead | The pack's tenth vehicle, the pickup. This is the truck that starts and advances the muddy time trial. |
+| Airstrip | A Cessna 172 and a Cessna A-37B in separate parking spots with room to walk up, taxi onto the runway, take off, and land in either one. |
+
+The four supplied GLBs identify their creators and CC BY 4.0 licenses. Use the tuned Fiat from the supplied export, paint the body apple green, and keep its trim and lights. Extract each passenger vehicle with its own wheels and materials. Bundle the playable models locally and credit each creator, source, license, and modification in the distributed asset credits.
+
+- Fiat 126p by NETRUNNER_pl. [Model](https://sketchfab.com/3d-models/fiat-126p-maluch-free-907fe3ed09694c71b6b0e8b001d25d8d)
+- Generic passenger car pack by Comrade1280. [Model](https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5)
+- Cessna 172 by KOG_THORNS. [Model](https://sketchfab.com/3d-models/cessna172-d1b15841c29c43d0862667300bad55a4)
+- Cessna A-37B by 42manako. [Model](https://sketchfab.com/3d-models/cessna-a-37b-79f2a4e1a1a1414db6a6cd32a836be01)
+
+## Switching rules and acceptance checks
+
+| Player action or starting condition | Observable result |
+| --- | --- |
+| Walk within 3 m of a door or cockpit entry point on a grounded vehicle moving at 0.5 m/s or less. | A prompt names the vehicle, for example **E · Enter Cessna A-37B**. Distance is measured to the entry point so large wings never force the player to walk through the fuselage. Every spawn has a reachable entry point. |
+| Stand within reach of two vehicles and press E. | The vehicle named by the prompt receives control. The closest eligible entry point wins. Exact ties resolve in stable spawn order. Holding E performs one interaction until released. |
+| Enter a ground vehicle or either aircraft. | The HUD names the vehicle and shows driving or flight controls. WASD and Space drive and brake every ground vehicle. Both aircraft use the existing arcade throttle, taxi, pitch, bank, and landing rules. Mouse look and V work from the driver's or pilot's seat and in the chase view. The selected view survives each switch. |
+| Stop, press E to get out, then walk over to another vehicle and press E again. | You appear on clear ground beside the first vehicle, then take control of the second. The first stays parked at its released position and heading, with zero speed and throttle. Its body occupies space there. It remains available to enter again throughout the session. |
+| Press E while airborne, moving above the limit, or with every exit blocked. | You stay in control. The HUD tells you to land, stop, or find room to exit, as applicable. If only one side is blocked, you step out on the clear side. |
+| Leave the race pickup during a timed run and cross a checkpoint in another vehicle. | The timer continues and the checkpoint stays pending. Returning to that same pickup allows the run to continue. |
+| Leave one aircraft parked, then take off, land, or reset in the other. | The inactive aircraft keeps its position and heading. Its throttle, bank, and landing status are independent of the active aircraft. |
+| Press R while controlling a vehicle. | Only that instance returns to its own parking spot and clears motion. If another vehicle occupies that spot, the game leaves both in place and explains that the spot is occupied. Resetting on foot leaves the fleet where it was parked. Reloading starts a fresh session. |
+
+## Verification
+
+After approval, write failing unit tests for selection at entry points, blocked exits, handoffs, independent state for two instances of the same model, and pickup-only race progress. Implement those rules, then add `tests/e2e/02-vehicle-switching.spec.ts`. Exercise entry, movement, and exit for every placed model through player controls. Include returning to a car after parking it elsewhere and completing a takeoff and landing in each aircraft. Retain the original race and view tests and remeasure the 30 FPS target with the imported fleet on the map.
