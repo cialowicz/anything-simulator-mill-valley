@@ -1,6 +1,6 @@
 # Anything Simulator browser prototype
 
-**Status** — Draft for approval
+**Status** — Approved for the initial build
 
 ## Player goal
 
@@ -76,8 +76,18 @@ Mud must affect handling. On flat test sections, braking from the same speed mus
 | Load models and textures | The Maluch and its green paint and trim, along with pavement, dirt, mud, concrete, rock, and bark, load from the static game build. Every downloaded model and texture has a source and license entry in `ASSET_CREDITS.md`. |
 | Browser and performance | The static build runs in desktop Chrome and Firefox with WebGL 2. On the development computer in Chrome at 1280 × 720, target a median of at least 30 FPS in each mode during a representative playthrough. Record the machine and results with the test run. |
 
+## Initial build asset status
+
+The build bundles the six environment textures and a procedural green Maluch. Import of the specified Sketchfab model and its texture remains pending an authenticated download.
+
 ## Test and review order
 
 1. Approve this spec before writing tests or game code.
 2. Write failing unit tests in `tests/unit/` for control handoffs, view switching and pause, ordered checkpoint tracking and timing, surface grip, and takeoff and landing rules. Then implement the prototype.
 3. Add `tests/e2e/01-browser-prototype.spec.ts` after implementation. Exercise the walk, race, and flight sequence through browser controls, plus view switching, mouse capture and release, and the invalid finish and recovery paths. Check mouse look and texture appearance on a playthrough and record the performance run separately.
+
+## Initial build verification
+
+On November 23, 2026, desktop Chrome 157.0.8103.79 on a 64 GB M1 Max MacBook Pro rendered a median of 60 FPS at 1280 × 720 in each measured activity: walking, driving the Maluch, racing the pickup, and banking the airborne plane. Each sample used real animation-frame intervals over 2.2 seconds on the production build. These measurements describe this machine.
+
+The browser playthrough checks a skipped checkpoint, a completed pickup race, a flight circuit over town, a runway landing, and off-runway recovery. On macOS, headless Chromium uses a test substitute for OS pointer capture. Firefox uses native pointer capture during the automated playthrough, and the desktop Chrome performance run used native capture.
