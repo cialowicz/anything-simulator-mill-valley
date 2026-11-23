@@ -12,24 +12,29 @@
       <section id="menu" aria-label="Game menu">
         <div class="menu-content">
           <div class="eyebrow">
-            <span class="disc"></span> Single player <span class="divider"></span> Free roam
+            <span class="disc"></span> Mill Valley, California <span class="divider"></span> Free roam
           </div>
           <h1>Anything<br /><em>Simulator</em></h1>
           <p class="intro" id="intro">
-            Take any parked car across town, race the pickup on the muddy trail, or fly either Cessna from the airstrip.
+            Drive the real streets of Mill Valley, race the pickup up the Old Railroad Grade, or fly from Richardson Bay Airfield.
           </p>
           <button id="play" disabled>Play <span aria-hidden="true">▶</span></button>
           <details>
             <summary>Controls</summary>
             <p>
-              WASD to move, drive or adjust throttle. Mouse to look. E to enter or exit. V to switch
-              view. Space to brake. In flight, use ↑ and ↓ for pitch. R to reset. Esc to pause.
+              <b>On foot:</b> WASD walk, Shift run, Space jump, E enter a vehicle.<br />
+              <b>Driving:</b> W gas, S brake and reverse, A/D steer, Space handbrake.<br />
+              <b>Flying:</b> point with the mouse where you want to go. W/S throttle, Space wheel brakes;
+              A/D and ↑/↓ override roll and pitch.<br />
+              V switches view, R resets, Esc pauses.
             </p>
-            <a href="%BASE_URL%ASSET_CREDITS.md" target="_blank" rel="noreferrer">Model and texture credits</a>
+            <a href="%BASE_URL%ASSET_CREDITS.md" target="_blank" rel="noreferrer">Map data and credits</a>
           </details>
+          <nav id="places" aria-label="Fast travel" hidden></nav>
           <p id="startup-status" role="status">Starting PlayCanvas…</p>
         </div>
       </section>
+      <canvas id="overlay" aria-hidden="true"></canvas>
       <aside id="hud" hidden aria-label="Driving instruments">
         <div class="instrument mode"><small id="view"></small><strong id="mode"></strong></div>
         <div class="instrument mission">

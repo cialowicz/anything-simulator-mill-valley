@@ -1,33 +1,59 @@
 import { describe, it, expect } from 'vitest';
-import { Simulation, validTouchdown } from '../../src/gameplay/simulation';
+import { V3 } from '../../src/physics/math';
+import { Plane } from '../../src/physics/plane';
+import { dt, hold, testGame } from './helpers';
 
 describe('exploration', () => {
   it('starts next to the Maluch and keeps the view through a safe handoff', () => {
-    const game = new Simulation();
+    const game = testGame();
     game.resume();
     game.toggleView();
+    expect(game.nearby()).toBe('maluch');
     game.interact();
     expect(game.mode).toBe('maluch');
     expect(game.firstPerson).toBe(true);
-    game.active.speed = 4;
+    hold(game, ['KeyW'], 1);
+    expect(game.active.speed).toBeGreaterThan(2);
     game.interact();
     expect(game.mode).toBe('maluch');
+    expect(game.notice).toMatch(/stop/i);
     game.reset();
+    hold(game, [], 0.5);
     game.interact();
     expect(game.mode).toBe('foot');
+    expect(game.firstPerson).toBe(true);
   });
+
+  it('walks, runs, jumps and is stopped by buildings', () => {
+    const game = testGame({ boxes: [[-5, -30, 15, -20, 6]] });
+    game.resume();
+    hold(game, ['KeyW'], 1);
+    expect(game.walker.z).toBeCloseTo(-4.2, 0);
+    hold(game, ['KeyW', 'ShiftLeft'], 1);
+    expect(game.walker.z).toBeLessThan(-10);
+    hold(game, ['KeyW'], 10);
+    expect(game.walker.z).toBeGreaterThan(-19.7);
+    game.step(dt, new Set(['Space']));
+    hold(game, [], 0.3);
+    expect(game.walker.y).toBeGreaterThan(0.3);
+    hold(game, [], 1.5);
+    expect(game.walker.y).toBeCloseTo(0);
+  });
+
   it('pauses movement and the race clock', () => {
-    const game = new Simulation();
+    const game = testGame();
     game.resume();
     game.mode = 'pickup';
     game.gate(0);
+    const z = game.active.z;
     game.pause();
     game.step(1, new Set(['KeyW']));
     expect(game.elapsed).toBe(0);
-    expect(game.active.speed).toBe(0);
+    expect(game.active.z).toBe(z);
   });
+
   it('accepts ordered pickup gates and keeps a best time through reset', () => {
-    const game = new Simulation();
+    const game = testGame();
     game.resume();
     game.mode = 'maluch';
     game.gate(0);
@@ -43,88 +69,118 @@ describe('exploration', () => {
     expect(game.best).toBeCloseTo(0.1);
     expect(game.nextGate).toBe(0);
   });
-  it('needs at least 25% more braking distance on mud', () => {
-    function stoppingDistance(muddy: boolean) {
-      const game = new Simulation(
-        () => false,
-        () => muddy,
-      );
-      game.mode = 'pickup';
-      game.resume();
-      game.active.speed = 20;
-      const start = game.active.z;
-      for (let i = 0; i < 600 && game.active.speed > 0; i++) game.step(1 / 60, new Set(['Space']));
-      expect(game.active.speed).toBe(0);
-      return start - game.active.z;
-    }
-    expect(stoppingDistance(true)).toBeGreaterThanOrEqual(1.25 * stoppingDistance(false));
-  });
-  it('checks the touchdown limits including the reciprocal runway direction', () => {
-    expect(validTouchdown(15, -200, 24, 3, 0, Math.PI)).toBe(true);
-    expect(validTouchdown(15, -200, 24, 6, 0, 0)).toBe(false);
-    expect(validTouchdown(0, -200, 24, 3, 0, 0)).toBe(false);
-    expect(validTouchdown(15, -200, 24, 3, 0, Math.PI / 2)).toBe(false);
-  });
-  it('requires takeoff speed and nose up', () => {
-    const game = new Simulation();
-    game.mode = 'plane';
+
+  it('times a real drive through every gate in the pickup', () => {
+    const game = testGame();
     game.resume();
-    game.active.speed = 12;
-    game.step(0.02, new Set(['ArrowUp']));
-    expect(game.active.airborne).toBe(false);
-    game.active.speed = 25;
-    game.step(0.02, new Set(['ArrowUp']));
-    expect(game.active.airborne).toBe(true);
+    Object.assign(game.walker, game.entryPoint('pickup', -1));
+    game.interact();
+    expect(game.mode).toBe('pickup');
+    hold(game, ['KeyW'], 12);
+    expect(game.result).not.toBeNull();
+    expect(game.result!).toBeGreaterThan(3);
+    expect(game.best).toBe(game.result);
+  });
+
+  it('keeps the car heading during mouse look and ignores look while paused', () => {
+    const game = testGame();
+    game.resume();
+    game.interact();
+    const yaw = game.active.yaw;
+    game.look(100, 10);
+    expect(game.lookYaw).not.toBe(0);
+    hold(game, [], 0.2);
+    expect(game.active.yaw).toBeCloseTo(yaw, 5);
+    game.pause();
+    const look = game.lookYaw;
+    game.look(100, 100);
+    expect(game.lookYaw).toBe(look);
   });
 });
 
-describe('recovery and input', () => {
-  it('ignores skipped checkpoints, early finishes and repeated starts', () => {
-    const g = new Simulation();
-    g.mode = 'pickup';
-    g.resume();
-    g.gate(0);
-    g.step(1, new Set());
-    g.gate(2);
-    g.gate(4);
-    g.gate(0);
-    expect([g.nextGate, g.elapsed, g.best]).toEqual([1, 1, null]);
-    g.gate(1);
-    g.reset();
-    expect(g.nextGate).toBe(0);
+describe('flying', () => {
+  function inPlane() {
+    const game = testGame();
+    game.resume();
+    Object.assign(game.walker, game.entryPoint('plane', -1));
+    game.interact();
+    expect(game.mode).toBe('plane');
+    return game;
+  }
+
+  it('steers the aim with the mouse instead of the camera', () => {
+    const game = inPlane();
+    game.look(-200, -100);
+    expect(game.aimYaw).toBeGreaterThan(0.3);
+    expect(game.aimPitch).toBeGreaterThan(0.1);
+    expect(game.lookYaw).toBe(0);
   });
-  it('keeps vehicle heading during mouse look and pauses look input', () => {
-    const g = new Simulation();
-    g.resume();
-    g.interact();
-    g.look(100, 10);
-    expect(g.lookYaw).not.toBe(0);
-    expect(g.active.yaw).toBe(0);
-    g.pause();
-    const yaw = g.lookYaw;
-    g.look(100, 100);
-    expect(g.lookYaw).toBe(yaw);
+
+  it('takes off with W and the mouse, then flies', () => {
+    const game = inPlane();
+    game.look(0, -70);
+    hold(game, ['KeyW'], 2);
+    hold(game, [], 35);
+    const plane = game.plane!;
+    expect(plane.airborne).toBe(true);
+    expect(game.active.y).toBeGreaterThan(30);
+    expect(plane.controls.throttle).toBe(1);
   });
-  it('freezes the aircraft after an off-runway touchdown until reset', () => {
-    const g = new Simulation();
-    g.mode = 'plane';
-    g.resume();
-    g.active.airborne = true;
-    Object.assign(g.active, { x: 45, y: 0.01, speed: 20 });
-    g.active.pitch = -6;
-    g.step(1 / 60, new Set(['ArrowDown']));
-    expect(g.active.crashed).toBe(true);
-    const z = g.active.z;
-    g.step(1, new Set(['KeyW']));
-    expect(g.active.z).toBe(z);
-    g.reset();
-    expect(g.active.crashed).toBe(false);
-    expect(g.active.z).toBe(-163);
+
+  it('completes a landing only after stopping on the runway', () => {
+    for (const [x, onRunway] of [
+      [30, true],
+      [300, false],
+    ] as const) {
+      const game = inPlane();
+      const plane = game.plane!;
+      plane.body.position = new V3(x, plane.cgHeight + 0.5, -400);
+      plane.body.velocity = new V3(0, -1.2, -26);
+      plane.airborne = true;
+      hold(game, [], 1.5);
+      expect(plane.landed).toBe(true);
+      hold(game, ['Space'], 20);
+      expect(game.entry('plane')!.complete).toBe(onRunway);
+      game.interact();
+      expect(game.mode).toBe('foot');
+    }
+  });
+
+  it('freezes the aircraft after a crash until reset', () => {
+    const game = inPlane();
+    const plane = game.plane!;
+    plane.body.position = new V3(300, plane.cgHeight + 0.5, -400);
+    plane.body.velocity = new V3(0, -8, -26);
+    plane.airborne = true;
+    hold(game, [], 0.5);
+    expect(plane.crashed).toBe(true);
+    const z = game.active.z;
+    hold(game, ['KeyW'], 1);
+    expect(game.active.z).toBe(z);
+    game.interact();
+    expect(game.notice).toMatch(/reset/i);
+    game.reset();
+    expect(plane.crashed).toBe(false);
+    expect(game.active.z).toBeCloseTo(-200, 0);
+    expect(game.entry('plane')!.physics).toBeInstanceOf(Plane);
+  });
+
+  it('warns past the map edge and crashes much farther out', () => {
+    const game = inPlane();
+    const plane = game.plane!;
+    plane.airborne = true;
+    plane.body.position = new V3(5500, 300, 0);
+    plane.body.velocity = new V3(50, 0, 0);
+    game.step(dt, new Set());
+    expect(game.notice).toMatch(/turn back/i);
+    plane.body.position = new V3(6100, 300, 0);
+    game.step(dt, new Set());
+    expect(plane.crashed).toBe(true);
   });
 });
 
 it('keeps the faster of two successful runs', () => {
-  const game = new Simulation();
+  const game = testGame();
   game.mode = 'pickup';
   game.resume();
   for (const duration of [13, 11, 14]) {
@@ -134,4 +190,16 @@ it('keeps the faster of two successful runs', () => {
     expect(game.result).toBe(duration);
   }
   expect(game.best).toBe(11);
+});
+
+it('travels on foot to named places, but not from a vehicle', () => {
+  const game = testGame();
+  game.resume();
+  game.travel(game.layout.places[0].place);
+  expect(game.walker.x).toBe(400);
+  game.travel({ x: 5, z: 0, yaw: 0 });
+  game.interact();
+  game.travel(game.layout.places[0].place);
+  expect(game.mode).toBe('maluch');
+  expect(game.notice).toMatch(/step out/i);
 });

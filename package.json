@@ -12,7 +12,9 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "npm run build && playwright test"
+    "test:e2e": "npm run build && playwright test",
+    "map:fetch": "node scripts/fetch-map.mjs",
+    "map:build": "node scripts/build-map.mjs"
   },
   "dependencies": {
     "playcanvas": "2.24.2"

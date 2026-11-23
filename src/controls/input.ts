@@ -17,7 +17,7 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation) {
       if (started) {
         button.firstChild!.textContent = 'Resume ';
         document.getElementById('intro')!.textContent =
-          'Paused. Resume to return to your vehicle or continue exploring on foot.';
+          'Paused. Resume where you left off, or step out of your vehicle and jump to another part of Mill Valley.';
       }
     }
     menu.hidden = playing;
@@ -50,7 +50,7 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation) {
   });
   window.addEventListener('keydown', (e) => {
     if (game.paused) return;
-    if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
     keys.add(e.code);
     if (e.repeat) return;
     if (e.code === 'KeyE') game.interact();

@@ -1,0 +1,166 @@
+// Terrain chunks: one vertex per height sample, colored by land cover, slope and height.
+// Triangles split each cell from its north-west to its south-east corner, exactly like
+// Terrain.heightAt, so what you see is what the wheels touch.
+import { mix, type Color } from './lowpoly';
+import { BUILDING_BIT, Cover, ROAD_BIT, type Terrain } from './map';
+import { hash } from './trees';
+
+export const CHUNK_CELLS = 64;
+
+export interface TerrainGeometry {
+  positions: Float32Array;
+  normals: Float32Array;
+  colors: Uint8Array;
+  indices: Uint32Array;
+}
+
+const golden = 0xc6b26a,
+  dryGreen = 0x8f9a55,
+  shadyGreen = 0x5d7d45,
+  forest = 0x3f6438,
+  scrubColor = 0x7a8550,
+  lawn = 0x86a85c,
+  park = 0x78a956,
+  marsh = 0x8b9b6e,
+  sand = 0xd8c9a1,
+  rock = 0x9b968a,
+  shore = 0xcdbf98,
+  seabed = 0x6f8c86,
+  serpentine = 0x8b9878;
+
+/** Color of the ground at a grid point. */
+export function groundColor(t: Terrain, c: number, r: number): Color {
+  const i = r * t.cols + c;
+  const h = t.heights[i];
+  const cover = t.cover[i];
+  if (h < 0) return mix(seabed, 0x4d6f78, Math.min(1, -h / 3));
+  const x = t.minX + c * t.cell,
+    z = t.minZ + r * t.cell;
+  const n = t.normalAt(x, z);
+  const steep = Math.sqrt(Math.max(0, 1 - n.y * n.y));
+  const north = steep > 0.02 ? -n.z / steep : 0;
+  let color: Color;
+  switch (cover & 15) {
+    case Cover.wood:
+      color = forest;
+      break;
+    case Cover.scrub:
+      color = scrubColor;
+      break;
+    case Cover.grass:
+      color = lawn;
+      break;
+    case Cover.park:
+      color = park;
+      break;
+    case Cover.wetland:
+      color = marsh;
+      break;
+    case Cover.sand:
+      color = sand;
+      break;
+    case Cover.rock:
+      color = rock;
+      break;
+    case Cover.water:
+      color = 0x5d8b96;
+      break;
+    case Cover.developed:
+      color = mix(lawn, dryGreen, 0.35);
+      break;
+    default: {
+      // Wild hills: golden grass on sunny slopes, green in the shady canyons.
+      const shade = Math.max(0, Math.min(1, (north * steep) / 0.25 + 0.15));
+      color = mix(golden, shadyGreen, shade);
+      if (h > 480) color = mix(color, serpentine, Math.min(1, (h - 480) / 200));
+    }
+  }
+  if (cover & ROAD_BIT) color = mix(color, 0x9c9278, 0.35);
+  if (cover & BUILDING_BIT) color = mix(color, 0x8f8a78, 0.3);
+  if (h < 1.6) color = mix(color, shore, 1 - Math.max(0, h) / 1.6);
+  // Steep ground turns earthy, plus a little speckle so the hills don't look flat.
+  color = mix(color, 0x8a7656, Math.min(0.45, Math.max(0, steep - 0.45)));
+  const speckle = (hash(c, r, 9) - 0.5) * 0.12;
+  return mix(color, speckle > 0 ? 0xffffff : 0x000000, Math.abs(speckle));
+}
+
+/**
+ * Geometry for chunk (ci, cj) sampled every `step` grid points. Lower detail chunks add a
+ * skirt around their edges so no gaps show next to finer neighbors.
+ */
+export function terrainChunk(t: Terrain, ci: number, cj: number, step = 1): TerrainGeometry {
+  const c0 = ci * CHUNK_CELLS,
+    r0 = cj * CHUNK_CELLS;
+  const c1 = Math.min(t.cols - 1, c0 + CHUNK_CELLS),
+    r1 = Math.min(t.rows - 1, r0 + CHUNK_CELLS);
+  const colsIdx: number[] = [],
+    rowsIdx: number[] = [];
+  for (let c = c0; c < c1; c += step) colsIdx.push(c);
+  colsIdx.push(c1);
+  for (let r = r0; r < r1; r += step) rowsIdx.push(r);
+  rowsIdx.push(r1);
+  const w = colsIdx.length,
+    hgt = rowsIdx.length;
+  const skirt = step > 1;
+  const count = w * hgt + (skirt ? 2 * (w + hgt) : 0);
+  const positions = new Float32Array(count * 3);
+  const normals = new Float32Array(count * 3);
+  const colors = new Uint8Array(count * 4);
+  const indices: number[] = [];
+  let v = 0;
+  const put = (c: number, r: number, drop: number) => {
+    const x = t.minX + c * t.cell,
+      z = t.minZ + r * t.cell;
+    const y = t.heights[r * t.cols + c] - drop;
+    positions.set([x, y, z], v * 3);
+    // Smooth normal from central differences.
+    const hl = t.heights[r * t.cols + Math.max(0, c - 1)],
+      hr = t.heights[r * t.cols + Math.min(t.cols - 1, c + 1)];
+    const hu = t.heights[Math.max(0, r - 1) * t.cols + c],
+      hd = t.heights[Math.min(t.rows - 1, r + 1) * t.cols + c];
+    const nx = hl - hr,
+      nz = hu - hd,
+      ny = 2 * t.cell;
+    const l = Math.hypot(nx, ny, nz);
+    normals.set([nx / l, ny / l, nz / l], v * 3);
+    const color = groundColor(t, c, r);
+    colors.set([(color >> 16) & 255, (color >> 8) & 255, color & 255, 255], v * 4);
+    return v++;
+  };
+  for (const r of rowsIdx) for (const c of colsIdx) put(c, r, 0);
+  const at = (i: number, j: number) => j * w + i;
+  for (let j = 0; j + 1 < hgt; j++)
+    for (let i = 0; i + 1 < w; i++) {
+      const nw = at(i, j),
+        ne = at(i + 1, j),
+        sw = at(i, j + 1),
+        se = at(i + 1, j + 1);
+      // Counter-clockwise seen from above (+y), north-west to south-east split.
+      indices.push(nw, se, ne, nw, sw, se);
+    }
+  if (skirt) {
+    const edge = (list: [number, number][], ids: number[], reverse: boolean) => {
+      const low = list.map(([c, r]) => put(c, r, 12));
+      for (let k = 0; k + 1 < ids.length; k++) {
+        const a = ids[k],
+          b = ids[k + 1],
+          la = low[k],
+          lb = low[k + 1];
+        if (reverse) indices.push(a, la, lb, a, lb, b);
+        else indices.push(a, lb, la, a, b, lb);
+      }
+    };
+    edge(colsIdx.map((c) => [c, r0]), colsIdx.map((_, i) => at(i, 0)), false);
+    edge(colsIdx.map((c) => [c, r1]), colsIdx.map((_, i) => at(i, hgt - 1)), true);
+    edge(rowsIdx.map((r) => [c0, r]), rowsIdx.map((_, j) => at(0, j)), true);
+    edge(rowsIdx.map((r) => [c1, r]), rowsIdx.map((_, j) => at(w - 1, j)), false);
+  }
+  return { positions, normals, colors, indices: new Uint32Array(indices) };
+}
+
+export function chunkCount(t: Terrain) {
+  return {
+    across: Math.ceil((t.cols - 1) / CHUNK_CELLS),
+    down: Math.ceil((t.rows - 1) / CHUNK_CELLS),
+  };
+}

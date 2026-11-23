@@ -1,0 +1,44 @@
+# Mill Valley map
+
+**Status** — Approved and implemented
+
+The game world is the real Mill Valley, California. It spans 7.9 km east to west and 7.0 km north to south, from the east flank of Mt. Tamalpais to Richardson Bay. Every street, fire road, trail, and building footprint comes from OpenStreetMap. The hills come from real elevation data. You start downtown at Lytton Square.
+
+## Sources and licenses
+
+| Data | Source | License |
+| --- | --- | --- |
+| Roads, fire roads, trails, footways, buildings, land cover, creeks, ponds, and pools | [OpenStreetMap](https://www.openstreetmap.org/copyright) via the Overpass API | ODbL 1.0, attributed in the game credits |
+| Elevation | [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), Terrarium encoding, zoom 14 (≈7.5 m per pixel). In the US this is USGS 3DEP data. | Public domain (3DEP), attributed per the tile documentation |
+
+`npm run map:fetch` downloads the raw sources into `.cache/map/`, which is not committed. `npm run map:build` writes the compact game files `public/data/mill-valley.json` and `public/data/mill-valley.bin`. These generated files are committed so the game builds offline.
+
+## World layout
+
+- **Coordinates.** Meters, +x east, +y up, +z south. The origin is Lytton Square (37.90649° N, 122.54801° W). Map north is -z.
+- **Terrain.** A 790 × 701 height grid at 10 m spacing covers x −3240…4650 and z −3170…3830, with heights from −2.8 m to 782 m. Each cell is drawn and simulated as two triangles split from its north-west corner to its south-east corner. Physics and graphics therefore agree on the ground height everywhere.
+- **Graded roads.** Every drivable road and fire road is cut into the hillside. Its profile is smoothed along the road and leveled across its width, with a 7 m blend back to the natural slope. Footways and trails follow the natural ground.
+- **Bridges.** OSM bridges become decks that run straight between their abutments. A vehicle on a deck rides on it. A vehicle passing underneath drives on the ground below. This includes the US 101 bridge over Richardson Bay.
+- **Water.** Richardson Bay and tidal channels are water wherever the ground is below sea level (y = 0). Ponds and the 256 mapped swimming pools are drawn as water.
+- **Land cover.** OSM areas are rasterized onto the height grid: woods, scrub, grass, parks, wetland, sand, developed land, water, and rock. Each grid point also records whether a road or building occupies it. Trees and pedestrians use these flags.
+- **Buildings.** 16,528 footprints are simplified to 0.4 m and stored with a type and height. A height comes from `height` or `building:levels`, or from a type default: house 6.2 m, shed 2.8 m, commercial 7.5 m, apartments 10.5 m, school 7 m, houseboat 3.6 m, garage 3 m, civic 8 m. Buildings are solid to people and vehicles.
+
+## Landmarks and activities
+
+| Place | What is there |
+| --- | --- |
+| Lytton Square, downtown | The starting sidewalk and the green Maluch, with the passenger cars parked along nearby curbs |
+| Old Railroad Grade Fire Road | The time-trial course is the first 2.6 km of the historic railroad grade up Mt. Tamalpais, starting at its lowest point. The trail pickup waits at the bottom. |
+| Richardson Bay Airfield | A fictional 900 × 30 m runway (12/30) on a level island of fill in Richardson Bay, south-west of Strawberry Point, at 2.5 m elevation. It has a parallel taxiway, an apron, a hangar, a control tower, and a windsock. A causeway road joins the Strawberry shore. Mill Valley has no airport. `npm run map:build` fails if the island overlaps any real road or building. |
+
+## Acceptance checks
+
+| Check | Pass condition |
+| --- | --- |
+| Rebuild from sources | With network access, `npm run map:fetch && npm run map:build` regenerates both data files. Without network access, `npm run map:build` works from an existing cache. |
+| Ground agrees with the picture | Unit tests confirm that the terrain height function interpolates the two triangles of a cell exactly and clamps at the map edge. |
+| Real streets | From Lytton Square, Throckmorton Avenue and Miller Avenue are recognizable on the minimap and drivable. Roads are graded so a parked car on a downtown street sits level across the road. |
+| Level airfield | A unit test samples the whole pad, from the parked aircraft across the runway, and finds it level at 2.5 m. |
+| Bridge decks | Unit tests show a vehicle above a deck stands on the deck and one below it stands on the ground. |
+| Solid buildings | Unit tests show circles push out of building footprints, including concave ones, and pass over buildings lower than the query height. |
+| Credits | The in-game credits and `public/ASSET_CREDITS.md` attribute OpenStreetMap contributors (ODbL) and the elevation sources. |

@@ -25,7 +25,21 @@ export async function captureMouse(page: Page, button: string) {
   }).toPass({ timeout: 10000 });
 }
 
-export async function startPlaying(page: Page, browserName: string) {
+/** Reads the simulation through the page's debug hook. Inputs still go through the keyboard. */
+export async function state(page: Page) {
+  return page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const a = game.active;
+    return { mode: game.mode, x: a.x, y: a.y, z: a.z, yaw: a.yaw, speed: a.speed, paused: game.paused };
+  });
+}
+
+/** Moves the mouse aim or camera by a relative amount, as pointer lock reports it. */
+export async function look(page: Page, dx: number, dy: number) {
+  await page.evaluate(([x, y]) => window.dispatchEvent(new MouseEvent('mousemove', { movementX: x, movementY: y })), [dx, dy]);
+}
+
+export async function startPlaying(page: Page, browserName: string, query = '?quality=low') {
   await page.setViewportSize({ width: 800, height: 480 });
   // Headless Chromium on macOS has no native window to own a captured pointer.
   // The OS cursor boundary is emulated here. Firefox and Linux CI use native capture.
@@ -44,7 +58,7 @@ export async function startPlaying(page: Page, browserName: string) {
     });
   }
   await page.clock.install({ time: new Date('2026-11-23T12:00:00Z') });
-  await page.goto('/');
+  await page.goto('/' + query);
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
   await page.clock.pauseAt(new Date('2026-11-23T12:01:00Z'));
   await captureMouse(page, 'Play');

@@ -1,0 +1,52 @@
+import { expect, test } from '@playwright/test';
+import { advanceTime, captureMouse, driveFor, look, startPlaying, state } from './controls';
+
+test.use({ deviceScaleFactor: 0.5 });
+
+test('taxi the A-37B onto the runway, take off with the mouse, turn, then reset', async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+  await expect(page.locator('#prompt')).toContainText('Cessna A-37B');
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  await expect(page.locator('#mode')).toHaveText('Cessna A-37B');
+  await expect(page.locator('#objective')).toContainText('take off');
+  // The jet faces the runway. Aim a quarter turn right, along runway 30, and taxi onto it.
+  const parked = await state(page);
+  await look(page, Math.PI / 2 / 0.0025, 0);
+  await driveFor(page, ['w'], 500);
+  for (let i = 0; i < 40; i++) {
+    await advanceTime(page, 400);
+    const s = await state(page);
+    const turned = Math.atan2(Math.sin(s.yaw - parked.yaw), Math.cos(s.yaw - parked.yaw));
+    if (turned < -1.4) break;
+  }
+  // Full power and raise the aim 10°.
+  await look(page, 0, -70);
+  await driveFor(page, ['w'], 2000);
+  for (let i = 0; i < 60; i++) {
+    await advanceTime(page, 500);
+    if ((await page.locator('#objective').textContent())?.includes('Fly anywhere')) break;
+  }
+  await expect(page.locator('#objective')).toContainText('Fly anywhere');
+  await advanceTime(page, 6000);
+  const climbing = await state(page);
+  expect(climbing.y).toBeGreaterThan(40);
+  // Aim left: the airplane banks and turns.
+  await look(page, -400, 40);
+  await advanceTime(page, 8000);
+  const turned = await state(page);
+  expect(Math.cos(turned.yaw - climbing.yaw)).toBeLessThan(0.7);
+  await expect(page.locator('#overlay')).toBeVisible();
+  await page.keyboard.press('r');
+  await advanceTime(page, 300);
+  await expect(page.locator('#objective')).toContainText('take off');
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  await expect(page.locator('#mode')).toHaveText('On foot');
+});

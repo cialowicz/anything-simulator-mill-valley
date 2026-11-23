@@ -1,6 +1,6 @@
 # Anything Simulator browser prototype
 
-**Status** — Approved for the initial build
+**Status** — Implemented, then superseded in part. The map moved to Mill Valley ([spec 03](03-mill-valley-map.md)), driving and flight physics were replaced ([spec 04](04-driving-physics.md), [spec 05](05-flight.md)), and the textured assets were replaced by code-built models ([spec 07](07-low-poly-look.md)). The player goal, the race rules, the view, and the pause behavior still apply.
 
 ## Player goal
 

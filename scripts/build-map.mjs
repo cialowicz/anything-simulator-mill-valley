@@ -1,0 +1,733 @@
+// Converts the cached OpenStreetMap extract and elevation tiles into the compact map the
+// game loads: public/data/mill-valley.json (roads, buildings, water, places) and
+// public/data/mill-valley.bin (terrain heights and land cover).
+//
+// Usage: node scripts/build-map.mjs [--preview path.png]
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { area, project, rawDir } from './map-area.mjs';
+import { decodePng, encodePng } from './png.mjs';
+import { airfield } from './airfield.mjs';
+
+const CELL = 10;
+const previewIndex = process.argv.indexOf('--preview');
+const previewPath = previewIndex > 0 ? process.argv[previewIndex + 1] : null;
+
+// ---------------------------------------------------------------------------------------
+// Terrain grid
+const corner0 = project(area.north, area.west);
+const corner1 = project(area.south, area.east);
+const minX = Math.ceil(corner0.x / CELL) * CELL;
+const minZ = Math.ceil(corner0.z / CELL) * CELL;
+const cols = Math.floor((corner1.x - minX) / CELL) + 1;
+const rows = Math.floor((corner1.z - minZ) / CELL) + 1;
+const heights = new Float32Array(cols * rows);
+const rad = Math.PI / 180;
+const earth = 6378137;
+const unproject = (x, z) => ({
+  lat: area.origin.lat - z / earth / rad,
+  lon: area.origin.lon + x / (earth * Math.cos(area.origin.lat * rad)) / rad,
+});
+
+{
+  const { zoom, tiles } = JSON.parse(await readFile(new URL('terrain/tiles.json', rawDir)));
+  const xs = tiles.map((t) => t[0]),
+    ys = tiles.map((t) => t[1]);
+  const tx0 = Math.min(...xs),
+    ty0 = Math.min(...ys);
+  const mosaicW = (Math.max(...xs) - tx0 + 1) * 256,
+    mosaicH = (Math.max(...ys) - ty0 + 1) * 256;
+  const mosaic = new Float32Array(mosaicW * mosaicH);
+  for (const [tx, ty] of tiles) {
+    const png = decodePng(await readFile(new URL(`terrain/${zoom}-${tx}-${ty}.png`, rawDir)));
+    for (let y = 0; y < 256; y++)
+      for (let x = 0; x < 256; x++) {
+        const i = (y * 256 + x) * png.channels;
+        const h = png.pixels[i] * 256 + png.pixels[i + 1] + png.pixels[i + 2] / 256 - 32768;
+        mosaic[((ty - ty0) * 256 + y) * mosaicW + (tx - tx0) * 256 + x] = h;
+      }
+  }
+  const scale = 2 ** zoom * 256;
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const { lat, lon } = unproject(minX + c * CELL, minZ + r * CELL);
+      const px = ((lon + 180) / 360) * scale - tx0 * 256 - 0.5;
+      const s = Math.log(Math.tan(lat * rad) + 1 / Math.cos(lat * rad));
+      const py = ((1 - s / Math.PI) / 2) * scale - ty0 * 256 - 0.5;
+      const x0 = Math.floor(px),
+        y0 = Math.floor(py),
+        fx = px - x0,
+        fy = py - y0;
+      const at = (x, y) => mosaic[y * mosaicW + x];
+      heights[r * cols + c] =
+        (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) +
+        (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+    }
+}
+const original = heights.slice();
+
+// Same split as the runtime terrain: each cell is two triangles divided from the
+// north-west corner to the south-east corner.
+function heightAt(x, z, grid = heights) {
+  const gx = Math.min(Math.max((x - minX) / CELL, 0), cols - 1.001);
+  const gz = Math.min(Math.max((z - minZ) / CELL, 0), rows - 1.001);
+  const c = Math.floor(gx),
+    r = Math.floor(gz),
+    fx = gx - c,
+    fz = gz - r;
+  const h00 = grid[r * cols + c],
+    h10 = grid[r * cols + c + 1],
+    h01 = grid[(r + 1) * cols + c],
+    h11 = grid[(r + 1) * cols + c + 1];
+  return fx >= fz
+    ? h00 + (h10 - h00) * fx + (h11 - h10) * fz
+    : h00 + (h11 - h01) * fx + (h01 - h00) * fz;
+}
+
+// ---------------------------------------------------------------------------------------
+// OpenStreetMap features
+const osm = JSON.parse(await readFile(new URL('osm.json', rawDir)));
+const ways = osm.elements.filter((e) => e.type === 'way' && e.geometry);
+const toPoints = (geometry) => geometry.map(({ lat, lon }) => project(lat, lon));
+const inside = (p) =>
+  p.x > minX + 1 && p.z > minZ + 1 && p.x < minX + (cols - 2) * CELL && p.z < minZ + (rows - 2) * CELL;
+
+// Road kinds, in the order the runtime expects (see src/world/map-data.ts).
+const kinds = [
+  'motorway',
+  'primary',
+  'secondary',
+  'tertiary',
+  'residential',
+  'service',
+  'track',
+  'path',
+  'footway',
+  'link',
+  'runway',
+];
+const kindOf = (t) => {
+  const h = t.highway;
+  if (h === 'motorway' || h === 'trunk') return 0;
+  if (h === 'primary') return 1;
+  if (h === 'secondary') return 2;
+  if (h === 'tertiary') return 3;
+  if (['residential', 'unclassified', 'living_street', 'road'].includes(h)) return 4;
+  if (h === 'service') return 5;
+  if (h === 'track') return 6;
+  if (h === 'path' || h === 'bridleway') return 7;
+  if (['footway', 'pedestrian', 'steps', 'cycleway'].includes(h)) return 8;
+  if (h.endsWith('_link')) return 9;
+  return -1;
+};
+export const widths = [0, 10, 9, 8, 6.5, 4, 3.6, 1.6, 2.2, 5.5, 30];
+const roadWidth = (kind, tags) =>
+  kind === 0 ? Math.max(2, Number(tags.lanes) || 3) * 3.6 + 1.5 : widths[kind];
+
+const roadWays = ways.filter((w) => {
+  const t = w.tags;
+  if (!t.highway || t.area === 'yes' || t.tunnel || Number(t.layer) < 0) return false;
+  if (t.access === 'private' && t.highway === 'service') return false;
+  if (t.service === 'driveway' || t.service === 'parking_aisle') return false;
+  return kindOf(t) >= 0;
+});
+
+// Split ways into graph edges at shared nodes.
+const uses = new Map();
+for (const w of roadWays) for (const n of w.nodes) uses.set(n, (uses.get(n) ?? 0) + 1);
+const nodeIndex = new Map();
+const nodes = [];
+const edges = [];
+function graphNode(id, p) {
+  let i = nodeIndex.get(id);
+  if (i === undefined) {
+    i = nodes.length;
+    nodeIndex.set(id, i);
+    nodes.push(p);
+  }
+  return i;
+}
+for (const w of roadWays) {
+  const points = toPoints(w.geometry);
+  const kind = kindOf(w.tags);
+  let start = 0;
+  for (let i = 1; i < points.length; i++) {
+    if (i < points.length - 1 && uses.get(w.nodes[i]) < 2) continue;
+    const slice = points.slice(start, i + 1);
+    if (slice.every(inside)) {
+      edges.push({
+        a: graphNode(w.nodes[start], points[start]),
+        b: graphNode(w.nodes[i], points[i]),
+        kind,
+        width: roadWidth(kind, w.tags),
+        points: slice,
+        oneway: w.tags.oneway === 'yes' || kind === 0 || w.tags.junction === 'roundabout',
+        bridge: Boolean(w.tags.bridge && w.tags.bridge !== 'no'),
+        name: w.tags.name ?? w.tags.ref ?? '',
+        surface: w.tags.surface ?? '',
+      });
+    }
+    start = i;
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+// Rasterize land cover on the terrain grid. Low nibble: cover class.
+const cover = new Uint8Array(cols * rows);
+const COVER = { wild: 0, wood: 1, scrub: 2, grass: 3, wetland: 4, sand: 5, developed: 6, water: 7, rock: 8, park: 9 };
+const ROAD_BIT = 16,
+  BUILDING_BIT = 32;
+function fillPolygon(points, apply) {
+  let z0 = Infinity,
+    z1 = -Infinity;
+  for (const p of points) {
+    z0 = Math.min(z0, p.z);
+    z1 = Math.max(z1, p.z);
+  }
+  const r0 = Math.max(0, Math.ceil((z0 - minZ) / CELL)),
+    r1 = Math.min(rows - 1, Math.floor((z1 - minZ) / CELL));
+  for (let r = r0; r <= r1; r++) {
+    const z = minZ + r * CELL;
+    const crossings = [];
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+      const a = points[i],
+        b = points[j];
+      if (a.z > z !== b.z > z) crossings.push(a.x + ((z - a.z) / (b.z - a.z)) * (b.x - a.x));
+    }
+    crossings.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < crossings.length; k += 2) {
+      const c0 = Math.max(0, Math.ceil((crossings[k] - minX) / CELL));
+      const c1 = Math.min(cols - 1, Math.floor((crossings[k + 1] - minX) / CELL));
+      for (let c = c0; c <= c1; c++) apply(r * cols + c);
+    }
+  }
+}
+const coverOf = (t) => {
+  if (t.natural === 'wood' || t.landuse === 'forest') return COVER.wood;
+  if (t.natural === 'scrub' || t.natural === 'heath') return COVER.scrub;
+  if (t.natural === 'wetland') return COVER.wetland;
+  if (t.natural === 'beach' || t.natural === 'sand') return COVER.sand;
+  if (t.natural === 'bare_rock' || t.natural === 'cliff') return COVER.rock;
+  if (t.natural === 'water' || t.landuse === 'reservoir' || t.landuse === 'basin') return COVER.water;
+  if (t.natural === 'grassland' || ['grass', 'meadow', 'recreation_ground', 'cemetery', 'village_green'].includes(t.landuse))
+    return COVER.grass;
+  if (['park', 'golf_course', 'pitch', 'playground', 'garden', 'common'].includes(t.leisure)) return COVER.park;
+  if (['residential', 'commercial', 'retail', 'industrial', 'education', 'religious'].includes(t.landuse))
+    return COVER.developed;
+  return -1;
+};
+// Paint broad classes first so small parks and ponds win over the land use around them.
+const priority = [COVER.developed, COVER.wood, COVER.scrub, COVER.grass, COVER.park, COVER.wetland, COVER.sand, COVER.rock, COVER.water];
+const coverAreas = [];
+for (const e of osm.elements) {
+  const t = e.tags ?? {};
+  const cls = coverOf(t);
+  if (cls < 0 || t.leisure === 'swimming_pool') continue;
+  if (e.type === 'way' && e.geometry && e.geometry.length > 3) coverAreas.push({ cls, rings: [toPoints(e.geometry)] });
+  else if (e.type === 'relation')
+    coverAreas.push({
+      cls,
+      rings: e.members.filter((m) => m.role === 'outer' && m.geometry).map((m) => toPoints(m.geometry)),
+    });
+}
+for (const cls of priority)
+  for (const a of coverAreas)
+    if (a.cls === cls) for (const ring of a.rings) fillPolygon(ring, (i) => (cover[i] = (cover[i] & 0xf0) | cls));
+
+// ---------------------------------------------------------------------------------------
+// Airfield: a new strip built on fill along the Richardson Bay shore.
+const runway = airfield({ heightAt: (x, z) => heightAt(x, z, original) });
+
+// ---------------------------------------------------------------------------------------
+// Grade drivable roads into the hillside so cars ride level across the road.
+function resample(points, step) {
+  const out = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i];
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / step));
+    for (let k = 1; k <= n; k++) out.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n });
+  }
+  return out;
+}
+const sumW = new Float32Array(cols * rows),
+  sumWH = new Float32Array(cols * rows),
+  maxW = new Float32Array(cols * rows);
+function grade(points, halfWidth, blend, smoothing, profileOf = null) {
+  const samples = resample(points, 4);
+  let profile = samples.map((p) => heightAt(p.x, p.z, original));
+  if (profileOf) profile = samples.map(profileOf);
+  else {
+    const out = profile.slice();
+    for (let i = 0; i < profile.length; i++) {
+      let s = 0,
+        n = 0;
+      for (let k = -smoothing; k <= smoothing; k++) {
+        const j = i + k;
+        if (j < 0 || j >= profile.length) continue;
+        s += profile[j];
+        n++;
+      }
+      out[i] = s / n;
+    }
+    // Keep the ends pinned so intersections line up between roads.
+    out[0] = profile[0];
+    out[out.length - 1] = profile[profile.length - 1];
+    profile = out;
+  }
+  const reach = halfWidth + blend;
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1],
+      b = samples[i];
+    const c0 = Math.max(0, Math.floor((Math.min(a.x, b.x) - reach - minX) / CELL));
+    const c1 = Math.min(cols - 1, Math.ceil((Math.max(a.x, b.x) + reach - minX) / CELL));
+    const r0 = Math.max(0, Math.floor((Math.min(a.z, b.z) - reach - minZ) / CELL));
+    const r1 = Math.min(rows - 1, Math.ceil((Math.max(a.z, b.z) + reach - minZ) / CELL));
+    const dx = b.x - a.x,
+      dz = b.z - a.z,
+      len2 = dx * dx + dz * dz || 1;
+    for (let r = r0; r <= r1; r++)
+      for (let c = c0; c <= c1; c++) {
+        const x = minX + c * CELL,
+          z = minZ + r * CELL;
+        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / len2));
+        const d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+        if (d > reach) continue;
+        const w = d <= halfWidth ? 1 : 1 - (d - halfWidth) / blend;
+        const h = profile[i - 1] + (profile[i] - profile[i - 1]) * t;
+        const k = r * cols + c;
+        const weight = w * w;
+        sumW[k] += weight;
+        sumWH[k] += weight * h;
+        maxW[k] = Math.max(maxW[k], w);
+        if (d <= halfWidth + 2) cover[k] |= ROAD_BIT;
+      }
+  }
+}
+// The airfield is fictional, so it must not sit on anything real.
+{
+  const pad = runway.pad;
+  const inPad = (p) => {
+    let hit = false;
+    for (let i = 0, j = pad.length - 1; i < pad.length; j = i++) {
+      const a = pad[i],
+        b = pad[j];
+      if (a.z > p.z !== b.z > p.z && p.x < a.x + ((p.z - a.z) / (b.z - a.z)) * (b.x - a.x)) hit = !hit;
+    }
+    return hit;
+  };
+  const roads = edges.filter((e) => e.points.some(inPad)).map((e) => e.name || e.kind);
+  const homes = ways.filter((w) => w.tags?.building && toPoints(w.geometry).some(inPad)).length;
+  if (roads.length || homes) throw new Error(`Airfield pad overlaps ${homes} buildings and roads ${roads.join(', ')}`);
+}
+
+// Write the runway, taxiways and causeway into the road graph so NPCs and the map use them.
+function addPath(points, kind, width, name, joinTo = -1) {
+  const a = nodes.length;
+  nodes.push(points[0]);
+  let b = joinTo;
+  if (b < 0) {
+    b = nodes.length;
+    nodes.push(points[points.length - 1]);
+  }
+  edges.push({ a, b, kind, width, points, oneway: false, bridge: false, name, surface: 'asphalt' });
+}
+addPath(runway.centerline, 10, runway.width, 'Runway 12/30');
+for (const taxi of runway.taxiways) addPath(taxi, 9, 12, 'Taxiway');
+{
+  const end = runway.causeway[runway.causeway.length - 1];
+  let best = -1,
+    bestD = Infinity;
+  const drivableNodes = new Set();
+  for (const e of edges) if (e.kind >= 1 && e.kind <= 4) drivableNodes.add(e.a).add(e.b);
+  for (const i of drivableNodes) {
+    const d = Math.hypot(nodes[i].x - end.x, nodes[i].z - end.z);
+    if (d < bestD) (best = i), (bestD = d);
+  }
+  runway.causeway.push(nodes[best]);
+  runway.causewayJoin = { node: best, distance: Math.round(bestD) };
+}
+
+for (const e of edges) {
+  if (e.bridge || e.kind >= 7) continue;
+  grade(e.points, e.width / 2 + 2, 7, 5);
+}
+// The airfield sits on level fill. The causeway ramps from the apron to the shore road.
+// Level the whole airfield pad, blending its edges down to the bay floor.
+{
+  const pad = runway.pad;
+  const blend = 30;
+  const xs = pad.map((p) => p.x),
+    zs = pad.map((p) => p.z);
+  const c0 = Math.max(0, Math.floor((Math.min(...xs) - blend - minX) / CELL)),
+    c1 = Math.min(cols - 1, Math.ceil((Math.max(...xs) + blend - minX) / CELL));
+  const r0 = Math.max(0, Math.floor((Math.min(...zs) - blend - minZ) / CELL)),
+    r1 = Math.min(rows - 1, Math.ceil((Math.max(...zs) + blend - minZ) / CELL));
+  for (let r = r0; r <= r1; r++)
+    for (let c = c0; c <= c1; c++) {
+      const x = minX + c * CELL,
+        z = minZ + r * CELL;
+      let d = 0;
+      let inside = false;
+      for (let i = 0, j = pad.length - 1; i < pad.length; j = i++) {
+        const a = pad[i],
+          b = pad[j];
+        if (a.z > z !== b.z > z && x < a.x + ((z - a.z) / (b.z - a.z)) * (b.x - a.x)) inside = !inside;
+      }
+      if (!inside) {
+        d = Infinity;
+        for (let i = 0, j = pad.length - 1; i < pad.length; j = i++) {
+          const a = pad[j],
+            b = pad[i];
+          const dx = b.x - a.x,
+            dz = b.z - a.z;
+          const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
+          d = Math.min(d, Math.hypot(x - a.x - dx * t, z - a.z - dz * t));
+        }
+      }
+      if (d >= blend) continue;
+      const w = 1 - d / blend;
+      const k = r * cols + c;
+      sumW[k] += w * w * 50;
+      sumWH[k] += w * w * 50 * runway.elevation;
+      maxW[k] = Math.max(maxW[k], w);
+    }
+}
+{
+  const path = runway.causeway;
+  const first = path[0],
+    last = path[path.length - 1];
+  const shore = Math.max(runway.elevation, heightAt(last.x, last.z, original));
+  const total = Math.hypot(last.x - first.x, last.z - first.z);
+  grade(path, 6, 12, 0, (p) => {
+    const t = Math.min(1, Math.hypot(p.x - first.x, p.z - first.z) / total);
+    return runway.elevation + (shore - runway.elevation) * t * t;
+  });
+  addPath(path, 4, 7, 'Airfield Road', runway.causewayJoin.node);
+}
+for (let k = 0; k < heights.length; k++) {
+  if (sumW[k] > 0) heights[k] = original[k] * (1 - maxW[k]) + (sumWH[k] / sumW[k]) * maxW[k];
+  // Fill raised out of the bay becomes mown grass.
+  if (original[k] < 0.3 && heights[k] >= 0.5) cover[k] = (cover[k] & 0xf0) | COVER.grass;
+}
+
+// ---------------------------------------------------------------------------------------
+// Buildings
+const simplify = (points, tolerance) => {
+  if (points.length < 4) return points;
+  const keep = new Uint8Array(points.length);
+  keep[0] = keep[points.length - 1] = 1;
+  const stack = [[0, points.length - 1]];
+  while (stack.length) {
+    const [s, e] = stack.pop();
+    const a = points[s],
+      b = points[e];
+    let worst = -1,
+      dmax = tolerance;
+    for (let i = s + 1; i < e; i++) {
+      const p = points[i];
+      // Distance to the chord as a segment, so closed rings (a === b) still simplify.
+      const dx = b.x - a.x,
+        dz = b.z - a.z;
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      const d = Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t);
+      if (d > dmax) (dmax = d), (worst = i);
+    }
+    if (worst >= 0) {
+      keep[worst] = 1;
+      stack.push([s, worst], [worst, e]);
+    }
+  }
+  return points.filter((_, i) => keep[i]);
+};
+const signedArea = (ring) => {
+  let s = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) s += (ring[j].x - ring[i].x) * (ring[j].z + ring[i].z);
+  return s / 2;
+};
+const buildingTypes = ['house', 'shed', 'commercial', 'apartments', 'school', 'houseboat', 'garage', 'civic'];
+const buildingTypeOf = (t, footprint) => {
+  const b = t.building;
+  if (b === 'houseboat') return 5;
+  if (['garage', 'garages', 'carport', 'roof'].includes(b)) return 6;
+  if (['commercial', 'retail', 'office', 'industrial', 'supermarket', 'hotel'].includes(b)) return 2;
+  if (['apartments', 'dormitory'].includes(b)) return 3;
+  if (['school', 'university', 'kindergarten'].includes(b)) return 4;
+  if (['church', 'civic', 'public', 'fire_station', 'government', 'hospital'].includes(b)) return 7;
+  if (footprint < 35) return 1;
+  if (footprint > 600) return 2;
+  return 0;
+};
+const buildings = [];
+for (const w of ways) {
+  const t = w.tags;
+  if (!t?.building || w.geometry.length < 4) continue;
+  let ring = toPoints(w.geometry).slice(0, -1);
+  if (!ring.every(inside)) continue;
+  ring = simplify([...ring, ring[0]], 0.4).slice(0, -1);
+  if (ring.length < 3) continue;
+  let a = signedArea(ring);
+  if (Math.abs(a) < 8) continue;
+  // Store counter-clockwise seen from above (+y), i.e. clockwise in x/z with +z south.
+  if (a < 0) ring = ring.reverse();
+  a = Math.abs(a);
+  const type = buildingTypeOf(t, a);
+  const levels = Number(t['building:levels']);
+  const height =
+    Number.parseFloat(t.height) ||
+    (levels ? levels * 3.1 + 0.6 : [6.2, 2.8, 7.5, 10.5, 7, 3.6, 3, 8][type] + (a > 250 && type === 0 ? 1.5 : 0));
+  buildings.push({ ring, type, height });
+  fillPolygon(ring, (i) => (cover[i] |= BUILDING_BIT));
+}
+
+// Small water bodies such as ponds and swimming pools.
+const pools = [];
+for (const w of ways) {
+  const t = w.tags;
+  if (!t || w.geometry.length < 4) continue;
+  if (t.leisure !== 'swimming_pool' && t.natural !== 'water') continue;
+  const ring = toPoints(w.geometry).slice(0, -1);
+  if (!ring.every(inside) || Math.abs(signedArea(ring)) < 6) continue;
+  pools.push(simplify([...ring, ring[0]], 0.3).slice(0, -1));
+}
+
+const streams = [];
+for (const w of ways) {
+  const t = w.tags;
+  if (!t?.waterway || !['stream', 'river', 'canal', 'tidal_channel'].includes(t.waterway) || t.tunnel) continue;
+  const points = toPoints(w.geometry).filter(inside);
+  if (points.length > 1) streams.push(simplify(points, 1));
+}
+
+// ---------------------------------------------------------------------------------------
+// Bridge decks follow straight lines between their graded abutments.
+const decks = [];
+for (const e of edges) {
+  if (!e.bridge) continue;
+  const p = e.points;
+  const y0 = heightAt(p[0].x, p[0].z),
+    y1 = heightAt(p[p.length - 1].x, p[p.length - 1].z);
+  let total = 0;
+  for (let i = 1; i < p.length; i++) total += Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z);
+  let run = 0;
+  e.deck = p.map((q, i) => {
+    if (i) run += Math.hypot(q.x - p[i - 1].x, q.z - p[i - 1].z);
+    const y = y0 + ((y1 - y0) * run) / (total || 1);
+    return Math.max(y, heightAt(q.x, q.z) + (e.kind >= 7 ? 0.4 : 1.2));
+  });
+  decks.push(e);
+}
+
+// ---------------------------------------------------------------------------------------
+// Old Railroad Grade time trial: chain the fire road from its lowest end uphill.
+function chainNamed(name) {
+  const parts = edges.filter((e) => e.name === name);
+  const adjacency = new Map();
+  for (const e of parts) {
+    for (const [n, other] of [
+      [e.a, e.b],
+      [e.b, e.a],
+    ]) {
+      if (!adjacency.has(n)) adjacency.set(n, []);
+      adjacency.get(n).push({ e, other });
+    }
+  }
+  let start = [...adjacency.keys()].sort((m, n) => heightAt(nodes[m].x, nodes[m].z) - heightAt(nodes[n].x, nodes[n].z))[0];
+  const used = new Set();
+  const path = [nodes[start]];
+  for (;;) {
+    const next = (adjacency.get(start) ?? []).find((x) => !used.has(x.e));
+    if (!next) break;
+    used.add(next.e);
+    const pts = next.e.a === start ? next.e.points : next.e.points.slice().reverse();
+    path.push(...pts.slice(1));
+    start = next.other;
+  }
+  return path;
+}
+const grade0 = chainNamed('Old Railroad Grade Fire Road');
+const raceLength = 2600;
+const race = [grade0[0]];
+{
+  let run = 0;
+  for (let i = 1; i < grade0.length && run < raceLength; i++) {
+    run += Math.hypot(grade0[i].x - grade0[i - 1].x, grade0[i].z - grade0[i - 1].z);
+    race.push(grade0[i]);
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+// Places: the start, curbside parking downtown, the trailhead and the apron.
+const insideRing = (ring, x, z) => {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i],
+      b = ring[j];
+    if (a.z > z !== b.z > z && x < a.x + ((z - a.z) / (b.z - a.z)) * (b.x - a.x)) hit = !hit;
+  }
+  return hit;
+};
+const nearBuilding = (x, z, margin) =>
+  buildings.some((b) => {
+    if (insideRing(b.ring, x, z)) return true;
+    for (let i = 0, j = b.ring.length - 1; i < b.ring.length; j = i++) {
+      const a = b.ring[i],
+        c = b.ring[j];
+      const dx = c.x - a.x,
+        dz = c.z - a.z;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < margin) return true;
+    }
+    return false;
+  });
+// Yaw convention: 0 faces north (-z), positive turns toward the west.
+const yawOf = (dx, dz) => Math.atan2(-dx, -dz);
+function curbSpots(maxCount, spacing) {
+  const spots = [];
+  const candidates = edges
+    .filter((e) => (e.kind === 3 || e.kind === 4) && !e.bridge)
+    .map((e) => ({ e, d: Math.hypot(...[e.points[0].x, e.points[0].z]) }))
+    .sort((a, b) => a.d - b.d);
+  for (const { e } of candidates) {
+    if (spots.length >= maxCount) break;
+    const p = e.points;
+    for (let i = 1; i < p.length && spots.length < maxCount; i++) {
+      const a = p[i - 1],
+        b = p[i];
+      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      if (len < 22) continue;
+      const dx = (b.x - a.x) / len,
+        dz = (b.z - a.z) / len;
+      // Park on the right-hand curb, facing the direction of travel.
+      const offset = e.width / 2 - 1.15;
+      const x = (a.x + b.x) / 2 - dz * offset,
+        z = (a.z + b.z) / 2 + dx * offset;
+      const grade = Math.abs(heightAt(b.x, b.z) - heightAt(a.x, a.z)) / len;
+      if (grade > 0.08) continue;
+      if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < spacing)) continue;
+      if (nearBuilding(x, z, 1.4)) continue;
+      // The walker stands on the sidewalk beside the car.
+      const wx = x - dz * 2.6,
+        wz = z + dx * 2.6;
+      spots.push({ x, z, yaw: yawOf(dx, dz), side: { x: wx, z: wz }, sideClear: !nearBuilding(wx, wz, 0.6), street: e.name });
+    }
+  }
+  return spots;
+}
+const curbs = curbSpots(14, 22);
+const startIndex = curbs.findIndex((s) => s.sideClear);
+const startSpot = curbs.splice(startIndex, 1)[0];
+const raceYaw = yawOf(race[1].x - race[0].x, race[1].z - race[0].z);
+const apronMid = {
+  x: (runway.apron[0].x + runway.apron[2].x) / 2,
+  z: (runway.apron[0].z + runway.apron[2].z) / 2,
+};
+// Aircraft park side by side on the apron, noses toward the runway.
+const toRunway = yawOf(-Math.cos(runway.heading) * 0 + Math.sin(runway.heading + Math.PI / 2) * -1, Math.cos(runway.heading + Math.PI / 2));
+const along = { x: Math.sin(runway.heading), z: -Math.cos(runway.heading) };
+const places = {
+  start: { x: startSpot.side.x, z: startSpot.side.z, yaw: startSpot.yaw, street: startSpot.street },
+  maluch: { x: startSpot.x, z: startSpot.z, yaw: startSpot.yaw },
+  parking: curbs.slice(0, 9).map(({ x, z, yaw, street }) => ({ x, z, yaw, street })),
+  trailhead: { x: race[0].x, z: race[0].z, yaw: raceYaw },
+  aircraft: [-25, 25].map((t) => ({ x: apronMid.x + along.x * t, z: apronMid.z + along.z * t, yaw: toRunway })),
+  airfield: { x: apronMid.x - along.x * 60, z: apronMid.z - along.z * 60, yaw: toRunway },
+};
+
+// ---------------------------------------------------------------------------------------
+// Output
+const q = (v) => Math.round(v * 10);
+const flat = (points) => points.flatMap((p) => [q(p.x), q(p.z)]);
+const json = {
+  version: 1,
+  attribution: '© OpenStreetMap contributors (ODbL). Elevation: Terrain Tiles on AWS (USGS 3DEP and others).',
+  origin: area.origin,
+  units: 'Coordinates are decimeters. Heights in the binary are decimeters (Int16).',
+  terrain: { minX, minZ, cols, rows, cell: CELL },
+  kinds,
+  buildingTypes,
+  coverClasses: Object.keys(COVER),
+  nodes: nodes.flatMap((p) => [q(p.x), q(p.z)]),
+  edges: edges.map((e) => {
+    const out = { a: e.a, b: e.b, k: e.kind, w: q(e.width), p: flat(e.points.slice(1, -1)) };
+    if (e.oneway) out.o = 1;
+    if (e.name) out.n = e.name;
+    if (e.deck) out.d = e.deck.map(q);
+    if (['dirt', 'ground', 'unpaved', 'gravel', 'grass', 'mud', 'earth'].includes(e.surface)) out.u = 1;
+    return out;
+  }),
+  buildings: buildings.map((b) => ({ t: b.type, h: q(b.height), p: flat(b.ring) })),
+  pools: pools.map(flat),
+  streams: streams.map(flat),
+  race: flat(race),
+  places,
+  airfield: {
+    centerline: flat(runway.centerline),
+    width: q(runway.width),
+    elevation: q(runway.elevation),
+    apron: flat(runway.apron),
+    taxiways: runway.taxiways.map(flat),
+  },
+};
+const binary = Buffer.alloc(cols * rows * 3);
+for (let k = 0; k < cols * rows; k++) {
+  binary.writeInt16LE(Math.max(-32000, Math.min(32000, Math.round(heights[k] * 10))), k * 2);
+  binary[cols * rows * 2 + k] = cover[k];
+}
+await mkdir(new URL('../public/data/', import.meta.url), { recursive: true });
+await writeFile(new URL('../public/data/mill-valley.json', import.meta.url), JSON.stringify(json));
+await writeFile(new URL('../public/data/mill-valley.bin', import.meta.url), binary);
+console.log(
+  `Terrain ${cols}×${rows} @ ${CELL} m (x ${minX}…${minX + (cols - 1) * CELL}, z ${minZ}…${minZ + (rows - 1) * CELL}), ` +
+    `heights ${heights.reduce((a, b) => Math.min(a, b)).toFixed(1)}…${heights.reduce((a, b) => Math.max(a, b)).toFixed(1)} m`,
+);
+console.log(
+  `${nodes.length} nodes, ${edges.length} edges, ${buildings.length} buildings, ${pools.length} pools, ` +
+    `${streams.length} streams, ${decks.length} bridges, race ${race.length} points, ` +
+    `runway at ${runway.centerline.map((p) => `(${Math.round(p.x)}, ${Math.round(p.z)})`).join('–')} elev ${runway.elevation.toFixed(1)} m, ` +
+    `causeway joins node ${runway.causewayJoin.node} after ${runway.causewayJoin.distance} m`,
+);
+
+// ---------------------------------------------------------------------------------------
+if (previewPath) {
+  const scale = 2; // pixels per cell
+  const W = cols * scale,
+    H = rows * scale;
+  const rgb = new Uint8Array(W * H * 3);
+  const put = (px, py, [r, g, b]) => {
+    if (px < 0 || py < 0 || px >= W || py >= H) return;
+    const i = (py * W + px) * 3;
+    rgb[i] = r;
+    rgb[i + 1] = g;
+    rgb[i + 2] = b;
+  };
+  const palette = [[150, 160, 110], [70, 110, 60], [130, 140, 90], [170, 180, 110], [120, 140, 120], [220, 210, 170], [175, 170, 160], [90, 130, 170], [150, 150, 150], [120, 170, 100]];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const k = r * cols + c;
+      const h = heights[k];
+      const shade = 0.75 + 0.25 * Math.max(-1, Math.min(1, (heights[k] - heights[Math.max(0, k - cols - 1)]) / 6));
+      let col = h < 0.2 ? [70, 110, 160] : palette[cover[k] & 15];
+      if (cover[k] & BUILDING_BIT) col = [200, 120, 90];
+      col = col.map((v) => Math.min(255, v * shade + Math.min(h, 400) * 0.1));
+      for (let dy = 0; dy < scale; dy++) for (let dx = 0; dx < scale; dx++) put(c * scale + dx, r * scale + dy, col);
+    }
+  const line = (points, color) => {
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1],
+        b = points[i];
+      const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2);
+      for (let k = 0; k <= n; k++) {
+        const x = a.x + ((b.x - a.x) * k) / n,
+          z = a.z + ((b.z - a.z) * k) / n;
+        put(Math.round(((x - minX) / CELL) * scale), Math.round(((z - minZ) / CELL) * scale), color);
+      }
+    }
+  };
+  for (const e of edges)
+    line(e.points, e.bridge ? [255, 0, 255] : e.kind <= 4 || e.kind === 9 ? [40, 40, 40] : e.kind === 6 ? [160, 90, 30] : [230, 230, 210]);
+  line(race, [255, 60, 0]);
+  line(runway.centerline, [255, 255, 0]);
+  line(runway.causeway, [255, 255, 0]);
+  await writeFile(previewPath, encodePng(W, H, rgb));
+  console.log('Preview written to', previewPath);
+}

@@ -1,0 +1,340 @@
+import { describe, expect, it } from 'vitest';
+import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
+import type { MeshData, Vec3 } from '../../src/world/lowpoly';
+import {
+  carModel,
+  personModel,
+  planeModel,
+  propKinds,
+  propModel,
+  randomLook,
+  treeKinds,
+  treeModel,
+  type PersonModel,
+} from '../../src/world/models';
+
+const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car');
+const planes = Object.values(specs).filter((s): s is PlaneSpec => s.kind === 'plane');
+
+/** A small deterministic random source so tests are repeatable. */
+function seeded(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Arrays line up, numbers are finite, and every stored normal agrees with its triangle's winding. */
+function expectWellFormed(mesh: MeshData) {
+  expect(mesh.vertexCount).toBeGreaterThan(0);
+  expect(mesh.vertexCount % 3).toBe(0);
+  expect(mesh.normals.length).toBe(mesh.positions.length);
+  expect(mesh.colors.length).toBe(mesh.vertexCount * 4);
+  const p = mesh.positions,
+    n = mesh.normals;
+  let bad = 0;
+  for (let i = 0; i < p.length; i += 9) {
+    const ab = [p[i + 3] - p[i], p[i + 4] - p[i + 1], p[i + 5] - p[i + 2]];
+    const ac = [p[i + 6] - p[i], p[i + 7] - p[i + 1], p[i + 8] - p[i + 2]];
+    const wind = [
+      ab[1] * ac[2] - ab[2] * ac[1],
+      ab[2] * ac[0] - ab[0] * ac[2],
+      ab[0] * ac[1] - ab[1] * ac[0],
+    ];
+    for (let k = 0; k < 9; k++) if (!Number.isFinite(p[i + k]) || !Number.isFinite(n[i + k])) bad++;
+    const area = Math.hypot(wind[0], wind[1], wind[2]);
+    // Quads split from slightly non-planar faces can leave hairline triangles; ignore those.
+    if (area > 1e-6 && wind[0] * n[i] + wind[1] * n[i + 1] + wind[2] * n[i + 2] <= 0) bad++;
+  }
+  expect(bad).toBe(0);
+}
+
+/** Signed volume of the triangle soup: positive when closed parts face outward. */
+function signedVolume(mesh: MeshData) {
+  const p = mesh.positions;
+  let v = 0;
+  for (let i = 0; i < p.length; i += 9) {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = p.slice(i, i + 9);
+    v += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx);
+  }
+  return v / 6;
+}
+
+const near = (actual: number, expected: number, fraction: number) =>
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(Math.abs(expected) * fraction);
+
+const sameArrays = (a: MeshData, b: MeshData) => {
+  expect(a.positions).toEqual(b.positions);
+  expect(a.normals).toEqual(b.normals);
+  expect(a.colors).toEqual(b.colors);
+};
+
+describe('car models', () => {
+  it.each(cars.map((s) => [s.style, s] as const))('%s matches its spec', (_, spec) => {
+    const model = carModel(spec);
+    expectWellFormed(model.body);
+    expectWellFormed(model.wheel);
+    expect(signedVolume(model.body)).toBeGreaterThan(0);
+    expect(model.body.triangleCount).toBeLessThan(1800);
+    const { min, max } = model.body.bounds();
+    near(max[2] - min[2], spec.length, 0.05);
+    near(max[0] - min[0], spec.width, 0.05);
+    near(max[1], spec.height, 0.05);
+    expect(min[1]).toBeGreaterThanOrEqual(-1e-6);
+    expect(min[1]).toBeLessThanOrEqual(spec.clearance + 0.05);
+    const frontAxle = -spec.wheelbase / 2 - spec.cgBehind;
+    const rearAxle = spec.wheelbase / 2 - spec.cgBehind;
+    expect(Math.abs(min[2] - (frontAxle - spec.frontOverhang))).toBeLessThan(0.12);
+
+    // Wheels: front pair steers, rear pair does not, all at the spec axles and track.
+    expect(model.wheels).toHaveLength(4);
+    const expected: [Vec3, boolean][] = [
+      [[-spec.track / 2, spec.wheelRadius, frontAxle], true],
+      [[spec.track / 2, spec.wheelRadius, frontAxle], true],
+      [[-spec.track / 2, spec.wheelRadius, rearAxle], false],
+      [[spec.track / 2, spec.wheelRadius, rearAxle], false],
+    ];
+    expected.forEach(([position, steer], i) => {
+      const mount = model.wheels[i];
+      expect(mount.steer).toBe(steer);
+      expect(mount.radius).toBeCloseTo(spec.wheelRadius, 6);
+      for (let k = 0; k < 3; k++) expect(mount.position[k]).toBeCloseTo(position[k], 6);
+    });
+    const wheel = model.wheel.bounds();
+    near(wheel.max[1] - wheel.min[1], spec.wheelRadius * 2, 0.04);
+    near(wheel.max[2] - wheel.min[2], spec.wheelRadius * 2, 0.04);
+    expect(Math.abs(wheel.max[0] + wheel.min[0])).toBeLessThan(1e-6);
+    expect(wheel.max[0] - wheel.min[0]).toBeLessThan(spec.wheelWidth * 1.4);
+    expect(model.propeller).toBeUndefined();
+
+    // The driver's eye sits inside the cabin, under the roof.
+    for (let k = 0; k < 3; k++) {
+      expect(spec.eye[k]).toBeGreaterThan(min[k]);
+      expect(spec.eye[k]).toBeLessThan(max[k]);
+    }
+    expect(spec.eye[1]).toBeLessThan(max[1] - 0.05);
+  });
+
+  it('repaints any style and is deterministic', () => {
+    for (const spec of cars) sameArrays(carModel(spec).body, carModel(spec).body);
+    const green = carModel(specs.sedan, 0x22aa44).body;
+    const plain = carModel(specs.sedan).body;
+    expect(green.positions).toEqual(plain.positions);
+    expect(green.colors).not.toEqual(plain.colors);
+  });
+
+  it('gives every style its own silhouette', () => {
+    const shapes = new Set(cars.map((s) => carModel(s).body.positions.length));
+    expect(shapes.size).toBeGreaterThan(5);
+  });
+});
+
+describe('plane models', () => {
+  it.each(planes.map((s) => [s.style, s] as const))('%s matches its spec', (_, spec) => {
+    const model = planeModel(spec);
+    expectWellFormed(model.body);
+    expectWellFormed(model.wheel);
+    expect(signedVolume(model.body)).toBeGreaterThan(0);
+    expect(model.body.triangleCount).toBeLessThan(3000);
+    const { min, max } = model.body.bounds();
+    near(max[0] - min[0], spec.wingspan, 0.04);
+    near(max[1], spec.height, 0.05);
+    expect(min[1]).toBeGreaterThanOrEqual(-1e-6);
+    // Length includes the spinning propeller and spinner where there is one.
+    let front = min[2];
+    if (model.propeller) front = Math.min(front, model.propeller.hub[2] + model.propeller.mesh.bounds().min[2]);
+    near(max[2] - front, spec.length, 0.05);
+
+    // Wingtips sit at the wing height that physics uses for wingtip strikes.
+    const p = model.body.positions;
+    const tips = { left: [] as number[], right: [] as number[] };
+    for (let i = 0; i < p.length; i += 3) {
+      if (p[i] < -spec.wingspan / 2 + 0.15) tips.left.push(p[i + 1]);
+      if (p[i] > spec.wingspan / 2 - 0.15) tips.right.push(p[i + 1]);
+    }
+    for (const ys of [tips.left, tips.right]) {
+      expect(ys.length).toBeGreaterThan(0);
+      const mid = (Math.min(...ys) + Math.max(...ys)) / 2;
+      expect(Math.abs(mid - spec.wingHeight)).toBeLessThan(0.25);
+    }
+
+    expect(model.wheels).toHaveLength(3);
+    model.wheels.forEach((mount, i) => {
+      expect(mount.steer).toBe(i === 0);
+      expect(mount.radius).toBeCloseTo(spec.wheelRadius, 6);
+      expect(mount.position[0]).toBeCloseTo(spec.gear[i][0], 6);
+      expect(mount.position[1]).toBeCloseTo(spec.gear[i][1] + spec.wheelRadius, 6);
+      expect(mount.position[2]).toBeCloseTo(spec.gear[i][2], 6);
+    });
+    const wheel = model.wheel.bounds();
+    near(wheel.max[1] - wheel.min[1], spec.wheelRadius * 2, 0.04);
+    expect(Math.abs(wheel.max[0] + wheel.min[0])).toBeLessThan(1e-6);
+
+    if (spec.style === 'cessna') {
+      expect(model.propeller).toBeDefined();
+      expect(model.propeller!.hub).toEqual(spec.propeller);
+      expectWellFormed(model.propeller!.mesh);
+      const prop = model.propeller!.mesh.bounds();
+      for (let k = 0; k < 2; k++) expect(Math.abs(prop.max[k] + prop.min[k])).toBeLessThan(0.1);
+      expect(prop.max[1] - prop.min[1]).toBeGreaterThan(1.5);
+      expect(prop.max[2] - prop.min[2]).toBeLessThan(0.7);
+      // The blade tips clear the ground.
+      expect(spec.propeller![1] + prop.min[1]).toBeGreaterThan(0.1);
+    } else expect(model.propeller).toBeUndefined();
+
+    for (let k = 0; k < 3; k++) {
+      expect(spec.eye[k]).toBeGreaterThan(min[k]);
+      expect(spec.eye[k]).toBeLessThan(max[k]);
+    }
+    sameArrays(model.body, planeModel(spec).body);
+  });
+});
+
+function personBounds(person: PersonModel) {
+  let low = Infinity,
+    high = -Infinity;
+  for (const part of Object.values(person.parts)) {
+    const b = part.mesh.bounds();
+    low = Math.min(low, part.pivot[1] + b.min[1]);
+    high = Math.max(high, part.pivot[1] + b.max[1]);
+  }
+  return { low, high };
+}
+
+describe('people', () => {
+  it('rolls varied adult and child looks in range', () => {
+    const random = seeded(7);
+    const adults = Array.from({ length: 40 }, () => randomLook(random));
+    const kids = Array.from({ length: 40 }, () => randomLook(random, true));
+    for (const look of adults) {
+      expect(look.height).toBeGreaterThanOrEqual(1.55);
+      expect(look.height).toBeLessThanOrEqual(1.9);
+    }
+    for (const look of kids) {
+      expect(look.height).toBeGreaterThanOrEqual(1.2);
+      expect(look.height).toBeLessThanOrEqual(1.4);
+    }
+    expect(new Set(adults.map((l) => l.skin)).size).toBeGreaterThan(3);
+    expect(new Set(adults.map((l) => l.shirt)).size).toBeGreaterThan(4);
+    expect(new Set(adults.map((l) => l.hairStyle)).size).toBe(4);
+    expect(randomLook(seeded(3))).toEqual(randomLook(seeded(3)));
+  });
+
+  it('builds people of the requested height with sane pivots', () => {
+    const random = seeded(11);
+    const looks = [
+      ...Array.from({ length: 12 }, () => randomLook(random)),
+      ...Array.from({ length: 6 }, () => randomLook(random, true)),
+    ];
+    for (const look of looks) {
+      const person = personModel(look);
+      const h = look.height;
+      expect(person.height).toBe(h);
+      const { low, high } = personBounds(person);
+      expect(Math.abs(high - h)).toBeLessThan(h * 0.02);
+      expect(Math.abs(low)).toBeLessThan(0.02);
+      const { parts } = person;
+      let triangles = 0;
+      for (const part of Object.values(parts)) {
+        expectWellFormed(part.mesh);
+        triangles += part.mesh.triangleCount;
+      }
+      expect(triangles).toBeLessThan(500);
+      expect(parts.leftArm.pivot[0]).toBeLessThan(0);
+      expect(parts.rightArm.pivot[0]).toBeGreaterThan(0);
+      expect(parts.leftLeg.pivot[0]).toBeLessThan(0);
+      expect(parts.rightLeg.pivot[0]).toBeGreaterThan(0);
+      for (const arm of [parts.leftArm, parts.rightArm]) {
+        expect(arm.pivot[1]).toBeGreaterThan(h * 0.7);
+        expect(arm.pivot[1]).toBeLessThan(h * 0.88);
+        expect(arm.mesh.bounds().max[1]).toBeLessThan(0.1);
+      }
+      for (const leg of [parts.leftLeg, parts.rightLeg]) {
+        expect(leg.pivot[1]).toBeGreaterThan(h * 0.4);
+        expect(leg.pivot[1]).toBeLessThan(h * 0.58);
+        expect(leg.mesh.bounds().max[1]).toBeLessThan(0.1);
+        // Feet reach the ground.
+        expect(Math.abs(leg.pivot[1] + leg.mesh.bounds().min[1])).toBeLessThan(0.02);
+      }
+      expect(parts.head.pivot[1]).toBeGreaterThan(parts.leftArm.pivot[1]);
+      expect(parts.head.mesh.bounds().min[1]).toBeGreaterThan(-0.1);
+      expect(parts.torso.mesh.bounds().min[1]).toBeGreaterThan(-0.1);
+    }
+    const look = randomLook(seeded(5));
+    sameArrays(personModel(look).parts.head.mesh, personModel(look).parts.head.mesh);
+  });
+});
+
+describe('trees', () => {
+  const heights = {
+    redwood: [26, 38],
+    oak: [7, 11],
+    bay: [9, 14],
+    eucalyptus: [22, 30],
+    bush: [1, 2],
+  } as const;
+
+  it.each(treeKinds.map((k) => [k] as const))('%s stays in budget and size', (kind) => {
+    const budget = kind === 'bush' ? 40 : 120;
+    const meshes = [0, 1, 2, 3].map((variant) => treeModel(kind, variant));
+    for (const mesh of meshes) {
+      expectWellFormed(mesh);
+      expect(mesh.triangleCount).toBeLessThan(budget);
+      const { min, max } = mesh.bounds();
+      expect(Math.abs(min[1])).toBeLessThan(0.3);
+      expect(max[1]).toBeGreaterThanOrEqual(heights[kind][0]);
+      expect(max[1]).toBeLessThanOrEqual(heights[kind][1]);
+      // Rooted at the origin: the crown spreads around the trunk.
+      expect(Math.abs(min[0] + max[0])).toBeLessThan((max[0] - min[0]) * 0.5);
+      expect(Math.abs(min[2] + max[2])).toBeLessThan((max[2] - min[2]) * 0.5);
+    }
+    expect(meshes[0].positions).not.toEqual(meshes[1].positions);
+    sameArrays(treeModel(kind, 2), meshes[2]);
+  });
+});
+
+describe('props', () => {
+  it.each(propKinds.map((k) => [k] as const))('%s is well formed and in budget', (kind) => {
+    const mesh = propModel(kind);
+    expectWellFormed(mesh);
+    expect(mesh.triangleCount).toBeLessThan(kind === 'hangar' ? 1200 : 600);
+    const { min } = mesh.bounds();
+    if (kind === 'sailboat') expect(min[1]).toBeLessThan(0);
+    else expect(Math.abs(min[1])).toBeLessThan(0.05);
+    sameArrays(mesh, propModel(kind));
+  });
+
+  it('builds the big props at their intended sizes', () => {
+    const size = (kind: (typeof propKinds)[number]) => {
+      const { min, max } = propModel(kind).bounds();
+      return { w: max[0] - min[0], h: max[1], d: max[2] - min[2], min, max };
+    };
+    const light = size('streetlight');
+    expect(light.h).toBeGreaterThan(5.5);
+    expect(light.h).toBeLessThan(6.6);
+    const boat = size('sailboat');
+    expect(boat.h).toBeGreaterThan(8);
+    expect(boat.h).toBeLessThan(11);
+    const hangar = size('hangar');
+    expect(Math.abs(hangar.w - 34)).toBeLessThan(1.5);
+    expect(Math.abs(hangar.d - 24)).toBeLessThan(1.5);
+    expect(Math.abs(hangar.h - 9)).toBeLessThan(1);
+    const tower = size('controlTower');
+    expect(tower.h).toBeGreaterThan(13);
+    expect(tower.h).toBeLessThan(15.5);
+    const gate = size('raceGate');
+    expect(gate.w).toBeGreaterThan(12);
+    expect(gate.w).toBeLessThan(13.5);
+    expect(gate.h).toBeGreaterThan(5.7);
+    expect(gate.h).toBeLessThan(6.8);
+    const sock = size('windsock');
+    expect(sock.max[2]).toBeGreaterThan(1);
+  });
+
+  it('repaints the race gate', () => {
+    expect(propModel('raceGate', 0, 0x2255dd).colors).not.toEqual(propModel('raceGate').colors);
+    expect(propModel('raceGate', 0, 0x2255dd).positions).toEqual(propModel('raceGate').positions);
+  });
+});

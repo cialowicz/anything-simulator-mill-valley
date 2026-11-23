@@ -3,9 +3,6 @@ import {
   AppOptions,
   CameraComponentSystem,
   Color,
-  ContainerHandler,
-  TextureHandler,
-  type ContainerResource,
   createGraphicsDevice,
   DEVICETYPE_WEBGL2,
   Entity,
@@ -13,186 +10,145 @@ import {
   LightComponentSystem,
   RenderComponentSystem,
   RESOLUTION_AUTO,
+  SHADOW_PCF3_32F,
   Vec3,
-  WasmModule,
-  AmmoPhysicsWorld,
-  RigidBodyComponentSystem,
-  CollisionComponentSystem,
 } from 'playcanvas';
 import { bindControls } from '../controls/input';
-import { Simulation, radians } from '../gameplay/simulation';
-import { buildScenery, trailCenter } from '../world/scenery';
-import { createWalker } from '../world/actors';
+import { Simulation } from '../gameplay/simulation';
+import { millValleyLayout } from '../gameplay/fleet';
+import { Traffic } from '../gameplay/traffic';
+import { AirTraffic } from '../gameplay/air-traffic';
+import { loadMap } from '../world/map';
+import { Forest } from '../world/trees';
 import { createHud } from './hud';
+import { CameraRig } from './camera';
+import { NpcRenderer, PlayerVehicleActor, WalkerActor } from './actors';
+import { WorldRenderer, qualities } from './world-render';
 
-export async function startGame(canvas: HTMLCanvasElement) {
+const horizon = new Color(0.83, 0.9, 0.92);
+
+export async function startGame(canvas: HTMLCanvasElement, status?: (text: string) => void) {
+  const params = new URLSearchParams(location.search);
+  const quality = qualities[params.get('quality') === 'low' ? 'low' : 'high'];
+  const withTraffic = params.get('traffic') !== 'off';
+  status?.('Loading Mill Valley…');
   const device = await createGraphicsDevice(canvas, { deviceTypes: [DEVICETYPE_WEBGL2] });
   device.maxPixelRatio = Math.min(window.devicePixelRatio, 1.5);
-  await new Promise<void>((resolve, reject) => {
-    const base = import.meta.env.BASE_URL + 'physics/';
-    WasmModule.setConfig('Ammo', {
-      glueUrl: base + 'ammo.wasm.js',
-      wasmUrl: base + 'ammo.wasm.wasm',
-      errorHandler: reject,
-    });
-    WasmModule.getInstance('Ammo', (instance) => {
-      Object.assign(window, { Ammo: instance });
-      resolve();
-    });
-  });
   const app = new AppBase(canvas);
   const options = new AppOptions();
   options.graphicsDevice = device;
-  options.componentSystems = [
-    CameraComponentSystem,
-    LightComponentSystem,
-    RenderComponentSystem,
-    RigidBodyComponentSystem,
-    CollisionComponentSystem,
-  ];
-  options.resourceHandlers = [TextureHandler, ContainerHandler];
-  options.physicsWorld = new AmmoPhysicsWorld();
+  options.componentSystems = [CameraComponentSystem, LightComponentSystem, RenderComponentSystem];
   app.init(options);
   app.setCanvasFillMode(FILLMODE_FILL_WINDOW);
   app.setCanvasResolution(RESOLUTION_AUTO);
   window.addEventListener('resize', () => app.resizeCanvas());
-  const sky = new Color(0.67, 0.83, 0.86);
+
+  const world = await loadMap(import.meta.env.BASE_URL);
+  const forest = new Forest(world);
+  world.obstacles = (x, z, r) => forest.trunks(x, z, r);
+  const layout = millValleyLayout(world);
+  const game = new Simulation(world, layout);
+  let traffic: Traffic | undefined;
+  if (withTraffic) {
+    traffic = new Traffic(world, world, { cars: params.get('quality') === 'low' ? 30 : 70, people: 80, seed: 2026 });
+    traffic.air = new AirTraffic(world.airfield, world);
+    game.npcs = traffic;
+    traffic.spawnAll(game.active, 25, 700);
+  }
+
   app.scene.fog.type = 'linear';
-  app.scene.fog.color = sky;
-  app.scene.fog.start = 190;
-  app.scene.fog.end = 950;
-  app.scene.ambientLight = new Color(0.68, 0.72, 0.73);
+  app.scene.fog.color = horizon;
+  // Warm, bright fill so walls in shade keep their paint colors.
+  app.scene.ambientLight = new Color(0.6, 0.6, 0.58);
   const camera = new Entity('Camera');
-  camera.addComponent('camera', { clearColor: sky, nearClip: 0.04, farClip: 1800, fov: 57 });
+  camera.addComponent('camera', { clearColor: horizon, nearClip: 0.12, farClip: 9500, fov: 60 });
   app.root.addChild(camera);
   const sun = new Entity('Afternoon sun');
   sun.addComponent('light', {
     type: 'directional',
-    intensity: 1.7,
-    color: new Color(1, 0.94, 0.82),
-    castShadows: true,
-    shadowDistance: 50,
-    shadowResolution: 1024,
+    intensity: 1.6,
+    color: new Color(1, 0.95, 0.84),
+    castShadows: quality.shadows,
+    shadowDistance: 75,
+    shadowResolution: 2048,
+    shadowType: SHADOW_PCF3_32F,
+    numCascades: 2,
+    shadowBias: 0.3,
+    normalOffsetBias: 0.05,
   });
-  sun.setEulerAngles(48, 32, 0);
+  sun.setEulerAngles(52, 35, 0);
   app.root.addChild(sun);
-  const { obstacles } = buildScenery(app);
-  function collider(
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    group: number,
-  ) {
-    const box = new Entity('Static collision');
-    box.setPosition(x, y, z);
-    app.root.addChild(box);
-    box.addComponent('collision', { type: 'box', halfExtents: new Vec3(w / 2, h / 2, d / 2) });
-    box.addComponent('rigidbody', { type: 'static', group });
-  }
-  collider(0, -0.5, 0, 3800, 1, 3800, 2);
-  for (const o of obstacles) collider(o.x, o.h / 2, o.z, o.w, o.h, o.d, 1);
-  const game = new Simulation(
-    (x, z, r, y) =>
-      obstacles.some(
-        (o) =>
-          y < o.h &&
-          Math.hypot(
-            Math.max(0, Math.abs(x - o.x) - o.w / 2),
-            Math.max(0, Math.abs(z - o.z) - o.d / 2),
-          ) < r,
-      ),
-    (x, z) => z <= -85 && z >= -120 && Math.abs(x - trailCenter(z)) <= 6,
-    (x, z) =>
-      app.systems.rigidbody!.raycastFirst(new Vec3(x, 3, z), new Vec3(x, -2, z), {
-        filterCollisionMask: 2,
-      })?.point.y ?? 0,
-  );
-  const actors: Record<string, Entity> = { foot: createWalker() };
-  app.root.addChild(actors.foot);
-  await Promise.all(
-    game.vehicles.map(async ({ id, model }) => {
-      const container = await new Promise<ContainerResource>((resolve, reject) => {
-        const url = import.meta.env.BASE_URL + 'assets/models/' + model + '.glb';
-        app.assets.loadFromUrl(url, 'container', (error, asset) => {
-          if (error) reject(new Error('Loading ' + model + ': ' + error));
-          else resolve(asset!.resource as ContainerResource);
-        });
-      });
-      const actor = new Entity(id);
-      actor.addChild(container.instantiateRenderEntity());
-      app.root.addChild(actor);
-      actors[id] = actor;
-    }),
-  );
+
+  status?.('Building the town…');
+  const scenery = new WorldRenderer(app, world, forest, quality, layout.gates);
+  scenery.prime(new Vec3(layout.start.x, 0, layout.start.z));
+  const vehicles = game.vehicles.map((e) => new PlayerVehicleActor(app, e));
+  const walker = new WalkerActor(app);
+  const npcs = traffic ? new NpcRenderer(app, traffic, traffic.air) : undefined;
+  const rig = new CameraRig(camera, world);
   const keys = bindControls(canvas, game);
-  const updateHud = createHud(game);
+  const projected = new Vec3();
+  const hud = createHud(game, world, (x, y, z) => {
+    const cam = camera.camera!;
+    // Points behind the camera project mirrored; report them with a negative depth.
+    const toPoint = new Vec3(x, y, z).sub(camera.getPosition());
+    if (toPoint.dot(camera.forward) <= 0) return null;
+    cam.worldToScreen(new Vec3(x, y, z), projected);
+    return { x: projected.x, y: projected.y, z: 1 };
+  });
+
+  // Fast travel from the pause menu.
+  const places = document.getElementById('places')!;
+  for (const { name, place } of layout.places) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = name;
+    button.addEventListener('click', () => {
+      game.travel(place);
+      scenery.prime(new Vec3(place.x, 0, place.z));
+      traffic?.spawnAll(game.active, 25, 700);
+      document.getElementById('play')!.click();
+    });
+    places.appendChild(button);
+  }
+
   let played = false,
     hudTime = 0,
-    accumulator = 0;
+    accumulator = 0,
+    clock = 0;
+  const step = 1 / 60;
   function frame(dt: number) {
+    places.hidden = !played;
     if (!game.paused) {
       played = true;
-      accumulator += Math.min(dt, 0.2);
-      while (accumulator >= 1 / 60) {
-        game.step(1 / 60, keys);
-        accumulator -= 1 / 60;
+      accumulator += Math.min(dt, 0.1);
+      while (accumulator >= step) {
+        game.step(step, keys);
+        accumulator -= step;
       }
     } else accumulator = 0;
-    actors.foot.enabled = game.mode === 'foot' && !game.firstPerson && played;
-    for (const id in actors) {
-      const b = game.bodies[id],
-        actor = actors[id];
-      actor.setPosition(b.x, b.y + 0.052, b.z);
-      actor.setEulerAngles(b.pitch, b.yaw / radians, b.bank);
-    }
-    const p = game.active;
-    if (!played) {
-      camera.setPosition(-0.65, 1.65, -3.75);
-      camera.lookAt(3.65, 0.87, -1.35);
-    } else {
-      const yaw = p.yaw + game.lookYaw,
-        pitch = game.lookPitch;
-      const seat = game.vehicle?.eye ?? [0, 1.59, 0];
-      const eye = seat[1];
-      if (game.firstPerson) {
-        const origin = actors[game.mode].getWorldTransform().transformPoint(new Vec3(...seat));
-        camera.setPosition(origin);
-        const transform = actors[game.mode].getRotation();
-        const direction = new Vec3(
-          -Math.sin(game.lookYaw) * Math.cos(pitch),
-          Math.sin(pitch),
-          -Math.cos(game.lookYaw) * Math.cos(pitch),
-        );
-        camera.lookAt(
-          origin.clone().add(transform.transformVector(direction)),
-          transform.transformVector(Vec3.UP),
-        );
-      } else {
-        const range = game.flying ? 16 : game.vehicle ? game.vehicle.length + 2.6 : 4;
-        const focus = new Vec3(p.x, p.y + eye * 0.8, p.z);
-        const elevation = 0.25 - pitch * 0.65;
-        const desired = new Vec3(
-          p.x + Math.sin(yaw) * range * Math.cos(elevation),
-          Math.max(0.32, focus.y + range * Math.sin(elevation)),
-          p.z + Math.cos(yaw) * range * Math.cos(elevation),
-        );
-        const hit = app.systems.rigidbody!.raycastFirst(focus, desired);
-        if (hit) desired.copy(hit.point).lerp(hit.point, focus, 0.12);
-        camera.setPosition(desired);
-        camera.lookAt(focus);
-      }
-    }
+    clock += dt;
+    for (const v of vehicles) v.update(dt);
+    walker.update(dt, game.walker, game.mode === 'foot' && (!game.firstPerson || !played));
+    rig.update(dt, game, !played);
+    const eye = camera.getPosition();
+    // See farther from the air, keep the haze close on the ground.
+    const altitude = Math.max(0, eye.y - world.terrain.heightAt(eye.x, eye.z));
+    const reach = played ? Math.min(1, altitude / 600) : 0;
+    app.scene.fog.start = 700 + reach * 2200;
+    app.scene.fog.end = Math.min(9000, (quality.detail > 1000 ? 2400 : 900) + reach * 5500);
+    scenery.update(eye, 2, clock);
+    npcs?.update(dt, eye, quality.detail > 1000 ? 650 : 250);
+    hud.reticle();
     hudTime += dt;
-    if (hudTime >= 0.07 && !game.paused) {
-      updateHud();
+    if (hudTime >= 0.07) {
+      hud.text();
       hudTime = 0;
     }
   }
   frame(0);
-  updateHud();
+  hud.text();
   app.on('update', frame);
   app.start();
+  Object.assign(window, { simulator: { game, world, traffic, scenery, app } });
 }

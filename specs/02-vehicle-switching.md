@@ -1,6 +1,6 @@
 # Walk up and take the wheel
 
-**Status** — Approved and implemented
+**Status** — Approved and implemented. The switching rules still apply. Vehicles now park at real Mill Valley curbs, the trailhead, and the airfield apron ([spec 03](03-mill-valley-map.md)). The Sketchfab models listed below were later replaced by code-built models ([spec 07](07-low-poly-look.md)).
 
 You can drive the green Maluch to the trailhead, leave it there, race the pickup, then take either aircraft for a flight. When you return to the trailhead, the Maluch is where you left it. Every car, truck, and aircraft placed on this map works this way.
 
