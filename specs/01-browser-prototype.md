@@ -1,0 +1,83 @@
+# Anything Simulator browser prototype
+
+**Status** — Draft for approval
+
+## Player goal
+
+Start on a city sidewalk next to a cheerful green Fiat 126p (the Maluch). Explore the block on foot or drive the Maluch to the trailhead, where a pickup is parked for the muddy time trial. Continue to the airstrip to take off and land. The entire trip takes place on one map. Players can explore freely, drive to the airstrip without racing, and repeat any activity.
+
+## The map
+
+- One city block with a sidewalk loop, paved streets, and a few solid building exteriors. The Maluch is parked within 3 meters of the starting sidewalk spawn point.
+- One off-road course connected to the street and the airstrip access road. It has a pickup parked beside the trailhead, a marked start, three numbered checkpoints, and a separate finish. It passes through dirt, a visibly muddy stretch, and turns bordered by rocks and trees.
+- One airstrip with a marked runway, a turnaround area, and a small plane parked facing down the runway. The plane can circle the block and the trail, line up for an approach, and land on the same runway. Roads, the trail, and the runway are recognizable from the air.
+- Use simple, stylized 3D shapes for the prototype. Buildings, large rocks, and tree trunks block the player and both ground vehicles. The map leaves room to turn around them.
+
+## Textures and materials
+
+- Use CC0 textures from Poly Haven for the environment. Start with **Asphalt 02** for roads and the runway, **Dirt** for the dry trail, and **Brown Mud 02** for the muddy sections. Use the same library for concrete, rock, and bark, with ambientCG as a backup. [Asphalt 02](https://polyhaven.com/a/asphalt_02) · [Dirt](https://polyhaven.com/a/dirt) · [Brown Mud 02](https://polyhaven.com/a/brown_mud_02) · [Poly Haven license](https://polyhaven.com/license) · [ambientCG license](https://docs.ambientcg.com/license/)
+- Make road markings, checkpoint signs, and runway markings for the game. Use simple solid-color materials on the truck and plane. Bundle the textures with the game, start with 1024-pixel versions, and record each downloaded asset's source and license in `ASSET_CREDITS.md`.
+- For the Maluch, use the stock variant of **Fiat 126p Maluch - free** by **NETRUNNER_pl**. The Sketchfab listing offers three low-poly variants with individual textures and labels the download Creative Commons Attribution and NoAI. Credit the creator, link the source and license, and note the recolor in `ASSET_CREDITS.md` and the credits distributed with the game. [Model and texture download](https://sketchfab.com/3d-models/fiat-126p-maluch-free-907fe3ed09694c71b6b0e8b001d25d8d)
+- Recolor the painted body panels to a cheerful apple green (`#80C84D` as the starting swatch) in Blender or an image editor. Keep the supplied details for the lights, trim, and wheels. Export only the stock variant as a GLB with its textures embedded in `public/assets/models/`. [PlayCanvas GLB export guide](https://developer.playcanvas.com/user-manual/assets/models/exporting/)
+
+## Controls and game rules
+
+The prototype supports one player on a desktop browser with a keyboard and mouse. The screen shows the controls for the current mode.
+
+| Mode | Input | Expected result |
+| --- | --- | --- |
+| On foot | `W` / `S`, `A` / `D` | Walk forward / backward and left / right relative to where the camera is looking horizontally. |
+| Maluch or pickup | `W` / `S`, `A` / `D`, `Space` | Accelerate / reverse, steer left / right, and brake. Pressing reverse while moving forward slows the vehicle before it backs up. |
+| Plane | `W` / `S`, `A` / `D`, `↑` / `↓`, `Space` | Raise / lower throttle, steer on the ground or bank and turn in the air, raise / lower the nose, and brake on the ground. Throttle holds its setting when the keys are released. |
+| Any mode | Move mouse | Look left, right, up, and down. Mouse look changes the view without steering the vehicle. |
+| Any mode | `V` | Switch between first-person and third-person once per press. |
+| Any mode | `E` | On foot, enter the closest grounded vehicle within 3 meters if it is moving at 0.5 m/s or less and the prompt appears. In a vehicle, exit beside it under the same ground and speed conditions if there is room to stand. |
+| Any mode | `R` | Return to the starting sidewalk on foot or to the active vehicle's original parking spot. Clear motion and throttle. Pickup reset cancels the current race and preserves the session best. Plane reset clears flight and landing messages. |
+| Any mode | `Esc` | Release the cursor and pause. Losing browser focus or mouse capture also pauses and clears held controls. The simulation and race timer stay frozen during pause. |
+
+### Camera and mouse
+
+- A fresh page starts in third person. First person looks from the character's eye level, the driver's seat of the Maluch or pickup, or the plane's pilot seat. In third person, the mouse orbits the camera around the active character or vehicle. If a wall blocks the camera, it moves closer to the character or vehicle.
+- Keep the selected view when entering, exiting, or resetting a vehicle. Center the camera on the character or vehicle's forward direction when changing views, changing vehicles, or resetting.
+- Click **Play** to capture the mouse in the game. Click **Resume** after a pause to capture it again. Play starts or resumes once the browser confirms capture. Mouse movement while paused leaves the camera in place. [Pointer Lock specification](https://www.w3.org/TR/pointerlock/)
+
+### Truck time trial
+
+1. Driving the pickup forward across the start line starts the timer at zero. The HUD shows elapsed time and the next checkpoint. Passing any race marker in the Maluch leaves the race state unchanged.
+2. The truck must drive through checkpoints 1, 2, and 3 in order. Crossing a later checkpoint early leaves progress unchanged. Leaving the trail is allowed.
+3. Crossing the finish line in the course direction after all three checkpoints stops the timer. The HUD displays the result and the fastest completed time since the page loaded. An early finish crossing leaves the race running.
+4. Crossing the start line forward again after a finish starts another attempt. Crossing it during a race leaves the timer running. Leaving the truck also leaves the timer running, and only a truck under player control can advance the race. Reloading the page clears the session best.
+
+Mud must affect handling. On flat test sections, braking from the same speed must take at least 25% more distance on mud than on pavement with the same truck and braking input.
+
+### Flight
+
+1. The plane accelerates along the runway as throttle rises. From the runway, holding `↑` at 24 m/s or faster lifts it off. Below that speed, it stays grounded.
+2. The player controls climb, descent, and turns in the air. The HUD shows speed, throttle, and height above the runway. Use forgiving arcade handling so the player can circle the map and line up for another approach.
+3. At first ground contact after takeoff, a valid touchdown requires the wheels to be within the marked runway, forward speed of 15–32 m/s, descent of at most 4 m/s, bank of at most 15° from level, and heading within 20° of either runway direction. The plane then rolls on its wheels.
+4. The HUD shows **Landing complete** once the plane slows to 0.5 m/s or less while still on the runway after a valid touchdown. An invalid touchdown or flying beyond the map boundary shows **Press R to reset** and freezes the plane until reset.
+
+## Proposed implementation
+
+- Use the standalone PlayCanvas Engine with TypeScript and Vite. Keep the scene, game logic, and tests in this repository and build a static web app. Use WebGL 2 for the prototype and PlayCanvas physics for collisions and ground contact. [PlayCanvas standalone guide](https://developer.playcanvas.com/user-manual/engine/standalone/) · [PlayCanvas physics](https://developer.playcanvas.com/user-manual/physics/)
+- Build on the [project scaffold](00-project-scaffold.md). Put input and camera code in `src/controls/`, map generation in `src/world/`, gameplay rules in `src/gameplay/`, and bundled assets in `public/assets/`.
+- Keep separate movement controllers for walking, driving, and flying. Share the map and input handling, and route controls to one mode at a time. Keep traction, takeoff speed, and touchdown limits in named settings so they can be tested and adjusted as play feel is tuned.
+- Limit this version to one map, one Maluch, one pickup, one aircraft, and one timed course. Later versions can add building interiors, race opponents, multiplayer, touch and gamepad controls, persistent records, and deforming mud.
+
+## Acceptance checks
+
+| Check | Pass condition |
+| --- | --- |
+| Explore and switch modes | From a fresh page, the green Fiat 126p is visible and within entry range. Walk around the block, return and drive the Maluch to the trailhead, then switch to the pickup. Drive to the airstrip, park and exit, then enter the plane. On each entry or exit, the camera follows the new subject and the HUD shows its controls. |
+| Look and switch views | From both views, move the mouse left, right, up, and down while on foot, while driving, and while flying. The image follows the mouse. While in a vehicle, moving the mouse leaves steering and flight controls unchanged. `V` switches the view once per press, and entering or exiting a vehicle keeps that view. |
+| Race and retry | Drive the Maluch through the start and confirm the timer stays idle. Complete the course twice in the pickup. Early checkpoints and finish crossings leave progress unchanged. Each valid finish shows its time, and the best time equals the faster valid finish. A pickup reset cancels an active attempt while keeping the best time. |
+| Fly and land | Take off under player control, fly over the city, turn back, touch down on the runway, brake to a stop, and exit. The success message appears only after a valid landing and stop. An off-runway touchdown offers reset and the plane can take off again after reset. |
+| Recover and resume | Reset returns the player on foot or each vehicle to its own starting position. Pressing `Esc` or switching tabs during a race releases the cursor and pauses the timer and movement. Clicking **Resume** restores mouse look and clears any previously held driving inputs. |
+| Load models and textures | The Maluch and its green paint and trim, along with pavement, dirt, mud, concrete, rock, and bark, load from the static game build. Every downloaded model and texture has a source and license entry in `ASSET_CREDITS.md`. |
+| Browser and performance | The static build runs in desktop Chrome and Firefox with WebGL 2. On the development computer in Chrome at 1280 × 720, target a median of at least 30 FPS in each mode during a representative playthrough. Record the machine and results with the test run. |
+
+## Test and review order
+
+1. Approve this spec before writing tests or game code.
+2. Write failing unit tests in `tests/unit/` for control handoffs, view switching and pause, ordered checkpoint tracking and timing, surface grip, and takeoff and landing rules. Then implement the prototype.
+3. Add `tests/e2e/01-browser-prototype.spec.ts` after implementation. Exercise the walk, race, and flight sequence through browser controls, plus view switching, mouse capture and release, and the invalid finish and recovery paths. Check mouse look and texture appearance on a playthrough and record the performance run separately.
