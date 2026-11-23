@@ -15,6 +15,8 @@ Mill Valley is busy. Cars drive the real streets and stop for each other and for
 - **Temperaments and carjacking.** Drivers are cautious, bold, or reckless around you, and you can take any slow car. See [spec 08](08-player-and-carjacking.md).
 - **Population.** About 70 cars keep circulating within 800 m of the player. Cars that fall more than 900 m behind respawn on a random road 250 to 800 m away, out of sight in the haze. This keeps the town busy wherever you go.
 
+Drivers also stop for [traffic lights and stop signs](11-traffic-control.md) and honk when you're in their way (see [sound](10-sound.md)).
+
 ## People
 
 - About 80 pedestrians walk footways, trails, fire roads, and the sidewalks beside residential and larger streets, 1.2–1.6 m/s. Mill Valley has kids too: one in six is a child.

@@ -10,6 +10,7 @@ import { Vehicle, type KinematicBox } from '../physics/vehicle';
 import type { PhysicsWorld } from '../physics/world';
 import type { Layout, ParkingSpot } from './fleet';
 import { specs, type CarStyle, type ModelId, type VehicleSpec } from './vehicles';
+import { conditionLoss, damageRules, enginePower, stage, type Dent } from './damage';
 
 export const radians = degrees;
 export { clamp };
@@ -77,6 +78,10 @@ export interface VehicleEntry {
   taken: boolean;
   /** The pilot has already been hurt by this crash. */
   crashHurt?: boolean;
+  /** Cars: 0–100%. */
+  condition: number;
+  /** Dents in the model frame, oldest first; cleared by a reset. */
+  dents: Dent[];
 }
 
 /** What the simulation needs from a car about to be taken. */
@@ -123,6 +128,10 @@ export class Simulation {
   result: number | null = null;
   time = 0;
   npcs?: Npcs;
+  /** Mouse sensitivity multiplier from the settings. */
+  sensitivity = 1;
+  /** Pull the mouse back (and press ↓) to climb. */
+  yoke = true;
   health = healthRules.max;
   /** Simulation time of the last damage. */
   lastHurt = -Infinity;
@@ -157,7 +166,7 @@ export class Simulation {
       const physics = spec.kind === 'car' ? new Car(spec) : new Plane(spec);
       physics.place(world, spot.x, spot.z, spot.yaw);
       this.park(physics);
-      const entry: VehicleEntry = { id: spot.id, model: spot.model, spec, spot, physics, complete: false, taken: false };
+      const entry: VehicleEntry = { id: spot.id, model: spot.model, spec, spot, physics, complete: false, taken: false, condition: 100, dents: [] };
       this.byId.set(spot.id, entry);
       return entry;
     });
@@ -186,6 +195,10 @@ export class Simulation {
   get car() {
     const p = this.current?.physics;
     return p instanceof Car ? p : undefined;
+  }
+  /** The strongest impact on the player's vehicle in the last step, m/s. */
+  get impact() {
+    return this.frameImpact;
   }
   /** True while the player can't act: tumbling, getting up, or knocked out. */
   get helpless() {
@@ -280,10 +293,12 @@ export class Simulation {
   }
   look(dx: number, dy: number) {
     if (this.paused) return;
+    dx *= this.sensitivity;
+    dy *= this.sensitivity;
     if (this.flying) {
-      // Like a yoke: pull back (move the mouse down) to raise the nose.
+      // Like a yoke: pull back (move the mouse down) to raise the nose, unless turned off.
       this.aimYaw -= dx * aimSpeed;
-      this.aimPitch = clamp(this.aimPitch + dy * aimSpeed, -1.45, 1.45);
+      this.aimPitch = clamp(this.aimPitch + (this.yoke ? dy : -dy) * aimSpeed, -1.45, 1.45);
       return;
     }
     if (this.mode === 'foot' && !this.walker.tumble) this.walker.yaw -= dx * lookSpeed;
@@ -368,6 +383,8 @@ export class Simulation {
       complete: false,
       paint: pose.paint,
       taken: true,
+      condition: 100,
+      dents: [],
     };
     entry.spot.id = entry.id;
     // Keep only a handful of taken cars around: clear out the oldest.
@@ -417,6 +434,9 @@ export class Simulation {
     p.body.wake();
     e.complete = false;
     e.crashHurt = false;
+    e.condition = 100;
+    e.dents.length = 0;
+    if (p instanceof Car) p.power = 1;
     this.notice = '';
     this.center();
     if (e.id === this.layout.raceVehicle) {
@@ -455,6 +475,27 @@ export class Simulation {
       this.best = Math.min(this.best ?? Infinity, this.elapsed);
       this.nextGate = 0;
     } else this.nextGate++;
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Car damage
+
+  private damage(e: VehicleEntry, hit: { speed: number; point: V3; normal: V3 }) {
+    const p = e.physics as Car;
+    const before = stage(e.condition);
+    e.condition = Math.max(0, e.condition - conditionLoss(hit.speed));
+    p.power = enginePower(e.condition);
+    // Into the model frame: the origin is on the ground below the center of gravity.
+    const b = p.body;
+    const base = b.position.add(b.up.scale(-p.cgHeight));
+    const point = b.orientation.unrotate(hit.point.sub(base));
+    const normal = b.orientation.unrotate(hit.normal).normalize();
+    e.dents.push({
+      point: [point.x, point.y, point.z],
+      normal: [normal.x, normal.y, normal.z],
+      depth: (hit.speed - damageRules.free) * damageRules.dentPerSpeed,
+    });
+    if (e === this.current && stage(e.condition) === 'wrecked' && before !== 'wrecked') this.message('Engine wrecked · R to tow', 4);
   }
 
   // ---------------------------------------------------------------------------------------
@@ -543,12 +584,20 @@ export class Simulation {
     const before = c ? this.active : undefined;
     if (c) this.control(c, dt, keys);
     this.frameImpact = 0;
+    const hits = new Map<VehicleEntry, { speed: number; point: V3; normal: V3 }>();
     for (let t = 0; t < dt - 1e-9; t += physicsStep) {
       const h = Math.min(physicsStep, dt - t);
       for (const e of this.vehicles) e.physics.step(h, this.world);
       if (c?.physics instanceof Car) this.frameImpact = Math.max(this.frameImpact, c.physics.impact);
       this.collideVehicles();
+      // The strongest hit on each car this frame, for damage.
+      for (const e of this.vehicles) {
+        const p = e.physics;
+        if (!(p instanceof Car) || !p.contact || p.impact <= damageRules.free) continue;
+        if (p.impact > (hits.get(e)?.speed ?? 0)) hits.set(e, { speed: p.impact, ...p.contact });
+      }
     }
+    for (const [e, hit] of hits) this.damage(e, hit);
     if (c && this.mode === c.id) {
       this.keepInBounds(c);
       this.updateFlight(c);
@@ -563,6 +612,7 @@ export class Simulation {
     p.driven = true;
     if (keys.size) p.body.wake();
     if (p instanceof Car) {
+      p.power = enginePower(e.condition);
       const forward = p.speed;
       let throttle = 0,
         brake = 0.02;
@@ -574,13 +624,14 @@ export class Simulation {
         else throttle = -0.6;
       }
       p.controls = { throttle, brake, steer: axis(keys, 'KeyD', 'KeyA'), handbrake: keys.has('Space') };
+      if (throttle && e.condition <= 0 && !this.notice) this.message('Engine wrecked · R to tow', 2);
       return;
     }
     const throttle = clamp(p.controls.throttle + axis(keys, 'KeyW', 'KeyS') * 0.5 * dt, 0, 1);
     const aim = mouseAim(p, this.aim);
     const side = axis(keys, 'KeyD', 'KeyA');
     // Yoke convention: ↓ pulls the nose up, ↑ pushes it down.
-    const nose = axis(keys, 'ArrowDown', 'ArrowUp');
+    const nose = axis(keys, 'ArrowDown', 'ArrowUp') * (this.yoke ? 1 : -1);
     if (side) {
       if (p.onGround) aim.steer = side;
       else aim.roll = side;
@@ -803,7 +854,7 @@ export class Simulation {
         v = new V3((v.x * slowed) / h, v.y, (v.z * slowed) / h);
       }
       if (t.mode === 'tuck') t.spin = new V3(0, 1, 0).cross(new V3(v.x, 0, v.z)).scale(1 / radius);
-      else t.spin = t.spin.scale(Math.max(0, 1 - 3 * dt));
+      else t.spin = t.spin.scale(Math.max(0, 1 - 3 * dt)).add(this.flatten(t.orientation));
     }
     t.orientation = t.orientation.integrate(t.spin, dt);
     t.center = c;
@@ -813,10 +864,39 @@ export class Simulation {
     w.y = c.y - radius;
     w.speed = Math.hypot(v.x, v.z);
     w.forward = w.side = 0;
-    t.rest = onGround && v.length() < 0.6 ? t.rest + dt : 0;
+    // A ragdoll comes to rest lying flat (or gives up trying after a few seconds).
+    const flat =
+      t.mode === 'tuck' ||
+      t.time > 4 ||
+      (Math.abs(t.orientation.rotate(new V3(0, 1, 0)).y) < 0.3 && Math.abs(t.orientation.rotate(new V3(1, 0, 0)).y) < 0.3);
+    t.rest = onGround && v.length() < 0.6 && flat ? t.rest + dt : 0;
     if (t.rest > 0.9 && this.knockedOut <= 0) {
       Object.assign(w, { tumble: null, getUp: 0, lying: t.orientation, y: ground, vy: 0, yaw: t.heading });
     }
+  }
+
+  /** Angular velocity that lays a body flat on its back or front. */
+  private flatten(orientation: Quat) {
+    let omega = new V3(0, 0, 0);
+    // Tip both the head-to-hips axis and the shoulder line toward level.
+    const pairs: [V3, V3][] = [
+      [new V3(0, 1, 0), new V3(1, 0, 0)],
+      [new V3(1, 0, 0), new V3(0, 0, 1)],
+    ];
+    for (const [local, pivot] of pairs) {
+      const a = orientation.rotate(local);
+      const level = new V3(a.x, 0, a.z);
+      if (level.length() < 0.05) {
+        // Standing straight up (or on end): topple about a perpendicular body axis.
+        omega = omega.add(orientation.rotate(pivot).scale(4));
+        continue;
+      }
+      const axis = a.cross(level.normalize());
+      const l = axis.length();
+      if (l < 1e-6) continue;
+      omega = omega.add(axis.scale((5 * Math.asin(clamp(Math.abs(a.y), 0, 1))) / l));
+    }
+    return omega;
   }
 
   private spotOccupied(e: VehicleEntry) {

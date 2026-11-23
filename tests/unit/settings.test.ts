@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { defaultSettings, graphics, loadSettings, saveSettings, type Settings } from '../../src/settings';
+
+function memory(initial: Record<string, string> = {}) {
+  const data = { ...initial };
+  return {
+    data,
+    getItem: (k: string) => data[k] ?? null,
+    setItem: (k: string, v: string) => {
+      data[k] = v;
+    },
+  };
+}
+const broken = {
+  getItem: () => {
+    throw new Error('blocked');
+  },
+  setItem: () => {
+    throw new Error('blocked');
+  },
+};
+
+describe('settings', () => {
+  it('falls back to the defaults with empty, broken or throwing storage', () => {
+    expect(loadSettings(memory(), '')).toEqual(defaultSettings);
+    expect(loadSettings(memory({ 'anything-simulator:settings': '{not json' }), '')).toEqual(defaultSettings);
+    expect(loadSettings(broken, '')).toEqual(defaultSettings);
+    expect(() => saveSettings(broken, defaultSettings)).not.toThrow();
+    expect(defaultSettings).toMatchObject({ quality: 'high', traffic: true, mouse: 1, yoke: true, volume: 0.7, time: 'cycle' });
+  });
+
+  it('clamps numbers, rejects unknown choices and round-trips', () => {
+    const store = memory({
+      'anything-simulator:settings': JSON.stringify({ quality: 'ultra', traffic: 'yes', mouse: 9, volume: -1, time: 'night', yoke: false }),
+    });
+    const s = loadSettings(store, '');
+    expect(s).toEqual({ ...defaultSettings, mouse: 2.5, volume: 0, time: 'night', yoke: false });
+    const changed: Settings = { ...s, quality: 'medium', mouse: 0.5 };
+    saveSettings(store, changed);
+    expect(loadSettings(store, '')).toEqual(changed);
+  });
+
+  it('lets the URL override graphics and traffic for one visit without saving', () => {
+    const store = memory();
+    saveSettings(store, { ...defaultSettings, quality: 'high' });
+    const s = loadSettings(store, '?quality=low&traffic=off');
+    expect(s.quality).toBe('low');
+    expect(s.traffic).toBe(false);
+    expect(loadSettings(store, '').quality).toBe('high');
+    expect(loadSettings(store, '?quality=medium').quality).toBe('medium');
+  });
+
+  it('defines three graphics levels with growing reach', () => {
+    expect(graphics.low).toMatchObject({ detail: 700, trees: 350, fineTerrain: 450, shadows: 0, cars: 30 });
+    expect(graphics.medium).toMatchObject({ detail: 1500, trees: 800, fineTerrain: 750, shadows: 1024, cars: 50 });
+    expect(graphics.high).toMatchObject({ detail: 2600, trees: 1500, fineTerrain: 1100, shadows: 2048, cars: 70 });
+  });
+});

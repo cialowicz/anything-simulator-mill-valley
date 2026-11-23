@@ -2,7 +2,7 @@
 
 "Anything Simulator" is a computer/video game that I am building together with my 10-year-old son. He's just getting started coding and using AI. Most of the interactions and prompts here will be written by him.
 
-Explore the real streets of Mill Valley, California, on foot, in any of eleven parked cars and trucks, or in two airplanes. Real OpenStreetMap streets, fire roads and buildings sit on real elevation data, from the redwood canyons of Mt. Tamalpais down to Richardson Bay. NPC cars drive the streets, people walk the sidewalks and trails, and small airplanes fly the pattern. Every model is low poly and code-generated, colored with gradients instead of textures. You start downtown, beside a cheerful green Fiat 126p Maluch. The game runs locally in a desktop browser with WebGL 2, a keyboard, and a mouse.
+Explore the real streets of Mill Valley, California, on foot, in any of eleven parked cars and trucks, or in two airplanes. Real OpenStreetMap streets, fire roads and buildings sit on real elevation data, from the redwood canyons of Mt. Tamalpais down to Richardson Bay. NPC cars drive the streets and stop at the town's real traffic lights and stop signs, people walk the sidewalks and trails, and small airplanes fly the pattern. The sun crosses the sky, fog rolls in over the ridge, and the town lights up at night. Engines, tires, wind and horns are all synthesized as you play. Every model is low poly and code-generated, colored with gradients instead of textures. You start downtown, beside a cheerful green Fiat 126p Maluch. The game runs locally in a desktop browser with WebGL 2, a keyboard, and a mouse.
 
 ## Run it locally
 
@@ -18,15 +18,15 @@ Open the local URL that Vite prints and click **Play** to capture the mouse.
 | Where | Controls |
 | --- | --- |
 | On foot | WASD walk, Shift run, Space jump, mouse look. Walk up to a vehicle and press **E**. Walk up to a slow car in traffic and press **E** to take it! |
-| Driving | W gas, S brake then reverse, A/D steer, Space handbrake (slide around corners!). **E** gets out at any speed: you tuck and roll, or ragdoll if you're going fast, and it hurts. |
+| Driving | W gas, S brake then reverse, A/D steer, Space handbrake (slide around corners!), **H** horn. **E** gets out at any speed: you tuck and roll, or ragdoll if you're going fast, and it hurts. Crashes dent the car and can wreck the engine. **R** tows it back, good as new. |
 | Flying | Point the mouse where you want to go: the airplane banks to follow the circle. Up and down work like a yoke: pull the mouse back (down) to climb. W/S set the throttle. On the runway, pull back to take off. A/D and ↓/↑ override roll and pitch. Space brakes the wheels. After a crash, E climbs out. |
-| Anywhere | **V** switches first and third person, **R** resets, and **Esc** pauses. The pause menu can jump you downtown, to the Old Railroad Grade, or to the airfield. |
+| Anywhere | **V** switches first and third person, **R** resets, **Tab** opens the big map, **M** mutes, and **Esc** pauses. The pause menu can jump you downtown, to the Old Railroad Grade, or to the airfield, give you directions to any of them, and has **Settings**. |
 
 Your health bar is under your vehicle's name. Bailing out at speed, getting hit by a car, and crashing all hurt. Health slowly comes back while you rest. At zero you're knocked out and wake up downtown. Most drivers stop if you step in front of them, some swerve around you, and a few reckless ones might just run you over!
 
 The Trail pickup waits at the bottom of the **Old Railroad Grade**. Drive up through the start gate and race the three checkpoints to the finish. There's a muddy stretch on the way. The Cessna 172 and the A-37B jet are parked at **Richardson Bay Airfield**, a made-up island airstrip in the bay. Taxi onto the runway, take off, explore, and land back on the runway.
 
-Add `?quality=low` to the URL for slower computers. Add `?traffic=off` for an empty town.
+Open **Settings** in the menu to choose Low, Medium or High graphics, turn traffic off, change the mouse sensitivity or volume, switch off the yoke-style flying, or pin the time of day. The browser remembers your choices. The URL options `?quality=low` and `?traffic=off` still work for one visit.
 
 To rebuild the map from OpenStreetMap and the elevation tiles, run `npm run map:fetch`, then `npm run map:build`.
 
@@ -52,7 +52,8 @@ The GitHub Actions workflow runs the unit and browser tests on pushes to `main`.
 | `src/engine/` | PlayCanvas startup, world and actor rendering, camera, and HUD. |
 | `src/controls/` | Keyboard, mouse, and pause handling. |
 | `src/physics/` | Rigid bodies, sprung wheels and tires, cars, and aircraft. |
-| `src/gameplay/` | Vehicle specs, game rules, the race, NPC traffic, and air traffic. |
+| `src/gameplay/` | Vehicle specs, game rules, the race, NPC traffic and traffic lights, air traffic, directions, car damage, and the time of day. |
+| `src/audio/` | Synthesized engine, tire, wind, horn and town sounds. |
 | `src/world/` | The Mill Valley map, trees, and the low-poly mesh builder and models. |
 | `scripts/` | The map download and build pipeline. |
 | `public/data/` | The generated Mill Valley map. |

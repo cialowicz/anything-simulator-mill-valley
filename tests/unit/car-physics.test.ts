@@ -187,3 +187,22 @@ describe('hills, walls and other cars', () => {
     expect(car.flooded).toBe(true);
   });
 });
+
+describe('engine damage', () => {
+  it('accelerates less with a weakened engine and not at all when wrecked', () => {
+    const world = flatWorld();
+    // Speed gained from 12 m/s, where engine power (not grip) limits the pull.
+    const gain = (power: number) => {
+      const car = launched(specs.sedan, 12, world);
+      car.power = power;
+      drive(car, world, 3, { throttle: 1 });
+      return car.speed - 12;
+    };
+    const full = gain(1),
+      weak = gain(0.6),
+      dead = gain(0);
+    expect(weak).toBeLessThan(full * 0.8);
+    expect(weak).toBeGreaterThan(0);
+    expect(dead).toBeLessThan(0);
+  });
+});

@@ -59,6 +59,25 @@ else {
   await writeFile(osmFile, Buffer.from(await response.arrayBuffer()));
 }
 
+// Traffic signals and stop signs are tagged on nodes, not ways.
+const controlFile = new URL('controls.json', rawDir);
+if (await exists(controlFile)) console.log('Traffic controls already cached');
+else {
+  console.log('Downloading traffic signals and stop signs…');
+  const response = await fetchWithRetry(
+    'https://overpass-api.de/api/interpreter',
+    {
+      method: 'POST',
+      headers: { 'User-Agent': userAgent, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        data: `[out:json][timeout:120];node["highway"~"^(traffic_signals|stop|give_way)$"](${bbox});out;`,
+      }),
+    },
+    'Overpass controls',
+  );
+  await writeFile(controlFile, Buffer.from(await response.arrayBuffer()));
+}
+
 const zoom = 14;
 const tileX = (lon) => Math.floor(((lon + 180) / 360) * 2 ** zoom);
 const tileY = (lat) => {

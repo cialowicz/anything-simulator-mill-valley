@@ -12,10 +12,21 @@
 - [Low-poly look](specs/07-low-poly-look.md) — Every model generated in code, flat-shaded with gradients and no textures, plus a dev model gallery.
 - [Health, bailing out, and carjacking](specs/08-player-and-carjacking.md) — Health and knockouts, tuck-and-roll and ragdoll bail-outs, taking cars from traffic, cautious, bold, and reckless drivers, jointed walk, run, and jump animation, and yoke-style, gentler mouse flying.
 
+- [Settings](specs/09-settings.md) — Low, Medium and High graphics, traffic on or off, mouse sensitivity, yoke-style flying, volume and time of day, applied at once and remembered by the browser.
+- [Sound](specs/10-sound.md) — Synthesized engines with a five-speed gearbox, tire squeal and crunch, wind, propeller and jet, horns, crash thumps, footsteps, honking NPC drivers and passing traffic.
+- [Traffic lights and stop signs](specs/11-traffic-control.md) — Mill Valley's real signals and stop signs from OpenStreetMap, plus stops where side streets meet bigger roads. NPC drivers obey them in their own style.
+- [Day and night](specs/12-day-and-night.md) — A 24-minute day with a moving sun, sunset colors, stars, lit windows, streetlights, headlights, and a marine layer mornings and evenings.
+- [Directions](specs/13-navigation.md) — A* routes along streets or trails to any place, turn-by-turn calls, the route on the minimap, and a big map on Tab.
+- [Car damage](specs/14-car-damage.md) — Condition lost in crashes, dents where you hit, steam, then smoke and lost power, a wrecked engine, and R to tow it back.
+- Polish — Ragdolls settle flat and no limb sinks into the ground. A side-view check of the walk, run and jump. The Firefox browser tests are confirmed to draw on the GPU.
+
 ## Ideas for next time
 
-- Engine and tire sounds, and a radio.
-- Traffic lights and stop signs that NPC cars obey.
+- A radio with code-made music.
+- Collectibles at real landmarks that unlock vehicles and paint colors.
+- More challenges: deliveries, precision landings, and a downhill run.
+- Police that chase you after a carjacking.
+- A parachute, mountain bikes for the fire roads, and sailing.
 - Building interiors and shop signs downtown.
 - Gamepad and touch controls.
 - Saved race records.

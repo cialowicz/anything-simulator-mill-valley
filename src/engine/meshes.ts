@@ -1,4 +1,6 @@
 import {
+  BLEND_ADDITIVE,
+  Color,
   type GraphicsDevice,
   Entity,
   Mesh,
@@ -24,6 +26,62 @@ export function lowPolyMaterial() {
   return shared;
 }
 
+let windows: StandardMaterial | undefined;
+/** Building glass that glows warm at night. */
+export function windowMaterial() {
+  if (!windows) {
+    windows = lowPolyMaterial().clone() as StandardMaterial;
+    windows.emissive = new Color(1, 0.78, 0.45);
+    windows.emissiveIntensity = 0;
+    windows.update();
+  }
+  return windows;
+}
+
+let glow: StandardMaterial | undefined;
+/** Lamps that shine in their own vertex colors: streetlights, headlights, taillights. */
+export function glowMaterial() {
+  if (!glow) {
+    glow = new StandardMaterial();
+    glow.diffuse = new Color(0, 0, 0);
+    glow.emissiveVertexColor = true;
+    glow.vertexColorGamma = true;
+    glow.emissive = new Color(1, 1, 1);
+    glow.useLighting = false;
+    glow.update();
+  }
+  return glow;
+}
+
+let stars: StandardMaterial | undefined;
+/** Additive and unlit, so faded-out stars vanish against the sky. */
+export function starMaterial() {
+  if (!stars) {
+    stars = new StandardMaterial();
+    stars.diffuse = new Color(0, 0, 0);
+    stars.emissive = new Color(1, 1, 1);
+    stars.useLighting = false;
+    stars.useFog = false;
+    stars.blendType = BLEND_ADDITIVE;
+    stars.depthWrite = false;
+    stars.update();
+  }
+  return stars;
+}
+
+/** Night-light state shared by everything that glows. */
+export const night = { on: false, glow: 0 };
+
+export function setNightGlow(lightsOn: boolean, amount: number) {
+  night.on = lightsOn;
+  night.glow = amount;
+  const w = windowMaterial();
+  if (Math.abs(w.emissiveIntensity - amount * 0.9) > 0.01) {
+    w.emissiveIntensity = amount * 0.9;
+    w.update();
+  }
+}
+
 export function toMesh(device: GraphicsDevice, data: MeshData) {
   const mesh = new Mesh(device);
   mesh.setPositions(data.positions);
@@ -42,12 +100,12 @@ export function meshEntity(
   device: GraphicsDevice,
   name: string,
   data: MeshData | Mesh,
-  options: { castShadows?: boolean; receiveShadows?: boolean } = {},
+  options: { castShadows?: boolean; receiveShadows?: boolean; material?: StandardMaterial } = {},
 ) {
   const entity = new Entity(name);
   const mesh = data instanceof Mesh ? data : toMesh(device, data);
   entity.addComponent('render', {
-    meshInstances: [new MeshInstance(mesh, lowPolyMaterial())],
+    meshInstances: [new MeshInstance(mesh, options.material ?? lowPolyMaterial())],
     castShadows: options.castShadows ?? true,
     receiveShadows: options.receiveShadows ?? true,
   });

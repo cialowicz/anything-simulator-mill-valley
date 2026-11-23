@@ -16,6 +16,8 @@ export interface VehicleModel {
   /** One wheel centered on the origin with its axle along x. Symmetric, so it fits either side. */
   wheel: MeshData;
   wheels: WheelMount[];
+  /** Headlight and taillight faces that glow at night, just proud of the body. */
+  lamps?: MeshData;
   /** Propeller or rotor blades centered on the origin, spinning about the z axis. */
   propeller?: { mesh: MeshData; hub: Vec3 };
 }

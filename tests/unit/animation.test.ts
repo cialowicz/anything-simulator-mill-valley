@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Animator, type Motion, type Pose } from '../../src/gameplay/animation';
+import { Animator, groundLift, posePoints, skeleton, type Motion, type Pose } from '../../src/gameplay/animation';
+import { Quat, V3 } from '../../src/physics/math';
+import { heroLook, personModel } from '../../src/world/models';
 
 const still: Motion = { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: 1.75 };
 const dt = 1 / 60;
@@ -89,5 +91,38 @@ describe('jumping, falling, swimming and tumbling', () => {
   it('strokes with the arms while swimming', () => {
     const swim = cycle({ ...still, swimming: true, forward: 1.5 });
     expect(peak(swim, (p) => x(p, 'leftUpperArm'))).toBeGreaterThan(60);
+  });
+});
+
+describe('keeping a tumbling body out of the ground', () => {
+  const bones = skeleton(personModel(heroLook));
+  const standing = new Animator().update(dt, still);
+  const lowest = (points: V3[]) => Math.min(...points.map((p) => p.y));
+
+  it('places a standing body from its soles to the top of its head', () => {
+    const points = posePoints(bones, standing, new V3(0, 0, 0), new Quat(0, 0, 0, 1));
+    expect(lowest(points)).toBeGreaterThan(-0.05);
+    expect(lowest(points)).toBeLessThan(0.08);
+    expect(Math.max(...points.map((p) => p.y))).toBeGreaterThan(heroLook.height - 0.25);
+    expect(groundLift(points, () => 0)).toBeLessThan(0.06);
+  });
+
+  it('follows the joints: a thigh raised forward puts the foot out in front', () => {
+    const kick: Pose = { ...standing, joints: { ...standing.joints, leftThigh: [90, 0, 0], leftShin: [0, 0, 0] } };
+    const points = posePoints(bones, kick, new V3(0, 0, 0), new Quat(0, 0, 0, 1));
+    expect(Math.min(...points.map((p) => p.z))).toBeLessThan(-0.6);
+  });
+
+  it('lifts a body lying on its back until every limb clears the ground', () => {
+    const onBack = Quat.axisAngle(new V3(1, 0, 0), -Math.PI / 2);
+    const sunk = posePoints(bones, standing, new V3(0, -0.85, 0), onBack);
+    const lift = groundLift(sunk, () => 0);
+    expect(lift).toBeGreaterThan(0.5);
+    const raised = sunk.map((p) => new V3(p.x, p.y + lift, p.z));
+    expect(lowest(raised)).toBeGreaterThanOrEqual(-1e-6);
+    // On a slope, each point is checked against the ground beneath it.
+    const slope = (x: number, z: number) => z * 0.3;
+    const lifted = groundLift(sunk, slope);
+    for (const p of sunk) expect(p.y + lifted).toBeGreaterThanOrEqual(slope(p.x, p.z) - 1e-6);
   });
 });

@@ -1,0 +1,213 @@
+// The game's sound, synthesized live with Web Audio: engine, tires, wind, propeller and jet,
+// horn, crashes, footsteps, NPC honks and passing traffic. No audio files. It follows the
+// targets from mix.ts, so the logic stays testable.
+import { mixFor, attenuate, pan, type Mix, type SoundState } from './mix';
+
+const smooth = 0.06;
+
+export class SoundSystem {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private noise!: AudioBuffer;
+  private engine!: { a: OscillatorNode; b: OscillatorNode; filter: BiquadFilterNode; gain: GainNode };
+  private squeal!: GainNode;
+  private crunch!: GainNode;
+  private wind!: GainNode;
+  private prop!: { osc: OscillatorNode; gain: GainNode };
+  private jet!: { osc: OscillatorNode; roar: GainNode; gain: GainNode };
+  private traffic!: { osc: OscillatorNode; panner: StereoPannerNode; gain: GainNode };
+  private hornUntil = 0;
+  volume = 0.7;
+  muted = false;
+  /** The latest targets, for tests and debugging. */
+  last: Mix | null = null;
+
+  /** Creates or resumes the audio context; call from a click. */
+  start() {
+    if (typeof AudioContext === 'undefined') return;
+    if (!this.ctx) this.build(new AudioContext());
+    void this.ctx!.resume();
+  }
+
+  get state() {
+    return {
+      context: this.ctx?.state ?? 'none',
+      engineFreq: this.last?.engine.freq ?? 0,
+      engineGain: this.last?.engine.gain ?? 0,
+      horn: this.ctx ? this.ctx.currentTime < this.hornUntil : false,
+    };
+  }
+
+  private build(ctx: AudioContext) {
+    this.ctx = ctx;
+    this.master = ctx.createGain();
+    this.master.gain.value = 0;
+    // Gentle limiting so stacked sounds don't clip.
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -10;
+    limiter.ratio.value = 6;
+    this.master.connect(limiter).connect(ctx.destination);
+
+    const n = ctx.sampleRate * 2;
+    this.noise = ctx.createBuffer(1, n, ctx.sampleRate);
+    const data = this.noise.getChannelData(0);
+    let seed = 12345;
+    for (let i = 0; i < n; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      data[i] = seed / 2147483648 - 1;
+    }
+    const noiseSource = () => {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noise;
+      src.loop = true;
+      src.start();
+      return src;
+    };
+    const voice = (input: AudioNode, ...chain: AudioNode[]) => {
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      let node = input;
+      for (const c of chain) node = node.connect(c) as AudioNode;
+      node.connect(gain).connect(this.master);
+      return gain;
+    };
+    const filter = (type: BiquadFilterType, frequency: number, q = 1) => {
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = frequency;
+      f.Q.value = q;
+      return f;
+    };
+
+    // Engine: a sawtooth and a square an octave down, through a filter that opens with the gas.
+    const a = ctx.createOscillator();
+    a.type = 'sawtooth';
+    const b = ctx.createOscillator();
+    b.type = 'square';
+    const engineFilter = filter('lowpass', 600, 2);
+    const mixIn = ctx.createGain();
+    a.connect(mixIn);
+    const half = ctx.createGain();
+    half.gain.value = 0.6;
+    b.connect(half).connect(mixIn);
+    this.engine = { a, b, filter: engineFilter, gain: voice(mixIn, engineFilter) };
+    a.start();
+    b.start();
+
+    this.squeal = voice(noiseSource(), filter('bandpass', 1500, 9));
+    this.crunch = voice(noiseSource(), filter('lowpass', 700, 0.7));
+    this.wind = voice(noiseSource(), filter('lowpass', 420, 0.5));
+
+    const prop = ctx.createOscillator();
+    prop.type = 'sawtooth';
+    this.prop = { osc: prop, gain: voice(prop, filter('lowpass', 900, 1.5)) };
+    prop.start();
+
+    const whine = ctx.createOscillator();
+    whine.type = 'sine';
+    this.jet = { osc: whine, gain: voice(whine), roar: voice(noiseSource(), filter('bandpass', 700, 0.8)) };
+    whine.start();
+
+    const hum = ctx.createOscillator();
+    hum.type = 'sawtooth';
+    const panner = ctx.createStereoPanner();
+    this.traffic = { osc: hum, panner, gain: voice(hum, filter('lowpass', 260, 1), panner) };
+    hum.start();
+  }
+
+  /** Moves every voice toward the targets for this moment. */
+  update(state: SoundState) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const level = this.muted ? 0 : this.volume;
+    this.master.gain.setTargetAtTime(state.paused ? 0 : level, t, 0.05);
+    const m = mixFor({ ...state, volume: 1 });
+    this.last = mixFor({ ...state, volume: this.muted ? 0 : this.volume });
+    const set = (p: AudioParam, v: number) => p.setTargetAtTime(v, t, smooth);
+    set(this.engine.a.frequency, m.engine.freq);
+    set(this.engine.b.frequency, m.engine.freq / 2);
+    set(this.engine.filter.frequency, m.engine.brightness);
+    set(this.engine.gain.gain, m.engine.gain);
+    set(this.squeal.gain, m.squeal);
+    set(this.crunch.gain, m.crunch);
+    set(this.wind.gain, m.wind);
+    set(this.prop.osc.frequency, m.prop.freq);
+    set(this.prop.gain.gain, m.prop.gain);
+    set(this.jet.osc.frequency, m.jet.freq);
+    set(this.jet.gain.gain, m.jet.gain * 0.5);
+    set(this.jet.roar.gain, m.jet.gain * 1.4);
+    set(this.traffic.osc.frequency, m.traffic.freq);
+    set(this.traffic.panner.pan, m.traffic.pan);
+    set(this.traffic.gain.gain, m.traffic.gain);
+  }
+
+  /** A two-tone car horn; `level` and `side` place it around the listener. */
+  private beep(duration: number, level: number, side: number, pitch = 1) {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(0.16 * level, t + 0.02);
+    gain.gain.setValueAtTime(0.16 * level, t + duration);
+    gain.gain.linearRampToValueAtTime(0, t + duration + 0.05);
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = side;
+    const tone = ctx.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = 2200;
+    tone.connect(gain).connect(panner).connect(this.master);
+    for (const f of [415 * pitch, 523 * pitch]) {
+      const o = ctx.createOscillator();
+      o.type = 'square';
+      o.frequency.value = f;
+      o.connect(tone);
+      o.start(t);
+      o.stop(t + duration + 0.1);
+    }
+    return gain;
+  }
+
+  /** The player's horn. */
+  honk() {
+    if (!this.ctx) return;
+    this.beep(0.5, 1, 0);
+    this.hornUntil = this.ctx.currentTime + 0.5;
+  }
+
+  /** An NPC driver's horn at a point in town. */
+  honkAt(listener: { x: number; z: number }, yaw: number, at: { x: number; z: number }, duration: number) {
+    if (!this.ctx) return;
+    const level = attenuate(Math.hypot(at.x - listener.x, at.z - listener.z));
+    if (level <= 0) return;
+    this.beep(duration, level, pan(listener, yaw, at), 0.92 + ((at.x * 7) % 1) * 0.1);
+  }
+
+  /** A crash thump, louder for harder hits. */
+  thump(impact: number) {
+    if (!this.ctx) return;
+    this.burst(Math.min(1, impact / 15) * 0.9, 180, 0.35);
+  }
+
+  /** A soft footstep tap. */
+  step(running: boolean) {
+    if (!this.ctx) return;
+    this.burst(running ? 0.12 : 0.07, 1400, 0.06, 'bandpass');
+  }
+
+  private burst(level: number, frequency: number, duration: number, type: BiquadFilterType = 'lowpass') {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = frequency;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(level, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    src.connect(f).connect(gain).connect(this.master);
+    src.start(t, Math.random() * 1.5);
+    src.stop(t + duration + 0.05);
+  }
+}

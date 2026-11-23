@@ -45,6 +45,9 @@ summary:focus-visible {
 .menu-content {
   margin-left: clamp(24px, 6vw, 110px);
   width: min(39vw, 580px);
+  max-height: 100dvh;
+  overflow-y: auto;
+  padding: 24px 0;
   text-shadow: 0 2px 8px #15261c33;
 }
 .eyebrow,
@@ -296,4 +299,96 @@ details p {
 }
 #health.low span {
   background: linear-gradient(90deg, #d4483b, #ef7a5e);
+}
+
+.settings {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.7rem 0 0.2rem;
+  font-size: 0.92rem;
+}
+.settings label {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+}
+.settings label.check {
+  display: flex;
+}
+.settings select,
+.settings input[type='range'] {
+  font: inherit;
+  accent-color: #aed86a;
+  min-width: 0;
+}
+.settings select {
+  background: #f3ead2;
+  color: #1b2b20;
+  border: 0;
+  border-radius: 6px;
+  padding: 0.25rem 0.4rem;
+}
+.settings output {
+  min-width: 3rem;
+  font-variant-numeric: tabular-nums;
+}
+.settings input[type='checkbox'] {
+  accent-color: #aed86a;
+  width: 1rem;
+  height: 1rem;
+}
+
+.directions {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 1.1rem;
+  font-weight: 650;
+  font-size: 0.9rem;
+}
+.directions select {
+  font: inherit;
+  font-weight: 500;
+  background: #f3ead2;
+  color: #1b2b20;
+  border: 0;
+  border-radius: 6px;
+  padding: 0.3rem 0.45rem;
+}
+#direction {
+  position: absolute;
+  top: 1.4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.9rem 0.45rem 0.6rem;
+  background: rgba(21, 34, 30, 0.9);
+  border: 1px solid #f9fde333;
+  border-radius: 7px;
+  white-space: nowrap;
+  max-width: 44vw;
+  font-weight: 700;
+}
+#direction .arrow {
+  font-size: 1.6rem;
+  line-height: 1;
+  color: #c5e78a;
+}
+#direction .text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#direction .distance {
+  color: #c5e78a;
+  font-variant-numeric: tabular-nums;
+}
+#bigmap {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  pointer-events: none;
 }

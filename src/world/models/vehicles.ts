@@ -66,17 +66,19 @@ function clipZ(points: ZY[], a: number, b: number): ZY[] {
 function wheelMesh(radius: number, width: number, rim: Color) {
   const m = new MeshData();
   const w = width / 2;
+  // 16 sides, with a vertex straight down so the tire sits on the ground at one radius.
+  const sides = 16;
   const ring = (x: number, r: number): Vec3[] =>
-    Array.from({ length: 12 }, (_, i) => {
-      const a = (Math.PI * 2 * i) / 12;
+    Array.from({ length: sides }, (_, i) => {
+      const a = (Math.PI * 2 * i) / sides;
       return [x, Math.sin(a) * r, Math.cos(a) * r];
     });
   m.tube(
     [ring(-w, radius * 0.84), ring(-w * 0.55, radius), ring(w * 0.55, radius), ring(w, radius * 0.84)],
     rubber,
   );
-  m.cylinder([-w - 0.006, 0, 0], [w + 0.006, 0, 0], radius * 0.56, radius * 0.56, 8, rim);
-  m.cylinder([-w - 0.02, 0, 0], [w + 0.02, 0, 0], radius * 0.17, radius * 0.17, 6, shade(rim, -0.3));
+  m.cylinder([-w - 0.006, 0, 0], [w + 0.006, 0, 0], radius * 0.56, radius * 0.56, 12, rim);
+  m.cylinder([-w - 0.02, 0, 0], [w + 0.02, 0, 0], radius * 0.17, radius * 0.17, 8, shade(rim, -0.3));
   return m;
 }
 
@@ -587,7 +589,7 @@ function cockpit(m: MeshData, f: Frame, s: CarShape, xAt: (y: number) => number)
 }
 
 /** Lights, bumpers, grille and plate. */
-function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle) {
+function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshData) {
   const hw = f.W / 2;
   const noseTop = interp(s.top, s.front),
     tailTop = interp(s.top, s.back);
@@ -612,7 +614,14 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle) {
     m.box(sign * (lx + (style === 'maluch' ? 0.17 : 0.2)), ly - 0.02, zf, 0.08, 0.06, 0.04, amber);
     // Taillights.
     const ty = tailTop - 0.12;
-    m.box(sign * hw * s.ends * 0.72, ty, s.back + 0.012, style === 'maluch' ? 0.16 : 0.26, 0.11, 0.05, brake);
+    const tw = style === 'maluch' ? 0.16 : 0.26;
+    m.box(sign * hw * s.ends * 0.72, ty, s.back + 0.012, tw, 0.11, 0.05, brake);
+    if (lamps) {
+      const hw2 = s.lights === 'slim' ? 0.36 : s.lights === 'round' ? 0.17 : style === 'maluch' ? 0.2 : 0.28;
+      const hh = s.lights === 'slim' ? 0.07 : s.lights === 'round' ? 0.17 : style === 'maluch' ? 0.13 : 0.11;
+      lamps.box(x, s.lights === 'round' ? ly - 0.02 : ly, zf - 0.045, hw2, hh, 0.02, 0xfffbe8);
+      lamps.box(sign * hw * s.ends * 0.72, ty, s.back + 0.045, tw, 0.11, 0.02, 0xff2a18);
+    }
   }
   // Grille between the lights.
   if (style === 'offroad')
@@ -781,7 +790,8 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   lowerBody(body, f, s, spec.style, paint);
   const { xAt } = greenhouse(body, f, s, paint);
   cockpit(body, f, s, xAt);
-  trim(body, f, s, spec.style);
+  const lamps = new MeshData();
+  trim(body, f, s, spec.style, lamps);
   const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, s.rim);
   details(body, f, s, spec.style, paint, wheel);
   const wheels: WheelMount[] = [
@@ -790,7 +800,7 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
     { position: [-spec.track / 2, spec.wheelRadius, f.ra], radius: spec.wheelRadius, steer: false },
     { position: [spec.track / 2, spec.wheelRadius, f.ra], radius: spec.wheelRadius, steer: false },
   ];
-  return { body, wheel, wheels };
+  return { body, wheel, wheels, lamps };
 }
 
 // ---------------------------------------------------------------------------------------------
