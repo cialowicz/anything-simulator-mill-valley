@@ -3,6 +3,9 @@ import {
   AppOptions,
   CameraComponentSystem,
   Color,
+  ContainerHandler,
+  TextureHandler,
+  type ContainerResource,
   createGraphicsDevice,
   DEVICETYPE_WEBGL2,
   Entity,
@@ -17,9 +20,9 @@ import {
   CollisionComponentSystem,
 } from 'playcanvas';
 import { bindControls } from '../controls/input';
-import { Simulation, radians, type Mode } from '../gameplay/simulation';
+import { Simulation, radians } from '../gameplay/simulation';
 import { buildScenery, trailCenter } from '../world/scenery';
-import { createActorModel } from '../world/actors';
+import { createWalker } from '../world/actors';
 import { createHud } from './hud';
 
 export async function startGame(canvas: HTMLCanvasElement) {
@@ -47,6 +50,7 @@ export async function startGame(canvas: HTMLCanvasElement) {
     RigidBodyComponentSystem,
     CollisionComponentSystem,
   ];
+  options.resourceHandlers = [TextureHandler, ContainerHandler];
   options.physicsWorld = new AmmoPhysicsWorld();
   app.init(options);
   app.setCanvasFillMode(FILLMODE_FILL_WINDOW);
@@ -73,7 +77,15 @@ export async function startGame(canvas: HTMLCanvasElement) {
   sun.setEulerAngles(48, 32, 0);
   app.root.addChild(sun);
   const { obstacles } = buildScenery(app);
-  function collider(x: number, y: number, z: number, w: number, h: number, d: number, group: number) {
+  function collider(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    group: number,
+  ) {
     const box = new Entity('Static collision');
     box.setPosition(x, y, z);
     app.root.addChild(box);
@@ -98,12 +110,21 @@ export async function startGame(canvas: HTMLCanvasElement) {
         filterCollisionMask: 2,
       })?.point.y ?? 0,
   );
-  const modes: Mode[] = ['foot', 'maluch', 'pickup', 'plane'];
-  const actors = Object.fromEntries(
-    modes.map((mode) => {
-      const model = createActorModel(mode);
-      app.root.addChild(model);
-      return [mode, model];
+  const actors: Record<string, Entity> = { foot: createWalker() };
+  app.root.addChild(actors.foot);
+  await Promise.all(
+    game.vehicles.map(async ({ id, model }) => {
+      const container = await new Promise<ContainerResource>((resolve, reject) => {
+        const url = import.meta.env.BASE_URL + 'assets/models/' + model + '.glb';
+        app.assets.loadFromUrl(url, 'container', (error, asset) => {
+          if (error) reject(new Error('Loading ' + model + ': ' + error));
+          else resolve(asset!.resource as ContainerResource);
+        });
+      });
+      const actor = new Entity(id);
+      actor.addChild(container.instantiateRenderEntity());
+      app.root.addChild(actor);
+      actors[id] = actor;
     }),
   );
   const keys = bindControls(canvas, game);
@@ -120,16 +141,12 @@ export async function startGame(canvas: HTMLCanvasElement) {
         accumulator -= 1 / 60;
       }
     } else accumulator = 0;
-    for (const mode of modes) {
-      const actor = actors[mode],
-        b = game.bodies[mode];
-      actor.enabled = mode !== 'foot' || (game.mode === 'foot' && !game.firstPerson && played);
+    actors.foot.enabled = game.mode === 'foot' && !game.firstPerson && played;
+    for (const id in actors) {
+      const b = game.bodies[id],
+        actor = actors[id];
       actor.setPosition(b.x, b.y + 0.052, b.z);
-      actor.setEulerAngles(
-        mode === 'plane' ? game.pitch : 0,
-        b.yaw / radians,
-        mode === 'plane' ? game.bank : 0,
-      );
+      actor.setEulerAngles(b.pitch, b.yaw / radians, b.bank);
     }
     const p = game.active;
     if (!played) {
@@ -138,28 +155,23 @@ export async function startGame(canvas: HTMLCanvasElement) {
     } else {
       const yaw = p.yaw + game.lookYaw,
         pitch = game.lookPitch;
-      const eye =
-        game.mode === 'foot'
-          ? 1.59
-          : game.mode === 'maluch'
-            ? 1.23
-            : game.mode === 'pickup'
-              ? 1.5
-              : 1.55;
+      const seat = game.vehicle?.eye ?? [0, 1.59, 0];
+      const eye = seat[1];
       if (game.firstPerson) {
-        const offset = game.mode === 'maluch' ? -0.27 : game.mode === 'pickup' ? -0.34 : 0;
-        const origin = actors[game.mode]
-          .getWorldTransform()
-          .transformPoint(new Vec3(offset, eye, -0.15));
+        const origin = actors[game.mode].getWorldTransform().transformPoint(new Vec3(...seat));
         camera.setPosition(origin);
-        const angle = pitch + (game.mode === 'plane' ? game.pitch * radians : 0);
+        const transform = actors[game.mode].getRotation();
+        const direction = new Vec3(
+          -Math.sin(game.lookYaw) * Math.cos(pitch),
+          Math.sin(pitch),
+          -Math.cos(game.lookYaw) * Math.cos(pitch),
+        );
         camera.lookAt(
-          origin.x - Math.sin(yaw) * Math.cos(angle),
-          origin.y + Math.sin(angle),
-          origin.z - Math.cos(yaw) * Math.cos(angle),
+          origin.clone().add(transform.transformVector(direction)),
+          transform.transformVector(Vec3.UP),
         );
       } else {
-        const range = game.mode === 'plane' ? 11 : game.mode === 'foot' ? 4 : 6.2;
+        const range = game.flying ? 16 : game.vehicle ? game.vehicle.length + 2.6 : 4;
         const focus = new Vec3(p.x, p.y + eye * 0.8, p.z);
         const elevation = 0.25 - pitch * 0.65;
         const desired = new Vec3(

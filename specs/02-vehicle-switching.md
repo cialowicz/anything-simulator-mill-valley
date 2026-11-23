@@ -1,6 +1,6 @@
 # Walk up and take the wheel
 
-**Status** — Proposed for review
+**Status** — Approved and implemented
 
 You can drive the green Maluch to the trailhead, leave it there, race the pickup, then take either aircraft for a flight. When you return to the trailhead, the Maluch is where you left it. Every car, truck, and aircraft placed on this map works this way.
 
@@ -35,4 +35,6 @@ The four supplied GLBs identify their creators and CC BY 4.0 licenses. Use the t
 
 ## Verification
 
-After approval, write failing unit tests for selection at entry points, blocked exits, handoffs, independent state for two instances of the same model, and pickup-only race progress. Implement those rules, then add `tests/e2e/02-vehicle-switching.spec.ts`. Exercise entry, movement, and exit for every placed model through player controls. Include returning to a car after parking it elsewhere and completing a takeoff and landing in each aircraft. Retain the original race and view tests and remeasure the 30 FPS target with the imported fleet on the map.
+The unit tests in `tests/unit/vehicle-switching.test.ts` cover the approved criteria for selection at entry points, blocked exits, handoffs, independent state for two instances of the same model, and pickup-only race progress. The browser playthroughs in `tests/e2e/01-browser-prototype.spec.ts` and `tests/e2e/02-vehicle-switching.spec.ts` cover entry, movement and exit through player controls, returning to a relocated car, the pickup race, and a takeoff and landing in each aircraft. The static build test checks that every vehicle loads from its bundled GLB.
+
+With the full fleet loaded, desktop Chrome 157.0.8103.79 on a 64 GB M1 Max MacBook Pro measured a median of 60 FPS at 1280 × 720 while walking, driving the Maluch, racing the pickup, and banking the airborne Cessna 172. Each sample measured animation-frame intervals over 2.2 seconds on November 23, 2026. The thirteen self-contained GLBs total 10.91 MiB.
