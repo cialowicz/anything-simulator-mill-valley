@@ -87,6 +87,7 @@ export function engineForStyle(style: CarStyle): EngineProfile {
     case 'pickup':
     case 'offroad':
     case 'sport':
+    case 'police':
       return engines.v8;
     case 'scooter':
       return engines.scooter;
@@ -184,6 +185,10 @@ export interface SoundState {
   traffic: { distance: number; speed: number; rpm: number; engine: EngineProfile; doppler: number; at: Vec } | null;
   /** The nearest NPC airplane: distance (m), Doppler factor and world position. */
   aircraft: { distance: number; doppler: number; at: Vec } | null;
+  /** Your police cruiser's siren is on. */
+  siren?: boolean;
+  /** NPC cruisers with their sirens on: distance (m), Doppler factor and world position. */
+  sirens?: { distance: number; doppler: number; at: Vec }[];
 }
 
 export const silentState: SoundState = {
@@ -237,6 +242,10 @@ export interface Mix {
   traffic: EngineVoice & { at: Vec };
   /** `rate` plays the recorded piston engine; `freq` is the synthesized stand-in's. */
   aircraft: { freq: number; rate: number; gain: number; at: Vec };
+  /** Your cruiser's siren. */
+  siren: number;
+  /** The two nearest NPC sirens, nearest first: loudness, Doppler factor and position. */
+  sirens: { gain: number; rate: number; at: Vec }[];
 }
 
 /** Distance fade: full up close, silent at `range` (120 m for sounds around town). */
@@ -260,6 +269,16 @@ export const turboprops = [
   { detune: 1.012, offset: 0.83, pan: 0.8 },
 ] as const;
 
+/** A siren carries this far, m. */
+export const sirenRange = 400;
+/** A siren's wail sweeps between these, Hz, up and back down every `wailPeriod` s. */
+export const wailLow = 700;
+export const wailHigh = 1600;
+export const wailPeriod = 4;
+
+/** A siren's pitch `t` s into its wail, Hz. */
+export const wail = (t: number) => wailLow + (wailHigh - wailLow) * (0.5 - 0.5 * Math.cos((2 * Math.PI * t) / wailPeriod));
+
 /** A freewheel's pawls click this many times per turn of the wheel. */
 export const pawls = 24;
 /** A bicycle wheel's circumference, m. */
@@ -282,6 +301,8 @@ export function mixFor(s: SoundState): Mix {
     chain: 0,
     traffic: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 260, at: { x: 0, y: 0, z: 0 } },
     aircraft: { freq: aircraftProp, rate: 1, gain: 0, at: { x: 0, y: 0, z: 0 } },
+    siren: 0,
+    sirens: [0, 1].map(() => ({ gain: 0, rate: 1, at: { x: 0, y: 0, z: 0 } })),
   };
   if (v === 0) return mix;
   const wind = Math.min(0.5, (Math.max(s.speed, s.fall) / 45) ** 2);
@@ -347,6 +368,10 @@ export function mixFor(s: SoundState): Mix {
         at: t.at,
       };
   }
+  if (s.siren && s.mode === 'car') mix.siren = v * 0.11;
+  // The two nearest NPC sirens, nearest first.
+  const sirens = (s.sirens ?? []).filter((n) => n.distance < sirenRange).sort((a, b) => a.distance - b.distance);
+  sirens.slice(0, 2).forEach((n, i) => (mix.sirens[i] = { gain: v * 0.16 * attenuate(n.distance, sirenRange), rate: n.doppler, at: n.at }));
   if (s.aircraft) {
     const a = s.aircraft;
     mix.aircraft = { freq: aircraftProp * a.doppler, rate: a.doppler, gain: v * 0.2 * attenuate(a.distance, aircraftRange), at: a.at };

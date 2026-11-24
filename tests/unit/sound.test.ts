@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Gearbox, attenuate, cylindersOf, engineOf, engines, firingRate, mixFor, pawls, pistonLoopRpm, silentState, turboprops, wheelCircumference, type SoundState } from '../../src/audio/mix';
+import { Gearbox, attenuate, cylindersOf, engineForStyle, engineOf, engines, firingRate, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
 import { specs } from '../../src/gameplay/vehicles';
 
 const car: SoundState = { ...silentState, mode: 'car', speed: 10, throttle: 1, rpm: 3000, engine: engines.four };
@@ -129,10 +129,11 @@ describe('voices', () => {
   });
 
   it('goes silent when paused, muted, or standing still on foot', () => {
-    for (const state of [{ ...car, paused: true }, { ...car, volume: 0 }]) {
+    for (const state of [{ ...car, paused: true, siren: true, sirens: [{ distance: 10, doppler: 1, at: { x: 0, y: 0, z: 0 } }] }, { ...car, volume: 0, siren: true }]) {
       const m = mixFor(state);
       expect(m.engine.gain + m.squeal + m.crunch + m.wind + m.prop.gain + m.jet.gain + m.traffic.gain + m.aircraft.gain).toBe(0);
       expect(m.loops.piston.gain + m.loops.turboprop.gain + m.loops.jet.gain + m.freewheel.gain + m.chain).toBe(0);
+      expect(m.siren + m.sirens.reduce((sum, s) => sum + s.gain, 0)).toBe(0);
     }
     const still = mixFor({ ...silentState, mode: 'foot' });
     expect(still.engine.gain + still.wind).toBe(0);
@@ -276,5 +277,50 @@ describe('bikes', () => {
       expect(e.response, e.name).toBeLessThan(engines.four.response);
       expect(e.clatter, e.name).toBeGreaterThan(engines.four.clatter);
     }
+  });
+});
+
+describe('police', () => {
+  const at = { x: 0, y: 1, z: -50 };
+
+  it('gives the cruiser a V8', () => {
+    expect(engineForStyle('police').name).toBe('v8');
+  });
+
+  it('wails between 700 and 1600 Hz, up and back every 4 s', () => {
+    expect(wail(0)).toBeCloseTo(700, 6);
+    expect(wail(2)).toBeCloseTo(1600, 6);
+    expect(wail(4)).toBeCloseTo(700, 6);
+    expect(wail(1)).toBeGreaterThan(wail(0.5));
+    expect(wail(3)).toBeLessThan(wail(2.5));
+    for (let t = 0; t < 8; t += 0.1) {
+      expect(wail(t)).toBeGreaterThanOrEqual(700 - 1e-9);
+      expect(wail(t)).toBeLessThanOrEqual(1600 + 1e-9);
+    }
+  });
+
+  it("sounds your cruiser's siren only while it's on", () => {
+    expect(mixFor(car).siren).toBe(0);
+    expect(mixFor({ ...car, siren: true }).siren).toBeGreaterThan(0);
+    // On foot, it isn't yours to hear up close.
+    expect(mixFor({ ...silentState, siren: true }).siren).toBe(0);
+  });
+
+  it('plays the two nearest NPC sirens within 400 m, louder up close, with their Doppler shift', () => {
+    const sirens = [
+      { distance: 300, doppler: 1, at },
+      { distance: 50, doppler: 1.05, at },
+      { distance: 120, doppler: 0.95, at },
+      { distance: 20, doppler: 1, at: { ...at, x: 5 } },
+    ];
+    const m = mixFor({ ...silentState, sirens });
+    expect(m.sirens).toHaveLength(2);
+    expect(m.sirens.map((s) => s.rate)).toEqual([1, 1.05]);
+    expect(m.sirens[0].gain).toBeGreaterThan(m.sirens[1].gain);
+    expect(m.sirens[0].at).toEqual({ ...at, x: 5 });
+    const far = mixFor({ ...silentState, sirens: [{ distance: sirenRange, doppler: 1, at }] });
+    expect(far.sirens.every((s) => s.gain === 0)).toBe(true);
+    // Always two voices, so the audio graph keeps its shape.
+    expect(mixFor(silentState).sirens).toHaveLength(2);
   });
 });
