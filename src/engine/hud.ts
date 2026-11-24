@@ -538,7 +538,7 @@ export function createHud(
     for (const e of game.vehicles) {
       if (e.id === game.mode) continue;
       const b = e.physics.body.position;
-      ctx.fillStyle = e.id === 'maluch' ? '#9ed755' : e.id === 'pickup' ? '#f5a551' : e.spec.kind === 'plane' ? '#ffffff' : '#bbd6e1';
+      ctx.fillStyle = e.id === game.layout.yours ? '#9ed755' : e.id === 'pickup' ? '#f5a551' : e.spec.kind === 'plane' ? '#ffffff' : '#bbd6e1';
       ctx.beginPath();
       ctx.arc(px(b.x), pz(b.z), 3.2 / s, 0, Math.PI * 2);
       ctx.fill();

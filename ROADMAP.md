@@ -37,6 +37,7 @@
 - [Recorded sounds](specs/10-sound.md#recorded-sounds) — CC0 recordings for the pistol, shotgun, rifle and car machine guns (The Free Firearm Sound Library), the rocket burst, bat hits, crashes, and hard or soft footsteps by surface, with random variants and pitch, about 1 MB in all.
 - [Activities](specs/24-activities.md) — Four time trials on real roads (Miller Avenue, Panoramic Highway, Camino Alto and the Blithedale Ridge fire road) with gold, silver and bronze times from each route's bends, finding Maya's runaway dog Biscuit by his barking, pizza delivery shifts for Chef Gio at D'Angelos with a timer and stars, and photos of Mt. Tamalpais, Richardson Bay and downtown from the town's peaks and lookouts, kept in a journal album.
 - [Real trees and parks](specs/23-parks-and-trees.md) — 280,000 trees and 120,000 shrubs found in the USGS LiDAR scan, each at its real spot, height and spread, as redwoods, oaks, bay laurels and eucalyptus, with single-crown stand-ins in the distance. The town's 110 mapped sports pitches drawn with their lines, nets, hoops, goals and backstops, 23 playgrounds filled with equipment, and park benches and picnic tables, all solid.
+- [Your car, and vehicles that go home](specs/25-your-car.md) — A vehicle you leave goes back to its parking spot, repaired, once you can't see it or its spot, and cars taken from traffic go back to traffic. Make any car or bike yours at a garage or from the pause menu; it waits at the start and the browser remembers it.
 - [Sound in space](specs/10-sound.md#sound-in-space) — Town sounds placed ahead, behind, above or below with HRTF panning; Doppler on passing cars and a new drone from the pattern airplanes; street and canyon echoes from impulse responses made in code, blended by the buildings and hillsides around you.
 
 ## In progress
@@ -57,12 +58,21 @@ Better sound, in phases with a check-in after each:
 2. ~~Recorded CC0 samples for gunshots, explosions, impacts and footsteps by surface.~~ Done.
 3. ~~3D sound: HRTF panning, reverb from code-made impulse responses, and Doppler for passing cars and planes.~~ Done.
 
+Vehicles, the coast and the police, in phases with a check-in after each:
+
+1. ~~Vehicles go home once out of sight; make any car or bike yours (garage or pause menu).~~ Done.
+2. A bigger map: west past Mt. Tam to Stinson Beach and the coast, south to Muir Beach, southeast to Sausalito. The Pacific with swell and surf.
+3. A Shelter Cove-style airport at Stinson Beach, its runway graded into the hills behind the beach.
+4. A four-propeller cargo plane: a rear ramp to drive a car or bike in and out, and a parachute to jump out the open ramp.
+5. Police cars in traffic and at the Mill Valley Police Department, drivable with lights and siren, and officers on foot.
+6. Wanted and jail. A cop who sees you going 75% over the limit says "Pull over!": stop within 5 s for a warning, or it's a chase. Carjacking, attacking police or hitting townspeople in a cop's sight start a chase at once. Chases escalate (more cars at 30 s, roadblocks at 60 s, ramming at 90 s); nobody shoots. Caught = kept stopped beside a cop for 3 s; escape = out of sight for 20 s. Jail is a cell at the station with a 1-minute countdown; your car goes home, an activity in progress ends. No chases in the air.
+7. Recruit up to 2 officers at the station who follow you, ride along and fight monsters (they leave if you're busted), and a sergeant's missions: Getaway, Escort and Roadblock.
+
 ## Ideas for next time
 
 - A radio with code-made music.
 - Collectibles at real landmarks that unlock vehicles and paint colors.
 - More challenges: precision landings and a downhill run.
-- Police that chase you after a carjacking.
 - A parachute, mountain bikes for the fire roads, and sailing.
 - Building interiors and shop signs downtown.
 - Gamepad and touch controls.

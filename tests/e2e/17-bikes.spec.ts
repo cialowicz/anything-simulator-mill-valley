@@ -44,7 +44,7 @@ test('get off a dirt bike lying upside down, and R sets it back up beside a car 
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
     const spot = game.entry('dirtBike')!.spot;
-    game.entry('maluch')!.physics.place(game.world, spot.x, spot.z, spot.yaw);
+    game.entry('mine')!.physics.place(game.world, spot.x, spot.z, spot.yaw);
     const bike = game.entry('dirtBike')!.physics;
     bike.place(game.world, spot.x + 12, spot.z, spot.yaw);
     const door = game.entryPoint('dirtBike', -1);

@@ -18,6 +18,8 @@ import { bindControls } from '../controls/input';
 import { Simulation } from '../gameplay/simulation';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
+import { carChoices, loadCar, saveCar } from '../gameplay/your-car';
+import type { ModelId } from '../gameplay/vehicles';
 import { Traffic, type NpcCar } from '../gameplay/traffic';
 import { AirTraffic } from '../gameplay/air-traffic';
 import { loadMap } from '../world/map';
@@ -90,6 +92,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r)];
   const layout = millValleyLayout(world);
   const game = new Simulation(world, layout);
+  // Your car, as the browser remembers it, waits at the start.
+  const savedCar = loadCar(storage);
+  if (savedCar) game.chooseCar(savedCar);
+  const rememberCar = () => {
+    const choice = game.yourCar();
+    if (choice) saveCar(storage, choice);
+    yourCar.value = choice?.model ?? '';
+  };
   // NPCs keep off the airfield: the runway, the taxiways and the road out to the apron.
   const traffic = new Traffic(world, world, {
     cars: quality.cars,
@@ -241,7 +251,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     for (const e of game.vehicles) {
       // A new coat of paint rebuilds the car's model.
       const actor = vehicles.get(e.id);
-      if (actor && actor.paint !== e.paint) {
+      if (actor && (actor.paint !== e.paint || actor.entry !== e)) {
         actor.destroy();
         vehicles.delete(e.id);
       }
@@ -355,13 +365,25 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       if (c) game.fit(c, change);
     },
     () => {
+      // New paint or fittings on your car are remembered.
+      if (game.mode === layout.yours) rememberCar();
       game.resume();
       void canvas.requestPointerLock();
+    },
+    () => {
+      if (game.makeMine()) rememberCar();
     },
   );
   game.onGarage = (g, e) => {
     const spec = e.spec;
-    garage.show(g.name || 'Garage', e.loadout, e.paint ?? (spec.kind === 'car' ? spec.paint : undefined), spec.kind === 'car' && Boolean(spec.bike), story.unlockedPaints());
+    garage.show(
+      g.name || 'Garage',
+      e.loadout,
+      e.paint ?? (spec.kind === 'car' ? spec.paint : undefined),
+      spec.kind === 'car' && Boolean(spec.bike),
+      story.unlockedPaints(),
+      e.id === layout.yours,
+    );
     game.pause();
     if (document.pointerLockElement) document.exitPointerLock();
   };
@@ -461,7 +483,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const swing = elapsed - lastSwing;
     return { weapon, pitch: game.lookPitch, swing: swing < 0.45 ? swing / 0.45 : -1, recoil: Math.max(0, 1 - (elapsed - lastShot) / 0.15) };
   };
-  let gearbox: { id: string; box: Gearbox } | null = null,
+  // Keyed by the vehicle itself: your car keeps its id when it changes model.
+  let gearbox: { entry: object; box: Gearbox } | null = null,
     trafficBox: { id: number; box: Gearbox } | null = null;
   let stepDistance = 0,
     lastThump = -Infinity,
@@ -516,7 +539,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const p = c?.physics;
     if (c && p instanceof Car) {
       const engine = p.power > 0 ? engineOf(c.spec) : engines.none;
-      if (gearbox?.id !== c.id) gearbox = { id: c.id, box: new Gearbox(c.spec.kind === 'car' ? c.spec.topSpeed : 30, engineOf(c.spec)) };
+      if (gearbox?.entry !== c) gearbox = { entry: c, box: new Gearbox(c.spec.kind === 'car' ? c.spec.topSpeed : 30, engineOf(c.spec)) };
       const throttle = p.power > 0 ? Math.abs(p.controls.throttle) * p.power : 0;
       Object.assign(state, {
         mode: 'car',
@@ -561,6 +584,25 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   });
   directions.addEventListener('input', () => hud.setDirections(directions.value, () => (directions.value = 'auto')));
   directions.addEventListener('keydown', (e) => e.stopPropagation());
+  // Your car, picked from the pause menu.
+  const yourCar = document.getElementById('your-car') as HTMLSelectElement;
+  const yourCarNote = document.getElementById('your-car-note')!;
+  for (const { model, name } of carChoices()) {
+    const option = document.createElement('option');
+    option.value = model;
+    option.textContent = name;
+    yourCar.appendChild(option);
+  }
+  yourCar.value = game.yourCar()?.model ?? '';
+  yourCar.addEventListener('input', () => {
+    yourCarNote.textContent = '';
+    if (game.chooseCar({ model: yourCar.value as ModelId })) rememberCar();
+    else {
+      yourCar.value = game.yourCar()?.model ?? '';
+      yourCarNote.textContent = 'Step out of your car first';
+    }
+  });
+  yourCar.addEventListener('keydown', (e) => e.stopPropagation());
   // Fast travel from the pause menu.
   const places = document.getElementById('places')!;
   for (const { name, place } of layout.places) {
@@ -614,6 +656,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       const eyePos = camera.getPosition(),
         look = camera.forward;
       game.aimRay = game.mode === 'foot' ? { origin: new V3(eyePos.x, eyePos.y, eyePos.z), dir: new V3(look.x, look.y, look.z) } : null;
+      // What you can see decides when left vehicles go home.
+      const flat = Math.hypot(look.x, look.z) || 1;
+      game.eye = { x: eyePos.x, y: eyePos.y, z: eyePos.z, dx: look.x / flat, dz: look.z / flat };
       for (const h of frameSteps(dt)) {
         game.step(h, keys);
         stepped();

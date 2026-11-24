@@ -1,0 +1,78 @@
+// Your car: the one waiting at the start, remembered by the browser. Plus the rules for
+// sending left vehicles home once you can't see them.
+import { degrees } from '../physics/math';
+import type { MountId } from './garage';
+import { modelIds, specs, type ModelId } from './vehicles';
+
+export const homeRules = {
+  /** Never closer than this to where you're looking from, m. */
+  near: 150,
+  /** Beyond this it's too small to notice, m. */
+  far: 400,
+  /** Further off the line of sight than this counts as out of view. */
+  angle: 70 * degrees,
+  /** Seconds between checks. */
+  interval: 1,
+  /** Away from home: farther than this from the spot, m… */
+  moved: 3,
+  /** …or turned more than this. */
+  turned: 30 * degrees,
+  /** Line-of-sight samples along the view, m apart. */
+  step: 8,
+};
+
+export interface CarChoice {
+  model: ModelId;
+  paint?: number;
+  loadout?: { weapon: MountId | null; ram: boolean; armor: boolean };
+}
+
+export interface CarStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+const key = 'anything-simulator.car.v1';
+const mounts: (MountId | null)[] = [null, 'guns', 'rockets'];
+
+/** Every car and bike you can make yours, with its name. */
+export function carChoices(): { model: ModelId; name: string }[] {
+  return modelIds.filter((m) => specs[m].kind === 'car').map((model) => ({ model, name: specs[model].name }));
+}
+
+/** A saved car, checked: a known car or bike, a real color, and fittings only on cars. */
+export function sanitizeCar(raw: unknown): CarChoice | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const model = r.model as ModelId;
+  if (typeof model !== 'string' || !modelIds.includes(model)) return null;
+  const spec = specs[model];
+  if (spec.kind !== 'car') return null;
+  const out: CarChoice = { model };
+  if (typeof r.paint === 'number' && Number.isInteger(r.paint) && r.paint >= 0 && r.paint <= 0xffffff) out.paint = r.paint;
+  const lo = r.loadout as Record<string, unknown> | undefined;
+  if (lo && typeof lo === 'object' && !spec.bike)
+    out.loadout = {
+      weapon: mounts.includes(lo.weapon as MountId) ? (lo.weapon as MountId | null) : null,
+      ram: lo.ram === true,
+      armor: lo.armor === true,
+    };
+  return out;
+}
+
+export function loadCar(storage: Pick<CarStorage, 'getItem'> | undefined): CarChoice | null {
+  try {
+    const text = storage?.getItem(key);
+    return text ? sanitizeCar(JSON.parse(text)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCar(storage: CarStorage | undefined, choice: CarChoice) {
+  try {
+    storage?.setItem(key, JSON.stringify(choice));
+  } catch {
+    // Storage full or blocked: your car lasts this session only.
+  }
+}

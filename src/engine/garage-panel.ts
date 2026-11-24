@@ -18,11 +18,14 @@ export class GaragePanel {
   private panel = document.getElementById('garage')!;
   private title = document.getElementById('garage-title')!;
   private note = document.getElementById('garage-note')!;
+  private mine = document.getElementById('garage-mine') as HTMLButtonElement;
   open = false;
 
   constructor(
     private readonly change: (c: GarageChange) => void,
     private readonly closed: () => void,
+    /** Makes the car in the garage your car. */
+    private readonly makeMine: () => void,
   ) {
     const rows = document.getElementById('garage-rows')!;
     const group = (name: string, legend: string, options: { label: string; value: string; swatch?: number }[]) => {
@@ -67,6 +70,10 @@ export class GaragePanel {
     ]);
     group('paint', 'Paint', [...paints.map((p, i) => ({ label: paintNames[i], value: String(p), swatch: p })), { label: 'Gold', value: String(gold), swatch: gold }]);
     document.getElementById('garage-done')!.addEventListener('click', () => this.close());
+    this.mine.addEventListener('click', () => {
+      this.makeMine();
+      this.markYours(true);
+    });
     document.addEventListener('keydown', (e) => {
       if (this.open && e.code === 'Escape') this.close();
     });
@@ -87,8 +94,14 @@ export class GaragePanel {
     if (input) input.checked = true;
   }
 
+  private markYours(yours: boolean) {
+    this.mine.textContent = yours ? 'This is your car' : 'Make this my car';
+    this.mine.disabled = yours;
+  }
+
   /** Opens the panel for a car with this loadout. Bikes only get paint. */
-  show(title: string, loadout: Loadout | undefined, paint: number | undefined, bike: boolean, unlocked: number[] = []) {
+  show(title: string, loadout: Loadout | undefined, paint: number | undefined, bike: boolean, unlocked: number[] = [], yours = false) {
+    this.markYours(yours);
     const goldInput = this.panel.querySelector<HTMLInputElement>(`input[name="garage-paint"][value="${gold}"]`);
     if (goldInput) (goldInput.parentElement as HTMLElement).hidden = !unlocked.includes(gold);
     this.title.textContent = title;

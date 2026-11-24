@@ -22,6 +22,7 @@ Mill Valley's real repair shops, tire shops and car dealers are garages. Drive i
 | Paint | Eight colors |
 
 - Changes show on the car right away. **Done** or **Escape** closes the panel and resumes.
+- **Make this my car** makes this car the one that waits for you at the start ([spec 25](25-your-car.md)).
 - What a car has fitted stays with it until you change it.
 
 ## Car weapons

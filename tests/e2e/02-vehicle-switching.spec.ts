@@ -26,6 +26,6 @@ test('a car stays where you park it and can be entered again', async ({ page, br
   await page.keyboard.press('e');
   await advanceTime(page, 160);
   const again = await state(page);
-  expect(again.mode).toBe('maluch');
+  expect(again.mode).toBe('mine');
   expect(Math.hypot(again.x - parked.x, again.z - parked.z)).toBeLessThan(0.3);
 });

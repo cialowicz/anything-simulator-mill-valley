@@ -679,3 +679,9 @@ body.underwater #underwater {
 body.talking #menu {
   display: none !important;
 }
+
+#your-car-note {
+  font-weight: 500;
+  font-size: 0.8rem;
+  color: #f5c16c;
+}
