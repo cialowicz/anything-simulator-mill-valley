@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 // Advance several physics ticks per rendered frame on software-rendered CI browsers.
 // Keep each interval below PlayCanvas's 100 ms maximum frame delta.
@@ -19,10 +19,30 @@ export async function driveFor(page: Page, keys: string[], milliseconds: number)
 export async function captureMouse(page: Page, button: string) {
   await page.bringToFront();
   await expect(async () => {
-    if (await page.locator('#menu').isVisible())
-      await page.getByRole('button', { name: button }).click();
+    // A panel's own button (like the garage's Done) may already have captured the mouse,
+    // with the menu still showing until pointerlockchange arrives. Bound the click so a
+    // menu that hides mid-click gets retried instead of waiting on the button forever.
+    if (await page.locator('#menu').isVisible()) {
+      const target = page.getByRole('button', { name: button });
+      await settleCursor(page, target);
+      await target.click({ timeout: 1000 });
+    }
     await expect(page.locator('#hud')).toBeVisible({ timeout: 600 });
   }).toPass({ timeout: 10000 });
+}
+
+/**
+ * Moves the cursor onto a menu button and waits until the page has seen the move.
+ * Chromium delivers mouse moves with the next frame, and under the paused test clock that
+ * can come after the click has captured the mouse. The cursor's trip to the button would
+ * then turn the view, so make the trip while the menu is still up and the game paused.
+ */
+async function settleCursor(page: Page, target: Locator) {
+  const moved = page
+    .evaluate(() => new Promise<void>((resolve) => window.addEventListener('mousemove', () => resolve(), { once: true, capture: true })))
+    .catch(() => {});
+  await target.hover({ timeout: 1000 });
+  await Promise.race([moved, new Promise((resolve) => setTimeout(resolve, 1000))]);
 }
 
 /** Reads the simulation through the page's debug hook. Inputs still go through the keyboard. */

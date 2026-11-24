@@ -2,6 +2,10 @@ import { defineConfig, devices } from '@playwright/test';
 
 const previewUrl = 'http://127.0.0.1:4175';
 const ci = !!process.env.CI;
+// GPU-less Linux (CI) draws WebGL in software. Mesa's llvmpipe is several times faster than
+// Chromium's default SwiftShader, and headless Firefox on Linux has no WebGL at all, so it
+// runs headed. CI wraps the tests in xvfb-run to give it a display.
+const linux = process.platform === 'linux';
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -12,8 +16,14 @@ export default defineConfig({
   // One line per test, so a stalled run shows where it stopped; failures become annotations.
   reporter: ci ? [['list'], ['github']] : 'list',
   projects: [
-    { name: 'chromium', use: devices['Desktop Chrome'] },
-    { name: 'firefox', use: devices['Desktop Firefox'] },
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        launchOptions: linux ? { args: ['--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=gl-egl'] } : {},
+      },
+    },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'], headless: !linux } },
   ],
   webServer: {
     command: 'npm run preview -- --host 127.0.0.1 --port 4175 --strictPort',
