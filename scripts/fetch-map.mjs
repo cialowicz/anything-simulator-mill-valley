@@ -78,6 +78,30 @@ else {
   await writeFile(controlFile, Buffer.from(await response.arrayBuffer()));
 }
 
+// Points of interest: schools, barbers, clothes and repair shops, and other landmarks.
+const poiFile = new URL('pois.json', rawDir);
+if (await exists(poiFile)) console.log('Points of interest already cached');
+else {
+  console.log('Downloading points of interest…');
+  const response = await fetchWithRetry(
+    'https://overpass-api.de/api/interpreter',
+    {
+      method: 'POST',
+      headers: { 'User-Agent': userAgent, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        data: `[out:json][timeout:120];(
+  nwr["amenity"~"^(school|library|townhall|fire_station|police|cafe|restaurant|fuel|post_office)$"](${bbox});
+  nwr["shop"~"^(hairdresser|barber|clothes|shoes|car_repair|car|tyres|bicycle|motorcycle|hardware)$"](${bbox});
+  nwr["leisure"~"^(park|playground)$"]["name"](${bbox});
+  nwr["tourism"~"^(viewpoint|attraction|museum)$"](${bbox});
+);out center tags;`,
+      }),
+    },
+    'Overpass points of interest',
+  );
+  await writeFile(poiFile, Buffer.from(await response.arrayBuffer()));
+}
+
 const zoom = 14;
 const tileX = (lon) => Math.floor(((lon + 180) / 360) * 2 ** zoom);
 const tileY = (lat) => {

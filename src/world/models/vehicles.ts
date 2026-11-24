@@ -1,6 +1,7 @@
 // Code-built, low-poly cars and planes. Every model is fitted to the numbers in
 // src/gameplay/vehicles.ts, so the visible body always matches the simulated one.
-import type { CarSpec, CarStyle, PlaneSpec, VehicleSpec } from '../../gameplay/vehicles';
+import type { BikeStyle, CarSpec, CarStyle, PlaneSpec, VehicleSpec } from '../../gameplay/vehicles';
+import { bikeModel } from './bikes';
 import {
   MeshData,
   insetPolygon,
@@ -125,7 +126,7 @@ interface CarShape {
   roofPaint?: Color;
 }
 
-const shapes: Record<CarStyle, (f: Frame) => CarShape> = {
+const shapes: Record<Exclude<CarStyle, BikeStyle>, (f: Frame) => CarShape> = {
   maluch: (f) => ({
     front: f.zF + 0.07,
     back: f.zR - 0.07,
@@ -784,8 +785,9 @@ function details(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: Col
 
 /** A car of any style, in its spec paint or another color for traffic. */
 export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel {
+  if (spec.bike) return bikeModel(spec, paint);
   const f = frameOf(spec);
-  const s = shapes[spec.style](f);
+  const s = shapes[spec.style as Exclude<CarStyle, BikeStyle>](f);
   const body = new MeshData();
   lowerBody(body, f, s, spec.style, paint);
   const { xAt } = greenhouse(body, f, s, paint);

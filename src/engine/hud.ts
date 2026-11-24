@@ -3,6 +3,7 @@ import { Kind, type MillValley } from '../world/map';
 import { groundColor } from '../world/terrain-mesh';
 import { clockText } from '../gameplay/sky';
 import { Navigator } from '../gameplay/navigation';
+import { shopTitle } from '../gameplay/shops';
 
 const METERS_PER_PIXEL = 4;
 const compass = (dx: number, dz: number) =>
@@ -208,7 +209,9 @@ export function createHud(
     const nearby = game.nearby();
     let prompt = game.notice;
     if (!prompt) {
-      if (!c) prompt = nearby ? (nearby.startsWith('npc:') ? 'E · Take the ' : 'E · Enter ') + game.targetName(nearby) : '';
+      const spot = c ? undefined : game.nearbySpot();
+      if (spot) prompt = (spot.kind === 'barber' ? 'E · Get a haircut at ' : 'E · Try on clothes at ') + shopTitle(spot);
+      else if (!c) prompt = nearby ? (nearby.startsWith('npc:') ? 'E · Take the ' : 'E · Enter ') + game.targetName(nearby) : '';
       else if (game.car && Math.abs(p.speed) > 4) prompt = 'E · Jump out (ouch!)';
       else if (plane?.crashed) prompt = 'R · Reset aircraft';
       else if (plane?.stalled) prompt = '⚠ Stall! Lower the nose and add throttle';

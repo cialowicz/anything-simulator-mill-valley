@@ -8,6 +8,8 @@ export interface ParkingSpot {
   x: number;
   z: number;
   yaw: number;
+  /** Road height, when the spot might be under a bridge. */
+  y?: number;
 }
 
 export interface Gate {
@@ -40,20 +42,61 @@ export const gateLabels = ['START', '01', '02', '03', 'FINISH'];
 /** The muddy stretch between checkpoints 1 and 2, as fractions of the course. */
 export const mudFractions: [number, number] = [0.33, 0.42];
 
+/**
+ * Clear spots for bikes near a place: off the road, out of buildings and water, and at
+ * least 1.8 m from every other parked vehicle.
+ */
+function bikeSpots(
+  world: MillValley,
+  near: { x: number; z: number },
+  count: number,
+  taken: { x: number; z: number }[],
+  yaw: number,
+  arrivals: { x: number; z: number }[],
+) {
+  const out: Place[] = [];
+  for (let r = 4.5; r < 40 && out.length < count; r += 1)
+    for (let k = 0; k < 24 && out.length < count; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      const x = near.x + Math.cos(a) * r,
+        z = near.z + Math.sin(a) * r;
+      const y = world.ground(x, z, 1e4).y;
+      if (y < world.waterLevel + 0.3 || world.roadAt(x, z) || world.solid(x, z, 1.1, y + 0.2, y + 1.6)) continue;
+      if (Math.abs(world.terrain.heightAt(x + 1, z) - world.terrain.heightAt(x - 1, z)) > 0.4) continue;
+      if ([...taken, ...out].some((o) => Math.hypot(o.x - x, o.z - z) < 2.2)) continue;
+      // Leave room where the player arrives, so the vehicle waiting there is the nearest.
+      if (arrivals.some((o) => Math.hypot(o.x - x, o.z - z) < 5)) continue;
+      out.push({ x, z, yaw });
+    }
+  return out;
+}
+
 export function millValleyLayout(world: MillValley): Layout {
   const p = world.places;
   const L = world.raceLength;
   world.mud = [[mudFractions[0] * L, mudFractions[1] * L]];
   const t = world.terrain;
+  const vehicles: ParkingSpot[] = [
+    { id: 'maluch', model: 'maluch', ...p.maluch },
+    { id: 'pickup', model: 'pickup', ...p.trailhead },
+    { id: 'plane', model: 'plane', ...p.aircraft[0] },
+    { id: 'jet', model: 'jet', ...p.aircraft[1] },
+    ...passengerCars.map((model, i) => ({ id: model, model, ...p.parking[i % p.parking.length] })),
+  ];
+  // Bikes: downtown by the start, at the trailhead, and outside the motorcycle shop.
+  const shop = world.pois.find((poi) => poi.kind === 'motorcycle') ?? p.start;
+  const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school];
+  for (const [models, near] of [
+    [['bmx', 'roadBike', 'scooter'], p.start],
+    [['mountainBike', 'dirtBike'], p.trailhead],
+    [['sportBike', 'cruiser'], shop],
+  ] as [ModelId[], { x: number; z: number; yaw?: number }][]) {
+    const spots = bikeSpots(world, near, models.length, vehicles, near.yaw ?? 0, arrivals);
+    models.forEach((model, i) => spots[i] && vehicles.push({ id: model, model, ...spots[i] }));
+  }
   return {
     start: p.start,
-    vehicles: [
-      { id: 'maluch', model: 'maluch', ...p.maluch },
-      { id: 'pickup', model: 'pickup', ...p.trailhead },
-      { id: 'plane', model: 'plane', ...p.aircraft[0] },
-      { id: 'jet', model: 'jet', ...p.aircraft[1] },
-      ...passengerCars.map((model, i) => ({ id: model, model, ...p.parking[i % p.parking.length] })),
-    ],
+    vehicles,
     gates: gateFractions.map((f, i) => {
       const g = world.raceAt(f * L);
       return { x: g.x, z: g.z, dx: g.dx, dz: g.dz, halfWidth: 8, label: gateLabels[i] };
@@ -66,6 +109,7 @@ export function millValleyLayout(world: MillValley): Layout {
       // Land beside the race pickup's door and the A-37's cockpit step.
       { name: 'Old Railroad Grade', place: offset(p.trailhead, 3.2) },
       { name: 'Richardson Bay Airfield', place: offset(p.aircraft[1], -2.6) },
+      { name: 'Tam Valley Elementary', place: p.school },
     ],
   };
 }

@@ -1,0 +1,55 @@
+# Bicycles and motorcycles
+
+**Status** — Approved and implemented
+
+Three bicycles and four motorcycles join the fleet. You ride them like cars, with W/S, A/D, Space and E, and you can see your character riding: pedaling a bicycle, or tucked over a sport bike's tank. Riders lean into turns. Townspeople ride too: motorcyclists in traffic, and cyclists and mountain bikers on the paths and fire roads.
+
+## The bikes
+
+| Bike | Kind | Top speed | Character |
+| --- | --- | --- | --- |
+| BMX | Bicycle | 9 m/s | Small and nimble, tight steering |
+| Road bike | Bicycle | 13 m/s | Thin tires, fastest on pavement |
+| Mountain bike | Bicycle | 11 m/s | Knobby tires, suspension fork, best grip on dirt |
+| Scooter | Motorcycle | 25 m/s | Gentle and easy |
+| Dirt bike | Motorcycle | 32 m/s | Long-travel suspension, grips on dirt and mud |
+| Sport bike | Motorcycle | 65 m/s | Very fast, rider tucked low |
+| Cruiser | Motorcycle | 50 m/s | Heavy and relaxed, feet forward |
+
+## Where to find them
+
+- Beside the starting sidewalk downtown: the BMX, the road bike and the scooter.
+- At the bottom of the Old Railroad Grade, next to the race pickup: the mountain bike and the dirt bike.
+- Outside Quality Motorcycles near Tam Junction: the sport bike and the cruiser.
+- Each one is parked upright on a clear spot, and **R** returns it there.
+
+## Riding
+
+- Bikes use the same suspension and tire model as cars. They rest on an invisible pair of wheels set 0.5 m apart, and a steadying force keeps them upright, so they never fall over unless they crash. Bicycles are pedal-powered: modest power, low weight, and quick to stop. Traction control keeps the drive force below what would lift the front wheel, and the brakes stop short of lifting the rear one, so no bike flips over on full throttle or full brakes.
+- The drawn bike leans into turns by the balance angle for its speed and turning rate, `atan(speed × turn rate / g)`, up to 45°. It leans about the line where its tires touch the ground, so they stay on the road.
+- Your character sits on the saddle and holds the bars. On a bicycle the legs pedal at a rate set by the speed. On a motorcycle the feet rest on the pegs: forward on the cruiser, back and tucked on the sport bike.
+- E gets off at any speed, as in a car. Fast bail-outs tumble and hurt the same way.
+- Motorcycles have a single-cylinder thump (scooter, dirt bike) or a twin (sport bike, cruiser). Bicycles have no engine.
+
+## Townspeople on bikes
+
+- About one NPC vehicle in ten is a motorcycle: a scooter, dirt bike, sport bike or cruiser, with a rider.
+- One pedestrian in eight rides a bicycle, at 4–5 m/s. On trails and fire roads they ride mountain bikes, and in town road bikes or BMXs. Cyclists hop aside for vehicles like walkers do.
+- NPC riders lean into turns as well.
+
+## Acceptance checks
+
+These checks are unit tests in `tests/unit/bikes.test.ts`, `tests/unit/car-physics.test.ts`, `tests/unit/models.test.ts`, `tests/unit/animation.test.ts`, and `tests/unit/traffic.test.ts`, except where marked.
+
+| Check | Pass condition |
+| --- | --- |
+| No flips | From a stop at full throttle, and braking fully from speed, every bike stays upright and stops. |
+| Upright | Every bike settles upright when parked. At full steering at 10 m/s for 5 s it stays upright, with its up axis within 10° of vertical. |
+| Lean | The lean is 0 going straight, toward the inside of a turn, and never more than 45°. |
+| Speeds | On flat pavement at full throttle, each bike tops out within 15% of its listed top speed. Every bike climbs a 25% grade from a stop. |
+| Mud | In mud, where tires slip, the knobby-tired mountain bike and dirt bike accelerate harder than the road bike and the far more powerful sport bike. Knobby tires grip 40–45% better off the pavement, and road and sport tires 15% worse. |
+| Models | Each bike model is well formed and within budget, with two wheels in line on the centerline at its wheelbase. |
+| Riding pose | The riding pose bends hips and knees to sit. Pedaling swings the thighs in opposite phase at a rate set by the speed. The cruiser's feet are farther forward than the sport bike's. |
+| Fleet | Seven bikes are parked in the places listed, each on standable ground. |
+| Traffic | Over many spawns, motorcycles make up 5–15% of NPC vehicles, and cyclists 8–18% of pedestrians, with mountain bikes on trails. |
+| In the browser (e2e) | Walk to the BMX beside the start and ride it. It speeds up, and your character is drawn riding it. |

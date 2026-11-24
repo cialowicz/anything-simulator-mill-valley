@@ -15,7 +15,7 @@ Mill Valley is busy. Cars drive the real streets and stop for each other and for
 - **Temperaments and carjacking.** Drivers are cautious, bold, or reckless around you, and you can take any slow car. See [spec 08](08-player-and-carjacking.md).
 - **Population.** About 70 cars keep circulating within 800 m of the player. Cars that fall more than 900 m behind respawn on a random road 250 to 800 m away, out of sight in the haze. This keeps the town busy wherever you go.
 
-NPC traffic never uses the airfield's runway, taxiways or access road, and some pedestrians walk dogs (see [animals](15-animals.md)). Drivers also stop for [traffic lights and stop signs](11-traffic-control.md) and honk when you're in their way (see [sound](10-sound.md)).
+About one NPC vehicle in ten is a motorcycle, and one pedestrian in eight rides a bicycle (see [bikes](17-bikes.md)). NPC traffic never uses the airfield's runway, taxiways or access road, and some pedestrians walk dogs (see [animals](15-animals.md)). Drivers also stop for [traffic lights and stop signs](11-traffic-control.md) and honk when you're in their way (see [sound](10-sound.md)).
 
 ## People
 

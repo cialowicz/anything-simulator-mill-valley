@@ -15,7 +15,7 @@ import {
   type PersonModel,
 } from '../../src/world/models';
 
-const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car');
+const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !s.bike);
 const planes = Object.values(specs).filter((s): s is PlaneSpec => s.kind === 'plane');
 
 /** A small deterministic random source so tests are repeatable. */
@@ -260,7 +260,7 @@ describe('people', () => {
     }
     expect(new Set(adults.map((l) => l.skin)).size).toBeGreaterThan(3);
     expect(new Set(adults.map((l) => l.shirt)).size).toBeGreaterThan(4);
-    expect(new Set(adults.map((l) => l.hairStyle)).size).toBe(4);
+    expect(new Set(adults.map((l) => l.hairStyle)).size).toBe(7);
     expect(randomLook(seeded(3))).toEqual(randomLook(seeded(3)));
   });
 
@@ -283,7 +283,7 @@ describe('people', () => {
         expectWellFormed(part.mesh);
         triangles += part.mesh.triangleCount;
       }
-      expect(triangles).toBeLessThan(500);
+      expect(triangles).toBeLessThan(650);
       expect(jointAt(person, 'leftUpperArm')[0]).toBeLessThan(0);
       expect(jointAt(person, 'rightUpperArm')[0]).toBeGreaterThan(0);
       expect(jointAt(person, 'leftThigh')[0]).toBeLessThan(0);

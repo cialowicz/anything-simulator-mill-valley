@@ -4,6 +4,8 @@ import { buildEdge, Kind } from '../../src/world/map';
 import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
 import { aimSpeed, type Simulation } from '../../src/gameplay/simulation';
 import { specs } from '../../src/gameplay/vehicles';
+import { Car } from '../../src/physics/car';
+import { flatWorld } from '../../src/physics/world';
 import { dt, hold, testGame } from './helpers';
 
 function inMaluch(game: Simulation, speed: number) {
@@ -183,6 +185,24 @@ describe('yoke-style flying', () => {
     expect(game.plane!.controls.pitch).toBe(1);
     game.step(dt, new Set(['ArrowUp']));
     expect(game.plane!.controls.pitch).toBe(-1);
+  });
+});
+
+describe('placing a taken car', () => {
+  it('sets it down level on the road it was driving on, even beside a bridge overhead', () => {
+    // A deck 6 m up covers x < 1; the road below is flat at y = 0.
+    const base = flatWorld();
+    const world = {
+      ...base,
+      ground(x: number, z: number, fromY: number) {
+        if (x < 1 && fromY > 6.5) return { y: 6, normal: new V3(0, 1, 0), surface: 'pavement' as const };
+        return base.ground(x, z, fromY);
+      },
+    };
+    const car = new Car(specs.sedan);
+    car.place(world, 1.2, 0, 0, 1.5);
+    expect(car.body.up.y).toBeGreaterThan(0.999);
+    expect(car.body.position.y).toBeLessThan(2);
   });
 });
 

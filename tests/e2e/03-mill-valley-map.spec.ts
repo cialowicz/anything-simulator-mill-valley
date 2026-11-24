@@ -11,6 +11,7 @@ test('start downtown and jump to each landmark from the pause menu', async ({ pa
   for (const [place, label] of [
     ['Old Railroad Grade', /^Old Railroad Grade · /],
     ['Richardson Bay Airfield', /^Richardson Bay Airfield · /],
+    ['Tam Valley Elementary', /· \d/],
     ['Downtown Mill Valley', /Miller Avenue|Throckmorton Avenue|Downtown Mill Valley/],
   ] as const) {
     await page.keyboard.press('Escape');

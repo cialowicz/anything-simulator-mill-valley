@@ -53,7 +53,20 @@ export interface Motion {
   tumble?: { mode: 'tuck' | 'flop'; energy: number; seed: number };
   /** 0–1 progress of standing back up after a tumble. */
   getUp?: number;
+  /** Seated on a bike: how to sit, and the pedaling rate in radians per second. */
+  riding?: { posture: Posture; pedal: number };
 }
+
+export type Posture = 'bicycle' | 'scooter' | 'dirt' | 'sport' | 'cruiser';
+
+/** Seated poses: torso lean, hip and knee angles, and arms reaching for the bars. */
+const postures: Record<Posture, { torso: number; head: number; thigh: number; shin: number; arm: number; elbow: number }> = {
+  bicycle: { torso: -20, head: 12, thigh: 70, shin: -70, arm: 55, elbow: 20 },
+  scooter: { torso: -5, head: 4, thigh: 80, shin: -85, arm: 50, elbow: 25 },
+  dirt: { torso: -15, head: 10, thigh: 65, shin: -95, arm: 60, elbow: 40 },
+  sport: { torso: -40, head: 28, thigh: 75, shin: -120, arm: 70, elbow: 30 },
+  cruiser: { torso: 5, head: -4, thigh: 75, shin: -20, arm: 45, elbow: 10 },
+};
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const blank = (): Record<Joint, Angles> =>
@@ -104,7 +117,10 @@ export class Animator {
   update(dt: number, m: Motion): Pose {
     this.time += dt;
     let pose: Pose;
-    if (m.tumble) {
+    if (m.riding) {
+      pose = this.ride(dt, m.riding);
+      this.wasAirborne = false;
+    } else if (m.tumble) {
       this.lastTumble = { mode: m.tumble.mode, seed: m.tumble.seed };
       pose = m.tumble.mode === 'tuck' ? tuckPose() : flopPose(this.time, m.tumble.energy, m.tumble.seed);
       this.wasAirborne = false;
@@ -165,6 +181,27 @@ export class Animator {
     j.head = [-lean * 0.5, 0, 0];
     const bob = (0.015 + 0.04 * run) * a * Math.cos(2 * p) - (0.01 + 0.03 * run) * a;
     return { bob, joints: j };
+  }
+
+  /** Sitting on a bike, pedaling a bicycle. */
+  private ride(dt: number, r: { posture: Posture; pedal: number }): Pose {
+    const p = postures[r.posture];
+    this.phase += r.pedal * dt;
+    const pedaling = r.posture === 'bicycle';
+    const swing = pedaling ? Math.sin(this.phase) * 22 : 0;
+    const knee = pedaling ? Math.cos(this.phase) * 25 : 0;
+    const j = blank();
+    j.torso = [p.torso, 0, 0];
+    j.head = [p.head, 0, 0];
+    j.leftThigh = [p.thigh + swing, 0, -4];
+    j.rightThigh = [p.thigh - swing, 0, 4];
+    j.leftShin = [p.shin - knee, 0, 0];
+    j.rightShin = [p.shin + knee, 0, 0];
+    // The arms reach forward for the bars, a little outward.
+    j.leftUpperArm = [p.arm - p.torso, 0, -10];
+    j.rightUpperArm = [p.arm - p.torso, 0, 10];
+    j.leftForearm = j.rightForearm = [p.elbow, 0, 0];
+    return { bob: 0, joints: j };
   }
 
   private air(m: Motion): Pose {

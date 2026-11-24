@@ -60,6 +60,10 @@ export class RigidBody {
     this.force = this.force.add(force);
     if (at) this.torque = this.torque.add(at.sub(this.position).cross(force));
   }
+  /** Applies a torque given in world axes. */
+  applyTorque(torque: V3) {
+    this.torque = this.torque.add(torque);
+  }
   /** Applies a torque given in body axes. */
   applyLocalTorque(torque: V3) {
     this.torque = this.torque.add(this.orientation.rotate(torque));

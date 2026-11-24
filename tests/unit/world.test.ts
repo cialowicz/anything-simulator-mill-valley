@@ -28,6 +28,7 @@ function tinyMap(overrides: Partial<MapJson> = {}) {
       start: { x: 0, z: 0, yaw: 0 },
       maluch: { x: 0, z: 0, yaw: 0 },
       parking: [],
+      school: { x: 0, z: 0, yaw: 0 },
       trailhead: { x: 0, z: 0, yaw: 0 },
       aircraft: [],
       airfield: { x: 0, z: 0, yaw: 0 },

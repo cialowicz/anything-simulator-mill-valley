@@ -5,6 +5,8 @@ export const propKinds = [
   'streetlight',
   'stopSign',
   'trafficSignal',
+  'barberPole',
+  'clothesRack',
   'bench',
   'hydrant',
   'mailbox',
@@ -83,6 +85,40 @@ function trafficSignal() {
     // A small visor over each lamp.
     m.box(0, y + 0.13, lensZ - 0.07, 0.3, 0.025, 0.16, housing);
   }
+  return m;
+}
+
+/** A red, white and blue striped barber pole on a stand. */
+function barberPole() {
+  const m = new MeshData();
+  m.cylinder([0, 0, 0], [0, 0.12, 0], 0.22, 0.2, 8, metal);
+  m.cylinder([0, 0.12, 0], [0, 0.45, 0], 0.05, 0.05, 6, metal);
+  m.cylinder([0, 0.45, 0], [0, 0.55, 0], 0.16, 0.15, 10, 0xd9d4c8);
+  const bands = [0xc8302a, 0xf4f1ea, 0x2f56a6, 0xf4f1ea];
+  for (let i = 0; i < 10; i++) {
+    const y = 0.55 + i * 0.11;
+    m.cylinder([0, y, 0], [0, y + 0.11, 0], 0.12, 0.12, 10, bands[i % 4]);
+  }
+  m.cylinder([0, 1.65, 0], [0, 1.75, 0], 0.15, 0.16, 10, 0xd9d4c8);
+  m.blob(0, 1.84, 0, 0.11, 0.1, 0.11, 0xf4f1ea, 6);
+  return m;
+}
+
+/** A sidewalk clothing rack with shirts and a sign. */
+function clothesRack() {
+  const m = new MeshData();
+  for (const x of [-0.6, 0.6]) {
+    m.box(x, 0.03, 0, 0.08, 0.06, 0.5, metal);
+    m.cylinder([x, 0.06, 0], [x, 1.45, 0], 0.025, 0.025, 6, metal);
+  }
+  m.cylinder([-0.62, 1.45, 0], [0.62, 1.45, 0], 0.022, 0.022, 6, metal);
+  const shirts = [0xc0392b, 0x3a6ea5, 0xf2c14e, 0x2e7d5b, 0xd96c8a, 0xebe6da];
+  shirts.forEach((c, i) => {
+    const x = -0.45 + i * 0.18;
+    m.box(x, 1.12, 0, 0.04, 0.6, 0.42, c, [1, 1.25]);
+  });
+  m.box(0, 1.75, 0, 0.8, 0.32, 0.04, 0xf4f1ea);
+  m.box(0, 1.75, -0.025, 0.66, 0.12, 0.01, 0x2b2f36);
   return m;
 }
 
@@ -419,6 +455,10 @@ export function propModel(kind: PropKind, variant = 0, paint?: Color): MeshData 
       return streetlight();
     case 'trafficSignal':
       return trafficSignal();
+    case 'barberPole':
+      return barberPole();
+    case 'clothesRack':
+      return clothesRack();
     case 'stopSign':
       return stopSign();
     case 'bench':

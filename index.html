@@ -18,7 +18,10 @@
           <p class="intro" id="intro">
             Drive the real streets of Mill Valley, race the pickup up the Old Railroad Grade, or fly from Richardson Bay Airfield.
           </p>
-          <button id="play" disabled>Play <span aria-hidden="true">▶</span></button>
+          <div class="menu-buttons">
+            <button id="play" disabled>Play <span aria-hidden="true">▶</span></button>
+            <button id="character" type="button" class="secondary">Character</button>
+          </div>
           <details>
             <summary>Controls</summary>
             <p>
@@ -69,6 +72,15 @@
           </label>
           <nav id="places" aria-label="Fast travel" hidden></nav>
           <p id="startup-status" role="status">Starting PlayCanvas…</p>
+        </div>
+      </section>
+      <section id="creator" aria-label="Character creator" hidden>
+        <h2 id="creator-title">Your character</h2>
+        <label class="name-row" data-group="body">Name <input id="hero-name" maxlength="16" autocomplete="off" spellcheck="false" /></label>
+        <div id="creator-rows"></div>
+        <div class="creator-buttons">
+          <button type="button" id="surprise" class="secondary">Surprise me</button>
+          <button type="button" id="creator-done">Done</button>
         </div>
       </section>
       <canvas id="overlay" aria-hidden="true"></canvas>

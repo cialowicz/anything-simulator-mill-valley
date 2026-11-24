@@ -3,7 +3,7 @@
 import { type AppBase, Color, Entity, Mesh, Quat, Vec3 } from 'playcanvas';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
-import { specs, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
+import { leanAngle, postureOf, specs, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
 import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
 import { carModel, heroLook, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
@@ -43,8 +43,10 @@ class VehicleRig {
 
   /** The body mesh, when this rig has its own copy (to dent). */
   readonly body?: Mesh;
+  readonly model: VehicleModel;
 
   constructor(app: AppBase, key: string, model: VehicleModel, ownBody = false) {
+    this.model = model;
     this.root = new Entity(key);
     if (ownBody) this.body = toMesh(app.graphicsDevice, model.body);
     this.root.addChild(meshEntity(app.graphicsDevice, 'Body', this.body ?? cached(app, key + ':body', () => model.body)));
@@ -140,23 +142,45 @@ export class PlayerVehicleActor {
     if (this.beam) this.beam.enabled = beam;
   }
 
+  /** Bikes lean into turns about their tire contact line. */
+  lean = 0;
+
   update(dt: number) {
     const p = this.entry.physics;
     const b = p.body;
     const base = b.position.add(b.up.scale(-p.cgHeight));
     this.rig.root.setPosition(base.x, base.y, base.z);
     const q = new Quat(b.orientation.x, b.orientation.y, b.orientation.z, b.orientation.w);
-    this.rig.root.setRotation(q);
-    p.wheels.forEach((w, i) => {
-      const holder = this.rig.wheels[i];
-      if (!holder) return;
-      // Wheel centers come from the physics, so suspension travel shows.
-      holder.setPosition(w.center.x, w.center.y, w.center.z);
-      // Steer about the body's up, then roll about the axle.
-      const steer = new Quat().setFromEulerAngles(0, (-w.steer * 180) / Math.PI, 0);
-      const roll = new Quat().setFromEulerAngles((-w.spin * 180) / Math.PI, 0, 0);
-      holder.setRotation(new Quat().mul2(q, new Quat().mul2(steer, roll)));
-    });
+    const bike = this.entry.spec.kind === 'car' && this.entry.spec.bike;
+    if (bike) {
+      const target = leanAngle(p.speed, b.angular.y);
+      this.lean += (target - this.lean) * (1 - Math.exp(-dt * 6));
+      this.rig.root.setRotation(new Quat().mul2(q, new Quat().setFromEulerAngles(0, 0, (this.lean * 180) / Math.PI)));
+      // Two drawn wheels from the physics' front and rear pairs, in the leaned frame.
+      [0, 2].forEach((first, i) => {
+        const holder = this.rig.wheels[i];
+        const a = p.wheels[first],
+          c = p.wheels[first + 1];
+        const local = b.orientation.unrotate(a.center.add(c.center).scale(0.5).sub(base));
+        const mount = this.rig.model.wheels[i].position;
+        holder.setLocalPosition(mount[0], local.y, mount[2]);
+        const steer = new Quat().setFromEulerAngles(0, (-a.steer * 180) / Math.PI, 0);
+        const roll = new Quat().setFromEulerAngles((-a.spin * 180) / Math.PI, 0, 0);
+        holder.setLocalRotation(new Quat().mul2(steer, roll));
+      });
+    } else {
+      this.rig.root.setRotation(q);
+      p.wheels.forEach((w, i) => {
+        const holder = this.rig.wheels[i];
+        if (!holder) return;
+        // Wheel centers come from the physics, so suspension travel shows.
+        holder.setPosition(w.center.x, w.center.y, w.center.z);
+        // Steer about the body's up, then roll about the axle.
+        const steer = new Quat().setFromEulerAngles(0, (-w.steer * 180) / Math.PI, 0);
+        const roll = new Quat().setFromEulerAngles((-w.spin * 180) / Math.PI, 0, 0);
+        holder.setRotation(new Quat().mul2(q, new Quat().mul2(steer, roll)));
+      });
+    }
     if (this.rig.propeller && p instanceof Plane) {
       this.prop += dt * (8 + p.engine * 70);
       this.rig.propeller.setLocalEulerAngles(0, 0, (this.prop * 180) / Math.PI);
@@ -167,6 +191,15 @@ export class PlayerVehicleActor {
     const [ex, ey, ez] = engineAt(this.entry.spec);
     const at = base.add(b.orientation.rotate(new V3(ex, ey, ez)));
     this.smoke.update(dt, s === 'fine' ? null : s === 'steam' ? 'steam' : 'smoke', at, b.velocity);
+  }
+
+  /** For bikes: where the rider sits, in the world, and the bike's leaned rotation. */
+  get saddle() {
+    const seat = (this.rig.model as Partial<{ seat: [number, number, number] }>).seat;
+    if (!seat) return null;
+    const point = new Vec3();
+    this.rig.root.getWorldTransform().transformPoint(new Vec3(...seat), point);
+    return { point, rotation: this.rig.root.getRotation().clone() };
   }
 
   /** What's puffing out of the engine right now: 'steam', 'smoke' or nothing. */
@@ -302,6 +335,13 @@ export class PersonActor {
     this.root.setEulerAngles(0, (yaw * 180) / Math.PI, 0);
   }
 
+  /** Seats the person with their hips at `seat`, turned by `rotation`. */
+  sit(seat: Vec3, rotation: Quat) {
+    const offset = rotation.transformVector(new Vec3(0, this.hipHeight, 0));
+    this.root.setPosition(seat.x - offset.x, seat.y - offset.y, seat.z - offset.z);
+    this.root.setRotation(rotation);
+  }
+
   /** Places a tumbling body by its center and orientation. */
   tumble(center: Vec3, orientation: Quat) {
     const offset = orientation.transformVector(new Vec3(0, this.hipHeight, 0));
@@ -314,19 +354,55 @@ export class PersonActor {
   }
 }
 
+/** A mesh cache key for a look. */
+const lookKey = (look: PersonLook) => 'hero-' + JSON.stringify(look);
+
 const toQuat = (q: { x: number; y: number; z: number; w: number }) => new Quat(q.x, q.y, q.z, q.w);
 
 export class WalkerActor {
-  readonly person: PersonActor;
-  private readonly bones: Skeleton;
+  person: PersonActor;
+  private bones: Skeleton;
   private lift = 0;
+  private look: PersonLook;
   constructor(
-    app: AppBase,
+    private readonly app: AppBase,
     private readonly world: PhysicsWorld,
+    look: PersonLook = heroLook,
   ) {
-    const model = personModel(heroLook);
-    this.person = new PersonActor(app, 'hero', model);
+    this.look = look;
+    const model = personModel(look);
+    this.person = new PersonActor(app, lookKey(look), model);
     this.bones = skeleton(model);
+  }
+
+  /** Rebuilds the character with a new look. */
+  setLook(look: PersonLook) {
+    if (lookKey(look) === lookKey(this.look)) return;
+    const visible = this.person.root.enabled;
+    this.person.root.destroy();
+    this.look = look;
+    const model = personModel(look);
+    this.person = new PersonActor(this.app, lookKey(look), model);
+    this.bones = skeleton(model);
+    this.person.visible = visible;
+  }
+
+  /** Rides a bike: seated on its saddle, pedaling or with feet on the pegs. */
+  ride(dt: number, saddle: { point: Vec3; rotation: Quat }, style: CarStyle, speed: number, wheelRadius: number) {
+    this.person.visible = true;
+    const posture = postureOf(style);
+    const pose = this.person.animator.update(dt, {
+      forward: 0,
+      side: 0,
+      airborne: false,
+      vy: 0,
+      swimming: false,
+      height: this.look.height,
+      riding: { posture, pedal: posture === 'bicycle' ? (Math.abs(speed) / wheelRadius) * 0.4 : 0 },
+    });
+    this.person.apply(pose);
+    this.person.sit(saddle.point, saddle.rotation);
+    this.lift = 0;
   }
 
   /** Raises a tumbling or rising body so no hand, foot or head sinks into the ground. */
@@ -349,7 +425,7 @@ export class WalkerActor {
       airborne: w.airborne,
       vy: w.vy,
       swimming: w.swimming,
-      height: heroLook.height,
+      height: this.look.height,
       tumble: t ? { mode: t.mode, energy: Math.min(1, t.velocity.length() / 8 + t.spin.length() / 12), seed: t.seed } : undefined,
       getUp: w.getUp < 1 ? w.getUp : undefined,
     });
@@ -384,8 +460,10 @@ export class WalkerActor {
 const lookCount = 24;
 
 export class NpcRenderer {
-  private cars = new Map<number, { rig: VehicleRig; spin: number; style: CarStyle; paint: number }>();
+  private cars = new Map<number, { rig: VehicleRig; spin: number; style: CarStyle; paint: number; rider?: PersonActor; lean: number; yaw: number }>();
   private people = new Map<number, PersonActor>();
+  /** Bicycles under cyclists, by person id. */
+  private cycles = new Map<number, { rig: VehicleRig; spin: number; lean: number; yaw: number }>();
   private planes: VehicleRig[] = [];
   private looks: { adult: PersonLook[]; child: PersonLook[] };
 
@@ -410,6 +488,55 @@ export class NpcRenderer {
       });
   }
 
+  private person(look: number, child: boolean) {
+    const looks = child ? this.looks.child : this.looks.adult;
+    const index = look % looks.length;
+    return new PersonActor(this.app, `${child ? 'kid' : 'adult'}-${index}`, personModel(looks[index]));
+  }
+
+  private cycleFor(id: number, style: CarStyle) {
+    let c = this.cycles.get(id);
+    if (!c) {
+      const key = `npc-cycle-${style}`;
+      c = { rig: new VehicleRig(this.app, key, vehicleModelFor(key, () => carModel(specs[style]))), spin: 0, lean: 0, yaw: 0 };
+      this.cycles.set(id, c);
+    }
+    return c;
+  }
+
+  /** Leans a ridden bike into its turn and seats the rider. `store` keeps the lean state. */
+  private ridden(
+    actor: { rig: VehicleRig; rider?: PersonActor; lean: number; yaw: number },
+    yaw: number,
+    speed: number,
+    dt: number,
+    style: CarStyle,
+    store: { lean: number; yaw: number } = actor,
+  ) {
+    const turn = dt > 0 ? Math.atan2(Math.sin(yaw - store.yaw), Math.cos(yaw - store.yaw)) / dt : 0;
+    store.yaw = yaw;
+    store.lean += (leanAngle(speed, turn) - store.lean) * (1 - Math.exp(-dt * 5));
+    actor.rig.root.rotateLocal(0, 0, (store.lean * 180) / Math.PI);
+    const seat = (actor.rig.model as Partial<{ seat: [number, number, number] }>).seat;
+    if (!seat || !actor.rider) return;
+    const point = new Vec3();
+    actor.rig.root.getWorldTransform().transformPoint(new Vec3(...seat), point);
+    const posture = postureOf(style);
+    const spec = specs[style];
+    actor.rider.apply(
+      actor.rider.animator.update(dt, {
+        forward: 0,
+        side: 0,
+        airborne: false,
+        vy: 0,
+        swimming: false,
+        height: 1.7,
+        riding: { posture, pedal: posture === 'bicycle' ? (speed / spec.wheelRadius) * 0.4 : 0 },
+      }),
+    );
+    actor.rider.sit(point, actor.rig.root.getRotation());
+  }
+
   update(dt: number, camera: Vec3, range: number, enabled = true) {
     for (const rig of this.planes) rig.root.enabled = enabled;
     const seen = new Set<number>();
@@ -418,15 +545,18 @@ export class NpcRenderer {
       let actor = this.cars.get(car.id);
       if (actor && (actor.style !== car.style || actor.paint !== car.paint)) {
         actor.rig.root.destroy();
+        actor.rider?.root.destroy();
         actor = undefined;
       }
       if (!actor) {
         if (far) continue;
         const key = `npc-${car.style}-${car.paint.toString(16)}`;
         const rig = new VehicleRig(this.app, key, vehicleModelFor(key, () => carModel(specs[car.style], car.paint)));
-        actor = { rig, spin: 0, style: car.style, paint: car.paint };
+        actor = { rig, spin: 0, style: car.style, paint: car.paint, lean: 0, yaw: car.yaw };
+        if (specs[car.style].bike) actor.rider = this.person(car.id % lookCount, false);
         this.cars.set(car.id, actor);
       }
+      if (actor.rider) actor.rider.visible = !far;
       seen.add(car.id);
       actor.rig.root.enabled = !far;
       if (far) continue;
@@ -437,10 +567,12 @@ export class NpcRenderer {
       actor.rig.root.rotateLocal((car.pitch * 180) / Math.PI, 0, 0);
       actor.spin += (car.speed / specs[car.style].wheelRadius) * dt;
       for (const w of actor.rig.wheels) w.setLocalEulerAngles((-actor.spin * 180) / Math.PI, 0, 0);
+      if (actor.rider) this.ridden(actor, car.yaw, car.speed, dt, car.style);
     }
     for (const [id, actor] of this.cars)
       if (!seen.has(id)) {
         actor.rig.root.destroy();
+        actor.rider?.root.destroy();
         this.cars.delete(id);
       }
     const present = new Set(this.traffic.people.map((p) => p.id));
@@ -448,6 +580,8 @@ export class NpcRenderer {
       if (!present.has(id)) {
         actor.root.destroy();
         this.people.delete(id);
+        this.cycles.get(id)?.rig.root.destroy();
+        this.cycles.delete(id);
       }
     for (const p of this.traffic.people) {
       const far = Math.hypot(p.x - camera.x, p.z - camera.z) > Math.min(range, 400);
@@ -460,7 +594,17 @@ export class NpcRenderer {
         this.people.set(p.id, actor);
       }
       actor.visible = !far;
+      const cycle = p.cycle ? this.cycleFor(p.id, p.cycle) : undefined;
+      if (cycle) cycle.rig.root.enabled = !far;
       if (far) continue;
+      if (cycle && p.cycle) {
+        cycle.rig.root.setPosition(p.x, p.y, p.z);
+        cycle.rig.root.setEulerAngles(0, (p.yaw * 180) / Math.PI, 0);
+        cycle.spin += (p.speed / specs[p.cycle].wheelRadius) * dt;
+        for (const w of cycle.rig.wheels) w.setLocalEulerAngles((-cycle.spin * 180) / Math.PI, 0, 0);
+        this.ridden({ rig: cycle.rig, rider: actor, lean: cycle.lean, yaw: cycle.yaw }, p.yaw, p.speed, dt, p.cycle, cycle);
+        continue;
+      }
       const looks = p.child ? this.looks.child : this.looks.adult;
       actor.apply(
         actor.animator.update(dt, {
@@ -473,6 +617,10 @@ export class NpcRenderer {
         }),
       );
       actor.stand(p.x, p.y, p.z, p.yaw);
+    }
+    for (const [id, c] of this.cycles) if (!this.people.has(id)) {
+      c.rig.root.destroy();
+      this.cycles.delete(id);
     }
     if (this.air && enabled)
       this.air.planes.forEach((p, i) => {

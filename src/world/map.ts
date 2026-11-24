@@ -27,12 +27,16 @@ export interface MapJson {
     maluch: Place;
     parking: Place[];
     trailhead: Place;
+    /** The sidewalk outside Tamalpais Valley Elementary School. */
+    school: Place;
     aircraft: Place[];
     airfield: Place;
   };
   airfield: { centerline: number[]; width: number; elevation: number; apron: number[]; taxiways: number[][] };
   /** Junction nodes with signals, and flat [node, edge] stop-sign approaches. */
   controls?: { signals: number[]; stops: number[] };
+  /** Points of interest: kind (OSM amenity, shop, leisure or tourism value), name, x, z (dm). */
+  pois?: { k: string; n: string; x: number; z: number }[];
 }
 
 export interface Point {
@@ -288,6 +292,8 @@ export class MillValley implements PhysicsWorld {
   readonly places: MapJson['places'];
   /** Real traffic signals and stop signs from OpenStreetMap. */
   readonly controls: { signals: number[]; stops: number[] };
+  /** Schools, shops and landmarks from OpenStreetMap. */
+  readonly pois: { kind: string; name: string; x: number; z: number }[];
   readonly airfield: {
     centerline: [Point, Point];
     width: number;
@@ -364,6 +370,7 @@ export class MillValley implements PhysicsWorld {
     }
     this.places = json.places;
     this.controls = json.controls ?? { signals: [], stops: [] };
+    this.pois = (json.pois ?? []).map((p) => ({ kind: p.k, name: p.n, x: p.x / 10, z: p.z / 10 }));
     const line = decode(json.airfield.centerline);
     this.airfield = {
       centerline: [line[0], line[1]],

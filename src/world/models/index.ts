@@ -5,3 +5,4 @@ export { heroLook, personModel, randomLook } from './people';
 export { treeModel, treeKinds, type TreeKind } from './nature';
 export { propModel, propKinds, signalLamp, signalLamps, type PropKind } from './props';
 export { animalKinds, animalModel, type AnimalKind, type AnimalModel, type AnimalPart } from './animals';
+export { bikeModel, type BikeModel } from './bikes';

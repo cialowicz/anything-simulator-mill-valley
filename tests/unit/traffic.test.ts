@@ -3,6 +3,7 @@ import { buildEdge, Kind, type Edge, type Point } from '../../src/world/map';
 import { Traffic, laneOffset, speedLimit, type RoadNetwork } from '../../src/gameplay/traffic';
 import { airfieldCircuit, sampleLoop } from '../../src/gameplay/air-traffic';
 import { V3 } from '../../src/physics/math';
+import { specs } from '../../src/gameplay/vehicles';
 import { flatWorld } from '../../src/physics/world';
 import { dt, hold, testGame } from './helpers';
 
@@ -247,6 +248,39 @@ describe('the airfield and dogs', () => {
   });
 });
 
+describe('townspeople on bikes', () => {
+  it('mixes motorcycles into traffic and cyclists onto paths, with mountain bikes on trails', () => {
+    // A grid of streets with a fire road loop around it.
+    const net = grid(7, 150);
+    const trail = net.edges.length;
+    net.nodes.push({ x: -700, z: -700 }, { x: 700, z: -700 });
+    net.edges.push(buildEdge(trail, net.nodes.length - 2, net.nodes.length - 1, [net.nodes[net.nodes.length - 2], net.nodes[net.nodes.length - 1]], Kind.Track, 4));
+    let motorcycles = 0,
+      cars = 0,
+      cyclists = 0,
+      people = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const { game, t } = traffic(net, 40, 60, seed);
+      t.spawnAll(game.active, 0, 900);
+      for (const c of t.cars) {
+        cars++;
+        if (specs[c.style].bike) motorcycles++;
+      }
+      for (const p of t.people) {
+        people++;
+        if (p.cycle) cyclists++;
+        if (p.cycle && p.edge.kind === Kind.Track) expect(p.cycle).toBe('mountainBike');
+        if (p.cycle) expect(p.pace).toBeGreaterThan(3.5);
+        if (p.cycle) expect(p.dog).toBeNull();
+      }
+    }
+    expect(motorcycles / cars).toBeGreaterThan(0.05);
+    expect(motorcycles / cars).toBeLessThan(0.15);
+    expect(cyclists / people).toBeGreaterThan(0.08);
+    expect(cyclists / people).toBeLessThan(0.18);
+  });
+});
+
 describe('honking', () => {
   function blocked(temper: 'cautious' | 'bold', byPlayer = true) {
     const { game, t } = traffic(street(), 0);
@@ -297,7 +331,8 @@ describe('pedestrians', () => {
     hold(game, [], 20);
     expect(t.people.length).toBe(20);
     for (const p of t.people) {
-      expect(p.speed).toBeLessThanOrEqual(1.65);
+      // Walkers stroll; cyclists ride at 4–5 m/s.
+      expect(p.speed).toBeLessThanOrEqual(p.cycle ? 5 : 1.65);
       // On a street, people keep to the sidewalk beside the carriageway.
       expect(Math.abs(p.side)).toBeGreaterThanOrEqual(7 / 2 + 0.8);
     }

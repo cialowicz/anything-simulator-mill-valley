@@ -110,6 +110,8 @@ export interface Person {
   calm: number;
   waiting: number;
   dog: Dog | null;
+  /** The bicycle a cyclist rides, or null on foot. */
+  cycle: 'roadBike' | 'bmx' | 'mountainBike' | null;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -136,6 +138,7 @@ const laneCount = (edge: Pick<Edge, 'oneway' | 'width'>) =>
   edge.oneway ? Math.max(1, Math.round((edge.width - 1.5) / 3.6)) : 1;
 
 const npcStyles: CarStyle[] = ['compact', 'coupe', 'hatchback', 'minivan', 'offroad', 'pickup', 'sedan', 'sport', 'suv', 'wagon'];
+const npcMotorcycles: CarStyle[] = ['scooter', 'dirtBike', 'sportBike', 'cruiser'];
 export const npcPaints = [0xd8d8d4, 0x2b2f36, 0x9aa3ab, 0xb33a35, 0x2f5f9e, 0xe6e0cf, 0x3f6b4c, 0xc9a24a, 0x6e4a7e, 0x5e86a8];
 
 function random(seed: number) {
@@ -251,7 +254,9 @@ export class Traffic implements Npcs {
 
   addCar(edge: Edge, forward: boolean, s: number, temper?: Temper): NpcCar {
     const roll = this.rand();
-    const style = npcStyles[Math.floor(this.rand() * npcStyles.length)];
+    // About one vehicle in ten is a motorcycle.
+    const kinds = this.rand() < 0.1 ? npcMotorcycles : npcStyles;
+    const style = kinds[Math.floor(this.rand() * kinds.length)];
     const spec = specs[style];
     const lanes = laneCount(edge);
     const car: NpcCar = {
@@ -296,7 +301,9 @@ export class Traffic implements Npcs {
   addPerson(edge: Edge, forward: boolean, s: number): Person {
     const id = this.nextId++;
     const child = this.people.length % 6 === 5;
-    const pace = child ? 1.05 + this.rand() * 0.25 : 1.2 + this.rand() * 0.4;
+    // One in eight rides a bicycle: a mountain bike off-road, otherwise a road bike or BMX.
+    const cycle = this.rand() < 0.125 ? (edge.kind >= Kind.Track && edge.kind <= Kind.Path ? 'mountainBike' : child ? 'bmx' : 'roadBike') : null;
+    const pace = cycle ? 4 + this.rand() : child ? 1.05 + this.rand() * 0.25 : 1.2 + this.rand() * 0.4;
     const person: Person = {
       id,
       edge,
@@ -321,9 +328,10 @@ export class Traffic implements Npcs {
       calm: 0,
       waiting: 0,
       dog: null,
+      cycle,
     };
-    // About a quarter of grown-ups walk a dog.
-    if (!child && this.rand() < 0.25)
+    // About a quarter of grown-ups on foot walk a dog.
+    if (!child && !cycle && this.rand() < 0.25)
       person.dog = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, look: Math.floor(this.rand() * 4), sniff: { side: 0.8, back: 0.5, time: 0 } };
     person.baseSide = person.side = this.sidewalk(edge);
     this.placePerson(person);
@@ -513,7 +521,7 @@ export class Traffic implements Npcs {
     driver.side = car.lane + car.avoid - (car.width / 2 + 0.7);
     if (car.edge.kind <= Kind.Service) driver.baseSide = -Math.abs(driver.baseSide);
     this.placePerson(driver);
-    return { style: car.style, paint: car.paint, x: car.x, z: car.z, yaw: car.yaw, speed: car.speed };
+    return { style: car.style, paint: car.paint, x: car.x, y: car.y, z: car.z, yaw: car.yaw, speed: car.speed };
   }
 
   obstacles(x: number, z: number, radius: number) {
