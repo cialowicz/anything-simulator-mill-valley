@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import { EngineSynth, type EngineInput } from '../../src/audio/engine-dsp';
+import { engines, type EngineProfile } from '../../src/audio/mix';
+
+const rate = 48000;
+
+/** Renders `seconds` of sound in 128-sample blocks, like an AudioWorklet does. */
+function run(synth: EngineSynth, seconds: number, input: EngineInput) {
+  const out = new Float32Array(Math.round(seconds * rate));
+  const block = new Float32Array(128);
+  for (let i = 0; i < out.length; i += 128) {
+    synth.render(block, input);
+    out.set(block.subarray(0, Math.min(128, out.length - i)), i);
+  }
+  return out;
+}
+
+const rms = (x: Float32Array) => Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length);
+
+/** The lag between `min` and `max` samples where the signal best matches itself. */
+function period(x: Float32Array, min: number, max: number) {
+  let best = 0,
+    bestLag = 0;
+  for (let lag = min; lag <= max; lag++) {
+    let s = 0,
+      a = 0,
+      b = 0;
+    for (let i = 0; i + lag < x.length; i++) {
+      s += x[i] * x[i + lag];
+      a += x[i] * x[i];
+      b += x[i + lag] * x[i + lag];
+    }
+    const r = s / Math.sqrt(a * b);
+    if (r > best) {
+      best = r;
+      bestLag = lag;
+    }
+  }
+  return bestLag;
+}
+
+const make = (engine: EngineProfile, seed = 1) => new EngineSynth(rate, engine, seed);
+
+describe('engine model', () => {
+  it('fires a four 100 times a second at 3000 RPM, and repeats every 10 ms', () => {
+    const synth = make(engines.four);
+    run(synth, 0.5, { rpm: 3000, load: 0.5, gain: 0.5 });
+    const before = synth.fired;
+    const out = run(synth, 1, { rpm: 3000, load: 0.5, gain: 0.5 });
+    expect(synth.fired - before).toBeGreaterThanOrEqual(99);
+    expect(synth.fired - before).toBeLessThanOrEqual(101);
+    const lag = period(out.subarray(0, rate / 4), rate / 200, rate / 60);
+    expect(Math.abs(lag - rate / 100)).toBeLessThanOrEqual(rate / 100 * 0.03);
+  });
+
+  it('is louder under load than coasting', () => {
+    const coast = rms(run(make(engines.four), 1, { rpm: 3000, load: 0, gain: 0.5 }).subarray(rate / 2));
+    const full = rms(run(make(engines.four), 1, { rpm: 3000, load: 1, gain: 0.5 }).subarray(rate / 2));
+    expect(full).toBeGreaterThan(coast * 1.3);
+  });
+
+  it("alternates the V-twin's firings 405° and 315° apart", () => {
+    const synth = make(engines.vTwin);
+    const at: number[] = [];
+    synth.onFire = (_cylinder, sample) => at.push(sample);
+    // At 1200 RPM the crank turns 7.2° per millisecond: 405° is 56.25 ms, 315° is 43.75 ms.
+    run(synth, 1, { rpm: 1200, load: 0.5, gain: 0.5 });
+    const gaps = at.slice(1).map((s, i) => (s - at[i]) / rate);
+    expect(gaps.length).toBeGreaterThan(10);
+    const long = gaps.filter((g) => Math.abs(g - 0.05625) < 0.001).length;
+    const short = gaps.filter((g) => Math.abs(g - 0.04375) < 0.001).length;
+    expect(long + short).toBe(gaps.length);
+    expect(Math.abs(long - short)).toBeLessThanOrEqual(1);
+  });
+
+  it('stays finite and within its gain for every engine across its range', () => {
+    for (const engine of Object.values(engines)) {
+      const synth = make(engine);
+      for (const load of [0, 1, 0, 1])
+        for (const rpm of [engine.idle, (engine.idle + engine.redline) / 2, engine.redline]) {
+          const out = run(synth, 0.2, { rpm, load, gain: 0.8 });
+          for (const v of out) {
+            expect(Number.isFinite(v)).toBe(true);
+            expect(Math.abs(v)).toBeLessThanOrEqual(0.8);
+          }
+        }
+    }
+  });
+
+  it('is silent at zero gain, or with no cylinders', () => {
+    expect(run(make(engines.four), 0.2, { rpm: 3000, load: 1, gain: 0 }).every((v) => v === 0)).toBe(true);
+    expect(run(make(engines.none), 0.2, { rpm: 3000, load: 1, gain: 1 }).every((v) => v === 0)).toBe(true);
+  });
+
+  it('gives the same sound for the same seed, and a different one for another', () => {
+    const input = { rpm: 2500, load: 0.7, gain: 0.5 };
+    const a = run(make(engines.v8, 3), 0.2, input);
+    const b = run(make(engines.v8, 3), 0.2, input);
+    const c = run(make(engines.v8, 4), 0.2, input);
+    expect(a).toEqual(b);
+    expect(a).not.toEqual(c);
+  });
+
+  it('bounces off the rev limiter at the redline with the gas down, and not below it', () => {
+    const limited = make(engines.four);
+    run(limited, 1, { rpm: engines.four.redline, load: 1, gain: 0.5 });
+    expect(limited.skipped).toBeGreaterThan(0);
+    const below = make(engines.four);
+    run(below, 1, { rpm: engines.four.redline * 0.9, load: 1, gain: 0.5 });
+    expect(below.skipped).toBe(0);
+  });
+
+  it("pops the V8's exhaust lifting off at high revs, never a four's, and never with the gas down", () => {
+    const lifting = make(engines.v8);
+    run(lifting, 2, { rpm: 5000, load: 0, gain: 0.5 });
+    expect(lifting.pops).toBeGreaterThan(0);
+    const four = make(engines.four);
+    run(four, 2, { rpm: 5000, load: 0, gain: 0.5 });
+    expect(four.pops).toBe(0);
+    const pulling = make(engines.v8);
+    run(pulling, 2, { rpm: 5000, load: 1, gain: 0.5 });
+    expect(pulling.pops).toBe(0);
+  });
+});

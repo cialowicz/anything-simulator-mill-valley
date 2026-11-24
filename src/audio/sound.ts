@@ -1,21 +1,87 @@
 // The game's sound, synthesized live with Web Audio: engine, tires, wind, propeller and jet,
 // horn, crashes, footsteps, NPC honks and passing traffic. No audio files. It follows the
 // targets from mix.ts, so the logic stays testable.
-import { mixFor, attenuate, pan, type Mix, type SoundState } from './mix';
+import { mixFor, attenuate, pan, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
+import engineWorklet from './engine-worklet.ts?worker&url';
 
 const smooth = 0.06;
+
+/** An engine sound that follows an EngineVoice. */
+interface EngineSound {
+  set(v: EngineVoice, t: number): void;
+  stop(): void;
+}
+
+/** The fallback engine: a sawtooth and a square an octave down, through a filter that opens with the gas. */
+function oscillatorEngine(ctx: AudioContext, out: AudioNode): EngineSound {
+  const a = ctx.createOscillator();
+  a.type = 'sawtooth';
+  const b = ctx.createOscillator();
+  b.type = 'square';
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 600;
+  filter.Q.value = 2;
+  const half = ctx.createGain();
+  half.gain.value = 0.6;
+  const gain = ctx.createGain();
+  gain.gain.value = 0;
+  a.connect(filter);
+  b.connect(half).connect(filter);
+  filter.connect(gain).connect(out);
+  a.start();
+  b.start();
+  return {
+    set(v, t) {
+      a.frequency.setTargetAtTime(v.freq, t, smooth);
+      b.frequency.setTargetAtTime(v.freq / 2, t, smooth);
+      filter.frequency.setTargetAtTime(v.brightness, t, smooth);
+      gain.gain.setTargetAtTime(v.gain, t, smooth);
+    },
+    stop() {
+      a.stop();
+      b.stop();
+      gain.disconnect();
+    },
+  };
+}
+
+/** The modeled engine, running engine-dsp.ts in an AudioWorklet. */
+function modeledEngine(ctx: AudioContext, out: AudioNode, seed: number): EngineSound {
+  const node = new AudioWorkletNode(ctx, 'engine', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: { seed } });
+  node.connect(out);
+  const param = (name: string) => node.parameters.get(name)!;
+  let profile: EngineProfile | null = null;
+  return {
+    set(v, t) {
+      // Keep the last engine while a voice fades out, so it doesn't cut off.
+      if (v.profile.cylinders > 0 && v.profile !== profile) {
+        profile = v.profile;
+        node.port.postMessage(profile);
+      }
+      param('rpm').setTargetAtTime(v.rpm, t, smooth);
+      param('load').setTargetAtTime(v.load, t, smooth);
+      param('gain').setTargetAtTime(v.gain, t, smooth);
+    },
+    stop() {
+      node.disconnect();
+    },
+  };
+}
 
 export class SoundSystem {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private noise!: AudioBuffer;
-  private engine!: { a: OscillatorNode; b: OscillatorNode; filter: BiquadFilterNode; gain: GainNode };
+  private engine!: EngineSound;
+  /** 'modeled' once the AudioWorklet engine is running, 'simple' for the oscillator fallback. */
+  private engineModel: 'none' | 'simple' | 'modeled' = 'none';
   private squeal!: GainNode;
   private crunch!: GainNode;
   private wind!: GainNode;
   private prop!: { osc: OscillatorNode; gain: GainNode };
   private jet!: { osc: OscillatorNode; roar: GainNode; gain: GainNode };
-  private traffic!: { osc: OscillatorNode; panner: StereoPannerNode; gain: GainNode };
+  private traffic!: { engine: EngineSound; panner: StereoPannerNode };
   private hornUntil = 0;
   private muffle!: BiquadFilterNode;
   private rainVoice!: GainNode;
@@ -36,6 +102,7 @@ export class SoundSystem {
       context: this.ctx?.state ?? 'none',
       engineFreq: this.last?.engine.freq ?? 0,
       engineGain: this.last?.engine.gain ?? 0,
+      engine: this.engineModel,
       horn: this.ctx ? this.ctx.currentTime < this.hornUntil : false,
     };
   }
@@ -85,20 +152,13 @@ export class SoundSystem {
       return f;
     };
 
-    // Engine: a sawtooth and a square an octave down, through a filter that opens with the gas.
-    const a = ctx.createOscillator();
-    a.type = 'sawtooth';
-    const b = ctx.createOscillator();
-    b.type = 'square';
-    const engineFilter = filter('lowpass', 600, 2);
-    const mixIn = ctx.createGain();
-    a.connect(mixIn);
-    const half = ctx.createGain();
-    half.gain.value = 0.6;
-    b.connect(half).connect(mixIn);
-    this.engine = { a, b, filter: engineFilter, gain: voice(mixIn, engineFilter) };
-    a.start();
-    b.start();
+    // Engines start as oscillators, and switch to the model once its worklet loads.
+    this.engine = oscillatorEngine(ctx, this.master);
+    const trafficPanner = ctx.createStereoPanner();
+    trafficPanner.connect(this.master);
+    this.traffic = { engine: oscillatorEngine(ctx, trafficPanner), panner: trafficPanner };
+    this.engineModel = 'simple';
+    void this.loadEngines(ctx);
 
     this.squeal = voice(noiseSource(), filter('bandpass', 1500, 9));
     this.crunch = voice(noiseSource(), filter('lowpass', 700, 0.7));
@@ -114,12 +174,21 @@ export class SoundSystem {
     whine.type = 'sine';
     this.jet = { osc: whine, gain: voice(whine), roar: voice(noiseSource(), filter('bandpass', 700, 0.8)) };
     whine.start();
+  }
 
-    const hum = ctx.createOscillator();
-    hum.type = 'sawtooth';
-    const panner = ctx.createStereoPanner();
-    this.traffic = { osc: hum, panner, gain: voice(hum, filter('lowpass', 260, 1), panner) };
-    hum.start();
+  private async loadEngines(ctx: AudioContext) {
+    try {
+      await ctx.audioWorklet.addModule(engineWorklet);
+      const player = modeledEngine(ctx, this.master, 1);
+      const traffic = modeledEngine(ctx, this.traffic.panner, 2);
+      this.engine.stop();
+      this.traffic.engine.stop();
+      this.engine = player;
+      this.traffic.engine = traffic;
+      this.engineModel = 'modeled';
+    } catch (e) {
+      console.warn('Engine model unavailable; using simple engine sounds.', e);
+    }
   }
 
   /** Moves every voice toward the targets for this moment. */
@@ -132,10 +201,7 @@ export class SoundSystem {
     const m = mixFor({ ...state, volume: 1 });
     this.last = mixFor({ ...state, volume: this.muted ? 0 : this.volume });
     const set = (p: AudioParam, v: number) => p.setTargetAtTime(v, t, smooth);
-    set(this.engine.a.frequency, m.engine.freq);
-    set(this.engine.b.frequency, m.engine.freq / 2);
-    set(this.engine.filter.frequency, m.engine.brightness);
-    set(this.engine.gain.gain, m.engine.gain);
+    this.engine.set(m.engine, t);
     set(this.squeal.gain, m.squeal);
     set(this.crunch.gain, m.crunch);
     set(this.wind.gain, m.wind);
@@ -144,9 +210,8 @@ export class SoundSystem {
     set(this.jet.osc.frequency, m.jet.freq);
     set(this.jet.gain.gain, m.jet.gain * 0.5);
     set(this.jet.roar.gain, m.jet.gain * 1.4);
-    set(this.traffic.osc.frequency, m.traffic.freq);
+    this.traffic.engine.set(m.traffic, t);
     set(this.traffic.panner.pan, m.traffic.pan);
-    set(this.traffic.gain.gain, m.traffic.gain);
   }
 
   /** Rain on everything (0–1), and whether the listener is under water. */

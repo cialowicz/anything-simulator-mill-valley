@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Gearbox, attenuate, cylindersOf, firingRate, mixFor, pan, silentState, type SoundState } from '../../src/audio/mix';
+import { Gearbox, attenuate, cylindersOf, engineOf, engines, firingRate, mixFor, pan, silentState, type SoundState } from '../../src/audio/mix';
 import { specs } from '../../src/gameplay/vehicles';
 
-const car: SoundState = { ...silentState, mode: 'car', speed: 10, throttle: 1, rpm: 3000, cylinders: 4 };
+const car: SoundState = { ...silentState, mode: 'car', speed: 10, throttle: 1, rpm: 3000, engine: engines.four };
 
 describe('gearbox', () => {
   it('idles when stopped, revs with speed, drops after an upshift and stays in range', () => {
@@ -26,6 +26,48 @@ describe('gearbox', () => {
     expect(box.gear).toBe(5);
     expect(box.update(specs.sedan.topSpeed)).toBeLessThan(6000);
   });
+
+  it("keeps each engine inside its own rev range and covers the vehicle's top speed", () => {
+    for (const spec of [specs.maluch, specs.sport, specs.dirtBike, specs.sportBike, specs.cruiser, specs.scooter]) {
+      const engine = engineOf(spec);
+      const box = new Gearbox(spec.topSpeed, engine);
+      for (let v = 0; v <= spec.topSpeed * 1.1; v += 0.1)
+        for (const throttle of [0, 1]) {
+          const rpm = box.update(v, throttle, 1 / 60);
+          expect(rpm).toBeGreaterThanOrEqual(engine.idle);
+          expect(rpm).toBeLessThanOrEqual(engine.redline);
+        }
+      expect(box.update(spec.topSpeed, 1, 1 / 60)).toBeLessThan(engine.redline);
+    }
+  });
+
+  it('cuts the engine for 0.15 s at each upshift', () => {
+    const box = new Gearbox(specs.sedan.topSpeed);
+    let v = 0;
+    while (box.gear === 1) box.update((v += 0.05), 1, 1 / 60);
+    expect(box.shifting).toBeGreaterThan(0.1);
+    for (let i = 0; i < 10; i++) box.update(v, 1, 1 / 60);
+    expect(box.shifting).toBe(0);
+    const cut = mixFor({ ...car, shift: true });
+    expect(cut.engine.load).toBe(0);
+    expect(cut.engine.gain).toBeLessThan(mixFor(car).engine.gain);
+  });
+
+  it('slips the clutch pulling away, so the gas lifts the revs before the car moves', () => {
+    const box = new Gearbox(specs.sedan.topSpeed);
+    expect(box.update(0, 0)).toBe(engines.four.idle);
+    expect(box.update(0, 1)).toBeGreaterThan(engines.four.idle + 0.25 * (engines.four.redline - engines.four.idle));
+    expect(box.gear).toBe(1);
+  });
+
+  it("holds the scooter's revs with its CVT instead of shifting", () => {
+    const engine = engineOf(specs.scooter);
+    expect(engine.cvt).toBe(true);
+    const box = new Gearbox(specs.scooter.topSpeed, engine);
+    for (let v = 0; v <= specs.scooter.topSpeed; v += 0.1) box.update(v, 1, 1 / 60);
+    expect(box.gear).toBe(1);
+    expect(box.update(10, 1)).toBeGreaterThan(box.update(10, 0.2));
+  });
 });
 
 describe('voices', () => {
@@ -35,20 +77,38 @@ describe('voices', () => {
     expect(cylindersOf(specs.pickup)).toBe(8);
     expect(firingRate(3000, 4) / firingRate(3000, 2)).toBeCloseTo(2, 6);
     expect(firingRate(3000, 8) / firingRate(3000, 2)).toBeCloseTo(4, 6);
-    expect(mixFor({ ...car, cylinders: 8 }).engine.freq).toBeCloseTo(firingRate(3000, 8), 6);
+    expect(mixFor({ ...car, engine: engineOf(specs.pickup) }).engine.freq).toBeCloseTo(firingRate(3000, 8), 6);
   });
 
   it('gives motorcycles one or two cylinders and bicycles no engine at all', () => {
     expect(cylindersOf(specs.scooter)).toBe(1);
     expect(cylindersOf(specs.dirtBike)).toBe(1);
-    expect(cylindersOf(specs.sportBike)).toBe(2);
+    expect(cylindersOf(specs.sportBike)).toBe(4);
     expect(cylindersOf(specs.cruiser)).toBe(2);
     expect(cylindersOf(specs.roadBike)).toBe(0);
-    expect(mixFor({ ...car, cylinders: 0 }).engine.gain).toBe(0);
+    expect(mixFor({ ...car, engine: engineOf(specs.roadBike) }).engine.gain).toBe(0);
+  });
+
+  it('gives each vehicle its own engine', () => {
+    expect(engineOf(specs.maluch).name).toBe('twin');
+    for (const s of [specs.compact, specs.coupe, specs.hatchback, specs.minivan, specs.sedan, specs.suv, specs.wagon]) expect(engineOf(s).name).toBe('four');
+    for (const s of [specs.pickup, specs.offroad, specs.sport]) expect(engineOf(s).name).toBe('v8');
+    expect(engineOf(specs.scooter).name).toBe('scooter');
+    expect(engineOf(specs.dirtBike).name).toBe('single');
+    expect(engineOf(specs.sportBike).name).toBe('bikeFour');
+    expect(engineOf(specs.cruiser).name).toBe('vTwin');
+    expect(engineOf(specs.bmx).cylinders).toBe(0);
+    for (const e of Object.values(engines)) {
+      expect(e.firing.length).toBe(e.cylinders);
+      expect(e.bank.length).toBe(e.cylinders);
+      for (const a of e.firing) expect(a >= 0 && a < 720).toBe(true);
+    }
   });
 
   it('is louder with the gas down than coasting', () => {
     expect(mixFor(car).engine.gain).toBeGreaterThan(mixFor({ ...car, throttle: 0 }).engine.gain);
+    expect(mixFor(car).engine.load).toBe(1);
+    expect(mixFor(car).engine.rpm).toBe(3000);
   });
 
   it('squeals only when skidding on pavement, crunches on dirt, and grows wind with speed squared', () => {
@@ -85,5 +145,14 @@ describe('sounds around town', () => {
     // Facing north (yaw 0): a sound to the east is on the right.
     expect(pan({ x: 0, z: 0 }, 0, { x: 30, z: 0 })).toBeGreaterThan(0.9);
     expect(pan({ x: 0, z: 0 }, 0, { x: -30, z: 0 })).toBeLessThan(-0.9);
+  });
+
+  it("plays the nearest NPC car's own engine, louder up close", () => {
+    const near = { distance: 5, speed: 12, pan: 0.5, rpm: 2500, engine: engines.v8 };
+    const close = mixFor({ ...silentState, traffic: near });
+    expect(close.traffic.rpm).toBe(2500);
+    expect(close.traffic.freq).toBeCloseTo(firingRate(2500, 8), 6);
+    expect(close.traffic.gain).toBeGreaterThan(mixFor({ ...silentState, traffic: { ...near, distance: 25 } }).traffic.gain);
+    expect(mixFor({ ...silentState, traffic: { ...near, distance: 31 } }).traffic.gain).toBe(0);
   });
 });
