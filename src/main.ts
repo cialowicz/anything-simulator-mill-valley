@@ -9,4 +9,4 @@ if (!canvas || !status) {
   throw new Error('The game canvas or startup status is missing');
 }
 
-void showStartupStatus(status, () => startGame(canvas));
+void showStartupStatus(status, () => startGame(canvas, (text) => (status.textContent = text)));

@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { parseMap, type MapJson } from '../../src/world/map';
+
+// A 5 × 5 grid of 10 m cells from (0, 0) to (40, 40).
+function tinyMap(overrides: Partial<MapJson> = {}) {
+  const cols = 5,
+    rows = 5;
+  const bin = new ArrayBuffer(cols * rows * 3);
+  const heights = new Int16Array(bin, 0, cols * rows);
+  const cover = new Uint8Array(bin, cols * rows * 2, cols * rows);
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      heights[r * cols + c] = c * 10 + r * 20; // 1 m per column east, 2 m per row south
+      cover[r * cols + c] = 3; // grass
+    }
+  const json: MapJson = {
+    version: 1,
+    terrain: { minX: 0, minZ: 0, cols, rows, cell: 10 },
+    kinds: ['motorway', 'primary', 'secondary', 'tertiary', 'residential', 'service', 'track', 'path', 'footway', 'link', 'runway'],
+    buildingTypes: ['house'],
+    nodes: [0, 200, 400, 200],
+    edges: [{ a: 0, b: 1, k: 4, w: 60, p: [] }],
+    buildings: [],
+    pools: [],
+    streams: [],
+    race: [0, 0, 400, 0],
+    places: {
+      start: { x: 0, z: 0, yaw: 0 },
+      maluch: { x: 0, z: 0, yaw: 0 },
+      parking: [],
+      trailhead: { x: 0, z: 0, yaw: 0 },
+      aircraft: [],
+      airfield: { x: 0, z: 0, yaw: 0 },
+    },
+    airfield: { centerline: [0, 0, 400, 400], width: 300, elevation: 25, apron: [], taxiways: [] },
+    ...overrides,
+  };
+  return parseMap(json, bin);
+}
+
+describe('terrain', () => {
+  it('interpolates the two triangles of each cell exactly and clamps at the edge', () => {
+    const world = tinyMap();
+    const t = world.terrain;
+    expect(t.heightAt(0, 0)).toBeCloseTo(0);
+    expect(t.heightAt(10, 0)).toBeCloseTo(1);
+    expect(t.heightAt(0, 10)).toBeCloseTo(2);
+    expect(t.heightAt(15, 25)).toBeCloseTo(1.5 + 5);
+    // On a plane every point is exact, so check a non-planar cell too.
+    const bumpy = tinyMap();
+    bumpy.terrain.heights[1 * 5 + 1] = 10;
+    // North-east triangle of cell (0,0): corners (0,0)=0, (10,0)=1, (10,10)=10.
+    expect(bumpy.terrain.heightAt(8, 2)).toBeCloseTo(0 + 1 * 0.8 + (10 - 1) * 0.2);
+    // South-west triangle: corners (0,0)=0, (0,10)=2, (10,10)=10.
+    expect(bumpy.terrain.heightAt(2, 8)).toBeCloseTo(0 + (10 - 2) * 0.2 + 2 * 0.8);
+    expect(t.heightAt(-50, -50)).toBeCloseTo(0);
+    expect(t.heightAt(500, 500)).toBeCloseTo(4 + 8);
+  });
+
+  it('reports upward normals that lean downhill', () => {
+    const n = tinyMap().terrain.normalAt(15, 15);
+    expect(n.y).toBeGreaterThan(0.8);
+    expect(n.x).toBeLessThan(0);
+    expect(n.z).toBeLessThan(0);
+  });
+});
+
+describe('ground queries', () => {
+  it('stands vehicles on a bridge deck from above and on the ground from below', () => {
+    const world = tinyMap({
+      edges: [{ a: 0, b: 1, k: 4, w: 60, p: [], d: [300, 300] }],
+    });
+    // The deck runs along z = 20 at 30 m.
+    expect(world.ground(20, 20, 40).y).toBeCloseTo(30);
+    expect(world.ground(20, 20, 40).surface).toBe('pavement');
+    const below = world.ground(20, 20, 10);
+    expect(below.y).toBeCloseTo(world.terrain.heightAt(20, 20));
+    // Off the side of the deck.
+    expect(world.ground(20, 30, 40).y).toBeCloseTo(world.terrain.heightAt(20, 30));
+  });
+
+  it('reports road, trail, grass and water surfaces', () => {
+    const world = tinyMap({
+      edges: [
+        { a: 0, b: 1, k: 4, w: 60, p: [] },
+        { a: 2, b: 3, k: 6, w: 40, p: [] },
+      ],
+      nodes: [0, 200, 400, 200, 0, 350, 400, 350],
+    });
+    expect(world.ground(20, 20, 100).surface).toBe('pavement');
+    expect(world.ground(20, 35, 100).surface).toBe('dirt');
+    expect(world.ground(20, 5, 100).surface).toBe('grass');
+    world.terrain.heights.fill(-2);
+    expect(world.ground(20, 5, 100).surface).toBe('water');
+  });
+});
+
+describe('solid buildings', () => {
+  // An L-shaped house: concave corner at (20, 20).
+  const L = [10, 10, 30, 10, 30, 20, 20, 20, 20, 30, 10, 30].map((v) => v * 10);
+  const world = tinyMap({ buildings: [{ t: 0, h: 60, p: L }] });
+
+  it('pushes circles out of footprints, including the concave notch', () => {
+    const outside = world.solid(25, 25, 1, 3, 4);
+    expect(outside).toBeNull();
+    const edge = world.solid(31, 15, 1.5, 3, 4)!;
+    expect(edge.nx).toBeCloseTo(1);
+    expect(edge.depth).toBeCloseTo(0.5);
+    const inside = world.solid(28, 15, 0.5, 3, 4)!;
+    expect(inside.nx).toBeCloseTo(1);
+    expect(inside.depth).toBeCloseTo(2.5);
+    const notch = world.solid(20.5, 20.5, 1, 3, 4)!;
+    expect(notch.depth).toBeGreaterThan(0);
+  });
+
+  it('lets things pass over a building lower than them', () => {
+    const top = world.buildings[0].top;
+    expect(world.solid(15, 15, 1, top + 0.5, top + 3)).toBeNull();
+    expect(world.solid(15, 15, 1, top - 0.5, top + 3)).not.toBeNull();
+  });
+});

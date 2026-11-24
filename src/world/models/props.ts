@@ -1,0 +1,416 @@
+// Street furniture, airfield buildings and bay sailboats. Base at the origin, front toward -z.
+import { MeshData, mix, orientToward, shade, turn, type Color, type Paint, type Vec3 } from '../lowpoly';
+
+export const propKinds = [
+  'streetlight',
+  'stopSign',
+  'bench',
+  'hydrant',
+  'mailbox',
+  'trashCan',
+  'sailboat',
+  'hangar',
+  'controlTower',
+  'windsock',
+  'raceGate',
+  'fuelPump',
+  'picnicTable',
+] as const;
+export type PropKind = (typeof propKinds)[number];
+
+const metal = 0x3f4a46;
+const wood = 0xa8794a;
+const white = 0xf4f1ea;
+const glass: Paint = { bottom: 0x1b3443, top: 0x5f97a8 };
+const dark = 0x2c2e30;
+
+/** A flat polygon that is visible from both sides. */
+function twoSided(m: MeshData, points: Vec3[], paint: Paint, y0: number, y1: number, toward: Vec3) {
+  const front = orientToward(points, toward);
+  m.paintedPolygon(front, paint, y0, y1);
+  m.paintedPolygon(front.slice().reverse(), shade(typeof paint === 'number' ? paint : paint.bottom, -0.06), y0, y1);
+}
+
+/** A regular polygon in a vertical plane at depth z, facing -z. */
+function disc(cx: number, cy: number, z: number, r: number, sides: number, offset = 0): Vec3[] {
+  const pts = Array.from({ length: sides }, (_, i): Vec3 => {
+    const a = offset + (Math.PI * 2 * i) / sides;
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r, z];
+  });
+  return orientToward(pts, [cx, cy, z - 10]);
+}
+
+function streetlight() {
+  const m = new MeshData();
+  m.cylinder([0, 0, 0], [0, 0.45, 0], 0.2, 0.15, 8, metal);
+  m.cylinder([0, 0.45, 0], [0, 5.7, 0], 0.085, 0.06, 6, metal);
+  m.cylinder([0, 5.55, 0], [0, 5.85, -0.45], 0.05, 0.05, 5, metal);
+  m.cylinder([0, 5.85, -0.45], [0, 5.88, -1.05], 0.05, 0.05, 5, metal);
+  m.box(0, 5.86, -1.25, 0.42, 0.16, 0.62, metal, [0.7, 0.8]);
+  m.box(0, 5.76, -1.25, 0.34, 0.05, 0.5, 0xfff1c2);
+  m.cylinder([0, 5.7, 0], [0, 5.95, 0], 0.07, 0.02, 6, metal);
+  return m;
+}
+
+function stopSign() {
+  const m = new MeshData();
+  m.cylinder([0, 0, 0], [0, 2.4, 0], 0.035, 0.035, 6, 0x9aa0a4);
+  const cy = 2.1;
+  const off = Math.PI / 8;
+  m.polygon(disc(0, cy, -0.045, 0.4, 8, off), white);
+  m.paintedPolygon(disc(0, cy, -0.05, 0.36, 8, off), { bottom: 0xa82a22, top: 0xd8392d }, cy - 0.4, cy + 0.4);
+  m.polygon(orientToward(disc(0, cy, -0.035, 0.4, 8, off), [0, cy, 10]), 0x8d9296);
+  // Four blocky white letters read as STOP from across the street.
+  for (let i = 0; i < 4; i++) m.box(-0.21 + i * 0.14, cy, -0.055, 0.1, 0.15, 0.01, white);
+  return m;
+}
+
+function bench() {
+  const m = new MeshData();
+  for (const x of [-0.72, 0.72]) {
+    m.box(x, 0.22, -0.12, 0.06, 0.44, 0.06, dark);
+    m.box(x, 0.22, 0.16, 0.06, 0.44, 0.06, dark);
+    m.box(x, 0.45, 0.02, 0.06, 0.05, 0.42, dark);
+    m.cylinder([x, 0.45, 0.2], [x, 0.9, 0.3], 0.03, 0.03, 4, dark);
+  }
+  for (let i = 0; i < 3; i++) m.box(0, 0.49, -0.13 + i * 0.13, 1.7, 0.05, 0.1, wood);
+  const back = new MeshData();
+  for (let i = 0; i < 2; i++) back.box(0, 0.16 + i * 0.17, 0, 1.7, 0.11, 0.04, wood);
+  m.append(back, ...turn('x', 0.22, [0, 0.52, 0.24]));
+  return m;
+}
+
+function hydrant() {
+  const m = new MeshData();
+  const red = 0xc9362c;
+  m.cylinder([0, 0, 0], [0, 0.08, 0], 0.17, 0.17, 8, red);
+  m.cylinder([0, 0.08, 0], [0, 0.6, 0], 0.13, 0.12, 8, red);
+  m.cylinder([0, 0.6, 0], [0, 0.66, 0], 0.16, 0.16, 8, red);
+  m.cone([0, 0.66, 0], [0, 0.82, 0], 0.13, 8, 0xe9e6dc);
+  m.cylinder([0, 0.8, 0], [0, 0.88, 0], 0.035, 0.035, 5, 0xe9e6dc);
+  for (const sign of [-1, 1]) m.cylinder([sign * 0.1, 0.45, 0], [sign * 0.22, 0.45, 0], 0.05, 0.05, 6, 0xe9e6dc);
+  m.cylinder([0, 0.38, -0.1], [0, 0.38, -0.22], 0.07, 0.07, 6, 0xe9e6dc);
+  return m;
+}
+
+function mailbox() {
+  const m = new MeshData();
+  m.box(0, 0.55, 0, 0.1, 1.1, 0.1, { bottom: 0x6d5038, top: 0x8f6a48 });
+  m.box(0, 1.1, 0, 0.26, 0.05, 0.4, 0x8f6a48);
+  const profile = (z: number): Vec3[] => [
+    [-0.13, 1.13, z],
+    [-0.13, 1.25, z],
+    [-0.09, 1.33, z],
+    [0, 1.36, z],
+    [0.09, 1.33, z],
+    [0.13, 1.25, z],
+    [0.13, 1.13, z],
+  ];
+  m.tube([profile(-0.25), profile(0.25)], (segment) => (segment === -1 ? 0x37506b : 0x4b6b8a));
+  m.box(0.15, 1.3, 0.12, 0.02, 0.18, 0.04, 0xd23b2f);
+  m.box(0.15, 1.37, 0.07, 0.02, 0.06, 0.12, 0xd23b2f);
+  return m;
+}
+
+function trashCan() {
+  const m = new MeshData();
+  const green = 0x3f6b4a;
+  m.cylinder([0, 0, 0], [0, 0.92, 0], 0.27, 0.31, 8, green);
+  m.cylinder([0, 0.92, 0], [0, 0.98, 0], 0.33, 0.33, 8, shade(green, -0.15));
+  m.cone([0, 0.98, 0], [0, 1.12, 0], 0.32, 8, shade(green, 0.08));
+  for (const sign of [-1, 1]) m.box(sign * 0.29, 0.75, 0, 0.04, 0.05, 0.12, dark);
+  return m;
+}
+
+function sailboat() {
+  const m = new MeshData();
+  // Hull: white topsides, a blue boot stripe at the waterline and red antifouling below.
+  const hull = (z: number, w: number, deck: number, keel: number): Vec3[] => {
+    const left: Vec3[] = [
+      [-w, deck, z],
+      [-w * 0.97, 0.12, z],
+      [-w * 0.9, -0.03, z],
+      [-w * 0.55, keel * 0.7, z],
+    ];
+    return [...left, [0, keel, z], ...left.map(([x, y]): Vec3 => [-x, y, z]).reverse()];
+  };
+  const stations = [hull(-3.3, 0.04, 1.05, 0.0), hull(-2.4, 0.78, 0.92, -0.32), hull(-0.6, 1.2, 0.82, -0.45), hull(1.6, 1.15, 0.8, -0.4), hull(3.0, 0.85, 0.82, -0.2)];
+  m.tube(
+    stations,
+    (segment, side) => {
+      if (segment < 0 || segment > 3) return white;
+      if (side === 8) return 0xd9cfb8; // deck
+      if (side === 1 || side === 6) return 0x2b5fa8;
+      if (side >= 2 && side <= 5) return 0x9c3a2c;
+      return white;
+    },
+    { y0: -0.4, y1: 1.1 },
+  );
+  // Keel and rudder.
+  m.box(0, -0.85, 0.2, 0.12, 0.9, 1.1, 0x9c3a2c, [1, 0.8]);
+  m.box(0, -0.4, 2.75, 0.06, 0.6, 0.4, 0x9c3a2c);
+  // Cabin with dark ports.
+  m.box(0, 1.0, -0.4, 1.5, 0.4, 2.0, white, [0.85, 0.85]);
+  for (const sign of [-1, 1])
+    for (const z of [-0.9, -0.4, 0.1]) m.box(sign * 0.69, 1.03, z, 0.04, 0.12, 0.3, glass);
+  // Mast, boom and sails.
+  const mastZ = -0.9;
+  m.cylinder([0, 0.85, mastZ], [0, 9.2, mastZ], 0.07, 0.05, 5, 0xc9ced2);
+  m.cylinder([0, 1.75, mastZ], [0.55, 1.75, 2.4], 0.05, 0.04, 5, 0xc9ced2);
+  const sail = { bottom: 0xe9e4d6, top: 0xfffdf6 };
+  twoSided(m, [[0.02, 1.85, mastZ + 0.08], [0.02, 9.0, mastZ + 0.05], [0.55, 1.85, 2.3]], sail, 1.8, 9, [10, 4, 0]);
+  twoSided(m, [[0, 8.2, mastZ - 0.08], [0, 1.15, -3.15], [-0.6, 1.3, -1.1]], sail, 1.1, 8.2, [-10, 4, 0]);
+  m.cylinder([0, 9.2, mastZ], [0, 9.6, mastZ], 0.015, 0.015, 4, dark);
+  return m;
+}
+
+function hangar() {
+  const m = new MeshData();
+  const W = 17.2,
+    D = 12,
+    eave = 4.5,
+    ridge = 9;
+  const walls = 0xece2c8,
+    roofRed = 0xb04a3a,
+    trimWhite = 0xf6f2ea;
+  // Arched roof: a circle through the eaves and the ridge.
+  const c = (ridge * ridge - eave * eave - W * W) / (2 * (ridge - eave));
+  const R = ridge - c;
+  const arc = (r: number, n = 8): ZY[] =>
+    Array.from({ length: n + 1 }, (_, i) => {
+      const x = -W + (2 * W * i) / n;
+      return [x, c + Math.sqrt(Math.max(0, r * r - x * x))] as ZY;
+    });
+  const outer = arc(R),
+    inner = arc(R - 0.25).map(([x, y]): ZY => [x * 0.985, y]);
+  const ring = (z: number): Vec3[] => [
+    ...outer.map(([x, y]): Vec3 => [x, y, z]),
+    ...inner
+      .slice()
+      .reverse()
+      .map(([x, y]): Vec3 => [x, y, z]),
+  ];
+  m.tube([ring(-D - 0.3), ring(D + 0.2)], roofRed, { caps: false, y0: 3, y1: 9 });
+  for (const [z, out] of [
+    [-D - 0.3, -1],
+    [D + 0.2, 1],
+  ] as const)
+    for (let i = 0; i < outer.length - 1; i++) {
+      const quad: Vec3[] = [
+        [outer[i][0], outer[i][1], z],
+        [outer[i + 1][0], outer[i + 1][1], z],
+        [inner[i + 1][0], inner[i + 1][1], z],
+        [inner[i][0], inner[i][1], z],
+      ];
+      m.polygon(orientToward(quad, [0, 6, z + out * 10]), trimWhite);
+    }
+  // Floor slab.
+  m.box(0, 0.025, 0, W * 2 - 0.4, 0.05, D * 2, 0xbab6ad);
+  // Side walls with ribs and windows.
+  for (const sign of [-1, 1]) {
+    m.box(sign * (W - 0.2), eave / 2, 0, 0.3, eave, D * 2, walls);
+    for (let i = 0; i <= 8; i++) m.box(sign * (W - 0.03), eave / 2, -D + 0.3 + i * ((D * 2 - 0.6) / 8), 0.08, eave, 0.18, shade(walls, -0.1));
+    for (let i = 0; i < 4; i++) m.box(sign * (W - 0.03), 3.0, -D + 3 + i * 6, 0.06, 0.9, 2.2, glass);
+  }
+  // End walls (two-sided so the inside reads from within): the region under the arch
+  // between x0 and x1 and above y0.
+  const yAt = (x: number) => c + Math.sqrt(R * R - x * x);
+  const gable = (z: number, y0: number, x0: number, x1: number): Vec3[] => {
+    const reach = y0 > 0 ? Math.sqrt(R * R - (y0 - c) ** 2) : W;
+    const lo = Math.max(x0, -reach),
+      hi = Math.min(x1, reach);
+    const pts: Vec3[] = [
+      [lo, y0, z],
+      [hi, y0, z],
+    ];
+    if (yAt(hi) - y0 > 1e-6) pts.push([hi, yAt(hi), z]);
+    for (const [x, y] of outer.slice().reverse()) if (x > lo + 1e-6 && x < hi - 1e-6) pts.push([x, y, z]);
+    if (yAt(lo) - y0 > 1e-6) pts.push([lo, yAt(lo), z]);
+    return pts;
+  };
+  const wall = (pts: Vec3[], z: number, out: number) => {
+    m.paintedPolygon(orientToward(pts, [0, 4, z + out * 10]), walls, 0, ridge);
+    const back = pts.map(([x, y]): Vec3 => [x * 0.99, y, z - out * 0.2]);
+    m.paintedPolygon(orientToward(back, [0, 4, z - out * 10]), shade(walls, -0.12), 0, ridge);
+  };
+  wall(gable(D, 0, -W, W), D, 1);
+  const door = 15,
+    lintel = 5.2;
+  wall(gable(-D, lintel, -W, W), -D, -1);
+  wall(gable(-D, 0, -W, -door), -D, -1);
+  wall(gable(-D, 0, door, W), -D, -1);
+  // Red door stripe and a sign board on the lintel.
+  m.box(0, lintel + 0.15, -D - 0.08, door * 2, 0.3, 0.12, roofRed);
+  m.box(0, lintel + 1.4, -D - 0.08, 7, 1.2, 0.1, trimWhite);
+  m.box(0, lintel + 1.4, -D - 0.12, 6.4, 0.5, 0.04, 0x2b5fa8);
+  // Sliding door panels stacked at both sides of the opening.
+  for (const sign of [-1, 1]) m.box(sign * (door - 1.6), lintel / 2, -D - 0.35, 3.2, lintel - 0.1, 0.12, shade(walls, -0.06));
+  return m;
+}
+type ZY = [number, number];
+
+function controlTower() {
+  const m = new MeshData();
+  const cream = 0xe9dfc6;
+  m.box(0, 1.6, 0, 6, 3.2, 5, cream);
+  m.box(0, 3.25, 0, 6.2, 0.15, 5.2, 0xb04a3a);
+  for (let i = 0; i < 3; i++) m.box(-1.8 + i * 1.8, 1.9, -2.52, 1.1, 1.0, 0.06, glass);
+  m.box(1.6, 1.0, -2.52, 1.0, 2.0, 0.06, 0x6d5038);
+  m.box(0, 7.1, 0.6, 2.6, 7.8, 2.6, cream, [0.9, 0.9]);
+  for (let i = 0; i < 3; i++) m.box(0, 5 + i * 2, -0.69, 0.5, 0.7, 0.06, glass);
+  const oct = (y: number, r: number) =>
+    Array.from({ length: 8 }, (_, i): Vec3 => {
+      const a = (Math.PI * 2 * i) / 8 + Math.PI / 8;
+      return [Math.cos(a) * r, y, 0.6 + Math.sin(a) * r];
+    });
+  m.tube(
+    [oct(10.9, 1.7), oct(11.3, 2.3), oct(11.5, 2.3), oct(13.0, 2.65), oct(13.2, 2.8), oct(13.45, 2.8), oct(13.6, 1.6)],
+    (segment) => (segment === 2 ? glass : segment === 3 || segment === 4 ? 0xb04a3a : segment === 1 ? cream : cream),
+    { y0: 10.9, y1: 13.6 },
+  );
+  m.cylinder([0.6, 13.6, 0.6], [0.6, 14.4, 0.6], 0.04, 0.03, 4, dark);
+  m.box(0.6, 14.45, 0.6, 0.14, 0.14, 0.14, 0x3fc26a);
+  m.box(-0.8, 13.75, 0.2, 0.4, 0.3, 0.4, 0xd8d4cc);
+  return m;
+}
+
+function windsock() {
+  const m = new MeshData();
+  m.cylinder([0, 0, 0], [0, 0.3, 0], 0.25, 0.2, 6, 0xd8d4cc);
+  m.cylinder([0, 0.3, 0], [0, 5.2, 0], 0.06, 0.045, 6, 0xd8d4cc);
+  m.cylinder([0, 4.95, -0.05], [0, 4.95, 0.42], 0.03, 0.03, 4, 0xd8d4cc);
+  const bands = 5;
+  const rings = Array.from({ length: bands + 1 }, (_, k) => {
+    const z = 0.42 + k * 0.5;
+    const r = 0.42 - k * 0.045;
+    const y = 4.95 - k * k * 0.018;
+    return Array.from({ length: 8 }, (_, i): Vec3 => {
+      const a = (Math.PI * 2 * i) / 8;
+      return [Math.cos(a) * r, y + Math.sin(a) * r, z];
+    });
+  });
+  m.tube(rings, (segment) => (segment === -1 ? 0x5c3418 : segment === bands ? 0xf07a28 : segment % 2 ? white : 0xf07a28), {
+    y0: 4.2,
+    y1: 5.4,
+  });
+  return m;
+}
+
+function raceGate(paint: Color) {
+  const m = new MeshData();
+  const span = 6,
+    rise = 5.6,
+    r = 0.5;
+  const n = 14;
+  const rings: Vec3[][] = [];
+  for (let k = 0; k <= n; k++) {
+    const t = (Math.PI * k) / n;
+    const cx = -span * Math.cos(t),
+      cy = rise * Math.sin(t);
+    // Tangent of the half-ellipse; the ring lies across it.
+    const tx = span * Math.sin(t),
+      ty = rise * Math.cos(t);
+    const tl = Math.hypot(tx, ty);
+    const nx = -ty / tl,
+      ny = tx / tl;
+    rings.push(
+      Array.from({ length: 8 }, (_, i): Vec3 => {
+        const a = (Math.PI * 2 * i) / 8;
+        return [cx + nx * Math.cos(a) * r, cy + ny * Math.cos(a) * r, Math.sin(a) * r];
+      }),
+    );
+  }
+  m.tube(rings, (segment) => (segment < 0 || segment >= n ? paint : segment % 2 ? white : paint), { y0: 0, y1: 6 });
+  // Ballast blocks at the feet.
+  for (const sign of [-1, 1]) m.box(sign * span, 0.2, 0, 1.3, 0.4, 1.3, 0x3a3d40);
+  // Checkered banner hanging under the top.
+  const cols = 8,
+    rows = 2,
+    bw = 6.4,
+    bh = 0.9,
+    by = 4.15;
+  m.box(0, by, 0, bw, bh, 0.06, dark);
+  for (const side of [-1, 1])
+    for (let i = 0; i < cols; i++)
+      for (let j = 0; j < rows; j++) {
+        if ((i + j) % 2) continue;
+        const x0 = -bw / 2 + (i * bw) / cols,
+          y0 = by - bh / 2 + (j * bh) / rows;
+        const z = side * 0.035;
+        const quad: Vec3[] = [
+          [x0, y0, z],
+          [x0 + bw / cols, y0, z],
+          [x0 + bw / cols, y0 + bh / rows, z],
+          [x0, y0 + bh / rows, z],
+        ];
+        m.polygon(orientToward(quad, [0, by, side * 10]), white);
+      }
+  for (const sign of [-1, 1]) m.cylinder([sign * bw * 0.45, by + bh / 2, 0], [sign * bw * 0.45, rise - 0.3, 0], 0.02, 0.02, 4, dark);
+  return m;
+}
+
+function fuelPump(variant: number) {
+  const m = new MeshData();
+  const color = variant % 2 ? 0x2f6fb3 : 0xc9362c;
+  m.box(0, 0.075, 0, 1.6, 0.15, 0.9, 0xb7b3aa);
+  m.box(0, 0.95, 0, 0.7, 1.6, 0.45, color);
+  m.box(0, 1.8, 0, 0.76, 0.1, 0.5, shade(color, -0.2));
+  m.box(0, 1.35, -0.23, 0.5, 0.4, 0.03, white);
+  m.box(0, 1.4, -0.25, 0.36, 0.14, 0.02, 0x1f3a2a);
+  m.box(0, 1.4, -0.255, 0.3, 0.08, 0.02, 0x7fe08a);
+  m.box(0.37, 1.05, -0.05, 0.06, 0.24, 0.14, dark);
+  m.cylinder([0.38, 1.0, -0.05], [0.5, 0.35, -0.12], 0.025, 0.025, 4, dark);
+  m.cylinder([0.5, 0.35, -0.12], [0.42, 0.95, -0.12], 0.025, 0.025, 4, dark);
+  for (const sign of [-1, 1]) m.cylinder([sign * 0.7, 0.15, -0.38], [sign * 0.7, 1.0, -0.38], 0.06, 0.06, 6, 0xf2c14e);
+  return m;
+}
+
+function picnicTable() {
+  const m = new MeshData();
+  const plank = mix(wood, 0x8a5f38, 0.3);
+  for (let i = 0; i < 4; i++) m.box(0, 0.76, -0.33 + i * 0.22, 1.9, 0.05, 0.2, wood);
+  for (const sign of [-1, 1]) {
+    m.box(0, 0.45, sign * 0.72, 1.9, 0.05, 0.26, wood);
+    for (const x of [-0.7, 0.7]) {
+      m.cylinder([x, 0, sign * 0.62], [x, 0.74, sign * 0.08], 0.04, 0.04, 4, plank);
+      m.box(x, 0.4, sign * 0.5, 0.07, 0.06, 0.6, plank);
+    }
+  }
+  for (const x of [-0.7, 0.7]) m.box(x, 0.72, 0, 0.07, 0.05, 0.85, plank);
+  return m;
+}
+
+/**
+ * A prop with its base at the origin and its front toward -z. `variant` picks between
+ * looks where a prop has several (fuel pump color); `paint` recolors the race gate.
+ */
+export function propModel(kind: PropKind, variant = 0, paint?: Color): MeshData {
+  switch (kind) {
+    case 'streetlight':
+      return streetlight();
+    case 'stopSign':
+      return stopSign();
+    case 'bench':
+      return bench();
+    case 'hydrant':
+      return hydrant();
+    case 'mailbox':
+      return mailbox();
+    case 'trashCan':
+      return trashCan();
+    case 'sailboat':
+      return sailboat();
+    case 'hangar':
+      return hangar();
+    case 'controlTower':
+      return controlTower();
+    case 'windsock':
+      return windsock();
+    case 'raceGate':
+      return raceGate(paint ?? 0xe8452c);
+    case 'fuelPump':
+      return fuelPump(variant);
+    case 'picnicTable':
+      return picnicTable();
+  }
+}

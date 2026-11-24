@@ -1,27 +1,7 @@
-type Eye = [x: number, y: number, z: number];
+// Where everything starts: the player, the parked vehicles, the race gates and the airfield.
+import type { MillValley, Place } from '../world/map';
+import type { ModelId } from './vehicles';
 
-function vehicle(name: string, width: number, length: number, eye: Eye, wingspan = 0) {
-  return { name, width, length, eye, wingspan };
-}
-
-// Local meters from the center of the wheel footprint. The nose faces -Z.
-export const models = {
-  maluch: vehicle('Fiat 126p · Maluch', 1.592, 3.08, [-0.29, 1.17, -0.14]),
-  compact: vehicle('Compact', 1.81, 3.66, [-0.33, 1.18, -0.38]),
-  coupe: vehicle('Coupe', 2.12, 4.77, [-0.38, 1.15, -0.11]),
-  hatchback: vehicle('Hatchback', 1.96, 4.45, [-0.35, 1.22, -0.36]),
-  minivan: vehicle('Minivan', 2.1, 5.19, [-0.38, 1.59, -0.83]),
-  offroad: vehicle('Off-roader', 2.21, 4.43, [-0.4, 1.41, -0.22]),
-  pickup: vehicle('Trail pickup', 2.33, 5.83, [-0.42, 1.53, -0.84]),
-  sedan: vehicle('Sedan', 2.18, 4.91, [-0.39, 1.21, -0.31]),
-  sport: vehicle('Sports car', 1.99, 4.4, [-0.36, 0.94, -0.32]),
-  suv: vehicle('SUV', 2.33, 5.19, [-0.42, 1.56, -0.36]),
-  wagon: vehicle('Wagon', 2.19, 4.93, [-0.39, 1.24, -0.32]),
-  plane: vehicle('Cessna 172', 1.35, 8.23, [-0.24, 1.71, -1.79], 11),
-  jet: vehicle('Cessna A-37B', 1.63, 9.27, [-0.24, 1.6, -2.46], 10.9),
-};
-
-export type ModelId = keyof typeof models;
 export interface ParkingSpot {
   id: string;
   model: ModelId;
@@ -30,23 +10,71 @@ export interface ParkingSpot {
   yaw: number;
 }
 
-function park(model: ModelId, x: number, z: number, yaw = 0): ParkingSpot {
-  return { id: model, model, x, z, yaw };
+export interface Gate {
+  x: number;
+  z: number;
+  /** Unit direction of travel through the gate. */
+  dx: number;
+  dz: number;
+  halfWidth: number;
+  label: string;
 }
 
-const east = -Math.PI / 2;
-export const fleet: ParkingSpot[] = [
-  park('maluch', 2.5, 0),
-  park('pickup', 0, -42),
-  park('plane', 15, -163),
-  park('jet', 31, -189, Math.PI / 2),
-  park('compact', 12, 29, east),
-  park('coupe', 25, 29, east),
-  park('hatchback', 40, 29, east),
-  park('minivan', 55, 29, east),
-  park('offroad', -17, 29, east),
-  park('sedan', -33, 29, east),
-  park('sport', 17, -35, -east),
-  park('suv', 34, -35, -east),
-  park('wagon', -20, -35, -east),
-];
+export interface Layout {
+  start: Place;
+  vehicles: ParkingSpot[];
+  gates: Gate[];
+  /** The vehicle that runs the time trial. */
+  raceVehicle: string;
+  onRunway(x: number, z: number): boolean;
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  /** Named fast-travel destinations for the pause menu. */
+  places: { name: string; place: Place }[];
+}
+
+export const passengerCars: ModelId[] = ['compact', 'coupe', 'hatchback', 'minivan', 'offroad', 'sedan', 'sport', 'suv', 'wagon'];
+
+/** Gate distances along the race course, as fractions of its length. */
+export const gateFractions = [0.012, 0.25, 0.5, 0.75, 0.99];
+export const gateLabels = ['START', '01', '02', '03', 'FINISH'];
+/** The muddy stretch between checkpoints 1 and 2, as fractions of the course. */
+export const mudFractions: [number, number] = [0.33, 0.42];
+
+export function millValleyLayout(world: MillValley): Layout {
+  const p = world.places;
+  const L = world.raceLength;
+  world.mud = [[mudFractions[0] * L, mudFractions[1] * L]];
+  const t = world.terrain;
+  return {
+    start: p.start,
+    vehicles: [
+      { id: 'maluch', model: 'maluch', ...p.maluch },
+      { id: 'pickup', model: 'pickup', ...p.trailhead },
+      { id: 'plane', model: 'plane', ...p.aircraft[0] },
+      { id: 'jet', model: 'jet', ...p.aircraft[1] },
+      ...passengerCars.map((model, i) => ({ id: model, model, ...p.parking[i % p.parking.length] })),
+    ],
+    gates: gateFractions.map((f, i) => {
+      const g = world.raceAt(f * L);
+      return { x: g.x, z: g.z, dx: g.dx, dz: g.dz, halfWidth: 8, label: gateLabels[i] };
+    }),
+    raceVehicle: 'pickup',
+    onRunway: (x, z) => world.onRunway(x, z),
+    bounds: { minX: t.minX + 20, maxX: t.maxX - 20, minZ: t.minZ + 20, maxZ: t.maxZ - 20 },
+    places: [
+      { name: 'Downtown Mill Valley', place: p.start },
+      // Land beside the race pickup's door and the A-37's cockpit step.
+      { name: 'Old Railroad Grade', place: offset(p.trailhead, 3.2) },
+      { name: 'Richardson Bay Airfield', place: offset(p.aircraft[1], -2.6) },
+    ],
+  };
+}
+
+/** A point beside a place, to the right of its heading. */
+function offset(place: Place, distance: number): Place {
+  return {
+    x: place.x + Math.cos(place.yaw) * distance,
+    z: place.z - Math.sin(place.yaw) * distance,
+    yaw: place.yaw,
+  };
+}

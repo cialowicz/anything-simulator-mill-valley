@@ -1,0 +1,506 @@
+// Draws Mill Valley: terrain chunks with distance-based detail, roads, buildings and creeks
+// built per chunk as the camera approaches, an instanced forest, water, sky, clouds and the
+// airfield, race and harbor props.
+import {
+  type AppBase,
+  BoundingBox,
+  BUFFER_STATIC,
+  CULLFACE_FRONT,
+  Color,
+  Entity,
+  Mat4,
+  Mesh,
+  MeshInstance,
+  Quat,
+  StandardMaterial,
+  Vec3,
+  VertexBuffer,
+  VertexFormat,
+} from 'playcanvas';
+import { MeshData, mix, type Vec3 as V } from '../world/lowpoly';
+import { Kind, type Edge, type MillValley, type Point } from '../world/map';
+import { addBuilding } from '../world/building-mesh';
+import { addJunction, addRoad, addStream } from '../world/road-mesh';
+import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
+import { triangulate } from '../world/triangulate';
+import { Forest, treeKinds, type TreeKind } from '../world/trees';
+import { hash } from '../world/trees';
+import { propModel, treeModel } from '../world/models';
+import { lowPolyMaterial, meshEntity, toMesh } from './meshes';
+import type { Gate } from '../gameplay/fleet';
+
+export interface Quality {
+  /** Radius in meters where roads, buildings and creeks are built. */
+  detail: number;
+  /** Radius for trees. */
+  trees: number;
+  /** Full-resolution terrain radius. */
+  fineTerrain: number;
+  shadows: boolean;
+}
+
+export const qualities: Record<'high' | 'low', Quality> = {
+  high: { detail: 2600, trees: 1500, fineTerrain: 1100, shadows: true },
+  low: { detail: 700, trees: 350, fineTerrain: 450, shadows: false },
+};
+
+interface Chunk {
+  ci: number;
+  cj: number;
+  center: Point;
+  terrain: Entity | null;
+  lod: number;
+  wanted: number;
+  edges: Edge[];
+  nodes: number[];
+  buildings: number[];
+  pools: number[];
+  streams: number[];
+  lights: { x: number; z: number; yaw: number }[];
+  detail: Entity | null;
+  trees: Entity | null;
+  buffers: VertexBuffer[];
+}
+
+let roadMaterial: StandardMaterial | undefined;
+function roadSurfaceMaterial() {
+  if (!roadMaterial) {
+    roadMaterial = (lowPolyMaterial().clone() as StandardMaterial);
+    roadMaterial.depthBias = -2;
+    roadMaterial.slopeDepthBias = -2;
+    roadMaterial.update();
+  }
+  return roadMaterial;
+}
+
+/** A mesh from raw terrain arrays. */
+function terrainMesh(app: AppBase, g: ReturnType<typeof terrainChunk>) {
+  const mesh = new Mesh(app.graphicsDevice);
+  mesh.setPositions(g.positions);
+  mesh.setNormals(g.normals);
+  mesh.setColors32(g.colors);
+  mesh.setIndices(g.indices);
+  mesh.update();
+  return mesh;
+}
+
+/** Transforms a prop mesh by a yaw (radians, positive turns left) and offset. */
+function placed(mesh: MeshData, x: number, y: number, z: number, yaw: number, scale = 1) {
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  const out = new MeshData();
+  out.append(
+    mesh,
+    ([px, py, pz]) => [x + (px * c + pz * s) * scale, y + py * scale, z + (-px * s + pz * c) * scale],
+    ([nx, ny, nz]) => [nx * c + nz * s, ny, -nx * s + nz * c],
+  );
+  return out;
+}
+
+export class WorldRenderer {
+  readonly root = new Entity('Mill Valley');
+  private chunks: Chunk[] = [];
+  private treeMeshes = new Map<string, Mesh>();
+  private sky: Entity;
+  private boats: { entity: Entity; phase: number; x: number; z: number; yaw: number }[] = [];
+  private props: MeshData;
+  private instanceFormat: VertexFormat;
+  private junctions: Map<number, Edge[]>;
+
+  constructor(
+    private readonly app: AppBase,
+    private readonly world: MillValley,
+    private readonly forest: Forest,
+    private readonly quality: Quality,
+    gates: Gate[],
+  ) {
+    app.root.addChild(this.root);
+    this.instanceFormat = VertexFormat.getDefaultInstancingFormat(app.graphicsDevice);
+    this.junctions = this.nodeEdges();
+    this.bucket();
+    this.sky = this.buildSky();
+    this.buildWater();
+    this.props = new MeshData();
+    this.buildAirfield();
+    this.buildGates(gates);
+    this.buildBoats();
+    this.buildClouds();
+    const props = meshEntity(app.graphicsDevice, 'Airfield and race props', this.props);
+    this.root.addChild(props);
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Chunk bookkeeping
+
+  private bucket() {
+    const t = this.world.terrain;
+    const { across, down } = chunkCount(t);
+    const size = CHUNK_CELLS * t.cell;
+    for (let cj = 0; cj < down; cj++)
+      for (let ci = 0; ci < across; ci++)
+        this.chunks.push({
+          ci,
+          cj,
+          center: { x: t.minX + (ci + 0.5) * size, z: t.minZ + (cj + 0.5) * size },
+          terrain: null,
+          lod: 0,
+          wanted: 4,
+          edges: [],
+          nodes: [],
+          buildings: [],
+          pools: [],
+          streams: [],
+          lights: [],
+          detail: null,
+          trees: null,
+          buffers: [],
+        });
+    const at = (p: Point) => {
+      const ci = Math.min(across - 1, Math.max(0, Math.floor((p.x - t.minX) / size)));
+      const cj = Math.min(down - 1, Math.max(0, Math.floor((p.z - t.minZ) / size)));
+      return this.chunks[cj * across + ci];
+    };
+    const w = this.world;
+    for (const e of w.edges) at(e.points[e.points.length >> 1]).edges.push(e);
+    w.nodes.forEach((n, i) => at(n).nodes.push(i));
+    w.buildings.forEach((b, i) => at(b.ring[0]).buildings.push(i));
+    w.pools.forEach((p, i) => at(p[0]).pools.push(i));
+    w.streams.forEach((s, i) => at(s[s.length >> 1]).streams.push(i));
+    // Streetlights along downtown's main streets.
+    for (const e of w.edges) {
+      if (e.kind > Kind.Tertiary || e.deck) continue;
+      const mid = e.points[e.points.length >> 1];
+      if (Math.hypot(mid.x, mid.z) > 900) continue;
+      for (let d = 12; d < e.length - 6; d += 32) {
+        const p = w.along(e, d);
+        const side = Math.floor(d / 32) % 2 ? 1 : -1;
+        const off = e.width / 2 + 0.9;
+        const x = p.x - p.dz * off * side,
+          z = p.z + p.dx * off * side;
+        if (w.buildingNear(x, z, 0.8) || w.roadAt(x, z)) continue;
+        // Lamps face the street.
+        at({ x, z }).lights.push({ x, z, yaw: Math.atan2(-p.dz * side, p.dx * side) });
+      }
+    }
+  }
+
+  private nodeEdges() {
+    const map = new Map<number, Edge[]>();
+    for (const e of this.world.edges)
+      for (const n of [e.a, e.b]) {
+        let list = map.get(n);
+        if (!list) map.set(n, (list = []));
+        list.push(e);
+      }
+    return map;
+  }
+
+  /** Builds or swaps chunk content around the camera. Call every frame. */
+  update(camera: Vec3, budget = 2, time = 0) {
+    this.sky.setPosition(camera.x, 0, camera.z);
+    for (const b of this.boats) {
+      b.entity.setPosition(b.x, Math.sin(time * 0.9 + b.phase) * 0.12, b.z);
+      b.entity.setEulerAngles(Math.sin(time * 0.7 + b.phase) * 2.5, (b.yaw * 180) / Math.PI, Math.sin(time * 0.6 + b.phase * 2) * 4);
+    }
+    const q = this.quality;
+    const ranked = this.chunks
+      .map((c) => ({ c, d: Math.max(0, Math.hypot(c.center.x - camera.x, c.center.z - camera.z) - 450) }))
+      .sort((a, b) => a.d - b.d);
+    let work = 0;
+    for (const { c, d } of ranked) {
+      c.wanted = d < q.fineTerrain ? 1 : d < q.detail ? 2 : 4;
+      if (c.lod !== c.wanted && (work < budget || !c.terrain)) {
+        this.setTerrain(c, c.wanted);
+        work++;
+      }
+      if (d < q.detail && !c.detail && work < budget) {
+        this.buildDetail(c);
+        work++;
+      } else if (d > q.detail + 900 && c.detail) {
+        c.detail.destroy();
+        c.detail = null;
+      }
+      if (d < q.trees && !c.trees && work < budget) {
+        this.buildTrees(c);
+        work++;
+      } else if (d > q.trees + 600 && c.trees) {
+        c.trees.destroy();
+        c.trees = null;
+        for (const vb of c.buffers) vb.destroy();
+        c.buffers = [];
+      }
+    }
+    return work;
+  }
+
+  /** Builds everything near a point synchronously (used at startup). */
+  prime(camera: Vec3) {
+    while (this.update(camera, 50) > 0);
+  }
+
+  private setTerrain(c: Chunk, lod: number) {
+    const g = terrainChunk(this.world.terrain, c.ci, c.cj, lod);
+    const entity = meshEntity(this.app.graphicsDevice, `Terrain ${c.ci},${c.cj}`, terrainMesh(this.app, g), {
+      castShadows: false,
+    });
+    this.root.addChild(entity);
+    c.terrain?.destroy();
+    c.terrain = entity;
+    c.lod = lod;
+  }
+
+  private buildDetail(c: Chunk) {
+    const w = this.world;
+    const roads = new MeshData();
+    for (const e of c.edges) addRoad(roads, w, e);
+    for (const n of c.nodes) {
+      const edges = (this.junctions.get(n) ?? []).filter((e) => e.kind <= Kind.Service || e.kind === Kind.Link);
+      if (edges.length >= 2) addJunction(roads, w, w.nodes[n], edges);
+    }
+    for (const s of c.streams) addStream(roads, w, w.streams[s]);
+    for (const i of c.pools) {
+      const ring = w.pools[i];
+      const y = Math.max(...ring.map((p) => w.terrain.heightAt(p.x, p.z))) + 0.14;
+      for (const [a, b, k] of triangulate(ring)) {
+        const pts: V[] = [ring[a], ring[b], ring[k]].map((p) => [p.x, y, p.z]);
+        const up = (pts[1][2] - pts[0][2]) * (pts[2][0] - pts[0][0]) - (pts[1][0] - pts[0][0]) * (pts[2][2] - pts[0][2]);
+        roads.polygon(up > 0 ? pts : pts.reverse(), [0x4fb7c9, 0x6cc9d8, 0x4fb7c9]);
+      }
+    }
+    const solid = new MeshData();
+    for (const i of c.buildings) addBuilding(solid, w.buildings[i], i);
+    if (c.lights.length) {
+      const lamp = propModel('streetlight');
+      for (const l of c.lights) solid.append(placed(lamp, l.x, w.terrain.heightAt(l.x, l.z), l.z, l.yaw));
+    }
+    const entity = new Entity(`Detail ${c.ci},${c.cj}`);
+    if (roads.vertexCount) {
+      const mesh = toMesh(this.app.graphicsDevice, roads);
+      entity.addComponent('render', {
+        meshInstances: [new MeshInstance(mesh, roadSurfaceMaterial())],
+        castShadows: false,
+      });
+    }
+    if (solid.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Buildings', solid));
+    this.root.addChild(entity);
+    c.detail = entity;
+  }
+
+  private treeMesh(kind: TreeKind, variant: number) {
+    const key = kind + variant;
+    let mesh = this.treeMeshes.get(key);
+    if (!mesh) {
+      mesh = toMesh(this.app.graphicsDevice, treeModel(kind, variant));
+      // Shared by many chunks: keep it alive when a chunk releases its instances.
+      mesh.incRefCount();
+      this.treeMeshes.set(key, mesh);
+    }
+    return mesh;
+  }
+
+  private buildTrees(c: Chunk) {
+    const size = CHUNK_CELLS * this.world.terrain.cell;
+    const minX = c.center.x - size / 2,
+      minZ = c.center.z - size / 2;
+    const groups = new Map<string, number[]>();
+    let top = 0,
+      bottom = Infinity;
+    const m = new Mat4(),
+      q = new Quat();
+    for (const t of this.forest.within(minX, minZ, minX + size - 0.01, minZ + size - 0.01)) {
+      const key = t.kind + '|' + (t.variant % 2);
+      let list = groups.get(key);
+      if (!list) groups.set(key, (list = []));
+      q.setFromEulerAngles(0, (t.yaw * 180) / Math.PI, 0);
+      m.setTRS(new Vec3(t.x, t.y - 0.2, t.z), q, new Vec3(t.scale, t.scale, t.scale));
+      list.push(...m.data);
+      top = Math.max(top, t.y + t.height);
+      bottom = Math.min(bottom, t.y);
+    }
+    const entity = new Entity(`Trees ${c.ci},${c.cj}`);
+    const instances: MeshInstance[] = [];
+    const aabb = new BoundingBox(
+      new Vec3(c.center.x, (top + bottom) / 2, c.center.z),
+      new Vec3(size / 2 + 20, Math.max(5, (top - bottom) / 2 + 5), size / 2 + 20),
+    );
+    for (const [key, data] of groups) {
+      const [kind, variant] = key.split('|');
+      const vb = new VertexBuffer(this.app.graphicsDevice, this.instanceFormat, data.length / 16, {
+        usage: BUFFER_STATIC,
+        data: new Float32Array(data),
+      });
+      const instance = new MeshInstance(this.treeMesh(kind as TreeKind, Number(variant)), lowPolyMaterial());
+      instance.setInstancing(vb, true);
+      instances.push(instance);
+      c.buffers.push(vb);
+    }
+    if (instances.length) {
+      entity.addComponent('render', { meshInstances: instances, castShadows: this.quality.shadows, receiveShadows: true });
+      // Cull the whole chunk by its bounds; the render component owns the custom box.
+      entity.render!.customAabb = aabb;
+    }
+    this.root.addChild(entity);
+    c.trees = entity;
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Static set pieces
+
+  private buildSky() {
+    const sky = new MeshData();
+    const zenith = 0x4f8fcf,
+      horizon = 0xd4e6ea;
+    const rings = 9,
+      segments = 18,
+      radius = 9000;
+    for (let i = 0; i < rings; i++)
+      for (let j = 0; j < segments; j++) {
+        const p = (k: number, l: number): V => {
+          const el = ((k / rings) * Math.PI) / 2 - 0.12;
+          const az = (l / segments) * Math.PI * 2;
+          return [Math.cos(el) * Math.cos(az) * radius, Math.sin(el) * radius, Math.cos(el) * Math.sin(az) * radius];
+        };
+        const color = (k: number) => mix(horizon, zenith, Math.pow(Math.max(0, k / rings), 0.7));
+        const quad = [p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)];
+        sky.polygon(quad, [color(i), color(i + 1), color(i + 1), color(i)]);
+      }
+    const material = new StandardMaterial();
+    material.useLighting = false;
+    material.useFog = false;
+    material.diffuse = new Color(0, 0, 0);
+    material.emissiveVertexColor = true;
+    material.vertexColorGamma = true;
+    material.emissive = new Color(1, 1, 1);
+    material.cull = CULLFACE_FRONT;
+    material.update();
+    const entity = new Entity('Sky');
+    entity.addComponent('render', {
+      meshInstances: [new MeshInstance(toMesh(this.app.graphicsDevice, sky), material)],
+      castShadows: false,
+      receiveShadows: false,
+    });
+    this.root.addChild(entity);
+    return entity;
+  }
+
+  private buildWater() {
+    const t = this.world.terrain;
+    const water = new MeshData();
+    const size = 1000,
+      reach = 9000;
+    const cx = (t.minX + t.maxX) / 2,
+      cz = (t.minZ + t.maxZ) / 2;
+    for (let x = cx - reach; x < cx + reach; x += size)
+      for (let z = cz - reach; z < cz + reach; z += size) {
+        const color = (px: number, pz: number) => {
+          const d = Math.hypot(px - 3500, pz - 3000);
+          return mix(0x5f9fb4, 0x3d7895, Math.min(1, d / 6000));
+        };
+        const q: V[] = [
+          [x, 0, z],
+          [x, 0, z + size],
+          [x + size, 0, z + size],
+          [x + size, 0, z],
+        ];
+        water.polygon(q, q.map((p) => color(p[0], p[2])));
+      }
+    const material = new StandardMaterial();
+    material.diffuseVertexColor = true;
+    material.vertexColorGamma = true;
+    material.useMetalness = true;
+    material.metalness = 0.1;
+    material.gloss = 0.75;
+    material.update();
+    const entity = new Entity('Richardson Bay');
+    entity.addComponent('render', {
+      meshInstances: [new MeshInstance(toMesh(this.app.graphicsDevice, water), material)],
+      castShadows: false,
+    });
+    this.root.addChild(entity);
+  }
+
+  private buildAirfield() {
+    const af = this.world.airfield;
+    const [a, b] = af.centerline;
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    const u = { x: (b.x - a.x) / length, z: (b.z - a.z) / length };
+    // The apron's far edge (corners 2 and 3) is away from the runway.
+    const far = { x: (af.apron[2].x + af.apron[3].x) / 2, z: (af.apron[2].z + af.apron[3].z) / 2 };
+    const near = { x: (af.apron[0].x + af.apron[1].x) / 2, z: (af.apron[0].z + af.apron[1].z) / 2 };
+    const out = { x: far.x - near.x, z: far.z - near.z };
+    const ol = Math.hypot(out.x, out.z);
+    out.x /= ol;
+    out.z /= ol;
+    // Yaw that points a model's front (-z) toward the runway.
+    const facing = Math.atan2(out.x, out.z);
+    const y = af.elevation;
+    // Apron pavement.
+    const apron = new MeshData();
+    const ring = af.apron;
+    for (const [i, j, k] of triangulate(ring)) {
+      const pts: V[] = [ring[i], ring[j], ring[k]].map((p) => [p.x, y + 0.13, p.z]);
+      const up = (pts[1][2] - pts[0][2]) * (pts[2][0] - pts[0][0]) - (pts[1][0] - pts[0][0]) * (pts[2][2] - pts[0][2]);
+      apron.polygon(up > 0 ? pts : pts.reverse(), 0x6a6e70);
+    }
+    this.props.append(apron);
+    const hangar = { x: far.x + out.x * 16 - u.x * 45, z: far.z + out.z * 16 - u.z * 45 };
+    this.props.append(placed(propModel('hangar'), hangar.x, y, hangar.z, facing));
+    const tower = { x: far.x + out.x * 10 + u.x * 70, z: far.z + out.z * 10 + u.z * 70 };
+    this.props.append(placed(propModel('controlTower'), tower.x, y, tower.z, facing));
+    const pump = { x: far.x - out.x * 6 + u.x * 40, z: far.z - out.z * 6 + u.z * 40 };
+    this.props.append(placed(propModel('fuelPump'), pump.x, y + 0.13, pump.z, facing));
+    const sock = { x: (a.x + b.x) / 2 - out.x * -60, z: (a.z + b.z) / 2 - out.z * -60 };
+    this.props.append(placed(propModel('windsock'), sock.x, y, sock.z, Math.atan2(-u.x, -u.z)));
+    for (let k = 0; k < 3; k++) {
+      const p = { x: far.x + out.x * 4 + u.x * (8 + k * 4), z: far.z + out.z * 4 + u.z * (8 + k * 4) };
+      this.props.append(placed(propModel('picnicTable'), p.x, y + 0.13, p.z, facing + 0.3 * k));
+    }
+  }
+
+  private buildGates(gates: Gate[]) {
+    gates.forEach((g, i) => {
+      const edge = i === 0 || i === gates.length - 1;
+      const y = this.world.terrain.heightAt(g.x, g.z);
+      this.props.append(
+        placed(propModel('raceGate', 0, edge ? 0x2d6b5f : 0xd0773a), g.x, y, g.z, Math.atan2(-g.dx, -g.dz)),
+      );
+    });
+  }
+
+  private buildBoats() {
+    const t = this.world.terrain;
+    const [a, b] = this.world.airfield.centerline;
+    let placedBoats = 0;
+    for (let k = 0; k < 400 && placedBoats < 14; k++) {
+      const x = 1400 + hash(k, 1, 31) * 3200,
+        z = 1200 + hash(k, 2, 31) * 2600;
+      if (t.heightAt(x, z) > -0.9) continue;
+      const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+      if (Math.hypot(x - mid.x, z - mid.z) < 650) continue;
+      if (this.boats.some((o) => Math.hypot(o.x - x, o.z - z) < 60)) continue;
+      const entity = meshEntity(this.app.graphicsDevice, 'Sailboat', propModel('sailboat', k % 3));
+      this.root.addChild(entity);
+      this.boats.push({ entity, phase: k * 1.7, x, z, yaw: hash(k, 3, 31) * Math.PI * 2 });
+      placedBoats++;
+    }
+  }
+
+  private buildClouds() {
+    const clouds = new MeshData();
+    const t = this.world.terrain;
+    for (let k = 0; k < 34; k++) {
+      const x = t.minX - 1500 + hash(k, 1, 41) * (t.maxX - t.minX + 3000);
+      const z = t.minZ - 1500 + hash(k, 2, 41) * (t.maxZ - t.minZ + 3000);
+      const y = 1050 + hash(k, 3, 41) * 450;
+      const size = 90 + hash(k, 4, 41) * 140;
+      const white = { bottom: 0xd9e2e6, top: 0xffffff };
+      clouds.blob(x, y, z, size, size * 0.28, size * 0.6, white, 7);
+      clouds.blob(x + size * 0.5, y + size * 0.08, z + size * 0.1, size * 0.55, size * 0.25, size * 0.45, white, 6);
+      clouds.blob(x - size * 0.55, y + size * 0.04, z - size * 0.15, size * 0.5, size * 0.22, size * 0.4, white, 6);
+    }
+    const entity = meshEntity(this.app.graphicsDevice, 'Clouds', clouds, { castShadows: false, receiveShadows: false });
+    this.root.addChild(entity);
+  }
+}
+
+export { treeKinds };

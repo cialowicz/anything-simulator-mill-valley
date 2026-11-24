@@ -1,0 +1,391 @@
+// Shared rigid-body vehicle: sprung wheels with tires, body corners that rest on the ground,
+// and circle footprints that collide with buildings and other vehicles.
+import { V3, Quat, clamp } from './math';
+import { RigidBody, gravity } from './rigid-body';
+import { grip as surfaceGrip, rollingDrag, type PhysicsWorld, type Surface } from './world';
+
+export interface WheelSetup {
+  /** Wheel center at rest in the model frame (origin on the ground below the CG). */
+  position: V3;
+  radius: number;
+  travel: number;
+  /** Static load on this wheel in newtons. */
+  load: number;
+  springHz: number;
+  dampingRatio: number;
+  front: boolean;
+}
+
+const peakSlip = 8 * (Math.PI / 180);
+
+/** Lateral force fraction for a slip angle: linear to the peak, then easing to 70%. */
+export function lateralCurve(slip: number) {
+  const a = Math.abs(slip);
+  const value = a <= peakSlip ? a / peakSlip : 1 - 0.3 * Math.min(1, (a - peakSlip) / (3 * peakSlip));
+  return Math.sign(slip) * value;
+}
+
+export class Wheel {
+  /** Wheel center at rest relative to the center of gravity, body frame. */
+  readonly rest: V3;
+  readonly radius: number;
+  readonly travel: number;
+  readonly front: boolean;
+  /** -1 for the left side, 1 for the right. */
+  readonly side: number;
+  readonly stiffness: number;
+  readonly damping: number;
+  readonly preload: number;
+  contact = false;
+  /** Spring compression beyond rest in meters (positive is compressed). */
+  compression = 0;
+  private lastCompression = 0;
+  load = 0;
+  steer = 0;
+  spin = 0;
+  skidding = false;
+  surface: Surface = 'pavement';
+  groundY = 0;
+  /** Wheel center in world space after the last step. */
+  center = new V3();
+
+  constructor(setup: WheelSetup, cgHeight: number) {
+    this.rest = new V3(setup.position.x, setup.position.y - cgHeight, setup.position.z);
+    this.radius = setup.radius;
+    this.travel = setup.travel;
+    this.front = setup.front;
+    this.side = Math.sign(setup.position.x) || 1;
+    const mass = setup.load / gravity;
+    const omega = 2 * Math.PI * setup.springHz;
+    this.stiffness = mass * omega * omega;
+    this.damping = 2 * setup.dampingRatio * Math.sqrt(this.stiffness * mass);
+    this.preload = setup.load / this.stiffness;
+  }
+
+  /**
+   * Suspension and tire forces for one step. `drive` is the requested longitudinal force,
+   * `brake` the maximum braking force, `locked` slides the tire like a locked wheel.
+   */
+  update(
+    body: RigidBody,
+    world: PhysicsWorld,
+    dt: number,
+    drive: number,
+    brake: number,
+    locked: boolean,
+    grip: number,
+    rolling: number,
+  ) {
+    const up = body.up;
+    const down = up.scale(-1);
+    const mount = body.toWorld(this.rest.addScaled(new V3(0, 1, 0), this.travel));
+    const hit = world.ground(mount.x, mount.z, mount.y);
+    const n = hit.normal;
+    this.groundY = hit.y;
+    this.surface = hit.surface;
+    const facing = -n.dot(down);
+    const reach = this.travel + this.preload;
+    // Distance from the mount to the wheel center along the strut.
+    const above = n.dot(mount.sub(new V3(mount.x, hit.y, mount.z)));
+    const s = facing > 0.2 ? (above - this.radius) / facing : Infinity;
+    const wasContact = this.contact;
+    this.contact = s < reach;
+    const length = clamp(s, 0, reach);
+    this.center = mount.addScaled(down, length);
+    this.skidding = false;
+    if (!this.contact) {
+      this.load = 0;
+      this.compression = this.lastCompression = -this.preload;
+      this.spin += (this.spinRate(body) * dt) % (2 * Math.PI);
+      return;
+    }
+    this.compression = this.travel - s;
+    const rate = wasContact ? (this.compression - this.lastCompression) / dt : 0;
+    this.lastCompression = this.compression;
+    let load = this.stiffness * (this.preload + this.compression) + this.damping * rate;
+    if (s < 0) load += this.stiffness * 12 * -s;
+    load = Math.max(0, load);
+    this.load = load;
+
+    // Tire frame on the ground plane.
+    const heading = body.orientation.rotate(new V3(Math.sin(this.steer), 0, -Math.cos(this.steer)));
+    const forward = heading.reject(n).normalize();
+    const lateral = forward.cross(n);
+    const at = this.center;
+    const v = body.pointVelocity(at).reject(n);
+    const vLong = v.dot(forward),
+      vLat = v.dot(lateral);
+    const mu = grip * surfaceGrip[hit.surface];
+    const limit = mu * load;
+    let fLong: number, fLat: number;
+    const slide = Math.hypot(vLong, vLat);
+    if (locked && slide > 0.05) {
+      // A locked tire slides: friction opposes the sliding direction.
+      const f = 0.85 * limit * Math.min(1, slide / 0.5);
+      fLong = (-vLong / slide) * f;
+      fLat = (-vLat / slide) * f;
+      this.skidding = slide > 2;
+    } else {
+      const slip = Math.atan2(vLat, Math.max(Math.abs(vLong), 1));
+      fLat = -limit * lateralCurve(slip);
+      const resist = Math.min(1, Math.abs(vLong) / 0.3);
+      const brakeForce = -Math.sign(vLong) * brake * resist;
+      const roll = -Math.sign(vLong) * rolling * load * resist;
+      fLong = drive + brakeForce + roll;
+      // Hold still on slopes when braking at a standstill.
+      if (brake > 0 && Math.abs(vLong) < 0.3) fLong -= vLong * Math.min(brake, limit) * 3;
+      const total = Math.hypot(fLong, fLat);
+      if (total > limit) {
+        fLong *= limit / total;
+        fLat *= limit / total;
+      }
+      this.skidding = Math.abs(slip) > peakSlip * 1.6 && slide > 3;
+    }
+    body.applyForce(n.scale(load).add(forward.scale(fLong)).add(lateral.scale(fLat)), at);
+    this.spin = (this.spin + (locked ? 0 : vLong / this.radius) * dt) % (2 * Math.PI);
+  }
+
+  private spinRate(body: RigidBody) {
+    return body.velocity.dot(body.forward) / this.radius;
+  }
+}
+
+export interface Circle {
+  /** Center in the model frame (y ignored). */
+  z: number;
+  x: number;
+  radius: number;
+}
+
+/**
+ * Base class for cars and aircraft. Subclasses add drivetrain or aerodynamic forces in
+ * `applyForces` and pick wheel inputs in `wheelInputs`.
+ */
+export abstract class Vehicle {
+  readonly body: RigidBody;
+  wheels: Wheel[] = [];
+  /** Hull points in the model frame that rest on the ground when the vehicle tips. */
+  protected hull: V3[] = [];
+  protected circles: Circle[] = [];
+  /** Height range of the body above the ground, model frame. */
+  protected bottom = 0.2;
+  protected top = 1.5;
+  /** Seconds the vehicle has been nearly still while not driven. */
+  private stillTime = 0;
+  driven = false;
+  /** Strongest hull-to-ground or building impact speed this step, for crash rules. */
+  impact = 0;
+  hullContact = false;
+
+  constructor(
+    mass: number,
+    inertia: V3,
+    readonly cgHeight: number,
+  ) {
+    this.body = new RigidBody(mass, inertia);
+  }
+
+  protected abstract applyForces(dt: number, world: PhysicsWorld): void;
+  protected abstract wheelInput(
+    wheel: Wheel,
+    index: number,
+  ): { drive: number; brake: number; locked: boolean; grip: number };
+
+  /** Model-frame point to world space. */
+  toWorld(p: V3) {
+    return this.body.toWorld(new V3(p.x, p.y - this.cgHeight, p.z));
+  }
+
+  /** Forward speed in m/s (negative when reversing). */
+  get speed() {
+    return this.body.velocity.dot(this.body.forward);
+  }
+
+  /** Rests the vehicle on the ground at (x, z) facing `yaw`, settled and asleep. */
+  place(world: PhysicsWorld, x: number, z: number, yaw: number) {
+    const b = this.body;
+    // Fit the body to the ground under its wheels.
+    let orientation = Quat.fromYawPitchRoll(yaw);
+    let y = world.ground(x, z, 1e4).y;
+    for (let pass = 0; pass < 3; pass++) {
+      const heights = this.wheels.map((w) => {
+        const p = orientation.rotate(new V3(w.rest.x, 0, w.rest.z));
+        return { p, y: world.ground(x + p.x, z + p.z, 1e4).y };
+      });
+      // Least-squares plane through the wheel contact heights.
+      let sx = 0,
+        sz = 0,
+        sy = 0,
+        sxx = 0,
+        szz = 0,
+        sxz = 0,
+        sxy = 0,
+        szy = 0;
+      for (const { p, y: h } of heights) {
+        sx += p.x;
+        sz += p.z;
+        sy += h;
+        sxx += p.x * p.x;
+        szz += p.z * p.z;
+        sxz += p.x * p.z;
+        sxy += p.x * h;
+        szy += p.z * h;
+      }
+      const n = heights.length;
+      const mx = sx / n,
+        mz = sz / n,
+        my = sy / n;
+      const cxx = sxx / n - mx * mx,
+        czz = szz / n - mz * mz,
+        cxz = sxz / n - mx * mz;
+      const cxy = sxy / n - mx * my,
+        czy = szy / n - mz * my;
+      const det = cxx * czz - cxz * cxz || 1;
+      const gx = (cxy * czz - czy * cxz) / det,
+        gz = (czy * cxx - cxy * cxz) / det;
+      y = my - gx * mx - gz * mz;
+      orientation = Quat.fromUpAndYaw(new V3(-gx, 1, -gz), yaw);
+    }
+    b.orientation = orientation;
+    b.position = new V3(x, y, z).add(orientation.rotate(new V3(0, this.cgHeight, 0)));
+    b.velocity = new V3();
+    b.angular = new V3();
+    for (const w of this.wheels) {
+      w.compression = 0;
+      w.contact = true;
+      w.load = w.stiffness * w.preload;
+      w.center = b.toWorld(w.rest);
+    }
+    b.sleeping = true;
+    this.stillTime = 0;
+  }
+
+  step(dt: number, world: PhysicsWorld) {
+    this.impact = 0;
+    this.hullContact = false;
+    if (this.body.sleeping) return;
+    this.wheels.forEach((w, i) => {
+      const input = this.wheelInput(w, i);
+      w.update(this.body, world, dt, input.drive, input.brake, input.locked, input.grip, rollingDrag[w.surface]);
+    });
+    this.groundHull(world);
+    this.applyForces(dt, world);
+    this.body.integrate(dt);
+    this.collideBuildings(world);
+    // Fall asleep when left alone and still, so parked vehicles never creep.
+    const still = this.body.velocity.length() < 0.06 && this.body.angular.length() < 0.06;
+    this.stillTime = !this.driven && still ? this.stillTime + dt : 0;
+    if (this.stillTime > 1 && this.wheels.some((w) => w.contact)) {
+      this.body.sleeping = true;
+      this.body.velocity = new V3();
+      this.body.angular = new V3();
+    }
+  }
+
+  /** Stiff, damped, frictional contacts for hull points that dip below the ground. */
+  private groundHull(world: PhysicsWorld) {
+    const b = this.body;
+    const k = b.mass * gravity * 25;
+    const c = 2 * Math.sqrt(k * b.mass) * 0.35;
+    for (const p of this.hull) {
+      const w = this.toWorld(p);
+      const hit = world.ground(w.x, w.z, w.y + 0.5);
+      const depth = (hit.y - w.y) * hit.normal.y;
+      if (depth <= 0) continue;
+      this.hullContact = true;
+      const v = b.pointVelocity(w);
+      const vn = v.dot(hit.normal);
+      this.impact = Math.max(this.impact, -vn);
+      const fn = Math.max(0, k * depth - c * vn);
+      const vt = v.reject(hit.normal);
+      const st = vt.length();
+      const friction = st > 1e-6 ? vt.scale((-0.6 * fn * Math.min(1, st / 0.4)) / st) : new V3();
+      b.applyForce(hit.normal.scale(fn).add(friction), w);
+    }
+  }
+
+  /** World-space footprint circles for collisions. */
+  footprint() {
+    const b = this.body;
+    const y0 = b.position.y - this.cgHeight + this.bottom,
+      y1 = b.position.y - this.cgHeight + this.top;
+    return this.circles.map((c) => {
+      const p = b.toWorld(new V3(c.x, 0, c.z));
+      return { x: p.x, z: p.z, radius: c.radius, y0, y1 };
+    });
+  }
+
+  private collideBuildings(world: PhysicsWorld) {
+    const b = this.body;
+    for (const c of this.footprint()) {
+      const contact = world.solid(c.x, c.z, c.radius, c.y0, c.y1);
+      if (!contact) continue;
+      const n = new V3(contact.nx, 0, contact.nz);
+      b.position = b.position.addScaled(n, contact.depth);
+      const at = new V3(c.x - n.x * c.radius, b.position.y, c.z - n.z * c.radius);
+      const vn = b.pointVelocity(at).dot(n);
+      if (vn >= 0) continue;
+      this.impact = Math.max(this.impact, -vn);
+      Vehicle.impulse(b, null, at, n, vn, 0.2, 0.3);
+    }
+  }
+
+  /** Resolves an impact along `n` (pointing toward `a`) at `at`; `b` null is immovable. */
+  static impulse(a: RigidBody, b: RigidBody | null, at: V3, n: V3, vn: number, restitution: number, friction: number) {
+    const inverse = a.inverseMassAt(at, n) + (b ? b.inverseMassAt(at, n) : 0);
+    const j = (-(1 + restitution) * vn) / inverse;
+    a.applyImpulse(n.scale(j), at);
+    b?.applyImpulse(n.scale(-j), at);
+    // Coulomb friction along the sliding direction.
+    const rel = a.pointVelocity(at).sub(b ? b.pointVelocity(at) : new V3());
+    const tangent = rel.reject(n);
+    const slide = tangent.length();
+    if (slide < 1e-4) return;
+    const t = tangent.scale(1 / slide);
+    const inverseT = a.inverseMassAt(at, t) + (b ? b.inverseMassAt(at, t) : 0);
+    const jt = Math.min(slide / inverseT, friction * j);
+    a.applyImpulse(t.scale(-jt), at);
+    b?.applyImpulse(t.scale(jt), at);
+  }
+
+  /**
+   * Collides two vehicles' footprints. Pass `kinematic` for vehicles the physics does not
+   * move (NPC traffic): they act as immovable obstacles with the given velocity.
+   */
+  static collide(a: Vehicle, other: Vehicle | KinematicBox): number {
+    let strongest = 0;
+    const others = other instanceof Vehicle ? other.footprint() : other.circles;
+    for (const ca of a.footprint()) {
+      for (const cb of others) {
+        if (ca.y1 < cb.y0 || cb.y1 < ca.y0) continue;
+        const dx = ca.x - cb.x,
+          dz = ca.z - cb.z;
+        const d = Math.hypot(dx, dz);
+        const overlap = ca.radius + cb.radius - d;
+        if (overlap <= 0 || d < 1e-6) continue;
+        const n = new V3(dx / d, 0, dz / d);
+        const at = new V3(cb.x + n.x * cb.radius, (Math.max(ca.y0, cb.y0) + Math.min(ca.y1, cb.y1)) / 2, cb.z + n.z * cb.radius);
+        const bodyB = other instanceof Vehicle ? other.body : null;
+        if (bodyB) {
+          a.body.wake();
+          bodyB.wake();
+          const total = a.body.mass + bodyB.mass;
+          a.body.position = a.body.position.addScaled(n, (overlap * bodyB.mass) / total);
+          bodyB.position = bodyB.position.addScaled(n, (-overlap * a.body.mass) / total);
+        } else a.body.position = a.body.position.addScaled(n, overlap);
+        const vb = bodyB ? bodyB.pointVelocity(at) : (other as KinematicBox).velocity;
+        const vn = a.body.pointVelocity(at).sub(vb).dot(n);
+        if (vn >= 0) continue;
+        strongest = Math.max(strongest, -vn);
+        Vehicle.impulse(a.body, bodyB, at, n, vn, 0.25, 0.3);
+      }
+    }
+    return strongest;
+  }
+}
+
+/** An obstacle the physics does not move, such as an NPC car. */
+export interface KinematicBox {
+  circles: { x: number; z: number; radius: number; y0: number; y1: number }[];
+  velocity: V3;
+}

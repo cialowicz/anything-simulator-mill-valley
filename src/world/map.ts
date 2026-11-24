@@ -1,0 +1,529 @@
+// Runtime Mill Valley: terrain, road graph, bridge decks, buildings and land cover, parsed
+// from the files that scripts/build-map.mjs writes. Implements the physics world queries.
+import { V3 } from '../physics/math';
+import type { Contact, GroundHit, PhysicsWorld, Surface } from '../physics/world';
+
+export interface Place {
+  x: number;
+  z: number;
+  yaw: number;
+  street?: string;
+}
+
+export interface MapJson {
+  version: number;
+  terrain: { minX: number; minZ: number; cols: number; rows: number; cell: number };
+  kinds: string[];
+  buildingTypes: string[];
+  /** Flat [x, z] pairs in decimeters. */
+  nodes: number[];
+  edges: { a: number; b: number; k: number; w: number; p: number[]; o?: 1; n?: string; d?: number[]; u?: 1 }[];
+  buildings: { t: number; h: number; p: number[] }[];
+  pools: number[][];
+  streams: number[][];
+  race: number[];
+  places: {
+    start: Place;
+    maluch: Place;
+    parking: Place[];
+    trailhead: Place;
+    aircraft: Place[];
+    airfield: Place;
+  };
+  airfield: { centerline: number[]; width: number; elevation: number; apron: number[]; taxiways: number[][] };
+}
+
+export interface Point {
+  x: number;
+  z: number;
+}
+
+export const enum Kind {
+  Motorway = 0,
+  Primary,
+  Secondary,
+  Tertiary,
+  Residential,
+  Service,
+  Track,
+  Path,
+  Footway,
+  Link,
+  Runway,
+}
+
+export interface Edge {
+  index: number;
+  a: number;
+  b: number;
+  kind: Kind;
+  width: number;
+  points: Point[];
+  /** Cumulative distance at each point. */
+  lengths: number[];
+  length: number;
+  oneway: boolean;
+  name: string;
+  unpaved: boolean;
+  /** Deck heights per point for bridges. */
+  deck?: number[];
+}
+
+export interface Building {
+  ring: Point[];
+  type: string;
+  height: number;
+  /** Lowest ground under the footprint. */
+  base: number;
+  /** Roof line (eaves). */
+  top: number;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export const Cover = {
+  wild: 0,
+  wood: 1,
+  scrub: 2,
+  grass: 3,
+  wetland: 4,
+  sand: 5,
+  developed: 6,
+  water: 7,
+  rock: 8,
+  park: 9,
+} as const;
+export const ROAD_BIT = 16;
+export const BUILDING_BIT = 32;
+
+export class Terrain {
+  constructor(
+    readonly minX: number,
+    readonly minZ: number,
+    readonly cols: number,
+    readonly rows: number,
+    readonly cell: number,
+    /** Heights in meters, row-major from north-west. */
+    readonly heights: Float32Array,
+    readonly cover: Uint8Array,
+  ) {}
+  get maxX() {
+    return this.minX + (this.cols - 1) * this.cell;
+  }
+  get maxZ() {
+    return this.minZ + (this.rows - 1) * this.cell;
+  }
+  /** Height on the two triangles of the cell, split from north-west to south-east. */
+  heightAt(x: number, z: number) {
+    const gx = Math.min(Math.max((x - this.minX) / this.cell, 0), this.cols - 1);
+    const gz = Math.min(Math.max((z - this.minZ) / this.cell, 0), this.rows - 1);
+    const c = Math.min(Math.floor(gx), this.cols - 2),
+      r = Math.min(Math.floor(gz), this.rows - 2);
+    const fx = gx - c,
+      fz = gz - r;
+    const h = this.heights,
+      i = r * this.cols + c;
+    const h00 = h[i],
+      h10 = h[i + 1],
+      h01 = h[i + this.cols],
+      h11 = h[i + this.cols + 1];
+    return fx >= fz
+      ? h00 + (h10 - h00) * fx + (h11 - h10) * fz
+      : h00 + (h11 - h01) * fx + (h01 - h00) * fz;
+  }
+  /** Face normal of the triangle under (x, z). */
+  normalAt(x: number, z: number) {
+    const gx = Math.min(Math.max((x - this.minX) / this.cell, 0), this.cols - 1);
+    const gz = Math.min(Math.max((z - this.minZ) / this.cell, 0), this.rows - 1);
+    const c = Math.min(Math.floor(gx), this.cols - 2),
+      r = Math.min(Math.floor(gz), this.rows - 2);
+    const h = this.heights,
+      i = r * this.cols + c,
+      s = this.cell;
+    const h00 = h[i],
+      h10 = h[i + 1],
+      h01 = h[i + this.cols],
+      h11 = h[i + this.cols + 1];
+    const [dx, dz] = gx - c >= gz - r ? [h10 - h00, h11 - h10] : [h11 - h01, h01 - h00];
+    return new V3(-dx / s, 1, -dz / s).normalize();
+  }
+  /** Land cover byte at the nearest grid point. */
+  coverAt(x: number, z: number) {
+    const c = Math.round(Math.min(Math.max((x - this.minX) / this.cell, 0), this.cols - 1));
+    const r = Math.round(Math.min(Math.max((z - this.minZ) / this.cell, 0), this.rows - 1));
+    return this.cover[r * this.cols + c];
+  }
+}
+
+/** Buckets items by the grid cells their bounding boxes overlap. */
+class Grid<T> {
+  private cells = new Map<number, T[]>();
+  constructor(readonly size: number) {}
+  private key(cx: number, cz: number) {
+    return (cx + 32768) * 65536 + (cz + 32768);
+  }
+  add(item: T, minX: number, minZ: number, maxX: number, maxZ: number) {
+    for (let cx = Math.floor(minX / this.size); cx <= Math.floor(maxX / this.size); cx++)
+      for (let cz = Math.floor(minZ / this.size); cz <= Math.floor(maxZ / this.size); cz++) {
+        const k = this.key(cx, cz);
+        let list = this.cells.get(k);
+        if (!list) this.cells.set(k, (list = []));
+        list.push(item);
+      }
+  }
+  at(x: number, z: number): readonly T[] {
+    return this.cells.get(this.key(Math.floor(x / this.size), Math.floor(z / this.size))) ?? [];
+  }
+  /** Items in all cells overlapping the box; may contain duplicates. */
+  *near(minX: number, minZ: number, maxX: number, maxZ: number) {
+    for (let cx = Math.floor(minX / this.size); cx <= Math.floor(maxX / this.size); cx++)
+      for (let cz = Math.floor(minZ / this.size); cz <= Math.floor(maxZ / this.size); cz++) {
+        const list = this.cells.get(this.key(cx, cz));
+        if (list) yield* list;
+      }
+  }
+}
+
+interface Segment {
+  edge: Edge;
+  i: number;
+}
+
+export interface Obstacle {
+  x: number;
+  z: number;
+  radius: number;
+  height: number;
+}
+
+/** Builds a graph edge with its cumulative lengths. */
+export function buildEdge(
+  index: number,
+  a: number,
+  b: number,
+  points: Point[],
+  kind: Kind,
+  width: number,
+  options: { oneway?: boolean; name?: string; unpaved?: boolean; deck?: number[] } = {},
+): Edge {
+  const lengths = [0];
+  for (let i = 1; i < points.length; i++)
+    lengths.push(lengths[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z));
+  return {
+    index,
+    a,
+    b,
+    kind,
+    width,
+    points,
+    lengths,
+    length: lengths[lengths.length - 1],
+    oneway: options.oneway ?? false,
+    name: options.name ?? '',
+    unpaved: Boolean(options.unpaved) || kind === Kind.Track || kind === Kind.Path,
+    deck: options.deck,
+  };
+}
+
+const decode = (flat: number[]) => {
+  const out: Point[] = [];
+  for (let i = 0; i < flat.length; i += 2) out.push({ x: flat[i] / 10, z: flat[i + 1] / 10 });
+  return out;
+};
+
+/** Closest point on segment ab to p, with its parameter t and distance. */
+export function closestOnSegment(px: number, pz: number, a: Point, b: Point) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z;
+  const t = Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / (dx * dx + dz * dz || 1)));
+  const x = a.x + dx * t,
+    z = a.z + dz * t;
+  return { t, x, z, distance: Math.hypot(px - x, pz - z) };
+}
+
+export function pointInRing(ring: Point[], x: number, z: number) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i],
+      b = ring[j];
+    if (a.z > z !== b.z > z && x < a.x + ((z - a.z) / (b.z - a.z)) * (b.x - a.x)) inside = !inside;
+  }
+  return inside;
+}
+
+export class MillValley implements PhysicsWorld {
+  readonly waterLevel = 0;
+  readonly nodes: Point[];
+  readonly edges: Edge[];
+  readonly buildings: Building[];
+  readonly pools: Point[][];
+  readonly streams: Point[][];
+  readonly race: Point[];
+  readonly places: MapJson['places'];
+  readonly airfield: {
+    centerline: [Point, Point];
+    width: number;
+    elevation: number;
+    apron: Point[];
+    taxiways: Point[][];
+  };
+  /** Stretches of the race course that are mud: [start, end] distances along it. */
+  mud: [number, number][] = [];
+  /** Extra obstacles such as tree trunks, provided by the scenery. */
+  obstacles: (x: number, z: number, radius: number) => Obstacle[] = () => [];
+  private roads = new Grid<Segment>(40);
+  private decks = new Grid<Segment>(40);
+  private blocks = new Grid<Building>(40);
+  private raceGrid = new Grid<number>(40);
+  readonly raceLengths: number[] = [];
+
+  constructor(
+    readonly terrain: Terrain,
+    json: MapJson,
+  ) {
+    this.nodes = decode(json.nodes);
+    this.edges = json.edges.map((e, index) =>
+      buildEdge(index, e.a, e.b, [this.nodes[e.a], ...decode(e.p), this.nodes[e.b]], e.k as Kind, e.w / 10, {
+        oneway: Boolean(e.o),
+        name: e.n,
+        unpaved: Boolean(e.u),
+        deck: e.d?.map((v) => v / 10),
+      }),
+    );
+    for (const edge of this.edges) {
+      for (let i = 1; i < edge.points.length; i++) {
+        const a = edge.points[i - 1],
+          b = edge.points[i],
+          r = edge.width / 2 + 1;
+        const grid = edge.deck ? this.decks : this.roads;
+        grid.add({ edge, i }, Math.min(a.x, b.x) - r, Math.min(a.z, b.z) - r, Math.max(a.x, b.x) + r, Math.max(a.z, b.z) + r);
+      }
+    }
+    this.buildings = json.buildings.map((b) => {
+      const ring = decode(b.p);
+      let base = Infinity,
+        high = -Infinity;
+      for (const p of ring) {
+        const h = terrain.heightAt(p.x, p.z);
+        base = Math.min(base, h);
+        high = Math.max(high, h);
+      }
+      const xs = ring.map((p) => p.x),
+        zs = ring.map((p) => p.z);
+      const building: Building = {
+        ring,
+        type: json.buildingTypes[b.t] ?? 'house',
+        height: b.h / 10,
+        base: Math.max(base, json.buildingTypes[b.t] === 'houseboat' ? -0.3 : -Infinity) - 0.3,
+        top: Math.max(high, json.buildingTypes[b.t] === 'houseboat' ? 0.2 : -Infinity) + b.h / 10,
+        minX: Math.min(...xs),
+        maxX: Math.max(...xs),
+        minZ: Math.min(...zs),
+        maxZ: Math.max(...zs),
+      };
+      this.blocks.add(building, building.minX, building.minZ, building.maxX, building.maxZ);
+      return building;
+    });
+    this.pools = json.pools.map(decode);
+    this.streams = json.streams.map(decode);
+    this.race = decode(json.race);
+    this.raceLengths.push(0);
+    for (let i = 1; i < this.race.length; i++) {
+      const a = this.race[i - 1],
+        b = this.race[i];
+      this.raceLengths.push(this.raceLengths[i - 1] + Math.hypot(b.x - a.x, b.z - a.z));
+      this.raceGrid.add(i, Math.min(a.x, b.x) - 8, Math.min(a.z, b.z) - 8, Math.max(a.x, b.x) + 8, Math.max(a.z, b.z) + 8);
+    }
+    this.places = json.places;
+    const line = decode(json.airfield.centerline);
+    this.airfield = {
+      centerline: [line[0], line[1]],
+      width: json.airfield.width / 10,
+      elevation: json.airfield.elevation / 10,
+      apron: decode(json.airfield.apron),
+      taxiways: json.airfield.taxiways.map(decode),
+    };
+  }
+
+  /** The road segment under (x, z), if any. Higher road classes win. */
+  roadAt(x: number, z: number): Edge | undefined {
+    let best: Edge | undefined;
+    for (const { edge, i } of this.roads.at(x, z)) {
+      const hit = closestOnSegment(x, z, edge.points[i - 1], edge.points[i]);
+      if (hit.distance <= edge.width / 2 && (!best || edge.kind < best.kind)) best = edge;
+    }
+    return best;
+  }
+
+  /** Distance along the race course if (x, z) is on it, within `margin` of the centerline. */
+  raceDistance(x: number, z: number, margin = 6): number | undefined {
+    let best: number | undefined,
+      bestD = margin;
+    for (const i of this.raceGrid.at(x, z)) {
+      const hit = closestOnSegment(x, z, this.race[i - 1], this.race[i]);
+      if (hit.distance <= bestD) {
+        bestD = hit.distance;
+        best = this.raceLengths[i - 1] + hit.t * (this.raceLengths[i] - this.raceLengths[i - 1]);
+      }
+    }
+    return best;
+  }
+
+  surfaceAt(x: number, z: number, y: number): Surface {
+    if (y < this.waterLevel - 0.05) return 'water';
+    if (this.mud.length) {
+      const d = this.raceDistance(x, z);
+      if (d !== undefined && this.mud.some(([a, b]) => d >= a && d <= b)) return 'mud';
+    }
+    const road = this.roadAt(x, z);
+    if (road) return road.unpaved ? 'dirt' : 'pavement';
+    switch (this.terrain.coverAt(x, z) & 15) {
+      case Cover.wetland:
+        return 'mud';
+      case Cover.sand:
+        return 'sand';
+      case Cover.rock:
+        return 'dirt';
+      case Cover.water:
+        return 'water';
+      default:
+        return 'grass';
+    }
+  }
+
+  ground(x: number, z: number, fromY: number): GroundHit {
+    let y = this.terrain.heightAt(x, z);
+    let deck: number | undefined;
+    for (const { edge, i } of this.decks.at(x, z)) {
+      const a = edge.points[i - 1],
+        b = edge.points[i];
+      const hit = closestOnSegment(x, z, a, b);
+      if (hit.distance > edge.width / 2 + 0.3) continue;
+      const h = edge.deck![i - 1] + (edge.deck![i] - edge.deck![i - 1]) * hit.t;
+      if (h <= fromY + 0.5 && h > y && (deck === undefined || h > deck)) deck = h;
+    }
+    if (deck !== undefined) return { y: deck, normal: new V3(0, 1, 0), surface: 'pavement' };
+    return { y, normal: this.terrain.normalAt(x, z), surface: this.surfaceAt(x, z, y) };
+  }
+
+  solid(x: number, z: number, radius: number, y0: number, y1: number): Contact | null {
+    let best: Contact | null = null;
+    const seen = new Set<Building>();
+    for (const b of this.blocks.near(x - radius, z - radius, x + radius, z + radius)) {
+      if (seen.has(b)) continue;
+      seen.add(b);
+      if (y0 >= b.top || y1 <= b.base) continue;
+      if (x + radius < b.minX || x - radius > b.maxX || z + radius < b.minZ || z - radius > b.maxZ) continue;
+      const inside = pointInRing(b.ring, x, z);
+      let nearest = Infinity,
+        px = 0,
+        pz = 0;
+      for (let i = 0, j = b.ring.length - 1; i < b.ring.length; j = i++) {
+        const hit = closestOnSegment(x, z, b.ring[j], b.ring[i]);
+        if (hit.distance < nearest) {
+          nearest = hit.distance;
+          px = hit.x;
+          pz = hit.z;
+        }
+      }
+      if (!inside && nearest >= radius) continue;
+      let nx = (x - px) / (nearest || 1),
+        nz = (z - pz) / (nearest || 1);
+      if (inside) {
+        nx = -nx;
+        nz = -nz;
+      }
+      if (nearest < 1e-9) {
+        // Exactly on the wall: push away from the footprint's center.
+        const cx = (b.minX + b.maxX) / 2,
+          cz = (b.minZ + b.maxZ) / 2;
+        const l = Math.hypot(x - cx, z - cz) || 1;
+        nx = (x - cx) / l;
+        nz = (z - cz) / l;
+      }
+      const depth = inside ? nearest + radius : radius - nearest;
+      if (!best || depth > best.depth) best = { nx, nz, depth };
+    }
+    for (const o of this.obstacles(x, z, radius)) {
+      if (y0 >= o.height) continue;
+      const dx = x - o.x,
+        dz = z - o.z;
+      const d = Math.hypot(dx, dz);
+      const depth = radius + o.radius - d;
+      if (depth > 0 && (!best || depth > best.depth))
+        best = d > 1e-6 ? { nx: dx / d, nz: dz / d, depth } : { nx: 1, nz: 0, depth };
+    }
+    return best;
+  }
+
+  /** True when (x, z) is inside a building footprint or within `margin` of one. */
+  buildingNear(x: number, z: number, margin: number) {
+    for (const b of this.blocks.near(x - margin, z - margin, x + margin, z + margin)) {
+      if (x + margin < b.minX || x - margin > b.maxX || z + margin < b.minZ || z - margin > b.maxZ) continue;
+      if (pointInRing(b.ring, x, z)) return true;
+      for (let i = 0, j = b.ring.length - 1; i < b.ring.length; j = i++)
+        if (closestOnSegment(x, z, b.ring[j], b.ring[i]).distance < margin) return true;
+    }
+    return false;
+  }
+
+  /** Point and heading at a distance along an edge, measured from its `a` end. */
+  along(edge: Edge, distance: number) {
+    const d = Math.max(0, Math.min(edge.length, distance));
+    let i = 1;
+    while (i < edge.lengths.length - 1 && edge.lengths[i] < d) i++;
+    const a = edge.points[i - 1],
+      b = edge.points[i];
+    const span = edge.lengths[i] - edge.lengths[i - 1] || 1;
+    const t = (d - edge.lengths[i - 1]) / span;
+    return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, dx: (b.x - a.x) / span, dz: (b.z - a.z) / span };
+  }
+
+  /** Point and direction at a distance along the race course. */
+  raceAt(distance: number) {
+    const L = this.raceLengths;
+    let i = 1;
+    while (i < L.length - 1 && L[i] < distance) i++;
+    const a = this.race[i - 1],
+      b = this.race[i];
+    const span = L[i] - L[i - 1] || 1;
+    const t = Math.max(0, Math.min(1, (distance - L[i - 1]) / span));
+    return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, dx: (b.x - a.x) / span, dz: (b.z - a.z) / span };
+  }
+
+  get raceLength() {
+    return this.raceLengths[this.raceLengths.length - 1];
+  }
+
+  /** True on the runway surface. */
+  onRunway(x: number, z: number) {
+    const [a, b] = this.airfield.centerline;
+    const hit = closestOnSegment(x, z, a, b);
+    return hit.distance <= this.airfield.width / 2 && hit.t > 0 && hit.t < 1;
+  }
+}
+
+export function parseMap(json: MapJson, binary: ArrayBuffer) {
+  const { cols, rows, minX, minZ, cell } = json.terrain;
+  const raw = new Int16Array(binary, 0, cols * rows);
+  const heights = new Float32Array(cols * rows);
+  for (let i = 0; i < raw.length; i++) heights[i] = raw[i] / 10;
+  const cover = new Uint8Array(binary, cols * rows * 2, cols * rows).slice();
+  return new MillValley(new Terrain(minX, minZ, cols, rows, cell, heights, cover), json);
+}
+
+export async function loadMap(base: string) {
+  const [json, binary] = await Promise.all([
+    fetch(base + 'data/mill-valley.json').then((r) => {
+      if (!r.ok) throw new Error('Map data: ' + r.status);
+      return r.json() as Promise<MapJson>;
+    }),
+    fetch(base + 'data/mill-valley.bin').then((r) => {
+      if (!r.ok) throw new Error('Map terrain: ' + r.status);
+      return r.arrayBuffer();
+    }),
+  ]);
+  return parseMap(json, binary);
+}

@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest';
+import { MeshData, gradient, insetPolygon, mix, orientToward, shade, turn, type Vec3 } from '../../src/world/lowpoly';
+
+// Every triangle's stored normal must match its winding and point away from the center.
+function expectOutward(mesh: MeshData, center: Vec3) {
+  const p = mesh.positions,
+    n = mesh.normals;
+  expect(mesh.vertexCount % 3).toBe(0);
+  for (let i = 0; i < p.length; i += 9) {
+    const a: Vec3 = [p[i], p[i + 1], p[i + 2]];
+    const b: Vec3 = [p[i + 3], p[i + 4], p[i + 5]];
+    const c: Vec3 = [p[i + 6], p[i + 7], p[i + 8]];
+    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const wind = [
+      ab[1] * ac[2] - ab[2] * ac[1],
+      ab[2] * ac[0] - ab[0] * ac[2],
+      ab[0] * ac[1] - ab[1] * ac[0],
+    ];
+    const normal = [n[i], n[i + 1], n[i + 2]];
+    expect(wind[0] * normal[0] + wind[1] * normal[1] + wind[2] * normal[2]).toBeGreaterThan(0);
+    const mid = [0, 1, 2].map((k) => (a[k] + b[k] + c[k]) / 3 - center[k]);
+    expect(mid[0] * normal[0] + mid[1] * normal[1] + mid[2] * normal[2]).toBeGreaterThan(0);
+  }
+}
+
+describe('low-poly mesh builder', () => {
+  it('builds boxes, tapered boxes, cylinders, cones and blobs that face outward', () => {
+    expectOutward(new MeshData().box(1, 2, 3, 2, 1, 4, 0x808080), [1, 2, 3]);
+    expectOutward(new MeshData().box(0, 0, 0, 2, 2, 2, 0x808080, [0.5, 0.7]), [0, 0, 0]);
+    expectOutward(new MeshData().cylinder([0, 0, 0], [0, 2, 0], 1, 1, 8, 0x808080), [0, 1, 0]);
+    expectOutward(new MeshData().cylinder([0, 0, 0], [2, 0, 0], 0.5, 0.5, 6, 0x808080), [1, 0, 0]);
+    expectOutward(new MeshData().cylinder([0, 0, 0], [0, 0, -3], 1, 0.2, 7, 0x808080), [0, 0, -1.2]);
+    expectOutward(new MeshData().blob(0, 1, 0, 1, 0.7, 1.2, 0x808080, 7), [0, 1, 0]);
+  });
+
+  it('lofts rings into a closed tube and mirrors without flipping faces', () => {
+    const ring = (z: number, r: number): Vec3[] => [
+      [-r, 0, z],
+      [0, r, z],
+      [r, 0, z],
+      [0, -r, z],
+    ];
+    expectOutward(new MeshData().loft([ring(0, 1), ring(1, 1.2), ring(2, 0.8)], 0x808080), [0, 0, 1]);
+    const half = new MeshData().box(1.5, 0, 0, 1, 1, 1, 0x808080);
+    half.mirrorX();
+    expect(half.triangleCount).toBe(24);
+    // The mirrored copy is appended after the original twelve triangles.
+    const mirrored = new MeshData();
+    mirrored.positions.push(...half.positions.slice(36 * 3));
+    mirrored.normals.push(...half.normals.slice(36 * 3));
+    expectOutward(mirrored, [-1.5, 0, 0]);
+  });
+
+  it('shades every plain color into a gentle bottom-to-top gradient', () => {
+    const g = gradient(0x808080);
+    expect(g.bottom).toBeLessThan(0x808080);
+    expect(g.top).toBeGreaterThan(0x808080);
+    expect(shade(0xffffff, 0.5)).toBe(0xffffff);
+    expect(mix(0x000000, 0xffffff, 0.5)).toBe(0x808080);
+    const mesh = new MeshData().box(0, 0.5, 0, 1, 1, 1, { bottom: 0x000000, top: 0xffffff });
+    const ys = [],
+      reds = [];
+    for (let i = 0; i < mesh.vertexCount; i++) {
+      ys.push(mesh.positions[i * 3 + 1]);
+      reds.push(mesh.colors[i * 4]);
+    }
+    for (let i = 0; i < ys.length; i++) expect(reds[i]).toBe(ys[i] > 0.5 ? 255 : 0);
+  });
+});
+
+describe('low-poly helpers for the model library', () => {
+  const ring = (z: number, r: number): Vec3[] => [
+    [-r, 0, z],
+    [0, r, z],
+    [r, 0, z],
+    [0, -r, z],
+  ];
+
+  it('tubes face outward whichever way their rings are wound', () => {
+    expectOutward(new MeshData().tube([ring(0, 1), ring(1, 1.2), ring(2, 0.8)], 0x808080), [0, 0, 1]);
+    const reversed = [ring(0, 1), ring(1, 1.2), ring(2, 0.8)].map((r) => r.slice().reverse());
+    expectOutward(new MeshData().tube(reversed, 0x808080), [0, 0, 1]);
+    // Same triangle count as a capped loft of convex rings.
+    expect(new MeshData().tube(reversed, 0x808080).triangleCount).toBe(
+      new MeshData().loft([ring(0, 1), ring(1, 1.2), ring(2, 0.8)], 0x808080).triangleCount,
+    );
+    expect(new MeshData().tube([ring(0, 1), ring(1, 1)], 0x808080, { caps: false }).triangleCount).toBe(8);
+  });
+
+  it('paints tube faces per segment and side, and caps concave rings with a fan', () => {
+    const colors: number[] = [];
+    const mesh = new MeshData().tube([ring(0, 1), ring(1, 1)], (segment, side) => {
+      const c = segment === 0 && side === 1 ? 0xff0000 : 0x0000ff;
+      colors.push(c);
+      return { bottom: c, top: c };
+    });
+    expect(mesh.colors.filter((_, i) => i % 4 === 0 && mesh.colors[i] === 255).length).toBe(6);
+    // A notched ring (concave) still produces outward faces.
+    const notched = (z: number): Vec3[] => [
+      [-1, -1, z],
+      [-1, 1, z],
+      [0, 0.4, z],
+      [1, 1, z],
+      [1, -1, z],
+    ];
+    expectOutward(new MeshData().tube([notched(0), notched(2)], 0x808080), [0, 0, 1]);
+  });
+
+  it('builds cones and icosahedral lumps that face outward', () => {
+    const cone = new MeshData().cone([0, 0, 0], [0, 3, 0], 1, 7, 0x808080);
+    expect(cone.triangleCount).toBe(7 + 5);
+    expectOutward(cone, [0, 0.75, 0]);
+    expectOutward(new MeshData().cone([0, 1, 0], [2, 1, 0], 0.5, 5, 0x808080, false), [0.5, 1, 0]);
+    const lump = new MeshData().lump(1, 2, 3, 1, 0.6, 1.4, 0x808080);
+    expect(lump.triangleCount).toBe(20);
+    expectOutward(lump, [1, 2, 3]);
+  });
+
+  it('insets convex polygons by an even margin and lifts them off the surface', () => {
+    const square: Vec3[] = [
+      [0, 0, 0],
+      [2, 0, 0],
+      [2, 1, 0],
+      [0, 1, 0],
+    ];
+    const inner = insetPolygon(square, 0.1, 0.01);
+    expect(inner).toHaveLength(4);
+    const expected = [
+      [0.1, 0.1, 0.01],
+      [1.9, 0.1, 0.01],
+      [1.9, 0.9, 0.01],
+      [0.1, 0.9, 0.01],
+    ];
+    inner.forEach((p, i) => p.forEach((v, k) => expect(v).toBeCloseTo(expected[i][k], 9)));
+    // Too large a margin collapses toward the centroid instead of turning inside out.
+    const collapsed = insetPolygon(square, 5);
+    for (const p of collapsed) {
+      expect(p[0]).toBeGreaterThanOrEqual(0);
+      expect(p[0]).toBeLessThanOrEqual(2);
+      expect(p[1]).toBeGreaterThanOrEqual(0);
+      expect(p[1]).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('placement helpers', () => {
+  it('orients polygons toward a point and turns parts about an axis', () => {
+    const square: Vec3[] = [
+      [0, 0, 0],
+      [1, 0, 0],
+      [1, 1, 0],
+      [0, 1, 0],
+    ];
+    const front = new MeshData().polygon(orientToward(square, [0.5, 0.5, -5]), 0x808080);
+    expect(front.normals[2]).toBeCloseTo(-1, 9);
+    const back = new MeshData().polygon(orientToward(square, [0.5, 0.5, 5]), 0x808080);
+    expect(back.normals[2]).toBeCloseTo(1, 9);
+
+    const [point, normal] = turn('y', Math.PI / 2, [10, 0, 0]);
+    point([1, 0, 0]).forEach((v, k) => expect(v).toBeCloseTo([10, 0, -1][k], 9));
+    normal([0, 0, 1]).forEach((v, k) => expect(v).toBeCloseTo([1, 0, 0][k], 9));
+    turn('x', Math.PI / 2)[0]([0, 1, 0]).forEach((v, k) => expect(v).toBeCloseTo([0, 0, 1][k], 9));
+    turn('z', Math.PI / 2)[0]([1, 0, 0]).forEach((v, k) => expect(v).toBeCloseTo([0, 1, 0][k], 9));
+    // Turned boxes still face outward.
+    const box = new MeshData().append(new MeshData().box(0, 0, 0, 1, 2, 3, 0x808080), ...turn('x', 0.7, [1, 2, 3]));
+    expectOutward(box, [1, 2, 3]);
+  });
+});

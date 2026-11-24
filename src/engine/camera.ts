@@ -1,0 +1,121 @@
+import { type Entity, Vec3 } from 'playcanvas';
+import type { Simulation } from '../gameplay/simulation';
+import type { MillValley } from '../world/map';
+import { V3 } from '../physics/math';
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const angleLerp = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+
+export class CameraRig {
+  private chaseYaw = 0;
+  private smoothed: Vec3 | null = null;
+  private lastMode = '';
+
+  constructor(
+    readonly camera: Entity,
+    private readonly world: MillValley,
+  ) {}
+
+  /** Pulls a desired camera point toward the focus until it clears buildings and the ground. */
+  private clear(focus: Vec3, desired: Vec3) {
+    const steps = 16;
+    let last = focus.clone();
+    for (let i = 1; i <= steps; i++) {
+      const p = new Vec3().lerp(focus, desired, i / steps);
+      const ground = this.world.ground(p.x, p.z, p.y).y;
+      if (p.y < ground + 0.35 || this.world.solid(p.x, p.z, 0.3, p.y - 0.2, p.y + 0.2)) return last;
+      last = p;
+    }
+    return desired;
+  }
+
+  update(dt: number, sim: Simulation, intro: boolean) {
+    const cam = this.camera;
+    const w = sim.walker;
+    if (intro) {
+      // An establishing shot of the green Maluch at the curb.
+      const maluch = sim.entry('maluch');
+      const b = maluch?.physics.body;
+      const yaw = (b?.yaw ?? w.yaw) + 2.3;
+      const center = b ? b.position : new V3(w.x, w.y, w.z);
+      cam.setPosition(center.x - Math.sin(yaw) * 6.5, center.y + 1.3, center.z - Math.cos(yaw) * 6.5);
+      cam.lookAt(new Vec3(center.x, center.y + 0.2, center.z));
+      this.smoothed = null;
+      return;
+    }
+    if (sim.mode !== this.lastMode) {
+      this.smoothed = null;
+      this.lastMode = sim.mode;
+      const c = sim.current;
+      this.chaseYaw = c ? c.physics.body.yaw : w.yaw;
+    }
+    const c = sim.current;
+    const pitch = sim.lookPitch;
+    if (!c) {
+      const eye = new Vec3(w.x, w.y + 1.55, w.z);
+      if (sim.firstPerson) {
+        cam.setPosition(eye);
+        cam.lookAt(
+          eye.clone().add(new Vec3(-Math.sin(w.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(w.yaw) * Math.cos(pitch))),
+        );
+        return;
+      }
+      const focus = new Vec3(w.x, w.y + 1.45, w.z);
+      const e = 0.25 - pitch * 0.65,
+        range = 4.4;
+      const desired = new Vec3(
+        w.x + Math.sin(w.yaw) * range * Math.cos(e),
+        focus.y + range * Math.sin(e),
+        w.z + Math.cos(w.yaw) * range * Math.cos(e),
+      );
+      cam.setPosition(this.clear(focus, desired));
+      cam.lookAt(focus);
+      return;
+    }
+    const p = c.physics;
+    const b = p.body;
+    const spec = c.spec;
+    if (sim.firstPerson) {
+      const eye = p.toWorld(new V3(...spec.eye));
+      cam.setPosition(eye.x, eye.y, eye.z);
+      let dir: V3;
+      let up = b.up;
+      if (spec.kind === 'plane') {
+        dir = sim.aim;
+        up = b.up.add(new V3(0, 1, 0)).normalize();
+      } else {
+        const local = new V3(-Math.sin(sim.lookYaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(sim.lookYaw) * Math.cos(pitch));
+        dir = b.orientation.rotate(local);
+      }
+      cam.lookAt(new Vec3(eye.x + dir.x, eye.y + dir.y, eye.z + dir.z), new Vec3(up.x, up.y, up.z));
+      return;
+    }
+    const base = b.position.add(b.up.scale(-p.cgHeight));
+    if (spec.kind === 'plane') {
+      const aim = sim.aim;
+      const focus = new Vec3(base.x, base.y + spec.cgHeight, base.z);
+      const range = spec.style === 'a37' ? 17 : 14.5;
+      const desired = new Vec3(focus.x - aim.x * range, focus.y - aim.y * range + range * 0.2, focus.z - aim.z * range);
+      const point = this.clear(focus, desired);
+      this.smoothed = this.smoothed ? this.smoothed.lerp(this.smoothed, point, Math.min(1, dt * 12)) : point;
+      cam.setPosition(this.smoothed);
+      cam.lookAt(new Vec3(focus.x + aim.x * 40, focus.y + aim.y * 40 + 2, focus.z + aim.z * 40));
+      return;
+    }
+    // Chase camera: swing in behind the car's heading, a little lazily.
+    this.chaseYaw = angleLerp(this.chaseYaw, b.yaw, Math.min(1, dt * 3.5));
+    const yaw = this.chaseYaw + sim.lookYaw;
+    const range = (spec.kind === 'car' ? spec.length : 6) + 3.4;
+    const focus = new Vec3(base.x, base.y + spec.height * 0.75 + 0.3, base.z);
+    const e = 0.2 - pitch * 0.65;
+    const desired = new Vec3(
+      focus.x + Math.sin(yaw) * range * Math.cos(e),
+      focus.y + range * Math.sin(e),
+      focus.z + Math.cos(yaw) * range * Math.cos(e),
+    );
+    const point = this.clear(focus, desired);
+    this.smoothed = this.smoothed ? new Vec3(lerp(this.smoothed.x, point.x, 0.6), lerp(this.smoothed.y, point.y, 0.35), lerp(this.smoothed.z, point.z, 0.6)) : point;
+    cam.setPosition(this.smoothed);
+    cam.lookAt(focus);
+  }
+}

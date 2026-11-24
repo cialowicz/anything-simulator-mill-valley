@@ -1,0 +1,252 @@
+// Road, trail and runway ribbons draped on the terrain, with junction patches, painted
+// center lines, bridge decks on piers, creeks and the airfield markings.
+import { MeshData, mix, type Color, type Vec3 } from './lowpoly';
+import { Kind, type Edge, type MillValley, type Point } from './map';
+import { facing } from './building-mesh';
+
+/** Height above the terrain for each kind; bigger roads draw over smaller ones. */
+export const lift: Record<Kind, number> = {
+  [Kind.Motorway]: 0.16,
+  [Kind.Primary]: 0.15,
+  [Kind.Secondary]: 0.145,
+  [Kind.Tertiary]: 0.14,
+  [Kind.Residential]: 0.135,
+  [Kind.Service]: 0.12,
+  [Kind.Track]: 0.11,
+  [Kind.Path]: 0.1,
+  [Kind.Footway]: 0.105,
+  [Kind.Link]: 0.15,
+  [Kind.Runway]: 0.2,
+};
+
+const asphalt: Color = 0x5a5e61;
+const dirt: Color = 0xb59c72;
+const trail: Color = 0xc4ab84;
+const concrete: Color = 0xc2bcae;
+
+export function roadColor(edge: Pick<Edge, 'kind' | 'unpaved'>): Color {
+  if (edge.kind === Kind.Track) return dirt;
+  if (edge.kind === Kind.Path || (edge.unpaved && edge.kind >= Kind.Footway)) return trail;
+  if (edge.unpaved) return dirt;
+  if (edge.kind === Kind.Footway) return concrete;
+  if (edge.kind === Kind.Runway) return 0x4b4f52;
+  if (edge.kind === Kind.Service) return 0x676a6b;
+  return asphalt;
+}
+
+/** Splits a polyline so no piece is longer than `step`. */
+export function densify(points: Point[], step: number) {
+  const out: Point[] = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i];
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / step));
+    for (let k = 1; k <= n; k++) out.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n });
+  }
+  return out;
+}
+
+/** Left/right offsets (unit miters scaled to stay at the half-width) for each point. */
+function sides(points: Point[]) {
+  return points.map((p, i) => {
+    const a = points[Math.max(0, i - 1)],
+      b = points[Math.min(points.length - 1, i + 1)];
+    let dx = b.x - a.x,
+      dz = b.z - a.z;
+    const l = Math.hypot(dx, dz) || 1;
+    dx /= l;
+    dz /= l;
+    // Right of travel is (-dz, dx).
+    return { x: -dz, z: dx, dx, dz };
+  });
+}
+
+/**
+ * A flat ribbon along `points`. `height(x, z, i)` gives the surface for each sample.
+ * Faces point up. `edges` darkens the outer edge for a soft gradient.
+ */
+export function ribbon(
+  mesh: MeshData,
+  points: Point[],
+  width: number,
+  height: (x: number, z: number, i: number) => number,
+  color: Color,
+  offset = 0,
+) {
+  const s = sides(points);
+  const edgeColor = mix(color, 0x000000, 0.12);
+  const centerColor = mix(color, 0xffffff, 0.06);
+  const row = points.map((p, i): [Vec3, Vec3, Vec3] => {
+    const w = width / 2;
+    const l = { x: p.x + s[i].x * (offset - w), z: p.z + s[i].z * (offset - w) };
+    const c = { x: p.x + s[i].x * offset, z: p.z + s[i].z * offset };
+    const r = { x: p.x + s[i].x * (offset + w), z: p.z + s[i].z * (offset + w) };
+    return [
+      [l.x, height(l.x, l.z, i), l.z],
+      [c.x, height(c.x, c.z, i), c.z],
+      [r.x, height(r.x, r.z, i), r.z],
+    ];
+  });
+  for (let i = 1; i < row.length; i++) {
+    const [l0, c0, r0] = row[i - 1],
+      [l1, c1, r1] = row[i];
+    // Travel along +z with right = -x: these quads wind counter-clockwise seen from above.
+    mesh.polygon([l0, c0, c1, l1], [edgeColor, centerColor, centerColor, edgeColor]);
+    mesh.polygon([c0, r0, r1, c1], [centerColor, edgeColor, edgeColor, centerColor]);
+  }
+}
+
+/** Dashed ribbon: `on` meters painted, `off` meters gap. */
+function dashes(mesh: MeshData, points: Point[], width: number, height: (x: number, z: number) => number, color: Color, on: number, off: number, offset = 0) {
+  let run = 0;
+  let current: Point[] = [];
+  const flush = () => {
+    if (current.length > 1) ribbon(mesh, current, width, (x, z) => height(x, z), color, offset);
+    current = [];
+  };
+  for (let i = 0; i < points.length; i++) {
+    if (i) run += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
+    const painted = run % (on + off) < on;
+    if (painted) current.push(points[i]);
+    else flush();
+  }
+  flush();
+}
+
+export function deckHeight(edge: Edge, along: number) {
+  let i = 1;
+  while (i < edge.lengths.length - 1 && edge.lengths[i] < along) i++;
+  const span = edge.lengths[i] - edge.lengths[i - 1] || 1;
+  const t = Math.max(0, Math.min(1, (along - edge.lengths[i - 1]) / span));
+  return edge.deck![i - 1] + (edge.deck![i] - edge.deck![i - 1]) * t;
+}
+
+/** Adds one road edge: ribbon, center lines and (for bridges) deck, rails and piers. */
+export function addRoad(mesh: MeshData, world: MillValley, edge: Edge) {
+  const t = world.terrain;
+  const points = densify(edge.points, edge.deck ? 8 : 5);
+  const raise = lift[edge.kind];
+  let runs: number[] = [];
+  if (edge.deck) {
+    let run = 0;
+    runs = points.map((p, i) => (i ? (run += Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z)) : 0));
+  }
+  const surface = edge.deck
+    ? (_x: number, _z: number, i: number) => deckHeight(edge, runs[i]) + 0.03
+    : (x: number, z: number) => t.heightAt(x, z) + raise;
+  const color = roadColor(edge);
+  ribbon(mesh, points, edge.width, surface, color);
+  const lineHeight = (x: number, z: number, i = 0) => surface(x, z, i) + 0.02;
+  const paved = !edge.unpaved;
+  if (paved && !edge.oneway && edge.kind >= Kind.Primary && edge.kind <= Kind.Tertiary) {
+    ribbon(mesh, points, 0.12, lineHeight, 0xe3b833, -0.13);
+    ribbon(mesh, points, 0.12, lineHeight, 0xe3b833, 0.13);
+  }
+  if (paved && edge.kind === Kind.Motorway) {
+    ribbon(mesh, points, 0.15, lineHeight, 0xe8e6df, edge.width / 2 - 0.5);
+    ribbon(mesh, points, 0.15, lineHeight, 0xe3b833, -edge.width / 2 + 0.5);
+    const lanes = Math.max(1, Math.round((edge.width - 1.5) / 3.6));
+    for (let l = 1; l < lanes; l++) dashes(mesh, points, 0.14, lineHeight, 0xe8e6df, 3, 9, -edge.width / 2 + 0.75 + l * 3.6);
+  }
+  if (edge.kind === Kind.Runway) addRunwayMarks(mesh, points, edge.width, lineHeight);
+  if (edge.deck) addBridge(mesh, world, edge, points, runs);
+}
+
+function addRunwayMarks(mesh: MeshData, points: Point[], width: number, height: (x: number, z: number) => number) {
+  const white = 0xf2f0e8;
+  dashes(mesh, densify(points, 3), 0.9, height, white, 30, 20);
+  ribbon(mesh, points, 0.6, height, white, width / 2 - 1);
+  ribbon(mesh, points, 0.6, height, white, -width / 2 + 1);
+  // Threshold "piano keys" at both ends.
+  const [a, b] = [points[0], points[points.length - 1]];
+  const length = Math.hypot(b.x - a.x, b.z - a.z);
+  const u = { x: (b.x - a.x) / length, z: (b.z - a.z) / length };
+  for (const [start, dir] of [
+    [a, 1],
+    [b, -1],
+  ] as const) {
+    for (let k = -5; k <= 5; k++) {
+      if (k === 0) continue;
+      const off = k * (width / 13);
+      const p0 = { x: start.x + u.x * dir * 8, z: start.z + u.z * dir * 8 };
+      const p1 = { x: start.x + u.x * dir * 38, z: start.z + u.z * dir * 38 };
+      ribbon(mesh, [p0, p1], 1.1, height, white, off * dir);
+    }
+  }
+}
+
+function addBridge(mesh: MeshData, world: MillValley, edge: Edge, points: Point[], runs: number[]) {
+  const rail = 0xb9b4a8,
+    pier = 0x9c978c,
+    under = 0x6f6d68;
+  const s = sides(points);
+  const w = edge.width / 2;
+  for (let i = 1; i < points.length; i++) {
+    const y0 = deckHeight(edge, runs[i - 1]),
+      y1 = deckHeight(edge, runs[i]);
+    for (const side of [-1, 1]) {
+      const a = { x: points[i - 1].x + s[i - 1].x * w * side, z: points[i - 1].z + s[i - 1].z * w * side };
+      const b = { x: points[i].x + s[i].x * w * side, z: points[i].z + s[i].z * w * side };
+      // Low parapet walls on both edges, faces outward.
+      const quad: Vec3[] = [
+        [a.x, y0 - 0.9, a.z],
+        [b.x, y1 - 0.9, b.z],
+        [b.x, y1 + 0.9, b.z],
+        [a.x, y0 + 0.9, a.z],
+      ];
+      facing(mesh, quad, [under, under, rail, rail], [s[i].x * side, 0, s[i].z * side]);
+    }
+    // Underside, facing down.
+    const l0 = { x: points[i - 1].x - s[i - 1].x * w, z: points[i - 1].z - s[i - 1].z * w };
+    const r0 = { x: points[i - 1].x + s[i - 1].x * w, z: points[i - 1].z + s[i - 1].z * w };
+    const l1 = { x: points[i].x - s[i].x * w, z: points[i].z - s[i].z * w };
+    const r1 = { x: points[i].x + s[i].x * w, z: points[i].z + s[i].z * w };
+    facing(
+      mesh,
+      [
+        [l0.x, y0 - 0.9, l0.z],
+        [l1.x, y1 - 0.9, l1.z],
+        [r1.x, y1 - 0.9, r1.z],
+        [r0.x, y0 - 0.9, r0.z],
+      ],
+      under,
+      [0, -1, 0],
+    );
+  }
+  // Piers every 30 m down to the ground or the bay floor.
+  let next = 15;
+  for (let i = 0; i < points.length; i++) {
+    if (runs[i] < next || runs[i] > edge.length - 10) continue;
+    next += 30;
+    const p = points[i];
+    const top = deckHeight(edge, runs[i]) - 0.9;
+    const ground = Math.min(world.terrain.heightAt(p.x, p.z), 0) - 0.5;
+    if (top - ground < 1.5) continue;
+    mesh.box(p.x, (top + ground) / 2, p.z, Math.min(edge.width * 0.6, 4), top - ground, 1.2, pier);
+  }
+}
+
+/** Octagonal patches at junctions so ribbons meet without notches. */
+export function addJunction(mesh: MeshData, world: MillValley, node: Point, edges: Edge[]) {
+  const top = edges.reduce((a, b) => (b.kind < a.kind ? b : a));
+  if (top.deck || edges.some((e) => e.deck)) return;
+  const radius = Math.max(...edges.filter((e) => roadColor(e) === roadColor(top)).map((e) => e.width)) / 2;
+  if (radius < 1.2) return;
+  const y = (x: number, z: number) => world.terrain.heightAt(x, z) + lift[top.kind] - 0.004;
+  const color = mix(roadColor(top), 0xffffff, 0.03);
+  const ring: Vec3[] = [];
+  for (let k = 0; k < 8; k++) {
+    const a = (-2 * Math.PI * k) / 8;
+    const x = node.x + Math.cos(a) * radius,
+      z = node.z + Math.sin(a) * radius;
+    ring.push([x, y(x, z), z]);
+  }
+  const center: Vec3 = [node.x, y(node.x, node.z), node.z];
+  for (let k = 0; k < 8; k++) mesh.polygon([center, ring[k], ring[(k + 1) % 8]], color);
+}
+
+/** A creek: a narrow blue ribbon just above the ground. */
+export function addStream(mesh: MeshData, world: MillValley, points: Point[]) {
+  const pts = densify(points, 5);
+  ribbon(mesh, pts, 1.6, (x, z) => Math.max(world.terrain.heightAt(x, z), 0) + 0.07, 0x4f8ea3);
+}

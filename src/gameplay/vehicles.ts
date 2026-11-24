@@ -1,0 +1,429 @@
+// Physical and visual specifications for every vehicle type. Physics and the low-poly
+// models both read these numbers, so a model always matches the body that simulates it.
+//
+// Model frame: meters, +x right, +y up, -z forward (the nose points along -z). The origin
+// is on the ground directly below the center of gravity while the vehicle rests on level
+// ground with its suspension settled.
+import type { Color, Vec3 } from '../world/lowpoly';
+
+export type CarStyle =
+  | 'maluch'
+  | 'compact'
+  | 'coupe'
+  | 'hatchback'
+  | 'minivan'
+  | 'offroad'
+  | 'pickup'
+  | 'sedan'
+  | 'sport'
+  | 'suv'
+  | 'wagon';
+
+export interface CarSpec {
+  kind: 'car';
+  style: CarStyle;
+  name: string;
+  paint: Color;
+  length: number;
+  width: number;
+  height: number;
+  wheelbase: number;
+  track: number;
+  wheelRadius: number;
+  wheelWidth: number;
+  /** Front bumper to front axle. */
+  frontOverhang: number;
+  /** Ground to the underside of the body at rest. */
+  clearance: number;
+  mass: number;
+  /** Peak engine power in watts. */
+  power: number;
+  drive: 'front' | 'rear' | 'all';
+  /** Center of gravity height above the ground at rest. */
+  cgHeight: number;
+  /** Center of gravity distance behind the midpoint of the axles (negative is forward). */
+  cgBehind: number;
+  /** Suspension natural frequency in hertz: lower is softer. */
+  springHz: number;
+  /** Suspension travel from rest to full compression, meters. */
+  travel: number;
+  /** Tire friction coefficient on dry pavement. */
+  grip: number;
+  /** Top speed on flat pavement in m/s; sets aerodynamic drag. */
+  topSpeed: number;
+  /** Maximum front-wheel steering angle in radians. */
+  steer: number;
+  /** Driver's eye in the model frame. The US drives on the right, so the driver sits left. */
+  eye: Vec3;
+}
+
+export interface PlaneSpec {
+  kind: 'plane';
+  style: 'cessna' | 'a37';
+  name: string;
+  paint: Color;
+  trim: Color;
+  length: number;
+  wingspan: number;
+  height: number;
+  mass: number;
+  wingArea: number;
+  /** Static thrust in newtons at full throttle. */
+  thrust: number;
+  /** Speed at which thrust falls to zero (propellers) or a large number (jets). */
+  thrustFade: number;
+  liftSlope: number;
+  liftZero: number;
+  maxLift: number;
+  dragZero: number;
+  induced: number;
+  /** Height of the wing above the ground at rest (high wing on the Cessna, low on the jet). */
+  wingHeight: number;
+  /** Wheel contact points at rest: nose gear first, then the left and right mains. */
+  gear: [Vec3, Vec3, Vec3];
+  wheelRadius: number;
+  cgHeight: number;
+  /** Propeller hub for propeller aircraft. */
+  propeller?: Vec3;
+  /** Jet exhaust nozzles for jets. */
+  exhausts?: Vec3[];
+  eye: Vec3;
+}
+
+export type VehicleSpec = CarSpec | PlaneSpec;
+
+type CarNumbers = Omit<CarSpec, 'kind' | 'style' | 'eye' | 'wheelWidth'> & {
+  wheelWidth?: number;
+  seat?: number;
+};
+
+function car(style: CarStyle, n: CarNumbers): CarSpec {
+  // Eye: left seat, about a fifth of the wheelbase behind the front axle's midpoint.
+  const frontAxle = -n.wheelbase / 2 - n.cgBehind;
+  const seatHeight = n.seat ?? n.clearance + 0.82;
+  return {
+    kind: 'car',
+    style,
+    wheelWidth: n.wheelRadius * 0.7,
+    ...n,
+    eye: [-n.width * 0.2, Math.min(seatHeight, n.height - 0.14), frontAxle + n.wheelbase * 0.42],
+  };
+}
+
+function plane(n: Omit<PlaneSpec, 'kind'>): PlaneSpec {
+  return { kind: 'plane', ...n };
+}
+
+export const specs = {
+  maluch: car('maluch', {
+    name: 'Fiat 126p · Maluch',
+    paint: 0x80c84d,
+    length: 3.05,
+    width: 1.38,
+    height: 1.33,
+    wheelbase: 1.84,
+    track: 1.16,
+    wheelRadius: 0.27,
+    frontOverhang: 0.5,
+    clearance: 0.16,
+    mass: 620,
+    power: 18000,
+    drive: 'rear',
+    cgHeight: 0.5,
+    cgBehind: 0.22,
+    springHz: 1.5,
+    travel: 0.14,
+    grip: 0.95,
+    topSpeed: 33,
+    steer: 0.6,
+    seat: 1.05,
+  }),
+  compact: car('compact', {
+    name: 'Compact',
+    paint: 0xe8c547,
+    length: 3.7,
+    width: 1.66,
+    height: 1.48,
+    wheelbase: 2.4,
+    track: 1.44,
+    wheelRadius: 0.29,
+    frontOverhang: 0.66,
+    clearance: 0.15,
+    mass: 1000,
+    power: 60000,
+    drive: 'front',
+    cgHeight: 0.55,
+    cgBehind: -0.2,
+    springHz: 1.6,
+    travel: 0.14,
+    grip: 1,
+    topSpeed: 46,
+    steer: 0.6,
+  }),
+  coupe: car('coupe', {
+    name: 'Coupe',
+    paint: 0xd2483a,
+    length: 4.5,
+    width: 1.82,
+    height: 1.3,
+    wheelbase: 2.62,
+    track: 1.55,
+    wheelRadius: 0.32,
+    frontOverhang: 0.85,
+    clearance: 0.13,
+    mass: 1350,
+    power: 165000,
+    drive: 'rear',
+    cgHeight: 0.48,
+    cgBehind: 0,
+    springHz: 1.9,
+    travel: 0.12,
+    grip: 1.05,
+    topSpeed: 66,
+    steer: 0.55,
+    seat: 1.0,
+  }),
+  hatchback: car('hatchback', {
+    name: 'Hatchback',
+    paint: 0x3f7fc4,
+    length: 4.2,
+    width: 1.76,
+    height: 1.46,
+    wheelbase: 2.6,
+    track: 1.52,
+    wheelRadius: 0.31,
+    frontOverhang: 0.82,
+    clearance: 0.15,
+    mass: 1200,
+    power: 85000,
+    drive: 'front',
+    cgHeight: 0.55,
+    cgBehind: -0.25,
+    springHz: 1.7,
+    travel: 0.14,
+    grip: 1,
+    topSpeed: 52,
+    steer: 0.58,
+  }),
+  minivan: car('minivan', {
+    name: 'Minivan',
+    paint: 0xc9ccd0,
+    length: 5.0,
+    width: 1.96,
+    height: 1.78,
+    wheelbase: 3.0,
+    track: 1.68,
+    wheelRadius: 0.34,
+    frontOverhang: 0.95,
+    clearance: 0.16,
+    mass: 1950,
+    power: 140000,
+    drive: 'front',
+    cgHeight: 0.7,
+    cgBehind: -0.2,
+    springHz: 1.4,
+    travel: 0.16,
+    grip: 0.95,
+    topSpeed: 50,
+    steer: 0.55,
+    seat: 1.22,
+  }),
+  offroad: car('offroad', {
+    name: 'Off-roader',
+    paint: 0x5d7a4a,
+    length: 4.35,
+    width: 1.88,
+    height: 1.86,
+    wheelbase: 2.55,
+    track: 1.6,
+    wheelRadius: 0.4,
+    frontOverhang: 0.75,
+    clearance: 0.26,
+    mass: 1800,
+    power: 130000,
+    drive: 'all',
+    cgHeight: 0.75,
+    cgBehind: 0,
+    springHz: 1.2,
+    travel: 0.26,
+    grip: 1,
+    topSpeed: 45,
+    steer: 0.6,
+    seat: 1.38,
+  }),
+  pickup: car('pickup', {
+    name: 'Trail pickup',
+    paint: 0xe07b2c,
+    length: 5.6,
+    width: 2.0,
+    height: 1.86,
+    wheelbase: 3.4,
+    track: 1.72,
+    wheelRadius: 0.41,
+    frontOverhang: 0.95,
+    clearance: 0.27,
+    mass: 2100,
+    power: 250000,
+    drive: 'all',
+    cgHeight: 0.75,
+    cgBehind: -0.3,
+    springHz: 1.25,
+    travel: 0.28,
+    grip: 1.05,
+    topSpeed: 52,
+    steer: 0.58,
+    seat: 1.42,
+  }),
+  sedan: car('sedan', {
+    name: 'Sedan',
+    paint: 0x2f4b6c,
+    length: 4.85,
+    width: 1.84,
+    height: 1.46,
+    wheelbase: 2.82,
+    track: 1.58,
+    wheelRadius: 0.33,
+    frontOverhang: 0.95,
+    clearance: 0.14,
+    mass: 1500,
+    power: 125000,
+    drive: 'front',
+    cgHeight: 0.55,
+    cgBehind: -0.25,
+    springHz: 1.5,
+    travel: 0.14,
+    grip: 1,
+    topSpeed: 56,
+    steer: 0.55,
+  }),
+  sport: car('sport', {
+    name: 'Sports car',
+    paint: 0x1aa0a0,
+    length: 4.4,
+    width: 1.92,
+    height: 1.2,
+    wheelbase: 2.5,
+    track: 1.62,
+    wheelRadius: 0.34,
+    frontOverhang: 0.95,
+    clearance: 0.11,
+    mass: 1300,
+    power: 290000,
+    drive: 'rear',
+    cgHeight: 0.45,
+    cgBehind: 0.1,
+    springHz: 2.1,
+    travel: 0.1,
+    grip: 1.15,
+    topSpeed: 75,
+    steer: 0.52,
+    seat: 0.92,
+  }),
+  suv: car('suv', {
+    name: 'SUV',
+    paint: 0x8b2f3a,
+    length: 4.9,
+    width: 1.96,
+    height: 1.76,
+    wheelbase: 2.9,
+    track: 1.67,
+    wheelRadius: 0.38,
+    frontOverhang: 0.9,
+    clearance: 0.21,
+    mass: 2100,
+    power: 190000,
+    drive: 'all',
+    cgHeight: 0.72,
+    cgBehind: -0.1,
+    springHz: 1.35,
+    travel: 0.2,
+    grip: 1,
+    topSpeed: 55,
+    steer: 0.55,
+    seat: 1.3,
+  }),
+  wagon: car('wagon', {
+    name: 'Wagon',
+    paint: 0xb9a27a,
+    length: 4.85,
+    width: 1.82,
+    height: 1.52,
+    wheelbase: 2.82,
+    track: 1.57,
+    wheelRadius: 0.33,
+    frontOverhang: 0.95,
+    clearance: 0.15,
+    mass: 1550,
+    power: 115000,
+    drive: 'front',
+    cgHeight: 0.56,
+    cgBehind: -0.15,
+    springHz: 1.5,
+    travel: 0.14,
+    grip: 1,
+    topSpeed: 54,
+    steer: 0.55,
+  }),
+  plane: plane({
+    style: 'cessna',
+    name: 'Cessna 172',
+    paint: 0xf4f1ea,
+    trim: 0x2b5fa8,
+    length: 8.28,
+    wingspan: 11,
+    height: 2.72,
+    mass: 1000,
+    wingArea: 16.2,
+    thrust: 3000,
+    thrustFade: 100,
+    liftSlope: 5.2,
+    liftZero: 0.35,
+    maxLift: 1.6,
+    dragZero: 0.032,
+    induced: 0.05,
+    wingHeight: 2.05,
+    gear: [
+      [0, 0, -1.3],
+      [-1.27, 0, 0.35],
+      [1.27, 0, 0.35],
+    ],
+    wheelRadius: 0.2,
+    cgHeight: 1.2,
+    propeller: [0, 1.15, -3.0],
+    eye: [-0.3, 1.82, -0.45],
+  }),
+  jet: plane({
+    style: 'a37',
+    name: 'Cessna A-37B',
+    paint: 0x8d9a7c,
+    trim: 0x4e5a45,
+    length: 8.93,
+    wingspan: 10.93,
+    height: 2.7,
+    mass: 3800,
+    wingArea: 17.1,
+    thrust: 25400,
+    thrustFade: 900,
+    liftSlope: 5.0,
+    liftZero: 0.4,
+    maxLift: 1.7,
+    dragZero: 0.025,
+    induced: 0.06,
+    wingHeight: 0.95,
+    gear: [
+      [0, 0, -2.0],
+      [-2.1, 0, 0.36],
+      [2.1, 0, 0.36],
+    ],
+    wheelRadius: 0.28,
+    cgHeight: 1.15,
+    exhausts: [
+      [-0.55, 1.05, 3.1],
+      [0.55, 1.05, 3.1],
+    ],
+    eye: [-0.35, 2.0, -1.6],
+  }),
+} satisfies Record<string, VehicleSpec>;
+
+export type ModelId = keyof typeof specs;
+export const modelIds = Object.keys(specs) as ModelId[];

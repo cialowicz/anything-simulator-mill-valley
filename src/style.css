@@ -243,3 +243,35 @@ details p {
 .menu-content details a {
   color: inherit;
 }
+
+#overlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  pointer-events: none;
+}
+#places {
+  margin-top: 1.2rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  max-width: 460px;
+}
+#places button {
+  min-width: 0;
+  font-size: 0.85rem;
+  padding: 0.5rem 0.8rem;
+  background: #f3ead2;
+}
+#places button:hover {
+  background: #ffffff;
+}
+#places::before {
+  content: 'Jump to';
+  width: 100%;
+  font-size: 0.7rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  font-weight: 700;
+}

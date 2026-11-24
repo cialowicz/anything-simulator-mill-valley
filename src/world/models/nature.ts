@@ -1,0 +1,169 @@
+// Mill Valley trees, built for hardware instancing: every tree is one small mesh with its
+// base at the origin. Variants 0–3 change proportions and shades deterministically.
+import { MeshData, mix, shade, turn, type Color, type Vec3 } from '../lowpoly';
+
+export const treeKinds = ['redwood', 'oak', 'bay', 'eucalyptus', 'bush'] as const;
+export type TreeKind = (typeof treeKinds)[number];
+
+/** A repeatable pseudo-random number in [0, 1) for a variant and a slot. */
+function hash(variant: number, slot: number) {
+  let h = Math.imul(variant + 1, 0x9e3779b1) ^ Math.imul(slot + 7, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+
+/** A trunk or branch: an open tapered tube (its ends are always hidden in ground or leaves). */
+function limb(m: MeshData, from: Vec3, to: Vec3, r0: number, r1: number, sides: number, color: Color | { bottom: Color; top: Color }) {
+  const axis: Vec3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+  const length = Math.hypot(...axis);
+  const d: Vec3 = [axis[0] / length, axis[1] / length, axis[2] / length];
+  // Any two directions perpendicular to the axis.
+  const helper: Vec3 = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  const u: Vec3 = [d[1] * helper[2] - d[2] * helper[1], d[2] * helper[0] - d[0] * helper[2], d[0] * helper[1] - d[1] * helper[0]];
+  const ul = Math.hypot(...u);
+  u[0] /= ul;
+  u[1] /= ul;
+  u[2] /= ul;
+  const v: Vec3 = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
+  const ring = (c: Vec3, r: number) =>
+    Array.from({ length: sides }, (_, i): Vec3 => {
+      const a = (Math.PI * 2 * i) / sides;
+      return [
+        c[0] + (u[0] * Math.cos(a) + v[0] * Math.sin(a)) * r,
+        c[1] + (u[1] * Math.cos(a) + v[1] * Math.sin(a)) * r,
+        c[2] + (u[2] * Math.cos(a) + v[2] * Math.sin(a)) * r,
+      ];
+    });
+  m.tube([ring(from, r0), ring(to, r1)], color, { caps: false });
+}
+
+/** Coast redwood: a tall reddish trunk under stacked, faceted cones. */
+function redwood(v: number) {
+  const m = new MeshData();
+  const H = 26 + hash(v, 0) * 12 * 0.98;
+  const base = 1.2 + hash(v, 1) * 0.45;
+  const green = mix(0x30603a, 0x3d6e3c, hash(v, 2));
+  // Massive, buttressed, fibrous red trunk, bare for the lower third.
+  limb(m, [0, -0.2, 0], [0, H * 0.3, 0], base * 1.3, base * 0.75, 7, { bottom: 0x6a3322, top: 0x93502f });
+  limb(m, [0, H * 0.3, 0], [0, H * 0.75, 0], base * 0.75, base * 0.3, 6, { bottom: 0x8c4a2c, top: 0x9a5434 });
+  // A narrow, columnar crown of drooping tiers that taper only near the top.
+  const crownBottom = H * (0.3 + hash(v, 3) * 0.06);
+  const tiers = 6;
+  const width = H * (0.1 + hash(v, 4) * 0.025);
+  for (let k = 0; k < tiers; k++) {
+    const t = k / tiers;
+    const y = crownBottom + (H - crownBottom) * t * 0.86;
+    const r = width * (1 - t * t * 0.75) * (0.9 + hash(v, 10 + k) * 0.2);
+    const top = k === tiers - 1 ? H : y + (H - crownBottom) * 0.26;
+    const cone = new MeshData().cone([0, 0, 0], [0, top - y, 0], r, 6, {
+      bottom: shade(green, -0.3 + k * 0.03),
+      top: shade(green, 0.04 + k * 0.03),
+    });
+    m.append(cone, ...turn('y', k * 1.1 + v, [(hash(v, 20 + k) - 0.5) * r * 0.3, y, (hash(v, 30 + k) - 0.5) * r * 0.3]));
+  }
+  return m;
+}
+
+/** Coast live oak: a short trunk, two big limbs and a broad, lumpy, dark crown. */
+function oak(v: number) {
+  const m = new MeshData();
+  const H = 7.4 + hash(v, 0) * 3.4;
+  const bark = { bottom: 0x4a3a2d, top: 0x6f5946 };
+  const green = mix(0x55712f, 0x67803a, hash(v, 1));
+  limb(m, [0, -0.2, 0], [0, H * 0.42, 0], 0.55, 0.36, 6, bark);
+  const lean = hash(v, 2) * Math.PI * 2;
+  for (const k of [0, 1]) {
+    const a = lean + k * Math.PI * 0.95;
+    limb(m, [0, H * 0.35, 0], [Math.cos(a) * H * 0.3, H * 0.6, Math.sin(a) * H * 0.3], 0.3, 0.14, 5, bark);
+  }
+  const spread = H * (0.62 + hash(v, 3) * 0.12);
+  m.lump(0, H * 0.7, 0, spread * 0.72, H * 0.32, spread * 0.68, { bottom: shade(green, -0.3), top: shade(green, 0.1) });
+  for (let k = 0; k < 3; k++) {
+    const a = lean + (k * Math.PI * 2) / 3 + 0.4;
+    const r = H * (0.3 + hash(v, 4 + k) * 0.06);
+    const y = H - 0.851 * r * 0.75 - hash(v, 8 + k) * H * 0.12;
+    m.lump(Math.cos(a) * spread * 0.55, y, Math.sin(a) * spread * 0.55, r, r * 0.75, r, {
+      bottom: shade(green, -0.32),
+      top: shade(green, 0.06 + k * 0.04),
+    });
+  }
+  return m;
+}
+
+/** California bay laurel: several trunks under a dense, upright, rounded olive crown. */
+function bay(v: number) {
+  const m = new MeshData();
+  const H = 9 + hash(v, 0) * 4.6;
+  const bark = { bottom: 0x4f4636, top: 0x6c604a };
+  const green = mix(0x587a35, 0x6a8a3a, hash(v, 1));
+  for (let k = 0; k < 3; k++) {
+    const a = (k * Math.PI * 2) / 3 + v;
+    limb(m, [Math.cos(a) * 0.25, -0.2, Math.sin(a) * 0.25], [Math.cos(a) * H * 0.12, H * 0.5, Math.sin(a) * H * 0.12], 0.26, 0.13, 5, bark);
+  }
+  const w = H * (0.26 + hash(v, 2) * 0.06);
+  // Stacked lumps make a tall dome; the top one sets the height exactly.
+  const topR = H * 0.2;
+  m.lump(0, H - 0.851 * topR, 0, topR * 1.2, topR, topR * 1.15, { bottom: shade(green, -0.2), top: shade(green, 0.12) });
+  for (let k = 0; k < 3; k++) {
+    const a = (k * Math.PI * 2) / 3 + 0.6 + v * 0.5;
+    m.lump(Math.cos(a) * w * 0.4, H * (0.5 + hash(v, 3 + k) * 0.1), Math.sin(a) * w * 0.4, w, H * 0.22, w, {
+      bottom: shade(green, -0.32),
+      top: shade(green, 0.04),
+    });
+  }
+  return m;
+}
+
+/** Blue gum eucalyptus: a tall pale trunk that forks into wispy, blue-green clumps. */
+function eucalyptus(v: number) {
+  const m = new MeshData();
+  const H = 22 + hash(v, 0) * 7.6;
+  const bark = { bottom: 0x9c8a70, top: 0xe3dccb };
+  const green = mix(0x6f9682, 0x86a892, hash(v, 1));
+  const lean = (hash(v, 2) - 0.5) * 1.2;
+  const fork: Vec3 = [lean, H * 0.55, 0];
+  limb(m, [0, -0.2, 0], fork, 0.85, 0.42, 6, bark);
+  const tips: Vec3[] = [];
+  for (let k = 0; k < 2; k++) {
+    const a = hash(v, 3) * Math.PI * 2 + k * Math.PI;
+    const tip: Vec3 = [fork[0] + Math.cos(a) * H * 0.12, H * 0.78, Math.sin(a) * H * 0.12];
+    tips.push(tip);
+    limb(m, fork, tip, 0.3, 0.14, 5, bark);
+  }
+  const clumps: [Vec3, number][] = [
+    [[tips[0][0], H * 0.8, tips[0][2]], H * 0.12],
+    [[tips[1][0], H * 0.74, tips[1][2]], H * 0.11],
+    [[lean * 0.5, H * 0.62, -H * 0.08], H * 0.09],
+  ];
+  for (const [[x, y, z], r] of clumps)
+    m.lump(x, y, z, r * 0.75, r * 1.45, r * 0.75, { bottom: shade(green, -0.3), top: shade(green, 0.1) });
+  const topR = H * 0.1;
+  m.lump(lean * 0.6, H - 0.851 * topR * 1.3, 0, topR * 0.8, topR * 1.3, topR * 0.8, {
+    bottom: shade(green, -0.2),
+    top: shade(green, 0.14),
+  });
+  return m;
+}
+
+/** A roadside shrub: two overlapping lumps. */
+function bush(v: number) {
+  const m = new MeshData();
+  const H = 1 + hash(v, 0) * 0.95;
+  const green = mix(0x4f7a32, 0x6b8f3a, hash(v, 1));
+  const ry = H / (2 * 0.851);
+  m.lump(0, H / 2 - 0.05, 0, ry * 1.25, ry, ry * 1.15, { bottom: shade(green, -0.3), top: shade(green, 0.1) });
+  const a = hash(v, 2) * Math.PI * 2;
+  m.blob(Math.cos(a) * ry * 0.8, H * 0.32, Math.sin(a) * ry * 0.8, ry * 0.8, H * 0.32, ry * 0.75, {
+    bottom: shade(green, -0.25),
+    top: shade(green, 0.16),
+  }, 4);
+  return m;
+}
+
+const builders: Record<TreeKind, (variant: number) => MeshData> = { redwood, oak, bay, eucalyptus, bush };
+
+/** One tree or bush with its base at the origin. Any integer variant works; 0–3 are distinct. */
+export function treeModel(kind: TreeKind, variant: number): MeshData {
+  return builders[kind](((Math.round(variant) % 4) + 4) % 4);
+}

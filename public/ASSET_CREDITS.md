@@ -1,37 +1,17 @@
-# Anything Simulator asset credits
+# Anything Simulator credits
 
-## Road vehicles
+## Map data
 
-Comrade1280 created **Generic passenger car pack** and released it under Creative Commons Attribution 4.0 International. Anything Simulator separates the original pack into ten models, adjusts the scale, orientation and wheel pivots, reduces the window tint for the driver’s view, and resizes and compresses the embedded textures. [Original model and textures](https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5) · [Comrade1280](https://sketchfab.com/comrade1280) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+Streets, fire roads, trails, footways, building footprints, land cover, creeks, ponds and pools come from **OpenStreetMap**. © OpenStreetMap contributors. The data is available under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/). [Copyright and license](https://www.openstreetmap.org/copyright)
 
-This credit covers `compact.glb`, `coupe.glb`, `hatchback.glb`, `minivan.glb`, `offroad.glb`, `pickup.glb`, `sedan.glb`, `sport.glb`, `suv.glb`, and `wagon.glb` in `assets/models/`.
+`data/mill-valley.json` and `data/mill-valley.bin` are derived from that data. The derived database is also available under the ODbL. To regenerate it, run `npm run map:fetch` and then `npm run map:build`. The build simplifies the data, rasterizes land cover, and grades roads into the hillsides. It also adds a fictional airfield, Richardson Bay Airfield, which does not exist in the real world.
 
-## Environment textures
+## Elevation
 
-Poly Haven provides these surface photographs under CC0. The game uses the 1024 × 1024 diffuse JPEGs. [Poly Haven asset license](https://polyhaven.com/license)
+The heights come from [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), Terrarium encoding, zoom 14. For Mill Valley this data is derived from the USGS 3D Elevation Program (3DEP), which is in the public domain. See the [Terrain Tiles attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 
-| Bundled file | Creator | Source |
-| --- | --- | --- |
-| `assets/textures/asphalt.jpg` | Rob Tuytel | [Asphalt 02](https://polyhaven.com/a/asphalt_02) |
-| `assets/textures/dirt.jpg` | Charlotte Baglioni | [Dirt](https://polyhaven.com/a/dirt) |
-| `assets/textures/mud.jpg` | Rob Tuytel | [Brown Mud 02](https://polyhaven.com/a/brown_mud_02) |
-| `assets/textures/concrete.jpg` | Rob Tuytel | [Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02) |
-| `assets/textures/rock.jpg` | Dario Barresi and Rico Cilliers | [Rock Face 03](https://polyhaven.com/a/rock_face_03) |
-| `assets/textures/bark.jpg` | Dimitrios Savva | [Pine Bark](https://polyhaven.com/a/pine_bark) |
+## Models and textures
 
-## Physics
+Every vehicle, person, tree, building and prop is generated in code by the game, in `src/world/`. The game uses no image textures and no downloaded 3D models.
 
-The browser loads the Ammo.js port of Bullet Physics from `physics/`. The JavaScript glue and WebAssembly binary come from the PlayCanvas engine v2.24.2 release. [Bundled source files](https://github.com/playcanvas/engine/tree/v2.24.2/examples/assets/wasm/ammo) · [Ammo.js license](physics/AMMO-LICENSE.txt) · [Bullet license](physics/BULLET-LICENSE.txt)
-
-## Aircraft
-
-Both aircraft use their creators’ original materials and textures. For this game, the meshes were simplified and merged, textures resized and repacked, and each airframe scaled, centered, and aligned with the runway. Both models are available under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/).
-
-| Bundled file | Creator | Source |
-| --- | --- | --- |
-| `assets/models/plane.glb` | KOG_THORNS | [Cessna172](https://sketchfab.com/3d-models/cessna172-d1b15841c29c43d0862667300bad55a4) |
-| `assets/models/jet.glb` | 42manako | [Cessna A-37B](https://sketchfab.com/3d-models/cessna-a-37b-79f2a4e1a1a1414db6a6cd32a836be01) |
-
-## Starting car
-
-The tuned Fiat 126p model and its textures are by NETRUNNER_pl. The game removes the display plinth, recolors the painted panels apple green, lightens the glazing, and scales and orients the car for driving. Attribution is also embedded in `assets/models/maluch.glb`. [Fiat 126p Maluch](https://sketchfab.com/3d-models/fiat-126p-maluch-free-907fe3ed09694c71b6b0e8b001d25d8d) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+The first builds used Sketchfab vehicle models by NETRUNNER_pl, Comrade1280, KOG_THORNS and 42manako (CC BY 4.0) and Poly Haven textures (CC0). Those files were removed when the game switched to its low-poly style. They remain in the project's git history.

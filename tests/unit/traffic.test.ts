@@ -1,0 +1,218 @@
+import { describe, expect, it } from 'vitest';
+import { buildEdge, Kind, type Edge, type Point } from '../../src/world/map';
+import { Traffic, laneOffset, speedLimit, type RoadNetwork } from '../../src/gameplay/traffic';
+import { airfieldCircuit, sampleLoop } from '../../src/gameplay/air-traffic';
+import { V3 } from '../../src/physics/math';
+import { flatWorld } from '../../src/physics/world';
+import { dt, hold, testGame } from './helpers';
+
+/** A square street grid: `n` × `n` junctions `spacing` meters apart, centered on the origin. */
+function grid(n: number, spacing: number, oneway: (e: { row: boolean; i: number; j: number }) => boolean = () => false): RoadNetwork {
+  const nodes: Point[] = [];
+  const edges: Edge[] = [];
+  const offset = ((n - 1) * spacing) / 2;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) nodes.push({ x: i * spacing - offset, z: j * spacing - offset });
+  const id = (i: number, j: number) => j * n + i;
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      if (i + 1 < n)
+        edges.push(buildEdge(edges.length, id(i, j), id(i + 1, j), [nodes[id(i, j)], nodes[id(i + 1, j)]], Kind.Residential, 7, { oneway: oneway({ row: true, i, j }) }));
+      if (j + 1 < n)
+        edges.push(buildEdge(edges.length, id(i, j), id(i, j + 1), [nodes[id(i, j)], nodes[id(i, j + 1)]], Kind.Residential, 7, { oneway: oneway({ row: false, i, j }) }));
+    }
+  return { nodes, edges };
+}
+
+/** One straight north-bound street from z = 0 to z = -600. */
+function street(kind = Kind.Residential): RoadNetwork {
+  const nodes = [
+    { x: 0, z: 0 },
+    { x: 0, z: -600 },
+  ];
+  return { nodes, edges: [buildEdge(0, 0, 1, nodes, kind, 7)] };
+}
+
+function traffic(network: RoadNetwork, cars: number, people = 0, seed = 7) {
+  const game = testGame({}, []);
+  game.resume();
+  const t = new Traffic(network, game.world, { cars, people, seed });
+  game.npcs = t;
+  return { game, t };
+}
+
+describe('NPC cars', () => {
+  it('drive the grid, enter one-way streets only forward, keep to their lane and the limit', () => {
+    const { game, t } = traffic(
+      grid(6, 120, ({ row, j }) => row && j === 2),
+      30,
+    );
+    t.spawnAll(game.active, 0, 900);
+    const limit = speedLimit(Kind.Residential);
+    let checked = 0;
+    for (let s = 0; s < 60; s += dt) {
+      game.step(dt, new Set());
+      for (const car of t.cars) {
+        if (car.edge.oneway) expect(car.forward).toBe(true);
+        expect(car.speed).toBeLessThanOrEqual(limit * 1.05);
+        if (car.turning) continue;
+        const p = t.lanePoint(car);
+        expect(Math.hypot(p.x - car.x, p.z - car.z)).toBeLessThan(0.5);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(1000);
+    // Cars actually travel across the town.
+    expect(t.cars.filter((c) => c.travelled > 200).length).toBeGreaterThan(20);
+  });
+
+  it('drives on the right of two-way streets and spreads over one-way lanes', () => {
+    expect(laneOffset({ oneway: false, width: 7, kind: Kind.Residential } as Edge, 0)).toBeCloseTo(1.75);
+    expect(laneOffset({ oneway: false, width: 10, kind: Kind.Primary } as Edge, 0)).toBeCloseTo(1.8);
+    const freeway = { oneway: true, width: 3 * 3.6 + 1.5, kind: Kind.Motorway } as Edge;
+    expect([0, 1, 2].map((l) => laneOffset(freeway, l))).toEqual([-3.6, 0, 3.6].map((v) => expect.closeTo(v, 5)));
+  });
+
+  it('stops behind a stopped car without touching it', () => {
+    const { game, t } = traffic(street(), 0);
+    const front = t.addCar(t.network.edges[0], true, 120);
+    const back = t.addCar(t.network.edges[0], true, 40);
+    back.speed = speedLimit(Kind.Residential);
+    front.stunned = 1e9;
+    for (let s = 0; s < 20; s += dt) game.step(dt, new Set());
+    const gap = back.s - front.s;
+    expect(Math.abs(gap) - (front.length + back.length) / 2).toBeGreaterThan(4);
+    expect(back.speed).toBeLessThan(0.1);
+    expect(back.s).toBeGreaterThan(80);
+  });
+
+  it("stops for the player's parked vehicle in its lane", () => {
+    const game = testGame({}, [{ id: 'maluch', model: 'maluch', x: 1.75, z: -150, yaw: 0 }]);
+    game.resume();
+    const t = new Traffic(street(), game.world, { cars: 0, people: 0, seed: 1 });
+    game.npcs = t;
+    Object.assign(game.walker, { x: 30, z: -150 });
+    const car = t.addCar(t.network.edges[0], true, 20);
+    for (let s = 0; s < 30; s += dt) game.step(dt, new Set());
+    expect(car.speed).toBeLessThan(0.1);
+    expect(-car.z).toBeLessThan(150 - 4);
+    expect(-car.z).toBeGreaterThan(120);
+  });
+
+  it('breaks a gridlock between two NPC cars within ten seconds', () => {
+    // Two streets meeting at a corner; each car's turn crosses the other's path.
+    const nodes = [
+      { x: -200, z: 0 },
+      { x: 0, z: 0 },
+      { x: 0, z: -200 },
+    ];
+    const network: RoadNetwork = {
+      nodes,
+      edges: [buildEdge(0, 0, 1, [nodes[0], nodes[1]], Kind.Residential, 7), buildEdge(1, 1, 2, [nodes[1], nodes[2]], Kind.Residential, 7)],
+    };
+    const { game, t } = traffic(network, 0);
+    const east = t.addCar(network.edges[0], true, 190);
+    const south = t.addCar(network.edges[1], false, 190);
+    east.speed = south.speed = 0;
+    let both = false;
+    for (let s = 0; s < 10 && !both; s += dt) {
+      game.step(dt, new Set());
+      both = east.travelled > 25 && south.travelled > 25;
+    }
+    expect(both).toBe(true);
+  });
+
+  it('stops for three seconds after the player hits it', () => {
+    const { game, t } = traffic(street(), 0);
+    const car = t.addCar(t.network.edges[0], true, 100);
+    car.speed = 8;
+    game.step(dt, new Set());
+    t.obstacles(car.x, car.z, 5)[0].onHit!();
+    game.step(dt, new Set());
+    expect(car.speed).toBe(0);
+    for (let s = 0; s < 2.5; s += dt) game.step(dt, new Set());
+    expect(car.speed).toBe(0);
+    for (let s = 0; s < 2; s += dt) game.step(dt, new Set());
+    expect(car.speed).toBeGreaterThan(0.5);
+  });
+
+  it('keeps the town busy around the player wherever they go', () => {
+    const { game, t } = traffic(grid(9, 400), 40);
+    t.spawnAll(game.active, 0, 800);
+    hold(game, [], 1);
+    Object.assign(game.walker, { x: 1400, z: 1400 });
+    hold(game, [], 1);
+    const near = t.cars.filter((c) => Math.hypot(c.x - 1400, c.z - 1400) < 900);
+    expect(near.length).toBeGreaterThanOrEqual(0.8 * t.cars.length);
+  });
+});
+
+describe('pedestrians', () => {
+  it('walk sidewalks and paths at walking pace', () => {
+    const { game, t } = traffic(grid(4, 100), 0, 20);
+    t.spawnAll(game.active, 0, 300);
+    hold(game, [], 20);
+    expect(t.people.length).toBe(20);
+    for (const p of t.people) {
+      expect(p.speed).toBeLessThanOrEqual(1.65);
+      // On a street, people keep to the sidewalk beside the carriageway.
+      expect(Math.abs(p.side)).toBeGreaterThanOrEqual(7 / 2 + 0.8);
+    }
+    expect(t.people.some((p) => p.child)).toBe(true);
+  });
+
+  it('hop out of the way of a vehicle coming at them', () => {
+    const game = testGame({}, [{ id: 'sedan', model: 'sedan', x: 0, z: 0, yaw: 0 }]);
+    game.resume();
+    const footway: RoadNetwork = {
+      nodes: [
+        { x: 0, z: -40 },
+        { x: 0, z: -400 },
+      ],
+      edges: [buildEdge(0, 0, 1, [{ x: 0, z: -40 }, { x: 0, z: -400 }], Kind.Footway, 2)],
+    };
+    const t = new Traffic(footway, game.world, { cars: 0, people: 0, seed: 3 });
+    game.npcs = t;
+    const person = t.addPerson(footway.edges[0], true, 0);
+    Object.assign(game.walker, { x: 20, z: 0 });
+    game.mode = 'sedan';
+    const car = game.car!;
+    car.body.wake();
+    let passed = false;
+    for (let s = 0; s < 8 && !passed; s += dt) {
+      car.body.velocity = new V3(0, car.body.velocity.y, -10);
+      game.step(dt, new Set());
+      if (game.active.z < person.z) {
+        passed = true;
+        expect(Math.abs(person.x - game.active.x)).toBeGreaterThan(1.6);
+      }
+    }
+    expect(passed).toBe(true);
+  });
+});
+
+describe('air traffic', () => {
+  const runway = { centerline: [{ x: 0, z: 0 }, { x: 0, z: -900 }] as [Point, Point], elevation: 2.5 };
+
+  it('flies a closed airfield circuit that touches down and climbs back to pattern height', () => {
+    const loop = airfieldCircuit(runway, flatWorld(), false);
+    const first = sampleLoop(loop, 0),
+      last = sampleLoop(loop, loop.length - 0.01);
+    expect(Math.hypot(first.x - last.x, first.y - last.y, first.z - last.z)).toBeLessThan(2);
+    let lowest = Infinity,
+      highest = -Infinity;
+    for (let d = 0; d < loop.length; d += 5) {
+      const p = sampleLoop(loop, d);
+      if (Math.abs(p.x) < 15 && p.z < -50 && p.z > -850) lowest = Math.min(lowest, p.y);
+      highest = Math.max(highest, p.y);
+      const next = sampleLoop(loop, d + 5);
+      expect(Math.hypot(next.x - p.x, next.z - p.z)).toBeLessThan(6);
+    }
+    expect(lowest).toBeLessThan(runway.elevation + 2);
+    expect(highest).toBeGreaterThan(295);
+    // A low pass when the runway is busy.
+    const pass = airfieldCircuit(runway, flatWorld(), true);
+    let passLow = Infinity;
+    for (let d = 0; d < pass.length; d += 5) passLow = Math.min(passLow, sampleLoop(pass, d).y);
+    expect(passLow).toBeGreaterThanOrEqual(58);
+  });
+});

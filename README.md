@@ -2,7 +2,7 @@
 
 "Anything Simulator" is a computer/video game that I am building together with my 10-year-old son. He's just getting started coding and using AI. Most of the interactions and prompts here will be written by him.
 
-Explore a small Polish town on foot, drive any of eleven parked vehicles, or fly either Cessna from the airstrip. You start beside a cheerful green Fiat 126p Maluch. The game runs locally in a desktop browser with WebGL 2, a keyboard, and a mouse.
+Explore the real streets of Mill Valley, California, on foot, in any of eleven parked cars and trucks, or in two airplanes. Real OpenStreetMap streets, fire roads and buildings sit on real elevation data, from the redwood canyons of Mt. Tamalpais down to Richardson Bay. NPC cars drive the streets, people walk the sidewalks and trails, and small airplanes fly the pattern. Every model is low poly and code-generated, colored with gradients instead of textures. You start downtown, beside a cheerful green Fiat 126p Maluch. The game runs locally in a desktop browser with WebGL 2, a keyboard, and a mouse.
 
 ## Run it locally
 
@@ -13,11 +13,20 @@ npm ci
 npm run dev
 ```
 
-Open the local URL that Vite prints. Click **Play** to capture the mouse. Walk with WASD, look with the mouse, and press **E** beside a stopped vehicle to enter or exit. **V** switches view, **R** resets your current vehicle, and **Esc** pauses.
+Open the local URL that Vite prints and click **Play** to capture the mouse.
 
-Walk up to a door or cockpit until its name appears. Press **E** to take control. Stop and press **E** to step back out. Each vehicle stays where you park it until you reload. Look along the cross streets for the nine passenger vehicles.
+| Where | Controls |
+| --- | --- |
+| On foot | WASD walk, Shift run, Space jump, mouse look. Walk up to a vehicle and press **E**. |
+| Driving | W gas, S brake then reverse, A/D steer, Space handbrake (slide around corners!). |
+| Flying | Point the mouse where you want to go: the airplane banks and climbs to follow the circle. W/S set the throttle. Raise the mouse on the runway to take off. A/D and ↑/↓ override roll and pitch. Space brakes the wheels. |
+| Anywhere | **V** switches first and third person, **R** resets, and **Esc** pauses. The pause menu can jump you downtown, to the Old Railroad Grade, or to the airfield. |
 
-The race pickup is parked at the first trail gate. Drive through the numbered gates in order. At the airstrip, the Cessna 172 faces down the runway. The A-37B is on the apron beside the hangar. Taxi onto the runway, then hold **W** to raise throttle and **↑** to lift off at 24 m/s. Approach at 15–32 m/s, ease the nose down with **↓**, then hold **Space** to stop. The runway accepts approaches from either end.
+The Trail pickup waits at the bottom of the **Old Railroad Grade**. Drive up through the start gate and race the three checkpoints to the finish. There's a muddy stretch on the way. The Cessna 172 and the A-37B jet are parked at **Richardson Bay Airfield**, a made-up island airstrip in the bay. Taxi onto the runway, take off, explore, and land back on the runway.
+
+Add `?quality=low` to the URL for slower computers. Add `?traffic=off` for an empty town.
+
+To rebuild the map from OpenStreetMap and the elevation tiles, run `npm run map:fetch`, then `npm run map:build`.
 
 ## Build and test
 
@@ -29,6 +38,8 @@ The race pickup is parked at the first trail gate. Drive through the numbered ga
 | `npm run preview` | Serve an existing `dist/` build locally. |
 | `npx playwright install chromium firefox` | Install Chromium and Firefox for browser tests. Run this once and again after upgrading Playwright. |
 | `npm run test:e2e` | Build and test the static site in Playwright Chromium and Firefox. The test manages its own preview server on port 4175. |
+| `npm run map:fetch` | Download OpenStreetMap and elevation data into `.cache/map/`. |
+| `npm run map:build` | Regenerate `public/data/` from the cached sources. |
 
 The GitHub Actions workflow runs the unit and browser tests on pushes to `main`. Passing runs attach a downloadable `anything-simulator` build artifact. To serve it on a static host, use the contents of `dist/`.
 
@@ -36,14 +47,16 @@ The GitHub Actions workflow runs the unit and browser tests on pushes to `main`.
 
 | Folder | Purpose |
 | --- | --- |
-| `src/engine/` | PlayCanvas startup, physics, camera, and instruments. |
+| `src/engine/` | PlayCanvas startup, world and actor rendering, camera, and HUD. |
 | `src/controls/` | Keyboard, mouse, and pause handling. |
-| `src/world/` | Town, trail, runway, scenery, and vehicle meshes. |
-| `src/gameplay/` | Walking, driving, flight, and race rules. |
-| `public/assets/` | Models and textures that the build will serve. |
+| `src/physics/` | Rigid bodies, sprung wheels and tires, cars, and aircraft. |
+| `src/gameplay/` | Vehicle specs, game rules, the race, NPC traffic, and air traffic. |
+| `src/world/` | The Mill Valley map, trees, and the low-poly mesh builder and models. |
+| `scripts/` | The map download and build pipeline. |
+| `public/data/` | The generated Mill Valley map. |
 | `tests/unit/` and `tests/e2e/` | Unit tests and browser tests. |
 | `specs/` | Requirements and acceptance checks. |
 
-See the [scaffold spec](specs/00-project-scaffold.md), the [gameplay spec](specs/01-browser-prototype.md), the [vehicle-switching spec](specs/02-vehicle-switching.md), and the [roadmap](ROADMAP.md).
+In development, open `/gallery.html` to see every vehicle, person, tree, and prop on a turntable.
 
-All thirteen vehicle models and the six environment textures ship with the game. Their creators, licenses, and modifications are documented in the [asset credits](public/ASSET_CREDITS.md).
+See the [specs](specs/) and the [roadmap](ROADMAP.md). Map data is © OpenStreetMap contributors (ODbL). See the [credits](public/ASSET_CREDITS.md).
