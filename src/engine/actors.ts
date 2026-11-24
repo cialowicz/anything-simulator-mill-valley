@@ -6,9 +6,10 @@ import { Plane } from '../physics/plane';
 import { leanAngle, postureOf, specs, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
 import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
-import { carModel, heroLook, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
+import { carModel, heroLook, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
 import { dent, engineAt, stage } from '../gameplay/damage';
 import { MeshData } from '../world/lowpoly';
+import type { WeaponId } from '../gameplay/weapons';
 import { Animator, groundLift, joints, posePoints, skeleton, type Pose, type Skeleton } from '../gameplay/animation';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
@@ -324,6 +325,11 @@ export class PersonActor {
     app.root.addChild(this.root);
   }
 
+  /** The entity for a body part, to hang things on. */
+  part(name: PersonPart) {
+    return this.parts.get(name)!;
+  }
+
   apply(pose: Pose) {
     this.body.setLocalPosition(0, pose.bob, 0);
     for (const joint of joints) this.parts.get(joint)?.setLocalEulerAngles(...pose.joints[joint]);
@@ -359,11 +365,20 @@ const lookKey = (look: PersonLook) => 'hero-' + JSON.stringify(look);
 
 const toQuat = (q: { x: number; y: number; z: number; w: number }) => new Quat(q.x, q.y, q.z, q.w);
 
+export interface Hold {
+  weapon: WeaponId;
+  pitch: number;
+  swing: number;
+  recoil: number;
+}
+
 export class WalkerActor {
   person: PersonActor;
   private bones: Skeleton;
   private lift = 0;
   private look: PersonLook;
+  private model: PersonModel;
+  private weapon: { id: WeaponId; entity: Entity } | null = null;
   constructor(
     private readonly app: AppBase,
     private readonly world: PhysicsWorld,
@@ -371,8 +386,34 @@ export class WalkerActor {
   ) {
     this.look = look;
     const model = personModel(look);
+    this.model = model;
     this.person = new PersonActor(app, lookKey(look), model);
     this.bones = skeleton(model);
+  }
+
+  /** Puts a weapon in hand (the bat in the right fist, guns at the chest or shoulder). */
+  private hold(id: WeaponId | null, pitch: number) {
+    if (this.weapon?.id !== id) {
+      this.weapon?.entity.destroy();
+      this.weapon = null;
+      if (id) {
+        const entity = meshEntity(this.app.graphicsDevice, 'Weapon', cached(this.app, 'weapon:' + id, () => weaponModel(id)));
+        if (id === 'bat') {
+          const forearm = this.model.parts.rightForearm.mesh.positions;
+          const hand = Math.min(...forearm.filter((_, i) => i % 3 === 1)) * 0.85;
+          entity.setLocalPosition(0, hand, 0);
+          entity.setLocalEulerAngles(-45, 0, 0);
+          this.person.part('rightForearm').addChild(entity);
+        } else this.person.part('torso').addChild(entity);
+        this.weapon = { id, entity };
+      }
+    }
+    if (!this.weapon || id === 'bat') return;
+    const shoulder = this.model.parts.rightUpperArm.pivot[1];
+    const degrees = (pitch * 180) / Math.PI;
+    if (id === 'pistol') this.weapon.entity.setLocalPosition(0.04, shoulder - 0.08 + Math.sin(pitch) * 0.4, -0.42 * Math.cos(pitch));
+    else this.weapon.entity.setLocalPosition(0.12, shoulder - 0.06 + Math.sin(pitch) * 0.3, -0.3 * Math.cos(pitch));
+    this.weapon.entity.setLocalEulerAngles(degrees, id === 'pistol' ? 0 : 12, 0);
   }
 
   /** Rebuilds the character with a new look. */
@@ -380,8 +421,10 @@ export class WalkerActor {
     if (lookKey(look) === lookKey(this.look)) return;
     const visible = this.person.root.enabled;
     this.person.root.destroy();
+    this.weapon = null;
     this.look = look;
     const model = personModel(look);
+    this.model = model;
     this.person = new PersonActor(this.app, lookKey(look), model);
     this.bones = skeleton(model);
     this.person.visible = visible;
@@ -390,6 +433,7 @@ export class WalkerActor {
   /** Rides a bike: seated on its saddle, pedaling or with feet on the pegs. */
   ride(dt: number, saddle: { point: Vec3; rotation: Quat }, style: CarStyle, speed: number, wheelRadius: number) {
     this.person.visible = true;
+    this.hold(null, 0);
     const posture = postureOf(style);
     const pose = this.person.animator.update(dt, {
       forward: 0,
@@ -416,10 +460,12 @@ export class WalkerActor {
     this.lift = need >= this.lift ? need : Math.max(need, this.lift - 1.5 * dt);
     root.setPosition(p.x, p.y + this.lift, p.z);
   }
-  update(dt: number, w: Walker, visible: boolean) {
+  update(dt: number, w: Walker, visible: boolean, hold?: Hold) {
     this.person.visible = visible;
+    this.hold(hold?.weapon ?? null, hold?.pitch ?? 0);
     const t = w.tumble;
     const pose = this.person.animator.update(dt, {
+      hold: hold && { weapon: hold.weapon === 'pistol' ? 'pistol' : hold.weapon === 'bat' ? 'bat' : 'long', pitch: hold.pitch, swing: hold.swing, recoil: hold.recoil },
       forward: w.forward,
       side: w.side,
       airborne: w.airborne,
@@ -460,7 +506,10 @@ export class WalkerActor {
 const lookCount = 24;
 
 export class NpcRenderer {
-  private cars = new Map<number, { rig: VehicleRig; spin: number; style: CarStyle; paint: number; rider?: PersonActor; lean: number; yaw: number }>();
+  private cars = new Map<
+    number,
+    { rig: VehicleRig; spin: number; style: CarStyle; paint: number; rider?: PersonActor; lean: number; yaw: number; smoke?: Smoke }
+  >();
   private people = new Map<number, PersonActor>();
   /** Bicycles under cyclists, by person id. */
   private cycles = new Map<number, { rig: VehicleRig; spin: number; lean: number; yaw: number }>();
@@ -568,11 +617,21 @@ export class NpcRenderer {
       actor.spin += (car.speed / specs[car.style].wheelRadius) * dt;
       for (const w of actor.rig.wheels) w.setLocalEulerAngles((-actor.spin * 180) / Math.PI, 0, 0);
       if (actor.rider) this.ridden(actor, car.yaw, car.speed, dt, car.style);
+      // A shot-up car smokes from its engine; its rider has run off.
+      if (car.disabled) {
+        if (actor.rider) actor.rider.visible = false;
+        actor.smoke ??= new Smoke(this.app);
+        const [ex, ey, ez] = engineAt(specs[car.style]);
+        const c = Math.cos(car.yaw),
+          s = Math.sin(car.yaw);
+        actor.smoke.update(dt, 'smoke', new V3(car.x + ex * c + ez * s, car.y + ey, car.z - ex * s + ez * c), new V3(0, 0, 0));
+      }
     }
     for (const [id, actor] of this.cars)
       if (!seen.has(id)) {
         actor.rig.root.destroy();
         actor.rider?.root.destroy();
+        actor.smoke?.destroy();
         this.cars.delete(id);
       }
     const present = new Set(this.traffic.people.map((p) => p.id));
@@ -606,6 +665,23 @@ export class NpcRenderer {
         continue;
       }
       const looks = p.child ? this.looks.child : this.looks.adult;
+      if (p.down > 0) {
+        // Knocked over: flat on their back, limbs loose.
+        actor.apply(
+          actor.animator.update(dt, {
+            forward: 0,
+            side: 0,
+            airborne: false,
+            vy: 0,
+            swimming: false,
+            height: looks[p.look % looks.length].height,
+            tumble: { mode: 'flop', energy: 0, seed: p.id % 7 },
+          }),
+        );
+        const lying = new Quat().setFromEulerAngles(0, (p.yaw * 180) / Math.PI, 0).mul(new Quat().setFromEulerAngles(-90, 0, 0));
+        actor.tumble(new Vec3(p.x, p.y + 0.15, p.z), lying);
+        continue;
+      }
       actor.apply(
         actor.animator.update(dt, {
           forward: p.speed,

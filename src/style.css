@@ -490,3 +490,8 @@ body.creating #hud {
 #creator [hidden] {
   display: none !important;
 }
+
+.weapon {
+  right: 1.4rem;
+  bottom: 9.2rem;
+}

@@ -2,13 +2,25 @@
 // player on foot, and the odd mountain lion that stalks and pounces. Vehicles knock them
 // over. Groups appear in their habitat in a ring around the player and leave when far.
 import type { PhysicsWorld } from '../physics/world';
-import type { Simulation } from './simulation';
+import type { Simulation, Target } from './simulation';
 import type { AnimalKind } from '../world/models';
 
 export type Habitat = 'water' | 'town' | 'wood' | 'open';
 export type Species = 'doe' | 'buck' | 'fawn' | 'coyote' | 'lion';
 export type GroupType = 'deer' | 'coyote' | 'lion';
-export type AnimalState = 'graze' | 'roam' | 'flee' | 'chase' | 'backoff' | 'circle' | 'lurk' | 'stalk' | 'pounce' | 'retreat' | 'down';
+export type AnimalState =
+  | 'graze'
+  | 'roam'
+  | 'flee'
+  | 'chase'
+  | 'backoff'
+  | 'circle'
+  | 'lurk'
+  | 'stalk'
+  | 'pounce'
+  | 'retreat'
+  | 'down'
+  | 'defeated';
 
 export interface Animal {
   id: number;
@@ -32,7 +44,13 @@ export interface Animal {
   mother: Animal | null;
   /** Direction to keep running in while fleeing, pouncing or retreating. */
   heading: { x: number; z: number };
+  /** Damage points left; only coyotes and mountain lions can be defeated. */
+  health: number;
 }
+
+/** Hip height by species, for hit boxes. */
+const hipOf: Record<Species, number> = { doe: 0.85, buck: 0.92, fawn: 0.55, coyote: 0.55, lion: 0.68 };
+const healthOf: Record<Species, number> = { doe: 60, buck: 80, fawn: 30, coyote: 40, lion: 120 };
 
 export interface Group {
   id: number;
@@ -145,6 +163,7 @@ export class Wildlife {
         lastBite: -Infinity,
         mother: null,
         heading: { x: 0, z: -1 },
+        health: healthOf[sp],
       };
       if (sp === 'fawn') {
         const mothers = does();
@@ -191,9 +210,45 @@ export class Wildlife {
     for (const a of g.members) this.animals.splice(this.animals.indexOf(a), 1);
   }
 
+  /** Animals that shots and swings can hit near (x, z). */
+  targets(x: number, z: number, range: number): Target[] {
+    return this.animals
+      .filter((a) => a.state !== 'defeated' && Math.hypot(a.x - x, a.z - z) <= range + 1)
+      .map((a) => ({
+        kind: 'animal' as const,
+        x: a.x,
+        z: a.z,
+        y0: a.y,
+        y1: a.y + (a.state === 'down' ? hipOf[a.species] * 0.7 : hipOf[a.species] * 1.45),
+        radius: a.radius + 0.1,
+        hit: (damage: number, push: { x: number; z: number }) => this.hit(a, damage, push),
+      }));
+  }
+
+  /** Coyotes and lions lose health and are defeated at zero; others are knocked over. */
+  hit(a: Animal, damage: number, push: { x: number; z: number }) {
+    if (a.state === 'defeated') return;
+    const dangerous = a.species === 'coyote' || a.species === 'lion';
+    if (dangerous) {
+      a.health -= damage;
+      if (a.health <= 0) {
+        a.state = 'defeated';
+        a.timer = 2;
+        a.speed = 0;
+        // The rest of its group gets out of here.
+        const g = a.group;
+        g.state = g.type === 'lion' ? 'retreat' : 'alarmed';
+        g.timer = g.type === 'lion' ? wildlifeRules.lionRest : wildlifeRules.packFlee;
+        for (const m of g.members) if (m !== a && m.state !== 'down' && m.state !== 'defeated') m.state = g.type === 'lion' ? 'retreat' : 'flee';
+        return;
+      }
+    }
+    this.knockDown(a, push);
+  }
+
   /** Knocks an animal over, pushed along `push`; its group scatters. */
   knockDown(a: Animal, push: { x: number; z: number }) {
-    if (a.state === 'down') return;
+    if (a.state === 'down' || a.state === 'defeated') return;
     a.state = 'down';
     a.timer = wildlifeRules.down;
     const l = Math.hypot(push.x, push.z) || 1;
@@ -227,12 +282,25 @@ export class Wildlife {
           if (a.state !== 'down' && Math.abs(a.x - c.x) < 4 && Math.hypot(a.x - c.x, a.z - c.z) < c.radius + a.radius && a.y < c.y1 && a.y + 1 > c.y0)
             this.knockDown(a, { x: v.x, z: v.z });
     }
+    // Defeated animals tip over and fade away.
+    for (const a of [...this.animals])
+      if (a.state === 'defeated') {
+        a.timer -= dt;
+        if (a.timer <= 0) {
+          this.animals.splice(this.animals.indexOf(a), 1);
+          const g = a.group;
+          g.members.splice(g.members.indexOf(a), 1);
+          if (!g.members.length) this.groups.splice(this.groups.indexOf(g), 1);
+        }
+      }
     for (const g of this.groups) this.think(g, dt, sim, player, onFoot);
   }
 
   private think(g: Group, dt: number, sim: Simulation, player: { x: number; z: number; speed: number }, onFoot: boolean) {
     const r = wildlifeRules;
-    const nearest = Math.min(...g.members.map((a) => Math.hypot(a.x - player.x, a.z - player.z)));
+    const alive = g.members.filter((a) => a.state !== 'defeated');
+    if (!alive.length) return;
+    const nearest = Math.min(...alive.map((a) => Math.hypot(a.x - player.x, a.z - player.z)));
     if (g.timer > 0) g.timer -= dt;
     if (g.type === 'deer') {
       const fast = !onFoot && sim.mode !== 'foot' && Math.abs(player.speed) > 5;
@@ -258,7 +326,7 @@ export class Wildlife {
       g.state = 'calm';
       g.home = centroid(g.members);
     }
-    g.members.forEach((a, i) => this.act(a, i, g, dt, sim, player, onFoot));
+    g.members.forEach((a, i) => a.state !== 'defeated' && this.act(a, i, g, dt, sim, player, onFoot));
   }
 
   private act(a: Animal, index: number, g: Group, dt: number, sim: Simulation, player: { x: number; z: number }, onFoot: boolean) {

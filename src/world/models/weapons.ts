@@ -1,0 +1,48 @@
+// Low-poly weapons: a wooden baseball bat and three guns. Each points along -z, with the
+// grip (the hand) at the origin.
+import { MeshData, type Vec3 } from '../lowpoly';
+import type { WeaponId } from '../../gameplay/weapons';
+
+const gunmetal = 0x2a2d31,
+  steel = 0x4d5257,
+  wood = { bottom: 0x6e4527, top: 0x9a6a3f },
+  black = 0x17181a;
+
+export function weaponModel(id: WeaponId): MeshData {
+  const m = new MeshData();
+  const tube = (a: Vec3, b: Vec3, r: number, color: number | typeof wood, sides = 6) => m.cylinder(a, b, r, r, sides, color);
+  if (id === 'bat') {
+    // Knob, handle and a barrel that swells toward the end.
+    m.cylinder([0, 0, 0.08], [0, 0, 0.06], 0.028, 0.028, 8, 0x5b3a20);
+    m.cylinder([0, 0, 0.06], [0, 0, -0.3], 0.017, 0.022, 8, { bottom: 0x2a2a2a, top: 0x3a3a3a });
+    m.cylinder([0, 0, -0.3], [0, 0, -0.85], 0.022, 0.034, 8, { bottom: 0xc79a62, top: 0xe2bd87 });
+    m.cylinder([0, 0, -0.85], [0, 0, -0.9], 0.034, 0.026, 8, 0xd8b07a);
+    return m;
+  }
+  if (id === 'pistol') {
+    m.box(0, -0.05, 0.01, 0.03, 0.11, 0.045, black, [1, 1]);
+    m.box(0, 0.025, -0.07, 0.032, 0.04, 0.2, gunmetal);
+    tube([0, 0.03, -0.17], [0, 0.03, -0.18], 0.007, steel);
+    m.box(0, -0.015, -0.04, 0.012, 0.03, 0.035, gunmetal);
+    return m;
+  }
+  if (id === 'shotgun') {
+    // Stock behind the grip, receiver, pump and a long barrel.
+    m.box(0, -0.03, 0.22, 0.045, 0.1, 0.3, wood, [0.9, 0.9]);
+    m.box(0, -0.01, 0.02, 0.04, 0.07, 0.14, wood);
+    m.box(0, 0.015, -0.12, 0.045, 0.07, 0.2, gunmetal);
+    tube([0, 0.03, -0.2], [0, 0.03, -0.75], 0.013, steel, 8);
+    m.box(0, 0.002, -0.4, 0.05, 0.04, 0.16, wood);
+    tube([0, 0.0, -0.2], [0, 0.0, -0.62], 0.009, steel);
+    return m;
+  }
+  // Rifle: a long wooden stock, a bolt, a barrel and a scope.
+  m.box(0, -0.03, 0.25, 0.042, 0.11, 0.34, wood, [0.85, 0.9]);
+  m.box(0, -0.005, -0.05, 0.04, 0.06, 0.32, wood);
+  m.box(0, 0.03, -0.02, 0.035, 0.035, 0.2, gunmetal);
+  tube([0, 0.035, -0.2], [0, 0.035, -0.85], 0.009, steel, 8);
+  tube([0, 0.085, 0.06], [0, 0.085, -0.2], 0.016, black, 8);
+  tube([0, 0.085, -0.2], [0, 0.085, -0.24], 0.022, black, 8);
+  m.box(0.03, 0.04, 0.05, 0.03, 0.012, 0.012, steel);
+  return m;
+}

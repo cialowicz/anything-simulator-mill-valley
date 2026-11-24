@@ -1,0 +1,118 @@
+// The weapons you carry on foot: a bat and three guns, with fire rates, magazines that
+// reload themselves, and shot spread. Ammunition never runs out.
+import { V3 } from '../physics/math';
+
+export type WeaponId = 'bat' | 'pistol' | 'shotgun' | 'rifle';
+export const weaponIds: WeaponId[] = ['bat', 'pistol', 'shotgun', 'rifle'];
+
+export interface WeaponStats {
+  name: string;
+  damage: number;
+  /** Seconds between swings or shots. */
+  rate: number;
+  magazine?: number;
+  reload?: number;
+  range: number;
+  /** Full cone angle in radians. */
+  spread: number;
+  pellets: number;
+}
+
+const degree = Math.PI / 180;
+export const weaponStats: Record<WeaponId, WeaponStats> = {
+  bat: { name: 'Bat', damage: 34, rate: 0.55, range: 1.8, spread: 100 * degree, pellets: 0 },
+  pistol: { name: 'Pistol', damage: 20, rate: 0.22, magazine: 12, reload: 1.2, range: 120, spread: 0.8 * degree, pellets: 1 },
+  shotgun: { name: 'Shotgun', damage: 9, rate: 0.8, magazine: 6, reload: 2.4, range: 35, spread: 5 * degree, pellets: 8 },
+  rifle: { name: 'Rifle', damage: 70, rate: 1.1, magazine: 5, reload: 2.2, range: 400, spread: 0.1 * degree, pellets: 1 },
+};
+
+/** One random direction inside a cone: angle from the axis (0–1 of the half angle) and turn. */
+export interface Pellet {
+  off: number;
+  turn: number;
+}
+
+export interface Fire {
+  weapon: WeaponId;
+  pellets: Pellet[];
+}
+
+export class Armory {
+  current: WeaponId | null = null;
+  loaded: Record<WeaponId, number> = { bat: 0, pistol: 12, shotgun: 6, rifle: 5 };
+  /** Seconds left reloading (0 when not). */
+  reloading = 0;
+  private cooldown = 0;
+  private seed: number;
+  /** Aiming down the sights: the rifle shoots dead straight. */
+  aiming = false;
+
+  constructor(seed = 1) {
+    this.seed = seed >>> 0 || 1;
+  }
+
+  private random() {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
+    return this.seed / 4294967296;
+  }
+
+  get stats() {
+    return this.current ? weaponStats[this.current] : null;
+  }
+
+  select(id: WeaponId | null) {
+    if (id === this.current) return;
+    this.current = id;
+    this.reloading = 0;
+    this.cooldown = 0;
+  }
+
+  /** Starts reloading early (F). */
+  reload() {
+    const s = this.stats;
+    if (!s?.magazine || this.reloading > 0 || this.loaded[this.current!] === s.magazine) return;
+    this.reloading = s.reload!;
+  }
+
+  /** Advances timers; returns a shot or swing when the trigger fires one. */
+  update(dt: number, trigger: boolean): Fire | null {
+    const id = this.current;
+    if (!id) return null;
+    const s = weaponStats[id];
+    // Carry the leftover part of a frame into the next shot, so the rate holds on average.
+    this.cooldown = Math.max(trigger ? -dt : 0, this.cooldown - dt);
+    if (this.reloading > 0) {
+      this.reloading -= dt;
+      if (this.reloading > 0) return null;
+      this.reloading = 0;
+      this.loaded[id] = s.magazine!;
+    }
+    if (!trigger || this.cooldown > 1e-9) return null;
+    if (s.magazine && this.loaded[id] <= 0) {
+      this.reloading = s.reload!;
+      return null;
+    }
+    this.cooldown += s.rate;
+    if (s.magazine) {
+      this.loaded[id]--;
+      // Empty: start reloading straight away.
+      if (this.loaded[id] === 0) this.reloading = s.reload!;
+    }
+    const pellets = Array.from({ length: s.pellets }, () => ({ off: Math.sqrt(this.random()), turn: this.random() * Math.PI * 2 }));
+    return { weapon: id, pellets };
+  }
+
+  /** Directions for each pellet around `forward`, within the weapon's cone. */
+  spread(forward: V3, pellets: Pellet[]) {
+    const s = this.stats;
+    const half = s ? (this.current === 'rifle' && this.aiming ? 0 : s.spread / 2) : 0;
+    const f = forward.normalize();
+    const side = Math.abs(f.y) > 0.95 ? new V3(1, 0, 0) : f.cross(new V3(0, 1, 0)).normalize();
+    const up = side.cross(f).normalize();
+    return pellets.map(({ off, turn }) => {
+      const a = off * half;
+      const tilt = side.scale(Math.cos(turn)).add(up.scale(Math.sin(turn)));
+      return f.scale(Math.cos(a)).add(tilt.scale(Math.sin(a))).normalize();
+    });
+  }
+}

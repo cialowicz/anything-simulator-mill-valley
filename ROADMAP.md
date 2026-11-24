@@ -21,6 +21,7 @@
 - [Animals](specs/15-animals.md) — Dogs on leashes with a quarter of the townspeople, grazing deer herds with fawns, coyote packs and mountain lions that hunt a player on foot, all knocked over by cars. NPC traffic keeps off the airfield.
 - [Your character](specs/16-character.md) — A character creator for name, body, hair, facial hair, glasses and clothes, saved in the browser, plus the real barbers and clothes shops around town for a restyle.
 - [Bicycles and motorcycles](specs/17-bikes.md) — A BMX, road bike, mountain bike, scooter, dirt bike, sport bike and cruiser to ride, with leaning, a seated rider, traction control, and townspeople riding in traffic and on trails.
+- [Weapons](specs/18-weapons.md) — A bat, pistol, shotgun and rifle on foot, with magazines, reloads, a shoulder camera and rifle scope. Anything can be hit as a cartoon knockout: people fall and get up, crowds scatter, cars stall and smoke, and coyotes and mountain lions fade away.
 - Fixes — Tam Valley Elementary as a fast-travel spot; firmer shocks on the trucks and SUV; roads cut exactly along the terrain so hills never poke through; each frame advances the game, which ends the shudder at speed on 120 Hz screens.
 - Polish — Ragdolls settle flat and no limb sinks into the ground. A side-view check of the walk, run and jump. The Firefox browser tests are confirmed to draw on the GPU.
 
@@ -30,7 +31,7 @@ Building in phases, with a check-in after each:
 
 1. ~~Airfield off-limits to traffic, dogs and wild animals.~~ Done.
 2. ~~Character creator, and barber shops to change your look.~~ Done, plus bicycles and motorcycles.
-3. Weapons: bat, pistol, shotgun and rifle. Anything can be hit, as cartoon knockouts with no gore.
+3. ~~Weapons: bat, pistol, shotgun and rifle. Anything can be hit, as cartoon knockouts with no gore.~~ Done.
 4. Zombies in slow packs, and other monsters outside the core areas.
 5. Flowing water that reacts to weather and movement, swimming and diving with things to see underwater, and drowning in a sunk vehicle.
 6. Repair shops that add guns, rockets and ram plates to cars.

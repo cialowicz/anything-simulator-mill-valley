@@ -4,6 +4,7 @@ import { groundColor } from '../world/terrain-mesh';
 import { clockText } from '../gameplay/sky';
 import { Navigator } from '../gameplay/navigation';
 import { shopTitle } from '../gameplay/shops';
+import { weaponStats } from '../gameplay/weapons';
 
 const METERS_PER_PIXEL = 4;
 const compass = (dx: number, dz: number) =>
@@ -226,9 +227,19 @@ export function createHud(
         ? `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb) · W/S throttle · A/D roll · ↓/↑ pitch · Space brakes · Tab map · V view · R reset · Esc pause`
         : c
           ? 'W gas · S brake/reverse · A/D steer · Space handbrake · H horn · Tab map · V view · R reset · Esc pause'
-          : 'WASD walk · Shift run · Space jump · E enter or take a car · Tab map · V view · R reset · Esc pause',
+          : 'WASD walk · Shift run · Space jump · E enter or take a car · 1–4 weapons · Click fire · Tab map · Esc pause',
     );
     set('location', place(p.x, p.z) + ' · ' + clockText(hour()));
+    // The weapon in hand and its magazine.
+    const armory = game.armory;
+    const weapon = document.getElementById('weapon')!;
+    weapon.hidden = !armory.current;
+    if (armory.current) {
+      const s = weaponStats[armory.current];
+      const ammo = !s.magazine ? s.name : armory.reloading > 0 ? `${s.name} · Reloading…` : `${s.name} · ${armory.loaded[armory.current]} / ${s.magazine}`;
+      const el = document.getElementById('ammo')!;
+      if (el.textContent !== ammo) el.textContent = ammo;
+    }
     const heading = ((Math.round((-p.yaw * 180) / Math.PI) % 360) + 360) % 360;
     minimap.setAttribute('aria-label', `Local map, east ${Math.round(p.x)} m, north ${Math.round(-p.z)} m, heading ${heading}°`);
     drawMinimap(p, plane !== undefined, c !== undefined);
@@ -450,6 +461,36 @@ export function createHud(
         octx.fillStyle = `rgba(10, 12, 14, ${Math.min(0.6, (3 - game.knockedOut) * 0.4)})`;
         octx.fillRect(0, 0, w, h);
       }
+    }
+    // A crosshair for guns, a dot for the bat.
+    if (game.armory.current && game.mode === 'foot' && !game.paused && !game.helpless) {
+      const cx = w / 2,
+        cy = h / 2;
+      octx.strokeStyle = 'rgba(255,255,255,0.92)';
+      octx.fillStyle = 'rgba(255,255,255,0.92)';
+      octx.shadowColor = 'rgba(0,0,0,0.6)';
+      octx.shadowBlur = 3;
+      octx.lineWidth = 2;
+      if (game.armory.current === 'bat') {
+        octx.beginPath();
+        octx.arc(cx, cy, 2.5, 0, Math.PI * 2);
+        octx.fill();
+      } else {
+        const gap = game.armory.current === 'shotgun' ? 12 : 6,
+          len = 7;
+        octx.beginPath();
+        for (const [dx, dy] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ]) {
+          octx.moveTo(cx + dx * gap, cy + dy * gap);
+          octx.lineTo(cx + dx * (gap + len), cy + dy * (gap + len));
+        }
+        octx.stroke();
+      }
+      octx.shadowBlur = 0;
     }
     if (!plane || plane.crashed || game.paused) return;
     const b = plane.body;

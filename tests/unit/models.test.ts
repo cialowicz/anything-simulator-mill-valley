@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 import type { MeshData, Vec3 } from '../../src/world/lowpoly';
 import {
+  weaponModel,
   animalKinds,
   animalModel,
   carModel,
@@ -222,6 +223,17 @@ function personBounds(person: PersonModel) {
   }
   return { low, high };
 }
+
+describe('weapons', () => {
+  it.each(['bat', 'pistol', 'shotgun', 'rifle'] as const)('%s is well formed, small, and points forward', (id) => {
+    const m = weaponModel(id);
+    expectWellFormed(m);
+    expect(m.triangleCount).toBeLessThan(300);
+    const zs = m.positions.filter((_, i) => i % 3 === 2);
+    // The business end is ahead of the grip.
+    expect(Math.min(...zs)).toBeLessThan(-0.15);
+  });
+});
 
 describe('animals', () => {
   it.each(animalKinds.map((k) => [k] as const))('%s is well formed, in budget, and stands on its feet', (kind) => {

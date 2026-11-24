@@ -126,3 +126,33 @@ describe('keeping a tumbling body out of the ground', () => {
     for (const p of sunk) expect(p.y + lifted).toBeGreaterThanOrEqual(slope(p.x, p.z) - 1e-6);
   });
 });
+
+describe('holding weapons', () => {
+  const walking: Motion = { ...still, forward: 1.4 };
+  const held = (hold: NonNullable<Motion['hold']>, motion = walking, seconds = 0.5) => cycle({ ...motion, hold }, seconds).at(-1)!;
+
+  it('raises the arms forward to aim, following the aim up and down, while the legs keep walking', () => {
+    const level = held({ weapon: 'pistol', pitch: 0, swing: -1, recoil: 0 });
+    expect(x(level, 'rightUpperArm')).toBeGreaterThan(70);
+    expect(x(level, 'leftUpperArm')).toBeGreaterThan(60);
+    const up = held({ weapon: 'pistol', pitch: 0.5, swing: -1, recoil: 0 });
+    expect(x(up, 'rightUpperArm')).toBeGreaterThan(x(level, 'rightUpperArm') + 20);
+    const legs = cycle({ ...walking, hold: { weapon: 'long', pitch: 0, swing: -1, recoil: 0 } }).map((p) => x(p, 'leftThigh'));
+    expect(Math.max(...legs) - Math.min(...legs)).toBeGreaterThan(20);
+  });
+
+  it('rests the bat on the shoulder, then swings it across the body', () => {
+    const rest = held({ weapon: 'bat', pitch: 0, swing: -1, recoil: 0 }, still);
+    const start = held({ weapon: 'bat', pitch: 0, swing: 0.05, recoil: 0 }, still);
+    const end = held({ weapon: 'bat', pitch: 0, swing: 0.95, recoil: 0 }, still);
+    expect(x(rest, 'rightUpperArm')).toBeGreaterThan(100);
+    expect(start.joints.torso[1]).toBeGreaterThan(end.joints.torso[1] + 40);
+    expect(x(end, 'rightUpperArm')).toBeLessThan(x(start, 'rightUpperArm'));
+  });
+
+  it('kicks the arms up a little with recoil', () => {
+    const calm = held({ weapon: 'long', pitch: 0, swing: -1, recoil: 0 }, still);
+    const kick = held({ weapon: 'long', pitch: 0, swing: -1, recoil: 1 }, still);
+    expect(x(kick, 'rightUpperArm')).toBeGreaterThan(x(calm, 'rightUpperArm') + 5);
+  });
+});

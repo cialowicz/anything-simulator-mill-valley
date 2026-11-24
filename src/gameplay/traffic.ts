@@ -6,7 +6,7 @@ import { V3 } from '../physics/math';
 import type { KinematicBox } from '../physics/vehicle';
 import type { PhysicsWorld } from '../physics/world';
 import { Kind, type Edge, type Point } from '../world/map';
-import type { Npcs, Simulation } from './simulation';
+import type { Npcs, Simulation, Target } from './simulation';
 import { specs, type CarStyle } from './vehicles';
 import type { AirTraffic } from './air-traffic';
 import { stopSetback, type TrafficControl } from './traffic-control';
@@ -70,6 +70,10 @@ export interface NpcCar {
   yellow: { edge: Edge; go: boolean } | null;
   /** Seconds the player has been in this driver's way. */
   annoyed: number;
+  /** Damage points left before the car stalls for good. */
+  health: number;
+  /** Shot until it stalled: it stays put, smoking, with nobody inside. */
+  disabled: boolean;
   /** Simulation time of this driver's last honk. */
   lastHonk: number;
 }
@@ -112,6 +116,11 @@ export interface Person {
   dog: Dog | null;
   /** The bicycle a cyclist rides, or null on foot. */
   cycle: 'roadBike' | 'bmx' | 'mountainBike' | null;
+  /** Seconds left lying knocked over. */
+  down: number;
+  /** Seconds left running away from `threat`. */
+  panic: number;
+  threat: Point;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -173,6 +182,8 @@ export interface Dog {
   look: number;
   /** Where it's wandering to, relative to its owner's side. */
   sniff: { side: number; back: number; time: number };
+  /** Seconds left knocked over. */
+  down: number;
 }
 
 const leash = 2.5;
@@ -292,6 +303,8 @@ export class Traffic implements Npcs {
       yellow: null,
       annoyed: 0,
       lastHonk: -Infinity,
+      health: 100,
+      disabled: false,
     };
     this.place(car);
     this.cars.push(car);
@@ -329,10 +342,13 @@ export class Traffic implements Npcs {
       waiting: 0,
       dog: null,
       cycle,
+      down: 0,
+      panic: 0,
+      threat: { x: 0, z: 0 },
     };
     // About a quarter of grown-ups on foot walk a dog.
     if (!child && !cycle && this.rand() < 0.25)
-      person.dog = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, look: Math.floor(this.rand() * 4), sniff: { side: 0.8, back: 0.5, time: 0 } };
+      person.dog = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, look: Math.floor(this.rand() * 4), sniff: { side: 0.8, back: 0.5, time: 0 }, down: 0 };
     person.baseSide = person.side = this.sidewalk(edge);
     this.placePerson(person);
     this.people.push(person);
@@ -538,6 +554,78 @@ export class Traffic implements Npcs {
     this.boxes = this.boxes.filter((b) => this.cars.includes(b.car));
   }
 
+  /** Scares pedestrians within `radius` of (x, z): they run away for 8 s. */
+  alarm(x: number, z: number, radius: number) {
+    for (const p of this.people)
+      if (p.down <= 0 && Math.hypot(p.x - x, p.z - z) <= radius) {
+        p.panic = 8;
+        p.threat = { x, z };
+      }
+  }
+
+  /** People, dogs and cars that shots and swings can hit, near (x, z). */
+  targets(x: number, z: number, range: number): Target[] {
+    const out: Target[] = [];
+    const near = (a: { x: number; z: number }, extra: number) => Math.hypot(a.x - x, a.z - z) <= range + extra;
+    for (const p of this.people) {
+      if (near(p, 1))
+        out.push({
+          kind: 'person',
+          x: p.x,
+          z: p.z,
+          y0: p.y,
+          y1: p.y + (p.down > 0 ? 0.45 : 1.7),
+          radius: p.down > 0 ? 0.8 : 0.35,
+          hit: (_damage, push, _point, melee) => {
+            p.down = melee ? 2 : 3;
+            p.panic = 0;
+            p.threat = { x: p.x - push.x, z: p.z - push.z };
+            p.push.x += push.x * 0.25;
+            p.push.z += push.z * 0.25;
+          },
+        });
+      const dog = p.dog;
+      if (dog && near(dog, 1))
+        out.push({
+          kind: 'animal',
+          x: dog.x,
+          z: dog.z,
+          y0: dog.y,
+          y1: dog.y + 0.6,
+          radius: 0.3,
+          hit: () => {
+            dog.down = 2;
+            // The owner grabs the leash and runs.
+            p.panic = 8;
+            p.threat = { x: dog.x, z: dog.z };
+          },
+        });
+    }
+    for (const b of this.boxes) {
+      if (!near(b.car, b.car.length)) continue;
+      for (const c of b.circles)
+        out.push({ kind: 'car', x: c.x, z: c.z, y0: c.y0, y1: c.y1, radius: c.radius, hit: (damage) => this.damageCar(b.car, damage) });
+    }
+    return out;
+  }
+
+  /** Takes damage points off an NPC car; at zero it stalls for good and the driver runs. */
+  damageCar(car: NpcCar, damage: number) {
+    if (car.disabled) return;
+    car.health -= damage;
+    if (car.health > 0) return;
+    car.disabled = true;
+    car.stunned = Infinity;
+    car.speed = 0;
+    const driver = this.addPerson(car.edge, car.forward, car.s);
+    driver.cycle = null;
+    driver.dog = null;
+    driver.side = car.lane - (car.width / 2 + 0.7);
+    driver.panic = 8;
+    driver.threat = { x: car.x, z: car.z };
+    this.placePerson(driver);
+  }
+
   /** Removes every NPC car, pedestrian and airplane. */
   clear() {
     this.honks.length = 0;
@@ -596,7 +684,7 @@ export class Traffic implements Npcs {
         circles,
         velocity: new V3(fx * car.speed, 0, fz * car.speed),
         onHit: () => {
-          car.stunned = 3;
+          if (!car.disabled) car.stunned = 3;
           car.speed = 0;
         },
       };
@@ -629,6 +717,8 @@ export class Traffic implements Npcs {
       yellow: null,
       annoyed: 0,
       lastHonk: -Infinity,
+      health: 100,
+      disabled: false,
     });
     this.place(car);
   }
@@ -891,6 +981,26 @@ export class Traffic implements Npcs {
   }
 
   private walk(p: Person, dt: number, sim: Simulation, movers: { body: { position: V3; forward: V3; right: V3 }; width: number; speed: number }[]) {
+    if (p.dog && p.dog.down > 0) p.dog.down = Math.max(0, p.dog.down - dt);
+    // Knocked over: lie still, then get up and run.
+    if (p.down > 0) {
+      p.down = Math.max(0, p.down - dt);
+      p.speed = 0;
+      if (p.down === 0) p.panic = 8;
+      this.placePerson(p, dt);
+      return;
+    }
+    if (p.panic > 0) {
+      p.panic = Math.max(0, p.panic - dt);
+      // Run along the path, whichever way leads away from the threat.
+      const here = this.pointAt(p.edge, p.forward, p.s, 0);
+      if (here.dx * (p.x - p.threat.x) + here.dz * (p.z - p.threat.z) < 0) {
+        p.forward = !p.forward;
+        p.s = p.edge.length - p.s;
+        p.side = -p.side;
+        p.baseSide = -p.baseSide;
+      }
+    }
     // Hop away from vehicles bearing down on us.
     let threatened = false;
     for (const m of movers) {
@@ -940,7 +1050,7 @@ export class Traffic implements Npcs {
       const rx = w.x - p.x,
         rz = w.z - p.z;
       const along = rx * fx + rz * fz;
-      blocked = along > 0 && along < 1.4 && Math.abs(-rx * fz + rz * fx) < 0.7;
+      blocked = p.panic <= 0 && along > 0 && along < 1.4 && Math.abs(-rx * fz + rz * fx) < 0.7;
     }
     if (blocked || p.hop > 0) {
       p.speed = 0;
@@ -954,9 +1064,10 @@ export class Traffic implements Npcs {
       }
     } else {
       p.waiting = 0;
-      p.speed = p.pace;
-      p.s += p.pace * dt;
-      p.phase += p.pace * dt * (p.child ? 7.5 : 6);
+      const pace = p.panic > 0 ? Math.max(p.pace, 3.6) : p.pace;
+      p.speed = pace;
+      p.s += pace * dt;
+      p.phase += pace * dt * (p.child ? 7.5 : 6);
     }
     // Drift toward this path's walking line (crossing streets at junctions).
     p.side += Math.max(-1.2 * dt, Math.min(1.2 * dt, p.baseSide - p.side));

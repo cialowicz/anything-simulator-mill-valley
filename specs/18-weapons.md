@@ -1,0 +1,57 @@
+# Weapons
+
+**Status** — Approved and implemented
+
+On foot you can carry a baseball bat, a pistol, a shotgun and a rifle to defend yourself from coyotes, mountain lions and, later, monsters. Anything can be hit. Hits are cartoon knockouts with no blood or gore: people and animals tip over and get back up, dangerous animals that take enough hits fade away, and cars stall and smoke.
+
+## Carrying and switching
+
+- **1** bat, **2** pistol, **3** shotgun, **4** rifle, **0** or **Q** puts it away. The mouse wheel cycles through them.
+- Weapons work on foot only. Getting into a vehicle puts yours away. Car guns come with the [car shop](../ROADMAP.md).
+- **Left mouse** swings or fires, and holding it repeats at the weapon's rate. **Right mouse** aims: the camera moves in over your right shoulder, and the rifle zooms three times.
+- Ammunition never runs out, but magazines do. A weapon reloads by itself when empty, and **F** reloads early. Switching weapons cancels a reload.
+
+| Weapon | Hit | Damage | Rate | Magazine | Reload | Range | Spread |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Bat | Swing, 1.8 m reach in a 100° arc in front | 34, plus a shove | 0.55 s | — | — | 1.8 m | — |
+| Pistol | One bullet | 20 | 0.22 s | 12 | 1.2 s | 120 m | 0.8° |
+| Shotgun | Eight pellets | 9 each | 0.8 s | 6 | 2.4 s | 35 m | 5° |
+| Rifle | One bullet | 70 | 1.1 s | 5 | 2.2 s | 400 m | 0.1° (0° aimed) |
+
+- Bullets travel instantly along the line through the crosshair. They stop at the first thing they meet: a building, the ground, a vehicle, a person or an animal. Spread is a random cone around that line, the same for each shot in a test run.
+
+## What happens when you hit something
+
+| Target | Result |
+| --- | --- |
+| Townspeople | Knocked over for 3 s (2 s by the bat), then they get up and run away from you for 8 s. Nobody is ever hurt for good. |
+| Anyone nearby | A gunshot within 40 m makes pedestrians run away from you for 8 s. |
+| NPC cars | Each car has 100 points. At 0 it stalls for good: it stops, smokes, and the driver jumps out and runs. |
+| Your own vehicles | Shots cost a car 0.3% condition per damage point and leave a small dent where they hit. |
+| Deer, fawns and dogs | Knocked over, then they run away. They're never defeated. |
+| Coyotes (40 points) and mountain lions (120) | Knocked back with each hit. At 0 points they tip over and fade away over 2 s. A hit coyote's pack runs off. |
+
+- The bat shoves people and animals 3 m/s away from you.
+
+## On screen and in your ears
+
+- A crosshair marks the center of the screen while you hold a gun. The weapon panel shows its name and ammunition, for example **Pistol · 9 / 12**, or **Reloading…**.
+- Your character holds the weapon: the bat over the shoulder until it swings, the pistol in both hands, and the long guns at the shoulder. Arms follow your aim up and down, and legs keep walking and running.
+- Each shot has a muzzle flash, a brief bright tracer line and a puff of dust or sparks where it lands. A hit person or animal shows a white "pow" puff.
+- Each gun has its own synthesized shot: a pistol crack, a shotgun boom, a rifle crack with a long tail. The bat whooshes and thwacks, and reloading clicks.
+
+## Acceptance checks
+
+These checks are unit tests in `tests/unit/weapons.test.ts`, except where marked.
+
+| Check | Pass condition |
+| --- | --- |
+| Fire rate and magazines | Holding the trigger fires each gun at its rate until the magazine is empty, then reloads for the listed time and fires again. **F** reloads early. Switching cancels a reload. Shotguns fire eight pellets inside a 5° cone. |
+| Only on foot | In a vehicle, firing does nothing and the weapon is put away. |
+| First thing hit | A shot stops at a wall in front of a person behind it. It hits the nearest of two people in line, and the ground ends a downward shot. |
+| Bat | A swing hits someone 1.5 m in front and shoves them away. It misses someone 1.5 m behind. |
+| Townspeople | A shot person falls, gets up after 3 s and runs away. People within 40 m of a gunshot run away, and those farther off don't. |
+| NPC cars | Five pistol hits stall an NPC car for good, and its driver runs away. |
+| Animals | Enough hits defeat a coyote, which fades out and is removed after 2 s. A deer is knocked over and runs away, and is never removed. |
+| Your vehicles | Shooting your parked Maluch costs condition and adds a dent. |
+| In the browser (e2e) | Press **2** for the pistol: the panel shows **Pistol · 12 / 12** and a crosshair appears. Click to fire: the count drops and an NPC car in your sights takes damage. Press **1** and swing the bat at a person beside you: they fall over. |

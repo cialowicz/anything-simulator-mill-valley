@@ -37,6 +37,8 @@ import { SoundSystem } from '../audio/sound';
 import { loadHero, saveHero } from '../gameplay/character';
 import { shopSpots, shopTitle } from '../gameplay/shops';
 import { Creator } from './creator';
+import { Effects } from './effects';
+import { V3 } from '../physics/math';
 import { Gearbox, cylindersOf, pan, silentState } from '../audio/mix';
 import { Car } from '../physics/car';
 import { graphics, loadSettings, type Settings } from '../settings';
@@ -225,6 +227,38 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   extraKeys.KeyM = () => {
     audio.muted = !audio.muted;
   };
+  // Weapons: shots and swings become tracers, puffs and sounds; the hero holds the weapon.
+  const effects = new Effects(app);
+  let lastShot = -Infinity,
+    lastSwing = -Infinity,
+    wasReloading = false;
+  const fireworks = () => {
+    const fired = new Set<string>();
+    for (const shot of game.shots) {
+      effects.shot(shot);
+      if (shot.weapon !== 'bat' && !fired.has(shot.weapon)) {
+        fired.add(shot.weapon);
+        audio.gunshot(shot.weapon);
+        lastShot = elapsed;
+      }
+    }
+    game.shots.length = 0;
+    for (const swing of game.swings) {
+      audio.swing(swing.hit);
+      if (swing.hit) effects.thwack(swing.at);
+      lastSwing = elapsed;
+    }
+    game.swings.length = 0;
+    const reloading = game.armory.reloading > 0;
+    if (reloading !== wasReloading) audio.click();
+    wasReloading = reloading;
+  };
+  const hold = () => {
+    const weapon = game.armory.current;
+    if (!weapon) return undefined;
+    const swing = elapsed - lastSwing;
+    return { weapon, pitch: game.lookPitch, swing: swing < 0.45 ? swing / 0.45 : -1, recoil: Math.max(0, 1 - (elapsed - lastShot) / 0.15) };
+  };
   let gearbox: { id: string; box: Gearbox } | null = null;
   let stepDistance = 0,
     lastThump = -Infinity;
@@ -333,6 +367,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     places.hidden = !played;
     if (!game.paused) {
       played = true;
+      // Shots go where the camera (and its crosshair) points.
+      const eyePos = camera.getPosition(),
+        look = camera.forward;
+      game.aimRay = game.mode === 'foot' ? { origin: new V3(eyePos.x, eyePos.y, eyePos.z), dir: new V3(look.x, look.y, look.z) } : null;
       for (const h of frameSteps(dt)) {
         game.step(h, keys);
         stepped();
@@ -356,7 +394,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const bike = game.current?.spec.kind === 'car' && game.current.spec.bike ? game.current : undefined;
     const saddle = bike && !creator.open && !game.firstPerson ? vehicles.get(bike.id)?.saddle : null;
     if (bike && saddle && bike.spec.kind === 'car') walker.ride(dt, saddle, bike.spec.style, bike.physics.speed, bike.spec.wheelRadius);
-    else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && (!game.firstPerson || tumbling || !played)));
+    else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && (!game.firstPerson || tumbling || !played)), hold());
     if (creator.open) rig.showcase(dt, game);
     else rig.update(dt, game, !played);
     const eye = camera.getPosition();
@@ -372,6 +410,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     scenery.update(eye, 2, elapsed);
     signals.update(eye, traffic.time);
     listen(eye, dt);
+    fireworks();
+    effects.update(dt);
     animals.update(dt, eye, quality.detail > 1000 ? 400 : 220, game.npcs !== undefined);
     npcs.update(dt, eye, quality.detail > 1000 ? 650 : 250, game.npcs !== undefined);
     hud.reticle();

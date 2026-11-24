@@ -189,6 +189,51 @@ export class SoundSystem {
     this.burst(Math.min(1, impact / 15) * 0.9, 180, 0.35);
   }
 
+  /** A gunshot: a sharp crack of noise with a low thump, by weapon. */
+  gunshot(weapon: 'pistol' | 'shotgun' | 'rifle') {
+    if (!this.ctx) return;
+    const shape = {
+      pistol: { level: 0.55, crack: 2400, tail: 0.18, thump: 110 },
+      shotgun: { level: 0.85, crack: 1100, tail: 0.45, thump: 70 },
+      rifle: { level: 0.8, crack: 3200, tail: 0.7, thump: 90 },
+    }[weapon];
+    this.burst(shape.level, shape.crack, shape.tail, 'bandpass');
+    this.burst(shape.level * 0.9, 400, shape.tail * 0.6);
+    this.tone(shape.thump, shape.level * 0.6, 0.12);
+  }
+
+  /** The bat: a whoosh, and a thwack if it connects. */
+  swing(hit: boolean) {
+    if (!this.ctx) return;
+    this.burst(0.12, 700, 0.25, 'bandpass');
+    if (hit) {
+      this.burst(0.5, 900, 0.08, 'bandpass');
+      this.tone(160, 0.35, 0.08);
+    }
+  }
+
+  /** A magazine click. */
+  click() {
+    if (!this.ctx) return;
+    this.burst(0.2, 3500, 0.04, 'bandpass');
+  }
+
+  /** A short dropping tone, for thumps under shots. */
+  private tone(frequency: number, level: number, duration: number) {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(frequency * 1.6, t);
+    o.frequency.exponentialRampToValueAtTime(frequency * 0.5, t + duration);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(level, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    o.connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + duration + 0.02);
+  }
+
   /** A soft footstep tap. */
   step(running: boolean) {
     if (!this.ctx) return;
