@@ -70,10 +70,14 @@ jobs:
       # Firefox a display, and a PulseAudio null sink lets the Web Audio context start.
       - name: Install software rendering, a virtual display and a null sound card
         run: |
-          sudo apt-get install -y --no-install-recommends libgl1-mesa-dri libegl-mesa0 xvfb pulseaudio
+          # libegl1 is the libEGL.so.1 loader Chromium's ANGLE opens. Without it, Chromium
+          # silently falls back to SwiftShader and the gameplay tests time out.
+          sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri xvfb pulseaudio
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink sink_name=ci
           pactl set-default-sink ci
+      - name: Check that WebGL draws with llvmpipe
+        run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --retries=0 tests/e2e/00-project-scaffold.spec.ts -g llvmpipe
       - run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/4
       - if: failure()
         uses: actions/upload-artifact@v7
