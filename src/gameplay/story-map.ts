@@ -21,7 +21,7 @@ export function townSafeAreas(world: MillValley): SafeArea[] {
  * The nearest open spot to `near`, between `min` and `max` meters away: dry, level enough,
  * off the road (unless allowed), out of buildings, and clear of `taken`.
  */
-function clearSpot(
+export function clearSpot(
   world: MillValley,
   near: Place,
   taken: { x: number; z: number; r: number }[],

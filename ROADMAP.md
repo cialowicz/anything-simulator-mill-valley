@@ -35,6 +35,7 @@
 - Polish — Ragdolls settle flat and no limb sinks into the ground. A side-view check of the walk, run and jump. The Firefox browser tests are confirmed to draw on the GPU.
 - [Modeled engines](specs/10-sound.md) — Engines built from cylinder firing pulses through an exhaust pipe in an AudioWorklet: a Maluch twin, inline fours, a burbling cross-plane V8, motorcycle singles, a sport-bike four and a V-twin cruiser, with clutch slip, shift cuts, a rev limiter, overrun pops and passing traffic on the same model.
 - [Recorded sounds](specs/10-sound.md#recorded-sounds) — CC0 recordings for the pistol, shotgun, rifle and car machine guns (The Free Firearm Sound Library), the rocket burst, bat hits, crashes, and hard or soft footsteps by surface, with random variants and pitch, about 1 MB in all.
+- [Activities](specs/24-activities.md) — Four time trials on real roads (Miller Avenue, Panoramic Highway, Camino Alto and the Blithedale Ridge fire road) with gold, silver and bronze times from each route's bends, finding Maya's runaway dog Biscuit by his barking, pizza delivery shifts for Chef Gio at D'Angelos with a timer and stars, and photos of Mt. Tamalpais, Richardson Bay and downtown from the town's peaks and lookouts, kept in a journal album.
 - [Real trees and parks](specs/23-parks-and-trees.md) — 280,000 trees and 120,000 shrubs found in the USGS LiDAR scan, each at its real spot, height and spread, as redwoods, oaks, bay laurels and eucalyptus, with single-crown stand-ins in the distance. The town's 110 mapped sports pitches drawn with their lines, nets, hoops, goals and backstops, 23 playgrounds filled with equipment, and park benches and picnic tables, all solid.
 - [Sound in space](specs/10-sound.md#sound-in-space) — Town sounds placed ahead, behind, above or below with HRTF panning; Doppler on passing cars and a new drone from the pattern airplanes; street and canyon echoes from impulse responses made in code, blended by the buildings and hillsides around you.
 
@@ -60,10 +61,9 @@ Better sound, in phases with a check-in after each:
 
 - A radio with code-made music.
 - Collectibles at real landmarks that unlock vehicles and paint colors.
-- More challenges: deliveries, precision landings, and a downhill run.
+- More challenges: precision landings and a downhill run.
 - Police that chase you after a carjacking.
 - A parachute, mountain bikes for the fire roads, and sailing.
 - Building interiors and shop signs downtown.
 - Gamepad and touch controls.
-- Saved race records.
 

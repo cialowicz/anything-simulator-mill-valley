@@ -1,0 +1,153 @@
+// Draws the activities in the world: Maya and Chef Gio with a blue "?" when they have
+// something for you, Biscuit (sitting where he's hiding, or trotting after you), the time
+// trial gates (start gates when you're free, the next checkpoint while racing), and a camera
+// on a tripod at every photo spot.
+import { type AppBase, Entity, type Mesh } from 'playcanvas';
+import type { Activities, ActivityHost, GiverId } from '../gameplay/activities';
+import type { PhysicsWorld } from '../physics/world';
+import { MeshData } from '../world/lowpoly';
+import { personModel, propModel, type PersonLook } from '../world/models';
+import { PersonActor } from './actors';
+import { AnimalActor } from './animals';
+import { glowMaterial, meshEntity, toMesh } from './meshes';
+
+const looks: Record<GiverId, PersonLook> = {
+  maya: { skin: 0x8d5a3b, hair: 0x1f1410, shirt: 0xf08a2a, pants: 0x3a5a8a, shoes: 0xe8e8e8, height: 1.32, build: 0.3, hairStyle: 'ponytail' },
+  gio: { skin: 0xd9a77e, hair: 0x2a2018, shirt: 0xf6f4ee, pants: 0x2b2b2b, shoes: 0x1b1b1b, height: 1.74, build: 0.75, hairStyle: 'cap', cap: 0xf6f4ee, beard: 'mustache' },
+};
+
+/** A chunky question mark, 0.7 m tall, standing on y = 0. */
+function questionModel() {
+  const m = new MeshData();
+  const c = 0x4fb3ff;
+  m.box(0, 0.08, 0, 0.13, 0.13, 0.13, c);
+  m.box(0, 0.3, 0, 0.12, 0.18, 0.12, c);
+  m.box(0.12, 0.46, 0, 0.12, 0.12, 0.12, c);
+  m.box(0.16, 0.6, 0, 0.12, 0.2, 0.12, c);
+  m.box(0.02, 0.72, 0, 0.3, 0.12, 0.12, c);
+  m.box(-0.14, 0.62, 0, 0.12, 0.12, 0.12, c);
+  return m;
+}
+
+/** A camera on a tripod, 1.5 m tall. */
+function cameraModel(done: boolean) {
+  const m = new MeshData();
+  const leg = 0x3a3a3a;
+  for (let k = 0; k < 3; k++) {
+    const a = (k * Math.PI * 2) / 3;
+    m.cylinder([Math.cos(a) * 0.35, 0, Math.sin(a) * 0.35], [0, 1.25, 0], 0.025, 0.02, 4, leg);
+  }
+  m.box(0, 1.37, 0, 0.36, 0.24, 0.2, done ? 0x8a8f94 : 0x2a2d31);
+  m.cylinder([0, 1.37, -0.1], [0, 1.37, -0.25], 0.08, 0.07, 8, done ? 0x9aa0a6 : 0x15171a);
+  m.box(0.1, 1.53, 0, 0.1, 0.06, 0.08, done ? 0xb0b0b0 : 0xffd23a);
+  return m;
+}
+
+export class ActivityRenderer {
+  private people = new Map<GiverId, { actor: PersonActor; mark: Entity }>();
+  private dog: AnimalActor;
+  private gates = new Map<string, Entity>();
+  private cameras = new Map<string, Entity>();
+  private meshes = new Map<string, Mesh>();
+  private time = 0;
+
+  constructor(
+    private readonly app: AppBase,
+    private readonly world: PhysicsWorld,
+    private readonly activities: Activities,
+  ) {
+    this.dog = new AnimalActor(app, 'golden');
+    this.dog.visible = false;
+  }
+
+  private mesh(key: string, build: () => MeshData) {
+    let m = this.meshes.get(key);
+    if (!m) {
+      m = toMesh(this.app.graphicsDevice, build());
+      m.incRefCount();
+      this.meshes.set(key, m);
+    }
+    return m;
+  }
+
+  private ground(x: number, z: number) {
+    return this.world.ground(x, z, 1e4).y;
+  }
+
+  update(dt: number, camera: { x: number; z: number }, host: ActivityHost) {
+    this.time += dt;
+    const a = this.activities;
+    const near = (q: { x: number; z: number }, range: number) => Math.hypot(q.x - camera.x, q.z - camera.z) < range;
+    // Maya and Chef Gio.
+    for (const id of ['maya', 'gio'] as const) {
+      const spot = a.map[id];
+      let p = this.people.get(id);
+      if (!near(spot, 300)) {
+        if (p) p.actor.visible = false;
+        continue;
+      }
+      if (!p) {
+        const actor = new PersonActor(this.app, `activity-${id}`, personModel(looks[id]));
+        const mark = meshEntity(this.app.graphicsDevice, 'Activity', this.mesh('question', questionModel), { castShadows: false, material: glowMaterial() });
+        actor.root.addChild(mark);
+        this.people.set(id, (p = { actor, mark }));
+      }
+      p.actor.visible = true;
+      p.actor.apply(p.actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: looks[id].height }));
+      p.actor.stand(spot.x, this.ground(spot.x, spot.z), spot.z, spot.yaw);
+      p.mark.enabled = a.hasNews(id);
+      p.mark.setLocalEulerAngles(0, this.time * 120, 0);
+      p.mark.setLocalPosition(0, looks[id].height + 0.45 + Math.sin(this.time * 3) * 0.08, 0);
+    }
+    // Biscuit: sitting and wagging while lost, trotting after you once found, hidden in a car.
+    const dog = a.dog;
+    const showDog = dog !== null && !dog.riding && near(dog, 250);
+    this.dog.visible = showDog;
+    if (showDog) this.dog.update(dt, dog!.x, this.ground(dog!.x, dog!.z), dog!.z, dog!.yaw, dog!.speed, { wag: true });
+    // Gates: the next checkpoint while racing, the start gates when you're free to race.
+    const wanted = new Map<string, { x: number; z: number; dx: number; dz: number; color: number }>();
+    const r = a.running;
+    if (r?.kind === 'trial') {
+      const t = a.map.trials[r.trial];
+      const g = r.phase === 'run' ? t.gates[r.next] : t.start;
+      wanted.set(`${t.id}:${r.phase === 'run' ? r.next : 'start'}`, { ...g, color: r.next === t.gates.length - 1 ? 0xf4f1ea : 0xffc23a });
+    } else if (!r && !host.plane)
+      for (const t of a.map.trials) if (near(t.start, 700)) wanted.set(`${t.id}:start`, { ...t.start, color: 0x2d9b5f });
+    for (const [key, e] of this.gates)
+      if (!wanted.has(key)) {
+        e.destroy();
+        this.gates.delete(key);
+      }
+    for (const [key, g] of wanted) {
+      if (this.gates.has(key)) continue;
+      const e = meshEntity(this.app.graphicsDevice, 'Trial gate', this.mesh(`gate${g.color}`, () => propModel('raceGate', 0, g.color)), { castShadows: false });
+      e.setPosition(g.x, this.ground(g.x, g.z), g.z);
+      e.setEulerAngles(0, (Math.atan2(-g.dx, -g.dz) * 180) / Math.PI, 0);
+      this.app.root.addChild(e);
+      this.gates.set(key, e);
+    }
+    // Photo spots.
+    for (const spot of a.map.photos) {
+      const done = a.progress.photos.includes(spot.id);
+      const key = spot.id + (done ? ':done' : '');
+      const old = this.cameras.get(spot.id);
+      if (!near(spot, 300)) {
+        if (old) {
+          old.destroy();
+          this.cameras.delete(spot.id);
+        }
+        continue;
+      }
+      if (old && old.name === key) continue;
+      old?.destroy();
+      const e = meshEntity(this.app.graphicsDevice, key, this.mesh(done ? 'camera-done' : 'camera', () => cameraModel(done)));
+      e.name = key;
+      e.setPosition(spot.x, this.ground(spot.x, spot.z), spot.z);
+      const tx = spot.subject.x - spot.x,
+        tz = spot.subject.z - spot.z;
+      e.setEulerAngles(0, (Math.atan2(-tx, -tz) * 180) / Math.PI, 0);
+      this.app.root.addChild(e);
+      this.cameras.set(spot.id, e);
+    }
+  }
+}

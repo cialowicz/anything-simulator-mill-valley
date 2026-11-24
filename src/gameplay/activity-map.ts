@@ -1,0 +1,307 @@
+// Where the activities happen: time-trial routes along real roads with their checkpoints and
+// medal times, Maya's park and Biscuit's hiding spots, Chef Gio's pizza place and the houses
+// that order from it, and the photo spots with what to photograph from each.
+import { Kind, type Edge, type MillValley, type Point } from '../world/map';
+import { clearSpot } from './story-map';
+
+export interface Gate extends Point {
+  /** Pass within this distance of the gate's center. */
+  radius: number;
+  /** Direction of travel. */
+  dx: number;
+  dz: number;
+}
+
+export interface Trial {
+  id: string;
+  name: string;
+  road: string;
+  points: Point[];
+  length: number;
+  start: Gate;
+  /** Checkpoints in order; the last is the finish. */
+  gates: Gate[];
+  /** Seconds: the reference and the medal times. */
+  reference: number;
+  gold: number;
+  silver: number;
+  bronze: number;
+}
+
+export interface PhotoSpot extends Point {
+  id: string;
+  name: string;
+  subject: { name: string; x: number; y: number; z: number };
+}
+
+export interface ActivityMap {
+  trials: Trial[];
+  maya: Point & { yaw: number; park: string };
+  dogSpots: Point[];
+  gio: Point & { yaw: number; shop: string };
+  /** Curbside delivery points in front of houses. */
+  houses: Point[];
+  photos: PhotoSpot[];
+}
+
+export const trialPlan = [
+  { id: 'miller', name: 'Miller Avenue Sprint', road: 'Miller Avenue', start: 'downtown', max: 2400 },
+  { id: 'panoramic', name: 'Panoramic Climb', road: 'Panoramic Highway', start: 'low', max: 3200 },
+  { id: 'camino', name: 'Camino Alto Hill', road: 'Camino Alto', start: 'low', max: 2200 },
+  { id: 'ridge', name: 'Blithedale Ridge Run', road: 'Blithedale Ridge Fire Road', start: 'low', max: 2600 },
+] as const;
+
+export const medalRules = { lateral: 6, accel: 3.5, brake: 6, paved: 28, dirt: 16, gold: 1.15, silver: 1.4, bronze: 1.75, gateSpacing: 250, gateMargin: 6 };
+
+const drivable = (e: Edge) => e.kind <= Kind.Track || e.kind === Kind.Link;
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/**
+ * A route along the edges named `road`: from its end nearest downtown or its lowest end,
+ * taking the straightest way on at each junction, up to `max` meters. Points carry the
+ * road's width there and whether it's unpaved.
+ */
+export function trialRoute(world: MillValley, road: string, start: 'downtown' | 'low', max: number) {
+  const edges = world.edges.filter((e) => e.name === road && drivable(e));
+  if (!edges.length) return null;
+  const at = new Map<number, Edge[]>();
+  for (const e of edges)
+    for (const n of [e.a, e.b]) {
+      if (!at.has(n)) at.set(n, []);
+      at.get(n)!.push(e);
+    }
+  const ends = [...at.entries()].filter(([, list]) => list.length === 1).map(([n]) => n);
+  const candidates = ends.length ? ends : [...at.keys()];
+  const score = (n: number) => (start === 'downtown' ? Math.hypot(world.nodes[n].x, world.nodes[n].z) : world.terrain.heightAt(world.nodes[n].x, world.nodes[n].z));
+  let node = candidates.reduce((a, b) => (score(b) < score(a) ? b : a));
+  const points: (Point & { width: number; unpaved: boolean })[] = [];
+  const used = new Set<Edge>();
+  let heading: Point | null = null;
+  let length = 0;
+  while (length < max) {
+    let best: { e: Edge; pts: Point[]; turn: number } | null = null;
+    for (const e of at.get(node) ?? []) {
+      if (used.has(e)) continue;
+      const pts = e.a === node ? e.points : [...e.points].reverse();
+      const d = { x: pts[1].x - pts[0].x, z: pts[1].z - pts[0].z };
+      const turn = heading ? Math.acos(Math.max(-1, Math.min(1, (d.x * heading.x + d.z * heading.z) / (Math.hypot(d.x, d.z) * Math.hypot(heading.x, heading.z) || 1)))) : 0;
+      if (!best || turn < best.turn) best = { e, pts, turn };
+    }
+    if (!best || best.turn > Math.PI * 0.6) break;
+    used.add(best.e);
+    for (const p of best.pts) {
+      const last = points[points.length - 1];
+      if (last && dist(last, p) < 0.5) continue;
+      if (last) {
+        const step = dist(last, p);
+        if (length + step > max) {
+          const t = (max - length) / step;
+          points.push({ x: last.x + (p.x - last.x) * t, z: last.z + (p.z - last.z) * t, width: best.e.width, unpaved: best.e.unpaved });
+          length = max;
+          break;
+        }
+        length += step;
+      }
+      points.push({ x: p.x, z: p.z, width: best.e.width, unpaved: best.e.unpaved });
+    }
+    const n = points.length;
+    heading = { x: points[n - 1].x - points[n - 2].x, z: points[n - 1].z - points[n - 2].z };
+    node = best.e.a === node ? best.e.b : best.e.a;
+  }
+  return points.length > 1 ? { points, length } : null;
+}
+
+/** Evenly spaced points `step` apart along a polyline, with cumulative distances. */
+function resample(points: Point[], step: number) {
+  const out: Point[] = [points[0]];
+  let carry = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i];
+    const l = dist(a, b);
+    let d = step - carry;
+    while (d <= l) {
+      out.push({ x: a.x + ((b.x - a.x) * d) / l, z: a.z + ((b.z - a.z) * d) / l });
+      d += step;
+    }
+    carry = l - (d - step);
+  }
+  const last = points[points.length - 1];
+  if (dist(out[out.length - 1], last) > 0.5) out.push(last);
+  return out;
+}
+
+/**
+ * Seconds to drive a route at its limits: bends cap the speed at √(lateral × radius), the
+ * road at `top` (per point); a forward pass accelerates and a backward pass brakes.
+ */
+export function referenceTime(points: Point[], top: (i: number) => number = () => medalRules.paved) {
+  const R = medalRules;
+  const step = 10;
+  const p = resample(points, step);
+  const n = p.length;
+  const limit = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let v = top(Math.min(points.length - 1, Math.round((i / Math.max(1, n - 1)) * (points.length - 1))));
+    if (i >= 2 && i < n - 2) {
+      // The circle through points 20 m either side.
+      const a = p[i - 2],
+        b = p[i],
+        c = p[i + 2];
+      const ab = dist(a, b),
+        bc = dist(b, c),
+        ca = dist(c, a);
+      const cross = Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x));
+      if (cross > 1e-6) v = Math.min(v, Math.sqrt(R.lateral * ((ab * bc * ca) / (2 * cross))));
+    }
+    limit[i] = v;
+  }
+  const v = new Float64Array(n);
+  v[0] = 0;
+  for (let i = 1; i < n; i++) v[i] = Math.min(limit[i], Math.sqrt(v[i - 1] ** 2 + 2 * R.accel * dist(p[i - 1], p[i])));
+  for (let i = n - 2; i >= 1; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * R.brake * dist(p[i], p[i + 1])));
+  let time = 0;
+  for (let i = 1; i < n; i++) {
+    const ds = dist(p[i - 1], p[i]);
+    const a = v[i - 1],
+      b = v[i];
+    // Constant acceleration over the step.
+    time += a + b > 1e-9 ? (2 * ds) / (a + b) : 0;
+  }
+  return time;
+}
+
+function buildTrial(world: MillValley, plan: (typeof trialPlan)[number]): Trial | null {
+  const route = trialRoute(world, plan.road, plan.start, plan.max);
+  if (!route) return null;
+  const { points, length } = route;
+  const R = medalRules;
+  const along = (d: number) => {
+    let acc = 0;
+    for (let i = 1; i < points.length; i++) {
+      const l = dist(points[i - 1], points[i]);
+      if (acc + l >= d || i === points.length - 1) {
+        const t = Math.max(0, Math.min(1, (d - acc) / (l || 1)));
+        const a = points[i - 1],
+          b = points[i];
+        return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, dx: (b.x - a.x) / (l || 1), dz: (b.z - a.z) / (l || 1), radius: b.width / 2 + R.gateMargin };
+      }
+      acc += l;
+    }
+    throw new Error('empty route');
+  };
+  const count = Math.ceil(length / R.gateSpacing);
+  const gates = Array.from({ length: count }, (_, k) => along(((k + 1) * length) / count));
+  const reference = referenceTime(points, (i) => (points[i].unpaved ? R.dirt : R.paved));
+  const start = along(Math.min(10, length / 4));
+  return {
+    id: plan.id,
+    name: plan.name,
+    road: plan.road,
+    points,
+    length,
+    start: { ...start, radius: 8 },
+    gates,
+    reference,
+    gold: reference * R.gold,
+    silver: reference * R.silver,
+    bronze: reference * R.bronze,
+  };
+}
+
+const lineOfSight = (world: MillValley, from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }) => {
+  const d = Math.hypot(to.x - from.x, to.z - from.z);
+  for (let s = 20; s < d - 20; s += 20) {
+    const t = s / d;
+    const x = from.x + (to.x - from.x) * t,
+      z = from.z + (to.z - from.z) * t;
+    if (world.terrain.heightAt(x, z) > from.y + (to.y - from.y) * t - 1) return false;
+  }
+  return true;
+};
+
+function nearestStreetName(world: MillValley, p: Point) {
+  let best = '',
+    bestD = 400;
+  for (const e of world.edges) {
+    if (!e.name || e.kind > Kind.Service) continue;
+    for (const q of e.points) {
+      const d = dist(p, q);
+      if (d < bestD) (bestD = d), (best = e.name);
+    }
+  }
+  return best;
+}
+
+export function photoSpots(world: MillValley): PhotoSpot[] {
+  const t = world.terrain;
+  const tam = world.pois.find((p) => p.kind === 'peak' && /Tamalpais/.test(p.name));
+  // The bay: the open water nearest the middle of all the water.
+  const water: Point[] = [];
+  for (let x = t.minX; x < t.maxX; x += 50) for (let z = t.minZ; z < t.maxZ; z += 50) if (t.heightAt(x, z) < -1) water.push({ x, z });
+  const mid = { x: water.reduce((s, p) => s + p.x, 0) / water.length, z: water.reduce((s, p) => s + p.z, 0) / water.length };
+  const bay = water.reduce((a, b) => (dist(b, mid) < dist(a, mid) ? b : a));
+  const subjects = [
+    ...(tam ? [{ name: 'Mt. Tamalpais', x: tam.x, z: tam.z, y: t.heightAt(tam.x, tam.z) + 5 }] : []),
+    { name: 'Richardson Bay', x: bay.x, z: bay.z, y: 0.5 },
+    { name: 'downtown Mill Valley', x: 0, z: 0, y: t.heightAt(0, 0) + 10 },
+  ];
+  const out: PhotoSpot[] = [];
+  const used = new Set<string>();
+  for (const poi of world.pois) {
+    if (poi.kind !== 'peak' && poi.kind !== 'viewpoint') continue;
+    const street = nearestStreetName(world, poi);
+    const name = poi.name || (street ? `Lookout on ${street}` : 'Hilltop Lookout');
+    const eye = { x: poi.x, z: poi.z, y: t.heightAt(poi.x, poi.z) + 2 };
+    const seen = subjects
+      .map((s) => ({ s, d: Math.hypot(s.x - eye.x, s.z - eye.z) }))
+      .filter(({ s, d }) => d >= 600 && lineOfSight(world, eye, s))
+      .sort((a, b) => b.d - a.d)[0];
+    if (!seen) continue;
+    let id = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    while (used.has(id)) id += '-2';
+    used.add(id);
+    out.push({ id, name, x: poi.x, z: poi.z, subject: seen.s });
+  }
+  return out;
+}
+
+export function activityMap(world: MillValley): ActivityMap {
+  const trials = trialPlan.map((p) => buildTrial(world, p)).filter((t): t is Trial => t !== null);
+  const centroid = (ring: Point[]) => ({ x: ring.reduce((s, p) => s + p.x, 0) / ring.length, z: ring.reduce((s, p) => s + p.z, 0) / ring.length });
+  // Maya: by the playground nearest downtown (but not right where you start).
+  const playgrounds = world.parks.playgrounds.map((g) => ({ ...centroid(g.ring), name: g.name })).filter((g) => Math.hypot(g.x, g.z) > 150);
+  playgrounds.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+  const home = playgrounds[0] ?? { x: 200, z: 0, name: '' };
+  const park = world.pois.filter((p) => p.kind === 'park').sort((a, b) => dist(a, home) - dist(b, home))[0];
+  const mayaSpot = clearSpot(world, home, [], { min: 4, max: 40 }) ?? home;
+  const maya = { ...mayaSpot, yaw: Math.atan2(mayaSpot.x - home.x, mayaSpot.z - home.z), park: park?.name || home.name || 'the park' };
+  // Biscuit's hiding spots: parks, playgrounds and trails a walk away from Maya.
+  const raw: Point[] = [...world.parks.areas.map((a) => centroid(a.ring)), ...playgrounds];
+  for (const e of world.edges) if (e.kind === Kind.Path || e.kind === Kind.Footway || e.kind === Kind.Track) for (let i = 0; i < e.points.length; i += 6) raw.push(e.points[i]);
+  const dogSpots: Point[] = [];
+  for (const q of raw) {
+    const d = dist(q, maya);
+    if (d < 250 || d > 1500 || dogSpots.some((s) => dist(s, q) < 60)) continue;
+    const spot = clearSpot(world, q, [], { min: 0, max: 10, road: true });
+    if (spot && !world.roadAt(spot.x, spot.z)) dogSpots.push(spot);
+  }
+  dogSpots.sort((a, b) => Math.atan2(a.z - maya.z, a.x - maya.x) - Math.atan2(b.z - maya.z, b.x - maya.x));
+  // Chef Gio at the pizza place nearest downtown.
+  const shop = world.pois.filter((p) => p.kind === 'pizza').sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0] ?? { x: 60, z: 60, name: 'the pizzeria' };
+  const gioSpot = clearSpot(world, shop, [], { min: 2, max: 30 }) ?? shop;
+  const street = world.streetNear(gioSpot.x, gioSpot.z, 40);
+  const gio = { ...gioSpot, yaw: street ? Math.atan2(gioSpot.x - street.x, gioSpot.z - street.z) : 0, shop: shop.name || 'the pizzeria' };
+  // Houses that order pizza: the street point in front of each.
+  const houses: Point[] = [];
+  world.buildings.forEach((b, i) => {
+    if (b.type !== 'house' || i % 3) return;
+    const c = { x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2 };
+    const curb = world.streetNear(c.x, c.z, 35);
+    if (curb && world.terrain.heightAt(curb.x, curb.z) > 0.5) houses.push(curb);
+  });
+  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world) };
+}

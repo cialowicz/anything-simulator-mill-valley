@@ -1,0 +1,69 @@
+# Activities
+
+**Status** — Approved and implemented
+
+Things to do around Mill Valley besides the story, any time and as often as you like. Time trials on real roads earn medals, Maya's dog Biscuit keeps running off, Chef Gio at a real pizza place needs pizzas delivered, and the town's peaks and viewpoints make great photos. Records, rescues, deliveries and photos are saved in the browser.
+
+## Starting and stopping
+
+- Only one activity runs at a time, and its objective replaces the story's in the HUD, the gold beacon and the minimap star. The story keeps going underneath, and its objective comes back when the activity ends.
+- **X** quits the running activity.
+- The minimap shows a checkered flag at each time trial's start, a camera at each photo spot (gray once photographed), and a blue dot for Maya and Chef Gio.
+- Maya and Chef Gio stand at their places with a blue **?** over them while they have something for you. They talk with **E** like the story's people.
+- The journal (**J**) lists your medals and best times, Biscuit rescues, deliveries, and a photo album.
+
+## Time trials
+
+Four routes follow real roads. Each is built from the edges with its road's name, walked from its start end, choosing the straightest continuation at every junction, up to a set length.
+
+| Trial | Road | Start | Length |
+| --- | --- | --- | --- |
+| Miller Avenue Sprint | Miller Avenue | The end nearest downtown | up to 2.4 km |
+| Panoramic Climb | Panoramic Highway | Its lowest end | up to 3.2 km |
+| Camino Alto Hill | Camino Alto | Its lowest end | up to 2.2 km |
+| Blithedale Ridge Run | Blithedale Ridge Fire Road (dirt) | Its lowest end | up to 2.6 km |
+
+- **Starting.** Drive into the start gate in any car, truck or bike and stop: within 8 m, under 1.5 m/s, for one second. You must have come from at least 20 m away, so a car parked in a gate doesn't start a trial. A 3-2-1 countdown follows, then the clock runs.
+- **Checkpoints.** Gates stand every 250 m along the route and at the finish. You must pass each one in order, within the road's half-width plus 6 m. Only the next gate and the start gates are drawn.
+- **Quitting.** Getting out, flying, going 60 s without reaching the next gate, or pressing **X** abandons the run.
+- **Medals.** A reference time comes from driving the route at its limits. Speed is capped by the bends, at most √(6 m/s² × radius), and by the road: 28 m/s paved, 16 m/s dirt. A forward pass accelerates at 3.5 m/s², and a backward pass brakes at 6 m/s². Gold is within 115% of the reference, silver within 140%, bronze within 175%.
+- **Records.** Your best time and best medal per trial are saved. A finish shows your time, the medal, and whether it beat your record.
+
+## Lost dog
+
+- Maya stands in the park nearest downtown with a playground. If Biscuit is lost, she asks you to find him.
+- **Hiding spots.** These are park centers, playgrounds and trail points 250–1500 m from Maya, on dry, open, level ground. The spot is picked deterministically from how many times you've found him.
+- **Searching.** The minimap and the beacon show a 90 m search circle around a point within 45 m of Biscuit, not on him. Every 8 seconds you hear him bark, with how far and which way: "far off to the north-east", "close by to the west", or "right here!" Biscuit sits wagging his tail.
+- **Finding.** Come within 3 m on foot to pick up his trail: "You found Biscuit!" He then follows you, trotting up to 8 m/s and stopping 2 m behind. In a vehicle he rides along. Bring him within 6 m of Maya to finish.
+- Rescues are counted and saved.
+
+## Pizza deliveries
+
+- Chef Gio works at the real pizza place nearest downtown (`cuisine=pizza` in OpenStreetMap). Talking to him starts a shift of 5 deliveries.
+- **Orders.** Each order goes to a real house 400–1800 m from where you are, delivered at the curb in front of it. The time limit is the driving route's length ÷ 9 m/s, plus 25 s, rounded up to 5 s.
+- **Delivering.** Stop within 10 m of the curb, under 2 m/s, in any vehicle or on foot. Delivering with half the time or more left earns 3 stars, a quarter or more earns 2, and less earns 1. The next order starts right away from there.
+- **Ending.** The shift ends after 5 deliveries, when an order's time runs out ("the pizza got cold"), or with **X**. Your total deliveries, total stars and best shift are saved.
+
+## Photo spots
+
+- Every named peak and every viewpoint in OpenStreetMap is a photo spot. Unnamed viewpoints are named after their nearest street within 400 m ("Lookout on Ridgewood Avenue"), or else "Hilltop Lookout".
+- **Subjects.** Each spot gets a subject to photograph: Mt. Tamalpais (its East Peak), Richardson Bay (the open water nearest the middle of the bay), or downtown Mill Valley. It takes the farthest one, at least 600 m away, with a clear line of sight over the terrain from 2 m above the spot. Spots with none are skipped.
+- **Taking a photo.** Within 25 m of the spot, press **P** with the camera facing within 30° of the subject. Facing the wrong way gives a hint ("Turn toward Richardson Bay"). Elsewhere, **P** says where the nearest untaken spot is.
+- A photo saves a small picture of the view in your album, which is kept in the browser.
+
+## Saving
+
+Progress is saved under `anything-simulator.activities.v1` and photos under `anything-simulator.photos.v1`. Anything unreadable or out of range is dropped: unknown trials, times that aren't positive, counts that aren't whole numbers, and unknown photo spots. Storage that is blocked or full keeps the game running unsaved.
+
+## Acceptance checks
+
+| Check | Pass condition |
+| --- | --- |
+| Trial routes | `tests/unit/activities.test.ts`, on the real map: all four trials are found, 1.2 km or longer, continuous (no gap over 1 m), and start on their road. Climbs start at their lowest end. Checkpoints are 200–250 m apart. |
+| Medal times | A straight 1 km road's reference time is 1000/28 s plus the time lost accelerating. A tight bend lowers the speed through it. Gold < silver < bronze, and each trial's bronze needs an average under 20 m/s. |
+| Time trial run | In a scripted run, stopping in the start gate starts the countdown, gates passed out of order don't count, and finishing within the gold time saves gold and the time. Leaving the vehicle abandons the run. |
+| Lost dog | Talking to Maya starts the search. The search circle holds Biscuit but isn't centered on him. Bark hints name the right direction. Walking up finds him, he follows, and reaching Maya counts a rescue. |
+| Deliveries | Talking to Chef Gio starts a shift. Order targets are houses 400–1800 m away, at the curb. Delivering early gives 3 stars, and time running out ends the shift. |
+| Photos | Every spot has a subject in line of sight. P near a spot facing the subject takes the photo, and facing away gives a hint. |
+| Saving | Saved progress loads back. Bad data (unknown trial, a negative time, a fractional count, an unknown photo) is dropped without losing the rest. |
+| In the browser | The e2e test drives a time trial to its first checkpoint, finds Biscuit and brings him home, delivers a pizza, and takes a photo, checking the HUD and journal along the way. |

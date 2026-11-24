@@ -131,7 +131,7 @@ function idleLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] {
       return say('The library has great books about the Mt. Tam railroad. It was called the Crookedest Railroad in the World!');
     case 'mechanic':
       if (after) return say('Bring your car by any time. Free fix-ups for the hero of Mill Valley!');
-      return say('Need a repair? Drive onto any garage pad in town and stop.');
+      return say('Need a repair? Drive onto any garage pad in town and stop.', 'Want a challenge? Stop your car in one of the green arches around town and race the clock for a medal.');
     case 'coach':
       if (after) return say(`Recess is back on, thanks to you, ${name}!`);
       if (['scout', 'report', 'samples', 'gear', 'meet'].includes(step)) return say('Hi there! The kids say they heard groaning from the hills last night. Spooky.');

@@ -15,7 +15,7 @@ function model(kind: AnimalKind) {
   return m;
 }
 
-class AnimalActor {
+export class AnimalActor {
   readonly root = new Entity('Animal');
   private readonly body = new Entity('Body');
   private parts = new Map<AnimalPart, Entity>();
