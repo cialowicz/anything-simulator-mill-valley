@@ -70,7 +70,7 @@ export class Plane extends Vehicle {
       );
     });
     void right;
-    const noseZ = spec.propeller ? spec.propeller[2] - 0.15 : -spec.length / 2;
+    const noseZ = spec.propeller && !spec.propellers ? spec.propeller[2] - 0.15 : -spec.length / 2;
     const tailZ = noseZ + spec.length;
     const tailBottom = spec.cgHeight * 1.05;
     this.hull = [
@@ -82,17 +82,33 @@ export class Plane extends Vehicle {
       new V3(0, spec.cgHeight * 0.45, noseZ * 0.4),
       new V3(0, spec.cgHeight * 0.55, tailZ * 0.4),
     ];
-    const radius = Math.min(1.1, spec.length / 7);
-    for (let i = 0; i < 4; i++)
-      this.circles.push({ x: 0, z: noseZ + radius + ((spec.length - 2 * radius) * i) / 3, radius });
-    for (const side of [-1, 1])
-      for (const reach of [0.3, 0.6, 0.85])
-        this.circles.push({ x: (side * spec.wingspan * reach) / 2, z: 0.2, radius: 0.9 });
+    if (spec.fuselageRadius) {
+      // A big airplane: circles along the whole fuselage, and wings solid only at wing height
+      // (down to the engine nacelles), so cars pass beneath them.
+      const radius = spec.fuselageRadius;
+      const count = Math.ceil((spec.length - 2 * radius) / radius) + 1;
+      for (let i = 0; i < count; i++) {
+        const z = noseZ + radius + ((spec.length - 2 * radius) * i) / (count - 1);
+        // Behind a cargo hold's ramp, the fuselage is the tail boom overhead: cars drive under it.
+        const boom = spec.hold && z - radius * 0.5 > spec.hold.back;
+        this.circles.push(boom ? { x: 0, z, radius, y0: 3.3, y1: spec.height } : { x: 0, z, radius });
+      }
+      for (const side of [-1, 1])
+        for (let x = radius + 1.2; x < spec.wingspan / 2; x += 2.4)
+          this.circles.push({ x: side * x, z: -1, radius: 1.4, y0: spec.wingHeight - 1.8, y1: spec.wingHeight + 0.6 });
+    } else {
+      const radius = Math.min(1.1, spec.length / 7);
+      for (let i = 0; i < 4; i++)
+        this.circles.push({ x: 0, z: noseZ + radius + ((spec.length - 2 * radius) * i) / 3, radius });
+      for (const side of [-1, 1])
+        for (const reach of [0.3, 0.6, 0.85])
+          this.circles.push({ x: (side * spec.wingspan * reach) / 2, z: 0.2, radius: 0.9 });
+    }
     this.bottom = 0.3;
     this.top = spec.height;
     this.stallAngle = (spec.maxLift - spec.liftZero) / spec.liftSlope;
     this.stallSpeed = Math.sqrt((2 * spec.mass * gravity) / (air * spec.wingArea * spec.maxLift));
-    this.rollRate = spec.style === 'a37' ? 2.0 : 1.2;
+    this.rollRate = spec.rollRate ?? (spec.style === 'a37' ? 2.0 : 1.2);
   }
 
   get airspeed() {

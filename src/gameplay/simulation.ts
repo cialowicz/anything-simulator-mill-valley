@@ -9,7 +9,7 @@ import { gravity } from '../physics/rigid-body';
 import { Vehicle, type KinematicBox } from '../physics/vehicle';
 import type { PhysicsWorld } from '../physics/world';
 import type { Layout, ParkingSpot } from './fleet';
-import { specs, type CarStyle, type ModelId, type VehicleSpec } from './vehicles';
+import { specs, type CarStyle, type ModelId, type PlaneSpec, type VehicleSpec } from './vehicles';
 import type { Spot } from './shops';
 import { homeRules, type CarChoice } from './your-car';
 import type { Furniture } from './furniture';
@@ -43,6 +43,18 @@ export const healthRules = { max: 100, regenDelay: 5, regenRate: 1.5, grace: 1.5
 export const breathRules = { max: 25, refill: 5, drown: 8, dive: 1.5, rise: 0.6, swim: 2.5, sprint: 3.5 };
 /** Most taken cars kept around at once. */
 const takenLimit = 6;
+export const cargoRules = {
+  /** Seconds for the ramp to go down or up. */
+  rampTime: 3,
+  /** A vehicle is taken aboard below this speed… */
+  loadSpeed: 6,
+  /** …heading within this of the plane's nose… */
+  loadAngle: (60 * Math.PI) / 180,
+  /** …with its front this close to the ramp's lip. */
+  lipReach: 3.5,
+  /** Seconds to roll up or down the ramp. */
+  transfer: 2,
+};
 
 export interface Tumble {
   /** Tuck and roll, or a loose ragdoll. */
@@ -81,7 +93,28 @@ export interface Walker {
   getUp: number;
   /** Body orientation when the last tumble ended, to blend from while getting up. */
   lying: Quat | null;
+  /** Skydiving: horizontal velocity, and the parachute (opened, and 0–1 how full it is). */
+  fall?: { vx: number; vz: number; opened: boolean; open: number } | null;
 }
+
+export const chuteRules = {
+  /** Opens by itself this high above the ground, m. */
+  autoOpen: 150,
+  /** Seconds for the canopy to fill. */
+  inflate: 1.5,
+  /** Descent under a full canopy, m/s. */
+  descent: 5,
+  /** Glide: normal, with W, with S, m/s. */
+  glide: 6,
+  fast: 9,
+  slow: 3,
+  /** Turning under the canopy, rad/s. */
+  turn: 0.6,
+  /** Free fall's top speed, m/s. */
+  terminal: 50,
+  /** Landing harder than this without a full canopy knocks you out, m/s. */
+  hard: 12,
+};
 
 export interface VehicleEntry {
   id: string;
@@ -103,6 +136,16 @@ export interface VehicleEntry {
   dents: Dent[];
   /** Weapons, ram plate and armor fitted at a garage. */
   loadout?: Loadout;
+  /** A cargo plane's ramp: 0 shut, 1 down. */
+  ramp?: number;
+  /** Whether the ramp is going (or gone) down. */
+  rampDown?: boolean;
+  /** A cargo plane's load: the id of the vehicle in its hold. */
+  cargo?: string;
+  /** Flying on with nobody aboard (after a jump): the heading and throttle it holds. */
+  autopilot?: { yaw: number; throttle: number; height: number };
+  /** Set on a vehicle riding in a cargo plane's hold: that plane's id. */
+  aboard?: string;
 }
 
 /** A rocket in flight. */
@@ -243,6 +286,8 @@ export class Simulation {
   private homeTimer = 0;
   /** Fleet spots waiting for a fresh vehicle once they're out of sight. */
   private awaiting: ParkingSpot[] = [];
+  /** A vehicle rolling up into a cargo plane's hold, or down out of it. */
+  private transfer: { car: VehicleEntry; plane: VehicleEntry; t: number; out: boolean; from: V3; turn: Quat } | null = null;
   private takenCount = 0;
   private npcNames = new Map<number, string>();
   private frameImpact = 0;
@@ -267,6 +312,7 @@ export class Simulation {
       tumble: null,
       getUp: 1,
       lying: null,
+      fall: null,
     };
     this.vehicles = layout.vehicles.map((spot) => {
       const entry = this.build(spot);
@@ -368,6 +414,7 @@ export class Simulation {
       distance = Infinity;
     for (const e of this.vehicles) {
       const p = e.physics;
+      if (this.riding(e)) continue;
       if (Math.abs(p.speed) > 0.5 || (p instanceof Plane && p.airborne)) continue;
       for (const side of [-1, 1]) {
         const door = this.entryPoint(e.id, side);
@@ -487,6 +534,11 @@ export class Simulation {
     } else {
       const e = this.current!;
       const p = e.physics;
+      if (this.transfer) return;
+      // A cargo plane in the air with its ramp down: jump out the back.
+      if (p instanceof Plane && p.airborne && !p.crashed && (e.ramp ?? 0) >= 1) return this.jump(e);
+      // A cargo plane, stopped with its ramp down: drive the load out.
+      if (p instanceof Plane && !p.airborne && Math.abs(p.speed) <= 0.5 && (e.ramp ?? 0) >= 1 && e.cargo && this.unload(e)) return;
       if (p instanceof Plane && !p.crashed) {
         if (p.airborne) return this.message('Land before exiting');
         if (Math.abs(p.speed) > 0.5) return this.message('Stop before exiting');
@@ -588,6 +640,7 @@ export class Simulation {
       tumble: null,
       getUp: 1,
       lying: null,
+      fall: null,
     });
     this.center();
   }
@@ -681,7 +734,7 @@ export class Simulation {
     const me = this.active;
     const far = (x: number, z: number) => Math.hypot(x - me.x, z - me.z) >= homeRules.near;
     for (const e of [...this.vehicles]) {
-      if (e.id === this.mode || (e.id === this.layout.raceVehicle && this.nextGate > 0)) continue;
+      if (e.id === this.mode || this.riding(e) || (e.id === this.layout.raceVehicle && this.nextGate > 0)) continue;
       if (!e.taken && !this.awayFromHome(e)) continue;
       const b = e.physics.body.position;
       if (!far(b.x, b.z) || !this.hidden(eye, b.x, b.y, b.z)) continue;
@@ -705,6 +758,242 @@ export class Simulation {
       this.awaiting.splice(this.awaiting.indexOf(spot), 1);
       this.vehicles.push(e);
       this.byId.set(e.id, e);
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // The cargo plane: its ramp, and vehicles riding in its hold
+
+  /** True while a vehicle rides in a hold or rolls up or down a ramp: no physics, no bumps. */
+  riding(e: VehicleEntry) {
+    return Boolean(e.aboard) || this.transfer?.car === e;
+  }
+
+  /** B in a cargo plane: lower or raise the ramp. */
+  toggleRamp() {
+    const c = this.current;
+    if (this.paused || !c || c.spec.kind !== 'plane' || !c.spec.ramp) return;
+    c.rampDown = !c.rampDown;
+    this.message(c.rampDown ? 'Lowering the ramp' : 'Raising the ramp', 1.5);
+  }
+
+  /** A point in a vehicle's model frame (origin on the ground below its center of gravity), in the world. */
+  private modelPoint(e: VehicleEntry, local: V3) {
+    const p = e.physics;
+    return p.body.position.add(p.body.orientation.rotate(new V3(local.x, local.y - p.cgHeight, local.z)));
+  }
+
+  /** Where a vehicle's body sits parked in the hold. */
+  private holdSpot(plane: VehicleEntry, car: VehicleEntry) {
+    const h = (plane.spec as PlaneSpec).hold!;
+    return this.modelPoint(plane, new V3(0, h.floor + car.physics.cgHeight, (h.front + h.back) / 2 + 1));
+  }
+
+  /** The ramp's lip on the ground, when it's down. */
+  private lipPoint(plane: VehicleEntry) {
+    const spec = plane.spec as PlaneSpec;
+    const h = spec.hold!,
+      L = spec.ramp!.length;
+    const drop = Math.min(h.floor, L);
+    return this.modelPoint(plane, new V3(0, h.floor - drop, h.back + Math.sqrt(L * L - drop * drop)));
+  }
+
+  /** Ramps move; loads roll up or down; riders follow their planes; slow cars at a ramp go aboard. */
+  private stepCargo(dt: number) {
+    for (const e of this.vehicles) {
+      if (e.spec.kind !== 'plane' || !e.spec.ramp) continue;
+      const target = e.rampDown ? 1 : 0;
+      const now = e.ramp ?? 0;
+      e.ramp = now < target ? Math.min(target, now + dt / cargoRules.rampTime) : Math.max(target, now - dt / cargoRules.rampTime);
+      // A load that's gone (taken away or replaced) leaves the hold empty.
+      if (e.cargo && this.transfer?.plane !== e && this.byId.get(e.cargo)?.aboard !== e.id) e.cargo = undefined;
+    }
+    const tr = this.transfer;
+    if (tr) {
+      tr.t = Math.min(1, tr.t + dt / cargoRules.transfer);
+      const car = tr.car,
+        b = car.physics.body;
+      const lip = this.lipPoint(tr.plane).add(new V3(0, car.physics.cgHeight, 0));
+      const inside = this.holdSpot(tr.plane, car);
+      // In: to the lip, then up the ramp. Out: down the ramp, then a car's length clear of it.
+      const behind = lip.add(tr.plane.physics.body.orientation.rotate(new V3(0, 0, (car.spec.kind === 'car' ? car.spec.length : 4) / 2 + 1.5)));
+      const [a, mid, z, split] = tr.out ? [inside, lip, behind, 0.6] : [tr.from, lip, inside, 0.4];
+      const t = tr.t;
+      b.position = t < split ? a.add(mid.sub(a).scale(t / split)) : mid.add(z.sub(mid).scale((t - split) / (1 - split)));
+      b.orientation = nlerp(tr.turn, tr.plane.physics.body.orientation, tr.out ? 1 : Math.min(1, t / split));
+      b.velocity = new V3(0, 0, 0);
+      b.angular = new V3(0, 0, 0);
+      car.physics.carried();
+      if (tr.t >= 1) this.finishTransfer(tr);
+    }
+    // Riders keep their place in the hold.
+    for (const e of this.vehicles) {
+      if (!e.aboard) continue;
+      const plane = this.byId.get(e.aboard);
+      if (!plane) {
+        e.aboard = undefined;
+        continue;
+      }
+      const b = e.physics.body;
+      b.position = this.holdSpot(plane, e);
+      b.orientation = plane.physics.body.orientation.clone();
+      b.velocity = plane.physics.body.velocity.clone();
+      b.angular = new V3(0, 0, 0);
+      e.physics.carried();
+    }
+    // A slow car or bike driving at a lowered ramp goes aboard.
+    const c = this.current;
+    if (!c || this.transfer || c.spec.kind !== 'car' || this.riding(c)) return;
+    const cb = c.physics.body;
+    // Rolling forward, gently: not parked, not reversing, not crashing in.
+    const speed = c.physics.speed;
+    if (speed < 0.3 || speed > cargoRules.loadSpeed) return;
+    const front = this.modelPoint(c, new V3(0, 0, -c.spec.length / 2));
+    for (const plane of this.vehicles) {
+      const p = plane.physics;
+      if (!(p instanceof Plane) || !(plane.spec as PlaneSpec).ramp || (plane.ramp ?? 0) < 1 || plane.cargo) continue;
+      if (p.airborne || Math.abs(p.speed) > 0.5) continue;
+      const lip = this.lipPoint(plane);
+      if (Math.hypot(front.x - lip.x, front.z - lip.z) > cargoRules.lipReach) continue;
+      const along = cb.forward.x * p.body.forward.x + cb.forward.z * p.body.forward.z;
+      if (along < Math.cos(cargoRules.loadAngle) * Math.hypot(cb.forward.x, cb.forward.z) * Math.hypot(p.body.forward.x, p.body.forward.z)) continue;
+      this.transfer = { car: c, plane, t: 0, out: false, from: cb.position.clone(), turn: cb.orientation.clone() };
+      plane.cargo = c.id;
+      return;
+    }
+  }
+
+  private finishTransfer(tr: NonNullable<Simulation['transfer']>) {
+    this.transfer = null;
+    const { car, plane } = tr;
+    if (!tr.out) {
+      car.aboard = plane.id;
+      this.park(car.physics);
+      // You take the pilot's seat.
+      this.mode = plane.id;
+      plane.physics.driven = true;
+      this.center();
+      this.message(`Loaded the ${car.spec.name} · B closes the ramp`, 4);
+      return;
+    }
+    plane.cargo = undefined;
+    car.aboard = undefined;
+    const at = car.physics.body.position;
+    car.physics.place(this.world, at.x, at.z, plane.physics.body.yaw);
+    car.physics.body.wake();
+    this.mode = car.id;
+    car.physics.driven = true;
+    this.center();
+  }
+
+  /** E in a stopped cargo plane with its ramp down: drive the load out. */
+  private unload(plane: VehicleEntry) {
+    const car = plane.cargo ? this.byId.get(plane.cargo) : undefined;
+    if (!car) return false;
+    car.aboard = undefined;
+    this.transfer = { car, plane, t: 0, out: true, from: car.physics.body.position.clone(), turn: car.physics.body.orientation.clone() };
+    return true;
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Skydiving
+
+  /** Out the back of a cargo plane in flight; the plane flies on by itself. */
+  private jump(plane: VehicleEntry) {
+    const p = plane.physics;
+    const h = (plane.spec as PlaneSpec).hold!;
+    const out = this.modelPoint(plane, new V3(0, h.floor - 1.5, h.back + 3));
+    const v = p.body.velocity;
+    plane.autopilot = { yaw: p.body.yaw, throttle: Math.max(0.7, p.controls.throttle), height: p.body.position.y };
+    Object.assign(this.walker, {
+      x: out.x,
+      y: out.y,
+      z: out.z,
+      yaw: p.body.yaw,
+      vy: v.y,
+      speed: 0,
+      airborne: true,
+      swimming: false,
+      underwater: false,
+      tumble: null,
+      getUp: 1,
+      lying: null,
+      fall: { vx: v.x, vz: v.z, opened: false, open: 0 },
+    });
+    this.mode = 'foot';
+    this.center();
+    this.message('Free fall · Space opens the parachute', 3);
+  }
+
+  /** Empty airplanes after a jump hold their heading, wings level, until they land or someone climbs in. */
+  private flyEmpty() {
+    for (const e of this.vehicles) {
+      const p = e.physics;
+      if (!e.autopilot || !(p instanceof Plane)) continue;
+      if (e.id === this.mode || !p.airborne || p.crashed) {
+        e.autopilot = undefined;
+        continue;
+      }
+      const a = e.autopilot;
+      p.driven = true;
+      // Nose a touch up, more below the height it was left at and less above, damped by the climb rate.
+      const pitch = clamp(0.05 + (a.height - p.body.position.y) * 0.01 - p.body.velocity.y * 0.03, -0.2, 0.25);
+      const aim = new V3(-Math.sin(a.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(a.yaw) * Math.cos(pitch));
+      p.controls = { ...mouseAim(p, aim), throttle: a.throttle, brake: 0 };
+    }
+  }
+
+  /** Falling, then floating down under the parachute. */
+  private skydive(dt: number, keys: ReadonlySet<string>) {
+    const w = this.walker,
+      f = w.fall!;
+    const ground = this.world.ground(w.x, w.z, w.y + 1).y;
+    if (!f.opened && (keys.has('Space') || w.y - ground < chuteRules.autoOpen)) {
+      f.opened = true;
+      this.message('Parachute · A/D turn · W/S speed', 3);
+    }
+    if (f.opened) {
+      f.open = Math.min(1, f.open + dt / chuteRules.inflate);
+      w.yaw -= axis(keys, 'KeyD', 'KeyA') * chuteRules.turn * dt;
+      const glide = keys.has('KeyW') ? chuteRules.fast : keys.has('KeyS') ? chuteRules.slow : chuteRules.glide;
+      const k = Math.min(1, dt * 1.5 * f.open);
+      f.vx += (-Math.sin(w.yaw) * glide - f.vx) * k;
+      f.vz += (-Math.cos(w.yaw) * glide - f.vz) * k;
+      // The canopy takes over from gravity as it fills.
+      w.vy -= gravity * dt * (1 - f.open);
+      w.vy += (-chuteRules.descent - w.vy) * Math.min(1, dt * 5 * f.open);
+    } else {
+      // Free fall: air drag toward terminal speed, and a little steering.
+      w.vy -= gravity * dt * (1 - (w.vy / chuteRules.terminal) ** 2 * Math.sign(-w.vy));
+      const drag = Math.exp(-0.2 * dt);
+      f.vx *= drag;
+      f.vz *= drag;
+      const ahead = axis(keys, 'KeyW', 'KeyS'),
+        right = axis(keys, 'KeyD', 'KeyA');
+      f.vx += (-Math.sin(w.yaw) * ahead + Math.cos(w.yaw) * right) * 2 * dt;
+      f.vz += (-Math.cos(w.yaw) * ahead - Math.sin(w.yaw) * right) * 2 * dt;
+    }
+    w.x += f.vx * dt;
+    w.z += f.vz * dt;
+    w.y += w.vy * dt;
+    w.speed = Math.hypot(f.vx, f.vz);
+    // Down: on the ground, or into the water.
+    const floor = this.world.ground(w.x, w.z, w.y + 2).y;
+    const surface = this.surfaceAt(w.x, w.z);
+    const wet = floor < surface - 1.25;
+    if (w.y > (wet ? surface - 0.5 : floor)) return;
+    const impact = -w.vy;
+    w.fall = null;
+    w.airborne = false;
+    w.vy = 0;
+    w.speed = 0;
+    if (wet) {
+      w.y = surface - 1.25;
+      w.swimming = true;
+    } else w.y = floor;
+    if (!wet && impact > chuteRules.hard) {
+      this.tumble(new V3(f.vx, -impact, f.vz), 'flop');
+      this.hurt(healthRules.max * 2);
     }
   }
 
@@ -1261,6 +1550,7 @@ export class Simulation {
     const c = this.current;
     const before = c ? this.active : undefined;
     if (c) this.control(c, dt, keys);
+    this.flyEmpty();
     this.frameImpact = 0;
     // A vehicle about to hit a pole fast enough knocks it over, slowing a little.
     this.furniture?.strike(this.vehicles, dt, (v, rule) => {
@@ -1271,7 +1561,7 @@ export class Simulation {
     const hits = new Map<VehicleEntry, { speed: number; point: V3; normal: V3 }>();
     for (let t = 0; t < dt - 1e-9; t += physicsStep) {
       const h = Math.min(physicsStep, dt - t);
-      for (const e of this.vehicles) e.physics.step(h, this.world);
+      for (const e of this.vehicles) if (!this.riding(e)) e.physics.step(h, this.world);
       if (c?.physics instanceof Car) this.frameImpact = Math.max(this.frameImpact, c.physics.impact);
       this.collideVehicles();
       // The strongest hit on each car this frame, for damage.
@@ -1282,14 +1572,16 @@ export class Simulation {
       }
     }
     for (const [e, hit] of hits) this.damage(e, hit);
-    if (c && this.mode === c.id) {
+    this.stepCargo(dt);
+    if (c && this.mode === c.id && !this.riding(c)) {
       this.checkGarage(c, dt);
       this.useMount(c, dt, keys);
       this.keepInBounds(c);
       this.updateFlight(c);
       if (c.physics instanceof Car && this.frameImpact > 8) this.hurt(5 * (this.frameImpact - 8));
       if (c.id === this.layout.raceVehicle && before) this.checkGates(before, this.active);
-    } else this.walk(dt, keys);
+    } else if (this.walker.fall) this.skydive(dt, keys);
+    else this.walk(dt, keys);
     this.breathe(dt);
     if (this.mode === 'foot' && !this.helpless) this.useWeapon(dt, keys);
     else if (this.armory.current) this.armory.select(null);
@@ -1358,8 +1650,10 @@ export class Simulation {
     const list = this.vehicles;
     const c = this.current;
     for (let i = 0; i < list.length; i++) {
+      if (this.riding(list[i])) continue;
       const a = list[i].physics;
       for (let j = i + 1; j < list.length; j++) {
+        if (this.riding(list[j])) continue;
         const b = list[j].physics;
         if (a.body.sleeping && b.body.sleeping) continue;
         if (a.body.position.sub(b.body.position).length() > 14) continue;
@@ -1709,4 +2003,10 @@ function rayCylinder(o: V3, d: V3, c: { x: number; z: number; y0: number; y1: nu
     }
   }
   return best;
+}
+
+/** Blends two orientations (normalized lerp, the short way round). */
+function nlerp(a: Quat, b: Quat, t: number) {
+  const sign = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0 ? -1 : 1;
+  return new Quat(a.x + (b.x * sign - a.x) * t, a.y + (b.y * sign - a.y) * t, a.z + (b.z * sign - a.z) * t, a.w + (b.w * sign - a.w) * t).normalize();
 }

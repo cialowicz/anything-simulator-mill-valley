@@ -1125,8 +1125,121 @@ function gearMounts(spec: PlaneSpec): WheelMount[] {
   }));
 }
 
+/**
+ * The C-130 Hercules: a high wing with four turboprops, a hold through the fuselage, and a
+ * ramp under the upswept tail. The fuselage ends open at the ramp's hinge; the tail boom
+ * above it carries the fin and stabilizer.
+ */
+function hercules(spec: PlaneSpec): VehicleModel {
+  const m = new MeshData();
+  const paint = spec.paint,
+    dark = spec.trim;
+  const hold = spec.hold!,
+    rampLength = spec.ramp!.length;
+  const y0 = 0.5,
+    y1 = spec.height;
+  const nose = -spec.length / 2,
+    tail = spec.length / 2;
+  // Main fuselage: the nose with its cockpit, then the long, boxy hold to the ramp's hinge.
+  // Open behind (the hold's door), so the nose closes to a point instead of a cap.
+  const main: Station[] = [
+    [nose - 0.12, 2.45, 2.55, 0.02],
+    [nose, 1.9, 3.1, 0.45],
+    [nose + 0.7, 1.15, 3.9, 1.35],
+    [nose + 1.9, 0.85, 4.45, 1.9],
+    [nose + 3.6, 0.72, 4.8, 2.12],
+    [hold.front, 0.7, 4.9, 2.15],
+    [hold.back, 0.7, 4.9, 2.15],
+  ];
+  m.tube(
+    main.map(section),
+    (segment, side) => {
+      if (segment === 2 && side >= 3 && side <= 7) return glass;
+      if (segment === 1 && side === 11) return dark;
+      return paint;
+    },
+    { y0, y1, caps: false },
+  );
+  // The tail boom, rising from above the ramp's opening to the fin.
+  const boom: Station[] = [
+    [hold.back, 3.35, 4.9, 2.15],
+    [hold.back + 3.4, 3.65, 5.1, 1.7],
+    [tail - 1.9, 4.4, 5.4, 0.9],
+    [tail, 4.9, 5.55, 0.32],
+    [tail + 0.1, 5.2, 5.25, 0.02],
+  ];
+  // Open at the front, over the hold's door; closed to a point at the tail.
+  m.tube(boom.map(section), paint, { y0, y1, caps: false });
+  // Inside the hold: floor, walls, ceiling and the bulkhead behind the cockpit, facing in.
+  const w = hold.width / 2,
+    f = hold.floor,
+    ceiling = 4.55;
+  const inward = (pts: Vec3[]) => orientToward(pts, [0, (f + ceiling) / 2, (hold.front + hold.back) / 2]);
+  m.polygon(inward([[-w, f, hold.front], [w, f, hold.front], [w, f, hold.back + 0.05], [-w, f, hold.back + 0.05]]), 0x4a4f53);
+  for (const side of [-1, 1])
+    m.polygon(inward([[side * w, f, hold.front], [side * w, ceiling, hold.front], [side * w, ceiling, hold.back], [side * w, f, hold.back]]), 0x6c7378);
+  m.polygon(inward([[-w, ceiling, hold.front], [w, ceiling, hold.front], [w, ceiling, hold.back], [-w, ceiling, hold.back]]), 0x5d6469);
+  m.polygon(inward([[-w, f, hold.front], [w, f, hold.front], [w, ceiling, hold.front], [-w, ceiling, hold.front]]), 0x50575c);
+  // Tie-down rails along the floor.
+  for (const x of [-w + 0.3, w - 0.3]) m.box(x, f + 0.03, (hold.front + hold.back) / 2, 0.08, 0.06, hold.back - hold.front, 0x8a9094);
+  // Wing: straight, with a little taper toward the tips.
+  const half = spec.wingspan / 2;
+  const wingAt = (x: number) => {
+    const t = Math.abs(x) / half;
+    return airfoil(x, -3.2 + 0.9 * t, 1.1 - 0.6 * t, spec.wingHeight + 0.15 * t, 0.55 - 0.25 * t);
+  };
+  m.tube([wingAt(-half), wingAt(-2), wingAt(2), wingAt(half)], (_segment, side) => (side >= 4 ? { bottom: paint, top: shade(paint, 1.08) } : paint), { y0, y1 });
+  // Four engine nacelles under the wing's leading edge.
+  for (const [hx, hy, hz] of spec.propellers!) {
+    m.cylinder([hx, hy, hz + 0.25], [hx, hy - 0.15, hz + 5.2], 0.55, 0.42, 8, paint);
+    m.cone([hx, hy, hz + 0.25], [hx, hy, hz - 0.45], 0.42, 8, dark);
+    m.box(hx, hy - 0.55, hz + 1.6, 0.5, 0.25, 1.6, dark);
+  }
+  // Horizontal stabilizer and the tall fin.
+  const stab = (x: number) => {
+    const t = Math.abs(x) / 8;
+    return airfoil(x, tail - 4.4 + 1.2 * t, tail - 0.6 - 0.2 * t, 5.35, 0.3 - 0.12 * t);
+  };
+  m.tube([stab(-8), stab(0), stab(8)], paint, { y0, y1 });
+  m.tube([finSection(5.3, tail - 5.6, tail - 0.4, 0.4), finSection(8.5, tail - 3.6, tail - 0.5, 0.32), finSection(spec.height, tail - 2.0, tail - 0.6, 0.22)], paint, { y0, y1 });
+  // Sponsons along the lower fuselage, where the main gear folds.
+  const [noseGear, mainGear] = spec.gear;
+  const r = spec.wheelRadius;
+  for (const sign of [-1, 1]) {
+    m.box(sign * 2.35, 1.4, mainGear[2] + 0.2, 0.8, 1.5, 6.5, paint);
+    m.box(sign * 2.35, r + 0.25, mainGear[2], 0.3, 0.5, 0.4, steel);
+  }
+  m.cylinder([0, 1.2, noseGear[2]], [0, r, noseGear[2]], 0.12, 0.1, 6, steel);
+  // Cockpit: panel and yoke for the pilot, behind the windows.
+  const [ex, , ez] = spec.eye;
+  instrumentPanel(m, spec.eye, ez - 0.9, 3.75, 1.1);
+  m.cylinder([ex, 3.55, ez - 0.8], [ex, 3.55, ez - 0.45], 0.03, 0.03, 5, 0x4a4d50);
+  m.box(ex, 3.55, ez - 0.45, 0.36, 0.05, 0.05, 0x26282a);
+  // Four broad blades with dark tips.
+  const blade = new MeshData().box(0, 1.05, 0, 0.32, 1.9, 0.06, 0x2e3134, [0.6, 1]).box(0, 1.95, 0, 0.22, 0.14, 0.061, 0xf2c230);
+  const pitched = new MeshData().append(blade, ...turn('y', 0.3));
+  const props = new MeshData();
+  for (let k = 0; k < 4; k++) props.append(pitched, ...turn('z', (k * Math.PI) / 2));
+  props.cone([0, 0, 0.2], [0, 0, -0.5], 0.36, 8, dark);
+  // The ramp, lying back from its hinge, with low side rails.
+  const ramp = new MeshData();
+  ramp.box(0, -0.06, rampLength / 2, w * 2, 0.12, rampLength, 0x4a4f53);
+  ramp.box(0, -0.13, rampLength / 2, w * 2 + 0.1, 0.02, rampLength, paint);
+  for (const side of [-1, 1]) ramp.box(side * (w - 0.05), 0.12, rampLength / 2, 0.1, 0.24, rampLength, dark);
+  // Shut, it rises to meet the underside of the tail boom; down, its lip rests on the ground.
+  const closed = -Math.atan2(boom[1][1] - hold.floor, boom[1][0] - hold.back);
+  const open = Math.asin(Math.min(1, (hold.floor - 0.02) / rampLength));
+  return {
+    body: m,
+    wheel: wheelMesh(r, 0.4, 0x3a3d40),
+    wheels: gearMounts(spec),
+    propellers: { mesh: props, hubs: spec.propellers! },
+    ramp: { mesh: ramp, hinge: [0, hold.floor, hold.back], closed, open },
+  };
+}
+
 export function planeModel(spec: PlaneSpec): VehicleModel {
-  return spec.style === 'cessna' ? cessna(spec) : a37(spec);
+  return spec.style === 'cessna' ? cessna(spec) : spec.style === 'cargo' ? hercules(spec) : a37(spec);
 }
 
 /** Any vehicle, cars in their spec paint. */

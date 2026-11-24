@@ -163,7 +163,7 @@ export interface SoundState {
   /** 0–1 how hard the tires slide. */
   skid: number;
   surface: Surface;
-  plane: 'cessna' | 'a37';
+  plane: 'cessna' | 'a37' | 'cargo';
   /** Falling or tumbling speed on foot, m/s. */
   fall: number;
   /** 0–1: how deep into a bush you are (leaves brushing past). */
@@ -261,6 +261,11 @@ export function mixFor(s: SoundState): Mix {
       const rpm = 700 + 2000 * s.throttle;
       // Two blades pass per turn.
       mix.prop = { freq: (rpm / 60) * 2, gain: v * (0.12 + 0.22 * s.throttle) };
+    } else if (s.plane === 'cargo') {
+      // Four turboprops: a deep, steady drone of four-bladed propellers, and a turbine whine.
+      const rpm = 1000 + 20 * s.throttle;
+      mix.prop = { freq: (rpm / 60) * 4 * (0.9 + 0.2 * s.throttle), gain: v * (0.2 + 0.24 * s.throttle) };
+      mix.jet = { freq: 1400 + 900 * s.throttle, gain: v * 0.03 * (0.5 + s.throttle) };
     } else mix.jet = { freq: 2000 + 4000 * s.throttle, gain: v * (0.05 + 0.12 * s.throttle) };
     mix.wind = v * wind;
   } else if (s.fall > 3) mix.wind = v * wind;

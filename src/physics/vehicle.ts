@@ -155,6 +155,9 @@ export interface Circle {
   z: number;
   x: number;
   radius: number;
+  /** Heights above the ground it covers, when not the whole body's (a big airplane's wing). */
+  y0?: number;
+  y1?: number;
 }
 
 /**
@@ -270,6 +273,11 @@ export abstract class Vehicle {
     this.stillTime = 0;
   }
 
+  /** Moved by hand rather than by physics (riding in a cargo hold): wheels at rest under the body. */
+  carried() {
+    for (const w of this.wheels) w.center = this.body.toWorld(w.rest);
+  }
+
   step(dt: number, world: PhysicsWorld) {
     this.impact = 0;
     this.contact = null;
@@ -346,9 +354,11 @@ export abstract class Vehicle {
     const b = this.body;
     const y0 = b.position.y - this.cgHeight + this.bottom,
       y1 = b.position.y - this.cgHeight + this.top;
+    const base = b.position.y - this.cgHeight;
     return this.circles.map((c) => {
       const p = b.toWorld(new V3(c.x, 0, c.z));
-      return { x: p.x, z: p.z, radius: c.radius, y0, y1 };
+      // Some circles (a big airplane's wings) cover only their own heights.
+      return { x: p.x, z: p.z, radius: c.radius, y0: c.y0 === undefined ? y0 : base + c.y0, y1: c.y1 === undefined ? y1 : base + c.y1 };
     });
   }
 

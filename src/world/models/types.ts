@@ -20,6 +20,13 @@ export interface VehicleModel {
   lamps?: MeshData;
   /** Propeller or rotor blades centered on the origin, spinning about the z axis. */
   propeller?: { mesh: MeshData; hub: Vec3 };
+  /** Several propellers alike, one at each hub. */
+  propellers?: { mesh: MeshData; hubs: Vec3[] };
+  /**
+   * A rear ramp, modeled lying along +z from its hinge, turned about the x axis by `closed`
+   * radians when shut and `open` when lowered (positive tips its far end down).
+   */
+  ramp?: { mesh: MeshData; hinge: Vec3; closed: number; open: number };
 }
 
 export type PersonPart =
