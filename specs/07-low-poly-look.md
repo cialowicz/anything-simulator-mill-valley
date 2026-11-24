@@ -10,7 +10,15 @@ Every model in the game is generated in code in one consistent style: low poly, 
 - **One material.** A single matte, vertex-colored material from `src/engine/meshes.ts` draws everything except the sky and water.
 - **Models fit their physics.** Vehicle models are built from `src/gameplay/vehicles.ts`. Their wheels sit exactly where the physics wheels are, and the driver's or pilot's eye is inside the cabin. Tires have 16 sides, with a corner straight down so each tire touches the ground at exactly its radius.
 - **Budgets.** Car bodies stay under 1,800 triangles, aircraft under 3,000, people under 650 (with curly hair, a full beard and glasses), trees under 120 (bushes under 40), props under 600, and the hangar under 1,200.
-- **The world.** Terrain uses vertex colors by land cover, slope, and height: golden grass on sunny slopes, deep green in the redwood canyons, sand at the shore, and blue-grey shallows. Roads are flat gradient ribbons, darker asphalt for streets and warm tan for fire roads and trails. Buildings are extruded from their footprints with hip roofs on small houses and flat roofs elsewhere. The sky is a gradient dome that fades into the haze.
+- **The world.** Terrain uses vertex colors by land cover, slope, and height: golden grass on sunny slopes, deep green in the redwood canyons, sand at the shore, and blue-grey shallows. Roads are flat gradient ribbons, darker asphalt for streets and warm tan for fire roads and trails. Buildings are extruded from their footprints. Close up they get full detail (see **Buildings** below); farther away they stay simple boxes with hip or flat roofs and a band of windows. The sky is a gradient dome that fades into the haze.
+- **Buildings.** Within the close-building radius of the [graphics level](09-settings.md), each building is drawn in detail:
+  - **Roofs.** Houses whose footprint is made of right angles (boxes, L, T and U shapes) are split into up to four overlapping rectangles. Each gets its own gable or hip roof with the ridge along its long side, pitched 22–35°, with 0.35 m overhanging eaves, a fascia edge and a soffit underneath. Gable ends are filled with wall. Other house shapes get a pyramid or flat roof as before.
+  - **Walls.** A darker foundation band along the bottom and light trim boards at the corners.
+  - **Windows.** Each window has a trim frame, glass, a cross of muntins and a sill. Some houses have colored shutters. Windows lit at night still glow.
+  - **Front door.** On the wall facing the nearest street: a door in a frame, with a step. Houses also get a small porch roof over it. Garages get a wide garage door instead.
+  - **Chimneys** stand on some pitched roofs.
+  - **Flat-roofed buildings** (shops, offices, apartments, schools, civic) get a parapet with a cap and, on big roofs, rooftop units. Shops get a storefront of glass, a sign band, and a colored awning on the street side.
+  - Each building's choices come from a hash of its index, so they are the same every time.
 - **Gallery.** In development, `/gallery.html` shows every vehicle, person, tree, and prop on a turntable.
 
 ## Acceptance checks
@@ -21,3 +29,4 @@ Every model in the game is generated in code in one consistent style: low poly, 
 | Models match specs | `tests/unit/models.test.ts` shows each vehicle's bounds, wheel positions, and eye point match its spec, and every model is within budget and deterministic. Each tire has at least 16 sides and its lowest point is one wheel radius below its center. |
 | No textures | The production build contains no image textures or GLB models. |
 | Credits | The vehicle model credits are removed. The map and elevation credits are added. |
+| Detailed buildings | `tests/unit/scenery.test.ts` and in the browser (e2e), where buildings near the start are detailed and farther ones simple: an L-shaped house gets two overlapping roof rectangles and its roof rises above the eaves; a rectangle gets one. Every detailed face points outward or up as it should. The house has a door on the wall facing the given street. A shop gets an awning and a parapet. Detailed Mill Valley buildings average fewer than 320 triangles and are the same each time. |

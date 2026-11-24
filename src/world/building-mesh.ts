@@ -172,3 +172,465 @@ function addRoof(mesh: MeshData, b: Building, color: Color, house: boolean) {
     facing(mesh, pts, color, up);
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Detailed buildings, for close up.
+
+/** A roof rectangle: center, unit axis along its length, and its size (length ≥ width). */
+export interface RoofRect {
+  cx: number;
+  cz: number;
+  ux: number;
+  uz: number;
+  length: number;
+  width: number;
+}
+
+/**
+ * Splits a footprint made of right angles (a box, L, T or U) into up to four overlapping
+ * rectangles, each the full length of its wing, for crossing pitched roofs. Returns none for
+ * footprints that aren't right-angled or need more than four.
+ */
+export function roofRectangles(ring: Point[]): RoofRect[] {
+  // The footprint's main direction, from its edges weighted by length (angles mod 90°).
+  let C = 0,
+    S = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i],
+      b = ring[(i + 1) % ring.length];
+    const l = Math.hypot(b.x - a.x, b.z - a.z);
+    const phi = Math.atan2(b.z - a.z, b.x - a.x);
+    C += l * Math.cos(4 * phi);
+    S += l * Math.sin(4 * phi);
+  }
+  const theta = Math.atan2(S, C) / 4;
+  const c = Math.cos(theta),
+    s = Math.sin(theta);
+  const local = ring.map((p) => ({ u: p.x * c + p.z * s, v: -p.x * s + p.z * c }));
+  for (let i = 0; i < local.length; i++) {
+    const a = local[i],
+      b = local[(i + 1) % local.length];
+    const du = Math.abs(b.u - a.u),
+      dv = Math.abs(b.v - a.v);
+    const l = Math.hypot(du, dv);
+    if (l > 0.3 && Math.min(du, dv) / l > 0.2) return [];
+  }
+  // Snap the corners onto shared lines so the walls are exactly square.
+  const lines = (values: number[]) => {
+    const sorted = [...values].sort((a, b) => a - b);
+    const groups: number[][] = [];
+    for (const v of sorted) {
+      const g = groups[groups.length - 1];
+      if (g && v - g[g.length - 1] < 0.4) g.push(v);
+      else groups.push([v]);
+    }
+    return groups.map((g) => g.reduce((t, v) => t + v, 0) / g.length);
+  };
+  const us = lines(local.map((p) => p.u)),
+    vs = lines(local.map((p) => p.v));
+  if (us.length < 2 || vs.length < 2 || us.length > 8 || vs.length > 8) return [];
+  const snap = (x: number, list: number[]) => list.reduce((best, v) => (Math.abs(v - x) < Math.abs(best - x) ? v : best), list[0]);
+  const square = local.map((p) => ({ u: snap(p.u, us), v: snap(p.v, vs) }));
+  const inside = (u: number, v: number) => {
+    let hit = false;
+    for (let i = 0, j = square.length - 1; i < square.length; j = i++) {
+      const a = square[i],
+        b = square[j];
+      if (a.v > v !== b.v > v && u < ((b.u - a.u) * (v - a.v)) / (b.v - a.v) + a.u) hit = !hit;
+    }
+    return hit;
+  };
+  const nu = us.length - 1,
+    nv = vs.length - 1;
+  const cell: boolean[] = [];
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) cell.push(inside((us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2));
+  const covered = cell.map(() => false);
+  const full = (i0: number, i1: number, j0: number, j1: number) => {
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (!cell[j * nu + i]) return false;
+    return true;
+  };
+  // Grows the biggest rectangle of inside cells through (i, j), one axis first.
+  const grow = (i: number, j: number, uFirst: boolean) => {
+    let i0 = i,
+      i1 = i,
+      j0 = j,
+      j1 = j;
+    const growU = () => {
+      while (i0 > 0 && full(i0 - 1, i0 - 1, j0, j1)) i0--;
+      while (i1 < nu - 1 && full(i1 + 1, i1 + 1, j0, j1)) i1++;
+    };
+    const growV = () => {
+      while (j0 > 0 && full(i0, i1, j0 - 1, j0 - 1)) j0--;
+      while (j1 < nv - 1 && full(i0, i1, j1 + 1, j1 + 1)) j1++;
+    };
+    if (uFirst) (growU(), growV());
+    else (growV(), growU());
+    return { i0, i1, j0, j1, area: (us[i1 + 1] - us[i0]) * (vs[j1 + 1] - vs[j0]) };
+  };
+  const rects: RoofRect[] = [];
+  for (let k = 0; k < cell.length; k++) {
+    if (!cell[k] || covered[k]) continue;
+    if (rects.length === 4) return [];
+    const i = k % nu,
+      j = Math.floor(k / nu);
+    const a = grow(i, j, true),
+      b = grow(i, j, false);
+    const r = b.area > a.area + 1e-6 ? b : a;
+    for (let jj = r.j0; jj <= r.j1; jj++) for (let ii = r.i0; ii <= r.i1; ii++) covered[jj * nu + ii] = true;
+    const u0 = us[r.i0],
+      u1 = us[r.i1 + 1],
+      v0 = vs[r.j0],
+      v1 = vs[r.j1 + 1];
+    const mu = (u0 + u1) / 2,
+      mv = (v0 + v1) / 2;
+    const du = u1 - u0,
+      dv = v1 - v0;
+    const along = du >= dv;
+    rects.push({
+      cx: mu * c - mv * s,
+      cz: mu * s + mv * c,
+      ux: along ? c : -s,
+      uz: along ? s : c,
+      length: Math.max(du, dv),
+      width: Math.min(du, dv),
+    });
+  }
+  return rects;
+}
+
+const trimColor: Color = 0xf1ede2;
+const doorColors = [0x7a2e26, 0x2f4a5e, 0x3d5a3c, 0x5c4033, 0xe8e2d0, 0x1f2a30];
+const shutterColors = [0x2f4a5e, 0x3d5a3c, 0x5a2f2a, 0x2a2a2a];
+const awningColors = [0x2e6e4e, 0xb0302c, 0x2b4f86, 0x6b3a6b, 0xc98a2e, 0x1f3d3a];
+const chimneyColors = [0x8a4a3a, 0x8f8a80, 0x9b5b45];
+
+/** A box turned to an axis (ux, uz), standing from y0 to y1, without a bottom (or a side facing `hide`). */
+function turnedBox(
+  mesh: MeshData,
+  cx: number,
+  cz: number,
+  ux: number,
+  uz: number,
+  length: number,
+  width: number,
+  y0: number,
+  y1: number,
+  color: Color,
+  hide?: Vec3,
+) {
+  const px = -uz,
+    pz = ux;
+  const hl = length / 2,
+    hw = width / 2;
+  const corner = (a: number, b: number, y: number): Vec3 => [cx + ux * a * hl + px * b * hw, y, cz + uz * a * hl + pz * b * hw];
+  const sides: [number, number, number, number][] = [
+    [1, -1, 1, 1],
+    [1, 1, -1, 1],
+    [-1, 1, -1, -1],
+    [-1, -1, 1, -1],
+  ];
+  for (const [a0, b0, a1, b1] of sides) {
+    const mx = (a0 + a1) / 2,
+      mb = (b0 + b1) / 2;
+    const nx = ux * mx + px * mb,
+      nz = uz * mx + pz * mb;
+    if (hide && nx * hide[0] + nz * hide[2] > 0.9) continue;
+    facing(mesh, [corner(a0, b0, y0), corner(a1, b1, y0), corner(a1, b1, y1), corner(a0, b0, y1)], [shade(color, -0.08), shade(color, -0.08), color, color], [
+      ux * mx + px * mb,
+      0,
+      uz * mx + pz * mb,
+    ]);
+  }
+  facing(mesh, [corner(-1, -1, y1), corner(1, -1, y1), corner(1, 1, y1), corner(-1, 1, y1)], shade(color, 0.08), [0, 1, 0]);
+}
+
+function shade(c: Color, k: number) {
+  return k >= 0 ? mix(c, 0xffffff, k) : mix(c, 0x000000, -k);
+}
+
+/** What a detailed building got, for tests. */
+export interface BuildingDetail {
+  roofs: number;
+  door?: { wall: number; out: Vec3 };
+  parapet: boolean;
+  awning: boolean;
+}
+
+/**
+ * Adds a building in full detail: pitched roofs with eaves on right-angled houses, framed
+ * windows, a front door toward `front` (the nearest street), trim, chimneys, and parapets,
+ * storefronts and awnings on shops.
+ */
+export function addDetailedBuilding(mesh: MeshData, b: Building, seed: number, options: { lit?: MeshData; front?: Point }): BuildingDetail {
+  const ring = b.ring;
+  const orientation = Math.sign(signedArea(ring)) || 1;
+  const house = b.type === 'house' || b.type === 'shed' || b.type === 'garage' || b.type === 'houseboat';
+  const shop = b.type === 'commercial';
+  const palette = house ? houseWalls : commercialWalls;
+  const wall = palette[Math.floor(hash(seed, 1, 11) * palette.length)];
+  const roofColor = roofColors[Math.floor(hash(seed, 2, 11) * roofColors.length)];
+  const trim = house ? trimColor : mix(wall, 0xffffff, 0.35);
+  const top = b.top,
+    bottom = b.base,
+    ground = top - b.height;
+  const rects = house ? roofRectangles(ring) : [];
+  const parapet = !house;
+  const wallTop = parapet ? top + 0.9 : top;
+  const wallBottom = mix(wall, 0x5c5650, 0.3),
+    wallUpper = mix(wall, 0xffffff, 0.1);
+  const colorAt = (y: number) => mix(wallBottom, wallUpper, Math.min(1, Math.max(0, (y - bottom) / (top - bottom || 1))));
+  const info: BuildingDetail = { roofs: 0, parapet, awning: false };
+  const shutters = house && hash(seed, 5, 11) < 0.35 ? shutterColors[Math.floor(hash(seed, 6, 11) * shutterColors.length)] : null;
+  const cx = ring.reduce((t, p) => t + p.x, 0) / ring.length;
+  const cz = ring.reduce((t, p) => t + p.z, 0) / ring.length;
+
+  // Walls, with their direction and outward normal.
+  const walls = ring.map((a, i) => {
+    const c = ring[(i + 1) % ring.length];
+    const dx = c.x - a.x,
+      dz = c.z - a.z;
+    const length = Math.hypot(dx, dz) || 1e-6;
+    return { a, c, length, ux: dx / length, uz: dz / length, out: [(orientation * dz) / length, 0, (-orientation * dx) / length] as Vec3 };
+  });
+  // The front door goes on the longest wall facing the street.
+  let door = -1;
+  {
+    let best = -Infinity;
+    walls.forEach((w, i) => {
+      if (w.length < 2.4) return;
+      let score = w.length * 0.01;
+      if (options.front) {
+        const mx = (w.a.x + w.c.x) / 2,
+          mz = (w.a.z + w.c.z) / 2;
+        const tx = options.front.x - mx,
+          tz = options.front.z - mz;
+        score += (tx * w.out[0] + tz * w.out[2]) / (Math.hypot(tx, tz) || 1);
+      }
+      if (score > best) (best = score), (door = i);
+    });
+  }
+  if (door >= 0) info.door = { wall: door, out: walls[door].out };
+
+  /** A quad flat on wall `w`, from `t0` to `t1` meters along it and `y0` to `y1` high, `off` out. */
+  const onWall = (target: MeshData, w: (typeof walls)[number], t0: number, t1: number, y0: number, y1: number, off: number, color: Color | Color[]) => {
+    const ox = w.out[0] * off,
+      oz = w.out[2] * off;
+    const p = (t: number, y: number): Vec3 => [w.a.x + w.ux * t + ox, y, w.a.z + w.uz * t + oz];
+    facing(target, [p(t0, y0), p(t1, y0), p(t1, y1), p(t0, y1)], color, w.out);
+  };
+  /** A quad sticking straight out of wall `w` at height y, from `d0` to `d1` out, sloping by `drop`. */
+  const ledge = (target: MeshData, w: (typeof walls)[number], t0: number, t1: number, y: number, d0: number, d1: number, drop: number, color: Color, up: boolean) => {
+    const p = (t: number, d: number, yy: number): Vec3 => [w.a.x + w.ux * t + w.out[0] * d, yy, w.a.z + w.uz * t + w.out[2] * d];
+    facing(target, [p(t0, d0, y), p(t1, d0, y), p(t1, d1, y - drop), p(t0, d1, y - drop)], color, up ? [w.out[0] * 0.3, 1, w.out[2] * 0.3] : [0, -1, 0]);
+  };
+
+  const glass: Color = 0x35505d;
+  const glassTop = mix(glass, 0x9cc3d2, 0.55);
+  let windows = 0;
+  const maxWindows = house ? 10 : 16;
+  const floors = Math.max(1, Math.round((b.height - (house ? 1.5 : 0.5)) / 3.1));
+  walls.forEach((w, i) => {
+    if (w.length < 0.05) return;
+    facing(
+      mesh,
+      [
+        [w.a.x, bottom, w.a.z],
+        [w.c.x, bottom, w.c.z],
+        [w.c.x, wallTop, w.c.z],
+        [w.a.x, wallTop, w.a.z],
+      ],
+      [colorAt(bottom), colorAt(bottom), colorAt(wallTop), colorAt(wallTop)],
+      w.out,
+    );
+    if (w.length < 1) return;
+    // Foundation band and corner trim boards.
+    onWall(mesh, w, 0, w.length, bottom, ground + 0.45, 0.02, mix(wall, 0x4a4540, 0.6));
+    if (house && w.length > 1.5) {
+      onWall(mesh, w, 0, 0.16, ground + 0.45, top, 0.025, trim);
+      onWall(mesh, w, w.length - 0.16, w.length, ground + 0.45, top, 0.025, trim);
+    }
+    const front = i === door;
+    const middle = w.length / 2;
+    if (front) {
+      if (b.type === 'garage') {
+        // A wide paneled garage door.
+        const half = Math.min(1.4, w.length / 2 - 0.3);
+        onWall(mesh, w, middle - half - 0.1, middle + half + 0.1, ground, ground + 2.35, 0.03, trim);
+        onWall(mesh, w, middle - half, middle + half, ground, ground + 2.2, 0.05, 0xe9e4d8);
+        for (let k = 1; k < 4; k++) onWall(mesh, w, middle - half, middle + half, ground + k * 0.55 - 0.02, ground + k * 0.55 + 0.02, 0.06, 0xb9b3a6);
+      } else {
+        const doorColor = shop ? glass : doorColors[Math.floor(hash(seed, 7, 11) * doorColors.length)];
+        onWall(mesh, w, middle - 0.62, middle + 0.62, ground + 0.15, ground + 2.45, 0.03, trim);
+        onWall(mesh, w, middle - 0.5, middle + 0.5, ground + 0.15, ground + 2.3, 0.05, doorColor);
+        // A step up to it.
+        turnedBox(mesh, w.a.x + w.ux * middle + w.out[0] * 0.25, w.a.z + w.uz * middle + w.out[2] * 0.25, w.ux, w.uz, 1.6, 0.5, ground - 0.3, ground + 0.15, 0x9a958c, [-w.out[0], 0, -w.out[2]]);
+        if (house) {
+          // A little porch roof over the door.
+          ledge(mesh, w, middle - 1.0, middle + 1.0, ground + 2.75, 0, 1.2, 0.3, roofColor, true);
+          ledge(mesh, w, middle - 1.0, middle + 1.0, ground + 2.7, 0, 1.2, 0.3, trim, false);
+        }
+      }
+      if (shop) {
+        // Storefront glass either side of the door, a sign band, and an awning.
+        const panes = Math.max(1, Math.floor((w.length - 1.6) / 2.6));
+        const width = (w.length - 1.6) / panes;
+        for (let k = 0; k < panes; k++) {
+          const t0 = 0.3 + k * width + (k * width + 0.3 >= middle - 0.7 ? 1.0 : 0);
+          const t1 = t0 + width - 0.3;
+          if (t1 > w.length - 0.2 || (t0 < middle + 0.7 && t1 > middle - 0.7)) continue;
+          onWall(mesh, w, t0 - 0.08, t1 + 0.08, ground + 0.32, ground + 2.78, 0.03, trim);
+          onWall(mesh, w, t0, t1, ground + 0.4, ground + 2.7, 0.05, [glass, glass, glassTop, glassTop]);
+        }
+        const sign = awningColors[Math.floor(hash(seed, 8, 11) * awningColors.length)];
+        onWall(mesh, w, 0.2, w.length - 0.2, ground + 3.0, ground + 3.6, 0.04, mix(sign, 0xffffff, 0.75));
+        const reach = Math.min(1.5, 0.5 + w.length * 0.08);
+        ledge(mesh, w, 0.3, w.length - 0.3, ground + 2.95, 0, reach, 0.55, sign, true);
+        ledge(mesh, w, 0.3, w.length - 0.3, ground + 2.9, 0, reach, 0.55, shade(sign, -0.3), false);
+        // The valance hanging from the awning's edge.
+        const vx = w.out[0] * reach,
+          vz = w.out[2] * reach;
+        const v = (t: number, y: number): Vec3 => [w.a.x + w.ux * t + vx, y, w.a.z + w.uz * t + vz];
+        facing(mesh, [v(0.3, ground + 2.1), v(w.length - 0.3, ground + 2.1), v(w.length - 0.3, ground + 2.4), v(0.3, ground + 2.4)], sign, w.out);
+        info.awning = true;
+      }
+    }
+    // Rows of framed windows.
+    if (b.type === 'garage' || windows >= maxWindows) return;
+    const spacing = house ? 3.4 : 3.2;
+    const count = Math.floor(w.length / spacing);
+    if (count < 1) return;
+    for (let f = 0; f < floors && windows < maxWindows; f++) {
+      if (front && shop && f === 0) continue;
+      const y0 = ground + 1.0 + f * 3.1;
+      const h = house ? 1.2 : 1.45;
+      if (y0 + h > top - 0.35) break;
+      const half = house ? 0.5 : 0.65;
+      for (let k = 0; k < count && windows < maxWindows; k++) {
+        const t = ((k + 0.5) / count) * w.length;
+        if (front && f === 0 && Math.abs(t - middle) < 1.4) continue;
+        onWall(mesh, w, t - half - 0.1, t + half + 0.1, y0 - 0.1, y0 + h + 0.1, 0.025, trim);
+        const target = options.lit && litWindow(seed, windows) ? options.lit : mesh;
+        onWall(target, w, t - half, t + half, y0, y0 + h, 0.045, [glass, glass, glassTop, glassTop]);
+        // Muntins: a cross of thin bars.
+        onWall(mesh, w, t - 0.03, t + 0.03, y0, y0 + h, 0.06, trim);
+        onWall(mesh, w, t - half, t + half, y0 + h / 2 - 0.03, y0 + h / 2 + 0.03, 0.06, trim);
+        // The sill.
+        ledge(mesh, w, t - half - 0.15, t + half + 0.15, y0 - 0.1, 0, 0.12, 0, trim, true);
+        onWall(mesh, w, t - half - 0.15, t + half + 0.15, y0 - 0.16, y0 - 0.1, 0.12, trim);
+        if (shutters) {
+          onWall(mesh, w, t - half - 0.5, t - half - 0.12, y0 - 0.05, y0 + h + 0.05, 0.04, shutters);
+          onWall(mesh, w, t + half + 0.12, t + half + 0.5, y0 - 0.05, y0 + h + 0.05, 0.04, shutters);
+        }
+        windows++;
+      }
+    }
+  });
+
+  if (rects.length) {
+    // Pitched roofs, one per rectangle; their ridges cross where wings meet.
+    const pitch = (22 + hash(seed, 3, 11) * 13) * (Math.PI / 180);
+    const hip = hash(seed, 4, 11) < 0.35;
+    const o = 0.35,
+      thick = 0.14;
+    const eave = shade(roofColor, -0.15),
+      ridge = shade(roofColor, 0.1);
+    const gableColor = colorAt(top);
+    let first: { r: RoofRect; ridgeY: number } | null = null;
+    for (const r of rects) {
+      const W = r.width / 2,
+        L = r.length / 2;
+      const rise = Math.min(5, Math.max(0.8, W * Math.tan(pitch)));
+      const slope = rise / W;
+      const eaveY = top - o * slope,
+        ridgeY = top + rise;
+      const px = -r.uz,
+        pz = r.ux;
+      const at = (a: number, b: number, y: number): Vec3 => [r.cx + r.ux * a + px * b, y, r.cz + r.uz * a + pz * b];
+      const ridgeHalf = hip ? Math.max(0, L - W) : L + o;
+      for (const side of [-1, 1]) {
+        const out: Vec3 = [px * side, 1 / slope, pz * side];
+        const down: Vec3 = [0, -1, 0];
+        // Roof slope, its soffit underneath, and the fascia along the eave.
+        const slopePts = [at(-L - o, side * (W + o), eaveY), at(L + o, side * (W + o), eaveY), at(ridgeHalf, 0, ridgeY), at(-ridgeHalf, 0, ridgeY)];
+        const colors = [eave, eave, ridge, ridge];
+        if (ridgeHalf > 0) facing(mesh, slopePts, colors, out);
+        else facing(mesh, [slopePts[0], slopePts[1], slopePts[2]], [eave, eave, ridge], out);
+        const under = slopePts.map((p): Vec3 => [p[0], p[1] - thick, p[2]]);
+        if (ridgeHalf > 0) facing(mesh, under, mix(trim, 0x888888, 0.2), down);
+        else facing(mesh, [under[0], under[1], under[2]], mix(trim, 0x888888, 0.2), down);
+        facing(mesh, [at(-L - o, side * (W + o), eaveY - thick), at(L + o, side * (W + o), eaveY - thick), at(L + o, side * (W + o), eaveY), at(-L - o, side * (W + o), eaveY)], trim, [px * side, 0, pz * side]);
+        if (hip) {
+          // The hip's end faces.
+          const end: Vec3 = [r.ux * side, 1 / slope, r.uz * side];
+          const tri = [at(side * (L + o), -(W + o), eaveY), at(side * (L + o), W + o, eaveY), at(side * ridgeHalf, 0, ridgeY)];
+          facing(mesh, tri, [eave, eave, ridge], end);
+          facing(mesh, tri.map((p): Vec3 => [p[0], p[1] - thick, p[2]]), mix(trim, 0x888888, 0.2), down);
+          facing(mesh, [at(side * (L + o), -(W + o), eaveY - thick), at(side * (L + o), W + o, eaveY - thick), at(side * (L + o), W + o, eaveY), at(side * (L + o), -(W + o), eaveY)], trim, [r.ux * side, 0, r.uz * side]);
+        } else {
+          // Gable end wall, and the rake boards along the roof edges.
+          facing(mesh, [at(side * L, -W, top), at(side * L, W, top), at(side * L, 0, ridgeY)], [gableColor, gableColor, gableColor], [r.ux * side, 0, r.uz * side]);
+          for (const b2 of [-1, 1])
+            facing(
+              mesh,
+              [at(side * (L + o), b2 * (W + o), eaveY - thick), at(side * (L + o), 0, ridgeY - thick), at(side * (L + o), 0, ridgeY), at(side * (L + o), b2 * (W + o), eaveY)],
+              trim,
+              [r.ux * side, 0, r.uz * side],
+            );
+        }
+      }
+      info.roofs++;
+      if (!first) first = { r, ridgeY };
+    }
+    if (first && b.type !== 'shed' && b.type !== 'garage' && hash(seed, 9, 11) < 0.45) {
+      const { r, ridgeY } = first;
+      const a = r.length * 0.3 * (hash(seed, 10, 11) < 0.5 ? -1 : 1),
+        side = r.width * 0.2;
+      turnedBox(mesh, r.cx + r.ux * a - r.uz * side, r.cz + r.uz * a + r.ux * side, r.ux, r.uz, 0.65, 0.65, top - 0.5, ridgeY + 0.7, chimneyColors[Math.floor(hash(seed, 12, 11) * chimneyColors.length)]);
+    }
+  } else if (parapet) {
+    for (const [i, j, k] of triangulate(ring)) {
+      const pts: Vec3[] = [ring[i], ring[j], ring[k]].map((p) => [p.x, top, p.z]);
+      facing(mesh, pts, flatRoof, [0, 1, 0]);
+    }
+    // The parapet's inside face and cap.
+    for (const w of walls) {
+      if (w.length < 0.3) continue;
+      const ix = -w.out[0] * 0.25,
+        iz = -w.out[2] * 0.25;
+      const inner = (p: Point, y: number): Vec3 => [p.x + ix, y, p.z + iz];
+      facing(mesh, [inner(w.a, top), inner(w.c, top), inner(w.c, wallTop), inner(w.a, wallTop)], mix(wall, 0x777777, 0.3), [-w.out[0], 0, -w.out[2]]);
+      facing(mesh, [[w.a.x, wallTop, w.a.z], [w.c.x, wallTop, w.c.z], inner(w.c, wallTop), inner(w.a, wallTop)], trim, [0, 1, 0]);
+    }
+    // Rooftop units on big roofs.
+    const area = Math.abs(signedArea(ring)) / 2;
+    if (area > 200) {
+      const long = walls.reduce((m, w) => (w.length > m.length ? w : m), walls[0]);
+      const units = 1 + Math.floor(hash(seed, 13, 11) * 3);
+      for (let k = 0; k < units; k++) {
+        const ox = (hash(seed, 14 + k, 11) - 0.5) * Math.sqrt(area) * 0.5,
+          oz = (hash(seed, 20 + k, 11) - 0.5) * Math.sqrt(area) * 0.5;
+        const x = cx + ox,
+          z = cz + oz;
+        if (!pointIn(ring, x, z, 2)) continue;
+        turnedBox(mesh, x, z, long.ux, long.uz, 2.2, 1.4, top, top + 1.1, 0xa3a6a8);
+      }
+    }
+  } else {
+    addRoof(mesh, b, roofColor, true);
+  }
+  return info;
+}
+
+/** Whether (x, z) is inside the ring, with a square of `margin` around it too. */
+function pointIn(ring: Point[], x: number, z: number, margin: number) {
+  const test = (px: number, pz: number) => {
+    let hit = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[i],
+        b = ring[j];
+      if (a.z > pz !== b.z > pz && px < ((b.x - a.x) * (pz - a.z)) / (b.z - a.z) + a.x) hit = !hit;
+    }
+    return hit;
+  };
+  return test(x, z) && test(x - margin, z - margin) && test(x + margin, z - margin) && test(x + margin, z + margin) && test(x - margin, z + margin);
+}

@@ -51,8 +51,8 @@ describe('settings', () => {
   });
 
   it('defines three graphics levels with growing reach', () => {
-    expect(graphics.low).toMatchObject({ detail: 700, trees: 350, fineTerrain: 200, shadows: 0, cars: 30 });
-    expect(graphics.medium).toMatchObject({ detail: 1500, trees: 800, fineTerrain: 350, shadows: 1024, cars: 50 });
-    expect(graphics.high).toMatchObject({ detail: 2600, trees: 1500, fineTerrain: 500, shadows: 2048, cars: 70 });
+    expect(graphics.low).toMatchObject({ detail: 700, close: 250, trees: 350, fineTerrain: 200, shadows: 0, cars: 30 });
+    expect(graphics.medium).toMatchObject({ detail: 1500, close: 450, trees: 800, fineTerrain: 350, shadows: 1024, cars: 50 });
+    expect(graphics.high).toMatchObject({ detail: 2600, close: 700, trees: 1500, fineTerrain: 500, shadows: 2048, cars: 70 });
   });
 });

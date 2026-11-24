@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { MeshData } from '../../src/world/lowpoly';
 import { Kind, parseMap, type Building, type MapJson } from '../../src/world/map';
-import { addBuilding } from '../../src/world/building-mesh';
+import { addBuilding, addDetailedBuilding, roofRectangles } from '../../src/world/building-mesh';
 import { addJunction, addRoad, lift } from '../../src/world/road-mesh';
 import { terrainChunk } from '../../src/world/terrain-mesh';
 import { triangulate, signedArea } from '../../src/world/triangulate';
@@ -80,6 +80,103 @@ describe('buildings', () => {
     const mesh = new MeshData();
     world.buildings.slice(0, 2000).forEach((b, i) => addBuilding(mesh, b, i));
     expect(mesh.triangleCount / 2000).toBeLessThan(45);
+  });
+});
+
+describe('detailed buildings', () => {
+  const building = (ring: { x: number; z: number }[], type = 'house', height = 6): Building => ({
+    ring,
+    type,
+    height,
+    base: 0,
+    top: height,
+    minX: Math.min(...ring.map((p) => p.x)),
+    maxX: Math.max(...ring.map((p) => p.x)),
+    minZ: Math.min(...ring.map((p) => p.z)),
+    maxZ: Math.max(...ring.map((p) => p.z)),
+  });
+  const rect = [
+    { x: 0, z: 0 },
+    { x: 10, z: 0 },
+    { x: 10, z: 8 },
+    { x: 0, z: 8 },
+  ];
+  const L = [
+    { x: 0, z: 0 },
+    { x: 12, z: 0 },
+    { x: 12, z: 5 },
+    { x: 5, z: 5 },
+    { x: 5, z: 12 },
+    { x: 0, z: 12 },
+  ];
+  const turn = (ring: { x: number; z: number }[], a: number) =>
+    ring.map((p) => ({ x: p.x * Math.cos(a) - p.z * Math.sin(a) + 40, z: p.x * Math.sin(a) + p.z * Math.cos(a) - 7 }));
+  const area = (r: { length: number; width: number }) => r.length * r.width;
+
+  it('covers right-angled footprints with overlapping roof rectangles', () => {
+    expect(roofRectangles(rect)).toHaveLength(1);
+    expect(area(roofRectangles(rect)[0])).toBeCloseTo(80, 1);
+    for (const ring of [L, L.slice().reverse(), turn(L, 0.5)]) {
+      const rects = roofRectangles(ring);
+      expect(rects).toHaveLength(2);
+      // The two bars of the L, each the full length of its arm.
+      expect(rects.map((r) => Math.round(area(r))).sort((a, b) => a - b)).toEqual([60, 60]);
+    }
+    // A footprint that isn't made of right angles gets none.
+    const pentagon = [0, 1, 2, 3, 4].map((k) => ({ x: Math.cos((k * 2 * Math.PI) / 5) * 6, z: Math.sin((k * 2 * Math.PI) / 5) * 6 }));
+    expect(roofRectangles(pentagon)).toHaveLength(0);
+  });
+
+  it('gives a house outward walls, a pitched roof and a door facing the street', () => {
+    for (const ring of [rect, rect.slice().reverse()]) {
+      const mesh = new MeshData();
+      // The street is to the north (−z).
+      const info = addDetailedBuilding(mesh, building(ring), 4, { front: { x: 5, z: -15 } });
+      expect(info.door).toBeDefined();
+      expect(info.door!.out[0]).toBeCloseTo(0, 5);
+      expect(info.door!.out[2]).toBeCloseTo(-1, 5);
+      const p = mesh.positions,
+        n = mesh.normals;
+      let highest = 0;
+      for (let i = 0; i < p.length; i += 9) {
+        const cx = (p[i] + p[i + 3] + p[i + 6]) / 3,
+          cy = (p[i + 1] + p[i + 4] + p[i + 7]) / 3,
+          cz = (p[i + 2] + p[i + 5] + p[i + 8]) / 3;
+        highest = Math.max(highest, p[i + 1], p[i + 4], p[i + 7]);
+        // Walls and everything on them face away from the middle of the house.
+        if (Math.abs(n[i + 1]) < 0.5 && cy < 5.99) expect((cx - 5) * n[i] + (cz - 4) * n[i + 2]).toBeGreaterThan(0);
+        // Only eave soffits and the porch roof face down, high up.
+        if (n[i + 1] < -0.5) expect(cy).toBeGreaterThan(2);
+      }
+      expect(highest).toBeGreaterThan(7);
+    }
+  });
+
+  it('roofs an L-shaped house with two crossing gables', () => {
+    const info = addDetailedBuilding(new MeshData(), building(L), 1, {});
+    expect(info.roofs).toBe(2);
+  });
+
+  it('gives a shop a parapet and an awning on the street side', () => {
+    const mesh = new MeshData();
+    const info = addDetailedBuilding(mesh, building(rect, 'commercial', 7), 2, { front: { x: -12, z: 4 } });
+    expect(info.parapet).toBe(true);
+    expect(info.awning).toBe(true);
+    expect(info.door!.out[0]).toBeCloseTo(-1, 5);
+    const { max } = mesh.bounds();
+    expect(max[1]).toBeGreaterThan(7.5);
+  });
+
+  it('keeps detailed Mill Valley buildings within budget and the same each time', () => {
+    const build = () => {
+      const mesh = new MeshData();
+      world.buildings.slice(0, 2000).forEach((b, i) => addDetailedBuilding(mesh, b, i, {}));
+      return mesh;
+    };
+    const a = build();
+    expect(a.triangleCount / 2000).toBeLessThan(320);
+    expect(a.triangleCount / 2000).toBeGreaterThan(60);
+    expect(Array.from(build().positions)).toEqual(Array.from(a.positions));
   });
 });
 
