@@ -205,6 +205,8 @@ const shapes: Record<Exclude<CarStyle, BikeStyle>, (f: Frame) => CarShape> = {
     bumper: charcoal,
     rim: 0xbfc4c8,
   }),
+  // The sedan's shape in black and white: a white roof over the black body.
+  police: (f) => ({ ...shapes.sedan(f), roofPaint: 0xf3f1ea, cabinPaint: 0xf3f1ea }),
   sedan: (f) => ({
     front: f.zF + 0.06,
     back: f.zR - 0.06,
@@ -796,13 +798,39 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   trim(body, f, s, spec.style, lamps);
   const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, s.rim);
   details(body, f, s, spec.style, paint, wheel);
+  const beacons = spec.style === 'police' ? policeKit(body, f, s) : undefined;
   const wheels: WheelMount[] = [
     { position: [-spec.track / 2, spec.wheelRadius, f.fa], radius: spec.wheelRadius, steer: true },
     { position: [spec.track / 2, spec.wheelRadius, f.fa], radius: spec.wheelRadius, steer: true },
     { position: [-spec.track / 2, spec.wheelRadius, f.ra], radius: spec.wheelRadius, steer: false },
     { position: [spec.track / 2, spec.wheelRadius, f.ra], radius: spec.wheelRadius, steer: false },
   ];
-  return { body, wheel, wheels, lamps };
+  return { body, wheel, wheels, lamps, beacons };
+}
+
+/** A cruiser's white front doors, push bar and roof light bar; returns the bar's two lenses. */
+function policeKit(m: MeshData, f: Frame, s: CarShape) {
+  const hw = f.W / 2;
+  const white = 0xf3f1ea;
+  // White front doors, from the windshield's base back to the door pillar.
+  const z0 = s.cabin[0][0] + 0.05,
+    z1 = s.pillars[0] ?? z0 + 1;
+  for (const sign of [-1, 1]) m.box(sign * (hw + 0.006), 0.6, (z0 + z1) / 2, 0.012, 0.38, z1 - z0, white);
+  // Push bar across the nose.
+  const nose = s.front - 0.08;
+  m.box(0, f.clr + 0.38, nose, f.W * 0.62, 0.06, 0.06, charcoal);
+  m.box(0, f.clr + 0.56, nose, f.W * 0.62, 0.06, 0.06, charcoal);
+  for (const sign of [-1, 1]) m.box(sign * f.W * 0.24, f.clr + 0.4, nose, 0.06, 0.4, 0.06, charcoal);
+  // The light bar: a dark base across the roof, red lens left, blue right.
+  const roofZ = (s.cabin[1][0] + s.cabin[3][0]) / 2,
+    roof = Math.max(...s.cabin.map((p) => p[1]));
+  m.box(0, roof + 0.04, roofZ, f.W * 0.66, 0.06, 0.26, charcoal);
+  const red = new MeshData().box(-f.W * 0.17, roof + 0.11, roofZ, f.W * 0.3, 0.09, 0.22, 0xe0302a);
+  const blue = new MeshData().box(f.W * 0.17, roof + 0.11, roofZ, f.W * 0.3, 0.09, 0.22, 0x2f6bf0);
+  // Unlit, the lenses still show in the body, a little darker.
+  m.box(-f.W * 0.17, roof + 0.105, roofZ, f.W * 0.29, 0.08, 0.21, 0x8a2420);
+  m.box(f.W * 0.17, roof + 0.105, roofZ, f.W * 0.29, 0.08, 0.21, 0x1f3f8a);
+  return { red, blue };
 }
 
 // ---------------------------------------------------------------------------------------------

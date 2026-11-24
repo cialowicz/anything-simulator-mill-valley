@@ -1,5 +1,7 @@
 import { Furniture } from '../gameplay/furniture';
 import { parkedCars } from '../gameplay/parked';
+import { PoliceForce, policeStation } from '../gameplay/police';
+import { OfficerRenderer } from './police-actors';
 import { streetlightSpots } from '../world/street';
 import {
   AppBase,
@@ -251,6 +253,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     setNightGlow(sky.lightsOn, sky.glow);
   };
 
+  // The Mill Valley Police Department: two officers on duty at its door.
+  const station = policeStation(world);
+  const police = new PoliceForce(station?.posts ?? [], (x, z) => world.terrain.heightAt(x, z));
+  game.police = police;
   status?.('Building the town…');
   // Parked cars at the curbs and in driveways, kept clear of where things happen.
   const trialStarts = activityMap(world).trials.map((t) => t.start);
@@ -439,6 +445,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (document.pointerLockElement) document.exitPointerLock();
   };
   const npcs = new NpcRenderer(app, traffic, traffic.air);
+  const officers = new OfficerRenderer(app, police);
   const rig = new CameraRig(camera, world);
   const extraKeys: Record<string, () => void> = {};
   const { keys, stepped } = bindControls(canvas, game, extraKeys);
@@ -469,12 +476,15 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     };
   };
   extraKeys.KeyB = () => game.toggleRamp();
+  extraKeys.KeyL = () => game.toggleSiren();
   extraKeys.KeyJ = () => {
     if (!game.paused) pauseFor(() => journal.show());
   };
   const goal = () => (game.plane || game.mode === game.layout.raceVehicle ? null : (activities.objective(game) ?? story.objective(game)));
   hud.objective = goal;
-  hud.places = () => activities.places();
+  // The police station on the maps, beside the activities.
+  const stationMark = station ? [{ x: station.x, z: station.z, kind: 'police' as const, done: false }] : [];
+  hud.places = () => [...activities.places(), ...stationMark];
   hud.people = () => Object.entries(story.map.characters).map(([id, c]) => ({ x: c.x, z: c.z, news: story.hasNews(id as Parameters<Story['hasNews']>[0]) }));
   hud.threats = () => monsters.monsters.filter((m) => m.state !== 'defeated');
   // Sound starts with the Play click, since browsers only allow audio after one.
@@ -818,6 +828,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     animals.update(dt, eye, quality.detail > 1000 ? 400 : 220, game.npcs !== undefined);
     monsterActors.update(dt, eye, quality.detail > 1000 ? 400 : 250);
     npcs.update(dt, eye, quality.detail > 1000 ? 650 : 250, game.npcs !== undefined);
+    officers.update(dt, eye, 250);
     hud.reticle();
     hudTime += dt;
     if (hudTime >= 0.07) {

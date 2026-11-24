@@ -74,6 +74,8 @@ export interface NpcCar {
   health: number;
   /** Shot until it stalled: it stays put, smoking, with nobody inside. */
   disabled: boolean;
+  /** A police cruiser's lights and siren. */
+  siren: boolean;
   /** Simulation time of this driver's last honk. */
   lastHonk: number;
 }
@@ -116,6 +118,8 @@ export interface Person {
   dog: Dog | null;
   /** The bicycle a cyclist rides, or null on foot. */
   cycle: 'roadBike' | 'bmx' | 'mountainBike' | null;
+  /** A police officer in uniform, walking the beat. */
+  officer: boolean;
   /** Seconds left lying knocked over. */
   down: number;
   /** Seconds left running away from `threat`. */
@@ -281,9 +285,10 @@ export class Traffic implements Npcs {
 
   addCar(edge: Edge, forward: boolean, s: number, temper?: Temper): NpcCar {
     const roll = this.rand();
-    // About one vehicle in ten is a motorcycle.
+    // About one vehicle in ten is a motorcycle, and one car in sixteen a police cruiser.
     const kinds = this.rand() < 0.1 ? npcMotorcycles : npcStyles;
-    const style = kinds[Math.floor(this.rand() * kinds.length)];
+    const police = kinds === npcStyles && this.rand() < 1 / 16;
+    const style: CarStyle = police ? 'police' : kinds[Math.floor(this.rand() * kinds.length)];
     const spec = specs[style];
     const lanes = laneCount(edge);
     const car: NpcCar = {
@@ -299,7 +304,7 @@ export class Traffic implements Npcs {
       yaw: 0,
       pitch: 0,
       style,
-      paint: npcPaints[Math.floor(this.rand() * npcPaints.length)],
+      paint: police ? spec.paint : npcPaints[Math.floor(this.rand() * npcPaints.length)],
       length: spec.length,
       width: spec.width,
       height: spec.height,
@@ -321,6 +326,7 @@ export class Traffic implements Npcs {
       lastHonk: -Infinity,
       health: 100,
       disabled: false,
+      siren: false,
     };
     this.place(car);
     this.cars.push(car);
@@ -330,8 +336,10 @@ export class Traffic implements Npcs {
   addPerson(edge: Edge, forward: boolean, s: number): Person {
     const id = this.nextId++;
     const child = this.people.length % 6 === 5;
+    // About one grown-up in sixteen is a police officer walking the beat, alone and on foot.
+    const officer = !child && this.rand() < 1 / 16;
     // One in eight rides a bicycle: a mountain bike off-road, otherwise a road bike or BMX.
-    const cycle = this.rand() < 0.125 ? (edge.kind >= Kind.Track && edge.kind <= Kind.Path ? 'mountainBike' : child ? 'bmx' : 'roadBike') : null;
+    const cycle = officer ? null : this.rand() < 0.125 ? (edge.kind >= Kind.Track && edge.kind <= Kind.Path ? 'mountainBike' : child ? 'bmx' : 'roadBike') : null;
     const pace = cycle ? 4 + this.rand() : child ? 1.05 + this.rand() * 0.25 : 1.2 + this.rand() * 0.4;
     const person: Person = {
       id,
@@ -359,12 +367,13 @@ export class Traffic implements Npcs {
       waiting: 0,
       dog: null,
       cycle,
+      officer,
       down: 0,
       panic: 0,
       threat: { x: 0, z: 0 },
     };
     // About a quarter of grown-ups on foot walk a dog.
-    if (!child && !cycle && this.rand() < 0.25)
+    if (!child && !cycle && !officer && this.rand() < 0.25)
       person.dog = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, look: Math.floor(this.rand() * 4), sniff: { side: 0.8, back: 0.5, time: 0 }, down: 0 };
     person.baseSide = person.side = this.sidewalk(edge);
     this.placePerson(person);

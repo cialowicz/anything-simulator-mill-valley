@@ -33,6 +33,11 @@ export const heroLook: PersonLook = {
 };
 
 
+/** A police officer: a random face in a navy uniform, peaked cap and black shoes. */
+export function officerLook(random: () => number): PersonLook {
+  return { ...randomLook(random), shirt: 0x24344f, pants: 0x1a2233, shoes: 0x141516, hairStyle: 'cap', cap: 0x16213a, uniform: 'police', glasses: 'none' };
+}
+
 /** Rolls a random look: varied skin, hair and outdoor clothes. Children are 1.2–1.4 m. */
 export function randomLook(random: () => number, child = false): PersonLook {
   const pick = <T>(list: readonly T[]) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
@@ -81,6 +86,11 @@ export function personModel(look: PersonLook): PersonModel {
     1.05,
   ]);
   torso.box(0, torsoH - 0.02 * s, 0, shoulderHalf * 2, 0.08 * s, depth * 1.05, look.shirt, [0.7, 0.8]);
+  if (look.uniform === 'police') {
+    // A gold badge on the left chest, and a black duty belt.
+    torso.box(-shoulderHalf * 0.45, torsoH * 0.72, -depth * 0.53, 0.06 * s, 0.07 * s, 0.015, 0xd9b44a);
+    torso.box(0, 0.14 * s, 0, hipHalf * 2 + 0.12 * s, 0.05 * s, depth * 1.02, 0x16181a);
+  }
 
   // Head: neck, faceted head, face details and hair; its top lands exactly on `H`.
   const head = new MeshData();

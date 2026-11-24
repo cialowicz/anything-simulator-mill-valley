@@ -1,0 +1,161 @@
+// The police: the Mill Valley Police Department with its cruisers and the officers on duty at
+// its door, and the light bar's flashing. Patrol cars and officers on foot live in traffic.
+import type { MillValley, Place } from '../world/map';
+import type { Simulation, Target } from './simulation';
+
+export const policeRules = {
+  /** Officers on duty turn to watch you within this, m. */
+  watch: 10,
+  /** Seconds an officer stays down when hit. */
+  down: 3,
+  /** Walking back to a post, m/s. */
+  walk: 1.4,
+  /** Light bar: seconds for one red-then-blue cycle. */
+  flash: 0.5,
+};
+
+/** Which half of the light bar is lit at a time (seconds). */
+export const beaconColor = (time: number): 'red' | 'blue' => ((time / policeRules.flash) % 1 < 0.5 ? 'red' : 'blue');
+
+export interface Station {
+  name: string;
+  x: number;
+  z: number;
+  /** Where the officers on duty stand, facing the street. */
+  posts: Place[];
+  /** The door, on the street side: where cruisers park nearby. */
+  door: Place;
+}
+
+/**
+ * The Mill Valley Police Department from the map: the station's spot, a door on the side
+ * nearest the street, and two posts beside it, off the road and clear of buildings.
+ */
+export function policeStation(world: MillValley): Station | null {
+  const poi = world.pois.find((p) => p.kind === 'police' && /Mill Valley Police/i.test(p.name)) ?? world.pois.find((p) => p.kind === 'police');
+  if (!poi) return null;
+  // The nearest street, and the way from it toward the station.
+  let best: { x: number; z: number; d: number } | null = null;
+  for (const e of world.edges) {
+    if (e.kind > 5 || e.deck) continue;
+    for (let i = 1; i < e.points.length; i++) {
+      const a = e.points[i - 1],
+        b = e.points[i];
+      const dx = b.x - a.x,
+        dz = b.z - a.z;
+      const t = Math.max(0, Math.min(1, ((poi.x - a.x) * dx + (poi.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      const x = a.x + dx * t,
+        z = a.z + dz * t;
+      const d = Math.hypot(poi.x - x, poi.z - z);
+      if (!best || d < best.d) best = { x, z, d };
+    }
+  }
+  if (!best) return null;
+  const ux = (poi.x - best.x) / (best.d || 1),
+    uz = (poi.z - best.z) / (best.d || 1);
+  // Facing the street.
+  const yaw = Math.atan2(ux, uz);
+  const clear = (x: number, z: number) => {
+    const y = world.ground(x, z, 1e4).y;
+    return y > world.waterLevel + 0.3 && !world.roadAt(x, z) && !world.solid(x, z, 0.5, y + 0.2, y + 1.6);
+  };
+  // From the street toward the station: the last clear ground before its wall is the door.
+  let door: Place = { x: best.x + ux * 6, z: best.z + uz * 6, yaw };
+  for (let t = 4; t < best.d + 10; t += 0.5) {
+    const x = best.x + ux * t,
+      z = best.z + uz * t;
+    if (!clear(x, z)) break;
+    door = { x, z, yaw };
+  }
+  // Two posts either side of the door, stepping back toward the street until clear.
+  const posts: Place[] = [];
+  for (const side of [-1, 1])
+    for (let back = 0; back < 12; back += 0.5) {
+      const x = door.x + uz * side * 2 - ux * back,
+        z = door.z - ux * side * 2 - uz * back;
+      if (clear(x, z)) {
+        posts.push({ x, z, yaw });
+        break;
+      }
+    }
+  return { name: poi.name, x: poi.x, z: poi.z, posts, door };
+}
+
+export interface Officer {
+  id: number;
+  x: number;
+  /** Ground height at the post. */
+  y: number;
+  z: number;
+  yaw: number;
+  post: Place;
+  /** Seconds left lying knocked over. */
+  down: number;
+  /** Walking speed this step, for the animation. */
+  speed: number;
+  /** Shoved while falling. */
+  push: { x: number; z: number };
+}
+
+/** The officers on duty at the station: standing at their posts, watching you go by. */
+export class PoliceForce {
+  readonly officers: Officer[];
+
+  constructor(posts: Place[], ground: (x: number, z: number) => number = () => 0) {
+    this.officers = posts.map((post, id) => ({ id, x: post.x, y: ground(post.x, post.z), z: post.z, yaw: post.yaw, post, down: 0, speed: 0, push: { x: 0, z: 0 } }));
+  }
+
+  step(dt: number, sim: Simulation) {
+    const me = sim.active;
+    for (const o of this.officers) {
+      o.speed = 0;
+      if (o.down > 0) {
+        // Sliding to a stop where they fell.
+        o.x += o.push.x * dt;
+        o.z += o.push.z * dt;
+        const k = Math.exp(-4 * dt);
+        o.push.x *= k;
+        o.push.z *= k;
+        o.down = Math.max(0, o.down - dt);
+        continue;
+      }
+      const away = Math.hypot(o.post.x - o.x, o.post.z - o.z);
+      if (away > 0.05) {
+        // Back to the post.
+        const step = Math.min(away, policeRules.walk * dt);
+        o.x += ((o.post.x - o.x) / away) * step;
+        o.z += ((o.post.z - o.z) / away) * step;
+        o.yaw = Math.atan2(-(o.post.x - o.x), -(o.post.z - o.z));
+        o.speed = policeRules.walk;
+        continue;
+      }
+      o.x = o.post.x;
+      o.z = o.post.z;
+      const dx = me.x - o.x,
+        dz = me.z - o.z;
+      // Watching you when you're near, otherwise facing the street.
+      o.yaw = Math.hypot(dx, dz) < policeRules.watch ? Math.atan2(-dx, -dz) : o.post.yaw;
+    }
+  }
+
+  /** The officers as things shots and swings can hit. */
+  targets(x: number, z: number, range: number): Target[] {
+    const out: Target[] = [];
+    for (const o of this.officers) {
+      if (Math.hypot(o.x - x, o.z - z) > range + 1) continue;
+      out.push({
+        kind: 'person',
+        x: o.x,
+        z: o.z,
+        y0: o.y,
+        y1: o.y + (o.down > 0 ? 0.45 : 1.75),
+        radius: o.down > 0 ? 0.8 : 0.35,
+        hit: (_damage, push) => {
+          o.down = policeRules.down;
+          o.push = { x: push.x * 0.6, z: push.z * 0.6 };
+        },
+      });
+    }
+    return out;
+  }
+}

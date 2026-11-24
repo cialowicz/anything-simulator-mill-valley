@@ -102,7 +102,7 @@ export function createHud(
     /** People in the story, and whether they have news. */
     people: (): { x: number; z: number; news: boolean }[] => [],
     /** Activity markers: time trial starts, photo spots and the people with activities. */
-    places: (): { x: number; z: number; kind: 'trial' | 'photo' | 'giver'; done: boolean }[] => [],
+    places: (): { x: number; z: number; kind: 'trial' | 'photo' | 'giver' | 'police'; done: boolean }[] => [],
   };
   const set = (id: string, text: string) => {
     if (labels[id].textContent !== text) labels[id].textContent = text;
@@ -274,7 +274,7 @@ export function createHud(
       plane
         ? `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb) · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}Tab map · V view · R reset · Esc pause`
         : c
-          ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · Tab map · V view · R reset · Esc pause`
+          ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · ${c?.spec.kind === 'car' && c.spec.style === 'police' ? 'L lights & siren · ' : ''}Tab map · V view · R reset · Esc pause`
           : 'WASD walk · Shift run · Space jump · E enter or take a car · 1–4 weapons · Click fire · Tab map · Esc pause',
     );
     set('location', place(p.x, p.z) + ' · ' + clockText(hour()));
@@ -508,7 +508,18 @@ export function createHud(
       const x = px(place.x),
         z = pz(place.z),
         r = 3.4 / s;
-      if (place.kind === 'giver') {
+      if (place.kind === 'police') {
+        // A blue star: the police station.
+        ctx.fillStyle = '#2f6bf0';
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const a = (k * Math.PI) / 5 - Math.PI / 2,
+            rr = (k % 2 ? 2 : 4.6) / s;
+          ctx.lineTo(x + Math.cos(a) * rr, z + Math.sin(a) * rr);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else if (place.kind === 'giver') {
         ctx.fillStyle = place.done ? '#bcd8f0' : '#4fb3ff';
         ctx.beginPath();
         ctx.arc(x, z, (place.done ? 2.4 : 3.6) / s, 0, Math.PI * 2);
