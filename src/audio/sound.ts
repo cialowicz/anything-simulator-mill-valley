@@ -1,7 +1,10 @@
-// The game's sound, synthesized live with Web Audio: engine, tires, wind, propeller and jet,
-// horn, crashes, footsteps, NPC honks and passing traffic. No audio files. It follows the
-// targets from mix.ts, so the logic stays testable.
+// The game's sound with Web Audio. Engines, tires, wind, propeller and jet, horns and passing
+// traffic are synthesized live, following the targets from mix.ts so the logic stays testable.
+// Gunshots, bursts, bat hits, crashes and footsteps are CC0 recordings (samples.ts), with
+// synthesized stand-ins until they load.
 import { mixFor, attenuate, pan, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
+import { Picker, pitchFor, samples, stepsOn, type SampleName } from './samples';
+import type { Surface } from '../physics/world';
 import engineWorklet from './engine-worklet.ts?worker&url';
 
 const smooth = 0.06;
@@ -85,6 +88,10 @@ export class SoundSystem {
   private hornUntil = 0;
   private muffle!: BiquadFilterNode;
   private rainVoice!: GainNode;
+  private readonly recordings = new Map<SampleName, AudioBuffer[]>();
+  private readonly picker = new Picker();
+  /** The last recording played, for tests. */
+  private lastSample: SampleName | null = null;
   volume = 0.7;
   muted = false;
   /** The latest targets, for tests and debugging. */
@@ -103,6 +110,8 @@ export class SoundSystem {
       engineFreq: this.last?.engine.freq ?? 0,
       engineGain: this.last?.engine.gain ?? 0,
       engine: this.engineModel,
+      samples: this.recordings.size,
+      lastSample: this.lastSample,
       horn: this.ctx ? this.ctx.currentTime < this.hornUntil : false,
     };
   }
@@ -159,6 +168,7 @@ export class SoundSystem {
     this.traffic = { engine: oscillatorEngine(ctx, trafficPanner), panner: trafficPanner };
     this.engineModel = 'simple';
     void this.loadEngines(ctx);
+    void this.loadSamples(ctx);
 
     this.squeal = voice(noiseSource(), filter('bandpass', 1500, 9));
     this.crunch = voice(noiseSource(), filter('lowpass', 700, 0.7));
@@ -174,6 +184,48 @@ export class SoundSystem {
     whine.type = 'sine';
     this.jet = { osc: whine, gain: voice(whine), roar: voice(noiseSource(), filter('bandpass', 700, 0.8)) };
     whine.start();
+  }
+
+  /** Fetches and decodes every recording; a set that fails stays synthesized. */
+  private async loadSamples(ctx: AudioContext) {
+    await Promise.all(
+      (Object.keys(samples) as SampleName[]).map(async (name) => {
+        try {
+          const buffers = await Promise.all(
+            samples[name].files.map(async (file) => {
+              const response = await fetch(`${import.meta.env.BASE_URL}audio/${file}`);
+              if (!response.ok) throw new Error(`${file}: ${response.status}`);
+              return ctx.decodeAudioData(await response.arrayBuffer());
+            }),
+          );
+          this.recordings.set(name, buffers);
+        } catch (e) {
+          console.warn(`Recorded ${name} sound unavailable; using a synthesized one.`, e);
+        }
+      }),
+    );
+  }
+
+  /** Plays a variant of a recording; false if it isn't loaded, so the caller can synthesize instead. */
+  private play(name: SampleName, level: number, side = 0) {
+    const ctx = this.ctx;
+    const buffers = this.recordings.get(name);
+    if (!ctx || !buffers) return false;
+    const src = ctx.createBufferSource();
+    src.buffer = buffers[this.picker.pick(name)];
+    src.playbackRate.value = pitchFor();
+    const gain = ctx.createGain();
+    gain.gain.value = level;
+    let node: AudioNode = src.connect(gain);
+    if (side !== 0) {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = side;
+      node = node.connect(panner);
+    }
+    node.connect(this.master);
+    src.start();
+    this.lastSample = name;
+    return true;
   }
 
   private async loadEngines(ctx: AudioContext) {
@@ -264,10 +316,11 @@ export class SoundSystem {
     this.beep(duration, level, pan(listener, yaw, at), 0.92 + ((at.x * 7) % 1) * 0.1);
   }
 
-  /** A crash thump, louder for harder hits. */
+  /** A crash, louder for harder hits. */
   thump(impact: number) {
     if (!this.ctx) return;
-    this.burst(Math.min(1, impact / 15) * 0.9, 180, 0.35);
+    const level = Math.min(1, impact / 15) * 0.9;
+    if (!this.play('crash', level)) this.burst(level, 180, 0.35);
   }
 
   /** A gunshot: a sharp crack of noise with a low thump, by weapon. */
@@ -279,6 +332,8 @@ export class SoundSystem {
       this.tone(80, 0.35, 0.15);
       return;
     }
+    const recorded = { pistol: 0.5, shotgun: 0.8, rifle: 0.75, guns: 0.4 }[weapon];
+    if (this.play(weapon, recorded)) return;
     const shape = {
       pistol: { level: 0.55, crack: 2400, tail: 0.18, thump: 110 },
       shotgun: { level: 0.85, crack: 1100, tail: 0.45, thump: 70 },
@@ -295,16 +350,21 @@ export class SoundSystem {
     if (!this.ctx) return;
     const level = attenuate(distance);
     if (level <= 0) return;
+    // A low rumble under the recorded burst.
+    this.tone(55, 0.6 * level, 0.35);
+    if (this.play('boom', 0.9 * level)) return;
     this.burst(0.9 * level, 300, 0.9);
     this.burst(0.5 * level, 1200, 0.3, 'bandpass');
-    this.tone(55, 0.6 * level, 0.35);
   }
 
   /** The bat: a whoosh, and a thwack if it connects. */
   swing(hit: boolean) {
     if (!this.ctx) return;
     this.burst(0.12, 700, 0.25, 'bandpass');
-    if (hit) {
+    if (!hit) return;
+    // A wooden crack with a thud under it.
+    if (this.play('batHit', 0.45)) this.play('thud', 0.35);
+    else {
       this.burst(0.5, 900, 0.08, 'bandpass');
       this.tone(160, 0.35, 0.08);
     }
@@ -382,10 +442,12 @@ export class SoundSystem {
     o.stop(t + duration + 0.02);
   }
 
-  /** A soft footstep tap. */
-  step(running: boolean) {
+  /** A footstep that matches the ground, louder when running. */
+  step(running: boolean, surface: Surface = 'pavement') {
     if (!this.ctx) return;
-    this.burst(running ? 0.12 : 0.07, 1400, 0.06, 'bandpass');
+    const steps = stepsOn(surface);
+    if (!steps) return;
+    if (!this.play(steps, running ? 0.28 : 0.18)) this.burst(running ? 0.12 : 0.07, 1400, 0.06, 'bandpass');
   }
 
   private burst(level: number, frequency: number, duration: number, type: BiquadFilterType = 'lowpass') {

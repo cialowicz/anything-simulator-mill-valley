@@ -6,15 +6,25 @@ test.use({ deviceScaleFactor: 0.5 });
 const sound = (page: Page) =>
   page.evaluate(
     () =>
-      (window as unknown as { simulator: { audio: { state: { context: string; engine: string; engineFreq: number; engineGain: number; horn: boolean } } } })
+      (window as unknown as { simulator: { audio: { state: { context: string; engine: string; samples: number; lastSample: string | null; engineFreq: number; engineGain: number; horn: boolean } } } })
         .simulator.audio.state,
   );
 
-test('sound starts with Play, the modeled engine loads, the Maluch revs as it speeds up, and H sounds the horn', async ({ page, browserName }) => {
+test('sound starts with Play, recordings and the modeled engine load, the pistol plays a recorded shot, the Maluch revs, and H sounds the horn', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await expect.poll(async () => (await sound(page)).context).toBe('running');
   await expect.poll(async () => (await sound(page)).engine).toBe('modeled');
+  await expect.poll(async () => (await sound(page)).samples).toBe(10);
+  await advanceTime(page, 160);
+  // The pistol plays a recorded shot.
+  await page.keyboard.press('2');
+  await advanceTime(page, 160);
+  await page.mouse.down();
+  await advanceTime(page, 100);
+  await page.mouse.up();
+  await expect.poll(async () => (await sound(page)).lastSample).toBe('pistol');
+  await page.keyboard.press('0');
   await advanceTime(page, 160);
   await page.keyboard.press('e');
   await advanceTime(page, 300);

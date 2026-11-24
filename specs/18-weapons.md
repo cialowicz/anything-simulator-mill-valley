@@ -38,7 +38,7 @@ On foot you can carry a baseball bat, a pistol, a shotgun and a rifle to defend 
 - A crosshair marks the center of the screen while you hold a gun. The weapon panel shows its name and ammunition, for example **Pistol · 9 / 12**, or **Reloading…**.
 - Your character holds the weapon: the bat over the shoulder until it swings, the pistol in both hands, and the long guns at the shoulder. Arms follow your aim up and down, and legs keep walking and running.
 - Each shot has a muzzle flash, a brief bright tracer line and a puff of dust or sparks where it lands. A hit person or animal shows a white "pow" puff.
-- Each gun has its own synthesized shot: a pistol crack, a shotgun boom, a rifle crack with a long tail. The bat whooshes and thwacks, and reloading clicks.
+- Each gun has its own [recorded shot](10-sound.md#recorded-sounds): a pistol crack, a shotgun boom, a rifle crack with a long tail. The bat whooshes and thwacks, and reloading clicks.
 
 ## Acceptance checks
 

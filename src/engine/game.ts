@@ -443,7 +443,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         const stride = w.speed > 5 ? 1.15 : 0.75;
         if (stepDistance >= stride) {
           stepDistance = 0;
-          audio.step(w.speed > 5);
+          audio.step(w.speed > 5, game.surface);
         }
       }
     }

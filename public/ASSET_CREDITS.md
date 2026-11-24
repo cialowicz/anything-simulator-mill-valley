@@ -20,7 +20,14 @@ The heights come from [Terrain Tiles on AWS](https://registry.opendata.aws/terra
 
 ## Sound
 
-Every sound is synthesized in the browser with the Web Audio API. The game ships no audio files.
+Engines, tires, wind, propellers, jets, horns and the town's sounds are synthesized in the browser with the Web Audio API.
+
+Gunshots, the rocket burst, bat hits, crashes and footsteps in `audio/` are trimmed from these recordings, all released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Credit isn't required, but we're glad to give it. `scripts/build-sounds.mjs` lists which file each sound comes from.
+
+- **The Free Firearm Sound Library** ([freefirearmsfx.com](http://freefirearmsfx.com)): the Walther PPQ, Colt 1911, Benelli Nova, Mossberg 190, Tikka T3 and AK-47 shots. [OpenGameArt](https://opengameart.org/content/the-free-firearm-sound-library)
+- **Fantozzi**: stone and sand footsteps. [OpenGameArt](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone)
+- **Independent.nu**: wood impacts for the bat. [OpenGameArt](https://opengameart.org/content/35-wooden-crackshitsdestructions)
+- **qubodup** (Iwan Gabovitch): punch thuds, metal impacts and the synthesized explosion. [Punch](https://opengameart.org/content/punch), [Impact](https://opengameart.org/content/impact), [Metal Interactions](https://opengameart.org/content/metal-interactions), [Synthesized explosion](https://opengameart.org/content/synthesized-explosion)
 
 ## Models and textures
 
