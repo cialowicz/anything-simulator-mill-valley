@@ -35,7 +35,13 @@ Continuous sounds that follow the game moment to moment, like engines, tires, wi
 
 - **NPC drivers honk** when you're in their way. A driver who has waited behind you on foot or in your vehicle honks after a while: 2 s for cautious drivers and 1 s for bold ones. Reckless drivers lean on the horn while they charge. Each driver honks at most once every 4 s.
 - **Passing traffic**: the nearest NPC car within 30 m plays its engine, louder when it's close and fast.
-- Sounds from the town are panned left or right and fade with distance, out to about 120 m.
+- **Airplanes in the pattern** drone as they fly over. The nearest NPC airplane within 600 m plays its propeller, fading with distance.
+
+## Sound in space
+
+- **Direction**: sounds from the town (honks, monsters, passing traffic, airplanes and rocket bursts) come from where they are, through head-related (HRTF) panning. They sound ahead, behind, above or below you, not just left or right. Positions are measured from the camera, so they turn with your view. Town sounds fade with distance out to about 120 m, airplanes out to 600 m.
+- **Doppler**: passing cars and airplanes rise in pitch as they come toward you and drop as they pass, by the speed of sound (343 m/s). Your own motion counts too. The shift is capped at half or double pitch.
+- **Echo**: every sound echoes off its surroundings through a reverb whose impulse responses are made in code. A **street** echo (short and dense, about 0.8 s) grows with the buildings around you. A **canyon** echo (about 2.5 s, with slapback off the far walls) grows with the hillsides that rise above you. Out in the open there's only a trace of either. Under water there's no echo. The game checks the surroundings twice a second, in eight directions out to 100 m, and fades between echoes smoothly.
 
 ## Recorded sounds
 
@@ -59,7 +65,7 @@ These sounds are CC0 recordings, credited in [ASSET_CREDITS.md](../public/ASSET_
 
 ## Acceptance checks
 
-These checks are unit tests in `tests/unit/sound.test.ts`, `tests/unit/engine-dsp.test.ts`, `tests/unit/samples.test.ts` and `tests/unit/traffic.test.ts`, except where marked.
+These checks are unit tests in `tests/unit/sound.test.ts`, `tests/unit/engine-dsp.test.ts`, `tests/unit/samples.test.ts`, `tests/unit/spatial.test.ts` and `tests/unit/traffic.test.ts`, except where marked.
 
 | Check | Pass condition |
 | --- | --- |
@@ -71,6 +77,9 @@ These checks are unit tests in `tests/unit/sound.test.ts`, `tests/unit/engine-ds
 | Silence | Paused or at zero volume, every voice is silent. On foot and standing still, engine and wind are silent. |
 | Airplanes | The Cessna's propeller pitch and the A-37's jet whine both rise with throttle. |
 | Honking | A cautious driver blocked by the player honks once after 2 s and not again within 4 s. A bold driver honks after 1 s. A driver blocked by another NPC car doesn't honk. |
-| Distance | A town sound 120 m away is silent. Sounds to your right pan right. |
+| Distance | A town sound 120 m away is silent, and an airplane 600 m away. |
+| Direction | Facing north, a sound to the east is to your right, one to the north is ahead, one to the south is behind, and one overhead is above. Looking up turns a sound ahead into one below you. |
+| Doppler | A still source and listener keep their pitch. A car coming at 15 m/s is about 4.6% higher, and one going away is lower. A source passing sideways isn't shifted. Your own approach raises the pitch. The shift stays within half to double. |
+| Echo | Open ground has almost no echo. Buildings all around give mostly street echo, and hillsides rising above you mostly canyon echo. Under water there's no echo. The surroundings check finds buildings and hills in a test world. The impulse responses are stereo with different left and right channels, decay to below −60 dB by their length, and the canyon's is longer than the street's. The same seed gives the same response. |
 | Recorded sounds | Every file in the sample list exists in `public/audio/`, is a mono 16-bit WAV under 2 s at its listed rate, and the set totals under 1.5 MB. Every source pack is credited. Picks never repeat the last variant and cover every variant. Pavement takes hard steps, and dirt, grass, sand and mud take soft ones. |
-| In the browser (e2e) | After pressing Play, the audio context is running, the modeled engine is loaded and every recording has loaded. Driving the Maluch raises the engine pitch above idle, and **H** sounds the horn. Firing the pistol plays a recorded pistol shot. |
+| In the browser (e2e) | After pressing Play, the audio context is running, the modeled engine is loaded and every recording has loaded. Driving the Maluch raises the engine pitch above idle, and **H** sounds the horn. Firing the pistol plays a recorded pistol shot. Downtown, where you start, has street echo. |

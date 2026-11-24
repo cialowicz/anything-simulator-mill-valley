@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Gearbox, attenuate, cylindersOf, engineOf, engines, firingRate, mixFor, pan, silentState, type SoundState } from '../../src/audio/mix';
+import { Gearbox, attenuate, cylindersOf, engineOf, engines, firingRate, mixFor, silentState, type SoundState } from '../../src/audio/mix';
 import { specs } from '../../src/gameplay/vehicles';
 
 const car: SoundState = { ...silentState, mode: 'car', speed: 10, throttle: 1, rpm: 3000, engine: engines.four };
@@ -131,7 +131,7 @@ describe('voices', () => {
   it('goes silent when paused, muted, or standing still on foot', () => {
     for (const state of [{ ...car, paused: true }, { ...car, volume: 0 }]) {
       const m = mixFor(state);
-      expect(m.engine.gain + m.squeal + m.crunch + m.wind + m.prop.gain + m.jet.gain + m.traffic.gain).toBe(0);
+      expect(m.engine.gain + m.squeal + m.crunch + m.wind + m.prop.gain + m.jet.gain + m.traffic.gain + m.aircraft.gain).toBe(0);
     }
     const still = mixFor({ ...silentState, mode: 'foot' });
     expect(still.engine.gain + still.wind).toBe(0);
@@ -139,20 +139,36 @@ describe('voices', () => {
 });
 
 describe('sounds around town', () => {
-  it('fade to nothing at 120 m and pan toward their side', () => {
+  it('fade to nothing at 120 m', () => {
     expect(attenuate(120)).toBe(0);
     expect(attenuate(10)).toBeGreaterThan(attenuate(60));
-    // Facing north (yaw 0): a sound to the east is on the right.
-    expect(pan({ x: 0, z: 0 }, 0, { x: 30, z: 0 })).toBeGreaterThan(0.9);
-    expect(pan({ x: 0, z: 0 }, 0, { x: -30, z: 0 })).toBeLessThan(-0.9);
   });
 
-  it("plays the nearest NPC car's own engine, louder up close", () => {
-    const near = { distance: 5, speed: 12, pan: 0.5, rpm: 2500, engine: engines.v8 };
+  const at = { x: 3, y: 1, z: -5 };
+  const near = { distance: 5, speed: 12, rpm: 2500, engine: engines.v8, doppler: 1, at };
+
+  it("plays the nearest NPC car's own engine where it is, louder up close", () => {
     const close = mixFor({ ...silentState, traffic: near });
     expect(close.traffic.rpm).toBe(2500);
     expect(close.traffic.freq).toBeCloseTo(firingRate(2500, 8), 6);
+    expect(close.traffic.at).toEqual(at);
     expect(close.traffic.gain).toBeGreaterThan(mixFor({ ...silentState, traffic: { ...near, distance: 25 } }).traffic.gain);
     expect(mixFor({ ...silentState, traffic: { ...near, distance: 31 } }).traffic.gain).toBe(0);
+  });
+
+  it('shifts passing traffic by its Doppler factor', () => {
+    const coming = mixFor({ ...silentState, traffic: { ...near, doppler: 1.05 } });
+    expect(coming.traffic.rpm).toBeCloseTo(2500 * 1.05, 6);
+    expect(coming.traffic.freq).toBeCloseTo(firingRate(2500, 8) * 1.05, 6);
+  });
+
+  it('drones the nearest pattern airplane out to 600 m, with its Doppler shift', () => {
+    const plane = { distance: 200, doppler: 1, at };
+    const overhead = mixFor({ ...silentState, aircraft: plane });
+    expect(overhead.aircraft.gain).toBeGreaterThan(0);
+    expect(overhead.aircraft.at).toEqual(at);
+    expect(mixFor({ ...silentState, aircraft: { ...plane, distance: 600 } }).aircraft.gain).toBe(0);
+    expect(mixFor({ ...silentState, aircraft: { ...plane, doppler: 1.1 } }).aircraft.freq).toBeCloseTo(overhead.aircraft.freq * 1.1, 6);
+    expect(mixFor({ ...silentState, aircraft: plane, paused: true }).aircraft.gain).toBe(0);
   });
 });

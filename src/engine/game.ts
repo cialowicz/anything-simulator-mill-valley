@@ -52,7 +52,8 @@ import { WaterRenderer } from './water';
 import { SeaLifeRenderer } from './sealife';
 import { Effects } from './effects';
 import { V3 } from '../physics/math';
-import { Gearbox, engineForStyle, engineOf, engines, pan, silentState, type SoundState } from '../audio/mix';
+import { Gearbox, aircraftRange, engineForStyle, engineOf, engines, silentState, type SoundState } from '../audio/mix';
+import { Motion, doppler, echoFor, survey, type AcousticWorld } from '../audio/spatial';
 import { Car } from '../physics/car';
 import { graphics, loadSettings, type Settings } from '../settings';
 import { bindSettingsPanel, browserStorage } from './settings-panel';
@@ -358,10 +359,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     game.shots.length = 0;
     // Rockets in flight, their bursts, and an empty mount's click.
     effects.rockets(game.rockets, 1 / 60);
-    const eye = camera.getPosition();
     for (const b of game.blasts) {
       effects.blast(b.at);
-      audio.boom(Math.hypot(b.at.x - eye.x, b.at.y - eye.y, b.at.z - eye.z));
+      audio.boom(b.at);
     }
     game.blasts.length = 0;
     if (game.dryFire) {
@@ -387,19 +387,29 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   let gearbox: { id: string; box: Gearbox } | null = null,
     trafficBox: { id: number; box: Gearbox } | null = null;
   let stepDistance = 0,
-    lastThump = -Infinity;
+    lastThump = -Infinity,
+    lastSurvey = -Infinity;
+  const motion = new Motion();
+  const acoustics: AcousticWorld = { heightAt: (x, z) => world.terrain.heightAt(x, z), buildingNear: (x, z, m) => world.buildingNear(x, z, m) };
+  /** A point on the ground in town, at about head height. */
+  const onGround = (p: { x: number; z: number }) => ({ x: p.x, y: world.terrain.heightAt(p.x, p.z) + 1.2, z: p.z });
   const listen = (eye: Vec3, dt: number) => {
     const c = game.current;
-    const f = camera.forward;
-    const yaw = Math.atan2(-f.x, -f.z);
-    for (const h of traffic.honks) audio.honkAt(eye, yaw, h, h.duration);
+    audio.listen(eye, camera.forward);
+    const hearing = motion.velocity('listener', eye, game.time);
+    for (const h of traffic.honks) audio.honkAt(onGround(h), h.duration);
     traffic.honks.length = 0;
     // Monsters: a sound with each attack, and now and then from those nearby.
-    for (const e of monsters.events) audio.monster(e.kind, eye, yaw, e);
+    for (const e of monsters.events) audio.monster(e.kind, onGround(e));
     monsters.events.length = 0;
     if (!game.paused)
       for (const m of monsters.monsters)
-        if (m.state !== 'defeated' && Math.random() < dt / 5 && Math.hypot(m.x - eye.x, m.z - eye.z) < 40) audio.monster(m.kind, eye, yaw, m);
+        if (m.state !== 'defeated' && Math.random() < dt / 5 && Math.hypot(m.x - eye.x, m.z - eye.z) < 40) audio.monster(m.kind, onGround(m));
+    // Echo from the surroundings, checked twice a second.
+    if (elapsed - lastSurvey > 0.5) {
+      lastSurvey = elapsed;
+      audio.echo(echoFor(survey(acoustics, eye), eye.y < game.surfaceAt(eye.x, eye.z) - 0.02));
+    }
     // The nearest NPC car plays its own engine, through its own gearbox.
     let near: NpcCar | null = null,
       nearDistance = Infinity;
@@ -413,9 +423,19 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       const box = trafficBox?.id === near.id ? trafficBox.box : new Gearbox(45, engine);
       trafficBox = { id: near.id, box };
       const rpm = box.update(near.speed, near.speed > 0.5 ? 0.5 : 0, dt);
-      nearest = { distance: nearDistance, speed: near.speed, pan: pan(eye, yaw, near), rpm, engine };
+      const at = { x: near.x, y: near.y + 0.6, z: near.z };
+      const shift = doppler(eye, hearing, at, motion.velocity(`car ${near.id}`, at, game.time));
+      nearest = { distance: nearDistance, speed: near.speed, rpm, engine, doppler: shift, at };
     }
-    const state: SoundState = { ...silentState, paused: game.paused, traffic: nearest };
+    // The nearest airplane in the pattern drones overhead.
+    let aircraft: SoundState['aircraft'] = null;
+    for (const [i, plane] of (traffic.air?.planes ?? []).entries()) {
+      const d = Math.hypot(plane.x - eye.x, plane.y - eye.y, plane.z - eye.z);
+      if (d >= aircraftRange || (aircraft && d >= aircraft.distance)) continue;
+      const at = { x: plane.x, y: plane.y, z: plane.z };
+      aircraft = { distance: d, doppler: doppler(eye, hearing, at, motion.velocity(`plane ${i}`, at, game.time)), at };
+    }
+    const state: SoundState = { ...silentState, paused: game.paused, traffic: nearest, aircraft };
     const p = c?.physics;
     if (c && p instanceof Car) {
       const engine = p.power > 0 ? engineOf(c.spec) : engines.none;

@@ -35,6 +35,7 @@
 - Polish — Ragdolls settle flat and no limb sinks into the ground. A side-view check of the walk, run and jump. The Firefox browser tests are confirmed to draw on the GPU.
 - [Modeled engines](specs/10-sound.md) — Engines built from cylinder firing pulses through an exhaust pipe in an AudioWorklet: a Maluch twin, inline fours, a burbling cross-plane V8, motorcycle singles, a sport-bike four and a V-twin cruiser, with clutch slip, shift cuts, a rev limiter, overrun pops and passing traffic on the same model.
 - [Recorded sounds](specs/10-sound.md#recorded-sounds) — CC0 recordings for the pistol, shotgun, rifle and car machine guns (The Free Firearm Sound Library), the rocket burst, bat hits, crashes, and hard or soft footsteps by surface, with random variants and pitch, about 1 MB in all.
+- [Sound in space](specs/10-sound.md#sound-in-space) — Town sounds placed ahead, behind, above or below with HRTF panning; Doppler on passing cars and a new drone from the pattern airplanes; street and canyon echoes from impulse responses made in code, blended by the buildings and hillsides around you.
 
 ## In progress
 
@@ -52,7 +53,7 @@ Better sound, in phases with a check-in after each:
 
 1. ~~Modeled engines.~~ Done.
 2. ~~Recorded CC0 samples for gunshots, explosions, impacts and footsteps by surface.~~ Done.
-3. 3D sound: HRTF panning, reverb from code-made impulse responses, and Doppler for passing cars and planes.
+3. ~~3D sound: HRTF panning, reverb from code-made impulse responses, and Doppler for passing cars and planes.~~ Done.
 
 ## Ideas for next time
 

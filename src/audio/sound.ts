@@ -2,12 +2,30 @@
 // traffic are synthesized live, following the targets from mix.ts so the logic stays testable.
 // Gunshots, bursts, bat hits, crashes and footsteps are CC0 recordings (samples.ts), with
 // synthesized stand-ins until they load.
-import { mixFor, attenuate, pan, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
+import { mixFor, attenuate, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
 import { Picker, pitchFor, samples, stepsOn, type SampleName } from './samples';
+import { impulse, toListener, type Vec } from './spatial';
 import type { Surface } from '../physics/world';
 import engineWorklet from './engine-worklet.ts?worker&url';
 
 const smooth = 0.06;
+
+/** A head-related panner: positions come from toListener(), and our own fade does the distance. */
+function headPanner(ctx: AudioContext) {
+  const panner = ctx.createPanner();
+  panner.panningModel = 'HRTF';
+  panner.distanceModel = 'inverse';
+  panner.rolloffFactor = 0;
+  return panner;
+}
+
+function placePanner(panner: PannerNode, p: Vec, t: number, glide = smooth) {
+  if (panner.positionX) {
+    panner.positionX.setTargetAtTime(p.x, t, glide);
+    panner.positionY.setTargetAtTime(p.y, t, glide);
+    panner.positionZ.setTargetAtTime(p.z, t, glide);
+  } else panner.setPosition(p.x, p.y, p.z);
+}
 
 /** An engine sound that follows an EngineVoice. */
 interface EngineSound {
@@ -84,7 +102,13 @@ export class SoundSystem {
   private wind!: GainNode;
   private prop!: { osc: OscillatorNode; gain: GainNode };
   private jet!: { osc: OscillatorNode; roar: GainNode; gain: GainNode };
-  private traffic!: { engine: EngineSound; panner: StereoPannerNode };
+  private traffic!: { engine: EngineSound; panner: PannerNode };
+  private aircraft!: { osc: OscillatorNode; gain: GainNode; panner: PannerNode };
+  private echoes!: { street: GainNode; canyon: GainNode };
+  private echoLevels = { street: 0, canyon: 0 };
+  /** Where the listener is and faces, for placing sounds. */
+  private eye: Vec = { x: 0, y: 0, z: 0 };
+  private forward: Vec = { x: 0, y: 0, z: -1 };
   private hornUntil = 0;
   private muffle!: BiquadFilterNode;
   private rainVoice!: GainNode;
@@ -113,6 +137,7 @@ export class SoundSystem {
       samples: this.recordings.size,
       lastSample: this.lastSample,
       horn: this.ctx ? this.ctx.currentTime < this.hornUntil : false,
+      echo: this.echoLevels,
     };
   }
 
@@ -129,6 +154,20 @@ export class SoundSystem {
     this.muffle.type = 'lowpass';
     this.muffle.frequency.value = 20000;
     this.master.connect(this.muffle).connect(limiter).connect(ctx.destination);
+    // Echoes, sent from after the muffle: a street's and a canyon's, with responses made in code.
+    const echo = (kind: 'street' | 'canyon') => {
+      const [left, right] = impulse(kind, ctx.sampleRate);
+      const response = ctx.createBuffer(2, left.length, ctx.sampleRate);
+      response.copyToChannel(left, 0);
+      response.copyToChannel(right, 1);
+      const convolver = ctx.createConvolver();
+      convolver.buffer = response;
+      const send = ctx.createGain();
+      send.gain.value = this.echoLevels[kind];
+      this.muffle.connect(send).connect(convolver).connect(limiter);
+      return send;
+    };
+    this.echoes = { street: echo('street'), canyon: echo('canyon') };
 
     const n = ctx.sampleRate * 2;
     this.noise = ctx.createBuffer(1, n, ctx.sampleRate);
@@ -163,7 +202,7 @@ export class SoundSystem {
 
     // Engines start as oscillators, and switch to the model once its worklet loads.
     this.engine = oscillatorEngine(ctx, this.master);
-    const trafficPanner = ctx.createStereoPanner();
+    const trafficPanner = headPanner(ctx);
     trafficPanner.connect(this.master);
     this.traffic = { engine: oscillatorEngine(ctx, trafficPanner), panner: trafficPanner };
     this.engineModel = 'simple';
@@ -184,6 +223,48 @@ export class SoundSystem {
     whine.type = 'sine';
     this.jet = { osc: whine, gain: voice(whine), roar: voice(noiseSource(), filter('bandpass', 700, 0.8)) };
     whine.start();
+
+    // NPC airplanes in the pattern: a propeller drone, placed where the airplane is.
+    const drone = ctx.createOscillator();
+    drone.type = 'sawtooth';
+    const dronePanner = headPanner(ctx);
+    dronePanner.connect(this.master);
+    const droneGain = ctx.createGain();
+    droneGain.gain.value = 0;
+    drone.connect(filter('lowpass', 700, 1.2)).connect(droneGain).connect(dronePanner);
+    drone.start();
+    this.aircraft = { osc: drone, gain: droneGain, panner: dronePanner };
+  }
+
+  /** Where the listener is and which way it faces; call every frame before placing sounds. */
+  listen(eye: Vec, forward: Vec) {
+    this.eye = { x: eye.x, y: eye.y, z: eye.z };
+    this.forward = { x: forward.x, y: forward.y, z: forward.z };
+  }
+
+  /** How much street and canyon echo to send (0–1 each). */
+  echo(levels: { street: number; canyon: number }) {
+    // Kept even before the audio starts, so the first sounds already echo.
+    this.echoLevels = levels;
+    const ctx = this.ctx;
+    if (!ctx) return;
+    this.echoes.street.gain.setTargetAtTime(levels.street, ctx.currentTime, 0.5);
+    this.echoes.canyon.gain.setTargetAtTime(levels.canyon, ctx.currentTime, 0.5);
+  }
+
+  /** The output for a sound at a world position, or straight to the mix when it's the player's own. */
+  private at(position: Vec | null): AudioNode {
+    const ctx = this.ctx!;
+    if (!position) return this.master;
+    const panner = headPanner(ctx);
+    placePanner(panner, toListener(this.eye, this.forward, position), ctx.currentTime, 0);
+    panner.connect(this.master);
+    return panner;
+  }
+
+  /** The distance from the listener to a world position. */
+  private distanceTo(p: Vec) {
+    return Math.hypot(p.x - this.eye.x, p.y - this.eye.y, p.z - this.eye.z);
   }
 
   /** Fetches and decodes every recording; a set that fails stays synthesized. */
@@ -207,7 +288,7 @@ export class SoundSystem {
   }
 
   /** Plays a variant of a recording; false if it isn't loaded, so the caller can synthesize instead. */
-  private play(name: SampleName, level: number, side = 0) {
+  private play(name: SampleName, level: number, position: Vec | null = null) {
     const ctx = this.ctx;
     const buffers = this.recordings.get(name);
     if (!ctx || !buffers) return false;
@@ -216,13 +297,7 @@ export class SoundSystem {
     src.playbackRate.value = pitchFor();
     const gain = ctx.createGain();
     gain.gain.value = level;
-    let node: AudioNode = src.connect(gain);
-    if (side !== 0) {
-      const panner = ctx.createStereoPanner();
-      panner.pan.value = side;
-      node = node.connect(panner);
-    }
-    node.connect(this.master);
+    src.connect(gain).connect(this.at(position));
     src.start();
     this.lastSample = name;
     return true;
@@ -263,7 +338,10 @@ export class SoundSystem {
     set(this.jet.gain.gain, m.jet.gain * 0.5);
     set(this.jet.roar.gain, m.jet.gain * 1.4);
     this.traffic.engine.set(m.traffic, t);
-    set(this.traffic.panner.pan, m.traffic.pan);
+    placePanner(this.traffic.panner, toListener(this.eye, this.forward, m.traffic.at), t);
+    set(this.aircraft.osc.frequency, m.aircraft.freq);
+    set(this.aircraft.gain.gain, m.aircraft.gain);
+    placePanner(this.aircraft.panner, toListener(this.eye, this.forward, m.aircraft.at), t);
   }
 
   /** Rain on everything (0–1), and whether the listener is under water. */
@@ -275,8 +353,8 @@ export class SoundSystem {
     this.muffle.frequency.setTargetAtTime(underwater ? 500 : 20000, t, 0.05);
   }
 
-  /** A two-tone car horn; `level` and `side` place it around the listener. */
-  private beep(duration: number, level: number, side: number, pitch = 1) {
+  /** A two-tone car horn at `position`, or the player's own when null. */
+  private beep(duration: number, level: number, position: Vec | null, pitch = 1) {
     const ctx = this.ctx!;
     const t = ctx.currentTime;
     const gain = ctx.createGain();
@@ -284,12 +362,10 @@ export class SoundSystem {
     gain.gain.linearRampToValueAtTime(0.16 * level, t + 0.02);
     gain.gain.setValueAtTime(0.16 * level, t + duration);
     gain.gain.linearRampToValueAtTime(0, t + duration + 0.05);
-    const panner = ctx.createStereoPanner();
-    panner.pan.value = side;
     const tone = ctx.createBiquadFilter();
     tone.type = 'lowpass';
     tone.frequency.value = 2200;
-    tone.connect(gain).connect(panner).connect(this.master);
+    tone.connect(gain).connect(this.at(position));
     for (const f of [415 * pitch, 523 * pitch]) {
       const o = ctx.createOscillator();
       o.type = 'square';
@@ -304,16 +380,16 @@ export class SoundSystem {
   /** The player's horn. */
   honk() {
     if (!this.ctx) return;
-    this.beep(0.5, 1, 0);
+    this.beep(0.5, 1, null);
     this.hornUntil = this.ctx.currentTime + 0.5;
   }
 
   /** An NPC driver's horn at a point in town. */
-  honkAt(listener: { x: number; z: number }, yaw: number, at: { x: number; z: number }, duration: number) {
+  honkAt(at: Vec, duration: number) {
     if (!this.ctx) return;
-    const level = attenuate(Math.hypot(at.x - listener.x, at.z - listener.z));
+    const level = attenuate(this.distanceTo(at));
     if (level <= 0) return;
-    this.beep(duration, level, pan(listener, yaw, at), 0.92 + ((at.x * 7) % 1) * 0.1);
+    this.beep(duration, level, at, 0.92 + ((at.x * 7) % 1) * 0.1);
   }
 
   /** A crash, louder for harder hits. */
@@ -345,14 +421,14 @@ export class SoundSystem {
     this.tone(shape.thump, shape.level * 0.6, 0.12);
   }
 
-  /** A rocket bursting, quieter the farther away it is. */
-  boom(distance: number) {
+  /** A rocket bursting where it hits, quieter the farther away it is. */
+  boom(at: Vec) {
     if (!this.ctx) return;
-    const level = attenuate(distance);
+    const level = attenuate(this.distanceTo(at));
     if (level <= 0) return;
-    // A low rumble under the recorded burst.
+    // A low rumble, felt more than placed, under the recorded burst.
     this.tone(55, 0.6 * level, 0.35);
-    if (this.play('boom', 0.9 * level)) return;
+    if (this.play('boom', 0.9 * level, at)) return;
     this.burst(0.9 * level, 300, 0.9);
     this.burst(0.5 * level, 1200, 0.3, 'bandpass');
   }
@@ -371,15 +447,13 @@ export class SoundSystem {
   }
 
   /** A monster's sound at a point in town: a zombie groan, a brute's roar or a slime's squelch. */
-  monster(kind: string, listener: { x: number; z: number }, yaw: number, at: { x: number; z: number }) {
+  monster(kind: string, at: Vec) {
     const ctx = this.ctx;
     if (!ctx) return;
-    const level = attenuate(Math.hypot(at.x - listener.x, at.z - listener.z));
+    const level = attenuate(this.distanceTo(at));
     if (level <= 0) return;
     const t = ctx.currentTime;
-    const panner = ctx.createStereoPanner();
-    panner.pan.value = pan(listener, yaw, at);
-    panner.connect(this.master);
+    const panner = this.at(at);
     if (kind === 'slime' || kind === 'smallSlime') {
       const o = ctx.createOscillator();
       o.type = 'sine';
