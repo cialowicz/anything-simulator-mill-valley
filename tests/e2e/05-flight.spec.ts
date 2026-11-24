@@ -43,6 +43,11 @@ test('taxi the A-37B onto the runway, take off with the mouse, turn, then reset'
   await advanceTime(page, 8000);
   const turned = await state(page);
   expect(Math.cos(turned.yaw - climbing.yaw)).toBeLessThan(0.7);
+  // Hold D: the rudder swings the nose right.
+  const before = await state(page);
+  await driveFor(page, ['d'], 3000);
+  const after = await state(page);
+  expect(Math.atan2(Math.sin(after.yaw - before.yaw), Math.cos(after.yaw - before.yaw))).toBeLessThan(-0.25);
   await expect(page.locator('#overlay')).toBeVisible();
   await page.keyboard.press('r');
   await advanceTime(page, 300);

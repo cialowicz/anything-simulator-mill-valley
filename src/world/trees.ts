@@ -213,6 +213,15 @@ export class Forest {
       }
   }
 
+  /** True when a bush's crown or a tree's trunk reaches into the circle. */
+  clutter(x: number, z: number, radius: number) {
+    for (const t of this.within(x - radius - 4, z - radius - 4, x + radius + 4, z + radius + 4)) {
+      const d = Math.hypot(t.x - x, t.z - z);
+      if (t.kind === 'bush' ? d < modelSize(t.kind, t.variant).crown * t.spread + radius : t.trunk > 0 && d < t.trunk + radius) return true;
+    }
+    return false;
+  }
+
   /** Trunks near a circle, as physics obstacles. */
   trunks(x: number, z: number, radius: number): Obstacle[] {
     const out: Obstacle[] = [];

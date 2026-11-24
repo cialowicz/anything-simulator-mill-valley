@@ -252,6 +252,21 @@ describe('the real Mill Valley map', () => {
     }
   });
 
+  it('parks no car or bike in a bush or on a tree trunk', () => {
+    const layout = millValleyLayout(world, forest);
+    for (const v of layout.vehicles) {
+      const spec = specs[v.model];
+      if (spec.kind !== 'car') continue;
+      const reach = Math.max(spec.length, spec.width) / 2;
+      expect(forest.clutter(v.x, v.z, reach), v.id).toBe(false);
+    }
+    // The check itself: a bush's crown or a trunk under the circle counts.
+    const bush = [...forest.within(-9000, 0, -7500, 1500)].find((t) => t.kind === 'bush')!;
+    expect(forest.clutter(bush.x + 0.5, bush.z, 1)).toBe(true);
+    const tree = [...forest.within(-1000, -1000, 1000, 1000)].find((t) => t.trunk > 0)!;
+    expect(forest.clutter(tree.x + tree.trunk + 0.5, tree.z, 1)).toBe(true);
+  });
+
   it('parks a car within 40 m of every fast-travel place', () => {
     const layout = millValleyLayout(world);
     const cars = layout.vehicles.filter((v) => {
