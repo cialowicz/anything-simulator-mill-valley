@@ -12,6 +12,9 @@ export class DialoguePanel {
   private lines: Line[] = [];
   private index = 0;
   private who: CharacterId | null = null;
+  /** For people outside the story: called when the talk ends, true if it reached its last line. */
+  private done: ((completed: boolean) => void) | null = null;
+  private completed = false;
   open = false;
 
   constructor(
@@ -33,8 +36,22 @@ export class DialoguePanel {
   /** Starts a conversation with someone. */
   show(id: CharacterId) {
     this.who = id;
-    this.lines = this.story.conversation(id);
-    this.speaker.textContent = characterNames[id].full;
+    this.done = null;
+    this.open = false;
+    this.begin(characterNames[id].full, this.story.conversation(id));
+  }
+
+  /** A conversation with someone outside the story. */
+  showLines(speaker: string, lines: Line[], done: (completed: boolean) => void) {
+    this.who = null;
+    this.done = done;
+    this.begin(speaker, lines);
+  }
+
+  private begin(speaker: string, lines: Line[]) {
+    this.lines = lines;
+    this.completed = false;
+    this.speaker.textContent = speaker;
     this.open = true;
     this.panel.hidden = false;
     document.body.classList.add('talking');
@@ -42,7 +59,10 @@ export class DialoguePanel {
   }
 
   private go(index: number) {
-    if (index >= this.lines.length) return this.close();
+    if (index >= this.lines.length) {
+      this.completed = this.index === this.lines.length - 1;
+      return this.close();
+    }
     this.index = index;
     const line = this.lines[index];
     this.text.textContent = line.text;
@@ -63,9 +83,12 @@ export class DialoguePanel {
     this.open = false;
     this.panel.hidden = true;
     document.body.classList.remove('talking');
-    const who = this.who;
+    const who = this.who,
+      done = this.done;
     this.who = null;
+    this.done = null;
     if (who) this.story.finishTalk(who, this.game);
+    done?.(this.completed);
     this.closed();
   }
 }
@@ -73,6 +96,8 @@ export class DialoguePanel {
 export class JournalPanel {
   private panel = document.getElementById('journal')!;
   open = false;
+  /** The activities' records and the photo album, when the game has them. */
+  extras?: () => { trials: string[]; rescues: string; pizzas: string; photos: string; album: { name: string; image: string | null }[] };
 
   constructor(
     private readonly story: Story,
@@ -108,6 +133,28 @@ export class JournalPanel {
     list('journal-finished', j.finished, 'None yet');
     list('journal-items', j.items, 'Nothing yet');
     list('journal-recent', j.recent, 'Explore to discover places');
+    const x = this.extras?.();
+    if (x) {
+      list('journal-trials', x.trials, 'No time trials yet');
+      list('journal-errands', [x.rescues, x.pizzas], '');
+      set('journal-photos', x.photos);
+      const album = document.getElementById('journal-album')!;
+      album.replaceChildren(
+        ...x.album.map((p) => {
+          const fig = document.createElement('figure');
+          if (p.image) {
+            const img = document.createElement('img');
+            img.src = p.image;
+            img.alt = p.name;
+            fig.appendChild(img);
+          }
+          const cap = document.createElement('figcaption');
+          cap.textContent = p.name;
+          fig.appendChild(cap);
+          return fig;
+        }),
+      );
+    }
     this.open = true;
     this.panel.hidden = false;
     document.body.classList.add('talking');

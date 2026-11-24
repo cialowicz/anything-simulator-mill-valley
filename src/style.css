@@ -648,6 +648,29 @@ body.underwater #underwater {
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
 }
+#journal .journal-around {
+  margin-top: 1rem;
+}
+#journal-album {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.6rem;
+}
+#journal-album figure {
+  margin: 0;
+}
+#journal-album img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid #f9fde333;
+}
+#journal-album figcaption {
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
 @media (max-width: 520px) {
   .journal-columns {
     grid-template-columns: 1fr;

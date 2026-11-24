@@ -98,9 +98,11 @@ export function createHud(
   const self = {
     threats: (): { x: number; z: number }[] => [],
     /** The story's objective, when there is one. */
-    objective: (): { text: string; target: { x: number; z: number; label: string } | null } | null => null,
+    objective: (): { text: string; target: { x: number; z: number; label: string; radius?: number } | null } | null => null,
     /** People in the story, and whether they have news. */
     people: (): { x: number; z: number; news: boolean }[] => [],
+    /** Activity markers: time trial starts, photo spots and the people with activities. */
+    places: (): { x: number; z: number; kind: 'trial' | 'photo' | 'giver'; done: boolean }[] => [],
   };
   const set = (id: string, text: string) => {
     if (labels[id].textContent !== text) labels[id].textContent = text;
@@ -491,7 +493,41 @@ export function createHud(
       ctx.arc(px(person.x), pz(person.z), (person.news ? 3.6 : 2.4) / s, 0, Math.PI * 2);
       ctx.fill();
     }
+    for (const place of self.places()) {
+      const x = px(place.x),
+        z = pz(place.z),
+        r = 3.4 / s;
+      if (place.kind === 'giver') {
+        ctx.fillStyle = place.done ? '#bcd8f0' : '#4fb3ff';
+        ctx.beginPath();
+        ctx.arc(x, z, (place.done ? 2.4 : 3.6) / s, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (place.kind === 'trial') {
+        // A checkered flag.
+        for (let i = 0; i < 2; i++)
+          for (let j = 0; j < 2; j++) {
+            ctx.fillStyle = (i + j) % 2 ? '#1b1b1b' : place.done ? '#ffd23a' : '#ffffff';
+            ctx.fillRect(x - r + i * r, z - r + j * r, r, r);
+          }
+      } else {
+        ctx.fillStyle = place.done ? '#9aa0a6' : '#f4f1ea';
+        ctx.fillRect(x - r, z - r * 0.7, r * 2, r * 1.4);
+        ctx.fillStyle = '#1b2b20';
+        ctx.beginPath();
+        ctx.arc(x, z, r * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     const goal = self.objective()?.target;
+    if (goal?.radius) {
+      ctx.strokeStyle = '#ffd23a';
+      ctx.lineWidth = 2 / s;
+      ctx.setLineDash([5 / s, 4 / s]);
+      ctx.beginPath();
+      ctx.arc(px(goal.x), pz(goal.z), goal.radius / METERS_PER_PIXEL, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     if (goal) star(ctx, px(goal.x), pz(goal.z), 6 / s);
     ctx.fillStyle = '#ff4a3d';
     for (const t of threats) {
@@ -649,6 +685,9 @@ export function createHud(
     },
     set people(fn: typeof self.people) {
       self.people = fn;
+    },
+    set places(fn: typeof self.places) {
+      self.places = fn;
     },
     set threats(fn: () => { x: number; z: number }[]) {
       self.threats = fn;

@@ -46,6 +46,10 @@ import { Story } from '../gameplay/story';
 import { storyMap, townSafeAreas } from '../gameplay/story-map';
 import { StoryRenderer } from './story-actors';
 import { DialoguePanel, JournalPanel } from './story-ui';
+import { Activities, giverNames, type GiverId } from '../gameplay/activities';
+import { activityMap } from '../gameplay/activity-map';
+import { findRoute } from '../gameplay/navigation';
+import { ActivityRenderer } from './activity-actors';
 import { Weather } from '../gameplay/weather';
 import { Ripples, waveHeight, waveSet } from '../gameplay/water';
 import { SeaLife, reefSpots, wreckSpot } from '../gameplay/sealife';
@@ -256,7 +260,20 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The story: missions from the town's people, pickups and discoveries, saved as you go.
   const story = new Story(storyMap(world, layout, game.garages, monsters.options.safe), { storage, monsters });
   story.heroName = hero.name;
-  game.story = story;
+  // Activities: time trials, Biscuit, pizza deliveries and photo spots, alongside the story.
+  const activities = new Activities(activityMap(world), { storage, route: (a, b) => findRoute(world, a, b, 'drive')?.length ?? null });
+  const activityActors = new ActivityRenderer(app, world, activities);
+  game.story = {
+    step: (dt, sim) => {
+      story.step(dt, sim);
+      activities.step(dt, sim);
+    },
+    talkable: (sim) => {
+      const person = story.talkable(sim),
+        giver = activities.talkable(sim);
+      return !giver || (person && person.distance <= giver.distance) ? person : giver;
+    },
+  };
   const storyActors = new StoryRenderer(app, world, story);
   const backToGame = () => {
     game.resume();
@@ -269,7 +286,45 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (document.pointerLockElement) document.exitPointerLock();
     open();
   };
-  game.onTalk = (id) => pauseFor(() => dialogue.show(id as Parameters<DialoguePanel['show']>[0]));
+  game.onTalk = (id) =>
+    pauseFor(() => {
+      if (id === 'maya' || id === 'gio') {
+        const giver = id as GiverId;
+        dialogue.showLines(giverNames[giver], activities.conversation(giver, hero.name), (agreed) => activities.finishTalk(giver, game, agreed));
+      } else dialogue.show(id as Parameters<DialoguePanel['show']>[0]);
+    });
+  // Photos: a small picture of the view, saved in the browser.
+  const photoKey = 'anything-simulator.photos.v1';
+  const loadPhotos = (): Record<string, string> => {
+    try {
+      const raw = JSON.parse(storage?.getItem(photoKey) ?? '{}');
+      const out: Record<string, string> = {};
+      for (const [id, v] of Object.entries(raw ?? {}))
+        if (typeof v === 'string' && v.startsWith('data:image/') && activities.map.photos.some((p) => p.id === id)) out[id] = v;
+      return out;
+    } catch {
+      return {};
+    }
+  };
+  const snapPhoto = (id: string) =>
+    app.once('frameend', () => {
+      try {
+        const small = document.createElement('canvas');
+        small.width = 256;
+        small.height = 144;
+        const g = small.getContext('2d')!;
+        const w = canvas.width,
+          h = canvas.height;
+        const cw = Math.min(w, (h * 16) / 9),
+          ch = (cw * 9) / 16;
+        g.drawImage(canvas, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, 256, 144);
+        const photos = loadPhotos();
+        photos[id] = small.toDataURL('image/jpeg', 0.72);
+        storage?.setItem(photoKey, JSON.stringify(photos));
+      } catch {
+        // No picture this time; the photo still counts.
+      }
+    });
   document.getElementById('new-story')!.addEventListener('click', () => {
     if (confirm('Start the story over? Your missions, discoveries, acorns and items will be reset.')) story.reset();
   });
@@ -330,10 +385,27 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   });
 
   extraKeys.Tab = () => hud.toggleMap();
+  extraKeys.KeyP = () => {
+    if (game.paused) return;
+    const eye = camera.getPosition(),
+      ahead = camera.forward;
+    const spot = activities.snap(game, { x: eye.x, z: eye.z, dx: ahead.x, dz: ahead.z });
+    if (spot) snapPhoto(spot.id);
+  };
+  extraKeys.KeyX = () => activities.quit(game, 'Activity ended');
+  journal.extras = () => {
+    const photos = loadPhotos();
+    return {
+      ...activities.journal(),
+      album: activities.map.photos.filter((p) => activities.progress.photos.includes(p.id)).map((p) => ({ name: `${p.subject.name} from ${p.name}`, image: photos[p.id] ?? null })),
+    };
+  };
   extraKeys.KeyJ = () => {
     if (!game.paused) pauseFor(() => journal.show());
   };
-  hud.objective = () => (game.plane || game.mode === game.layout.raceVehicle ? null : story.objective(game));
+  const goal = () => (game.plane || game.mode === game.layout.raceVehicle ? null : (activities.objective(game) ?? story.objective(game)));
+  hud.objective = goal;
+  hud.places = () => activities.places();
   hud.people = () => Object.entries(story.map.characters).map(([id, c]) => ({ x: c.x, z: c.z, news: story.hasNews(id as Parameters<Story['hasNews']>[0]) }));
   hud.threats = () => monsters.monsters.filter((m) => m.state !== 'defeated');
   // Sound starts with the Play click, since browsers only allow audio after one.
@@ -614,7 +686,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       fog: [app.scene.fog.start, app.scene.fog.end],
     });
     sea.update(dt, eye, 150);
-    storyActors.update(dt, eye, game.plane ? null : (story.objective(game).target ?? null));
+    storyActors.update(dt, eye, goal()?.target ?? null);
+    activityActors.update(dt, eye, game);
     scenery.update(eye, 2, elapsed);
     signals.update(eye, traffic.time);
     listen(eye, dt);
@@ -634,5 +707,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   hud.text();
   app.on('update', frame);
   app.start();
-  Object.assign(window, { simulator: { game, world, traffic, control, scenery, app, settings, clock, sky: () => sky, nav: hud.nav, vehicles, audio, wildlife, monsters, sealife, weather, story, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { game, world, traffic, control, scenery, app, settings, clock, sky: () => sky, nav: hud.nav, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }
