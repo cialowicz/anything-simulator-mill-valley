@@ -18,6 +18,25 @@ test('the static build starts PlayCanvas and loads local game assets', async ({ 
   for (const texture of ['asphalt', 'concrete', 'mud', 'rock', 'dirt', 'bark']) {
     expect(resources.some((url) => url.endsWith('/' + texture + '.jpg'))).toBe(true);
   }
+  for (const vehicle of [
+    'maluch',
+    'pickup',
+    'plane',
+    'jet',
+    'compact',
+    'coupe',
+    'hatchback',
+    'minivan',
+    'offroad',
+    'sedan',
+    'sport',
+    'suv',
+    'wagon',
+  ]) {
+    expect(
+      resources.filter((url) => url.endsWith('/assets/models/' + vehicle + '.glb')),
+    ).toHaveLength(1);
+  }
   expect(resources.some((url) => url.endsWith('ammo.wasm.wasm'))).toBe(true);
   expect(errors).toEqual([]);
 });

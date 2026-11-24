@@ -1,11 +1,6 @@
-import { gateZ, Simulation, type Mode } from '../gameplay/simulation';
+import { gateZ, Simulation } from '../gameplay/simulation';
 import { trailCenter } from '../world/scenery';
-const names: Record<Mode, string> = {
-  foot: 'On foot',
-  maluch: 'Fiat 126p · Maluch',
-  pickup: 'Trail pickup',
-  plane: 'Light aircraft',
-};
+import { models } from '../gameplay/fleet';
 const time = (seconds: number) => seconds.toFixed(2) + ' s';
 export function createHud(game: Simulation) {
   const labels = Object.fromEntries(
@@ -22,13 +17,15 @@ export function createHud(game: Simulation) {
       'location',
     ].map((id) => [id, document.getElementById(id)!]),
   );
-  const ctx = (document.getElementById('map') as HTMLCanvasElement).getContext('2d')!;
+  const map = document.getElementById('map') as HTMLCanvasElement;
+  const ctx = map.getContext('2d')!;
   return () => {
     const p = game.active;
     const target = game.nearby();
-    const flying = game.mode === 'plane';
+    const flying = game.flying;
+    const name = game.vehicle?.name ?? 'On foot';
     labels.view.textContent = game.firstPerson ? 'First person' : 'Third person';
-    labels.mode.textContent = names[game.mode];
+    labels.mode.textContent = name;
     labels.activity.textContent = flying
       ? 'Airfield'
       : game.mode === 'pickup'
@@ -37,12 +34,13 @@ export function createHud(game: Simulation) {
     let instruction: string;
     if (flying) {
       instruction = 'Take off at 24 m/s · Hold ↑';
-      if (game.airborne) instruction = 'Circle town and return to the runway';
-      if (game.landed) instruction = 'Brake to a stop';
-      if (game.complete) instruction = 'Landing complete';
-      if (game.crashed) instruction = 'Press R to reset';
+      if (p.airborne) instruction = 'Circle town and return to the runway';
+      if (p.landed) instruction = 'Brake to a stop';
+      if (p.complete) instruction = 'Landing complete';
+      if (p.crashed) instruction = 'Press R to reset';
     } else if (game.mode === 'pickup') {
-      instruction = game.result === null ? 'Cross the start gate' : 'Finished · ' + time(game.result);
+      instruction =
+        game.result === null ? 'Cross the start gate' : 'Finished · ' + time(game.result);
       if (game.nextGate) {
         const gate = game.nextGate === 4 ? 'Finish line' : 'Checkpoint ' + game.nextGate;
         instruction = gate + ' · ' + time(game.elapsed);
@@ -53,7 +51,11 @@ export function createHud(game: Simulation) {
     }
     labels.objective.textContent = instruction;
     const guideToPlane = flying || p.z < -125;
-    const destination = guideToPlane ? game.bodies.plane : game.bodies.pickup;
+    const guideIds = guideToPlane ? ['plane', 'jet'] : ['pickup'];
+    const distanceTo = (point: { x: number; z: number }) =>
+      Math.hypot(p.x - point.x, p.z - point.z);
+    const doors = guideIds.flatMap((id) => [game.entryPoint(id, 1), game.entryPoint(id, -1)]);
+    const destination = doors.reduce((a, b) => (distanceTo(a) <= distanceTo(b) ? a : b));
     const targetX = flying ? 15 : destination.x;
     const targetZ = flying ? -365 : destination.z;
     const distance = Math.round(Math.hypot(targetX - p.x, targetZ - p.z));
@@ -65,27 +67,32 @@ export function createHud(game: Simulation) {
       labels.record.textContent = game.best === null ? '' : 'Session best · ' + time(game.best);
     else
       labels.record.textContent =
-        (flying ? 'Runway' : guideToPlane ? 'Aircraft' : 'Pickup') + ' · ' + distance + ' m ' + compass;
+        (flying ? 'Runway' : guideToPlane ? 'Aircraft' : 'Pickup') +
+        ' · ' +
+        distance +
+        ' m ' +
+        compass;
     labels.speed.textContent = flying
       ? Math.round(p.speed) + ' m/s'
       : game.mode === 'foot'
         ? 'Walking'
         : Math.round(Math.abs(p.speed) * 3.6) + ' km/h';
     labels.details.textContent = flying
-      ? Math.round(p.y) + ' m altitude · ' + Math.round(game.throttle * 100) + '% throttle'
+      ? Math.round(p.y) + ' m altitude · ' + Math.round(p.throttle * 100) + '% throttle'
       : game.mode === 'foot'
         ? 'Town & airfield'
         : game.surface;
     labels.prompt.textContent =
-      game.mode === 'foot'
+      game.notice ||
+      (game.mode === 'foot'
         ? target
-          ? 'E · Enter ' + names[target]
+          ? 'E · Enter ' + models[game.spots[target].model].name
           : ''
-        : game.crashed
+        : p.crashed
           ? 'R · Reset aircraft'
-          : Math.abs(p.speed) <= 0.5 && !game.airborne
-            ? 'E · Exit ' + names[game.mode]
-            : '';
+          : Math.abs(p.speed) <= 0.5 && !p.airborne
+            ? 'E · Exit ' + name
+            : '');
     labels.keys.textContent =
       (flying
         ? 'W/S throttle · A/D turn · ↑/↓ pitch'
@@ -94,7 +101,19 @@ export function createHud(game: Simulation) {
           : 'WASD drive') +
       (game.mode === 'foot' ? '' : ' · Space brake') +
       ' · Mouse look · V view · R reset · Esc pause';
-    labels.location.textContent = p.z > -42 ? 'Town centre' : p.z > -151 ? 'Muddy trail' : 'Airfield';
+    labels.location.textContent =
+      p.z > -42 ? 'Town centre' : p.z > -151 ? 'Muddy trail' : 'Airfield';
+    const heading = ((Math.round((-p.yaw * 180) / Math.PI) % 360) + 360) % 360;
+    map.setAttribute(
+      'aria-label',
+      'Local map, east ' +
+        Math.round(p.x) +
+        ' m, north ' +
+        Math.round(-p.z) +
+        ' m, heading ' +
+        heading +
+        '°',
+    );
     ctx.fillStyle = '#354d3e';
     ctx.fillRect(0, 0, 180, 130);
     const scale = flying ? 0.22 : 0.85;
@@ -126,9 +145,16 @@ export function createHud(game: Simulation) {
       ctx.fillStyle = '#ffe68e';
       ctx.fillRect(-8, gateZ[game.nextGate] - 1, 16, 2);
     }
-    for (const mode of ['maluch', 'pickup', 'plane'] as const) {
+    for (const { id: mode, model } of game.vehicles) {
       const b = game.bodies[mode];
-      ctx.fillStyle = mode === 'maluch' ? '#9ed755' : mode === 'pickup' ? '#f5a551' : '#f6efe5';
+      ctx.fillStyle =
+        mode === 'maluch'
+          ? '#9ed755'
+          : mode === 'pickup'
+            ? '#f5a551'
+            : models[model].wingspan
+              ? '#f6efe5'
+              : '#bbd6e1';
       ctx.beginPath();
       ctx.arc(b.x, b.z, 3 / scale, 0, Math.PI * 2);
       ctx.fill();

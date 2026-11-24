@@ -71,10 +71,10 @@ describe('exploration', () => {
     game.resume();
     game.active.speed = 12;
     game.step(0.02, new Set(['ArrowUp']));
-    expect(game.airborne).toBe(false);
+    expect(game.active.airborne).toBe(false);
     game.active.speed = 25;
     game.step(0.02, new Set(['ArrowUp']));
-    expect(game.airborne).toBe(true);
+    expect(game.active.airborne).toBe(true);
   });
 });
 
@@ -109,16 +109,16 @@ describe('recovery and input', () => {
     const g = new Simulation();
     g.mode = 'plane';
     g.resume();
-    g.airborne = true;
+    g.active.airborne = true;
     Object.assign(g.active, { x: 45, y: 0.01, speed: 20 });
-    g.pitch = -6;
+    g.active.pitch = -6;
     g.step(1 / 60, new Set(['ArrowDown']));
-    expect(g.crashed).toBe(true);
+    expect(g.active.crashed).toBe(true);
     const z = g.active.z;
     g.step(1, new Set(['KeyW']));
     expect(g.active.z).toBe(z);
     g.reset();
-    expect(g.crashed).toBe(false);
+    expect(g.active.crashed).toBe(false);
     expect(g.active.z).toBe(-163);
   });
 });

@@ -325,6 +325,7 @@ export function buildScenery(app: AppBase): { obstacles: Obstacle[] } {
   }
 
   // Taxi apron meets the trail and the runway's south threshold.
+  ground(27, -189, 24, 14, 0.031, 0xdcdac9, 'asphalt');
   ground(8, -160, 35, 24, 0.032, 0xdcdac9, 'asphalt');
   ground(15, -365, 18, 430, 0.036, 0xb3b7ae, 'asphalt');
   for (const side of [-1, 1]) ground(15 + side * 8.5, -365, 0.18, 428, 0.043, 0xede9d8);

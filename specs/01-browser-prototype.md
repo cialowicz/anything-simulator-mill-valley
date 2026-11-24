@@ -78,7 +78,7 @@ Mud must affect handling. On flat test sections, braking from the same speed mus
 
 ## Initial build asset status
 
-The initial build bundles the six environment textures and a procedural green Maluch. The supplied Fiat GLB matches the selected listing and contains the tuned version. The [vehicle-switching proposal](02-vehicle-switching.md) covers its import and expands the original three-vehicle roster.
+The first build bundled the six environment textures and a procedural green Maluch. The supplied Fiat GLB matches the selected listing and contains the tuned version. The [vehicle-switching spec](02-vehicle-switching.md) supersedes that roster and documents the imported models.
 
 ## Test and review order
 

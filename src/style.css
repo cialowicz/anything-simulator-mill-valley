@@ -239,3 +239,7 @@ details p {
     font-size: 0.95rem;
   }
 }
+
+.menu-content details a {
+  color: inherit;
+}

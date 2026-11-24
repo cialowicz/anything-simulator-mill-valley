@@ -1,54 +1,17 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { advanceTime, driveFor, captureMouse, startPlaying } from './controls';
 
-// Advance several physics ticks per rendered frame on software-rendered CI browsers.
-// Keep each interval below PlayCanvas's 100 ms maximum frame delta.
-async function advanceTime(page: Page, milliseconds: number) {
-  while (milliseconds >= 80) {
-    await page.clock.fastForward(80);
-    milliseconds -= 80;
-  }
-  if (milliseconds) await page.clock.runFor(milliseconds);
-}
+// Limit software-renderer pixel cost during the clock-driven control sequences.
+test.use({ deviceScaleFactor: 0.5 });
 
-async function driveFor(page: Page, keys: string[], milliseconds: number) {
-  for (const key of keys) await page.keyboard.down(key);
-  await advanceTime(page, milliseconds);
-  for (const key of keys) await page.keyboard.up(key);
-}
-
-test('explore the block, race the pickup, then take off and land', async ({ page, browserName }) => {
+test('explore the block, race the pickup, then take off and land', async ({
+  page,
+  browserName,
+}) => {
   test.setTimeout(180_000);
-  await page.setViewportSize({ width: 800, height: 480 });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  // Headless Chromium on macOS has no native window to own a captured pointer.
-  // The OS cursor boundary is emulated here. Firefox and Linux CI use native capture.
-  if (browserName === 'chromium' && process.platform === 'darwin') {
-    await page.addInitScript(() => {
-      let captured: Element | null = null;
-      Object.defineProperty(document, 'pointerLockElement', { get: () => captured });
-      Element.prototype.requestPointerLock = async function () {
-        captured = this;
-        document.dispatchEvent(new Event('pointerlockchange'));
-      };
-      document.exitPointerLock = () => {
-        captured = null;
-        document.dispatchEvent(new Event('pointerlockchange'));
-      };
-    });
-  }
-  await page.clock.install({ time: new Date('2026-11-23T12:00:00Z') });
-  await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
-  await page.clock.pauseAt(new Date('2026-11-23T12:01:00Z'));
-  async function captureMouse(button: string) {
-    await page.bringToFront();
-    await expect(async () => {
-      if (await page.locator('#menu').isVisible()) await page.getByRole('button', {name:button}).click();
-      await expect(page.locator('#hud')).toBeVisible({ timeout: 600 });
-    }).toPass({ timeout: 10000 });
-  }
-  await captureMouse('Play');
+  await startPlaying(page, browserName);
   const advance = () => page.clock.runFor(160);
   await advance();
   await expect(page.locator('#prompt')).toContainText('Maluch');
@@ -75,7 +38,11 @@ test('explore the block, race the pickup, then take off and land', async ({ page
     const guide = await page.locator('#record').innerText();
     const bearing = guide.trim().split(' ').at(-1)!;
     const directions: Record<string, string> = { N: 'w', S: 's', E: 'd', W: 'a' };
-    await driveFor(page, [...bearing].map(direction => directions[direction]), 240);
+    await driveFor(
+      page,
+      [...bearing].map((direction) => directions[direction]),
+      240,
+    );
   }
   await expect(page.locator('#prompt')).toContainText('pickup');
   await page.keyboard.press('e');
@@ -88,14 +55,21 @@ test('explore the block, race the pickup, then take off and land', async ({ page
   const paused = await page.locator('#objective').textContent();
   await page.clock.runFor(600);
   expect(await page.locator('#objective').textContent()).toBe(paused);
-  await captureMouse('Resume');
+  await captureMouse(page, 'Resume');
   await page.keyboard.press('r');
   await advance();
   await expect(page.locator('#objective')).toHaveText('Cross the start gate');
   // Pass east of checkpoint one, rejoin the trail and cross the finish early.
   const detour: Array<[number, string[]]> = [
-    [1700, ['w']], [350, ['w', 'd']], [700, ['w']], [350, ['w', 'a']],
-    [600, ['w']], [350, ['w', 'a']], [550, ['w']], [350, ['w', 'd']], [3000, ['w']],
+    [1700, ['w']],
+    [350, ['w', 'd']],
+    [700, ['w']],
+    [350, ['w', 'a']],
+    [600, ['w']],
+    [350, ['w', 'a']],
+    [550, ['w']],
+    [350, ['w', 'd']],
+    [3000, ['w']],
   ];
   for (const [duration, controls] of detour) await driveFor(page, controls, duration);
   await expect(page.locator('#objective')).toContainText('Checkpoint 1');
@@ -111,13 +85,13 @@ test('explore the block, race the pickup, then take off and land', async ({ page
   // Walk east to the runway. Find the plane by walking along its centerline.
   await driveFor(page, ['d'], 2600);
   for (let i = 0; i < 40; i++) {
-    if ((await page.locator('#prompt').textContent())?.includes('aircraft')) break;
+    if ((await page.locator('#prompt').textContent())?.includes('Cessna 172')) break;
     await driveFor(page, ['s'], 200);
   }
-  await expect(page.locator('#prompt')).toContainText('aircraft');
+  await expect(page.locator('#prompt')).toContainText('Cessna 172');
   await page.keyboard.press('e');
   await advance();
-  await expect(page.locator('#mode')).toHaveText('Light aircraft');
+  await expect(page.locator('#mode')).toHaveText('Cessna 172');
   await driveFor(page, ['w', 'ArrowUp'], 5000);
   await expect(page.locator('#objective')).toContainText('Circle town');
   await driveFor(page, ['s', 'ArrowUp'], 1400);
