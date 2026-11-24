@@ -6,7 +6,7 @@ Out past the edges of town, the hills aren't safe. Zombies shamble in slow packs
 
 ## Where they roam
 
-- **Safe areas:** within 700 m of Lytton Square downtown, 600 m of the airfield apron, and 300 m of Tam Valley Elementary. Monsters never spawn inside one and stop at the edge rather than follow you in.
+- **Safe areas:** within 700 m of Lytton Square downtown, 600 m of the airfield apron, 300 m of Tam Valley Elementary, and the towns: 450 m of Stinson Beach, 250 m of Muir Beach and 600 m of Sausalito. Monsters never spawn inside one and stop at the edge rather than follow you in.
 - Everywhere else, groups appear 90–350 m from you, out of sight, and leave when you're more than 700 m away. Up to 3 groups are about by day and 6 at night. Groups are placed deterministically from a seed.
 - Townspeople within 20 m of a monster run away from it.
 

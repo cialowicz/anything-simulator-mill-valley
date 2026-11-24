@@ -53,7 +53,7 @@ import { activityMap } from '../gameplay/activity-map';
 import { findRoute } from '../gameplay/navigation';
 import { ActivityRenderer } from './activity-actors';
 import { Weather } from '../gameplay/weather';
-import { Ripples, waveHeight, waveSet } from '../gameplay/water';
+import { Ripples, exposureAt, oceanField, swellHeight, swellSet, waveHeight, waveSet } from '../gameplay/water';
 import { SeaLife, reefSpots, wreckSpot } from '../gameplay/sealife';
 import { WaterRenderer } from './water';
 import { SeaLifeRenderer } from './sealife';
@@ -181,10 +181,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   weather.setting = settings.weather;
   let weatherHours = 0;
   let waves = waveSet(weather.wind, weather.direction);
+  let swell = swellSet(weather.wind);
+  // The Pacific: open water west of the Marin Headlands takes the swell.
+  const ocean = oceanField(world.terrain, { openSea: (x) => x < -2000 });
   const ripples = new Ripples();
   const depthAt = (x: number, z: number) => world.waterLevel - world.terrain.heightAt(x, z);
   game.water = {
-    surface: (x, z, t) => world.waterLevel + waveHeight(x, z, t, waves, depthAt(x, z)) + ripples.height(x, z, t),
+    surface: (x, z, t) => {
+      const depth = depthAt(x, z);
+      return world.waterLevel + waveHeight(x, z, t, waves, depth) + swellHeight(x, z, t, swell, depth, exposureAt(ocean, x, z)) + ripples.height(x, z, t);
+    },
     ripple: (x, z, strength) => ripples.add(x, z, game.time, strength),
   };
   const sealife = new SeaLife(world, depthAt, { seed: 12 });
@@ -221,14 +227,15 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
 
   status?.('Building the town…');
   const scenery = new WorldRenderer(app, world, forest, quality, layout.gates, control, parks);
-  const water = new WaterRenderer(app, world.terrain, quality.detail);
+  const water = new WaterRenderer(app, world.terrain, quality.detail, ocean);
   scenery.creekMaterial = water.creeks;
   const sea = new SeaLifeRenderer(app, sealife);
   // Reefs, kelp and the sunken sailboat on the bay floor.
   const t = world.terrain;
   const bounds = { minX: t.minX, minZ: t.minZ, maxX: t.maxX, maxZ: t.maxZ };
   for (const r of reefSpots(world, bounds, 5)) scenery.addProp(r.kind, r.x, r.z, r.yaw);
-  const wreck = wreckSpot(world, bounds);
+  // The sailboat sank in Richardson Bay, east of downtown, not out in the Pacific.
+  const wreck = wreckSpot(world, { ...bounds, minX: Math.max(bounds.minX, 0) });
   scenery.addProp('wreck', wreck.x, wreck.z, 0.7);
   const signals = new SignalRenderer(app, world, control);
   const animals = new AnimalRenderer(app, wildlife, traffic);
@@ -670,6 +677,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       weatherHours += dt / 60;
       weather.update(weatherHours);
       waves = waveSet(weather.wind, weather.direction);
+      swell = swellSet(weather.wind);
       // Vehicles stir the water; raindrops patter on it.
       for (const e of game.vehicles)
         if (e.physics.wet && Math.abs(e.physics.speed) > 1 && Math.floor(elapsed / 0.25) !== Math.floor((elapsed - dt) / 0.25))
@@ -720,6 +728,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     water.update(eye, {
       time: game.time,
       waves,
+      swell,
       ripples: ripples.active(game.time),
       wind: weather.wind,
       rain: under ? 0 : weather.rain,
@@ -752,5 +761,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   hud.text();
   app.on('update', frame);
   app.start();
-  Object.assign(window, { simulator: { game, world, traffic, control, scenery, app, settings, clock, sky: () => sky, nav: hud.nav, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { game, world, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

@@ -14,6 +14,8 @@ export function townSafeAreas(world: MillValley): SafeArea[] {
     { x: 0, z: 0, radius: 700 },
     { x: apron.reduce((t, p) => t + p.x, 0) / apron.length, z: apron.reduce((t, p) => t + p.z, 0) / apron.length, radius: 600 },
     { x: world.places.school.x, z: world.places.school.z, radius: 300 },
+    // The towns of Stinson Beach, Muir Beach and Sausalito.
+    ...world.places.towns.map((t, i) => ({ x: t.x, z: t.z, radius: [450, 250, 600][i] ?? 300 })),
   ];
 }
 
@@ -151,9 +153,11 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
   for (const poi of world.pois)
     if (discoveryKinds.has(poi.kind) && poi.name && arrivals.every((a) => dist(poi, a) > 60)) add(poi.name, poi);
 
-  // Golden acorns: 12 in parks, 8 along the fire roads.
+  // Golden acorns: 12 in parks, 8 along the fire roads, all within the original Mill Valley
+  // map, so the acorns a saved game has found keep their places as the map grows.
+  const inMillValley = (q: { x: number; z: number }) => q.x > -3245 && q.x < 4655 && q.z > -3170 && q.z < 3835;
   const acorns: Place[] = [];
-  const parks = world.pois.filter((poi) => poi.kind === 'park' && poi.name).sort((a, b) => a.name.localeCompare(b.name));
+  const parks = world.pois.filter((poi) => poi.kind === 'park' && poi.name && inMillValley(poi)).sort((a, b) => a.name.localeCompare(b.name));
   for (const park of parks) {
     if (acorns.length >= 12) break;
     const spot = clearSpot(world, park, acorns.map((a) => ({ ...a, r: 20 })), { min: 3, max: 25 });
@@ -164,7 +168,7 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
     if (e.kind !== Kind.Track || e.deck) continue;
     for (let i = 1; i < e.points.length - 1; i += 3) {
       const q = e.points[i];
-      if (world.ground(q.x, q.z, 1e4).y > world.waterLevel + 0.5 && !world.solid(q.x, q.z, 0.8, -1e4, 1e4)) trails.push(q);
+      if (inMillValley(q) && world.ground(q.x, q.z, 1e4).y > world.waterLevel + 0.5 && !world.solid(q.x, q.z, 0.8, -1e4, 1e4)) trails.push(q);
     }
   }
   trails.sort((a, b) => dist(a, top) - dist(b, top));

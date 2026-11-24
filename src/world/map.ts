@@ -34,6 +34,8 @@ export interface MapJson {
     trailhead: Place;
     /** The sidewalk outside Tamalpais Valley Elementary School. */
     school: Place;
+    /** Stinson Beach, Muir Beach and Sausalito: a sidewalk on each town's main street. */
+    towns: (Place & { name: string })[];
     aircraft: Place[];
     airfield: Place;
   };
@@ -649,8 +651,10 @@ export function parseMap(json: MapJson, binary: ArrayBuffer) {
     };
     for (let i = 0; i < count; i++) {
       const o = i * 8;
-      trees.x[i] = minX + view.getUint16(o, true) / 8;
-      trees.z[i] = minZ + view.getUint16(o + 2, true) / 8;
+      // Eighths of a meter from the corner: 16 bits, plus 4 more each in the last byte.
+      const high = view.getUint8(o + 7);
+      trees.x[i] = minX + (view.getUint16(o, true) + (high & 15) * 65536) / 8;
+      trees.z[i] = minZ + (view.getUint16(o + 2, true) + (high >> 4) * 65536) / 8;
       trees.h[i] = view.getUint8(o + 4) / 3;
       trees.crown[i] = view.getUint8(o + 5) / 10;
       trees.kind[i] = view.getUint8(o + 6);

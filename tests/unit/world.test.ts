@@ -29,6 +29,7 @@ function tinyMap(overrides: Partial<MapJson> = {}) {
       maluch: { x: 0, z: 0, yaw: 0 },
       parking: [],
       school: { x: 0, z: 0, yaw: 0 },
+      towns: [],
       trailhead: { x: 0, z: 0, yaw: 0 },
       aircraft: [],
       airfield: { x: 0, z: 0, yaw: 0 },
@@ -118,5 +119,50 @@ describe('solid buildings', () => {
     const top = world.buildings[0].top;
     expect(world.solid(15, 15, 1, top + 0.5, top + 3)).toBeNull();
     expect(world.solid(15, 15, 1, top - 0.5, top + 3)).not.toBeNull();
+  });
+});
+
+describe('scanned trees', () => {
+  it('reads trees beyond 8 km from the map edge, to the eighth of a meter', () => {
+    const cols = 5,
+      rows = 5;
+    const offset = 80; // terrain is 75 bytes; trees start on an 8-byte boundary
+    const bin = new ArrayBuffer(offset + 2 * 8);
+    const view = new DataView(bin);
+    const put = (i: number, x: number, z: number) => {
+      const x8 = Math.round(x * 8),
+        z8 = Math.round(z * 8);
+      const o = offset + i * 8;
+      view.setUint16(o, x8 & 0xffff, true);
+      view.setUint16(o + 2, z8 & 0xffff, true);
+      view.setUint8(o + 4, 30);
+      view.setUint8(o + 5, 25);
+      view.setUint8(o + 6, 1);
+      view.setUint8(o + 7, (x8 >> 16) | ((z8 >> 16) << 4));
+    };
+    put(0, 12345.625, 9001.125);
+    put(1, 3.5, 7.25);
+    const json = {
+      version: 1,
+      terrain: { minX: -100, minZ: -200, cols, rows, cell: 10 },
+      kinds: [],
+      buildingTypes: [],
+      nodes: [],
+      edges: [],
+      buildings: [],
+      pools: [],
+      streams: [],
+      race: [0, 0, 10, 0],
+      places: { start: { x: 0, z: 0, yaw: 0 }, maluch: { x: 0, z: 0, yaw: 0 }, parking: [], school: { x: 0, z: 0, yaw: 0 }, towns: [], trailhead: { x: 0, z: 0, yaw: 0 }, aircraft: [], airfield: { x: 0, z: 0, yaw: 0 } },
+      airfield: { centerline: [0, 0, 10, 0], width: 30, elevation: 0, apron: [], taxiways: [] },
+      trees: { offset, count: 2, kinds: ['redwood', 'oak'] },
+    } as unknown as MapJson;
+    const trees = parseMap(json, bin).trees!;
+    expect(trees.x[0]).toBeCloseTo(-100 + 12345.625, 6);
+    expect(trees.z[0]).toBeCloseTo(-200 + 9001.125, 6);
+    expect(trees.x[1]).toBeCloseTo(-100 + 3.5, 6);
+    expect(trees.z[1]).toBeCloseTo(-200 + 7.25, 6);
+    expect(trees.h[0]).toBeCloseTo(10, 6);
+    expect(trees.kind[0]).toBe(1);
   });
 });

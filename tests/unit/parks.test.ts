@@ -63,7 +63,15 @@ describe("Mill Valley's parks", () => {
     const courts = layout.pitches.filter((p) => p.sport === 'basketball' && p.rect.length >= 20);
     expect(courts.length).toBeGreaterThan(3);
     for (const p of courts) {
-      const hoops = layout.pieces.filter((h) => h.kind === 'basketballHoop' && Math.hypot(h.x - p.rect.x, h.z - p.rect.z) < p.rect.length / 2 + 2);
+      // The hoops on this court's own rectangle (courts can sit side by side).
+      const c = Math.cos(p.rect.angle),
+        s = Math.sin(p.rect.angle);
+      const onCourt = (h: Piece) => {
+        const dx = h.x - p.rect.x,
+          dz = h.z - p.rect.z;
+        return Math.abs(dx * c + dz * s) < p.rect.length / 2 + 2 && Math.abs(-dx * s + dz * c) < p.rect.width / 2;
+      };
+      const hoops = layout.pieces.filter((h) => h.kind === 'basketballHoop' && onCourt(h));
       expect(hoops).toHaveLength(2);
       const toward = (h: Piece) => ({ x: -Math.sin(h.yaw), z: -Math.cos(h.yaw) });
       for (const [h, other] of [

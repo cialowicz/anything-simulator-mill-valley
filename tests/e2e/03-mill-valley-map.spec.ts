@@ -4,7 +4,7 @@ import { advanceTime, captureMouse, startPlaying } from './controls';
 test.use({ deviceScaleFactor: 0.5 });
 
 test('start downtown and jump to each landmark from the pause menu', async ({ page, browserName }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await startPlaying(page, browserName);
   await advanceTime(page, 160);
   await expect(page.locator('#location')).toHaveText(/Miller Avenue|Throckmorton Avenue|Downtown Mill Valley/);
@@ -12,6 +12,9 @@ test('start downtown and jump to each landmark from the pause menu', async ({ pa
     ['Old Railroad Grade', /^Old Railroad Grade · /],
     ['Richardson Bay Airfield', /^Richardson Bay Airfield · /],
     ['Tam Valley Elementary', /· \d/],
+    ['Stinson Beach', /^Stinson Beach · /],
+    ['Muir Beach', /^Muir Beach · /],
+    ['Sausalito', /^Sausalito · /],
     ['Downtown Mill Valley', /Miller Avenue|Throckmorton Avenue|Downtown Mill Valley/],
   ] as const) {
     await page.keyboard.press('Escape');

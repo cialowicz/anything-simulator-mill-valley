@@ -114,10 +114,12 @@ export function createHud(
     if (Math.hypot(x - (a.x + b.x) / 2, z - (a.z + b.z) / 2) < 650) return 'Richardson Bay Airfield';
     const road = world.roadAt(x, z);
     if (road?.name) return road.name;
-    if (world.terrain.heightAt(x, z) < 0) return 'Richardson Bay';
+    // West of the Marin Headlands, the water is the open Pacific.
+    if (world.terrain.heightAt(x, z) < 0) return x < -2000 ? 'Pacific Ocean' : 'Richardson Bay';
     if (Math.hypot(x, z) < 400) return 'Downtown Mill Valley';
     if (world.terrain.heightAt(x, z) > 350) return 'Mt. Tamalpais';
-    return 'Mill Valley';
+    const town = world.places.towns.find((t) => Math.hypot(x - t.x, z - t.z) < 1200);
+    return town?.name ?? 'Mill Valley';
   }
 
   function text() {
@@ -226,7 +228,7 @@ export function createHud(
       );
       set(
         'details',
-        w.underwater ? `${Math.max(0, Math.round(game.surfaceAt(w.x, w.z) - w.y - 1.6))} m under water` : `${Math.round(p.y)} m above the bay`,
+        w.underwater ? `${Math.max(0, Math.round(game.surfaceAt(w.x, w.z) - w.y - 1.6))} m under water` : `${Math.round(p.y)} m above the sea`,
       );
     }
     const health = document.getElementById('health')!;

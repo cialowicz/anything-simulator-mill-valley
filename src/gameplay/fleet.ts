@@ -37,6 +37,8 @@ export interface Layout {
 }
 
 export const passengerCars: ModelId[] = ['compact', 'coupe', 'hatchback', 'minivan', 'offroad', 'sedan', 'sport', 'suv', 'wagon'];
+/** A car waiting in each town over the hill and across the bay, in town order. */
+export const townCars: ModelId[] = ['wagon', 'offroad', 'coupe'];
 
 /** Gate distances along the race course, as fractions of its length. */
 export const gateFractions = [0.012, 0.25, 0.5, 0.75, 0.99];
@@ -111,7 +113,13 @@ export function millValleyLayout(world: MillValley): Layout {
   ];
   // Bikes: downtown by the start, at the trailhead, and outside the motorcycle shop.
   const shop = world.pois.find((poi) => poi.kind === 'motorcycle') ?? p.start;
-  const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school];
+  const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school, ...p.towns];
+  // One more car in each town.
+  for (const [i, town] of p.towns.entries()) {
+    const id = `town-${i}`;
+    const spot = carSpot(world, town, vehicles, arrivals);
+    if (spot) vehicles.push({ id, model: townCars[i % townCars.length], ...spot });
+  }
   // A car waits at the airfield and at the school too, so every start has one.
   for (const [id, near] of [
     ['suv', arrivals[2]],
@@ -146,6 +154,7 @@ export function millValleyLayout(world: MillValley): Layout {
       { name: 'Old Railroad Grade', place: offset(p.trailhead, 3.2) },
       { name: 'Richardson Bay Airfield', place: offset(p.aircraft[1], -2.6) },
       { name: 'Tam Valley Elementary', place: p.school },
+      ...p.towns.map((t) => ({ name: t.name, place: t })),
     ],
   };
 }
