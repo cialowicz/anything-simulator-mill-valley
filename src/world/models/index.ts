@@ -9,3 +9,4 @@ export { bikeModel, type BikeModel } from './bikes';
 export { weaponModel } from './weapons';
 export { monsterLook, slimeModel } from './monsters';
 export { seaModel } from './sealife';
+export { carParts } from './parts';

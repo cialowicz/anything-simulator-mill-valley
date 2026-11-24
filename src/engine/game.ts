@@ -39,6 +39,8 @@ import { SoundSystem } from '../audio/sound';
 import { loadHero, saveHero } from '../gameplay/character';
 import { shopSpots, shopTitle } from '../gameplay/shops';
 import { Creator } from './creator';
+import { GaragePanel } from './garage-panel';
+import { garageSpots } from '../gameplay/garage';
 import { Weather } from '../gameplay/weather';
 import { Ripples, waveHeight, waveSet } from '../gameplay/water';
 import { SeaLife, reefSpots, wreckSpot } from '../gameplay/sealife';
@@ -220,11 +222,22 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Barber poles and clothing racks outside the real shops.
   game.spots = shopSpots(world);
   for (const spot of game.spots) scenery.addProp(spot.kind === 'barber' ? 'barberPole' : 'clothesRack', spot.x, spot.z, spot.yaw);
+  // Garages at the repair shops, tire shops and car dealers, each with a wrench sign.
+  game.garages = garageSpots(world);
+  for (const g of game.garages) scenery.addProp('garageSign', g.sign.x, g.sign.z, g.yaw);
   scenery.prime(new Vec3(layout.start.x, 0, layout.start.z));
   // Player vehicles come and go as cars are taken from traffic.
   const vehicles = new Map<string, PlayerVehicleActor>();
   const syncVehicles = () => {
-    for (const e of game.vehicles) if (!vehicles.has(e.id)) vehicles.set(e.id, new PlayerVehicleActor(app, e));
+    for (const e of game.vehicles) {
+      // A new coat of paint rebuilds the car's model.
+      const actor = vehicles.get(e.id);
+      if (actor && actor.paint !== e.paint) {
+        actor.destroy();
+        vehicles.delete(e.id);
+      }
+      if (!vehicles.has(e.id)) vehicles.set(e.id, new PlayerVehicleActor(app, e));
+    }
     for (const [id, actor] of vehicles)
       if (!game.entry(id)) {
         actor.destroy();
@@ -255,6 +268,22 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     creator.show('all', 'Your character', false);
   });
+  const garage = new GaragePanel(
+    (change) => {
+      const c = game.current;
+      if (c) game.fit(c, change);
+    },
+    () => {
+      game.resume();
+      void canvas.requestPointerLock();
+    },
+  );
+  game.onGarage = (g, e) => {
+    const spec = e.spec;
+    garage.show(g.name || 'Garage', e.loadout, e.paint ?? (spec.kind === 'car' ? spec.paint : undefined), spec.kind === 'car' && Boolean(spec.bike));
+    game.pause();
+    if (document.pointerLockElement) document.exitPointerLock();
+  };
   game.onVisit = (spot) => {
     creator.show(spot.kind === 'barber' ? 'hair' : 'clothes', spot.kind === 'barber' ? `Haircut at ${shopTitle(spot)}` : `Clothes at ${shopTitle(spot)}`, true);
     game.pause();
@@ -302,6 +331,18 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       }
     }
     game.shots.length = 0;
+    // Rockets in flight, their bursts, and an empty mount's click.
+    effects.rockets(game.rockets, 1 / 60);
+    const eye = camera.getPosition();
+    for (const b of game.blasts) {
+      effects.blast(b.at);
+      audio.boom(Math.hypot(b.at.x - eye.x, b.at.y - eye.y, b.at.z - eye.z));
+    }
+    game.blasts.length = 0;
+    if (game.dryFire) {
+      audio.click();
+      game.dryFire = false;
+    }
     for (const swing of game.swings) {
       audio.swing(swing.hit);
       if (swing.hit) effects.thwack(swing.at);

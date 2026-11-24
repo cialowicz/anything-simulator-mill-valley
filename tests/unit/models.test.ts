@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 import type { MeshData, Vec3 } from '../../src/world/lowpoly';
 import {
+  carParts,
   monsterLook,
   slimeModel,
   weaponModel,
@@ -420,5 +421,29 @@ describe('props', () => {
   it('repaints the race gate', () => {
     expect(propModel('raceGate', 0, 0x2255dd).colors).not.toEqual(propModel('raceGate').colors);
     expect(propModel('raceGate', 0, 0x2255dd).positions).toEqual(propModel('raceGate').positions);
+  });
+});
+
+describe('garage parts', () => {
+  const car = specs.sedan as CarSpec;
+  const loadout = (o: Partial<import('../../src/gameplay/garage').Loadout>) => ({ weapon: null, ram: false, armor: false, ammo: 0, ...o });
+
+  it('adds nothing to a stock car', () => {
+    expect(carParts(car, loadout({})).triangleCount).toBe(0);
+  });
+
+  it('puts guns on the roof pointing forward, a ram plate ahead of the bumper, and armor on the sides', () => {
+    const front = -car.wheelbase / 2 - car.cgBehind - car.frontOverhang;
+    const guns = carParts(car, loadout({ weapon: 'guns' }));
+    expectWellFormed(guns);
+    expect(guns.bounds().min[1]).toBeGreaterThan(car.height - 0.01);
+    const rockets = carParts(car, loadout({ weapon: 'rockets' }));
+    expectWellFormed(rockets);
+    const ram = carParts(car, loadout({ ram: true })).bounds();
+    expect(ram.min[2]).toBeLessThan(front);
+    expect(ram.max[2]).toBeLessThan(front + 0.05);
+    const armor = carParts(car, loadout({ armor: true })).bounds();
+    expect(armor.max[0]).toBeGreaterThan(car.width / 2);
+    expect(armor.min[0]).toBeLessThan(-car.width / 2);
   });
 });

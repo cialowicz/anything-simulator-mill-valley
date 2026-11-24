@@ -4,6 +4,7 @@ import { groundColor } from '../world/terrain-mesh';
 import { clockText } from '../gameplay/sky';
 import { Navigator } from '../gameplay/navigation';
 import { shopTitle } from '../gameplay/shops';
+import { mountStats } from '../gameplay/garage';
 import { weaponStats } from '../gameplay/weapons';
 
 const METERS_PER_PIXEL = 4;
@@ -240,20 +241,26 @@ export function createHud(
       plane
         ? `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb) · W/S throttle · A/D roll · ↓/↑ pitch · Space brakes · Tab map · V view · R reset · Esc pause`
         : c
-          ? 'W gas · S brake/reverse · A/D steer · Space handbrake · H horn · Tab map · V view · R reset · Esc pause'
+          ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · Tab map · V view · R reset · Esc pause`
           : 'WASD walk · Shift run · Space jump · E enter or take a car · 1–4 weapons · Click fire · Tab map · Esc pause',
     );
     set('location', place(p.x, p.z) + ' · ' + clockText(hour()));
     // The weapon in hand and its magazine.
     const armory = game.armory;
     const weapon = document.getElementById('weapon')!;
-    weapon.hidden = !armory.current;
+    // On foot, the weapon in hand; in a car, its mounted weapon.
+    const mounted = c?.loadout?.weapon ? c.loadout : null;
+    weapon.hidden = !armory.current && !mounted;
+    let ammo = '';
     if (armory.current) {
       const s = weaponStats[armory.current];
-      const ammo = !s.magazine ? s.name : armory.reloading > 0 ? `${s.name} · Reloading…` : `${s.name} · ${armory.loaded[armory.current]} / ${s.magazine}`;
-      const el = document.getElementById('ammo')!;
-      if (el.textContent !== ammo) el.textContent = ammo;
+      ammo = !s.magazine ? s.name : armory.reloading > 0 ? `${s.name} · Reloading…` : `${s.name} · ${armory.loaded[armory.current]} / ${s.magazine}`;
+    } else if (mounted) {
+      const s = mountStats[mounted.weapon!];
+      ammo = `${s.name} · ${mounted.ammo} / ${s.ammo}`;
     }
+    const el = document.getElementById('ammo')!;
+    if (ammo && el.textContent !== ammo) el.textContent = ammo;
     const heading = ((Math.round((-p.yaw * 180) / Math.PI) % 360) + 360) % 360;
     minimap.setAttribute('aria-label', `Local map, east ${Math.round(p.x)} m, north ${Math.round(-p.z)} m, heading ${heading}°`);
     const threats = self.threats();
@@ -351,6 +358,19 @@ export function createHud(
     }
   }
 
+  /** Garages as blue squares with a white wrench bar, `size` pixels across at this scale. */
+  function drawGarages(g: CanvasRenderingContext2D, scale: number, size: number) {
+    const half = size / 2 / scale;
+    for (const garage of game.garages) {
+      const x = px(garage.x),
+        z = pz(garage.z);
+      g.fillStyle = '#2b5fb8';
+      g.fillRect(x - half, z - half, half * 2, half * 2);
+      g.fillStyle = '#fff';
+      g.fillRect(x - half * 0.6, z - half * 0.18, half * 1.2, half * 0.36);
+    }
+  }
+
   function drawBigMap(p: { x: number; z: number; yaw: number }, flying: boolean) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = bigmap.clientWidth,
@@ -370,6 +390,7 @@ export function createHud(
     g.scale(scale, scale);
     g.drawImage(map, 0, 0);
     drawRoute(g, scale, flying, p);
+    drawGarages(g, scale, 9);
     g.font = `bold ${12 / scale}px system-ui`;
     g.textAlign = 'center';
     for (const { name, place } of game.layout.places) {
@@ -417,6 +438,7 @@ export function createHud(
     ctx.translate(-px(p.x), -pz(p.z));
     ctx.drawImage(map, 0, 0);
     drawRoute(ctx, s, flying, p);
+    drawGarages(ctx, s, 8);
     if (game.mode === game.layout.raceVehicle) {
       const g = game.layout.gates[game.nextGate];
       ctx.fillStyle = '#ffe68e';
@@ -514,6 +536,29 @@ export function createHud(
         octx.stroke();
       }
       octx.shadowBlur = 0;
+    }
+    // An armed car: a ring 40 m down its line of fire.
+    const car = game.current;
+    if (car?.loadout?.weapon && game.mode === car.id && !game.paused) {
+      const b = car.physics.body;
+      const f = b.forward;
+      const x = b.position.x + f.x * 40,
+        z = b.position.z + f.z * 40;
+      const a = project(x, world.ground(x, z, b.position.y + 30).y + 1, z);
+      if (a && a.z > 0) {
+        octx.lineWidth = 2;
+        octx.strokeStyle = 'rgba(255,255,255,0.85)';
+        octx.shadowColor = 'rgba(0,0,0,0.5)';
+        octx.shadowBlur = 3;
+        octx.beginPath();
+        octx.arc(a.x, a.y, 11, 0, Math.PI * 2);
+        octx.moveTo(a.x - 17, a.y);
+        octx.lineTo(a.x - 6, a.y);
+        octx.moveTo(a.x + 6, a.y);
+        octx.lineTo(a.x + 17, a.y);
+        octx.stroke();
+        octx.shadowBlur = 0;
+      }
     }
     if (!plane || plane.crashed || game.paused) return;
     const b = plane.body;

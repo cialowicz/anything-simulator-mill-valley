@@ -206,16 +206,33 @@ export class SoundSystem {
   }
 
   /** A gunshot: a sharp crack of noise with a low thump, by weapon. */
-  gunshot(weapon: 'pistol' | 'shotgun' | 'rifle') {
+  gunshot(weapon: 'pistol' | 'shotgun' | 'rifle' | 'guns' | 'rockets') {
     if (!this.ctx) return;
+    if (weapon === 'rockets') {
+      // A rocket leaving its tube: a rising hiss and a soft thump.
+      this.burst(0.45, 1500, 0.5, 'bandpass');
+      this.tone(80, 0.35, 0.15);
+      return;
+    }
     const shape = {
       pistol: { level: 0.55, crack: 2400, tail: 0.18, thump: 110 },
       shotgun: { level: 0.85, crack: 1100, tail: 0.45, thump: 70 },
       rifle: { level: 0.8, crack: 3200, tail: 0.7, thump: 90 },
+      guns: { level: 0.4, crack: 2000, tail: 0.1, thump: 120 },
     }[weapon];
     this.burst(shape.level, shape.crack, shape.tail, 'bandpass');
     this.burst(shape.level * 0.9, 400, shape.tail * 0.6);
     this.tone(shape.thump, shape.level * 0.6, 0.12);
+  }
+
+  /** A rocket bursting, quieter the farther away it is. */
+  boom(distance: number) {
+    if (!this.ctx) return;
+    const level = attenuate(distance);
+    if (level <= 0) return;
+    this.burst(0.9 * level, 300, 0.9);
+    this.burst(0.5 * level, 1200, 0.3, 'bandpass');
+    this.tone(55, 0.6 * level, 0.35);
   }
 
   /** The bat: a whoosh, and a thwack if it connects. */
