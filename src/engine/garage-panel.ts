@@ -10,6 +10,8 @@ export interface GarageChange {
 }
 
 const paintNames = ['Red', 'Blue', 'Yellow', 'Green', 'Black', 'White', 'Orange', 'Purple'];
+/** Gold paint, unlocked by discovering ten places. */
+const gold = 0xd4af37;
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
 export class GaragePanel {
@@ -63,7 +65,7 @@ export class GaragePanel {
       { label: 'None', value: '' },
       { label: 'Armor plates', value: 'armor' },
     ]);
-    group('paint', 'Paint', paints.map((p, i) => ({ label: paintNames[i], value: String(p), swatch: p })));
+    group('paint', 'Paint', [...paints.map((p, i) => ({ label: paintNames[i], value: String(p), swatch: p })), { label: 'Gold', value: String(gold), swatch: gold }]);
     document.getElementById('garage-done')!.addEventListener('click', () => this.close());
     document.addEventListener('keydown', (e) => {
       if (this.open && e.code === 'Escape') this.close();
@@ -86,7 +88,9 @@ export class GaragePanel {
   }
 
   /** Opens the panel for a car with this loadout. Bikes only get paint. */
-  show(title: string, loadout: Loadout | undefined, paint: number | undefined, bike: boolean) {
+  show(title: string, loadout: Loadout | undefined, paint: number | undefined, bike: boolean, unlocked: number[] = []) {
+    const goldInput = this.panel.querySelector<HTMLInputElement>(`input[name="garage-paint"][value="${gold}"]`);
+    if (goldInput) (goldInput.parentElement as HTMLElement).hidden = !unlocked.includes(gold);
     this.title.textContent = title;
     this.note.textContent = bike ? 'Repaired. Bikes can only be repainted.' : `Repaired${loadout?.weapon ? ' and reloaded' : ''}. Everything here is free.`;
     for (const row of ['weapon', 'front', 'armor'])

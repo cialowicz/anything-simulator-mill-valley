@@ -1,0 +1,181 @@
+// Where the story happens in the real Mill Valley: the people at their places, the sightings
+// just outside downtown, a slime creek, the school and its attackers' starting points, the
+// nest at the top of the Old Railroad Grade, and the discoveries, acorns and first-aid kits.
+import { Kind, type MillValley } from '../world/map';
+import type { Layout } from './fleet';
+import type { Garage } from './garage';
+import type { SafeArea } from './monsters';
+import { characterIds, type CharacterId, type Place, type StoryMap } from './story';
+
+/** Downtown, the airfield and Tam Valley Elementary: where monsters never go. */
+export function townSafeAreas(world: MillValley): SafeArea[] {
+  const apron = world.airfield.apron;
+  return [
+    { x: 0, z: 0, radius: 700 },
+    { x: apron.reduce((t, p) => t + p.x, 0) / apron.length, z: apron.reduce((t, p) => t + p.z, 0) / apron.length, radius: 600 },
+    { x: world.places.school.x, z: world.places.school.z, radius: 300 },
+  ];
+}
+
+/**
+ * The nearest open spot to `near`, between `min` and `max` meters away: dry, level enough,
+ * off the road (unless allowed), out of buildings, and clear of `taken`.
+ */
+function clearSpot(
+  world: MillValley,
+  near: Place,
+  taken: { x: number; z: number; r: number }[],
+  options: { min?: number; max?: number; road?: boolean } = {},
+): Place | null {
+  const { min = 2, max = 40, road = false } = options;
+  for (let r = min; r <= max; r += 1)
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      const x = near.x + Math.cos(a) * r,
+        z = near.z + Math.sin(a) * r;
+      const y = world.ground(x, z, 1e4).y;
+      if (y < world.waterLevel + 0.5) continue;
+      if (!road && world.roadAt(x, z)) continue;
+      if (world.solid(x, z, 0.8, y + 0.2, y + 1.8)) continue;
+      if (Math.abs(world.terrain.heightAt(x + 1, z) - world.terrain.heightAt(x - 1, z)) > 0.8) continue;
+      if (taken.some((t) => Math.hypot(t.x - x, t.z - z) < t.r)) continue;
+      return { x, z };
+    }
+  return null;
+}
+
+/** Picks `count` points spread as far apart as possible, starting from the first. */
+function spread<T extends Place>(candidates: T[], count: number) {
+  if (!candidates.length) return [];
+  const out = [candidates[0]];
+  while (out.length < count) {
+    let best: T | null = null,
+      bestD = -1;
+    for (const c of candidates) {
+      const d = Math.min(...out.map((o) => Math.hypot(o.x - c.x, o.z - c.z)));
+      if (d > bestD) (bestD = d), (best = c);
+    }
+    if (!best || bestD <= 0) break;
+    out.push(best);
+  }
+  return out;
+}
+
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+const discoveryKinds = new Set(['park', 'playground', 'viewpoint', 'attraction', 'museum', 'library', 'townhall']);
+const aidKinds = new Set(['fire_station', 'school', 'library', 'townhall']);
+
+export function storyMap(world: MillValley, layout: Layout, garages: Garage[], safe: SafeArea[]): StoryMap {
+  const p = world.places;
+  const start = layout.start;
+  const arrival = (name: string) => layout.places.find((pl) => pl.name === name)?.place ?? start;
+  const taken: { x: number; z: number; r: number }[] = [
+    ...layout.vehicles.map((v) => ({ x: v.x, z: v.z, r: 4 })),
+    // People stand back from where you arrive, so E there still means "get in".
+    ...layout.places.map((pl) => ({ x: pl.place.x, z: pl.place.z, r: 5 })),
+  ];
+  const dist = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.z - b.z);
+  const library = world.pois.filter((poi) => poi.kind === 'library').sort((a, b) => dist(a, start) - dist(b, start))[0] ?? start;
+  const garage = [...garages].sort((a, b) => dist(a, start) - dist(b, start))[0];
+  const homes: Record<CharacterId, Place> = {
+    mayor: start,
+    scientist: library,
+    mechanic: garage ? garage.sign : start,
+    coach: p.school,
+    ranger: arrival('Old Railroad Grade'),
+    pilot: arrival('Richardson Bay Airfield'),
+  };
+  const characters = {} as StoryMap['characters'];
+  for (const id of characterIds) {
+    const home = homes[id];
+    const spot = clearSpot(world, home, taken, { min: 2.5, max: 40 }) ?? home;
+    taken.push({ x: spot.x, z: spot.z, r: 2.5 });
+    // Facing back toward their place, where you'll come from.
+    characters[id] = { ...spot, yaw: Math.atan2(spot.x - home.x, spot.z - home.z) };
+  }
+
+  const outside = (q: Place, margin: number) => safe.every((s) => dist(q, s) > s.radius + margin);
+  const downtown = safe[0];
+
+  // Sightings: on streets just outside downtown's safe area, spread apart.
+  const roadside: Place[] = [];
+  for (const e of world.edges) {
+    if (e.kind > Kind.Residential || e.deck) continue;
+    for (let i = 0; i < e.points.length; i += 2) {
+      const q = e.points[i];
+      const d = dist(q, start);
+      if (d < downtown.radius + 60 || d > 1200 || !outside(q, 20)) continue;
+      if (world.ground(q.x, q.z, 1e4).y < world.waterLevel + 0.5) continue;
+      roadside.push({ x: q.x, z: q.z });
+    }
+  }
+  roadside.sort((a, b) => Math.abs(dist(a, start) - 850) - Math.abs(dist(b, start) - 850) || a.x - b.x);
+  const names = ['Claw marks', 'A slime trail', 'A smashed fence'];
+  const sightings = spread(roadside, 3).map((q, i) => ({ ...q, name: names[i] }));
+
+  // The slime creek: the creek point outside every safe area nearest the library.
+  let creek: Place | null = null;
+  for (const s of world.streams)
+    for (const q of s)
+      if (outside(q, 30) && world.ground(q.x, q.z, 1e4).y > world.waterLevel + 0.5 && (!creek || dist(q, library) < dist(creek, library))) creek = q;
+  const slimeCreek = clearSpot(world, creek ?? start, [], { min: 0, max: 40, road: true }) ?? creek ?? start;
+
+  const schoolArea = safe.reduce((a, b) => (dist(b, p.school) < dist(a, p.school) ? b : a));
+  const school = { x: p.school.x, z: p.school.z, radius: schoolArea.radius };
+  const ring: Place[] = [];
+  for (let k = 0; k < 36; k++) {
+    const a = (k / 36) * Math.PI * 2;
+    const q = { x: school.x + Math.cos(a) * 150, z: school.z + Math.sin(a) * 150 };
+    const spot = clearSpot(world, q, [], { min: 0, max: 20, road: true });
+    if (spot) ring.push(spot);
+  }
+  const waveStarts = spread(ring, 3);
+
+  // The nest: at the top of the Old Railroad Grade's time trial, just off the road.
+  const top = world.raceAt(world.raceLength);
+  const nest = clearSpot(world, top, [], { min: 6, max: 60 }) ?? top;
+
+  const discoveries: StoryMap['discoveries'] = [];
+  const add = (name: string, q: Place) => {
+    const id = slug(name);
+    if (!id || discoveries.some((d) => d.id === id)) return;
+    discoveries.push({ id, name, x: q.x, z: q.z });
+  };
+  // Nothing where you arrive by fast travel: its message would hide the prompt to hop in.
+  const arrivals = layout.places.map((pl) => pl.place);
+  for (const poi of world.pois)
+    if (discoveryKinds.has(poi.kind) && poi.name && arrivals.every((a) => dist(poi, a) > 60)) add(poi.name, poi);
+
+  // Golden acorns: 12 in parks, 8 along the fire roads.
+  const acorns: Place[] = [];
+  const parks = world.pois.filter((poi) => poi.kind === 'park' && poi.name).sort((a, b) => a.name.localeCompare(b.name));
+  for (const park of parks) {
+    if (acorns.length >= 12) break;
+    const spot = clearSpot(world, park, acorns.map((a) => ({ ...a, r: 20 })), { min: 3, max: 25 });
+    if (spot) acorns.push(spot);
+  }
+  const trails: Place[] = [];
+  for (const e of world.edges) {
+    if (e.kind !== Kind.Track || e.deck) continue;
+    for (let i = 1; i < e.points.length - 1; i += 3) {
+      const q = e.points[i];
+      if (world.ground(q.x, q.z, 1e4).y > world.waterLevel + 0.5 && !world.solid(q.x, q.z, 0.8, -1e4, 1e4)) trails.push(q);
+    }
+  }
+  trails.sort((a, b) => dist(a, top) - dist(b, top));
+  acorns.push(...spread(trails, 8));
+
+  const aid: Place[] = [];
+  for (const poi of world.pois) {
+    if (!aidKinds.has(poi.kind)) continue;
+    const spot = clearSpot(world, poi, [...taken, ...aid.map((a) => ({ ...a, r: 10 }))], { min: 3, max: 30 });
+    if (spot) aid.push(spot);
+  }
+
+  return { characters, sightings, slimeCreek, school, waveStarts, nest, discoveries, acorns, aid };
+}

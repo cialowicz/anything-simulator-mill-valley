@@ -95,7 +95,13 @@ export function createHud(
   let arrivedAt = -Infinity;
   let onArrive: () => void = () => {};
   let flightTarget: { x: number; z: number; label: string } | null = null;
-  const self = { threats: (): { x: number; z: number }[] => [] };
+  const self = {
+    threats: (): { x: number; z: number }[] => [],
+    /** The story's objective, when there is one. */
+    objective: (): { text: string; target: { x: number; z: number; label: string } | null } | null => null,
+    /** People in the story, and whether they have news. */
+    people: (): { x: number; z: number; news: boolean }[] => [],
+  };
   const set = (id: string, text: string) => {
     if (labels[id].textContent !== text) labels[id].textContent = text;
   };
@@ -141,6 +147,20 @@ export function createHud(
       }
       const g = game.layout.gates[game.nextGate];
       target = { x: g.x, z: g.z, label: game.nextGate ? 'Gate' : 'Start' };
+    } else if (self.objective()) {
+      const o = self.objective()!;
+      objective = o.text;
+      target = o.target;
+      if (!target) {
+        // Free roam after the story: point at the nearest vehicle when on foot.
+        let best = Infinity;
+        if (!c)
+          for (const e of game.vehicles) {
+            const b = e.physics.body.position;
+            const d = Math.hypot(b.x - p.x, b.z - p.z);
+            if (d < best) (best = d), (target = { x: b.x, z: b.z, label: e.spec.name.split(' · ')[0] });
+          }
+      }
     } else if (c) {
       objective = 'Drive anywhere in Mill Valley';
       const t = world.places.trailhead;
@@ -391,6 +411,8 @@ export function createHud(
     g.drawImage(map, 0, 0);
     drawRoute(g, scale, flying, p);
     drawGarages(g, scale, 9);
+    const goal = self.objective()?.target;
+    if (goal) star(g, px(goal.x), pz(goal.z), 9 / scale);
     g.font = `bold ${12 / scale}px system-ui`;
     g.textAlign = 'center';
     for (const { name, place } of game.layout.places) {
@@ -425,6 +447,22 @@ export function createHud(
     g.fillText('MAP · Tab to close', 18, 26);
   }
 
+  function star(g: CanvasRenderingContext2D, x: number, z: number, r: number) {
+    g.fillStyle = '#ffd23a';
+    g.strokeStyle = '#1b2b20';
+    g.lineWidth = r * 0.25;
+    g.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2 - Math.PI / 2;
+      const rr = k % 2 ? r * 0.45 : r;
+      if (k) g.lineTo(x + Math.cos(a) * rr, z + Math.sin(a) * rr);
+      else g.moveTo(x + Math.cos(a) * rr, z + Math.sin(a) * rr);
+    }
+    g.closePath();
+    g.fill();
+    g.stroke();
+  }
+
   function drawMinimap(p: { x: number; z: number; yaw: number }, flying: boolean, driving: boolean, threats: { x: number; z: number }[] = []) {
     const W = minimap.width,
       H = minimap.height;
@@ -446,6 +484,15 @@ export function createHud(
       ctx.arc(px(g.x), pz(g.z), 5 / s, 0, Math.PI * 2);
       ctx.fill();
     }
+    // People in the story (gold when they have news), and a star on the objective.
+    for (const person of self.people()) {
+      ctx.fillStyle = person.news ? '#ffd23a' : '#f4f1ea';
+      ctx.beginPath();
+      ctx.arc(px(person.x), pz(person.z), (person.news ? 3.6 : 2.4) / s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const goal = self.objective()?.target;
+    if (goal) star(ctx, px(goal.x), pz(goal.z), 6 / s);
     ctx.fillStyle = '#ff4a3d';
     for (const t of threats) {
       ctx.beginPath();
@@ -597,6 +644,12 @@ export function createHud(
     reticle,
     nav,
     /** Set to report where monsters are, for the minimap and the warning. */
+    set objective(fn: typeof self.objective) {
+      self.objective = fn;
+    },
+    set people(fn: typeof self.people) {
+      self.people = fn;
+    },
     set threats(fn: () => { x: number; z: number }[]) {
       self.threats = fn;
     },

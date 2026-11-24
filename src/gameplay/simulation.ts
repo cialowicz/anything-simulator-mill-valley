@@ -198,6 +198,10 @@ export class Simulation {
   breath = breathRules.max;
   /** Fish, sharks, rays, seals and crabs in the bay. */
   sealife?: { step(dt: number, sim: Simulation): void };
+  /** The story: missions, people to talk to, pickups and discoveries. */
+  story?: { step(dt: number, sim: Simulation): void; talkable(sim: Simulation): { id: string; distance: number } | undefined };
+  /** Pressing E beside someone in the story. */
+  onTalk?: (id: string) => void;
   /** Garages, and what happens when you stop at one. */
   garages: Garage[] = [];
   onGarage?: (garage: Garage, e: VehicleEntry) => void;
@@ -425,7 +429,8 @@ export class Simulation {
     else this.lookYaw -= dx * lookSpeed;
     this.lookPitch = clamp(this.lookPitch - dy * lookSpeed, -1.05, 1.05);
   }
-  private message(text: string, seconds = 2.5) {
+  /** Shows a line of news at the top of the screen. */
+  message(text: string, seconds = 2.5) {
     this.notice = text;
     this.noticeTime = seconds;
   }
@@ -434,6 +439,10 @@ export class Simulation {
     if (this.paused) return;
     if (this.mode === 'foot') {
       if (this.helpless) return;
+      // Talk to someone, unless a vehicle's door is closer.
+      const who = this.story?.talkable(this);
+      const vehicle = who && this.nearby();
+      if (who && !(vehicle && this.distanceTo(vehicle) < who.distance)) return this.onTalk?.(who.id);
       const spot = this.nearbySpot();
       if (spot) return this.onVisit?.(spot);
       const target = this.nearby();
@@ -1092,6 +1101,7 @@ export class Simulation {
     this.wildlife?.step(dt, this);
     this.monsters?.step(dt, this);
     this.sealife?.step(dt, this);
+    this.story?.step(dt, this);
   }
 
   private control(e: VehicleEntry, dt: number, keys: ReadonlySet<string>) {
