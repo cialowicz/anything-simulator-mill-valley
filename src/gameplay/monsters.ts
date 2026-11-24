@@ -51,6 +51,8 @@ export const monsterRules = {
   smash: 20,
   /** Damage per m/s when a vehicle runs one over. */
   runOver: 6,
+  /** Damage per m/s over 6 when a ram plate slams into a brute. */
+  ram: 8,
   spawn: [90, 350] as [number, number],
   despawn: 700,
 };
@@ -63,6 +65,8 @@ export interface SafeArea {
 
 export interface Monster {
   id: number;
+  /** When a ram plate last hit it. */
+  rammed?: number;
   kind: MonsterKind;
   group: MonsterGroup;
   x: number;
@@ -289,9 +293,19 @@ export class Monsters {
       for (const c of p.footprint())
         for (const m of this.monsters) {
           const r = monsterRules.kinds[m.kind];
-          if (r.immovable || m.state === 'defeated' || m.state === 'down') continue;
+          if (m.state === 'defeated') continue;
+          const ram = e.loadout?.ram ?? false;
+          if (r.immovable) {
+            // A ram plate hurts a brute it slams into fast.
+            if (ram && speed > 6 && Math.hypot(m.x - c.x, m.z - c.z) < c.radius + r.radius + 0.4 && sim.time - (m.rammed ?? -Infinity) > 1) {
+              m.rammed = sim.time;
+              this.hit(m, monsterRules.ram * (speed - 6), { x: v.x, z: v.z }, true);
+            }
+            continue;
+          }
+          if (m.state === 'down') continue;
           if (Math.hypot(m.x - c.x, m.z - c.z) < c.radius + r.radius) {
-            this.hit(m, speed * monsterRules.runOver, { x: v.x, z: v.z }, true);
+            this.hit(m, speed * monsterRules.runOver * (ram ? 2 : 1), { x: v.x, z: v.z }, true);
             // hit() may have just defeated it.
             if ((m.state as MonsterState) !== 'defeated') this.knock(m, { x: v.x, z: v.z });
           }

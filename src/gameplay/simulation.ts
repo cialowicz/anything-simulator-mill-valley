@@ -13,6 +13,18 @@ import { specs, type CarStyle, type ModelId, type VehicleSpec } from './vehicles
 import type { Spot } from './shops';
 import { Armory, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
 import { conditionLoss, damageRules, enginePower, stage, type Dent } from './damage';
+import {
+  MountTrigger,
+  autoAim,
+  crashShare,
+  emptyLoadout,
+  garageRules,
+  mountStats,
+  muzzleAt,
+  type Garage,
+  type Loadout,
+  type MountId,
+} from './garage';
 
 export const radians = degrees;
 export { clamp };
@@ -87,6 +99,15 @@ export interface VehicleEntry {
   condition: number;
   /** Dents in the model frame, oldest first; cleared by a reset. */
   dents: Dent[];
+  /** Weapons, ram plate and armor fitted at a garage. */
+  loadout?: Loadout;
+}
+
+/** A rocket in flight. */
+export interface Rocket {
+  position: V3;
+  velocity: V3;
+  travelled: number;
 }
 
 /** What the simulation needs from a car about to be taken. */
@@ -115,7 +136,7 @@ export interface Target {
 
 /** One shot, for tracers, flashes and sounds. */
 export interface Shot {
-  weapon: WeaponId;
+  weapon: WeaponId | MountId;
   from: V3;
   to: V3;
   hit: Target['kind'] | 'world' | null;
@@ -177,6 +198,19 @@ export class Simulation {
   breath = breathRules.max;
   /** Fish, sharks, rays, seals and crabs in the bay. */
   sealife?: { step(dt: number, sim: Simulation): void };
+  /** Garages, and what happens when you stop at one. */
+  garages: Garage[] = [];
+  onGarage?: (garage: Garage, e: VehicleEntry) => void;
+  private garageWait = 0;
+  private garageLatch: Garage | null = null;
+  /** The trigger for the current car's mounted weapon. */
+  readonly mount = new MountTrigger();
+  /** Rockets in flight, and bursts since the renderer last collected them. */
+  readonly rockets: Rocket[] = [];
+  readonly blasts: { at: V3; time: number }[] = [];
+  /** The mounted weapon clicked empty since the renderer last looked. */
+  dryFire = false;
+  private aimSeed = 99;
   /** The weapons you carry on foot. */
   readonly armory = new Armory(7);
   /** Shots and swings since the renderer last collected them. */
@@ -703,7 +737,7 @@ export class Simulation {
   damageVehicle(e: VehicleEntry, percent: number) {
     if (!(e.physics instanceof Car)) return;
     const before = e.condition;
-    e.condition = Math.max(0, e.condition - percent);
+    e.condition = Math.max(0, e.condition - percent * crashShare(e.loadout, false));
     e.physics.power = enginePower(e.condition);
     if (e === this.current && before > 0 && e.condition <= 0) this.message('Engine wrecked · R to tow', 4);
   }
@@ -712,7 +746,7 @@ export class Simulation {
   private shootVehicle(e: VehicleEntry, damage: number, point: V3, push: { x: number; z: number }) {
     const p = e.physics;
     if (!(p instanceof Car)) return;
-    e.condition = Math.max(0, e.condition - damage * 0.3);
+    e.condition = Math.max(0, e.condition - damage * 0.3 * crashShare(e.loadout, false));
     const b = p.body;
     const base = b.position.add(b.up.scale(-p.cgHeight));
     const local = b.orientation.unrotate(point.sub(base));
@@ -721,12 +755,176 @@ export class Simulation {
   }
 
   // ---------------------------------------------------------------------------------------
+  // Garages and car weapons
+
+  /**
+   * Fits weapons, a ram plate, armor or paint to a vehicle. Bikes only take paint. Returns
+   * false if the change isn't allowed. A new weapon comes fully loaded.
+   */
+  fit(e: VehicleEntry, change: Partial<Omit<Loadout, 'ammo'>> & { paint?: number }): boolean {
+    const spec = e.spec;
+    if (spec.kind !== 'car') return false;
+    if (spec.bike && (change.weapon || change.ram || change.armor)) return false;
+    const lo = (e.loadout ??= emptyLoadout());
+    if (change.weapon !== undefined && change.weapon !== lo.weapon) {
+      lo.weapon = change.weapon;
+      lo.ammo = change.weapon ? mountStats[change.weapon].ammo : 0;
+    }
+    if (change.ram !== undefined) lo.ram = change.ram;
+    if (change.armor !== undefined) lo.armor = change.armor;
+    if (change.paint !== undefined) e.paint = change.paint;
+    return true;
+  }
+
+  /** A garage visit: full repair, dents out, ammo filled. */
+  private visitGarage(e: VehicleEntry, g: Garage) {
+    e.condition = 100;
+    e.dents.length = 0;
+    if (e.physics instanceof Car) e.physics.power = enginePower(100);
+    const lo = e.loadout;
+    if (lo?.weapon) lo.ammo = mountStats[lo.weapon].ammo;
+    this.message(`Repaired${lo?.weapon ? ' and reloaded' : ''} at ${g.name || 'the garage'}`, 3);
+  }
+
+  /** Stopping on a garage pad for a second opens it, once per visit. */
+  private checkGarage(c: VehicleEntry, dt: number) {
+    const p = c.physics;
+    const at = p.body.position;
+    const latch = this.garageLatch;
+    if (latch && Math.hypot(at.x - latch.x, at.z - latch.z) > garageRules.leave) this.garageLatch = null;
+    const g = p instanceof Car ? this.garages.find((g) => Math.hypot(g.x - at.x, g.z - at.z) <= garageRules.reach) : undefined;
+    if (!g || g === this.garageLatch || Math.abs(p.speed) > garageRules.still) {
+      this.garageWait = 0;
+      return;
+    }
+    this.garageWait += dt;
+    if (this.garageWait < garageRules.wait) return;
+    this.garageWait = 0;
+    this.garageLatch = g;
+    this.visitGarage(c, g);
+    this.onGarage?.(g, c);
+  }
+
+  private random() {
+    this.aimSeed = (Math.imul(this.aimSeed, 1664525) + 1013904223) >>> 0;
+    return this.aimSeed / 4294967296;
+  }
+
+  /** Where a car's weapon fires from: the roof mount, alternating barrels for the guns. */
+  private mountPoint(c: VehicleEntry, weapon: MountId, side: number) {
+    const spec = c.spec;
+    if (spec.kind !== 'car') return c.physics.body.position;
+    const m = muzzleAt(spec, weapon, side);
+    return c.physics.toWorld(new V3(m.x, m.y, m.z));
+  }
+
+  /** The car's line of fire, turned toward a target close to it. */
+  private mountAim(c: VehicleEntry, from: V3, range: number) {
+    const b = c.physics.body;
+    const f = b.forward;
+    let best: { angle: number; dir: V3 } | null = null;
+    for (const t of this.targetsNear(from.x, from.z, range)) {
+      const to = new V3(t.x, (t.y0 + t.y1) / 2, t.z).sub(from);
+      const d = to.length();
+      if (d < 1 || d > range) continue;
+      const dir = to.scale(1 / d);
+      // Heading only: a target below the roof line still counts as straight ahead.
+      const flat = Math.hypot(dir.x, dir.z) || 1;
+      const angle = Math.acos(clamp((dir.x * f.x + dir.z * f.z) / (flat * (Math.hypot(f.x, f.z) || 1)), -1, 1));
+      if (angle <= autoAim && (!best || angle < best.angle)) best = { angle, dir };
+    }
+    if (best) return best.dir;
+    // Otherwise straight ahead, dipping to chest height 40 m out.
+    const ground = this.world.ground(from.x + f.x * 40, from.z + f.z * 40, from.y + 20).y;
+    return f.add(new V3(0, (ground + 1 - from.y) / 40 - f.y, 0)).normalize();
+  }
+
+  /** A small random turn of `dir` within a cone of full angle `spread`. */
+  private jitter(dir: V3, spread: number) {
+    if (!spread) return dir;
+    const side = Math.abs(dir.y) < 0.9 ? new V3(0, 1, 0).cross(dir).normalize() : new V3(1, 0, 0);
+    const up = dir.cross(side).normalize();
+    const off = Math.tan((spread / 2) * Math.sqrt(this.random())),
+      turn = this.random() * Math.PI * 2;
+    return dir.add(side.scale(Math.cos(turn) * off)).add(up.scale(Math.sin(turn) * off)).normalize();
+  }
+
+  /** Fires the car's mounted weapon while the left mouse button is held. */
+  private useMount(c: VehicleEntry, dt: number, keys: ReadonlySet<string>) {
+    const lo = c.loadout;
+    if (!lo?.weapon || !(c.physics instanceof Car)) return;
+    const { shots, empty } = this.mount.update(dt, keys.has('Mouse0'), lo);
+    if (empty) this.dryFire = true;
+    if (!shots) return;
+    const stats = mountStats[lo.weapon];
+    for (let k = 0; k < shots; k++) {
+      if (lo.weapon === 'guns') {
+        this.mount.barrel = -this.mount.barrel;
+        const from = this.mountPoint(c, 'guns', this.mount.barrel);
+        const d = this.jitter(this.mountAim(c, from, stats.range), stats.spread);
+        const hit = this.raycast(from, d, stats.range);
+        const to = hit ? hit.point : from.addScaled(d, stats.range);
+        // Monster weaknesses treat machine-gun bullets like the pistol's.
+        if (hit?.target) hit.target.hit(stats.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false, 'pistol');
+        this.shots.push({ weapon: 'guns', from, to, hit: hit ? (hit.target?.kind ?? 'world') : null });
+      } else {
+        const from = this.mountPoint(c, 'rockets', 0);
+        const d = this.mountAim(c, from, stats.range);
+        this.rockets.push({ position: from, velocity: d.scale(stats.speed!), travelled: 0 });
+        this.shots.push({ weapon: 'rockets', from, to: from.addScaled(d, 1.5), hit: null });
+      }
+    }
+    const at = c.physics.body.position;
+    this.npcs?.alarm?.(at.x, at.z, 40);
+  }
+
+  /** Rockets fly straight and burst on the first thing they reach, or at the end of their range. */
+  private flyRockets(dt: number) {
+    const stats = mountStats.rockets;
+    for (const r of [...this.rockets]) {
+      const speed = r.velocity.length();
+      const step = speed * dt;
+      const dir = r.velocity.scale(1 / speed);
+      const hit = this.raycast(r.position, dir, step);
+      if (hit || r.travelled + step >= stats.range) {
+        this.burst(hit ? hit.point : r.position.addScaled(dir, step));
+        this.rockets.splice(this.rockets.indexOf(r), 1);
+        continue;
+      }
+      r.position = r.position.addScaled(dir, step);
+      r.travelled += step;
+    }
+  }
+
+  /** A rocket's burst: damage falling off to nothing at the blast radius, shoving things away. */
+  private burst(point: V3) {
+    const { damage, radius } = mountStats.rockets;
+    const R = radius!;
+    for (const t of this.targetsNear(point.x, point.z, R + 3)) {
+      const dx = t.x - point.x,
+        dz = t.z - point.z;
+      const across = Math.hypot(dx, dz);
+      const outside = Math.max(0, across - t.radius);
+      const above = point.y < t.y0 ? t.y0 - point.y : point.y > t.y1 ? point.y - t.y1 : 0;
+      const d = Math.hypot(outside, above);
+      if (d >= R) continue;
+      const l = across || 1;
+      // Monster weaknesses treat a rocket like a shotgun blast.
+      t.hit(damage * (1 - d / R), { x: (dx / l) * 6, z: (dz / l) * 6 }, point, false, 'shotgun');
+    }
+    this.blasts.push({ at: point, time: this.time });
+    this.npcs?.alarm?.(point.x, point.z, 60);
+  }
+
+  // ---------------------------------------------------------------------------------------
   // Car damage
 
   private damage(e: VehicleEntry, hit: { speed: number; point: V3; normal: V3 }) {
     const p = e.physics as Car;
     const before = stage(e.condition);
-    e.condition = Math.max(0, e.condition - conditionLoss(hit.speed));
+    // A ram plate takes front hits (the contact pushes the car backward); armor halves all.
+    const front = hit.normal.dot(p.body.forward) < -0.5;
+    e.condition = Math.max(0, e.condition - conditionLoss(hit.speed) * crashShare(e.loadout, front));
     p.power = enginePower(e.condition);
     // Into the model frame: the origin is on the ground below the center of gravity.
     const b = p.body;
@@ -879,6 +1077,8 @@ export class Simulation {
     }
     for (const [e, hit] of hits) this.damage(e, hit);
     if (c && this.mode === c.id) {
+      this.checkGarage(c, dt);
+      this.useMount(c, dt, keys);
       this.keepInBounds(c);
       this.updateFlight(c);
       if (c.physics instanceof Car && this.frameImpact > 8) this.hurt(5 * (this.frameImpact - 8));
@@ -887,6 +1087,7 @@ export class Simulation {
     this.breathe(dt);
     if (this.mode === 'foot' && !this.helpless) this.useWeapon(dt, keys);
     else if (this.armory.current) this.armory.select(null);
+    this.flyRockets(dt);
     this.npcs?.step(dt, this);
     this.wildlife?.step(dt, this);
     this.monsters?.step(dt, this);

@@ -6,7 +6,7 @@ import { Plane } from '../physics/plane';
 import { leanAngle, postureOf, specs, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
 import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
-import { carModel, heroLook, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
+import { carModel, carParts, heroLook, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
 import { dent, engineAt, stage } from '../gameplay/damage';
 import { MeshData } from '../world/lowpoly';
 import type { WeaponId } from '../gameplay/weapons';
@@ -81,6 +81,11 @@ class VehicleRig {
 
 export class PlayerVehicleActor {
   private rig: VehicleRig;
+  /** The paint it was built with; a new coat rebuilds the actor. */
+  readonly paint: number | undefined;
+  private parts: Entity | null = null;
+  private fitted = '';
+  private device: AppBase['graphicsDevice'];
   private prop = 0;
   private beam?: Entity;
   private original?: Float32Array;
@@ -93,6 +98,8 @@ export class PlayerVehicleActor {
     readonly entry: VehicleEntry,
   ) {
     const spec = entry.spec;
+    this.device = app.graphicsDevice;
+    this.paint = entry.paint;
     const key = entry.paint === undefined ? entry.model : `${entry.model}-${entry.paint.toString(16)}`;
     const model = vehicleModelFor(key, () => (spec.kind === 'car' ? carModel(spec, entry.paint) : planeModel(spec)));
     // Cars get their own body mesh so their dents are theirs alone.
@@ -103,6 +110,22 @@ export class PlayerVehicleActor {
       this.positions = this.original.slice();
     }
     this.smoke = new Smoke(app);
+  }
+
+  /** Bolts on (or takes off) garage parts when the loadout changes. */
+  private updateParts() {
+    const lo = this.entry.loadout;
+    const spec = this.entry.spec;
+    const fitted = lo && spec.kind === 'car' ? `${lo.weapon}|${lo.ram}|${lo.armor}` : '';
+    if (fitted === this.fitted) return;
+    this.fitted = fitted;
+    this.parts?.destroy();
+    this.parts = null;
+    if (!lo || spec.kind !== 'car') return;
+    const mesh = carParts(spec, lo);
+    if (!mesh.triangleCount) return;
+    this.parts = meshEntity(this.device, 'Garage parts', toMesh(this.device, mesh));
+    this.rig.root.addChild(this.parts);
   }
 
   /** Presses in any new dents, or smooths them all out after a repair. */
@@ -187,6 +210,7 @@ export class PlayerVehicleActor {
       this.rig.propeller.setLocalEulerAngles(0, 0, (this.prop * 180) / Math.PI);
     }
     this.updateDents();
+    this.updateParts();
     // Steam, then smoke, from the engine.
     const s = this.entry.spec.kind === 'car' ? stage(this.entry.condition) : 'fine';
     const [ex, ey, ez] = engineAt(this.entry.spec);

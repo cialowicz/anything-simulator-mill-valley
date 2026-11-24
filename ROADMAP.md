@@ -22,6 +22,7 @@
 - [Your character](specs/16-character.md) — A character creator for name, body, hair, facial hair, glasses and clothes, saved in the browser, plus the real barbers and clothes shops around town for a restyle.
 - [Bicycles and motorcycles](specs/17-bikes.md) — A BMX, road bike, mountain bike, scooter, dirt bike, sport bike and cruiser to ride, with leaning, a seated rider, traction control, and townspeople riding in traffic and on trails.
 - [Weapons](specs/18-weapons.md) — A bat, pistol, shotgun and rifle on foot, with magazines, reloads, a shoulder camera and rifle scope. Anything can be hit as a cartoon knockout: people fall and get up, crowds scatter, cars stall and smoke, and coyotes and mountain lions fade away.
+- [Garages and car weapons](specs/21-garage.md) — Mill Valley's real repair shops, tire shops and car dealers are garages: stop on the pad to repair and reload, and fit twin machine guns or a rocket pod, a ram plate, armor plates and paint, all free.
 - [Detailed buildings](specs/07-low-poly-look.md) — Close up, houses get gable and hip roofs with eaves (crossing gables on L and T shapes), framed windows with sills and shutters, front doors with steps and porch roofs facing the street, trim and chimneys; shops get storefronts, awnings, sign bands, parapets and rooftop units.
 - [Smoother terrain](specs/03-mill-valley-map.md) — A 5 m terrain grid from finer elevation tiles, lightly blurred, with smoother road profiles, so cars drive the hills without scraping.
 - [Water, weather and diving](specs/20-water.md) — Changing weather with wind, storms and rain; a wave-shaded Richardson Bay with ripples, shore foam and flowing creeks; a deepened bay floor with reefs, kelp, a sunken sailboat and sea life; diving with a breath bar; vehicles that sink and drivers who must get out.
@@ -39,7 +40,7 @@ Building in phases, with a check-in after each:
 3. ~~Weapons: bat, pistol, shotgun and rifle. Anything can be hit, as cartoon knockouts with no gore.~~ Done.
 4. ~~Zombies in slow packs, and other monsters outside the core areas.~~ Done.
 5. ~~Flowing water that reacts to weather and movement, swimming and diving with things to see underwater, and drowning in a sunk vehicle.~~ Done.
-6. Repair shops that add guns, rockets and ram plates to cars.
+6. ~~Repair shops that add guns, rockets and ram plates to cars.~~ Done.
 7. Goals: discoveries, items, missions, scripted NPC conversations, and a plot to protect the town from the monsters.
 
 ## Ideas for next time

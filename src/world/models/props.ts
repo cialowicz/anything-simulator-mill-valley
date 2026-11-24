@@ -7,6 +7,7 @@ export const propKinds = [
   'trafficSignal',
   'barberPole',
   'clothesRack',
+  'garageSign',
   'reef',
   'kelp',
   'wreck',
@@ -166,6 +167,24 @@ function wreck() {
   // Colors are RGBA bytes: fade the RGB, keep it opaque.
   for (let i = 0; i < m.colors.length; i++) if (i % 4 !== 3) m.colors[i] = Math.round(m.colors[i] * 0.55 + 40);
   m.cylinder([2.5, 0.4, 0.8], [7, 0.2, 1.6], 0.07, 0.05, 5, 0x6b5a45);
+  return m;
+}
+
+/** A garage's sign on the curb: a blue board with a white wrench, on a post. */
+function garageSign() {
+  const m = new MeshData();
+  m.cylinder([0, 0, 0], [0, 0.1, 0], 0.18, 0.16, 8, metal);
+  m.cylinder([0, 0.1, 0], [0, 2.6, 0], 0.06, 0.06, 6, metal);
+  m.box(0, 2.55, 0, 1.4, 0.75, 0.08, 0x2b4f86);
+  m.box(0, 2.55, 0, 1.5, 0.85, 0.06, 0xf4f1ea);
+  // The wrench, on both faces: a handle and an open jaw.
+  for (const side of [-1, 1]) {
+    const z = side * 0.05;
+    m.box(-0.05, 2.55, z, 0.75, 0.12, 0.02, 0xf4f1ea);
+    m.box(0.38, 2.63, z, 0.16, 0.08, 0.02, 0xf4f1ea);
+    m.box(0.38, 2.47, z, 0.16, 0.08, 0.02, 0xf4f1ea);
+    m.box(-0.45, 2.55, z, 0.16, 0.22, 0.02, 0xf4f1ea);
+  }
   return m;
 }
 
@@ -538,6 +557,8 @@ export function propModel(kind: PropKind, variant = 0, paint?: Color): MeshData 
       return trafficSignal();
     case 'barberPole':
       return barberPole();
+    case 'garageSign':
+      return garageSign();
     case 'reef':
       return reef(variant);
     case 'kelp':
