@@ -10,6 +10,10 @@ Streets, fire roads, trails, footways, traffic signals, stop signs, building foo
 
 Building heights are estimated from **Microsoft Global ML Building Footprints**, © Microsoft, available under the [Open Data Commons Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/). [Dataset](https://github.com/microsoft/GlobalMLBuildingFootprints)
 
+## Roofs
+
+Roof shapes and heights are measured from **USGS 3D Elevation Program LiDAR**, the ARRA Golden Gate survey (2010), which is in the public domain. It's read from the [USGS LiDAR collection on AWS](https://github.com/hobuinc/usgs-lidar) with [laz-perf](https://github.com/hobuinc/laz-perf) when the map is built. The game ships no LiDAR.
+
 ## Elevation
 
 The heights come from [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), Terrarium encoding, zoom 15. For Mill Valley this data is derived from the USGS 3D Elevation Program (3DEP), which is in the public domain. See the [Terrain Tiles attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).

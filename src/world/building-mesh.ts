@@ -114,7 +114,9 @@ export function addBuilding(mesh: MeshData, b: Building, seed: number, lit?: Mes
       }
     }
   }
-  addRoof(mesh, b, house ? roof : flatRoof, house);
+  // A roof measured by LiDAR wins over the guess by type.
+  const pitched = b.roof ? b.roof !== 'flat' : house;
+  addRoof(mesh, b, pitched ? roof : flatRoof, pitched);
 }
 
 function addRoof(mesh: MeshData, b: Building, color: Color, house: boolean) {
@@ -373,9 +375,18 @@ export function addDetailedBuilding(mesh: MeshData, b: Building, seed: number, o
   const top = b.top,
     bottom = b.base,
     ground = top - b.height;
-  const rects = house ? roofRectangles(ring) : [];
-  const parapet = !house;
-  const wallTop = parapet ? top + 0.9 : top;
+  // A measured roof decides pitched or flat; otherwise houses are pitched, the rest flat.
+  const pitchedRoof = b.roof ? b.roof !== 'flat' : house;
+  let rects = pitchedRoof ? roofRectangles(ring) : [];
+  // A single wing turns its ridge the way the scan saw it.
+  if (rects.length === 1 && b.ridge !== undefined) {
+    const r = rects[0];
+    const off = Math.abs(((Math.atan2(r.uz, r.ux) - b.ridge) % Math.PI) + Math.PI) % Math.PI;
+    if (Math.min(off, Math.PI - off) > Math.PI / 4) rects = [{ ...r, ux: -r.uz, uz: r.ux, length: r.width, width: r.length }];
+  }
+  const parapet = !pitchedRoof;
+  // Flat-roofed houses get a low lip; shops and offices a full parapet.
+  const wallTop = parapet ? top + (house ? 0.3 : 0.9) : top;
   const wallBottom = mix(wall, 0x5c5650, 0.3),
     wallUpper = mix(wall, 0xffffff, 0.1);
   const colorAt = (y: number) => mix(wallBottom, wallUpper, Math.min(1, Math.max(0, (y - bottom) / (top - bottom || 1))));
@@ -531,7 +542,7 @@ export function addDetailedBuilding(mesh: MeshData, b: Building, seed: number, o
     // A measured roof keeps its rise over the widest wing; otherwise a pitch of 22–35°.
     const widest = Math.max(...rects.map((r) => r.width));
     const pitch = b.rise !== undefined ? Math.atan(b.rise / (widest / 2)) : (22 + hash(seed, 3, 11) * 13) * (Math.PI / 180);
-    const hip = hash(seed, 4, 11) < 0.35;
+    const hip = b.roof ? b.roof === 'hip' : hash(seed, 4, 11) < 0.35;
     const o = 0.35,
       thick = 0.14;
     const eave = shade(roofColor, -0.15),
@@ -541,7 +552,7 @@ export function addDetailedBuilding(mesh: MeshData, b: Building, seed: number, o
     for (const r of rects) {
       const W = r.width / 2,
         L = r.length / 2;
-      const rise = Math.min(5, Math.max(0.8, W * Math.tan(pitch)));
+      const rise = b.rise !== undefined ? Math.min(6, Math.max(0.5, W * Math.tan(pitch))) : Math.min(5, Math.max(0.8, W * Math.tan(pitch)));
       const slope = rise / W;
       const eaveY = top - o * slope,
         ridgeY = top + rise;
@@ -603,9 +614,9 @@ export function addDetailedBuilding(mesh: MeshData, b: Building, seed: number, o
       facing(mesh, [inner(w.a, top), inner(w.c, top), inner(w.c, wallTop), inner(w.a, wallTop)], mix(wall, 0x777777, 0.3), [-w.out[0], 0, -w.out[2]]);
       facing(mesh, [[w.a.x, wallTop, w.a.z], [w.c.x, wallTop, w.c.z], inner(w.c, wallTop), inner(w.a, wallTop)], trim, [0, 1, 0]);
     }
-    // Rooftop units on big roofs.
+    // Rooftop units on big roofs, but not on houses.
     const area = Math.abs(signedArea(ring)) / 2;
-    if (area > 200) {
+    if (area > 200 && !house) {
       const long = walls.reduce((m, w) => (w.length > m.length ? w : m), walls[0]);
       const units = 1 + Math.floor(hash(seed, 13, 11) * 3);
       for (let k = 0; k < units; k++) {
