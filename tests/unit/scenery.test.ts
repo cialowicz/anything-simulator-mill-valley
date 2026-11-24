@@ -167,6 +167,57 @@ describe('detailed buildings', () => {
     expect(max[1]).toBeGreaterThan(7.5);
   });
 
+  describe('roofs measured by LiDAR', () => {
+    const measured = (roof: 'flat' | 'gable' | 'hip', ridge?: number, type = 'house'): Building => ({ ...building(rect, type), roof, ridge, rise: roof === 'flat' ? undefined : 2.5 });
+    /** The highest point of the mesh, and the vertices along the ridge (at 6 + 2.5 m; a chimney may stand higher). */
+    const peak = (mesh: MeshData) => {
+      const p = mesh.positions;
+      let top = -Infinity;
+      for (let i = 1; i < p.length; i += 3) top = Math.max(top, p[i]);
+      const out: { x: number; z: number }[] = [];
+      for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i + 1] - 8.5) < 0.01) out.push({ x: p[i], z: p[i + 2] });
+      return { top, out };
+    };
+
+    it('keeps a flat-roofed house flat, with a low parapet', () => {
+      const mesh = new MeshData();
+      const info = addDetailedBuilding(mesh, measured('flat'), 3, {});
+      expect(info.roofs).toBe(0);
+      expect(peak(mesh).top).toBeLessThan(6.4);
+    });
+
+    it('runs the ridge the way the scan saw it, and rises as measured', () => {
+      // Default: along the long side (x). Measured across it: along z.
+      for (const [ridge, along] of [
+        [undefined, 'x'],
+        [Math.PI / 2, 'z'],
+        [0.05, 'x'],
+      ] as const) {
+        const mesh = new MeshData();
+        addDetailedBuilding(mesh, { ...measured('gable', ridge), roof: ridge === undefined ? undefined : 'gable' }, 6, {});
+        const { out } = peak(mesh);
+        expect(out.length).toBeGreaterThan(1);
+        const xs = out.map((p) => p.x),
+          zs = out.map((p) => p.z);
+        const spread = (v: number[]) => Math.max(...v) - Math.min(...v);
+        if (along === 'x') expect(spread(xs)).toBeGreaterThan(spread(zs));
+        else expect(spread(zs)).toBeGreaterThan(spread(xs));
+      }
+    });
+
+    it('gives a hip roof sloping ends, and a shop with a pitched roof no parapet', () => {
+      const hip = new MeshData();
+      addDetailedBuilding(hip, measured('hip', 0), 6, {});
+      const { out } = peak(hip);
+      // The ridge stops short of the ends: 10 − 8 = 2 m long.
+      expect(Math.max(...out.map((p) => p.x)) - Math.min(...out.map((p) => p.x))).toBeLessThan(2.1);
+      const shop = new MeshData();
+      const info = addDetailedBuilding(shop, measured('gable', 0, 'commercial'), 2, {});
+      expect(info.parapet).toBe(false);
+      expect(info.roofs).toBe(1);
+    });
+  });
+
   it('keeps detailed Mill Valley buildings within budget and the same each time', () => {
     const build = () => {
       const mesh = new MeshData();

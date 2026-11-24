@@ -4,8 +4,10 @@
 // - Roads, trails, buildings and land cover: OpenStreetMap via the Overpass API (ODbL).
 // - Elevation: Terrain Tiles on AWS Open Data (Terrarium encoding, zoom 15).
 // - Building heights: Microsoft Global ML Building Footprints (ODbL), estimated from imagery.
+// - Roof shapes and heights: USGS 3DEP LiDAR (ARRA Golden Gate 2010, public domain).
 import { mkdir, writeFile, access, readFile } from 'node:fs/promises';
 import { area, rawDir } from './map-area.mjs';
+import { cellOf, lidarDepth, lidarNodes, lidarSource } from './lidar.mjs';
 
 const userAgent = 'anything-simulator-map-builder/1.0';
 const bbox = `${area.south},${area.west},${area.north},${area.east}`;
@@ -170,4 +172,32 @@ for (const [, key, url] of parts) {
   await writeFile(file, Buffer.from(await response.arrayBuffer()));
 }
 await writeFile(new URL('files.json', msDir), JSON.stringify(files));
+// LiDAR: the octree down to `lidarDepth` over every cell that holds a building.
+const lidarDir = new URL('lidar/', rawDir);
+await mkdir(lidarDir, { recursive: true });
+const cells = new Set();
+for (const el of JSON.parse(await readFile(osmFile, 'utf8')).elements ?? []) {
+  if (!el.tags?.building || !el.geometry?.length) continue;
+  for (const g of [el.geometry[0], el.geometry[el.geometry.length >> 1]]) {
+    const c = cellOf(g.lat, g.lon, lidarDepth);
+    cells.add(`${c.x}-${c.y}`);
+  }
+}
+const nodes = await lidarNodes(cells, lidarDepth, async (url) => (await fetchWithRetry(url, { headers: { 'User-Agent': userAgent } }, 'LiDAR hierarchy')).json());
+let fetched = 0,
+  lidarBytes = 0;
+for (let i = 0; i < nodes.length; i += 8)
+  await Promise.all(
+    nodes.slice(i, i + 8).map(async (key) => {
+      const file = new URL(`${key}.laz`, lidarDir);
+      if (await exists(file)) return;
+      const response = await fetchWithRetry(`${lidarSource}ept-data/${key}.laz`, { headers: { 'User-Agent': userAgent } }, `LiDAR ${key}`);
+      const bytes = Buffer.from(await response.arrayBuffer());
+      await writeFile(file, bytes);
+      fetched++;
+      lidarBytes += bytes.length;
+    }),
+  );
+await writeFile(new URL('nodes.json', lidarDir), JSON.stringify(nodes));
+console.log(`LiDAR: ${nodes.length} octree nodes over ${cells.size} cells (${fetched} new, ${(lidarBytes / 1e6).toFixed(0)} MB)`);
 console.log(`Cached the OSM extract, ${tiles.length} elevation tiles and ${files.length} building height files in .cache/map/`);

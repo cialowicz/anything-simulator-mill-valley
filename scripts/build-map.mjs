@@ -5,6 +5,8 @@
 // Usage: node scripts/build-map.mjs [--preview path.png]
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
+import { decodeLaz } from './lidar.mjs';
+import { fitRoof } from './roofs.mjs';
 import { area, project, rawDir } from './map-area.mjs';
 import { decodePng, encodePng } from './png.mjs';
 import { airfield } from './airfield.mjs';
@@ -661,6 +663,111 @@ for (const w of ways) {
   fillPolygon(ring, (i) => (cover[i] |= BUILDING_BIT));
 }
 
+// Roofs from LiDAR: shape, eaves, rise and ridge direction, wherever the scan shows the
+// building clearly. Points inside a footprint (0.5 m in from its walls) are the roof; ground
+// points within 12 m around it set the ground level.
+let lidarRoofs = 0;
+{
+  const lidarDir = new URL('lidar/', rawDir);
+  let nodes = [];
+  try {
+    nodes = JSON.parse(await readFile(new URL('nodes.json', lidarDir), 'utf8'));
+  } catch {
+    console.warn('No LiDAR cached; run npm run map:fetch. Roofs use their estimates.');
+  }
+  if (nodes.length) {
+    const margin = 12;
+    const grid = new Map();
+    const boxes = buildings.map((b, i) => {
+      const xs = b.ring.map((p) => p.x),
+        zs = b.ring.map((p) => p.z);
+      const box = { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+      for (let gx = Math.floor((box.minX - margin) / 20); gx <= Math.floor((box.maxX + margin) / 20); gx++)
+        for (let gz = Math.floor((box.minZ - margin) / 20); gz <= Math.floor((box.maxZ + margin) / 20); gz++) {
+          const key = gx * 100000 + gz;
+          if (!grid.has(key)) grid.set(key, []);
+          grid.get(key).push(i);
+        }
+      return box;
+    });
+    const roofPoints = buildings.map(() => []);
+    const groundPoints = buildings.map(() => []);
+    const nearWall = (ring, x, z, d) => {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const a = ring[j],
+          b = ring[i];
+        const dx = b.x - a.x,
+          dz = b.z - a.z;
+        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < d) return true;
+      }
+      return false;
+    };
+    for (const key of nodes) {
+      const bytes = new Uint8Array(await readFile(new URL(`${key}.laz`, lidarDir)));
+      await decodeLaz(
+        bytes,
+        (x, z) => grid.has(Math.floor(x / 20) * 100000 + Math.floor(z / 20)),
+        (x, z, e, cls) => {
+          if (cls === 7 || cls === 18) return;
+          for (const i of grid.get(Math.floor(x / 20) * 100000 + Math.floor(z / 20))) {
+            const box = boxes[i];
+            if (x < box.minX - margin || x > box.maxX + margin || z < box.minZ - margin || z > box.maxZ + margin) continue;
+            const ring = buildings[i].ring;
+            const inside = x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ && ringContains(ring, x, z);
+            if (inside) {
+              if (cls !== 2 && !nearWall(ring, x, z, 0.5)) roofPoints[i].push(x, z, e);
+            } else if (cls === 2) groundPoints[i].push(x, z, e);
+          }
+        },
+      );
+    }
+    buildings.forEach((b, i) => {
+      if (b.type === 5) return; // Houseboats float; the 2010 scan doesn't know where they are now.
+      // Heights count from the uphill side of the footprint, as the game stands buildings on
+      // slopes: a plane through the ground points around it, at its highest corner.
+      const g = groundPoints[i];
+      const cx = b.ring.reduce((t, p) => t + p.x, 0) / b.ring.length,
+        cz = b.ring.reduce((t, p) => t + p.z, 0) / b.ring.length;
+      let groundAt = (x, z) => heightAt(x, z, original);
+      if (g.length >= 18) {
+        // Least squares e = c0 + c1·(x − cx) + c2·(z − cz), by the 3×3 normal equations.
+        const m = [
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+        ];
+        for (let k = 0; k < g.length; k += 3) {
+          const row = [1, g[k] - cx, g[k + 1] - cz];
+          for (let r = 0; r < 3; r++) {
+            for (let c = 0; c < 3; c++) m[r][c] += row[r] * row[c];
+            m[r][3] += row[r] * g[k + 2];
+          }
+        }
+        for (let r = 0; r < 3; r++) {
+          const pivot = m[r][r] || 1e-9;
+          for (let c = r; c < 4; c++) m[r][c] /= pivot;
+          for (let o = 0; o < 3; o++) if (o !== r) for (let c = 3, f = m[o][r]; c >= r; c--) m[o][c] -= f * m[r][c];
+        }
+        const [c0, c1, c2] = [m[0][3], m[1][3], m[2][3]];
+        if (Number.isFinite(c0) && Math.hypot(c1, c2) < 1.5) groundAt = (x, z) => c0 + c1 * (x - cx) + c2 * (z - cz);
+      }
+      const level = Math.max(...b.ring.map((p) => groundAt(p.x, p.z)));
+      const flat = roofPoints[i];
+      const points = [];
+      for (let k = 0; k < flat.length; k += 3) points.push({ x: flat[k], z: flat[k + 1], h: flat[k + 2] - level });
+      const fit = fitRoof(points, b.ring);
+      if (!fit) return;
+      b.height = Math.min(45, Math.max(2.2, fit.eave));
+      b.rise = fit.shape === 'flat' ? null : Math.min(6, Math.max(0.5, fit.rise));
+      b.roof = fit.shape;
+      b.ridge = fit.ridge;
+      b.measured = 'lidar';
+      lidarRoofs++;
+    });
+  }
+}
+
 // Small water bodies such as ponds and swimming pools.
 const pools = [];
 for (const w of ways) {
@@ -1029,8 +1136,9 @@ const json = {
     t: b.type,
     h: q(b.height),
     p: flat(b.ring),
-    ...(b.measured ? { m: 1 } : {}),
-    ...(b.rise !== null ? { r: q(b.rise) } : {}),
+    ...(b.measured ? { m: b.measured === 'lidar' ? 2 : 1 } : {}),
+    ...(b.rise !== null && b.rise !== undefined ? { r: q(b.rise) } : {}),
+    ...(b.roof ? { s: ['flat', 'gable', 'hip'].indexOf(b.roof) + 1, d: Math.round((b.ridge * 180) / Math.PI) % 180 } : {}),
   })),
   pools: pools.map(flat),
   streams: streams.map(flat),
@@ -1060,7 +1168,7 @@ console.log(
 );
 console.log(
   `${controls.signals.size} signalized junctions, ${controls.stops.size} stop-sign approaches, ` +
-  `${nodes.length} nodes, ${edges.length} edges, ${buildings.length} buildings (${measuredCount} with measured heights), ${pools.length} pools, ` +
+  `${nodes.length} nodes, ${edges.length} edges, ${buildings.length} buildings (${measuredCount} with heights from imagery, ${lidarRoofs} with LiDAR roofs), ${pools.length} pools, ` +
     `${streams.length} streams, ${decks.length} bridges, race ${race.length} points, ` +
     `runway at ${runway.centerline.map((p) => `(${Math.round(p.x)}, ${Math.round(p.z)})`).join('–')} elev ${runway.elevation.toFixed(1)} m, ` +
     `causeway joins node ${runway.causewayJoin.node} after ${runway.causewayJoin.distance} m`,

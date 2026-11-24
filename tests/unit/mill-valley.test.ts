@@ -103,14 +103,26 @@ describe('the real Mill Valley map', () => {
     const spread = Math.sqrt(mean(houses.map((b) => (tall(b) - m) ** 2)));
     expect(spread).toBeGreaterThan(0.6);
     for (const b of houses) {
-      expect(b.height).toBeGreaterThanOrEqual(2.4);
-      if (b.rise !== undefined) expect(b.rise).toBeGreaterThanOrEqual(0.8), expect(b.rise).toBeLessThanOrEqual(5);
+      expect(b.height).toBeGreaterThanOrEqual(2.2);
+      if (b.rise !== undefined) expect(b.rise).toBeGreaterThanOrEqual(0.5), expect(b.rise).toBeLessThanOrEqual(6);
     }
     // Downtown's shops and offices stand taller than the houses.
     const start = world.places.start;
     const downtown = measured.filter((b) => b.type === 'commercial' && Math.hypot(b.minX - start.x, b.minZ - start.z) < 400);
     expect(downtown.length).toBeGreaterThan(10);
     expect(mean(downtown.map((b) => b.height))).toBeGreaterThan(m);
+  });
+
+  it('measures roofs from LiDAR where the scan shows them clearly', () => {
+    const scanned = world.buildings.filter((b) => b.roof);
+    expect(scanned.length / world.buildings.length).toBeGreaterThan(0.25);
+    const houses = scanned.filter((b) => b.type === 'house');
+    for (const shape of ['flat', 'gable', 'hip'] as const) expect(houses.filter((b) => b.roof === shape).length / houses.length).toBeGreaterThan(0.1);
+    for (const b of scanned) {
+      expect(b.height).toBeGreaterThanOrEqual(2.2);
+      if (b.roof === 'flat') expect(b.rise).toBeUndefined();
+      else expect(b.rise).toBeGreaterThanOrEqual(0.5), expect(b.ridge).toBeGreaterThanOrEqual(0), expect(b.ridge).toBeLessThan(Math.PI);
+    }
   });
 
   it('parks a car within 40 m of every fast-travel place', () => {

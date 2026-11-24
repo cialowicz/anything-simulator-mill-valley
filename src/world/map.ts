@@ -19,8 +19,11 @@ export interface MapJson {
   nodes: number[];
   /** `d`: bridge deck heights in centimeters. */
   edges: { a: number; b: number; k: number; w: number; p: number[]; o?: 1; n?: string; d?: number[]; u?: 1 }[];
-  /** Type, eave height and footprint in decimeters; `m` when the height was measured, `r` its roof rise. */
-  buildings: { t: number; h: number; p: number[]; m?: number; r?: number }[];
+  /**
+   * Type, eave height and footprint in decimeters; `m` 1 for a height from imagery, 2 for a roof
+   * from LiDAR, with `r` its rise, `s` its shape (1 flat, 2 gable, 3 hip) and `d` its ridge in degrees.
+   */
+  buildings: { t: number; h: number; p: number[]; m?: number; r?: number; s?: number; d?: number }[];
   pools: number[][];
   streams: number[][];
   race: number[];
@@ -111,6 +114,10 @@ export interface Building {
   measured?: boolean;
   /** How far a pitched roof rises above the eaves, when known. */
   rise?: number;
+  /** The roof's shape, when measured by LiDAR. */
+  roof?: 'flat' | 'gable' | 'hip';
+  /** The ridge's direction, radians from +x toward +z in [0, π), when measured. */
+  ridge?: number;
   minX: number;
   maxX: number;
   minZ: number;
@@ -362,6 +369,7 @@ export class MillValley implements PhysicsWorld {
         maxZ: Math.max(...zs),
         ...(b.m ? { measured: true } : {}),
         ...(b.r !== undefined ? { rise: b.r / 10 } : {}),
+        ...(b.s ? { roof: (['flat', 'gable', 'hip'] as const)[b.s - 1], ridge: ((b.d ?? 0) * Math.PI) / 180 } : {}),
       };
       this.blocks.add(building, building.minX, building.minZ, building.maxX, building.maxZ);
       return building;
