@@ -8,7 +8,8 @@ import { area, project, rawDir } from './map-area.mjs';
 import { decodePng, encodePng } from './png.mjs';
 import { airfield } from './airfield.mjs';
 
-const CELL = 10;
+// A 5 m grid from zoom 15 elevation tiles (about 3.8 m per pixel here).
+const CELL = 5;
 const previewIndex = process.argv.indexOf('--preview');
 const previewPath = previewIndex > 0 ? process.argv[previewIndex + 1] : null;
 
@@ -61,6 +62,16 @@ const unproject = (x, z) => ({
       heights[r * cols + c] =
         (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) +
         (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+    }
+}
+// Smooth out pixel-level noise in the elevation data: two passes of a small blur.
+for (let pass = 0; pass < 2; pass++) {
+  const src = heights.slice();
+  for (let r = 1; r < rows - 1; r++)
+    for (let c = 1; c < cols - 1; c++) {
+      const k = r * cols + c;
+      heights[k] =
+        (src[k] * 4 + (src[k - 1] + src[k + 1] + src[k - cols] + src[k + cols]) * 2 + src[k - cols - 1] + src[k - cols + 1] + src[k + cols - 1] + src[k + cols + 1]) / 16;
     }
 }
 const original = heights.slice();
@@ -413,7 +424,7 @@ for (const taxi of runway.taxiways) addPath(taxi, 9, 12, 'Taxiway');
 
 for (const e of edges) {
   if (e.bridge || e.kind >= 7) continue;
-  grade(e.points, e.width / 2 + 2, 7, 5);
+  grade(e.points, e.width / 2 + 2, 7, 8);
 }
 // The airfield sits on level fill. The causeway ramps from the apron to the shore road.
 // Level the whole airfield pad, blending its edges down to the bay floor.
@@ -612,6 +623,9 @@ for (const w of ways) {
   }
   console.log(`Bay floor deepened to ${(-deepest).toFixed(1)} m`);
 }
+
+// The game stores heights to the decimeter; round now so the decks below match exactly.
+for (let k = 0; k < heights.length; k++) heights[k] = Math.round(heights[k] * 10) / 10;
 
 // Bridge decks. Connected deck edges form one bridge. Where a bridge meets an ordinary
 // road (an abutment) its deck sits exactly on that road's drawn surface; in between, the

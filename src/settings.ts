@@ -24,7 +24,7 @@ export interface Graphics {
   detail: number;
   /** Radius for trees. */
   trees: number;
-  /** Full-resolution terrain radius. */
+  /** Radius of full-resolution (5 m) terrain. */
   fineTerrain: number;
   /** Shadow map size in pixels, or 0 for no shadows. */
   shadows: number;
@@ -33,9 +33,9 @@ export interface Graphics {
 }
 
 export const graphics: Record<QualityLevel, Graphics> = {
-  low: { detail: 700, trees: 350, fineTerrain: 450, shadows: 0, cars: 30 },
-  medium: { detail: 1500, trees: 800, fineTerrain: 750, shadows: 1024, cars: 50 },
-  high: { detail: 2600, trees: 1500, fineTerrain: 1100, shadows: 2048, cars: 70 },
+  low: { detail: 700, trees: 350, fineTerrain: 200, shadows: 0, cars: 30 },
+  medium: { detail: 1500, trees: 800, fineTerrain: 350, shadows: 1024, cars: 50 },
+  high: { detail: 2600, trees: 1500, fineTerrain: 500, shadows: 2048, cars: 70 },
 };
 
 export const qualityLevels: QualityLevel[] = ['low', 'medium', 'high'];

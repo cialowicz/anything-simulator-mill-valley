@@ -18,11 +18,11 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 
 ## Graphics levels
 
-| Level | Roads, buildings | Trees | Full-detail terrain | Shadows | NPC cars |
+| Level | Roads, buildings | Trees | Full-detail (5 m) terrain | Shadows | NPC cars |
 | --- | --- | --- | --- | --- | --- |
-| Low | 700 m | 350 m | 450 m | Off | 30 |
-| Medium | 1500 m | 800 m | 750 m | 1024 px | 50 |
-| High | 2600 m | 1500 m | 1100 m | 2048 px | 70 |
+| Low | 700 m | 350 m | 200 m | Off | 30 |
+| Medium | 1500 m | 800 m | 350 m | 1024 px | 50 |
+| High | 2600 m | 1500 m | 500 m | 2048 px | 70 |
 
 - Lowering the level trims traffic down to the new car count, removing the cars farthest from you first. Raising it lets traffic fill back in over a few seconds.
 - Distant chunks fade in and out with the new radii as you move. The town doesn't reload.

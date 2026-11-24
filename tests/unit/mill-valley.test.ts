@@ -8,6 +8,7 @@ import { TrafficControl } from '../../src/gameplay/traffic-control';
 import { shopSpots } from '../../src/gameplay/shops';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { bikeStyles } from '../../src/gameplay/vehicles';
+import { damageRules } from '../../src/gameplay/damage';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readFileSync('public/data/mill-valley.bin');
@@ -151,6 +152,52 @@ describe('the real Mill Valley map', () => {
         expect(e.deck![i] - Math.max(world.terrain.heightAt(p.x, p.z), 0)).toBeGreaterThan(e.kind >= Kind.Path ? 0.35 : 1.1);
       });
     }
+  });
+
+  it('lets a pickup drive the whole Old Railroad Grade without the road surface damaging it', () => {
+    const spec = specs.pickup as import('../../src/gameplay/vehicles').CarSpec;
+    const car = new Car(spec);
+    const route = world.race;
+    const start = route[0],
+      next = route[3];
+    car.place(world, start.x, start.z, Math.atan2(-(next.x - start.x), -(next.z - start.z)));
+    car.body.wake();
+    let worst = 0,
+      along = 0;
+    // A simple autopilot: steer toward a point 12 m ahead on the course, about 12 m/s on the
+    // straights and slower into the hairpins, like a careful driver.
+    const heading = (d: number) => {
+      const a = world.raceAt(Math.min(world.raceLength, d)),
+        b = world.raceAt(Math.min(world.raceLength, d + 2));
+      return Math.atan2(b.x - a.x, b.z - a.z);
+    };
+    const bend = (from: number) => {
+      let most = 0;
+      const h0 = heading(from);
+      for (let k = 4; k <= 30; k += 2) {
+        const turn = Math.abs(Math.atan2(Math.sin(heading(from + k) - h0), Math.cos(heading(from + k) - h0)));
+        most = Math.max(most, turn);
+      }
+      return most;
+    };
+    for (let t = 0; t < 600 && along < world.raceLength - 30; t += 1 / 120) {
+      const p = car.body.position;
+      along = world.raceDistance(p.x, p.z, 30) ?? along;
+      const aim = world.raceAt(Math.min(world.raceLength, along + 12));
+      const r = car.body.right;
+      const dx = aim.x - p.x,
+        dz = aim.z - p.z;
+      const side = (dx * r.x + dz * r.z) / (Math.hypot(dx, dz) || 1);
+      const speed = car.speed;
+      const turn = bend(along);
+      const want = turn > 1.2 ? 4 : turn > 0.6 ? 7 : 12;
+      car.controls = { throttle: speed < want ? 0.8 : 0, brake: speed > want + 1.5 ? 0.6 : 0, steer: Math.max(-1, Math.min(1, side * 2.5)), handbrake: false };
+      car.step(1 / 120, world);
+      if (car.hullContact) worst = Math.max(worst, car.impact);
+    }
+    expect(along).toBeGreaterThan(world.raceLength - 60);
+    // Hull scrapes only cost condition above the free impact speed.
+    expect(worst).toBeLessThan(damageRules.free);
   });
 
   it('deepens Richardson Bay away from its shores', () => {
