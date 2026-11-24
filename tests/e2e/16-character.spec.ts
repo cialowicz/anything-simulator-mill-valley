@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, startPlaying, waitForPlay } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -27,7 +27,7 @@ test('make a character in the creator, keep it after a reload, and get a haircut
   await expect(page.locator('#menu')).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
+  await waitForPlay(page);
   expect(await hero(page)).toEqual(made);
 
   // Walk up to a barber and step inside.

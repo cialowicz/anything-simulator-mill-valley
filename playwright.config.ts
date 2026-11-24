@@ -20,6 +20,9 @@ export default defineConfig({
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
+        // On Linux, run full Chromium in its new headless mode rather than Playwright's default
+        // headless shell, which composites WebGL frames about twice as slowly on llvmpipe.
+        ...(linux ? { channel: 'chromium' } : {}),
         launchOptions: linux ? { args: ['--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=gl-egl'] } : {},
       },
     },

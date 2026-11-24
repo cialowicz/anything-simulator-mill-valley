@@ -59,6 +59,17 @@ export async function look(page: Page, dx: number, dy: number) {
   await page.evaluate(([x, y]) => window.dispatchEvent(new MouseEvent('mousemove', { movementX: x, movementY: y })), [dx, dy]);
 }
 
+/**
+ * How long the world may take to load before Play is enabled. Software-rendered CI browsers
+ * take several seconds to build the map, more than Playwright's 5 s default.
+ */
+export const loadTimeout = 30_000;
+
+/** Waits until the world has loaded and the menu's Play button can be pressed. */
+export async function waitForPlay(page: Page) {
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: loadTimeout });
+}
+
 export async function startPlaying(page: Page, browserName: string, query = '?quality=low') {
   await page.setViewportSize({ width: 800, height: 480 });
   // Headless Chromium on macOS has no native window to own a captured pointer.
@@ -79,7 +90,7 @@ export async function startPlaying(page: Page, browserName: string, query = '?qu
   }
   await page.clock.install({ time: new Date('2026-11-23T12:00:00Z') });
   await page.goto('/' + query);
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
+  await waitForPlay(page);
   await page.clock.pauseAt(new Date('2026-11-23T12:01:00Z'));
   await captureMouse(page, 'Play');
 }
