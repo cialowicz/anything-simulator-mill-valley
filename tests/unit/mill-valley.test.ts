@@ -363,16 +363,42 @@ describe('the real Mill Valley map', () => {
     for (const spot of world.places.aircraft) expect(world.onRunway(spot.x, spot.z)).toBe(false);
   });
 
-  it('grows trees on the hills but never on roads or in buildings', () => {
-    let count = 0,
-      redwoods = 0;
+  it('grows the real trees from the LiDAR scan, off the roads and out of buildings', () => {
+    const scan = world.trees!;
+    expect(scan.count).toBeGreaterThan(50000);
+    const counts: Record<string, number> = {};
+    let tallest = 0;
+    for (let i = 0; i < scan.count; i++) {
+      counts[scan.kinds[scan.kind[i]]] = (counts[scan.kinds[scan.kind[i]]] ?? 0) + 1;
+      tallest = Math.max(tallest, scan.h[i]);
+    }
+    const trees = scan.count - (counts.bush ?? 0);
+    expect(trees).toBeGreaterThan(50000);
+    expect(counts.redwood).toBeGreaterThan(trees * 0.1);
+    expect(counts.oak).toBeGreaterThan(trees * 0.15);
+    expect(tallest).toBeGreaterThan(40);
+    expect(tallest).toBeLessThan(80);
+    let count = 0;
     for (const t of forest.within(-1500, -1500, 0, 0)) {
       count++;
-      if (t.kind === 'redwood') redwoods++;
       expect(world.roadAt(t.x, t.z)).toBeUndefined();
       expect(world.buildingNear(t.x, t.z, 1)).toBe(false);
+      expect(t.spread).toBeGreaterThanOrEqual(t.scale * 0.6 - 1e-6);
+      expect(t.spread).toBeLessThanOrEqual(t.scale * 1.6 + 1e-6);
     }
     expect(count).toBeGreaterThan(3000);
-    expect(redwoods).toBeGreaterThan(count * 0.2);
+  });
+
+  it("stands Old Mill Park's tall redwoods where they really are", () => {
+    const park = world.pois.find((p) => p.name === 'Old Mill Park')!;
+    expect(park).toBeDefined();
+    const heights = [...forest.within(park.x - 80, park.z - 80, park.x + 80, park.z + 80)]
+      .filter((t) => t.kind !== 'bush' && Math.hypot(t.x - park.x, t.z - park.z) < 80)
+      .map((t) => t.height)
+      .sort((a, b) => a - b);
+    expect(heights.length).toBeGreaterThan(20);
+    expect(heights[heights.length >> 1]).toBeGreaterThan(25);
+    const redwoods = [...forest.within(park.x - 80, park.z - 80, park.x + 80, park.z + 80)].filter((t) => t.kind === 'redwood').length;
+    expect(redwoods).toBeGreaterThan(heights.length * 0.4);
   });
 });

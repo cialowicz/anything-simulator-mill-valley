@@ -1,6 +1,6 @@
 // Dev-only gallery of the low-poly model library. Served by Vite at /gallery.html; not part
 // of the production build. Query parameters:
-//   ?only=<name>   frame one item closely (a vehicle id, tree kind, prop kind, or "people")
+//   ?only=<name>   frame one item closely (a vehicle id, tree kind, prop kind, park kind, or "people")
 //   &angle=<deg>   fix the orbit angle instead of orbiting
 //   &pitch=<deg>   camera elevation (default 22)
 //   &view=eye      for vehicles: look forward from the driver's or pilot's eye
@@ -24,6 +24,8 @@ import { lowPolyMaterial, meshEntity, toMesh } from './engine/meshes';
 import { modelIds, specs, type VehicleSpec } from './gameplay/vehicles';
 import { MeshData, type Vec3 as V3 } from './world/lowpoly';
 import {
+  parkKinds,
+  parkModel,
   personModel,
   propKinds,
   propModel,
@@ -214,6 +216,13 @@ async function start() {
     add(kind, meshEntity(device, kind, mesh), mesh);
   }
 
+  // Park equipment, each in a different variant's colors.
+  parkKinds.forEach((kind, i) => {
+    const mesh = parkModel(kind, i % 4);
+    stats[kind] = mesh.triangleCount;
+    add(kind, meshEntity(device, kind, mesh), mesh);
+  });
+
   // Lay everything out in rows, or show one item at the origin.
   const shown = only ? items.filter((i) => i.name === only) : items;
   for (const item of items) item.entity.enabled = shown.includes(item);
@@ -222,6 +231,8 @@ async function start() {
     ['plane', 'jet', 'people', 'streetlight', 'stopSign', 'bench', 'hydrant', 'mailbox', 'trashCan', 'fuelPump', 'picnicTable', 'windsock', 'raceGate'],
     ['bush', 'oak', 'bay', 'eucalyptus', 'redwood'],
     ['sailboat', 'controlTower', 'hangar'],
+    ['swings', 'playStructure', 'slide', 'seesaw', 'springRider', 'climbingDome', 'sandbox', 'merryGoRound', 'fitnessBars'],
+    ['basketballHoop', 'soccerGoal', 'tennisNet', 'backstop', 'bleachers'],
   ];
   let z = 0;
   const focus = new Vec3();

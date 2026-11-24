@@ -22,6 +22,7 @@ import { Traffic, type NpcCar } from '../gameplay/traffic';
 import { AirTraffic } from '../gameplay/air-traffic';
 import { loadMap } from '../world/map';
 import { Forest } from '../world/trees';
+import { ParkObstacles, layOutParks } from '../world/parks';
 import { createHud } from './hud';
 import { CameraRig } from './camera';
 import { NpcRenderer, PlayerVehicleActor, WalkerActor } from './actors';
@@ -79,6 +80,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const world = await loadMap(import.meta.env.BASE_URL);
   const forest = new Forest(world);
   world.obstacles = (x, z, r) => forest.trunks(x, z, r);
+  // Pitches, playgrounds and park benches; their equipment is solid too.
+  const parks = layOutParks(world);
+  const parkSolid = new ParkObstacles(parks, (x, z) => world.terrain.heightAt(x, z));
+  world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r)];
   const layout = millValleyLayout(world);
   const game = new Simulation(world, layout);
   // NPCs keep off the airfield: the runway, the taxiways and the road out to the apron.
@@ -201,7 +206,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
 
   status?.('Building the town…');
-  const scenery = new WorldRenderer(app, world, forest, quality, layout.gates, control);
+  const scenery = new WorldRenderer(app, world, forest, quality, layout.gates, control, parks);
   const water = new WaterRenderer(app, world.terrain, quality.detail);
   scenery.creekMaterial = water.creeks;
   const sea = new SeaLifeRenderer(app, sealife);

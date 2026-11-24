@@ -7,6 +7,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import { decodeLaz } from './lidar.mjs';
 import { fitRoof } from './roofs.mjs';
+import { findTrees, thinTrees, treeKind, vegetationRules } from './vegetation.mjs';
 import { area, project, rawDir } from './map-area.mjs';
 import { decodePng, encodePng } from './png.mjs';
 import { airfield } from './airfield.mjs';
@@ -253,7 +254,8 @@ const controls = { signals: new Set(), stops: new Map() };
 const cover = new Uint8Array(cols * rows);
 const COVER = { wild: 0, wood: 1, scrub: 2, grass: 3, wetland: 4, sand: 5, developed: 6, water: 7, rock: 8, park: 9 };
 const ROAD_BIT = 16,
-  BUILDING_BIT = 32;
+  BUILDING_BIT = 32,
+  LIDAR_BIT = 64;
 function fillPolygon(points, apply) {
   let z0 = Infinity,
     z1 = -Infinity;
@@ -667,6 +669,20 @@ for (const w of ways) {
 // building clearly. Points inside a footprint (0.5 m in from its walls) are the roof; ground
 // points within 12 m around it set the ground level.
 let lidarRoofs = 0;
+// The canopy for trees: per 2 m cell, the highest point that isn't ground and the lowest that is.
+const VC = vegetationRules.cell;
+const vCols = Math.floor(((cols - 1) * CELL) / VC) + 1,
+  vRows = Math.floor(((rows - 1) * CELL) / VC) + 1;
+const canopyTop = new Float32Array(vCols * vRows).fill(-Infinity);
+const canopyGround = new Float32Array(vCols * vRows).fill(Infinity);
+const scanned = new Uint8Array(vCols * vRows);
+const vIndex = (x, z) => {
+  const c = Math.round((x - minX) / VC),
+    r = Math.round((z - minZ) / VC);
+  return c < 0 || r < 0 || c >= vCols || r >= vRows ? -1 : r * vCols + c;
+};
+let scannedNodes = 0;
+let nearWallOf = null;
 {
   const lidarDir = new URL('lidar/', rawDir);
   let nodes = [];
@@ -707,10 +723,19 @@ let lidarRoofs = 0;
       const bytes = new Uint8Array(await readFile(new URL(`${key}.laz`, lidarDir)));
       await decodeLaz(
         bytes,
-        (x, z) => grid.has(Math.floor(x / 20) * 100000 + Math.floor(z / 20)),
+        () => true,
         (x, z, e, cls) => {
           if (cls === 7 || cls === 18) return;
-          for (const i of grid.get(Math.floor(x / 20) * 100000 + Math.floor(z / 20))) {
+          const v = vIndex(x, z);
+          if (v >= 0) {
+            scanned[v] = 1;
+            if (cls === 2) {
+              if (e < canopyGround[v]) canopyGround[v] = e;
+            } else if (e > canopyTop[v]) canopyTop[v] = e;
+          }
+          const near = grid.get(Math.floor(x / 20) * 100000 + Math.floor(z / 20));
+          if (!near) return;
+          for (const i of near) {
             const box = boxes[i];
             if (x < box.minX - margin || x > box.maxX + margin || z < box.minZ - margin || z > box.maxZ + margin) continue;
             const ring = buildings[i].ring;
@@ -765,7 +790,123 @@ let lidarRoofs = 0;
       b.measured = 'lidar';
       lidarRoofs++;
     });
+    scannedNodes = nodes.length;
+    nearWallOf = nearWall;
   }
+}
+
+// Trees and bushes from the canopy (see scripts/vegetation.mjs).
+let scanTrees = [];
+if (scannedNodes) {
+  const n = vCols * vRows;
+  // Ground: the scan's, with holes under dense crowns filled from around them, else the DEM.
+  let ground = canopyGround;
+  for (let pass = 0; pass < 8; pass++) {
+    const next = ground.slice();
+    let missing = 0;
+    for (let r = 0; r < vRows; r++)
+      for (let c = 0; c < vCols; c++) {
+        const k = r * vCols + c;
+        if (ground[k] !== Infinity) continue;
+        let sum = 0,
+          count = 0;
+        if (c > 0 && ground[k - 1] !== Infinity) (sum += ground[k - 1]), count++;
+        if (c < vCols - 1 && ground[k + 1] !== Infinity) (sum += ground[k + 1]), count++;
+        if (r > 0 && ground[k - vCols] !== Infinity) (sum += ground[k - vCols]), count++;
+        if (r < vRows - 1 && ground[k + vCols] !== Infinity) (sum += ground[k + vCols]), count++;
+        if (count >= 2) next[k] = sum / count;
+        else missing++;
+      }
+    ground = next;
+    if (!missing) break;
+  }
+  const chm = new Float32Array(n);
+  for (let r = 0; r < vRows; r++)
+    for (let c = 0; c < vCols; c++) {
+      const k = r * vCols + c;
+      const x = minX + c * VC,
+        z = minZ + r * VC;
+      if (!scanned[k]) {
+        chm[k] = NaN;
+        continue;
+      }
+      const dem = heightAt(x, z, original);
+      if (dem < 0.3) continue;
+      const g = ground[k] === Infinity ? dem : ground[k];
+      chm[k] = canopyTop[k] === -Infinity ? 0 : Math.min(90, Math.max(0, canopyTop[k] - g));
+    }
+  // Not inside buildings (or within 1 m of their walls): those points are roofs.
+  for (const b of buildings) {
+    const xs = b.ring.map((p) => p.x),
+      zs = b.ring.map((p) => p.z);
+    const c0 = Math.max(0, Math.floor((Math.min(...xs) - 1 - minX) / VC)),
+      c1 = Math.min(vCols - 1, Math.ceil((Math.max(...xs) + 1 - minX) / VC));
+    const r0 = Math.max(0, Math.floor((Math.min(...zs) - 1 - minZ) / VC)),
+      r1 = Math.min(vRows - 1, Math.ceil((Math.max(...zs) + 1 - minZ) / VC));
+    for (let r = r0; r <= r1; r++)
+      for (let c = c0; c <= c1; c++) {
+        const x = minX + c * VC,
+          z = minZ + r * VC;
+        if (ringContains(b.ring, x, z) || nearWallOf(b.ring, x, z, 1)) chm[r * vCols + c] = 0;
+      }
+  }
+  // Lone unscanned cells take their neighbors' average.
+  for (let k = 0; k < n; k++) {
+    if (!Number.isNaN(chm[k])) continue;
+    let sum = 0,
+      count = 0;
+    for (const o of [k - 1, k + 1, k - vCols, k + vCols])
+      if (o >= 0 && o < n && !Number.isNaN(chm[o])) (sum += chm[o]), count++;
+    chm[k] = count ? sum / count : 0;
+  }
+  const { trees, bushes } = findTrees(chm, vCols, vRows, VC);
+  const hash = (x, z) => {
+    let h = Math.imul(Math.round(x * 8), 374761393) ^ Math.imul(Math.round(z * 8), 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  for (const t of [...thinTrees(trees), ...thinTrees(bushes, vegetationRules.bushSpacing)]) {
+    const x = minX + t.x,
+      z = minZ + t.z;
+    const y = heightAt(x, z, original);
+    // The ground's slope and aspect, and whether it lies well below its surroundings.
+    const dx = (heightAt(x + 6, z, original) - heightAt(x - 6, z, original)) / 12,
+      dz = (heightAt(x, z + 6, original) - heightAt(x, z - 6, original)) / 12;
+    const slope = Math.hypot(dx, dz);
+    const steep = slope / Math.sqrt(1 + slope * slope);
+    // Uphill toward +z means the ground faces north (−z).
+    const north = slope > 0.05 ? dz / slope : 0;
+    let around = 0;
+    for (let a = 0; a < 8; a++) around += heightAt(x + Math.cos((a * Math.PI) / 4) * 120, z + Math.sin((a * Math.PI) / 4) * 120, original);
+    const canyon = around / 8 - y > 18;
+    scanTrees.push({ x, z, h: t.h, crown: t.crown, kind: treeKind({ h: t.h, crown: t.crown, y, north, steep, canyon, roll: hash(x, z) }) });
+  }
+  // The scan's coverage, and woods and scrub where the canopy shows them on open land.
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const k = r * cols + c;
+      const vc = Math.round((c * CELL) / VC),
+        vr = Math.round((r * CELL) / VC);
+      if (!scanned[vr * vCols + vc]) continue;
+      cover[k] |= LIDAR_BIT;
+      const cls = cover[k] & 15;
+      if (cls !== COVER.wild && cls !== COVER.grass && cls !== COVER.scrub) continue;
+      let tall = 0,
+        low = 0,
+        all = 0;
+      for (let dr = -2; dr <= 2; dr++)
+        for (let dc = -2; dc <= 2; dc++) {
+          const rr = vr + dr,
+            cc = vc + dc;
+          if (rr < 0 || cc < 0 || rr >= vRows || cc >= vCols) continue;
+          const h = chm[rr * vCols + cc];
+          all++;
+          if (h > 4) tall++;
+          else if (h > 0.8) low++;
+        }
+      if (tall >= all * 0.5) cover[k] = (cover[k] & 0xf0) | COVER.wood;
+      else if (tall + low >= all * 0.5 && cls !== COVER.grass) cover[k] = (cover[k] & 0xf0) | COVER.scrub;
+    }
 }
 
 // Small water bodies such as ponds and swimming pools.
@@ -1064,7 +1205,9 @@ try {
       const at = e.type === 'node' ? e : e.center;
       if (!at) return null;
       const p = project(at.lat, at.lon);
-      return { k: t.amenity ?? t.shop ?? t.leisure ?? t.tourism, n: t.name ?? '', x: p.x, z: p.z };
+      // Pizza places are their own kind, for deliveries.
+      const pizza = /pizza/.test(t.cuisine ?? '') && ['restaurant', 'cafe', 'fast_food'].includes(t.amenity);
+      return { k: pizza ? 'pizza' : (t.amenity ?? t.shop ?? t.leisure ?? t.tourism), n: t.name ?? '', x: p.x, z: p.z };
     })
     .filter((p) => p && p.k && inside(p));
 } catch {
@@ -1111,18 +1254,157 @@ const places = {
 };
 
 // ---------------------------------------------------------------------------------------
+// Trees: off roads and out of buildings, plus mapped street trees the 2010 scan predates.
+const treeKinds = ['redwood', 'oak', 'bay', 'eucalyptus', 'bush'];
+const parkData = await readFile(new URL('parks.json', rawDir), 'utf8')
+  .then((text) => JSON.parse(text).elements ?? [])
+  .catch(() => {
+    console.warn('No park details cached; run npm run map:fetch.');
+    return [];
+  });
+const placedTrees = [];
+{
+  const G = 20;
+  const segments = new Map();
+  const put = (grid, gx, gz, v) => {
+    const key = gx * 100000 + gz;
+    if (!grid.has(key)) grid.set(key, []);
+    grid.get(key).push(v);
+  };
+  for (const e of edges)
+    for (let i = 1; i < e.points.length; i++) {
+      const a = e.points[i - 1],
+        b = e.points[i];
+      const pad = e.width / 2 + 3;
+      for (let gx = Math.floor((Math.min(a.x, b.x) - pad) / G); gx <= Math.floor((Math.max(a.x, b.x) + pad) / G); gx++)
+        for (let gz = Math.floor((Math.min(a.z, b.z) - pad) / G); gz <= Math.floor((Math.max(a.z, b.z) + pad) / G); gz++) put(segments, gx, gz, { a, b, half: e.width / 2 });
+    }
+  const blocks = new Map();
+  buildings.forEach((b) => {
+    const xs = b.ring.map((p) => p.x),
+      zs = b.ring.map((p) => p.z);
+    for (let gx = Math.floor((Math.min(...xs) - 3) / G); gx <= Math.floor((Math.max(...xs) + 3) / G); gx++)
+      for (let gz = Math.floor((Math.min(...zs) - 3) / G); gz <= Math.floor((Math.max(...zs) + 3) / G); gz++) put(blocks, gx, gz, b);
+  });
+  const segmentDistance = (x, z, a, b) => {
+    const dx = b.x - a.x,
+      dz = b.z - a.z;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+  };
+  const onRoad = (x, z, margin) =>
+    (segments.get(Math.floor(x / G) * 100000 + Math.floor(z / G)) ?? []).some((s) => segmentDistance(x, z, s.a, s.b) < s.half + margin);
+  const inBuilding = (x, z, margin) =>
+    (blocks.get(Math.floor(x / G) * 100000 + Math.floor(z / G)) ?? []).some((b) => {
+      if (insideRing(b.ring, x, z)) return true;
+      for (let i = 0, j = b.ring.length - 1; i < b.ring.length; j = i++) if (segmentDistance(x, z, b.ring[j], b.ring[i]) < margin) return true;
+      return false;
+    });
+  const [r0, r1] = runway.centerline;
+  const clear = (x, z) =>
+    heightAt(x, z) >= 0.8 &&
+    x > minX + 2 &&
+    z > minZ + 2 &&
+    x < minX + (cols - 1) * CELL - 2 &&
+    z < minZ + (rows - 1) * CELL - 2 &&
+    segmentDistance(x, z, r0, r1) >= 220 &&
+    !onRoad(x, z, 2.5) &&
+    !inBuilding(x, z, 2);
+  const offsets = [[0, 0]];
+  for (const d of [1.5, 3, 4]) for (let a = 0; a < 8; a++) offsets.push([Math.cos((a * Math.PI) / 4) * d, Math.sin((a * Math.PI) / 4) * d]);
+  let moved = 0,
+    dropped = 0;
+  for (const t of scanTrees) {
+    const spot = offsets.find(([dx, dz]) => clear(t.x + dx, t.z + dz));
+    if (!spot) {
+      dropped++;
+      continue;
+    }
+    if (spot[0] || spot[1]) moved++;
+    placedTrees.push({ ...t, x: t.x + spot[0], z: t.z + spot[1] });
+  }
+  // Mapped street trees with no scanned tree beside them.
+  const near = new Map();
+  for (const t of placedTrees) put(near, Math.floor(t.x / G), Math.floor(t.z / G), t);
+  let added = 0;
+  for (const el of parkData) {
+    if (el.type !== 'node' || el.tags?.natural !== 'tree') continue;
+    const p = project(el.lat, el.lon);
+    if (!clear(p.x, p.z)) continue;
+    const close = [];
+    for (let gx = -1; gx <= 1; gx++) for (let gz = -1; gz <= 1; gz++) close.push(...(near.get((Math.floor(p.x / G) + gx) * 100000 + Math.floor(p.z / G) + gz) ?? []));
+    if (close.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 3)) continue;
+    placedTrees.push({ x: p.x, z: p.z, h: 8, crown: 3, kind: 'oak' });
+    added++;
+  }
+  const counts = {};
+  for (const t of placedTrees) counts[t.kind] = (counts[t.kind] ?? 0) + 1;
+  if (placedTrees.length)
+    console.log(
+      `Trees: ${placedTrees.length} (${Object.entries(counts)
+        .map(([k, v]) => `${v} ${k}`)
+        .join(', ')}), ${moved} moved off roads or buildings, ${dropped} dropped, ${added} street trees added`,
+    );
+}
+// Named hilltops, for the view.
+for (const el of parkData) {
+  if (el.type !== 'node' || el.tags?.natural !== 'peak' || !el.tags.name) continue;
+  const p = project(el.lat, el.lon);
+  if (inside(p)) pois.push({ k: 'peak', n: el.tags.name, x: p.x, z: p.z });
+}
+
+// Parks: sports pitches, playgrounds and park areas from the extract; benches, tables,
+// fountains and playground equipment from the park details.
+const equipmentKinds = {
+  swing: 'swings',
+  basketswing: 'swings',
+  slide: 'slide',
+  structure: 'playStructure',
+  springy: 'springRider',
+  seesaw: 'seesaw',
+  sandpit: 'sandbox',
+  climbingframe: 'climbingDome',
+  roundabout: 'merryGoRound',
+};
+const parks = { pitches: [], playgrounds: [], areas: [], items: [] };
+for (const w of ways) {
+  const t = w.tags;
+  if (!t || w.geometry.length < 4) continue;
+  if (!['pitch', 'playground', 'park', 'garden'].includes(t.leisure)) continue;
+  const ring = simplify(toPoints(w.geometry), 0.3).slice(0, -1);
+  if (ring.length < 3 || !ring.every(inside) || Math.abs(signedArea(ring)) < 8) continue;
+  if (t.leisure === 'pitch') parks.pitches.push({ s: (t.sport ?? '').split(';')[0], p: ring });
+  else if (t.leisure === 'playground') parks.playgrounds.push({ n: t.name ?? '', p: ring });
+  else parks.areas.push({ n: t.name ?? '', p: ring });
+}
+for (const el of parkData) {
+  if (el.type !== 'node') continue;
+  const t = el.tags ?? {};
+  const kind = t.amenity === 'bench' ? 'bench' : t.amenity === 'picnic_table' || t.leisure === 'picnic_table' ? 'picnicTable' : t.amenity === 'drinking_water' ? 'fountain' : equipmentKinds[t.playground];
+  if (!kind) continue;
+  const p = project(el.lat, el.lon);
+  if (inside(p)) parks.items.push({ k: kind, x: p.x, z: p.z });
+}
+console.log(`Parks: ${parks.pitches.length} pitches, ${parks.playgrounds.length} playgrounds, ${parks.areas.length} park areas, ${parks.items.length} mapped benches, tables and equipment`);
+
+// Sorted into rows for locality when loading.
+placedTrees.sort((a, b) => Math.floor(a.z / 64) - Math.floor(b.z / 64) || a.x - b.x);
+
+// ---------------------------------------------------------------------------------------
 // Output
+const treeOffset = cols * rows * 3 + ((8 - ((cols * rows * 3) % 8)) % 8);
 const q = (v) => Math.round(v * 10);
 const flat = (points) => points.flatMap((p) => [q(p.x), q(p.z)]);
 const json = {
   version: 1,
   attribution: '© OpenStreetMap contributors (ODbL). Elevation: Terrain Tiles on AWS (USGS 3DEP and others).',
   origin: area.origin,
-  units: 'Coordinates are decimeters; bridge deck heights (d) are centimeters. Heights in the binary are decimeters (Int16).',
+  units: 'Coordinates are decimeters; bridge deck heights (d) are centimeters. Heights in the binary are decimeters (Int16); trees are 8 bytes each: x, z (Uint16, 1/8 m from minX, minZ), height (1/3 m), crown radius (dm), kind.',
   terrain: { minX, minZ, cols, rows, cell: CELL },
   kinds,
   buildingTypes,
   coverClasses: Object.keys(COVER),
+  trees: { offset: treeOffset, count: placedTrees.length, kinds: treeKinds },
   nodes: nodes.flatMap((p) => [q(p.x), q(p.z)]),
   edges: edges.map((e) => {
     const out = { a: e.a, b: e.b, k: e.kind, w: q(e.width), p: flat(e.points.slice(1, -1)) };
@@ -1146,6 +1428,12 @@ const json = {
   places,
   controls: { signals: [...controls.signals], stops: [...controls.stops.values()].flat() },
   pois: pois.map((p) => ({ k: p.k, n: p.n, x: q(p.x), z: q(p.z) })),
+  parks: {
+    pitches: parks.pitches.map((p) => ({ s: p.s, p: flat(p.p) })),
+    playgrounds: parks.playgrounds.map((p) => ({ n: p.n, p: flat(p.p) })),
+    areas: parks.areas.map((p) => ({ n: p.n, p: flat(p.p) })),
+    items: parks.items.map((i) => ({ k: i.k, x: q(i.x), z: q(i.z) })),
+  },
   airfield: {
     centerline: flat(runway.centerline),
     width: q(runway.width),
@@ -1154,11 +1442,19 @@ const json = {
     taxiways: runway.taxiways.map(flat),
   },
 };
-const binary = Buffer.alloc(cols * rows * 3);
+const binary = Buffer.alloc(treeOffset + placedTrees.length * 8);
 for (let k = 0; k < cols * rows; k++) {
   binary.writeInt16LE(Math.max(-32000, Math.min(32000, Math.round(heights[k] * 10))), k * 2);
   binary[cols * rows * 2 + k] = cover[k];
 }
+placedTrees.forEach((t, i) => {
+  const o = treeOffset + i * 8;
+  binary.writeUInt16LE(Math.round((t.x - minX) * 8), o);
+  binary.writeUInt16LE(Math.round((t.z - minZ) * 8), o + 2);
+  binary[o + 4] = Math.min(255, Math.round(t.h * 3));
+  binary[o + 5] = Math.min(255, Math.round(t.crown * 10));
+  binary[o + 6] = treeKinds.indexOf(t.kind);
+});
 await mkdir(new URL('../public/data/', import.meta.url), { recursive: true });
 await writeFile(new URL('../public/data/mill-valley.json', import.meta.url), JSON.stringify(json));
 await writeFile(new URL('../public/data/mill-valley.bin', import.meta.url), binary);

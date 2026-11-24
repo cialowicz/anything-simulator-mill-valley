@@ -9,13 +9,19 @@ import {
   animalKinds,
   animalModel,
   carModel,
+  hoopRim,
+  parkColliders,
+  parkKinds,
+  parkModel,
   personModel,
   planeModel,
   propKinds,
   propModel,
   randomLook,
+  treeFarModel,
   treeKinds,
   treeModel,
+  type ParkKind,
   type PersonModel,
 } from '../../src/world/models';
 
@@ -378,6 +384,22 @@ describe('trees', () => {
   });
 });
 
+describe('far-away trees', () => {
+  it.each(treeKinds.map((k) => [k] as const))('%s keeps its size in a fraction of the triangles', (kind) => {
+    for (const variant of [0, 1]) {
+      const near = treeModel(kind, variant),
+        far = treeFarModel(kind, variant);
+      expectWellFormed(far);
+      if (kind !== 'bush') expect(far.triangleCount).toBeLessThanOrEqual(Math.max(36, near.triangleCount / 3));
+      const a = near.bounds(),
+        b = far.bounds();
+      expect(b.max[1]).toBeCloseTo(a.max[1], 0);
+      const spread = (m: typeof a) => (m.max[0] - m.min[0] + m.max[2] - m.min[2]) / 4;
+      expect(Math.abs(spread(b) - spread(a))).toBeLessThan(spread(a) * 0.15);
+    }
+  });
+});
+
 describe('props', () => {
   it.each(propKinds.map((k) => [k] as const))('%s is well formed and in budget', (kind) => {
     const mesh = propModel(kind);
@@ -421,6 +443,95 @@ describe('props', () => {
   it('repaints the race gate', () => {
     expect(propModel('raceGate', 0, 0x2255dd).colors).not.toEqual(propModel('raceGate').colors);
     expect(propModel('raceGate', 0, 0x2255dd).positions).toEqual(propModel('raceGate').positions);
+  });
+});
+
+describe('park equipment', () => {
+  // Height of the top of each piece [min, max] and, where it matters, its width along x.
+  const sizes: Record<ParkKind, { h: [number, number]; w?: [number, number] }> = {
+    swings: { h: [2.2, 2.8], w: [3.4, 3.9] },
+    playStructure: { h: [3.0, 3.5], w: [3.2, 4.4] },
+    slide: { h: [1.6, 2.0] },
+    seesaw: { h: [0.9, 1.4], w: [3.4, 3.8] },
+    springRider: { h: [0.8, 1.0] },
+    climbingDome: { h: [1.9, 2.1], w: [3.3, 3.6] },
+    sandbox: { h: [0.25, 0.5], w: [2.9, 3.1] },
+    merryGoRound: { h: [0.8, 1.2], w: [2.3, 2.5] },
+    basketballHoop: { h: [3.5, 4.2] },
+    soccerGoal: { h: [2.3, 2.7], w: [7.2, 7.8] },
+    tennisNet: { h: [1.0, 1.2], w: [12.7, 13.0] },
+    backstop: { h: [3.8, 4.3], w: [11, 13] },
+    bleachers: { h: [1.2, 2.4], w: [5.8, 6.3] },
+    fitnessBars: { h: [2.0, 2.4] },
+  };
+  const playground = new Set<ParkKind>(['swings', 'playStructure', 'slide', 'seesaw', 'springRider', 'climbingDome', 'sandbox', 'merryGoRound', 'fitnessBars']);
+
+  it.each(parkKinds.map((k) => [k] as const))('%s is well formed, in budget, and at its real size', (kind) => {
+    const budget = kind === 'playStructure' || kind === 'climbingDome' ? 500 : 300;
+    for (let variant = 0; variant < 4; variant++) {
+      const mesh = parkModel(kind, variant);
+      expectWellFormed(mesh);
+      expect(mesh.triangleCount).toBeLessThan(budget);
+      const { min, max } = mesh.bounds();
+      expect(Math.abs(min[1])).toBeLessThan(0.05);
+      expect(max[1]).toBeGreaterThanOrEqual(sizes[kind].h[0]);
+      expect(max[1]).toBeLessThanOrEqual(sizes[kind].h[1]);
+      const w = sizes[kind].w;
+      if (w) {
+        expect(max[0] - min[0]).toBeGreaterThanOrEqual(w[0]);
+        expect(max[0] - min[0]).toBeLessThanOrEqual(w[1]);
+      }
+      sameArrays(mesh, parkModel(kind, variant));
+    }
+    const [a, b] = [parkModel(kind, 0), parkModel(kind, 1)];
+    expect(a.positions).toEqual(b.positions);
+    if (playground.has(kind)) expect(a.colors).not.toEqual(b.colors);
+  });
+
+  it.each(parkKinds.map((k) => [k] as const))('%s has colliders inside its model', (kind) => {
+    const colliders = parkColliders(kind);
+    if (kind === 'sandbox') expect(colliders).toEqual([]);
+    else expect(colliders.length).toBeGreaterThan(0);
+    const { min, max } = parkModel(kind).bounds();
+    for (const c of colliders) {
+      for (const v of [c.x, c.z, c.radius, c.height]) expect(Number.isFinite(v)).toBe(true);
+      expect(c.x).toBeGreaterThanOrEqual(min[0] - 0.01);
+      expect(c.x).toBeLessThanOrEqual(max[0] + 0.01);
+      expect(c.z).toBeGreaterThanOrEqual(min[2] - 0.01);
+      expect(c.z).toBeLessThanOrEqual(max[2] + 0.01);
+      expect(c.radius).toBeGreaterThan(0);
+      expect(c.height).toBeGreaterThan(0);
+      expect(c.height).toBeLessThanOrEqual(max[1] + 0.05);
+    }
+  });
+
+  it('hangs the basketball rim at regulation height in front of the board', () => {
+    expect(hoopRim.y).toBeGreaterThanOrEqual(3.0);
+    expect(hoopRim.y).toBeLessThanOrEqual(3.1);
+    const mesh = parkModel('basketballHoop');
+    const p = mesh.positions;
+    const rim: number[] = [];
+    for (let i = 0; i < p.length; i += 3)
+      if (p[i + 1] > 2.5 && Math.abs(Math.hypot(p[i], p[i + 2] - hoopRim.z) - hoopRim.radius) < 0.03) rim.push(p[i + 1]);
+    expect(rim.length).toBeGreaterThan(20);
+    const mean = rim.reduce((s, y) => s + y, 0) / rim.length;
+    expect(mean).toBeGreaterThanOrEqual(3.0);
+    expect(mean).toBeLessThanOrEqual(3.1);
+    // The rim and backboard hang out toward -z, about 1.2 m from the pole.
+    expect(hoopRim.z).toBeLessThan(-1.2);
+    expect(mesh.bounds().min[2]).toBeLessThan(-1.7);
+  });
+
+  it('sags the tennis net from its posts to the middle', () => {
+    const p = parkModel('tennisNet').positions;
+    let middle = 0,
+      post = 0;
+    for (let i = 0; i < p.length; i += 3) {
+      if (Math.abs(p[i]) < 0.05) middle = Math.max(middle, p[i + 1]);
+      if (Math.abs(Math.abs(p[i]) - 6.4) < 0.06) post = Math.max(post, p[i + 1]);
+    }
+    expect(middle).toBeCloseTo(0.914, 2);
+    expect(post).toBeCloseTo(1.07, 2);
   });
 });
 
