@@ -1,0 +1,62 @@
+import { expect, test } from '@playwright/test';
+import { advanceTime, captureMouse, startPlaying } from './controls';
+
+test.use({ deviceScaleFactor: 0.5 });
+
+type Sim = {
+  game: import('../../src/gameplay/simulation').Simulation;
+  story: import('../../src/gameplay/story').Story;
+};
+
+test('talk to Mayor Rosa, open the journal, and find a place and an acorn', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 200);
+  await expect(page.locator('#objective')).toHaveText(/Talk to Mayor Rosa/);
+  // Walk up beside the mayor.
+  await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    const m = story.map.characters.mayor;
+    Object.assign(game.walker, { x: m.x + 2, z: m.z });
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  await expect(page.locator('#dialogue')).toBeVisible();
+  await expect(page.locator('#dialogue-speaker')).toHaveText('Mayor Rosa Alvarez');
+  // Read to the end, answering the question on the way.
+  for (let i = 0; i < 8 && (await page.locator('#dialogue').isVisible()); i++) await page.locator('#dialogue-choices button').first().click();
+  await expect(page.locator('#dialogue')).toBeHidden();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 200);
+  await expect(page.locator('#objective')).toHaveText(/Check the monster sightings · 0 \/ 3/);
+
+  await page.keyboard.press('j');
+  await advanceTime(page, 100);
+  await expect(page.locator('#journal')).toBeVisible();
+  await expect(page.locator('#journal-mission')).toHaveText('Sightings');
+  await expect(page.locator('#journal-finished')).toContainText('Strange Things');
+  await page.locator('#journal-close').click();
+  await captureMouse(page, 'Resume');
+
+  // Onto the first acorn and the farthest discovery from the start.
+  const before = await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    const a = story.map.acorns[0];
+    Object.assign(game.walker, { x: a.x, z: a.z });
+    return story.progress.found.length;
+  });
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    const d = story.map.discoveries[story.map.discoveries.length - 1];
+    Object.assign(game.walker, { x: d.x + 5, z: d.z });
+  });
+  await advanceTime(page, 300);
+  const after = await page.evaluate(() => {
+    const { story } = (window as unknown as { simulator: Sim }).simulator;
+    return { acorns: story.progress.acorns.length, found: story.progress.found.length };
+  });
+  expect(after.acorns).toBe(1);
+  expect(after.found).toBeGreaterThan(before);
+});

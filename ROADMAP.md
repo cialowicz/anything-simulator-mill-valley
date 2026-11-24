@@ -22,6 +22,7 @@
 - [Your character](specs/16-character.md) — A character creator for name, body, hair, facial hair, glasses and clothes, saved in the browser, plus the real barbers and clothes shops around town for a restyle.
 - [Bicycles and motorcycles](specs/17-bikes.md) — A BMX, road bike, mountain bike, scooter, dirt bike, sport bike and cruiser to ride, with leaning, a seated rider, traction control, and townspeople riding in traffic and on trails.
 - [Weapons](specs/18-weapons.md) — A bat, pistol, shotgun and rifle on foot, with magazines, reloads, a shoulder camera and rifle scope. Anything can be hit as a cartoon knockout: people fall and get up, crowds scatter, cars stall and smoke, and coyotes and mountain lions fade away.
+- [The story](specs/22-story.md) — "The Night Things": six townspeople with scripted conversations give nine missions, from scouting monster sightings and collecting slime samples to defending Tam Valley Elementary and destroying the nest on Mt. Tamalpais; plus discoveries, golden acorns, first-aid kits, a journal and saved progress.
 - [Real building heights](specs/03-mill-valley-map.md) — 90% of buildings take their height from Microsoft's imagery-based building footprints, with roof rises and eaves to match; every fast-travel place now has a car parked nearby.
 - [LiDAR roofs](specs/03-mill-valley-map.md) — About a third of buildings get their real roof (flat, gable or hip, with its eaves, rise and ridge direction) fitted to USGS LiDAR points.
 - [Garages and car weapons](specs/21-garage.md) — Mill Valley's real repair shops, tire shops and car dealers are garages: stop on the pad to repair and reload, and fit twin machine guns or a rocket pod, a ram plate, armor plates and paint, all free.
@@ -44,7 +45,7 @@ Building in phases, with a check-in after each:
 4. ~~Zombies in slow packs, and other monsters outside the core areas.~~ Done.
 5. ~~Flowing water that reacts to weather and movement, swimming and diving with things to see underwater, and drowning in a sunk vehicle.~~ Done.
 6. ~~Repair shops that add guns, rockets and ram plates to cars.~~ Done.
-7. Goals: discoveries, items, missions, scripted NPC conversations, and a plot to protect the town from the monsters.
+7. ~~Goals: discoveries, items, missions, scripted NPC conversations, and a plot to protect the town from the monsters.~~ Done.
 
 Better sound, in phases with a check-in after each:
 

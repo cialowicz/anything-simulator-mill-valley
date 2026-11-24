@@ -41,6 +41,10 @@ import { shopSpots, shopTitle } from '../gameplay/shops';
 import { Creator } from './creator';
 import { GaragePanel } from './garage-panel';
 import { garageSpots } from '../gameplay/garage';
+import { Story } from '../gameplay/story';
+import { storyMap, townSafeAreas } from '../gameplay/story-map';
+import { StoryRenderer } from './story-actors';
+import { DialoguePanel, JournalPanel } from './story-ui';
 import { Weather } from '../gameplay/weather';
 import { Ripples, waveHeight, waveSet } from '../gameplay/water';
 import { SeaLife, reefSpots, wreckSpot } from '../gameplay/sealife';
@@ -109,15 +113,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   });
   game.wildlife = wildlife;
   // Monsters out past the edges of town; downtown, the airfield and the school are safe.
-  const apron = world.airfield.apron;
   const monsters = new Monsters(world, habitat, {
     seed: 66,
     night: () => sky.lightsOn,
-    safe: [
-      { x: 0, z: 0, radius: 700 },
-      { x: apron.reduce((t, p) => t + p.x, 0) / apron.length, z: apron.reduce((t, p) => t + p.z, 0) / apron.length, radius: 600 },
-      { x: world.places.school.x, z: world.places.school.z, radius: 300 },
-    ],
+    safe: townSafeAreas(world),
     groupsDay: 3,
     groupsNight: 6,
   });
@@ -248,10 +247,31 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Your character, from the creator or the shops, saved in the browser.
   let hero = loadHero(storage);
   const walker = new WalkerActor(app, world, hero.look);
+  // The story: missions from the town's people, pickups and discoveries, saved as you go.
+  const story = new Story(storyMap(world, layout, game.garages, monsters.options.safe), { storage, monsters });
+  story.heroName = hero.name;
+  game.story = story;
+  const storyActors = new StoryRenderer(app, world, story);
+  const backToGame = () => {
+    game.resume();
+    void canvas.requestPointerLock();
+  };
+  const dialogue = new DialoguePanel(story, game, backToGame);
+  const journal = new JournalPanel(story, game, backToGame);
+  const pauseFor = (open: () => void) => {
+    game.pause();
+    if (document.pointerLockElement) document.exitPointerLock();
+    open();
+  };
+  game.onTalk = (id) => pauseFor(() => dialogue.show(id as Parameters<DialoguePanel['show']>[0]));
+  document.getElementById('new-story')!.addEventListener('click', () => {
+    if (confirm('Start the story over? Your missions, discoveries, acorns and items will be reset.')) story.reset();
+  });
   const creator = new Creator(
     hero,
     (changed) => {
       hero = changed;
+      story.heroName = hero.name;
       walker.setLook(hero.look);
       saveHero(storage, hero);
     },
@@ -280,7 +300,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   );
   game.onGarage = (g, e) => {
     const spec = e.spec;
-    garage.show(g.name || 'Garage', e.loadout, e.paint ?? (spec.kind === 'car' ? spec.paint : undefined), spec.kind === 'car' && Boolean(spec.bike));
+    garage.show(g.name || 'Garage', e.loadout, e.paint ?? (spec.kind === 'car' ? spec.paint : undefined), spec.kind === 'car' && Boolean(spec.bike), story.unlockedPaints());
     game.pause();
     if (document.pointerLockElement) document.exitPointerLock();
   };
@@ -304,6 +324,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   });
 
   extraKeys.Tab = () => hud.toggleMap();
+  extraKeys.KeyJ = () => {
+    if (!game.paused) pauseFor(() => journal.show());
+  };
+  hud.objective = () => (game.plane || game.mode === game.layout.raceVehicle ? null : story.objective(game));
+  hud.people = () => Object.entries(story.map.characters).map(([id, c]) => ({ x: c.x, z: c.z, news: story.hasNews(id as Parameters<Story['hasNews']>[0]) }));
   hud.threats = () => monsters.monsters.filter((m) => m.state !== 'defeated');
   // Sound starts with the Play click, since browsers only allow audio after one.
   const audio = new SoundSystem();
@@ -564,6 +589,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       fog: [app.scene.fog.start, app.scene.fog.end],
     });
     sea.update(dt, eye, 150);
+    storyActors.update(dt, eye, game.plane ? null : (story.objective(game).target ?? null));
     scenery.update(eye, 2, elapsed);
     signals.update(eye, traffic.time);
     listen(eye, dt);
@@ -583,5 +609,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   hud.text();
   app.on('update', frame);
   app.start();
-  Object.assign(window, { simulator: { game, world, traffic, control, scenery, app, settings, clock, sky: () => sky, nav: hud.nav, vehicles, audio, wildlife, monsters, sealife, weather, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { game, world, traffic, control, scenery, app, settings, clock, sky: () => sky, nav: hud.nav, vehicles, audio, wildlife, monsters, sealife, weather, story, hero: () => hero, creator } });
 }

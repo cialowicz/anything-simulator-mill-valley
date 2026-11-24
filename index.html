@@ -21,11 +21,12 @@
           <div class="menu-buttons">
             <button id="play" disabled>Play <span aria-hidden="true">▶</span></button>
             <button id="character" type="button" class="secondary">Character</button>
+            <button id="new-story" type="button" class="secondary">New story</button>
           </div>
           <details>
             <summary>Controls</summary>
             <p>
-              <b>On foot:</b> WASD walk, Shift run, Space jump, E enter a vehicle. 1 bat, 2 pistol, 3 shotgun, 4 rifle, Q put away; click to swing or fire, right-click to aim, F to reload. In the water, hold C to dive and Space to swim up.<br />
+              <b>On foot:</b> WASD walk, Shift run, Space jump, E enter a vehicle. 1 bat, 2 pistol, 3 shotgun, 4 rifle, Q put away; click to swing or fire, right-click to aim, F to reload. In the water, hold C to dive and Space to swim up. E talks to people with a yellow !, and J opens your journal.<br />
               <b>Driving:</b> W gas, S brake and reverse, A/D steer, Space handbrake. E jumps out, even
               at speed (ouch!). Walk up to a slow car in traffic and press E to take it.<br />
               <b>Flying:</b> point with the mouse where you want to go; pull the mouse back to climb, like
@@ -99,6 +100,30 @@
           <span></span>
           <button type="button" id="garage-done">Done</button>
         </div>
+      </section>
+      <section id="dialogue" aria-label="Conversation" aria-live="polite" hidden>
+        <h2 id="dialogue-speaker"></h2>
+        <p id="dialogue-text"></p>
+        <div id="dialogue-choices"></div>
+      </section>
+      <section id="journal" aria-label="Journal" hidden>
+        <h2>Journal</h2>
+        <h3 id="journal-mission"></h3>
+        <p id="journal-objective"></p>
+        <div class="journal-columns">
+          <div>
+            <h4>Missions done</h4>
+            <ul id="journal-finished"></ul>
+            <h4>Carrying</h4>
+            <ul id="journal-items"></ul>
+          </div>
+          <div>
+            <h4>Golden acorns <span id="journal-acorns"></span></h4>
+            <h4>Places discovered <span id="journal-places"></span></h4>
+            <ul id="journal-recent"></ul>
+          </div>
+        </div>
+        <div class="creator-buttons"><span></span><button type="button" id="journal-close">Close</button></div>
       </section>
       <div id="underwater" aria-hidden="true"></div>
       <canvas id="overlay" aria-hidden="true"></canvas>

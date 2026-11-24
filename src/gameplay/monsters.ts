@@ -8,8 +8,8 @@ import type { Habitat } from './animals';
 import type { Simulation, Target } from './simulation';
 import type { WeaponId } from './weapons';
 
-export type MonsterKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'smallSlime';
-export type GroupKind = 'zombie' | 'runner' | 'brute' | 'slime';
+export type MonsterKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'smallSlime' | 'nest';
+export type GroupKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'nest';
 export type MonsterState = 'wander' | 'chase' | 'down' | 'defeated';
 
 interface KindRules {
@@ -32,6 +32,8 @@ interface KindRules {
   immovable?: boolean;
   /** Splits into this when defeated. */
   splits?: MonsterKind;
+  /** Never moves or attacks (the nest). */
+  stationary?: boolean;
 }
 
 export const monsterRules = {
@@ -41,6 +43,8 @@ export const monsterRules = {
     brute: { health: 400, walk: 1.2, run: 2, damage: 30, every: 2, radius: 0.95, height: 3, weak: { rifle: 2 }, immovable: true },
     slime: { health: 50, walk: 1, run: 1.5, damage: 5, every: 1, radius: 0.6, height: 0.9, weak: { bat: 2, pistol: 0.6, shotgun: 0.6, rifle: 0.6 }, splits: 'smallSlime' },
     smallSlime: { health: 25, walk: 1, run: 1.7, damage: 3, every: 1, radius: 0.4, height: 0.55, weak: { bat: 2, pistol: 0.6, shotgun: 0.6, rifle: 0.6 } },
+    // The nest on Mt. Tamalpais: a huge pod that never moves. Rockets count as shotgun blasts.
+    nest: { health: 1500, walk: 0, run: 0, damage: 0, every: 99, radius: 2.2, height: 3.6, weak: { shotgun: 1.5, rifle: 1.2 }, immovable: true, stationary: true },
   } satisfies Record<MonsterKind, KindRules> as Record<MonsterKind, KindRules>,
   sense: 40,
   senseNight: 60,
@@ -65,6 +69,10 @@ export interface SafeArea {
 
 export interface Monster {
   id: number;
+  /** Which story event it belongs to ('wave', 'nest', 'nestHelper'), if any. */
+  tag?: string;
+  /** Where it's headed when it isn't chasing you, and how close counts as there. */
+  goal?: { x: number; z: number; radius: number };
   /** When a ram plate last hit it. */
   rammed?: number;
   kind: MonsterKind;
@@ -107,6 +115,9 @@ export class Monsters {
   readonly groups: MonsterGroup[] = [];
   /** Attacks since the audio last collected them, for sounds. */
   readonly events: { kind: MonsterKind; x: number; z: number }[] = [];
+  /** Defeats and arrivals at their goal since the story last collected them. */
+  readonly defeats: { kind: MonsterKind; x: number; z: number; tag?: string }[] = [];
+  readonly arrivals: { kind: MonsterKind; tag?: string }[] = [];
   private rand: () => number;
   private nextId = 0;
   private refill = 0;
@@ -216,6 +227,7 @@ export class Monsters {
   }
 
   private defeat(m: Monster) {
+    this.defeats.push({ kind: m.kind, x: m.x, z: m.z, tag: m.tag });
     m.state = 'defeated';
     m.timer = 2;
     m.speed = 0;
@@ -226,6 +238,7 @@ export class Monsters {
           s = Math.sin(m.yaw);
         const small = this.make(split, m.group, m.x + c * side * 0.8, m.z - s * side * 0.8);
         small.state = 'chase';
+        small.tag = m.tag;
       }
   }
 
@@ -248,12 +261,12 @@ export class Monsters {
       });
   }
 
-  /** Brutes stand their ground against vehicles. */
+  /** Brutes and the nest stand their ground against vehicles. */
   obstacles(x: number, z: number, radius: number): KinematicBox[] {
     return this.monsters
-      .filter((m) => m.kind === 'brute' && m.state !== 'defeated' && Math.hypot(m.x - x, m.z - z) < radius + 2)
+      .filter((m) => monsterRules.kinds[m.kind].immovable && m.state !== 'defeated' && Math.hypot(m.x - x, m.z - z) < radius + 3)
       .map((m) => ({
-        circles: [{ x: m.x, z: m.z, radius: monsterRules.kinds.brute.radius, y0: m.y, y1: m.y + 3 }],
+        circles: [{ x: m.x, z: m.z, radius: monsterRules.kinds[m.kind].radius, y0: m.y, y1: m.y + monsterRules.kinds[m.kind].height }],
         velocity: new V3(0, 0, 0),
       }));
   }
@@ -272,7 +285,7 @@ export class Monsters {
     const player = sim.active;
     // Leave when far behind; new groups appear now and then.
     for (const g of [...this.groups])
-      if (g.members.every((m) => Math.hypot(m.x - player.x, m.z - player.z) > monsterRules.despawn)) this.removeGroup(g);
+      if (!g.members.some((m) => m.tag) && g.members.every((m) => Math.hypot(m.x - player.x, m.z - player.z) > monsterRules.despawn)) this.removeGroup(g);
     this.refill -= dt;
     if (this.refill <= 0) {
       this.refill = 1.5;
@@ -315,6 +328,11 @@ export class Monsters {
     for (const m of this.monsters) if (m.state !== 'defeated') this.act(m, dt, sim, player, night);
   }
 
+  /** Takes away every monster with this story tag at once. */
+  removeTagged(tag: string) {
+    for (const m of this.monsters.filter((m) => m.tag === tag)) this.remove(m);
+  }
+
   private remove(m: Monster) {
     this.monsters.splice(this.monsters.indexOf(m), 1);
     const g = m.group;
@@ -329,6 +347,10 @@ export class Monsters {
 
   private act(m: Monster, dt: number, sim: Simulation, player: { x: number; z: number }, night: boolean) {
     const r = monsterRules.kinds[m.kind];
+    if (r.stationary) {
+      m.speed = 0;
+      return;
+    }
     m.cooldown = Math.max(0, m.cooldown - dt);
     if (m.state === 'down') {
       m.timer -= dt;
@@ -365,6 +387,19 @@ export class Monsters {
       }
       const pace = r.lunge && d < (r.lungeRange ?? 0) ? r.lunge : r.run;
       return this.move(m, { x: dx / d, z: dz / d }, pace, dt);
+    }
+    // Headed somewhere: on toward it, and gone once there.
+    if (m.goal) {
+      const gx = m.goal.x - m.x,
+        gz = m.goal.z - m.z;
+      const gd = Math.hypot(gx, gz);
+      if (gd < m.goal.radius + 4) {
+        this.arrivals.push({ kind: m.kind, tag: m.tag });
+        m.state = 'defeated';
+        m.timer = 0;
+        return;
+      }
+      return this.move(m, { x: gx / gd, z: gz / gd }, r.run, dt);
     }
     // Wander near home, with pauses.
     m.wanderTimer -= dt;

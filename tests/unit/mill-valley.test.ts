@@ -9,6 +9,9 @@ import { shopSpots } from '../../src/gameplay/shops';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { bikeStyles } from '../../src/gameplay/vehicles';
 import { damageRules } from '../../src/gameplay/damage';
+import { garageSpots } from '../../src/gameplay/garage';
+import { storyMap, townSafeAreas } from '../../src/gameplay/story-map';
+import { characterIds } from '../../src/gameplay/story';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readFileSync('public/data/mill-valley.bin');
@@ -123,6 +126,49 @@ describe('the real Mill Valley map', () => {
       if (b.roof === 'flat') expect(b.rise).toBeUndefined();
       else expect(b.rise).toBeGreaterThanOrEqual(0.5), expect(b.ridge).toBeGreaterThanOrEqual(0), expect(b.ridge).toBeLessThan(Math.PI);
     }
+  });
+
+  it('sets the story in the real town: people, sightings, the creek, the nest, discoveries and acorns', () => {
+    const layout = millValleyLayout(world);
+    const safe = townSafeAreas(world);
+    const m = storyMap(world, layout, garageSpots(world), safe);
+    const dry = (q: { x: number; z: number }) => world.ground(q.x, q.z, 1e4).y > world.waterLevel + 0.3;
+    const clear = (q: { x: number; z: number }) => {
+      const y = world.ground(q.x, q.z, 1e4).y;
+      return world.solid(q.x, q.z, 0.5, y + 0.2, y + 1.6) === null;
+    };
+    const outsideAll = (q: { x: number; z: number }) => safe.every((s) => Math.hypot(q.x - s.x, q.z - s.z) > s.radius);
+    const library = world.pois.filter((p) => p.kind === 'library').sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
+    const homes = { mayor: layout.start, scientist: library, coach: world.places.school };
+    for (const id of characterIds) {
+      const c = m.characters[id];
+      expect(dry(c) && clear(c), id).toBe(true);
+      expect(world.roadAt(c.x, c.z), id).toBeUndefined();
+    }
+    for (const [id, home] of Object.entries(homes)) {
+      const c = m.characters[id as keyof typeof homes];
+      expect(Math.hypot(c.x - home.x, c.z - home.z), id).toBeLessThan(40);
+    }
+    expect(m.sightings).toHaveLength(3);
+    for (const s of m.sightings) {
+      expect(Math.hypot(s.x - safe[0].x, s.z - safe[0].z)).toBeGreaterThan(safe[0].radius);
+      expect(Math.hypot(s.x - layout.start.x, s.z - layout.start.z)).toBeLessThan(1200);
+      for (const o of m.sightings) if (o !== s) expect(Math.hypot(o.x - s.x, o.z - s.z)).toBeGreaterThan(300);
+    }
+    expect(outsideAll(m.nest)).toBe(true);
+    expect(outsideAll(m.slimeCreek)).toBe(true);
+    expect(m.waveStarts).toHaveLength(3);
+    expect(m.discoveries.length).toBeGreaterThanOrEqual(30);
+    expect(new Set(m.discoveries.map((d) => d.name)).size).toBe(m.discoveries.length);
+    // None waits where you arrive, so the prompt to hop in isn't hidden by a message, and
+    // nobody stands close enough there to answer E instead of the car.
+    for (const { place } of layout.places) {
+      for (const d of m.discoveries) expect(Math.hypot(d.x - place.x, d.z - place.z)).toBeGreaterThan(60);
+      for (const id of characterIds) expect(Math.hypot(m.characters[id].x - place.x, m.characters[id].z - place.z)).toBeGreaterThan(4.9);
+    }
+    expect(m.acorns).toHaveLength(20);
+    for (const a of m.acorns) expect(dry(a) && clear(a)).toBe(true);
+    expect(m.aid.length).toBeGreaterThan(5);
   });
 
   it('parks a car within 40 m of every fast-travel place', () => {

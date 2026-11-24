@@ -1,0 +1,274 @@
+import { describe, expect, it } from 'vitest';
+import { Story, loadProgress, saveProgress, freshProgress, characterIds, stepIds, storyRules, type StoryMap } from '../../src/gameplay/story';
+import { linesFor } from '../../src/gameplay/dialogue';
+import { Monsters, type Monster } from '../../src/gameplay/monsters';
+import { healthRules, type Simulation } from '../../src/gameplay/simulation';
+import { dt, testGame } from './helpers';
+
+/** A flat little town: downtown safe around the origin, the school safe 1 km east. */
+const map: StoryMap = {
+  characters: {
+    mayor: { x: 5, z: 0, yaw: 0 },
+    scientist: { x: 30, z: 10, yaw: 0 },
+    mechanic: { x: -30, z: 10, yaw: 0 },
+    coach: { x: 1000, z: 20, yaw: 0 },
+    ranger: { x: 0, z: -200, yaw: 0 },
+    pilot: { x: 200, z: 200, yaw: 0 },
+  },
+  sightings: [
+    { x: 400, z: 0, name: 'Claw marks' },
+    { x: 0, z: 400, name: 'A slime trail' },
+    { x: -400, z: 0, name: 'A smashed fence' },
+  ],
+  slimeCreek: { x: 0, z: -400 },
+  school: { x: 1000, z: 0, radius: 300 },
+  waveStarts: [
+    { x: 1150, z: 0 },
+    { x: 1000, z: 150 },
+    { x: 850, z: 0 },
+  ],
+  nest: { x: 2000, z: 0 },
+  discoveries: [
+    { id: 'test-park', name: 'Test Park', x: 60, z: 60 },
+    ...Array.from({ length: 12 }, (_, i) => ({ id: `spot-${i}`, name: `Spot ${i}`, x: -500 - i * 100, z: 300 })),
+  ],
+  acorns: [
+    { x: 20, z: -20 },
+    { x: 40, z: -20 },
+  ],
+  aid: [{ x: -20, z: -20 }],
+};
+
+class MemoryStorage {
+  data = new Map<string, string>();
+  getItem(k: string) {
+    return this.data.get(k) ?? null;
+  }
+  setItem(k: string, v: string) {
+    this.data.set(k, v);
+  }
+  removeItem(k: string) {
+    this.data.delete(k);
+  }
+}
+
+function setup(step?: (typeof stepIds)[number]) {
+  const game = testGame({}, [{ id: 'maluch', model: 'maluch', x: 10, z: 30, yaw: 0 }]);
+  game.resume();
+  const monsters = new Monsters(game.world, () => 'open', {
+    seed: 4,
+    night: () => false,
+    safe: [
+      { x: 0, z: 0, radius: 300 },
+      { ...map.school },
+    ],
+    groupsDay: 2,
+    groupsNight: 4,
+  });
+  game.monsters = monsters;
+  const storage = new MemoryStorage();
+  const story = new Story(map, { storage, monsters });
+  if (step) story.progress.step = step;
+  game.story = story;
+  let talked: string | undefined;
+  game.onTalk = (id) => (talked = id);
+  const messages: string[] = [];
+  const original = game.message.bind(game);
+  game.message = (text: string, seconds?: number) => {
+    messages.push(text);
+    original(text, seconds);
+  };
+  return { game, story, monsters, storage, messages, talked: () => talked };
+}
+
+const run = (game: Simulation, seconds: number, each?: () => void) => {
+  for (let t = 0; t < seconds; t += dt) {
+    game.step(dt, new Set());
+    each?.();
+  }
+};
+const go = (game: Simulation, x: number, z: number) => Object.assign(game.walker, { x, z });
+
+describe('talking to people', () => {
+  it('starts with Mayor Rosa, talks with E nearby, and moves the story on', () => {
+    const { game, story, talked } = setup();
+    const o = story.objective(game);
+    expect(o.text).toMatch(/Mayor Rosa/);
+    expect(o.target).toMatchObject({ x: 5, z: 0 });
+    expect(story.hasNews('mayor')).toBe(true);
+    go(game, 3, 0);
+    game.interact();
+    expect(talked()).toBe('mayor');
+    const lines = story.conversation('mayor', 'Alex');
+    expect(lines.length).toBeGreaterThan(1);
+    story.finishTalk('mayor', game);
+    expect(story.progress.step).toBe('scout');
+    expect(story.hasNews('mayor')).toBe(false);
+  });
+
+  it('has lines for every person at every step, using your name, with real choices', () => {
+    for (const id of characterIds)
+      for (const step of stepIds) {
+        const lines = linesFor(id, step, { name: 'Alex', samples: 1, acorns: 3, found: 5 });
+        expect(lines.length, `${id} at ${step}`).toBeGreaterThan(0);
+        for (const line of lines) {
+          expect(line.text.length).toBeGreaterThan(0);
+          for (const c of line.choices ?? []) expect(c.next).toBeGreaterThanOrEqual(0), expect(c.next).toBeLessThanOrEqual(lines.length);
+        }
+      }
+    expect(linesFor('mayor', 'meet', { name: 'Alex', samples: 0, acorns: 0, found: 0 }).some((l) => l.text.includes('Alex'))).toBe(true);
+  });
+});
+
+describe('the missions', () => {
+  it('checks the three sightings one by one', () => {
+    const { game, story } = setup('scout');
+    for (const [i, s] of map.sightings.entries()) {
+      expect(story.objective(game).text).toContain(`${i} / 3`);
+      go(game, s.x + 10, s.z);
+      run(game, 0.1);
+    }
+    expect(story.progress.step).toBe('report');
+    expect(story.objective(game).target).toMatchObject({ x: 30, z: 10 });
+    story.finishTalk('scientist', game);
+    expect(story.progress.step).toBe('samples');
+  });
+
+  it('collects slime samples from defeated slimes, waiting by the creek, and hands them in', () => {
+    const { game, story, monsters } = setup('samples');
+    go(game, 0, -380);
+    run(game, 0.2);
+    // A group of slimes waits by the creek.
+    const slimes = monsters.monsters.filter((m) => m.kind === 'slime');
+    expect(slimes.length).toBeGreaterThanOrEqual(3);
+    expect(story.objective(game).target).toMatchObject({ x: 0, z: -400 });
+    for (const s of slimes.slice(0, 3)) {
+      monsters.hit(s, 999, { x: 0, z: 0 }, false);
+      run(game, 0.1);
+      const drop = story.pickups.find((p) => p.item === 'goo')!;
+      expect(drop).toBeDefined();
+      go(game, drop.x, drop.z);
+      run(game, 0.1);
+    }
+    expect(story.progress.items.goo).toBe(3);
+    expect(story.objective(game).text).toMatch(/Dr\. Patel/);
+    story.finishTalk('scientist', game);
+    expect(story.progress.step).toBe('gear');
+    expect(story.progress.items.goo).toBe(0);
+  });
+
+  it('moves on once a car has a weapon', () => {
+    const { game, story } = setup('gear');
+    run(game, 0.1);
+    expect(story.progress.step).toBe('gear');
+    game.fit(game.entry('maluch')!, { weapon: 'guns' });
+    run(game, 0.1);
+    expect(story.progress.step).toBe('defend');
+  });
+
+  it('starts the wave near the school; three monsters reaching it restart it; defeating all twelve wins', () => {
+    const { game, story, monsters, messages } = setup('defend');
+    go(game, 880, 0);
+    run(game, 0.2);
+    const wave = () => monsters.monsters.filter((m) => m.tag === 'wave' && m.state !== 'defeated');
+    expect(wave()).toHaveLength(storyRules.wave.size);
+    expect(monsters.options.safe[1].radius).toBe(storyRules.wave.yard);
+    // Walk away: the runners get there first.
+    go(game, 1000, -600);
+    let restarted = false;
+    run(game, 45, () => (restarted ||= messages.some((m) => /doors held/i.test(m))));
+    expect(restarted).toBe(true);
+    // Defeat them all.
+    go(game, 880, 0);
+    run(game, 0.2);
+    for (const m of [...wave()]) monsters.hit(m, 9999, { x: 0, z: 0 }, false);
+    run(game, 0.2);
+    expect(story.progress.step).toBe('source');
+    expect(monsters.options.safe[1].radius).toBe(300);
+  });
+
+  it('spawns the nest, which stays put, sends out helpers only when you are close, and ends the story', () => {
+    const { game, story, monsters } = setup('nest');
+    go(game, 1700, 0);
+    run(game, 0.2);
+    const nest = monsters.monsters.find((m) => m.kind === 'nest') as Monster;
+    expect(nest).toBeDefined();
+    expect(nest.health).toBe(1500);
+    const helpers = () => monsters.monsters.filter((m) => m.tag === 'nestHelper' && m.state !== 'defeated').length;
+    run(game, 12);
+    expect(helpers()).toBe(0);
+    go(game, 1930, 0);
+    run(game, 10.5);
+    expect(helpers()).toBe(1);
+    run(game, 80);
+    expect(helpers()).toBeLessThanOrEqual(6);
+    expect(Math.hypot(nest.x - 2000, nest.z)).toBeLessThan(0.01);
+    // Rockets count like shotgun blasts against monsters: 1.5×.
+    const before = nest.health;
+    monsters.hit(nest, 100, { x: 0, z: 0 }, false, 'shotgun');
+    expect(before - nest.health).toBeCloseTo(150, 6);
+    monsters.hit(nest, 99999, { x: 0, z: 0 }, false);
+    run(game, 0.2);
+    expect(story.progress.step).toBe('home');
+    story.finishTalk('mayor', game);
+    expect(story.progress.step).toBe('done');
+    expect(monsters.options.groupsDay).toBe(1);
+    expect(monsters.options.groupsNight).toBe(2);
+  });
+});
+
+describe('items and discoveries', () => {
+  it('heals with first aid when hurt, keeps up to three, and uses one below 30', () => {
+    const { game, story } = setup();
+    game.health = 40;
+    go(game, -20, -20);
+    run(game, 0.1);
+    expect(game.health).toBeGreaterThanOrEqual(89);
+    expect(story.progress.items.firstAid).toBe(0);
+    // Full health: it goes in your pocket (the kit comes back after 2 minutes).
+    game.health = healthRules.max;
+    run(game, storyRules.aidRespawn + 1);
+    expect(story.progress.items.firstAid).toBe(1);
+    game.health = 20;
+    go(game, 300, 300);
+    run(game, 0.1);
+    expect(story.progress.items.firstAid).toBe(0);
+    expect(game.health).toBeGreaterThanOrEqual(69);
+  });
+
+  it('counts each acorn and discovery once, with a message, and unlocks gold paint at ten', () => {
+    const { game, story, messages } = setup();
+    go(game, 20, -20);
+    run(game, 0.1);
+    go(game, 20, -20);
+    run(game, 0.1);
+    expect(story.progress.acorns).toEqual([0]);
+    go(game, 60 + 25, 60);
+    run(game, 0.1);
+    expect(story.progress.found).toEqual(['test-park']);
+    expect(messages.some((m) => /Discovered: Test Park/.test(m))).toBe(true);
+    expect(story.unlockedPaints()).toEqual([]);
+    for (let i = 0; i < 9; i++) {
+      go(game, -500 - i * 100, 300);
+      run(game, 0.05);
+    }
+    expect(story.progress.found).toHaveLength(10);
+    expect(story.unlockedPaints()).toHaveLength(1);
+  });
+
+  it('saves progress and loads it back; broken saves start fresh', () => {
+    const { game, story, storage } = setup();
+    go(game, 20, -20);
+    run(game, 0.1);
+    story.finishTalk('mayor', game);
+    const loaded = loadProgress(storage);
+    expect(loaded.step).toBe('scout');
+    expect(loaded.acorns).toEqual([0]);
+    storage.setItem(storyRules.storageKey, '{"step":"teleport","acorns":"x"}');
+    expect(loadProgress(storage)).toEqual(freshProgress());
+    storage.setItem(storyRules.storageKey, 'not json');
+    expect(loadProgress(storage)).toEqual(freshProgress());
+    saveProgress(storage, { ...freshProgress(), step: 'nest', found: ['a', 'a', 'b'] });
+    expect(loadProgress(storage)).toMatchObject({ step: 'nest', found: ['a', 'b'] });
+  });
+});

@@ -62,3 +62,38 @@ export function slimeModel(small: boolean): MeshData {
   }
   return m;
 }
+
+/** The nest on Mt. Tamalpais: a huge dark purple pod on roots, with spikes. */
+export function nestModel(): MeshData {
+  const m = new MeshData();
+  // Roots spreading over the ground.
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * Math.PI * 2 + 0.3;
+    m.cylinder([Math.cos(a) * 1.4, 0.3, Math.sin(a) * 1.4], [Math.cos(a) * 3.4, 0, Math.sin(a) * 3.4], 0.32, 0.08, 5, 0x3b2238);
+  }
+  m.blob(0, 1.7, 0, 2.2, 1.9, 2.2, { bottom: 0x2a1530, top: 0x6b2f6f }, 9);
+  m.blob(0.3, 3.2, -0.2, 1.1, 0.8, 1.1, 0x7d3a80, 7);
+  // Spikes out of the top and sides.
+  for (let k = 0; k < 9; k++) {
+    const a = k * 2.3,
+      up = 1.4 + (k % 3) * 0.7;
+    const x = Math.cos(a) * 1.6,
+      z = Math.sin(a) * 1.6;
+    m.cylinder([x, up, z], [x * 1.6, up + 0.9, z * 1.6], 0.18, 0.01, 5, 0x1d0f22);
+  }
+  return m;
+}
+
+/** The nest's glowing veins and eyes, drawn with a glowing material. */
+export function nestGlow(): MeshData {
+  const m = new MeshData();
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2;
+    const c = Math.cos(a),
+      s = Math.sin(a);
+    m.cylinder([c * 1.9, 0.6, s * 1.9], [c * 2.05, 1.9, s * 2.05], 0.06, 0.05, 4, 0xd8ff6a);
+    m.cylinder([c * 2.05, 1.9, s * 2.05], [c * 1.5, 2.9, s * 1.5], 0.05, 0.04, 4, 0xd8ff6a);
+  }
+  for (const x of [-0.45, 0.45]) m.blob(x, 2.4, -2.05, 0.22, 0.16, 0.08, 0xffd34a, 5);
+  return m;
+}

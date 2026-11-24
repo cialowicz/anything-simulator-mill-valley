@@ -1,0 +1,81 @@
+# The story, missions, items and discoveries
+
+**Status** — Approved and implemented
+
+"The Night Things." Monsters have been creeping out of the hills, and Mill Valley needs help. Six townspeople give you missions in scripted conversations. You scout the sightings, collect slime samples, arm a car, defend Tam Valley Elementary, and finally destroy the nest on Mt. Tamalpais. Along the way you can discover the town's real parks, viewpoints and landmarks, hunt for 20 golden acorns, and pick up first-aid kits. The journal keeps track of it all, and the browser saves your progress.
+
+## The people
+
+Each person stands at their place all day. A yellow **!** floats over anyone with something new to say about the story. Walk up and press **E** to talk (if a vehicle's door is closer, **E** gets in instead). Everyone stands at least 5 m from where fast travel drops you. The game pauses while you talk. **E**, **Space** or **Enter** moves on, a button picks an answer, and **Escape** ends the conversation.
+
+| Who | Where |
+| --- | --- |
+| Mayor Rosa Alvarez | Lytton Square, by the start |
+| Dr. Priya Patel, scientist | Outside the Mill Valley Public Library |
+| Dee Okafor, mechanic | Beside the first garage's sign |
+| Coach Sam Lee | Outside Tam Valley Elementary |
+| Ranger Kai Moana | At the bottom of the Old Railroad Grade |
+| Pilot Lou Fontaine | On the airfield apron |
+
+Everyone has a few things to say when the story doesn't need them, and they use your character's name.
+
+## The missions
+
+The HUD shows the current objective, with directions and a gold beacon over where to go. The minimap shows a gold star there.
+
+| # | Mission | Objective | Done when |
+| --- | --- | --- | --- |
+| 1 | Strange Things | Talk to Mayor Rosa | The conversation ends |
+| 2 | Sightings | Check the three monster sightings at the edge of town | You've been within 15 m of all three |
+| 3 | Report | Tell Dr. Patel what you saw | You talk to her |
+| 4 | Samples | Collect 3 slime samples, then bring them to Dr. Patel | You talk to her with 3 samples. She keeps them. |
+| 5 | Gear Up | Get a weapon fitted at a garage (Dee can help) | Any of your cars has a weapon |
+| 6 | Hold the Line | Get to Tam Valley Elementary, then stop the monsters attacking it | All 12 of the wave are defeated |
+| 7 | The Source | Talk to Ranger Kai | The conversation ends |
+| 8 | The Nest | Destroy the nest on Mt. Tamalpais | The nest is defeated |
+| 9 | Home | Tell Mayor Rosa | The conversation ends. Mill Valley is safe. |
+
+- **Sightings** are three spots on roads just outside downtown's safe area, in different directions: claw marks, a slime trail and a smashed fence.
+- **Slime samples** drop from every slime (big or small) when it's defeated, and last 60 s on the ground. During the Samples mission a group of slimes waits by a creek just outside downtown, marked by the beacon until you have 3 samples.
+- **Hold the Line** starts when you come within 120 m of the school. Six zombies, four runners and two brutes come from three directions, 150 m out, heading for the school. During the attack the school's safe area shrinks to its yard, 40 m across, and comes back afterward. The monsters go for you when you're close, like any monster. If three reach the yard, the doors hold, but the wave starts over.
+- **The Nest** is a huge, pulsing pod at the top of the Old Railroad Grade, with 1500 health. Rockets do 1.5 times their damage to it and rifles 1.2 times. While you're within 100 m, it sends out a zombie or runner every 10 s, with at most six of its helpers at a time. Cars bounce off it.
+- After the story, half as many monster groups roam, and the journal says Mill Valley is safe (mostly).
+
+## Items and discoveries
+
+- **First-aid kits** sit outside the fire stations, schools, library and town hall. Each heals 50 at once if you're hurt, or goes in your pocket if you aren't (up to 3). A kit in your pocket is used by itself when your health drops below 30. A kit that's been taken comes back after 2 minutes.
+- **Golden acorns:** 20 are hidden, 12 in parks and 8 along the fire roads. Each one counts once, forever.
+- **Discoveries:** every named park, playground, viewpoint, attraction, museum, library and town hall on the map, except any within 60 m of a fast-travel arrival, so arriving shows the prompt to hop in rather than a message. Come within 30 m on foot or in a car and you discover it, with a message. Every 10 discoveries unlock a reward message. Ten unlock gold paint at the garages.
+- You pick things up by walking within 1.5 m or driving within 3 m.
+
+## The journal
+
+**J** opens the journal and pauses the game. It shows:
+
+- the current mission and its objective, with progress such as "2 / 3"
+- the missions finished so far
+- the items you carry
+- golden acorns found, out of 20
+- discoveries made, out of the total, with the five most recent
+
+**Esc** or **J** closes it. The pause menu has a **New story** button, which asks before starting over.
+
+## Saving
+
+The story's step, discoveries, acorns and items are saved in the browser after every change. Anything unreadable starts a fresh story.
+
+## Acceptance checks
+
+These checks are unit tests in `tests/unit/story.test.ts` and `tests/unit/mill-valley.test.ts`, except where marked.
+
+| Check | Pass condition |
+| --- | --- |
+| Places | On the real map, every person stands on dry, open ground within 40 m of their place. The sightings are outside downtown's safe area, within 1.2 km of the start and at least 300 m apart. The nest is outside every safe area. The slime creek is outside every safe area. There are at least 30 discoveries with unique names, and 20 acorns on dry ground clear of buildings. |
+| Missions | Played on a flat test map, each mission's objective points at the right place, and doing it moves the story on: talking, visiting the sightings, collecting slime samples from defeated slimes, fitting a weapon, defeating the wave, and destroying the nest. |
+| Defense | Wave monsters head for the school when you're far away. Three reaching it restarts the wave. Defeating all twelve finishes the mission. |
+| Nest | The nest doesn't move, sends out helpers only while you're within 100 m (at most six), and takes extra rocket damage. |
+| Items | A first-aid kit heals 50 when you're hurt, is kept when you're not (up to 3), and is used by itself below 30. Acorns count once. Samples are used up when delivered. |
+| Discoveries | Coming within 30 m discovers a place once, with a message. Ten discoveries unlock gold paint. |
+| Dialogue | Every person has lines for every step. Every choice leads to a real line. Lines with your name use it. |
+| Saving | The progress survives a save and load. Broken or unknown saves start fresh. |
+| In the browser (e2e) | Talk to Mayor Rosa: the conversation shows and the objective becomes the sightings. The journal opens with **J**. Walking onto a discovery and an acorn counts them. |

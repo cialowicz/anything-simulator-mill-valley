@@ -4,7 +4,7 @@
 import { type AppBase, Entity, type Mesh, Quat, Vec3 } from 'playcanvas';
 import type { Monster, Monsters } from '../gameplay/monsters';
 import { MeshData } from '../world/lowpoly';
-import { monsterLook, personModel, slimeModel } from '../world/models';
+import { monsterLook, nestGlow, nestModel, personModel, slimeModel } from '../world/models';
 import { PersonActor } from './actors';
 import { glowMaterial, meshEntity, night, toMesh } from './meshes';
 
@@ -14,6 +14,7 @@ interface Actor {
   eyes: Entity;
   scale: number;
   time: number;
+  nest?: boolean;
 }
 
 export class MonsterRenderer {
@@ -47,6 +48,18 @@ export class MonsterRenderer {
         }),
         { castShadows: false, receiveShadows: false, material: glowMaterial() },
       );
+    if (m.kind === 'nest') {
+      // A pod that pulses slowly, its veins and eyes always glowing.
+      const blob = meshEntity(this.app.graphicsDevice, 'Nest', this.mesh('nest', nestModel));
+      const eyes = meshEntity(this.app.graphicsDevice, 'Nest glow', this.mesh('nest-glow', nestGlow), {
+        castShadows: false,
+        receiveShadows: false,
+        material: glowMaterial(),
+      });
+      blob.addChild(eyes);
+      this.app.root.addChild(blob);
+      return { blob, eyes, scale: 1, time: 0, nest: true };
+    }
     if (m.kind === 'slime' || m.kind === 'smallSlime') {
       const small = m.kind === 'smallSlime';
       const blob = meshEntity(this.app.graphicsDevice, 'Slime', this.mesh('slime-' + small, () => slimeModel(small)));
@@ -77,12 +90,12 @@ export class MonsterRenderer {
       let a = this.actors.get(m.id);
       if (!a) this.actors.set(m.id, (a = this.build(m)));
       a.time += dt;
-      a.eyes.enabled = night.on;
+      a.eyes.enabled = night.on || Boolean(a.nest);
       // Shrink away once defeated.
       const fade = m.state === 'defeated' ? Math.max(0, m.timer / 2) : 1;
       const lying = m.state === 'down' || m.state === 'defeated';
       if (a.blob) {
-        const wobble = 1 + Math.sin(a.time * (m.speed > 0 ? 9 : 3)) * 0.08;
+        const wobble = 1 + Math.sin(a.time * (a.nest ? 1.6 : m.speed > 0 ? 9 : 3)) * (a.nest ? 0.05 : 0.08);
         a.blob.setPosition(m.x, m.y, m.z);
         a.blob.setEulerAngles(0, (m.yaw * 180) / Math.PI, 0);
         a.blob.setLocalScale(fade / wobble, fade * wobble * (lying ? 0.5 : 1), fade / wobble);
