@@ -18,7 +18,7 @@ import { bindControls } from '../controls/input';
 import { Simulation } from '../gameplay/simulation';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
-import { Traffic } from '../gameplay/traffic';
+import { Traffic, type NpcCar } from '../gameplay/traffic';
 import { AirTraffic } from '../gameplay/air-traffic';
 import { loadMap } from '../world/map';
 import { Forest } from '../world/trees';
@@ -48,7 +48,7 @@ import { WaterRenderer } from './water';
 import { SeaLifeRenderer } from './sealife';
 import { Effects } from './effects';
 import { V3 } from '../physics/math';
-import { Gearbox, cylindersOf, pan, silentState } from '../audio/mix';
+import { Gearbox, engineForStyle, engineOf, engines, pan, silentState, type SoundState } from '../audio/mix';
 import { Car } from '../physics/car';
 import { graphics, loadSettings, type Settings } from '../settings';
 import { bindSettingsPanel, browserStorage } from './settings-panel';
@@ -359,7 +359,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const swing = elapsed - lastSwing;
     return { weapon, pitch: game.lookPitch, swing: swing < 0.45 ? swing / 0.45 : -1, recoil: Math.max(0, 1 - (elapsed - lastShot) / 0.15) };
   };
-  let gearbox: { id: string; box: Gearbox } | null = null;
+  let gearbox: { id: string; box: Gearbox } | null = null,
+    trafficBox: { id: number; box: Gearbox } | null = null;
   let stepDistance = 0,
     lastThump = -Infinity;
   const listen = (eye: Vec3, dt: number) => {
@@ -374,25 +375,37 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (!game.paused)
       for (const m of monsters.monsters)
         if (m.state !== 'defeated' && Math.random() < dt / 5 && Math.hypot(m.x - eye.x, m.z - eye.z) < 40) audio.monster(m.kind, eye, yaw, m);
-    let nearest: { distance: number; speed: number; pan: number } | null = null;
+    // The nearest NPC car plays its own engine, through its own gearbox.
+    let near: NpcCar | null = null,
+      nearDistance = Infinity;
     for (const car of game.npcs ? traffic.cars : []) {
       const d = Math.hypot(car.x - eye.x, car.z - eye.z);
-      if (d < 30 && (!nearest || d < nearest.distance)) nearest = { distance: d, speed: car.speed, pan: pan(eye, yaw, car) };
+      if (d < 30 && d < nearDistance) [near, nearDistance] = [car, d];
     }
-    const state = { ...silentState, paused: game.paused, traffic: nearest };
+    let nearest: SoundState['traffic'] = null;
+    if (near) {
+      const engine = engineForStyle(near.style);
+      const box = trafficBox?.id === near.id ? trafficBox.box : new Gearbox(45, engine);
+      trafficBox = { id: near.id, box };
+      const rpm = box.update(near.speed, near.speed > 0.5 ? 0.5 : 0, dt);
+      nearest = { distance: nearDistance, speed: near.speed, pan: pan(eye, yaw, near), rpm, engine };
+    }
+    const state: SoundState = { ...silentState, paused: game.paused, traffic: nearest };
     const p = c?.physics;
     if (c && p instanceof Car) {
-      if (gearbox?.id !== c.id) gearbox = { id: c.id, box: new Gearbox(c.spec.kind === 'car' ? c.spec.topSpeed : 30) };
+      const engine = p.power > 0 ? engineOf(c.spec) : engines.none;
+      if (gearbox?.id !== c.id) gearbox = { id: c.id, box: new Gearbox(c.spec.kind === 'car' ? c.spec.topSpeed : 30, engineOf(c.spec)) };
+      const throttle = p.power > 0 ? Math.abs(p.controls.throttle) * p.power : 0;
       Object.assign(state, {
         mode: 'car',
         speed: Math.abs(p.speed),
-        throttle: Math.abs(p.controls.throttle) * p.power,
-        rpm: p.power > 0 ? gearbox.box.update(p.speed) : 0,
-        cylinders: cylindersOf(c.spec),
+        throttle,
+        rpm: gearbox.box.update(p.speed, throttle, dt),
+        engine,
+        shift: gearbox.box.shifting > 0,
         skid: p.wheels.filter((w) => w.skidding).length / 2,
         surface: game.surface,
       });
-      if (p.power <= 0) state.throttle = 0;
     } else if (c && game.plane) {
       const plane = game.plane;
       Object.assign(state, { mode: 'plane', speed: plane.airspeed, throttle: plane.engine, plane: c.spec.style === 'a37' ? 'a37' : 'cessna' });
