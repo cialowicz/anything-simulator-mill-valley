@@ -36,7 +36,7 @@ jobs:
     name: e2e (${{ matrix.browser }} ${{ matrix.shard }}/4)
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -66,7 +66,15 @@ jobs:
         run: npx playwright install --with-deps ${{ matrix.browser }}
       - if: steps.browser-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps ${{ matrix.browser }}
-      - run: npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/4
+      # The runner has no GPU or sound card. Mesa's llvmpipe draws WebGL, xvfb gives headed
+      # Firefox a display, and a PulseAudio null sink lets the Web Audio context start.
+      - name: Install software rendering, a virtual display and a null sound card
+        run: |
+          sudo apt-get install -y --no-install-recommends libgl1-mesa-dri libegl-mesa0 xvfb pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=ci
+          pactl set-default-sink ci
+      - run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/4
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

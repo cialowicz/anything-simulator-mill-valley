@@ -14,4 +14,6 @@ The scaffold establishes the local development and test workflow for Anything Si
 
 The scaffold keeps engine startup, future controls and gameplay, world files, and static assets in separate folders. The initial build replaced the placeholder cube with the playable world. Walking, camera controls, terrain, racing, and flight are tracked in the gameplay spec.
 
-Browser tests run each case in Chromium and Firefox. Headless Chromium draws with SwiftShader, a software renderer, so its cases take 20 to 40 s. Headless Firefox on macOS draws with the real GPU and finishes the same cases in 2 to 3 s. Both draw the same scene, with about 260 draw calls per frame.
+Browser tests run each case in Chromium and Firefox. Headless Chromium on macOS draws with SwiftShader, a software renderer, so its cases take 20 to 40 s. Headless Firefox on macOS draws with the real GPU and finishes the same cases in 2 to 3 s. Both draw the same scene, with about 260 draw calls per frame.
+
+On Linux, as on the GPU-less CI runners, both browsers draw with Mesa's llvmpipe software renderer instead. It is several times faster than SwiftShader, which let slow frames back up until keyboard input stalled. Headless Firefox on Linux has no WebGL, so it runs headed, and CI wraps the tests in `xvfb-run` to give it a display. CI also starts a PulseAudio null sink, because without a sound card Firefox leaves the Web Audio context suspended.
