@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#26332a" />
+    <title>Anything Simulator</title>
+  </head>
+  <body>
+    <main>
+      <canvas id="game" aria-label="Anything Simulator 3D world"></canvas>
+      <section id="menu" aria-label="Game menu">
+        <div class="menu-content">
+          <div class="eyebrow">
+            <span class="disc"></span> Single player <span class="divider"></span> Free roam
+          </div>
+          <h1>Anything<br /><em>Simulator</em></h1>
+          <p class="intro" id="intro">
+            Take the green Maluch across town, race the muddy trail, or fly out from the airstrip.
+          </p>
+          <button id="play" disabled>Play <span aria-hidden="true">▶</span></button>
+          <details>
+            <summary>Controls</summary>
+            <p>
+              WASD to move, drive or adjust throttle. Mouse to look. E to enter or exit. V to switch
+              view. Space to brake. In flight, use ↑ and ↓ for pitch. R to reset. Esc to pause.
+            </p>
+          </details>
+          <p id="startup-status" role="status">Starting PlayCanvas…</p>
+        </div>
+      </section>
+      <aside id="hud" hidden aria-label="Driving instruments">
+        <div class="instrument mode"><small id="view"></small><strong id="mode"></strong></div>
+        <div class="instrument mission">
+          <small id="activity"></small><strong id="objective"></strong><span id="record"></span>
+        </div>
+        <div class="instrument map">
+          <canvas id="map" width="180" height="130" aria-label="Local map"></canvas
+          ><small id="location"></small>
+        </div>
+        <div class="instrument telemetry"><strong id="speed"></strong><span id="details"></span></div>
+        <div id="prompt"></div>
+        <div id="keys"></div>
+      </aside>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
