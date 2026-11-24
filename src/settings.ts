@@ -22,6 +22,8 @@ export interface Settings {
 export interface Graphics {
   /** Radius in meters where roads, buildings and creeks are built. */
   detail: number;
+  /** Radius where buildings are drawn in full detail. */
+  close: number;
   /** Radius for trees. */
   trees: number;
   /** Radius of full-resolution (5 m) terrain. */
@@ -33,9 +35,9 @@ export interface Graphics {
 }
 
 export const graphics: Record<QualityLevel, Graphics> = {
-  low: { detail: 700, trees: 350, fineTerrain: 200, shadows: 0, cars: 30 },
-  medium: { detail: 1500, trees: 800, fineTerrain: 350, shadows: 1024, cars: 50 },
-  high: { detail: 2600, trees: 1500, fineTerrain: 500, shadows: 2048, cars: 70 },
+  low: { detail: 700, close: 250, trees: 350, fineTerrain: 200, shadows: 0, cars: 30 },
+  medium: { detail: 1500, close: 450, trees: 800, fineTerrain: 350, shadows: 1024, cars: 50 },
+  high: { detail: 2600, close: 700, trees: 1500, fineTerrain: 500, shadows: 2048, cars: 70 },
 };
 
 export const qualityLevels: QualityLevel[] = ['low', 'medium', 'high'];

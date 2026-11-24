@@ -200,6 +200,19 @@ describe('the real Mill Valley map', () => {
     expect(worst).toBeLessThan(damageRules.free);
   });
 
+  it('finds the street nearest a house, for its front door', () => {
+    const edge = world.edges.find((e) => e.name === 'Throckmorton Avenue' && !e.deck)!;
+    const p = edge.points[edge.points.length >> 1];
+    const q = edge.points[(edge.points.length >> 1) + 1] ?? edge.points[(edge.points.length >> 1) - 1];
+    // 15 m off to the side of the street.
+    const len = Math.hypot(q.x - p.x, q.z - p.z);
+    const x = p.x + ((q.z - p.z) / len) * 15,
+      z = p.z - ((q.x - p.x) / len) * 15;
+    const near = world.streetNear(x, z, 40)!;
+    expect(Math.hypot(near.x - x, near.z - z)).toBeLessThanOrEqual(15.01);
+    expect(world.streetNear(x, z, 5)).toBeUndefined();
+  });
+
   it('deepens Richardson Bay away from its shores', () => {
     const t = world.terrain;
     let deepest = 0,

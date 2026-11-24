@@ -20,7 +20,7 @@ import {
 } from 'playcanvas';
 import { MeshData, mix, type Vec3 as V } from '../world/lowpoly';
 import { Kind, apronLift, type Edge, type MillValley, type Point } from '../world/map';
-import { addBuilding } from '../world/building-mesh';
+import { addBuilding, addDetailedBuilding } from '../world/building-mesh';
 import { addJunction, addRoad, addStream } from '../world/road-mesh';
 import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
 import { triangulate } from '../world/triangulate';
@@ -49,6 +49,10 @@ interface Chunk {
   signs: { x: number; z: number; yaw: number }[];
   props: { kind: PropKind; x: number; z: number; yaw: number }[];
   detail: Entity | null;
+  /** Simple buildings, inside `detail`, hidden while the detailed ones show. */
+  far: Entity | null;
+  /** Buildings in full detail, built when close. */
+  homes: Entity | null;
   trees: Entity | null;
   buffers: VertexBuffer[];
 }
@@ -152,6 +156,8 @@ export class WorldRenderer {
           signs: [],
           props: [],
           detail: null,
+          far: null,
+          homes: null,
           trees: null,
           buffers: [],
         });
@@ -230,6 +236,16 @@ export class WorldRenderer {
       } else if (d > q.detail + 900 && c.detail) {
         c.detail.destroy();
         c.detail = null;
+        c.far = null;
+      }
+      // Buildings close by in full detail; simple ones take over again a little farther out.
+      if (d < q.close && c.detail && !c.homes && c.buildings.length && work < budget) {
+        this.buildHomes(c);
+        work++;
+      } else if (d > q.close + 150 && c.homes) {
+        c.homes.destroy();
+        c.homes = null;
+        if (c.far) c.far.enabled = true;
       }
       if (d < q.trees && !c.trees && work < budget) {
         this.buildTrees(c);
@@ -312,8 +328,10 @@ export class WorldRenderer {
       }
     }
     const solid = new MeshData();
+    // Simple buildings for the distance, in their own entity so detailed ones can replace them.
+    const simple = new MeshData();
     const lit = new MeshData();
-    for (const i of c.buildings) addBuilding(solid, w.buildings[i], i, lit);
+    for (const i of c.buildings) addBuilding(simple, w.buildings[i], i, lit);
     for (const p of c.props) solid.append(placed(propModel(p.kind), p.x, w.ground(p.x, p.z, 1e4).y, p.z, p.yaw));
     if (c.signs.length) {
       const sign = propModel('stopSign');
@@ -338,7 +356,13 @@ export class WorldRenderer {
         castShadows: false,
       });
     }
-    if (solid.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Buildings', solid));
+    if (solid.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Props', solid));
+    const far = new Entity('Far buildings');
+    if (simple.vertexCount) far.addChild(meshEntity(this.app.graphicsDevice, 'Buildings', simple));
+    if (lit.vertexCount) far.addChild(meshEntity(this.app.graphicsDevice, 'Lit windows', lit, { castShadows: false, material: windowMaterial() }));
+    far.enabled = !c.homes;
+    entity.addChild(far);
+    c.far = far;
     if (creeks.vertexCount && this.creekMaterial) {
       const e = new Entity('Creeks');
       e.addComponent('render', {
@@ -347,8 +371,6 @@ export class WorldRenderer {
       });
       entity.addChild(e);
     }
-    if (lit.vertexCount)
-      entity.addChild(meshEntity(this.app.graphicsDevice, 'Lit windows', lit, { castShadows: false, material: windowMaterial() }));
     if (glow.vertexCount) {
       const lamps = meshEntity(this.app.graphicsDevice, 'Streetlight glow', glow, {
         castShadows: false,
@@ -362,6 +384,24 @@ export class WorldRenderer {
     }
     this.root.addChild(entity);
     c.detail = entity;
+  }
+
+  /** Builds the chunk's buildings in full detail, front doors toward the nearest street. */
+  private buildHomes(c: Chunk) {
+    const w = this.world;
+    const mesh = new MeshData();
+    const lit = new MeshData();
+    for (const i of c.buildings) {
+      const b = w.buildings[i];
+      const front = w.streetNear((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 60);
+      addDetailedBuilding(mesh, b, i, { lit, front });
+    }
+    const entity = new Entity(`Homes ${c.ci},${c.cj}`);
+    if (mesh.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Detailed buildings', mesh));
+    if (lit.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Lit windows', lit, { castShadows: false, material: windowMaterial() }));
+    this.root.addChild(entity);
+    c.homes = entity;
+    if (c.far) c.far.enabled = false;
   }
 
   private treeMesh(kind: TreeKind, variant: number) {

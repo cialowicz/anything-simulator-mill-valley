@@ -392,6 +392,23 @@ export class MillValley implements PhysicsWorld {
     return best;
   }
 
+  /** The closest point on a street (not a trail or path) within `radius` of (x, z), if any. */
+  streetNear(x: number, z: number, radius: number): Point | undefined {
+    let best: Point | undefined,
+      bestD = radius;
+    for (const { edge, i } of this.roads.near(x - radius, z - radius, x + radius, z + radius)) {
+      if (edge.kind > Kind.Service && edge.kind !== Kind.Link) continue;
+      const a = edge.points[i - 1],
+        b = edge.points[i];
+      const hit = closestOnSegment(x, z, a, b);
+      if (hit.distance < bestD) {
+        bestD = hit.distance;
+        best = { x: hit.x, z: hit.z };
+      }
+    }
+    return best;
+  }
+
   /** Distance along the race course if (x, z) is on it, within `margin` of the centerline. */
   raceDistance(x: number, z: number, margin = 6): number | undefined {
     let best: number | undefined,
