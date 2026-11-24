@@ -78,7 +78,7 @@ Mud must affect handling. On flat test sections, braking from the same speed mus
 
 ## Initial build asset status
 
-The build bundles the six environment textures and a procedural green Maluch. Import of the specified Sketchfab model and its texture remains pending an authenticated download.
+The initial build bundles the six environment textures and a procedural green Maluch. The supplied Fiat GLB matches the selected listing and contains the tuned version. The [vehicle-switching proposal](02-vehicle-switching.md) covers its import and expands the original three-vehicle roster.
 
 ## Test and review order
 

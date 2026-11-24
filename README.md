@@ -42,6 +42,6 @@ The GitHub Actions workflow runs the unit and browser tests on pushes to `main`.
 | `tests/unit/` and `tests/e2e/` | Unit tests and browser tests. |
 | `specs/` | Requirements and acceptance checks. |
 
-See the [scaffold spec](specs/00-project-scaffold.md), the [gameplay spec](specs/01-browser-prototype.md), and the [roadmap](ROADMAP.md).
+See the [scaffold spec](specs/00-project-scaffold.md), the [gameplay spec](specs/01-browser-prototype.md), the [vehicle-switching proposal](specs/02-vehicle-switching.md), and the [roadmap](ROADMAP.md).
 
-Environment textures, sources, and licenses are documented in [asset credits](public/ASSET_CREDITS.md). The current Maluch is an original low-poly stand-in for the licensed stock model named in the spec.
+Environment textures, sources, and licenses are documented in [asset credits](public/ASSET_CREDITS.md). The current build uses an original low-poly green Maluch.

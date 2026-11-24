@@ -7,4 +7,4 @@
 
 ## Remaining prototype work
 
-- Import the selected textured Maluch after authenticated acquisition and credit its creator in the build. The initial build uses an original green stand-in.
+- [Walk up and take the wheel](specs/02-vehicle-switching.md) — Proposed for review. Import the supplied Maluch, passenger pack, and both Cessnas. Make every placed vehicle usable and keep it where the player parks it.
