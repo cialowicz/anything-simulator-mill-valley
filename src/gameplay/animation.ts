@@ -58,6 +58,8 @@ export interface Motion {
    * progress (0–1, or -1 when not swinging) and recoil (0–1).
    */
   hold?: { weapon: 'bat' | 'pistol' | 'long'; pitch: number; swing: number; recoil: number };
+  /** Monsters move their own way. */
+  monster?: 'zombie' | 'runner' | 'brute';
   /** Seated on a bike: how to sit, and the pedaling rate in radians per second. */
   riding?: { posture: Posture; pedal: number };
 }
@@ -151,6 +153,7 @@ export class Animator {
         this.land = Math.max(0, this.land - dt);
       }
     }
+    if (m.monster && !m.tumble) this.monsterGait(pose, m.monster);
     if (m.hold && !m.tumble && !m.riding && !(m.getUp !== undefined && m.getUp < 1) && !m.swimming) this.holdWeapon(pose, m.hold);
     // Joints only bend the way joints bend.
     for (const knee of ['leftShin', 'rightShin'] as const) pose.joints[knee][0] = Math.min(0, pose.joints[knee][0]);
@@ -187,6 +190,30 @@ export class Animator {
     j.head = [-lean * 0.5, 0, 0];
     const bob = (0.015 + 0.04 * run) * a * Math.cos(2 * p) - (0.01 + 0.03 * run) * a;
     return { bob, joints: j };
+  }
+
+  /** Arms and posture for monsters, over the walk cycle. */
+  private monsterGait(pose: Pose, kind: 'zombie' | 'runner' | 'brute') {
+    const j = pose.joints;
+    const sway = Math.sin(this.phase) * 6;
+    if (kind === 'zombie') {
+      j.leftUpperArm = [84 + sway, 0, -6];
+      j.rightUpperArm = [80 - sway, 0, 6];
+      j.leftForearm = j.rightForearm = [10, 0, 0];
+      j.torso = [j.torso[0] - 6, j.torso[1], 6 * Math.sin(this.phase * 0.5)];
+      j.head = [-10, 0, 12];
+    } else if (kind === 'runner') {
+      j.torso = [-35, j.torso[1], 0];
+      j.head = [30, 0, 0];
+      j.leftUpperArm = [j.leftUpperArm[0] + 20, 0, -14];
+      j.rightUpperArm = [j.rightUpperArm[0] + 20, 0, 14];
+    } else {
+      j.leftUpperArm = [j.leftUpperArm[0] * 0.5 + 10, 0, -22];
+      j.rightUpperArm = [j.rightUpperArm[0] * 0.5 + 10, 0, 22];
+      j.leftForearm = j.rightForearm = [25, 0, 0];
+      j.torso = [-12, j.torso[1], 0];
+      j.head = [8, 0, 0];
+    }
   }
 
   /** Arms (and for the bat, the torso) for holding, aiming and swinging a weapon. */

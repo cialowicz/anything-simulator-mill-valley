@@ -1,0 +1,414 @@
+// Monsters out past the edges of town: slow zombie packs, night runners, brutes and slimes,
+// each with its own strengths and weaknesses. They never enter the safe areas, chase a
+// player they notice, claw at vehicles, and tip over and fade away when defeated.
+import { V3 } from '../physics/math';
+import type { KinematicBox } from '../physics/vehicle';
+import type { PhysicsWorld } from '../physics/world';
+import type { Habitat } from './animals';
+import type { Simulation, Target } from './simulation';
+import type { WeaponId } from './weapons';
+
+export type MonsterKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'smallSlime';
+export type GroupKind = 'zombie' | 'runner' | 'brute' | 'slime';
+export type MonsterState = 'wander' | 'chase' | 'down' | 'defeated';
+
+interface KindRules {
+  health: number;
+  /** Wandering pace and chasing pace, m/s. */
+  walk: number;
+  run: number;
+  /** Chasing pace within `lungeRange` (zombies lurch). */
+  lunge?: number;
+  lungeRange?: number;
+  damage: number;
+  every: number;
+  radius: number;
+  height: number;
+  /** Damage multipliers by weapon. */
+  weak: Partial<Record<WeaponId, number>>;
+  /** Any hit knocks it over (runners). */
+  fragile?: boolean;
+  /** Can't be shoved or knocked over (brutes). */
+  immovable?: boolean;
+  /** Splits into this when defeated. */
+  splits?: MonsterKind;
+}
+
+export const monsterRules = {
+  kinds: {
+    zombie: { health: 60, walk: 0.7, run: 1.1, lunge: 2, lungeRange: 8, damage: 6, every: 1.2, radius: 0.35, height: 1.75, weak: { shotgun: 1.5 } },
+    runner: { health: 40, walk: 1.4, run: 6.5, damage: 10, every: 0.8, radius: 0.35, height: 1.7, weak: {}, fragile: true },
+    brute: { health: 400, walk: 1.2, run: 2, damage: 30, every: 2, radius: 0.95, height: 3, weak: { rifle: 2 }, immovable: true },
+    slime: { health: 50, walk: 1, run: 1.5, damage: 5, every: 1, radius: 0.6, height: 0.9, weak: { bat: 2, pistol: 0.6, shotgun: 0.6, rifle: 0.6 }, splits: 'smallSlime' },
+    smallSlime: { health: 25, walk: 1, run: 1.7, damage: 3, every: 1, radius: 0.4, height: 0.55, weak: { bat: 2, pistol: 0.6, shotgun: 0.6, rifle: 0.6 } },
+  } satisfies Record<MonsterKind, KindRules> as Record<MonsterKind, KindRules>,
+  sense: 40,
+  senseNight: 60,
+  lose: 20,
+  reach: 0.9,
+  /** Vehicle condition lost per claw, and per brute smash. */
+  claw: 3,
+  smash: 20,
+  /** Damage per m/s when a vehicle runs one over. */
+  runOver: 6,
+  spawn: [90, 350] as [number, number],
+  despawn: 700,
+};
+
+export interface SafeArea {
+  x: number;
+  z: number;
+  radius: number;
+}
+
+export interface Monster {
+  id: number;
+  kind: MonsterKind;
+  group: MonsterGroup;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  speed: number;
+  health: number;
+  state: MonsterState;
+  /** Seconds left down, or fading out once defeated. */
+  timer: number;
+  /** Seconds until it can attack again. */
+  cooldown: number;
+  /** Seconds since it last noticed the player while chasing. */
+  lost: number;
+  target: { x: number; z: number } | null;
+  /** Wander pause or leg timer. */
+  wanderTimer: number;
+}
+
+export interface MonsterGroup {
+  id: number;
+  kind: GroupKind;
+  home: { x: number; z: number };
+  members: Monster[];
+}
+
+export interface MonsterOptions {
+  seed: number;
+  night: () => boolean;
+  safe: SafeArea[];
+  groupsDay: number;
+  groupsNight: number;
+}
+
+export class Monsters {
+  readonly monsters: Monster[] = [];
+  readonly groups: MonsterGroup[] = [];
+  /** Attacks since the audio last collected them, for sounds. */
+  readonly events: { kind: MonsterKind; x: number; z: number }[] = [];
+  private rand: () => number;
+  private nextId = 0;
+  private refill = 0;
+
+  constructor(
+    private readonly world: PhysicsWorld,
+    private readonly habitat: (x: number, z: number) => Habitat,
+    readonly options: MonsterOptions,
+  ) {
+    let s = options.seed >>> 0 || 1;
+    this.rand = () => {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  /** True inside a safe area (with an optional margin). */
+  isSafe(x: number, z: number, margin = 0) {
+    return this.options.safe.some((a) => Math.hypot(x - a.x, z - a.z) < a.radius + margin);
+  }
+
+  private make(kind: MonsterKind, group: MonsterGroup, x: number, z: number): Monster {
+    const m: Monster = {
+      id: this.nextId++,
+      kind,
+      group,
+      x,
+      y: this.world.ground(x, z, 1e4).y,
+      z,
+      yaw: this.rand() * Math.PI * 2,
+      speed: 0,
+      health: monsterRules.kinds[kind].health,
+      state: 'wander',
+      timer: 0,
+      cooldown: 0,
+      lost: 0,
+      target: null,
+      wanderTimer: this.rand() * 3,
+    };
+    group.members.push(m);
+    this.monsters.push(m);
+    return m;
+  }
+
+  /** Adds a group at (x, z). `size` overrides the usual count. */
+  addGroup(kind: GroupKind, x: number, z: number, size?: number): Monster[] {
+    const group: MonsterGroup = { id: this.nextId++, kind, home: { x, z }, members: [] };
+    const n =
+      size ??
+      (kind === 'zombie' ? 4 + Math.floor(this.rand() * 5) : kind === 'runner' ? 1 + Math.floor(this.rand() * 2) : kind === 'slime' ? 2 + Math.floor(this.rand() * 3) : 1);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + this.rand(),
+        r = i === 0 ? 0 : 1.5 + this.rand() * 3;
+      this.make(kind, group, x + Math.cos(a) * r, z + Math.sin(a) * r);
+    }
+    this.groups.push(group);
+    return group.members;
+  }
+
+  private wanted() {
+    return this.options.night() ? this.options.groupsNight : this.options.groupsDay;
+  }
+
+  private pickKind(): GroupKind {
+    const night = this.options.night();
+    const r = this.rand();
+    if (night && r < 0.25) return 'runner';
+    if (r < (night ? 0.65 : 0.55)) return 'zombie';
+    return r < (night ? 0.82 : 0.78) ? 'slime' : 'brute';
+  }
+
+  private spawn(center: { x: number; z: number }) {
+    const [lo, hi] = monsterRules.spawn;
+    for (let tries = 0; tries < 40; tries++) {
+      const a = this.rand() * Math.PI * 2,
+        r = lo + this.rand() * (hi - lo);
+      const x = center.x + Math.cos(a) * r,
+        z = center.z + Math.sin(a) * r;
+      const h = this.habitat(x, z);
+      if (h === 'water' || this.isSafe(x, z, 10)) continue;
+      this.addGroup(this.pickKind(), x, z);
+      return true;
+    }
+    return false;
+  }
+
+  spawnAll(center: { x: number; z: number }) {
+    while (this.groups.length < this.wanted()) if (!this.spawn(center)) break;
+  }
+
+  /** Damage by weapon, with each kind's strengths and weaknesses. */
+  hit(m: Monster, damage: number, push: { x: number; z: number }, melee: boolean, weapon?: WeaponId) {
+    if (m.state === 'defeated') return;
+    const rules = monsterRules.kinds[m.kind];
+    m.health -= damage * (weapon ? (rules.weak[weapon] ?? 1) : 1);
+    m.state = m.state === 'down' ? 'down' : 'chase';
+    if (m.health <= 0) return this.defeat(m);
+    if (rules.immovable) return;
+    if (rules.fragile || melee) this.knock(m, push);
+  }
+
+  private knock(m: Monster, push: { x: number; z: number }) {
+    m.state = 'down';
+    m.timer = 1.5;
+    const l = Math.hypot(push.x, push.z) || 1;
+    this.move(m, { x: push.x / l, z: push.z / l }, Math.min(1.5, l * 0.3), 1);
+  }
+
+  private defeat(m: Monster) {
+    m.state = 'defeated';
+    m.timer = 2;
+    m.speed = 0;
+    const split = monsterRules.kinds[m.kind].splits;
+    if (split)
+      for (const side of [-1, 1]) {
+        const c = Math.cos(m.yaw),
+          s = Math.sin(m.yaw);
+        const small = this.make(split, m.group, m.x + c * side * 0.8, m.z - s * side * 0.8);
+        small.state = 'chase';
+      }
+  }
+
+  /** Monsters shots and swings can hit near (x, z). */
+  targets(x: number, z: number, range: number): Target[] {
+    return this.monsters
+      .filter((m) => m.state !== 'defeated' && Math.hypot(m.x - x, m.z - z) <= range + 2)
+      .map((m) => {
+        const r = monsterRules.kinds[m.kind];
+        return {
+          kind: 'monster' as const,
+          x: m.x,
+          z: m.z,
+          y0: m.y,
+          y1: m.y + (m.state === 'down' ? r.height * 0.35 : r.height),
+          radius: m.state === 'down' ? r.radius * 1.6 : r.radius,
+          hit: (damage: number, push: { x: number; z: number }, _point: V3, melee: boolean, weapon?: WeaponId) =>
+            this.hit(m, damage, push, melee, weapon),
+        };
+      });
+  }
+
+  /** Brutes stand their ground against vehicles. */
+  obstacles(x: number, z: number, radius: number): KinematicBox[] {
+    return this.monsters
+      .filter((m) => m.kind === 'brute' && m.state !== 'defeated' && Math.hypot(m.x - x, m.z - z) < radius + 2)
+      .map((m) => ({
+        circles: [{ x: m.x, z: m.z, radius: monsterRules.kinds.brute.radius, y0: m.y, y1: m.y + 3 }],
+        velocity: new V3(0, 0, 0),
+      }));
+  }
+
+  /** Every monster's body, for the walker to bump into. */
+  bodies(x: number, z: number, radius: number): KinematicBox[] {
+    return this.monsters
+      .filter((m) => m.state !== 'defeated' && Math.hypot(m.x - x, m.z - z) < radius + 2)
+      .map((m) => {
+        const r = monsterRules.kinds[m.kind];
+        return { circles: [{ x: m.x, z: m.z, radius: r.radius, y0: m.y, y1: m.y + r.height }], velocity: new V3(0, 0, 0) };
+      });
+  }
+
+  step(dt: number, sim: Simulation) {
+    const player = sim.active;
+    // Leave when far behind; new groups appear now and then.
+    for (const g of [...this.groups])
+      if (g.members.every((m) => Math.hypot(m.x - player.x, m.z - player.z) > monsterRules.despawn)) this.removeGroup(g);
+    this.refill -= dt;
+    if (this.refill <= 0) {
+      this.refill = 1.5;
+      if (this.groups.length < this.wanted()) this.spawn(player);
+    }
+    // Fade out the defeated.
+    for (const m of [...this.monsters])
+      if (m.state === 'defeated') {
+        m.timer -= dt;
+        if (m.timer <= 0) this.remove(m);
+      }
+    // Vehicles run over the small ones.
+    for (const e of sim.vehicles) {
+      const p = e.physics;
+      const speed = Math.abs(p.speed);
+      if (speed <= 4 || p.body.sleeping) continue;
+      const v = p.body.velocity;
+      for (const c of p.footprint())
+        for (const m of this.monsters) {
+          const r = monsterRules.kinds[m.kind];
+          if (r.immovable || m.state === 'defeated' || m.state === 'down') continue;
+          if (Math.hypot(m.x - c.x, m.z - c.z) < c.radius + r.radius) {
+            this.hit(m, speed * monsterRules.runOver, { x: v.x, z: v.z }, true);
+            // hit() may have just defeated it.
+            if ((m.state as MonsterState) !== 'defeated') this.knock(m, { x: v.x, z: v.z });
+          }
+        }
+    }
+    const night = this.options.night();
+    for (const m of this.monsters) if (m.state !== 'defeated') this.act(m, dt, sim, player, night);
+  }
+
+  private remove(m: Monster) {
+    this.monsters.splice(this.monsters.indexOf(m), 1);
+    const g = m.group;
+    g.members.splice(g.members.indexOf(m), 1);
+    if (!g.members.length) this.groups.splice(this.groups.indexOf(g), 1);
+  }
+
+  private removeGroup(g: MonsterGroup) {
+    this.groups.splice(this.groups.indexOf(g), 1);
+    for (const m of g.members) this.monsters.splice(this.monsters.indexOf(m), 1);
+  }
+
+  private act(m: Monster, dt: number, sim: Simulation, player: { x: number; z: number }, night: boolean) {
+    const r = monsterRules.kinds[m.kind];
+    m.cooldown = Math.max(0, m.cooldown - dt);
+    if (m.state === 'down') {
+      m.timer -= dt;
+      m.speed = 0;
+      if (m.timer <= 0) m.state = 'chase';
+      return;
+    }
+    // Townspeople nearby run from it.
+    sim.npcs?.alarm?.(m.x, m.z, 20);
+    const dx = player.x - m.x,
+      dz = player.z - m.z;
+    const d = Math.hypot(dx, dz);
+    const sense = night ? monsterRules.senseNight : monsterRules.sense;
+    if (d < sense) {
+      m.state = 'chase';
+      m.lost = 0;
+    } else if (m.state === 'chase') {
+      m.lost += dt;
+      if (m.lost > monsterRules.lose) {
+        m.state = 'wander';
+        m.group.home = { x: m.x, z: m.z };
+      }
+    }
+    if (m.state === 'chase') {
+      const reach = r.radius + monsterRules.reach + (sim.mode === 'foot' ? 0 : 1.2);
+      if (d <= reach) {
+        m.speed = 0;
+        m.yaw = Math.atan2(-dx, -dz);
+        if (m.cooldown <= 0) {
+          m.cooldown = r.every;
+          this.attack(m, sim, { x: dx / (d || 1), z: dz / (d || 1) });
+        }
+        return;
+      }
+      const pace = r.lunge && d < (r.lungeRange ?? 0) ? r.lunge : r.run;
+      return this.move(m, { x: dx / d, z: dz / d }, pace, dt);
+    }
+    // Wander near home, with pauses.
+    m.wanderTimer -= dt;
+    if (!m.target || m.wanderTimer <= 0) {
+      const a = this.rand() * Math.PI * 2,
+        far = this.rand() * 20;
+      m.target = this.rand() < 0.35 ? null : { x: m.group.home.x + Math.cos(a) * far, z: m.group.home.z + Math.sin(a) * far };
+      m.wanderTimer = 2 + this.rand() * 5;
+    }
+    if (!m.target) return this.move(m, { x: 0, z: -1 }, 0, dt);
+    const tx = m.target.x - m.x,
+      tz = m.target.z - m.z;
+    const td = Math.hypot(tx, tz);
+    if (td < 0.5) {
+      m.target = null;
+      return this.move(m, { x: 0, z: -1 }, 0, dt);
+    }
+    this.move(m, { x: tx / td, z: tz / td }, r.walk, dt);
+  }
+
+  private attack(m: Monster, sim: Simulation, toward: { x: number; z: number }) {
+    const r = monsterRules.kinds[m.kind];
+    this.events.push({ kind: m.kind, x: m.x, z: m.z });
+    const e = sim.current;
+    if (e) {
+      // At a vehicle: claw it, or a brute smashes and shoves it.
+      sim.damageVehicle(e, m.kind === 'brute' ? monsterRules.smash : monsterRules.claw);
+      if (m.kind === 'brute') {
+        const b = e.physics.body;
+        b.wake();
+        b.velocity = b.velocity.add(new V3(toward.x * 4, 1.5, toward.z * 4));
+      }
+      return;
+    }
+    if (m.kind === 'brute') sim.tumble(new V3(toward.x * 8, 4, toward.z * 8), 'flop');
+    sim.hurt(r.damage);
+  }
+
+  /** Steps along a direction, around water and buildings, never into a safe area. */
+  private move(m: Monster, dir: { x: number; z: number }, speed: number, dt: number) {
+    m.speed = speed;
+    if (speed <= 0) return;
+    const step = speed * dt;
+    let x = m.x + dir.x * step,
+      z = m.z + dir.z * step;
+    const r = monsterRules.kinds[m.kind];
+    if (this.habitat(x, z) === 'water' || this.isSafe(x, z)) {
+      m.speed = 0;
+      return;
+    }
+    const hit = this.world.solid(x, z, r.radius, m.y + 0.2, m.y + Math.min(2, r.height));
+    if (hit) {
+      x += hit.nx * hit.depth;
+      z += hit.nz * hit.depth;
+    }
+    m.x = x;
+    m.z = z;
+    m.y = this.world.ground(x, z, m.y + 2).y;
+    m.yaw = Math.atan2(-dir.x, -dir.z);
+  }
+}

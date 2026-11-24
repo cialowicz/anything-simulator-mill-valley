@@ -1,0 +1,49 @@
+# Monsters
+
+**Status** — Approved and implemented
+
+Out past the edges of town, the hills aren't safe. Zombies shamble in slow packs, runners sprint out of the dark, brutes smash anything in their way, and slimes ooze along the creeks. Each monster has its own strengths and weaknesses. Downtown, the airfield and Tam Valley Elementary are safe: monsters never come in.
+
+## Where they roam
+
+- **Safe areas:** within 700 m of Lytton Square downtown, 600 m of the airfield apron, and 300 m of Tam Valley Elementary. Monsters never spawn inside one and stop at the edge rather than follow you in.
+- Everywhere else, groups appear 90–350 m from you, out of sight, and leave when you're more than 700 m away. Up to 3 groups are about by day and 6 at night. Groups are placed deterministically from a seed.
+- Townspeople within 20 m of a monster run away from it.
+
+## The monsters
+
+| Monster | Group | Health | Speed | Attack | Strong against | Weak against |
+| --- | --- | --- | --- | --- | --- | --- |
+| Zombie | Packs of 4–8 | 60 | Shambles at 1.1 m/s, lurches at 2 m/s within 8 m | Bite, 6 damage every 1.2 s | Strength in numbers | Shotgun (×1.5) |
+| Runner | 1–2, only at night | 40 | Sprints at 6.5 m/s | Claw, 10 damage every 0.8 s | Hard to hit, fast | Anything: every hit knocks it over |
+| Brute | Alone | 400 | Stomps at 2 m/s | Smash, 30 damage, and you go flying | Can't be shoved or knocked over by the bat or a car; cars bounce off it | Rifle (×2): a big target |
+| Slime | 2–4 near creeks and wetlands | 50 | Oozes at 1.5 m/s | Splat, 5 damage every 1 s | Bullets pass through it (×0.6) | The bat (×2). When defeated, a big slime splits into two small ones (25 health each) that don't split again. |
+
+- Monsters notice you on foot within 40 m (60 m at night) and come at you. A monster that loses you for 20 s wanders again.
+- If you're in a vehicle, zombies, runners and slimes claw at it, costing 3% condition per hit. A brute's smash costs 20% and shoves the vehicle.
+- A car or bike that hits a zombie, runner or slime faster than 4 m/s knocks it over and deals 6 damage per m/s of speed.
+- A defeated monster tips over and fades away over 2 s. Nothing gory.
+
+## Looks and sounds
+
+- Zombies are green-skinned townspeople in torn, faded clothes, walking with their arms out. Runners are gaunt and hunched. Brutes are huge, about 3 m tall, with tiny heads. Slimes are wobbling green blobs with eyes. At night their eyes glow.
+- Zombies groan, brutes roar when they smash, and slimes squelch, all synthesized.
+- The minimap shows monsters as red dots, and the top of the screen warns **Monsters nearby!** when one is within 60 m.
+
+## Acceptance checks
+
+These checks are unit tests in `tests/unit/monsters.test.ts`, except where marked.
+
+| Check | Pass condition |
+| --- | --- |
+| Safe areas | No monster spawns inside a safe area. A zombie chasing you toward one stops within 2 m of its edge. |
+| Populations | Spawned groups have the listed sizes. There are more groups at night than by day, and runners only at night. |
+| Zombies | A zombie shambles at no more than 1.1 m/s while far, lurches at no more than 2 m/s within 8 m, and bites a player on foot for 6. |
+| Runner | A runner covers 30 m in under 6 s. Any hit knocks it over. |
+| Brute | The bat doesn't knock it back. A rifle hit does 140. Its smash costs the player 30 and starts a tumble. A car driving into it stops, and the car loses condition. |
+| Slime | A pistol hit does 12 and a bat hit 68. A defeated big slime leaves two small slimes, which don't split again. |
+| Shotgun | A pellet does 13.5 to a zombie. |
+| Defeat | A defeated monster is removed 2 s later. |
+| Vehicles | A car driving into a zombie at 10 m/s knocks it over and defeats it. Zombies beside a player in a car wear the car down. |
+| Townspeople | A pedestrian within 20 m of a monster runs away. |
+| In the browser (e2e) | At night on the Old Railroad Grade, monsters roam nearby and the warning shows. A rifle shot hits one, and once defeated it disappears. |

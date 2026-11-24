@@ -94,6 +94,7 @@ export function createHud(
   let arrivedAt = -Infinity;
   let onArrive: () => void = () => {};
   let flightTarget: { x: number; z: number; label: string } | null = null;
+  const self = { threats: (): { x: number; z: number }[] => [] };
   const set = (id: string, text: string) => {
     if (labels[id].textContent !== text) labels[id].textContent = text;
   };
@@ -242,7 +243,10 @@ export function createHud(
     }
     const heading = ((Math.round((-p.yaw * 180) / Math.PI) % 360) + 360) % 360;
     minimap.setAttribute('aria-label', `Local map, east ${Math.round(p.x)} m, north ${Math.round(-p.z)} m, heading ${heading}°`);
-    drawMinimap(p, plane !== undefined, c !== undefined);
+    const threats = self.threats();
+    const threat = document.getElementById('threat')!;
+    threat.hidden = !threats.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 60);
+    drawMinimap(p, plane !== undefined, c !== undefined, threats);
     if (!bigmap.hidden) drawBigMap(p, plane !== undefined);
   }
 
@@ -387,7 +391,7 @@ export function createHud(
     g.fillText('MAP · Tab to close', 18, 26);
   }
 
-  function drawMinimap(p: { x: number; z: number; yaw: number }, flying: boolean, driving: boolean) {
+  function drawMinimap(p: { x: number; z: number; yaw: number }, flying: boolean, driving: boolean, threats: { x: number; z: number }[] = []) {
     const W = minimap.width,
       H = minimap.height;
     const metersPerPixel = flying ? 14 : driving ? 3 : 1.1;
@@ -405,6 +409,12 @@ export function createHud(
       ctx.fillStyle = '#ffe68e';
       ctx.beginPath();
       ctx.arc(px(g.x), pz(g.z), 5 / s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ff4a3d';
+    for (const t of threats) {
+      ctx.beginPath();
+      ctx.arc(px(t.x), pz(t.z), 2.6 / s, 0, Math.PI * 2);
       ctx.fill();
     }
     for (const e of game.vehicles) {
@@ -528,6 +538,10 @@ export function createHud(
     text,
     reticle,
     nav,
+    /** Set to report where monsters are, for the minimap and the warning. */
+    set threats(fn: () => { x: number; z: number }[]) {
+      self.threats = fn;
+    },
     toggleMap() {
       bigmap.hidden = !bigmap.hidden;
       text();
