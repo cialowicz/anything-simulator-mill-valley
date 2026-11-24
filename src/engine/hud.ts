@@ -285,7 +285,8 @@ export function createHud(
       return show('⚑', "You've arrived", '');
     }
     const m = nav.instruction;
-    if (!m) {
+    // Beside the current goal (a chosen place announced its arrival above): nothing to say.
+    if (!m || nav.arrived) {
       sign.hidden = true;
       return;
     }

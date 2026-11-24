@@ -215,6 +215,38 @@ describe('driver temperaments', () => {
   });
 });
 
+describe('the airfield and dogs', () => {
+  it('keeps NPC cars and pedestrians off airfield edges', () => {
+    const net = grid(5, 120);
+    // Call the middle row the airfield.
+    const airfield = (e: Edge) => e.points.every((p) => Math.abs(p.z) < 1);
+    const game = testGame({}, []);
+    game.resume();
+    const t = new Traffic(net, game.world, { cars: 20, people: 20, seed: 5, offLimits: airfield });
+    game.npcs = t;
+    t.spawnAll(game.active, 0, 600);
+    for (let s = 0; s < 60; s += dt) {
+      game.step(dt, new Set());
+      for (const c of t.cars) expect(airfield(c.edge)).toBe(false);
+      for (const p of t.people) expect(airfield(p.edge)).toBe(false);
+    }
+  });
+
+  it('gives about a quarter of adults a dog that stays on its leash', () => {
+    const { game, t } = traffic(grid(7, 150), 0, 120, 11);
+    t.spawnAll(game.active, 0, 500);
+    const adults = t.people.filter((p) => !p.child);
+    const share = adults.filter((p) => p.dog).length / adults.length;
+    expect(share).toBeGreaterThan(0.15);
+    expect(share).toBeLessThan(0.35);
+    for (let s = 0; s < 20; s += dt) {
+      game.step(dt, new Set());
+      for (const p of t.people) if (p.dog) expect(Math.hypot(p.dog.x - p.x, p.dog.z - p.z)).toBeLessThanOrEqual(2.5 + 1e-6);
+    }
+    expect(t.people.some((p) => p.dog && p.dog.speed > 0.5)).toBe(true);
+  });
+});
+
 describe('honking', () => {
   function blocked(temper: 'cautious' | 'bold', byPlayer = true) {
     const { game, t } = traffic(street(), 0);

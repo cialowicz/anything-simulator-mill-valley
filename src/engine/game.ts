@@ -28,6 +28,9 @@ import { WorldRenderer } from './world-render';
 import { GameClock, fogDistance, skyAt } from '../gameplay/sky';
 import { setNightGlow } from './meshes';
 import { TrafficControl } from '../gameplay/traffic-control';
+import { Wildlife, type Habitat } from '../gameplay/animals';
+import { AnimalRenderer } from './animals';
+import { BUILDING_BIT, Cover, Kind, ROAD_BIT } from '../world/map';
 import { SignalRenderer } from './signals';
 import { SoundSystem } from '../audio/sound';
 import { Gearbox, cylindersOf, pan, silentState } from '../audio/mix';
@@ -58,7 +61,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   world.obstacles = (x, z, r) => forest.trunks(x, z, r);
   const layout = millValleyLayout(world);
   const game = new Simulation(world, layout);
-  const traffic = new Traffic(world, world, { cars: quality.cars, people: 80, seed: 2026 });
+  // NPCs keep off the airfield: the runway, the taxiways and the road out to the apron.
+  const traffic = new Traffic(world, world, {
+    cars: quality.cars,
+    people: 80,
+    seed: 2026,
+    offLimits: (e) =>
+      e.kind === Kind.Runway || e.name === 'Taxiway' || e.name === 'Airfield Road' || e.points.some((p) => world.onRunway(p.x, p.z)),
+  });
   traffic.air = new AirTraffic(world.airfield, world);
   const control = new TrafficControl(world, world.controls);
   traffic.control = control;
@@ -66,6 +76,23 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     game.npcs = traffic;
     traffic.spawnAll(game.active, 25, 700);
   }
+  // Deer, coyotes and mountain lions in their habitats around the player.
+  const habitat = (x: number, z: number): Habitat => {
+    if (world.terrain.heightAt(x, z) < 0.3) return 'water';
+    const c = world.terrain.coverAt(x, z);
+    if (c & (BUILDING_BIT | ROAD_BIT)) return 'town';
+    const kind = c & 15;
+    return kind === Cover.water ? 'water' : kind === Cover.developed ? 'town' : kind === Cover.wood ? 'wood' : 'open';
+  };
+  const wildlife = new Wildlife(world, habitat, {
+    herds: 4,
+    packs: 2,
+    lions: 1,
+    seed: 77,
+    night: () => sky.lightsOn,
+    lionHabitat: (x, z) => habitat(x, z) === 'wood' && world.terrain.heightAt(x, z) > 120,
+  });
+  game.wildlife = wildlife;
   game.sensitivity = settings.mouse;
   game.yoke = settings.yoke;
 
@@ -122,6 +149,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   status?.('Building the town…');
   const scenery = new WorldRenderer(app, world, forest, quality, layout.gates, control);
   const signals = new SignalRenderer(app, world, control);
+  const animals = new AnimalRenderer(app, wildlife, traffic);
+  wildlife.spawnAll(game.active);
   applySky();
   scenery.setSky(sky);
   scenery.prime(new Vec3(layout.start.x, 0, layout.start.z));
@@ -233,6 +262,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       game.travel(place);
       scenery.prime(new Vec3(place.x, 0, place.z));
       if (game.npcs) traffic.spawnAll(game.active, 25, 700);
+      wildlife.spawnAll(game.active);
       document.getElementById('play')!.click();
     });
     places.appendChild(button);
@@ -307,6 +337,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     scenery.update(eye, 2, elapsed);
     signals.update(eye, traffic.time);
     listen(eye, dt);
+    animals.update(dt, eye, quality.detail > 1000 ? 400 : 220, game.npcs !== undefined);
     npcs.update(dt, eye, quality.detail > 1000 ? 650 : 250, game.npcs !== undefined);
     hud.reticle();
     hudTime += dt;
@@ -319,5 +350,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   hud.text();
   app.on('update', frame);
   app.start();
-  Object.assign(window, { simulator: { game, world, traffic, control, scenery, app, settings, clock, sky: () => sky, nav: hud.nav, vehicles, audio } });
+  Object.assign(window, { simulator: { game, world, traffic, control, scenery, app, settings, clock, sky: () => sky, nav: hud.nav, vehicles, audio, wildlife } });
 }

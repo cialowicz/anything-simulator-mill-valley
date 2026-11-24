@@ -1,0 +1,453 @@
+// Wild animals around the player: grazing deer herds with fawns, coyote packs that go for a
+// player on foot, and the odd mountain lion that stalks and pounces. Vehicles knock them
+// over. Groups appear in their habitat in a ring around the player and leave when far.
+import type { PhysicsWorld } from '../physics/world';
+import type { Simulation } from './simulation';
+import type { AnimalKind } from '../world/models';
+
+export type Habitat = 'water' | 'town' | 'wood' | 'open';
+export type Species = 'doe' | 'buck' | 'fawn' | 'coyote' | 'lion';
+export type GroupType = 'deer' | 'coyote' | 'lion';
+export type AnimalState = 'graze' | 'roam' | 'flee' | 'chase' | 'backoff' | 'circle' | 'lurk' | 'stalk' | 'pounce' | 'retreat' | 'down';
+
+export interface Animal {
+  id: number;
+  species: Species;
+  /** Which model to draw. */
+  kind: AnimalKind;
+  group: Group;
+  x: number;
+  y: number;
+  z: number;
+  /** Heading: 0 faces north (-z), positive turns left. */
+  yaw: number;
+  speed: number;
+  state: AnimalState;
+  /** Seconds left in a timed state (pause, back-off, knocked down…). */
+  timer: number;
+  target: { x: number; z: number } | null;
+  radius: number;
+  lastBite: number;
+  /** For fawns: the doe they follow. */
+  mother: Animal | null;
+  /** Direction to keep running in while fleeing, pouncing or retreating. */
+  heading: { x: number; z: number };
+}
+
+export interface Group {
+  id: number;
+  type: GroupType;
+  home: { x: number; z: number };
+  members: Animal[];
+  state: 'calm' | 'alarmed' | 'hunting' | 'retreat';
+  timer: number;
+}
+
+export interface WildlifeOptions {
+  herds: number;
+  packs: number;
+  lions: number;
+  seed: number;
+  /** True from dusk to dawn, when twice as many coyote packs are about. */
+  night?: () => boolean;
+  /** Where mountain lions live; by default any woods. */
+  lionHabitat?: (x: number, z: number) => boolean;
+}
+
+export const wildlifeRules = {
+  deerAlarm: 25,
+  deerAlarmVehicle: 40,
+  deerRun: 11,
+  fawnRun: 9,
+  deerFlee: 6,
+  coyoteSense: 30,
+  coyoteRun: 9,
+  bite: 8,
+  biteEvery: 1.5,
+  circle: 15,
+  packFlee: 10,
+  lionSense: 60,
+  lionStalk: 2,
+  lionPounceFrom: 12,
+  lionPounce: 14,
+  lionHit: 25,
+  lionRest: 20,
+  down: 2,
+  knockSpeed: 4,
+  spawn: [120, 400] as [number, number],
+  despawn: 550,
+};
+
+const kindOf: Record<Species, AnimalKind[]> = {
+  doe: ['doe'],
+  buck: ['buck'],
+  fawn: ['fawn'],
+  coyote: ['coyote'],
+  lion: ['lion'],
+};
+
+export class Wildlife {
+  readonly animals: Animal[] = [];
+  readonly groups: Group[] = [];
+  private rand: () => number;
+  private nextId = 0;
+  private refill = 0;
+
+  constructor(
+    private readonly world: PhysicsWorld,
+    private readonly habitat: (x: number, z: number) => Habitat,
+    readonly options: WildlifeOptions,
+  ) {
+    let s = options.seed >>> 0 || 1;
+    this.rand = () => {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  private livesAt(type: GroupType, x: number, z: number) {
+    const h = this.habitat(x, z);
+    if (type === 'lion') return this.options.lionHabitat ? this.options.lionHabitat(x, z) : h === 'wood';
+    if (type === 'coyote') return h === 'open';
+    return h === 'open' || h === 'wood';
+  }
+
+  /** Adds a group at (x, z). `size` overrides the usual number of members. */
+  addGroup(type: GroupType, x: number, z: number, size?: number): Animal[] {
+    const group: Group = { id: this.nextId++, type, home: { x, z }, members: [], state: 'calm', timer: 0 };
+    const species: Species[] = [];
+    if (type === 'deer') {
+      const adults = size ?? 3 + Math.floor(this.rand() * 4);
+      for (let i = 0; i < adults; i++) species.push(i === 0 && this.rand() < 0.4 ? 'buck' : 'doe');
+      if (size === undefined) for (let i = 0, n = 1 + Math.floor(this.rand() * 2); i < n; i++) species.push('fawn');
+    } else if (type === 'coyote') for (let i = 0, n = size ?? 2 + Math.floor(this.rand() * 3); i < n; i++) species.push('coyote');
+    else species.push('lion');
+    const does = () => group.members.filter((a) => a.species === 'doe' || a.species === 'buck');
+    species.forEach((sp, i) => {
+      const angle = (i / species.length) * Math.PI * 2 + this.rand();
+      const r = i === 0 ? 0 : 2 + this.rand() * 4;
+      const ax = x + Math.cos(angle) * r,
+        az = z + Math.sin(angle) * r;
+      const a: Animal = {
+        id: this.nextId++,
+        species: sp,
+        kind: kindOf[sp][0],
+        group,
+        x: ax,
+        y: this.world.ground(ax, az, 1e4).y,
+        z: az,
+        yaw: this.rand() * Math.PI * 2,
+        speed: 0,
+        state: type === 'deer' ? 'graze' : type === 'coyote' ? 'roam' : 'lurk',
+        timer: this.rand() * 3,
+        target: null,
+        radius: sp === 'lion' ? 0.6 : sp === 'coyote' ? 0.35 : sp === 'fawn' ? 0.3 : 0.45,
+        lastBite: -Infinity,
+        mother: null,
+        heading: { x: 0, z: -1 },
+      };
+      if (sp === 'fawn') {
+        const mothers = does();
+        a.mother = mothers[Math.floor(this.rand() * mothers.length)] ?? null;
+        if (a.mother) {
+          a.x = a.mother.x + 1.5;
+          a.z = a.mother.z;
+        }
+      }
+      group.members.push(a);
+      this.animals.push(a);
+    });
+    this.groups.push(group);
+    return group.members;
+  }
+
+  private wanted(type: GroupType) {
+    const o = this.options;
+    return type === 'deer' ? o.herds : type === 'coyote' ? o.packs * (o.night?.() ? 2 : 1) : o.lions;
+  }
+
+  /** Fills every population around a point. */
+  spawnAll(center: { x: number; z: number }) {
+    for (const type of ['deer', 'coyote', 'lion'] as GroupType[])
+      while (this.groups.filter((g) => g.type === type).length < this.wanted(type)) if (!this.spawn(type, center)) break;
+  }
+
+  private spawn(type: GroupType, center: { x: number; z: number }) {
+    const [lo, hi] = wildlifeRules.spawn;
+    for (let tries = 0; tries < 40; tries++) {
+      const angle = this.rand() * Math.PI * 2,
+        r = lo + this.rand() * (hi - lo);
+      const x = center.x + Math.cos(angle) * r,
+        z = center.z + Math.sin(angle) * r;
+      if (!this.livesAt(type, x, z)) continue;
+      this.addGroup(type, x, z);
+      return true;
+    }
+    return false;
+  }
+
+  private removeGroup(g: Group) {
+    this.groups.splice(this.groups.indexOf(g), 1);
+    for (const a of g.members) this.animals.splice(this.animals.indexOf(a), 1);
+  }
+
+  /** Knocks an animal over, pushed along `push`; its group scatters. */
+  knockDown(a: Animal, push: { x: number; z: number }) {
+    if (a.state === 'down') return;
+    a.state = 'down';
+    a.timer = wildlifeRules.down;
+    const l = Math.hypot(push.x, push.z) || 1;
+    a.heading = { x: push.x / l, z: push.z / l };
+    a.speed = 4;
+    const g = a.group;
+    g.state = g.type === 'lion' ? 'retreat' : 'alarmed';
+    g.timer = g.type === 'coyote' ? wildlifeRules.packFlee : g.type === 'lion' ? wildlifeRules.lionRest : wildlifeRules.deerFlee;
+    for (const m of g.members) if (m !== a && m.state !== 'down') m.state = g.type === 'lion' ? 'retreat' : 'flee';
+  }
+
+  step(dt: number, sim: Simulation) {
+    const player = sim.active;
+    const onFoot = sim.mode === 'foot' && !sim.helpless;
+    // Groups that fell far behind leave; new ones appear now and then.
+    for (const g of [...this.groups])
+      if (g.members.every((a) => Math.hypot(a.x - player.x, a.z - player.z) > wildlifeRules.despawn)) this.removeGroup(g);
+    this.refill -= dt;
+    if (this.refill <= 0) {
+      this.refill = 1;
+      for (const type of ['deer', 'coyote', 'lion'] as GroupType[])
+        if (this.groups.filter((g) => g.type === type).length < this.wanted(type)) this.spawn(type, player);
+    }
+    // Moving player vehicles knock animals over.
+    for (const e of sim.vehicles) {
+      const p = e.physics;
+      if (Math.abs(p.speed) <= wildlifeRules.knockSpeed || p.body.sleeping) continue;
+      const v = p.body.velocity;
+      for (const c of p.footprint())
+        for (const a of this.animals)
+          if (a.state !== 'down' && Math.abs(a.x - c.x) < 4 && Math.hypot(a.x - c.x, a.z - c.z) < c.radius + a.radius && a.y < c.y1 && a.y + 1 > c.y0)
+            this.knockDown(a, { x: v.x, z: v.z });
+    }
+    for (const g of this.groups) this.think(g, dt, sim, player, onFoot);
+  }
+
+  private think(g: Group, dt: number, sim: Simulation, player: { x: number; z: number; speed: number }, onFoot: boolean) {
+    const r = wildlifeRules;
+    const nearest = Math.min(...g.members.map((a) => Math.hypot(a.x - player.x, a.z - player.z)));
+    if (g.timer > 0) g.timer -= dt;
+    if (g.type === 'deer') {
+      const fast = !onFoot && sim.mode !== 'foot' && Math.abs(player.speed) > 5;
+      if ((onFoot && nearest < r.deerAlarm) || (fast && nearest < r.deerAlarmVehicle)) {
+        g.state = 'alarmed';
+        g.timer = r.deerFlee;
+      } else if (g.state === 'alarmed' && g.timer <= 0) {
+        g.state = 'calm';
+        g.home = centroid(g.members);
+      }
+    } else if (g.type === 'coyote') {
+      if (g.state === 'alarmed') {
+        if (g.timer <= 0) {
+          g.state = 'calm';
+          g.home = centroid(g.members);
+        }
+      } else if (nearest < r.coyoteSense || (g.state === 'hunting' && nearest < 60)) g.state = 'hunting';
+      else if (g.state === 'hunting') {
+        g.state = 'calm';
+        g.home = centroid(g.members);
+      }
+    } else if (g.state === 'retreat' && g.timer <= 0) {
+      g.state = 'calm';
+      g.home = centroid(g.members);
+    }
+    g.members.forEach((a, i) => this.act(a, i, g, dt, sim, player, onFoot));
+  }
+
+  private act(a: Animal, index: number, g: Group, dt: number, sim: Simulation, player: { x: number; z: number }, onFoot: boolean) {
+    const r = wildlifeRules;
+    const away = (from: { x: number; z: number }) => {
+      const dx = a.x - from.x,
+        dz = a.z - from.z;
+      const l = Math.hypot(dx, dz) || 1;
+      return { x: dx / l, z: dz / l };
+    };
+    const toward = (to: { x: number; z: number }) => {
+      const v = away(to);
+      return { x: -v.x, z: -v.z };
+    };
+    const toPlayer = Math.hypot(a.x - player.x, a.z - player.z);
+    if (a.state === 'down') {
+      a.timer -= dt;
+      // Slide to a stop on its side.
+      this.move(a, a.heading, Math.max(0, a.speed - 8 * dt), dt, false);
+      if (a.timer <= 0) {
+        a.state = g.type === 'lion' ? 'retreat' : 'flee';
+        a.heading = away(player);
+      }
+      return;
+    }
+    if (g.type === 'deer') {
+      if (g.state === 'alarmed') {
+        a.state = 'flee';
+        const run = a.species === 'fawn' ? r.fawnRun : a.mother === null && this.fawnBehind(a, g) ? r.fawnRun : r.deerRun;
+        // Run away from the player, keeping a little toward the herd.
+        const dir = away(player);
+        const c = centroid(g.members);
+        const toC = toward(c);
+        const pull = Math.hypot(a.x - c.x, a.z - c.z) > 6 ? 0.35 : 0;
+        return this.move(a, norm({ x: dir.x + toC.x * pull, z: dir.z + toC.z * pull }), run, dt);
+      }
+      a.state = 'graze';
+      if (a.species === 'fawn' && a.mother) {
+        const m = a.mother;
+        const d = Math.hypot(a.x - m.x, a.z - m.z);
+        if (d > 3) return this.move(a, toward(m), Math.min(2.5, d), dt);
+        return this.move(a, a.heading, 0, dt);
+      }
+      return this.wander(a, g, dt, 12, 0.6);
+    }
+    if (g.type === 'coyote') {
+      if (g.state === 'alarmed') {
+        a.state = 'flee';
+        return this.move(a, away(player), 10, dt);
+      }
+      if (g.state === 'hunting') {
+        if (!onFoot) {
+          // Can't get at someone in a vehicle: circle at a distance.
+          a.state = 'circle';
+          const angle = sim.time * 0.35 + (index / g.members.length) * Math.PI * 2;
+          const spot = { x: player.x + Math.cos(angle) * r.circle, z: player.z + Math.sin(angle) * r.circle };
+          const d = Math.hypot(spot.x - a.x, spot.z - a.z);
+          return this.move(a, toward(spot), Math.min(6, d * 2), dt);
+        }
+        if (a.state === 'backoff' && a.timer > 0) {
+          a.timer -= dt;
+          return this.move(a, away(player), 5, dt);
+        }
+        a.state = 'chase';
+        if (toPlayer < 1.3 && sim.time - a.lastBite >= r.biteEvery) {
+          a.lastBite = sim.time;
+          sim.hurt(r.bite);
+          a.state = 'backoff';
+          a.timer = 0.6;
+          return;
+        }
+        // Spread around the player rather than queueing up.
+        const angle = (index / g.members.length) * Math.PI * 2;
+        const spot = { x: player.x + Math.cos(angle) * 0.9, z: player.z + Math.sin(angle) * 0.9 };
+        return this.move(a, toward(spot), Math.min(r.coyoteRun, Math.max(1, Math.hypot(spot.x - a.x, spot.z - a.z) * 3)), dt);
+      }
+      a.state = 'roam';
+      return this.wander(a, g, dt, 30, 1.6);
+    }
+    // Mountain lion.
+    if (g.state === 'retreat') {
+      a.state = 'retreat';
+      const fast = g.timer > r.lionRest - 4;
+      return this.move(a, toPlayer < 5 ? away(player) : a.heading, fast ? 8 : 1, dt);
+    }
+    if (a.state === 'pounce') {
+      a.timer -= dt;
+      if (toPlayer < 1.4 && onFoot) {
+        sim.hurt(r.lionHit);
+        return this.retreat(a, g, player);
+      }
+      if (a.timer <= 0) return this.retreat(a, g, player);
+      return this.move(a, a.heading, r.lionPounce, dt);
+    }
+    if (onFoot && toPlayer < r.lionSense) {
+      if (toPlayer <= r.lionPounceFrom) {
+        a.state = 'pounce';
+        a.heading = toward(player);
+        a.timer = 1.4;
+        return this.move(a, a.heading, r.lionPounce, dt);
+      }
+      a.state = 'stalk';
+      return this.move(a, toward(player), r.lionStalk, dt);
+    }
+    a.state = 'lurk';
+    return this.wander(a, g, dt, 25, 0.7);
+  }
+
+  private retreat(a: Animal, g: Group, player: { x: number; z: number }) {
+    a.state = 'retreat';
+    const dx = a.x - player.x,
+      dz = a.z - player.z;
+    const l = Math.hypot(dx, dz) || 1;
+    a.heading = { x: dx / l, z: dz / l };
+    g.state = 'retreat';
+    g.timer = wildlifeRules.lionRest;
+  }
+
+  /** True if this doe's fawn is lagging, so she runs at its pace. */
+  private fawnBehind(a: Animal, g: Group) {
+    return g.members.some((f) => f.mother === a && Math.hypot(f.x - a.x, f.z - a.z) > 5);
+  }
+
+  /** Strolls to random spots near home, with pauses. */
+  private wander(a: Animal, g: Group, dt: number, range: number, pace: number) {
+    a.timer -= dt;
+    if (!a.target || a.timer <= 0) {
+      const angle = this.rand() * Math.PI * 2,
+        dist = this.rand() * range;
+      a.target = this.rand() < 0.4 ? null : { x: g.home.x + Math.cos(angle) * dist, z: g.home.z + Math.sin(angle) * dist };
+      a.timer = 2 + this.rand() * 5;
+    }
+    if (!a.target) return this.move(a, a.heading, 0, dt);
+    const d = Math.hypot(a.target.x - a.x, a.target.z - a.z);
+    if (d < 0.5) {
+      a.target = null;
+      return this.move(a, a.heading, 0, dt);
+    }
+    return this.move(a, { x: (a.target.x - a.x) / d, z: (a.target.z - a.z) / d }, pace, dt);
+  }
+
+  /** Moves toward a direction, steering around water and sliding off buildings. */
+  private move(a: Animal, dir: { x: number; z: number }, speed: number, dt: number, face = true) {
+    // Ease toward the wanted speed: quick to start, quicker to stop.
+    a.speed += Math.max(-12 * dt, Math.min(9 * dt, speed - a.speed));
+    if (speed === 0 && a.speed < 0.05) a.speed = 0;
+    const step = a.speed * dt;
+    let d = dir;
+    if (step > 0) {
+      // Try the wanted direction, then swing either way until it's dry land.
+      const base = Math.atan2(dir.z, dir.x);
+      let found = false;
+      for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, Math.PI]) {
+        const t = base + turn;
+        const c = { x: Math.cos(t), z: Math.sin(t) };
+        if (this.habitat(a.x + c.x * (step + a.radius + 0.5), a.z + c.z * (step + a.radius + 0.5)) !== 'water') {
+          d = c;
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        a.speed = 0;
+        return;
+      }
+      let x = a.x + d.x * step,
+        z = a.z + d.z * step;
+      const hit = this.world.solid(x, z, a.radius, a.y + 0.2, a.y + 1.2);
+      if (hit) {
+        x += hit.nx * hit.depth;
+        z += hit.nz * hit.depth;
+      }
+      a.x = x;
+      a.z = z;
+      a.y = this.world.ground(x, z, a.y + 2).y;
+      if (face) {
+        const want = Math.atan2(-d.x, -d.z);
+        const diff = Math.atan2(Math.sin(want - a.yaw), Math.cos(want - a.yaw));
+        a.yaw += Math.max(-7 * dt, Math.min(7 * dt, diff));
+      }
+    }
+    if (a.state !== 'down' && a.state !== 'pounce' && a.state !== 'retreat') a.heading = d;
+  }
+}
+
+function centroid(list: { x: number; z: number }[]) {
+  return { x: list.reduce((s, a) => s + a.x, 0) / list.length, z: list.reduce((s, a) => s + a.z, 0) / list.length };
+}
+function norm(v: { x: number; z: number }) {
+  const l = Math.hypot(v.x, v.z) || 1;
+  return { x: v.x / l, z: v.z / l };
+}

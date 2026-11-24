@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 import type { MeshData, Vec3 } from '../../src/world/lowpoly';
 import {
+  animalKinds,
+  animalModel,
   carModel,
   personModel,
   planeModel,
@@ -220,6 +222,28 @@ function personBounds(person: PersonModel) {
   }
   return { low, high };
 }
+
+describe('animals', () => {
+  it.each(animalKinds.map((k) => [k] as const))('%s is well formed, in budget, and stands on its feet', (kind) => {
+    const model = animalModel(kind);
+    let triangles = 0,
+      lowest = Infinity;
+    for (const part of Object.values(model.parts)) {
+      expectWellFormed(part.mesh);
+      triangles += part.mesh.triangleCount;
+    }
+    expect(triangles).toBeLessThan(900);
+    // Legs hang from their hips: their lowest point in the animal's frame is the ground.
+    for (const leg of ['frontLeft', 'frontRight', 'backLeft', 'backRight'] as const) {
+      const part = model.parts[leg];
+      const ys = part.mesh.positions.filter((_, i) => i % 3 === 1);
+      lowest = Math.min(lowest, part.pivot[1] + Math.min(...ys));
+    }
+    expect(lowest).toBeCloseTo(0, 2);
+    // Deterministic.
+    expect(animalModel(kind).parts.body.mesh.positions).toEqual(model.parts.body.mesh.positions);
+  });
+});
 
 describe('people', () => {
   it('rolls varied adult and child looks in range', () => {

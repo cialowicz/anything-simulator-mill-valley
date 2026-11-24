@@ -109,6 +109,7 @@ export interface Person {
   lift: number;
   calm: number;
   waiting: number;
+  dog: Dog | null;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -154,7 +155,24 @@ export interface TrafficOptions {
   cars: number;
   people: number;
   seed: number;
+  /** Edges NPCs never use, like the airfield's runway and taxiways. */
+  offLimits?: (edge: Edge) => boolean;
 }
+
+/** A dog on a leash, walking with its owner. */
+export interface Dog {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  speed: number;
+  /** Index into the dog looks. */
+  look: number;
+  /** Where it's wandering to, relative to its owner's side. */
+  sniff: { side: number; back: number; time: number };
+}
+
+const leash = 2.5;
 
 export class Traffic implements Npcs {
   readonly cars: NpcCar[] = [];
@@ -171,6 +189,7 @@ export class Traffic implements Npcs {
   private readonly carEdges: Edge[];
   private readonly walkEdges: Edge[];
   private nextId = 0;
+  private readonly allowed: (e: Edge) => boolean;
   private hash = new Map<number, NpcCar[]>();
   private boxes: (KinematicBox & { onHit?: () => void; car: NpcCar })[] = [];
   readonly despawn = { cars: 900, people: 420 };
@@ -187,8 +206,10 @@ export class Traffic implements Npcs {
       this.adjacency[edge.a].push({ edge, forward: true });
       this.adjacency[edge.b].push({ edge, forward: false });
     }
-    this.carEdges = network.edges.filter((e) => carKinds.has(e.kind) && e.length > 8);
-    this.walkEdges = network.edges.filter((e) => walkKinds.has(e.kind) && e.length > 5);
+    const open = (e: Edge) => !options.offLimits?.(e);
+    this.allowed = open;
+    this.carEdges = network.edges.filter((e) => carKinds.has(e.kind) && e.length > 8 && open(e));
+    this.walkEdges = network.edges.filter((e) => walkKinds.has(e.kind) && e.length > 5 && open(e));
   }
 
   // ---------------------------------------------------------------------------------------
@@ -299,7 +320,11 @@ export class Traffic implements Npcs {
       lift: 0,
       calm: 0,
       waiting: 0,
+      dog: null,
     };
+    // About a quarter of grown-ups walk a dog.
+    if (!child && this.rand() < 0.25)
+      person.dog = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, look: Math.floor(this.rand() * 4), sniff: { side: 0.8, back: 0.5, time: 0 } };
     person.baseSide = person.side = this.sidewalk(edge);
     this.placePerson(person);
     this.people.push(person);
@@ -384,17 +409,58 @@ export class Traffic implements Npcs {
     car.pitch = Math.atan2(front - back, car.length);
   }
 
-  private placePerson(p: Person) {
+  private placePerson(p: Person, dt = 0) {
     const q = this.pointAt(p.edge, p.forward, p.s, p.side);
     p.x = q.x + p.push.x;
     p.z = q.z + p.push.z;
     p.yaw = Math.atan2(-q.dx, -q.dz);
     p.y = this.heightOn(p.edge, p.forward, p.s, p.x, p.z) + p.lift;
+    if (p.dog) this.walkDog(p, p.dog, dt);
+  }
+
+  /** The dog trots beside its owner, wanders to sniff, and never strays past its leash. */
+  private walkDog(p: Person, dog: Dog, dt: number) {
+    const fx = -Math.sin(p.yaw),
+      fz = -Math.cos(p.yaw);
+    dog.sniff.time -= dt;
+    if (dog.sniff.time <= 0) {
+      dog.sniff = { side: (this.rand() < 0.5 ? -1 : 1) * (0.5 + this.rand() * 1.2), back: -0.6 + this.rand() * 1.8, time: 1.5 + this.rand() * 3 };
+    }
+    // Right of facing is (-fz, fx).
+    const tx = p.x - fx * dog.sniff.back - fz * dog.sniff.side,
+      tz = p.z - fz * dog.sniff.back + fx * dog.sniff.side;
+    // dt 0 means the owner was just placed (spawned or respawned): the dog appears too.
+    const first = dt === 0;
+    let x = first ? tx : dog.x,
+      z = first ? tz : dog.z;
+    const dx = tx - x,
+      dz = tz - z;
+    const d = Math.hypot(dx, dz);
+    const step = Math.min(d, Math.max(p.speed * 1.6, 1.2) * dt);
+    if (d > 1e-6) {
+      x += (dx / d) * step;
+      z += (dz / d) * step;
+    }
+    // The leash pulls it back in.
+    const lx = x - p.x,
+      lz = z - p.z;
+    const l = Math.hypot(lx, lz);
+    if (l > leash) {
+      x = p.x + (lx / l) * leash;
+      z = p.z + (lz / l) * leash;
+    }
+    const moved = Math.hypot(x - dog.x, z - dog.z);
+    dog.speed = dt > 0 ? moved / dt : 0;
+    if (moved > 0.002) dog.yaw = Math.atan2(-(x - dog.x), -(z - dog.z));
+    else if (first) dog.yaw = p.yaw;
+    dog.x = x;
+    dog.z = z;
+    dog.y = this.world.ground(x, z, p.y + 1).y;
   }
 
   private exits(node: number, from: Edge, allowed: Set<Kind>, cars: boolean) {
     const options = this.adjacency[node].filter(
-      (o) => allowed.has(o.edge.kind) && (!cars || !o.edge.oneway || o.forward) && o.edge.length > 1,
+      (o) => allowed.has(o.edge.kind) && (!cars || !o.edge.oneway || o.forward) && o.edge.length > 1 && this.allowed(o.edge),
     );
     const onward = options.filter((o) => o.edge !== from);
     return onward.length ? onward : options;
@@ -902,6 +968,6 @@ export class Traffic implements Npcs {
         p.s = 0;
       }
     }
-    this.placePerson(p);
+    this.placePerson(p, dt);
   }
 }
