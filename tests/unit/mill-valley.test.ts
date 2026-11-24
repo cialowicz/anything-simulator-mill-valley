@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { apronLift, parseMap, roadLift, type MapJson } from '../../src/world/map';
+import { Kind, apronLift, parseMap, roadLift, type MapJson } from '../../src/world/map';
 import { Forest } from '../../src/world/trees';
 import { Car } from '../../src/physics/car';
 import { specs } from '../../src/gameplay/vehicles';
@@ -115,6 +115,42 @@ describe('the real Mill Valley map', () => {
     const x = p.x - p.dz * off,
       z = p.z + p.dx * off;
     if (!world.roadAt(x, z)) expect(world.ground(x, z, 1e4).y).toBeCloseTo(world.terrain.heightAt(x, z), 3);
+  });
+
+  it('joins every bridge smoothly to the roads at its ends, and lifts it clear in the middle', () => {
+    const atNode = new Map<number, typeof world.edges>();
+    for (const e of world.edges)
+      for (const n of [e.a, e.b]) {
+        if (!atNode.has(n)) atNode.set(n, []);
+        atNode.get(n)!.push(e);
+      }
+    let ends = 0;
+    for (const e of world.edges) {
+      if (!e.deck) continue;
+      const last = e.points.length - 1;
+      for (const [node, i] of [
+        [e.a, 0],
+        [e.b, last],
+      ] as const) {
+        // A land end: the bridge meets an ordinary road (or just stops) here.
+        const others = atNode.get(node)!.filter((o) => o !== e);
+        if (others.some((o) => o.deck)) continue;
+        const p = e.points[i];
+        expect(Math.abs(e.deck[i] - (world.terrain.heightAt(p.x, p.z) + roadLift[e.kind]))).toBeLessThan(0.05);
+        ends++;
+      }
+    }
+    expect(ends).toBeGreaterThan(150);
+    // Long single-span bridges clear what's under their middle: road bridges by over a meter.
+    for (const e of world.edges) {
+      if (!e.deck || e.length < 40) continue;
+      if ([e.a, e.b].some((n) => atNode.get(n)!.some((o) => o !== e && o.deck))) continue;
+      e.points.forEach((p, i) => {
+        if (e.lengths[i] < 15 || e.length - e.lengths[i] < 15) return;
+        // Footbridges and trails need less room under them than roads.
+        expect(e.deck![i] - Math.max(world.terrain.heightAt(p.x, p.z), 0)).toBeGreaterThan(e.kind >= Kind.Path ? 0.35 : 1.1);
+      });
+    }
   });
 
   it('levels the whole airfield pad, from the apron across the runway', () => {

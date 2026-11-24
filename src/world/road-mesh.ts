@@ -150,7 +150,7 @@ export function addRoad(mesh: MeshData, world: MillValley, edge: Edge) {
     runs = points.map((p, i) => (i ? (run += Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z)) : 0));
   }
   const surface = edge.deck
-    ? (_x: number, _z: number, i: number) => deckHeight(edge, runs[i]) + 0.03
+    ? (_x: number, _z: number, i: number) => deckHeight(edge, runs[i])
     : (x: number, z: number) => t.heightAt(x, z) + raise;
   const color = roadColor(edge);
   // Roads on the ground follow every crease of the terrain; bridge decks run straight.
@@ -197,26 +197,34 @@ function addRunwayMarks(mesh: MeshData, points: Point[], width: number, height: 
 }
 
 function addBridge(mesh: MeshData, world: MillValley, edge: Edge, points: Point[], runs: number[]) {
-  const rail = 0xb9b4a8,
-    pier = 0x9c978c,
-    under = 0x6f6d68;
+  // Wooden railings on trail and dirt bridges, concrete on roads.
+  const rustic = edge.unpaved || edge.kind >= Kind.Track;
+  const rail = rustic ? 0x8a6440 : 0xb9b4a8,
+    under = rustic ? 0x6b4c31 : 0x6f6d68,
+    pier = 0x9c978c;
   const s = sides(points);
   const w = edge.width / 2;
   for (let i = 1; i < points.length; i++) {
     const y0 = deckHeight(edge, runs[i - 1]),
       y1 = deckHeight(edge, runs[i]);
+    // How far the deck stands above what's under it here.
+    const mid = { x: (points[i - 1].x + points[i].x) / 2, z: (points[i - 1].z + points[i].z) / 2 };
+    const high = (y0 + y1) / 2 - Math.max(world.terrain.heightAt(mid.x, mid.z), -50) > 1;
+    const bottom = high ? 0.6 : 0.12,
+      top = rustic ? 0.75 : 0.55;
     for (const side of [-1, 1]) {
       const a = { x: points[i - 1].x + s[i - 1].x * w * side, z: points[i - 1].z + s[i - 1].z * w * side };
       const b = { x: points[i].x + s[i].x * w * side, z: points[i].z + s[i].z * w * side };
-      // Low parapet walls on both edges, faces outward.
+      // Low railings along both edges, faces outward.
       const quad: Vec3[] = [
-        [a.x, y0 - 0.9, a.z],
-        [b.x, y1 - 0.9, b.z],
-        [b.x, y1 + 0.9, b.z],
-        [a.x, y0 + 0.9, a.z],
+        [a.x, y0 - bottom, a.z],
+        [b.x, y1 - bottom, b.z],
+        [b.x, y1 + top, b.z],
+        [a.x, y0 + top, a.z],
       ];
       facing(mesh, quad, [under, under, rail, rail], [s[i].x * side, 0, s[i].z * side]);
     }
+    if (!high) continue;
     // Underside, facing down.
     const l0 = { x: points[i - 1].x - s[i - 1].x * w, z: points[i - 1].z - s[i - 1].z * w };
     const r0 = { x: points[i - 1].x + s[i - 1].x * w, z: points[i - 1].z + s[i - 1].z * w };
@@ -225,10 +233,10 @@ function addBridge(mesh: MeshData, world: MillValley, edge: Edge, points: Point[
     facing(
       mesh,
       [
-        [l0.x, y0 - 0.9, l0.z],
-        [l1.x, y1 - 0.9, l1.z],
-        [r1.x, y1 - 0.9, r1.z],
-        [r0.x, y0 - 0.9, r0.z],
+        [l0.x, y0 - bottom, l0.z],
+        [l1.x, y1 - bottom, l1.z],
+        [r1.x, y1 - bottom, r1.z],
+        [r0.x, y0 - bottom, r0.z],
       ],
       under,
       [0, -1, 0],
@@ -240,7 +248,7 @@ function addBridge(mesh: MeshData, world: MillValley, edge: Edge, points: Point[
     if (runs[i] < next || runs[i] > edge.length - 10) continue;
     next += 30;
     const p = points[i];
-    const top = deckHeight(edge, runs[i]) - 0.9;
+    const top = deckHeight(edge, runs[i]) - 0.6;
     const ground = Math.min(world.terrain.heightAt(p.x, p.z), 0) - 0.5;
     if (top - ground < 1.5) continue;
     mesh.box(p.x, (top + ground) / 2, p.z, Math.min(edge.width * 0.6, 4), top - ground, 1.2, pier);

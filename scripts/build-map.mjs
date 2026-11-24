@@ -563,22 +563,110 @@ for (const w of ways) {
 }
 
 // ---------------------------------------------------------------------------------------
-// Bridge decks follow straight lines between their graded abutments.
+// Bridge decks. Connected deck edges form one bridge. Where a bridge meets an ordinary
+// road (an abutment) its deck sits exactly on that road's drawn surface; in between, the
+// height blends between the abutments by distance along the bridge, and it lifts clear of
+// the ground or water below, more so away from the ends.
+const roadLift = [0.16, 0.15, 0.145, 0.14, 0.135, 0.12, 0.11, 0.1, 0.105, 0.15, 0.2];
 const decks = [];
-for (const e of edges) {
-  if (!e.bridge) continue;
-  const p = e.points;
-  const y0 = heightAt(p[0].x, p[0].z),
-    y1 = heightAt(p[p.length - 1].x, p[p.length - 1].z);
-  let total = 0;
-  for (let i = 1; i < p.length; i++) total += Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z);
-  let run = 0;
-  e.deck = p.map((q, i) => {
-    if (i) run += Math.hypot(q.x - p[i - 1].x, q.z - p[i - 1].z);
-    const y = y0 + ((y1 - y0) * run) / (total || 1);
-    return Math.max(y, heightAt(q.x, q.z) + (e.kind >= 7 ? 0.4 : 1.2));
-  });
-  decks.push(e);
+{
+  const bridges = edges.filter((e) => e.bridge);
+  const byNode = new Map();
+  for (const e of edges)
+    for (const n of [e.a, e.b]) {
+      if (!byNode.has(n)) byNode.set(n, []);
+      byNode.get(n).push(e);
+    }
+  const lengthOf = (e) => {
+    let total = 0;
+    for (let i = 1; i < e.points.length; i++) total += Math.hypot(e.points[i].x - e.points[i - 1].x, e.points[i].z - e.points[i - 1].z);
+    return total;
+  };
+  const seen = new Set();
+  for (const first of bridges) {
+    if (seen.has(first)) continue;
+    // The connected group of deck edges.
+    const group = [];
+    const stack = [first];
+    seen.add(first);
+    while (stack.length) {
+      const e = stack.pop();
+      group.push(e);
+      for (const n of [e.a, e.b])
+        for (const o of byNode.get(n))
+          if (o.bridge && !seen.has(o)) {
+            seen.add(o);
+            stack.push(o);
+          }
+    }
+    const nodes = new Set(group.flatMap((e) => [e.a, e.b]));
+    // Abutments: nodes where an ordinary road joins, or where the bridge just ends.
+    const abutments = [...nodes].filter((n) => {
+      const all = byNode.get(n);
+      return all.some((o) => !o.bridge) || all.length === 1;
+    });
+    const heightOf = (n, e) => heightAt(nodes2[n].x, nodes2[n].z) + roadLift[e.kind];
+    const nodes2 = nodes;
+    // Distances along the bridge from each abutment to every node (Dijkstra).
+    const lengths = new Map(group.map((e) => [e, lengthOf(e)]));
+    const distances = abutments.map((start) => {
+      const dist = new Map([[start, 0]]);
+      const open = [start];
+      while (open.length) {
+        open.sort((a, b) => dist.get(a) - dist.get(b));
+        const n = open.shift();
+        for (const e of group) {
+          if (e.a !== n && e.b !== n) continue;
+          const m = e.a === n ? e.b : e.a;
+          const d = dist.get(n) + lengths.get(e);
+          if (d < (dist.get(m) ?? Infinity)) {
+            dist.set(m, d);
+            open.push(m);
+          }
+        }
+      }
+      return dist;
+    });
+    const abutmentY = abutments.map((n) => {
+      const e = group.find((g) => g.a === n || g.b === n);
+      const p = e.a === n ? e.points[0] : e.points[e.points.length - 1];
+      return heightAt(p.x, p.z) + roadLift[e.kind];
+    });
+    for (const e of group) {
+      const p = e.points;
+      const L = lengths.get(e);
+      let run = 0;
+      e.deck = p.map((q, i) => {
+        if (i) run += Math.hypot(q.x - p[i - 1].x, q.z - p[i - 1].z);
+        const h = heightAt(q.x, q.z);
+        if (!abutments.length) return Math.max(h, 0) + 1.2;
+        // Inverse-distance blend of the abutments (linear between two of them).
+        let weight = 0,
+          sum = 0,
+          nearest = Infinity;
+        abutments.forEach((_, k) => {
+          const d = Math.min((distances[k].get(e.a) ?? Infinity) + run, (distances[k].get(e.b) ?? Infinity) + L - run);
+          nearest = Math.min(nearest, d);
+          if (d < 1e-3) {
+            weight += 1e9;
+            sum += abutmentY[k] * 1e9;
+          } else if (Number.isFinite(d)) {
+            weight += 1 / d;
+            sum += abutmentY[k] / d;
+          }
+        });
+        const y = weight ? sum / weight : Math.max(h, 0) + 1.2;
+        // Clearance over the ground, or over the water once out over it, grows from
+        // nothing at an abutment to full a little way out.
+        const full = e.kind >= 7 ? 0.4 : 1.2,
+          ramp = e.kind >= 7 ? 6 : 15;
+        const k = Math.min(1, nearest / ramp);
+        const below = h + (Math.max(h, 0) - h) * k;
+        return Math.max(y, below + full * k);
+      });
+      decks.push(e);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------------------
@@ -752,7 +840,7 @@ const json = {
   version: 1,
   attribution: '© OpenStreetMap contributors (ODbL). Elevation: Terrain Tiles on AWS (USGS 3DEP and others).',
   origin: area.origin,
-  units: 'Coordinates are decimeters. Heights in the binary are decimeters (Int16).',
+  units: 'Coordinates are decimeters; bridge deck heights (d) are centimeters. Heights in the binary are decimeters (Int16).',
   terrain: { minX, minZ, cols, rows, cell: CELL },
   kinds,
   buildingTypes,
@@ -762,7 +850,7 @@ const json = {
     const out = { a: e.a, b: e.b, k: e.kind, w: q(e.width), p: flat(e.points.slice(1, -1)) };
     if (e.oneway) out.o = 1;
     if (e.name) out.n = e.name;
-    if (e.deck) out.d = e.deck.map(q);
+    if (e.deck) out.d = e.deck.map((v) => Math.round(v * 100));
     if (['dirt', 'ground', 'unpaved', 'gravel', 'grass', 'mud', 'earth'].includes(e.surface)) out.u = 1;
     return out;
   }),
