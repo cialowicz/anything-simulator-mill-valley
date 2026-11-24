@@ -1,5 +1,5 @@
 import type { Simulation } from '../gameplay/simulation';
-import { Kind, type MillValley } from '../world/map';
+import { Kind, closestOnSegment, type MillValley } from '../world/map';
 import { groundColor } from '../world/terrain-mesh';
 import { clockText } from '../gameplay/sky';
 import { Navigator } from '../gameplay/navigation';
@@ -110,8 +110,10 @@ export function createHud(
 
   function place(x: number, z: number) {
     if (world.raceDistance(x, z, 12) !== undefined) return 'Old Railroad Grade';
-    const [a, b] = world.airfield.centerline;
-    if (Math.hypot(x - (a.x + b.x) / 2, z - (a.z + b.z) / 2) < 650) return 'Richardson Bay Airfield';
+    for (const f of world.airfields) {
+      const [a, b] = f.centerline;
+      if (closestOnSegment(x, z, a, b).distance < (f === world.airfield ? 650 : 180)) return f.name;
+    }
     const road = world.roadAt(x, z);
     if (road?.name) return road.name;
     // West of the Marin Headlands, the water is the open Pacific.
@@ -137,11 +139,12 @@ export function createHud(
     if (plane) {
       const entry = c!;
       objective = 'Mouse up to take off · W throttle';
-      if (plane.airborne) objective = 'Fly anywhere · land on runway 12/30';
+      if (plane.airborne) objective = 'Fly anywhere · land on a runway';
       if (plane.landed && !plane.airborne) objective = 'Brake to a stop · Space';
       if (entry.complete) objective = 'Landing complete';
       if (plane.crashed) objective = plane.crashReason + ' · Press R';
-      const [a, b] = world.airfield.centerline;
+      const p = game.active;
+      const [a, b] = world.nearestAirfield(p.x, p.z).centerline;
       target = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, label: 'Runway' };
     } else if (racing) {
       objective = game.result === null ? 'Drive up through the start gate' : 'Finished · ' + time(game.result);

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { Kind, apronLift, parseMap, roadLift, type MapJson } from '../../src/world/map';
+import { Kind, apronLift, parseMap, pointInRing, roadLift, type MapJson } from '../../src/world/map';
 import { Forest } from '../../src/world/trees';
 import { Car } from '../../src/physics/car';
 import { specs } from '../../src/gameplay/vehicles';
@@ -410,6 +410,89 @@ describe('the real Mill Valley map', () => {
       }
     expect(deepest).toBeLessThan(-10);
     expect(shallowNearShore).toBe(true);
+  });
+
+  it('carves Stinson Beach Airport into the coast, Shelter Cove style', () => {
+    const field = world.airfields.find((f) => f.name === 'Stinson Beach Airport')!;
+    expect(field).toBeDefined();
+    expect(world.airfields[0]).toBe(world.airfield);
+    const [a, b] = field.centerline;
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    const u = { x: (b.x - a.x) / length, z: (b.z - a.z) / length };
+    const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+    expect(length).toBeGreaterThanOrEqual(850);
+    const town = world.places.towns[0];
+    expect(Math.hypot(mid.x - town.x, mid.z - town.z)).toBeLessThan(2500);
+    expect(Math.abs(field.grade)).toBeLessThanOrEqual(0.015);
+    const plane = (t: number) => field.elevation + field.grade * Math.max(-length / 2, Math.min(length / 2, t));
+    // The runway and its shoulders match the fitted plane.
+    for (let t = -length / 2; t <= length / 2; t += 25)
+      for (const s of [-20, -10, 0, 10, 20]) {
+        const x = mid.x + u.x * t - u.z * s,
+          z = mid.z + u.z * t + u.x * s;
+        expect(world.terrain.heightAt(x, z)).toBeCloseTo(plane(t), 0);
+        expect(Math.abs(world.terrain.heightAt(x, z) - plane(t))).toBeLessThan(0.15);
+      }
+    expect(world.onRunway(mid.x, mid.z)).toBe(true);
+    // The apron is level.
+    const apron = field.apron;
+    const centroid = { x: apron.reduce((t, p) => t + p.x, 0) / apron.length, z: apron.reduce((t, p) => t + p.z, 0) / apron.length };
+    const ys = [centroid, ...apron].map((p) => world.terrain.heightAt(p.x * 0.8 + centroid.x * 0.2, p.z * 0.8 + centroid.z * 0.2));
+    for (const y of ys) expect(Math.abs(y - field.apronElevation)).toBeLessThan(0.1);
+    // Around the pad, the ground stays within the cut and fill slopes; the hill is cut deep somewhere.
+    let deepest = 0;
+    for (let t = -length / 2 - 60; t <= length / 2 + 60; t += 15)
+      for (let s = -160; s <= 160; s += 5) {
+        const x = mid.x + u.x * t - u.z * s,
+          z = mid.z + u.z * t + u.x * s;
+        const dt = Math.max(0, Math.abs(t) - length / 2),
+          ds = Math.max(0, Math.abs(s) - 25);
+        const d = Math.hypot(dt, ds);
+        if (d < 10) continue; // the apron and taxiway reach past the runway strip
+        const h = world.terrain.heightAt(x, z);
+        if (h < 0) continue;
+        const p = plane(t);
+        expect(h - p).toBeLessThanOrEqual(0.7 * d + 0.6);
+        expect(p - h).toBeLessThanOrEqual(0.5 * d + 0.6);
+      }
+    for (let t = -length / 2; t <= length / 2; t += 10)
+      for (let s = -60; s <= 60; s += 5) {
+        const x = mid.x + u.x * t - u.z * s,
+          z = mid.z + u.z * t + u.x * s;
+        if (Math.abs(s) > 26) deepest = Math.max(deepest, world.terrain.heightAt(x, z) - plane(t));
+      }
+    expect(deepest).toBeGreaterThan(3);
+    // The ocean is right beside it, on one side.
+    let ocean = false;
+    for (let t = -length / 2; t <= length / 2 && !ocean; t += 25)
+      for (const side of [-1, 1]) {
+        const x = mid.x + u.x * t - u.z * side * (15 + 150),
+          z = mid.z + u.z * t + u.x * side * (15 + 150);
+        if (world.terrain.heightAt(x, z) < 0) ocean = true;
+      }
+    expect(ocean).toBe(true);
+    // No building on the pad, and only the airport's own roads cross it.
+    for (let t = -length / 2; t <= length / 2; t += 10)
+      for (let s = -25; s <= 25; s += 5) {
+        const x = mid.x + u.x * t - u.z * s,
+          z = mid.z + u.z * t + u.x * s;
+        expect(world.buildingNear(x, z, 0.5)).toBeFalsy();
+        const road = world.roadAt(x, z);
+        if (road) expect(['Runway 14/32', 'Taxiway', 'Airport Road']).toContain(road.name);
+      }
+    // Airport Road joins a real street.
+    const road = world.edges.find((e) => e.name === 'Airport Road')!;
+    expect(road).toBeDefined();
+    const joined = world.edges.some((e) => e !== road && e.kind <= Kind.Residential && [e.a, e.b].some((n) => n === road.a || n === road.b));
+    expect(joined).toBe(true);
+    // A plane and a car wait there, and it's a fast-travel spot.
+    const strip = world.places.airstrips.find((p) => p.name === 'Stinson Beach Airport')!;
+    expect(strip.aircraft.length).toBeGreaterThanOrEqual(1);
+    for (const spot of strip.aircraft) expect(pointInRing(apron, spot.x, spot.z)).toBe(true);
+    const layout = millValleyLayout(world);
+    expect(layout.places.map((p) => p.name)).toContain('Stinson Beach Airport');
+    expect(layout.vehicles.some((v) => v.model === 'plane' && pointInRing(apron, v.x, v.z))).toBe(true);
+    expect(layout.onRunway(mid.x, mid.z)).toBe(true);
   });
 
   it('levels the whole airfield pad, from the apron across the runway', () => {

@@ -10,7 +10,7 @@ import { fitRoof } from './roofs.mjs';
 import { findTrees, thinTrees, treeKind, vegetationRules } from './vegetation.mjs';
 import { area, project, rawDir } from './map-area.mjs';
 import { decodePng, encodePng } from './png.mjs';
-import { airfield } from './airfield.mjs';
+import { airfield, grading, sites } from './airfield.mjs';
 
 // A 5 m grid from zoom 15 elevation tiles (about 3.8 m per pixel here).
 const CELL = 5;
@@ -314,8 +314,11 @@ for (const cls of priority)
     if (a.cls === cls) for (const ring of a.rings) fillPolygon(ring, (i) => (cover[i] = (cover[i] & 0xf0) | cls));
 
 // ---------------------------------------------------------------------------------------
-// Airfield: a new strip built on fill along the Richardson Bay shore.
-const runway = airfield({ heightAt: (x, z) => heightAt(x, z, original) });
+// Airfields: Richardson Bay Airfield on fill along the bay shore (the main one), and
+// Stinson Beach Airport carved into the coast.
+const fields = sites.map((site) => airfield(site, { heightAt: (x, z) => heightAt(x, z, original) }));
+const runway = fields[0];
+const carved = fields.filter((f) => f.kind === 'graded');
 
 // ---------------------------------------------------------------------------------------
 // Grade drivable roads into the hillside so cars ride level across the road.
@@ -411,8 +414,36 @@ function addPath(points, kind, width, name, joinTo = -1) {
   }
   edges.push({ a, b, kind, width, points, oneway: false, bridge: false, name, surface: 'asphalt' });
 }
-addPath(runway.centerline, 10, runway.width, 'Runway 12/30');
+addPath(runway.centerline, 10, runway.width, runway.runway);
 for (const taxi of runway.taxiways) addPath(taxi, 9, 12, 'Taxiway');
+
+/** Takes edges out of the graph, keeping the stop signs on the rest pointing at their edges. */
+function removeEdges(drop) {
+  const remap = new Map();
+  const kept = [];
+  edges.forEach((e, i) => {
+    if (drop.has(e)) return;
+    remap.set(i, kept.length);
+    kept.push(e);
+  });
+  const stops = [...controls.stops.values()];
+  controls.stops.clear();
+  for (const [node, edge] of stops) if (remap.has(edge)) controls.stops.set(`${node}:${remap.get(edge)}`, [node, remap.get(edge)]);
+  edges.length = 0;
+  edges.push(...kept);
+}
+// A carved airfield: footpaths and trails across its pad go, then its runway and taxiway.
+for (const f of carved) {
+  const drop = new Set();
+  for (const e of edges) {
+    if (e.kind < 7) continue;
+    if (resample(e.points, 3).some((p) => f.padAt(p.x, p.z).distance < 3)) drop.add(e);
+  }
+  removeEdges(drop);
+  f.removedPaths = drop.size;
+  addPath(f.centerline, 10, f.width, f.runway);
+  for (const taxi of f.taxiways) addPath(taxi, 9, 12, 'Taxiway');
+}
 {
   const end = runway.causeway[runway.causeway.length - 1];
   let best = -1,
@@ -482,12 +513,89 @@ for (const e of edges) {
     const t = Math.min(1, Math.hypot(p.x - first.x, p.z - first.z) / total);
     return runway.elevation + (shore - runway.elevation) * t * t;
   });
-  addPath(path, 4, 7, 'Airfield Road', runway.causewayJoin.node);
+  addPath(path, 4, 7, runway.road, runway.causewayJoin.node);
+}
+// A carved airfield's road climbs (or drops) from its apron's gate to the nearest street.
+for (const f of carved) {
+  let best = -1,
+    bestD = Infinity;
+  for (const e of edges) {
+    if (e.kind < 1 || e.kind > 4 || e.bridge || e.name === f.road) continue;
+    for (const i of [e.a, e.b]) {
+      const d = Math.hypot(nodes[i].x - f.gate.x, nodes[i].z - f.gate.z);
+      if (d < bestD) (best = i), (bestD = d);
+    }
+  }
+  const end = nodes[best];
+  const street = heightAt(end.x, end.z, original);
+  const total = Math.hypot(end.x - f.gate.x, end.z - f.gate.z);
+  const path = resample([f.gate, end], 20);
+  grade(path, 4, 10, 0, (p) => {
+    const t = Math.min(1, Math.hypot(p.x - f.gate.x, p.z - f.gate.z) / total);
+    // Level away from the apron, then an even climb, easing onto the street.
+    const ease = t * t * (3 - 2 * t);
+    return f.apronElevation + (street - f.apronElevation) * ease;
+  });
+  addPath(path, 4, 7, f.road, best);
+  f.join = { node: best, distance: Math.round(bestD) };
 }
 for (let k = 0; k < heights.length; k++) {
   if (sumW[k] > 0) heights[k] = original[k] * (1 - maxW[k]) + (sumWH[k] / sumW[k]) * maxW[k];
   // Fill raised out of the bay becomes mown grass.
   if (original[k] < 0.3 && heights[k] >= 0.5) cover[k] = (cover[k] & 0xf0) | COVER.grass;
+}
+// Carved airfields: the pad on its plane, then cut and fill slopes out to the natural ground.
+// `carvedCells` marks the pad, its edge, and everywhere the ground moved, for clearing trees.
+const carvedCells = new Uint8Array(cols * rows);
+for (const f of carved) {
+  const { x: bx, z: bz, reach } = f.box;
+  const c0 = Math.max(0, Math.floor((bx - reach - minX) / CELL)),
+    c1 = Math.min(cols - 1, Math.ceil((bx + reach - minX) / CELL));
+  const r0 = Math.max(0, Math.floor((bz - reach - minZ) / CELL)),
+    r1 = Math.min(rows - 1, Math.ceil((bz + reach - minZ) / CELL));
+  const moved = new Map();
+  let cut = 0,
+    fill = 0,
+    deepest = 0;
+  for (let r = r0; r <= r1; r++)
+    for (let c = c0; c <= c1; c++) {
+      const k = r * cols + c;
+      const pad = f.padAt(minX + c * CELL, minZ + r * CELL);
+      const o = heights[k];
+      const want = pad.distance === 0 ? pad.height : Math.min(pad.height + grading.cut * pad.distance, Math.max(pad.height - grading.fill * pad.distance, o));
+      const diff = want - o;
+      // Trees stay 20 m clear of the pad, so wingtips can't clip them.
+      if (pad.distance <= 20 || Math.abs(diff) > 0.3) carvedCells[k] = 1;
+      if (Math.abs(diff) > 0.3) moved.set(k, diff);
+      heights[k] = want;
+      if (pad.distance === 0 || diff > 0.5) cover[k] = (cover[k] & 0xf0) | COVER.grass;
+      else if (diff < -1) cover[k] = (cover[k] & 0xf0) | COVER.rock;
+      if (diff > 0) fill += diff * CELL * CELL;
+      else cut -= diff * CELL * CELL;
+      deepest = Math.max(deepest, -diff);
+    }
+  // Nothing real may stand on the pad or on ground that moved.
+  const cellAt = (x, z) => Math.round((z - minZ) / CELL) * cols + Math.round((x - minX) / CELL);
+  const touches = (x, z) => f.padAt(x, z).distance === 0 || moved.has(cellAt(x, z));
+  const near = (p) => Math.abs(p.x - bx) < reach && Math.abs(p.z - bz) < reach;
+  const hit = ways.filter((w) => w.tags?.building && toPoints(w.geometry).some((p) => near(p) && touches(p.x, p.z)));
+  const homes = hit.length;
+  for (const w of hit) {
+    const p = toPoints(w.geometry)[0];
+    console.warn(`  ${f.name}: building ${w.tags.building} ${w.tags.name ?? ''} at (${Math.round(p.x)}, ${Math.round(p.z)}), pad ${f.padAt(p.x, p.z).distance.toFixed(1)} m away, ground moved ${(moved.get(cellAt(p.x, p.z)) ?? 0).toFixed(1)} m`);
+  }
+  const own = new Set([f.runway, 'Taxiway', f.road]);
+  const roads = new Set();
+  for (const e of edges) {
+    if (e.kind > 6 || own.has(e.name)) continue;
+    if (resample(e.points, 2).some((p) => near(p) && touches(p.x, p.z))) roads.add(e.name || 'unnamed ' + kinds[e.kind]);
+  }
+  if (homes || roads.size) throw new Error(`${f.name} would move the ground under ${homes} buildings and roads ${[...roads].join(', ')}`);
+  // Nor may its road run through a building.
+  const road = edges.find((e) => e.name === f.road);
+  const blocked = ways.filter((w) => w.tags?.building && toPoints(w.geometry).some((p) => resample(road.points, 2).some((q) => Math.hypot(p.x - q.x, p.z - q.z) < road.width / 2 + 2))).length;
+  if (blocked) throw new Error(`${f.road} runs through ${blocked} buildings`);
+  f.earthworks = { cut: Math.round(cut), fill: Math.round(fill), deepest: +deepest.toFixed(1) };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1259,6 +1367,22 @@ const places = {
   trailhead: { x: race[0].x, z: race[0].z, yaw: raceYaw },
   aircraft: [-25, 25].map((t) => ({ x: apronMid.x + along.x * t, z: apronMid.z + along.z * t, yaw: toRunway })),
   airfield: { x: apronMid.x - along.x * 60, z: apronMid.z - along.z * 60, yaw: toRunway },
+  // The carved airfields: a Cessna on each apron, and where you arrive, by the gate.
+  airstrips: carved.map((f) => {
+    const [p0, p1, p2, p3] = f.apron;
+    const near = { x: (p0.x + p1.x) / 2, z: (p0.z + p1.z) / 2 },
+      far = { x: (p2.x + p3.x) / 2, z: (p2.z + p3.z) / 2 };
+    const depth = Math.hypot(far.x - near.x, far.z - near.z);
+    const out = { x: (far.x - near.x) / depth, z: (far.z - near.z) / depth };
+    const u = { x: (p1.x - p0.x) / Math.hypot(p1.x - p0.x, p1.z - p0.z), z: (p1.z - p0.z) / Math.hypot(p1.x - p0.x, p1.z - p0.z) };
+    const facing = yawOf(-out.x, -out.z);
+    const mid = { x: (near.x + far.x) / 2, z: (near.z + far.z) / 2 };
+    return {
+      name: f.name,
+      aircraft: [{ x: mid.x - u.x * 25, z: mid.z - u.z * 25, yaw: facing }],
+      arrival: { x: far.x - out.x * 10 + u.x * 40, z: far.z - out.z * 10 + u.z * 40, yaw: facing },
+    };
+  }),
 };
 
 // ---------------------------------------------------------------------------------------
@@ -1316,6 +1440,7 @@ const placedTrees = [];
     x < minX + (cols - 1) * CELL - 2 &&
     z < minZ + (rows - 1) * CELL - 2 &&
     segmentDistance(x, z, r0, r1) >= 220 &&
+    !carvedCells[Math.round((z - minZ) / CELL) * cols + Math.round((x - minX) / CELL)] &&
     !onRoad(x, z, 2.5) &&
     !inBuilding(x, z, 2);
   const offsets = [[0, 0]];
@@ -1449,6 +1574,16 @@ const json = {
     apron: flat(runway.apron),
     taxiways: runway.taxiways.map(flat),
   },
+  // Every airfield, the main one first. Grades are rise per meter toward the second end, × 10⁵.
+  airfields: fields.map((f) => ({
+    name: f.name,
+    centerline: flat(f.centerline),
+    width: q(f.width),
+    elevation: q(f.elevation),
+    grade: Math.round(f.grade * 1e5),
+    apron: flat(f.apron),
+    taxiways: f.taxiways.map(flat),
+  })),
 };
 const binary = Buffer.alloc(treeOffset + placedTrees.length * 8);
 for (let k = 0; k < cols * rows; k++) {
@@ -1480,6 +1615,12 @@ console.log(
     `${streams.length} streams, ${decks.length} bridges, race ${race.length} points, ` +
     `runway at ${runway.centerline.map((p) => `(${Math.round(p.x)}, ${Math.round(p.z)})`).join('–')} elev ${runway.elevation.toFixed(1)} m, ` +
     `causeway joins node ${runway.causewayJoin.node} after ${runway.causewayJoin.distance} m`,
+);
+for (const f of carved)
+  console.log(
+    `${f.name}: ${f.runway} at ${f.centerline.map((p) => `(${Math.round(p.x)}, ${Math.round(p.z)})`).join('–')}, ` +
+      `elev ${f.elevation.toFixed(1)} m, grade ${(f.grade * 100).toFixed(2)}%, cut ${f.earthworks.cut} m³ (deepest ${f.earthworks.deepest} m), ` +
+      `fill ${f.earthworks.fill} m³, ${f.removedPaths} paths removed, ${f.road} joins node ${f.join.node} after ${f.join.distance} m`,
 );
 
 // ---------------------------------------------------------------------------------------
@@ -1521,7 +1662,7 @@ if (previewPath) {
   for (const e of edges)
     line(e.points, e.bridge ? [255, 0, 255] : e.kind <= 4 || e.kind === 9 ? [40, 40, 40] : e.kind === 6 ? [160, 90, 30] : [230, 230, 210]);
   line(race, [255, 60, 0]);
-  line(runway.centerline, [255, 255, 0]);
+  for (const f of fields) line(f.centerline, [255, 255, 0]);
   line(runway.causeway, [255, 255, 0]);
   await writeFile(previewPath, encodePng(W, H, rgb));
   console.log('Preview written to', previewPath);

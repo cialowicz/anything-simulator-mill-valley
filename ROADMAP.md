@@ -39,6 +39,7 @@
 - [Real trees and parks](specs/23-parks-and-trees.md) — 280,000 trees and 120,000 shrubs found in the USGS LiDAR scan, each at its real spot, height and spread, as redwoods, oaks, bay laurels and eucalyptus, with single-crown stand-ins in the distance. The town's 110 mapped sports pitches drawn with their lines, nets, hoops, goals and backstops, 23 playgrounds filled with equipment, and park benches and picnic tables, all solid.
 - [Your car, and vehicles that go home](specs/25-your-car.md) — A vehicle you leave goes back to its parking spot, repaired, once you can't see it or its spot, and cars taken from traffic go back to traffic. Make any car or bike yours at a garage or from the pause menu; it waits at the start and the browser remembers it.
 - [Over the hill to the coast](specs/03-mill-valley-map.md) — The map grows to 17.8 × 9.7 km: west over Mt. Tamalpais to Stinson Beach and the Pacific, south to Muir Beach, east across Richardson Bay to Sausalito, each town a fast-travel spot with a car waiting and a safe area. The [Pacific](specs/20-water.md#the-pacific) rolls in a long swell that breaks into surf on open beaches, while Bolinas Lagoon and the bay stay sheltered.
+- [Stinson Beach Airport](specs/03-mill-valley-map.md#grading-an-airfield-into-the-hills) — A Shelter Cove-style 900 m coastal runway (14/32) between Stinson Beach's park and the surf, carved into the real terrain with a fitted grade and cut and fill slopes out to the natural ground, with an apron, hangar, Cessna, Airport Road up to Shoreline Highway, and fast travel. Landings count on either runway.
 - [Sound in space](specs/10-sound.md#sound-in-space) — Town sounds placed ahead, behind, above or below with HRTF panning; Doppler on passing cars and a new drone from the pattern airplanes; street and canyon echoes from impulse responses made in code, blended by the buildings and hillsides around you.
 
 ## In progress
@@ -63,7 +64,7 @@ Vehicles, the coast and the police, in phases with a check-in after each:
 
 1. ~~Vehicles go home once out of sight; make any car or bike yours (garage or pause menu).~~ Done.
 2. ~~A bigger map: west past Mt. Tam to Stinson Beach and the coast, south to Muir Beach, southeast to Sausalito. The Pacific with swell and surf.~~ Done.
-3. A Shelter Cove-style airport at Stinson Beach, its runway graded into the hills behind the beach.
+3. ~~A Shelter Cove-style airport at Stinson Beach, its runway graded into the hills behind the beach.~~ Done.
 4. A four-propeller cargo plane: a rear ramp to drive a car or bike in and out, and a parachute to jump out the open ramp.
 5. Police cars in traffic and at the Mill Valley Police Department, drivable with lights and siren, and officers on foot.
 6. Wanted and jail. A cop who sees you going 75% over the limit says "Pull over!": stop within 5 s for a warning, or it's a chase. Carjacking, attacking police or hitting townspeople in a cop's sight start a chase at once. Chases escalate (more cars at 30 s, roadblocks at 60 s, ramming at 90 s); nobody shoots. Caught = kept stopped beside a cop for 3 s; escape = out of sight for 20 s. Jail is a cell at the station with a 1-minute countdown; your car goes home, an activity in progress ends. No chases in the air.

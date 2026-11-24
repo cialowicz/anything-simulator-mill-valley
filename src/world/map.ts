@@ -3,6 +3,20 @@
 import { V3 } from '../physics/math';
 import type { Contact, GroundHit, PhysicsWorld, Surface } from '../physics/world';
 
+export interface Airfield {
+  name: string;
+  centerline: [Point, Point];
+  width: number;
+  /** Height of the runway's middle. */
+  elevation: number;
+  /** Height of the level apron: the runway's height beside it. */
+  apronElevation: number;
+  /** Rise per meter along the runway toward its second end (0 on level fill). */
+  grade: number;
+  apron: Point[];
+  taxiways: Point[][];
+}
+
 export interface Place {
   x: number;
   z: number;
@@ -38,8 +52,12 @@ export interface MapJson {
     towns: (Place & { name: string })[];
     aircraft: Place[];
     airfield: Place;
+    /** The other airfields: aircraft parked on each apron, and where you arrive. */
+    airstrips?: { name: string; aircraft: Place[]; arrival: Place }[];
   };
   airfield: { centerline: number[]; width: number; elevation: number; apron: number[]; taxiways: number[][] };
+  /** Every airfield, the main one first. Grade is rise per meter toward the centerline's second end, × 10⁵. */
+  airfields?: { name: string; centerline: number[]; width: number; elevation: number; grade: number; apron: number[]; taxiways: number[][] }[];
   /** Junction nodes with signals, and flat [node, edge] stop-sign approaches. */
   controls?: { signals: number[]; stops: number[] };
   /** Points of interest: kind (OSM amenity, shop, leisure or tourism value), name, x, z (dm). */
@@ -333,18 +351,15 @@ export class MillValley implements PhysicsWorld {
   readonly pools: Point[][];
   readonly streams: Point[][];
   readonly race: Point[];
-  readonly places: MapJson['places'];
+  readonly places: MapJson['places'] & { airstrips: NonNullable<MapJson['places']['airstrips']> };
   /** Real traffic signals and stop signs from OpenStreetMap. */
   readonly controls: { signals: number[]; stops: number[] };
   /** Schools, shops and landmarks from OpenStreetMap. */
   readonly pois: { kind: string; name: string; x: number; z: number }[];
-  readonly airfield: {
-    centerline: [Point, Point];
-    width: number;
-    elevation: number;
-    apron: Point[];
-    taxiways: Point[][];
-  };
+  /** The main airfield, on Richardson Bay. */
+  readonly airfield: Airfield;
+  /** Every airfield, the main one first. */
+  readonly airfields: Airfield[];
   /** Stretches of the race course that are mud: [start, end] distances along it. */
   mud: [number, number][] = [];
   /** Pitches, playgrounds, park areas and their mapped furniture. */
@@ -426,17 +441,33 @@ export class MillValley implements PhysicsWorld {
       this.raceLengths.push(this.raceLengths[i - 1] + Math.hypot(b.x - a.x, b.z - a.z));
       this.raceGrid.add(i, Math.min(a.x, b.x) - 8, Math.min(a.z, b.z) - 8, Math.max(a.x, b.x) + 8, Math.max(a.z, b.z) + 8);
     }
-    this.places = json.places;
+    this.places = { ...json.places, airstrips: json.places.airstrips ?? [] };
     this.controls = json.controls ?? { signals: [], stops: [] };
     this.pois = (json.pois ?? []).map((p) => ({ kind: p.k, name: p.n, x: p.x / 10, z: p.z / 10 }));
-    const line = decode(json.airfield.centerline);
-    this.airfield = {
-      centerline: [line[0], line[1]],
-      width: json.airfield.width / 10,
-      elevation: json.airfield.elevation / 10,
-      apron: decode(json.airfield.apron),
-      taxiways: json.airfield.taxiways.map(decode),
+    const field = (f: MapJson['airfield'] & { name?: string; grade?: number }): Airfield => {
+      const line = decode(f.centerline);
+      const [a, b] = line;
+      const apron = decode(f.apron);
+      const elevation = f.elevation / 10,
+        grade = (f.grade ?? 0) / 1e5;
+      // The apron's level: the runway's height beside the apron's middle.
+      const length = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      const cx = apron.reduce((t, p) => t + p.x, 0) / (apron.length || 1),
+        cz = apron.reduce((t, p) => t + p.z, 0) / (apron.length || 1);
+      const along = ((cx - (a.x + b.x) / 2) * (b.x - a.x) + (cz - (a.z + b.z) / 2) * (b.z - a.z)) / length;
+      return {
+        name: f.name ?? 'Richardson Bay Airfield',
+        centerline: [a, b],
+        width: f.width / 10,
+        elevation,
+        apronElevation: elevation + grade * along,
+        grade,
+        apron,
+        taxiways: f.taxiways.map(decode),
+      };
     };
+    this.airfields = (json.airfields ?? [json.airfield]).map(field);
+    this.airfield = this.airfields[0];
   }
 
   /** The road segment under (x, z), if any. Higher road classes win. */
@@ -520,8 +551,8 @@ export class MillValley implements PhysicsWorld {
   /** The drawn road's height above the terrain here, easing to 0 just past the road's edge. */
   roadRaise(x: number, z: number) {
     let raise = 0;
-    const apron = this.airfield.apron;
-    if (apron.length > 2 && Math.abs(x - apron[0].x) < 400 && Math.abs(z - apron[0].z) < 400 && pointInRing(apron, x, z)) raise = apronLift;
+    for (const { apron } of this.airfields)
+      if (apron.length > 2 && Math.abs(x - apron[0].x) < 400 && Math.abs(z - apron[0].z) < 400 && pointInRing(apron, x, z)) raise = apronLift;
     for (const { edge, i } of this.roads.at(x, z)) {
       const lift = roadLift[edge.kind] ?? 0;
       if (lift <= raise) continue;
@@ -622,11 +653,23 @@ export class MillValley implements PhysicsWorld {
     return this.raceLengths[this.raceLengths.length - 1];
   }
 
-  /** True on the runway surface. */
+  /** True on any runway's surface. */
   onRunway(x: number, z: number) {
-    const [a, b] = this.airfield.centerline;
-    const hit = closestOnSegment(x, z, a, b);
-    return hit.distance <= this.airfield.width / 2 && hit.t > 0 && hit.t < 1;
+    return this.airfields.some((f) => {
+      const hit = closestOnSegment(x, z, f.centerline[0], f.centerline[1]);
+      return hit.distance <= f.width / 2 && hit.t > 0 && hit.t < 1;
+    });
+  }
+
+  /** The airfield whose runway is nearest (x, z). */
+  nearestAirfield(x: number, z: number) {
+    let best = this.airfield,
+      bestD = Infinity;
+    for (const f of this.airfields) {
+      const d = closestOnSegment(x, z, f.centerline[0], f.centerline[1]).distance;
+      if (d < bestD) (best = f), (bestD = d);
+    }
+    return best;
   }
 }
 
