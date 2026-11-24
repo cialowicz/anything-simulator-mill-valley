@@ -100,14 +100,14 @@ export interface TakenCar {
 
 /** Something shots and swings can hit: an upright cylinder with a reaction. */
 export interface Target {
-  kind: 'person' | 'car' | 'animal' | 'vehicle';
+  kind: 'person' | 'car' | 'animal' | 'vehicle' | 'monster';
   x: number;
   z: number;
   y0: number;
   y1: number;
   radius: number;
-  /** `push` is the shove direction (m/s) and `melee` true for the bat. */
-  hit(damage: number, push: { x: number; z: number }, point: V3, melee: boolean): void;
+  /** `push` is the shove direction (m/s), `melee` true for the bat, and `weapon` what hit it. */
+  hit(damage: number, push: { x: number; z: number }, point: V3, melee: boolean, weapon?: WeaponId): void;
 }
 
 /** One shot, for tracers, flashes and sounds. */
@@ -161,6 +161,13 @@ export class Simulation {
   onVisit?: (spot: Spot) => void;
   /** Animals and anything else that lives around the player. */
   wildlife?: { step(dt: number, sim: Simulation): void; targets?(x: number, z: number, range: number): Target[] };
+  /** Monsters out past the edges of town. */
+  monsters?: {
+    step(dt: number, sim: Simulation): void;
+    targets(x: number, z: number, range: number): Target[];
+    obstacles(x: number, z: number, radius: number): KinematicBox[];
+    bodies(x: number, z: number, radius: number): KinematicBox[];
+  };
   /** The weapons you carry on foot. */
   readonly armory = new Armory(7);
   /** Shots and swings since the renderer last collected them. */
@@ -602,7 +609,7 @@ export class Simulation {
     for (const d of this.armory.spread(dir, fire.pellets)) {
       const hit = this.raycast(origin, d, stats.range);
       const to = hit ? hit.point : origin.addScaled(d, stats.range);
-      if (hit?.target) hit.target.hit(stats.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false);
+      if (hit?.target) hit.target.hit(stats.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false, fire.weapon);
       this.shots.push({ weapon: fire.weapon, from, to, hit: hit ? (hit.target?.kind ?? 'world') : null });
     }
     this.npcs?.alarm?.(this.walker.x, this.walker.z, 40);
@@ -623,14 +630,18 @@ export class Simulation {
       if (d > 0.01 && (dx * fx + dz * fz) / d < Math.cos(stats.spread / 2)) continue;
       const ux = d > 0.01 ? dx / d : fx,
         uz = d > 0.01 ? dz / d : fz;
-      t.hit(stats.damage, { x: ux * 3, z: uz * 3 }, new V3(t.x - ux * t.radius, w.y + 1, t.z - uz * t.radius), true);
+      t.hit(stats.damage, { x: ux * 3, z: uz * 3 }, new V3(t.x - ux * t.radius, w.y + 1, t.z - uz * t.radius), true, 'bat');
       swing.hit = true;
     }
   }
 
   /** Everything shootable near (x, z): townspeople, dogs, NPC cars, animals and your parked vehicles. */
   private targetsNear(x: number, z: number, range: number): Target[] {
-    const out = [...(this.npcs?.targets?.(x, z, range) ?? []), ...(this.wildlife?.targets?.(x, z, range) ?? [])];
+    const out = [
+      ...(this.npcs?.targets?.(x, z, range) ?? []),
+      ...(this.wildlife?.targets?.(x, z, range) ?? []),
+      ...(this.monsters?.targets(x, z, range) ?? []),
+    ];
     for (const e of this.vehicles) {
       if (e === this.current) continue;
       const b = e.physics.body.position;
@@ -670,6 +681,15 @@ export class Simulation {
       prev = t;
     }
     return best ? { point: origin.addScaled(dir, best.t), target: best.target } : null;
+  }
+
+  /** Wears a vehicle down by `percent` condition (claws and smashes). */
+  damageVehicle(e: VehicleEntry, percent: number) {
+    if (!(e.physics instanceof Car)) return;
+    const before = e.condition;
+    e.condition = Math.max(0, e.condition - percent);
+    e.physics.power = enginePower(e.condition);
+    if (e === this.current && before > 0 && e.condition <= 0) this.message('Engine wrecked · R to tow', 4);
   }
 
   /** A shot or swing at one of your vehicles: a little wear and a small dent. */
@@ -815,6 +835,7 @@ export class Simulation {
     else if (this.armory.current) this.armory.select(null);
     this.npcs?.step(dt, this);
     this.wildlife?.step(dt, this);
+    this.monsters?.step(dt, this);
   }
 
   private control(e: VehicleEntry, dt: number, keys: ReadonlySet<string>) {
@@ -871,9 +892,10 @@ export class Simulation {
         if (c && (c.physics === a || c.physics === b)) this.frameImpact = Math.max(this.frameImpact, impact);
       }
     }
-    if (c && this.npcs) {
+    if (c && (this.npcs || this.monsters)) {
       const b = c.physics.body;
-      for (const box of this.npcs.obstacles(b.position.x, b.position.z, 12)) {
+      const boxes = [...(this.npcs?.obstacles(b.position.x, b.position.z, 12) ?? []), ...(this.monsters?.obstacles(b.position.x, b.position.z, 12) ?? [])];
+      for (const box of boxes as (KinematicBox & { onHit?: () => void })[]) {
         const impact = Vehicle.collide(c.physics, box);
         if (impact > 0.5) box.onHit?.();
         this.frameImpact = Math.max(this.frameImpact, impact);
@@ -944,6 +966,7 @@ export class Simulation {
       for (const c of e.physics.footprint()) out.push({ ...c, velocity: b.pointVelocity(new V3(c.x, b.position.y, c.z)) });
     }
     if (this.npcs) for (const o of this.npcs.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
+    if (this.monsters) for (const o of this.monsters.bodies(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
     return out;
   }
 

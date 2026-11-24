@@ -212,6 +212,56 @@ export class SoundSystem {
     }
   }
 
+  /** A monster's sound at a point in town: a zombie groan, a brute's roar or a slime's squelch. */
+  monster(kind: string, listener: { x: number; z: number }, yaw: number, at: { x: number; z: number }) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const level = attenuate(Math.hypot(at.x - listener.x, at.z - listener.z));
+    if (level <= 0) return;
+    const t = ctx.currentTime;
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = pan(listener, yaw, at);
+    panner.connect(this.master);
+    if (kind === 'slime' || kind === 'smallSlime') {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(320, t);
+      o.frequency.exponentialRampToValueAtTime(90, t + 0.18);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.25 * level, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      o.connect(g).connect(panner);
+      o.start(t);
+      o.stop(t + 0.25);
+      return;
+    }
+    // A low, wavering voice through a vowel-like filter.
+    const brute = kind === 'brute';
+    const duration = brute ? 0.9 : 0.8;
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(brute ? 70 : 110, t);
+    o.frequency.linearRampToValueAtTime(brute ? 55 : 85, t + duration);
+    const wobble = ctx.createOscillator();
+    wobble.frequency.value = 6;
+    const depth = ctx.createGain();
+    depth.gain.value = brute ? 6 : 9;
+    wobble.connect(depth).connect(o.frequency);
+    const vowel = ctx.createBiquadFilter();
+    vowel.type = 'bandpass';
+    vowel.frequency.value = brute ? 420 : 650;
+    vowel.Q.value = 3;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime((brute ? 0.45 : 0.25) * level, t + 0.12);
+    g.gain.linearRampToValueAtTime(0, t + duration);
+    o.connect(vowel).connect(g).connect(panner);
+    o.start(t);
+    wobble.start(t);
+    o.stop(t + duration + 0.05);
+    wobble.stop(t + duration + 0.05);
+  }
+
   /** A magazine click. */
   click() {
     if (!this.ctx) return;

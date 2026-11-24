@@ -31,6 +31,8 @@ import { setNightGlow } from './meshes';
 import { TrafficControl } from '../gameplay/traffic-control';
 import { Wildlife, type Habitat } from '../gameplay/animals';
 import { AnimalRenderer } from './animals';
+import { Monsters } from '../gameplay/monsters';
+import { MonsterRenderer } from './monsters';
 import { BUILDING_BIT, Cover, Kind, ROAD_BIT } from '../world/map';
 import { SignalRenderer } from './signals';
 import { SoundSystem } from '../audio/sound';
@@ -99,6 +101,20 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     lionHabitat: (x, z) => habitat(x, z) === 'wood' && world.terrain.heightAt(x, z) > 120,
   });
   game.wildlife = wildlife;
+  // Monsters out past the edges of town; downtown, the airfield and the school are safe.
+  const apron = world.airfield.apron;
+  const monsters = new Monsters(world, habitat, {
+    seed: 66,
+    night: () => sky.lightsOn,
+    safe: [
+      { x: 0, z: 0, radius: 700 },
+      { x: apron.reduce((t, p) => t + p.x, 0) / apron.length, z: apron.reduce((t, p) => t + p.z, 0) / apron.length, radius: 600 },
+      { x: world.places.school.x, z: world.places.school.z, radius: 300 },
+    ],
+    groupsDay: 3,
+    groupsNight: 6,
+  });
+  game.monsters = monsters;
   game.sensitivity = settings.mouse;
   game.yoke = settings.yoke;
 
@@ -156,7 +172,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const scenery = new WorldRenderer(app, world, forest, quality, layout.gates, control);
   const signals = new SignalRenderer(app, world, control);
   const animals = new AnimalRenderer(app, wildlife, traffic);
+  const monsterActors = new MonsterRenderer(app, monsters);
   wildlife.spawnAll(game.active);
+  monsters.spawnAll(game.active);
   applySky();
   scenery.setSky(sky);
   // Barber poles and clothing racks outside the real shops.
@@ -217,6 +235,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   });
 
   extraKeys.Tab = () => hud.toggleMap();
+  hud.threats = () => monsters.monsters.filter((m) => m.state !== 'defeated');
   // Sound starts with the Play click, since browsers only allow audio after one.
   const audio = new SoundSystem();
   audio.volume = settings.volume;
@@ -268,6 +287,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const yaw = Math.atan2(-f.x, -f.z);
     for (const h of traffic.honks) audio.honkAt(eye, yaw, h, h.duration);
     traffic.honks.length = 0;
+    // Monsters: a sound with each attack, and now and then from those nearby.
+    for (const e of monsters.events) audio.monster(e.kind, eye, yaw, e);
+    monsters.events.length = 0;
+    if (!game.paused)
+      for (const m of monsters.monsters)
+        if (m.state !== 'defeated' && Math.random() < dt / 5 && Math.hypot(m.x - eye.x, m.z - eye.z) < 40) audio.monster(m.kind, eye, yaw, m);
     let nearest: { distance: number; speed: number; pan: number } | null = null;
     for (const car of game.npcs ? traffic.cars : []) {
       const d = Math.hypot(car.x - eye.x, car.z - eye.z);
@@ -331,6 +356,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       scenery.prime(new Vec3(place.x, 0, place.z));
       if (game.npcs) traffic.spawnAll(game.active, 25, 700);
       wildlife.spawnAll(game.active);
+      monsters.spawnAll(game.active);
       document.getElementById('play')!.click();
     });
     places.appendChild(button);
@@ -413,6 +439,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     fireworks();
     effects.update(dt);
     animals.update(dt, eye, quality.detail > 1000 ? 400 : 220, game.npcs !== undefined);
+    monsterActors.update(dt, eye, quality.detail > 1000 ? 400 : 250);
     npcs.update(dt, eye, quality.detail > 1000 ? 650 : 250, game.npcs !== undefined);
     hud.reticle();
     hudTime += dt;
@@ -425,5 +452,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   hud.text();
   app.on('update', frame);
   app.start();
-  Object.assign(window, { simulator: { game, world, traffic, control, scenery, app, settings, clock, sky: () => sky, nav: hud.nav, vehicles, audio, wildlife, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { game, world, traffic, control, scenery, app, settings, clock, sky: () => sky, nav: hud.nav, vehicles, audio, wildlife, monsters, hero: () => hero, creator } });
 }

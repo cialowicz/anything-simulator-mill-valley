@@ -156,3 +156,15 @@ describe('holding weapons', () => {
     expect(x(kick, 'rightUpperArm')).toBeGreaterThan(x(calm, 'rightUpperArm') + 5);
   });
 });
+
+describe('monster gaits', () => {
+  it('reaches forward like a zombie, hunches like a runner, and hangs heavy arms like a brute', () => {
+    const zombie = cycle({ ...still, forward: 1, monster: 'zombie' }, 0.5).at(-1)!;
+    expect(x(zombie, 'leftUpperArm')).toBeGreaterThan(70);
+    expect(x(zombie, 'rightUpperArm')).toBeGreaterThan(70);
+    const runner = cycle({ ...still, forward: 6, monster: 'runner' }, 0.5).at(-1)!;
+    expect(x(runner, 'torso')).toBeLessThan(-25);
+    const brute = cycle({ ...still, forward: 2, monster: 'brute' }, 0.5).at(-1)!;
+    expect(Math.abs(brute.joints.leftUpperArm[2])).toBeGreaterThan(15);
+  });
+});

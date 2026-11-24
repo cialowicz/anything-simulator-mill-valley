@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 import type { MeshData, Vec3 } from '../../src/world/lowpoly';
 import {
+  monsterLook,
+  slimeModel,
   weaponModel,
   animalKinds,
   animalModel,
@@ -223,6 +225,23 @@ function personBounds(person: PersonModel) {
   }
   return { low, high };
 }
+
+describe('monsters', () => {
+  it('builds every monster look and both slimes', () => {
+    for (const kind of ['zombie', 'runner', 'brute'] as const)
+      for (let v = 0; v < 6; v++) {
+        const model = personModel(monsterLook(kind, v));
+        for (const part of Object.values(model.parts)) expectWellFormed(part.mesh);
+      }
+    for (const small of [false, true]) {
+      const m = slimeModel(small);
+      expectWellFormed(m);
+      expect(m.triangleCount).toBeLessThan(500);
+      // It sits on the ground.
+      expect(Math.min(...m.positions.filter((_, i) => i % 3 === 1))).toBeCloseTo(0, 1);
+    }
+  });
+});
 
 describe('weapons', () => {
   it.each(['bat', 'pistol', 'shotgun', 'rifle'] as const)('%s is well formed, small, and points forward', (id) => {
