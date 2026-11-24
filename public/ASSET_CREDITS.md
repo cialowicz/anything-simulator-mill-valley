@@ -6,6 +6,10 @@ Streets, fire roads, trails, footways, traffic signals, stop signs, building foo
 
 `data/mill-valley.json` and `data/mill-valley.bin` are derived from that data. The derived database is also available under the ODbL. To regenerate it, run `npm run map:fetch` and then `npm run map:build`. The build simplifies the data, rasterizes land cover, and grades roads into the hillsides. It also adds a fictional airfield, Richardson Bay Airfield, which does not exist in the real world.
 
+## Building heights
+
+Building heights are estimated from **Microsoft Global ML Building Footprints**, © Microsoft, available under the [Open Data Commons Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/). [Dataset](https://github.com/microsoft/GlobalMLBuildingFootprints)
+
 ## Elevation
 
 The heights come from [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), Terrarium encoding, zoom 15. For Mill Valley this data is derived from the USGS 3D Elevation Program (3DEP), which is in the public domain. See the [Terrain Tiles attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).

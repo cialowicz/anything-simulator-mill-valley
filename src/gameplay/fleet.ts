@@ -71,6 +71,30 @@ function bikeSpots(
   return out;
 }
 
+/**
+ * A clear spot for a car near a place: level, dry, off the road and runway, out of buildings,
+ * 6–35 m from where the player arrives and at least 4.5 m from other vehicles.
+ */
+function carSpot(world: MillValley, near: Place, taken: { x: number; z: number }[], arrivals: { x: number; z: number }[]): Place | null {
+  for (let r = 6; r < 35; r += 1)
+    for (let k = 0; k < 32; k++) {
+      const a = (k / 32) * Math.PI * 2;
+      const x = near.x + Math.cos(a) * r,
+        z = near.z + Math.sin(a) * r;
+      const y = world.ground(x, z, 1e4).y;
+      if (y < world.waterLevel + 0.5 || world.roadAt(x, z) || world.onRunway(x, z)) continue;
+      if (world.solid(x, z, 2.6, y + 0.2, y + 1.8)) continue;
+      let level = true;
+      for (const dx of [-2.2, 2.2]) for (const dz of [-2.2, 2.2]) if (Math.abs(world.ground(x + dx, z + dz, 1e4).y - y) > 0.3) level = false;
+      if (!level || world.roadAt(x + 2, z) || world.roadAt(x - 2, z) || world.roadAt(x, z + 2) || world.roadAt(x, z - 2)) continue;
+      if (taken.some((o) => Math.hypot(o.x - x, o.z - z) < 4.5)) continue;
+      if (arrivals.some((o) => Math.hypot(o.x - x, o.z - z) < 6)) continue;
+      // Parked facing the place, so you see it as you arrive.
+      return { x, z, yaw: Math.atan2(x - near.x, z - near.z) };
+    }
+  return null;
+}
+
 export function millValleyLayout(world: MillValley): Layout {
   const p = world.places;
   const L = world.raceLength;
@@ -86,6 +110,15 @@ export function millValleyLayout(world: MillValley): Layout {
   // Bikes: downtown by the start, at the trailhead, and outside the motorcycle shop.
   const shop = world.pois.find((poi) => poi.kind === 'motorcycle') ?? p.start;
   const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school];
+  // A car waits at the airfield and at the school too, so every start has one.
+  for (const [id, near] of [
+    ['suv', arrivals[2]],
+    ['compact', p.school],
+  ] as [ModelId, Place][]) {
+    const spot = carSpot(world, near, vehicles.filter((v) => v.id !== id), arrivals);
+    const v = vehicles.find((v) => v.id === id);
+    if (spot && v) Object.assign(v, spot, { y: undefined });
+  }
   for (const [models, near] of [
     [['bmx', 'roadBike', 'scooter'], p.start],
     [['mountainBike', 'dirtBike'], p.trailhead],

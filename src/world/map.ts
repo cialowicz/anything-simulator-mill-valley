@@ -19,7 +19,8 @@ export interface MapJson {
   nodes: number[];
   /** `d`: bridge deck heights in centimeters. */
   edges: { a: number; b: number; k: number; w: number; p: number[]; o?: 1; n?: string; d?: number[]; u?: 1 }[];
-  buildings: { t: number; h: number; p: number[] }[];
+  /** Type, eave height and footprint in decimeters; `m` when the height was measured, `r` its roof rise. */
+  buildings: { t: number; h: number; p: number[]; m?: number; r?: number }[];
   pools: number[][];
   streams: number[][];
   race: number[];
@@ -106,6 +107,10 @@ export interface Building {
   base: number;
   /** Roof line (eaves). */
   top: number;
+  /** The height came from real data (estimated from imagery), not a guess by type. */
+  measured?: boolean;
+  /** How far a pitched roof rises above the eaves, when known. */
+  rise?: number;
   minX: number;
   maxX: number;
   minZ: number;
@@ -355,6 +360,8 @@ export class MillValley implements PhysicsWorld {
         maxX: Math.max(...xs),
         minZ: Math.min(...zs),
         maxZ: Math.max(...zs),
+        ...(b.m ? { measured: true } : {}),
+        ...(b.r !== undefined ? { rise: b.r / 10 } : {}),
       };
       this.blocks.add(building, building.minX, building.minZ, building.maxX, building.maxZ);
       return building;

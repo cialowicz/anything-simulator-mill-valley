@@ -20,6 +20,13 @@ test('start downtown and jump to each landmark from the pause menu', async ({ pa
     await captureMouse(page, 'Resume');
     await advanceTime(page, 240);
     await expect(page.locator('#location')).toHaveText(label);
+    // A car waits nearby at every start.
+    const car = await page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+      const w = game.walker;
+      return Math.min(...game.vehicles.filter((e) => e.spec.kind === 'car' && !e.spec.bike).map((e) => Math.hypot(e.physics.body.position.x - w.x, e.physics.body.position.z - w.z)));
+    });
+    expect(car).toBeLessThan(40);
   }
   // The location panel also shows the time of day.
   await expect(page.locator('#location')).toHaveText(/ · \d{1,2}:\d\d (am|pm)$/);

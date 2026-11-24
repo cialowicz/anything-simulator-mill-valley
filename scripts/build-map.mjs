@@ -4,6 +4,7 @@
 //
 // Usage: node scripts/build-map.mjs [--preview path.png]
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
 import { area, project, rawDir } from './map-area.mjs';
 import { decodePng, encodePng } from './png.mjs';
 import { airfield } from './airfield.mjs';
@@ -532,6 +533,101 @@ const buildingTypeOf = (t, footprint) => {
   if (footprint > 600) return 2;
   return 0;
 };
+// Building heights from Microsoft's footprints, estimated from imagery: an average roof
+// height for each of their footprints, matched to the OpenStreetMap ones below.
+const measuredFootprints = [];
+{
+  const msDir = new URL('ms-buildings/', rawDir);
+  let files = [];
+  try {
+    files = JSON.parse(await readFile(new URL('files.json', msDir), 'utf8'));
+  } catch {
+    console.warn('No building heights cached; run npm run map:fetch. Using estimates by type.');
+  }
+  for (const name of files)
+    for (const line of gunzipSync(await readFile(new URL(name, msDir))).toString('utf8').split('\n')) {
+      if (!line) continue;
+      const f = JSON.parse(line);
+      const h = f.properties?.height;
+      if (!(h > 0)) continue;
+      const coords = f.geometry.coordinates[0];
+      let lon = 0,
+        lat = 0;
+      for (const [x, y] of coords) (lon += x), (lat += y);
+      lon /= coords.length;
+      lat /= coords.length;
+      if (lon < area.west || lon > area.east || lat < area.south || lat > area.north) continue;
+      const ring = coords.map(([x, y]) => project(y, x));
+      const c = project(lat, lon);
+      measuredFootprints.push({ x: c.x, z: c.z, ring, height: h, area: Math.abs(signedArea(ring)) });
+    }
+}
+const footprintGrid = new Map();
+for (const f of measuredFootprints) {
+  const key = `${Math.floor(f.x / 25)},${Math.floor(f.z / 25)}`;
+  if (!footprintGrid.has(key)) footprintGrid.set(key, []);
+  footprintGrid.get(key).push(f);
+}
+const ringContains = (ring, x, z) => {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i],
+      b = ring[j];
+    if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) hit = !hit;
+  }
+  return hit;
+};
+/** The area-weighted estimate of the footprints inside this ring, or the one it sits in. */
+function measuredHeight(ring) {
+  let minX = Infinity,
+    maxX = -Infinity,
+    minZ = Infinity,
+    maxZ = -Infinity,
+    cx = 0,
+    cz = 0;
+  for (const p of ring) {
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minZ = Math.min(minZ, p.z);
+    maxZ = Math.max(maxZ, p.z);
+    cx += p.x / ring.length;
+    cz += p.z / ring.length;
+  }
+  let sum = 0,
+    weight = 0,
+    around = null;
+  for (let i = Math.floor((minX - 40) / 25); i <= Math.floor((maxX + 40) / 25); i++)
+    for (let j = Math.floor((minZ - 40) / 25); j <= Math.floor((maxZ + 40) / 25); j++)
+      for (const f of footprintGrid.get(`${i},${j}`) ?? []) {
+        if (f.x >= minX && f.x <= maxX && f.z >= minZ && f.z <= maxZ && ringContains(ring, f.x, f.z)) {
+          sum += f.height * f.area;
+          weight += f.area;
+        } else if (!around && ringContains(f.ring, cx, cz)) around = f;
+      }
+  if (weight > 0) return sum / weight;
+  return around ? around.height : null;
+}
+
+/** A footprint's width across its main direction (its shorter side, for a box). */
+function footprintWidth(ring) {
+  let C = 0,
+    S = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i],
+      b = ring[(i + 1) % ring.length];
+    const l = Math.hypot(b.x - a.x, b.z - a.z),
+      phi = Math.atan2(b.z - a.z, b.x - a.x);
+    C += l * Math.cos(4 * phi);
+    S += l * Math.sin(4 * phi);
+  }
+  const t = Math.atan2(S, C) / 4;
+  const us = ring.map((p) => p.x * Math.cos(t) + p.z * Math.sin(t)),
+    vs = ring.map((p) => -p.x * Math.sin(t) + p.z * Math.cos(t));
+  return Math.min(Math.max(...us) - Math.min(...us), Math.max(...vs) - Math.min(...vs));
+}
+
+const pitched = new Set([0, 1, 5, 6]);
+let measuredCount = 0;
 const buildings = [];
 for (const w of ways) {
   const t = w.tags;
@@ -547,10 +643,21 @@ for (const w of ways) {
   a = Math.abs(a);
   const type = buildingTypeOf(t, a);
   const levels = Number(t['building:levels']);
-  const height =
+  let height =
     Number.parseFloat(t.height) ||
     (levels ? levels * 3.1 + 0.6 : [6.2, 2.8, 7.5, 10.5, 7, 3.6, 3, 8][type] + (a > 250 && type === 0 ? 1.5 : 0));
-  buildings.push({ ring, type, height });
+  let rise = null;
+  const estimate = Number.parseFloat(t.height) ? null : measuredHeight(ring);
+  if (estimate !== null) {
+    measuredCount++;
+    const roofTop = Math.min(40, Math.max(2.6, estimate));
+    if (pitched.has(type)) {
+      // The estimate is an average over the roof: eaves sit half the roof's rise below it.
+      rise = Math.min(5, Math.max(0.8, (footprintWidth(ring) / 2) * Math.tan((28 * Math.PI) / 180)));
+      height = Math.max(2.4, roofTop - rise / 2);
+    } else height = roofTop;
+  }
+  buildings.push({ ring, type, height, rise, measured: estimate !== null });
   fillPolygon(ring, (i) => (cover[i] |= BUILDING_BIT));
 }
 
@@ -918,7 +1025,13 @@ const json = {
     if (['dirt', 'ground', 'unpaved', 'gravel', 'grass', 'mud', 'earth'].includes(e.surface)) out.u = 1;
     return out;
   }),
-  buildings: buildings.map((b) => ({ t: b.type, h: q(b.height), p: flat(b.ring) })),
+  buildings: buildings.map((b) => ({
+    t: b.type,
+    h: q(b.height),
+    p: flat(b.ring),
+    ...(b.measured ? { m: 1 } : {}),
+    ...(b.rise !== null ? { r: q(b.rise) } : {}),
+  })),
   pools: pools.map(flat),
   streams: streams.map(flat),
   race: flat(race),
@@ -947,7 +1060,7 @@ console.log(
 );
 console.log(
   `${controls.signals.size} signalized junctions, ${controls.stops.size} stop-sign approaches, ` +
-  `${nodes.length} nodes, ${edges.length} edges, ${buildings.length} buildings, ${pools.length} pools, ` +
+  `${nodes.length} nodes, ${edges.length} edges, ${buildings.length} buildings (${measuredCount} with measured heights), ${pools.length} pools, ` +
     `${streams.length} streams, ${decks.length} bridges, race ${race.length} points, ` +
     `runway at ${runway.centerline.map((p) => `(${Math.round(p.x)}, ${Math.round(p.z)})`).join('–')} elev ${runway.elevation.toFixed(1)} m, ` +
     `causeway joins node ${runway.causewayJoin.node} after ${runway.causewayJoin.distance} m`,
