@@ -206,3 +206,46 @@ describe('engine damage', () => {
     expect(dead).toBeLessThan(0);
   });
 });
+
+describe('bumpy roads', () => {
+  const small = ['compact', 'coupe', 'sport', 'maluch'] as const;
+  const trucks = ['pickup', 'offroad', 'suv'] as const;
+  function ride(spec: CarSpec, height: (x: number, z: number) => number, speed: number) {
+    const world = flatWorld({ height, surface: 'dirt' });
+    const car = launched(spec, speed, world);
+    let contact = 0,
+      rock = 0,
+      air = 0,
+      n = 0;
+    car.controls = { ...idle, throttle: 0.45 };
+    for (let t = 0; t < 6; t += dt) {
+      car.step(dt, world);
+      n++;
+      const c = car.wheels.filter((w) => w.contact).length;
+      contact += c / 4;
+      if (c === 0) air++;
+      rock += car.body.angular.x ** 2 + car.body.angular.z ** 2;
+    }
+    return { contact: contact / n, rock: Math.sqrt(rock / n), air: air / n };
+  }
+
+  it('keeps trucks and the SUV planted and calm over small bumps', () => {
+    const bumps = (x: number, z: number) => 0.07 * Math.sin(z * 2.1) * Math.sin(x * 1.3 + z * 0.7) + 0.05 * Math.sin(z * 0.9 + x * 2.3);
+    const calmest = Math.min(...small.map((s) => ride(specs[s] as CarSpec, bumps, 15).rock));
+    for (const style of trucks) {
+      const r = ride(specs[style] as CarSpec, bumps, 15);
+      expect(r.contact).toBeGreaterThan(0.97);
+      expect(r.rock).toBeLessThan(calmest * 0.7);
+    }
+  });
+
+  it('keeps their wheels down over a rutted fire road, with firmer shocks than a car', () => {
+    const ruts = (x: number, z: number) => 0.25 * Math.sin(z * 0.55) + 0.12 * Math.sin(z * 1.1 + x * 0.6);
+    const compact = ride(specs.compact as CarSpec, ruts, 14);
+    for (const style of trucks) {
+      const spec = specs[style] as CarSpec;
+      expect(spec.damping).toBeGreaterThan((specs.compact as CarSpec).damping);
+      expect(ride(spec, ruts, 14).air).toBeLessThan(compact.air);
+    }
+  });
+});

@@ -38,6 +38,15 @@ describe('voices', () => {
     expect(mixFor({ ...car, cylinders: 8 }).engine.freq).toBeCloseTo(firingRate(3000, 8), 6);
   });
 
+  it('gives motorcycles one or two cylinders and bicycles no engine at all', () => {
+    expect(cylindersOf(specs.scooter)).toBe(1);
+    expect(cylindersOf(specs.dirtBike)).toBe(1);
+    expect(cylindersOf(specs.sportBike)).toBe(2);
+    expect(cylindersOf(specs.cruiser)).toBe(2);
+    expect(cylindersOf(specs.roadBike)).toBe(0);
+    expect(mixFor({ ...car, cylinders: 0 }).engine.gain).toBe(0);
+  });
+
   it('is louder with the gas down than coasting', () => {
     expect(mixFor(car).engine.gain).toBeGreaterThan(mixFor({ ...car, throttle: 0 }).engine.gain);
   });

@@ -26,8 +26,11 @@ export class Gearbox {
   }
 }
 
+/** Engine cylinders by vehicle; bicycles have no engine (0). */
 export function cylindersOf(spec: VehicleSpec) {
   if (spec.kind !== 'car') return 4;
+  if (spec.bike === 'bicycle') return 0;
+  if (spec.bike) return spec.style === 'scooter' || spec.style === 'dirtBike' ? 1 : 2;
   if (spec.style === 'maluch') return 2;
   return spec.style === 'pickup' || spec.style === 'offroad' || spec.style === 'sport' ? 8 : 4;
 }
@@ -108,11 +111,12 @@ export function mixFor(s: SoundState): Mix {
   if (v === 0) return mix;
   const wind = Math.min(0.5, (Math.max(s.speed, s.fall) / 45) ** 2);
   if (s.mode === 'car') {
-    mix.engine = {
-      freq: firingRate(s.rpm, s.cylinders),
-      gain: v * (0.16 + 0.2 * Math.max(0, s.throttle)),
-      brightness: 500 + 2500 * Math.max(0, s.throttle) + (s.rpm / 6000) * 1200,
-    };
+    if (s.cylinders > 0)
+      mix.engine = {
+        freq: firingRate(s.rpm, s.cylinders),
+        gain: v * (0.16 + 0.2 * Math.max(0, s.throttle)),
+        brightness: 500 + 2500 * Math.max(0, s.throttle) + (s.rpm / 6000) * 1200,
+      };
     const slide = Math.min(1, s.skid);
     if (paved(s.surface)) mix.squeal = v * 0.35 * slide;
     else mix.crunch = v * 0.4 * Math.min(1, slide + s.speed / 30);

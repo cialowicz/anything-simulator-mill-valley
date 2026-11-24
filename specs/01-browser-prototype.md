@@ -86,6 +86,14 @@ The first build bundled the six environment textures and a procedural green Malu
 2. Write failing unit tests in `tests/unit/` for control handoffs, view switching and pause, ordered checkpoint tracking and timing, surface grip, and takeoff and landing rules. Then implement the prototype.
 3. Add `tests/e2e/01-browser-prototype.spec.ts` after implementation. Exercise the walk, race, and flight sequence through browser controls, plus view switching, mouse capture and release, and the invalid finish and recovery paths. Check mouse look and texture appearance on a playthrough and record the performance run separately.
 
+## Smooth motion
+
+Each rendered frame advances the game by that frame's own duration, split into equal steps of at most 1/60 s, with a long hitch capped at 0.1 s. On a 120 Hz screen, every frame moves the world. Camera smoothing is based on elapsed time rather than frame count, so the camera follows the same way at any frame rate. Before this, the game stepped at a fixed 60 Hz. On fast screens, every other frame stood still, and fast vehicles shuddered against the camera.
+
+| Check | Pass condition |
+| --- | --- |
+| Frame steps | `tests/unit/timing.test.ts` shows that steps add up to the frame time at 30–240 fps, never exceed 1/60 s, give a single step per frame at 120 fps, and cap at 0.1 s. |
+
 ## Initial build verification
 
 On November 23, 2026, desktop Chrome 157.0.8103.79 on a 64 GB M1 Max MacBook Pro rendered a median of 60 FPS at 1280 × 720 in each measured activity: walking, driving the Maluch, racing the pickup, and banking the airborne plane. Each sample used real animation-frame intervals over 2.2 seconds on the production build. These measurements describe this machine.

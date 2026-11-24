@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { MeshData } from '../../src/world/lowpoly';
-import { parseMap, type Building, type MapJson } from '../../src/world/map';
+import { Kind, parseMap, type Building, type MapJson } from '../../src/world/map';
 import { addBuilding } from '../../src/world/building-mesh';
-import { addRoad, lift } from '../../src/world/road-mesh';
+import { addJunction, addRoad, lift } from '../../src/world/road-mesh';
 import { terrainChunk } from '../../src/world/terrain-mesh';
 import { triangulate, signedArea } from '../../src/world/triangulate';
 
@@ -94,6 +94,53 @@ describe('roads and terrain', () => {
       expect(mesh.positions[i + 1] - ground).toBeGreaterThan(lift[edge.kind] - 0.05);
       expect(mesh.positions[i + 1] - ground).toBeLessThan(0.4);
     }
+  });
+
+  it('never lets the hillside poke through a road, even on steep slopes', () => {
+    // Every road triangle lies within one terrain triangle at the road's height above it, so
+    // the surface everywhere inside it (sampled at its centroid and edge midpoints) is
+    // exactly the terrain plus the road's lift.
+    const hilly = world.edges
+      .filter((e) => !e.deck && e.kind <= Kind.Residential)
+      .map((e) => {
+        const p = e.points[e.points.length >> 1];
+        const n = world.terrain.normalAt(p.x, p.z);
+        return { e, steep: 1 - n.y };
+      })
+      .sort((a, b) => b.steep - a.steep)
+      .slice(0, 25);
+    let checked = 0;
+    for (const { e } of hilly) {
+      const mesh = new MeshData();
+      addRoad(mesh, world, e);
+      const p = mesh.positions;
+      for (let t = 0; t < p.length; t += 9) {
+        const v = [0, 1, 2].map((k) => [p[t + k * 3], p[t + k * 3 + 1], p[t + k * 3 + 2]]);
+        const samples = [
+          [(v[0][0] + v[1][0] + v[2][0]) / 3, (v[0][1] + v[1][1] + v[2][1]) / 3, (v[0][2] + v[1][2] + v[2][2]) / 3],
+          ...[0, 1, 2].map((k) => {
+            const a = v[k],
+              b = v[(k + 1) % 3];
+            return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+          }),
+        ];
+        for (const [x, y, z] of samples) {
+          expect(y - world.terrain.heightAt(x, z)).toBeGreaterThan(lift[e.kind] - 0.012);
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(1000);
+  });
+
+  it('draws junction patches facing up, on the ground', () => {
+    const counts = new Map<number, number>();
+    for (const e of world.edges) for (const n of [e.a, e.b]) counts.set(n, (counts.get(n) ?? 0) + 1);
+    const node = [...counts].find(([n, c]) => c >= 3 && Math.hypot(world.nodes[n].x, world.nodes[n].z) < 300)![0];
+    const mesh = new MeshData();
+    addJunction(mesh, world, world.nodes[node], world.edges.filter((e) => e.a === node || e.b === node));
+    expect(mesh.triangleCount).toBeGreaterThan(0);
+    expect(normalsY(mesh).every((y) => y > 0.6)).toBe(true);
   });
 
   it('builds terrain chunks whose triangles match the physics ground exactly', () => {

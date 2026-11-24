@@ -16,6 +16,7 @@ import {
 } from 'playcanvas';
 import { bindControls } from '../controls/input';
 import { Simulation } from '../gameplay/simulation';
+import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
 import { Traffic } from '../gameplay/traffic';
 import { AirTraffic } from '../gameplay/air-traffic';
@@ -33,6 +34,9 @@ import { AnimalRenderer } from './animals';
 import { BUILDING_BIT, Cover, Kind, ROAD_BIT } from '../world/map';
 import { SignalRenderer } from './signals';
 import { SoundSystem } from '../audio/sound';
+import { loadHero, saveHero } from '../gameplay/character';
+import { shopSpots, shopTitle } from '../gameplay/shops';
+import { Creator } from './creator';
 import { Gearbox, cylindersOf, pan, silentState } from '../audio/mix';
 import { Car } from '../physics/car';
 import { graphics, loadSettings, type Settings } from '../settings';
@@ -153,6 +157,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   wildlife.spawnAll(game.active);
   applySky();
   scenery.setSky(sky);
+  // Barber poles and clothing racks outside the real shops.
+  game.spots = shopSpots(world);
+  for (const spot of game.spots) scenery.addProp(spot.kind === 'barber' ? 'barberPole' : 'clothesRack', spot.x, spot.z, spot.yaw);
   scenery.prime(new Vec3(layout.start.x, 0, layout.start.z));
   // Player vehicles come and go as cars are taken from traffic.
   const vehicles = new Map<string, PlayerVehicleActor>();
@@ -165,7 +172,34 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       }
   };
   syncVehicles();
-  const walker = new WalkerActor(app, world);
+  // Your character, from the creator or the shops, saved in the browser.
+  let hero = loadHero(storage);
+  const walker = new WalkerActor(app, world, hero.look);
+  const creator = new Creator(
+    hero,
+    (changed) => {
+      hero = changed;
+      walker.setLook(hero.look);
+      saveHero(storage, hero);
+    },
+    (resume) => {
+      if (resume) void canvas.requestPointerLock();
+    },
+  );
+  document.getElementById('character')!.addEventListener('click', () => {
+    // In a vehicle, show your character standing at the driver's door.
+    const c = game.current;
+    if (c) {
+      const door = game.entryPoint(c.id, -1);
+      Object.assign(game.walker, { x: door.x, z: door.z, y: world.ground(door.x, door.z, door.y + 1).y, yaw: c.physics.body.yaw + Math.PI / 2 });
+    }
+    creator.show('all', 'Your character', false);
+  });
+  game.onVisit = (spot) => {
+    creator.show(spot.kind === 'barber' ? 'hair' : 'clothes', spot.kind === 'barber' ? `Haircut at ${shopTitle(spot)}` : `Clothes at ${shopTitle(spot)}`, true);
+    game.pause();
+    if (document.pointerLockElement) document.exitPointerLock();
+  };
   const npcs = new NpcRenderer(app, traffic, traffic.air);
   const rig = new CameraRig(camera, world);
   const extraKeys: Record<string, () => void> = {};
@@ -293,21 +327,17 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
 
   let played = false,
     hudTime = 0,
-    accumulator = 0,
     elapsed = 0,
     skyTime = 0;
-  const step = 1 / 60;
   function frame(dt: number) {
     places.hidden = !played;
     if (!game.paused) {
       played = true;
-      accumulator += Math.min(dt, 0.1);
-      while (accumulator >= step) {
-        game.step(step, keys);
+      for (const h of frameSteps(dt)) {
+        game.step(h, keys);
         stepped();
-        accumulator -= step;
       }
-    } else accumulator = 0;
+    }
     elapsed += dt;
     if (!game.paused) clock.step(dt);
     skyTime += dt;
@@ -322,8 +352,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       v.lights(v.entry.id === game.mode);
     }
     const tumbling = game.walker.tumble !== null || game.walker.getUp < 1;
-    walker.update(dt, game.walker, game.mode === 'foot' && (!game.firstPerson || tumbling || !played));
-    rig.update(dt, game, !played);
+    // On a bike your character rides it, seen from outside.
+    const bike = game.current?.spec.kind === 'car' && game.current.spec.bike ? game.current : undefined;
+    const saddle = bike && !creator.open && !game.firstPerson ? vehicles.get(bike.id)?.saddle : null;
+    if (bike && saddle && bike.spec.kind === 'car') walker.ride(dt, saddle, bike.spec.style, bike.physics.speed, bike.spec.wheelRadius);
+    else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && (!game.firstPerson || tumbling || !played)));
+    if (creator.open) rig.showcase(dt, game);
+    else rig.update(dt, game, !played);
     const eye = camera.getPosition();
     // See farther from the air, keep the haze close on the ground.
     const altitude = Math.max(0, eye.y - world.terrain.heightAt(eye.x, eye.z));
@@ -350,5 +385,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   hud.text();
   app.on('update', frame);
   app.start();
-  Object.assign(window, { simulator: { game, world, traffic, control, scenery, app, settings, clock, sky: () => sky, nav: hud.nav, vehicles, audio, wildlife } });
+  Object.assign(window, { simulator: { game, world, traffic, control, scenery, app, settings, clock, sky: () => sky, nav: hud.nav, vehicles, audio, wildlife, hero: () => hero, creator } });
 }

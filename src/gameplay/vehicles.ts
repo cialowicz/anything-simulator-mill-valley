@@ -5,6 +5,7 @@
 // is on the ground directly below the center of gravity while the vehicle rests on level
 // ground with its suspension settled.
 import type { Color, Vec3 } from '../world/lowpoly';
+import type { Posture } from './animation';
 
 export type CarStyle =
   | 'maluch'
@@ -17,7 +18,12 @@ export type CarStyle =
   | 'sedan'
   | 'sport'
   | 'suv'
-  | 'wagon';
+  | 'wagon'
+  | BikeStyle;
+
+/** Two-wheelers: bicycles, then motorcycles. */
+export const bikeStyles = ['bmx', 'roadBike', 'mountainBike', 'scooter', 'dirtBike', 'sportBike', 'cruiser'] as const;
+export type BikeStyle = (typeof bikeStyles)[number];
 
 export interface CarSpec {
   kind: 'car';
@@ -47,6 +53,8 @@ export interface CarSpec {
   springHz: number;
   /** Suspension travel from rest to full compression, meters. */
   travel: number;
+  /** Shock absorber damping as a share of critical damping: higher settles bumps faster. */
+  damping: number;
   /** Tire friction coefficient on dry pavement. */
   grip: number;
   /** Top speed on flat pavement in m/s; sets aerodynamic drag. */
@@ -55,6 +63,10 @@ export interface CarSpec {
   steer: number;
   /** Driver's eye in the model frame. The US drives on the right, so the driver sits left. */
   eye: Vec3;
+  /** Two-wheelers: drawn on two wheels and kept upright. */
+  bike?: 'bicycle' | 'motorcycle';
+  /** Grip multiplier on dirt, gravel, grass and mud, for knobby tires (1 by default). */
+  offroadGrip?: number;
 }
 
 export interface PlaneSpec {
@@ -92,8 +104,9 @@ export interface PlaneSpec {
 
 export type VehicleSpec = CarSpec | PlaneSpec;
 
-type CarNumbers = Omit<CarSpec, 'kind' | 'style' | 'eye' | 'wheelWidth'> & {
+type CarNumbers = Omit<CarSpec, 'kind' | 'style' | 'eye' | 'wheelWidth' | 'damping'> & {
   wheelWidth?: number;
+  damping?: number;
   seat?: number;
 };
 
@@ -105,9 +118,42 @@ function car(style: CarStyle, n: CarNumbers): CarSpec {
     kind: 'car',
     style,
     wheelWidth: n.wheelRadius * 0.7,
+    damping: 0.35,
     ...n,
     eye: [-n.width * 0.2, Math.min(seatHeight, n.height - 0.14), frontAxle + n.wheelbase * 0.42],
   };
+}
+
+type BikeNumbers = Omit<CarNumbers, 'track' | 'frontOverhang' | 'drive' | 'width' | 'cgBehind' | 'steer'> & {
+  bike: 'bicycle' | 'motorcycle';
+  width?: number;
+  steer?: number;
+};
+
+/** Bikes ride on an invisible 0.5 m-wide pair of wheels; the rider sits on the centerline. */
+function bike(style: BikeStyle, n: BikeNumbers): CarSpec {
+  const spec = car(style, {
+    width: n.bike === 'bicycle' ? 0.62 : 0.8,
+    steer: 0.5,
+    ...n,
+    track: 0.5,
+    frontOverhang: n.wheelRadius + 0.05,
+    drive: 'rear',
+    cgBehind: 0.05,
+  });
+  const seatZ = spec.wheelbase * 0.12;
+  return { ...spec, eye: [0, spec.height - 0.12, seatZ - 0.1] };
+}
+
+/** How a rider sits on each bike. */
+export function postureOf(style: CarStyle): Posture {
+  return style === 'scooter' ? 'scooter' : style === 'dirtBike' ? 'dirt' : style === 'sportBike' ? 'sport' : style === 'cruiser' ? 'cruiser' : 'bicycle';
+}
+
+/** Balance lean for a speed (m/s) and turning rate (rad/s, positive left), clamped to 45°. */
+export function leanAngle(speed: number, yawRate: number) {
+  const a = Math.atan((speed * yawRate) / 9.81);
+  return Math.max(-Math.PI / 4, Math.min(Math.PI / 4, a));
 }
 
 function plane(n: Omit<PlaneSpec, 'kind'>): PlaneSpec {
@@ -223,6 +269,7 @@ export const specs = {
     cgBehind: -0.2,
     springHz: 1.4,
     travel: 0.16,
+    damping: 0.4,
     grip: 0.95,
     topSpeed: 50,
     steer: 0.55,
@@ -246,6 +293,7 @@ export const specs = {
     cgBehind: 0,
     springHz: 1.2,
     travel: 0.26,
+    damping: 0.4,
     grip: 1,
     topSpeed: 45,
     steer: 0.6,
@@ -269,6 +317,7 @@ export const specs = {
     cgBehind: -0.3,
     springHz: 1.25,
     travel: 0.28,
+    damping: 0.45,
     grip: 1.05,
     topSpeed: 52,
     steer: 0.58,
@@ -337,6 +386,7 @@ export const specs = {
     cgBehind: -0.1,
     springHz: 1.35,
     travel: 0.2,
+    damping: 0.45,
     grip: 1,
     topSpeed: 55,
     steer: 0.55,
@@ -363,6 +413,144 @@ export const specs = {
     grip: 1,
     topSpeed: 54,
     steer: 0.55,
+  }),
+  bmx: bike('bmx', {
+    bike: 'bicycle',
+    name: 'BMX',
+    paint: 0x2fa3d6,
+    length: 1.62,
+    height: 1.55,
+    wheelbase: 0.98,
+    wheelRadius: 0.26,
+    clearance: 0.28,
+    mass: 82,
+    power: 1100,
+    cgHeight: 0.95,
+    springHz: 3,
+    travel: 0.03,
+    damping: 0.6,
+    grip: 0.95,
+    topSpeed: 9,
+    steer: 0.6,
+  }),
+  roadBike: bike('roadBike', {
+    bike: 'bicycle',
+    name: 'Road bike',
+    paint: 0xd8402f,
+    length: 1.76,
+    height: 1.7,
+    wheelbase: 1.0,
+    wheelRadius: 0.34,
+    wheelWidth: 0.05,
+    clearance: 0.3,
+    mass: 82,
+    power: 1300,
+    cgHeight: 1.05,
+    springHz: 3,
+    travel: 0.02,
+    damping: 0.6,
+    grip: 0.95,
+    topSpeed: 13,
+    offroadGrip: 0.85,
+  }),
+  mountainBike: bike('mountainBike', {
+    bike: 'bicycle',
+    name: 'Mountain bike',
+    paint: 0xe0a42c,
+    length: 1.82,
+    height: 1.68,
+    wheelbase: 1.12,
+    wheelRadius: 0.36,
+    wheelWidth: 0.11,
+    clearance: 0.33,
+    mass: 88,
+    power: 1200,
+    cgHeight: 1.02,
+    springHz: 2.2,
+    travel: 0.1,
+    damping: 0.5,
+    grip: 1,
+    topSpeed: 11,
+    offroadGrip: 1.45,
+  }),
+  scooter: bike('scooter', {
+    bike: 'motorcycle',
+    name: 'Scooter',
+    paint: 0x9fd8c8,
+    length: 1.85,
+    height: 1.6,
+    wheelbase: 1.3,
+    wheelRadius: 0.27,
+    clearance: 0.2,
+    mass: 190,
+    power: 6500,
+    cgHeight: 0.85,
+    springHz: 2,
+    travel: 0.08,
+    damping: 0.45,
+    grip: 0.95,
+    topSpeed: 25,
+  }),
+  dirtBike: bike('dirtBike', {
+    bike: 'motorcycle',
+    name: 'Dirt bike',
+    paint: 0xf07b1e,
+    length: 2.15,
+    height: 1.85,
+    wheelbase: 1.46,
+    wheelRadius: 0.37,
+    wheelWidth: 0.13,
+    clearance: 0.36,
+    mass: 185,
+    power: 28000,
+    cgHeight: 1.0,
+    springHz: 1.7,
+    travel: 0.25,
+    damping: 0.45,
+    grip: 1,
+    topSpeed: 32,
+    offroadGrip: 1.4,
+  }),
+  sportBike: bike('sportBike', {
+    bike: 'motorcycle',
+    name: 'Sport bike',
+    paint: 0x2a2f8f,
+    length: 2.05,
+    height: 1.5,
+    wheelbase: 1.4,
+    wheelRadius: 0.31,
+    wheelWidth: 0.15,
+    clearance: 0.18,
+    mass: 270,
+    power: 80000,
+    cgHeight: 0.8,
+    springHz: 2,
+    travel: 0.1,
+    damping: 0.45,
+    grip: 1.15,
+    topSpeed: 65,
+    steer: 0.4,
+    offroadGrip: 0.85,
+  }),
+  cruiser: bike('cruiser', {
+    bike: 'motorcycle',
+    name: 'Cruiser',
+    paint: 0x1d1d20,
+    length: 2.4,
+    height: 1.45,
+    wheelbase: 1.66,
+    wheelRadius: 0.33,
+    wheelWidth: 0.14,
+    clearance: 0.15,
+    mass: 380,
+    power: 52000,
+    cgHeight: 0.72,
+    springHz: 1.6,
+    travel: 0.1,
+    damping: 0.45,
+    grip: 1.05,
+    topSpeed: 50,
+    steer: 0.42,
   }),
   plane: plane({
     style: 'cessna',

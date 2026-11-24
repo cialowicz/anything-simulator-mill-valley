@@ -37,9 +37,14 @@ export const heroLook: PersonLook = {
 export function randomLook(random: () => number, child = false): PersonLook {
   const pick = <T>(list: readonly T[]) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
   const roll = random();
-  const hairStyle: PersonLook['hairStyle'] = child
-    ? roll < 0.45 ? 'short' : roll < 0.8 ? 'long' : 'cap'
-    : roll < 0.4 ? 'short' : roll < 0.68 ? 'long' : roll < 0.88 ? 'cap' : 'bald';
+  const pickStyle = (table: [PersonLook['hairStyle'], number][]) => {
+    let r = roll;
+    for (const [style, share] of table) if ((r -= share) < 0) return style;
+    return table[table.length - 1][0];
+  };
+  const hairStyle = child
+    ? pickStyle([['short', 0.35], ['long', 0.25], ['curly', 0.15], ['ponytail', 0.15], ['cap', 0.1]])
+    : pickStyle([['short', 0.3], ['long', 0.18], ['curly', 0.1], ['buzz', 0.1], ['ponytail', 0.08], ['cap', 0.14], ['bald', 0.1]]);
   return {
     skin: pick(skins),
     hair: child ? pick(hairs.slice(0, 6)) : pick(hairs),
@@ -49,6 +54,8 @@ export function randomLook(random: () => number, child = false): PersonLook {
     height: child ? 1.2 + random() * 0.2 : 1.55 + random() * 0.35,
     build: random(),
     hairStyle,
+    beard: child ? 'none' : (['none', 'none', 'none', 'none', 'stubble', 'mustache', 'full'] as const)[Math.floor(random() * 7)],
+    glasses: (['none', 'none', 'none', 'none', 'none', 'round', 'square', 'sunglasses'] as const)[Math.floor(random() * 8)],
   };
 }
 
@@ -89,15 +96,56 @@ export function personModel(look: PersonLook): PersonModel {
   for (const sign of [-1, 1]) head.box(sign * rx * 0.36, cy + ry * 0.1, -rz * 0.9, 0.022 * s, 0.032 * s, 0.03, 0x241c18);
   head.box(0, cy - ry * 0.12, -rz * 0.97, 0.03 * s, 0.04 * s, 0.03, shade(look.skin, -0.08));
   const hair = look.hair;
-  if (look.hairStyle === 'short' || look.hairStyle === 'long') {
+  const style = look.hairStyle;
+  if (style === 'short' || style === 'long' || style === 'ponytail' || style === 'mohawk') {
     // Hair sits up and back on the head so the face stays clear.
     head.blob(0, cy + ry * 0.28, rz * 0.2, rx * 1.1, ry * 0.72 + hairCap, rz * 0.98, hair, 6);
-    if (look.hairStyle === 'long') head.box(0, cy - ry * 0.3, rz * 0.55, rx * 2.05, ry * 1.5, rz * 0.7, hair, [1.05, 1]);
-  } else if (look.hairStyle === 'cap') {
-    const capColor = shade(look.shirt, -0.25);
+    if (style === 'long') head.box(0, cy - ry * 0.3, rz * 0.55, rx * 2.05, ry * 1.5, rz * 0.7, hair, [1.05, 1]);
+    if (style === 'ponytail') {
+      head.blob(0, cy + ry * 0.2, rz * 1.02, rx * 0.32, ry * 0.3, rz * 0.3, hair, 5);
+      head.cylinder([0, cy + ry * 0.1, rz * 1.15], [0, cy - ry * 0.9, rz * 1.3], rx * 0.25, rx * 0.12, 5, hair);
+    }
+    if (style === 'mohawk') head.box(0, cy + ry + hairCap, rz * 0.1, rx * 0.32, 0.12 * s, rz * 1.7, shade(hair, 0.08), [0.6, 0.9]);
+  } else if (style === 'buzz') {
+    head.blob(0, cy + ry * 0.18, rz * 0.08, rx * 1.03, ry * 0.86 + hairCap * 0.4, rz * 1.0, hair, 6);
+  } else if (style === 'curly') {
+    head.blob(0, cy + ry * 0.25, rz * 0.15, rx * 1.12, ry * 0.7 + hairCap, rz * 1.0, hair, 6);
+    for (const [x, y, z] of [
+      [-0.55, 0.55, -0.35],
+      [0.55, 0.55, -0.35],
+      [0, 0.72, -0.15],
+      [-0.75, 0.3, 0.3],
+      [0.75, 0.3, 0.3],
+      [0, 0.55, 0.6],
+    ])
+      head.blob(x * rx, cy + y * ry, z * rz, rx * 0.36, ry * 0.3, rz * 0.36, shade(hair, ((x + z) * 0.1) % 0.1), 4);
+  } else if (style === 'cap') {
+    const capColor = look.cap ?? shade(look.shirt, -0.25);
     head.cylinder([0, cy + ry * 0.25, 0], [0, cy + ry + hairCap, 0], rx * 1.06, rx * 0.78, 7, capColor);
     head.box(0, cy + ry * 0.32, -rz * 1.05, rx * 1.4, 0.025 * s, rz * 0.8, capColor);
     head.box(0, cy - ry * 0.05, rz * 0.55, rx * 1.9, ry * 0.6, rz * 0.5, hair);
+  }
+
+  // Facial hair, in the hair color.
+  const beard = look.beard ?? 'none';
+  if (beard === 'stubble') head.box(0, cy - ry * 0.55, -rz * 0.62, rx * 1.5, ry * 0.42, rz * 0.6, shade(look.skin, -0.18), [1.05, 1]);
+  if (beard === 'mustache' || beard === 'full') head.box(0, cy - ry * 0.32, -rz * 0.98, rx * 0.7, ry * 0.12, 0.03, hair);
+  if (beard === 'full') head.blob(0, cy - ry * 0.55, -rz * 0.35, rx * 0.92, ry * 0.55, rz * 0.75, hair, 5);
+  // Glasses over the eyes.
+  const glasses = look.glasses ?? 'none';
+  if (glasses !== 'none') {
+    const frame = glasses === 'sunglasses' ? 0x111214 : 0x2a2522;
+    const lens = glasses === 'sunglasses' ? 0x1d2730 : 0xbcd7e0;
+    const ey = cy + ry * 0.1,
+      ez = -rz * 0.99;
+    for (const side of [-1, 1]) {
+      const ex = side * rx * 0.38;
+      if (glasses === 'round') head.cylinder([ex, ey, ez + 0.01], [ex, ey, ez - 0.012], 0.034 * s, 0.034 * s, 8, frame);
+      else head.box(ex, ey, ez, 0.075 * s, 0.05 * s, 0.022, frame);
+      head.box(ex, ey, ez - 0.012, (glasses === 'round' ? 0.045 : 0.06) * s, 0.036 * s, 0.006, lens);
+      head.box(side * rx * 0.9, ey, -rz * 0.45, 0.012, 0.012, rz * 1.0, frame);
+    }
+    head.box(0, ey + 0.005, ez, rx * 0.28, 0.012, 0.015, frame);
   }
 
   // Arms: a sleeved upper arm, and a bare forearm with a chunky hand from the elbow.

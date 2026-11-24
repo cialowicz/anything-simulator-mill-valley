@@ -3,6 +3,8 @@
 import { MeshData, mix, type Color, type Vec3 } from './lowpoly';
 import { Kind, roadLift, type Edge, type MillValley, type Point } from './map';
 import { facing } from './building-mesh';
+import { drapePolygon } from './drape';
+import type { Terrain } from './map';
 
 /** Height above the terrain for each kind (shared with the physics ground). */
 export const lift = roadLift;
@@ -60,10 +62,25 @@ export function ribbon(
   height: (x: number, z: number, i: number) => number,
   color: Color,
   offset = 0,
+  drape?: { terrain: Terrain; raise: number },
 ) {
   const s = sides(points);
   const edgeColor = mix(color, 0x000000, 0.12);
   const centerColor = mix(color, 0xffffff, 0.06);
+  if (drape) {
+    // Cut each quad along the terrain's triangles so the ground can't poke through.
+    const w = width / 2;
+    const at = (i: number, across: number, t: number) => ({
+      x: points[i].x + s[i].x * (offset + across),
+      z: points[i].z + s[i].z * (offset + across),
+      t,
+    });
+    for (let i = 1; i < points.length; i++) {
+      drapePolygon(mesh, drape.terrain, drape.raise, [at(i - 1, -w, 0), at(i - 1, 0, 1), at(i, 0, 1), at(i, -w, 0)], edgeColor, centerColor);
+      drapePolygon(mesh, drape.terrain, drape.raise, [at(i - 1, 0, 1), at(i - 1, w, 0), at(i, w, 0), at(i, 0, 1)], edgeColor, centerColor);
+    }
+    return;
+  }
   const row = points.map((p, i): [Vec3, Vec3, Vec3] => {
     const w = width / 2;
     const l = { x: p.x + s[i].x * (offset - w), z: p.z + s[i].z * (offset - w) };
@@ -85,11 +102,21 @@ export function ribbon(
 }
 
 /** Dashed ribbon: `on` meters painted, `off` meters gap. */
-function dashes(mesh: MeshData, points: Point[], width: number, height: (x: number, z: number) => number, color: Color, on: number, off: number, offset = 0) {
+function dashes(
+  mesh: MeshData,
+  points: Point[],
+  width: number,
+  height: (x: number, z: number) => number,
+  color: Color,
+  on: number,
+  off: number,
+  offset = 0,
+  drape?: { terrain: Terrain; raise: number },
+) {
   let run = 0;
   let current: Point[] = [];
   const flush = () => {
-    if (current.length > 1) ribbon(mesh, current, width, (x, z) => height(x, z), color, offset);
+    if (current.length > 1) ribbon(mesh, current, width, (x, z) => height(x, z), color, offset, drape);
     current = [];
   };
   for (let i = 0; i < points.length; i++) {
@@ -112,7 +139,10 @@ export function deckHeight(edge: Edge, along: number) {
 /** Adds one road edge: ribbon, center lines and (for bridges) deck, rails and piers. */
 export function addRoad(mesh: MeshData, world: MillValley, edge: Edge) {
   const t = world.terrain;
-  const points = densify(edge.points, edge.deck ? 8 : 5);
+  // Draped roads follow the terrain exactly wherever their corners are, so they only need
+  // points where the road itself bends.
+  const draped = !edge.deck && edge.kind !== Kind.Runway;
+  const points = densify(edge.points, edge.deck ? 8 : draped ? 30 : 5);
   const raise = lift[edge.kind];
   let runs: number[] = [];
   if (edge.deck) {
@@ -123,18 +153,21 @@ export function addRoad(mesh: MeshData, world: MillValley, edge: Edge) {
     ? (_x: number, _z: number, i: number) => deckHeight(edge, runs[i]) + 0.03
     : (x: number, z: number) => t.heightAt(x, z) + raise;
   const color = roadColor(edge);
-  ribbon(mesh, points, edge.width, surface, color);
+  // Roads on the ground follow every crease of the terrain; bridge decks run straight.
+  const drape = draped ? { terrain: t, raise } : undefined;
+  const paint = drape && { terrain: t, raise: raise + 0.02 };
+  ribbon(mesh, points, edge.width, surface, color, 0, drape);
   const lineHeight = (x: number, z: number, i = 0) => surface(x, z, i) + 0.02;
   const paved = !edge.unpaved;
   if (paved && !edge.oneway && edge.kind >= Kind.Primary && edge.kind <= Kind.Tertiary) {
-    ribbon(mesh, points, 0.12, lineHeight, 0xe3b833, -0.13);
-    ribbon(mesh, points, 0.12, lineHeight, 0xe3b833, 0.13);
+    ribbon(mesh, points, 0.12, lineHeight, 0xe3b833, -0.13, paint);
+    ribbon(mesh, points, 0.12, lineHeight, 0xe3b833, 0.13, paint);
   }
   if (paved && edge.kind === Kind.Motorway) {
-    ribbon(mesh, points, 0.15, lineHeight, 0xe8e6df, edge.width / 2 - 0.5);
-    ribbon(mesh, points, 0.15, lineHeight, 0xe3b833, -edge.width / 2 + 0.5);
+    ribbon(mesh, points, 0.15, lineHeight, 0xe8e6df, edge.width / 2 - 0.5, paint);
+    ribbon(mesh, points, 0.15, lineHeight, 0xe3b833, -edge.width / 2 + 0.5, paint);
     const lanes = Math.max(1, Math.round((edge.width - 1.5) / 3.6));
-    for (let l = 1; l < lanes; l++) dashes(mesh, points, 0.14, lineHeight, 0xe8e6df, 3, 9, -edge.width / 2 + 0.75 + l * 3.6);
+    for (let l = 1; l < lanes; l++) dashes(mesh, points, 0.14, lineHeight, 0xe8e6df, 3, 9, -edge.width / 2 + 0.75 + l * 3.6, paint);
   }
   if (edge.kind === Kind.Runway) addRunwayMarks(mesh, points, edge.width, lineHeight);
   if (edge.deck) addBridge(mesh, world, edge, points, runs);
@@ -220,21 +253,17 @@ export function addJunction(mesh: MeshData, world: MillValley, node: Point, edge
   if (top.deck || edges.some((e) => e.deck)) return;
   const radius = Math.max(...edges.filter((e) => roadColor(e) === roadColor(top)).map((e) => e.width)) / 2;
   if (radius < 1.2) return;
-  const y = (x: number, z: number) => world.terrain.heightAt(x, z) + lift[top.kind] - 0.004;
   const color = mix(roadColor(top), 0xffffff, 0.03);
-  const ring: Vec3[] = [];
+  const ring = [];
   for (let k = 0; k < 8; k++) {
     const a = (-2 * Math.PI * k) / 8;
-    const x = node.x + Math.cos(a) * radius,
-      z = node.z + Math.sin(a) * radius;
-    ring.push([x, y(x, z), z]);
+    ring.push({ x: node.x + Math.cos(a) * radius, z: node.z + Math.sin(a) * radius, t: 0 });
   }
-  const center: Vec3 = [node.x, y(node.x, node.z), node.z];
-  for (let k = 0; k < 8; k++) mesh.polygon([center, ring[k], ring[(k + 1) % 8]], color);
+  drapePolygon(mesh, world.terrain, lift[top.kind] - 0.004, ring, color, color);
 }
 
 /** A creek: a narrow blue ribbon just above the ground. */
 export function addStream(mesh: MeshData, world: MillValley, points: Point[]) {
   const pts = densify(points, 5);
-  ribbon(mesh, pts, 1.6, (x, z) => Math.max(world.terrain.heightAt(x, z), 0) + 0.07, 0x4f8ea3);
+  ribbon(mesh, pts, 1.6, (x, z) => Math.max(world.terrain.heightAt(x, z), 0) + 0.07, 0x4f8ea3, 0, { terrain: world.terrain, raise: 0.07 });
 }

@@ -4,6 +4,8 @@ import type { MillValley } from '../world/map';
 import { V3 } from '../physics/math';
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+/** A blend that was `amount` per frame at 60 fps, adjusted for a frame of `dt` seconds. */
+const perFrame = (amount: number, dt: number) => 1 - Math.pow(1 - amount, dt * 60);
 const angleLerp = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 
 export class CameraRig {
@@ -27,6 +29,24 @@ export class CameraRig {
       last = p;
     }
     return desired;
+  }
+
+  private turn = 0;
+
+  /** A slow turntable around the walker, for the character creator. */
+  showcase(dt: number, sim: Simulation) {
+    const w = sim.walker;
+    this.turn += dt * 0.45;
+    // A front three-quarter view that sways from side to side.
+    const yaw = w.yaw + 0.35 + Math.sin(this.turn) * 0.75;
+    const center = new Vec3(w.x, w.y + 0.95, w.z);
+    const range = 2.5;
+    const desired = new Vec3(center.x - Math.sin(yaw) * range, center.y + 0.35, center.z - Math.cos(yaw) * range);
+    this.camera.setPosition(this.clear(center, desired));
+    // Look a little to the right of the body so the panel doesn't cover it.
+    const right = new Vec3(Math.cos(yaw), 0, -Math.sin(yaw));
+    this.camera.lookAt(center.clone().sub(right.mulScalar(0.6)));
+    this.smoothed = null;
   }
 
   update(dt: number, sim: Simulation, intro: boolean) {
@@ -67,7 +87,7 @@ export class CameraRig {
           focus.z + Math.cos(yaw) * range * Math.cos(e),
         );
         const point = this.clear(focus, desired);
-        this.smoothed = this.smoothed ? this.smoothed.lerp(this.smoothed, point, Math.min(1, dt * 6)) : point;
+        this.smoothed = this.smoothed ? this.smoothed.lerp(this.smoothed, point, 1 - Math.exp(-dt * 6)) : point;
         cam.setPosition(this.smoothed);
         cam.lookAt(focus);
         return;
@@ -117,13 +137,13 @@ export class CameraRig {
       const range = spec.style === 'a37' ? 17 : 14.5;
       const desired = new Vec3(focus.x - aim.x * range, focus.y - aim.y * range + range * 0.2, focus.z - aim.z * range);
       const point = this.clear(focus, desired);
-      this.smoothed = this.smoothed ? this.smoothed.lerp(this.smoothed, point, Math.min(1, dt * 12)) : point;
+      this.smoothed = this.smoothed ? this.smoothed.lerp(this.smoothed, point, 1 - Math.exp(-dt * 12)) : point;
       cam.setPosition(this.smoothed);
       cam.lookAt(new Vec3(focus.x + aim.x * 40, focus.y + aim.y * 40 + 2, focus.z + aim.z * 40));
       return;
     }
     // Chase camera: swing in behind the car's heading, a little lazily.
-    this.chaseYaw = angleLerp(this.chaseYaw, b.yaw, Math.min(1, dt * 3.5));
+    this.chaseYaw = angleLerp(this.chaseYaw, b.yaw, 1 - Math.exp(-dt * 3.5));
     const yaw = this.chaseYaw + sim.lookYaw;
     const range = (spec.kind === 'car' ? spec.length : 6) + 3.4;
     const focus = new Vec3(base.x, base.y + spec.height * 0.75 + 0.3, base.z);
@@ -134,7 +154,12 @@ export class CameraRig {
       focus.z + Math.cos(yaw) * range * Math.cos(e),
     );
     const point = this.clear(focus, desired);
-    this.smoothed = this.smoothed ? new Vec3(lerp(this.smoothed.x, point.x, 0.6), lerp(this.smoothed.y, point.y, 0.35), lerp(this.smoothed.z, point.z, 0.6)) : point;
+    // The same follow at any frame rate: these were the per-frame blends at 60 fps.
+    const across = perFrame(0.6, dt),
+      vertical = perFrame(0.35, dt);
+    this.smoothed = this.smoothed
+      ? new Vec3(lerp(this.smoothed.x, point.x, across), lerp(this.smoothed.y, point.y, vertical), lerp(this.smoothed.z, point.z, across))
+      : point;
     cam.setPosition(this.smoothed);
     cam.lookAt(focus);
   }

@@ -36,6 +36,7 @@ Your character can get hurt now. Jump out of a speeding car and you tuck and rol
 
 - On foot, come within 3 m of the driver's door of an NPC car going 3 m/s or slower. The prompt shows **E · Take the Sedan**, or whatever the car is.
 - Pressing **E** puts you in the driver's seat at the car's current speed and in its own color. The driver jumps out, shouts "Hey, that's my car!", and walks off along the sidewalk. Traffic soon replaces the car somewhere else.
+- A taken car is set down on the road it was driving on, even beside a bridge overhead. **R** puts it back there the same way.
 - A taken car becomes one of your vehicles. It stays where you leave it, you can get in and out like any other, and **R** returns it to where you took it. Up to six taken cars stick around. Taking a seventh clears out the oldest one you aren't driving.
 
 ## How drivers react to you

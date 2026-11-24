@@ -25,7 +25,7 @@ import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
 import { triangulate } from '../world/triangulate';
 import { Forest, treeKinds, type TreeKind } from '../world/trees';
 import { hash } from '../world/trees';
-import { propModel, treeModel } from '../world/models';
+import { propModel, treeModel, type PropKind } from '../world/models';
 import { glowMaterial, lowPolyMaterial, meshEntity, night, starMaterial, toMesh, windowMaterial } from './meshes';
 import type { Sky } from '../gameplay/sky';
 import type { TrafficControl } from '../gameplay/traffic-control';
@@ -46,6 +46,7 @@ interface Chunk {
   streams: number[];
   lights: { x: number; z: number; yaw: number }[];
   signs: { x: number; z: number; yaw: number }[];
+  props: { kind: PropKind; x: number; z: number; yaw: number }[];
   detail: Entity | null;
   trees: Entity | null;
   buffers: VertexBuffer[];
@@ -147,6 +148,7 @@ export class WorldRenderer {
           streams: [],
           lights: [],
           signs: [],
+          props: [],
           detail: null,
           trees: null,
           buffers: [],
@@ -237,6 +239,16 @@ export class WorldRenderer {
     return work;
   }
 
+  /** Adds a prop that's built with the chunk it stands in (before the chunk is built). */
+  addProp(kind: PropKind, x: number, z: number, yaw: number) {
+    const t = this.world.terrain;
+    const { across, down } = chunkCount(t);
+    const size = CHUNK_CELLS * t.cell;
+    const ci = Math.min(across - 1, Math.max(0, Math.floor((x - t.minX) / size)));
+    const cj = Math.min(down - 1, Math.max(0, Math.floor((z - t.minZ) / size)));
+    this.chunks[cj * across + ci].props.push({ kind, x, z, yaw });
+  }
+
   /** Tints the sky dome and fades the stars for the time of day. */
   setSky(sky: Sky) {
     const m = this.skyMaterial;
@@ -296,6 +308,7 @@ export class WorldRenderer {
     const solid = new MeshData();
     const lit = new MeshData();
     for (const i of c.buildings) addBuilding(solid, w.buildings[i], i, lit);
+    for (const p of c.props) solid.append(placed(propModel(p.kind), p.x, w.ground(p.x, p.z, 1e4).y, p.z, p.yaw));
     if (c.signs.length) {
       const sign = propModel('stopSign');
       for (const g of c.signs) solid.append(placed(sign, g.x, w.terrain.heightAt(g.x, g.z), g.z, g.yaw));

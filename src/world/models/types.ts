@@ -55,5 +55,9 @@ export interface PersonLook {
   height: number;
   /** 0 = slim, 1 = broad. */
   build: number;
-  hairStyle: 'short' | 'long' | 'bald' | 'cap';
+  hairStyle: 'short' | 'long' | 'buzz' | 'curly' | 'ponytail' | 'mohawk' | 'bald' | 'cap';
+  beard?: 'none' | 'stubble' | 'mustache' | 'full';
+  glasses?: 'none' | 'round' | 'square' | 'sunglasses';
+  /** Cap color; a darker shirt color when unset. */
+  cap?: number;
 }

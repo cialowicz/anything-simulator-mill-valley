@@ -10,6 +10,7 @@ import { Vehicle, type KinematicBox } from '../physics/vehicle';
 import type { PhysicsWorld } from '../physics/world';
 import type { Layout, ParkingSpot } from './fleet';
 import { specs, type CarStyle, type ModelId, type VehicleSpec } from './vehicles';
+import type { Spot } from './shops';
 import { conditionLoss, damageRules, enginePower, stage, type Dent } from './damage';
 
 export const radians = degrees;
@@ -89,6 +90,8 @@ export interface TakenCar {
   style: CarStyle;
   paint: number;
   x: number;
+  /** Road height where it was, so it isn't set down on a bridge overhead. */
+  y?: number;
   z: number;
   yaw: number;
   speed: number;
@@ -128,6 +131,9 @@ export class Simulation {
   result: number | null = null;
   time = 0;
   npcs?: Npcs;
+  /** Shops you can walk up to, and what happens when you press E at one. */
+  spots: Spot[] = [];
+  onVisit?: (spot: Spot) => void;
   /** Animals and anything else that lives around the player. */
   wildlife?: { step(dt: number, sim: Simulation): void };
   /** Mouse sensitivity multiplier from the settings. */
@@ -263,6 +269,35 @@ export class Simulation {
     return nearest;
   }
 
+  /** A shop within 3 m on foot, unless a vehicle is closer. */
+  nearbySpot(): Spot | undefined {
+    if (this.mode !== 'foot' || this.helpless) return;
+    const w = this.walker;
+    let best: Spot | undefined,
+      distance = 3;
+    for (const s of this.spots) {
+      const d = Math.hypot(s.x - w.x, s.z - w.z);
+      if (d <= distance) {
+        best = s;
+        distance = d;
+      }
+    }
+    if (!best) return;
+    const vehicle = this.nearby();
+    if (vehicle && this.distanceTo(vehicle) < distance) return;
+    return best;
+  }
+
+  /** How far the walker is from a `nearby()` target's door. */
+  private distanceTo(target: string) {
+    const w = this.walker;
+    if (target.startsWith('npc:')) return this.npcs?.carAt?.(w.x, w.z, 3)?.distance ?? Infinity;
+    return Math.min(...[-1, 1].map((side) => {
+      const door = this.entryPoint(target, side);
+      return Math.hypot(w.x - door.x, w.z - door.z);
+    }));
+  }
+
   /** Display name for a `nearby()` target. */
   targetName(target: string) {
     if (target.startsWith('npc:')) return this.npcNames.get(Number(target.slice(4))) ?? 'car';
@@ -316,6 +351,8 @@ export class Simulation {
     if (this.paused) return;
     if (this.mode === 'foot') {
       if (this.helpless) return;
+      const spot = this.nearbySpot();
+      if (spot) return this.onVisit?.(spot);
       const target = this.nearby();
       if (!target) return;
       if (target.startsWith('npc:')) return this.takeCar(Number(target.slice(4)));
@@ -372,7 +409,7 @@ export class Simulation {
     if (!pose) return;
     const spec = specs[pose.style];
     const physics = new Car(spec);
-    physics.place(this.world, pose.x, pose.z, pose.yaw);
+    physics.place(this.world, pose.x, pose.z, pose.yaw, pose.y === undefined ? 1e4 : pose.y + 1.5);
     physics.body.wake();
     physics.body.velocity = physics.body.forward.scale(pose.speed);
     physics.driven = true;
@@ -380,7 +417,7 @@ export class Simulation {
       id: 'taken-' + ++this.takenCount,
       model: pose.style,
       spec,
-      spot: { id: '', model: pose.style, x: pose.x, z: pose.z, yaw: pose.yaw },
+      spot: { id: '', model: pose.style, x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw },
       physics,
       complete: false,
       paint: pose.paint,
@@ -432,7 +469,7 @@ export class Simulation {
     if (this.spotOccupied(e)) return this.message('Parking spot occupied');
     const p = e.physics;
     p.resetState();
-    p.place(this.world, e.spot.x, e.spot.z, e.spot.yaw);
+    p.place(this.world, e.spot.x, e.spot.z, e.spot.yaw, e.spot.y === undefined ? 1e4 : e.spot.y + 1.5);
     p.body.wake();
     e.complete = false;
     e.crashHurt = false;

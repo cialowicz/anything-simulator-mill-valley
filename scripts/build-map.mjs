@@ -688,7 +688,54 @@ const apronMid = {
 // Aircraft park side by side on the apron, noses toward the runway.
 const toRunway = yawOf(-Math.cos(runway.heading) * 0 + Math.sin(runway.heading + Math.PI / 2) * -1, Math.cos(runway.heading + Math.PI / 2));
 const along = { x: Math.sin(runway.heading), z: -Math.cos(runway.heading) };
+// Points of interest from OpenStreetMap: schools, shops and landmarks, by kind.
+let pois = [];
+try {
+  const raw = JSON.parse(await readFile(new URL('pois.json', rawDir)));
+  pois = raw.elements
+    .map((e) => {
+      const t = e.tags ?? {};
+      const at = e.type === 'node' ? e : e.center;
+      if (!at) return null;
+      const p = project(at.lat, at.lon);
+      return { k: t.amenity ?? t.shop ?? t.leisure ?? t.tourism, n: t.name ?? '', x: p.x, z: p.z };
+    })
+    .filter((p) => p && p.k && inside(p));
+} catch {
+  console.warn('No points of interest cached; run npm run map:fetch');
+}
+/** A sidewalk spot on the nearest street to a point, facing it. */
+function curbsideOf(target) {
+  let best = null;
+  for (const e of edges) {
+    if (e.kind < 1 || e.kind > 5 || e.bridge) continue;
+    for (let i = 1; i < e.points.length; i++) {
+      const a = e.points[i - 1],
+        b = e.points[i];
+      const dx = b.x - a.x,
+        dz = b.z - a.z;
+      const t = Math.max(0, Math.min(1, ((target.x - a.x) * dx + (target.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      const x = a.x + dx * t,
+        z = a.z + dz * t;
+      const d = Math.hypot(target.x - x, target.z - z);
+      if (!best || d < best.d) best = { d, x, z, e };
+    }
+  }
+  // Step from the road edge toward the target onto the sidewalk.
+  const ux = (target.x - best.x) / (best.d || 1),
+    uz = (target.z - best.z) / (best.d || 1);
+  for (let off = best.e.width / 2 + 2; off > 0; off -= 0.5) {
+    const x = best.x + ux * off,
+      z = best.z + uz * off;
+    if (!nearBuilding(x, z, 0.6)) return { x, z, yaw: yawOf(ux, uz), street: best.e.name };
+  }
+  return { x: best.x, z: best.z, yaw: yawOf(ux, uz), street: best.e.name };
+}
+const school = pois.find((p) => p.k === 'school' && /Tamalpais Valley Elementary/.test(p.n));
+if (!school) throw new Error('Tamalpais Valley Elementary School is missing from the points of interest');
+
 const places = {
+  school: curbsideOf(school),
   start: { x: startSpot.side.x, z: startSpot.side.z, yaw: startSpot.yaw, street: startSpot.street },
   maluch: { x: startSpot.x, z: startSpot.z, yaw: startSpot.yaw },
   parking: curbs.slice(0, 9).map(({ x, z, yaw, street }) => ({ x, z, yaw, street })),
@@ -725,6 +772,7 @@ const json = {
   race: flat(race),
   places,
   controls: { signals: [...controls.signals], stops: [...controls.stops.values()].flat() },
+  pois: pois.map((p) => ({ k: p.k, n: p.n, x: q(p.x), z: q(p.z) })),
   airfield: {
     centerline: flat(runway.centerline),
     width: q(runway.width),

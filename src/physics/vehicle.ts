@@ -211,15 +211,16 @@ export abstract class Vehicle {
   }
 
   /** Rests the vehicle on the ground at (x, z) facing `yaw`, settled and asleep. */
-  place(world: PhysicsWorld, x: number, z: number, yaw: number) {
+  /** Sets the vehicle down at rest, on the highest ground below `fromY` (the top of the world by default). */
+  place(world: PhysicsWorld, x: number, z: number, yaw: number, fromY = 1e4) {
     const b = this.body;
     // Fit the body to the ground under its wheels.
     let orientation = Quat.fromYawPitchRoll(yaw);
-    let y = world.ground(x, z, 1e4).y;
+    let y = world.ground(x, z, fromY).y;
     for (let pass = 0; pass < 3; pass++) {
       const heights = this.wheels.map((w) => {
         const p = orientation.rotate(new V3(w.rest.x, 0, w.rest.z));
-        return { p, y: world.ground(x + p.x, z + p.z, 1e4).y };
+        return { p, y: world.ground(x + p.x, z + p.z, fromY).y };
       });
       // Least-squares plane through the wheel contact heights.
       let sx = 0,

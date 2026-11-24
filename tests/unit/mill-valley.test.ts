@@ -5,6 +5,9 @@ import { Forest } from '../../src/world/trees';
 import { Car } from '../../src/physics/car';
 import { specs } from '../../src/gameplay/vehicles';
 import { TrafficControl } from '../../src/gameplay/traffic-control';
+import { shopSpots } from '../../src/gameplay/shops';
+import { millValleyLayout } from '../../src/gameplay/fleet';
+import { bikeStyles } from '../../src/gameplay/vehicles';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readFileSync('public/data/mill-valley.bin');
@@ -40,6 +43,53 @@ describe('the real Mill Valley map', () => {
     // Downtown has signals or stops near Lytton Square.
     const control = new TrafficControl(world, world.controls);
     expect(control.approaches.some((a) => Math.hypot(world.nodes[a.node].x, world.nodes[a.node].z) < 300)).toBe(true);
+  });
+
+  it('has a spawn spot on the sidewalk outside Tam Valley Elementary', () => {
+    const school = world.pois.find((p) => p.kind === 'school' && p.name === 'Tamalpais Valley Elementary School')!;
+    expect(school).toBeTruthy();
+    const spot = world.places.school;
+    expect(Math.hypot(spot.x - school.x, spot.z - school.z)).toBeLessThan(150);
+    const y = world.ground(spot.x, spot.z, 1e4).y;
+    expect(y).toBeGreaterThan(world.waterLevel);
+    expect(world.solid(spot.x, spot.z, 0.35, y + 0.2, y + 1.7)).toBeNull();
+    // Barbers and repair shops are among the points of interest.
+    expect(world.pois.filter((p) => p.kind === 'hairdresser' || p.kind === 'barber').length).toBeGreaterThan(5);
+    expect(world.pois.filter((p) => p.kind === 'car_repair').length).toBeGreaterThan(2);
+  });
+
+  it('puts a barber pole or clothes rack on the sidewalk in front of each shop', () => {
+    const spots = shopSpots(world);
+    const barbers = spots.filter((s) => s.kind === 'barber'),
+      clothes = spots.filter((s) => s.kind === 'clothes');
+    expect(barbers.length).toBeGreaterThanOrEqual(10);
+    expect(clothes.length).toBeGreaterThanOrEqual(25);
+    for (const s of spots) {
+      const y = world.ground(s.x, s.z, 1e4).y;
+      expect(world.solid(s.x, s.z, 0.35, y + 0.2, y + 1.7)).toBeNull();
+      const shop = s.shop!;
+      expect(Math.hypot(shop.x - s.x, shop.z - s.z)).toBeLessThan(40);
+    }
+  });
+
+  it('parks seven bikes on clear ground downtown, at the trailhead and at the motorcycle shop', () => {
+    const layout = millValleyLayout(world);
+    const bikes = layout.vehicles.filter((v) => (bikeStyles as readonly string[]).includes(v.model));
+    expect(bikes.map((b) => b.model).sort()).toEqual([...bikeStyles].sort());
+    const near = (id: string, place: { x: number; z: number }, within: number) => {
+      const b = bikes.find((v) => v.id === id)!;
+      expect(Math.hypot(b.x - place.x, b.z - place.z)).toBeLessThan(within);
+    };
+    for (const id of ['bmx', 'roadBike', 'scooter']) near(id, world.places.start, 25);
+    for (const id of ['mountainBike', 'dirtBike']) near(id, world.places.trailhead, 25);
+    const shop = world.pois.find((p) => p.kind === 'motorcycle')!;
+    for (const id of ['sportBike', 'cruiser']) near(id, shop, 40);
+    for (const b of bikes) {
+      const y = world.ground(b.x, b.z, 1e4).y;
+      expect(y).toBeGreaterThan(world.waterLevel);
+      expect(world.solid(b.x, b.z, 0.9, y + 0.2, y + 1.6)).toBeNull();
+      for (const o of layout.vehicles) if (o !== b) expect(Math.hypot(o.x - b.x, o.z - b.z)).toBeGreaterThan(1.8);
+    }
   });
 
   it('puts wheels and feet on top of the drawn road surface, not sunk into it', () => {

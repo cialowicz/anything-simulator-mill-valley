@@ -36,8 +36,24 @@ test('bail out of the Maluch at speed, recover, then take a car from traffic', a
       };
     }).simulator;
     const w = game.walker;
+    // A street that's gentle both along and across, so the taken car sits on all four wheels.
+    const level = (c: { x: number; z: number; yaw: number }) => {
+      const h = (x: number, z: number) => world.terrain.heightAt(x, z);
+      const rx = Math.cos(c.yaw),
+        rz = -Math.sin(c.yaw),
+        fx = -Math.sin(c.yaw),
+        fz = -Math.cos(c.yaw);
+      const across = Math.abs(h(c.x + rx * 1.5, c.z + rz * 1.5) - h(c.x - rx * 1.5, c.z - rz * 1.5)) / 3;
+      const along = Math.abs(h(c.x + fx * 2.5, c.z + fz * 2.5) - h(c.x - fx * 2.5, c.z - fz * 2.5)) / 5;
+      return across < 0.06 && along < 0.08;
+    };
+    // Where it will stop: about 6 m short of the player, who stands 35 m ahead.
+    const stopsLevel = (c: (typeof traffic.cars)[number]) => {
+      const q = traffic.pointAt(c.edge, c.forward, c.s + 29, c.lane);
+      return level({ x: q.x, z: q.z, yaw: Math.atan2(-q.dx, -q.dz) });
+    };
     const pick = traffic.cars
-      .filter((c) => c.temper === 'cautious' && c.speed > 3 && !c.turning && c.edge.length - c.s > 45)
+      .filter((c) => c.temper === 'cautious' && c.speed > 3 && !c.turning && c.edge.length - c.s > 45 && stopsLevel(c))
       .sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
     const p = traffic.pointAt(pick.edge, pick.forward, pick.s + 35, pick.lane);
     Object.assign(w, { x: p.x, z: p.z, y: world.ground(p.x, p.z, 1e4).y, yaw: pick.yaw + Math.PI });

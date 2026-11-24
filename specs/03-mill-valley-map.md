@@ -18,7 +18,7 @@ The game world is the real Mill Valley, California. It spans 7.9 km east to west
 - **Coordinates.** Meters, +x east, +y up, +z south. The origin is Lytton Square (37.90649° N, 122.54801° W). Map north is -z.
 - **Terrain.** A 790 × 701 height grid at 10 m spacing covers x −3240…4650 and z −3170…3830, with heights from −2.8 m to 782 m. Each cell is drawn and simulated as two triangles split from its north-west corner to its south-east corner. Physics and graphics therefore agree on the ground height everywhere.
 - **Graded roads.** Every drivable road and fire road is cut into the hillside. Its profile is smoothed along the road and leveled across its width, with a 7 m blend back to the natural slope. Footways and trails follow the natural ground.
-- **Road surfaces.** Roads are drawn a little above the terrain so they never flicker into it: 0.1 m for trails up to 0.16 m for motorways, and 0.2 m for the runway. The airfield apron is drawn 0.13 m above the pad. The physics ground includes these heights, so wheels, feet and NPCs rest on the drawn surface rather than sinking into it. Past a road's edge the ground eases back down to the terrain over 0.6 m.
+- **Road surfaces.** Roads are drawn a little above the terrain so they never flicker into it: 0.1 m for trails up to 0.16 m for motorways, and 0.2 m for the runway. The airfield apron is drawn 0.13 m above the pad. The physics ground includes these heights, so wheels, feet and NPCs rest on the drawn surface rather than sinking into it. Past a road's edge the ground eases back down to the terrain over 0.6 m. Roads, their paint, junction patches and creeks are cut along every terrain triangle they cross, so each piece lies flat in one triangle at a fixed height above it. The hillside can never poke through a road, however steep the slope.
 - **Bridges.** OSM bridges become decks that run straight between their abutments. A vehicle on a deck rides on it. A vehicle passing underneath drives on the ground below. This includes the US 101 bridge over Richardson Bay.
 - **Water.** Richardson Bay and tidal channels are water wherever the ground is below sea level (y = 0). Ponds and the 256 mapped swimming pools are drawn as water.
 - **Land cover.** OSM areas are rasterized onto the height grid: woods, scrub, grass, parks, wetland, sand, developed land, water, and rock. Each grid point also records whether a road or building occupies it. Trees and pedestrians use these flags.
@@ -30,6 +30,7 @@ The game world is the real Mill Valley, California. It spans 7.9 km east to west
 | --- | --- |
 | Lytton Square, downtown | The starting sidewalk and the green Maluch, with the passenger cars parked along nearby curbs |
 | Old Railroad Grade Fire Road | The time-trial course is the first 2.6 km of the historic railroad grade up Mt. Tamalpais, starting at its lowest point. The trail pickup waits at the bottom. |
+| Tamalpais Valley Elementary School | A fast-travel spot on the sidewalk outside the school, at the south edge of the map. |
 | Richardson Bay Airfield | A fictional 900 × 30 m runway (12/30) on a level island of fill in Richardson Bay, south-west of Strawberry Point, at 2.5 m elevation. It has a parallel taxiway, an apron, a hangar, a control tower, and a windsock. A causeway road joins the Strawberry shore. Mill Valley has no airport. `npm run map:build` fails if the island overlaps any real road or building. |
 
 ## Acceptance checks
@@ -40,7 +41,9 @@ The game world is the real Mill Valley, California. It spans 7.9 km east to west
 | Ground agrees with the picture | Unit tests confirm that the terrain height function interpolates the two triangles of a cell exactly and clamps at the map edge. |
 | Real streets | From Lytton Square, Throckmorton Avenue and Miller Avenue are recognizable on the minimap and drivable. Roads are graded so a parked car on a downtown street sits level across the road. |
 | Level airfield | A unit test samples the whole pad, from the parked aircraft across the runway, and finds it level at 2.5 m. |
+| Roads on steep hills | On the 25 steepest streets, every road triangle's center and edge midpoints are at least the road's height above the terrain. Junction patches face up. |
 | Wheels on the road | A Maluch settled on its downtown parking spot has every tire's lowest point within 3 cm of the drawn road surface. Parked airplanes stand on the apron surface. |
 | Bridge decks | Unit tests show a vehicle above a deck stands on the deck and one below it stands on the ground. |
 | Solid buildings | Unit tests show circles push out of building footprints, including concave ones, and pass over buildings lower than the query height. |
+| Points of interest | `npm run map:fetch` also downloads schools, barbers and hairdressers, clothes and repair shops, bike shops, parks and landmarks. The map keeps each one's kind, name and position. The Tam Valley Elementary spawn spot is within 150 m of the school, on dry ground and clear of buildings. |
 | Credits | The in-game credits and `public/ASSET_CREDITS.md` attribute OpenStreetMap contributors (ODbL) and the elevation sources. |

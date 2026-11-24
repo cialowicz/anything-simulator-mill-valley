@@ -23,6 +23,8 @@ export class Car extends Vehicle {
   flooded = false;
   private readonly drag: number;
   private readonly brakeForce: number;
+  /** Most drive force before a bike would pop a wheelie: weight × (rear axle to CG) / CG height. */
+  private readonly wheelieLimit: number;
 
   constructor(readonly spec: CarSpec) {
     const inertiaBox = RigidBody.box(spec.mass, spec.width, spec.height * 0.6, spec.length);
@@ -41,7 +43,7 @@ export class Car extends Vehicle {
               travel: spec.travel,
               load: (spec.mass * gravity * share) / 2,
               springHz: spec.springHz,
-              dampingRatio: 0.35,
+              dampingRatio: spec.damping,
               front,
             },
             spec.cgHeight,
@@ -65,7 +67,10 @@ export class Car extends Vehicle {
     this.bottom = spec.clearance;
     this.top = spec.height;
     this.drag = spec.power / spec.topSpeed ** 3;
-    this.brakeForce = spec.mass * gravity * 1.3;
+    // Bikes brake only as hard as they can without lifting the rear wheel.
+    const stoppie = (0.75 * spec.mass * gravity * (spec.wheelbase / 2 + spec.cgBehind)) / spec.cgHeight;
+    this.brakeForce = spec.bike ? Math.min(spec.mass * gravity * 1.3, stoppie) : spec.mass * gravity * 1.3;
+    this.wheelieLimit = (0.8 * spec.mass * gravity * (spec.wheelbase / 2 - spec.cgBehind)) / spec.cgHeight;
   }
 
   protected wheelInput(wheel: Wheel) {
@@ -77,7 +82,9 @@ export class Car extends Vehicle {
       const speed = Math.abs(this.speed);
       // Power-limited force, generous at low speed so heavy cars still climb.
       const available = (spec.power * this.power) / Math.max(speed, 4);
-      if (controls.throttle >= 0) drive = (controls.throttle * available) / drivenCount;
+      // Bikes: traction control holds the drive below what would lift the front wheel.
+      const limit = spec.bike ? this.wheelieLimit : Infinity;
+      if (controls.throttle >= 0) drive = (controls.throttle * Math.min(available, limit)) / drivenCount;
       else {
         // Reverse gear: gentle and limited to a walking-pace-plus 6 m/s.
         const force = Math.min(available, spec.mass * gravity * 0.3) * (this.speed < -6 ? 0 : 1);
@@ -85,11 +92,13 @@ export class Car extends Vehicle {
       }
     }
     const bias = wheel.front ? 0.6 : 0.4;
+    // Knobby (or slick) tires change grip off the pavement.
+    const offroad = wheel.surface !== 'pavement' && wheel.surface !== 'water' ? (spec.offroadGrip ?? 1) : 1;
     return {
       drive,
       brake: (controls.brake * this.brakeForce * bias) / 2,
       locked: controls.handbrake && !wheel.front,
-      grip: spec.grip,
+      grip: spec.grip * offroad,
     };
   }
 
@@ -109,6 +118,17 @@ export class Car extends Vehicle {
     const wet = clamp((depth - 0.2) / 0.6, 0, 1);
     if (wet > 0) body.applyForce(v.scale(-spec.mass * 1.5 * wet));
     if (depth > 0.7 && this.wheels.some((w) => w.contact)) this.flooded = true;
+    // Two-wheelers balance: a strong spring and damper hold the body upright about its
+    // length while any wheel touches the ground. The drawn bike leans instead.
+    if (spec.bike && this.wheels.some((w) => w.contact)) {
+      // Positive rotation about forward lowers the right side, so roll (right side up) is
+      // undone by a positive torque, and its rate of change is -ω·forward.
+      const roll = Math.asin(clamp(body.right.y, -1, 1));
+      const f = body.forward;
+      const rollRate = -body.angular.dot(f);
+      const inertia = spec.mass * spec.cgHeight * spec.cgHeight;
+      body.applyTorque(f.scale((roll * 80 + rollRate * 16) * inertia));
+    }
   }
 
   /** Clears motion and flood state. */
