@@ -10,7 +10,7 @@ The scaffold establishes the local development and test workflow for Anything Si
 | `npm run preview` after a build | Serve the static build locally. |
 | `npm test` | Run the Vitest unit tests. The startup checks cover successful initialization and a readable failure state. |
 | `npm run test:e2e` with Playwright Chromium and Firefox installed | Build the app, start a local preview server, and run the startup and gameplay tests against the static build. |
-| Push to `main` on GitHub or manually run **Build and test** | Install from the lockfile, run unit and browser tests, and retain `dist/` as a workflow artifact on success. |
+| Push to `main` on GitHub or manually run **Build and test** | Install from the lockfile, run the unit tests, and build `dist/` once. Eight parallel jobs then run the browser tests against that build, four shards per browser, each printing one line per test. A failing shard keeps its `test-results/` traces for 7 days. When every shard passes, `dist/` is retained as the `anything-simulator` workflow artifact. |
 
 The scaffold keeps engine startup, future controls and gameplay, world files, and static assets in separate folders. The initial build replaced the placeholder cube with the playable world. Walking, camera controls, terrain, racing, and flight are tracked in the gameplay spec.
 
