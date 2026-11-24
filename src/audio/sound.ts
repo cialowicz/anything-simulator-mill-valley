@@ -2,10 +2,12 @@
 // traffic are synthesized live, following the targets from mix.ts so the logic stays testable.
 // Gunshots, bursts, bat hits, crashes and footsteps are CC0 recordings (samples.ts), with
 // synthesized stand-ins until they load.
-import { mixFor, attenuate, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
-import { Picker, pitchFor, samples, stepsOn, type SampleName } from './samples';
+import { mixFor, attenuate, turboprops, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
+import { Picker, loops, pitchFor, samples, stepsOn, type LoopName, type SampleName } from './samples';
 import { impulse, toListener, type Vec } from './spatial';
+import { crashLayers, monsterCall, type Voice } from './events';
 import type { Surface } from '../physics/world';
+import type { MonsterKind } from '../gameplay/monsters';
 import engineWorklet from './engine-worklet.ts?worker&url';
 
 const smooth = 0.06;
@@ -105,6 +107,12 @@ export class SoundSystem {
   private jet!: { osc: OscillatorNode; roar: GainNode; gain: GainNode };
   private traffic!: { engine: EngineSound; panner: PannerNode };
   private aircraft!: { osc: OscillatorNode; gain: GainNode; panner: PannerNode };
+  /** Recorded airplane engines once they load: each loop's sources and loudness. */
+  private engineLoops: Partial<Record<LoopName, { sources: { src: AudioBufferSourceNode; detune: number }[]; gain: GainNode }>> = {};
+  /** The pattern airplanes' recorded engine, placed where the nearest one is. */
+  private aircraftLoop: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private freewheel!: { src: AudioBufferSourceNode; gain: GainNode };
+  private chain!: GainNode;
   private echoes!: { street: GainNode; canyon: GainNode };
   private echoLevels = { street: 0, canyon: 0 };
   /** Where the listener is and faces, for placing sounds. */
@@ -137,6 +145,9 @@ export class SoundSystem {
       rustle: this.last?.rustle ?? 0,
       engine: this.engineModel,
       samples: this.recordings.size,
+      loops: Object.keys(this.engineLoops).length,
+      freewheel: this.last?.freewheel.gain ?? 0,
+      planeLoop: this.last ? (Object.keys(this.last.loops) as LoopName[]).find((k) => this.last!.loops[k].gain > 0) ?? null : null,
       lastSample: this.lastSample,
       horn: this.ctx ? this.ctx.currentTime < this.hornUntil : false,
       echo: this.echoLevels,
@@ -210,6 +221,7 @@ export class SoundSystem {
     this.engineModel = 'simple';
     void this.loadEngines(ctx);
     void this.loadSamples(ctx);
+    void this.loadLoops(ctx);
 
     this.squeal = voice(noiseSource(), filter('bandpass', 1500, 9));
     this.crunch = voice(noiseSource(), filter('lowpass', 700, 0.7));
@@ -222,6 +234,18 @@ export class SoundSystem {
     noiseSource().connect(filter('lowpass', 14, 0.7)).connect(swing).connect(crackle.gain);
     this.rustle = voice(noiseSource(), filter('highpass', 1200, 0.5), filter('bandpass', 3400, 0.6), crackle);
     this.rainVoice = voice(noiseSource(), filter('highpass', 1800, 0.4));
+
+    // A bicycle's freewheel: one pawl click per 1/60 s, looped and sped up with the wheel.
+    const click = ctx.createBuffer(1, Math.round(ctx.sampleRate / 60), ctx.sampleRate);
+    const tick = click.getChannelData(0);
+    for (let i = 0; i < Math.min(tick.length, ctx.sampleRate * 0.002); i++) tick[i] = data[i] * Math.exp(-i / (ctx.sampleRate * 0.0004));
+    const clicks = ctx.createBufferSource();
+    clicks.buffer = click;
+    clicks.loop = true;
+    clicks.start();
+    this.freewheel = { src: clicks, gain: voice(clicks, filter('highpass', 1500, 0.7), filter('peaking', 3800, 2)) };
+    // The chain: a soft metallic whir over the sprockets.
+    this.chain = voice(noiseSource(), filter('bandpass', 2600, 1.6), filter('lowpass', 5000, 0.7));
 
     const prop = ctx.createOscillator();
     prop.type = 'sawtooth';
@@ -296,18 +320,59 @@ export class SoundSystem {
     );
   }
 
-  /** Plays a variant of a recording; false if it isn't loaded, so the caller can synthesize instead. */
-  private play(name: SampleName, level: number, position: Vec | null = null) {
+  /** Fetches and decodes the airplane engine loops and starts them, silent until wanted. */
+  private async loadLoops(ctx: AudioContext) {
+    await Promise.all(
+      (Object.keys(loops) as LoopName[]).map(async (name) => {
+        try {
+          const response = await fetch(`${import.meta.env.BASE_URL}audio/${loops[name].file}`);
+          if (!response.ok) throw new Error(`${loops[name].file}: ${response.status}`);
+          const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+          const gain = ctx.createGain();
+          gain.gain.value = 0;
+          gain.connect(this.master);
+          // The C-130 runs four of them, each from its own point in the loop, a touch apart, across the wings.
+          const engines = name === 'turboprop' ? turboprops : [{ detune: 1, offset: 0, pan: 0 }];
+          const sources = engines.map((e) => {
+            const src = ctx.createBufferSource();
+            src.buffer = buffer;
+            src.loop = true;
+            const pan = ctx.createStereoPanner();
+            pan.pan.value = e.pan;
+            src.connect(pan).connect(gain);
+            src.start(0, e.offset * buffer.duration);
+            return { src, detune: e.detune };
+          });
+          this.engineLoops[name] = { sources, gain };
+          if (name === 'piston') {
+            const src = ctx.createBufferSource();
+            src.buffer = buffer;
+            src.loop = true;
+            const loud = ctx.createGain();
+            loud.gain.value = 0;
+            src.connect(loud).connect(this.aircraft.panner);
+            src.start(0, buffer.duration / 2);
+            this.aircraftLoop = { src, gain: loud };
+          }
+        } catch (e) {
+          console.warn(`Recorded ${name} engine unavailable; using a synthesized one.`, e);
+        }
+      }),
+    );
+  }
+
+  /** Plays a variant of a recording, `delay` s from now; false if it isn't loaded, so the caller can synthesize instead. */
+  private play(name: SampleName, level: number, position: Vec | null = null, pitch = 1, delay = 0) {
     const ctx = this.ctx;
     const buffers = this.recordings.get(name);
     if (!ctx || !buffers) return false;
     const src = ctx.createBufferSource();
     src.buffer = buffers[this.picker.pick(name)];
-    src.playbackRate.value = pitchFor();
+    src.playbackRate.value = pitch * pitchFor();
     const gain = ctx.createGain();
     gain.gain.value = level;
     src.connect(gain).connect(this.at(position));
-    src.start();
+    src.start(ctx.currentTime + delay);
     this.lastSample = name;
     return true;
   }
@@ -342,15 +407,36 @@ export class SoundSystem {
     set(this.crunch.gain, m.crunch);
     set(this.wind.gain, m.wind);
     set(this.rustle.gain, m.rustle);
+    // Recorded airplane engines, once loaded, stand in for the synthesized prop and jet.
+    let propGain = m.prop.gain,
+      jetGain = m.jet.gain;
+    for (const name of Object.keys(m.loops) as LoopName[]) {
+      const loop = this.engineLoops[name],
+        target = m.loops[name];
+      if (!loop) continue;
+      if (target.gain > 0) {
+        propGain = 0;
+        if (name === 'jet') jetGain = 0;
+      }
+      set(loop.gain.gain, target.gain);
+      for (const { src, detune } of loop.sources) set(src.playbackRate, target.rate * detune);
+    }
     set(this.prop.osc.frequency, m.prop.freq);
-    set(this.prop.gain.gain, m.prop.gain);
+    set(this.prop.gain.gain, propGain);
     set(this.jet.osc.frequency, m.jet.freq);
-    set(this.jet.gain.gain, m.jet.gain * 0.5);
-    set(this.jet.roar.gain, m.jet.gain * 1.4);
+    set(this.jet.gain.gain, jetGain * 0.5);
+    set(this.jet.roar.gain, jetGain * 1.4);
+    set(this.freewheel.src.playbackRate, Math.max(0.05, m.freewheel.rate / 60));
+    set(this.freewheel.gain.gain, m.freewheel.gain);
+    set(this.chain.gain, m.chain);
     this.traffic.engine.set(m.traffic, t);
     placePanner(this.traffic.panner, toListener(this.eye, this.forward, m.traffic.at), t);
     set(this.aircraft.osc.frequency, m.aircraft.freq);
-    set(this.aircraft.gain.gain, m.aircraft.gain);
+    if (this.aircraftLoop) {
+      set(this.aircraft.gain.gain, 0);
+      set(this.aircraftLoop.gain.gain, m.aircraft.gain * 1.5);
+      set(this.aircraftLoop.src.playbackRate, m.aircraft.rate);
+    } else set(this.aircraft.gain.gain, m.aircraft.gain);
     placePanner(this.aircraft.panner, toListener(this.eye, this.forward, m.aircraft.at), t);
   }
 
@@ -387,11 +473,37 @@ export class SoundSystem {
     return gain;
   }
 
-  /** The player's horn. */
-  honk() {
+  /** The player's horn, or a bicycle's bell. */
+  honk(bell = false) {
     if (!this.ctx) return;
-    this.beep(0.5, 1, null);
+    if (bell) {
+      if (!this.play('bell', 0.35)) this.ring();
+    }
+    else this.beep(0.5, 1, null);
     this.hornUntil = this.ctx.currentTime + 0.5;
+  }
+
+  /** A bicycle bell: two quick dings of a struck metal dome, its partials out of tune with each other. */
+  private ring() {
+    const ctx = this.ctx!;
+    const t0 = ctx.currentTime;
+    for (const at of [0, 0.16])
+      for (const [ratio, level, decay] of [
+        [1, 0.1, 0.9],
+        [2.32, 0.05, 0.5],
+        [4.25, 0.025, 0.25],
+      ]) {
+        const t = t0 + at;
+        const o = ctx.createOscillator();
+        o.frequency.value = 2900 * ratio;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(level, t + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+        o.connect(g).connect(this.master);
+        o.start(t);
+        o.stop(t + decay + 0.02);
+      }
   }
 
   /** An NPC driver's horn at a point in town. */
@@ -402,11 +514,22 @@ export class SoundSystem {
     this.beep(duration, level, at, 0.92 + ((at.x * 7) % 1) * 0.1);
   }
 
-  /** A crash, louder for harder hits. */
+  /** A crash: crunching metal over a low thud, with glass and debris as hits get harder. */
   thump(impact: number) {
     if (!this.ctx) return;
-    const level = Math.min(1, impact / 15) * 0.9;
-    if (!this.play('crash', level)) this.burst(level, 180, 0.35);
+    const { hits, thud } = crashLayers(impact);
+    for (const h of hits) if (!this.play(h.sample, h.level, null, 1, h.delay) && h.delay === 0) this.burst(h.level, 180, 0.35);
+    // The body's weight: a low drop of pitch and a dull crumple of noise.
+    this.tone(70, thud, 0.35);
+    this.burst(thud * 0.5, 260, 0.3 + 0.3 * thud);
+  }
+
+  /** A voice where it happens: a townsperson, a dog, a wild animal or a monster. */
+  voice(v: Voice, at: Vec) {
+    if (!this.ctx) return false;
+    const level = attenuate(this.distanceTo(at), v.range);
+    if (level <= 0) return false;
+    return this.play(v.sample, v.level * level, at, v.pitch);
   }
 
   /** A gunshot: a sharp crack of noise with a low thump, by weapon. */
@@ -457,9 +580,10 @@ export class SoundSystem {
   }
 
   /** A monster's sound at a point in town: a zombie groan, a brute's roar or a slime's squelch. */
-  monster(kind: string, at: Vec) {
+  monster(kind: MonsterKind, at: Vec) {
     const ctx = this.ctx;
     if (!ctx) return;
+    if (kind !== 'nest' && this.voice(monsterCall(kind), at)) return;
     const level = attenuate(this.distanceTo(at));
     if (level <= 0) return;
     const t = ctx.currentTime;
@@ -509,7 +633,7 @@ export class SoundSystem {
     if (!this.ctx) return;
     const level = Math.min(1, 0.35 + speed / 30) * attenuate(this.distanceTo(at));
     if (level <= 0) return;
-    if (!this.play('crash', level * 0.8, at)) this.burst(level * 0.8, 400, 0.25);
+    if (!this.play('clank', level * 0.8, at)) this.burst(level * 0.8, 400, 0.25);
     this.tone(1250, level * 0.25, 0.6);
   }
 

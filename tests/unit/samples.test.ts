@@ -1,10 +1,22 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { Picker, pitchFor, sampleCredits, samples, stepsOn } from '../../src/audio/samples';
+import { Picker, loops, pitchFor, sampleCredits, samples, stepsOn } from '../../src/audio/samples';
 
 const dir = join(__dirname, '../../public/audio');
 const files = Object.values(samples).flatMap((s) => s.files.map((f) => ({ file: f, rate: s.rate })));
+const loopFiles = Object.values(loops).map((l) => ({ file: l.file, rate: l.rate }));
+
+/** The samples of a mono 16-bit WAV, -1…1. */
+function wavSamples(buffer: Buffer) {
+  for (let at = 12; at + 8 <= buffer.length; ) {
+    const id = buffer.toString('ascii', at, at + 4);
+    const size = buffer.readUInt32LE(at + 4);
+    if (id === 'data') return Array.from({ length: size / 2 }, (_, i) => buffer.readInt16LE(at + 8 + i * 2) / 32768);
+    at += 8 + size + (size % 2);
+  }
+  return [];
+}
 
 /** The format of a WAV file from its header chunks. */
 function wavInfo(buffer: Buffer) {
@@ -32,12 +44,28 @@ describe('recorded sounds', () => {
       expect(info.seconds, file).toBeLessThan(2);
     }
     const shipped = readdirSync(dir).filter((f) => f.endsWith('.wav'));
-    expect(shipped.sort()).toEqual(files.map((f) => f.file).sort());
+    expect(shipped.sort()).toEqual([...files, ...loopFiles].map((f) => f.file).sort());
   });
 
-  it('stays under 1.5 MB altogether', () => {
-    const total = files.reduce((sum, { file }) => sum + statSync(join(dir, file)).size, 0);
-    expect(total).toBeLessThan(1.5 * 1024 * 1024);
+  it('ships each engine loop as a mono 16-bit WAV of 1.5–6 s that wraps around without a click', () => {
+    for (const { file, rate } of loopFiles) {
+      const buffer = readFileSync(join(dir, file));
+      const info = wavInfo(buffer);
+      expect(info, file).toMatchObject({ tag: 1, channels: 1, bits: 16, rate });
+      expect(info.seconds, file).toBeGreaterThan(1.5);
+      expect(info.seconds, file).toBeLessThan(6);
+      const x = wavSamples(buffer);
+      const peak = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+      // The jump from the last sample back to the first is no bigger than an ordinary step.
+      const steps = x.slice(1).map((v, i) => Math.abs(v - x[i])).sort((a, b) => a - b);
+      expect(Math.abs(x[0] - x[x.length - 1]), file).toBeLessThanOrEqual(steps[Math.floor(steps.length * 0.99)] + 1e-4);
+      expect(peak, file).toBeGreaterThan(0.5);
+    }
+  });
+
+  it('stays under 4 MB altogether', () => {
+    const total = [...files, ...loopFiles].reduce((sum, { file }) => sum + statSync(join(dir, file)).size, 0);
+    expect(total).toBeLessThan(4 * 1024 * 1024);
   });
 
   it('credits every source pack', () => {

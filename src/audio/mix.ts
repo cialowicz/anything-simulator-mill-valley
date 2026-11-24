@@ -29,6 +29,10 @@ export interface EngineProfile {
   intake: number;
   /** Overall loudness. */
   level: number;
+  /** Valve-train and chain clatter ticking along with the firings, 0–1. */
+  clatter: number;
+  /** How quickly the revs follow, s: light motorcycle engines spin up faster than cars'. */
+  response: number;
 }
 
 const fourFiring = [0, 180, 360, 540];
@@ -43,6 +47,8 @@ const engine = (p: Partial<EngineProfile> & Pick<EngineProfile, 'name' | 'firing
   crackle: 0,
   intake: 0.4,
   level: 1,
+  clatter: 0.05,
+  response: 0.035,
   ...p,
 });
 
@@ -63,10 +69,14 @@ export const engines = {
     intake: 0.6,
     level: 1.1,
   }),
-  scooter: engine({ name: 'scooter', firing: [0], idle: 1600, redline: 8000, cvt: true, pipe: [0.6, 0.6], muffler: 2600, rough: 0.2, intake: 0.3, level: 0.7 }),
-  single: engine({ name: 'single', firing: [0], idle: 1400, redline: 10000, pipe: [1, 1], muffler: 2400, rough: 0.25, intake: 0.5, level: 0.9 }),
-  bikeFour: engine({ name: 'bikeFour', firing: fourFiring, idle: 1200, redline: 12000, pipe: [1.2, 1.2], muffler: 3000, rough: 0.06, crackle: 0.05, intake: 0.6, level: 0.9 }),
-  vTwin: engine({ name: 'vTwin', firing: [0, 405], idle: 800, redline: 5500, pipe: [1.4, 1.4], muffler: 1000, rough: 0.3, level: 1.1 }),
+  // Motorcycles: short, open pipes, the engine right under you, and light flywheels that rev quickly.
+  scooter: engine({ name: 'scooter', firing: [0], idle: 1600, redline: 8000, cvt: true, pipe: [0.55, 0.55], muffler: 3200, rough: 0.22, intake: 0.4, level: 0.8, clatter: 0.3, response: 0.025 }),
+  // The dirt bike's "braap": a rough, loud single that crackles off the gas.
+  single: engine({ name: 'single', firing: [0], idle: 1400, redline: 10000, pipe: [0.85, 0.85], muffler: 3400, rough: 0.35, crackle: 0.08, intake: 0.7, level: 1.15, clatter: 0.45, response: 0.015 }),
+  // The sport bike shrieks: an airbox howl and an exhaust that opens up high in the revs.
+  bikeFour: engine({ name: 'bikeFour', firing: fourFiring, idle: 1200, redline: 12000, pipe: [0.95, 0.95], muffler: 4600, rough: 0.07, crackle: 0.07, intake: 0.9, level: 1.1, clatter: 0.25, response: 0.018 }),
+  // The cruiser's deep, loping V-twin through long straight pipes.
+  vTwin: engine({ name: 'vTwin', firing: [0, 405], bank: [0, 1], idle: 800, redline: 5500, pipe: [1.5, 1.62], muffler: 900, rough: 0.4, crackle: 0.04, intake: 0.5, level: 1.3, clatter: 0.35, response: 0.03 }),
 } satisfies Record<string, EngineProfile>;
 
 /** The engine in a car, bike or NPC car of this style. */
@@ -164,6 +174,8 @@ export interface SoundState {
   skid: number;
   surface: Surface;
   plane: 'cessna' | 'a37' | 'cargo';
+  /** On two wheels: a bicycle freewheels and whirs its chain, and riders feel more wind. */
+  bike?: 'bicycle' | 'motorcycle';
   /** Falling or tumbling speed on foot, m/s. */
   fall: number;
   /** 0–1: how deep into a bush you are (leaves brushing past). */
@@ -201,6 +213,12 @@ export interface EngineVoice {
   brightness: number;
 }
 
+/** A recorded loop: its playback rate (1 = as recorded) and loudness. */
+export interface LoopVoice {
+  rate: number;
+  gain: number;
+}
+
 export interface Mix {
   engine: EngineVoice;
   squeal: number;
@@ -210,8 +228,15 @@ export interface Mix {
   rustle: number;
   prop: { freq: number; gain: number };
   jet: { freq: number; gain: number };
+  /** Recorded airplane engines; the synthesized prop and jet stand in until they load. */
+  loops: { piston: LoopVoice; turboprop: LoopVoice; jet: LoopVoice };
+  /** A coasting bicycle's freewheel: ticks per second and loudness. */
+  freewheel: { rate: number; gain: number };
+  /** A pedaled bicycle's chain whirring over the sprockets. */
+  chain: number;
   traffic: EngineVoice & { at: Vec };
-  aircraft: { freq: number; gain: number; at: Vec };
+  /** `rate` plays the recorded piston engine; `freq` is the synthesized stand-in's. */
+  aircraft: { freq: number; rate: number; gain: number; at: Vec };
 }
 
 /** Distance fade: full up close, silent at `range` (120 m for sounds around town). */
@@ -221,6 +246,24 @@ export const attenuate = (distance: number, range = 120) => Math.max(0, 1 - dist
 export const aircraftRange = 600;
 /** An NPC airplane's propeller: two blades at 2400 RPM. */
 const aircraftProp = (2400 / 60) * 2;
+/** The RPM the recorded piston engine was turning. */
+export const pistonLoopRpm = 2250;
+
+/**
+ * The C-130's four turboprops, left wing to right: each plays the same recording from its own
+ * point in the loop (a share of its length) and a touch off speed, so they beat like a real one.
+ */
+export const turboprops = [
+  { detune: 0.988, offset: 0, pan: -0.8 },
+  { detune: 1.004, offset: 0.31, pan: -0.3 },
+  { detune: 0.996, offset: 0.57, pan: 0.3 },
+  { detune: 1.012, offset: 0.83, pan: 0.8 },
+] as const;
+
+/** A freewheel's pawls click this many times per turn of the wheel. */
+export const pawls = 24;
+/** A bicycle wheel's circumference, m. */
+export const wheelCircumference = 2.1;
 
 const paved = (s: Surface) => s === 'pavement';
 
@@ -234,8 +277,11 @@ export function mixFor(s: SoundState): Mix {
     rustle: 0,
     prop: { freq: 30, gain: 0 },
     jet: { freq: 2000, gain: 0 },
+    loops: { piston: { rate: 1, gain: 0 }, turboprop: { rate: 1, gain: 0 }, jet: { rate: 1, gain: 0 } },
+    freewheel: { rate: 0, gain: 0 },
+    chain: 0,
     traffic: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 260, at: { x: 0, y: 0, z: 0 } },
-    aircraft: { freq: aircraftProp, gain: 0, at: { x: 0, y: 0, z: 0 } },
+    aircraft: { freq: aircraftProp, rate: 1, gain: 0, at: { x: 0, y: 0, z: 0 } },
   };
   if (v === 0) return mix;
   const wind = Math.min(0.5, (Math.max(s.speed, s.fall) / 45) ** 2);
@@ -255,18 +301,31 @@ export function mixFor(s: SoundState): Mix {
     const slide = Math.min(1, s.skid);
     if (paved(s.surface)) mix.squeal = v * 0.35 * slide;
     else mix.crunch = v * 0.4 * Math.min(1, slide + s.speed / 30);
-    mix.wind = v * wind;
+    // Out in the open on two wheels, the wind roars more.
+    mix.wind = v * (s.bike ? Math.min(0.75, wind * 1.5) : wind);
+    if (s.bike === 'bicycle') {
+      const pace = Math.min(1, s.speed / 10);
+      if (s.throttle > 0.05) mix.chain = v * 0.06 * pace;
+      else if (s.speed > 0.5) mix.freewheel = { rate: (s.speed / wheelCircumference) * pawls, gain: v * (0.05 + 0.07 * pace) };
+    }
   } else if (s.mode === 'plane') {
     if (s.plane === 'cessna') {
       const rpm = 700 + 2000 * s.throttle;
       // Two blades pass per turn.
       mix.prop = { freq: (rpm / 60) * 2, gain: v * (0.12 + 0.22 * s.throttle) };
+      // Slowed much below half speed a recording turns to mud, so idle holds there.
+      mix.loops.piston = { rate: Math.max(0.5, rpm / pistonLoopRpm), gain: v * (0.22 + 0.3 * s.throttle) };
     } else if (s.plane === 'cargo') {
       // Four turboprops: a deep, steady drone of four-bladed propellers, and a turbine whine.
       const rpm = 1000 + 20 * s.throttle;
       mix.prop = { freq: (rpm / 60) * 4 * (0.9 + 0.2 * s.throttle), gain: v * (0.2 + 0.24 * s.throttle) };
       mix.jet = { freq: 1400 + 900 * s.throttle, gain: v * 0.03 * (0.5 + s.throttle) };
-    } else mix.jet = { freq: 2000 + 4000 * s.throttle, gain: v * (0.05 + 0.12 * s.throttle) };
+      // Constant-speed propellers barely change pitch; the turbines spool up a little.
+      mix.loops.turboprop = { rate: 0.94 + 0.1 * s.throttle, gain: v * (0.16 + 0.14 * s.throttle) };
+    } else {
+      mix.jet = { freq: 2000 + 4000 * s.throttle, gain: v * (0.05 + 0.12 * s.throttle) };
+      mix.loops.jet = { rate: 0.8 + 0.4 * s.throttle, gain: v * (0.15 + 0.3 * s.throttle) };
+    }
     mix.wind = v * wind;
   } else if (s.fall > 3) mix.wind = v * wind;
   // Pushing through a bush: silent below 0.5 m/s, loudest by 10 m/s, a third as loud on foot.
@@ -290,7 +349,7 @@ export function mixFor(s: SoundState): Mix {
   }
   if (s.aircraft) {
     const a = s.aircraft;
-    mix.aircraft = { freq: aircraftProp * a.doppler, gain: v * 0.2 * attenuate(a.distance, aircraftRange), at: a.at };
+    mix.aircraft = { freq: aircraftProp * a.doppler, rate: a.doppler, gain: v * 0.2 * attenuate(a.distance, aircraftRange), at: a.at };
   }
   return mix;
 }

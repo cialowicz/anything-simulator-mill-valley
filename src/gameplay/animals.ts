@@ -22,6 +22,14 @@ export type AnimalState =
   | 'down'
   | 'defeated';
 
+/** An animal's call, for sound: a fright, an attack, or a cry when hit. */
+export interface Call {
+  species: Species;
+  what: 'alarm' | 'attack' | 'hurt';
+  x: number;
+  z: number;
+}
+
 export interface Animal {
   id: number;
   species: Species;
@@ -107,6 +115,8 @@ const kindOf: Record<Species, AnimalKind[]> = {
 export class Wildlife {
   readonly animals: Animal[] = [];
   readonly groups: Group[] = [];
+  /** Calls since the audio last collected them. */
+  readonly calls: Call[] = [];
   private rand: () => number;
   private nextId = 0;
   private refill = 0;
@@ -232,6 +242,7 @@ export class Wildlife {
     if (dangerous) {
       a.health -= damage;
       if (a.health <= 0) {
+        this.call(a, 'hurt');
         a.state = 'defeated';
         a.timer = 2;
         a.speed = 0;
@@ -249,6 +260,7 @@ export class Wildlife {
   /** Knocks an animal over, pushed along `push`; its group scatters. */
   knockDown(a: Animal, push: { x: number; z: number }) {
     if (a.state === 'down' || a.state === 'defeated') return;
+    this.call(a, 'hurt');
     a.state = 'down';
     a.timer = wildlifeRules.down;
     const l = Math.hypot(push.x, push.z) || 1;
@@ -258,6 +270,12 @@ export class Wildlife {
     g.state = g.type === 'lion' ? 'retreat' : 'alarmed';
     g.timer = g.type === 'coyote' ? wildlifeRules.packFlee : g.type === 'lion' ? wildlifeRules.lionRest : wildlifeRules.deerFlee;
     for (const m of g.members) if (m !== a && m.state !== 'down') m.state = g.type === 'lion' ? 'retreat' : 'flee';
+  }
+
+  private call(a: Animal, what: Call['what']) {
+    this.calls.push({ species: a.species, what, x: a.x, z: a.z });
+    // Nobody collects them in a headless game; keep only the latest.
+    if (this.calls.length > 32) this.calls.shift();
   }
 
   step(dt: number, sim: Simulation) {
@@ -305,6 +323,12 @@ export class Wildlife {
     if (g.type === 'deer') {
       const fast = !onFoot && sim.mode !== 'foot' && Math.abs(player.speed) > 5;
       if ((onFoot && nearest < r.deerAlarm) || (fast && nearest < r.deerAlarmVehicle)) {
+        // The nearest adult snorts as the herd takes fright.
+        if (g.state !== 'alarmed') {
+          const adults = alive.filter((a) => a.species !== 'fawn' && a.state !== 'down');
+          const lead = adults.reduce<Animal | null>((best, a) => (!best || Math.hypot(a.x - player.x, a.z - player.z) < Math.hypot(best.x - player.x, best.z - player.z) ? a : best), null);
+          if (lead) this.call(lead, 'alarm');
+        }
         g.state = 'alarmed';
         g.timer = r.deerFlee;
       } else if (g.state === 'alarmed' && g.timer <= 0) {
@@ -393,6 +417,7 @@ export class Wildlife {
         a.state = 'chase';
         if (toPlayer < 1.3 && sim.time - a.lastBite >= r.biteEvery) {
           a.lastBite = sim.time;
+          this.call(a, 'attack');
           sim.hurt(r.bite);
           a.state = 'backoff';
           a.timer = 0.6;
@@ -424,6 +449,7 @@ export class Wildlife {
     if (onFoot && toPlayer < r.lionSense) {
       if (toPlayer <= r.lionPounceFrom) {
         a.state = 'pounce';
+        this.call(a, 'attack');
         a.heading = toward(player);
         a.timer = 1.4;
         return this.move(a, a.heading, r.lionPounce, dt);

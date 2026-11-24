@@ -27,7 +27,7 @@ Out past the edges of town, the hills aren't safe. Zombies shamble in slow packs
 ## Looks and sounds
 
 - Zombies are green-skinned townspeople in torn, faded clothes, walking with their arms out. Runners are gaunt and hunched. Brutes are huge, about 3 m tall, with tiny heads. Slimes are wobbling green blobs with eyes. At night their eyes glow.
-- Zombies groan, brutes roar when they smash, and slimes squelch, all synthesized.
+- Zombies groan, brutes roar when they smash, and slimes squelch, from recordings (see [sound](10-sound.md#recorded-sounds)). Runners groan 20% higher and small slimes squelch 40% higher. Until the recordings load, synthesized stand-ins play.
 - The minimap shows monsters as red dots, and the top of the screen warns **Monsters nearby!** when one is within 60 m.
 
 ## Acceptance checks

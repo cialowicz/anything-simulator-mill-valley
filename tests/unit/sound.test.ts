@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Gearbox, attenuate, cylindersOf, engineOf, engines, firingRate, mixFor, silentState, type SoundState } from '../../src/audio/mix';
+import { Gearbox, attenuate, cylindersOf, engineOf, engines, firingRate, mixFor, pawls, pistonLoopRpm, silentState, turboprops, wheelCircumference, type SoundState } from '../../src/audio/mix';
 import { specs } from '../../src/gameplay/vehicles';
 
 const car: SoundState = { ...silentState, mode: 'car', speed: 10, throttle: 1, rpm: 3000, engine: engines.four };
@@ -132,6 +132,7 @@ describe('voices', () => {
     for (const state of [{ ...car, paused: true }, { ...car, volume: 0 }]) {
       const m = mixFor(state);
       expect(m.engine.gain + m.squeal + m.crunch + m.wind + m.prop.gain + m.jet.gain + m.traffic.gain + m.aircraft.gain).toBe(0);
+      expect(m.loops.piston.gain + m.loops.turboprop.gain + m.loops.jet.gain + m.freewheel.gain + m.chain).toBe(0);
     }
     const still = mixFor({ ...silentState, mode: 'foot' });
     expect(still.engine.gain + still.wind).toBe(0);
@@ -185,5 +186,95 @@ describe('rustling bushes', () => {
     expect(mixFor({ ...car, brush: 1, speed: 2 }).rustle).toBeLessThan(deep);
     expect(mixFor({ ...car, brush: 1, speed: 20 }).rustle).toBeCloseTo(mixFor({ ...car, brush: 1, speed: 10 }).rustle, 6);
     expect(mixFor({ ...car, brush: 1, mode: 'foot' }).rustle).toBeLessThanOrEqual(deep / 3 + 1e-9);
+  });
+});
+
+describe('airplanes', () => {
+  const plane: SoundState = { ...silentState, mode: 'plane', plane: 'cessna', throttle: 0.2, speed: 30 };
+
+  it('plays each airplane its own recorded engine, faster and louder with the throttle', () => {
+    const cases = [
+      ['cessna', 'piston'],
+      ['cargo', 'turboprop'],
+      ['a37', 'jet'],
+    ] as const;
+    for (const [style, loop] of cases) {
+      const low = mixFor({ ...plane, plane: style });
+      const high = mixFor({ ...plane, plane: style, throttle: 1 });
+      expect(low.loops[loop].gain, style).toBeGreaterThan(0);
+      expect(high.loops[loop].gain, style).toBeGreaterThan(low.loops[loop].gain);
+      expect(high.loops[loop].rate, style).toBeGreaterThan(low.loops[loop].rate);
+      for (const other of ['piston', 'turboprop', 'jet'] as const) if (other !== loop) expect(low.loops[other].gain, `${style} ${other}`).toBe(0);
+      for (const rate of [low.loops[loop].rate, high.loops[loop].rate]) {
+        expect(rate).toBeGreaterThanOrEqual(0.5);
+        expect(rate).toBeLessThanOrEqual(1.6);
+      }
+    }
+  });
+
+  it("runs the Cessna's recording at its engine's RPM", () => {
+    const full = mixFor({ ...plane, throttle: 1 });
+    expect(full.loops.piston.rate).toBeCloseTo(2700 / pistonLoopRpm, 6);
+  });
+
+  it("runs the C-130's four turboprops slightly apart, so they beat against each other", () => {
+    expect(turboprops).toHaveLength(4);
+    const detunes = turboprops.map((t) => t.detune);
+    expect(new Set(detunes).size).toBe(4);
+    for (const d of detunes) {
+      expect(d).toBeGreaterThan(0.97);
+      expect(d).toBeLessThan(1.03);
+    }
+    const offsets = turboprops.map((t) => t.offset);
+    expect(new Set(offsets).size).toBe(4);
+    for (const o of offsets) expect(o >= 0 && o < 1).toBe(true);
+    // Two engines on each wing.
+    expect(turboprops.filter((t) => t.pan < 0)).toHaveLength(2);
+    expect(turboprops.filter((t) => t.pan > 0)).toHaveLength(2);
+    expect(turboprops.reduce((sum, t) => sum + t.pan, 0)).toBeCloseTo(0, 6);
+  });
+
+  it("drones a pattern airplane's recorded engine with its Doppler shift", () => {
+    const at = { x: 0, y: 100, z: 0 };
+    const coming = mixFor({ ...silentState, aircraft: { distance: 200, doppler: 1.1, at } });
+    const going = mixFor({ ...silentState, aircraft: { distance: 200, doppler: 0.9, at } });
+    expect(coming.aircraft.rate).toBeGreaterThan(going.aircraft.rate);
+    expect(coming.aircraft.rate / going.aircraft.rate).toBeCloseTo(1.1 / 0.9, 6);
+  });
+});
+
+describe('bikes', () => {
+  const bicycle: SoundState = { ...silentState, mode: 'car', bike: 'bicycle', engine: engines.none, speed: 6, throttle: 0 };
+
+  it("ticks a coasting bicycle's freewheel once per pawl, faster with speed", () => {
+    const coasting = mixFor(bicycle);
+    expect(coasting.freewheel.gain).toBeGreaterThan(0);
+    expect(coasting.freewheel.rate).toBeCloseTo((6 / wheelCircumference) * pawls, 6);
+    expect(mixFor({ ...bicycle, speed: 12 }).freewheel.rate).toBeCloseTo(coasting.freewheel.rate * 2, 6);
+    expect(mixFor({ ...bicycle, speed: 0.2 }).freewheel.gain).toBe(0);
+  });
+
+  it('whirs the chain instead while pedaling', () => {
+    const pedaling = mixFor({ ...bicycle, throttle: 1 });
+    expect(pedaling.freewheel.gain).toBe(0);
+    expect(pedaling.chain).toBeGreaterThan(0);
+    expect(mixFor({ ...bicycle, throttle: 1, speed: 2 }).chain).toBeLessThan(pedaling.chain);
+    expect(mixFor(bicycle).chain).toBe(0);
+    // Cars and motorcycles have neither.
+    const motorcycle = mixFor({ ...bicycle, bike: 'motorcycle', engine: engines.single, rpm: 4000 });
+    expect(motorcycle.freewheel.gain + motorcycle.chain).toBe(0);
+    expect(mixFor(car).freewheel.gain + mixFor(car).chain).toBe(0);
+  });
+
+  it('blows more wind past a rider than past a car', () => {
+    const fast = { ...car, speed: 25 };
+    expect(mixFor({ ...fast, bike: 'motorcycle' }).wind).toBeGreaterThan(mixFor(fast).wind * 1.3);
+  });
+
+  it('revs motorcycles more quickly than cars, with more mechanical clatter', () => {
+    for (const e of [engines.scooter, engines.single, engines.bikeFour, engines.vTwin]) {
+      expect(e.response, e.name).toBeLessThan(engines.four.response);
+      expect(e.clatter, e.name).toBeGreaterThan(engines.four.clatter);
+    }
   });
 });

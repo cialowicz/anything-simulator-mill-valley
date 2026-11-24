@@ -118,3 +118,42 @@ describe('around the player', () => {
     });
   });
 });
+
+describe('animal calls', () => {
+  const kinds = (wild: Wildlife) => wild.calls.map((c) => `${c.species} ${c.what}`);
+
+  it('snort once when the herd takes fright, not every frame it runs', () => {
+    const { game, wild } = setup();
+    wild.addGroup('deer', 25, 0);
+    Object.assign(game.walker, { x: 5, z: 0 });
+    run(game, 3);
+    const alarms = wild.calls.filter((c) => c.what === 'alarm');
+    expect(alarms).toHaveLength(1);
+    expect(['doe', 'buck']).toContain(alarms[0].species);
+  });
+
+  it('snarl when a coyote bites and when a lion pounces', () => {
+    const coyotes = setup();
+    coyotes.wild.addGroup('coyote', 30, 0);
+    Object.assign(coyotes.game.walker, { x: 5, z: 0 });
+    run(coyotes.game, 10);
+    expect(kinds(coyotes.wild)).toContain('coyote attack');
+    const lions = setup({}, () => 'wood');
+    lions.wild.addGroup('lion', 40, 0);
+    Object.assign(lions.game.walker, { x: 5, z: 0 });
+    run(lions.game, 25);
+    expect(kinds(lions.wild).filter((k) => k === 'lion attack').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('cry out where they are when knocked over or defeated', () => {
+    const { wild } = setup();
+    const [deer] = wild.addGroup('deer', 50, 0, 1);
+    wild.knockDown(deer, { x: 1, z: 0 });
+    wild.knockDown(deer, { x: 1, z: 0 });
+    const [coyote] = wild.addGroup('coyote', -50, 0);
+    wild.hit(coyote, 1000, { x: 1, z: 0 });
+    const hurt = wild.calls.filter((c) => c.what === 'hurt');
+    expect(hurt.map((c) => c.species)).toEqual([deer.species, 'coyote']);
+    expect(hurt[0]).toMatchObject({ x: deer.x, z: deer.z });
+  });
+});

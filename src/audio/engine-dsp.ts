@@ -96,6 +96,9 @@ export class EngineSynth {
   private seed: number;
   private readonly muffler = new Biquad();
   private readonly intake = new Biquad();
+  private readonly clatterTone = new Biquad();
+  /** The clatter's envelope: a tick at each firing that dies away quickly. */
+  private tick = 0;
   private dcIn = 0;
   private dcOut = 0;
 
@@ -148,13 +151,15 @@ export class EngineSynth {
       this.gain = input.gain;
     }
     const rate = this.rate;
-    const kRpm = 1 - Math.exp(-1 / (0.035 * rate));
+    const kRpm = 1 - Math.exp(-1 / ((p.response ?? 0.035) * rate));
+    const kTick = Math.exp(-1 / (0.0015 * rate));
     const kLoad = 1 - Math.exp(-1 / (0.02 * rate));
     const kGain = 1 - Math.exp(-1 / (0.03 * rate));
     // The muffler opens with the gas and the revs; the intake roar rises with the revs.
     const revs = Math.min(1, this.rpm / p.redline);
     this.muffler.set('lowpass', p.muffler * (0.45 + 0.55 * this.load) * (0.75 + 0.5 * revs), 0.8, rate);
     this.intake.set('bandpass', 300 + 1400 * revs, 2, rate);
+    this.clatterTone.set('bandpass', 4200 + 1800 * revs, 1.4, rate);
 
     for (let i = 0; i < out.length; i++) {
       this.rpm += (input.rpm - this.rpm) * kRpm;
@@ -200,6 +205,11 @@ export class EngineSynth {
 
       let s = this.muffler.run(sum);
       s += this.intake.run(this.random() * 2 - 1) * envelope * p.intake * (0.15 + 0.85 * this.load) * 0.8;
+      // Valves, cam chain and drive chain: a bright tick with each firing.
+      if (p.clatter) {
+        s += this.clatterTone.run(white) * this.tick * p.clatter * 0.6;
+        this.tick *= kTick;
+      }
       // Block the DC the pulses leave behind.
       const dc = s - this.dcIn + 0.995 * this.dcOut;
       this.dcIn = s;
@@ -237,6 +247,7 @@ export class EngineSynth {
     slot.width = width;
     slot.amp = amp;
     slot.noise = noise;
+    this.tick = 0.6 + 0.4 * this.random();
     this.fired++;
     this.onFire?.(cylinder, this.sample);
   }

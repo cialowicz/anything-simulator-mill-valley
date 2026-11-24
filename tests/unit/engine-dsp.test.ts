@@ -122,4 +122,25 @@ describe('engine model', () => {
     run(pulling, 2, { rpm: 5000, load: 1, gain: 0.5 });
     expect(pulling.pops).toBe(0);
   });
+
+  it('adds bright mechanical clatter with each firing when the engine has some', () => {
+    /** Energy in the sample-to-sample change: how much high-frequency sound there is. */
+    const bright = (x: Float32Array) => rms(x.subarray(1).map((v, i) => v - x[i])) / rms(x);
+    const input = { rpm: 5000, load: 0.6, gain: 0.5 };
+    const quiet = run(make({ ...engines.single, clatter: 0 }), 1, input).subarray(rate / 2);
+    const noisy = run(make({ ...engines.single, clatter: 1 }), 1, input).subarray(rate / 2);
+    expect(bright(noisy)).toBeGreaterThan(bright(quiet) * 1.2);
+  });
+
+  it('follows the throttle faster with a quicker response', () => {
+    /** Firings in the first 0.1 s after a jump from idle to 8000 RPM. */
+    const firings = (response: number) => {
+      const synth = make({ ...engines.single, response });
+      run(synth, 0.2, { rpm: 1400, load: 0, gain: 0.5 });
+      const before = synth.fired;
+      run(synth, 0.1, { rpm: 8000, load: 1, gain: 0.5 });
+      return synth.fired - before;
+    };
+    expect(firings(0.015)).toBeGreaterThan(firings(0.06));
+  });
 });
