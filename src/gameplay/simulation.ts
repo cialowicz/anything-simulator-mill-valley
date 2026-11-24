@@ -12,6 +12,7 @@ import type { Layout, ParkingSpot } from './fleet';
 import { specs, type CarStyle, type ModelId, type VehicleSpec } from './vehicles';
 import type { Spot } from './shops';
 import { homeRules, type CarChoice } from './your-car';
+import type { Furniture } from './furniture';
 import { Armory, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
 import { conditionLoss, damageRules, enginePower, stage, type Dent } from './damage';
 import {
@@ -203,6 +204,8 @@ export class Simulation {
   story?: { step(dt: number, sim: Simulation): void; talkable(sim: Simulation): { id: string; distance: number } | undefined };
   /** Pressing E beside someone in the story. */
   onTalk?: (id: string) => void;
+  /** Streetlights, signs and signal poles: solid, and knocked flat by fast vehicles. */
+  furniture?: Furniture;
   /** Garages, and what happens when you stop at one. */
   garages: Garage[] = [];
   onGarage?: (garage: Garage, e: VehicleEntry) => void;
@@ -1259,6 +1262,12 @@ export class Simulation {
     const before = c ? this.active : undefined;
     if (c) this.control(c, dt, keys);
     this.frameImpact = 0;
+    // A vehicle about to hit a pole fast enough knocks it over, slowing a little.
+    this.furniture?.strike(this.vehicles, dt, (v, rule) => {
+      const e = v as VehicleEntry;
+      e.physics.body.velocity = e.physics.body.velocity.scale(rule.keep);
+      this.damageVehicle(e, rule.damage);
+    });
     const hits = new Map<VehicleEntry, { speed: number; point: V3; normal: V3 }>();
     for (let t = 0; t < dt - 1e-9; t += physicsStep) {
       const h = Math.min(physicsStep, dt - t);
@@ -1291,6 +1300,14 @@ export class Simulation {
     this.sealife?.step(dt, this);
     this.story?.step(dt, this);
     this.sendHome(dt);
+    this.furniture?.step(dt, (x, z) => this.outOfSight(x, z));
+  }
+
+  /** True when the player is 150 m or more from (x, z) and can't see it. */
+  outOfSight(x: number, z: number) {
+    const me = this.active;
+    if (Math.hypot(x - me.x, z - me.z) < homeRules.near) return false;
+    return this.hidden(this.viewpoint(), x, this.world.ground(x, z, 1e4).y, z);
   }
 
   private control(e: VehicleEntry, dt: number, keys: ReadonlySet<string>) {

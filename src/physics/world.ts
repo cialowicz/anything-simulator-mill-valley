@@ -53,6 +53,8 @@ export interface FlatWorldOptions {
   /** Ground height override, for tests that need water or bumps. */
   height?: (x: number, z: number) => number;
   waterLevel?: number;
+  /** Extra round obstacles, like the map's tree trunks and street furniture. */
+  obstacles?: (x: number, z: number, radius: number) => { x: number; z: number; radius: number; height: number }[];
 }
 
 /** A simple plane world for unit tests. */
@@ -90,6 +92,13 @@ export function flatWorld(options: FlatWorldOptions = {}): PhysicsWorld {
           [0, 1],
         ][i];
         return { nx: n[0], nz: n[1], depth: out[i] + radius };
+      }
+      for (const o of options.obstacles?.(x, z, radius) ?? []) {
+        if (y0 >= o.height) continue;
+        const dx = x - o.x,
+          dz = z - o.z;
+        const d = Math.hypot(dx, dz);
+        if (d < radius + o.radius) return d > 1e-6 ? { nx: dx / d, nz: dz / d, depth: radius + o.radius - d } : { nx: 1, nz: 0, depth: radius + o.radius };
       }
       return null;
     },

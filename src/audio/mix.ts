@@ -166,6 +166,8 @@ export interface SoundState {
   plane: 'cessna' | 'a37';
   /** Falling or tumbling speed on foot, m/s. */
   fall: number;
+  /** 0–1: how deep into a bush you are (leaves brushing past). */
+  brush?: number;
   /** The nearest NPC car: distance (m), speed (m/s), its engine, Doppler factor and world position. */
   traffic: { distance: number; speed: number; rpm: number; engine: EngineProfile; doppler: number; at: Vec } | null;
   /** The nearest NPC airplane: distance (m), Doppler factor and world position. */
@@ -204,6 +206,8 @@ export interface Mix {
   squeal: number;
   crunch: number;
   wind: number;
+  /** Leaves brushing past in a bush. */
+  rustle: number;
   prop: { freq: number; gain: number };
   jet: { freq: number; gain: number };
   traffic: EngineVoice & { at: Vec };
@@ -227,6 +231,7 @@ export function mixFor(s: SoundState): Mix {
     squeal: 0,
     crunch: 0,
     wind: 0,
+    rustle: 0,
     prop: { freq: 30, gain: 0 },
     jet: { freq: 2000, gain: 0 },
     traffic: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 260, at: { x: 0, y: 0, z: 0 } },
@@ -259,6 +264,11 @@ export function mixFor(s: SoundState): Mix {
     } else mix.jet = { freq: 2000 + 4000 * s.throttle, gain: v * (0.05 + 0.12 * s.throttle) };
     mix.wind = v * wind;
   } else if (s.fall > 3) mix.wind = v * wind;
+  // Pushing through a bush: silent below 0.5 m/s, loudest by 10 m/s, a third as loud on foot.
+  if (s.mode !== 'plane' && s.brush) {
+    const pace = Math.max(0, Math.min(1, (s.speed - 0.5) / 9.5));
+    mix.rustle = v * 0.4 * Math.min(1, s.brush) * Math.sqrt(pace) * (s.mode === 'foot' ? 1 / 3 : 1);
+  }
   if (s.traffic) {
     const t = s.traffic;
     const near = t.distance < 30 ? attenuate(t.distance) : 0;

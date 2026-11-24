@@ -172,3 +172,18 @@ describe('sounds around town', () => {
     expect(mixFor({ ...silentState, aircraft: plane, paused: true }).aircraft.gain).toBe(0);
   });
 });
+
+describe('rustling bushes', () => {
+  const car: SoundState = { ...silentState, mode: 'car', speed: 8 };
+  it('rustles only in a bush, on the move, on the ground, louder deeper in and faster', () => {
+    expect(mixFor({ ...car, brush: 0 }).rustle).toBe(0);
+    expect(mixFor({ ...car, brush: 1, speed: 0.3 }).rustle).toBe(0);
+    expect(mixFor({ ...car, brush: 1, mode: 'plane' }).rustle).toBe(0);
+    const deep = mixFor({ ...car, brush: 1 }).rustle;
+    expect(deep).toBeGreaterThan(0);
+    expect(mixFor({ ...car, brush: 0.3 }).rustle).toBeLessThan(deep);
+    expect(mixFor({ ...car, brush: 1, speed: 2 }).rustle).toBeLessThan(deep);
+    expect(mixFor({ ...car, brush: 1, speed: 20 }).rustle).toBeCloseTo(mixFor({ ...car, brush: 1, speed: 10 }).rustle, 6);
+    expect(mixFor({ ...car, brush: 1, mode: 'foot' }).rustle).toBeLessThanOrEqual(deep / 3 + 1e-9);
+  });
+});
