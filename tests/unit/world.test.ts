@@ -69,7 +69,7 @@ describe('terrain', () => {
 describe('ground queries', () => {
   it('stands vehicles on a bridge deck from above and on the ground from below', () => {
     const world = tinyMap({
-      edges: [{ a: 0, b: 1, k: 4, w: 60, p: [], d: [300, 300] }],
+      edges: [{ a: 0, b: 1, k: 4, w: 60, p: [], d: [3000, 3000] }],
     });
     // The deck runs along z = 20 at 30 m.
     expect(world.ground(20, 20, 40).y).toBeCloseTo(30);

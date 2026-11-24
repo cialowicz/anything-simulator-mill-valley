@@ -17,6 +17,7 @@ export interface MapJson {
   buildingTypes: string[];
   /** Flat [x, z] pairs in decimeters. */
   nodes: number[];
+  /** `d`: bridge deck heights in centimeters. */
   edges: { a: number; b: number; k: number; w: number; p: number[]; o?: 1; n?: string; d?: number[]; u?: 1 }[];
   buildings: { t: number; h: number; p: number[] }[];
   pools: number[][];
@@ -321,7 +322,7 @@ export class MillValley implements PhysicsWorld {
         oneway: Boolean(e.o),
         name: e.n,
         unpaved: Boolean(e.u),
-        deck: e.d?.map((v) => v / 10),
+        deck: e.d?.map((v) => v / 100),
       }),
     );
     for (const edge of this.edges) {
