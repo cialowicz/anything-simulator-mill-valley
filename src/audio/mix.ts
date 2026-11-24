@@ -3,6 +3,7 @@
 // follows these targets; keeping them pure makes them testable.
 import type { Surface } from '../physics/world';
 import type { CarStyle, VehicleSpec } from '../gameplay/vehicles';
+import type { Vec } from './spatial';
 
 /** What the engine model needs to know about an engine. */
 export interface EngineProfile {
@@ -165,8 +166,10 @@ export interface SoundState {
   plane: 'cessna' | 'a37';
   /** Falling or tumbling speed on foot, m/s. */
   fall: number;
-  /** The nearest NPC car: distance (m), speed (m/s), pan (-1 left … 1 right), and its engine. */
-  traffic: { distance: number; speed: number; pan: number; rpm: number; engine: EngineProfile } | null;
+  /** The nearest NPC car: distance (m), speed (m/s), its engine, Doppler factor and world position. */
+  traffic: { distance: number; speed: number; rpm: number; engine: EngineProfile; doppler: number; at: Vec } | null;
+  /** The nearest NPC airplane: distance (m), Doppler factor and world position. */
+  aircraft: { distance: number; doppler: number; at: Vec } | null;
 }
 
 export const silentState: SoundState = {
@@ -183,6 +186,7 @@ export const silentState: SoundState = {
   plane: 'cessna',
   fall: 0,
   traffic: null,
+  aircraft: null,
 };
 
 /** An engine voice: its firing rate (Hz), RPM, load (0–1), loudness, and tone for the simple fallback. */
@@ -202,21 +206,17 @@ export interface Mix {
   wind: number;
   prop: { freq: number; gain: number };
   jet: { freq: number; gain: number };
-  traffic: EngineVoice & { pan: number };
+  traffic: EngineVoice & { at: Vec };
+  aircraft: { freq: number; gain: number; at: Vec };
 }
 
-/** Distance fade for sounds around town: full up close, silent at 120 m. */
-export const attenuate = (distance: number) => Math.max(0, 1 - distance / 120) ** 2;
+/** Distance fade: full up close, silent at `range` (120 m for sounds around town). */
+export const attenuate = (distance: number, range = 120) => Math.max(0, 1 - distance / range) ** 2;
 
-/** Stereo position of a source for a listener at `p` facing `yaw` (0 = north). */
-export function pan(p: { x: number; z: number }, yaw: number, source: { x: number; z: number }) {
-  const dx = source.x - p.x,
-    dz = source.z - p.z;
-  const d = Math.hypot(dx, dz);
-  if (d < 1e-6) return 0;
-  // Right of facing (-sin yaw, -cos yaw) is (cos yaw, -sin yaw).
-  return Math.max(-1, Math.min(1, (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / d));
-}
+/** Airplanes carry farther than the town's sounds. */
+export const aircraftRange = 600;
+/** An NPC airplane's propeller: two blades at 2400 RPM. */
+const aircraftProp = (2400 / 60) * 2;
 
 const paved = (s: Surface) => s === 'pavement';
 
@@ -229,7 +229,8 @@ export function mixFor(s: SoundState): Mix {
     wind: 0,
     prop: { freq: 30, gain: 0 },
     jet: { freq: 2000, gain: 0 },
-    traffic: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 260, pan: 0 },
+    traffic: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 260, at: { x: 0, y: 0, z: 0 } },
+    aircraft: { freq: aircraftProp, gain: 0, at: { x: 0, y: 0, z: 0 } },
   };
   if (v === 0) return mix;
   const wind = Math.min(0.5, (Math.max(s.speed, s.fall) / 45) ** 2);
@@ -264,13 +265,17 @@ export function mixFor(s: SoundState): Mix {
     if (t.engine.cylinders > 0)
       mix.traffic = {
         profile: t.engine,
-        freq: firingRate(t.rpm, t.engine.cylinders),
-        rpm: t.rpm,
+        freq: firingRate(t.rpm, t.engine.cylinders) * t.doppler,
+        rpm: t.rpm * t.doppler,
         load: Math.min(1, 0.2 + t.speed / 25),
         gain: v * 0.12 * t.engine.level * near * Math.min(1, 0.3 + t.speed / 12),
         brightness: 260,
-        pan: t.pan,
+        at: t.at,
       };
+  }
+  if (s.aircraft) {
+    const a = s.aircraft;
+    mix.aircraft = { freq: aircraftProp * a.doppler, gain: v * 0.2 * attenuate(a.distance, aircraftRange), at: a.at };
   }
   return mix;
 }
