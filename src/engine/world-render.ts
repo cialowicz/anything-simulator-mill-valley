@@ -26,11 +26,13 @@ import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
 import { triangulate } from '../world/triangulate';
 import { Forest, treeKinds, type TreeKind } from '../world/trees';
 import { hash } from '../world/trees';
-import { propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
+import { carModel, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
 import { glowMaterial, lowPolyMaterial, meshEntity, night, starMaterial, toMesh, windowMaterial } from './meshes';
 import type { Sky } from '../gameplay/sky';
 import type { TrafficControl } from '../gameplay/traffic-control';
 import type { Furniture, Pole } from '../gameplay/furniture';
+import type { ParkedSpot } from '../gameplay/parked';
+import { specs, type CarSpec } from '../gameplay/vehicles';
 import type { Gate } from '../gameplay/fleet';
 import type { Graphics } from '../settings';
 import { parkGround, pieceModel, type ParkLayout, type Piece } from '../world/parks';
@@ -54,6 +56,11 @@ interface Chunk {
   poles: Pole[];
   /** The standing poles' mesh, inside `detail`, rebuilt when one falls or stands up. */
   furniture: Entity | null;
+  /** Parked cars in the chunk, drawn as scenery unless they're real vehicles right now. */
+  parked: ParkedSpot[];
+  parkedEntity: Entity | null;
+  /** Whether the parked cars are drawn in full (close by) or as simple shapes. */
+  parkedFull: boolean;
   props: { kind: PropKind; x: number; z: number; yaw: number }[];
   detail: Entity | null;
   /** Simple buildings, inside `detail`, hidden while the detailed ones show. */
@@ -122,6 +129,8 @@ export class WorldRenderer {
   /** Poles lying down or falling, each its own entity. */
   private fallen = new Map<Pole, Entity>();
   private poleChunk = new Map<Pole, Chunk>();
+  private parkedChunk = new Map<number, Chunk>();
+  private parkedModels = new Map<string, MeshData>();
   private instanceFormat: VertexFormat;
   private junctions: Map<number, Edge[]>;
 
@@ -134,6 +143,7 @@ export class WorldRenderer {
     private readonly control?: TrafficControl,
     private readonly parks: ParkLayout = { pitches: [], playgrounds: [], pieces: [] },
     private readonly furniture?: Furniture,
+    private readonly parkedCars?: { spots: ParkedSpot[]; live: Set<number>; changed: Set<number> },
   ) {
     app.root.addChild(this.root);
     this.instanceFormat = VertexFormat.getDefaultInstancingFormat(app.graphicsDevice);
@@ -173,6 +183,9 @@ export class WorldRenderer {
           streams: [],
           poles: [],
           furniture: null,
+          parked: [],
+          parkedEntity: null,
+          parkedFull: false,
           props: [],
           detail: null,
           far: null,
@@ -194,6 +207,12 @@ export class WorldRenderer {
     w.pools.forEach((p, i) => at(p[0]).pools.push(i));
     w.streams.forEach((s, i) => at(s[s.length >> 1]).streams.push(i));
     for (const p of this.parks.pieces) at(p).pieces.push(p);
+    // Parked cars around town.
+    for (const s of this.parkedCars?.spots ?? []) {
+      const c = at(s);
+      c.parked.push(s);
+      this.parkedChunk.set(s.id, c);
+    }
     // Streetlights and signs, from the street furniture.
     for (const p of this.furniture?.poles ?? []) {
       if (p.kind === 'signal') continue;
@@ -224,6 +243,7 @@ export class WorldRenderer {
       b.entity.setEulerAngles(Math.sin(time * 0.7 + b.phase) * 2.5, (b.yaw * 180) / Math.PI, Math.sin(time * 0.6 + b.phase * 2) * 4);
     }
     this.updateFurniture();
+    this.updateParked();
     const q = this.quality;
     // Distance to a chunk's nearest corner, roughly: its center less half its diagonal.
     const half = CHUNK_CELLS * this.world.terrain.cell * Math.SQRT1_2;
@@ -245,6 +265,14 @@ export class WorldRenderer {
         c.detail.destroy();
         c.detail = null;
         c.far = null;
+        c.furniture = null;
+        c.parkedEntity = null;
+      }
+      // Parked cars: in full close by, as simple shapes farther out, within the detail radius.
+      const fullCars = d < q.close;
+      if (c.detail && c.parked.length && (!c.parkedEntity || c.parkedFull !== fullCars) && work < budget) {
+        this.buildParked(c, fullCars);
+        work++;
       }
       // Buildings close by in full detail; simple ones take over again a little farther out.
       if (d < q.close && c.detail && !c.homes && c.buildings.length && work < budget) {
@@ -402,6 +430,55 @@ export class WorldRenderer {
     }
     c.detail.addChild(entity);
     c.furniture = entity;
+  }
+
+  /** A parked car's look: in full, or a simple painted shape for the distance. */
+  private parkedModel(s: ParkedSpot, full: boolean) {
+    const key = `${s.style}-${s.paint}-${full ? 1 : 0}`;
+    let m = this.parkedModels.get(key);
+    if (!m) {
+      const spec = specs[s.style] as CarSpec;
+      m = new MeshData();
+      if (full) {
+        const model = carModel(spec, s.paint);
+        m.append(model.body);
+        for (const w of model.wheels) m.append(model.wheel, ([x, y, z]) => [x + w.position[0], y + w.position[1], z + w.position[2]]);
+      } else {
+        const h = spec.height;
+        m.box(0, spec.clearance + (h - spec.clearance) * 0.3, 0, spec.width, (h - spec.clearance) * 0.6, spec.length, s.paint);
+        m.box(0, h * 0.8, spec.length * 0.05, spec.width * 0.85, h * 0.4, spec.length * 0.5, 0x3a4a55);
+      }
+      this.parkedModels.set(key, m);
+    }
+    return m;
+  }
+
+  /** The chunk's parked cars that aren't real vehicles right now, as one mesh. */
+  private buildParked(c: Chunk, full: boolean) {
+    c.parkedEntity?.destroy();
+    c.parkedEntity = null;
+    c.parkedFull = full;
+    if (!c.detail) return;
+    const live = this.parkedCars?.live;
+    const mesh = new MeshData();
+    for (const s of c.parked) if (!live?.has(s.id)) mesh.append(placed(this.parkedModel(s, full), s.x, this.world.terrain.heightAt(s.x, s.z), s.z, s.yaw));
+    const entity = new Entity('Parked cars');
+    if (mesh.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Parked', mesh));
+    c.detail.addChild(entity);
+    c.parkedEntity = entity;
+  }
+
+  /** Parked cars that became real vehicles or went back to scenery: redraw their chunks. */
+  private updateParked() {
+    const p = this.parkedCars;
+    if (!p?.changed.size) return;
+    const dirty = new Set<Chunk>();
+    for (const id of p.changed) {
+      const c = this.parkedChunk.get(id);
+      if (c?.parkedEntity) dirty.add(c);
+    }
+    p.changed.clear();
+    for (const c of dirty) this.buildParked(c, c.parkedFull);
   }
 
   /** Poles that fell or stood up: rebuild their chunks, and tip the falling ones over. */

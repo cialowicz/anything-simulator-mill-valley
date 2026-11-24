@@ -1,4 +1,5 @@
 import { Furniture } from '../gameplay/furniture';
+import { parkedCars } from '../gameplay/parked';
 import { streetlightSpots } from '../world/street';
 import {
   AppBase,
@@ -251,7 +252,22 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
 
   status?.('Building the town…');
-  const scenery = new WorldRenderer(app, world, forest, quality, layout.gates, control, parks, furniture);
+  // Parked cars at the curbs and in driveways, kept clear of where things happen.
+  const trialStarts = activityMap(world).trials.map((t) => t.start);
+  game.parked = parkedCars(world, {
+    plants: forest,
+    keepClear: [
+      ...layout.places.map(({ place }) => ({ x: place.x, z: place.z, r: 30 })),
+      ...garageList.map((g) => ({ x: g.x, z: g.z, r: 30 })),
+      ...layout.vehicles.map((v) => ({ x: v.x, z: v.z, r: 8 })),
+      ...[...layout.gates, ...trialStarts].map((g) => ({ x: g.x, z: g.z, r: 30 })),
+    ],
+  });
+  const scenery = new WorldRenderer(app, world, forest, quality, layout.gates, control, parks, furniture, {
+    spots: game.parked,
+    live: game.parkedLive,
+    changed: game.parkedChanged,
+  });
   const water = new WaterRenderer(app, world.terrain, quality.detail, ocean);
   scenery.creekMaterial = water.creeks;
   const sea = new SeaLifeRenderer(app, sealife);
