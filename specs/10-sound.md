@@ -2,7 +2,7 @@
 
 **Status** — Approved and implemented
 
-Every sound in the game is synthesized live with the Web Audio API. The game ships no audio files, in keeping with the [low-poly look](07-low-poly-look.md). Sound starts when you press Play, because browsers only allow audio after a click. The **Volume** [setting](09-settings.md) sets the overall level, and **M** mutes. Nothing plays while the game is paused.
+Continuous sounds that follow the game moment to moment, like engines, tires, wind, propellers, jets and horns, are synthesized live with the Web Audio API. Short, sharp sounds are [recorded](#recorded-sounds), because synthesis struggles to make those sound real. Sound starts when you press Play, because browsers only allow audio after a click. The **Volume** [setting](09-settings.md) sets the overall level, and **M** mutes. Nothing plays while the game is paused.
 
 ## Your vehicle
 
@@ -28,8 +28,8 @@ Every sound in the game is synthesized live with the Web Audio API. The game shi
 - **Wind** rises with the square of your speed in any vehicle, and while falling or tumbling.
 - **Airplanes**: the Cessna's propeller buzzes at its blade rate, between 700 and 2700 RPM with the throttle. The A-37's jets whine higher and roar louder with throttle.
 - **Horn**: **H** honks your car's horn.
-- **Crashes**: a hard hit makes a thump, louder for harder hits.
-- **Footsteps** tap with each step on foot, faster when running.
+- **Crashes**: a hard hit makes a metal crunch, louder for harder hits.
+- **Footsteps** sound with each step on foot, faster when running, and match the ground: hard steps on pavement, soft ones on dirt, grass, sand and mud.
 
 ## The town
 
@@ -37,9 +37,29 @@ Every sound in the game is synthesized live with the Web Audio API. The game shi
 - **Passing traffic**: the nearest NPC car within 30 m plays its engine, louder when it's close and fast.
 - Sounds from the town are panned left or right and fade with distance, out to about 120 m.
 
+## Recorded sounds
+
+These sounds are CC0 recordings, credited in [ASSET_CREDITS.md](../public/ASSET_CREDITS.md):
+
+| Sound | Recordings | Variants |
+| --- | --- | --- |
+| Pistol | Walther PPQ 9mm and Colt 1911 .45, from The Free Firearm Sound Library | 3 |
+| Shotgun | Benelli Nova and Mossberg 190, from the same library | 2 |
+| Rifle | Tikka T3 .30-06, from the same library | 2 |
+| Car machine guns | AK-47 single shots, cut short, from the same library | 2 |
+| Rocket burst | qubodup's synthesized explosion, over a low synthesized rumble | 1 |
+| Bat hit | Independent.nu wood impacts, with a qubodup punch thud | 3 + 3 |
+| Crash | qubodup's metal impacts | 3 |
+| Footsteps | Fantozzi's stone steps (hard) and sand steps (soft) | 6 + 6 |
+
+- **Variation**: each play picks a random variant, never the same one twice in a row, and shifts the pitch by up to ±6%, so repeats don't sound mechanical.
+- **Files**: `scripts/build-sounds.mjs` trims each source recording to its onset, fades it out, levels it to −1 dBFS and saves it as a mono 16-bit WAV in `public/audio/`. Gunshots are 32 kHz and the rest 22.05 kHz. Altogether the files stay under 1.5 MB. WAV plays in every browser, and it has no encoder delay to blur the start of a shot.
+- **Loading**: the recordings load after **Play**. Until they arrive, or if any fail, the synthesized versions play.
+- The rocket's launch hiss, the bat's whoosh and the reload click stay synthesized.
+
 ## Acceptance checks
 
-These checks are unit tests in `tests/unit/sound.test.ts`, `tests/unit/engine-dsp.test.ts` and `tests/unit/traffic.test.ts`, except where marked.
+These checks are unit tests in `tests/unit/sound.test.ts`, `tests/unit/engine-dsp.test.ts`, `tests/unit/samples.test.ts` and `tests/unit/traffic.test.ts`, except where marked.
 
 | Check | Pass condition |
 | --- | --- |
@@ -52,4 +72,5 @@ These checks are unit tests in `tests/unit/sound.test.ts`, `tests/unit/engine-ds
 | Airplanes | The Cessna's propeller pitch and the A-37's jet whine both rise with throttle. |
 | Honking | A cautious driver blocked by the player honks once after 2 s and not again within 4 s. A bold driver honks after 1 s. A driver blocked by another NPC car doesn't honk. |
 | Distance | A town sound 120 m away is silent. Sounds to your right pan right. |
-| In the browser (e2e) | After pressing Play, the audio context is running and the modeled engine is loaded. Driving the Maluch raises the engine pitch above idle, and **H** sounds the horn. |
+| Recorded sounds | Every file in the sample list exists in `public/audio/`, is a mono 16-bit WAV under 2 s at its listed rate, and the set totals under 1.5 MB. Every source pack is credited. Picks never repeat the last variant and cover every variant. Pavement takes hard steps, and dirt, grass, sand and mud take soft ones. |
+| In the browser (e2e) | After pressing Play, the audio context is running, the modeled engine is loaded and every recording has loaded. Driving the Maluch raises the engine pitch above idle, and **H** sounds the horn. Firing the pistol plays a recorded pistol shot. |
