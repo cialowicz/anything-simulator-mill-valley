@@ -18,7 +18,20 @@
 - [Day and night](specs/12-day-and-night.md) — A 24-minute day with a moving sun, sunset colors, stars, lit windows, streetlights, headlights, and a marine layer mornings and evenings.
 - [Directions](specs/13-navigation.md) — A* routes along streets or trails to any place, turn-by-turn calls, the route on the minimap, and a big map on Tab.
 - [Car damage](specs/14-car-damage.md) — Condition lost in crashes, dents where you hit, steam, then smoke and lost power, a wrecked engine, and R to tow it back.
+- [Animals](specs/15-animals.md) — Dogs on leashes with a quarter of the townspeople, grazing deer herds with fawns, coyote packs and mountain lions that hunt a player on foot, all knocked over by cars. NPC traffic keeps off the airfield.
 - Polish — Ragdolls settle flat and no limb sinks into the ground. A side-view check of the walk, run and jump. The Firefox browser tests are confirmed to draw on the GPU.
+
+## In progress
+
+Building in phases, with a check-in after each:
+
+1. ~~Airfield off-limits to traffic, dogs and wild animals.~~ Done.
+2. Character creator, and barber shops to change your look.
+3. Weapons: bat, pistol, shotgun and rifle. Anything can be hit, as cartoon knockouts with no gore.
+4. Zombies in slow packs, and other monsters outside the core areas.
+5. Flowing water that reacts to weather and movement, swimming and diving with things to see underwater, and drowning in a sunk vehicle.
+6. Repair shops that add guns, rockets and ram plates to cars.
+7. Goals: discoveries, items, missions, scripted NPC conversations, and a plot to protect the town from the monsters.
 
 ## Ideas for next time
 

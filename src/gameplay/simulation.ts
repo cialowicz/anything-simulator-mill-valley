@@ -128,6 +128,8 @@ export class Simulation {
   result: number | null = null;
   time = 0;
   npcs?: Npcs;
+  /** Animals and anything else that lives around the player. */
+  wildlife?: { step(dt: number, sim: Simulation): void };
   /** Mouse sensitivity multiplier from the settings. */
   sensitivity = 1;
   /** Pull the mouse back (and press ↓) to climb. */
@@ -605,6 +607,7 @@ export class Simulation {
       if (c.id === this.layout.raceVehicle && before) this.checkGates(before, this.active);
     } else this.walk(dt, keys);
     this.npcs?.step(dt, this);
+    this.wildlife?.step(dt, this);
   }
 
   private control(e: VehicleEntry, dt: number, keys: ReadonlySet<string>) {
