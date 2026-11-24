@@ -92,7 +92,7 @@ export class Plane extends Vehicle {
     this.top = spec.height;
     this.stallAngle = (spec.maxLift - spec.liftZero) / spec.liftSlope;
     this.stallSpeed = Math.sqrt((2 * spec.mass * gravity) / (air * spec.wingArea * spec.maxLift));
-    this.rollRate = spec.style === 'a37' ? 2.4 : 1.5;
+    this.rollRate = spec.style === 'a37' ? 2.0 : 1.2;
   }
 
   get airspeed() {

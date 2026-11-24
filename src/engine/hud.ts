@@ -157,13 +157,39 @@ export function createHud(game: Simulation, world: MillValley, project: (x: numb
       const car = game.car;
       set('details', car?.flooded ? 'Engine flooded' : capitalize(game.surface) + (car?.wheels.some((w) => w.skidding) ? ' · skidding!' : ''));
     } else {
-      set('speed', game.walker.swimming ? 'Swimming' : p.speed > 5 ? 'Running' : 'Walking');
+      const w = game.walker;
+      set(
+        'speed',
+        game.knockedOut > 0
+          ? 'Knocked out'
+          : w.tumble
+            ? w.tumble.mode === 'tuck' ? 'Rolling!' : 'Tumbling!'
+            : w.getUp < 1
+              ? 'Getting up'
+              : w.swimming
+                ? 'Swimming'
+                : w.airborne
+                  ? 'Jumping'
+                  : p.speed > 5
+                    ? 'Running'
+                    : p.speed > 0.3
+                      ? 'Walking'
+                      : 'Standing',
+      );
       set('details', `${Math.round(p.y)} m above the bay`);
     }
+    const health = document.getElementById('health')!;
+    const span = health.firstElementChild as HTMLElement;
+    const width = Math.round(game.health) + '%';
+    if (span.style.width !== width) span.style.width = width;
+    health.setAttribute('aria-valuenow', String(Math.round(game.health)));
+    health.classList.toggle('hurt', game.health < 60 && game.health >= 30);
+    health.classList.toggle('low', game.health < 30);
     const nearby = game.nearby();
     let prompt = game.notice;
     if (!prompt) {
-      if (!c) prompt = nearby ? 'E · Enter ' + game.entry(nearby)!.spec.name : '';
+      if (!c) prompt = nearby ? (nearby.startsWith('npc:') ? 'E · Take the ' : 'E · Enter ') + game.targetName(nearby) : '';
+      else if (game.car && Math.abs(p.speed) > 4) prompt = 'E · Jump out (ouch!)';
       else if (plane?.crashed) prompt = 'R · Reset aircraft';
       else if (plane?.stalled) prompt = '⚠ Stall! Lower the nose and add throttle';
       else if (game.car?.flooded) prompt = 'R · Tow the car back';
@@ -173,10 +199,10 @@ export function createHud(game: Simulation, world: MillValley, project: (x: numb
     set(
       'keys',
       plane
-        ? 'Mouse aim · W/S throttle · A/D roll · ↑/↓ pitch · Space brakes · V view · R reset · Esc pause'
+        ? 'Mouse aim (pull back to climb) · W/S throttle · A/D roll · ↓/↑ pitch · Space brakes · V view · R reset · Esc pause'
         : c
           ? 'W gas · S brake/reverse · A/D steer · Space handbrake · Mouse look · V view · R reset · Esc pause'
-          : 'WASD walk · Shift run · Space jump · Mouse look · E enter · V view · R reset · Esc pause',
+          : 'WASD walk · Shift run · Space jump · Mouse look · E enter or take a car · V view · R reset · Esc pause',
     );
     set('location', place(p.x, p.z));
     const heading = ((Math.round((-p.yaw * 180) / Math.PI) % 360) + 360) % 360;
@@ -244,6 +270,20 @@ export function createHud(game: Simulation, world: MillValley, project: (x: numb
     }
     octx.setTransform(dpr, 0, 0, dpr, 0, 0);
     octx.clearRect(0, 0, w, h);
+    // A red flash around the edges when hurt, and a dim screen while knocked out.
+    const since = game.time - game.lastHurt;
+    if (since < 0.7 || game.knockedOut > 0) {
+      const strength = game.knockedOut > 0 ? 0.55 : 0.45 * (1 - since / 0.7);
+      const glow = octx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.max(w, h) * 0.75);
+      glow.addColorStop(0, 'rgba(160, 20, 10, 0)');
+      glow.addColorStop(1, `rgba(160, 20, 10, ${strength})`);
+      octx.fillStyle = glow;
+      octx.fillRect(0, 0, w, h);
+      if (game.knockedOut > 0) {
+        octx.fillStyle = `rgba(10, 12, 14, ${Math.min(0.6, (3 - game.knockedOut) * 0.4)})`;
+        octx.fillRect(0, 0, w, h);
+      }
+    }
     if (!plane || plane.crashed || game.paused) return;
     const b = plane.body;
     const aim = game.aim;

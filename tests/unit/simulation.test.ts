@@ -14,9 +14,6 @@ describe('exploration', () => {
     expect(game.firstPerson).toBe(true);
     hold(game, ['KeyW'], 1);
     expect(game.active.speed).toBeGreaterThan(2);
-    game.interact();
-    expect(game.mode).toBe('maluch');
-    expect(game.notice).toMatch(/stop/i);
     game.reset();
     hold(game, [], 0.5);
     game.interact();
@@ -110,7 +107,7 @@ describe('flying', () => {
 
   it('steers the aim with the mouse instead of the camera', () => {
     const game = inPlane();
-    game.look(-200, -100);
+    game.look(-200, 100);
     expect(game.aimYaw).toBeGreaterThan(0.3);
     expect(game.aimPitch).toBeGreaterThan(0.1);
     expect(game.lookYaw).toBe(0);
@@ -118,7 +115,7 @@ describe('flying', () => {
 
   it('takes off with W and the mouse, then flies', () => {
     const game = inPlane();
-    game.look(0, -70);
+    game.look(0, 110);
     hold(game, ['KeyW'], 2);
     hold(game, [], 35);
     const plane = game.plane!;
@@ -157,8 +154,6 @@ describe('flying', () => {
     const z = game.active.z;
     hold(game, ['KeyW'], 1);
     expect(game.active.z).toBe(z);
-    game.interact();
-    expect(game.notice).toMatch(/reset/i);
     game.reset();
     expect(plane.crashed).toBe(false);
     expect(game.active.z).toBeCloseTo(-200, 0);

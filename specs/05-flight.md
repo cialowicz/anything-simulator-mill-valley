@@ -2,16 +2,16 @@
 
 **Status** — Approved and implemented. This spec replaces the arcade flight rules in the [browser prototype spec](01-browser-prototype.md).
 
-Both aircraft fly with real aerodynamics: lift, drag, stalls, and thrust. You steer them by pointing with the mouse. Look where you want to go, and the airplane banks and pulls to fly there. `W` and `S` set the throttle. The Cessna 172 is gentle. The A-37B is a fast jet that needs a long take-off run.
+Both aircraft fly with real aerodynamics: lift, drag, stalls, and thrust. You steer them by pointing with the mouse. Look where you want to go, and the airplane banks and pulls to fly there. Up and down work like a yoke: pull the mouse back (down) to climb, push it forward (up) to dive. `W` and `S` set the throttle. The Cessna 172 is gentle. The A-37B is a fast jet that needs a long take-off run.
 
 ## Controls
 
 | Input | On the ground | In the air |
 | --- | --- | --- |
-| Mouse | Moves the aim circle. The nose wheel steers toward it, and pulling the aim above the horizon raises the nose for take-off. | Moves the aim circle. The autopilot banks toward the circle and pulls the nose onto it, then rolls the wings level when the nose arrives. |
+| Mouse | Moves the aim circle, at 0.0016 radians per pixel. Left and right steer the nose wheel toward it. Pulling the mouse back raises the aim and lifts the nose for take-off. | Moves the aim circle: left and right turn, back climbs, forward dives. The autopilot banks toward the circle and pulls the nose onto it, then rolls the wings level when the nose arrives. |
 | `W` / `S` | Raise or lower the throttle. It holds its setting when released. | Same |
 | `A` / `D` | Steer the nose wheel directly. | Roll left or right, overriding the mouse. |
-| `↑` / `↓` | Raise or lower the nose, overriding the mouse. | Pitch, overriding the mouse. |
+| `↓` / `↑` | Raise or lower the nose, like pulling back or pushing forward on a yoke, overriding the mouse. | Same |
 | `Space` | Wheel brakes | — |
 | `V` | Chase view or cockpit view. Both look along the aim. | Same |
 
@@ -22,7 +22,7 @@ The HUD draws the aim circle and a small cross where the nose points. It shows a
 - **Rigid body.** This is the same 3D rigid body the cars use. Three landing-gear wheels use the car suspension and tire model. The nose wheel steers, and the main wheels brake.
 - **Lift and drag.** Angle of attack is measured between the airflow and the wing. The lift coefficient rises linearly from the spec's zero-angle lift to its maximum, then falls past the stall. Lift acts at right angles to the airflow. Drag is parasitic drag plus induced drag. Sideslip produces a side force.
 - **Thrust.** Propeller thrust fades with airspeed. Jet thrust stays nearly constant.
-- **Control.** Pitch, roll, and yaw commands set target rotation rates. Control authority grows with dynamic pressure, so controls are soft at low speed and crisp at cruise. Aerodynamic damping and a weathervane tendency keep the nose pointed into the airflow.
+- **Control.** Pitch, roll, and yaw commands set target rotation rates, up to 0.75 rad/s in pitch and 1.2 rad/s (Cessna) or 2.0 rad/s (A-37B) in roll. Control authority grows with dynamic pressure, so controls are soft at low speed and crisp at cruise. Aerodynamic damping and a weathervane tendency keep the nose pointed into the airflow.
 - **Mouse aim.** The aim is a world direction. The autopilot converts it into the airplane's frame. It commands pitch toward the aim, rolls toward the aim when the aim is well off the nose, and levels the wings when the aim is close.
 
 ## Take-off, landing, and crashes
@@ -30,7 +30,7 @@ The HUD draws the aim circle and a small cross where the nose points. It shows a
 - Take off from anywhere you have room. When the wings lift the weight, the airplane leaves the ground. The Cessna lifts off at about 27 m/s and the A-37B at about 53 m/s.
 - **Tail-strike protection.** On the ground and within 3 m of it, the mouse-aim autopilot holds the nose at or below 11°, however high you aim.
 - A **landing** happens when the gear touches down with a descent of at most 4 m/s, a bank of at most 15°, and only the wheels touching. After a landing, stopping at 0.5 m/s or less on the runway shows **Landing complete**.
-- A **crash** happens on any of these: touching down too hard or banked; touching the ground with a wing, the nose, or the tail while airborne; scraping them into the ground faster than 1.5 m/s while taxiing; hitting a building or tree faster than 3 m/s; or landing in the bay. The aircraft freezes and the HUD offers **R** to reset at its parking spot.
+- A **crash** happens on any of these: touching down too hard or banked; touching the ground with a wing, the nose, or the tail while airborne; scraping them into the ground faster than 1.5 m/s while taxiing; hitting a building or tree faster than 3 m/s; or landing in the bay. The aircraft freezes and you take 30 damage ([spec 08](08-player-and-carjacking.md)). Press **R** to reset it at its parking spot, or **E** to climb out of the wreck. To reset a wreck later, climb back in and press **R**.
 - Flying more than 2 km beyond the map edge shows a turn-back warning. At 3 km beyond, it counts as a crash.
 
 ## Acceptance checks
@@ -42,6 +42,7 @@ These checks are unit tests in `tests/unit/flight.test.ts`, except where marked.
 | Tail-strike protection | With the aim 40° up, the A-37B takes off without its nose passing 12.5° while within 2 m of the ground. |
 | Rests on its gear | Both aircraft settle on three wheels, level, with their weight on the mains. |
 | Take-off roll | With full throttle and the aim raised 10°, the Cessna leaves the ground between 22 and 30 m/s within 600 m. The A-37B leaves between 42 and 56 m/s within 850 m. Below those speeds, nose-up input does not lift the airplane. |
+| Yoke-style pitch and gentler aim | Moving the mouse down raises the aim. Each pixel moves the aim 0.0016 rad. `↓` pitches the nose up. |
 | Mouse aim turns | In level cruise, aiming 90° to the right turns the heading at least 80° to the right within 25 s. The airplane banks right while turning and returns to wings level within 15° once the aim is reached. |
 | Climb and descend | Aiming 10° above the horizon at full throttle climbs. Aiming 5° below descends. Altitude holds roughly level when the aim is on the horizon. |
 | Stall | Holding the nose high with no throttle lets airspeed bleed off until lift drops and the nose falls. |

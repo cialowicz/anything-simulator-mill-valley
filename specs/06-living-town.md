@@ -11,7 +11,8 @@ Mill Valley is busy. Cars drive the real streets and stop for each other and for
 - **Speed.** Target speeds are 29 m/s on the freeway, 18 m/s on primary roads, 15 on secondary, 13 on tertiary, 10 on residential, and 14 on links. Cars slow for bends ahead and to 6 m/s before a turn at a junction.
 - **Routing.** At each junction a car picks a random allowed exit. It avoids U-turns unless the road is a dead end.
 - **Following and yielding.** Each car looks ahead along its heading for other NPC cars, the player's vehicle, and people in the road. It keeps a gap of at least 6 m plus 1.2 s of travel. It stops for anything within its stopping distance. A car that has waited more than 6 s behind another stopped NPC eases through to break any gridlock. It never eases through the player.
-- **Being hit.** NPC cars are solid to the player's vehicle. A car the player hits stops for 3 s.
+- **Being hit.** NPC cars are solid to the player's vehicle. A car the player hits stops for 3 s. An NPC car moving faster than 3 m/s that hits you on foot knocks you into a tumble.
+- **Temperaments and carjacking.** Drivers are cautious, bold, or reckless around you, and you can take any slow car. See [spec 08](08-player-and-carjacking.md).
 - **Population.** About 70 cars keep circulating within 800 m of the player. Cars that fall more than 900 m behind respawn on a random road 250 to 800 m away, out of sight in the haze. This keeps the town busy wherever you go.
 
 ## People

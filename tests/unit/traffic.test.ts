@@ -91,7 +91,7 @@ describe('NPC cars', () => {
     const t = new Traffic(street(), game.world, { cars: 0, people: 0, seed: 1 });
     game.npcs = t;
     Object.assign(game.walker, { x: 30, z: -150 });
-    const car = t.addCar(t.network.edges[0], true, 20);
+    const car = t.addCar(t.network.edges[0], true, 20, 'cautious');
     for (let s = 0; s < 30; s += dt) game.step(dt, new Set());
     expect(car.speed).toBeLessThan(0.1);
     expect(-car.z).toBeLessThan(150 - 4);
@@ -143,6 +143,60 @@ describe('NPC cars', () => {
     hold(game, [], 1);
     const near = t.cars.filter((c) => Math.hypot(c.x - 1400, c.z - 1400) < 900);
     expect(near.length).toBeGreaterThanOrEqual(0.8 * t.cars.length);
+  });
+});
+
+describe('driver temperaments', () => {
+  function walkerInLane(temper: 'cautious' | 'bold' | 'reckless', start = 20) {
+    const game = testGame({}, []);
+    game.resume();
+    const t = new Traffic(street(), game.world, { cars: 0, people: 0, seed: 1 });
+    game.npcs = t;
+    Object.assign(game.walker, { x: 1.75, z: -150, yaw: 0 });
+    const car = t.addCar(t.network.edges[0], true, start, temper);
+    return { game, t, car };
+  }
+
+  it('cautious drivers stop at least 5 m back', () => {
+    const { game, car } = walkerInLane('cautious');
+    for (let s = 0; s < 25; s += dt) game.step(dt, new Set());
+    expect(car.speed).toBeLessThan(0.1);
+    expect(-car.z - car.length / 2).toBeLessThan(150);
+    expect(150 - (-car.z + car.length / 2)).toBeGreaterThan(4.5);
+    expect(game.health).toBe(100);
+  });
+
+  it('bold drivers swerve around with room to spare and keep going', () => {
+    const { game, car } = walkerInLane('bold');
+    let clearance = Infinity;
+    for (let s = 0; s < 40; s += dt) {
+      game.step(dt, new Set());
+      if (Math.abs(car.z + 150) < car.length / 2 + 0.4) clearance = Math.min(clearance, Math.abs(car.x - 1.75) - car.width / 2 - 0.4);
+    }
+    expect(clearance).toBeGreaterThanOrEqual(1);
+    expect(-car.z).toBeGreaterThan(200);
+    expect(game.health).toBe(100);
+  });
+
+  it('reckless drivers floor it into a pedestrian in their lane', () => {
+    const { game } = walkerInLane('reckless', 140 - 15 + 2);
+    let hit = false;
+    for (let s = 0; s < 6 && !hit; s += dt) {
+      game.step(dt, new Set());
+      hit = game.walker.tumble !== null;
+    }
+    expect(hit).toBe(true);
+    expect(game.health).toBeLessThan(100);
+  });
+
+  it('assigns mostly cautious drivers, some bold and a few reckless ones', () => {
+    const t = new Traffic(grid(4, 100), flatWorld(), { cars: 0, people: 0, seed: 9 });
+    const tempers = Array.from({ length: 400 }, () => t.addCar(t.network.edges[0], true, 10).temper);
+    const share = (k: string) => tempers.filter((x) => x === k).length / tempers.length;
+    expect(share('cautious')).toBeGreaterThan(0.5);
+    expect(share('bold')).toBeGreaterThan(0.2);
+    expect(share('reckless')).toBeGreaterThan(0.04);
+    expect(share('reckless')).toBeLessThan(0.16);
   });
 });
 

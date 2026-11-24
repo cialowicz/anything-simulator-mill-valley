@@ -192,13 +192,21 @@ describe('plane models', () => {
   });
 });
 
+/** Joint positions in the person's frame, following each part's parent chain (rest pose). */
+function jointAt(person: PersonModel, part: keyof PersonModel['parts']): [number, number, number] {
+  const p = person.parts[part];
+  const base = p.parent ? jointAt(person, p.parent) : [0, 0, 0];
+  return [base[0] + p.pivot[0], base[1] + p.pivot[1], base[2] + p.pivot[2]];
+}
+
 function personBounds(person: PersonModel) {
   let low = Infinity,
     high = -Infinity;
-  for (const part of Object.values(person.parts)) {
-    const b = part.mesh.bounds();
-    low = Math.min(low, part.pivot[1] + b.min[1]);
-    high = Math.max(high, part.pivot[1] + b.max[1]);
+  for (const name of Object.keys(person.parts) as (keyof PersonModel['parts'])[]) {
+    const b = person.parts[name].mesh.bounds();
+    const y = jointAt(person, name)[1];
+    low = Math.min(low, y + b.min[1]);
+    high = Math.max(high, y + b.max[1]);
   }
   return { low, high };
 }
@@ -242,23 +250,32 @@ describe('people', () => {
         triangles += part.mesh.triangleCount;
       }
       expect(triangles).toBeLessThan(500);
-      expect(parts.leftArm.pivot[0]).toBeLessThan(0);
-      expect(parts.rightArm.pivot[0]).toBeGreaterThan(0);
-      expect(parts.leftLeg.pivot[0]).toBeLessThan(0);
-      expect(parts.rightLeg.pivot[0]).toBeGreaterThan(0);
-      for (const arm of [parts.leftArm, parts.rightArm]) {
-        expect(arm.pivot[1]).toBeGreaterThan(h * 0.7);
-        expect(arm.pivot[1]).toBeLessThan(h * 0.88);
-        expect(arm.mesh.bounds().max[1]).toBeLessThan(0.1);
+      expect(jointAt(person, 'leftUpperArm')[0]).toBeLessThan(0);
+      expect(jointAt(person, 'rightUpperArm')[0]).toBeGreaterThan(0);
+      expect(jointAt(person, 'leftThigh')[0]).toBeLessThan(0);
+      expect(jointAt(person, 'rightThigh')[0]).toBeGreaterThan(0);
+      for (const side of ['left', 'right'] as const) {
+        const shoulder = jointAt(person, `${side}UpperArm`)[1];
+        const elbow = jointAt(person, `${side}Forearm`)[1];
+        expect(shoulder).toBeGreaterThan(h * 0.7);
+        expect(shoulder).toBeLessThan(h * 0.88);
+        expect(elbow).toBeLessThan(shoulder - h * 0.12);
+        expect(elbow).toBeGreaterThan(h * 0.5);
+        expect(parts[`${side}UpperArm`].parent).toBe('torso');
+        expect(parts[`${side}Forearm`].parent).toBe(`${side}UpperArm`);
+        const hip = jointAt(person, `${side}Thigh`)[1];
+        const knee = jointAt(person, `${side}Shin`)[1];
+        expect(hip).toBeGreaterThan(h * 0.4);
+        expect(hip).toBeLessThan(h * 0.58);
+        expect(knee).toBeGreaterThan(h * 0.18);
+        expect(knee).toBeLessThan(hip - h * 0.15);
+        expect(parts[`${side}Shin`].parent).toBe(`${side}Thigh`);
+        // Each segment hangs below its joint, and the feet reach the ground.
+        for (const part of [`${side}UpperArm`, `${side}Forearm`, `${side}Thigh`, `${side}Shin`] as const)
+          expect(parts[part].mesh.bounds().max[1]).toBeLessThan(0.1);
+        expect(Math.abs(knee + parts[`${side}Shin`].mesh.bounds().min[1])).toBeLessThan(0.02);
       }
-      for (const leg of [parts.leftLeg, parts.rightLeg]) {
-        expect(leg.pivot[1]).toBeGreaterThan(h * 0.4);
-        expect(leg.pivot[1]).toBeLessThan(h * 0.58);
-        expect(leg.mesh.bounds().max[1]).toBeLessThan(0.1);
-        // Feet reach the ground.
-        expect(Math.abs(leg.pivot[1] + leg.mesh.bounds().min[1])).toBeLessThan(0.02);
-      }
-      expect(parts.head.pivot[1]).toBeGreaterThan(parts.leftArm.pivot[1]);
+      expect(jointAt(person, 'head')[1]).toBeGreaterThan(jointAt(person, 'leftUpperArm')[1]);
       expect(parts.head.mesh.bounds().min[1]).toBeGreaterThan(-0.1);
       expect(parts.torso.mesh.bounds().min[1]).toBeGreaterThan(-0.1);
     }

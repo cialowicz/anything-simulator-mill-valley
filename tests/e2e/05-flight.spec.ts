@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { aimSpeed } from '../../src/gameplay/simulation';
 import { advanceTime, captureMouse, driveFor, look, startPlaying, state } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
@@ -18,7 +19,7 @@ test('taxi the A-37B onto the runway, take off with the mouse, turn, then reset'
   await expect(page.locator('#objective')).toContainText('take off');
   // The jet faces the runway. Aim a quarter turn right, along runway 30, and taxi onto it.
   const parked = await state(page);
-  await look(page, Math.PI / 2 / 0.0025, 0);
+  await look(page, Math.PI / 2 / aimSpeed, 0);
   await driveFor(page, ['w'], 500);
   for (let i = 0; i < 40; i++) {
     await advanceTime(page, 400);
@@ -26,8 +27,8 @@ test('taxi the A-37B onto the runway, take off with the mouse, turn, then reset'
     const turned = Math.atan2(Math.sin(s.yaw - parked.yaw), Math.cos(s.yaw - parked.yaw));
     if (turned < -1.4) break;
   }
-  // Full power and raise the aim 10°.
-  await look(page, 0, -70);
+  // Full power, and pull the mouse back (down) to raise the aim 10°, like a yoke.
+  await look(page, 0, (10 * Math.PI) / 180 / aimSpeed);
   await driveFor(page, ['w'], 2000);
   for (let i = 0; i < 60; i++) {
     await advanceTime(page, 500);
@@ -37,8 +38,8 @@ test('taxi the A-37B onto the runway, take off with the mouse, turn, then reset'
   await advanceTime(page, 6000);
   const climbing = await state(page);
   expect(climbing.y).toBeGreaterThan(40);
-  // Aim left: the airplane banks and turns.
-  await look(page, -400, 40);
+  // Aim left and a little down: the airplane banks and turns.
+  await look(page, -1 / aimSpeed, -0.1 / aimSpeed);
   await advanceTime(page, 8000);
   const turned = await state(page);
   expect(Math.cos(turned.yaw - climbing.yaw)).toBeLessThan(0.7);

@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { Animator, type Motion, type Pose } from '../../src/gameplay/animation';
+
+const still: Motion = { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: 1.75 };
+const dt = 1 / 60;
+
+function cycle(motion: Motion, seconds = 3) {
+  const a = new Animator();
+  const poses: Pose[] = [];
+  for (let t = 0; t < seconds; t += dt) poses.push(a.update(dt, motion));
+  return poses;
+}
+const x = (pose: Pose, joint: keyof Pose['joints']) => pose.joints[joint][0];
+const peak = (poses: Pose[], f: (p: Pose) => number) => Math.max(...poses.map((p) => Math.abs(f(p))));
+
+describe('walk and run cycles', () => {
+  it('swings the legs in opposite phase', () => {
+    for (const p of cycle({ ...still, forward: 1.4 }).slice(30))
+      expect(x(p, 'leftThigh') + x(p, 'rightThigh')).toBeCloseTo(0, 0);
+  });
+
+  it('bends knees only backward and elbows only forward in every state', () => {
+    const states: Motion[] = [
+      still,
+      { ...still, forward: 1.4 },
+      { ...still, forward: 7 },
+      { ...still, forward: -1.4 },
+      { ...still, airborne: true, vy: 3 },
+      { ...still, airborne: true, vy: -12 },
+      { ...still, swimming: true, forward: 2 },
+    ];
+    for (const m of states)
+      for (const p of cycle(m)) {
+        for (const knee of ['leftShin', 'rightShin'] as const) expect(x(p, knee)).toBeLessThanOrEqual(0.01);
+        for (const elbow of ['leftForearm', 'rightForearm'] as const) expect(x(p, elbow)).toBeGreaterThanOrEqual(-0.01);
+      }
+  });
+
+  it('runs with a wider stride, bent elbows and a forward lean', () => {
+    const walk = cycle({ ...still, forward: 1.4 }),
+      run = cycle({ ...still, forward: 7 });
+    expect(peak(run, (p) => x(p, 'leftThigh'))).toBeGreaterThan(peak(walk, (p) => x(p, 'leftThigh')) * 1.3);
+    expect(peak(run, (p) => x(p, 'leftForearm'))).toBeGreaterThan(peak(walk, (p) => x(p, 'leftForearm')) + 20);
+    const lean = (poses: Pose[]) => poses.slice(30).reduce((s, p) => s + x(p, 'torso'), 0) / (poses.length - 30);
+    expect(lean(run)).toBeLessThan(lean(walk) - 4);
+    // The body bobs while moving.
+    expect(peak(run, (p) => p.bob)).toBeGreaterThan(0.02);
+  });
+
+  it('stands nearly still when idle', () => {
+    for (const p of cycle(still)) for (const angles of Object.values(p.joints)) for (const a of angles) expect(Math.abs(a)).toBeLessThan(12);
+  });
+});
+
+describe('jumping, falling, swimming and tumbling', () => {
+  it('tucks the knees in the air and squats on landing', () => {
+    const a = new Animator();
+    let air: Pose = a.update(dt, still);
+    for (let i = 0; i < 20; i++) air = a.update(dt, { ...still, airborne: true, vy: 1 });
+    expect(x(air, 'leftThigh')).toBeGreaterThan(20);
+    expect(x(air, 'leftShin')).toBeLessThan(-30);
+    const land = a.update(dt, still);
+    expect(land.bob).toBeLessThan(-0.03);
+    let later = land;
+    for (let i = 0; i < 40; i++) later = a.update(dt, still);
+    expect(Math.abs(later.bob)).toBeLessThan(0.01);
+  });
+
+  it('flails the arms in a long fall', () => {
+    const fall = cycle({ ...still, airborne: true, vy: -12 }, 1);
+    expect(peak(fall, (p) => p.joints.leftUpperArm[2])).toBeGreaterThan(50);
+  });
+
+  it('curls up for a tuck and flails for a ragdoll', () => {
+    const tuck = cycle({ ...still, tumble: { mode: 'tuck', energy: 1, seed: 1 } }, 0.5).at(-1)!;
+    expect(x(tuck, 'leftThigh')).toBeGreaterThan(80);
+    expect(x(tuck, 'leftShin')).toBeLessThan(-90);
+    const flop = cycle({ ...still, tumble: { mode: 'flop', energy: 1, seed: 1 } }, 1);
+    const spread = Math.max(...flop.map((p) => p.joints.leftUpperArm[2])) - Math.min(...flop.map((p) => p.joints.leftUpperArm[2]));
+    expect(spread).toBeGreaterThan(40);
+    // Getting up blends back toward standing.
+    const a = new Animator();
+    a.update(dt, { ...still, tumble: { mode: 'tuck', energy: 0, seed: 1 } });
+    const half = a.update(dt, { ...still, getUp: 0.5 });
+    const done = a.update(dt, { ...still, getUp: 1 });
+    expect(x(half, 'leftThigh')).toBeGreaterThan(x(done, 'leftThigh'));
+  });
+
+  it('strokes with the arms while swimming', () => {
+    const swim = cycle({ ...still, swimming: true, forward: 1.5 });
+    expect(peak(swim, (p) => x(p, 'leftUpperArm'))).toBeGreaterThan(60);
+  });
+});

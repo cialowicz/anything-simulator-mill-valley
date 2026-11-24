@@ -20,16 +20,27 @@ export interface VehicleModel {
   propeller?: { mesh: MeshData; hub: Vec3 };
 }
 
-export type PersonPart = 'torso' | 'head' | 'leftArm' | 'rightArm' | 'leftLeg' | 'rightLeg';
+export type PersonPart =
+  | 'torso'
+  | 'head'
+  | 'leftUpperArm'
+  | 'leftForearm'
+  | 'rightUpperArm'
+  | 'rightForearm'
+  | 'leftThigh'
+  | 'leftShin'
+  | 'rightThigh'
+  | 'rightShin';
 
 export interface PersonModel {
   /**
-   * Each limb is modeled hanging straight down with its pivot (shoulder or hip) at the
-   * origin, so the renderer can swing it by rotating about x. Torso and head use their own
-   * pivots too. `pivot` is where that origin sits in the person's frame (feet at y = 0,
-   * facing -z).
+   * A jointed body. Each part is modeled with its joint (hip, shoulder, elbow, knee, neck)
+   * at the origin, and limbs hang straight down so the renderer can bend them about x.
+   * `pivot` places that joint in its parent part's frame, or in the person's frame (feet at
+   * y = 0, facing -z) for parts without a parent. Legs hang from the hips, the head and
+   * arms ride on the torso, and forearms and shins hang from the elbows and knees.
    */
-  parts: Record<PersonPart, { mesh: MeshData; pivot: Vec3 }>;
+  parts: Record<PersonPart, { mesh: MeshData; pivot: Vec3; parent: PersonPart | null }>;
   height: number;
 }
 
