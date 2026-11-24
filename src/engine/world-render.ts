@@ -211,12 +211,15 @@ export class WorldRenderer {
       b.entity.setEulerAngles(Math.sin(time * 0.7 + b.phase) * 2.5, (b.yaw * 180) / Math.PI, Math.sin(time * 0.6 + b.phase * 2) * 4);
     }
     const q = this.quality;
+    // Distance to a chunk's nearest corner, roughly: its center less half its diagonal.
+    const half = CHUNK_CELLS * this.world.terrain.cell * Math.SQRT1_2;
     const ranked = this.chunks
-      .map((c) => ({ c, d: Math.max(0, Math.hypot(c.center.x - camera.x, c.center.z - camera.z) - 450) }))
+      .map((c) => ({ c, d: Math.max(0, Math.hypot(c.center.x - camera.x, c.center.z - camera.z) - half) }))
       .sort((a, b) => a.d - b.d);
     let work = 0;
     for (const { c, d } of ranked) {
-      c.wanted = d < q.fineTerrain ? 1 : d < q.detail ? 2 : 4;
+      // Full 5 m detail close by, 10 m to the edge of the detail radius, 40 m beyond.
+      c.wanted = d < q.fineTerrain ? 1 : d < q.detail ? 2 : 8;
       if (c.lod !== c.wanted && (work < budget || !c.terrain)) {
         this.setTerrain(c, c.wanted);
         work++;

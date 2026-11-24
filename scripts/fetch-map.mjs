@@ -2,7 +2,7 @@
 // `npm run map:build` to regenerate public/data/. The raw cache is not committed.
 //
 // - Roads, trails, buildings and land cover: OpenStreetMap via the Overpass API (ODbL).
-// - Elevation: Terrain Tiles on AWS Open Data (Terrarium encoding, zoom 14).
+// - Elevation: Terrain Tiles on AWS Open Data (Terrarium encoding, zoom 15).
 import { mkdir, writeFile, access } from 'node:fs/promises';
 import { area, rawDir } from './map-area.mjs';
 
@@ -102,7 +102,7 @@ else {
   await writeFile(poiFile, Buffer.from(await response.arrayBuffer()));
 }
 
-const zoom = 14;
+const zoom = 15;
 const tileX = (lon) => Math.floor(((lon + 180) / 360) * 2 ** zoom);
 const tileY = (lat) => {
   const r = (lat * Math.PI) / 180;
