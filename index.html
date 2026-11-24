@@ -25,7 +25,7 @@
           <details>
             <summary>Controls</summary>
             <p>
-              <b>On foot:</b> WASD walk, Shift run, Space jump, E enter a vehicle.<br />
+              <b>On foot:</b> WASD walk, Shift run, Space jump, E enter a vehicle. 1 bat, 2 pistol, 3 shotgun, 4 rifle, Q put away; click to swing or fire, right-click to aim, F to reload.<br />
               <b>Driving:</b> W gas, S brake and reverse, A/D steer, Space handbrake. E jumps out, even
               at speed (ouch!). Walk up to a slow car in traffic and press E to take it.<br />
               <b>Flying:</b> point with the mouse where you want to go; pull the mouse back to climb, like
@@ -97,6 +97,7 @@
           <canvas id="map" role="img" width="180" height="130" aria-label="Local map"></canvas
           ><small id="location"></small>
         </div>
+        <div class="instrument weapon" id="weapon" hidden><small>Weapon</small><strong id="ammo"></strong></div>
         <div class="instrument telemetry"><strong id="speed"></strong><span id="details"></span></div>
         <div id="direction" hidden><span class="arrow" aria-hidden="true"></span><span class="text"></span><span class="distance"></span></div>
         <div id="prompt"></div>

@@ -53,6 +53,11 @@ export interface Motion {
   tumble?: { mode: 'tuck' | 'flop'; energy: number; seed: number };
   /** 0–1 progress of standing back up after a tumble. */
   getUp?: number;
+  /**
+   * A weapon in hand: which kind, the aim pitch in radians (up positive), the bat swing's
+   * progress (0–1, or -1 when not swinging) and recoil (0–1).
+   */
+  hold?: { weapon: 'bat' | 'pistol' | 'long'; pitch: number; swing: number; recoil: number };
   /** Seated on a bike: how to sit, and the pedaling rate in radians per second. */
   riding?: { posture: Posture; pedal: number };
 }
@@ -146,6 +151,7 @@ export class Animator {
         this.land = Math.max(0, this.land - dt);
       }
     }
+    if (m.hold && !m.tumble && !m.riding && !(m.getUp !== undefined && m.getUp < 1) && !m.swimming) this.holdWeapon(pose, m.hold);
     // Joints only bend the way joints bend.
     for (const knee of ['leftShin', 'rightShin'] as const) pose.joints[knee][0] = Math.min(0, pose.joints[knee][0]);
     for (const elbow of ['leftForearm', 'rightForearm'] as const) pose.joints[elbow][0] = Math.max(0, pose.joints[elbow][0]);
@@ -181,6 +187,42 @@ export class Animator {
     j.head = [-lean * 0.5, 0, 0];
     const bob = (0.015 + 0.04 * run) * a * Math.cos(2 * p) - (0.01 + 0.03 * run) * a;
     return { bob, joints: j };
+  }
+
+  /** Arms (and for the bat, the torso) for holding, aiming and swinging a weapon. */
+  private holdWeapon(pose: Pose, h: NonNullable<Motion['hold']>) {
+    const j = pose.joints;
+    const aim = (h.pitch * 180) / Math.PI;
+    const kick = h.recoil * 12;
+    if (h.weapon === 'pistol') {
+      j.rightUpperArm = [82 + aim + kick, 0, 12];
+      j.rightForearm = [8, 0, 0];
+      j.leftUpperArm = [74 + aim + kick, 0, -28];
+      j.leftForearm = [32, 0, 0];
+      j.torso = [j.torso[0], j.torso[1] * 0.3, 0];
+    } else if (h.weapon === 'long') {
+      j.rightUpperArm = [40 + aim * 0.8 + kick, 0, 38];
+      j.rightForearm = [95, 0, 0];
+      j.leftUpperArm = [78 + aim + kick, 0, -12];
+      j.leftForearm = [22, 0, 0];
+      j.torso = [j.torso[0], -12 + j.torso[1] * 0.3, 0];
+    } else if (h.swing < 0) {
+      // Bat on the shoulder.
+      j.rightUpperArm = [125, 0, 25];
+      j.rightForearm = [110, 0, 0];
+      j.leftUpperArm = [95, 0, -5];
+      j.leftForearm = [90, 0, 0];
+    } else {
+      // Wind up and swing through, twisting from right to left.
+      const t = h.swing;
+      const arc = t < 0.25 ? t / 0.25 : 1 - (t - 0.25) / 0.75;
+      const through = Math.min(1, Math.max(0, (t - 0.15) / 0.5));
+      j.torso = [j.torso[0] - 8, 45 - 100 * through, 0];
+      j.rightUpperArm = [125 - 75 * through, 0, 25 + 30 * through];
+      j.rightForearm = [100 - 80 * through * (1 - arc * 0.2), 0, 0];
+      j.leftUpperArm = [95 - 40 * through, 0, -5];
+      j.leftForearm = [90 - 60 * through, 0, 0];
+    }
   }
 
   /** Sitting on a bike, pedaling a bicycle. */

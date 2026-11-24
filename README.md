@@ -17,7 +17,7 @@ Open the local URL that Vite prints and click **Play** to capture the mouse.
 
 | Where | Controls |
 | --- | --- |
-| On foot | WASD walk, Shift run, Space jump, mouse look. Walk up to a vehicle and press **E**. Walk up to a slow car in traffic and press **E** to take it! |
+| On foot | WASD walk, Shift run, Space jump, mouse look. Walk up to a vehicle and press **E**. Walk up to a slow car in traffic and press **E** to take it! **1** bat, **2** pistol, **3** shotgun, **4** rifle, **Q** put it away. Click to swing or fire, right-click to aim (the rifle zooms), **F** to reload. |
 | Driving | W gas, S brake then reverse, A/D steer, Space handbrake (slide around corners!), **H** horn. **E** gets out at any speed: you tuck and roll, or ragdoll if you're going fast, and it hurts. Crashes dent the car and can wreck the engine. **R** tows it back, good as new. |
 | Flying | Point the mouse where you want to go: the airplane banks to follow the circle. Up and down work like a yoke: pull the mouse back (down) to climb. W/S set the throttle. On the runway, pull back to take off. A/D and ↓/↑ override roll and pitch. Space brakes the wheels. After a crash, E climbs out. |
 | Anywhere | **V** switches first and third person, **R** resets, **Tab** opens the big map, **M** mutes, and **Esc** pauses. The pause menu can jump you downtown, to the Old Railroad Grade, to Tam Valley Elementary, or to the airfield, give you directions to any of them, and has **Settings**. |

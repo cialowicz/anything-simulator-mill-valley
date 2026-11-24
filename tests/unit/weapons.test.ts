@@ -1,0 +1,200 @@
+import { describe, expect, it } from 'vitest';
+import { Armory, weaponStats } from '../../src/gameplay/weapons';
+import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
+import { Wildlife } from '../../src/gameplay/animals';
+import { buildEdge, Kind } from '../../src/world/map';
+import { V3 } from '../../src/physics/math';
+import type { Simulation } from '../../src/gameplay/simulation';
+import { dt, testGame } from './helpers';
+
+const trigger = new Set(['Mouse0']);
+const run = (game: Simulation, seconds: number, keys: Set<string> = new Set()) => {
+  for (let t = 0; t < seconds; t += dt) game.step(dt, keys);
+};
+
+describe('the armory', () => {
+  it('fires each gun at its rate, empties the magazine, reloads, and fires again', () => {
+    for (const id of ['pistol', 'shotgun', 'rifle'] as const) {
+      const a = new Armory(1);
+      a.select(id);
+      const s = weaponStats[id];
+      const times: number[] = [];
+      for (let t = 0; t < s.rate * (s.magazine! - 1) + s.reload! + s.rate * 0.5; t += dt) if (a.update(dt, true)) times.push(t);
+      expect(times.length).toBe(s.magazine! + 1);
+      for (let i = 1; i < s.magazine!; i++) expect(times[i] - times[i - 1]).toBeCloseTo(s.rate, 1);
+      const gap = times[s.magazine!] - times[s.magazine! - 1];
+      expect(gap).toBeGreaterThanOrEqual(s.reload! - 0.02);
+      expect(gap).toBeLessThan(s.reload! + s.rate + 0.05);
+    }
+  });
+
+  it('reloads early on F, and switching cancels a reload', () => {
+    const a = new Armory(1);
+    a.select('pistol');
+    a.update(dt, true);
+    expect(a.loaded.pistol).toBe(11);
+    a.reload();
+    for (let t = 0; t < 1.25; t += dt) a.update(dt, false);
+    expect(a.loaded.pistol).toBe(12);
+    a.update(dt, true);
+    a.reload();
+    a.update(0.5, false);
+    a.select('rifle');
+    a.select('pistol');
+    expect(a.reloading).toBe(0);
+    expect(a.loaded.pistol).toBe(11);
+  });
+
+  it('sprays shotgun pellets inside a 5° cone', () => {
+    const a = new Armory(9);
+    a.select('shotgun');
+    const fire = a.update(dt, true)!;
+    expect(fire.pellets).toHaveLength(8);
+    const forward = new V3(0, 0, -1);
+    for (const d of a.spread(forward, fire.pellets)) expect(Math.acos(d.dot(forward))).toBeLessThanOrEqual((5 * Math.PI) / 180 / 2 + 1e-9);
+  });
+});
+
+/** One long north–south street with the player standing on it at z = 0, facing north. */
+function town() {
+  const nodes = [
+    { x: 0, z: 200 },
+    { x: 0, z: -400 },
+  ];
+  const network: RoadNetwork = { nodes, edges: [buildEdge(0, 0, 1, nodes, Kind.Residential, 8)] };
+  const game = testGame({ boxes: [[-5, -32, 5, -30, 6]] }, [{ id: 'maluch', model: 'maluch', x: 30, z: 0, yaw: 0 }]);
+  game.resume();
+  const traffic = new Traffic(network, game.world, { cars: 0, people: 0, seed: 2 });
+  game.npcs = traffic;
+  Object.assign(game.walker, { x: 0, z: 0, yaw: 0 });
+  return { game, traffic, edge: network.edges[0] };
+}
+/** A pedestrian standing still at distance `ahead` north of the player. */
+function bystander(traffic: Traffic, edge: RoadNetwork['edges'][number], ahead: number) {
+  // The edge runs north from z = 200, so `s` = 200 + ahead puts them at z = -ahead.
+  const p = traffic.addPerson(edge, true, 200 + ahead);
+  p.dog = null;
+  p.cycle = null;
+  p.side = p.baseSide = 0;
+  p.x = 0;
+  p.pace = 0.0001;
+  return p;
+}
+
+describe('shooting', () => {
+  it('works on foot only', () => {
+    const { game } = town();
+    game.selectWeapon('pistol');
+    Object.assign(game.walker, game.entryPoint('maluch', -1));
+    game.interact();
+    expect(game.mode).toBe('maluch');
+    expect(game.armory.current).toBeNull();
+    run(game, 0.5, trigger);
+    expect(game.shots).toHaveLength(0);
+  });
+
+  it('stops at the first thing it meets', () => {
+    const { game, traffic, edge } = town();
+    const near = bystander(traffic, edge, 10);
+    const far = bystander(traffic, edge, 20);
+    game.selectWeapon('rifle');
+    run(game, dt, trigger);
+    expect(game.shots[0].hit).toBe('person');
+    expect(near.down).toBeGreaterThan(0);
+    expect(far.down).toBe(0);
+    // A wall stands 30 m north; a person behind it is safe.
+    const hidden = bystander(traffic, edge, 40);
+    traffic.people.splice(0, 2);
+    game.shots.length = 0;
+    run(game, 1.2, trigger);
+    expect(game.shots[0].hit).toBe('world');
+    expect(hidden.down).toBe(0);
+    // Aiming down hits the ground in front of you.
+    game.lookPitch = -0.6;
+    game.shots.length = 0;
+    run(game, 1.2, trigger);
+    expect(game.shots[0].hit).toBe('world');
+    expect(game.shots[0].to.y).toBeLessThan(0.05);
+  });
+
+  it('knocks people over; they get up and run, and gunshots scatter the crowd within 40 m', () => {
+    const { game, traffic, edge } = town();
+    const target = bystander(traffic, edge, 8);
+    const nearby = bystander(traffic, edge, -30);
+    const distant = traffic.addPerson(edge, true, 200 - 120);
+    distant.pace = 0.0001;
+    game.selectWeapon('pistol');
+    run(game, dt, trigger);
+    expect(target.down).toBeGreaterThan(2.5);
+    expect(nearby.panic).toBeGreaterThan(7);
+    expect(distant.panic).toBe(0);
+    run(game, 3.2);
+    expect(target.down).toBe(0);
+    expect(target.panic).toBeGreaterThan(0);
+    expect(target.speed).toBeGreaterThan(3);
+    // Running away: farther than before.
+    expect(Math.hypot(target.x - game.walker.x, target.z - game.walker.z)).toBeGreaterThan(8);
+  });
+
+  it('stalls an NPC car after five pistol hits, and the driver runs', () => {
+    const { game, traffic, edge } = town();
+    const car = traffic.addCar(edge, true, 200 + 12, 'cautious');
+    car.speed = 0;
+    car.stunned = 1e9;
+    game.walker.x = car.x;
+    // Let traffic register the car, and aim at its doors rather than over its roof.
+    run(game, dt);
+    game.lookPitch = -0.03;
+    game.selectWeapon('pistol');
+    const people = traffic.people.length;
+    run(game, 0.22 * 4 + 0.05, trigger);
+    expect(car.disabled).toBe(true);
+    expect(car.health).toBeLessThanOrEqual(0);
+    expect(traffic.people.length).toBe(people + 1);
+    expect(traffic.people.at(-1)!.panic).toBeGreaterThan(0);
+  });
+
+  it('defeats a coyote, which fades away, but only knocks a deer over', () => {
+    const { game } = town();
+    const wild = new Wildlife(game.world, () => 'open', { herds: 0, packs: 0, lions: 0, seed: 1 });
+    game.wildlife = wild;
+    const [coyote] = wild.addGroup('coyote', 0, -10, 1);
+    coyote.state = 'roam';
+    // Aim down a little, at a coyote's height 10 m away.
+    game.lookPitch = -0.11;
+    game.selectWeapon('rifle');
+    run(game, dt, trigger);
+    expect(coyote.state).toBe('defeated');
+    run(game, 2.1);
+    expect(wild.animals).not.toContain(coyote);
+    const [deer] = wild.addGroup('deer', 0, -10, 1);
+    for (let i = 0; i < 4; i++) run(game, 1.2, trigger);
+    expect(wild.animals).toContain(deer);
+    expect(['down', 'flee']).toContain(deer.state);
+  });
+
+  it('dents and wears your own parked car', () => {
+    const { game } = town();
+    game.walker.yaw = -Math.PI / 2; // face east, toward the Maluch at x = 30
+    game.lookPitch = -0.02;
+    game.selectWeapon('pistol');
+    run(game, dt, trigger);
+    const e = game.entry('maluch')!;
+    expect(e.condition).toBeLessThan(100);
+    expect(e.dents.length).toBe(1);
+  });
+});
+
+describe('the bat', () => {
+  it('hits and shoves someone in front, and misses someone behind', () => {
+    const { game, traffic, edge } = town();
+    const front = bystander(traffic, edge, 1.5);
+    const behind = bystander(traffic, edge, -1.5);
+    game.selectWeapon('bat');
+    run(game, dt, trigger);
+    run(game, 0.2);
+    expect(front.down).toBeGreaterThan(0);
+    expect(Math.hypot(front.push.x, front.push.z)).toBeGreaterThan(0.1);
+    expect(behind.down).toBe(0);
+  });
+});

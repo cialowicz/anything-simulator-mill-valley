@@ -63,6 +63,7 @@ export class CameraRig {
       this.smoothed = null;
       return;
     }
+    if (sim.mode !== 'foot') cam.camera!.fov = 60;
     if (sim.mode !== this.lastMode) {
       this.smoothed = null;
       this.lastMode = sim.mode;
@@ -90,6 +91,26 @@ export class CameraRig {
         this.smoothed = this.smoothed ? this.smoothed.lerp(this.smoothed, point, 1 - Math.exp(-dt * 6)) : point;
         cam.setPosition(this.smoothed);
         cam.lookAt(focus);
+        return;
+      }
+      const armed = sim.armory.current;
+      const zoom = armed === 'rifle' && sim.armory.aiming ? 3 : 1;
+      cam.camera!.fov = 60 / zoom;
+      if (armed && !sim.firstPerson) {
+        // Over the right shoulder, looking exactly where the crosshair points.
+        const dir = new Vec3(-Math.sin(w.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(w.yaw) * Math.cos(pitch));
+        const right = new Vec3(Math.cos(w.yaw), 0, -Math.sin(w.yaw));
+        const aiming = sim.armory.aiming;
+        // A zoomed rifle looks through the scope from the eyes; otherwise over the shoulder.
+        const scope = zoom > 1;
+        const shoulder = scope
+          ? new Vec3(w.x, w.y + 1.5, w.z).add(dir.clone().mulScalar(0.35))
+          : new Vec3(w.x, w.y + 1.6, w.z).add(right.clone().mulScalar(aiming ? 0.45 : 0.6));
+        const desired = scope ? shoulder.clone() : shoulder.clone().sub(dir.clone().mulScalar(aiming ? 1.6 : 2.8));
+        const point = this.clear(shoulder, desired);
+        this.smoothed = this.smoothed ? this.smoothed.lerp(this.smoothed, point, 1 - Math.exp(-dt * 20)) : point;
+        cam.setPosition(this.smoothed);
+        cam.lookAt(this.smoothed.clone().add(dir));
         return;
       }
       if (sim.firstPerson) {

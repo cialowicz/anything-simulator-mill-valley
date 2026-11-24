@@ -11,6 +11,7 @@ import type { PhysicsWorld } from '../physics/world';
 import type { Layout, ParkingSpot } from './fleet';
 import { specs, type CarStyle, type ModelId, type VehicleSpec } from './vehicles';
 import type { Spot } from './shops';
+import { Armory, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
 import { conditionLoss, damageRules, enginePower, stage, type Dent } from './damage';
 
 export const radians = degrees;
@@ -97,6 +98,26 @@ export interface TakenCar {
   speed: number;
 }
 
+/** Something shots and swings can hit: an upright cylinder with a reaction. */
+export interface Target {
+  kind: 'person' | 'car' | 'animal' | 'vehicle';
+  x: number;
+  z: number;
+  y0: number;
+  y1: number;
+  radius: number;
+  /** `push` is the shove direction (m/s) and `melee` true for the bat. */
+  hit(damage: number, push: { x: number; z: number }, point: V3, melee: boolean): void;
+}
+
+/** One shot, for tracers, flashes and sounds. */
+export interface Shot {
+  weapon: WeaponId;
+  from: V3;
+  to: V3;
+  hit: Target['kind'] | 'world' | null;
+}
+
 /** NPC systems the simulation steps and collides with. */
 export interface Npcs {
   step(dt: number, sim: Simulation): void;
@@ -106,6 +127,10 @@ export interface Npcs {
   carAt?(x: number, z: number, reach: number): { id: number; name: string; distance: number } | undefined;
   /** Takes an NPC car out of traffic, puts its driver on the sidewalk and returns its pose. */
   takeCar?(id: number): TakenCar | undefined;
+  /** Things shots can hit near (x, z). */
+  targets?(x: number, z: number, range: number): Target[];
+  /** A gunshot at (x, z): people nearby run away. */
+  alarm?(x: number, z: number, radius: number): void;
 }
 
 const axis = (keys: ReadonlySet<string>, positive: string, negative: string) =>
@@ -135,7 +160,14 @@ export class Simulation {
   spots: Spot[] = [];
   onVisit?: (spot: Spot) => void;
   /** Animals and anything else that lives around the player. */
-  wildlife?: { step(dt: number, sim: Simulation): void };
+  wildlife?: { step(dt: number, sim: Simulation): void; targets?(x: number, z: number, range: number): Target[] };
+  /** The weapons you carry on foot. */
+  readonly armory = new Armory(7);
+  /** Shots and swings since the renderer last collected them. */
+  readonly shots: Shot[] = [];
+  readonly swings: { at: V3; time: number; hit: boolean }[] = [];
+  /** Where the crosshair points (the camera's line of sight), or null to aim from the eyes. */
+  aimRay: { origin: V3; dir: V3 } | null = null;
   /** Mouse sensitivity multiplier from the settings. */
   sensitivity = 1;
   /** Pull the mouse back (and press ↓) to climb. */
@@ -357,6 +389,7 @@ export class Simulation {
       if (!target) return;
       if (target.startsWith('npc:')) return this.takeCar(Number(target.slice(4)));
       const e = this.byId.get(target)!;
+      this.armory.select(null);
       this.mode = target;
       e.physics.driven = true;
       e.physics.body.wake();
@@ -431,6 +464,7 @@ export class Simulation {
     if (taken.length >= takenLimit) this.removeVehicle(taken[0]);
     this.vehicles.push(entry);
     this.byId.set(entry.id, entry);
+    this.armory.select(null);
     this.mode = entry.id;
     this.center();
     this.message("Hey, that's my car!");
@@ -514,6 +548,140 @@ export class Simulation {
       this.best = Math.min(this.best ?? Infinity, this.elapsed);
       this.nextGate = 0;
     } else this.nextGate++;
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Weapons
+
+  /** Picks a weapon on foot (null puts it away). */
+  selectWeapon(id: WeaponId | null) {
+    if (this.mode !== 'foot' || this.paused) return;
+    this.armory.select(id);
+  }
+
+  /** Cycles through holstered, bat, pistol, shotgun and rifle. */
+  cycleWeapon(step: number) {
+    const list: (WeaponId | null)[] = [null, ...weaponIds];
+    const i = list.indexOf(this.armory.current);
+    this.selectWeapon(list[(i + step + list.length) % list.length]);
+  }
+
+  reloadWeapon() {
+    if (this.mode === 'foot') this.armory.reload();
+  }
+
+  /** The line through the crosshair, starting level with the player's chest. */
+  private aimLine() {
+    const w = this.walker;
+    const chest = new V3(w.x, w.y + 1.4, w.z);
+    if (this.aimRay) {
+      const dir = this.aimRay.dir.normalize();
+      const along = Math.max(0, chest.sub(this.aimRay.origin).dot(dir));
+      return { origin: this.aimRay.origin.addScaled(dir, along), dir };
+    }
+    const p = this.lookPitch;
+    return { origin: new V3(w.x, w.y + 1.5, w.z), dir: new V3(-Math.sin(w.yaw) * Math.cos(p), Math.sin(p), -Math.cos(w.yaw) * Math.cos(p)) };
+  }
+
+  /** Where the gun's muzzle is, for tracers. */
+  private muzzle() {
+    const w = this.walker;
+    const c = Math.cos(w.yaw),
+      s = Math.sin(w.yaw);
+    return new V3(w.x + c * 0.25 - s * 0.6, w.y + 1.35, w.z - s * 0.25 - c * 0.6);
+  }
+
+  private useWeapon(dt: number, keys: ReadonlySet<string>) {
+    this.armory.aiming = keys.has('Mouse2');
+    const fire = this.armory.update(dt, keys.has('Mouse0'));
+    if (!fire) return;
+    const stats = weaponStats[fire.weapon];
+    if (fire.weapon === 'bat') return this.swing(stats);
+    const { origin, dir } = this.aimLine();
+    const from = this.muzzle();
+    for (const d of this.armory.spread(dir, fire.pellets)) {
+      const hit = this.raycast(origin, d, stats.range);
+      const to = hit ? hit.point : origin.addScaled(d, stats.range);
+      if (hit?.target) hit.target.hit(stats.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false);
+      this.shots.push({ weapon: fire.weapon, from, to, hit: hit ? (hit.target?.kind ?? 'world') : null });
+    }
+    this.npcs?.alarm?.(this.walker.x, this.walker.z, 40);
+  }
+
+  /** A bat swing: everything within reach in a 100° arc in front is hit and shoved. */
+  private swing(stats: WeaponStats) {
+    const w = this.walker;
+    const fx = -Math.sin(w.yaw),
+      fz = -Math.cos(w.yaw);
+    const swing = { at: new V3(w.x + fx, w.y + 1.1, w.z + fz), time: this.time, hit: false };
+    this.swings.push(swing);
+    for (const t of this.targetsNear(w.x, w.z, stats.range + 1)) {
+      const dx = t.x - w.x,
+        dz = t.z - w.z;
+      const d = Math.hypot(dx, dz);
+      if (d - t.radius > stats.range || t.y1 < w.y + 0.1 || t.y0 > w.y + 1.9) continue;
+      if (d > 0.01 && (dx * fx + dz * fz) / d < Math.cos(stats.spread / 2)) continue;
+      const ux = d > 0.01 ? dx / d : fx,
+        uz = d > 0.01 ? dz / d : fz;
+      t.hit(stats.damage, { x: ux * 3, z: uz * 3 }, new V3(t.x - ux * t.radius, w.y + 1, t.z - uz * t.radius), true);
+      swing.hit = true;
+    }
+  }
+
+  /** Everything shootable near (x, z): townspeople, dogs, NPC cars, animals and your parked vehicles. */
+  private targetsNear(x: number, z: number, range: number): Target[] {
+    const out = [...(this.npcs?.targets?.(x, z, range) ?? []), ...(this.wildlife?.targets?.(x, z, range) ?? [])];
+    for (const e of this.vehicles) {
+      if (e === this.current) continue;
+      const b = e.physics.body.position;
+      if (Math.hypot(b.x - x, b.z - z) > range + 8) continue;
+      for (const c of e.physics.footprint())
+        out.push({ kind: 'vehicle', ...c, hit: (damage, push, point) => this.shootVehicle(e, damage, point, push) });
+    }
+    return out;
+  }
+
+  /** The first thing along a line: a target, a building or the ground. */
+  raycast(origin: V3, dir: V3, range: number): { point: V3; target?: Target } | null {
+    let best: { t: number; target?: Target } | null = null;
+    for (const t of this.targetsNear(origin.x, origin.z, range)) {
+      const hit = rayCylinder(origin, dir, t);
+      if (hit !== null && hit <= range && (!best || hit < best.t)) best = { t: hit, target: t };
+    }
+    // March along the line for buildings and the ground, up to the nearest target.
+    const limit = best ? best.t : range;
+    let prev = 0;
+    for (let t = 0.05; t <= limit; t += t < 20 ? 0.25 : 1) {
+      const p = origin.addScaled(dir, t);
+      const ground = this.world.ground(p.x, p.z, p.y + 0.5).y;
+      if (p.y <= ground || this.world.solid(p.x, p.z, 0.02, p.y - 0.02, p.y + 0.02)) {
+        // Narrow down where it crossed.
+        let lo = prev,
+          hi = t;
+        for (let k = 0; k < 10; k++) {
+          const mid = (lo + hi) / 2;
+          const q = origin.addScaled(dir, mid);
+          const inside = q.y <= this.world.ground(q.x, q.z, q.y + 0.5).y || this.world.solid(q.x, q.z, 0.02, q.y - 0.02, q.y + 0.02);
+          if (inside) hi = mid;
+          else lo = mid;
+        }
+        return { point: origin.addScaled(dir, hi) };
+      }
+      prev = t;
+    }
+    return best ? { point: origin.addScaled(dir, best.t), target: best.target } : null;
+  }
+
+  /** A shot or swing at one of your vehicles: a little wear and a small dent. */
+  private shootVehicle(e: VehicleEntry, damage: number, point: V3, push: { x: number; z: number }) {
+    const p = e.physics;
+    if (!(p instanceof Car)) return;
+    e.condition = Math.max(0, e.condition - damage * 0.3);
+    const b = p.body;
+    const base = b.position.add(b.up.scale(-p.cgHeight));
+    const local = b.orientation.unrotate(point.sub(base));
+    const inward = b.orientation.unrotate(new V3(push.x, 0, push.z)).normalize();
+    e.dents.push({ point: [local.x, local.y, local.z], normal: [inward.x, inward.y, inward.z], depth: Math.min(0.08, damage * 0.003) });
   }
 
   // ---------------------------------------------------------------------------------------
@@ -643,6 +811,8 @@ export class Simulation {
       if (c.physics instanceof Car && this.frameImpact > 8) this.hurt(5 * (this.frameImpact - 8));
       if (c.id === this.layout.raceVehicle && before) this.checkGates(before, this.active);
     } else this.walk(dt, keys);
+    if (this.mode === 'foot' && !this.helpless) this.useWeapon(dt, keys);
+    else if (this.armory.current) this.armory.select(null);
     this.npcs?.step(dt, this);
     this.wildlife?.step(dt, this);
   }
@@ -948,4 +1118,32 @@ export class Simulation {
       return Math.hypot(a.x - s.x, a.z - s.z) < (reach(e.spec) + reach(o.spec)) * 0.8;
     });
   }
+}
+
+/** Distance along a line to an upright cylinder's side or top, or null if it misses. */
+function rayCylinder(o: V3, d: V3, c: { x: number; z: number; y0: number; y1: number; radius: number }) {
+  const ox = o.x - c.x,
+    oz = o.z - c.z;
+  let best: number | null = null;
+  const a = d.x * d.x + d.z * d.z;
+  if (a > 1e-9) {
+    const b = 2 * (ox * d.x + oz * d.z);
+    const k = ox * ox + oz * oz - c.radius * c.radius;
+    const disc = b * b - 4 * a * k;
+    if (disc >= 0) {
+      const t = (-b - Math.sqrt(disc)) / (2 * a);
+      const y = o.y + d.y * t;
+      if (t >= 0 && y >= c.y0 && y <= c.y1) best = t;
+    }
+  }
+  // The top, for shots from above.
+  if (Math.abs(d.y) > 1e-9) {
+    const t = (c.y1 - o.y) / d.y;
+    if (t >= 0 && (best === null || t < best)) {
+      const x = ox + d.x * t,
+        z = oz + d.z * t;
+      if (x * x + z * z <= c.radius * c.radius) best = t;
+    }
+  }
+  return best;
 }

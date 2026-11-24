@@ -45,7 +45,15 @@ class AnimalActor {
   }
 
   /** Poses the legs for the speed: walk, trot with diagonal pairs, or gallop. */
-  update(dt: number, x: number, y: number, z: number, yaw: number, speed: number, options: { down?: boolean; grazing?: boolean; wag?: boolean }) {
+  update(
+    dt: number,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    speed: number,
+    options: { down?: boolean; grazing?: boolean; wag?: boolean; fade?: number },
+  ) {
     this.time += dt;
     const L = this.model.length;
     const gallop = speed > 6,
@@ -70,6 +78,8 @@ class AnimalActor {
     this.root.setPosition(x, y, z);
     this.root.setEulerAngles(0, (yaw * 180) / Math.PI, options.down ? 85 : 0);
     if (options.down) this.root.translateLocal(0, this.model.hip * 0.45, 0);
+    const f = options.fade ?? 1;
+    this.root.setLocalScale(f, f, f);
   }
 
   set visible(v: boolean) {
@@ -105,7 +115,12 @@ export class AnimalRenderer {
       seen.add(a.id);
       let actor = this.wild.get(a.id);
       if (!actor) this.wild.set(a.id, (actor = new AnimalActor(this.app, a.kind)));
-      actor.update(dt, a.x, a.y, a.z, a.yaw, a.speed, { down: a.state === 'down', grazing: grazes(a) });
+      actor.update(dt, a.x, a.y, a.z, a.yaw, a.speed, {
+        down: a.state === 'down' || a.state === 'defeated',
+        grazing: grazes(a),
+        // A defeated animal fades away (by shrinking) over its last 2 s.
+        fade: a.state === 'defeated' ? Math.max(0, a.timer / 2) : 1,
+      });
     }
     for (const [id, actor] of this.wild)
       if (!seen.has(id)) {
@@ -125,7 +140,7 @@ export class AnimalRenderer {
           this.app.root.addChild(leash);
           this.dogs.set(p.id, (d = { actor, leash }));
         }
-        d.actor.update(dt, dog.x, dog.y, dog.z, dog.yaw, dog.speed, { wag: true });
+        d.actor.update(dt, dog.x, dog.y, dog.z, dog.yaw, dog.speed, { wag: dog.down <= 0, down: dog.down > 0 });
         // From the owner's right hand to the dog's collar.
         const c = Math.cos(p.yaw),
           s = Math.sin(p.yaw);

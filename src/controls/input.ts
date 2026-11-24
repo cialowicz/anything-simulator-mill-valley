@@ -1,4 +1,5 @@
 import { Simulation } from '../gameplay/simulation';
+import type { WeaponId } from '../gameplay/weapons';
 
 /** `extra` maps key codes to actions, like H for the horn or Tab for the map. */
 export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra: Record<string, () => void> = {}) {
@@ -65,6 +66,11 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     if (e.code === 'KeyV') game.toggleView();
     if (e.code === 'KeyR') game.reset();
     if (e.code === 'Escape') release();
+    // Weapons: 1–4 pick one, 0 or Q puts it away, F reloads.
+    const weapon = { Digit1: 'bat', Digit2: 'pistol', Digit3: 'shotgun', Digit4: 'rifle' }[e.code] as WeaponId | undefined;
+    if (weapon) game.selectWeapon(weapon);
+    if (e.code === 'Digit0' || e.code === 'KeyQ') game.selectWeapon(null);
+    if (e.code === 'KeyF') game.reloadWeapon();
     extra[e.code]?.();
   });
   window.addEventListener('keyup', (e) => {
@@ -72,6 +78,27 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     else released.add(e.code);
   });
   window.addEventListener('mousemove', (e) => game.look(e.movementX, e.movementY));
+  // Mouse buttons count as keys (Mouse0 fires, Mouse2 aims), latched like quick key taps.
+  window.addEventListener('mousedown', (e) => {
+    if (game.paused || document.pointerLockElement !== canvas) return;
+    const code = 'Mouse' + e.button;
+    keys.add(code);
+    released.delete(code);
+    seen.delete(code);
+  });
+  window.addEventListener('mouseup', (e) => {
+    const code = 'Mouse' + e.button;
+    if (seen.has(code)) keys.delete(code);
+    else released.add(code);
+  });
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (!game.paused && document.pointerLockElement === canvas && e.deltaY) game.cycleWeapon(Math.sign(e.deltaY));
+    },
+    { passive: true },
+  );
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   return {
     keys,
     /** Call after each simulation step. */
