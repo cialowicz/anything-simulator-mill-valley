@@ -1,0 +1,369 @@
+// Draws the water. The bay is a wave grid that follows the camera, plus flat water out to the
+// horizon, colored by the depth of the floor below, with foam on the shore and storm crests,
+// sky reflection and sun glints; ripples spread from anything moving in it. Creeks shimmer
+// downhill. Rain falls as streaks around the camera. All in custom shaders, no textures
+// except a depth map made from the terrain heights.
+import {
+  type AppBase,
+  BLEND_ADDITIVE,
+  BLEND_NORMAL,
+  CULLFACE_NONE,
+  Entity,
+  FILTER_LINEAR,
+  ADDRESS_CLAMP_TO_EDGE,
+  Mesh,
+  MeshInstance,
+  PIXELFORMAT_R8,
+  PRIMITIVE_LINES,
+  SEMANTIC_NORMAL,
+  SEMANTIC_POSITION,
+  ShaderMaterial,
+  Texture,
+} from 'playcanvas';
+import type { Terrain } from '../world/map';
+import { waveShaderSource, waveUniforms, type Ripple, type Wave } from '../gameplay/water';
+
+/** Deepest water the depth map records, in meters. */
+const maxDepth = 16;
+
+export interface WaterLook {
+  time: number;
+  waves: Wave[];
+  ripples: Ripple[];
+  wind: number;
+  rain: number;
+  sunDirection: [number, number, number];
+  sunColor: [number, number, number];
+  ambient: [number, number, number];
+  sky: [number, number, number];
+  fogColor: [number, number, number];
+  fog: [number, number];
+}
+
+const common = `
+vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+vec3 srgb(vec3 c) { return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)); }
+`;
+
+const waterVertex = `
+attribute vec3 aPosition;
+uniform mat4 matrix_model;
+uniform mat4 matrix_viewProjection;
+uniform vec3 view_position;
+uniform sampler2D uDepth;
+uniform vec4 uTerrain;
+uniform float uFlat;
+${waveShaderSource()}
+varying vec3 vWorld;
+varying float vDepth;
+float depthAt(vec2 p) {
+  vec2 uv = (p - uTerrain.xy) * uTerrain.zw;
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return ${maxDepth.toFixed(1)};
+  return texture2D(uDepth, uv).r * ${maxDepth.toFixed(1)};
+}
+void main(void) {
+  vec4 w = matrix_model * vec4(aPosition, 1.0);
+  float depth = depthAt(w.xz);
+  // Waves fade out far away, where the grid gives way to flat water.
+  float fade = (1.0 - uFlat) * (1.0 - smoothstep(350.0, 580.0, distance(w.xz, view_position.xz)));
+  w.y += waveHeight(w.xz, depth) * fade;
+  vWorld = w.xyz;
+  vDepth = depth;
+  gl_Position = matrix_viewProjection * w;
+}
+`;
+
+const waterFragment = `
+${common}
+uniform vec3 view_position;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uAmbient;
+uniform vec3 uSky;
+uniform vec3 uFogColor;
+uniform vec2 uFog;
+uniform float uWind;
+uniform float uRain;
+uniform float uFlat;
+${waveShaderSource()}
+varying vec3 vWorld;
+varying float vDepth;
+
+vec2 slope(vec2 p, float depth) {
+  vec2 g = vec2(0.0);
+  vec4 ph = uPhases;
+  float s0 = cos(dot(uWaves[0].xy, p) - uWaves[0].z * uTime + ph.x);
+  float s1 = cos(dot(uWaves[1].xy, p) - uWaves[1].z * uTime + ph.y);
+  float s2 = cos(dot(uWaves[2].xy, p) - uWaves[2].z * uTime + ph.z);
+  float s3 = cos(dot(uWaves[3].xy, p) - uWaves[3].z * uTime + ph.w);
+  g += uWaves[0].w * s0 * uWaves[0].xy + uWaves[1].w * s1 * uWaves[1].xy + uWaves[2].w * s2 * uWaves[2].xy + uWaves[3].w * s3 * uWaves[3].xy;
+  g *= clamp(depth / 2.0, 0.0, 1.0);
+  // Small wind ripples on top, for sparkle.
+  float chop = 0.02 + uWind * 0.004;
+  g += chop * vec2(cos(p.x * 2.3 + p.y * 0.7 - uTime * 3.1), cos(p.y * 2.9 - p.x * 0.4 - uTime * 2.7));
+  return g;
+}
+
+void main(void) {
+  vec2 p = vWorld.xz;
+  float near = 1.0 - uFlat;
+  vec2 g = slope(p, vDepth) * mix(0.3, 1.0, near);
+  vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+  vec3 v = normalize(view_position - vWorld);
+  bool below = view_position.y < vWorld.y;
+  if (below) n = -n;
+  float facing = clamp(dot(n, v), 0.0, 1.0);
+  float fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
+  // Sandy turquoise in the shallows, deep blue offshore.
+  vec3 shallow = lin(vec3(0.3, 0.6, 0.58));
+  vec3 deep = lin(vec3(0.04, 0.19, 0.33));
+  vec3 base = mix(shallow, deep, smoothstep(0.0, 6.0, vDepth));
+  vec3 sun = lin(uSunColor);
+  vec3 lit = base * (lin(uAmbient) + sun * max(dot(n, uSunDir), 0.0) * 0.55);
+  vec3 color = mix(lit, lin(uSky), fresnel * 0.55);
+  vec3 h = normalize(uSunDir + v);
+  color += sun * pow(max(dot(n, h), 0.0), 140.0) * 1.2 * (1.0 - uRain * 0.7);
+  // Foam along the shore and, in strong wind, on the crests.
+  float height = vWorld.y;
+  float shore = 1.0 - smoothstep(0.08, 0.6, vDepth);
+  float band = 0.5 + 0.5 * sin(vDepth * 18.0 - uTime * 1.6 + p.x * 0.05);
+  float crest = smoothstep(0.55, 0.95, height / max(0.01, 0.08 + 0.035 * uWind)) * smoothstep(8.0, 14.0, uWind);
+  float foam = clamp(shore * (0.5 + 0.5 * band) + crest, 0.0, 1.0) * near;
+  color = mix(color, lin(vec3(0.95, 0.97, 0.98)) * (lin(uAmbient) + sun * 0.6), foam * 0.85);
+  float alpha = mix(0.5, 0.94, smoothstep(0.0, 6.0, vDepth));
+  if (below) {
+    color = mix(lin(vec3(0.10, 0.36, 0.42)), lin(uSky), 0.25 * facing);
+    alpha = 0.85;
+  }
+  // Linear fog, as the rest of the scene.
+  float dist = distance(view_position, vWorld);
+  float f = clamp((dist - uFog.x) / max(1.0, uFog.y - uFog.x), 0.0, 1.0);
+  color = mix(color, lin(uFogColor), f);
+  gl_FragColor = vec4(srgb(color), max(alpha, foam));
+}
+`;
+
+const creekVertex = `
+attribute vec3 aPosition;
+attribute vec3 aNormal;
+uniform mat4 matrix_model;
+uniform mat4 matrix_viewProjection;
+varying vec3 vWorld;
+varying vec3 vNormal;
+void main(void) {
+  vec4 w = matrix_model * vec4(aPosition, 1.0);
+  vWorld = w.xyz;
+  vNormal = aNormal;
+  gl_Position = matrix_viewProjection * w;
+}
+`;
+
+const creekFragment = `
+${common}
+uniform vec3 view_position;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uAmbient;
+uniform vec3 uFogColor;
+uniform vec2 uFog;
+uniform float uTime;
+varying vec3 vWorld;
+varying vec3 vNormal;
+void main(void) {
+  // Water runs downhill: along the slope of the ground under it.
+  vec2 down = -vNormal.xz;
+  float l = length(down);
+  down = l > 0.001 ? down / l : vec2(0.0, 1.0);
+  vec2 across = vec2(-down.y, down.x);
+  float along = dot(vWorld.xz, down);
+  float wobble = sin(dot(vWorld.xz, across) * 3.0 + along * 0.7) * 0.6;
+  float stripes = 0.5 + 0.5 * sin(along * 2.2 - uTime * 3.0 + wobble);
+  vec3 base = mix(lin(vec3(0.25, 0.52, 0.62)), lin(vec3(0.62, 0.82, 0.88)), stripes * stripes * 0.7);
+  vec3 sun = lin(uSunColor);
+  vec3 color = base * (lin(uAmbient) + sun * max(dot(vNormal, uSunDir), 0.0) * 0.6);
+  float dist = distance(view_position, vWorld);
+  color = mix(color, lin(uFogColor), clamp((dist - uFog.x) / max(1.0, uFog.y - uFog.x), 0.0, 1.0));
+  gl_FragColor = vec4(srgb(color), 1.0);
+}
+`;
+
+const rainVertex = `
+attribute vec3 aPosition;
+uniform mat4 matrix_viewProjection;
+uniform vec3 view_position;
+uniform float uTime;
+varying float vFade;
+void main(void) {
+  // Each streak's own column of rain, wrapped in a 40 m box around the camera.
+  vec3 p = aPosition;
+  float fall = mod(p.y - uTime * 9.0, 24.0) - 8.0;
+  vec3 w = vec3(view_position.x + mod(p.x - view_position.x + 20.0, 40.0) - 20.0,
+                view_position.y + fall,
+                view_position.z + mod(p.z - view_position.z + 20.0, 40.0) - 20.0);
+  // The streak's two ends: the top vertex sits 0.6 m above.
+  w.y += fract(p.y * 13.7) > 0.5 ? 0.6 : 0.0;
+  vFade = 1.0 - smoothstep(12.0, 20.0, distance(w.xz, view_position.xz));
+  gl_Position = matrix_viewProjection * vec4(w, 1.0);
+}
+`;
+
+const rainFragment = `
+uniform float uRain;
+varying float vFade;
+void main(void) {
+  gl_FragColor = vec4(vec3(0.55, 0.6, 0.65) * uRain * 0.55 * vFade, 1.0);
+}
+`;
+
+/** Shared look parameters for the bay and creek shaders. */
+function setLook(m: ShaderMaterial, look: WaterLook) {
+  m.setParameter('uTime', look.time);
+  m.setParameter('uSunDir', look.sunDirection);
+  m.setParameter('uSunColor', look.sunColor);
+  m.setParameter('uAmbient', look.ambient);
+  m.setParameter('uSky', look.sky);
+  m.setParameter('uFogColor', look.fogColor);
+  m.setParameter('uFog', look.fog);
+  m.setParameter('uWind', look.wind);
+  m.setParameter('uRain', look.rain);
+}
+
+export class WaterRenderer {
+  readonly material: ShaderMaterial;
+  readonly creeks: ShaderMaterial;
+  private grid: Entity;
+  private spacing: number;
+  private rain: Entity;
+  private rainMaterial: ShaderMaterial;
+
+  constructor(
+    private readonly app: AppBase,
+    terrain: Terrain,
+    detail: number,
+  ) {
+    const device = app.graphicsDevice;
+    // A depth map of the floor, from the terrain heights.
+    const data = new Uint8Array(terrain.cols * terrain.rows);
+    for (let i = 0; i < data.length; i++) data[i] = Math.round(Math.max(0, Math.min(1, -terrain.heights[i] / maxDepth)) * 255);
+    const depth = new Texture(device, {
+      width: terrain.cols,
+      height: terrain.rows,
+      format: PIXELFORMAT_R8,
+      mipmaps: false,
+      minFilter: FILTER_LINEAR,
+      magFilter: FILTER_LINEAR,
+      addressU: ADDRESS_CLAMP_TO_EDGE,
+      addressV: ADDRESS_CLAMP_TO_EDGE,
+      levels: [data],
+    });
+    this.material = new ShaderMaterial({
+      uniqueName: 'BayWater',
+      vertexGLSL: waterVertex,
+      fragmentGLSL: waterFragment,
+      attributes: { aPosition: SEMANTIC_POSITION },
+    });
+    this.material.blendType = BLEND_NORMAL;
+    this.material.cull = CULLFACE_NONE;
+    this.material.depthWrite = true;
+    this.material.setParameter('uDepth', depth);
+    const width = (terrain.cols - 1) * terrain.cell,
+      height = (terrain.rows - 1) * terrain.cell;
+    this.material.setParameter('uTerrain', [terrain.minX, terrain.minZ, 1 / width, 1 / height]);
+    this.material.setParameter('uFlat', 0);
+    this.material.update();
+
+    // A grid 1.2 km across that follows the camera, snapped to its spacing.
+    const n = detail > 1000 ? 240 : 140;
+    this.spacing = 1200 / n;
+    this.grid = this.mesh('Bay waves', n, this.spacing, 0, false);
+    // Flat water out to the horizon, a little below so the waves cover it nearby.
+    const far = this.mesh('Bay', 36, 500, -0.06, true);
+    far.setPosition((terrain.minX + terrain.maxX) / 2, 0, (terrain.minZ + terrain.maxZ) / 2);
+
+    this.creeks = new ShaderMaterial({
+      uniqueName: 'CreekWater',
+      vertexGLSL: creekVertex,
+      fragmentGLSL: creekFragment,
+      attributes: { aPosition: SEMANTIC_POSITION, aNormal: SEMANTIC_NORMAL },
+    });
+    this.creeks.update();
+
+    // Rain: 900 streaks, two vertices each, animated in the shader.
+    const positions: number[] = [];
+    let seed = 7;
+    const r = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < 900; i++) {
+      const x = r() * 40,
+        y = r() * 24,
+        z = r() * 40;
+      // fract(y·13.7) tells the shader which end is which.
+      const bottom = Math.floor(y * 13.7) / 13.7 + 0.1 / 13.7,
+        top = Math.floor(y * 13.7) / 13.7 + 0.9 / 13.7;
+      positions.push(x, bottom, z, x, top, z);
+    }
+    const rainMesh = new Mesh(device);
+    rainMesh.setPositions(positions);
+    rainMesh.update(PRIMITIVE_LINES);
+    this.rainMaterial = new ShaderMaterial({
+      uniqueName: 'Rain',
+      vertexGLSL: rainVertex,
+      fragmentGLSL: rainFragment,
+      attributes: { aPosition: SEMANTIC_POSITION },
+    });
+    this.rainMaterial.blendType = BLEND_ADDITIVE;
+    this.rainMaterial.depthWrite = false;
+    this.rainMaterial.update();
+    this.rain = new Entity('Rain');
+    const rainInstance = new MeshInstance(rainMesh, this.rainMaterial);
+    rainInstance.cull = false;
+    this.rain.addComponent('render', { meshInstances: [rainInstance], castShadows: false, receiveShadows: false });
+    this.rain.enabled = false;
+    app.root.addChild(this.rain);
+  }
+
+  private mesh(name: string, n: number, spacing: number, y: number, flat: boolean) {
+    const positions: number[] = [];
+    const indices: number[] = [];
+    const half = (n * spacing) / 2;
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) positions.push(i * spacing - half, y, j * spacing - half);
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        const a = j * (n + 1) + i,
+          b = a + 1,
+          c = a + n + 1,
+          d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    const mesh = new Mesh(this.app.graphicsDevice);
+    mesh.setPositions(positions);
+    mesh.setIndices(indices.length > 65535 ? new Uint32Array(indices) : new Uint16Array(indices));
+    mesh.update();
+    const instance = new MeshInstance(mesh, this.material);
+    instance.setParameter('uFlat', flat ? 1 : 0);
+    // Waves lift the moving grid above its mesh bounds: never cull it.
+    if (!flat) instance.cull = false;
+    const entity = new Entity(name);
+    entity.addComponent('render', { meshInstances: [instance], castShadows: false, receiveShadows: false });
+    this.app.root.addChild(entity);
+    return entity;
+  }
+
+  update(camera: { x: number; y: number; z: number }, look: WaterLook) {
+    const s = this.spacing;
+    this.grid.setPosition(Math.round(camera.x / s) * s, 0, Math.round(camera.z / s) * s);
+    const u = waveUniforms(look.waves);
+    const m = this.material;
+    m.setParameter('uWaves[0]', u.waves);
+    m.setParameter('uPhases', u.phases);
+    const ripples = new Float32Array(16 * 4);
+    look.ripples.slice(-16).forEach((r, i) => ripples.set([r.x, r.z, look.time - r.t0, r.strength], i * 4));
+    // Unused slots are far in the past, so they add nothing.
+    for (let i = look.ripples.length; i < 16; i++) ripples[i * 4 + 2] = 99;
+    m.setParameter('uRipples[0]', ripples);
+    setLook(m, look);
+    setLook(this.creeks, look);
+    this.rain.enabled = look.rain > 0.02;
+    this.rainMaterial.setParameter('uTime', look.time);
+    this.rainMaterial.setParameter('uRain', look.rain);
+  }
+}

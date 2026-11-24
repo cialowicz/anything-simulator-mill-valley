@@ -8,3 +8,4 @@ export { animalKinds, animalModel, type AnimalKind, type AnimalModel, type Anima
 export { bikeModel, type BikeModel } from './bikes';
 export { weaponModel } from './weapons';
 export { monsterLook, slimeModel } from './monsters';
+export { seaModel } from './sealife';

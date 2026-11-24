@@ -185,8 +185,11 @@ export class Plane extends Vehicle {
     if (wasAirborne && this.hullContact) return this.crash('Hit the ground with a wing or the tail');
     if (this.hullContact && this.impact > 1.5) return this.crash('Crashed into the ground');
     if (this.impact > 3 && !this.hullContact) return this.crash('Crashed into a building');
-    if (ground.y < world.waterLevel && b.position.y - this.cgHeight < world.waterLevel + 0.3)
-      return this.crash('Splashed down in the water');
+    // Hitting the water fast is a crash; slower, the airplane floats a while, then sinks.
+    if (ground.y < world.waterLevel && b.position.y - this.cgHeight < world.waterLevel + 0.3) {
+      if (b.velocity.length() > 20) return this.crash('Crashed into the water');
+      this.airborne = false;
+    }
     if (wasAirborne && wheelsDown) {
       if (sink > 4) return this.crash('Landed too hard');
       if (bank > 15 * degrees) return this.crash('Landed with the wings tilted');

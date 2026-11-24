@@ -25,7 +25,7 @@
           <details>
             <summary>Controls</summary>
             <p>
-              <b>On foot:</b> WASD walk, Shift run, Space jump, E enter a vehicle. 1 bat, 2 pistol, 3 shotgun, 4 rifle, Q put away; click to swing or fire, right-click to aim, F to reload.<br />
+              <b>On foot:</b> WASD walk, Shift run, Space jump, E enter a vehicle. 1 bat, 2 pistol, 3 shotgun, 4 rifle, Q put away; click to swing or fire, right-click to aim, F to reload. In the water, hold C to dive and Space to swim up.<br />
               <b>Driving:</b> W gas, S brake and reverse, A/D steer, Space handbrake. E jumps out, even
               at speed (ouch!). Walk up to a slow car in traffic and press E to take it.<br />
               <b>Flying:</b> point with the mouse where you want to go; pull the mouse back to climb, like
@@ -51,6 +51,14 @@
               <label class="check"><input type="checkbox" name="yoke" /> Pull back to climb (yoke)</label>
               <label>Volume
                 <input type="range" name="volume" min="0" max="1" step="0.05" /><output></output>
+              </label>
+              <label>Weather
+                <select name="weather">
+                  <option value="changing">Changing</option>
+                  <option value="clear">Clear</option>
+                  <option value="windy">Windy</option>
+                  <option value="stormy">Stormy</option>
+                </select>
               </label>
               <label>Time of day
                 <select name="time">
@@ -83,12 +91,14 @@
           <button type="button" id="creator-done">Done</button>
         </div>
       </section>
+      <div id="underwater" aria-hidden="true"></div>
       <canvas id="overlay" aria-hidden="true"></canvas>
       <canvas id="bigmap" role="img" aria-label="Map of Mill Valley" hidden></canvas>
       <aside id="hud" hidden aria-label="Driving instruments">
         <div class="instrument mode">
           <small id="view"></small><strong id="mode"></strong>
           <div id="health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span></span></div>
+          <div id="breath" role="meter" aria-label="Breath" aria-valuemin="0" aria-valuemax="25" aria-valuenow="25" hidden><span></span></div>
         </div>
         <div class="instrument mission">
           <small id="activity"></small><strong id="objective"></strong><span id="record"></span>

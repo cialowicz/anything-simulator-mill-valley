@@ -9,6 +9,7 @@ import {
   Color,
   Entity,
   Mat4,
+  type Material,
   Mesh,
   MeshInstance,
   Quat,
@@ -94,6 +95,8 @@ export class WorldRenderer {
   private sky: Entity;
   private skyMaterial!: StandardMaterial;
   private stars: Entity;
+  /** The flowing-water material for creeks (set by the water renderer). */
+  creekMaterial: Material | null = null;
   /** Streetlight glow per chunk, shown only at night. */
   private glows = new Set<Entity>();
   private boats: { entity: Entity; phase: number; x: number; z: number; yaw: number }[] = [];
@@ -115,7 +118,6 @@ export class WorldRenderer {
     this.bucket();
     this.sky = this.buildSky();
     this.stars = this.buildStars();
-    this.buildWater();
     this.props = new MeshData();
     this.buildAirfield();
     this.buildGates(gates);
@@ -295,7 +297,8 @@ export class WorldRenderer {
       const edges = (this.junctions.get(n) ?? []).filter((e) => e.kind <= Kind.Service || e.kind === Kind.Link);
       if (edges.length >= 2) addJunction(roads, w, w.nodes[n], edges);
     }
-    for (const s of c.streams) addStream(roads, w, w.streams[s]);
+    const creeks = new MeshData();
+    for (const s of c.streams) addStream(creeks, w, w.streams[s]);
     for (const i of c.pools) {
       const ring = w.pools[i];
       const y = Math.max(...ring.map((p) => w.terrain.heightAt(p.x, p.z))) + 0.14;
@@ -333,6 +336,14 @@ export class WorldRenderer {
       });
     }
     if (solid.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Buildings', solid));
+    if (creeks.vertexCount && this.creekMaterial) {
+      const e = new Entity('Creeks');
+      e.addComponent('render', {
+        meshInstances: [new MeshInstance(toMesh(this.app.graphicsDevice, creeks), this.creekMaterial)],
+        castShadows: false,
+      });
+      entity.addChild(e);
+    }
     if (lit.vertexCount)
       entity.addChild(meshEntity(this.app.graphicsDevice, 'Lit windows', lit, { castShadows: false, material: windowMaterial() }));
     if (glow.vertexCount) {
@@ -483,42 +494,6 @@ export class WorldRenderer {
     entity.enabled = false;
     this.root.addChild(entity);
     return entity;
-  }
-
-  private buildWater() {
-    const t = this.world.terrain;
-    const water = new MeshData();
-    const size = 1000,
-      reach = 9000;
-    const cx = (t.minX + t.maxX) / 2,
-      cz = (t.minZ + t.maxZ) / 2;
-    for (let x = cx - reach; x < cx + reach; x += size)
-      for (let z = cz - reach; z < cz + reach; z += size) {
-        const color = (px: number, pz: number) => {
-          const d = Math.hypot(px - 3500, pz - 3000);
-          return mix(0x5f9fb4, 0x3d7895, Math.min(1, d / 6000));
-        };
-        const q: V[] = [
-          [x, 0, z],
-          [x, 0, z + size],
-          [x + size, 0, z + size],
-          [x + size, 0, z],
-        ];
-        water.polygon(q, q.map((p) => color(p[0], p[2])));
-      }
-    const material = new StandardMaterial();
-    material.diffuseVertexColor = true;
-    material.vertexColorGamma = true;
-    material.useMetalness = true;
-    material.metalness = 0.1;
-    material.gloss = 0.75;
-    material.update();
-    const entity = new Entity('Richardson Bay');
-    entity.addComponent('render', {
-      meshInstances: [new MeshInstance(toMesh(this.app.graphicsDevice, water), material)],
-      castShadows: false,
-    });
-    this.root.addChild(entity);
   }
 
   private buildAirfield() {

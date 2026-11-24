@@ -14,6 +14,7 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 | Pull back to climb (yoke) | On, Off | On |
 | Volume | 0% to 100% | 70% |
 | Time of day | Cycle, Morning, Noon, Sunset, Night | Cycle |
+| Weather | Changing, Clear, Windy, Stormy | Changing |
 
 ## Graphics levels
 
@@ -33,6 +34,7 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 - **Pull back to climb** is the yoke style from [flight](05-flight.md): moving the mouse down raises the nose. Turning it off makes moving the mouse up raise the nose. The ↑ and ↓ keys follow the same choice.
 - **Volume** sets the level of every [sound](10-sound.md). **M** mutes and unmutes while playing.
 - **Time of day** either runs the [day and night](12-day-and-night.md) cycle or pins the clock to one time.
+- **Weather** lets the [weather](20-water.md) change on its own or pins it to clear, windy or stormy.
 
 ## Saving
 

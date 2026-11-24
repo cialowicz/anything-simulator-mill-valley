@@ -17,6 +17,8 @@ export class SoundSystem {
   private jet!: { osc: OscillatorNode; roar: GainNode; gain: GainNode };
   private traffic!: { osc: OscillatorNode; panner: StereoPannerNode; gain: GainNode };
   private hornUntil = 0;
+  private muffle!: BiquadFilterNode;
+  private rainVoice!: GainNode;
   volume = 0.7;
   muted = false;
   /** The latest targets, for tests and debugging. */
@@ -46,7 +48,11 @@ export class SoundSystem {
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = -10;
     limiter.ratio.value = 6;
-    this.master.connect(limiter).connect(ctx.destination);
+    // Under water everything sounds muffled.
+    this.muffle = ctx.createBiquadFilter();
+    this.muffle.type = 'lowpass';
+    this.muffle.frequency.value = 20000;
+    this.master.connect(this.muffle).connect(limiter).connect(ctx.destination);
 
     const n = ctx.sampleRate * 2;
     this.noise = ctx.createBuffer(1, n, ctx.sampleRate);
@@ -97,6 +103,7 @@ export class SoundSystem {
     this.squeal = voice(noiseSource(), filter('bandpass', 1500, 9));
     this.crunch = voice(noiseSource(), filter('lowpass', 700, 0.7));
     this.wind = voice(noiseSource(), filter('lowpass', 420, 0.5));
+    this.rainVoice = voice(noiseSource(), filter('highpass', 1800, 0.4));
 
     const prop = ctx.createOscillator();
     prop.type = 'sawtooth';
@@ -140,6 +147,15 @@ export class SoundSystem {
     set(this.traffic.osc.frequency, m.traffic.freq);
     set(this.traffic.panner.pan, m.traffic.pan);
     set(this.traffic.gain.gain, m.traffic.gain);
+  }
+
+  /** Rain on everything (0–1), and whether the listener is under water. */
+  surroundings(rain: number, underwater: boolean) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.rainVoice.gain.setTargetAtTime(underwater ? 0 : rain * 0.18, t, 0.3);
+    this.muffle.frequency.setTargetAtTime(underwater ? 500 : 20000, t, 0.05);
   }
 
   /** A two-tone car horn; `level` and `side` place it around the listener. */

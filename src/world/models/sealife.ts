@@ -1,0 +1,65 @@
+// Low-poly sea life, facing -z and centered on the body: little fish, leopard sharks, bat
+// rays, harbor seals and crabs.
+import { MeshData, shade, type Color } from '../lowpoly';
+import type { SeaKind } from '../../gameplay/sealife';
+
+const fishColors: Color[] = [0xd9c35a, 0x8fb4c9, 0xe07b4a, 0xb7c7c9];
+
+export function seaModel(kind: SeaKind, variant = 0): MeshData {
+  const m = new MeshData();
+  if (kind === 'fish') {
+    const c = fishColors[variant % fishColors.length];
+    m.blob(0, 0, 0, 0.06, 0.09, 0.18, { bottom: shade(c, 0.25), top: c }, 5);
+    m.box(0, 0, 0.2, 0.01, 0.14, 0.1, shade(c, -0.15), [1, 0.3]);
+    return m;
+  }
+  if (kind === 'shark') {
+    // A leopard shark: slim, gray-brown with dark saddle spots.
+    m.blob(0, 0, 0, 0.22, 0.2, 0.85, { bottom: 0xd8d2c2, top: 0x8a7e6a }, 7);
+    m.box(0, 0.28, -0.1, 0.03, 0.3, 0.3, 0x6e6353, [1, 0.3]);
+    m.box(0, 0.05, 1.0, 0.03, 0.45, 0.35, 0x7a6e5d, [1, 0.4]);
+    for (const s of [-1, 1]) m.box(s * 0.32, -0.08, -0.2, 0.35, 0.03, 0.2, 0x7a6e5d, [0.4, 1]);
+    for (let i = 0; i < 6; i++) m.box(((i % 2) - 0.5) * 0.18, 0.19, -0.6 + i * 0.25, 0.08, 0.02, 0.07, 0x3a332a);
+    return m;
+  }
+  if (kind === 'ray') {
+    // A bat ray: a flat diamond with a whip tail.
+    const top = 0x3e3a38,
+      under = 0xe9e4da;
+    m.polygon(
+      [
+        [0, 0.06, -0.5],
+        [-0.85, 0, 0.1],
+        [0, 0.08, 0.35],
+        [0.85, 0, 0.1],
+      ],
+      top,
+    );
+    m.polygon(
+      [
+        [0, -0.04, -0.5],
+        [0.85, 0, 0.1],
+        [0, -0.04, 0.35],
+        [-0.85, 0, 0.1],
+      ],
+      under,
+    );
+    m.cylinder([0, 0, 0.35], [0, 0, 1.3], 0.025, 0.006, 4, top);
+    return m;
+  }
+  if (kind === 'seal') {
+    m.blob(0, 0, 0, 0.32, 0.3, 0.75, { bottom: 0xa8a49a, top: 0x6f6c66 }, 7);
+    m.blob(0, 0.08, -0.75, 0.2, 0.19, 0.22, 0x75726b, 6);
+    for (const s of [-1, 1]) m.box(s * 0.08, 0.14, -0.94, 0.04, 0.04, 0.02, 0x141414);
+    for (const s of [-1, 1]) m.box(s * 0.33, -0.12, -0.25, 0.28, 0.04, 0.16, 0x5f5c56, [0.5, 1]);
+    m.box(0, -0.02, 0.85, 0.42, 0.05, 0.22, 0x5f5c56, [1.4, 1]);
+    return m;
+  }
+  // Crab: an orange shell, claws and legs.
+  m.blob(0, 0.08, 0, 0.16, 0.07, 0.12, { bottom: 0xe7a46a, top: 0xc7542e }, 6);
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 3; k++) m.cylinder([s * 0.13, 0.06, -0.06 + k * 0.07], [s * 0.26, 0.0, -0.08 + k * 0.08], 0.015, 0.01, 4, 0xb84a28);
+    m.blob(s * 0.12, 0.08, -0.16, 0.06, 0.04, 0.06, 0xc7542e, 4);
+  }
+  return m;
+}

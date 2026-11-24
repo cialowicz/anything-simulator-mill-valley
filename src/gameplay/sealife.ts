@@ -1,0 +1,254 @@
+// Life under Richardson Bay: fish schools that scatter from divers, cruising leopard sharks,
+// gliding bat rays, harbor seals that come up for air, and crabs on the floor. Nothing here
+// hurts you. Plus where reefs, kelp and a sunken sailboat sit on the floor.
+import type { PhysicsWorld } from '../physics/world';
+import { hash } from '../world/trees';
+import type { Simulation } from './simulation';
+
+export type SeaKind = 'fish' | 'shark' | 'ray' | 'seal' | 'crab';
+
+export interface Creature {
+  id: number;
+  kind: SeaKind;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  speed: number;
+  /** Where it's swimming to. */
+  target: { x: number; z: number; y: number } | null;
+  timer: number;
+  school: School | null;
+  /** For school fish: place within the school. */
+  offset: { x: number; y: number; z: number };
+  /** Seals: seconds until the next breath. */
+  breath: number;
+}
+
+export interface School {
+  x: number;
+  y: number;
+  z: number;
+  target: { x: number; z: number };
+  members: Creature[];
+}
+
+export const seaRules = {
+  minDepth: 2,
+  scare: 4,
+  range: 150,
+  despawn: 260,
+  counts: { schools: 4, shark: 2, ray: 2, seal: 2, crab: 6 },
+};
+
+const pace: Record<SeaKind, number> = { fish: 1.2, shark: 1.5, ray: 1.1, seal: 2.2, crab: 0.3 };
+
+export class SeaLife {
+  readonly creatures: Creature[] = [];
+  readonly schools: School[] = [];
+  private rand: () => number;
+  private nextId = 0;
+
+  constructor(
+    private readonly world: PhysicsWorld,
+    /** Water depth at (x, z), positive under water. */
+    private readonly depthAt: (x: number, z: number) => number,
+    options: { seed: number },
+  ) {
+    let s = options.seed >>> 0 || 1;
+    this.rand = () => {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  private floor(x: number, z: number) {
+    return this.world.ground(x, z, this.world.waterLevel).y;
+  }
+
+  /** A random spot in deep enough water near (x, z), or null. */
+  private spot(x: number, z: number, radius: number) {
+    for (let tries = 0; tries < 30; tries++) {
+      const a = this.rand() * Math.PI * 2,
+        r = this.rand() * radius;
+      const px = x + Math.cos(a) * r,
+        pz = z + Math.sin(a) * r;
+      if (this.depthAt(px, pz) >= seaRules.minDepth + 0.5) return { x: px, z: pz };
+    }
+    return null;
+  }
+
+  private make(kind: SeaKind, x: number, z: number, school: School | null): Creature {
+    const floor = this.floor(x, z);
+    const top = this.world.waterLevel;
+    const y = kind === 'crab' ? floor : kind === 'ray' ? floor + 0.6 : kind === 'seal' ? top - 1.5 : floor + (top - floor) * (0.3 + this.rand() * 0.4);
+    const c: Creature = {
+      id: this.nextId++,
+      kind,
+      x,
+      y,
+      z,
+      yaw: this.rand() * Math.PI * 2,
+      speed: 0,
+      target: null,
+      timer: 0,
+      school,
+      offset: { x: (this.rand() - 0.5) * 3, y: (this.rand() - 0.5) * 1.2, z: (this.rand() - 0.5) * 3 },
+      breath: 8 + this.rand() * 12,
+    };
+    this.creatures.push(c);
+    return c;
+  }
+
+  /** Fills the bay around a point with life, if there's water nearby. */
+  spawnAll(center: { x: number; z: number }) {
+    const want = seaRules.counts;
+    while (this.schools.length < want.schools) {
+      const p = this.spot(center.x, center.z, seaRules.range);
+      if (!p) break;
+      const floor = this.floor(p.x, p.z);
+      const school: School = { x: p.x, y: floor + (this.world.waterLevel - floor) * 0.5, z: p.z, target: p, members: [] };
+      const n = 10 + Math.floor(this.rand() * 11);
+      for (let i = 0; i < n; i++) school.members.push(this.make('fish', p.x, p.z, school));
+      for (const f of school.members) f.y = school.y + f.offset.y;
+      this.schools.push(school);
+    }
+    for (const kind of ['shark', 'ray', 'seal', 'crab'] as const) {
+      while (this.creatures.filter((c) => c.kind === kind).length < want[kind]) {
+        const p = this.spot(center.x, center.z, seaRules.range);
+        if (!p) break;
+        this.make(kind, p.x, p.z, null);
+      }
+    }
+  }
+
+  step(dt: number, sim: Simulation) {
+    const me = sim.walker;
+    const player = sim.active;
+    // Leave when the player is far away; fill back in near the water.
+    for (const s of [...this.schools])
+      if (Math.hypot(s.x - player.x, s.z - player.z) > seaRules.despawn) {
+        this.schools.splice(this.schools.indexOf(s), 1);
+        for (const f of s.members) this.creatures.splice(this.creatures.indexOf(f), 1);
+      }
+    for (const c of [...this.creatures])
+      if (!c.school && Math.hypot(c.x - player.x, c.z - player.z) > seaRules.despawn) this.creatures.splice(this.creatures.indexOf(c), 1);
+    if (Math.floor(sim.time) !== Math.floor(sim.time - dt)) this.spawnAll(player);
+
+    for (const s of this.schools) {
+      // The school drifts between spots; each fish keeps its place in it.
+      if (Math.hypot(s.target.x - s.x, s.target.z - s.z) < 2) s.target = this.spot(s.x, s.z, 40) ?? s.target;
+      this.glide(s, s.target, pace.fish, dt);
+      const floor = this.floor(s.x, s.z);
+      s.y = floor + (this.world.waterLevel - floor) * 0.5;
+    }
+    for (const c of this.creatures) {
+      if (c.kind === 'fish') this.swimInSchool(c, dt, me);
+      else this.wander(c, dt);
+    }
+  }
+
+  private swimInSchool(f: Creature, dt: number, diver: { x: number; y: number; z: number }) {
+    const s = f.school!;
+    let tx = s.x + f.offset.x,
+      tz = s.z + f.offset.z,
+      ty = s.y + f.offset.y;
+    // Scatter away from a diver close by.
+    const dx = f.x - diver.x,
+      dz = f.z - diver.z,
+      dy = f.y - (diver.y + 1);
+    const d = Math.hypot(dx, dy, dz);
+    let speed = pace.fish * 1.6;
+    if (d < seaRules.scare && d > 1e-6) {
+      tx = f.x + (dx / d) * 4;
+      tz = f.z + (dz / d) * 4;
+      ty = f.y;
+      speed = 4.5;
+    }
+    this.moveTo(f, { x: tx, z: tz, y: ty }, speed, dt);
+  }
+
+  private wander(c: Creature, dt: number) {
+    c.timer -= dt;
+    if (!c.target || c.timer <= 0 || Math.hypot(c.target.x - c.x, c.target.z - c.z) < 1) {
+      const p = this.spot(c.x, c.z, c.kind === 'crab' ? 6 : 40) ?? { x: c.x, z: c.z };
+      const floor = this.floor(p.x, p.z);
+      const top = this.world.waterLevel;
+      const y = c.kind === 'crab' ? floor : c.kind === 'ray' ? floor + 0.6 : floor + (top - floor) * (0.25 + this.rand() * 0.5);
+      c.target = { x: p.x, z: p.z, y };
+      c.timer = 6 + this.rand() * 10;
+    }
+    let goal = c.target;
+    if (c.kind === 'seal') {
+      // Up for a breath every so often.
+      c.breath -= dt;
+      if (c.breath < 0) goal = { x: c.x, z: c.z, y: this.world.waterLevel - 0.35 };
+      if (c.breath < -4) c.breath = 15 + this.rand() * 15;
+    }
+    this.moveTo(c, goal, pace[c.kind], dt);
+  }
+
+  private glide(s: School, target: { x: number; z: number }, speed: number, dt: number) {
+    const dx = target.x - s.x,
+      dz = target.z - s.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 1e-6) return;
+    const step = Math.min(d, speed * dt);
+    const nx = s.x + (dx / d) * step,
+      nz = s.z + (dz / d) * step;
+    if (this.depthAt(nx, nz) >= seaRules.minDepth + 0.5) {
+      s.x = nx;
+      s.z = nz;
+    } else s.target = this.spot(s.x, s.z, 30) ?? s.target;
+  }
+
+  /** Swims toward a point, staying in water at least 2 m deep, below the surface and above the floor. */
+  private moveTo(c: Creature, to: { x: number; y: number; z: number }, speed: number, dt: number) {
+    const dx = to.x - c.x,
+      dz = to.z - c.z,
+      dy = to.y - c.y;
+    const d = Math.hypot(dx, dy, dz);
+    if (d < 0.05) {
+      c.speed = 0;
+      return;
+    }
+    const step = Math.min(d, speed * dt);
+    const nx = c.x + (dx / d) * step,
+      nz = c.z + (dz / d) * step;
+    if (this.depthAt(nx, nz) >= seaRules.minDepth) {
+      c.x = nx;
+      c.z = nz;
+    }
+    const floor = this.floor(c.x, c.z);
+    c.y = Math.max(floor, Math.min(this.world.waterLevel, c.y + (dy / d) * step));
+    c.speed = step / dt;
+    if (Math.hypot(dx, dz) > 0.01) c.yaw = Math.atan2(-dx, -dz);
+  }
+}
+
+/** Reefs and kelp on floor at least 3 m deep, one chance per 20 m cell. */
+export function reefSpots(world: PhysicsWorld, bounds: { minX: number; minZ: number; maxX: number; maxZ: number }, seed: number) {
+  const out: { kind: 'reef' | 'kelp'; x: number; z: number; yaw: number; size: number }[] = [];
+  const cell = 20;
+  for (let i = Math.ceil(bounds.minX / cell); i * cell < bounds.maxX; i++)
+    for (let j = Math.ceil(bounds.minZ / cell); j * cell < bounds.maxZ; j++) {
+      const r = hash(i, j, seed);
+      if (r > 0.16) continue;
+      const x = (i + hash(i, j, seed + 1)) * cell,
+        z = (j + hash(i, j, seed + 2)) * cell;
+      if (world.waterLevel - world.ground(x, z, world.waterLevel).y < 3) continue;
+      out.push({ kind: r < 0.07 ? 'reef' : 'kelp', x, z, yaw: hash(i, j, seed + 3) * Math.PI * 2, size: 0.7 + hash(i, j, seed + 4) * 0.8 });
+    }
+  return out;
+}
+
+/** Where the sunken sailboat lies: the deepest floor, searched on a 25 m grid. */
+export function wreckSpot(world: PhysicsWorld, bounds: { minX: number; minZ: number; maxX: number; maxZ: number }) {
+  let best = { x: 0, z: 0, depth: -Infinity };
+  for (let x = bounds.minX; x <= bounds.maxX; x += 25)
+    for (let z = bounds.minZ; z <= bounds.maxZ; z += 25) {
+      const depth = world.waterLevel - world.ground(x, z, world.waterLevel).y;
+      if (depth > best.depth) best = { x, z, depth };
+    }
+  return { x: best.x, z: best.z };
+}

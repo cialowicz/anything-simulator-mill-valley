@@ -517,3 +517,28 @@ body.creating #hud {
     opacity: 1;
   }
 }
+
+#breath {
+  margin-top: 0.3rem;
+  width: 150px;
+  height: 6px;
+  border-radius: 4px;
+  background: #ffffff26;
+  overflow: hidden;
+}
+#breath span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #5fc3e8, #a8e6f7);
+}
+#underwater {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+  background: radial-gradient(ellipse at center, rgba(40, 140, 150, 0.12), rgba(10, 60, 80, 0.45));
+}
+body.underwater #underwater {
+  display: block;
+}

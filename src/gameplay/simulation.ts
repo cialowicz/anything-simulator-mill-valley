@@ -26,6 +26,7 @@ const runSpeed = 7.5;
 /** How far beyond the map edge an aircraft may stray before warnings and then a crash. */
 const flightMargin = { warn: 2000, crash: 3000 };
 export const healthRules = { max: 100, regenDelay: 5, regenRate: 1.5, grace: 1.5, knockout: 3 };
+export const breathRules = { max: 25, refill: 5, drown: 8, dive: 1.5, rise: 0.6, swim: 2.5, sprint: 3.5 };
 /** Most taken cars kept around at once. */
 const takenLimit = 6;
 
@@ -59,6 +60,8 @@ export interface Walker {
   side: number;
   airborne: boolean;
   swimming: boolean;
+  /** Head under the surface. */
+  underwater: boolean;
   tumble: Tumble | null;
   /** 0–1 progress getting back up after a tumble; 1 when standing. */
   getUp: number;
@@ -168,6 +171,12 @@ export class Simulation {
     obstacles(x: number, z: number, radius: number): KinematicBox[];
     bodies(x: number, z: number, radius: number): KinematicBox[];
   };
+  /** The water surface (waves included) at (x, z) and time t; flat sea level by default. */
+  water?: { surface(x: number, z: number, t: number): number; ripple?(x: number, z: number, strength: number): void };
+  /** Seconds of air left, out of 25. */
+  breath = breathRules.max;
+  /** Fish, sharks, rays, seals and crabs in the bay. */
+  sealife?: { step(dt: number, sim: Simulation): void };
   /** The weapons you carry on foot. */
   readonly armory = new Armory(7);
   /** Shots and swings since the renderer last collected them. */
@@ -204,6 +213,7 @@ export class Simulation {
       side: 0,
       airborne: false,
       swimming: false,
+      underwater: false,
       tumble: null,
       getUp: 1,
       lying: null,
@@ -408,22 +418,28 @@ export class Simulation {
         if (Math.abs(p.speed) > 0.5) return this.message('Stop before exiting');
       }
       const doors = [-1, 1].map((side) => ({ side, ...this.entryPoint(e.id, side) }));
-      let exit = doors.find((door) => this.standable(door.x, door.z, door.y, e.id));
+      // In the water you can always get out: you swim from the door.
+      const door0 = doors[0];
+      const wet = this.cabinFlooded() || this.world.ground(door0.x, door0.z, door0.y + 1).y < this.surfaceAt(door0.x, door0.z) - 1.25;
+      let exit = wet ? undefined : doors.find((door) => this.standable(door.x, door.z, door.y, e.id));
       // You can always scramble out of a wreck, even into the bay.
-      if (!exit && p instanceof Plane && p.crashed) exit = doors[0];
+      if (!exit && ((p instanceof Plane && p.crashed) || wet)) exit = doors[0];
       if (!exit) return this.message('Find room to exit');
       const b = p.body;
       const doorWorld = new V3(exit.x, b.position.y, exit.z);
       const velocity = b.pointVelocity(doorWorld);
       const moving = Math.hypot(velocity.x, velocity.z);
+      const floor = this.world.ground(exit.x, exit.z, exit.y + 1).y;
       Object.assign(this.walker, {
         x: exit.x,
         z: exit.z,
-        y: this.world.ground(exit.x, exit.z, exit.y + 1).y,
+        // Out into the water at the door's depth, or onto the ground.
+        y: wet ? Math.max(floor, Math.min(exit.y - 0.8, this.surfaceAt(exit.x, exit.z) - 1.25)) : floor,
         yaw: b.yaw,
         vy: 0,
         lying: null,
         getUp: 1,
+        swimming: wet,
       });
       if (p instanceof Car && moving > 0.5) {
         // Nobody at the wheel: the car coasts on.
@@ -726,6 +742,37 @@ export class Simulation {
   }
 
   // ---------------------------------------------------------------------------------------
+  // Water and breath
+
+  /** Height of the water surface at (x, z) right now. */
+  surfaceAt(x: number, z: number) {
+    return this.water ? this.water.surface(x, z, this.time) : this.world.waterLevel;
+  }
+
+  /** True when the water is over the eyes in the current vehicle. */
+  cabinFlooded() {
+    const e = this.current;
+    if (!e) return false;
+    const eye = e.physics.toWorld(new V3(...e.spec.eye));
+    return eye.y < this.surfaceAt(eye.x, eye.z);
+  }
+
+  /** Holding your breath under water; out of air, you drown. */
+  private breathe(dt: number) {
+    const under = this.mode === 'foot' ? this.walker.underwater : this.cabinFlooded();
+    if (!under) {
+      this.breath = Math.min(breathRules.max, this.breath + breathRules.refill * dt);
+      return;
+    }
+    if (this.mode !== 'foot' && this.noticeTime < 0.3) this.message('Sinking! E to get out', 1);
+    this.breath = Math.max(0, this.breath - dt);
+    if (this.breath > 0 || this.knockedOut > 0) return;
+    this.health = Math.max(0, this.health - breathRules.drown * dt);
+    this.lastHurt = this.time;
+    if (this.health <= 0) this.knockOut();
+  }
+
+  // ---------------------------------------------------------------------------------------
   // Health
 
   /** Applies damage, unless the player was hurt moments ago. */
@@ -738,6 +785,11 @@ export class Simulation {
       if (amount >= 15) this.message('Ouch!', 1.2);
       return;
     }
+    this.knockOut();
+  }
+
+  /** Out cold: you slump out of any vehicle and wake up downtown. */
+  private knockOut() {
     this.knockedOut = healthRules.knockout;
     this.message('Knocked out!', healthRules.knockout);
     const e = this.current;
@@ -758,6 +810,7 @@ export class Simulation {
   private wakeUp() {
     this.knockedOut = 0;
     this.health = healthRules.max;
+    this.breath = breathRules.max;
     this.lastHurt = this.time;
     this.mode = 'foot';
     this.resetWalker();
@@ -831,11 +884,13 @@ export class Simulation {
       if (c.physics instanceof Car && this.frameImpact > 8) this.hurt(5 * (this.frameImpact - 8));
       if (c.id === this.layout.raceVehicle && before) this.checkGates(before, this.active);
     } else this.walk(dt, keys);
+    this.breathe(dt);
     if (this.mode === 'foot' && !this.helpless) this.useWeapon(dt, keys);
     else if (this.armory.current) this.armory.select(null);
     this.npcs?.step(dt, this);
     this.wildlife?.step(dt, this);
     this.monsters?.step(dt, this);
+    this.sealife?.step(dt, this);
   }
 
   private control(e: VehicleEntry, dt: number, keys: ReadonlySet<string>) {
@@ -983,7 +1038,9 @@ export class Simulation {
     const forward = axis(keys, 'KeyW', 'KeyS'),
       right = axis(keys, 'KeyD', 'KeyA');
     const length = Math.max(1, Math.hypot(forward, right));
-    const pace = (w.swimming ? 2 : keys.has('ShiftLeft') || keys.has('ShiftRight') ? runSpeed : walkSpeed) / length;
+    const shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const pace =
+      (w.underwater ? (shift ? breathRules.sprint : breathRules.swim) : w.swimming ? 2 : shift ? runSpeed : walkSpeed) / length;
     const s = Math.sin(w.yaw),
       c = Math.cos(w.yaw);
     let x = w.x + (right * c - forward * s) * pace * dt;
@@ -1033,10 +1090,30 @@ export class Simulation {
     w.x = x;
     w.z = z;
     const floor = this.world.ground(x, z, w.y + 0.7).y;
-    const water = this.world.waterLevel - 1.25;
-    const support = Math.max(floor, water);
-    w.swimming = floor < water;
-    if (keys.has('Space') && w.vy === 0 && w.y <= support + 0.05 && !w.swimming) w.vy = 4.6;
+    const surface = this.surfaceAt(x, z);
+    const swimLine = surface - 1.25;
+    if (floor < swimLine) {
+      // Swimming: ride the waves at the surface, dive with C, rise with Space, or float up.
+      const wasSwimming = w.swimming;
+      w.swimming = true;
+      w.vy = 0;
+      const dive = keys.has('KeyC'),
+        rise = keys.has('Space');
+      if (dive) w.y -= breathRules.dive * dt;
+      else if (rise) w.y = Math.min(swimLine, w.y + breathRules.dive * dt);
+      else if (w.y < swimLine - 0.3) w.y = Math.min(swimLine, w.y + breathRules.rise * dt);
+      else w.y = swimLine;
+      w.y = Math.max(floor, w.y);
+      w.underwater = w.y + 1.6 < surface - 0.05;
+      w.airborne = false;
+      if (!wasSwimming) this.water?.ripple?.(x, z, 1);
+      else if (w.speed > 0.3 && Math.floor(this.time / 0.4) !== Math.floor((this.time - dt) / 0.4)) this.water?.ripple?.(x, z, 0.5);
+      return;
+    }
+    w.underwater = false;
+    const support = floor;
+    w.swimming = false;
+    if (keys.has('Space') && w.vy === 0 && w.y <= support + 0.05) w.vy = 4.6;
     if (w.vy !== 0 || w.y > support + 0.45) {
       w.vy -= gravity * dt;
       w.y += w.vy * dt;
@@ -1068,9 +1145,11 @@ export class Simulation {
       }
     }
     const ground = this.world.ground(c.x, c.z, c.y + 0.5).y;
-    if (ground < this.world.waterLevel - 1.25 && c.y < this.world.waterLevel) {
+    const surface = this.surfaceAt(c.x, c.z);
+    if (ground < surface - 1.25 && c.y < surface) {
       // Splash: tumbling ends in the water.
-      Object.assign(w, { x: c.x, z: c.z, y: this.world.waterLevel - 1.25, vy: 0, tumble: null, getUp: 1, lying: null, swimming: true });
+      this.water?.ripple?.(c.x, c.z, 1);
+      Object.assign(w, { x: c.x, z: c.z, y: surface - 1.25, vy: 0, tumble: null, getUp: 1, lying: null, swimming: true });
       return;
     }
     let onGround = false;
