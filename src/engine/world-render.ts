@@ -26,12 +26,16 @@ import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
 import { triangulate } from '../world/triangulate';
 import { Forest, treeKinds, type TreeKind } from '../world/trees';
 import { hash } from '../world/trees';
-import { propModel, treeModel, type PropKind } from '../world/models';
+import { propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
 import { glowMaterial, lowPolyMaterial, meshEntity, night, starMaterial, toMesh, windowMaterial } from './meshes';
 import type { Sky } from '../gameplay/sky';
 import type { TrafficControl } from '../gameplay/traffic-control';
 import type { Gate } from '../gameplay/fleet';
 import type { Graphics } from '../settings';
+import { parkGround, pieceModel, type ParkLayout, type Piece } from '../world/parks';
+
+/** Chunks closer than this draw full trees; farther ones a single crown each. */
+const NEAR_TREES = 420;
 
 interface Chunk {
   ci: number;
@@ -53,7 +57,11 @@ interface Chunk {
   far: Entity | null;
   /** Buildings in full detail, built when close. */
   homes: Entity | null;
+  /** Park equipment, benches and tables standing in the chunk. */
+  pieces: Piece[];
   trees: Entity | null;
+  /** Whether the chunk's trees are the far-away stand-ins. */
+  farTrees: boolean;
   buffers: VertexBuffer[];
 }
 
@@ -115,6 +123,7 @@ export class WorldRenderer {
     private quality: Graphics,
     gates: Gate[],
     private readonly control?: TrafficControl,
+    private readonly parks: ParkLayout = { pitches: [], playgrounds: [], pieces: [] },
   ) {
     app.root.addChild(this.root);
     this.instanceFormat = VertexFormat.getDefaultInstancingFormat(app.graphicsDevice);
@@ -158,7 +167,9 @@ export class WorldRenderer {
           detail: null,
           far: null,
           homes: null,
+          pieces: [],
           trees: null,
+          farTrees: false,
           buffers: [],
         });
     const at = (p: Point) => {
@@ -172,6 +183,7 @@ export class WorldRenderer {
     w.buildings.forEach((b, i) => at(b.ring[0]).buildings.push(i));
     w.pools.forEach((p, i) => at(p[0]).pools.push(i));
     w.streams.forEach((s, i) => at(s[s.length >> 1]).streams.push(i));
+    for (const p of this.parks.pieces) at(p).pieces.push(p);
     // Stop signs on the right of each stop approach, facing oncoming traffic.
     for (const a of this.control?.approaches ?? []) {
       if (a.kind !== 'stop') continue;
@@ -247,15 +259,13 @@ export class WorldRenderer {
         c.homes = null;
         if (c.far) c.far.enabled = true;
       }
-      if (d < q.trees && !c.trees && work < budget) {
-        this.buildTrees(c);
+      // Full trees close by, single-crown stand-ins farther out.
+      const far = c.trees ? (c.farTrees ? d > NEAR_TREES - 60 : d > NEAR_TREES) : d > NEAR_TREES;
+      if (d < q.trees && (!c.trees || c.farTrees !== far) && work < budget) {
+        this.dropTrees(c);
+        this.buildTrees(c, far);
         work++;
-      } else if (d > q.trees + 600 && c.trees) {
-        c.trees.destroy();
-        c.trees = null;
-        for (const vb of c.buffers) vb.destroy();
-        c.buffers = [];
-      }
+      } else if (d > q.trees + 600 && c.trees) this.dropTrees(c);
     }
     return work;
   }
@@ -348,6 +358,11 @@ export class WorldRenderer {
         glow.append(placed(lens, l.x, y, l.z, l.yaw));
       }
     }
+    // Pitches and playgrounds on the ground, and the parks' equipment, benches and tables.
+    const size = CHUNK_CELLS * w.terrain.cell;
+    const inChunk = (p: Point) => Math.abs(p.x - c.center.x) <= size / 2 && Math.abs(p.z - c.center.z) <= size / 2;
+    roads.append(parkGround(w, this.parks, inChunk));
+    for (const p of c.pieces) solid.append(placed(pieceModel(p), p.x, w.terrain.heightAt(p.x, p.z), p.z, p.yaw));
     const entity = new Entity(`Detail ${c.ci},${c.cj}`);
     if (roads.vertexCount) {
       const mesh = toMesh(this.app.graphicsDevice, roads);
@@ -404,11 +419,19 @@ export class WorldRenderer {
     if (c.far) c.far.enabled = false;
   }
 
-  private treeMesh(kind: TreeKind, variant: number) {
-    const key = kind + variant;
+  private dropTrees(c: Chunk) {
+    if (!c.trees) return;
+    c.trees.destroy();
+    c.trees = null;
+    for (const vb of c.buffers) vb.destroy();
+    c.buffers = [];
+  }
+
+  private treeMesh(kind: TreeKind, variant: number, far = false) {
+    const key = kind + variant + (far ? 'far' : '');
     let mesh = this.treeMeshes.get(key);
     if (!mesh) {
-      mesh = toMesh(this.app.graphicsDevice, treeModel(kind, variant));
+      mesh = toMesh(this.app.graphicsDevice, far ? treeFarModel(kind, variant) : treeModel(kind, variant));
       // Shared by many chunks: keep it alive when a chunk releases its instances.
       mesh.incRefCount();
       this.treeMeshes.set(key, mesh);
@@ -416,7 +439,7 @@ export class WorldRenderer {
     return mesh;
   }
 
-  private buildTrees(c: Chunk) {
+  private buildTrees(c: Chunk, far: boolean) {
     const size = CHUNK_CELLS * this.world.terrain.cell;
     const minX = c.center.x - size / 2,
       minZ = c.center.z - size / 2;
@@ -430,7 +453,7 @@ export class WorldRenderer {
       let list = groups.get(key);
       if (!list) groups.set(key, (list = []));
       q.setFromEulerAngles(0, (t.yaw * 180) / Math.PI, 0);
-      m.setTRS(new Vec3(t.x, t.y - 0.2, t.z), q, new Vec3(t.scale, t.scale, t.scale));
+      m.setTRS(new Vec3(t.x, t.y - 0.2, t.z), q, new Vec3(t.spread, t.scale, t.spread));
       list.push(...m.data);
       top = Math.max(top, t.y + t.height);
       bottom = Math.min(bottom, t.y);
@@ -447,7 +470,7 @@ export class WorldRenderer {
         usage: BUFFER_STATIC,
         data: new Float32Array(data),
       });
-      const instance = new MeshInstance(this.treeMesh(kind as TreeKind, Number(variant)), lowPolyMaterial());
+      const instance = new MeshInstance(this.treeMesh(kind as TreeKind, Number(variant), far), lowPolyMaterial());
       instance.setInstancing(vb, true);
       instances.push(instance);
       c.buffers.push(vb);
@@ -459,6 +482,7 @@ export class WorldRenderer {
     }
     this.root.addChild(entity);
     c.trees = entity;
+    c.farTrees = far;
   }
 
   // ---------------------------------------------------------------------------------------

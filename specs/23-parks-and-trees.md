@@ -1,0 +1,60 @@
+# Parks and trees
+
+**Status** — Approved and implemented
+
+Mill Valley's trees stand where the real ones stand, at their real height and spread, measured from the USGS LiDAR scan. Its parks have real sports courts and fields where OpenStreetMap maps them, playgrounds full of equipment, benches and picnic tables.
+
+## Sources
+
+| Data | Source | License |
+| --- | --- | --- |
+| Tree positions, heights and crowns; bushes | [USGS 3DEP LiDAR on AWS](https://github.com/hobuinc/usgs-lidar), the ARRA Golden Gate survey (2010), now fetched over the whole map to octree depth 8 (about 1 point per m²) | Public domain |
+| Sports pitches, playgrounds, parks, gardens | OpenStreetMap ways already in the map extract (`leisure=pitch` with its `sport`, `leisure=playground`, `leisure=park`, `leisure=garden`) | ODbL 1.0 |
+| Street trees, benches, picnic tables, drinking fountains, playground equipment, peaks | OpenStreetMap nodes and ways from a separate Overpass query, cached as `.cache/map/parks.json` | ODbL 1.0 |
+
+## Trees from the scan
+
+The map build reads every LiDAR point once. Roofs come from the points inside buildings, as before. All the other points build a 2 m canopy grid:
+
+- **Ground.** The lowest ground-class point in each cell. Cells without one use the elevation grid.
+- **Canopy.** The highest point that isn't ground or noise, minus the ground. Cells inside a building footprint (plus 1 m) and over water are zero. Lone empty cells take the median of their neighbors.
+- **Tree tops.** The canopy is lightly smoothed (3 × 3). A cell 3 m or more above the ground is a tree top if nothing within its window is taller. The window radius grows with height: 1.5 m + 8% of the height, at most 5 m. A top only counts if at least half the cells within 3 m (or the window, if wider) are above half its height. Wires, poles and single noisy points fail that test. Each tree's crown radius is the average distance, over 8 directions, to where the canopy drops below half its height or starts rising toward a neighbor. It is limited to 1–10 m.
+- **Thinning.** Of two tops closer than 3.5 m, or a quarter of the taller one's height, only the taller is kept. Each crown is capped at 55% of the distance to its nearest neighbor, since a continuous canopy never drops below half height between trees.
+- **Bushes.** Tops 0.8–3 m high, at least 3 m apart, with 40% filled around them, are bushes.
+- **Kinds.** Trees under 4.5 m are drawn as big shrubs. Each taller tree's kind comes from its shape and setting:
+  - Tall trees, 22 m or more, in shady north-facing canyons or with narrow crowns, are redwoods. Otherwise they are eucalyptus.
+  - Trees 12–22 m tall are redwoods if they are narrow and on north-facing ground. They are bay laurels if shady. Broad sunny ones are oaks.
+  - Shorter trees are oaks when broad and sunny, and bay laurels otherwise.
+  - On the low flats by the bay, below 25 m elevation, tall narrow-crowned trees are eucalyptus.
+- **Clearances.** A trunk that lands on a road (within 2.5 m) or within 2 m of a building moves to the nearest clear spot within 4 m, else it is dropped. Its crown can still hang over the street. Nothing grows within 220 m of the runway.
+- **Street trees.** OpenStreetMap `natural=tree` nodes with no scanned tree within 3 m are added as 8 m trees, since the scan is from 2010.
+- **Storage.** Trees are packed into `mill-valley.bin` after the terrain: x and z in 1/8 m steps, height in 1/3 m steps (up to 85 m), crown radius in decimeters, and kind (8 bytes per tree). `mill-valley.json` records the offset and count. Grid points the scan covered carry a `LIDAR_BIT` (64) in the land-cover byte.
+- **Fallback.** Outside the scan's coverage the old land-cover forest still grows: redwoods in shady canyons, oaks on sunny slopes, and so on.
+
+In the game each tree model is scaled so its top is the measured height and its crown the measured spread. The crown's scale stays within 0.6–1.6 times the height's scale, so shapes stay natural. Trunks are solid, sized to the tree.
+
+## Parks
+
+- **Pitches.** Each `leisure=pitch` gets a minimum-area rectangle, which sets the direction of its lines and equipment. It is drawn on the ground in its sport's colors:
+  - Tennis and pickleball: a green court with a red-clay border, white lines and a net.
+  - Basketball: an asphalt court with lines, a center circle, keys and two hoops.
+  - Baseball and softball: a grass outfield, a dirt infield diamond with white bases, a pitcher's mound and a backstop behind home plate.
+  - Soccer and American football: grass with white lines and two goals.
+  - Four square: painted squares.
+  - Skateboard: concrete.
+  - Anything else: plain green.
+- **Playgrounds.** Each playground is covered in wood chips. Mapped equipment (`playground=swing`, `slide`, `structure`, `springy`, `seesaw`, `sandpit`, `climbingframe`, `roundabout`) stands where it is mapped, and the rest of a standard set is fitted around it: a play structure in the middle if there is room, then swings, a slide, spring riders, a seesaw, a sandbox, a climbing dome and a merry-go-round. Each piece keeps 1 m from the edge and from the other pieces.
+- **Benches and tables.** Mapped benches, picnic tables and drinking fountains are placed where mapped. Parks with fewer than one bench per 1500 m² also get benches beside their paths, every 40 m, facing the path. They get picnic tables in open grass too.
+- **Solid.** Play structures, swing frames, hoops, goal posts, net posts, backstops, bleachers, benches and tables are solid to people and vehicles. Sandboxes and court surfaces are not.
+- Everything is built with its terrain chunk, inside the detail radius.
+
+## Acceptance checks
+
+| Check | Pass condition |
+| --- | --- |
+| Tree finding | `tests/unit/vegetation.test.ts`: two synthetic crowns 10 m apart become two trees with heights within 10% and crowns within 30%. A 1-cell-wide "wire" 8 m up finds nothing. A flat field finds nothing. A shrub field finds bushes at least 3 m apart. A tall narrow crown in a north-facing canyon is a redwood. A broad 8 m crown on a sunny slope is an oak. |
+| Real trees | On the real map, over 50,000 trees (not counting shrubs) come from the scan. Over 10% are redwoods and over 15% are oaks. Every tree is off the roads and out of buildings, and the tallest is between 40 and 80 m. Old Mill Park's redwoods are tall: the median tree within 80 m of its center is over 25 m. |
+| Pitches | Every mapped tennis court becomes a rectangle 12–45 m long (mini courts included), aligned within 10° of its footprint's long side, with a net across its middle. Every basketball court has two hoops facing each other. |
+| Playgrounds | Every playground gets at least two pieces of equipment, every piece is inside its polygon, and no two pieces overlap. |
+| Solid equipment | A unit test shows that a person walking into a swing set's post is stopped, and one walking across a sandbox is not. |
+| In the browser | The e2e test flies the camera over Old Mill Park and a playground, finds tree, park and playground geometry in the scene, and screenshots them. |

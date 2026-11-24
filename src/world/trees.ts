@@ -1,8 +1,11 @@
-// Deterministic tree placement. Each 12 m cell holds at most one tree, chosen by hashing
-// the cell, so the renderer and the physics agree on every trunk without storing them.
-// Redwoods fill the shady north-facing canyons, oaks dot the sunny grassy slopes, bay
-// laurels mix in between, eucalyptus line the flats by the bay, and scrub grows as bushes.
-import { BUILDING_BIT, Cover, ROAD_BIT, closestOnSegment, type MillValley, type Obstacle } from './map';
+// Mill Valley's trees. Where the LiDAR scan covers the ground, they are the real trees found
+// in it (see scripts/vegetation.mjs), each at its measured height and spread. Elsewhere each
+// 12 m cell holds at most one tree, chosen by hashing the cell: redwoods fill the shady
+// north-facing canyons, oaks dot the sunny grassy slopes, bay laurels mix in between,
+// eucalyptus line the flats by the bay, and scrub grows as bushes. Either way the renderer
+// and the physics agree on every trunk.
+import { BUILDING_BIT, Cover, LIDAR_BIT, ROAD_BIT, closestOnSegment, type MillValley, type Obstacle } from './map';
+import { treeModel } from './models/nature';
 
 export type TreeKind = 'redwood' | 'oak' | 'bay' | 'eucalyptus' | 'bush';
 export const treeKinds: TreeKind[] = ['redwood', 'oak', 'bay', 'eucalyptus', 'bush'];
@@ -14,8 +17,10 @@ export interface Tree {
   y: number;
   kind: TreeKind;
   variant: number;
-  /** Uniform scale applied to the model. */
+  /** Vertical scale applied to the model. */
   scale: number;
+  /** Horizontal scale applied to the model (the crown's spread). */
+  spread: number;
   yaw: number;
   /** Trunk radius for collisions; 0 for bushes. */
   trunk: number;
@@ -33,9 +38,67 @@ export function hash(cx: number, cz: number, salt: number) {
 const trunkRadius: Record<TreeKind, number> = { redwood: 0.9, oak: 0.45, bay: 0.35, eucalyptus: 0.5, bush: 0 };
 const baseHeight: Record<TreeKind, number> = { redwood: 32, oak: 9, bay: 11, eucalyptus: 26, bush: 1.5 };
 
+const modelSizes = new Map<string, { height: number; crown: number }>();
+/** A tree model's own height and crown radius. */
+export function modelSize(kind: TreeKind, variant: number) {
+  const key = kind + variant;
+  let size = modelSizes.get(key);
+  if (!size) {
+    const { min, max } = treeModel(kind, variant).bounds();
+    size = { height: max[1], crown: (max[0] - min[0] + max[2] - min[2]) / 4 };
+    modelSizes.set(key, size);
+  }
+  return size;
+}
+
 export class Forest {
   private cache = new Map<number, Tree | null>();
-  constructor(private readonly world: MillValley) {}
+  /** Scanned trees by 12 m cell: `start[cell]`…`start[cell + 1]` index into `order`. */
+  private scan: { cols: number; rows: number; start: Int32Array; order: Int32Array } | null = null;
+
+  constructor(private readonly world: MillValley) {
+    const s = world.trees;
+    if (!s) return;
+    const t = world.terrain;
+    const cols = Math.ceil((t.maxX - t.minX) / TREE_CELL) + 1,
+      rows = Math.ceil((t.maxZ - t.minZ) / TREE_CELL) + 1;
+    const cellOf = (i: number) =>
+      Math.min(rows - 1, Math.max(0, Math.floor((s.z[i] - t.minZ) / TREE_CELL))) * cols +
+      Math.min(cols - 1, Math.max(0, Math.floor((s.x[i] - t.minX) / TREE_CELL)));
+    const start = new Int32Array(cols * rows + 1);
+    for (let i = 0; i < s.count; i++) start[cellOf(i) + 1]++;
+    for (let c = 0; c < cols * rows; c++) start[c + 1] += start[c];
+    const fill = start.slice(0, cols * rows);
+    const order = new Int32Array(s.count);
+    for (let i = 0; i < s.count; i++) order[fill[cellOf(i)]++] = i;
+    this.scan = { cols, rows, start, order };
+  }
+
+  /** A scanned tree as the game draws and bumps into it. */
+  private scanned(i: number): Tree {
+    const s = this.world.trees!;
+    const kind = (s.kinds[s.kind[i]] ?? 'oak') as TreeKind;
+    const x = s.x[i],
+      z = s.z[i];
+    const cx = Math.floor(x * 8),
+      cz = Math.floor(z * 8);
+    const variant = Math.floor(hash(cx, cz, 6) * 2);
+    const size = modelSize(kind, variant);
+    const scale = s.h[i] / size.height;
+    const spread = Math.min(1.6 * scale, Math.max(0.6 * scale, s.crown[i] / size.crown));
+    return {
+      x,
+      z,
+      y: this.world.terrain.heightAt(x, z),
+      kind,
+      variant,
+      scale,
+      spread,
+      yaw: hash(cx, cz, 7) * Math.PI * 2,
+      trunk: trunkRadius[kind] * Math.min(scale, spread),
+      height: s.h[i],
+    };
+  }
 
   at(cx: number, cz: number): Tree | null {
     const key = (cx + 32768) * 65536 + (cz + 32768);
@@ -57,6 +120,8 @@ export class Forest {
     if (y < 0.8) return null;
     const cover = t.coverAt(x, z);
     if (cover & (ROAD_BIT | BUILDING_BIT)) return null;
+    // The scan's own trees grow here.
+    if (this.scan && cover & LIDAR_BIT) return null;
     const n = t.normalAt(x, z);
     const steep = Math.sqrt(Math.max(0, 1 - n.y * n.y));
     // Positive on slopes that face north (their normal leans toward -z).
@@ -115,6 +180,7 @@ export class Forest {
       kind,
       variant: Math.floor(hash(cx, cz, 6) * 4),
       scale,
+      spread: scale,
       yaw: hash(cx, cz, 7) * Math.PI * 2,
       trunk: trunkRadius[kind] * scale,
       height: baseHeight[kind] * scale,
@@ -127,6 +193,22 @@ export class Forest {
       for (let cz = Math.floor(minZ / TREE_CELL); cz <= Math.floor(maxZ / TREE_CELL); cz++) {
         const tree = this.at(cx, cz);
         if (tree) yield tree;
+      }
+    const scan = this.scan;
+    if (!scan) return;
+    const t = this.world.terrain;
+    const c0 = Math.max(0, Math.floor((minX - t.minX) / TREE_CELL)),
+      c1 = Math.min(scan.cols - 1, Math.floor((maxX - t.minX) / TREE_CELL));
+    const r0 = Math.max(0, Math.floor((minZ - t.minZ) / TREE_CELL)),
+      r1 = Math.min(scan.rows - 1, Math.floor((maxZ - t.minZ) / TREE_CELL));
+    const s = this.world.trees!;
+    for (let r = r0; r <= r1; r++)
+      for (let c = c0; c <= c1; c++) {
+        const cell = r * scan.cols + c;
+        for (let k = scan.start[cell]; k < scan.start[cell + 1]; k++) {
+          const i = scan.order[k];
+          if (s.x[i] >= minX && s.x[i] <= maxX && s.z[i] >= minZ && s.z[i] <= maxZ) yield this.scanned(i);
+        }
       }
   }
 

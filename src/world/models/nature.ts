@@ -167,3 +167,36 @@ const builders: Record<TreeKind, (variant: number) => MeshData> = { redwood, oak
 export function treeModel(kind: TreeKind, variant: number): MeshData {
   return builders[kind](((Math.round(variant) % 4) + 4) % 4);
 }
+
+const farLook: Record<TreeKind, { bark: Color; green: Color; crownBottom: number }> = {
+  redwood: { bark: 0x8c4a2c, green: 0x36673b, crownBottom: 0.3 },
+  oak: { bark: 0x5a4838, green: 0x5d7934, crownBottom: 0.38 },
+  bay: { bark: 0x5c5240, green: 0x618237, crownBottom: 0.32 },
+  eucalyptus: { bark: 0xc8bea8, green: 0x7a9f8a, crownBottom: 0.5 },
+  bush: { bark: 0x4f7a32, green: 0x5d8536, crownBottom: 0 },
+};
+
+/**
+ * A far-away stand-in for `treeModel(kind, variant)`: the same height and crown spread in a
+ * single cone or lump over a stub of trunk, about a fifth of the triangles.
+ */
+export function treeFarModel(kind: TreeKind, variant: number): MeshData {
+  const near = treeModel(kind, variant);
+  if (kind === 'bush') return near;
+  const { min, max } = near.bounds();
+  const H = max[1];
+  const R = (max[0] - min[0] + max[2] - min[2]) / 4;
+  const look = farLook[kind];
+  const green = shade(look.green, (hash(variant, 1) - 0.5) * 0.12);
+  const m = new MeshData();
+  const bottom = H * look.crownBottom;
+  limb(m, [0, -0.2, 0], [0, bottom + (H - bottom) * 0.2, 0], R * 0.12, R * 0.08, 4, look.bark);
+  if (kind === 'redwood') {
+    m.cone([0, bottom, 0], [0, H, 0], R, 6, { bottom: shade(green, -0.25), top: shade(green, 0.08) });
+  } else {
+    // A lump's vertices reach 0.851 of its radii.
+    const ry = (H - bottom) / (2 * 0.851);
+    m.lump(0, H - 0.851 * ry, 0, R / 0.851, ry, R / 0.851, { bottom: shade(green, -0.3), top: shade(green, 0.1) });
+  }
+  return m;
+}

@@ -2,7 +2,7 @@
 
 ## Map data
 
-Streets, fire roads, trails, footways, traffic signals, stop signs, building footprints, land cover, creeks, ponds and pools come from **OpenStreetMap**. © OpenStreetMap contributors. The data is available under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/). [Copyright and license](https://www.openstreetmap.org/copyright)
+Streets, fire roads, trails, footways, traffic signals, stop signs, building footprints, land cover, creeks, ponds, pools, sports pitches, playgrounds, benches, picnic tables, peaks and pizza places come from **OpenStreetMap**. © OpenStreetMap contributors. The data is available under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/). [Copyright and license](https://www.openstreetmap.org/copyright)
 
 `data/mill-valley.json` and `data/mill-valley.bin` are derived from that data. The derived database is also available under the ODbL. To regenerate it, run `npm run map:fetch` and then `npm run map:build`. The build simplifies the data, rasterizes land cover, and grades roads into the hillsides. It also adds a fictional airfield, Richardson Bay Airfield, which does not exist in the real world.
 
@@ -12,7 +12,7 @@ Building heights are estimated from **Microsoft Global ML Building Footprints**,
 
 ## Roofs
 
-Roof shapes and heights are measured from **USGS 3D Elevation Program LiDAR**, the ARRA Golden Gate survey (2010), which is in the public domain. It's read from the [USGS LiDAR collection on AWS](https://github.com/hobuinc/usgs-lidar) with [laz-perf](https://github.com/hobuinc/laz-perf) when the map is built. The game ships no LiDAR.
+Roof shapes and heights, and every tree's position, height and spread, are measured from **USGS 3D Elevation Program LiDAR**, the ARRA Golden Gate survey (2010), which is in the public domain. It's read from the [USGS LiDAR collection on AWS](https://github.com/hobuinc/usgs-lidar) with [laz-perf](https://github.com/hobuinc/laz-perf) when the map is built. The game ships no LiDAR.
 
 ## Elevation
 

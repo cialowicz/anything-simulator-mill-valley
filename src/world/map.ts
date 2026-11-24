@@ -42,6 +42,33 @@ export interface MapJson {
   controls?: { signals: number[]; stops: number[] };
   /** Points of interest: kind (OSM amenity, shop, leisure or tourism value), name, x, z (dm). */
   pois?: { k: string; n: string; x: number; z: number }[];
+  /** Trees found in the LiDAR scan, packed in the binary after the terrain (8 bytes each). */
+  trees?: { offset: number; count: number; kinds: string[] };
+  /** Sports pitches (sport, ring), playgrounds and park areas (name, ring), and mapped benches, tables and equipment. */
+  parks?: {
+    pitches: { s: string; p: number[] }[];
+    playgrounds: { n: string; p: number[] }[];
+    areas: { n: string; p: number[] }[];
+    items: { k: string; x: number; z: number }[];
+  };
+}
+
+export interface ParkData {
+  pitches: { sport: string; ring: Point[] }[];
+  playgrounds: { name: string; ring: Point[] }[];
+  areas: { name: string; ring: Point[] }[];
+  items: { kind: string; x: number; z: number }[];
+}
+
+/** Trees from the scan: positions, heights and crown radii in meters, and kind indexes. */
+export interface ScannedTrees {
+  count: number;
+  kinds: string[];
+  x: Float32Array;
+  z: Float32Array;
+  h: Float32Array;
+  crown: Float32Array;
+  kind: Uint8Array;
 }
 
 export interface Point {
@@ -138,6 +165,8 @@ export const Cover = {
 } as const;
 export const ROAD_BIT = 16;
 export const BUILDING_BIT = 32;
+/** Set where the LiDAR scan covers the ground (its trees replace the land-cover forest). */
+export const LIDAR_BIT = 64;
 
 export class Terrain {
   constructor(
@@ -316,6 +345,10 @@ export class MillValley implements PhysicsWorld {
   };
   /** Stretches of the race course that are mud: [start, end] distances along it. */
   mud: [number, number][] = [];
+  /** Pitches, playgrounds, park areas and their mapped furniture. */
+  readonly parks: ParkData;
+  /** Trees measured in the LiDAR scan, if the map has them. */
+  trees: ScannedTrees | null = null;
   /** Extra obstacles such as tree trunks, provided by the scenery. */
   obstacles: (x: number, z: number, radius: number) => Obstacle[] = () => [];
   private roads = new Grid<Segment>(40);
@@ -329,6 +362,13 @@ export class MillValley implements PhysicsWorld {
     json: MapJson,
   ) {
     this.nodes = decode(json.nodes);
+    const parks = json.parks;
+    this.parks = {
+      pitches: (parks?.pitches ?? []).map((p) => ({ sport: p.s, ring: decode(p.p) })),
+      playgrounds: (parks?.playgrounds ?? []).map((p) => ({ name: p.n, ring: decode(p.p) })),
+      areas: (parks?.areas ?? []).map((p) => ({ name: p.n, ring: decode(p.p) })),
+      items: (parks?.items ?? []).map((i) => ({ kind: i.k, x: i.x / 10, z: i.z / 10 })),
+    };
     this.edges = json.edges.map((e, index) =>
       buildEdge(index, e.a, e.b, [this.nodes[e.a], ...decode(e.p), this.nodes[e.b]], e.k as Kind, e.w / 10, {
         oneway: Boolean(e.o),
@@ -594,7 +634,30 @@ export function parseMap(json: MapJson, binary: ArrayBuffer) {
   const heights = new Float32Array(cols * rows);
   for (let i = 0; i < raw.length; i++) heights[i] = raw[i] / 10;
   const cover = new Uint8Array(binary, cols * rows * 2, cols * rows).slice();
-  return new MillValley(new Terrain(minX, minZ, cols, rows, cell, heights, cover), json);
+  const world = new MillValley(new Terrain(minX, minZ, cols, rows, cell, heights, cover), json);
+  if (json.trees && binary.byteLength >= json.trees.offset + json.trees.count * 8) {
+    const { offset, count, kinds } = json.trees;
+    const view = new DataView(binary, offset, count * 8);
+    const trees: ScannedTrees = {
+      count,
+      kinds,
+      x: new Float32Array(count),
+      z: new Float32Array(count),
+      h: new Float32Array(count),
+      crown: new Float32Array(count),
+      kind: new Uint8Array(count),
+    };
+    for (let i = 0; i < count; i++) {
+      const o = i * 8;
+      trees.x[i] = minX + view.getUint16(o, true) / 8;
+      trees.z[i] = minZ + view.getUint16(o + 2, true) / 8;
+      trees.h[i] = view.getUint8(o + 4) / 3;
+      trees.crown[i] = view.getUint8(o + 5) / 10;
+      trees.kind[i] = view.getUint8(o + 6);
+    }
+    world.trees = trees;
+  }
+  return world;
 }
 
 export async function loadMap(base: string) {

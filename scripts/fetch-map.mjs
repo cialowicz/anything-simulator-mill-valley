@@ -105,6 +105,32 @@ else {
   await writeFile(poiFile, Buffer.from(await response.arrayBuffer()));
 }
 
+// Park details: street trees, hedges, benches, picnic tables, playground equipment and peaks.
+const parkFile = new URL('parks.json', rawDir);
+if (await exists(parkFile)) console.log('Park details already cached');
+else {
+  console.log('Downloading park details…');
+  const response = await fetchWithRetry(
+    'https://overpass-api.de/api/interpreter',
+    {
+      method: 'POST',
+      headers: { 'User-Agent': userAgent, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        data: `[out:json][timeout:180];(
+  node["natural"~"^(tree|peak)$"](${bbox});
+  way["natural"="tree_row"](${bbox});
+  way["barrier"="hedge"](${bbox});
+  node["amenity"~"^(bench|picnic_table|drinking_water)$"](${bbox});
+  node["leisure"~"^(picnic_table|fitness_station)$"](${bbox});
+  nwr["playground"](${bbox});
+);out geom tags;`,
+      }),
+    },
+    'Overpass park details',
+  );
+  await writeFile(parkFile, Buffer.from(await response.arrayBuffer()));
+}
+
 const zoom = 15;
 const tileX = (lon) => Math.floor(((lon + 180) / 360) * 2 ** zoom);
 const tileY = (lat) => {
@@ -172,17 +198,14 @@ for (const [, key, url] of parts) {
   await writeFile(file, Buffer.from(await response.arrayBuffer()));
 }
 await writeFile(new URL('files.json', msDir), JSON.stringify(files));
-// LiDAR: the octree down to `lidarDepth` over every cell that holds a building.
+// LiDAR: the octree down to `lidarDepth` over the whole map, for roofs and for every tree.
 const lidarDir = new URL('lidar/', rawDir);
 await mkdir(lidarDir, { recursive: true });
 const cells = new Set();
-for (const el of JSON.parse(await readFile(osmFile, 'utf8')).elements ?? []) {
-  if (!el.tags?.building || !el.geometry?.length) continue;
-  for (const g of [el.geometry[0], el.geometry[el.geometry.length >> 1]]) {
-    const c = cellOf(g.lat, g.lon, lidarDepth);
-    cells.add(`${c.x}-${c.y}`);
-  }
-}
+const corner0 = cellOf(area.south, area.west, lidarDepth),
+  corner1 = cellOf(area.north, area.east, lidarDepth);
+for (let x = Math.min(corner0.x, corner1.x); x <= Math.max(corner0.x, corner1.x); x++)
+  for (let y = Math.min(corner0.y, corner1.y); y <= Math.max(corner0.y, corner1.y); y++) cells.add(`${x}-${y}`);
 const nodes = await lidarNodes(cells, lidarDepth, async (url) => (await fetchWithRetry(url, { headers: { 'User-Agent': userAgent } }, 'LiDAR hierarchy')).json());
 let fetched = 0,
   lidarBytes = 0;
