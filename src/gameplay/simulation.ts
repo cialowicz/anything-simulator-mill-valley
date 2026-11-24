@@ -325,8 +325,22 @@ export class Simulation {
   entryPoint(id: string, side: number) {
     const e = this.byId.get(id)!;
     const half = e.spec.kind === 'car' ? e.spec.width / 2 : 0.9;
-    const p = e.physics.toWorld(new V3(side * (half + 0.65), 0, e.spec.eye[2]));
-    return { x: p.x, z: p.z, y: p.y };
+    const b = e.physics.body;
+    if (b.up.y > 0.7) {
+      const p = e.physics.toWorld(new V3(side * (half + 0.65), 0, e.spec.eye[2]));
+      return { x: p.x, z: p.z, y: p.y };
+    }
+    // Tipped over: measure the door level with the ground, so it isn't up in the air or
+    // underground. The heading comes from the nose, or from the roof if the nose points up.
+    const f = Math.hypot(b.forward.x, b.forward.z) > 0.3 ? b.forward : b.up.scale(-Math.sign(b.forward.y));
+    const l = Math.hypot(f.x, f.z) || 1;
+    const fx = f.x / l,
+      fz = f.z / l;
+    // Right of a forward of -z is +x: (fx, fz) = (0, -1) gives (1, 0).
+    // Model +z is backward, so the door's z offset goes against the heading.
+    const x = b.position.x - fz * side * (half + 0.65) - fx * e.spec.eye[2],
+      z = b.position.z + fx * side * (half + 0.65) - fz * e.spec.eye[2];
+    return { x, z, y: this.world.ground(x, z, b.position.y + 1).y };
   }
 
   /** The vehicle the player could get into right now: an id, or `npc:<id>` for traffic. */
@@ -465,6 +479,8 @@ export class Simulation {
       const door0 = doors[0];
       const wet = this.cabinFlooded() || this.world.ground(door0.x, door0.z, door0.y + 1).y < this.surfaceAt(door0.x, door0.z) - 1.25;
       let exit = wet ? undefined : doors.find((door) => this.standable(door.x, door.z, door.y, e.id));
+      // Tipped over and stopped: crawl out wherever there's room close by.
+      if (!exit && !wet && p.body.up.y < 0.7 && p.body.velocity.length() < 1) exit = this.crawlOut(e);
       // You can always scramble out of a wreck, even into the bay.
       if (!exit && ((p instanceof Plane && p.crashed) || wet)) exit = doors[0];
       if (!exit) return this.message('Find room to exit');
@@ -566,10 +582,11 @@ export class Simulation {
       if (!this.resetWalker()) this.message('Starting sidewalk occupied');
       return;
     }
-    if (this.spotOccupied(e)) return this.message('Parking spot occupied');
+    const at = this.resetSpot(e);
+    if (!at) return this.message('Parking spot occupied');
     const p = e.physics;
     p.resetState();
-    p.place(this.world, e.spot.x, e.spot.z, e.spot.yaw, e.spot.y === undefined ? 1e4 : e.spot.y + 1.5);
+    p.place(this.world, at.x, at.z, e.spot.yaw, e.spot.y === undefined ? 1e4 : e.spot.y + 1.5);
     p.body.wake();
     e.complete = false;
     e.crashHurt = false;
@@ -1422,14 +1439,54 @@ export class Simulation {
     return omega;
   }
 
-  private spotOccupied(e: VehicleEntry) {
-    const s = e.spot;
+  /** True if another vehicle stands where `e` would go at (x, z), with `room` × their reaches between them. */
+  private occupied(e: VehicleEntry, x: number, z: number, room = 0.8) {
     const reach = (spec: VehicleSpec) => (spec.kind === 'plane' ? spec.wingspan : Math.max(spec.length, spec.width)) / 2;
     return this.vehicles.some((o) => {
       if (o === e) return false;
       const a = o.physics.body.position;
-      return Math.hypot(a.x - s.x, a.z - s.z) < (reach(e.spec) + reach(o.spec)) * 0.8;
+      return Math.hypot(a.x - x, a.z - z) < (reach(e.spec) + reach(o.spec)) * room;
     });
+  }
+
+  /**
+   * Where R puts a vehicle back: its parking spot, or if another vehicle is parked there,
+   * the nearest clear place within 16 m of it: dry, level with the spot, out of buildings and
+   * clear of other vehicles. Null if there's nowhere.
+   */
+  private resetSpot(e: VehicleEntry): { x: number; z: number } | null {
+    const s = e.spot;
+    if (!this.occupied(e, s.x, s.z)) return s;
+    const from = s.y === undefined ? 1e4 : s.y + 1.5;
+    const base = this.world.ground(s.x, s.z, from).y;
+    const radius = e.spec.kind === 'plane' ? e.spec.wingspan / 2 : Math.max(e.spec.length, e.spec.width) / 2;
+    for (let r = 2; r <= 16; r += 1)
+      for (let k = 0; k < 24; k++) {
+        const a = s.yaw + (k / 24) * Math.PI * 2;
+        const x = s.x + Math.cos(a) * r,
+          z = s.z + Math.sin(a) * r;
+        // Any heading clears the neighbors: their full reaches apart.
+        if (this.occupied(e, x, z, 1)) continue;
+        const y = this.world.ground(x, z, from).y;
+        if (Math.abs(y - base) > 1 || y < this.surfaceAt(x, z) - 0.3) continue;
+        if (this.world.solid(x, z, radius * 0.8, y + 0.3, y + 1.6)) continue;
+        return { x, z };
+      }
+    return null;
+  }
+
+  /** The nearest place within 4 m of a tipped-over vehicle where you can stand. */
+  private crawlOut(e: VehicleEntry) {
+    const b = e.physics.body;
+    for (let r = 1; r <= 4; r += 0.5)
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const x = b.position.x + Math.cos(a) * r,
+          z = b.position.z + Math.sin(a) * r;
+        const y = this.world.ground(x, z, b.position.y + 1).y;
+        if (this.standable(x, z, y, e.id)) return { side: -1, x, z, y };
+      }
+    return undefined;
   }
 }
 

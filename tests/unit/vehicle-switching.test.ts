@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ParkingSpot } from '../../src/gameplay/fleet';
-import { V3 } from '../../src/physics/math';
+import { Quat, V3 } from '../../src/physics/math';
 import { hold, testGame, testLayout } from './helpers';
 
 const twins: ParkingSpot[] = [
@@ -105,18 +105,71 @@ describe('parked vehicle handoffs', () => {
     expect(g.entry('first')!.physics.body.position.z).toBeLessThan(11.5);
   });
 
-  it('refuses an occupied reset spot and preserves both vehicles', () => {
+  it('resets beside an occupied spot, and refuses only when nowhere nearby is clear', () => {
     const g = testGame({}, twins);
     g.resume();
     g.mode = 'first';
     const first = g.entry('first')!.physics.body;
-    first.position = new V3(60, first.position.y, first.position.z);
+    first.position = new V3(60, first.position.y + 1, first.position.z);
+    first.orientation = Quat.fromYawPitchRoll(0, 0, Math.PI);
     const second = g.entry('second')!.physics.body;
     second.position = new V3(100, second.position.y, 12);
     g.reset();
-    expect(first.position.x).toBe(60);
+    // Set down upright beside its spot, clear of the car parked in it, which stays put.
+    const gap = Math.hypot(first.position.x - 100, first.position.z - 12);
+    expect(gap).toBeGreaterThan(3);
+    expect(gap).toBeLessThan(16);
+    expect(first.orientation.rotate(new V3(0, 1, 0)).y).toBeGreaterThan(0.99);
+    expect(second.position.x).toBe(100);
     expect(second.position.z).toBe(12);
-    expect(g.notice).toMatch(/occupied/i);
+    expect(g.notice).toBe('');
+    hold(g, [], 1);
+    expect(Math.hypot(second.position.x - 100, second.position.z - 12)).toBeLessThan(0.05);
+
+    // Walled in on every side: both stay where they are.
+    const boxed = testGame({ boxes: [[70, -20, 130, 9, 6], [70, 15, 130, 40, 6], [70, 9, 97, 15, 6], [103, 9, 130, 15, 6]] }, twins);
+    boxed.resume();
+    boxed.mode = 'first';
+    const a = boxed.entry('first')!.physics.body;
+    a.position = new V3(60, a.position.y, a.position.z);
+    const b = boxed.entry('second')!.physics.body;
+    b.position = new V3(100, b.position.y, 12);
+    boxed.reset();
+    expect(a.position.x).toBe(60);
+    expect(boxed.notice).toMatch(/occupied/i);
+  });
+
+  it('climbs out of an upside-down motorcycle or car', () => {
+    for (const model of ['dirtBike', 'scooter', 'compact'] as const) {
+      const g = testGame({}, [{ id: 'm', model, x: 100, z: 12, yaw: 0 }]);
+      g.resume();
+      g.mode = 'm';
+      const body = g.entry('m')!.physics.body;
+      body.position = new V3(110, body.position.y + 1.5, 12);
+      body.orientation = Quat.fromYawPitchRoll(0.3, 0, Math.PI);
+      body.wake();
+      hold(g, [], 4);
+      expect(body.orientation.rotate(new V3(0, 1, 0)).y).toBeLessThan(-0.9);
+      g.interact();
+      expect(g.mode, model).toBe('foot');
+      expect(Math.hypot(g.walker.x - body.position.x, g.walker.z - body.position.z)).toBeLessThan(4);
+      expect(g.walker.y).toBeLessThan(0.1);
+    }
+  });
+
+  it('crawls out of a vehicle on its side even with the upper door in the air', () => {
+    // Lying on its left side between a wall and nothing: the right door points at the sky.
+    const g = testGame({ boxes: [[85, 0, 98.9, 30, 5]] }, twins);
+    g.resume();
+    g.mode = 'first';
+    const body = g.entry('first')!.physics.body;
+    body.position = new V3(100, body.position.y + 0.3, 12);
+    body.orientation = Quat.fromYawPitchRoll(0, 0, Math.PI / 2);
+    body.wake();
+    hold(g, [], 3);
+    g.interact();
+    expect(g.mode).toBe('foot');
+    expect(g.walker.x).toBeGreaterThan(99);
   });
 
   it('keeps flight and landing state with each aircraft and rejects unsafe exits', () => {
