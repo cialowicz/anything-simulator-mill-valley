@@ -93,6 +93,48 @@ describe('the real Mill Valley map', () => {
     }
   });
 
+  it('gives most buildings real heights, estimated from imagery, that vary like the town', () => {
+    const measured = world.buildings.filter((b) => b.measured);
+    expect(measured.length / world.buildings.length).toBeGreaterThan(0.85);
+    const houses = measured.filter((b) => b.type === 'house');
+    const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+    const tall = (b: (typeof houses)[number]) => b.height + (b.rise ?? 0) / 2;
+    const m = mean(houses.map(tall));
+    const spread = Math.sqrt(mean(houses.map((b) => (tall(b) - m) ** 2)));
+    expect(spread).toBeGreaterThan(0.6);
+    for (const b of houses) {
+      expect(b.height).toBeGreaterThanOrEqual(2.4);
+      if (b.rise !== undefined) expect(b.rise).toBeGreaterThanOrEqual(0.8), expect(b.rise).toBeLessThanOrEqual(5);
+    }
+    // Downtown's shops and offices stand taller than the houses.
+    const start = world.places.start;
+    const downtown = measured.filter((b) => b.type === 'commercial' && Math.hypot(b.minX - start.x, b.minZ - start.z) < 400);
+    expect(downtown.length).toBeGreaterThan(10);
+    expect(mean(downtown.map((b) => b.height))).toBeGreaterThan(m);
+  });
+
+  it('parks a car within 40 m of every fast-travel place', () => {
+    const layout = millValleyLayout(world);
+    const cars = layout.vehicles.filter((v) => {
+      const spec = specs[v.model];
+      return spec.kind === 'car' && !spec.bike;
+    });
+    for (const { name, place } of layout.places) {
+      const near = cars.filter((c) => Math.hypot(c.x - place.x, c.z - place.z) < 40);
+      expect(near.length, name).toBeGreaterThan(0);
+    }
+    for (const id of ['suv', 'compact']) {
+      const c = layout.vehicles.find((v) => v.id === id)!;
+      const y = world.ground(c.x, c.z, 1e4).y;
+      expect(y).toBeGreaterThan(world.waterLevel + 0.3);
+      expect(world.solid(c.x, c.z, 2.4, y + 0.2, y + 1.6)).toBeNull();
+      expect(world.onRunway(c.x, c.z)).toBe(false);
+      for (const dx of [-2, 2]) for (const dz of [-2, 2]) expect(Math.abs(world.ground(c.x + dx, c.z + dz, 1e4).y - y)).toBeLessThan(0.4);
+      for (const { place } of layout.places) expect(Math.hypot(c.x - place.x, c.z - place.z)).toBeGreaterThan(5);
+      for (const o of layout.vehicles) if (o !== c) expect(Math.hypot(o.x - c.x, o.z - c.z)).toBeGreaterThan(4);
+    }
+  });
+
   it('puts wheels and feet on top of the drawn road surface, not sunk into it', () => {
     const { maluch } = world.places;
     const road = world.roadAt(maluch.x, maluch.z)!;

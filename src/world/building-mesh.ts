@@ -139,7 +139,7 @@ function addRoof(mesh: MeshData, b: Building, color: Color, house: boolean) {
     void sa;
     void sb;
     const half = Math.max(0, long / 2 - short / 2);
-    const rise = Math.min(4, short * 0.38);
+    const rise = b.rise ?? Math.min(4, short * 0.38);
     const r0: Vec3 = [cx - ux * half, top + rise, cz - uz * half];
     const r1: Vec3 = [cx + ux * half, top + rise, cz + uz * half];
     for (let i = 0; i < 4; i++) {
@@ -159,7 +159,7 @@ function addRoof(mesh: MeshData, b: Building, color: Color, house: boolean) {
     return;
   }
   if (house && ring.length <= 8 && area < 300 && isConvex(ring)) {
-    const apex: Vec3 = [cx, top + Math.min(3.5, Math.sqrt(area) * 0.3), cz];
+    const apex: Vec3 = [cx, top + (b.rise ?? Math.min(3.5, Math.sqrt(area) * 0.3)), cz];
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i],
         c = ring[(i + 1) % ring.length];
@@ -528,7 +528,9 @@ export function addDetailedBuilding(mesh: MeshData, b: Building, seed: number, o
 
   if (rects.length) {
     // Pitched roofs, one per rectangle; their ridges cross where wings meet.
-    const pitch = (22 + hash(seed, 3, 11) * 13) * (Math.PI / 180);
+    // A measured roof keeps its rise over the widest wing; otherwise a pitch of 22–35°.
+    const widest = Math.max(...rects.map((r) => r.width));
+    const pitch = b.rise !== undefined ? Math.atan(b.rise / (widest / 2)) : (22 + hash(seed, 3, 11) * 13) * (Math.PI / 180);
     const hip = hash(seed, 4, 11) < 0.35;
     const o = 0.35,
       thick = 0.14;

@@ -10,6 +10,7 @@ The game world is the real Mill Valley, California. It spans 7.9 km east to west
 | --- | --- | --- |
 | Roads, fire roads, trails, footways, buildings, land cover, creeks, ponds, and pools | [OpenStreetMap](https://www.openstreetmap.org/copyright) via the Overpass API | ODbL 1.0, attributed in the game credits |
 | Elevation | [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), Terrarium encoding, zoom 15 (≈3.8 m per pixel). In the US this is USGS 3DEP data. | Public domain (3DEP), attributed per the tile documentation |
+| Building heights | [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints), the zoom-9 tile covering the map. Each footprint has a height estimated from aerial imagery by machine learning. | ODbL 1.0, attributed in the game credits |
 
 `npm run map:fetch` downloads the raw sources into `.cache/map/`, which is not committed. `npm run map:build` writes the compact game files `public/data/mill-valley.json` and `public/data/mill-valley.bin`. These generated files are committed so the game builds offline.
 
@@ -22,7 +23,7 @@ The game world is the real Mill Valley, California. It spans 7.9 km east to west
 - **Bridges.** OSM bridges become decks. Connected deck pieces form one bridge. Where a bridge meets an ordinary road, its deck sits exactly on that road's drawn surface, so there is no step on or off. In between, the height blends between the ends along the bridge. The deck clears the ground or water below by 1.2 m on roads and 0.4 m on trails, ramping up over the first 15 m (6 m on trails) from each end. Road bridges have low concrete railings and trail bridges wooden ones, and only decks more than 1 m up show an underside. Deck heights are stored to the centimeter. A vehicle on a deck rides on it. A vehicle passing underneath drives on the ground below. This includes the US 101 bridge over Richardson Bay.
 - **Water.** Richardson Bay and tidal channels are water wherever the ground is below sea level (y = 0). Ponds and the 256 mapped swimming pools are drawn as water.
 - **Land cover.** OSM areas are rasterized onto the height grid: woods, scrub, grass, parks, wetland, sand, developed land, water, and rock. Each grid point also records whether a road or building occupies it. Trees and pedestrians use these flags.
-- **Buildings.** 16,528 footprints are simplified to 0.4 m and stored with a type and height. A height comes from `height` or `building:levels`, or from a type default: house 6.2 m, shed 2.8 m, commercial 7.5 m, apartments 10.5 m, school 7 m, houseboat 3.6 m, garage 3 m, civic 8 m. Buildings are solid to people and vehicles.
+- **Buildings.** 16,555 footprints are simplified to 0.4 m and stored with a type and height. About 90% get a real height from Microsoft's footprints: the area-weighted estimate of the Microsoft footprints centered inside the OpenStreetMap one, or else the one it sits in. That estimate is an average over the roof. For houses, sheds, garages and houseboats the build gives the roof a rise of `width/2 × tan 28°` (0.8–5 m, from the footprint's width across its main direction) and puts the eaves half that rise below the estimate. Flat-roofed buildings take the estimate as their roof height. An OpenStreetMap `height` tag wins over the estimate. Without either, a height comes from `building:levels`, or from a type default: house 6.2 m, shed 2.8 m, commercial 7.5 m, apartments 10.5 m, school 7 m, houseboat 3.6 m, garage 3 m, civic 8 m. Buildings are solid to people and vehicles.
 
 ## Landmarks and activities
 
@@ -30,13 +31,15 @@ The game world is the real Mill Valley, California. It spans 7.9 km east to west
 | --- | --- |
 | Lytton Square, downtown | The starting sidewalk and the green Maluch, with the passenger cars parked along nearby curbs |
 | Old Railroad Grade Fire Road | The time-trial course is the first 2.6 km of the historic railroad grade up Mt. Tamalpais, starting at its lowest point. The trail pickup waits at the bottom. |
-| Tamalpais Valley Elementary School | A fast-travel spot on the sidewalk outside the school, at the south edge of the map. |
-| Richardson Bay Airfield | A fictional 900 × 30 m runway (12/30) on a level island of fill in Richardson Bay, south-west of Strawberry Point, at 2.5 m elevation. It has a parallel taxiway, an apron, a hangar, a control tower, and a windsock. A causeway road joins the Strawberry shore. Mill Valley has no airport. `npm run map:build` fails if the island overlaps any real road or building. |
+| Tamalpais Valley Elementary School | A fast-travel spot on the sidewalk outside the school, at the south edge of the map. The compact car is parked nearby. |
+| Richardson Bay Airfield | A fictional 900 × 30 m runway (12/30) on a level island of fill in Richardson Bay, south-west of Strawberry Point, at 2.5 m elevation. It has a parallel taxiway, an apron, a hangar, a control tower, and a windsock. The SUV is parked by the apron. A causeway road joins the Strawberry shore. Mill Valley has no airport. `npm run map:build` fails if the island overlaps any real road or building. |
 
 ## Acceptance checks
 
 | Check | Pass condition |
 | --- | --- |
+| Real building heights | Over 85% of buildings have a measured height. Measured house heights vary (standard deviation over 0.6 m), roof rises stay within 0.8–5 m, and downtown's commercial buildings average taller than the houses. |
+| A car at every start | Every fast-travel place has a car (not a bike or airplane) parked within 40 m, on level, clear, dry ground off the runway, at least 5 m from where you arrive. In the browser (e2e), each jump lands near one. |
 | Rebuild from sources | With network access, `npm run map:fetch && npm run map:build` regenerates both data files. Without network access, `npm run map:build` works from an existing cache. |
 | Ground agrees with the picture | Unit tests confirm that the terrain height function interpolates the two triangles of a cell exactly and clamps at the map edge. |
 | Real streets | From Lytton Square, Throckmorton Avenue and Miller Avenue are recognizable on the minimap and drivable. Roads are graded so a parked car on a downtown street sits level across the road. |

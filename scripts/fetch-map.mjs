@@ -3,7 +3,8 @@
 //
 // - Roads, trails, buildings and land cover: OpenStreetMap via the Overpass API (ODbL).
 // - Elevation: Terrain Tiles on AWS Open Data (Terrarium encoding, zoom 15).
-import { mkdir, writeFile, access } from 'node:fs/promises';
+// - Building heights: Microsoft Global ML Building Footprints (ODbL), estimated from imagery.
+import { mkdir, writeFile, access, readFile } from 'node:fs/promises';
 import { area, rawDir } from './map-area.mjs';
 
 const userAgent = 'anything-simulator-map-builder/1.0';
@@ -126,4 +127,47 @@ await writeFile(
   new URL('terrain/tiles.json', rawDir),
   JSON.stringify({ zoom, tiles }, null, 1),
 );
-console.log(`Cached the OSM extract and ${tiles.length} elevation tiles in .cache/map/`);
+// Building heights: Microsoft's footprints come in zoom-9 quadkey files listed in an index.
+const quadkey = (x, y, z) => {
+  let q = '';
+  for (let i = z; i > 0; i--) {
+    const m = 1 << (i - 1);
+    q += String((x & m ? 1 : 0) + (y & m ? 2 : 0));
+  }
+  return q;
+};
+const keys = new Set();
+const at9 = (lon, lat) => {
+  const n = 2 ** 9;
+  const r = (lat * Math.PI) / 180;
+  return [Math.floor(((lon + 180) / 360) * n), Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n)];
+};
+const [x0, y0] = at9(area.west, area.north),
+  [x1, y1] = at9(area.east, area.south);
+for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) keys.add(quadkey(x, y, 9));
+const msDir = new URL('ms-buildings/', rawDir);
+await mkdir(msDir, { recursive: true });
+const indexFile = new URL('dataset-links.csv', msDir);
+if (!(await exists(indexFile))) {
+  const response = await fetchWithRetry(
+    'https://minedbuildings.z5.web.core.windows.net/global-buildings/dataset-links.csv',
+    { headers: { 'User-Agent': userAgent } },
+    'Building footprint index',
+  );
+  await writeFile(indexFile, Buffer.from(await response.arrayBuffer()));
+}
+const parts = (await readFile(indexFile, 'utf8'))
+  .split('\n')
+  .map((line) => line.split(','))
+  .filter((row) => row[0] === 'UnitedStates' && keys.has(row[1]));
+const files = [];
+for (const [, key, url] of parts) {
+  const name = `${key}-${files.length}.csv.gz`;
+  files.push(name);
+  const file = new URL(name, msDir);
+  if (await exists(file)) continue;
+  const response = await fetchWithRetry(url, { headers: { 'User-Agent': userAgent } }, `Building heights ${key}`);
+  await writeFile(file, Buffer.from(await response.arrayBuffer()));
+}
+await writeFile(new URL('files.json', msDir), JSON.stringify(files));
+console.log(`Cached the OSM extract, ${tiles.length} elevation tiles and ${files.length} building height files in .cache/map/`);
