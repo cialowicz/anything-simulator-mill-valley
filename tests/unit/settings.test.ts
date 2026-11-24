@@ -26,15 +26,15 @@ describe('settings', () => {
     expect(loadSettings(memory({ 'anything-simulator:settings': '{not json' }), '')).toEqual(defaultSettings);
     expect(loadSettings(broken, '')).toEqual(defaultSettings);
     expect(() => saveSettings(broken, defaultSettings)).not.toThrow();
-    expect(defaultSettings).toMatchObject({ quality: 'high', traffic: true, mouse: 1, yoke: true, volume: 0.7, time: 'cycle' });
+    expect(defaultSettings).toMatchObject({ quality: 'high', traffic: true, mouse: 1, yoke: true, volume: 0.7, time: 'cycle', weather: 'changing' });
   });
 
   it('clamps numbers, rejects unknown choices and round-trips', () => {
     const store = memory({
-      'anything-simulator:settings': JSON.stringify({ quality: 'ultra', traffic: 'yes', mouse: 9, volume: -1, time: 'night', yoke: false }),
+      'anything-simulator:settings': JSON.stringify({ quality: 'ultra', traffic: 'yes', mouse: 9, volume: -1, time: 'night', yoke: false, weather: 'stormy' }),
     });
     const s = loadSettings(store, '');
-    expect(s).toEqual({ ...defaultSettings, mouse: 2.5, volume: 0, time: 'night', yoke: false });
+    expect(s).toEqual({ ...defaultSettings, mouse: 2.5, volume: 0, time: 'night', yoke: false, weather: 'stormy' });
     const changed: Settings = { ...s, quality: 'medium', mouse: 0.5 };
     saveSettings(store, changed);
     expect(loadSettings(store, '')).toEqual(changed);

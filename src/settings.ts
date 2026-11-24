@@ -3,6 +3,8 @@
 
 export type QualityLevel = 'low' | 'medium' | 'high';
 export type TimeSetting = 'cycle' | 'morning' | 'noon' | 'sunset' | 'night';
+export type WeatherSetting = 'changing' | 'clear' | 'windy' | 'stormy';
+export const weatherSettings: WeatherSetting[] = ['changing', 'clear', 'windy', 'stormy'];
 
 export interface Settings {
   quality: QualityLevel;
@@ -14,6 +16,7 @@ export interface Settings {
   /** Master volume, 0–1. */
   volume: number;
   time: TimeSetting;
+  weather: WeatherSetting;
 }
 
 export interface Graphics {
@@ -45,6 +48,7 @@ export const defaultSettings: Readonly<Settings> = Object.freeze({
   yoke: true,
   volume: 0.7,
   time: 'cycle',
+  weather: 'changing',
 });
 
 const key = 'anything-simulator:settings';
@@ -72,6 +76,7 @@ export function sanitize(raw: unknown): Settings {
     yoke: flag(r.yoke, d.yoke),
     volume: number(r.volume, d.volume, 0, 1),
     time: choice(r.time, timeSettings, d.time),
+    weather: choice(r.weather, weatherSettings, d.weather),
   };
 }
 

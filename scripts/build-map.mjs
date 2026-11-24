@@ -563,6 +563,56 @@ for (const w of ways) {
 }
 
 // ---------------------------------------------------------------------------------------
+// Deepen Richardson Bay away from its shores, for swimming, diving and boats. The real bay
+// is mostly mud flats under half a meter of water; the floor now sinks from the waterline to
+// as much as 14 m, 1 + 13 × (1 − e^(−d/250)) m at a distance d from the shore. Anywhere
+// already deeper stays as it was, and roads are left alone.
+{
+  const distance = new Float32Array(cols * rows).fill(Infinity);
+  const queue = [];
+  for (let k = 0; k < cols * rows; k++)
+    if (heights[k] >= 0) {
+      distance[k] = 0;
+      queue.push(k);
+    }
+  // Multi-source shortest paths over the water cells (8 neighbours).
+  const steps = [
+    [1, 0, 1],
+    [-1, 0, 1],
+    [0, 1, 1],
+    [0, -1, 1],
+    [1, 1, Math.SQRT2],
+    [1, -1, Math.SQRT2],
+    [-1, 1, Math.SQRT2],
+    [-1, -1, Math.SQRT2],
+  ];
+  for (let pass = 0; pass < 2; pass++)
+    for (let head = 0; head < queue.length; head++) {
+      const k = queue[head];
+      const r = Math.floor(k / cols),
+        c = k % cols;
+      for (const [dc, dr, w] of steps) {
+        const cc = c + dc,
+          rr = r + dr;
+        if (cc < 0 || rr < 0 || cc >= cols || rr >= rows) continue;
+        const n = rr * cols + cc;
+        const d = distance[k] + w * CELL;
+        if (d < distance[n]) {
+          distance[n] = d;
+          queue.push(n);
+        }
+      }
+    }
+  let deepest = 0;
+  for (let k = 0; k < cols * rows; k++) {
+    if (heights[k] >= 0 || cover[k] & ROAD_BIT) continue;
+    const floor = -(1 + 13 * (1 - Math.exp(-distance[k] / 250)));
+    if (floor < heights[k]) heights[k] = floor;
+    deepest = Math.min(deepest, heights[k]);
+  }
+  console.log(`Bay floor deepened to ${(-deepest).toFixed(1)} m`);
+}
+
 // Bridge decks. Connected deck edges form one bridge. Where a bridge meets an ordinary
 // road (an abutment) its deck sits exactly on that road's drawn surface; in between, the
 // height blends between the abutments by distance along the bridge, and it lifts clear of

@@ -30,7 +30,7 @@ The HUD draws the aim circle and a small cross where the nose points. It shows a
 - Take off from anywhere you have room. When the wings lift the weight, the airplane leaves the ground. The Cessna lifts off at about 27 m/s and the A-37B at about 53 m/s.
 - **Tail-strike protection.** On the ground and within 3 m of it, the mouse-aim autopilot holds the nose at or below 11°, however high you aim.
 - A **landing** happens when the gear touches down with a descent of at most 4 m/s, a bank of at most 15°, and only the wheels touching. After a landing, stopping at 0.5 m/s or less on the runway shows **Landing complete**.
-- A **crash** happens on any of these: touching down too hard or banked; touching the ground with a wing, the nose, or the tail while airborne; scraping them into the ground faster than 1.5 m/s while taxiing; hitting a building or tree faster than 3 m/s; or landing in the bay. The aircraft freezes and you take 30 damage ([spec 08](08-player-and-carjacking.md)). Press **R** to reset it at its parking spot, or **E** to climb out of the wreck. To reset a wreck later, climb back in and press **R**.
+- A **crash** happens on any of these: touching down too hard or banked; touching the ground with a wing, the nose, or the tail while airborne; scraping them into the ground faster than 1.5 m/s while taxiing; hitting a building or tree faster than 3 m/s; or hitting the water faster than 20 m/s. Slower than that, the airplane floats for a moment and then sinks ([water](20-water.md)). The aircraft freezes and you take 30 damage ([spec 08](08-player-and-carjacking.md)). Press **R** to reset it at its parking spot, or **E** to climb out of the wreck. To reset a wreck later, climb back in and press **R**.
 - Flying more than 2 km beyond the map edge shows a turn-back warning. At 3 km beyond, it counts as a crash.
 
 ## Acceptance checks
@@ -46,5 +46,5 @@ These checks are unit tests in `tests/unit/flight.test.ts`, except where marked.
 | Mouse aim turns | In level cruise, aiming 90° to the right turns the heading at least 80° to the right within 25 s. The airplane banks right while turning and returns to wings level within 15° once the aim is reached. |
 | Climb and descend | Aiming 10° above the horizon at full throttle climbs. Aiming 5° below descends. Altitude holds roughly level when the aim is on the horizon. |
 | Stall | Holding the nose high with no throttle lets airspeed bleed off until lift drops and the nose falls. |
-| Landing rules | A gentle touchdown on the runway lands and brakes to **Landing complete**. A 7 m/s touchdown, a 30° bank, a wingtip strike, or a touchdown in the bay crashes. |
+| Landing rules | A gentle touchdown on the runway lands and brakes to **Landing complete**. A 7 m/s touchdown, a 30° bank, a wingtip strike, or a touchdown on the bay at landing speed crashes. |
 | In the browser (e2e) | Enter the A-37B on the apron, taxi to runway 30, take off with the mouse, circle, and land back on the runway. |

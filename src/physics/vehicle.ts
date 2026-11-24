@@ -280,6 +280,7 @@ export abstract class Vehicle {
       w.update(this.body, world, dt, input.drive, input.brake, input.locked, input.grip, rollingDrag[w.surface]);
     });
     this.groundHull(world);
+    this.floatInWater(world);
     this.applyForces(dt, world);
     this.body.integrate(dt);
     this.collideBuildings(world);
@@ -290,6 +291,31 @@ export abstract class Vehicle {
       this.body.sleeping = true;
       this.body.velocity = new V3();
       this.body.angular = new V3();
+    }
+  }
+
+  /** True while any hull point is under the water. */
+  wet = false;
+
+  /**
+   * Water holds a vehicle up, but only to 90% of its weight, so it settles slowly; heavy
+   * drag on every hull point under the surface slows it (sinking ≤ ~0.5 m/s) and stops it
+   * tumbling.
+   */
+  private floatInWater(world: PhysicsWorld) {
+    const b = this.body;
+    const under: V3[] = [];
+    for (const p of this.hull) {
+      const w = this.toWorld(p);
+      if (w.y < world.waterLevel) under.push(w);
+    }
+    this.wet = under.length > 0;
+    if (!this.wet) return;
+    const share = under.length / this.hull.length;
+    const each = (0.9 * b.mass * gravity * share) / under.length;
+    for (const w of under) {
+      const v = b.pointVelocity(w);
+      b.applyForce(new V3(0, each, 0).add(v.scale((-b.mass * 3.2) / this.hull.length)), w);
     }
   }
 

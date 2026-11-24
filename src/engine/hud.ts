@@ -189,7 +189,9 @@ export function createHud(
             ? w.tumble.mode === 'tuck' ? 'Rolling!' : 'Tumbling!'
             : w.getUp < 1
               ? 'Getting up'
-              : w.swimming
+              : w.underwater
+                ? 'Diving'
+                : w.swimming
                 ? 'Swimming'
                 : w.airborne
                   ? 'Jumping'
@@ -199,7 +201,10 @@ export function createHud(
                       ? 'Walking'
                       : 'Standing',
       );
-      set('details', `${Math.round(p.y)} m above the bay`);
+      set(
+        'details',
+        w.underwater ? `${Math.max(0, Math.round(game.surfaceAt(w.x, w.z) - w.y - 1.6))} m under water` : `${Math.round(p.y)} m above the bay`,
+      );
     }
     const health = document.getElementById('health')!;
     const span = health.firstElementChild as HTMLElement;
@@ -208,6 +213,14 @@ export function createHud(
     health.setAttribute('aria-valuenow', String(Math.round(game.health)));
     health.classList.toggle('hurt', game.health < 60 && game.health >= 30);
     health.classList.toggle('low', game.health < 30);
+    // Breath shows while you hold it.
+    const breath = document.getElementById('breath')!;
+    const holding = game.breath < 24.95 || game.walker.underwater || game.cabinFlooded();
+    breath.hidden = !holding;
+    if (holding) {
+      (breath.firstElementChild as HTMLElement).style.width = Math.round((game.breath / 25) * 100) + '%';
+      breath.setAttribute('aria-valuenow', String(Math.round(game.breath)));
+    }
     const nearby = game.nearby();
     let prompt = game.notice;
     if (!prompt) {

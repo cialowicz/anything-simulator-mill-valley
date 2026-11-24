@@ -39,6 +39,11 @@ import { SoundSystem } from '../audio/sound';
 import { loadHero, saveHero } from '../gameplay/character';
 import { shopSpots, shopTitle } from '../gameplay/shops';
 import { Creator } from './creator';
+import { Weather } from '../gameplay/weather';
+import { Ripples, waveHeight, waveSet } from '../gameplay/water';
+import { SeaLife, reefSpots, wreckSpot } from '../gameplay/sealife';
+import { WaterRenderer } from './water';
+import { SeaLifeRenderer } from './sealife';
 import { Effects } from './effects';
 import { V3 } from '../physics/math';
 import { Gearbox, cylindersOf, pan, silentState } from '../audio/mix';
@@ -150,9 +155,34 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const angle = (Math.acos(Math.max(-1, Math.min(1, toward.y))) * 180) / Math.PI;
     light.setRotation(axis.length() > 1e-6 ? new Quat().setFromAxisAngle(axis.normalize(), angle) : new Quat());
   };
+  // Weather and the bay: waves from the wind, ripples from anything moving in the water.
+  const weather = new Weather(31);
+  weather.setting = settings.weather;
+  let weatherHours = 0;
+  let waves = waveSet(weather.wind, weather.direction);
+  const ripples = new Ripples();
+  const depthAt = (x: number, z: number) => world.waterLevel - world.terrain.heightAt(x, z);
+  game.water = {
+    surface: (x, z, t) => world.waterLevel + waveHeight(x, z, t, waves, depthAt(x, z)) + ripples.height(x, z, t),
+    ripple: (x, z, strength) => ripples.add(x, z, game.time, strength),
+  };
+  const sealife = new SeaLife(world, depthAt, { seed: 12 });
+  game.sealife = sealife;
   let sky = skyAt(clock.hour);
   const applySky = () => {
     sky = skyAt(clock.hour);
+    // Haze and rain gray the sky and dim the sun.
+    const gray = (c: [number, number, number], k: number): [number, number, number] => {
+      const l = (c[0] + c[1] + c[2]) / 3;
+      return [c[0] + (l * 0.9 - c[0]) * k, c[1] + (l * 0.92 - c[1]) * k, c[2] + (l * 0.95 - c[2]) * k];
+    };
+    sky = {
+      ...sky,
+      horizon: gray(sky.horizon, weather.haze * 0.7),
+      ambient: gray(sky.ambient, weather.haze * 0.4).map((v) => v * (1 - weather.rain * 0.25)) as [number, number, number],
+      sunIntensity: sky.sunIntensity * (1 - weather.haze * 0.6),
+      skyTint: gray(sky.skyTint, weather.haze * 0.75).map((v) => v * (1 - weather.rain * 0.3)) as [number, number, number],
+    };
     const d = sky.sunDirection;
     aim(sun, d);
     aim(moon, { x: -d.x * 0.6, y: Math.max(0.5, -d.y), z: -d.z * 0.6 });
@@ -170,11 +200,21 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
 
   status?.('Building the town…');
   const scenery = new WorldRenderer(app, world, forest, quality, layout.gates, control);
+  const water = new WaterRenderer(app, world.terrain, quality.detail);
+  scenery.creekMaterial = water.creeks;
+  const sea = new SeaLifeRenderer(app, sealife);
+  // Reefs, kelp and the sunken sailboat on the bay floor.
+  const t = world.terrain;
+  const bounds = { minX: t.minX, minZ: t.minZ, maxX: t.maxX, maxZ: t.maxZ };
+  for (const r of reefSpots(world, bounds, 5)) scenery.addProp(r.kind, r.x, r.z, r.yaw);
+  const wreck = wreckSpot(world, bounds);
+  scenery.addProp('wreck', wreck.x, wreck.z, 0.7);
   const signals = new SignalRenderer(app, world, control);
   const animals = new AnimalRenderer(app, wildlife, traffic);
   const monsterActors = new MonsterRenderer(app, monsters);
   wildlife.spawnAll(game.active);
   monsters.spawnAll(game.active);
+  sealife.spawnAll(game.active);
   applySky();
   scenery.setSky(sky);
   // Barber poles and clothing racks outside the real shops.
@@ -381,6 +421,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     } else if (changed === 'mouse') game.sensitivity = s.mouse;
     else if (changed === 'yoke') game.yoke = s.yoke;
     else if (changed === 'time') clock.setting = s.time;
+    else if (changed === 'weather') weather.setting = s.weather;
     else if (changed === 'volume') audio.volume = s.volume;
   };
   bindSettingsPanel(document.getElementById('settings') as HTMLFormElement, settings, storage, applySetting);
@@ -403,7 +444,22 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       }
     }
     elapsed += dt;
-    if (!game.paused) clock.step(dt);
+    if (!game.paused) {
+      clock.step(dt);
+      weatherHours += dt / 60;
+      weather.update(weatherHours);
+      waves = waveSet(weather.wind, weather.direction);
+      // Vehicles stir the water; raindrops patter on it.
+      for (const e of game.vehicles)
+        if (e.physics.wet && Math.abs(e.physics.speed) > 1 && Math.floor(elapsed / 0.25) !== Math.floor((elapsed - dt) / 0.25))
+          ripples.add(e.physics.body.position.x, e.physics.body.position.z, game.time, 0.8);
+      if (weather.rain > 0.3 && Math.random() < dt / 0.15) {
+        const eye = camera.getPosition();
+        const x = eye.x + (Math.random() - 0.5) * 30,
+          z = eye.z + (Math.random() - 0.5) * 30;
+        if (depthAt(x, z) > 0.5) ripples.add(x, z, game.time, 0.3);
+      }
+    }
     skyTime += dt;
     if (skyTime > 0.25) {
       skyTime = 0;
@@ -431,8 +487,29 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       start: 700 + reach * 2200,
       end: Math.min(9000, (quality.detail > 1000 ? 2400 : 900) + reach * 5500),
     });
-    app.scene.fog.start = fog.start;
-    app.scene.fog.end = fog.end;
+    // Storms close the fog in; under water it closes in to about 25 m, blue-green.
+    const under = eye.y < game.surfaceAt(eye.x, eye.z) - 0.02;
+    app.scene.fog.start = under ? 0 : fog.start * (1 - weather.haze * 0.4);
+    app.scene.fog.end = under ? 25 : fog.end * (1 - weather.haze * 0.45);
+    const fogColor = under ? new Color(0.1, 0.34, 0.4) : new Color(...sky.horizon);
+    app.scene.fog.color = fogColor;
+    camera.camera!.clearColor = fogColor;
+    document.body.classList.toggle('underwater', under);
+    audio.surroundings(weather.rain, under);
+    water.update(eye, {
+      time: game.time,
+      waves,
+      ripples: ripples.active(game.time),
+      wind: weather.wind,
+      rain: under ? 0 : weather.rain,
+      sunDirection: sky.sunIntensity > 0.05 ? [sky.sunDirection.x, sky.sunDirection.y, sky.sunDirection.z] : [0.3, 0.8, 0.2],
+      sunColor: sky.sunIntensity > 0.05 ? (sky.sunColor.map((v) => v * Math.min(1, sky.sunIntensity / 1.6)) as [number, number, number]) : [0.12, 0.14, 0.2],
+      ambient: sky.ambient,
+      sky: sky.horizon,
+      fogColor: [fogColor.r, fogColor.g, fogColor.b],
+      fog: [app.scene.fog.start, app.scene.fog.end],
+    });
+    sea.update(dt, eye, 150);
     scenery.update(eye, 2, elapsed);
     signals.update(eye, traffic.time);
     listen(eye, dt);
@@ -452,5 +529,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   hud.text();
   app.on('update', frame);
   app.start();
-  Object.assign(window, { simulator: { game, world, traffic, control, scenery, app, settings, clock, sky: () => sky, nav: hud.nav, vehicles, audio, wildlife, monsters, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { game, world, traffic, control, scenery, app, settings, clock, sky: () => sky, nav: hud.nav, vehicles, audio, wildlife, monsters, sealife, weather, hero: () => hero, creator } });
 }

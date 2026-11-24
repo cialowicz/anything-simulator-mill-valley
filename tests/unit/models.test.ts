@@ -384,6 +384,8 @@ describe('props', () => {
     expect(mesh.triangleCount).toBeLessThan(kind === 'hangar' ? 1200 : 600);
     const { min } = mesh.bounds();
     if (kind === 'sailboat') expect(min[1]).toBeLessThan(0);
+    // Seabed things settle partly into the floor.
+    else if (kind === 'reef' || kind === 'wreck') expect(min[1]).toBeLessThan(0.05);
     else expect(Math.abs(min[1])).toBeLessThan(0.05);
     sameArrays(mesh, propModel(kind));
   });

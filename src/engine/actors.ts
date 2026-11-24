@@ -496,6 +496,12 @@ export class WalkerActor {
       return;
     }
     this.lift = 0;
+    if (w.underwater) {
+      // Diving: stretched out flat, swimming where you look.
+      const q = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0).mul(new Quat().setFromEulerAngles(-75, 0, 0));
+      this.person.tumble(new Vec3(w.x, w.y + 0.9, w.z), q);
+      return;
+    }
     this.person.stand(w.x, w.y, w.z, w.yaw);
   }
 }

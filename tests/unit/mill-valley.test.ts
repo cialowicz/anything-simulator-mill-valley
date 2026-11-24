@@ -153,6 +153,23 @@ describe('the real Mill Valley map', () => {
     }
   });
 
+  it('deepens Richardson Bay away from its shores', () => {
+    const t = world.terrain;
+    let deepest = 0,
+      shallowNearShore = true;
+    for (let r = 1; r < t.rows - 1; r++)
+      for (let c = 1; c < t.cols - 1; c++) {
+        const h = t.heights[r * t.cols + c];
+        deepest = Math.min(deepest, h);
+        if (h >= 0) continue;
+        // A water cell next to land is within 15 m of the shore.
+        const nearLand = [-1, 1].some((d) => t.heights[r * t.cols + c + d] >= 0 || t.heights[(r + d) * t.cols + c] >= 0);
+        if (nearLand && h < -2) shallowNearShore = false;
+      }
+    expect(deepest).toBeLessThan(-10);
+    expect(shallowNearShore).toBe(true);
+  });
+
   it('levels the whole airfield pad, from the apron across the runway', () => {
     const [a, b] = world.airfield.centerline;
     const spot = world.places.aircraft[0];

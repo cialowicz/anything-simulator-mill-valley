@@ -7,6 +7,9 @@ export const propKinds = [
   'trafficSignal',
   'barberPole',
   'clothesRack',
+  'reef',
+  'kelp',
+  'wreck',
   'bench',
   'hydrant',
   'mailbox',
@@ -85,6 +88,84 @@ function trafficSignal() {
     // A small visor over each lamp.
     m.box(0, y + 0.13, lensZ - 0.07, 0.3, 0.025, 0.16, housing);
   }
+  return m;
+}
+
+/** A rocky reef with sea stars and anemones, on the bay floor. */
+function reef(variant: number) {
+  const m = new MeshData();
+  const rock = { bottom: 0x4e4a44, top: 0x7d776b };
+  const rocks: [number, number, number, number, number, number][] = [
+    [0, 0.5, 0, 1.4, 0.9, 1.2],
+    [1.3, 0.35, 0.6, 0.9, 0.6, 0.8],
+    [-1.1, 0.3, -0.5, 1.0, 0.5, 0.9],
+    [0.4, 0.25, -1.2, 0.7, 0.45, 0.6],
+  ];
+  for (const [x, y, z, rx, ry, rz] of rocks) m.lump(x, y, z, rx, ry, rz, rock);
+  // Sea stars: five-armed, in orange and purple.
+  const stars = [
+    [0.3, 1.32, 0.2, 0xe8732c],
+    [1.5, 0.92, 0.7, 0x8c3d9c],
+    [-1.0, 0.78, -0.4, 0xe8732c],
+  ] as const;
+  for (const [x, y, z, c] of stars)
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2 + variant;
+      m.box(x + Math.cos(a) * 0.09, y, z + Math.sin(a) * 0.09, 0.07 + Math.abs(Math.cos(a)) * 0.1, 0.04, 0.07 + Math.abs(Math.sin(a)) * 0.1, c);
+    }
+  // Anemones: short stalks with a crown of tentacles.
+  for (const [x, z, c] of [
+    [-0.4, 0.8, 0xf08aa8],
+    [0.9, -0.6, 0x7fd3c2],
+    [-1.4, 0.4, 0xf3c86a],
+  ] as const) {
+    m.cylinder([x, 0, z], [x, 0.35, z], 0.12, 0.1, 6, shade(c, -0.2));
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      m.cylinder([x, 0.35, z], [x + Math.cos(a) * 0.16, 0.5, z + Math.sin(a) * 0.16], 0.03, 0.015, 4, c);
+    }
+  }
+  return m;
+}
+
+/** A clump of giant kelp reaching up from the floor. */
+function kelp(variant: number) {
+  const m = new MeshData();
+  for (let k = 0; k < 5; k++) {
+    const a = k * 1.3 + variant;
+    const x = Math.cos(a) * 0.5,
+      z = Math.sin(a) * 0.5;
+    const tall = 3 + ((k * 7 + variant * 3) % 4);
+    let px = x,
+      pz = z;
+    for (let s = 0; s < 4; s++) {
+      const nx = x + Math.sin(s * 1.4 + a) * 0.35,
+        nz = z + Math.cos(s * 1.1 + a) * 0.35;
+      m.cylinder([px, (tall * s) / 4, pz], [nx, (tall * (s + 1)) / 4, nz], 0.04, 0.035, 4, { bottom: 0x4f5a24, top: 0x7a7d2e });
+      // A blade on each joint.
+      m.box(nx + 0.12, (tall * (s + 1)) / 4 - 0.1, nz, 0.25, 0.4, 0.03, 0x8a8a34, [0.4, 1]);
+      px = nx;
+      pz = nz;
+    }
+  }
+  return m;
+}
+
+/** A sunken sailboat lying on its side with a broken mast. */
+function wreck() {
+  const m = new MeshData();
+  const boat = sailboat();
+  // Roll it 60° onto its side, faded and dark.
+  const c = Math.cos(1.05),
+    s = Math.sin(1.05);
+  m.append(
+    boat,
+    ([x, y, z]) => [x * c - y * s, x * s + y * c + 0.6, z],
+    ([x, y, z]) => [x * c - y * s, x * s + y * c, z],
+  );
+  // Colors are RGBA bytes: fade the RGB, keep it opaque.
+  for (let i = 0; i < m.colors.length; i++) if (i % 4 !== 3) m.colors[i] = Math.round(m.colors[i] * 0.55 + 40);
+  m.cylinder([2.5, 0.4, 0.8], [7, 0.2, 1.6], 0.07, 0.05, 5, 0x6b5a45);
   return m;
 }
 
@@ -457,6 +538,12 @@ export function propModel(kind: PropKind, variant = 0, paint?: Color): MeshData 
       return trafficSignal();
     case 'barberPole':
       return barberPole();
+    case 'reef':
+      return reef(variant);
+    case 'kelp':
+      return kelp(variant);
+    case 'wreck':
+      return wreck();
     case 'clothesRack':
       return clothesRack();
     case 'stopSign':
