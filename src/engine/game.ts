@@ -20,6 +20,7 @@ import {
   Vec3,
 } from 'playcanvas';
 import { bindControls } from '../controls/input';
+import { showFrameStats } from './frame-stats';
 import { Simulation } from '../gameplay/simulation';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
@@ -339,13 +340,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const storyActors = new StoryRenderer(app, world, story);
   const backToGame = () => {
     game.resume();
-    void canvas.requestPointerLock();
+    controls.capture();
   };
   const dialogue = new DialoguePanel(story, game, backToGame);
   const journal = new JournalPanel(story, game, backToGame);
   const pauseFor = (open: () => void) => {
     game.pause();
-    if (document.pointerLockElement) document.exitPointerLock();
+    controls.release();
     open();
   };
   game.onTalk = (id) =>
@@ -399,7 +400,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       saveHero(storage, hero);
     },
     (resume) => {
-      if (resume) void canvas.requestPointerLock();
+      if (resume) controls.capture();
     },
   );
   document.getElementById('character')!.addEventListener('click', () => {
@@ -420,7 +421,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       // New paint or fittings on your car are remembered.
       if (game.mode === layout.yours) rememberCar();
       game.resume();
-      void canvas.requestPointerLock();
+      controls.capture();
     },
     () => {
       if (game.makeMine()) rememberCar();
@@ -437,18 +438,19 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       e.id === layout.yours,
     );
     game.pause();
-    if (document.pointerLockElement) document.exitPointerLock();
+    controls.release();
   };
   game.onVisit = (spot) => {
     creator.show(spot.kind === 'barber' ? 'hair' : 'clothes', spot.kind === 'barber' ? `Haircut at ${shopTitle(spot)}` : `Clothes at ${shopTitle(spot)}`, true);
     game.pause();
-    if (document.pointerLockElement) document.exitPointerLock();
+    controls.release();
   };
   const npcs = new NpcRenderer(app, traffic, traffic.air);
   const officers = new OfficerRenderer(app, police);
   const rig = new CameraRig(camera, world);
   const extraKeys: Record<string, () => void> = {};
-  const { keys, stepped } = bindControls(canvas, game, extraKeys);
+  const controls = bindControls(canvas, game, extraKeys);
+  const { keys, stepped } = controls;
   const projected = new Vec3();
   const hud = createHud(game, world, () => clock.hour, (x, y, z) => {
     const cam = camera.camera!;
@@ -851,6 +853,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   frame(0);
   hud.text();
   app.on('update', frame);
+  if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
   Object.assign(window, { simulator: { game, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

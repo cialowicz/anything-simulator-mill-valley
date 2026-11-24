@@ -8,6 +8,8 @@ The scaffold establishes the local development and test workflow for Anything Si
 | `npm run dev` | Start Vite and open the app at the printed local URL. A PlayCanvas WebGL 2 scene renders the town and displays **PlayCanvas ready**. |
 | `npm run build` | Type-check the source and tests, then generate a static site in `dist/`. |
 | `npm run preview` after a build | Serve the static build locally. |
+| `npm run lan` | Build, then serve the game over HTTPS to other devices on the home network, with a setup page for trusting its certificate. See [Playing on the home network](#playing-on-the-home-network). |
+| `?stats` on the game's address | Show a frame-stats overlay at the top of the screen. See [Frame stats](#frame-stats). |
 | `npm test` | Run the Vitest unit tests. The startup checks cover successful initialization and a readable failure state. |
 | `npm run test:e2e` with Playwright Chromium and Firefox installed | Build the app, start a local preview server, and run the startup and gameplay tests against the static build. |
 | Push to `main` on GitHub or manually run **Build and test** | Install from the lockfile, run the unit tests, and build `dist/` once. Eight parallel jobs then run the browser tests against that build, four shards per browser, each printing one line per test. A failing shard keeps its `test-results/` traces for 7 days. When every shard passes, `dist/` is retained as the `anything-simulator` workflow artifact. |
@@ -23,3 +25,38 @@ Chromium reaches llvmpipe through ANGLE on EGL, which needs the `libegl1` loader
 On Linux, Chromium runs as the full browser in its new headless mode (`channel: 'chromium'`), not Playwright's default headless shell. With the shell, each 80 ms test step took about 370 ms on llvmpipe. With the full browser it takes about 200 ms, against about 120 ms in Firefox. Before the switch, the longest Chromium cases ran into their 3-minute limits.
 
 On these software renderers, the map takes several seconds to load before Play is enabled. Tests wait for Play through the shared `waitForPlay` helper, which allows 30 s rather than Playwright's 5 s default.
+
+## Playing on the home network
+
+`npm run lan` builds the game and serves it to phones and tablets on the same Wi-Fi. It serves two ports:
+
+| Port | Serves |
+| --- | --- |
+| 8443, HTTPS | The game. Its address is the Mac's Bonjour name, like `https://mcmac.local:8443`, or its IP address. |
+| 8080, plain HTTP | A setup page with the steps below and a link to the certificate authority file, `lan-ca.crt`. |
+
+The game must come over HTTPS. Browsers allow the engines' AudioWorklet and the Gamepad API only in a secure context, and a plain `http://192.168.…` address isn't one.
+
+The first run makes a certificate authority and a server certificate with `openssl` and keeps them in `.cache/lan-cert/`, which git ignores. Every later run reuses them.
+
+- **The authority** is valid for 10 years. Its private key never leaves the Mac.
+- **The server certificate** names the Bonjour name, `localhost`, `127.0.0.1` and every IPv4 address the Mac has. It is valid for 397 days, within Apple's limit, and allows server authentication only.
+- **A new server certificate** is made when the Mac's names or addresses change, or when the old one has under 30 days left. The authority stays the same, so the devices don't need to trust it again.
+
+Each iPad trusts the authority once:
+
+1. Open `http://<mac>.local:8080` in Safari and tap **Download certificate**, then **Allow**.
+2. In Settings, tap **Profile Downloaded**, then **Install**.
+3. Go to **Settings › General › About › Certificate Trust Settings** and turn on full trust for **Anything Simulator LAN CA**.
+4. Open `https://<mac>.local:8443`.
+
+## Frame stats
+
+With `?stats` in the address, the game shows a small overlay at the top center, below where the touch Pause button sits, updated twice a second:
+
+- the frame rate
+- the slowest frame in the last second, in milliseconds
+- draw calls and primitives per frame
+- the JavaScript heap, where the browser reports it (Chromium does, Safari doesn't)
+
+The overlay doesn't take touches or clicks.
