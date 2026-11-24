@@ -2,7 +2,7 @@
 
 **Status** — Approved and implemented. This spec replaces the arcade flight rules in the [browser prototype spec](01-browser-prototype.md).
 
-Both aircraft fly with real aerodynamics: lift, drag, stalls, and thrust. You steer them by pointing with the mouse. Look where you want to go, and the airplane banks and pulls to fly there. Up and down work like a yoke: pull the mouse back (down) to climb, push it forward (up) to dive. `W` and `S` set the throttle. The Cessna 172 is gentle. The A-37B is a fast jet that needs a long take-off run.
+Both aircraft fly with real aerodynamics: lift, drag, stalls, and thrust. You steer them by pointing with the mouse. Look where you want to go, and the airplane banks and pulls to fly there. Up and down work like a yoke: pull the mouse back (down) to climb, push it forward (up) to dive. The [settings](09-settings.md) can turn the yoke style off. `W` and `S` set the throttle. The Cessna 172 is gentle. The A-37B is a fast jet that needs a long take-off run.
 
 ## Controls
 

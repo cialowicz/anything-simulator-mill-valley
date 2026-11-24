@@ -31,12 +31,36 @@ export interface MapJson {
     airfield: Place;
   };
   airfield: { centerline: number[]; width: number; elevation: number; apron: number[]; taxiways: number[][] };
+  /** Junction nodes with signals, and flat [node, edge] stop-sign approaches. */
+  controls?: { signals: number[]; stops: number[] };
 }
 
 export interface Point {
   x: number;
   z: number;
 }
+
+/**
+ * How far each kind of road is drawn above the terrain; bigger roads draw over smaller ones.
+ * The physics ground includes it, so wheels and feet rest on the drawn surface.
+ */
+export const roadLift: Record<number, number> = {
+  0: 0.16, // motorway
+  1: 0.15, // primary
+  2: 0.145, // secondary
+  3: 0.14, // tertiary
+  4: 0.135, // residential
+  5: 0.12, // service
+  6: 0.11, // track
+  7: 0.1, // path
+  8: 0.105, // footway
+  9: 0.15, // link
+  10: 0.2, // runway
+};
+/** Width of the gentle ramp from a road's edge down to the terrain. */
+const rampWidth = 0.6;
+/** How far the airfield apron is drawn above the pad. */
+export const apronLift = 0.13;
 
 export const enum Kind {
   Motorway = 0,
@@ -262,6 +286,8 @@ export class MillValley implements PhysicsWorld {
   readonly streams: Point[][];
   readonly race: Point[];
   readonly places: MapJson['places'];
+  /** Real traffic signals and stop signs from OpenStreetMap. */
+  readonly controls: { signals: number[]; stops: number[] };
   readonly airfield: {
     centerline: [Point, Point];
     width: number;
@@ -337,6 +363,7 @@ export class MillValley implements PhysicsWorld {
       this.raceGrid.add(i, Math.min(a.x, b.x) - 8, Math.min(a.z, b.z) - 8, Math.max(a.x, b.x) + 8, Math.max(a.z, b.z) + 8);
     }
     this.places = json.places;
+    this.controls = json.controls ?? { signals: [], stops: [] };
     const line = decode(json.airfield.centerline);
     this.airfield = {
       centerline: [line[0], line[1]],
@@ -405,7 +432,23 @@ export class MillValley implements PhysicsWorld {
       if (h <= fromY + 0.5 && h > y && (deck === undefined || h > deck)) deck = h;
     }
     if (deck !== undefined) return { y: deck, normal: new V3(0, 1, 0), surface: 'pavement' };
-    return { y, normal: this.terrain.normalAt(x, z), surface: this.surfaceAt(x, z, y) };
+    return { y: y + this.roadRaise(x, z), normal: this.terrain.normalAt(x, z), surface: this.surfaceAt(x, z, y) };
+  }
+
+  /** The drawn road's height above the terrain here, easing to 0 just past the road's edge. */
+  roadRaise(x: number, z: number) {
+    let raise = 0;
+    const apron = this.airfield.apron;
+    if (apron.length > 2 && Math.abs(x - apron[0].x) < 400 && Math.abs(z - apron[0].z) < 400 && pointInRing(apron, x, z)) raise = apronLift;
+    for (const { edge, i } of this.roads.at(x, z)) {
+      const lift = roadLift[edge.kind] ?? 0;
+      if (lift <= raise) continue;
+      const hit = closestOnSegment(x, z, edge.points[i - 1], edge.points[i]);
+      const outside = hit.distance - edge.width / 2;
+      if (outside >= rampWidth) continue;
+      raise = Math.max(raise, outside <= 0 ? lift : lift * (1 - outside / rampWidth));
+    }
+    return raise;
   }
 
   solid(x: number, z: number, radius: number, y0: number, y1: number): Contact | null {

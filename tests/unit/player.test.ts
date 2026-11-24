@@ -103,6 +103,21 @@ describe('getting out at speed', () => {
     expect(game.knockedOut).toBeGreaterThan(0);
   });
 
+  it('settles a ragdoll flat on its back or front before getting up', () => {
+    for (const seed of [0.4, 1.3, 2.9]) {
+      const game = testGame();
+      game.resume();
+      game.time = seed;
+      game.tumble(new V3(14, 3, -2), 'flop');
+      for (let t = 0; t < 8 && game.walker.tumble; t += dt) game.step(dt, new Set());
+      expect(game.walker.tumble).toBeNull();
+      // The body's up axis (head to hips) lies along the ground, and so does the line through
+      // its shoulders: on its back or front, not propped on one side.
+      expect(Math.abs(game.walker.lying!.rotate(new V3(0, 1, 0)).y)).toBeLessThan(0.35);
+      expect(Math.abs(game.walker.lying!.rotate(new V3(1, 0, 0)).y)).toBeLessThan(0.35);
+    }
+  });
+
   it('tumbles off walls instead of through them', () => {
     const game = testGame({ boxes: [[-3, -14, 3, -12, 4]] });
     game.resume();

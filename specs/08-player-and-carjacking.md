@@ -27,6 +27,8 @@ Your character can get hurt now. Jump out of a speeding car and you tuck and rol
 - Below 4 m/s you simply step out. From 4 to 11 m/s you **tuck and roll**: you curl into a ball and roll along the ground. Above 11 m/s you **ragdoll**: you tumble end over end with your limbs flailing.
 - Being hit by a car also knocks you into a ragdoll tumble.
 - A tumble has real motion. You fall under gravity, bounce off the ground, slide with friction, and get pushed off walls and trees. Once you have settled for about a second, you get back up over one second, facing your direction of travel. You can't walk while tumbling, and the camera follows in third person.
+- A ragdoll rolls onto its back or front before it comes to rest. It doesn't stop propped up on one side.
+- No hand, foot or head sinks into the ground during a tumble or while getting up. The drawn body is raised just enough that every limb end clears the ground under it.
 - Nobody is driving the abandoned car. It coasts and slows gently, and rolls downhill if it's on a slope.
 - Airplanes still need to be stopped on the ground before you get out. A crashed airplane always lets you climb out of the wreck. To reset it, climb back in and press **R**.
 
@@ -65,7 +67,8 @@ These checks are unit tests in `tests/unit/player.test.ts`, `tests/unit/animatio
 | --- | --- |
 | Damage and recovery | Damage follows the table, respects the 1.5 s grace period, and regenerates only after 5 s. At 0 health the player wakes on the start sidewalk with 100 health after 3 s. |
 | Bail out | Leaving a car at 2 m/s steps out unharmed. At 8 m/s you tuck and roll with 7 damage. At 20 m/s you ragdoll with 115 damage, which knocks you out. The car keeps coasting. Each tumble comes to rest and you get up with control restored. |
-| Tumble physics | A tumbling body stays above the ground, can't pass through a wall, and slows to a stop on flat ground. |
+| Tumble physics | A tumbling body stays above the ground, can't pass through a wall, and slows to a stop on flat ground. A ragdoll ends lying flat, with both its head-to-hips line and its shoulder line within 20° of level. |
+| Limbs clear the ground | The posed skeleton puts a standing body's soles at its feet and head at its height. A thigh raised 90° puts the foot in front. A body lying sunk into flat or sloped ground is raised until every contact point is above the ground beneath it. |
 | Crashed aircraft | After an airplane crash, **E** leaves the wreck on foot. Climbing back in and pressing **R** resets it. |
 | Carjacking | Next to a stopped NPC car, the prompt names it. **E** turns it into a playable car with the same style, paint, position, and speed. The NPC car leaves the traffic list, a pedestrian appears beside it, and traffic refills. A seventh taken car removes the oldest. |
 | Driver temperaments | With the player in the lane, a cautious car stops at least 5 m back. A bold car passes with at least 1 m of clearance and keeps going. A reckless car hits the player, who tumbles and takes damage. |

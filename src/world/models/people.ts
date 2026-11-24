@@ -20,6 +20,19 @@ const shirts = [
 const pantsColors = [0x2f4a6d, 0x41536b, 0xb39b72, 0x5b5f45, 0x3b3b3e, 0x7a5b3e];
 const shoeColors = [0x3a2a1e, 0x222326, 0xe8e8e6, 0x8b5a2b, 0xb8412f];
 
+/** The player's own character: a kid-friendly look that matches the green Maluch. */
+export const heroLook: PersonLook = {
+  skin: 0xd8a37f,
+  hair: 0x4a3224,
+  shirt: 0x7cc04b,
+  pants: 0x34506e,
+  shoes: 0xe8e2d6,
+  height: 1.62,
+  build: 0.4,
+  hairStyle: 'cap',
+};
+
+
 /** Rolls a random look: varied skin, hair and outdoor clothes. Children are 1.2–1.4 m. */
 export function randomLook(random: () => number, child = false): PersonLook {
   const pick = <T>(list: readonly T[]) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];

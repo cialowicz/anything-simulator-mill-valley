@@ -1,23 +1,11 @@
 // Road, trail and runway ribbons draped on the terrain, with junction patches, painted
 // center lines, bridge decks on piers, creeks and the airfield markings.
 import { MeshData, mix, type Color, type Vec3 } from './lowpoly';
-import { Kind, type Edge, type MillValley, type Point } from './map';
+import { Kind, roadLift, type Edge, type MillValley, type Point } from './map';
 import { facing } from './building-mesh';
 
-/** Height above the terrain for each kind; bigger roads draw over smaller ones. */
-export const lift: Record<Kind, number> = {
-  [Kind.Motorway]: 0.16,
-  [Kind.Primary]: 0.15,
-  [Kind.Secondary]: 0.145,
-  [Kind.Tertiary]: 0.14,
-  [Kind.Residential]: 0.135,
-  [Kind.Service]: 0.12,
-  [Kind.Track]: 0.11,
-  [Kind.Path]: 0.1,
-  [Kind.Footway]: 0.105,
-  [Kind.Link]: 0.15,
-  [Kind.Runway]: 0.2,
-};
+/** Height above the terrain for each kind (shared with the physics ground). */
+export const lift = roadLift;
 
 const asphalt: Color = 0x5a5e61;
 const dirt: Color = 0xb59c72;

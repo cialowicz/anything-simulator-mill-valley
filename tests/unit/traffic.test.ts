@@ -135,6 +135,21 @@ describe('NPC cars', () => {
     expect(car.speed).toBeGreaterThan(0.5);
   });
 
+  it('trims to a smaller car count, farthest first, and clears and refills', () => {
+    const { game, t } = traffic(grid(9, 400), 40, 20);
+    t.spawnAll(game.active, 0, 800);
+    hold(game, [], 0.1);
+    const p = game.active;
+    const nearest = [...t.cars].sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 10).map((c) => c.id);
+    t.resize(10, p);
+    expect(t.cars.map((c) => c.id).sort()).toEqual(nearest.sort());
+    t.clear();
+    expect(t.cars.length + t.people.length).toBe(0);
+    t.spawnAll(game.active, 0, 800);
+    expect(t.cars.length).toBe(10);
+    expect(t.people.length).toBe(20);
+  });
+
   it('keeps the town busy around the player wherever they go', () => {
     const { game, t } = traffic(grid(9, 400), 40);
     t.spawnAll(game.active, 0, 800);
@@ -197,6 +212,49 @@ describe('driver temperaments', () => {
     expect(share('bold')).toBeGreaterThan(0.2);
     expect(share('reckless')).toBeGreaterThan(0.04);
     expect(share('reckless')).toBeLessThan(0.16);
+  });
+});
+
+describe('honking', () => {
+  function blocked(temper: 'cautious' | 'bold', byPlayer = true) {
+    const { game, t } = traffic(street(), 0);
+    const car = t.addCar(t.network.edges[0], true, 100, temper);
+    car.speed = 0;
+    if (byPlayer) Object.assign(game.walker, { ...t.pointAt(t.network.edges[0], true, 108, car.lane), y: 0 });
+    else {
+      Object.assign(game.walker, { x: 500, z: 500 });
+      const front = t.addCar(t.network.edges[0], true, 107, 'cautious');
+      front.stunned = 1e9;
+    }
+    return { game, t, car };
+  }
+  const honksBy = (t: Traffic, id: number) => t.honks.filter((h) => h.car === id).length;
+
+  it('cautious drivers honk after 2 s in your way, then wait 4 s before honking again', () => {
+    const { game, t, car } = blocked('cautious');
+    const times: number[] = [];
+    for (let s = 0; s < 7; s += dt) {
+      game.step(dt, new Set());
+      if (honksBy(t, car.id)) times.push(s);
+      t.honks.length = 0;
+    }
+    expect(times[0]).toBeGreaterThan(1.9);
+    expect(times[0]).toBeLessThan(2.2);
+    expect(times.length).toBe(2);
+    expect(times[1] - times[0]).toBeGreaterThanOrEqual(4);
+  });
+
+  it('bold drivers honk sooner, and nobody honks at another NPC car', () => {
+    const bold = blocked('bold');
+    let first = Infinity;
+    for (let s = 0; s < 3 && first === Infinity; s += dt) {
+      bold.game.step(dt, new Set());
+      if (honksBy(bold.t, bold.car.id)) first = s;
+    }
+    expect(first).toBeLessThan(1.2);
+    const npc = blocked('cautious', false);
+    for (let s = 0; s < 5; s += dt) npc.game.step(dt, new Set());
+    expect(npc.t.honks.length).toBe(0);
   });
 });
 

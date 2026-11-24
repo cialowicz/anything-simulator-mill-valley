@@ -18,7 +18,7 @@ import {
   VertexFormat,
 } from 'playcanvas';
 import { MeshData, mix, type Vec3 as V } from '../world/lowpoly';
-import { Kind, type Edge, type MillValley, type Point } from '../world/map';
+import { Kind, apronLift, type Edge, type MillValley, type Point } from '../world/map';
 import { addBuilding } from '../world/building-mesh';
 import { addJunction, addRoad, addStream } from '../world/road-mesh';
 import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
@@ -26,23 +26,11 @@ import { triangulate } from '../world/triangulate';
 import { Forest, treeKinds, type TreeKind } from '../world/trees';
 import { hash } from '../world/trees';
 import { propModel, treeModel } from '../world/models';
-import { lowPolyMaterial, meshEntity, toMesh } from './meshes';
+import { glowMaterial, lowPolyMaterial, meshEntity, night, starMaterial, toMesh, windowMaterial } from './meshes';
+import type { Sky } from '../gameplay/sky';
+import type { TrafficControl } from '../gameplay/traffic-control';
 import type { Gate } from '../gameplay/fleet';
-
-export interface Quality {
-  /** Radius in meters where roads, buildings and creeks are built. */
-  detail: number;
-  /** Radius for trees. */
-  trees: number;
-  /** Full-resolution terrain radius. */
-  fineTerrain: number;
-  shadows: boolean;
-}
-
-export const qualities: Record<'high' | 'low', Quality> = {
-  high: { detail: 2600, trees: 1500, fineTerrain: 1100, shadows: true },
-  low: { detail: 700, trees: 350, fineTerrain: 450, shadows: false },
-};
+import type { Graphics } from '../settings';
 
 interface Chunk {
   ci: number;
@@ -57,6 +45,7 @@ interface Chunk {
   pools: number[];
   streams: number[];
   lights: { x: number; z: number; yaw: number }[];
+  signs: { x: number; z: number; yaw: number }[];
   detail: Entity | null;
   trees: Entity | null;
   buffers: VertexBuffer[];
@@ -102,6 +91,10 @@ export class WorldRenderer {
   private chunks: Chunk[] = [];
   private treeMeshes = new Map<string, Mesh>();
   private sky: Entity;
+  private skyMaterial!: StandardMaterial;
+  private stars: Entity;
+  /** Streetlight glow per chunk, shown only at night. */
+  private glows = new Set<Entity>();
   private boats: { entity: Entity; phase: number; x: number; z: number; yaw: number }[] = [];
   private props: MeshData;
   private instanceFormat: VertexFormat;
@@ -111,14 +104,16 @@ export class WorldRenderer {
     private readonly app: AppBase,
     private readonly world: MillValley,
     private readonly forest: Forest,
-    private readonly quality: Quality,
+    private quality: Graphics,
     gates: Gate[],
+    private readonly control?: TrafficControl,
   ) {
     app.root.addChild(this.root);
     this.instanceFormat = VertexFormat.getDefaultInstancingFormat(app.graphicsDevice);
     this.junctions = this.nodeEdges();
     this.bucket();
     this.sky = this.buildSky();
+    this.stars = this.buildStars();
     this.buildWater();
     this.props = new MeshData();
     this.buildAirfield();
@@ -151,6 +146,7 @@ export class WorldRenderer {
           pools: [],
           streams: [],
           lights: [],
+          signs: [],
           detail: null,
           trees: null,
           buffers: [],
@@ -166,6 +162,12 @@ export class WorldRenderer {
     w.buildings.forEach((b, i) => at(b.ring[0]).buildings.push(i));
     w.pools.forEach((p, i) => at(p[0]).pools.push(i));
     w.streams.forEach((s, i) => at(s[s.length >> 1]).streams.push(i));
+    // Stop signs on the right of each stop approach, facing oncoming traffic.
+    for (const a of this.control?.approaches ?? []) {
+      if (a.kind !== 'stop') continue;
+      const p = this.control!.post(a);
+      at(p).signs.push({ x: p.x, z: p.z, yaw: Math.atan2(p.dx, p.dz) });
+    }
     // Streetlights along downtown's main streets.
     for (const e of w.edges) {
       if (e.kind > Kind.Tertiary || e.deck) continue;
@@ -198,6 +200,8 @@ export class WorldRenderer {
   /** Builds or swaps chunk content around the camera. Call every frame. */
   update(camera: Vec3, budget = 2, time = 0) {
     this.sky.setPosition(camera.x, 0, camera.z);
+    this.stars.setPosition(camera.x, 0, camera.z);
+    for (const g of this.glows) g.enabled = night.on;
     for (const b of this.boats) {
       b.entity.setPosition(b.x, Math.sin(time * 0.9 + b.phase) * 0.12, b.z);
       b.entity.setEulerAngles(Math.sin(time * 0.7 + b.phase) * 2.5, (b.yaw * 180) / Math.PI, Math.sin(time * 0.6 + b.phase * 2) * 4);
@@ -231,6 +235,28 @@ export class WorldRenderer {
       }
     }
     return work;
+  }
+
+  /** Tints the sky dome and fades the stars for the time of day. */
+  setSky(sky: Sky) {
+    const m = this.skyMaterial;
+    const [r, g, b] = sky.skyTint;
+    if (Math.abs(m.emissive.r - r) + Math.abs(m.emissive.g - g) + Math.abs(m.emissive.b - b) > 0.004) {
+      m.emissive = new Color(r, g, b);
+      m.update();
+    }
+    this.stars.enabled = sky.stars > 0.01;
+    const s = starMaterial();
+    if (Math.abs(s.emissiveIntensity - sky.stars) > 0.01) {
+      s.emissiveIntensity = sky.stars;
+      s.update();
+    }
+  }
+
+  /** Switches the detail radii and tree shadows; chunks follow as the camera moves. */
+  setQuality(quality: Graphics) {
+    this.quality = quality;
+    for (const c of this.chunks) if (c.trees?.render) c.trees.render.castShadows = quality.shadows > 0;
   }
 
   /** Builds everything near a point synchronously (used at startup). */
@@ -268,10 +294,22 @@ export class WorldRenderer {
       }
     }
     const solid = new MeshData();
-    for (const i of c.buildings) addBuilding(solid, w.buildings[i], i);
+    const lit = new MeshData();
+    for (const i of c.buildings) addBuilding(solid, w.buildings[i], i, lit);
+    if (c.signs.length) {
+      const sign = propModel('stopSign');
+      for (const g of c.signs) solid.append(placed(sign, g.x, w.terrain.heightAt(g.x, g.z), g.z, g.yaw));
+    }
+    const glow = new MeshData();
     if (c.lights.length) {
       const lamp = propModel('streetlight');
-      for (const l of c.lights) solid.append(placed(lamp, l.x, w.terrain.heightAt(l.x, l.z), l.z, l.yaw));
+      const lens = new MeshData();
+      lens.box(0, 5.725, -1.25, 0.3, 0.03, 0.46, 0xfff0c8);
+      for (const l of c.lights) {
+        const y = w.terrain.heightAt(l.x, l.z);
+        solid.append(placed(lamp, l.x, y, l.z, l.yaw));
+        glow.append(placed(lens, l.x, y, l.z, l.yaw));
+      }
     }
     const entity = new Entity(`Detail ${c.ci},${c.cj}`);
     if (roads.vertexCount) {
@@ -282,6 +320,19 @@ export class WorldRenderer {
       });
     }
     if (solid.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Buildings', solid));
+    if (lit.vertexCount)
+      entity.addChild(meshEntity(this.app.graphicsDevice, 'Lit windows', lit, { castShadows: false, material: windowMaterial() }));
+    if (glow.vertexCount) {
+      const lamps = meshEntity(this.app.graphicsDevice, 'Streetlight glow', glow, {
+        castShadows: false,
+        receiveShadows: false,
+        material: glowMaterial(),
+      });
+      lamps.enabled = night.on;
+      this.glows.add(lamps);
+      lamps.on('destroy', () => this.glows.delete(lamps));
+      entity.addChild(lamps);
+    }
     this.root.addChild(entity);
     c.detail = entity;
   }
@@ -335,7 +386,7 @@ export class WorldRenderer {
       c.buffers.push(vb);
     }
     if (instances.length) {
-      entity.addComponent('render', { meshInstances: instances, castShadows: this.quality.shadows, receiveShadows: true });
+      entity.addComponent('render', { meshInstances: instances, castShadows: this.quality.shadows > 0, receiveShadows: true });
       // Cull the whole chunk by its bounds; the render component owns the custom box.
       entity.render!.customAabb = aabb;
     }
@@ -373,12 +424,50 @@ export class WorldRenderer {
     material.emissive = new Color(1, 1, 1);
     material.cull = CULLFACE_FRONT;
     material.update();
+    this.skyMaterial = material;
     const entity = new Entity('Sky');
     entity.addComponent('render', {
       meshInstances: [new MeshInstance(toMesh(this.app.graphicsDevice, sky), material)],
       castShadows: false,
       receiveShadows: false,
     });
+    this.root.addChild(entity);
+    return entity;
+  }
+
+  private buildStars() {
+    const stars = new MeshData();
+    const radius = 8600;
+    for (let k = 0; k < 700; k++) {
+      const az = hash(k, 1, 53) * Math.PI * 2;
+      const el = Math.asin(0.08 + 0.92 * hash(k, 2, 53));
+      const size = 9 + hash(k, 3, 53) * 16;
+      const brightness = 0.45 + 0.55 * hash(k, 4, 53);
+      const c = new Vec3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).mulScalar(radius);
+      // A small triangle facing the center.
+      const n = c.clone().normalize();
+      const t = new Vec3().cross(n, Math.abs(n.y) > 0.9 ? Vec3.RIGHT : Vec3.UP).normalize().mulScalar(size);
+      const b = new Vec3().cross(n, t).normalize().mulScalar(size);
+      const pts: V[] = [
+        [c.x + t.x, c.y + t.y, c.z + t.z],
+        [c.x - t.x * 0.5 + b.x * 0.87, c.y - t.y * 0.5 + b.y * 0.87, c.z - t.z * 0.5 + b.z * 0.87],
+        [c.x - t.x * 0.5 - b.x * 0.87, c.y - t.y * 0.5 - b.y * 0.87, c.z - t.z * 0.5 - b.z * 0.87],
+      ];
+      const shade = Math.round(255 * brightness);
+      const color = (shade << 16) | (shade << 8) | Math.min(255, shade + 20);
+      stars.polygon(pts, color);
+      stars.polygon([pts[0], pts[2], pts[1]], color);
+    }
+    const material = starMaterial();
+    material.emissiveVertexColor = true;
+    material.update();
+    const entity = new Entity('Stars');
+    entity.addComponent('render', {
+      meshInstances: [new MeshInstance(toMesh(this.app.graphicsDevice, stars), material)],
+      castShadows: false,
+      receiveShadows: false,
+    });
+    entity.enabled = false;
     this.root.addChild(entity);
     return entity;
   }
@@ -438,7 +527,7 @@ export class WorldRenderer {
     const apron = new MeshData();
     const ring = af.apron;
     for (const [i, j, k] of triangulate(ring)) {
-      const pts: V[] = [ring[i], ring[j], ring[k]].map((p) => [p.x, y + 0.13, p.z]);
+      const pts: V[] = [ring[i], ring[j], ring[k]].map((p) => [p.x, y + apronLift, p.z]);
       const up = (pts[1][2] - pts[0][2]) * (pts[2][0] - pts[0][0]) - (pts[1][0] - pts[0][0]) * (pts[2][2] - pts[0][2]);
       apron.polygon(up > 0 ? pts : pts.reverse(), 0x6a6e70);
     }
@@ -448,12 +537,12 @@ export class WorldRenderer {
     const tower = { x: far.x + out.x * 10 + u.x * 70, z: far.z + out.z * 10 + u.z * 70 };
     this.props.append(placed(propModel('controlTower'), tower.x, y, tower.z, facing));
     const pump = { x: far.x - out.x * 6 + u.x * 40, z: far.z - out.z * 6 + u.z * 40 };
-    this.props.append(placed(propModel('fuelPump'), pump.x, y + 0.13, pump.z, facing));
+    this.props.append(placed(propModel('fuelPump'), pump.x, y + apronLift, pump.z, facing));
     const sock = { x: (a.x + b.x) / 2 - out.x * -60, z: (a.z + b.z) / 2 - out.z * -60 };
     this.props.append(placed(propModel('windsock'), sock.x, y, sock.z, Math.atan2(-u.x, -u.z)));
     for (let k = 0; k < 3; k++) {
       const p = { x: far.x + out.x * 4 + u.x * (8 + k * 4), z: far.z + out.z * 4 + u.z * (8 + k * 4) };
-      this.props.append(placed(propModel('picnicTable'), p.x, y + 0.13, p.z, facing + 0.3 * k));
+      this.props.append(placed(propModel('picnicTable'), p.x, y + apronLift, p.z, facing + 0.3 * k));
     }
   }
 

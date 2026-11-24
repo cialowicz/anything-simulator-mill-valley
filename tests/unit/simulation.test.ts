@@ -113,6 +113,25 @@ describe('flying', () => {
     expect(game.lookYaw).toBe(0);
   });
 
+  it('scales the mouse by the sensitivity setting and can turn the yoke off', () => {
+    const game = inPlane();
+    game.center();
+    const before = game.aimYaw;
+    game.look(-100, 0);
+    const normal = game.aimYaw - before;
+    game.sensitivity = 2;
+    game.look(-100, 0);
+    expect(game.aimYaw - before - normal).toBeCloseTo(normal * 2, 6);
+    game.center();
+    const pitch = game.aimPitch;
+    game.yoke = false;
+    game.look(0, 100);
+    expect(game.aimPitch).toBeLessThan(pitch);
+    game.yoke = true;
+    game.look(0, 200);
+    expect(game.aimPitch).toBeGreaterThan(pitch);
+  });
+
   it('takes off with W and the mouse, then flies', () => {
     const game = inPlane();
     game.look(0, 110);

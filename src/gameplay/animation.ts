@@ -5,6 +5,9 @@
 // knee bends with negative x and an elbow with positive x. For arms, z raises them sideways
 // (negative for the left arm).
 
+import { Quat, V3 } from '../physics/math';
+import type { PersonModel } from '../world/models/types';
+
 export type Joint =
   | 'torso'
   | 'head'
@@ -204,4 +207,79 @@ export class Animator {
     j.head = [12, 0, 0];
     return { bob: 0, joints: j };
   }
+}
+
+// ---------------------------------------------------------------------------------------
+// Forward kinematics, so a tumbling body can be kept out of the ground.
+
+export interface Bone {
+  pivot: V3;
+  parent: Joint | null;
+  /** Points on this part, in its own frame, that can touch the ground. */
+  points: V3[];
+}
+export type Skeleton = Record<Joint, Bone>;
+
+/** Reads joint pivots and contact points (limb ends, head top, shoulders, hips) from a model. */
+export function skeleton(model: PersonModel): Skeleton {
+  const out = {} as Skeleton;
+  for (const j of joints) {
+    const part = model.parts[j];
+    const p = part.mesh.positions;
+    let lo = Infinity,
+      hi = -Infinity,
+      wide = 0;
+    for (let i = 0; i < p.length; i += 3) {
+      lo = Math.min(lo, p[i + 1]);
+      hi = Math.max(hi, p[i + 1]);
+      wide = Math.max(wide, Math.abs(p[i]));
+    }
+    const points =
+      j === 'torso'
+        ? [new V3(-wide, 0, 0), new V3(wide, 0, 0), new V3(-wide, hi, 0), new V3(wide, hi, 0), new V3(0, hi / 2, 0)]
+        : j === 'head'
+          ? [new V3(0, hi, 0), new V3(0, hi / 2, 0)]
+          : [new V3(0, 0, 0), new V3(0, lo, 0)];
+    out[j] = { pivot: new V3(...part.pivot), parent: part.parent, points };
+  }
+  return out;
+}
+
+const toRadians = Math.PI / 180;
+/** The same Euler order PlayCanvas uses for local angles: x first, then y, then z. */
+export function eulerQuat([x, y, z]: Angles) {
+  return Quat.axisAngle(new V3(0, 0, 1), z * toRadians)
+    .multiply(Quat.axisAngle(new V3(0, 1, 0), y * toRadians))
+    .multiply(Quat.axisAngle(new V3(1, 0, 0), x * toRadians));
+}
+
+/** World positions of a posed body's contact points, with the feet origin at `position`. */
+export function posePoints(bones: Skeleton, pose: Pose, position: V3, orientation: Quat) {
+  const frames = new Map<Joint, { origin: V3; rotation: Quat }>();
+  const body = { origin: position.add(orientation.rotate(new V3(0, pose.bob, 0))), rotation: orientation };
+  const frame = (j: Joint): { origin: V3; rotation: Quat } => {
+    let f = frames.get(j);
+    if (f) return f;
+    const bone = bones[j];
+    const parent = bone.parent ? frame(bone.parent) : body;
+    f = {
+      origin: parent.origin.add(parent.rotation.rotate(bone.pivot)),
+      rotation: parent.rotation.multiply(eulerQuat(pose.joints[j])),
+    };
+    frames.set(j, f);
+    return f;
+  };
+  const out: V3[] = [];
+  for (const j of joints) {
+    const f = frame(j);
+    for (const p of bones[j].points) out.push(f.origin.add(f.rotation.rotate(p)));
+  }
+  return out;
+}
+
+/** How far to raise a body so no contact point is below the ground under it. */
+export function groundLift(points: V3[], ground: (x: number, z: number) => number, clearance = 0.04) {
+  let lift = 0;
+  for (const p of points) lift = Math.max(lift, ground(p.x, p.z) + clearance - p.y);
+  return lift;
 }

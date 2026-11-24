@@ -5,6 +5,7 @@ import { MeshData, mix, type Color, type Vec3 } from './lowpoly';
 import type { Building, Point } from './map';
 import { signedArea, triangulate } from './triangulate';
 import { hash } from './trees';
+import { litWindow } from '../gameplay/sky';
 
 const houseWalls = [0xd9c3a0, 0xe9e1cf, 0xa9bfae, 0xd6b27c, 0xb8876a, 0xf0ead9, 0x9fb1c4, 0xcf8f6f, 0xc5b48f, 0x8faa8a];
 const commercialWalls = [0xeadfca, 0xd8b896, 0xcfd6d2, 0xe4c7a5, 0xbfc9c4];
@@ -45,7 +46,11 @@ function isConvex(ring: Point[]) {
   return true;
 }
 
-export function addBuilding(mesh: MeshData, b: Building, seed: number) {
+/**
+ * Adds a building's walls, windows and roof. Windows that light up at night go into `lit`
+ * when given, so they can glow with their own material.
+ */
+export function addBuilding(mesh: MeshData, b: Building, seed: number, lit?: MeshData) {
   const ring = b.ring;
   const orientation = Math.sign(signedArea(ring)) || 1;
   const house = b.type === 'house' || b.type === 'shed' || b.type === 'garage' || b.type === 'houseboat';
@@ -95,7 +100,7 @@ export function addBuilding(mesh: MeshData, b: Building, seed: number) {
         const ux = (dx / length) * (width / 2),
           uz = (dz / length) * (width / 2);
         facing(
-          mesh,
+          lit && litWindow(seed, windows) ? lit : mesh,
           [
             [cx - ux, y0, cz - uz],
             [cx + ux, y0, cz + uz],

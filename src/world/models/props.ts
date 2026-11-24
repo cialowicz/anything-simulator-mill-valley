@@ -4,6 +4,7 @@ import { MeshData, mix, orientToward, shade, turn, type Color, type Paint, type 
 export const propKinds = [
   'streetlight',
   'stopSign',
+  'trafficSignal',
   'bench',
   'hydrant',
   'mailbox',
@@ -62,6 +63,34 @@ function stopSign() {
   m.polygon(orientToward(disc(0, cy, -0.035, 0.4, 8, off), [0, cy, 10]), 0x8d9296);
   // Four blocky white letters read as STOP from across the street.
   for (let i = 0; i < 4; i++) m.box(-0.21 + i * 0.14, cy, -0.055, 0.1, 0.15, 0.01, white);
+  return m;
+}
+
+/** Lamp centers on a traffic signal head, from the top: red, yellow, green. */
+export const signalLamps = { red: 3.55, yellow: 3.25, green: 2.95 } as const;
+const lensZ = -0.17;
+
+/** A pole with a signal head facing -z, lenses dark; lit lamps are drawn separately. */
+function trafficSignal() {
+  const m = new MeshData();
+  m.cylinder([0, 0, 0], [0, 0.35, 0], 0.14, 0.11, 8, metal);
+  m.cylinder([0, 0.35, 0], [0, 3.75, 0], 0.07, 0.06, 6, metal);
+  const housing = 0x2f3a2e;
+  m.box(0, 3.25, -0.02, 0.36, 1.0, 0.28, housing, [0.95, 1]);
+  m.box(0, 3.25, 0.13, 0.5, 1.15, 0.03, 0x1e2420);
+  for (const y of Object.values(signalLamps)) {
+    m.polygon(disc(0, y, lensZ + 0.005, 0.115, 10), 0x1a1d1c);
+    // A small visor over each lamp.
+    m.box(0, y + 0.13, lensZ - 0.07, 0.3, 0.025, 0.16, housing);
+  }
+  return m;
+}
+
+/** One lit signal lamp, to sit just in front of its dark lens. */
+export function signalLamp(color: keyof typeof signalLamps) {
+  const m = new MeshData();
+  const paint = { red: 0xff3b24, yellow: 0xffc43a, green: 0x3dff86 }[color];
+  m.polygon(disc(0, signalLamps[color], lensZ - 0.004, 0.11, 10), paint);
   return m;
 }
 
@@ -388,6 +417,8 @@ export function propModel(kind: PropKind, variant = 0, paint?: Color): MeshData 
   switch (kind) {
     case 'streetlight':
       return streetlight();
+    case 'trafficSignal':
+      return trafficSignal();
     case 'stopSign':
       return stopSign();
     case 'bench':

@@ -76,6 +76,16 @@ describe('car models', () => {
     const model = carModel(spec);
     expectWellFormed(model.body);
     expectWellFormed(model.wheel);
+    // A round tire with at least 16 sides whose lowest point is exactly one radius down.
+    const ys: number[] = [];
+    for (let i = 1; i < model.wheel.positions.length; i += 3) ys.push(model.wheel.positions[i]);
+    expect(Math.min(...ys)).toBeCloseTo(-spec.wheelRadius, 6);
+    const tread = new Set<string>();
+    for (let i = 0; i < model.wheel.positions.length; i += 3) {
+      const [y, z] = [model.wheel.positions[i + 1], model.wheel.positions[i + 2]];
+      if (Math.abs(Math.hypot(y, z) - spec.wheelRadius) < 1e-6) tread.add(Math.atan2(y, z).toFixed(4));
+    }
+    expect(tread.size).toBeGreaterThanOrEqual(16);
     expect(signedVolume(model.body)).toBeGreaterThan(0);
     expect(model.body.triangleCount).toBeLessThan(1800);
     const { min, max } = model.body.bounds();

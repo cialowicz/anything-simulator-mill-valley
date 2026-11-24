@@ -27,15 +27,52 @@
               at speed (ouch!). Walk up to a slow car in traffic and press E to take it.<br />
               <b>Flying:</b> point with the mouse where you want to go; pull the mouse back to climb, like
               a yoke. W/S throttle, Space wheel brakes; A/D and ↓/↑ override roll and pitch.<br />
-              V switches view, R resets, Esc pauses.
+              H honks, M mutes, Tab opens the big map, V switches view, R resets, Esc pauses.
             </p>
             <a href="%BASE_URL%ASSET_CREDITS.md" target="_blank" rel="noreferrer">Map data and credits</a>
           </details>
+          <details id="settings-panel">
+            <summary>Settings</summary>
+            <form id="settings" class="settings">
+              <label>Graphics
+                <select name="quality">
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </label>
+              <label class="check"><input type="checkbox" name="traffic" /> Traffic</label>
+              <label>Mouse sensitivity
+                <input type="range" name="mouse" min="0.25" max="2.5" step="0.05" /><output></output>
+              </label>
+              <label class="check"><input type="checkbox" name="yoke" /> Pull back to climb (yoke)</label>
+              <label>Volume
+                <input type="range" name="volume" min="0" max="1" step="0.05" /><output></output>
+              </label>
+              <label>Time of day
+                <select name="time">
+                  <option value="cycle">Cycle</option>
+                  <option value="morning">Morning</option>
+                  <option value="noon">Noon</option>
+                  <option value="sunset">Sunset</option>
+                  <option value="night">Night</option>
+                </select>
+              </label>
+            </form>
+          </details>
+          <label id="directions-label" class="directions">Directions
+            <select id="directions">
+              <option value="auto">Follow the current goal</option>
+              <option value="ride">Nearest ride</option>
+              <option value="off">No directions</option>
+            </select>
+          </label>
           <nav id="places" aria-label="Fast travel" hidden></nav>
           <p id="startup-status" role="status">Starting PlayCanvas…</p>
         </div>
       </section>
       <canvas id="overlay" aria-hidden="true"></canvas>
+      <canvas id="bigmap" role="img" aria-label="Map of Mill Valley" hidden></canvas>
       <aside id="hud" hidden aria-label="Driving instruments">
         <div class="instrument mode">
           <small id="view"></small><strong id="mode"></strong>
@@ -49,6 +86,7 @@
           ><small id="location"></small>
         </div>
         <div class="instrument telemetry"><strong id="speed"></strong><span id="details"></span></div>
+        <div id="direction" hidden><span class="arrow" aria-hidden="true"></span><span class="text"></span><span class="distance"></span></div>
         <div id="prompt"></div>
         <div id="keys"></div>
       </aside>

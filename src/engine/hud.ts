@@ -1,6 +1,8 @@
 import type { Simulation } from '../gameplay/simulation';
 import { Kind, type MillValley } from '../world/map';
 import { groundColor } from '../world/terrain-mesh';
+import { clockText } from '../gameplay/sky';
+import { Navigator } from '../gameplay/navigation';
 
 const METERS_PER_PIXEL = 4;
 const compass = (dx: number, dz: number) =>
@@ -66,7 +68,11 @@ function renderMap(world: MillValley) {
   return { map, px, pz };
 }
 
-export function createHud(game: Simulation, world: MillValley, project: (x: number, y: number, z: number) => { x: number; y: number; z: number } | null) {
+export function createHud(
+  game: Simulation,
+  world: MillValley,
+  hour: () => number,
+  project: (x: number, y: number, z: number) => { x: number; y: number; z: number } | null) {
   const labels = Object.fromEntries(
     ['view', 'mode', 'activity', 'objective', 'record', 'speed', 'details', 'prompt', 'keys', 'location'].map((id) => [
       id,
@@ -78,6 +84,14 @@ export function createHud(game: Simulation, world: MillValley, project: (x: numb
   const overlay = document.getElementById('overlay') as HTMLCanvasElement;
   const octx = overlay.getContext('2d')!;
   const { map, px, pz } = renderMap(world);
+  const nav = new Navigator(world);
+  const sign = document.getElementById('direction')!;
+  const bigmap = document.getElementById('bigmap') as HTMLCanvasElement;
+  /** 'auto' follows the current goal; 'ride' the nearest vehicle; a number picks a place. */
+  let choice: 'auto' | 'ride' | 'off' | number = 'auto';
+  let arrivedAt = -Infinity;
+  let onArrive: () => void = () => {};
+  let flightTarget: { x: number; z: number; label: string } | null = null;
   const set = (id: string, text: string) => {
     if (labels[id].textContent !== text) labels[id].textContent = text;
   };
@@ -140,6 +154,7 @@ export function createHud(game: Simulation, world: MillValley, project: (x: numb
       }
     }
     set('objective', objective);
+    directions(p, target, plane !== undefined, c !== undefined);
     if (racing && game.best !== null) set('record', 'Session best · ' + time(game.best));
     else if (target) {
       const d = Math.hypot(target.x - p.x, target.z - p.z);
@@ -155,7 +170,12 @@ export function createHud(game: Simulation, world: MillValley, project: (x: numb
     } else if (c) {
       set('speed', Math.round(Math.abs(p.speed) * 3.6) + ' km/h');
       const car = game.car;
-      set('details', car?.flooded ? 'Engine flooded' : capitalize(game.surface) + (car?.wheels.some((w) => w.skidding) ? ' · skidding!' : ''));
+      set(
+        'details',
+        car?.flooded
+          ? 'Engine flooded'
+          : capitalize(game.surface) + (car?.wheels.some((w) => w.skidding) ? ' · skidding!' : '') + ` · ${Math.round(c.condition)}% condition`,
+      );
     } else {
       const w = game.walker;
       set(
@@ -193,21 +213,163 @@ export function createHud(game: Simulation, world: MillValley, project: (x: numb
       else if (plane?.crashed) prompt = 'R · Reset aircraft';
       else if (plane?.stalled) prompt = '⚠ Stall! Lower the nose and add throttle';
       else if (game.car?.flooded) prompt = 'R · Tow the car back';
+      else if (game.car && c.condition <= 0) prompt = 'Engine wrecked · R to tow';
       else if (Math.abs(p.speed) <= 0.5 && !(plane?.airborne ?? false)) prompt = 'E · Exit ' + name;
     }
     set('prompt', prompt);
     set(
       'keys',
       plane
-        ? 'Mouse aim (pull back to climb) · W/S throttle · A/D roll · ↓/↑ pitch · Space brakes · V view · R reset · Esc pause'
+        ? `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb) · W/S throttle · A/D roll · ↓/↑ pitch · Space brakes · Tab map · V view · R reset · Esc pause`
         : c
-          ? 'W gas · S brake/reverse · A/D steer · Space handbrake · Mouse look · V view · R reset · Esc pause'
-          : 'WASD walk · Shift run · Space jump · Mouse look · E enter or take a car · V view · R reset · Esc pause',
+          ? 'W gas · S brake/reverse · A/D steer · Space handbrake · H horn · Tab map · V view · R reset · Esc pause'
+          : 'WASD walk · Shift run · Space jump · E enter or take a car · Tab map · V view · R reset · Esc pause',
     );
-    set('location', place(p.x, p.z));
+    set('location', place(p.x, p.z) + ' · ' + clockText(hour()));
     const heading = ((Math.round((-p.yaw * 180) / Math.PI) % 360) + 360) % 360;
     minimap.setAttribute('aria-label', `Local map, east ${Math.round(p.x)} m, north ${Math.round(-p.z)} m, heading ${heading}°`);
     drawMinimap(p, plane !== undefined, c !== undefined);
+    if (!bigmap.hidden) drawBigMap(p, plane !== undefined);
+  }
+
+  function nearestRide(p: { x: number; z: number }) {
+    let best: { x: number; z: number; label: string } | null = null,
+      distance = Infinity;
+    for (const e of game.vehicles) {
+      if (e.id === game.mode) continue;
+      const b = e.physics.body.position;
+      const d = Math.hypot(b.x - p.x, b.z - p.z);
+      if (d < distance) {
+        distance = d;
+        best = { x: b.x, z: b.z, label: e.spec.name.split(' · ')[0] };
+      }
+    }
+    return best;
+  }
+
+  /** Routes to the chosen place (or the current goal) and shows the next maneuver. */
+  function directions(p: { x: number; z: number }, goal: { x: number; z: number; label: string } | null, flying: boolean, driving: boolean) {
+    let dest: { x: number; z: number; label: string } | null = null;
+    if (choice === 'auto') dest = goal;
+    else if (choice === 'ride') dest = nearestRide(p);
+    else if (typeof choice === 'number') {
+      const place = game.layout.places[choice];
+      dest = { x: place.place.x, z: place.place.z, label: place.name };
+    }
+    const show = (arrow: string, text: string, distance: string) => {
+      sign.hidden = false;
+      const [a, t, d] = sign.children as unknown as HTMLElement[];
+      if (a.textContent !== arrow) a.textContent = arrow;
+      if (t.textContent !== text) t.textContent = text;
+      if (d.textContent !== distance) d.textContent = distance;
+    };
+    flightTarget = null;
+    if (game.time - arrivedAt < 3) return show('⚑', "You've arrived", '');
+    if (!dest) {
+      nav.setDestination(null);
+      sign.hidden = true;
+      return;
+    }
+    const d = nav.destination;
+    if (!d || Math.hypot(d.x - dest.x, d.z - dest.z) > 5) nav.setDestination(dest, dest.label);
+    if (flying) {
+      flightTarget = dest;
+      const dist = Math.hypot(dest.x - p.x, dest.z - p.z);
+      return show('↑', `Fly to ${dest.label} · ${compass(dest.x - p.x, dest.z - p.z)}`, distanceText(dist));
+    }
+    nav.update(p, driving ? 'drive' : 'walk', game.time);
+    if (nav.arrived && typeof choice === 'number') {
+      arrivedAt = game.time;
+      choice = 'auto';
+      onArrive();
+      return show('⚑', "You've arrived", '');
+    }
+    const m = nav.instruction;
+    if (!m) {
+      sign.hidden = true;
+      return;
+    }
+    show(m.arrow, m.text, m.distance > 0 ? distanceText(m.distance) : '');
+  }
+
+  function drawRoute(context: CanvasRenderingContext2D, scale: number, flying: boolean, p: { x: number; z: number }) {
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    context.strokeStyle = '#33d6ff';
+    context.lineWidth = 3.2 / scale;
+    context.setLineDash([]);
+    context.beginPath();
+    if (flying && flightTarget) {
+      context.moveTo(px(p.x), pz(p.z));
+      context.lineTo(px(flightTarget.x), pz(flightTarget.z));
+    } else if (nav.route) {
+      nav.route.points.forEach((q, i) => (i ? context.lineTo(px(q.x), pz(q.z)) : context.moveTo(px(q.x), pz(q.z))));
+    }
+    context.stroke();
+    const d = nav.destination;
+    if (nav.route && d) {
+      // A dotted last stretch when the place is off the road.
+      const end = nav.route.points[nav.route.points.length - 1];
+      context.setLineDash([3 / scale, 4 / scale]);
+      context.beginPath();
+      context.moveTo(px(end.x), pz(end.z));
+      context.lineTo(px(d.x), pz(d.z));
+      context.stroke();
+      context.setLineDash([]);
+    }
+  }
+
+  function drawBigMap(p: { x: number; z: number; yaw: number }, flying: boolean) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = bigmap.clientWidth,
+      h = bigmap.clientHeight;
+    if (bigmap.width !== Math.round(w * dpr) || bigmap.height !== Math.round(h * dpr)) {
+      bigmap.width = Math.round(w * dpr);
+      bigmap.height = Math.round(h * dpr);
+    }
+    const g = bigmap.getContext('2d')!;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = 'rgba(15, 26, 22, 0.88)';
+    g.fillRect(0, 0, w, h);
+    const margin = 28;
+    const scale = Math.min((w - margin * 2) / map.width, (h - margin * 2) / map.height);
+    g.save();
+    g.translate((w - map.width * scale) / 2, (h - map.height * scale) / 2);
+    g.scale(scale, scale);
+    g.drawImage(map, 0, 0);
+    drawRoute(g, scale, flying, p);
+    g.font = `bold ${12 / scale}px system-ui`;
+    g.textAlign = 'center';
+    for (const { name, place } of game.layout.places) {
+      g.fillStyle = '#ffe68e';
+      g.beginPath();
+      g.arc(px(place.x), pz(place.z), 4 / scale, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#fff';
+      g.strokeStyle = 'rgba(0,0,0,0.6)';
+      g.lineWidth = 3 / scale;
+      g.strokeText(name, px(place.x), pz(place.z) - 8 / scale);
+      g.fillText(name, px(place.x), pz(place.z) - 8 / scale);
+    }
+    g.translate(px(p.x), pz(p.z));
+    g.rotate(-p.yaw);
+    g.scale(1 / scale, 1 / scale);
+    g.fillStyle = '#fff';
+    g.strokeStyle = '#1b2b20';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(0, -10);
+    g.lineTo(7, 7);
+    g.lineTo(0, 4);
+    g.lineTo(-7, 7);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.restore();
+    g.fillStyle = '#fff';
+    g.font = 'bold 13px system-ui';
+    g.textAlign = 'left';
+    g.fillText('MAP · Tab to close', 18, 26);
   }
 
   function drawMinimap(p: { x: number; z: number; yaw: number }, flying: boolean, driving: boolean) {
@@ -222,6 +384,7 @@ export function createHud(game: Simulation, world: MillValley, project: (x: numb
     ctx.scale(s, s);
     ctx.translate(-px(p.x), -pz(p.z));
     ctx.drawImage(map, 0, 0);
+    drawRoute(ctx, s, flying, p);
     if (game.mode === game.layout.raceVehicle) {
       const g = game.layout.gates[game.nextGate];
       ctx.fillStyle = '#ffe68e';
@@ -316,7 +479,21 @@ export function createHud(game: Simulation, world: MillValley, project: (x: numb
     octx.shadowBlur = 0;
   }
 
-  return { text, reticle };
+  return {
+    text,
+    reticle,
+    nav,
+    toggleMap() {
+      bigmap.hidden = !bigmap.hidden;
+      text();
+    },
+    /** 'auto', 'ride', 'off' or a place index; `arrive` runs when a chosen place is reached. */
+    setDirections(value: string, arrive: () => void) {
+      choice = value === 'auto' || value === 'ride' || value === 'off' ? value : Number(value);
+      onArrive = arrive;
+      arrivedAt = -Infinity;
+    },
+  };
 }
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

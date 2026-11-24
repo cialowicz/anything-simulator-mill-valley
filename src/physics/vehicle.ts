@@ -175,6 +175,15 @@ export abstract class Vehicle {
   driven = false;
   /** Strongest hull-to-ground or building impact speed this step, for crash rules. */
   impact = 0;
+  /** Where the strongest impact happened, with the normal pushing into the body. */
+  contact: { point: V3; normal: V3 } | null = null;
+
+  /** Records an impact if it's the strongest this step. */
+  hit(speed: number, point: V3, normal: V3) {
+    if (speed <= this.impact) return;
+    this.impact = speed;
+    this.contact = { point, normal };
+  }
   hullContact = false;
 
   constructor(
@@ -262,6 +271,7 @@ export abstract class Vehicle {
 
   step(dt: number, world: PhysicsWorld) {
     this.impact = 0;
+    this.contact = null;
     this.hullContact = false;
     if (this.body.sleeping) return;
     this.wheels.forEach((w, i) => {
@@ -295,7 +305,7 @@ export abstract class Vehicle {
       this.hullContact = true;
       const v = b.pointVelocity(w);
       const vn = v.dot(hit.normal);
-      this.impact = Math.max(this.impact, -vn);
+      this.hit(-vn, w, hit.normal);
       const fn = Math.max(0, k * depth - c * vn);
       const vt = v.reject(hit.normal);
       const st = vt.length();
@@ -325,7 +335,7 @@ export abstract class Vehicle {
       const at = new V3(c.x - n.x * c.radius, b.position.y, c.z - n.z * c.radius);
       const vn = b.pointVelocity(at).dot(n);
       if (vn >= 0) continue;
-      this.impact = Math.max(this.impact, -vn);
+      this.hit(-vn, at, n);
       Vehicle.impulse(b, null, at, n, vn, 0.2, 0.3);
     }
   }
@@ -377,6 +387,8 @@ export abstract class Vehicle {
         const vn = a.body.pointVelocity(at).sub(vb).dot(n);
         if (vn >= 0) continue;
         strongest = Math.max(strongest, -vn);
+        a.hit(-vn, at, n);
+        if (other instanceof Vehicle) other.hit(-vn, at, n.scale(-1));
         Vehicle.impulse(a.body, bodyB, at, n, vn, 0.25, 0.3);
       }
     }

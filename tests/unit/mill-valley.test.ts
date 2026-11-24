@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseMap, type MapJson } from '../../src/world/map';
+import { apronLift, parseMap, roadLift, type MapJson } from '../../src/world/map';
 import { Forest } from '../../src/world/trees';
 import { Car } from '../../src/physics/car';
 import { specs } from '../../src/gameplay/vehicles';
+import { TrafficControl } from '../../src/gameplay/traffic-control';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readFileSync('public/data/mill-valley.bin');
@@ -22,6 +23,48 @@ describe('the real Mill Valley map', () => {
     const [a, b] = world.airfield.centerline;
     expect(world.onRunway((a.x + b.x) / 2, (a.z + b.z) / 2)).toBe(true);
     expect(world.ground((a.x + b.x) / 2, (a.z + b.z) / 2, 100).y).toBeCloseTo(2.5, 0);
+  });
+
+  it('has real traffic signals and stop signs on real junctions', () => {
+    const { signals, stops } = world.controls;
+    expect(signals.length).toBeGreaterThanOrEqual(60);
+    expect(stops.length / 2).toBeGreaterThanOrEqual(300);
+    const degree = new Map<number, number>();
+    for (const e of world.edges) for (const n of [e.a, e.b]) degree.set(n, (degree.get(n) ?? 0) + 1);
+    for (const n of signals) expect(degree.get(n)).toBeGreaterThanOrEqual(3);
+    for (let i = 0; i < stops.length; i += 2) {
+      const e = world.edges[stops[i + 1]];
+      expect(degree.get(stops[i])).toBeGreaterThanOrEqual(3);
+      expect([e.a, e.b]).toContain(stops[i]);
+    }
+    // Downtown has signals or stops near Lytton Square.
+    const control = new TrafficControl(world, world.controls);
+    expect(control.approaches.some((a) => Math.hypot(world.nodes[a.node].x, world.nodes[a.node].z) < 300)).toBe(true);
+  });
+
+  it('puts wheels and feet on top of the drawn road surface, not sunk into it', () => {
+    const { maluch } = world.places;
+    const road = world.roadAt(maluch.x, maluch.z)!;
+    expect(road).toBeTruthy();
+    const drawn = (x: number, z: number) => world.terrain.heightAt(x, z) + roadLift[world.roadAt(x, z)!.kind];
+    expect(world.ground(maluch.x, maluch.z, 1e4).y).toBeCloseTo(drawn(maluch.x, maluch.z), 3);
+    const car = new Car(specs.maluch);
+    car.place(world, maluch.x, maluch.z, maluch.yaw);
+    car.body.wake();
+    for (let t = 0; t < 2; t += 1 / 120) car.step(1 / 120, world);
+    for (const w of car.wheels) {
+      const bottom = w.center.y - w.radius;
+      expect(Math.abs(bottom - drawn(w.center.x, w.center.z))).toBeLessThan(0.03);
+    }
+    // Parked airplanes stand on the apron, which is drawn just above the pad.
+    const plane = world.places.aircraft[0];
+    expect(world.ground(plane.x, plane.z, 1e4).y).toBeCloseTo(world.airfield.elevation + apronLift, 2);
+    // Off the road, the ground eases back down to the terrain within a short ramp.
+    const p = world.along(road, road.length / 2);
+    const off = road.width / 2 + 1;
+    const x = p.x - p.dz * off,
+      z = p.z + p.dx * off;
+    if (!world.roadAt(x, z)) expect(world.ground(x, z, 1e4).y).toBeCloseTo(world.terrain.heightAt(x, z), 3);
   });
 
   it('levels the whole airfield pad, from the apron across the runway', () => {

@@ -9,6 +9,7 @@ import { Kind, type Edge, type Point } from '../world/map';
 import type { Npcs, Simulation } from './simulation';
 import { specs, type CarStyle } from './vehicles';
 import type { AirTraffic } from './air-traffic';
+import { stopSetback, type TrafficControl } from './traffic-control';
 
 export interface RoadNetwork {
   nodes: Point[];
@@ -61,6 +62,25 @@ export interface NpcCar {
   avoid: number;
   /** Seconds a reckless driver behaves after hitting the player. */
   calm: number;
+  /** Seconds stopped at the current stop sign. */
+  stopWait: number;
+  /** The approach this car has finished stopping at (or decided to go through). */
+  cleared: Edge | null;
+  /** Go or stop, decided when the light turned yellow, for this edge. */
+  yellow: { edge: Edge; go: boolean } | null;
+  /** Seconds the player has been in this driver's way. */
+  annoyed: number;
+  /** Simulation time of this driver's last honk. */
+  lastHonk: number;
+}
+
+/** A horn sounding somewhere in town. */
+export interface Honk {
+  car: number;
+  x: number;
+  z: number;
+  /** Seconds the horn is held. */
+  duration: number;
 }
 
 export interface Person {
@@ -140,6 +160,12 @@ export class Traffic implements Npcs {
   readonly cars: NpcCar[] = [];
   readonly people: Person[] = [];
   air?: AirTraffic;
+  /** Signals and stop signs NPC drivers obey. */
+  control?: TrafficControl;
+  /** Simulation seconds, for the signal cycle. */
+  time = 0;
+  /** Horns sounded since the audio last collected them. */
+  readonly honks: Honk[] = [];
   private readonly rand: () => number;
   private readonly adjacency: Step[][] = [];
   private readonly carEdges: Edge[];
@@ -235,6 +261,11 @@ export class Traffic implements Npcs {
       temper: temper ?? (roll < 0.6 ? 'cautious' : roll < 0.9 ? 'bold' : 'reckless'),
       avoid: 0,
       calm: 0,
+      stopWait: 0,
+      cleared: null,
+      yellow: null,
+      annoyed: 0,
+      lastHonk: -Infinity,
     };
     this.place(car);
     this.cars.push(car);
@@ -423,7 +454,27 @@ export class Traffic implements Npcs {
     return this.boxes.filter((b) => Math.hypot(b.car.x - x, b.car.z - z) < radius + b.car.length);
   }
 
+  /** Changes the number of NPC cars, removing the ones farthest from `center` first. */
+  resize(cars: number, center: Point) {
+    this.options.cars = cars;
+    if (this.cars.length <= cars) return;
+    const far = (a: Point) => Math.hypot(a.x - center.x, a.z - center.z);
+    this.cars.sort((a, b) => far(a) - far(b));
+    this.cars.length = cars;
+    this.boxes = this.boxes.filter((b) => this.cars.includes(b.car));
+  }
+
+  /** Removes every NPC car, pedestrian and airplane. */
+  clear() {
+    this.honks.length = 0;
+    this.cars.length = 0;
+    this.people.length = 0;
+    this.boxes = [];
+    this.hash.clear();
+  }
+
   step(dt: number, sim: Simulation) {
+    this.time += dt;
     const player = sim.active;
     // Respawn anything that fell too far behind.
     for (const car of this.cars)
@@ -431,6 +482,9 @@ export class Traffic implements Npcs {
         const spot = this.pick(this.carEdges, player, ...this.respawn.cars, true);
         if (spot) this.reset(car, spot.edge, spot.forward, spot.s);
       }
+    // Drivers whose cars were taken add to the crowd; let the extras go once out of range.
+    for (let i = this.people.length - 1; i >= 0 && this.people.length > this.options.people; i--)
+      if (Math.hypot(this.people[i].x - player.x, this.people[i].z - player.z) > this.despawn.people) this.people.splice(i, 1);
     for (const p of this.people)
       if (Math.hypot(p.x - player.x, p.z - player.z) > this.despawn.people) {
         const spot = this.pick(this.walkEdges, player, ...this.respawn.people, false);
@@ -496,6 +550,11 @@ export class Traffic implements Npcs {
       turn: null,
       avoid: 0,
       calm: 0,
+      stopWait: 0,
+      cleared: null,
+      yellow: null,
+      annoyed: 0,
+      lastHonk: -Infinity,
     });
     this.place(car);
   }
@@ -535,7 +594,7 @@ export class Traffic implements Npcs {
     let target = limit;
     // Plan the next road and slow for the junction.
     const remaining = car.turn ? 0 : car.edge.length - car.s;
-    if (!car.next && remaining < 45) car.next = this.chooseNext(car);
+    if (!car.next && remaining < 60) car.next = this.chooseNext(car);
     if (!car.turn) {
       if (car.next) {
         const out = this.pointAt(car.next.edge, car.next.forward, 0, 0);
@@ -545,6 +604,7 @@ export class Traffic implements Npcs {
         target = Math.min(target, Math.sqrt(atNode * atNode + 2 * 3 * Math.max(0, remaining - 6)));
       } else target = Math.min(target, Math.sqrt(2 * 3 * Math.max(0, remaining - 4)));
     }
+    if (!car.turn) target = Math.min(target, this.obey(car, dt));
     // Look ahead for anything in the lane.
     const fx = -Math.sin(car.yaw),
       fz = -Math.cos(car.yaw);
@@ -575,6 +635,7 @@ export class Traffic implements Npcs {
       }
     let swerve = 0;
     let charging = false;
+    let annoyed = false;
     for (const b of blockers) {
       const rx = b.x - car.x,
         rz = b.z - car.z;
@@ -598,10 +659,20 @@ export class Traffic implements Npcs {
           target = Math.min(target, 4);
           // Too close to get around safely yet: wait.
           if (along > 0 && along < car.length / 2 + b.radius + 1.5 && Math.abs(lateral) < car.width / 2 + b.radius + 0.2) target = 0;
+          if (b.kind !== 'person') annoyed = true;
           continue;
         }
       }
+      const before = target;
       consider(b.x, b.z, b.radius, null);
+      if (b.kind !== 'person' && target < before - 0.01 && target < 2) annoyed = true;
+    }
+    // Drivers honk at the player in their way: bold ones sooner, reckless ones as they charge.
+    car.annoyed = annoyed ? car.annoyed + dt : 0;
+    const patience = car.temper === 'bold' ? 1 : 2;
+    if ((charging || car.annoyed >= patience) && this.time - car.lastHonk >= 4) {
+      car.lastHonk = this.time;
+      this.honks.push({ car: car.id, x: car.x, z: car.z, duration: charging ? 1.6 : 0.45 });
     }
     if (charging) target = Math.max(target, 9);
     // Ease toward the swerve, and back into the lane once clear.
@@ -618,6 +689,61 @@ export class Traffic implements Npcs {
     }
     this.advance(car, car.speed * dt);
     this.place(car);
+  }
+
+  /** The speed allowed by the signal or stop sign ahead, on this edge or the next. */
+  private obey(car: NpcCar, dt: number) {
+    const ctl = this.control;
+    if (!ctl) return Infinity;
+    const front = car.s + car.length / 2;
+    let a = ctl.approach(car.edge, car.forward);
+    let gap = a ? ctl.stopLine(a) - front : -Infinity;
+    if (!a || gap < -0.5) {
+      // Look ahead: the next edge may be a short stub into a controlled junction.
+      a = car.next ? ctl.approach(car.next.edge, car.next.forward) : undefined;
+      if (!a) return Infinity;
+      const line = ctl.stopLine(a);
+      // Too short to stop on: stop before turning onto it instead.
+      gap = line < 12 ? car.edge.length - stopSetback(car.edge) - front : car.edge.length - front + line;
+    }
+    if (car.cleared === a.edge || gap < -0.5 || gap > 80) return Infinity;
+    // Brake to a stop at the line: the same gentle curve as for junctions.
+    const stopping = Math.sqrt(2 * 3 * Math.max(0, gap - 0.3));
+    if (a.kind === 'stop') {
+      if (car.temper === 'reckless') {
+        if (gap < 1) car.cleared = a.edge;
+        return Math.max(3, stopping);
+      }
+      if (car.speed < 0.3 && gap < 3) car.stopWait += dt;
+      const wait = car.temper === 'bold' ? 0.8 : 1.5;
+      if (car.stopWait >= wait) {
+        const busy = this.cars.some((o) => o !== car && o.turning && (o.forward ? o.edge.b : o.edge.a) === a.node);
+        if (!busy || car.stopWait >= wait + 4) {
+          car.cleared = a.edge;
+          car.stopWait = 0;
+          return Infinity;
+        }
+      }
+      return stopping;
+    }
+    const light = this.control!.light(a, this.time);
+    if (light === 'green') {
+      car.yellow = null;
+      return Infinity;
+    }
+    if (light === 'yellow') {
+      if (car.yellow?.edge !== a.edge) {
+        const v = Math.max(car.speed, 0.1);
+        const go =
+          car.temper === 'reckless' ? true : car.temper === 'bold' ? gap / v < 2 : (v * v) / (2 * Math.max(gap, 0.01)) > 4;
+        car.yellow = { edge: a.edge, go };
+      }
+      return car.yellow.go ? Infinity : stopping;
+    }
+    // Red: reckless drivers run it early on; anyone already committed on yellow carries on.
+    if (car.yellow?.edge === a.edge && car.yellow.go && gap < 15) return Infinity;
+    if (car.temper === 'reckless' && this.control!.redFor(a, this.time) < 1.5) return Infinity;
+    return stopping;
   }
 
   /** True when following `blockedBy` links leads back to this car (a gridlock). */

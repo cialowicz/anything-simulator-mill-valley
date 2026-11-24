@@ -1,5 +1,6 @@
 import {
   AppBase,
+  Quat,
   AppOptions,
   CameraComponentSystem,
   Color,
@@ -23,14 +24,23 @@ import { Forest } from '../world/trees';
 import { createHud } from './hud';
 import { CameraRig } from './camera';
 import { NpcRenderer, PlayerVehicleActor, WalkerActor } from './actors';
-import { WorldRenderer, qualities } from './world-render';
+import { WorldRenderer } from './world-render';
+import { GameClock, fogDistance, skyAt } from '../gameplay/sky';
+import { setNightGlow } from './meshes';
+import { TrafficControl } from '../gameplay/traffic-control';
+import { SignalRenderer } from './signals';
+import { SoundSystem } from '../audio/sound';
+import { Gearbox, cylindersOf, pan, silentState } from '../audio/mix';
+import { Car } from '../physics/car';
+import { graphics, loadSettings, type Settings } from '../settings';
+import { bindSettingsPanel, browserStorage } from './settings-panel';
 
 const horizon = new Color(0.83, 0.9, 0.92);
 
 export async function startGame(canvas: HTMLCanvasElement, status?: (text: string) => void) {
-  const params = new URLSearchParams(location.search);
-  const quality = qualities[params.get('quality') === 'low' ? 'low' : 'high'];
-  const withTraffic = params.get('traffic') !== 'off';
+  const storage = browserStorage();
+  const settings = loadSettings(storage, location.search);
+  let quality = graphics[settings.quality];
   status?.('Loading Mill Valley…');
   const device = await createGraphicsDevice(canvas, { deviceTypes: [DEVICETYPE_WEBGL2] });
   device.maxPixelRatio = Math.min(window.devicePixelRatio, 1.5);
@@ -48,13 +58,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   world.obstacles = (x, z, r) => forest.trunks(x, z, r);
   const layout = millValleyLayout(world);
   const game = new Simulation(world, layout);
-  let traffic: Traffic | undefined;
-  if (withTraffic) {
-    traffic = new Traffic(world, world, { cars: params.get('quality') === 'low' ? 30 : 70, people: 80, seed: 2026 });
-    traffic.air = new AirTraffic(world.airfield, world);
+  const traffic = new Traffic(world, world, { cars: quality.cars, people: 80, seed: 2026 });
+  traffic.air = new AirTraffic(world.airfield, world);
+  const control = new TrafficControl(world, world.controls);
+  traffic.control = control;
+  if (settings.traffic) {
     game.npcs = traffic;
     traffic.spawnAll(game.active, 25, 700);
   }
+  game.sensitivity = settings.mouse;
+  game.yoke = settings.yoke;
 
   app.scene.fog.type = 'linear';
   app.scene.fog.color = horizon;
@@ -63,24 +76,54 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const camera = new Entity('Camera');
   camera.addComponent('camera', { clearColor: horizon, nearClip: 0.12, farClip: 9500, fov: 60 });
   app.root.addChild(camera);
-  const sun = new Entity('Afternoon sun');
+  const sun = new Entity('Sun');
   sun.addComponent('light', {
     type: 'directional',
     intensity: 1.6,
     color: new Color(1, 0.95, 0.84),
-    castShadows: quality.shadows,
+    castShadows: quality.shadows > 0,
     shadowDistance: 75,
-    shadowResolution: 2048,
+    shadowResolution: quality.shadows || 1024,
     shadowType: SHADOW_PCF3_32F,
     numCascades: 2,
     shadowBias: 0.3,
     normalOffsetBias: 0.05,
   });
-  sun.setEulerAngles(52, 35, 0);
   app.root.addChild(sun);
+  const moon = new Entity('Moon');
+  moon.addComponent('light', { type: 'directional', intensity: 0, color: new Color(0.55, 0.65, 0.95), castShadows: false });
+  app.root.addChild(moon);
+  const clock = new GameClock();
+  clock.setting = settings.time;
+  /** Points a directional light's -y axis away from `toward` (the light comes from there). */
+  const aim = (light: Entity, toward: { x: number; y: number; z: number }) => {
+    const axis = new Vec3(toward.z, 0, -toward.x);
+    const angle = (Math.acos(Math.max(-1, Math.min(1, toward.y))) * 180) / Math.PI;
+    light.setRotation(axis.length() > 1e-6 ? new Quat().setFromAxisAngle(axis.normalize(), angle) : new Quat());
+  };
+  let sky = skyAt(clock.hour);
+  const applySky = () => {
+    sky = skyAt(clock.hour);
+    const d = sky.sunDirection;
+    aim(sun, d);
+    aim(moon, { x: -d.x * 0.6, y: Math.max(0.5, -d.y), z: -d.z * 0.6 });
+    sun.light!.color = new Color(...sky.sunColor);
+    sun.light!.intensity = sky.sunIntensity;
+    sun.enabled = sky.sunIntensity > 0.01;
+    moon.light!.intensity = sky.moonIntensity;
+    moon.enabled = sky.moonIntensity > 0.01;
+    app.scene.ambientLight = new Color(...sky.ambient);
+    const horizon = new Color(...sky.horizon);
+    app.scene.fog.color = horizon;
+    camera.camera!.clearColor = horizon;
+    setNightGlow(sky.lightsOn, sky.glow);
+  };
 
   status?.('Building the town…');
-  const scenery = new WorldRenderer(app, world, forest, quality, layout.gates);
+  const scenery = new WorldRenderer(app, world, forest, quality, layout.gates, control);
+  const signals = new SignalRenderer(app, world, control);
+  applySky();
+  scenery.setSky(sky);
   scenery.prime(new Vec3(layout.start.x, 0, layout.start.z));
   // Player vehicles come and go as cars are taken from traffic.
   const vehicles = new Map<string, PlayerVehicleActor>();
@@ -93,12 +136,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       }
   };
   syncVehicles();
-  const walker = new WalkerActor(app);
-  const npcs = traffic ? new NpcRenderer(app, traffic, traffic.air) : undefined;
+  const walker = new WalkerActor(app, world);
+  const npcs = new NpcRenderer(app, traffic, traffic.air);
   const rig = new CameraRig(camera, world);
-  const { keys, stepped } = bindControls(canvas, game);
+  const extraKeys: Record<string, () => void> = {};
+  const { keys, stepped } = bindControls(canvas, game, extraKeys);
   const projected = new Vec3();
-  const hud = createHud(game, world, (x, y, z) => {
+  const hud = createHud(game, world, () => clock.hour, (x, y, z) => {
     const cam = camera.camera!;
     // Points behind the camera project mirrored; report them with a negative depth.
     const toPoint = new Vec3(x, y, z).sub(camera.getPosition());
@@ -107,6 +151,78 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     return { x: projected.x, y: projected.y, z: 1 };
   });
 
+  extraKeys.Tab = () => hud.toggleMap();
+  // Sound starts with the Play click, since browsers only allow audio after one.
+  const audio = new SoundSystem();
+  audio.volume = settings.volume;
+  document.getElementById('play')!.addEventListener('click', () => audio.start());
+  extraKeys.KeyH = () => {
+    if (game.car) audio.honk();
+  };
+  extraKeys.KeyM = () => {
+    audio.muted = !audio.muted;
+  };
+  let gearbox: { id: string; box: Gearbox } | null = null;
+  let stepDistance = 0,
+    lastThump = -Infinity;
+  const listen = (eye: Vec3, dt: number) => {
+    const c = game.current;
+    const f = camera.forward;
+    const yaw = Math.atan2(-f.x, -f.z);
+    for (const h of traffic.honks) audio.honkAt(eye, yaw, h, h.duration);
+    traffic.honks.length = 0;
+    let nearest: { distance: number; speed: number; pan: number } | null = null;
+    for (const car of game.npcs ? traffic.cars : []) {
+      const d = Math.hypot(car.x - eye.x, car.z - eye.z);
+      if (d < 30 && (!nearest || d < nearest.distance)) nearest = { distance: d, speed: car.speed, pan: pan(eye, yaw, car) };
+    }
+    const state = { ...silentState, paused: game.paused, traffic: nearest };
+    const p = c?.physics;
+    if (c && p instanceof Car) {
+      if (gearbox?.id !== c.id) gearbox = { id: c.id, box: new Gearbox(c.spec.kind === 'car' ? c.spec.topSpeed : 30) };
+      Object.assign(state, {
+        mode: 'car',
+        speed: Math.abs(p.speed),
+        throttle: Math.abs(p.controls.throttle) * p.power,
+        rpm: p.power > 0 ? gearbox.box.update(p.speed) : 0,
+        cylinders: cylindersOf(c.spec),
+        skid: p.wheels.filter((w) => w.skidding).length / 2,
+        surface: game.surface,
+      });
+      if (p.power <= 0) state.throttle = 0;
+    } else if (c && game.plane) {
+      const plane = game.plane;
+      Object.assign(state, { mode: 'plane', speed: plane.airspeed, throttle: plane.engine, plane: c.spec.style === 'a37' ? 'a37' : 'cessna' });
+    } else {
+      const w = game.walker;
+      state.fall = w.tumble ? w.tumble.velocity.length() : Math.max(0, -w.vy);
+      // A tap per step.
+      if (!game.paused && !w.airborne && !w.tumble && !w.swimming && w.speed > 0.5) {
+        stepDistance += w.speed * dt;
+        const stride = w.speed > 5 ? 1.15 : 0.75;
+        if (stepDistance >= stride) {
+          stepDistance = 0;
+          audio.step(w.speed > 5);
+        }
+      }
+    }
+    if (game.impact > 5 && game.time - lastThump > 0.3) {
+      lastThump = game.time;
+      audio.thump(game.impact);
+    }
+    audio.update(state);
+  };
+  // Directions to a chosen place, picked in the pause menu.
+  const directions = document.getElementById('directions') as HTMLSelectElement;
+  const ride = directions.options[1];
+  layout.places.forEach(({ name }, i) => {
+    const option = document.createElement('option');
+    option.value = String(i);
+    option.textContent = name;
+    directions.insertBefore(option, ride);
+  });
+  directions.addEventListener('input', () => hud.setDirections(directions.value, () => (directions.value = 'auto')));
+  directions.addEventListener('keydown', (e) => e.stopPropagation());
   // Fast travel from the pause menu.
   const places = document.getElementById('places')!;
   for (const { name, place } of layout.places) {
@@ -116,16 +232,40 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     button.addEventListener('click', () => {
       game.travel(place);
       scenery.prime(new Vec3(place.x, 0, place.z));
-      traffic?.spawnAll(game.active, 25, 700);
+      if (game.npcs) traffic.spawnAll(game.active, 25, 700);
       document.getElementById('play')!.click();
     });
     places.appendChild(button);
   }
 
+  // Settings apply immediately from the menu.
+  const applySetting = (s: Settings, changed: keyof Settings) => {
+    if (changed === 'quality') {
+      quality = graphics[s.quality];
+      scenery.setQuality(quality);
+      sun.light!.castShadows = quality.shadows > 0;
+      if (quality.shadows) sun.light!.shadowResolution = quality.shadows;
+      traffic.resize(quality.cars, game.active);
+    } else if (changed === 'traffic') {
+      if (s.traffic && !game.npcs) {
+        game.npcs = traffic;
+        traffic.spawnAll(game.active, 25, 700);
+      } else if (!s.traffic) {
+        game.npcs = undefined;
+        traffic.clear();
+      }
+    } else if (changed === 'mouse') game.sensitivity = s.mouse;
+    else if (changed === 'yoke') game.yoke = s.yoke;
+    else if (changed === 'time') clock.setting = s.time;
+    else if (changed === 'volume') audio.volume = s.volume;
+  };
+  bindSettingsPanel(document.getElementById('settings') as HTMLFormElement, settings, storage, applySetting);
+
   let played = false,
     hudTime = 0,
     accumulator = 0,
-    clock = 0;
+    elapsed = 0,
+    skyTime = 0;
   const step = 1 / 60;
   function frame(dt: number) {
     places.hidden = !played;
@@ -138,9 +278,19 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         accumulator -= step;
       }
     } else accumulator = 0;
-    clock += dt;
+    elapsed += dt;
+    if (!game.paused) clock.step(dt);
+    skyTime += dt;
+    if (skyTime > 0.25) {
+      skyTime = 0;
+      applySky();
+      scenery.setSky(sky);
+    }
     syncVehicles();
-    for (const v of vehicles.values()) v.update(dt);
+    for (const v of vehicles.values()) {
+      v.update(dt);
+      v.lights(v.entry.id === game.mode);
+    }
     const tumbling = game.walker.tumble !== null || game.walker.getUp < 1;
     walker.update(dt, game.walker, game.mode === 'foot' && (!game.firstPerson || tumbling || !played));
     rig.update(dt, game, !played);
@@ -148,10 +298,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // See farther from the air, keep the haze close on the ground.
     const altitude = Math.max(0, eye.y - world.terrain.heightAt(eye.x, eye.z));
     const reach = played ? Math.min(1, altitude / 600) : 0;
-    app.scene.fog.start = 700 + reach * 2200;
-    app.scene.fog.end = Math.min(9000, (quality.detail > 1000 ? 2400 : 900) + reach * 5500);
-    scenery.update(eye, 2, clock);
-    npcs?.update(dt, eye, quality.detail > 1000 ? 650 : 250);
+    const fog = fogDistance(played ? sky.fog : 0, altitude, {
+      start: 700 + reach * 2200,
+      end: Math.min(9000, (quality.detail > 1000 ? 2400 : 900) + reach * 5500),
+    });
+    app.scene.fog.start = fog.start;
+    app.scene.fog.end = fog.end;
+    scenery.update(eye, 2, elapsed);
+    signals.update(eye, traffic.time);
+    listen(eye, dt);
+    npcs.update(dt, eye, quality.detail > 1000 ? 650 : 250, game.npcs !== undefined);
     hud.reticle();
     hudTime += dt;
     if (hudTime >= 0.07) {
@@ -163,5 +319,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   hud.text();
   app.on('update', frame);
   app.start();
-  Object.assign(window, { simulator: { game, world, traffic, scenery, app } });
+  Object.assign(window, { simulator: { game, world, traffic, control, scenery, app, settings, clock, sky: () => sky, nav: hud.nav, vehicles, audio } });
 }

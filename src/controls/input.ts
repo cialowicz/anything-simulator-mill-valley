@@ -1,6 +1,7 @@
 import { Simulation } from '../gameplay/simulation';
 
-export function bindControls(canvas: HTMLCanvasElement, game: Simulation) {
+/** `extra` maps key codes to actions, like H for the horn or Tab for the map. */
+export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra: Record<string, () => void> = {}) {
   const keys = new Set<string>();
   // A quick tap can go down and up between two simulation steps. Hold released keys
   // until a step has seen them, so taps (like a jump) are never lost.
@@ -64,6 +65,7 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation) {
     if (e.code === 'KeyV') game.toggleView();
     if (e.code === 'KeyR') game.reset();
     if (e.code === 'Escape') release();
+    extra[e.code]?.();
   });
   window.addEventListener('keyup', (e) => {
     if (seen.has(e.code)) keys.delete(e.code);

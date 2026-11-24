@@ -13,3 +13,5 @@ The scaffold establishes the local development and test workflow for Anything Si
 | Push to `main` on GitHub or manually run **Build and test** | Install from the lockfile, run unit and browser tests, and retain `dist/` as a workflow artifact on success. |
 
 The scaffold keeps engine startup, future controls and gameplay, world files, and static assets in separate folders. The initial build replaced the placeholder cube with the playable world. Walking, camera controls, terrain, racing, and flight are tracked in the gameplay spec.
+
+Browser tests run each case in Chromium and Firefox. Headless Chromium draws with SwiftShader, a software renderer, so its cases take 20 to 40 s. Headless Firefox on macOS draws with the real GPU and finishes the same cases in 2 to 3 s. Both draw the same scene, with about 260 draw calls per frame.

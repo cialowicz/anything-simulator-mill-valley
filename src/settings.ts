@@ -1,0 +1,101 @@
+// Player settings: graphics level, traffic, mouse, flying style, volume and time of day.
+// Saved in local storage; URL options override graphics and traffic for one visit.
+
+export type QualityLevel = 'low' | 'medium' | 'high';
+export type TimeSetting = 'cycle' | 'morning' | 'noon' | 'sunset' | 'night';
+
+export interface Settings {
+  quality: QualityLevel;
+  traffic: boolean;
+  /** Mouse sensitivity multiplier, 0.25–2.5. */
+  mouse: number;
+  /** Pull the mouse back (down) to climb. */
+  yoke: boolean;
+  /** Master volume, 0–1. */
+  volume: number;
+  time: TimeSetting;
+}
+
+export interface Graphics {
+  /** Radius in meters where roads, buildings and creeks are built. */
+  detail: number;
+  /** Radius for trees. */
+  trees: number;
+  /** Full-resolution terrain radius. */
+  fineTerrain: number;
+  /** Shadow map size in pixels, or 0 for no shadows. */
+  shadows: number;
+  /** NPC cars in traffic. */
+  cars: number;
+}
+
+export const graphics: Record<QualityLevel, Graphics> = {
+  low: { detail: 700, trees: 350, fineTerrain: 450, shadows: 0, cars: 30 },
+  medium: { detail: 1500, trees: 800, fineTerrain: 750, shadows: 1024, cars: 50 },
+  high: { detail: 2600, trees: 1500, fineTerrain: 1100, shadows: 2048, cars: 70 },
+};
+
+export const qualityLevels: QualityLevel[] = ['low', 'medium', 'high'];
+export const timeSettings: TimeSetting[] = ['cycle', 'morning', 'noon', 'sunset', 'night'];
+
+export const defaultSettings: Readonly<Settings> = Object.freeze({
+  quality: 'high',
+  traffic: true,
+  mouse: 1,
+  yoke: true,
+  volume: 0.7,
+  time: 'cycle',
+});
+
+const key = 'anything-simulator:settings';
+
+export interface SettingsStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const number = (v: unknown, fallback: number, lo: number, hi: number) =>
+  typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : fallback;
+const choice = <T extends string>(v: unknown, options: readonly T[], fallback: T) =>
+  options.includes(v as T) ? (v as T) : fallback;
+const flag = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
+
+/** Accepts anything and returns valid settings, filling gaps with the defaults. */
+export function sanitize(raw: unknown): Settings {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const d = defaultSettings;
+  return {
+    quality: choice(r.quality, qualityLevels, d.quality),
+    traffic: flag(r.traffic, d.traffic),
+    mouse: number(r.mouse, d.mouse, 0.25, 2.5),
+    yoke: flag(r.yoke, d.yoke),
+    volume: number(r.volume, d.volume, 0, 1),
+    time: choice(r.time, timeSettings, d.time),
+  };
+}
+
+/** Saved settings, with `?quality=` and `?traffic=off` from the URL on top (not saved). */
+export function loadSettings(storage: SettingsStorage | undefined, search: string): Settings {
+  let saved: unknown = {};
+  try {
+    const text = storage?.getItem(key);
+    if (text) saved = JSON.parse(text);
+  } catch {
+    saved = {};
+  }
+  const settings = sanitize(saved);
+  const params = new URLSearchParams(search);
+  const quality = params.get('quality');
+  if (qualityLevels.includes(quality as QualityLevel)) settings.quality = quality as QualityLevel;
+  if (params.get('traffic') === 'off') settings.traffic = false;
+  return settings;
+}
+
+export function saveSettings(storage: SettingsStorage | undefined, settings: Settings) {
+  try {
+    storage?.setItem(key, JSON.stringify(sanitize(settings)));
+  } catch {
+    // Storage blocked: settings last for this visit only.
+  }
+}

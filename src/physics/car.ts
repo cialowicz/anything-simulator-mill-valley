@@ -16,6 +16,8 @@ export interface CarControls {
 
 export class Car extends Vehicle {
   controls: CarControls = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+  /** Engine health: 1 is full power, 0 a dead engine. */
+  power = 1;
   /** Current front-wheel angle in radians (positive is right). */
   steerAngle = 0;
   flooded = false;
@@ -74,7 +76,7 @@ export class Car extends Vehicle {
     if (driven && !this.flooded) {
       const speed = Math.abs(this.speed);
       // Power-limited force, generous at low speed so heavy cars still climb.
-      const available = spec.power / Math.max(speed, 4);
+      const available = (spec.power * this.power) / Math.max(speed, 4);
       if (controls.throttle >= 0) drive = (controls.throttle * available) / drivenCount;
       else {
         // Reverse gear: gentle and limited to a walking-pace-plus 6 m/s.

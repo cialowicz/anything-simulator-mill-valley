@@ -137,6 +137,8 @@ for (const w of roadWays) for (const n of w.nodes) uses.set(n, (uses.get(n) ?? 0
 const nodeIndex = new Map();
 const nodes = [];
 const edges = [];
+/** Which stretch of which OSM way each edge came from, to place traffic controls. */
+const wayEdges = [];
 function graphNode(id, p) {
   let i = nodeIndex.get(id);
   if (i === undefined) {
@@ -154,6 +156,7 @@ for (const w of roadWays) {
     if (i < points.length - 1 && uses.get(w.nodes[i]) < 2) continue;
     const slice = points.slice(start, i + 1);
     if (slice.every(inside)) {
+      wayEdges.push({ way: w, from: start, to: i, edge: edges.length });
       edges.push({
         a: graphNode(w.nodes[start], points[start]),
         b: graphNode(w.nodes[i], points[i]),
@@ -168,6 +171,67 @@ for (const w of roadWays) {
     }
     start = i;
   }
+}
+
+// ---------------------------------------------------------------------------------------
+// Traffic signals and stop signs. OSM tags them on nodes: at the junction itself, or a few
+// meters up an approach with a direction relative to the way. Each becomes a junction with
+// signals, or a stop on one approach (junction node + the edge arriving there).
+const controls = { signals: new Set(), stops: new Map() };
+{
+  let raw = { elements: [] };
+  try {
+    raw = JSON.parse(await readFile(new URL('controls.json', rawDir)));
+  } catch {
+    console.warn('No traffic controls cached; run npm run map:fetch');
+  }
+  const degree = new Map();
+  for (const e of edges) for (const n of [e.a, e.b]) degree.set(n, (degree.get(n) ?? 0) + 1);
+  const junction = (n) => (degree.get(n) ?? 0) >= 3;
+  const stop = (node, edge) => controls.stops.set(`${node}:${edge}`, [node, edge]);
+  const byNode = new Map();
+  for (const we of wayEdges)
+    for (let k = we.from; k <= we.to; k++) {
+      const id = we.way.nodes[k];
+      if (!byNode.has(id)) byNode.set(id, []);
+      byNode.get(id).push({ ...we, k });
+    }
+  const lengthBetween = (we, k0, k1) => {
+    const pts = toPoints(we.way.geometry.slice(Math.min(k0, k1), Math.max(k0, k1) + 1));
+    let d = 0;
+    for (let i = 1; i < pts.length; i++) d += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    return d;
+  };
+  for (const el of raw.elements) {
+    const kind = el.tags.highway === 'traffic_signals' ? 'signal' : 'stop';
+    const direction = el.tags.direction ?? el.tags['traffic_signals:direction'] ?? '';
+    const all = el.tags.stop === 'all';
+    for (const we of byNode.get(el.id) ?? []) {
+      const e = edges[we.edge];
+      // At a junction node: the whole junction (signals, all-way stops) or this way's approach.
+      const atEnd = we.k === we.from ? e.a : we.k === we.to ? e.b : -1;
+      if (atEnd >= 0 && junction(atEnd)) {
+        if (kind === 'signal') controls.signals.add(atEnd);
+        else if (all || !direction) {
+          for (let i = 0; i < edges.length; i++) if (edges[i].a === atEnd || edges[i].b === atEnd) stop(atEnd, i);
+        } else if ((direction === 'forward') === (atEnd === e.b)) stop(atEnd, we.edge);
+        continue;
+      }
+      // Up an approach: the junction it faces, within 40 m.
+      const targets = [];
+      if (direction !== 'backward') targets.push([e.b, we.to]);
+      if (direction !== 'forward') targets.push([e.a, we.from]);
+      for (const [node, k] of targets) {
+        if (!junction(node) || lengthBetween(we, we.k, k) > 40) continue;
+        if (kind === 'signal') controls.signals.add(node);
+        else if (all) {
+          for (let i = 0; i < edges.length; i++) if (edges[i].a === node || edges[i].b === node) stop(node, i);
+        } else stop(node, we.edge);
+      }
+    }
+  }
+  // A junction with signals doesn't also need stop signs.
+  for (const [key, [node]] of controls.stops) if (controls.signals.has(node)) controls.stops.delete(key);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -660,6 +724,7 @@ const json = {
   streams: streams.map(flat),
   race: flat(race),
   places,
+  controls: { signals: [...controls.signals], stops: [...controls.stops.values()].flat() },
   airfield: {
     centerline: flat(runway.centerline),
     width: q(runway.width),
@@ -681,6 +746,7 @@ console.log(
     `heights ${heights.reduce((a, b) => Math.min(a, b)).toFixed(1)}…${heights.reduce((a, b) => Math.max(a, b)).toFixed(1)} m`,
 );
 console.log(
+  `${controls.signals.size} signalized junctions, ${controls.stops.size} stop-sign approaches, ` +
   `${nodes.length} nodes, ${edges.length} edges, ${buildings.length} buildings, ${pools.length} pools, ` +
     `${streams.length} streams, ${decks.length} bridges, race ${race.length} points, ` +
     `runway at ${runway.centerline.map((p) => `(${Math.round(p.x)}, ${Math.round(p.z)})`).join('–')} elev ${runway.elevation.toFixed(1)} m, ` +
