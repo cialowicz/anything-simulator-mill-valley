@@ -266,3 +266,39 @@ export function waveUniforms(set: Wave[]) {
     phases: set.map((w) => w.phase),
   };
 }
+
+/**
+ * Whether the map's edge at `x` faces the open Pacific: the whole west edge, and the south
+ * edge out to about Lands End. Past that, San Francisco stands between it and the swell.
+ */
+export const pacificEdge = (x: number) => x < 3500;
+
+// Richardson Bay, between Sausalito, Mill Valley's shore and Belvedere, in world meters.
+const richardsonBay = [
+  { x: 6236, z: 5954 },
+  { x: 7641, z: 4953 },
+  { x: 6851, z: 1503 },
+  { x: 2460, z: 500 },
+  { x: 1100, z: 1200 },
+  { x: 1100, z: 3200 },
+  { x: 2020, z: 3700 },
+  { x: 4216, z: 5177 },
+];
+function inRing(ring: { x: number; z: number }[], x: number, z: number) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i],
+      b = ring[j];
+    if (a.z > z !== b.z > z && x < a.x + ((z - a.z) / (b.z - a.z)) * (b.x - a.x)) inside = !inside;
+  }
+  return inside;
+}
+
+/** The name of the water at (x, z), for the location panel. */
+export function waterName(x: number, z: number) {
+  // West of the Marin Headlands, and off their south shore out to Point Bonita.
+  if (x < -2000 || (x < 2500 && z > 7000)) return 'Pacific Ocean';
+  if (inRing(richardsonBay, x, z)) return 'Richardson Bay';
+  if (x < 8000 && z > 8000) return 'Golden Gate';
+  return 'San Francisco Bay';
+}

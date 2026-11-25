@@ -47,7 +47,7 @@ Downtown, the airfield, the beach towns and the school are safe. Everywhere else
 | | |
 | --- | --- |
 | ![The garage panel at Toscalito Tire & Automotive with a rocket pod and ram plate fitted to the orange Trail pickup](docs/screenshots/garage.jpg) | ![The big map of Mill Valley, Mt. Tamalpais, Stinson Beach and Sausalito, with places to fast-travel to](docs/screenshots/big-map.jpg) |
-| **Garages.** Stop at a real repair shop, tire shop or car dealer to fix your car and bolt on twin machine guns, a rocket pod, a ram plate, armor and paint. It's all free. | **The big map (Tab).** The map reaches over Mt. Tam to Stinson Beach, Muir Beach and Sausalito, 17.8 × 9.7 km in all. Pick a place and get turn-by-turn directions. |
+| **Garages.** Stop at a real repair shop, tire shop or car dealer to fix your car and bolt on twin machine guns, a rocket pod, a ram plate, armor and paint. It's all free. | **The big map (Tab).** An island 23.5 × 14.3 km across: over Mt. Tam to Stinson Beach, across the Marin Headlands to Point Bonita, and over the bay to Sausalito, Tiburon and Angel Island. Pick a place and get turn-by-turn directions. |
 
 - **Time trials.** Stop in a green arch to race Miller Avenue, Panoramic Highway, Camino Alto or the Blithedale Ridge fire road for gold, silver or bronze. The muddy Old Railroad Grade race is there too.
 - **Find Biscuit.** Maya's dog keeps running off. Follow his barking to find him and walk him home.

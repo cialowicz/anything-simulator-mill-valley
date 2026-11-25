@@ -67,7 +67,7 @@ import { activityMap } from '../gameplay/activity-map';
 import { findRoute } from '../gameplay/navigation';
 import { ActivityRenderer } from './activity-actors';
 import { Weather } from '../gameplay/weather';
-import { Ripples, exposureAt, oceanField, swellHeight, swellSet, waveHeight, waveSet } from '../gameplay/water';
+import { Ripples, exposureAt, oceanField, pacificEdge, swellHeight, swellSet, waveHeight, waveSet } from '../gameplay/water';
 import { SeaLife, reefSpots, wreckSpot } from '../gameplay/sealife';
 import { WaterRenderer } from './water';
 import { SeaLifeRenderer } from './sealife';
@@ -230,7 +230,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   let waves = waveSet(weather.wind, weather.direction);
   let swell = swellSet(weather.wind);
   // The Pacific: open water west of the Marin Headlands takes the swell.
-  const ocean = oceanField(world.terrain, { openSea: (x) => x < -2000 });
+  const ocean = oceanField(world.terrain, { openSea: pacificEdge });
   const ripples = new Ripples();
   const depthAt = (x: number, z: number) => world.waterLevel - world.terrain.heightAt(x, z);
   game.water = {

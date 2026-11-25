@@ -12,6 +12,8 @@ import { area, project, rawDir } from './map-area.mjs';
 import { decodePng, encodePng } from './png.mjs';
 import { airfield, grading, sites } from './airfield.mjs';
 import { gradeChain, gradeRoads, gradedKinds } from './road-grading.mjs';
+import { shapeCoast } from './coastline.mjs';
+import { cutThrough } from './cuts.mjs';
 
 // A 5 m grid from zoom 15 elevation tiles (about 3.8 m per pixel here).
 const CELL = 5;
@@ -79,7 +81,8 @@ for (let pass = 0; pass < 2; pass++) {
         (src[k] * 4 + (src[k - 1] + src[k + 1] + src[k - cols] + src[k + cols]) * 2 + src[k - cols - 1] + src[k - cols + 1] + src[k + cols - 1] + src[k + cols + 1]) / 16;
     }
 }
-const original = heights.slice();
+// The island: a made-up coast where the real land runs off the map (see coastline.mjs).
+const coast = shapeCoast({ heights, cols, rows, minX, minZ, cell: CELL });
 
 // Same split as the runtime terrain: each cell is two triangles divided from the
 // north-west corner to the south-east corner.
@@ -104,8 +107,38 @@ function heightAt(x, z, grid = heights) {
 const osm = JSON.parse(await readFile(new URL('osm.json', rawDir)));
 const ways = osm.elements.filter((e) => e.type === 'way' && e.geometry);
 const toPoints = (geometry) => geometry.map(({ lat, lon }) => project(lat, lon));
-const inside = (p) =>
+const inGrid = (p) =>
   p.x > minX + 1 && p.z > minZ + 1 && p.x < minX + (cols - 2) * CELL && p.z < minZ + (rows - 2) * CELL;
+// On the island: not within 15 m of the made-up coastline, nor on ground it sank into the sea.
+const ashore = (p) => {
+  const k = Math.round((p.z - minZ) / CELL) * cols + Math.round((p.x - minX) / CELL);
+  return coast.inland[k] >= 15 && !(coast.lowered[k] && original[k] < 0.5);
+};
+const inside = (p) => inGrid(p) && ashore(p);
+
+// Motorway tunnels (the Waldo Tunnel) become open cuts through the hill, so US 101 runs on.
+const cutTunnel = (t) => t.tunnel && t.tunnel !== 'no' && (t.highway === 'motorway' || t.highway === 'trunk');
+const cuts = [];
+for (const w of ways) {
+  if (!w.tags?.highway || !cutTunnel(w.tags)) continue;
+  const points = toPoints(w.geometry);
+  if (!points.every(inGrid)) continue;
+  // The road's height just outside each portal, where it runs in the open.
+  const beyond = (end, next) => {
+    const d = Math.hypot(end.x - next.x, end.z - next.z) || 1;
+    return heightAt(end.x + ((end.x - next.x) / d) * 30, end.z + ((end.z - next.z) / d) * 30);
+  };
+  const n = points.length;
+  cuts.push({ points, from: beyond(points[0], points[1]), to: beyond(points[n - 1], points[n - 2]), half: 9, name: w.tags.name ?? '' });
+}
+const cut = cutThrough({ heights, cols, rows, minX, minZ, cell: CELL }, cuts, { bank: 1.2 });
+if (cuts.length) console.log(`Open cuts: ${cuts.length} tunnel bores (${[...new Set(cuts.map((c) => c.name))].join(', ')})`);
+// Ground the coast or a cut reshaped: no scanned trees stand there.
+const reshaped = (x, z) => {
+  const k = Math.round((z - minZ) / CELL) * cols + Math.round((x - minX) / CELL);
+  return (coast.lowered[k] || cut.lowered[k]) === 1;
+};
+const original = heights.slice();
 
 // Road kinds, in the order the runtime expects (see src/world/map-data.ts).
 const kinds = [
@@ -167,13 +200,47 @@ const roadWidth = (kind, tags, lanes) =>
       ? Math.max(widths[kind], lanes[2] * 3.3 + 1)
       : widths[kind];
 
-const roadWays = ways.filter((w) => {
+let roadWays = ways.filter((w) => {
   const t = w.tags;
-  if (!t.highway || t.area === 'yes' || t.tunnel || Number(t.layer) < 0) return false;
+  if (!t.highway || t.area === 'yes' || ((t.tunnel || Number(t.layer) < 0) && !cutTunnel(t))) return false;
   if (t.access === 'private' && t.highway === 'service') return false;
   if (t.service === 'driveway' || t.service === 'parking_aisle') return false;
   return kindOf(t) >= 0;
 });
+
+// A bridge that would leave the island (the Golden Gate Bridge, out past the map's edge) goes
+// whole: every deck piece joined to one that leaves. Then the motorway and ramp stubs that led
+// only onto it go too, so US 101 forks onto its last exits rather than dead-ending.
+const isBridge = (t) => Boolean(t.bridge && t.bridge !== 'no');
+const leaving = new Set(roadWays.filter((w) => isBridge(w.tags) && (w.tags.name === 'Golden Gate Bridge' || !toPoints(w.geometry).every(inGrid))));
+for (let grew = true; grew; ) {
+  grew = false;
+  const deckNodes = new Set([...leaving].flatMap((w) => w.nodes));
+  for (const w of roadWays)
+    if (!leaving.has(w) && isBridge(w.tags) && w.nodes.some((n) => deckNodes.has(n))) leaving.add(w), (grew = true);
+}
+const removedDecks = [...leaving].flatMap((w) => toPoints(w.geometry).filter(inGrid));
+// The scan sees a removed bridge's towers and deck as tall trees: none stand within 40 m.
+const deckSegments = [...leaving].flatMap((w) => {
+  const pts = toPoints(w.geometry);
+  return pts.slice(1).map((b, i) => [pts[i], b]).filter(([a, b]) => inGrid(a) || inGrid(b));
+});
+const deckBox = deckSegments.length
+  ? deckSegments.flat().reduce((box, p) => ({ x0: Math.min(box.x0, p.x - 40), x1: Math.max(box.x1, p.x + 40), z0: Math.min(box.z0, p.z - 40), z1: Math.max(box.z1, p.z + 40) }), { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity })
+  : null;
+const byRemovedDeck = (x, z) => {
+  if (!deckBox || x < deckBox.x0 || x > deckBox.x1 || z < deckBox.z0 || z > deckBox.z1) return false;
+  return deckSegments.some(([a, b]) => {
+    const dx = b.x - a.x,
+      dz = b.z - a.z;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < 40;
+  });
+};
+if (leaving.size) console.log(`Bridges leaving the map: ${[...new Set([...leaving].map((w) => w.tags.name ?? w.id))].join(', ')} (${leaving.size} ways)`);
+roadWays = roadWays.filter((w) => !leaving.has(w));
+// A bridge the made-up coast cuts would end in mid-air: it goes, and its road stops at the shore.
+roadWays = roadWays.filter((w) => !isBridge(w.tags) || toPoints(w.geometry).every(inside));
 
 // `oneway=-1` ways run against the way they're drawn: turn them around.
 for (const w of roadWays)
@@ -207,27 +274,68 @@ for (const w of roadWays) {
   const width = roadWidth(kind, w.tags, lanes);
   const limit = limitOf(w.tags);
   let start = 0;
+  const on = points.map(inside);
   for (let i = 1; i < points.length; i++) {
     if (i < points.length - 1 && uses.get(w.nodes[i]) < 2) continue;
-    const slice = points.slice(start, i + 1);
-    if (slice.every(inside)) {
-      wayEdges.push({ way: w, from: start, to: i, edge: edges.length });
-      edges.push({
-        a: graphNode(w.nodes[start], points[start]),
-        b: graphNode(w.nodes[i], points[i]),
-        kind,
-        width,
-        points: slice,
-        oneway,
-        lanes,
-        limit,
-        bridge: Boolean(w.tags.bridge && w.tags.bridge !== 'no'),
-        name: w.tags.name ?? w.tags.ref ?? '',
-        surface: w.tags.surface ?? '',
-      });
+    // The stretches of this piece on the island. A road that reaches the coast stops there,
+    // at a node of its own.
+    for (let j = start; j <= i; ) {
+      if (!on[j]) {
+        j++;
+        continue;
+      }
+      let end = j;
+      while (end < i && on[end + 1]) end++;
+      if (end > j) {
+        const node = (k) => (k === start || k === i ? graphNode(w.nodes[k], points[k]) : graphNode(`coast:${w.id}:${k}`, points[k]));
+        wayEdges.push({ way: w, from: j, to: end, edge: edges.length });
+        edges.push({
+          a: node(j),
+          b: node(end),
+          kind,
+          width,
+          points: points.slice(j, end + 1),
+          oneway,
+          lanes,
+          limit,
+          bridge: isBridge(w.tags),
+          name: w.tags.name ?? w.tags.ref ?? '',
+          surface: w.tags.surface ?? '',
+        });
+      }
+      j = end + 1;
     }
     start = i;
   }
+}
+// One-way motorway and ramp pieces near a removed bridge that no longer lead anywhere (or
+// that nothing leads onto) go, until every one left joins the rest of the roads.
+if (removedDecks.length) {
+  const nearDeck = (e) => e.points.some((p) => removedDecks.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 800));
+  let pruned = 0;
+  for (let changed = true; changed; ) {
+    changed = false;
+    const ins = new Map(),
+      outs = new Map();
+    const add = (m, n) => m.set(n, (m.get(n) ?? 0) + 1);
+    for (const e of edges) {
+      add(outs, e.a), add(ins, e.b);
+      if (!e.oneway) add(outs, e.b), add(ins, e.a);
+    }
+    for (let i = edges.length - 1; i >= 0; i--) {
+      const e = edges[i];
+      if (!e.oneway || (e.kind !== 0 && e.kind !== 9) || !nearDeck(e)) continue;
+      if ((outs.get(e.b) ?? 0) > 0 && (ins.get(e.a) ?? 0) > 0) continue;
+      edges.splice(i, 1);
+      const at = wayEdges.findIndex((we) => we.edge === i);
+      if (at >= 0) wayEdges.splice(at, 1);
+      for (const we of wayEdges) if (we.edge > i) we.edge--;
+      pruned++;
+      changed = true;
+      break;
+    }
+  }
+  if (pruned) console.log(`Pruned ${pruned} motorway and ramp stubs that led onto the removed bridge`);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -354,6 +462,18 @@ for (const e of osm.elements) {
 for (const cls of priority)
   for (const a of coverAreas)
     if (a.cls === cls) for (const ring of a.rings) fillPolygon(ring, (i) => (cover[i] = (cover[i] & 0xf0) | cls));
+// The made-up coast's beaches are sand and its cliffs rock; so are the banks of an open cut.
+for (let r = 1; r < rows - 1; r++)
+  for (let c = 1; c < cols - 1; c++) {
+    const k = r * cols + c;
+    if (!(coast.lowered[k] || cut.lowered[k]) || heights[k] <= 0) continue;
+    const dx = (heights[k + 1] - heights[k - 1]) / (2 * CELL),
+      dz = (heights[k + cols] - heights[k - cols]) / (2 * CELL);
+    const slope = Math.hypot(dx, dz);
+    if (cut.lowered[k] && slope > Math.tan((40 * Math.PI) / 180)) cover[k] = (cover[k] & 0xf0) | COVER.rock;
+    else if (coast.face[k] && slope > Math.tan((50 * Math.PI) / 180)) cover[k] = (cover[k] & 0xf0) | COVER.rock;
+    else if (coast.lowered[k] && heights[k] <= 3) cover[k] = (cover[k] & 0xf0) | COVER.sand;
+  }
 
 // ---------------------------------------------------------------------------------------
 // Airfields: Richardson Bay Airfield on fill along the bay shore (the main one), and
@@ -746,7 +866,8 @@ for (const w of ways) {
   const t = w.tags;
   if (!t?.building || w.geometry.length < 4) continue;
   let ring = toPoints(w.geometry).slice(0, -1);
-  if (!ring.every(inside)) continue;
+  // A removed bridge's towers are mapped as buildings: they go with it.
+  if (!ring.every(inside) || ring.some((p) => byRemovedDeck(p.x, p.z))) continue;
   ring = simplify([...ring, ring[0]], 0.4).slice(0, -1);
   if (ring.length < 3) continue;
   let a = signedArea(ring);
@@ -1043,40 +1164,35 @@ for (const w of ways) {
 // as much as 14 m, 1 + 13 × (1 − e^(−d/250)) m at a distance d from the shore. Anywhere
 // already deeper stays as it was, and roads are left alone.
 {
+  // Distance to the nearest dry ground over 8 neighbours: two raster passes, forward and back.
+  // The shortest way from water to the nearest shore never crosses land, so this is exact.
   const distance = new Float32Array(cols * rows).fill(Infinity);
-  const queue = [];
-  for (let k = 0; k < cols * rows; k++)
-    if (heights[k] >= 0) {
-      distance[k] = 0;
-      queue.push(k);
-    }
-  // Multi-source shortest paths over the water cells (8 neighbours).
-  const steps = [
-    [1, 0, 1],
-    [-1, 0, 1],
-    [0, 1, 1],
-    [0, -1, 1],
-    [1, 1, Math.SQRT2],
-    [1, -1, Math.SQRT2],
-    [-1, 1, Math.SQRT2],
-    [-1, -1, Math.SQRT2],
-  ];
-  for (let pass = 0; pass < 2; pass++)
-    for (let head = 0; head < queue.length; head++) {
-      const k = queue[head];
-      const r = Math.floor(k / cols),
-        c = k % cols;
-      for (const [dc, dr, w] of steps) {
-        const cc = c + dc,
-          rr = r + dr;
-        if (cc < 0 || rr < 0 || cc >= cols || rr >= rows) continue;
-        const n = rr * cols + cc;
-        const d = distance[k] + w * CELL;
-        if (d < distance[n]) {
-          distance[n] = d;
-          queue.push(n);
-        }
+  for (let k = 0; k < cols * rows; k++) if (heights[k] >= 0) distance[k] = 0;
+  const D = CELL,
+    D2 = CELL * Math.SQRT2;
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const k = r * cols + c;
+      let d = distance[k];
+      if (c > 0) d = Math.min(d, distance[k - 1] + D);
+      if (r > 0) {
+        d = Math.min(d, distance[k - cols] + D);
+        if (c > 0) d = Math.min(d, distance[k - cols - 1] + D2);
+        if (c < cols - 1) d = Math.min(d, distance[k - cols + 1] + D2);
       }
+      distance[k] = d;
+    }
+  for (let r = rows - 1; r >= 0; r--)
+    for (let c = cols - 1; c >= 0; c--) {
+      const k = r * cols + c;
+      let d = distance[k];
+      if (c < cols - 1) d = Math.min(d, distance[k + 1] + D);
+      if (r < rows - 1) {
+        d = Math.min(d, distance[k + cols] + D);
+        if (c < cols - 1) d = Math.min(d, distance[k + cols + 1] + D2);
+        if (c > 0) d = Math.min(d, distance[k + cols - 1] + D2);
+      }
+      distance[k] = d;
     }
   let deepest = 0;
   for (let k = 0; k < cols * rows; k++) {
@@ -1088,6 +1204,9 @@ for (const w of ways) {
   console.log(`Bay floor deepened to ${(-deepest).toFixed(1)} m`);
 }
 
+// The sea floor goes no deeper than 26 m: the Golden Gate's 110 m channel is filled to that,
+// so the heights keep their 1.25 cm steps.
+for (let k = 0; k < heights.length; k++) heights[k] = Math.max(heights[k], -26);
 // The game stores heights as 16-bit steps up from the lowest point (1.25 cm here); round now
 // so the decks below match exactly.
 let heightBase = Infinity,
@@ -1363,6 +1482,7 @@ const towns = [
   { name: 'Stinson Beach', lat: 37.90055, lon: -122.64435, street: 'Shoreline Highway' },
   { name: 'Muir Beach', lat: 37.8609, lon: -122.5768, street: 'Pacific Way' },
   { name: 'Sausalito', lat: 37.8566, lon: -122.4782, street: 'Bridgeway' },
+  { name: 'Tiburon', lat: 37.8735, lon: -122.4566, street: 'Tiburon Boulevard' },
 ].map(({ name, lat, lon, street }) => ({ name, ...curbsideOf(project(lat, lon), street) }));
 
 const places = {
@@ -1442,6 +1562,8 @@ const placedTrees = [];
   const [r0, r1] = runway.centerline;
   const clear = (x, z) =>
     heightAt(x, z) >= 0.8 &&
+    !reshaped(x, z) &&
+    !byRemovedDeck(x, z) &&
     x > minX + 2 &&
     z > minZ + 2 &&
     x < minX + (cols - 1) * CELL - 2 &&
