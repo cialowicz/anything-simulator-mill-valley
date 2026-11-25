@@ -10,6 +10,49 @@
     <main>
       <canvas id="game" aria-label="Anything Simulator 3D world"></canvas>
       <button id="pause" type="button" aria-label="Pause" hidden>❚❚</button>
+      <section id="lobby" aria-label="Lobby" hidden>
+        <div class="lobby-head">
+          <h2>Lobby</h2>
+          <p id="lobby-status" role="status"></p>
+        </div>
+        <label class="lobby-row">Your name <input id="lobby-name" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="done" /></label>
+        <label class="lobby-row">Game type
+          <select id="lobby-mode">
+            <option value="coop">Co-op</option>
+            <option value="deathmatch">Deathmatch</option>
+            <option value="ctf">Capture the flag</option>
+          </select>
+        </label>
+        <label class="lobby-row" id="lobby-arena-row">Arena
+          <select id="lobby-arena">
+            <option value="downtown">Downtown Mill Valley</option>
+            <option value="airfield">Richardson Bay Airfield</option>
+            <option value="school">Tam Valley Elementary</option>
+          </select>
+        </label>
+        <ul id="lobby-players" aria-label="Players"></ul>
+        <div class="lobby-buttons" id="lobby-teams">
+          <button type="button" class="secondary team-red" id="lobby-red">Join Red</button>
+          <button type="button" class="secondary team-blue" id="lobby-blue">Join Blue</button>
+          <button type="button" class="secondary" id="lobby-shuffle">Shuffle</button>
+        </div>
+        <p id="lobby-game" hidden></p>
+        <div class="lobby-buttons">
+          <button type="button" id="lobby-enter" hidden>Enter game</button>
+          <button type="button" class="secondary" id="lobby-ready" aria-pressed="false">Ready</button>
+          <button type="button" id="lobby-start">Start</button>
+          <button type="button" class="secondary" id="lobby-end">End game</button>
+        </div>
+        <ol id="lobby-chat" role="log" aria-label="Chat"></ol>
+        <form id="lobby-say" class="lobby-say">
+          <input id="lobby-message" type="text" maxlength="200" aria-label="Message" placeholder="Say something" autocomplete="off" enterkeyhint="send" />
+          <button type="submit" class="secondary">Send</button>
+        </form>
+        <div class="lobby-buttons">
+          <button type="button" class="secondary" id="lobby-back">Back</button>
+          <button type="button" class="secondary" id="lobby-leave">Leave</button>
+        </div>
+      </section>
       <section id="menu" aria-label="Game menu">
         <div class="menu-content">
           <div class="eyebrow">
@@ -23,6 +66,7 @@
             <button id="play" disabled>Play <span aria-hidden="true">▶</span></button>
             <button id="character" type="button" class="secondary">Character</button>
             <button id="new-story" type="button" class="secondary">New story</button>
+            <button id="join" type="button" class="secondary" hidden>Join game</button>
           </div>
           <details>
             <summary>Controls</summary>

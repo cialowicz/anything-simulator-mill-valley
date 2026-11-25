@@ -47,6 +47,7 @@
 - [Sound in space](specs/10-sound.md#sound-in-space) — Town sounds placed ahead, behind, above or below with HRTF panning; Doppler on passing cars and a new drone from the pattern airplanes; street and canyon echoes from impulse responses made in code, blended by the buildings and hillsides around you.
 - [Recorded engines, cries and crashes](specs/10-sound.md) — The Cessna plays a real Cessna 172 cruise loop at its engine's RPM, the C-130 four detuned, offset turboprop loops across its wings, and the A-37 a jet turbine. Crashes layer metal, glass and falling debris over a low thud. Townspeople cry out, dogs bark and yelp, deer snort, coyotes snarl and howl at night, the mountain lion snarls, and zombies, brutes and slimes groan, roar and squelch, all from CC0 and public-domain recordings. Bicycles tick their freewheel and ring a real bell; motorcycles rev quicker and rawer with valve clatter.
 - [Playing on the home network](specs/00-project-scaffold.md#playing-on-the-home-network) — `npm run lan` serves the game over HTTPS to iPads on the Wi-Fi, with a setup page to trust its certificate; [Play and Pause on touch screens](specs/30-touch-controls.md) without mouse capture; and a `?stats` overlay with the frame rate, slowest frame and draw calls.
+- [The lobby](specs/31-multiplayer.md) — With `npm run lan`, Join game opens a lobby of up to 12 players: names, a host who picks Co-op, Deathmatch or Capture the flag and the arena, Red and Blue teams, Ready, Start and End game, a chat, and seats kept for 60 s through a dropped connection.
 
 ## In progress
 
@@ -80,9 +81,11 @@ Vehicles, the coast and the police, in phases with a check-in after each:
 Playing together on the home network, in phases with a check-in after each:
 
 0. ~~HTTPS on the home network (`npm run lan`), Play on touch screens, and a frame-stats overlay, to try the game on the iPads.~~ Done; next is trying it on the iPads.
-1. Touch controls laid out like Minecraft on the iPad: a movement stick bottom left, drag the right side to look, and action buttons bottom right; with layouts for driving and flying.
+1. Touch controls laid out like Minecraft on the iPad: a movement stick bottom left, drag the right side to look, and action buttons bottom right; with layouts for driving and flying. A small hamburger menu for options (settings, map, journal, lobby), and an actions menu for in-game features such as lights, horn, siren, ramp, view and reset.
 2. The town's NPC systems (traffic, people, animals, sea life, parked cars, monsters, air traffic, signals, police) step for a list of players rather than one, with single-player unchanged.
-3. A server on the Mac: Play alone or Join game, one shared town run on the server, other players walking, driving and flying, chat, players on the map, teleporting to a player, and claiming vehicles.
+3. A server on the Mac:
+   - ~~The server and the lobby: Join game, names, the host, game type and arena, teams, ready, start and end, and chat.~~ Done.
+   - One shared town run on the server, other players walking, driving and flying, chat in the game, players on the map, teleporting to a player, and claiming vehicles.
 4. Deathmatch and capture the flag in arenas near the spawn areas, with vehicles allowed.
 5. Co-op missions with one shared party save.
 

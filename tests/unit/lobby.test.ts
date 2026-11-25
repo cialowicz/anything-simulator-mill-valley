@@ -1,0 +1,238 @@
+import { describe, expect, it } from 'vitest';
+import { Lobby, cleanName, lobbyRules } from '../../src/net/lobby';
+
+/** Joins and returns the new seat's id, failing the test on a refusal. */
+function seat(lobby: Lobby, token: string, name: string, now = 0) {
+  const r = lobby.join(token, name, now);
+  if (!r.ok) throw new Error(r.reason);
+  return r.id;
+}
+
+const names = (lobby: Lobby) => lobby.view().players.map((p) => p.name);
+const player = (lobby: Lobby, id: string) => lobby.view().players.find((p) => p.id === id)!;
+
+describe('names', () => {
+  it('trims, collapses spaces, removes control characters and cuts to 16', () => {
+    expect(cleanName('  Sam   the\tGreat  ')).toBe('Sam the Great');
+    expect(cleanName('A\u0000B\u001fC\u007f')).toBe('ABC');
+    expect(cleanName('Maximilian Alexander')).toBe('Maximilian Alexa');
+    expect(cleanName('   ')).toBe('Player');
+    expect(cleanName(42 as unknown as string)).toBe('Player');
+  });
+
+  it('numbers a name already taken, ignoring case', () => {
+    const lobby = new Lobby();
+    seat(lobby, 'a', 'Sam');
+    seat(lobby, 'b', 'sam');
+    seat(lobby, 'c', 'SAM');
+    expect(names(lobby)).toEqual(['Sam', 'sam 2', 'SAM 3']);
+  });
+
+  it('keeps your own name when you rename to it, and numbers a clash', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Sam');
+    const b = seat(lobby, 'b', 'Leo');
+    expect(lobby.rename(a, 'Sam').ok).toBe(true);
+    expect(player(lobby, a).name).toBe('Sam');
+    lobby.rename(b, 'Sam');
+    expect(player(lobby, b).name).toBe('Sam 2');
+  });
+});
+
+describe('seats', () => {
+  it('seats up to 12 and refuses the 13th', () => {
+    const lobby = new Lobby();
+    for (let i = 0; i < lobbyRules.maxPlayers; i++) seat(lobby, 't' + i, 'P' + i);
+    const r = lobby.join('late', 'Late', 0);
+    expect(r).toEqual({ ok: false, reason: 'The game is full (12 players).' });
+    expect(lobby.view().players).toHaveLength(12);
+  });
+
+  it('makes the first player host and hands over to the longest-seated when the host leaves', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Dad');
+    const b = seat(lobby, 'b', 'Sam');
+    seat(lobby, 'c', 'Leo');
+    expect(lobby.view().host).toBe(a);
+    lobby.leave(a, 1);
+    expect(lobby.view().host).toBe(b);
+    expect(lobby.chat.at(-1)?.text).toBe('Sam is now the host.');
+  });
+
+  it('keeps a dropped seat for 60 seconds, then frees it', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Dad');
+    const b = seat(lobby, 'b', 'Sam');
+    lobby.disconnect(b, 10);
+    expect(player(lobby, b).away).toBe(true);
+    expect(lobby.expire(69)).toBe(false);
+    expect(player(lobby, b)).toBeDefined();
+    expect(lobby.expire(70)).toBe(true);
+    expect(lobby.view().players.map((p) => p.id)).toEqual([a]);
+    expect(lobby.chat.at(-1)?.text).toBe('Sam left.');
+  });
+
+  it('gives a returning token its seat back, with name, team and host', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Dad');
+    seat(lobby, 'b', 'Sam');
+    lobby.setMode(a, 'ctf');
+    lobby.disconnect(a, 5);
+    const again = lobby.join('a', 'Someone else', 30);
+    expect(again).toEqual({ ok: true, id: a, returning: true });
+    expect(player(lobby, a)).toMatchObject({ name: 'Dad', team: 'red', away: false });
+    expect(lobby.view().host).toBe(a);
+  });
+
+  it('never shows tokens', () => {
+    const lobby = new Lobby();
+    seat(lobby, 'secret-token', 'Dad');
+    expect(JSON.stringify(lobby.view())).not.toContain('secret-token');
+  });
+});
+
+describe('game type, arena and teams', () => {
+  it('lets only the host pick the type and arena', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Dad');
+    const b = seat(lobby, 'b', 'Sam');
+    expect(lobby.setMode(b, 'deathmatch')).toEqual({ ok: false, reason: 'Only the host can do that.' });
+    expect(lobby.setMode(a, 'deathmatch').ok).toBe(true);
+    expect(lobby.setArena(a, 'airfield').ok).toBe(true);
+    expect(lobby.view()).toMatchObject({ mode: 'deathmatch', arena: 'airfield' });
+    expect(lobby.setMode(a, 'tag' as never).ok).toBe(false);
+    expect(lobby.setArena(a, 'moon' as never).ok).toBe(false);
+  });
+
+  it('starts as co-op downtown and keeps the arena across types', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Dad');
+    expect(lobby.view()).toMatchObject({ mode: 'coop', arena: 'downtown' });
+    lobby.setArena(a, 'school');
+    lobby.setMode(a, 'ctf');
+    lobby.setMode(a, 'coop');
+    expect(lobby.view().arena).toBe('school');
+  });
+
+  it('deals teams to the smaller side in join order when switching to capture the flag, ties to red', () => {
+    const lobby = new Lobby();
+    const ids = ['Dad', 'Sam', 'Leo', 'Max', 'Ben'].map((n, i) => seat(lobby, 't' + i, n));
+    expect(ids.map((id) => player(lobby, id).team)).toEqual([null, null, null, null, null]);
+    lobby.setMode(ids[0], 'ctf');
+    expect(ids.map((id) => player(lobby, id).team)).toEqual(['red', 'blue', 'red', 'blue', 'red']);
+    const late = seat(lobby, 'late', 'Late');
+    expect(player(lobby, late).team).toBe('blue');
+    lobby.setMode(ids[0], 'deathmatch');
+    expect(lobby.view().players.every((p) => p.team === null)).toBe(true);
+  });
+
+  it('lets players switch teams themselves, only in capture the flag', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Dad');
+    const b = seat(lobby, 'b', 'Sam');
+    expect(lobby.setTeam(b, 'red').ok).toBe(false);
+    lobby.setMode(a, 'ctf');
+    expect(lobby.setTeam(b, 'red').ok).toBe(true);
+    expect(player(lobby, b).team).toBe('red');
+    expect(lobby.setTeam(b, 'green' as never).ok).toBe(false);
+  });
+
+  it('shuffles as evenly as possible', () => {
+    const lobby = new Lobby();
+    const ids = ['A', 'B', 'C', 'D', 'E'].map((n, i) => seat(lobby, 't' + i, n));
+    lobby.setMode(ids[0], 'ctf');
+    for (const id of ids.slice(1)) lobby.setTeam(id, 'blue');
+    let i = 0;
+    const rand = () => [0.9, 0.1, 0.5, 0.3, 0.7][i++ % 5];
+    expect(lobby.shuffle(ids[1], rand).ok).toBe(false);
+    expect(lobby.shuffle(ids[0], rand).ok).toBe(true);
+    const teams = lobby.view().players.map((p) => p.team);
+    expect(teams.filter((t) => t === 'red')).toHaveLength(3);
+    expect(teams.filter((t) => t === 'blue')).toHaveLength(2);
+  });
+});
+
+describe('ready, start and end', () => {
+  it('starts only when every connected player is ready, and only for the host', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Dad');
+    const b = seat(lobby, 'b', 'Sam');
+    const c = seat(lobby, 'c', 'Leo');
+    lobby.setReady(a, true);
+    expect(lobby.start(a)).toEqual({ ok: false, reason: 'Waiting for Sam and Leo to be ready.' });
+    lobby.setReady(b, true);
+    lobby.disconnect(c, 1);
+    expect(lobby.start(b)).toEqual({ ok: false, reason: 'Only the host can do that.' });
+    expect(lobby.start(a).ok).toBe(true);
+    expect(lobby.view().playing).toBe(true);
+    expect(lobby.chat.at(-1)?.text).toBe('Dad started Co-op.');
+  });
+
+  it('needs someone connected on each team for capture the flag', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Dad');
+    const b = seat(lobby, 'b', 'Sam');
+    lobby.setMode(a, 'ctf');
+    lobby.setTeam(b, 'red');
+    lobby.setReady(a, true);
+    lobby.setReady(b, true);
+    expect(lobby.start(a)).toEqual({ ok: false, reason: 'Each team needs at least one player.' });
+    lobby.setTeam(b, 'blue');
+    expect(lobby.start(a).ok).toBe(true);
+    expect(lobby.chat.at(-1)?.text).toBe('Dad started Capture the flag at Downtown Mill Valley.');
+  });
+
+  it('unreadies everyone when the type or arena changes, and when the game ends', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Dad');
+    const b = seat(lobby, 'b', 'Sam');
+    const allReady = () => lobby.view().players.every((p) => p.ready);
+    lobby.setReady(a, true);
+    lobby.setReady(b, true);
+    lobby.setMode(a, 'deathmatch');
+    expect(lobby.view().players.some((p) => p.ready)).toBe(false);
+    lobby.setReady(a, true);
+    lobby.setReady(b, true);
+    expect(allReady()).toBe(true);
+    lobby.setArena(a, 'school');
+    expect(lobby.view().players.some((p) => p.ready)).toBe(false);
+    lobby.setReady(a, true);
+    lobby.setReady(b, true);
+    lobby.start(a);
+    expect(lobby.setMode(a, 'coop')).toEqual({ ok: false, reason: 'End the game first.' });
+    expect(lobby.end(b).ok).toBe(false);
+    expect(lobby.end(a).ok).toBe(true);
+    expect(lobby.view().playing).toBe(false);
+    expect(lobby.view().players.some((p) => p.ready)).toBe(false);
+  });
+});
+
+describe('chat', () => {
+  it('cuts long messages, ignores empty ones and keeps the last 50 lines', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Dad');
+    expect(lobby.say(a, '   ', 0).ok).toBe(false);
+    lobby.say(a, 'x'.repeat(300), 0);
+    expect(lobby.chat.at(-1)).toMatchObject({ from: 'Dad', text: 'x'.repeat(200) });
+    for (let i = 0; i < 60; i++) lobby.say(a, 'line ' + i, 10 + i * 2);
+    expect(lobby.chat).toHaveLength(50);
+    expect(lobby.chat.at(-1)?.text).toBe('line 59');
+  });
+
+  it('allows 5 messages in any 5 seconds', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Dad');
+    for (let i = 0; i < 5; i++) expect(lobby.say(a, 'hi', 1 + i * 0.1).ok).toBe(true);
+    expect(lobby.say(a, 'hi', 1.6)).toEqual({ ok: false, reason: 'Slow down.' });
+    expect(lobby.say(a, 'hi', 6.05).ok).toBe(true);
+  });
+
+  it('announces joins and leaves', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Dad');
+    seat(lobby, 'b', 'Sam');
+    lobby.leave(a, 1);
+    expect(lobby.chat.map((l) => l.text)).toEqual(['Dad joined.', 'Sam joined.', 'Dad left.', 'Sam is now the host.']);
+    expect(lobby.chat.every((l) => l.from === null)).toBe(true);
+  });
+});

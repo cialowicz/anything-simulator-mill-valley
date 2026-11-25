@@ -38,6 +38,7 @@ To rebuild the map from OpenStreetMap and the elevation tiles, run `npm run map:
 | `npm run typecheck` | Check TypeScript across source, tests, and configuration. |
 | `npm run build` | Check TypeScript and create the static site in `dist/`. |
 | `npm run preview` | Serve an existing `dist/` build locally. |
+| `npm run lan` | Build, then serve the game over HTTPS to phones and tablets on the home network, with the multiplayer lobby. Open the printed setup page on each device once to trust its certificate. See [Playing together](specs/31-multiplayer.md). |
 | `npx playwright install chromium firefox` | Install Chromium and Firefox for browser tests. Run this once and again after upgrading Playwright. |
 | `npm run test:e2e` | Build and test the static site in Playwright Chromium and Firefox. The test manages its own preview server on port 4175. |
 | `npm run map:fetch` | Download OpenStreetMap and elevation data into `.cache/map/`. |

@@ -61,15 +61,19 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
       : 'Click Play to capture the mouse. If capture is blocked, open the game in its own browser tab.';
   };
   button.disabled = false;
-  button.addEventListener('pointerdown', (e) => (pressedWith = e.pointerType));
-  button.addEventListener('click', async () => {
-    touch = playMode(location.search, pressedWith, matches) === 'touch';
-    pressedWith = undefined;
+  /** Into the game from a press of Play (or the lobby's Enter game) made with `pointerType`. */
+  const play = async (pointerType: string | undefined) => {
+    touch = playMode(location.search, pointerType, matches) === 'touch';
     try {
       await capture();
     } catch {
       captureFailed();
     }
+  };
+  button.addEventListener('pointerdown', (e) => (pressedWith = e.pointerType));
+  button.addEventListener('click', () => {
+    void play(pressedWith);
+    pressedWith = undefined;
   });
   pauseButton.addEventListener('click', release);
   document.addEventListener('pointerlockerror', captureFailed);
@@ -128,6 +132,8 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     get touch() {
       return touch;
     },
+    /** Into the game from a press made with `pointerType`, as Play does; call from a click. */
+    play: (pointerType: string | undefined) => void play(pointerType),
     /** Back into the game after a panel closes. */
     capture: () => void capture().catch(captureFailed),
     /** Out of the game for a panel to open: lets go of the mouse, or on a touch screen pauses. */

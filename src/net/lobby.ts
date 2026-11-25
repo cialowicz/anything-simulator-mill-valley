@@ -1,0 +1,292 @@
+// The lobby: seats, names, the host, game type, arena, teams, ready, start and chat. Pure
+// rules with the time passed in, run by the server (server/lobby-server.ts) and tested alone.
+// No imports and only erasable TypeScript, so Node runs it as is.
+
+export const lobbyRules = {
+  maxPlayers: 12,
+  nameLength: 16,
+  /** Seconds a dropped seat waits for its player to come back. */
+  grace: 60,
+  chatLength: 200,
+  chatKept: 50,
+  /** Messages a player may send in any `chatWindow` seconds. */
+  chatBurst: 5,
+  chatWindow: 5,
+};
+
+export type GameMode = 'coop' | 'deathmatch' | 'ctf';
+export type ArenaId = 'downtown' | 'airfield' | 'school';
+export type Team = 'red' | 'blue';
+
+export const modeNames: Record<GameMode, string> = { coop: 'Co-op', deathmatch: 'Deathmatch', ctf: 'Capture the flag' };
+export const arenaNames: Record<ArenaId, string> = {
+  downtown: 'Downtown Mill Valley',
+  airfield: 'Richardson Bay Airfield',
+  school: 'Tam Valley Elementary',
+};
+export const teams: Team[] = ['red', 'blue'];
+
+export interface PlayerView {
+  id: string;
+  name: string;
+  team: Team | null;
+  ready: boolean;
+  away: boolean;
+}
+
+export interface LobbyView {
+  players: PlayerView[];
+  host: string | null;
+  mode: GameMode;
+  arena: ArenaId;
+  playing: boolean;
+}
+
+export interface ChatLine {
+  /** The sender's name, or null for the lobby's own announcements. */
+  from: string | null;
+  text: string;
+  /** Seconds, on the server's clock. */
+  time: number;
+}
+
+export type Result = { ok: true } | { ok: false; reason: string };
+export type JoinResult = { ok: true; id: string; returning: boolean } | { ok: false; reason: string };
+
+interface Seat extends PlayerView {
+  token: string;
+  /** When the connection dropped, or null while connected. */
+  leftAt: number | null;
+  /** Times of recent chat messages. */
+  said: number[];
+}
+
+const ok: Result = { ok: true };
+const fail = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
+const hostOnly = fail('Only the host can do that.');
+
+/** A display name: one line, no control characters, at most 16 characters. */
+export function cleanName(raw: unknown): string {
+  if (typeof raw !== 'string') return 'Player';
+  const name = raw
+    .replace(/[\u0000-\u001f\u007f]/g, (c) => (c === '\t' || c === '\n' ? ' ' : ''))
+    .replace(/\s+/g, ' ')
+    .trim();
+  return [...name].slice(0, lobbyRules.nameLength).join('').trim() || 'Player';
+}
+
+/** "Sam", "Sam and Leo", "Sam, Leo and Max". */
+function list(names: string[]) {
+  return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
+}
+
+export class Lobby {
+  /** In the order they joined. */
+  private readonly seats: Seat[] = [];
+  private host: string | null = null;
+  private mode: GameMode = 'coop';
+  private arena: ArenaId = 'downtown';
+  private playing = false;
+  private nextId = 1;
+  readonly chat: ChatLine[] = [];
+  /** Lines ever added to the chat, for sending only the new ones. */
+  total = 0;
+  private clock = 0;
+
+  view(): LobbyView {
+    return {
+      players: this.seats.map(({ id, name, team, ready, leftAt }) => ({ id, name, team, ready, away: leftAt !== null })),
+      host: this.host,
+      mode: this.mode,
+      arena: this.arena,
+      playing: this.playing,
+    };
+  }
+
+  /** Takes a seat, or takes back the seat this token held. */
+  join(token: string, name: string, now: number): JoinResult {
+    this.clock = now;
+    const mine = this.seats.find((s) => s.token === token);
+    if (mine) {
+      mine.leftAt = null;
+      return { ok: true, id: mine.id, returning: true };
+    }
+    if (this.seats.length >= lobbyRules.maxPlayers) return fail(`The game is full (${lobbyRules.maxPlayers} players).`);
+    const seat: Seat = { id: 'p' + this.nextId++, token, name: '', team: null, ready: false, away: false, leftAt: null, said: [] };
+    seat.name = this.unique(cleanName(name), seat);
+    if (this.mode === 'ctf') seat.team = this.smallerTeam();
+    this.seats.push(seat);
+    this.host ??= seat.id;
+    this.announce(`${seat.name} joined.`);
+    return { ok: true, id: seat.id, returning: false };
+  }
+
+  /** The connection dropped: keep the seat for a while. */
+  disconnect(id: string, now: number) {
+    const seat = this.seat(id);
+    if (seat && seat.leftAt === null) seat.leftAt = now;
+  }
+
+  /** Frees seats away for too long; true if any were. */
+  expire(now: number): boolean {
+    this.clock = now;
+    const gone = this.seats.filter((s) => s.leftAt !== null && now - s.leftAt >= lobbyRules.grace);
+    for (const seat of gone) this.remove(seat);
+    return gone.length > 0;
+  }
+
+  /** Gives up the seat at once. */
+  leave(id: string, now: number) {
+    this.clock = now;
+    const seat = this.seat(id);
+    if (seat) this.remove(seat);
+  }
+
+  rename(id: string, name: string): Result {
+    const seat = this.seat(id);
+    if (!seat) return fail('Not in the lobby.');
+    seat.name = this.unique(cleanName(name), seat);
+    return ok;
+  }
+
+  setMode(id: string, mode: GameMode): Result {
+    const refused = this.hostCheck(id, true);
+    if (refused) return refused;
+    if (!(mode in modeNames)) return fail('Unknown game type.');
+    if (mode === this.mode) return ok;
+    this.mode = mode;
+    for (const seat of this.seats) seat.team = null;
+    if (mode === 'ctf') for (const seat of this.seats) seat.team = this.smallerTeam();
+    this.unready();
+    return ok;
+  }
+
+  setArena(id: string, arena: ArenaId): Result {
+    const refused = this.hostCheck(id, true);
+    if (refused) return refused;
+    if (!(arena in arenaNames)) return fail('Unknown arena.');
+    if (arena !== this.arena) {
+      this.arena = arena;
+      this.unready();
+    }
+    return ok;
+  }
+
+  setTeam(id: string, team: Team): Result {
+    const seat = this.seat(id);
+    if (!seat) return fail('Not in the lobby.');
+    if (this.mode !== 'ctf') return fail('Teams are for capture the flag.');
+    if (!teams.includes(team)) return fail('Unknown team.');
+    seat.team = team;
+    return ok;
+  }
+
+  /** Deals everyone out to Red and Blue at random, as evenly as possible. */
+  shuffle(id: string, rand: () => number = Math.random): Result {
+    const refused = this.hostCheck(id, false);
+    if (refused) return refused;
+    if (this.mode !== 'ctf') return fail('Teams are for capture the flag.');
+    const order = this.seats.map((seat) => ({ seat, key: rand() })).sort((a, b) => a.key - b.key);
+    order.forEach(({ seat }, i) => (seat.team = teams[i % 2]));
+    return ok;
+  }
+
+  setReady(id: string, ready: boolean): Result {
+    const seat = this.seat(id);
+    if (!seat) return fail('Not in the lobby.');
+    seat.ready = ready === true;
+    return ok;
+  }
+
+  start(id: string): Result {
+    const refused = this.hostCheck(id, true);
+    if (refused) return refused;
+    const here = this.seats.filter((s) => s.leftAt === null);
+    const waiting = here.filter((s) => !s.ready).map((s) => s.name);
+    if (waiting.length) return fail(`Waiting for ${list(waiting)} to be ready.`);
+    if (this.mode === 'ctf' && !teams.every((t) => here.some((s) => s.team === t))) return fail('Each team needs at least one player.');
+    this.playing = true;
+    const starter = this.seat(id)!.name;
+    this.announce(`${starter} started ${modeNames[this.mode]}${this.mode === 'coop' ? '' : ' at ' + arenaNames[this.arena]}.`);
+    return ok;
+  }
+
+  end(id: string): Result {
+    const refused = this.hostCheck(id, false);
+    if (refused) return refused;
+    if (!this.playing) return fail('No game is running.');
+    this.playing = false;
+    this.unready();
+    this.announce(`${this.seat(id)!.name} ended the game.`);
+    return ok;
+  }
+
+  say(id: string, text: string, now: number): Result {
+    const seat = this.seat(id);
+    if (!seat) return fail('Not in the lobby.');
+    if (typeof text !== 'string') return fail('Nothing to say.');
+    const line = [...text.replace(/[\u0000-\u001f\u007f]/g, ' ').trim()].slice(0, lobbyRules.chatLength).join('');
+    if (!line) return fail('Nothing to say.');
+    seat.said = seat.said.filter((t) => now - t < lobbyRules.chatWindow);
+    if (seat.said.length >= lobbyRules.chatBurst) return fail('Slow down.');
+    seat.said.push(now);
+    this.clock = now;
+    this.add({ from: seat.name, text: line, time: now });
+    return ok;
+  }
+
+  // ---------------------------------------------------------------------------------------
+
+  private seat(id: string) {
+    return this.seats.find((s) => s.id === id);
+  }
+
+  /** A refusal unless `id` is the host (and, for `lobbyOnly`, no game is running). */
+  private hostCheck(id: string, lobbyOnly: boolean) {
+    if (!this.seat(id) || this.host !== id) return hostOnly;
+    if (lobbyOnly && this.playing) return fail('End the game first.');
+    return null;
+  }
+
+  private remove(seat: Seat) {
+    this.seats.splice(this.seats.indexOf(seat), 1);
+    this.announce(`${seat.name} left.`);
+    if (this.host === seat.id) {
+      this.host = this.seats[0]?.id ?? null;
+      if (this.seats[0]) this.announce(`${this.seats[0].name} is now the host.`);
+    }
+    if (!this.seats.length) {
+      this.playing = false;
+      this.chat.length = 0;
+    }
+  }
+
+  private unique(name: string, self: Seat) {
+    const taken = new Set(this.seats.filter((s) => s !== self).map((s) => s.name.toLowerCase()));
+    if (!taken.has(name.toLowerCase())) return name;
+    for (let n = 2; ; n++) {
+      const suffix = ' ' + n;
+      const candidate = [...name].slice(0, lobbyRules.nameLength - suffix.length).join('').trim() + suffix;
+      if (!taken.has(candidate.toLowerCase())) return candidate;
+    }
+  }
+
+  private smallerTeam(): Team {
+    const count = (t: Team) => this.seats.filter((s) => s.team === t).length;
+    return count('blue') < count('red') ? 'blue' : 'red';
+  }
+
+  private unready() {
+    for (const seat of this.seats) seat.ready = false;
+  }
+
+  private announce(text: string) {
+    this.add({ from: null, text, time: this.clock });
+  }
+
+  private add(line: ChatLine) {
+    this.chat.push(line);
+    this.total++;
+    if (this.chat.length > lobbyRules.chatKept) this.chat.splice(0, this.chat.length - lobbyRules.chatKept);
+  }
+}
