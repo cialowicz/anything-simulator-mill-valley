@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Armory, weaponStats } from '../../src/gameplay/weapons';
+import { Armory, fistStats, weaponStats } from '../../src/gameplay/weapons';
 import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
 import { Wildlife } from '../../src/gameplay/animals';
 import { buildEdge, Kind } from '../../src/world/map';
@@ -198,5 +198,107 @@ describe('the bat', () => {
     // Knocked back as a rag doll.
     expect(Math.hypot(front.x - at.x, front.z - at.z)).toBeGreaterThan(0.1);
     expect(behind.down).toBe(0);
+  });
+});
+
+describe('fists', () => {
+  it('punch with nothing in hand, alternating hands, at their rate', () => {
+    const a = new Armory(1);
+    const hands: string[] = [];
+    const times: number[] = [];
+    for (let t = 0; t < 1.3; t += dt) {
+      const fire = a.update(dt, true);
+      if (fire) {
+        expect(fire.weapon).toBe('fists');
+        hands.push(fire.hand!);
+        times.push(t);
+      }
+    }
+    expect(times.length).toBe(4);
+    for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBeCloseTo(fistStats.rate, 1);
+    expect(hands).toEqual(['right', 'left', 'right', 'left']);
+    a.select('pistol');
+    expect(a.update(dt, true)?.weapon).toBe('pistol');
+  });
+
+  it('knock over and shove someone in front, and miss someone behind or out of reach', () => {
+    const { game, traffic, edge } = town();
+    const front = bystander(traffic, edge, 1);
+    const behind = bystander(traffic, edge, -1);
+    const far = bystander(traffic, edge, 2.2);
+    expect(game.armory.current).toBeNull();
+    const at = { x: front.x, z: front.z };
+    run(game, dt, trigger);
+    run(game, 0.2);
+    expect(game.swings.at(-1)?.hand).toBe('right');
+    expect(front.down).toBeGreaterThan(0);
+    expect(Math.hypot(front.x - at.x, front.z - at.z)).toBeGreaterThan(0.05);
+    expect(behind.down).toBe(0);
+    expect(far.down).toBe(0);
+  });
+});
+
+describe('binoculars', () => {
+  it('B raises and lowers them, the wheel zooms, and nothing fires while looking', () => {
+    const { game } = town();
+    game.selectWeapon('pistol');
+    game.toggleBinoculars();
+    expect(game.binoculars).toBe(6);
+    // The wheel zooms instead of switching weapons, within 3× and 12×.
+    for (let i = 0; i < 10; i++) game.cycleWeapon(1);
+    expect(game.binoculars).toBe(12);
+    for (let i = 0; i < 10; i++) game.cycleWeapon(-1);
+    expect(game.binoculars).toBe(3);
+    expect(game.armory.current).toBe('pistol');
+    run(game, 0.3, trigger);
+    expect(game.shots).toHaveLength(0);
+    game.toggleBinoculars();
+    expect(game.binoculars).toBe(0);
+    run(game, 0.1, trigger);
+    expect(game.shots.length).toBeGreaterThan(0);
+  });
+
+  it('look more slowly the closer they zoom', () => {
+    const { game } = town();
+    game.look(100, 0);
+    const turn = -game.walker.yaw;
+    game.walker.yaw = 0;
+    game.toggleBinoculars();
+    game.look(100, 0);
+    expect(-game.walker.yaw).toBeCloseTo(turn / 6, 5);
+  });
+
+  it('come down when you run, pick a weapon or get in a vehicle, and B in a vehicle does nothing', () => {
+    const { game } = town();
+    game.toggleBinoculars();
+    run(game, 0.2, new Set(['KeyW']));
+    expect(game.binoculars).toBeGreaterThan(0);
+    run(game, 0.2, new Set(['KeyW', 'ShiftLeft']));
+    expect(game.binoculars).toBe(0);
+    game.toggleBinoculars();
+    game.selectWeapon('rifle');
+    expect(game.binoculars).toBe(0);
+    game.toggleBinoculars();
+    Object.assign(game.walker, game.entryPoint('maluch', -1));
+    game.interact();
+    expect(game.mode).toBe('maluch');
+    expect(game.binoculars).toBe(0);
+    game.toggleBinoculars();
+    expect(game.binoculars).toBe(0);
+  });
+});
+
+describe('switching while running', () => {
+  it('picks weapons while Shift and W are held', () => {
+    const { game } = town();
+    const keys = new Set(['KeyW', 'ShiftLeft']);
+    run(game, 0.3, keys);
+    expect(game.walker.speed).toBeGreaterThan(5);
+    game.selectWeapon('pistol');
+    run(game, 0.1, keys);
+    expect(game.armory.current).toBe('pistol');
+    game.selectWeapon('rifle');
+    run(game, 0.1, keys);
+    expect(game.armory.current).toBe('rifle');
   });
 });

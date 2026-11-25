@@ -20,7 +20,7 @@ import {
 } from 'playcanvas';
 import { MeshData, mix, type Vec3 as V } from '../world/lowpoly';
 import { Kind, apronLift, type Airfield, type Edge, type MillValley, type Point } from '../world/map';
-import { addBuilding, addDetailedBuilding, lampHalo, lightPool } from '../world/building-mesh';
+import { addBuilding, addDetailedBuilding, lampHalo, lightPool, streetlightPool } from '../world/building-mesh';
 import { addJunction, addRoad, addStream } from '../world/road-mesh';
 import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
 import { triangulate } from '../world/triangulate';
@@ -363,7 +363,7 @@ export class WorldRenderer {
     for (const s of c.streams) addStream(creeks, w, w.streams[s]);
     for (const i of c.pools) {
       const ring = w.pools[i];
-      const y = Math.max(...ring.map((p) => w.terrain.heightAt(p.x, p.z))) + 0.14;
+      const y = w.poolLevels[i];
       for (const [a, b, k] of triangulate(ring)) {
         const pts: V[] = [ring[a], ring[b], ring[k]].map((p) => [p.x, y, p.z]);
         const up = (pts[1][2] - pts[0][2]) * (pts[2][0] - pts[0][0]) - (pts[1][0] - pts[0][0]) * (pts[2][2] - pts[0][2]);
@@ -373,8 +373,9 @@ export class WorldRenderer {
     const solid = new MeshData();
     // Simple buildings for the distance, in their own entity so detailed ones can replace them.
     const simple = new MeshData();
-    const lit = new LitWindows();
-    for (const i of c.buildings) addBuilding(simple, w.buildings[i], i, lit);
+    const lit = new LitWindows(),
+      spill = new LitWindows();
+    for (const i of c.buildings) addBuilding(simple, w.buildings[i], i, lit, spill);
     for (const p of c.props) solid.append(placed(propModel(p.kind), p.x, w.ground(p.x, p.z, 1e4).y, p.z, p.yaw));
     // Pitches and playgrounds on the ground, and the parks' equipment, benches and tables.
     const size = CHUNK_CELLS * w.terrain.cell;
@@ -393,6 +394,7 @@ export class WorldRenderer {
     const far = new Entity('Far buildings');
     if (simple.vertexCount) far.addChild(meshEntity(this.app.graphicsDevice, 'Buildings', simple));
     this.lights.add(far, 'Lit windows', lit, 'window', windowMaterial(), lowPolyMaterial());
+    this.lights.add(far, 'Window glow', spill, 'window', poolMaterial(), null);
     far.enabled = !c.homes;
     entity.addChild(far);
     c.far = far;
@@ -431,7 +433,7 @@ export class WorldRenderer {
       const s = Math.sin(p.yaw),
         c = Math.cos(p.yaw);
       lampHalo(light, p.x - 1.25 * s, p.y + 5.6, p.z - 1.25 * c, 1.3, 0x9a8a6c);
-      lightPool(light, p.x - 1.9 * s, 0, p.z - 1.9 * c, 6, 0x6e5e44, ground);
+      lightPool(light, p.x - 1.9 * s, 0, p.z - 1.9 * c, streetlightPool, 0x6e5e44, ground);
     }
     entity.addChild(meshEntity(this.app.graphicsDevice, 'Poles', solid));
     const nightOnly = (name: string, mesh: MeshData, material: StandardMaterial) => {
@@ -532,17 +534,19 @@ export class WorldRenderer {
     const mesh = new MeshData();
     const lit = new LitWindows(),
       lamps = new LitWindows(),
-      pools = new LitWindows();
+      pools = new LitWindows(),
+      spill = new LitWindows();
     for (const i of c.buildings) {
       const b = w.buildings[i];
       const front = w.streetNear((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 60);
-      addDetailedBuilding(mesh, b, i, { lit, lamps, pools, front });
+      addDetailedBuilding(mesh, b, i, { lit, lamps, pools, spill, front });
     }
     const entity = new Entity(`Homes ${c.ci},${c.cj}`);
     if (mesh.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Detailed buildings', mesh));
     this.lights.add(entity, 'Lit windows', lit, 'window', windowMaterial(), lowPolyMaterial());
     this.lights.add(entity, 'Porch lamps', lamps, 'porch', glowMaterial(), lowPolyMaterial());
     this.lights.add(entity, 'Porch light', pools, 'porch', poolMaterial(), null);
+    this.lights.add(entity, 'Window glow', spill, 'window', poolMaterial(), null);
     this.root.addChild(entity);
     c.homes = entity;
     if (c.far) c.far.enabled = false;

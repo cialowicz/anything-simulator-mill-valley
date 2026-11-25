@@ -44,3 +44,6 @@ export function frontOf(mesh: MeshData) {
   for (let i = 2; i < mesh.positions.length; i += 3) front = Math.min(front, mesh.positions[i]);
   return front;
 }
+
+/** The halos round a vehicle's lamps at night: a white one at each headlight, a red one at each taillight. */
+export const headTailHalos = { head: { radius: 0.55, color: 0x8a8470 }, tail: { radius: 0.45, color: 0x8a1408 } };

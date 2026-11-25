@@ -34,7 +34,8 @@ import { type NpcCar } from '../gameplay/traffic';
 import { townSystems } from '../gameplay/town-setup';
 import { SharedTown } from '../net/shared-town';
 import type { LobbyClient } from '../net/client';
-import { loadMap } from '../world/map';
+import { loadMap, type Place } from '../world/map';
+import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
 import { Forest } from '../world/trees';
 import { ObstacleGrid, allAirfieldProps } from '../world/solids';
 import { propColliders } from '../world/models';
@@ -75,6 +76,7 @@ import { WaterRenderer } from './water';
 import { SeaLifeRenderer } from './sealife';
 import { Effects } from './effects';
 import { V3 } from '../physics/math';
+import { punchTime, type Punch } from '../gameplay/animation';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
 import { Gearbox, sirenRange, aircraftRange, engineForStyle, engineOf, engines, silentState, type SoundState } from '../audio/mix';
 import { Motion, doppler, echoFor, survey, type AcousticWorld } from '../audio/spatial';
@@ -490,7 +492,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       album: activities.map.photos.filter((p) => activities.progress.photos.includes(p.id)).map((p) => ({ name: `${p.subject.name} from ${p.name}`, image: photos[p.id] ?? null })),
     };
   };
-  extraKeys.KeyB = () => game.toggleRamp();
+  // B: a pilot's ramp, or on foot the binoculars.
+  extraKeys.KeyB = () => (game.current ? game.toggleRamp() : game.toggleBinoculars());
   extraKeys.KeyL = () => game.toggleSiren();
   extraKeys.KeyJ = () => {
     if (!game.paused) pauseFor(() => journal.show());
@@ -623,6 +626,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   let lastShot = -Infinity,
     lastSwing = -Infinity,
     wasReloading = false;
+  let lastPunch: { hand: 'left' | 'right'; at: number } | null = null;
   const fireworks = () => {
     const fired = new Set<string>();
     for (const shot of game.shots) {
@@ -650,7 +654,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     for (const swing of game.swings) {
       audio.swing(swing.hit);
       if (swing.hit) effects.thwack(swing.at);
-      lastSwing = elapsed;
+      if (swing.hand) lastPunch = { hand: swing.hand, at: elapsed };
+      else lastSwing = elapsed;
     }
     game.swings.length = 0;
     const reloading = game.armory.reloading > 0;
@@ -662,6 +667,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (!weapon) return undefined;
     const swing = elapsed - lastSwing;
     return { weapon, pitch: game.lookPitch, swing: swing < 0.45 ? swing / 0.45 : -1, recoil: Math.max(0, 1 - (elapsed - lastShot) / 0.15) };
+  };
+  /** A punch being thrown, for the hero's arms. */
+  const punch = (): Punch | undefined => {
+    if (!lastPunch || game.armory.current) return undefined;
+    const t = (elapsed - lastPunch.at) / punchTime;
+    return t < 1 ? { hand: lastPunch.hand, t } : undefined;
   };
   // Keyed by the vehicle itself: your car keeps its id when it changes model.
   let gearbox: { entry: object; box: Gearbox } | null = null,
@@ -822,6 +833,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
   });
   yourCar.addEventListener('keydown', (e) => e.stopPropagation());
+  /** On foot to a fast-travel place, with the town filled in around it. */
+  const goTo = (place: Place) => {
+    game.travel(place);
+    scenery.prime(new Vec3(place.x, 0, place.z));
+    if (game.npcs) traffic.spawnAll(game.active, 25, 700);
+    wildlife.spawnAll(game.active);
+    monsters.spawnAll(game.active);
+  };
   // Fast travel from the pause menu.
   const places = document.getElementById('places')!;
   for (const { name, place } of layout.places) {
@@ -829,15 +848,30 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     button.type = 'button';
     button.textContent = name;
     button.addEventListener('click', () => {
-      game.travel(place);
-      scenery.prime(new Vec3(place.x, 0, place.z));
-      if (game.npcs) traffic.spawnAll(game.active, 25, 700);
-      wildlife.spawnAll(game.active);
-      monsters.spawnAll(game.active);
+      goTo(place);
       document.getElementById('play')!.click();
     });
     places.appendChild(button);
   }
+  // Where you start, picked in the start menu (and remembered): you go there at once, so the
+  // town loads around it while the menu is up.
+  const startLabel = document.getElementById('start-label')!;
+  const startAt = document.getElementById('start-at') as HTMLSelectElement;
+  layout.places.forEach(({ name }, i) => {
+    const option = document.createElement('option');
+    option.value = String(i);
+    option.textContent = name;
+    startAt.appendChild(option);
+  });
+  const startIndex = loadStartPlace(storage, layout.places.map((p) => p.name));
+  startAt.value = String(startIndex);
+  if (startIndex > 0) goTo(layout.places[startIndex].place);
+  startAt.addEventListener('input', () => {
+    const { name, place } = layout.places[Number(startAt.value)];
+    saveStartPlace(storage, name);
+    goTo(place);
+  });
+  startAt.addEventListener('keydown', (e) => e.stopPropagation());
 
   // Settings apply immediately from the menu.
   const applySetting = (s: Settings, changed: keyof Settings) => {
@@ -877,6 +911,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     skyTime = 0;
   function frame(dt: number) {
     places.hidden = !played;
+    startLabel.hidden = played;
     touchControls.update();
     syncSharedTown();
     if (!game.paused) {
@@ -957,7 +992,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const pillion = game.passenger && !game.firstPerson ? remotes.pillionOf(game.passenger.driver) : null;
     if (bike && saddle && bike.spec.kind === 'car') walker.ride(dt, saddle, bike.spec.style, bike.physics.speed, bike.spec.wheelRadius);
     else if (pillion) walker.ride(dt, pillion.seat, pillion.style, pillion.speed, pillion.wheelRadius);
-    else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && (!game.firstPerson || tumbling || !played)), hold());
+    else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && ((!game.firstPerson && !game.binoculars) || tumbling || !played)), hold(), punch());
     if (creator.open) rig.showcase(dt, game);
     else rig.update(dt, game, !played);
     const eye = camera.getPosition();
@@ -966,7 +1001,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const reach = played ? Math.min(1, altitude / 600) : 0;
     const fog = fogDistance(played ? sky.fog : 0, altitude, {
       start: 700 + reach * 2200,
-      end: Math.min(9000, (quality.detail > 1000 ? 2400 : 900) + reach * 5500),
+      end: Math.min(9000, quality.haze + reach * 5500),
     });
     // Storms close the fog in; under water it closes in to about 25 m, blue-green.
     const under = eye.y < game.surfaceAt(eye.x, eye.z) - 0.02;

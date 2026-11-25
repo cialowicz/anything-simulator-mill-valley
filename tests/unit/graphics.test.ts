@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Puffs, SkidMarks, Wetness, dustRate, hazeColor, postFor, skidRules, sprayRate } from '../../src/gameplay/graphics';
+import { Puffs, SkidMarks, Wetness, dustRate, hazeColor, headlightBeam, postFor, skidRules, sprayRate } from '../../src/gameplay/graphics';
 import { skyAt } from '../../src/gameplay/sky';
 
 describe('graphics levels', () => {
@@ -22,7 +22,12 @@ describe('graphics levels', () => {
   it('casts headlight shadows on Medium and High only', () => {
     expect(postFor('low', 1).headlightShadows).toBe(0);
     expect(postFor('medium', 1).headlightShadows).toBe(512);
-    expect(postFor('high', 1).headlightShadows).toBe(1024);
+    expect(postFor('high', 1).headlightShadows).toBe(2048);
+  });
+
+  it('throws your headlight beam far, fading with the square of the distance', () => {
+    expect(headlightBeam.range).toBeGreaterThanOrEqual(80);
+    expect(headlightBeam.falloff).toBe('inverse-square');
   });
 });
 

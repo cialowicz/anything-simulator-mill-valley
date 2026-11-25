@@ -53,10 +53,13 @@ describe('the movement stick', () => {
 });
 
 describe('the buttons', () => {
-  it('on foot: Jump, Use, Weapon and Actions, with no weapon in hand', () => {
+  it('on foot: Jump, Use, Punch, Weapon and Actions, with no weapon in hand', () => {
     const b = touchButtons(onFoot);
-    expect(ids(b).sort()).toEqual(['actions', 'jump', 'use', 'weapon']);
+    expect(ids(b).sort()).toEqual(['actions', 'fire', 'jump', 'use', 'weapon']);
     expect(label(b, 'jump')).toBe('Jump');
+    expect(label(b, 'fire')).toBe('Punch');
+    // No punching while swimming.
+    expect(ids(touchButtons({ ...onFoot, swimming: true }))).not.toContain('fire');
   });
 
   it('with a gun: Fire, Aim and Reload; with the bat, Swing only', () => {
@@ -120,7 +123,8 @@ describe('the buttons', () => {
 describe('the menus', () => {
   it('actions on foot: view, reset, photo, end activity and the weapons', () => {
     const a = ids(touchActions(onFoot));
-    expect(a).toEqual(expect.arrayContaining(['view', 'reset', 'photo', 'quit', 'holster', 'bat', 'pistol', 'shotgun', 'rifle']));
+    expect(a).toEqual(expect.arrayContaining(['view', 'reset', 'photo', 'binoculars', 'quit', 'holster', 'bat', 'pistol', 'shotgun', 'rifle']));
+    expect(touchActions(onFoot).find((x) => x.id === 'binoculars')!.key).toBe('KeyB');
     expect(a).not.toContain('siren');
     expect(a).not.toContain('horn');
     expect(touchActions(onFoot).find((x) => x.id === 'reset')!.key).toBe('Backspace');
@@ -131,6 +135,7 @@ describe('the menus', () => {
     expect(ids(touchActions({ ...onFoot, mode: 'plane', ramp: true }))).toContain('ramp');
     expect(ids(touchActions({ ...onFoot, mode: 'car', mounted: true }))).toContain('horn');
     expect(ids(touchActions({ ...onFoot, mode: 'car' }))).not.toContain('bat');
+    expect(ids(touchActions({ ...onFoot, mode: 'car' }))).not.toContain('binoculars');
   });
 
   it('the options menu offers Chat only in the lobby', () => {

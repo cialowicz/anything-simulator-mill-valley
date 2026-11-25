@@ -673,6 +673,47 @@ describe('headlight pools', () => {
   const bikes = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !!s.bike);
   const lit = [...cars, ...bikes.filter((s) => s.bike === 'motorcycle')];
 
+  it('ring every lamp with a halo at night: white in front, red behind, black at the rim', () => {
+    for (const spec of lit) {
+      const model = carModel(spec);
+      const halos = model.halos!;
+      expect(halos?.vertexCount, spec.style).toBeGreaterThan(0);
+      const p = halos.positions,
+        c = halos.colors;
+      // Each lamp's position: the lamps mesh's white (front) and red (back) boxes.
+      const centers = (red: boolean) => {
+        const out: { x: number; y: number; z: number }[] = [];
+        const l = model.lamps!;
+        for (let v = 0; v < l.vertexCount; v++) {
+          const isRed = l.colors[v * 4] > 200 && l.colors[v * 4 + 1] < 100;
+          if (isRed !== red) continue;
+          out.push({ x: l.positions[v * 3], y: l.positions[v * 3 + 1], z: l.positions[v * 3 + 2] });
+        }
+        return out;
+      };
+      // The brightest halo vertices sit on lamps, white ones in front and red ones behind.
+      let front = 0,
+        back = 0;
+      for (let v = 0; v < halos.vertexCount; v++) {
+        const r = c[v * 4],
+          g = c[v * 4 + 1],
+          b = c[v * 4 + 2];
+        if (r + g + b === 0) continue;
+        const at = { x: p[v * 3], y: p[v * 3 + 1], z: p[v * 3 + 2] };
+        const red = r > g * 2;
+        const lamps = centers(red);
+        const near = Math.min(...lamps.map((q) => Math.hypot(q.x - at.x, q.y - at.y, q.z - at.z)));
+        expect(near, spec.style).toBeLessThan(1);
+        if (red) back++;
+        else front++;
+      }
+      expect(front, spec.style).toBeGreaterThan(0);
+      expect(back, spec.style).toBeGreaterThan(0);
+    }
+    const bicycle = bikes.find((s) => s.bike === 'bicycle')!;
+    expect(carModel(bicycle).halos?.vertexCount ?? 0).toBe(0);
+  });
+
   it('lie on the road ahead of every car and motorcycle, and fade out at their edges', () => {
     for (const spec of lit) {
       const model = carModel(spec);

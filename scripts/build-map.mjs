@@ -15,6 +15,7 @@ import { gradeChain, gradeRoads, gradedKinds } from './road-grading.mjs';
 import { shapeCoast } from './coastline.mjs';
 import { cutThrough } from './cuts.mjs';
 import { shapeShore } from './shoreline.mjs';
+import { cutOutPonds, insideRing as inPond, liftOverWater, pondLevel } from './ponds.mjs';
 
 // A 5 m grid from zoom 15 elevation tiles (about 3.8 m per pixel here).
 const CELL = 5;
@@ -1300,12 +1301,47 @@ heightBase = Math.floor(heightBase);
 const heightStep = Math.ceil(((heightTop - heightBase) / 65000) * 8000) / 8000;
 for (let k = 0; k < heights.length; k++) heights[k] = heightBase + Math.round((heights[k] - heightBase) / heightStep) * heightStep;
 
+// Ponds' water levels, now the terrain is final (see ponds.mjs). A pond the sea already covers
+// isn't drawn again, and a creek mapped down a pond's middle isn't drawn on top of its water.
+const poolLevels = [];
+{
+  const kept = [];
+  for (const ring of pools) {
+    const level = pondLevel(ring, heightAt, CELL);
+    if (level === null) continue;
+    kept.push(ring);
+    poolLevels.push(level);
+  }
+  const dropped = pools.length - kept.length;
+  pools.splice(0, pools.length, ...kept);
+  const before = streams.length;
+  const cut = streams.flatMap((s) => cutOutPonds(s, pools).map((run) => (run === s ? s : simplify(run, 1))));
+  streams.splice(0, streams.length, ...cut);
+  console.log(`Ponds: ${dropped} left to the sea; creeks ${before} -> ${streams.length} pieces once cut out of ponds`);
+}
+const pondBoxes = pools.map((ring, i) => ({
+  ring,
+  level: poolLevels[i],
+  minX: Math.min(...ring.map((p) => p.x)),
+  maxX: Math.max(...ring.map((p) => p.x)),
+  minZ: Math.min(...ring.map((p) => p.z)),
+  maxZ: Math.max(...ring.map((p) => p.z)),
+}));
+// The water surface at (x, z): a pond's, the sea's, or -Infinity on dry ground.
+const waterAt = (x, z) => {
+  let level = heightAt(x, z) < 0 ? 0 : -Infinity;
+  for (const b of pondBoxes)
+    if (b.level > level && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && inPond(b.ring, x, z)) level = b.level;
+  return level;
+};
+
 // Bridge decks. Connected deck edges form one bridge. Where a bridge meets an ordinary
 // road (an abutment) its deck sits exactly on that road's drawn surface; in between, the
 // height blends between the abutments by distance along the bridge, and it lifts clear of
 // the ground or water below, more so away from the ends.
 const roadLift = [0.16, 0.15, 0.145, 0.14, 0.135, 0.12, 0.11, 0.1, 0.105, 0.15, 0.2];
 const decks = [];
+const liftedDecks = [];
 {
   const bridges = edges.filter((e) => e.bridge);
   const byNode = new Map();
@@ -1401,10 +1437,40 @@ const decks = [];
         const below = h + (Math.max(h, 0) - h) * k;
         return Math.max(y, below + full * k);
       });
+      // Over a pond or the sea, the deck clears the water: a short bridge low over a canal
+      // humps up over it on steep ramps (see liftOverWater). Sampled every 2 m, and the deck
+      // keeps those points only where it had to rise.
+      const trail = e.kind === 7 || e.kind === 8;
+      const samples = [];
+      let s0 = 0;
+      for (let i = 0; i < p.length; i++) {
+        if (i) {
+          const a = p[i - 1],
+            b = p[i];
+          const len = Math.hypot(b.x - a.x, b.z - a.z);
+          const n = Math.max(1, Math.ceil(len / 2));
+          for (let j = 1; j <= n; j++) {
+            const f = j / n;
+            const q = j === n ? b : { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f };
+            samples.push({ q, s: s0 + len * f, base: e.deck[i - 1] + (e.deck[i] - e.deck[i - 1]) * f, original: j === n });
+          }
+          s0 += len;
+        } else samples.push({ q: p[0], s: 0, base: e.deck[0], original: true });
+      }
+      for (const sample of samples) sample.water = waterAt(sample.q.x, sample.q.z);
+      const lifted = liftOverWater(samples, { full: trail ? 0.4 : 2.2, grade: trail ? 0.2 : 0.12 });
+      if (lifted.some((y, i) => y > samples[i].base + 0.01)) {
+        const keep = samples.map((sample, i) => sample.original || lifted[i] > sample.base + 0.01 || lifted[i - 1] > samples[i - 1]?.base + 0.01 || lifted[i + 1] > samples[i + 1]?.base + 0.01);
+        e.points = samples.filter((_, i) => keep[i]).map((sample) => sample.q);
+        e.deck = lifted.filter((_, i) => keep[i]);
+        liftedDecks.push(e);
+      }
       decks.push(e);
     }
   }
 }
+
+if (liftedDecks.length) console.log(`Bridge decks lifted clear of the water: ${liftedDecks.length} (${[...new Set(liftedDecks.map((e) => e.name || 'unnamed'))].join(', ')})`);
 
 // ---------------------------------------------------------------------------------------
 // Old Railroad Grade time trial: chain the fire road from its lowest end uphill.
@@ -1745,7 +1811,7 @@ const json = {
   version: 1,
   attribution: '© OpenStreetMap contributors (ODbL). Elevation: Terrain Tiles on AWS (USGS 3DEP and others).',
   origin: area.origin,
-  units: 'Coordinates are decimeters; bridge deck heights (d) are centimeters. Heights in the binary are Uint16 steps of terrain.heightStep meters up from terrain.heightBase; trees are 8 bytes each: x, z (low 16 bits of eighths of a meter from minX, minZ), height (1/3 m), crown radius (dm), kind, then the high 4 bits of x (low nibble) and z (high nibble).',
+  units: 'Coordinates are decimeters; bridge deck heights (d) and pool water levels (poolLevels) are centimeters. Heights in the binary are Uint16 steps of terrain.heightStep meters up from terrain.heightBase; trees are 8 bytes each: x, z (low 16 bits of eighths of a meter from minX, minZ), height (1/3 m), crown radius (dm), kind, then the high 4 bits of x (low nibble) and z (high nibble).',
   terrain: { minX, minZ, cols, rows, cell: CELL, heightBase, heightStep },
   kinds,
   buildingTypes,
@@ -1775,6 +1841,7 @@ const json = {
     ...(b.roof ? { s: ['flat', 'gable', 'hip'].indexOf(b.roof) + 1, d: Math.round((b.ridge * 180) / Math.PI) % 180 } : {}),
   })),
   pools: pools.map(flat),
+  poolLevels: poolLevels.map((v) => Math.round(v * 100)),
   streams: streams.map(flat),
   race: flat(race),
   places,

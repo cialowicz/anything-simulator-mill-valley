@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { Kind, apronLift, parseMap, pointInRing, roadLift, type MapJson } from '../../src/world/map';
 import { Forest, placeTrunk } from '../../src/world/trees';
+import { deckHeight } from '../../src/world/road-mesh';
 import { Car } from '../../src/physics/car';
 import { specs } from '../../src/gameplay/vehicles';
 import { TrafficControl } from '../../src/gameplay/traffic-control';
@@ -603,6 +604,179 @@ describe('the real Mill Valley map', () => {
         expect(e.deck![i] - Math.max(world.terrain.heightAt(p.x, p.z), 0)).toBeGreaterThan(e.kind >= Kind.Path ? 0.35 : 1.1);
       });
     }
+  });
+
+  // A bridge's deck height a distance along it.
+  const deckAt = (e: (typeof world.edges)[number], s: number) => {
+    let i = 1;
+    while (i < e.lengths.length - 1 && e.lengths[i] < s) i++;
+    const t = Math.max(0, Math.min(1, (s - e.lengths[i - 1]) / (e.lengths[i] - e.lengths[i - 1] || 1)));
+    return { x: e.points[i - 1].x + (e.points[i].x - e.points[i - 1].x) * t, z: e.points[i - 1].z + (e.points[i].z - e.points[i - 1].z) * t, y: e.deck![i - 1] + (e.deck![i] - e.deck![i - 1]) * t };
+  };
+  // How far (x, z) is from a ring's edge.
+  const edgeDistance = (ring: { x: number; z: number }[], x: number, z: number) => {
+    let best = Infinity;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i],
+        b = ring[(i + 1) % ring.length];
+      const dx = b.x - a.x,
+        dz = b.z - a.z;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      best = Math.min(best, Math.hypot(x - a.x - dx * t, z - a.z - dz * t));
+    }
+    return best;
+  };
+  const pondsAt = (x: number, z: number) => world.pools.flatMap((ring, i) => (pointInRing(ring, x, z) ? [{ ring, level: world.poolLevels[i] }] : []));
+
+  it('puts the ground exactly on a humped deck, with no step on or off it', () => {
+    const e = world.edges.find((e) => e.name === 'Flamingo Road' && e.deck)!;
+    expect(e.points.length).toBeGreaterThan(4);
+    // At every deck point, and between them, the ground is the deck there, not a neighbor's height.
+    for (let i = 1; i < e.points.length; i++) {
+      const a = e.points[i - 1],
+        b = e.points[i];
+      for (const t of [0, 0.5]) {
+        const x = a.x + (b.x - a.x) * t,
+          z = a.z + (b.z - a.z) * t;
+        const deck = e.deck![i - 1] + (e.deck![i] - e.deck![i - 1]) * t;
+        expect(world.ground(x, z, 1e4).y, `${i} ${t}`).toBeCloseTo(deck, 2);
+      }
+    }
+  });
+
+  it('keeps traffic on a humped deck and on the road just off it, never sunk into the ramp', () => {
+    const deck = world.edges.find((e) => e.name === 'Flamingo Road' && e.deck)!;
+    const t = new Traffic(world, world, { cars: 0, people: 0, seed: 3 });
+    // Every piece of Flamingo Road, including those leading onto the bridge, driven both ways.
+    const roads = world.edges.filter((e) => e.name === 'Flamingo Road' && (e === deck || [e.a, e.b].some((n) => n === deck.a || n === deck.b)));
+    expect(roads.length).toBeGreaterThan(1);
+    for (const e of roads)
+      for (const forward of [true, false]) {
+        const car = t.addCar(e, forward, 0);
+        for (let s = 0; s <= e.length; s += 0.5) {
+          car.s = s;
+          t.place(car);
+          // The car's middle sits on the road surface there, within a few centimeters.
+          const ground = world.ground(car.x, car.z, car.y + 1).y;
+          expect(Math.abs(car.y - ground), `${e.name} ${e === deck ? 'deck' : 'approach'} ${forward} ${s}`).toBeLessThan(0.15);
+        }
+        t.cars.splice(t.cars.indexOf(car), 1);
+      }
+  });
+
+  it('drives a car up the ramp, over the canal bridge and down the other side, wheels on the deck', () => {
+    const e = world.edges.find((e) => e.name === 'Flamingo Road' && e.deck)!;
+    for (const [from, to] of [
+      [e.points[0], e.points[e.points.length - 1]],
+      [e.points[e.points.length - 1], e.points[0]],
+    ]) {
+      const dx = to.x - from.x,
+        dz = to.z - from.z,
+        l = Math.hypot(dx, dz);
+      for (const model of ['sport', 'maluch'] as const) {
+        const car = new Car(specs[model]);
+        // 15 m back from the bridge, heading over it.
+        car.place(world, from.x - (dx / l) * 15, from.z - (dz / l) * 15, Math.atan2(-dx, -dz));
+        car.body.wake();
+        let lowest = Infinity;
+        for (let t = 0; t < 12; t += 1 / 120) {
+          car.controls = { throttle: car.speed < 6 ? 0.6 : 0, brake: 0, steer: 0, handbrake: false };
+          car.step(1 / 120, world);
+          const p = car.body.position;
+          const along = ((p.x - from.x) * dx + (p.z - from.z) * dz) / l;
+          if (along < 2 || along > l - 2) continue;
+          // Over the bridge, every wheel stays on top of the deck.
+          for (const w of car.wheels) {
+            const at = ((w.center.x - from.x) * dx + (w.center.z - from.z) * dz) / l;
+            if (at < 0 || at > l) continue;
+            // The deck runs from `e.points[0]`: measure from whichever end that is.
+            const d = from === e.points[0] ? at : l - at;
+            lowest = Math.min(lowest, w.center.y - w.radius - deckHeight(e, d));
+          }
+        }
+        expect(lowest, model).toBeGreaterThan(-0.15);
+        const p = car.body.position;
+        expect(((p.x - from.x) * dx + (p.z - from.z) * dz) / l, `${model} crossed`).toBeGreaterThan(l + 5);
+      }
+    }
+  });
+
+  it('lifts Flamingo Road over its canal, with the canal drawn once at its own water level', () => {
+    const t = world.terrain;
+    const [a, b] = [project(37.8788076, -122.5264483), project(37.8785714, -122.5265482)];
+    const bridge = world.edges.find((e) => e.name === 'Flamingo Road' && e.deck && Math.hypot((a.x + b.x) / 2 - e.points[0].x, (a.z + b.z) / 2 - e.points[0].z) < 30)!;
+    expect(bridge).toBeDefined();
+    const mid = deckAt(bridge, bridge.length / 2);
+    // One sheet of water under the bridge, at the canal's own level: over its bed, not over the road.
+    const ponds = pondsAt(mid.x, mid.z);
+    expect(ponds.length).toBe(1);
+    const { ring, level } = ponds[0];
+    let bed = Infinity;
+    for (let s = 0; s <= bridge.length; s++) {
+      const p = deckAt(bridge, s);
+      bed = Math.min(bed, t.heightAt(p.x, p.z));
+    }
+    expect(level).toBeGreaterThan(bed);
+    expect(level).toBeLessThan(bed + 0.8);
+    // The deck humps up over the canal and clears its water by over a meter in the middle.
+    const ends = Math.max(bridge.deck![0], bridge.deck![bridge.deck!.length - 1]);
+    expect(mid.y - ends).toBeGreaterThan(0.2);
+    expect(mid.y - level).toBeGreaterThan(1);
+    // No creek ribbon runs inside the canal's water as well.
+    for (const s of world.streams)
+      for (let i = 1; i < s.length; i++) {
+        const n = Math.ceil(Math.hypot(s[i].x - s[i - 1].x, s[i].z - s[i - 1].z));
+        for (let k = 0; k <= n; k++) {
+          const x = s[i - 1].x + ((s[i].x - s[i - 1].x) * k) / n,
+            z = s[i - 1].z + ((s[i].z - s[i - 1].z) * k) / n;
+          if (pointInRing(ring, x, z)) expect(edgeDistance(ring, x, z)).toBeLessThan(2);
+        }
+      }
+  });
+
+  it('draws ponds at their own water level, lifts bridges clear of them and runs no creek through them', () => {
+    const t = world.terrain;
+    expect(world.poolLevels.length).toBe(world.pools.length);
+    // No pond's water floats above most of the ground inside it (a 5 m grid's worth of cells).
+    world.pools.forEach((ring, i) => {
+      const xs = ring.map((p) => p.x),
+        zs = ring.map((p) => p.z);
+      const inside: number[] = [];
+      for (let x = Math.ceil(Math.min(...xs) / t.cell) * t.cell; x <= Math.max(...xs); x += t.cell)
+        for (let z = Math.ceil(Math.min(...zs) / t.cell) * t.cell; z <= Math.max(...zs); z += t.cell) if (pointInRing(ring, x, z)) inside.push(t.heightAt(x, z));
+      if (inside.length < 8) return;
+      inside.sort((p, q) => p - q);
+      expect(world.poolLevels[i], `pond at ${xs[0].toFixed(0)}, ${zs[0].toFixed(0)}`).toBeLessThan(inside[inside.length >> 1] + 0.3);
+      // Sea water is drawn by the sea, not a second sheet over it.
+      expect(world.poolLevels[i]).toBeGreaterThan(world.waterLevel);
+    });
+    // Every bridge over a pond stands clear of its water, away from its very ends.
+    let over = 0;
+    for (const e of world.edges) {
+      if (!e.deck) continue;
+      for (let s = 5; s <= e.length - 5; s++) {
+        const p = deckAt(e, s);
+        for (const { level } of pondsAt(p.x, p.z)) {
+          over++;
+          expect(p.y - level, e.name ?? `edge ${e.index}`).toBeGreaterThan(0.3);
+        }
+      }
+    }
+    expect(over).toBeGreaterThan(10);
+    // A creek mapped down the middle of a pond isn't drawn again on top of it.
+    const big = world.pools
+      .filter((ring) => ring.length > 8)
+      .map((ring) => ({ ring, minX: Math.min(...ring.map((p) => p.x)), maxX: Math.max(...ring.map((p) => p.x)), minZ: Math.min(...ring.map((p) => p.z)), maxZ: Math.max(...ring.map((p) => p.z)) }));
+    for (const s of world.streams)
+      for (let i = 1; i < s.length; i++) {
+        const n = Math.ceil(Math.hypot(s[i].x - s[i - 1].x, s[i].z - s[i - 1].z) / 2);
+        for (let k = 0; k <= n; k++) {
+          const x = s[i - 1].x + ((s[i].x - s[i - 1].x) * k) / n,
+            z = s[i - 1].z + ((s[i].z - s[i - 1].z) * k) / n;
+          for (const { ring, minX, maxX, minZ, maxZ } of big)
+            if (x > minX && x < maxX && z > minZ && z < maxZ && pointInRing(ring, x, z)) expect(edgeDistance(ring, x, z)).toBeLessThan(2.5);
+        }
+      }
   });
 
   it('keeps the main streets smooth, and the side streets smoother than they were', () => {

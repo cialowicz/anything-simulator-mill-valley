@@ -63,14 +63,15 @@ export class CameraRig {
   update(dt: number, sim: Simulation, intro: boolean) {
     const cam = this.camera;
     const w = sim.walker;
-    const scoped = !sim.current && sim.armory.current === 'rifle' && sim.armory.aiming;
+    const scoped = !sim.current && ((sim.armory.current === 'rifle' && sim.armory.aiming) || sim.binoculars > 0);
     cam.camera!.nearClip = !intro && (sim.firstPerson || scoped) ? nearClip.firstPerson : nearClip.thirdPerson;
     if (intro) {
-      // An establishing shot of your car at the curb.
+      // An establishing shot of your car at the curb, or of you, starting somewhere else.
       const maluch = sim.entry(sim.layout.yours);
-      const b = maluch?.physics.body;
+      const car = maluch?.physics.body;
+      const b = car && Math.hypot(car.position.x - w.x, car.position.z - w.z) < 60 ? car : undefined;
       const yaw = (b?.yaw ?? w.yaw) + 2.3;
-      const center = b ? b.position : new V3(w.x, w.y, w.z);
+      const center = b ? b.position : new V3(w.x, w.y + 0.9, w.z);
       cam.setPosition(center.x - Math.sin(yaw) * 6.5, center.y + 1.3, center.z - Math.cos(yaw) * 6.5);
       cam.lookAt(new Vec3(center.x, center.y + 0.2, center.z));
       this.smoothed = null;
@@ -107,6 +108,14 @@ export class CameraRig {
         this.smoothed = this.smoothed ? this.smoothed.lerp(this.smoothed, point, 1 - Math.exp(-dt * 6)) : point;
         cam.setPosition(this.smoothed);
         cam.lookAt(focus);
+        return;
+      }
+      if (sim.binoculars) {
+        // Binoculars: from the eyes, zoomed.
+        cam.camera!.fov = 60 / sim.binoculars;
+        cam.setPosition(eye);
+        cam.lookAt(eye.clone().add(new Vec3(-Math.sin(w.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(w.yaw) * Math.cos(pitch))));
+        this.smoothed = null;
         return;
       }
       const armed = sim.armory.current;

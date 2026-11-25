@@ -24,3 +24,26 @@ test('choose a place for directions, follow the turn sign, and open the big map'
   await page.keyboard.press('Tab');
   await expect(page.locator('#bigmap')).toBeHidden();
 });
+
+test('start at Hawk Hill, picked in the start menu and remembered', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low', async () => {
+    await page.getByLabel('Start at').selectOption({ label: 'Hawk Hill' });
+  });
+  await advanceTime(page, 200);
+  await expect(page.locator('#start-label')).toBeHidden();
+  const at = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    return { mode: game.mode, x: game.walker.x, z: game.walker.z, y: game.walker.y };
+  });
+  // The summit, 37.8836° N, 122.5301° W.
+  const top = {
+    x: (-122.53014940189036 + 122.54801) * (Math.PI / 180) * 6378137 * Math.cos(37.90649 * (Math.PI / 180)),
+    z: -(37.88359183428171 - 37.90649) * (Math.PI / 180) * 6378137,
+  };
+  expect(at.mode).toBe('foot');
+  expect(Math.hypot(at.x - top.x, at.z - top.z)).toBeLessThan(30);
+  expect(at.y).toBeGreaterThan(110);
+  // Remembered for next time.
+  expect(await page.evaluate(() => localStorage.getItem('anything-simulator:start'))).toBe('Hawk Hill');
+});

@@ -1,0 +1,64 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { parseMap, type MapJson } from '../../src/world/map';
+import { millValleyLayout } from '../../src/gameplay/fleet';
+import { specs } from '../../src/gameplay/vehicles';
+import { loadStartPlace, saveStartPlace } from '../../src/gameplay/start-place';
+
+const names = ['Downtown Mill Valley', 'Old Railroad Grade', 'Hawk Hill'];
+
+function memory(initial: Record<string, string> = {}) {
+  const data = new Map(Object.entries(initial));
+  return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+}
+
+describe('the start place', () => {
+  it('starts downtown with nothing saved, and gives back a saved choice', () => {
+    const store = memory();
+    expect(loadStartPlace(store, names)).toBe(0);
+    saveStartPlace(store, 'Hawk Hill');
+    expect(loadStartPlace(store, names)).toBe(2);
+  });
+
+  it('falls back to downtown for an unknown place, unreadable data or blocked storage', () => {
+    expect(loadStartPlace(memory({ 'anything-simulator:start': 'Atlantis' }), names)).toBe(0);
+    expect(loadStartPlace(memory({ 'anything-simulator:start': '{not json' }), names)).toBe(0);
+    const blocked = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+    };
+    expect(loadStartPlace(blocked, names)).toBe(0);
+    expect(() => saveStartPlace(blocked, 'Hawk Hill')).not.toThrow();
+  });
+});
+
+describe('Hawk Hill', () => {
+  const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
+  const bin = readFileSync('public/data/mill-valley.bin');
+  const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
+  const layout = millValleyLayout(world);
+  const project = (lat: number, lon: number) => ({
+    x: (lon + 122.54801) * (Math.PI / 180) * 6378137 * Math.cos(37.90649 * (Math.PI / 180)),
+    z: -(lat - 37.90649) * (Math.PI / 180) * 6378137,
+  });
+
+  it('is a fast-travel place on the dry summit north of Joyce Way, facing downtown, with a car near', () => {
+    const hill = layout.places.find((p) => p.name === 'Hawk Hill')!.place;
+    expect(hill).toBeTruthy();
+    const top = project(37.88359183428171, -122.53014940189036);
+    expect(Math.hypot(hill.x - top.x, hill.z - top.z)).toBeLessThan(30);
+    const y = world.ground(hill.x, hill.z, 1e4).y;
+    expect(y).toBeGreaterThan(110);
+    expect(world.solid(hill.x, hill.z, 0.4, y + 0.2, y + 1.8)).toBeNull();
+    // Facing downtown (north-west): forward is (-sin yaw, -cos yaw).
+    const fx = -Math.sin(hill.yaw),
+      fz = -Math.cos(hill.yaw);
+    expect((fx * -hill.x + fz * -hill.z) / Math.hypot(hill.x, hill.z)).toBeGreaterThan(0.9);
+    const cars = layout.vehicles.filter((v) => specs[v.model].kind === 'car' && !(specs[v.model] as { bike?: string }).bike);
+    expect(cars.some((c) => Math.hypot(c.x - hill.x, c.z - hill.z) < 40)).toBe(true);
+  });
+});

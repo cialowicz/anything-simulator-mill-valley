@@ -1,6 +1,7 @@
 // Moving things on screen: the player's vehicles (with suspension travel, steering and
 // spinning wheels), animated people, and the pools of NPC cars, pedestrians and airplanes.
-import { type AppBase, Color, Entity, Mesh, Quat, SHADOW_PCF3_32F, Vec3 } from 'playcanvas';
+import { type AppBase, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, Mesh, Quat, SHADOW_PCF3_32F, Vec3 } from 'playcanvas';
+import { headlightBeam } from '../gameplay/graphics';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
 import { Helicopter } from '../physics/helicopter';
@@ -12,7 +13,7 @@ import { beaconColor } from '../gameplay/police';
 import { dent, engineAt, stage } from '../gameplay/damage';
 import { MeshData, orientToward, type Vec3 as V } from '../world/lowpoly';
 import type { WeaponId } from '../gameplay/weapons';
-import { Animator, groundLift, joints, posePoints, skeleton, type Hold, type Pose, type Skeleton } from '../gameplay/animation';
+import { Animator, groundLift, joints, posePoints, skeleton, type Hold, type Pose, type Punch, type Skeleton } from '../gameplay/animation';
 import { bodyRig, type BodyRig } from '../gameplay/ik';
 import { dollPose, type Ragdoll } from '../gameplay/ragdoll';
 import { collarOf, dogKindOf } from './animals';
@@ -141,6 +142,8 @@ export class VehicleRig {
   readonly beacons?: { red: Entity; blue: Entity };
   /** Headlight and taillight glow, shown at night. */
   readonly lamps?: Entity;
+  /** Soft halos round the headlights and taillights, at night. */
+  readonly halos?: Entity;
   /** The drawn pool of headlight on the road ahead, at night while it's moving. */
   readonly pool?: Entity;
   /** An aircraft's position lights, beacon and strobes. */
@@ -166,6 +169,15 @@ export class VehicleRig {
       });
       this.lamps.enabled = false;
       this.root.addChild(this.lamps);
+    }
+    if (model.halos?.vertexCount) {
+      this.halos = meshEntity(app.graphicsDevice, 'Lamp halos', cached(app, key + ':halos', () => model.halos!), {
+        castShadows: false,
+        receiveShadows: false,
+        material: haloMaterial(),
+      });
+      this.halos.enabled = false;
+      this.root.addChild(this.halos);
     }
     if (model.beam?.vertexCount) {
       this.pool = meshEntity(app.graphicsDevice, 'Headlight pool', cached(app, key + ':beam', () => model.beam!), {
@@ -239,6 +251,7 @@ export class VehicleRig {
   /** Lamps glow at night; `pool` also throws the headlight's pool on the road ahead. */
   nightLights(pool: boolean) {
     if (this.lamps) this.lamps.enabled = night.on;
+    if (this.halos) this.halos.enabled = night.on;
     if (this.pool) this.pool.enabled = night.on && pool;
   }
 }
@@ -322,8 +335,10 @@ export class PlayerVehicleActor {
       this.beam.addComponent('light', {
         type: 'spot',
         color: new Color(1, 0.95, 0.82),
-        intensity: 3,
-        range: 45,
+        intensity: headlightBeam.intensity,
+        range: headlightBeam.range,
+        // Real light thins out with the square of the distance: bright close in, a long dim reach.
+        falloffMode: LIGHTFALLOFF_INVERSESQUARED,
         innerConeAngle: 16,
         outerConeAngle: 34,
         castShadows: false,
@@ -734,11 +749,12 @@ export class WalkerActor {
     this.lift = need >= this.lift ? need : Math.max(need, this.lift - 1.5 * dt);
     root.setPosition(p.x, p.y + this.lift, p.z);
   }
-  update(dt: number, w: Walker, visible: boolean, hold?: Hold) {
+  update(dt: number, w: Walker, visible: boolean, hold?: Hold, punch?: Punch) {
     this.person.visible = visible;
     const t = w.tumble;
     const pose = this.person.animator.update(dt, {
       hold,
+      punch,
       yaw: w.yaw,
       forward: w.forward,
       side: w.side,

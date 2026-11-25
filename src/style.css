@@ -1138,6 +1138,8 @@ body.touch-play {
 }
 #touch .touch-pop {
   position: absolute;
+  /* Over the buttons, which can sit under a menu's corner. */
+  z-index: 2;
   display: grid;
   gap: 0.3rem;
   padding: 0.5rem;

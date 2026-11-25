@@ -32,12 +32,14 @@ export interface Graphics {
   shadows: number;
   /** NPC cars in traffic. */
   cars: number;
+  /** Where the haze hides everything on the ground, in meters (it reaches farther from the air). */
+  haze: number;
 }
 
 export const graphics: Record<QualityLevel, Graphics> = {
-  low: { detail: 700, close: 250, trees: 350, fineTerrain: 200, shadows: 0, cars: 30 },
-  medium: { detail: 1500, close: 450, trees: 800, fineTerrain: 350, shadows: 1024, cars: 50 },
-  high: { detail: 2600, close: 700, trees: 1500, fineTerrain: 500, shadows: 2048, cars: 70 },
+  low: { detail: 700, close: 250, trees: 350, fineTerrain: 200, shadows: 0, cars: 30, haze: 900 },
+  medium: { detail: 1500, close: 450, trees: 800, fineTerrain: 350, shadows: 1024, cars: 50, haze: 2400 },
+  high: { detail: 3600, close: 900, trees: 1900, fineTerrain: 650, shadows: 2048, cars: 70, haze: 3400 },
 };
 
 export const qualityLevels: QualityLevel[] = ['low', 'medium', 'high'];

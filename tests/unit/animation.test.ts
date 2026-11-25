@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Animator, groundLift, posePoints, skeleton, type Motion, type Pose } from '../../src/gameplay/animation';
+import { Animator, groundLift, posePoints, punchReach, punchTime, skeleton, type Motion, type Pose } from '../../src/gameplay/animation';
 import { bodyRig, eulerOf, eulerQuat, handPoint, jointFrames, propFrame, solveArm, type BodyRig } from '../../src/gameplay/ik';
 import type { WeaponId } from '../../src/gameplay/weapons';
 import { Quat, V3 } from '../../src/physics/math';
@@ -450,5 +450,47 @@ describe('monster gaits', () => {
     expect(x(runner, 'torso')).toBeLessThan(-25);
     const brute = cycle({ ...still, forward: 2, monster: 'brute' }, 0.5).at(-1)!;
     expect(Math.abs(brute.joints.leftUpperArm[2])).toBeGreaterThan(15);
+  });
+});
+
+describe('punching', () => {
+  const rig = bodyRig(personModel(heroLook));
+  /** The pose `t` of the way through a punch, after standing a moment. */
+  const at = (hand: 'left' | 'right', t: number) => {
+    const a = new Animator(rig);
+    for (let s = 0; s < 0.5; s += dt) a.update(dt, still);
+    let pose = a.update(dt, { ...still, punch: { hand, t: 0 } });
+    for (let s = dt; s <= t * punchTime + 1e-9; s += dt) pose = a.update(dt, { ...still, punch: { hand, t: s / punchTime } });
+    return pose;
+  };
+
+  it('jabs the throwing fist straight out in front and keeps the other up on guard', () => {
+    for (const hand of ['right', 'left'] as const) {
+      const other = hand === 'right' ? 'left' : 'right';
+      const out = at(hand, 0.3);
+      const fist = handPoint(rig, out, hand),
+        guard = handPoint(rig, out, other);
+      const reach = rig.upper + rig.lower;
+      // Forward is -z: the jab reaches most of an arm out, at about shoulder height.
+      expect(-fist.z).toBeGreaterThan(reach * 0.75);
+      expect(fist.y).toBeGreaterThan(heroLook.height * 0.7);
+      // The guard hand stays close in front of the face.
+      expect(-guard.z).toBeLessThan(0.45);
+      expect(guard.y).toBeGreaterThan(heroLook.height * 0.75);
+      // Back on guard at the end.
+      expect(-handPoint(rig, at(hand, 0.95), hand).z).toBeLessThan(0.5);
+    }
+  });
+
+  it('turns the shoulders into the punch', () => {
+    expect(at('right', 0.3).joints.chest[1]).toBeGreaterThan(5);
+    expect(at('left', 0.3).joints.chest[1]).toBeLessThan(-5);
+  });
+
+  it('reaches out fast and comes back slower', () => {
+    expect(punchReach(0)).toBe(0);
+    expect(punchReach(0.3)).toBeCloseTo(1, 5);
+    expect(punchReach(1)).toBe(0);
+    expect(punchReach(0.15)).toBeGreaterThan(punchReach(0.65));
   });
 });

@@ -1,5 +1,5 @@
 // Where everything starts: the player, the parked vehicles, the race gates and the airfield.
-import { pointInRing, type Airfield, type MillValley, type Place } from '../world/map';
+import { Kind, pointInRing, type Airfield, type MillValley, type Place } from '../world/map';
 import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
 import { mooringRules, seaplaneAnchor, seaplaneBase } from './seaplane-base';
@@ -187,12 +187,29 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   });
   world.docks = sea ? [sea.dock] : [];
   if (sea) vehicles.push({ id: 'beaver', model: 'beaver', ...sea.spots.beaver }, { id: 'cub', model: 'cub', ...sea.spots.cub });
-  const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school, ...p.towns, ...p.airstrips.map((s) => s.arrival), ...(sea ? [sea.arrival] : [])];
+  const hawkHill = hilltop(37.88359183428171, -122.53014940189036);
+  const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school, hawkHill, ...p.towns, ...p.airstrips.map((s) => s.arrival), ...(sea ? [sea.arrival] : [])];
   // One more car in each town, and at each of the other airfields.
   for (const [i, town] of p.towns.entries()) {
     const id = `town-${i}`;
     const spot = carSpot(world, town, vehicles, arrivals, plants);
     if (spot) vehicles.push({ id, model: townCars[i % townCars.length], ...spot });
+  }
+  // A car on Hawk Hill, or failing that by the street nearest the summit.
+  {
+    const near = world.edges.reduce(
+      (best, e) => {
+        if (e.kind > Kind.Service) return best;
+        for (const q of e.points) {
+          const d = Math.hypot(q.x - hawkHill.x, q.z - hawkHill.z);
+          if (d < best.d) best = { d, x: q.x, z: q.z };
+        }
+        return best;
+      },
+      { d: Infinity, x: hawkHill.x, z: hawkHill.z },
+    );
+    const spot = carSpot(world, hawkHill, vehicles, arrivals, plants) ?? carSpot(world, { x: near.x, z: near.z, yaw: 0 }, vehicles, arrivals, plants);
+    if (spot) vehicles.push({ id: 'hawk-hill-car', model: 'offroad', ...spot });
   }
   // Two police cruisers outside the Mill Valley Police Department.
   const station = policeStation(world);
@@ -252,6 +269,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       { name: 'Old Railroad Grade', place: offset(p.trailhead, 3.2) },
       { name: 'Richardson Bay Airfield', place: offset(p.aircraft[1], -2.6) },
       { name: 'Tam Valley Elementary', place: p.school },
+      { name: 'Hawk Hill', place: hawkHill },
       ...p.towns.map((t) => ({ name: t.name, place: t })),
       ...p.airstrips.map((s) => ({ name: s.name, place: s.arrival })),
       ...(sea ? [{ name: 'Seaplane base', place: sea.arrival }] : []),
@@ -259,6 +277,21 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     seaplaneBase: sea ? sea.dock.b : undefined,
   };
 }
+
+/**
+ * A hilltop lookout at (lat, lon), as the map build projects it: on the summit, facing
+ * downtown Mill Valley (the map's origin).
+ */
+function hilltop(lat: number, lon: number): Place {
+  const rad = Math.PI / 180;
+  const x = (lon - mapOrigin.lon) * rad * 6378137 * Math.cos(mapOrigin.lat * rad),
+    z = -(lat - mapOrigin.lat) * rad * 6378137;
+  // Forward is (-sin yaw, -cos yaw): toward the origin.
+  return { x, z, yaw: Math.atan2(x, z) };
+}
+
+/** Lytton Square, downtown Mill Valley: the map's origin (scripts/map-area.mjs). */
+const mapOrigin = { lat: 37.90649, lon: -122.54801 };
 
 /** A point beside a place, to the right of its heading. */
 function offset(place: Place, distance: number): Place {

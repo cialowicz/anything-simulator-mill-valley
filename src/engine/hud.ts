@@ -297,7 +297,9 @@ export function createHud(
         ? `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb) · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}Tab map · V view · Delete reset · Esc pause`
         : c
           ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · ${c?.spec.kind === 'car' && c.spec.style === 'police' ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`
-          : 'WASD walk · Shift run · Space jump · E enter or take a car · 1–4 weapons · Click fire · R reload · Tab map · Esc pause',
+          : game.binoculars
+            ? 'Mouse look · Wheel zoom · B lower binoculars · WASD walk · Esc pause'
+            : `WASD walk · Shift run · Space jump · E enter or take a car · 1–4 weapons · ${game.armory.current ? 'Click fire · R reload' : 'Click punch'} · B binoculars · Tab map · Esc pause`,
     );
     set('location', place(p.x, p.z) + ' · ' + clockText(hour()));
     // The weapon in hand and its magazine.
@@ -658,8 +660,35 @@ export function createHud(
         octx.fillRect(0, 0, w, h);
       }
     }
+    // Through binoculars: two overlapping round views in black, and the zoom.
+    if (game.binoculars && game.mode === 'foot') {
+      const r = Math.min(h * 0.46, w * 0.27);
+      const cx = w / 2,
+        cy = h / 2,
+        apart = r * 0.78;
+      octx.save();
+      octx.beginPath();
+      octx.rect(0, 0, w, h);
+      // Both circles as one hole: the outline of their union, drawn against the frame.
+      const a = Math.acos(apart / r);
+      octx.moveTo(cx, cy - Math.sqrt(r * r - apart * apart));
+      octx.arc(cx - apart, cy, r, -a, a, true);
+      octx.arc(cx + apart, cy, r, Math.PI - a, Math.PI + a, true);
+      octx.closePath();
+      // The frame's shadow falls a little way into the view, for a soft edge.
+      octx.fillStyle = 'rgb(6, 8, 10)';
+      octx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+      octx.shadowBlur = r * 0.12;
+      octx.fill('evenodd');
+      octx.shadowBlur = 0;
+      octx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      octx.font = `600 ${Math.round(Math.max(12, h * 0.022))}px system-ui, sans-serif`;
+      octx.textAlign = 'center';
+      octx.fillText(`${Math.round(game.binoculars * 10) / 10}×`, cx, cy - r * 0.62);
+      octx.restore();
+    }
     // A crosshair for guns, a dot for the bat.
-    if (game.armory.current && game.mode === 'foot' && !game.paused && !game.helpless) {
+    if (game.armory.current && !game.binoculars && game.mode === 'foot' && !game.paused && !game.helpless) {
       const cx = w / 2,
         cy = h / 2;
       octx.strokeStyle = 'rgba(255,255,255,0.92)';
