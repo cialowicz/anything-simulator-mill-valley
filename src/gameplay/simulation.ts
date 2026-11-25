@@ -14,6 +14,7 @@ import type { Spot } from './shops';
 import { homeRules, type CarChoice } from './your-car';
 import type { Furniture } from './furniture';
 import type { PoliceForce } from './police';
+import type { Offense, Wanted } from './wanted';
 import { parkedRules, type ParkedSpot } from './parked';
 import { Armory, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
 import { conditionLoss, damageRules, enginePower, stage, type Dent } from './damage';
@@ -152,6 +153,8 @@ export interface VehicleEntry {
   autopilot?: { yaw: number; throttle: number; height: number };
   /** Set on a vehicle riding in a cargo plane's hold: that plane's id. */
   aboard?: string;
+  /** A cruiser chasing you or blocking the road: officers inside, never yours, never parked home. */
+  pursuer?: boolean;
 }
 
 /** A rocket in flight. */
@@ -181,6 +184,8 @@ export interface Target {
   y0: number;
   y1: number;
   radius: number;
+  /** An officer, a police cruiser: hitting it is attacking the police. */
+  police?: boolean;
   /** `push` is the shove direction (m/s), `melee` true for the bat, and `weapon` what hit it. */
   hit(damage: number, push: { x: number; z: number }, point: V3, melee: boolean, weapon?: WeaponId): void;
 }
@@ -197,7 +202,7 @@ export interface Shot {
 export interface Npcs {
   step(dt: number, sim: Simulation): void;
   /** Obstacles near (x, z) that player vehicles and the walker collide with. */
-  obstacles(x: number, z: number, radius: number): (KinematicBox & { onHit?: () => void })[];
+  obstacles(x: number, z: number, radius: number): (KinematicBox & { onHit?: () => void; police?: boolean })[];
   /** The NPC car whose driver's door is within reach and that is slow enough to take. */
   carAt?(x: number, z: number, reach: number): { id: number; name: string; distance: number } | undefined;
   /** Takes an NPC car out of traffic, puts its driver on the sidewalk and returns its pose. */
@@ -206,6 +211,12 @@ export interface Npcs {
   targets?(x: number, z: number, range: number): Target[];
   /** A gunshot at (x, z): people nearby run away. */
   alarm?(x: number, z: number, radius: number): void;
+  /** Patrol cars (with their traffic id) and officers on foot. */
+  cops?(): { x: number; y: number; z: number; car?: number }[];
+  /** Takes a car out of traffic with its driver inside, returning its pose. */
+  removeCar?(id: number): TakenCar | undefined;
+  /** A patrol car's lights and siren on or off. */
+  siren?(id: number, on: boolean): void;
 }
 
 const axis = (keys: ReadonlySet<string>, positive: string, negative: string) =>
@@ -257,6 +268,8 @@ export class Simulation {
   furniture?: Furniture;
   /** The officers on duty at the police station. */
   police?: PoliceForce;
+  /** Pull-overs, chases and jail. */
+  wanted?: Wanted;
   /** Parked cars around town: scenery far away, real vehicles within 60 m. */
   parked: ParkedSpot[] = [];
   /** Parked spots that are real vehicles right now. */
@@ -430,7 +443,7 @@ export class Simulation {
       distance = Infinity;
     for (const e of this.vehicles) {
       const p = e.physics;
-      if (this.riding(e)) continue;
+      if (this.riding(e) || e.pursuer) continue;
       if (Math.abs(p.speed) > 0.5 || (p instanceof Plane && p.airborne)) continue;
       for (const side of [-1, 1]) {
         const door = this.entryPoint(e.id, side);
@@ -530,7 +543,7 @@ export class Simulation {
   }
 
   interact() {
-    if (this.paused) return;
+    if (this.paused || this.wanted?.jailed) return;
     if (this.mode === 'foot') {
       if (this.helpless) return;
       // Talk to someone, unless a vehicle's door is closer.
@@ -635,6 +648,12 @@ export class Simulation {
     this.mode = entry.id;
     this.center();
     this.message("Hey, that's my car!");
+    this.offense('carjacking');
+  }
+
+  /** Something a cop may have seen you do. */
+  offense(what: Offense) {
+    this.wanted?.report(what, this);
   }
 
   private removeVehicle(e: VehicleEntry) {
@@ -643,8 +662,29 @@ export class Simulation {
     this.byId.delete(e.id);
   }
 
+  /** A vehicle that isn't one of the fleet's, such as a police cruiser in a chase. */
+  addVehicle(e: VehicleEntry) {
+    this.vehicles.push(e);
+    this.byId.set(e.id, e);
+  }
+
+  dropVehicle(e: VehicleEntry) {
+    this.removeVehicle(e);
+  }
+
+  /** Sends a vehicle home now, wherever you are: a taken car back to traffic, others to their spot. */
+  goHome(e: VehicleEntry) {
+    if (e.taken || e.pursuer) return this.removeVehicle(e);
+    const at = this.resetSpot(e);
+    if (!at) return;
+    this.restore(e, at);
+    this.park(e.physics);
+  }
+
   /** Fast travel on foot to a named place. */
   travel(place: { x: number; z: number; yaw: number }) {
+    if (this.wanted?.jailed) return this.message('Not from in here');
+    if (this.wanted && this.wanted.state !== 'clear') return this.message('Not with the police after you');
     if (this.mode !== 'foot') return this.message('Park and step out first');
     if (this.knockedOut > 0) return;
     Object.assign(this.walker, {
@@ -662,7 +702,7 @@ export class Simulation {
   }
 
   reset() {
-    if (this.paused || this.knockedOut > 0) return;
+    if (this.paused || this.knockedOut > 0 || this.wanted?.jailed) return;
     const e = this.current;
     if (!e) {
       if (!this.resetWalker()) this.message('Starting sidewalk occupied');
@@ -713,16 +753,23 @@ export class Simulation {
     if (d >= homeRules.far) return true;
     if ((dx * eye.dx + dz * eye.dz) / d < Math.cos(homeRules.angle)) return true;
     // Behind a hill or a building?
-    const top = y + 1;
-    for (let s = homeRules.step; s < d - homeRules.step; s += homeRules.step) {
+    return !this.canSee(eye, { x, y: y + 1, z });
+  }
+
+  /** True when nothing (a hill or a building) stands between two points, checked every `step` m. */
+  canSee(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }, step = homeRules.step) {
+    const dx = to.x - from.x,
+      dz = to.z - from.z;
+    const d = Math.hypot(dx, dz);
+    for (let s = step; s < d - step; s += step) {
       const t = s / d;
-      const px = eye.x + dx * t,
-        pz = eye.z + dz * t,
-        py = eye.y + (top - eye.y) * t;
-      if (this.world.ground(px, pz, 1e4).y > py) return true;
-      if (this.world.solid(px, pz, 0.3, py - 0.3, py + 0.3)) return true;
+      const px = from.x + dx * t,
+        pz = from.z + dz * t,
+        py = from.y + (to.y - from.y) * t;
+      if (this.world.ground(px, pz, 1e4).y > py) return false;
+      if (this.world.solid(px, pz, 0.3, py - 0.3, py + 0.3)) return false;
     }
-    return false;
+    return true;
   }
 
   private spotHidden(eye: ReturnType<Simulation['viewpoint']>, s: ParkingSpot) {
@@ -750,7 +797,7 @@ export class Simulation {
     const me = this.active;
     const far = (x: number, z: number) => Math.hypot(x - me.x, z - me.z) >= homeRules.near;
     for (const e of [...this.vehicles]) {
-      if (e.id === this.mode || this.riding(e) || (e.id === this.layout.raceVehicle && this.nextGate > 0)) continue;
+      if (e.id === this.mode || this.riding(e) || e.pursuer || (e.id === this.layout.raceVehicle && this.nextGate > 0)) continue;
       if (!e.taken && !this.awayFromHome(e)) continue;
       const b = e.physics.body.position;
       if (!far(b.x, b.z) || !this.hidden(eye, b.x, b.y, b.z)) continue;
@@ -1129,7 +1176,7 @@ export class Simulation {
 
   /** Picks a weapon on foot (null puts it away). */
   selectWeapon(id: WeaponId | null) {
-    if (this.mode !== 'foot' || this.paused) return;
+    if (this.mode !== 'foot' || this.paused || this.wanted?.jailed) return;
     this.armory.select(id);
   }
 
@@ -1215,9 +1262,20 @@ export class Simulation {
       const b = e.physics.body.position;
       if (Math.hypot(b.x - x, b.z - z) > range + 8) continue;
       for (const c of e.physics.footprint())
-        out.push({ kind: 'vehicle', ...c, hit: (damage, push, point) => this.shootVehicle(e, damage, point, push) });
+        out.push({ kind: 'vehicle', ...c, police: e.pursuer, hit: (damage, push, point) => this.shootVehicle(e, damage, point, push) });
     }
-    return out;
+    // Hitting the police, or a person, is an offense if a cop sees it.
+    return out.map((t) =>
+      t.police || t.kind === 'person'
+        ? {
+            ...t,
+            hit: (...a: Parameters<Target['hit']>) => {
+              t.hit(...a);
+              this.offense(t.police ? 'police' : 'person');
+            },
+          }
+        : t,
+    );
   }
 
   /** The first thing along a line: a target, a building or the ground. */
@@ -1623,6 +1681,7 @@ export class Simulation {
     this.sendHome(dt);
     this.stepParked(dt);
     this.police?.step(dt, this);
+    this.wanted?.step(dt, this);
     this.furniture?.step(dt, (x, z) => this.outOfSight(x, z));
   }
 
@@ -1736,11 +1795,18 @@ export class Simulation {
     if (c && (this.npcs || this.monsters)) {
       const b = c.physics.body;
       const boxes = [...(this.npcs?.obstacles(b.position.x, b.position.z, 12) ?? []), ...(this.monsters?.obstacles(b.position.x, b.position.z, 12) ?? [])];
-      for (const box of boxes as (KinematicBox & { onHit?: () => void })[]) {
+      for (const box of boxes as (KinematicBox & { onHit?: () => void; police?: boolean })[]) {
         const impact = Vehicle.collide(c.physics, box);
         if (impact > 0.5) box.onHit?.();
+        if (impact > 2 && box.police) this.offense('police');
         this.frameImpact = Math.max(this.frameImpact, impact);
       }
+    }
+    // Chasing cruisers bump into traffic too.
+    for (const e of this.wanted?.pursuers ?? []) {
+      const b = e.physics.body;
+      if (b.sleeping) continue;
+      for (const box of this.npcs?.obstacles(b.position.x, b.position.z, 12) ?? []) if (Vehicle.collide(e.physics, box) > 0.5) box.onHit?.();
     }
   }
 

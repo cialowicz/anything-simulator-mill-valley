@@ -225,7 +225,7 @@ export class Traffic implements Npcs {
   private nextId = 0;
   private readonly allowed: (e: Edge) => boolean;
   private hash = new Map<number, NpcCar[]>();
-  private boxes: (KinematicBox & { onHit?: () => void; car: NpcCar })[] = [];
+  private boxes: (KinematicBox & { onHit?: () => void; car: NpcCar; police?: boolean })[] = [];
   readonly despawn = { cars: 900, people: 420 };
   readonly respawn = { cars: [250, 800] as [number, number], people: [110, 340] as [number, number] };
 
@@ -567,6 +567,30 @@ export class Traffic implements Npcs {
     return { style: car.style, paint: car.paint, x: car.x, y: car.y, z: car.z, yaw: car.yaw, speed: car.speed };
   }
 
+  /** Takes a car out of traffic with its driver still inside (a patrol car joining a chase). */
+  removeCar(id: number) {
+    const index = this.cars.findIndex((c) => c.id === id);
+    if (index < 0) return undefined;
+    const car = this.cars[index];
+    this.cars.splice(index, 1);
+    this.boxes = this.boxes.filter((b) => b.car !== car);
+    return { style: car.style, paint: car.paint, x: car.x, y: car.y, z: car.z, yaw: car.yaw, speed: car.speed };
+  }
+
+  /** The police in traffic: patrol cars still running, and officers on their feet. */
+  cops() {
+    const out: { x: number; y: number; z: number; car?: number }[] = [];
+    for (const c of this.cars) if (c.style === 'police' && !c.disabled) out.push({ x: c.x, y: c.y, z: c.z, car: c.id });
+    for (const p of this.people) if (p.officer && p.down <= 0) out.push({ x: p.x, y: p.y, z: p.z });
+    return out;
+  }
+
+  /** Switches a patrol car's lights and siren on or off. */
+  siren(id: number, on: boolean) {
+    const car = this.cars.find((c) => c.id === id);
+    if (car) car.siren = on;
+  }
+
   obstacles(x: number, z: number, radius: number) {
     return this.boxes.filter((b) => Math.hypot(b.car.x - x, b.car.z - z) < radius + b.car.length);
   }
@@ -609,6 +633,7 @@ export class Traffic implements Npcs {
           y0: p.y,
           y1: p.y + (p.down > 0 ? 0.45 : 1.7),
           radius: p.down > 0 ? 0.8 : 0.35,
+          police: p.officer,
           hit: (_damage, push, _point, melee) => {
             if (p.down <= 0) this.cry({ who: 'person', what: 'hurt', x: p.x, z: p.z, id: p.id, child: p.child, look: p.look });
             p.down = melee ? 2 : 3;
@@ -639,7 +664,7 @@ export class Traffic implements Npcs {
     for (const b of this.boxes) {
       if (!near(b.car, b.car.length)) continue;
       for (const c of b.circles)
-        out.push({ kind: 'car', x: c.x, z: c.z, y0: c.y0, y1: c.y1, radius: c.radius, hit: (damage) => this.damageCar(b.car, damage) });
+        out.push({ kind: 'car', x: c.x, z: c.z, y0: c.y0, y1: c.y1, radius: c.radius, police: b.car.style === 'police', hit: (damage) => this.damageCar(b.car, damage) });
     }
     return out;
   }
@@ -718,6 +743,7 @@ export class Traffic implements Npcs {
       return {
         car,
         circles,
+        police: car.style === 'police',
         velocity: new V3(fx * car.speed, 0, fz * car.speed),
         onHit: () => {
           if (!car.disabled) car.stunned = 3;
