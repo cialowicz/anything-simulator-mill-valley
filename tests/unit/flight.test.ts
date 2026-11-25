@@ -181,3 +181,63 @@ describe('touchdowns', () => {
     expect(plane.body.position).toEqual(frozen);
   });
 });
+
+import { hold, testGame } from './helpers';
+
+describe('the rudder', () => {
+  /** The test town's Cessna, cruising north at 500 m with the player at the controls. */
+  function airborne() {
+    const game = testGame();
+    game.resume();
+    game.mode = 'plane';
+    const e = game.entry('plane')!;
+    const plane = e.physics as Plane;
+    plane.driven = true;
+    plane.body.wake();
+    plane.body.position = new V3(0, 500, 0);
+    plane.body.velocity = new V3(0, 0, -45);
+    plane.airborne = true;
+    plane.engine = 0.7;
+    plane.controls = { ...plane.controls, throttle: 0.7 };
+    game.center();
+    hold(game, [], 1);
+    return { game, plane };
+  }
+  const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+  it('yaws the nose with A and D in the air, and the aim turns with it', () => {
+    for (const [key, sign] of [
+      ['KeyD', -1],
+      ['KeyA', 1],
+    ] as const) {
+      const { game, plane } = airborne();
+      const start = plane.body.yaw;
+      let bank = 0;
+      for (let t = 0; t < 3; t += 1 / 60) {
+        hold(game, [key], 1 / 60);
+        bank = Math.max(bank, Math.abs(Math.asin(plane.body.right.y)));
+      }
+      const swung = turn(start, plane.body.yaw);
+      // Positive yaw is to the left.
+      expect(swung * sign).toBeGreaterThan(20 * rad);
+      expect(bank).toBeLessThan(30 * rad);
+      // The aim circle came along, so the autopilot doesn't pull the nose back.
+      expect(Math.abs(turn(plane.body.yaw, game.aimYaw))).toBeLessThan(10 * rad);
+      const held = plane.body.yaw;
+      hold(game, [], 2);
+      expect(Math.abs(turn(held, plane.body.yaw))).toBeLessThan(8 * rad);
+    }
+  });
+
+  it('still steers the nose wheel with A and D on the ground', () => {
+    const game = testGame();
+    game.resume();
+    game.mode = 'plane';
+    const plane = game.entry('plane')!.physics as Plane;
+    plane.driven = true;
+    game.center();
+    hold(game, ['KeyD'], 0.5);
+    expect(plane.controls.steer).toBeGreaterThan(0.9);
+    expect(plane.controls.yaw).toBeCloseTo(0, 6);
+  });
+});

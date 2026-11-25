@@ -158,7 +158,10 @@ export class Plane extends Vehicle {
     const rates = body.orientation.unrotate(body.angular);
     const desired = new V3(
       controls.pitch * 0.75 - (this.stalled ? (alpha - this.stallAngle) * 5 + 0.3 : 0),
-      -controls.yaw * 0.35 - beta * 2.5,
+      // The autopilot's gentle yaw (up to 0.4) turns at 0.35 rad/s per unit; full rudder
+      // reaches 0.6 rad/s and eases the weathervane, so the nose really swings.
+      -(controls.yaw * 0.35 + Math.sign(controls.yaw) * Math.max(0, Math.abs(controls.yaw) - 0.4) * 0.42) -
+        beta * 2.5 * (1 - Math.min(1, Math.max(0, Math.abs(controls.yaw) - 0.4) / 0.6) * 0.7),
       -controls.roll * this.rollRate * (this.stalled ? 0.4 : 1),
     );
     const gain = 3 * authority;

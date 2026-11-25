@@ -266,7 +266,7 @@ export function createHud(
     set(
       'keys',
       plane
-        ? `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb) · W/S throttle · A/D roll · ↓/↑ pitch · Space brakes · Tab map · V view · R reset · Esc pause`
+        ? `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb) · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · Tab map · V view · R reset · Esc pause`
         : c
           ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · Tab map · V view · R reset · Esc pause`
           : 'WASD walk · Shift run · Space jump · E enter or take a car · 1–4 weapons · Click fire · Tab map · Esc pause',

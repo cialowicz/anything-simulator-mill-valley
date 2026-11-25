@@ -1320,7 +1320,11 @@ export class Simulation {
     const nose = axis(keys, 'ArrowDown', 'ArrowUp') * (this.yoke ? 1 : -1);
     if (side) {
       if (p.onGround) aim.steer = side;
-      else aim.roll = side;
+      else {
+        // The rudder: yaw the nose, and bring the aim circle along so the autopilot follows.
+        aim.yaw = side;
+        this.aimYaw = p.body.yaw;
+      }
     }
     if (nose) aim.pitch = nose;
     p.controls = { ...aim, throttle, brake: keys.has('Space') ? 1 : 0 };

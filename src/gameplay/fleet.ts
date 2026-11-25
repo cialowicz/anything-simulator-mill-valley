@@ -2,6 +2,11 @@
 import type { MillValley, Place } from '../world/map';
 import type { ModelId } from './vehicles';
 
+/** Bushes and trunks, so nothing is parked in them. */
+export interface Clutter {
+  clutter(x: number, z: number, radius: number): boolean;
+}
+
 export interface ParkingSpot {
   id: string;
   model: ModelId;
@@ -57,6 +62,7 @@ function bikeSpots(
   taken: { x: number; z: number }[],
   yaw: number,
   arrivals: { x: number; z: number }[],
+  plants?: Clutter,
 ) {
   const out: Place[] = [];
   for (let r = 4.5; r < 40 && out.length < count; r += 1)
@@ -70,6 +76,7 @@ function bikeSpots(
       if ([...taken, ...out].some((o) => Math.hypot(o.x - x, o.z - z) < 2.2)) continue;
       // Leave room where the player arrives, so the vehicle waiting there is the nearest.
       if (arrivals.some((o) => Math.hypot(o.x - x, o.z - z) < 5)) continue;
+      if (plants?.clutter(x, z, 1.2)) continue;
       out.push({ x, z, yaw });
     }
   return out;
@@ -79,7 +86,7 @@ function bikeSpots(
  * A clear spot for a car near a place: level, dry, off the road and runway, out of buildings,
  * 6–35 m from where the player arrives and at least 4.5 m from other vehicles.
  */
-function carSpot(world: MillValley, near: Place, taken: { x: number; z: number }[], arrivals: { x: number; z: number }[]): Place | null {
+function carSpot(world: MillValley, near: Place, taken: { x: number; z: number }[], arrivals: { x: number; z: number }[], plants?: Clutter): Place | null {
   for (let r = 6; r < 35; r += 1)
     for (let k = 0; k < 32; k++) {
       const a = (k / 32) * Math.PI * 2;
@@ -93,13 +100,14 @@ function carSpot(world: MillValley, near: Place, taken: { x: number; z: number }
       if (!level || world.roadAt(x + 2, z) || world.roadAt(x - 2, z) || world.roadAt(x, z + 2) || world.roadAt(x, z - 2)) continue;
       if (taken.some((o) => Math.hypot(o.x - x, o.z - z) < 4.5)) continue;
       if (arrivals.some((o) => Math.hypot(o.x - x, o.z - z) < 6)) continue;
+      if (plants?.clutter(x, z, 2.8)) continue;
       // Parked facing the place, so you see it as you arrive.
       return { x, z, yaw: Math.atan2(x - near.x, z - near.z) };
     }
   return null;
 }
 
-export function millValleyLayout(world: MillValley): Layout {
+export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   const p = world.places;
   const L = world.raceLength;
   world.mud = [[mudFractions[0] * L, mudFractions[1] * L]];
@@ -119,11 +127,11 @@ export function millValleyLayout(world: MillValley): Layout {
   // One more car in each town, and at each of the other airfields.
   for (const [i, town] of p.towns.entries()) {
     const id = `town-${i}`;
-    const spot = carSpot(world, town, vehicles, arrivals);
+    const spot = carSpot(world, town, vehicles, arrivals, plants);
     if (spot) vehicles.push({ id, model: townCars[i % townCars.length], ...spot });
   }
   for (const [i, strip] of p.airstrips.entries()) {
-    const spot = carSpot(world, strip.arrival, vehicles, arrivals);
+    const spot = carSpot(world, strip.arrival, vehicles, arrivals, plants);
     if (spot) vehicles.push({ id: `strip-${i}-car`, model: 'hatchback', ...spot });
   }
   // A car waits at the airfield and at the school too, so every start has one.
@@ -131,7 +139,7 @@ export function millValleyLayout(world: MillValley): Layout {
     ['suv', arrivals[2]],
     ['compact', p.school],
   ] as [ModelId, Place][]) {
-    const spot = carSpot(world, near, vehicles.filter((v) => v.id !== id), arrivals);
+    const spot = carSpot(world, near, vehicles.filter((v) => v.id !== id), arrivals, plants);
     const v = vehicles.find((v) => v.id === id);
     if (spot && v) Object.assign(v, spot, { y: undefined });
   }
@@ -140,7 +148,7 @@ export function millValleyLayout(world: MillValley): Layout {
     [['mountainBike', 'dirtBike'], p.trailhead],
     [['sportBike', 'cruiser'], shop],
   ] as [ModelId[], { x: number; z: number; yaw?: number }][]) {
-    const spots = bikeSpots(world, near, models.length, vehicles, near.yaw ?? 0, arrivals);
+    const spots = bikeSpots(world, near, models.length, vehicles, near.yaw ?? 0, arrivals, plants);
     models.forEach((model, i) => spots[i] && vehicles.push({ id: model, model, ...spots[i] }));
   }
   return {

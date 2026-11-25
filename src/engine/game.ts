@@ -90,7 +90,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const parks = layOutParks(world);
   const parkSolid = new ParkObstacles(parks, (x, z) => world.terrain.heightAt(x, z));
   world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r)];
-  const layout = millValleyLayout(world);
+  const layout = millValleyLayout(world, forest);
   const game = new Simulation(world, layout);
   // Your car, as the browser remembers it, waits at the start.
   const savedCar = loadCar(storage);
