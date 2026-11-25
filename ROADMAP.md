@@ -56,6 +56,7 @@
 - [Holding weapons right](specs/33-animation.md) — Both hands on every weapon by arm IK: the pistol out in front, the shotgun and rifle shouldered with the left shoulder leading, the bat over the shoulder and swung two-handed from right to left; the gun follows your aim and recoil, and its flash starts at the muzzle. Poses crossfade instead of snapping, and people idle loosely, shift their weight, glance around, step sideways when strafing and lead turns with the head.
 - [Motion from clips](specs/33-animation.md#motion-from-clips-phase-2) — Walking, jogging, sprinting, jumping, swimming and zombie shambling play CC0 animation clips from Quaternius' Universal Animation Library, retargeted onto our people by a script: blended by speed and kept in step, with feet planted on the ground, the front crawl at the surface and treading water when still.
 - [Smooth flying over the ocean](specs/06-living-town.md#traffic) — Flying out over the Pacific or the open bay no longer drops the frame rate to single digits. Far from every road, each NPC car and pedestrian used to search the whole road network for a respawn spot every step; now one search per step is shared and the rest wait. Flying over town also runs about twice as fast.
+- [README and player's guide](docs/how-to-play.md) — A new README with screenshots of driving, flying, the C-130 and parachute, zombies at dusk, the police, diving and the surf, plus a player's guide covering every vehicle, weapon, monster, mission, activity and key.
 
 ## In progress
 
