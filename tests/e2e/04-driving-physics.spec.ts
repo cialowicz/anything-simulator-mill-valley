@@ -21,7 +21,7 @@ test('the Maluch accelerates, brakes, reverses and stays upright on Miller Avenu
   expect((await state(page)).speed).toBeLessThan(-0.5);
   await driveFor(page, ['w'], 1200);
   await driveFor(page, ['Space'], 2500);
-  await expect(page.locator('#speed')).toHaveText(/^[0-3] km\/h$/);
+  await expect(page.locator('#speed')).toHaveText(/^[0-2] mph$/);
   // Still on its wheels.
   const upright = await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;

@@ -1,6 +1,7 @@
 // Things to do besides the story: time trials on real roads for medals, finding Maya's dog
 // Biscuit, delivering pizzas for Chef Gio, and photographing the views. One runs at a time,
 // and records, rescues, deliveries and photos are saved in the browser.
+import { distanceText } from './units';
 import type { Line } from './dialogue';
 import type { ActivityMap, Gate, PhotoSpot } from './activity-map';
 
@@ -415,7 +416,7 @@ export class Activities {
     if (!spot || spot.d > R.reach) {
       const left = this.map.photos.filter((s) => !this.progress.photos.includes(s.id)).map((s) => ({ s, d: Math.hypot(s.x - a.x, s.z - a.z) }));
       left.sort((u, v) => u.d - v.d);
-      if (left[0]) host.message(`No view here. Nearest photo spot: ${left[0].s.name}, ${(left[0].d / 1000).toFixed(1)} km ${direction(left[0].s.x - a.x, left[0].s.z - a.z)}`, 3);
+      if (left[0]) host.message(`No view here. Nearest photo spot: ${left[0].s.name}, ${distanceText(left[0].d)} ${direction(left[0].s.x - a.x, left[0].s.z - a.z)}`, 3);
       else host.message('No view here. You have photographed every spot!', 3);
       return null;
     }
