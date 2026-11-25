@@ -451,6 +451,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       album: activities.map.photos.filter((p) => activities.progress.photos.includes(p.id)).map((p) => ({ name: `${p.subject.name} from ${p.name}`, image: photos[p.id] ?? null })),
     };
   };
+  extraKeys.KeyB = () => game.toggleRamp();
   extraKeys.KeyJ = () => {
     if (!game.paused) pauseFor(() => journal.show());
   };
@@ -582,7 +583,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       });
     } else if (c && game.plane) {
       const plane = game.plane;
-      Object.assign(state, { mode: 'plane', speed: plane.airspeed, throttle: plane.engine, plane: c.spec.style === 'a37' ? 'a37' : 'cessna' });
+      Object.assign(state, { mode: 'plane', speed: plane.airspeed, throttle: plane.engine, plane: c.spec.style });
     } else {
       const w = game.walker;
       state.speed = w.swimming || w.airborne ? 0 : w.speed;

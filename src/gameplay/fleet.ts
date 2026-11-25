@@ -117,6 +117,8 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     { id: 'pickup', model: 'pickup', ...p.trailhead },
     { id: 'plane', model: 'plane', ...p.aircraft[0] },
     { id: 'jet', model: 'jet', ...p.aircraft[1] },
+    // The Hercules, past the Cessna along the apron, wingtips well clear.
+    { id: 'cargo', model: 'cargo', ...beyond(p.aircraft[0], p.aircraft[1], -37) },
     ...passengerCars.map((model, i) => ({ id: model, model, ...p.parking[i % p.parking.length] })),
   ];
   // Bikes: downtown by the start, at the trailhead, and outside the motorcycle shop.
@@ -181,4 +183,10 @@ function offset(place: Place, distance: number): Place {
     z: place.z - Math.sin(place.yaw) * distance,
     yaw: place.yaw,
   };
+}
+
+/** A spot along the line from `a` to `b`, `distance` past `a` (negative: back past it), facing as `a`. */
+function beyond(a: Place, b: Place, distance: number): Place {
+  const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  return { x: a.x + ((b.x - a.x) / l) * distance, z: a.z + ((b.z - a.z) / l) * distance, yaw: a.yaw };
 }

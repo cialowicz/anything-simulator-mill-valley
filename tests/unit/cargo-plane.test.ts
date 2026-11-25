@@ -1,0 +1,363 @@
+import { describe, expect, it } from 'vitest';
+import { Car } from '../../src/physics/car';
+import { Quat, V3 } from '../../src/physics/math';
+import { Plane, mouseAim } from '../../src/physics/plane';
+import { Vehicle } from '../../src/physics/vehicle';
+import { flatWorld } from '../../src/physics/world';
+import { specs } from '../../src/gameplay/vehicles';
+
+const dt = 1 / 120;
+const rad = Math.PI / 180;
+const hercules = specs.cargo;
+
+describe('the Hercules in the air', () => {
+  it('is a big four-propeller freighter', () => {
+    expect(hercules.kind).toBe('plane');
+    expect(hercules.name).toBe('C-130 Hercules');
+    expect(hercules.wingspan).toBeCloseTo(40.4, 1);
+    expect(hercules.propellers).toHaveLength(4);
+  });
+
+  it('lifts off between 45 and 56 m/s within 800 m', () => {
+    const world = flatWorld();
+    const plane = new Plane(hercules);
+    plane.place(world, 0, 0, 0);
+    plane.body.wake();
+    const aim = new V3(0, Math.sin(10 * rad), -Math.cos(10 * rad));
+    let liftoff: { speed: number; z: number } | null = null;
+    let touching = { speed: 0, z: 0 };
+    for (let t = 0; t < 60; t += dt) {
+      plane.controls = { ...plane.controls, ...mouseAim(plane, aim), throttle: 1, brake: 0 };
+      plane.step(dt, world);
+      if (plane.onGround) touching = { speed: plane.airspeed, z: plane.body.position.z };
+      if (!liftoff && plane.airborne) liftoff = touching;
+    }
+    expect(liftoff).not.toBeNull();
+    expect(liftoff!.speed).toBeGreaterThanOrEqual(45);
+    expect(liftoff!.speed).toBeLessThanOrEqual(56);
+    expect(-liftoff!.z).toBeLessThan(800);
+    expect(plane.crashed).toBe(false);
+    expect(plane.body.position.y).toBeGreaterThan(20);
+  });
+
+  it('lands gently and stops within 800 m', () => {
+    const world = flatWorld();
+    const plane = new Plane(hercules);
+    plane.place(world, 0, 0, 0);
+    plane.body.wake();
+    plane.body.orientation = Quat.fromYawPitchRoll(0, 4 * rad, 0);
+    plane.body.position = new V3(0, hercules.cgHeight + 0.6, 0);
+    plane.body.velocity = new V3(0, -1.5, -52);
+    plane.airborne = true;
+    plane.controls = { throttle: 0, pitch: 0, roll: 0, yaw: 0, steer: 0, brake: 0 };
+    let down: number | null = null;
+    for (let t = 0; t < 60 && !(down !== null && plane.airspeed < 0.5); t += dt) {
+      if (down === null && plane.landed) {
+        down = plane.body.position.z;
+        plane.controls = { ...plane.controls, brake: 1 };
+      }
+      plane.step(dt, world);
+    }
+    expect(plane.crashed).toBe(false);
+    expect(down).not.toBeNull();
+    expect(plane.airspeed).toBeLessThan(0.5);
+    expect(down! - plane.body.position.z).toBeLessThan(800);
+  });
+});
+
+describe('the Hercules on the ground', () => {
+  function parked() {
+    const world = flatWorld();
+    const plane = new Plane(hercules);
+    plane.place(world, 0, 0, 0);
+    plane.body.wake();
+    for (let t = 0; t < 2; t += dt) plane.step(dt, world);
+    return { world, plane };
+  }
+
+  it('has a solid fuselage from the nose to the ramp, and room under the tail boom', () => {
+    const { plane } = parked();
+    // Behind the ramp's hinge the fuselage is the tail boom overhead: a car fits beneath.
+    for (const z of [hercules.hold!.back + 5.5, hercules.length / 2 - 1]) {
+      const car = new Car(specs.sedan);
+      car.place(flatWorld(), 0, z, 0);
+      const before = car.body.position.clone();
+      Vehicle.collide(car, plane);
+      expect(car.body.position.sub(before).length(), `z ${z}`).toBe(0);
+    }
+    for (let z = -hercules.length / 2 + 2; z <= hercules.hold!.back; z += 1.5) {
+      const car = new Car(specs.sedan);
+      car.place(flatWorld(), 3, z, 0);
+      // Nudged against the side of the fuselage.
+      car.body.position = new V3(1.8, car.body.position.y, z);
+      expect(Vehicle.collide(car, plane), `z ${z}`).toBeGreaterThanOrEqual(0);
+      expect(Math.abs(car.body.position.x - 1.8), `z ${z}`).toBeGreaterThan(0.05);
+    }
+  });
+
+  it('lets a car pass under its wings', () => {
+    const { plane } = parked();
+    for (const x of [-16, -10, 10, 16]) {
+      const car = new Car(specs.sedan);
+      car.place(flatWorld(), x, 0, 0);
+      const before = car.body.position.x;
+      Vehicle.collide(car, plane);
+      expect(car.body.position.x, `x ${x}`).toBe(before);
+    }
+  });
+});
+
+import { hold, testGame } from './helpers';
+import type { Simulation } from '../../src/gameplay/simulation';
+
+/** The Hercules parked facing north at the origin (its ramp toward +z), and a sedan behind it. */
+function apron(options: { carZ?: number; carX?: number; carYaw?: number; ramp?: boolean } = {}) {
+  const game = testGame({}, [
+    { id: 'cargo', model: 'cargo', x: 0, z: 0, yaw: 0 },
+    { id: 'car', model: 'sedan', x: options.carX ?? 0, z: options.carZ ?? 24, yaw: options.carYaw ?? 0 },
+    { id: 'bike', model: 'bmx', x: 8, z: 24, yaw: 0 },
+  ]);
+  game.resume();
+  hold(game, [], 1);
+  if (options.ramp ?? true) {
+    const plane = game.entry('cargo')!;
+    plane.rampDown = true;
+    plane.ramp = 1;
+  }
+  return game;
+}
+
+/** Puts the player in a vehicle. */
+function board(game: Simulation, id: string) {
+  Object.assign(game.walker, game.entryPoint(id, -1));
+  game.interact();
+  expect(game.mode).toBe(id);
+}
+
+/** Sends the player's car forward at a speed and holds the throttle lightly. */
+function roll(game: Simulation, speed: number, seconds: number) {
+  const e = game.current!;
+  e.physics.body.velocity = e.physics.body.forward.scale(speed);
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    if (game.current?.id === 'car' && e.physics.speed < speed) e.physics.body.velocity = e.physics.body.forward.scale(speed);
+    hold(game, [], 1 / 60);
+  }
+}
+
+/** Where a vehicle is in the plane's own frame. */
+function inPlane(game: Simulation, id: string) {
+  const b = game.entry('cargo')!.physics.body;
+  return b.orientation.unrotate(game.entry(id)!.physics.body.position.sub(b.position));
+}
+
+describe('the ramp', () => {
+  it('lowers and raises in 3 s with B, on the ground and in the air', () => {
+    const game = apron({ ramp: false });
+    board(game, 'cargo');
+    const plane = game.entry('cargo')!;
+    game.toggleRamp();
+    hold(game, [], 1.5);
+    expect(plane.ramp).toBeGreaterThan(0.4);
+    expect(plane.ramp).toBeLessThan(0.6);
+    hold(game, [], 1.6);
+    expect(plane.ramp).toBe(1);
+    game.toggleRamp();
+    hold(game, [], 3.1);
+    expect(plane.ramp).toBe(0);
+    // Airborne too.
+    plane.physics.body.position = plane.physics.body.position.add(new V3(0, 300, 0));
+    plane.physics.body.velocity = new V3(0, 0, -60);
+    (plane.physics as Plane).airborne = true;
+    game.toggleRamp();
+    hold(game, [], 3.1);
+    expect(plane.ramp).toBe(1);
+  });
+});
+
+describe('taking a car along', () => {
+  it('drives a slow car heading for the lowered ramp into the hold, and puts you in the pilot seat', () => {
+    const game = apron();
+    board(game, 'car');
+    roll(game, 4, 5);
+    const plane = game.entry('cargo')!,
+      car = game.entry('car')!;
+    expect(plane.cargo).toBe('car');
+    expect(car.aboard).toBe('cargo');
+    expect(game.mode).toBe('cargo');
+    const at = inPlane(game, 'car');
+    const h = specs.cargo.hold!;
+    expect(at.z).toBeGreaterThan(h.front);
+    expect(at.z).toBeLessThan(h.back);
+    expect(Math.abs(at.x)).toBeLessThan(0.5);
+    expect(game.notice).toMatch(/Loaded the Sedan/);
+  });
+
+  it('leaves a fast car, a broadside one, and any car when the ramp is up', () => {
+    for (const [label, options, speed] of [
+      ['fast', {}, 8],
+      ['broadside', { carX: -14, carZ: 11, carYaw: -Math.PI / 2 }, 4],
+      ['ramp up', { ramp: false }, 4],
+    ] as const) {
+      const game = apron(options);
+      board(game, 'car');
+      roll(game, speed, 5);
+      expect(game.entry('cargo')!.cargo, label).toBeUndefined();
+      expect(game.entry('car')!.aboard, label).toBeUndefined();
+    }
+  });
+
+  it('takes one vehicle at a time', () => {
+    const game2 = apron();
+    board(game2, 'car');
+    roll(game2, 4, 8);
+    // Out of the pilot seat and onto the bike, at the ramp.
+    game2.mode = 'foot';
+    board(game2, 'bike');
+    const bike = game2.entry('bike')!;
+    bike.physics.place(game2.world, 0, 16, 0);
+    roll(game2, 4, 4);
+    expect(game2.entry('cargo')!.cargo).toBe('car');
+    expect(bike.aboard).toBeUndefined();
+  });
+
+  it('carries the car in flight: it stays put, can not be entered, and never goes home', () => {
+    const game = apron();
+    board(game, 'car');
+    roll(game, 4, 8);
+    const before = inPlane(game, 'car');
+    const plane = game.entry('cargo')!;
+    plane.physics.body.position = plane.physics.body.position.add(new V3(0, 400, 0));
+    plane.physics.body.velocity = new V3(0, 0, -60);
+    (plane.physics as Plane).airborne = true;
+    game.eye = { x: 5000, y: 10, z: 5000, dx: 1, dz: 0 };
+    hold(game, [], 3);
+    const after = inPlane(game, 'car');
+    expect(after.sub(before).length()).toBeLessThan(0.05);
+    expect(game.entry('car')!.aboard).toBe('cargo');
+    // Its wheels come along too, under the car.
+    const carBody = game.entry('car')!.physics;
+    for (const w of carBody.wheels) expect(w.center.sub(carBody.body.position).length()).toBeLessThan(3);
+    const car = game.entry('car')!.physics.body.position;
+    Object.assign(game.walker, { x: car.x + 1, z: car.z });
+    game.mode = 'foot';
+    expect(game.nearby()).not.toBe('car');
+  });
+
+  it('drives out down the ramp with E, or leaves you on foot with the ramp up', () => {
+    const game = apron();
+    board(game, 'car');
+    roll(game, 4, 8);
+    expect(game.mode).toBe('cargo');
+    hold(game, ['Space'], 1);
+    game.interact();
+    hold(game, [], 3);
+    expect(game.mode).toBe('car');
+    expect(game.entry('car')!.aboard).toBeUndefined();
+    expect(game.entry('cargo')!.cargo).toBeUndefined();
+    const at = inPlane(game, 'car');
+    expect(at.z).toBeGreaterThan(specs.cargo.hold!.back + 3);
+    expect(game.entry('car')!.physics.body.position.y).toBeLessThan(2);
+    // Again, but raise the ramp first: you leave on foot and the car stays aboard.
+    const second = apron();
+    board(second, 'car');
+    roll(second, 4, 8);
+    second.toggleRamp();
+    hold(second, [], 3.2);
+    second.interact();
+    expect(second.mode).toBe('foot');
+    expect(second.entry('car')!.aboard).toBe('cargo');
+  });
+});
+
+describe('jumping with the parachute', () => {
+  /** The player flying the Hercules north at 600 m above flat ground, ramp down. */
+  function inFlight(height = 600) {
+    const game = apron({ ramp: false });
+    board(game, 'cargo');
+    const plane = game.entry('cargo')!;
+    const p = plane.physics as Plane;
+    p.body.position = p.body.position.add(new V3(0, height, 0));
+    p.body.velocity = new V3(0, 0, -60);
+    p.airborne = true;
+    p.engine = 0.6;
+    p.controls = { ...p.controls, throttle: 0.6 };
+    plane.rampDown = true;
+    plane.ramp = 1;
+    game.center();
+    return { game, plane, p };
+  }
+
+  it('jumps out the back with E when the ramp is down in the air', () => {
+    const { game, p } = inFlight();
+    game.interact();
+    expect(game.mode).toBe('foot');
+    const w = game.walker;
+    expect(w.fall).toBeTruthy();
+    expect(w.fall!.opened).toBe(false);
+    expect(w.y).toBeGreaterThan(p.body.position.y - 15);
+    expect(w.y).toBeLessThan(p.body.position.y);
+  });
+
+  it('opens with Space and slows to 5 m/s within 2 s, then glides and turns', () => {
+    const { game } = inFlight();
+    game.interact();
+    hold(game, [], 3);
+    expect(game.walker.vy).toBeLessThan(-15);
+    hold(game, ['Space'], 0.1);
+    expect(game.walker.fall!.opened).toBe(true);
+    hold(game, [], 2);
+    expect(game.walker.vy).toBeGreaterThan(-5.5);
+    expect(game.walker.vy).toBeLessThan(-4.5);
+    const glide = () => Math.hypot(game.walker.fall!.vx, game.walker.fall!.vz);
+    hold(game, [], 3);
+    expect(glide()).toBeCloseTo(6, 0);
+    hold(game, ['KeyW'], 3);
+    expect(glide()).toBeCloseTo(9, 0);
+    hold(game, ['KeyS'], 3);
+    expect(glide()).toBeCloseTo(3, 0);
+    const yaw = game.walker.yaw;
+    hold(game, ['KeyD'], 2);
+    expect(Math.abs(Math.atan2(Math.sin(game.walker.yaw - yaw), Math.cos(game.walker.yaw - yaw)))).toBeGreaterThan(0.8);
+  });
+
+  it('opens by itself 150 m above the ground, and lands you on your feet', () => {
+    const { game } = inFlight(400);
+    game.interact();
+    let opened = Infinity;
+    for (let t = 0; t < 200 && game.walker.fall; t += 1 / 60) {
+      hold(game, [], 1 / 60);
+      if (game.walker.fall?.opened && opened === Infinity) opened = game.walker.y - game.world.ground(game.walker.x, game.walker.z, 1e4).y;
+    }
+    expect(opened).toBeLessThanOrEqual(151);
+    expect(opened).toBeGreaterThan(130);
+    expect(game.walker.fall).toBeNull();
+    expect(game.knockedOut).toBe(0);
+    expect(game.health).toBe(100);
+    expect(game.walker.y).toBeCloseTo(game.world.ground(game.walker.x, game.walker.z, 1e4).y, 1);
+  });
+
+  it('knocks you out if you hit the ground at 20 m/s', () => {
+    const game = apron({ ramp: false });
+    game.walker.fall = { vx: 0, vz: 0, opened: false, open: 0 };
+    game.walker.y = 12;
+    game.walker.vy = -20;
+    hold(game, [], 2);
+    expect(game.knockedOut).toBeGreaterThan(0);
+  });
+
+  it('leaves the empty plane flying level on its heading', () => {
+    const { game, p } = inFlight(800);
+    const height = p.body.position.y,
+      heading = p.body.yaw;
+    game.interact();
+    // Watch it go (otherwise, out of sight, it would go home).
+    for (let t = 0; t < 20; t += 1 / 60) {
+      const b = p.body.position;
+      game.eye = { x: b.x, y: b.y, z: b.z + 80, dx: 0, dz: -1 };
+      hold(game, [], 1 / 60);
+    }
+    expect(Math.abs(p.body.position.y - height)).toBeLessThan(30);
+    expect(Math.abs(Math.atan2(Math.sin(p.body.yaw - heading), Math.cos(p.body.yaw - heading)))).toBeLessThan(10 * rad);
+    expect(p.crashed).toBe(false);
+  });
+});

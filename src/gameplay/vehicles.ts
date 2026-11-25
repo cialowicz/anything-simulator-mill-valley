@@ -71,7 +71,7 @@ export interface CarSpec {
 
 export interface PlaneSpec {
   kind: 'plane';
-  style: 'cessna' | 'a37';
+  style: 'cessna' | 'a37' | 'cargo';
   name: string;
   paint: Color;
   trim: Color;
@@ -95,8 +95,18 @@ export interface PlaneSpec {
   gear: [Vec3, Vec3, Vec3];
   wheelRadius: number;
   cgHeight: number;
-  /** Propeller hub for propeller aircraft. */
+  /** Propeller hub for single-engine propeller aircraft. */
   propeller?: Vec3;
+  /** Propeller hubs for multi-engine aircraft. */
+  propellers?: Vec3[];
+  /** Fuselage half-width for collisions, when it's wider than a light airplane's. */
+  fuselageRadius?: number;
+  /** Fastest roll, rad/s (1.2 unless set). */
+  rollRate?: number;
+  /** The cargo hold: floor height, front and back (ramp hinge) along z, and inside width. */
+  hold?: { floor: number; front: number; back: number; width: number };
+  /** The rear ramp: hinged at the hold's back edge, `length` long, reaching the ground when down. */
+  ramp?: { length: number };
   /** Jet exhaust nozzles for jets. */
   exhausts?: Vec3[];
   eye: Vec3;
@@ -579,6 +589,43 @@ export const specs = {
     cgHeight: 1.2,
     propeller: [0, 1.15, -3.0],
     eye: [-0.3, 1.82, -0.45],
+  }),
+  cargo: plane({
+    style: 'cargo',
+    name: 'C-130 Hercules',
+    paint: 0x8a939a,
+    trim: 0x5b646b,
+    length: 29.8,
+    wingspan: 40.4,
+    height: 11.6,
+    mass: 40000,
+    wingArea: 162,
+    thrust: 135000,
+    thrustFade: 220,
+    liftSlope: 5.2,
+    liftZero: 0.35,
+    maxLift: 1.8,
+    dragZero: 0.03,
+    induced: 0.045,
+    wingHeight: 5.6,
+    gear: [
+      [0, 0, -9.8],
+      [-2.3, 0, 1.4],
+      [2.3, 0, 1.4],
+    ],
+    wheelRadius: 0.6,
+    cgHeight: 2.6,
+    propellers: [
+      [-10.8, 5.1, -5.9],
+      [-5.4, 5.1, -6.3],
+      [5.4, 5.1, -6.3],
+      [10.8, 5.1, -5.9],
+    ],
+    fuselageRadius: 2.1,
+    rollRate: 0.7,
+    hold: { floor: 1.05, front: -6.5, back: 6.4, width: 3.1 },
+    ramp: { length: 4.2 },
+    eye: [-0.6, 4.1, -12.2],
   }),
   jet: plane({
     style: 'a37',

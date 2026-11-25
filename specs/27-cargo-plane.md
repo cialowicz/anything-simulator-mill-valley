@@ -1,0 +1,60 @@
+# The cargo plane and the parachute
+
+**Status** — Approved and implemented
+
+A four-propeller C-130 Hercules waits on the Richardson Bay apron. It's big, heavy and slow, and needs most of a runway. Lower its rear ramp and you can drive a car or bike straight into the hold, fly it to Stinson Beach, and drive it out again. Or open the ramp in the air and jump, with a parachute.
+
+## The airplane
+
+| | C-130 Hercules |
+| --- | --- |
+| Size | 29.8 m long, 40.4 m wingspan, 11.6 m tall. A high wing 5.6 m up, four turboprops, a tall fin, and a rear ramp under the upswept tail. |
+| Weight and power | 40 t, with 135 kN of static thrust from its four propellers. |
+| Take-off | Lifts off at about 50 m/s, within 800 m with full throttle and the aim raised 10°. |
+| Handling | Rolls at up to 0.7 rad/s, and turns slowly. The rudder and mouse aim work as on the other airplanes ([spec 05](05-flight.md)). |
+| Landing | Lands on either runway like the others, and brakes to a stop within 800 m of touching down. |
+| Sound | A deep, steady turboprop drone. |
+| Where | On the Richardson Bay Airfield apron, beside the Cessna, nose toward the runway. Like every vehicle, it goes home once you leave it out of sight. |
+
+- Its body is solid along the whole fuselage. Its wings are solid only at wing height, so cars drive underneath them.
+
+## The ramp
+
+- **B** lowers or raises the ramp, on the ground or in the air. It takes 3 s. The HUD shows **Ramp open** while it's down.
+
+## Taking a car along
+
+| Doing this | Happens |
+| --- | --- |
+| Drive a car or bike up to the lowered ramp of a stopped cargo plane, slower than 6 m/s, heading within 60° of the plane's nose | The vehicle rolls up the ramp into the hold over 2 s and parks there, and you take the pilot's seat. The HUD says **Loaded the (vehicle) · B closes the ramp**. |
+| Fly with a vehicle in the hold | It rides along inside. Nothing can hit it, it can't be taken, and it never goes home on its own. |
+| On the ground, stopped, ramp down, with a vehicle aboard: press **E** | The vehicle rolls down the ramp, and you're in it, behind the plane. |
+| Press **E** with the ramp up | You get out on foot as usual. The vehicle stays aboard. |
+
+- The hold takes one vehicle at a time. Every car and bike fits.
+- The prompt names what you can do: **E · Drive the (vehicle) out**.
+
+## Jumping
+
+- In the air with the ramp down, **E** jumps out the back. You fall, steering a little with **WASD**.
+- **Space** opens the parachute. It opens by itself 150 m above the ground if you haven't. It takes 1.5 s to slow you to a 5 m/s descent.
+- Under the canopy you glide forward at 6 m/s. **A** and **D** turn, **W** speeds you up to 9 m/s, and **S** slows you to 3 m/s.
+- You land on your feet, or swim if you come down in water. Hitting the ground faster than 12 m/s without the parachute is a knockout, as any hard fall is.
+- The empty plane flies on, wings level, holding its heading and the height you left it at, with at least 70% throttle. It goes home with anything in its hold once it's out of sight.
+- The HUD shows **Free fall · Space opens the parachute**, then **Parachute · A/D turn · W/S speed**.
+
+## Acceptance checks
+
+These are unit tests in `tests/unit/cargo-plane.test.ts`, except where marked.
+
+| Check | Pass condition |
+| --- | --- |
+| Take-off and landing | The Hercules lifts off between 45 and 56 m/s within 800 m. It touches down gently and stops within 800 m. |
+| Solid body, open wings | A car hits the fuselage anywhere along its length, but drives under a wing untouched. |
+| Ramp | B takes 3 s to lower or raise it. It works on the ground and in the air. |
+| Loading | A car at 4 m/s heading for the lowered ramp is taken aboard and you're the pilot. At 8 m/s, broadside, or with the ramp up, it isn't. A second vehicle isn't taken while one is aboard. |
+| Carried | In flight, the car stays in the hold, ignores collisions, can't be entered, and isn't sent home. |
+| Driving out | E with the ramp down on the ground rolls the car out behind the plane with you in it. E with the ramp up leaves you on foot and the car aboard. |
+| Parachute | E with the ramp down in the air drops you in free fall. Space, or 150 m above the ground, opens the parachute, which slows you to 5 m/s within 2 s. A/D turn and W/S change the glide. You land on your feet. A 20 m/s fall onto the ground without it knocks you out. |
+| Empty plane | The plane holds its height within 30 m and its heading within 10° for 20 s after you jump. |
+| In the browser | `tests/e2e/27-cargo-plane.spec.ts`: drive the Maluch into the Hercules, fly it, land, and drive out; then jump with the parachute and land. |

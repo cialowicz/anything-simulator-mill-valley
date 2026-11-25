@@ -8,7 +8,7 @@ import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
 import { carModel, carParts, heroLook, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
 import { dent, engineAt, stage } from '../gameplay/damage';
-import { MeshData } from '../world/lowpoly';
+import { MeshData, orientToward, type Vec3 as V } from '../world/lowpoly';
 import type { WeaponId } from '../gameplay/weapons';
 import { Animator, groundLift, joints, posePoints, skeleton, type Pose, type Skeleton } from '../gameplay/animation';
 import { Quat as BodyQuat, V3 } from '../physics/math';
@@ -39,6 +39,10 @@ class VehicleRig {
   readonly root: Entity;
   readonly wheels: Entity[] = [];
   readonly propeller?: Entity;
+  /** Further propellers on a multi-engine airplane (the first is `propeller`). */
+  readonly extraProps: Entity[] = [];
+  /** A rear ramp's hinge, turned about x to open and shut it. */
+  readonly ramp?: Entity;
   /** Headlight and taillight glow, shown at night. */
   readonly lamps?: Entity;
 
@@ -74,6 +78,24 @@ class VehicleRig {
       });
       this.propeller.setLocalPosition(...model.propeller.hub);
       this.root.addChild(this.propeller);
+    }
+    if (model.propellers) {
+      const mesh = cached(app, key + ':props', () => model.propellers!.mesh);
+      model.propellers.hubs.forEach((hub, i) => {
+        const prop = meshEntity(app.graphicsDevice, 'Propeller', mesh, { castShadows: false });
+        prop.setLocalPosition(...hub);
+        this.root.addChild(prop);
+        if (i === 0) (this as { propeller?: Entity }).propeller = prop;
+        else this.extraProps.push(prop);
+      });
+    }
+    if (model.ramp) {
+      const hinge = new Entity('Ramp');
+      hinge.setLocalPosition(...model.ramp.hinge);
+      hinge.addChild(meshEntity(app.graphicsDevice, 'Ramp deck', cached(app, key + ':ramp', () => model.ramp!.mesh)));
+      hinge.setLocalEulerAngles((model.ramp.closed * 180) / Math.PI, 0, 0);
+      this.root.addChild(hinge);
+      this.ramp = hinge;
     }
     app.root.addChild(this.root);
   }
@@ -208,6 +230,13 @@ export class PlayerVehicleActor {
     if (this.rig.propeller && p instanceof Plane) {
       this.prop += dt * (8 + p.engine * 70);
       this.rig.propeller.setLocalEulerAngles(0, 0, (this.prop * 180) / Math.PI);
+      // Each further propeller a little out of step, so they don't strobe together.
+      this.rig.extraProps.forEach((e, i) => e.setLocalEulerAngles(0, 0, ((this.prop + (i + 1) * 0.7) * 180) / Math.PI));
+    }
+    const ramp = this.rig.model.ramp;
+    if (this.rig.ramp && ramp) {
+      const open = this.entry.ramp ?? 0;
+      this.rig.ramp.setLocalEulerAngles(((ramp.closed + (ramp.open - ramp.closed) * open) * 180) / Math.PI, 0, 0);
     }
     this.updateDents();
     this.updateParts();
@@ -403,6 +432,7 @@ export class WalkerActor {
   private look: PersonLook;
   private model: PersonModel;
   private weapon: { id: WeaponId; entity: Entity } | null = null;
+  private canopy: Entity | null = null;
   constructor(
     private readonly app: AppBase,
     private readonly world: PhysicsWorld,
@@ -520,6 +550,24 @@ export class WalkerActor {
       return;
     }
     this.lift = 0;
+    const f = w.fall;
+    if (this.canopy) this.canopy.enabled = Boolean(f?.opened);
+    if (f && !f.opened) {
+      // Free fall: spread out, belly down, facing where you're headed.
+      const q = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0).mul(new Quat().setFromEulerAngles(-80, 0, 0));
+      this.person.tumble(new Vec3(w.x, w.y + 0.9, w.z), q);
+      return;
+    }
+    if (f) {
+      // Hanging under the canopy, which billows open as it fills.
+      this.person.stand(w.x, w.y, w.z, w.yaw);
+      const canopy = (this.canopy ??= this.buildCanopy());
+      canopy.setPosition(w.x, w.y, w.z);
+      canopy.setEulerAngles(0, (w.yaw * 180) / Math.PI, 0);
+      const open = 0.25 + 0.75 * f.open;
+      canopy.setLocalScale(open, 0.5 + 0.5 * f.open, open);
+      return;
+    }
     if (w.underwater) {
       // Diving: stretched out flat, swimming where you look.
       const q = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0).mul(new Quat().setFromEulerAngles(-75, 0, 0));
@@ -527,6 +575,33 @@ export class WalkerActor {
       return;
     }
     this.person.stand(w.x, w.y, w.z, w.yaw);
+  }
+
+  /** A striped canopy on its lines, drawn from both sides since you see it from below. */
+  private buildCanopy() {
+    const m = new MeshData();
+    const sides = 12;
+    const ring = (radius: number, y: number): V[] =>
+      Array.from({ length: sides }, (_, i) => [Math.cos((i / sides) * Math.PI * 2) * radius, y, Math.sin((i / sides) * Math.PI * 2) * radius]);
+    const top: V = [0, 7.4, 0],
+      upper = ring(2.3, 7.05),
+      lower = ring(3.6, 6.1);
+    const colors = [0xd8392c, 0xf4f1ea, 0xf2c230];
+    const both = (pts: V[], color: number) => {
+      m.polygon(orientToward(pts, [0, 20, 0]), color);
+      m.polygon(orientToward(pts, [0, 0, 0]), color);
+    };
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      const color = colors[i % colors.length];
+      both([top, upper[i], upper[j]], color);
+      both([upper[i], lower[i], lower[j], upper[j]], color);
+    }
+    // Lines from the harness at the shoulders to the canopy's edge.
+    for (let i = 0; i < sides; i += 2) m.cylinder([lower[i][0] * 0.05, 1.5, lower[i][2] * 0.05], lower[i], 0.015, 0.015, 3, 0x3a3d40);
+    const e = meshEntity(this.app.graphicsDevice, 'Parachute', m);
+    this.app.root.addChild(e);
+    return e;
   }
 }
 

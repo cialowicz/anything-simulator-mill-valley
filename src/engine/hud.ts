@@ -128,7 +128,8 @@ export function createHud(
     const p = game.active;
     const c = game.current;
     const plane = game.plane;
-    const name = game.vehicle?.name ?? 'On foot';
+    const sky = game.walker.fall;
+    const name = game.vehicle?.name ?? (sky ? (sky.opened ? 'Parachute' : 'Free fall') : 'On foot');
     set('view', game.firstPerson ? 'First person' : 'Third person');
     set('mode', name);
     const racing = game.mode === game.layout.raceVehicle;
@@ -253,11 +254,16 @@ export function createHud(
     let prompt = game.notice;
     if (!prompt) {
       const spot = c ? undefined : game.nearbySpot();
-      if (spot) prompt = (spot.kind === 'barber' ? 'E · Get a haircut at ' : 'E · Try on clothes at ') + shopTitle(spot);
+      if (sky) prompt = sky.opened ? 'A/D turn · W faster · S slower' : 'Space · Open the parachute';
+      else if (spot) prompt = (spot.kind === 'barber' ? 'E · Get a haircut at ' : 'E · Try on clothes at ') + shopTitle(spot);
       else if (!c) prompt = nearby ? (nearby.startsWith('npc:') ? 'E · Take the ' : 'E · Enter ') + game.targetName(nearby) : '';
       else if (game.car && Math.abs(p.speed) > 4) prompt = 'E · Jump out (ouch!)';
       else if (plane?.crashed) prompt = 'R · Reset aircraft';
       else if (plane?.stalled) prompt = '⚠ Stall! Lower the nose and add throttle';
+      else if (plane && c.ramp !== undefined && c.ramp >= 1 && plane.airborne) prompt = 'E · Jump out the back · Ramp open';
+      else if (plane && c.ramp !== undefined && c.ramp >= 1 && c.cargo && Math.abs(p.speed) <= 0.5)
+        prompt = 'E · Drive the ' + (game.entry(c.cargo)?.spec.name ?? 'cargo') + ' out';
+      else if (plane && c.ramp !== undefined && c.ramp > 0) prompt = c.ramp >= 1 ? 'Ramp open · B raises it' : c.rampDown ? 'Lowering the ramp…' : 'Raising the ramp…';
       else if (game.car?.flooded) prompt = 'R · Tow the car back';
       else if (game.car && c.condition <= 0) prompt = 'Engine wrecked · R to tow';
       else if (Math.abs(p.speed) <= 0.5 && !(plane?.airborne ?? false)) prompt = 'E · Exit ' + name;
@@ -266,7 +272,7 @@ export function createHud(
     set(
       'keys',
       plane
-        ? `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb) · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · Tab map · V view · R reset · Esc pause`
+        ? `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb) · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}Tab map · V view · R reset · Esc pause`
         : c
           ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · Tab map · V view · R reset · Esc pause`
           : 'WASD walk · Shift run · Space jump · E enter or take a car · 1–4 weapons · Click fire · Tab map · Esc pause',

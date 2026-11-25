@@ -228,7 +228,8 @@ describe('detailed buildings', () => {
     expect(a.triangleCount / 2000).toBeLessThan(320);
     expect(a.triangleCount / 2000).toBeGreaterThan(60);
     expect(Array.from(build().positions)).toEqual(Array.from(a.positions));
-  });
+    // Two builds of 2000 buildings: give it room beside the rest of the suite.
+  }, 20_000);
 });
 
 describe('roads and terrain', () => {
