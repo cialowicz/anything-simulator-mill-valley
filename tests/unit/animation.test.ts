@@ -19,8 +19,17 @@ const peak = (poses: Pose[], f: (p: Pose) => number) => Math.max(...poses.map((p
 
 describe('walk and run cycles', () => {
   it('swings the legs in opposite phase', () => {
-    for (const p of cycle({ ...still, forward: 1.4 }).slice(30))
-      expect(x(p, 'leftThigh') + x(p, 'rightThigh')).toBeCloseTo(0, 0);
+    for (const forward of [1.4, 4.2, 7.5]) {
+      const poses = cycle({ ...still, forward }).slice(30);
+      const l = poses.map((p) => x(p, 'leftThigh')),
+        r = poses.map((p) => x(p, 'rightThigh'));
+      const mean = (v: number[]) => v.reduce((s, a) => s + a, 0) / v.length;
+      const ml = mean(l),
+        mr = mean(r);
+      const cov = l.reduce((s, a, i) => s + (a - ml) * (r[i] - mr), 0);
+      const sd = Math.sqrt(l.reduce((s, a) => s + (a - ml) ** 2, 0) * r.reduce((s, a) => s + (a - mr) ** 2, 0));
+      expect(cov / sd).toBeLessThan(-0.5);
+    }
   });
 
   it('bends knees only backward and elbows only forward in every state', () => {
@@ -341,10 +350,9 @@ describe('smooth changes', () => {
 });
 
 describe('monster gaits', () => {
-  it('reaches forward like a zombie, hunches like a runner, and hangs heavy arms like a brute', () => {
+  it('shambles hunched like a zombie, hunches like a runner, and hangs heavy arms like a brute', () => {
     const zombie = cycle({ ...still, forward: 1, monster: 'zombie' }, 0.5).at(-1)!;
-    expect(x(zombie, 'leftUpperArm')).toBeGreaterThan(70);
-    expect(x(zombie, 'rightUpperArm')).toBeGreaterThan(70);
+    expect(x(zombie, 'torso')).toBeLessThan(-25);
     const runner = cycle({ ...still, forward: 6, monster: 'runner' }, 0.5).at(-1)!;
     expect(x(runner, 'torso')).toBeLessThan(-25);
     const brute = cycle({ ...still, forward: 2, monster: 'brute' }, 0.5).at(-1)!;

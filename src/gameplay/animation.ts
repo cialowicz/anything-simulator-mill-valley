@@ -9,8 +9,9 @@
 import { Quat, V3 } from '../physics/math';
 import { heroLook, personModel } from '../world/models/people';
 import { weaponGrips } from '../world/models/weapons';
-import { bodyRig, jointFrames, joints, nearestAngles, solveArm, type Angles, type BodyRig, type Joint, type Skeleton } from './ik';
+import { bodyRig, eulerQuat, jointFrames, joints, nearestAngles, solveArm, type Angles, type BodyRig, type Joint, type Skeleton } from './ik';
 import type { WeaponId } from './weapons';
+import clipData from './clips.json';
 
 export { eulerQuat, joints, skeleton, type Angles, type Bone, type Joint, type Skeleton } from './ik';
 
@@ -40,6 +41,8 @@ export interface Motion {
   airborne: boolean;
   vy: number;
   swimming: boolean;
+  /** Diving below the surface, rather than swimming on it. */
+  underwater?: boolean;
   height: number;
   /** Heading in radians (positive turns left), so the animator can tell when you turn. */
   yaw?: number;
@@ -105,6 +108,61 @@ function flopPose(time: number, energy: number, seed: number): Pose {
 }
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
+
+// ---------------------------------------------------------------------------------------
+// Recorded clips (see scripts/bake-clips.mjs): frames of [hip height change in hip heights,
+// then each joint's Euler degrees in joint order].
+
+type Clip = { duration: number; loop: boolean; frames: number[][]; phase?: number };
+export type ClipName = keyof typeof clipData.clips;
+const clips = clipData.clips as Record<ClipName, Clip>;
+const fps = clipData.fps;
+
+/** How long one pass of a clip takes, in seconds. */
+export const clipLength = (name: ClipName) => (clips[name].frames.length - 1) / fps;
+
+/** A clip's pose `time` seconds in (looping clips wrap, others hold their ends). */
+export function clipPose(name: ClipName, time: number, hipHeight = 0): Pose {
+  const c = clips[name];
+  const last = c.frames.length - 1;
+  let f = time * fps;
+  f = c.loop ? ((f % last) + last) % last : clamp(f, 0, last);
+  const i = Math.min(last - 1, Math.floor(f)),
+    k = f - i;
+  const a = c.frames[i],
+    b = c.frames[i + 1];
+  const j = blank();
+  joints.forEach((joint, n) => {
+    const o = 1 + n * 3;
+    j[joint] = [a[o] + (b[o] - a[o]) * k, a[o + 1] + (b[o + 1] - a[o + 1]) * k, a[o + 2] + (b[o + 2] - a[o + 2]) * k];
+  });
+  return { bob: (a[0] + (b[0] - a[0]) * k) * hipHeight, joints: j };
+}
+
+/** A locomotion cycle's pose at `phase` (0–1), where 0 is the left foot reaching forward. */
+function cyclePose(name: ClipName, phase: number) {
+  const p = phase + (clips[name].phase ?? 0);
+  return clipPose(name, (p - Math.floor(p)) * clipLength(name));
+}
+
+/** Where the landing clip touches down: a little before its deepest squat. */
+const touchdown = (() => {
+  const frames = clips.jumpLand.frames;
+  let low = 0;
+  frames.forEach((f, i) => {
+    if (f[0] < frames[low][0]) low = i;
+  });
+  return Math.max(0, low / fps - 0.12);
+})();
+const landingTime = 0.55;
+
+/** Gaits by speed (m/s for someone 1.75 m tall): which clip plays at its own pace. */
+const gaits: { clip: ClipName; speed: number }[] = [
+  { clip: 'walk', speed: 1.3 },
+  { clip: 'jog', speed: 4.2 },
+  { clip: 'sprint', speed: 7.5 },
+];
+const zombieGait: { clip: ClipName; speed: number }[] = [{ clip: 'zombieWalk', speed: 1 }];
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Blends joints (not the hips' height), carrying the target's prop. */
@@ -153,7 +211,8 @@ const defaultRig = () => (heroRig ??= bodyRig(personModel({ ...heroLook, height:
 
 /** How long to crossfade from one state to another, in seconds. */
 function fadeTime(from: string, to: string) {
-  if (from.startsWith('air') && to.startsWith('stand')) return 0.08;
+  if (from.startsWith('air') && to.startsWith('stand')) return 0.15;
+  if (to.startsWith('air')) return 0.22;
   if (to.startsWith('tumble')) return 0.1;
   if (to.endsWith('-swing')) return 0.06;
   if (from.split('|')[1] !== to.split('|')[1]) return 0.25;
@@ -164,7 +223,11 @@ export class Animator {
   private phase: number;
   private time: number;
   private wasAirborne = false;
-  private land = 0;
+  /** Seconds into the landing, or -1 when not landing. */
+  private landing = -1;
+  /** Locomotion cycle phase, 0–1. */
+  private cycle = 0;
+  private swimTime = 0;
   private lastTumble: { mode: 'tuck' | 'flop'; seed: number } = { mode: 'tuck', seed: 0 };
   private readonly rig: BodyRig;
   private last: Pose | null = null;
@@ -180,6 +243,7 @@ export class Animator {
     this.rig = rig ?? defaultRig();
     this.time = seed * 7.31;
     this.phase = seed * 1.7;
+    this.cycle = (seed * 0.37) % 1;
     this.random = (Math.imul(seed + 1, 2654435761) >>> 0) || 1;
     this.glance.next = this.time + 1 + this.rand() * 2;
   }
@@ -220,26 +284,28 @@ export class Animator {
       state = 'air';
       this.wasAirborne = true;
     } else {
-      if (this.wasAirborne) this.land = 0.25;
+      if (this.wasAirborne) this.landing = 0;
       this.wasAirborne = false;
       pose = this.stand(dt, m);
       state = 'stand';
-      if (this.land > 0) {
-        const k = this.land / 0.25;
-        pose.bob -= 0.12 * k;
-        for (const t of ['leftThigh', 'rightThigh'] as const) pose.joints[t][0] += 40 * k;
-        for (const s of ['leftShin', 'rightShin'] as const) pose.joints[s][0] -= 70 * k;
-        pose.joints.torso[0] -= 10 * k;
-        this.land = Math.max(0, this.land - dt);
+      if (this.landing >= 0) {
+        // Touch down with the landing clip, fading out (quicker when moving on).
+        const moving = clamp(Math.hypot(m.forward, m.side) / 2, 0, 1);
+        const w = (1 - smooth(clamp(this.landing / landingTime, 0, 1))) * (1 - 0.6 * moving);
+        pose = mixPose(pose, clipPose('jumpLand', touchdown + this.landing), w);
+        this.landing += dt;
+        if (this.landing >= landingTime) this.landing = -1;
       }
     }
-    if (m.monster && !m.tumble) this.monsterGait(pose, m.monster);
+    if (m.monster && m.monster !== 'zombie' && !m.tumble) this.monsterGait(pose, m.monster);
     const hold = m.hold && !m.tumble && !m.riding && !gettingUp && !m.swimming ? m.hold : undefined;
     state += '|' + (hold ? hold.weapon + (hold.weapon === 'bat' && hold.swing >= 0 ? '-swing' : '') : '');
     // Joints only bend the way joints bend.
     for (const knee of ['leftShin', 'rightShin'] as const) pose.joints[knee][0] = Math.min(0, pose.joints[knee][0]);
     for (const elbow of ['leftForearm', 'rightForearm'] as const) pose.joints[elbow][0] = Math.max(0, pose.joints[elbow][0]);
     if (hold) this.holdWeapon(pose, m, hold);
+    // On the ground, the hips sit where the lower foot touches it.
+    if (state.startsWith('stand')) pose.bob = this.groundBob(pose);
 
     if (state !== this.state) {
       if (this.last) this.fade = { from: this.last, t: 0, duration: fadeTime(this.state, state) };
@@ -255,8 +321,59 @@ export class Animator {
     return out;
   }
 
-  /** Standing, walking and running, blended by speed. */
+  /** Standing, walking and running from the clips, blended by speed, with the side-step layered in. */
   private stand(dt: number, m: Motion): Pose {
+    const speed = Math.hypot(m.forward, m.side);
+    const scale = this.rig.height / 1.75;
+    const zombie = m.monster === 'zombie';
+    const bands = (zombie ? zombieGait : gaits).map((g) => ({ clip: g.clip, speed: g.speed * scale }));
+    let i = 0;
+    while (i < bands.length - 1 && speed > bands[i + 1].speed) i++;
+    const lo = bands[i],
+      hi = bands[Math.min(i + 1, bands.length - 1)];
+    const w = hi === lo ? 0 : clamp((speed - lo.speed) / (hi.speed - lo.speed), 0, 1);
+    // Each clip plays at a pace for its speed; the cycles share one phase so they blend in step.
+    const pace = (b: { clip: ClipName; speed: number }) => clamp(speed / b.speed, 0.6, 1.5) / clipLength(b.clip);
+    const direction = m.forward < -0.1 ? -1 : 1;
+    this.cycle += dt * direction * (pace(lo) * (1 - w) + pace(hi) * w);
+    this.cycle -= Math.floor(this.cycle);
+    const moving = mixPose(cyclePose(lo.clip, this.cycle), cyclePose(hi.clip, this.cycle), w);
+    // Standing: the clips' idles share a fighter's staggered stance, so townsfolk keep the
+    // relaxed procedural one (zombies sway with theirs).
+    const resting = zombie ? clipPose('zombieIdle', this.time) : this.sideStep(0, { ...m, forward: 0, side: 0 });
+    const a = smooth(clamp(speed / (0.5 * bands[0].speed), 0, 1));
+    let pose = mixPose(resting, moving, a);
+    // Strafing steps sideways.
+    const side = this.sideStep(dt, m);
+    const aside = speed > 0.05 ? Math.abs(m.side) / speed : 0;
+    if (aside > 0) pose = mixPose(pose, side, aside * a);
+    // The head glances around at rest and leads turns; a runner leans into them.
+    this.lookAround(dt);
+    const lead = clamp(((this.turn * 180) / Math.PI) * 0.12, -25, 25);
+    const lean = clamp(((Math.atan2(speed * this.turn, 9.8) * 180) / Math.PI) * 0.5, -12, 12);
+    pose.joints.head[0] += this.glance.pitch * (1 - a);
+    pose.joints.head[1] += this.glance.yaw * (1 - a) + lead;
+    pose.joints.torso[2] += lean;
+    return pose;
+  }
+
+  /** How far to drop the hips so the lower sole rests on the ground. */
+  private groundBob(pose: Pose) {
+    const bones = this.rig.bones;
+    let low = Infinity;
+    for (const [thigh, shin] of [
+      ['leftThigh', 'leftShin'],
+      ['rightThigh', 'rightShin'],
+    ] as const) {
+      const q = eulerQuat(pose.joints[thigh]);
+      const knee = bones[thigh].pivot.add(q.rotate(bones[shin].pivot));
+      low = Math.min(low, knee.add(q.multiply(eulerQuat(pose.joints[shin])).rotate(bones[shin].points[1])).y);
+    }
+    return -low;
+  }
+
+  /** A procedural walk and idle: the idle stance, and stepping sideways (the clips only walk forward). */
+  private sideStep(dt: number, m: Motion): Pose {
     const speed = Math.hypot(m.forward, m.side);
     const run = clamp((speed - 2.4) / 2.6, 0, 1);
     const a = clamp(speed / 1.3, 0, 1);
@@ -294,15 +411,11 @@ export class Animator {
     // The torso twists and rolls with the stride and leans into turns at speed.
     const lean = -(2 + 11 * run) * a;
     const twist = Math.sin(p) * (5 + 5 * run) * a;
-    const turnLean = clamp((Math.atan2(speed * this.turn, 9.8) * 180) / Math.PI * 0.5, -12, 12);
-    const roll = Math.sin(p) * 3 * a + 2.5 * shift * idle + turnLean;
+    const roll = Math.sin(p) * 3 * a + 2.5 * shift * idle;
     j.torso = [lean + breathe * 1.2 * idle, twist - aside * 8 * a, roll];
-    // The head stays steady against the torso, leads turns, and glances around at rest.
-    this.lookAround(dt);
-    const lead = clamp(((this.turn * 180) / Math.PI) * 0.12, -25, 25);
-    j.head = [-lean * 0.5 + this.glance.pitch * idle, -twist * 0.75 + this.glance.yaw * idle + lead, -roll * 0.6];
-    const bob = (0.015 + 0.04 * run) * a * Math.cos(2 * p) - (0.01 + 0.03 * run) * a - 0.008 * Math.abs(shift) * idle;
-    return { bob, joints: j };
+    // The head stays steady against the torso.
+    j.head = [-lean * 0.5, -twist * 0.75, -roll * 0.6];
+    return { bob: 0, joints: j };
   }
 
   /** Every few seconds a standing person glances somewhere new, or back ahead. */
@@ -468,30 +581,19 @@ export class Animator {
       j.torso = [-5, 0, 0];
       return { bob: 0, joints: j };
     }
-    j.leftThigh = [40, 0, 0];
-    j.rightThigh = [25, 0, 0];
-    j.leftShin = [-70, 0, 0];
-    j.rightShin = [-55, 0, 0];
-    j.leftUpperArm = [-15, 0, -35];
-    j.rightUpperArm = [-15, 0, 35];
-    j.leftForearm = j.rightForearm = [35, 0, 0];
-    j.torso = [-8, 0, 0];
-    return { bob: 0, joints: j };
+    // Up and over: the jump clip's tucked loop.
+    return { ...clipPose('jumpLoop', t), bob: 0 };
   }
 
+  /** The front crawl when moving, blended with treading water when still. */
   private swim(dt: number, m: Motion): Pose {
-    this.phase += dt * (2 * Math.PI) * (0.6 + 0.3 * Math.min(1, Math.abs(m.forward)));
-    const p = this.phase;
-    const j = blank();
-    j.leftUpperArm = [70 + 60 * Math.sin(p), 0, -(20 + 20 * Math.cos(p))];
-    j.rightUpperArm = [70 + 60 * Math.sin(p), 0, 20 + 20 * Math.cos(p)];
-    j.leftForearm = j.rightForearm = [30 + 30 * Math.max(0, Math.sin(p)), 0, 0];
-    j.leftThigh = [20 + 15 * Math.sin(p + Math.PI), 0, -8];
-    j.rightThigh = [20 + 15 * Math.sin(p + Math.PI), 0, 8];
-    j.leftShin = j.rightShin = [-(40 + 30 * Math.max(0, Math.cos(p))), 0, 0];
-    j.torso = [-10, 0, 0];
-    j.head = [12, 0, 0];
-    return { bob: 0, joints: j };
+    const speed = Math.abs(m.forward);
+    this.swimTime += dt * clamp(speed / 1.5, 0.7, 1.4);
+    const crawl = smooth(clamp(speed / 1.2, 0, 1));
+    const pose = mixPose(clipPose('swimIdle', this.time), clipPose('swim', this.swimTime), crawl);
+    // At the surface a crawl lies with its back just under the water, where treading holds the head.
+    const hip = this.rig.bones.torso.pivot.y;
+    return { ...pose, bob: m.underwater ? 0 : crawl * (0.85 * this.rig.height - hip - 0.1) };
   }
 }
 

@@ -54,3 +54,12 @@ The recordings in `audio/` are trimmed from these sources, all released under [C
 Every vehicle, person, tree, building and prop is generated in code by the game, in `src/world/`. The game uses no image textures and no downloaded 3D models.
 
 The first builds used Sketchfab vehicle models by NETRUNNER_pl, Comrade1280, KOG_THORNS and 42manako (CC BY 4.0) and Poly Haven textures (CC0). Those files were removed when the game switched to its low-poly style. They remain in the project's git history.
+
+## Animation
+
+The walk, jog, sprint, jump, swim and zombie motions (and talking, sitting and getting-up clips kept for later) come from two CC0 packs by Quaternius, retargeted onto the game's code-built people by `scripts/bake-clips.mjs` into `src/gameplay/clips.json`:
+
+| Pack | Source | License |
+| --- | --- | --- |
+| Universal Animation Library (Standard) | https://opengameart.org/content/universal-animation-library | CC0 |
+| Universal Animation Library 2 (Standard) | https://opengameart.org/content/universal-animation-library-2 | CC0 |
