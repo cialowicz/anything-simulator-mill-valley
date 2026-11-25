@@ -1,3 +1,5 @@
+import { Furniture } from '../gameplay/furniture';
+import { streetlightSpots } from '../world/street';
 import {
   AppBase,
   Quat,
@@ -114,6 +116,24 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   });
   traffic.air = new AirTraffic(world.airfield, world);
   const control = new TrafficControl(world, world.controls);
+  // Street furniture: streetlights, stop signs, signal poles, and the shops' and garages'
+  // signs. All solid; most get knocked flat by a fast car.
+  const shops = shopSpots(world);
+  const garageList = garageSpots(world);
+  const furniture = new Furniture(
+    [
+      ...streetlightSpots(world).map((l) => ({ kind: 'streetlight' as const, ...l })),
+      ...control.approaches.map((a) => {
+        const p = control.post(a);
+        return { kind: a.kind === 'stop' ? ('stopSign' as const) : ('signal' as const), x: p.x, z: p.z, yaw: Math.atan2(p.dx, p.dz) };
+      }),
+      ...shops.map((s) => ({ kind: s.kind === 'barber' ? ('barberPole' as const) : ('clothesRack' as const), x: s.x, z: s.z, yaw: s.yaw })),
+      ...garageList.map((g) => ({ kind: 'garageSign' as const, x: g.sign.x, z: g.sign.z, yaw: g.yaw })),
+    ],
+    (x, z) => world.terrain.heightAt(x, z),
+  );
+  world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r), ...furniture.near(x, z, r)];
+  game.furniture = furniture;
   traffic.control = control;
   if (settings.traffic) {
     game.npcs = traffic;
@@ -230,7 +250,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
 
   status?.('Building the town…');
-  const scenery = new WorldRenderer(app, world, forest, quality, layout.gates, control, parks);
+  const scenery = new WorldRenderer(app, world, forest, quality, layout.gates, control, parks, furniture);
   const water = new WaterRenderer(app, world.terrain, quality.detail, ocean);
   scenery.creekMaterial = water.creeks;
   const sea = new SeaLifeRenderer(app, sealife);
@@ -249,12 +269,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   sealife.spawnAll(game.active);
   applySky();
   scenery.setSky(sky);
-  // Barber poles and clothing racks outside the real shops.
-  game.spots = shopSpots(world);
-  for (const spot of game.spots) scenery.addProp(spot.kind === 'barber' ? 'barberPole' : 'clothesRack', spot.x, spot.z, spot.yaw);
-  // Garages at the repair shops, tire shops and car dealers, each with a wrench sign.
-  game.garages = garageSpots(world);
-  for (const g of game.garages) scenery.addProp('garageSign', g.sign.x, g.sign.z, g.yaw);
+  // Barber poles and clothing racks outside the real shops, and garages at the repair shops,
+  // tire shops and car dealers, each with a wrench sign (all street furniture, above).
+  game.spots = shops;
+  game.garages = garageList;
   scenery.prime(new Vec3(layout.start.x, 0, layout.start.z));
   // Player vehicles come and go as cars are taken from traffic.
   const vehicles = new Map<string, PlayerVehicleActor>();
@@ -567,6 +585,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       Object.assign(state, { mode: 'plane', speed: plane.airspeed, throttle: plane.engine, plane: c.spec.style === 'a37' ? 'a37' : 'cessna' });
     } else {
       const w = game.walker;
+      state.speed = w.swimming || w.airborne ? 0 : w.speed;
       state.fall = w.tumble ? w.tumble.velocity.length() : Math.max(0, -w.vy);
       // A tap per step.
       if (!game.paused && !w.airborne && !w.tumble && !w.swimming && w.speed > 0.5) {
@@ -578,6 +597,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         }
       }
     }
+    // Leaves brushing past in a bush, on foot or on wheels.
+    if (state.mode !== 'plane') {
+      const a = game.active;
+      state.brush = forest.brush(a.x, a.z, c ? Math.min(1.2, c.spec.kind === 'car' ? c.spec.width / 2 : 1) : 0.3);
+    }
+    // Poles knocked over since last time.
+    for (const ev of furniture.events.splice(0)) audio.clang({ x: ev.x, y: world.terrain.heightAt(ev.x, ev.z) + 1, z: ev.z }, ev.speed);
     if (game.impact > 5 && game.time - lastThump > 0.3) {
       lastThump = game.time;
       audio.thump(game.impact);
@@ -765,5 +791,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   hud.text();
   app.on('update', frame);
   app.start();
-  Object.assign(window, { simulator: { game, world, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { game, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

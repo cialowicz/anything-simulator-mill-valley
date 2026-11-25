@@ -222,6 +222,17 @@ export class Forest {
     return false;
   }
 
+  /** How deep a circle is into the nearest bush: 0 outside, 1 at its middle. */
+  brush(x: number, z: number, radius: number) {
+    let deepest = 0;
+    for (const t of this.within(x - radius - 4, z - radius - 4, x + radius + 4, z + radius + 4)) {
+      if (t.kind !== 'bush') continue;
+      const reach = modelSize(t.kind, t.variant).crown * t.spread + radius;
+      deepest = Math.max(deepest, 1 - Math.hypot(t.x - x, t.z - z) / reach);
+    }
+    return deepest;
+  }
+
   /** Trunks near a circle, as physics obstacles. */
   trunks(x: number, z: number, radius: number): Obstacle[] {
     const out: Obstacle[] = [];

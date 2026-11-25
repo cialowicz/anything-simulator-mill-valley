@@ -9,6 +9,7 @@ import { shopSpots } from '../../src/gameplay/shops';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { Simulation } from '../../src/gameplay/simulation';
 import { carChoices } from '../../src/gameplay/your-car';
+import { streetlightSpots } from '../../src/world/street';
 import { exposureAt, oceanField } from '../../src/gameplay/water';
 import { bikeStyles } from '../../src/gameplay/vehicles';
 import { damageRules } from '../../src/gameplay/damage';
@@ -249,6 +250,15 @@ describe('the real Mill Valley map', () => {
       expect(Math.hypot(b.x - layout.start.x, b.z - layout.start.z), model).toBeLessThan(20);
       const y = world.ground(b.x, b.z, 1e4).y;
       expect(world.solid(b.x, b.z, 0.8, y + 0.3, y + 1.4), model).toBeNull();
+    }
+  });
+
+  it('lines downtown streets with streetlights, none in a building or on a road', () => {
+    const lights = streetlightSpots(world);
+    expect(lights.length).toBeGreaterThan(100);
+    for (const l of lights) {
+      expect(world.buildingNear(l.x, l.z, 0.5)).toBe(false);
+      expect(world.roadAt(l.x, l.z)).toBeUndefined();
     }
   });
 

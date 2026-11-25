@@ -100,6 +100,7 @@ export class SoundSystem {
   private squeal!: GainNode;
   private crunch!: GainNode;
   private wind!: GainNode;
+  private rustle!: GainNode;
   private prop!: { osc: OscillatorNode; gain: GainNode };
   private jet!: { osc: OscillatorNode; roar: GainNode; gain: GainNode };
   private traffic!: { engine: EngineSound; panner: PannerNode };
@@ -133,6 +134,7 @@ export class SoundSystem {
       context: this.ctx?.state ?? 'none',
       engineFreq: this.last?.engine.freq ?? 0,
       engineGain: this.last?.engine.gain ?? 0,
+      rustle: this.last?.rustle ?? 0,
       engine: this.engineModel,
       samples: this.recordings.size,
       lastSample: this.lastSample,
@@ -212,6 +214,13 @@ export class SoundSystem {
     this.squeal = voice(noiseSource(), filter('bandpass', 1500, 9));
     this.crunch = voice(noiseSource(), filter('lowpass', 700, 0.7));
     this.wind = voice(noiseSource(), filter('lowpass', 420, 0.5));
+    // Leaves: bright hiss, crackling as slow noise swings its loudness.
+    const crackle = ctx.createGain();
+    crackle.gain.value = 0.7;
+    const swing = ctx.createGain();
+    swing.gain.value = 2.5;
+    noiseSource().connect(filter('lowpass', 14, 0.7)).connect(swing).connect(crackle.gain);
+    this.rustle = voice(noiseSource(), filter('highpass', 1200, 0.5), filter('bandpass', 3400, 0.6), crackle);
     this.rainVoice = voice(noiseSource(), filter('highpass', 1800, 0.4));
 
     const prop = ctx.createOscillator();
@@ -332,6 +341,7 @@ export class SoundSystem {
     set(this.squeal.gain, m.squeal);
     set(this.crunch.gain, m.crunch);
     set(this.wind.gain, m.wind);
+    set(this.rustle.gain, m.rustle);
     set(this.prop.osc.frequency, m.prop.freq);
     set(this.prop.gain.gain, m.prop.gain);
     set(this.jet.osc.frequency, m.jet.freq);
@@ -492,6 +502,15 @@ export class SoundSystem {
     wobble.start(t);
     o.stop(t + duration + 0.05);
     wobble.stop(t + duration + 0.05);
+  }
+
+  /** A pole knocked over: a crash with a metallic ring, where it happened. */
+  clang(at: Vec, speed: number) {
+    if (!this.ctx) return;
+    const level = Math.min(1, 0.35 + speed / 30) * attenuate(this.distanceTo(at));
+    if (level <= 0) return;
+    if (!this.play('crash', level * 0.8, at)) this.burst(level * 0.8, 400, 0.25);
+    this.tone(1250, level * 0.25, 0.6);
   }
 
   /** A magazine click. */

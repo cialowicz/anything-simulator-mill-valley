@@ -30,6 +30,7 @@ import { propModel, treeFarModel, treeModel, type PropKind } from '../world/mode
 import { glowMaterial, lowPolyMaterial, meshEntity, night, starMaterial, toMesh, windowMaterial } from './meshes';
 import type { Sky } from '../gameplay/sky';
 import type { TrafficControl } from '../gameplay/traffic-control';
+import type { Furniture, Pole } from '../gameplay/furniture';
 import type { Gate } from '../gameplay/fleet';
 import type { Graphics } from '../settings';
 import { parkGround, pieceModel, type ParkLayout, type Piece } from '../world/parks';
@@ -49,8 +50,10 @@ interface Chunk {
   buildings: number[];
   pools: number[];
   streams: number[];
-  lights: { x: number; z: number; yaw: number }[];
-  signs: { x: number; z: number; yaw: number }[];
+  /** Streetlights and signs standing in the chunk (signal poles are drawn with the signals). */
+  poles: Pole[];
+  /** The standing poles' mesh, inside `detail`, rebuilt when one falls or stands up. */
+  furniture: Entity | null;
   props: { kind: PropKind; x: number; z: number; yaw: number }[];
   detail: Entity | null;
   /** Simple buildings, inside `detail`, hidden while the detailed ones show. */
@@ -64,6 +67,9 @@ interface Chunk {
   farTrees: boolean;
   buffers: VertexBuffer[];
 }
+
+/** The model for a pole of street furniture. */
+const poleModel = (kind: Pole['kind']) => propModel(kind === 'signal' ? 'trafficSignal' : kind);
 
 let roadMaterial: StandardMaterial | undefined;
 function roadSurfaceMaterial() {
@@ -113,6 +119,9 @@ export class WorldRenderer {
   private glows = new Set<Entity>();
   private boats: { entity: Entity; phase: number; x: number; z: number; yaw: number }[] = [];
   private props: MeshData;
+  /** Poles lying down or falling, each its own entity. */
+  private fallen = new Map<Pole, Entity>();
+  private poleChunk = new Map<Pole, Chunk>();
   private instanceFormat: VertexFormat;
   private junctions: Map<number, Edge[]>;
 
@@ -124,6 +133,7 @@ export class WorldRenderer {
     gates: Gate[],
     private readonly control?: TrafficControl,
     private readonly parks: ParkLayout = { pitches: [], playgrounds: [], pieces: [] },
+    private readonly furniture?: Furniture,
   ) {
     app.root.addChild(this.root);
     this.instanceFormat = VertexFormat.getDefaultInstancingFormat(app.graphicsDevice);
@@ -161,8 +171,8 @@ export class WorldRenderer {
           buildings: [],
           pools: [],
           streams: [],
-          lights: [],
-          signs: [],
+          poles: [],
+          furniture: null,
           props: [],
           detail: null,
           far: null,
@@ -184,27 +194,12 @@ export class WorldRenderer {
     w.pools.forEach((p, i) => at(p[0]).pools.push(i));
     w.streams.forEach((s, i) => at(s[s.length >> 1]).streams.push(i));
     for (const p of this.parks.pieces) at(p).pieces.push(p);
-    // Stop signs on the right of each stop approach, facing oncoming traffic.
-    for (const a of this.control?.approaches ?? []) {
-      if (a.kind !== 'stop') continue;
-      const p = this.control!.post(a);
-      at(p).signs.push({ x: p.x, z: p.z, yaw: Math.atan2(p.dx, p.dz) });
-    }
-    // Streetlights along downtown's main streets.
-    for (const e of w.edges) {
-      if (e.kind > Kind.Tertiary || e.deck) continue;
-      const mid = e.points[e.points.length >> 1];
-      if (Math.hypot(mid.x, mid.z) > 900) continue;
-      for (let d = 12; d < e.length - 6; d += 32) {
-        const p = w.along(e, d);
-        const side = Math.floor(d / 32) % 2 ? 1 : -1;
-        const off = e.width / 2 + 0.9;
-        const x = p.x - p.dz * off * side,
-          z = p.z + p.dx * off * side;
-        if (w.buildingNear(x, z, 0.8) || w.roadAt(x, z)) continue;
-        // Lamps face the street.
-        at({ x, z }).lights.push({ x, z, yaw: Math.atan2(-p.dz * side, p.dx * side) });
-      }
+    // Streetlights and signs, from the street furniture.
+    for (const p of this.furniture?.poles ?? []) {
+      if (p.kind === 'signal') continue;
+      const c = at(p);
+      c.poles.push(p);
+      this.poleChunk.set(p, c);
     }
   }
 
@@ -228,6 +223,7 @@ export class WorldRenderer {
       b.entity.setPosition(b.x, Math.sin(time * 0.9 + b.phase) * 0.12, b.z);
       b.entity.setEulerAngles(Math.sin(time * 0.7 + b.phase) * 2.5, (b.yaw * 180) / Math.PI, Math.sin(time * 0.6 + b.phase * 2) * 4);
     }
+    this.updateFurniture();
     const q = this.quality;
     // Distance to a chunk's nearest corner, roughly: its center less half its diagonal.
     const half = CHUNK_CELLS * this.world.terrain.cell * Math.SQRT1_2;
@@ -343,21 +339,6 @@ export class WorldRenderer {
     const lit = new MeshData();
     for (const i of c.buildings) addBuilding(simple, w.buildings[i], i, lit);
     for (const p of c.props) solid.append(placed(propModel(p.kind), p.x, w.ground(p.x, p.z, 1e4).y, p.z, p.yaw));
-    if (c.signs.length) {
-      const sign = propModel('stopSign');
-      for (const g of c.signs) solid.append(placed(sign, g.x, w.terrain.heightAt(g.x, g.z), g.z, g.yaw));
-    }
-    const glow = new MeshData();
-    if (c.lights.length) {
-      const lamp = propModel('streetlight');
-      const lens = new MeshData();
-      lens.box(0, 5.725, -1.25, 0.3, 0.03, 0.46, 0xfff0c8);
-      for (const l of c.lights) {
-        const y = w.terrain.heightAt(l.x, l.z);
-        solid.append(placed(lamp, l.x, y, l.z, l.yaw));
-        glow.append(placed(lens, l.x, y, l.z, l.yaw));
-      }
-    }
     // Pitches and playgrounds on the ground, and the parks' equipment, benches and tables.
     const size = CHUNK_CELLS * w.terrain.cell;
     const inChunk = (p: Point) => Math.abs(p.x - c.center.x) <= size / 2 && Math.abs(p.z - c.center.z) <= size / 2;
@@ -386,6 +367,28 @@ export class WorldRenderer {
       });
       entity.addChild(e);
     }
+    this.root.addChild(entity);
+    c.detail = entity;
+    this.buildFurniture(c);
+  }
+
+  /** The chunk's standing streetlights and signs, with the lamps' glow for night. */
+  private buildFurniture(c: Chunk) {
+    c.furniture?.destroy();
+    c.furniture = null;
+    if (!c.detail) return;
+    const standing = c.poles.filter((p) => p.state === 'up');
+    if (!standing.length) return;
+    const entity = new Entity('Street furniture');
+    const solid = new MeshData();
+    const glow = new MeshData();
+    const lens = new MeshData();
+    lens.box(0, 5.725, -1.25, 0.3, 0.03, 0.46, 0xfff0c8);
+    for (const p of standing) {
+      solid.append(placed(poleModel(p.kind), p.x, p.y, p.z, p.yaw));
+      if (p.kind === 'streetlight') glow.append(placed(lens, p.x, p.y, p.z, p.yaw));
+    }
+    entity.addChild(meshEntity(this.app.graphicsDevice, 'Poles', solid));
     if (glow.vertexCount) {
       const lamps = meshEntity(this.app.graphicsDevice, 'Streetlight glow', glow, {
         castShadows: false,
@@ -397,8 +400,38 @@ export class WorldRenderer {
       lamps.on('destroy', () => this.glows.delete(lamps));
       entity.addChild(lamps);
     }
-    this.root.addChild(entity);
-    c.detail = entity;
+    c.detail.addChild(entity);
+    c.furniture = entity;
+  }
+
+  /** Poles that fell or stood up: rebuild their chunks, and tip the falling ones over. */
+  private updateFurniture() {
+    const f = this.furniture;
+    if (!f) return;
+    const dirty = new Set<Chunk>();
+    for (const p of f.changed) {
+      const c = this.poleChunk.get(p);
+      if (c) dirty.add(c);
+      if (p.state === 'up') {
+        this.fallen.get(p)?.destroy();
+        this.fallen.delete(p);
+      } else if (!this.fallen.has(p) && p.kind !== 'signal') {
+        const e = meshEntity(this.app.graphicsDevice, 'Fallen ' + p.kind, poleModel(p.kind));
+        this.root.addChild(e);
+        this.fallen.set(p, e);
+      }
+    }
+    f.changed.clear();
+    for (const c of dirty) this.buildFurniture(c);
+    // Tilt each one about the line across its fall, after turning it to face its street.
+    const yaw = new Quat(),
+      tilt = new Quat();
+    for (const [p, e] of this.fallen) {
+      e.setPosition(p.x, p.y, p.z);
+      yaw.setFromAxisAngle(Vec3.UP, (p.yaw * 180) / Math.PI);
+      tilt.setFromAxisAngle(new Vec3(p.fallZ, 0, -p.fallX), (p.angle * 180) / Math.PI);
+      e.setRotation(tilt.mul(yaw));
+    }
   }
 
   /** Builds the chunk's buildings in full detail, front doors toward the nearest street. */
