@@ -170,8 +170,9 @@ export class Forest {
     if (world.roadAt(x, z) || world.roadAt(x + 2.5, z) || world.roadAt(x - 2.5, z) || world.roadAt(x, z + 2.5) || world.roadAt(x, z - 2.5))
       return null;
     if (world.buildingNear(x, z, 2)) return null;
-    const [a, b] = world.airfield.centerline;
-    if (closestOnSegment(x, z, a, b).distance < 220) return null;
+    // The main airfield sits in open fill; the carved ones only keep their pads clear.
+    for (const f of world.airfields)
+      if (closestOnSegment(x, z, f.centerline[0], f.centerline[1]).distance < (f === world.airfield ? 220 : 40)) return null;
     const scale = 0.75 + 0.5 * hash(cx, cz, 5);
     return {
       x,

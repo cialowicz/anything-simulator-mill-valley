@@ -100,13 +100,17 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (choice) saveCar(storage, choice);
     yourCar.value = choice?.model ?? '';
   };
-  // NPCs keep off the airfield: the runway, the taxiways and the road out to the apron.
+  // NPCs keep off the airfields: the runways, the taxiways and the roads out to the aprons.
   const traffic = new Traffic(world, world, {
     cars: quality.cars,
     people: 80,
     seed: 2026,
     offLimits: (e) =>
-      e.kind === Kind.Runway || e.name === 'Taxiway' || e.name === 'Airfield Road' || e.points.some((p) => world.onRunway(p.x, p.z)),
+      e.kind === Kind.Runway ||
+      e.name === 'Taxiway' ||
+      e.name === 'Airfield Road' ||
+      e.name === 'Airport Road' ||
+      e.points.some((p) => world.onRunway(p.x, p.z)),
   });
   traffic.air = new AirTraffic(world.airfield, world);
   const control = new TrafficControl(world, world.controls);

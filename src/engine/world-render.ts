@@ -19,7 +19,7 @@ import {
   VertexFormat,
 } from 'playcanvas';
 import { MeshData, mix, type Vec3 as V } from '../world/lowpoly';
-import { Kind, apronLift, type Edge, type MillValley, type Point } from '../world/map';
+import { Kind, apronLift, type Airfield, type Edge, type MillValley, type Point } from '../world/map';
 import { addBuilding, addDetailedBuilding } from '../world/building-mesh';
 import { addJunction, addRoad, addStream } from '../world/road-mesh';
 import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
@@ -564,7 +564,11 @@ export class WorldRenderer {
   }
 
   private buildAirfield() {
-    const af = this.world.airfield;
+    for (const af of this.world.airfields) this.buildField(af, af === this.world.airfield);
+  }
+
+  /** One airfield's apron, buildings and windsock. The main one also gets the control tower. */
+  private buildField(af: Airfield, main: boolean) {
     const [a, b] = af.centerline;
     const length = Math.hypot(b.x - a.x, b.z - a.z);
     const u = { x: (b.x - a.x) / length, z: (b.z - a.z) / length };
@@ -577,7 +581,7 @@ export class WorldRenderer {
     out.z /= ol;
     // Yaw that points a model's front (-z) toward the runway.
     const facing = Math.atan2(out.x, out.z);
-    const y = af.elevation;
+    const y = af.apronElevation;
     // Apron pavement.
     const apron = new MeshData();
     const ring = af.apron;
@@ -587,16 +591,22 @@ export class WorldRenderer {
       apron.polygon(up > 0 ? pts : pts.reverse(), 0x6a6e70);
     }
     this.props.append(apron);
-    const hangar = { x: far.x + out.x * 16 - u.x * 45, z: far.z + out.z * 16 - u.z * 45 };
-    this.props.append(placed(propModel('hangar'), hangar.x, y, hangar.z, facing));
-    const tower = { x: far.x + out.x * 10 + u.x * 70, z: far.z + out.z * 10 + u.z * 70 };
-    this.props.append(placed(propModel('controlTower'), tower.x, y, tower.z, facing));
+    // The main field's pad runs on past the apron; a carved field's hangar stands on the apron.
+    const back = main ? 16 : -14;
+    const hangar = { x: far.x + out.x * back - u.x * 45, z: far.z + out.z * back - u.z * 45 };
+    this.props.append(placed(propModel('hangar'), hangar.x, y + (main ? 0 : apronLift), hangar.z, facing));
+    if (main) {
+      const tower = { x: far.x + out.x * 10 + u.x * 70, z: far.z + out.z * 10 + u.z * 70 };
+      this.props.append(placed(propModel('controlTower'), tower.x, y, tower.z, facing));
+    }
     const pump = { x: far.x - out.x * 6 + u.x * 40, z: far.z - out.z * 6 + u.z * 40 };
     this.props.append(placed(propModel('fuelPump'), pump.x, y + apronLift, pump.z, facing));
-    const sock = { x: (a.x + b.x) / 2 - out.x * -60, z: (a.z + b.z) / 2 - out.z * -60 };
-    this.props.append(placed(propModel('windsock'), sock.x, y, sock.z, Math.atan2(-u.x, -u.z)));
+    // Beside the runway: across from the apron on the main field, on the near shoulder elsewhere.
+    const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+    const sock = main ? { x: mid.x + out.x * 60, z: mid.z + out.z * 60 } : { x: a.x + u.x * 80 + out.x * 20, z: a.z + u.z * 80 + out.z * 20 };
+    this.props.append(placed(propModel('windsock'), sock.x, this.world.terrain.heightAt(sock.x, sock.z), sock.z, Math.atan2(-u.x, -u.z)));
     for (let k = 0; k < 3; k++) {
-      const p = { x: far.x + out.x * 4 + u.x * (8 + k * 4), z: far.z + out.z * 4 + u.z * (8 + k * 4) };
+      const p = { x: far.x + out.x * (main ? 4 : -4) + u.x * (8 + k * 4), z: far.z + out.z * (main ? 4 : -4) + u.z * (8 + k * 4) };
       this.props.append(placed(propModel('picnicTable'), p.x, y + apronLift, p.z, facing + 0.3 * k));
     }
   }

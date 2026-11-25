@@ -14,6 +14,8 @@ export function townSafeAreas(world: MillValley): SafeArea[] {
     { x: 0, z: 0, radius: 700 },
     { x: apron.reduce((t, p) => t + p.x, 0) / apron.length, z: apron.reduce((t, p) => t + p.z, 0) / apron.length, radius: 600 },
     { x: world.places.school.x, z: world.places.school.z, radius: 300 },
+    // The other airfields' aprons.
+    ...world.airfields.slice(1).map((f) => ({ x: f.apron.reduce((t, p) => t + p.x, 0) / f.apron.length, z: f.apron.reduce((t, p) => t + p.z, 0) / f.apron.length, radius: 400 })),
     // The towns of Stinson Beach, Muir Beach and Sausalito.
     ...world.places.towns.map((t, i) => ({ x: t.x, z: t.z, radius: [450, 250, 600][i] ?? 300 })),
   ];

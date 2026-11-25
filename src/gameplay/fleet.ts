@@ -113,12 +113,18 @@ export function millValleyLayout(world: MillValley): Layout {
   ];
   // Bikes: downtown by the start, at the trailhead, and outside the motorcycle shop.
   const shop = world.pois.find((poi) => poi.kind === 'motorcycle') ?? p.start;
-  const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school, ...p.towns];
-  // One more car in each town.
+  // A Cessna on each of the other airfields' aprons.
+  p.airstrips.forEach((strip, i) => strip.aircraft.forEach((spot, j) => vehicles.push({ id: `strip-${i}-plane-${j}`, model: 'plane', ...spot })));
+  const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school, ...p.towns, ...p.airstrips.map((s) => s.arrival)];
+  // One more car in each town, and at each of the other airfields.
   for (const [i, town] of p.towns.entries()) {
     const id = `town-${i}`;
     const spot = carSpot(world, town, vehicles, arrivals);
     if (spot) vehicles.push({ id, model: townCars[i % townCars.length], ...spot });
+  }
+  for (const [i, strip] of p.airstrips.entries()) {
+    const spot = carSpot(world, strip.arrival, vehicles, arrivals);
+    if (spot) vehicles.push({ id: `strip-${i}-car`, model: 'hatchback', ...spot });
   }
   // A car waits at the airfield and at the school too, so every start has one.
   for (const [id, near] of [
@@ -155,6 +161,7 @@ export function millValleyLayout(world: MillValley): Layout {
       { name: 'Richardson Bay Airfield', place: offset(p.aircraft[1], -2.6) },
       { name: 'Tam Valley Elementary', place: p.school },
       ...p.towns.map((t) => ({ name: t.name, place: t })),
+      ...p.airstrips.map((s) => ({ name: s.name, place: s.arrival })),
     ],
   };
 }

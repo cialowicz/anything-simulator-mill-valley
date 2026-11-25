@@ -37,6 +37,16 @@ The game world is the real Mill Valley, California, and its neighbors. It spans 
 | Sausalito | A fast-travel spot on Bridgeway downtown, by the waterfront, with a coupe parked nearby. |
 | Tamalpais Valley Elementary School | A fast-travel spot on the sidewalk outside the school, at the south edge of the map. The compact car is parked nearby. |
 | Richardson Bay Airfield | A fictional 900 × 30 m runway (12/30) on a level island of fill in Richardson Bay, south-west of Strawberry Point, at 2.5 m elevation. It has a parallel taxiway, an apron, a hangar, a control tower, and a windsock. The SUV is parked by the apron. A causeway road joins the Strawberry shore. Mill Valley has no airport. `npm run map:build` fails if the island overlaps any real road or building. |
+| Stinson Beach Airport | A fictional 900 × 30 m runway (14/32) in the style of Shelter Cove: on the low coastal strip south-east of town, between Stinson Beach's park and the surf, running into the headland where the sand ends. A level apron on the inland side, 150 m south-east of mid-field (clear of the beach park's buildings), has a hangar, a fuel pump and a windsock; a Cessna 172 waits there, with a car nearby. Airport Road climbs from the apron to Shoreline Highway. It's a fast-travel spot and a safe area. |
+
+### Grading an airfield into the hills
+
+Stinson Beach Airport sits in real terrain rather than on fill, so `npm run map:build` carves its pad into the ground:
+
+- **The pad.** The runway with 10 m shoulders and 10 m overruns past each end, a short taxiway and the apron are leveled to one plane. Along the runway, the plane follows the ground's own slope, fitted by least squares and capped at 1.5%, and never lower than 4 m above the sea. The apron is dead level at the runway's height beside it, so the parked aircraft and buildings sit flat.
+- **Cut and fill.** Beyond the pad's edge, the ground may differ from the pad by at most 0.7 m per meter above it (cut banks, about 35°) and 0.5 m per meter below it (fill embankments, about 27°). Anywhere the natural ground is already within those slopes, it stays exactly as it was, so the hillside is cut back only where it must be and the seaward side gets an embankment down to the beach. Cut banks more than 1 m deep show as bare rock, and the pad and its fill as mown grass.
+- **What it may touch.** The build fails if the pad or its cut and fill change the ground under any building or any road other than footpaths and trails. Footpaths and trails that cross the pad are removed, and trees found in the scan are cleared from the pad, from 20 m around it (so wingtips can't clip them), and from wherever the ground was cut or filled.
+- **Airport Road** runs from the apron's gate to the nearest point on a real street, graded from the apron's height to the street's.
 
 The location panel names the road you're on. Off the road, it names the town within 1.2 km (Stinson Beach, Muir Beach or Sausalito), and water west of the Marin Headlands is the Pacific Ocean.
 
@@ -51,6 +61,7 @@ The location panel names the road you're on. Off the road, it names the town wit
 | Ground agrees with the picture | Unit tests confirm that the terrain height function interpolates the two triangles of a cell exactly and clamps at the map edge. |
 | Real streets | From Lytton Square, Throckmorton Avenue and Miller Avenue are recognizable on the minimap and drivable. Roads are graded so a parked car on a downtown street sits level across the road. |
 | Level airfield | A unit test samples the whole pad, from the parked aircraft across the runway, and finds it level at 2.5 m. |
+| Stinson Beach Airport | On the real map, its runway is at least 850 m long, within 2.5 km of the town, and has the ocean within 150 m of its seaward edge. The runway and apron match their fitted plane (within 0.15 m), the grade is at most 1.5%, and the apron is level. Around the pad, the ground never rises or falls faster than the cut and fill slopes allow, and the hillside is cut at least 3 m deep somewhere. No building stands on the pad, and only the airport's own roads cross it. Airport Road joins a real street. A plane landing there completes its landing. |
 | Roads on steep hills | On the 25 steepest streets, every road triangle's center and edge midpoints are at least the road's height above the terrain. Junction patches face up. |
 | Wheels on the road | A Maluch settled on its downtown parking spot has every tire's lowest point within 3 cm of the drawn road surface. Parked airplanes stand on the apron surface. |
 | Smooth bridges | Every bridge end that meets an ordinary road is within 5 cm of the road's surface. The middle of every bridge over 40 m long clears what's below by over 1.1 m on roads and 0.35 m on trails. |

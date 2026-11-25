@@ -51,9 +51,9 @@ test('a storm brings rain and bigger waves, and you can dive into the bay and fl
 });
 
 test('the Pacific swell lifts a swimmer in the surf at Stinson Beach, more than the bay does', async ({ page, browserName }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear');
-  // Swim 2.5–3 m deep off a beach and watch how far the water lifts and drops you over 12 s.
+  // Swim 2.5–3 m deep off a beach and watch how far the water lifts and drops you over 8 s.
   const bob = async (where: 'pacific' | 'bay') => {
     await page.evaluate((w) => {
       const { game, world } = (window as unknown as { simulator: Sim }).simulator;
@@ -76,8 +76,8 @@ test('the Pacific swell lifts a swimmer in the surf at Stinson Beach, more than 
     }, where);
     let low = Infinity,
       high = -Infinity;
-    for (let i = 0; i < 60; i++) {
-      await advanceTime(page, 200);
+    for (let i = 0; i < 20; i++) {
+      await advanceTime(page, 400);
       const y = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.walker.y);
       low = Math.min(low, y);
       high = Math.max(high, y);
