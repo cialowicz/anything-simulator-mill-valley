@@ -1,7 +1,8 @@
 // Street furniture: streetlights, signs and signal poles that stand in the way. A slow car
 // bumps against one; a fast one knocks it flat and drives on. Knocked-over poles stand back
 // up once they're out of sight.
-import type { Obstacle } from '../world/map';
+import { placeColliders, type Collider, type Obstacle } from '../physics/world';
+import { propColliders, type PropKind } from '../world/models';
 
 export type PoleKind = 'streetlight' | 'stopSign' | 'garageSign' | 'barberPole' | 'clothesRack' | 'signal';
 
@@ -25,6 +26,14 @@ export const poleRules: Record<PoleKind, PoleRule> = {
   clothesRack: { radius: 0.5, height: 1.6, breakSpeed: 2.5, keep: 0.96, damage: 0.5 },
   signal: { radius: 0.2, height: 5, breakSpeed: Infinity, keep: 1, damage: 0 },
 };
+
+/** The model each pole is drawn with. */
+export const poleModel = (kind: PoleKind): PropKind => (kind === 'signal' ? 'trafficSignal' : kind);
+const poleColliders = Object.fromEntries(Object.keys(poleRules).map((k) => [k, propColliders(poleModel(k as PoleKind))])) as Record<PoleKind, Collider[]>;
+/** How far each pole's solid parts reach from its center. */
+const poleReach = Object.fromEntries(
+  Object.entries(poleColliders).map(([k, list]) => [k, Math.max(...list.map((c) => Math.hypot(c.x, c.z) + c.radius))]),
+) as Record<PoleKind, number>;
 
 export const fallRules = {
   /** Seconds to topple from upright to flat. */
@@ -93,14 +102,13 @@ export class Furniture {
       for (let cz = Math.floor((z - r) / CELL); cz <= Math.floor((z + r) / CELL); cz++) yield* this.grid.get(cx * 100000 + cz) ?? [];
   }
 
-  /** Standing poles near a circle, as physics obstacles. */
+  /** Standing poles near a circle, as physics obstacles standing on the ground. */
   near(x: number, z: number, r: number): Obstacle[] {
     const out: Obstacle[] = [];
     for (const p of this.around(x, z, r + 1)) {
       if (p.state !== 'up') continue;
-      const rule = poleRules[p.kind];
-      if (Math.hypot(p.x - x, p.z - z) > r + rule.radius + 0.5) continue;
-      out.push({ x: p.x, z: p.z, radius: rule.radius, height: rule.height });
+      if (Math.hypot(p.x - x, p.z - z) > r + poleReach[p.kind] + 0.5) continue;
+      out.push(...placeColliders(poleColliders[p.kind], p.x, p.z, p.yaw, p.y));
     }
     return out;
   }

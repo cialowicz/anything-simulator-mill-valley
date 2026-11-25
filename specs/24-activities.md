@@ -24,7 +24,7 @@ Four routes follow real roads. Each is built from the edges with its road's name
 | Blithedale Ridge Run | Blithedale Ridge Fire Road (dirt) | Its lowest end | up to 2.6 km |
 
 - **Starting.** Drive into the start gate in any car, truck or bike and stop: within 8 m, under 1.5 m/s, for one second. You must have come from at least 20 m away, so a car parked in a gate doesn't start a trial. A 3-2-1 countdown follows, then the clock runs.
-- **Checkpoints.** Gates stand every 250 m along the route and at the finish. You must pass each one in order, within the road's half-width plus 6 m. Only the next gate and the start gates are drawn.
+- **Checkpoints.** Gates stand every 250 m along the route and at the finish. You must pass each one in order, within the road's half-width plus 6 m. Only the next gate and the start gates are drawn, and only drawn gates are solid: their legs, the ballast blocks at their feet, and the banner hanging 3.7 m up. The air race's gates on the Old Railroad Grade are always solid.
 - **Quitting.** Getting out, flying, going 60 s without reaching the next gate, or pressing **X** abandons the run.
 - **Medals.** A reference time comes from driving the route at its limits. Speed is capped by the bends, at most √(6 m/s² × radius), and by the road: 28 m/s paved, 16 m/s dirt. A forward pass accelerates at 3.5 m/s², and a backward pass brakes at 6 m/s². Gold is within 115% of the reference, silver within 140%, bronze within 175%.
 - **Records.** Your best time and best medal per trial are saved. A finish shows your time, the medal, and whether it beat your record.

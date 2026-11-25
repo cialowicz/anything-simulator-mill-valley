@@ -106,13 +106,8 @@ export class ActivityRenderer {
     if (showDog) this.dog.update(dt, dog!.x, this.ground(dog!.x, dog!.z), dog!.z, dog!.yaw, { speed: dog!.speed, wag: true, sit: dog!.speed < 0.1 });
     // Gates: the next checkpoint while racing, the start gates when you're free to race.
     const wanted = new Map<string, { x: number; z: number; dx: number; dz: number; color: number }>();
-    const r = a.running;
-    if (r?.kind === 'trial') {
-      const t = a.map.trials[r.trial];
-      const g = r.phase === 'run' ? t.gates[r.next] : t.start;
-      wanted.set(`${t.id}:${r.phase === 'run' ? r.next : 'start'}`, { ...g, color: r.next === t.gates.length - 1 ? 0xf4f1ea : 0xffc23a });
-    } else if (!r && !host.plane)
-      for (const t of a.map.trials) if (near(t.start, 700)) wanted.set(`${t.id}:start`, { ...t.start, color: 0x2d9b5f });
+    for (const g of a.shownGates(host))
+      if (!g.open || near(g, 700)) wanted.set(g.key, { ...g, color: g.open ? 0x2d9b5f : g.finish ? 0xf4f1ea : 0xffc23a });
     for (const [key, e] of this.gates)
       if (!wanted.has(key)) {
         e.destroy();

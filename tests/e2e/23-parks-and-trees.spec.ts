@@ -61,3 +61,75 @@ test("Old Mill Park's real redwoods and a playground full of equipment", async (
   expect(built.solid).toBe(true);
   await info.attach('playground', { body: await page.screenshot(), contentType: 'image/png' });
 });
+
+test('a car driven corner-first into a tree stops at its drawn trunk', async ({ page, browserName }, info) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&hour=11');
+  // The nearest big single-trunk tree to the start with a clear, level run-up from the south.
+  const setup = await page.evaluate(() => {
+    const sim = (window as unknown as { simulator: Sim & { forest: import('../../src/world/trees').Forest } }).simulator;
+    const { game, world, forest } = sim;
+    const s = game.layout.start;
+    const e = game.entry(game.layout.yours)!;
+    const spec = e.spec as { width: number };
+    for (let r = 60; r < 3000; r += 60)
+      for (const t of forest.within(s.x - r, s.z - r, s.x + r, s.z + r)) {
+        if ((t.kind !== 'eucalyptus' && t.kind !== 'redwood' && t.kind !== 'oak') || t.trunk < 0.5) continue;
+        // Aim so the car's right front corner meets the trunk.
+        const x = t.x - (spec.width / 2 - 0.15 + t.trunk);
+        const y = world.terrain.heightAt(t.x, t.z);
+        let clear = true;
+        for (let d = 3; d <= 22 && clear; d += 1) {
+          const z = t.z + t.trunk + d;
+          if (Math.abs(world.terrain.heightAt(x, z) - y) > 1.2 || world.roadAt(x, z) || world.solid(x, z, 1.3, y + 0.3, y + 1.6)) clear = false;
+        }
+        if (!clear) continue;
+        e.physics.place(world, x, t.z + t.trunk + 16, 0);
+        Object.assign(game.walker, game.entryPoint(e.id, -1));
+        game.interact();
+        e.physics.body.velocity = e.physics.body.velocity.scale(0).add({ x: 0, y: 0, z: -8 } as never);
+        e.physics.body.wake();
+        return { x: t.x, z: t.z, kind: t.kind };
+      }
+    return null;
+  });
+  expect(setup).not.toBeNull();
+  let deepest = -Infinity;
+  for (let i = 0; i < 30; i++) {
+    await advanceTime(page, 100);
+    deepest = Math.max(
+      deepest,
+      await page.evaluate(([tx, tz]) => {
+        const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+        const e = game.current!;
+        const spec = e.spec as { width: number; length: number };
+        const f = e.physics.footprint();
+        const cx = f.reduce((s, c) => s + c.x, 0) / f.length,
+          cz = f.reduce((s, c) => s + c.z, 0) / f.length;
+        const fw = e.physics.body.forward;
+        const l = Math.hypot(fw.x, fw.z);
+        const ax = fw.x / l,
+          az = fw.z / l;
+        // How far each trunk collider at bumper height reaches inside the body's outline.
+        let worst = -Infinity;
+        for (const o of world.obstacles(tx, tz, 1)) {
+          if (Math.hypot(o.x - tx, o.z - tz) > 3 || o.bottom !== undefined) continue;
+          const dx = o.x - cx,
+            dz = o.z - cz;
+          const along = Math.abs(dx * ax + dz * az) - spec.length / 2,
+            across = Math.abs(-dx * az + dz * ax) - spec.width / 2;
+          const out = along > 0 || across > 0 ? Math.hypot(Math.max(along, 0), Math.max(across, 0)) : Math.max(along, across);
+          worst = Math.max(worst, o.radius - out);
+        }
+        return worst;
+      }, [setup!.x, setup!.z]),
+    );
+  }
+  // The drawn trunk is the collider: the corner reaches it, never sinks in, and glances off
+  // with some of its speed lost.
+  expect(deepest).toBeGreaterThan(-0.05);
+  expect(deepest).toBeLessThan(0.15);
+  const after = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.active.speed);
+  expect(Math.abs(after)).toBeLessThan(7);
+  await info.attach(`car-against-${setup!.kind}`, { body: await page.screenshot(), contentType: 'image/png' });
+});
