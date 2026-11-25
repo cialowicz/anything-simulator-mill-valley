@@ -298,13 +298,16 @@ describe('jumping with the parachute', () => {
     expect(w.y).toBeLessThan(p.body.position.y);
   });
 
-  it('opens with Space and slows to 5 m/s within 2 s, then glides and turns', () => {
+  it('opens with E a second time and slows to 5 m/s within 2 s, then glides and turns', () => {
     const { game } = inFlight();
     game.interact();
     hold(game, [], 3);
+    expect(game.walker.fall!.opened).toBe(false);
     expect(game.walker.vy).toBeLessThan(-15);
-    hold(game, ['Space'], 0.1);
+    game.interact();
     expect(game.walker.fall!.opened).toBe(true);
+    expect(game.mode).toBe('foot');
+    hold(game, [], 0.1);
     hold(game, [], 2);
     expect(game.walker.vy).toBeGreaterThan(-5.5);
     expect(game.walker.vy).toBeLessThan(-4.5);
@@ -318,6 +321,30 @@ describe('jumping with the parachute', () => {
     const yaw = game.walker.yaw;
     hold(game, ['KeyD'], 2);
     expect(Math.abs(Math.atan2(Math.sin(game.walker.yaw - yaw), Math.cos(game.walker.yaw - yaw)))).toBeGreaterThan(0.8);
+  });
+
+  it('also opens with Space', () => {
+    const { game } = inFlight();
+    game.interact();
+    hold(game, [], 1);
+    hold(game, ['Space'], 0.1);
+    expect(game.walker.fall!.opened).toBe(true);
+  });
+
+  it('bails out of the side door with the ramp up', () => {
+    const { game, plane, p } = inFlight();
+    plane.rampDown = false;
+    plane.ramp = 0;
+    game.interact();
+    expect(game.mode).toBe('foot');
+    const w = game.walker;
+    expect(w.fall?.opened).toBe(false);
+    // Out beside the fuselage, at about its height, carried along at its speed.
+    const local = p.body.orientation.unrotate(new V3(w.x, w.y, w.z).sub(p.body.position));
+    expect(Math.abs(local.x)).toBeGreaterThan(hercules.fuselageRadius ?? 0.9);
+    expect(Math.abs(local.y)).toBeLessThan(4);
+    expect(w.fall!.vz).toBeCloseTo(-60, 0);
+    expect(plane.autopilot).toBeTruthy();
   });
 
   it('opens by itself 150 m above the ground, and lands you on your feet', () => {

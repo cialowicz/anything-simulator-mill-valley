@@ -62,10 +62,42 @@ test('taxi the A-37B onto the runway, take off with the mouse, turn, then reset'
   }
   expect(bank).toBeLessThan((15 * Math.PI) / 180);
   await expect(page.locator('#overlay')).toBeVisible();
-  await page.keyboard.press('r');
+  await page.keyboard.press('Backspace');
   await advanceTime(page, 300);
   await expect(page.locator('#objective')).toContainText('take off');
   await page.keyboard.press('e');
   await advanceTime(page, 160);
   await expect(page.locator('#mode')).toHaveText('On foot');
+});
+
+test('bail out of the A-37B in flight with E, then open the parachute with E', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  await expect(page.locator('#mode')).toHaveText('Cessna A-37B');
+  // 400 m up and flying at 60 m/s.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const p = game.entry(game.mode)!.physics as import('../../src/physics/plane').Plane;
+    p.body.position = p.body.position.add(p.body.up.scale(400));
+    p.body.velocity = p.body.forward.scale(60);
+    p.airborne = true;
+    p.engine = 0.7;
+    p.controls = { ...p.controls, throttle: 0.7 };
+    game.center();
+  });
+  await advanceTime(page, 300);
+  await expect(page.locator('#prompt')).toContainText('E · Bail out');
+  await page.keyboard.press('e');
+  await advanceTime(page, 1000);
+  await expect(page.locator('#mode')).toHaveText('Free fall');
+  await page.keyboard.press('e');
+  await advanceTime(page, 1000);
+  await expect(page.locator('#mode')).toHaveText('Parachute');
 });

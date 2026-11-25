@@ -186,15 +186,17 @@ describe('parked vehicle handoffs', () => {
     expect(g.walker.x).toBeGreaterThan(99);
   });
 
-  it('keeps flight and landing state with each aircraft and rejects unsafe exits', () => {
+  it('keeps flight and landing state with each aircraft, bails out in the air, and rejects unsafe exits', () => {
     const g = testGame();
     g.resume();
     g.mode = 'jet';
     const jet = g.plane!;
     jet.airborne = true;
     g.interact();
-    expect(g.mode).toBe('jet');
-    expect(g.notice).toMatch(/land/i);
+    expect(g.mode).toBe('foot');
+    expect(g.walker.fall).not.toBeNull();
+    g.walker.fall = null;
+    g.mode = 'jet';
     jet.airborne = false;
     jet.landed = true;
     g.entry('jet')!.complete = true;

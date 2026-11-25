@@ -148,7 +148,7 @@ export function createHud(
       if (plane.airborne) objective = 'Fly anywhere · land on a runway';
       if (plane.landed && !plane.airborne) objective = 'Brake to a stop · Space';
       if (entry.complete) objective = 'Landing complete';
-      if (plane.crashed) objective = plane.crashReason + ' · Press R';
+      if (plane.crashed) objective = plane.crashReason + ' · Press Delete';
       const p = game.active;
       const [a, b] = world.nearestAirfield(p.x, p.z).centerline;
       target = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, label: 'Runway' };
@@ -256,29 +256,30 @@ export function createHud(
     let prompt = game.notice;
     if (!prompt) {
       const spot = c ? undefined : game.nearbySpot();
-      if (sky) prompt = sky.opened ? 'A/D turn · W faster · S slower' : 'Space · Open the parachute';
+      if (sky) prompt = sky.opened ? 'A/D turn · W faster · S slower' : 'E · Open the parachute';
       else if (spot) prompt = (spot.kind === 'barber' ? 'E · Get a haircut at ' : 'E · Try on clothes at ') + shopTitle(spot);
       else if (game.passenger) prompt = 'E · Get out';
       else if (!c) prompt = nearby ? (nearby.startsWith('npc:') ? 'E · Take the ' : 'E · Enter ') + game.targetName(nearby) : '';
       else if (game.car && Math.abs(p.speed) > 4) prompt = 'E · Jump out (ouch!)';
-      else if (plane?.crashed) prompt = 'R · Reset aircraft';
+      else if (plane?.crashed) prompt = 'Delete · Reset aircraft';
       else if (plane?.stalled) prompt = '⚠ Stall! Lower the nose and add throttle';
       else if (plane && c.ramp !== undefined && c.ramp >= 1 && plane.airborne) prompt = 'E · Jump out the back · Ramp open';
+      else if (plane?.airborne) prompt = 'E · Bail out';
       else if (plane && c.ramp !== undefined && c.ramp >= 1 && c.cargo && Math.abs(p.speed) <= 0.5)
         prompt = 'E · Drive the ' + (game.entry(c.cargo)?.spec.name ?? 'cargo') + ' out';
       else if (plane && c.ramp !== undefined && c.ramp > 0) prompt = c.ramp >= 1 ? 'Ramp open · B raises it' : c.rampDown ? 'Lowering the ramp…' : 'Raising the ramp…';
-      else if (game.car?.flooded) prompt = 'R · Tow the car back';
-      else if (game.car && c.condition <= 0) prompt = 'Engine wrecked · R to tow';
+      else if (game.car?.flooded) prompt = 'Delete · Tow the car back';
+      else if (game.car && c.condition <= 0) prompt = 'Engine wrecked · Delete to tow';
       else if (Math.abs(p.speed) <= 0.5 && !(plane?.airborne ?? false)) prompt = 'E · Exit ' + name;
     }
     set('prompt', self.touch() ? touchPrompt(prompt) : prompt);
     set(
       'keys',
       plane
-        ? `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb) · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}Tab map · V view · R reset · Esc pause`
+        ? `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb) · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}Tab map · V view · Delete reset · Esc pause`
         : c
-          ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · ${c?.spec.kind === 'car' && c.spec.style === 'police' ? 'L lights & siren · ' : ''}Tab map · V view · R reset · Esc pause`
-          : 'WASD walk · Shift run · Space jump · E enter or take a car · 1–4 weapons · Click fire · Tab map · Esc pause',
+          ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · ${c?.spec.kind === 'car' && c.spec.style === 'police' ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`
+          : 'WASD walk · Shift run · Space jump · E enter or take a car · 1–4 weapons · Click fire · R reload · Tab map · Esc pause',
     );
     set('location', place(p.x, p.z) + ' · ' + clockText(hour()));
     // The weapon in hand and its magazine.

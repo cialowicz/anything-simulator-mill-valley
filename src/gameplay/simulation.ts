@@ -604,6 +604,7 @@ export class Simulation {
     if (this.paused || this.wanted?.jailed) return;
     if (this.mode === 'passenger') return this.getOut();
     if (this.mode === 'foot') {
+      if (this.walker.fall) return this.openChute();
       if (this.helpless) return;
       // Talk to someone, unless a vehicle's door is closer.
       const who = this.story?.talkable(this);
@@ -624,14 +625,11 @@ export class Simulation {
       const e = this.current!;
       const p = e.physics;
       if (this.transfer) return;
-      // A cargo plane in the air with its ramp down: jump out the back.
-      if (p instanceof Plane && p.airborne && !p.crashed && (e.ramp ?? 0) >= 1) return this.jump(e);
+      // An airplane in the air: jump out (of a cargo plane with its ramp down, out the back).
+      if (p instanceof Plane && p.airborne && !p.crashed) return this.jump(e);
       // A cargo plane, stopped with its ramp down: drive the load out.
       if (p instanceof Plane && !p.airborne && Math.abs(p.speed) <= 0.5 && (e.ramp ?? 0) >= 1 && e.cargo && this.unload(e)) return;
-      if (p instanceof Plane && !p.crashed) {
-        if (p.airborne) return this.message('Land before exiting');
-        if (Math.abs(p.speed) > 0.5) return this.message('Stop before exiting');
-      }
+      if (p instanceof Plane && !p.crashed && Math.abs(p.speed) > 0.5) return this.message('Stop before exiting');
       const doors = [-1, 1].map((side) => ({ side, ...this.entryPoint(e.id, side) }));
       // In the water you can always get out: you swim from the door.
       const door0 = doors[0];
@@ -747,16 +745,13 @@ export class Simulation {
     });
   }
 
-  /** E as a passenger: out of your seat's door, or out of the C-130's open ramp in the air. */
+  /** E as a passenger: out of your seat's door (in the air, into free fall), or out of the C-130's open ramp. */
   private getOut() {
     const p = this.passenger;
     const ride = p && this.rides?.get(p.driver);
     if (!p || !ride) return this.leaveRide("Your ride's over");
     const spec = rideSpec(ride);
-    if (ride.airborne) {
-      if (spec.kind === 'plane' && spec.hold && ride.ramp >= 1) return this.jumpFrom(ride);
-      return this.message('Land before exiting');
-    }
+    if (ride.airborne) return spec.kind === 'plane' ? this.jumpFrom(ride, p.seat) : this.message('Land before exiting');
     const side = seatPoints(spec)[p.seat][0] < 0 ? -1 : 1;
     this.leaveRide('', this.seatDoor(ride, p.seat));
     const moving = Math.hypot(ride.velocity.x, ride.velocity.z);
@@ -798,17 +793,28 @@ export class Simulation {
     if (notice) this.message(notice);
   }
 
-  /** Out the back of another player's C-130 in flight, in free fall. */
-  private jumpFrom(ride: Ride) {
-    const h = (rideSpec(ride) as PlaneSpec).hold!;
-    const out = ride.position.add(ride.orientation.rotate(new V3(0, h.floor - 1.5, h.back + 3)));
-    const v = ride.velocity;
+  /** Out of another player's aircraft in flight, in free fall: out the C-130's open ramp, or your seat's door. */
+  private jumpFrom(ride: Ride, seat: number) {
+    const spec = rideSpec(ride);
+    let local: V3;
+    if (spec.kind === 'plane' && spec.hold && ride.ramp >= 1) local = new V3(0, spec.hold.floor - 1.5, spec.hold.back + 3);
+    else {
+      const [x, y, z] = seatPoints(spec)[seat];
+      const half = spec.kind === 'car' ? spec.width / 2 : (spec.fuselageRadius ?? 0.9);
+      local = new V3((x < 0 ? -1 : 1) * (half + 1.5), y - 0.5, z);
+    }
     this.passenger = null;
+    this.freeFall(ride.position.add(ride.orientation.rotate(local)), ride.velocity);
+  }
+
+  /** The player in free fall from `at`, carried along at `velocity`. */
+  private freeFall(at: V3, velocity: V3, yaw = this.walker.yaw) {
     Object.assign(this.walker, {
-      x: out.x,
-      y: out.y,
-      z: out.z,
-      vy: v.y,
+      x: at.x,
+      y: at.y,
+      z: at.z,
+      yaw,
+      vy: velocity.y,
       speed: 0,
       airborne: true,
       swimming: false,
@@ -816,11 +822,19 @@ export class Simulation {
       tumble: null,
       getUp: 1,
       lying: null,
-      fall: { vx: v.x, vz: v.z, opened: false, open: 0 },
+      fall: { vx: velocity.x, vz: velocity.z, opened: false, open: 0 },
     });
     this.mode = 'foot';
     this.center();
-    this.message('Free fall · Space opens the parachute', 3);
+    this.message('Free fall · E opens the parachute', 3);
+  }
+
+  /** Opens the parachute in free fall. */
+  private openChute() {
+    const f = this.walker.fall;
+    if (!f || f.opened) return;
+    f.opened = true;
+    this.message('Parachute · A/D turn · W/S speed', 3);
   }
 
   /** Takes an NPC car out of traffic and puts the player at the wheel. */
@@ -1177,31 +1191,20 @@ export class Simulation {
   // ---------------------------------------------------------------------------------------
   // Skydiving
 
-  /** Out the back of a cargo plane in flight; the plane flies on by itself. */
+  /**
+   * Out of an airplane in flight, in free fall: out the back of a cargo plane with its ramp
+   * down, otherwise out beside the cockpit. The plane flies on by itself.
+   */
   private jump(plane: VehicleEntry) {
     const p = plane.physics;
-    const h = (plane.spec as PlaneSpec).hold!;
-    const out = this.modelPoint(plane, new V3(0, h.floor - 1.5, h.back + 3));
-    const v = p.body.velocity;
+    const spec = plane.spec as PlaneSpec;
+    const h = spec.hold;
+    const local =
+      h && (plane.ramp ?? 0) >= 1
+        ? new V3(0, h.floor - 1.5, h.back + 3)
+        : new V3(-((spec.fuselageRadius ?? 0.9) + 1.5), spec.eye[1] - 0.5, spec.eye[2]);
     plane.autopilot = { yaw: p.body.yaw, throttle: Math.max(0.7, p.controls.throttle), height: p.body.position.y };
-    Object.assign(this.walker, {
-      x: out.x,
-      y: out.y,
-      z: out.z,
-      yaw: p.body.yaw,
-      vy: v.y,
-      speed: 0,
-      airborne: true,
-      swimming: false,
-      underwater: false,
-      tumble: null,
-      getUp: 1,
-      lying: null,
-      fall: { vx: v.x, vz: v.z, opened: false, open: 0 },
-    });
-    this.mode = 'foot';
-    this.center();
-    this.message('Free fall · Space opens the parachute', 3);
+    this.freeFall(this.modelPoint(plane, local), p.body.velocity, p.body.yaw);
   }
 
   /** Empty airplanes after a jump hold their heading, wings level, until they land or someone climbs in. */
@@ -1227,10 +1230,7 @@ export class Simulation {
     const w = this.walker,
       f = w.fall!;
     const ground = this.world.ground(w.x, w.z, w.y + 1).y;
-    if (!f.opened && (keys.has('Space') || w.y - ground < chuteRules.autoOpen)) {
-      f.opened = true;
-      this.message('Parachute · A/D turn · W/S speed', 3);
-    }
+    if (!f.opened && (keys.has('Space') || w.y - ground < chuteRules.autoOpen)) this.openChute();
     if (f.opened) {
       f.open = Math.min(1, f.open + dt / chuteRules.inflate);
       w.yaw -= axis(keys, 'KeyD', 'KeyA') * chuteRules.turn * dt;
@@ -1529,7 +1529,7 @@ export class Simulation {
     const before = e.condition;
     e.condition = Math.max(0, e.condition - percent * crashShare(e.loadout, false));
     e.physics.power = enginePower(e.condition);
-    if (e === this.current && before > 0 && e.condition <= 0) this.message('Engine wrecked · R to tow', 4);
+    if (e === this.current && before > 0 && e.condition <= 0) this.message('Engine wrecked · Delete to tow', 4);
   }
 
   /** A shot or swing at one of your vehicles: a little wear and a small dent. */
@@ -1726,7 +1726,7 @@ export class Simulation {
       normal: [normal.x, normal.y, normal.z],
       depth: (hit.speed - damageRules.free) * damageRules.dentPerSpeed,
     });
-    if (e === this.current && stage(e.condition) === 'wrecked' && before !== 'wrecked') this.message('Engine wrecked · R to tow', 4);
+    if (e === this.current && stage(e.condition) === 'wrecked' && before !== 'wrecked') this.message('Engine wrecked · Delete to tow', 4);
   }
 
   // ---------------------------------------------------------------------------------------
@@ -1971,7 +1971,7 @@ export class Simulation {
         else throttle = -1;
       }
       p.controls = { throttle, brake, steer: axis(keys, 'KeyD', 'KeyA'), handbrake: keys.has('Space') };
-      if (throttle && e.condition <= 0 && !this.notice) this.message('Engine wrecked · R to tow', 2);
+      if (throttle && e.condition <= 0 && !this.notice) this.message('Engine wrecked · Delete to tow', 2);
       return;
     }
     const throttle = clamp(p.controls.throttle + axis(keys, 'KeyW', 'KeyS') * 0.5 * dt, 0, 1);

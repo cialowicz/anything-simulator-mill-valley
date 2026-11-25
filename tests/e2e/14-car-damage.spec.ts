@@ -58,7 +58,7 @@ test('crash the Maluch into a wall: it loses condition and smokes, and R tows it
   const exhaust = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.vehicles.get('mine')!.exhaust);
   expect(['steam', 'smoke']).toContain(exhaust);
 
-  await page.keyboard.press('r');
+  await page.keyboard.press('Backspace');
   await advanceTime(page, 300);
   await expect(page.locator('#details')).toContainText('100% condition');
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('mine')!.dents.length)).toBe(0);

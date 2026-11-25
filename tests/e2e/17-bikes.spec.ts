@@ -90,7 +90,7 @@ test('get off a dirt bike lying upside down, and R sets it back up beside a car 
   await flip();
   await advanceTime(page, 2500);
   expect(await upright()).toBeLessThan(-0.9);
-  await page.keyboard.press('r');
+  await page.keyboard.press('Backspace');
   await advanceTime(page, 300);
   expect(await upright()).toBeGreaterThan(0.9);
   await expect(page.locator('#prompt')).not.toContainText('occupied');

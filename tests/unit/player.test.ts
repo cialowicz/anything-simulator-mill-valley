@@ -145,6 +145,40 @@ describe('getting out at speed', () => {
   });
 });
 
+describe('bailing out', () => {
+  it('jumps out of an airplane in flight with E, and E again opens the parachute', () => {
+    const game = testGame();
+    game.resume();
+    game.mode = 'plane';
+    const p = game.plane!;
+    p.body.wake();
+    p.body.position = p.body.position.add(new V3(0, 400, 0));
+    p.body.velocity = new V3(0, 0, -50);
+    p.airborne = true;
+    game.interact();
+    expect(game.mode).toBe('foot');
+    const w = game.walker;
+    expect(w.fall).toMatchObject({ opened: false });
+    expect(Math.abs(w.y - p.body.position.y)).toBeLessThan(4);
+    expect(Math.hypot(w.x - p.body.position.x, w.z - p.body.position.z)).toBeGreaterThan(1.5);
+    expect(game.entry('plane')!.autopilot).toBeTruthy();
+    hold(game, [], 1);
+    expect(w.fall!.opened).toBe(false);
+    game.interact();
+    expect(game.walker.fall!.opened).toBe(true);
+    expect(game.mode).toBe('foot');
+  });
+
+  it('can’t bail out of a crashed airplane into free fall', () => {
+    const game = testGame();
+    game.resume();
+    game.mode = 'plane';
+    game.plane!.crash('Crashed into the ground');
+    game.interact();
+    expect(game.walker.fall).toBeNull();
+  });
+});
+
 describe('crashed aircraft', () => {
   it('hurts the pilot, lets you climb out, and resets when you climb back in', () => {
     const game = testGame();

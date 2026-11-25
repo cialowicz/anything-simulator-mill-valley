@@ -105,6 +105,10 @@ describe('the buttons', () => {
     expect(of('aim')).toMatchObject({ key: 'Mouse2', press: 'toggle' });
     expect(of('use')).toMatchObject({ key: 'KeyE', press: 'tap' });
   });
+
+  it('Reload presses R', () => {
+    expect(touchButtons({ ...onFoot, weapon: 'pistol' }).find((x) => x.id === 'reload')).toMatchObject({ key: 'KeyR', press: 'tap' });
+  });
 });
 
 describe('the menus', () => {
@@ -113,6 +117,7 @@ describe('the menus', () => {
     expect(a).toEqual(expect.arrayContaining(['view', 'reset', 'photo', 'quit', 'holster', 'bat', 'pistol', 'shotgun', 'rifle']));
     expect(a).not.toContain('siren');
     expect(a).not.toContain('horn');
+    expect(touchActions(onFoot).find((x) => x.id === 'reset')!.key).toBe('Backspace');
   });
 
   it('actions in vehicles follow the vehicle', () => {
@@ -129,7 +134,7 @@ describe('the menus', () => {
 
   it('every action and item presses a key', () => {
     for (const s of [onFoot, { ...onFoot, mode: 'car' as const, police: true, mounted: true }, { ...onFoot, mode: 'plane' as const, ramp: true, lobby: true }])
-      for (const item of [...touchActions(s), ...menuItems(s)]) expect(item.key).toMatch(/^(Key[A-Z]|Digit\d|Tab)$|^pause$/);
+      for (const item of [...touchActions(s), ...menuItems(s)]) expect(item.key).toMatch(/^(Key[A-Z]|Digit\d|Tab|Backspace)$|^pause$/);
   });
 });
 
@@ -137,9 +142,9 @@ describe('prompts name buttons, not keys', () => {
   it.each([
     ['E · Enter the Sedan', 'Use · Enter the Sedan'],
     ['E · Take the Pickup', 'Use · Take the Pickup'],
-    ['R · Tow the car back', 'Reset · Tow the car back'],
-    ['Space · Open the parachute', 'Chute · Open the parachute'],
-    ['Engine wrecked · R to tow', 'Engine wrecked · Reset to tow'],
+    ['Delete · Tow the car back', 'Reset · Tow the car back'],
+    ['E · Open the parachute', 'Use · Open the parachute'],
+    ['Engine wrecked · Delete to tow', 'Engine wrecked · Reset to tow'],
     ['Ramp open · B raises it', 'Ramp open · Ramp in ⋯ raises it'],
     ['A/D turn · W faster · S slower', 'Stick: turn, faster, slower'],
     ['⚠ Stall! Lower the nose and add throttle', '⚠ Stall! Lower the nose and add throttle'],

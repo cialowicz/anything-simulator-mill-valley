@@ -94,7 +94,7 @@ test('drive the Maluch into the Hercules, fly it, drive out, then jump with the 
   await page.keyboard.press('e');
   await advanceTime(page, 300);
   await expect(page.locator('#mode')).toHaveText('Free fall');
-  await page.keyboard.press('Space');
+  await page.keyboard.press('e');
   await advanceTime(page, 1000);
   await expect(page.locator('#mode')).toHaveText('Parachute');
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.app.root.findByName('Parachute')?.enabled)).toBe(true);
