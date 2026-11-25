@@ -65,6 +65,7 @@
 - [Riding together](specs/31-multiplayer.md#riding-together) — In multiplayer, walk up to a car someone else is driving and ride along: SUVs, sedans and hatchbacks seat 5, the minivan 7, the pickup 3, the sports car and A-37 2, the Cessna 4, the C-130 12 (and you can jump from its open ramp), with pillion seats on motorcycles. Whoever joined first keeps a contested seat.
 - [Audi RS 6 Avant](specs/04-driving-physics.md) — A 441 kW twin-turbo V8 estate with all-wheel drive that corners at 0.98 g and seats five. One waits downtown, and they turn up in traffic and parked around town.
 - [Drivetrains and reverse](specs/04-driving-physics.md) — Front drive pushes a little wide on the throttle, rear drive tucks in a little, and all-wheel drive stays neutral and grips far better on dirt and steep hills. Reverse is twice as brisk, up to 20 mph. The C-130's chase camera pulls back to 40 m, outside the airplane.
+- [Smooth roads](specs/03-mill-valley-map.md#world-layout) — Roads are graded whole through their junctions and footpath crossings, bigger roads first so side streets meet them without humps, with a final evening-out pass and heights stored to 1.25 cm: humps and dips over 10 cm on main roads drop from 8% of the road to under 0.5%. Slip roads are graded too, and steering turns in a little quicker in cars.
 
 ## In progress
 

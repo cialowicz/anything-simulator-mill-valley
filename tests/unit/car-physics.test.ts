@@ -243,9 +243,9 @@ describe('cornering ratings', () => {
     };
     const slow = settle(3, 0, 1),
       fast = settle(30, 0, 1);
-    expect(slow).toBeLessThan(0.25);
+    expect(slow).toBeLessThan(0.2);
     expect(fast).toBeGreaterThan(0.4);
-    expect(fast).toBeLessThan(0.8);
+    expect(fast).toBeLessThan(0.47);
     expect(settle(30, 1, 0)).toBeLessThan(fast * 0.8);
   });
 });

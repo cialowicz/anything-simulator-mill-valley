@@ -26,7 +26,11 @@ export interface Place {
 
 export interface MapJson {
   version: number;
-  terrain: { minX: number; minZ: number; cols: number; rows: number; cell: number };
+  /**
+   * With `heightStep`, heights are Uint16 steps of that many meters up from `heightBase`;
+   * without, Int16 decimeters.
+   */
+  terrain: { minX: number; minZ: number; cols: number; rows: number; cell: number; heightBase?: number; heightStep?: number };
   kinds: string[];
   buildingTypes: string[];
   /** Flat [x, z] pairs in decimeters. */
@@ -665,10 +669,15 @@ export class MillValley implements PhysicsWorld {
 }
 
 export function parseMap(json: MapJson, binary: ArrayBuffer) {
-  const { cols, rows, minX, minZ, cell } = json.terrain;
-  const raw = new Int16Array(binary, 0, cols * rows);
+  const { cols, rows, minX, minZ, cell, heightBase = 0, heightStep } = json.terrain;
   const heights = new Float32Array(cols * rows);
-  for (let i = 0; i < raw.length; i++) heights[i] = raw[i] / 10;
+  if (heightStep) {
+    const raw = new Uint16Array(binary, 0, cols * rows);
+    for (let i = 0; i < raw.length; i++) heights[i] = heightBase + raw[i] * heightStep;
+  } else {
+    const raw = new Int16Array(binary, 0, cols * rows);
+    for (let i = 0; i < raw.length; i++) heights[i] = raw[i] / 10;
+  }
   const cover = new Uint8Array(binary, cols * rows * 2, cols * rows).slice();
   const world = new MillValley(new Terrain(minX, minZ, cols, rows, cell, heights, cover), json);
   if (json.trees && binary.byteLength >= json.trees.offset + json.trees.count * 8) {
