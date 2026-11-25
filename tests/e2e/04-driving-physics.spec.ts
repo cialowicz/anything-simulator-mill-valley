@@ -71,3 +71,43 @@ test('D turns the wheel in quicker when slow than at speed, and a car holds its 
   expect(g).toBeGreaterThan(0.55);
   expect(g).toBeLessThan(0.85);
 });
+
+test('the sports car kicks its tail out flooring it in a slow corner, and the tires squeal', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  // Into the sports car, then set down on the runway rolling at 10 m/s.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('sport', -1));
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 200);
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const [a, b] = world.airfields[0].centerline;
+    const car = game.current!.physics;
+    car.place(game.world, a.x + (b.x - a.x) * 0.2, a.z + (b.z - a.z) * 0.2, Math.atan2(-(b.x - a.x), -(b.z - a.z)));
+    car.body.wake();
+    car.body.velocity = car.body.forward.scale(10);
+  });
+  await expect(page.locator('#mode')).toHaveText('Sports car');
+  let rear = 0,
+    sideways = 0;
+  for (let i = 0; i < 10; i++) {
+    await driveFor(page, ['w', 'd'], 150);
+    const s = await page.evaluate(() => {
+      const car = (window as unknown as { simulator: Sim }).simulator.game.current!.physics as import('../../src/physics/car').Car;
+      const v = car.body.velocity;
+      return {
+        rear: car.wheels.filter((w) => !w.front && w.skidding).length,
+        sideways: Math.abs(Math.atan2(v.dot(car.body.right), Math.abs(v.dot(car.body.forward)))),
+      };
+    });
+    rear = Math.max(rear, s.rear);
+    sideways = Math.max(sideways, s.sideways);
+  }
+  expect(rear).toBeGreaterThan(0);
+  expect(sideways).toBeGreaterThan((10 * Math.PI) / 180);
+});
