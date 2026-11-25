@@ -8,7 +8,7 @@ import { shopTitle } from '../gameplay/shops';
 import { mountStats } from '../gameplay/garage';
 import { weaponStats } from '../gameplay/weapons';
 import { touchPrompt } from '../controls/touch-layout';
-import { Helicopter, heliRules } from '../physics/helicopter';
+import { Helicopter } from '../physics/helicopter';
 import { waterName } from '../gameplay/water';
 
 const METERS_PER_PIXEL = 4;
@@ -151,7 +151,7 @@ export function createHud(
       objective = heli
         ? plane.rotor < 0.95
           ? 'Rotor spooling up…'
-          : `Mouse ${game.yoke ? 'back' : 'up'} to lift off · W to fly forward`
+          : 'Raise the collective to lift off · W'
         : floats
           ? 'Mouse up to take off from the water · W throttle · A/D water rudders'
           : 'Mouse up to take off · W throttle';
@@ -215,7 +215,7 @@ export function createHud(
     if (plane) {
       const climb = plane.body.velocity.y;
       set('speed', speedText(plane.airspeed));
-      const power = plane instanceof Helicopter ? `${speedText(plane.setting * heliRules.cruise)} set` : `${Math.round(plane.controls.throttle * 100)}% throttle`;
+      const power = plane instanceof Helicopter ? `${Math.round(plane.command.collective * 100)}% collective` : `${Math.round(plane.controls.throttle * 100)}% throttle`;
       set('details', `${heightText(p.y)} up · ${climbText(climb)} · ${power}`);
     } else if (c) {
       set('speed', speedText(p.speed));
@@ -292,7 +292,7 @@ export function createHud(
     set(
       'keys',
       plane instanceof Helicopter
-        ? `Mouse turns, ${game.yoke ? 'back' : 'up'} climbs, ${game.yoke ? 'forward' : 'down'} descends · W/S speed · A/D sidestep · Space hover · ↑/↓ climb/descend · Tab map · V view · Delete reset · Esc pause`
+        ? 'Look down to fly forward, up to slow · Mouse turns · W/S collective · A/D sidestep · Space hover · Tab map · V view · Delete reset · Esc pause'
         : plane
         ? `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb) · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}Tab map · V view · Delete reset · Esc pause`
         : c
