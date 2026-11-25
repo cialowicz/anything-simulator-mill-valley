@@ -53,6 +53,8 @@ export interface PersonModel {
    */
   parts: Record<PersonPart, { mesh: MeshData; pivot: Vec3; parent: PersonPart | null }>;
   height: number;
+  /** Arm lengths for reaching: shoulder to elbow, and elbow to the middle of the palm. */
+  arm: { upper: number; lower: number };
 }
 
 export interface PersonLook {

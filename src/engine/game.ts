@@ -564,7 +564,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const fireworks = () => {
     const fired = new Set<string>();
     for (const shot of game.shots) {
-      effects.shot(shot);
+      // A hand gun's flash starts at its drawn muzzle (in first person the hero isn't drawn).
+      const muzzle = shot.weapon === 'pistol' || shot.weapon === 'shotgun' || shot.weapon === 'rifle' ? walker.muzzle() : null;
+      effects.shot(muzzle ? { ...shot, from: muzzle } : shot);
       if (shot.weapon !== 'bat' && !fired.has(shot.weapon)) {
         fired.add(shot.weapon);
         audio.gunshot(shot.weapon);
@@ -920,5 +922,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { game, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { game, walker, effects, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Animator, groundLift, posePoints, skeleton, type Motion, type Pose } from '../../src/gameplay/animation';
+import { bodyRig, eulerOf, eulerQuat, handPoint, jointFrames, propFrame, solveArm, type BodyRig } from '../../src/gameplay/ik';
+import type { WeaponId } from '../../src/gameplay/weapons';
 import { Quat, V3 } from '../../src/physics/math';
-import { heroLook, personModel } from '../../src/world/models';
+import { heroLook, personModel, weaponGrips } from '../../src/world/models';
 
 const still: Motion = { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: 1.75 };
 const dt = 1 / 60;
@@ -30,6 +32,9 @@ describe('walk and run cycles', () => {
       { ...still, airborne: true, vy: 3 },
       { ...still, airborne: true, vy: -12 },
       { ...still, swimming: true, forward: 2 },
+      { ...still, forward: 1.4, hold: { weapon: 'pistol', pitch: 0.4, swing: -1, recoil: 0 } },
+      { ...still, hold: { weapon: 'rifle', pitch: -0.5, swing: -1, recoil: 1 } },
+      { ...still, hold: { weapon: 'bat', pitch: 0, swing: 0.5, recoil: 0 } },
     ];
     for (const m of states)
       for (const p of cycle(m)) {
@@ -49,8 +54,45 @@ describe('walk and run cycles', () => {
     expect(peak(run, (p) => p.bob)).toBeGreaterThan(0.02);
   });
 
-  it('stands nearly still when idle', () => {
-    for (const p of cycle(still)) for (const angles of Object.values(p.joints)) for (const a of angles) expect(Math.abs(a)).toBeLessThan(12);
+  it('stands loosely when idle, never frozen, and out of step with others', () => {
+    const idle = cycle(still, 10);
+    for (const p of idle) for (const angles of Object.values(p.joints)) for (const a of angles) expect(Math.abs(a)).toBeLessThan(25);
+    const head = idle.map((p) => p.joints.head[1]);
+    expect(Math.max(...head) - Math.min(...head)).toBeGreaterThan(4);
+    const other = new Animator(undefined, 7);
+    let theirs: Pose = other.update(dt, still);
+    for (let t = dt; t < 5; t += dt) theirs = other.update(dt, still);
+    const mine = idle[Math.round(5 / dt) - 1];
+    const differ = Object.keys(mine.joints).some((j) =>
+      mine.joints[j as keyof Pose['joints']].some((a, k) => Math.abs(a - theirs.joints[j as keyof Pose['joints']][k]) > 2),
+    );
+    expect(differ).toBe(true);
+  });
+
+  it('keeps the head steadier than the torso and rolls the shoulders while walking', () => {
+    const walk = cycle({ ...still, forward: 1.4 }).slice(60);
+    const range = (f: (p: Pose) => number) => Math.max(...walk.map(f)) - Math.min(...walk.map(f));
+    const torsoYaw = range((p) => p.joints.torso[1]);
+    expect(torsoYaw).toBeGreaterThan(5);
+    expect(range((p) => p.joints.torso[1] + p.joints.head[1])).toBeLessThan(torsoYaw * 0.6);
+    expect(range((p) => p.joints.torso[2])).toBeGreaterThan(2);
+  });
+
+  it('steps sideways when strafing', () => {
+    const strafe = cycle({ ...still, side: 1.4 }).slice(60);
+    const z = strafe.map((p) => p.joints.leftThigh[2]);
+    expect(Math.max(...z) - Math.min(...z)).toBeGreaterThan(15);
+  });
+
+  it('leads a turn with the head', () => {
+    const turning = (rate: number) => {
+      const a = new Animator();
+      let pose = a.update(dt, { ...still, yaw: 0 });
+      for (let t = dt; t < 0.5; t += dt) pose = a.update(dt, { ...still, yaw: rate * t });
+      return pose.joints.head[1];
+    };
+    expect(turning(2)).toBeGreaterThan(5);
+    expect(turning(-2)).toBeLessThan(-5);
   });
 });
 
@@ -127,33 +169,174 @@ describe('keeping a tumbling body out of the ground', () => {
   });
 });
 
+describe('arm IK', () => {
+  const S = new V3(0.2, 1.3, 0),
+    upper = 0.3,
+    lower = 0.28;
+  const reach = (sol: ReturnType<typeof solveArm>) => {
+    const r = eulerQuat(sol.upperArm);
+    const elbow = S.add(r.rotate(new V3(0, -upper, 0)));
+    return { elbow, hand: elbow.add(r.multiply(eulerQuat(sol.forearm)).rotate(new V3(0, -lower, 0))) };
+  };
+
+  it('reaches a reachable target with the elbow toward its pole, bending only forward', () => {
+    const targets = [new V3(0.1, 1.2, -0.45), new V3(0.3, 1.6, -0.2), new V3(-0.1, 1.0, -0.3), new V3(0.4, 1.1, 0.1), new V3(0.2, 1.0, -0.05)];
+    const poles = [new V3(0.3, -1, 0), new V3(1, -0.3, 0.2), new V3(-0.2, -1, 0.3)];
+    for (const t of targets)
+      for (const pole of poles) {
+        const sol = solveArm(S, t, pole, upper, lower);
+        const { elbow, hand } = reach(sol);
+        expect(hand.sub(t).length()).toBeLessThan(1e-3);
+        expect(sol.forearm[0]).toBeGreaterThanOrEqual(0);
+        expect(sol.forearm[1]).toBe(0);
+        expect(sol.forearm[2]).toBe(0);
+        const line = t.sub(S).normalize();
+        expect(elbow.sub(S).reject(line).dot(pole.reject(line))).toBeGreaterThan(0);
+      }
+  });
+
+  it('points a straight arm at a target out of reach', () => {
+    const t = new V3(0.9, 1.5, -0.6);
+    const sol = solveArm(S, t, new V3(0, -1, 0), upper, lower);
+    const { hand } = reach(sol);
+    const along = S.addScaled(t.sub(S).normalize(), upper + lower);
+    expect(hand.sub(along).length()).toBeLessThan(1e-3);
+    expect(sol.forearm[0]).toBeLessThan(1);
+  });
+
+  it('turns rotations back into Euler angles in the order PlayCanvas uses', () => {
+    let seed = 3;
+    const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296) * 2 - 1;
+    const probes = [new V3(1, 0, 0), new V3(0, 1, 0), new V3(0, 0, 1)];
+    for (let i = 0; i < 200; i++) {
+      const q = eulerQuat([random() * 179, random() * 89, random() * 179]);
+      const back = eulerQuat(eulerOf(q));
+      for (const v of probes) expect(back.rotate(v).sub(q.rotate(v)).length()).toBeLessThan(1e-6);
+    }
+    // Straight up or down the y angle has no unique split, but the rotation still holds.
+    for (const y of [90, -90]) {
+      const q = eulerQuat([30, y, -40]);
+      for (const v of probes) expect(eulerQuat(eulerOf(q)).rotate(v).sub(q.rotate(v)).length()).toBeLessThan(1e-6);
+    }
+  });
+});
+
 describe('holding weapons', () => {
   const walking: Motion = { ...still, forward: 1.4 };
-  const held = (hold: NonNullable<Motion['hold']>, motion = walking, seconds = 0.5) => cycle({ ...motion, hold }, seconds).at(-1)!;
+  const rigs = new Map<number, BodyRig>();
+  const rigFor = (height: number) => rigs.get(height) ?? rigs.set(height, bodyRig(personModel({ ...heroLook, height }))).get(height)!;
+  const held = (rig: BodyRig, hold: NonNullable<Motion['hold']>, motion: Motion = still, seconds = 0.6) => {
+    const a = new Animator(rig, 1);
+    let pose = a.update(dt, { ...motion, hold });
+    for (let t = dt; t < seconds; t += dt) pose = a.update(dt, { ...motion, hold });
+    return pose;
+  };
+  const aim = (weapon: WeaponId, pitch = 0, recoil = 0) => ({ weapon, pitch, swing: -1, recoil });
+  const on = (rig: BodyRig, pose: Pose) => {
+    const prop = propFrame(rig, pose)!;
+    return (p: readonly number[]) => prop.origin.add(prop.rotation.rotate(new V3(p[0], p[1], p[2])));
+  };
+  const toSegment = (p: V3, a: V3, b: V3) => {
+    const ab = b.sub(a);
+    const t = Math.max(0, Math.min(1, p.sub(a).dot(ab) / ab.dot(ab)));
+    return p.sub(a.addScaled(ab, t)).length();
+  };
+  const degrees = (a: V3, b: V3) => (Math.acos(Math.max(-1, Math.min(1, a.normalize().dot(b.normalize())))) * 180) / Math.PI;
 
-  it('raises the arms forward to aim, following the aim up and down, while the legs keep walking', () => {
-    const level = held({ weapon: 'pistol', pitch: 0, swing: -1, recoil: 0 });
-    expect(x(level, 'rightUpperArm')).toBeGreaterThan(70);
-    expect(x(level, 'leftUpperArm')).toBeGreaterThan(60);
-    const up = held({ weapon: 'pistol', pitch: 0.5, swing: -1, recoil: 0 });
-    expect(x(up, 'rightUpperArm')).toBeGreaterThan(x(level, 'rightUpperArm') + 20);
-    const legs = cycle({ ...walking, hold: { weapon: 'long', pitch: 0, swing: -1, recoil: 0 } }).map((p) => x(p, 'leftThigh'));
+  it('puts both hands on each gun and points it along the aim, for any size and stride', () => {
+    for (const weapon of ['pistol', 'shotgun', 'rifle'] as const)
+      for (const height of [1.3, 1.62, 1.95])
+        for (const pitch of [-0.6, 0, 0.6])
+          for (const motion of [still, walking]) {
+            const rig = rigFor(height);
+            const pose = held(rig, aim(weapon, pitch), motion);
+            const at = on(rig, pose);
+            const g = weaponGrips[weapon];
+            expect(handPoint(rig, pose, 'right').sub(at(g.right)).length()).toBeLessThan(0.01);
+            expect(toSegment(handPoint(rig, pose, 'left'), at(g.right), at(g.left))).toBeLessThan(0.03);
+            const dir = at(g.muzzle).sub(at([g.muzzle[0], g.muzzle[1], g.muzzle[2] + 0.1]));
+            expect(degrees(dir, new V3(0, Math.sin(pitch), -Math.cos(pitch)))).toBeLessThan(3);
+          }
+  });
+
+  it('shoulders the long guns with the left shoulder forward', () => {
+    const rig = rigFor(heroLook.height);
+    for (const weapon of ['shotgun', 'rifle'] as const) {
+      const pose = held(rig, aim(weapon));
+      const frames = jointFrames(rig.bones, pose);
+      const butt = on(rig, pose)(weaponGrips[weapon].butt!);
+      expect(butt.sub(frames.rightUpperArm.origin).length()).toBeLessThan(0.08);
+      expect(frames.leftUpperArm.origin.z).toBeLessThan(frames.rightUpperArm.origin.z - 0.05);
+    }
+  });
+
+  it('raises the muzzle to aim up, and kicks the gun back and up with recoil', () => {
+    const rig = rigFor(heroLook.height);
+    for (const weapon of ['pistol', 'shotgun', 'rifle'] as const) {
+      const muzzle = weaponGrips[weapon].muzzle;
+      expect(on(rig, held(rig, aim(weapon, 0.5)))(muzzle).y).toBeGreaterThan(on(rig, held(rig, aim(weapon, 0)))(muzzle).y + 0.1);
+      const calm = propFrame(rig, held(rig, aim(weapon, 0, 0)))!,
+        kick = propFrame(rig, held(rig, aim(weapon, 0, 1)))!;
+      expect(kick.origin.z).toBeGreaterThan(calm.origin.z + 0.02);
+      expect(kick.rotation.rotate(new V3(0, 0, -1)).y).toBeGreaterThan(calm.rotation.rotate(new V3(0, 0, -1)).y + 0.05);
+    }
+  });
+
+  it('rests the bat over the shoulder in both hands, then swings it from right to left', () => {
+    const rig = rigFor(heroLook.height);
+    const g = weaponGrips.bat;
+    const rest = held(rig, aim('bat'));
+    const at = on(rig, rest);
+    const up = at(g.muzzle).sub(at(g.right)).normalize();
+    expect(up.y).toBeGreaterThan(0.4);
+    expect(up.z).toBeGreaterThan(0);
+    expect(handPoint(rig, rest, 'right').sub(at(g.right)).length()).toBeLessThan(0.01);
+    expect(handPoint(rig, rest, 'left').sub(at(g.left)).length()).toBeLessThan(0.03);
+    // Swing over 0.45 s, as the game does.
+    const a = new Animator(rig, 1);
+    for (let t = 0; t < 0.5; t += dt) a.update(dt, { ...still, hold: aim('bat') });
+    const tips: V3[] = [],
+      yaws: number[] = [];
+    for (let t = 0; t < 0.45; t += dt) {
+      const pose = a.update(dt, { ...still, hold: { weapon: 'bat', pitch: 0, swing: t / 0.45, recoil: 0 } });
+      tips.push(on(rig, pose)(g.muzzle));
+      yaws.push(pose.joints.torso[1]);
+    }
+    const at_ = (f: number) => tips[Math.floor(f * (tips.length - 1))];
+    expect(at_(0.2).x).toBeGreaterThan(0.2);
+    expect(Math.min(...tips.map((p) => p.z))).toBeLessThan(-0.5);
+    expect(at_(0.8).x).toBeLessThan(-0.2);
+    expect(yaws[yaws.length - 1]).toBeGreaterThan(yaws[Math.floor(yaws.length * 0.2)] + 40);
+  });
+
+  it('keeps walking under a held gun', () => {
+    const legs = cycle({ ...walking, hold: aim('shotgun') }).map((p) => x(p, 'leftThigh'));
     expect(Math.max(...legs) - Math.min(...legs)).toBeGreaterThan(20);
   });
+});
 
-  it('rests the bat on the shoulder, then swings it across the body', () => {
-    const rest = held({ weapon: 'bat', pitch: 0, swing: -1, recoil: 0 }, still);
-    const start = held({ weapon: 'bat', pitch: 0, swing: 0.05, recoil: 0 }, still);
-    const end = held({ weapon: 'bat', pitch: 0, swing: 0.95, recoil: 0 }, still);
-    expect(x(rest, 'rightUpperArm')).toBeGreaterThan(100);
-    expect(start.joints.torso[1]).toBeGreaterThan(end.joints.torso[1] + 40);
-    expect(x(end, 'rightUpperArm')).toBeLessThan(x(start, 'rightUpperArm'));
-  });
-
-  it('kicks the arms up a little with recoil', () => {
-    const calm = held({ weapon: 'long', pitch: 0, swing: -1, recoil: 0 }, still);
-    const kick = held({ weapon: 'long', pitch: 0, swing: -1, recoil: 1 }, still);
-    expect(x(kick, 'rightUpperArm')).toBeGreaterThan(x(calm, 'rightUpperArm') + 5);
+describe('smooth changes', () => {
+  it('never snaps a limb more than 15 degrees in a frame', () => {
+    const a = new Animator(bodyRig(personModel(heroLook)), 2);
+    const walking: Motion = { ...still, forward: 1.4 };
+    const script: [Motion, number][] = [
+      [walking, 1],
+      [{ ...walking, hold: { weapon: 'pistol', pitch: 0.2, swing: -1, recoil: 0 } }, 1],
+      [{ ...walking, hold: { weapon: 'shotgun', pitch: 0.2, swing: -1, recoil: 0 } }, 1],
+      [walking, 1],
+      [{ ...still, hold: { weapon: 'bat', pitch: 0, swing: -1, recoil: 0 } }, 1],
+      [still, 0.5],
+      [{ ...still, airborne: true, vy: 3 }, 0.5],
+      [still, 0.5],
+    ];
+    let last: Pose | null = null;
+    const limbs = ['leftUpperArm', 'leftForearm', 'rightUpperArm', 'rightForearm', 'leftThigh', 'leftShin', 'rightThigh', 'rightShin', 'torso', 'head'] as const;
+    for (const [motion, seconds] of script)
+      for (let t = 0; t < seconds; t += dt) {
+        const pose = a.update(dt, motion);
+        if (last) for (const j of limbs) for (let k = 0; k < 3; k++) expect(Math.abs(pose.joints[j][k] - last.joints[j][k])).toBeLessThan(15);
+        last = pose;
+      }
   });
 });
 

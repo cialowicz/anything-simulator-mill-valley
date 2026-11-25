@@ -8,6 +8,17 @@ const gunmetal = 0x2a2d31,
   wood = { bottom: 0x6e4527, top: 0x9a6a3f },
   black = 0x17181a;
 
+/**
+ * Where hands go on each weapon, in its model frame: the right hand's grip, the left hand's
+ * support grip, the stock's butt (which sits in the shoulder) and the muzzle (the bat's tip).
+ */
+export const weaponGrips: Record<WeaponId, { right: Vec3; left: Vec3; butt?: Vec3; muzzle: Vec3 }> = {
+  bat: { right: [0, 0, -0.1], left: [0, 0, 0], muzzle: [0, 0, -0.9] },
+  pistol: { right: [0, -0.05, 0.015], left: [-0.03, -0.065, 0], muzzle: [0, 0.03, -0.18] },
+  shotgun: { right: [0, -0.03, 0.04], left: [0, -0.02, -0.3], butt: [0, -0.03, 0.37], muzzle: [0, 0.03, -0.75] },
+  rifle: { right: [0, -0.035, 0.07], left: [0, -0.03, -0.15], butt: [0, -0.03, 0.42], muzzle: [0, 0.035, -0.85] },
+};
+
 export function weaponModel(id: WeaponId): MeshData {
   const m = new MeshData();
   const tube = (a: Vec3, b: Vec3, r: number, color: number | typeof wood, sides = 6) => m.cylinder(a, b, r, r, sides, color);
@@ -27,12 +38,12 @@ export function weaponModel(id: WeaponId): MeshData {
     return m;
   }
   if (id === 'shotgun') {
-    // Stock behind the grip, receiver, pump and a long barrel.
+    // Stock behind the grip, receiver, a pump just ahead of it and a long barrel.
     m.box(0, -0.03, 0.22, 0.045, 0.1, 0.3, wood, [0.9, 0.9]);
     m.box(0, -0.01, 0.02, 0.04, 0.07, 0.14, wood);
     m.box(0, 0.015, -0.12, 0.045, 0.07, 0.2, gunmetal);
     tube([0, 0.03, -0.2], [0, 0.03, -0.75], 0.013, steel, 8);
-    m.box(0, 0.002, -0.4, 0.05, 0.04, 0.16, wood);
+    m.box(0, 0.002, -0.3, 0.05, 0.04, 0.16, wood);
     tube([0, 0.0, -0.2], [0, 0.0, -0.62], 0.009, steel);
     return m;
   }

@@ -52,6 +52,7 @@
 - [Playing on the home network](specs/00-project-scaffold.md#playing-on-the-home-network) — `npm run lan` serves the game over HTTPS to iPads on the Wi-Fi, with a setup page to trust its certificate; [Play and Pause on touch screens](specs/30-touch-controls.md) without mouse capture; and a `?stats` overlay with the frame rate, slowest frame and draw calls.
 - [The lobby](specs/31-multiplayer.md) — With `npm run lan`, Join game opens a lobby of up to 12 players: names, a host who picks Co-op, Deathmatch or Capture the flag and the arena, Red and Blue teams, Ready, Start and End game, a chat, and seats kept for 60 s through a dropped connection.
 - [In the town together](specs/31-multiplayer.md#in-the-town-together) — Everyone who has joined the lobby sees the others in their town, 15 updates a second blended smoothly: walking, swimming, under a parachute, riding bikes, driving and flying, with name tags in their colors, dots on the minimap and big map, chat in the game on Enter or T, and Go to beside each player in the lobby.
+- [Holding weapons right](specs/33-animation.md) — Both hands on every weapon by arm IK: the pistol out in front, the shotgun and rifle shouldered with the left shoulder leading, the bat over the shoulder and swung two-handed from right to left; the gun follows your aim and recoil, and its flash starts at the muzzle. Poses crossfade instead of snapping, and people idle loosely, shift their weight, glance around, step sideways when strafing and lead turns with the head.
 
 ## In progress
 
@@ -93,6 +94,13 @@ Playing together on the home network, in phases with a check-in after each:
    - One shared town run on the server (traffic, people, animals, parked cars), and claiming vehicles.
 4. Deathmatch and capture the flag in arenas near the spawn areas, with vehicles allowed.
 5. Co-op missions with one shared party save.
+
+Characters, animation and interactions, in phases with a check-in after each:
+
+1. ~~Holding things right: arm IK onto each weapon's grips, the weapon in the hand, aim and recoil, crossfades between poses, and a looser idle, walk and turn.~~ Done.
+2. Motion from clips: walk, run, strafe, idle, jump, swim and sit clips from Quaternius' CC0 Universal Animation Library 1 and 2, baked onto our jointed rig by a script.
+3. Models: hips and chest that twist apart, hands and feet with shape, faces, and more variety among townspeople.
+4. Interactions: townspeople turn to face you, wave and gesture as they talk, put their hands up or cower at gunpoint; carjackings open the door and pull the driver out; people sit on benches.
 
 ## Ideas for next time
 
