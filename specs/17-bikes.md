@@ -25,8 +25,9 @@ Three bicycles and four motorcycles join the fleet. You ride them like cars, wit
 
 ## Riding
 
-- Bikes use the same suspension and tire model as cars. They rest on an invisible pair of wheels set 0.5 m apart, and a steadying force keeps them upright, so they never fall over unless they crash. Bicycles are pedal-powered: modest power, low weight, and quick to stop. Traction control keeps the drive force below what would lift the front wheel, and the brakes stop short of lifting the rear one, so no bike flips over on full throttle or full brakes.
-- The drawn bike leans into turns by the balance angle for its speed and turning rate, `atan(speed × turn rate / g)`, up to 45°. It leans about the line where its tires touch the ground, so they stay on the road.
+- Bikes use the same suspension and tire model as cars. They rest on an invisible pair of wheels set 0.5 m apart. While a wheel is on the ground the body is held upright about its length after every physics step, so they never fall over unless they crash, and the tall body can't roll out in a turn and rock back after it. Riding (above about 4 m/s), upright means vertical. Stopped (under 1 m/s), it means square to the ground, as a parked bike rests or a rider puts a foot down across a slope, with a blend in between. Bicycles are pedal-powered: modest power, low weight, and quick to stop. Traction control keeps the drive force below what would lift the front wheel, and the brakes stop short of lifting the rear one, so no bike flips over on full throttle or full brakes. On a motorcycle, traction control also eases the throttle in a turn to keep enough weight on the front tire to steer, and gives the power back over about two thirds of a second as you straighten up.
+- Motorcycle tires build their grip at half the slip angle of car tires (4° against 8°), as tires that corner by leaning do, so a motorcycle crabs less through a turn. A bike's steering turns in over about a third of a second to the most its tires can hold.
+- The drawn bike leans into turns by the balance angle for its speed and the rate its path turns, `atan(speed × path turn rate / g)`, up to 45°. It's the path, not where the nose points, so the lean doesn't rock as the nose lines back up with the road after a turn. It leans about the line where its tires touch the ground, so they stay on the road.
 - Your character sits on the saddle and holds the bars. On a bicycle the legs pedal at a rate set by the speed. On a motorcycle the feet rest on the pegs: forward on the cruiser, back and tucked on the sport bike.
 - E gets off at any speed, as in a car. Fast bail-outs tumble and hurt the same way.
 - Motorcycles have a single-cylinder thump (scooter, dirt bike) or a twin (sport bike, cruiser). Bicycles have no engine.
@@ -44,8 +45,9 @@ These checks are unit tests in `tests/unit/bikes.test.ts`, `tests/unit/car-physi
 | Check | Pass condition |
 | --- | --- |
 | No flips | From a stop at full throttle, and braking fully from speed, every bike stays upright and stops. |
-| Upright | Every bike settles upright when parked. At full steering at 10 m/s for 5 s it stays upright, with its up axis within 10° of vertical. |
+| Upright | Every bike settles upright when parked. At full steering at 10 m/s for 5 s it stays upright, with its up axis within 10° of vertical. Left across a 17° slope, every bike rests square to it without tipping (within 1°), and falls asleep with nothing left spinning. |
 | Lean | The lean is 0 going straight, toward the inside of a turn, and never more than 45°. |
+| No wobble (`car-physics.test.ts`) | Every bike at full steering and full throttle for 1.5 s, at about 12 and 25 m/s (or nearly top speed for a bicycle): no tire skids, it corners at over 0.35 g, and on straightening it never leans more than 2° the other way, its nose swings back at under 5°/s, and its heading changes direction at most once. |
 | Speeds | On flat pavement at full throttle, each bike tops out within 15% of its listed top speed. Every bike climbs a 25% grade from a stop. |
 | Mud | In mud, where tires slip, the knobby-tired mountain bike and dirt bike accelerate harder than the road bike and the far more powerful sport bike. Knobby tires grip 40–45% better off the pavement, and road and sport tires 15% worse. |
 | Models | Each bike model is well formed and within budget, with two wheels in line on the centerline at its wheelbase. |

@@ -48,6 +48,19 @@ test('taxi the A-37B onto the runway, take off with the mouse, turn, then reset'
   await driveFor(page, ['d'], 3000);
   const after = await state(page);
   expect(Math.atan2(Math.sin(after.yaw - before.yaw), Math.cos(after.yaw - before.yaw))).toBeLessThan(-0.25);
+  // Let go: the wings stay near level, with no rocking from side to side.
+  let bank = 0;
+  for (let i = 0; i < 12; i++) {
+    await advanceTime(page, 500);
+    bank = Math.max(
+      bank,
+      await page.evaluate(() => {
+        const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+        return Math.abs(Math.asin(game.entry(game.mode)!.physics.body.right.y));
+      }),
+    );
+  }
+  expect(bank).toBeLessThan((15 * Math.PI) / 180);
   await expect(page.locator('#overlay')).toBeVisible();
   await page.keyboard.press('r');
   await advanceTime(page, 300);

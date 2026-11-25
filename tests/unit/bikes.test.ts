@@ -49,6 +49,23 @@ describe('bikes', () => {
     expect(bike.speed).toBeLessThan(spec.topSpeed * 1.15);
   });
 
+  it.each(bikes.map((b) => [b.name, b] as const))('%s left across a slope rests square to it and falls asleep, with nothing left spinning', (_, spec) => {
+    const world = flatWorld({ slope: 0.3 });
+    const bike = new Car(spec);
+    // Facing along the slope's contour, so the ground falls away to one side.
+    bike.place(world, 0, 0, Math.PI / 2);
+    // Parked square to the slope on all its wheels, like a car, and it stays that way when it
+    // wakes: no swinging upright from a standstill.
+    const parked = bike.body.up;
+    bike.body.wake();
+    for (let t = 0; t < 4; t += dt) {
+      bike.step(dt, world);
+      expect(bike.body.up.dot(parked)).toBeGreaterThan(Math.cos(1 * (Math.PI / 180)));
+    }
+    expect(bike.body.angular.length()).toBeLessThan(0.06);
+    expect(bike.body.sleeping).toBe(true);
+  });
+
   it('pulls harder in mud with knobby tires', () => {
     const dirt = flatWorld({ surface: 'mud' });
     const gain = (style: string) => ride(specs[style as 'bmx'] as CarSpec, 2, { throttle: 1 }, dirt).bike.speed;

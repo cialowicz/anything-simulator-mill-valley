@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Car, type CarControls } from '../../src/physics/car';
-import { flatWorld, type PhysicsWorld } from '../../src/physics/world';
-import { specs, type CarSpec } from '../../src/gameplay/vehicles';
+import { flatWorld, grip as surfaceGrip, type PhysicsWorld, type Surface } from '../../src/physics/world';
+import { leanAngle, specs, type CarSpec } from '../../src/gameplay/vehicles';
 import { gravity } from '../../src/physics/rigid-body';
 import { V3 } from '../../src/physics/math';
 
@@ -111,23 +111,20 @@ describe('weight transfer', () => {
 });
 
 describe('grip and skids', () => {
-  it('caps cornering near the tire grip and slides past it', () => {
+  it('caps cornering near the tire grip', () => {
     const world = flatWorld();
     const car = launched(specs.sedan, 25, world);
     car.controls = { ...idle, steer: 1, throttle: 0.4 };
-    let peak = 0,
-      slid = false;
+    let peak = 0;
     for (let t = 0; t < 2; t += dt) {
       const before = car.body.velocity;
       car.step(dt, world);
       const accel = car.body.velocity.sub(before).scale(1 / dt);
       const lateral = Math.abs(accel.dot(car.body.right));
       if (t > 0.3) peak = Math.max(peak, lateral);
-      if (car.wheels.some((w) => w.skidding)) slid = true;
     }
     expect(peak).toBeLessThan(specs.sedan.grip * gravity * 1.25);
-    expect(peak).toBeGreaterThan(5);
-    expect(slid).toBe(true);
+    expect(peak).toBeGreaterThan(0.6 * specs.sedan.grip * gravity);
   });
 
   it('swings the tail out with the handbrake', () => {
@@ -138,6 +135,135 @@ describe('grip and skids', () => {
       return Math.abs(car.body.yaw);
     }
     expect(turned(true)).toBeGreaterThan(turned(false) * 1.2);
+  });
+});
+
+/**
+ * Full steering, holding the throttle, for 1.5 s from `speed`, then straight on for 2.5 s.
+ * Returns how long tires spent skidding (wheel-seconds), the most the car slid sideways
+ * (body slip angle), how hard it turned at the end, and the most it swung back the other
+ * way after the wheel was straightened.
+ */
+function fullLock(spec: CarSpec, speed: number, surface: Surface = 'pavement') {
+  const world = flatWorld({ surface });
+  const car = launched(spec, speed, world);
+  const throttle = Math.abs(car.speed) < spec.topSpeed * 0.9 ? 1 : 0;
+  let skid = 0,
+    slip = 0,
+    turning = 0,
+    swing = 0,
+    leanBack = 0,
+    wags = 0,
+    last = 0;
+  car.controls = { ...idle, steer: 1, throttle };
+  for (let t = 0; t < 1.5; t += dt) {
+    car.step(dt, world);
+    skid += car.wheels.filter((w) => w.skidding).length * dt;
+    const v = car.body.velocity;
+    slip = Math.max(slip, Math.abs(Math.atan2(v.dot(car.body.right), Math.max(1, v.dot(car.body.forward)))));
+    turning = (Math.abs(car.body.angular.y) * v.length()) / gravity;
+  }
+  // Steering right turns clockwise from above: a negative yaw rate. Swinging back is positive.
+  car.controls = { ...idle, throttle };
+  for (let t = 0; t < 2.5; t += dt) {
+    car.step(dt, world);
+    skid += car.wheels.filter((w) => w.skidding).length * dt;
+    swing = Math.max(swing, car.body.angular.y);
+    // Leaning right is negative here, as for the turn; leaning back over to the left is positive.
+    leanBack = Math.max(leanBack, leanAngle(car.speed, car.pathRate));
+    const rate = car.body.angular.y;
+    if (Math.abs(rate) > 1 * (Math.PI / 180)) {
+      if (last && Math.sign(rate) !== last) wags++;
+      last = Math.sign(rate);
+    }
+  }
+  return { skid, slip, turning, swing, leanBack, wags, car };
+}
+
+describe('staying composed', () => {
+  it('measures how fast its path turns, apart from where its nose points', () => {
+    const world = flatWorld();
+    const car = launched(specs.sedan, 15, world);
+    drive(car, world, 1, { steer: -0.5, throttle: 0.3 });
+    // Steering left: the path turns left (positive) at about the yaw rate in a steady turn.
+    expect(car.pathRate).toBeGreaterThan(0.2);
+    expect(Math.abs(car.pathRate - car.body.angular.y)).toBeLessThan(0.1);
+    drive(car, world, 2, { throttle: 0.3 });
+    expect(Math.abs(car.pathRate)).toBeLessThan(0.02);
+  });
+
+  const ground = cars.filter((s) => !s.bike);
+  it.each(ground.map((s) => [s.name, s] as const))('%s turns hard at full lock and full throttle without skidding or spinning', (_, spec) => {
+    for (const speed of [12, 25]) {
+      const r = fullLock(spec, speed);
+      expect(r.skid, `${speed} m/s: skidding wheel-seconds`).toBeLessThan(0.1);
+      expect(r.slip, `${speed} m/s: slid sideways`).toBeLessThan(8 * (Math.PI / 180));
+      // Still a real turn, near what the tires can hold.
+      expect(r.turning, `${speed} m/s: cornering in g`).toBeGreaterThan(0.5 * spec.grip);
+      expect(r.swing, `${speed} m/s: swing back`).toBeLessThan(3 * (Math.PI / 180));
+    }
+  });
+
+  it.each(cars.filter((s) => s.bike).map((s) => [s.name, s] as const))('%s turns at full lock without skidding, and comes out of it without wobbling', (_, spec) => {
+    for (const speed of [Math.min(12, spec.topSpeed * 0.7), Math.min(25, spec.topSpeed * 0.85)]) {
+      const r = fullLock(spec, speed);
+      expect(r.skid, `${speed} m/s: skidding wheel-seconds`).toBeLessThan(0.1);
+      expect(r.turning, `${speed} m/s: cornering in g`).toBeGreaterThan(0.35);
+      // The drawn lean follows the path: back upright after the turn, never over the other way.
+      expect(r.leanBack, `${speed} m/s: lean the other way`).toBeLessThan(2 * (Math.PI / 180));
+      // The nose lines up with the path in one small, quick motion: no wagging back and forth.
+      expect(r.swing, `${speed} m/s: swing back`).toBeLessThan(5 * (Math.PI / 180));
+      expect(r.wags, `${speed} m/s: wags`).toBeLessThanOrEqual(1);
+      expect(r.car.body.up.y).toBeGreaterThan(Math.cos(10 * (Math.PI / 180)));
+    }
+  });
+
+  it.each(['dirt', 'grass'] as const)('steers only as hard as %s can hold, without skidding', (surface) => {
+    for (const spec of [specs.sedan, specs.pickup, specs.dirtBike, specs.sportBike, specs.mountainBike] as CarSpec[])
+      for (const speed of [Math.min(12, spec.topSpeed * 0.7), Math.min(25, spec.topSpeed * 0.85)]) {
+        const r = fullLock(spec, speed, surface);
+        expect(r.skid, `${spec.name} at ${speed} m/s: skidding wheel-seconds`).toBeLessThan(0.1);
+        expect(r.turning, `${spec.name} at ${speed} m/s: cornering in g`).toBeGreaterThan(0.3 * surfaceGrip[surface]);
+      }
+  });
+
+  it('steers the front wheels about one turning center (Ackermann), the inside one more', () => {
+    const world = flatWorld();
+    const car = launched(specs.sedan, 2, world);
+    drive(car, world, 0.5, { steer: 1 });
+    const [left, right] = car.wheels.filter((w) => w.front);
+    // Turning right, the right wheel is inside and turns further.
+    expect(right.steer).toBeGreaterThan(left.steer + 2 * (Math.PI / 180));
+    // Both point square to lines from the same center, beside the rear axle.
+    const L = specs.sedan.wheelbase;
+    const centerX = (x: number, steer: number) => x + L / Math.tan(steer);
+    expect(centerX(left.rest.x, left.steer)).toBeCloseTo(centerX(right.rest.x, right.steer), 3);
+  });
+
+  it.each(cars.map((s) => [s.name, s] as const))('%s pulls away at full lock and full throttle without skidding', (_, spec) => {
+    const world = flatWorld();
+    const car = new Car(spec);
+    car.place(world, 0, 0, 0);
+    car.body.wake();
+    car.controls = { ...idle, steer: 1, throttle: 1 };
+    let skid = 0;
+    for (let t = 0; t < 3; t += dt) {
+      car.step(dt, world);
+      skid += car.wheels.filter((w) => w.skidding).length * dt;
+    }
+    expect(skid).toBeLessThan(0.1);
+  });
+
+  it('a hard turn at full throttle still slides with the handbrake', () => {
+    const world = flatWorld();
+    const car = launched(specs.police, 15, world);
+    let skid = false;
+    car.controls = { ...idle, steer: 1, throttle: 1, handbrake: true };
+    for (let t = 0; t < 1; t += dt) {
+      car.step(dt, world);
+      if (car.wheels.some((w) => w.skidding)) skid = true;
+    }
+    expect(skid).toBe(true);
   });
 });
 
