@@ -50,6 +50,154 @@ test.describe('on a touch screen', () => {
   });
 });
 
+type Walker = { x: number; y: number; z: number; yaw: number; vy: number };
+const walker = (page: Page) =>
+  page.evaluate(() => {
+    const w = (window as unknown as { simulator: { game: { walker: Walker } } }).simulator.game.walker;
+    return { x: w.x, y: w.y, z: w.z, yaw: w.yaw, vy: w.vy };
+  });
+const firstPerson = (page: Page) =>
+  page.evaluate(() => (window as unknown as { simulator: { game: { firstPerson: boolean } } }).simulator.game.firstPerson);
+
+async function playWithTouch(page: Page, press: 'tap' | 'click' = 'tap') {
+  await page.goto('/?quality=low&input=touch');
+  await waitForPlay(page);
+  await page.getByRole('button', { name: 'Play' })[press]();
+  await expect(page.locator('#hud')).toBeVisible();
+}
+
+/** Drags from (x, y) by (dx, dy) in steps, holding at the end for `hold` ms. */
+async function drag(page: Page, x: number, y: number, dx: number, dy: number, hold = 0) {
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 6 });
+  if (hold) await page.waitForTimeout(hold);
+  await page.mouse.up();
+}
+
+test.describe('the touch controls', () => {
+  test.use({ hasTouch: true });
+
+  test('show while playing with touch, laid out like Minecraft, and hide on pause', async ({ page }) => {
+    await playWithTouch(page);
+    await expect(page.getByRole('group', { name: 'Movement stick' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Jump' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Use', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Weapon' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
+    await expect(page.locator('#keys')).toBeHidden();
+    // The stick is bottom left, Jump bottom right.
+    const view = page.viewportSize()!;
+    const stick = (await page.getByRole('group', { name: 'Movement stick' }).boundingBox())!;
+    const jump = (await page.getByRole('button', { name: 'Jump' }).boundingBox())!;
+    expect(stick.x).toBeLessThan(view.width / 4);
+    expect(stick.y + stick.height).toBeGreaterThan(view.height * 0.85);
+    expect(jump.x).toBeGreaterThan(view.width * 0.75);
+    expect(jump.y + jump.height).toBeGreaterThan(view.height * 0.85);
+
+    await page.getByRole('button', { name: 'Pause' }).tap();
+    await expect(page.getByRole('group', { name: 'Movement stick' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Jump' })).toBeHidden();
+  });
+
+  test('the actions menu changes the view, and the options menu opens the map', async ({ page }) => {
+    await playWithTouch(page);
+    const view = await firstPerson(page);
+    await page.getByRole('button', { name: 'Actions' }).tap();
+    const actions = page.getByRole('menu', { name: 'Actions' });
+    await expect(actions).toBeVisible();
+    await expect(actions.getByRole('menuitem', { name: 'Pistol' })).toBeVisible();
+    await actions.getByRole('menuitem', { name: 'View' }).tap();
+    await expect(actions).toBeHidden();
+    expect(await firstPerson(page)).toBe(!view);
+
+    // Picking a gun brings Fire, Aim and Reload.
+    await page.getByRole('button', { name: 'Actions' }).tap();
+    await actions.getByRole('menuitem', { name: 'Pistol' }).tap();
+    await expect(page.getByRole('button', { name: 'Fire' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Aim' })).toBeVisible();
+    await page.getByRole('button', { name: 'Aim' }).tap();
+    await expect(page.getByRole('button', { name: 'Aim' })).toHaveAttribute('aria-pressed', 'true');
+
+    await page.getByRole('button', { name: 'Menu', exact: true }).tap();
+    const options = page.getByRole('menu', { name: 'Options' });
+    await expect(options.getByRole('menuitem', { name: 'Chat' })).toHaveCount(0);
+    await options.getByRole('menuitem', { name: 'Map' }).tap();
+    await expect(page.locator('#bigmap')).toBeVisible();
+    await page.getByRole('button', { name: 'Menu', exact: true }).tap();
+    await options.getByRole('menuitem', { name: 'Map' }).tap();
+    await expect(page.locator('#bigmap')).toBeHidden();
+
+    // Pause from the options menu.
+    await page.getByRole('button', { name: 'Menu', exact: true }).tap();
+    await options.getByRole('menuitem', { name: 'Pause' }).tap();
+    await expect(page.locator('#menu')).toBeVisible();
+    expect(await paused(page)).toBe(true);
+  });
+
+  test('two fingers at once: walk with the stick while looking around', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Multi-touch is sent through Chromium devtools');
+    await playWithTouch(page);
+    const stick = (await page.getByRole('group', { name: 'Movement stick' }).boundingBox())!;
+    const cx = stick.x + stick.width / 2,
+      cy = stick.y + stick.height / 2;
+    const view = page.viewportSize()!;
+    const lx = view.width * 0.6,
+      ly = view.height * 0.4;
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { x: number; y: number; id: number }[]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p) => ({ x: p.x, y: p.y, id: p.id })) });
+    const before = await walker(page);
+    await touch('touchStart', [{ x: cx, y: cy, id: 1 }]);
+    await touch('touchMove', [{ x: cx, y: cy - 45, id: 1 }]);
+    await touch('touchStart', [{ x: cx, y: cy - 45, id: 1 }, { x: lx, y: ly, id: 2 }]);
+    for (let i = 1; i <= 6; i++) await touch('touchMove', [{ x: cx, y: cy - 45, id: 1 }, { x: lx + i * 20, y: ly, id: 2 }]);
+    await expect.poll(async () => {
+      const w = await walker(page);
+      return Math.min(Math.hypot(w.x - before.x, w.z - before.z), Math.abs(w.yaw - before.yaw) * 10);
+    }, { timeout: 30_000 }).toBeGreaterThan(0.5);
+    await touch('touchEnd', []);
+  });
+});
+
+// Firefox's touch emulation sends no pointer events for mouse drags, so the drags run without it;
+// ?input=touch gives the touch controls, which take any pointer.
+test.describe('the touch controls, dragged', () => {
+  test('the stick walks, dragging elsewhere looks, and Jump jumps', async ({ page }) => {
+    await playWithTouch(page, 'click');
+    const stick = (await page.getByRole('group', { name: 'Movement stick' }).boundingBox())!;
+    const cx = stick.x + stick.width / 2,
+      cy = stick.y + stick.height / 2;
+    const before = await walker(page);
+    // Forward, held a moment: the hero walks.
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx, cy - 40, { steps: 4 });
+    await expect.poll(async () => {
+      const w = await walker(page);
+      return Math.hypot(w.x - before.x, w.z - before.z);
+    }, { timeout: 30_000 }).toBeGreaterThan(0.5);
+    await page.mouse.up();
+
+    // A drag on the right of the screen turns the hero.
+    const view = page.viewportSize()!;
+    const turned = (await walker(page)).yaw;
+    await drag(page, view.width * 0.6, view.height * 0.4, 120, 0);
+    await expect.poll(async () => Math.abs((await walker(page)).yaw - turned), { timeout: 10_000 }).toBeGreaterThan(0.1);
+
+    // Jump leaves the ground.
+    const ground = (await walker(page)).y;
+    await page.getByRole('button', { name: 'Jump' }).click();
+    await expect.poll(async () => (await walker(page)).y - ground, { timeout: 10_000, intervals: [16] }).toBeGreaterThan(0.1);
+  });
+});
+
+test('a mouse device has no touch controls', async ({ page }) => {
+  await page.goto('/?quality=low&input=mouse');
+  await waitForPlay(page);
+  await expect(page.getByRole('group', { name: 'Movement stick' })).toBeHidden();
+});
+
 test.describe('on an emulated tablet', () => {
   test.use({ hasTouch: true, isMobile: true });
   test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chromium emulates mobile devices');

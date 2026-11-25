@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+import {
+  knobOffset,
+  menuItems,
+  stickKeys,
+  touchActions,
+  touchButtons,
+  touchPrompt,
+  touchRules,
+  type TouchSituation,
+} from '../../src/controls/touch-layout';
+
+const r = touchRules.radius;
+const onFoot: TouchSituation = { mode: 'foot', swimming: false, freeFall: false, weapon: null, mounted: false, police: false, ramp: false, bicycle: false, lobby: false };
+const ids = (list: { id: string }[]) => list.map((b) => b.id);
+const label = (list: { id: string; label: string }[], id: string) => list.find((b) => b.id === id)?.label;
+
+describe('the movement stick', () => {
+  it('does nothing inside the dead zone', () => {
+    expect(stickKeys(0, 0, r)).toEqual([]);
+    expect(stickKeys(r * 0.2, -r * 0.1, r)).toEqual([]);
+  });
+
+  it('walks in the four directions (screen y grows downward)', () => {
+    expect(stickKeys(0, -r * 0.6, r)).toEqual(['KeyW']);
+    expect(stickKeys(0, r * 0.6, r)).toEqual(['KeyS']);
+    expect(stickKeys(-r * 0.6, 0, r)).toEqual(['KeyA']);
+    expect(stickKeys(r * 0.6, 0, r)).toEqual(['KeyD']);
+  });
+
+  it('walks diagonally between them', () => {
+    expect(stickKeys(r * 0.5, -r * 0.5, r).sort()).toEqual(['KeyD', 'KeyW']);
+    expect(stickKeys(-r * 0.5, r * 0.5, r).sort()).toEqual(['KeyA', 'KeyS']);
+  });
+
+  it('keeps nearly straight pushes straight', () => {
+    expect(stickKeys(r * 0.1, -r * 0.7, r)).toEqual(['KeyW']);
+  });
+
+  it('runs when pushed all the way forward, even past the rim', () => {
+    expect(stickKeys(0, -r, r).sort()).toEqual(['KeyW', 'ShiftLeft']);
+    expect(stickKeys(r * 0.3, -r * 3, r).sort()).toEqual(['KeyW', 'ShiftLeft']);
+    expect(stickKeys(0, r, r)).toEqual(['KeyS']);
+    expect(stickKeys(0, -r * 0.7, r)).toEqual(['KeyW']);
+  });
+
+  it('holds the knob within the rim', () => {
+    expect(knobOffset(10, 5, r)).toEqual({ x: 10, y: 5 });
+    const far = knobOffset(r * 3, -r * 4, r);
+    expect(Math.hypot(far.x, far.y)).toBeCloseTo(r);
+    expect(far.x / far.y).toBeCloseTo(-0.75);
+  });
+});
+
+describe('the buttons', () => {
+  it('on foot: Jump, Use, Weapon and Actions, with no weapon in hand', () => {
+    const b = touchButtons(onFoot);
+    expect(ids(b).sort()).toEqual(['actions', 'jump', 'use', 'weapon']);
+    expect(label(b, 'jump')).toBe('Jump');
+  });
+
+  it('with a gun: Fire, Aim and Reload; with the bat, Swing only', () => {
+    expect(ids(touchButtons({ ...onFoot, weapon: 'pistol' }))).toEqual(expect.arrayContaining(['fire', 'aim', 'reload']));
+    const bat = touchButtons({ ...onFoot, weapon: 'bat' });
+    expect(label(bat, 'fire')).toBe('Swing');
+    expect(ids(bat)).not.toContain('aim');
+    expect(ids(bat)).not.toContain('reload');
+  });
+
+  it('swimming: Up and Dive', () => {
+    const b = touchButtons({ ...onFoot, swimming: true });
+    expect(label(b, 'jump')).toBe('Up');
+    expect(ids(b)).toContain('dive');
+  });
+
+  it('in free fall: Chute', () => {
+    expect(label(touchButtons({ ...onFoot, freeFall: true }), 'jump')).toBe('Chute');
+  });
+
+  it('in a car: Brake, Horn and Use, no weapons', () => {
+    const b = touchButtons({ ...onFoot, mode: 'car' });
+    expect(label(b, 'jump')).toBe('Brake');
+    expect(ids(b).sort()).toEqual(['actions', 'horn', 'jump', 'use']);
+    expect(label(touchButtons({ ...onFoot, mode: 'car', bicycle: true }), 'horn')).toBe('Bell');
+  });
+
+  it('in a car with a mounted weapon, Fire takes the place of Horn', () => {
+    const b = touchButtons({ ...onFoot, mode: 'car', mounted: true });
+    expect(ids(b)).toContain('fire');
+    expect(ids(b)).not.toContain('horn');
+  });
+
+  it('in a plane: Brake, Use and Actions', () => {
+    const b = touchButtons({ ...onFoot, mode: 'plane' });
+    expect(ids(b).sort()).toEqual(['actions', 'jump', 'use']);
+    expect(label(b, 'jump')).toBe('Brake');
+  });
+
+  it('presses keys: Jump, Fire and Dive are held; Aim toggles', () => {
+    const b = touchButtons({ ...onFoot, weapon: 'rifle', swimming: true });
+    const of = (id: string) => b.find((x) => x.id === id)!;
+    expect(of('jump')).toMatchObject({ key: 'Space', press: 'hold' });
+    expect(of('fire')).toMatchObject({ key: 'Mouse0', press: 'hold' });
+    expect(of('dive')).toMatchObject({ key: 'KeyC', press: 'hold' });
+    expect(of('aim')).toMatchObject({ key: 'Mouse2', press: 'toggle' });
+    expect(of('use')).toMatchObject({ key: 'KeyE', press: 'tap' });
+  });
+});
+
+describe('the menus', () => {
+  it('actions on foot: view, reset, photo, end activity and the weapons', () => {
+    const a = ids(touchActions(onFoot));
+    expect(a).toEqual(expect.arrayContaining(['view', 'reset', 'photo', 'quit', 'holster', 'bat', 'pistol', 'shotgun', 'rifle']));
+    expect(a).not.toContain('siren');
+    expect(a).not.toContain('horn');
+  });
+
+  it('actions in vehicles follow the vehicle', () => {
+    expect(ids(touchActions({ ...onFoot, mode: 'car', police: true }))).toContain('siren');
+    expect(ids(touchActions({ ...onFoot, mode: 'plane', ramp: true }))).toContain('ramp');
+    expect(ids(touchActions({ ...onFoot, mode: 'car', mounted: true }))).toContain('horn');
+    expect(ids(touchActions({ ...onFoot, mode: 'car' }))).not.toContain('bat');
+  });
+
+  it('the options menu offers Chat only in the lobby', () => {
+    expect(ids(menuItems(onFoot))).toEqual(['map', 'journal', 'sound', 'pause']);
+    expect(ids(menuItems({ ...onFoot, lobby: true }))).toEqual(['map', 'journal', 'chat', 'sound', 'pause']);
+  });
+
+  it('every action and item presses a key', () => {
+    for (const s of [onFoot, { ...onFoot, mode: 'car' as const, police: true, mounted: true }, { ...onFoot, mode: 'plane' as const, ramp: true, lobby: true }])
+      for (const item of [...touchActions(s), ...menuItems(s)]) expect(item.key).toMatch(/^(Key[A-Z]|Digit\d|Tab)$|^pause$/);
+  });
+});
+
+describe('prompts name buttons, not keys', () => {
+  it.each([
+    ['E · Enter the Sedan', 'Use · Enter the Sedan'],
+    ['E · Take the Pickup', 'Use · Take the Pickup'],
+    ['R · Tow the car back', 'Reset · Tow the car back'],
+    ['Space · Open the parachute', 'Chute · Open the parachute'],
+    ['Engine wrecked · R to tow', 'Engine wrecked · Reset to tow'],
+    ['Ramp open · B raises it', 'Ramp open · Ramp in ⋯ raises it'],
+    ['A/D turn · W faster · S slower', 'Stick: turn, faster, slower'],
+    ['⚠ Stall! Lower the nose and add throttle', '⚠ Stall! Lower the nose and add throttle'],
+    ['', ''],
+  ])('%s', (text, shown) => {
+    expect(touchPrompt(text)).toBe(shown);
+  });
+});

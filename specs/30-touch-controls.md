@@ -24,3 +24,55 @@ The device's other pointers (`any-pointer`) don't count. iPads that support the 
 | Switch apps or lock the screen | The game pauses, as it does with a mouse. |
 
 On a mouse device, nothing changes. Play captures the mouse, and Esc or losing capture pauses the game.
+
+## The layout
+
+Laid out like Minecraft on the iPad. The controls show only while playing with touch, and the HUD moves out of their way. The minimap and status panel go to the top left, the speed panel sits above the buttons, and the keyboard hint line is hidden.
+
+| Where | Control | What it does |
+| --- | --- | --- |
+| Bottom left | **Movement stick** | Drag the knob. On foot it walks in 8 directions, and pushing it all the way forward runs (Shift). In a car it's gas, brake or reverse, and steering. In a plane it's throttle and rudder. In a parachute it's faster, slower and turning. The knob springs back when you let go. |
+| Anywhere else on the screen | **Look** | Drag to look around, at the same speed as the mouse, scaled by the mouse setting. In a plane, it moves the aim circle like the mouse does. |
+| Bottom right, big | **Jump** | Space while held. Its label follows what it does: **Jump** on foot, **Up** while swimming, **Chute** in free fall, **Brake** in a car or plane. |
+| Bottom right | **Use** | E: talk, enter or take a vehicle, shop, get out. Glows while there's something to use. |
+| Bottom right | **Fire** (**Swing** with the bat) | The left mouse button while held. Shown with a weapon in hand, or in a car with a mounted weapon. |
+| Bottom right | **Aim** | Toggles the right mouse button. Shown with a gun in hand. |
+| Bottom right | **Reload** | F. Shown with a gun in hand. |
+| Bottom right | **Weapon** | Cycles holstered, bat, pistol, shotgun and rifle. On foot only. |
+| Bottom right | **Dive** | C while held. Shown while swimming. |
+| Bottom right | **Horn** (**Bell** on a bicycle) | H. Shown in a car without a mounted weapon. |
+| Bottom right | **⋯ Actions** | Opens the actions menu. |
+| Top center | **❚❚ Pause** | Pauses, as Esc does. |
+| Left of Pause | **☰ Menu** | Opens the options menu. |
+| Right of Pause | **Chat** | Opens the chat line. Shown only while in the lobby. |
+
+Several fingers work at once. You can walk, look and jump together.
+
+A control holds its finger until it lifts. Dragging off a button doesn't let go of it, and a look drag that crosses a button still looks. Buttons appear and disappear only as the situation changes, never under a finger that's pressing one.
+
+## Menus
+
+Tapping a menu item does the action and closes the menu. Tapping anywhere outside the menu closes it.
+
+**☰ Menu:** Map (Tab), Journal (J), Chat (T, only in the lobby), Sound on/off (M), and Pause.
+
+**⋯ Actions**, depending on what you're in:
+
+| Item | Key | When |
+| --- | --- | --- |
+| View | V | Always |
+| Reset | R | Always |
+| Horn | H | In a car with a mounted weapon, where Horn has no button |
+| Lights & siren | L | In a police car |
+| Ramp | B | In a plane with a ramp |
+| Photo | P | On foot |
+| End activity | X | Always |
+| Put away, Bat, Pistol, Shotgun, Rifle | 0–4 | On foot |
+
+## Prompts
+
+The center prompt names buttons rather than keys, such as "Use · Enter the Sedan" instead of "E · Enter the Sedan", "Reset · Tow the car back" and "Jump · Open the parachute".
+
+## The page
+
+On a touch screen, the page doesn't zoom, scroll, select text or show the long-press callout while you're playing.
