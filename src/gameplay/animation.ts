@@ -21,6 +21,8 @@ export interface Pose {
   joints: Record<Joint, Angles>;
   /** What the right hand holds: its place and turn in the right forearm's frame (elbow at the origin). */
   prop?: { position: V3; rotation: Quat };
+  /** Where the right hand holds a leash, in the body frame. */
+  leash?: V3;
 }
 
 export interface Hold {
@@ -51,6 +53,8 @@ export interface Motion {
   getUp?: number;
   /** A weapon in hand. */
   hold?: Hold;
+  /** Walking a dog: where its collar is, in the body frame; the right hand holds the leash. */
+  leash?: V3;
   /** Monsters move their own way. */
   monster?: 'zombie' | 'runner' | 'brute';
   /** Seated on a bike: how to sit, and the pedaling rate in radians per second. */
@@ -178,6 +182,7 @@ function blendPose(from: Pose, to: Pose, t: number): Pose {
       rotation: new Quat(a.x * (1 - t) + b.x * t * sign, a.y * (1 - t) + b.y * t * sign, a.z * (1 - t) + b.z * t * sign, a.w * (1 - t) + b.w * t * sign).normalize(),
     };
   } else out.prop = to.prop;
+  out.leash = to.leash;
   return out;
 }
 
@@ -306,6 +311,7 @@ export class Animator {
     if (hold) this.holdWeapon(pose, m, hold);
     // On the ground, the hips sit where the lower foot touches it.
     if (state.startsWith('stand')) pose.bob = this.groundBob(pose);
+    if (m.leash && !hold && state.startsWith('stand')) this.holdLeash(pose, m.leash);
 
     if (state !== this.state) {
       if (this.last) this.fade = { from: this.last, t: 0, duration: fadeTime(this.state, state) };
@@ -355,6 +361,23 @@ export class Animator {
     pose.joints.head[1] += this.glance.yaw * (1 - a) + lead;
     pose.joints.torso[2] += lean;
     return pose;
+  }
+
+  /** Holds a leash in the right hand, low by the hip, reaching toward the dog as it pulls. */
+  private holdLeash(pose: Pose, collar: V3) {
+    const rig = this.rig;
+    const torso = jointFrames(rig.bones, pose).torso;
+    const shoulder = torso.origin.add(torso.rotation.rotate(rig.bones.rightUpperArm.pivot));
+    const reach = rig.upper + rig.lower;
+    const rest = shoulder.add(new V3(0.04, -0.8 * reach, -0.16));
+    const toward = collar.sub(rest);
+    const tension = clamp((toward.length() - 1.6) / 0.9, 0, 1);
+    const hand = rest.add(toward.normalize().scale(reach * (0.08 + 0.12 * tension)));
+    const s = solveArm(rig.bones.rightUpperArm.pivot, torso.rotation.unrotate(hand.sub(torso.origin)), new V3(0.3, -0.4, 1), rig.upper, rig.lower);
+    const previous = this.last?.joints;
+    pose.joints.rightUpperArm = previous ? nearestAngles(s.upperArm, previous.rightUpperArm) : s.upperArm;
+    pose.joints.rightForearm = s.forearm;
+    pose.leash = hand;
   }
 
   /** How far to drop the hips so the lower sole rests on the ground. */

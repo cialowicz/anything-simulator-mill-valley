@@ -1,13 +1,14 @@
 # Body animation
 
-**Status** — Phases 1 and 2 approved and implemented
+**Status** — Phases 1 to 3 approved and implemented
 
 People in town should move like people: hands that hold what they carry, poses that flow into each other, and a body that never quite freezes. This spec grows in phases, with a check-in after each (see the [roadmap](../ROADMAP.md)):
 
 1. **Holding things right:** arms reach the weapon's grips, the weapon sits in the hand, and every change of pose blends smoothly. Idle, walking and turning loosen up.
 2. **Motion from clips:** walk, run, strafe, idle, jump, swim and sit clips from Quaternius' CC0 Universal Animation Library, baked onto our jointed rig.
-3. **Models:** hips and chest that twist apart, hands and feet with shape, faces, and more variety among townspeople.
-4. **Interactions:** townspeople face you, wave and gesture as they talk, put their hands up or cower, and carjackings open the door and pull the driver out.
+3. **Animals:** knees and hocks, feet planted by a gait planner and reached by IK, blended gaits, and each species' own behaviors; leashes held in the owner's hand. See [animals](15-animals.md#models-and-motion).
+4. **Models:** hips and chest that twist apart, hands and feet with shape, faces, and more variety among townspeople.
+5. **Interactions:** townspeople face you, wave and gesture as they talk, put their hands up or cower, and carjackings open the door and pull the driver out.
 
 ## Holding weapons (phase 1)
 
@@ -44,6 +45,11 @@ People in town should move like people: hands that hold what they carry, poses t
 - **Zombies:** shamble with the zombie walk and sway with the zombie idle. Runners and brutes keep their own gaits.
 - Also baked for later phases: talking, arms folded, on the phone, nodding yes, shaking no, sitting down, sitting, standing up, a hit, and getting up off the ground.
 - Holding a weapon, riding, tumbling and getting up after a tumble keep their own poses from phase 1.
+
+## Animals (phase 3)
+
+- Quaternius' CC0 animal packs only come as binary FBX, with basic clips for a dog and a wolf and no deer, coyote or mountain lion, so animals move procedurally. The [animals spec](15-animals.md#models-and-motion) describes how.
+- A townsperson walking a dog holds the leash in the right hand: the arm reaches toward the dog by IK, with the elbow down, and stops swinging.
 
 ## Acceptance checks
 

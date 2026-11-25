@@ -5,7 +5,7 @@ export { heroLook, officerLook, personModel, randomLook } from './people';
 export { treeFarModel, treeModel, treeKinds, type TreeKind } from './nature';
 export { propModel, propKinds, signalLamp, signalLamps, type PropKind } from './props';
 export { hoopRim, parkColliders, parkKinds, parkModel, type ParkCollider, type ParkKind } from './park';
-export { animalKinds, animalModel, type AnimalKind, type AnimalModel, type AnimalPart } from './animals';
+export { animalKinds, animalModel, type AnimalKind, type AnimalLeg, type AnimalModel, type AnimalPart } from './animals';
 export { bikeModel, type BikeModel } from './bikes';
 export { weaponGrips, weaponModel } from './weapons';
 export { monsterLook, nestGlow, nestModel, slimeModel } from './monsters';

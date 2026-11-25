@@ -103,7 +103,7 @@ export class ActivityRenderer {
     const dog = a.dog;
     const showDog = dog !== null && !dog.riding && near(dog, 250);
     this.dog.visible = showDog;
-    if (showDog) this.dog.update(dt, dog!.x, this.ground(dog!.x, dog!.z), dog!.z, dog!.yaw, dog!.speed, { wag: true });
+    if (showDog) this.dog.update(dt, dog!.x, this.ground(dog!.x, dog!.z), dog!.z, dog!.yaw, { speed: dog!.speed, wag: true, sit: dog!.speed < 0.1 });
     // Gates: the next checkpoint while racing, the start gates when you're free to race.
     const wanted = new Map<string, { x: number; z: number; dx: number; dz: number; color: number }>();
     const r = a.running;

@@ -13,6 +13,7 @@ import { MeshData, orientToward, type Vec3 as V } from '../world/lowpoly';
 import type { WeaponId } from '../gameplay/weapons';
 import { Animator, groundLift, joints, posePoints, skeleton, type Hold, type Pose, type Skeleton } from '../gameplay/animation';
 import { bodyRig, type BodyRig } from '../gameplay/ik';
+import { collarOf, dogKindOf } from './animals';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import { glowMaterial, meshEntity, night, toMesh } from './meshes';
@@ -388,6 +389,7 @@ export class PersonActor {
   private parts = new Map<PersonPart, Entity>();
   readonly animator: Animator;
   readonly hipHeight: number;
+  readonly rig: BodyRig;
 
   constructor(
     app: AppBase,
@@ -398,7 +400,8 @@ export class PersonActor {
     this.body = new Entity('Body');
     this.root.addChild(this.body);
     this.hipHeight = model.parts.torso.pivot[1];
-    this.animator = new Animator(bodyRig(model), peopleMade++ % 97);
+    this.rig = bodyRig(model);
+    this.animator = new Animator(this.rig, peopleMade++ % 97);
     const names = Object.keys(model.parts) as PersonPart[];
     for (const name of names) {
       const part = model.parts[name];
@@ -416,6 +419,13 @@ export class PersonActor {
   /** The entity for a body part, to hang things on. */
   part(name: PersonPart) {
     return this.parts.get(name)!;
+  }
+
+  /** Where the right palm is drawn, in the world. */
+  palm(): V3 {
+    const at = new Vec3();
+    this.parts.get('rightForearm')!.getWorldTransform().transformPoint(new Vec3(0, -this.rig.lower, 0), at);
+    return new V3(at.x, at.y, at.z);
   }
 
   apply(pose: Pose) {
@@ -663,12 +673,28 @@ export class WalkerActor {
 
 const lookCount = 24;
 
+/** A dog's collar in its walker's body frame (feet at the origin, facing -z). */
+function leashTarget(p: { x: number; y: number; z: number; yaw: number }, dog: { x: number; y: number; z: number; yaw: number; look: number }) {
+  const collar = collarOf(dogKindOf(dog.look), dog);
+  const dx = collar.x - p.x,
+    dz = collar.z - p.z;
+  const c = Math.cos(p.yaw),
+    s = Math.sin(p.yaw);
+  return new V3(dx * c - dz * s, collar.y - p.y, dx * s + dz * c);
+}
+
 export class NpcRenderer {
   private cars = new Map<
     number,
     { rig: VehicleRig; spin: number; style: CarStyle; paint: number; rider?: PersonActor; lean: number; yaw: number; smoke?: Smoke }
   >();
   private people = new Map<number, PersonActor>();
+
+  /** Where townsperson `id`'s right palm is drawn, while they're drawn. */
+  handOf(id: number): V3 | null {
+    const actor = this.people.get(id);
+    return actor && actor.root.enabled ? actor.palm() : null;
+  }
   /** Bicycles under cyclists, by person id. */
   private cycles = new Map<number, { rig: VehicleRig; spin: number; lean: number; yaw: number }>();
   private planes: VehicleRig[] = [];
@@ -855,6 +881,7 @@ export class NpcRenderer {
           forward: p.speed,
           side: 0,
           yaw: p.yaw,
+          leash: p.dog ? leashTarget(p, p.dog) : undefined,
           airborne: p.hop > 0,
           vy: 1,
           swimming: false,

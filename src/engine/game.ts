@@ -456,6 +456,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     controls.release();
   };
   const npcs = new NpcRenderer(app, traffic, traffic.air);
+  animals.hands = (id) => npcs.handOf(id);
   const officers = new OfficerRenderer(app, police);
   const jail = wanted.cell ? new JailRenderer(app, wanted.cell, world.ground(wanted.cell.x, wanted.cell.z, 1e4).y, wanted) : null;
   const rig = new CameraRig(camera, world);
@@ -913,9 +914,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     listen(eye, dt);
     fireworks();
     effects.update(dt);
-    animals.update(dt, eye, quality.detail > 1000 ? 400 : 220, game.npcs !== undefined);
     monsterActors.update(dt, eye, quality.detail > 1000 ? 400 : 250);
     npcs.update(dt, eye, quality.detail > 1000 ? 650 : 250, game.npcs !== undefined);
+    // After the townsfolk, so leashes start at this frame's hands.
+    animals.update(dt, eye, quality.detail > 1000 ? 400 : 220, game.npcs !== undefined);
     officers.update(dt, eye, 250);
     jail?.update(dt);
     hud.reticle();
@@ -930,5 +932,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { game, walker, effects, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { game, walker, effects, animals, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }
