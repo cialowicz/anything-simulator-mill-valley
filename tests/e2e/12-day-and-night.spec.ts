@@ -50,3 +50,39 @@ test('sunset holds the sun low at 7:45 pm with the lights coming on', async ({ p
   expect(sky.daylight).toBeGreaterThan(0.5);
   expect(sky.daylight).toBeLessThan(1);
 });
+
+test('the town at night: streetlight pools, windows going out through the night, stars and the moon', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName);
+  type Group = { glow: { entity: { enabled: boolean }; mesh: { primitive: { count: number }[] } } };
+  const at = async (hour: number) => {
+    await page.evaluate((h) => {
+      const s = (window as unknown as { simulator: { clock: { follow: (h: number, t: string) => void }; weather: { setting: string } } }).simulator;
+      s.clock.follow(h, 'cycle');
+      s.weather.setting = 'clear';
+    }, hour);
+    await advanceTime(page, 400);
+    return page.evaluate(() => {
+      const s = (window as unknown as {
+        simulator: {
+          scenery: { lights: { groups: Set<Group> }; glows: Set<{ name: string; enabled: boolean }> };
+          nightSky: { moon: { enabled: boolean }; turning: { enabled: boolean } };
+        };
+      }).simulator;
+      let lit = 0;
+      for (const g of s.scenery.lights.groups) if (g.glow.entity.enabled) lit += g.glow.mesh.primitive[0].count;
+      const pools = [...s.scenery.glows].filter((e) => e.name === 'Streetlight light' && e.enabled).length;
+      return { lit, pools, moon: s.nightSky.moon.enabled, stars: s.nightSky.turning.enabled };
+    });
+  };
+  const nine = await at(21);
+  expect(nine.lit).toBeGreaterThan(0);
+  expect(nine.pools).toBeGreaterThan(0);
+  const eleven = await at(23);
+  expect(eleven.moon).toBe(true);
+  expect(eleven.stars).toBe(true);
+  const three = await at(3);
+  expect(three.lit).toBeLessThan(nine.lit * 0.5);
+  const noon = await at(12);
+  expect(noon).toMatchObject({ lit: 0, pools: 0, moon: false, stars: false });
+});

@@ -1,19 +1,66 @@
-// Where the streetlights stand: along downtown's main streets, every 32 m, alternating sides
-// on the sidewalk, each lamp facing the street.
+// Where the streetlights stand: along downtown's main streets every 32 m, and along every
+// street wherever the town is dense (Mill Valley's neighborhoods and the other towns) every
+// 40 m, alternating sides on the sidewalk, each lamp facing the street. Trails, fire roads and
+// empty country roads stay dark. See specs/12-day-and-night.md#streetlights.
 import { Kind, type MillValley } from './map';
+
+export const streetlightRules = {
+  /** Buildings within `reach` that make a street dense enough to light. */
+  dense: 20,
+  reach: 75,
+  /** Spacing on downtown's main streets, and on lit streets elsewhere, m. */
+  downtown: 32,
+  elsewhere: 40,
+  /** Downtown is this close to the origin, m. */
+  downtownRadius: 900,
+};
+
+/** How many buildings stand within `streetlightRules.reach` of a point, by their centers. */
+export function buildingDensity(world: MillValley) {
+  const cell = 25;
+  const counts = new Map<number, number>();
+  const key = (i: number, j: number) => i * 100003 + j;
+  const centers: { x: number; z: number }[] = [];
+  for (const b of world.buildings) {
+    const x = (b.minX + b.maxX) / 2,
+      z = (b.minZ + b.maxZ) / 2;
+    centers.push({ x, z });
+    const k = key(Math.floor(x / cell), Math.floor(z / cell));
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  const reach = streetlightRules.reach;
+  const span = Math.ceil(reach / cell);
+  return (x: number, z: number) => {
+    const ci = Math.floor(x / cell),
+      cj = Math.floor(z / cell);
+    let n = 0;
+    for (let i = ci - span; i <= ci + span; i++)
+      for (let j = cj - span; j <= cj + span; j++) {
+        // Cells whose middle lies within reach.
+        const mx = (i + 0.5) * cell - x,
+          mz = (j + 0.5) * cell - z;
+        if (Math.hypot(mx, mz) <= reach) n += counts.get(key(i, j)) ?? 0;
+      }
+    return n;
+  };
+}
 
 export function streetlightSpots(world: MillValley): { x: number; z: number; yaw: number }[] {
   const out: { x: number; z: number; yaw: number }[] = [];
+  const density = buildingDensity(world);
+  const r = streetlightRules;
   for (const e of world.edges) {
-    if (e.kind > Kind.Tertiary || e.deck) continue;
+    if (e.kind > Kind.Residential || e.deck) continue;
     const mid = e.points[e.points.length >> 1];
-    if (Math.hypot(mid.x, mid.z) > 900) continue;
-    for (let d = 12; d < e.length - 6; d += 32) {
+    const downtown = e.kind <= Kind.Tertiary && Math.hypot(mid.x, mid.z) <= r.downtownRadius;
+    const spacing = downtown ? r.downtown : r.elsewhere;
+    for (let d = 12; d < e.length - 6; d += spacing) {
       const p = world.along(e, d);
-      const side = Math.floor(d / 32) % 2 ? 1 : -1;
+      const side = Math.floor(d / spacing) % 2 ? 1 : -1;
       const off = e.width / 2 + 0.9;
       const x = p.x - p.dz * off * side,
         z = p.z + p.dx * off * side;
+      if (!downtown && density(x, z) < r.dense) continue;
       if (world.buildingNear(x, z, 0.8) || world.roadAt(x, z)) continue;
       out.push({ x, z, yaw: Math.atan2(-p.dz * side, p.dx * side) });
     }

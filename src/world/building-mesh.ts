@@ -6,6 +6,8 @@ import type { Building, Point } from './map';
 import { signedArea, triangulate } from './triangulate';
 import { hash } from './trees';
 import { litWindow } from '../gameplay/sky';
+import { bedtime, hasPorchLight } from '../gameplay/night-lights';
+import type { LitWindows } from './lit-windows';
 
 const houseWalls = [0xd9c3a0, 0xe9e1cf, 0xa9bfae, 0xd6b27c, 0xb8876a, 0xf0ead9, 0x9fb1c4, 0xcf8f6f, 0xc5b48f, 0x8faa8a];
 const commercialWalls = [0xeadfca, 0xd8b896, 0xcfd6d2, 0xe4c7a5, 0xbfc9c4];
@@ -53,7 +55,7 @@ function isConvex(ring: Point[]) {
  * Adds a building's walls, windows and roof. Windows that light up at night go into `lit`
  * when given, so they can glow with their own material.
  */
-export function addBuilding(mesh: MeshData, b: Building, seed: number, lit?: MeshData) {
+export function addBuilding(mesh: MeshData, b: Building, seed: number, lit?: LitWindows) {
   const ring = b.ring;
   const orientation = Math.sign(signedArea(ring)) || 1;
   const house = b.type === 'house' || b.type === 'shed' || b.type === 'garage' || b.type === 'houseboat';
@@ -102,8 +104,9 @@ export function addBuilding(mesh: MeshData, b: Building, seed: number, lit?: Mes
           cz = a.z + dz * t + out[2] * 0.04;
         const ux = (dx / length) * (width / 2),
           uz = (dz / length) * (width / 2);
-        facing(
-          lit && litWindow(seed, windows) ? lit : mesh,
+        const draw = (target: MeshData) =>
+          facing(
+          target,
           [
             [cx - ux, y0, cz - uz],
             [cx + ux, y0, cz + uz],
@@ -114,6 +117,8 @@ export function addBuilding(mesh: MeshData, b: Building, seed: number, lit?: Mes
           out,
           decalLayer(0.04),
         );
+        if (lit && litWindow(seed, windows)) lit.add(bedtime(seed, windows), draw);
+        else draw(mesh);
         windows++;
       }
     }
@@ -367,7 +372,12 @@ export interface BuildingDetail {
  * windows, a front door toward `front` (the nearest street), trim, chimneys, and parapets,
  * storefronts and awnings on shops.
  */
-export function addDetailedBuilding(mesh: MeshData, b: Building, seed: number, options: { lit?: MeshData; front?: Point }): BuildingDetail {
+export function addDetailedBuilding(
+  mesh: MeshData,
+  b: Building,
+  seed: number,
+  options: { lit?: LitWindows; lamps?: LitWindows; pools?: LitWindows; front?: Point },
+): BuildingDetail {
   const ring = b.ring;
   const orientation = Math.sign(signedArea(ring)) || 1;
   const house = b.type === 'house' || b.type === 'shed' || b.type === 'garage' || b.type === 'houseboat';
@@ -483,6 +493,16 @@ export function addDetailedBuilding(mesh: MeshData, b: Building, seed: number, o
           // A little porch roof over the door.
           ledge(mesh, w, middle - 1.0, middle + 1.0, ground + 2.75, 0, 1.2, 0.3, roofColor, true);
           ledge(mesh, w, middle - 1.0, middle + 1.0, ground + 2.7, 0, 1.2, 0.3, trim, false);
+          if (options.lamps && options.pools && hasPorchLight(seed)) {
+            // A lamp beside the door, and the pool of light it throws on the step.
+            const level = hash(seed, 5, 71);
+            const lamp = middle + 0.85;
+            onWall(mesh, w, lamp - 0.09, lamp + 0.09, ground + 1.75, ground + 2.05, 0.05, 0x2a2826);
+            options.lamps.add(level, (m) => onWall(m, w, lamp - 0.06, lamp + 0.06, ground + 1.8, ground + 2.0, 0.09, 0xd8c8a0));
+            const cx = w.a.x + w.ux * middle + w.out[0] * 1.3,
+              cz = w.a.z + w.uz * middle + w.out[2] * 1.3;
+            options.pools.add(level, (m) => lightPool(m, cx, ground + 0.17, cz, 2.6, 0xffc070));
+          }
         }
       }
       if (shop) {
@@ -494,7 +514,10 @@ export function addDetailedBuilding(mesh: MeshData, b: Building, seed: number, o
           const t1 = t0 + width - 0.3;
           if (t1 > w.length - 0.2 || (t0 < middle + 0.7 && t1 > middle - 0.7)) continue;
           onWall(mesh, w, t0 - 0.08, t1 + 0.08, ground + 0.32, ground + 2.78, 0.03, trim);
-          onWall(mesh, w, t0, t1, ground + 0.4, ground + 2.7, 0.05, [glass, glass, glassTop, glassTop]);
+          // Lit until the shop closes, about 11 pm.
+          const pane = (target: MeshData) => onWall(target, w, t0, t1, ground + 0.4, ground + 2.7, 0.05, [glass, glass, glassTop, glassTop]);
+          if (options.lit) options.lit.add(0.55 + 0.05 * hash(seed, k, 61), pane);
+          else pane(mesh);
         }
         const sign = awningColors[Math.floor(hash(seed, 8, 11) * awningColors.length)];
         onWall(mesh, w, 0.2, w.length - 0.2, ground + 3.0, ground + 3.6, 0.04, mix(sign, 0xffffff, 0.75));
@@ -524,8 +547,9 @@ export function addDetailedBuilding(mesh: MeshData, b: Building, seed: number, o
         const t = ((k + 0.5) / count) * w.length;
         if (front && f === 0 && Math.abs(t - middle) < 1.4) continue;
         onWall(mesh, w, t - half - 0.1, t + half + 0.1, y0 - 0.1, y0 + h + 0.1, 0.025, trim);
-        const target = options.lit && litWindow(seed, windows) ? options.lit : mesh;
-        onWall(target, w, t - half, t + half, y0, y0 + h, 0.045, [glass, glass, glassTop, glassTop]);
+        const pane = (target: MeshData) => onWall(target, w, t - half, t + half, y0, y0 + h, 0.045, [glass, glass, glassTop, glassTop]);
+        if (options.lit && litWindow(seed, windows)) options.lit.add(bedtime(seed, windows), pane);
+        else pane(mesh);
         // Muntins: a cross of thin bars.
         onWall(mesh, w, t - 0.03, t + 0.03, y0, y0 + h, 0.06, trim);
         onWall(mesh, w, t - half, t + half, y0 + h / 2 - 0.03, y0 + h / 2 + 0.03, 0.06, trim);
@@ -650,4 +674,46 @@ function pointIn(ring: Point[], x: number, z: number, margin: number) {
     return hit;
   };
   return test(x, z) && test(x - margin, z - margin) && test(x + margin, z - margin) && test(x + margin, z + margin) && test(x - margin, z + margin);
+}
+
+/**
+ * A pool of light on the ground: a disc bright in the middle and fading to nothing at its
+ * edge, for an additive material. `height` gives the ground under each point (flat if not).
+ */
+export function lightPool(mesh: MeshData, x: number, y: number, z: number, radius: number, color: Color, height?: (x: number, z: number) => number) {
+  const n = 14;
+  const at = (a: number, r: number): Vec3 => {
+    const px = x + Math.cos(a) * r,
+      pz = z + Math.sin(a) * r;
+    return [px, height ? height(px, pz) + 0.04 : y, pz];
+  };
+  const mid = mix(color, 0x000000, 0.45);
+  for (let k = 0; k < n; k++) {
+    const a0 = (k / n) * Math.PI * 2,
+      a1 = ((k + 1) / n) * Math.PI * 2;
+    // Counter-clockwise from above, in two rings.
+    mesh.polygon([at(a0, 0), at(a1, 0.45 * radius), at(a0, 0.45 * radius)].reverse() as Vec3[], [color, mid, mid].reverse(), 6);
+    mesh.polygon([at(a0, 0.45 * radius), at(a1, 0.45 * radius), at(a1, radius), at(a0, radius)].reverse() as Vec3[], [mid, mid, 0x000000, 0x000000].reverse(), 6);
+  }
+}
+
+/**
+ * A soft glow around a lamp at (x, y, z): three crossed discs, bright in the middle and fading
+ * to nothing, so it reads as a halo from any side, for an additive material.
+ */
+export function lampHalo(mesh: MeshData, x: number, y: number, z: number, radius: number, color: Color) {
+  const n = 10;
+  const mid = mix(color, 0x000000, 0.7);
+  const planes: ((a: number, r: number) => Vec3)[] = [
+    (a, r) => [x + Math.cos(a) * r, y + Math.sin(a) * r, z],
+    (a, r) => [x, y + Math.sin(a) * r, z + Math.cos(a) * r],
+    (a, r) => [x + Math.cos(a) * r, y, z + Math.sin(a) * r],
+  ];
+  for (const at of planes)
+    for (let k = 0; k < n; k++) {
+      const a0 = (k / n) * Math.PI * 2,
+        a1 = ((k + 1) / n) * Math.PI * 2;
+      mesh.polygon([at(a0, 0), at(a0, 0.3 * radius), at(a1, 0.3 * radius)], [color, mid, mid]);
+      mesh.polygon([at(a0, 0.3 * radius), at(a0, radius), at(a1, radius), at(a1, 0.3 * radius)], [mid, 0, 0, mid]);
+    }
 }
