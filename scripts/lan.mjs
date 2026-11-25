@@ -1,14 +1,18 @@
 // `npm run lan`: serves the built game over HTTPS to devices on the home network (port 8443),
-// plus a plain-HTTP setup page (port 8080) for downloading and trusting the local authority.
+// with the lobby's WebSocket at /ws on the same port, plus a plain-HTTP setup page (port 8080)
+// for downloading and trusting the local authority. LAN_PORT, LAN_SETUP_PORT and LAN_OUT_DIR
+// (the built game, `dist` by default) override the defaults, for tests.
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { preview } from 'vite';
+import { attachLobby } from '../server/lobby-server.ts';
 import { altNames, bonjourName, ensureCert, lanAddresses } from './lan-cert.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const gamePort = Number(process.env.LAN_PORT ?? 8443);
 const setupPort = Number(process.env.LAN_SETUP_PORT ?? 8080);
+const outDir = process.env.LAN_OUT_DIR ?? 'dist';
 
 const host = bonjourName();
 const addresses = lanAddresses();
@@ -43,9 +47,23 @@ createServer((req, res) => {
   res.writeHead(404).end();
 }).listen(setupPort, '0.0.0.0');
 
-await preview({
+/** The game asks for /net to learn that a lobby is here and show Join game. */
+const netCheck = {
+  name: 'lobby-check',
+  configurePreviewServer(server) {
+    server.middlewares.use('/net', (_req, res) => {
+      res.setHeader('content-type', 'application/json');
+      res.setHeader('cache-control', 'no-store');
+      res.end('{"lobby":true}');
+    });
+  },
+};
+
+const server = await preview({
   root,
   configFile: root + 'vite.config.ts',
+  plugins: [netCheck],
+  build: { outDir },
   preview: {
     host: '0.0.0.0',
     port: gamePort,
@@ -55,6 +73,7 @@ await preview({
     allowedHosts: true,
   },
 });
+attachLobby(server.httpServer);
 
 console.log(`
 Anything Simulator on the home network

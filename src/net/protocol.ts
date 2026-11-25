@@ -1,0 +1,64 @@
+// Messages between the game and the server's lobby, and the check every incoming one passes.
+// Only erasable TypeScript and .ts imports, so Node runs it as is on the server.
+import { arenaNames, modeNames, teams, type ArenaId, type ChatLine, type GameMode, type LobbyView, type Team } from './lobby.ts';
+
+export type ClientMessage =
+  | { t: 'hello'; token: string; name: string }
+  | { t: 'name'; name: string }
+  | { t: 'mode'; mode: GameMode }
+  | { t: 'arena'; arena: ArenaId }
+  | { t: 'team'; team: Team }
+  | { t: 'shuffle' }
+  | { t: 'ready'; ready: boolean }
+  | { t: 'start' }
+  | { t: 'end' }
+  | { t: 'leave' }
+  | { t: 'chat'; text: string };
+
+export type ServerMessage =
+  | { t: 'welcome'; id: string; view: LobbyView; chat: ChatLine[] }
+  | { t: 'view'; view: LobbyView }
+  | { t: 'chat'; line: ChatLine }
+  | { t: 'error'; reason: string }
+  /** Not seated (the game is full); the server closes the connection. */
+  | { t: 'refused'; reason: string };
+
+/** Longest text field accepted; names and chat are cut shorter by the lobby itself. */
+const maxText = 1000;
+
+const text = (v: unknown, max = maxText) => typeof v === 'string' && v.length <= max;
+
+/** The message in `raw`, with only its known fields, or null if it isn't one. */
+export function parseClientMessage(raw: string): ClientMessage | null {
+  let m: unknown;
+  try {
+    m = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof m !== 'object' || m === null || Array.isArray(m)) return null;
+  const o = m as Record<string, unknown>;
+  switch (o.t) {
+    case 'hello':
+      return text(o.token, 64) && (o.token as string).length >= 8 && text(o.name) ? { t: 'hello', token: o.token as string, name: o.name as string } : null;
+    case 'name':
+      return text(o.name) ? { t: 'name', name: o.name as string } : null;
+    case 'mode':
+      return typeof o.mode === 'string' && Object.hasOwn(modeNames, o.mode) ? { t: 'mode', mode: o.mode as GameMode } : null;
+    case 'arena':
+      return typeof o.arena === 'string' && Object.hasOwn(arenaNames, o.arena) ? { t: 'arena', arena: o.arena as ArenaId } : null;
+    case 'team':
+      return teams.includes(o.team as Team) ? { t: 'team', team: o.team as Team } : null;
+    case 'ready':
+      return typeof o.ready === 'boolean' ? { t: 'ready', ready: o.ready } : null;
+    case 'chat':
+      return text(o.text) ? { t: 'chat', text: o.text as string } : null;
+    case 'shuffle':
+    case 'start':
+    case 'end':
+    case 'leave':
+      return { t: o.t };
+    default:
+      return null;
+  }
+}

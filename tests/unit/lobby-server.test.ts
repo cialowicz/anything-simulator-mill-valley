@@ -1,0 +1,147 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it } from 'vitest';
+import { attachLobby } from '../../server/lobby-server';
+import { LobbyClient } from '../../src/net/client';
+
+// A real HTTP server with the lobby attached, and real WebSocket clients (Node's own).
+let server: Server;
+let lobby: ReturnType<typeof attachLobby>;
+const clients: LobbyClient[] = [];
+
+async function start(options: Parameters<typeof attachLobby>[1] = {}) {
+  server = createServer((_, res) => res.writeHead(404).end());
+  lobby = attachLobby(server, options);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return `ws://127.0.0.1:${(server.address() as AddressInfo).port}/ws`;
+}
+
+function client(url: string, token: string, name: string) {
+  const c = new LobbyClient(url, token, () => name, { retryMs: 50 });
+  clients.push(c);
+  c.connect();
+  return c;
+}
+
+async function until(check: () => boolean, ms = 3000) {
+  const end = Date.now() + ms;
+  while (!check()) {
+    if (Date.now() > end) throw new Error('timed out');
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
+
+afterEach(async () => {
+  for (const c of clients.splice(0)) c.close();
+  lobby?.close();
+  await new Promise((r) => server?.close(r));
+});
+
+describe('the lobby server', () => {
+  it('seats players, shares the lobby and the chat, and lets the host start', async () => {
+    const url = await start();
+    const dad = client(url, 'token-dad-1', 'Dad');
+    await until(() => dad.id !== null);
+    const sam = client(url, 'token-sam-1', 'Sam');
+    await until(() => dad.view?.players.length === 2 && sam.view?.players.length === 2);
+    expect(sam.view!.host).toBe(dad.id);
+
+    dad.send({ t: 'mode', mode: 'ctf' });
+    await until(() => sam.view?.mode === 'ctf');
+    expect(sam.view!.players.map((p) => p.team)).toEqual(['red', 'blue']);
+
+    sam.send({ t: 'chat', text: 'hi dad' });
+    await until(() => dad.chat.some((l) => l.text === 'hi dad'));
+    expect(dad.chat.find((l) => l.text === 'hi dad')!.from).toBe('Sam');
+
+    sam.send({ t: 'start' });
+    await until(() => sam.error === 'Only the host can do that.');
+    dad.send({ t: 'ready', ready: true });
+    sam.send({ t: 'ready', ready: true });
+    await until(() => dad.view!.players.every((p) => p.ready));
+    dad.send({ t: 'start' });
+    await until(() => sam.view?.playing === true);
+  });
+
+  it('sends the recent chat to someone who joins later', async () => {
+    const url = await start();
+    const dad = client(url, 'token-dad-1', 'Dad');
+    await until(() => dad.id !== null);
+    dad.send({ t: 'chat', text: 'welcome' });
+    await until(() => dad.chat.some((l) => l.text === 'welcome'));
+    const sam = client(url, 'token-sam-1', 'Sam');
+    await until(() => sam.chat.some((l) => l.text === 'welcome'));
+  });
+
+  it('gives a reconnecting player the same seat, and shows them away meanwhile', async () => {
+    const url = await start();
+    const dad = client(url, 'token-dad-1', 'Dad');
+    await until(() => dad.id !== null);
+    const sam = client(url, 'token-sam-1', 'Sam');
+    await until(() => sam.id !== null);
+    const id = sam.id;
+    lobby.drop(id!);
+    await until(() => dad.view!.players.find((p) => p.id === id)?.away === true || sam.status !== 'open');
+    await until(() => sam.status === 'open' && dad.view!.players.find((p) => p.id === id)?.away === false);
+    expect(sam.id).toBe(id);
+    expect(dad.view!.players).toHaveLength(2);
+  });
+
+  it('refuses the 13th player', async () => {
+    const url = await start();
+    const seated = Array.from({ length: 12 }, (_, i) => client(url, 'token-player-' + i, 'P' + i));
+    await until(() => seated.every((c) => c.id !== null));
+    const late = client(url, 'token-late-01', 'Late');
+    await until(() => late.status === 'refused');
+    expect(late.error).toBe('The game is full (12 players).');
+  });
+
+  it('frees the seat of someone who leaves', async () => {
+    const url = await start();
+    const dad = client(url, 'token-dad-1', 'Dad');
+    const sam = client(url, 'token-sam-1', 'Sam');
+    await until(() => dad.view?.players.length === 2);
+    sam.leave();
+    await until(() => dad.view?.players.length === 1);
+    expect(dad.chat.at(-1)?.text).toBe('Sam left.');
+  });
+
+  it('ignores malformed messages and closes oversized ones', async () => {
+    const url = await start();
+    const dad = client(url, 'token-dad-1', 'Dad');
+    await until(() => dad.id !== null);
+    const raw = new WebSocket(url);
+    await new Promise((r) => raw.addEventListener('open', r));
+    raw.send('{"t":"mode","mode":"ctf"}');
+    raw.send('garbage');
+    const closed = new Promise((r) => raw.addEventListener('close', r));
+    raw.send('x'.repeat(5000));
+    await closed;
+    // Not seated, so its mode change did nothing.
+    expect(dad.view!.mode).toBe('coop');
+  });
+
+  it('refuses a connection from a page on another site', async () => {
+    const url = await start();
+    const { WebSocket: Ws } = await import('ws');
+    const foreign = new Ws(url, { origin: 'https://evil.example' });
+    const result = await new Promise((resolve) => {
+      foreign.on('open', () => resolve('open'));
+      foreign.on('error', () => resolve('refused'));
+    });
+    expect(result).toBe('refused');
+  });
+
+  it('frees a dropped seat after the grace period', async () => {
+    let now = 0;
+    const url = await start({ now: () => now, expireMs: 20 });
+    const dad = client(url, 'token-dad-1', 'Dad');
+    const sam = client(url, 'token-sam-1', 'Sam');
+    await until(() => dad.view?.players.length === 2);
+    const samId = sam.id!;
+    sam.close();
+    await until(() => dad.view!.players.find((p) => p.id === samId)?.away === true);
+    now = 61;
+    await until(() => dad.view!.players.length === 1);
+  });
+});

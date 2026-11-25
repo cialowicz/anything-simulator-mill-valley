@@ -16,7 +16,7 @@ test('make a character in the creator, keep it after a reload, and get a haircut
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Character' }).click();
   await expect(page.locator('#creator')).toBeVisible();
-  await page.getByLabel('Name').fill('Max');
+  await page.getByLabel('Name', { exact: true }).fill('Max');
   await page.getByRole('button', { name: 'Next hair style' }).click();
   await page.getByRole('button', { name: 'Next shirt' }).click();
   const made = await hero(page);

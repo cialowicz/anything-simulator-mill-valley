@@ -21,6 +21,7 @@ import {
 } from 'playcanvas';
 import { bindControls } from '../controls/input';
 import { showFrameStats } from './frame-stats';
+import { LobbyPanel } from './lobby-panel';
 import { Simulation } from '../gameplay/simulation';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
@@ -493,6 +494,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const audio = new SoundSystem();
   audio.volume = settings.volume;
   document.getElementById('play')!.addEventListener('click', () => audio.start());
+  // With the LAN server, Join game opens the lobby; its Enter game starts the game as Play does.
+  const lobby = new LobbyPanel(storage, () => hero.name, (pointerType) => {
+    audio.start();
+    controls.play(pointerType);
+  });
+  void lobby.probe();
   extraKeys.KeyH = () => {
     const spec = game.current?.spec;
     if (game.car) audio.honk(spec?.kind === 'car' && spec.bike === 'bicycle');
