@@ -28,11 +28,17 @@ export interface Sky {
   glow: number;
   /** Marine layer thickness, 0–1. */
   fog: number;
+  /** 0 in full night, 1 in full daylight; between only at dusk and dawn. */
+  daylight: number;
 }
 
-const sunrise = 6.5,
-  sunset = 19.5,
-  peak = 60 * degrees;
+// A summer day: the sun is up 6 am to 8 pm, and every change of light happens while it's
+// within `twilight` degrees of the horizon, about half an hour each side. That leaves about
+// 13 hours of full daylight, an hour each of dusk and dawn, and 9 hours of night.
+const sunrise = 6,
+  sunset = 20,
+  peak = 60 * degrees,
+  twilight = 6;
 const smooth = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
@@ -48,7 +54,7 @@ function sunPosition(hour: number) {
     const t = (h - sunrise) / day;
     return { elevation: peak * Math.sin(Math.PI * t), azimuth: Math.PI / 2 + Math.PI * t };
   }
-  // Below the horizon: down to 40° at about 1 am, swinging round through the north.
+  // Below the horizon: down to 40° at 1 am, swinging round through the north.
   const night = 24 - day;
   const t = ((h - sunset + 24) % 24) / night;
   return { elevation: -40 * degrees * Math.sin(Math.PI * t), azimuth: (3 * Math.PI) / 2 + Math.PI * t };
@@ -62,17 +68,17 @@ export function skyAt(hour: number): Sky {
   const e = elevation / degrees;
   const sunDirection = new V3(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), -Math.cos(azimuth) * Math.cos(elevation));
   // 0 at night, 1 in full day; "golden" peaks with the sun just above the horizon.
-  const day = smooth(-6, 12, e);
+  const day = smooth(-twilight, twilight, e);
   const golden = clamp(1 - Math.abs(e - 2) / 10, 0, 1);
   const sunColor = mix([1, 0.96, 0.88], [1, 0.56, 0.3], Math.max(golden, 1 - smooth(2, 18, e)));
-  const sunIntensity = 1.6 * smooth(-1.5, 8, e);
-  const moonIntensity = 0.35 * (1 - smooth(-8, 0, e));
-  const skyTint = mix(mix([0.1, 0.13, 0.28], [1.08, 0.8, 0.7], smooth(-8, -1, e)), [1, 1, 1], smooth(3, 14, e));
+  const sunIntensity = 1.6 * smooth(-1.5, twilight, e);
+  const moonIntensity = 0.35 * (1 - smooth(-twilight, 0, e));
+  const skyTint = mix(mix([0.1, 0.13, 0.28], [1.08, 0.8, 0.7], smooth(-twilight, -1, e)), [1, 1, 1], smooth(1, twilight, e));
   const fog = fogAt(hour);
   const clearHorizon = times(dayHorizon, skyTint);
   const horizon = mix(clearHorizon, times(fogGray, [0.2 + 0.8 * day, 0.2 + 0.8 * day, 0.25 + 0.75 * day]), fog * 0.6);
   const ambient = mix([0.17, 0.2, 0.3], mix([0.62, 0.5, 0.48], [0.6, 0.6, 0.58], smooth(4, 16, e)), day);
-  const stars = 1 - smooth(-12, -2, e);
+  const stars = 1 - smooth(-twilight, -1, e);
   const lightsOn = e < 4;
   const glow = 1 - smooth(-2, 4, e);
   return {
@@ -89,6 +95,7 @@ export function skyAt(hour: number): Sky {
     lightsOn,
     glow: lightsOn ? Math.max(0.35, glow) : 0,
     fog,
+    daylight: day,
   };
 }
 

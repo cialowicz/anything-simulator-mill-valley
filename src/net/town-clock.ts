@@ -9,7 +9,7 @@ export const timeSettings: TimeSetting[] = ['cycle', 'morning', 'noon', 'sunset'
 export const weatherSettings: WeatherSetting[] = ['changing', 'clear', 'windy', 'stormy'];
 
 /** The hour each pinned time of day holds. */
-export const pinnedHours: Record<Exclude<TimeSetting, 'cycle'>, number> = { morning: 8, noon: 12, sunset: 18.75, night: 23 };
+export const pinnedHours: Record<Exclude<TimeSetting, 'cycle'>, number> = { morning: 8, noon: 12, sunset: 19.75, night: 23 };
 
 export const clockRules = {
   /** The hour a new day starts at. */

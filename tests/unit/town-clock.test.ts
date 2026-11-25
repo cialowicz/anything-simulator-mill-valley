@@ -39,6 +39,6 @@ describe('the town clock', () => {
       expect(here.hours).toBeCloseTo(there.hours, 6);
     }
     clock.set({ time: 'sunset', weather: 'clear' }, 400);
-    expect(skyNow(clock.state(400), 900).hour).toBeCloseTo(18.75);
+    expect(skyNow(clock.state(400), 900).hour).toBeCloseTo(19.75);
   });
 });
