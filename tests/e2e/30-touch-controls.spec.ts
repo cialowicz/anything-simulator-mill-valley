@@ -64,6 +64,21 @@ test.describe('on an emulated tablet', () => {
   });
 });
 
+test.describe('a touch screen that reports a fine pointer, as iPads with Apple Pencil support do', () => {
+  test.use({ hasTouch: true });
+
+  test('a finger tap on Play plays with touch controls', async ({ page }) => {
+    // Desktop browsers report a fine main pointer, like the iPad's media queries the first build trusted.
+    await page.goto('/?quality=low');
+    await waitForPlay(page);
+    await page.getByRole('button', { name: 'Play' }).tap();
+    await expect(page.locator('#hud')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+    expect(await paused(page)).toBe(false);
+    expect(await locked(page)).toBe(false);
+  });
+});
+
 test('a mouse device has no Pause button', async ({ page }) => {
   await page.goto('/?quality=low&input=mouse');
   await waitForPlay(page);

@@ -56,7 +56,7 @@ With `?stats` in the address, the game shows a small overlay at the top center, 
 
 - the frame rate
 - the slowest frame in the last second, in milliseconds
-- draw calls and primitives per frame
+- draw calls per frame
 - the JavaScript heap, where the browser reports it (Chromium does, Safari doesn't)
 
-The overlay doesn't take touches or clicks.
+The overlay doesn't take touches or clicks. It doesn't count primitives, because PlayCanvas counts those only in its profiler build.

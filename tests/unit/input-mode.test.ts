@@ -1,24 +1,47 @@
 import { describe, expect, it } from 'vitest';
-import { inputMode } from '../../src/controls/input-mode';
+import { inputMode, playMode } from '../../src/controls/input-mode';
 
 const media = (matching: string[]) => (query: string) => matching.includes(query);
+const desktop = media(['(pointer: fine)', '(any-pointer: fine)']);
+/** iPads that support the Apple Pencil report a fine pointer among their others. */
+const ipad = media(['(pointer: coarse)', '(any-pointer: coarse)', '(any-pointer: fine)']);
+const ipadWithTrackpad = media(['(pointer: fine)', '(any-pointer: coarse)', '(any-pointer: fine)']);
 
 describe('which controls a device gets', () => {
-  it('uses touch on a touch screen with no mouse or trackpad', () => {
+  it('goes by the main pointer: coarse means touch', () => {
+    expect(inputMode('', ipad)).toBe('touch');
     expect(inputMode('', media(['(pointer: coarse)']))).toBe('touch');
   });
 
-  it('keeps the mouse when a mouse or trackpad is attached to a touch screen', () => {
-    expect(inputMode('', media(['(pointer: coarse)', '(any-pointer: fine)']))).toBe('mouse');
-  });
-
-  it('uses the mouse on a desktop', () => {
-    expect(inputMode('', media(['(pointer: fine)', '(any-pointer: fine)']))).toBe('mouse');
+  it('uses the mouse on a desktop, or an iPad whose main pointer is a trackpad', () => {
+    expect(inputMode('', desktop)).toBe('mouse');
+    expect(inputMode('', ipadWithTrackpad)).toBe('mouse');
   });
 
   it('lets the address override the choice', () => {
-    expect(inputMode('?quality=low&input=touch', media(['(pointer: fine)', '(any-pointer: fine)']))).toBe('touch');
-    expect(inputMode('?input=mouse', media(['(pointer: coarse)']))).toBe('mouse');
-    expect(inputMode('?input=joystick', media(['(pointer: coarse)']))).toBe('touch');
+    expect(inputMode('?quality=low&input=touch', desktop)).toBe('touch');
+    expect(inputMode('?input=mouse', ipad)).toBe('mouse');
+    expect(inputMode('?input=joystick', ipad)).toBe('touch');
+  });
+});
+
+describe('how Play was pressed', () => {
+  it('a finger or a pencil means touch, even where the device reports a fine pointer', () => {
+    expect(playMode('', 'touch', desktop)).toBe('touch');
+    expect(playMode('', 'pen', ipadWithTrackpad)).toBe('touch');
+  });
+
+  it('a mouse or trackpad click captures the mouse, even on a touch screen', () => {
+    expect(playMode('', 'mouse', ipad)).toBe('mouse');
+  });
+
+  it('a press with no pointer goes by the device', () => {
+    expect(playMode('', '', ipad)).toBe('touch');
+    expect(playMode('', undefined, desktop)).toBe('mouse');
+  });
+
+  it('lets the address override the press', () => {
+    expect(playMode('?input=mouse', 'touch', ipad)).toBe('mouse');
+    expect(playMode('?input=touch', 'mouse', desktop)).toBe('touch');
   });
 });

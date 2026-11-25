@@ -27,8 +27,8 @@ describe('frame stats', () => {
   });
 
   it('formats the overlay, with the heap only when the browser reports it', () => {
-    const lines = formatStats({ fps: 59.6, worst: 21.04, drawCalls: 262, primitives: 181_500 });
-    expect(lines).toEqual(['60 fps', 'worst 21.0 ms', '262 draw calls', '182k primitives']);
-    expect(formatStats({ fps: 30, worst: 40, drawCalls: 10, primitives: 900, heap: 412.4 * 2 ** 20 })).toContain('heap 412 MB');
+    const lines = formatStats({ fps: 59.6, worst: 21.04, drawCalls: 262 });
+    expect(lines).toEqual(['60 fps', 'worst 21.0 ms', '262 draw calls']);
+    expect(formatStats({ fps: 30, worst: 40, drawCalls: 10, heap: 412.4 * 2 ** 20 })).toEqual(['30 fps', 'worst 40.0 ms', '10 draw calls', 'heap 412 MB']);
   });
 });

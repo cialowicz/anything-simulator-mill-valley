@@ -30,7 +30,6 @@ export interface StatsReading {
   /** Milliseconds. */
   worst: number;
   drawCalls: number;
-  primitives: number;
   /** Bytes of JavaScript heap in use, where the browser reports it. */
   heap?: number;
 }
@@ -40,7 +39,6 @@ export function formatStats(s: StatsReading): string[] {
     `${Math.round(s.fps)} fps`,
     `worst ${s.worst.toFixed(1)} ms`,
     `${s.drawCalls} draw calls`,
-    s.primitives >= 1000 ? `${Math.round(s.primitives / 1000)}k primitives` : `${s.primitives} primitives`,
   ];
   if (s.heap !== undefined) lines.push(`heap ${Math.round(s.heap / 2 ** 20)} MB`);
   return lines;
@@ -64,7 +62,6 @@ export function showFrameStats(app: AppBase) {
       fps: stats.fps,
       worst: stats.worst,
       drawCalls: app.stats.drawCalls.total,
-      primitives: app.stats.frame.primitives,
       heap: memory?.usedJSHeapSize,
     }).join('\n');
   });
