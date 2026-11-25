@@ -1,4 +1,5 @@
 import {
+  type AppBase,
   BLEND_ADDITIVE,
   Color,
   type GraphicsDevice,
@@ -8,8 +9,78 @@ import {
   StandardMaterial,
 } from 'playcanvas';
 import type { MeshData } from '../world/lowpoly';
+import { relativeViewProjection } from './relative-view';
 
 let shared: StandardMaterial | undefined;
+
+/**
+ * One depth layer is the sum of two pulls toward the camera. Up close, the GPU's rounding when
+ * it interpolates depth across thin triangles (draped roads are cut into slivers along the
+ * terrain grid) is the larger error, and it is a fixed amount in clip space: the first part, a
+ * pull of about 0.007% of the distance per layer in third person. Far away, the depth buffer's own steps
+ * are the coarser limit: the second part, one step of a 24-bit buffer (clip z over w spans 2).
+ */
+export const depthLayerClip = 4e-5;
+export const depthLayerStep = 2 / 2 ** 24;
+
+/** GLSL that pulls `gl_Position` toward the camera by `layers` depth layers (a GLSL expression). */
+export const depthPull = (layers: string) =>
+  `gl_Position.z -= (${layers}) * (${depthLayerClip.toExponential(8)} + ${depthLayerStep.toExponential(8)} * gl_Position.w);`;
+
+/**
+ * Uniforms and a function for camera-relative projection (see `relative-view.ts`), for any
+ * vertex shader drawn in the main pass. Without `useCameraRelativeProjection` it falls back to
+ * the usual projection. Needs `matrix_viewProjection` declared first.
+ */
+export const relativeProjectionVS = `
+uniform float uRelative;
+uniform vec3 uRelOrigin;
+uniform mat4 uRelViewProjection;
+vec4 projectRelative(vec4 world) {
+  return uRelative > 0.5 ? uRelViewProjection * vec4(world.xyz - uRelOrigin, 1.0) : matrix_viewProjection * world;
+}
+`;
+
+/**
+ * In the main pass, projects each vertex from its offset to the camera, so depth is precise
+ * anywhere on the map (see `relative-view.ts`). Then pulls it toward the camera by its depth
+ * layer (`255 − alpha`, see `MeshData.polygon`), so windows, trim, road paint and overlapping
+ * road ribbons keep a fixed order in the depth buffer at any distance instead of flickering.
+ */
+export const depthLayerVS = `
+#ifdef FORWARD_PASS
+  gl_Position = projectRelative(vec4(dPositionW, 1.0));
+#endif
+#ifdef VERTEX_COLOR
+  ${depthPull('(1.0 - vertex_color.a) * 255.0')}
+#endif
+`;
+
+/**
+ * Feeds the shared material's camera-relative projection from `camera` every frame, just
+ * before rendering, once the camera has moved.
+ */
+export function useCameraRelativeProjection(app: AppBase, camera: Entity) {
+  const scope = app.graphicsDevice.scope;
+  const enabled = scope.resolve('uRelative'),
+    origin = scope.resolve('uRelOrigin'),
+    viewProjection = scope.resolve('uRelViewProjection');
+  const matrix = new Float32Array(16);
+  const values: number[] = Array(16);
+  const position = new Float32Array(3);
+  app.on('prerender', () => {
+    const world = camera.getWorldTransform();
+    const p = world.getTranslation();
+    position[0] = p.x;
+    position[1] = p.y;
+    position[2] = p.z;
+    relativeViewProjection(camera.camera!.projectionMatrix.data, world.data, values);
+    matrix.set(values);
+    enabled.setValue(1);
+    origin.setValue(position);
+    viewProjection.setValue(matrix);
+  });
+}
 
 /** One material for the whole game: vertex colors only, matte, no textures. */
 export function lowPolyMaterial() {
@@ -21,6 +92,9 @@ export function lowPolyMaterial() {
     shared.useMetalness = true;
     shared.metalness = 0;
     shared.gloss = 0.22;
+    // Clones (roads, windows) copy this too.
+    shared.getShaderChunks('glsl').set('litUserCodeVS', relativeProjectionVS);
+    shared.getShaderChunks('glsl').set('litUserMainEndVS', depthLayerVS);
     shared.update();
   }
   return shared;

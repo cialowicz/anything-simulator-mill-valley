@@ -32,9 +32,18 @@ function clipBy(poly: DrapePoint[], side: Clip) {
 
 /**
  * Adds a convex polygon (counter-clockwise seen from above) draped `raise` meters above the
- * terrain, colored from `low` (t = 0) to `high` (t = 1).
+ * terrain, colored from `low` (t = 0) to `high` (t = 1), and with depth layers (see
+ * `MeshData.polygon`) blended the same way from `layers[0]` to `layers[1]`.
  */
-export function drapePolygon(mesh: MeshData, terrain: Terrain, raise: number, poly: DrapePoint[], low: Color, high: Color) {
+export function drapePolygon(
+  mesh: MeshData,
+  terrain: Terrain,
+  raise: number,
+  poly: DrapePoint[],
+  low: Color,
+  high: Color,
+  layers: readonly [number, number] = [0, 0],
+) {
   const s = terrain.cell;
   let x0 = Infinity,
     x1 = -Infinity,
@@ -61,7 +70,12 @@ export function drapePolygon(mesh: MeshData, terrain: Terrain, raise: number, po
       area += a[0] * b[2] - b[0] * a[2];
     }
     if (Math.abs(area) < 1e-6) return;
-    mesh.polygon(pts, piece.map((p) => mix(low, high, Math.max(0, Math.min(1, p.t)))));
+    const t = piece.map((p) => Math.max(0, Math.min(1, p.t)));
+    mesh.polygon(
+      pts,
+      t.map((k) => mix(low, high, k)),
+      t.map((k) => layers[0] + (layers[1] - layers[0]) * k),
+    );
   };
   for (let r = r0; r <= r1; r++)
     for (let c = c0; c <= c1; c++) {

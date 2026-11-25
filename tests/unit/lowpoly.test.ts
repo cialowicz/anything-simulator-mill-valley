@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MeshData, gradient, insetPolygon, mix, orientToward, shade, turn, type Vec3 } from '../../src/world/lowpoly';
+import { MeshData, decalLayer, gradient, insetPolygon, mix, orientToward, shade, turn, type Vec3 } from '../../src/world/lowpoly';
 
 // Every triangle's stored normal must match its winding and point away from the center.
 function expectOutward(mesh: MeshData, center: Vec3) {
@@ -141,6 +141,47 @@ describe('low-poly helpers for the model library', () => {
       expect(p[1]).toBeGreaterThanOrEqual(0);
       expect(p[1]).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe('depth layers', () => {
+  const alphas = (mesh: MeshData) => mesh.colors.filter((_, i) => i % 4 === 3);
+  const square: Vec3[] = [
+    [0, 0, 0],
+    [1, 0, 0],
+    [1, 1, 0],
+    [0, 1, 0],
+  ];
+
+  it('stores no layer as opaque alpha, so plain geometry is unchanged', () => {
+    const mesh = new MeshData().polygon(square, 0x336699);
+    expect(alphas(mesh)).toEqual(Array(6).fill(255));
+    expect(alphas(new MeshData().box(0, 0, 0, 1, 1, 1, 0x808080)).every((a) => a === 255)).toBe(true);
+  });
+
+  it('stores a layer as 255 minus the layer, for the whole polygon or per corner', () => {
+    expect(alphas(new MeshData().polygon(square, 0x336699, 9))).toEqual(Array(6).fill(246));
+    // A fan from corner 0: triangles (0, 1, 2) and (0, 2, 3).
+    expect(alphas(new MeshData().polygon(square, 0x336699, [4, 4, 12, 12]))).toEqual([251, 251, 243, 251, 243, 243]);
+    // Rounded and clamped to what a byte holds.
+    expect(alphas(new MeshData().polygon(square, 0x336699, [2.6, -3, 300, 0]))).toEqual([252, 255, 0, 252, 0, 255]);
+  });
+
+  it('keeps layers through append and mirroring', () => {
+    const part = new MeshData().polygon(square, 0x336699, 7);
+    const whole = new MeshData().append(part).mirrorX();
+    expect(alphas(whole).every((a) => a === 248)).toBe(true);
+  });
+
+  it('gives decals one layer for every 5 mm they stand out', () => {
+    expect(decalLayer(0)).toBe(0);
+    expect(decalLayer(0.02)).toBe(4);
+    expect(decalLayer(0.025)).toBe(5);
+    expect(decalLayer(0.045)).toBe(9);
+    expect(decalLayer(0.06)).toBe(12);
+    expect(decalLayer(0.12)).toBe(12);
+    // Farther out is always at least as high.
+    for (let mm = 0; mm < 100; mm++) expect(decalLayer((mm + 1) / 1000)).toBeGreaterThanOrEqual(decalLayer(mm / 1000));
   });
 });
 

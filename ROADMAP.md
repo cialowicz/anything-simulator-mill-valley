@@ -59,6 +59,7 @@
 - [Smooth flying over the ocean](specs/06-living-town.md#traffic) — Flying out over the Pacific or the open bay no longer drops the frame rate to single digits. Far from every road, each NPC car and pedestrian used to search the whole road network for a respawn spot every step; now one search per step is shared and the rest wait. Flying over town also runs about twice as fast.
 - [README and player's guide](docs/how-to-play.md) — A new README with screenshots of driving, flying, the C-130 and parachute, zombies at dusk, the police, diving and the surf, plus a player's guide covering every vehicle, weapon, monster, mission, activity and key.
 - [Solid where it's drawn](specs/23-parks-and-trees.md#trees-from-the-scan) — Cars and people stop at what they see: tree trunks (each bay laurel stem too) are measured from the drawn tree; park equipment, benches, props and poles get circles and turned boxes fitted to their models; car footprints fill out their corners; the airfields' hangars, towers, pumps and windsocks and the race gates are solid; and streetlights and signs on hills, which were passable, now stand solid.
+- [No flicker](specs/07-low-poly-look.md) — Roads, windows, trim and paint stop z-fighting, with camera-relative projection, depth layers and a 0.3 m third-person near plane. Bay water fades clear at the waterline and wins near ties with the shore.
 
 ## In progress
 

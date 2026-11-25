@@ -122,6 +122,15 @@ export function turn(axis: 'x' | 'y' | 'z', angle: number, offset: Vec3 = [0, 0,
   return [point, rotate] as const;
 }
 
+/**
+ * The depth layer for a decal standing `offset` meters proud of the surface it sits on: one
+ * layer per 5 mm, so things farther out are always drawn over things closer in. It tops out at
+ * 12 (6 cm), beyond which the gap alone keeps them apart.
+ */
+export function decalLayer(offset: number) {
+  return Math.max(0, Math.min(12, Math.round(offset * 200)));
+}
+
 export class MeshData {
   readonly positions: number[] = [];
   readonly normals: number[] = [];
@@ -139,8 +148,11 @@ export class MeshData {
   /**
    * Adds a flat convex polygon. List the points counter-clockwise as seen from the side
    * that should be visible (the front face). `color` is either one color or one per point.
+   * `layer` (one value or one per point) is the polygon's depth layer: how many depth-buffer
+   * steps the shared material pulls it toward the camera, so a surface lying on or just proud
+   * of another always wins instead of flickering. It is stored as `255 − layer` in alpha.
    */
-  polygon(points: Vec3[], color: Color | Color[]) {
+  polygon(points: Vec3[], color: Color | Color[], layer: number | number[] = 0) {
     if (points.length < 3) return this;
     // Newell's method gives a robust normal for slightly non-planar quads.
     let nx = 0,
@@ -159,13 +171,14 @@ export class MeshData {
     ny /= length;
     nz /= length;
     const colorOf = (i: number) => (typeof color === 'number' ? color : color[i]);
+    const alphaOf = (i: number) => 255 - Math.max(0, Math.min(255, Math.round(typeof layer === 'number' ? layer : layer[i])));
     for (let i = 1; i < points.length - 1; i++) {
       for (const k of [0, i, i + 1]) {
         const p = points[k],
           c = colorOf(k);
         this.positions.push(p[0], p[1], p[2]);
         this.normals.push(nx, ny, nz);
-        this.colors.push((c >> 16) & 255, (c >> 8) & 255, c & 255, 255);
+        this.colors.push((c >> 16) & 255, (c >> 8) & 255, c & 255, alphaOf(k));
       }
     }
     return this;

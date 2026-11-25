@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { MeshData } from '../../src/world/lowpoly';
+import { MeshData, decalLayer } from '../../src/world/lowpoly';
 import { Kind, parseMap, type Building, type MapJson } from '../../src/world/map';
 import { addBuilding, addDetailedBuilding, roofRectangles } from '../../src/world/building-mesh';
 import { addJunction, addRoad, lift } from '../../src/world/road-mesh';
@@ -167,6 +167,49 @@ describe('detailed buildings', () => {
     expect(max[1]).toBeGreaterThan(7.5);
   });
 
+  it('layers everything on a wall by how far it stands out, so it never flickers', () => {
+    // The rectangle's walls lie on x = 0, x = 10, z = 0 and z = 8.
+    const mesh = new MeshData();
+    addDetailedBuilding(mesh, building(rect), 4, { front: { x: 5, z: -15 } });
+    const p = mesh.positions,
+      n = mesh.normals,
+      c = mesh.colors;
+    const seen = new Set<number>();
+    let glass = 0;
+    for (let i = 0; i < p.length; i += 9) {
+      const v = i / 3;
+      const layer = 255 - c[v * 4 + 3];
+      // A face keeps one layer at all three corners.
+      expect(255 - c[(v + 1) * 4 + 3]).toBe(layer);
+      expect(255 - c[(v + 2) * 4 + 3]).toBe(layer);
+      const nx = n[i],
+        ny = n[i + 1],
+        nz = n[i + 2];
+      if (Math.abs(ny) > 0.1) continue;
+      const x = (p[i] + p[i + 3] + p[i + 6]) / 3,
+        z = (p[i + 2] + p[i + 5] + p[i + 8]) / 3;
+      const out = nx < -0.9 ? -x : nx > 0.9 ? x - 10 : nz < -0.9 ? -z : nz > 0.9 ? z - 8 : NaN;
+      if (!(out > -0.001 && out < 0.08)) continue;
+      expect(layer).toBe(decalLayer(out));
+      seen.add(layer);
+      const isGlass = (k: number) => c[k * 4] === 0x35 && c[k * 4 + 1] === 0x50 && c[k * 4 + 2] === 0x5d;
+      if (isGlass(v) || isGlass(v + 1) || isGlass(v + 2)) {
+        glass++;
+        expect(layer).toBe(9);
+      }
+    }
+    expect(glass).toBeGreaterThan(0);
+    // Walls, foundation, trim, glass and muntins all show up.
+    for (const layer of [0, 4, 5, 9, 12]) expect(seen.has(layer)).toBe(true);
+  });
+
+  it('layers a far building\'s windows above its walls', () => {
+    const mesh = new MeshData();
+    addBuilding(mesh, building(rect, 'commercial', 9), 3);
+    const layers = new Set(mesh.colors.filter((_, i) => i % 4 === 3).map((a) => 255 - a));
+    expect([...layers].sort((a, b) => a - b)).toEqual([0, 8]);
+  });
+
   describe('roofs measured by LiDAR', () => {
     const measured = (roof: 'flat' | 'gable' | 'hip', ridge?: number, type = 'house'): Building => ({ ...building(rect, type), roof, ridge, rise: roof === 'flat' ? undefined : 2.5 });
     /** The highest point of the mesh, and the vertices along the ridge (at 6 + 2.5 m; a chimney may stand higher). */
@@ -290,6 +333,36 @@ describe('roads and terrain', () => {
     addJunction(mesh, world, world.nodes[node], world.edges.filter((e) => e.a === node || e.b === node));
     expect(mesh.triangleCount).toBeGreaterThan(0);
     expect(normalsY(mesh).every((y) => y > 0.6)).toBe(true);
+    // Patches sit under the ribbons, at layer 0.
+    expect(mesh.colors.filter((_, i) => i % 4 === 3).every((a) => a === 255)).toBe(true);
+  });
+
+  it('layers road ribbons from their edges to their middle, and paint above every road', () => {
+    const edge = world.edges.find((e) => e.name === 'Miller Avenue' && !e.deck && !e.unpaved && e.kind >= Kind.Primary && e.kind <= Kind.Tertiary && !e.oneway)!;
+    const mesh = new MeshData();
+    addRoad(mesh, world, edge);
+    const surface: number[] = [],
+      paint: number[] = [];
+    for (let v = 0; v < mesh.vertexCount; v++) {
+      const [r, g, b, a] = mesh.colors.slice(v * 4, v * 4 + 4);
+      // The yellow center lines; everything else is asphalt.
+      (r > 150 && g > 120 && b < 100 ? paint : surface).push(255 - a);
+    }
+    expect(paint.length).toBeGreaterThan(0);
+    expect(Math.min(...surface)).toBe(4);
+    expect(Math.max(...surface)).toBe(12);
+    expect(Math.min(...paint)).toBeGreaterThanOrEqual(14);
+    expect(Math.max(...paint)).toBe(22);
+    // The layer follows the color: lighter toward the middle is higher.
+    for (let v = 0; v < mesh.vertexCount; v++) {
+      const [r, g, b, a] = mesh.colors.slice(v * 4, v * 4 + 4);
+      if (r > 150 && g > 120 && b < 100) continue;
+      // Edge 12% darker than the asphalt, middle 6% toward white.
+      const edgeR = Math.round(0x5a * 0.88),
+        middleR = Math.round(0x5a * 0.94 + 255 * 0.06);
+      const light = (r - edgeR) / (middleR - edgeR);
+      expect(255 - a).toBeCloseTo(4 + 8 * light, -0.5);
+    }
   });
 
   it('builds terrain chunks whose triangles match the physics ground exactly', () => {

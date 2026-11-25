@@ -44,7 +44,7 @@ West of Mt. Tamalpais the map reaches the open ocean at Stinson Beach and Muir B
 
 ## How the water looks
 
-- A detailed patch of waves 1.2 km across follows the camera, and flat water reaches out to the horizon. The flat water is cut away under the patch, so it never shows through a wave's trough. The color runs from sandy turquoise in the shallows to deep blue offshore, using the depth of the floor below. Foam lines the shore and the crests of storm waves. The surface reflects the sky color more at low angles, and the sun glints off it.
+- A detailed patch of waves 1.2 km across follows the camera, and flat water reaches out to the horizon. The flat water is cut away under the patch, so it never shows through a wave's trough. The color runs from sandy turquoise in the shallows to deep blue offshore, using the depth of the floor below. Foam lines the shore and the crests of storm waves. Over the last 15 cm of depth the water, foam included, fades to clear at the waterline. That's where its surface nearly meets a gently sloping beach or mudflat, so the shoreline never flickers between water and sand. The water is projected relative to the camera, like the land (see the [low-poly look](07-low-poly-look.md)). It is pulled two depth layers toward the camera, so it wins any near tie with the ground. Where that ground is dry, the water is already clear, so nothing shows. Creeks are pulled four layers, like a decal on the ground under them. The surface reflects the sky color more at low angles, and the sun glints off it.
 - Creeks shimmer with stripes flowing downhill.
 - Under the surface, the view turns blue-green, the fog closes in to about 25 m, and sounds go muffled.
 
@@ -80,6 +80,7 @@ These checks are unit tests in `tests/unit/water.test.ts`, `tests/unit/weather.t
 | Wave height | Never more than the summed amplitudes, which match the formula for the wind. Taller in a storm than when clear. Shrinks in water under 2 m deep. The shader's coefficients are the ones the game uses. |
 | Open water | On a test coast, water off the Pacific edge is fully open, a lagoon behind a spit and a bay opening off the non-Pacific edge are sheltered, and the shadow behind a headland softens. On the real map, open water off Stinson Beach and Muir Beach is above 0.8, and Bolinas Lagoon and Richardson Bay are below 0.1. |
 | Swell and surf | The swell's height matches the formula and grows with wind. It vanishes on sheltered water and at the waterline. Surf foams only on open water shallower than 6 m, the whitewater stays in the shallows, and the foam moves shoreward over time. The shader evaluates the same swell and surf as the game. |
+| Shoreline | The water shader's final alpha is multiplied by a fade that is 0 at the waterline and 1 at 15 cm deep, after foam. |
 | Ripples | Entering the water adds one. They fade to nothing after 3 s, and a 17th replaces the oldest. |
 | Bay floor | The middle of the bay is at least 10 m deep. Water within 15 m of the shore is less than 2 m deep. The airfield pad is still level at 2.5 m. |
 | Swimming | A swimmer bobs on the waves. **C** dives to the floor and back up. Breath lasts 25 s and refills at the surface. Out of breath, damage follows, then a knockout. |

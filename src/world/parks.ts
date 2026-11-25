@@ -327,8 +327,8 @@ const colors = {
   four: 0x6f7a86,
 };
 
-/** Drapes any simple polygon (triangulated) onto the terrain. */
-function drapeShape(mesh: MeshData, world: MillValley, raise: number, ring: Point[], low: Color, high = low) {
+/** Drapes any simple polygon (triangulated) onto the terrain, at depth `layer` (see `MeshData.polygon`). */
+function drapeShape(mesh: MeshData, world: MillValley, raise: number, layer: number, ring: Point[], low: Color, high = low) {
   for (const [a, b, c] of triangulate(ring)) {
     let tri = [ring[a], ring[b], ring[c]];
     const up = (tri[1].z - tri[0].z) * (tri[2].x - tri[0].x) - (tri[1].x - tri[0].x) * (tri[2].z - tri[0].z);
@@ -340,6 +340,7 @@ function drapeShape(mesh: MeshData, world: MillValley, raise: number, ring: Poin
       tri.map((p, i) => ({ x: p.x, z: p.z, t: i / 2 })),
       low,
       high,
+      [layer, layer],
     );
   }
 }
@@ -476,13 +477,13 @@ export function parkGround(world: MillValley, layout: ParkLayout, inside: (p: Po
   for (const p of layout.pitches) {
     if (!inside(p.rect)) continue;
     const paint = pitchPaint(p);
-    drapeShape(mesh, world, 0.05, p.ring, paint.surface);
-    for (const patch of paint.patches) drapeShape(mesh, world, 0.06, patch.ring, patch.color);
-    for (const line of paint.lines) drapeShape(mesh, world, 0.07, line, colors.line);
+    drapeShape(mesh, world, 0.05, 2, p.ring, paint.surface);
+    for (const patch of paint.patches) drapeShape(mesh, world, 0.06, 4, patch.ring, patch.color);
+    for (const line of paint.lines) drapeShape(mesh, world, 0.07, 6, line, colors.line);
   }
   for (const g of layout.playgrounds) {
     if (!inside(centroid(g.ring))) continue;
-    drapeShape(mesh, world, 0.05, g.ring, colors.chips, colors.chipsLight);
+    drapeShape(mesh, world, 0.05, 2, g.ring, colors.chips, colors.chipsLight);
   }
   return mesh;
 }
