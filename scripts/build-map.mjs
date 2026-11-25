@@ -11,6 +11,7 @@ import { findTrees, thinTrees, treeKind, vegetationRules } from './vegetation.mj
 import { area, project, rawDir } from './map-area.mjs';
 import { decodePng, encodePng } from './png.mjs';
 import { airfield, grading, sites } from './airfield.mjs';
+import { gradeChain, gradeRoads, gradedKinds } from './road-grading.mjs';
 
 // A 5 m grid from zoom 15 elevation tiles (about 3.8 m per pixel here).
 const CELL = 5;
@@ -332,60 +333,11 @@ function resample(points, step) {
   }
   return out;
 }
+// The airfield pad's level fill, blended into the ground around it.
 const sumW = new Float32Array(cols * rows),
   sumWH = new Float32Array(cols * rows),
   maxW = new Float32Array(cols * rows);
-function grade(points, halfWidth, blend, smoothing, profileOf = null) {
-  const samples = resample(points, 4);
-  let profile = samples.map((p) => heightAt(p.x, p.z, original));
-  if (profileOf) profile = samples.map(profileOf);
-  else {
-    const out = profile.slice();
-    for (let i = 0; i < profile.length; i++) {
-      let s = 0,
-        n = 0;
-      for (let k = -smoothing; k <= smoothing; k++) {
-        const j = i + k;
-        if (j < 0 || j >= profile.length) continue;
-        s += profile[j];
-        n++;
-      }
-      out[i] = s / n;
-    }
-    // Keep the ends pinned so intersections line up between roads.
-    out[0] = profile[0];
-    out[out.length - 1] = profile[profile.length - 1];
-    profile = out;
-  }
-  const reach = halfWidth + blend;
-  for (let i = 1; i < samples.length; i++) {
-    const a = samples[i - 1],
-      b = samples[i];
-    const c0 = Math.max(0, Math.floor((Math.min(a.x, b.x) - reach - minX) / CELL));
-    const c1 = Math.min(cols - 1, Math.ceil((Math.max(a.x, b.x) + reach - minX) / CELL));
-    const r0 = Math.max(0, Math.floor((Math.min(a.z, b.z) - reach - minZ) / CELL));
-    const r1 = Math.min(rows - 1, Math.ceil((Math.max(a.z, b.z) + reach - minZ) / CELL));
-    const dx = b.x - a.x,
-      dz = b.z - a.z,
-      len2 = dx * dx + dz * dz || 1;
-    for (let r = r0; r <= r1; r++)
-      for (let c = c0; c <= c1; c++) {
-        const x = minX + c * CELL,
-          z = minZ + r * CELL;
-        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / len2));
-        const d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
-        if (d > reach) continue;
-        const w = d <= halfWidth ? 1 : 1 - (d - halfWidth) / blend;
-        const h = profile[i - 1] + (profile[i] - profile[i - 1]) * t;
-        const k = r * cols + c;
-        const weight = w * w;
-        sumW[k] += weight;
-        sumWH[k] += weight * h;
-        maxW[k] = Math.max(maxW[k], w);
-        if (d <= halfWidth + 2) cover[k] |= ROAD_BIT;
-      }
-  }
-}
+const terrainGrid = { heights, cols, rows, minX, minZ, cell: CELL };
 // The airfield is fictional, so it must not sit on anything real.
 {
   const pad = runway.pad;
@@ -412,7 +364,7 @@ function addPath(points, kind, width, name, joinTo = -1) {
     b = nodes.length;
     nodes.push(points[points.length - 1]);
   }
-  edges.push({ a, b, kind, width, points, oneway: false, bridge: false, name, surface: 'asphalt' });
+  edges.push({ a, b, kind, width, points, oneway: false, bridge: false, name, surface: 'asphalt', made: true });
 }
 addPath(runway.centerline, 10, runway.width, runway.runway);
 for (const taxi of runway.taxiways) addPath(taxi, 9, 12, 'Taxiway');
@@ -458,10 +410,12 @@ for (const f of carved) {
   runway.causewayJoin = { node: best, distance: Math.round(bestD) };
 }
 
-for (const e of edges) {
-  if (e.bridge || e.kind >= 7) continue;
-  grade(e.points, e.width / 2 + 2, 7, 8);
-}
+// Whole roads, bigger ones first (see road-grading.mjs). Runways and taxiways sit on their pads.
+const { state: graded } = gradeRoads(
+  terrainGrid,
+  edges.filter((e) => !e.bridge && !e.made && gradedKinds.has(e.kind)),
+);
+
 // The airfield sits on level fill. The causeway ramps from the apron to the shore road.
 // Level the whole airfield pad, blending its edges down to the bay floor.
 {
@@ -502,14 +456,20 @@ for (const e of edges) {
       sumWH[k] += w * w * 50 * runway.elevation;
       maxW[k] = Math.max(maxW[k], w);
     }
+  // Over the ground as graded so far, leaving the roads' level cores as they are.
+  for (let k = 0; k < heights.length; k++)
+    if (sumW[k] > 0 && !graded.core[k]) heights[k] = heights[k] * (1 - maxW[k]) + (sumWH[k] / sumW[k]) * maxW[k];
 }
+/** Grades a made road to a profile, after the real ones, meeting them without disturbing them. */
+const gradeMade = (points, halfWidth, blend, profileOf) =>
+  gradeChain(terrainGrid, { points, halfWidths: points.slice(1).map(() => halfWidth) }, graded, { blend, profileOf });
 {
   const path = runway.causeway;
   const first = path[0],
     last = path[path.length - 1];
-  const shore = Math.max(runway.elevation, heightAt(last.x, last.z, original));
+  const shore = Math.max(runway.elevation, heightAt(last.x, last.z));
   const total = Math.hypot(last.x - first.x, last.z - first.z);
-  grade(path, 6, 12, 0, (p) => {
+  gradeMade(path, 6, 12, (p) => {
     const t = Math.min(1, Math.hypot(p.x - first.x, p.z - first.z) / total);
     return runway.elevation + (shore - runway.elevation) * t * t;
   });
@@ -527,10 +487,10 @@ for (const f of carved) {
     }
   }
   const end = nodes[best];
-  const street = heightAt(end.x, end.z, original);
+  const street = heightAt(end.x, end.z);
   const total = Math.hypot(end.x - f.gate.x, end.z - f.gate.z);
   const path = resample([f.gate, end], 20);
-  grade(path, 4, 10, 0, (p) => {
+  gradeMade(path, 4, 10, (p) => {
     const t = Math.min(1, Math.hypot(p.x - f.gate.x, p.z - f.gate.z) / total);
     // Level away from the apron, then an even climb, easing onto the street.
     const ease = t * t * (3 - 2 * t);
@@ -540,7 +500,7 @@ for (const f of carved) {
   f.join = { node: best, distance: Math.round(bestD) };
 }
 for (let k = 0; k < heights.length; k++) {
-  if (sumW[k] > 0) heights[k] = original[k] * (1 - maxW[k]) + (sumWH[k] / sumW[k]) * maxW[k];
+  if (graded.road[k]) cover[k] |= ROAD_BIT;
   // Fill raised out of the bay becomes mown grass.
   if (original[k] < 0.3 && heights[k] >= 0.5) cover[k] = (cover[k] & 0xf0) | COVER.grass;
 }
@@ -1087,8 +1047,14 @@ for (const w of ways) {
   console.log(`Bay floor deepened to ${(-deepest).toFixed(1)} m`);
 }
 
-// The game stores heights to the decimeter; round now so the decks below match exactly.
-for (let k = 0; k < heights.length; k++) heights[k] = Math.round(heights[k] * 10) / 10;
+// The game stores heights as 16-bit steps up from the lowest point (1.25 cm here); round now
+// so the decks below match exactly.
+let heightBase = Infinity,
+  heightTop = -Infinity;
+for (const h of heights) (heightBase = Math.min(heightBase, h)), (heightTop = Math.max(heightTop, h));
+heightBase = Math.floor(heightBase);
+const heightStep = Math.ceil(((heightTop - heightBase) / 65000) * 8000) / 8000;
+for (let k = 0; k < heights.length; k++) heights[k] = heightBase + Math.round((heights[k] - heightBase) / heightStep) * heightStep;
 
 // Bridge decks. Connected deck edges form one bridge. Where a bridge meets an ordinary
 // road (an abutment) its deck sits exactly on that road's drawn surface; in between, the
@@ -1532,8 +1498,8 @@ const json = {
   version: 1,
   attribution: '© OpenStreetMap contributors (ODbL). Elevation: Terrain Tiles on AWS (USGS 3DEP and others).',
   origin: area.origin,
-  units: 'Coordinates are decimeters; bridge deck heights (d) are centimeters. Heights in the binary are decimeters (Int16); trees are 8 bytes each: x, z (low 16 bits of eighths of a meter from minX, minZ), height (1/3 m), crown radius (dm), kind, then the high 4 bits of x (low nibble) and z (high nibble).',
-  terrain: { minX, minZ, cols, rows, cell: CELL },
+  units: 'Coordinates are decimeters; bridge deck heights (d) are centimeters. Heights in the binary are Uint16 steps of terrain.heightStep meters up from terrain.heightBase; trees are 8 bytes each: x, z (low 16 bits of eighths of a meter from minX, minZ), height (1/3 m), crown radius (dm), kind, then the high 4 bits of x (low nibble) and z (high nibble).',
+  terrain: { minX, minZ, cols, rows, cell: CELL, heightBase, heightStep },
   kinds,
   buildingTypes,
   coverClasses: Object.keys(COVER),
@@ -1587,7 +1553,7 @@ const json = {
 };
 const binary = Buffer.alloc(treeOffset + placedTrees.length * 8);
 for (let k = 0; k < cols * rows; k++) {
-  binary.writeInt16LE(Math.max(-32000, Math.min(32000, Math.round(heights[k] * 10))), k * 2);
+  binary.writeUInt16LE(Math.round((heights[k] - heightBase) / heightStep), k * 2);
   binary[cols * rows * 2 + k] = cover[k];
 }
 placedTrees.forEach((t, i) => {

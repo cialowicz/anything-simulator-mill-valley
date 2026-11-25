@@ -398,6 +398,45 @@ describe('the real Mill Valley map', () => {
     }
   });
 
+  it('keeps the main streets smooth, and the side streets smoother than they were', () => {
+    // Each meter along a road's centerline off bridges, how far the ground strays from the
+    // straight line between the points 5 m either side: the share of samples over 10 and 20 cm.
+    const bumps = (kinds: (k: Kind) => boolean) => {
+      let samples = 0,
+        over10 = 0,
+        over20 = 0;
+      for (const e of world.edges) {
+        if (e.deck || !kinds(e.kind)) continue;
+        const at = (s: number) => {
+          let i = 1;
+          while (i < e.lengths.length - 1 && e.lengths[i] < s) i++;
+          const a = e.points[i - 1],
+            b = e.points[i];
+          const t = (s - e.lengths[i - 1]) / (e.lengths[i] - e.lengths[i - 1] || 1);
+          return world.terrain.heightAt(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t);
+        };
+        for (let s = 5; s <= e.length - 5; s++) {
+          const off = Math.abs(at(s) - (at(s - 5) + at(s + 5)) / 2);
+          samples++;
+          if (off > 0.1) over10++;
+          if (off > 0.2) over20++;
+        }
+      }
+      return { samples, over10: over10 / samples, over20: over20 / samples };
+    };
+    // Motorways, primary, secondary and tertiary roads and slip roads (about 8% and 2.6% before
+    // roads were graded whole, bigger ones first).
+    const main = bumps((k) => k <= Kind.Tertiary || k === Kind.Link);
+    expect(main.samples).toBeGreaterThan(100_000);
+    expect(main.over10).toBeLessThan(0.01);
+    expect(main.over20).toBeLessThan(0.0025);
+    // Residential streets may be bumpier on their hills (about 20% and 8.7% before).
+    const side = bumps((k) => k === Kind.Residential);
+    expect(side.samples).toBeGreaterThan(200_000);
+    expect(side.over10).toBeLessThan(0.075);
+    expect(side.over20).toBeLessThan(0.025);
+  });
+
   it('lets a pickup drive the whole Old Railroad Grade without the road surface damaging it', () => {
     const spec = specs.pickup as import('../../src/gameplay/vehicles').CarSpec;
     const car = new Car(spec);
