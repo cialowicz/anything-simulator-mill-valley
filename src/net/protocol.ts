@@ -2,6 +2,7 @@
 // Only erasable TypeScript and .ts imports, so Node runs it as is on the server.
 import { arenaNames, modeNames, teams, type ArenaId, type ChatLine, type GameMode, type LobbyView, type Team } from './lobby.ts';
 import { parseLook, parsePose, type NetPose } from './presence.ts';
+import { timeSettings, weatherSettings, type LocalSky, type SkyState } from './town-clock.ts';
 
 export type ClientMessage =
   | { t: 'hello'; token: string; name: string }
@@ -20,7 +21,9 @@ export type ClientMessage =
   /** My character's look, on joining and when it changes. */
   | { t: 'look'; look: Record<string, string | number | boolean> }
   /** I just went to player `to`. */
-  | { t: 'went'; to: string };
+  | { t: 'went'; to: string }
+  /** The host's Time of day and Weather; on first joining an empty lobby, also my clock. */
+  | ({ t: 'sky' } & LocalSky);
 
 export type ServerMessage =
   | { t: 'welcome'; id: string; view: LobbyView; chat: ChatLine[] }
@@ -28,6 +31,8 @@ export type ServerMessage =
   | { t: 'chat'; line: ChatLine }
   /** New poses, each stamped with the server time it arrived. */
   | { t: 'poses'; time: number; list: { id: string; time: number; p: NetPose }[] }
+  /** The town clock, on joining, on every change and every 10 s. */
+  | { t: 'sky'; sky: SkyState }
   | { t: 'error'; reason: string }
   /** Not seated (the game is full); the server closes the connection. */
   | { t: 'refused'; reason: string };
@@ -72,6 +77,15 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     }
     case 'went':
       return text(o.to, 16) ? { t: 'went', to: o.to as string } : null;
+    case 'sky': {
+      if (!timeSettings.includes(o.time as never) || !weatherSettings.includes(o.weather as never)) return null;
+      const number = (v: unknown, max: number) => v === undefined || (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max);
+      if (!number(o.hour, 24) || !number(o.hours, 1e7)) return null;
+      const m: ClientMessage = { t: 'sky', time: o.time as LocalSky['time'], weather: o.weather as LocalSky['weather'] };
+      if (o.hour !== undefined) m.hour = o.hour as number;
+      if (o.hours !== undefined) m.hours = o.hours as number;
+      return m;
+    }
     case 'shuffle':
     case 'start':
     case 'end':

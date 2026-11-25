@@ -225,6 +225,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const weather = new Weather(31);
   weather.setting = settings.weather;
   let weatherHours = 0;
+  /** Following the lobby's shared clock last frame. */
+  let followingSky = false;
   let waves = waveSet(weather.wind, weather.direction);
   let swell = swellSet(weather.wind);
   // The Pacific: open water west of the Marin Headlands takes the swell.
@@ -538,6 +540,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const chatBar = new ChatBar((text) => lobby.client?.send({ t: 'chat', text }));
   const lobby = new LobbyPanel(storage, () => hero.name, enterGame, {
     look: () => hero.look,
+    sky: () => ({ time: settings.time, weather: settings.weather, hour: clock.hour, hours: weatherHours }),
     chat: (line) => chatBar.add(line),
     goTo: (id, pointerType) => {
       const p = remotes.poseOf(id);
@@ -836,8 +839,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       }
     } else if (changed === 'mouse') game.sensitivity = s.mouse;
     else if (changed === 'yoke') game.yoke = s.yoke;
-    else if (changed === 'time') clock.setting = s.time;
-    else if (changed === 'weather') weather.setting = s.weather;
+    else if (changed === 'time' || changed === 'weather') {
+      clock.setting = s.time;
+      weather.setting = s.weather;
+      // The host's choice is everyone's.
+      if (lobby.client?.host) lobby.client.sendSky(s);
+    }
     else if (changed === 'volume') audio.volume = s.volume;
   };
   bindSettingsPanel(document.getElementById('settings') as HTMLFormElement, settings, storage, applySetting);
@@ -864,9 +871,26 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       }
     }
     elapsed += dt;
+    // In the lobby, the town clock and weather are everyone's, run by the server's time even
+    // while paused; otherwise they're this player's own.
+    const shared = lobby.client?.skyNow() ?? null;
+    if (shared) {
+      clock.follow(shared.hour, shared.time);
+      weatherHours = shared.hours;
+      weather.setting = shared.weather;
+    } else if (followingSky) {
+      clock.setting = settings.time;
+      weather.setting = settings.weather;
+    }
+    if (shared || followingSky) document.body.classList.toggle('sky-by-host', !!shared && !lobby.client?.host);
+    followingSky = !!shared;
+    // The shared weather changes even while this player is paused.
+    if (shared && game.paused) weather.update(weatherHours);
     if (!game.paused) {
-      clock.step(dt);
-      weatherHours += dt / 60;
+      if (!shared) {
+        clock.step(dt);
+        weatherHours += dt / 60;
+      }
       weather.update(weatherHours);
       waves = waveSet(weather.wind, weather.direction);
       swell = swellSet(weather.wind);

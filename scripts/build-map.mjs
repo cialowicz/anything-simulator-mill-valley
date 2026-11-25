@@ -136,8 +136,36 @@ const kindOf = (t) => {
   return -1;
 };
 export const widths = [0, 10, 9, 8, 6.5, 4, 3.6, 1.6, 2.2, 5.5, 30];
-const roadWidth = (kind, tags) =>
-  kind === 0 ? Math.max(2, Number(tags.lanes) || 3) * 3.6 + 1.5 : widths[kind];
+/** Lanes forward, backward and in all from the way's tags, or null to leave the default. */
+function lanesOf(tags, oneway) {
+  const n = (v) => {
+    const x = parseInt(v, 10);
+    return x > 0 && x < 12 ? x : 0;
+  };
+  const total = n(tags.lanes);
+  if (oneway) return total ? [total, 0, total] : null;
+  let f = n(tags['lanes:forward']),
+    b = n(tags['lanes:backward']);
+  if (!total && !f && !b) return null;
+  if (f && !b) b = Math.max(1, total - f);
+  if (b && !f) f = Math.max(1, total - b);
+  if (!f && !b) f = b = Math.max(1, Math.floor(total / 2));
+  return [f, b, Math.max(total, f + b)];
+}
+/** A `maxspeed` tag in m/s: "25 mph", or a bare number in km/h. */
+function limitOf(tags) {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*(mph|km\/h|kmh)?\s*$/.exec(tags.maxspeed ?? '');
+  if (!m) return null;
+  const v = Number(m[1]) * (m[2] === 'mph' ? 0.44704 : 1 / 3.6);
+  return v > 1 ? v : null;
+}
+/** Motorways are as wide as their lanes; others widen past their class's width at three lanes or more. */
+const roadWidth = (kind, tags, lanes) =>
+  kind === 0
+    ? Math.max(2, Number(tags.lanes) || 3) * 3.6 + 1.5
+    : lanes && lanes[2] >= 3
+      ? Math.max(widths[kind], lanes[2] * 3.3 + 1)
+      : widths[kind];
 
 const roadWays = ways.filter((w) => {
   const t = w.tags;
@@ -146,6 +174,13 @@ const roadWays = ways.filter((w) => {
   if (t.service === 'driveway' || t.service === 'parking_aisle') return false;
   return kindOf(t) >= 0;
 });
+
+// `oneway=-1` ways run against the way they're drawn: turn them around.
+for (const w of roadWays)
+  if (w.tags.oneway === '-1') {
+    w.nodes = [...w.nodes].reverse();
+    w.geometry = [...w.geometry].reverse();
+  }
 
 // Split ways into graph edges at shared nodes.
 const uses = new Map();
@@ -167,6 +202,10 @@ function graphNode(id, p) {
 for (const w of roadWays) {
   const points = toPoints(w.geometry);
   const kind = kindOf(w.tags);
+  const oneway = ['yes', '-1'].includes(w.tags.oneway) || (kind === 0 && w.tags.oneway !== 'no') || w.tags.junction === 'roundabout';
+  const lanes = lanesOf(w.tags, oneway);
+  const width = roadWidth(kind, w.tags, lanes);
+  const limit = limitOf(w.tags);
   let start = 0;
   for (let i = 1; i < points.length; i++) {
     if (i < points.length - 1 && uses.get(w.nodes[i]) < 2) continue;
@@ -177,9 +216,11 @@ for (const w of roadWays) {
         a: graphNode(w.nodes[start], points[start]),
         b: graphNode(w.nodes[i], points[i]),
         kind,
-        width: roadWidth(kind, w.tags),
+        width,
         points: slice,
-        oneway: w.tags.oneway === 'yes' || kind === 0 || w.tags.junction === 'roundabout',
+        oneway,
+        lanes,
+        limit,
         bridge: Boolean(w.tags.bridge && w.tags.bridge !== 'no'),
         name: w.tags.name ?? w.tags.ref ?? '',
         surface: w.tags.surface ?? '',
@@ -1508,6 +1549,12 @@ const json = {
   edges: edges.map((e) => {
     const out = { a: e.a, b: e.b, k: e.kind, w: q(e.width), p: flat(e.points.slice(1, -1)) };
     if (e.oneway) out.o = 1;
+    if (e.lanes) {
+      const n = Math.max(1, Math.round((e.width - 1.5) / 3.6));
+      const plain = e.oneway ? [n, 0, n] : [1, 1, 2];
+      if (e.lanes.some((v, i) => v !== plain[i])) out.l = e.lanes;
+    }
+    if (e.limit) out.s = Math.round(e.limit * 10);
     if (e.name) out.n = e.name;
     if (e.deck) out.d = e.deck.map((v) => Math.round(v * 100));
     if (['dirt', 'ground', 'unpaved', 'gravel', 'grass', 'mud', 'earth'].includes(e.surface)) out.u = 1;

@@ -325,6 +325,26 @@ describe('roads and terrain', () => {
     expect(checked).toBeGreaterThan(1000);
   });
 
+  it('paints white dashes between lanes going the same way, on the ground and on bridges', () => {
+    const white = (mesh: MeshData) => {
+      let n = 0;
+      for (let v = 0; v < mesh.vertexCount; v++) {
+        const [r, g, b] = mesh.colors.slice(v * 4, v * 4 + 4);
+        if (r > 200 && g > 200 && b > 190) n++;
+      }
+      return n;
+    };
+    for (const deck of [false, true]) {
+      const edge = world.edges.find((e) => !e.unpaved && !!e.deck === deck && e.length > 60 && (e.lanes[0] > 1 || e.lanes[1] > 1))!;
+      expect(edge, `a multi-lane ${deck ? 'bridge' : 'road'}`).toBeTruthy();
+      const mesh = new MeshData();
+      addRoad(mesh, world, edge);
+      // 3 m on, 9 m off: about a dash every 12 m along each line between lanes.
+      expect(white(mesh), edge.name).toBeGreaterThan((edge.length / 12) * 4 * 0.6);
+      for (let i = 0; i < mesh.positions.length; i++) expect(Number.isFinite(mesh.positions[i])).toBe(true);
+    }
+  });
+
   it('draws junction patches facing up, on the ground', () => {
     const counts = new Map<number, number>();
     for (const e of world.edges) for (const n of [e.a, e.b]) counts.set(n, (counts.get(n) ?? 0) + 1);

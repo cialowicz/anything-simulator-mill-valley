@@ -5,6 +5,7 @@ import { Forest, placeTrunk } from '../../src/world/trees';
 import { Car } from '../../src/physics/car';
 import { specs } from '../../src/gameplay/vehicles';
 import { TrafficControl } from '../../src/gameplay/traffic-control';
+import { Traffic } from '../../src/gameplay/traffic';
 import { shopSpots } from '../../src/gameplay/shops';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { Simulation } from '../../src/gameplay/simulation';
@@ -52,6 +53,45 @@ describe('the real Mill Valley map', () => {
     const control = new TrafficControl(world, world.controls);
     expect(control.approaches.some((a) => Math.hypot(world.nodes[a.node].x, world.nodes[a.node].z) < 300)).toBe(true);
   });
+
+  it('knows the posted speed limits and lane counts of the real roads', () => {
+    const posted = world.edges.filter((e) => e.limit !== undefined);
+    expect(posted.length).toBeGreaterThan(500);
+    // Residential Mill Valley is 25 mph.
+    const throck = world.edges.filter((e) => e.name === 'Throckmorton Avenue' && e.limit !== undefined);
+    expect(throck.some((e) => Math.abs(e.limit! - 25 * 0.44704) < 0.1)).toBe(true);
+    const multi = world.edges.filter((e) => e.lanes[0] > 1 || e.lanes[1] > 1);
+    expect(multi.length).toBeGreaterThan(500);
+    // Redwood Highway (US 101) is one-way each side, four lanes or more.
+    const freeway = world.edges.filter((e) => e.kind === Kind.Motorway && e.name === 'Redwood Highway');
+    expect(freeway.length).toBeGreaterThan(10);
+    expect(freeway.every((e) => e.oneway && e.lanes[1] === 0)).toBe(true);
+    expect(freeway.filter((e) => e.lanes[0] >= 4).length).toBeGreaterThan(freeway.length / 2);
+    // Every road traffic drives has lanes 2.4 m wide or more.
+    for (const e of world.edges)
+      if (e.kind <= Kind.Residential || e.kind === Kind.Link) expect(e.width / Math.max(e.lanes[2], e.lanes[0] + e.lanes[1]), e.name).toBeGreaterThan(2.4);
+  });
+
+  it('keeps town traffic moving for four minutes: nobody stuck, nobody the wrong way', () => {
+    const game = new Simulation(world, millValleyLayout(world));
+    game.resume();
+    const t = new Traffic(world, world, { cars: 70, people: 0, seed: 2026, offLimits: (e) => e.kind === Kind.Runway || ['Taxiway', 'Airfield Road', 'Airport Road'].includes(e.name) });
+    t.control = new TrafficControl(world, world.controls);
+    game.npcs = t;
+    t.spawnAll(game.active, 25, 700);
+    const still = new Map<number, number>();
+    let longest = 0;
+    for (let s = 0; s < 240; s += 1 / 60) {
+      game.step(1 / 60, new Set());
+      for (const c of t.cars) {
+        expect(c.edge.oneway && !c.forward).toBe(false);
+        const w = c.speed < 0.1 ? (still.get(c.id) ?? 0) + 1 / 60 : 0;
+        still.set(c.id, w);
+        longest = Math.max(longest, w);
+      }
+    }
+    expect(longest).toBeLessThan(30);
+  }, 60_000);
 
   it('has a spawn spot on the sidewalk outside Tam Valley Elementary', () => {
     const school = world.pois.find((p) => p.kind === 'school' && p.name === 'Tamalpais Valley Elementary School')!;

@@ -4,6 +4,7 @@
 import type { ChatLine, LobbyView } from './lobby.ts';
 import { PoseTrack, ServerClock, presenceRules, type NetPose } from './presence.ts';
 import type { ClientMessage, ServerMessage } from './protocol.ts';
+import { skyNow, type LocalSky, type SkyState } from './town-clock.ts';
 
 export type LobbyStatus = 'connecting' | 'open' | 'closed' | 'refused';
 
@@ -11,6 +12,8 @@ interface Options {
   /** First wait before reconnecting, doubling up to `maxRetryMs`. */
   retryMs?: number;
   maxRetryMs?: number;
+  /** This device's clock and settings, sent as host to bring them into the lobby. */
+  sky?: () => LocalSky;
 }
 
 const chatKept = 50;
@@ -28,8 +31,10 @@ export class LobbyClient {
   onChat?: (line: ChatLine) => void;
   /** Other players' recent poses, by id. */
   readonly tracks = new Map<string, PoseTrack>();
-  /** The server's time, from the stamps on its poses. */
+  /** The server's time, from the stamps on its poses and clock updates. */
   readonly clock = new ServerClock();
+  /** The town clock as the server last sent it. */
+  sky: SkyState | null = null;
   /** Local seconds, for the server clock. */
   private readonly local = () => performance.now() / 1000;
   private socket: WebSocket | null = null;
@@ -41,6 +46,7 @@ export class LobbyClient {
   private readonly name: () => string;
   private readonly retryMs: number;
   private readonly maxRetryMs: number;
+  private readonly localSky?: () => LocalSky;
 
   constructor(url: string, token: string, name: () => string, options: Options = {}) {
     this.url = url;
@@ -49,6 +55,17 @@ export class LobbyClient {
     this.retryMs = options.retryMs ?? 1000;
     this.maxRetryMs = options.maxRetryMs ?? 5000;
     this.wait = this.retryMs;
+    this.localSky = options.sky;
+  }
+
+  /** The shared town clock now, run on from its last update by the server's time; null before one. */
+  skyNow(): SkyState | null {
+    return this.sky && skyNow(this.sky, this.clock.now(this.local()));
+  }
+
+  /** As host, sets everyone's time of day and weather. */
+  sendSky(sky: LocalSky) {
+    this.send({ t: 'sky', time: sky.time, weather: sky.weather });
   }
 
   /** Is this player the host? */
@@ -91,6 +108,7 @@ export class LobbyClient {
     this.view = null;
     this.chat.length = 0;
     this.tracks.clear();
+    this.sky = null;
     this.changed();
   }
 
@@ -143,7 +161,17 @@ export class LobbyClient {
         this.chat.splice(0, this.chat.length, ...m.chat);
         this.status = 'open';
         this.error = null;
+        // The host brings their clock and settings (the server takes the hour only from the first in).
+        if (this.host && this.localSky) this.send({ t: 'sky', ...this.localSky() });
         break;
+      case 'sky': {
+        this.clock.observe(m.sky.at, this.local());
+        const changed = this.sky?.time !== m.sky.time || this.sky?.weather !== m.sky.weather;
+        this.sky = m.sky;
+        // Updates come every 10 s; only a change of setting needs redrawing.
+        if (!changed) return;
+        break;
+      }
       case 'view':
         this.view = m.view;
         for (const id of this.tracks.keys()) if (!m.view.players.some((p) => p.id === id)) this.tracks.delete(id);

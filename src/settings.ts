@@ -2,9 +2,9 @@
 // Saved in local storage; URL options override graphics and traffic for one visit.
 
 export type QualityLevel = 'low' | 'medium' | 'high';
-export type TimeSetting = 'cycle' | 'morning' | 'noon' | 'sunset' | 'night';
-export type WeatherSetting = 'changing' | 'clear' | 'windy' | 'stormy';
-export const weatherSettings: WeatherSetting[] = ['changing', 'clear', 'windy', 'stormy'];
+// The time of day and weather settings are the town clock's, which the lobby shares too.
+import { timeSettings, weatherSettings, type TimeSetting, type WeatherSetting } from './net/town-clock';
+export { timeSettings, weatherSettings, type TimeSetting, type WeatherSetting };
 
 export interface Settings {
   quality: QualityLevel;
@@ -41,7 +41,6 @@ export const graphics: Record<QualityLevel, Graphics> = {
 };
 
 export const qualityLevels: QualityLevel[] = ['low', 'medium', 'high'];
-export const timeSettings: TimeSetting[] = ['cycle', 'morning', 'noon', 'sunset', 'night'];
 
 export const defaultSettings: Readonly<Settings> = Object.freeze({
   quality: 'high',

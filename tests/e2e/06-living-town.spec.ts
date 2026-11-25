@@ -67,3 +67,32 @@ test('out on the open Pacific, far from every road, the town keeps up without sl
   });
   expect(near).toBeGreaterThanOrEqual(0.8 * cars);
 });
+
+test('downtown traffic keeps to one-way streets and to its lanes', async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName);
+  type Sim = { traffic: import('../../src/gameplay/traffic').Traffic };
+  let checked = 0;
+  for (let i = 0; i < 4; i++) {
+    await advanceTime(page, 5000);
+    const cars = await page.evaluate(() => {
+      const { traffic } = (window as unknown as { simulator: Sim }).simulator;
+      return traffic.cars.map((c) => {
+        const p = traffic.lanePoint(c);
+        return {
+          backward: c.edge.oneway && !c.forward,
+          offLane: !c.turning && Math.abs(c.avoid) < 0.01 ? Math.hypot(p.x - c.x, p.z - c.z) : 0,
+          lanes: c.edge.lanes[c.forward ? 0 : 1],
+          laneIndex: c.laneIndex,
+        };
+      });
+    });
+    for (const c of cars) {
+      expect(c.backward).toBe(false);
+      expect(c.offLane).toBeLessThan(0.5);
+      expect(c.laneIndex).toBeLessThan(Math.max(1, c.lanes));
+      checked++;
+    }
+  }
+  expect(checked).toBeGreaterThan(100);
+});

@@ -1,8 +1,10 @@
 // The weather: clear, breezy, windy or stormy, changing every few game hours on a seeded
 // schedule (or pinned by a setting), blending over 20 game minutes. It sets the wind that
 // raises the waves, the rain, and how hazy the sky is.
+import type { WeatherSetting } from '../net/town-clock';
+
 export type WeatherKind = 'clear' | 'breezy' | 'windy' | 'stormy';
-export type WeatherSetting = 'changing' | 'clear' | 'windy' | 'stormy';
+export type { WeatherSetting };
 
 export const weatherKinds: Record<WeatherKind, { wind: number; rain: number; haze: number }> = {
   clear: { wind: 2, rain: 0, haze: 0 },

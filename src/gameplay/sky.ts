@@ -2,7 +2,7 @@
 // lights come on, and the marine layer that rolls in over the ridge mornings and evenings.
 import { V3, clamp, degrees } from '../physics/math';
 import { hash } from '../world/trees';
-import type { TimeSetting } from '../settings';
+import { clockRules, pinnedHours, type TimeSetting } from '../net/town-clock';
 
 export type Rgb = [number, number, number];
 
@@ -122,11 +122,9 @@ export function fogDistance(fog: number, altitude: number, clear: { start: numbe
   return { start: clear.start + (20 - clear.start) * inside, end: clear.end + (250 - clear.end) * inside };
 }
 
-const pinned: Record<Exclude<TimeSetting, 'cycle'>, number> = { morning: 8, noon: 12, sunset: 18.75, night: 23 };
-
 /** Game time: 2 pm at the start, one game hour per real minute, or pinned by a setting. */
 export class GameClock {
-  private time = 14;
+  private time: number = clockRules.startHour;
   private mode: TimeSetting = 'cycle';
 
   get hour() {
@@ -137,10 +135,15 @@ export class GameClock {
   }
   set setting(value: TimeSetting) {
     this.mode = value;
-    if (value !== 'cycle') this.time = pinned[value];
+    if (value !== 'cycle') this.time = pinnedHours[value];
   }
   step(dt: number) {
-    if (this.mode === 'cycle') this.time = (this.time + dt / 60) % 24;
+    if (this.mode === 'cycle') this.time = (this.time + dt / clockRules.secondsPerHour) % 24;
+  }
+  /** Takes the hour and setting from the shared town clock. */
+  follow(hour: number, setting: TimeSetting) {
+    this.mode = setting;
+    this.time = hour;
   }
 }
 

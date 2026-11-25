@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { attachLobby } from '../../server/lobby-server';
 import { LobbyClient } from '../../src/net/client';
 import type { FootPose } from '../../src/net/presence';
+import type { LocalSky } from '../../src/net/town-clock';
 
 // A real HTTP server with the lobby attached, and real WebSocket clients (Node's own).
 let server: Server;
@@ -17,8 +18,8 @@ async function start(options: Parameters<typeof attachLobby>[1] = {}) {
   return `ws://127.0.0.1:${(server.address() as AddressInfo).port}/ws`;
 }
 
-function client(url: string, token: string, name: string) {
-  const c = new LobbyClient(url, token, () => name, { retryMs: 50 });
+function client(url: string, token: string, name: string, sky?: LocalSky) {
+  const c = new LobbyClient(url, token, () => name, { retryMs: 50, sky: sky && (() => sky) });
   clients.push(c);
   c.connect();
   return c;
@@ -72,6 +73,32 @@ describe('the lobby server', () => {
     await until(() => dad.chat.some((l) => l.text === 'welcome'));
     const sam = client(url, 'token-sam-1', 'Sam');
     await until(() => sam.chat.some((l) => l.text === 'welcome'));
+  });
+
+  it('shares one clock: on joining, when the host changes it, and in step', async () => {
+    const url = await start();
+    const dad = client(url, 'token-dad-1', 'Dad');
+    await until(() => dad.id !== null && dad.skyNow() !== null);
+    const sam = client(url, 'token-sam-1', 'Sam');
+    await until(() => sam.skyNow() !== null);
+    expect(sam.skyNow()!.time).toBe('cycle');
+    expect(Math.abs(sam.skyNow()!.hour - dad.skyNow()!.hour)).toBeLessThan(1 / 60);
+    sam.send({ t: 'sky', time: 'noon', weather: 'clear' });
+    await until(() => sam.error === 'Only the host can do that.');
+    dad.send({ t: 'sky', time: 'night', weather: 'stormy' });
+    await until(() => sam.skyNow()?.time === 'night');
+    expect(sam.skyNow()).toMatchObject({ time: 'night', weather: 'stormy', hour: 23 });
+    await until(() => sam.chat.some((l) => l.text === 'Dad set the time to night.'));
+  });
+
+  it('seeds the clock from the first player in', async () => {
+    const url = await start();
+    const dad = client(url, 'token-dad-1', 'Dad', { time: 'cycle', weather: 'changing', hour: 20.5, hours: 30 });
+    await until(() => dad.id !== null);
+    const sam = client(url, 'token-sam-1', 'Sam', { time: 'noon', weather: 'clear', hour: 12, hours: 0 });
+    await until(() => sam.skyNow() !== null && dad.skyNow() !== null && Math.abs(sam.skyNow()!.hour - 20.5) < 0.05);
+    expect(sam.skyNow()!.hours).toBeCloseTo(30, 1);
+    expect(sam.skyNow()!.time).toBe('cycle');
   });
 
   it('gives a reconnecting player the same seat, and shows them away meanwhile', async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildEdge, Kind, type Edge, type Point } from '../../src/world/map';
-import { Traffic, laneOffset, speedLimit, type RoadNetwork } from '../../src/gameplay/traffic';
+import { Traffic, edgeLimit, laneCount, laneOffset, speedLimit, type NpcCar, type RoadNetwork } from '../../src/gameplay/traffic';
+import { laneLines } from '../../src/world/lanes';
 import { airfieldCircuit, sampleLoop } from '../../src/gameplay/air-traffic';
 import { V3 } from '../../src/physics/math';
 import { specs } from '../../src/gameplay/vehicles';
@@ -67,10 +68,27 @@ describe('NPC cars', () => {
   });
 
   it('drives on the right of two-way streets and spreads over one-way lanes', () => {
-    expect(laneOffset({ oneway: false, width: 7, kind: Kind.Residential } as Edge, 0)).toBeCloseTo(1.75);
-    expect(laneOffset({ oneway: false, width: 10, kind: Kind.Primary } as Edge, 0)).toBeCloseTo(1.8);
-    const freeway = { oneway: true, width: 3 * 3.6 + 1.5, kind: Kind.Motorway } as Edge;
-    expect([0, 1, 2].map((l) => laneOffset(freeway, l))).toEqual([-3.6, 0, 3.6].map((v) => expect.closeTo(v, 5)));
+    const at = (kind: Kind, width: number, oneway = false) => buildEdge(0, 0, 1, [{ x: 0, z: 0 }, { x: 0, z: -100 }], kind, width, { oneway });
+    expect(laneOffset(at(Kind.Residential, 7), true, 0)).toBeCloseTo(1.75);
+    expect(laneOffset(at(Kind.Primary, 10), false, 0)).toBeCloseTo(1.8);
+    const freeway = at(Kind.Motorway, 3 * 3.6 + 1.5, true);
+    expect(freeway.lanes).toEqual([3, 0, 3]);
+    expect([0, 1, 2].map((l) => laneOffset(freeway, true, l))).toEqual([-3.6, 0, 3.6].map((v) => expect.closeTo(v, 5)));
+  });
+
+  it('lays out tagged lanes: two forward, one back and a center turn lane', () => {
+    const edge = buildEdge(0, 0, 1, [{ x: 0, z: 0 }, { x: 0, z: -100 }], Kind.Secondary, 14.2, { lanes: [2, 1, 4] });
+    expect(laneCount(edge, true)).toBe(2);
+    expect(laneCount(edge, false)).toBe(1);
+    expect(laneOffset(edge, true, 0)).toBeCloseTo(1.775);
+    expect(laneOffset(edge, true, 1)).toBeCloseTo(5.325);
+    expect(laneOffset(edge, false, 0)).toBeCloseTo(5.325);
+    const lines = laneLines(edge);
+    expect(lines.center.map((v) => +v.toFixed(3))).toEqual([-3.55, 0]);
+    expect(lines.dashes.map((v) => +v.toFixed(3))).toEqual([3.55]);
+    // An untagged two-way street: one center line, no lane dashes.
+    const plain = laneLines(buildEdge(0, 0, 1, [{ x: 0, z: 0 }, { x: 0, z: -100 }], Kind.Tertiary, 8));
+    expect(plain).toEqual({ center: [0], dashes: [] });
   });
 
   it('stops behind a stopped car without touching it', () => {
@@ -86,17 +104,34 @@ describe('NPC cars', () => {
     expect(back.s).toBeGreaterThan(80);
   });
 
-  it("stops for the player's parked vehicle in its lane", () => {
-    const game = testGame({}, [{ id: 'maluch', model: 'maluch', x: 1.75, z: -150, yaw: 0 }]);
-    game.resume();
-    const t = new Traffic(street(), game.world, { cars: 0, people: 0, seed: 1 });
-    game.npcs = t;
-    Object.assign(game.walker, { x: 30, z: -150 });
-    const car = t.addCar(t.network.edges[0], true, 20, 'cautious');
-    for (let s = 0; s < 30; s += dt) game.step(dt, new Set());
-    expect(car.speed).toBeLessThan(0.1);
-    expect(-car.z).toBeLessThan(150 - 4);
-    expect(-car.z).toBeGreaterThan(120);
+  it("stops behind the player's car in its lane, and goes round it only when it's empty", () => {
+    for (const inside of [false, true]) {
+      const game = testGame({}, [{ id: 'maluch', model: 'maluch', x: 1.75, z: -150, yaw: 0 }]);
+      game.resume();
+      const t = new Traffic(street(), game.world, { cars: 0, people: 0, seed: 1 });
+      game.npcs = t;
+      Object.assign(game.walker, inside ? { x: 0.4, z: -150 } : { x: 30, z: -150 });
+      if (inside) game.interact();
+      expect(game.mode === 'maluch').toBe(inside);
+      const car = t.addCar(t.network.edges[0], true, 20, 'cautious');
+      let stoppedAt = Infinity,
+        nearest = Infinity;
+      const maluch = game.entry('maluch')!.physics.body.position;
+      for (let s = 0; s < 30; s += dt) {
+        game.step(dt, new Set());
+        if (car.speed < 1 && -car.z < 150) stoppedAt = Math.min(stoppedAt, -car.z);
+        nearest = Math.min(nearest, Math.hypot(car.x - maluch.x, car.z - maluch.z));
+      }
+      // It slows almost to a stop short of it first, either way.
+      expect(stoppedAt, `inside ${inside}`).toBeLessThan(150 - 4);
+      expect(stoppedAt).toBeGreaterThan(120);
+      // An empty car it passes on the left without touching; with you in it, it waits.
+      if (inside) expect(-car.z).toBeLessThan(150 - 4);
+      else {
+        expect(-car.z).toBeGreaterThan(170);
+        expect(nearest).toBeGreaterThan(1.8);
+      }
+    }
   });
 
   it('breaks a gridlock between two NPC cars within ten seconds, whatever the cars and drivers', () => {
@@ -200,6 +235,195 @@ describe('NPC cars', () => {
     hold(game, [], 1);
     expect(t.cars.filter((c) => Math.hypot(c.x, c.z) < 900).length).toBeGreaterThanOrEqual(0.8 * t.cars.length);
     expect(t.people.filter((p) => Math.hypot(p.x, p.z) < 420).length).toBeGreaterThanOrEqual(0.8 * t.people.length);
+  });
+});
+
+/**
+ * A plus-shaped crossing at the origin. Edge 0 comes from the north, 1 from the east, 2 from
+ * the south and 3 from the west, each running from its outer end into the center.
+ */
+function plus(kind: Kind, width: number, lanes?: [number, number, number], arm = 200): RoadNetwork {
+  const nodes: Point[] = [
+    { x: 0, z: 0 },
+    { x: 0, z: -arm },
+    { x: arm, z: 0 },
+    { x: 0, z: arm },
+    { x: -arm, z: 0 },
+  ];
+  return { nodes, edges: [1, 2, 3, 4].map((n, i) => buildEdge(i, n, 0, [nodes[n], nodes[0]], kind, width, { lanes })) };
+}
+
+/** Traffic on `network` with the player well out of the way. */
+function quiet(network: RoadNetwork, seed = 3) {
+  const { game, t } = traffic(network, 0, 0, seed);
+  Object.assign(game.walker, { x: 600, z: 600 });
+  return { game, t };
+}
+
+/** Sends a car out along arm `i` of a plus crossing (away from the center). */
+const outAlong = (network: RoadNetwork, i: number) => ({ edge: network.edges[i], forward: false });
+
+describe('traffic rules', () => {
+  it('keeps to the limit posted on the road', () => {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -800 },
+    ];
+    const edge = buildEdge(0, 0, 1, nodes, Kind.Secondary, 9, { limit: 11.2 });
+    expect(edgeLimit(edge)).toBeCloseTo(11.2);
+    expect(edgeLimit(buildEdge(0, 0, 1, nodes, Kind.Secondary, 9))).toBe(speedLimit(Kind.Secondary));
+    const { game, t } = quiet({ nodes, edges: [edge] });
+    const car = t.addCar(edge, true, 20, 'reckless');
+    let fastest = 0;
+    for (let s = 0; s < 20; s += dt) {
+      game.step(dt, new Set());
+      fastest = Math.max(fastest, car.speed);
+    }
+    expect(fastest).toBeGreaterThan(10.5);
+    expect(fastest).toBeLessThanOrEqual(11.2 * 1.05);
+  });
+
+  it('moves to the left lane to turn left and the right lane to turn right, and enters the nearest lane', () => {
+    for (const [exit, before, after] of [
+      [3, 0, 0],
+      [1, 1, 1],
+    ] as const) {
+      const net = plus(Kind.Secondary, 14.2, [2, 2, 4]);
+      const { game, t } = quiet(net);
+      // Coming up from the south, in the wrong lane for the turn.
+      const car = t.addCar(net.edges[2], true, 60, 'cautious');
+      car.laneIndex = 1 - before;
+      car.lane = laneOffset(net.edges[2], true, car.laneIndex);
+      t.place(car);
+      car.next = outAlong(net, exit);
+      let lane = -1;
+      for (let s = 0; s < 40 && car.edge === net.edges[2]; s += dt) {
+        game.step(dt, new Set());
+        if (car.turning && lane < 0) lane = car.laneIndex;
+        if (car.turning && lane >= 0) expect(Math.abs(car.turn!.p0.x - laneOffset(net.edges[2], true, before))).toBeLessThan(0.2);
+      }
+      expect(lane).toBe(before);
+      expect(car.edge).toBe(net.edges[exit]);
+      expect(car.laneIndex).toBe(after);
+      expect(car.lane).toBeCloseTo(laneOffset(net.edges[exit], false, after));
+    }
+  });
+
+  it('merges only into a clear lane, and passes a stalled car', () => {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -900 },
+    ];
+    const edge = buildEdge(0, 0, 1, nodes, Kind.Secondary, 9, { oneway: true, lanes: [2, 0, 2] });
+    const { game, t } = quiet({ nodes, edges: [edge] });
+    const put = (s: number, laneIndex: number) => {
+      const c = t.addCar(edge, true, s, 'cautious');
+      c.laneIndex = laneIndex;
+      c.lane = laneOffset(edge, true, laneIndex);
+      c.speed = 0;
+      t.place(c);
+      return c;
+    };
+    const stalled = put(140, 0);
+    stalled.stunned = 1e9;
+    // Already queued behind it, with a car alongside in the other lane.
+    const car = put(128, 0);
+    const beside = put(128, 1);
+    beside.stunned = 5;
+    for (let s = 0; s < 5; s += dt) {
+      game.step(dt, new Set());
+      // The other lane isn't clear: it stays put behind the stalled car.
+      expect(car.laneIndex).toBe(0);
+      expect(Math.abs(car.lane - laneOffset(edge, true, 0))).toBeLessThan(0.05);
+    }
+    let passed = false;
+    for (let s = 0; s < 20 && !passed; s += dt) {
+      game.step(dt, new Set());
+      passed = car.s > stalled.s + 10;
+    }
+    expect(passed).toBe(true);
+    expect(car.laneIndex).toBe(1);
+  });
+
+  it('waits to turn left until an oncoming car has gone through', () => {
+    const net = plus(Kind.Residential, 7);
+    const { game, t } = quiet(net);
+    // From the south, turning left (west); the oncoming car comes from the north, going straight.
+    const left = t.addCar(net.edges[2], true, 175, 'cautious');
+    left.next = outAlong(net, 3);
+    left.speed = 4;
+    const oncoming = t.addCar(net.edges[0], true, 140, 'cautious');
+    oncoming.next = outAlong(net, 2);
+    oncoming.speed = 10;
+    let slowest = Infinity;
+    let throughFirst = false;
+    for (let s = 0; s < 25 && left.edge === net.edges[2]; s += dt) {
+      game.step(dt, new Set());
+      if (!left.turning) slowest = Math.min(slowest, left.speed);
+      else if (!throughFirst) {
+        throughFirst = oncoming.edge === net.edges[2];
+        expect(throughFirst, 'the oncoming car is through before the left turn starts').toBe(true);
+      }
+    }
+    expect(slowest).toBeLessThan(0.5);
+    expect(left.edge).toBe(net.edges[3]);
+  });
+
+  it('turns left without stopping when nothing is coming, and two left turns from opposite sides both go', () => {
+    {
+      const net = plus(Kind.Residential, 7);
+      const { game, t } = quiet(net);
+      const left = t.addCar(net.edges[2], true, 120, 'cautious');
+      left.next = outAlong(net, 3);
+      left.speed = 8;
+      let slowest = Infinity;
+      for (let s = 0; s < 20 && left.edge === net.edges[2]; s += dt) {
+        game.step(dt, new Set());
+        slowest = Math.min(slowest, left.speed);
+      }
+      expect(left.edge).toBe(net.edges[3]);
+      expect(slowest).toBeGreaterThan(3.5);
+    }
+    {
+      const net = plus(Kind.Residential, 7);
+      const { game, t } = quiet(net);
+      const a = t.addCar(net.edges[2], true, 160, 'cautious');
+      a.next = outAlong(net, 3);
+      const b = t.addCar(net.edges[0], true, 160, 'cautious');
+      b.next = outAlong(net, 1);
+      a.speed = b.speed = 6;
+      for (let s = 0; s < 15 && (a.edge === net.edges[2] || b.edge === net.edges[0]); s += dt) game.step(dt, new Set());
+      expect(a.edge).toBe(net.edges[3]);
+      expect(b.edge).toBe(net.edges[1]);
+    }
+  });
+
+  it('respawns a car at a one-way dead end instead of driving it backward', () => {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -100 },
+      { x: 0, z: -400 },
+      { x: 0, z: -700 },
+    ];
+    const edges = [
+      buildEdge(0, 0, 1, [nodes[0], nodes[1]], Kind.Residential, 7, { oneway: true }),
+      buildEdge(1, 2, 3, [nodes[2], nodes[3]], Kind.Residential, 7),
+    ];
+    const { game, t } = quiet({ nodes, edges });
+    // The only respawn spots are on the second street.
+    Object.assign(game.walker, { x: 0, z: -720 });
+    t.respawn.cars = [250, 600];
+    const car = t.addCar(edges[0], true, 60, 'cautious');
+    car.speed = 8;
+    let last = car.s;
+    for (let s = 0; s < 20 && car.edge === edges[0]; s += dt) {
+      game.step(dt, new Set());
+      if (car.edge !== edges[0]) break;
+      expect(car.forward).toBe(true);
+      expect(car.s).toBeGreaterThanOrEqual(last - 1e-9);
+      last = car.s;
+    }
+    expect(car.edge).toBe(edges[1]);
   });
 });
 

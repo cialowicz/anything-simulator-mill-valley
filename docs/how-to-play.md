@@ -57,6 +57,7 @@ Walk up to any vehicle and press **E**. There are 23 kinds to try.
 - Every vehicle has its own grip. The sports car, coupe and police cruiser can power-slide, and anything slides on dirt and grass.
 - **Drivetrains feel different.** Front-wheel-drive cars (compact, hatchback, sedan, wagon, minivan) push wide a little when you floor it in a turn. Rear-wheel-drive cars (Maluch, coupe, sports car, police cruiser) tuck their nose in a little. All-wheel drive (Audi, SUV, off-roader, pickup) stays neutral and grips far better on dirt, grass and steep hills.
 - **Reverse** tops out at about 20 mph.
+- **Traffic** keeps to its lanes, the speed limit and one-way streets, waits at lights and stop signs, and gives way at junctions. Drivers wait behind your car while you're in it, and steer round it once you've left it.
 - **Taking cars:** walk up to a slow or stopped car in traffic and press **E**. Most drivers stop when you step in front of them. Some steer around you, and a few reckless ones don't stop at all.
 - **Parked cars** on driveways and residential streets become real cars when you get close, so you can take those too.
 - **Riding together:** when you're playing with others, walk up to a car someone else is driving and press **E** to ride along. You can't steer, but you can look around, and **V** shows the view from your seat. SUVs, hatchbacks and sedans seat 5, the minivan 7, the pickup 3, the sports car 2, the Cessna 4, the A-37 2, and the C-130 12. Scooters, sport bikes and cruisers have a pillion seat. Jump out of the C-130's open ramp in flight!
@@ -235,7 +236,7 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. Open the setup page it prints on each iPad or phone once to trust it.
 
 - **Touch controls** work like Minecraft on the iPad. A stick at the bottom left moves you, dragging anywhere else looks around, and the buttons at the bottom right change with what you're doing. **☰** opens the options (map, journal, chat, sound, pause) and **⋯** the actions (view, reset, horn, siren, ramp, photo, weapons).
-- **Join game** opens the lobby for up to 12 players. Pick a name and a team, chat, and start. Everyone in the lobby sees each other in town, with name tags and dots on the map. **Enter** or **T** chats during the game, and **Go to** in the lobby takes you to a friend.
+- **Join game** opens the lobby for up to 12 players. Pick a name and a team, chat, and start. Everyone in the lobby sees each other in town, with name tags and dots on the map. **Enter** or **T** chats during the game, and **Go to** in the lobby takes you to a friend. Everyone shares one time of day and weather, and the host picks them in the settings.
 
 ## All the keys
 
