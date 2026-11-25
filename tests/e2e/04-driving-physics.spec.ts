@@ -29,3 +29,45 @@ test('the Maluch accelerates, brakes, reverses and stays upright on Miller Avenu
   });
   expect(upright).toBeGreaterThan(0.9);
 });
+
+type Sim = {
+  game: import('../../src/gameplay/simulation').Simulation;
+  world: import('../../src/world/map').MillValley;
+};
+
+test('D turns the wheel in quicker when slow than at speed, and a car holds its cornering rating', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  // On the airfield's long runway: flat, paved and open.
+  const roll = (speed: number) =>
+    page.evaluate((speed) => {
+      const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+      const [a, b] = world.airfields[0].centerline;
+      const car = game.current!.physics as import('../../src/physics/car').Car;
+      car.place(game.world, a.x + (b.x - a.x) * 0.2, a.z + (b.z - a.z) * 0.2, Math.atan2(-(b.x - a.x), -(b.z - a.z)));
+      car.body.wake();
+      car.body.velocity = car.body.forward.scale(speed);
+      car.steerInput = 0;
+    }, speed);
+  const input = () => page.evaluate(() => ((window as unknown as { simulator: Sim }).simulator.game.current!.physics as import('../../src/physics/car').Car).steerInput);
+  await roll(2);
+  await driveFor(page, ['d'], 100);
+  const slow = await input();
+  await roll(28);
+  await driveFor(page, ['w', 'd'], 100);
+  const fast = await input();
+  expect(slow).toBeGreaterThan(fast * 1.8);
+  // Held at full steering, coasting, the Maluch settles into a turn near its rating (0.7 g).
+  await roll(15);
+  await driveFor(page, ['d'], 2000);
+  const g = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const b = game.current!.physics.body;
+    return (Math.abs(b.angular.y) * b.velocity.length()) / 9.81;
+  });
+  expect(g).toBeGreaterThan(0.55);
+  expect(g).toBeLessThan(0.85);
+});

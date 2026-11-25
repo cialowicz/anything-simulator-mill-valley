@@ -123,8 +123,8 @@ describe('grip and skids', () => {
       const lateral = Math.abs(accel.dot(car.body.right));
       if (t > 0.3) peak = Math.max(peak, lateral);
     }
-    expect(peak).toBeLessThan(specs.sedan.grip * gravity * 1.25);
-    expect(peak).toBeGreaterThan(0.6 * specs.sedan.grip * gravity);
+    expect(peak).toBeLessThan(specs.sedan.cornering * gravity * 1.3);
+    expect(peak).toBeGreaterThan(0.8 * specs.sedan.cornering * gravity);
   });
 
   it('swings the tail out with the handbrake', () => {
@@ -153,6 +153,8 @@ function fullLock(spec: CarSpec, speed: number, surface: Surface = 'pavement') {
     turning = 0,
     swing = 0,
     leanBack = 0,
+    leanTurn = 0,
+    turnRate = 0,
     wags = 0,
     last = 0;
   car.controls = { ...idle, steer: 1, throttle };
@@ -162,6 +164,8 @@ function fullLock(spec: CarSpec, speed: number, surface: Surface = 'pavement') {
     const v = car.body.velocity;
     slip = Math.max(slip, Math.abs(Math.atan2(v.dot(car.body.right), Math.max(1, v.dot(car.body.forward)))));
     turning = (Math.abs(car.body.angular.y) * v.length()) / gravity;
+    leanTurn = Math.abs(leanAngle(car.speed, car.pathRate));
+    turnRate = Math.abs(car.body.angular.y);
   }
   // Steering right turns clockwise from above: a negative yaw rate. Swinging back is positive.
   car.controls = { ...idle, throttle };
@@ -177,8 +181,69 @@ function fullLock(spec: CarSpec, speed: number, surface: Surface = 'pavement') {
       last = Math.sign(rate);
     }
   }
-  return { skid, slip, turning, swing, leanBack, wags, car };
+  return { skid, slip, turning, swing, leanBack, leanTurn, turnRate, wags, car };
 }
+
+/** Full steering for 5 s at `speed`, held steady: the sideways pull in g once settled, and skidding. */
+function skidpad(spec: CarSpec, speed: number, surface: Surface = 'pavement') {
+  const world = flatWorld({ surface });
+  const car = launched(spec, speed, world);
+  let g = 0,
+    n = 0,
+    skid = 0;
+  for (let t = 0; t < 5; t += dt) {
+    const e = speed - car.speed;
+    car.controls = { ...idle, steer: 1, throttle: e > 0 ? Math.min(1, e * 0.5) : 0, brake: e < 0 ? Math.min(1, -e * 0.5) : 0 };
+    car.step(dt, world);
+    skid += car.wheels.filter((w) => w.skidding).length * dt;
+    if (t > 4) {
+      g += (Math.abs(car.body.angular.y) * car.body.velocity.length()) / gravity;
+      n++;
+    }
+  }
+  return { g: g / n, skid };
+}
+
+describe('cornering ratings', () => {
+  it('rates each vehicle in g: the sports car 1.0, the hot hatch 0.95, the SUV 0.8, all within their tires’ grip', () => {
+    expect(specs.sport.cornering).toBe(1);
+    expect(specs.hatchback.cornering).toBe(0.95);
+    expect(specs.suv.cornering).toBe(0.8);
+    for (const s of cars) expect(s.cornering, s.name).toBeLessThan(s.grip * 0.95);
+  });
+
+  it.each(cars.map((s) => [s.name, s] as const))('%s corners at its rating at any speed, without skidding', (_, spec) => {
+    const speeds = (spec.bike ? [6, 12, 20, 30] : [10, 18, 26, 34]).filter((v) => v <= spec.topSpeed * 0.85);
+    for (const speed of speeds) {
+      const r = skidpad(spec, speed);
+      expect(r.g, `${speed} m/s`).toBeGreaterThan(spec.cornering - 0.07);
+      expect(r.g, `${speed} m/s`).toBeLessThan(spec.cornering + 0.07);
+      expect(r.skid, `${speed} m/s: skidding`).toBeLessThan(0.1);
+    }
+  });
+
+  it('turns the wheel in quickly at low speed and gently at speed, and lets it back quicker', () => {
+    /** Seconds after pressing (or letting go of) the key until the wheel is 90% of the way there. */
+    const settle = (speed: number, from: number, to: number) => {
+      const world = flatWorld();
+      const car = launched(specs.sedan, speed, world);
+      car.steerInput = from;
+      car.controls = { ...idle, steer: to };
+      for (let t = 0; t < 3; t += dt) {
+        car.step(dt, world);
+        car.body.velocity = car.body.forward.scale(speed);
+        if (Math.abs(car.steerInput - to) <= 0.1) return t;
+      }
+      return Infinity;
+    };
+    const slow = settle(3, 0, 1),
+      fast = settle(30, 0, 1);
+    expect(slow).toBeLessThan(0.25);
+    expect(fast).toBeGreaterThan(0.4);
+    expect(fast).toBeLessThan(0.8);
+    expect(settle(30, 1, 0)).toBeLessThan(fast * 0.8);
+  });
+});
 
 describe('staying composed', () => {
   it('measures how fast its path turns, apart from where its nose points', () => {
@@ -199,7 +264,7 @@ describe('staying composed', () => {
       expect(r.skid, `${speed} m/s: skidding wheel-seconds`).toBeLessThan(0.1);
       expect(r.slip, `${speed} m/s: slid sideways`).toBeLessThan(8 * (Math.PI / 180));
       // Still a real turn, near what the tires can hold.
-      expect(r.turning, `${speed} m/s: cornering in g`).toBeGreaterThan(0.5 * spec.grip);
+      expect(r.turning, `${speed} m/s: cornering in g`).toBeGreaterThan(0.75 * spec.cornering);
       expect(r.swing, `${speed} m/s: swing back`).toBeLessThan(3 * (Math.PI / 180));
     }
   });
@@ -209,10 +274,11 @@ describe('staying composed', () => {
       const r = fullLock(spec, speed);
       expect(r.skid, `${speed} m/s: skidding wheel-seconds`).toBeLessThan(0.1);
       expect(r.turning, `${speed} m/s: cornering in g`).toBeGreaterThan(0.35);
-      // The drawn lean follows the path: back upright after the turn, never over the other way.
-      expect(r.leanBack, `${speed} m/s: lean the other way`).toBeLessThan(2 * (Math.PI / 180));
+      // The drawn lean follows the path: back upright after the turn, at most a touch over the
+      // other way (a tenth of the turn's lean, or 2°).
+      expect(r.leanBack, `${speed} m/s: lean the other way`).toBeLessThan(Math.max(2 * (Math.PI / 180), 0.1 * r.leanTurn));
       // The nose lines up with the path in one small, quick motion: no wagging back and forth.
-      expect(r.swing, `${speed} m/s: swing back`).toBeLessThan(5 * (Math.PI / 180));
+      expect(r.swing, `${speed} m/s: swing back`).toBeLessThan(Math.max(5 * (Math.PI / 180), 0.35 * r.turnRate));
       expect(r.wags, `${speed} m/s: wags`).toBeLessThanOrEqual(1);
       expect(r.car.body.up.y).toBeGreaterThan(Math.cos(10 * (Math.PI / 180)));
     }

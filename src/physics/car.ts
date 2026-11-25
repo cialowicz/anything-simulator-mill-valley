@@ -23,6 +23,10 @@ export class Car extends Vehicle {
   power = 1;
   /** Current front-wheel angle in radians (positive is right). */
   steerAngle = 0;
+  /** The steering keys, eased in and out: -1 (full left) to 1 (full right). */
+  steerInput = 0;
+  /** Smoothed front-tire grip for the steering (see `frontGrip`). */
+  private frontShare: number;
   flooded = false;
   private readonly drag: number;
   private readonly brakeForce: number;
@@ -35,8 +39,6 @@ export class Car extends Vehicle {
    */
   pathRate = 0;
   private lastTrack: number | null = null;
-  /** Smoothed front-tire grip for the steering limit (see `frontGrip`). */
-  private frontShare: number;
   /** Share of the front tires' grip the steering asks for (0 straight, about 1 at the limit). */
   private cornering = 0;
 
@@ -127,20 +129,42 @@ export class Car extends Vehicle {
 
   protected applyForces(dt: number, world: PhysicsWorld) {
     const { spec, controls, body } = this;
-    // Speed-sensitive steering that eases in and out. At speed, the wheels turn only as far
-    // as the tires can follow: the angle for a turn at 90% of the grip limit, and 10% more for
-    // the front tires' slip. Turning them further only slides the front tires (and swings the
-    // car back and forth as they catch), like a driver sawing at the wheel.
+    // The keys turn the wheel in over about 0.15 s when slow, easing to 0.55 s at 30 m/s, so a
+    // tap at speed is a small correction; it comes back to center in 60% of that.
     const speed = Math.abs(this.speed);
-    const holdable = Math.atan((spec.wheelbase * 0.9 * this.frontGrip(dt) * gravity) / Math.max(speed, 1) ** 2) * 1.1;
-    const target = controls.steer * Math.min(spec.steer * (1 / (1 + (speed / 22) ** 2)), holdable);
-    const straightening = Math.sign(target) !== Math.sign(this.steerAngle) || target === 0;
-    // A bike has to lean into a turn before it can take it: its bars turn in over about a
-    // third of a second to the most its tires can hold, at any speed.
-    const rate = straightening ? 4 : spec.bike ? Math.min(2.2, holdable * 3) : 2.2;
-    this.steerAngle = approach(this.steerAngle, target, rate * dt);
-    // Rolled back at once for a turn, and back on gently over about two thirds of a second after it.
-    const asking = Math.min(1, Math.abs(this.steerAngle) / Math.max(holdable, 1e-3));
+    const turnIn = 0.15 + 0.4 * clamp(speed / 30, 0, 1);
+    const back = Math.sign(controls.steer) !== Math.sign(this.steerInput) || Math.abs(controls.steer) < Math.abs(this.steerInput);
+    this.steerInput = approach(this.steerInput, controls.steer, dt / (back ? turnIn * 0.6 : turnIn));
+    let target = this.steerInput * spec.steer;
+    // Rolling forward, the front wheels turn only so far past the way the front of the car is
+    // actually going: by the tires' slip for a turn at the car's rating (or all they can give,
+    // on a slippery surface). So full steering corners at the rating at any speed, never skids
+    // the front tires, and steers into a slide by itself.
+    const assist = clamp((this.speed - 1) / 2, 0, 1);
+    let slip = 0,
+      track = 0;
+    if (assist > 0) {
+      const front = this.wheels.filter((w) => w.front);
+      const axle = front.reduce((sum, w) => sum.add(w.rest), new V3()).scale(1 / front.length);
+      const v = body.pointVelocity(body.toWorld(axle));
+      track = Math.atan2(v.dot(body.right), v.dot(body.forward));
+      const grip = this.frontGrip(dt);
+      slip = front[0].peakSlip * Math.min(0.85, spec.cornering / grip);
+      const held = clamp(target, track - slip, track + slip);
+      target = clamp(target + (held - target) * assist, -spec.steer, spec.steer);
+      // Stability control: never turning faster than the rating (or the ground, if less)
+      // allows at this speed, plus 10%. Turning faster means the rear is stepping out, so the
+      // steering backs off in step. Positive yaw turns left, where the steering is negative.
+      const rating = Math.min(spec.cornering, 0.85 * grip);
+      const most = ((rating * gravity) / Math.max(this.speed, 3)) * 1.1;
+      const yaw = body.angular.dot(body.up);
+      const over = Math.abs(yaw) - most;
+      if (over > 0) target = clamp(target + Math.sign(yaw) * ((spec.wheelbase * over) / Math.max(this.speed, 3)) * 2 * assist, -spec.steer, spec.steer);
+    }
+    this.steerAngle = approach(this.steerAngle, target, 6 * dt);
+    // How much of the front tires' grip the steering asks for (0 to 1). A motorcycle rider eases
+    // the throttle for a turn at once, and rolls it back on over about two thirds of a second.
+    const asking = assist > 0 ? Math.min(1, (Math.abs(this.steerAngle - track) / this.wheels[0].peakSlip) * assist) : 0;
     this.cornering = Math.max(asking, approach(this.cornering, asking, 1.5 * dt));
     // Ackermann steering: each front wheel points square to a line from one turning center
     // beside the rear axle, so the inside wheel turns further and neither scrubs sideways.
@@ -198,18 +222,17 @@ export class Car extends Vehicle {
   }
 
   /**
-   * The front tires' grip, as a friction coefficient for the whole car: their grip on the
-   * ground under them, scaled by how much of their resting weight they carry now (less when
-   * accelerating hard, more when braking), smoothed over about 0.2 s so bumps don't flutter it.
+   * The front tires' grip for the whole car, as a friction coefficient: on the ground under
+   * them, scaled by the share of their resting weight they carry now (less when accelerating,
+   * more when braking), smoothed over about 0.2 s so bumps don't flutter the steering.
    */
   private frontGrip(dt: number) {
     let grip = 0,
       rest = 0;
     for (const w of this.wheels)
       if (w.front) {
-        const resting = w.stiffness * w.preload;
-        rest += resting;
-        grip += w.contact ? surfaceGrip[w.surface] * this.offroad(w) * w.load : 0;
+        rest += w.stiffness * w.preload;
+        if (w.contact) grip += surfaceGrip[w.surface] * this.offroad(w) * w.load;
       }
     const now = this.spec.grip * clamp(grip / Math.max(rest, 1e-6), 0.25, 1.5);
     if (this.wheels.some((w) => w.front && w.contact)) this.frontShare += (now - this.frontShare) * (1 - Math.exp(-dt * 5));
@@ -222,6 +245,7 @@ export class Car extends Vehicle {
     this.steerAngle = 0;
     this.pathRate = 0;
     this.lastTrack = null;
+    this.steerInput = 0;
     this.frontShare = this.spec.grip;
     this.controls = { throttle: 0, brake: 0, steer: 0, handbrake: false };
   }
