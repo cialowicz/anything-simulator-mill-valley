@@ -33,6 +33,7 @@ export interface VehicleModel {
 
 export type PersonPart =
   | 'torso'
+  | 'chest'
   | 'head'
   | 'leftUpperArm'
   | 'leftForearm'
@@ -45,16 +46,19 @@ export type PersonPart =
 
 export interface PersonModel {
   /**
-   * A jointed body. Each part is modeled with its joint (hip, shoulder, elbow, knee, neck)
-   * at the origin, and limbs hang straight down so the renderer can bend them about x.
+   * A jointed body. Each part is modeled with its joint (hip, waist, shoulder, elbow, knee,
+   * neck) at the origin, and limbs hang straight down so the renderer can bend them about x.
    * `pivot` places that joint in its parent part's frame, or in the person's frame (feet at
-   * y = 0, facing -z) for parts without a parent. Legs hang from the hips, the head and
-   * arms ride on the torso, and forearms and shins hang from the elbows and knees.
+   * y = 0, facing -z) for parts without a parent. Legs hang from the hips, the chest rides
+   * on the hips (the torso part) at the waist, the head and arms ride on the chest, and
+   * forearms and shins hang from the elbows and knees.
    */
   parts: Record<PersonPart, { mesh: MeshData; pivot: Vec3; parent: PersonPart | null }>;
   height: number;
   /** Arm lengths for reaching: shoulder to elbow, and elbow to the middle of the palm. */
   arm: { upper: number; lower: number };
+  /** How far a senior stoops forward, in degrees (0 for everyone else). */
+  stoop: number;
 }
 
 export interface PersonLook {
@@ -66,11 +70,20 @@ export interface PersonLook {
   height: number;
   /** 0 = slim, 1 = broad. */
   build: number;
-  hairStyle: 'short' | 'long' | 'buzz' | 'curly' | 'ponytail' | 'mohawk' | 'bald' | 'cap';
+  hairStyle: 'short' | 'long' | 'buzz' | 'curly' | 'ponytail' | 'mohawk' | 'bald' | 'cap' | 'beanie' | 'sunhat';
   beard?: 'none' | 'stubble' | 'mustache' | 'full';
   glasses?: 'none' | 'round' | 'square' | 'sunglasses';
-  /** Cap color; a darker shirt color when unset. */
+  /** Hat color (cap, beanie or sun hat); a darker shirt color when unset. */
   cap?: number;
+  /** Top: a T-shirt (the default), long sleeves, a tank top, a hoodie, or an open jacket over the shirt. */
+  top?: 'tee' | 'long' | 'tank' | 'hoodie' | 'jacket';
+  /** The jacket's color, when wearing one. */
+  jacket?: number;
+  /** Bottoms in the pants color: pants (the default), shorts or a skirt. */
+  bottom?: 'pants' | 'shorts' | 'skirt';
+  bag?: 'none' | 'backpack';
+  /** Older: gray or white hair and a slight stoop. */
+  senior?: boolean;
   /** A uniform's extras: a police officer's gold badge and belt. */
   uniform?: 'police';
 }

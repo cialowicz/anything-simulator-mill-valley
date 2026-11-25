@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
-import type { MeshData, Vec3 } from '../../src/world/lowpoly';
+import { gradient, type MeshData, type Vec3 } from '../../src/world/lowpoly';
 import {
+  eyePupil,
+  eyeWhite,
+  seniorHair,
+  soleOf,
+  type PersonLook,
+  heroLook,
   carParts,
   monsterLook,
   slimeModel,
@@ -305,7 +311,7 @@ describe('people', () => {
     }
     expect(new Set(adults.map((l) => l.skin)).size).toBeGreaterThan(3);
     expect(new Set(adults.map((l) => l.shirt)).size).toBeGreaterThan(4);
-    expect(new Set(adults.map((l) => l.hairStyle)).size).toBe(7);
+    expect(new Set(adults.map((l) => l.hairStyle)).size).toBeGreaterThanOrEqual(8);
     expect(randomLook(seeded(3))).toEqual(randomLook(seeded(3)));
   });
 
@@ -328,7 +334,7 @@ describe('people', () => {
         expectWellFormed(part.mesh);
         triangles += part.mesh.triangleCount;
       }
-      expect(triangles).toBeLessThan(650);
+      expect(triangles).toBeLessThan(1000);
       expect(jointAt(person, 'leftUpperArm')[0]).toBeLessThan(0);
       expect(jointAt(person, 'rightUpperArm')[0]).toBeGreaterThan(0);
       expect(jointAt(person, 'leftThigh')[0]).toBeLessThan(0);
@@ -340,7 +346,7 @@ describe('people', () => {
         expect(shoulder).toBeLessThan(h * 0.88);
         expect(elbow).toBeLessThan(shoulder - h * 0.12);
         expect(elbow).toBeGreaterThan(h * 0.5);
-        expect(parts[`${side}UpperArm`].parent).toBe('torso');
+        expect(parts[`${side}UpperArm`].parent).toBe('chest');
         expect(parts[`${side}Forearm`].parent).toBe(`${side}UpperArm`);
         const hip = jointAt(person, `${side}Thigh`)[1];
         const knee = jointAt(person, `${side}Shin`)[1];
@@ -356,7 +362,11 @@ describe('people', () => {
       }
       expect(jointAt(person, 'head')[1]).toBeGreaterThan(jointAt(person, 'leftUpperArm')[1]);
       expect(parts.head.mesh.bounds().min[1]).toBeGreaterThan(-0.1);
-      expect(parts.torso.mesh.bounds().min[1]).toBeGreaterThan(-0.1);
+      // The hips' lowest point is the trousers' seat, or a skirt's hem.
+      expect(parts.torso.mesh.bounds().min[1]).toBeGreaterThan(look.bottom === 'skirt' ? -0.25 : -0.1);
+      expect(parts.chest.parent).toBe('torso');
+      expect(parts.head.parent).toBe('chest');
+      expect(parts.chest.mesh.bounds().min[1]).toBeGreaterThan(-0.1);
     }
     const look = randomLook(seeded(5));
     sameArrays(personModel(look).parts.head.mesh, personModel(look).parts.head.mesh);
@@ -563,5 +573,94 @@ describe('garage parts', () => {
     const armor = carParts(car, loadout({ armor: true })).bounds();
     expect(armor.max[0]).toBeGreaterThan(car.width / 2);
     expect(armor.min[0]).toBeLessThan(-car.width / 2);
+  });
+});
+
+describe('faces, hands, shoes and clothes', () => {
+  const look = (o: Partial<PersonLook> = {}): PersonLook => ({ ...heroLook, hairStyle: 'short', ...o });
+  const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+  /** Vertices of `mesh` painted exactly `color`, as [x, y, z]. */
+  /** Vertices of `mesh` painted `color`: on its gradient from a darker to a lighter shade. */
+  const painted = (mesh: { positions: number[]; colors: number[] }, color: number) => {
+    const g = gradient(color);
+    const lo = rgb(g.bottom),
+      hi = rgb(g.top);
+    const k = [0, 1, 2].reduce((best, c) => (Math.abs(hi[c] - lo[c]) > Math.abs(hi[best] - lo[best]) ? c : best), 0);
+    const out: number[][] = [];
+    for (let i = 0; i < mesh.colors.length / 4; i++) {
+      const v = [mesh.colors[i * 4], mesh.colors[i * 4 + 1], mesh.colors[i * 4 + 2]];
+      const span = hi[k] - lo[k];
+      const t = span === 0 ? 0 : (v[k] - lo[k]) / span;
+      if (t < -0.02 || t > 1.02) continue;
+      if ([0, 1, 2].every((c) => Math.abs(v[c] - (lo[c] + (hi[c] - lo[c]) * t)) <= 2)) out.push(mesh.positions.slice(i * 3, i * 3 + 3));
+    }
+    return out;
+  };
+  const ys = (points: number[][]) => points.map((p) => p[1]);
+
+  it('gives every face white eyes with pupils in front, and ears beside the head', () => {
+    for (const o of [{}, { height: 1.25 }, { hairStyle: 'bald' as const }, { glasses: 'round' as const }]) {
+      const m = personModel(look(o));
+      const head = m.parts.head.mesh;
+      const whites = painted(head, eyeWhite);
+      const pupils = painted(head, eyePupil);
+      expect(whites.length).toBeGreaterThan(0);
+      expect(pupils.length).toBeGreaterThan(0);
+      expect(Math.min(...pupils.map((p) => p[2]))).toBeLessThan(Math.min(...whites.map((p) => p[2])));
+      const skin = painted(head, look(o).skin);
+      const wide = Math.max(...skin.map((p) => Math.abs(p[0])));
+      expect(wide).toBeGreaterThan(Math.max(...whites.map((p) => Math.abs(p[0]))) + 0.02);
+    }
+  });
+
+  it('gives every hand a thumb ahead of the palm and every shoe a toe and a darker sole', () => {
+    const m = personModel(look());
+    const forearm = m.parts.leftForearm.mesh;
+    const lower = m.arm.lower;
+    const front = (lo: number, hi: number) => {
+      let z = Infinity;
+      for (let i = 0; i < forearm.positions.length; i += 3) if (forearm.positions[i + 1] >= lo && forearm.positions[i + 1] <= hi) z = Math.min(z, forearm.positions[i + 2]);
+      return z;
+    };
+    expect(front(-lower * 1.3, -lower * 0.8)).toBeLessThan(front(-lower * 0.6, 0.1) - 0.015);
+    const shin = m.parts.leftShin.mesh;
+    const shoe = painted(shin, heroLook.shoes);
+    const leg = painted(shin, heroLook.pants);
+    expect(Math.min(...shoe.map((p) => p[2]))).toBeLessThan(Math.min(...leg.map((p) => p[2])) - 0.05);
+    const sole = painted(shin, soleOf(heroLook.shoes));
+    expect(sole.length).toBeGreaterThan(0);
+    expect(Math.min(...ys(sole))).toBeLessThanOrEqual(Math.min(...ys(shoe)) + 1e-9);
+  });
+
+  it('shows skin where the clothes stop', () => {
+    const skinOn = (o: Partial<PersonLook>, part: 'leftUpperArm' | 'leftForearm' | 'leftThigh' | 'leftShin', below = -Infinity) => {
+      const m = personModel(look(o));
+      return painted(m.parts[part].mesh, heroLook.skin).filter((p) => p[1] > below).length > 0;
+    };
+    const hand = -personModel(look()).arm.lower * 0.75;
+    expect(skinOn({ top: 'tee' }, 'leftForearm', hand)).toBe(true);
+    expect(skinOn({ top: 'long' }, 'leftForearm', hand)).toBe(false);
+    expect(skinOn({ top: 'hoodie' }, 'leftForearm', hand)).toBe(false);
+    expect(skinOn({ top: 'tank' }, 'leftUpperArm')).toBe(true);
+    expect(skinOn({ top: 'tee' }, 'leftUpperArm')).toBe(false);
+    expect(skinOn({ bottom: 'shorts' }, 'leftShin')).toBe(true);
+    expect(skinOn({ bottom: 'pants' }, 'leftShin')).toBe(false);
+    expect(skinOn({ bottom: 'skirt' }, 'leftThigh')).toBe(true);
+    const m = personModel(look({ bag: 'backpack' }));
+    const plain = personModel(look());
+    expect(m.parts.chest.mesh.bounds().max[2]).toBeGreaterThan(plain.parts.chest.mesh.bounds().max[2] + 0.06);
+  });
+
+  it('dresses townspeople in every style, with some backpacks and a few seniors', () => {
+    const random = seeded(21);
+    const adults = Array.from({ length: 200 }, () => randomLook(random));
+    for (const top of ['tee', 'long', 'tank', 'hoodie', 'jacket']) expect(adults.some((l) => l.top === top)).toBe(true);
+    for (const bottom of ['pants', 'shorts', 'skirt']) expect(adults.some((l) => l.bottom === bottom)).toBe(true);
+    for (const hat of ['cap', 'beanie', 'sunhat']) expect(adults.some((l) => l.hairStyle === hat)).toBe(true);
+    expect(adults.filter((l) => l.bag === 'backpack').length).toBeGreaterThan(10);
+    const seniors = adults.filter((l) => l.senior);
+    expect(seniors.length).toBeGreaterThan(10);
+    expect(seniors.length).toBeLessThan(40);
+    for (const s of seniors) expect(seniorHair).toContain(s.hair);
   });
 });

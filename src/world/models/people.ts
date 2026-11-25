@@ -35,34 +35,53 @@ export const heroLook: PersonLook = {
 
 /** A police officer: a random face in a navy uniform, peaked cap and black shoes. */
 export function officerLook(random: () => number): PersonLook {
-  return { ...randomLook(random), shirt: 0x24344f, pants: 0x1a2233, shoes: 0x141516, hairStyle: 'cap', cap: 0x16213a, uniform: 'police', glasses: 'none' };
+  return { ...randomLook(random), shirt: 0x24344f, pants: 0x1a2233, shoes: 0x141516, hairStyle: 'cap', cap: 0x16213a, uniform: 'police', glasses: 'none', top: 'tee', bottom: 'pants', bag: 'none', senior: false };
 }
 
-/** Rolls a random look: varied skin, hair and outdoor clothes. Children are 1.2–1.4 m. */
+/** Rolls a random look: varied skin, hair and outdoor clothes. Children are 1.2–1.4 m; about one adult in eight is a senior. */
 export function randomLook(random: () => number, child = false): PersonLook {
   const pick = <T>(list: readonly T[]) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
-  const roll = random();
-  const pickStyle = (table: [PersonLook['hairStyle'], number][]) => {
-    let r = roll;
-    for (const [style, share] of table) if ((r -= share) < 0) return style;
+  const weighted = <T>(table: [T, number][]) => {
+    let r = random();
+    for (const [value, share] of table) if ((r -= share) < 0) return value;
     return table[table.length - 1][0];
   };
+  const senior = !child && random() < 0.12;
   const hairStyle = child
-    ? pickStyle([['short', 0.35], ['long', 0.25], ['curly', 0.15], ['ponytail', 0.15], ['cap', 0.1]])
-    : pickStyle([['short', 0.3], ['long', 0.18], ['curly', 0.1], ['buzz', 0.1], ['ponytail', 0.08], ['cap', 0.14], ['bald', 0.1]]);
+    ? weighted<PersonLook['hairStyle']>([['short', 0.32], ['long', 0.22], ['curly', 0.14], ['ponytail', 0.14], ['cap', 0.1], ['beanie', 0.08]])
+    : senior
+      ? weighted<PersonLook['hairStyle']>([['short', 0.35], ['bald', 0.2], ['buzz', 0.1], ['curly', 0.1], ['sunhat', 0.15], ['cap', 0.1]])
+      : weighted<PersonLook['hairStyle']>([['short', 0.26], ['long', 0.16], ['curly', 0.09], ['buzz', 0.09], ['ponytail', 0.07], ['cap', 0.13], ['bald', 0.08], ['beanie', 0.06], ['sunhat', 0.06]]);
   return {
     skin: pick(skins),
-    hair: child ? pick(hairs.slice(0, 6)) : pick(hairs),
+    hair: senior ? pick(seniorHair) : child ? pick(hairs.slice(0, 6)) : pick(hairs.slice(0, 6).concat(hairs[7])),
     shirt: pick(shirts),
     pants: pick(pantsColors),
     shoes: pick(shoeColors),
-    height: child ? 1.2 + random() * 0.2 : 1.55 + random() * 0.35,
+    height: child ? 1.2 + random() * 0.2 : senior ? 1.52 + random() * 0.28 : 1.55 + random() * 0.35,
     build: random(),
     hairStyle,
+    cap: pick(hatColors),
     beard: child ? 'none' : (['none', 'none', 'none', 'none', 'stubble', 'mustache', 'full'] as const)[Math.floor(random() * 7)],
-    glasses: (['none', 'none', 'none', 'none', 'none', 'round', 'square', 'sunglasses'] as const)[Math.floor(random() * 8)],
+    glasses: (['none', 'none', 'none', 'none', 'none', 'round', 'square', 'sunglasses'] as const)[Math.floor(random() * 8 * (senior ? 0.7 : 1) + (senior ? 2.4 : 0))],
+    top: weighted<NonNullable<PersonLook['top']>>(child ? [['tee', 0.45], ['hoodie', 0.25], ['long', 0.2], ['tank', 0.1]] : [['tee', 0.33], ['long', 0.2], ['hoodie', 0.14], ['jacket', 0.18], ['tank', 0.15]]),
+    jacket: pick(jackets),
+    bottom: weighted<NonNullable<PersonLook['bottom']>>(senior ? [['pants', 0.8], ['skirt', 0.12], ['shorts', 0.08]] : [['pants', 0.55], ['shorts', 0.3], ['skirt', 0.15]]),
+    bag: random() < (child ? 0.35 : 0.15) ? 'backpack' : 'none',
+    senior,
   };
 }
+
+const hatColors = [0x5d8f37, 0xb33a35, 0x2f5f9e, 0xe6b532, 0x2b2f36, 0xebe6da];
+
+/** Eye colors, shared so checks can find them. */
+export const eyeWhite = 0xf4f1ea;
+export const eyePupil = 0x241c18;
+/** Gray and white hair for seniors. */
+export const seniorHair = [0x9a9a98, 0xc9c9c6, 0xe8e6e1];
+/** A shoe's sole: a darker shade of the shoe. */
+export const soleOf = (shoes: number) => shade(shoes, -0.35);
+const jackets = [0x3e5f8a, 0x2b2b2e, 0x5b6b3a, 0xa8835a, 0x23324d, 0x9e3b32];
 
 /** Builds a person whose top of head is at `look.height`, feet at y = 0, facing -z. */
 export function personModel(look: PersonLook): PersonModel {
@@ -76,20 +95,49 @@ export function personModel(look: PersonLook): PersonModel {
   const shoulderHalf = 0.17 * s * wide * (child ? 1.12 : 1);
   const hipHalf = 0.085 * s * wide;
   const depth = 0.2 * s * (1 + look.build * 0.15);
+  const top = look.top ?? 'tee';
+  const bottom = look.bottom ?? 'pants';
+  const jacket = look.jacket ?? jackets[0];
+  // Sleeves: the jacket's color over the shirt, bare arms in a tank top.
+  const sleeve = top === 'jacket' ? jacket : look.shirt;
+  const hipW = hipHalf * 2 + 0.1 * s;
 
-  // Torso: hips in trouser color, then a shirt that widens to the shoulders.
+  // The hips: trousers (or a skirt), and the shirt's hem down to them.
   const torso = new MeshData();
   const torsoH = shoulderY - hipY;
-  torso.box(0, 0.06 * s, 0, hipHalf * 2 + 0.1 * s, 0.14 * s, depth * 0.95, look.pants);
-  torso.box(0, 0.12 * s + (torsoH - 0.12 * s - 0.04 * s) / 2, 0, hipHalf * 2 + 0.1 * s, torsoH - 0.16 * s, depth, look.shirt, [
-    (shoulderHalf * 2) / (hipHalf * 2 + 0.1 * s),
-    1.05,
-  ]);
-  torso.box(0, torsoH - 0.02 * s, 0, shoulderHalf * 2, 0.08 * s, depth * 1.05, look.shirt, [0.7, 0.8]);
-  if (look.uniform === 'police') {
-    // A gold badge on the left chest, and a black duty belt.
-    torso.box(-shoulderHalf * 0.45, torsoH * 0.72, -depth * 0.53, 0.06 * s, 0.07 * s, 0.015, 0xd9b44a);
-    torso.box(0, 0.14 * s, 0, hipHalf * 2 + 0.12 * s, 0.05 * s, depth * 1.02, 0x16181a);
+  const waist = torsoH * 0.38;
+  torso.box(0, 0.06 * s, 0, hipW, 0.14 * s, depth * 0.95, look.pants);
+  const hemTop = waist + 0.02;
+  torso.box(0, (0.12 * s + hemTop) / 2, 0, hipW * 1.02, hemTop - 0.12 * s, depth, top === 'jacket' ? jacket : look.shirt, [1.04, 1.02]);
+  if (top === 'jacket') torso.box(0, (0.12 * s + hemTop) / 2, -depth * 0.51, hipW * 0.32, hemTop - 0.12 * s, 0.012, look.shirt);
+  if (bottom === 'skirt') torso.box(0, -0.06 * s, 0, hipW * 1.18, 0.3 * s, depth * 1.15, look.pants, [0.82, 0.85]);
+  if (look.build > 0.75) torso.blob(0, waist * 0.75, -depth * 0.32, hipW * 0.42, waist * 0.45, depth * 0.35, top === 'jacket' ? look.shirt : look.shirt, 5);
+  if (look.uniform === 'police') torso.box(0, 0.14 * s, 0, hipW + 0.02 * s, 0.05 * s, depth * 1.02, 0x16181a);
+
+  // The chest, from the waist up to the shoulders.
+  const chest = new MeshData();
+  const chestH = torsoH - waist;
+  const body = top === 'jacket' ? jacket : look.shirt;
+  chest.box(0, (chestH - 0.04 * s) / 2 - 0.02, 0, hipW * 1.02, chestH - 0.04 * s + 0.04, depth, body, [(shoulderHalf * 2) / (hipW * 1.02), 1.05]);
+  if (top === 'tank') chest.box(0, chestH - 0.02 * s, 0, shoulderHalf * 1.3, 0.06 * s, depth * 1.02, look.shirt, [0.8, 0.85]);
+  else chest.box(0, chestH - 0.02 * s, 0, shoulderHalf * 2, 0.08 * s, depth * 1.05, body, [0.7, 0.8]);
+  if (top === 'jacket') {
+    // The shirt shows down the open front, with a collar either side.
+    chest.box(0, chestH * 0.48, -depth * 0.51, shoulderHalf * 0.55, chestH * 0.96, 0.014, look.shirt, [1.15, 1]);
+    for (const side of [-1, 1]) chest.box(side * shoulderHalf * 0.34, chestH * 0.86, -depth * 0.53, 0.05 * s, chestH * 0.22, 0.016, shade(jacket, -0.12));
+  }
+  if (top === 'hoodie') {
+    chest.blob(0, chestH + 0.01 * s, depth * 0.5, shoulderHalf * 0.62, 0.07 * s, depth * 0.32, shade(look.shirt, -0.06), 5);
+    chest.box(0, chestH * 0.18, -depth * 0.52, hipW * 0.62, chestH * 0.26, 0.014, shade(look.shirt, -0.1));
+    for (const side of [-1, 1]) chest.box(side * 0.025 * s, chestH * 0.72, -depth * 0.53, 0.008, chestH * 0.24, 0.008, 0xebe6da);
+  }
+  if (look.uniform === 'police') chest.box(-shoulderHalf * 0.45, chestH * 0.62, -depth * 0.53, 0.06 * s, 0.07 * s, 0.015, 0xd9b44a);
+  if ((look.bag ?? 'none') === 'backpack') {
+    const color = [0xc0392b, 0x2f5f9e, 0x5b6b3a, 0xe6b532, 0x2b2f36][Math.round(look.shirt / 997) % 5];
+    const bagD = 0.14 * s;
+    chest.box(0, chestH * 0.45, depth / 2 + bagD / 2, shoulderHalf * 1.25, chestH * 0.75, bagD, color, [0.92, 0.85]);
+    chest.box(0, chestH * 0.3, depth / 2 + bagD + 0.012, shoulderHalf * 0.8, chestH * 0.28, 0.025, shade(color, -0.15));
+    for (const side of [-1, 1]) chest.box(side * shoulderHalf * 0.55, chestH * 0.55, -depth * 0.52, 0.035 * s, chestH * 0.85, 0.012, shade(color, -0.25));
   }
 
   // Head: neck, faceted head, face details and hair; its top lands exactly on `H`.
@@ -103,10 +151,22 @@ export function personModel(look: PersonLook): PersonModel {
   const cy = neck + ry;
   head.cylinder([0, -0.03, 0], [0, neck + 0.04, 0], 0.045 * s, 0.045 * s, 6, look.skin);
   head.blob(0, cy, 0, rx, ry, rz, look.skin, 6);
-  for (const sign of [-1, 1]) head.box(sign * rx * 0.36, cy + ry * 0.1, -rz * 0.9, 0.022 * s, 0.032 * s, 0.03, 0x241c18);
+  // Ears, eyes (whites with pupils), eyebrows, nose and mouth.
+  for (const sign of [-1, 1]) {
+    head.blob(sign * rx * 0.98, cy, rz * 0.05, rx * 0.16, ry * 0.24, rz * 0.12, shade(look.skin, -0.05), 4);
+    const ex = sign * rx * 0.36,
+      ey = cy + ry * 0.1;
+    const eye = (child ? 0.06 : 0.05) * s;
+    head.box(ex, ey, -rz * 0.9, eye, eye * 0.8, 0.03, eyeWhite);
+    head.box(ex + sign * eye * 0.08, ey - eye * 0.05, -rz * 0.9 - 0.012, eye * 0.5, eye * 0.62, 0.012, eyePupil);
+    const brow = look.hairStyle === 'bald' ? shade(look.skin, -0.35) : look.hair;
+    head.box(ex, ey + eye * 0.85, -rz * 0.86, eye * 1.15, eye * 0.22, 0.03, brow);
+  }
   head.box(0, cy - ry * 0.12, -rz * 0.97, 0.03 * s, 0.04 * s, 0.03, shade(look.skin, -0.08));
+  head.box(0, cy - ry * 0.45, -rz * 0.86, 0.06 * s, 0.014 * s, 0.03, shade(look.skin, -0.3));
   const hair = look.hair;
   const style = look.hairStyle;
+  const hat = look.cap ?? shade(look.shirt, -0.25);
   if (style === 'short' || style === 'long' || style === 'ponytail' || style === 'mohawk') {
     // Hair sits up and back on the head so the face stays clear.
     head.blob(0, cy + ry * 0.28, rz * 0.2, rx * 1.1, ry * 0.72 + hairCap, rz * 0.98, hair, 6);
@@ -130,10 +190,20 @@ export function personModel(look: PersonLook): PersonModel {
     ])
       head.blob(x * rx, cy + y * ry, z * rz, rx * 0.36, ry * 0.3, rz * 0.36, shade(hair, ((x + z) * 0.1) % 0.1), 4);
   } else if (style === 'cap') {
-    const capColor = look.cap ?? shade(look.shirt, -0.25);
-    head.cylinder([0, cy + ry * 0.25, 0], [0, cy + ry + hairCap, 0], rx * 1.06, rx * 0.78, 7, capColor);
-    head.box(0, cy + ry * 0.32, -rz * 1.05, rx * 1.4, 0.025 * s, rz * 0.8, capColor);
+    head.cylinder([0, cy + ry * 0.25, 0], [0, cy + ry + hairCap, 0], rx * 1.06, rx * 0.78, 7, hat);
+    head.box(0, cy + ry * 0.32, -rz * 1.05, rx * 1.4, 0.025 * s, rz * 0.8, hat);
     head.box(0, cy - ry * 0.05, rz * 0.55, rx * 1.9, ry * 0.6, rz * 0.5, hair);
+  } else if (style === 'beanie') {
+    // A knit hat pulled down to the brows, with a folded band.
+    head.blob(0, cy + ry * 0.32, rz * 0.05, rx * 1.1, ry * 0.68 + hairCap, rz * 1.06, hat, 6);
+    head.cylinder([0, cy + ry * 0.12, 0.01], [0, cy + ry * 0.42, 0.01], rx * 1.14, rx * 1.1, 8, shade(hat, -0.1));
+    head.box(0, cy - ry * 0.15, rz * 0.6, rx * 1.7, ry * 0.5, rz * 0.4, hair);
+  } else if (style === 'sunhat') {
+    // A round crown and a wide, drooping brim.
+    head.cylinder([0, cy + ry * 0.3, 0], [0, cy + ry + hairCap, 0], rx * 1.08, rx * 0.92, 8, hat);
+    head.cylinder([0, cy + ry * 0.3, 0], [0, cy + ry * 0.36, 0], rx * 2.1, rx * 1.15, 10, shade(hat, -0.06));
+    head.cylinder([0, cy + ry * 0.32, 0], [0, cy + ry * 0.45, 0], rx * 1.1, rx * 1.09, 8, shade(hat, -0.3));
+    head.box(0, cy - ry * 0.2, rz * 0.55, rx * 1.9, ry * 0.7, rz * 0.5, hair);
   }
 
   // Facial hair, in the hair color.
@@ -158,34 +228,51 @@ export function personModel(look: PersonLook): PersonModel {
     head.box(0, ey + 0.005, ez, rx * 0.28, 0.012, 0.015, frame);
   }
 
-  // Arms: a sleeved upper arm, and a bare forearm with a chunky hand from the elbow.
+  // Arms: an upper arm (sleeved, or bare in a tank top), then a forearm (bare under a T-shirt,
+  // sleeved otherwise) ending in a mitten hand with its thumb forward.
   const armL = H * (child ? 0.37 : 0.4);
   const armR = 0.05 * s * (1 + look.build * 0.2);
   const upperArmL = armL * 0.48;
   const upperArm = new MeshData();
-  upperArm.cylinder([0, 0.045, 0], [0, -upperArmL - 0.02, 0], armR * 1.12, armR, 6, look.shirt);
+  upperArm.cylinder([0, 0.045, 0], [0, -upperArmL - 0.02, 0], armR * 1.12, armR, 6, top === 'tank' ? look.skin : sleeve);
+  if (top === 'tee') upperArm.cylinder([0, -upperArmL * 0.45, 0], [0, -upperArmL * 0.55, 0], armR * 1.16, armR * 1.12, 6, shade(look.shirt, -0.06));
   const forearm = new MeshData();
-  forearm.cylinder([0, 0.02, 0], [0, -armL * 0.4, 0], armR * 0.85, armR * 0.75, 6, look.skin);
-  forearm.box(0, -armL * 0.45, 0, armR * 1.4, armR * 2.2, armR * 1.7, look.skin);
+  const longSleeve = top === 'long' || top === 'hoodie' || top === 'jacket';
+  if (longSleeve) {
+    forearm.cylinder([0, 0.02, 0], [0, -armL * 0.34, 0], armR * 0.92, armR * 0.85, 6, sleeve);
+    forearm.cylinder([0, -armL * 0.33, 0], [0, -armL * 0.37, 0], armR * 0.9, armR * 0.9, 6, shade(sleeve, -0.1));
+    forearm.cylinder([0, -armL * 0.37, 0], [0, -armL * 0.41, 0], armR * 0.72, armR * 0.72, 6, look.skin);
+  } else forearm.cylinder([0, 0.02, 0], [0, -armL * 0.4, 0], armR * 0.85, armR * 0.75, 6, look.skin);
+  const palmY = -armL * 0.44;
+  forearm.box(0, palmY, 0, armR * 1.25, armR * 1.6, armR * 1.6, look.skin);
+  forearm.box(0, palmY - armR * 1.15, 0.002, armR * 1.15, armR * 0.9, armR * 1.45, look.skin, [1, 0.9]);
+  forearm.box(0, palmY + armR * 0.15, -armR * 1.05, armR * 0.5, armR * 0.9, armR * 0.55, shade(look.skin, -0.04));
 
-  // Legs: a trouser thigh, then a shin and a shoe whose sole sits exactly on the ground.
+  // Legs: a thigh, then a shin and a shoe whose sole sits exactly on the ground. Shorts and
+  // skirts leave the legs bare below them.
   const shoeH = 0.08 * s;
   const legW = hipHalf * 1.05 + 0.03 * s;
   const thighL = (hipY - shoeH) * 0.5;
   const shinL = hipY - thighL;
   const thigh = new MeshData();
-  thigh.box(0, (0.03 - thighL - 0.02) / 2, 0, legW, thighL + 0.05, legW * 1.05, look.pants);
+  thigh.box(0, (0.03 - thighL - 0.02) / 2, 0, legW, thighL + 0.05, legW * 1.05, bottom === 'skirt' ? look.skin : look.pants);
+  if (bottom === 'shorts') thigh.box(0, -thighL + 0.02, 0, legW * 1.06, 0.05 * s, legW * 1.1, shade(look.pants, -0.08));
   const shin = new MeshData();
-  shin.box(0, (0.02 - (shinL - shoeH)) / 2, 0, legW * 0.92, shinL - shoeH + 0.02, legW * 0.98, look.pants);
-  shin.box(0, -shinL + shoeH / 2, -0.035 * s, legW * 1.02, shoeH, legW * 1.6, look.shoes, [0.95, 0.85]);
+  shin.box(0, (0.02 - (shinL - shoeH)) / 2, 0, legW * 0.92, shinL - shoeH + 0.02, legW * 0.98, bottom === 'pants' ? look.pants : look.skin);
+  // The shoe: a darker sole, the upper, and a rounded toe cap.
+  const soleH = shoeH * 0.3;
+  shin.box(0, -shinL + soleH / 2, -0.035 * s, legW * 1.06, soleH, legW * 1.7, soleOf(look.shoes));
+  shin.box(0, -shinL + soleH + (shoeH - soleH) / 2, -0.03 * s, legW * 1.02, shoeH - soleH, legW * 1.55, look.shoes, [0.95, 0.8]);
+  shin.blob(0, -shinL + soleH + (shoeH - soleH) * 0.7, -0.035 * s - legW * 0.62, legW * 0.5, (shoeH - soleH) * 0.7, legW * 0.3, look.shoes, 5);
 
   const armX = shoulderHalf + armR * 0.9;
-  const shoulder = shoulderY - 0.05 * s - hipY;
+  const shoulder = shoulderY - 0.05 * s - hipY - waist;
   const parts: PersonModel['parts'] = {
     torso: { mesh: torso, pivot: [0, hipY, 0], parent: null },
-    head: { mesh: head, pivot: [0, shoulderY - hipY, 0], parent: 'torso' },
-    leftUpperArm: { mesh: upperArm, pivot: [-armX, shoulder, 0], parent: 'torso' },
-    rightUpperArm: { mesh: upperArm, pivot: [armX, shoulder, 0], parent: 'torso' },
+    chest: { mesh: chest, pivot: [0, waist, 0], parent: 'torso' },
+    head: { mesh: head, pivot: [0, shoulderY - hipY - waist, 0], parent: 'chest' },
+    leftUpperArm: { mesh: upperArm, pivot: [-armX, shoulder, 0], parent: 'chest' },
+    rightUpperArm: { mesh: upperArm, pivot: [armX, shoulder, 0], parent: 'chest' },
     leftForearm: { mesh: forearm, pivot: [0, -upperArmL, 0], parent: 'leftUpperArm' },
     rightForearm: { mesh: forearm, pivot: [0, -upperArmL, 0], parent: 'rightUpperArm' },
     leftThigh: { mesh: thigh, pivot: [-hipHalf - 0.005, hipY, 0], parent: null },
@@ -193,5 +280,5 @@ export function personModel(look: PersonLook): PersonModel {
     leftShin: { mesh: shin, pivot: [0, -thighL, 0], parent: 'leftThigh' },
     rightShin: { mesh: shin, pivot: [0, -thighL, 0], parent: 'rightThigh' },
   };
-  return { parts, height: H, arm: { upper: upperArmL, lower: armL * 0.45 } };
+  return { parts, height: H, arm: { upper: upperArmL, lower: armL * 0.45 }, stoop: look.senior ? 9 : 0 };
 }

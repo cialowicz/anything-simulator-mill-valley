@@ -1,6 +1,6 @@
 # Body animation
 
-**Status** — Phases 1 to 3 approved and implemented
+**Status** — Phases 1 to 4 approved and implemented
 
 People in town should move like people: hands that hold what they carry, poses that flow into each other, and a body that never quite freezes. This spec grows in phases, with a check-in after each (see the [roadmap](../ROADMAP.md)):
 
@@ -36,7 +36,7 @@ People in town should move like people: hands that hold what they carry, poses t
 ## Motion from clips (phase 2)
 
 - Walking, running, jumping, swimming and zombie shambling play recorded clips from Quaternius' [Universal Animation Library](https://opengameart.org/content/universal-animation-library) and [Universal Animation Library 2](https://opengameart.org/content/universal-animation-library-2) (Standard editions, CC0), baked onto our jointed people by `scripts/bake-clips.mjs` into `src/gameplay/clips.json`, 30 frames a second.
-- **Baking:** each source frame is read as joint positions (hips, neck, shoulders, elbows, wrists, hip joints, knees and ankles) and the head's turn. The torso runs from the middle of the hips to the neck, with the shoulders across it, measured from the source's T-pose. Each arm and leg points from joint to joint, and its elbow or knee bends in the plane of the two bones. A nearly straight limb takes its twist from the source bone, through an axis calibrated on the clips' bent frames.
+- **Baking:** each source frame is read as joint positions (waist, neck, shoulders, elbows, wrists, hip joints, knees and ankles) and the pelvis's and head's turns. The hips turn with the pelvis, and the chest runs from the waist to the neck with the shoulders across it, both measured from the source's T-pose. Each arm and leg points from joint to joint, and its elbow or knee bends in the plane of the two bones. A nearly straight limb takes its twist from the source bone, through an axis calibrated on the clips' bent frames.
 - **Moving:** pedestrians' pace plays the walk, the hero's walk (4.2 m/s) the jog, and Shift (7.5 m/s) the sprint, blending between neighbors by speed and between the walk and the idle as you start and stop. All cycles stay in step, matched where the left foot reaches forward. Each plays faster or slower with speed, between 0.6 and 1.5 times its own pace, and a shorter person steps quicker. Walking backward plays the cycle in reverse, and strafing blends in the side-step.
 - **Feet on the ground:** standing and moving, the hips sit at the height that puts the lower foot on the ground, whatever the pose and the body's proportions.
 - **Idle:** the packs' idles all stand in a fighter's staggered stance, turned 19° with one foot 20 cm ahead, which looks wrong on townsfolk waiting at a crossing. Standing keeps the relaxed idle from phase 1, and zombies sway with the zombie idle. The head still glances around and leads turns.
@@ -50,6 +50,14 @@ People in town should move like people: hands that hold what they carry, poses t
 
 - Quaternius' CC0 animal packs only come as binary FBX, with basic clips for a dog and a wolf and no deer, coyote or mountain lion, so animals move procedurally. The [animals spec](15-animals.md#models-and-motion) describes how.
 - A townsperson walking a dog holds the leash in the right hand: the arm reaches toward the dog by IK, with the elbow down, and stops swinging.
+
+## Models (phase 4)
+
+- **Hips and chest.** The torso is two parts: the hips, and a chest that turns and bends on them at the waist. Arms and head ride on the chest. Walking turns the shoulders against the hips. The clips are baked with the split: the hips follow the source's pelvis, and the chest follows the shoulders and neck. A shouldered long gun turns the chest more than the hips.
+- **Faces.** White eyes with dark pupils, eyebrows in the hair color, ears, a nose and a mouth. Children's eyes are bigger.
+- **Hands and feet.** Each hand is a mitten with its fingers together and a thumb, which points forward when the arm hangs. Shoes have a darker sole and a rounded toe cap.
+- **Clothes.** Tops: a T-shirt (bare forearms), long sleeves, a tank top (bare arms), a hoodie (long sleeves, a hood and a front pocket), or an open jacket over the shirt. Bottoms: pants, shorts (bare shins) or a skirt (bare legs). Hats: the cap, a beanie or a sun hat, in the hat color. A backpack on the back. All are in the [character creator](16-character.md).
+- **Townspeople.** Each rolls a top, bottoms, hat and sometimes a backpack. About one adult in eight is a senior, with gray or white hair, who stoops a little forward. A broad build has a belly.
 
 ## Acceptance checks
 
@@ -67,6 +75,10 @@ These checks are unit tests in `tests/unit/animation.test.ts`, except where mark
 | Walking | The head turns less than the torso through the stride, and the torso rolls. Strafing swings the legs sideways. |
 | Turning | Turning left turns the head left, and turning right turns it right. |
 | Retargeting (`tests/unit/clips.test.ts`) | Poses built on our own skeleton, read back as source points, give back the same joint rotations within 0.5°, straight limbs included. |
-| Baked clips (`tests/unit/clips.test.ts`) | Every clip is there, with 31 numbers a frame at 30 frames a second. Knees bend only backward and elbows only forward. Looping clips end where they start. The walk swings the legs in opposite phase, and the jump's loop tucks the knees. |
+| Baked clips (`tests/unit/clips.test.ts`) | Every clip is there at 30 frames a second, each frame a hip height and three angles for each joint. Knees bend only backward and elbows only forward. Looping clips end where they start. The walk swings the legs in opposite phase, and the jump's loop tucks the knees. |
 | Clip playback | At 1.3, 4.2 and 7.5 m/s a stride lasts about as long as the walk, jog and sprint clips. Standing, walking and running keep the lower sole within 1 cm of the ground. Swimming forward lies flat and rises to the surface (not when diving), and treading water stays upright. A zombie walks hunched. |
+| Hips and chest (`tests/unit/models.test.ts`, `tests/unit/animation.test.ts`) | Every person has a chest on the hips, with the arms and head on the chest. Walking turns the chest against the hips. Re-baked clips round-trip the chest's turn on the hips within 0.5°. |
+| Faces, hands and shoes (`tests/unit/models.test.ts`) | Every head has white eyes, dark pupils in front of them, and ears beside it. Every hand has a thumb ahead of the palm. Every shoe's toe reaches ahead of the shin and has a darker sole. |
+| Clothes (`tests/unit/models.test.ts`) | A T-shirt shows skin on the forearm and long sleeves don't. A tank top shows skin on the upper arm. Shorts show skin on the shin and pants don't. A skirt shows skin on the thigh. A backpack reaches behind the chest. |
+| Townspeople (`tests/unit/models.test.ts`) | Out of 200 adults, every top, bottoms and hat style appears, some have backpacks, and between 5% and 20% are seniors, all with gray or white hair. A senior stoops forward more than a younger adult standing still. |
 | In the browser (e2e, `tests/e2e/33-animation.spec.ts`) | Take out the shotgun: both of the hero's hands are on it, and its muzzle is in front of the hero and points where you aim. Fire: the muzzle flash starts at that muzzle. Walk with W: the knees swing past each other. Swim forward in the bay: the torso lies flat. |

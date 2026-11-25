@@ -81,10 +81,33 @@ describe('walk and run cycles', () => {
   it('keeps the head steadier than the torso and rolls the shoulders while walking', () => {
     const walk = cycle({ ...still, forward: 1.4 }).slice(60);
     const range = (f: (p: Pose) => number) => Math.max(...walk.map(f)) - Math.min(...walk.map(f));
-    const torsoYaw = range((p) => p.joints.torso[1]);
-    expect(torsoYaw).toBeGreaterThan(5);
-    expect(range((p) => p.joints.torso[1] + p.joints.head[1])).toBeLessThan(torsoYaw * 0.6);
-    expect(range((p) => p.joints.torso[2])).toBeGreaterThan(2);
+    const shoulders = range((p) => p.joints.torso[1] + p.joints.chest[1]);
+    expect(shoulders).toBeGreaterThan(5);
+    expect(range((p) => p.joints.torso[1] + p.joints.chest[1] + p.joints.head[1])).toBeLessThan(shoulders * 0.6);
+    expect(range((p) => p.joints.torso[2] + p.joints.chest[2])).toBeGreaterThan(2);
+  });
+
+  it('turns the shoulders against the hips while walking', () => {
+    for (const forward of [1.4, 4.2]) {
+      const walk = cycle({ ...still, forward }).slice(60);
+      const hips = walk.map((p) => p.joints.torso[1]),
+        chest = walk.map((p) => p.joints.chest[1]);
+      const mean = (v: number[]) => v.reduce((s, a) => s + a, 0) / v.length;
+      const mh = mean(hips),
+        mc = mean(chest);
+      const cov = hips.reduce((s, a, i) => s + (a - mh) * (chest[i] - mc), 0);
+      expect(cov, `${forward} m/s`).toBeLessThan(0);
+    }
+  });
+
+  it('stoops a senior forward', () => {
+    const lean = (senior: boolean) => {
+      const a = new Animator(bodyRig(personModel({ ...heroLook, senior, hair: 0xd9d9d6 })), 4);
+      let pose = a.update(dt, still);
+      for (let t = 0; t < 2; t += dt) pose = a.update(dt, still);
+      return pose.joints.torso[0] + pose.joints.chest[0];
+    };
+    expect(lean(true)).toBeLessThan(lean(false) - 4);
   });
 
   it('steps sideways when strafing', () => {
@@ -309,7 +332,7 @@ describe('holding weapons', () => {
     for (let t = 0; t < 0.45; t += dt) {
       const pose = a.update(dt, { ...still, hold: { weapon: 'bat', pitch: 0, swing: t / 0.45, recoil: 0 } });
       tips.push(on(rig, pose)(g.muzzle));
-      yaws.push(pose.joints.torso[1]);
+      yaws.push(pose.joints.torso[1] + pose.joints.chest[1]);
     }
     const at_ = (f: number) => tips[Math.floor(f * (tips.length - 1))];
     expect(at_(0.2).x).toBeGreaterThan(0.2);
@@ -352,7 +375,7 @@ describe('smooth changes', () => {
 describe('monster gaits', () => {
   it('shambles hunched like a zombie, hunches like a runner, and hangs heavy arms like a brute', () => {
     const zombie = cycle({ ...still, forward: 1, monster: 'zombie' }, 0.5).at(-1)!;
-    expect(x(zombie, 'torso')).toBeLessThan(-25);
+    expect(x(zombie, 'torso') + x(zombie, 'chest')).toBeLessThan(-25);
     const runner = cycle({ ...still, forward: 6, monster: 'runner' }, 0.5).at(-1)!;
     expect(x(runner, 'torso')).toBeLessThan(-25);
     const brute = cycle({ ...still, forward: 2, monster: 'brute' }, 0.5).at(-1)!;

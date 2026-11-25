@@ -1,10 +1,12 @@
-// Retargets humanoid animation onto the game's jointed people (see src/gameplay/ik.ts): a
-// torso pivoting at the hips, a head, and hinged arms and legs. Each frame of a source clip is
-// read as a few joint positions (hips, neck, shoulders, elbows, wrists, hips, knees, ankles)
-// plus the head's turn, then turned into our Euler angles:
+// Retargets humanoid animation onto the game's jointed people (see src/gameplay/ik.ts): hips
+// (the torso part) pivoting at the hip joints, a chest on them at the waist, a head, and
+// hinged arms and legs. Each frame of a source clip is read as a few joint positions (waist,
+// neck, shoulders, elbows, wrists, hips, knees, ankles) plus the pelvis's and head's turns,
+// then turned into our Euler angles:
 //
-// - The torso's frame runs from the middle of the hips up to the neck, with the shoulders
-//   across it, measured from the source's rest pose so a straight stance is zero.
+// - The hips turn with the source's pelvis bone. The chest's frame runs from the waist up to
+//   the neck, with the shoulders across it, relative to the hips. Both are measured from the
+//   source's rest pose so a straight stance is zero.
 // - Each limb's upper bone points from its joint to the next, and the elbow or knee is a
 //   hinge in the plane of the two bones. A nearly straight limb takes its twist from the
 //   source bone, through an axis calibrated on the clips' bent frames.
@@ -12,7 +14,7 @@
 // Frames here are "ours": +x right, +y up, +z back (the character faces -z). Vectors are
 // [x, y, z] arrays and rotations are 3x3 matrices stored as three column vectors.
 
-export const jointOrder = ['torso', 'head', 'leftUpperArm', 'leftForearm', 'rightUpperArm', 'rightForearm', 'leftThigh', 'leftShin', 'rightThigh', 'rightShin'];
+export const jointOrder = ['torso', 'chest', 'head', 'leftUpperArm', 'leftForearm', 'rightUpperArm', 'rightForearm', 'leftThigh', 'leftShin', 'rightThigh', 'rightShin'];
 
 export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -111,17 +113,22 @@ export function limb(u, f, knee, twist) {
   return { frame, bend: b, measured: w > 0.99 && measured && (!fallback || dot(measured, normalize(fallback)) >= 0) ? measured : null };
 }
 
+/** The chest's frame before calibration: shoulders across, waist up to the neck. */
+export const chestFrame = (p) => frameFrom(sub(p.shoulder.right, p.shoulder.left), sub(p.neck, p.waist));
+
 /**
- * One frame's points, in our axes (+x right, +y up, +z back): `hips` (between the hip joints),
- * `neck`, `shoulder`, `elbow`, `wrist`, `hip`, `knee`, `ankle` as { left, right }, and the
- * frames (column matrices) of the `head`, upper arms and thighs.
+ * One frame's points, in our axes (+x right, +y up, +z back): `waist`, `neck`, `shoulder`,
+ * `elbow`, `wrist`, `hip`, `knee`, `ankle` as { left, right }, and the frames (column
+ * matrices) of the `pelvis`, `head`, upper arms and thighs. `rest` holds the rest pose's
+ * pelvis, chest and head frames.
  */
 export function poseAngles(p, rest, twists) {
-  const torsoRaw = frameFrom(sub(p.shoulder.right, p.shoulder.left), sub(p.neck, p.hips));
-  const torso = multiply(torsoRaw, transpose(rest.torso));
-  const head = multiply(transpose(torso), multiply(p.head, transpose(rest.head)));
-  const local = (v) => unapply(torso, v);
-  const out = { torso: eulerOf(torso), head: eulerOf(head) };
+  const torso = multiply(p.pelvis, transpose(rest.torso));
+  const chestWorld = multiply(chestFrame(p), transpose(rest.chest));
+  const chest = multiply(transpose(torso), chestWorld);
+  const head = multiply(transpose(chestWorld), multiply(p.head, transpose(rest.head)));
+  const local = (v) => unapply(chestWorld, v);
+  const out = { torso: eulerOf(torso), chest: eulerOf(chest), head: eulerOf(head) };
   const measured = {};
   for (const side of ['left', 'right']) {
     const arm = limb(
@@ -136,7 +143,7 @@ export function poseAngles(p, rest, twists) {
     out[side + 'Thigh'] = eulerOf(leg.frame);
     out[side + 'Shin'] = [-leg.bend, 0, 0];
     // In the source bones' own frames, for calibrating twist axes.
-    if (arm.measured) measured[side + 'Arm'] = unapply(p.upperArm[side], apply(torso, arm.measured));
+    if (arm.measured) measured[side + 'Arm'] = unapply(p.upperArm[side], apply(chestWorld, arm.measured));
     if (leg.measured) measured[side + 'Leg'] = unapply(p.thigh[side], leg.measured);
   }
   return { angles: out, measured };
