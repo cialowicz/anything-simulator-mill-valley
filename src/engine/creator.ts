@@ -1,6 +1,6 @@
 // The character creator: pickers for each part of your look beside a turning view of your
 // character. Opened from the menu (everything) or at a shop (just that shop's section).
-import { beards, glassesKinds, hairStyles, palettes, randomHero, sanitizeHero, type Hero } from '../gameplay/character';
+import { bags, beards, bottoms, glassesKinds, hairStyles, palettes, randomHero, sanitizeHero, tops, type Hero } from '../gameplay/character';
 
 export type CreatorSection = 'all' | 'hair' | 'clothes';
 type Group = 'body' | 'hair' | 'clothes';
@@ -22,6 +22,16 @@ const words: Record<string, string> = {
   round: 'Round',
   square: 'Square',
   sunglasses: 'Sunglasses',
+  beanie: 'Beanie',
+  sunhat: 'Sun hat',
+  tee: 'T-shirt',
+  tank: 'Tank top',
+  hoodie: 'Hoodie',
+  jacket: 'Jacket',
+  pants: 'Pants',
+  shorts: 'Shorts',
+  skirt: 'Skirt',
+  backpack: 'Backpack',
 };
 
 interface Row {
@@ -30,6 +40,8 @@ interface Row {
   key: keyof Hero['look'];
   options?: readonly (string | number)[];
   range?: [number, number, number];
+  /** Names for this row's choices where they differ from the shared ones. */
+  names?: Record<string, string>;
 }
 
 const rows: Row[] = [
@@ -40,10 +52,14 @@ const rows: Row[] = [
   { group: 'hair', label: 'Hair color', key: 'hair', options: palettes.hair },
   { group: 'hair', label: 'Facial hair', key: 'beard', options: beards },
   { group: 'clothes', label: 'Glasses', key: 'glasses', options: glassesKinds },
+  { group: 'clothes', label: 'Top', key: 'top', options: tops, names: { long: 'Long sleeves' } },
   { group: 'clothes', label: 'Shirt', key: 'shirt', options: palettes.shirt },
+  { group: 'clothes', label: 'Jacket', key: 'jacket', options: palettes.jacket },
+  { group: 'clothes', label: 'Bottoms', key: 'bottom', options: bottoms },
   { group: 'clothes', label: 'Pants', key: 'pants', options: palettes.pants },
   { group: 'clothes', label: 'Shoes', key: 'shoes', options: palettes.shoes },
-  { group: 'clothes', label: 'Cap color', key: 'cap', options: palettes.cap },
+  { group: 'clothes', label: 'Hat color', key: 'cap', options: palettes.cap },
+  { group: 'clothes', label: 'Backpack', key: 'bag', options: bags },
 ];
 
 export class Creator {
@@ -106,7 +122,7 @@ export class Creator {
             swatch.className = 'swatch';
             swatch.style.background = hex(v);
             value.append(swatch, `${row.options!.indexOf(v) + 1} of ${row.options!.length}`);
-          } else value.textContent = words[String(v)] ?? String(v);
+          } else value.textContent = row.names?.[String(v)] ?? words[String(v)] ?? String(v);
           value.dataset.value = String(v);
         };
       }

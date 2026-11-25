@@ -14,7 +14,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { animations, readGlb } from './glb.mjs';
-import { add, dot, jointOrder, length, nearestAngles, normalize, poseAngles, scale, sub } from './retarget.mjs';
+import { add, chestFrame, dot, jointOrder, length, nearestAngles, normalize, poseAngles, scale, sub } from './retarget.mjs';
 
 const fps = 30;
 
@@ -46,8 +46,8 @@ const locomotion = ['walk', 'jog', 'sprint', 'zombieWalk'];
 
 /** Bone names in each pack's skeleton. */
 const rigs = [
-  { hips: 'DEF-hips', neck: 'DEF-neck', head: 'DEF-head', shoulder: 'DEF-upper_arm', elbow: 'DEF-forearm', wrist: 'DEF-hand', hip: 'DEF-thigh', knee: 'DEF-shin', ankle: 'DEF-foot', toe: 'DEF-toe', L: '.L', R: '.R' },
-  { hips: 'pelvis', neck: 'neck_01', head: 'Head', shoulder: 'upperarm', elbow: 'lowerarm', wrist: 'hand', hip: 'thigh', knee: 'calf', ankle: 'foot', toe: 'ball', L: '_l', R: '_r' },
+  { hips: 'DEF-hips', waist: 'DEF-spine.002', neck: 'DEF-neck', head: 'DEF-head', shoulder: 'DEF-upper_arm', elbow: 'DEF-forearm', wrist: 'DEF-hand', hip: 'DEF-thigh', knee: 'DEF-shin', ankle: 'DEF-foot', toe: 'DEF-toe', L: '.L', R: '.R' },
+  { hips: 'pelvis', waist: 'spine_02', neck: 'neck_01', head: 'Head', shoulder: 'upperarm', elbow: 'lowerarm', wrist: 'hand', hip: 'thigh', knee: 'calf', ankle: 'foot', toe: 'ball', L: '_l', R: '_r' },
 ];
 
 // ---------------------------------------------------------------------------------------
@@ -146,6 +146,7 @@ function reader(gltf, rig) {
   const sides = (base) => ({ left: id(base + rig.L), right: id(base + rig.R) });
   const bones = {
     hips: id(rig.hips),
+    waist: id(rig.waist),
     neck: id(rig.neck),
     head: id(rig.head),
     shoulder: sides(rig.shoulder),
@@ -179,6 +180,8 @@ function reader(gltf, rig) {
     const hip = pair(bones.hip);
     return {
       hips: scale(add(hip.left, hip.right), 0.5),
+      pelvis: frameOf(g, bones.hips),
+      waist: at(bones.waist),
       neck: at(bones.neck),
       head: frameOf(g, bones.head),
       shoulder: pair(bones.shoulder),
@@ -206,14 +209,7 @@ function bake(files, inspect) {
     const read = reader(gltf, rig);
     // The rest pose: the T-pose clip's first frame.
     const tpose = read.points(evaluate(gltf, anims.get('A_TPose'), 0));
-    const torsoRest = (() => {
-      const Y = normalize(sub(tpose.neck, tpose.hips));
-      const X0 = sub(tpose.shoulder.right, tpose.shoulder.left);
-      const X = normalize(sub(X0, scale(Y, dot(X0, Y))));
-      const Z = [X[1] * Y[2] - X[2] * Y[1], X[2] * Y[0] - X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]];
-      return [X, Y, Z];
-    })();
-    const rest = { torso: torsoRest, head: tpose.head, hips: tpose.hips[1], hipHeight: tpose.hips[1] - Math.min(tpose.ankle.left[1], tpose.ankle.right[1]) };
+    const rest = { torso: tpose.pelvis, chest: chestFrame(tpose), head: tpose.head, hips: tpose.hips[1], hipHeight: tpose.hips[1] - Math.min(tpose.ankle.left[1], tpose.ankle.right[1]) };
     return { gltf, anims, read, rest, file };
   });
   if (inspect)
@@ -272,7 +268,8 @@ function bake(files, inspect) {
     }
     clips[name] = clip;
     if (inspect) {
-      const range = (j, k) => {
+      const range = (name, k) => {
+        const j = jointOrder.indexOf(name);
         const v = frames.map((r) => r[1 + j * 3 + k]);
         return `${Math.min(...v).toFixed(0)}..${Math.max(...v).toFixed(0)}`;
       };
@@ -282,20 +279,22 @@ function bake(files, inspect) {
         clip.phase !== undefined ? `phase ${clip.phase}` : '',
         'bob',
         `${Math.min(...frames.map((r) => r[0])).toFixed(2)}..${Math.max(...frames.map((r) => r[0])).toFixed(2)}`,
-        '| torso x',
-        range(0, 0),
+        '| hips x',
+        range('torso', 0),
         'y',
-        range(0, 1),
+        range('torso', 1),
+        '| chest y',
+        range('chest', 1),
         '| lThigh x',
-        range(6, 0),
+        range('leftThigh', 0),
         'lShin',
-        range(7, 0),
+        range('leftShin', 0),
         '| lUArm x',
-        range(2, 0),
+        range('leftUpperArm', 0),
         'z',
-        range(2, 2),
+        range('leftUpperArm', 2),
         'lFore',
-        range(3, 0),
+        range('leftForearm', 0),
       );
     }
   }

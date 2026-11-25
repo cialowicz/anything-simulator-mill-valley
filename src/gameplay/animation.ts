@@ -195,7 +195,7 @@ function pointing(dir: V3, up = new V3(0, 1, 0)) {
   return Quat.fromBasis(x, back.cross(x), back);
 }
 
-/** The bat swing's keys in the torso's frame, from the chest: right hand, bat direction, torso yaw. */
+/** The bat swing's keys in the chest's frame, from between the shoulders: right hand, bat direction, and the turn shared by hips and chest. */
 const batKeys: { t: number; hand: [number, number, number]; dir: [number, number, number]; yaw: number }[] = [
   { t: 0, hand: [0.13, -0.1, -0.1], dir: [0.3, 0.62, 0.72], yaw: 0 },
   { t: 0.22, hand: [0.2, -0.06, 0.0], dir: [0.85, 0.35, 0.4], yaw: -35 },
@@ -204,7 +204,7 @@ const batKeys: { t: number; hand: [number, number, number]; dir: [number, number
   { t: 1, hand: [-0.15, 0, -0.12], dir: [-0.4, 0.7, 0.55], yaw: 50 },
 ];
 
-/** Elbow directions for each hold, in the torso's frame. */
+/** Elbow directions for each hold, in the chest's frame. */
 const poles: Record<'pistol' | 'long' | 'bat', { left: V3; right: V3 }> = {
   pistol: { left: new V3(-0.5, -1, 0.15), right: new V3(0.5, -1, 0.15) },
   long: { left: new V3(-0.15, -1, 0), right: new V3(1, -0.35, 0.3) },
@@ -344,6 +344,11 @@ export class Animator {
     this.cycle += dt * direction * (pace(lo) * (1 - w) + pace(hi) * w);
     this.cycle -= Math.floor(this.cycle);
     const moving = mixPose(cyclePose(lo.clip, this.cycle), cyclePose(hi.clip, this.cycle), w);
+    // The clips' pelvis hardly turns: the hips follow the forward leg a little, and the chest
+    // takes the opposite turn so the shoulders keep their swing.
+    const hipTurn = -0.15 * (moving.joints.leftThigh[0] - moving.joints.rightThigh[0]) * 0.5;
+    moving.joints.torso[1] += hipTurn;
+    moving.joints.chest[1] -= hipTurn;
     // Standing: the clips' idles share a fighter's staggered stance, so townsfolk keep the
     // relaxed procedural one (zombies sway with theirs).
     const resting = zombie ? clipPose('zombieIdle', this.time) : this.sideStep(0, { ...m, forward: 0, side: 0 });
@@ -360,20 +365,25 @@ export class Animator {
     pose.joints.head[0] += this.glance.pitch * (1 - a);
     pose.joints.head[1] += this.glance.yaw * (1 - a) + lead;
     pose.joints.torso[2] += lean;
+    // A senior stoops forward, head up.
+    const stoop = this.rig.stoop;
+    pose.joints.torso[0] -= stoop * 0.45;
+    pose.joints.chest[0] -= stoop * 0.55;
+    pose.joints.head[0] += stoop * 0.8;
     return pose;
   }
 
   /** Holds a leash in the right hand, low by the hip, reaching toward the dog as it pulls. */
   private holdLeash(pose: Pose, collar: V3) {
     const rig = this.rig;
-    const torso = jointFrames(rig.bones, pose).torso;
-    const shoulder = torso.origin.add(torso.rotation.rotate(rig.bones.rightUpperArm.pivot));
+    const chest = jointFrames(rig.bones, pose).chest;
+    const shoulder = chest.origin.add(chest.rotation.rotate(rig.bones.rightUpperArm.pivot));
     const reach = rig.upper + rig.lower;
     const rest = shoulder.add(new V3(0.04, -0.8 * reach, -0.16));
     const toward = collar.sub(rest);
     const tension = clamp((toward.length() - 1.6) / 0.9, 0, 1);
     const hand = rest.add(toward.normalize().scale(reach * (0.08 + 0.12 * tension)));
-    const s = solveArm(rig.bones.rightUpperArm.pivot, torso.rotation.unrotate(hand.sub(torso.origin)), new V3(0.3, -0.4, 1), rig.upper, rig.lower);
+    const s = solveArm(rig.bones.rightUpperArm.pivot, chest.rotation.unrotate(hand.sub(chest.origin)), new V3(0.3, -0.4, 1), rig.upper, rig.lower);
     const previous = this.last?.joints;
     pose.joints.rightUpperArm = previous ? nearestAngles(s.upperArm, previous.rightUpperArm) : s.upperArm;
     pose.joints.rightForearm = s.forearm;
@@ -431,13 +441,15 @@ export class Animator {
     j.rightUpperArm = [Math.sin(pa) * arm + (4 + breathe) * idle, 0, 5 + 2 * run - 1.5 * shift * idle];
     j.leftForearm = [12 * idle + (6 + 58 * run) * a + 10 * a * Math.max(0, -Math.sin(pa)), 0, 0];
     j.rightForearm = [12 * idle + (6 + 58 * run) * a + 10 * a * Math.max(0, Math.sin(pa)), 0, 0];
-    // The torso twists and rolls with the stride and leans into turns at speed.
+    // The hips twist with the stride and the shoulders turn back against them; both roll.
     const lean = -(2 + 11 * run) * a;
     const twist = Math.sin(p) * (5 + 5 * run) * a;
     const roll = Math.sin(p) * 3 * a + 2.5 * shift * idle;
-    j.torso = [lean + breathe * 1.2 * idle, twist - aside * 8 * a, roll];
-    // The head stays steady against the torso.
-    j.head = [-lean * 0.5, -twist * 0.75, -roll * 0.6];
+    j.torso = [lean * 0.5, twist * 0.8 - aside * 5 * a, roll * 0.4];
+    j.chest = [lean * 0.5 + breathe * 1.2 * idle, -twist * 1.4 - aside * 3 * a, roll * 0.6];
+    // The head stays steady against the shoulders.
+    const shoulders = j.torso[1] + j.chest[1];
+    j.head = [-lean * 0.5, -shoulders * 0.75, -roll * 0.6];
     return { bob: 0, joints: j };
   }
 
@@ -506,9 +518,11 @@ export class Animator {
       const f = smooth(clamp((t - k0.t) / (k1.t - k0.t), 0, 1));
       const mix = (a: number[], b: number[]) => new V3(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
       const yaw = k0.yaw + (k1.yaw - k0.yaw) * f;
-      j.torso = [j.torso[0] * 0.5 - 6, yaw + j.torso[1] * 0.3, j.torso[2] * 0.5];
-      j.head = [-j.torso[0] * 0.6, -yaw * 0.8, 0];
-      const torso = jointFrames(rig.bones, pose).torso;
+      // The hips lead the turn and the shoulders follow through.
+      j.torso = [j.torso[0] * 0.5 - 3, yaw * 0.4 + j.torso[1] * 0.3, j.torso[2] * 0.5];
+      j.chest = [j.chest[0] * 0.5 - 3, yaw * 0.6 + j.chest[1] * 0.3, j.chest[2] * 0.5];
+      j.head = [-(j.torso[0] + j.chest[0]) * 0.6, -yaw * 0.8, 0];
+      const torso = jointFrames(rig.bones, pose).chest;
       const chest = rig.bones.leftUpperArm.pivot.add(rig.bones.rightUpperArm.pivot).scale(0.5);
       const hand = torso.origin.add(torso.rotation.rotate(chest.add(mix(k0.hand, k1.hand).scale(s))));
       const rotation = torso.rotation.multiply(pointing(mix(k0.dir, k1.dir)));
@@ -518,8 +532,10 @@ export class Animator {
       // The torso leans a little with the aim, square for the pistol, left shoulder forward
       // for the long guns, and kicks back with recoil; the head looks along the aim.
       const kick = h.recoil;
-      j.torso = [j.torso[0] * 0.5 - 3 + aimDeg * 0.15 + 4 * kick, (long ? -25 : 0) + j.torso[1] * 0.3, j.torso[2] * 0.5];
-      j.head = [aimDeg * 0.7 - j.torso[0], -j.torso[1] * 0.9, long ? -8 : 0];
+      // The shoulders turn farther than the hips for a long gun, and lean more with the aim.
+      j.torso = [j.torso[0] * 0.5 - 1 + aimDeg * 0.05 + 1.5 * kick, (long ? -10 : 0) + j.torso[1] * 0.3, j.torso[2] * 0.5];
+      j.chest = [j.chest[0] * 0.5 - 2 + aimDeg * 0.1 + 2.5 * kick, (long ? -15 : 0) + j.chest[1] * 0.3, j.chest[2] * 0.5];
+      j.head = [aimDeg * 0.7 - j.torso[0] - j.chest[0], -(j.torso[1] + j.chest[1]) * 0.9, long ? -8 : 0];
       if (long) {
         // A bladed stance: the left foot leads and the feet turn a little.
         j.leftThigh[0] += 6 * settled;
@@ -529,7 +545,7 @@ export class Animator {
         j.rightShin[0] -= 8 * settled;
       }
       const frames = jointFrames(rig.bones, pose);
-      const torso = frames.torso;
+      const torso = frames.chest;
       const rotation = Quat.axisAngle(new V3(1, 0, 0), h.pitch + (long ? 0.12 : 0.15) * kick);
       if (long) {
         // The butt sits in the pocket inside the right shoulder; recoil pushes it back.
@@ -545,8 +561,8 @@ export class Animator {
       }
     }
 
-    // Reach both hands to their grips, in the torso's frame.
-    const torso = jointFrames(rig.bones, pose).torso;
+    // Reach both hands to their grips, in the chest's frame.
+    const torso = jointFrames(rig.bones, pose).chest;
     const local = (p: V3) => torso.rotation.unrotate(p.sub(torso.origin));
     const at = (g: readonly number[]) => local(place.origin.add(place.rotation.rotate(new V3(g[0], g[1], g[2]))));
     const right = at(grips.right);

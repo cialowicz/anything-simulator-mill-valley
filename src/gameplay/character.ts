@@ -2,7 +2,10 @@
 // saved in local storage.
 import { heroLook, type PersonLook } from '../world/models';
 
-export const hairStyles = ['short', 'long', 'buzz', 'curly', 'ponytail', 'mohawk', 'bald', 'cap'] as const satisfies readonly PersonLook['hairStyle'][];
+export const hairStyles = ['short', 'long', 'buzz', 'curly', 'ponytail', 'mohawk', 'bald', 'cap', 'beanie', 'sunhat'] as const satisfies readonly PersonLook['hairStyle'][];
+export const tops = ['tee', 'long', 'tank', 'hoodie', 'jacket'] as const satisfies readonly NonNullable<PersonLook['top']>[];
+export const bottoms = ['pants', 'shorts', 'skirt'] as const satisfies readonly NonNullable<PersonLook['bottom']>[];
+export const bags = ['none', 'backpack'] as const satisfies readonly NonNullable<PersonLook['bag']>[];
 export const beards = ['none', 'stubble', 'mustache', 'full'] as const;
 export const glassesKinds = ['none', 'round', 'square', 'sunglasses'] as const;
 
@@ -14,16 +17,17 @@ export const palettes = {
   pants: [0x34506e, 0x41536b, 0xb39b72, 0x5b5f45, 0x3b3b3e, 0x7a5b3e],
   shoes: [0xe8e2d6, 0x3a2a1e, 0x222326, 0x8b5a2b, 0xb8412f],
   cap: [0x5d8f37, 0xb33a35, 0x2f5f9e, 0xe6b532, 0x2b2f36, 0xebe6da],
+  jacket: [0x3e5f8a, 0x2b2b2e, 0x5b6b3a, 0xa8835a, 0x23324d, 0x9e3b32],
 };
 
 export interface Hero {
   name: string;
-  look: PersonLook & Required<Pick<PersonLook, 'beard' | 'glasses' | 'cap'>>;
+  look: PersonLook & Required<Pick<PersonLook, 'beard' | 'glasses' | 'cap' | 'top' | 'bottom' | 'bag' | 'jacket'>>;
 }
 
 export const defaultHero: Hero = Object.freeze({
   name: 'Hero',
-  look: Object.freeze({ ...heroLook, beard: 'none', glasses: 'none', cap: 0x5d8f37 }),
+  look: Object.freeze({ ...heroLook, beard: 'none', glasses: 'none', cap: 0x5d8f37, top: 'tee', bottom: 'pants', bag: 'none', jacket: 0x3e5f8a }),
 }) as Hero;
 
 const key = 'anything-simulator:hero';
@@ -67,6 +71,10 @@ export function sanitizeHero(raw: unknown): Hero {
       hairStyle: choice(l.hairStyle, hairStyles, d.hairStyle),
       beard: choice(l.beard, beards, d.beard),
       glasses: choice(l.glasses, glassesKinds, d.glasses),
+      top: choice(l.top, tops, d.top),
+      bottom: choice(l.bottom, bottoms, d.bottom),
+      bag: choice(l.bag, bags, d.bag),
+      jacket: choice(l.jacket, palettes.jacket, d.jacket),
     },
   };
 }
@@ -104,6 +112,10 @@ export function randomHero(random: () => number, name: string): Hero {
       hairStyle: pick(hairStyles),
       beard: random() < 0.7 ? 'none' : pick(beards),
       glasses: random() < 0.6 ? 'none' : pick(glassesKinds),
+      top: pick(tops),
+      bottom: pick(bottoms),
+      bag: random() < 0.7 ? 'none' : 'backpack',
+      jacket: pick(palettes.jacket),
     },
   };
 }

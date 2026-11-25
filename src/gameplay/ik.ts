@@ -11,6 +11,7 @@ import type { Pose } from './animation';
 
 export type Joint =
   | 'torso'
+  | 'chest'
   | 'head'
   | 'leftUpperArm'
   | 'leftForearm'
@@ -23,6 +24,7 @@ export type Joint =
 
 export const joints: Joint[] = [
   'torso',
+  'chest',
   'head',
   'leftUpperArm',
   'leftForearm',
@@ -60,7 +62,7 @@ export function skeleton(model: PersonModel): Skeleton {
       wide = Math.max(wide, Math.abs(p[i]));
     }
     const points =
-      j === 'torso'
+      j === 'torso' || j === 'chest'
         ? [new V3(-wide, 0, 0), new V3(wide, 0, 0), new V3(-wide, hi, 0), new V3(wide, hi, 0), new V3(0, hi / 2, 0)]
         : j === 'head'
           ? [new V3(0, hi, 0), new V3(0, hi / 2, 0)]
@@ -78,10 +80,12 @@ export interface BodyRig {
   /** Elbow to the middle of the palm. */
   lower: number;
   height: number;
+  /** A senior's forward stoop, in degrees. */
+  stoop: number;
 }
 
 export function bodyRig(model: PersonModel): BodyRig {
-  return { bones: skeleton(model), upper: model.arm.upper, lower: model.arm.lower, height: model.height };
+  return { bones: skeleton(model), upper: model.arm.upper, lower: model.arm.lower, height: model.height, stoop: model.stoop };
 }
 
 const toRadians = Math.PI / 180;

@@ -29,6 +29,8 @@ function sourceFrame(pose: Pose) {
   const pair = <T,>(l: T, r: T) => ({ left: l, right: r });
   return {
     hips: arr(f.leftThigh.origin.add(f.rightThigh.origin).scale(0.5)),
+    pelvis: columns(f.torso.rotation),
+    waist: arr(f.chest.origin),
     neck: arr(f.head.origin),
     head: columns(f.head.rotation),
     shoulder: pair(arr(f.leftUpperArm.origin), arr(f.rightUpperArm.origin)),
@@ -56,6 +58,7 @@ describe('retargeting', () => {
   const randomPose = (straight: boolean): Pose => {
     const j = {} as Record<Joint, Angles>;
     j.torso = [random() * 30, random() * 30, random() * 15];
+    j.chest = [random() * 25, random() * 35, random() * 15];
     j.head = [random() * 30, random() * 40, random() * 15];
     for (const side of ['left', 'right'] as const) {
       j[`${side}UpperArm`] = [random() * 80, random() * 40, random() * 60];
@@ -70,7 +73,7 @@ describe('retargeting', () => {
     for (const straight of [false, true])
       for (let i = 0; i < 40; i++) {
         const pose = randomPose(straight);
-        const { angles } = poseAngles(sourceFrame(pose), { torso: identity, head: identity }, twists);
+        const { angles } = poseAngles(sourceFrame(pose), { torso: identity, chest: identity, head: identity }, twists);
         for (const j of joints) expect(sameRotation(angles[j], pose.joints[j])).toBeLessThan(0.009);
       }
   });
@@ -87,7 +90,7 @@ describe('baked clips', () => {
       expect(c, name).toBeDefined();
       expect(c.frames.length).toBeGreaterThanOrEqual(Math.round(c.duration * 30));
       for (const f of c.frames) {
-        expect(f.length).toBe(31);
+        expect(f.length).toBe(1 + joints.length * 3);
         for (const k of [joints.indexOf('leftShin'), joints.indexOf('rightShin')]) expect(f[1 + k * 3]).toBeLessThanOrEqual(0.05);
         for (const k of [joints.indexOf('leftForearm'), joints.indexOf('rightForearm')]) expect(f[1 + k * 3]).toBeGreaterThanOrEqual(-0.05);
       }
@@ -171,6 +174,6 @@ describe('playing clips', () => {
   });
 
   it('walks a zombie hunched over', () => {
-    for (const pose of run({ ...still, forward: 1, monster: 'zombie' }, 2).slice(30)) expect(pose.joints.torso[0]).toBeLessThan(-25);
+    for (const pose of run({ ...still, forward: 1, monster: 'zombie' }, 2).slice(30)) expect(pose.joints.torso[0] + pose.joints.chest[0]).toBeLessThan(-25);
   });
 });

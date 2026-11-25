@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beards, defaultHero, glassesKinds, hairStyles, loadHero, palettes, randomHero, saveHero, type Hero } from '../../src/gameplay/character';
+import { bags, beards, bottoms, defaultHero, glassesKinds, hairStyles, loadHero, palettes, randomHero, saveHero, tops, type Hero } from '../../src/gameplay/character';
 import { personModel } from '../../src/world/models';
 import { testGame } from './helpers';
 
@@ -39,9 +39,22 @@ describe('saving your character', () => {
     expect(hero.look.hairStyle).toBe(defaultHero.look.hairStyle);
     expect(hero.look.beard).toBe('full');
     expect(hero.look.skin).toBe(defaultHero.look.skin);
-    const changed: Hero = { name: 'Max', look: { ...hero.look, glasses: 'sunglasses', shirt: palettes.shirt[3] } };
+    const changed: Hero = { name: 'Max', look: { ...hero.look, glasses: 'sunglasses', shirt: palettes.shirt[3], top: 'hoodie', bottom: 'shorts', bag: 'backpack', jacket: palettes.jacket[2] } };
     saveHero(store, changed);
     expect(loadHero(store)).toEqual(changed);
+  });
+
+  it('dresses an older save in a T-shirt and pants, and falls back from unknown clothes', () => {
+    const { top, bottom, bag, jacket, ...old } = defaultHero.look;
+    void [top, bottom, bag, jacket];
+    const store = memory({ 'anything-simulator:hero': JSON.stringify({ name: 'Old', look: old }) });
+    const hero = loadHero(store);
+    expect(hero.look.top).toBe('tee');
+    expect(hero.look.bottom).toBe('pants');
+    expect(hero.look.bag).toBe('none');
+    expect(palettes.jacket).toContain(hero.look.jacket);
+    const odd = memory({ 'anything-simulator:hero': JSON.stringify({ name: 'Odd', look: { ...old, top: 'cape', bottom: 'kilt', bag: 'suitcase', jacket: 7 } }) });
+    expect(loadHero(odd).look).toEqual(defaultHero.look);
   });
 
   it('rolls random looks from the menus', () => {
@@ -52,6 +65,9 @@ describe('saving your character', () => {
       expect(h.name).toBe('Max');
       expect(hairStyles).toContain(h.look.hairStyle);
       expect(palettes.shirt).toContain(h.look.shirt);
+      expect(tops).toContain(h.look.top);
+      expect(bottoms).toContain(h.look.bottom);
+      expect(bags).toContain(h.look.bag);
     }
   });
 });
@@ -72,7 +88,7 @@ describe('every look builds', () => {
             const look = { ...defaultHero.look, hairStyle, beard, glasses, height, build };
             const m = personModel(look);
             const head = m.parts.head;
-            const top = m.parts.torso.pivot[1] + head.pivot[1] + highest(head.mesh.positions);
+            const top = m.parts.torso.pivot[1] + m.parts.chest.pivot[1] + head.pivot[1] + highest(head.mesh.positions);
             expect(top).toBeGreaterThan(height - 0.08);
             expect(top).toBeLessThan(height + 0.08);
             const shin = m.parts.leftShin;
@@ -80,6 +96,30 @@ describe('every look builds', () => {
             expect(sole).toBeCloseTo(0, 3);
             expect(personModel(look).parts.head.mesh.positions).toEqual(head.mesh.positions);
           }
+  });
+
+  it('builds every top, bottoms and backpack, standing on its soles', () => {
+    for (const top of tops)
+      for (const bottom of bottoms)
+        for (const bag of bags)
+          for (const [height, build] of [
+            [1.3, 0],
+            [1.95, 1],
+          ]) {
+            const look = { ...defaultHero.look, top, bottom, bag, height, build };
+            const m = personModel(look);
+            const shin = m.parts.leftShin;
+            expect(m.parts.leftThigh.pivot[1] + shin.pivot[1] + lowest(shin.mesh.positions)).toBeCloseTo(0, 3);
+            expect(personModel(look).parts.chest.mesh.positions).toEqual(m.parts.chest.mesh.positions);
+          }
+  });
+
+  it('changes the chest and arms for each top, the hips and legs for bottoms, and the chest for a backpack', () => {
+    const parts = (o: object) => personModel({ ...defaultHero.look, ...o }).parts;
+    const key = (o: object, names: string[]) => JSON.stringify(names.map((n) => parts(o)[n as 'chest'].mesh.positions.length + ':' + parts(o)[n as 'chest'].mesh.colors.join()));
+    expect(new Set(tops.map((top) => key({ top }, ['chest', 'leftUpperArm', 'leftForearm']))).size).toBe(tops.length);
+    expect(new Set(bottoms.map((bottom) => key({ bottom }, ['torso', 'leftThigh', 'leftShin']))).size).toBe(bottoms.length);
+    expect(key({ bag: 'backpack' }, ['chest'])).not.toBe(key({ bag: 'none' }, ['chest']));
   });
 
   it('changes the head for each hair style, beard and pair of glasses', () => {

@@ -19,9 +19,17 @@ test('make a character in the creator, keep it after a reload, and get a haircut
   await page.getByLabel('Name', { exact: true }).fill('Max');
   await page.getByRole('button', { name: 'Next hair style' }).click();
   await page.getByRole('button', { name: 'Next shirt' }).click();
+  // Long sleeves, then a hoodie, with shorts and a backpack.
+  await page.getByRole('button', { name: 'Next top' }).click();
+  await expect(page.locator('#creator')).toContainText('Long sleeves');
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Next top' }).click();
+  await expect(page.locator('#creator')).toContainText('Hoodie');
+  await page.getByRole('button', { name: 'Next bottoms' }).click();
+  await page.getByRole('button', { name: 'Next backpack' }).click();
   const made = await hero(page);
   expect(made.name).toBe('Max');
   expect(made.look.hairStyle).not.toBe('cap');
+  expect(made.look).toMatchObject({ top: 'hoodie', bottom: 'shorts', bag: 'backpack' });
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.locator('#creator')).toBeHidden();
   await expect(page.locator('#menu')).toBeVisible();
