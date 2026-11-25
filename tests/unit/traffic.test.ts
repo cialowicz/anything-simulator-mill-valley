@@ -160,6 +160,42 @@ describe('NPC cars', () => {
     const near = t.cars.filter((c) => Math.hypot(c.x - 1400, c.z - 1400) < 900);
     expect(near.length).toBeGreaterThanOrEqual(0.8 * t.cars.length);
   });
+
+  it('looks for respawn spots once per step when no road is in range, as over open water', () => {
+    const network = grid(30, 120);
+    // Count every read of an edge's points: scanning the network for a respawn spot reads them all.
+    let reads = 0;
+    for (const e of network.edges) {
+      const points = e.points;
+      Object.defineProperty(e, 'points', {
+        get: () => {
+          reads++;
+          return points;
+        },
+      });
+    }
+    const { game, t } = traffic(network, 70, 80);
+    t.spawnAll(game.active, 0, 800);
+    hold(game, [], 0.2);
+    const steps = 30;
+    const readsPerStep = () => {
+      reads = 0;
+      for (let i = 0; i < steps; i++) game.step(dt, new Set());
+      return reads / steps;
+    };
+    // In town, the cars' driving and people's walking read their own edges.
+    const inTown = readsPerStep();
+    // Far out to sea: every car and person falls behind, and no road is within reach.
+    Object.assign(game.walker, { x: 8000, z: 8000 });
+    // On top of that, at most one scan for cars and one for people each step (a scan reads
+    // each edge's points twice), not one for every car and person.
+    expect(readsPerStep() - inTown).toBeLessThan(5 * network.edges.length);
+    // Back in town, everyone comes back around the player.
+    Object.assign(game.walker, { x: 0, z: 0 });
+    hold(game, [], 1);
+    expect(t.cars.filter((c) => Math.hypot(c.x, c.z) < 900).length).toBeGreaterThanOrEqual(0.8 * t.cars.length);
+    expect(t.people.filter((p) => Math.hypot(p.x, p.z) < 420).length).toBeGreaterThanOrEqual(0.8 * t.people.length);
+  });
 });
 
 describe('driver temperaments', () => {

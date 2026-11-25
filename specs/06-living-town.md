@@ -13,7 +13,7 @@ Mill Valley is busy. Cars drive the real streets and stop for each other and for
 - **Following and yielding.** Each car looks ahead along its heading for other NPC cars, the player's vehicle, and people in the road. It keeps a gap of at least 6 m plus 1.2 s of travel. It stops for anything within its stopping distance. A car that has waited more than 6 s behind another stopped NPC eases through to break any gridlock. It never eases through the player.
 - **Being hit.** NPC cars are solid to the player's vehicle. A car the player hits stops for 3 s. An NPC car moving faster than 3 m/s that hits you on foot knocks you into a tumble.
 - **Temperaments and carjacking.** Drivers are cautious, bold, or reckless around you, and you can take any slow car. See [spec 08](08-player-and-carjacking.md).
-- **Population.** About 70 cars keep circulating within 800 m of the player. Cars that fall more than 900 m behind respawn on a random road 250 to 800 m away, out of sight in the haze. This keeps the town busy wherever you go.
+- **Population.** About 70 cars keep circulating within 800 m of the player. Cars that fall more than 900 m behind respawn on a random road 250 to 800 m away, out of sight in the haze. This keeps the town busy wherever you go. Away from every road, as when flying out over the ocean, there's nowhere to respawn. Cars and people then wait where they are, and the game looks for a spot at most once per step for cars and once for people, so the search never slows the frame.
 
 About one NPC vehicle in ten is a motorcycle, and one pedestrian in eight rides a bicycle (see [bikes](17-bikes.md)). NPC traffic never uses the airfield's runway, taxiways or access road, and some pedestrians walk dogs (see [animals](15-animals.md)). Drivers also stop for [traffic lights and stop signs](11-traffic-control.md) and honk when you're in their way (see [sound](10-sound.md)).
 
@@ -44,4 +44,6 @@ These checks are unit tests in `tests/unit/traffic.test.ts`, except where marked
 | Pedestrians dodge | A pedestrian in the path of a vehicle at 10 m/s steps aside before the vehicle arrives. |
 | Pattern flight | The airfield circuit is continuous and closed. It touches the runway centerline on final and climbs back to 300 m. |
 | Population follows the player (unit) | After the player moves 2 km, at least 80% of NPC cars are within 900 m of the player. |
+| No roads in range (unit) | With the player 8 km from a 30 × 30 grid, each step scans the road network at most twice more than the same step in town (once for cars, once for people), not once per NPC. Back in town, 80% of cars and people return around the player within 1 s. |
+| Open water (e2e) | Swimming 8 km out on the Pacific on the real map, a simulation step averages under 8 ms (it took over 30 ms when every NPC scanned the network), and back downtown 80% of the cars return within 1 s. |
 | In the browser (e2e) | Within 5 s of play starting downtown, at least one NPC car and one pedestrian are within 150 m of the player. |

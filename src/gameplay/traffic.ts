@@ -263,13 +263,17 @@ export class Traffic implements Npcs {
     }
   }
 
-  private pick(edges: Edge[], center: Point, min: number, max: number, cars: boolean) {
-    // Only consider edges that reach into the ring around the center.
-    const candidates = edges.filter((e) => {
+  /** The edges that reach into the ring around a point. */
+  private ring(edges: Edge[], center: Point, min: number, max: number) {
+    return edges.filter((e) => {
       const mid = e.points[e.points.length >> 1];
       const d = Math.hypot(mid.x - center.x, mid.z - center.z);
       return d > min - e.length && d < max + e.length;
     });
+  }
+
+  /** A spot in the ring, on one of `candidates` (the ring's edges, if already known). */
+  private pick(edges: Edge[], center: Point, min: number, max: number, cars: boolean, candidates = this.ring(edges, center, min, max)) {
     for (let tries = 0; tries < 40 && candidates.length; tries++) {
       const edge = candidates[Math.floor(this.rand() * candidates.length)];
       const forward = edge.oneway && cars ? true : this.rand() < 0.5;
@@ -699,10 +703,24 @@ export class Traffic implements Npcs {
   step(dt: number, sim: Simulation) {
     this.time += dt;
     const player = sim.active;
-    // Respawn anything that fell too far behind.
+    // Respawn anything that fell too far behind. The ring of roads around the player is found
+    // once per step and shared; once a search comes up empty (out over the water, say), the
+    // rest wait for the next step rather than each scanning the whole network again.
+    const respawner = (edges: Edge[], [min, max]: [number, number], cars: boolean) => {
+      let candidates: Edge[] | undefined;
+      let stuck = false;
+      return () => {
+        if (stuck) return null;
+        const spot = this.pick(edges, player, min, max, cars, (candidates ??= this.ring(edges, player, min, max)));
+        stuck = !spot;
+        return spot;
+      };
+    };
+    const carSpot = respawner(this.carEdges, this.respawn.cars, true);
+    const personSpot = respawner(this.walkEdges, this.respawn.people, false);
     for (const car of this.cars)
       if (Math.hypot(car.x - player.x, car.z - player.z) > this.despawn.cars) {
-        const spot = this.pick(this.carEdges, player, ...this.respawn.cars, true);
+        const spot = carSpot();
         if (spot) this.reset(car, spot.edge, spot.forward, spot.s);
       }
     // Drivers whose cars were taken add to the crowd; let the extras go once out of range.
@@ -710,7 +728,7 @@ export class Traffic implements Npcs {
       if (Math.hypot(this.people[i].x - player.x, this.people[i].z - player.z) > this.despawn.people) this.people.splice(i, 1);
     for (const p of this.people)
       if (Math.hypot(p.x - player.x, p.z - player.z) > this.despawn.people) {
-        const spot = this.pick(this.walkEdges, player, ...this.respawn.people, false);
+        const spot = personSpot();
         if (spot) {
           Object.assign(p, { edge: spot.edge, forward: spot.forward, s: spot.s, push: { x: 0, z: 0 }, hop: 0, lift: 0 });
           p.baseSide = p.side = this.sidewalk(spot.edge);
@@ -719,7 +737,7 @@ export class Traffic implements Npcs {
       }
     // Replace cars the player has taken, one per step.
     if (this.cars.length < this.options.cars) {
-      const spot = this.pick(this.carEdges, player, ...this.respawn.cars, true);
+      const spot = carSpot();
       if (spot) this.addCar(spot.edge, spot.forward, spot.s);
     }
     // Things NPC cars stop for (or swerve around): the player's vehicles, the walker and people.
