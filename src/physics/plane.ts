@@ -174,10 +174,10 @@ export class Plane extends Vehicle {
     const rates = body.orientation.unrotate(body.angular);
     const desired = new V3(
       controls.pitch * 0.75 - (this.stalled ? (alpha - this.stallAngle) * 5 + 0.3 : 0),
-      // The autopilot's gentle yaw (up to 0.4) turns at 0.35 rad/s per unit; full rudder
-      // reaches 0.6 rad/s and eases the weathervane, so the nose really swings.
-      -(controls.yaw * 0.35 + Math.sign(controls.yaw) * Math.max(0, Math.abs(controls.yaw) - 0.4) * 0.42) -
-        beta * 2.5 * (1 - Math.min(1, Math.max(0, Math.abs(controls.yaw) - 0.4) / 0.6) * 0.7),
+      // The autopilot's gentle yaw (up to 0.4) turns at 0.35 rad/s per unit; full rudder asks for
+      // 0.7 rad/s. The weathervane always pushes back, so a held rudder settles into a steady
+      // skid of about 16°, as on a real airplane, rather than swinging the nose ever further.
+      -(controls.yaw * 0.35 + Math.sign(controls.yaw) * Math.max(0, Math.abs(controls.yaw) - 0.4) * 0.58) - beta * 2.5,
       -controls.roll * this.rollRate * (this.stalled ? 0.4 : 1),
     );
     const gain = 3 * authority;
@@ -268,9 +268,17 @@ export function mouseAim(plane: Plane, aim: V3) {
   if (plane.onGround) {
     return { pitch, roll: clamp(b.right.y * 3, -1, 1), yaw: clamp(sideways * 2, -1, 1) * 0.4, steer: clamp(sideways * 2.5, -1, 1) };
   }
+  // Whether to bank at all is judged by how far the aim is from where the airplane is going
+  // (its flight path), not from where its nose points: a skid on its own, with the aim on the
+  // path, keeps the wings level instead of rolling toward the aim beside the nose. Which way
+  // and how hard to roll stays in the airplane's own frame, so the roll eases off by itself as
+  // the bank brings the aim overhead.
+  let offPath = off;
+  const speed = b.velocity.length();
+  if (speed > 5) offPath = Math.acos(clamp(aim.normalize().dot(b.velocity.scale(1 / speed)), -1, 1));
   const aggressive = clamp(local.x * 5, -1, 1);
   const level = clamp(b.right.y * 3, -1, 1);
-  const t = clamp(off / (12 * degrees), 0, 1);
+  const t = clamp(offPath / (12 * degrees), 0, 1);
   return {
     pitch,
     roll: level + (aggressive - level) * t,

@@ -205,7 +205,7 @@ describe('the rudder', () => {
   }
   const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-  it('yaws the nose with A and D in the air, and the aim turns with it', () => {
+  it('yaws the nose with A and D in the air, the aim following the flight path, and settles calmly on release', () => {
     for (const [key, sign] of [
       ['KeyD', -1],
       ['KeyA', 1],
@@ -221,12 +221,80 @@ describe('the rudder', () => {
       // Positive yaw is to the left.
       expect(swung * sign).toBeGreaterThan(20 * rad);
       expect(bank).toBeLessThan(30 * rad);
-      // The aim circle came along, so the autopilot doesn't pull the nose back.
-      expect(Math.abs(turn(plane.body.yaw, game.aimYaw))).toBeLessThan(10 * rad);
-      const held = plane.body.yaw;
+      // A steady skid, as with a real rudder: the nose at most about 20° off the flight path…
+      const v = plane.body.velocity;
+      const track = Math.atan2(-v.x, -v.z);
+      expect(Math.abs(turn(track, plane.body.yaw))).toBeLessThan(20 * rad);
+      // …and the aim circle shows where the airplane is actually going.
+      expect(Math.abs(turn(track, game.aimYaw))).toBeLessThan(3 * rad);
+      // Let go: no rolling over, no rocking back and forth. The wings stay within 12° of
+      // level, the bank changes sign at most once, and the nose settles onto the new heading.
+      let most = 0,
+        flips = 0,
+        last = 0;
+      for (let t = 0; t < 8; t += 1 / 60) {
+        hold(game, [], 1 / 60);
+        const b = Math.asin(plane.body.right.y);
+        most = Math.max(most, Math.abs(b));
+        if (Math.abs(b) > 2 * rad) {
+          if (last && Math.sign(b) !== last) flips++;
+          last = Math.sign(b);
+        }
+      }
+      expect(most).toBeLessThan(12 * rad);
+      expect(flips).toBeLessThanOrEqual(1);
+      const settled = plane.body.yaw;
       hold(game, [], 2);
-      expect(Math.abs(turn(held, plane.body.yaw))).toBeLessThan(8 * rad);
+      expect(Math.abs(turn(settled, plane.body.yaw))).toBeLessThan(3 * rad);
     }
+  });
+
+  it('follows a mouse aim well to the side in a steady banked turn, without rolling past it', () => {
+    for (const side of [1, -1]) {
+      const { game, plane } = airborne();
+      const start = plane.body.yaw;
+      // Aim 60° to one side and a little down, and leave it there.
+      game.aimYaw = start + side * 60 * rad;
+      game.aimPitch = -6 * rad;
+      let bank = 0;
+      for (let t = 0; t < 8; t += 1 / 60) {
+        hold(game, [], 1 / 60);
+        bank = Math.max(bank, Math.abs(Math.asin(plane.body.right.y)));
+        if (Math.abs(turn(plane.body.yaw, game.aimYaw)) > 2 * rad) continue;
+        // Turned to the aim: hold it there with the new heading.
+        game.aimYaw = plane.body.yaw;
+      }
+      // A steep bank is how mouse aim turns, but never past the vertical.
+      expect(bank).toBeLessThan(85 * rad);
+      expect(turn(start, plane.body.yaw) * side).toBeGreaterThan(45 * rad);
+      expect(plane.body.position.y).toBeGreaterThan(400);
+    }
+  });
+
+  it.each([
+    ['jet', 'jet'],
+    ['cargo', 'cargo'],
+  ] as const)('the %s also settles calmly after full rudder', (_, model) => {
+    const game = testGame({}, [{ id: 'x', model, x: 0, z: 0, yaw: 0 }]);
+    game.resume();
+    game.mode = 'x';
+    const plane = game.entry('x')!.physics as Plane;
+    plane.driven = true;
+    plane.body.wake();
+    plane.body.position = new V3(0, 600, 0);
+    plane.body.velocity = new V3(0, 0, model === 'jet' ? -90 : -70);
+    plane.airborne = true;
+    plane.engine = 0.7;
+    plane.controls = { ...plane.controls, throttle: 0.7 };
+    game.center();
+    hold(game, [], 1);
+    hold(game, ['KeyD'], 2);
+    let most = 0;
+    for (let t = 0; t < 8; t += 1 / 60) {
+      hold(game, [], 1 / 60);
+      most = Math.max(most, Math.abs(Math.asin(plane.body.right.y)));
+    }
+    expect(most).toBeLessThan(15 * rad);
   });
 
   it('still steers the nose wheel with A and D on the ground', () => {

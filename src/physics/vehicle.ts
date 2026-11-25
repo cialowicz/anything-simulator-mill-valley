@@ -14,12 +14,14 @@ export interface WheelSetup {
   springHz: number;
   dampingRatio: number;
   front: boolean;
+  /** Slip angle of the tire's peak grip, radians (8° unless given). */
+  peakSlip?: number;
 }
 
-const peakSlip = 8 * (Math.PI / 180);
+const carPeakSlip = 8 * (Math.PI / 180);
 
 /** Lateral force fraction for a slip angle: linear to the peak, then easing to 70%. */
-export function lateralCurve(slip: number) {
+export function lateralCurve(slip: number, peakSlip = carPeakSlip) {
   const a = Math.abs(slip);
   const value = a <= peakSlip ? a / peakSlip : 1 - 0.3 * Math.min(1, (a - peakSlip) / (3 * peakSlip));
   return Math.sign(slip) * value;
@@ -36,6 +38,7 @@ export class Wheel {
   readonly stiffness: number;
   readonly damping: number;
   readonly preload: number;
+  readonly peakSlip: number;
   contact = false;
   /** Spring compression beyond rest in meters (positive is compressed). */
   compression = 0;
@@ -46,6 +49,8 @@ export class Wheel {
   skidding = false;
   surface: Surface = 'pavement';
   groundY = 0;
+  /** Ground normal under the wheel at the last step. */
+  normal = new V3(0, 1, 0);
   /** Wheel center in world space after the last step. */
   center = new V3();
 
@@ -60,6 +65,7 @@ export class Wheel {
     this.stiffness = mass * omega * omega;
     this.damping = 2 * setup.dampingRatio * Math.sqrt(this.stiffness * mass);
     this.preload = setup.load / this.stiffness;
+    this.peakSlip = setup.peakSlip ?? carPeakSlip;
   }
 
   /**
@@ -82,6 +88,7 @@ export class Wheel {
     const hit = world.ground(mount.x, mount.z, mount.y);
     const n = hit.normal;
     this.groundY = hit.y;
+    this.normal = n;
     this.surface = hit.surface;
     const facing = -n.dot(down);
     const reach = this.travel + this.preload;
@@ -127,11 +134,14 @@ export class Wheel {
       this.skidding = slide > 2;
     } else {
       const slip = Math.atan2(vLat, Math.max(Math.abs(vLong), 1));
-      fLat = -limit * lateralCurve(slip);
+      fLat = -limit * lateralCurve(slip, this.peakSlip);
       const resist = Math.min(1, Math.abs(vLong) / 0.3);
       const brakeForce = -Math.sign(vLong) * brake * resist;
       const roll = -Math.sign(vLong) * rolling * load * resist;
-      fLong = drive + brakeForce + roll;
+      // Traction control: the engine gets only the grip that cornering leaves over, so
+      // flooring it mid-turn never breaks the tires loose. Brakes still share the circle.
+      const spare = Math.sqrt(Math.max(0, limit * limit - fLat * fLat)) * 0.95;
+      fLong = clamp(drive, -spare, spare) + brakeForce + roll;
       // Hold still on slopes when braking at a standstill.
       if (brake > 0 && Math.abs(vLong) < 0.3) fLong -= vLong * Math.min(brake, limit) * 3;
       const total = Math.hypot(fLong, fLat);
@@ -139,7 +149,7 @@ export class Wheel {
         fLong *= limit / total;
         fLat *= limit / total;
       }
-      this.skidding = Math.abs(slip) > peakSlip * 1.6 && slide > 3;
+      this.skidding = Math.abs(slip) > this.peakSlip * 1.6 && slide > 3;
     }
     body.applyForce(n.scale(load).add(forward.scale(fLong)).add(lateral.scale(fLat)), at);
     this.spin = (this.spin + (locked ? 0 : vLong / this.radius) * dt) % (2 * Math.PI);
@@ -198,6 +208,8 @@ export abstract class Vehicle {
   }
 
   protected abstract applyForces(dt: number, world: PhysicsWorld): void;
+  /** Runs right after the body moves each step, for constraints such as a bike's balance. */
+  protected afterIntegrate() {}
   protected abstract wheelInput(
     wheel: Wheel,
     index: number,
@@ -291,6 +303,7 @@ export abstract class Vehicle {
     this.floatInWater(world);
     this.applyForces(dt, world);
     this.body.integrate(dt);
+    this.afterIntegrate();
     this.collideBuildings(world);
     // Fall asleep when left alone and still, so parked vehicles never creep.
     const still = this.body.velocity.length() < 0.06 && this.body.angular.length() < 0.06;

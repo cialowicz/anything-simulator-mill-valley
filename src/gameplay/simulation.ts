@@ -1699,9 +1699,11 @@ export class Simulation {
     if (side) {
       if (p.onGround) aim.steer = side;
       else {
-        // The rudder: yaw the nose, and bring the aim circle along so the autopilot follows.
+        // The rudder: yaw the nose into a skid; the aim circle follows the flight path, so the
+        // autopilot neither fights the rudder nor rolls over chasing the nose once you let go.
         aim.yaw = side;
-        this.aimYaw = p.body.yaw;
+        const v = p.body.velocity;
+        if (Math.hypot(v.x, v.z) > 5) this.aimYaw = Math.atan2(-v.x, -v.z);
       }
     }
     if (nose) aim.pitch = nose;
