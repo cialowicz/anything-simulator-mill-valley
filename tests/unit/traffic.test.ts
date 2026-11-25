@@ -422,6 +422,116 @@ describe('pedestrians', () => {
   });
 });
 
+describe('townspeople reacting', () => {
+  const footway = (): RoadNetwork => {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -400 },
+    ];
+    return { nodes, edges: [buildEdge(0, 0, 1, nodes, Kind.Footway, 2)] };
+  };
+  const scene = (benches: { x: number; z: number; yaw: number }[] = []) => {
+    const game = testGame({}, []);
+    game.resume();
+    const net = footway();
+    const t = new Traffic(net, game.world, { cars: 0, people: 0, seed: 3, benches });
+    game.npcs = t;
+    return { game, t, net };
+  };
+
+  it('holds up someone down the line of aim, then they run', () => {
+    const { game, t, net } = scene();
+    const target = t.addPerson(net.edges[0], true, 60);
+    const aside = t.addPerson(net.edges[0], true, 60);
+    aside.side += 3;
+    const far = t.addPerson(net.edges[0], true, 80);
+    const officer = t.addPerson(net.edges[0], true, 57);
+    officer.officer = true;
+    // You stand 10 m short of them, facing up the path, pistol out.
+    Object.assign(game.walker, { x: target.x, z: -50, yaw: 0 });
+    game.lookPitch = 0;
+    game.armory.select('pistol');
+    hold(game, [], 0.5);
+    expect(target.held).toBeGreaterThan(0);
+    expect(target.speed).toBe(0);
+    for (const p of [aside, far, officer]) expect(p.held).toBe(0);
+    hold(game, [], 3);
+    expect(target.held).toBe(0);
+    expect(target.panic).toBeGreaterThan(0);
+    expect(target.speed).toBeGreaterThan(2);
+  });
+
+  it('sends a held-up person running at a gunshot', () => {
+    const { game, t, net } = scene();
+    const target = t.addPerson(net.edges[0], true, 60);
+    t.menace(new V3(target.x, 1.5, -50), new V3(0, 0, -1), 20);
+    expect(target.held).toBeGreaterThan(0);
+    t.alarm(target.x, -50, 40);
+    expect(target.held).toBe(0);
+    hold(game, [], 0.3);
+    expect(target.speed).toBeGreaterThan(2);
+  });
+
+  it('drags a carjacked driver out onto the road, then they run', () => {
+    const { game, t } = traffic(street(), 1);
+    t.spawnAll(game.active, 0, 300);
+    const car = t.cars[0];
+    const pose = t.takeCar(car.id)!;
+    const driver = t.people.at(-1)!;
+    expect(driver.down).toBeGreaterThan(0);
+    expect(Math.hypot(driver.x - pose.x, driver.z - pose.z)).toBeLessThan(2.5);
+    hold(game, [], 2.5);
+    expect(driver.down).toBe(0);
+    expect(driver.panic).toBeGreaterThan(0);
+    expect(driver.speed).toBeGreaterThan(2);
+  });
+
+  it('sits people on a park bench by the path, two at most, and they walk on', () => {
+    // A bench 4 m east of a busy north–south path, facing it.
+    const bench = { x: 4, z: -150, yaw: Math.PI / 2 };
+    const { game, t, net } = scene([bench]);
+    for (let i = 0; i < 24; i++) t.addPerson(net.edges[0], i % 2 === 0, 20 + i * 14);
+    for (const p of t.people) [p.dog, p.cycle, p.officer] = [null, null, false];
+    const seats = [-0.42, 0.42].map((lx) => ({ x: bench.x + lx * Math.cos(bench.yaw), z: bench.z - lx * Math.sin(bench.yaw) }));
+    const sat = new Set<number>();
+    let left = false;
+    for (let s = 0; s < 300 && !(sat.size && left); s += dt) {
+      game.step(dt, new Set());
+      const sitting = t.people.filter((p) => p.bench?.phase === 'sit');
+      expect(sitting.length).toBeLessThanOrEqual(2);
+      for (const p of sitting) {
+        expect(p.speed).toBe(0);
+        expect(Math.min(...seats.map((q) => Math.hypot(p.x - q.x, p.z - q.z)))).toBeLessThan(0.6);
+        expect(Math.abs(Math.atan2(Math.sin(p.yaw - bench.yaw), Math.cos(p.yaw - bench.yaw)))).toBeLessThan(0.05);
+        sat.add(p.id);
+      }
+      for (const id of sat) {
+        const p = t.people.find((q) => q.id === id);
+        if (p && !p.bench && Math.abs(p.x) < 2) left = true;
+      }
+    }
+    expect(sat.size).toBeGreaterThan(0);
+    expect(left).toBe(true);
+  });
+
+  it('gets a sitter up and running when alarmed', () => {
+    const bench = { x: 4, z: -150, yaw: Math.PI / 2 };
+    const { game, t, net } = scene([bench]);
+    for (let i = 0; i < 24; i++) t.addPerson(net.edges[0], i % 2 === 0, 20 + i * 14);
+    for (const p of t.people) [p.dog, p.cycle, p.officer] = [null, null, false];
+    let sitter: (typeof t.people)[number] | undefined;
+    for (let s = 0; s < 300 && !sitter; s += dt) {
+      game.step(dt, new Set());
+      sitter = t.people.find((p) => p.bench?.phase === 'sit');
+    }
+    expect(sitter).toBeDefined();
+    t.alarm(bench.x, bench.z, 10);
+    hold(game, [], 0.3);
+    expect(sitter!.bench?.phase).not.toBe('sit');
+    expect(sitter!.speed).toBeGreaterThan(2);
+  });
+});
+
 describe('air traffic', () => {
   const runway = { centerline: [{ x: 0, z: 0 }, { x: 0, z: -900 }] as [Point, Point], elevation: 2.5 };
 

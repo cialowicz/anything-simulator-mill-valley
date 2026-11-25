@@ -5,6 +5,7 @@ import { type AppBase, Entity, type Mesh } from 'playcanvas';
 import { characterIds, type CharacterId, type ItemId, type Story } from '../gameplay/story';
 import type { PhysicsWorld } from '../physics/world';
 import { MeshData } from '../world/lowpoly';
+import { V3 } from '../physics/math';
 import { personModel, type PersonLook } from '../world/models';
 import { PersonActor } from './actors';
 import { glowMaterial, meshEntity, toMesh } from './meshes';
@@ -48,7 +49,11 @@ function markModel() {
 }
 
 export class StoryRenderer {
-  private people = new Map<CharacterId, { actor: PersonActor; mark: Entity }>();
+  private people = new Map<CharacterId, { actor: PersonActor; mark: Entity; yaw: number; greeted: boolean; wave: number }>();
+  /** Where the hero stands, when on foot. */
+  hero: () => { x: number; y: number; z: number } | null = () => null;
+  /** Who the hero is talking with. */
+  talking: () => CharacterId | null = () => null;
   private items = new Map<number, Entity>();
   private meshes = new Map<string, Mesh>();
   private beacon: Entity;
@@ -96,11 +101,27 @@ export class StoryRenderer {
         const mark = meshEntity(this.app.graphicsDevice, 'News', this.mesh('mark', markModel), { castShadows: false, material: glowMaterial() });
         actor.root.addChild(mark);
         mark.setLocalPosition(0, look.height + 0.45, 0);
-        this.people.set(id, (p = { actor, mark }));
+        this.people.set(id, (p = { actor, mark, yaw: c.yaw, greeted: false, wave: 0 }));
       }
       p.actor.visible = true;
-      p.actor.apply(p.actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: looks[id].height }));
-      p.actor.stand(c.x, this.world.ground(c.x, c.z, 1e4).y, c.z, c.yaw);
+      // Within 8 m they turn to face you, waving the first time; talking, they gesture.
+      const ground = this.world.ground(c.x, c.z, 1e4).y;
+      const hero = this.hero();
+      const distance = hero ? Math.hypot(hero.x - c.x, hero.z - c.z) : Infinity;
+      if (distance > 15) p.greeted = false;
+      if (distance < 8 && !p.greeted) [p.greeted, p.wave] = [true, 1.5];
+      p.wave = Math.max(0, p.wave - dt);
+      const want = hero && distance < 8 ? Math.atan2(-(hero.x - c.x), -(hero.z - c.z)) : c.yaw;
+      p.yaw += Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw)) * (1 - Math.exp(-dt * 3));
+      const cos = Math.cos(p.yaw),
+        sin = Math.sin(p.yaw);
+      const lookAt =
+        hero && distance < 10
+          ? new V3((hero.x - c.x) * cos - (hero.z - c.z) * sin, hero.y + 1.5 - ground, (hero.x - c.x) * sin + (hero.z - c.z) * cos)
+          : undefined;
+      const gesture = this.talking() === id ? 'talk' : p.wave > 0 ? 'wave' : undefined;
+      p.actor.apply(p.actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: looks[id].height, yaw: p.yaw, lookAt, gesture }));
+      p.actor.stand(c.x, ground, c.z, p.yaw);
       p.mark.enabled = this.story.hasNews(id);
       p.mark.setLocalEulerAngles(0, this.time * 120, 0);
       p.mark.setLocalPosition(0, looks[id].height + 0.45 + Math.sin(this.time * 3) * 0.08, 0);

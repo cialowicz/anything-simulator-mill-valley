@@ -690,6 +690,11 @@ export class NpcRenderer {
   >();
   private people = new Map<number, PersonActor>();
 
+  /** Where the hero stands, when on foot, for townspeople to notice. */
+  hero: () => { x: number; y: number; z: number } | null = () => null;
+  /** Each townsperson's reactions: greeted the hero, waving, rising, sitting, drawn heading. */
+  private moods = new Map<number, { greeted: boolean; wave: number; rise: number; seat: number; yaw: number; lying: { quat: Quat; x: number; y: number; z: number } | null }>();
+
   /** Where townsperson `id`'s right palm is drawn, while they're drawn. */
   handOf(id: number): V3 | null {
     const actor = this.people.get(id);
@@ -859,6 +864,9 @@ export class NpcRenderer {
         continue;
       }
       const looks = p.officer ? this.looks.officer : p.child ? this.looks.child : this.looks.adult;
+      const look = looks[p.look % looks.length];
+      let mood = this.moods.get(p.id);
+      if (!mood) this.moods.set(p.id, (mood = { greeted: false, wave: 0, rise: 1, seat: 0, yaw: p.yaw, lying: null }));
       if (p.down > 0) {
         // Knocked over: flat on their back, limbs loose.
         actor.apply(
@@ -868,28 +876,79 @@ export class NpcRenderer {
             airborne: false,
             vy: 0,
             swimming: false,
-            height: looks[p.look % looks.length].height,
+            height: look.height,
             tumble: { mode: 'flop', energy: 0, seed: p.id % 7 },
           }),
         );
         const lying = new Quat().setFromEulerAngles(0, (p.yaw * 180) / Math.PI, 0).mul(new Quat().setFromEulerAngles(-90, 0, 0));
         actor.tumble(new Vec3(p.x, p.y + 0.15, p.z), lying);
+        mood.lying = { quat: lying, x: p.x, y: p.y, z: p.z };
+        mood.rise = 0;
+        mood.yaw = p.yaw;
         continue;
       }
+      // Turn smoothly: a sharp change of heading (sitting down, a held-up turn) eases round.
+      const turn = Math.atan2(Math.sin(p.yaw - mood.yaw), Math.cos(p.yaw - mood.yaw));
+      mood.yaw += turn * (1 - Math.exp(-dt * 8));
+      const yaw = mood.yaw;
+      // Noticing the hero: watch them within 6 m; one in four waves the first time.
+      const hero = this.hero();
+      const near = hero ? Math.hypot(hero.x - p.x, hero.z - p.z) : Infinity;
+      if (near > 15) mood.greeted = false;
+      const busy = p.panic > 0 || p.cycle;
+      if (near < 6 && !mood.greeted && !busy) {
+        mood.greeted = true;
+        // (Not with a leash in hand.)
+        if (p.id % 4 === 0 && p.held <= 0 && !p.dog) mood.wave = 1.5;
+      }
+      mood.wave = Math.max(0, mood.wave - dt);
+      const c = Math.cos(yaw),
+        s = Math.sin(yaw);
+      const local = (x: number, y: number, z: number) => new V3((x - p.x) * c - (z - p.z) * s, y - p.y, (x - p.x) * s + (z - p.z) * c);
+      const watching = hero && (near < 6 || p.held > 0) && !p.panic ? local(hero.x, hero.y + 1.5, hero.z) : undefined;
+      const gesture = p.held > 0 ? (p.child || look.senior ? 'cower' : 'handsUp') : mood.wave > 0 ? 'wave' : undefined;
+      // On a bench: ease from standing in front of it down onto the seat.
+      const sitting = p.bench?.phase === 'sit';
+      mood.seat = Math.max(0, Math.min(1, mood.seat + (sitting ? dt : -dt) / 0.6));
+      // Back up after a knockdown, over 0.8 s.
+      mood.rise = Math.min(1, mood.rise + dt / 0.8);
       actor.apply(
         actor.animator.update(dt, {
           forward: p.speed,
           side: 0,
-          yaw: p.yaw,
+          yaw,
           leash: p.dog ? leashTarget(p, p.dog) : undefined,
           airborne: p.hop > 0,
           vy: 1,
           swimming: false,
-          height: looks[p.look % looks.length].height,
+          height: look.height,
+          lookAt: watching,
+          gesture,
+          sitting: mood.seat > 0.5,
+          getUp: mood.rise < 1 ? mood.rise : undefined,
         }),
       );
-      actor.stand(p.x, p.y, p.z, p.yaw);
+      if (mood.rise < 1 && mood.lying) {
+        const k = mood.rise * mood.rise * (3 - 2 * mood.rise);
+        const upright = new Quat().setFromEulerAngles(0, (yaw * 180) / Math.PI, 0);
+        const q = new Quat().slerp(mood.lying.quat, upright, k);
+        const from = new Vec3(mood.lying.x, mood.lying.y + 0.15, mood.lying.z).sub(q.transformVector(new Vec3(0, actor.hipHeight, 0)));
+        actor.root.setPosition(from.lerp(from, new Vec3(p.x, p.y, p.z), k));
+        actor.root.setRotation(q);
+        continue;
+      }
+      actor.stand(p.x, p.y, p.z, yaw);
+      if (mood.seat > 0 && p.bench) {
+        // Hips on the seat, a little back from its front edge.
+        const b = this.traffic.benches[p.bench.index];
+        const hips = new Vec3(p.x + Math.sin(b.yaw) * 0.05, p.y + 0.56, p.z + Math.cos(b.yaw) * 0.05);
+        const k = mood.seat * mood.seat * (3 - 2 * mood.seat);
+        const standing = actor.root.getPosition().clone();
+        actor.sit(hips, actor.root.getRotation());
+        actor.root.setPosition(standing.lerp(standing, actor.root.getPosition(), k));
+      }
     }
+    for (const id of this.moods.keys()) if (!present.has(id)) this.moods.delete(id);
     for (const [id, c] of this.cycles) if (!this.people.has(id)) {
       c.rig.root.destroy();
       this.cycles.delete(id);

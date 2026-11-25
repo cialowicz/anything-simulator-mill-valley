@@ -211,6 +211,8 @@ export interface Npcs {
   targets?(x: number, z: number, range: number): Target[];
   /** A gunshot at (x, z): people nearby run away. */
   alarm?(x: number, z: number, radius: number): void;
+  /** A gun aimed along a line: townspeople in front of it are held up. */
+  menace?(origin: V3, dir: V3, range: number): void;
   /** Patrol cars (with their traffic id) and officers on foot. */
   cops?(): { x: number; y: number; z: number; car?: number }[];
   /** Takes a car out of traffic with its driver inside, returning its pose. */
@@ -1214,6 +1216,12 @@ export class Simulation {
 
   private useWeapon(dt: number, keys: ReadonlySet<string>) {
     this.armory.aiming = keys.has('Mouse2');
+    // A gun in hand holds up whoever it points at.
+    const held = this.armory.current;
+    if (held && held !== 'bat') {
+      const { origin, dir } = this.aimLine();
+      this.npcs?.menace?.(origin, dir, 20);
+    }
     const fire = this.armory.update(dt, keys.has('Mouse0'));
     if (!fire) return;
     const stats = weaponStats[fire.weapon];

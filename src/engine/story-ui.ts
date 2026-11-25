@@ -33,6 +33,11 @@ export class DialoguePanel {
     });
   }
 
+  /** Who you're talking with right now, if anyone in the story. */
+  speaking(): CharacterId | null {
+    return this.open ? this.who : null;
+  }
+
   /** Starts a conversation with someone. */
   show(id: CharacterId) {
     this.who = id;

@@ -372,6 +372,61 @@ describe('smooth changes', () => {
   });
 });
 
+describe('gestures', () => {
+  const rig = bodyRig(personModel(heroLook));
+  const me: Motion = { ...still, height: heroLook.height };
+  const run = (m: Partial<Motion>, seconds = 1.2, seed = 2) => {
+    const a = new Animator(rig, seed);
+    const out: Pose[] = [];
+    for (let t = 0; t < seconds; t += dt) out.push(a.update(dt, { ...me, ...m }));
+    return out;
+  };
+  const lookYaw = (p: Pose) => p.joints.torso[1] + p.joints.chest[1] + p.joints.head[1];
+
+  it('turns the head toward what it watches, within 70 degrees', () => {
+    const right = run({ lookAt: new V3(3, 1.5, -1) }).at(-1)!;
+    const left = run({ lookAt: new V3(-3, 1.5, -1) }).at(-1)!;
+    expect(lookYaw(right)).toBeLessThan(-20);
+    expect(lookYaw(left)).toBeGreaterThan(20);
+    const behind = run({ lookAt: new V3(1, 1.5, 4) }).at(-1)!;
+    expect(Math.abs(behind.joints.head[1])).toBeLessThanOrEqual(70.01);
+  });
+
+  it('waves with the right hand up and moving', () => {
+    const wave = run({ gesture: 'wave' }, 1.5).slice(30);
+    const hands = wave.map((p) => handPoint(rig, p, 'right'));
+    for (const h of hands) expect(h.y).toBeGreaterThan(heroLook.height);
+    const xs = hands.map((h) => h.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.08);
+  });
+
+  it('puts both hands up, or cowers with the hands by the head', () => {
+    const up = run({ gesture: 'handsUp' }).at(-1)!;
+    for (const side of ['left', 'right'] as const) expect(handPoint(rig, up, side).y).toBeGreaterThan(heroLook.height);
+    const standing = jointFrames(rig.bones, run({}).at(-1)!).head.origin.y;
+    const cower = run({ gesture: 'cower' }).at(-1)!;
+    const head = jointFrames(rig.bones, cower).head.origin;
+    expect(head.y).toBeLessThan(standing * 0.75);
+    for (const side of ['left', 'right'] as const) expect(handPoint(rig, cower, side).sub(head).length()).toBeLessThan(0.3);
+  });
+
+  it('talks with the arms while the legs stand as at rest', () => {
+    const talk = run({ gesture: 'talk' }, 3, 5).slice(30);
+    const idle = run({}, 3, 5).slice(30);
+    const range = (poses: Pose[], f: (p: Pose) => number) => Math.max(...poses.map(f)) - Math.min(...poses.map(f));
+    expect(range(talk, (p) => p.joints.leftForearm[0] + p.joints.rightForearm[0])).toBeGreaterThan(10);
+    talk.forEach((p, i) => expect(p.joints.leftThigh[0]).toBeCloseTo(idle[i].joints.leftThigh[0], 3));
+  });
+
+  it('sits with the thighs about level', () => {
+    const sit = run({ sitting: true }, 1.5).at(-1)!;
+    for (const thigh of ['leftThigh', 'rightThigh'] as const) {
+      expect(sit.joints[thigh][0]).toBeGreaterThan(70);
+      expect(sit.joints[thigh][0]).toBeLessThan(110);
+    }
+  });
+});
+
 describe('monster gaits', () => {
   it('shambles hunched like a zombie, hunches like a runner, and hangs heavy arms like a brute', () => {
     const zombie = cycle({ ...still, forward: 1, monster: 'zombie' }, 0.5).at(-1)!;

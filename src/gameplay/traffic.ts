@@ -125,6 +125,12 @@ export interface Person {
   down: number;
   /** Seconds left running away from `threat`. */
   panic: number;
+  /** Seconds left held up at gunpoint: standing still, hands up, facing `threat`. */
+  held: number;
+  /** A visit to a park bench: walking over, sitting, or walking back to the path. */
+  bench: { index: number; seat: number; phase: 'go' | 'sit' | 'back'; time: number } | null;
+  /** Seconds before they look for a bench again. */
+  rest: number;
   /** Seconds before they cry out again at a near miss. */
   hush: number;
   threat: Point;
@@ -188,6 +194,22 @@ export interface TrafficOptions {
   seed: number;
   /** Edges NPCs never use, like the airfield's runway and taxiways. */
   offLimits?: (edge: Edge) => boolean;
+  /** Park benches townspeople may sit on: where, and which way they face (yaw). */
+  benches?: Bench[];
+}
+
+export interface Bench {
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+/** A bench seats two, side by side. */
+const seatOffsets = [-0.42, 0.42];
+/** Where someone sits on a bench (their feet's spot, on the ground under the seat). */
+export function benchSeat(b: Bench, seat: number) {
+  const lx = seatOffsets[seat];
+  return { x: b.x + lx * Math.cos(b.yaw), z: b.z - lx * Math.sin(b.yaw) };
 }
 
 /** A dog on a leash, walking with its owner. */
@@ -210,6 +232,9 @@ const leash = 2.5;
 export class Traffic implements Npcs {
   readonly cars: NpcCar[] = [];
   readonly people: Person[] = [];
+  /** Park benches, and which 50 m grid cell holds which. */
+  readonly benches: Bench[];
+  private readonly benchGrid = new Map<string, number[]>();
   air?: AirTraffic;
   /** Signals and stop signs NPC drivers obey. */
   control?: TrafficControl;
@@ -236,6 +261,11 @@ export class Traffic implements Npcs {
     readonly options: TrafficOptions,
   ) {
     this.rand = random(options.seed);
+    this.benches = options.benches ?? [];
+    this.benches.forEach((b, i) => {
+      const key = `${Math.floor(b.x / 50)},${Math.floor(b.z / 50)}`;
+      this.benchGrid.set(key, [...(this.benchGrid.get(key) ?? []), i]);
+    });
     network.nodes.forEach(() => this.adjacency.push([]));
     for (const edge of network.edges) {
       this.adjacency[edge.a].push({ edge, forward: true });
@@ -375,6 +405,9 @@ export class Traffic implements Npcs {
       officer,
       down: 0,
       panic: 0,
+      held: 0,
+      bench: null,
+      rest: 5 + (id % 7) * 3,
       threat: { x: 0, z: 0 },
     };
     // About a quarter of grown-ups on foot walk a dog.
@@ -565,10 +598,15 @@ export class Traffic implements Npcs {
     this.cars.splice(index, 1);
     this.boxes = this.boxes.filter((b) => b.car !== car);
     const driver = this.addPerson(car.edge, car.forward, car.s);
-    // Out the driver's door, then off toward the left-hand sidewalk.
+    // Dragged out of the driver's door onto the road: down for a moment, then up and running.
     driver.side = car.lane + car.avoid - (car.width / 2 + 0.7);
     if (car.edge.kind <= Kind.Service) driver.baseSide = -Math.abs(driver.baseSide);
+    driver.cycle = null;
+    driver.dog = null;
+    driver.down = 1;
+    driver.threat = { x: car.x, z: car.z };
     this.placePerson(driver);
+    this.cry({ who: 'person', what: 'startled', x: driver.x, z: driver.z, id: driver.id, child: driver.child, look: driver.look });
     return { style: car.style, paint: car.paint, x: car.x, y: car.y, z: car.z, yaw: car.yaw, speed: car.speed };
   }
 
@@ -616,13 +654,99 @@ export class Traffic implements Npcs {
     if (this.cries.length > 32) this.cries.shift();
   }
 
+  /** Benches near (x, z), from a 50 m grid. */
+  private benchesNear(x: number, z: number) {
+    const out: number[] = [];
+    const cx = Math.floor(x / 50),
+      cz = Math.floor(z / 50);
+    for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) out.push(...(this.benchGrid.get(`${i},${j}`) ?? []));
+    return out;
+  }
+
+  /** Passing a bench with a free seat, one in three walks over to sit. */
+  private considerBench(p: Person) {
+    for (const index of this.benchesNear(p.x, p.z)) {
+      const b = this.benches[index];
+      if (Math.hypot(b.x - p.x, b.z - p.z) > 12) continue;
+      const taken = new Set(this.people.filter((q) => q.bench?.index === index && q.bench.phase !== 'back').map((q) => q.bench!.seat));
+      const free = seatOffsets.map((_, i) => i).filter((i) => !taken.has(i));
+      if (!free.length) continue;
+      if (this.rand() < 1 / 3) p.bench = { index, seat: free[Math.floor(this.rand() * free.length)], phase: 'go', time: 0 };
+      else p.rest = 60;
+      return;
+    }
+  }
+
+  /** Walks to a bench seat, sits a while, and walks back to the path. */
+  private visitBench(p: Person, dt: number) {
+    const visit = p.bench!;
+    const b = this.benches[visit.index];
+    const seat = benchSeat(b, visit.seat);
+    if (visit.phase === 'sit') {
+      p.speed = 0;
+      [p.x, p.z, p.yaw] = [seat.x, seat.z, b.yaw];
+      visit.time -= dt;
+      if (visit.time <= 0) visit.phase = 'back';
+    } else {
+      // Stand in front of the seat to sit down; return to where we left the path.
+      const front = { x: seat.x - Math.sin(b.yaw) * 0.45, z: seat.z - Math.cos(b.yaw) * 0.45 };
+      const path = this.pointAt(p.edge, p.forward, p.s, p.side);
+      const target = visit.phase === 'go' ? front : { x: path.x + p.push.x, z: path.z + p.push.z };
+      const dx = target.x - p.x,
+        dz = target.z - p.z;
+      const distance = Math.hypot(dx, dz);
+      const pace = p.panic > 0 ? Math.max(p.pace, 3.6) : p.pace;
+      p.panic = Math.max(0, p.panic - dt);
+      if (distance < (visit.phase === 'go' ? 0.1 : 0.3)) {
+        if (visit.phase === 'go') {
+          visit.phase = 'sit';
+          visit.time = 15 + this.rand() * 25;
+          [p.x, p.z, p.yaw, p.speed] = [seat.x, seat.z, b.yaw, 0];
+        } else {
+          p.bench = null;
+          p.rest = 120 + (p.id % 5) * 10;
+          this.placePerson(p, dt);
+          return;
+        }
+      } else {
+        const step = Math.min(distance, pace * dt);
+        p.x += (dx / distance) * step;
+        p.z += (dz / distance) * step;
+        p.yaw = Math.atan2(-dx, -dz);
+        p.speed = pace;
+        p.phase += pace * dt * (p.child ? 7.5 : 6);
+      }
+    }
+    p.y = this.world.ground(p.x, p.z, p.y + 2).y;
+  }
+
   /** Scares pedestrians within `radius` of (x, z): they run away for 8 s. */
   alarm(x: number, z: number, radius: number) {
     for (const p of this.people)
       if (p.down <= 0 && Math.hypot(p.x - x, p.z - z) <= radius) {
         p.panic = 8;
+        p.held = 0;
         p.threat = { x, z };
+        if (p.bench) p.bench.phase = 'back';
       }
+  }
+
+  /**
+   * A gun aimed from `origin` along `dir`: anyone within `range` and 1.2 m of the line is held
+   * up for 3 s, then runs. Officers, riders, the knocked-over and the already fleeing aren't.
+   */
+  menace(origin: V3, dir: V3, range: number) {
+    const d = dir.normalize();
+    for (const p of this.people) {
+      if (p.officer || p.cycle || p.down > 0 || p.panic > 0 || p.held > 0 || p.bench?.phase === 'sit') continue;
+      const v = new V3(p.x, p.y + 1.2, p.z).sub(origin);
+      const along = v.dot(d);
+      if (along < 1 || along > range) continue;
+      if (v.sub(d.scale(along)).length() > 1.2) continue;
+      p.held = 3;
+      p.threat = { x: origin.x, z: origin.z };
+      if (p.bench) p.bench.phase = 'back';
+    }
   }
 
   /** People, dogs and cars that shots and swings can hit, near (x, z). */
@@ -643,6 +767,7 @@ export class Traffic implements Npcs {
             if (p.down <= 0) this.cry({ who: 'person', what: 'hurt', x: p.x, z: p.z, id: p.id, child: p.child, look: p.look });
             p.down = melee ? 2 : 3;
             p.panic = 0;
+            p.held = 0;
             p.threat = { x: p.x - push.x, z: p.z - push.z };
             p.push.x += push.x * 0.25;
             p.push.z += push.z * 0.25;
@@ -1067,8 +1192,28 @@ export class Traffic implements Npcs {
       p.down = Math.max(0, p.down - dt);
       p.speed = 0;
       if (p.down === 0) p.panic = 8;
-      this.placePerson(p, dt);
+      // Off the path at a bench, they lie where they fell, then head back.
+      if (p.bench) p.bench.phase = 'back';
+      else this.placePerson(p, dt);
       return;
+    }
+    // Held up: stand still facing the gun, then run.
+    if (p.held > 0) {
+      p.held = Math.max(0, p.held - dt);
+      p.speed = 0;
+      if (p.held === 0) p.panic = 8;
+      if (!p.bench) this.placePerson(p, dt);
+      p.yaw = Math.atan2(-(p.threat.x - p.x), -(p.threat.z - p.z));
+      return;
+    }
+    if (p.bench) return this.visitBench(p, dt);
+    if (this.benches.length && !p.dog && !p.cycle && !p.officer && p.panic <= 0) {
+      p.rest -= dt;
+      if (p.rest <= 0) {
+        p.rest = 2;
+        this.considerBench(p);
+        if (p.bench) return this.visitBench(p, dt);
+      }
     }
     if (p.panic > 0) {
       p.panic = Math.max(0, p.panic - dt);
