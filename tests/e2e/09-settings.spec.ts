@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, startPlaying, waitForPlay } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -26,7 +26,7 @@ test('lower the graphics and turn traffic off from the menu, and keep the choice
   expect(await npcs()).toEqual({ cars: 0, people: 0, shadows: false });
 
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
+  await waitForPlay(page);
   await page.locator('#settings-panel summary').click();
   await expect(page.getByLabel('Graphics')).toHaveValue('low');
   await expect(page.getByLabel('Traffic')).not.toBeChecked();

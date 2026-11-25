@@ -19,3 +19,7 @@ Browser tests run each case in Chromium and Firefox. Headless Chromium on macOS 
 On Linux, as on the GPU-less CI runners, both browsers draw with Mesa's llvmpipe software renderer instead. It is several times faster than SwiftShader, which let slow frames back up until keyboard input stalled. Headless Firefox on Linux has no WebGL, so it runs headed, and CI wraps the tests in `xvfb-run` to give it a display. CI also starts a PulseAudio null sink, because without a sound card Firefox leaves the Web Audio context suspended.
 
 Chromium reaches llvmpipe through ANGLE on EGL, which needs the `libegl1` loader. Without it, Chromium silently falls back to SwiftShader. Each CI job first checks that the browser's WebGL renderer is llvmpipe, so a missing package fails the job in seconds rather than through gameplay-test timeouts.
+
+On Linux, Chromium runs as the full browser in its new headless mode (`channel: 'chromium'`), not Playwright's default headless shell. With the shell, each 80 ms test step took about 370 ms on llvmpipe. With the full browser it takes about 200 ms, against about 120 ms in Firefox. Before the switch, the longest Chromium cases ran into their 3-minute limits.
+
+On these software renderers, the map takes several seconds to load before Play is enabled. Tests wait for Play through the shared `waitForPlay` helper, which allows 30 s rather than Playwright's 5 s default.
