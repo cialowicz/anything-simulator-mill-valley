@@ -1,8 +1,93 @@
 # Anything Simulator
 
-"Anything Simulator" is a computer/video game that I am building together with my 10-year-old son. He's just getting started coding and using AI. Most of the interactions and prompts here will be written by him.
+![Driving the green Fiat 126p Maluch down Miller Avenue at golden hour, past a police officer on the corner](docs/screenshots/drive.jpg)
 
-Explore the real streets of Mill Valley, California, on foot, in any of eleven parked cars and trucks, on three bicycles and four motorcycles, or in two airplanes. Make your own character in the creator, then restyle at the town's real barbers and clothes shops. Real OpenStreetMap streets, fire roads and buildings, with heights from aerial imagery and roofs measured by LiDAR, sit on real elevation data among 280,000 real trees found in the same scan, from the redwood canyons of Mt. Tamalpais down to Richardson Bay. NPC cars drive the streets and stop at the town's real traffic lights and stop signs, people walk the sidewalks and trails (some with their dogs), and small airplanes fly the pattern. Deer graze the hillsides, and coyotes and mountain lions will come after you if you're on foot. Out past the edges of town, zombies, runners, brutes and slimes roam, especially at night. Downtown, the airfield and Tam Valley Elementary are safe. The sun crosses the sky, fog rolls in over the ridge, storms blow through, and the town lights up at night. Richardson Bay has waves, and you can dive to find fish, sharks, rays, seals, reefs and a sunken sailboat. Hold your breath, and don't drive into the bay! Mayor Rosa needs your help: talk to the town's people (look for the yellow **!**) to scout monster sightings, collect slime samples, defend Tam Valley Elementary and destroy the monster nest on Mt. Tamalpais, while hunting for golden acorns and discovering the town's parks and viewpoints. The parks have their real tennis and basketball courts, ball fields and soccer fields, and playgrounds full of swings, slides and play structures. **J** opens your journal, and your progress is saved. Between missions, stop in a green arch to race a time trial for a medal, help Maya find her dog Biscuit, deliver pizzas for Chef Gio, and press **P** at the camera tripods on the peaks and lookouts to fill your photo album. Stop at a real repair shop, tire shop or car dealer to fix up your car and bolt on twin machine guns, a rocket pod, a ram plate or armor. Every engine is modeled cylinder by cylinder, and tires, wind and horns are synthesized as you play. Gunshots, crashes, bat hits and footsteps are real CC0 recordings. Sounds come from where they are, passing cars and airplanes shift pitch as they go by, and downtown streets and redwood canyons each echo in their own way. Every model is low poly and code-generated, colored with gradients instead of textures, and people walk, run, jump and swim with CC0 motion clips retargeted onto them. You start downtown, beside a cheerful green Fiat 126p Maluch. The game runs locally in a desktop browser with WebGL 2, a keyboard, and a mouse.
+**Drive, fly, dive and fight monsters in the real Mill Valley, California.**
+
+"Anything Simulator" is a computer/video game that I am building together with my 10-year-old son. He's just getting started coding and using AI. Most of the interactions and prompts here are written by him.
+
+It's an open-world game in your browser. The whole town is real: every street, fire road and building comes from OpenStreetMap, the hills come from real elevation data, the roofs and the 280,000 trees come from a LiDAR scan, and the traffic lights are where the real ones are. Then we filled it with things to do. There are 22 vehicles to drive, ride or fly, a story with nine missions, zombies in the hills at night, police who chase you, a bay to dive in, and a C-130 you can drive a car into.
+
+**[How to play →](docs/how-to-play.md)** · [Run it locally](#run-it-locally) · [Roadmap](ROADMAP.md) · [Specs](specs/)
+
+---
+
+## Take anything
+
+Walk up to any vehicle and press **E**. You start downtown beside a cheerful green Fiat 126p Maluch, and there's a lot more parked around town:
+
+- **Cars and trucks:** the Maluch, a compact, coupe, hatchback, sedan, wagon, minivan, SUV, sports car, off-roader, the Trail pickup, and a police cruiser with lights and siren.
+- **Bikes:** a BMX, road bike and mountain bike, plus a scooter, dirt bike, sport bike and cruiser motorcycle.
+- **Airplanes:** a Cessna 172, an A-37B jet, and a four-propeller C-130 Hercules.
+- **Anybody's car:** walk up to a slow car in traffic and press **E** to take it. About 3,000 parked cars on driveways and side streets turn into real cars you can take when you get close.
+
+Every vehicle runs on real physics, with sprung wheels, weight transfer, tire grip and handbrake slides. Crashes dent the car and can wreck the engine. Each airplane has lift, drag and stalls, and you steer it by pointing the mouse where you want to go.
+
+| | |
+| --- | --- |
+| ![A Cessna 172 flying over Richardson Bay toward Mt. Tamalpais](docs/screenshots/cessna-over-the-bay.jpg) | ![The C-130 Hercules in flight over Mill Valley with its rear ramp open](docs/screenshots/c-130-ramp-open.jpg) |
+| **Fly the Cessna** over Richardson Bay toward Mt. Tamalpais. Take off from the island airfield, or the Stinson Beach strip cut into the coast. | **The C-130 Hercules.** Press **B** to lower the ramp and drive a car straight into the hold, fly it anywhere, and drive it out again. |
+| ![Floating down under a parachute high above the bay and the hills](docs/screenshots/parachute.jpg) | ![A black-and-white police cruiser at dusk with its light bar on, beside the station's jail cell](docs/screenshots/police-cruiser.jpg) |
+| **Or jump out the back.** With the ramp open in the air, **E** jumps and **Space** opens your parachute. The empty plane flies on without you. | **The police.** Speed past a cop, carjack someone or start trouble, and they'll chase you. Lose them for 20 seconds, or spend a minute in the cell. |
+
+## Save Mill Valley
+
+Monsters are coming out of the hills. **Mayor Rosa** at Lytton Square needs your help. Look for the yellow **!** over the people in town, talk to them, and follow the story *"The Night Things"* through nine missions: scout the monster sightings, bring slime samples to Dr. Patel, bolt a weapon onto your car, hold off a wave of monsters at Tam Valley Elementary, and destroy the pulsing nest on Mt. Tamalpais.
+
+| | |
+| --- | --- |
+| ![Talking with Mayor Rosa Alvarez on the sidewalk downtown](docs/screenshots/mayor-rosa.jpg) | ![Shotgun raised on the Old Railroad Grade at dusk as zombies, a slime and runners with glowing eyes come out of the redwoods](docs/screenshots/zombies-at-dusk.jpg) |
+| **Talk to the townspeople.** Six of them give you missions in conversations, and they use your character's name. | **Out past town, it isn't safe.** Zombies shamble in packs, runners sprint out of the dark, brutes smash cars aside and slimes split in two. Their eyes glow at night. |
+
+Downtown, the airfield, the beach towns and the school are safe. Everywhere else you'll want the **bat (1)**, **pistol (2)**, **shotgun (3)** or **rifle (4)**. Each monster has a weakness, and every hit is a cartoon knockout with no gore. Coyotes and mountain lions will come after you too if you're on foot.
+
+## Things to do
+
+| | |
+| --- | --- |
+| ![The garage panel at Toscalito Tire & Automotive with a rocket pod and ram plate fitted to the orange Trail pickup](docs/screenshots/garage.jpg) | ![The big map of Mill Valley, Mt. Tamalpais, Stinson Beach and Sausalito, with places to fast-travel to](docs/screenshots/big-map.jpg) |
+| **Garages.** Stop at a real repair shop, tire shop or car dealer to fix your car and bolt on twin machine guns, a rocket pod, a ram plate, armor and paint. It's all free. | **The big map (Tab).** The map reaches over Mt. Tam to Stinson Beach, Muir Beach and Sausalito, 17.8 × 9.7 km in all. Pick a place and get turn-by-turn directions. |
+
+- **Time trials.** Stop in a green arch to race Miller Avenue, Panoramic Highway, Camino Alto or the Blithedale Ridge fire road for gold, silver or bronze. The muddy Old Railroad Grade race is there too.
+- **Find Biscuit.** Maya's dog keeps running off. Follow his barking to find him and walk him home.
+- **Deliver pizzas** for Chef Gio before they get cold. Faster deliveries earn more stars.
+- **Photos.** Press **P** at the camera tripods on the town's peaks and lookouts to fill your photo album.
+- **Explore.** Hunt for 20 golden acorns and discover the town's real parks, playgrounds, viewpoints and landmarks. The parks have their real tennis and basketball courts, ball fields and playgrounds.
+- **Your look.** Make your character in the creator, then restyle at the town's real barbers and clothes shops.
+
+**J** opens your journal with your missions, medals, finds and photos. Your progress is saved in the browser.
+
+## A town that's alive
+
+| | |
+| --- | --- |
+| ![Waves breaking into surf along Stinson Beach at golden hour](docs/screenshots/stinson-beach-surf.jpg) | ![Diving deep in Richardson Bay among a school of fish](docs/screenshots/diving.jpg) |
+| **The Pacific** rolls in a long swell and breaks into surf on the beaches, while the bay stays calm. Storms blow through, and fog rolls in over the ridge. | **Dive** with **C** to find fish, sharks, rays, seals, reefs and a sunken sailboat. Watch your breath bar, and don't drive into the bay! |
+
+- NPC drivers stop at the town's real traffic lights and stop signs. Most of them stop if you step in front of them, some swerve, and a few reckless ones won't.
+- People walk the sidewalks and trails, some with their dogs. Deer graze the hillsides, and small airplanes fly the pattern.
+- The sun crosses the sky every 24 minutes. At sunset the sky turns orange, and at night the windows, streetlights and headlights come on.
+- **Every engine is modeled cylinder by cylinder**, from the Maluch's little twin to a burbling V8, and tires, wind and horns are synthesized as you play. Gunshots, crashes and footsteps are real CC0 recordings. Sounds come from where they are: passing cars shift pitch, and downtown streets and redwood canyons echo in their own way.
+- Everything is low poly and made in code: every car, person, tree and building, colored with gradients instead of textures. People walk, run, swim and shamble with CC0 motion clips retargeted onto them.
+
+![Mill Valley from above: houses, redwoods and oaks climbing toward Mt. Tamalpais](docs/screenshots/mill-valley-from-above.jpg)
+
+## Play together
+
+`npm run lan` serves the game over HTTPS to phones and tablets on your home Wi-Fi. On an iPad you get touch controls laid out like Minecraft. Up to 12 players can join the lobby, chat, and see each other walking, driving and flying around the same town. See [Playing together](specs/31-multiplayer.md).
+
+## Controls
+
+| Where | Controls |
+| --- | --- |
+| On foot | **WASD** walk, **Shift** run, **Space** jump, mouse to look. **E** gets in a vehicle, talks to people, or takes a slow car from traffic. **1** bat, **2** pistol, **3** shotgun, **4** rifle, **Q** put it away. Click to swing or fire, right-click to aim (the rifle zooms), **F** to reload. **C** dives in water. |
+| Driving | **W** gas, **S** brake then reverse, **A/D** steer, **Space** handbrake (slide around corners!), **H** horn, click to fire car weapons. **L** runs a police cruiser's lights and siren. **E** gets out at any speed: you tuck and roll, or ragdoll if you're going fast, and it hurts. **R** tows the car back, good as new. |
+| Flying | Point the mouse where you want to go and the airplane banks to follow. Pull the mouse back (down) to climb, like a yoke. **W/S** set the throttle, **A/D** the rudder, **↓/↑** override the pitch, **Space** brakes the wheels. On the runway, pull back to take off. In the C-130, **B** opens the ramp. |
+| Anywhere | **V** first or third person, **Tab** big map, **J** journal, **P** take a photo, **X** quit an activity, **R** reset, **M** mute, **Esc** pause. |
+
+The pause menu has fast travel (downtown, the Old Railroad Grade, the airfield, the school, and the beach towns), directions, your character, which car is yours, and **Settings**: graphics quality, traffic, mouse sensitivity, volume, yoke-style flying, the time of day and the weather.
+
+Your health bar is under your vehicle's name. It slowly comes back while you rest. At zero you're knocked out and wake up downtown.
 
 ## Run it locally
 
@@ -13,22 +98,9 @@ npm ci
 npm run dev
 ```
 
-Open the local URL that Vite prints and click **Play** to capture the mouse.
+Open the local URL that Vite prints and click **Play** to capture the mouse. The game runs in a desktop browser with WebGL 2, a keyboard and a mouse, or on an iPad with touch.
 
-| Where | Controls |
-| --- | --- |
-| On foot | WASD walk, Shift run, Space jump, mouse look. Walk up to a vehicle and press **E**. Walk up to a slow car in traffic and press **E** to take it! **1** bat, **2** pistol, **3** shotgun, **4** rifle, **Q** put it away. Click to swing or fire, right-click to aim (the rifle zooms), **F** to reload. |
-| Driving | W gas, S brake then reverse, A/D steer, Space handbrake (slide around corners!), **H** horn. **E** gets out at any speed: you tuck and roll, or ragdoll if you're going fast, and it hurts. Crashes dent the car and can wreck the engine. **R** tows it back, good as new. |
-| Flying | Point the mouse where you want to go: the airplane banks to follow the circle. Up and down work like a yoke: pull the mouse back (down) to climb. W/S set the throttle. On the runway, pull back to take off. A/D and ↓/↑ override roll and pitch. Space brakes the wheels. After a crash, E climbs out. |
-| Anywhere | **V** switches first and third person, **R** resets, **Tab** opens the big map, **C** dives under water, **M** mutes, and **Esc** pauses. The pause menu can jump you downtown, to the Old Railroad Grade, to Tam Valley Elementary, or to the airfield, give you directions to any of them, and has **Settings**. |
-
-Your health bar is under your vehicle's name. Bailing out at speed, getting hit by a car, and crashing all hurt. Health slowly comes back while you rest. At zero you're knocked out and wake up downtown. Most drivers stop if you step in front of them, some swerve around you, and a few reckless ones might just run you over!
-
-The Trail pickup waits at the bottom of the **Old Railroad Grade**. Drive up through the start gate and race the three checkpoints to the finish. There's a muddy stretch on the way. The Cessna 172 and the A-37B jet are parked at **Richardson Bay Airfield**, a made-up island airstrip in the bay. Taxi onto the runway, take off, explore, and land back on the runway.
-
-Open **Settings** in the menu to choose Low, Medium or High graphics, turn traffic off, change the mouse sensitivity or volume, switch off the yoke-style flying, or pin the time of day. The browser remembers your choices. The URL options `?quality=low` and `?traffic=off` still work for one visit.
-
-To rebuild the map from OpenStreetMap and the elevation tiles, run `npm run map:fetch`, then `npm run map:build`.
+The URL options `?quality=low` and `?traffic=off` set those for one visit, and `?stats` shows the frame rate.
 
 ## Build and test
 
@@ -38,29 +110,33 @@ To rebuild the map from OpenStreetMap and the elevation tiles, run `npm run map:
 | `npm run typecheck` | Check TypeScript across source, tests, and configuration. |
 | `npm run build` | Check TypeScript and create the static site in `dist/`. |
 | `npm run preview` | Serve an existing `dist/` build locally. |
-| `npm run lan` | Build, then serve the game over HTTPS to phones and tablets on the home network, with the multiplayer lobby. Open the printed setup page on each device once to trust its certificate. See [Playing together](specs/31-multiplayer.md). |
-| `npx playwright install chromium firefox` | Install Chromium and Firefox for browser tests. Run this once and again after upgrading Playwright. |
+| `npm run lan` | Build, then serve the game over HTTPS to phones and tablets on the home network, with the multiplayer lobby. Open the printed setup page on each device once to trust its certificate. |
+| `npx playwright install chromium firefox` | Install Chromium and Firefox for browser tests. Run this once, and again after upgrading Playwright. |
 | `npm run test:e2e` | Build and test the static site in Playwright Chromium and Firefox. The test manages its own preview server on port 4175. |
-| `npm run map:fetch` | Download OpenStreetMap and elevation data into `.cache/map/`. |
+| `npm run map:fetch` | Download OpenStreetMap, elevation and LiDAR data into `.cache/map/`. |
 | `npm run map:build` | Regenerate `public/data/` from the cached sources. |
 
 The GitHub Actions workflow runs the unit and browser tests on pushes to `main`. Passing runs attach a downloadable `anything-simulator` build artifact. To serve it on a static host, use the contents of `dist/`.
 
-## Project layout
+## How it's built
+
+The game is TypeScript on [PlayCanvas](https://playcanvas.com/), built with Vite. Every feature starts as a spec in [`specs/`](specs/) with acceptance checks, then unit tests, then the code, then a browser test that plays it through the UI.
 
 | Folder | Purpose |
 | --- | --- |
-| `src/engine/` | PlayCanvas startup, world and actor rendering, camera, and HUD. |
-| `src/controls/` | Keyboard, mouse, and pause handling. |
+| `src/engine/` | PlayCanvas startup, world and actor rendering, the camera, the HUD and panels. |
+| `src/controls/` | Keyboard, mouse, touch, and pause handling. |
 | `src/physics/` | Rigid bodies, sprung wheels and tires, cars, and aircraft. |
-| `src/gameplay/` | Vehicle specs, game rules, the race, NPC traffic and traffic lights, air traffic, directions, car damage, and the time of day. |
-| `src/audio/` | The modeled engines, the synthesized tire, wind, horn and town sounds, playback of the recorded sounds, and 3D placement, Doppler and echo. |
-| `src/world/` | The Mill Valley map, trees, and the low-poly mesh builder and models. |
+| `src/gameplay/` | Vehicles, the rules of the game, traffic and signals, police, monsters, animals, the story, activities, weapons, water and weather, and the time of day. |
+| `src/audio/` | The modeled engines, the synthesized sounds, playback of the recordings, and 3D placement, Doppler and echo. |
+| `src/world/` | The Mill Valley map, trees, parks, and the low-poly mesh builder and models. |
+| `src/net/` and `server/` | The home-network server, the lobby, and other players in your town. |
 | `scripts/` | The map download and build pipeline, `build-sounds.mjs`, which trims the CC0 recordings into `public/audio/`, and `bake-clips.mjs`, which retargets the CC0 animation clips onto our people. |
 | `public/data/` | The generated Mill Valley map. |
-| `tests/unit/` and `tests/e2e/` | Unit tests and browser tests. |
-| `specs/` | Requirements and acceptance checks. |
+| `tests/unit/` and `tests/e2e/` | Unit tests, and one browser test per spec. |
+| `specs/` | What each feature does, and how we check it. |
+| `docs/` | The [player's guide](docs/how-to-play.md) and the screenshots. |
 
-In development, open `/gallery.html` to see every vehicle, person, tree, and prop on a turntable.
+In development, open `/gallery.html` to see every vehicle, person, tree and prop on a turntable.
 
-See the [specs](specs/) and the [roadmap](ROADMAP.md). Map data is © OpenStreetMap contributors (ODbL). See the [credits](public/ASSET_CREDITS.md).
+Map data is © OpenStreetMap contributors (ODbL). Sounds, motion clips and other assets are CC0 or public domain; see the [credits](public/ASSET_CREDITS.md).

@@ -1,0 +1,264 @@
+# How to play Anything Simulator
+
+A player's guide to the game: getting around, the missions, the monsters, and everything else there is to do in Mill Valley. For how to install and run the game, see the [README](../README.md#run-it-locally). For exactly how each feature works, see the [specs](../specs/).
+
+![Standing downtown beside the green Maluch, with bikes and a scooter parked on the sidewalk](screenshots/downtown.jpg)
+
+## Contents
+
+- [Getting started](#getting-started)
+- [Staying alive](#staying-alive)
+- [Driving and riding](#driving-and-riding)
+- [Flying](#flying)
+- [Weapons](#weapons)
+- [Monsters](#monsters)
+- [The story: The Night Things](#the-story-the-night-things)
+- [Garages](#garages)
+- [Activities](#activities)
+- [The police](#the-police)
+- [Water and diving](#water-and-diving)
+- [Day, night and weather](#day-night-and-weather)
+- [Getting around](#getting-around)
+- [Playing on an iPad, and with friends](#playing-on-an-ipad-and-with-friends)
+- [All the keys](#all-the-keys)
+
+## Getting started
+
+1. Click **Character** on the start menu to make your character: name, skin, height, build, hair, facial hair, glasses and clothes. **Surprise me** picks something random.
+2. Click **Play**. The mouse is captured so you can look around. **Esc** lets it go and pauses.
+3. You're standing downtown on Lytton Square, next to a green Fiat 126p "Maluch". Walk up to it and press **E** to get in.
+4. Mayor Rosa is just down the sidewalk with a yellow **!** over her head. Talk to her to start the story, or just go explore.
+
+The box at the top right always tells you what to do next, and the arrow at the top center gives turn-by-turn directions. A gold beacon in the world and a gold star on the minimap mark where to go.
+
+![The character creator, with rows for skin, height, build, hair, glasses and clothes](screenshots/character-creator.jpg)
+
+## Staying alive
+
+- You have **100 health**, shown as the bar under your vehicle's name. After 5 seconds without getting hurt, it comes back by itself.
+- Things that hurt: jumping out of a moving car, getting hit by a car, crashing, falling, monsters, coyotes and mountain lions, and running out of breath underwater.
+- **First-aid kits** sit outside the fire stations, schools, the library and town hall. A kit heals 50 if you're hurt, or goes in your pocket (up to 3) and gets used by itself when your health drops below 30.
+- At zero you're knocked out. You wake up downtown 3 seconds later with full health.
+
+## Driving and riding
+
+Walk up to any vehicle and press **E**. There are 22 kinds to try.
+
+| Kind | Vehicles |
+| --- | --- |
+| Cars | Fiat 126p Maluch, Compact, Coupe, Hatchback, Sedan, Wagon, Minivan, SUV, Sports car |
+| Trucks | Off-roader, Trail pickup |
+| Police | Police cruiser (press **L** for lights and siren) |
+| Bicycles | BMX, Road bike, Mountain bike |
+| Motorcycles | Scooter, Dirt bike, Sport bike, Cruiser |
+| Airplanes | Cessna 172, Cessna A-37B jet, C-130 Hercules |
+
+- **W** is the gas, **S** brakes and then reverses, **A/D** steer, and **Space** is the handbrake. Pull it in a corner to slide around!
+- Every vehicle has its own grip. The sports car, coupe and police cruiser can power-slide, and anything slides on dirt and grass.
+- **Taking cars:** walk up to a slow or stopped car in traffic and press **E**. Most drivers stop when you step in front of them. Some steer around you, and a few reckless ones don't stop at all.
+- **Parked cars** on driveways and residential streets become real cars when you get close, so you can take those too.
+- **Getting out:** **E** works at any speed. Slow, and you tuck and roll. Fast, and you ragdoll down the road, and it hurts a lot.
+- **Damage:** crashes dent the car where you hit. A badly damaged car steams, then smokes and loses power, and finally the engine is wrecked. **R** tows it back to its spot, good as new, or a garage fixes it.
+- **Your car:** a car you leave behind drives itself home once you can't see it. You can make any car or bike *yours* at a garage or in the pause menu, and it will wait for you at the start.
+
+## Flying
+
+The Cessna 172 and A-37B jet are parked at **Richardson Bay Airfield**, an island airstrip in the bay. The C-130 Hercules is on the same apron, and another Cessna waits at the **Stinson Beach Airport** on the coast.
+
+**Taking off**
+
+1. Get in and push **W** to add throttle.
+2. Point the mouse where you want to go. The plane steers to follow the circle on screen.
+3. Taxi onto the runway and line up with it. Give it full throttle.
+4. When you're going fast enough, pull the mouse back (down) to lift the nose, like pulling back on a yoke.
+
+**In the air**
+
+- Move the mouse to aim, and the plane banks and turns toward it. Pull back to climb, push forward to dive.
+- **W/S** set the throttle. **A/D** work the rudder, and **↓/↑** override the pitch.
+- Fly too slowly and the wing stalls! Keep your speed up in turns.
+- The HUD always points to the nearest runway.
+
+**Landing**
+
+Line up with a runway, throttle back, and come down gently. Touch down with your wings level and a slow descent, then hold **Space** to brake. Coming in too hard, banked, or nose-first is a crash. After a crash, **E** climbs out and **R** resets the plane.
+
+**The C-130 Hercules and the parachute**
+
+- Press **B** to lower the rear ramp. On the ground, you can drive a car or bike right up into the hold.
+- Fly it anywhere, land, lower the ramp, and drive out.
+- Or open the ramp in the air and press **E** to jump. You fall, steering a little with **WASD**. **Space** opens your parachute (it opens by itself 150 m above the ground). The empty plane keeps flying on its own.
+
+![Floating down under a parachute over the bay and the hills](screenshots/parachute.jpg)
+
+## Weapons
+
+Weapons work on foot. **1–4** pick one, **Q** or **0** puts it away, and the mouse wheel cycles through them. Click to swing or fire, and hold to keep firing. Right-click aims over your shoulder, and the rifle zooms in. **F** reloads.
+
+| Weapon | Good for |
+| --- | --- |
+| **1** Bat | Up close. Shoves things away. Great against slimes. |
+| **2** Pistol | Fast shots, 12 to a magazine. |
+| **3** Shotgun | Eight pellets at a time, up close. Great against zombie packs. |
+| **4** Rifle | One big, accurate shot, far away. Great against brutes. |
+
+Ammo never runs out, but magazines do. Every hit is a cartoon knockout with no gore. People fall over and get back up, crowds run off, cars stall and smoke, and coyotes and mountain lions fade away.
+
+Cars can carry weapons too. See [Garages](#garages).
+
+## Monsters
+
+Monsters roam outside the safe areas, and there are more at night. **Downtown, the airfield, Tam Valley Elementary, Stinson Beach, Muir Beach and Sausalito are safe.** Monsters never come in. When one is close, the HUD warns **Monsters nearby!**
+
+| Monster | What it does | Beat it with |
+| --- | --- | --- |
+| **Zombie** | Shambles in packs of 4–8 and bites. Slow, but there are lots of them. | Shotgun |
+| **Runner** | Sprints out of the dark, only at night. Hard to hit. | Anything. Every hit knocks it over. |
+| **Brute** | Huge, 3 m tall. Smashes you flying, and cars bounce off it. | Rifle, or a car with a ram plate at speed |
+| **Slime** | Oozes along the creeks. Bullets mostly pass through, and big ones split in two. | The bat |
+
+On foot, monsters notice you from 40 m (60 m at night). In a car you can run over zombies, runners and slimes, but they claw at the car, and a brute's smash costs a lot of condition.
+
+![Zombies, a slime and runners coming out of the redwoods at dusk on the Old Railroad Grade](screenshots/zombies-at-dusk.jpg)
+
+## The story: The Night Things
+
+Monsters have been creeping out of the hills, and Mill Valley needs help. People with a yellow **!** over them have something new to say. Walk up and press **E** to talk. **E**, **Space** or **Enter** moves the conversation on, and the buttons pick your answers.
+
+| # | Mission | What to do |
+| --- | --- | --- |
+| 1 | Strange Things | Talk to Mayor Rosa Alvarez on Lytton Square. |
+| 2 | Sightings | Check the three monster sightings at the edge of town: claw marks, a slime trail and a smashed fence. |
+| 3 | Report | Tell Dr. Priya Patel what you saw, outside the library. |
+| 4 | Samples | Defeat slimes by the creek and collect 3 slime samples for Dr. Patel. Samples only last 60 seconds on the ground! |
+| 5 | Gear Up | Get a weapon fitted to a car at a garage. Dee Okafor the mechanic can help. |
+| 6 | Hold the Line | Get to Tam Valley Elementary and stop 12 monsters before they reach the schoolyard. If three get in, the wave starts over. |
+| 7 | The Source | Talk to Ranger Kai Moana at the bottom of the Old Railroad Grade. |
+| 8 | The Nest | Destroy the huge, pulsing nest at the top of the Old Railroad Grade. It keeps sending out helpers while you're close. Rockets and rifles hurt it most. |
+| 9 | Home | Tell Mayor Rosa. Mill Valley is safe (mostly). |
+
+**Tips:** bring a car with a rocket pod to the nest. Coach Sam Lee at the school and Pilot Lou Fontaine at the airfield have things to say too.
+
+**Also hidden around town:**
+
+- **20 golden acorns**, 12 in the parks and 8 along the fire roads.
+- **Discoveries:** every named park, playground, viewpoint, museum and landmark counts when you get within 30 m. Ten discoveries unlock gold paint at the garages.
+
+**J** opens your journal with the current mission, finished missions, your items, acorns and discoveries, medals, and your photo album. The game saves your progress as you go. **New story** on the pause menu starts over.
+
+## Garages
+
+Mill Valley's real repair shops, tire shops and car dealers are garages, marked with a wrench on the map. Stop on the pad in front and the garage panel opens. It's all free.
+
+- Every visit **repairs** the car and **refills** its ammo.
+- **Weapon:** twin machine guns (300 rounds) or a rocket pod (12 rockets). Click to fire straight ahead. Shots lean toward a target close to the line the car is pointing.
+- **Front:** a steel **ram plate** takes the hit in head-on crashes and hurts monsters you run into.
+- **Armor plates** halve all damage to the car.
+- **Paint:** eight colors, plus gold after ten discoveries.
+- **Make this my car** sets the car that waits for you at the start.
+
+Bikes can get repairs and paint, but no weapons or armor.
+
+![The garage panel with a rocket pod and ram plate fitted to the Trail pickup](screenshots/garage.jpg)
+
+## Activities
+
+You can do these any time, as often as you like. Only one runs at a time, and **X** quits it.
+
+**Time trials.** Drive into a green start arch in any car or on any bike and stop. After 3-2-1, race through every checkpoint in order. Beat the gold, silver or bronze time for a medal.
+
+| Trial | Road |
+| --- | --- |
+| Miller Avenue Sprint | Miller Avenue, out of downtown |
+| Panoramic Climb | Panoramic Highway, up the side of Mt. Tam |
+| Camino Alto Hill | Camino Alto |
+| Blithedale Ridge Run | Blithedale Ridge Fire Road (dirt!) |
+
+The original race is still at the **Old Railroad Grade**. Take the Trail pickup through the start gate and race three checkpoints to the finish. There's a muddy stretch on the way.
+
+**Find Biscuit.** Maya is in the park near downtown with a blue **?** over her. Her dog Biscuit has run off again. A circle on the map shows where to search, and every few seconds you hear him bark and which way he is. Walk up to him, and he follows you home.
+
+**Pizza delivery.** Chef Gio at the pizza place downtown has a shift of 5 deliveries to real houses around town. Stop at the curb before the timer runs out. Faster deliveries earn more stars. If the time runs out, the pizza gets cold and the shift ends.
+
+**Photos.** Camera tripods stand on the town's peaks and lookouts. Walk up, face Mt. Tamalpais, Richardson Bay or downtown (the game tells you which), and press **P**. The photo goes in your journal's album. Away from a tripod, **P** tells you where the nearest one is.
+
+## The police
+
+Police cruisers patrol in traffic, two officers guard the **Mill Valley Police Department**, and officers walk the beat downtown. You can take one of the two cruisers parked at the station and run its lights and siren with **L**.
+
+**Pull over!** Drive 75% faster than the speed limit where a cop can see you, and you get 5 seconds to stop. Stop, and you just get a warning. Keep going, and it's a chase. Carjacking, hitting people, or attacking the police where a cop sees it starts a chase right away.
+
+**The chase gets worse the longer it lasts:**
+
+| Time | Wanted | What happens |
+| --- | --- | --- |
+| 0 s | ★ | One cruiser chases you. |
+| 30 s | ★★ | A second cruiser joins. |
+| 60 s | ★★★ | A roadblock across the road ahead. |
+| 90 s | ★★★★ | A third cruiser, and now they ram you. |
+
+Nobody shoots. **To escape**, stay out of every cop's sight for 20 seconds. If you're stopped next to a cop for 3 seconds, you're **Busted!** and spend a minute in the barred cell at the station. Your car goes home, and any activity ends. The police can't follow you into the air.
+
+## Water and diving
+
+Richardson Bay has waves that grow in a storm, and the Pacific rolls into real surf at Stinson Beach and Muir Beach.
+
+- Walk or swim into the water. Hold **C** to dive down, and let go to float back up.
+- You can hold your breath for **25 seconds**, shown by the breath bar. It refills at the surface. When it runs out, you start getting hurt.
+- Down on the bay floor are schools of fish, leopard sharks, bat rays, seals, crabs, rocky reefs, kelp, and a **sunken sailboat** in the deepest spot.
+- **Don't drive into the bay!** Cars sink. When the water's over your head, press **E** to get out and swim, and **R** tows the car back.
+
+![Diving in Richardson Bay among a school of fish](screenshots/diving.jpg)
+
+## Day, night and weather
+
+- A whole day takes 24 minutes. The game starts at 2 pm.
+- At night the windows, streetlights and headlights come on, the stars come out, and more monsters roam. Runners only come out at night.
+- Fog rolls in over the ridge in the mornings and evenings. The weather changes too, with wind, rain and storms that whip up the waves.
+- In **Settings** you can pin the time (morning, noon, sunset or night) and the weather.
+
+## Getting around
+
+- **Tab** opens the big map. The minimap is at the bottom left.
+- The **pause menu** (Esc) has fast travel to Downtown Mill Valley, the Old Railroad Grade, Richardson Bay Airfield, Tam Valley Elementary, Stinson Beach, Muir Beach, Sausalito and Stinson Beach Airport. Each has a car waiting nearby.
+- **Directions** in the pause menu plan a route along the streets or trails to any of those places, or to the nearest ride, with turn-by-turn calls. Without a choice, directions lead to your current goal.
+- You can't fast-travel from inside a vehicle or with the police after you.
+- **R** resets you or your vehicle if you get stuck.
+
+![The big map, with Mill Valley, Mt. Tamalpais, the coast and Sausalito](screenshots/big-map.jpg)
+
+## Playing on an iPad, and with friends
+
+Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. Open the setup page it prints on each iPad or phone once to trust it.
+
+- **Touch controls** work like Minecraft on the iPad. A stick at the bottom left moves you, dragging anywhere else looks around, and the buttons at the bottom right change with what you're doing. **☰** opens the options (map, journal, chat, sound, pause) and **⋯** the actions (view, reset, horn, siren, ramp, photo, weapons).
+- **Join game** opens the lobby for up to 12 players. Pick a name and a team, chat, and start. Everyone in the lobby sees each other in town, with name tags and dots on the map. **Enter** or **T** chats during the game, and **Go to** in the lobby takes you to a friend.
+
+## All the keys
+
+| Key | On foot | Driving | Flying |
+| --- | --- | --- | --- |
+| **W A S D** | Walk | Gas, brake/reverse, steer | Throttle, rudder |
+| **Mouse** | Look | Look | Aim where to fly |
+| **Shift** | Run | | |
+| **Space** | Jump, or open the parachute | Handbrake | Wheel brakes |
+| **E** | Get in, talk, take a car | Get out | Get out (after landing), or jump from the C-130 |
+| **Click** | Swing or fire | Fire car weapons | |
+| **Right-click** | Aim | | |
+| **1 2 3 4** | Bat, pistol, shotgun, rifle | | |
+| **Q** or **0** | Put the weapon away | | |
+| **F** | Reload | | |
+| **C** | Dive (in water) | | |
+| **H** | | Horn (or bell) | |
+| **L** | | Police lights and siren | |
+| **B** | | | C-130 ramp |
+| **↓ ↑** | | | Pitch |
+| **V** | First or third person | First or third person | First or third person |
+| **R** | Reset | Tow the car back | Reset the plane |
+| **P** | Take a photo | | |
+| **X** | Quit the activity | Quit the activity | Quit the activity |
+| **Tab** | Big map | Big map | Big map |
+| **J** | Journal | Journal | Journal |
+| **M** | Mute | Mute | Mute |
+| **Enter** or **T** | Chat (with friends) | Chat | Chat |
+| **Esc** | Pause | Pause | Pause |
