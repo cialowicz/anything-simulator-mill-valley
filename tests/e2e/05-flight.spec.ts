@@ -101,3 +101,39 @@ test('bail out of the A-37B in flight with E, then open the parachute with E', a
   await advanceTime(page, 1000);
   await expect(page.locator('#mode')).toHaveText('Parachute');
 });
+
+test('nav lights: dark when parked, steady with a flashing beacon aboard, halos at night', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  const panel = page.locator('#settings-panel');
+  if (!(await panel.evaluate((d) => (d as HTMLDetailsElement).open))) await panel.locator('summary').click();
+  await page.getByLabel('Time of day').selectOption('night');
+  await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 400);
+  type Lit = { position: boolean; beacon: boolean; strobe: boolean; halos: number } | null;
+  const lit = (id: string) =>
+    page.evaluate((id) => {
+      const { vehicles } = (window as unknown as { simulator: { vehicles: Map<string, { navLit: Lit }> } }).simulator;
+      return vehicles.get(id)?.navLit ?? null;
+    }, id);
+  // The A-37B, parked with nobody aboard, is dark.
+  expect(await lit('jet')).toEqual({ position: false, beacon: false, strobe: false, halos: 0 });
+  await expect(page.locator('#prompt')).toContainText('Cessna A-37B');
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  await expect(page.locator('#mode')).toHaveText('Cessna A-37B');
+  // Aboard: position lights on, the beacon flashes within a second, no strobes on the ground.
+  let beacon = false;
+  for (let i = 0; i < 16; i++) {
+    await advanceTime(page, 80);
+    const l = (await lit('jet'))!;
+    expect(l.position).toBe(true);
+    expect(l.strobe).toBe(false);
+    expect(l.halos).toBeGreaterThanOrEqual(3);
+    beacon ||= l.beacon;
+  }
+  expect(beacon).toBe(true);
+});

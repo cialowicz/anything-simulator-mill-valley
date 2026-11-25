@@ -145,7 +145,7 @@ class RemoteVehicle {
     this.rig = new VehicleRig(app, 'remote:' + key, built);
   }
 
-  update(dt: number, p: RidePose) {
+  update(dt: number, p: RidePose, world: PhysicsWorld, eye: { x: number; y: number; z: number }) {
     const spec = specs[this.model];
     this.rig.root.setPosition(p.x, p.y, p.z);
     this.rig.root.setRotation(new Quat(p.q[0], p.q[1], p.q[2], p.q[3]));
@@ -168,6 +168,8 @@ class RemoteVehicle {
       this.rig.beacons.red.enabled = lit === 'red';
       this.rig.beacons.blue.enabled = lit === 'blue';
     }
+    // Their aircraft's lights: on while they fly it, strobing off the ground.
+    this.rig.nav?.update(this.flash, true, p.y - world.ground(p.x, p.z, p.y + 1).y > 1.5, new Vec3(eye.x, eye.y, eye.z));
     const ramp = this.rig.model.ramp;
     if (this.rig.ramp && ramp) this.rig.ramp.setLocalEulerAngles(((ramp.closed + (ramp.open - ramp.closed) * p.ramp) * 180) / Math.PI, 0, 0);
   }
@@ -258,7 +260,7 @@ export class RemotePlayers implements Rides {
         r.walker.setLook(sanitizeHero({ look: player.look ?? {} }).look);
       }
       r.pose = pose;
-      this.place(dt, r, pose);
+      this.place(dt, r, pose, eye);
       // The name tag, in the player's color, within range and in front of the camera.
       const color = playerColor(client.view, player.id);
       // Just above the head, or the roof of the vehicle.
@@ -274,7 +276,7 @@ export class RemotePlayers implements Rides {
     }
   }
 
-  private place(dt: number, r: Remote, p: NetPose) {
+  private place(dt: number, r: Remote, p: NetPose, eye: { x: number; y: number; z: number }) {
     if (p.k === 'foot') {
       this.dropVehicle(r);
       const hold: Hold | undefined = p.w ? { weapon: p.w, pitch: p.pitch, swing: -1, recoil: 0 } : undefined;
@@ -302,7 +304,7 @@ export class RemotePlayers implements Rides {
       this.dropVehicle(r);
       r.vehicle = new RemoteVehicle(this.app, key, model, p.paint);
     }
-    r.vehicle.update(dt, p);
+    r.vehicle.update(dt, p, this.world, eye);
     const spec = specs[model];
     const saddle = spec.kind === 'car' && spec.bike ? r.vehicle.saddle : null;
     if (saddle && spec.kind === 'car') r.walker.ride(dt, saddle, spec.style, p.speed, spec.wheelRadius);
