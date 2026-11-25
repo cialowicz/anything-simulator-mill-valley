@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../../src/gameplay/vehicles';
-import { PoseTrack, ServerClock, parseLook, parsePose, playerColor, playerColors, presenceRules, type FootPose, type RidePose, type SeatPose } from '../../src/net/presence';
+import { PoseTrack, ServerClock, blendPose, parseLook, parsePose, playerColor, playerColors, presenceRules, type FootPose, type RidePose, type SeatPose } from '../../src/net/presence';
 
 const foot = (x: number, z: number, yaw = 0, extra: Partial<FootPose> = {}): FootPose => ({
   k: 'foot',
@@ -111,6 +111,29 @@ describe('checking an update', () => {
       { ...foot(0, 0), k: 'fly' },
     ];
     for (const b of bad) expect(parsePose(b), JSON.stringify(b)).toBeNull();
+  });
+});
+
+describe('a rag doll between players', () => {
+  const points = (k: number) => Array.from({ length: 48 }, (_, i) => Math.round(Math.sin(i + k) * 80) / 100);
+  const q: [number, number, number, number] = [0, 0, 0, 1];
+
+  it("carries a tumbling body's points, and blends them", () => {
+    const a = parsePose(foot(0, 0, 0, { tq: q, rd: points(0) })) as FootPose;
+    expect(a.rd).toEqual(points(0));
+    const b = foot(0, 0, 0, { tq: q, rd: points(1) });
+    const mid = blendPose(a, b, 0.5) as FootPose;
+    expect(mid.rd![3]).toBeCloseTo((points(0)[3] + points(1)[3]) / 2, 6);
+  });
+
+  it('drops a doll that is the wrong size or far-flung, but keeps the pose', () => {
+    for (const rd of [points(0).slice(1), points(0).map((v, i) => (i === 5 ? 9 : v)), 'doll']) {
+      const p = parsePose({ ...foot(0, 0, 0, { tq: q }), rd }) as FootPose;
+      expect(p).not.toBeNull();
+      expect(p.rd).toBeUndefined();
+    }
+    // Only with a tumble.
+    expect((parsePose(foot(0, 0, 0, { rd: points(0) })) as FootPose).rd).toBeUndefined();
   });
 });
 

@@ -120,6 +120,30 @@ describe('getting out at speed', () => {
     }
   });
 
+  it('goes down as a rag doll when a car hits you, even a slow one', () => {
+    const game = testGame();
+    game.resume();
+    game.tumble(new V3(0, 0, -5), 'flop', { velocity: new V3(0, 0, -5), away: new V3(1, 0, 0) });
+    expect(game.walker.tumble?.mode).toBe('flop');
+    expect(game.walker.tumble?.doll).toBeDefined();
+    for (let t = 0; t < 9 && game.walker.tumble; t += dt) game.step(dt, new Set());
+    expect(game.walker.tumble).toBeNull();
+    expect(game.walker.lyingDoll?.settled).toBe(true);
+    hold(game, [], 1.2);
+    expect(game.walker.getUp).toBe(1);
+    expect(game.walker.lyingDoll).toBeNull();
+  });
+
+  it('ragdolls out of a car at 20 m/s and gets up after waking', () => {
+    const game = testGame();
+    inMaluch(game, 20);
+    game.interact();
+    expect(game.walker.tumble?.doll).toBeDefined();
+    for (let t = 0; t < 12 && (game.walker.tumble || game.walker.getUp < 1); t += dt) game.step(dt, new Set());
+    expect(game.walker.tumble).toBeNull();
+    expect(game.walker.getUp).toBe(1);
+  });
+
   it('tumbles off walls instead of through them', () => {
     const game = testGame({ boxes: [[-3, -14, 3, -12, 4]] });
     game.resume();
@@ -130,7 +154,8 @@ describe('getting out at speed', () => {
       game.step(dt, new Set());
       closest = Math.min(closest, game.walker.z);
     }
-    expect(closest).toBeGreaterThan(-12 + 0.2);
+    // The rag doll's pelvis (0.1 m thick) rests against the wall, never past it.
+    expect(closest).toBeGreaterThan(-12 + 0.05);
     expect(game.walker.tumble).toBeNull();
   });
 

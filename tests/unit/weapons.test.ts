@@ -191,10 +191,12 @@ describe('the bat', () => {
     const front = bystander(traffic, edge, 1.5);
     const behind = bystander(traffic, edge, -1.5);
     game.selectWeapon('bat');
+    const at = { x: front.x, z: front.z };
     run(game, dt, trigger);
     run(game, 0.2);
     expect(front.down).toBeGreaterThan(0);
-    expect(Math.hypot(front.push.x, front.push.z)).toBeGreaterThan(0.1);
+    // Knocked back as a rag doll.
+    expect(Math.hypot(front.x - at.x, front.z - at.z)).toBeGreaterThan(0.1);
     expect(behind.down).toBe(0);
   });
 });

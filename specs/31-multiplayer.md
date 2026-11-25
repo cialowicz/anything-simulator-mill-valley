@@ -83,7 +83,7 @@ Once you've joined the lobby, everyone else who has joined appears in your town,
 
 Your device sends where you are 15 times a second, even while paused. Each update has your position and heading, plus one of these:
 
-- **On foot:** your walking speeds, jumping, swimming, diving, parachute, the weapon in your hand and its aim, and a tumble or knockout as your body's center and orientation.
+- **On foot:** your walking speeds, jumping, swimming, diving, parachute, the weapon in your hand and its aim, and a tumble or knockout as your body's center and orientation, with a [rag doll](34-ragdolls.md)'s 16 points relative to its pelvis.
 - **In a vehicle:** its model and paint, its position and rotation exactly as your screen draws it (a bike's lean included), its speed and steering, and its siren and cargo ramp.
 
 The server checks every update: numbers must be finite and inside the map, and names come from fixed lists. Each update is stamped with the server's clock when it arrives. Fifteen times a second, the server passes the new updates on to everyone else. A player sends at most 40 messages a second, which leaves room for chat on top of 15 updates.

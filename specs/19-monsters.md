@@ -21,7 +21,7 @@ Out past the edges of town, the hills aren't safe. Zombies shamble in slow packs
 
 - Monsters notice you on foot within 40 m (60 m at night) and come at you. A monster that loses you for 20 s wanders again.
 - If you're in a vehicle, zombies, runners and slimes claw at it, costing 3% condition per hit. A brute's smash costs 20% and shoves the vehicle.
-- A car or bike that hits a zombie, runner or slime faster than 4 m/s knocks it over and deals 6 damage per m/s of speed.
+- A car or bike that hits a zombie, runner or slime faster than 4 m/s knocks it over and deals 6 damage per m/s of speed. Zombies and runners fall as [rag dolls](34-ragdolls.md#police-officers-and-monsters) and get up where they land; defeated zombies, runners and brutes fall as rag dolls while they fade.
 - A defeated monster tips over and fades away over 2 s. Nothing gory.
 
 ## Looks and sounds

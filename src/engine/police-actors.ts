@@ -6,6 +6,7 @@ import type { Cell, Wanted } from '../gameplay/wanted';
 import { MeshData, type Color, type Vec3 as V } from '../world/lowpoly';
 import { officerLook, personModel } from '../world/models';
 import { PersonActor } from './actors';
+import { dollPose } from '../gameplay/ragdoll';
 import { meshEntity } from './meshes';
 
 export class OfficerRenderer {
@@ -32,6 +33,11 @@ export class OfficerRenderer {
       const far = Math.hypot(o.x - camera.x, o.z - camera.z) > range;
       actor.visible = !far;
       if (far) return;
+      if (o.doll) {
+        actor.apply(actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: this.heights[i], ragdoll: dollPose(o.doll) }));
+        actor.doll(o.doll);
+        return;
+      }
       if (o.down > 0) {
         actor.apply(
           actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: this.heights[i], tumble: { mode: 'flop', energy: 0, seed: o.id } }),

@@ -64,6 +64,7 @@ Walk up to any vehicle and press **E**. There are 26 kinds to try.
 - **Parked cars** on driveways and residential streets become real cars when you get close, so you can take those too.
 - **Riding together:** when you're playing with others, walk up to a car someone else is driving and press **E** to ride along. You can't steer, but you can look around, and **V** shows the view from your seat. SUVs, hatchbacks and sedans seat 5, the minivan 7, the pickup 3, the sports car 2, the Cessna 4, the A-37 2, the C-130 12, the Super Cub 2 (one behind the other), the Beaver 6, and the MD 500 5. Scooters, sport bikes and cruisers have a pillion seat. Jump out of the C-130's open ramp in flight!
 - **Getting out:** **E** works at any speed. Slow, and you tuck and roll. Fast, and you ragdoll down the road, and it hurts a lot.
+- **Watch out for people:** townspeople jump out of the way of cars they see coming, but a car from behind, or one that follows them, knocks them flying like a rag doll. They get back up and run off, and if a cop sees it, the police come after you.
 - **Damage:** crashes dent the car where you hit. A badly damaged car steams, then smokes and loses power, and finally the engine is wrecked. **Delete** tows it back to its spot, good as new, or a garage fixes it.
 - **Your car:** a car you leave behind drives itself home once you can't see it. You can make any car or bike *yours* at a garage or in the pause menu, and it will wait for you at the start.
 

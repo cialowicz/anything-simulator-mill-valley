@@ -62,7 +62,12 @@ export interface FootPose {
   pitch: number;
   /** Tumbling or knocked out: the body's orientation, its center at (x, y, z). */
   tq: Quaternion | null;
+  /** A rag doll's 16 points relative to its pelvis at (x, y, z), x, y, z each (see specs/34-ragdolls.md). */
+  rd?: number[];
 }
+
+/** Numbers in a rag doll's points. */
+export const dollLength = 48;
 
 export interface RidePose {
   k: 'ride';
@@ -120,6 +125,8 @@ export function parsePose(v: unknown): NetPose | null {
     if (o.fall !== 0 && o.fall !== 1 && o.fall !== 2) return null;
     if (!within(o.open, 0, 1) || !within(o.pitch, -4, 4)) return null;
     if (o.w !== null && !weapons.includes(o.w as NetWeapon)) return null;
+    // A doll that doesn't look like one is left out, not the whole pose.
+    const rd = Array.isArray(o.rd) && o.rd.length === dollLength && o.rd.every((n) => within(n, -4, 4)) ? (o.rd as number[]).slice() : undefined;
     return {
       k: 'foot',
       x: o.x,
@@ -137,6 +144,7 @@ export function parsePose(v: unknown): NetPose | null {
       w: o.w as NetWeapon | null,
       pitch: o.pitch,
       tq,
+      ...(rd && tq ? { rd } : {}),
     };
   }
   if (o.k === 'ride') {
@@ -223,6 +231,7 @@ export function blendPose(a: NetPose, b: NetPose, t: number): NetPose {
       open: lerp(a.open, b.open, t),
       pitch: lerp(a.pitch, b.pitch, t),
       tq: a.tq && b.tq ? nlerp(a.tq, b.tq, t) : (step as FootPose).tq,
+      ...(a.rd && b.rd ? { rd: a.rd.map((v, i) => lerp(v, b.rd![i], t)) } : (step as FootPose).rd ? { rd: (step as FootPose).rd } : {}),
     };
   }
   if (a.k === 'ride' && b.k === 'ride') {

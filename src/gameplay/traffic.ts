@@ -12,6 +12,8 @@ import { specs, type CarStyle } from './vehicles';
 import type { AirTraffic } from './air-traffic';
 import { stopSetback, type TrafficControl } from './traffic-control';
 import { laneCenter, lanesFor } from '../world/lanes';
+import { Ragdoll, type DollMover } from './ragdoll';
+import type { RigidBody } from '../physics/rigid-body';
 
 export interface RoadNetwork {
   nodes: Point[];
@@ -148,6 +150,44 @@ export interface Person {
   /** Seconds before they cry out again at a near miss. */
   hush: number;
   threat: Point;
+  /** Knocked over: the rag doll they lie as until they get up (see specs/34-ragdolls.md). */
+  doll: Ragdoll | null;
+  /** Seconds this person takes to react to a vehicle coming at them. */
+  react: number;
+  /** Seconds they've seen or heard a vehicle coming. */
+  alarm: number;
+  /** A cyclist knocked off: where the bike lies on its side. */
+  fallen: { x: number; y: number; z: number; yaw: number } | null;
+}
+
+/** Cars and people: noticing, reacting, and getting knocked over. See specs/34-ragdolls.md. */
+export const hitRules = {
+  /** A vehicle closing faster than this knocks a person over; slower, it shoves them aside. */
+  speed: 3,
+  /** A vehicle is seen within this angle of where a person faces, in degrees… */
+  sight: 100,
+  /** …and otherwise heard within this distance, m. */
+  hear: 10,
+  /** Reaction times, s. */
+  react: [0.25, 0.7] as [number, number],
+  /** Seconds a person stays down after a hit (2 s after the bat)… */
+  lie: 3,
+  /** …and at least this long once the doll has come to rest. */
+  rested: 0.5,
+  /** Most rag dolls moving at once; knocking over another settles the oldest. */
+  dolls: 8,
+  /** Dolls this far from the player settle at once, m. */
+  far: 150,
+  /** A person's mass, kg (half for a child), for the jolt to the vehicle that hits them. */
+  mass: 70,
+};
+
+/** A moving vehicle that can hit people: yours (`body`) or an NPC car (`car`). */
+interface Hitter extends DollMover {
+  /** The player is driving it. */
+  driven: boolean;
+  body?: RigidBody;
+  car?: NpcCar;
 }
 
 /** A townsperson's cry or their dog's, for sound: hit, startled by a vehicle, or a yelp. */
@@ -468,6 +508,11 @@ export class Traffic implements Npcs {
       bench: null,
       rest: 5 + (id % 7) * 3,
       threat: { x: 0, z: 0 },
+      doll: null,
+      // Spread by id rather than drawn, so the random sequence everything else uses is unchanged.
+      react: hitRules.react[0] + ((id * 0.618034) % 1) * (hitRules.react[1] - hitRules.react[0]),
+      alarm: 0,
+      fallen: null,
     };
     // About a quarter of grown-ups on foot walk a dog.
     if (!child && !cycle && !officer && this.rand() < 0.25)
@@ -864,6 +909,98 @@ export class Traffic implements Npcs {
   }
 
   /**
+   * Knocks a person over as a rag doll: pushed by a hit (`at` the part hit hardest), or swept
+   * off their feet by a vehicle. They lie `lie` seconds once the doll settles, then get up and run.
+   */
+  knock(p: Person, velocity: V3, how: { vehicle?: boolean; away?: V3; at?: V3 } = {}, lie = hitRules.lie) {
+    if (p.down <= 0) this.cry({ who: 'person', what: 'hurt', x: p.x, z: p.z, id: p.id, child: p.child, look: p.look });
+    if (!p.doll) {
+      // A cyclist comes off the saddle; the bike falls where it was.
+      if (p.cycle) p.fallen = { x: p.x, y: p.y, z: p.z, yaw: p.yaw };
+      p.doll = Ragdoll.standing(p.child ? 1.3 : 1.72, new V3(p.x, p.y + (p.cycle ? 0.45 : 0), p.z), p.yaw);
+    }
+    p.doll.launch(velocity, how);
+    p.down = Math.max(p.down, lie);
+    Object.assign(p, { panic: 0, held: 0, hop: 0, lift: 0, alarm: 0, speed: 0, bench: null });
+    p.threat = { x: p.x - velocity.x, z: p.z - velocity.z };
+    // Only so many dolls tumble at once: the oldest come to rest where they are.
+    const moving = this.people.filter((q) => q.doll && !q.doll.settled);
+    if (moving.length > hitRules.dolls) {
+      moving.sort((a, b) => b.doll!.time - a.doll!.time);
+      for (const q of moving.slice(0, moving.length - hitRules.dolls)) q.doll!.settle();
+    }
+  }
+
+  /** Vehicles that run into people knock them flying or, slowly, shove them aside. */
+  private collide(hitters: Hitter[], sim: Simulation) {
+    for (const p of this.people) {
+      if (p.doll || p.down > 0) continue;
+      outer: for (const h of hitters) {
+        const first = h.circles[0];
+        if (!first || Math.abs(first.x - p.x) > 12 || Math.abs(first.z - p.z) > 12) continue;
+        for (const c of h.circles) {
+          if (p.y + 1.7 < c.y0 || p.y > c.y1) continue;
+          const dx = p.x - c.x,
+            dz = p.z - c.z;
+          const d = Math.hypot(dx, dz);
+          const overlap = c.radius + 0.35 - d;
+          if (overlap <= 0) continue;
+          const nx = d > 1e-6 ? dx / d : 1,
+            nz = d > 1e-6 ? dz / d : 0;
+          const toward = h.velocity.x * nx + h.velocity.z * nz;
+          if (toward > hitRules.speed) {
+            this.struck(p, h, nx, nz, toward, sim);
+            break outer;
+          }
+          p.push.x += nx * overlap;
+          p.push.z += nz * overlap;
+        }
+      }
+    }
+  }
+
+  private struck(p: Person, h: Hitter, nx: number, nz: number, toward: number, sim: Simulation) {
+    const v = new V3(h.velocity.x, 0, h.velocity.z);
+    const along = v.normalize();
+    let away = new V3(nx, 0, nz).reject(along);
+    if (away.length() < 0.2) away = new V3(-along.z, 0, along.x).scale(p.id % 2 ? 1 : -1);
+    this.knock(p, v, { vehicle: true, away });
+    if (h.driven) sim.offense(p.officer ? 'police' : 'person');
+    if (h.body) {
+      // The vehicle loses the person's momentum, and you hear it.
+      const mass = hitRules.mass * (p.child ? 0.5 : 1);
+      h.body.applyImpulse(along.scale(-mass * toward * 0.9), new V3(p.x, h.body.position.y, p.z));
+      sim.thump(Math.min(7.5, 5.5 + toward * 0.1));
+    }
+    // An NPC driver who hits someone stops.
+    if (h.car && !h.car.disabled) {
+      h.car.stunned = Math.max(h.car.stunned, 3);
+      h.car.speed = Math.min(h.car.speed, toward * 0.5);
+    }
+  }
+
+  /** Lying as a rag doll: it tumbles and settles, then they lie still, get up where they are and run. */
+  private lieDown(p: Person, dt: number, sim: Simulation, hitters: Hitter[]) {
+    const doll = p.doll!;
+    const player = sim.active;
+    if (!doll.settled && Math.hypot(p.x - player.x, p.z - player.z) > hitRules.far) doll.settle();
+    const near = hitters.filter((h) => h.circles.length && Math.hypot(h.circles[0].x - p.x, h.circles[0].z - p.z) < 10);
+    doll.step(dt, this.world, near);
+    const c = doll.center;
+    p.x = c.x;
+    p.z = c.z;
+    p.y = this.world.ground(c.x, c.z, c.y + 0.5).y;
+    p.speed = 0;
+    p.down = Math.max(0, p.down - dt);
+    if (p.down > 0 || !doll.settled || doll.rested < hitRules.rested) return;
+    // Up where they landed, then back to their path from there.
+    const q = this.pointAt(p.edge, p.forward, p.s, p.side);
+    p.push = { x: p.x - q.x, z: p.z - q.z };
+    Object.assign(p, { doll: null, fallen: null, panic: 8 });
+    this.placePerson(p, dt);
+  }
+
+  /**
    * A gun aimed from `origin` along `dir`: anyone within `range` and 1.2 m of the line is held
    * up for 3 s, then runs. Officers, riders, the knocked-over and the already fleeing aren't.
    */
@@ -895,15 +1032,7 @@ export class Traffic implements Npcs {
           y1: p.y + (p.down > 0 ? 0.45 : 1.7),
           radius: p.down > 0 ? 0.8 : 0.35,
           police: p.officer,
-          hit: (_damage, push, _point, melee) => {
-            if (p.down <= 0) this.cry({ who: 'person', what: 'hurt', x: p.x, z: p.z, id: p.id, child: p.child, look: p.look });
-            p.down = melee ? 2 : 3;
-            p.panic = 0;
-            p.held = 0;
-            p.threat = { x: p.x - push.x, z: p.z - push.z };
-            p.push.x += push.x * 0.25;
-            p.push.z += push.z * 0.25;
-          },
+          hit: (_damage, push, point, melee) => this.knock(p, new V3(push.x, 0, push.z), { at: point }, melee ? 2 : hitRules.lie),
         });
       const dog = p.dog;
       if (dog && near(dog, 1))
@@ -988,7 +1117,7 @@ export class Traffic implements Npcs {
       if (Math.hypot(p.x - player.x, p.z - player.z) > this.despawn.people) {
         const spot = personSpot();
         if (spot) {
-          Object.assign(p, { edge: spot.edge, forward: spot.forward, s: spot.s, push: { x: 0, z: 0 }, hop: 0, lift: 0 });
+          Object.assign(p, { edge: spot.edge, forward: spot.forward, s: spot.s, push: { x: 0, z: 0 }, hop: 0, lift: 0, doll: null, fallen: null, down: 0 });
           p.baseSide = p.side = this.sidewalk(spot.edge);
           this.placePerson(p);
         }
@@ -1041,7 +1170,17 @@ export class Traffic implements Npcs {
     const movers = sim.vehicles
       .filter((e) => !e.physics.body.sleeping && Math.abs(e.physics.speed) > 3)
       .map((e) => ({ body: e.physics.body, width: e.spec.kind === 'car' ? e.spec.width : e.spec.wingspan, speed: Math.abs(e.physics.speed) }));
-    for (const p of this.people) this.walk(p, dt, sim, movers);
+    // Everything moving that can run into people.
+    const hitters: Hitter[] = [];
+    for (const e of sim.vehicles) {
+      const b = e.physics.body;
+      if (b.sleeping || Math.hypot(b.velocity.x, b.velocity.z) < 0.5) continue;
+      hitters.push({ circles: e.physics.footprint(), velocity: b.velocity, driven: e === sim.current, body: b });
+    }
+    for (const box of this.boxes)
+      if (Math.abs(box.car.speed) > 0.5) hitters.push({ circles: box.circles, velocity: box.velocity, driven: false, car: box.car });
+    this.collide(hitters, sim);
+    for (const p of this.people) this.walk(p, dt, sim, movers, hitters);
     this.air?.step(dt, sim);
   }
 
@@ -1584,8 +1723,15 @@ export class Traffic implements Npcs {
     return best;
   }
 
-  private walk(p: Person, dt: number, sim: Simulation, movers: { body: { position: V3; forward: V3; right: V3 }; width: number; speed: number }[]) {
+  private walk(
+    p: Person,
+    dt: number,
+    sim: Simulation,
+    movers: { body: { position: V3; forward: V3; right: V3 }; width: number; speed: number }[],
+    hitters: Hitter[] = [],
+  ) {
     if (p.dog && p.dog.down > 0) p.dog.down = Math.max(0, p.dog.down - dt);
+    if (p.doll) return this.lieDown(p, dt, sim, hitters);
     // Knocked over: lie still, then get up and run.
     if (p.down > 0) {
       p.down = Math.max(0, p.down - dt);
@@ -1625,8 +1771,12 @@ export class Traffic implements Npcs {
         p.baseSide = -p.baseSide;
       }
     }
-    // Hop away from vehicles bearing down on us.
+    // Hop away from vehicles bearing down on us: ones we see coming, or hear close behind,
+    // once we've had time to react.
     let threatened = false;
+    let aware = false;
+    const facingX = -Math.sin(p.yaw),
+      facingZ = -Math.cos(p.yaw);
     for (const m of movers) {
       const pos = m.body.position,
         f = m.body.forward,
@@ -1640,6 +1790,13 @@ export class Traffic implements Npcs {
       const lateral = (rx * r.x + rz * r.z) / rl;
       if (Math.abs(lateral) > m.width / 2 + 1.3) continue;
       threatened = true;
+      const toX = -rx,
+        toZ = -rz;
+      const distance = Math.hypot(toX, toZ);
+      const seen = toX * facingX + toZ * facingZ >= distance * Math.cos((hitRules.sight * Math.PI) / 180);
+      if (!seen && distance > hitRules.hear) continue;
+      aware = true;
+      if (p.alarm < p.react) continue;
       if (p.hop <= 0) {
         if (p.down <= 0 && p.hush <= 0) {
           p.hush = 3;
@@ -1651,6 +1808,7 @@ export class Traffic implements Npcs {
         p.hopZ = (away * r.z) / rl;
       }
     }
+    p.alarm = aware ? p.alarm + dt : 0;
     p.hush = Math.max(0, p.hush - dt);
     if (p.hop > 0) {
       p.hop -= dt;

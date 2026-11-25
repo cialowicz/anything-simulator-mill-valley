@@ -49,6 +49,8 @@ export interface Motion {
   /** Heading in radians (positive turns left), so the animator can tell when you turn. */
   yaw?: number;
   tumble?: { mode: 'tuck' | 'flop'; energy: number; seed: number };
+  /** A rag doll's pose (see specs/34-ragdolls.md), drawn as it is; getting up blends from the last one. */
+  ragdoll?: Pose;
   /** 0–1 progress of standing back up after a tumble. */
   getUp?: number;
   /** A weapon in hand. */
@@ -243,6 +245,8 @@ export class Animator {
   private cycle = 0;
   private swimTime = 0;
   private lastTumble: { mode: 'tuck' | 'flop'; seed: number } = { mode: 'tuck', seed: 0 };
+  /** The last rag doll pose, to get up from. */
+  private lastDoll: Pose | null = null;
   private readonly rig: BodyRig;
   private last: Pose | null = null;
   private state = '';
@@ -282,13 +286,19 @@ export class Animator {
       pose = this.ride(dt, m.riding);
       state = 'ride';
       this.wasAirborne = false;
+    } else if (m.ragdoll) {
+      this.lastDoll = m.ragdoll;
+      pose = mixPose(m.ragdoll, m.ragdoll, 0);
+      state = 'tumble';
+      this.wasAirborne = false;
     } else if (m.tumble) {
       this.lastTumble = { mode: m.tumble.mode, seed: m.tumble.seed };
+      this.lastDoll = null;
       pose = m.tumble.mode === 'tuck' ? tuckPose() : flopPose(this.time, m.tumble.energy, m.tumble.seed);
       state = 'tumble';
       this.wasAirborne = false;
     } else if (gettingUp) {
-      const lying = this.lastTumble.mode === 'tuck' ? tuckPose() : flopPose(0, 0, this.lastTumble.seed);
+      const lying = this.lastDoll ?? (this.lastTumble.mode === 'tuck' ? tuckPose() : flopPose(0, 0, this.lastTumble.seed));
       const t = smooth(m.getUp!);
       pose = mixPose(lying, this.stand(dt, { ...m, forward: 0, side: 0 }), t);
       state = 'getup';
@@ -316,8 +326,8 @@ export class Animator {
         if (this.landing >= landingTime) this.landing = -1;
       }
     }
-    if (m.monster && m.monster !== 'zombie' && !m.tumble) this.monsterGait(pose, m.monster);
-    const hold = m.hold && !m.tumble && !m.riding && !gettingUp && !m.swimming ? m.hold : undefined;
+    if (m.monster && m.monster !== 'zombie' && !m.tumble && !m.ragdoll) this.monsterGait(pose, m.monster);
+    const hold = m.hold && !m.tumble && !m.ragdoll && !m.riding && !gettingUp && !m.swimming ? m.hold : undefined;
     state += '|' + (hold ? hold.weapon + (hold.weapon === 'bat' && hold.swing >= 0 ? '-swing' : '') : '');
     // Joints only bend the way joints bend.
     for (const knee of ['leftShin', 'rightShin'] as const) pose.joints[knee][0] = Math.min(0, pose.joints[knee][0]);

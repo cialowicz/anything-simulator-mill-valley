@@ -6,6 +6,7 @@ import type { Monster, Monsters } from '../gameplay/monsters';
 import { MeshData } from '../world/lowpoly';
 import { monsterLook, nestGlow, nestModel, personModel, slimeModel } from '../world/models';
 import { PersonActor } from './actors';
+import { dollPose } from '../gameplay/ragdoll';
 import { glowMaterial, meshEntity, night, toMesh } from './meshes';
 
 interface Actor {
@@ -110,10 +111,12 @@ export class MonsterRenderer {
         swimming: false,
         height: 1.7,
         monster: m.kind === 'zombie' || m.kind === 'runner' || m.kind === 'brute' ? m.kind : undefined,
-        tumble: lying ? { mode: 'flop', energy: 0, seed: m.id % 7 } : undefined,
+        tumble: lying && !m.doll ? { mode: 'flop', energy: 0, seed: m.id % 7 } : undefined,
+        ragdoll: m.doll ? dollPose(m.doll) : undefined,
       });
       p.apply(pose);
-      if (lying) {
+      if (m.doll) p.doll(m.doll, a.scale * fade);
+      else if (lying) {
         const q = new Quat().setFromEulerAngles(0, (m.yaw * 180) / Math.PI, 0).mul(new Quat().setFromEulerAngles(-90, 0, 0));
         p.tumble(new Vec3(m.x, m.y + 0.15 * a.scale, m.z), q);
       } else p.stand(m.x, m.y, m.z, m.yaw);

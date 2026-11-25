@@ -20,6 +20,7 @@ import { parkedRules, type ParkedSpot } from './parked';
 import { freeSeat, rideSpec, seatPoints, settleSeat, type Ride, type Rides } from './seats';
 import { Armory, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
 import { conditionLoss, damageRules, enginePower, stage, type Dent } from './damage';
+import { Ragdoll, type DollMover } from './ragdoll';
 import {
   MountTrigger,
   autoAim,
@@ -77,6 +78,8 @@ export interface Tumble {
   seed: number;
   /** Heading of travel when the tumble began, to face when getting up. */
   heading: number;
+  /** A ragdoll's jointed body (see specs/34-ragdolls.md); a tuck is one rolling ball. */
+  doll?: Ragdoll;
 }
 
 export interface Walker {
@@ -100,6 +103,8 @@ export interface Walker {
   getUp: number;
   /** Body orientation when the last tumble ended, to blend from while getting up. */
   lying: Quat | null;
+  /** The settled rag doll to get up from, after a ragdoll. */
+  lyingDoll?: Ragdoll | null;
   /** Skydiving: horizontal velocity, and the parachute (opened, and 0–1 how full it is). */
   fall?: { vx: number; vz: number; opened: boolean; open: number } | null;
 }
@@ -411,6 +416,10 @@ export class Simulation {
   /** The strongest impact on the player's vehicle in the last step, m/s. */
   get impact() {
     return this.frameImpact;
+  }
+  /** A knock on the player's vehicle heard as a thump (running someone over), after crash damage is counted. */
+  thump(speed: number) {
+    this.frameImpact = Math.max(this.frameImpact, speed);
   }
   /** True while the player can't act: tumbling, getting up, or knocked out. */
   get helpless() {
@@ -1824,8 +1833,11 @@ export class Simulation {
     this.message('You wake up downtown, good as new.', 2.5);
   }
 
-  /** Throws the walker into a tumble with the given velocity. */
-  tumble(velocity: V3, mode?: 'tuck' | 'flop') {
+  /**
+   * Throws the walker into a tumble with the given velocity. A ragdoll is a jointed body; hit
+   * by a vehicle (`struck`, its velocity), the doll's legs are swept out from under it.
+   */
+  tumble(velocity: V3, mode?: 'tuck' | 'flop', struck?: { velocity: V3; away: V3 }) {
     const w = this.walker;
     const horizontal = Math.hypot(velocity.x, velocity.z);
     const kind = mode ?? (horizontal > 11 ? 'flop' : 'tuck');
@@ -1836,17 +1848,26 @@ export class Simulation {
       kind === 'tuck'
         ? new V3(0, 1, 0).cross(new V3(velocity.x, 0, velocity.z)).scale(1 / radius)
         : new V3(Math.sin(seed), Math.cos(seed * 1.7), Math.sin(seed * 2.3)).normalize().scale(2 + horizontal * 0.6);
+    const feet = Math.max(w.y, this.world.ground(w.x, w.z, w.y + 1).y);
+    let doll: Ragdoll | undefined;
+    if (kind === 'flop') {
+      doll = Ragdoll.standing(1.75, new V3(w.x, feet, w.z), w.yaw);
+      if (struck) doll.launch(struck.velocity, { vehicle: true, away: struck.away });
+      else doll.setVelocity(velocity, spin.scale(0.4));
+    }
     w.tumble = {
       mode: kind,
-      center: new V3(w.x, Math.max(w.y, this.world.ground(w.x, w.z, w.y + 1).y) + 0.9, w.z),
+      center: doll ? doll.center : new V3(w.x, feet + 0.9, w.z),
       velocity,
-      orientation: Quat.fromYawPitchRoll(heading),
+      orientation: doll ? doll.orientation() : Quat.fromYawPitchRoll(heading),
       spin,
       rest: 0,
       time: 0,
       seed,
       heading,
+      doll,
     };
+    w.lyingDoll = null;
     w.getUp = 1;
     w.swimming = false;
   }
@@ -2144,7 +2165,10 @@ export class Simulation {
     if (w.getUp < 1) {
       w.getUp = Math.min(1, w.getUp + dt);
       w.speed = w.forward = w.side = 0;
-      if (w.getUp >= 1) w.lying = null;
+      if (w.getUp >= 1) {
+        w.lying = null;
+        w.lyingDoll = null;
+      }
       return;
     }
     if (this.knockedOut > 0) return;
@@ -2178,7 +2202,10 @@ export class Simulation {
         if (speed > 3 && toward > 1.5 && this.time - this.lastHurt >= healthRules.grace) {
           w.x = x;
           w.z = z;
-          this.tumble(new V3(k.velocity.x * 1.1 + (dx / d) * 2, 3 + speed * 0.15, k.velocity.z * 1.1 + (dz / d) * 2), speed > 9 ? 'flop' : undefined);
+          this.tumble(new V3(k.velocity.x * 1.1 + (dx / d) * 2, 3 + speed * 0.15, k.velocity.z * 1.1 + (dz / d) * 2), 'flop', {
+            velocity: k.velocity,
+            away: new V3(dx / d, 0, dz / d),
+          });
           this.hurt(0.45 * speed * speed);
           return;
         }
@@ -2243,6 +2270,7 @@ export class Simulation {
     const w = this.walker;
     const t = w.tumble!;
     t.time += dt;
+    if (t.doll) return this.stepDoll(dt, t, t.doll);
     const radius = t.mode === 'tuck' ? 0.42 : 0.3;
     let v = t.velocity.add(new V3(0, -gravity * dt, 0));
     let c = t.center.addScaled(v, dt);
@@ -2298,6 +2326,38 @@ export class Simulation {
     if (t.rest > 0.9 && this.knockedOut <= 0) {
       Object.assign(w, { tumble: null, getUp: 0, lying: t.orientation, y: ground, vy: 0, yaw: t.heading });
     }
+  }
+
+  /** A ragdoll: the jointed body tumbles, slides and settles; hard knocks to its core hurt. */
+  private stepDoll(dt: number, t: Tumble, doll: Ragdoll) {
+    const w = this.walker;
+    const c0 = doll.center;
+    const movers: DollMover[] = this.movingCircles(c0.x, c0.z)
+      .filter((k) => Math.hypot(k.velocity.x, k.velocity.z) > 0.5)
+      .map((k) => ({ circles: [k], velocity: k.velocity }));
+    const hit = doll.step(dt, this.world, movers);
+    if (hit.wall > 6) this.hurt(6 * (hit.wall - 6));
+    if (hit.ground > 9) this.hurt(6 * (hit.ground - 9));
+    const c = doll.center;
+    const ground = this.world.ground(c.x, c.z, c.y + 0.5).y;
+    const surface = this.surfaceAt(c.x, c.z);
+    if (ground < surface - 1.25 && c.y < surface) {
+      // Splash: tumbling ends in the water.
+      this.water?.ripple?.(c.x, c.z, 1);
+      Object.assign(w, { x: c.x, z: c.z, y: surface - 1.25, vy: 0, tumble: null, getUp: 1, lying: null, lyingDoll: null, swimming: true });
+      return;
+    }
+    t.center = c;
+    t.velocity = doll.velocity();
+    t.orientation = doll.orientation();
+    w.x = c.x;
+    w.z = c.z;
+    w.y = Math.max(ground, c.y - 0.9);
+    w.speed = Math.hypot(t.velocity.x, t.velocity.z);
+    w.forward = w.side = 0;
+    t.rest = doll.settled ? t.rest + dt : 0;
+    if (doll.settled && this.knockedOut <= 0)
+      Object.assign(w, { tumble: null, getUp: 0, lying: t.orientation, lyingDoll: doll, y: ground, vy: 0, yaw: t.heading });
   }
 
   /** Angular velocity that lays a body flat on its back or front. */
