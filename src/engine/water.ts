@@ -22,9 +22,12 @@ import {
 } from 'playcanvas';
 import type { Terrain } from '../world/map';
 import { swellUniforms, waveShaderSource, waveUniforms, type OceanField, type Ripple, type Wave } from '../gameplay/water';
+import { depthPull, relativeProjectionVS } from './meshes';
 
 /** Deepest water the depth map records, in meters. */
 const maxDepth = 16;
+/** The water fades to clear over this last depth at the waterline, in meters. */
+export const shoreFade = 0.15;
 
 export interface WaterLook {
   time: number;
@@ -51,6 +54,7 @@ const waterVertex = `
 attribute vec3 aPosition;
 uniform mat4 matrix_model;
 uniform mat4 matrix_viewProjection;
+${relativeProjectionVS}
 uniform vec3 view_position;
 uniform sampler2D uDepth;
 uniform vec4 uTerrain;
@@ -81,7 +85,10 @@ void main(void) {
   vWorld = w.xyz;
   vDepth = depth;
   vExposure = exposure;
-  gl_Position = matrix_viewProjection * w;
+  gl_Position = projectRelative(w);
+  // The water is clear wherever the ground is at or above it (see the shore fade below), so it
+  // can win a near tie with a beach or mudflat. Otherwise the two flicker against each other.
+  ${depthPull('2.0')}
 }
 `;
 
@@ -102,6 +109,14 @@ ${waveShaderSource()}
 varying vec3 vWorld;
 varying float vDepth;
 varying float vExposure;
+uniform sampler2D uDepth;
+uniform vec4 uTerrain;
+// How deep the floor is right here, from the depth map (0 on land).
+float floorDepth(vec2 p) {
+  vec2 uv = (p - uTerrain.xy) * uTerrain.zw;
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return ${maxDepth.toFixed(1)};
+  return texture2D(uDepth, uv).r * ${maxDepth.toFixed(1)};
+}
 
 vec2 slope(vec2 p, float depth) {
   vec2 g = vec2(0.0);
@@ -162,7 +177,11 @@ void main(void) {
   float dist = distance(view_position, vWorld);
   float f = clamp((dist - uFog.x) / max(1.0, uFog.y - uFog.x), 0.0, 1.0);
   color = mix(color, lin(uFogColor), f);
-  gl_FragColor = vec4(srgb(color), max(alpha, foam));
+  alpha = max(alpha, foam);
+  // Fade to clear over the last ${shoreFade * 100} cm of depth. There the surface all but meets a gently
+  // sloping beach or mudflat, and the two would fight in the depth buffer and flicker.
+  if (!below) alpha *= smoothstep(0.0, ${shoreFade.toFixed(2)}, floorDepth(p));
+  gl_FragColor = vec4(srgb(color), alpha);
 }
 `;
 
@@ -171,13 +190,16 @@ attribute vec3 aPosition;
 attribute vec3 aNormal;
 uniform mat4 matrix_model;
 uniform mat4 matrix_viewProjection;
+${relativeProjectionVS}
 varying vec3 vWorld;
 varying vec3 vNormal;
 void main(void) {
   vec4 w = matrix_model * vec4(aPosition, 1.0);
   vWorld = w.xyz;
   vNormal = aNormal;
-  gl_Position = matrix_viewProjection * w;
+  // Creeks lie 7 cm above the ground: drawn like a decal on it, so they never flicker.
+  gl_Position = projectRelative(w);
+  ${depthPull('4.0')}
 }
 `;
 

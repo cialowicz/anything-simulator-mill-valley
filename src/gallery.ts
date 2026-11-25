@@ -20,7 +20,7 @@ import {
   SHADOW_PCF3_32F,
   Vec3,
 } from 'playcanvas';
-import { lowPolyMaterial, meshEntity, toMesh } from './engine/meshes';
+import { lowPolyMaterial, meshEntity, toMesh, useCameraRelativeProjection } from './engine/meshes';
 import { modelIds, specs, type VehicleSpec } from './gameplay/vehicles';
 import { MeshData, type Vec3 as V3 } from './world/lowpoly';
 import {
@@ -81,6 +81,7 @@ async function start() {
   const camera = new Entity('Camera');
   camera.addComponent('camera', { clearColor: sky, nearClip: 0.05, farClip: 2000, fov: 45 });
   app.root.addChild(camera);
+  useCameraRelativeProjection(app, camera);
   const sun = new Entity('Sun');
   sun.addComponent('light', {
     type: 'directional',

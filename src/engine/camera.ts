@@ -8,6 +8,14 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const perFrame = (amount: number, dt: number) => 1 - Math.pow(1 - amount, dt * 60);
 const angleLerp = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 
+/**
+ * Near clip planes. First-person views (on foot, in a cockpit, through a scope) need a close
+ * one so nothing near the eye clips. Third-person cameras keep 0.3 m clear of walls and ground
+ * (see `CameraRig.clear`), so they can use a farther one, which gives the depth buffer 2.5× the
+ * precision everywhere and keeps distant surfaces from flickering.
+ */
+export const nearClip = { firstPerson: 0.12, thirdPerson: 0.3 };
+
 export class CameraRig {
   private chaseYaw = 0;
   private smoothed: Vec3 | null = null;
@@ -35,6 +43,7 @@ export class CameraRig {
 
   /** A slow turntable around the walker, for the character creator. */
   showcase(dt: number, sim: Simulation) {
+    this.camera.camera!.nearClip = nearClip.thirdPerson;
     const w = sim.walker;
     this.turn += dt * 0.45;
     // A front three-quarter view that sways from side to side.
@@ -52,6 +61,8 @@ export class CameraRig {
   update(dt: number, sim: Simulation, intro: boolean) {
     const cam = this.camera;
     const w = sim.walker;
+    const scoped = !sim.current && sim.armory.current === 'rifle' && sim.armory.aiming;
+    cam.camera!.nearClip = !intro && (sim.firstPerson || scoped) ? nearClip.firstPerson : nearClip.thirdPerson;
     if (intro) {
       // An establishing shot of your car at the curb.
       const maluch = sim.entry(sim.layout.yours);

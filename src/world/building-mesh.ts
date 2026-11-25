@@ -1,7 +1,7 @@
 // Low-poly buildings extruded from their OpenStreetMap footprints: gradient walls, a band of
 // windows per floor, hip roofs on rectangular houses, pyramid roofs on small convex ones and
 // flat roofs on everything else.
-import { MeshData, mix, type Color, type Vec3 } from './lowpoly';
+import { MeshData, decalLayer, mix, type Color, type Vec3 } from './lowpoly';
 import type { Building, Point } from './map';
 import { signedArea, triangulate } from './triangulate';
 import { hash } from './trees';
@@ -13,8 +13,11 @@ const roofColors = [0x5b5550, 0x6e4f43, 0x50605a, 0x7b6a5a, 0x8c513f, 0x4e5866];
 const flatRoof = 0x8c8a85;
 const glass: Color = 0x35505d;
 
-/** Adds a face, flipping it if needed so its normal points the way `toward` says. */
-export function facing(mesh: MeshData, points: Vec3[], colors: Color | Color[], toward: Vec3) {
+/**
+ * Adds a face, flipping it if needed so its normal points the way `toward` says, at depth
+ * `layer` (see `MeshData.polygon`).
+ */
+export function facing(mesh: MeshData, points: Vec3[], colors: Color | Color[], toward: Vec3, layer = 0) {
   let nx = 0,
     ny = 0,
     nz = 0;
@@ -29,7 +32,7 @@ export function facing(mesh: MeshData, points: Vec3[], colors: Color | Color[], 
     points = points.slice().reverse();
     if (Array.isArray(colors)) colors = colors.slice().reverse();
   }
-  mesh.polygon(points, colors);
+  mesh.polygon(points, colors, layer);
 }
 
 function isConvex(ring: Point[]) {
@@ -109,6 +112,7 @@ export function addBuilding(mesh: MeshData, b: Building, seed: number, lit?: Mes
           ],
           [glass, glass, mix(glass, 0x9cc3d2, 0.55), mix(glass, 0x9cc3d2, 0.55)],
           out,
+          decalLayer(0.04),
         );
         windows++;
       }
@@ -427,7 +431,7 @@ export function addDetailedBuilding(mesh: MeshData, b: Building, seed: number, o
     const ox = w.out[0] * off,
       oz = w.out[2] * off;
     const p = (t: number, y: number): Vec3 => [w.a.x + w.ux * t + ox, y, w.a.z + w.uz * t + oz];
-    facing(target, [p(t0, y0), p(t1, y0), p(t1, y1), p(t0, y1)], color, w.out);
+    facing(target, [p(t0, y0), p(t1, y0), p(t1, y1), p(t0, y1)], color, w.out, decalLayer(off));
   };
   /** A quad sticking straight out of wall `w` at height y, from `d0` to `d1` out, sloping by `drop`. */
   const ledge = (target: MeshData, w: (typeof walls)[number], t0: number, t1: number, y: number, d0: number, d1: number, drop: number, color: Color, up: boolean) => {

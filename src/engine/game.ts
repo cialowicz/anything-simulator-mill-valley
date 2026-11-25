@@ -40,11 +40,11 @@ import { propColliders } from '../world/models';
 import { placeColliders } from '../physics/world';
 import { ParkObstacles, layOutParks } from '../world/parks';
 import { createHud } from './hud';
-import { CameraRig } from './camera';
+import { CameraRig, nearClip } from './camera';
 import { NpcRenderer, PlayerVehicleActor, WalkerActor } from './actors';
 import { WorldRenderer } from './world-render';
 import { GameClock, fogDistance, skyAt } from '../gameplay/sky';
-import { setNightGlow } from './meshes';
+import { setNightGlow, useCameraRelativeProjection } from './meshes';
 import { TrafficControl } from '../gameplay/traffic-control';
 import { Wildlife, type Habitat } from '../gameplay/animals';
 import { AnimalRenderer } from './animals';
@@ -191,8 +191,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Warm, bright fill so walls in shade keep their paint colors.
   app.scene.ambientLight = new Color(0.6, 0.6, 0.58);
   const camera = new Entity('Camera');
-  camera.addComponent('camera', { clearColor: horizon, nearClip: 0.12, farClip: 9500, fov: 60 });
+  camera.addComponent('camera', { clearColor: horizon, nearClip: nearClip.thirdPerson, farClip: 9500, fov: 60 });
   app.root.addChild(camera);
+  useCameraRelativeProjection(app, camera);
   const sun = new Entity('Sun');
   sun.addComponent('light', {
     type: 'directional',

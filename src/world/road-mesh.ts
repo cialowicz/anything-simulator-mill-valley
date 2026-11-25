@@ -9,6 +9,15 @@ import type { Terrain } from './map';
 /** Height above the terrain for each kind (shared with the physics ground). */
 export const lift = roadLift;
 
+/**
+ * Depth layers (see `MeshData.polygon`) from a ribbon's edge to its middle. They rise the way
+ * its color lightens, so where two ribbons overlap the one nearer its own middle always wins.
+ * Where they tie, their colors match and nothing can flicker. Junction patches stay at 0.
+ */
+export const surfaceLayers = [4, 12] as const;
+/** Painted lines, above every road surface. */
+export const paintLayers = [14, 22] as const;
+
 const asphalt: Color = 0x5a5e61;
 const dirt: Color = 0xb59c72;
 const trail: Color = 0xc4ab84;
@@ -63,6 +72,7 @@ export function ribbon(
   color: Color,
   offset = 0,
   drape?: { terrain: Terrain; raise: number },
+  layers: readonly [number, number] = surfaceLayers,
 ) {
   const s = sides(points);
   const edgeColor = mix(color, 0x000000, 0.12);
@@ -76,8 +86,8 @@ export function ribbon(
       t,
     });
     for (let i = 1; i < points.length; i++) {
-      drapePolygon(mesh, drape.terrain, drape.raise, [at(i - 1, -w, 0), at(i - 1, 0, 1), at(i, 0, 1), at(i, -w, 0)], edgeColor, centerColor);
-      drapePolygon(mesh, drape.terrain, drape.raise, [at(i - 1, 0, 1), at(i - 1, w, 0), at(i, w, 0), at(i, 0, 1)], edgeColor, centerColor);
+      drapePolygon(mesh, drape.terrain, drape.raise, [at(i - 1, -w, 0), at(i - 1, 0, 1), at(i, 0, 1), at(i, -w, 0)], edgeColor, centerColor, layers);
+      drapePolygon(mesh, drape.terrain, drape.raise, [at(i - 1, 0, 1), at(i - 1, w, 0), at(i, w, 0), at(i, 0, 1)], edgeColor, centerColor, layers);
     }
     return;
   }
@@ -96,8 +106,9 @@ export function ribbon(
     const [l0, c0, r0] = row[i - 1],
       [l1, c1, r1] = row[i];
     // Travel along +z with right = -x: these quads wind counter-clockwise seen from above.
-    mesh.polygon([l0, c0, c1, l1], [edgeColor, centerColor, centerColor, edgeColor]);
-    mesh.polygon([c0, r0, r1, c1], [centerColor, edgeColor, edgeColor, centerColor]);
+    const [edge, middle] = layers;
+    mesh.polygon([l0, c0, c1, l1], [edgeColor, centerColor, centerColor, edgeColor], [edge, middle, middle, edge]);
+    mesh.polygon([c0, r0, r1, c1], [centerColor, edgeColor, edgeColor, centerColor], [middle, edge, edge, middle]);
   }
 }
 
@@ -112,11 +123,12 @@ function dashes(
   off: number,
   offset = 0,
   drape?: { terrain: Terrain; raise: number },
+  layers: readonly [number, number] = paintLayers,
 ) {
   let run = 0;
   let current: Point[] = [];
   const flush = () => {
-    if (current.length > 1) ribbon(mesh, current, width, (x, z) => height(x, z), color, offset, drape);
+    if (current.length > 1) ribbon(mesh, current, width, (x, z) => height(x, z), color, offset, drape, layers);
     current = [];
   };
   for (let i = 0; i < points.length; i++) {
@@ -160,12 +172,12 @@ export function addRoad(mesh: MeshData, world: MillValley, edge: Edge) {
   const lineHeight = (x: number, z: number, i = 0) => surface(x, z, i) + 0.02;
   const paved = !edge.unpaved;
   if (paved && !edge.oneway && edge.kind >= Kind.Primary && edge.kind <= Kind.Tertiary) {
-    ribbon(mesh, points, 0.12, lineHeight, 0xe3b833, -0.13, paint);
-    ribbon(mesh, points, 0.12, lineHeight, 0xe3b833, 0.13, paint);
+    ribbon(mesh, points, 0.12, lineHeight, 0xe3b833, -0.13, paint, paintLayers);
+    ribbon(mesh, points, 0.12, lineHeight, 0xe3b833, 0.13, paint, paintLayers);
   }
   if (paved && edge.kind === Kind.Motorway) {
-    ribbon(mesh, points, 0.15, lineHeight, 0xe8e6df, edge.width / 2 - 0.5, paint);
-    ribbon(mesh, points, 0.15, lineHeight, 0xe3b833, -edge.width / 2 + 0.5, paint);
+    ribbon(mesh, points, 0.15, lineHeight, 0xe8e6df, edge.width / 2 - 0.5, paint, paintLayers);
+    ribbon(mesh, points, 0.15, lineHeight, 0xe3b833, -edge.width / 2 + 0.5, paint, paintLayers);
     const lanes = Math.max(1, Math.round((edge.width - 1.5) / 3.6));
     for (let l = 1; l < lanes; l++) dashes(mesh, points, 0.14, lineHeight, 0xe8e6df, 3, 9, -edge.width / 2 + 0.75 + l * 3.6, paint);
   }
@@ -176,8 +188,8 @@ export function addRoad(mesh: MeshData, world: MillValley, edge: Edge) {
 function addRunwayMarks(mesh: MeshData, points: Point[], width: number, height: (x: number, z: number) => number) {
   const white = 0xf2f0e8;
   dashes(mesh, densify(points, 3), 0.9, height, white, 30, 20);
-  ribbon(mesh, points, 0.6, height, white, width / 2 - 1);
-  ribbon(mesh, points, 0.6, height, white, -width / 2 + 1);
+  ribbon(mesh, points, 0.6, height, white, width / 2 - 1, undefined, paintLayers);
+  ribbon(mesh, points, 0.6, height, white, -width / 2 + 1, undefined, paintLayers);
   // Threshold "piano keys" at both ends.
   const [a, b] = [points[0], points[points.length - 1]];
   const length = Math.hypot(b.x - a.x, b.z - a.z);
@@ -191,7 +203,7 @@ function addRunwayMarks(mesh: MeshData, points: Point[], width: number, height: 
       const off = k * (width / 13);
       const p0 = { x: start.x + u.x * dir * 8, z: start.z + u.z * dir * 8 };
       const p1 = { x: start.x + u.x * dir * 38, z: start.z + u.z * dir * 38 };
-      ribbon(mesh, [p0, p1], 1.1, height, white, off * dir);
+      ribbon(mesh, [p0, p1], 1.1, height, white, off * dir, undefined, paintLayers);
     }
   }
 }
