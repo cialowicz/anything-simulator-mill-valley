@@ -19,6 +19,7 @@ export type CarStyle =
   | 'sport'
   | 'suv'
   | 'wagon'
+  | 'police'
   | BikeStyle;
 
 /** Two-wheelers: bicycles, then motorcycles. */
@@ -353,6 +354,29 @@ export const specs = {
     travel: 0.14,
     grip: 1.3,
     topSpeed: 56,
+    steer: 0.55,
+  }),
+  police: car('police', {
+    name: 'Police cruiser',
+    paint: 0x1d1f22,
+    length: 4.85,
+    width: 1.84,
+    // The sedan's roof plus the light bar.
+    height: 1.615,
+    wheelbase: 2.82,
+    track: 1.58,
+    wheelRadius: 0.33,
+    frontOverhang: 0.95,
+    clearance: 0.14,
+    mass: 1500,
+    power: 150000,
+    drive: 'rear',
+    cgHeight: 0.55,
+    cgBehind: -0.25,
+    springHz: 1.5,
+    travel: 0.14,
+    grip: 1.3,
+    topSpeed: 60,
     steer: 0.55,
   }),
   sport: car('sport', {

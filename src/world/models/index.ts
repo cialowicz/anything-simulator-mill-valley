@@ -1,7 +1,7 @@
 // The game's code-built, low-poly model library: flat-shaded, vertex-colored, no textures.
 export * from './types';
 export { carModel, planeModel, vehicleModel, glass } from './vehicles';
-export { heroLook, personModel, randomLook } from './people';
+export { heroLook, officerLook, personModel, randomLook } from './people';
 export { treeFarModel, treeModel, treeKinds, type TreeKind } from './nature';
 export { propModel, propKinds, signalLamp, signalLamps, type PropKind } from './props';
 export { hoopRim, parkColliders, parkKinds, parkModel, type ParkCollider, type ParkKind } from './park';

@@ -1,6 +1,7 @@
 // Where everything starts: the player, the parked vehicles, the race gates and the airfield.
 import type { MillValley, Place } from '../world/map';
 import type { ModelId } from './vehicles';
+import { policeStation } from './police';
 
 /** Bushes and trunks, so nothing is parked in them. */
 export interface Clutter {
@@ -132,6 +133,13 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     const spot = carSpot(world, town, vehicles, arrivals, plants);
     if (spot) vehicles.push({ id, model: townCars[i % townCars.length], ...spot });
   }
+  // Two police cruisers outside the Mill Valley Police Department.
+  const station = policeStation(world);
+  if (station)
+    for (let i = 0; i < 2; i++) {
+      const spot = carSpot(world, station.door, vehicles, [...arrivals, ...station.posts], plants);
+      if (spot) vehicles.push({ id: `police-${i}`, model: 'police', ...spot });
+    }
   for (const [i, strip] of p.airstrips.entries()) {
     const spot = carSpot(world, strip.arrival, vehicles, arrivals, plants);
     if (spot) vehicles.push({ id: `strip-${i}-car`, model: 'hatchback', ...spot });

@@ -6,7 +6,8 @@ import { Plane } from '../physics/plane';
 import { leanAngle, postureOf, specs, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
 import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
-import { carModel, carParts, heroLook, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
+import { carModel, carParts, heroLook, officerLook, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
+import { beaconColor } from '../gameplay/police';
 import { dent, engineAt, stage } from '../gameplay/damage';
 import { MeshData, orientToward, type Vec3 as V } from '../world/lowpoly';
 import type { WeaponId } from '../gameplay/weapons';
@@ -34,6 +35,14 @@ function vehicleModelFor(key: string, build: () => VehicleModel) {
   return model;
 }
 
+/** Lights one lens of a police light bar at a time while the siren's on; both dark when off. */
+function flashBeacons(rig: VehicleRig, on: boolean, time: number) {
+  if (!rig.beacons) return;
+  const lit = on ? beaconColor(time) : null;
+  rig.beacons.red.enabled = lit === 'red';
+  rig.beacons.blue.enabled = lit === 'blue';
+}
+
 /** A vehicle entity tree: body plus separately animated wheels and propeller. */
 class VehicleRig {
   readonly root: Entity;
@@ -43,6 +52,8 @@ class VehicleRig {
   readonly extraProps: Entity[] = [];
   /** A rear ramp's hinge, turned about x to open and shut it. */
   readonly ramp?: Entity;
+  /** A police light bar's red and blue lenses, glowing in turn. */
+  readonly beacons?: { red: Entity; blue: Entity };
   /** Headlight and taillight glow, shown at night. */
   readonly lamps?: Entity;
 
@@ -89,6 +100,19 @@ class VehicleRig {
         else this.extraProps.push(prop);
       });
     }
+    if (model.beacons) {
+      const lens = (color: 'red' | 'blue') => {
+        const e = meshEntity(app.graphicsDevice, 'Beacon ' + color, cached(app, key + ':' + color, () => model.beacons![color]), {
+          castShadows: false,
+          receiveShadows: false,
+          material: glowMaterial(),
+        });
+        e.enabled = false;
+        this.root.addChild(e);
+        return e;
+      };
+      (this as { beacons?: { red: Entity; blue: Entity } }).beacons = { red: lens('red'), blue: lens('blue') };
+    }
     if (model.ramp) {
       const hinge = new Entity('Ramp');
       hinge.setLocalPosition(...model.ramp.hinge);
@@ -109,6 +133,7 @@ export class PlayerVehicleActor {
   private fitted = '';
   private device: AppBase['graphicsDevice'];
   private prop = 0;
+  private flash = 0;
   private beam?: Entity;
   private original?: Float32Array;
   private positions?: Float32Array;
@@ -233,6 +258,9 @@ export class PlayerVehicleActor {
       // Each further propeller a little out of step, so they don't strobe together.
       this.rig.extraProps.forEach((e, i) => e.setLocalEulerAngles(0, 0, ((this.prop + (i + 1) * 0.7) * 180) / Math.PI));
     }
+    // A cruiser's light bar flashes red and blue while its siren's on.
+    this.flash += dt;
+    flashBeacons(this.rig, Boolean(this.entry.siren), this.flash);
     const ramp = this.rig.model.ramp;
     if (this.rig.ramp && ramp) {
       const open = this.entry.ramp ?? 0;
@@ -619,7 +647,8 @@ export class NpcRenderer {
   /** Bicycles under cyclists, by person id. */
   private cycles = new Map<number, { rig: VehicleRig; spin: number; lean: number; yaw: number }>();
   private planes: VehicleRig[] = [];
-  private looks: { adult: PersonLook[]; child: PersonLook[] };
+  private looks: { adult: PersonLook[]; child: PersonLook[]; officer: PersonLook[] };
+  private flash = 0;
 
   constructor(
     private readonly app: AppBase,
@@ -634,6 +663,7 @@ export class NpcRenderer {
     this.looks = {
       adult: Array.from({ length: lookCount }, () => randomLook(random)),
       child: Array.from({ length: 6 }, () => randomLook(random, true)),
+      officer: Array.from({ length: 6 }, () => officerLook(random)),
     };
     if (air)
       this.planes = air.planes.map((p, i) => {
@@ -698,6 +728,7 @@ export class NpcRenderer {
   }
 
   update(dt: number, camera: Vec3, range: number, enabled = true) {
+    this.flash += dt;
     for (const rig of this.planes) rig.root.enabled = enabled;
     const seen = new Set<number>();
     for (const car of this.traffic.cars) {
@@ -721,6 +752,7 @@ export class NpcRenderer {
       actor.rig.root.enabled = !far;
       if (far) continue;
       if (actor.rig.lamps) actor.rig.lamps.enabled = night.on;
+      flashBeacons(actor.rig, car.siren, this.flash);
       actor.rig.root.setPosition(car.x, car.y, car.z);
       actor.rig.root.setEulerAngles(0, (car.yaw * 180) / Math.PI, 0);
       // Pitch about the car's own right axis.
@@ -758,9 +790,9 @@ export class NpcRenderer {
       let actor = this.people.get(p.id);
       if (!actor) {
         if (far) continue;
-        const looks = p.child ? this.looks.child : this.looks.adult;
+        const looks = p.officer ? this.looks.officer : p.child ? this.looks.child : this.looks.adult;
         const index = p.look % looks.length;
-        actor = new PersonActor(this.app, `${p.child ? 'kid' : 'adult'}-${index}`, personModel(looks[index]));
+        actor = new PersonActor(this.app, `${p.officer ? 'officer' : p.child ? 'kid' : 'adult'}-${index}`, personModel(looks[index]));
         this.people.set(p.id, actor);
       }
       actor.visible = !far;
@@ -775,7 +807,7 @@ export class NpcRenderer {
         this.ridden({ rig: cycle.rig, rider: actor, lean: cycle.lean, yaw: cycle.yaw }, p.yaw, p.speed, dt, p.cycle, cycle);
         continue;
       }
-      const looks = p.child ? this.looks.child : this.looks.adult;
+      const looks = p.officer ? this.looks.officer : p.child ? this.looks.child : this.looks.adult;
       if (p.down > 0) {
         // Knocked over: flat on their back, limbs loose.
         actor.apply(

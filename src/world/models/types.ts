@@ -20,6 +20,8 @@ export interface VehicleModel {
   lamps?: MeshData;
   /** Propeller or rotor blades centered on the origin, spinning about the z axis. */
   propeller?: { mesh: MeshData; hub: Vec3 };
+  /** A police light bar's red and blue lenses, flashed in turn (glowing when lit). */
+  beacons?: { red: MeshData; blue: MeshData };
   /** Several propellers alike, one at each hub. */
   propellers?: { mesh: MeshData; hubs: Vec3[] };
   /**
@@ -67,4 +69,6 @@ export interface PersonLook {
   glasses?: 'none' | 'round' | 'square' | 'sunglasses';
   /** Cap color; a darker shirt color when unset. */
   cap?: number;
+  /** A uniform's extras: a police officer's gold badge and belt. */
+  uniform?: 'police';
 }

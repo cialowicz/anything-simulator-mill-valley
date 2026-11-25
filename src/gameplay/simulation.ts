@@ -13,6 +13,7 @@ import { specs, type CarStyle, type ModelId, type PlaneSpec, type VehicleSpec } 
 import type { Spot } from './shops';
 import { homeRules, type CarChoice } from './your-car';
 import type { Furniture } from './furniture';
+import type { PoliceForce } from './police';
 import { parkedRules, type ParkedSpot } from './parked';
 import { Armory, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
 import { conditionLoss, damageRules, enginePower, stage, type Dent } from './damage';
@@ -137,6 +138,8 @@ export interface VehicleEntry {
   dents: Dent[];
   /** Weapons, ram plate and armor fitted at a garage. */
   loadout?: Loadout;
+  /** A police cruiser's lights and siren. */
+  siren?: boolean;
   /** A cargo plane's ramp: 0 shut, 1 down. */
   ramp?: number;
   /** Whether the ramp is going (or gone) down. */
@@ -252,6 +255,8 @@ export class Simulation {
   onTalk?: (id: string) => void;
   /** Streetlights, signs and signal poles: solid, and knocked flat by fast vehicles. */
   furniture?: Furniture;
+  /** The officers on duty at the police station. */
+  police?: PoliceForce;
   /** Parked cars around town: scenery far away, real vehicles within 60 m. */
   parked: ParkedSpot[] = [];
   /** Parked spots that are real vehicles right now. */
@@ -780,6 +785,14 @@ export class Simulation {
     return Boolean(e.aboard) || this.transfer?.car === e;
   }
 
+  /** L in a police cruiser: lights and siren on or off. */
+  toggleSiren() {
+    const c = this.current;
+    if (this.paused || !c || c.spec.kind !== 'car' || c.spec.style !== 'police') return;
+    c.siren = !c.siren;
+    this.message(c.siren ? 'Lights and siren on' : 'Lights and siren off', 1.5);
+  }
+
   /** B in a cargo plane: lower or raise the ramp. */
   toggleRamp() {
     const c = this.current;
@@ -1195,6 +1208,7 @@ export class Simulation {
       ...(this.npcs?.targets?.(x, z, range) ?? []),
       ...(this.wildlife?.targets?.(x, z, range) ?? []),
       ...(this.monsters?.targets(x, z, range) ?? []),
+      ...(this.police?.targets(x, z, range) ?? []),
     ];
     for (const e of this.vehicles) {
       if (e === this.current) continue;
@@ -1608,6 +1622,7 @@ export class Simulation {
     this.story?.step(dt, this);
     this.sendHome(dt);
     this.stepParked(dt);
+    this.police?.step(dt, this);
     this.furniture?.step(dt, (x, z) => this.outOfSight(x, z));
   }
 
