@@ -1,6 +1,6 @@
 # Body animation
 
-**Status** — Phases 1 to 4 approved and implemented
+**Status** — Approved and implemented (all five phases)
 
 People in town should move like people: hands that hold what they carry, poses that flow into each other, and a body that never quite freezes. This spec grows in phases, with a check-in after each (see the [roadmap](../ROADMAP.md)):
 
@@ -59,6 +59,15 @@ People in town should move like people: hands that hold what they carry, poses t
 - **Clothes.** Tops: a T-shirt (bare forearms), long sleeves, a tank top (bare arms), a hoodie (long sleeves, a hood and a front pocket), or an open jacket over the shirt. Bottoms: pants, shorts (bare shins) or a skirt (bare legs). Hats: the cap, a beanie or a sun hat, in the hat color. A backpack on the back. All are in the [character creator](16-character.md).
 - **Townspeople.** Each rolls a top, bottoms, hat and sometimes a backpack. About one adult in eight is a senior, with gray or white hair, who stoops a little forward. A broad build has a belly.
 
+## Interactions (phase 5)
+
+- **Noticing you.** On foot within 6 m, townspeople who aren't busy turn their heads, and a little their shoulders, to watch you, up to 70° either way. About one in four waves the first time you come close: the right hand goes up and waves for 1.5 s. Once you're 15 m away they may wave again next time.
+- **Story characters** turn to face you within 8 m and wave the first time you come. While you talk with one, they gesture with the arms and shoulders of the talking clip, standing in their own relaxed stance.
+- **At gunpoint.** Aiming a pistol, shotgun or rifle on foot at a townsperson within 20 m (within 1.2 m of your line of aim) holds them up: they stop and raise their hands, while children and seniors cower, crouching with their arms over their heads. After 3 s, or at once when a gun goes off, they run away for 8 s. Officers are never held up.
+- **Carjacking.** The driver is dragged out of the car: they land on the road by the driver's door, lie there for a second, scramble up and run. (The cars don't have opening doors.)
+- **Getting up.** A knocked-over townsperson rises over 0.8 s instead of popping up.
+- **Benches.** A townsperson walking within 12 m of a park bench with a free seat sometimes (one in three, no more than once every 2 minutes) walks over and sits for 15 to 40 s, with the sitting clip, then walks back to the path and carries on. A bench seats two side by side. Anyone held up, scared or hit gets up at once. Townspeople walking dogs, riding bikes or on patrol don't sit.
+
 ## Acceptance checks
 
 These checks are unit tests in `tests/unit/animation.test.ts`, except where marked.
@@ -81,4 +90,8 @@ These checks are unit tests in `tests/unit/animation.test.ts`, except where mark
 | Faces, hands and shoes (`tests/unit/models.test.ts`) | Every head has white eyes, dark pupils in front of them, and ears beside it. Every hand has a thumb ahead of the palm. Every shoe's toe reaches ahead of the shin and has a darker sole. |
 | Clothes (`tests/unit/models.test.ts`) | A T-shirt shows skin on the forearm and long sleeves don't. A tank top shows skin on the upper arm. Shorts show skin on the shin and pants don't. A skirt shows skin on the thigh. A backpack reaches behind the chest. |
 | Townspeople (`tests/unit/models.test.ts`) | Out of 200 adults, every top, bottoms and hat style appears, some have backpacks, and between 5% and 20% are seniors, all with gray or white hair. A senior stoops forward more than a younger adult standing still. |
-| In the browser (e2e, `tests/e2e/33-animation.spec.ts`) | Take out the shotgun: both of the hero's hands are on it, and its muzzle is in front of the hero and points where you aim. Fire: the muzzle flash starts at that muzzle. Walk with W: the knees swing past each other. Swim forward in the bay: the torso lies flat. |
+| Gestures (`tests/unit/animation.test.ts`) | Looking at a point to the right turns the head right, within 70°, and to the left turns it left. A wave raises the right hand above the head and moves it side to side. Hands up raises both palms above the head; cowering lowers the head below 75% of its standing height with the hands beside it. Talking moves the arms over time while the legs stand as when idle. Sitting holds the thighs within 20° of level. |
+| Held up (`tests/unit/traffic.test.ts`) | A townsperson 10 m down the line of aim stops, and one 3 m to the side, one 30 m away and an officer don't. After 3 s the held-up person runs away, and a gunshot sends them running at once. |
+| Carjacked (`tests/unit/traffic.test.ts`) | The driver starts on the ground within 2.5 m of the car, then gets up and runs away. |
+| Benches (`tests/unit/traffic.test.ts`) | With a bench beside a busy sidewalk, within 5 minutes someone sits on it, still and within 0.6 m of a seat, facing the bench's way; never more than two at once; later they walk back to their path. Alarmed, a sitter runs at once. |
+| In the browser (e2e, `tests/e2e/33-animation.spec.ts`) | Take out the shotgun: both of the hero's hands are on it, and its muzzle is in front of the hero and points where you aim. Fire: the muzzle flash starts at that muzzle. Walk with W: the knees swing past each other. Swim forward in the bay: the torso lies flat. Aim the pistol at a townsperson: they stop with both hands above their head. |

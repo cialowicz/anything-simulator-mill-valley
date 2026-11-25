@@ -55,11 +55,19 @@ export interface Motion {
   hold?: Hold;
   /** Walking a dog: where its collar is, in the body frame; the right hand holds the leash. */
   leash?: V3;
+  /** Something to watch, in the body frame: the head (and a little the shoulders) turn to it. */
+  lookAt?: V3;
+  /** An arm and body gesture: a wave, hands up or cowering at gunpoint, or talking. */
+  gesture?: Gesture;
+  /** Sitting on a bench: the hips go where the renderer puts them. */
+  sitting?: boolean;
   /** Monsters move their own way. */
   monster?: 'zombie' | 'runner' | 'brute';
   /** Seated on a bike: how to sit, and the pedaling rate in radians per second. */
   riding?: { posture: Posture; pedal: number };
 }
+
+export type Gesture = 'wave' | 'handsUp' | 'cower' | 'talk';
 
 export type Posture = 'bicycle' | 'scooter' | 'dirt' | 'sport' | 'cruiser';
 
@@ -216,6 +224,7 @@ const defaultRig = () => (heroRig ??= bodyRig(personModel({ ...heroLook, height:
 
 /** How long to crossfade from one state to another, in seconds. */
 function fadeTime(from: string, to: string) {
+  if (from.startsWith('sit') || to.startsWith('sit')) return 0.5;
   if (from.startsWith('air') && to.startsWith('stand')) return 0.15;
   if (to.startsWith('air')) return 0.22;
   if (to.startsWith('tumble')) return 0.1;
@@ -242,6 +251,8 @@ export class Animator {
   private turn = 0;
   private random: number;
   private glance = { yaw: 0, pitch: 0, targetYaw: 0, targetPitch: 0, next: 0 };
+  /** Where the head is turned to watch something, eased, and how much (0–1). */
+  private watch = { yaw: 0, pitch: 0, weight: 0 };
 
   /** `rig` sizes the arms for holding things; `seed` keeps people out of step with each other. */
   constructor(rig?: BodyRig, private readonly seed = 0) {
@@ -281,6 +292,9 @@ export class Animator {
       const t = smooth(m.getUp!);
       pose = mixPose(lying, this.stand(dt, { ...m, forward: 0, side: 0 }), t);
       state = 'getup';
+    } else if (m.sitting) {
+      pose = { ...clipPose('sit', this.time), bob: 0 };
+      state = 'sit';
     } else if (m.swimming) {
       pose = this.swim(dt, m);
       state = 'swim';
@@ -309,9 +323,14 @@ export class Animator {
     for (const knee of ['leftShin', 'rightShin'] as const) pose.joints[knee][0] = Math.min(0, pose.joints[knee][0]);
     for (const elbow of ['leftForearm', 'rightForearm'] as const) pose.joints[elbow][0] = Math.max(0, pose.joints[elbow][0]);
     if (hold) this.holdWeapon(pose, m, hold);
+    if (m.gesture && !hold && (state.startsWith('stand') || state.startsWith('sit'))) {
+      this.gesture(pose, m.gesture);
+      state += '|' + m.gesture;
+    }
     // On the ground, the hips sit where the lower foot touches it.
     if (state.startsWith('stand')) pose.bob = this.groundBob(pose);
-    if (m.leash && !hold && state.startsWith('stand')) this.holdLeash(pose, m.leash);
+    if (m.leash && !hold && state.startsWith('stand') && !m.gesture) this.holdLeash(pose, m.leash);
+    this.lookToward(dt, pose, state.startsWith('stand') || state.startsWith('sit') ? m.lookAt : undefined);
 
     if (state !== this.state) {
       if (this.last) this.fade = { from: this.last, t: 0, duration: fadeTime(this.state, state) };
@@ -371,6 +390,59 @@ export class Animator {
     pose.joints.chest[0] -= stoop * 0.55;
     pose.joints.head[0] += stoop * 0.8;
     return pose;
+  }
+
+  /** Arms (and for cowering, the whole body) for a gesture. */
+  private gesture(pose: Pose, g: Gesture) {
+    const j = pose.joints;
+    const rig = this.rig;
+    const reach = rig.upper + rig.lower;
+    const previous = this.last?.joints;
+    const reachTo = (side: 'left' | 'right', target: V3, pole: V3) => {
+      const s = solveArm(rig.bones[`${side}UpperArm`].pivot, target, pole, rig.upper, rig.lower);
+      j[`${side}UpperArm`] = previous ? nearestAngles(s.upperArm, previous[`${side}UpperArm`]) : s.upperArm;
+      j[`${side}Forearm`] = s.forearm;
+    };
+    const shoulder = (side: 'left' | 'right') => rig.bones[`${side}UpperArm`].pivot;
+    if (g === 'talk') {
+      // The talking clip's shoulders, head and hands, over this body's own stance.
+      const c = clipPose('talk', this.time);
+      for (const k of ['chest', 'head', 'leftUpperArm', 'leftForearm', 'rightUpperArm', 'rightForearm'] as const) j[k] = c.joints[k];
+    } else if (g === 'handsUp') {
+      for (const [side, sign] of [['left', -1], ['right', 1]] as const)
+        reachTo(side, shoulder(side).add(new V3(sign * 0.06, 0.85 * reach, -0.08)), new V3(sign, -0.2, 0.3));
+    } else if (g === 'wave') {
+      reachTo('right', shoulder('right').add(new V3(0.18 + 0.1 * Math.sin(this.time * 9), 0.72 * reach, -0.06)), new V3(1, -0.3, 0.2));
+    } else {
+      // Cowering: crouched, bent over, arms wrapped over the head.
+      j.torso[0] -= 30;
+      j.chest[0] -= 30;
+      j.head[0] -= 15;
+      for (const t of ['leftThigh', 'rightThigh'] as const) j[t][0] += 50;
+      for (const k of ['leftShin', 'rightShin'] as const) j[k][0] -= 90;
+      const head = rig.bones.head.pivot;
+      for (const [side, sign] of [['left', -1], ['right', 1]] as const) reachTo(side, head.add(new V3(sign * 0.13, 0.12, -0.06)), new V3(sign * 0.4, -0.3, -1));
+    }
+  }
+
+  /** Turns the head, and a little the shoulders, toward `target` (body frame), easing in and out. */
+  private lookToward(dt: number, pose: Pose, target: V3 | undefined) {
+    const w = this.watch;
+    const k = 1 - Math.exp(-dt * 5);
+    w.weight += ((target ? 1 : 0) - w.weight) * k;
+    if (target) {
+      const head = jointFrames(this.rig.bones, pose).head.origin;
+      const d = target.sub(head);
+      w.yaw += ((Math.atan2(-d.x, -d.z) * 180) / Math.PI - w.yaw) * k;
+      w.pitch += ((Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180) / Math.PI - w.pitch) * k;
+    }
+    if (w.weight < 0.01) return;
+    const j = pose.joints;
+    const shoulders = clamp(w.yaw * 0.25, -20, 20) * w.weight;
+    j.chest[1] += shoulders;
+    const head = clamp(w.yaw - j.torso[1] - j.chest[1], -70, 70);
+    j.head[1] += (head - j.head[1]) * w.weight;
+    j.head[0] += clamp(w.pitch * 0.7, -25, 25) * w.weight;
   }
 
   /** Holds a leash in the right hand, low by the hip, reaching toward the dog as it pulls. */

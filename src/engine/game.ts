@@ -120,6 +120,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     cars: quality.cars,
     people: 80,
     seed: 2026,
+    // Park benches townspeople may sit on.
+    benches: parks.pieces.filter((p) => p.kind === 'bench').map(({ x, z, yaw }) => ({ x, z, yaw })),
     offLimits: (e) =>
       e.kind === Kind.Runway ||
       e.name === 'Taxiway' ||
@@ -475,6 +477,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   const npcs = new NpcRenderer(app, traffic, traffic.air);
   animals.hands = (id) => npcs.handOf(id);
+  // Townspeople and story characters notice you on foot; story characters gesture as you talk.
+  const heroOnFoot = () => (game.mode === 'foot' && !game.walker.tumble ? game.walker : null);
+  npcs.hero = heroOnFoot;
+  storyActors.hero = heroOnFoot;
+  storyActors.talking = () => dialogue.speaking();
   const officers = new OfficerRenderer(app, police);
   const jail = wanted.cell ? new JailRenderer(app, wanted.cell, world.ground(wanted.cell.x, wanted.cell.z, 1e4).y, wanted) : null;
   const rig = new CameraRig(camera, world);
@@ -950,5 +957,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { game, walker, effects, animals, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

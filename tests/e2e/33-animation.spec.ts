@@ -122,3 +122,35 @@ test('the hero strides with the walk clips, and swims flat in the bay', async ({
   expect(swimming).toBe(true);
   expect(Math.abs(up.y)).toBeLessThan(0.5);
 });
+
+test('a townsperson in your sights puts their hands up', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName);
+  await advanceTime(page, 500);
+  type Npcs = { handOf(id: number): P | null };
+  type Town = { people: { id: number; x: number; y: number; z: number; yaw: number; held: number; cycle: unknown; officer: boolean; child: boolean; down: number; pace: number; dog: unknown }[] };
+  const id = await page.evaluate(() => {
+    const { game, traffic } = (window as unknown as { simulator: Sim & { traffic: Town } }).simulator;
+    const w = game.walker;
+    const p = traffic.people
+      .filter((q) => !q.cycle && !q.officer && !q.child && !q.dog && q.down <= 0)
+      .sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
+    p.pace = 0.0001;
+    // Stand 8 m in front of them, facing them.
+    const fx = -Math.sin(p.yaw),
+      fz = -Math.cos(p.yaw);
+    Object.assign(w, { x: p.x + fx * 8, z: p.z + fz * 8, y: p.y, yaw: Math.atan2(fx, fz) });
+    game.lookPitch = Math.atan2(p.y + 1.2 - (p.y + 1.5), 8);
+    return p.id;
+  });
+  await page.keyboard.press('2');
+  await advanceTime(page, 1200);
+  const { held, hand, top } = await page.evaluate((id) => {
+    const { traffic, npcs } = (window as unknown as { simulator: Sim & { traffic: Town; npcs: Npcs } }).simulator;
+    const p = traffic.people.find((q) => q.id === id)!;
+    return { held: p.held, hand: npcs.handOf(id), top: p.y + 1.5 };
+  }, id);
+  expect(held).toBeGreaterThan(0);
+  expect(hand).not.toBeNull();
+  expect(hand!.y).toBeGreaterThan(top);
+});
