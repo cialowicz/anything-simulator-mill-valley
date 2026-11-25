@@ -20,14 +20,34 @@ The heights come from [Terrain Tiles on AWS](https://registry.opendata.aws/terra
 
 ## Sound
 
-Engines, tires, wind, propellers, jets, horns and the town's sounds are synthesized in the browser with the Web Audio API.
+Car and motorcycle engines, tires, wind, horns, the bicycle's freewheel and bell, and the stand-ins used until recordings load are synthesized in the browser with the Web Audio API.
 
-Gunshots, the rocket burst, bat hits, crashes and footsteps in `audio/` are trimmed from these recordings, all released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Credit isn't required, but we're glad to give it. `scripts/build-sounds.mjs` lists which file each sound comes from.
+The recordings in `audio/` are trimmed from these sources, all released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) or in the public domain. These are the airplane engines, gunshots, the rocket burst, bat hits, crashes, footsteps, and the voices of townspeople, dogs, wild animals and monsters. Credit isn't required, but we're glad to give it. `scripts/build-sounds.mjs` lists which file each sound comes from.
 
 - **The Free Firearm Sound Library** ([freefirearmsfx.com](http://freefirearmsfx.com)): the Walther PPQ, Colt 1911, Benelli Nova, Mossberg 190, Tikka T3 and AK-47 shots. [OpenGameArt](https://opengameart.org/content/the-free-firearm-sound-library)
 - **Fantozzi**: stone and sand footsteps. [OpenGameArt](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone)
 - **Independent.nu**: wood impacts for the bat. [OpenGameArt](https://opengameart.org/content/35-wooden-crackshitsdestructions)
-- **qubodup** (Iwan Gabovitch): punch thuds, metal impacts and the synthesized explosion. [Punch](https://opengameart.org/content/punch), [Impact](https://opengameart.org/content/impact), [Metal Interactions](https://opengameart.org/content/metal-interactions), [Synthesized explosion](https://opengameart.org/content/synthesized-explosion)
+- **qubodup** (Iwan Gabovitch): punch thuds, metal impacts and the synthesized explosion. [Punch](https://opengameart.org/content/punch), [Impact](https://opengameart.org/content/impact), [Metal Interactions](https://opengameart.org/content/metal-interactions), [Synthesized explosion](https://opengameart.org/content/synthesized-explosion). Also a slime's attack and jump, and a dog's yelp, on Freesound: [751338](https://freesound.org/people/qubodup/sounds/751338/), [751341](https://freesound.org/people/qubodup/sounds/751341/), [827539](https://freesound.org/people/qubodup/sounds/827539/)
+- **Joseph Sardin, BigSoundBank** ([bigsoundbank.com](https://bigsoundbank.com)): dog barks ([big dog](https://bigsoundbank.com/barking-dog-s0916.html), [sled dog](https://bigsoundbank.com/barking-dog-2-s2954.html)), a cat's growl, lowered into a mountain lion's ([1](https://bigsoundbank.com/cat-roar-1-s1881.html), [2](https://bigsoundbank.com/cat-roar-2-s1882.html)), and, with Axeline T., a [surprised exclamation](https://bigsoundbank.com/surprise-exclamation-s3534.html). Dorian Clair's [cry of pain](https://bigsoundbank.com/cry-of-pain-s2361.html) is from the same library.
+- **National Park Service**: coyote yips and a howl from the [Great Sand Dunes coyote chase](https://www.nps.gov/subjects/sound/sounds-coyote-chase.htm), public domain.
+- **artisticdude**: zombie groans. [Zombies sound pack](https://opengameart.org/content/zombies-sound-pack)
+- **EmoPreben**: zombie moans. [Zombie moans](https://opengameart.org/content/zombie-moans-01-by-emopreben)
+- **trazzz123** and **ecfike**: the brute's roars. [Deep monster roar](https://opengameart.org/content/cc0-deep-monster-roar), [Monster short roar](https://freesound.org/people/ecfike/sounds/132874/)
+- **ezduzziteh**: squishes for small slimes. [Squish sounds](https://opengameart.org/content/squish-sounds-effects)
+- **ArcadeParty**: men's yells. [Zombie, skeleton and monster voice effects](https://opengameart.org/content/zombie-skeleton-monster-voice-effects)
+- **cicifyre** (Cici Fyre): women's hurt sounds. [Female RPG voice starter pack](https://opengameart.org/content/female-rpg-voice-starter-pack)
+- **unfa**: an "oof". [Oof](https://freesound.org/people/unfa/sounds/719053/)
+- **kwahmah_02**: a single dog bark. [Single dog bark](https://freesound.org/people/kwahmah_02/sounds/277058/)
+- **msantoro11**: deer bleats. [Deer meewing](https://freesound.org/people/msantoro11/sounds/351113/)
+- **dkaufman**: a coyote howling. [Coyote barks and howls](https://freesound.org/people/dkaufman/sounds/256533/)
+- **lauramellis**: a tiger's roar, for the mountain lion. [Tiger roar](https://freesound.org/people/lauramellis/sounds/263115/)
+- **TheRandomSoundByte2637**: a Cessna 172S cruising, the Cessna's engine. [Cessna 172S cruise loop](https://freesound.org/people/TheRandomSoundByte2637/sounds/737571/)
+- **mycompasstv**: a Dash 8 Q400 taking off, the C-130's four turboprops. [Dash 8 Q400 takeoff](https://freesound.org/people/mycompasstv/sounds/476932/)
+- **qubodup**'s [jet engine test](https://freesound.org/people/qubodup/sounds/205581/), from a US government film, is the A-37's jet.
+- **PauliusI**, **moxobna**, **RichieMcMullen**, **squareal** and **buzzatsea**: crashes. [Real car crash](https://freesound.org/people/PauliusI/sounds/346299/), [Loud metal crash](https://freesound.org/people/moxobna/sounds/40158/), [Metal collision](https://freesound.org/people/RichieMcMullen/sounds/386798/), [Layered car crash](https://freesound.org/people/squareal/sounds/237375/), [Dumpster booms](https://freesound.org/people/buzzatsea/sounds/602896/)
+- **LukaCafuka** and **unfa**: breaking glass. [Glass panel shatter](https://freesound.org/people/LukaCafuka/sounds/758207/), [Glass pane break](https://freesound.org/people/unfa/sounds/221528/)
+- **xkeril** and **SamsterBirdies**: falling debris. [Debris fall](https://freesound.org/people/xkeril/sounds/703248/), [Scrap metal dropping](https://freesound.org/people/SamsterBirdies/sounds/587443/)
+- BigSoundBank's bike bells ([2](https://bigsoundbank.com/detail-0275.html), [5](https://bigsoundbank.com/detail-1102.html)) ring on the bicycle.
 
 ## Models and textures
 

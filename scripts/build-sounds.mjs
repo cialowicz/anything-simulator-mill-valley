@@ -2,7 +2,7 @@
 // public/ASSET_CREDITS.md). Each sound is cut at its onset, faded out, leveled to -1 dBFS
 // and saved as a mono 16-bit WAV. Decoding uses macOS's afconvert.
 //
-//   node scripts/build-sounds.mjs <sources>
+//   node scripts/build-sounds.mjs <sources> [names…]
 //
 // <sources> holds the packs, extracted as they come from OpenGameArt:
 //   Prepared SFX Library/      The Free Firearm Sound Library, "Prepared SFX Library.7z"
@@ -12,6 +12,17 @@
 //   qubodupImpact/             qubodup, Impact
 //   metal_interactions/        qubodup, Metal Interactions
 //   synthetic_explosion_1.flac qubodup, Synthesized explosion
+//
+// and these folders of single recordings, each named after its source in its file name:
+// fs<id>_… or fs-<id>-… is https://freesound.org/s/<id>/ (the preview MP3 is enough), bsb<id>…
+// or bsb-<id>-… is https://bigsoundbank.com/detail-<id>.html, oga-<author>/ is that
+// OpenGameArt pack, and nri-… is from the National Park Service sound gallery.
+//   cessna/ turboprop/ jet/        airplane engines, cut into loops
+//   crash/ glass/ debris/          crashes
+//   bicycle/                       bike bells
+//   human-voice/ dog/ deer/ coyote/ cougar/ zombie/ monster-roar/ slime/   voices
+//
+// Name some sounds after <sources> to rebuild only the ones that start with those names.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -40,9 +51,71 @@ const sounds = [
   { out: 'thud-1', src: 'qubodupPunch/qubodupPunch01.flac', at: 0, length: 0.4, rate: other },
   { out: 'thud-2', src: 'qubodupPunch/qubodupPunch03.flac', at: 0, length: 0.4, rate: other },
   { out: 'thud-3', src: 'qubodupPunch/qubodupPunch04.flac', at: 0, length: 0.4, rate: other },
-  { out: 'crash-1', src: 'metal_interactions/metal_interaction1.wav', at: 0, length: 0.5, rate: other },
-  { out: 'crash-2', src: 'metal_interactions/metal_interaction2.wav', at: 0, length: 0.5, rate: other },
-  { out: 'crash-3', src: 'qubodupImpact/qubodupImpactMetal.flac', at: 0, length: 0.5, rate: other },
+  { out: 'clank-1', src: 'metal_interactions/metal_interaction1.wav', at: 0, length: 0.5, rate: other },
+  { out: 'clank-2', src: 'metal_interactions/metal_interaction2.wav', at: 0, length: 0.5, rate: other },
+  { out: 'clank-3', src: 'qubodupImpact/qubodupImpactMetal.flac', at: 0, length: 0.5, rate: other },
+  // Crashes: the crunch, breaking glass and falling debris.
+  { out: 'crash-1', src: 'crash/fs346299_car_crash_real_ext.mp3', at: 2.4, length: 1.6, rate: other },
+  { out: 'crash-2', src: 'crash/fs40158_loud_metal_crash.mp3', at: 0.45, length: 1.6, rate: other },
+  { out: 'crash-3', src: 'crash/fs386798_metal_collision.mp3', at: 0, length: 1.0, rate: other },
+  { out: 'crash-4', src: 'crash/fs237375_car_crash_layered.mp3', at: 0, length: 1.6, rate: other },
+  { out: 'crash-5', src: 'crash/fs602896_dumpster_booms.mp3', at: 4.1, length: 1.4, rate: other },
+  { out: 'glass-1', src: 'glass/fs758207_glass_panel_shatter.mp3', at: 0, length: 1.0, rate: other },
+  { out: 'glass-2', src: 'glass/fs221528_glass_pane_break.mp3', at: 0.25, length: 0.8, rate: other },
+  { out: 'debris-1', src: 'debris/fs703248_debris_fall_crash.mp3', at: 0, length: 1.6, rate: other },
+  { out: 'debris-2', src: 'debris/fs587443_scrap_metal_dropping.mp3', at: 0, length: 1.3, rate: other },
+  { out: 'bell-1', src: 'bicycle/bsb0275_bell_bike_2.wav', at: 0, length: 0.9, rate: other },
+  { out: 'bell-2', src: 'bicycle/bsb1102_bell_bike_5.wav', at: 0, length: 1.2, rate: other },
+  // Airplane engines, cut into seamless loops.
+  { out: 'loop-piston', src: 'cessna/fs737571_cessna172s_cruise_loop.mp3', at: 0.03, length: 3.65, rate: other, loop: true },
+  { out: 'loop-turboprop', src: 'turboprop/fs476932_dash8q400_exterior_takeoff.mp3', at: 180, length: 3.2, rate: other, loop: true },
+  { out: 'loop-jet', src: 'jet/fs205581_jet_turbine_test.mp3', at: 13.5, length: 3, rate: other, loop: true },
+  // Townspeople: hit, and startled by a vehicle.
+  { out: 'hurt-low-1', src: 'human-voice/fs-719053-oof-original.mp3', at: 0, length: 0.4, rate: other },
+  { out: 'hurt-low-2', src: 'human-voice/oga-arcadeparty-male/humanYell4.wav', at: 0, length: 0.5, rate: other },
+  { out: 'hurt-low-3', src: 'human-voice/bsb-2361-man-cry-of-pain.wav', at: 0, length: 0.6, rate: other },
+  { out: 'hurt-high-1', src: 'human-voice/oga-cicifyre-female/type2-damaged1.wav', at: 0, length: 0.5, rate: other },
+  { out: 'hurt-high-2', src: 'human-voice/oga-cicifyre-female/type3-damaged1.wav', at: 0, length: 0.45, rate: other },
+  { out: 'hurt-high-3', src: 'human-voice/oga-cicifyre-female/type3-damaged2.wav', at: 0, length: 0.4, rate: other },
+  { out: 'startled-low-1', src: 'human-voice/oga-arcadeparty-male/humanYell1.wav', at: 0, length: 0.45, rate: other },
+  { out: 'startled-low-2', src: 'human-voice/oga-arcadeparty-male/humanYell5.wav', at: 0, length: 0.45, rate: other },
+  { out: 'startled-low-3', src: 'human-voice/oga-arcadeparty-male/humanYell3.wav', at: 0, length: 0.3, rate: other },
+  { out: 'startled-high-1', src: 'human-voice/bsb-3534-female-surprise-exclamation.wav', at: 0.7, length: 0.9, rate: other },
+  { out: 'startled-high-2', src: 'human-voice/bsb-3534-female-surprise-exclamation.wav', at: 0, length: 0.4, rate: other },
+  { out: 'startled-high-3', src: 'human-voice/oga-cicifyre-female/type1-damaged1.wav', at: 0, length: 0.3, rate: other },
+  // Dogs.
+  { out: 'bark-1', src: 'dog/bsb-0916-big-dog-barking.wav', at: 3.75, length: 0.75, rate: other },
+  { out: 'bark-2', src: 'dog/bsb-0916-big-dog-barking.wav', at: 15.6, length: 0.75, rate: other },
+  { out: 'bark-3', src: 'dog/bsb-2954-sled-dog-2.wav', at: 0, length: 0.65, rate: other },
+  { out: 'bark-4', src: 'dog/fs-277058-single-dog-bark.mp3', at: 0, length: 0.39, rate: other },
+  { out: 'yelp-1', src: 'dog/fs-827539-dog-long-greeting-yelp.mp3', at: 0.5, length: 0.6, rate: other },
+  { out: 'yelp-2', src: 'dog/fs-827539-dog-long-greeting-yelp.mp3', at: 1.85, length: 0.35, rate: other },
+  // Wild animals.
+  { out: 'deer-1', src: 'deer/fs-351113-deer-meewing-01.mp3', at: 4.45, length: 0.7, rate: other },
+  { out: 'deer-2', src: 'deer/fs-351113-deer-meewing-01.mp3', at: 10.9, length: 0.55, rate: other },
+  { out: 'deer-3', src: 'deer/fs-351113-deer-meewing-01.mp3', at: 1.7, length: 0.4, rate: other },
+  { out: 'deer-4', src: 'deer/fs-351113-deer-meewing-01.mp3', at: 7.55, length: 0.5, rate: other },
+  { out: 'coyote-1', src: 'coyote/nri-CoyotesChaseGRSA.mp3', at: 3.0, length: 0.95, rate: other },
+  { out: 'coyote-2', src: 'coyote/nri-CoyotesChaseGRSA.mp3', at: 0.85, length: 1.0, rate: other },
+  { out: 'howl-1', src: 'coyote/fs-256533-coyote-barks-and-howls.mp3', at: 12.8, length: 1.9, rate: other },
+  { out: 'howl-2', src: 'coyote/fs-256533-coyote-barks-and-howls.mp3', at: 16.6, length: 1.9, rate: other },
+  { out: 'howl-3', src: 'coyote/nri-CoyotesChaseGRSA.mp3', at: 4.15, length: 1.5, rate: other },
+  { out: 'lion-1', src: 'cougar/fs-263115-tiger-roar.mp3', at: 0, length: 1.4, rate: other },
+  { out: 'lion-2', src: 'cougar/bsb-1881-cat-roar-1.wav', at: 0, length: 1.2, rate: other, pitch: 0.7 },
+  { out: 'lion-3', src: 'cougar/bsb-1882-cat-roar-2.wav', at: 0, length: 1.2, rate: other, pitch: 0.7 },
+  // Monsters.
+  { out: 'zombie-1', src: 'zombie/oga-artisticdude/zombie-16.wav', at: 0, length: 1.45, rate: other },
+  { out: 'zombie-2', src: 'zombie/oga-artisticdude/zombie-17.wav', at: 0, length: 1.6, rate: other },
+  { out: 'zombie-3', src: 'zombie/oga-artisticdude/zombie-21.wav', at: 0, length: 1.1, rate: other },
+  { out: 'zombie-4', src: 'zombie/oga-emopreben/ZombieMoans - Track 5 - ZombieMoan1.wav', at: 0, length: 1.6, rate: other },
+  { out: 'zombie-5', src: 'zombie/oga-emopreben/ZombieMoans - Track 7 - ZombieMoan3.wav', at: 0, length: 1.5, rate: other },
+  { out: 'brute-1', src: 'monster-roar/oga-trazzz123-monster_roar.wav', at: 0, length: 1.8, rate: other },
+  { out: 'brute-2', src: 'monster-roar/oga-trazzz123-monster_roar.wav', at: 2.6, length: 1.8, rate: other },
+  { out: 'brute-3', src: 'monster-roar/fs-132874-monster-short-roar.mp3', at: 0, length: 1.0, rate: other },
+  { out: 'slime-1', src: 'slime/fs-751338-slime-attack-1.mp3', at: 0, length: 0.44, rate: other },
+  { out: 'slime-2', src: 'slime/fs-751341-slime-jump-1.mp3', at: 0, length: 0.44, rate: other },
+  { out: 'slime-3', src: 'slime/oga-ezduzziteh/oga-ezduzziteh-squish_01_0.mp3', at: 0, length: 0.45, rate: other },
+  { out: 'slime-4', src: 'slime/oga-ezduzziteh/oga-ezduzziteh-squish_03.mp3', at: 0, length: 0.46, rate: other },
   ...['L1', 'L2', 'L3', 'R1', 'R2', 'R3'].flatMap((side, i) => [
     { out: `step-hard-${i + 1}`, src: `Fantozzi-footsteps/flac/Fantozzi-Stone${side}.flac`, at: 0, length: 0.32, rate: other },
     { out: `step-soft-${i + 1}`, src: `Fantozzi-footsteps/flac/Fantozzi-Sand${side}.flac`, at: 0, length: 0.32, rate: other },
@@ -70,24 +143,59 @@ export function cut(x, rate, at, length) {
   return out;
 }
 
-const sources = process.argv[2];
+/**
+ * Cuts a seamless loop of `length` s from `at`: the stretch just after the end is crossfaded
+ * into the start, so the last sample leads straight back into the first. Leveled to -1 dBFS.
+ */
+export function loop(x, rate, at, length, fade = 0.3) {
+  const from = Math.round(at * rate),
+    n = Math.round(length * rate),
+    f = Math.round(fade * rate);
+  if (from + n + f > x.length) throw new Error('source too short for this loop');
+  const out = x.slice(from, from + n);
+  for (let i = 0; i < f; i++) {
+    const w = (i / f) * (Math.PI / 2);
+    out[i] = x[from + i] * Math.sin(w) + x[from + n + i] * Math.cos(w);
+  }
+  // Block DC and rumble below about 30 Hz.
+  const k = Math.exp((-2 * Math.PI * 30) / rate);
+  let lastIn = 0,
+    lastOut = 0;
+  for (let pass = 0; pass < 2; pass++)
+    for (let i = 0; i < n; i++) {
+      const y = out[i] - lastIn + k * lastOut;
+      lastIn = out[i];
+      lastOut = y;
+      // The first pass only settles the filter, so the loop's start matches its end.
+      if (pass === 1) out[i] = y;
+    }
+  const level = 10 ** (-1 / 20) / out.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  for (let i = 0; i < n; i++) out[i] *= level;
+  return out;
+}
+
+const [sources, ...only] = process.argv.slice(2);
 if (!sources) {
-  console.error('Usage: node scripts/build-sounds.mjs <sources>');
+  console.error('Usage: node scripts/build-sounds.mjs <sources> [names…]');
   process.exit(1);
 }
+// Names given: only the outputs that start with one of them.
+const wanted = sounds.filter((s) => !only.length || only.some((name) => s.out.startsWith(name)));
 const work = mkdtempSync(join(tmpdir(), 'sounds-'));
 try {
   let total = 0;
-  for (const s of sounds) {
+  for (const s of wanted) {
     const decoded = join(work, `${s.out}.wav`);
-    execFileSync('afconvert', ['-f', 'WAVE', '-d', `LEF32@${s.rate}`, join(sources, s.src), decoded]);
+    // Decoding at a higher rate than it plays lowers the pitch.
+    execFileSync('afconvert', ['-f', 'WAVE', '-d', `LEF32@${Math.round(s.rate / (s.pitch ?? 1))}`, join(sources, s.src), decoded]);
     const { samples, rate } = readWav(readFileSync(decoded));
-    const wav = writeWav(cut(samples, rate, s.at, s.length), rate);
+    const sound = s.loop ? loop(samples, rate, s.at, s.length) : cut(samples, rate, s.at, s.length);
+    const wav = writeWav(sound, s.rate);
     writeFileSync(new URL(`../public/audio/${s.out}.wav`, import.meta.url), wav);
     total += wav.length;
     console.log(`${s.out}.wav  ${(wav.length / 1024).toFixed(0)} KB`);
   }
-  console.log(`${sounds.length} sounds, ${(total / 1024).toFixed(0)} KB`);
+  console.log(`${wanted.length} sounds, ${(total / 1024).toFixed(0)} KB`);
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

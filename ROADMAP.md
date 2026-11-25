@@ -42,6 +42,7 @@
 - [Stinson Beach Airport](specs/03-mill-valley-map.md#grading-an-airfield-into-the-hills) — A Shelter Cove-style 900 m coastal runway (14/32) between Stinson Beach's park and the surf, carved into the real terrain with a fitted grade and cut and fill slopes out to the natural ground, with an apron, hangar, Cessna, Airport Road up to Shoreline Highway, and fast travel. Landings count on either runway.
 - [Street furniture and bushes](specs/26-street-furniture.md) — Streetlights, stop signs, signal poles and the shops' and garages' signs are solid: a slow bump stops you, a fast hit knocks them flat (they stand back up out of sight). Bushes rustle as you push through. Parked cars and bikes no longer start in a bush, and A/D work the rudder in the air.
 - [Sound in space](specs/10-sound.md#sound-in-space) — Town sounds placed ahead, behind, above or below with HRTF panning; Doppler on passing cars and a new drone from the pattern airplanes; street and canyon echoes from impulse responses made in code, blended by the buildings and hillsides around you.
+- [Recorded engines, cries and crashes](specs/10-sound.md) — The Cessna plays a real Cessna 172 cruise loop at its engine's RPM, the C-130 four detuned, offset turboprop loops across its wings, and the A-37 a jet turbine. Crashes layer metal, glass and falling debris over a low thud. Townspeople cry out, dogs bark and yelp, deer snort, coyotes snarl and howl at night, the mountain lion snarls, and zombies, brutes and slimes groan, roar and squelch, all from CC0 and public-domain recordings. Bicycles tick their freewheel and ring a real bell; motorcycles rev quicker and rawer with valve clatter.
 
 ## In progress
 
@@ -60,6 +61,7 @@ Better sound, in phases with a check-in after each:
 1. ~~Modeled engines.~~ Done.
 2. ~~Recorded CC0 samples for gunshots, explosions, impacts and footsteps by surface.~~ Done.
 3. ~~3D sound: HRTF panning, reverb from code-made impulse responses, and Doppler for passing cars and planes.~~ Done.
+4. ~~Recorded airplane engines, voices for townspeople, animals and monsters, heavier crashes, bicycle freewheel and bell, rawer motorcycles.~~ Done.
 
 Vehicles, the coast and the police, in phases with a check-in after each:
 

@@ -61,6 +61,7 @@ import { WaterRenderer } from './water';
 import { SeaLifeRenderer } from './sealife';
 import { Effects } from './effects';
 import { V3 } from '../physics/math';
+import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
 import { Gearbox, aircraftRange, engineForStyle, engineOf, engines, silentState, type SoundState } from '../audio/mix';
 import { Motion, doppler, echoFor, survey, type AcousticWorld } from '../audio/spatial';
 import { Car } from '../physics/car';
@@ -465,7 +466,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   audio.volume = settings.volume;
   document.getElementById('play')!.addEventListener('click', () => audio.start());
   extraKeys.KeyH = () => {
-    if (game.car) audio.honk();
+    const spec = game.current?.spec;
+    if (game.car) audio.honk(spec?.kind === 'car' && spec.bike === 'bicycle');
   };
   extraKeys.KeyM = () => {
     audio.muted = !audio.muted;
@@ -535,6 +537,22 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (!game.paused)
       for (const m of monsters.monsters)
         if (m.state !== 'defeated' && Math.random() < dt / 5 && Math.hypot(m.x - eye.x, m.z - eye.z) < 40) audio.monster(m.kind, onGround(m));
+    // Townspeople cry out, dogs yelp, and wild animals snort, snarl and cry.
+    for (const c of traffic.cries.splice(0))
+      audio.voice(c.who === 'dog' ? dogCry('yelp') : personCry(c.what === 'hurt' ? 'hurt' : 'startled', voiceOf(npcs.lookOf(c), c.child)), onGround(c));
+    for (const c of wildlife.calls.splice(0)) audio.voice(animalCall(c.species, c.what), onGround(c));
+    if (!game.paused) {
+      // Now and then a dog out for a walk barks at you, and coyotes howl in the distance at night.
+      if (Math.random() < dt / 4) {
+        const dogs = traffic.people.filter((p) => p.dog && p.dog.down <= 0 && Math.hypot(p.dog.x - eye.x, p.dog.z - eye.z) < 30);
+        const dog = dogs[Math.floor(Math.random() * dogs.length)]?.dog;
+        if (dog) audio.voice(dogCry('bark'), onGround(dog));
+      }
+      if (sky.lightsOn && Math.random() < dt / 25) {
+        const coyote = wildlife.animals.find((a) => a.species === 'coyote' && a.state !== 'down' && a.state !== 'defeated');
+        if (coyote) audio.voice(animalCall('coyote', 'howl'), onGround(coyote));
+      }
+    }
     // Echo from the surroundings, checked twice a second.
     if (elapsed - lastSurvey > 0.5) {
       lastSurvey = elapsed;
@@ -570,7 +588,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (c && p instanceof Car) {
       const engine = p.power > 0 ? engineOf(c.spec) : engines.none;
       if (gearbox?.entry !== c) gearbox = { entry: c, box: new Gearbox(c.spec.kind === 'car' ? c.spec.topSpeed : 30, engineOf(c.spec)) };
-      const throttle = p.power > 0 ? Math.abs(p.controls.throttle) * p.power : 0;
+      const bicycle = c.spec.kind === 'car' && c.spec.bike === 'bicycle';
+      // Braking on a bicycle isn't pedaling; reversing a car still revs the engine.
+      const throttle = p.power > 0 ? (bicycle ? Math.max(0, p.controls.throttle) : Math.abs(p.controls.throttle)) * p.power : 0;
       Object.assign(state, {
         mode: 'car',
         speed: Math.abs(p.speed),
@@ -580,6 +600,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         shift: gearbox.box.shifting > 0,
         skid: p.wheels.filter((w) => w.skidding).length / 2,
         surface: game.surface,
+        bike: c.spec.kind === 'car' ? c.spec.bike : undefined,
       });
     } else if (c && game.plane) {
       const plane = game.plane;

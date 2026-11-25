@@ -366,6 +366,23 @@ describe('pedestrians', () => {
       }
     }
     expect(passed).toBe(true);
+    // They cry out as they jump, once.
+    expect(t.cries.filter((c) => c.what === 'startled' && c.id === person.id)).toHaveLength(1);
+  });
+
+  it('cry out when hit, and their dogs yelp', () => {
+    const { game, t } = traffic(grid(4, 100), 0, 40);
+    t.spawnAll(game.active, 0, 300);
+    const owner = t.people.find((p) => p.dog)!;
+    expect(owner).toBeDefined();
+    t.cries.length = 0;
+    const hits = t.targets(owner.x, owner.z, 3);
+    hits.find((h) => h.kind === 'person' && h.x === owner.x)!.hit(10, { x: 1, z: 0 }, new V3(owner.x, 1, owner.z), true);
+    hits.find((h) => h.kind === 'animal')!.hit(10, { x: 1, z: 0 }, new V3(owner.dog!.x, 0.4, owner.dog!.z), true);
+    expect(t.cries.map((c) => `${c.who} ${c.what}`)).toEqual(['person hurt', 'dog yelp']);
+    expect(t.cries[0]).toMatchObject({ id: owner.id, x: owner.x, z: owner.z, child: owner.child, look: owner.look });
+    t.clear();
+    expect(t.cries).toHaveLength(0);
   });
 });
 

@@ -120,7 +120,21 @@ export interface Person {
   down: number;
   /** Seconds left running away from `threat`. */
   panic: number;
+  /** Seconds before they cry out again at a near miss. */
+  hush: number;
   threat: Point;
+}
+
+/** A townsperson's cry or their dog's, for sound: hit, startled by a vehicle, or a yelp. */
+export interface Cry {
+  who: 'person' | 'dog';
+  what: 'hurt' | 'startled' | 'yelp';
+  x: number;
+  z: number;
+  /** The person (or the dog's owner). */
+  id: number;
+  child: boolean;
+  look: number;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -198,6 +212,8 @@ export class Traffic implements Npcs {
   time = 0;
   /** Horns sounded since the audio last collected them. */
   readonly honks: Honk[] = [];
+  /** Cries since the audio last collected them. */
+  readonly cries: Cry[] = [];
   private readonly rand: () => number;
   private readonly adjacency: Step[][] = [];
   private readonly carEdges: Edge[];
@@ -335,6 +351,7 @@ export class Traffic implements Npcs {
       look: Math.floor(this.rand() * 1e6),
       push: { x: 0, z: 0 },
       hop: 0,
+      hush: 0,
       hopX: 0,
       hopZ: 0,
       lift: 0,
@@ -555,6 +572,12 @@ export class Traffic implements Npcs {
     this.boxes = this.boxes.filter((b) => this.cars.includes(b.car));
   }
 
+  private cry(c: Cry) {
+    this.cries.push(c);
+    // Nobody collects them in a headless game; keep only the latest.
+    if (this.cries.length > 32) this.cries.shift();
+  }
+
   /** Scares pedestrians within `radius` of (x, z): they run away for 8 s. */
   alarm(x: number, z: number, radius: number) {
     for (const p of this.people)
@@ -578,6 +601,7 @@ export class Traffic implements Npcs {
           y1: p.y + (p.down > 0 ? 0.45 : 1.7),
           radius: p.down > 0 ? 0.8 : 0.35,
           hit: (_damage, push, _point, melee) => {
+            if (p.down <= 0) this.cry({ who: 'person', what: 'hurt', x: p.x, z: p.z, id: p.id, child: p.child, look: p.look });
             p.down = melee ? 2 : 3;
             p.panic = 0;
             p.threat = { x: p.x - push.x, z: p.z - push.z };
@@ -595,6 +619,7 @@ export class Traffic implements Npcs {
           y1: dog.y + 0.6,
           radius: 0.3,
           hit: () => {
+            if (dog.down <= 0) this.cry({ who: 'dog', what: 'yelp', x: dog.x, z: dog.z, id: p.id, child: p.child, look: p.look });
             dog.down = 2;
             // The owner grabs the leash and runs.
             p.panic = 8;
@@ -630,6 +655,7 @@ export class Traffic implements Npcs {
   /** Removes every NPC car, pedestrian and airplane. */
   clear() {
     this.honks.length = 0;
+    this.cries.length = 0;
     this.cars.length = 0;
     this.people.length = 0;
     this.boxes = [];
@@ -1018,12 +1044,17 @@ export class Traffic implements Npcs {
       if (Math.abs(lateral) > m.width / 2 + 1.3) continue;
       threatened = true;
       if (p.hop <= 0) {
+        if (p.down <= 0 && p.hush <= 0) {
+          p.hush = 3;
+          this.cry({ who: 'person', what: 'startled', x: p.x, z: p.z, id: p.id, child: p.child, look: p.look });
+        }
         const away = Math.abs(lateral) > 0.1 ? Math.sign(lateral) : p.id % 2 ? 1 : -1;
         p.hop = 0.6;
         p.hopX = (away * r.x) / rl;
         p.hopZ = (away * r.z) / rl;
       }
     }
+    p.hush = Math.max(0, p.hush - dt);
     if (p.hop > 0) {
       p.hop -= dt;
       p.push.x += p.hopX * 4.5 * dt;

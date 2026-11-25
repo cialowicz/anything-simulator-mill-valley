@@ -14,15 +14,71 @@ export const samples = {
   boom: { rate: other, files: variants('boom', 1) },
   batHit: { rate: other, files: variants('bat-hit', 3) },
   thud: { rate: other, files: variants('thud', 3) },
-  crash: { rate: other, files: variants('crash', 3) },
+  crash: { rate: other, files: variants('crash', 5) },
+  /** Lighter metal knocks, for poles knocked over. */
+  clank: { rate: other, files: variants('clank', 3) },
+  bell: { rate: other, files: variants('bell', 2) },
   stepHard: { rate: other, files: variants('step-hard', 6) },
   stepSoft: { rate: other, files: variants('step-soft', 6) },
+  glass: { rate: other, files: variants('glass', 2) },
+  debris: { rate: other, files: variants('debris', 2) },
+  hurtLow: { rate: other, files: variants('hurt-low', 3) },
+  hurtHigh: { rate: other, files: variants('hurt-high', 3) },
+  startledLow: { rate: other, files: variants('startled-low', 3) },
+  startledHigh: { rate: other, files: variants('startled-high', 3) },
+  bark: { rate: other, files: variants('bark', 4) },
+  yelp: { rate: other, files: variants('yelp', 2) },
+  deer: { rate: other, files: variants('deer', 4) },
+  coyote: { rate: other, files: variants('coyote', 2) },
+  howl: { rate: other, files: variants('howl', 3) },
+  lion: { rate: other, files: variants('lion', 3) },
+  zombie: { rate: other, files: variants('zombie', 5) },
+  brute: { rate: other, files: variants('brute', 3) },
+  slime: { rate: other, files: variants('slime', 4) },
 } satisfies Record<string, { rate: number; files: string[] }>;
 
 export type SampleName = keyof typeof samples;
 
+/** Recorded airplane engines that loop seamlessly, played faster or slower with the throttle. */
+export const loops = {
+  piston: { rate: other, file: 'loop-piston.wav' },
+  turboprop: { rate: other, file: 'loop-turboprop.wav' },
+  jet: { rate: other, file: 'loop-jet.wav' },
+} satisfies Record<string, { rate: number; file: string }>;
+
+export type LoopName = keyof typeof loops;
+
 /** The source packs, as credited in ASSET_CREDITS.md. */
-export const sampleCredits = ['The Free Firearm Sound Library', 'Fantozzi', 'Independent.nu', 'qubodup'];
+export const sampleCredits = [
+  'The Free Firearm Sound Library',
+  'Fantozzi',
+  'Independent.nu',
+  'qubodup',
+  'BigSoundBank',
+  'National Park Service',
+  'artisticdude',
+  'EmoPreben',
+  'trazzz123',
+  'ecfike',
+  'ezduzziteh',
+  'ArcadeParty',
+  'cicifyre',
+  'unfa',
+  'kwahmah_02',
+  'msantoro11',
+  'dkaufman',
+  'lauramellis',
+  'TheRandomSoundByte2637',
+  'mycompasstv',
+  'PauliusI',
+  'moxobna',
+  'RichieMcMullen',
+  'squareal',
+  'buzzatsea',
+  'LukaCafuka',
+  'xkeril',
+  'SamsterBirdies',
+];
 
 /** Which footsteps a surface takes; none in water. */
 export function stepsOn(surface: Surface): SampleName | null {

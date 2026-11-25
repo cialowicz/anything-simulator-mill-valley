@@ -3,19 +3,41 @@ import { advanceTime, driveFor, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
-const sound = (page: Page) =>
-  page.evaluate(
-    () =>
-      (window as unknown as { simulator: { audio: { state: { context: string; engine: string; samples: number; lastSample: string | null; echo: { street: number; canyon: number }; engineFreq: number; engineGain: number; horn: boolean } } } })
-        .simulator.audio.state,
-  );
+type SoundReport = {
+  context: string;
+  engine: string;
+  samples: number;
+  loops: number;
+  planeLoop: string | null;
+  freewheel: number;
+  lastSample: string | null;
+  echo: { street: number; canyon: number };
+  engineFreq: number;
+  engineGain: number;
+  horn: boolean;
+};
+type Sim = { game: import('../../src/gameplay/simulation').Simulation; audio: { state: SoundReport } };
+
+const sound = (page: Page) => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state);
+
+/** Puts the walker at a vehicle's door and gets in. */
+async function board(page: Page, id: string) {
+  await page.evaluate((id) => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint(id, -1));
+  }, id);
+  await advanceTime(page, 160);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+}
 
 test('sound starts with Play, recordings and the modeled engine load, downtown echoes like a street, the pistol plays a recorded shot, the Maluch revs, and H sounds the horn', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await expect.poll(async () => (await sound(page)).context).toBe('running');
   await expect.poll(async () => (await sound(page)).engine).toBe('modeled');
-  await expect.poll(async () => (await sound(page)).samples).toBe(10);
+  await expect.poll(async () => (await sound(page)).samples).toBe(27);
+  await expect.poll(async () => (await sound(page)).loops).toBe(3);
   await advanceTime(page, 160);
   // Downtown, where you start, the buildings give a street echo.
   await expect.poll(async () => (await sound(page)).echo.street).toBeGreaterThan(0.1);
@@ -42,4 +64,26 @@ test('sound starts with Play, recordings and the modeled engine load, downtown e
   await page.keyboard.press('h');
   await expect.poll(async () => (await sound(page)).horn).toBe(true);
   await driveFor(page, ['Space'], 200);
+});
+
+test('the BMX ticks its freewheel coasting and rings its bell, and the Cessna plays its recorded engine', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await expect.poll(async () => (await sound(page)).loops).toBe(3);
+  await board(page, 'bmx');
+  await driveFor(page, ['w'], 2500);
+  // Coasting, the freewheel ticks.
+  await advanceTime(page, 200);
+  expect((await sound(page)).freewheel).toBeGreaterThan(0);
+  await page.keyboard.press('h');
+  await expect.poll(async () => (await sound(page)).horn).toBe(true);
+  await expect.poll(async () => (await sound(page)).lastSample).toBe('bell');
+  await driveFor(page, ['Space'], 1500);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await board(page, 'plane');
+  await page.keyboard.down('w');
+  await advanceTime(page, 1000);
+  await expect.poll(async () => (await sound(page)).planeLoop).toBe('piston');
+  await page.keyboard.up('w');
 });

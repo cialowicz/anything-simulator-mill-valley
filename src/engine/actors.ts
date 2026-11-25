@@ -642,6 +642,12 @@ export class NpcRenderer {
       });
   }
 
+  /** What a townsperson looks like, which also sets their voice. */
+  lookOf(p: { look: number; child: boolean }): PersonLook {
+    const looks = p.child ? this.looks.child : this.looks.adult;
+    return looks[p.look % looks.length];
+  }
+
   private person(look: number, child: boolean) {
     const looks = child ? this.looks.child : this.looks.adult;
     const index = look % looks.length;
