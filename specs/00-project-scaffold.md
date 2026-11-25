@@ -12,6 +12,7 @@ The scaffold establishes the local development and test workflow for Anything Si
 | `?stats` on the game's address | Show a frame-stats overlay at the top of the screen. See [Frame stats](#frame-stats). |
 | `npm test` | Run the Vitest unit tests. The startup checks cover successful initialization and a readable failure state. |
 | `npm run test:e2e` with Playwright Chromium and Firefox installed | Build the app, start a local preview server, and run the startup and gameplay tests against the static build. |
+| `npm run screenshots` with Playwright Chromium installed | Build the game into a temporary folder, serve it, and stage each scene in a headed Chromium on the real GPU, saving the README and player's guide screenshots as 1280×720 JPEGs in `docs/screenshots/`. `npm run screenshots -- fly dive` retakes just those shots, and an unknown name lists the shots. |
 | Push to `main` on GitHub or manually run **Build and test** | Install from the lockfile, run the unit tests, and build `dist/` once. Eight parallel jobs then run the browser tests against that build, four shards per browser, each printing one line per test. A failing shard keeps its `test-results/` traces for 7 days. When every shard passes, `dist/` is retained as the `anything-simulator` workflow artifact. |
 
 The scaffold keeps engine startup, future controls and gameplay, world files, and static assets in separate folders. The initial build replaced the placeholder cube with the playable world. Walking, camera controls, terrain, racing, and flight are tracked in the gameplay spec.
