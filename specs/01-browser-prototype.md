@@ -32,7 +32,7 @@ The prototype supports one player on a desktop browser with a keyboard and mouse
 | Any mode | Move mouse | Look left, right, up, and down. Mouse look changes the view without steering the vehicle. |
 | Any mode | `V` | Switch between first-person and third-person once per press. |
 | Any mode | `E` | On foot, enter the closest grounded vehicle within 3 meters if it is moving at 0.5 m/s or less and the prompt appears. In a vehicle, exit beside it under the same ground and speed conditions if there is room to stand. |
-| Any mode | `R` | Return to the starting sidewalk on foot or to the active vehicle's original parking spot. Clear motion and throttle. Pickup reset cancels the current race and preserves the session best. Plane reset clears flight and landing messages. |
+| Any mode | `Delete` / `Backspace` | Return to the starting sidewalk on foot or to the active vehicle's original parking spot. Clear motion and throttle. Pickup reset cancels the current race and preserves the session best. Plane reset clears flight and landing messages. |
 | Any mode | `Esc` | Release the cursor and pause. Losing browser focus or mouse capture also pauses and clears held controls. The simulation and race timer stay frozen during pause. |
 
 ### Camera and mouse
@@ -55,7 +55,7 @@ Mud must affect handling. On flat test sections, braking from the same speed mus
 1. The plane accelerates along the runway as throttle rises. From the runway, holding `↑` at 24 m/s or faster lifts it off. Below that speed, it stays grounded.
 2. The player controls climb, descent, and turns in the air. The HUD shows speed, throttle, and height above the runway. Use forgiving arcade handling so the player can circle the map and line up for another approach.
 3. At first ground contact after takeoff, a valid touchdown requires the wheels to be within the marked runway, forward speed of 15–32 m/s, descent of at most 4 m/s, bank of at most 15° from level, and heading within 20° of either runway direction. The plane then rolls on its wheels.
-4. The HUD shows **Landing complete** once the plane slows to 0.5 m/s or less while still on the runway after a valid touchdown. An invalid touchdown or flying beyond the map boundary shows **Press R to reset** and freezes the plane until reset.
+4. The HUD shows **Landing complete** once the plane slows to 0.5 m/s or less while still on the runway after a valid touchdown. An invalid touchdown or flying beyond the map boundary shows **Press Delete to reset** and freezes the plane until reset.
 
 ## Proposed implementation
 

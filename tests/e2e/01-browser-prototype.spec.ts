@@ -19,7 +19,7 @@ test('start beside the Maluch, switch views, then race the pickup with pause and
   await page.keyboard.press('v');
   await driveFor(page, ['w'], 2000);
   await expect(page.locator('#speed')).not.toHaveText('0 mph');
-  await page.keyboard.press('r');
+  await page.keyboard.press('Backspace');
   await advanceTime(page, 800);
   await expect(page.locator('#speed')).toHaveText('0 mph');
   await page.keyboard.press('e');
@@ -50,7 +50,7 @@ test('start beside the Maluch, switch views, then race the pickup with pause and
   await captureMouse(page, 'Resume');
 
   // Reset cancels the attempt.
-  await page.keyboard.press('r');
+  await page.keyboard.press('Backspace');
   await advanceTime(page, 300);
   await expect(page.locator('#objective')).toHaveText('Drive up through the start gate');
   expect(errors).toEqual([]);

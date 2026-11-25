@@ -28,7 +28,7 @@ Every vehicle runs on real physics, with sprung wheels, weight transfer, tire gr
 | ![A Cessna 172 flying over Richardson Bay toward Mt. Tamalpais](docs/screenshots/cessna-over-the-bay.jpg) | ![The C-130 Hercules in flight over Mill Valley with its rear ramp open](docs/screenshots/c-130-ramp-open.jpg) |
 | **Fly the Cessna** over Richardson Bay toward Mt. Tamalpais. Take off from the island airfield, or the Stinson Beach strip cut into the coast. | **The C-130 Hercules.** Press **B** to lower the ramp and drive a car straight into the hold, fly it anywhere, and drive it out again. |
 | ![Floating down under a parachute high above the bay and the hills](docs/screenshots/parachute.jpg) | ![A black-and-white police cruiser at dusk with its light bar on, beside the station's jail cell](docs/screenshots/police-cruiser.jpg) |
-| **Or jump out the back.** With the ramp open in the air, **E** jumps and **Space** opens your parachute. The empty plane flies on without you. | **The police.** Speed past a cop, carjack someone or start trouble, and they'll chase you. Lose them for 20 seconds, or spend a minute in the cell. |
+| **Or jump out the back.** With the ramp open in the air, **E** jumps and **E** again opens your parachute. The empty plane flies on without you. | **The police.** Speed past a cop, carjack someone or start trouble, and they'll chase you. Lose them for 20 seconds, or spend a minute in the cell. |
 
 ## Save Mill Valley
 
@@ -80,10 +80,10 @@ Downtown, the airfield, the beach towns and the school are safe. Everywhere else
 
 | Where | Controls |
 | --- | --- |
-| On foot | **WASD** walk, **Shift** run, **Space** jump, mouse to look. **E** gets in a vehicle, talks to people, or takes a slow car from traffic. **1** bat, **2** pistol, **3** shotgun, **4** rifle, **Q** put it away. Click to swing or fire, right-click to aim (the rifle zooms), **F** to reload. **C** dives in water. |
-| Driving | **W** gas, **S** brake then reverse, **A/D** steer, **Space** handbrake (slide around corners!), **H** horn, click to fire car weapons. **L** runs a police cruiser's lights and siren. **E** gets out at any speed: you tuck and roll, or ragdoll if you're going fast, and it hurts. **R** tows the car back, good as new. |
-| Flying | Point the mouse where you want to go and the airplane banks to follow. Pull the mouse back (down) to climb, like a yoke. **W/S** set the throttle, **A/D** the rudder, **↓/↑** override the pitch, **Space** brakes the wheels. On the runway, pull back to take off. In the C-130, **B** opens the ramp. |
-| Anywhere | **V** first or third person, **Tab** big map, **J** journal, **P** take a photo, **X** quit an activity, **R** reset, **M** mute, **Esc** pause. |
+| On foot | **WASD** walk, **Shift** run, **Space** jump, mouse to look. **E** gets in a vehicle, talks to people, or takes a slow car from traffic. **1** bat, **2** pistol, **3** shotgun, **4** rifle, **Q** put it away. Click to swing or fire, right-click to aim (the rifle zooms), **R** to reload. **C** dives in water. |
+| Driving | **W** gas, **S** brake then reverse, **A/D** steer, **Space** handbrake (slide around corners!), **H** horn, click to fire car weapons. **L** runs a police cruiser's lights and siren. **E** gets out at any speed: you tuck and roll, or ragdoll if you're going fast, and it hurts. **Delete** tows the car back, good as new. |
+| Flying | Point the mouse where you want to go and the airplane banks to follow. Pull the mouse back (down) to climb, like a yoke. **W/S** set the throttle, **A/D** the rudder, **↓/↑** override the pitch, **Space** brakes the wheels. On the runway, pull back to take off. In the C-130, **B** opens the ramp. In the air, **E** bails out and **E** again opens the parachute. |
+| Anywhere | **V** first or third person, **Tab** big map, **J** journal, **P** take a photo, **X** quit an activity, **Delete** (Backspace) reset, **M** mute, **Esc** pause. |
 
 The pause menu has fast travel (downtown, the Old Railroad Grade, the airfield, the school, and the beach towns), directions, your character, which car is yours, and **Settings**: graphics quality, traffic, mouse sensitivity, volume, yoke-style flying, the time of day and the weather.
 

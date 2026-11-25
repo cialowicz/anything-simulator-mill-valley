@@ -92,13 +92,14 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     if (repeat) return;
     if (code === 'KeyE') game.interact();
     if (code === 'KeyV') game.toggleView();
-    if (code === 'KeyR') game.reset();
+    // Delete (labelled delete on a Mac, which sends Backspace) resets.
+    if (code === 'Backspace' || code === 'Delete') game.reset();
     if (code === 'Escape') release();
-    // Weapons: 1–4 pick one, 0 or Q puts it away, F reloads.
+    // Weapons: 1–4 pick one, 0 or Q puts it away, R reloads.
     const weapon = { Digit1: 'bat', Digit2: 'pistol', Digit3: 'shotgun', Digit4: 'rifle' }[code] as WeaponId | undefined;
     if (weapon) game.selectWeapon(weapon);
     if (code === 'Digit0' || code === 'KeyQ') game.selectWeapon(null);
-    if (code === 'KeyF') game.reloadWeapon();
+    if (code === 'KeyR') game.reloadWeapon();
     extra[code]?.();
   };
   /** A key coming up; a quick tap is held until a step has seen it. */
@@ -110,7 +111,7 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     if (game.paused) return;
     // Typing in a text field, like the chat line, isn't driving.
     if (e.target instanceof HTMLElement && e.target.matches('input, textarea, select')) return;
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace'].includes(e.code)) e.preventDefault();
     down(e.code, e.repeat);
   });
   window.addEventListener('keyup', (e) => up(e.code));

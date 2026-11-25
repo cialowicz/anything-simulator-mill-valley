@@ -83,7 +83,7 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     if (s.weapon) list.push({ id: 'fire', label: s.weapon === 'bat' ? 'Swing' : 'Fire', key: 'Mouse0', press: 'hold' });
     if (s.weapon && s.weapon !== 'bat') {
       list.push({ id: 'aim', label: 'Aim', key: 'Mouse2', press: 'toggle' });
-      list.push({ id: 'reload', label: 'Reload', key: 'KeyF', press: 'tap' });
+      list.push({ id: 'reload', label: 'Reload', key: 'KeyR', press: 'tap' });
     }
     if (s.swimming) list.push({ id: 'dive', label: 'Dive', key: 'KeyC', press: 'hold' });
     list.push({ id: 'weapon', label: 'Weapon' });
@@ -107,7 +107,7 @@ export function touchActions(s: TouchSituation): MenuItem[] {
   if (s.mode === 'passenger') return [{ id: 'view', label: 'View', key: 'KeyV' }];
   const list: MenuItem[] = [
     { id: 'view', label: 'View', key: 'KeyV' },
-    { id: 'reset', label: 'Reset', key: 'KeyR' },
+    { id: 'reset', label: 'Reset', key: 'Backspace' },
   ];
   if (s.mode === 'car' && s.mounted) list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH' });
   if (s.mode === 'car' && s.police) list.push({ id: 'siren', label: 'Lights & siren', key: 'KeyL' });
@@ -138,9 +138,8 @@ export function menuItems(s: TouchSituation): MenuItem[] {
 
 const promptWords: [RegExp, string][] = [
   [/^E · /, 'Use · '],
-  [/^R · /, 'Reset · '],
-  [/^Space · /, 'Chute · '],
-  [/ R to tow$/, ' Reset to tow'],
+  [/^Delete · /, 'Reset · '],
+  [/ Delete to tow$/, ' Reset to tow'],
   [/ B raises it$/, ' Ramp in ⋯ raises it'],
   [/^A\/D turn · W faster · S slower$/, 'Stick: turn, faster, slower'],
 ];

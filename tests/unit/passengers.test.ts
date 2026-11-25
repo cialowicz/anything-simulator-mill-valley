@@ -119,7 +119,7 @@ describe('riding along in another player’s vehicle', () => {
     expect(game.walker.tumble).not.toBeNull();
   });
 
-  it('says to land first in an airplane in the air, and jumps out of the C-130’s open ramp', () => {
+  it('jumps out of the door of an airplane in the air, or out of the C-130’s open ramp', () => {
     const cessna = setup('plane');
     stand(cessna.game, door(cessna.ride, 1));
     cessna.game.interact();
@@ -129,8 +129,10 @@ describe('riding along in another player’s vehicle', () => {
     cessna.ride.velocity = new V3(0, 0, -50);
     hold(cessna.game, [], 0.1);
     cessna.game.interact();
-    expect(cessna.game.mode).toBe('passenger');
-    expect(cessna.game.notice).toBe('Land before exiting');
+    expect(cessna.game.mode).toBe('foot');
+    expect(cessna.game.walker.fall).toMatchObject({ opened: false });
+    expect(cessna.game.walker.y).toBeGreaterThan(290);
+    expect(cessna.game.walker.fall!.vz).toBeCloseTo(-50, 0);
 
     const herc = setup('cargo');
     stand(herc.game, door(herc.ride, 5));

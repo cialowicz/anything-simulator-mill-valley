@@ -9,7 +9,7 @@ On foot you can carry a baseball bat, a pistol, a shotgun and a rifle to defend 
 - **1** bat, **2** pistol, **3** shotgun, **4** rifle, **0** or **Q** puts it away. The mouse wheel cycles through them.
 - Weapons work on foot only. Getting into a vehicle puts yours away. Car guns come with the [car shop](../ROADMAP.md).
 - **Left mouse** swings or fires, and holding it repeats at the weapon's rate. **Right mouse** aims: the camera moves in over your right shoulder, and the rifle zooms three times.
-- Ammunition never runs out, but magazines do. A weapon reloads by itself when empty, and **F** reloads early. Switching weapons cancels a reload.
+- Ammunition never runs out, but magazines do. A weapon reloads by itself when empty, and **R** reloads early. Switching weapons cancels a reload.
 
 | Weapon | Hit | Damage | Rate | Magazine | Reload | Range | Spread |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -46,7 +46,7 @@ These checks are unit tests in `tests/unit/weapons.test.ts`, except where marked
 
 | Check | Pass condition |
 | --- | --- |
-| Fire rate and magazines | Holding the trigger fires each gun at its rate until the magazine is empty, then reloads for the listed time and fires again. **F** reloads early. Switching cancels a reload. Shotguns fire eight pellets inside a 5° cone. |
+| Fire rate and magazines | Holding the trigger fires each gun at its rate until the magazine is empty, then reloads for the listed time and fires again. **R** reloads early. Switching cancels a reload. Shotguns fire eight pellets inside a 5° cone. |
 | Only on foot | In a vehicle, firing does nothing and the weapon is put away. |
 | First thing hit | A shot stops at a wall in front of a person behind it. It hits the nearest of two people in line, and the ground ends a downward shot. |
 | Bat | A swing hits someone 1.5 m in front and shoves them away. It misses someone 1.5 m behind. |

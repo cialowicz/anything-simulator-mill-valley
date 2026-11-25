@@ -2,7 +2,7 @@
 
 **Status** — Approved and implemented
 
-Crashes leave their mark. Cars dent where they're hit, start to steam and then smoke, lose power, and finally stop running. Press **R** to tow the car back to its spot, where it's good as new.
+Crashes leave their mark. Cars dent where they're hit, start to steam and then smoke, lose power, and finally stop running. Press **Delete** (Backspace) to tow the car back to its spot, where it's good as new.
 
 ## Condition
 
@@ -15,9 +15,9 @@ Crashes leave their mark. Cars dent where they're hit, start to steam and then s
 | 100–60% | Dents only | Full power |
 | Below 60% | White steam from the engine | Full power |
 | Below 30% | Black smoke | 60% engine power |
-| 0% | Black smoke, and **Engine wrecked · R to tow** | The engine stops. The car rolls and steers, but gas does nothing. |
+| 0% | Black smoke, and **Engine wrecked · Delete to tow** | The engine stops. The car rolls and steers, but gas does nothing. |
 
-- **R** puts the car back at its parking spot with 100% condition and no dents.
+- **Delete** puts the car back at its parking spot with 100% condition and no dents.
 - The engine is at the front of most cars and at the back of the Maluch, so the smoke comes from there.
 
 ## Dents
@@ -37,8 +37,8 @@ These checks are unit tests in `tests/unit/damage.test.ts` and `tests/unit/car-p
 | Check | Pass condition |
 | --- | --- |
 | Condition | A 10 m/s impact costs 18%. Impacts of 4 m/s or less cost nothing. Condition never drops below 0. |
-| Stages | The car steams below 60%, smokes below 30%, and has 60% power below 30%. At 0% the throttle does nothing and the HUD shows **Engine wrecked · R to tow**. |
-| Repair | **R** restores 100% condition and clears every dent. |
+| Stages | The car steams below 60%, smokes below 30%, and has 60% power below 30%. At 0% the throttle does nothing and the HUD shows **Engine wrecked · Delete to tow**. |
+| Repair | **Delete** restores 100% condition and clears every dent. |
 | Dents | Vertices within 1.2 m of the contact move inward along the impact normal, nearer ones more. Vertices farther away don't move. No vertex moves more than 25 cm from its original position, even after many crashes. |
 | Engine position | The Maluch smokes from its rear. Other cars smoke from their front. |
-| In the browser (e2e) | Drive the Maluch into a wall: the condition drops and steam or smoke appears. **R** tows it back at 100%. |
+| In the browser (e2e) | Drive the Maluch into a wall: the condition drops and steam or smoke appears. **Delete** tows it back at 100%. |

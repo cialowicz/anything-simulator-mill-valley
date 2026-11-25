@@ -37,7 +37,7 @@ Laid out like Minecraft on the iPad. The controls show only while playing with t
 | Bottom right | **Use** | E: talk, enter or take a vehicle, shop, get out. Glows while there's something to use. |
 | Bottom right | **Fire** (**Swing** with the bat) | The left mouse button while held. Shown with a weapon in hand, or in a car with a mounted weapon. |
 | Bottom right | **Aim** | Toggles the right mouse button. Shown with a gun in hand. |
-| Bottom right | **Reload** | F. Shown with a gun in hand. |
+| Bottom right | **Reload** | R. Shown with a gun in hand. |
 | Bottom right | **Weapon** | Cycles holstered, bat, pistol, shotgun and rifle. On foot only. |
 | Bottom right | **Dive** | C while held. Shown while swimming. |
 | Bottom right | **Horn** (**Bell** on a bicycle) | H. Shown in a car without a mounted weapon. |
@@ -61,7 +61,7 @@ Tapping a menu item does the action and closes the menu. Tapping anywhere outsid
 | Item | Key | When |
 | --- | --- | --- |
 | View | V | Always |
-| Reset | R | Always |
+| Reset | Backspace | Always |
 | Horn | H | In a car with a mounted weapon, where Horn has no button |
 | Lights & siren | L | In a police car |
 | Ramp | B | In a plane with a ramp |
@@ -71,7 +71,7 @@ Tapping a menu item does the action and closes the menu. Tapping anywhere outsid
 
 ## Prompts
 
-The center prompt names buttons rather than keys, such as "Use · Enter the Sedan" instead of "E · Enter the Sedan", "Reset · Tow the car back" and "Jump · Open the parachute".
+The center prompt names buttons rather than keys, such as "Use · Enter the Sedan" instead of "E · Enter the Sedan", "Reset · Tow the car back" and "Use · Open the parachute". **Chute** (Space) opens it too.
 
 ## The page
 
