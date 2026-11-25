@@ -5,10 +5,12 @@ test.use({ deviceScaleFactor: 0.5 });
 
 type P = { x: number; y: number; z: number };
 type Held = { hands: { left: P; right: P }; grips: { left: P; right: P }; muzzle: P; behindMuzzle: P };
+type Part = { getPosition(): P; up: P };
 type Sim = {
   game: import('../../src/gameplay/simulation').Simulation;
-  walker: { held(): Held | null };
+  walker: { held(): Held | null; person: { part(name: string): Part } };
   effects: { shot(s: { from: P }): void };
+  world: import('../../src/world/map').MillValley;
 };
 
 const sub = (a: P, b: P) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
@@ -67,4 +69,56 @@ test('the hero holds the shotgun in both hands and fires from its muzzle', async
   expect(flashes.length).toBeGreaterThan(0);
   // Recoil has moved the gun a little since the shot.
   expect(length(sub(flashes[0], muzzle))).toBeLessThan(0.25);
+});
+
+test('the hero strides with the walk clips, and swims flat in the bay', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName);
+  // Knees, ahead of the hips (+) or behind (-), through a second of walking.
+  const knees = async () =>
+    page.evaluate(() => {
+      const { game, walker } = (window as unknown as { simulator: Sim }).simulator;
+      const w = game.walker;
+      const ahead = (p: P) => (p.x - w.x) * -Math.sin(w.yaw) + (p.z - w.z) * -Math.cos(w.yaw);
+      return { left: ahead(walker.person.part('leftShin').getPosition()), right: ahead(walker.person.part('rightShin').getPosition()) };
+    });
+  await page.keyboard.down('w');
+  await advanceTime(page, 500);
+  const samples: { left: number; right: number }[] = [];
+  for (let i = 0; i < 12; i++) {
+    await advanceTime(page, 80);
+    samples.push(await knees());
+  }
+  await page.keyboard.up('w');
+  const left = samples.map((s) => s.left),
+    right = samples.map((s) => s.right);
+  expect(Math.max(...left) - Math.min(...left)).toBeGreaterThan(0.2);
+  // When one knee is out in front, the other is behind it.
+  const crossed = samples.filter((s) => Math.sign(s.left - s.right) !== Math.sign(samples[0].left - samples[0].right)).length;
+  expect(crossed).toBeGreaterThan(1);
+  expect(crossed).toBeLessThan(samples.length - 1);
+
+  // Swim forward out in the bay: the body lies flat.
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const t = world.terrain;
+    let best = { x: 0, z: 0, h: 0 };
+    for (let x = t.minX; x < t.maxX; x += 40)
+      for (let z = t.minZ; z < t.maxZ; z += 40) {
+        const h = t.heightAt(x, z);
+        if (h < best.h) best = { x, z, h };
+      }
+    Object.assign(game.walker, { x: best.x, z: best.z, y: 0, vy: 0 });
+  });
+  await advanceTime(page, 1000);
+  await page.keyboard.down('w');
+  await advanceTime(page, 1200);
+  const { swimming, up } = await page.evaluate(() => {
+    const { game, walker } = (window as unknown as { simulator: Sim }).simulator;
+    const u = walker.person.part('torso').up;
+    return { swimming: game.walker.swimming, up: { x: u.x, y: u.y, z: u.z } };
+  });
+  await page.keyboard.up('w');
+  expect(swimming).toBe(true);
+  expect(Math.abs(up.y)).toBeLessThan(0.5);
 });

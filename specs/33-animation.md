@@ -1,6 +1,6 @@
 # Body animation
 
-**Status** — Phase 1 approved and implemented
+**Status** — Phases 1 and 2 approved and implemented
 
 People in town should move like people: hands that hold what they carry, poses that flow into each other, and a body that never quite freezes. This spec grows in phases, with a check-in after each (see the [roadmap](../ROADMAP.md)):
 
@@ -32,6 +32,19 @@ People in town should move like people: hands that hold what they carry, poses t
 - **Strafing:** the legs step sideways rather than only twisting the torso.
 - **Turning:** the head leads into the turn, and a running body leans into it.
 
+## Motion from clips (phase 2)
+
+- Walking, running, jumping, swimming and zombie shambling play recorded clips from Quaternius' [Universal Animation Library](https://opengameart.org/content/universal-animation-library) and [Universal Animation Library 2](https://opengameart.org/content/universal-animation-library-2) (Standard editions, CC0), baked onto our jointed people by `scripts/bake-clips.mjs` into `src/gameplay/clips.json`, 30 frames a second.
+- **Baking:** each source frame is read as joint positions (hips, neck, shoulders, elbows, wrists, hip joints, knees and ankles) and the head's turn. The torso runs from the middle of the hips to the neck, with the shoulders across it, measured from the source's T-pose. Each arm and leg points from joint to joint, and its elbow or knee bends in the plane of the two bones. A nearly straight limb takes its twist from the source bone, through an axis calibrated on the clips' bent frames.
+- **Moving:** pedestrians' pace plays the walk, the hero's walk (4.2 m/s) the jog, and Shift (7.5 m/s) the sprint, blending between neighbors by speed and between the walk and the idle as you start and stop. All cycles stay in step, matched where the left foot reaches forward. Each plays faster or slower with speed, between 0.6 and 1.5 times its own pace, and a shorter person steps quicker. Walking backward plays the cycle in reverse, and strafing blends in the side-step.
+- **Feet on the ground:** standing and moving, the hips sit at the height that puts the lower foot on the ground, whatever the pose and the body's proportions.
+- **Idle:** the packs' idles all stand in a fighter's staggered stance, turned 19° with one foot 20 cm ahead, which looks wrong on townsfolk waiting at a crossing. Standing keeps the relaxed idle from phase 1, and zombies sway with the zombie idle. The head still glances around and leads turns.
+- **Jumping:** the jump's tucked airborne loop, then the landing clip from its touchdown, fading into whatever comes next. A long fall still flails.
+- **Swimming:** the front crawl when moving, with the back just under the surface (diving, it swims flat at depth), and treading water when still.
+- **Zombies:** shamble with the zombie walk and sway with the zombie idle. Runners and brutes keep their own gaits.
+- Also baked for later phases: talking, arms folded, on the phone, nodding yes, shaking no, sitting down, sitting, standing up, a hit, and getting up off the ground.
+- Holding a weapon, riding, tumbling and getting up after a tumble keep their own poses from phase 1.
+
 ## Acceptance checks
 
 These checks are unit tests in `tests/unit/animation.test.ts`, except where marked.
@@ -47,4 +60,7 @@ These checks are unit tests in `tests/unit/animation.test.ts`, except where mark
 | Idle | Standing still stays within 25° of neutral, but isn't frozen: the head turns more than 4° over 10 s. Two people standing together don't move in step. |
 | Walking | The head turns less than the torso through the stride, and the torso rolls. Strafing swings the legs sideways. |
 | Turning | Turning left turns the head left, and turning right turns it right. |
-| In the browser (e2e, `tests/e2e/33-animation.spec.ts`) | Take out the shotgun: both of the hero's hands are on it, and its muzzle is in front of the hero and points where you aim. Fire: the muzzle flash starts at that muzzle. |
+| Retargeting (`tests/unit/clips.test.ts`) | Poses built on our own skeleton, read back as source points, give back the same joint rotations within 0.5°, straight limbs included. |
+| Baked clips (`tests/unit/clips.test.ts`) | Every clip is there, with 31 numbers a frame at 30 frames a second. Knees bend only backward and elbows only forward. Looping clips end where they start. The walk swings the legs in opposite phase, and the jump's loop tucks the knees. |
+| Clip playback | At 1.3, 4.2 and 7.5 m/s a stride lasts about as long as the walk, jog and sprint clips. Standing, walking and running keep the lower sole within 1 cm of the ground. Swimming forward lies flat and rises to the surface (not when diving), and treading water stays upright. A zombie walks hunched. |
+| In the browser (e2e, `tests/e2e/33-animation.spec.ts`) | Take out the shotgun: both of the hero's hands are on it, and its muzzle is in front of the hero and points where you aim. Fire: the muzzle flash starts at that muzzle. Walk with W: the knees swing past each other. Swim forward in the bay: the torso lies flat. |

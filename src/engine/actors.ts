@@ -576,6 +576,7 @@ export class WalkerActor {
       airborne: w.airborne,
       vy: w.vy,
       swimming: w.swimming,
+      underwater: w.underwater,
       height: this.look.height,
       tumble: t ? { mode: t.mode, energy: Math.min(1, t.velocity.length() / 8 + t.spin.length() / 12), seed: t.seed } : undefined,
       getUp: w.getUp < 1 ? w.getUp : undefined,
@@ -621,8 +622,8 @@ export class WalkerActor {
       return;
     }
     if (w.underwater) {
-      // Diving: stretched out flat, swimming where you look.
-      const q = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0).mul(new Quat().setFromEulerAngles(-75, 0, 0));
+      // Diving: the swim clip lies flat when moving and treads water when still.
+      const q = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0);
       this.person.tumble(new Vec3(w.x, w.y + 0.9, w.z), q);
       return;
     }

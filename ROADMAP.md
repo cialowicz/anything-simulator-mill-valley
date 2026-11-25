@@ -54,6 +54,7 @@
 - [The lobby](specs/31-multiplayer.md) — With `npm run lan`, Join game opens a lobby of up to 12 players: names, a host who picks Co-op, Deathmatch or Capture the flag and the arena, Red and Blue teams, Ready, Start and End game, a chat, and seats kept for 60 s through a dropped connection.
 - [In the town together](specs/31-multiplayer.md#in-the-town-together) — Everyone who has joined the lobby sees the others in their town, 15 updates a second blended smoothly: walking, swimming, under a parachute, riding bikes, driving and flying, with name tags in their colors, dots on the minimap and big map, chat in the game on Enter or T, and Go to beside each player in the lobby.
 - [Holding weapons right](specs/33-animation.md) — Both hands on every weapon by arm IK: the pistol out in front, the shotgun and rifle shouldered with the left shoulder leading, the bat over the shoulder and swung two-handed from right to left; the gun follows your aim and recoil, and its flash starts at the muzzle. Poses crossfade instead of snapping, and people idle loosely, shift their weight, glance around, step sideways when strafing and lead turns with the head.
+- [Motion from clips](specs/33-animation.md#motion-from-clips-phase-2) — Walking, jogging, sprinting, jumping, swimming and zombie shambling play CC0 animation clips from Quaternius' Universal Animation Library, retargeted onto our people by a script: blended by speed and kept in step, with feet planted on the ground, the front crawl at the surface and treading water when still.
 
 ## In progress
 
@@ -99,7 +100,7 @@ Playing together on the home network, in phases with a check-in after each:
 Characters, animation and interactions, in phases with a check-in after each:
 
 1. ~~Holding things right: arm IK onto each weapon's grips, the weapon in the hand, aim and recoil, crossfades between poses, and a looser idle, walk and turn.~~ Done.
-2. Motion from clips: walk, run, strafe, idle, jump, swim and sit clips from Quaternius' CC0 Universal Animation Library 1 and 2, baked onto our jointed rig by a script.
+2. ~~Motion from clips: walk, run, jump, swim and zombie clips from Quaternius' CC0 Universal Animation Library 1 and 2, baked onto our jointed rig by a script.~~ Done; strafing and the idle stay procedural, since the packs have no strafe and their idles stand like fighters.
 3. Models: hips and chest that twist apart, hands and feet with shape, faces, and more variety among townspeople.
 4. Interactions: townspeople turn to face you, wave and gesture as they talk, put their hands up or cower at gunpoint; carjackings open the door and pull the driver out; people sit on benches.
 
