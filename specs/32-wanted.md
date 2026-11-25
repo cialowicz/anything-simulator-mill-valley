@@ -12,7 +12,7 @@ The police from [spec 29](29-police.md) keep the peace. Speed past a cop and you
 
 ## Pull over
 
-- Drive a car or bike at more than 75% over the road's speed limit where a cop sees you, and you're told **Pull over!** with a 5 s countdown. A patrol car that saw you switches on its lights and siren.
+- Drive a car or bike at more than 75% over the road's speed limit (its posted `maxspeed` where the map has one, see [traffic](06-living-town.md#traffic)) where a cop sees you, and you're told **Pull over!** with a 5 s countdown. A patrol car that saw you switches on its lights and siren.
 
 | Road | Limit | Pulled over above |
 | --- | --- | --- |

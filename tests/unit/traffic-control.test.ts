@@ -184,6 +184,61 @@ describe('drivers obey', () => {
     }
   });
 
+  it('waits at a stop sign for a car coming along the main road, then goes', () => {
+    // Edges 0 (from the north) and 2 (from the south) are the tertiary main road; 1 and 3 the side street.
+    const net = crossing({ ns: Kind.Tertiary, ew: Kind.Residential });
+    const control = new TrafficControl(net);
+    const { game, t } = setup(net, control);
+    const approach = control.approach(net.edges[1], true)!;
+    expect(approach.kind).toBe('stop');
+    const side = t.addCar(net.edges[1], true, 0, 'cautious');
+    side.s = control.stopLine(approach) - side.length / 2 - 1;
+    side.speed = 0;
+    side.next = { edge: net.edges[3], forward: false };
+    t.place(side);
+    const main = t.addCar(net.edges[0], true, 250, 'cautious');
+    main.speed = 13;
+    main.next = { edge: net.edges[2], forward: false };
+    let stoppedAt: number | null = null;
+    for (let s = 0; s < 20 && side.edge === net.edges[1]; s += dt) {
+      game.step(dt, new Set());
+      if (stoppedAt === null && side.stopWait > 0.5) stoppedAt = side.s;
+      // It stays at the line, not pulling out to brake in the junction, until the other car is through.
+      if (stoppedAt !== null && main.edge !== net.edges[2]) expect(side.s - stoppedAt).toBeLessThan(0.3);
+    }
+    expect(stoppedAt).not.toBeNull();
+    expect(side.edge).toBe(net.edges[3]);
+  });
+
+  it('turns right on red after a full stop; going straight waits for green', () => {
+    for (const [exit, turns] of [
+      [0, true],
+      [3, false],
+    ] as const) {
+      const net = crossing();
+      const control = new TrafficControl(net, { signals: [0], stops: [] });
+      const { game, t } = setup(net, control);
+      control.clusters[0].offset = 0;
+      const approach = control.approach(net.edges[1], true)!;
+      // Red for the next 18 s or more.
+      t.time = approach.axis === 0 ? 17.2 : 0;
+      // From the east, heading west: north (edge 0) is a right turn, west (edge 3) straight on.
+      const car = t.addCar(net.edges[1], true, control.stopLine(approach) - 40, 'cautious');
+      car.speed = 10;
+      car.next = { edge: net.edges[exit], forward: false };
+      let slowest = Infinity;
+      let turnedOnRed = false;
+      for (let s = 0; s < 14; s += dt) {
+        game.step(dt, new Set());
+        if (car.edge === net.edges[1]) slowest = Math.min(slowest, car.speed);
+        else turnedOnRed ||= control.light(approach, t.time) === 'red';
+      }
+      expect(slowest).toBeLessThan(0.3);
+      expect(turnedOnRed).toBe(turns);
+      if (!turns) expect(car.edge).toBe(net.edges[1]);
+    }
+  });
+
   it('never locks up a four-way stop', () => {
     const net = crossing({ ns: Kind.Residential, ew: Kind.Residential });
     const control = new TrafficControl(net, { signals: [], stops: [0, 0, 0, 1, 0, 2, 0, 3] });

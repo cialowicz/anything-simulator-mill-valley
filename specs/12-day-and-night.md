@@ -10,6 +10,8 @@ The sun crosses the sky, evening turns gold and pink, and the town lights up at 
 - The other settings pin the clock: **Morning** is 8:00 am, **Noon** is 12:00 pm, **Sunset** is 6:45 pm and **Night** is 11:00 pm.
 - The location panel shows the time, like *Downtown Mill Valley · 2:05 pm*.
 
+- Playing together in the lobby, everyone shares the server's clock and the host's Time of day and Weather settings (see [one time of day](31-multiplayer.md#one-time-of-day)).
+
 ## Sun, sky and light
 
 - The sun rises in the east at 6:30 am, is highest at 1:00 pm, at 60°, and sets in the west at 7:30 pm. It travels across the southern sky.

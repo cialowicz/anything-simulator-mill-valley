@@ -4,6 +4,7 @@
 import { LobbyClient } from '../net/client';
 import { arenaNames, modeNames, type ArenaId, type ChatLine, type GameMode, type Team } from '../net/lobby';
 import type { ClientMessage } from '../net/protocol';
+import type { LocalSky } from '../net/town-clock';
 
 interface NameStorage {
   getItem(key: string): string | null;
@@ -21,6 +22,8 @@ export interface LobbyHooks {
   goTo: (id: string, pointerType: string | undefined) => void;
   /** Each new chat line, for the chat in the game. */
   chat: (line: ChatLine) => void;
+  /** This player's clock and Time of day and Weather settings, brought in as host. */
+  sky: () => LocalSky;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -142,7 +145,7 @@ export class LobbyPanel {
       this.nameField.value = remembered;
       const url = new URL('/ws', location.href);
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      this.connection = new LobbyClient(url.href, seatToken(), () => this.nameField.value || remembered);
+      this.connection = new LobbyClient(url.href, seatToken(), () => this.nameField.value || remembered, { sky: this.hooks.sky });
       this.connection.onChange = () => this.render();
       this.connection.onChat = (line) => this.hooks.chat(line);
       this.connection.connect();

@@ -1,6 +1,7 @@
 // The lobby: seats, names, the host, game type, arena, teams, ready, start and chat. Pure
 // rules with the time passed in, run by the server (server/lobby-server.ts) and tested alone.
-// No imports and only erasable TypeScript, so Node runs it as is.
+// Only erasable TypeScript and .ts imports, so Node runs it as is.
+import { TownClock, type LocalSky, type SkyState, type TimeSetting } from './town-clock.ts';
 
 export const lobbyRules = {
   maxPlayers: 12,
@@ -64,6 +65,7 @@ interface Seat extends PlayerView {
 }
 
 const ok: Result = { ok: true };
+const timeWords: Record<Exclude<TimeSetting, 'cycle'>, string> = { morning: 'morning', noon: 'noon', sunset: 'sunset', night: 'night' };
 const fail = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
 const hostOnly = fail('Only the host can do that.');
 
@@ -94,6 +96,30 @@ export class Lobby {
   /** Lines ever added to the chat, for sending only the new ones. */
   total = 0;
   private clock = 0;
+  private town: TownClock | null = null;
+  /** Who may seed the town clock with their own hour: the first player into an empty lobby. */
+  private seeder: string | null = null;
+
+  /** The town clock at server time `now`. */
+  sky(now: number): SkyState {
+    return (this.town ??= new TownClock(now)).state(now);
+  }
+
+  /** The host's Time of day and Weather for everyone; the first player in also brings their hour. */
+  setSky(id: string, sky: LocalSky, now: number): Result {
+    const refused = this.hostCheck(id, false);
+    if (refused) return refused;
+    const before = this.sky(now);
+    const seeding = this.seeder === id && sky.hour !== undefined;
+    this.seeder = null;
+    this.town!.set(seeding ? sky : { time: sky.time, weather: sky.weather }, now);
+    if (seeding) return ok;
+    const name = this.seat(id)!.name;
+    if (sky.time !== before.time) this.announce(sky.time === 'cycle' ? `${name} let the day go by.` : `${name} set the time to ${timeWords[sky.time]}.`);
+    if (sky.weather !== before.weather)
+      this.announce(sky.weather === 'changing' ? `${name} let the weather change.` : `${name} set the weather to ${sky.weather}.`);
+    return ok;
+  }
 
   view(): LobbyView {
     return {
@@ -117,6 +143,8 @@ export class Lobby {
     const seat: Seat = { id: 'p' + this.nextId++, token, name: '', team: null, ready: false, away: false, look: null, leftAt: null, said: [] };
     seat.name = this.unique(cleanName(name), seat);
     if (this.mode === 'ctf') seat.team = this.smallerTeam();
+    // The first one into an empty lobby brings their clock.
+    if (!this.seats.length) this.seeder = seat.id;
     this.seats.push(seat);
     this.host ??= seat.id;
     this.announce(`${seat.name} joined.`);

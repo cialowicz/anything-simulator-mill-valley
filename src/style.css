@@ -329,6 +329,15 @@ details p {
   border-radius: 6px;
   padding: 0.25rem 0.4rem;
 }
+/* In the lobby, the host's time of day and weather are everyone's. */
+.settings .by-host {
+  display: none;
+  font-size: 0.78rem;
+  opacity: 0.8;
+}
+body.sky-by-host .settings .by-host {
+  display: inline;
+}
 .settings output {
   min-width: 3rem;
   font-variant-numeric: tabular-nums;

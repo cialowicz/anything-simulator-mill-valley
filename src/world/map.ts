@@ -36,7 +36,8 @@ export interface MapJson {
   /** Flat [x, z] pairs in decimeters. */
   nodes: number[];
   /** `d`: bridge deck heights in centimeters. */
-  edges: { a: number; b: number; k: number; w: number; p: number[]; o?: 1; n?: string; d?: number[]; u?: 1 }[];
+  /** `l` lanes forward, backward and in all (when missing, `defaultLanes`); `s` the posted limit in dm/s. */
+  edges: { a: number; b: number; k: number; w: number; p: number[]; o?: 1; n?: string; d?: number[]; u?: 1; l?: [number, number, number]; s?: number }[];
   /**
    * Type, eave height and footprint in decimeters; `m` 1 for a height from imagery, 2 for a roof
    * from LiDAR, with `r` its rise, `s` its shape (1 flat, 2 gable, 3 hip) and `d` its ridge in degrees.
@@ -147,6 +148,13 @@ export interface Edge {
   lengths: number[];
   length: number;
   oneway: boolean;
+  /**
+   * Lanes travelling a→b, lanes travelling b→a (0 on one-way edges), and lanes in all, which
+   * may include a center turn lane besides the two.
+   */
+  lanes: [number, number, number];
+  /** The posted speed limit in m/s, where the map has one. */
+  limit?: number;
   name: string;
   unpaved: boolean;
   /** Deck heights per point for bridges. */
@@ -287,6 +295,13 @@ interface Segment {
 
 export type { Obstacle } from '../physics/world';
 
+/** Lanes for an edge the map has no lane count for: one each way, or as many 3.6 m lanes as fit one way. */
+export function defaultLanes(oneway: boolean, width: number): [number, number, number] {
+  if (!oneway) return [1, 1, 2];
+  const n = Math.max(1, Math.round((width - 1.5) / 3.6));
+  return [n, 0, n];
+}
+
 /** Builds a graph edge with its cumulative lengths. */
 export function buildEdge(
   index: number,
@@ -295,8 +310,9 @@ export function buildEdge(
   points: Point[],
   kind: Kind,
   width: number,
-  options: { oneway?: boolean; name?: string; unpaved?: boolean; deck?: number[] } = {},
+  options: { oneway?: boolean; name?: string; unpaved?: boolean; deck?: number[]; lanes?: [number, number, number]; limit?: number } = {},
 ): Edge {
+  const oneway = options.oneway ?? false;
   const lengths = [0];
   for (let i = 1; i < points.length; i++)
     lengths.push(lengths[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z));
@@ -309,7 +325,9 @@ export function buildEdge(
     points,
     lengths,
     length: lengths[lengths.length - 1],
-    oneway: options.oneway ?? false,
+    oneway,
+    lanes: options.lanes ?? defaultLanes(oneway, width),
+    limit: options.limit,
     name: options.name ?? '',
     unpaved: Boolean(options.unpaved) || kind === Kind.Track || kind === Kind.Path,
     deck: options.deck,
@@ -391,6 +409,8 @@ export class MillValley implements PhysicsWorld {
         name: e.n,
         unpaved: Boolean(e.u),
         deck: e.d?.map((v) => v / 100),
+        lanes: e.l,
+        limit: e.s === undefined ? undefined : e.s / 10,
       }),
     );
     for (const edge of this.edges) {

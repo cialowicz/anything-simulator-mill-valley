@@ -311,3 +311,37 @@ test('two players ride in one car: the second gets in beside the driver, rides a
   const out = (await game(kim)).walker;
   expect(Math.hypot(out.x - car.x, out.z - car.z)).toBeLessThan(5);
 });
+
+test('the host sets the time of day and the weather for everyone', async ({ browser }) => {
+  type Sim = { clock: { hour: number }; sky: () => { hour: number; lightsOn: boolean }; weather: { setting: string } };
+  const host = await joinAs(browser, 'Ada', 'touch');
+  const guest = await joinAs(browser, 'Tom', 'touch');
+  const hour = (page: Page) => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.clock.hour);
+  // One clock: the same hour on both screens.
+  await expect.poll(async () => Math.abs((await hour(host)) - (await hour(guest)))).toBeLessThan(0.05);
+  const choose = (page: Page, name: string, value: string) =>
+    page.evaluate(
+      ([name, value]) => {
+        const select = document.querySelector(`#settings select[name="${name}"]`) as HTMLSelectElement;
+        select.value = value;
+        select.dispatchEvent(new Event('input'));
+      },
+      [name, value],
+    );
+  await choose(host, 'time', 'night');
+  await choose(host, 'weather', 'stormy');
+  await expect.poll(() => guest.evaluate(() => (window as unknown as { simulator: Sim }).simulator.sky().hour)).toBe(23);
+  expect(await guest.evaluate(() => (window as unknown as { simulator: Sim }).simulator.sky().lightsOn)).toBe(true);
+  await expect.poll(() => guest.evaluate(() => (window as unknown as { simulator: Sim }).simulator.weather.setting)).toBe('stormy');
+  await expect(guest.locator('#lobby')).toContainText('Ada set the time to night.');
+  // The guest's own settings stay as they were, marked as the host's call.
+  await expect(guest.locator('#settings select[name="time"]')).toHaveValue('cycle');
+  expect(await guest.evaluate(() => document.body.classList.contains('sky-by-host'))).toBe(true);
+  expect(await host.evaluate(() => document.body.classList.contains('sky-by-host'))).toBe(false);
+  // The guest can't change it for everyone.
+  await choose(guest, 'time', 'noon');
+  await host.waitForTimeout(1000);
+  expect(await host.evaluate(() => (window as unknown as { simulator: Sim }).simulator.sky().hour)).toBe(23);
+  expect(await guest.evaluate(() => (window as unknown as { simulator: Sim }).simulator.sky().hour)).toBe(23);
+  await choose(guest, 'time', 'cycle');
+});

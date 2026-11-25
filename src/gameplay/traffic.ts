@@ -11,6 +11,7 @@ import type { Npcs, Simulation, Target } from './simulation';
 import { specs, type CarStyle } from './vehicles';
 import type { AirTraffic } from './air-traffic';
 import { stopSetback, type TrafficControl } from './traffic-control';
+import { laneCenter, lanesFor } from '../world/lanes';
 
 export interface RoadNetwork {
   nodes: Point[];
@@ -30,6 +31,8 @@ interface Blocker {
   z: number;
   radius: number;
   kind: 'walker' | 'vehicle' | 'person';
+  /** One of your vehicles standing empty: drivers go around it rather than wait for you. */
+  parked?: boolean;
 }
 
 export interface NpcCar {
@@ -38,7 +41,10 @@ export interface NpcCar {
   forward: boolean;
   /** Distance travelled along the edge in the direction of travel. */
   s: number;
+  /** Sideways offset of the line it's driving, right of the centerline; eases toward `laneIndex`'s. */
   lane: number;
+  /** Which lane it's in or moving to, numbered from 0 on the left in its direction. */
+  laneIndex: number;
   speed: number;
   x: number;
   y: number;
@@ -56,7 +62,7 @@ export interface NpcCar {
   blockedBy: NpcCar | null;
   next: Step | null;
   turning: boolean;
-  turn: { p0: Point; c: Point; p2: Point; length: number; progress: number; lane: number; start: number } | null;
+  turn: { p0: Point; c: Point; p2: Point; length: number; progress: number; lane: number; index: number; start: number } | null;
   travelled: number;
   temper: Temper;
   /** Sideways offset from the lane line while swerving, positive to the right. */
@@ -79,6 +85,14 @@ export interface NpcCar {
   siren: boolean;
   /** Simulation time of this driver's last honk. */
   lastHonk: number;
+  /** Seconds waiting to turn left across oncoming traffic. */
+  yieldWait: number;
+  /** Seconds giving way to cross traffic at a junction without signs. */
+  crossWait: number;
+  /** Seconds stopped behind one of your empty vehicles. */
+  parkedWait: number;
+  /** At the end of a one-way street with no way on: it goes back to traffic somewhere else. */
+  stranded: boolean;
 }
 
 /** A horn sounding somewhere in town. */
@@ -160,16 +174,34 @@ const limits: Partial<Record<Kind, number>> = {
   [Kind.Residential]: 10,
   [Kind.Link]: 14,
 };
+/** The speed limit for a class of road, where the map posts none. */
 export const speedLimit = (kind: Kind) => limits[kind] ?? 8;
+/** The speed limit on an edge: its posted limit, or its class's. */
+export const edgeLimit = (edge: Pick<Edge, 'kind' | 'limit'>) => edge.limit ?? speedLimit(edge.kind);
 
-/** Lateral offset of a lane from the centerline, positive to the right of travel. */
-export function laneOffset(edge: Pick<Edge, 'oneway' | 'width' | 'kind'>, lane: number) {
-  if (!edge.oneway) return Math.min(1.8, edge.width / 4);
-  const lanes = laneCount(edge);
-  return (lane - (lanes - 1) / 2) * 3.6;
-}
-const laneCount = (edge: Pick<Edge, 'oneway' | 'width'>) =>
-  edge.oneway ? Math.max(1, Math.round((edge.width - 1.5) / 3.6)) : 1;
+/** Lateral offset of lane `lane` (0 on the left) from the centerline, positive to the right of travel. */
+export const laneOffset = (edge: Pick<Edge, 'lanes' | 'width'>, forward: boolean, lane: number) => laneCenter(edge, forward, lane);
+/** Lanes for travel along an edge (`forward`) or against it; at least one. */
+export const laneCount = (edge: Pick<Edge, 'lanes'>, forward: boolean) => Math.max(1, lanesFor(edge, forward));
+
+/** Which way a car turns going from one edge onto the next: -1 left, 1 right, 0 about straight on. */
+export type TurnSide = -1 | 0 | 1;
+
+/** Giving way, in seconds. */
+const yieldRules = {
+  /** A left turn waits for oncoming cars due at the junction within this… */
+  oncoming: 4.5,
+  /** …for at most this long. */
+  giveUp: 10,
+  /** After a stop sign or on a right on red, cross traffic due this soon is waited for… */
+  cross: 4,
+  /** …and a stop sign for at most this long after its stop. */
+  stopGiveUp: 6,
+  /** The full stop before a right turn on red. */
+  redRight: 2,
+  /** The longest wait for cross traffic at a junction without signs. */
+  crossGiveUp: 4,
+};
 
 const npcStyles: CarStyle[] = ['compact', 'coupe', 'hatchback', 'minivan', 'offroad', 'pickup', 'sedan', 'sport', 'suv', 'wagon', 'rs6'];
 const npcMotorcycles: CarStyle[] = ['scooter', 'dirtBike', 'sportBike', 'cruiser'];
@@ -251,6 +283,15 @@ export class Traffic implements Npcs {
   private nextId = 0;
   private readonly allowed: (e: Edge) => boolean;
   private hash = new Map<number, NpcCar[]>();
+  /** Your empty vehicles' footprints this step, which drivers route around. */
+  private parked: Blocker[] = [];
+  /** Lanes with one of your empty vehicles in them, by edge: "forward:lane" keys. */
+  private readonly parkedLanes = new Map<Edge, Set<string>>();
+  /** Where they were when their lanes were last found. */
+  private parkedKey = '';
+  /** Car edges by 50 m grid cell. */
+  private readonly edgeGrid = new Map<string, Edge[]>();
+  private readonly headings = new Map<Edge, { first: { dx: number; dz: number }; last: { dx: number; dz: number } }>();
   private boxes: (KinematicBox & { onHit?: () => void; car: NpcCar; police?: boolean })[] = [];
   readonly despawn = { cars: 900, people: 420 };
   readonly respawn = { cars: [250, 800] as [number, number], people: [110, 340] as [number, number] };
@@ -275,6 +316,18 @@ export class Traffic implements Npcs {
     this.allowed = open;
     this.carEdges = network.edges.filter((e) => carKinds.has(e.kind) && e.length > 8 && open(e));
     this.walkEdges = network.edges.filter((e) => walkKinds.has(e.kind) && e.length > 5 && open(e));
+    for (const e of this.carEdges) {
+      const cells = new Set<string>();
+      for (const p of e.points) cells.add(`${Math.floor(p.x / 50)},${Math.floor(p.z / 50)}`);
+      // Long straight segments cross cells between their points too.
+      for (let k = 1; k < e.points.length; k++) {
+        const a = e.points[k - 1],
+          b = e.points[k];
+        const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 25);
+        for (let i = 1; i < n; i++) cells.add(`${Math.floor((a.x + ((b.x - a.x) * i) / n) / 50)},${Math.floor((a.z + ((b.z - a.z) * i) / n) / 50)}`);
+      }
+      for (const c of cells) this.edgeGrid.set(c, [...(this.edgeGrid.get(c) ?? []), e]);
+    }
   }
 
   // ---------------------------------------------------------------------------------------
@@ -308,6 +361,7 @@ export class Traffic implements Npcs {
     for (let tries = 0; tries < 40 && candidates.length; tries++) {
       const edge = candidates[Math.floor(this.rand() * candidates.length)];
       const forward = edge.oneway && cars ? true : this.rand() < 0.5;
+      if (cars && this.parkedIn(edge, forward)) continue;
       const s = 3 + this.rand() * Math.max(0, edge.length - 6);
       const p = this.pointAt(edge, forward, s, 0);
       const d = Math.hypot(p.x - center.x, p.z - center.z);
@@ -325,14 +379,15 @@ export class Traffic implements Npcs {
     const police = kinds === npcStyles && this.rand() < 1 / 16;
     const style: CarStyle = police ? 'police' : kinds[Math.floor(this.rand() * kinds.length)];
     const spec = specs[style];
-    const lanes = laneCount(edge);
+    const laneIndex = Math.floor(this.rand() * laneCount(edge, forward));
     const car: NpcCar = {
       id: this.nextId++,
       edge,
       forward,
       s,
-      lane: laneOffset(edge, Math.floor(this.rand() * lanes)),
-      speed: speedLimit(edge.kind) * 0.6,
+      lane: laneOffset(edge, forward, laneIndex),
+      laneIndex,
+      speed: edgeLimit(edge) * 0.6,
       x: 0,
       y: 0,
       z: 0,
@@ -362,6 +417,10 @@ export class Traffic implements Npcs {
       health: 100,
       disabled: false,
       siren: false,
+      yieldWait: 0,
+      crossWait: 0,
+      parkedWait: 0,
+      stranded: false,
     };
     this.place(car);
     this.cars.push(car);
@@ -467,7 +526,8 @@ export class Traffic implements Npcs {
     return this.world.ground(x, z, -1e4).y;
   }
 
-  private place(car: NpcCar) {
+  /** Puts a car where its edge, distance and lane say (after moving it by hand, as tests do). */
+  place(car: NpcCar) {
     let x: number, z: number, dx: number, dz: number;
     if (car.turn) {
       const t = Math.min(1, car.turn.progress / car.turn.length);
@@ -555,10 +615,82 @@ export class Traffic implements Npcs {
     return onward.length ? onward : options;
   }
 
+  /** Unit direction of travel arriving at the end of an edge (`arriving`) or leaving its start. */
+  private heading(edge: Edge, forward: boolean, arriving: boolean) {
+    let d = this.headings.get(edge);
+    if (!d) {
+      const p = edge.points,
+        n = p.length;
+      const unit = (a: Point, b: Point) => {
+        const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+        return { dx: (b.x - a.x) / l, dz: (b.z - a.z) / l };
+      };
+      d = { first: unit(p[0], p[1]), last: unit(p[n - 2], p[n - 1]) };
+      this.headings.set(edge, d);
+    }
+    // Forward, a car arrives along the last segment and leaves along the first; backward, the reverse.
+    const seg = forward === arriving ? d.last : d.first;
+    return forward ? seg : { dx: -seg.dx, dz: -seg.dz };
+  }
+
+  /** Which way the turn from `edge` onto `next` goes. */
+  turnSide(edge: Edge, forward: boolean, next: Step): TurnSide {
+    const a = this.heading(edge, forward, true),
+      b = this.heading(next.edge, next.forward, false);
+    const dot = a.dx * b.dx + a.dz * b.dz;
+    if (dot > Math.cos(0.6)) return 0;
+    // Right of (dx, dz) is (-dz, dx), so a right turn has a positive cross product.
+    return a.dx * b.dz - a.dz * b.dx > 0 ? 1 : -1;
+  }
+
+  /** Every lane of an edge in this direction has one of your empty vehicles standing in it. */
+  private parkedIn(edge: Edge, forward: boolean) {
+    const lanes = this.parkedLanes.get(edge);
+    if (!lanes) return false;
+    for (let lane = 0; lane < laneCount(edge, forward); lane++) if (!lanes.has(`${forward}:${lane}`)) return false;
+    return true;
+  }
+
+  /** Finds the lanes your empty vehicles stand in, from their footprints. */
+  private findParkedLanes() {
+    this.parkedLanes.clear();
+    for (const b of this.parked) {
+      const cx = Math.floor(b.x / 50),
+        cz = Math.floor(b.z / 50);
+      const near = new Set<Edge>();
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const e of this.edgeGrid.get(`${cx + i},${cz + j}`) ?? []) near.add(e);
+      for (const e of near)
+        for (let k = 1; k < e.points.length; k++) {
+          const a = e.points[k - 1],
+            c = e.points[k];
+          const len = Math.hypot(c.x - a.x, c.z - a.z) || 1;
+          const dx = (c.x - a.x) / len,
+            dz = (c.z - a.z) / len;
+          const along = (b.x - a.x) * dx + (b.z - a.z) * dz;
+          if (along < -b.radius || along > len + b.radius) continue;
+          // Right of the edge's own direction is (-dz, dx).
+          const lateral = -(b.x - a.x) * dz + (b.z - a.z) * dx;
+          if (Math.abs(lateral) > e.width / 2 + b.radius) continue;
+          for (const forward of e.oneway ? [true] : [true, false])
+            for (let lane = 0; lane < laneCount(e, forward); lane++) {
+              const offset = laneOffset(e, forward, lane) * (forward ? 1 : -1);
+              if (Math.abs(lateral - offset) < b.radius + 1.1) {
+                let set = this.parkedLanes.get(e);
+                if (!set) this.parkedLanes.set(e, (set = new Set()));
+                set.add(`${forward}:${lane}`);
+              }
+            }
+        }
+    }
+  }
+
   private chooseNext(car: NpcCar): Step | null {
     const node = car.forward ? car.edge.b : car.edge.a;
-    const options = this.exits(node, car.edge, carKinds, true);
+    let options = this.exits(node, car.edge, carKinds, true);
     if (!options.length) return null;
+    // Not into a street with your empty vehicles standing in every lane its way, when there's another way.
+    const open = options.filter((o) => !this.parkedIn(o.edge, o.forward));
+    if (open.length) options = open;
     // Prefer staying on bigger roads a little.
     const weights = options.map((o) => (o.edge.kind <= Kind.Tertiary ? 2.5 : 1));
     let r = this.rand() * weights.reduce((a, b) => a + b, 0);
@@ -845,7 +977,7 @@ export class Traffic implements Npcs {
     const carSpot = respawner(this.carEdges, this.respawn.cars, true);
     const personSpot = respawner(this.walkEdges, this.respawn.people, false);
     for (const car of this.cars)
-      if (Math.hypot(car.x - player.x, car.z - player.z) > this.despawn.cars) {
+      if (car.stranded || Math.hypot(car.x - player.x, car.z - player.z) > this.despawn.cars) {
         const spot = carSpot();
         if (spot) this.reset(car, spot.edge, spot.forward, spot.s);
       }
@@ -868,12 +1000,24 @@ export class Traffic implements Npcs {
     }
     // Things NPC cars stop for (or swerve around): the player's vehicles, the walker and people.
     const blockers: Blocker[] = [];
-    for (const e of sim.vehicles) for (const c of e.physics.footprint()) blockers.push({ ...c, kind: 'vehicle' });
+    const current = sim.current;
+    for (const e of sim.vehicles) {
+      const parked = e !== current && Math.abs(e.physics.speed) < 0.5;
+      for (const c of e.physics.footprint()) blockers.push({ ...c, kind: 'vehicle', parked });
+    }
+    this.parked = blockers.filter((b) => b.parked);
+    const key = this.parked.map((b) => `${b.x.toFixed(0)},${b.z.toFixed(0)}`).join(';');
+    if (key !== this.parkedKey) {
+      this.parkedKey = key;
+      this.findParkedLanes();
+      // Plans made before: think again about turning into a street now blocked.
+      for (const car of this.cars) if (car.next && !car.turn && this.parkedIn(car.next.edge, car.next.forward)) car.next = null;
+    }
     if (sim.mode === 'foot') blockers.push({ x: sim.walker.x, z: sim.walker.z, radius: 0.4, kind: 'walker' });
     for (const p of this.people) blockers.push({ x: p.x, z: p.z, radius: 0.35, kind: 'person' });
     this.rebuildHash();
     const walkerDown = sim.helpless;
-    for (const car of this.cars) this.drive(car, dt, blockers, walkerDown);
+    for (const car of this.cars) this.drive(car, dt, blockers, walkerDown, player);
     // Kinematic boxes for collisions with the player's vehicle.
     this.boxes = this.cars.map((car) => {
       const fx = -Math.sin(car.yaw),
@@ -906,8 +1050,8 @@ export class Traffic implements Npcs {
       edge,
       forward,
       s,
-      lane: laneOffset(edge, Math.floor(this.rand() * laneCount(edge))),
-      speed: speedLimit(edge.kind) * 0.6,
+      laneIndex: 0,
+      speed: edgeLimit(edge) * 0.6,
       stunned: 0,
       waiting: 0,
       ghost: 0,
@@ -924,7 +1068,13 @@ export class Traffic implements Npcs {
       lastHonk: -Infinity,
       health: 100,
       disabled: false,
+      yieldWait: 0,
+      crossWait: 0,
+      parkedWait: 0,
+      stranded: false,
     });
+    car.laneIndex = Math.floor(this.rand() * laneCount(edge, forward));
+    car.lane = laneOffset(edge, forward, car.laneIndex);
     this.place(car);
   }
 
@@ -950,7 +1100,7 @@ export class Traffic implements Npcs {
     return out;
   }
 
-  private drive(car: NpcCar, dt: number, blockers: Blocker[], walkerDown: boolean) {
+  private drive(car: NpcCar, dt: number, blockers: Blocker[], walkerDown: boolean, player: Point) {
     if (car.calm > 0) car.calm -= dt;
     if (car.stunned > 0) {
       car.stunned -= dt;
@@ -958,34 +1108,41 @@ export class Traffic implements Npcs {
       car.blockedBy = null;
       return;
     }
+    if (car.stranded) {
+      car.speed = 0;
+      return;
+    }
     if (car.ghost > 0) car.ghost -= dt;
-    const limit = speedLimit(car.edge.kind);
+    const limit = edgeLimit(car.edge);
     let target = limit;
-    // Plan the next road and slow for the junction.
+    // Plan the next road and slow for the junction; on multi-lane roads, plan far enough ahead
+    // to get into the right lane.
     const remaining = car.turn ? 0 : car.edge.length - car.s;
-    if (!car.next && remaining < 60) car.next = this.chooseNext(car);
+    const lanes = laneCount(car.edge, car.forward);
+    if (!car.next && remaining < (lanes > 1 ? 100 : 60)) car.next = this.chooseNext(car);
     if (!car.turn) {
       if (car.next) {
-        const out = this.pointAt(car.next.edge, car.next.forward, 0, 0);
-        const here = this.pointAt(car.edge, car.forward, car.edge.length, 0);
+        const out = this.heading(car.next.edge, car.next.forward, false);
+        const here = this.heading(car.edge, car.forward, true);
         const angle = Math.acos(Math.max(-1, Math.min(1, out.dx * here.dx + out.dz * here.dz)));
-        const atNode = angle > 0.35 ? (angle > 1.2 ? 5 : 7) : Math.min(limit, speedLimit(car.next.edge.kind));
+        const atNode = angle > 0.35 ? (angle > 1.2 ? 5 : 7) : Math.min(limit, edgeLimit(car.next.edge));
         target = Math.min(target, Math.sqrt(atNode * atNode + 2 * 3 * Math.max(0, remaining - 6)));
       } else target = Math.min(target, Math.sqrt(2 * 3 * Math.max(0, remaining - 4)));
+      target = Math.min(target, this.obey(car, dt), this.yieldLeft(car, dt), this.yieldMerge(car), this.yieldCross(car, dt));
+      this.keepLane(car, lanes, dt);
     }
-    if (!car.turn) target = Math.min(target, this.obey(car, dt));
     // Look ahead for anything in the lane.
     const fx = -Math.sin(car.yaw),
       fz = -Math.cos(car.yaw);
     const look = 12 + car.speed * 2.5;
     let blocker: NpcCar | null = null;
-    const consider = (x: number, z: number, radius: number, other: NpcCar | null) => {
+    const consider = (x: number, z: number, radius: number, other: NpcCar | null, across = radius) => {
       const rx = x - car.x,
         rz = z - car.z;
       const along = rx * fx + rz * fz;
       if (along <= 0 || along > look) return;
       const lateral = Math.abs(-rx * fz + rz * fx);
-      if (lateral > car.width / 2 + radius + 0.35) return;
+      if (lateral > car.width / 2 + across + 0.35) return;
       const gap = along - car.length / 2 - radius;
       const allowed = Math.max(0, (gap - 5) / 1.2);
       if (allowed < target) {
@@ -996,15 +1153,34 @@ export class Traffic implements Npcs {
     if (car.ghost <= 0)
       for (const other of this.nearbyCars(car.x, car.z)) {
         if (other === car) continue;
+        // Through junctions, measure along the path, which the straight look ahead can't follow
+        // round a bend: a car further round the same turn, or already on the road we turn onto.
+        const ahead = this.pathAhead(car, other);
+        if (ahead !== null) {
+          const gap = ahead - (car.length + other.length) / 2;
+          const allowed = Math.max(0, (gap - 3) / 1.2);
+          if (gap < look && allowed < target) {
+            target = allowed;
+            blocker = other;
+          }
+          if (car.turn) continue;
+        }
         // Ignore oncoming cars on the same street.
         const ofx = -Math.sin(other.yaw),
           ofz = -Math.cos(other.yaw);
-        if (ofx * fx + ofz * fz < -0.7) continue;
-        consider(other.x, other.z, other.length / 2, other);
+        const cos = ofx * fx + ofz * fz;
+        if (cos < -0.7) continue;
+        // Its reach along our way and across it, by how it's turned: a car in the next lane is clear.
+        const c = Math.abs(cos),
+          sin = Math.sqrt(Math.max(0, 1 - c * c));
+        consider(other.x, other.z, c * other.length / 2 + sin * other.width / 2, other, c * other.width / 2 + sin * other.length / 2);
       }
     let swerve = 0;
     let charging = false;
     let annoyed = false;
+    let rude = false;
+    let heldByParked = false;
+    let room: boolean | undefined;
     for (const b of blockers) {
       const rx = b.x - car.x,
         rz = b.z - car.z;
@@ -1019,39 +1195,49 @@ export class Traffic implements Npcs {
           continue;
         }
       }
-      // Bold drivers steer around people and parked player vehicles, passing on the left.
-      if (car.temper === 'bold') {
+      // Steering around, passing on the left: bold drivers around people and your vehicles, and
+      // anyone around a vehicle of yours left empty in their lane, once they've waited 2 s
+      // behind it. Never in the middle of a turn, and never into oncoming traffic.
+      if ((car.temper === 'bold' || (b.parked && car.annoyed > 2)) && !car.turn) {
         const clear = car.width / 2 + b.radius + 1.05;
-        if (along > -car.length / 2 - 1 && along < 25 && lateral > -clear && lateral < clear + 0.5) {
+        if (along > -car.length / 2 - 1 && along < 25 && lateral > -clear && lateral < clear + 0.5 && (room ??= this.oncomingClear(car))) {
           const need = clear - lateral;
           swerve = Math.min(swerve, car.avoid - need);
           target = Math.min(target, 4);
           // Too close to get around safely yet: wait.
           if (along > 0 && along < car.length / 2 + b.radius + 1.5 && Math.abs(lateral) < car.width / 2 + b.radius + 0.2) target = 0;
           if (b.kind !== 'person') annoyed = true;
+          if (b.kind !== 'person' && !b.parked) rude = true;
           continue;
         }
       }
       const before = target;
       consider(b.x, b.z, b.radius, null);
-      if (b.kind !== 'person' && target < before - 0.01 && target < 2) annoyed = true;
+      if (b.kind !== 'person' && target < before - 0.01 && target < 2) {
+        annoyed = true;
+        if (!b.parked) rude = true;
+        else heldByParked = true;
+      }
     }
-    // Drivers honk at the player in their way: bold ones sooner, reckless ones as they charge.
+    // Drivers honk at the player in their way (not at an empty car): bold ones sooner, reckless ones as they charge.
     car.annoyed = annoyed ? car.annoyed + dt : 0;
     const patience = car.temper === 'bold' ? 1 : 2;
-    if ((charging || car.annoyed >= patience) && this.time - car.lastHonk >= 4) {
+    if ((charging || (rude && car.annoyed >= patience)) && this.time - car.lastHonk >= 4) {
       car.lastHonk = this.time;
       this.honks.push({ car: car.id, x: car.x, z: car.z, duration: charging ? 1.6 : 0.45 });
     }
     if (charging) target = Math.max(target, 9);
-    // Ease toward the swerve, and back into the lane once clear.
-    car.avoid += clamp(swerve - car.avoid, -1.6 * dt, 1.6 * dt);
+    // Ease toward the swerve, and back into the lane once clear; never more than a lane and a half over.
+    car.avoid = clamp(car.avoid + clamp(swerve - car.avoid, -1.6 * dt, 1.6 * dt), -5.4, 2);
     car.blockedBy = target < 0.3 ? blocker : null;
     // Accelerate gently, brake firmly.
     car.speed += Math.max(-8 * dt, Math.min(2.5 * dt, target - car.speed));
     car.speed = Math.max(0, car.speed);
     if (car.speed < 0.1 && car.blockedBy) car.waiting += dt;
     else car.waiting = 0;
+    // Held up for good by one of your empty vehicles where you can't see: back to traffic elsewhere.
+    car.parkedWait = heldByParked && car.speed < 0.1 ? car.parkedWait + dt : 0;
+    if (car.parkedWait > 10 && Math.hypot(car.x - player.x, car.z - player.z) > 60) car.stranded = true;
     if (car.waiting > 6 && this.inCycle(car)) {
       car.ghost = 4;
       car.waiting = 0;
@@ -1086,8 +1272,8 @@ export class Traffic implements Npcs {
       if (car.speed < 0.3 && gap < 3) car.stopWait += dt;
       const wait = car.temper === 'bold' ? 0.8 : 1.5;
       if (car.stopWait >= wait) {
-        const busy = this.cars.some((o) => o !== car && o.turning && (o.forward ? o.edge.b : o.edge.a) === a.node);
-        if (!busy || car.stopWait >= wait + 4) {
+        // Go once nothing is turning through, and no cross traffic that needn't stop is coming.
+        if (car.stopWait >= wait + yieldRules.stopGiveUp || !this.junctionBusy(car, a.node)) {
           car.cleared = a.edge;
           car.stopWait = 0;
           return Infinity;
@@ -1112,7 +1298,192 @@ export class Traffic implements Npcs {
     // Red: reckless drivers run it early on; anyone already committed on yellow carries on.
     if (car.yellow?.edge === a.edge && car.yellow.go && gap < 15) return Infinity;
     if (car.temper === 'reckless' && this.control!.redFor(a, this.time) < 1.5) return Infinity;
+    // Right on red: a full stop at the line, then turn when it's clear.
+    if (car.temper !== 'reckless' && car.next && this.turnSide(car.edge, car.forward, car.next) > 0) {
+      if (car.speed < 0.3 && gap < 3) car.stopWait += dt;
+      if (car.stopWait >= yieldRules.redRight && !this.junctionBusy(car, a.node)) {
+        car.cleared = a.edge;
+        car.stopWait = 0;
+        return Infinity;
+      }
+    }
     return stopping;
+  }
+
+  /** Whether another car is turning through `node`, or cross traffic will reach it within a few seconds. */
+  private junctionBusy(car: NpcCar, node: number) {
+    const p = this.network.nodes[node];
+    for (const o of this.nearbyCars(p.x, p.z)) {
+      if (o === car || o.stunned > 0 || o.disabled || o.stranded) continue;
+      if ((o.forward ? o.edge.b : o.edge.a) !== node) continue;
+      if (o.turning) return true;
+      if (o.edge === car.edge || o.speed < 0.5 || this.mustStop(o)) continue;
+      if ((o.edge.length - o.s - o.length / 2) / o.speed < yieldRules.cross) return true;
+    }
+    return false;
+  }
+
+  /** Whether a car faces a stop sign it hasn't stopped at yet, or a red light. */
+  private mustStop(o: NpcCar) {
+    const a = this.control?.approach(o.edge, o.forward);
+    if (!a || o.cleared === a.edge) return false;
+    return a.kind === 'stop' ? o.temper !== 'reckless' : this.control!.light(a, this.time) === 'red';
+  }
+
+  /** Waiting before a left turn while oncoming traffic goes through: the speed it allows. */
+  private yieldLeft(car: NpcCar, dt: number) {
+    if (!car.next || this.turnSide(car.edge, car.forward, car.next) >= 0) return Infinity;
+    const line = car.edge.length - stopSetback(car.edge);
+    const gap = line - (car.s + car.length / 2);
+    if (gap < -0.5 || gap > 40 || car.yieldWait > yieldRules.giveUp || !this.oncoming(car)) return Infinity;
+    if (car.speed < 0.3) car.yieldWait += dt;
+    return Math.sqrt(2 * 3 * Math.max(0, gap - 0.3));
+  }
+
+  /**
+   * How far along the path `other` is ahead of `car` when both are headed onto the same road
+   * through a junction, or null: further round the same turn, or on the road `car` turns onto.
+   */
+  private pathAhead(car: NpcCar, other: NpcCar): number | null {
+    const next = car.next;
+    if (!next) return null;
+    if (car.turn && other.turn && other.edge === car.edge && other.forward === car.forward && other.next?.edge === next.edge)
+      return other.turn.progress > car.turn.progress ? other.turn.progress - car.turn.progress : null;
+    if (other.edge !== next.edge || other.forward !== next.forward) return null;
+    const along = other.s + (other.turn ? other.turn.progress : 0);
+    const d = car.turn ? car.turn.length - car.turn.progress + along - car.turn.start : car.edge.length - car.s + along;
+    return d > 0 ? d : null;
+  }
+
+  /**
+   * Giving way at a junction without signs or signals: to a car crossing our path that's in the
+   * junction, or will get there first, or at the same time from our right. After 4 s it goes.
+   */
+  private yieldCross(car: NpcCar, dt: number) {
+    const next = car.next;
+    if (!next || this.control?.approach(car.edge, car.forward)) return Infinity;
+    const gap = car.edge.length - stopSetback(car.edge) - (car.s + car.length / 2);
+    if (gap < -0.5 || gap > 30 || car.crossWait > yieldRules.crossGiveUp) return Infinity;
+    const node = car.forward ? car.edge.b : car.edge.a;
+    const p = this.network.nodes[node];
+    const dir = this.heading(car.edge, car.forward, true);
+    const side = this.turnSide(car.edge, car.forward, next);
+    const eta = Math.max(0, gap) / Math.max(car.speed, 1);
+    let yieldTo = false;
+    for (const o of this.nearbyCars(p.x, p.z)) {
+      if (o === car || o.edge === car.edge || o.stunned > 0 || o.disabled || o.stranded) continue;
+      if ((o.forward ? o.edge.b : o.edge.a) !== node) continue;
+      const od = this.heading(o.edge, o.forward, true);
+      const dot = od.dx * dir.dx + od.dz * dir.dz;
+      if (dot > 0.7) continue;
+      const merging = o.next?.edge === next.edge && o.next.forward === next.forward;
+      if (dot < -0.7 && !merging) {
+        // From the other side: only a left turn already under way crosses us here (left turns
+        // that haven't started wait for us themselves).
+        if (o.turn && (side < 0 || (o.next && this.turnSide(o.edge, o.forward, o.next) < 0))) yieldTo = true;
+        continue;
+      }
+      if (o.turn) yieldTo = true;
+      else if (o.speed >= 0.5 && !this.mustStop(o)) {
+        const otherGap = o.edge.length - stopSetback(o.edge) - (o.s + o.length / 2);
+        const otherEta = Math.max(0, otherGap) / Math.max(o.speed, 1);
+        // Coming from our right: it heads toward our left, a negative cross product.
+        const fromRight = dir.dx * od.dz - dir.dz * od.dx < 0;
+        if (otherEta < 4 && (otherEta < eta - 0.5 || (Math.abs(otherEta - eta) <= 0.5 && fromRight))) yieldTo = true;
+      }
+      if (yieldTo) break;
+    }
+    if (!yieldTo) return Infinity;
+    if (car.speed < 0.3) car.crossWait += dt;
+    return Math.sqrt(2 * 3 * Math.max(0, gap - 0.3));
+  }
+
+  /** Waiting at the line while another car is already turning into the road this one is turning into. */
+  private yieldMerge(car: NpcCar) {
+    const next = car.next;
+    if (!next) return Infinity;
+    const gap = car.edge.length - stopSetback(car.edge) - (car.s + car.length / 2);
+    if (gap < -0.5 || gap > 25) return Infinity;
+    const node = car.forward ? car.edge.b : car.edge.a;
+    const p = this.network.nodes[node];
+    for (const o of this.nearbyCars(p.x, p.z))
+      if (o !== car && o.turn && o.edge !== car.edge && o.next?.edge === next.edge && o.next.forward === next.forward) return Math.sqrt(2 * 3 * Math.max(0, gap - 0.3));
+    return Infinity;
+  }
+
+  /** An oncoming car going straight or right through the junction ahead, in it now or due within seconds. */
+  private oncoming(car: NpcCar) {
+    const node = car.forward ? car.edge.b : car.edge.a;
+    const p = this.network.nodes[node];
+    const dir = this.heading(car.edge, car.forward, true);
+    for (const o of this.nearbyCars(p.x, p.z)) {
+      if (o === car || o.edge === car.edge || o.stunned > 0 || o.disabled || o.stranded) continue;
+      if ((o.forward ? o.edge.b : o.edge.a) !== node) continue;
+      const od = this.heading(o.edge, o.forward, true);
+      if (od.dx * dir.dx + od.dz * dir.dz > -0.7) continue;
+      // Two left turns from opposite sides go together.
+      if (o.next && this.turnSide(o.edge, o.forward, o.next) < 0) continue;
+      if (o.turning) return true;
+      if (o.speed < 0.5) continue;
+      if ((o.edge.length - o.s - o.length / 2) / o.speed < yieldRules.oncoming) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Lane discipline on multi-lane roads: into the left lane to turn left and the right lane to
+   * turn right, or the next lane over to pass a stopped car, when that lane is clear; then the
+   * car slides over to its lane's line.
+   */
+  private keepLane(car: NpcCar, lanes: number, dt: number) {
+    car.laneIndex = Math.min(car.laneIndex, lanes - 1);
+    if (lanes > 1) {
+      const side = car.next ? this.turnSide(car.edge, car.forward, car.next) : 0;
+      let want = side < 0 ? 0 : side > 0 ? lanes - 1 : car.laneIndex;
+      // Held up behind a stalled car (or in a long jam) with no turn needing this lane: pass, on the left if we can.
+      const stuck = car.blockedBy && (car.blockedBy.stunned > 0 || car.blockedBy.disabled || car.waiting > 8);
+      if (side === 0 && stuck) want = car.laneIndex > 0 ? car.laneIndex - 1 : car.laneIndex + 1;
+      if (want !== car.laneIndex) {
+        const to = car.laneIndex + Math.sign(want - car.laneIndex);
+        if (this.laneClear(car, to)) car.laneIndex = to;
+      }
+    }
+    const goal = laneOffset(car.edge, car.forward, car.laneIndex);
+    car.lane += clamp(goal - car.lane, -1.2 * dt, 1.2 * dt);
+  }
+
+  /** No oncoming car within 40 m ahead in the lanes to our left, so it's safe to pull out to pass. */
+  private oncomingClear(car: NpcCar) {
+    const fx = -Math.sin(car.yaw),
+      fz = -Math.cos(car.yaw);
+    for (const o of this.nearbyCars(car.x, car.z)) {
+      if (o === car || -Math.sin(o.yaw) * fx - Math.cos(o.yaw) * fz > -0.7) continue;
+      const rx = o.x - car.x,
+        rz = o.z - car.z;
+      const along = rx * fx + rz * fz,
+        lateral = -rx * fz + rz * fx;
+      if (along > -2 && along < 40 + o.speed * 2 && lateral > -7 && lateral < 1) return false;
+    }
+    return true;
+  }
+
+  /** No other car heading our way in lane `lane` from 8 m behind us to 10 m ahead, bumper to bumper. */
+  private laneClear(car: NpcCar, lane: number) {
+    const fx = -Math.sin(car.yaw),
+      fz = -Math.cos(car.yaw);
+    const shift = laneOffset(car.edge, car.forward, lane) - (car.lane + car.avoid);
+    const spacing = laneOffset(car.edge, car.forward, 1) - laneOffset(car.edge, car.forward, 0);
+    for (const o of this.nearbyCars(car.x, car.z)) {
+      if (o === car || -Math.sin(o.yaw) * fx - Math.cos(o.yaw) * fz < 0.7) continue;
+      const rx = o.x - car.x,
+        rz = o.z - car.z;
+      const along = rx * fx + rz * fz,
+        lateral = -rx * fz + rz * fx;
+      if (Math.abs(lateral - shift) > spacing / 2 + 0.4) continue;
+      const reach = (car.length + o.length) / 2;
+      if (along > -(8 + reach) && along < 10 + reach) return false;
+    }
+    return true;
   }
 
   /** True when following `blockedBy` links leads back to this car (a gridlock). */
@@ -1139,6 +1510,10 @@ export class Traffic implements Npcs {
           car.forward = next.forward;
           car.s = t.start;
           car.lane = t.lane;
+          car.laneIndex = t.index;
+          car.yieldWait = 0;
+          car.crossWait = 0;
+          car.stopWait = 0;
           car.turn = null;
           car.turning = false;
           car.next = null;
@@ -1155,14 +1530,21 @@ export class Traffic implements Npcs {
       car.s = Math.max(car.s, turnAt);
       if (!car.next) car.next = this.chooseNext(car);
       if (!car.next) {
+        // A one-way dead end: it can't turn around, so it goes back to traffic elsewhere.
+        if (car.edge.oneway) {
+          car.stranded = true;
+          car.speed = 0;
+          return;
+        }
         // Dead end with no way out: turn around in place.
-        car.forward = car.edge.oneway ? car.forward : !car.forward;
+        car.forward = !car.forward;
         car.s = car.edge.length - car.s;
+        car.laneIndex = Math.min(car.laneIndex, laneCount(car.edge, car.forward) - 1);
         return;
       }
       const next = car.next;
-      const lane =
-        next.edge.oneway && car.edge.oneway && laneCount(next.edge) === laneCount(car.edge) ? car.lane : laneOffset(next.edge, Math.floor(this.rand() * laneCount(next.edge)));
+      const index = this.entryLane(car, next);
+      const lane = laneOffset(next.edge, next.forward, index);
       const start = Math.min(7, next.edge.length * 0.45);
       const p0 = this.pointAt(car.edge, car.forward, car.s, car.lane);
       const p2 = this.pointAt(next.edge, next.forward, start, lane);
@@ -1180,9 +1562,26 @@ export class Traffic implements Npcs {
         length += Math.hypot(q.x - prev.x, q.z - prev.z);
         prev = q;
       }
-      car.turn = { p0, c, p2, length: Math.max(0.5, length), progress: 0, lane, start };
+      car.turn = { p0, c, p2, length: Math.max(0.5, length), progress: 0, lane, index, start };
       car.turning = true;
     }
+  }
+
+  /** The lane a car turns into: the nearest one to its turn, or its own going straight on. */
+  private entryLane(car: NpcCar, next: Step) {
+    const n = laneCount(next.edge, next.forward);
+    const side = this.turnSide(car.edge, car.forward, next);
+    if (side < 0) return 0;
+    if (side > 0) return n - 1;
+    if (n === laneCount(car.edge, car.forward)) return Math.min(car.laneIndex, n - 1);
+    // Different lane counts: the lane nearest the line it's on, a coin toss between two as near.
+    let best = 0,
+      bestD = Infinity;
+    for (let i = 0; i < n; i++) {
+      const d = Math.abs(laneOffset(next.edge, next.forward, i) - car.lane) + this.rand() * 0.01;
+      if (d < bestD) [best, bestD] = [i, d];
+    }
+    return best;
   }
 
   private walk(p: Person, dt: number, sim: Simulation, movers: { body: { position: V3; forward: V3; right: V3 }; width: number; speed: number }[]) {

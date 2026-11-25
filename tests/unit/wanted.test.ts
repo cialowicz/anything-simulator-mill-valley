@@ -113,6 +113,16 @@ describe('pulling you over', () => {
     expect(t.wanted.state).toBe('clear');
   });
 
+  it('goes by the limit posted on the road', () => {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -400 },
+    ];
+    const roads = roadsFrom({ nodes, edges: [buildEdge(0, 0, 1, nodes, Kind.Secondary, 9, { limit: 11.2 })] });
+    expect(roads.limitAt(0, -200)).toBeCloseTo(11.2);
+    expect(roadsFrom({ nodes, edges: [buildEdge(0, 0, 1, nodes, Kind.Secondary, 9)] }).limitAt(0, -200)).toBe(speedLimit(Kind.Secondary));
+  });
+
   it('needs the cop within 60 m with a clear view', () => {
     const tries = [
       { cop: { x: 50, z: -5 }, boxes: [], pulled: true },

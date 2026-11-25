@@ -277,3 +277,47 @@ describe('in the town together', () => {
     expect(lobby.went(b, a, 1.6)).toEqual({ ok: false, reason: 'Slow down.' });
   });
 });
+
+describe('one time of day', () => {
+  it('lets only the host set the time and weather, and announces it', () => {
+    const lobby = new Lobby();
+    const dad = seat(lobby, 'a', 'Dad');
+    const sam = seat(lobby, 'b', 'Sam');
+    expect(lobby.setSky(sam, { time: 'night', weather: 'clear' }, 10)).toEqual({ ok: false, reason: 'Only the host can do that.' });
+    expect(lobby.sky(10)).toMatchObject({ time: 'cycle', weather: 'changing' });
+    expect(lobby.setSky(dad, { time: 'sunset', weather: 'changing' }, 10)).toEqual({ ok: true });
+    expect(lobby.sky(100)).toMatchObject({ time: 'sunset', hour: 18.75 });
+    expect(lobby.chat.at(-1)?.text).toBe('Dad set the time to sunset.');
+    lobby.setSky(dad, { time: 'cycle', weather: 'stormy' }, 20);
+    expect(lobby.chat.slice(-2).map((l) => l.text)).toEqual(['Dad let the day go by.', 'Dad set the weather to stormy.']);
+    lobby.setSky(dad, { time: 'cycle', weather: 'changing' }, 30);
+    expect(lobby.chat.at(-1)?.text).toBe('Dad let the weather change.');
+    // No change, no announcement.
+    const lines = lobby.total;
+    lobby.setSky(dad, { time: 'cycle', weather: 'changing' }, 40);
+    expect(lobby.total).toBe(lines);
+  });
+
+  it('takes the clock of the first player seated in an empty lobby, and nobody else', () => {
+    const lobby = new Lobby();
+    const dad = seat(lobby, 'a', 'Dad', 100);
+    const sam = seat(lobby, 'b', 'Sam', 100);
+    const lines = lobby.total;
+    lobby.setSky(dad, { time: 'cycle', weather: 'changing', hour: 21, hours: 55 }, 100);
+    expect(lobby.sky(100).hour).toBeCloseTo(21);
+    expect(lobby.sky(100).hours).toBeCloseTo(55);
+    // Bringing a clock in isn't news.
+    expect(lobby.total).toBe(lines);
+    // Sam isn't the host: no seed from him.
+    expect(lobby.setSky(sam, { time: 'cycle', weather: 'changing', hour: 5 }, 100).ok).toBe(false);
+    // A second seed (a reconnect, say) changes only the settings.
+    lobby.setSky(dad, { time: 'cycle', weather: 'changing', hour: 3, hours: 0 }, 160);
+    expect(lobby.sky(160).hour).toBeCloseTo(22);
+    lobby.leave(sam, 200);
+    lobby.leave(dad, 200);
+    // Empty again: the next first player seeds it.
+    const leo = seat(lobby, 'c', 'Leo', 300);
+    lobby.setSky(leo, { time: 'cycle', weather: 'changing', hour: 7, hours: 2 }, 300);
+    expect(lobby.sky(300).hour).toBeCloseTo(7);
+  });
+});

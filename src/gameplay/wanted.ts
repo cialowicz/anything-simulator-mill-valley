@@ -7,7 +7,7 @@ import { Car, type CarControls } from '../physics/car';
 import { V3, clamp } from '../physics/math';
 import { Plane } from '../physics/plane';
 import { specs } from './vehicles';
-import { speedLimit, type RoadNetwork } from './traffic';
+import { edgeLimit, type RoadNetwork } from './traffic';
 import { findRoute, prepareRoutes } from './navigation';
 import type { Station } from './police';
 import type { Simulation, VehicleEntry } from './simulation';
@@ -167,7 +167,7 @@ export function roadsFrom(network: RoadNetwork): Roads {
     route: (from, to) => findRoute(network, from, to, 'drive')?.points ?? null,
     limitAt(x, z) {
       const near = nearest(x, z, 20);
-      return near && near.d <= near.edge.width / 2 + 1.5 ? speedLimit(near.edge.kind) : null;
+      return near && near.d <= near.edge.width / 2 + 1.5 ? edgeLimit(near.edge) : null;
     },
     around(x, z, min, max) {
       const out: Place[] = [];

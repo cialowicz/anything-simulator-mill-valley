@@ -7,6 +7,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { Lobby, type Result } from '../src/net/lobby.ts';
 import { presenceRules, type NetPose } from '../src/net/presence.ts';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/net/protocol.ts';
+import { clockRules } from '../src/net/town-clock.ts';
 
 export const serverRules = {
   /** Bytes; a bigger message closes the connection. */
@@ -24,6 +25,8 @@ interface Options {
   expireMs?: number;
   /** How often new poses go out; 15 times a second by default. */
   poseMs?: number;
+  /** How often the town clock goes out to everyone; every 10 s by default. */
+  skyMs?: number;
 }
 
 interface Connection {
@@ -70,6 +73,12 @@ export function attachLobby(server: Server, options: Options = {}) {
     }
   };
 
+  /** Sends the town clock, stamped with the server's time, to one player or everyone seated. */
+  const shareSky = (only?: Connection) => {
+    const m: ServerMessage = { t: 'sky', sky: lobby.sky(now()) };
+    for (const c of only ? [only] : connections) if (c.id !== null) send(c, m);
+  };
+
   const handle = (c: Connection, m: ClientMessage) => {
     if (m.t === 'hello') {
       if (c.id !== null) return;
@@ -88,6 +97,7 @@ export function attachLobby(server: Server, options: Options = {}) {
       share();
       c.id = joined.id;
       send(c, { t: 'welcome', id: c.id, view: lobby.view(), chat: lobby.chat });
+      shareSky(c);
       return;
     }
     const id = c.id;
@@ -131,6 +141,10 @@ export function attachLobby(server: Server, options: Options = {}) {
         break;
       case 'went':
         result = lobby.went(id, m.to, now());
+        break;
+      case 'sky':
+        result = lobby.setSky(id, m, now());
+        if (result.ok) shareSky();
         break;
       case 'leave':
         c.id = null;
@@ -208,6 +222,7 @@ export function attachLobby(server: Server, options: Options = {}) {
       if (list.length) send(c, { t: 'poses', time, list });
     }
   }, options.poseMs ?? 1000 / presenceRules.rate);
+  const skies = setInterval(() => shareSky(), options.skyMs ?? clockRules.shareEvery * 1000);
   const expire = setInterval(() => {
     if (lobby.expire(now())) share();
   }, options.expireMs ?? serverRules.expireMs);
@@ -222,6 +237,7 @@ export function attachLobby(server: Server, options: Options = {}) {
       clearInterval(ping);
       clearInterval(relay);
       clearInterval(expire);
+      clearInterval(skies);
       server.off('upgrade', upgrade);
       for (const c of connections) c.socket.terminate();
       wss.close();

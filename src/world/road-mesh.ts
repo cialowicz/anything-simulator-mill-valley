@@ -4,6 +4,7 @@ import { MeshData, mix, type Color, type Vec3 } from './lowpoly';
 import { Kind, roadLift, type Edge, type MillValley, type Point } from './map';
 import { facing } from './building-mesh';
 import { drapePolygon } from './drape';
+import { laneLines } from './lanes';
 import type { Terrain } from './map';
 
 /** Height above the terrain for each kind (shared with the physics ground). */
@@ -117,7 +118,7 @@ function dashes(
   mesh: MeshData,
   points: Point[],
   width: number,
-  height: (x: number, z: number) => number,
+  height: (x: number, z: number, i: number) => number,
   color: Color,
   on: number,
   off: number,
@@ -127,15 +128,20 @@ function dashes(
 ) {
   let run = 0;
   let current: Point[] = [];
+  // Where the current dash starts in `points`, so heights by index still line up.
+  let first = 0;
   const flush = () => {
-    if (current.length > 1) ribbon(mesh, current, width, (x, z) => height(x, z), color, offset, drape, layers);
+    const start = first;
+    if (current.length > 1) ribbon(mesh, current, width, (x, z, j) => height(x, z, start + j), color, offset, drape, layers);
     current = [];
   };
   for (let i = 0; i < points.length; i++) {
     if (i) run += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
     const painted = run % (on + off) < on;
-    if (painted) current.push(points[i]);
-    else flush();
+    if (painted) {
+      if (!current.length) first = i;
+      current.push(points[i]);
+    } else flush();
   }
   flush();
 }
@@ -171,15 +177,26 @@ export function addRoad(mesh: MeshData, world: MillValley, edge: Edge) {
   ribbon(mesh, points, edge.width, surface, color, 0, drape);
   const lineHeight = (x: number, z: number, i = 0) => surface(x, z, i) + 0.02;
   const paved = !edge.unpaved;
-  if (paved && !edge.oneway && edge.kind >= Kind.Primary && edge.kind <= Kind.Tertiary) {
-    ribbon(mesh, points, 0.12, lineHeight, 0xe3b833, -0.13, paint, paintLayers);
-    ribbon(mesh, points, 0.12, lineHeight, 0xe3b833, 0.13, paint, paintLayers);
-  }
+  const lines = laneLines(edge);
+  const multiLane = edge.lanes[0] > 1 || edge.lanes[1] > 1;
+  // Double yellow between the directions: on main roads, and on any road with several lanes a way.
+  if (paved && !edge.oneway && ((edge.kind >= Kind.Primary && edge.kind <= Kind.Tertiary) || multiLane))
+    for (const at of lines.center) {
+      ribbon(mesh, points, 0.12, lineHeight, 0xe3b833, at - 0.13, paint, paintLayers);
+      ribbon(mesh, points, 0.12, lineHeight, 0xe3b833, at + 0.13, paint, paintLayers);
+    }
   if (paved && edge.kind === Kind.Motorway) {
     ribbon(mesh, points, 0.15, lineHeight, 0xe8e6df, edge.width / 2 - 0.5, paint, paintLayers);
     ribbon(mesh, points, 0.15, lineHeight, 0xe3b833, -edge.width / 2 + 0.5, paint, paintLayers);
-    const lanes = Math.max(1, Math.round((edge.width - 1.5) / 3.6));
-    for (let l = 1; l < lanes; l++) dashes(mesh, points, 0.14, lineHeight, 0xe8e6df, 3, 9, -edge.width / 2 + 0.75 + l * 3.6, paint);
+  }
+  // White dashes between lanes going the same way, cut from points a meter apart (a draped
+  // road's own points can be 30 m apart, too far for 3 m dashes).
+  if (paved && (edge.kind <= Kind.Residential || edge.kind === Kind.Link) && lines.dashes.length) {
+    const fine = densify(points, 1);
+    let run = 0;
+    const fineRuns = fine.map((p, i) => (i ? (run += Math.hypot(p.x - fine[i - 1].x, p.z - fine[i - 1].z)) : 0));
+    const fineHeight = (x: number, z: number, i: number) => (edge.deck ? deckHeight(edge, fineRuns[i]) : surface(x, z, i)) + 0.02;
+    for (const at of lines.dashes) dashes(mesh, fine, 0.14, fineHeight, 0xe8e6df, 3, 9, at, paint);
   }
   if (edge.kind === Kind.Runway) addRunwayMarks(mesh, points, edge.width, lineHeight);
   if (edge.deck) addBridge(mesh, world, edge, points, runs);
