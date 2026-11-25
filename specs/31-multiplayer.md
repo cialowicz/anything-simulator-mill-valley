@@ -1,6 +1,6 @@
 # Playing together
 
-Up to 12 players on the home network play in one game, served from the Mac by `npm run lan`. Each player uses a browser, and the iPads use Safari. This spec grows phase by phase (see the [roadmap](../ROADMAP.md)). So far it covers the server and the lobby. Seeing each other in the town comes next.
+Up to 12 players on the home network play in one game, served from the Mac by `npm run lan`. Each player uses a browser, and the iPads use Safari. This spec grows phase by phase (see the [roadmap](../ROADMAP.md)). So far it covers the server, the lobby, and seeing each other in the town. A shared town, with the same traffic, people and animals for everyone, comes next.
 
 ## The server
 
@@ -64,7 +64,7 @@ When the host leaves, or the host's seat is freed after 60 seconds away, the pla
 - **Ending the game** (host only) takes everyone back to the lobby and makes everyone not ready.
 - **The lobby button** in the start menu, reading Join game or Lobby once you've joined, opens the lobby again from the pause menu.
 
-For now, entering a game takes each player into the town on their own. Deathmatch and capture the flag arrive in phase 4 and co-op in phase 5.
+Entering a game puts everyone in the same town, as described in [In the town together](#in-the-town-together). The rules of deathmatch and capture the flag arrive in phase 4, and co-op missions in phase 5.
 
 ## Chat
 
@@ -74,3 +74,50 @@ The lobby has a chat. A message is up to 200 characters, and longer text is cut.
 - The server keeps the last 50 lines and sends them to anyone who joins.
 - System lines tell everyone when someone joins, leaves, becomes host, or starts or ends a game.
 - Messages are shown as plain text, never as HTML.
+
+## In the town together
+
+Once you've joined the lobby, everyone else who has joined appears in your town, and you in theirs. This holds whether or not a game has started.
+
+### What each device sends
+
+Your device sends where you are 15 times a second, even while paused. Each update has your position and heading, plus one of these:
+
+- **On foot:** your walking speeds, jumping, swimming, diving, parachute, the weapon in your hand and its aim, and a tumble or knockout as your body's center and orientation.
+- **In a vehicle:** its model and paint, its position and rotation exactly as your screen draws it (a bike's lean included), its speed and steering, and its siren and cargo ramp.
+
+The server checks every update: numbers must be finite and inside the map, and names come from fixed lists. Each update is stamped with the server's clock when it arrives. Fifteen times a second, the server passes the new updates on to everyone else. A player sends at most 40 messages a second, which leaves room for chat on top of 15 updates.
+
+### How others are drawn
+
+- **Smooth motion:** others are drawn 150 ms behind the newest update, blended between the two updates on either side. Headings take the short way around, and a vehicle's rotation is blended along the shortest arc.
+- **Big moves:** a move of more than 50 m between two updates, such as a teleport, jumps straight there instead of sliding.
+- **Characters:** each player looks like their own character from the creator. A player's look goes to the server on joining and whenever it changes.
+- **On foot** they walk, run, jump, swim, dive, hang under a parachute, carry their weapon and tumble as they do on their own screen.
+- **In a car or plane** you see the vehicle, with spinning wheels or propellers, steered front wheels, the siren's lights and the ramp. **On a bike or motorcycle** their character rides it.
+- **Name tags** hang just above heads, or a vehicle's roof, within 150 m, underlined in the player's color. The big map covers them.
+- **Leaving:** a player who stops sending for 3 seconds, or whose seat is away, disappears until they send again.
+
+Each player has a color, from a palette of 12 in seating order. In capture the flag, players take their team's color instead.
+
+For now, others are only drawn: they aren't solid, and shots pass through them. A car someone else is driving still sits parked on your device too. Both change with the shared town (phase 3) and the games (phase 4).
+
+### The map
+
+Other players show on the minimap and the big map (Tab) as dots in their color, with their names on the big map.
+
+### Chat in the game
+
+- **Enter or T** opens a chat line at the bottom of the screen. Enter sends, and Esc closes it without sending. With a mouse, Esc also lets go of the mouse, as browsers always do, so the game pauses. The game keeps running while you type, and your keys go to the chat line, not the game.
+- On touch screens, chat from the lobby for now. A chat button comes with the touch controls (phase 1).
+- **The last 5 chat lines** show above the minimap. Each fades after 10 seconds.
+- The same chat shows in the lobby.
+
+### Going to another player
+
+The lobby lists a **Go to** button beside each other player who is in the town.
+
+- **Go to** takes you there on foot and back into the game. You land 3 m behind them, facing the same way, on the ground under them, or on the water's surface where that's higher. If they're flying, you land below them.
+- **You must be on foot,** as with fast travel. Otherwise the game says "Park and step out first" and you stay put.
+- The chat tells everyone, for example "Leo went to Sam."
+- **No Go to in a match:** during deathmatch or capture the flag, the Go to buttons are hidden.

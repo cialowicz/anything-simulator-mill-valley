@@ -1,6 +1,7 @@
 // Messages between the game and the server's lobby, and the check every incoming one passes.
 // Only erasable TypeScript and .ts imports, so Node runs it as is on the server.
 import { arenaNames, modeNames, teams, type ArenaId, type ChatLine, type GameMode, type LobbyView, type Team } from './lobby.ts';
+import { parseLook, parsePose, type NetPose } from './presence.ts';
 
 export type ClientMessage =
   | { t: 'hello'; token: string; name: string }
@@ -13,12 +14,20 @@ export type ClientMessage =
   | { t: 'start' }
   | { t: 'end' }
   | { t: 'leave' }
-  | { t: 'chat'; text: string };
+  | { t: 'chat'; text: string }
+  /** Where I am, 15 times a second. */
+  | { t: 'pose'; p: NetPose }
+  /** My character's look, on joining and when it changes. */
+  | { t: 'look'; look: Record<string, string | number | boolean> }
+  /** I just went to player `to`. */
+  | { t: 'went'; to: string };
 
 export type ServerMessage =
   | { t: 'welcome'; id: string; view: LobbyView; chat: ChatLine[] }
   | { t: 'view'; view: LobbyView }
   | { t: 'chat'; line: ChatLine }
+  /** New poses, each stamped with the server time it arrived. */
+  | { t: 'poses'; time: number; list: { id: string; time: number; p: NetPose }[] }
   | { t: 'error'; reason: string }
   /** Not seated (the game is full); the server closes the connection. */
   | { t: 'refused'; reason: string };
@@ -53,6 +62,16 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return typeof o.ready === 'boolean' ? { t: 'ready', ready: o.ready } : null;
     case 'chat':
       return text(o.text) ? { t: 'chat', text: o.text as string } : null;
+    case 'pose': {
+      const p = parsePose(o.p);
+      return p ? { t: 'pose', p } : null;
+    }
+    case 'look': {
+      const look = parseLook(o.look);
+      return look ? { t: 'look', look } : null;
+    }
+    case 'went':
+      return text(o.to, 16) ? { t: 'went', to: o.to as string } : null;
     case 'shuffle':
     case 'start':
     case 'end':

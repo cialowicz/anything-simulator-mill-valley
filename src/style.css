@@ -884,3 +884,94 @@ body.in-lobby #hud {
   grid-template-columns: 1fr auto;
   gap: 0.5rem;
 }
+
+/* Playing together: name tags over other players, the chat feed and the chat line. */
+#nametags {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.nametag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+  border-bottom: 3px solid #fff;
+  background: rgba(21, 34, 30, 0.7);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nametag[hidden] {
+  display: none;
+}
+#chat-feed {
+  position: fixed;
+  left: 1.4rem;
+  bottom: calc(3.5rem + 190px);
+  z-index: 4;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-width: min(420px, 60vw);
+  pointer-events: none;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  color: #fff;
+  text-shadow: 0 1px 3px #000c;
+  overflow-wrap: anywhere;
+}
+#chat-feed li {
+  animation: chat-fade 10s forwards;
+}
+#chat-feed li.system {
+  font-style: italic;
+  color: #e3e8d6;
+}
+#chat-feed b {
+  color: #c5e78a;
+}
+body.chatting #chat-feed li,
+body.in-lobby #chat-feed {
+  animation: none;
+}
+body.in-lobby #chat-feed {
+  display: none;
+}
+@keyframes chat-fade {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+#chat-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 5.5rem;
+  transform: translateX(-50%);
+  z-index: 6;
+  width: min(560px, calc(100vw - 32px));
+}
+#chat-bar[hidden] {
+  display: none;
+}
+#chat-line {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 1rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 6px;
+  border: 1px solid #f9fde355;
+  background: rgba(21, 34, 30, 0.92);
+  color: #fff;
+}
+#lobby #lobby-players .go {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.85rem;
+}

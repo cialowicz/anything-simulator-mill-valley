@@ -22,6 +22,8 @@ import {
 import { bindControls } from '../controls/input';
 import { showFrameStats } from './frame-stats';
 import { LobbyPanel } from './lobby-panel';
+import { ChatBar } from './chat-bar';
+import { RemotePlayers, localPose } from './remote-players';
 import { Simulation } from '../gameplay/simulation';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
@@ -399,6 +401,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       story.heroName = hero.name;
       walker.setLook(hero.look);
       saveHero(storage, hero);
+      lobby.lookChanged();
     },
     (resume) => {
       if (resume) controls.capture();
@@ -495,11 +498,51 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   audio.volume = settings.volume;
   document.getElementById('play')!.addEventListener('click', () => audio.start());
   // With the LAN server, Join game opens the lobby; its Enter game starts the game as Play does.
-  const lobby = new LobbyPanel(storage, () => hero.name, (pointerType) => {
+  const enterGame = (pointerType: string | undefined) => {
     audio.start();
     controls.play(pointerType);
+  };
+  const chatBar = new ChatBar((text) => lobby.client?.send({ t: 'chat', text }));
+  const lobby = new LobbyPanel(storage, () => hero.name, enterGame, {
+    look: () => hero.look,
+    chat: (line) => chatBar.add(line),
+    goTo: (id, pointerType) => {
+      const p = remotes.poseOf(id);
+      if (p) {
+        // 3 m behind them, facing their way, on the ground or the water's surface under them.
+        const x = p.x + Math.sin(p.yaw) * 3,
+          z = p.z + Math.cos(p.yaw) * 3;
+        const from = { x: game.walker.x, z: game.walker.z };
+        game.travel({ x, z, yaw: p.yaw });
+        if (game.walker.x !== from.x || game.walker.z !== from.z) {
+          const surface = game.water?.surface(x, z, game.time);
+          if (surface !== undefined && surface > game.walker.y) game.walker.y = surface;
+          lobby.client?.send({ t: 'went', to: id });
+        }
+      }
+      enterGame(pointerType);
+    },
   });
   void lobby.probe();
+  const remotes = new RemotePlayers(app, world, () => lobby.client, (x, y, z) => {
+    const cam = camera.camera!;
+    const toPoint = new Vec3(x, y, z).sub(camera.getPosition());
+    if (toPoint.dot(camera.forward) <= 0) return null;
+    const screen = cam.worldToScreen(new Vec3(x, y, z), new Vec3());
+    return { x: screen.x, y: screen.y };
+  });
+  hud.players = () => remotes.markers();
+  const openChat = () => {
+    if (lobby.client?.status === 'open') chatBar.show();
+  };
+  extraKeys.Enter = openChat;
+  extraKeys.NumpadEnter = openChat;
+  extraKeys.KeyT = openChat;
+  let poseTime = 0;
+  const drawnVehicle = (id: string) => {
+    const v = vehicles.get(id);
+    return v ? { position: v.entity.getPosition(), rotation: v.entity.getRotation() } : null;
+  };
   extraKeys.KeyH = () => {
     const spec = game.current?.spec;
     if (game.car) audio.honk(spec?.kind === 'car' && spec.bike === 'bicycle');
@@ -799,6 +842,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       v.update(dt);
       v.lights(v.entry.id === game.mode);
     }
+    // Others in the town, and where you are for them, 15 times a second.
+    remotes.update(dt, camera.getPosition());
+    poseTime += dt;
+    if (poseTime >= 1 / 15 && lobby.client?.status === 'open') {
+      poseTime = 0;
+      const pose = localPose(game, drawnVehicle, hold());
+      if (pose) lobby.client.sendPose(pose);
+    }
     const tumbling = game.walker.tumble !== null || game.walker.getUp < 1;
     // On a bike your character rides it, seen from outside.
     const bike = game.current?.spec.kind === 'car' && game.current.spec.bike ? game.current : undefined;
@@ -862,5 +913,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { game, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { game, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

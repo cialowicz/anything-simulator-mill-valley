@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { createServer } from 'node:net';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 // These tests run the real LAN server (npm run lan's script) on spare ports, serving the
@@ -7,13 +8,27 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 // Chromium on macOS draws each page in software, so two players at once take minutes.
 test.describe.configure({ mode: 'serial', timeout: 360_000 });
 
-const port = 4380 + Number(process.env.TEST_PARALLEL_INDEX ?? 0);
-const base = `https://localhost:${port}`;
+let base = '';
 let server: ChildProcess;
 
+/** A port nothing is listening on right now, so parallel runs and other servers don't collide. */
+function freePort() {
+  return new Promise<number>((resolve, reject) => {
+    const probe = createServer();
+    probe.once('error', reject);
+    probe.listen(0, '0.0.0.0', () => {
+      const { port } = probe.address() as { port: number };
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
 test.beforeAll(async () => {
+  const port = await freePort(),
+    setupPort = await freePort();
+  base = `https://localhost:${port}`;
   server = spawn('node', ['scripts/lan.mjs'], {
-    env: { ...process.env, LAN_PORT: String(port), LAN_SETUP_PORT: String(port + 100), LAN_OUT_DIR: process.env.LAN_OUT_DIR ?? 'dist' },
+    env: { ...process.env, LAN_PORT: String(port), LAN_SETUP_PORT: String(setupPort), LAN_OUT_DIR: process.env.LAN_OUT_DIR ?? 'dist' },
     stdio: 'pipe',
   });
   let log = '';
@@ -146,4 +161,73 @@ test('a copy of the game without the server shows no Join game', async ({ page }
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
   await page.waitForLoadState('networkidle');
   await expect(page.getByRole('button', { name: 'Join game' })).toBeHidden();
+});
+
+type Sim = {
+  simulator: {
+    game: { walker: { x: number; z: number }; paused: boolean };
+    remotes: { markers(): { id: string; name: string; color: string; x: number; z: number }[] };
+  };
+};
+const where = (page: Page) => page.evaluate(() => ({ ...(window as unknown as Sim).simulator.game.walker }));
+const seen = (page: Page, name: string) =>
+  page.evaluate((n) => (window as unknown as Sim).simulator.remotes.markers().find((m) => m.name === n) ?? null, name);
+
+test('players see each other in the town, chat in the game, and go to each other', async ({ browser, browserName }) => {
+  test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
+  // Chromium refuses mouse capture here (see above), so both play by touch there. New names:
+  // the first test's players closed without leaving, so their seats wait 60 s under theirs.
+  const input = browserName === 'chromium' ? 'touch' : 'mouse';
+  const mom = await joinAs(browser, 'Mom', input);
+  const ben = await joinAs(browser, 'Ben', input);
+
+  // Poses flow as soon as you've joined, even from the lobby.
+  await expect.poll(() => seen(ben, 'Mom'), { timeout: 30_000 }).not.toBeNull();
+  expect((await seen(ben, 'Mom'))!.color).toMatch(/^#[0-9a-f]{6}$/);
+
+  // Mom goes into the town and walks; Ben sees her where he is.
+  await mom.bringToFront();
+  await mom.getByRole('button', { name: 'Back' }).click();
+  await mom.getByRole('button', { name: 'Play' }).click();
+  await expect(mom.locator('#hud')).toBeVisible();
+  const start = await where(mom);
+  // Walk until 2 m from the start (software-drawn Chromium runs slower than real time).
+  await mom.keyboard.down('KeyW');
+  await expect
+    .poll(async () => {
+      const p = await where(mom);
+      return Math.hypot(p.x - start.x, p.z - start.z);
+    }, { timeout: 60_000 })
+    .toBeGreaterThan(2);
+  await mom.keyboard.up('KeyW');
+  await mom.waitForTimeout(500);
+  const walked = await where(mom);
+  await expect
+    .poll(async () => {
+      const m = await seen(ben, 'Mom');
+      return m ? Math.hypot(m.x - walked.x, m.z - walked.z) : Infinity;
+    }, { timeout: 30_000 })
+    .toBeLessThan(1.5);
+
+  // Chat in the game: Enter opens the chat line; the line reaches the lobby and Mom's feed.
+  await mom.keyboard.press('Enter');
+  await expect(mom.getByRole('textbox', { name: 'Chat message' })).toBeFocused();
+  await mom.keyboard.type('come here ben');
+  await mom.keyboard.press('Enter');
+  await expect(mom.locator('#chat-bar')).toBeHidden();
+  await expect(mom.locator('#chat-feed')).toContainText('Mom: come here ben');
+  await expect(ben.getByRole('log', { name: 'Chat' })).toContainText('Mom: come here ben');
+  // Typing didn't move Mom (W, A, S, D in the text went to the chat line).
+  const after = await where(mom);
+  expect(Math.hypot(after.x - walked.x, after.z - walked.z)).toBeLessThan(0.5);
+
+  // Ben goes to Mom from the lobby, lands just behind her, and everyone hears of it.
+  await ben.bringToFront();
+  await ben.getByRole('button', { name: 'Go to Mom' }).click();
+  await expect(ben.locator('#hud')).toBeVisible();
+  const landed = await where(ben);
+  expect(Math.hypot(landed.x - walked.x, landed.z - walked.z)).toBeLessThan(4.5);
+  await expect(ben.locator('#chat-feed')).toContainText('Ben went to Mom.');
+  // Mom's name tag hangs over her on Ben's screen.
+  await expect(ben.locator('.nametag', { hasText: 'Mom' })).toBeVisible();
 });

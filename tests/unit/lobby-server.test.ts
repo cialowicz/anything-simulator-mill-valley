@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { attachLobby } from '../../server/lobby-server';
 import { LobbyClient } from '../../src/net/client';
+import type { FootPose } from '../../src/net/presence';
 
 // A real HTTP server with the lobby attached, and real WebSocket clients (Node's own).
 let server: Server;
@@ -143,5 +144,76 @@ describe('the lobby server', () => {
     await until(() => dad.view!.players.find((p) => p.id === samId)?.away === true);
     now = 61;
     await until(() => dad.view!.players.length === 1);
+  });
+});
+
+const walking = (x: number): FootPose => ({
+  k: 'foot',
+  x,
+  y: 5,
+  z: 0,
+  yaw: 0,
+  fw: 1,
+  sd: 0,
+  vy: 0,
+  air: false,
+  swim: false,
+  dive: false,
+  fall: 0,
+  open: 0,
+  w: null,
+  pitch: 0,
+  tq: null,
+});
+
+describe('players in the town', () => {
+  it("passes each player's pose to the others, not back to themselves", async () => {
+    const url = await start({ poseMs: 20 });
+    const dad = client(url, 'token-dad-1', 'Dad');
+    const sam = client(url, 'token-sam-1', 'Sam');
+    await until(() => dad.view?.players.length === 2 && sam.id !== null);
+    dad.sendPose(walking(12));
+    await until(() => sam.tracks.get(dad.id!)?.size === 1);
+    const time = sam.tracks.get(dad.id!)!.latest;
+    expect((sam.tracks.get(dad.id!)!.sample(time) as FootPose).x).toBe(12);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(dad.tracks.has(dad.id!)).toBe(false);
+  });
+
+  it('stops passing on a pose that is three seconds old', async () => {
+    let now = 100;
+    const url = await start({ poseMs: 20, now: () => now });
+    const dad = client(url, 'token-dad-1', 'Dad');
+    const sam = client(url, 'token-sam-1', 'Sam');
+    await until(() => dad.view?.players.length === 2 && sam.id !== null);
+    dad.sendPose(walking(3));
+    await until(() => sam.tracks.get(dad.id!)?.size === 1);
+    now = 103.5;
+    await new Promise((r) => setTimeout(r, 100));
+    expect(sam.tracks.get(dad.id!)?.size).toBe(1);
+  });
+
+  it('shares looks through the lobby, and drops bad poses', async () => {
+    const url = await start({ poseMs: 20 });
+    const dad = client(url, 'token-dad-1', 'Dad');
+    const sam = client(url, 'token-sam-1', 'Sam');
+    await until(() => dad.view?.players.length === 2 && sam.id !== null);
+    dad.send({ t: 'look', look: { skin: 7 } });
+    await until(() => sam.view!.players.find((p) => p.id === dad.id)?.look?.skin === 7);
+    dad.send({ t: 'pose', p: { ...walking(1), x: 1e9 } } as never);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(sam.tracks.has(dad.id!)).toBe(false);
+  });
+
+  it('forgets the track of someone who leaves', async () => {
+    const url = await start({ poseMs: 20 });
+    const dad = client(url, 'token-dad-1', 'Dad');
+    const sam = client(url, 'token-sam-1', 'Sam');
+    await until(() => dad.view?.players.length === 2 && sam.id !== null);
+    const dadId = dad.id!;
+    dad.sendPose(walking(1));
+    await until(() => sam.tracks.has(dadId));
+    dad.leave();
+    await until(() => !sam.tracks.has(dadId));
   });
 });

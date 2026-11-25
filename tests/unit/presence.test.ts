@@ -1,0 +1,193 @@
+import { describe, expect, it } from 'vitest';
+import { specs } from '../../src/gameplay/vehicles';
+import { PoseTrack, ServerClock, parseLook, parsePose, playerColor, playerColors, presenceRules, type FootPose, type RidePose } from '../../src/net/presence';
+
+const foot = (x: number, z: number, yaw = 0, extra: Partial<FootPose> = {}): FootPose => ({
+  k: 'foot',
+  x,
+  y: 10,
+  z,
+  yaw,
+  fw: 1,
+  sd: 0,
+  vy: 0,
+  air: false,
+  swim: false,
+  dive: false,
+  fall: 0,
+  open: 0,
+  w: null,
+  pitch: 0,
+  tq: null,
+  ...extra,
+});
+
+const ride = (x: number, q: [number, number, number, number], extra: Partial<RidePose> = {}): RidePose => ({
+  k: 'ride',
+  model: 'maluch',
+  paint: null,
+  x,
+  y: 10,
+  z: 0,
+  yaw: 0,
+  q,
+  speed: 10,
+  steer: 0,
+  siren: false,
+  ramp: 0,
+  ...extra,
+});
+
+describe('checking an update', () => {
+  it('accepts a well-formed pose on foot and in a vehicle', () => {
+    expect(parsePose(foot(1, 2, 0.5, { w: 'rifle', pitch: 0.2 }))).toEqual(foot(1, 2, 0.5, { w: 'rifle', pitch: 0.2 }));
+    expect(parsePose(ride(5, [0, 0, 0, 1], { paint: 0xff0000, siren: true }))).toEqual(ride(5, [0, 0, 0, 1], { paint: 0xff0000, siren: true }));
+  });
+
+  it('accepts every vehicle in the game, whose ids are camelCase like roadBike', () => {
+    for (const model of Object.keys(specs)) expect(parsePose(ride(0, [0, 0, 0, 1], { model })), model).not.toBeNull();
+  });
+
+  it('drops unknown fields and normalizes the rotation', () => {
+    const p = parsePose({ ...ride(5, [0, 0, 0, 2]), admin: true }) as RidePose;
+    expect(p).not.toHaveProperty('admin');
+    expect(p.q).toEqual([0, 0, 0, 1]);
+  });
+
+  it('refuses bad numbers, places off the map and unknown names', () => {
+    const bad = [
+      null,
+      'pose',
+      { ...foot(0, 0), x: NaN },
+      { ...foot(0, 0), x: Infinity },
+      { ...foot(0, 0), z: 1e6 },
+      { ...foot(0, 0), y: -5000 },
+      { ...foot(0, 0), w: 'laser' },
+      { ...foot(0, 0), fall: 3 },
+      { ...foot(0, 0), tq: [0, 0, 0] },
+      { ...ride(0, [0, 0, 0, 1]), model: '../../etc' },
+      { ...ride(0, [0, 0, 0, 1]), model: 'x'.repeat(40) },
+      { ...ride(0, [0, 0, 0, 0]) },
+      { ...ride(0, [0, 0, 0, 1]), paint: -1 },
+      { ...ride(0, [0, 0, 0, 1]), paint: 2 ** 24 },
+      { ...foot(0, 0), k: 'fly' },
+    ];
+    for (const b of bad) expect(parsePose(b), JSON.stringify(b)).toBeNull();
+  });
+});
+
+describe('checking a look', () => {
+  it('keeps a small flat object of strings, numbers and booleans', () => {
+    const look = { skin: 0xc68642, hairStyle: 'short', height: 1.6, beard: 'none' };
+    expect(parseLook(look)).toEqual(look);
+  });
+
+  it('refuses nesting, too many keys and long text', () => {
+    expect(parseLook({ a: { b: 1 } })).toBeNull();
+    expect(parseLook(Object.fromEntries(Array.from({ length: 30 }, (_, i) => ['k' + i, i])))).toBeNull();
+    expect(parseLook({ hair: 'x'.repeat(100) })).toBeNull();
+    expect(parseLook([1, 2])).toBeNull();
+    const sneaky = parseLook(JSON.parse('{"__proto__": "x", "constructor": "y", "ok": 1}'))!;
+    expect(Object.keys(sneaky)).toEqual(['ok']);
+    expect(Object.getPrototypeOf(sneaky)).toBe(Object.prototype);
+  });
+});
+
+describe('blending between updates', () => {
+  it('blends positions and takes headings the short way around', () => {
+    const track = new PoseTrack();
+    track.push(1, foot(0, 0, Math.PI - 0.1));
+    track.push(2, foot(10, -4, -Math.PI + 0.1));
+    const p = track.sample(1.5) as FootPose;
+    expect(p.x).toBeCloseTo(5);
+    expect(p.z).toBeCloseTo(-2);
+    expect(Math.abs(Math.abs(p.yaw) - Math.PI)).toBeLessThan(1e-6);
+  });
+
+  it('holds the first and last poses outside the range, and has nothing before any update', () => {
+    const track = new PoseTrack();
+    expect(track.sample(1)).toBeNull();
+    track.push(1, foot(0, 0));
+    track.push(2, foot(10, 0));
+    expect((track.sample(0.5) as FootPose).x).toBe(0);
+    expect((track.sample(3) as FootPose).x).toBe(10);
+  });
+
+  it('jumps instead of sliding across a big move, or between foot and a vehicle', () => {
+    const track = new PoseTrack();
+    track.push(1, foot(0, 0));
+    track.push(2, foot(presenceRules.jump + 1, 0));
+    expect((track.sample(1.5) as FootPose).x).toBe(0);
+    expect((track.sample(2) as FootPose).x).toBe(presenceRules.jump + 1);
+    const t2 = new PoseTrack();
+    t2.push(1, foot(0, 0));
+    t2.push(2, ride(1, [0, 0, 0, 1]));
+    expect(t2.sample(1.4)!.k).toBe('foot');
+    expect(t2.sample(1.6)!.k).toBe('foot');
+    expect(t2.sample(2)!.k).toBe('ride');
+  });
+
+  it('blends a vehicle rotation along the shortest arc', () => {
+    const track = new PoseTrack();
+    const s = Math.SQRT1_2;
+    track.push(1, ride(0, [0, 0, 0, 1]));
+    // The same 90° turn about y written with its sign flipped: blend must not go the long way.
+    track.push(2, ride(1, [0, -s, 0, -s]));
+    const q = (track.sample(1.5) as RidePose).q;
+    const angle = 2 * Math.acos(Math.min(1, Math.abs(q[3])));
+    expect(angle).toBeCloseTo(Math.PI / 4, 3);
+    expect(Math.hypot(...q)).toBeCloseTo(1);
+  });
+
+  it('forgets updates older than two seconds behind the newest', () => {
+    const track = new PoseTrack();
+    for (let i = 0; i <= 60; i++) track.push(i * 0.1, foot(i, 0));
+    expect(track.size).toBeLessThanOrEqual(22);
+    expect(track.latest).toBeCloseTo(6);
+  });
+
+  it('ignores an update older than the newest', () => {
+    const track = new PoseTrack();
+    track.push(2, foot(10, 0));
+    track.push(1, foot(0, 0));
+    expect((track.sample(1.5) as FootPose).x).toBe(10);
+  });
+});
+
+describe("the server's clock", () => {
+  it('follows the server time from the stamps it sends, and ignores small delays', () => {
+    const clock = new ServerClock();
+    clock.observe(1000, 5);
+    expect(clock.now(5)).toBeCloseTo(1000);
+    expect(clock.now(6)).toBeCloseTo(1001);
+    // A late packet (stamped earlier than expected) doesn't pull the clock back.
+    clock.observe(1000.9, 6);
+    expect(clock.now(6)).toBeCloseTo(1001, 1);
+    // A big jump (the server restarted) resets it.
+    clock.observe(50, 7);
+    expect(clock.now(7)).toBeCloseTo(50);
+  });
+});
+
+describe('player colors', () => {
+  const view = (mode: 'coop' | 'ctf', teams: ('red' | 'blue' | null)[]) => ({
+    players: teams.map((team, i) => ({ id: 'p' + (i + 1), name: 'P' + i, team, ready: false, away: false, look: null })),
+    host: 'p1',
+    mode,
+    arena: 'downtown' as const,
+    playing: false,
+  });
+
+  it('gives each player a palette color in seating order', () => {
+    const v = view('coop', [null, null, null]);
+    expect(playerColor(v, 'p1')).toBe(playerColors[0]);
+    expect(playerColor(v, 'p3')).toBe(playerColors[2]);
+    expect(new Set(playerColors).size).toBe(12);
+  });
+
+  it('uses team colors in capture the flag', () => {
+    const v = view('ctf', ['red', 'blue']);
+    expect(playerColor(v, 'p1')).toBe(presenceRules.teamColors.red);
+    expect(playerColor(v, 'p2')).toBe(presenceRules.teamColors.blue);
+  });
+});

@@ -84,6 +84,8 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   });
   window.addEventListener('keydown', (e) => {
     if (game.paused) return;
+    // Typing in a text field, like the chat line, isn't driving.
+    if (e.target instanceof HTMLElement && e.target.matches('input, textarea, select')) return;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
     keys.add(e.code);
     released.delete(e.code);

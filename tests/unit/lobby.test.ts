@@ -236,3 +236,44 @@ describe('chat', () => {
     expect(lobby.chat.every((l) => l.from === null)).toBe(true);
   });
 });
+
+describe('in the town together', () => {
+  it('shares each look, none until sent', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Dad');
+    expect(player(lobby, a).look).toBeNull();
+    expect(lobby.setLook(a, { skin: 1, hairStyle: 'short' }).ok).toBe(true);
+    expect(player(lobby, a).look).toEqual({ skin: 1, hairStyle: 'short' });
+  });
+
+  it('announces a player going to another', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Dad');
+    const b = seat(lobby, 'b', 'Leo');
+    expect(lobby.went(b, a, 1).ok).toBe(true);
+    expect(lobby.chat.at(-1)).toMatchObject({ from: null, text: 'Leo went to Dad.' });
+    expect(lobby.went(b, b, 2).ok).toBe(false);
+    expect(lobby.went(b, 'p99', 3).ok).toBe(false);
+  });
+
+  it('has no going to others during a match', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Dad');
+    const b = seat(lobby, 'b', 'Leo');
+    lobby.setMode(a, 'deathmatch');
+    lobby.setReady(a, true);
+    lobby.setReady(b, true);
+    lobby.start(a);
+    expect(lobby.went(b, a, 1)).toEqual({ ok: false, reason: 'Not during a match.' });
+    lobby.end(a);
+    expect(lobby.went(b, a, 2).ok).toBe(true);
+  });
+
+  it('counts going to others against the chat limit', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Dad');
+    const b = seat(lobby, 'b', 'Leo');
+    for (let i = 0; i < 5; i++) expect(lobby.went(b, a, 1 + i * 0.1).ok).toBe(true);
+    expect(lobby.went(b, a, 1.6)).toEqual({ ok: false, reason: 'Slow down.' });
+  });
+});

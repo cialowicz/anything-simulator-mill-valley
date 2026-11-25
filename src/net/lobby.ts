@@ -32,6 +32,8 @@ export interface PlayerView {
   team: Team | null;
   ready: boolean;
   away: boolean;
+  /** The character's look, as sent; null until it is. */
+  look: Record<string, string | number | boolean> | null;
 }
 
 export interface LobbyView {
@@ -95,7 +97,7 @@ export class Lobby {
 
   view(): LobbyView {
     return {
-      players: this.seats.map(({ id, name, team, ready, leftAt }) => ({ id, name, team, ready, away: leftAt !== null })),
+      players: this.seats.map(({ id, name, team, ready, leftAt, look }) => ({ id, name, team, ready, away: leftAt !== null, look })),
       host: this.host,
       mode: this.mode,
       arena: this.arena,
@@ -112,7 +114,7 @@ export class Lobby {
       return { ok: true, id: mine.id, returning: true };
     }
     if (this.seats.length >= lobbyRules.maxPlayers) return fail(`The game is full (${lobbyRules.maxPlayers} players).`);
-    const seat: Seat = { id: 'p' + this.nextId++, token, name: '', team: null, ready: false, away: false, leftAt: null, said: [] };
+    const seat: Seat = { id: 'p' + this.nextId++, token, name: '', team: null, ready: false, away: false, look: null, leftAt: null, said: [] };
     seat.name = this.unique(cleanName(name), seat);
     if (this.mode === 'ctf') seat.team = this.smallerTeam();
     this.seats.push(seat);
@@ -221,21 +223,46 @@ export class Lobby {
     return ok;
   }
 
+  setLook(id: string, look: Record<string, string | number | boolean>): Result {
+    const seat = this.seat(id);
+    if (!seat) return fail('Not in the lobby.');
+    seat.look = look;
+    return ok;
+  }
+
+  /** Tells everyone that `id` went to `to`; counts against the chat limit. */
+  went(id: string, to: string, now: number): Result {
+    const seat = this.seat(id),
+      target = this.seat(to);
+    if (!seat || !target || seat === target) return fail('No one to go to.');
+    if (this.playing && this.mode !== 'coop') return fail('Not during a match.');
+    if (!this.spend(seat, now)) return fail('Slow down.');
+    this.clock = now;
+    this.announce(`${seat.name} went to ${target.name}.`);
+    return ok;
+  }
+
   say(id: string, text: string, now: number): Result {
     const seat = this.seat(id);
     if (!seat) return fail('Not in the lobby.');
     if (typeof text !== 'string') return fail('Nothing to say.');
     const line = [...text.replace(/[\u0000-\u001f\u007f]/g, ' ').trim()].slice(0, lobbyRules.chatLength).join('');
     if (!line) return fail('Nothing to say.');
-    seat.said = seat.said.filter((t) => now - t < lobbyRules.chatWindow);
-    if (seat.said.length >= lobbyRules.chatBurst) return fail('Slow down.');
-    seat.said.push(now);
+    if (!this.spend(seat, now)) return fail('Slow down.');
     this.clock = now;
     this.add({ from: seat.name, text: line, time: now });
     return ok;
   }
 
   // ---------------------------------------------------------------------------------------
+
+  /** Takes one of the seat's 5 messages per 5 seconds; false if none is left. */
+  private spend(seat: Seat, now: number) {
+    seat.said = seat.said.filter((t) => now - t < lobbyRules.chatWindow);
+    if (seat.said.length >= lobbyRules.chatBurst) return false;
+    seat.said.push(now);
+    return true;
+  }
 
   private seat(id: string) {
     return this.seats.find((s) => s.id === id);
