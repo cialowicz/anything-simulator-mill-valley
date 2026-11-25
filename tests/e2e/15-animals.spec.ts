@@ -30,3 +30,25 @@ test('deer graze on the hills and townspeople walk dogs on leashes', async ({ pa
   expect(seen.drawnAnimals).toBeGreaterThan(0);
   expect(seen.leashes).toBeGreaterThan(0);
 });
+
+test('a walking dog keeps its feet on the ground, on a leash from its owner’s hand', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName);
+  await advanceTime(page, 1000);
+  type P = { x: number; y: number; z: number };
+  type Probe = { soles: P[]; leash: P; hand: P | null } | null;
+  const checks = await page.evaluate(() => {
+    const sim = (window as unknown as { simulator: { traffic: import('../../src/gameplay/traffic').Traffic; game: { walker: P }; animals: { dog(id: number): Probe } } }).simulator;
+    const w = sim.game.walker;
+    const walkers = [...sim.traffic.people].filter((p) => p.dog && !p.cycle && p.dog.down <= 0).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z));
+    return walkers.slice(0, 5).map((p) => ({ probe: sim.animals.dog(p.id), dogY: p.dog!.y }));
+  });
+  const drawn = checks.filter((c) => c.probe && c.probe.hand);
+  expect(drawn.length).toBeGreaterThan(0);
+  for (const { probe, dogY } of drawn) {
+    const lowest = Math.min(...probe!.soles.map((s) => s.y));
+    expect(Math.abs(lowest - dogY)).toBeLessThan(0.03);
+    const h = probe!.hand!;
+    expect(Math.hypot(probe!.leash.x - h.x, probe!.leash.y - h.y, probe!.leash.z - h.z)).toBeLessThan(0.03);
+  }
+});

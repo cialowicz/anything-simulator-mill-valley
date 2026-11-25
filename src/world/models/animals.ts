@@ -1,18 +1,29 @@
 // Low-poly four-legged animals: dogs, deer (does, bucks with antlers, spotted fawns),
-// coyotes and mountain lions. Each has a body, a head on a neck, a tail and four legs that
-// hang from their hips, so the renderer can swing them. Facing -z, feet at y = 0.
+// coyotes and mountain lions. Each has a body, a neck carrying the head, a tail, and four legs
+// in two parts (the front legs bend at the knee, the back legs at the hock), each part hanging
+// straight down from its joint so src/gameplay/animal-motion.ts can pose them. Facing -z,
+// feet at y = 0 with the legs straight.
 import { MeshData, shade, type Color, type Vec3 } from '../lowpoly';
 
 export const animalKinds = ['golden', 'blackLab', 'terrier', 'spotted', 'doe', 'buck', 'fawn', 'coyote', 'lion'] as const;
 export type AnimalKind = (typeof animalKinds)[number];
-export type AnimalPart = 'body' | 'head' | 'tail' | 'frontLeft' | 'frontRight' | 'backLeft' | 'backRight';
+export type AnimalLeg = 'frontLeft' | 'frontRight' | 'backLeft' | 'backRight';
+export type AnimalPart = 'body' | 'neck' | 'head' | 'tail' | `${AnimalLeg}Upper` | `${AnimalLeg}Lower`;
 
 export interface AnimalModel {
-  /** Pivots are in the animal's frame for the body and legs, and in the body's frame for the head and tail. */
+  /**
+   * Each part's joint sits at `pivot` in its parent's frame: the body's in the animal's frame
+   * (its center at hip height), the neck, tail and upper legs on the body, the head on the
+   * neck, and each lower leg on its upper leg.
+   */
   parts: Record<AnimalPart, { mesh: MeshData; pivot: Vec3; parent: AnimalPart | null }>;
   /** Hip height, for placing the body. */
   hip: number;
   length: number;
+  width: number;
+  depth: number;
+  /** The tip of the nose, in the head's frame. */
+  muzzle: Vec3;
 }
 
 interface Build {
@@ -130,38 +141,59 @@ export function animalModel(kind: AnimalKind): AnimalModel {
       head.cylinder([s * h.size * 1.1, h.size * 2.2, -0.02], [s * h.size * 1.8, h.size * 2.9, -0.1], 0.016, 0.01, 4, 0xd7c6a2);
     }
   const neckTop: Vec3 = [0, b.depth * 0.25 + h.rise, -L / 2 - h.size * 0.3];
-  // The neck is part of the body so the head can turn without a gap.
-  body.cylinder([0, b.depth * 0.15, -L * 0.36], [neckTop[0], neckTop[1] - h.size * 0.4, neckTop[2] + h.size * 0.2], b.width * 0.3, h.size * 0.55, 6, paint);
+  // The neck rises from the chest to the head, so lowering it brings the head to the grass.
+  const neckBase: Vec3 = [0, b.depth * 0.15, -L * 0.36];
+  const neckTip: Vec3 = [neckTop[0] - neckBase[0], neckTop[1] - neckBase[1], neckTop[2] - neckBase[2]];
+  const neck = new MeshData();
+  neck.cylinder([0, 0, 0.02], [neckTip[0], neckTip[1] - h.size * 0.4, neckTip[2] + h.size * 0.2], b.width * 0.3, h.size * 0.55, 6, paint);
 
   // Tail, hanging from the rump.
   const tail = new MeshData();
   const t = b.tail;
   tail.cylinder([0, 0, 0], [0, Math.sin(t.up) * t.length, Math.cos(t.up) * t.length], t.thick, t.thick * 0.5, 5, t.color);
 
-  // Legs hang from the hips down to the ground, with hooves or paws.
-  const leg = (front: boolean) => {
+  // Legs from the hips to the ground in two parts: an upper leg to the knee (front) or hock
+  // (back), and a lower leg ending in a hoof or paw at the ground.
+  const r = b.leg;
+  const upperLength = hip * 0.52,
+    lowerLength = hip - upperLength;
+  const upper = () => {
     const m = new MeshData();
-    const r = b.leg;
-    m.cylinder([0, 0.02, 0], [0, -hip * 0.55, front ? 0 : 0.03], r * 1.4, r, 5, b.coat);
-    m.cylinder([0, -hip * 0.55, front ? 0 : 0.03], [0, -hip + 0.04, 0], r, r * 0.8, 5, shade(b.coat, -0.08));
-    m.box(0, -hip + 0.025, -r * 0.4, r * 2, 0.05, r * 2.6, b.hooves ?? shade(b.coat, -0.15));
+    m.cylinder([0, 0.02, 0], [0, -upperLength - 0.01, 0], r * 1.5, r * 1.05, 5, b.coat);
     return m;
   };
-  const front = leg(true),
-    back = leg(false);
+  const lower = () => {
+    const m = new MeshData();
+    m.cylinder([0, 0.01, 0], [0, -lowerLength + 0.04, 0], r, r * 0.8, 5, shade(b.coat, -0.08));
+    m.box(0, -lowerLength + 0.025, -r * 0.4, r * 2, 0.05, r * 2.6, b.hooves ?? shade(b.coat, -0.15));
+    return m;
+  };
+  const upperLeg = upper(),
+    lowerLeg = lower();
   const fx = b.width * 0.3,
     fz = L * 0.36;
+  const legParts = {} as Record<`${AnimalLeg}Upper` | `${AnimalLeg}Lower`, AnimalModel['parts'][AnimalPart]>;
+  for (const [leg, x, z] of [
+    ['frontLeft', -fx, -fz],
+    ['frontRight', fx, -fz],
+    ['backLeft', -fx, fz],
+    ['backRight', fx, fz],
+  ] as const) {
+    legParts[`${leg}Upper`] = { mesh: upperLeg, pivot: [x, 0, z], parent: 'body' };
+    legParts[`${leg}Lower`] = { mesh: lowerLeg, pivot: [0, -upperLength, 0], parent: `${leg}Upper` };
+  }
   return {
     hip,
     length: L,
+    width: b.width,
+    depth: b.depth,
+    muzzle: [0, -h.size * 0.15, -h.length * 1.12],
     parts: {
       body: { mesh: body, pivot: [0, hip, 0], parent: null },
-      head: { mesh: head, pivot: neckTop, parent: 'body' },
+      neck: { mesh: neck, pivot: neckBase, parent: 'body' },
+      head: { mesh: head, pivot: neckTip, parent: 'neck' },
       tail: { mesh: tail, pivot: [0, b.depth * 0.2, L / 2 - 0.02], parent: 'body' },
-      frontLeft: { mesh: front, pivot: [-fx, hip, -fz], parent: null },
-      frontRight: { mesh: front, pivot: [fx, hip, -fz], parent: null },
-      backLeft: { mesh: back, pivot: [-fx, hip, fz], parent: null },
-      backRight: { mesh: back, pivot: [fx, hip, fz], parent: null },
+      ...legParts,
     },
   };
 }

@@ -1,31 +1,47 @@
-// Draws dogs (with leashes) and wild animals with walking, trotting and galloping legs.
+// Draws dogs (on leashes held in their owners' hands) and wild animals, posed by the
+// procedural gait and behaviors in src/gameplay/animal-motion.ts.
 import { type AppBase, Entity, type Mesh, Vec3 } from 'playcanvas';
 import type { Traffic } from '../gameplay/traffic';
 import type { Animal, Wildlife } from '../gameplay/animals';
+import { AnimalAnimator, animalRig, leashPoints, styleOf, type AnimalMotion, type AnimalRig } from '../gameplay/animal-motion';
 import { animalModel, type AnimalKind, type AnimalModel, type AnimalPart } from '../world/models';
 import { MeshData } from '../world/lowpoly';
+import { V3 } from '../physics/math';
 import { meshEntity, toMesh } from './meshes';
 
 const dogKinds: AnimalKind[] = ['golden', 'blackLab', 'terrier', 'spotted'];
-const models = new Map<AnimalKind, AnimalModel>();
+const models = new Map<AnimalKind, { model: AnimalModel; rig: AnimalRig }>();
 const meshes = new Map<string, Mesh>();
 function model(kind: AnimalKind) {
   let m = models.get(kind);
-  if (!m) models.set(kind, (m = animalModel(kind)));
+  if (!m) {
+    const built = animalModel(kind);
+    models.set(kind, (m = { model: built, rig: animalRig(built) }));
+  }
   return m;
 }
+let animalsMade = 0;
+
+/** A dog's leash, in hip heights and meters. */
+const leashLength = 2.5;
+
+/** Where a dog's collar is, in the world. */
+export function collarOf(kind: AnimalKind, dog: { x: number; y: number; z: number; yaw: number }) {
+  const m = model(kind).model;
+  return new V3(dog.x - Math.sin(dog.yaw) * m.length * 0.5, dog.y + m.hip * 1.15, dog.z - Math.cos(dog.yaw) * m.length * 0.5);
+}
+export const dogKindOf = (look: number) => dogKinds[look % dogKinds.length];
 
 export class AnimalActor {
   readonly root = new Entity('Animal');
-  private readonly body = new Entity('Body');
   private parts = new Map<AnimalPart, Entity>();
-  private phase = Math.random() * Math.PI * 2;
-  private time = 0;
+  private readonly animator: AnimalAnimator;
   readonly model: AnimalModel;
 
   constructor(app: AppBase, readonly kind: AnimalKind) {
-    this.model = model(kind);
-    this.root.addChild(this.body);
+    const { model: built, rig } = model(kind);
+    this.model = built;
+    this.animator = new AnimalAnimator(rig, animalsMade++ % 89, styleOf(kind));
     for (const [name, part] of Object.entries(this.model.parts) as [AnimalPart, AnimalModel['parts'][AnimalPart]][]) {
       const key = `${kind}:${name}`;
       let mesh = meshes.get(key);
@@ -39,47 +55,32 @@ export class AnimalActor {
     for (const [name, part] of Object.entries(this.model.parts) as [AnimalPart, AnimalModel['parts'][AnimalPart]][]) {
       const e = this.parts.get(name)!;
       e.setLocalPosition(...part.pivot);
-      (part.parent ? this.parts.get(part.parent)! : this.body).addChild(e);
+      (part.parent ? this.parts.get(part.parent)! : this.root).addChild(e);
     }
     app.root.addChild(this.root);
   }
 
-  /** Poses the legs for the speed: walk, trot with diagonal pairs, or gallop. */
-  update(
-    dt: number,
-    x: number,
-    y: number,
-    z: number,
-    yaw: number,
-    speed: number,
-    options: { down?: boolean; grazing?: boolean; wag?: boolean; fade?: number },
-  ) {
-    this.time += dt;
-    const L = this.model.length;
-    const gallop = speed > 6,
-      trot = speed > 1.8 && !gallop;
-    const stride = L * (gallop ? 2.6 : trot ? 1.5 : 1.1);
-    this.phase += (2 * Math.PI * speed * dt) / stride;
-    const p = this.phase;
-    const amount = Math.min(1, speed / 0.8);
-    const swing = (gallop ? 45 : trot ? 32 : 24) * amount;
-    // Phase offsets per leg as a fraction of a stride.
-    const offsets: Record<'frontLeft' | 'frontRight' | 'backLeft' | 'backRight', number> = gallop
-      ? { frontLeft: 0, frontRight: 0.1, backLeft: 0.5, backRight: 0.6 }
-      : trot
-        ? { frontLeft: 0, backRight: 0, frontRight: 0.5, backLeft: 0.5 }
-        : { frontLeft: 0, backRight: 0.25, frontRight: 0.5, backLeft: 0.75 };
-    for (const [leg, offset] of Object.entries(offsets)) this.parts.get(leg as AnimalPart)!.setLocalEulerAngles(Math.sin(p + offset * Math.PI * 2) * swing, 0, 0);
-    const bob = (gallop ? 0.06 : 0.02) * amount * Math.abs(Math.sin(p));
-    this.body.setLocalPosition(0, bob, 0);
-    const graze = options.grazing && speed < 0.1 ? Math.max(0, Math.sin(this.time * 0.6)) : 0;
-    this.parts.get('head')!.setLocalEulerAngles(-45 * graze + (gallop ? 8 * Math.sin(p) : 0), 0, 0);
-    this.parts.get('tail')!.setLocalEulerAngles(0, options.wag ? Math.sin(this.time * 12) * 35 : 0, 0);
+  /** Stands the animal at its feet facing `yaw`, posed for its motion; `fade` shrinks it away. */
+  update(dt: number, x: number, y: number, z: number, yaw: number, motion: AnimalMotion & { fade?: number }) {
+    const pose = this.animator.update(dt, { ...motion, yaw });
+    const body = this.parts.get('body')!;
+    body.setLocalPosition(0, pose.body.height, 0);
+    body.setLocalEulerAngles(pose.body.pitch, 0, pose.body.roll);
+    for (const [joint, angles] of Object.entries(pose.joints)) this.parts.get(joint as AnimalPart)!.setLocalEulerAngles(...angles);
     this.root.setPosition(x, y, z);
-    this.root.setEulerAngles(0, (yaw * 180) / Math.PI, options.down ? 85 : 0);
-    if (options.down) this.root.translateLocal(0, this.model.hip * 0.45, 0);
-    const f = options.fade ?? 1;
+    this.root.setEulerAngles(0, (yaw * 180) / Math.PI, 0);
+    const f = motion.fade ?? 1;
     this.root.setLocalScale(f, f, f);
+  }
+
+  /** Where each sole is drawn, in the world. */
+  soles(): V3[] {
+    const lower = model(this.kind).rig.lower;
+    return (['frontLeft', 'frontRight', 'backLeft', 'backRight'] as const).map((leg) => {
+      const at = new Vec3();
+      this.parts.get(`${leg}Lower`)!.getWorldTransform().transformPoint(new Vec3(0, -lower, 0), at);
+      return new V3(at.x, at.y, at.z);
+    });
   }
 
   set visible(v: boolean) {
@@ -93,8 +94,10 @@ export class AnimalActor {
 
 export class AnimalRenderer {
   private wild = new Map<number, AnimalActor>();
-  private dogs = new Map<number, { actor: AnimalActor; leash: Entity }>();
+  private dogs = new Map<number, { actor: AnimalActor; leash: Entity[]; still: number }>();
   private leashMesh: Mesh;
+  /** Where townsperson `id`'s right palm is drawn, if it is. */
+  hands: (id: number) => V3 | null = () => null;
 
   constructor(
     private readonly app: AppBase,
@@ -107,6 +110,14 @@ export class AnimalRenderer {
     this.leashMesh.incRefCount();
   }
 
+  /** For checks: a drawn dog's soles, where its leash starts, and its owner's palm. */
+  dog(id: number) {
+    const d = this.dogs.get(id);
+    if (!d) return null;
+    const p = d.leash[0].getPosition();
+    return { soles: d.actor.soles(), leash: new V3(p.x, p.y, p.z), hand: this.hands(id) };
+  }
+
   update(dt: number, camera: { x: number; z: number }, range: number, traffic: boolean) {
     const near = (a: { x: number; z: number }) => Math.hypot(a.x - camera.x, a.z - camera.z) < range;
     const seen = new Set<number>();
@@ -115,9 +126,14 @@ export class AnimalRenderer {
       seen.add(a.id);
       let actor = this.wild.get(a.id);
       if (!actor) this.wild.set(a.id, (actor = new AnimalActor(this.app, a.kind)));
-      actor.update(dt, a.x, a.y, a.z, a.yaw, a.speed, {
+      actor.update(dt, a.x, a.y, a.z, a.yaw, {
+        speed: a.speed,
+        graze: grazes(a),
+        alert: a.group.state === 'alarmed' && a.state !== 'flee',
+        flee: a.state === 'flee' || a.state === 'retreat',
+        stalk: a.state === 'stalk',
+        pounce: a.state === 'pounce',
         down: a.state === 'down' || a.state === 'defeated',
-        grazing: grazes(a),
         // A defeated animal fades away (by shrinking) over its last 2 s.
         fade: a.state === 'defeated' ? Math.max(0, a.timer / 2) : 1,
       });
@@ -135,27 +151,36 @@ export class AnimalRenderer {
         dogsSeen.add(p.id);
         let d = this.dogs.get(p.id);
         if (!d) {
-          const actor = new AnimalActor(this.app, dogKinds[dog.look % dogKinds.length]);
-          const leash = meshEntity(this.app.graphicsDevice, 'Leash', this.leashMesh, { castShadows: false });
-          this.app.root.addChild(leash);
-          this.dogs.set(p.id, (d = { actor, leash }));
+          const actor = new AnimalActor(this.app, dogKindOf(dog.look));
+          const leash = Array.from({ length: 8 }, () => {
+            const e = meshEntity(this.app.graphicsDevice, 'Leash', this.leashMesh, { castShadows: false });
+            this.app.root.addChild(e);
+            return e;
+          });
+          this.dogs.set(p.id, (d = { actor, leash, still: 0 }));
         }
-        d.actor.update(dt, dog.x, dog.y, dog.z, dog.yaw, dog.speed, { wag: dog.down <= 0, down: dog.down > 0 });
-        // From the owner's right hand to the dog's collar.
+        // A dog sits once its owner has stood still for 2 s, and sniffs when it stops.
+        d.still = p.speed < 0.1 ? d.still + dt : 0;
+        const sit = d.still > 2 && dog.speed < 0.2;
+        d.actor.update(dt, dog.x, dog.y, dog.z, dog.yaw, { speed: dog.speed, wag: dog.down <= 0, down: dog.down > 0, sit, sniff: !sit && dog.speed < 0.4 });
+        // From the owner's right hand to the dog's collar, sagging when slack.
         const c = Math.cos(p.yaw),
           s = Math.sin(p.yaw);
-        const hand = new Vec3(p.x + c * 0.3 + -s * 0.1, p.y + 0.82, p.z - s * 0.3 + -c * 0.1);
-        const m = d.actor.model;
-        const collar = new Vec3(dog.x - Math.sin(dog.yaw) * m.length * 0.5, dog.y + m.hip * 1.15, dog.z - Math.cos(dog.yaw) * m.length * 0.5);
-        const length = hand.distance(collar);
-        d.leash.setPosition(hand);
-        if (length > 0.01) d.leash.lookAt(collar);
-        d.leash.setLocalScale(1, 1, length);
+        const hand = this.hands(p.id) ?? new V3(p.x + c * 0.3 + -s * 0.1, p.y + 0.82, p.z - s * 0.3 + -c * 0.1);
+        const points = leashPoints(hand, collarOf(d.actor.kind, dog), leashLength, Math.min(p.y, dog.y));
+        d.leash.forEach((e, i) => {
+          const a = points[i],
+            b = points[i + 1];
+          const length = b.sub(a).length();
+          e.setPosition(a.x, a.y, a.z);
+          if (length > 0.001) e.lookAt(b.x, b.y, b.z);
+          e.setLocalScale(1, 1, length);
+        });
       }
     for (const [id, d] of this.dogs)
       if (!dogsSeen.has(id)) {
         d.actor.destroy();
-        d.leash.destroy();
+        for (const e of d.leash) e.destroy();
         this.dogs.delete(id);
       }
   }

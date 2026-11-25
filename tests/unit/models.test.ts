@@ -271,12 +271,19 @@ describe('animals', () => {
       triangles += part.mesh.triangleCount;
     }
     expect(triangles).toBeLessThan(900);
-    // Legs hang from their hips: their lowest point in the animal's frame is the ground.
+    // Straight legs hang from the body to the ground: each lower leg's lowest point, through
+    // the body, upper leg and lower leg pivots, is at y = 0.
     for (const leg of ['frontLeft', 'frontRight', 'backLeft', 'backRight'] as const) {
-      const part = model.parts[leg];
-      const ys = part.mesh.positions.filter((_, i) => i % 3 === 1);
-      lowest = Math.min(lowest, part.pivot[1] + Math.min(...ys));
+      const upper = model.parts[`${leg}Upper`],
+        lower = model.parts[`${leg}Lower`];
+      expect(upper.parent).toBe('body');
+      expect(lower.parent).toBe(`${leg}Upper`);
+      const ys = lower.mesh.positions.filter((_, i) => i % 3 === 1);
+      const foot = model.parts.body.pivot[1] + upper.pivot[1] + lower.pivot[1] + Math.min(...ys);
+      expect(foot).toBeCloseTo(0, 2);
+      lowest = Math.min(lowest, foot);
     }
+    expect(model.parts.head.parent).toBe('neck');
     expect(lowest).toBeCloseTo(0, 2);
     // Deterministic.
     expect(animalModel(kind).parts.body.mesh.positions).toEqual(model.parts.body.mesh.positions);
