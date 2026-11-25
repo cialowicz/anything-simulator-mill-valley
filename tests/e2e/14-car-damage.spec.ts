@@ -32,7 +32,7 @@ test('crash the Maluch into a wall: it loses condition and smokes, and R tows it
   });
   // Drive at full speed into the wall several times until the engine is hurting.
   for (let attempt = 0; attempt < 4; attempt++) {
-    const condition = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('maluch')!.condition);
+    const condition = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('mine')!.condition);
     if (condition < 60) break;
     await page.evaluate(() => {
       const { game, world } = (window as unknown as { simulator: Sim }).simulator;
@@ -52,14 +52,14 @@ test('crash the Maluch into a wall: it loses condition and smokes, and R tows it
     });
     await driveFor(page, ['w'], 2500);
   }
-  const hurt = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('maluch')!.condition);
+  const hurt = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('mine')!.condition);
   expect(hurt).toBeLessThan(60);
   await expect(page.locator('#details')).toContainText(`${Math.round(hurt)}% condition`);
-  const exhaust = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.vehicles.get('maluch')!.exhaust);
+  const exhaust = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.vehicles.get('mine')!.exhaust);
   expect(['steam', 'smoke']).toContain(exhaust);
 
   await page.keyboard.press('r');
   await advanceTime(page, 300);
   await expect(page.locator('#details')).toContainText('100% condition');
-  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('maluch')!.dents.length)).toBe(0);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('mine')!.dents.length)).toBe(0);
 });

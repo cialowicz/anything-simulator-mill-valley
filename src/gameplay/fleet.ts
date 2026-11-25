@@ -28,6 +28,8 @@ export interface Layout {
   gates: Gate[];
   /** The vehicle that runs the time trial. */
   raceVehicle: string;
+  /** Your car: the one waiting at the start. */
+  yours: string;
   onRunway(x: number, z: number): boolean;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   /** Named fast-travel destinations for the pause menu. */
@@ -101,7 +103,7 @@ export function millValleyLayout(world: MillValley): Layout {
   world.mud = [[mudFractions[0] * L, mudFractions[1] * L]];
   const t = world.terrain;
   const vehicles: ParkingSpot[] = [
-    { id: 'maluch', model: 'maluch', ...p.maluch },
+    { id: 'mine', model: 'maluch', ...p.maluch },
     { id: 'pickup', model: 'pickup', ...p.trailhead },
     { id: 'plane', model: 'plane', ...p.aircraft[0] },
     { id: 'jet', model: 'jet', ...p.aircraft[1] },
@@ -135,6 +137,7 @@ export function millValleyLayout(world: MillValley): Layout {
       return { x: g.x, z: g.z, dx: g.dx, dz: g.dz, halfWidth: 8, label: gateLabels[i] };
     }),
     raceVehicle: 'pickup',
+    yours: 'mine',
     onRunway: (x, z) => world.onRunway(x, z),
     bounds: { minX: t.minX + 20, maxX: t.maxX - 20, minZ: t.minZ + 20, maxZ: t.maxZ - 20 },
     places: [

@@ -79,6 +79,10 @@
               <option value="off">No directions</option>
             </select>
           </label>
+          <label id="your-car-label" class="directions">Your car
+            <select id="your-car"></select>
+            <span id="your-car-note" aria-live="polite"></span>
+          </label>
           <nav id="places" aria-label="Fast travel" hidden></nav>
           <p id="startup-status" role="status">Starting PlayCanvas…</p>
         </div>
@@ -97,7 +101,7 @@
         <p id="garage-note"></p>
         <div id="garage-rows"></div>
         <div class="creator-buttons">
-          <span></span>
+          <button type="button" id="garage-mine" class="secondary">Make this my car</button>
           <button type="button" id="garage-done">Done</button>
         </div>
       </section>

@@ -11,6 +11,7 @@ import type { PhysicsWorld } from '../physics/world';
 import type { Layout, ParkingSpot } from './fleet';
 import { specs, type CarStyle, type ModelId, type VehicleSpec } from './vehicles';
 import type { Spot } from './shops';
+import { homeRules, type CarChoice } from './your-car';
 import { Armory, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
 import { conditionLoss, damageRules, enginePower, stage, type Dent } from './damage';
 import {
@@ -231,6 +232,14 @@ export class Simulation {
   lastHurt = -Infinity;
   /** Seconds left until a knocked-out player wakes up. */
   knockedOut = 0;
+  /**
+   * Where the player sees the world from: the camera, set by the renderer each frame. Unset,
+   * it's the player's own position and heading.
+   */
+  eye: { x: number; y: number; z: number; dx: number; dz: number } | null = null;
+  private homeTimer = 0;
+  /** Fleet spots waiting for a fresh vehicle once they're out of sight. */
+  private awaiting: ParkingSpot[] = [];
   private takenCount = 0;
   private npcNames = new Map<number, string>();
   private frameImpact = 0;
@@ -257,14 +266,19 @@ export class Simulation {
       lying: null,
     };
     this.vehicles = layout.vehicles.map((spot) => {
-      const spec = specs[spot.model];
-      const physics = spec.kind === 'car' ? new Car(spec) : new Plane(spec);
-      physics.place(world, spot.x, spot.z, spot.yaw);
-      this.park(physics);
-      const entry: VehicleEntry = { id: spot.id, model: spot.model, spec, spot, physics, complete: false, taken: false, condition: 100, dents: [] };
+      const entry = this.build(spot);
       this.byId.set(spot.id, entry);
       return entry;
     });
+  }
+
+  /** A new vehicle parked at a spot, not yet on the map. */
+  private build(spot: ParkingSpot): VehicleEntry {
+    const spec = specs[spot.model];
+    const physics = spec.kind === 'car' ? new Car(spec) : new Plane(spec);
+    physics.place(this.world, spot.x, spot.z, spot.yaw);
+    this.park(physics);
+    return { id: spot.id, model: spot.model, spec, spot, physics, complete: false, taken: false, condition: 100, dents: [] };
   }
 
   // ---------------------------------------------------------------------------------------
@@ -584,6 +598,18 @@ export class Simulation {
     }
     const at = this.resetSpot(e);
     if (!at) return this.message('Parking spot occupied');
+    this.restore(e, at);
+    this.notice = '';
+    this.center();
+    if (e.id === this.layout.raceVehicle) {
+      this.nextGate = 0;
+      this.elapsed = 0;
+      this.result = null;
+    }
+  }
+
+  /** Sets a vehicle down at (or beside) its spot, repaired, at rest. */
+  private restore(e: VehicleEntry, at: { x: number; z: number }) {
     const p = e.physics;
     p.resetState();
     p.place(this.world, at.x, at.z, e.spot.yaw, e.spot.y === undefined ? 1e4 : e.spot.y + 1.5);
@@ -593,13 +619,158 @@ export class Simulation {
     e.condition = 100;
     e.dents.length = 0;
     if (p instanceof Car) p.power = 1;
-    this.notice = '';
-    this.center();
-    if (e.id === this.layout.raceVehicle) {
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Going home, and your car
+
+  /** Where the player looks from, and which way. */
+  private viewpoint() {
+    if (this.eye) return this.eye;
+    const a = this.active;
+    const yaw = a.yaw + (this.mode === 'foot' ? 0 : this.lookYaw);
+    return { x: a.x, y: a.y + 1.6, z: a.z, dx: -Math.sin(yaw), dz: -Math.cos(yaw) };
+  }
+
+  /** True when you couldn't see a vehicle-sized thing at this point. */
+  private hidden(eye: { x: number; y: number; z: number; dx: number; dz: number }, x: number, y: number, z: number) {
+    const dx = x - eye.x,
+      dz = z - eye.z;
+    const d = Math.hypot(dx, dz);
+    if (d < homeRules.near) return false;
+    if (d >= homeRules.far) return true;
+    if ((dx * eye.dx + dz * eye.dz) / d < Math.cos(homeRules.angle)) return true;
+    // Behind a hill or a building?
+    const top = y + 1;
+    for (let s = homeRules.step; s < d - homeRules.step; s += homeRules.step) {
+      const t = s / d;
+      const px = eye.x + dx * t,
+        pz = eye.z + dz * t,
+        py = eye.y + (top - eye.y) * t;
+      if (this.world.ground(px, pz, 1e4).y > py) return true;
+      if (this.world.solid(px, pz, 0.3, py - 0.3, py + 0.3)) return true;
+    }
+    return false;
+  }
+
+  private spotHidden(eye: ReturnType<Simulation['viewpoint']>, s: ParkingSpot) {
+    return this.hidden(eye, s.x, s.y ?? this.world.ground(s.x, s.z, 1e4).y, s.z);
+  }
+
+  /** Away from its spot, turned, tipped, wrecked, sunk or hurt. */
+  private awayFromHome(e: VehicleEntry) {
+    const p = e.physics;
+    const b = p.body,
+      s = e.spot;
+    if (Math.hypot(b.position.x - s.x, b.position.z - s.z) > homeRules.moved) return true;
+    const turn = Math.atan2(Math.sin(b.yaw - s.yaw), Math.cos(b.yaw - s.yaw));
+    if (Math.abs(turn) > homeRules.turned || b.up.y < 0.7 || e.condition < 100) return true;
+    return p instanceof Plane ? p.crashed : p.flooded;
+  }
+
+  /** Once a second: vehicles you can't see go home; taken cars go back to traffic. */
+  private sendHome(dt: number) {
+    this.homeTimer -= dt;
+    if (this.homeTimer > 0) return;
+    this.homeTimer = homeRules.interval;
+    const eye = this.viewpoint();
+    // The camera can lag a teleport by a frame, so stay clear of the player too.
+    const me = this.active;
+    const far = (x: number, z: number) => Math.hypot(x - me.x, z - me.z) >= homeRules.near;
+    for (const e of [...this.vehicles]) {
+      if (e.id === this.mode || (e.id === this.layout.raceVehicle && this.nextGate > 0)) continue;
+      if (!e.taken && !this.awayFromHome(e)) continue;
+      const b = e.physics.body.position;
+      if (!far(b.x, b.z) || !this.hidden(eye, b.x, b.y, b.z)) continue;
+      if (e.taken) {
+        this.removeVehicle(e);
+        continue;
+      }
+      if (!far(e.spot.x, e.spot.z) || !this.spotHidden(eye, e.spot)) continue;
+      const at = this.resetSpot(e);
+      if (!at) continue;
+      this.restore(e, at);
+      this.park(e.physics);
+      if (e.loadout?.weapon) e.loadout.ammo = mountStats[e.loadout.weapon].ammo;
+    }
+    for (const spot of [...this.awaiting]) {
+      if (!far(spot.x, spot.z) || !this.spotHidden(eye, spot)) continue;
+      const e = this.build(spot);
+      const at = this.resetSpot(e);
+      if (!at) continue;
+      if (at !== spot) this.restore(e, at), this.park(e.physics);
+      this.awaiting.splice(this.awaiting.indexOf(spot), 1);
+      this.vehicles.push(e);
+      this.byId.set(e.id, e);
+    }
+  }
+
+  /** Your car as the browser remembers it. */
+  yourCar(): CarChoice | null {
+    const e = this.byId.get(this.layout.yours);
+    if (!e || e.spec.kind !== 'car') return null;
+    const out: CarChoice = { model: e.model };
+    if (e.paint !== undefined) out.paint = e.paint;
+    if (!e.spec.bike) {
+      const lo = e.loadout;
+      out.loadout = { weapon: lo?.weapon ?? null, ram: lo?.ram ?? false, armor: lo?.armor ?? false };
+    }
+    return out;
+  }
+
+  /** The home of your car: the start. */
+  private yourSpot() {
+    return this.byId.get(this.layout.yours)?.spot ?? this.layout.vehicles.find((v) => v.id === this.layout.yours);
+  }
+
+  /** At a garage: the car you're in becomes your car, at home at the start. */
+  makeMine(): CarChoice | null {
+    const c = this.current;
+    const home = this.yourSpot();
+    if (!c || c.spec.kind !== 'car' || c.id === this.layout.yours || !home) return null;
+    const old = this.byId.get(this.layout.yours);
+    if (old) this.removeVehicle(old);
+    // The town's own car comes back to its spot later; a taken car simply stays with you.
+    if (!c.taken) this.awaiting.push(c.spot);
+    if (c.id === this.layout.raceVehicle) {
       this.nextGate = 0;
       this.elapsed = 0;
       this.result = null;
     }
+    this.byId.delete(c.id);
+    c.id = this.layout.yours;
+    c.taken = false;
+    c.spot = { ...home, id: c.id, model: c.model };
+    this.byId.set(c.id, c);
+    this.mode = c.id;
+    return this.yourCar();
+  }
+
+  /** A stock (or remembered) car in place of yours, at the start. */
+  chooseCar(choice: CarChoice): boolean {
+    const yours = this.layout.yours;
+    if (this.mode === yours) {
+      this.message('Step out of your car first');
+      return false;
+    }
+    const home = this.yourSpot();
+    if (!home || specs[choice.model].kind !== 'car') return false;
+    const e = this.build({ ...home, id: yours, model: choice.model });
+    if (choice.paint !== undefined) e.paint = choice.paint;
+    const spec = e.spec;
+    if (choice.loadout && spec.kind === 'car' && !spec.bike) {
+      const w = choice.loadout.weapon;
+      e.loadout = { ...choice.loadout, ammo: w ? mountStats[w].ammo : 0 };
+    }
+    const old = this.byId.get(yours);
+    const index = old ? this.vehicles.indexOf(old) : -1;
+    if (old) this.removeVehicle(old);
+    const at = this.resetSpot(e);
+    if (at && at !== e.spot) this.restore(e, at), this.park(e.physics);
+    if (index >= 0) this.vehicles.splice(index, 0, e);
+    else this.vehicles.push(e);
+    this.byId.set(yours, e);
+    return true;
   }
 
   /** Puts the walker back on the starting sidewalk, or nearby if a car is in the way. */
@@ -1119,6 +1290,7 @@ export class Simulation {
     this.monsters?.step(dt, this);
     this.sealife?.step(dt, this);
     this.story?.step(dt, this);
+    this.sendHome(dt);
   }
 
   private control(e: VehicleEntry, dt: number, keys: ReadonlySet<string>) {

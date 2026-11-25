@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Kind, apronLift, parseMap, roadLift, type MapJson } from '../../src/world/map';
 import { Forest } from '../../src/world/trees';
 import { Car } from '../../src/physics/car';
@@ -7,6 +7,8 @@ import { specs } from '../../src/gameplay/vehicles';
 import { TrafficControl } from '../../src/gameplay/traffic-control';
 import { shopSpots } from '../../src/gameplay/shops';
 import { millValleyLayout } from '../../src/gameplay/fleet';
+import { Simulation } from '../../src/gameplay/simulation';
+import { carChoices } from '../../src/gameplay/your-car';
 import { bikeStyles } from '../../src/gameplay/vehicles';
 import { damageRules } from '../../src/gameplay/damage';
 import { garageSpots } from '../../src/gameplay/garage';
@@ -169,6 +171,28 @@ describe('the real Mill Valley map', () => {
     expect(m.acorns).toHaveLength(20);
     for (const a of m.acorns) expect(dry(a) && clear(a)).toBe(true);
     expect(m.aid.length).toBeGreaterThan(5);
+  });
+
+  it('leaves every parked vehicle at home while nobody has touched it', () => {
+    const game = new Simulation(world, millValleyLayout(world));
+    const restore = vi.spyOn(game as unknown as { restore: () => void }, 'restore');
+    game.resume();
+    // Far off and out of sight of everything.
+    game.eye = { x: 50000, y: 10, z: 50000, dx: 1, dz: 0 };
+    for (let t = 0; t < 4; t += 1 / 60) game.step(1 / 60, new Set());
+    expect(restore).not.toHaveBeenCalled();
+  });
+
+  it('fits any car or bike in your car\'s spot at the start, clear of buildings', () => {
+    const layout = millValleyLayout(world);
+    const game = new Simulation(world, layout);
+    for (const { model } of carChoices()) {
+      expect(game.chooseCar({ model }), model).toBe(true);
+      const b = game.entry(layout.yours)!.physics.body.position;
+      expect(Math.hypot(b.x - layout.start.x, b.z - layout.start.z), model).toBeLessThan(20);
+      const y = world.ground(b.x, b.z, 1e4).y;
+      expect(world.solid(b.x, b.z, 0.8, y + 0.3, y + 1.4), model).toBeNull();
+    }
   });
 
   it('parks a car within 40 m of every fast-travel place', () => {

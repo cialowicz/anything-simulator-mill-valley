@@ -53,8 +53,8 @@ export class CameraRig {
     const cam = this.camera;
     const w = sim.walker;
     if (intro) {
-      // An establishing shot of the green Maluch at the curb.
-      const maluch = sim.entry('maluch');
+      // An establishing shot of your car at the curb.
+      const maluch = sim.entry(sim.layout.yours);
       const b = maluch?.physics.body;
       const yaw = (b?.yaw ?? w.yaw) + 2.3;
       const center = b ? b.position : new V3(w.x, w.y, w.z);
