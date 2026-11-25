@@ -39,6 +39,11 @@ export class Wheel {
   readonly damping: number;
   readonly preload: number;
   readonly peakSlip: number;
+  /**
+   * Slip angle past which the tire squeals and leaves marks: well past its peak grip unless
+   * the vehicle sets it (a car's front tires, beyond what a steady turn at its rating needs).
+   */
+  squealAt: number;
   contact = false;
   /** Spring compression beyond rest in meters (positive is compressed). */
   compression = 0;
@@ -66,6 +71,7 @@ export class Wheel {
     this.damping = 2 * setup.dampingRatio * Math.sqrt(this.stiffness * mass);
     this.preload = setup.load / this.stiffness;
     this.peakSlip = setup.peakSlip ?? carPeakSlip;
+    this.squealAt = this.peakSlip * 1.6;
   }
 
   /**
@@ -81,6 +87,7 @@ export class Wheel {
     locked: boolean,
     grip: number,
     rolling: number,
+    traction = true,
   ) {
     const up = body.up;
     const down = up.scale(-1);
@@ -140,7 +147,8 @@ export class Wheel {
       const roll = -Math.sign(vLong) * rolling * load * resist;
       // Traction control: the engine gets only the grip that cornering leaves over, so
       // flooring it mid-turn never breaks the tires loose. Brakes still share the circle.
-      const spare = Math.sqrt(Math.max(0, limit * limit - fLat * fLat)) * 0.95;
+      // Without it (a powerful rear-drive car), full throttle can take grip from cornering.
+      const spare = traction ? Math.sqrt(Math.max(0, limit * limit - fLat * fLat)) * 0.95 : limit;
       fLong = clamp(drive, -spare, spare) + brakeForce + roll;
       // Hold still on slopes when braking at a standstill.
       if (brake > 0 && Math.abs(vLong) < 0.3) fLong -= vLong * Math.min(brake, limit) * 3;
@@ -149,7 +157,8 @@ export class Wheel {
         fLong *= limit / total;
         fLat *= limit / total;
       }
-      this.skidding = Math.abs(slip) > this.peakSlip * 1.6 && slide > 3;
+      // Squealing and leaving marks past `squealAt`.
+      this.skidding = Math.abs(slip) > this.squealAt && slide > 3;
     }
     body.applyForce(n.scale(load).add(forward.scale(fLong)).add(lateral.scale(fLat)), at);
     this.spin = (this.spin + (locked ? 0 : vLong / this.radius) * dt) % (2 * Math.PI);
@@ -213,7 +222,7 @@ export abstract class Vehicle {
   protected abstract wheelInput(
     wheel: Wheel,
     index: number,
-  ): { drive: number; brake: number; locked: boolean; grip: number };
+  ): { drive: number; brake: number; locked: boolean; grip: number; traction?: boolean };
 
   /** Model-frame point to world space. */
   toWorld(p: V3) {
@@ -297,7 +306,7 @@ export abstract class Vehicle {
     if (this.body.sleeping) return;
     this.wheels.forEach((w, i) => {
       const input = this.wheelInput(w, i);
-      w.update(this.body, world, dt, input.drive, input.brake, input.locked, input.grip, rollingDrag[w.surface]);
+      w.update(this.body, world, dt, input.drive, input.brake, input.locked, input.grip, rollingDrag[w.surface], input.traction ?? true);
     });
     this.groundHull(world);
     this.floatInWater(world);

@@ -17,6 +17,15 @@ export interface CarControls {
 /** How much more the rear tires grip than the fronts. */
 export const rearGrip = 1.1;
 
+/** Loose ground, where cars slide: dirt, grass, sand and mud. */
+const loose = (surface: string) => surface !== 'pavement' && surface !== 'water';
+
+/**
+ * A powerful rear-drive car (over 90 W/kg): its traction control lets full throttle take grip
+ * from cornering, so flooring it in a slow corner kicks the tail out.
+ */
+export const powerSlides = (spec: CarSpec) => !spec.bike && spec.drive === 'rear' && spec.power / spec.mass > 90;
+
 export class Car extends Vehicle {
   controls: CarControls = { throttle: 0, brake: 0, steer: 0, handbrake: false };
   /** Engine health: 1 is full power, 0 a dead engine. */
@@ -25,6 +34,8 @@ export class Car extends Vehicle {
   steerAngle = 0;
   /** The steering keys, eased in and out: -1 (full left) to 1 (full right). */
   steerInput = 0;
+  /** Turning in hard: briefly lets the front tires past their grip (0 to 1). */
+  private bite = 0;
   /** Smoothed front-tire grip for the steering (see `frontGrip`). */
   private frontShare: number;
   flooded = false;
@@ -124,6 +135,9 @@ export class Car extends Vehicle {
       // The rear tires grip a little more than the fronts, so at the limit the nose runs wide
       // (understeer) rather than the tail stepping out: the stable setup of real cars.
       grip: spec.grip * offroad * (wheel.front ? 1 : rearGrip),
+      // Powerful rear-drive cars can spin their rear tires, on pavement; loose ground is
+      // slippery enough already.
+      traction: !powerSlides(spec) || loose(wheel.surface),
     };
   }
 
@@ -134,7 +148,10 @@ export class Car extends Vehicle {
     const speed = Math.abs(this.speed);
     const turnIn = 0.15 + 0.4 * clamp(speed / 30, 0, 1);
     const back = Math.sign(controls.steer) !== Math.sign(this.steerInput) || Math.abs(controls.steer) < Math.abs(this.steerInput);
+    const before = Math.abs(this.steerInput);
     this.steerInput = approach(this.steerInput, controls.steer, dt / (back ? turnIn * 0.6 : turnIn));
+    // The bite of turning in: up while the wheel goes in, fading over about 0.6 s once it stops.
+    this.bite = Math.abs(this.steerInput) > before + 1e-6 ? Math.min(1, this.bite + dt / 0.15) : Math.max(0, this.bite - dt / 0.6);
     let target = this.steerInput * spec.steer;
     // Rolling forward, the front wheels turn only so far past the way the front of the car is
     // actually going: by the tires' slip for a turn at the car's rating (or all they can give,
@@ -149,14 +166,28 @@ export class Car extends Vehicle {
       const v = body.pointVelocity(body.toWorld(axle));
       track = Math.atan2(v.dot(body.right), v.dot(body.forward));
       const grip = this.frontGrip(dt);
-      slip = front[0].peakSlip * Math.min(0.85, spec.cornering / grip);
+      const peak = front[0].peakSlip;
+      // On loose ground a car's front tires run past their grip at full lock: it slides wide,
+      // scrabbling, and grips again as soon as you ease off.
+      const sliding = !spec.bike && front.some((w) => w.contact && loose(w.surface));
+      const steady = peak * Math.min(0.85, spec.cornering / grip);
+      slip = sliding ? peak * 1.8 : steady;
+      // A car's front tires squeal once pushed 15% past what a steady turn at its rating needs:
+      // turning in hard, or sliding.
+      if (!spec.bike) for (const w of front) w.squealAt = assist >= 1 ? Math.min(steady * 1.15, peak * 1.6) : peak * 1.6;
+      // Turning in hard, a car's front tires bite past their grip for a moment (a squeal and a
+      // little slide), easing back to the rating over about half a second as you hold the turn.
+      const bite = spec.bike ? 0 : this.bite * Math.abs(this.steerInput);
+      slip += (peak * 1.15 - slip) * bite;
       const held = clamp(target, track - slip, track + slip);
       target = clamp(target + (held - target) * assist, -spec.steer, spec.steer);
       // Stability control: never turning faster than the rating (or the ground, if less)
       // allows at this speed, plus 10%. Turning faster means the rear is stepping out, so the
       // steering backs off in step. Positive yaw turns left, where the steering is negative.
+      // It allows more on loose ground, and while a powerful rear-drive car is floored.
       const rating = Math.min(spec.cornering, 0.85 * grip);
-      const most = ((rating * gravity) / Math.max(this.speed, 3)) * 1.1;
+      const leeway = (sliding ? 1.25 : powerSlides(spec) && controls.throttle > 0.7 ? 1.6 : 1.1) + 0.1 * bite;
+      const most = ((rating * gravity) / Math.max(this.speed, 3)) * leeway;
       const yaw = body.angular.dot(body.up);
       const over = Math.abs(yaw) - most;
       if (over > 0) target = clamp(target + Math.sign(yaw) * ((spec.wheelbase * over) / Math.max(this.speed, 3)) * 2 * assist, -spec.steer, spec.steer);
@@ -246,6 +277,7 @@ export class Car extends Vehicle {
     this.pathRate = 0;
     this.lastTrack = null;
     this.steerInput = 0;
+    this.bite = 0;
     this.frontShare = this.spec.grip;
     this.controls = { throttle: 0, brake: 0, steer: 0, handbrake: false };
   }
