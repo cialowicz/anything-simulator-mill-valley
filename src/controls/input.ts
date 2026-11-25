@@ -1,5 +1,6 @@
 import { Simulation } from '../gameplay/simulation';
 import type { WeaponId } from '../gameplay/weapons';
+import { inputMode } from './input-mode';
 
 /** `extra` maps key codes to actions, like H for the horn or Tab for the map. */
 export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra: Record<string, () => void> = {}) {
@@ -11,9 +12,13 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   const button = document.querySelector<HTMLButtonElement>('#play')!;
   const menu = document.getElementById('menu')!;
   const hud = document.getElementById('hud')!;
+  const pauseButton = document.getElementById('pause')!;
+  // A touch screen with no mouse plays without mouse capture; its Pause button stands in for Esc.
+  const touch = inputMode(location.search, (query) => matchMedia(query).matches) === 'touch';
+  let touchPlaying = false;
   let started = false;
   const sync = () => {
-    const playing = document.pointerLockElement === canvas;
+    const playing = touch ? touchPlaying : document.pointerLockElement === canvas;
     keys.clear();
     released.clear();
     if (playing) {
@@ -29,12 +34,23 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     }
     menu.hidden = playing;
     hud.hidden = !playing;
+    pauseButton.hidden = !(touch && playing);
   };
   const release = () => {
     keys.clear();
     game.pause();
+    touchPlaying = false;
     if (document.pointerLockElement === canvas) document.exitPointerLock();
     else sync();
+  };
+  /** Goes (back) into the game: captures the mouse, or on a touch screen simply resumes. */
+  const capture = async () => {
+    if (touch) {
+      touchPlaying = true;
+      sync();
+      return;
+    }
+    await canvas.requestPointerLock();
   };
   const captureFailed = () => {
     document.getElementById('intro')!.textContent = started
@@ -44,11 +60,12 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   button.disabled = false;
   button.addEventListener('click', async () => {
     try {
-      await canvas.requestPointerLock();
+      await capture();
     } catch {
       captureFailed();
     }
   });
+  pauseButton.addEventListener('click', release);
   document.addEventListener('pointerlockerror', captureFailed);
   document.addEventListener('pointerlockchange', sync);
   window.addEventListener('blur', release);
@@ -101,6 +118,16 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   return {
     keys,
+    /** Touch controls rather than the mouse. */
+    touch,
+    /** Back into the game after a panel closes. */
+    capture: () => void capture().catch(captureFailed),
+    /** Out of the game for a panel to open: lets go of the mouse, or on a touch screen pauses. */
+    release() {
+      if (touch) {
+        if (touchPlaying) release();
+      } else if (document.pointerLockElement) document.exitPointerLock();
+    },
     /** Call after each simulation step. */
     stepped() {
       for (const k of keys) seen.add(k);

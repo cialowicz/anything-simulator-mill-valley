@@ -31,3 +31,19 @@ test('the static build starts PlayCanvas and loads the Mill Valley map', async (
     expect(resources.filter((url) => url.endsWith('/' + file))).toHaveLength(1);
   expect(errors).toEqual([]);
 });
+
+test('?stats shows the frame rate and draw calls', async ({ page }) => {
+  await page.goto('/?quality=low&stats');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  const overlay = page.locator('#stats');
+  await expect(overlay).toContainText(/\d+ fps/);
+  await expect(overlay).toContainText(/worst \d+\.\d ms/);
+  await expect(overlay).toContainText(/[1-9]\d* draw calls/);
+  await expect(overlay).toHaveCSS('pointer-events', 'none');
+});
+
+test('without ?stats there is no overlay', async ({ page }) => {
+  await page.goto('/?quality=low');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await expect(page.locator('#stats')).toHaveCount(0);
+});
