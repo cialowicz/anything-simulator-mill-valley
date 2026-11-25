@@ -35,6 +35,9 @@ import { Traffic, type NpcCar } from '../gameplay/traffic';
 import { AirTraffic } from '../gameplay/air-traffic';
 import { loadMap } from '../world/map';
 import { Forest } from '../world/trees';
+import { ObstacleGrid, allAirfieldProps } from '../world/solids';
+import { propColliders } from '../world/models';
+import { placeColliders } from '../physics/world';
 import { ParkObstacles, layOutParks } from '../world/parks';
 import { createHud } from './hud';
 import { CameraRig } from './camera';
@@ -142,7 +145,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     ],
     (x, z) => world.terrain.heightAt(x, z),
   );
-  world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r), ...furniture.near(x, z, r)];
+  // The airfields' buildings and the air race's gates are solid too.
+  const fixedSolid = ObstacleGrid.ofProps([
+    ...allAirfieldProps(world),
+    ...layout.gates.map((g) => ({ kind: 'raceGate' as const, x: g.x, y: world.terrain.heightAt(g.x, g.z), z: g.z, yaw: Math.atan2(-g.dx, -g.dz) })),
+  ]);
+  world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r), ...furniture.near(x, z, r), ...fixedSolid.near(x, z, r)];
   game.furniture = furniture;
   traffic.control = control;
   if (settings.traffic) {
@@ -333,6 +341,15 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   story.heroName = hero.name;
   // Activities: time trials, Biscuit, pizza deliveries and photo spots, alongside the story.
   const activities = new Activities(activityMap(world), { storage, route: (a, b) => findRoute(world, a, b, 'drive')?.length ?? null });
+  // Time trial gates are solid while they stand (specs/24-activities.md).
+  const gateSolid = propColliders('raceGate');
+  const withGates = world.obstacles;
+  world.obstacles = (x, z, r) => {
+    const out = withGates(x, z, r);
+    for (const g of activities.shownGates(game))
+      if (Math.hypot(g.x - x, g.z - z) < r + 8) out.push(...placeColliders(gateSolid, g.x, g.z, Math.atan2(-g.dx, -g.dz), world.ground(g.x, g.z, 1e4).y));
+    return out;
+  };
   const activityActors = new ActivityRenderer(app, world, activities);
   wanted.onBusted = () => activities.quit(game, 'Busted!');
   game.story = {

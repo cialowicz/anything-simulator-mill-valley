@@ -4,6 +4,7 @@
 // vehicles. Both populations circulate around the player so the town stays busy.
 import { V3 } from '../physics/math';
 import type { KinematicBox } from '../physics/vehicle';
+import { bodyCircles } from '../physics/car';
 import type { PhysicsWorld } from '../physics/world';
 import { Kind, type Edge, type Point } from '../world/map';
 import type { Npcs, Simulation, Target } from './simulation';
@@ -752,11 +753,10 @@ export class Traffic implements Npcs {
     this.boxes = this.cars.map((car) => {
       const fx = -Math.sin(car.yaw),
         fz = -Math.cos(car.yaw);
-      const r = car.width / 2;
-      const n = Math.max(2, Math.ceil(car.length / car.width) + 1);
-      const circles = Array.from({ length: n }, (_, i) => {
-        const t = -car.length / 2 + r + ((car.length - 2 * r) * i) / (n - 1);
-        return { x: car.x + fx * t, z: car.z + fz * t, radius: r, y0: car.y + 0.15, y1: car.y + car.height };
+      // Right is (-fz, fx); body circles run from the nose (z = 0) backward.
+      const circles = bodyCircles(car.length, car.width).map((c) => {
+        const t = car.length / 2 - c.z;
+        return { x: car.x + fx * t - fz * c.x, z: car.z + fz * t + fx * c.x, radius: c.radius, y0: car.y + 0.15, y1: car.y + car.height };
       });
       return {
         car,

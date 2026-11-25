@@ -143,6 +143,23 @@ describe('a time trial run', () => {
     expect(saved.trials[trial.id].best).toBeLessThan(trial.gold);
   });
 
+  it('shows (and makes solid) the start gates while free, then only the gate ahead', () => {
+    const host = new Host();
+    const a = new Activities(map, { storage: new Memory() });
+    host.drive();
+    expect(a.shownGates(host).map((g) => g.key)).toEqual(map.trials.map((t) => `${t.id}:start`));
+    host.plane = {};
+    expect(a.shownGates(host)).toEqual([]);
+    host.plane = undefined;
+    host.at({ x: trial.start.x + 40, z: trial.start.z }, 10);
+    run(a, host, 0.2);
+    host.at(trial.start);
+    run(a, host, 1.5);
+    expect(a.shownGates(host).map((g) => g.key)).toEqual([`${trial.id}:start`]);
+    run(a, host, 3.5);
+    expect(a.shownGates(host)).toMatchObject([{ key: `${trial.id}:0`, x: trial.gates[0].x, z: trial.gates[0].z }]);
+  });
+
   it('is abandoned when you get out', () => {
     const host = new Host();
     const a = new Activities(map, { storage: new Memory() });

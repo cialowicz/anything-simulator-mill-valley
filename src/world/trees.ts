@@ -5,7 +5,7 @@
 // eucalyptus line the flats by the bay, and scrub grows as bushes. Either way the renderer
 // and the physics agree on every trunk.
 import { BUILDING_BIT, Cover, LIDAR_BIT, ROAD_BIT, closestOnSegment, type MillValley, type Obstacle } from './map';
-import { treeModel } from './models/nature';
+import { treeModel, trunkColliders } from './models/nature';
 
 export type TreeKind = 'redwood' | 'oak' | 'bay' | 'eucalyptus' | 'bush';
 export const treeKinds: TreeKind[] = ['redwood', 'oak', 'bay', 'eucalyptus', 'bush'];
@@ -22,7 +22,7 @@ export interface Tree {
   /** Horizontal scale applied to the model (the crown's spread). */
   spread: number;
   yaw: number;
-  /** Trunk radius for collisions; 0 for bushes. */
+  /** How far the trunk (or stems) reach from the tree's center, as drawn; 0 for bushes. */
   trunk: number;
   height: number;
 }
@@ -35,8 +35,6 @@ export function hash(cx: number, cz: number, salt: number) {
   return (h >>> 0) / 4294967296;
 }
 
-const trunkRadius: Record<TreeKind, number> = { redwood: 0.9, oak: 0.45, bay: 0.35, eucalyptus: 0.5, bush: 0 };
-const baseHeight: Record<TreeKind, number> = { redwood: 32, oak: 9, bay: 11, eucalyptus: 26, bush: 1.5 };
 
 const modelSizes = new Map<string, { height: number; crown: number }>();
 /** A tree model's own height and crown radius. */
@@ -51,10 +49,34 @@ export function modelSize(kind: TreeKind, variant: number) {
   return size;
 }
 
+/** How far a tree model's trunk colliders reach from its center, in model units. */
+const reaches = new Map<string, number>();
+function trunkReach(kind: TreeKind, variant: number) {
+  const key = kind + variant;
+  let reach = reaches.get(key);
+  if (reach === undefined) reaches.set(key, (reach = Math.max(0, ...trunkColliders(kind, variant).map((c) => Math.hypot(c.x, c.z) + c.radius))));
+  return reach;
+}
+
+/** A tree's trunk colliders in the world: the model is drawn `spread` wide, `scale` tall and sunk 0.2 m. */
+export function placeTrunk(t: Tree): Obstacle[] {
+  const base = t.y - 0.2;
+  const c = Math.cos(t.yaw) * t.spread,
+    s = Math.sin(t.yaw) * t.spread;
+  // Turned as the model is (see `placeColliders`), then scaled.
+  return trunkColliders(t.kind, t.variant).map((o) => {
+    const placed: Obstacle = { x: t.x + o.x * c + o.z * s, z: t.z - o.x * s + o.z * c, radius: o.radius * t.spread, height: base + o.height * t.scale };
+    if (o.bottom !== undefined) placed.bottom = base + o.bottom * t.scale;
+    return placed;
+  });
+}
+
 export class Forest {
   private cache = new Map<number, Tree | null>();
   /** Scanned trees by 12 m cell: `start[cell]`…`start[cell + 1]` index into `order`. */
   private scan: { cols: number; rows: number; start: Int32Array; order: Int32Array } | null = null;
+  /** Each scanned tree's spread once its trunk is kept off the roads; NaN until first needed. */
+  private spreads: Float32Array | null = null;
 
   constructor(private readonly world: MillValley) {
     const s = world.trees;
@@ -72,6 +94,35 @@ export class Forest {
     const order = new Int32Array(s.count);
     for (let i = 0; i < s.count; i++) order[fill[cellOf(i)]++] = i;
     this.scan = { cols, rows, start, order };
+    this.spreads = new Float32Array(s.count).fill(NaN);
+  }
+
+  /**
+   * The spread, at most `spread` and no less than `least`, that keeps the drawn trunk 0.3 m
+   * clear of every road. The model is drawn `spread` wide, trunk and all, so the broadest
+   * crowns would otherwise stand on fat trunks out into the street.
+   */
+  private offRoad(x: number, z: number, kind: TreeKind, variant: number, spread: number, least: number) {
+    const reach = trunkReach(kind, variant);
+    if (!reach) return spread;
+    const clear = (s: number) => {
+      const r = reach * s + 0.3;
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        if (this.world.roadAt(x + Math.cos(a) * r, z + Math.sin(a) * r)) return false;
+      }
+      return true;
+    };
+    if (clear(spread)) return spread;
+    let lo = least,
+      hi = spread;
+    if (!clear(lo)) return lo;
+    for (let i = 0; i < 8; i++) {
+      const mid = (lo + hi) / 2;
+      if (clear(mid)) lo = mid;
+      else hi = mid;
+    }
+    return lo;
   }
 
   /** A scanned tree as the game draws and bumps into it. */
@@ -85,7 +136,11 @@ export class Forest {
     const variant = Math.floor(hash(cx, cz, 6) * 2);
     const size = modelSize(kind, variant);
     const scale = s.h[i] / size.height;
-    const spread = Math.min(1.6 * scale, Math.max(0.6 * scale, s.crown[i] / size.crown));
+    let spread = this.spreads![i];
+    if (Number.isNaN(spread)) {
+      spread = this.offRoad(x, z, kind, variant, Math.min(1.6 * scale, Math.max(0.6 * scale, s.crown[i] / size.crown)), 0.4 * scale);
+      this.spreads![i] = spread;
+    }
     return {
       x,
       z,
@@ -95,7 +150,7 @@ export class Forest {
       scale,
       spread,
       yaw: hash(cx, cz, 7) * Math.PI * 2,
-      trunk: trunkRadius[kind] * Math.min(scale, spread),
+      trunk: trunkReach(kind, variant) * spread,
       height: s.h[i],
     };
   }
@@ -174,17 +229,21 @@ export class Forest {
     for (const f of world.airfields)
       if (closestOnSegment(x, z, f.centerline[0], f.centerline[1]).distance < (f === world.airfield ? 220 : 40)) return null;
     const scale = 0.75 + 0.5 * hash(cx, cz, 5);
+    // The renderer draws two variants of each kind.
+    const variant = Math.floor(hash(cx, cz, 6) * 4) % 2;
+    const spread = this.offRoad(x, z, kind, variant, scale, 0.4 * scale);
     return {
       x,
       z,
       y,
       kind,
-      variant: Math.floor(hash(cx, cz, 6) * 4),
+      variant,
       scale,
-      spread: scale,
+      spread,
       yaw: hash(cx, cz, 7) * Math.PI * 2,
-      trunk: trunkRadius[kind] * scale,
-      height: baseHeight[kind] * scale,
+      trunk: trunkReach(kind, variant) * spread,
+      // As drawn: the model's own height, scaled.
+      height: modelSize(kind, variant).height * scale,
     };
   }
 
@@ -233,11 +292,12 @@ export class Forest {
     return deepest;
   }
 
-  /** Trunks near a circle, as physics obstacles. */
+  /** Trunks near a circle, as physics obstacles: the drawn trunk's colliders, scaled and turned as it's drawn. */
   trunks(x: number, z: number, radius: number): Obstacle[] {
     const out: Obstacle[] = [];
-    for (const t of this.within(x - radius - 2, z - radius - 2, x + radius + 2, z + radius + 2))
-      if (t.trunk > 0) out.push({ x: t.x, z: t.z, radius: t.trunk, height: t.y + t.height });
+    // The biggest scanned redwoods' trunks reach about 5 m from their centers.
+    for (const t of this.within(x - radius - 6, z - radius - 6, x + radius + 6, z + radius + 6))
+      if (t.trunk > 0 && Math.hypot(t.x - x, t.z - z) < radius + t.trunk + 0.5) out.push(...placeTrunk(t));
     return out;
   }
 }

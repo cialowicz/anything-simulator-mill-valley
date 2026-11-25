@@ -1,5 +1,6 @@
 // Street furniture, airfield buildings and bay sailboats. Base at the origin, front toward -z.
 import { MeshData, mix, orientToward, shade, turn, type Color, type Paint, type Vec3 } from '../lowpoly';
+import { boxCollider, type Collider } from '../../physics/world';
 
 export const propKinds = [
   'streetlight',
@@ -61,8 +62,9 @@ function streetlight() {
 
 function stopSign() {
   const m = new MeshData();
-  m.cylinder([0, 0, 0], [0, 2.4, 0], 0.035, 0.035, 6, 0x9aa0a4);
-  const cy = 2.1;
+  m.cylinder([0, 0, 0], [0, 2.65, 0], 0.035, 0.035, 6, 0x9aa0a4);
+  // Its bottom edge 2.1 m up, clear of people's heads, as the sign rules ask in town.
+  const cy = 2.5;
   const off = Math.PI / 8;
   m.polygon(disc(0, cy, -0.045, 0.4, 8, off), white);
   m.paintedPolygon(disc(0, cy, -0.05, 0.36, 8, off), { bottom: 0xa82a22, top: 0xd8392d }, cy - 0.4, cy + 0.4);
@@ -331,10 +333,7 @@ function sailboat() {
 
 function hangar() {
   const m = new MeshData();
-  const W = 17.2,
-    D = 12,
-    eave = 4.5,
-    ridge = 9;
+  const { W, D, eave, ridge, door, lintel } = hangarSize;
   const walls = 0xece2c8,
     roofRed = 0xb04a3a,
     trimWhite = 0xf6f2ea;
@@ -399,8 +398,6 @@ function hangar() {
     m.paintedPolygon(orientToward(back, [0, 4, z - out * 10]), shade(walls, -0.12), 0, ridge);
   };
   wall(gable(D, 0, -W, W), D, 1);
-  const door = 15,
-    lintel = 5.2;
   wall(gable(-D, lintel, -W, W), -D, -1);
   wall(gable(-D, 0, -W, -door), -D, -1);
   wall(gable(-D, 0, door, W), -D, -1);
@@ -463,9 +460,7 @@ function windsock() {
 
 function raceGate(paint: Color) {
   const m = new MeshData();
-  const span = 6,
-    rise = 5.6,
-    r = 0.5;
+  const { span, rise, r } = gateArch;
   const n = 14;
   const rings: Vec3[][] = [];
   for (let k = 0; k <= n; k++) {
@@ -591,5 +586,83 @@ export function propModel(kind: PropKind, variant = 0, paint?: Color): MeshData 
       return fuelPump(variant);
     case 'picnicTable':
       return picnicTable();
+  }
+}
+
+const hangarSize = { W: 17.2, D: 12, eave: 4.5, ridge: 9, door: 15, lintel: 5.2 };
+
+/** The race gate's arch: a half-ellipse `span` out to each side and `rise` up, a tube of radius 0.5. */
+const gateArch = { span: 6, rise: 5.6, r: 0.5 };
+
+/**
+ * The solid parts of a prop, as upright circles and boxes in the model's frame (same
+ * orientation as `propModel`). Anything under about 0.2 m (curbs, feet, slabs) is left out:
+ * you step and drive over it. Things in or under the bay (reefs, kelp, the wreck and the
+ * moored sailboats) have none.
+ */
+export function propColliders(kind: PropKind): Collider[] {
+  switch (kind) {
+    case 'streetlight':
+      return [{ x: 0, z: 0, radius: 0.2, height: 6 }];
+    case 'stopSign':
+      return [{ x: 0, z: 0, radius: 0.08, height: 2.9 }];
+    case 'trafficSignal':
+      return [{ x: 0, z: 0, radius: 0.15, height: 4.2 }];
+    case 'barberPole':
+      return [{ x: 0, z: 0, radius: 0.17, height: 1.95 }];
+    case 'clothesRack':
+      return [boxCollider(0, 0, 1.32, 0.55, 1.95)];
+    case 'garageSign':
+      return [{ x: 0, z: 0, radius: 0.1, height: 3.0 }];
+    case 'bench':
+      return [boxCollider(0, 0.08, 1.76, 0.56, 0.95)];
+    case 'hydrant':
+      return [{ x: 0, z: 0, radius: 0.2, height: 0.9 }];
+    case 'mailbox':
+      return [boxCollider(0, 0, 0.3, 0.52, 1.4)];
+    case 'trashCan':
+      return [{ x: 0, z: 0, radius: 0.33, height: 1.12 }];
+    case 'fuelPump':
+      return [boxCollider(0.09, 0, 0.94, 0.5, 1.85), ...[-1, 1].map((s) => ({ x: s * 0.7, z: -0.38, radius: 0.07, height: 1.0 }))];
+    case 'picnicTable':
+      return [boxCollider(0, 0, 1.9, 1.72, 0.8)];
+    case 'windsock':
+      // The pole, and the sock streaming out at the top.
+      return [{ x: 0, z: 0, radius: 0.25, height: 5.3 }, boxCollider(0, 1.67, 0.86, 2.54, 5.4, 0, 4.2)];
+    case 'controlTower':
+      return [
+        boxCollider(0, 0, 6.2, 5.2, 3.35),
+        boxCollider(0, 0.6, 2.6, 2.6, 11, 0, 3.2),
+        { x: 0, z: 0.6, radius: 2.8, height: 13.6, bottom: 10.9 },
+      ];
+    case 'hangar': {
+      const { W, D, eave, ridge, door, lintel } = hangarSize;
+      const side = (W - door) / 2;
+      return [
+        // Side walls (with their ribs), the back wall, the stubs of front wall either side of
+        // the door, the sliding door panels and the wall over the door.
+        ...[-1, 1].map((s) => boxCollider(s * (W - 0.2), -0.05, 0.42, D * 2 + 0.5, eave)),
+        // The arched roof comes down low near the side walls.
+        ...[-1, 1].map((s) => boxCollider(s * (W - 1.9), -0.05, 3.8, D * 2 + 0.5, 6.4, 0, eave)),
+        boxCollider(0, D, W * 2, 0.45, ridge),
+        ...[-1, 1].map((s) => boxCollider(s * (door + side - 0.1), -D - 0.05, side * 2 + 0.2, 0.5, 7)),
+        ...[-1, 1].map((s) => boxCollider(s * (door - 1.6), -D - 0.35, 3.2, 0.14, lintel)),
+        boxCollider(0, -D - 0.05, door * 2, 0.5, ridge, 0, lintel),
+      ];
+    }
+    case 'raceGate': {
+      const { span, rise, r } = gateArch;
+      const arch: Collider[] = Array.from({ length: 33 }, (_, k) => {
+        const t = (Math.PI * k) / 32;
+        const y = rise * Math.sin(t);
+        return { x: -span * Math.cos(t), z: 0, radius: r + 0.03, height: y + r + 0.05, bottom: Math.max(0, y - r - 0.3) };
+      });
+      return [...arch, ...[-1, 1].map((s) => boxCollider(s * span, 0, 1.3, 1.3, 0.4)), boxCollider(0, 0, 6.4, 0.1, 4.6, 0, 3.7)];
+    }
+    case 'reef':
+    case 'kelp':
+    case 'wreck':
+    case 'sailboat':
+      return [];
   }
 }

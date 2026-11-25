@@ -1,0 +1,91 @@
+// Solid props that stand in the world: where the airfield buildings go (drawn by the
+// renderer, bumped into by the physics), and a grid to find any placed colliders quickly.
+import { placeColliders, type Obstacle } from '../physics/world';
+import { apronLift, type Airfield, type MillValley } from './map';
+import { propColliders, type PropKind } from './models';
+
+export interface PlacedProp {
+  kind: PropKind;
+  /** Model variant (the fuel pump's color). */
+  variant?: number;
+  x: number;
+  /** Height of the model's base. */
+  y: number;
+  z: number;
+  yaw: number;
+}
+
+/** One airfield's hangar, fuel pump, windsock and picnic tables, and the main one's tower. */
+export function airfieldProps(af: Airfield, main: boolean, groundAt: (x: number, z: number) => number): PlacedProp[] {
+  const [a, b] = af.centerline;
+  const length = Math.hypot(b.x - a.x, b.z - a.z);
+  const u = { x: (b.x - a.x) / length, z: (b.z - a.z) / length };
+  // The apron's far edge (corners 2 and 3) is away from the runway.
+  const far = { x: (af.apron[2].x + af.apron[3].x) / 2, z: (af.apron[2].z + af.apron[3].z) / 2 };
+  const near = { x: (af.apron[0].x + af.apron[1].x) / 2, z: (af.apron[0].z + af.apron[1].z) / 2 };
+  const out = { x: far.x - near.x, z: far.z - near.z };
+  const ol = Math.hypot(out.x, out.z);
+  out.x /= ol;
+  out.z /= ol;
+  // Yaw that points a model's front (-z) toward the runway.
+  const facing = Math.atan2(out.x, out.z);
+  const y = af.apronElevation;
+  const props: PlacedProp[] = [];
+  // The main field's pad runs on past the apron; a carved field's hangar stands on the apron.
+  const back = main ? 16 : -14;
+  props.push({ kind: 'hangar', x: far.x + out.x * back - u.x * 45, y: y + (main ? 0 : apronLift), z: far.z + out.z * back - u.z * 45, yaw: facing });
+  if (main) props.push({ kind: 'controlTower', x: far.x + out.x * 10 + u.x * 70, y, z: far.z + out.z * 10 + u.z * 70, yaw: facing });
+  props.push({ kind: 'fuelPump', x: far.x - out.x * 6 + u.x * 40, y: y + apronLift, z: far.z - out.z * 6 + u.z * 40, yaw: facing });
+  // Beside the runway: across from the apron on the main field, on the near shoulder elsewhere.
+  const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+  const sock = main ? { x: mid.x + out.x * 60, z: mid.z + out.z * 60 } : { x: a.x + u.x * 80 + out.x * 20, z: a.z + u.z * 80 + out.z * 20 };
+  props.push({ kind: 'windsock', ...sock, y: groundAt(sock.x, sock.z), yaw: Math.atan2(-u.x, -u.z) });
+  for (let k = 0; k < 3; k++)
+    props.push({
+      kind: 'picnicTable',
+      x: far.x + out.x * (main ? 4 : -4) + u.x * (8 + k * 4),
+      y: y + apronLift,
+      z: far.z + out.z * (main ? 4 : -4) + u.z * (8 + k * 4),
+      yaw: facing + 0.3 * k,
+    });
+  return props;
+}
+
+/** Every airfield's props, the main field first. */
+export function allAirfieldProps(world: MillValley): PlacedProp[] {
+  return world.airfields.flatMap((af) => airfieldProps(af, af === world.airfield, (x, z) => world.terrain.heightAt(x, z)));
+}
+
+const CELL = 20;
+
+/** Placed colliders in a coarse grid, to find the ones near a point. */
+export class ObstacleGrid {
+  private cells = new Map<number, Obstacle[]>();
+  private reach = 0;
+
+  constructor(obstacles: Obstacle[] = []) {
+    for (const o of obstacles) this.add(o);
+  }
+
+  /** The colliders of props placed in the world. */
+  static ofProps(props: PlacedProp[]) {
+    return new ObstacleGrid(props.flatMap((p) => placeColliders(propColliders(p.kind), p.x, p.z, p.yaw, p.y)));
+  }
+
+  add(o: Obstacle) {
+    const key = Math.floor(o.x / CELL) * 100000 + Math.floor(o.z / CELL);
+    let list = this.cells.get(key);
+    if (!list) this.cells.set(key, (list = []));
+    list.push(o);
+    this.reach = Math.max(this.reach, o.radius);
+  }
+
+  near(x: number, z: number, radius: number): Obstacle[] {
+    const out: Obstacle[] = [];
+    const r = radius + this.reach;
+    for (let gx = Math.floor((x - r) / CELL); gx <= Math.floor((x + r) / CELL); gx++)
+      for (let gz = Math.floor((z - r) / CELL); gz <= Math.floor((z + r) / CELL); gz++)
+        for (const o of this.cells.get(gx * 100000 + gz) ?? []) if (Math.hypot(o.x - x, o.z - z) < radius + o.radius) out.push(o);
+    return out;
+  }
+}

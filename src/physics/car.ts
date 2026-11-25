@@ -89,12 +89,7 @@ export class Car extends Vehicle {
       for (const z of [nose, tail])
         for (const y of [spec.clearance, spec.height]) this.hull.push(new V3(x * 0.95, y, z * 0.97));
     this.hull.push(new V3(0, spec.height, (nose + tail) / 2));
-    const count = Math.max(2, Math.ceil(spec.length / spec.width) + 1);
-    const radius = w;
-    for (let i = 0; i < count; i++) {
-      const z = nose + radius + ((tail - nose - 2 * radius) * i) / (count - 1);
-      this.circles.push({ x: 0, z, radius });
-    }
+    for (const c of bodyCircles(spec.length, spec.width, !spec.bike)) this.circles.push({ ...c, z: nose + c.z });
     this.bottom = spec.clearance;
     this.top = spec.height;
     this.drag = spec.power / spec.topSpeed ** 3;
@@ -281,4 +276,21 @@ export class Car extends Vehicle {
     this.frontShare = this.spec.grip;
     this.controls = { throttle: 0, brake: 0, steer: 0, handbrake: false };
   }
+}
+
+/**
+ * Circles covering a `length` × `width` body from its nose (z = 0) back to z = `length`: a row
+ * as wide as the body, plus (with `corners`) a small one tucked into each corner, which the
+ * row alone would leave poking out by about 40% of the half-width.
+ */
+export function bodyCircles(length: number, width: number, corners = true): { x: number; z: number; radius: number }[] {
+  const w = width / 2;
+  // Close enough that the sides dip in between them by under 1/12 of the half-width.
+  const count = Math.max(2, Math.ceil((length - width) / (0.8 * w)) + 1);
+  const out = Array.from({ length: count }, (_, i) => ({ x: 0, z: w + ((length - 2 * w) * i) / (count - 1), radius: w }));
+  if (corners) {
+    const r = Math.min(0.3, w * 0.4);
+    for (const x of [-(w - r), w - r]) for (const z of [r, length - r]) out.push({ x, z, radius: r });
+  }
+  return out;
 }

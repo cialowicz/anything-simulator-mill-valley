@@ -2,6 +2,7 @@
 // Base at the origin (y = 0 is the ground), front toward -z. Variants 0–3 repaint the
 // playground pieces in bright primary colors and their metal posts dark gray or green.
 import { MeshData, orientToward, shade, turn, type Paint, type Vec3 } from '../lowpoly';
+import { boxCollider, type Collider } from '../../physics/world';
 
 export const parkKinds = [
   'swings',
@@ -21,13 +22,8 @@ export const parkKinds = [
 ] as const;
 export type ParkKind = (typeof parkKinds)[number];
 
-/** A solid circle in the model's own frame: `height` is the top of the part above the ground. */
-export interface ParkCollider {
-  x: number;
-  z: number;
-  radius: number;
-  height: number;
-}
+/** A solid part in the model's own frame: `height` is the top of the part above the ground. */
+export type ParkCollider = Collider;
 
 /** Where a basketball hoop's rim sits: regulation 3.05 m up, its inner edge 15 cm off the board. */
 export const hoopRim = { y: 3.05, z: -1.605, radius: 0.229 } as const;
@@ -197,7 +193,7 @@ function playStructure(c: Palette) {
   ladder(m, [1.75, 0], [1.0, deck], 0.3, 4, c.post, c.third);
   for (const s of [-1, 1]) bar(m, [s * 0.3, deck, 1.0], [s * 0.3, deck + 0.6, 1.0], 0.03, c.post);
   // The slide down the front, on two short legs at its end.
-  chute(m, [[deck, -1.0], [0.35, -3.0], [0.3, -3.5]], c.third);
+  chute(m, deckPath, c.third);
   for (const s of [-1, 1]) bar(m, [s * 0.25, 0, -3.3], [s * 0.25, 0.28, -3.3], 0.03, c.post);
   // A climbing wall leaning up to the right side, with handholds.
   const L = Math.hypot(1.0, deck);
@@ -227,7 +223,7 @@ function slide(c: Palette) {
     bar(m, [s * 0.28, rail, 0.85], [s * 0.28, rail, 1.4], 0.025, c.post, 4, true);
   }
   m.box(0, deck - 0.03, 1.12, 0.6, 0.06, 0.6, c.third);
-  chute(m, [[deck, 0.82], [0.35, -1.7], [0.3, -2.0]], c.main);
+  chute(m, slidePath, c.main);
   for (const s of [-1, 1]) bar(m, [s * 0.25, 0, -1.85], [s * 0.25, 0.28, -1.85], 0.03, c.post);
   return m;
 }
@@ -541,83 +537,150 @@ export function parkModel(kind: ParkKind, variant = 0): MeshData {
   }
 }
 
-/** Circles spaced along a line from (x0, z0) to (x1, z1), close enough to make a wall. */
-function wall(x0: number, z0: number, x1: number, z1: number, radius: number, height: (x: number, z: number) => number): ParkCollider[] {
-  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / (radius * 2)));
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const x = x0 + ((x1 - x0) * i) / n,
-      z = z0 + ((z1 - z0) * i) / n;
-    return { x, z, radius, height: height(x, z) };
-  });
+/** Boxes down a slide's chute (see `chute`), each `step` long, as high as its walls at its top end. */
+function chuteBoxes(path: [number, number][], step = 0.5): Collider[] {
+  const out: Collider[] = [];
+  for (let i = 0; i + 1 < path.length; i++) {
+    const [y0, z0] = path[i],
+      [y1, z1] = path[i + 1];
+    const n = Math.max(1, Math.round(Math.abs(z1 - z0) / step));
+    for (let k = 0; k < n; k++) {
+      const za = z0 + ((z1 - z0) * k) / n,
+        zb = z0 + ((z1 - z0) * (k + 1)) / n;
+      const top = Math.max(y0 + ((y1 - y0) * k) / n, y0 + ((y1 - y0) * (k + 1)) / n);
+      out.push(boxCollider(0, (za + zb) / 2, 0.64, Math.abs(zb - za) + 0.02, top + 0.22));
+    }
+  }
+  return out;
+}
+
+const deckPath: [number, number][] = [
+  [1.2, -1.0],
+  [0.35, -3.0],
+  [0.3, -3.5],
+];
+const slidePath: [number, number][] = [
+  [1.5, 0.82],
+  [0.35, -1.7],
+  [0.3, -2.0],
+];
+
+/** The tilted seesaw beam as boxes, each as high as its seat or handle and open underneath. */
+function seesawBoxes(): Collider[] {
+  const out: Collider[] = [];
+  const ends = [-1.8, -1.15, -0.4, 0.4, 1.15, 1.8];
+  for (let i = 0; i + 1 < ends.length; i++) {
+    const a = ends[i],
+      b = ends[i + 1];
+    // The handles stand 0.4 m up off the beam, 1.3 m out from the pivot.
+    const handle = Math.min(Math.abs(a), Math.abs(b)) < 1.3 && Math.max(Math.abs(a), Math.abs(b)) > 1.3;
+    const top = Math.max(seesawPoint(a, 0.1)[1], seesawPoint(b, 0.1)[1], handle ? seesawPoint(Math.sign(a + b) * 1.3, 0.43)[1] : 0);
+    const under = Math.min(seesawPoint(a, -0.1)[1], seesawPoint(b, -0.1)[1]);
+    const [xa] = seesawPoint(a, 0),
+      [xb] = seesawPoint(b, 0);
+    out.push(boxCollider((xa + xb) / 2, 0, Math.abs(xb - xa), 0.34, top, 0, under > 0.35 ? under : undefined));
+  }
+  return out;
 }
 
 /**
- * The solid parts of a piece, as upright circles in the model's frame (same orientation as
- * `parkModel`). Flat things, like the sandbox, have none.
+ * The solid parts of a piece, as upright circles and boxes in the model's frame (same
+ * orientation as `parkModel`). Flat things, like the sandbox, have none; neither do parts
+ * under about 0.2 m, which you step over.
  */
-export function parkColliders(kind: ParkKind): ParkCollider[] {
+export function parkColliders(kind: ParkKind): Collider[] {
   switch (kind) {
     case 'swings':
-      return [-1.75, 1.75].flatMap((x) => [-0.9, 0.9].map((z) => ({ x, z, radius: 0.12, height: 2.4 })));
+      return [
+        // Each A-frame narrows toward the top bar; each seat hangs on its chains.
+        ...[-1.75, 1.75].flatMap((x) => [
+          boxCollider(x, 0, 0.16, 1.9, 0.95),
+          boxCollider(x, 0, 0.16, 1.12, 1.6, 0, 0.95),
+          boxCollider(x, 0, 0.16, 0.6, 2.4, 0, 1.6),
+        ]),
+        ...[-0.8, 0.8].map((x) => boxCollider(x, 0, 0.5, 0.2, 2.33)),
+      ];
     case 'playStructure':
       return [
-        { x: 0, z: 0, radius: 1.35, height: 3.25 },
-        { x: 0, z: -2.1, radius: 0.35, height: 0.85 },
-        { x: 0, z: -3.2, radius: 0.35, height: 0.5 },
-        { x: 1.55, z: 0, radius: 0.45, height: 0.6 },
-        { x: -1.55, z: 0, radius: 0.08, height: 2.2 },
+        boxCollider(0, 0, 2.04, 2.04, 3.25),
+        // The ladder, the slide and the climbing wall leaning up to the right.
+        boxCollider(0, 1.4, 0.66, 0.8, 1.25),
+        ...chuteBoxes(deckPath),
+        boxCollider(1.82, 0, 0.26, 1.24, 0.45),
+        boxCollider(1.56, 0, 0.32, 1.24, 0.85),
+        boxCollider(1.2, 0, 0.4, 1.24, 1.25),
+        { x: -1.55, z: 0, radius: 0.06, height: 2.2 },
       ];
     case 'slide':
       return [
-        { x: 0, z: 1.3, radius: 0.55, height: 1.8 },
-        { x: 0, z: -0.2, radius: 0.4, height: 1.25 },
-        { x: 0, z: -1.4, radius: 0.4, height: 0.7 },
+        boxCollider(0, 1.12, 0.62, 0.64, 1.85),
+        boxCollider(0, 1.58, 0.62, 0.3, 1.55),
+        boxCollider(0, 1.87, 0.62, 0.3, 0.8),
+        ...chuteBoxes(slidePath),
       ];
     case 'seesaw':
-      return [
-        { x: 0, z: 0, radius: 0.35, height: 0.62 },
-        { x: seesawPoint(-1.5, 0)[0], z: 0, radius: 0.3, height: seesawPoint(-1.3, 0.425)[1] },
-        { x: seesawPoint(1.5, 0)[0], z: 0, radius: 0.3, height: seesawPoint(1.3, 0.425)[1] },
-      ];
+      return [boxCollider(0, 0, 0.4, 0.5, 0.62), ...seesawBoxes()];
     case 'springRider':
-      return [{ x: 0, z: 0, radius: 0.3, height: 0.9 }];
+      return [
+        { x: 0, z: -0.2, radius: 0.3, height: 0.95 },
+        { x: 0, z: 0.13, radius: 0.28, height: 0.72 },
+      ];
     case 'climbingDome':
-      return [{ x: 0, z: 0, radius: domeRadius, height: domeHeight }];
+      // Rings that shrink with the dome as it rises.
+      return [
+        { x: 0, z: 0, radius: domeRadius + 0.03, height: 0.7 },
+        { x: 0, z: 0, radius: 1.62, height: 1.3, bottom: 0.7 },
+        { x: 0, z: 0, radius: 1.3, height: 1.75, bottom: 1.3 },
+        { x: 0, z: 0, radius: 0.85, height: domeHeight + 0.03, bottom: 1.75 },
+      ];
     case 'sandbox':
       return [];
     case 'merryGoRound':
       return [{ x: 0, z: 0, radius: 1.2, height: 0.95 }];
     case 'basketballHoop':
-      return [{ x: 0, z: 0, radius: 0.2, height: 3.25 }];
-    case 'soccerGoal':
-      return [-1, 1].flatMap((s) => [
-        { x: s * goalHalf, z: 0, radius: 0.15, height: goalHeight },
-        { x: s * goalHalf, z: goalDepth - 0.1, radius: 0.12, height: 0.15 },
-      ]);
-    case 'tennisNet':
+      return [{ x: 0, z: 0, radius: 0.12, height: 3.25 }];
+    case 'soccerGoal': {
+      // The posts, and the net sloping back from the crossbar in four bands.
+      const netZ = (y: number) => 0.06 + ((goalDepth - 0.06) * (goalHeight - y)) / (goalHeight - 0.06);
+      const bands = [0, 0.6, 1.2, 1.8, goalHeight];
       return [
-        { x: -netHalf, z: 0, radius: 0.1, height: netPost },
-        ...wall(-netHalf + 0.3, 0, netHalf - 0.3, 0, 0.2, (x) => netTop(x)),
-        { x: netHalf, z: 0, radius: 0.1, height: netPost },
+        ...[-1, 1].map((s) => boxCollider(s * goalHalf, 0, 0.14, 0.14, goalHeight)),
+        ...bands.slice(0, -1).map((y0, i) => {
+          const y1 = bands[i + 1];
+          const z0 = netZ(y1),
+            z1 = Math.min(goalDepth, netZ(y0)) + 0.04;
+          return boxCollider(0, (z0 + z1) / 2, goalHalf * 2 + 0.12, z1 - z0, y1, 0, y0 || undefined);
+        }),
       ];
+    }
+    case 'tennisNet':
+      return [boxCollider(0, 0, netHalf * 2 + 0.1, 0.1, netPost)];
     case 'backstop': {
-      const n = Math.ceil((backstopRadius * 2 * backstopSpread) / 0.5);
-      return Array.from({ length: n + 1 }, (_, i) => {
-        const [x, z] = backstopAt(-backstopSpread + (2 * backstopSpread * i) / n);
-        return { x, z, radius: 0.25, height: backstopHeight };
+      // A fence from post to post: the drawing shows its rails; the chain link is implied.
+      const posts = 7;
+      return Array.from({ length: posts - 1 }, (_, i) => {
+        const [x0, z0] = backstopAt(-backstopSpread + (2 * backstopSpread * i) / (posts - 1)),
+          [x1, z1] = backstopAt(-backstopSpread + (2 * backstopSpread * (i + 1)) / (posts - 1));
+        return boxCollider((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) + 0.1, 0.12, backstopHeight, Math.atan2(-(z1 - z0), x1 - x0));
       });
     }
     case 'bleachers':
-      return [-2.4, -1.2, 0, 1.2, 2.4].flatMap((x) => [
-        { x, z: 0.35, radius: 0.6, height: seatY(1) },
-        { x, z: 1.45, radius: 0.6, height: seatY(2) + 0.05 },
-      ]);
+      // Three steps up, then the posts of the guard rail behind.
+      return [
+        ...[0, 1, 2].map((k) => {
+          const z0 = k ? seatZ(k) - 0.55 : seatZ(0) - 0.16,
+            z1 = seatZ(k) + 0.15;
+          return boxCollider(0, (z0 + z1) / 2, 6.04, z1 - z0, seatY(k) + 0.03);
+        }),
+        ...[-2.9, 2.9].map((x) => ({ x, z: seatZ(rows - 1) + 0.2, radius: 0.05, height: 2.15 })),
+      ];
     case 'fitnessBars':
       return [
-        { x: -1.6, z: 0, radius: 0.1, height: 2.2 },
-        { x: -0.4, z: 0, radius: 0.1, height: 2.2 },
-        { x: 0.6, z: 0, radius: 0.1, height: 1.6 },
-        ...[1.3, 1.8].flatMap((x) => [-0.5, 0.5].map((z) => ({ x, z, radius: 0.08, height: 1.15 }))),
+        boxCollider(-1.6, 0, 0.12, 0.12, 2.2),
+        boxCollider(-0.4, 0, 0.12, 0.12, 2.2),
+        boxCollider(0.6, 0, 0.12, 0.12, 1.65),
+        boxCollider(0.1, 0, 1.1, 0.08, 1.55, 0, 1.44),
+        ...[1.3, 1.8].map((x) => boxCollider(x, 0, 0.1, 1.36, 1.16)),
       ];
   }
 }

@@ -5,7 +5,8 @@
 import { drapePolygon } from './drape';
 import { MeshData, type Color } from './lowpoly';
 import { Kind, closestOnSegment, pointInRing, type MillValley, type Obstacle, type Point } from './map';
-import { parkColliders, parkModel, propModel, type ParkKind } from './models';
+import { parkColliders, parkModel, propColliders, propModel, type ParkKind } from './models';
+import { placeColliders, type Collider } from '../physics/world';
 import { triangulate } from './triangulate';
 
 export type PieceKind = ParkKind | 'bench' | 'picnicTable' | 'fountain';
@@ -62,11 +63,7 @@ export const pieceRadius: Record<string, number> = {
 const playgroundSet: ParkKind[] = ['playStructure', 'swings', 'slide', 'springRider', 'springRider', 'seesaw', 'sandbox', 'climbingDome', 'merryGoRound'];
 const gap = 1;
 
-const colliders: Partial<Record<PieceKind, Obstacle[]>> = {
-  bench: [-0.6, 0.6].map((x) => ({ x, z: 0, radius: 0.35, height: 0.9 })),
-  picnicTable: [{ x: 0, z: 0, radius: 1, height: 0.8 }],
-  fountain: [{ x: 0, z: 0, radius: 0.3, height: 1 }],
-};
+const fountainColliders: Collider[] = [{ x: 0, z: 0, radius: 0.28, height: 0.95 }];
 
 /** The smallest rectangle around a polygon, its long side first. */
 export function minAreaRect(ring: Point[]): Rect {
@@ -280,12 +277,16 @@ export function layOutParks(world: MillValley): ParkLayout {
   return { pitches, playgrounds, pieces };
 }
 
-/** Solid circles for every piece, in world coordinates, with their tops as heights. */
+/** A piece's solid parts in its own frame. */
+export function pieceColliders(kind: PieceKind): Collider[] {
+  if (kind === 'bench' || kind === 'picnicTable') return propColliders(kind);
+  if (kind === 'fountain') return fountainColliders;
+  return parkColliders(kind);
+}
+
+/** Solid parts of every piece, in world coordinates, with their tops as heights. */
 export function pieceObstacles(piece: Piece, groundY: number): Obstacle[] {
-  const list = colliders[piece.kind] ?? (piece.kind in pieceRadius || ['basketballHoop', 'soccerGoal', 'tennisNet', 'backstop', 'bleachers'].includes(piece.kind) ? parkColliders(piece.kind as ParkKind) : []);
-  const c = Math.cos(piece.yaw),
-    s = Math.sin(piece.yaw);
-  return list.map((o) => ({ x: piece.x + o.x * c + o.z * s, z: piece.z - o.x * s + o.z * c, radius: o.radius, height: groundY + o.height }));
+  return placeColliders(pieceColliders(piece.kind), piece.x, piece.z, piece.yaw, groundY);
 }
 
 /** A spatial index of every piece's colliders. */

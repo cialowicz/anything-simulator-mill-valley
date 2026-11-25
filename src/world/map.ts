@@ -1,7 +1,7 @@
 // Runtime Mill Valley: terrain, road graph, bridge decks, buildings and land cover, parsed
 // from the files that scripts/build-map.mjs writes. Implements the physics world queries.
 import { V3 } from '../physics/math';
-import type { Contact, GroundHit, PhysicsWorld, Surface } from '../physics/world';
+import { obstacleContact, obstacleSpans, type Contact, type GroundHit, type Obstacle, type PhysicsWorld, type Surface } from '../physics/world';
 
 export interface Airfield {
   name: string;
@@ -281,12 +281,7 @@ interface Segment {
   i: number;
 }
 
-export interface Obstacle {
-  x: number;
-  z: number;
-  radius: number;
-  height: number;
-}
+export type { Obstacle } from '../physics/world';
 
 /** Builds a graph edge with its cumulative lengths. */
 export function buildEdge(
@@ -603,13 +598,9 @@ export class MillValley implements PhysicsWorld {
       if (!best || depth > best.depth) best = { nx, nz, depth };
     }
     for (const o of this.obstacles(x, z, radius)) {
-      if (y0 >= o.height) continue;
-      const dx = x - o.x,
-        dz = z - o.z;
-      const d = Math.hypot(dx, dz);
-      const depth = radius + o.radius - d;
-      if (depth > 0 && (!best || depth > best.depth))
-        best = d > 1e-6 ? { nx: dx / d, nz: dz / d, depth } : { nx: 1, nz: 0, depth };
+      if (!obstacleSpans(o, y0, y1)) continue;
+      const contact = obstacleContact(o, x, z, radius);
+      if (contact && (!best || contact.depth > best.depth)) best = contact;
     }
     return best;
   }

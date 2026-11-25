@@ -31,7 +31,9 @@ The map build reads every LiDAR point once. Roofs come from the points inside bu
 - **Storage.** Trees are packed into `mill-valley.bin` after the terrain: x and z in 1/8 m steps, height in 1/3 m steps (up to 85 m), crown radius in decimeters, and kind (8 bytes per tree). `mill-valley.json` records the offset and count. Grid points the scan covered carry a `LIDAR_BIT` (64) in the land-cover byte.
 - **Fallback.** Outside the scan's coverage the old land-cover forest still grows: redwoods in shady canyons, oaks on sunny slopes, and so on.
 
-In the game each tree model is scaled so its top is the measured height and its crown the measured spread. The crown's scale stays within 0.6–1.6 times the height's scale, so shapes stay natural. Trunks are solid, sized to the tree.
+In the game each tree model is scaled so its top is the measured height and its crown the measured spread. The crown's scale stays within 0.6–1.6 times the height's scale, so shapes stay natural.
+
+Trunks are solid exactly where they're drawn. Each model's trunk is measured from its own mesh in two height bands, 0–1.1 m and 1.1–2.2 m. In each band, the trunk gets a circle just inside the corners of its faceted outline. The upper circle reaches up the whole tree. A bay laurel gets a circle for each of its three stems. In the world, a trunk's circles are scaled, turned and sunk just as its model is drawn: as wide as the crown's scale, as tall as the height's. Because the whole model is drawn as wide as the crown, a broad old redwood stands on a fat trunk. Wherever a drawn trunk would come within 0.3 m of a road or path, that tree is drawn narrower, down to 0.4 times its height's scale, until its trunk is clear. Bushes are never solid. The renderer draws two variants of each tree kind, and the trees carry the variant that's drawn.
 
 ## Parks
 
@@ -45,7 +47,7 @@ In the game each tree model is scaled so its top is the measured height and its 
   - Anything else: plain green.
 - **Playgrounds.** Each playground is covered in wood chips. Mapped equipment (`playground=swing`, `slide`, `structure`, `springy`, `seesaw`, `sandpit`, `climbingframe`, `roundabout`) stands where it is mapped, and the rest of a standard set is fitted around it: a play structure in the middle if there is room, then swings, a slide, spring riders, a seesaw, a sandbox, a climbing dome and a merry-go-round. Each piece keeps 1 m from the edge and from the other pieces.
 - **Benches and tables.** Mapped benches, picnic tables and drinking fountains are placed where mapped. Parks with fewer than one bench per 1500 m² also get benches beside their paths, every 40 m, facing the path. They get picnic tables in open grass too.
-- **Solid.** Play structures, swing frames, hoops, goal posts, net posts, backstops, bleachers, benches and tables are solid to people and vehicles. Sandboxes and court surfaces are not.
+- **Solid.** Play structures, swing frames and seats, slides, seesaws, spring riders, climbing domes, merry-go-rounds, hoops, goals and their nets, tennis nets, backstops, bleachers, fitness bars, benches, tables and drinking fountains are solid to people and vehicles. Sandboxes and court surfaces are not. Each piece's solid parts are upright circles and turned boxes fitted to its model: an A-frame narrows toward its top bar, a slide's chute steps down with it, a seesaw's beam leaves room under its raised end, a goal's net slopes back from the crossbar. Parts under 0.3 m (curbs, feet, ground bars) are stepped and driven over.
 - Everything is built with its terrain chunk, inside the detail radius.
 
 ## Acceptance checks
@@ -57,4 +59,7 @@ In the game each tree model is scaled so its top is the measured height and its 
 | Pitches | Every mapped tennis court becomes a rectangle 12–45 m long (mini courts included), aligned within 10° of its footprint's long side, with a net across its middle. Every basketball court has two hoops facing each other. |
 | Playgrounds | Every playground gets at least two pieces of equipment, every piece is inside its polygon, and no two pieces overlap. |
 | Solid equipment | A unit test shows that a person walking into a swing set's post is stopped, and one walking across a sandbox is not. |
+| Trunks off the road (`mill-valley.test.ts`) | Within 3 km of town, fewer than 25 of the more than 50,000 trees' drawn trunks reach a road. Every trunk's colliders reach exactly as far, and as high, as the tree is drawn. |
+| Solid where drawn (`colliders.test.ts`) | At every height from 0.3 m to 1.8 m, no part of any piece's or tree trunk's model is more than 0.1 m outside its solid parts (0.12 m for trunks), and no solid part reaches more than 0.3 m past the model (0.15 m for trunks). |
+| Into a tree (`colliders.test.ts`, and the e2e test in the browser) | A car driven corner-first into a trunk stops with less than 0.12 m of the trunk inside its body outline (0.15 m in the browser). In the browser it touches the trunk, glances off and loses speed. |
 | In the browser | The e2e test flies the camera over Old Mill Park and a playground, finds tree, park and playground geometry in the scene, and screenshots them. |

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseMap, pointInRing, type MapJson } from '../../src/world/map';
+import { obstacleContact, obstacleSpans } from '../../src/physics/world';
 import { ParkObstacles, fitPlayground, layOutParks, minAreaRect, pieceObstacles, pieceRadius, pitchPaint, parkGround, type Piece } from '../../src/world/parks';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
@@ -108,7 +109,7 @@ describe('solid equipment', () => {
     const sandbox: Piece = { kind: 'sandbox', x: 20, z: 0, yaw: 0, variant: 0 };
     expect(pieceObstacles(sandbox, 0)).toHaveLength(0);
     const obstacles = new ParkObstacles({ pitches: [], playgrounds: [], pieces: [swings, sandbox] }, () => 0);
-    const hits = (x: number, z: number) => obstacles.near(x, z, 0.35).some((o) => Math.hypot(o.x - x, o.z - z) < o.radius + 0.35 && o.height > 0.5);
+    const hits = (x: number, z: number) => obstacles.near(x, z, 0.35).some((o) => obstacleSpans(o, 0.1, 1.7) && obstacleContact(o, x, z, 0.35) !== null);
     // Walking toward a leg of the swing frame at (1.75, 0.9).
     expect(hits(1.75, 1.2)).toBe(true);
     // Between the legs, under the seats, is open.
@@ -117,11 +118,13 @@ describe('solid equipment', () => {
   });
 
   it('turns colliders with their piece', () => {
-    const [leg] = pieceObstacles({ kind: 'swings', x: 5, z: 5, yaw: Math.PI / 2, variant: 0 }, 2);
-    // Local (−1.75, −0.9) turned a quarter: x' = x cos + z sin, z' = −x sin + z cos.
-    expect(leg.x).toBeCloseTo(5 - 0.9, 5);
-    expect(leg.z).toBeCloseTo(5 + 1.75, 5);
-    expect(leg.height).toBeCloseTo(4.4, 5);
+    const obstacles = pieceObstacles({ kind: 'swings', x: 5, z: 5, yaw: Math.PI / 2, variant: 0 }, 2);
+    // Local (x, z) turned a quarter: x' = x cos + z sin, z' = −x sin + z cos. The A-frame at
+    // local x = −1.75, 1.9 m deep along z, ends up along x at z' = 5 + 1.75.
+    const blocked = (x: number, z: number) => obstacles.some((o) => obstacleSpans(o, 2.2, 3.5) && obstacleContact(o, x, z, 0.2) !== null);
+    expect(blocked(5 + 0.8, 5 + 1.75)).toBe(true);
+    expect(blocked(5 + 1.75, 5)).toBe(false);
+    expect(Math.max(...obstacles.map((o) => o.height))).toBeCloseTo(2 + 2.4, 5);
   });
 
   it('fits nothing bigger than the playground allows', () => {

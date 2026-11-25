@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { Kind, apronLift, parseMap, pointInRing, roadLift, type MapJson } from '../../src/world/map';
-import { Forest } from '../../src/world/trees';
+import { Forest, placeTrunk } from '../../src/world/trees';
 import { Car } from '../../src/physics/car';
 import { specs } from '../../src/gameplay/vehicles';
 import { TrafficControl } from '../../src/gameplay/traffic-control';
@@ -276,6 +276,40 @@ describe('the real Mill Valley map', () => {
     const tree = [...forest.within(-1000, -1000, 1000, 1000)].find((t) => t.trunk > 0)!;
     expect(forest.clutter(tree.x + tree.trunk + 0.5, tree.z, 1)).toBe(true);
   });
+
+  it('makes every trunk solid where the tree is drawn, and keeps trunks off the roads', () => {
+    let widest = 0,
+      onRoad = 0,
+      trees = 0,
+      wrong = 0;
+    // Town and the wooded canyons around it.
+    for (const t of forest.within(-3000, -3000, 3000, 3000)) {
+      widest = Math.max(widest, t.trunk);
+      // The renderer draws two variants of each kind.
+      if (t.variant !== 0 && t.variant !== 1) wrong++;
+      if (t.kind === 'bush') continue;
+      trees++;
+      // Its solid trunk is the drawn one: scaled, turned and sunk like the model.
+      const solid = placeTrunk(t);
+      if (Math.abs(Math.max(...solid.map((o) => o.height)) - (t.y + t.height - 0.2)) > 0.05) wrong++;
+      if (Math.abs(Math.max(...solid.map((o) => Math.hypot(o.x - t.x, o.z - t.z) + o.radius)) - t.trunk) > 1e-3) wrong++;
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        if (world.roadAt(t.x + Math.cos(a) * t.trunk, t.z + Math.sin(a) * t.trunk)) {
+          onRoad++;
+          break;
+        }
+      }
+    }
+    expect(trees).toBeGreaterThan(50000);
+    expect(wrong).toBe(0);
+    // A drawn trunk only reaches a road where the tree can't be narrowed enough (a handful).
+    expect(onRoad).toBeLessThan(25);
+    // `Forest.trunks` looks 6 m past the circle it's asked about.
+    expect(widest).toBeLessThan(6);
+    const tree = [...forest.within(-1000, -1000, 1000, 1000)].find((t) => t.trunk > 1)!;
+    expect(forest.trunks(tree.x, tree.z, 0).length).toBeGreaterThan(0);
+  }, 60_000);
 
   it('parks a car within 40 m of every fast-travel place', () => {
     const layout = millValleyLayout(world);

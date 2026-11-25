@@ -124,6 +124,22 @@ export class Activities {
     this.onChange?.();
   }
 
+  /**
+   * The trial gates standing in town (drawn and solid): the start gates while you're free to
+   * race and not flying, else only the gate ahead in your trial. `finish` marks the last one;
+   * `open` marks a start gate you could race from.
+   */
+  shownGates(host: Pick<ActivityHost, 'plane'>): { key: string; x: number; z: number; dx: number; dz: number; open: boolean; finish: boolean }[] {
+    const r = this.running;
+    if (r?.kind === 'trial') {
+      const t = this.map.trials[r.trial];
+      const g = r.phase === 'run' ? t.gates[r.next] : t.start;
+      return [{ key: `${t.id}:${r.phase === 'run' ? r.next : 'start'}`, x: g.x, z: g.z, dx: g.dx, dz: g.dz, open: false, finish: r.next === t.gates.length - 1 }];
+    }
+    if (r || host.plane) return [];
+    return this.map.trials.map((t) => ({ key: `${t.id}:start`, x: t.start.x, z: t.start.z, dx: t.start.dx, dz: t.start.dz, open: true, finish: false }));
+  }
+
   // -------------------------------------------------------------------------------------
   // People
 

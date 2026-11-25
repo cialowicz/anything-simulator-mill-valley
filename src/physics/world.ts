@@ -53,8 +53,93 @@ export interface FlatWorldOptions {
   /** Ground height override, for tests that need water or bumps. */
   height?: (x: number, z: number) => number;
   waterLevel?: number;
-  /** Extra round obstacles, like the map's tree trunks and street furniture. */
-  obstacles?: (x: number, z: number, radius: number) => { x: number; z: number; radius: number; height: number }[];
+  /** Extra obstacles, like the map's tree trunks and street furniture. */
+  obstacles?: (x: number, z: number, radius: number) => Obstacle[];
+}
+
+/**
+ * Something solid standing on the ground: an upright cylinder, or with `box` an upright box
+ * turned by `box.yaw` (the same turn models are placed with: model x along (cos, −sin)).
+ * `radius` is the cylinder's radius, or the box's reach from its center, for quick culling.
+ */
+export interface Obstacle {
+  x: number;
+  z: number;
+  radius: number;
+  /** Top, as a world height. */
+  height: number;
+  /** Underside, as a world height, for parts held up overhead (an arch). Default: no gap. */
+  bottom?: number;
+  box?: { hx: number; hz: number; yaw: number };
+}
+
+/** An obstacle in a model's own frame; `height` and `bottom` are above the model's base. */
+export type Collider = Obstacle;
+
+/** An upright w × d box collider centered at (x, z), turned by `yaw`. */
+export function boxCollider(x: number, z: number, w: number, d: number, height: number, yaw = 0, bottom?: number): Collider {
+  return { x, z, radius: Math.hypot(w, d) / 2, height, ...(bottom !== undefined && { bottom }), box: { hx: w / 2, hz: d / 2, yaw } };
+}
+
+/** A model's colliders placed at (x, z) on ground `baseY`, turned by `yaw` like the model. */
+export function placeColliders(list: Collider[], x: number, z: number, yaw: number, baseY: number): Obstacle[] {
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  return list.map((o) => ({
+    ...o,
+    x: x + o.x * c + o.z * s,
+    z: z - o.x * s + o.z * c,
+    height: baseY + o.height,
+    ...(o.bottom !== undefined && { bottom: baseY + o.bottom }),
+    ...(o.box && { box: { ...o.box, yaw: o.box.yaw + yaw } }),
+  }));
+}
+
+/** Push-out for a vertical cylinder at (x, z) against one obstacle, or null when clear. Ignores heights. */
+export function obstacleContact(o: Obstacle, x: number, z: number, radius: number): Contact | null {
+  const dx = x - o.x,
+    dz = z - o.z;
+  if (!o.box) {
+    const d = Math.hypot(dx, dz);
+    if (d >= radius + o.radius) return null;
+    return d > 1e-6 ? { nx: dx / d, nz: dz / d, depth: radius + o.radius - d } : { nx: 1, nz: 0, depth: radius + o.radius };
+  }
+  const { hx, hz, yaw } = o.box;
+  if (dx * dx + dz * dz >= (radius + o.radius) ** 2) return null;
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  // Into the box's frame, where its x axis runs along (c, −s) and its z axis along (s, c).
+  const u = dx * c - dz * s,
+    v = dx * s + dz * c;
+  const cu = Math.max(-hx, Math.min(hx, u)),
+    cv = Math.max(-hz, Math.min(hz, v));
+  let nu = u - cu,
+    nv = v - cv;
+  let depth: number;
+  const d = Math.hypot(nu, nv);
+  if (d > 1e-9) {
+    if (d >= radius) return null;
+    nu /= d;
+    nv /= d;
+    depth = radius - d;
+  } else {
+    // Center inside the box: push out the nearest side.
+    const sides = [hx - u, hx + u, hz - v, hz + v];
+    const i = sides.indexOf(Math.min(...sides));
+    [nu, nv] = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ][i];
+    depth = sides[i] + radius;
+  }
+  return { nx: nu * c + nv * s, nz: -nu * s + nv * c, depth };
+}
+
+/** Whether an obstacle reaches into the height span y0–y1. */
+export function obstacleSpans(o: Obstacle, y0: number, y1: number) {
+  return y0 < o.height && y1 > (o.bottom ?? -Infinity);
 }
 
 /** A simple plane world for unit tests. */
@@ -72,7 +157,7 @@ export function flatWorld(options: FlatWorldOptions = {}): PhysicsWorld {
         : normal;
       return { y, normal: n, surface: typeof surface === 'function' ? surface(x, z) : surface };
     },
-    solid(x, z, radius, y0) {
+    solid(x, z, radius, y0, y1) {
       for (const [x0, z0, x1, z1, h] of options.boxes ?? []) {
         if (y0 > h) continue;
         const cx = Math.max(x0, Math.min(x1, x)),
@@ -94,11 +179,9 @@ export function flatWorld(options: FlatWorldOptions = {}): PhysicsWorld {
         return { nx: n[0], nz: n[1], depth: out[i] + radius };
       }
       for (const o of options.obstacles?.(x, z, radius) ?? []) {
-        if (y0 >= o.height) continue;
-        const dx = x - o.x,
-          dz = z - o.z;
-        const d = Math.hypot(dx, dz);
-        if (d < radius + o.radius) return d > 1e-6 ? { nx: dx / d, nz: dz / d, depth: radius + o.radius - d } : { nx: 1, nz: 0, depth: radius + o.radius };
+        if (!obstacleSpans(o, y0, y1)) continue;
+        const contact = obstacleContact(o, x, z, radius);
+        if (contact) return contact;
       }
       return null;
     },

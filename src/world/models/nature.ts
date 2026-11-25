@@ -1,6 +1,7 @@
 // Mill Valley trees, built for hardware instancing: every tree is one small mesh with its
 // base at the origin. Variants 0–3 change proportions and shades deterministically.
 import { MeshData, mix, shade, turn, type Color, type Vec3 } from '../lowpoly';
+import type { Collider } from '../../physics/world';
 
 export const treeKinds = ['redwood', 'oak', 'bay', 'eucalyptus', 'bush'] as const;
 export type TreeKind = (typeof treeKinds)[number];
@@ -166,6 +167,81 @@ const builders: Record<TreeKind, (variant: number) => MeshData> = { redwood, oak
 /** One tree or bush with its base at the origin. Any integer variant works; 0–3 are distinct. */
 export function treeModel(kind: TreeKind, variant: number): MeshData {
   return builders[kind](((Math.round(variant) % 4) + 4) % 4);
+}
+
+/** Height bands a trunk is measured in: legs and bumpers, then bodies and heads. */
+const trunkBands: [number, number][] = [
+  [0, 1.1],
+  [1.1, 2.2],
+];
+const trunkCache = new Map<string, Collider[]>();
+
+/** Where the model's surface crosses height `h`: one segment per triangle, as (x, z) pairs. */
+function crossings(m: MeshData, h: number): [number, number][][] {
+  const p = m.positions;
+  const out: [number, number][][] = [];
+  for (let i = 0; i < p.length; i += 9) {
+    const seg: [number, number][] = [];
+    for (const [a, b] of [
+      [0, 1],
+      [1, 2],
+      [2, 0],
+    ]) {
+      const ya = p[i + a * 3 + 1],
+        yb = p[i + b * 3 + 1];
+      if ((ya - h) * (yb - h) > 0 || ya === yb) continue;
+      const t = (h - ya) / (yb - ya);
+      seg.push([p[i + a * 3] + (p[i + b * 3] - p[i + a * 3]) * t, p[i + a * 3 + 2] + (p[i + b * 3 + 2] - p[i + a * 3 + 2]) * t]);
+    }
+    if (seg.length >= 2) out.push(seg.slice(0, 2));
+  }
+  return out;
+}
+
+/** Groups segments into connected outlines (segments sharing an end, or overlapping within 5 cm). */
+function outlines(segments: [number, number][][]): [number, number][][] {
+  const groups: [number, number][][] = [];
+  for (const seg of segments) {
+    const touching = groups.filter((g) => g.some((q) => seg.some((p) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.05)));
+    const merged = [...touching.flat(), ...seg];
+    for (const g of touching) groups.splice(groups.indexOf(g), 1);
+    groups.push(merged);
+  }
+  return groups;
+}
+
+/**
+ * The solid trunk (or each stem, for the bay's clump) of `treeModel(kind, variant)`, in model
+ * units: in each height band, a circle around each stem where it crosses that band, taken a
+ * little inside the corners of the faceted stem so a bumper meets the flats about as often as
+ * the edges. The top band reaches up the whole tree. None for bushes, which you push through.
+ */
+export function trunkColliders(kind: TreeKind, variant: number): Collider[] {
+  if (kind === 'bush') return [];
+  const key = kind + (((Math.round(variant) % 4) + 4) % 4);
+  let list = trunkCache.get(key);
+  if (!list) {
+    const m = treeModel(kind, variant);
+    const top = m.bounds().max[1];
+    list = trunkBands.flatMap(([y0, y1], band) => {
+      // Each stem's outline halfway up the band; then its outline at the band's foot and top
+      // too, each point going to the stem it's nearest.
+      const stems = outlines(crossings(m, (y0 + y1) / 2));
+      const centers = stems.map((g) => g.reduce((c, q) => [c[0] + q[0] / g.length, c[1] + q[1] / g.length], [0, 0]));
+      for (const h of [Math.max(0.05, y0), y1])
+        for (const q of crossings(m, h).flat()) {
+          const nearest = centers.reduce((best, c, i) => (Math.hypot(c[0] - q[0], c[1] - q[1]) < Math.hypot(centers[best][0] - q[0], centers[best][1] - q[1]) ? i : best), 0);
+          stems[nearest].push(q);
+        }
+      return stems.map((g, i): Collider => {
+        const [x, z] = centers[i];
+        const radius = 0.95 * Math.max(...g.map((q) => Math.hypot(q[0] - x, q[1] - z)));
+        return { x, z, radius, height: band === trunkBands.length - 1 ? top : y1, ...(y0 > 0 && { bottom: y0 }) };
+      });
+    });
+    trunkCache.set(key, list);
+  }
+  return list;
 }
 
 const farLook: Record<TreeKind, { bark: Color; green: Color; crownBottom: number }> = {

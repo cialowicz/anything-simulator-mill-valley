@@ -6,16 +6,16 @@ Streetlights, signs and signal poles are solid. Bump one slowly and you stop aga
 
 ## What stands on the street
 
-| Thing | Where | Radius | Knocked over at | Speed kept | Damage to the car |
+| Thing | Where | Solid shape | Knocked over at | Speed kept | Damage to the car |
 | --- | --- | --- | --- | --- | --- |
-| Streetlight | Along downtown's main streets, every 32 m, alternating sides | 0.15 m | 7 m/s (25 km/h) | 88% | 3% |
-| Stop sign | On the right of every stop approach | 0.1 m | 3 m/s | 97% | 0.5% |
-| Garage sign | Beside each garage pad | 0.15 m | 5 m/s | 93% | 1.5% |
-| Barber pole | Outside each barber | 0.15 m | 3 m/s | 97% | 0.5% |
-| Clothes rack | Outside each clothes shop | 0.5 m | 2.5 m/s | 96% | 0.5% |
-| Traffic signal pole | On the right of every signal approach | 0.2 m | Never | — | — |
+| Streetlight | Along downtown's main streets, every 32 m, alternating sides | 0.2 m round, 6 m tall | 7 m/s (25 km/h) | 88% | 3% |
+| Stop sign | On the right of every stop approach | 0.08 m round; the sign's bottom edge is 2.1 m up, over people's heads | 3 m/s | 97% | 0.5% |
+| Garage sign | Beside each garage pad | 0.1 m round; its board starts 2.1 m up | 5 m/s | 93% | 1.5% |
+| Barber pole | Outside each barber | 0.17 m round | 3 m/s | 97% | 0.5% |
+| Clothes rack | Outside each clothes shop | A 1.32 × 0.55 m box | 2.5 m/s | 96% | 0.5% |
+| Traffic signal pole | On the right of every signal approach | 0.15 m round; the head hangs 2.75 m up | Never | — | — |
 
-- **Solid.** Standing poles are obstacles to every car, bike, airplane and the player on foot, up to their height.
+- **Solid.** Standing poles are obstacles to every car, bike, airplane and the player on foot, from the ground they stand on up to their height. Each pole's solid shape is its model's (`propColliders`), so you stop where you see it.
 - **A bump.** Below the speed that knocks it over, a pole stops you like a wall would, and a hard enough hit dents the car as any crash does.
 - **Knocked over.** At or above that speed, the pole gives way just before you reach it:
   - The pole topples in the direction you were going, swinging from upright to flat on the ground over about 0.8 s, and it stops being an obstacle.
@@ -42,5 +42,7 @@ These are unit tests in `tests/unit/furniture.test.ts` and `tests/unit/sound.tes
 | Each its own strength | At 4 m/s a stop sign falls but a streetlight doesn't. A signal pole survives 25 m/s. |
 | Back up | A fallen pole stays down while you can see it, and stands back up once it has been down 20 s and it's out of sight. |
 | Streetlights | On the real map there are more than 100 streetlights, none in a building or on a road. |
+| On a hill (`colliders.test.ts`) | Every kind of pole standing on ground 120 m up stops a body that reaches into its shape, and not one just beyond it. |
+| Shapes fit (`colliders.test.ts`) | Up to head height, no part of a pole's model is more than 0.1 m outside its solid shape, and the shape reaches no more than 0.3 m past the model. |
 | Rustle | No rustle outside a bush, when still, or in the air. More rustle at speed and deeper in. On foot it's at most a third of a car's. |
 | In the browser | `tests/e2e/26-street-furniture.spec.ts`: drive the Maluch into a streetlight downtown and knock it over, then drive through a bush and hear it rustle. |
