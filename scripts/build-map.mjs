@@ -1213,11 +1213,11 @@ try {
 } catch {
   console.warn('No points of interest cached; run npm run map:fetch');
 }
-/** A sidewalk spot on the nearest street to a point, facing it. */
-function curbsideOf(target) {
+/** A sidewalk spot on the nearest street to a point (or on the named street), facing it. */
+function curbsideOf(target, street = null) {
   let best = null;
   for (const e of edges) {
-    if (e.kind < 1 || e.kind > 5 || e.bridge) continue;
+    if (e.kind < 1 || e.kind > 5 || e.bridge || (street && e.name !== street)) continue;
     for (let i = 1; i < e.points.length; i++) {
       const a = e.points[i - 1],
         b = e.points[i];
@@ -1243,8 +1243,16 @@ function curbsideOf(target) {
 const school = pois.find((p) => p.k === 'school' && /Tamalpais Valley Elementary/.test(p.n));
 if (!school) throw new Error('Tamalpais Valley Elementary School is missing from the points of interest');
 
+// The towns over the hill and across the bay, each a fast-travel spot on its main street.
+const towns = [
+  { name: 'Stinson Beach', lat: 37.90055, lon: -122.64435, street: 'Shoreline Highway' },
+  { name: 'Muir Beach', lat: 37.8609, lon: -122.5768, street: 'Pacific Way' },
+  { name: 'Sausalito', lat: 37.8566, lon: -122.4782, street: 'Bridgeway' },
+].map(({ name, lat, lon, street }) => ({ name, ...curbsideOf(project(lat, lon), street) }));
+
 const places = {
   school: curbsideOf(school),
+  towns,
   start: { x: startSpot.side.x, z: startSpot.side.z, yaw: startSpot.yaw, street: startSpot.street },
   maluch: { x: startSpot.x, z: startSpot.z, yaw: startSpot.yaw },
   parking: curbs.slice(0, 9).map(({ x, z, yaw, street }) => ({ x, z, yaw, street })),
@@ -1399,7 +1407,7 @@ const json = {
   version: 1,
   attribution: '© OpenStreetMap contributors (ODbL). Elevation: Terrain Tiles on AWS (USGS 3DEP and others).',
   origin: area.origin,
-  units: 'Coordinates are decimeters; bridge deck heights (d) are centimeters. Heights in the binary are decimeters (Int16); trees are 8 bytes each: x, z (Uint16, 1/8 m from minX, minZ), height (1/3 m), crown radius (dm), kind.',
+  units: 'Coordinates are decimeters; bridge deck heights (d) are centimeters. Heights in the binary are decimeters (Int16); trees are 8 bytes each: x, z (low 16 bits of eighths of a meter from minX, minZ), height (1/3 m), crown radius (dm), kind, then the high 4 bits of x (low nibble) and z (high nibble).',
   terrain: { minX, minZ, cols, rows, cell: CELL },
   kinds,
   buildingTypes,
@@ -1449,8 +1457,12 @@ for (let k = 0; k < cols * rows; k++) {
 }
 placedTrees.forEach((t, i) => {
   const o = treeOffset + i * 8;
-  binary.writeUInt16LE(Math.round((t.x - minX) * 8), o);
-  binary.writeUInt16LE(Math.round((t.z - minZ) * 8), o + 2);
+  // Eighths of a meter from the corner, 20 bits each: the low 16 here, the high 4 in byte 7.
+  const x8 = Math.round((t.x - minX) * 8),
+    z8 = Math.round((t.z - minZ) * 8);
+  binary.writeUInt16LE(x8 & 0xffff, o);
+  binary.writeUInt16LE(z8 & 0xffff, o + 2);
+  binary[o + 7] = (x8 >> 16) | ((z8 >> 16) << 4);
   binary[o + 4] = Math.min(255, Math.round(t.h * 3));
   binary[o + 5] = Math.min(255, Math.round(t.crown * 10));
   binary[o + 6] = treeKinds.indexOf(t.kind);

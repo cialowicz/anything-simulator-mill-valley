@@ -160,3 +160,139 @@ describe('vehicles in the water', () => {
     expect((plane as import('../../src/physics/plane').Plane).crashReason).toBe('Crashed into the water');
   });
 });
+
+import { Terrain } from '../../src/world/map';
+import { exposureAt, oceanField, surf, swellAmplitude, swellHeight, swellSet, swellUniforms } from '../../src/gameplay/water';
+
+/**
+ * A test coast, 20 m cells, x −4000…0 and z −2000…1000. The Pacific lies west of x = −1500.
+ * A headland reaches west to x = −2000 at z −200…0. A lagoon sits behind a spit, open only at
+ * its north end. In the south-east, a bay opens off the south edge east of the Pacific.
+ */
+function testCoast() {
+  const cell = 20,
+    minX = -4000,
+    minZ = -2000;
+  const cols = 201,
+    rows = 151;
+  const heights = new Float32Array(cols * rows);
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const x = minX + c * cell,
+        z = minZ + r * cell;
+      let land = x > -1500;
+      if (z >= -200 && z <= 0 && x > -2000) land = true;
+      if (x >= -1450 && x <= -1000 && z >= 300 && z <= 700) land = false; // lagoon
+      if (x >= -1500 && x < -1450 && z >= 320) land = true; // spit
+      if (x >= -400 && z >= 600) land = false; // bay
+      heights[r * cols + c] = land ? 10 : -10;
+    }
+  return new Terrain(minX, minZ, cols, rows, cell, heights, new Uint8Array(cols * rows));
+}
+
+describe('the Pacific', () => {
+  const field = oceanField(testCoast(), { cell: 20, openSea: (x) => x < -2000 });
+
+  it('finds open water off the Pacific edge and shelter in the lagoon, the bay and behind the headland', () => {
+    expect(exposureAt(field, -3500, -1500)).toBeGreaterThan(0.95);
+    expect(exposureAt(field, -3500, 800)).toBeGreaterThan(0.95);
+    expect(exposureAt(field, -1200, 550)).toBeLessThan(0.1);
+    expect(exposureAt(field, -200, 900)).toBeLessThan(0.1);
+    expect(exposureAt(field, -1000, -1000)).toBe(0); // land
+    // Just north of the headland is in its shadow; farther north the swell gets past its tip.
+    const behind = exposureAt(field, -1600, -260);
+    const past = exposureAt(field, -1600, -1700);
+    expect(behind).toBeLessThan(0.35);
+    expect(past).toBeGreaterThan(0.8);
+    // The shadow's edge is soft.
+    let soft = false;
+    for (let z = -260; z >= -1700; z -= 20) {
+      const e = exposureAt(field, -1600, z);
+      if (e > 0.2 && e < 0.8) soft = true;
+    }
+    expect(soft).toBe(true);
+  });
+
+  it('rolls long swell in from the south-south-west, growing with the wind', () => {
+    for (const wind of [1, 6, 16]) {
+      const set = swellSet(wind);
+      expect(set).toHaveLength(2);
+      expect(set.reduce((s, w) => s + w.amp, 0)).toBeCloseTo(swellAmplitude(wind), 6);
+      expect(swellAmplitude(wind)).toBeCloseTo(0.35 + 0.035 * wind, 6);
+      for (const w of set) {
+        expect(w.dz).toBeLessThan(-0.6); // toward the north…
+        expect(w.dx).toBeGreaterThan(0.1); // …and east
+      }
+      const periods = set.map((w) => (2 * Math.PI) / w.omega).sort((a, b) => a - b);
+      expect(periods[0]).toBeCloseTo(7.6, 1);
+      expect(periods[1]).toBeCloseTo(9.5, 1);
+    }
+    const set = swellSet(8);
+    let open = 0;
+    for (let k = 0; k < 400; k++) {
+      const h = swellHeight(k * 7.3, k * 3.1, k * 0.37, set, 20, 1);
+      expect(Math.abs(h)).toBeLessThanOrEqual(swellAmplitude(8) + 1e-9);
+      open = Math.max(open, Math.abs(h));
+      expect(swellHeight(k * 7.3, k * 3.1, k * 0.37, set, 20, 0)).toBe(0);
+      expect(swellHeight(k * 7.3, k * 3.1, k * 0.37, set, 0, 1)).toBe(0);
+      expect(Math.abs(swellHeight(k * 7.3, k * 3.1, k * 0.37, set, 20, 0.5))).toBeCloseTo(Math.abs(swellHeight(k * 7.3, k * 3.1, k * 0.37, set, 20, 1)) / 2, 9);
+    }
+    expect(open).toBeGreaterThan(swellAmplitude(8) * 0.8);
+  });
+
+  it('breaks into surf only on open shallow water, and the surf rolls shoreward', () => {
+    const set = swellSet(6);
+    let most = 0,
+      white = 1;
+    for (let k = 0; k < 300; k++) {
+      const t = k * 0.13;
+      expect(surf(k * 3, 0, t, set, 6, 1)).toBe(0);
+      expect(surf(k * 3, 0, t, set, 2, 0)).toBe(0);
+      most = Math.max(most, surf(k * 3, 0, t, set, 3, 1));
+      // In the last 0.4 m the whitewater never quite clears.
+      white = Math.min(white, surf(k * 3, 0, t, set, 0.3, 1));
+    }
+    expect(most).toBeGreaterThan(0.5);
+    expect(white).toBeGreaterThanOrEqual(0.35 - 1e-9);
+    // With one wave, the foam pattern moves along at the wave's speed.
+    const one = [set[0]];
+    const c = one[0].omega / one[0].k;
+    for (let s = 0; s < 100; s += 7) {
+      const x = s * one[0].dx,
+        z = s * one[0].dz;
+      const later = surf(x + one[0].dx * c * 0.8, z + one[0].dz * c * 0.8, 3.8, one, 2, 1);
+      expect(later).toBeCloseTo(surf(x, z, 3, one, 2, 1), 6);
+    }
+  });
+
+  it('gives the shader the same swell and surf', () => {
+    const glsl = waveShaderSource();
+    expect(glsl).toContain('uniform vec4 uSwell[2]');
+    expect(glsl).toContain('float swellHeight(vec2 p, float depth, float exposure)');
+    expect(glsl).toContain('float surf(vec2 p, float depth, float exposure)');
+    const set = swellSet(7);
+    const u = swellUniforms(set);
+    const total = set.reduce((s, w) => s + w.amp, 0);
+    const raw = (x: number, z: number, t: number) => {
+      let h = 0;
+      for (let i = 0; i < 2; i++) h += u.waves[i * 4 + 3] * Math.sin(u.waves[i * 4] * x + u.waves[i * 4 + 1] * z - u.waves[i * 4 + 2] * t + u.phases[i]);
+      return h;
+    };
+    const smooth = (a: number, b: number, v: number) => {
+      const q = Math.max(0, Math.min(1, (v - a) / (b - a)));
+      return q * q * (3 - 2 * q);
+    };
+    for (let k = 0; k < 50; k++) {
+      const x = k * 3.3,
+        z = k * 1.9,
+        t = k * 0.4,
+        depth = 0.5 + (k % 7),
+        e = (k % 5) / 4;
+      expect(raw(x, z, t) * e * Math.max(0, Math.min(1, depth / 3))).toBeCloseTo(swellHeight(x, z, t, set, depth, e), 9);
+      const r = raw(x, z, t) / u.total;
+      const foam = e * Math.min(1, (1 - smooth(2, 6, depth)) * smooth(0.05, 0.55, r) + (1 - smooth(0.4, 2.5, depth)) * (0.35 + 0.65 * smooth(-0.4, 0.4, r)));
+      expect(u.total).toBeCloseTo(total, 9);
+      expect(foam).toBeCloseTo(surf(x, z, t, set, depth, e), 9);
+    }
+  });
+});

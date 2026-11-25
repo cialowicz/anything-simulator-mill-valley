@@ -49,3 +49,46 @@ test('a storm brings rain and bigger waves, and you can dive into the bay and fl
   await expect(page.locator('body')).not.toHaveClass(/underwater/);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.walker.swimming)).toBe(true);
 });
+
+test('the Pacific swell lifts a swimmer in the surf at Stinson Beach, more than the bay does', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear');
+  // Swim 2.5–3 m deep off a beach and watch how far the water lifts and drops you over 12 s.
+  const bob = async (where: 'pacific' | 'bay') => {
+    await page.evaluate((w) => {
+      const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+      let x: number, z: number;
+      if (w === 'pacific') {
+        const town = game.layout.places.find((p) => p.name === 'Stinson Beach')!.place;
+        // Out from the town toward the south-south-west until the water is 2.5 m deep.
+        let s = 0;
+        do {
+          s += 2;
+          x = town.x - 0.43 * s;
+          z = town.z + 0.9 * s;
+        } while (-world.terrain.heightAt(x, z) < 2.5);
+      } else {
+        // Out in Richardson Bay, east of the airfield, 12 m deep.
+        x = 5000;
+        z = 3000;
+      }
+      Object.assign(game.walker, { x, z, y: 0, vy: 0, swimming: true, underwater: false });
+    }, where);
+    let low = Infinity,
+      high = -Infinity;
+    for (let i = 0; i < 60; i++) {
+      await advanceTime(page, 200);
+      const y = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.walker.y);
+      low = Math.min(low, y);
+      high = Math.max(high, y);
+    }
+    const swimming = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.walker.swimming);
+    return { range: high - low, swimming };
+  };
+  const pacific = await bob('pacific');
+  const bay = await bob('bay');
+  expect(pacific.swimming).toBe(true);
+  expect(bay.swimming).toBe(true);
+  expect(pacific.range).toBeGreaterThan(0.35);
+  expect(pacific.range).toBeGreaterThan(bay.range * 1.8);
+});

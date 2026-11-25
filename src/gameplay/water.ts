@@ -46,6 +46,134 @@ export function waveHeight(x: number, z: number, t: number, set: Wave[], depth: 
   return h * shallows(depth);
 }
 
+// ---------------------------------------------------------------------------------------
+// The Pacific: long swell from the south-south-west, and surf where it breaks.
+
+/** Unit direction the swell travels: toward the north-north-east, onto the beaches. */
+const swellHeading = { dx: 0.45, dz: -0.893 };
+const swellLengths = [90, 140];
+const swellShares = [0.6, 0.4];
+const swellTurns = [-0.17, 0.21];
+const swellPhases = [0.9, 3.3];
+
+/** Total swell height (sum of amplitudes) for a wind speed in m/s. */
+export const swellAmplitude = (wind: number) => 0.35 + 0.035 * wind;
+
+export function swellSet(wind: number): Wave[] {
+  const total = swellAmplitude(wind);
+  const base = Math.atan2(swellHeading.dz, swellHeading.dx);
+  return swellLengths.map((lambda, i) => {
+    const k = (2 * Math.PI) / lambda;
+    const a = base + swellTurns[i];
+    return { dx: Math.cos(a), dz: Math.sin(a), k, omega: Math.sqrt(g * k), amp: total * swellShares[i], phase: swellPhases[i] };
+  });
+}
+
+/** The swell before it meets the shallows or the shelter of the land. */
+function rawSwell(x: number, z: number, t: number, set: Wave[]) {
+  let h = 0;
+  for (const w of set) h += w.amp * Math.sin(w.k * (w.dx * x + w.dz * z) - w.omega * t + w.phase);
+  return h;
+}
+
+/** Swell height at (x, z) over water `depth` deep that is `exposure` open to the Pacific. */
+export function swellHeight(x: number, z: number, t: number, set: Wave[], depth: number, exposure: number) {
+  if (exposure <= 0 || depth <= 0) return 0;
+  return rawSwell(x, z, t, set) * exposure * Math.min(1, depth / 3);
+}
+
+const smoothstep = (a: number, b: number, v: number) => {
+  const q = Math.max(0, Math.min(1, (v - a) / (b - a)));
+  return q * q * (3 - 2 * q);
+};
+
+/**
+ * Surf foam, 0–1, on open water: swell crests breaking where it's shallower than 6 m, and
+ * whitewater rolling on through the last 2.5 m, thickest on each wave's face.
+ */
+export function surf(x: number, z: number, t: number, set: Wave[], depth: number, exposure: number) {
+  if (exposure <= 0 || depth >= 6) return 0;
+  const total = set.reduce((s, w) => s + w.amp, 0);
+  const r = rawSwell(x, z, t, set) / total;
+  const crest = (1 - smoothstep(2, 6, depth)) * smoothstep(0.05, 0.55, r);
+  const white = (1 - smoothstep(0.4, 2.5, depth)) * (0.35 + 0.65 * smoothstep(-0.4, 0.4, r));
+  return exposure * Math.min(1, crest + white);
+}
+
+/** How open each patch of water is to the Pacific swell, on a coarse grid. */
+export interface OceanField {
+  minX: number;
+  minZ: number;
+  cell: number;
+  cols: number;
+  rows: number;
+  /** 0 (land or sheltered) to 1 (open ocean), row-major from the north-west. */
+  data: Float32Array;
+}
+
+/**
+ * Sweeps in from the swell's direction: each water cell is as open as the water just upwind
+ * of it, averaged over three headings ±35° about the swell, so land casts a shadow that
+ * softens with distance. Leaving the map upwind counts as open only where `openSea` says
+ * that edge is the Pacific.
+ */
+export function oceanField(terrain: { minX: number; minZ: number; maxX: number; maxZ: number; heightAt(x: number, z: number): number }, options: { cell?: number; openSea: (x: number, z: number) => boolean }): OceanField {
+  const cell = options.cell ?? 20;
+  const { minX, minZ } = terrain;
+  const cols = Math.floor((terrain.maxX - minX) / cell) + 1,
+    rows = Math.floor((terrain.maxZ - minZ) / cell) + 1;
+  const data = new Float32Array(cols * rows);
+  const water = new Uint8Array(cols * rows);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) water[r * cols + c] = terrain.heightAt(minX + c * cell, minZ + r * cell) < 0 ? 1 : 0;
+  // Upwind sample offsets, in cells: two cells back along each heading.
+  const base = Math.atan2(swellHeading.dz, swellHeading.dx);
+  const back = [-0.61, 0, 0.61].map((turn) => ({ c: -2 * Math.cos(base + turn), r: -2 * Math.sin(base + turn) }));
+  // Every bilinear corner of an upwind sample lies upwind of the cell, so sweep in order.
+  const order = Array.from({ length: cols * rows }, (_, i) => i).filter((i) => water[i]);
+  const along = (i: number) => (i % cols) * swellHeading.dx + Math.floor(i / cols) * swellHeading.dz;
+  order.sort((a, b) => along(a) - along(b));
+  const sample = (gc: number, gr: number) => {
+    if (gc < 0 || gr < 0 || gc > cols - 1 || gr > rows - 1) return options.openSea(minX + gc * cell, minZ + gr * cell) ? 1 : 0;
+    const c = Math.min(Math.floor(gc), cols - 2),
+      r = Math.min(Math.floor(gr), rows - 2);
+    const fc = gc - c,
+      fr = gr - r,
+      i = r * cols + c;
+    return (data[i] * (1 - fc) + data[i + 1] * fc) * (1 - fr) + (data[i + cols] * (1 - fc) + data[i + cols + 1] * fc) * fr;
+  };
+  for (const i of order) {
+    const c = i % cols,
+      r = Math.floor(i / cols);
+    let sum = 0;
+    for (const b of back) sum += sample(c + b.c, r + b.r);
+    data[i] = sum / back.length;
+  }
+  return { minX, minZ, cell, cols, rows, data };
+}
+
+/** Openness at (x, z), interpolated; 0 off the field. */
+export function exposureAt(f: OceanField, x: number, z: number) {
+  const gc = (x - f.minX) / f.cell,
+    gr = (z - f.minZ) / f.cell;
+  if (gc < 0 || gr < 0 || gc > f.cols - 1 || gr > f.rows - 1) return 0;
+  const c = Math.min(Math.floor(gc), f.cols - 2),
+    r = Math.min(Math.floor(gr), f.rows - 2);
+  const fc = gc - c,
+    fr = gr - r,
+    i = r * f.cols + c;
+  const d = f.data;
+  return (d[i] * (1 - fc) + d[i + 1] * fc) * (1 - fr) + (d[i + f.cols] * (1 - fc) + d[i + f.cols + 1] * fc) * fr;
+}
+
+/** Packs the swell into the shader's uniforms. */
+export function swellUniforms(set: Wave[]) {
+  return {
+    waves: set.flatMap((w) => [w.dx * w.k, w.dz * w.k, w.omega, w.amp]),
+    phases: set.map((w) => w.phase),
+    total: set.reduce((s, w) => s + w.amp, 0),
+  };
+}
+
 /** Ripple rings spreading from points on the water. */
 export interface Ripple {
   x: number;
@@ -94,6 +222,22 @@ uniform vec4 uWaves[4];   // (dx·k, dz·k, omega, amp)
 uniform vec4 uPhases;
 uniform vec4 uRipples[16]; // (x, z, age, strength)
 uniform float uTime;
+uniform vec4 uSwell[2];   // (dx·k, dz·k, omega, amp)
+uniform vec3 uSwellPhases; // (phase 0, phase 1, total amplitude)
+
+float rawSwell(vec2 p) {
+  return uSwell[0].w * sin(dot(uSwell[0].xy, p) - uSwell[0].z * uTime + uSwellPhases.x)
+       + uSwell[1].w * sin(dot(uSwell[1].xy, p) - uSwell[1].z * uTime + uSwellPhases.y);
+}
+float swellHeight(vec2 p, float depth, float exposure) {
+  return rawSwell(p) * exposure * clamp(depth / 3.0, 0.0, 1.0);
+}
+float surf(vec2 p, float depth, float exposure) {
+  float r = rawSwell(p) / max(0.001, uSwellPhases.z);
+  float crest = (1.0 - smoothstep(2.0, 6.0, depth)) * smoothstep(0.05, 0.55, r);
+  float white = (1.0 - smoothstep(0.4, 2.5, depth)) * (0.35 + 0.65 * smoothstep(-0.4, 0.4, r));
+  return exposure * min(1.0, crest + white);
+}
 
 float rippleAt(float d, float age, float strength) {
   if (age < 0.0 || age >= ${rippleLife.toFixed(1)}) return 0.0;

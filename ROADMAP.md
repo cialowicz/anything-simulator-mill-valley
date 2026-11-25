@@ -38,6 +38,7 @@
 - [Activities](specs/24-activities.md) — Four time trials on real roads (Miller Avenue, Panoramic Highway, Camino Alto and the Blithedale Ridge fire road) with gold, silver and bronze times from each route's bends, finding Maya's runaway dog Biscuit by his barking, pizza delivery shifts for Chef Gio at D'Angelos with a timer and stars, and photos of Mt. Tamalpais, Richardson Bay and downtown from the town's peaks and lookouts, kept in a journal album.
 - [Real trees and parks](specs/23-parks-and-trees.md) — 280,000 trees and 120,000 shrubs found in the USGS LiDAR scan, each at its real spot, height and spread, as redwoods, oaks, bay laurels and eucalyptus, with single-crown stand-ins in the distance. The town's 110 mapped sports pitches drawn with their lines, nets, hoops, goals and backstops, 23 playgrounds filled with equipment, and park benches and picnic tables, all solid.
 - [Your car, and vehicles that go home](specs/25-your-car.md) — A vehicle you leave goes back to its parking spot, repaired, once you can't see it or its spot, and cars taken from traffic go back to traffic. Make any car or bike yours at a garage or from the pause menu; it waits at the start and the browser remembers it.
+- [Over the hill to the coast](specs/03-mill-valley-map.md) — The map grows to 17.8 × 9.7 km: west over Mt. Tamalpais to Stinson Beach and the Pacific, south to Muir Beach, east across Richardson Bay to Sausalito, each town a fast-travel spot with a car waiting and a safe area. The [Pacific](specs/20-water.md#the-pacific) rolls in a long swell that breaks into surf on open beaches, while Bolinas Lagoon and the bay stay sheltered.
 - [Sound in space](specs/10-sound.md#sound-in-space) — Town sounds placed ahead, behind, above or below with HRTF panning; Doppler on passing cars and a new drone from the pattern airplanes; street and canyon echoes from impulse responses made in code, blended by the buildings and hillsides around you.
 
 ## In progress
@@ -61,7 +62,7 @@ Better sound, in phases with a check-in after each:
 Vehicles, the coast and the police, in phases with a check-in after each:
 
 1. ~~Vehicles go home once out of sight; make any car or bike yours (garage or pause menu).~~ Done.
-2. A bigger map: west past Mt. Tam to Stinson Beach and the coast, south to Muir Beach, southeast to Sausalito. The Pacific with swell and surf.
+2. ~~A bigger map: west past Mt. Tam to Stinson Beach and the coast, south to Muir Beach, southeast to Sausalito. The Pacific with swell and surf.~~ Done.
 3. A Shelter Cove-style airport at Stinson Beach, its runway graded into the hills behind the beach.
 4. A four-propeller cargo plane: a rear ramp to drive a car or bike in and out, and a parachute to jump out the open ramp.
 5. Police cars in traffic and at the Mill Valley Police Department, drivable with lights and siren, and officers on foot.

@@ -21,7 +21,7 @@ import {
   Texture,
 } from 'playcanvas';
 import type { Terrain } from '../world/map';
-import { waveShaderSource, waveUniforms, type Ripple, type Wave } from '../gameplay/water';
+import { swellUniforms, waveShaderSource, waveUniforms, type OceanField, type Ripple, type Wave } from '../gameplay/water';
 
 /** Deepest water the depth map records, in meters. */
 const maxDepth = 16;
@@ -29,6 +29,8 @@ const maxDepth = 16;
 export interface WaterLook {
   time: number;
   waves: Wave[];
+  /** The Pacific swell. */
+  swell: Wave[];
   ripples: Ripple[];
   wind: number;
   rain: number;
@@ -52,23 +54,33 @@ uniform mat4 matrix_viewProjection;
 uniform vec3 view_position;
 uniform sampler2D uDepth;
 uniform vec4 uTerrain;
+uniform sampler2D uExposure;
+uniform vec4 uOcean;
 uniform float uFlat;
 ${waveShaderSource()}
 varying vec3 vWorld;
 varying float vDepth;
+varying float vExposure;
 float depthAt(vec2 p) {
   vec2 uv = (p - uTerrain.xy) * uTerrain.zw;
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return ${maxDepth.toFixed(1)};
   return texture2D(uDepth, uv).r * ${maxDepth.toFixed(1)};
 }
+float exposureAt(vec2 p) {
+  vec2 uv = (p - uOcean.xy) * uOcean.zw;
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
+  return texture2D(uExposure, uv).r;
+}
 void main(void) {
   vec4 w = matrix_model * vec4(aPosition, 1.0);
   float depth = depthAt(w.xz);
+  float exposure = exposureAt(w.xz);
   // Waves fade out far away, where the grid gives way to flat water.
   float fade = (1.0 - uFlat) * (1.0 - smoothstep(350.0, 580.0, distance(w.xz, view_position.xz)));
-  w.y += waveHeight(w.xz, depth) * fade;
+  w.y += (waveHeight(w.xz, depth) + swellHeight(w.xz, depth, exposure)) * fade;
   vWorld = w.xyz;
   vDepth = depth;
+  vExposure = exposure;
   gl_Position = matrix_viewProjection * w;
 }
 `;
@@ -85,9 +97,11 @@ uniform vec2 uFog;
 uniform float uWind;
 uniform float uRain;
 uniform float uFlat;
+uniform float uGridHalf;
 ${waveShaderSource()}
 varying vec3 vWorld;
 varying float vDepth;
+varying float vExposure;
 
 vec2 slope(vec2 p, float depth) {
   vec2 g = vec2(0.0);
@@ -98,6 +112,10 @@ vec2 slope(vec2 p, float depth) {
   float s3 = cos(dot(uWaves[3].xy, p) - uWaves[3].z * uTime + ph.w);
   g += uWaves[0].w * s0 * uWaves[0].xy + uWaves[1].w * s1 * uWaves[1].xy + uWaves[2].w * s2 * uWaves[2].xy + uWaves[3].w * s3 * uWaves[3].xy;
   g *= clamp(depth / 2.0, 0.0, 1.0);
+  // The Pacific swell's long slopes.
+  vec2 sw = uSwell[0].w * cos(dot(uSwell[0].xy, p) - uSwell[0].z * uTime + uSwellPhases.x) * uSwell[0].xy
+          + uSwell[1].w * cos(dot(uSwell[1].xy, p) - uSwell[1].z * uTime + uSwellPhases.y) * uSwell[1].xy;
+  g += sw * vExposure * clamp(depth / 3.0, 0.0, 1.0);
   // Small wind ripples on top, for sparkle.
   float chop = 0.02 + uWind * 0.004;
   g += chop * vec2(cos(p.x * 2.3 + p.y * 0.7 - uTime * 3.1), cos(p.y * 2.9 - p.x * 0.4 - uTime * 2.7));
@@ -106,6 +124,8 @@ vec2 slope(vec2 p, float depth) {
 
 void main(void) {
   vec2 p = vWorld.xz;
+  // The flat water stops where the wave grid takes over, so it can't show in a trough.
+  if (uFlat > 0.5 && max(abs(p.x - view_position.x), abs(p.y - view_position.z)) < uGridHalf) discard;
   float near = 1.0 - uFlat;
   vec2 g = slope(p, vDepth) * mix(0.3, 1.0, near);
   vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
@@ -128,7 +148,10 @@ void main(void) {
   float shore = 1.0 - smoothstep(0.08, 0.6, vDepth);
   float band = 0.5 + 0.5 * sin(vDepth * 18.0 - uTime * 1.6 + p.x * 0.05);
   float crest = smoothstep(0.55, 0.95, height / max(0.01, 0.08 + 0.035 * uWind)) * smoothstep(8.0, 14.0, uWind);
-  float foam = clamp(shore * (0.5 + 0.5 * band) + crest, 0.0, 1.0) * near;
+  // Surf: swell breaking on open, shallow water, with a little streaky texture.
+  float streaks = 0.75 + 0.25 * sin(p.x * 0.9 + p.y * 0.4) * sin(p.y * 1.3 - p.x * 0.3 + uTime * 0.7);
+  float breakers = surf(p, vDepth, vExposure) * streaks;
+  float foam = clamp(shore * (0.5 + 0.5 * band) + crest + breakers, 0.0, 1.0) * near;
   color = mix(color, lin(vec3(0.95, 0.97, 0.98)) * (lin(uAmbient) + sun * 0.6), foam * 0.85);
   float alpha = mix(0.5, 0.94, smoothstep(0.0, 6.0, vDepth));
   if (below) {
@@ -240,6 +263,7 @@ export class WaterRenderer {
     private readonly app: AppBase,
     terrain: Terrain,
     detail: number,
+    ocean: OceanField,
   ) {
     const device = app.graphicsDevice;
     // A depth map of the floor, from the terrain heights.
@@ -266,6 +290,20 @@ export class WaterRenderer {
     this.material.cull = CULLFACE_NONE;
     this.material.depthWrite = true;
     this.material.setParameter('uDepth', depth);
+    // How open each patch of water is to the Pacific swell.
+    const exposure = new Texture(device, {
+      width: ocean.cols,
+      height: ocean.rows,
+      format: PIXELFORMAT_R8,
+      mipmaps: false,
+      minFilter: FILTER_LINEAR,
+      magFilter: FILTER_LINEAR,
+      addressU: ADDRESS_CLAMP_TO_EDGE,
+      addressV: ADDRESS_CLAMP_TO_EDGE,
+      levels: [Uint8Array.from(ocean.data, (v) => Math.round(Math.max(0, Math.min(1, v)) * 255))],
+    });
+    this.material.setParameter('uExposure', exposure);
+    this.material.setParameter('uOcean', [ocean.minX, ocean.minZ, 1 / ((ocean.cols - 1) * ocean.cell), 1 / ((ocean.rows - 1) * ocean.cell)]);
     const width = (terrain.cols - 1) * terrain.cell,
       height = (terrain.rows - 1) * terrain.cell;
     this.material.setParameter('uTerrain', [terrain.minX, terrain.minZ, 1 / width, 1 / height]);
@@ -276,7 +314,9 @@ export class WaterRenderer {
     const n = detail > 1000 ? 240 : 140;
     this.spacing = 1200 / n;
     this.grid = this.mesh('Bay waves', n, this.spacing, 0, false);
-    // Flat water out to the horizon, a little below so the waves cover it nearby.
+    // The grid sits within half a spacing of the camera; the flat water starts just inside its edge.
+    this.material.setParameter('uGridHalf', 600 - this.spacing);
+    // Flat water out to the horizon, a little below the calm grid at its edge.
     const far = this.mesh('Bay', 36, 500, -0.06, true);
     far.setPosition((terrain.minX + terrain.maxX) / 2, 0, (terrain.minZ + terrain.maxZ) / 2);
 
@@ -355,6 +395,9 @@ export class WaterRenderer {
     const m = this.material;
     m.setParameter('uWaves[0]', u.waves);
     m.setParameter('uPhases', u.phases);
+    const sw = swellUniforms(look.swell);
+    m.setParameter('uSwell[0]', sw.waves);
+    m.setParameter('uSwellPhases', [...sw.phases, sw.total]);
     const ripples = new Float32Array(16 * 4);
     look.ripples.slice(-16).forEach((r, i) => ripples.set([r.x, r.z, look.time - r.t0, r.strength], i * 4));
     // Unused slots are far in the past, so they add nothing.

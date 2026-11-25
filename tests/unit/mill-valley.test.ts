@@ -9,6 +9,7 @@ import { shopSpots } from '../../src/gameplay/shops';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { Simulation } from '../../src/gameplay/simulation';
 import { carChoices } from '../../src/gameplay/your-car';
+import { exposureAt, oceanField } from '../../src/gameplay/water';
 import { bikeStyles } from '../../src/gameplay/vehicles';
 import { damageRules } from '../../src/gameplay/damage';
 import { garageSpots } from '../../src/gameplay/garage';
@@ -171,6 +172,62 @@ describe('the real Mill Valley map', () => {
     expect(m.acorns).toHaveLength(20);
     for (const a of m.acorns) expect(dry(a) && clear(a)).toBe(true);
     expect(m.aid.length).toBeGreaterThan(5);
+  });
+
+  it('reaches over the mountain to Stinson Beach, south to Muir Beach and across the bay to Sausalito', () => {
+    // Lat/lon to world meters, as the build projects them.
+    const at = (lat: number, lon: number) => ({
+      x: (lon + 122.54801) * (Math.PI / 180) * 6378137 * Math.cos(37.90649 * (Math.PI / 180)),
+      z: -(lat - 37.90649) * (Math.PI / 180) * 6378137,
+    });
+    const t = world.terrain;
+    for (const p of [at(37.9005, -122.6444), at(37.8624, -122.5797), at(37.8562, -122.4789)]) {
+      expect(p.x).toBeGreaterThan(t.minX + 500);
+      expect(p.x).toBeLessThan(t.maxX - 500);
+      expect(p.z).toBeLessThan(t.maxZ - 500);
+    }
+    const centers = [at(37.90055, -122.64435), at(37.8609, -122.5768), at(37.8566, -122.4782)];
+    expect(world.places.towns.map((t) => t.name)).toEqual(['Stinson Beach', 'Muir Beach', 'Sausalito']);
+    // Each on its main street's sidewalk.
+    expect(world.places.towns.map((t) => t.street)).toEqual(['Shoreline Highway', 'Pacific Way', 'Bridgeway']);
+    world.places.towns.forEach((town, i) => {
+      expect(Math.hypot(town.x - centers[i].x, town.z - centers[i].z), town.name).toBeLessThan(250);
+      expect(world.ground(town.x, town.z, 1e4).y, town.name).toBeGreaterThan(world.waterLevel + 0.3);
+    });
+    const names = new Set(world.edges.map((e) => e.name));
+    for (const road of ['Shoreline Highway', 'Panoramic Highway', 'Bridgeway']) expect(names).toContain(road);
+    expect(millValleyLayout(world).places.map((p) => p.name)).toEqual(expect.arrayContaining(['Stinson Beach', 'Muir Beach', 'Sausalito']));
+  });
+
+  it('opens Stinson Beach and Muir Beach to the Pacific swell, and shelters Bolinas Lagoon and Richardson Bay', () => {
+    const at = (lat: number, lon: number) => ({
+      x: (lon + 122.54801) * (Math.PI / 180) * 6378137 * Math.cos(37.90649 * (Math.PI / 180)),
+      z: -(lat - 37.90649) * (Math.PI / 180) * 6378137,
+    });
+    const ocean = oceanField(world.terrain, { openSea: (x) => x < -2000 });
+    const open = (p: { x: number; z: number }) => exposureAt(ocean, p.x, p.z);
+    // Offshore of each beach.
+    expect(open(at(37.8925, -122.648))).toBeGreaterThan(0.8);
+    expect(open(at(37.8565, -122.582))).toBeGreaterThan(0.8);
+    expect(open(at(37.908, -122.664))).toBeLessThan(0.1); // Bolinas Lagoon
+    expect(open(at(37.875, -122.49))).toBeLessThan(0.1); // Richardson Bay
+    expect(open(at(37.8575, -122.475))).toBeLessThan(0.1); // off Sausalito
+    // Walking from Stinson Beach's main street out to sea: the beach shelves gently, so open
+    // water under 4.5 m deep (where the surf breaks) runs out at least 50 m from the sand.
+    const town = world.places.towns[0];
+    let shore = -1,
+      surfZone = 0;
+    for (let s = 0; s < 1000; s += 5) {
+      const x = town.x - 0.43 * s,
+        z = town.z + 0.9 * s;
+      const depth = -world.terrain.heightAt(x, z);
+      if (depth <= 0) continue;
+      if (shore < 0) shore = s;
+      if (depth < 4.5 && exposureAt(ocean, x, z) > 0.5) surfZone = s - shore;
+      else if (depth >= 4.5) break;
+    }
+    expect(shore).toBeGreaterThan(0);
+    expect(surfZone).toBeGreaterThan(50);
   });
 
   it('leaves every parked vehicle at home while nobody has touched it', () => {
@@ -341,8 +398,9 @@ describe('the real Mill Valley map', () => {
     const t = world.terrain;
     let deepest = 0,
       shallowNearShore = true;
+    // East of downtown: the bay. The Pacific coast has real cliffs that drop straight down.
     for (let r = 1; r < t.rows - 1; r++)
-      for (let c = 1; c < t.cols - 1; c++) {
+      for (let c = Math.ceil(-t.minX / t.cell); c < t.cols - 1; c++) {
         const h = t.heights[r * t.cols + c];
         deepest = Math.min(deepest, h);
         if (h >= 0) continue;

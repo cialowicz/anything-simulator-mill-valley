@@ -1,11 +1,12 @@
-// The playable area: Mill Valley, the east flank of Mt. Tamalpais, and the west shore of
-// Richardson Bay. World coordinates are meters from the origin in downtown Mill Valley,
-// with +x east, +y up and +z south.
+// The playable area: Mill Valley and Mt. Tamalpais, west over the mountain to Stinson Beach
+// and the Pacific, south to Muir Beach, and east across Richardson Bay to Sausalito. World
+// coordinates are meters from the origin in downtown Mill Valley, with +x east, +y up and
+// +z south.
 export const area = {
-  south: 37.872,
-  west: -122.585,
+  south: 37.848,
+  west: -122.672,
   north: 37.935,
-  east: -122.495,
+  east: -122.47,
   // Lytton Square, downtown Mill Valley.
   origin: { lat: 37.90649, lon: -122.54801 },
 };
