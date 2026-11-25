@@ -1,6 +1,6 @@
 # Police
 
-**Status** — Approved, in progress
+**Status** — Approved and implemented
 
 Mill Valley has a police force: black-and-white cruisers patrolling with the traffic and parked outside the real Mill Valley Police Department, officers walking downtown, and two on duty at the station door. Take a cruiser and you can run its lights and siren.
 
@@ -8,7 +8,7 @@ Mill Valley has a police force: black-and-white cruisers patrolling with the tra
 
 - A full-size sedan in black with a white roof and white front doors. It has a red-and-blue light bar on the roof and a push bar on the front.
 - It drives like the sedan, with a little more power (150 kW) and a 60 m/s top speed.
-- **L** switches its lights and siren on or off while you drive it. The light bar flashes red and blue, alternating twice a second, and the siren wails. The HUD says **Lights and siren on** or **off**.
+- **L** switches its lights and siren on or off while you drive it. The light bar flashes red and blue, alternating twice a second, and the siren wails ([spec 10](10-sound.md)). The HUD says **Lights and siren on** or **off**.
 - It's on the **Your car** list and can be made yours at a garage, like any car.
 
 ## Police in town

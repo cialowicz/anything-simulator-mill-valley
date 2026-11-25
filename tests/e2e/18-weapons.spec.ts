@@ -20,7 +20,8 @@ test('fire the pistol at a car, then knock someone over with the bat', async ({ 
   const carId = await page.evaluate(() => {
     const { game, traffic, world } = (window as unknown as { simulator: Sim }).simulator;
     const w = game.walker;
-    const car = [...traffic.cars].sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
+    // The nearest car (not a motorcycle: its rider would take the shot).
+    const car = [...traffic.cars].filter((c) => c.width > 1.2).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
     car.stunned = 1e9;
     car.speed = 0;
     const p = traffic.pointAt(car.edge, car.forward, car.s + 10, car.lane);
