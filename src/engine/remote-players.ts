@@ -2,7 +2,7 @@
 // parachute), their vehicles, name tags over their heads, and markers for the map. Drawn
 // from the lobby client's pose tracks, a little in the past so motion is smooth. Also builds
 // the pose this device sends.
-import { type AppBase, Quat, Vec3 } from 'playcanvas';
+import { type AppBase, type Entity, Quat, Vec3 } from 'playcanvas';
 import { sanitizeHero } from '../gameplay/character';
 import { beaconColor } from '../gameplay/police';
 import type { Simulation, Tumble, Walker } from '../gameplay/simulation';
@@ -14,6 +14,7 @@ import { VehicleRig, WalkerActor, type Hold } from './actors';
 import { night } from './meshes';
 import type { LobbyClient } from '../net/client';
 import { playerColor, presenceRules, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
+import { pillion, type Ride, type Rides } from '../gameplay/seats';
 
 /** Heading from a rotation: 0 faces north (-z), positive turns left. */
 function headingOf(q: Quat) {
@@ -23,6 +24,8 @@ function headingOf(q: Quat) {
 
 /** The pose this device sends: on foot, or the vehicle you're in as your screen draws it. */
 export function localPose(game: Simulation, drawn: (id: string) => { position: Vec3; rotation: Quat } | null, hold: Hold | undefined): NetPose | null {
+  const seat = game.mode === 'passenger' ? game.passenger : null;
+  if (seat) return { k: 'seat', of: seat.driver, seat: seat.seat, x: seat.eye.x, y: seat.eye.y, z: seat.eye.z, yaw: game.walker.yaw };
   const e = game.current;
   if (e) {
     const at = drawn(e.id);
@@ -102,6 +105,24 @@ function walkerOf(p: FootPose): Walker {
 }
 
 const models = new Map<string, VehicleModel>();
+
+/** A motorcycle's pillion seat in the world (where a passenger sits), and the bike's rotation. */
+function pillionSaddle(root: Entity, model: VehicleModel) {
+  const seat = (model as Partial<{ seat: [number, number, number] }>).seat;
+  if (!seat) return null;
+  const point = new Vec3();
+  root.getWorldTransform().transformPoint(new Vec3(seat[0] + pillion[0], seat[1] + pillion[1], seat[2] + pillion[2]), point);
+  return { point, rotation: root.getRotation().clone() };
+}
+
+/** The vehicle you're driving, as your screen draws it: where others' passengers in it sit. */
+export interface OwnVehicle {
+  root: Entity;
+  /** Its built model, and which vehicle it is. */
+  built: VehicleModel;
+  model: ModelId;
+  speed: number;
+}
 
 /** A vehicle someone else is driving: the model, with turning wheels and propellers. */
 class RemoteVehicle {
@@ -183,9 +204,14 @@ export interface PlayerMarker {
   yaw: number;
 }
 
-export class RemotePlayers {
+export class RemotePlayers implements Rides {
   private readonly remotes = new Map<string, Remote>();
   private readonly tags: HTMLElement;
+  /** The vehicle you're driving (for drawing your passengers), set by the game. */
+  own: () => OwnVehicle | null = () => null;
+  /** Someone took a seat in your vehicle. */
+  onBoard: (name: string) => void = () => {};
+  private riders = new Set<string>();
 
   constructor(
     private readonly app: AppBase,
@@ -207,6 +233,14 @@ export class RemotePlayers {
     for (const [id, r] of this.remotes) if (!here.has(id)) this.remove(id, r);
     if (!client || !client.view) return;
     const time = client.drawTime();
+    // The driver hears when someone climbs into their vehicle.
+    const riders = new Set<string>();
+    for (const player of present) {
+      const pose = client.tracks.get(player.id)?.sample(time);
+      if (pose?.k === 'seat' && pose.of === client.id && this.own()) riders.add(player.id);
+    }
+    for (const id of riders) if (!this.riders.has(id)) this.onBoard(client.view.players.find((p) => p.id === id)?.name ?? 'Someone');
+    this.riders = riders;
     for (const player of present) {
       const pose = client.tracks.get(player.id)?.sample(time) ?? null;
       if (!pose) continue;
@@ -228,7 +262,7 @@ export class RemotePlayers {
       // The name tag, in the player's color, within range and in front of the camera.
       const color = playerColor(client.view, player.id);
       // Just above the head, or the roof of the vehicle.
-      const head = pose.y + (pose.k === 'ride' ? (specs[pose.model as ModelId]?.height ?? 2) + 0.5 : 2.0);
+      const head = pose.y + (pose.k === 'ride' ? (specs[pose.model as ModelId]?.height ?? 2) + 0.5 : pose.k === 'seat' ? 0.6 : 2.0);
       const near = Math.hypot(pose.x - eye.x, pose.y - eye.y, pose.z - eye.z) < presenceRules.tagRange;
       const screen = near ? this.project(pose.x, head, pose.z) : null;
       r.tag.hidden = !screen;
@@ -245,6 +279,16 @@ export class RemotePlayers {
       this.dropVehicle(r);
       const hold: Hold | undefined = p.w ? { weapon: p.w, pitch: p.pitch, swing: -1, recoil: 0 } : undefined;
       r.walker.update(dt, walkerOf(p), true, hold);
+      return;
+    }
+    if (p.k === 'seat') {
+      // A passenger: hidden inside cars and airplanes, as drivers are; on a motorcycle's pillion.
+      this.dropVehicle(r);
+      const host = this.hostOf(p.of);
+      const spec = host ? specs[host.model] : null;
+      const seat = host && spec?.kind === 'car' && spec.bike ? pillionSaddle(host.root, host.built) : null;
+      if (seat && spec?.kind === 'car') r.walker.ride(dt, seat, spec.style, host!.speed, spec.wheelRadius);
+      else r.walker.person.visible = false;
       return;
     }
     if (!(p.model in specs)) {
@@ -275,6 +319,56 @@ export class RemotePlayers {
     r.walker.person.root.destroy();
     r.tag.remove();
     this.remotes.delete(id);
+  }
+
+  /** The vehicle player `id` is driving as drawn here: someone else's, or yours. */
+  private hostOf(id: string): OwnVehicle | null {
+    if (id === this.client()?.id) return this.own();
+    const r = this.remotes.get(id);
+    if (!r?.vehicle || r.pose?.k !== 'ride') return null;
+    return { root: r.vehicle.rig.root, built: r.vehicle.rig.model, model: r.vehicle.model, speed: r.pose.speed };
+  }
+
+  /** Your seat on the pillion of motorcycle someone else rides, if that's where you are. */
+  pillionOf(driver: string) {
+    const host = this.hostOf(driver);
+    const spec = host ? specs[host.model] : null;
+    const seat = host && spec?.kind === 'car' && spec.bike === 'motorcycle' ? pillionSaddle(host.root, host.built) : null;
+    return seat && spec?.kind === 'car' ? { seat, style: spec.style, speed: host!.speed, wheelRadius: spec.wheelRadius } : null;
+  }
+
+  // Rides: the vehicles others drive, for riding along.
+
+  get me() {
+    return this.client()?.id ?? null;
+  }
+
+  all(): Ride[] {
+    const client = this.client();
+    if (!client?.view) return [];
+    const time = client.drawTime();
+    const out: Ride[] = [];
+    for (const [id, r] of this.remotes) {
+      const p = r.pose;
+      if (p?.k !== 'ride' || !r.vehicle) continue;
+      const spec = specs[r.vehicle.model];
+      // Velocity from where it was drawn a tenth of a second ago.
+      const before = client.tracks.get(id)?.sample(time - 0.1);
+      const position = new V3(p.x, p.y, p.z);
+      const orientation = new BodyQuat(...p.q);
+      const velocity =
+        before?.k === 'ride' && before.model === p.model ? position.sub(new V3(before.x, before.y, before.z)).scale(10) : orientation.rotate(new V3(0, 0, -1)).scale(p.speed);
+      const airborne = spec.kind === 'plane' && p.y - this.world.ground(p.x, p.z, p.y + 1).y > 1.5;
+      const aboard: Ride['aboard'] = [];
+      for (const [other, o] of this.remotes) if (other !== id && o.pose?.k === 'seat' && o.pose.of === id) aboard.push({ id: other, seat: o.pose.seat });
+      const name = client.view.players.find((pl) => pl.id === id)?.name ?? 'Player';
+      out.push({ driver: id, name, model: r.vehicle.model, position, orientation, velocity, airborne, ramp: p.ramp, aboard });
+    }
+    return out;
+  }
+
+  get(driver: string) {
+    return this.all().find((r) => r.driver === driver);
   }
 
   /** Everyone present, where they're drawn, in their colors: for the map. */

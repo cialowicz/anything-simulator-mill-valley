@@ -1,6 +1,6 @@
 # Playing together
 
-Up to 12 players on the home network play in one game, served from the Mac by `npm run lan`. Each player uses a browser, and the iPads use Safari. This spec grows phase by phase (see the [roadmap](../ROADMAP.md)). So far it covers the server, the lobby, and seeing each other in the town. A shared town, with the same traffic, people and animals for everyone, comes next.
+Up to 12 players on the home network play in one game, served from the Mac by `npm run lan`. Each player uses a browser, and the iPads use Safari. This spec grows phase by phase (see the [roadmap](../ROADMAP.md)). So far it covers the server, the lobby, seeing each other in the town, and riding together. A shared town, with the same traffic, people and animals for everyone, comes next.
 
 ## The server
 
@@ -101,6 +101,38 @@ The server checks every update: numbers must be finite and inside the map, and n
 Each player has a color, from a palette of 12 in seating order. In capture the flag, players take their team's color instead.
 
 For now, others are only drawn: they aren't solid, and shots pass through them. A car someone else is driving still sits parked on your device too. Both change with the shared town (phase 3) and the games (phase 4).
+
+### Riding together
+
+Several players can ride in one vehicle. Whoever gets in first drives it, and the others ride along as passengers.
+
+| Vehicle | Seats | Vehicle | Seats |
+| --- | --- | --- | --- |
+| Minivan | 7 | Fiat 126p, compact, coupe | 4 |
+| Audi RS 6, SUV, hatchback, sedan, wagon, police cruiser, off-roader | 5 | Trail pickup (one bench) | 3 |
+| C-130 Hercules (2 in the cockpit, 10 in the hold) | 12 | Sports car, A-37 (side by side) | 2 |
+| Cessna 172 | 4 | Scooter, sport bike, cruiser (a pillion seat) | 2 |
+| | | Bicycles, dirt bike | 1 |
+
+Every vehicle's count is `seats` in `src/gameplay/vehicles.ts`. The driver's seat is seat 0. The front passenger seat is seat 1, then the back rows from left to right.
+
+- **Getting in.** Walk up to a vehicle another player is driving and the prompt reads, for example, "E · Enter SUV with Sam". It's offered within 3 m of a door, while the vehicle is going under 1.5 m/s, and on the ground. Pressing E takes the free seat nearest to you. Their vehicle wins over the parked copy of it on your device. A full vehicle offers nothing.
+- **Riding.** You can't drive, shoot, or fast travel. The chase camera follows the vehicle as your screen draws it, and `V` switches to the view from your seat. The touch screen shows only Use (to get out) and the actions menu. The message line says "Riding with Sam · E to get out".
+- **What you send.** A seat pose names the driver and your seat number, along with where your seat is, for the map and your name tag. The server checks it like any other pose: the driver's id is a short word and the seat is a whole number from 1 to 15.
+- **Two players, one seat.** If two passengers take the same seat at once, whoever joined the lobby first keeps it. The other moves to the next free seat, or is put out beside the vehicle if there's none ("No seat left").
+- **Getting out.** E puts you out beside your seat's door, on your own feet. Out of a car moving faster than 4 m/s you tumble, as a driver does. In an airplane in the air, you're told "Land before exiting". From the C-130's hold with its ramp down, you jump out the back in free fall, as the pilot can.
+- **When the ride ends.** If the driver gets out, drives off in another vehicle, leaves, or isn't seen for 3 seconds, you're put out where your seat was ("Your ride's over"). If you're knocked out, you slump out beside it.
+- **How passengers are drawn.** Inside cars and airplanes, passengers are hidden, as drivers are. On a motorcycle's pillion seat, the passenger sits behind the rider. The driver sees "Sam hopped in" when someone takes a seat.
+- **For now** a passenger hears the town but not the vehicle's engine, and sees no speedometer.
+
+| Check | Pass condition |
+| --- | --- |
+| Seat counts and places (`seats.test.ts`) | Every vehicle has the seats in the table. Each seat is inside the vehicle and at least 0.35 m from every other, and seat 0 is the driver's eye. The C-130's passengers sit in the hold, and a pillion rider sits behind the rider. |
+| Taking a seat (`seats.test.ts`) | The free seat nearest you, never the driver's, or none when it's full. Of two players in one seat, whoever joined first keeps it, and the other moves to the next free seat or has none. |
+| Seat poses (`presence.test.ts`) | A seat pose is accepted with only its known fields. A bad driver id or a seat outside 1–15 is refused. Poses blend within one seat, and hold across a change of seat or driver. |
+| Riding along (`passengers.test.ts`) | Offered within 3 m of a door, ahead of the parked copy, but not while the vehicle moves, flies or is full. You ride in your seat as it moves, and can't drive, shoot, travel or reset. Getting out works beside your seat's door, tumbling over 4 m/s. An airplane in the air says to land, and the C-130's open ramp drops you in free fall. A ride that ends puts you out where you were. A contested seat moves you or puts you out. A knockout slumps you out. Touch shows only Use and the actions menu. |
+| Riding together in the browser (e2e) | One player takes the Audi's wheel. The other is offered "Audi RS 6 Avant with (name)", gets in beside them, and the driver sees "(name) hopped in". The passenger is carried over 10 m as the car drives, and gets out on foot beside the car. |
+
 
 ### The map
 

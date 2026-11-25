@@ -62,6 +62,9 @@
 - [README and player's guide](docs/how-to-play.md) — A new README with screenshots of driving, flying, the C-130 and parachute, zombies at dusk, the police, diving and the surf, plus a player's guide covering every vehicle, weapon, monster, mission, activity and key.
 - [Solid where it's drawn](specs/23-parks-and-trees.md#trees-from-the-scan) — Cars and people stop at what they see: tree trunks (each bay laurel stem too) are measured from the drawn tree; park equipment, benches, props and poles get circles and turned boxes fitted to their models; car footprints fill out their corners; the airfields' hangars, towers, pumps and windsocks and the race gates are solid; and streetlights and signs on hills, which were passable, now stand solid.
 - [No flicker](specs/07-low-poly-look.md) — Roads, windows, trim and paint stop z-fighting, with camera-relative projection, depth layers and a 0.3 m third-person near plane. Bay water fades clear at the waterline and wins near ties with the shore.
+- [Riding together](specs/31-multiplayer.md#riding-together) — In multiplayer, walk up to a car someone else is driving and ride along: SUVs, sedans and hatchbacks seat 5, the minivan 7, the pickup 3, the sports car and A-37 2, the Cessna 4, the C-130 12 (and you can jump from its open ramp), with pillion seats on motorcycles. Whoever joined first keeps a contested seat.
+- [Audi RS 6 Avant](specs/04-driving-physics.md) — A 441 kW twin-turbo V8 estate with all-wheel drive that corners at 0.98 g and seats five. One waits downtown, and they turn up in traffic and parked around town.
+- [Drivetrains and reverse](specs/04-driving-physics.md) — Front drive pushes a little wide on the throttle, rear drive tucks in a little, and all-wheel drive stays neutral and grips far better on dirt and steep hills. Reverse is twice as brisk, up to 20 mph. The C-130's chase camera pulls back to 40 m, outside the airplane.
 
 ## In progress
 

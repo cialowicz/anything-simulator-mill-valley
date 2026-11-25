@@ -2,7 +2,7 @@
 
 **Status** — Approved and implemented
 
-Every car and truck is a real rigid body. It has mass, a center of gravity, rotational inertia, and four sprung wheels. A car squats when it accelerates, dives when it brakes, and leans in corners. It skids when the tires run out of grip and can roll over if you try hard enough. The same rules apply to all eleven ground vehicles. Their numbers in `src/gameplay/vehicles.ts` make each one feel different.
+Every car and truck is a real rigid body. It has mass, a center of gravity, rotational inertia, and four sprung wheels. A car squats when it accelerates, dives when it brakes, and leans in corners. It skids when the tires run out of grip and can roll over if you try hard enough. The same rules apply to all twelve ground vehicles. Their numbers in `src/gameplay/vehicles.ts` make each one feel different.
 
 ## Model
 
@@ -22,6 +22,7 @@ Every car and truck is a real rigid body. It has mass, a center of gravity, rota
 | Vehicle | g | Vehicle | g |
 | --- | --- | --- | --- |
 | Sports car | 1.0 | Wagon | 0.86 |
+| Audi RS 6 Avant | 0.98 | | |
 | Hatchback (a hot hatch) | 0.95 | Compact | 0.85 |
 | Coupe | 0.92 | SUV | 0.8 |
 | Police cruiser | 0.9 | Minivan, trail pickup | 0.78 |
@@ -31,6 +32,12 @@ Every car and truck is a real rigid body. It has mass, a center of gravity, rota
 
   On dirt, grass or mud the surface sets the limit instead, when it's lower.
 - **Drivetrain.** Engine force is limited by tire grip and by the vehicle's power (force × speed ≤ power). Traction control gives the engine only the grip that cornering leaves on each tire, so full throttle in a turn doesn't break the tires loose. The handbrake still locks the rear wheels for slides and drifts. Front-, rear-, and all-wheel drive split the force between the axles. Aerodynamic drag sets the top speed. Rolling resistance slows a coasting car.
+- **How each drivetrain feels** (`drivetrains` in `src/physics/car.ts`). The effects scale with how hard the engine pulls: throttle × the drive force available at this speed, as a share of half the car's weight times its grip. They're strongest flooring it at low speed and fade at the top end.
+  - *Front drive* (compact, hatchback, sedan, wagon, minivan) understeers a little. Its rear tires grip 14% more than the fronts, against 10% for the others. On the throttle the steering asks up to 14% less slip of the front tires, which are pulling as well as steering, so the nose runs a little wide.
+  - *Rear drive* (Fiat 126p, coupe, sports car, police cruiser) oversteers a little. On the throttle the steering asks up to 8% more slip, as the push from behind tightens the line, and stability control allows up to 20% more rotation.
+  - *All-wheel drive* (Audi RS 6, SUV, off-roader, trail pickup) is neutral. It grips 15% better on dirt, grass, sand and mud, and with four driven wheels it climbs steep loose hills that two-wheel drive spins out on.
+  - Bikes keep their own balance and aren't affected.
+- **Reverse.** It pulls at up to 0.4 g, easing off over the last 1.5 m/s before its top speed of 9 m/s (20 mph). Holding `S` asks for full reverse.
 - **Surfaces.** Grip multipliers are pavement 1.0, dirt 0.72, grass 0.6, sand 0.5, the race mud 0.45, and water 0.3. In water deeper than 0.7 m the engine floods until reset.
 - **Body contacts.** The corners of the body push out of the ground, so an upside-down car rests on its roof. Footprints of buildings and other vehicles collide with impulses. A car that hits a wall bounces and spins depending on where it hits. A car's footprint is a row of circles as wide as the body, spaced closely enough that its sides dip in by under 1/12 of the half-width. A small circle in each corner fills out the body's square corners. Without them, a corner would poke 40% of the half-width out of the row and sink into trees and posts. NPC traffic uses the same footprint. Obstacles in the world (trunks, poles, park equipment, props) are upright circles or turned boxes, each with a top and, for parts held up overhead like an arch, an underside.
 - **Parking.** A vehicle that nobody drives and that has settled sleeps until something hits it. Parked vehicles start settled on their suspension, level with the ground under them.
@@ -40,7 +47,7 @@ Every car and truck is a real rigid body. It has mass, a center of gravity, rota
 | Input | Result |
 | --- | --- |
 | `W` | Throttle. Stays effective uphill on the steepest Mill Valley streets in every vehicle. |
-| `S` | Brake while rolling forward, then reverse once nearly stopped. |
+| `S` | Brake while rolling forward, then reverse once nearly stopped, up to 20 mph. |
 | `A` / `D` | Steer. Steering eases in and out and narrows with speed so the car stays stable on the highway. |
 | `Space` | Handbrake. This locks the rear wheels: the car slides and the back steps out in a turn. |
 | Mouse | Look around. In third person, the chase camera follows the car's heading. |
@@ -63,6 +70,8 @@ These checks are unit tests in `tests/unit/car-physics.test.ts`, except where ma
 | A little skidding (`car-physics.test.ts`) | Turning in hard at 20 m/s, the sedan, sports car and SUV squeal their front tires within 1.2 s, then go quiet, with no rear skidding and under 10° sideways. On dirt and grass, the sedan, SUV, Fiat 126p and sports car slide at full lock (over 0.2 wheel-seconds of skidding, 4–40° sideways) and are going straight again within 2 s of straightening. Flooring it at full lock from 10 m/s, only the sports car, coupe and police cruiser kick the tail out (over 0.2 s of rear skidding, over 10° sideways), and lifting catches them within 2 s. |
 | Composed in turns | Every car but the three power-sliders at full steering and full throttle for 1.5 s from 12 and from 25 m/s, then straight on: under 2 wheel-seconds of front-tire squeal and no rear skidding, never more than 8° sideways to its path, cornering at over 0.75 × its rating, and the heading swings back at under 3°/s once the wheel is straight. From a standstill at full steering and full throttle, every car and bike but the power-sliders pulls away with at most a chirp from the front tires (under 1 wheel-second in 3 s) and no rear skidding. Turning right, the right front wheel turns further than the left, both square to one turning center. The path's turn rate matches the yaw rate in a steady turn. |
 | Climbs hills | Every car climbs a 25% grade from a standstill. |
+| Drivetrains | One sedan three ways, holding 15 and 25 m/s at full steering and full throttle: front drive corners at least 0.02 g under all-wheel drive, rear drive at least 0.01 g over it, each within 10% of it, with no rear skidding. On dirt (10 and 15 m/s) and grass (12 m/s), all-wheel drive corners at least 0.1 g harder than either. Up a 35% dirt grade, all-wheel drive climbs more than twice as far in 6 s. |
+| Reverse | Every car backs up past 6 m/s within 2 s of full reverse, and tops out within 1 m/s under 9 m/s. Holding `S` in the game backs up past 6 m/s in 2.5 s (`vehicle-switching.test.ts`). |
 | Walls | Driving into a building at 10 m/s stops the car outside the footprint without passing through it. |
 | Footprints (`colliders.test.ts`) | Every car's footprint reaches within 0.13 m of each corner of its body and never past the body. Up to the roof, no part of a car's body model is more than 0.13 m outside its footprint. |
 | Box obstacles (`colliders.test.ts`) | A circle beside a turned box is pushed straight off its face, one past its end is pushed off the corner, and one inside it is pushed out of the nearest side. |

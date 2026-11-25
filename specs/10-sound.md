@@ -12,7 +12,7 @@ Car and motorcycle engines, tires, wind and horns are synthesized live with the 
 | --- | --- | --- | --- |
 | Air-cooled twin | Maluch | 2 cylinders, evenly every 360° | 800–5500 |
 | Inline four | Compact, coupe, hatchback, minivan, sedan, SUV, wagon | 4, every 180° | 900–6000 |
-| Cross-plane V8 | Trail pickup, off-roader, sports car, police cruiser | 8, every 90°, into two exhaust banks that each fire unevenly, which makes the burble | 800–6000 |
+| Cross-plane V8 | Trail pickup, off-roader, sports car, police cruiser, Audi RS 6 | 8, every 90°, into two exhaust banks that each fire unevenly, which makes the burble | 800–6000 |
 | Scooter single | Scooter | 1, with a CVT that holds the revs | 1600–8000 |
 | Dirt-bike single | Dirt bike | 1, rough and loud, crackling off the gas | 1400–10000 |
 | Sport-bike four | Sport bike | 4, every 180°, with an airbox howl | 1200–12000 |

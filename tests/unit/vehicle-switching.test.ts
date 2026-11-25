@@ -8,6 +8,20 @@ const twins: ParkingSpot[] = [
   { id: 'second', model: 'compact', x: 100, z: 20, yaw: 0 },
 ];
 
+describe('reversing', () => {
+  it('backs up past 6 m/s within 2.5 s of holding S from a stop, topping out near 20 mph', () => {
+    const g = testGame({}, [twins[0]]);
+    g.resume();
+    Object.assign(g.walker, g.entryPoint('first', -1));
+    g.interact();
+    hold(g, ['KeyS'], 2.5);
+    expect(-g.car!.speed).toBeGreaterThan(6);
+    hold(g, ['KeyS'], 5);
+    expect(-g.car!.speed).toBeGreaterThan(8);
+    expect(-g.car!.speed).toBeLessThan(9.3);
+  });
+});
+
 describe('parked vehicle handoffs', () => {
   it('places thirteen unique instances and makes each reachable from its entry point', () => {
     const g = testGame();

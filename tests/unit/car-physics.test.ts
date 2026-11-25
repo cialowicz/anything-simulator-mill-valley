@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Car, powerSlides, type CarControls } from '../../src/physics/car';
+import { Car, powerSlides, reverse, type CarControls } from '../../src/physics/car';
 import { flatWorld, grip as surfaceGrip, type PhysicsWorld, type Surface } from '../../src/physics/world';
 import { leanAngle, specs, type CarSpec } from '../../src/gameplay/vehicles';
 import { gravity } from '../../src/physics/rigid-body';
@@ -421,6 +421,87 @@ describe('staying composed', () => {
       if (car.wheels.some((w) => w.skidding)) skid = true;
     }
     expect(skid).toBe(true);
+  });
+});
+
+/**
+ * Full steering and full throttle for 3 s with the speed held at `speed`: the sideways pull in
+ * g over the last second, and how long the rear tires skidded.
+ */
+function onPower(spec: CarSpec, speed: number, surface: Surface = 'pavement') {
+  const world = flatWorld({ surface });
+  const car = launched(spec, speed, world);
+  let g = 0,
+    n = 0,
+    rear = 0;
+  car.controls = { ...idle, steer: 1, throttle: 1 };
+  for (let t = 0; t < 3; t += dt) {
+    car.step(dt, world);
+    car.body.velocity = car.body.velocity.scale(speed / car.body.velocity.length());
+    rear += car.wheels.filter((w) => w.skidding && !w.front).length * dt;
+    if (t > 2) {
+      g += (Math.abs(car.body.angular.y) * speed) / gravity;
+      n++;
+    }
+  }
+  return { g: g / n, rear };
+}
+
+describe('drivetrains', () => {
+  // One car three ways, so only the drivetrain differs.
+  const sedanWith = (drive: CarSpec['drive']) => ({ ...specs.sedan, drive }) as CarSpec;
+
+  it('makes front drive run a little wide on the throttle, rear drive tuck in, and all-wheel drive neutral', () => {
+    for (const speed of [15, 25]) {
+      const [front, all, rear] = (['front', 'all', 'rear'] as const).map((d) => onPower(sedanWith(d), speed));
+      expect(front.g, `${speed} m/s: front drive understeers`).toBeLessThan(all.g - 0.02);
+      expect(rear.g, `${speed} m/s: rear drive oversteers`).toBeGreaterThan(all.g + 0.01);
+      // Slightly: still within 10% of neutral, and the tail never lets go.
+      for (const r of [front, rear]) expect(Math.abs(r.g - all.g) / all.g).toBeLessThan(0.1);
+      for (const r of [front, all, rear]) expect(r.rear).toBeLessThan(0.05);
+    }
+  });
+
+  it('grips better on dirt and grass with all-wheel drive', () => {
+    for (const [surface, speed] of [
+      ['dirt', 10],
+      ['dirt', 15],
+      ['grass', 12],
+    ] as const) {
+      const [front, all, rear] = (['front', 'all', 'rear'] as const).map((d) => onPower(sedanWith(d), speed, surface).g);
+      expect(all, `${surface} at ${speed} m/s`).toBeGreaterThan(Math.max(front, rear) + 0.1);
+    }
+  });
+
+  it('climbs a steep dirt hill with all-wheel drive that two-wheel drive struggles up', () => {
+    // Meters up the hill after 6 s of full throttle from a stop.
+    const climbed = (layout: CarSpec['drive']) => {
+      const world = flatWorld({ slope: 0.35, surface: 'dirt' });
+      const car = new Car(sedanWith(layout));
+      car.place(world, 0, 0, 0);
+      car.body.wake();
+      drive(car, world, 6, { throttle: 1 });
+      return -car.body.position.z;
+    };
+    const all = climbed('all');
+    expect(all).toBeGreaterThan(2 * climbed('front'));
+    expect(all).toBeGreaterThan(2 * climbed('rear'));
+  });
+});
+
+describe('reverse', () => {
+  it.each(cars.filter((s) => !s.bike).map((s) => [s.name, s] as const))('%s backs up briskly to about 20 mph', (_, spec) => {
+    const world = flatWorld();
+    const car = new Car(spec);
+    car.place(world, 0, 0, 0);
+    car.body.wake();
+    drive(car, world, 2, { throttle: -1 });
+    // Quicker than the old 6 m/s crawl within two seconds…
+    expect(-car.speed).toBeGreaterThan(6);
+    drive(car, world, 6, { throttle: -1 });
+    // …and topping out at reverse's limit.
+    expect(-car.speed).toBeGreaterThan(reverse.top - 1);
+    expect(-car.speed).toBeLessThan(reverse.top + 0.3);
   });
 });
 

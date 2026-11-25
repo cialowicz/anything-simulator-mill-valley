@@ -361,6 +361,33 @@ const shapes: Record<Exclude<CarStyle, BikeStyle>, (f: Frame) => CarShape> = {
     bumper: steel,
     rim: 0xd8dcdf,
   }),
+  // A low, wide estate: a long roof sloping down to a raked tailgate, slim lights, dark wheels.
+  rs6: (f) => ({
+    front: f.zF + 0.06,
+    back: f.zR - 0.06,
+    top: [
+      [f.zF + 0.06, 0.6],
+      [f.zF + 0.36, 0.76],
+      [-0.98, 0.84],
+      [2.36, 0.84],
+      [f.zR - 0.06, 0.8],
+    ],
+    cabin: [
+      [-0.98, 0.84],
+      [-0.34, 1.38],
+      [-0.1, 1.44],
+      [2.06, 1.42],
+      [2.4, 0.84],
+    ],
+    glassEdges: [true, false, false, true],
+    pillars: [0.6, 1.62],
+    tumble: 0.84,
+    ends: 0.9,
+    lights: 'slim',
+    bumper: charcoal,
+    rim: 0x2b2e31,
+    rocker: charcoal,
+  }),
   offroad: (f) => ({
     front: f.zF + 0.08,
     back: f.zR - 0.3,
@@ -697,6 +724,29 @@ function details(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: Col
             m.box(sign * (hw + 0.004), y1 + 0.02, (z0 + z1) / 2, 0.02, 0.035, z1 - z0 + 0.04, 0xe8d9b5);
           }
       }
+      break;
+    }
+    case 'rs6': {
+      // Black roof rails.
+      const z0 = s.cabin[2][0] + 0.15,
+        z1 = s.cabin[3][0] - 0.1;
+      const rail = hw * 0.86 * s.tumble * 0.82;
+      for (const sign of [-1, 1]) m.box(sign * rail, roof + 0.04, (z0 + z1) / 2, 0.04, 0.025, z1 - z0, charcoal);
+      // A small spoiler over the tailgate glass.
+      m.box(0, s.cabin[3][1] - 0.01, s.cabin[3][0] + 0.06, f.W * 0.62, 0.035, 0.16, paint);
+      // The wide black grille, with intakes either side and a splitter below.
+      const nose = s.front - 0.01;
+      m.box(0, f.clr + 0.3, nose, f.W * 0.46, 0.28, 0.05, 0x17191b);
+      for (const sign of [-1, 1]) m.box(sign * hw * 0.62, f.clr + 0.16, nose, 0.36, 0.14, 0.05, 0x17191b);
+      m.box(0, f.clr + 0.04, nose - 0.03, f.W * 0.8, 0.03, 0.12, charcoal);
+      // Flared arches over the wide wheels.
+      const R = f.r * 1.15;
+      for (const sign of [-1, 1])
+        for (const a of [f.fa, f.ra]) m.box(sign * (hw - 0.03), f.r + R * 0.78, a, 0.05, 0.07, R * 2.1, shade(paint, -0.08));
+      // Two big oval exhaust tips, and a black diffuser between them.
+      const tail = s.back + 0.012;
+      m.box(0, f.clr + 0.1, tail, f.W * 0.5, 0.12, 0.05, charcoal);
+      for (const sign of [-1, 1]) m.cylinder([sign * 0.6, f.clr + 0.12, tail - 0.04], [sign * 0.6, f.clr + 0.12, tail + 0.05], 0.075, 0.075, 8, steel);
       break;
     }
     case 'offroad': {

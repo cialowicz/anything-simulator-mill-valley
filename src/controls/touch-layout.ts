@@ -38,7 +38,8 @@ export function knobOffset(dx: number, dy: number, radius = touchRules.radius) {
 
 /** What the player is doing, as far as the buttons care. */
 export interface TouchSituation {
-  mode: 'foot' | 'car' | 'plane';
+  /** On foot, driving, flying, or riding along in another player's vehicle. */
+  mode: 'foot' | 'car' | 'plane' | 'passenger';
   swimming: boolean;
   /** Falling with the parachute still closed. */
   freeFall: boolean;
@@ -67,6 +68,12 @@ export interface TouchButton {
 }
 
 export function touchButtons(s: TouchSituation): TouchButton[] {
+  // A passenger can only get out (Use), or change the view from the actions menu.
+  if (s.mode === 'passenger')
+    return [
+      { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },
+      { id: 'actions', label: '⋯' },
+    ];
   const jump = s.mode !== 'foot' ? 'Brake' : s.freeFall ? 'Chute' : s.swimming ? 'Up' : 'Jump';
   const list: TouchButton[] = [
     { id: 'jump', label: jump, key: 'Space', press: 'hold' },
@@ -97,6 +104,7 @@ export interface MenuItem {
 
 /** The ⋯ actions menu. */
 export function touchActions(s: TouchSituation): MenuItem[] {
+  if (s.mode === 'passenger') return [{ id: 'view', label: 'View', key: 'KeyV' }];
   const list: MenuItem[] = [
     { id: 'view', label: 'View', key: 'KeyV' },
     { id: 'reset', label: 'Reset', key: 'KeyR' },

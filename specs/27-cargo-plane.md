@@ -14,6 +14,8 @@ A four-propeller C-130 Hercules waits on the Richardson Bay apron. It's big, hea
 | Handling | Rolls at up to 0.7 rad/s, and turns slowly. The rudder and mouse aim work as on the other airplanes ([spec 05](05-flight.md)). |
 | Landing | Lands on either runway like the others, and brakes to a stop within 800 m of touching down. |
 | Sound | A deep, steady turboprop drone. |
+| Chase camera | 40 m back and 14 m up (`chase` in its spec), outside the airframe and high enough to look over the tail fin at the whole airplane. The Cessna's camera stays 14.5 m back and the A-37's 17 m. |
+| Seats | 12: the pilot and copilot in the cockpit, and 10 along the walls of the hold ([riding together](31-multiplayer.md#riding-together)). |
 | Where | On the Richardson Bay Airfield apron, beside the Cessna, nose toward the runway. Like every vehicle, it goes home once you leave it out of sight. |
 
 - Its body is solid along the whole fuselage. Its wings are solid only at wing height, so cars drive underneath them.
@@ -57,4 +59,5 @@ These are unit tests in `tests/unit/cargo-plane.test.ts`, except where marked.
 | Driving out | E with the ramp down on the ground rolls the car out behind the plane with you in it. E with the ramp up leaves you on foot and the car aboard. |
 | Parachute | E with the ramp down in the air drops you in free fall. Space, or 150 m above the ground, opens the parachute, which slows you to 5 m/s within 2 s. A/D turn and W/S change the glide. You land on your feet. A 20 m/s fall onto the ground without it knocks you out. |
 | Empty plane | The plane holds its height within 30 m and its heading within 10° for 20 s after you jump. |
+| Chase camera (`chase-camera.test.ts`) | For every airplane in level flight, the chase camera is outside the airframe's bounding box grown by 2 m, at least 2 m behind the tail, and the middle of the view passes over the top of the tail fin. The C-130's sits farther back than the airplane is long. |
 | In the browser | `tests/e2e/27-cargo-plane.spec.ts`: drive the Maluch into the Hercules, fly it, land, and drive out; then jump with the parachute and land. |

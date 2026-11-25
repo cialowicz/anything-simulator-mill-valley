@@ -42,11 +42,11 @@ The box at the top right always tells you what to do next, and the arrow at the 
 
 ## Driving and riding
 
-Walk up to any vehicle and press **E**. There are 22 kinds to try.
+Walk up to any vehicle and press **E**. There are 23 kinds to try.
 
 | Kind | Vehicles |
 | --- | --- |
-| Cars | Fiat 126p Maluch, Compact, Coupe, Hatchback, Sedan, Wagon, Minivan, SUV, Sports car |
+| Cars | Fiat 126p Maluch, Compact, Coupe, Hatchback, Sedan, Wagon, Audi RS 6 Avant (downtown, a 600 hp V8 wagon), Minivan, SUV, Sports car |
 | Trucks | Off-roader, Trail pickup |
 | Police | Police cruiser (press **L** for lights and siren) |
 | Bicycles | BMX, Road bike, Mountain bike |
@@ -55,8 +55,11 @@ Walk up to any vehicle and press **E**. There are 22 kinds to try.
 
 - **W** is the gas, **S** brakes and then reverses, **A/D** steer, and **Space** is the handbrake. Pull it in a corner to slide around!
 - Every vehicle has its own grip. The sports car, coupe and police cruiser can power-slide, and anything slides on dirt and grass.
+- **Drivetrains feel different.** Front-wheel-drive cars (compact, hatchback, sedan, wagon, minivan) push wide a little when you floor it in a turn. Rear-wheel-drive cars (Maluch, coupe, sports car, police cruiser) tuck their nose in a little. All-wheel drive (Audi, SUV, off-roader, pickup) stays neutral and grips far better on dirt, grass and steep hills.
+- **Reverse** tops out at about 20 mph.
 - **Taking cars:** walk up to a slow or stopped car in traffic and press **E**. Most drivers stop when you step in front of them. Some steer around you, and a few reckless ones don't stop at all.
 - **Parked cars** on driveways and residential streets become real cars when you get close, so you can take those too.
+- **Riding together:** when you're playing with others, walk up to a car someone else is driving and press **E** to ride along. You can't steer, but you can look around, and **V** shows the view from your seat. SUVs, hatchbacks and sedans seat 5, the minivan 7, the pickup 3, the sports car 2, the Cessna 4, the A-37 2, and the C-130 12. Scooters, sport bikes and cruisers have a pillion seat. Jump out of the C-130's open ramp in flight!
 - **Getting out:** **E** works at any speed. Slow, and you tuck and roll. Fast, and you ragdoll down the road, and it hurts a lot.
 - **Damage:** crashes dent the car where you hit. A badly damaged car steams, then smokes and loses power, and finally the engine is wrecked. **R** tows it back to its spot, good as new, or a garage fixes it.
 - **Your car:** a car you leave behind drives itself home once you can't see it. You can make any car or bike *yours* at a garage or in the pause menu, and it will wait for you at the start.
