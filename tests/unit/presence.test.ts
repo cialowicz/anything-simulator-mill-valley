@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../../src/gameplay/vehicles';
-import { PoseTrack, ServerClock, parseLook, parsePose, playerColor, playerColors, presenceRules, type FootPose, type RidePose } from '../../src/net/presence';
+import { PoseTrack, ServerClock, parseLook, parsePose, playerColor, playerColors, presenceRules, type FootPose, type RidePose, type SeatPose } from '../../src/net/presence';
 
 const foot = (x: number, z: number, yaw = 0, extra: Partial<FootPose> = {}): FootPose => ({
   k: 'foot',
@@ -36,6 +36,44 @@ const ride = (x: number, q: [number, number, number, number], extra: Partial<Rid
   siren: false,
   ramp: 0,
   ...extra,
+});
+
+const seat = (x: number, extra: Partial<SeatPose> = {}): SeatPose => ({ k: 'seat', of: 'p2', seat: 1, x, y: 10, z: 0, yaw: 0, ...extra });
+
+describe('a passenger’s update', () => {
+  it('names the driver and the seat, and where the seat is', () => {
+    expect(parsePose(seat(3, { seat: 4 }))).toEqual(seat(3, { seat: 4 }));
+    expect(parsePose({ ...seat(3), extra: 1 })).toEqual(seat(3));
+  });
+
+  it('refuses a bad driver id or seat number', () => {
+    for (const b of [
+      { ...seat(0), of: '' },
+      { ...seat(0), of: 'p'.repeat(40) },
+      { ...seat(0), of: '<script>' },
+      { ...seat(0), of: 7 },
+      { ...seat(0), seat: 0 },
+      { ...seat(0), seat: 16 },
+      { ...seat(0), seat: 1.5 },
+      { ...seat(0), x: NaN },
+    ])
+      expect(parsePose(b), JSON.stringify(b)).toBeNull();
+  });
+
+  it('blends between two updates in the same seat, and holds across a change of seat or vehicle', () => {
+    const track = new PoseTrack();
+    track.push(1, seat(0));
+    track.push(2, seat(10));
+    expect((track.sample(1.5) as SeatPose).x).toBeCloseTo(5);
+    const moved = new PoseTrack();
+    moved.push(1, seat(0));
+    moved.push(2, seat(10, { seat: 2 }));
+    expect((moved.sample(1.5) as SeatPose).x).toBe(0);
+    const other = new PoseTrack();
+    other.push(1, seat(0));
+    other.push(2, seat(10, { of: 'p3' }));
+    expect((other.sample(1.5) as SeatPose).x).toBe(0);
+  });
 });
 
 describe('checking an update', () => {

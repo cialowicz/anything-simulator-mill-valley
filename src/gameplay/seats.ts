@@ -1,0 +1,115 @@
+// Seats: where everyone aboard a vehicle sits, which seat a new passenger takes, and who keeps
+// a seat two players took at once. Also what the simulation knows about vehicles other
+// players drive (in multiplayer), so it can ride along in them.
+import type { Quat, V3 } from '../physics/math';
+import { specs, type ModelId, type VehicleSpec } from './vehicles';
+
+type Vec3 = [number, number, number];
+
+/** A two-wheeler's pillion seat, from the rider's: a little higher and behind. */
+export const pillion: Vec3 = [0, 0.04, 0.42];
+
+/** Seats per row, front to back: two in front (three on a single bench), then rows of two or three. */
+function rows(seats: number) {
+  if (seats <= 3) return [seats];
+  const out = [2];
+  let rest = seats - 2;
+  while (rest > 3) {
+    out.push(2);
+    rest -= 2;
+  }
+  out.push(rest);
+  return out;
+}
+
+/**
+ * Each seat's eye point in the model frame, seat 0 the driver's (the spec's eye). Then the
+ * front passenger, then the rows behind from left to right. On a two-wheeler, a pillion seat
+ * behind the rider; in the C-130, two in the cockpit and the rest along the walls of the hold.
+ */
+export function seatPoints(spec: VehicleSpec): Vec3[] {
+  const [ex, ey, ez] = spec.eye;
+  if (spec.kind === 'car' && spec.bike) return Array.from({ length: spec.seats }, (_, i): Vec3 => [0, ey + pillion[1] * i, ez + pillion[2] * i]);
+  if (spec.kind === 'plane' && spec.hold) {
+    const h = spec.hold;
+    const cockpit: Vec3[] = [spec.eye, [-ex, ey, ez]];
+    const wall = h.width / 2 - 0.4;
+    const hold = Array.from({ length: Math.max(0, spec.seats - 2) }, (_, i): Vec3 => [i % 2 ? wall : -wall, h.floor + 1.1, h.front + 1 + Math.floor(i / 2) * 1.8]);
+    return [...cockpit, ...hold].slice(0, spec.seats);
+  }
+  const side = Math.abs(ex) || 0.3;
+  const out: Vec3[] = [];
+  rows(spec.seats).forEach((n, r) => {
+    const z = ez + r * 0.9;
+    const xs = n === 1 ? [ex] : n === 2 ? [-side, side] : [-side, 0, side];
+    if (r === 0) {
+      // The driver on the left of the front row, then the rest of it.
+      out.push([...spec.eye]);
+      for (const x of xs) if (Math.abs(x - ex) > 1e-6 && out.length < n) out.push([x, ey, z]);
+    } else for (const x of xs) out.push([x, ey + 0.02, z]);
+  });
+  return out;
+}
+
+/** The free seat (not the driver's) nearest `near`, a model-frame point, or the lowest free one; null when full. */
+export function freeSeat(spec: VehicleSpec, taken: Iterable<number>, near?: Vec3): number | null {
+  const busy = new Set(taken);
+  const points = seatPoints(spec);
+  let best: number | null = null,
+    distance = Infinity;
+  for (let i = 1; i < points.length; i++) {
+    if (busy.has(i)) continue;
+    const d = near ? Math.hypot(points[i][0] - near[0], points[i][1] - near[1], points[i][2] - near[2]) : i;
+    if (d < distance) [best, distance] = [i, d];
+  }
+  return best;
+}
+
+/** True when player `a` joined the lobby before player `b` (ids are 'p' and a count). */
+export function seatedFirst(a: string, b: string) {
+  const n = (id: string) => Number(id.replace(/^\D+/, ''));
+  return n(a) !== n(b) && Number.isFinite(n(a)) && Number.isFinite(n(b)) ? n(a) < n(b) : a < b;
+}
+
+/**
+ * My seat once everyone else aboard is counted: kept unless someone who joined the lobby
+ * earlier holds it too, otherwise the next free seat; null when there's none left.
+ */
+export function settleSeat(spec: VehicleSpec, me: { id: string; seat: number }, others: { id: string; seat: number }[]): number | null {
+  const valid = me.seat >= 1 && me.seat < spec.seats;
+  const contested = others.some((o) => o.seat === me.seat && seatedFirst(o.id, me.id));
+  if (valid && !contested) return me.seat;
+  // Only those who were here first, or who sit elsewhere, keep me out of a seat.
+  return freeSeat(
+    spec,
+    others.filter((o) => o.seat !== me.seat || seatedFirst(o.id, me.id)).map((o) => o.seat),
+  );
+}
+
+/** A vehicle another player is driving, as this device draws it. */
+export interface Ride {
+  /** The driver's player id, and their name. */
+  driver: string;
+  name: string;
+  model: ModelId;
+  /** The model frame's origin (on the ground below the center of gravity) and its rotation. */
+  position: V3;
+  orientation: Quat;
+  velocity: V3;
+  airborne: boolean;
+  /** A cargo ramp's opening, 0 shut to 1 down. */
+  ramp: number;
+  /** The other passengers aboard: their player ids and seats. */
+  aboard: { id: string; seat: number }[];
+}
+
+/** The vehicles other players are driving, for riding along. */
+export interface Rides {
+  /** This device's player id. */
+  me: string | null;
+  get(driver: string): Ride | undefined;
+  all(): Ride[];
+}
+
+/** The spec of a ride. */
+export const rideSpec = (ride: Ride) => specs[ride.model];

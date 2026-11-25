@@ -1,7 +1,9 @@
 import { type Entity, Vec3 } from 'playcanvas';
 import type { Simulation } from '../gameplay/simulation';
 import type { MillValley } from '../world/map';
-import { V3 } from '../physics/math';
+import { type Quat as BodyQuat, V3 } from '../physics/math';
+import { specs, type VehicleSpec } from '../gameplay/vehicles';
+import { planeChase } from './chase';
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** A blend that was `amount` per frame at 60 fps, adjusted for a frame of `dt` seconds. */
@@ -83,6 +85,9 @@ export class CameraRig {
     }
     const c = sim.current;
     const pitch = sim.lookPitch;
+    // Riding along in another player's vehicle: its views, from your seat.
+    const ride = sim.mode === 'passenger' ? sim.passenger : null;
+    if (ride) return this.vehicleView(dt, sim, specs[ride.model], { base: ride.position, orientation: ride.orientation, eye: ride.eye, aim: null });
     if (!c) {
       const eye = new Vec3(w.x, w.y + 1.55, w.z);
       const tumbling = w.tumble !== null || w.getUp < 1;
@@ -146,38 +151,55 @@ export class CameraRig {
     }
     const p = c.physics;
     const b = p.body;
-    const spec = c.spec;
+    this.vehicleView(dt, sim, c.spec, {
+      base: b.position.add(b.up.scale(-p.cgHeight)),
+      orientation: b.orientation,
+      eye: p.toWorld(new V3(...c.spec.eye)),
+      aim: c.spec.kind === 'plane' ? sim.aim : null,
+    });
+  }
+
+  /**
+   * The view from a vehicle: from its seat in first person, or the chase camera behind it.
+   * `base` is its model-frame origin (on the ground below the center of gravity) and `eye` the
+   * seat's eye point, both in the world. `aim` is where a pilot's mouse aims; without one (in
+   * a car, or riding along as a passenger) you look around the cabin with the mouse.
+   */
+  private vehicleView(dt: number, sim: Simulation, spec: VehicleSpec, at: { base: V3; orientation: BodyQuat; eye: V3; aim: V3 | null }) {
+    const cam = this.camera;
+    const pitch = sim.lookPitch;
+    const { base, orientation, eye } = at;
+    const up = orientation.rotate(new V3(0, 1, 0));
     if (sim.firstPerson) {
-      const eye = p.toWorld(new V3(...spec.eye));
       cam.setPosition(eye.x, eye.y, eye.z);
       let dir: V3;
-      let up = b.up;
-      if (spec.kind === 'plane') {
-        dir = sim.aim;
-        up = b.up.add(new V3(0, 1, 0)).normalize();
+      let view = up;
+      if (at.aim) {
+        dir = at.aim;
+        view = up.add(new V3(0, 1, 0)).normalize();
       } else {
         const local = new V3(-Math.sin(sim.lookYaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(sim.lookYaw) * Math.cos(pitch));
-        dir = b.orientation.rotate(local);
+        dir = orientation.rotate(local);
       }
-      cam.lookAt(new Vec3(eye.x + dir.x, eye.y + dir.y, eye.z + dir.z), new Vec3(up.x, up.y, up.z));
+      cam.lookAt(new Vec3(eye.x + dir.x, eye.y + dir.y, eye.z + dir.z), new Vec3(view.x, view.y, view.z));
       return;
     }
-    const base = b.position.add(b.up.scale(-p.cgHeight));
+    const forward = orientation.rotate(new V3(0, 0, -1));
     if (spec.kind === 'plane') {
-      const aim = sim.aim;
+      const aim = at.aim ?? forward;
       const focus = new Vec3(base.x, base.y + spec.cgHeight, base.z);
-      const range = spec.style === 'a37' ? 17 : 14.5;
-      const desired = new Vec3(focus.x - aim.x * range, focus.y - aim.y * range + range * 0.2, focus.z - aim.z * range);
+      const view = planeChase(spec, [aim.x, aim.y, aim.z]);
+      const desired = new Vec3(base.x + view.eye[0], base.y + view.eye[1], base.z + view.eye[2]);
       const point = this.clear(focus, desired);
       this.smoothed = this.smoothed ? this.smoothed.lerp(this.smoothed, point, 1 - Math.exp(-dt * 12)) : point;
       cam.setPosition(this.smoothed);
-      cam.lookAt(new Vec3(focus.x + aim.x * 40, focus.y + aim.y * 40 + 2, focus.z + aim.z * 40));
+      cam.lookAt(new Vec3(base.x + view.target[0], base.y + view.target[1], base.z + view.target[2]));
       return;
     }
     // Chase camera: swing in behind the car's heading, a little lazily.
-    this.chaseYaw = angleLerp(this.chaseYaw, b.yaw, 1 - Math.exp(-dt * 3.5));
+    this.chaseYaw = angleLerp(this.chaseYaw, Math.atan2(-forward.x, -forward.z), 1 - Math.exp(-dt * 3.5));
     const yaw = this.chaseYaw + sim.lookYaw;
-    const range = (spec.kind === 'car' ? spec.length : 6) + 3.4;
+    const range = spec.length + 3.4;
     const focus = new Vec3(base.x, base.y + spec.height * 0.75 + 0.3, base.z);
     const e = 0.2 - pitch * 0.65;
     const desired = new Vec3(

@@ -35,7 +35,7 @@ export function situationOf(game: Simulation, lobby: boolean): TouchSituation {
   const spec = c?.spec;
   const fall = game.walker.fall;
   return {
-    mode: !spec ? 'foot' : spec.kind === 'plane' ? 'plane' : 'car',
+    mode: game.mode === 'passenger' ? 'passenger' : !spec ? 'foot' : spec.kind === 'plane' ? 'plane' : 'car',
     swimming: !c && game.walker.swimming,
     freeFall: !c && Boolean(fall && !fall.opened),
     weapon: c ? null : game.armory.current,

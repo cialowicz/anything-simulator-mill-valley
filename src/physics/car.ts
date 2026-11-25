@@ -14,8 +14,25 @@ export interface CarControls {
   handbrake: boolean;
 }
 
-/** How much more the rear tires grip than the fronts. */
+/** How much more the rear tires grip than the fronts, by default (all-wheel drive). */
 export const rearGrip = 1.1;
+
+/**
+ * How each drivetrain feels. Front drive understeers a little: its rear tires grip a touch
+ * more, and on the throttle the front tires, pulling as well as steering, let the nose run
+ * wide. Rear drive oversteers a little: on the throttle the push from behind tightens the
+ * line, and stability control lets it rotate a bit more. All-wheel drive is neutral, and with
+ * four driven wheels it grips better on loose ground and climbs what the others can't. The
+ * shares scale with how hard the engine pulls (see `pull`), so they fade at speed.
+ */
+export const drivetrains = {
+  front: { rearGrip: 1.14, onPower: -0.14, leeway: 0, loose: 1 },
+  all: { rearGrip, onPower: 0, leeway: 0, loose: 1.15 },
+  rear: { rearGrip, onPower: 0.08, leeway: 0.2, loose: 1 },
+} as const satisfies Record<CarSpec['drive'], { rearGrip: number; onPower: number; leeway: number; loose: number }>;
+
+/** Reverse gear: its top speed (m/s, about 20 mph) and its pull, as a share of the car's weight. */
+export const reverse = { top: 9, pull: 0.4 };
 
 /** Loose ground, where cars slide: dirt, grass, sand and mud. */
 const loose = (surface: string) => surface !== 'pavement' && surface !== 'water';
@@ -116,8 +133,9 @@ export class Car extends Vehicle {
       const limit = spec.bike ? this.wheelieLimit * ease : Infinity;
       if (controls.throttle >= 0) drive = (controls.throttle * Math.min(available, limit)) / drivenCount;
       else {
-        // Reverse gear: gentle and limited to a walking-pace-plus 6 m/s.
-        const force = Math.min(available, spec.mass * gravity * 0.3) * (this.speed < -6 ? 0 : 1);
+        // Reverse gear: gentler than first, easing off over the last 1.5 m/s to its top speed.
+        const ease = clamp((reverse.top + this.speed) / 1.5, 0, 1);
+        const force = Math.min(available, spec.mass * gravity * reverse.pull) * ease;
         drive = (controls.throttle * force) / drivenCount;
       }
     }
@@ -128,8 +146,9 @@ export class Car extends Vehicle {
       brake: (controls.brake * this.brakeForce * bias) / 2,
       locked: controls.handbrake && !wheel.front,
       // The rear tires grip a little more than the fronts, so at the limit the nose runs wide
-      // (understeer) rather than the tail stepping out: the stable setup of real cars.
-      grip: spec.grip * offroad * (wheel.front ? 1 : rearGrip),
+      // (understeer) rather than the tail stepping out: the stable setup of real cars. How much
+      // more depends on the drivetrain.
+      grip: spec.grip * offroad * (wheel.front ? 1 : spec.bike ? rearGrip : this.feel.rearGrip),
       // Powerful rear-drive cars can spin their rear tires, on pavement; loose ground is
       // slippery enough already.
       traction: !powerSlides(spec) || loose(wheel.surface),
@@ -165,7 +184,9 @@ export class Car extends Vehicle {
       // On loose ground a car's front tires run past their grip at full lock: it slides wide,
       // scrabbling, and grips again as soon as you ease off.
       const sliding = !spec.bike && front.some((w) => w.contact && loose(w.surface));
-      const steady = peak * Math.min(0.85, spec.cornering / grip);
+      // On the throttle, front drive runs a little wide and rear drive tucks in a little.
+      const power = this.pull() * this.feel.onPower;
+      const steady = peak * Math.min(0.85, spec.cornering / grip) * (1 + power);
       slip = sliding ? peak * 1.8 : steady;
       // A car's front tires squeal once pushed 15% past what a steady turn at its rating needs:
       // turning in hard, or sliding.
@@ -181,7 +202,8 @@ export class Car extends Vehicle {
       // steering backs off in step. Positive yaw turns left, where the steering is negative.
       // It allows more on loose ground, and while a powerful rear-drive car is floored.
       const rating = Math.min(spec.cornering, 0.85 * grip);
-      const leeway = (sliding ? 1.25 : powerSlides(spec) && controls.throttle > 0.7 ? 1.6 : 1.1) + 0.1 * bite;
+      const leeway =
+        (sliding ? 1.25 : powerSlides(spec) && controls.throttle > 0.7 ? 1.6 : 1.1) + 0.1 * bite + this.pull() * this.feel.leeway;
       const most = ((rating * gravity) / Math.max(this.speed, 3)) * leeway;
       const yaw = body.angular.dot(body.up);
       const over = Math.abs(yaw) - most;
@@ -242,9 +264,26 @@ export class Car extends Vehicle {
     body.angular = body.angular.addScaled(f, -body.angular.dot(f));
   }
 
-  /** Knobby (or slick) tires change grip off the pavement. */
+  /** Knobby (or slick) tires change grip off the pavement, and all-wheel drive helps there. */
   private offroad(wheel: Wheel) {
-    return wheel.surface !== 'pavement' && wheel.surface !== 'water' ? (this.spec.offroadGrip ?? 1) : 1;
+    return loose(wheel.surface) ? (this.spec.offroadGrip ?? 1) * (this.spec.bike ? 1 : this.feel.loose) : 1;
+  }
+
+  /**
+   * How hard the engine pulls, as a share of half the car's grip (0 to 1): full throttle at
+   * low speed asks a lot of the driven tires, at high speed (where power runs out) little.
+   * Bikes and reverse gear: 0.
+   */
+  private pull() {
+    const { spec, controls } = this;
+    if (spec.bike || controls.throttle <= 0) return 0;
+    const available = (spec.power * this.power) / Math.max(Math.abs(this.speed), 4);
+    return controls.throttle * Math.min(1, available / (0.5 * spec.mass * gravity * spec.grip));
+  }
+
+  /** How this car's drivetrain feels (see `drivetrains`). */
+  private get feel() {
+    return drivetrains[this.spec.drive];
   }
 
   /**

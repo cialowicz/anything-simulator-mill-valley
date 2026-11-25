@@ -92,7 +92,7 @@ describe('voices', () => {
   it('gives each vehicle its own engine', () => {
     expect(engineOf(specs.maluch).name).toBe('twin');
     for (const s of [specs.compact, specs.coupe, specs.hatchback, specs.minivan, specs.sedan, specs.suv, specs.wagon]) expect(engineOf(s).name).toBe('four');
-    for (const s of [specs.pickup, specs.offroad, specs.sport]) expect(engineOf(s).name).toBe('v8');
+    for (const s of [specs.pickup, specs.offroad, specs.sport, specs.rs6]) expect(engineOf(s).name).toBe('v8');
     expect(engineOf(specs.scooter).name).toBe('scooter');
     expect(engineOf(specs.dirtBike).name).toBe('single');
     expect(engineOf(specs.sportBike).name).toBe('bikeFour');

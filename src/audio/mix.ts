@@ -88,6 +88,7 @@ export function engineForStyle(style: CarStyle): EngineProfile {
     case 'offroad':
     case 'sport':
     case 'police':
+    case 'rs6':
       return engines.v8;
     case 'scooter':
       return engines.scooter;

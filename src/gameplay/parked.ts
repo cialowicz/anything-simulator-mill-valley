@@ -38,7 +38,7 @@ export const parkedRules = {
   release: 120,
 };
 
-export const parkedStyles: CarStyle[] = ['compact', 'coupe', 'hatchback', 'minivan', 'offroad', 'pickup', 'sedan', 'sport', 'suv', 'wagon', 'maluch'];
+export const parkedStyles: CarStyle[] = ['compact', 'coupe', 'hatchback', 'minivan', 'offroad', 'pickup', 'sedan', 'sport', 'suv', 'wagon', 'maluch', 'rs6'];
 export const parkedPaints = [
   0xd8d8d4, 0x2b2f36, 0x9aa3ab, 0xb33a35, 0x2f5f9e, 0xe6e0cf, 0x3f6b4c, 0xc9a24a, 0x6e4a7e, 0x5e86a8, 0xe07b39, 0x7f2a2a,
 ];

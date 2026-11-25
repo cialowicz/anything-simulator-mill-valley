@@ -231,3 +231,83 @@ test('players see each other in the town, chat in the game, and go to each other
   // Mom's name tag hangs over her on Ben's screen.
   await expect(ben.locator('.nametag', { hasText: 'Mom' })).toBeVisible();
 });
+
+/** The page's simulation, loosely typed for the riding-together test. */
+type Game = {
+  walker: { x: number; y: number; z: number };
+  mode: string;
+  notice: string;
+  passenger: { driver: string; seat: number; eye: { x: number; z: number } } | null;
+  current?: { physics: { speed: number } };
+  entryPoint(id: string, side: number): { x: number; y: number; z: number };
+  nearby(): string | undefined;
+};
+const game = (page: Page) => page.evaluate(() => {
+  const g = (window as unknown as { simulator: { game: Game } }).simulator.game;
+  return { mode: g.mode, notice: g.notice, passenger: g.passenger && { driver: g.passenger.driver, seat: g.passenger.seat, eye: { x: g.passenger.eye.x, z: g.passenger.eye.z } }, nearby: g.nearby() ?? null, walker: { ...g.walker } };
+});
+/** Stands the player beside a door of their own copy of a fleet vehicle (side -1 is the driver's). */
+const standBy = (page: Page, id: string, side: number) =>
+  page.evaluate(([id, side]) => {
+    const g = (window as unknown as { simulator: { game: Game } }).simulator.game;
+    Object.assign(g.walker, g.entryPoint(id as string, side as number));
+  }, [id, side] as const);
+
+test('two players ride in one car: the second gets in beside the driver, rides along and gets out', async ({ browser, browserName }) => {
+  test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
+  // Both play by touch: a captured mouse would let go (and pause) as the other page comes to the front.
+  // Names no earlier test used (their seats wait 60 s, so a reused name gets a number).
+  const gus = await joinAs(browser, 'Gus', 'touch');
+  const kim = await joinAs(browser, 'Kim', 'touch');
+  const gusId = await gus.evaluate(() => (window as unknown as { simulator: { lobby: { client: { id: string } } } }).simulator.lobby.client.id);
+  for (const page of [gus, kim]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+  }
+
+  // Gus gets into the Audi at the wheel.
+  await gus.bringToFront();
+  await standBy(gus, 'rs6', -1);
+  await expect.poll(async () => (await game(gus)).nearby).toBe('rs6');
+  await gus.keyboard.press('KeyE');
+  await expect.poll(async () => (await game(gus)).mode).toBe('rs6');
+
+  // Kim walks up to the passenger door: Gus's Audi is offered, ahead of Kim's own parked copy.
+  await kim.bringToFront();
+  await expect.poll(() => seen(kim, 'Gus'), { timeout: 30_000 }).not.toBeNull();
+  await standBy(kim, 'rs6', 1);
+  await expect.poll(async () => (await game(kim)).nearby, { timeout: 30_000 }).toBe('ride:' + gusId);
+  await expect(kim.locator('#prompt')).toContainText('Audi RS 6 Avant with Gus');
+  await kim.keyboard.press('KeyE');
+  await expect.poll(async () => (await game(kim)).mode).toBe('passenger');
+  expect((await game(kim)).passenger).toMatchObject({ driver: gusId, seat: 1 });
+  await expect(kim.locator('#prompt')).toContainText('Riding with Gus');
+  // Gus hears about it.
+  await gus.bringToFront();
+  await expect.poll(async () => (await game(gus)).notice, { timeout: 30_000 }).toBe('Kim hopped in');
+
+  // Gus drives off; Kim goes along, in the seat beside the driver.
+  const parked = (await game(kim)).walker;
+  await gus.keyboard.down('KeyW');
+  await expect
+    .poll(async () => {
+      const k = (await game(kim)).walker;
+      return Math.hypot(k.x - parked.x, k.z - parked.z);
+    }, { timeout: 60_000 })
+    .toBeGreaterThan(10);
+  await gus.keyboard.up('KeyW');
+  await gus.keyboard.down('Space');
+  await expect.poll(() => gus.evaluate(() => Math.abs((window as unknown as { simulator: { game: Game } }).simulator.game.current!.physics.speed)), { timeout: 60_000 }).toBeLessThan(0.5);
+  await gus.keyboard.up('Space');
+  const car = (await seen(kim, 'Gus'))!;
+  expect(Math.hypot((await game(kim)).walker.x - car.x, (await game(kim)).walker.z - car.z)).toBeLessThan(4);
+
+  // Kim gets out beside the car, on foot.
+  await kim.bringToFront();
+  await kim.keyboard.press('KeyE');
+  await expect.poll(async () => (await game(kim)).mode).toBe('foot');
+  const out = (await game(kim)).walker;
+  expect(Math.hypot(out.x - car.x, out.z - car.z)).toBeLessThan(5);
+});

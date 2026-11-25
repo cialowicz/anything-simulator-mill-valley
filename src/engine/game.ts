@@ -565,6 +565,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     return { x: screen.x, y: screen.y };
   });
   hud.players = () => remotes.markers();
+  // Riding along in others' vehicles, and others riding in yours.
+  game.rides = remotes;
+  remotes.own = () => {
+    const c = game.current;
+    const v = c && vehicles.get(c.id);
+    return c && v ? { root: v.entity, built: v.built, model: c.model, speed: c.physics.speed } : null;
+  };
+  remotes.onBoard = (name) => game.message(`${name} hopped in`);
   // Touch controls, like Minecraft on the iPad: shown while playing with touch.
   const touchControls = new TouchControls(game, controls, {
     lobby: () => lobby.client?.status === 'open',
@@ -886,6 +894,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     // Others in the town, and where you are for them, 15 times a second.
     remotes.update(dt, camera.getPosition());
+    game.refreshRide();
     poseTime += dt;
     if (poseTime >= 1 / 15 && lobby.client?.status === 'open') {
       poseTime = 0;
@@ -896,7 +905,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // On a bike your character rides it, seen from outside.
     const bike = game.current?.spec.kind === 'car' && game.current.spec.bike ? game.current : undefined;
     const saddle = bike && !creator.open && !game.firstPerson ? vehicles.get(bike.id)?.saddle : null;
+    // On someone else's motorcycle, you sit on the pillion behind them.
+    const pillion = game.passenger && !game.firstPerson ? remotes.pillionOf(game.passenger.driver) : null;
     if (bike && saddle && bike.spec.kind === 'car') walker.ride(dt, saddle, bike.spec.style, bike.physics.speed, bike.spec.wheelRadius);
+    else if (pillion) walker.ride(dt, pillion.seat, pillion.style, pillion.speed, pillion.wheelRadius);
     else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && (!game.firstPerson || tumbling || !played)), hold());
     if (creator.open) rig.showcase(dt, game);
     else rig.update(dt, game, !played);

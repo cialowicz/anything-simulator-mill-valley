@@ -16,6 +16,7 @@ import type { Furniture } from './furniture';
 import type { PoliceForce } from './police';
 import type { Offense, Wanted } from './wanted';
 import { parkedRules, type ParkedSpot } from './parked';
+import { freeSeat, rideSpec, seatPoints, settleSeat, type Ride, type Rides } from './seats';
 import { Armory, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
 import { conditionLoss, damageRules, enginePower, stage, type Dent } from './damage';
 import {
@@ -221,6 +222,21 @@ export interface Npcs {
   siren?(id: number, on: boolean): void;
 }
 
+/** Riding along in a vehicle another player drives (mode 'passenger'), as this device draws it. */
+export interface Passenger {
+  /** The driver's player id and name, and their vehicle. */
+  driver: string;
+  name: string;
+  model: ModelId;
+  seat: number;
+  /** Your eye in the world, in your seat. */
+  eye: V3;
+  /** The vehicle's model-frame origin, rotation and velocity. */
+  position: V3;
+  orientation: Quat;
+  velocity: V3;
+}
+
 const axis = (keys: ReadonlySet<string>, positive: string, negative: string) =>
   Number(keys.has(positive)) - Number(keys.has(negative));
 
@@ -230,6 +246,10 @@ export class Simulation {
   readonly walker: Walker;
   mode = 'foot';
   firstPerson = false;
+  /** Vehicles other players are driving (in multiplayer), to ride along in. */
+  rides?: Rides;
+  /** Your seat while riding along in one (mode 'passenger'). */
+  passenger: Passenger | null = null;
   paused = true;
   lookYaw = 0;
   lookPitch = 0;
@@ -461,8 +481,39 @@ export class Simulation {
     if (npc && npc.distance < distance) {
       this.npcNames.set(npc.id, npc.name);
       nearest = 'npc:' + npc.id;
+      distance = npc.distance;
     }
+    // Another player's vehicle, ahead of the parked copy of it that sits at the same spot here.
+    const ride = this.rideNear();
+    if (ride && ride.distance < distance + 1) nearest = 'ride:' + ride.ride.driver;
     return nearest;
+  }
+
+  /** The free seat nearest you in another player's vehicle, with a door within 3 m, while it's stopped on the ground. */
+  private rideNear(): { ride: Ride; seat: number; distance: number } | undefined {
+    const w = this.walker;
+    const here = new V3(w.x, w.y, w.z);
+    let best: { ride: Ride; seat: number; distance: number } | undefined;
+    for (const ride of this.rides?.all() ?? []) {
+      if (ride.airborne || ride.velocity.length() > 1.5) continue;
+      const spec = rideSpec(ride);
+      const local = ride.orientation.unrotate(here.sub(ride.position));
+      const seat = freeSeat(spec, ride.aboard.map((a) => a.seat), [local.x, local.y, local.z]);
+      if (seat === null) continue;
+      const door = this.seatDoor(ride, seat);
+      if (Math.abs(door.y - w.y) > 2.5) continue;
+      const d = Math.hypot(w.x - door.x, w.z - door.z);
+      if (d <= 3 && d < (best?.distance ?? Infinity)) best = { ride, seat, distance: d };
+    }
+    return best;
+  }
+
+  /** The door beside a seat in another player's vehicle, on the ground in the world. */
+  private seatDoor(ride: Ride, seat: number) {
+    const spec = rideSpec(ride);
+    const [x, , z] = seatPoints(spec)[seat];
+    const half = spec.kind === 'car' ? spec.width / 2 : (spec.fuselageRadius ?? 0.9);
+    return ride.position.add(ride.orientation.rotate(new V3((x < 0 ? -1 : 1) * (half + 0.65), 0, z)));
   }
 
   /** A shop within 3 m on foot, unless a vehicle is closer. */
@@ -488,6 +539,7 @@ export class Simulation {
   private distanceTo(target: string) {
     const w = this.walker;
     if (target.startsWith('npc:')) return this.npcs?.carAt?.(w.x, w.z, 3)?.distance ?? Infinity;
+    if (target.startsWith('ride:')) return this.rideNear()?.distance ?? Infinity;
     return Math.min(...[-1, 1].map((side) => {
       const door = this.entryPoint(target, side);
       return Math.hypot(w.x - door.x, w.z - door.z);
@@ -497,6 +549,10 @@ export class Simulation {
   /** Display name for a `nearby()` target. */
   targetName(target: string) {
     if (target.startsWith('npc:')) return this.npcNames.get(Number(target.slice(4))) ?? 'car';
+    if (target.startsWith('ride:')) {
+      const ride = this.rides?.get(target.slice(5));
+      return ride ? `${rideSpec(ride).name} with ${ride.name}` : '';
+    }
     return this.byId.get(target)?.spec.name ?? '';
   }
 
@@ -546,6 +602,7 @@ export class Simulation {
 
   interact() {
     if (this.paused || this.wanted?.jailed) return;
+    if (this.mode === 'passenger') return this.getOut();
     if (this.mode === 'foot') {
       if (this.helpless) return;
       // Talk to someone, unless a vehicle's door is closer.
@@ -557,6 +614,7 @@ export class Simulation {
       const target = this.nearby();
       if (!target) return;
       if (target.startsWith('npc:')) return this.takeCar(Number(target.slice(4)));
+      if (target.startsWith('ride:')) return this.board(target.slice(5));
       const e = this.byId.get(target)!;
       this.armory.select(null);
       this.mode = target;
@@ -616,6 +674,153 @@ export class Simulation {
     }
     this.notice = '';
     this.center();
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Riding along in another player's vehicle
+
+  private board(driver: string) {
+    const near = this.rideNear();
+    if (!near || near.ride.driver !== driver) return;
+    const { ride, seat } = near;
+    this.armory.select(null);
+    this.passenger = {
+      driver,
+      name: ride.name,
+      model: ride.model,
+      seat,
+      eye: new V3(),
+      position: ride.position,
+      orientation: ride.orientation,
+      velocity: ride.velocity,
+    };
+    this.mode = 'passenger';
+    this.followRide(ride);
+    this.center();
+    this.message(`Riding with ${ride.name} · E to get out`, 3);
+  }
+
+  /** Keeps you in your seat as the vehicle goes, moving over if someone who joined first took it. */
+  private rideAlong() {
+    const p = this.passenger;
+    const ride = p && this.rides?.get(p.driver);
+    if (!p || !ride || ride.model !== p.model) return this.leaveRide("Your ride's over");
+    const me = this.rides?.me;
+    const seat = me ? settleSeat(rideSpec(ride), { id: me, seat: p.seat }, ride.aboard) : p.seat < rideSpec(ride).seats ? p.seat : null;
+    if (seat === null) {
+      this.followRide(ride);
+      return this.leaveRide('No seat left', this.seatDoor(ride, p.seat < rideSpec(ride).seats ? p.seat : 0));
+    }
+    p.seat = seat;
+    this.followRide(ride);
+  }
+
+  /** Brings your seat up to where the vehicle is drawn this frame; the renderer calls it after drawing others. */
+  refreshRide() {
+    const p = this.passenger;
+    const ride = p && this.mode === 'passenger' ? this.rides?.get(p.driver) : undefined;
+    if (p && ride && ride.model === p.model && p.seat < rideSpec(ride).seats) this.followRide(ride);
+  }
+
+  /** Puts your eye in your seat, and the walker (hidden) under it. */
+  private followRide(ride: Ride) {
+    const p = this.passenger!;
+    const eye = ride.position.add(ride.orientation.rotate(new V3(...seatPoints(rideSpec(ride))[p.seat])));
+    Object.assign(p, { eye, name: ride.name, position: ride.position, orientation: ride.orientation, velocity: ride.velocity });
+    const f = ride.orientation.rotate(new V3(0, 0, -1));
+    Object.assign(this.walker, {
+      x: eye.x,
+      y: eye.y - 1.2,
+      z: eye.z,
+      yaw: Math.atan2(-f.x, -f.z),
+      vy: 0,
+      speed: 0,
+      forward: 0,
+      side: 0,
+      airborne: false,
+      swimming: false,
+      underwater: false,
+      tumble: null,
+      getUp: 1,
+      lying: null,
+      fall: null,
+    });
+  }
+
+  /** E as a passenger: out of your seat's door, or out of the C-130's open ramp in the air. */
+  private getOut() {
+    const p = this.passenger;
+    const ride = p && this.rides?.get(p.driver);
+    if (!p || !ride) return this.leaveRide("Your ride's over");
+    const spec = rideSpec(ride);
+    if (ride.airborne) {
+      if (spec.kind === 'plane' && spec.hold && ride.ramp >= 1) return this.jumpFrom(ride);
+      return this.message('Land before exiting');
+    }
+    const side = seatPoints(spec)[p.seat][0] < 0 ? -1 : 1;
+    this.leaveRide('', this.seatDoor(ride, p.seat));
+    const moving = Math.hypot(ride.velocity.x, ride.velocity.z);
+    if (moving > 4) {
+      const out = ride.orientation.rotate(new V3(side * 1.5, 0, 0));
+      this.tumble(ride.velocity.add(out).add(new V3(0, 1.5, 0)));
+      this.hurt(0.45 * (moving - 4) ** 2);
+    }
+  }
+
+  /**
+   * Back on foot: at `at` (a door) or where your seat was, on the ground, swimming in deep
+   * water, or falling if the seat was up in the air.
+   */
+  private leaveRide(notice: string, at?: V3) {
+    const w = this.walker;
+    const velocity = this.passenger?.velocity ?? new V3();
+    const x = at?.x ?? w.x,
+      z = at?.z ?? w.z;
+    const top = (at?.y ?? w.y) + 1.5;
+    const floor = this.world.ground(x, z, top).y;
+    const surface = this.surfaceAt(x, z);
+    const high = !at && w.y > Math.max(floor, surface) + 3;
+    const wet = !high && floor < surface - 1.25;
+    Object.assign(w, {
+      x,
+      z,
+      y: high ? w.y : wet ? surface - 1.25 : floor,
+      vy: high ? velocity.y : 0,
+      airborne: high,
+      swimming: wet,
+      lying: null,
+      getUp: 1,
+      fall: high ? { vx: velocity.x, vz: velocity.z, opened: false, open: 0 } : null,
+    });
+    this.passenger = null;
+    this.mode = 'foot';
+    this.center();
+    if (notice) this.message(notice);
+  }
+
+  /** Out the back of another player's C-130 in flight, in free fall. */
+  private jumpFrom(ride: Ride) {
+    const h = (rideSpec(ride) as PlaneSpec).hold!;
+    const out = ride.position.add(ride.orientation.rotate(new V3(0, h.floor - 1.5, h.back + 3)));
+    const v = ride.velocity;
+    this.passenger = null;
+    Object.assign(this.walker, {
+      x: out.x,
+      y: out.y,
+      z: out.z,
+      vy: v.y,
+      speed: 0,
+      airborne: true,
+      swimming: false,
+      underwater: false,
+      tumble: null,
+      getUp: 1,
+      lying: null,
+      fall: { vx: v.x, vz: v.z, opened: false, open: 0 },
+    });
+    this.mode = 'foot';
+    this.center();
+    this.message('Free fall · Space opens the parachute', 3);
   }
 
   /** Takes an NPC car out of traffic and puts the player at the wheel. */
@@ -705,6 +910,7 @@ export class Simulation {
 
   reset() {
     if (this.paused || this.knockedOut > 0 || this.wanted?.jailed) return;
+    if (this.mode === 'passenger') return this.message('Get out first');
     const e = this.current;
     if (!e) {
       if (!this.resetWalker()) this.message('Starting sidewalk occupied');
@@ -1574,6 +1780,12 @@ export class Simulation {
   private knockOut() {
     this.knockedOut = healthRules.knockout;
     this.message('Knocked out!', healthRules.knockout);
+    if (this.mode === 'passenger') {
+      const p = this.passenger,
+        ride = p && this.rides?.get(p.driver);
+      this.leaveRide('', p && ride && p.seat < rideSpec(ride).seats ? this.seatDoor(ride, p.seat) : undefined);
+      this.tumble(new V3(0, 0, 0), 'flop');
+    }
     const e = this.current;
     if (e) {
       // Slump out beside the vehicle; it stays where it is.
@@ -1591,6 +1803,7 @@ export class Simulation {
 
   private wakeUp() {
     this.knockedOut = 0;
+    this.passenger = null;
     this.health = healthRules.max;
     this.breath = breathRules.max;
     this.lastHurt = this.time;
@@ -1637,6 +1850,8 @@ export class Simulation {
       if (this.noticeTime <= 0) this.notice = '';
     }
     if (this.nextGate) this.elapsed += dt;
+    // Anything that put you back on foot (being busted, say) ends a ride.
+    if (this.mode !== 'passenger') this.passenger = null;
     if (this.knockedOut > 0) {
       this.knockedOut -= dt;
       if (this.knockedOut <= 0) this.wakeUp();
@@ -1675,7 +1890,8 @@ export class Simulation {
       this.updateFlight(c);
       if (c.physics instanceof Car && this.frameImpact > 8) this.hurt(5 * (this.frameImpact - 8));
       if (c.id === this.layout.raceVehicle && before) this.checkGates(before, this.active);
-    } else if (this.walker.fall) this.skydive(dt, keys);
+    } else if (this.mode === 'passenger') this.rideAlong();
+    else if (this.walker.fall) this.skydive(dt, keys);
     else this.walk(dt, keys);
     this.breathe(dt);
     if (this.mode === 'foot' && !this.helpless) this.useWeapon(dt, keys);
@@ -1752,7 +1968,7 @@ export class Simulation {
         else throttle = 1;
       } else if (keys.has('KeyS')) {
         if (forward > 0.8) brake = 1;
-        else throttle = -0.6;
+        else throttle = -1;
       }
       p.controls = { throttle, brake, steer: axis(keys, 'KeyD', 'KeyA'), handbrake: keys.has('Space') };
       if (throttle && e.condition <= 0 && !this.notice) this.message('Engine wrecked · R to tow', 2);

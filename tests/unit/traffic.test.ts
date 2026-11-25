@@ -99,27 +99,32 @@ describe('NPC cars', () => {
     expect(-car.z).toBeGreaterThan(120);
   });
 
-  it('breaks a gridlock between two NPC cars within ten seconds', () => {
-    // Two streets meeting at a corner; each car's turn crosses the other's path.
-    const nodes = [
-      { x: -200, z: 0 },
-      { x: 0, z: 0 },
-      { x: 0, z: -200 },
-    ];
-    const network: RoadNetwork = {
-      nodes,
-      edges: [buildEdge(0, 0, 1, [nodes[0], nodes[1]], Kind.Residential, 7), buildEdge(1, 1, 2, [nodes[1], nodes[2]], Kind.Residential, 7)],
-    };
-    const { game, t } = traffic(network, 0);
-    const east = t.addCar(network.edges[0], true, 190);
-    const south = t.addCar(network.edges[1], false, 190);
-    east.speed = south.speed = 0;
-    let both = false;
-    for (let s = 0; s < 10 && !both; s += dt) {
-      game.step(dt, new Set());
-      both = east.travelled > 25 && south.travelled > 25;
+  it('breaks a gridlock between two NPC cars within ten seconds, whatever the cars and drivers', () => {
+    // Two streets meeting at a corner; each car's turn crosses the other's path. Each seed
+    // draws different cars (long and short) and drivers (cautious, bold, reckless).
+    for (let seed = 1; seed <= 40; seed++) {
+      const nodes = [
+        { x: -200, z: 0 },
+        { x: 0, z: 0 },
+        { x: 0, z: -200 },
+      ];
+      const network: RoadNetwork = {
+        nodes,
+        edges: [buildEdge(0, 0, 1, [nodes[0], nodes[1]], Kind.Residential, 7), buildEdge(1, 1, 2, [nodes[1], nodes[2]], Kind.Residential, 7)],
+      };
+      const { game, t } = traffic(network, 0, 0, seed);
+      // Well away from the junction: drivers wait for a player in the road (and never ease through one).
+      Object.assign(game.walker, { x: 300, z: 300 });
+      const east = t.addCar(network.edges[0], true, 190);
+      const south = t.addCar(network.edges[1], false, 190);
+      east.speed = south.speed = 0;
+      let both = false;
+      for (let s = 0; s < 10 && !both; s += dt) {
+        game.step(dt, new Set());
+        both = east.travelled > 25 && south.travelled > 25;
+      }
+      expect(both, `seed ${seed}: ${east.style} (${east.temper}) and ${south.style} (${south.temper})`).toBe(true);
     }
-    expect(both).toBe(true);
   });
 
   it('stops for three seconds after the player hits it', () => {

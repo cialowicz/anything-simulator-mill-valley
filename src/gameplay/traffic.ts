@@ -171,7 +171,7 @@ export function laneOffset(edge: Pick<Edge, 'oneway' | 'width' | 'kind'>, lane: 
 const laneCount = (edge: Pick<Edge, 'oneway' | 'width'>) =>
   edge.oneway ? Math.max(1, Math.round((edge.width - 1.5) / 3.6)) : 1;
 
-const npcStyles: CarStyle[] = ['compact', 'coupe', 'hatchback', 'minivan', 'offroad', 'pickup', 'sedan', 'sport', 'suv', 'wagon'];
+const npcStyles: CarStyle[] = ['compact', 'coupe', 'hatchback', 'minivan', 'offroad', 'pickup', 'sedan', 'sport', 'suv', 'wagon', 'rs6'];
 const npcMotorcycles: CarStyle[] = ['scooter', 'dirtBike', 'sportBike', 'cruiser'];
 export const npcPaints = [0xd8d8d4, 0x2b2f36, 0x9aa3ab, 0xb33a35, 0x2f5f9e, 0xe6e0cf, 0x3f6b4c, 0xc9a24a, 0x6e4a7e, 0x5e86a8];
 

@@ -20,6 +20,7 @@ export type CarStyle =
   | 'suv'
   | 'wagon'
   | 'police'
+  | 'rs6'
   | BikeStyle;
 
 /** Two-wheelers: bicycles, then motorcycles. */
@@ -70,6 +71,8 @@ export interface CarSpec {
   bike?: 'bicycle' | 'motorcycle';
   /** Grip multiplier on dirt, gravel, grass and mud, for knobby tires (1 by default). */
   offroadGrip?: number;
+  /** Seats, the driver's included: how many players can ride in it together. */
+  seats: number;
 }
 
 export interface PlaneSpec {
@@ -113,6 +116,10 @@ export interface PlaneSpec {
   /** Jet exhaust nozzles for jets. */
   exhausts?: Vec3[];
   eye: Vec3;
+  /** Seats, the pilot's included: how many players can fly in it together. */
+  seats: number;
+  /** The chase camera: meters back from the center of gravity, and how high as a share of that (14.5 m and 0.2 unless set). */
+  chase?: { range: number; rise: number };
 }
 
 export type VehicleSpec = CarSpec | PlaneSpec;
@@ -197,6 +204,7 @@ export const specs = {
     topSpeed: 33,
     steer: 0.6,
     seat: 1.05,
+    seats: 4,
   }),
   compact: car('compact', {
     name: 'Compact',
@@ -220,6 +228,7 @@ export const specs = {
     cornering: 0.85,
     topSpeed: 46,
     steer: 0.6,
+    seats: 4,
   }),
   coupe: car('coupe', {
     name: 'Coupe',
@@ -244,6 +253,7 @@ export const specs = {
     topSpeed: 66,
     steer: 0.55,
     seat: 1.0,
+    seats: 4,
   }),
   hatchback: car('hatchback', {
     name: 'Hatchback',
@@ -267,6 +277,7 @@ export const specs = {
     cornering: 0.95,
     topSpeed: 52,
     steer: 0.58,
+    seats: 5,
   }),
   minivan: car('minivan', {
     name: 'Minivan',
@@ -292,6 +303,7 @@ export const specs = {
     topSpeed: 50,
     steer: 0.55,
     seat: 1.22,
+    seats: 7,
   }),
   offroad: car('offroad', {
     name: 'Off-roader',
@@ -317,6 +329,7 @@ export const specs = {
     topSpeed: 45,
     steer: 0.6,
     seat: 1.38,
+    seats: 5,
   }),
   pickup: car('pickup', {
     name: 'Trail pickup',
@@ -342,6 +355,7 @@ export const specs = {
     topSpeed: 52,
     steer: 0.58,
     seat: 1.42,
+    seats: 3,
   }),
   sedan: car('sedan', {
     name: 'Sedan',
@@ -365,6 +379,7 @@ export const specs = {
     cornering: 0.88,
     topSpeed: 56,
     steer: 0.55,
+    seats: 5,
   }),
   police: car('police', {
     name: 'Police cruiser',
@@ -389,6 +404,7 @@ export const specs = {
     cornering: 0.9,
     topSpeed: 60,
     steer: 0.55,
+    seats: 5,
   }),
   sport: car('sport', {
     name: 'Sports car',
@@ -413,6 +429,7 @@ export const specs = {
     topSpeed: 75,
     steer: 0.52,
     seat: 0.92,
+    seats: 2,
   }),
   suv: car('suv', {
     name: 'SUV',
@@ -438,6 +455,7 @@ export const specs = {
     topSpeed: 55,
     steer: 0.55,
     seat: 1.3,
+    seats: 5,
   }),
   wagon: car('wagon', {
     name: 'Wagon',
@@ -461,6 +479,36 @@ export const specs = {
     cornering: 0.86,
     topSpeed: 54,
     steer: 0.55,
+    seats: 5,
+  }),
+  // Audi's fast estate: a 441 kW twin-turbo V8, quattro all-wheel drive, wide tires and a low
+  // stance, so it corners almost like the sports car while seating five.
+  rs6: car('rs6', {
+    name: 'Audi RS 6 Avant',
+    paint: 0x8b9195,
+    length: 5.0,
+    width: 1.95,
+    height: 1.46,
+    wheelbase: 2.93,
+    track: 1.67,
+    wheelRadius: 0.36,
+    wheelWidth: 0.28,
+    frontOverhang: 0.95,
+    clearance: 0.12,
+    mass: 2075,
+    power: 441000,
+    drive: 'all',
+    cgHeight: 0.52,
+    cgBehind: -0.15,
+    springHz: 1.9,
+    travel: 0.12,
+    damping: 0.4,
+    grip: 1.5,
+    cornering: 0.98,
+    topSpeed: 80,
+    steer: 0.55,
+    seat: 0.98,
+    seats: 5,
   }),
   bmx: bike('bmx', {
     bike: 'bicycle',
@@ -481,6 +529,7 @@ export const specs = {
     cornering: 0.7,
     topSpeed: 9,
     steer: 0.6,
+    seats: 1,
   }),
   roadBike: bike('roadBike', {
     bike: 'bicycle',
@@ -502,6 +551,7 @@ export const specs = {
     cornering: 0.75,
     topSpeed: 13,
     offroadGrip: 0.85,
+    seats: 1,
   }),
   mountainBike: bike('mountainBike', {
     bike: 'bicycle',
@@ -523,6 +573,7 @@ export const specs = {
     cornering: 0.7,
     topSpeed: 11,
     offroadGrip: 1.45,
+    seats: 1,
   }),
   scooter: bike('scooter', {
     bike: 'motorcycle',
@@ -542,6 +593,7 @@ export const specs = {
     grip: 0.95,
     cornering: 0.7,
     topSpeed: 25,
+    seats: 2,
   }),
   dirtBike: bike('dirtBike', {
     bike: 'motorcycle',
@@ -563,6 +615,7 @@ export const specs = {
     cornering: 0.75,
     topSpeed: 32,
     offroadGrip: 1.4,
+    seats: 1,
   }),
   sportBike: bike('sportBike', {
     bike: 'motorcycle',
@@ -585,6 +638,7 @@ export const specs = {
     topSpeed: 65,
     steer: 0.4,
     offroadGrip: 0.85,
+    seats: 2,
   }),
   cruiser: bike('cruiser', {
     bike: 'motorcycle',
@@ -606,6 +660,7 @@ export const specs = {
     cornering: 0.7,
     topSpeed: 50,
     steer: 0.42,
+    seats: 2,
   }),
   plane: plane({
     style: 'cessna',
@@ -634,6 +689,7 @@ export const specs = {
     cgHeight: 1.2,
     propeller: [0, 1.15, -3.0],
     eye: [-0.3, 1.82, -0.45],
+    seats: 4,
   }),
   cargo: plane({
     style: 'cargo',
@@ -671,6 +727,9 @@ export const specs = {
     hold: { floor: 1.05, front: -6.5, back: 6.4, width: 3.1 },
     ramp: { length: 4.2 },
     eye: [-0.6, 4.1, -12.2],
+    // Far enough back to see all 40 m of wing, and high enough to look over the 11.6 m tail fin.
+    chase: { range: 40, rise: 0.36 },
+    seats: 12,
   }),
   jet: plane({
     style: 'a37',
@@ -702,6 +761,8 @@ export const specs = {
       [0.55, 1.05, 3.1],
     ],
     eye: [-0.35, 2.0, -1.6],
+    chase: { range: 17, rise: 0.2 },
+    seats: 2,
   }),
 } satisfies Record<string, VehicleSpec>;
 

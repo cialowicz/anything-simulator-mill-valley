@@ -297,6 +297,11 @@ export class PlayerVehicleActor {
     return this.rig.root;
   }
 
+  /** The vehicle's built model. */
+  get built() {
+    return this.rig.model;
+  }
+
   destroy() {
     this.rig.root.destroy();
     this.smoke.destroy();

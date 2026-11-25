@@ -258,6 +258,7 @@ export function createHud(
       const spot = c ? undefined : game.nearbySpot();
       if (sky) prompt = sky.opened ? 'A/D turn · W faster · S slower' : 'Space · Open the parachute';
       else if (spot) prompt = (spot.kind === 'barber' ? 'E · Get a haircut at ' : 'E · Try on clothes at ') + shopTitle(spot);
+      else if (game.passenger) prompt = 'E · Get out';
       else if (!c) prompt = nearby ? (nearby.startsWith('npc:') ? 'E · Take the ' : 'E · Enter ') + game.targetName(nearby) : '';
       else if (game.car && Math.abs(p.speed) > 4) prompt = 'E · Jump out (ouch!)';
       else if (plane?.crashed) prompt = 'R · Reset aircraft';

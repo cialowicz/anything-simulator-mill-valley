@@ -81,7 +81,19 @@ export interface RidePose {
   ramp: number;
 }
 
-export type NetPose = FootPose | RidePose;
+/** Riding as a passenger in the vehicle player `of` drives, in seat `seat` (1 is the front passenger). */
+export interface SeatPose {
+  k: 'seat';
+  of: string;
+  seat: number;
+  /** Where the seat is, for the map and the name tag. */
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+
+export type NetPose = FootPose | RidePose | SeatPose;
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const within = (v: unknown, lo: number, hi: number): v is number => finite(v) && v >= lo && v <= hi;
@@ -146,6 +158,11 @@ export function parsePose(v: unknown): NetPose | null {
       siren: o.siren,
       ramp: o.ramp,
     };
+  }
+  if (o.k === 'seat') {
+    if (typeof o.of !== 'string' || !/^[A-Za-z0-9-]{1,16}$/.test(o.of)) return null;
+    if (!Number.isInteger(o.seat) || !within(o.seat, 1, 15)) return null;
+    return { k: 'seat', of: o.of, seat: o.seat as number, x: o.x, y: o.y, z: o.z, yaw: o.yaw };
   }
   return null;
 }
@@ -221,6 +238,10 @@ export function blendPose(a: NetPose, b: NetPose, t: number): NetPose {
       steer: lerp(a.steer, b.steer, t),
       ramp: lerp(a.ramp, b.ramp, t),
     };
+  }
+  if (a.k === 'seat' && b.k === 'seat') {
+    if (a.of !== b.of || a.seat !== b.seat) return a;
+    return { ...a, x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), yaw: lerpAngle(a.yaw, b.yaw, t) };
   }
   return a;
 }
