@@ -404,3 +404,34 @@ describe('roads and terrain', () => {
     }
   });
 });
+
+describe('salt marsh', () => {
+  it('is pickleweed green with rusty patches, darker toward the water, never one flat color', async () => {
+    const { groundColor } = await import('../../src/world/terrain-mesh');
+    const { Terrain, Cover } = await import('../../src/world/map');
+    // A 40 × 40 marsh at 0.35 m, with a channel down its middle.
+    const cols = 40,
+      rows = 40;
+    const heights = new Float32Array(cols * rows).fill(0.35);
+    for (let r = 0; r < rows; r++) heights[r * cols + 20] = -0.6;
+    const terrain = new Terrain(0, 0, cols, rows, 5, heights, new Uint8Array(cols * rows).fill(Cover.wetland));
+    const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+    const colors = new Set<number>();
+    let rusty = 0,
+      green = 0;
+    for (let r = 2; r < rows - 2; r++)
+      for (let c = 2; c < 15; c++) {
+        const color = groundColor(terrain, c, r);
+        colors.add(color);
+        const [R, G] = rgb(color);
+        if (R > G) rusty++;
+        else green++;
+      }
+    expect(colors.size).toBeGreaterThan(20);
+    expect(green).toBeGreaterThan(rusty);
+    expect(rusty).toBeGreaterThan(10);
+    // Beside the channel the marsh shades to mud.
+    const bright = (c: number) => rgb(c).reduce((a, b) => a + b, 0);
+    expect(bright(groundColor(terrain, 19, 20))).toBeLessThan(bright(groundColor(terrain, 8, 20)));
+  });
+});

@@ -1,8 +1,9 @@
 // The game's two airfields, both fictional.
 //
-// Richardson Bay Airfield: a strip on fill in Richardson Bay, east of the US 101 bridge.
-// Mill Valley has no airport, so the game builds one where it collides with no real road or
-// building. A causeway connects the apron to the Strawberry shore.
+// Richardson Bay Airfield: a strip on fill in Richardson Bay, along the Tiburon shore beside
+// McKegney Field, its runway running north-west to south-east with the coast. Mill Valley has
+// no airport, so the game builds one where it collides with no real road or building. A
+// causeway runs along the fill's inner edge and ashore at Blackie's Pasture.
 //
 // Stinson Beach Airport: a coastal strip in the style of Shelter Cove, on the low ground
 // between Stinson Beach's park and the surf, running into the headland where the sand ends.
@@ -11,17 +12,21 @@
 export const sites = [
   {
     name: 'Richardson Bay Airfield',
-    runway: 'Runway 12/30',
+    runway: 'Runway 13/31',
     road: 'Airfield Road',
     kind: 'fill',
-    center: { x: 3880, z: 3170 },
-    // Heading of runway 30, radians clockwise from north. Runway 12 is the reciprocal.
-    heading: (300 * Math.PI) / 180,
+    // About 300 m off McKegney Field, so the fill stops short of the shore path.
+    center: { x: 5362, z: 1819 },
+    // Heading of runway 31, radians clockwise from north, along the shore. Runway 13 is the
+    // reciprocal.
+    heading: (308 * Math.PI) / 180,
     length: 900,
     width: 30,
-    // Positive offsets are on the north (Strawberry) side of the runway.
+    // Positive offsets are on the north-east (shore) side of the runway.
     taxiwayOffset: 75,
-    causeway: [{ x: 4040, z: 2790 }],
+    // From the apron's gate along the fill's inner edge to its north-west end, then ashore to
+    // the Blackie's Pasture road (the nearest street to the last point).
+    causeway: [{ x: 5090, z: 1404 }],
   },
   {
     name: 'Stinson Beach Airport',

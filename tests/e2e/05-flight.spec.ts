@@ -17,7 +17,7 @@ test('taxi the A-37B onto the runway, take off with the mouse, turn, then reset'
   await advanceTime(page, 160);
   await expect(page.locator('#mode')).toHaveText('Cessna A-37B');
   await expect(page.locator('#objective')).toContainText('take off');
-  // The jet faces the runway. Aim a quarter turn right, along runway 30, and taxi onto it.
+  // The jet faces the runway. Aim a quarter turn right, along runway 31, and taxi onto it.
   const parked = await state(page);
   await look(page, Math.PI / 2 / aimSpeed, 0);
   await driveFor(page, ['w'], 500);
