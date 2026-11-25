@@ -2,7 +2,7 @@
 // traffic are synthesized live, following the targets from mix.ts so the logic stays testable.
 // Gunshots, bursts, bat hits, crashes and footsteps are CC0 recordings (samples.ts), with
 // synthesized stand-ins until they load.
-import { mixFor, attenuate, turboprops, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
+import { mixFor, attenuate, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
 import { Picker, loops, pitchFor, samples, stepsOn, type LoopName, type SampleName } from './samples';
 import { impulse, toListener, type Vec } from './spatial';
 import { crashLayers, monsterCall, type Voice } from './events';
@@ -27,6 +27,32 @@ function placePanner(panner: PannerNode, p: Vec, t: number, glide = smooth) {
     panner.positionY.setTargetAtTime(p.y, t, glide);
     panner.positionZ.setTargetAtTime(p.z, t, glide);
   } else panner.setPosition(p.x, p.y, p.z);
+}
+
+/** A siren: a square wave whose pitch an LFO sweeps up and down, through a horn-like filter. */
+function sirenVoice(ctx: AudioContext, out: AudioNode, lead: number) {
+  const tone = ctx.createOscillator();
+  tone.type = 'square';
+  tone.frequency.value = (wailLow + wailHigh) / 2;
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = 1 / wailPeriod;
+  const depth = ctx.createGain();
+  depth.gain.value = (wailHigh - wailLow) / 2;
+  lfo.connect(depth).connect(tone.frequency);
+  const horn = ctx.createBiquadFilter();
+  horn.type = 'bandpass';
+  horn.frequency.value = 1400;
+  horn.Q.value = 0.7;
+  const top = ctx.createBiquadFilter();
+  top.type = 'lowpass';
+  top.frequency.value = 3500;
+  const gain = ctx.createGain();
+  gain.gain.value = 0;
+  tone.connect(horn).connect(top).connect(gain).connect(out);
+  tone.start();
+  // Sirens a little out of step with each other, so two don't wail in unison.
+  lfo.start(ctx.currentTime + lead);
+  return { tone, gain };
 }
 
 /** An engine sound that follows an EngineVoice. */
@@ -112,6 +138,8 @@ export class SoundSystem {
   /** The pattern airplanes' recorded engine, placed where the nearest one is. */
   private aircraftLoop: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private freewheel!: { src: AudioBufferSourceNode; gain: GainNode };
+  private siren!: { tone: OscillatorNode; gain: GainNode };
+  private sirens!: { tone: OscillatorNode; gain: GainNode; panner: PannerNode }[];
   private chain!: GainNode;
   private echoes!: { street: GainNode; canyon: GainNode };
   private echoLevels = { street: 0, canyon: 0 };
@@ -147,6 +175,7 @@ export class SoundSystem {
       samples: this.recordings.size,
       loops: Object.keys(this.engineLoops).length,
       freewheel: this.last?.freewheel.gain ?? 0,
+      siren: (this.last?.siren ?? 0) > 0,
       planeLoop: this.last ? (Object.keys(this.last.loops) as LoopName[]).find((k) => this.last!.loops[k].gain > 0) ?? null : null,
       lastSample: this.lastSample,
       horn: this.ctx ? this.ctx.currentTime < this.hornUntil : false,
@@ -267,6 +296,14 @@ export class SoundSystem {
     drone.connect(filter('lowpass', 700, 1.2)).connect(droneGain).connect(dronePanner);
     drone.start();
     this.aircraft = { osc: drone, gain: droneGain, panner: dronePanner };
+
+    // Sirens: your cruiser's, and the two nearest in town, placed where they are.
+    this.siren = sirenVoice(ctx, this.master, 0);
+    this.sirens = [1.3, 2.7].map((lead) => {
+      const panner = headPanner(ctx);
+      panner.connect(this.master);
+      return { ...sirenVoice(ctx, panner, lead), panner };
+    });
   }
 
   /** Where the listener is and which way it faces; call every frame before placing sounds. */
@@ -438,6 +475,14 @@ export class SoundSystem {
       set(this.aircraftLoop.src.playbackRate, m.aircraft.rate);
     } else set(this.aircraft.gain.gain, m.aircraft.gain);
     placePanner(this.aircraft.panner, toListener(this.eye, this.forward, m.aircraft.at), t);
+    set(this.siren.gain.gain, m.siren);
+    m.sirens.forEach((target, i) => {
+      const voice = this.sirens[i];
+      set(voice.gain.gain, target.gain);
+      // Doppler: shift the whole wail, in cents.
+      set(voice.tone.detune, 1200 * Math.log2(target.rate));
+      placePanner(voice.panner, toListener(this.eye, this.forward, target.at), t);
+    });
   }
 
   /** Rain on everything (0–1), and whether the listener is under water. */

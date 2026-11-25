@@ -10,6 +10,7 @@ type SoundReport = {
   loops: number;
   planeLoop: string | null;
   freewheel: number;
+  siren: boolean;
   lastSample: string | null;
   echo: { street: number; canyon: number };
   engineFreq: number;
@@ -86,4 +87,20 @@ test('the BMX ticks its freewheel coasting and rings its bell, and the Cessna pl
   await advanceTime(page, 1000);
   await expect.poll(async () => (await sound(page)).planeLoop).toBe('piston');
   await page.keyboard.up('w');
+});
+
+test("L wails a police cruiser's siren, and its V8 burbles", async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await expect.poll(async () => (await sound(page)).engine).toBe('modeled');
+  await board(page, 'police-0');
+  expect((await sound(page)).siren).toBe(false);
+  // A V8 at idle fires four times per turn.
+  await expect.poll(async () => (await sound(page)).engineFreq).toBeCloseTo((800 / 60) * 4, 0);
+  await page.keyboard.press('l');
+  await advanceTime(page, 200);
+  expect((await sound(page)).siren).toBe(true);
+  await page.keyboard.press('l');
+  await advanceTime(page, 200);
+  expect((await sound(page)).siren).toBe(false);
 });

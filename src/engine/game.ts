@@ -65,7 +65,7 @@ import { SeaLifeRenderer } from './sealife';
 import { Effects } from './effects';
 import { V3 } from '../physics/math';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
-import { Gearbox, aircraftRange, engineForStyle, engineOf, engines, silentState, type SoundState } from '../audio/mix';
+import { Gearbox, sirenRange, aircraftRange, engineForStyle, engineOf, engines, silentState, type SoundState } from '../audio/mix';
 import { Motion, doppler, echoFor, survey, type AcousticWorld } from '../audio/spatial';
 import { Car } from '../physics/car';
 import { graphics, loadSettings, type Settings } from '../settings';
@@ -609,7 +609,19 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       const at = { x: plane.x, y: plane.y, z: plane.z };
       aircraft = { distance: d, doppler: doppler(eye, hearing, at, motion.velocity(`plane ${i}`, at, game.time)), at };
     }
-    const state: SoundState = { ...silentState, paused: game.paused, traffic: nearest, aircraft };
+    // Sirens wailing in town: NPC cruisers, and any cruiser of yours left with its siren on.
+    const sirens: NonNullable<SoundState['sirens']> = [];
+    const wailing = (key: string, at: { x: number; y: number; z: number }) => {
+      const d = Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z);
+      if (d < sirenRange) sirens.push({ distance: d, doppler: doppler(eye, hearing, at, motion.velocity(key, at, game.time)), at });
+    };
+    for (const car of traffic.cars) if (car.siren) wailing(`car ${car.id}`, { x: car.x, y: car.y + 1, z: car.z });
+    for (const e of game.vehicles)
+      if (e.siren && e !== game.current) {
+        const p = e.physics.body.position;
+        wailing(`siren ${e.id}`, { x: p.x, y: p.y + 1, z: p.z });
+      }
+    const state: SoundState = { ...silentState, paused: game.paused, traffic: nearest, aircraft, sirens, siren: !!c?.siren };
     const p = c?.physics;
     if (c && p instanceof Car) {
       const engine = p.power > 0 ? engineOf(c.spec) : engines.none;
