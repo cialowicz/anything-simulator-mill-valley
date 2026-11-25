@@ -497,11 +497,14 @@ export function addDetailedBuilding(
             // A lamp beside the door, and the pool of light it throws on the step.
             const level = hash(seed, 5, 71);
             const lamp = middle + 0.85;
-            onWall(mesh, w, lamp - 0.09, lamp + 0.09, ground + 1.75, ground + 2.05, 0.05, 0x2a2826);
-            options.lamps.add(level, (m) => onWall(m, w, lamp - 0.06, lamp + 0.06, ground + 1.8, ground + 2.0, 0.09, 0xd8c8a0));
+            onWall(mesh, w, lamp - 0.13, lamp + 0.13, ground + 1.7, ground + 2.12, 0.05, 0x2a2826);
+            options.lamps.add(level, (m) => onWall(m, w, lamp - 0.1, lamp + 0.1, ground + 1.75, ground + 2.07, 0.09, 0xd8c8a0));
             const cx = w.a.x + w.ux * middle + w.out[0] * 1.3,
               cz = w.a.z + w.uz * middle + w.out[2] * 1.3;
-            options.pools.add(level, (m) => lightPool(m, cx, ground + 0.17, cz, 2.6, 0xffc070));
+            options.pools.add(level, (m) => {
+              lightPool(m, cx, ground + 0.17, cz, 3.2, 0xffc070);
+              lampHalo(m, w.a.x + w.ux * lamp + w.out[0] * 0.15, ground + 1.91, w.a.z + w.uz * lamp + w.out[2] * 0.15, 0.7, 0x8c7450);
+            });
           }
         }
       }

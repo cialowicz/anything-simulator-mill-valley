@@ -47,7 +47,8 @@ import { GameClock, fogDistance, skyAt } from '../gameplay/sky';
 import { moonlightDirection } from '../gameplay/night-sky';
 import { NightSkyRenderer } from './night-sky';
 import { PostEffects } from './post';
-import { hazeColor } from '../gameplay/graphics';
+import { Wetness, hazeColor } from '../gameplay/graphics';
+import { SurfaceEffects } from './surface-effects';
 import { setNightGlow, useCameraRelativeProjection } from './meshes';
 import { TrafficControl } from '../gameplay/traffic-control';
 import { Wildlife, type Habitat } from '../gameplay/animals';
@@ -305,6 +306,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   });
   const water = new WaterRenderer(app, world.terrain, quality.detail, ocean);
   const nightSky = new NightSkyRenderer(app);
+  const surfaceEffects = new SurfaceEffects(app);
+  const wetness = new Wetness();
   scenery.creekMaterial = water.creeks;
   const sea = new SeaLifeRenderer(app, sealife);
   // Reefs, kelp and the sunken sailboat on the bay floor.
@@ -965,6 +968,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // Haze and rain hide the stars and the moon.
     nightSky.update(eye, clock.hour, under ? 0 : sky.stars * (1 - weather.haze * 0.9) * (1 - weather.rain), fogColor);
     scenery.lights.update(clock.hour);
+    if (!game.paused) {
+      surfaceEffects.update(dt, game, game.time);
+      wetness.step(dt, weather.rain);
+      scenery.setWetness(wetness.look());
+    }
     document.body.classList.toggle('underwater', under);
     audio.surroundings(weather.rain, under);
     water.update(eye, {
@@ -1007,5 +1015,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { post, nightSky, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { post, nightSky, surfaceEffects, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

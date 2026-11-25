@@ -318,6 +318,17 @@ export class WorldRenderer {
     }
   }
 
+  /** Darkens the roads and makes them shine when they're wet (see specs/35-graphics.md#wet-roads). */
+  setWetness(look: { darken: number; gloss: number }) {
+    const m = roadSurfaceMaterial();
+    const shade = 1 - look.darken,
+      gloss = 0.22 + look.gloss;
+    if (Math.abs(m.diffuse.r - shade) < 0.005 && Math.abs(m.gloss - gloss) < 0.005) return;
+    m.diffuse = new Color(shade, shade, shade);
+    m.gloss = gloss;
+    m.update();
+  }
+
   /** Switches the detail radii and tree shadows; chunks follow as the camera moves. */
   setQuality(quality: Graphics) {
     this.quality = quality;

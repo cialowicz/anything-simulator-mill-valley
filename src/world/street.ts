@@ -5,8 +5,10 @@
 import { Kind, type MillValley } from './map';
 
 export const streetlightRules = {
-  /** Buildings within `reach` that make a street dense enough to light. */
+  /** Buildings within `reach` that make a street dense enough to light… */
   dense: 20,
+  /** …or a main road (tertiary and up). */
+  denseMain: 8,
   reach: 75,
   /** Spacing on downtown's main streets, and on lit streets elsewhere, m. */
   downtown: 32,
@@ -60,7 +62,7 @@ export function streetlightSpots(world: MillValley): { x: number; z: number; yaw
       const off = e.width / 2 + 0.9;
       const x = p.x - p.dz * off * side,
         z = p.z + p.dx * off * side;
-      if (!downtown && density(x, z) < r.dense) continue;
+      if (!downtown && density(x, z) < (e.kind <= Kind.Tertiary ? r.denseMain : r.dense)) continue;
       if (world.buildingNear(x, z, 0.8) || world.roadAt(x, z)) continue;
       out.push({ x, z, yaw: Math.atan2(-p.dz * side, p.dx * side) });
     }

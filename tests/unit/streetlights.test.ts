@@ -22,7 +22,14 @@ describe('streetlights', () => {
   it('light residential streets in the neighborhoods and towns away from downtown', () => {
     const away = lights.filter((l) => Math.hypot(l.x, l.z) > 1500);
     expect(away.length).toBeGreaterThan(300);
-    for (const l of away) expect(density(l.x, l.z)).toBeGreaterThanOrEqual(streetlightRules.dense);
+    for (const l of away) expect(density(l.x, l.z)).toBeGreaterThanOrEqual(streetlightRules.denseMain);
+  });
+
+  it('light the main roads through the neighborhoods, like Miller Avenue', () => {
+    const miller = world.edges.filter((e) => e.kind <= Kind.Tertiary && e.name === 'Miller Avenue');
+    expect(miller.length).toBeGreaterThan(0);
+    const near = (l: { x: number; z: number }) => miller.some((e) => e.points.some((p) => Math.hypot(p.x - l.x, p.z - l.z) < 30));
+    expect(lights.filter((l) => Math.hypot(l.x, l.z) > 900 && near(l)).length).toBeGreaterThan(10);
   });
 
   it('leave country roads and trails dark', () => {

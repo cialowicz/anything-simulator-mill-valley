@@ -52,6 +52,8 @@ export class Wheel {
   steer = 0;
   spin = 0;
   skidding = false;
+  /** How fast the tire slides over the ground (sideways, or all of it when locked), m/s. */
+  slide = 0;
   surface: Surface = 'pavement';
   groundY = 0;
   /** Ground normal under the wheel at the last step. */
@@ -107,6 +109,7 @@ export class Wheel {
     const length = clamp(s, 0, reach);
     this.center = mount.addScaled(down, length);
     this.skidding = false;
+    this.slide = 0;
     if (!this.contact) {
       this.load = 0;
       this.compression = this.lastCompression = -this.preload;
@@ -139,6 +142,7 @@ export class Wheel {
       fLong = (-vLong / slide) * f;
       fLat = (-vLat / slide) * f;
       this.skidding = slide > 2;
+      this.slide = slide;
     } else {
       const slip = Math.atan2(vLat, Math.max(Math.abs(vLong), 1));
       fLat = -limit * lateralCurve(slip, this.peakSlip);
@@ -159,6 +163,7 @@ export class Wheel {
       }
       // Squealing and leaving marks past `squealAt`.
       this.skidding = Math.abs(slip) > this.squealAt && slide > 3;
+      this.slide = Math.abs(vLat);
     }
     body.applyForce(n.scale(load).add(forward.scale(fLong)).add(lateral.scale(fLat)), at);
     this.spin = (this.spin + (locked ? 0 : vLong / this.radius) * dt) % (2 * Math.PI);
