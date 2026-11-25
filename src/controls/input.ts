@@ -1,6 +1,6 @@
 import { Simulation } from '../gameplay/simulation';
 import type { WeaponId } from '../gameplay/weapons';
-import { inputMode } from './input-mode';
+import { inputMode, playMode } from './input-mode';
 
 /** `extra` maps key codes to actions, like H for the horn or Tab for the map. */
 export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra: Record<string, () => void> = {}) {
@@ -13,8 +13,11 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   const menu = document.getElementById('menu')!;
   const hud = document.getElementById('hud')!;
   const pauseButton = document.getElementById('pause')!;
-  // A touch screen with no mouse plays without mouse capture; its Pause button stands in for Esc.
-  const touch = inputMode(location.search, (query) => matchMedia(query).matches) === 'touch';
+  // Touch plays without mouse capture, and the Pause button stands in for Esc. How Play is
+  // pressed decides (see input-mode.ts); until then, go by the device.
+  const matches = (query: string) => matchMedia(query).matches;
+  let touch = inputMode(location.search, matches) === 'touch';
+  let pressedWith: string | undefined;
   let touchPlaying = false;
   let started = false;
   const sync = () => {
@@ -58,7 +61,10 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
       : 'Click Play to capture the mouse. If capture is blocked, open the game in its own browser tab.';
   };
   button.disabled = false;
+  button.addEventListener('pointerdown', (e) => (pressedWith = e.pointerType));
   button.addEventListener('click', async () => {
+    touch = playMode(location.search, pressedWith, matches) === 'touch';
+    pressedWith = undefined;
     try {
       await capture();
     } catch {
@@ -119,7 +125,9 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   return {
     keys,
     /** Touch controls rather than the mouse. */
-    touch,
+    get touch() {
+      return touch;
+    },
     /** Back into the game after a panel closes. */
     capture: () => void capture().catch(captureFailed),
     /** Out of the game for a panel to open: lets go of the mouse, or on a touch screen pauses. */

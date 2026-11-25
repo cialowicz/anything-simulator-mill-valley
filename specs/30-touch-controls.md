@@ -4,7 +4,13 @@ The game plays on touch screens such as the iPad, laid out like Minecraft on the
 
 ## Which controls a device gets
 
-A device uses touch controls when it has a touch screen and no fine pointer such as a mouse or trackpad. In CSS media-query terms, that's `(pointer: coarse)` without `(any-pointer: fine)`. An iPad with a Magic Keyboard or a mouse keeps the keyboard and mouse controls, including mouse capture.
+How Play (or Resume) is pressed decides:
+
+- **A tap with a finger or an Apple Pencil** plays with touch controls.
+- **A click with a mouse or trackpad** captures the mouse. So does an iPad with a Magic Keyboard when its trackpad presses Play.
+- **A press with no pointer**, such as Enter on a focused button, goes by the device's main pointer. A coarse main pointer (`(pointer: coarse)`) means touch; anything else means the mouse.
+
+The device's other pointers (`any-pointer`) don't count. iPads that support the Apple Pencil report a fine pointer even with no Pencil nearby. Going by that, the first build tried to capture a mouse the iPad didn't have, and Play did nothing.
 
 `?input=touch` or `?input=mouse` in the address overrides the choice, for testing on any device.
 
