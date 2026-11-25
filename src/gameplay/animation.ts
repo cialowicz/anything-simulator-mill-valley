@@ -1,44 +1,35 @@
 // Procedural body animation for the player and pedestrians: walk and run cycles with knees
-// and elbows, idle breathing, jumps, landings, falls, swimming, tuck-and-roll and ragdoll
-// tumbles, and getting back up. Angles are Euler degrees [x, y, z] in each joint's parent
-// frame. For limbs hanging down, +x swings them forward, which flexes a hip or shoulder. A
-// knee bends with negative x and an elbow with positive x. For arms, z raises them sideways
-// (negative for the left arm).
+// and elbows, a loose idle, jumps, landings, falls, swimming, tuck-and-roll and ragdoll
+// tumbles, getting back up, and weapons held in both hands by inverse kinematics. Angles are
+// Euler degrees [x, y, z] in each joint's parent frame. For limbs hanging down, +x swings
+// them forward, which flexes a hip or shoulder. A knee bends with negative x and an elbow
+// with positive x. For arms, z raises them sideways (negative for the left arm). Changes of
+// state crossfade so no joint snaps.
 
 import { Quat, V3 } from '../physics/math';
-import type { PersonModel } from '../world/models/types';
+import { heroLook, personModel } from '../world/models/people';
+import { weaponGrips } from '../world/models/weapons';
+import { bodyRig, jointFrames, joints, nearestAngles, solveArm, type Angles, type BodyRig, type Joint, type Skeleton } from './ik';
+import type { WeaponId } from './weapons';
 
-export type Joint =
-  | 'torso'
-  | 'head'
-  | 'leftUpperArm'
-  | 'leftForearm'
-  | 'rightUpperArm'
-  | 'rightForearm'
-  | 'leftThigh'
-  | 'leftShin'
-  | 'rightThigh'
-  | 'rightShin';
-
-export const joints: Joint[] = [
-  'torso',
-  'head',
-  'leftUpperArm',
-  'leftForearm',
-  'rightUpperArm',
-  'rightForearm',
-  'leftThigh',
-  'leftShin',
-  'rightThigh',
-  'rightShin',
-];
-
-export type Angles = [number, number, number];
+export { eulerQuat, joints, skeleton, type Angles, type Bone, type Joint, type Skeleton } from './ik';
 
 export interface Pose {
   /** Vertical offset of the hips in meters. */
   bob: number;
   joints: Record<Joint, Angles>;
+  /** What the right hand holds: its place and turn in the right forearm's frame (elbow at the origin). */
+  prop?: { position: V3; rotation: Quat };
+}
+
+export interface Hold {
+  weapon: WeaponId;
+  /** Aim pitch in radians, up positive. */
+  pitch: number;
+  /** The bat swing's progress (0–1), or -1 when not swinging. */
+  swing: number;
+  /** 0–1, just after a shot. */
+  recoil: number;
 }
 
 export interface Motion {
@@ -50,14 +41,13 @@ export interface Motion {
   vy: number;
   swimming: boolean;
   height: number;
+  /** Heading in radians (positive turns left), so the animator can tell when you turn. */
+  yaw?: number;
   tumble?: { mode: 'tuck' | 'flop'; energy: number; seed: number };
   /** 0–1 progress of standing back up after a tumble. */
   getUp?: number;
-  /**
-   * A weapon in hand: which kind, the aim pitch in radians (up positive), the bat swing's
-   * progress (0–1, or -1 when not swinging) and recoil (0–1).
-   */
-  hold?: { weapon: 'bat' | 'pistol' | 'long'; pitch: number; swing: number; recoil: number };
+  /** A weapon in hand. */
+  hold?: Hold;
   /** Monsters move their own way. */
   monster?: 'zombie' | 'runner' | 'brute';
   /** Seated on a bike: how to sit, and the pedaling rate in radians per second. */
@@ -114,36 +104,126 @@ function flopPose(time: number, energy: number, seed: number): Pose {
   return { bob: 0, joints: j };
 }
 
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** Blends joints (not the hips' height), carrying the target's prop. */
+function blendPose(from: Pose, to: Pose, t: number): Pose {
+  const out = mixPose(from, to, t);
+  out.bob = to.bob;
+  if (to.prop && from.prop) {
+    const a = from.prop.rotation,
+      b = to.prop.rotation;
+    const sign = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0 ? -1 : 1;
+    out.prop = {
+      position: from.prop.position.scale(1 - t).add(to.prop.position.scale(t)),
+      rotation: new Quat(a.x * (1 - t) + b.x * t * sign, a.y * (1 - t) + b.y * t * sign, a.z * (1 - t) + b.z * t * sign, a.w * (1 - t) + b.w * t * sign).normalize(),
+    };
+  } else out.prop = to.prop;
+  return out;
+}
+
+/** A rotation whose -z points along `dir`, keeping its +y as near `up` as it can. */
+function pointing(dir: V3, up = new V3(0, 1, 0)) {
+  const back = dir.normalize().scale(-1);
+  let x = up.cross(back);
+  if (x.length() < 1e-4) x = new V3(1, 0, 0).reject(back);
+  x = x.normalize();
+  return Quat.fromBasis(x, back.cross(x), back);
+}
+
+/** The bat swing's keys in the torso's frame, from the chest: right hand, bat direction, torso yaw. */
+const batKeys: { t: number; hand: [number, number, number]; dir: [number, number, number]; yaw: number }[] = [
+  { t: 0, hand: [0.13, -0.1, -0.1], dir: [0.3, 0.62, 0.72], yaw: 0 },
+  { t: 0.22, hand: [0.2, -0.06, 0.0], dir: [0.85, 0.35, 0.4], yaw: -35 },
+  { t: 0.45, hand: [0.05, -0.2, -0.36], dir: [0.1, 0, -1], yaw: 0 },
+  { t: 0.65, hand: [-0.12, -0.18, -0.3], dir: [-0.95, 0.05, -0.1], yaw: 35 },
+  { t: 1, hand: [-0.15, 0, -0.12], dir: [-0.4, 0.7, 0.55], yaw: 50 },
+];
+
+/** Elbow directions for each hold, in the torso's frame. */
+const poles: Record<'pistol' | 'long' | 'bat', { left: V3; right: V3 }> = {
+  pistol: { left: new V3(-0.5, -1, 0.15), right: new V3(0.5, -1, 0.15) },
+  long: { left: new V3(-0.15, -1, 0), right: new V3(1, -0.35, 0.3) },
+  bat: { left: new V3(-0.4, -1, 0.2), right: new V3(0.5, -1, 0.2) },
+};
+
+let heroRig: BodyRig | null = null;
+const defaultRig = () => (heroRig ??= bodyRig(personModel({ ...heroLook, height: 1.75 })));
+
+/** How long to crossfade from one state to another, in seconds. */
+function fadeTime(from: string, to: string) {
+  if (from.startsWith('air') && to.startsWith('stand')) return 0.08;
+  if (to.startsWith('tumble')) return 0.1;
+  if (to.endsWith('-swing')) return 0.06;
+  if (from.split('|')[1] !== to.split('|')[1]) return 0.25;
+  return 0.15;
+}
+
 export class Animator {
-  private phase = 0;
-  private time = 0;
+  private phase: number;
+  private time: number;
   private wasAirborne = false;
   private land = 0;
   private lastTumble: { mode: 'tuck' | 'flop'; seed: number } = { mode: 'tuck', seed: 0 };
+  private readonly rig: BodyRig;
+  private last: Pose | null = null;
+  private state = '';
+  private fade: { from: Pose; t: number; duration: number } | null = null;
+  private lastYaw: number | undefined;
+  private turn = 0;
+  private random: number;
+  private glance = { yaw: 0, pitch: 0, targetYaw: 0, targetPitch: 0, next: 0 };
+
+  /** `rig` sizes the arms for holding things; `seed` keeps people out of step with each other. */
+  constructor(rig?: BodyRig, private readonly seed = 0) {
+    this.rig = rig ?? defaultRig();
+    this.time = seed * 7.31;
+    this.phase = seed * 1.7;
+    this.random = (Math.imul(seed + 1, 2654435761) >>> 0) || 1;
+    this.glance.next = this.time + 1 + this.rand() * 2;
+  }
+
+  private rand() {
+    this.random = (Math.imul(this.random, 1664525) + 1013904223) >>> 0;
+    return this.random / 4294967296;
+  }
 
   update(dt: number, m: Motion): Pose {
     this.time += dt;
+    if (m.yaw !== undefined) {
+      if (this.lastYaw !== undefined && dt > 0) this.turn += (wrapAngle(m.yaw - this.lastYaw) / dt - this.turn) * (1 - Math.exp(-dt * 8));
+      this.lastYaw = m.yaw;
+    }
+    const gettingUp = m.getUp !== undefined && m.getUp < 1;
     let pose: Pose;
+    let state: string;
     if (m.riding) {
       pose = this.ride(dt, m.riding);
+      state = 'ride';
       this.wasAirborne = false;
     } else if (m.tumble) {
       this.lastTumble = { mode: m.tumble.mode, seed: m.tumble.seed };
       pose = m.tumble.mode === 'tuck' ? tuckPose() : flopPose(this.time, m.tumble.energy, m.tumble.seed);
+      state = 'tumble';
       this.wasAirborne = false;
-    } else if (m.getUp !== undefined && m.getUp < 1) {
+    } else if (gettingUp) {
       const lying = this.lastTumble.mode === 'tuck' ? tuckPose() : flopPose(0, 0, this.lastTumble.seed);
-      const t = m.getUp * m.getUp * (3 - 2 * m.getUp);
+      const t = smooth(m.getUp!);
       pose = mixPose(lying, this.stand(dt, { ...m, forward: 0, side: 0 }), t);
+      state = 'getup';
     } else if (m.swimming) {
       pose = this.swim(dt, m);
+      state = 'swim';
     } else if (m.airborne) {
       pose = this.air(m);
+      state = 'air';
       this.wasAirborne = true;
     } else {
       if (this.wasAirborne) this.land = 0.25;
       this.wasAirborne = false;
       pose = this.stand(dt, m);
+      state = 'stand';
       if (this.land > 0) {
         const k = this.land / 0.25;
         pose.bob -= 0.12 * k;
@@ -154,11 +234,25 @@ export class Animator {
       }
     }
     if (m.monster && !m.tumble) this.monsterGait(pose, m.monster);
-    if (m.hold && !m.tumble && !m.riding && !(m.getUp !== undefined && m.getUp < 1) && !m.swimming) this.holdWeapon(pose, m.hold);
+    const hold = m.hold && !m.tumble && !m.riding && !gettingUp && !m.swimming ? m.hold : undefined;
+    state += '|' + (hold ? hold.weapon + (hold.weapon === 'bat' && hold.swing >= 0 ? '-swing' : '') : '');
     // Joints only bend the way joints bend.
     for (const knee of ['leftShin', 'rightShin'] as const) pose.joints[knee][0] = Math.min(0, pose.joints[knee][0]);
     for (const elbow of ['leftForearm', 'rightForearm'] as const) pose.joints[elbow][0] = Math.max(0, pose.joints[elbow][0]);
-    return pose;
+    if (hold) this.holdWeapon(pose, m, hold);
+
+    if (state !== this.state) {
+      if (this.last) this.fade = { from: this.last, t: 0, duration: fadeTime(this.state, state) };
+      this.state = state;
+    }
+    let out = pose;
+    if (this.fade) {
+      this.fade.t += dt;
+      if (this.fade.t >= this.fade.duration) this.fade = null;
+      else out = blendPose(this.fade.from, pose, smooth(this.fade.t / this.fade.duration));
+    }
+    this.last = out;
+    return out;
   }
 
   /** Standing, walking and running, blended by speed. */
@@ -166,30 +260,63 @@ export class Animator {
     const speed = Math.hypot(m.forward, m.side);
     const run = clamp((speed - 2.4) / 2.6, 0, 1);
     const a = clamp(speed / 1.3, 0, 1);
+    const idle = 1 - a;
     const stride = m.height * (0.82 + 0.55 * run);
     const direction = m.forward < -0.1 ? -1 : 1;
     this.phase += (2 * Math.PI * speed * dt * direction) / stride;
     const p = this.phase;
     const j = blank();
+    // How much of the stride goes forward and back, and how much sideways (signed).
+    const ahead = speed > 0.05 ? Math.max(0.3, Math.abs(m.forward) / speed) : 1;
+    const aside = speed > 0.05 ? m.side / speed : 0;
     const swing = (26 + 22 * run) * a;
-    j.leftThigh = [Math.sin(p) * swing, 0, 0];
-    j.rightThigh = [-Math.sin(p) * swing, 0, 0];
-    // The knee folds as the leg swings through, more when running.
+    const sideStep = swing * 0.8 * Math.abs(aside);
+    // At rest the weight drifts from leg to leg, easing the other knee.
+    const shift = Math.sin(this.time * 0.5 + this.seed * 2.3);
+    j.leftThigh = [Math.sin(p) * swing * ahead + 4 * idle * Math.max(0, shift), 0, -3 * idle - sideStep * Math.max(0, Math.sin(p))];
+    j.rightThigh = [-Math.sin(p) * swing * ahead + 4 * idle * Math.max(0, -shift), 0, 3 * idle + sideStep * Math.max(0, -Math.sin(p))];
+    // The knee folds as the leg swings through, more when running, and gives a little as it
+    // takes the weight just after the foot lands.
     const fold = (22 + 60 * run) * a;
-    j.leftShin = [-(6 * a + fold * Math.max(0, Math.cos(p))), 0, 0];
-    j.rightShin = [-(6 * a + fold * Math.max(0, -Math.cos(p))), 0, 0];
+    const give = 12 * a * (1 - 0.5 * run);
+    const loadLeft = Math.cos(p) < 0 ? Math.max(0, -Math.sin(2 * p)) : 0;
+    const loadRight = Math.cos(p) > 0 ? Math.max(0, -Math.sin(2 * p)) : 0;
+    j.leftShin = [-(6 * a + fold * Math.max(0, Math.cos(p)) + give * loadLeft + 9 * idle * Math.max(0, shift)), 0, 0];
+    j.rightShin = [-(6 * a + fold * Math.max(0, -Math.cos(p)) + give * loadRight + 9 * idle * Math.max(0, -shift)), 0, 0];
+    // Arms swing a beat behind the legs, hanging a little forward and out at rest.
+    const pa = p - 0.4 * direction;
     const arm = (18 + 30 * run) * a;
     const breathe = Math.sin(this.time * 1.7);
-    j.leftUpperArm = [-Math.sin(p) * arm + breathe * (1 - a), 0, -4];
-    j.rightUpperArm = [Math.sin(p) * arm + breathe * (1 - a), 0, 4];
-    j.leftForearm = [8 + (6 + 58 * run) * a + 10 * a * Math.max(0, -Math.sin(p)), 0, 0];
-    j.rightForearm = [8 + (6 + 58 * run) * a + 10 * a * Math.max(0, Math.sin(p)), 0, 0];
+    j.leftUpperArm = [-Math.sin(pa) * arm + (4 + breathe) * idle, 0, -(5 + 2 * run) - 1.5 * shift * idle];
+    j.rightUpperArm = [Math.sin(pa) * arm + (4 + breathe) * idle, 0, 5 + 2 * run - 1.5 * shift * idle];
+    j.leftForearm = [12 * idle + (6 + 58 * run) * a + 10 * a * Math.max(0, -Math.sin(pa)), 0, 0];
+    j.rightForearm = [12 * idle + (6 + 58 * run) * a + 10 * a * Math.max(0, Math.sin(pa)), 0, 0];
+    // The torso twists and rolls with the stride and leans into turns at speed.
     const lean = -(2 + 11 * run) * a;
-    const strafe = speed > 0.1 ? clamp(m.side / speed, -1, 1) : 0;
-    j.torso = [lean + breathe * 1.2 * (1 - a), Math.sin(p) * (5 + 5 * run) * a - strafe * 15 * a, 0];
-    j.head = [-lean * 0.5, 0, 0];
-    const bob = (0.015 + 0.04 * run) * a * Math.cos(2 * p) - (0.01 + 0.03 * run) * a;
+    const twist = Math.sin(p) * (5 + 5 * run) * a;
+    const turnLean = clamp((Math.atan2(speed * this.turn, 9.8) * 180) / Math.PI * 0.5, -12, 12);
+    const roll = Math.sin(p) * 3 * a + 2.5 * shift * idle + turnLean;
+    j.torso = [lean + breathe * 1.2 * idle, twist - aside * 8 * a, roll];
+    // The head stays steady against the torso, leads turns, and glances around at rest.
+    this.lookAround(dt);
+    const lead = clamp(((this.turn * 180) / Math.PI) * 0.12, -25, 25);
+    j.head = [-lean * 0.5 + this.glance.pitch * idle, -twist * 0.75 + this.glance.yaw * idle + lead, -roll * 0.6];
+    const bob = (0.015 + 0.04 * run) * a * Math.cos(2 * p) - (0.01 + 0.03 * run) * a - 0.008 * Math.abs(shift) * idle;
     return { bob, joints: j };
+  }
+
+  /** Every few seconds a standing person glances somewhere new, or back ahead. */
+  private lookAround(dt: number) {
+    const g = this.glance;
+    if (this.time >= g.next) {
+      const look = this.rand() < 0.7;
+      g.targetYaw = look ? (this.rand() * 2 - 1) * 22 : 0;
+      g.targetPitch = look ? (this.rand() * 2 - 1) * 6 : 0;
+      g.next = this.time + 1.8 + this.rand() * 3;
+    }
+    const k = 1 - Math.exp(-dt * 4);
+    g.yaw += (g.targetYaw - g.yaw) * k;
+    g.pitch += (g.targetPitch - g.pitch) * k;
   }
 
   /** Arms and posture for monsters, over the walk cycle. */
@@ -216,40 +343,93 @@ export class Animator {
     }
   }
 
-  /** Arms (and for the bat, the torso) for holding, aiming and swinging a weapon. */
-  private holdWeapon(pose: Pose, h: NonNullable<Motion['hold']>) {
+  /**
+   * Holds a weapon: sets the stance, places the weapon (in the body frame), and reaches both
+   * hands to its grips with IK. The weapon rides in the right hand from then on.
+   */
+  private holdWeapon(pose: Pose, m: Motion, h: Hold) {
     const j = pose.joints;
-    const aim = (h.pitch * 180) / Math.PI;
-    const kick = h.recoil * 12;
-    if (h.weapon === 'pistol') {
-      j.rightUpperArm = [82 + aim + kick, 0, 12];
-      j.rightForearm = [8, 0, 0];
-      j.leftUpperArm = [74 + aim + kick, 0, -28];
-      j.leftForearm = [32, 0, 0];
-      j.torso = [j.torso[0], j.torso[1] * 0.3, 0];
-    } else if (h.weapon === 'long') {
-      j.rightUpperArm = [40 + aim * 0.8 + kick, 0, 38];
-      j.rightForearm = [95, 0, 0];
-      j.leftUpperArm = [78 + aim + kick, 0, -12];
-      j.leftForearm = [22, 0, 0];
-      j.torso = [j.torso[0], -12 + j.torso[1] * 0.3, 0];
-    } else if (h.swing < 0) {
-      // Bat on the shoulder.
-      j.rightUpperArm = [125, 0, 25];
-      j.rightForearm = [110, 0, 0];
-      j.leftUpperArm = [95, 0, -5];
-      j.leftForearm = [90, 0, 0];
+    const rig = this.rig;
+    const s = rig.height / 1.75;
+    const reach = rig.upper + rig.lower;
+    const settled = 1 - clamp(Math.hypot(m.forward, m.side) / 1.3, 0, 1);
+    const aimDeg = (h.pitch * 180) / Math.PI;
+    const grips = weaponGrips[h.weapon];
+    const long = h.weapon === 'shotgun' || h.weapon === 'rifle';
+    let place: { origin: V3; rotation: Quat };
+    let style: keyof typeof poles;
+
+    if (h.weapon === 'bat') {
+      style = 'bat';
+      // Rest on the shoulder, or follow the swing's keys.
+      const t = h.swing < 0 ? 0 : h.swing;
+      let i = 0;
+      while (i < batKeys.length - 2 && t > batKeys[i + 1].t) i++;
+      const k0 = batKeys[i],
+        k1 = batKeys[i + 1];
+      const f = smooth(clamp((t - k0.t) / (k1.t - k0.t), 0, 1));
+      const mix = (a: number[], b: number[]) => new V3(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
+      const yaw = k0.yaw + (k1.yaw - k0.yaw) * f;
+      j.torso = [j.torso[0] * 0.5 - 6, yaw + j.torso[1] * 0.3, j.torso[2] * 0.5];
+      j.head = [-j.torso[0] * 0.6, -yaw * 0.8, 0];
+      const torso = jointFrames(rig.bones, pose).torso;
+      const chest = rig.bones.leftUpperArm.pivot.add(rig.bones.rightUpperArm.pivot).scale(0.5);
+      const hand = torso.origin.add(torso.rotation.rotate(chest.add(mix(k0.hand, k1.hand).scale(s))));
+      const rotation = torso.rotation.multiply(pointing(mix(k0.dir, k1.dir)));
+      place = { origin: hand.sub(rotation.rotate(new V3(...grips.right))), rotation };
     } else {
-      // Wind up and swing through, twisting from right to left.
-      const t = h.swing;
-      const arc = t < 0.25 ? t / 0.25 : 1 - (t - 0.25) / 0.75;
-      const through = Math.min(1, Math.max(0, (t - 0.15) / 0.5));
-      j.torso = [j.torso[0] - 8, 45 - 100 * through, 0];
-      j.rightUpperArm = [125 - 75 * through, 0, 25 + 30 * through];
-      j.rightForearm = [100 - 80 * through * (1 - arc * 0.2), 0, 0];
-      j.leftUpperArm = [95 - 40 * through, 0, -5];
-      j.leftForearm = [90 - 60 * through, 0, 0];
+      style = long ? 'long' : 'pistol';
+      // The torso leans a little with the aim, square for the pistol, left shoulder forward
+      // for the long guns, and kicks back with recoil; the head looks along the aim.
+      const kick = h.recoil;
+      j.torso = [j.torso[0] * 0.5 - 3 + aimDeg * 0.15 + 4 * kick, (long ? -25 : 0) + j.torso[1] * 0.3, j.torso[2] * 0.5];
+      j.head = [aimDeg * 0.7 - j.torso[0], -j.torso[1] * 0.9, long ? -8 : 0];
+      if (long) {
+        // A bladed stance: the left foot leads and the feet turn a little.
+        j.leftThigh[0] += 6 * settled;
+        j.leftThigh[2] -= 3 * settled;
+        j.rightThigh[0] -= 4 * settled;
+        j.leftShin[0] -= 6 * settled;
+        j.rightShin[0] -= 8 * settled;
+      }
+      const frames = jointFrames(rig.bones, pose);
+      const torso = frames.torso;
+      const rotation = Quat.axisAngle(new V3(1, 0, 0), h.pitch + (long ? 0.12 : 0.15) * kick);
+      if (long) {
+        // The butt sits in the pocket inside the right shoulder; recoil pushes it back.
+        const pocket = torso.origin
+          .add(torso.rotation.rotate(rig.bones.rightUpperArm.pivot.add(new V3(-0.05, -0.03, -0.02).scale(s))))
+          .add(new V3(0, 0, 0.04 * kick));
+        place = { origin: pocket.sub(rotation.rotate(new V3(...grips.butt!))), rotation };
+      } else {
+        // Out in front of the chest, swung about it to aim; recoil pushes it back.
+        const chest = torso.origin.add(torso.rotation.rotate(rig.bones.leftUpperArm.pivot.add(rig.bones.rightUpperArm.pivot).scale(0.5)));
+        const hand = chest.add(rotation.rotate(new V3(0.06 * s, -0.08 * s, -0.78 * reach + 0.05 * kick)));
+        place = { origin: hand.sub(rotation.rotate(new V3(...grips.right))), rotation };
+      }
     }
+
+    // Reach both hands to their grips, in the torso's frame.
+    const torso = jointFrames(rig.bones, pose).torso;
+    const local = (p: V3) => torso.rotation.unrotate(p.sub(torso.origin));
+    const at = (g: readonly number[]) => local(place.origin.add(place.rotation.rotate(new V3(g[0], g[1], g[2]))));
+    const right = at(grips.right);
+    // A support grip out of reach slides back toward the right hand.
+    const leftShoulder = rig.bones.leftUpperArm.pivot;
+    let left = at(grips.left);
+    for (let u = 0.05; u <= 1 && left.sub(leftShoulder).length() > reach * 0.97; u += 0.05)
+      left = at(grips.left.map((v, k) => v + (grips.right[k] - v) * u));
+    const previous = this.last?.joints;
+    const set = (joint: Joint, angles: Angles) => (j[joint] = previous ? nearestAngles(angles, previous[joint]) : angles);
+    const r = solveArm(rig.bones.rightUpperArm.pivot, right, poles[style].right, rig.upper, rig.lower);
+    const l = solveArm(leftShoulder, left, poles[style].left, rig.upper, rig.lower);
+    set('rightUpperArm', r.upperArm);
+    set('rightForearm', r.forearm);
+    set('leftUpperArm', l.upperArm);
+    set('leftForearm', l.forearm);
+    // The weapon rides in the right hand.
+    const hand = jointFrames(rig.bones, pose).rightForearm;
+    pose.prop = { position: hand.rotation.unrotate(place.origin.sub(hand.origin)), rotation: hand.rotation.conjugate().multiply(place.rotation) };
   }
 
   /** Sitting on a bike, pedaling a bicycle. */
@@ -316,69 +496,15 @@ export class Animator {
 }
 
 // ---------------------------------------------------------------------------------------
-// Forward kinematics, so a tumbling body can be kept out of the ground.
-
-export interface Bone {
-  pivot: V3;
-  parent: Joint | null;
-  /** Points on this part, in its own frame, that can touch the ground. */
-  points: V3[];
-}
-export type Skeleton = Record<Joint, Bone>;
-
-/** Reads joint pivots and contact points (limb ends, head top, shoulders, hips) from a model. */
-export function skeleton(model: PersonModel): Skeleton {
-  const out = {} as Skeleton;
-  for (const j of joints) {
-    const part = model.parts[j];
-    const p = part.mesh.positions;
-    let lo = Infinity,
-      hi = -Infinity,
-      wide = 0;
-    for (let i = 0; i < p.length; i += 3) {
-      lo = Math.min(lo, p[i + 1]);
-      hi = Math.max(hi, p[i + 1]);
-      wide = Math.max(wide, Math.abs(p[i]));
-    }
-    const points =
-      j === 'torso'
-        ? [new V3(-wide, 0, 0), new V3(wide, 0, 0), new V3(-wide, hi, 0), new V3(wide, hi, 0), new V3(0, hi / 2, 0)]
-        : j === 'head'
-          ? [new V3(0, hi, 0), new V3(0, hi / 2, 0)]
-          : [new V3(0, 0, 0), new V3(0, lo, 0)];
-    out[j] = { pivot: new V3(...part.pivot), parent: part.parent, points };
-  }
-  return out;
-}
-
-const toRadians = Math.PI / 180;
-/** The same Euler order PlayCanvas uses for local angles: x first, then y, then z. */
-export function eulerQuat([x, y, z]: Angles) {
-  return Quat.axisAngle(new V3(0, 0, 1), z * toRadians)
-    .multiply(Quat.axisAngle(new V3(0, 1, 0), y * toRadians))
-    .multiply(Quat.axisAngle(new V3(1, 0, 0), x * toRadians));
-}
+// Keeping a tumbling body out of the ground.
 
 /** World positions of a posed body's contact points, with the feet origin at `position`. */
 export function posePoints(bones: Skeleton, pose: Pose, position: V3, orientation: Quat) {
-  const frames = new Map<Joint, { origin: V3; rotation: Quat }>();
-  const body = { origin: position.add(orientation.rotate(new V3(0, pose.bob, 0))), rotation: orientation };
-  const frame = (j: Joint): { origin: V3; rotation: Quat } => {
-    let f = frames.get(j);
-    if (f) return f;
-    const bone = bones[j];
-    const parent = bone.parent ? frame(bone.parent) : body;
-    f = {
-      origin: parent.origin.add(parent.rotation.rotate(bone.pivot)),
-      rotation: parent.rotation.multiply(eulerQuat(pose.joints[j])),
-    };
-    frames.set(j, f);
-    return f;
-  };
+  const frames = jointFrames(bones, pose);
   const out: V3[] = [];
   for (const j of joints) {
-    const f = frame(j);
-    for (const p of bones[j].points) out.push(f.origin.add(f.rotation.rotate(p)));
+    const f = frames[j];
+    for (const p of bones[j].points) out.push(position.add(orientation.rotate(f.origin.add(f.rotation.rotate(p)))));
   }
   return out;
 }

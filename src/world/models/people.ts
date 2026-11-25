@@ -193,5 +193,5 @@ export function personModel(look: PersonLook): PersonModel {
     leftShin: { mesh: shin, pivot: [0, -thighL, 0], parent: 'leftThigh' },
     rightShin: { mesh: shin, pivot: [0, -thighL, 0], parent: 'rightThigh' },
   };
-  return { parts, height: H };
+  return { parts, height: H, arm: { upper: upperArmL, lower: armL * 0.45 } };
 }

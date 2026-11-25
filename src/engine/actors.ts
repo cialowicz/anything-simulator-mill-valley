@@ -6,12 +6,13 @@ import { Plane } from '../physics/plane';
 import { leanAngle, postureOf, specs, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
 import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
-import { carModel, carParts, heroLook, officerLook, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
+import { carModel, carParts, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
 import { beaconColor } from '../gameplay/police';
 import { dent, engineAt, stage } from '../gameplay/damage';
 import { MeshData, orientToward, type Vec3 as V } from '../world/lowpoly';
 import type { WeaponId } from '../gameplay/weapons';
-import { Animator, groundLift, joints, posePoints, skeleton, type Pose, type Skeleton } from '../gameplay/animation';
+import { Animator, groundLift, joints, posePoints, skeleton, type Hold, type Pose, type Skeleton } from '../gameplay/animation';
+import { bodyRig, type BodyRig } from '../gameplay/ik';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import { glowMaterial, meshEntity, night, toMesh } from './meshes';
@@ -376,13 +377,16 @@ class Smoke {
   }
 }
 
+/** Counts people made, so each one's animation runs out of step with the rest. */
+let peopleMade = 0;
+
 /** A jointed person whose pose comes from an Animator. */
 export class PersonActor {
   readonly root: Entity;
   /** Carries the hip bob so the whole body moves together. */
   private readonly body: Entity;
   private parts = new Map<PersonPart, Entity>();
-  readonly animator = new Animator();
+  readonly animator: Animator;
   readonly hipHeight: number;
 
   constructor(
@@ -394,6 +398,7 @@ export class PersonActor {
     this.body = new Entity('Body');
     this.root.addChild(this.body);
     this.hipHeight = model.parts.torso.pivot[1];
+    this.animator = new Animator(bodyRig(model), peopleMade++ % 97);
     const names = Object.keys(model.parts) as PersonPart[];
     for (const name of names) {
       const part = model.parts[name];
@@ -448,19 +453,14 @@ const lookKey = (look: PersonLook) => 'hero-' + JSON.stringify(look);
 
 const toQuat = (q: { x: number; y: number; z: number; w: number }) => new Quat(q.x, q.y, q.z, q.w);
 
-export interface Hold {
-  weapon: WeaponId;
-  pitch: number;
-  swing: number;
-  recoil: number;
-}
+export type { Hold };
 
 export class WalkerActor {
   person: PersonActor;
   private bones: Skeleton;
+  private rig: BodyRig;
   private lift = 0;
   private look: PersonLook;
-  private model: PersonModel;
   private weapon: { id: WeaponId; entity: Entity } | null = null;
   private canopy: Entity | null = null;
   constructor(
@@ -470,34 +470,55 @@ export class WalkerActor {
   ) {
     this.look = look;
     const model = personModel(look);
-    this.model = model;
     this.person = new PersonActor(app, lookKey(look), model);
     this.bones = skeleton(model);
+    this.rig = bodyRig(model);
   }
 
-  /** Puts a weapon in hand (the bat in the right fist, guns at the chest or shoulder). */
-  private hold(id: WeaponId | null, pitch: number) {
+  /** Puts a weapon in the right hand, placed there by the pose, or empties the hand. */
+  private hold(id: WeaponId | null, prop?: Pose['prop']) {
     if (this.weapon?.id !== id) {
       this.weapon?.entity.destroy();
       this.weapon = null;
       if (id) {
         const entity = meshEntity(this.app.graphicsDevice, 'Weapon', cached(this.app, 'weapon:' + id, () => weaponModel(id)));
-        if (id === 'bat') {
-          const forearm = this.model.parts.rightForearm.mesh.positions;
-          const hand = Math.min(...forearm.filter((_, i) => i % 3 === 1)) * 0.85;
-          entity.setLocalPosition(0, hand, 0);
-          entity.setLocalEulerAngles(-45, 0, 0);
-          this.person.part('rightForearm').addChild(entity);
-        } else this.person.part('torso').addChild(entity);
+        this.person.part('rightForearm').addChild(entity);
         this.weapon = { id, entity };
       }
     }
-    if (!this.weapon || id === 'bat') return;
-    const shoulder = this.model.parts.rightUpperArm.pivot[1];
-    const degrees = (pitch * 180) / Math.PI;
-    if (id === 'pistol') this.weapon.entity.setLocalPosition(0.04, shoulder - 0.08 + Math.sin(pitch) * 0.4, -0.42 * Math.cos(pitch));
-    else this.weapon.entity.setLocalPosition(0.12, shoulder - 0.06 + Math.sin(pitch) * 0.3, -0.3 * Math.cos(pitch));
-    this.weapon.entity.setLocalEulerAngles(degrees, id === 'pistol' ? 0 : 12, 0);
+    if (!this.weapon) return;
+    this.weapon.entity.enabled = Boolean(prop);
+    if (!prop) return;
+    this.weapon.entity.setLocalPosition(prop.position.x, prop.position.y, prop.position.z);
+    this.weapon.entity.setLocalRotation(new Quat(prop.rotation.x, prop.rotation.y, prop.rotation.z, prop.rotation.w));
+  }
+
+  /** The palms and the held weapon's grips and muzzle, in the world, for checking a hold. */
+  held() {
+    const w = this.weapon;
+    if (!w || !w.entity.enabled) return null;
+    const world = (e: Entity, p: V) => {
+      const at = new Vec3();
+      e.getWorldTransform().transformPoint(new Vec3(...p), at);
+      return { x: at.x, y: at.y, z: at.z };
+    };
+    const g = weaponGrips[w.id];
+    const lower = this.rig.lower;
+    return {
+      hands: { left: world(this.person.part('leftForearm'), [0, -lower, 0]), right: world(this.person.part('rightForearm'), [0, -lower, 0]) },
+      grips: { left: world(w.entity, g.left), right: world(w.entity, g.right) },
+      muzzle: world(w.entity, g.muzzle),
+      behindMuzzle: world(w.entity, [g.muzzle[0], g.muzzle[1], g.muzzle[2] + 0.1]),
+    };
+  }
+
+  /** Where the gun in hand fires from, in the world, while it's drawn on screen. */
+  muzzle(): V3 | null {
+    const w = this.weapon;
+    if (!w || w.id === 'bat' || !w.entity.enabled || !this.person.root.enabled) return null;
+    const at = new Vec3();
+    w.entity.getWorldTransform().transformPoint(new Vec3(...weaponGrips[w.id].muzzle), at);
+    return new V3(at.x, at.y, at.z);
   }
 
   /** Rebuilds the character with a new look. */
@@ -508,16 +529,16 @@ export class WalkerActor {
     this.weapon = null;
     this.look = look;
     const model = personModel(look);
-    this.model = model;
     this.person = new PersonActor(this.app, lookKey(look), model);
     this.bones = skeleton(model);
+    this.rig = bodyRig(model);
     this.person.visible = visible;
   }
 
   /** Rides a bike: seated on its saddle, pedaling or with feet on the pegs. */
   ride(dt: number, saddle: { point: Vec3; rotation: Quat }, style: CarStyle, speed: number, wheelRadius: number) {
     this.person.visible = true;
-    this.hold(null, 0);
+    this.hold(null);
     const posture = postureOf(style);
     const pose = this.person.animator.update(dt, {
       forward: 0,
@@ -546,10 +567,10 @@ export class WalkerActor {
   }
   update(dt: number, w: Walker, visible: boolean, hold?: Hold) {
     this.person.visible = visible;
-    this.hold(hold?.weapon ?? null, hold?.pitch ?? 0);
     const t = w.tumble;
     const pose = this.person.animator.update(dt, {
-      hold: hold && { weapon: hold.weapon === 'pistol' ? 'pistol' : hold.weapon === 'bat' ? 'bat' : 'long', pitch: hold.pitch, swing: hold.swing, recoil: hold.recoil },
+      hold,
+      yaw: w.yaw,
       forward: w.forward,
       side: w.side,
       airborne: w.airborne,
@@ -559,6 +580,7 @@ export class WalkerActor {
       tumble: t ? { mode: t.mode, energy: Math.min(1, t.velocity.length() / 8 + t.spin.length() / 12), seed: t.seed } : undefined,
       getUp: w.getUp < 1 ? w.getUp : undefined,
     });
+    this.hold(hold?.weapon ?? null, pose.prop);
     if (!visible) return;
     this.person.apply(pose);
     if (t) {
@@ -831,6 +853,7 @@ export class NpcRenderer {
         actor.animator.update(dt, {
           forward: p.speed,
           side: 0,
+          yaw: p.yaw,
           airborne: p.hop > 0,
           vy: 1,
           swimming: false,

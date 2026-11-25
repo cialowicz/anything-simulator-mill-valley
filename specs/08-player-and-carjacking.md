@@ -58,7 +58,7 @@ People have knees and elbows now. Arms and legs are each split into two segments
 - **Jumping:** knees tucked and arms raised in the air, then a short squat on landing. A long fall flails the arms.
 - **Swimming:** arm strokes and kicking legs.
 - **Tumbling:** a tight ball for a tuck and roll, or loose flailing limbs for a ragdoll. Getting up blends from lying down to standing.
-- Pedestrians use the same walk cycle.
+- Pedestrians use the same walk cycle. [Body animation](33-animation.md) adds the loose idle, crossfades between poses and how weapons are held.
 
 ## Acceptance checks
 
