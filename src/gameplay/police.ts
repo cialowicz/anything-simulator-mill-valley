@@ -150,6 +150,7 @@ export class PoliceForce {
         y0: o.y,
         y1: o.y + (o.down > 0 ? 0.45 : 1.75),
         radius: o.down > 0 ? 0.8 : 0.35,
+        police: true,
         hit: (_damage, push) => {
           o.down = policeRules.down;
           o.push = { x: push.x * 0.6, z: push.z * 0.6 };

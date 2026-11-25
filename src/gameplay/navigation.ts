@@ -49,16 +49,74 @@ const walkKinds = new Set([
 const allowed = (e: Edge, mode: Travel) => (mode === 'drive' ? driveKinds : walkKinds).has(e.kind);
 const canTravel = (e: Edge, forward: boolean, mode: Travel) => mode === 'walk' || !e.oneway || forward;
 
-/** The nearest point on any usable edge. */
-function snap(network: Network, p: Point, mode: Travel) {
-  let best: { edge: Edge; along: number; x: number; z: number; distance: number } | null = null;
+/**
+ * What routing needs about a network for one way of travel, built once and kept: which legs
+ * leave each node, and the usable segments hashed on a grid for finding the nearest road.
+ */
+interface Graph {
+  adjacency: Map<number, Leg[]>;
+  cells: Map<string, { edge: Edge; i: number }[]>;
+}
+const graphCell = 100;
+const graphs = new WeakMap<Network, Map<Travel, Graph>>();
+
+function graphOf(network: Network, mode: Travel): Graph {
+  let byMode = graphs.get(network);
+  if (!byMode) graphs.set(network, (byMode = new Map()));
+  const known = byMode.get(mode);
+  if (known) return known;
+  const adjacency = new Map<number, Leg[]>();
+  const cells = new Map<string, { edge: Edge; i: number }[]>();
   for (const e of network.edges) {
     if (!allowed(e, mode)) continue;
-    const pts = e.points;
-    for (let i = 1; i < pts.length; i++) {
-      const c = closestOnSegment(p.x, p.z, pts[i - 1], pts[i]);
+    for (const forward of [true, false]) {
+      if (!canTravel(e, forward, mode)) continue;
+      const n = forward ? e.a : e.b;
+      let list = adjacency.get(n);
+      if (!list) adjacency.set(n, (list = []));
+      list.push({ edge: e, forward });
+    }
+    for (let i = 1; i < e.points.length; i++) {
+      const a = e.points[i - 1],
+        b = e.points[i];
+      for (let cx = Math.floor(Math.min(a.x, b.x) / graphCell); cx <= Math.floor(Math.max(a.x, b.x) / graphCell); cx++)
+        for (let cz = Math.floor(Math.min(a.z, b.z) / graphCell); cz <= Math.floor(Math.max(a.z, b.z) / graphCell); cz++) {
+          const k = `${cx},${cz}`;
+          let list = cells.get(k);
+          if (!list) cells.set(k, (list = []));
+          list.push({ edge: e, i });
+        }
+    }
+  }
+  const graph = { adjacency, cells };
+  byMode.set(mode, graph);
+  return graph;
+}
+
+/** Builds the routing graph now (while loading) rather than on the first route. */
+export function prepareRoutes(network: Network, mode: Travel) {
+  graphOf(network, mode);
+}
+
+type Snapped = { edge: Edge; along: number; x: number; z: number; distance: number };
+
+/** The nearest point on any usable edge: searched ring by ring outward on the grid. */
+function snap(network: Network, p: Point, mode: Travel) {
+  const { cells } = graphOf(network, mode);
+  let best = null as Snapped | null;
+  const cx = Math.floor(p.x / graphCell),
+    cz = Math.floor(p.z / graphCell);
+  const consider = (k: string) => {
+    for (const { edge: e, i } of cells.get(k) ?? []) {
+      const c = closestOnSegment(p.x, p.z, e.points[i - 1], e.points[i]);
       if (!best || c.distance < best.distance) best = { edge: e, along: e.lengths[i - 1] + c.t * (e.lengths[i] - e.lengths[i - 1]), x: c.x, z: c.z, distance: c.distance };
     }
+  };
+  // Every ring out to r holds everything within r cells; stop once nothing nearer can lie beyond.
+  for (let r = 0; r <= 200; r++) {
+    for (let i = -r; i <= r; i++)
+      for (let j = -r; j <= r; j++) if (Math.max(Math.abs(i), Math.abs(j)) === r) consider(`${cx + i},${cz + j}`);
+    if (best && best.distance <= r * graphCell) break;
   }
   return best;
 }
@@ -85,17 +143,7 @@ export function findRoute(network: Network, from: Point, to: Point, mode: Travel
   const start = snap(network, from, mode),
     goal = snap(network, to, mode);
   if (!start || !goal) return null;
-  const adjacency = new Map<number, Leg[]>();
-  for (const e of network.edges) {
-    if (!allowed(e, mode)) continue;
-    for (const forward of [true, false]) {
-      if (!canTravel(e, forward, mode)) continue;
-      const n = forward ? e.a : e.b;
-      let list = adjacency.get(n);
-      if (!list) adjacency.set(n, (list = []));
-      list.push({ edge: e, forward });
-    }
-  }
+  const { adjacency } = graphOf(network, mode);
   const target = { x: goal.x, z: goal.z };
   const h = (n: number) => Math.hypot(network.nodes[n].x - target.x, network.nodes[n].z - target.z);
   // Same edge, reachable directly.

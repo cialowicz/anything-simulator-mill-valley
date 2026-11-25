@@ -1,0 +1,444 @@
+import { describe, expect, it } from 'vitest';
+import { Traffic, speedLimit, type NpcCar, type RoadNetwork } from '../../src/gameplay/traffic';
+import { PoliceForce } from '../../src/gameplay/police';
+import { Wanted, roadsFrom, wantedRules, type Cell } from '../../src/gameplay/wanted';
+import { buildEdge, Kind } from '../../src/world/map';
+import { V3 } from '../../src/physics/math';
+import type { Car } from '../../src/physics/car';
+import { Plane } from '../../src/physics/plane';
+import type { Simulation } from '../../src/gameplay/simulation';
+import type { FlatWorldOptions } from '../../src/physics/world';
+import { dt, testGame } from './helpers';
+
+const limit = speedLimit(Kind.Residential);
+const cell: Cell = { x: 60, z: 0, yaw: 0, half: 1.5, door: { x: 60, z: -3, yaw: 0 } };
+
+/**
+ * A flat town with one long residential street running north (toward -z) along x = 0, from
+ * z = 1000 to z = -3000. Your Maluch is parked on it, a pickup beside the jail cell (east of
+ * the street), and a Cessna on the street far south.
+ */
+function town(options: FlatWorldOptions = {}) {
+  const nodes = [
+    { x: 0, z: 1000 },
+    { x: 0, z: -3000 },
+  ];
+  const network: RoadNetwork = { nodes, edges: [buildEdge(0, 0, 1, nodes, Kind.Residential, 8)] };
+  const game = testGame(options, [
+    { id: 'maluch', model: 'maluch', x: 2, z: 0, yaw: 0 },
+    { id: 'pickup', model: 'pickup', x: 64.6, z: 0, yaw: 0 },
+    { id: 'plane', model: 'plane', x: 0, z: 600, yaw: 0 },
+  ]);
+  game.resume();
+  const traffic = new Traffic(network, game.world, { cars: 0, people: 0, seed: 2 });
+  game.npcs = traffic;
+  const wanted = new Wanted(roadsFrom(network), cell);
+  game.wanted = wanted;
+  Object.assign(game.walker, { x: 5, z: 0, yaw: 0 });
+  return { game, traffic, wanted, edge: network.edges[0] };
+}
+
+/** Officers standing at these points, watching. */
+function officers(game: Simulation, ...at: { x: number; z: number }[]) {
+  game.police = new PoliceForce(at.map((p) => ({ ...p, yaw: 0 })));
+  return game.police.officers;
+}
+
+/** A patrol car on the street driving south (toward +z) in the far lane, at `z`. */
+function patrol(traffic: Traffic, edge: RoadNetwork['edges'][number], z: number): NpcCar {
+  // Driving from the street's far end (z = -3000) toward +z: `s` from there puts it at `z`.
+  const car = traffic.addCar(edge, false, 3000 + z, 'cautious');
+  car.style = 'police';
+  return car;
+}
+
+function drive(game: Simulation, id = 'maluch') {
+  Object.assign(game.walker, game.entryPoint(id, -1));
+  game.interact();
+  expect(game.mode).toBe(id);
+  return game.entry(id)!.physics as Car;
+}
+
+function run(game: Simulation, seconds: number, keys: string[] = []) {
+  const set = new Set(keys);
+  for (let t = 0; t < seconds; t += dt) game.step(dt, set);
+}
+
+/** Holds your vehicle at `speed` straight ahead for `seconds`. */
+function cruise(game: Simulation, speed: number, seconds: number, each?: (t: number) => void) {
+  const p = game.current!.physics;
+  for (let t = 0; t < seconds; t += dt) {
+    p.body.velocity = p.body.forward.scale(speed);
+    each?.(t);
+    game.step(dt, new Set());
+  }
+}
+
+/** Stops your vehicle dead and holds the brake. */
+function stop(game: Simulation, seconds: number) {
+  const p = game.current!.physics;
+  p.body.velocity = new V3();
+  p.body.angular = new V3();
+  run(game, seconds, ['Space']);
+}
+
+const near = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+const at = (e: { physics: { body: { position: V3 } } }) => e.physics.body.position;
+
+describe('pulling you over', () => {
+  it('is for 75% over the limit, seen by a cop: not 70% over, not off the road, not in an airplane', () => {
+    let t = town();
+    officers(t.game, { x: 14, z: -10 });
+    drive(t.game);
+    cruise(t.game, limit * 1.7, 1);
+    expect(t.wanted.state).toBe('clear');
+    cruise(t.game, limit * (1 + 0.76), 1);
+    expect(t.wanted.state).toBe('pullover');
+    expect(t.game.notice).toContain('Pull over!');
+
+    // Off the road (more than 30 m east of the street), at any speed.
+    t = town();
+    officers(t.game, { x: 40, z: -10 });
+    drive(t.game);
+    t.game.current!.physics.place(t.game.world, 30, 0, 0);
+    t.game.current!.physics.body.wake();
+    cruise(t.game, limit * 3, 1);
+    expect(t.wanted.state).toBe('clear');
+
+    // An airplane on the street.
+    t = town();
+    officers(t.game, { x: 14, z: 590 });
+    drive(t.game, 'plane');
+    cruise(t.game, limit * 3, 1);
+    expect(t.wanted.state).toBe('clear');
+  });
+
+  it('needs the cop within 60 m with a clear view', () => {
+    const tries = [
+      { cop: { x: 50, z: -5 }, boxes: [], pulled: true },
+      { cop: { x: 80, z: -5 }, boxes: [], pulled: false },
+      { cop: { x: 50, z: -5 }, boxes: [[20, -40, 25, 40, 8]] as [number, number, number, number, number][], pulled: false },
+    ];
+    for (const tr of tries) {
+      const t = town({ boxes: tr.boxes });
+      officers(t.game, tr.cop);
+      drive(t.game);
+      cruise(t.game, limit * 2, 0.6);
+      expect(t.wanted.state, JSON.stringify(tr.cop)).toBe(tr.pulled ? 'pullover' : 'clear');
+    }
+  });
+
+  it('gives a warning if you stop within 5 s, switching the lights off, and no pull-over for 30 s after', () => {
+    const t = town();
+    const car = patrol(t.traffic, t.edge, -40);
+    drive(t.game);
+    cruise(t.game, limit * 2, 0.6);
+    expect(t.wanted.state).toBe('pullover');
+    expect(car.siren).toBe(true);
+    stop(t.game, 2);
+    expect(t.wanted.state).toBe('clear');
+    expect(t.game.notice).toContain('Warning: slow down!');
+    expect(car.siren).toBe(false);
+    // Speeding again past the same car, inside the 30 s: let off.
+    t.game.current!.physics.place(t.game.world, 2, 0, 0);
+    t.game.current!.physics.body.wake();
+    car.s = 3000 - 40;
+    cruise(t.game, limit * 2, 2);
+    expect(t.wanted.state).toBe('clear');
+  });
+
+  it("starts a chase if you don't stop, with the patrol car that saw you as the first pursuer", () => {
+    const t = town();
+    const car = patrol(t.traffic, t.edge, -40);
+    drive(t.game);
+    cruise(t.game, limit * 2, 0.6);
+    expect(t.wanted.state).toBe('pullover');
+    const where = { x: car.x, z: car.z };
+    cruise(t.game, limit * 2, wantedRules.pullOver);
+    expect(t.wanted.state).toBe('chase');
+    expect(t.traffic.cars).not.toContain(car);
+    expect(t.wanted.pursuers).toHaveLength(1);
+    // Taken over where the patrol car was, give or take its last few seconds of driving.
+    expect(near(at(t.wanted.pursuers[0]), where)).toBeLessThan(60);
+    expect(t.wanted.pursuers[0].siren).toBe(true);
+  });
+});
+
+describe('offenses', () => {
+  it('starts a chase for a carjacking a cop sees, and not for one nobody sees', () => {
+    for (const seen of [true, false]) {
+      const t = town();
+      if (seen) officers(t.game, { x: 20, z: -5 });
+      const car = t.traffic.addCar(t.edge, true, 1000 + 10, 'cautious');
+      car.stunned = 100;
+      car.speed = 0;
+      run(t.game, dt);
+      Object.assign(t.game.walker, t.traffic.driverDoor(car));
+      t.game.interact();
+      expect(t.game.mode).toMatch(/^taken-/);
+      run(t.game, 0.5);
+      expect(t.wanted.state).toBe(seen ? 'chase' : 'clear');
+    }
+  });
+
+  it('starts a chase for hitting a person a cop sees, and not for one nobody sees', () => {
+    for (const seen of [true, false]) {
+      const t = town();
+      if (seen) officers(t.game, { x: 20, z: -5 });
+      const p = t.traffic.addPerson(t.edge, true, 1000 + 1.5);
+      Object.assign(p, { dog: null, cycle: null, side: 0, baseSide: 0, x: 0, pace: 0.0001 });
+      Object.assign(t.game.walker, { x: 0, z: 0, yaw: 0 });
+      t.game.selectWeapon('bat');
+      run(t.game, dt, ['Mouse0']);
+      run(t.game, 0.5);
+      expect(p.down).toBeGreaterThan(0);
+      expect(t.wanted.state).toBe(seen ? 'chase' : 'clear');
+    }
+  });
+
+  it('always starts a chase for hitting an officer: they saw you', () => {
+    const t = town();
+    const [cop] = officers(t.game, { x: 5, z: -1.2 });
+    Object.assign(t.game.walker, { x: 5, z: 0, yaw: 0 });
+    t.game.selectWeapon('bat');
+    run(t.game, dt, ['Mouse0']);
+    run(t.game, 0.5);
+    expect(cop.down).toBeGreaterThan(0);
+    expect(t.wanted.state).toBe('chase');
+  });
+});
+
+/** Starts a chase the way an offense would, with an officer watching. */
+function chased(t: ReturnType<typeof town>) {
+  officers(t.game, { x: 12, z: 0 });
+  t.wanted.startChase(t.game);
+  expect(t.wanted.state).toBe('chase');
+}
+
+describe('the chase', () => {
+  it('escalates: two cruisers from 30 s, a roadblock ahead at 60 s, three ramming at 90 s', () => {
+    const t = town();
+    drive(t.game);
+    chased(t);
+    const p = t.game.current!.physics;
+    let z = 0;
+    const along = () => {
+      // Driving north up the street at 15 m/s, whatever's in the way.
+      z -= 15 * dt;
+      p.body.position = new V3(2, p.body.position.y, z);
+    };
+    cruise(t.game, 15, 1, along);
+    expect(t.wanted.pursuers).toHaveLength(1);
+    expect(t.wanted.stars).toBe(1);
+    cruise(t.game, 15, 30, along);
+    expect(t.wanted.state).toBe('chase');
+    expect(t.wanted.pursuers).toHaveLength(2);
+    expect(t.wanted.stars).toBe(2);
+    expect(t.wanted.roadblock).toHaveLength(0);
+    cruise(t.game, 15, 30, along);
+    expect(t.wanted.stars).toBe(3);
+    expect(t.wanted.roadblock).toHaveLength(2);
+    for (const e of t.wanted.roadblock) {
+      const ahead = z - at(e).z;
+      expect(ahead).toBeGreaterThan(wantedRules.roadblock[0] - 30);
+      expect(ahead).toBeLessThan(wantedRules.roadblock[1] + 30);
+      // Parked across the street, which runs along z.
+      expect(Math.abs(Math.cos(e.physics.body.yaw))).toBeLessThan(0.4);
+      expect(e.siren).toBe(true);
+    }
+    expect(t.wanted.ramming).toBe(false);
+    cruise(t.game, 15, 30, along);
+    expect(t.wanted.stars).toBe(4);
+    expect(t.wanted.pursuers).toHaveLength(3);
+    expect(t.wanted.ramming).toBe(true);
+  });
+
+  it('sends cruisers that catch up, stop beside you without hitting you, and can’t be taken', () => {
+    const t = town();
+    t.wanted.cell = null;
+    const p = drive(t.game);
+    chased(t);
+    const cruiser = t.wanted.pursuers[0];
+    cruiser.physics.place(t.game.world, 2, 80, 0);
+    cruiser.physics.body.wake();
+    let closest = Infinity;
+    cruise(t.game, 15, 20, () => (closest = Math.min(closest, near(at(cruiser), p.body.position))));
+    expect(closest).toBeLessThan(25);
+    // Stop: it pulls up within 8 m, gently, and 3 s later you're caught.
+    p.body.velocity = new V3();
+    let fastest = 0;
+    const set = new Set(['Space']);
+    for (let t2 = 0; t2 < 12 && t.wanted.state === 'chase'; t2 += dt) {
+      t.game.step(dt, set);
+      const gap = near(at(cruiser), p.body.position);
+      if (gap < 5) fastest = Math.max(fastest, cruiser.physics.body.velocity.sub(p.body.velocity).length());
+    }
+    expect(fastest).toBeLessThan(3);
+    expect(t.wanted.state).toBe('clear');
+    expect(t.game.notice).toContain('Busted!');
+    // You can't climb into a cruiser.
+    const t3 = town();
+    chased(t3);
+    const other = t3.wanted.pursuers[0];
+    other.physics.body.velocity = new V3();
+    Object.assign(t3.game.walker, t3.game.entryPoint(other.id, -1));
+    expect(t3.game.nearby()).not.toBe(other.id);
+  });
+
+  it('drives around by the road, not into the buildings between you', () => {
+    // An L of road around a solid city block: north from (0, 100) to (0, -200), then east.
+    // Everything is within 300 m, so the cruiser has to drive there, not be brought in.
+    const nodes = [
+      { x: 0, z: 100 },
+      { x: 0, z: -200 },
+      { x: 400, z: -200 },
+    ];
+    const network: RoadNetwork = {
+      nodes,
+      edges: [buildEdge(0, 0, 1, [nodes[0], nodes[1]], Kind.Residential, 8), buildEdge(1, 1, 2, [nodes[1], nodes[2]], Kind.Residential, 8)],
+    };
+    const game = testGame({ boxes: [[8, -192, 392, 95, 12]] }, [{ id: 'maluch', model: 'maluch', x: 2, z: 60, yaw: 0 }]);
+    game.resume();
+    game.npcs = new Traffic(network, game.world, { cars: 0, people: 0, seed: 2 });
+    const wanted = new Wanted(roadsFrom(network), null);
+    game.wanted = wanted;
+    let busted = 0;
+    wanted.onBusted = () => busted++;
+    // You stand on the east road; an officer down the road keeps an eye on you.
+    Object.assign(game.walker, { x: 120, z: -202, yaw: 0 });
+    game.police = new PoliceForce([{ x: 150, z: -210, yaw: 0 }]);
+    wanted.startChase(game);
+    const cruiser = wanted.pursuers[0];
+    cruiser.physics.place(game.world, 2, 40, 0);
+    cruiser.physics.body.wake();
+    let crashed = 0,
+      jump = 0;
+    for (let t = 0; t < 30 && !busted; t += dt) {
+      const before = cruiser.physics.body.position;
+      game.step(dt, new Set());
+      crashed = Math.max(crashed, cruiser.physics.impact);
+      // Driven all the way: never picked up and brought in.
+      jump = Math.max(jump, cruiser.physics.body.position.sub(before).length());
+    }
+    expect(busted).toBe(1);
+    expect(jump).toBeLessThan(2);
+    expect(crashed).toBeLessThan(5);
+  });
+
+  it('ends after 20 s unseen; being seen restarts the count; unseen, they head for where you were', () => {
+    const t = town();
+    chased(t);
+    t.game.police = undefined;
+    const hide = () => Object.assign(t.game.walker, { x: 0, z: -1500 });
+    hide();
+    run(t.game, 10);
+    expect(t.wanted.state).toBe('chase');
+    // No fast travel away from the police.
+    t.game.travel({ x: 0, z: 0, yaw: 0 });
+    expect(t.game.walker.z).toBe(-1500);
+    // Unseen, the cruiser heads for where you were last seen (near z = 0), not for you.
+    expect(Math.abs(at(t.wanted.pursuers[0]).z)).toBeLessThan(400);
+    // Seen again: in plain view of the cruiser for a moment.
+    const c = at(t.wanted.pursuers[0]);
+    Object.assign(t.game.walker, { x: c.x + 30, z: c.z });
+    run(t.game, 0.5);
+    hide();
+    run(t.game, 15);
+    expect(t.wanted.state).toBe('chase');
+    run(t.game, 6);
+    expect(t.wanted.state).toBe('clear');
+    expect(t.game.notice).toContain('You lost them!');
+  });
+
+  it('loses you once you fly', () => {
+    const t = town();
+    chased(t);
+    t.game.police = undefined;
+    t.game.mode = 'plane';
+    const plane = t.game.entry('plane')!.physics as Plane;
+    plane.driven = true;
+    plane.body.wake();
+    plane.body.position = new V3(0, 400, 0);
+    plane.body.velocity = new V3(0, 0, -45);
+    plane.airborne = true;
+    plane.engine = 0.7;
+    plane.controls = { ...plane.controls, throttle: 0.7 };
+    t.game.center();
+    run(t.game, wantedRules.escape + 1);
+    expect(t.wanted.state).toBe('clear');
+  });
+});
+
+describe('getting caught on foot', () => {
+  it('standing still by a cruiser that pulls up, or with an officer within 4 m even moving', () => {
+    // A cruiser stops its car's length away, beside you standing in the street.
+    let t = town();
+    t.wanted.cell = null;
+    let busted = 0;
+    t.wanted.onBusted = () => busted++;
+    chased(t);
+    t.game.police = undefined;
+    Object.assign(t.game.walker, { x: 0, z: -100, yaw: 0 });
+    const cruiser = t.wanted.pursuers[0];
+    cruiser.physics.place(t.game.world, 2, -80, 0);
+    cruiser.physics.body.wake();
+    run(t.game, 12);
+    expect(busted).toBe(1);
+    // Walking around an officer, within 4 m of them.
+    t = town();
+    t.wanted.cell = null;
+    busted = 0;
+    t.wanted.onBusted = () => busted++;
+    const [cop] = officers(t.game, { x: 30, z: 30 });
+    t.wanted.startChase(t.game);
+    for (let i = 0; i < 4 / dt && t.wanted.state === 'chase'; i++) {
+      const a = i * dt;
+      Object.assign(t.game.walker, { x: cop.x + Math.cos(a) * 3, z: cop.z + Math.sin(a) * 3 });
+      t.game.step(dt, new Set());
+    }
+    expect(busted).toBe(1);
+  });
+});
+
+describe('busted', () => {
+  it('puts you in the cell, sends your car home and ends the chase; a minute later you walk free', () => {
+    const t = town();
+    const p = drive(t.game);
+    p.place(t.game.world, 2, -200, 0);
+    p.body.wake();
+    chased(t);
+    const cruiser = t.wanted.pursuers[0];
+    cruiser.physics.place(t.game.world, -2, -200, 0);
+    stop(t.game, wantedRules.caught + 0.5);
+    expect(t.wanted.state).toBe('jail');
+    expect(t.game.notice).toContain('Busted!');
+    expect(t.game.mode).toBe('foot');
+    expect(near(t.game.walker, cell)).toBeLessThan(cell.half * Math.SQRT2);
+    // Your Maluch is back on its spot, and nobody is chasing you.
+    expect(near(at(t.game.entry('maluch')!), { x: 2, z: 0 })).toBeLessThan(1.5);
+    expect(t.wanted.pursuers).toHaveLength(0);
+    for (const e of t.game.vehicles) expect(e.siren ?? false).toBe(false);
+    expect(t.wanted.objective()?.text).toMatch(/In jail · 0:5\d/);
+
+    // Locked in: walking, travel, weapons and the pickup beside the bars all do nothing.
+    run(t.game, 8, ['KeyW', 'KeyD']);
+    expect(Math.abs(t.game.walker.x - cell.x)).toBeLessThan(cell.half + 0.05);
+    expect(Math.abs(t.game.walker.z - cell.z)).toBeLessThan(cell.half + 0.05);
+    t.game.travel({ x: 0, z: 0, yaw: 0 });
+    run(t.game, dt);
+    expect(near(t.game.walker, cell)).toBeLessThan(cell.half * Math.SQRT2 + 0.1);
+    t.game.selectWeapon('pistol');
+    expect(t.game.armory.current).toBe(null);
+    Object.assign(t.game.walker, { x: cell.x + cell.half, z: cell.z });
+    t.game.interact();
+    expect(t.game.mode).toBe('foot');
+
+    run(t.game, wantedRules.jail - 8 + 0.5);
+    expect(t.wanted.state).toBe('clear');
+    expect(t.game.notice).toContain('Free to go');
+    expect(near(t.game.walker, cell.door)).toBeLessThan(1);
+    // Free: you can walk away from the cell.
+    run(t.game, 2, ['KeyW']);
+    expect(near(t.game.walker, cell)).toBeGreaterThan(cell.half + 1);
+  });
+});

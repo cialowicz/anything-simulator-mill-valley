@@ -1,0 +1,93 @@
+# Wanted and jail
+
+**Status** — Approved and implemented
+
+The police from [spec 29](29-police.md) keep the peace. Speed past a cop and you'll be told to pull over. Carjack, hit someone or attack the police where a cop can see, and they give chase. Get caught and you spend a minute in a cell at the station. Nobody shoots: cruisers chase, block the road and, in the end, ram.
+
+## Who's watching
+
+- **Cops** are the patrol cars in traffic, officers walking the beat, the two officers on duty at the station, and the cruisers in a chase.
+- A cop **sees you** within 60 m with nothing in the way: no hill, no building. Cruisers in a chase keep track of you out to 150 m.
+- Nobody chases you in the air. Airplanes never get pulled over, and once you're flying the police lose sight of you.
+
+## Pull over
+
+- Drive a car or bike at more than 75% over the road's speed limit where a cop sees you, and you're told **Pull over!** with a 5 s countdown. A patrol car that saw you switches on its lights and siren.
+
+| Road | Limit | Pulled over above |
+| --- | --- | --- |
+| Highway | 65 mph | 114 mph |
+| Main road | 40 mph | 70 mph |
+| Secondary road | 34 mph | 59 mph |
+| Minor road | 29 mph | 51 mph |
+| Ramp | 31 mph | 55 mph |
+| Residential street | 22 mph | 39 mph |
+
+- Off the roads, and on service roads, tracks and paths, nobody pulls you over for speed.
+- **Stop** (under 2 mph) within the 5 s and you get a warning: **Warning: slow down!** The lights go off, and nobody pulls you over again for 30 s.
+- **Keep going**, or commit one of the offenses below, and it's a chase.
+
+## Offenses that start a chase at once
+
+Each starts a chase only when a cop sees you at that moment.
+
+| Offense | What counts |
+| --- | --- |
+| Carjacking | Taking a car from traffic. |
+| Attacking the police | Hitting an officer, a cruiser in traffic or a chasing cruiser with a weapon, or ramming a cruiser in traffic. The officer you hit always sees it. |
+| Hitting townspeople | Hitting a person with a weapon. |
+
+## The chase
+
+- One cruiser chases you at first: the patrol car that told you to pull over, or else the nearest one in traffic within 300 m. If there's none, a cruiser arrives on a road 150–300 m away, out of your sight.
+- Chasing cruisers have their lights and siren on. They're real cars, like yours: they follow you off the road and bump into things. You can't get into one.
+- **It escalates.** The wanted level, shown as stars, rises every 30 s:
+
+| Time | Stars | What happens |
+| --- | --- | --- |
+| 0 s | ★ | One cruiser chases you. |
+| 30 s | ★★ | A second cruiser joins. |
+| 60 s | ★★★ | A roadblock: two cruisers parked across your road 200–300 m ahead, lights flashing. |
+| 90 s | ★★★★ | A third cruiser joins, and they all ram you instead of pulling up beside you. |
+
+- Before they start ramming, cruisers keep a safe distance behind you (6 m plus about 0.8 s of travel), slow down as they close, and pull up beside you when you stop.
+- More than 60 m from where they're headed, cruisers follow the roads there (re-planning every 3 s), slowing for the bends. Closer in, they drive straight at you.
+- While a cop can see you, every cruiser heads for you. While none can, they head for where you were last seen, so hiding works.
+- A cruiser stuck for 2 s (barely moving with the throttle down) backs up and tries again. One more than 300 m from where it's headed, or stuck for 10 s, is moved to a road out of your sight near there.
+- The goal line reads **Wanted ★★ · Lose them** while a cop can see you, and **Wanted ★★ · Hidden: 14 s** while none can, counting down to an escape.
+
+## Getting away, or getting caught
+
+- No fast travel while a cop is after you, or while you're being pulled over.
+- **Escape:** no cop sees you for 20 s. **You lost them!** The chasing cruisers switch off their sirens and leave, and the roadblock goes once it's out of your sight.
+- **Caught:** kept under 3 mph for 3 s with a cruiser or an officer within 8 m, in a vehicle or on foot. On foot, an officer on foot within 4 m for 3 s catches you even while you move. Being knocked out counts as stopped.
+- **Busted!** Then:
+  - You're put in the cell at the station.
+  - The vehicle you were in goes home (a car you took goes back to traffic).
+  - Any activity, time trial or race in progress ends.
+  - The chase ends, and the cruisers leave.
+
+## Jail
+
+- The cell is a small barred cage, 3 m square, beside the Mill Valley Police Department, on clear ground near its door, away from where the station's cruisers park, with room in front of its door. It's always there.
+- While you're in it you can walk around inside, but not leave it. Weapons are put away, and you can't fast travel, reset, or get into anything.
+- The goal line counts down: **In jail · 0:42**.
+- After 1 minute the door opens: **Free to go. Drive safely!** You stand outside the cell door.
+
+## Acceptance checks
+
+These are unit tests in `tests/unit/wanted.test.ts`, on a flat test town with one long straight road and a cop placed as each check needs, except where marked.
+
+| Check | Pass condition |
+| --- | --- |
+| Speed limits | 75% over each road's limit triggers a pull-over; 70% over doesn't. Off the road nothing does, and nor does an airplane at any speed. |
+| Seen | A cop 50 m away pulls you over. One 80 m away, or with a building between you, doesn't. |
+| Pull over | Stopping within 5 s gives the warning, switches the patrol car's lights off, and no pull-over follows for 30 s. Not stopping starts a chase with that patrol car as the first pursuer. |
+| Offenses | Carjacking and hitting a person each start a chase when a cop sees it, and not when none does. Hitting an officer always does: they saw you. |
+| Escalation | One pursuer at the start, two from 30 s, a roadblock of two cruisers across the road ahead at 60 s, and three ramming pursuers at 90 s. The stars go 1, 2, 3, 4. |
+| Pursuers | On the flat town, a cruiser starting 80 m behind you while you drive at 15 m/s comes within 25 m in 20 s. When you stop, it stops within 8 m of you without hitting you faster than 3 m/s. You can't get into it. |
+| By the roads | On an L of road around a solid city block, a cruiser 200 m away by road drives around the block and catches you within 30 s, without hitting anything hard or being moved. |
+| Escape | 20 s with no cop seeing you ends the chase with **You lost them!**. Being seen again first restarts the 20 s. Unseen, the cruisers head for where you were last seen. Flying counts as unseen. |
+| Caught on foot | Standing still while a cruiser pulls up beside you, or walking around within 4 m of an officer, gets you busted. |
+| Busted | 3 s stopped beside a pursuer puts you in the cell, sends your vehicle home and ends the chase. In jail you can't leave the cell, enter a vehicle, use weapons or travel. After 60 s you're outside the cell with **Free to go**. |
+| In the browser | `tests/e2e/32-wanted.spec.ts`: hit an officer at the station in front of the other, see **Wanted ★**, a cruiser arrives with its siren on, stop and get **Busted!**, see the countdown in the cell, and walk out when it ends. |

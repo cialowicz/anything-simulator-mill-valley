@@ -1,7 +1,8 @@
 import { Furniture } from '../gameplay/furniture';
 import { parkedCars } from '../gameplay/parked';
 import { PoliceForce, policeStation } from '../gameplay/police';
-import { OfficerRenderer } from './police-actors';
+import { JailRenderer, OfficerRenderer } from './police-actors';
+import { Wanted, jailCell, roadsFrom } from '../gameplay/wanted';
 import { streetlightSpots } from '../world/street';
 import {
   AppBase,
@@ -261,6 +262,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const station = policeStation(world);
   const police = new PoliceForce(station?.posts ?? [], (x, z) => world.terrain.heightAt(x, z));
   game.police = police;
+  // Pull-overs, chases and the cell at the station (specs/32-wanted.md).
+  const wanted = new Wanted(roadsFrom(world), station ? jailCell(station, world, game.layout.vehicles) : null);
+  game.wanted = wanted;
   status?.('Building the town…');
   // Parked cars at the curbs and in driveways, kept clear of where things happen.
   const trialStarts = activityMap(world).trials.map((t) => t.start);
@@ -329,6 +333,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Activities: time trials, Biscuit, pizza deliveries and photo spots, alongside the story.
   const activities = new Activities(activityMap(world), { storage, route: (a, b) => findRoute(world, a, b, 'drive')?.length ?? null });
   const activityActors = new ActivityRenderer(app, world, activities);
+  wanted.onBusted = () => activities.quit(game, 'Busted!');
   game.story = {
     step: (dt, sim) => {
       story.step(dt, sim);
@@ -451,6 +456,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   const npcs = new NpcRenderer(app, traffic, traffic.air);
   const officers = new OfficerRenderer(app, police);
+  const jail = wanted.cell ? new JailRenderer(app, wanted.cell, world.ground(wanted.cell.x, wanted.cell.z, 1e4).y, wanted) : null;
   const rig = new CameraRig(camera, world);
   const extraKeys: Record<string, () => void> = {};
   const controls = bindControls(canvas, game, extraKeys);
@@ -486,7 +492,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   extraKeys.KeyJ = () => {
     if (!game.paused) pauseFor(() => journal.show());
   };
-  const goal = () => (game.plane || game.mode === game.layout.raceVehicle ? null : (activities.objective(game) ?? story.objective(game)));
+  const goal = () => wanted.objective() ?? (game.plane || game.mode === game.layout.raceVehicle ? null : (activities.objective(game) ?? story.objective(game)));
   hud.objective = goal;
   // The police station on the maps, beside the activities.
   const stationMark = station ? [{ x: station.x, z: station.z, kind: 'police' as const, done: false }] : [];
@@ -901,6 +907,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     monsterActors.update(dt, eye, quality.detail > 1000 ? 400 : 250);
     npcs.update(dt, eye, quality.detail > 1000 ? 650 : 250, game.npcs !== undefined);
     officers.update(dt, eye, 250);
+    jail?.update(dt);
     hud.reticle();
     hudTime += dt;
     if (hudTime >= 0.07) {
