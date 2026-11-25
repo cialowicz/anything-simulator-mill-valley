@@ -6,7 +6,7 @@ import { airfieldCircuit, sampleLoop } from '../../src/gameplay/air-traffic';
 import { V3 } from '../../src/physics/math';
 import { specs } from '../../src/gameplay/vehicles';
 import { flatWorld } from '../../src/physics/world';
-import { dt, hold, testGame } from './helpers';
+import { dt, hold, otherPlayer, stepTown, testGame } from './helpers';
 
 /** A square street grid: `n` × `n` junctions `spacing` meters apart, centered on the origin. */
 function grid(n: number, spacing: number, oneway: (e: { row: boolean; i: number; j: number }) => boolean = () => false): RoadNetwork {
@@ -902,5 +902,72 @@ describe('air traffic', () => {
     let passLow = Infinity;
     for (let d = 0; d < pass.length; d += 5) passLow = Math.min(passLow, sampleLoop(pass, d).y);
     expect(passLow).toBeGreaterThanOrEqual(58);
+  });
+});
+
+describe('a town for several players', () => {
+  it('fills the town around two players far apart, with half again as many', () => {
+    const game = testGame({}, []);
+    game.resume();
+    const t = new Traffic(grid(30, 120), game.world, { cars: 16, people: 24, seed: 5 });
+    Object.assign(game.walker, { x: -1500, z: 0 });
+    const other = otherPlayer('leo', 1500, 0);
+    t.spawnAll(game.active, 250, 800);
+    stepTown(game, t, [other.player], 30);
+    expect(t.cars).toHaveLength(24);
+    expect(t.people).toHaveLength(36);
+    for (const p of [game.active, other.player]) {
+      expect(t.cars.filter((c) => Math.hypot(c.x - p.x, c.z - p.z) < 900).length).toBeGreaterThan(5);
+      expect(t.people.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < 420).length).toBeGreaterThan(5);
+    }
+    // Nothing is left near neither.
+    for (const c of t.cars) expect(Math.min(Math.hypot(c.x + 1500, c.z), Math.hypot(c.x - 1500, c.z))).toBeLessThan(900);
+  });
+
+  it('stops a car for another player standing in its lane', () => {
+    const game = testGame({}, []);
+    game.resume();
+    const t = new Traffic(street(), game.world, { cars: 0, people: 0, seed: 1 });
+    Object.assign(game.walker, { x: 300, z: -300 });
+    const other = otherPlayer('leo', 1.75, -150);
+    const car = t.addCar(t.network.edges[0], true, 20, 'cautious');
+    stepTown(game, t, [other.player], 25);
+    expect(car.speed).toBeLessThan(0.1);
+    expect(-car.z - car.length / 2).toBeLessThan(150);
+  });
+
+  it('counts running someone over against the player driving, not anyone else', () => {
+    const game = testGame({}, []);
+    game.resume();
+    const footway: RoadNetwork = {
+      nodes: [
+        { x: 0, z: -40 },
+        { x: 0, z: -400 },
+      ],
+      edges: [buildEdge(0, 0, 1, [{ x: 0, z: -40 }, { x: 0, z: -400 }], Kind.Footway, 2)],
+    };
+    const t = new Traffic(footway, game.world, { cars: 0, people: 0, seed: 3 });
+    const person = t.addPerson(footway.edges[0], true, 20);
+    person.side = person.baseSide = 0;
+    person.react = 0.5;
+    const mine: string[] = [];
+    game.offense = (what) => void mine.push(what);
+    Object.assign(game.walker, { x: 20, z: 0 });
+    // Leo's car, coming up the path from behind at 20 m/s.
+    let z = 0;
+    const circles = () => [-1.4, 0, 1.4].map((dz) => ({ x: 0, z: z + dz, radius: 0.9, y0: 0.2, y1: 1.5 }));
+    const v = new V3(0, 0, -20);
+    const car = { circles: circles(), position: new V3(0, 0.6, z), forward: new V3(0, 0, -1), right: new V3(1, 0, 0), velocity: v, speed: 20, sleeping: false, width: 1.8, body: null, driver: null };
+    const leo = otherPlayer('leo', 0, z, car);
+    stepTown(game, t, [leo.player], 6, () => {
+      if (person.doll) return;
+      z -= 20 * dt;
+      Object.assign(car, { circles: circles(), position: new V3(0, 0.6, z) });
+      Object.assign(leo.player, { z });
+    });
+    expect(person.doll).not.toBeNull();
+    expect(leo.log).toContain('offense person');
+    expect(leo.log).toContain('thump');
+    expect(mine).toEqual([]);
   });
 });

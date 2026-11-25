@@ -5,6 +5,7 @@ import type { ChatLine, LobbyView } from './lobby.ts';
 import { PoseTrack, ServerClock, presenceRules, type NetPose } from './presence.ts';
 import type { ClientMessage, ServerMessage } from './protocol.ts';
 import { skyNow, type LocalSky, type SkyState } from './town-clock.ts';
+import { TownFeed, type NetTakenCar, type TownEffect } from './town-net.ts';
 
 export type LobbyStatus = 'connecting' | 'open' | 'closed' | 'refused';
 
@@ -33,8 +34,16 @@ export class LobbyClient {
   readonly tracks = new Map<string, PoseTrack>();
   /** The server's time, from the stamps on its poses and clock updates. */
   readonly clock = new ServerClock();
+  /** The newest server time stamp this device has taken in. */
+  private heard = -Infinity;
   /** The town clock as the server last sent it. */
   sky: SkyState | null = null;
+  /** The shared town's snapshots, when the server runs one. */
+  town = new TownFeed();
+  /** What the town did to you. */
+  onEffects?: (list: TownEffect[]) => void;
+  /** The NPC car you asked to take, or null if it was gone. */
+  onTook?: (id: number, car: NetTakenCar | null) => void;
   /** Local seconds, for the server clock. */
   private readonly local = () => performance.now() / 1000;
   private socket: WebSocket | null = null;
@@ -86,14 +95,28 @@ export class LobbyClient {
     this.send({ t: 'pose', p });
   }
 
+  /** The server's time now, by this device's estimate. */
+  serverNow() {
+    return this.clock.now(this.local());
+  }
+
+  /** Does the server run a shared town, sending it lately? */
+  get sharedTown() {
+    return this.status === 'open' && this.serverNow() - this.town.newest < 2;
+  }
+
   /** Server time to draw others at: a little behind the newest updates, for smooth blending. */
   drawTime() {
     return this.clock.now(this.local()) - presenceRules.delay;
   }
 
-  /** Others who are here: seated, not away, and heard from in the last 3 seconds. */
+  /**
+   * Others who are here: seated, not away, and heard from within 3 seconds of the newest news
+   * from the server. Against that rather than the clock, so a page that stalled (its messages
+   * still waiting) doesn't count everyone gone for a frame.
+   */
   present() {
-    const now = this.clock.now(this.local());
+    const now = Math.min(this.clock.now(this.local()), this.heard);
     return (this.view?.players ?? []).filter((p) => {
       const track = this.tracks.get(p.id);
       return p.id !== this.id && !p.away && track && now - track.latest < presenceRules.stale;
@@ -108,7 +131,9 @@ export class LobbyClient {
     this.view = null;
     this.chat.length = 0;
     this.tracks.clear();
+    this.heard = -Infinity;
     this.sky = null;
+    this.town = new TownFeed();
     this.changed();
   }
 
@@ -166,6 +191,7 @@ export class LobbyClient {
         break;
       case 'sky': {
         this.clock.observe(m.sky.at, this.local());
+        this.heard = Math.max(this.heard, m.sky.at);
         const changed = this.sky?.time !== m.sky.time || this.sky?.weather !== m.sky.weather;
         this.sky = m.sky;
         // Updates come every 10 s; only a change of setting needs redrawing.
@@ -183,6 +209,7 @@ export class LobbyClient {
         break;
       case 'poses':
         this.clock.observe(m.time, this.local());
+        this.heard = Math.max(this.heard, m.time);
         for (const { id, time, p } of m.list) {
           if (id === this.id) continue;
           let track = this.tracks.get(id);
@@ -190,6 +217,20 @@ export class LobbyClient {
           track.push(time, p);
         }
         // Poses come 15 times a second: no change callback, the renderer reads them each frame.
+        return;
+      case 'town':
+        this.clock.observe(m.time, this.local());
+        this.heard = Math.max(this.heard, m.time);
+        this.town.add(m.time, m.s);
+        // Taken in: ready for the next (the server waits, so a slow device never falls behind).
+        this.send({ t: 'want' });
+        // Ten times a second: read each frame, no change callback.
+        return;
+      case 'you':
+        this.onEffects?.(m.list);
+        return;
+      case 'took':
+        this.onTook?.(m.id, m.car);
         return;
       case 'error':
         this.error = m.reason;

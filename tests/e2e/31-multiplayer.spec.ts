@@ -267,6 +267,8 @@ test('two players ride in one car: the second gets in beside the driver, rides a
     await expect(page.locator('#hud')).toBeVisible();
   }
 
+  // Where the Audi's passenger door is: Kim's own copy goes once Gus drives it.
+  const door = await kim.evaluate(() => (window as unknown as { simulator: { game: Game } }).simulator.game.entryPoint('rs6', 1));
   // Gus gets into the Audi at the wheel.
   await gus.bringToFront();
   await standBy(gus, 'rs6', -1);
@@ -277,13 +279,17 @@ test('two players ride in one car: the second gets in beside the driver, rides a
   // Kim walks up to the passenger door: Gus's Audi is offered, ahead of Kim's own parked copy.
   await kim.bringToFront();
   await expect.poll(() => seen(kim, 'Gus'), { timeout: 30_000 }).not.toBeNull();
-  await standBy(kim, 'rs6', 1);
+  await kim.evaluate((door) => Object.assign((window as unknown as { simulator: { game: Game } }).simulator.game.walker, door), door);
   await expect.poll(async () => (await game(kim)).nearby, { timeout: 30_000 }).toBe('ride:' + gusId);
   await expect(kim.locator('#prompt')).toContainText('Audi RS 6 Avant with Gus');
   await kim.keyboard.press('KeyE');
   await expect.poll(async () => (await game(kim)).mode).toBe('passenger');
   expect((await game(kim)).passenger).toMatchObject({ driver: gusId, seat: 1 });
   await expect(kim.locator('#prompt')).toContainText('Riding with Gus');
+  // One Audi on Kim's screen: Gus's. Kim's own copy of the town's Audi is set aside while Gus drives it.
+  await expect
+    .poll(() => kim.evaluate(() => (window as unknown as { simulator: { game: { isElsewhere(id: string): boolean } } }).simulator.game.isElsewhere('rs6')), { timeout: 30_000 })
+    .toBe(true);
   // Gus hears about it.
   await gus.bringToFront();
   await expect.poll(async () => (await game(gus)).notice, { timeout: 30_000 }).toBe('Kim hopped in');
@@ -310,6 +316,21 @@ test('two players ride in one car: the second gets in beside the driver, rides a
   await expect.poll(async () => (await game(kim)).mode).toBe('foot');
   const out = (await game(kim)).walker;
   expect(Math.hypot(out.x - car.x, out.z - car.z)).toBeLessThan(5);
+
+  // Gus gets out: the Audi is back on Kim's screen, where Gus left it.
+  await gus.bringToFront();
+  await gus.keyboard.press('KeyE');
+  await expect.poll(async () => (await game(gus)).mode).toBe('foot');
+  await kim.bringToFront();
+  const audi = () =>
+    kim.evaluate(() => {
+      const g = (window as unknown as { simulator: { game: { isElsewhere(id: string): boolean; entry(id: string): { physics: { body: { position: { x: number; z: number } } } } | undefined } } }).simulator.game;
+      const p = g.isElsewhere('rs6') ? null : g.entry('rs6')?.physics.body.position;
+      return p ? { x: p.x, z: p.z } : null;
+    });
+  await expect.poll(audi, { timeout: 30_000 }).not.toBeNull();
+  const back = (await audi())!;
+  expect(Math.hypot(back.x - car.x, back.z - car.z)).toBeLessThan(4);
 });
 
 test('the host sets the time of day and the weather for everyone', async ({ browser }) => {
@@ -344,4 +365,52 @@ test('the host sets the time of day and the weather for everyone', async ({ brow
   expect(await host.evaluate(() => (window as unknown as { simulator: Sim }).simulator.sky().hour)).toBe(23);
   expect(await guest.evaluate(() => (window as unknown as { simulator: Sim }).simulator.sky().hour)).toBe(23);
   await choose(guest, 'time', 'cycle');
+});
+
+test('one town for everyone: two players see the same townspeople, and one knocked down falls for both', async ({ browser, browserName }) => {
+  test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
+  type Town = {
+    game: { shared?: unknown; walker: { x: number; y: number; z: number } };
+    traffic: { people: { id: number; x: number; z: number; doll: unknown; cycle: unknown; bench: unknown }[] };
+    lobby: { client: { send: (m: unknown) => void } };
+  };
+  const una = await joinAs(browser, 'Una', 'touch');
+  const vic = await joinAs(browser, 'Vic', 'touch');
+  for (const page of [una, vic]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+  }
+  // Both mirror the server's town.
+  for (const page of [una, vic])
+    await expect.poll(() => page.evaluate(() => !!(window as unknown as { simulator: Town }).simulator.game.shared), { timeout: 60_000 }).toBe(true);
+  // The townsperson nearest Una is the same one, in the same place, on Vic's screen.
+  const person = await una.evaluate(() => {
+    const { game, traffic } = (window as unknown as { simulator: Town }).simulator;
+    const w = game.walker;
+    const p = traffic.people
+      .filter((q) => !q.doll && !q.cycle && !q.bench)
+      .sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
+    return { id: p.id, x: p.x, z: p.z };
+  });
+  const where = (page: Page, id: number) =>
+    page.evaluate((id) => {
+      const p = (window as unknown as { simulator: Town }).simulator.traffic.people.find((q) => q.id === id);
+      return p ? { x: p.x, z: p.z, down: !!p.doll } : null;
+    }, id);
+  await expect
+    .poll(async () => {
+      const [a, b] = [await where(una, person.id), await where(vic, person.id)];
+      return a && b ? Math.hypot(a.x - b.x, a.z - b.z) : Infinity;
+    }, { timeout: 30_000 })
+    .toBeLessThan(2);
+  // Una's car hits them (as her device reports it): they fall on Vic's screen too.
+  await una.evaluate((id) => {
+    const { game, traffic, lobby } = (window as unknown as { simulator: Town }).simulator;
+    const p = traffic.people.find((q) => q.id === id)!;
+    Object.assign(game.walker, { x: p.x + 3, z: p.z });
+    setTimeout(() => lobby.client.send({ t: 'town', e: { k: 'struck', on: 'person', id, v: [12, 0, 0] } }), 400);
+  }, person.id);
+  await expect.poll(async () => (await where(vic, person.id))?.down, { timeout: 30_000 }).toBe(true);
 });

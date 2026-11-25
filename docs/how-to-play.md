@@ -246,6 +246,7 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 
 - A whole day takes 24 minutes. The game starts at 2 pm.
 - At night the streetlights and headlights come on, and windows light up house by house, then go dark as people go to bed (a few early risers switch on again before dawn). The Milky Way and the stars wheel across the sky, a full moon rises at sunset, and more monsters roam. Runners only come out at night.
+- Drive at night on Medium or High graphics and your headlights throw long shadows of people, trees and posts down the road. Oncoming cars light up the road ahead of them.
 - In the rain the roads go dark and shiny. Slide your tires and you'll leave skid marks; dirt roads kick up dust.
 - Fog rolls in over the ridge in the mornings and evenings. The weather changes too, with wind, rain and storms that whip up the waves.
 - In **Settings** you can pin the time (morning, noon, sunset or night) and the weather.
@@ -266,6 +267,7 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 
 - **Touch controls** work like Minecraft on the iPad. A stick at the bottom left moves you, dragging anywhere else looks around, and the buttons at the bottom right change with what you're doing. **☰** opens the options (map, journal, chat, sound, pause) and **⋯** the actions (view, reset, horn, siren, ramp, photo, weapons).
 - **Join game** opens the lobby for up to 12 players. Pick a name and a team, chat, and start. Everyone in the lobby sees each other in town, with name tags and dots on the map. **Enter** or **T** chats during the game, and **Go to** in the lobby takes you to a friend. Everyone shares one time of day and weather, and the host picks them in the settings.
+- **One town for everyone:** in the lobby you all share the same traffic, townspeople, dogs, deer, coyotes and monsters. Knock someone over and your friends see them fall. Get into one of the town's vehicles and it's yours until you get out: your friends can't take it, but they can ride along, and it stays wherever you leave it. Your own Maluch stays yours.
 
 ## All the keys
 

@@ -2,7 +2,7 @@
 // over downtown and Mt. Tamalpais. They follow smooth closed paths and bank into turns.
 import type { PhysicsWorld } from '../physics/world';
 import { closestOnSegment, type Point } from '../world/map';
-import type { Simulation } from './simulation';
+import type { Town } from './town';
 
 export interface LoopPoint {
   x: number;
@@ -191,10 +191,9 @@ export class AirTraffic {
     for (const p of this.planes) this.move(p, 0);
   }
 
-  step(dt: number, sim: Simulation) {
-    const a = sim.active;
-    // Hold the touch-and-goes while the player is on the runway.
-    this.busy = sim.layout.onRunway(a.x, a.z) && a.y < this.runway.elevation + 5;
+  step(dt: number, town: Town) {
+    // Hold the touch-and-goes while a player is on the runway.
+    this.busy = town.players.some((a) => !!town.onRunway?.(a.x, a.z) && a.y < this.runway.elevation + 5);
     for (const p of this.planes) this.move(p, dt);
   }
 

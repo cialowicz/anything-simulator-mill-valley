@@ -1,0 +1,72 @@
+// The town's NPC systems, built the same way by the game and by the server's shared town:
+// traffic with its townspeople and air traffic, the signals they obey, wildlife, monsters and
+// the officers at the police station. See specs/31-multiplayer.md#one-town-for-everyone.
+import { BUILDING_BIT, Cover, Kind, ROAD_BIT, type MillValley } from '../world/map';
+import { Traffic, type Bench } from './traffic';
+import { AirTraffic } from './air-traffic';
+import { TrafficControl } from './traffic-control';
+import { Wildlife, type Habitat } from './animals';
+import { Monsters } from './monsters';
+import { PoliceForce, policeStation } from './police';
+import { townSafeAreas } from './story-map';
+
+/** What the ground is at (x, z), for animals and monsters. */
+export function habitatOf(world: MillValley) {
+  return (x: number, z: number): Habitat => {
+    if (world.terrain.heightAt(x, z) < 0.3) return 'water';
+    const c = world.terrain.coverAt(x, z);
+    if (c & (BUILDING_BIT | ROAD_BIT)) return 'town';
+    const kind = c & 15;
+    return kind === Cover.water ? 'water' : kind === Cover.developed ? 'town' : kind === Cover.wood ? 'wood' : 'open';
+  };
+}
+
+export interface TownOptions {
+  cars: number;
+  people: number;
+  /** Park benches townspeople may sit on. */
+  benches: Pick<Bench, 'x' | 'z' | 'yaw'>[];
+  /** Night falls: more coyotes and monsters about. */
+  night: () => boolean;
+}
+
+export function townSystems(world: MillValley, options: TownOptions) {
+  // NPCs keep off the airfields: the runways, the taxiways and the roads out to the aprons.
+  const traffic = new Traffic(world, world, {
+    cars: options.cars,
+    people: options.people,
+    seed: 2026,
+    benches: options.benches,
+    offLimits: (e) =>
+      e.kind === Kind.Runway ||
+      e.name === 'Taxiway' ||
+      e.name === 'Airfield Road' ||
+      e.name === 'Airport Road' ||
+      e.points.some((p) => world.onRunway(p.x, p.z)),
+  });
+  traffic.air = new AirTraffic(world.airfield, world);
+  const control = new TrafficControl(world, world.controls);
+  traffic.control = control;
+  // Deer, coyotes and mountain lions in their habitats around the players.
+  const habitat = habitatOf(world);
+  const wildlife = new Wildlife(world, habitat, {
+    herds: 4,
+    packs: 2,
+    lions: 1,
+    seed: 77,
+    night: options.night,
+    lionHabitat: (x, z) => habitat(x, z) === 'wood' && world.terrain.heightAt(x, z) > 120,
+  });
+  // Monsters out past the edges of town; downtown, the airfield and the school are safe.
+  const monsters = new Monsters(world, habitat, {
+    seed: 66,
+    night: options.night,
+    safe: townSafeAreas(world),
+    groupsDay: 3,
+    groupsNight: 6,
+  });
+  // The Mill Valley Police Department: two officers on duty at its door.
+  const station = policeStation(world);
+  const police = new PoliceForce(station?.posts ?? [], (x, z) => world.terrain.heightAt(x, z));
+  return { traffic, control, habitat, wildlife, monsters, police, station };
+}

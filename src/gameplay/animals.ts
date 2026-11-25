@@ -2,7 +2,8 @@
 // player on foot, and the odd mountain lion that stalks and pounces. Vehicles knock them
 // over. Groups appear in their habitat in a ring around the player and leave when far.
 import type { PhysicsWorld } from '../physics/world';
-import type { Simulation, Target } from './simulation';
+import type { Target } from './simulation';
+import { farFromAll, nearestPlayer, townShare, type Town, type TownPlayer } from './town';
 import type { AnimalKind } from '../world/models';
 
 export type Habitat = 'water' | 'town' | 'wood' | 'open';
@@ -231,6 +232,7 @@ export class Wildlife {
         y0: a.y,
         y1: a.y + (a.state === 'down' ? hipOf[a.species] * 0.7 : hipOf[a.species] * 1.45),
         radius: a.radius + 0.1,
+        ref: { on: 'animal' as const, id: a.id },
         hit: (damage: number, push: { x: number; z: number }) => this.hit(a, damage, push),
       }));
   }
@@ -278,27 +280,30 @@ export class Wildlife {
     if (this.calls.length > 32) this.calls.shift();
   }
 
-  step(dt: number, sim: Simulation) {
-    const player = sim.active;
-    const onFoot = sim.mode === 'foot' && !sim.helpless;
-    // Groups that fell far behind leave; new ones appear now and then.
-    for (const g of [...this.groups])
-      if (g.members.every((a) => Math.hypot(a.x - player.x, a.z - player.z) > wildlifeRules.despawn)) this.removeGroup(g);
+  step(dt: number, town: Town) {
+    const players = town.players;
+    if (!players.length) return;
+    // Groups that fell far behind every player leave; new ones appear now and then, around the
+    // player with the fewest near them.
+    for (const g of [...this.groups]) if (g.members.every((a) => farFromAll(town, a.x, a.z, wildlifeRules.despawn))) this.removeGroup(g);
     this.refill -= dt;
     if (this.refill <= 0) {
       this.refill = 1;
+      const share = townShare(players.length);
       for (const type of ['deer', 'coyote', 'lion'] as GroupType[])
-        if (this.groups.filter((g) => g.type === type).length < this.wanted(type)) this.spawn(type, player);
+        if (this.groups.filter((g) => g.type === type).length < Math.round(this.wanted(type) * share)) {
+          const near = (pl: TownPlayer) => this.groups.filter((g) => g.type === type && g.members.some((a) => Math.hypot(a.x - pl.x, a.z - pl.z) < wildlifeRules.despawn)).length;
+          const player = players.reduce((best, pl) => (near(pl) < near(best) ? pl : best));
+          this.spawn(type, player);
+        }
     }
     // Moving player vehicles knock animals over.
-    for (const e of sim.vehicles) {
-      const p = e.physics;
-      if (Math.abs(p.speed) <= wildlifeRules.knockSpeed || p.body.sleeping) continue;
-      const v = p.body.velocity;
-      for (const c of p.footprint())
+    for (const v of town.vehicles) {
+      if (Math.abs(v.speed) <= wildlifeRules.knockSpeed || v.sleeping) continue;
+      for (const c of v.circles)
         for (const a of this.animals)
           if (a.state !== 'down' && Math.abs(a.x - c.x) < 4 && Math.hypot(a.x - c.x, a.z - c.z) < c.radius + a.radius && a.y < c.y1 && a.y + 1 > c.y0)
-            this.knockDown(a, { x: v.x, z: v.z });
+            this.knockDown(a, { x: v.velocity.x, z: v.velocity.z });
     }
     // Defeated animals tip over and fade away.
     for (const a of [...this.animals])
@@ -311,17 +316,22 @@ export class Wildlife {
           if (!g.members.length) this.groups.splice(this.groups.indexOf(g), 1);
         }
       }
-    for (const g of this.groups) this.think(g, dt, sim, player, onFoot);
+    // Each group minds the player nearest it.
+    for (const g of this.groups) {
+      const c = g.members.length ? centroid(g.members) : g.home;
+      const player = nearestPlayer(town, c.x, c.z)!.player;
+      this.think(g, dt, town, player, !!player.foot && !player.helpless);
+    }
   }
 
-  private think(g: Group, dt: number, sim: Simulation, player: { x: number; z: number; speed: number }, onFoot: boolean) {
+  private think(g: Group, dt: number, town: Town, player: TownPlayer, onFoot: boolean) {
     const r = wildlifeRules;
     const alive = g.members.filter((a) => a.state !== 'defeated');
     if (!alive.length) return;
     const nearest = Math.min(...alive.map((a) => Math.hypot(a.x - player.x, a.z - player.z)));
     if (g.timer > 0) g.timer -= dt;
     if (g.type === 'deer') {
-      const fast = !onFoot && sim.mode !== 'foot' && Math.abs(player.speed) > 5;
+      const fast = !onFoot && !player.foot && Math.abs(player.speed) > 5;
       if ((onFoot && nearest < r.deerAlarm) || (fast && nearest < r.deerAlarmVehicle)) {
         // The nearest adult snorts as the herd takes fright.
         if (g.state !== 'alarmed') {
@@ -350,10 +360,10 @@ export class Wildlife {
       g.state = 'calm';
       g.home = centroid(g.members);
     }
-    g.members.forEach((a, i) => a.state !== 'defeated' && this.act(a, i, g, dt, sim, player, onFoot));
+    g.members.forEach((a, i) => a.state !== 'defeated' && this.act(a, i, g, dt, town, player, onFoot));
   }
 
-  private act(a: Animal, index: number, g: Group, dt: number, sim: Simulation, player: { x: number; z: number }, onFoot: boolean) {
+  private act(a: Animal, index: number, g: Group, dt: number, town: Town, player: TownPlayer, onFoot: boolean) {
     const r = wildlifeRules;
     const away = (from: { x: number; z: number }) => {
       const dx = a.x - from.x,
@@ -405,7 +415,7 @@ export class Wildlife {
         if (!onFoot) {
           // Can't get at someone in a vehicle: circle at a distance.
           a.state = 'circle';
-          const angle = sim.time * 0.35 + (index / g.members.length) * Math.PI * 2;
+          const angle = town.time * 0.35 + (index / g.members.length) * Math.PI * 2;
           const spot = { x: player.x + Math.cos(angle) * r.circle, z: player.z + Math.sin(angle) * r.circle };
           const d = Math.hypot(spot.x - a.x, spot.z - a.z);
           return this.move(a, toward(spot), Math.min(6, d * 2), dt);
@@ -415,10 +425,10 @@ export class Wildlife {
           return this.move(a, away(player), 5, dt);
         }
         a.state = 'chase';
-        if (toPlayer < 1.3 && sim.time - a.lastBite >= r.biteEvery) {
-          a.lastBite = sim.time;
+        if (toPlayer < 1.3 && town.time - a.lastBite >= r.biteEvery) {
+          a.lastBite = town.time;
           this.call(a, 'attack');
-          sim.hurt(r.bite);
+          player.hurt(r.bite);
           a.state = 'backoff';
           a.timer = 0.6;
           return;
@@ -440,7 +450,7 @@ export class Wildlife {
     if (a.state === 'pounce') {
       a.timer -= dt;
       if (toPlayer < 1.4 && onFoot) {
-        sim.hurt(r.lionHit);
+        player.hurt(r.lionHit);
         return this.retreat(a, g, player);
       }
       if (a.timer <= 0) return this.retreat(a, g, player);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Lobby, cleanName, lobbyRules } from '../../src/net/lobby';
+import type { NetPose } from '../../src/net/presence';
 
 /** Joins and returns the new seat's id, failing the test on a refusal. */
 function seat(lobby: Lobby, token: string, name: string, now = 0) {
@@ -319,5 +320,56 @@ describe('one time of day', () => {
     const leo = seat(lobby, 'c', 'Leo', 300);
     lobby.setSky(leo, { time: 'cycle', weather: 'changing', hour: 7, hours: 2 }, 300);
     expect(lobby.sky(300).hour).toBeCloseTo(7);
+  });
+});
+
+describe("the town's vehicles", () => {
+  const ride = (vid: string | undefined, x: number): NetPose => ({
+    k: 'ride',
+    model: 'pickup',
+    ...(vid ? { vid } : {}),
+    paint: null,
+    x,
+    y: 1,
+    z: 2,
+    q: [0, 0, 0, 1],
+    yaw: 0,
+    speed: 3,
+    steer: 0,
+    siren: false,
+    ramp: 0,
+  });
+  const walk: NetPose = { k: 'foot', x: 0, y: 0, z: 0, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null };
+
+  it('belong to whoever drives one first, until they get out, and stay where they were left', () => {
+    const lobby = new Lobby();
+    const sam = seat(lobby, 'token-sam', 'Sam');
+    const leo = seat(lobby, 'token-leo', 'Leo');
+    expect(lobby.claim(sam, ride('pickup', 10))).toBe(true);
+    expect(lobby.view().vehicles).toEqual([{ id: 'pickup', by: sam }]);
+    // Leo can't take it while Sam drives.
+    expect(lobby.claim(leo, ride('pickup', 11))).toBe(false);
+    expect(lobby.view().vehicles[0].by).toBe(sam);
+    // Driving on changes nothing anyone needs to hear of.
+    expect(lobby.claim(sam, ride('pickup', 40))).toBe(false);
+    // Out of it: free, where it was last driven.
+    expect(lobby.claim(sam, walk)).toBe(true);
+    expect(lobby.view().vehicles).toEqual([{ id: 'pickup', by: null, at: [40, 1, 2, 0, 0, 0, 1] }]);
+    // Now Leo can.
+    expect(lobby.claim(leo, ride('pickup', 41))).toBe(true);
+    expect(lobby.view().vehicles[0].by).toBe(leo);
+  });
+
+  it('is told to a player who joins later, and freed when its driver leaves', () => {
+    const lobby = new Lobby();
+    const sam = seat(lobby, 'token-sam', 'Sam');
+    lobby.claim(sam, ride('jet', 5));
+    lobby.claim(sam, ride('jet', 9));
+    lobby.leave(sam, 1);
+    seat(lobby, 'token-ben', 'Ben', 2);
+    expect(lobby.view().vehicles).toEqual([{ id: 'jet', by: null, at: [9, 1, 2, 0, 0, 0, 1] }]);
+    // A vehicle of your own (no id) is never claimed.
+    const ben = lobby.view().players[0].id;
+    expect(lobby.claim(ben, ride(undefined, 3))).toBe(false);
   });
 });

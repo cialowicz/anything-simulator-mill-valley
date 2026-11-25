@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Wildlife, type Animal, type Habitat } from '../../src/gameplay/animals';
 import type { Simulation } from '../../src/gameplay/simulation';
-import { dt, testGame } from './helpers';
+import { dt, otherPlayer, stepTown, testGame } from './helpers';
 
 /** Open hillside everywhere except a pond west of x = -300 and woods north of z = -300. */
 const land = (x: number, z: number): Habitat => (x < -300 ? 'water' : z < -300 ? 'wood' : 'open');
@@ -155,5 +155,18 @@ describe('animal calls', () => {
     const hurt = wild.calls.filter((c) => c.what === 'hurt');
     expect(hurt.map((c) => c.species)).toEqual([deer.species, 'coyote']);
     expect(hurt[0]).toMatchObject({ x: deer.x, z: deer.z });
+  });
+});
+
+describe('with several players', () => {
+  it('a coyote pack bites the player beside it, not one far off', () => {
+    const { game, wild } = setup();
+    Object.assign(game.walker, { x: 0, z: 200 });
+    wild.addGroup('coyote', 30, 0);
+    const leo = otherPlayer('leo', 5, 0);
+    const health = game.health;
+    stepTown(game, wild, [leo.player], 10);
+    expect(leo.log.filter((l) => l === 'hurt 8').length).toBeGreaterThan(0);
+    expect(game.health).toBe(health);
   });
 });

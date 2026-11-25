@@ -3,7 +3,7 @@
 // hurts you. Plus where reefs, kelp and a sunken sailboat sit on the floor.
 import type { PhysicsWorld } from '../physics/world';
 import { hash } from '../world/trees';
-import type { Simulation } from './simulation';
+import { farFromAll, nearestPlayer, playerForTurn, type Town } from './town';
 
 export type SeaKind = 'fish' | 'shark' | 'ray' | 'seal' | 'crab';
 
@@ -122,18 +122,17 @@ export class SeaLife {
     }
   }
 
-  step(dt: number, sim: Simulation) {
-    const me = sim.walker;
-    const player = sim.active;
-    // Leave when the player is far away; fill back in near the water.
+  step(dt: number, town: Town) {
+    if (!town.players.length) return;
+    // Leave when far from every player; fill back in near the water, around each player in turn.
     for (const s of [...this.schools])
-      if (Math.hypot(s.x - player.x, s.z - player.z) > seaRules.despawn) {
+      if (farFromAll(town, s.x, s.z, seaRules.despawn)) {
         this.schools.splice(this.schools.indexOf(s), 1);
         for (const f of s.members) this.creatures.splice(this.creatures.indexOf(f), 1);
       }
     for (const c of [...this.creatures])
-      if (!c.school && Math.hypot(c.x - player.x, c.z - player.z) > seaRules.despawn) this.creatures.splice(this.creatures.indexOf(c), 1);
-    if (Math.floor(sim.time) !== Math.floor(sim.time - dt)) this.spawnAll(player);
+      if (!c.school && farFromAll(town, c.x, c.z, seaRules.despawn)) this.creatures.splice(this.creatures.indexOf(c), 1);
+    if (Math.floor(town.time) !== Math.floor(town.time - dt)) this.spawnAll(playerForTurn(town, Math.floor(town.time))!);
 
     for (const s of this.schools) {
       // The school drifts between spots; each fish keeps its place in it.
@@ -143,7 +142,11 @@ export class SeaLife {
       s.y = floor + (this.world.waterLevel - floor) * 0.5;
     }
     for (const c of this.creatures) {
-      if (c.kind === 'fish') this.swimInSchool(c, dt, me);
+      if (c.kind === 'fish') {
+        // Fish scatter from the nearest diver.
+        const near = nearestPlayer(town, c.x, c.z)!.player;
+        this.swimInSchool(c, dt, near.foot ?? near);
+      }
       else this.wander(c, dt);
     }
   }

@@ -18,6 +18,12 @@ describe('graphics levels', () => {
     expect(postFor('high', 0).shadows).toEqual({ distance: 200, cascades: 3 });
     expect(postFor('medium', 0).shadows).toEqual({ distance: 75, cascades: 2 });
   });
+
+  it('casts headlight shadows on Medium and High only', () => {
+    expect(postFor('low', 1).headlightShadows).toBe(0);
+    expect(postFor('medium', 1).headlightShadows).toBe(512);
+    expect(postFor('high', 1).headlightShadows).toBe(1024);
+  });
 });
 
 describe('distance haze', () => {

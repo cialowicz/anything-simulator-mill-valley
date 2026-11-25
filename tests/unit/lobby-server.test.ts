@@ -244,3 +244,41 @@ describe('players in the town', () => {
     await until(() => !sam.tracks.has(dadId));
   });
 });
+
+describe('the shared town on the server', () => {
+  it('sends two players near each other the same cars, and claims a town vehicle for its driver', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { TownHost } = await import('../../src/net/town-host');
+    const { Kind } = await import('../../src/world/map');
+    const bin = readFileSync('public/data/mill-valley.bin');
+    const town = TownHost.fromMap(JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')), bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
+    const url = await start({ town, townStepMs: 10, townSendMs: 30 });
+    const at = town.world.edges.find((e) => e.kind === Kind.Residential)!.points[0];
+    const foot = (dx: number): FootPose => ({ k: 'foot', x: at.x + dx, y: 0, z: at.z, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null });
+    const sam = client(url, 'token-sam-1', 'Sam');
+    const leo = client(url, 'token-leo-1', 'Leo');
+    await until(() => sam.id !== null && leo.id !== null);
+    sam.sendPose(foot(0));
+    leo.sendPose(foot(20));
+    await until(() => sam.sharedTown && leo.sharedTown, 5000);
+    const ids = (c: LobbyClient) => new Set(c.town.at(c.serverNow() + 1)!.cars.filter((car) => Math.hypot(car.x - at.x, car.z - at.z) < 500).map((car) => car.i));
+    await until(() => ids(sam).size > 0, 5000);
+    // The newest snapshots may be a step apart: compare what both have seen near them.
+    await until(() => [...ids(sam)].some((i) => ids(leo).has(i)), 5000);
+
+    // A device that doesn't take in its snapshots gets no more of them.
+    let count = 0;
+    const send = leo.send.bind(leo);
+    leo.send = (m) => (m.t === 'want' ? undefined : send(m));
+    const add = leo.town.add.bind(leo.town);
+    leo.town.add = (t, s) => {
+      count++;
+      add(t, s);
+    };
+    await new Promise((r) => setTimeout(r, 400));
+    expect(count).toBeLessThanOrEqual(1);
+
+    sam.sendPose({ k: 'ride', model: 'pickup', vid: 'pickup', paint: null, x: at.x, y: 0, z: at.z, q: [0, 0, 0, 1], yaw: 0, speed: 2, steer: 0, siren: false, ramp: 0 });
+    await until(() => leo.view?.vehicles.some((v) => v.id === 'pickup' && v.by === sam.id) ?? false);
+  });
+});

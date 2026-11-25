@@ -1,11 +1,11 @@
 // `npm run lan`: serves the built game over HTTPS to devices on the home network (port 8443),
 // with the lobby's WebSocket at /ws on the same port, plus a plain-HTTP setup page (port 8080)
 // for downloading and trusting the local authority. LAN_PORT, LAN_SETUP_PORT and LAN_OUT_DIR
-// (the built game, `dist` by default) override the defaults, for tests.
+// (the built game, `dist` by default) override the defaults, for tests; LAN_TOWN=off turns off the shared town.
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { preview } from 'vite';
+import { createServer as createVite, preview } from 'vite';
 import { attachLobby } from '../server/lobby-server.ts';
 import { altNames, bonjourName, ensureCert, lanAddresses } from './lan-cert.mjs';
 
@@ -73,7 +73,18 @@ const server = await preview({
     allowedHosts: true,
   },
 });
-attachLobby(server.httpServer);
+// The shared town runs the game's own code, which Vite loads for Node; the map comes from the
+// build. LAN_TOWN=off leaves each device to run its own town, as before the shared town.
+let town;
+if (process.env.LAN_TOWN !== 'off') {
+  const loader = await createVite({ root, configFile: root + 'vite.config.ts', server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', logLevel: 'error' });
+  const { TownHost } = await loader.ssrLoadModule('/src/net/town-host.ts');
+  await loader.close();
+  const data = root + outDir + '/data/mill-valley';
+  const binary = readFileSync(data + '.bin');
+  town = TownHost.fromMap(JSON.parse(readFileSync(data + '.json', 'utf8')), binary.buffer.slice(binary.byteOffset, binary.byteOffset + binary.byteLength));
+}
+attachLobby(server.httpServer, { town });
 
 console.log(`
 Anything Simulator on the home network
