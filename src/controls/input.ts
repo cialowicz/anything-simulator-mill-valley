@@ -38,6 +38,8 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     menu.hidden = playing;
     hud.hidden = !playing;
     pauseButton.hidden = !(touch && playing);
+    // The touch controls show, and the HUD makes room for them (style.css).
+    document.body.classList.toggle('touch-play', touch && playing);
   };
   const release = () => {
     keys.clear();
@@ -82,30 +84,36 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) release();
   });
+  /** A key going down, from the keyboard or a touch button: held for the simulation, and its action. */
+  const down = (code: string, repeat = false) => {
+    keys.add(code);
+    released.delete(code);
+    seen.delete(code);
+    if (repeat) return;
+    if (code === 'KeyE') game.interact();
+    if (code === 'KeyV') game.toggleView();
+    if (code === 'KeyR') game.reset();
+    if (code === 'Escape') release();
+    // Weapons: 1–4 pick one, 0 or Q puts it away, F reloads.
+    const weapon = { Digit1: 'bat', Digit2: 'pistol', Digit3: 'shotgun', Digit4: 'rifle' }[code] as WeaponId | undefined;
+    if (weapon) game.selectWeapon(weapon);
+    if (code === 'Digit0' || code === 'KeyQ') game.selectWeapon(null);
+    if (code === 'KeyF') game.reloadWeapon();
+    extra[code]?.();
+  };
+  /** A key coming up; a quick tap is held until a step has seen it. */
+  const up = (code: string) => {
+    if (seen.has(code)) keys.delete(code);
+    else released.add(code);
+  };
   window.addEventListener('keydown', (e) => {
     if (game.paused) return;
     // Typing in a text field, like the chat line, isn't driving.
     if (e.target instanceof HTMLElement && e.target.matches('input, textarea, select')) return;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
-    keys.add(e.code);
-    released.delete(e.code);
-    seen.delete(e.code);
-    if (e.repeat) return;
-    if (e.code === 'KeyE') game.interact();
-    if (e.code === 'KeyV') game.toggleView();
-    if (e.code === 'KeyR') game.reset();
-    if (e.code === 'Escape') release();
-    // Weapons: 1–4 pick one, 0 or Q puts it away, F reloads.
-    const weapon = { Digit1: 'bat', Digit2: 'pistol', Digit3: 'shotgun', Digit4: 'rifle' }[e.code] as WeaponId | undefined;
-    if (weapon) game.selectWeapon(weapon);
-    if (e.code === 'Digit0' || e.code === 'KeyQ') game.selectWeapon(null);
-    if (e.code === 'KeyF') game.reloadWeapon();
-    extra[e.code]?.();
+    down(e.code, e.repeat);
   });
-  window.addEventListener('keyup', (e) => {
-    if (seen.has(e.code)) keys.delete(e.code);
-    else released.add(e.code);
-  });
+  window.addEventListener('keyup', (e) => up(e.code));
   window.addEventListener('mousemove', (e) => game.look(e.movementX, e.movementY));
   // Mouse buttons count as keys (Mouse0 fires, Mouse2 aims), latched like quick key taps.
   window.addEventListener('mousedown', (e) => {
@@ -115,11 +123,7 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     released.delete(code);
     seen.delete(code);
   });
-  window.addEventListener('mouseup', (e) => {
-    const code = 'Mouse' + e.button;
-    if (seen.has(code)) keys.delete(code);
-    else released.add(code);
-  });
+  window.addEventListener('mouseup', (e) => up('Mouse' + e.button));
   window.addEventListener(
     'wheel',
     (e) => {
@@ -144,6 +148,13 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
         if (touchPlaying) release();
       } else if (document.pointerLockElement) document.exitPointerLock();
     },
+    /** A touch button pressing `code` (and doing its action, as the key would); `lift` lets go. */
+    press(code: string) {
+      if (!game.paused) down(code);
+    },
+    lift: up,
+    /** Pauses, as the Pause button does. */
+    pause: release,
     /** Call after each simulation step. */
     stepped() {
       for (const k of keys) seen.add(k);

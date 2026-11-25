@@ -7,6 +7,7 @@ import { Navigator } from '../gameplay/navigation';
 import { shopTitle } from '../gameplay/shops';
 import { mountStats } from '../gameplay/garage';
 import { weaponStats } from '../gameplay/weapons';
+import { touchPrompt } from '../controls/touch-layout';
 
 const METERS_PER_PIXEL = 4;
 const compass = (dx: number, dz: number) =>
@@ -105,6 +106,8 @@ export function createHud(
     places: (): { x: number; z: number; kind: 'trial' | 'photo' | 'giver' | 'police'; done: boolean }[] => [],
     /** Other players in the town, in their colors. */
     players: (): { x: number; z: number; name: string; color: string }[] => [],
+    /** Playing with touch controls: prompts name buttons, not keys. */
+    touch: () => false,
   };
   const set = (id: string, text: string) => {
     if (labels[id].textContent !== text) labels[id].textContent = text;
@@ -267,7 +270,7 @@ export function createHud(
       else if (game.car && c.condition <= 0) prompt = 'Engine wrecked · R to tow';
       else if (Math.abs(p.speed) <= 0.5 && !(plane?.airborne ?? false)) prompt = 'E · Exit ' + name;
     }
-    set('prompt', prompt);
+    set('prompt', self.touch() ? touchPrompt(prompt) : prompt);
     set(
       'keys',
       plane
@@ -740,6 +743,10 @@ export function createHud(
     /** Set to report other players in the town, for the minimap and big map. */
     set players(fn: typeof self.players) {
       self.players = fn;
+    },
+    /** Set to say when touch controls are in use. */
+    set touch(fn: () => boolean) {
+      self.touch = fn;
     },
     toggleMap() {
       bigmap.hidden = !bigmap.hidden;

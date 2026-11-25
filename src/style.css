@@ -703,6 +703,9 @@ body.talking #menu {
   font-size: 1rem;
   letter-spacing: -0.1em;
   touch-action: manipulation;
+  /* Not the menu buttons' size. */
+  min-width: 0;
+  justify-content: center;
 }
 #pause[hidden] {
   display: none;
@@ -974,4 +977,220 @@ body.in-lobby #chat-feed {
 #lobby #lobby-players .go {
   padding: 0.2rem 0.6rem;
   font-size: 0.85rem;
+}
+
+/* Touch controls, like Minecraft on the iPad (controls/touch.ts). Shown while playing with touch. */
+#touch {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  --edge: 1.5rem;
+  --left: max(var(--edge), env(safe-area-inset-left));
+  --right: max(var(--edge), env(safe-area-inset-right));
+  --bottom: max(var(--edge), env(safe-area-inset-bottom));
+}
+body.touch-play #touch {
+  display: block;
+}
+body.touch-play {
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#touch button {
+  /* Not the menu buttons' size and layout. */
+  min-width: 0;
+  justify-content: center;
+  gap: 0;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#touch .stick {
+  position: absolute;
+  left: var(--left);
+  bottom: var(--bottom);
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: rgba(21, 34, 30, 0.35);
+  border: 2px solid #fff5;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+#touch .knob {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  border: 2px solid #fffa;
+  box-shadow: 0 2px 6px #0004;
+}
+#touch .stick.down .knob {
+  background: rgba(255, 255, 255, 0.8);
+}
+#touch .tb {
+  position: absolute;
+  width: 4.2rem;
+  height: 4.2rem;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #fff6;
+  background: rgba(21, 34, 30, 0.55);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-shadow: 0 1px 2px #0008;
+}
+#touch .tb.down,
+#touch .tb.on {
+  background: rgba(197, 231, 138, 0.75);
+  color: #18291d;
+  text-shadow: none;
+}
+#touch .tb.ready {
+  border-color: #c5e78a;
+  box-shadow: 0 0 0 3px #c5e78a88;
+}
+/* Jump in the corner, the rest around it. */
+#touch .tb-jump {
+  right: var(--right);
+  bottom: var(--bottom);
+  width: 5.6rem;
+  height: 5.6rem;
+  font-size: 1rem;
+}
+#touch .tb-use {
+  right: calc(var(--right) + 6.4rem);
+  bottom: var(--bottom);
+}
+#touch .tb-fire,
+#touch .tb-horn {
+  right: var(--right);
+  bottom: calc(var(--bottom) + 6.4rem);
+  width: 4.8rem;
+  height: 4.8rem;
+}
+#touch .tb-aim {
+  right: calc(var(--right) + 5.6rem);
+  bottom: calc(var(--bottom) + 5.2rem);
+}
+#touch .tb-reload,
+#touch .tb-dive {
+  right: calc(var(--right) + 11.4rem);
+  bottom: var(--bottom);
+}
+#touch .tb-weapon {
+  right: calc(var(--right) + 10.6rem);
+  bottom: calc(var(--bottom) + 5.2rem);
+}
+#touch .tb-reload ~ .tb-dive {
+  bottom: calc(var(--bottom) + 10.4rem);
+}
+#touch .tb-actions {
+  right: var(--right);
+  bottom: calc(var(--bottom) + 12rem);
+  width: 3rem;
+  height: 3rem;
+  font-size: 1.3rem;
+}
+/* ☰ and Chat on either side of Pause (#pause, top center). */
+#touch .touch-top button {
+  position: absolute;
+  top: 0.55rem;
+  height: 2.4rem;
+  padding: 0 0.8rem;
+  border: 1px solid #fff4;
+  border-radius: 0.5rem;
+  background: rgba(21, 34, 30, 0.75);
+  color: #fff;
+  font-size: 1.1rem;
+}
+#touch .touch-menu {
+  right: calc(50% + 2rem);
+  width: 3rem;
+  padding: 0;
+}
+#touch .touch-chat {
+  left: calc(50% + 2rem);
+  font-size: 0.9rem;
+}
+#touch .touch-chat[hidden] {
+  display: none;
+}
+#touch .touch-pop {
+  position: absolute;
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.5rem;
+  background: rgba(21, 34, 30, 0.92);
+  border: 1px solid #f9fde333;
+  border-radius: 0.6rem;
+}
+#touch .touch-pop[hidden] {
+  display: none;
+}
+#touch .touch-pop button {
+  min-width: 8rem;
+  justify-content: flex-start;
+  min-height: 2.6rem;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid #fff3;
+  border-radius: 0.4rem;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 0.95rem;
+  text-align: left;
+}
+#touch .touch-options {
+  top: 3.4rem;
+  right: calc(50% + 2rem);
+}
+#touch .touch-actions {
+  right: calc(var(--right) + 3.6rem);
+  bottom: calc(var(--bottom) + 9rem);
+  grid-template-columns: repeat(2, auto);
+  max-height: calc(100vh - 12rem);
+  overflow-y: auto;
+}
+
+/* The HUD makes room: map and status top left, speed above the buttons, top center items below Pause. */
+body.touch-play #keys {
+  display: none;
+}
+body.touch-play .map {
+  top: 1.4rem;
+  bottom: auto;
+}
+body.touch-play .mode {
+  top: calc(3rem + 160px);
+}
+body.touch-play .telemetry {
+  bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 16rem);
+}
+body.touch-play .weapon {
+  bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 21.5rem);
+}
+body.touch-play #direction {
+  top: 3.6rem;
+}
+body.touch-play #threat {
+  top: 6.8rem;
+}
+body.touch-play #prompt {
+  bottom: 2rem;
+  max-width: 40vw;
+  white-space: normal;
+}
+body.touch-play #chat-feed {
+  bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 170px);
 }

@@ -1,0 +1,144 @@
+// What the touch controls show and which keys they press, laid out like Minecraft on the iPad:
+// a movement stick bottom left, drag anywhere else to look, buttons bottom right, and two small
+// menus. Pure, so it's tested without a page; touch.ts draws it. See specs/30-touch-controls.md.
+import type { WeaponId } from '../gameplay/weapons';
+
+export const touchRules = {
+  /** The stick's reach from its center, px. */
+  radius: 56,
+  /** Less than this share of the reach does nothing. */
+  deadZone: 0.25,
+  /** Pushed this far forward, you run. */
+  run: 0.9,
+  /** A direction's share of the push before it counts: sin 22.5°, for 8 even directions. */
+  diagonal: 0.38,
+};
+
+/** The keys a stick pushed by (dx, dy) presses; screen y grows downward. */
+export function stickKeys(dx: number, dy: number, radius = touchRules.radius): string[] {
+  const length = Math.hypot(dx, dy);
+  if (length < radius * touchRules.deadZone) return [];
+  const x = dx / length,
+    y = dy / length;
+  const keys: string[] = [];
+  if (y < -touchRules.diagonal) keys.push('KeyW');
+  if (y > touchRules.diagonal) keys.push('KeyS');
+  if (x < -touchRules.diagonal) keys.push('KeyA');
+  if (x > touchRules.diagonal) keys.push('KeyD');
+  if (-dy >= radius * touchRules.run) keys.push('ShiftLeft');
+  return keys;
+}
+
+/** Where the knob sits: the push, held within the rim. */
+export function knobOffset(dx: number, dy: number, radius = touchRules.radius) {
+  const length = Math.hypot(dx, dy);
+  if (length <= radius) return { x: dx, y: dy };
+  return { x: (dx / length) * radius, y: (dy / length) * radius };
+}
+
+/** What the player is doing, as far as the buttons care. */
+export interface TouchSituation {
+  mode: 'foot' | 'car' | 'plane';
+  swimming: boolean;
+  /** Falling with the parachute still closed. */
+  freeFall: boolean;
+  /** The weapon in hand, on foot. */
+  weapon: WeaponId | null;
+  /** In a car with a mounted weapon. */
+  mounted: boolean;
+  police: boolean;
+  /** In a plane with a cargo ramp. */
+  ramp: boolean;
+  bicycle: boolean;
+  /** Seated in the multiplayer lobby. */
+  lobby: boolean;
+}
+
+/** `hold` presses the key while a finger is on the button, `tap` presses it once, `toggle`
+ * presses it on one tap and lets go on the next. `cycle` is the Weapon button and `actions`
+ * opens the actions menu. */
+export type Press = 'hold' | 'tap' | 'toggle';
+
+export interface TouchButton {
+  id: 'jump' | 'use' | 'fire' | 'aim' | 'reload' | 'weapon' | 'dive' | 'horn' | 'actions';
+  label: string;
+  key?: string;
+  press?: Press;
+}
+
+export function touchButtons(s: TouchSituation): TouchButton[] {
+  const jump = s.mode !== 'foot' ? 'Brake' : s.freeFall ? 'Chute' : s.swimming ? 'Up' : 'Jump';
+  const list: TouchButton[] = [
+    { id: 'jump', label: jump, key: 'Space', press: 'hold' },
+    { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },
+  ];
+  if (s.mode === 'foot') {
+    if (s.weapon) list.push({ id: 'fire', label: s.weapon === 'bat' ? 'Swing' : 'Fire', key: 'Mouse0', press: 'hold' });
+    if (s.weapon && s.weapon !== 'bat') {
+      list.push({ id: 'aim', label: 'Aim', key: 'Mouse2', press: 'toggle' });
+      list.push({ id: 'reload', label: 'Reload', key: 'KeyF', press: 'tap' });
+    }
+    if (s.swimming) list.push({ id: 'dive', label: 'Dive', key: 'KeyC', press: 'hold' });
+    list.push({ id: 'weapon', label: 'Weapon' });
+  } else if (s.mode === 'car') {
+    if (s.mounted) list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
+    else list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH', press: 'tap' });
+  }
+  list.push({ id: 'actions', label: '⋯' });
+  return list;
+}
+
+export interface MenuItem {
+  id: string;
+  label: string;
+  /** The key it presses, or 'pause'. */
+  key: string;
+}
+
+/** The ⋯ actions menu. */
+export function touchActions(s: TouchSituation): MenuItem[] {
+  const list: MenuItem[] = [
+    { id: 'view', label: 'View', key: 'KeyV' },
+    { id: 'reset', label: 'Reset', key: 'KeyR' },
+  ];
+  if (s.mode === 'car' && s.mounted) list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH' });
+  if (s.mode === 'car' && s.police) list.push({ id: 'siren', label: 'Lights & siren', key: 'KeyL' });
+  if (s.mode === 'plane' && s.ramp) list.push({ id: 'ramp', label: 'Ramp', key: 'KeyB' });
+  if (s.mode === 'foot') list.push({ id: 'photo', label: 'Photo', key: 'KeyP' });
+  list.push({ id: 'quit', label: 'End activity', key: 'KeyX' });
+  if (s.mode === 'foot')
+    list.push(
+      { id: 'holster', label: 'Put away', key: 'Digit0' },
+      { id: 'bat', label: 'Bat', key: 'Digit1' },
+      { id: 'pistol', label: 'Pistol', key: 'Digit2' },
+      { id: 'shotgun', label: 'Shotgun', key: 'Digit3' },
+      { id: 'rifle', label: 'Rifle', key: 'Digit4' },
+    );
+  return list;
+}
+
+/** The ☰ options menu. */
+export function menuItems(s: TouchSituation): MenuItem[] {
+  const list: MenuItem[] = [
+    { id: 'map', label: 'Map', key: 'Tab' },
+    { id: 'journal', label: 'Journal', key: 'KeyJ' },
+  ];
+  if (s.lobby) list.push({ id: 'chat', label: 'Chat', key: 'KeyT' });
+  list.push({ id: 'sound', label: 'Sound on/off', key: 'KeyM' }, { id: 'pause', label: 'Pause', key: 'pause' });
+  return list;
+}
+
+const promptWords: [RegExp, string][] = [
+  [/^E · /, 'Use · '],
+  [/^R · /, 'Reset · '],
+  [/^Space · /, 'Chute · '],
+  [/ R to tow$/, ' Reset to tow'],
+  [/ B raises it$/, ' Ramp in ⋯ raises it'],
+  [/^A\/D turn · W faster · S slower$/, 'Stick: turn, faster, slower'],
+];
+
+/** The HUD's prompt with buttons named in place of keys. */
+export function touchPrompt(text: string) {
+  for (const [pattern, words] of promptWords) text = text.replace(pattern, words);
+  return text;
+}

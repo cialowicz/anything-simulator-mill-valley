@@ -1,0 +1,340 @@
+// The touch controls on screen, laid out like Minecraft on the iPad (touch-layout.ts decides
+// what shows): the movement stick, look by dragging, the buttons, the ☰ options menu and the
+// ⋯ actions menu. Each finger keeps the control it started on until it lifts, so you can walk,
+// look and jump at once. Shown only while body has `touch-play` (input.ts sets it).
+import type { Simulation } from '../gameplay/simulation';
+import {
+  knobOffset,
+  menuItems,
+  stickKeys,
+  touchActions,
+  touchButtons,
+  touchRules,
+  type MenuItem,
+  type TouchButton,
+  type TouchSituation,
+} from './touch-layout';
+
+/** What the controls need from input.ts. */
+export interface TouchKeys {
+  press(code: string): void;
+  lift(code: string): void;
+  pause(): void;
+}
+
+export interface TouchHooks {
+  /** Seated in the lobby, so Chat shows. */
+  lobby: () => boolean;
+  /** There's something to use (the HUD's prompt starts with Use). */
+  usable: () => boolean;
+}
+
+/** What the player is doing, for the buttons. */
+export function situationOf(game: Simulation, lobby: boolean): TouchSituation {
+  const c = game.current;
+  const spec = c?.spec;
+  const fall = game.walker.fall;
+  return {
+    mode: !spec ? 'foot' : spec.kind === 'plane' ? 'plane' : 'car',
+    swimming: !c && game.walker.swimming,
+    freeFall: !c && Boolean(fall && !fall.opened),
+    weapon: c ? null : game.armory.current,
+    mounted: Boolean(c?.loadout?.weapon),
+    police: spec?.kind === 'car' && spec.style === 'police',
+    ramp: spec?.kind === 'plane' && Boolean(spec.ramp),
+    bicycle: spec?.kind === 'car' && spec.bike === 'bicycle',
+    lobby,
+  };
+}
+
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent: HTMLElement) {
+  const e = document.createElement(tag);
+  e.className = className;
+  parent.append(e);
+  return e;
+}
+
+export class TouchControls {
+  readonly layer: HTMLElement;
+  private readonly stick: HTMLElement;
+  private readonly knob: HTMLElement;
+  private readonly buttons: HTMLElement;
+  private readonly actions: HTMLElement;
+  private readonly options: HTMLElement;
+  private readonly chat: HTMLButtonElement;
+  /** The finger on the stick, where the stick's center is, and the keys it holds. */
+  private stickFinger: { id: number; x: number; y: number } | null = null;
+  private stickHeld: string[] = [];
+  /** Fingers looking around, and where each was last. */
+  private readonly lookers = new Map<number, { x: number; y: number }>();
+  /** Buttons under a finger, and the keys they hold. */
+  private readonly held = new Map<HTMLElement, string | null>();
+  private readonly toggled = new Set<string>();
+  /** Buttons pressed by a pointer, whose click is still to come. */
+  private readonly pressed = new WeakSet<HTMLElement>();
+  private shown = '';
+  private shownActions = '';
+  private shownOptions = '';
+  private situation: TouchSituation | null = null;
+
+  constructor(
+    private readonly game: Simulation,
+    private readonly keys: TouchKeys,
+    private readonly hooks: TouchHooks,
+  ) {
+    const main = document.querySelector('main') ?? document.body;
+    this.layer = element('div', '', main);
+    this.layer.id = 'touch';
+    this.stick = element('div', 'stick', this.layer);
+    this.stick.setAttribute('aria-label', 'Movement stick');
+    this.stick.setAttribute('role', 'group');
+    this.knob = element('div', 'knob', this.stick);
+    this.buttons = element('div', 'touch-buttons', this.layer);
+    const top = element('div', 'touch-top', this.layer);
+    const menu = element('button', 'touch-menu', top);
+    menu.type = 'button';
+    menu.textContent = '☰';
+    menu.setAttribute('aria-label', 'Menu');
+    menu.addEventListener('click', () => this.toggle(this.options));
+    this.chat = element('button', 'touch-chat', top);
+    this.chat.type = 'button';
+    this.chat.textContent = 'Chat';
+    this.chat.addEventListener('click', () => this.openChat());
+    this.options = element('div', 'touch-pop touch-options', this.layer);
+    this.options.setAttribute('role', 'menu');
+    this.options.setAttribute('aria-label', 'Options');
+    this.options.hidden = true;
+    this.actions = element('div', 'touch-pop touch-actions', this.layer);
+    this.actions.setAttribute('role', 'menu');
+    this.actions.setAttribute('aria-label', 'Actions');
+    this.actions.hidden = true;
+
+    this.layer.addEventListener('pointerdown', (e) => this.down(e));
+    this.layer.addEventListener('pointermove', (e) => this.move(e));
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) this.layer.addEventListener(type, (e) => this.up(e));
+    // No long-press menu or pinch zoom while playing.
+    this.layer.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('gesturestart', (e) => {
+      if (this.playing) e.preventDefault();
+    });
+  }
+
+  private get playing() {
+    return document.body.classList.contains('touch-play');
+  }
+
+  /** Call each frame: shows the buttons for what you're doing, and lets go when play stops. */
+  update() {
+    if (!this.playing) {
+      this.reset();
+      return;
+    }
+    const s = situationOf(this.game, this.hooks.lobby());
+    this.situation = s;
+    this.chat.hidden = !s.lobby;
+    // A button is never swapped out from under a finger.
+    if (!this.held.size) this.showButtons(touchButtons(s));
+    this.buttons.querySelector('.tb-use')?.classList.toggle('ready', this.hooks.usable());
+    if (!this.actions.hidden) this.showMenu(this.actions, touchActions(s));
+    if (!this.options.hidden) this.showMenu(this.options, menuItems(s));
+  }
+
+  /** Lets go of everything: play stopped. */
+  private reset() {
+    if (this.stickFinger) this.endStick();
+    this.lookers.clear();
+    for (const [button, key] of this.held) {
+      button.classList.remove('down');
+      if (key) this.keys.lift(key);
+    }
+    this.held.clear();
+    for (const key of this.toggled) this.keys.lift(key);
+    this.toggled.clear();
+    this.buttons.querySelectorAll('.on').forEach((b) => b.classList.remove('on'));
+    this.actions.hidden = this.options.hidden = true;
+  }
+
+  private showButtons(list: TouchButton[]) {
+    const signature = list.map((b) => b.id + ':' + b.label).join(',');
+    if (signature === this.shown) return;
+    this.shown = signature;
+    // Aim stays on only while its button is there.
+    for (const key of this.toggled) if (!list.some((b) => b.key === key && b.press === 'toggle')) {
+      this.keys.lift(key);
+      this.toggled.delete(key);
+    }
+    this.buttons.replaceChildren(
+      ...list.map((b) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'tb tb-' + b.id;
+        button.textContent = b.label;
+        if (b.id === 'actions') button.setAttribute('aria-label', 'Actions');
+        if (b.press === 'toggle') {
+          button.setAttribute('aria-pressed', String(this.toggled.has(b.key!)));
+          button.classList.toggle('on', this.toggled.has(b.key!));
+        }
+        button.addEventListener('pointerdown', (e) => this.pressButton(e, button, b));
+        const letGo = () => this.liftButton(button);
+        button.addEventListener('pointerup', letGo);
+        button.addEventListener('pointercancel', letGo);
+        button.addEventListener('lostpointercapture', letGo);
+        // Presses act on pointerdown. The click that follows a tap does nothing more; a click
+        // with no press before it (Enter on a focused button) acts.
+        button.addEventListener('click', () => {
+          if (this.pressed.delete(button)) return;
+          this.run(b);
+        });
+        return button;
+      }),
+    );
+  }
+
+  private pressButton(e: PointerEvent, button: HTMLElement, b: TouchButton) {
+    e.preventDefault();
+    e.stopPropagation();
+    button.setPointerCapture?.(e.pointerId);
+    button.classList.add('down');
+    this.held.set(button, b.press === 'hold' ? b.key! : null);
+    // The actions menu opens on the click, once the finger is up: opened on the press, the
+    // tap's click would land on whichever menu item appeared under the finger.
+    if (b.id === 'actions') return;
+    this.pressed.add(button);
+    this.run(b);
+  }
+
+  /** What a button does when pressed. */
+  private run(b: TouchButton) {
+    if (b.id === 'weapon') this.game.cycleWeapon(1);
+    else if (b.id === 'actions') this.toggle(this.actions);
+    else if (b.press === 'hold') this.keys.press(b.key!);
+    else if (b.press === 'tap') this.tap(b.key!);
+    else if (b.press === 'toggle') {
+      const key = b.key!;
+      const on = !this.toggled.has(key);
+      if (on) {
+        this.toggled.add(key);
+        this.keys.press(key);
+      } else {
+        this.toggled.delete(key);
+        this.keys.lift(key);
+      }
+      const button = this.buttons.querySelector('.tb-' + b.id);
+      button?.classList.toggle('on', on);
+      button?.setAttribute('aria-pressed', String(on));
+    }
+  }
+
+  private liftButton(button: HTMLElement) {
+    if (!this.held.has(button)) return;
+    const key = this.held.get(button);
+    this.held.delete(button);
+    button.classList.remove('down');
+    if (key) this.keys.lift(key);
+  }
+
+  private tap(key: string) {
+    this.keys.press(key);
+    this.keys.lift(key);
+  }
+
+  /** T opens the chat line; focus it now, within the tap, so the iPad brings up its keyboard. */
+  private openChat() {
+    this.tap('KeyT');
+    document.getElementById('chat-line')?.focus();
+  }
+
+  private toggle(menu: HTMLElement) {
+    const other = menu === this.actions ? this.options : this.actions;
+    other.hidden = true;
+    menu.hidden = !menu.hidden;
+    if (!menu.hidden && this.situation) {
+      if (menu === this.actions) this.showMenu(menu, touchActions(this.situation));
+      else this.showMenu(menu, menuItems(this.situation));
+    }
+  }
+
+  private showMenu(menu: HTMLElement, items: MenuItem[]) {
+    const signature = items.map((i) => i.id).join(',');
+    const field = menu === this.actions ? 'shownActions' : 'shownOptions';
+    if (this[field] === signature) return;
+    this[field] = signature;
+    menu.replaceChildren(
+      ...items.map((item) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'menuitem');
+        button.textContent = item.label;
+        button.addEventListener('click', () => {
+          menu.hidden = true;
+          if (item.key === 'pause') this.keys.pause();
+          else if (item.id === 'chat') this.openChat();
+          else this.tap(item.key);
+        });
+        return button;
+      }),
+    );
+  }
+
+  private down(e: PointerEvent) {
+    if (!this.playing) return;
+    const target = e.target as HTMLElement;
+    // Buttons and menu items handle their own presses.
+    if (target.closest('button')) return;
+    e.preventDefault();
+    if (!this.actions.hidden || !this.options.hidden) {
+      this.actions.hidden = this.options.hidden = true;
+      return;
+    }
+    this.layer.setPointerCapture?.(e.pointerId);
+    const inStickZone = e.clientX < innerWidth * 0.45 && e.clientY > innerHeight * 0.4;
+    if (inStickZone && !this.stickFinger) {
+      const box = this.stick.getBoundingClientRect();
+      this.stickFinger = { id: e.pointerId, x: box.left + box.width / 2, y: box.top + box.height / 2 };
+      this.stick.classList.add('down');
+      this.moveStick(e.clientX, e.clientY);
+      return;
+    }
+    this.lookers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
+
+  private move(e: PointerEvent) {
+    if (this.stickFinger?.id === e.pointerId) {
+      this.moveStick(e.clientX, e.clientY);
+      return;
+    }
+    const last = this.lookers.get(e.pointerId);
+    if (!last) return;
+    this.game.look(e.clientX - last.x, e.clientY - last.y);
+    last.x = e.clientX;
+    last.y = e.clientY;
+  }
+
+  private up(e: PointerEvent) {
+    if (this.stickFinger?.id === e.pointerId) this.endStick();
+    this.lookers.delete(e.pointerId);
+  }
+
+  private moveStick(x: number, y: number) {
+    const f = this.stickFinger!;
+    const dx = x - f.x,
+      dy = y - f.y;
+    const knob = knobOffset(dx, dy, touchRules.radius);
+    this.knob.style.transform = `translate(${knob.x}px, ${knob.y}px)`;
+    this.holdStick(stickKeys(dx, dy, touchRules.radius));
+  }
+
+  private endStick() {
+    this.stickFinger = null;
+    this.stick.classList.remove('down');
+    this.knob.style.transform = '';
+    this.holdStick([]);
+  }
+
+  /** Presses the stick's new keys and lets go of the old ones. */
+  private holdStick(keys: string[]) {
+    for (const k of this.stickHeld) if (!keys.includes(k)) this.keys.lift(k);
+    for (const k of keys) if (!this.stickHeld.includes(k)) this.keys.press(k);
+    this.stickHeld = keys;
+  }
+}

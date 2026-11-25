@@ -21,6 +21,7 @@ import {
   Vec3,
 } from 'playcanvas';
 import { bindControls } from '../controls/input';
+import { TouchControls } from '../controls/touch';
 import { showFrameStats } from './frame-stats';
 import { LobbyPanel } from './lobby-panel';
 import { ChatBar } from './chat-bar';
@@ -538,6 +539,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     return { x: screen.x, y: screen.y };
   });
   hud.players = () => remotes.markers();
+  // Touch controls, like Minecraft on the iPad: shown while playing with touch.
+  const touchControls = new TouchControls(game, controls, {
+    lobby: () => lobby.client?.status === 'open',
+    usable: () => document.getElementById('prompt')!.textContent!.startsWith('Use ·'),
+  });
+  hud.touch = () => document.body.classList.contains('touch-play');
   const openChat = () => {
     if (lobby.client?.status === 'open') chatBar.show();
   };
@@ -807,6 +814,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     skyTime = 0;
   function frame(dt: number) {
     places.hidden = !played;
+    touchControls.update();
     if (!game.paused) {
       played = true;
       // Shots go where the camera (and its crosshair) points.
