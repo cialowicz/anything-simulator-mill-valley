@@ -340,6 +340,25 @@ const decode = (flat: number[]) => {
   return out;
 };
 
+/** A straight walkway at height `y`, `width` wide, from `a` to `b`: a dock out over the water. */
+export interface Dock {
+  a: Point;
+  b: Point;
+  width: number;
+  y: number;
+}
+
+/** The highest dock deck at (x, z) no higher than `fromY` + 0.5 m, or null. */
+export function dockGround(docks: readonly Dock[], x: number, z: number, fromY: number): number | null {
+  let best: number | null = null;
+  for (const d of docks) {
+    if (d.y > fromY + 0.5) continue;
+    const hit = closestOnSegment(x, z, d.a, d.b);
+    if (hit.distance <= d.width / 2 && (best === null || d.y > best)) best = d.y;
+  }
+  return best;
+}
+
 /** Closest point on segment ab to p, with its parameter t and distance. */
 export function closestOnSegment(px: number, pz: number, a: Point, b: Point) {
   const dx = b.x - a.x,
@@ -383,6 +402,8 @@ export class MillValley implements PhysicsWorld {
   readonly parks: ParkData;
   /** Trees measured in the LiDAR scan, if the map has them. */
   trees: ScannedTrees | null = null;
+  /** Docks out over the water (the seaplane base's), walkable at their deck height. */
+  docks: Dock[] = [];
   /** Extra obstacles such as tree trunks, provided by the scenery. */
   obstacles: (x: number, z: number, radius: number) => Obstacle[] = () => [];
   private roads = new Grid<Segment>(40);
@@ -564,6 +585,8 @@ export class MillValley implements PhysicsWorld {
       if (h <= fromY + 0.5 && h > y && (deck === undefined || h > deck)) deck = h;
     }
     if (deck !== undefined) return { y: deck, normal: new V3(0, 1, 0), surface: 'pavement' };
+    const dock = this.docks.length ? dockGround(this.docks, x, z, fromY) : null;
+    if (dock !== null && dock > y) return { y: dock, normal: new V3(0, 1, 0), surface: 'pavement' };
     return { y: y + this.roadRaise(x, z), normal: this.terrain.normalAt(x, z), surface: this.surfaceAt(x, z, y) };
   }
 

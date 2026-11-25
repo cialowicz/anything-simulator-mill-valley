@@ -42,7 +42,7 @@ The box at the top right always tells you what to do next, and the arrow at the 
 
 ## Driving and riding
 
-Walk up to any vehicle and press **E**. There are 23 kinds to try.
+Walk up to any vehicle and press **E**. There are 26 kinds to try.
 
 | Kind | Vehicles |
 | --- | --- |
@@ -52,6 +52,8 @@ Walk up to any vehicle and press **E**. There are 23 kinds to try.
 | Bicycles | BMX, Road bike, Mountain bike |
 | Motorcycles | Scooter, Dirt bike, Sport bike, Cruiser |
 | Airplanes | Cessna 172, Cessna A-37B jet, C-130 Hercules |
+| Seaplanes | Piper Super Cub, de Havilland Beaver |
+| Helicopters | MD 500 |
 
 - **W** is the gas, **S** brakes and then reverses, **A/D** steer, and **Space** is the handbrake. Pull it in a corner to slide around!
 - Every vehicle has its own grip. The sports car, coupe and police cruiser can power-slide, and anything slides on dirt and grass.
@@ -60,9 +62,9 @@ Walk up to any vehicle and press **E**. There are 23 kinds to try.
 - **Traffic** keeps to its lanes, the speed limit and one-way streets, waits at lights and stop signs, and gives way at junctions. Drivers wait behind your car while you're in it, and steer round it once you've left it.
 - **Taking cars:** walk up to a slow or stopped car in traffic and press **E**. Most drivers stop when you step in front of them. Some steer around you, and a few reckless ones don't stop at all.
 - **Parked cars** on driveways and residential streets become real cars when you get close, so you can take those too.
-- **Riding together:** when you're playing with others, walk up to a car someone else is driving and press **E** to ride along. You can't steer, but you can look around, and **V** shows the view from your seat. SUVs, hatchbacks and sedans seat 5, the minivan 7, the pickup 3, the sports car 2, the Cessna 4, the A-37 2, and the C-130 12. Scooters, sport bikes and cruisers have a pillion seat. Jump out of the C-130's open ramp in flight!
+- **Riding together:** when you're playing with others, walk up to a car someone else is driving and press **E** to ride along. You can't steer, but you can look around, and **V** shows the view from your seat. SUVs, hatchbacks and sedans seat 5, the minivan 7, the pickup 3, the sports car 2, the Cessna 4, the A-37 2, the C-130 12, the Super Cub 2 (one behind the other), the Beaver 6, and the MD 500 5. Scooters, sport bikes and cruisers have a pillion seat. Jump out of the C-130's open ramp in flight!
 - **Getting out:** **E** works at any speed. Slow, and you tuck and roll. Fast, and you ragdoll down the road, and it hurts a lot.
-- **Damage:** crashes dent the car where you hit. A badly damaged car steams, then smokes and loses power, and finally the engine is wrecked. **R** tows it back to its spot, good as new, or a garage fixes it.
+- **Damage:** crashes dent the car where you hit. A badly damaged car steams, then smokes and loses power, and finally the engine is wrecked. **Delete** tows it back to its spot, good as new, or a garage fixes it.
 - **Your car:** a car you leave behind drives itself home once you can't see it. You can make any car or bike *yours* at a garage or in the pause menu, and it will wait for you at the start.
 
 ## Flying
@@ -85,7 +87,7 @@ The Cessna 172 and A-37B jet are parked at **Richardson Bay Airfield**, an islan
 
 **Landing**
 
-Line up with a runway, throttle back, and come down gently. Touch down with your wings level and a slow descent, then hold **Space** to brake. Coming in too hard, banked, or nose-first is a crash. After a crash, **E** climbs out and **R** resets the plane.
+Line up with a runway, throttle back, and come down gently. Touch down with your wings level and a slow descent, then hold **Space** to brake. Coming in too hard, banked, or nose-first is a crash. After a crash, **E** climbs out and **Delete** resets the plane.
 
 **The C-130 Hercules and the parachute**
 
@@ -95,9 +97,33 @@ Line up with a runway, throttle back, and come down gently. Touch down with your
 
 ![Floating down under a parachute over the bay and the hills](screenshots/parachute.jpg)
 
+**Seaplanes**
+
+A wooden dock at the **seaplane base** (in the fast-travel list), on the bay's channel near Seaplane Adventures on Redwood Highway, has two floatplanes tied up: a yellow **Piper Super Cub** for two and a **de Havilland Beaver** for six. Walk out along the dock to the door and press **E**.
+
+- They fly like the other airplanes, but take off from and land on the water. Give it full throttle and pull back a little: the floats rise onto the "step" and skim until the wing lifts you off.
+- **A/D** steer with the water rudders while you're slow.
+- Land on the water the way you'd land on a runway: wings level and a gentle descent. There are no brakes on water, so throttle back and let the water slow you down.
+- Don't come in too fast or nose-down, or you'll dig the floats in!
+- In the air, the HUD points back to the seaplane base.
+
+**The helicopter**
+
+An **MD 500** helicopter waits on the apron at each airfield. Climb in and wait a few seconds while the rotor spools up.
+
+- **The mouse turns it.** Aim above the horizon to climb and below it to come down. Aim level and it holds its height.
+- **W/S** set how fast to fly, and it keeps that speed. **Space** stops you in a hover. **A/D** slide sideways.
+- **↑/↓** climb or descend at full rate.
+- Coming down near the ground, it slows itself and settles softly onto its skids, so you can land anywhere. Just don't touch the ground with a rotor blade!
+- Bail out with **E** and the empty helicopter sets itself down.
+
+**Lights**
+
+Every aircraft has a red light on its left wingtip, green on the right and white on the tail, plus a flashing red beacon whenever someone's aboard. White strobes flash in the air. At night you can spot airplanes from across town by their lights.
+
 ## Weapons
 
-Weapons work on foot. **1–4** pick one, **Q** or **0** puts it away, and the mouse wheel cycles through them. Click to swing or fire, and hold to keep firing. Right-click aims over your shoulder, and the rifle zooms in. **F** reloads.
+Weapons work on foot. **1–4** pick one, **Q** or **0** puts it away, and the mouse wheel cycles through them. Click to swing or fire, and hold to keep firing. Right-click aims over your shoulder, and the rifle zooms in. **R** reloads.
 
 | Weapon | Good for |
 | --- | --- |
@@ -242,23 +268,23 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 
 | Key | On foot | Driving | Flying |
 | --- | --- | --- | --- |
-| **W A S D** | Walk | Gas, brake/reverse, steer | Throttle, rudder |
+| **W A S D** | Walk | Gas, brake/reverse, steer | Throttle, rudder (helicopter: speed, sidestep) |
 | **Mouse** | Look | Look | Aim where to fly |
 | **Shift** | Run | | |
-| **Space** | Jump, or open the parachute | Handbrake | Wheel brakes |
+| **Space** | Jump, or open the parachute | Handbrake | Wheel brakes (helicopter: hover) |
 | **E** | Get in, talk, take a car | Get out | Get out (after landing), or jump from the C-130 |
 | **Click** | Swing or fire | Fire car weapons | |
 | **Right-click** | Aim | | |
 | **1 2 3 4** | Bat, pistol, shotgun, rifle | | |
 | **Q** or **0** | Put the weapon away | | |
-| **F** | Reload | | |
+| **R** | Reload | | |
 | **C** | Dive (in water) | | |
 | **H** | | Horn (or bell) | |
 | **L** | | Police lights and siren | |
 | **B** | | | C-130 ramp |
-| **↓ ↑** | | | Pitch |
+| **↓ ↑** | | | Pitch (helicopter: climb, descend) |
 | **V** | First or third person | First or third person | First or third person |
-| **R** | Reset | Tow the car back | Reset the plane |
+| **Delete** | Reset | Tow the car back | Reset the plane |
 | **P** | Take a photo | | |
 | **X** | Quit the activity | Quit the activity | Quit the activity |
 | **Tab** | Big map | Big map | Big map |

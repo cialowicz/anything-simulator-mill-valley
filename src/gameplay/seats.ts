@@ -37,6 +37,8 @@ export function seatPoints(spec: VehicleSpec): Vec3[] {
     const hold = Array.from({ length: Math.max(0, spec.seats - 2) }, (_, i): Vec3 => [i % 2 ? wall : -wall, h.floor + 1.1, h.front + 1 + Math.floor(i / 2) * 1.8]);
     return [...cockpit, ...hold].slice(0, spec.seats);
   }
+  // One behind the other, along the centerline.
+  if (spec.kind === 'plane' && spec.tandem) return Array.from({ length: spec.seats }, (_, i): Vec3 => [ex, ey + 0.03 * i, ez + 0.9 * i]);
   const side = Math.abs(ex) || 0.3;
   const out: Vec3[] = [];
   rows(spec.seats).forEach((n, r) => {

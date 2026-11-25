@@ -229,7 +229,7 @@ async function start() {
   for (const item of items) item.entity.enabled = shown.includes(item);
   const rows: string[][] = [
     ['maluch', 'compact', 'hatchback', 'sedan', 'coupe', 'sport', 'wagon', 'rs6', 'minivan', 'suv', 'offroad', 'pickup'],
-    ['plane', 'jet', 'people', 'streetlight', 'stopSign', 'bench', 'hydrant', 'mailbox', 'trashCan', 'fuelPump', 'picnicTable', 'windsock', 'raceGate'],
+    ['plane', 'jet', 'cub', 'beaver', 'md500', 'people', 'streetlight', 'stopSign', 'bench', 'hydrant', 'mailbox', 'trashCan', 'fuelPump', 'picnicTable', 'windsock', 'raceGate'],
     ['bush', 'oak', 'bay', 'eucalyptus', 'redwood'],
     ['sailboat', 'controlTower', 'hangar'],
     ['swings', 'playStructure', 'slide', 'seesaw', 'springRider', 'climbingDome', 'sandbox', 'merryGoRound', 'fitnessBars'],

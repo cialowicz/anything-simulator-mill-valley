@@ -317,11 +317,16 @@ export abstract class Vehicle {
     // Fall asleep when left alone and still, so parked vehicles never creep.
     const still = this.body.velocity.length() < 0.06 && this.body.angular.length() < 0.06;
     this.stillTime = !this.driven && still ? this.stillTime + dt : 0;
-    if (this.stillTime > 1 && this.wheels.some((w) => w.contact)) {
+    if (this.stillTime > 1 && this.resting()) {
       this.body.sleeping = true;
       this.body.velocity = new V3();
       this.body.angular = new V3();
     }
+  }
+
+  /** True when held up by something (wheels on the ground), so it may fall asleep when still. */
+  protected resting() {
+    return this.wheels.some((w) => w.contact);
   }
 
   /** True while any hull point is under the water. */

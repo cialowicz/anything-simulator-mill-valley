@@ -1,7 +1,8 @@
 // Where everything starts: the player, the parked vehicles, the race gates and the airfield.
-import type { MillValley, Place } from '../world/map';
-import type { ModelId } from './vehicles';
+import { pointInRing, type Airfield, type MillValley, type Place } from '../world/map';
+import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
+import { mooringRules, seaplaneAnchor, seaplaneBase } from './seaplane-base';
 
 /** Bushes and trunks, so nothing is parked in them. */
 export interface Clutter {
@@ -40,6 +41,8 @@ export interface Layout {
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   /** Named fast-travel destinations for the pause menu. */
   places: { name: string; place: Place }[];
+  /** The seaplane base's dock, where floatplanes head home to. */
+  seaplaneBase?: { x: number; z: number };
 }
 
 export const passengerCars: ModelId[] = ['compact', 'coupe', 'hatchback', 'minivan', 'offroad', 'sedan', 'sport', 'suv', 'wagon'];
@@ -108,6 +111,46 @@ function carSpot(world: MillValley, near: Place, taken: { x: number; z: number }
   return null;
 }
 
+/** How far a parked vehicle reaches from its spot: half a wingspan or rotor, or half a car. */
+function reach(model: ModelId) {
+  const s = specs[model];
+  return s.kind === 'plane' ? s.wingspan / 2 : Math.max(s.length, s.width) / 2;
+}
+
+/**
+ * A spot on an airfield's apron for a helicopter: inside the apron, off the runway, level, and
+ * with its rotor at least 4 m clear of every other parked vehicle's reach. The one nearest the
+ * apron's middle; null if there's no room.
+ */
+export function heliSpot(world: MillValley, field: Airfield, taken: { x: number; z: number; model: ModelId }[]): Place | null {
+  const ring = field.apron;
+  if (ring.length < 3) return null;
+  const rotor = specs.md500.wingspan / 2;
+  const cx = ring.reduce((t, p) => t + p.x, 0) / ring.length,
+    cz = ring.reduce((t, p) => t + p.z, 0) / ring.length;
+  const [a, b] = field.centerline;
+  // Facing along the runway, like the airplanes beside it.
+  const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+  let best: Place | null = null,
+    nearest = Infinity;
+  const minX = Math.min(...ring.map((p) => p.x)),
+    maxX = Math.max(...ring.map((p) => p.x)),
+    minZ = Math.min(...ring.map((p) => p.z)),
+    maxZ = Math.max(...ring.map((p) => p.z));
+  for (let x = minX; x <= maxX; x += 3)
+    for (let z = minZ; z <= maxZ; z += 3) {
+      const d = Math.hypot(x - cx, z - cz);
+      if (d >= nearest) continue;
+      // The whole rotor disc over the apron.
+      if (![0, 1, 2, 3, 4, 5, 6, 7].every((k) => pointInRing(ring, x + Math.cos((k * Math.PI) / 4) * rotor, z + Math.sin((k * Math.PI) / 4) * rotor))) continue;
+      if (world.onRunway(x, z) || taken.some((t) => Math.hypot(t.x - x, t.z - z) < reach(t.model) + rotor + 4)) continue;
+      if (world.solid(x, z, rotor, field.apronElevation, field.apronElevation + 3)) continue;
+      best = { x, z, yaw };
+      nearest = d;
+    }
+  return best;
+}
+
 export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   const p = world.places;
   const L = world.raceLength;
@@ -126,7 +169,25 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   const shop = world.pois.find((poi) => poi.kind === 'motorcycle') ?? p.start;
   // A Cessna on each of the other airfields' aprons.
   p.airstrips.forEach((strip, i) => strip.aircraft.forEach((spot, j) => vehicles.push({ id: `strip-${i}-plane-${j}`, model: 'plane', ...spot })));
-  const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school, ...p.towns, ...p.airstrips.map((s) => s.arrival)];
+  // An MD 500 helicopter on each airfield's apron.
+  world.airfields.forEach((field, i) => {
+    const spot = heliSpot(world, field, vehicles);
+    if (spot) vehicles.push({ id: i ? `strip-${i - 1}-heli` : 'heli', model: 'md500', ...spot });
+  });
+  // The seaplane base: a dock out into the bay's channel, the Beaver and Super Cub moored at it.
+  const sea = seaplaneBase(world, seaplaneAnchor, (x, z) => {
+    for (let r = 0; r <= mooringRules.roadReach; r += 8)
+      for (let k = 0; k < Math.max(1, r); k++) {
+        const a = (k / Math.max(1, r)) * 2 * Math.PI;
+        const px = x + Math.cos(a) * r,
+          pz = z + Math.sin(a) * r;
+        if (world.roadAt(px, pz)) return { x: px, z: pz };
+      }
+    return null;
+  });
+  world.docks = sea ? [sea.dock] : [];
+  if (sea) vehicles.push({ id: 'beaver', model: 'beaver', ...sea.spots.beaver }, { id: 'cub', model: 'cub', ...sea.spots.cub });
+  const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school, ...p.towns, ...p.airstrips.map((s) => s.arrival), ...(sea ? [sea.arrival] : [])];
   // One more car in each town, and at each of the other airfields.
   for (const [i, town] of p.towns.entries()) {
     const id = `town-${i}`;
@@ -143,6 +204,12 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   for (const [i, strip] of p.airstrips.entries()) {
     const spot = carSpot(world, strip.arrival, vehicles, arrivals, plants);
     if (spot) vehicles.push({ id: `strip-${i}-car`, model: 'hatchback', ...spot });
+  }
+  // And a car on the shore by the seaplane dock.
+  if (sea) {
+    const near = sea.road ? { ...sea.road, yaw: 0 } : sea.arrival;
+    const spot = carSpot(world, sea.arrival, vehicles, arrivals, plants) ?? carSpot(world, near, vehicles, arrivals, plants);
+    if (spot) vehicles.push({ id: 'seaplane-car', model: 'hatchback', ...spot });
   }
   // A car waits at the airfield and at the school too, so every start has one.
   for (const [id, near] of [
@@ -187,7 +254,9 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       { name: 'Tam Valley Elementary', place: p.school },
       ...p.towns.map((t) => ({ name: t.name, place: t })),
       ...p.airstrips.map((s) => ({ name: s.name, place: s.arrival })),
+      ...(sea ? [{ name: 'Seaplane base', place: sea.arrival }] : []),
     ],
+    seaplaneBase: sea ? sea.dock.b : undefined,
   };
 }
 

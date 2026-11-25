@@ -5,11 +5,12 @@
 import { Car } from '../physics/car';
 import { Quat, V3, clamp, degrees } from '../physics/math';
 import { Plane, mouseAim } from '../physics/plane';
+import { Helicopter, heliRules } from '../physics/helicopter';
 import { gravity } from '../physics/rigid-body';
 import { Vehicle, type KinematicBox } from '../physics/vehicle';
 import type { PhysicsWorld } from '../physics/world';
 import type { Layout, ParkingSpot } from './fleet';
-import { specs, type CarStyle, type ModelId, type PlaneSpec, type VehicleSpec } from './vehicles';
+import { doorReach, specs, type CarStyle, type ModelId, type PlaneSpec, type VehicleSpec } from './vehicles';
 import type { Spot } from './shops';
 import { homeRules, type CarChoice } from './your-car';
 import type { Furniture } from './furniture';
@@ -37,6 +38,8 @@ export { clamp };
 
 const physicsStep = 1 / 120;
 const lookSpeed = 0.0025;
+/** A helicopter's aim: within `dead` of level it holds its height; `full` past that, it climbs or descends at full rate. */
+export const heliAim = { dead: 4 * degrees, full: 25 * degrees };
 /** Mouse-aim sensitivity for flying, radians per pixel. */
 export const aimSpeed = 0.0016;
 const walkSpeed = 4.2;
@@ -375,7 +378,7 @@ export class Simulation {
   /** A new vehicle parked at a spot, not yet on the map. */
   private build(spot: ParkingSpot): VehicleEntry {
     const spec = specs[spot.model];
-    const physics = spec.kind === 'car' ? new Car(spec) : new Plane(spec);
+    const physics = spec.kind === 'car' ? new Car(spec) : spec.rotor ? new Helicopter(spec) : new Plane(spec);
     physics.place(this.world, spot.x, spot.z, spot.yaw);
     this.park(physics);
     return { id: spot.id, model: spot.model, spec, spot, physics, complete: false, taken: false, condition: 100, dents: [] };
@@ -438,7 +441,7 @@ export class Simulation {
   /** Door or cockpit step on one side of a vehicle (side -1 is the left, the driver's side). */
   entryPoint(id: string, side: number) {
     const e = this.byId.get(id)!;
-    const half = e.spec.kind === 'car' ? e.spec.width / 2 : 0.9;
+    const half = doorReach(e.spec);
     const b = e.physics.body;
     if (b.up.y > 0.7) {
       const p = e.physics.toWorld(new V3(side * (half + 0.65), 0, e.spec.eye[2]));
@@ -512,7 +515,7 @@ export class Simulation {
   private seatDoor(ride: Ride, seat: number) {
     const spec = rideSpec(ride);
     const [x, , z] = seatPoints(spec)[seat];
-    const half = spec.kind === 'car' ? spec.width / 2 : (spec.fuselageRadius ?? 0.9);
+    const half = spec.kind === 'plane' && !spec.floats ? (spec.fuselageRadius ?? 0.9) : doorReach(spec);
     return ride.position.add(ride.orientation.rotate(new V3((x < 0 ? -1 : 1) * (half + 0.65), 0, z)));
   }
 
@@ -577,7 +580,8 @@ export class Simulation {
     if (c) {
       const f = c.physics.body.forward;
       this.aimYaw = c.physics.body.yaw;
-      this.aimPitch = Math.asin(clamp(f.y, -1, 1));
+      // A helicopter's aim above or below the horizon climbs or descends, so it starts level.
+      this.aimPitch = c.physics instanceof Helicopter ? 0 : Math.asin(clamp(f.y, -1, 1));
     }
   }
   look(dx: number, dy: number) {
@@ -632,13 +636,15 @@ export class Simulation {
       if (p instanceof Plane && !p.crashed && Math.abs(p.speed) > 0.5) return this.message('Stop before exiting');
       const doors = [-1, 1].map((side) => ({ side, ...this.entryPoint(e.id, side) }));
       // In the water you can always get out: you swim from the door.
-      const door0 = doors[0];
-      const wet = this.cabinFlooded() || this.world.ground(door0.x, door0.z, door0.y + 1).y < this.surfaceAt(door0.x, door0.z) - 1.25;
+      // A floatplane at a dock: out onto the deck on that side, and only into the water if neither side is dry.
+      const deep = (door: { x: number; z: number; y: number }) => this.world.ground(door.x, door.z, door.y + 1).y < this.surfaceAt(door.x, door.z) - 1.25;
+      const door0 = doors.find((door) => !deep(door)) ?? doors[0];
+      const wet = this.cabinFlooded() || deep(door0);
       let exit = wet ? undefined : doors.find((door) => this.standable(door.x, door.z, door.y, e.id));
       // Tipped over and stopped: crawl out wherever there's room close by.
       if (!exit && !wet && p.body.up.y < 0.7 && p.body.velocity.length() < 1) exit = this.crawlOut(e);
       // You can always scramble out of a wreck, even into the bay.
-      if (!exit && ((p instanceof Plane && p.crashed) || wet)) exit = doors[0];
+      if (!exit && ((p instanceof Plane && p.crashed) || wet)) exit = door0;
       if (!exit) return this.message('Find room to exit');
       const b = p.body;
       const doorWorld = new V3(exit.x, b.position.y, exit.z);
@@ -1218,6 +1224,12 @@ export class Simulation {
       }
       const a = e.autopilot;
       p.driven = true;
+      // An empty helicopter stops, holds its heading and settles gently to the ground.
+      if (p instanceof Helicopter) {
+        p.controls = { ...p.controls, throttle: 1 };
+        p.command = { speed: 0, side: 0, climb: -heliRules.descend * 0.5, heading: a.yaw };
+        continue;
+      }
       // Nose a touch up, more below the height it was left at and less above, damped by the climb rate.
       const pitch = clamp(0.05 + (a.height - p.body.position.y) * 0.01 - p.body.velocity.y * 0.03, -0.2, 0.25);
       const aim = new V3(-Math.sin(a.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(a.yaw) * Math.cos(pitch));
@@ -1974,6 +1986,7 @@ export class Simulation {
       if (throttle && e.condition <= 0 && !this.notice) this.message('Engine wrecked · Delete to tow', 2);
       return;
     }
+    if (p instanceof Helicopter) return this.flyHelicopter(p, keys, dt);
     const throttle = clamp(p.controls.throttle + axis(keys, 'KeyW', 'KeyS') * 0.5 * dt, 0, 1);
     const aim = mouseAim(p, this.aim);
     const side = axis(keys, 'KeyD', 'KeyA');
@@ -1993,11 +2006,34 @@ export class Simulation {
     p.controls = { ...aim, throttle, brake: keys.has('Space') ? 1 : 0 };
   }
 
+  /**
+   * The helicopter: turn toward the aim, and climb or descend by aiming above or below the
+   * horizon (or with ↑/↓). W and S set a cruise speed that holds, Space comes to a hover, and
+   * A and D sidestep. The flight controller does the rest (src/physics/helicopter.ts).
+   */
+  private flyHelicopter(p: Helicopter, keys: ReadonlySet<string>, dt: number) {
+    const r = heliRules;
+    p.setting = keys.has('Space') ? 0 : clamp(p.setting + axis(keys, 'KeyW', 'KeyS') * 0.4 * dt, -r.backward / r.cruise, 1);
+    const dead = heliAim.dead;
+    const pitch = this.aimPitch;
+    let climb = Math.abs(pitch) < dead ? 0 : clamp((pitch - Math.sign(pitch) * dead) / heliAim.full, -1, 1);
+    climb *= climb > 0 ? r.climb : r.descend;
+    const arrows = axis(keys, 'ArrowUp', 'ArrowDown');
+    if (arrows) climb = arrows > 0 ? r.climb : -r.descend;
+    p.command = { speed: p.setting * r.cruise, side: axis(keys, 'KeyD', 'KeyA') * r.sidestep, climb, heading: this.aimYaw };
+    p.controls = { ...p.controls, throttle: 1 };
+  }
+
   /** Parked vehicles hold their brakes. */
   private park(p: Car | Plane) {
     p.driven = false;
     if (p instanceof Car) p.controls = { throttle: 0, brake: 1, steer: 0, handbrake: true };
     else p.controls = { throttle: 0, pitch: 0, roll: 0, yaw: 0, steer: 0, brake: 1 };
+    // Nobody at a helicopter's controls: the collective goes down and the rotor runs down.
+    if (p instanceof Helicopter) {
+      p.setting = 0;
+      p.command = { speed: 0, side: 0, climb: 0, heading: p.body.yaw };
+    }
   }
 
   private collideVehicles() {
@@ -2063,7 +2099,8 @@ export class Simulation {
     }
     if (p.airborne) e.complete = false;
     const a = this.active;
-    if (p.landed && !p.airborne && this.layout.onRunway(a.x, a.z) && Math.abs(p.speed) <= 0.5) e.complete = true;
+    // On a runway; a floatplane anywhere on the water; a helicopter anywhere.
+    if (p.landed && !p.airborne && (this.layout.onRunway(a.x, a.z) || p.afloat || p instanceof Helicopter) && Math.abs(p.speed) <= 0.5) e.complete = true;
   }
 
   private checkGates(before: { x: number; z: number }, after: { x: number; z: number }) {

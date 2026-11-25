@@ -32,6 +32,8 @@ Car and motorcycle engines, tires, wind and horns are synthesized live with the 
   - The **Cessna** plays a single-engine piston airplane, at its engine's RPM (700–2700) against the 2250 RPM it was recorded at. Below half speed a recording turns to mud, so at idle it holds there.
   - The **C-130** plays a turboprop four times, once per engine. Each starts from its own point in the loop (0, 31%, 57% and 83% of the way in), and runs a touch off speed (−1.2%, +0.4%, −0.4% and +1.2%), so the four beat against each other like a real one. They're spread left to right across the wings. Constant-speed propellers barely change pitch, so the throttle mostly makes them louder. A faint synthesized turbine whine rides on top.
   - The **A-37** plays a jet, its whine rising with the throttle.
+  - The **Super Cub** plays the Cessna's piston recording 6% faster and a little quieter; the **Beaver**'s big radial plays it slower (650–2200 RPM, at 82% of the rate) and louder, with a three-bladed propeller's beat.
+  - The **MD 500 helicopter** plays a turbine helicopter, winding up and down with the rotor (at up to 1.15 times its recorded speed, never below half), with a synthesized five-blade buzz near 41 Hz layered on top, since the recording's two-bladed rotor beats slower than the MD 500's five.
   - Until the recordings load, or if they fail, the synthesized propeller and jet play instead.
 - **Horn**: **H** honks your car's horn. On a bicycle it rings the bell, two quick dings.
 - **Siren**: with a police cruiser's lights and siren on (**L**), it wails, sweeping from 700 Hz up to 1600 Hz and back every 4 s. The siren is a square wave through a horn-like filter.
@@ -87,6 +89,7 @@ Airplane engines are loops of 3–4 s:
 | Cessna, and the airplanes in the pattern | A Cessna 172S cruising at 2250 RPM |
 | C-130 | A Dash 8 Q400's turboprops, recorded outside as it climbs away, played four times |
 | A-37 | A jet turbine test from a US government film |
+| MD 500 helicopter | A Bell 206 JetRanger, the same Allison 250 turbine family, running at full rotor speed on the ground; 3.81 s, 50 passes of its two blades |
 
 - **Variation**: each play picks a random variant, never the same one twice in a row, and shifts the pitch by up to ±6%, so repeats don't sound mechanical.
 - **Voices** come from where they happen and fade with distance: a townsperson's cry out to 60 m, a dog's bark to 80 m, a deer or coyote to 90–100 m, a mountain lion and monsters to 120 m, and a coyote's howl to 500 m. Each townsperson keeps their own pitch: shorter people sound a little higher, and children higher still. A beard means a lower voice, and long hair or a ponytail a higher one. Otherwise, people under 1.68 m have higher voices.
@@ -108,6 +111,7 @@ These checks are unit tests in `tests/unit/sound.test.ts`, `tests/unit/engine-ds
 | Limiter and pops | At the redline with the gas down, some firings are skipped. Below it, none are. Lifting off at high revs pops the sports car's exhaust but never a four's, and never with the gas down. |
 | Tires and wind | Tire squeal is silent without skidding and grows with slip. Dirt crunches instead of squealing. Wind grows with the square of speed. |
 | Silence | Paused or at zero volume, every voice is silent. On foot and standing still, engine and wind are silent. |
+| Aircraft | The Beaver's engine loop plays slower than the Cessna's, and the Cub's faster. The MD 500 is silent with its rotor still; at speed it buzzes near 41 Hz and plays its turbine loop, faster as the rotor spools up. |
 | Airplanes | The Cessna's propeller pitch and the A-37's jet whine both rise with throttle. The Cessna plays only the piston loop, the C-130 only the turboprop loop and the A-37 only the jet loop, each faster and louder with the throttle and played at 0.5–1.6 times its recorded speed. At full throttle the Cessna's loop plays at 2700 ÷ 2250. The C-130's four engines start at four different points in the loop and run at four different speeds within 3% of each other, two on each side, balanced. A pattern airplane's loop rate follows its Doppler shift. |
 | Sirens | The police cruiser has a V8. The wail starts at 700 Hz, peaks at 1600 Hz after 2 s, is back at 700 Hz after 4 s, and never leaves that range. Your siren sounds only while it's on and you're in the car. In town, only the two nearest sirens within 400 m play, nearest first and louder, each at its Doppler factor; one at 400 m is silent. Paused or muted, every siren is silent. |
 | Crashes | A light knock crunches metal over a thud, with no glass or debris. Debris joins above 8 m/s, a little after the hit, and glass above 12 m/s. Above 18 m/s, a second crunch is added. Harder hits are louder and thud heavier, and no layer is ever louder than full. |

@@ -137,3 +137,79 @@ test('nav lights: dark when parked, steady with a flashing beacon aboard, halos 
   }
   expect(beacon).toBe(true);
 });
+
+test('seaplane: walk the dock to the Super Cub and take off from the water', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Seaplane base' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+  // Down the dock until the Cub's door is in reach.
+  await page.keyboard.down('w');
+  for (let i = 0; i < 60 && !(await page.locator('#prompt').textContent())?.includes('Super Cub'); i++) await advanceTime(page, 250);
+  await page.keyboard.up('w');
+  await expect(page.locator('#prompt')).toContainText('Piper Super Cub');
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  await expect(page.locator('#mode')).toHaveText('Piper Super Cub');
+  await expect(page.locator('#objective')).toContainText('take off from the water');
+  // Full power with the aim raised 8°: it runs onto the step and lifts off.
+  await look(page, 0, (8 * Math.PI) / 180 / aimSpeed);
+  await driveFor(page, ['w'], 2000);
+  for (let i = 0; i < 60; i++) {
+    await advanceTime(page, 500);
+    if ((await page.locator('#objective').textContent())?.includes('land on the water')) break;
+  }
+  await expect(page.locator('#objective')).toContainText('Fly anywhere · land on the water');
+  // Climbing away, gently: the nose holds the aim, 8° up.
+  await advanceTime(page, 10000);
+  expect((await state(page)).y).toBeGreaterThan(12);
+  expect(await page.locator('#objective').textContent()).not.toContain('Crash');
+});
+
+test('helicopter: spool up the MD 500, lift off, fly forward, hover and land', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+  // Step up to the helicopter's door on the apron.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const door = game.entryPoint('heli', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: door.y });
+  });
+  await advanceTime(page, 160);
+  await expect(page.locator('#prompt')).toContainText('MD 500');
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  await expect(page.locator('#mode')).toHaveText('MD 500 helicopter');
+  await expect(page.locator('#objective')).toContainText('Rotor spooling up');
+  await advanceTime(page, 7000);
+  await expect(page.locator('#objective')).toContainText('lift off');
+  // Pull the mouse back to aim 20° up: it climbs.
+  await look(page, 0, (20 * Math.PI) / 180 / aimSpeed);
+  await advanceTime(page, 6000);
+  await expect(page.locator('#objective')).toContainText('Fly anywhere · land anywhere');
+  const up = await state(page);
+  expect(up.y).toBeGreaterThan(20);
+  // Level the aim and fly forward.
+  await look(page, 0, (-20 * Math.PI) / 180 / aimSpeed);
+  await driveFor(page, ['w'], 1500);
+  await advanceTime(page, 8000);
+  expect((await state(page)).speed).toBeGreaterThan(15);
+  // Space comes to a hover; aim down and it settles onto the ground.
+  await driveFor(page, ['Space'], 200);
+  await advanceTime(page, 12000);
+  expect(Math.abs((await state(page)).speed)).toBeLessThan(3);
+  await look(page, 0, (-25 * Math.PI) / 180 / aimSpeed);
+  for (let i = 0; i < 40; i++) {
+    await advanceTime(page, 1000);
+    if ((await page.locator('#objective').textContent())?.includes('Landing complete')) break;
+  }
+  await expect(page.locator('#objective')).toContainText('Landing complete');
+});

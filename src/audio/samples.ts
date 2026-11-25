@@ -44,6 +44,7 @@ export const loops = {
   piston: { rate: other, file: 'loop-piston.wav' },
   turboprop: { rate: other, file: 'loop-turboprop.wav' },
   jet: { rate: other, file: 'loop-jet.wav' },
+  heli: { rate: other, file: 'loop-heli.wav' },
 } satisfies Record<string, { rate: number; file: string }>;
 
 export type LoopName = keyof typeof loops;

@@ -6,7 +6,7 @@
 
 "Anything Simulator" is a computer/video game that I am building together with my 10-year-old son. He's just getting started coding and using AI. Most of the interactions and prompts here are written by him.
 
-It's an open-world game in your browser. The whole town is real: every street, fire road and building comes from OpenStreetMap, the hills come from real elevation data, the roofs and the 280,000 trees come from a LiDAR scan, and the traffic lights are where the real ones are. Then we filled it with things to do. There are 22 vehicles to drive, ride or fly, a story with nine missions, zombies in the hills at night, police who chase you, a bay to dive in, and a C-130 you can drive a car into.
+It's an open-world game in your browser. The whole town is real: every street, fire road and building comes from OpenStreetMap, the hills come from real elevation data, the roofs and the 280,000 trees come from a LiDAR scan, and the traffic lights are where the real ones are. Then we filled it with things to do. There are 26 vehicles to drive, ride or fly, a story with nine missions, zombies in the hills at night, police who chase you, a bay to dive in, and a C-130 you can drive a car into.
 
 **[How to play →](docs/how-to-play.md)** · [Run it locally](#run-it-locally) · [Roadmap](ROADMAP.md) · [Specs](specs/)
 
@@ -18,7 +18,8 @@ Walk up to any vehicle and press **E**. You start downtown beside a cheerful gre
 
 - **Cars and trucks:** the Maluch, a compact, coupe, hatchback, sedan, wagon, minivan, SUV, sports car, off-roader, the Trail pickup, and a police cruiser with lights and siren.
 - **Bikes:** a BMX, road bike and mountain bike, plus a scooter, dirt bike, sport bike and cruiser motorcycle.
-- **Airplanes:** a Cessna 172, an A-37B jet, and a four-propeller C-130 Hercules.
+- **Airplanes:** a Cessna 172, an A-37B jet, a four-propeller C-130 Hercules, and two seaplanes at the seaplane base: a Piper Super Cub and a de Havilland Beaver that take off from and land on the water.
+- **Helicopters:** an MD 500 on each airfield.
 - **Anybody's car:** walk up to a slow car in traffic and press **E** to take it. About 3,000 parked cars on driveways and side streets turn into real cars you can take when you get close.
 
 Every vehicle runs on real physics, with sprung wheels, weight transfer, tire grip and handbrake slides. Crashes dent the car and can wreck the engine. Each airplane has lift, drag and stalls, and you steer it by pointing the mouse where you want to go.
@@ -83,9 +84,10 @@ Downtown, the airfield, the beach towns and the school are safe. Everywhere else
 | On foot | **WASD** walk, **Shift** run, **Space** jump, mouse to look. **E** gets in a vehicle, talks to people, or takes a slow car from traffic. **1** bat, **2** pistol, **3** shotgun, **4** rifle, **Q** put it away. Click to swing or fire, right-click to aim (the rifle zooms), **R** to reload. **C** dives in water. |
 | Driving | **W** gas, **S** brake then reverse, **A/D** steer, **Space** handbrake (slide around corners!), **H** horn, click to fire car weapons. **L** runs a police cruiser's lights and siren. **E** gets out at any speed: you tuck and roll, or ragdoll if you're going fast, and it hurts. **Delete** tows the car back, good as new. |
 | Flying | Point the mouse where you want to go and the airplane banks to follow. Pull the mouse back (down) to climb, like a yoke. **W/S** set the throttle, **A/D** the rudder, **↓/↑** override the pitch, **Space** brakes the wheels. On the runway, pull back to take off. In the C-130, **B** opens the ramp. In the air, **E** bails out and **E** again opens the parachute. |
+| Helicopter | The mouse turns it; aim above the horizon to climb, below to descend. **W/S** set a cruise speed that holds, **A/D** sidestep, **Space** hovers, **↑/↓** climb or descend. Wait for the rotor to spool up, then pull back to lift off. It lands itself softly when you descend near the ground. |
 | Anywhere | **V** first or third person, **Tab** big map, **J** journal, **P** take a photo, **X** quit an activity, **Delete** (Backspace) reset, **M** mute, **Esc** pause. |
 
-The pause menu has fast travel (downtown, the Old Railroad Grade, the airfield, the school, and the beach towns), directions, your character, which car is yours, and **Settings**: graphics quality, traffic, mouse sensitivity, volume, yoke-style flying, the time of day and the weather.
+The pause menu has fast travel (downtown, the Old Railroad Grade, the airfields, the seaplane base, the school, and the beach towns), directions, your character, which car is yours, and **Settings**: graphics quality, traffic, mouse sensitivity, volume, yoke-style flying, the time of day and the weather.
 
 Your health bar is under your vehicle's name. It slowly comes back while you rest. At zero you're knocked out and wake up downtown.
 

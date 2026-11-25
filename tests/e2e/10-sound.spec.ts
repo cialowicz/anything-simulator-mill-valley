@@ -38,7 +38,7 @@ test('sound starts with Play, recordings and the modeled engine load, downtown e
   await expect.poll(async () => (await sound(page)).context).toBe('running');
   await expect.poll(async () => (await sound(page)).engine).toBe('modeled');
   await expect.poll(async () => (await sound(page)).samples).toBe(27);
-  await expect.poll(async () => (await sound(page)).loops).toBe(3);
+  await expect.poll(async () => (await sound(page)).loops).toBe(4);
   await advanceTime(page, 160);
   // Downtown, where you start, the buildings give a street echo.
   await expect.poll(async () => (await sound(page)).echo.street).toBeGreaterThan(0.1);
@@ -70,7 +70,7 @@ test('sound starts with Play, recordings and the modeled engine load, downtown e
 test('the BMX ticks its freewheel coasting and rings its bell, and the Cessna plays its recorded engine', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
-  await expect.poll(async () => (await sound(page)).loops).toBe(3);
+  await expect.poll(async () => (await sound(page)).loops).toBe(4);
   await board(page, 'bmx');
   await driveFor(page, ['w'], 2500);
   // Coasting, the freewheel ticks.

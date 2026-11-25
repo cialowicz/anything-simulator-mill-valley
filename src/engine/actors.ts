@@ -3,6 +3,7 @@
 import { type AppBase, Color, Entity, Mesh, Quat, Vec3 } from 'playcanvas';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
+import { Helicopter } from '../physics/helicopter';
 import { leanAngle, postureOf, specs, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
 import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
@@ -113,6 +114,18 @@ class NavLightRig {
   }
 }
 
+/**
+ * Turns a helicopter's rotors by `turns` revolutions of the main rotor. A real rotor's 8 turns a
+ * second would strobe at the frame rate, so callers pass a slower, steady-looking spin.
+ */
+export function spinRotors(rig: VehicleRig, turns: number) {
+  rig.rotor?.setLocalEulerAngles(0, (turns * 360) % 360, 0);
+  rig.tailRotor?.setLocalEulerAngles((turns * 360 * 3.3) % 360, 0, 0);
+}
+
+/** How fast rotors are drawn turning at full speed, revolutions a second. */
+export const drawnRotorRate = 1.6;
+
 /** A vehicle entity tree: body plus separately animated wheels and propeller. */
 export class VehicleRig {
   readonly root: Entity;
@@ -128,6 +141,9 @@ export class VehicleRig {
   readonly lamps?: Entity;
   /** An aircraft's position lights, beacon and strobes. */
   readonly nav?: NavLightRig;
+  /** A helicopter's main rotor (turned about y) and tail rotor (about x). */
+  readonly rotor?: Entity;
+  readonly tailRotor?: Entity;
 
   /** The body mesh, when this rig has its own copy (to dent). */
   readonly body?: Mesh;
@@ -186,6 +202,16 @@ export class VehicleRig {
       (this as { beacons?: { red: Entity; blue: Entity } }).beacons = { red: lens('red'), blue: lens('blue') };
     }
     if (model.navLights) this.nav = new NavLightRig(app, key, this.root, model.navLights);
+    for (const [name, part] of [
+      ['rotor', model.rotor],
+      ['tailRotor', model.tailRotor],
+    ] as const) {
+      if (!part) continue;
+      const e = meshEntity(app.graphicsDevice, name, cached(app, `${key}:${name}`, () => part.mesh), { castShadows: name === 'rotor' });
+      e.setLocalPosition(...part.hub);
+      this.root.addChild(e);
+      (this as { rotor?: Entity; tailRotor?: Entity })[name] = e;
+    }
     if (model.ramp) {
       const hinge = new Entity('Ramp');
       hinge.setLocalPosition(...model.ramp.hinge);
@@ -206,6 +232,7 @@ export class PlayerVehicleActor {
   private fitted = '';
   private device: AppBase['graphicsDevice'];
   private prop = 0;
+  private rotorTurns = 0;
   private flash = 0;
   private beam?: Entity;
   private original?: Float32Array;
@@ -327,6 +354,10 @@ export class PlayerVehicleActor {
         const roll = new Quat().setFromEulerAngles((-w.spin * 180) / Math.PI, 0, 0);
         holder.setRotation(new Quat().mul2(q, new Quat().mul2(steer, roll)));
       });
+    }
+    if (p instanceof Helicopter) {
+      this.rotorTurns += dt * p.rotor * drawnRotorRate;
+      spinRotors(this.rig, this.rotorTurns);
     }
     if (this.rig.propeller && p instanceof Plane) {
       this.prop += dt * (8 + p.engine * 70);
