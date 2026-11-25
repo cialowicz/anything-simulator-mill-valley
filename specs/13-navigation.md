@@ -32,6 +32,17 @@ Pick a place and the game finds the way. A route along real streets or trails ap
   - The last leg shows **Arrive at the trailhead**.
 - **Tab** toggles a big map overlay of the whole map. It shows the route, the named places, and your position and heading. It stays open until you press **Tab** again.
 
+## Units on screen
+
+Everything the player reads is in US units. The game itself still measures in meters and m/s.
+
+- **Speed** in mph, rounded to a whole number.
+- **Distance** in feet under a tenth of a mile, rounded to 10 ft (for example "330 ft"), and in miles to a tenth beyond (for example "5.3 mi"). This covers directions, objectives and messages.
+- **Height** in feet: an airplane's altitude, "above the sea" on foot, and depth under water.
+- **Climb and descent** in feet per minute, rounded to 10.
+- The minimap's screen-reader label gives your position east and north in feet.
+- `tests/unit/units.test.ts` checks the conversions and roundings. The browser tests read the speedometer in mph.
+
 ## Acceptance checks
 
 These checks are unit tests in `tests/unit/navigation.test.ts`, except where marked.

@@ -14,7 +14,7 @@ test('choose a place for directions, follow the turn sign, and open the big map'
   const sign = page.locator('#direction');
   await expect(sign).toBeVisible();
   await expect(sign.locator('.text')).toHaveText(/^(Turn (left|right)( onto .+)?|Arrive at Richardson Bay Airfield)$/);
-  await expect(sign.locator('.distance')).toHaveText(/\d+(\.\d)? k?m/);
+  await expect(sign.locator('.distance')).toHaveText(/\d+(\.\d)? (ft|mi)/);
   const route = await page.evaluate(() => (window as unknown as { simulator: { nav: { route: { length: number } | null } } }).simulator.nav.route?.length ?? 0);
   expect(route).toBeGreaterThan(3000);
 

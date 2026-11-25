@@ -1,3 +1,4 @@
+import { climbText, distanceText, feetPerMeter, heightText, speedText } from '../gameplay/units';
 import type { Simulation } from '../gameplay/simulation';
 import { Kind, closestOnSegment, type MillValley } from '../world/map';
 import { groundColor } from '../world/terrain-mesh';
@@ -10,7 +11,6 @@ import { weaponStats } from '../gameplay/weapons';
 const METERS_PER_PIXEL = 4;
 const compass = (dx: number, dz: number) =>
   ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8];
-const distanceText = (m: number) => (m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m) + ' m');
 const time = (seconds: number) => seconds.toFixed(2) + ' s';
 
 /** Draws the whole map once; the minimap shows a moving window of it. */
@@ -194,13 +194,10 @@ export function createHud(
     }
     if (plane) {
       const climb = plane.body.velocity.y;
-      set('speed', Math.round(plane.airspeed * 3.6) + ' km/h');
-      set(
-        'details',
-        `${Math.round(p.y)} m up · ${climb >= 0 ? '↑' : '↓'} ${Math.abs(climb).toFixed(0)} m/s · ${Math.round(plane.controls.throttle * 100)}% throttle`,
-      );
+      set('speed', speedText(plane.airspeed));
+      set('details', `${heightText(p.y)} up · ${climbText(climb)} · ${Math.round(plane.controls.throttle * 100)}% throttle`);
     } else if (c) {
-      set('speed', Math.round(Math.abs(p.speed) * 3.6) + ' km/h');
+      set('speed', speedText(p.speed));
       const car = game.car;
       set(
         'details',
@@ -232,7 +229,7 @@ export function createHud(
       );
       set(
         'details',
-        w.underwater ? `${Math.max(0, Math.round(game.surfaceAt(w.x, w.z) - w.y - 1.6))} m under water` : `${Math.round(p.y)} m above the sea`,
+        w.underwater ? `${heightText(Math.max(0, game.surfaceAt(w.x, w.z) - w.y - 1.6))} under water` : `${heightText(p.y)} above the sea`,
       );
     }
     const health = document.getElementById('health')!;
@@ -295,7 +292,7 @@ export function createHud(
     const el = document.getElementById('ammo')!;
     if (ammo && el.textContent !== ammo) el.textContent = ammo;
     const heading = ((Math.round((-p.yaw * 180) / Math.PI) % 360) + 360) % 360;
-    minimap.setAttribute('aria-label', `Local map, east ${Math.round(p.x)} m, north ${Math.round(-p.z)} m, heading ${heading}°`);
+    minimap.setAttribute('aria-label', `Local map, east ${Math.round(p.x * feetPerMeter)} ft, north ${Math.round(-p.z * feetPerMeter)} ft, heading ${heading}°`);
     const threats = self.threats();
     const threat = document.getElementById('threat')!;
     threat.hidden = !threats.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 60);

@@ -15,7 +15,7 @@ Both aircraft fly with real aerodynamics: lift, drag, stalls, and thrust. You st
 | `Space` | Wheel brakes | — |
 | `V` | Chase view or cockpit view. Both look along the aim. | Same |
 
-The HUD draws the aim circle and a small cross where the nose points. It shows airspeed, altitude above sea level, vertical speed, throttle, and a stall warning.
+The HUD draws the aim circle and a small cross where the nose points. It shows airspeed in mph, altitude above sea level in feet, vertical speed in feet per minute, throttle, and a stall warning.
 
 ## Model
 

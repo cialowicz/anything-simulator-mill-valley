@@ -18,10 +18,10 @@ test('start beside the Maluch, switch views, then race the pickup with pause and
   await expect(page.locator('#view')).toHaveText('First person');
   await page.keyboard.press('v');
   await driveFor(page, ['w'], 2000);
-  await expect(page.locator('#speed')).not.toHaveText('0 km/h');
+  await expect(page.locator('#speed')).not.toHaveText('0 mph');
   await page.keyboard.press('r');
   await advanceTime(page, 800);
-  await expect(page.locator('#speed')).toHaveText('0 km/h');
+  await expect(page.locator('#speed')).toHaveText('0 mph');
   await page.keyboard.press('e');
   await advanceTime(page, 160);
   await expect(page.locator('#mode')).toHaveText('On foot');

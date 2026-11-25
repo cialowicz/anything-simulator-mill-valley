@@ -34,7 +34,7 @@ test('start downtown and jump to each landmark from the pause menu', async ({ pa
   }
   // The location panel also shows the time of day.
   await expect(page.locator('#location')).toHaveText(/ · \d{1,2}:\d\d (am|pm)$/);
-  await expect(page.locator('#map')).toHaveAttribute('aria-label', /Local map, east -?\d+ m, north -?\d+ m/);
+  await expect(page.locator('#map')).toHaveAttribute('aria-label', /Local map, east -?\d+ ft, north -?\d+ ft/);
 });
 
 test('fly out of Stinson Beach Airport, along the coast', async ({ page, browserName }) => {
