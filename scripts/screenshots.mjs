@@ -72,7 +72,11 @@ async function hideHud(page) {
   await page.addStyleTag({ content: 'body * { visibility: hidden !important } canvas#game { visibility: visible !important }' });
 }
 
-/** Holds the camera at `eye`, looking at `at`, every frame. */
+/**
+ * Holds the camera at `eye`, looking at `at`, every frame. It moves the camera on `update`,
+ * after the game's own camera, because the camera-relative projection reads the camera in
+ * the game's `prerender` handler, which runs before any added later.
+ */
 async function freeCam(page, eye, at) {
   await sim(
     page,
@@ -82,7 +86,7 @@ async function freeCam(page, eye, at) {
       window.shotCam = { eye, at };
       if (window.shotHooked) return;
       window.shotHooked = true;
-      app.on('prerender', () => {
+      app.on('update', () => {
         const c = window.shotCam;
         cam.setPosition(c.eye[0], c.eye[1], c.eye[2]);
         cam.lookAt(c.at[0], c.at[1], c.at[2]);
@@ -323,6 +327,31 @@ const shots = {
     await freeCam(page, [start.x + (dx / l) * 900, 420, start.z + (dz / l) * 900], [top.x, top.h * 0.6, top.z]);
     await wait(page, 5000);
     await snap(page, 'mill-valley-from-above');
+  },
+  async night(page) {
+    await play(page);
+    await setSky(page, 22.5);
+    await hideHud(page);
+    // High over the houses north of downtown, looking south over the town's lights to the
+    // Milky Way, its core low in the south late at night, with the moon off to the east.
+    const view = await sim(page, () => {
+      const { world, game, app } = window.simulator;
+      const s = world.places.start;
+      const ex = s.x - 120,
+        ez = s.z - 300;
+      game.travel({ x: ex, z: ez, yaw: 0 });
+      // The story's yellow objective beacon would stand in the middle of the view.
+      app.on('update', () => {
+        const beacon = app.root.findByName('Objective beacon');
+        if (beacon) beacon.enabled = false;
+      });
+      const y = world.ground(ex, ez, 900).y + 70;
+      return { eye: [ex, y, ez], at: [s.x + 60, y + 50, s.z + 800] };
+    });
+    await wait(page, 4000);
+    await freeCam(page, view.eye, view.at);
+    await wait(page, 3000);
+    await snap(page, 'night-over-mill-valley');
   },
   async stinson(page) {
     await play(page);

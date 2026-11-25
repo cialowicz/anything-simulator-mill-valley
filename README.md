@@ -71,7 +71,10 @@ Downtown, the airfield, the beach towns and the school are safe. Everywhere else
 - **Every engine is modeled cylinder by cylinder**, from the Maluch's little twin to a burbling V8, and tires, wind and horns are synthesized as you play. Gunshots, crashes and footsteps are real CC0 recordings. Sounds come from where they are: passing cars shift pitch, and downtown streets and redwood canyons echo in their own way.
 - Everything is low poly and made in code: every car, person, tree and building, colored with gradients instead of textures. People walk, run, swim and shamble with CC0 motion clips retargeted onto them.
 
-![Mill Valley from above: houses, redwoods and oaks climbing toward Mt. Tamalpais](docs/screenshots/mill-valley-from-above.jpg)
+| | |
+| --- | --- |
+| ![Mill Valley from above: houses, redwoods and oaks climbing toward Mt. Tamalpais](docs/screenshots/mill-valley-from-above.jpg) | ![Mill Valley at night: lit windows and streets below the ridge, with the Milky Way rising over the hills and a full moon in the east](docs/screenshots/night-over-mill-valley.jpg) |
+| **Mill Valley from above.** Houses, redwoods and oaks climb from the bay toward Mt. Tamalpais. | **At night** the windows and streetlights come on, and the stars, the Milky Way and a full moon wheel across the sky. Houses go dark one by one as people go to bed. |
 
 ## Play together
 
