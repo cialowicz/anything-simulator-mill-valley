@@ -113,6 +113,7 @@ The URL options `?quality=low` and `?traffic=off` set those for one visit, and `
 | `npm run lan` | Build, then serve the game over HTTPS to phones and tablets on the home network, with the multiplayer lobby. Open the printed setup page on each device once to trust its certificate. |
 | `npx playwright install chromium firefox` | Install Chromium and Firefox for browser tests. Run this once, and again after upgrading Playwright. |
 | `npm run test:e2e` | Build and test the static site in Playwright Chromium and Firefox. The test manages its own preview server on port 4175. |
+| `npm run screenshots` | Retake the screenshots in `docs/screenshots/` in a headed Chromium. Add shot names, like `npm run screenshots -- fly dive`, to retake just those. |
 | `npm run map:fetch` | Download OpenStreetMap, elevation and LiDAR data into `.cache/map/`. |
 | `npm run map:build` | Regenerate `public/data/` from the cached sources. |
 
@@ -131,7 +132,7 @@ The game is TypeScript on [PlayCanvas](https://playcanvas.com/), built with Vite
 | `src/audio/` | The modeled engines, the synthesized sounds, playback of the recordings, and 3D placement, Doppler and echo. |
 | `src/world/` | The Mill Valley map, trees, parks, and the low-poly mesh builder and models. |
 | `src/net/` and `server/` | The home-network server, the lobby, and other players in your town. |
-| `scripts/` | The map download and build pipeline, `build-sounds.mjs`, which trims the CC0 recordings into `public/audio/`, and `bake-clips.mjs`, which retargets the CC0 animation clips onto our people. |
+| `scripts/` | The map download and build pipeline, `screenshots.mjs`, which retakes the screenshots, `build-sounds.mjs`, which trims the CC0 recordings into `public/audio/`, and `bake-clips.mjs`, which retargets the CC0 animation clips onto our people. |
 | `public/data/` | The generated Mill Valley map. |
 | `tests/unit/` and `tests/e2e/` | Unit tests, and one browser test per spec. |
 | `specs/` | What each feature does, and how we check it. |
