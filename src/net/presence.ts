@@ -1,0 +1,290 @@
+// Where the other players are: the pose each device sends 15 times a second, the server's
+// check of it, blending between updates for smooth drawing, the server's clock, and each
+// player's color. Shared by the browser and the server: no runtime imports and only
+// erasable TypeScript, so Node runs it as is.
+import type { LobbyView } from './lobby.ts';
+
+export const presenceRules = {
+  /** Updates a device sends, and the server passes on, per second. */
+  rate: 15,
+  /** Seconds behind the newest update that others are drawn. */
+  delay: 0.15,
+  /** Meters between two updates beyond which a player jumps instead of sliding. */
+  jump: 50,
+  /** Seconds without an update before a player disappears. */
+  stale: 3,
+  /** Seconds of updates kept for blending. */
+  keep: 2,
+  /** Name tags show within this many meters. */
+  tagRange: 150,
+  /** The map's extent from its center, with margin, in meters. */
+  extent: 50_000,
+  teamColors: { red: '#e5584f', blue: '#4f8fe5' },
+};
+
+/** Twelve distinct colors, given out in seating order. */
+export const playerColors = [
+  '#f2c230',
+  '#4fc3e5',
+  '#e56fb5',
+  '#7ed957',
+  '#f28c38',
+  '#a58cf2',
+  '#f2f2f2',
+  '#38d9b0',
+  '#e5584f',
+  '#4f8fe5',
+  '#c9a26b',
+  '#b0e04f',
+];
+
+const weapons = ['bat', 'pistol', 'shotgun', 'rifle'] as const;
+export type NetWeapon = (typeof weapons)[number];
+export type Quaternion = [number, number, number, number];
+
+export interface FootPose {
+  k: 'foot';
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  /** Walking speeds along the heading and to the right, and vertical speed. */
+  fw: number;
+  sd: number;
+  vy: number;
+  air: boolean;
+  swim: boolean;
+  dive: boolean;
+  /** 0 on the ground, 1 in free fall, 2 under the parachute; `open` is how full it is. */
+  fall: 0 | 1 | 2;
+  open: number;
+  w: NetWeapon | null;
+  pitch: number;
+  /** Tumbling or knocked out: the body's orientation, its center at (x, y, z). */
+  tq: Quaternion | null;
+}
+
+export interface RidePose {
+  k: 'ride';
+  /** The vehicle model, like 'maluch' or 'roadBike'; unknown models aren't drawn. */
+  model: string;
+  paint: number | null;
+  /** Where the vehicle's model is drawn, and its rotation, bike lean included. */
+  x: number;
+  y: number;
+  z: number;
+  q: Quaternion;
+  yaw: number;
+  speed: number;
+  steer: number;
+  siren: boolean;
+  ramp: number;
+}
+
+export type NetPose = FootPose | RidePose;
+
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const within = (v: unknown, lo: number, hi: number): v is number => finite(v) && v >= lo && v <= hi;
+const bool = (v: unknown): v is boolean => typeof v === 'boolean';
+
+function quaternion(v: unknown): Quaternion | null {
+  if (!Array.isArray(v) || v.length !== 4 || !v.every((n) => within(n, -10, 10))) return null;
+  const length = Math.hypot(v[0], v[1], v[2], v[3]);
+  if (length < 0.5 || length > 2.5) return null;
+  return [v[0] / length, v[1] / length, v[2] / length, v[3] / length];
+}
+
+/** The pose in `v` with only its known fields, or null if it isn't one. */
+export function parsePose(v: unknown): NetPose | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const e = presenceRules.extent;
+  if (!within(o.x, -e, e) || !within(o.z, -e, e) || !within(o.y, -1000, 20_000) || !within(o.yaw, -100, 100)) return null;
+  if (o.k === 'foot') {
+    const tq = o.tq === null ? null : quaternion(o.tq);
+    if (o.tq !== null && !tq) return null;
+    if (!within(o.fw, -100, 100) || !within(o.sd, -100, 100) || !within(o.vy, -500, 500)) return null;
+    if (!bool(o.air) || !bool(o.swim) || !bool(o.dive)) return null;
+    if (o.fall !== 0 && o.fall !== 1 && o.fall !== 2) return null;
+    if (!within(o.open, 0, 1) || !within(o.pitch, -4, 4)) return null;
+    if (o.w !== null && !weapons.includes(o.w as NetWeapon)) return null;
+    return {
+      k: 'foot',
+      x: o.x,
+      y: o.y,
+      z: o.z,
+      yaw: o.yaw,
+      fw: o.fw,
+      sd: o.sd,
+      vy: o.vy,
+      air: o.air,
+      swim: o.swim,
+      dive: o.dive,
+      fall: o.fall,
+      open: o.open,
+      w: o.w as NetWeapon | null,
+      pitch: o.pitch,
+      tq,
+    };
+  }
+  if (o.k === 'ride') {
+    const q = quaternion(o.q);
+    if (!q || typeof o.model !== 'string' || !/^[A-Za-z0-9-]{1,32}$/.test(o.model)) return null;
+    if (o.paint !== null && !(Number.isInteger(o.paint) && within(o.paint, 0, 0xffffff))) return null;
+    if (!within(o.speed, -500, 500) || !within(o.steer, -2, 2) || !within(o.ramp, 0, 1) || !bool(o.siren)) return null;
+    return {
+      k: 'ride',
+      model: o.model,
+      paint: o.paint as number | null,
+      x: o.x,
+      y: o.y,
+      z: o.z,
+      q,
+      yaw: o.yaw,
+      speed: o.speed,
+      steer: o.steer,
+      siren: o.siren,
+      ramp: o.ramp,
+    };
+  }
+  return null;
+}
+
+/**
+ * A character's look as sent: a flat object of at most 20 strings (32 characters at most),
+ * numbers and booleans. The game cleans it further (sanitizeHero) before drawing it.
+ */
+export function parseLook(v: unknown): Record<string, string | number | boolean> | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+  const entries = Object.entries(v);
+  if (entries.length > 20) return null;
+  const look: Record<string, string | number | boolean> = {};
+  for (const [key, value] of entries) {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+    if (key.length > 32) return null;
+    if (typeof value === 'string' ? value.length > 32 : !(finite(value) || bool(value))) return null;
+    look[key] = value as string | number | boolean;
+  }
+  return look;
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** From angle a toward b by t, the short way around. */
+function lerpAngle(a: number, b: number, t: number) {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}
+
+/** Normalized blend of two rotations along the shortest arc. */
+function nlerp(a: Quaternion, b: Quaternion, t: number): Quaternion {
+  const sign = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -1 : 1;
+  const q = a.map((v, i) => lerp(v, b[i] * sign, t)) as Quaternion;
+  const length = Math.hypot(...q) || 1;
+  return q.map((v) => v / length) as Quaternion;
+}
+
+/** The pose a share `t` of the way from a to b. */
+export function blendPose(a: NetPose, b: NetPose, t: number): NetPose {
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  // A different kind or vehicle, or a teleport: hold until the next pose is due.
+  if (a.k !== b.k || Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) > presenceRules.jump) return a;
+  const step = t < 0.5 ? a : b;
+  if (a.k === 'foot' && b.k === 'foot') {
+    return {
+      ...(step as FootPose),
+      x: lerp(a.x, b.x, t),
+      y: lerp(a.y, b.y, t),
+      z: lerp(a.z, b.z, t),
+      yaw: lerpAngle(a.yaw, b.yaw, t),
+      fw: lerp(a.fw, b.fw, t),
+      sd: lerp(a.sd, b.sd, t),
+      vy: lerp(a.vy, b.vy, t),
+      open: lerp(a.open, b.open, t),
+      pitch: lerp(a.pitch, b.pitch, t),
+      tq: a.tq && b.tq ? nlerp(a.tq, b.tq, t) : (step as FootPose).tq,
+    };
+  }
+  if (a.k === 'ride' && b.k === 'ride') {
+    if (a.model !== b.model) return a;
+    return {
+      ...(step as RidePose),
+      x: lerp(a.x, b.x, t),
+      y: lerp(a.y, b.y, t),
+      z: lerp(a.z, b.z, t),
+      q: nlerp(a.q, b.q, t),
+      yaw: lerpAngle(a.yaw, b.yaw, t),
+      speed: lerp(a.speed, b.speed, t),
+      steer: lerp(a.steer, b.steer, t),
+      ramp: lerp(a.ramp, b.ramp, t),
+    };
+  }
+  return a;
+}
+
+/** One player's recent poses, by server time, for drawing a little in the past. */
+export class PoseTrack {
+  private readonly times: number[] = [];
+  private readonly poses: NetPose[] = [];
+
+  push(time: number, pose: NetPose) {
+    const last = this.times.length ? this.times[this.times.length - 1] : -Infinity;
+    if (time <= last) return;
+    this.times.push(time);
+    this.poses.push(pose);
+    while (this.times.length > 2 && this.times[0] < time - presenceRules.keep) {
+      this.times.shift();
+      this.poses.shift();
+    }
+  }
+
+  get size() {
+    return this.times.length;
+  }
+
+  /** Server time of the newest pose, or -Infinity before any. */
+  get latest() {
+    return this.times.length ? this.times[this.times.length - 1] : -Infinity;
+  }
+
+  sample(time: number): NetPose | null {
+    const n = this.times.length;
+    if (!n) return null;
+    if (time <= this.times[0]) return this.poses[0];
+    if (time >= this.times[n - 1]) return this.poses[n - 1];
+    let i = n - 2;
+    while (this.times[i] > time) i--;
+    const t = (time - this.times[i]) / (this.times[i + 1] - this.times[i]);
+    return blendPose(this.poses[i], this.poses[i + 1], t);
+  }
+}
+
+/**
+ * The server's time, estimated from the stamps on its updates. A stamp that arrives sooner
+ * than expected moves the estimate at once; a late one only nudges it, so delays don't make
+ * others stutter. A jump of over a second (a restarted server) starts over.
+ */
+export class ServerClock {
+  private offset: number | null = null;
+
+  observe(serverTime: number, localTime: number) {
+    const sample = serverTime - localTime;
+    if (this.offset === null || Math.abs(sample - this.offset) > 1 || sample > this.offset) this.offset = sample;
+    else this.offset += (sample - this.offset) * 0.02;
+  }
+
+  now(localTime: number) {
+    return localTime + (this.offset ?? 0);
+  }
+}
+
+/** A player's color: their team's in capture the flag, otherwise by seating order. */
+export function playerColor(view: LobbyView, id: string): string {
+  const index = view.players.findIndex((p) => p.id === id);
+  const team = view.players[index]?.team;
+  if (view.mode === 'ctf' && team) return presenceRules.teamColors[team];
+  return playerColors[Math.max(0, index) % playerColors.length];
+}

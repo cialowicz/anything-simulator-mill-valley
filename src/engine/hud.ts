@@ -103,6 +103,8 @@ export function createHud(
     people: (): { x: number; z: number; news: boolean }[] => [],
     /** Activity markers: time trial starts, photo spots and the people with activities. */
     places: (): { x: number; z: number; kind: 'trial' | 'photo' | 'giver' | 'police'; done: boolean }[] => [],
+    /** Other players in the town, in their colors. */
+    players: (): { x: number; z: number; name: string; color: string }[] => [],
   };
   const set = (id: string, text: string) => {
     if (labels[id].textContent !== text) labels[id].textContent = text;
@@ -191,7 +193,7 @@ export function createHud(
     else if (target) {
       const d = Math.hypot(target.x - p.x, target.z - p.z);
       set('record', d < 8 ? '' : `${target.label} · ${distanceText(d)} ${compass(target.x - p.x, target.z - p.z)}`);
-    }
+    } else set('record', '');
     if (plane) {
       const climb = plane.body.velocity.y;
       set('speed', speedText(plane.airspeed));
@@ -389,6 +391,28 @@ export function createHud(
   }
 
   /** Garages as blue squares with a white wrench bar, `size` pixels across at this scale. */
+  /** Other players: a dot in each one's color, with names where there's room (the big map). */
+  function drawPlayers(g: CanvasRenderingContext2D, scale: number, size: number, named: boolean) {
+    g.lineWidth = 1.5 / scale;
+    for (const p of self.players()) {
+      g.fillStyle = p.color;
+      g.strokeStyle = '#1b2b20';
+      g.beginPath();
+      g.arc(px(p.x), pz(p.z), size / scale, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      if (!named) continue;
+      g.font = `bold ${12 / scale}px system-ui`;
+      g.textAlign = 'center';
+      g.strokeStyle = 'rgba(0,0,0,0.6)';
+      g.lineWidth = 3 / scale;
+      g.strokeText(p.name, px(p.x), pz(p.z) - (size + 5) / scale);
+      g.fillStyle = p.color;
+      g.fillText(p.name, px(p.x), pz(p.z) - (size + 5) / scale);
+      g.lineWidth = 1.5 / scale;
+    }
+  }
+
   function drawGarages(g: CanvasRenderingContext2D, scale: number, size: number) {
     const half = size / 2 / scale;
     for (const garage of game.garages) {
@@ -436,6 +460,7 @@ export function createHud(
       g.strokeText(name, px(place.x), pz(place.z) - 8 / scale);
       g.fillText(name, px(place.x), pz(place.z) - 8 / scale);
     }
+    drawPlayers(g, scale, 6, true);
     g.translate(px(p.x), pz(p.z));
     g.rotate(-p.yaw);
     g.scale(1 / scale, 1 / scale);
@@ -562,6 +587,7 @@ export function createHud(
       ctx.arc(px(b.x), pz(b.z), 3.2 / s, 0, Math.PI * 2);
       ctx.fill();
     }
+    drawPlayers(ctx, s, 4, false);
     ctx.restore();
     ctx.save();
     ctx.translate(W / 2, H / 2);
@@ -710,6 +736,10 @@ export function createHud(
     },
     set threats(fn: () => { x: number; z: number }[]) {
       self.threats = fn;
+    },
+    /** Set to report other players in the town, for the minimap and big map. */
+    set players(fn: typeof self.players) {
+      self.players = fn;
     },
     toggleMap() {
       bigmap.hidden = !bigmap.hidden;

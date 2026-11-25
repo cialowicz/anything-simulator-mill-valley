@@ -44,7 +44,7 @@ function flashBeacons(rig: VehicleRig, on: boolean, time: number) {
 }
 
 /** A vehicle entity tree: body plus separately animated wheels and propeller. */
-class VehicleRig {
+export class VehicleRig {
   readonly root: Entity;
   readonly wheels: Entity[] = [];
   readonly propeller?: Entity;

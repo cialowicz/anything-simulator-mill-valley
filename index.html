@@ -53,6 +53,10 @@
           <button type="button" class="secondary" id="lobby-leave">Leave</button>
         </div>
       </section>
+      <ol id="chat-feed" aria-label="Chat" aria-live="polite"></ol>
+      <form id="chat-bar" hidden>
+        <input id="chat-line" type="text" maxlength="200" aria-label="Chat message" placeholder="Say something · Enter to send, Esc to close" autocomplete="off" enterkeyhint="send" />
+      </form>
       <section id="menu" aria-label="Game menu">
         <div class="menu-content">
           <div class="eyebrow">

@@ -5,13 +5,14 @@ import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Lobby, type Result } from '../src/net/lobby.ts';
+import { presenceRules, type NetPose } from '../src/net/presence.ts';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/net/protocol.ts';
 
 export const serverRules = {
   /** Bytes; a bigger message closes the connection. */
   maxMessage: 4096,
-  /** Messages a connection may send per second; the rest are dropped. */
-  perSecond: 20,
+  /** Messages a connection may send per second (15 poses plus room to chat); the rest are dropped. */
+  perSecond: 40,
   pingMs: 10_000,
   expireMs: 5_000,
 };
@@ -21,6 +22,8 @@ interface Options {
   now?: () => number;
   pingMs?: number;
   expireMs?: number;
+  /** How often new poses go out; 15 times a second by default. */
+  poseMs?: number;
 }
 
 interface Connection {
@@ -49,6 +52,8 @@ export function attachLobby(server: Server, options: Options = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: serverRules.maxMessage });
   const connections = new Set<Connection>();
   let sentLines = 0;
+  /** Each player's newest pose, when it arrived, and whether it has gone out yet. */
+  const poses = new Map<string, { p: NetPose; time: number; sent: boolean }>();
 
   const send = (c: Connection, m: ServerMessage) => {
     if (c.socket.readyState === c.socket.OPEN) c.socket.send(JSON.stringify(m));
@@ -87,6 +92,11 @@ export function attachLobby(server: Server, options: Options = {}) {
     }
     const id = c.id;
     if (id === null) return;
+    if (m.t === 'pose') {
+      // Poses go out on their own timer, without the lobby.
+      poses.set(id, { p: m.p, time: now(), sent: false });
+      return;
+    }
     let result: Result;
     switch (m.t) {
       case 'name':
@@ -116,8 +126,15 @@ export function attachLobby(server: Server, options: Options = {}) {
       case 'chat':
         result = lobby.say(id, m.text, now());
         break;
+      case 'look':
+        result = lobby.setLook(id, m.look);
+        break;
+      case 'went':
+        result = lobby.went(id, m.to, now());
+        break;
       case 'leave':
         c.id = null;
+        poses.delete(id);
         lobby.leave(id, now());
         c.socket.close(1000, 'left');
         result = { ok: true };
@@ -145,6 +162,7 @@ export function attachLobby(server: Server, options: Options = {}) {
     socket.on('close', () => {
       connections.delete(c);
       if (c.id !== null) {
+        poses.delete(c.id);
         lobby.disconnect(c.id, now());
         share();
       }
@@ -173,6 +191,23 @@ export function attachLobby(server: Server, options: Options = {}) {
       c.socket.ping();
     }
   }, options.pingMs ?? serverRules.pingMs);
+  const relay = setInterval(() => {
+    const time = now();
+    const fresh: { id: string; time: number; p: NetPose }[] = [];
+    for (const [id, entry] of poses) {
+      if (time - entry.time > presenceRules.stale) poses.delete(id);
+      else if (!entry.sent) {
+        entry.sent = true;
+        fresh.push({ id, time: entry.time, p: entry.p });
+      }
+    }
+    if (!fresh.length) return;
+    for (const c of connections) {
+      if (c.id === null) continue;
+      const list = fresh.filter((f) => f.id !== c.id);
+      if (list.length) send(c, { t: 'poses', time, list });
+    }
+  }, options.poseMs ?? 1000 / presenceRules.rate);
   const expire = setInterval(() => {
     if (lobby.expire(now())) share();
   }, options.expireMs ?? serverRules.expireMs);
@@ -185,6 +220,7 @@ export function attachLobby(server: Server, options: Options = {}) {
     },
     close() {
       clearInterval(ping);
+      clearInterval(relay);
       clearInterval(expire);
       server.off('upgrade', upgrade);
       for (const c of connections) c.socket.terminate();

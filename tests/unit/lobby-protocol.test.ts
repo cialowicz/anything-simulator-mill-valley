@@ -15,6 +15,12 @@ describe('messages from players', () => {
       { t: 'end' },
       { t: 'leave' },
       { t: 'chat', text: 'hi' },
+      { t: 'look', look: { skin: 1, hairStyle: 'short' } },
+      { t: 'went', to: 'p2' },
+      {
+        t: 'pose',
+        p: { k: 'foot', x: 1, y: 2, z: 3, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null },
+      },
     ];
     for (const m of good) expect(parseClientMessage(JSON.stringify(m))).toEqual(m);
   });
@@ -41,6 +47,11 @@ describe('messages from players', () => {
       JSON.stringify({ t: 'chat' }),
       JSON.stringify({ t: 'explode' }),
       JSON.stringify({ t: '__proto__' }),
+      JSON.stringify({ t: 'pose', p: { k: 'foot', x: 'here' } }),
+      JSON.stringify({ t: 'pose' }),
+      JSON.stringify({ t: 'look', look: { a: { b: 1 } } }),
+      JSON.stringify({ t: 'went', to: 'x'.repeat(40) }),
+      JSON.stringify({ t: 'went' }),
     ];
     for (const raw of bad) expect(parseClientMessage(raw), raw).toBeNull();
   });

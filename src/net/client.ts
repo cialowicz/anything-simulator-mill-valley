@@ -2,6 +2,7 @@
 // lobby and chat, and reconnects after a drop (an iPad going to sleep) until told to stop.
 // Only erasable TypeScript and .ts imports, so Node can run it too.
 import type { ChatLine, LobbyView } from './lobby.ts';
+import { PoseTrack, ServerClock, presenceRules, type NetPose } from './presence.ts';
 import type { ClientMessage, ServerMessage } from './protocol.ts';
 
 export type LobbyStatus = 'connecting' | 'open' | 'closed' | 'refused';
@@ -23,6 +24,14 @@ export class LobbyClient {
   error: string | null = null;
   /** Called after anything above changes. */
   onChange?: () => void;
+  /** Called with each new chat line. */
+  onChat?: (line: ChatLine) => void;
+  /** Other players' recent poses, by id. */
+  readonly tracks = new Map<string, PoseTrack>();
+  /** The server's time, from the stamps on its poses. */
+  readonly clock = new ServerClock();
+  /** Local seconds, for the server clock. */
+  private readonly local = () => performance.now() / 1000;
   private socket: WebSocket | null = null;
   private stopped = true;
   private wait: number;
@@ -56,6 +65,24 @@ export class LobbyClient {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(m));
   }
 
+  sendPose(p: NetPose) {
+    this.send({ t: 'pose', p });
+  }
+
+  /** Server time to draw others at: a little behind the newest updates, for smooth blending. */
+  drawTime() {
+    return this.clock.now(this.local()) - presenceRules.delay;
+  }
+
+  /** Others who are here: seated, not away, and heard from in the last 3 seconds. */
+  present() {
+    const now = this.clock.now(this.local());
+    return (this.view?.players ?? []).filter((p) => {
+      const track = this.tracks.get(p.id);
+      return p.id !== this.id && !p.away && track && now - track.latest < presenceRules.stale;
+    });
+  }
+
   /** Gives up the seat and disconnects. */
   leave() {
     this.send({ t: 'leave' });
@@ -63,6 +90,7 @@ export class LobbyClient {
     this.id = null;
     this.view = null;
     this.chat.length = 0;
+    this.tracks.clear();
     this.changed();
   }
 
@@ -118,11 +146,23 @@ export class LobbyClient {
         break;
       case 'view':
         this.view = m.view;
+        for (const id of this.tracks.keys()) if (!m.view.players.some((p) => p.id === id)) this.tracks.delete(id);
         break;
       case 'chat':
         this.chat.push(m.line);
         if (this.chat.length > chatKept) this.chat.splice(0, this.chat.length - chatKept);
+        this.onChat?.(m.line);
         break;
+      case 'poses':
+        this.clock.observe(m.time, this.local());
+        for (const { id, time, p } of m.list) {
+          if (id === this.id) continue;
+          let track = this.tracks.get(id);
+          if (!track) this.tracks.set(id, (track = new PoseTrack()));
+          track.push(time, p);
+        }
+        // Poses come 15 times a second: no change callback, the renderer reads them each frame.
+        return;
       case 'error':
         this.error = m.reason;
         break;
