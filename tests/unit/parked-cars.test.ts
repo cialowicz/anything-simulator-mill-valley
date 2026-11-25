@@ -1,0 +1,153 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { Kind, closestOnSegment, parseMap, type MapJson } from '../../src/world/map';
+import { Forest } from '../../src/world/trees';
+import { millValleyLayout } from '../../src/gameplay/fleet';
+import { garageSpots } from '../../src/gameplay/garage';
+import { parkedCars, parkedRules, type ParkedSpot } from '../../src/gameplay/parked';
+import { specs } from '../../src/gameplay/vehicles';
+import { hold, testGame } from './helpers';
+
+const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
+const bin = readFileSync('public/data/mill-valley.bin');
+const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
+const forest = new Forest(world);
+const layout = millValleyLayout(world, forest);
+const garages = garageSpots(world);
+const keepClear = [
+  ...layout.places.map(({ place }) => ({ x: place.x, z: place.z, r: 30 })),
+  ...garages.map((g) => ({ x: g.x, z: g.z, r: 30 })),
+  ...layout.vehicles.map((v) => ({ x: v.x, z: v.z, r: 8 })),
+];
+const cars = parkedCars(world, { keepClear, plants: forest });
+
+describe('parked cars on the real map', () => {
+  it('fills the town: over a thousand, at curbs and in driveways', () => {
+    expect(cars.length).toBeGreaterThan(1000);
+    expect(cars.filter((c) => c.where === 'curb').length).toBeGreaterThan(300);
+    expect(cars.filter((c) => c.where === 'driveway').length).toBeGreaterThan(100);
+  });
+
+  it('parks curb cars on residential streets, along them, clear of junctions and bridges', () => {
+    const degree = new Map<number, number>();
+    for (const e of world.edges) for (const n of [e.a, e.b]) degree.set(n, (degree.get(n) ?? 0) + 1);
+    const junctions = [...degree].filter(([, d]) => d >= 3).map(([n]) => world.nodes[n]);
+    // Streets (not footpaths) with their bounding boxes, to look up only the nearby ones.
+    const streets = world.edges
+      .filter((e) => e.kind <= Kind.Service)
+      .map((e) => ({ e, x0: Math.min(...e.points.map((p) => p.x)), x1: Math.max(...e.points.map((p) => p.x)), z0: Math.min(...e.points.map((p) => p.z)), z1: Math.max(...e.points.map((p) => p.z)) }));
+    for (const c of cars.filter((c) => c.where === 'curb')) {
+      // The nearest street: residential, with the car's middle just outside its edge.
+      let road = streets[0].e,
+        gap = Infinity,
+        dir = { dx: 0, dz: 0 };
+      for (const { e, x0, x1, z0, z1 } of streets) {
+        if (c.x < x0 - 20 || c.x > x1 + 20 || c.z < z0 - 20 || c.z > z1 + 20) continue;
+        for (let i = 1; i < e.points.length; i++) {
+          const a = e.points[i - 1],
+            b = e.points[i];
+          // Measured to each street's edge, so a narrow lane nearby doesn't count as nearer.
+          const d = closestOnSegment(c.x, c.z, a, b).distance - e.width / 2;
+          if (d < gap) (gap = d), (road = e), (dir = { dx: b.x - a.x, dz: b.z - a.z });
+        }
+      }
+      expect(road.kind, `${c.x}, ${c.z}`).toBe(Kind.Residential);
+      expect(road.deck).toBeUndefined();
+      expect(gap).toBeGreaterThan(parkedRules.shoulder - 0.3);
+      expect(gap).toBeLessThan(parkedRules.shoulder + 0.3);
+      // Facing along it, within about 25° (streets bend a little under a car).
+      const l = Math.hypot(dir.dx, dir.dz);
+      expect(Math.abs((-Math.sin(c.yaw) * dir.dx - Math.cos(c.yaw) * dir.dz) / l)).toBeGreaterThan(0.9);
+      for (const j of junctions) if (Math.abs(j.x - c.x) < 20 && Math.abs(j.z - c.z) < 20) expect(Math.hypot(j.x - c.x, j.z - c.z)).toBeGreaterThan(parkedRules.junction - 0.5);
+    }
+  });
+
+  it('parks driveway cars off the road, out of buildings, between the house and its street', () => {
+    for (const c of cars.filter((c) => c.where === 'driveway')) {
+      expect(world.roadAt(c.x, c.z)).toBeUndefined();
+      expect(world.buildingNear(c.x, c.z, 1)).toBe(false);
+    }
+  });
+
+  it('keeps every car clear of the others, bushes, trunks, buildings and the places you arrive', () => {
+    const grid = new Map<string, ParkedSpot[]>();
+    for (const c of cars) {
+      const key = `${Math.floor(c.x / 20)},${Math.floor(c.z / 20)}`;
+      grid.set(key, [...(grid.get(key) ?? []), c]);
+    }
+    for (const c of cars) {
+      const spec = specs[c.style];
+      expect(spec.kind === 'car' && !spec.bike).toBe(true);
+      expect(forest.clutter(c.x, c.z, 1.5)).toBe(false);
+      expect(world.solid(c.x, c.z, 1, world.ground(c.x, c.z, 1e4).y + 0.3, world.ground(c.x, c.z, 1e4).y + 1.5)).toBeNull();
+      for (const k of keepClear) expect(Math.hypot(k.x - c.x, k.z - c.z)).toBeGreaterThan(k.r - 0.01);
+      const gx = Math.floor(c.x / 20),
+        gz = Math.floor(c.z / 20);
+      for (let i = -1; i <= 1; i++)
+        for (let j = -1; j <= 1; j++)
+          for (const o of grid.get(`${gx + i},${gz + j}`) ?? []) if (o !== c) expect(Math.hypot(o.x - c.x, o.z - c.z)).toBeGreaterThan(parkedRules.spacing - 0.01);
+    }
+  });
+
+  it('is the same every time, varied, and never repeats a model and color nearby', () => {
+    expect(parkedCars(world, { keepClear, plants: forest })).toEqual(cars);
+    expect(new Set(cars.map((c) => c.style)).size).toBeGreaterThanOrEqual(8);
+    for (const c of cars)
+      for (const o of cars)
+        if (o !== c && o.style === c.style && Math.abs(o.x - c.x) < 80 && Math.abs(o.z - c.z) < 80 && Math.hypot(o.x - c.x, o.z - c.z) < 80)
+          expect(o.paint, `${c.style} at ${c.x}, ${c.z}`).not.toBe(c.paint);
+  }, 30_000);
+});
+
+describe('parked cars near you', () => {
+  const spots: ParkedSpot[] = [
+    { id: 0, style: 'sedan', paint: 0x2266aa, x: 40, z: -20, yaw: 0, where: 'curb' },
+    { id: 1, style: 'pickup', paint: 0xaa3322, x: 400, z: -20, yaw: 0, where: 'driveway' },
+  ];
+
+  it('become real vehicles you can drive within 60 m, and scenery again 120 m away', () => {
+    const game = testGame();
+    game.parked = spots;
+    game.resume();
+    Object.assign(game.walker, { x: 40, z: 10 });
+    hold(game, [], 1);
+    const e = game.entry('parked-0')!;
+    expect(e).toBeDefined();
+    expect(e.model).toBe('sedan');
+    expect(e.paint).toBe(0x2266aa);
+    expect(game.entry('parked-1')).toBeUndefined();
+    expect(game.parkedLive.has(0)).toBe(true);
+    // Get in and drive off a little.
+    Object.assign(game.walker, game.entryPoint('parked-0', -1));
+    game.interact();
+    expect(game.mode).toBe('parked-0');
+    hold(game, ['KeyW'], 2);
+    hold(game, ['Space'], 3);
+    expect(Math.hypot(e.physics.body.position.x - 40, e.physics.body.position.z + 20)).toBeGreaterThan(3);
+    game.interact();
+    expect(game.mode).toBe('foot');
+    // Walk far away and look elsewhere: it goes home, then becomes scenery.
+    const stop = () => {
+      Object.assign(game.walker, { x: -400, z: 300 });
+      game.eye = { x: -400, y: 2, z: 300, dx: -1, dz: 0 };
+    };
+    for (let t = 0; t < 4; t += 1 / 60) {
+      if (game.mode === 'foot') stop();
+      hold(game, [], 1 / 60);
+    }
+    expect(game.entry('parked-0')).toBeUndefined();
+    expect(game.parkedLive.has(0)).toBe(false);
+  });
+
+  it('turns an untouched car back into scenery once you walk away', () => {
+    const game = testGame();
+    game.parked = spots;
+    game.resume();
+    Object.assign(game.walker, { x: 40, z: 10 });
+    hold(game, [], 1);
+    expect(game.entry('parked-0')).toBeDefined();
+    Object.assign(game.walker, { x: 40, z: 130 });
+    hold(game, [], 1);
+    expect(game.entry('parked-0')).toBeUndefined();
+  });
+});

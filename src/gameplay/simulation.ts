@@ -13,6 +13,7 @@ import { specs, type CarStyle, type ModelId, type PlaneSpec, type VehicleSpec } 
 import type { Spot } from './shops';
 import { homeRules, type CarChoice } from './your-car';
 import type { Furniture } from './furniture';
+import { parkedRules, type ParkedSpot } from './parked';
 import { Armory, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
 import { conditionLoss, damageRules, enginePower, stage, type Dent } from './damage';
 import {
@@ -142,6 +143,8 @@ export interface VehicleEntry {
   rampDown?: boolean;
   /** A cargo plane's load: the id of the vehicle in its hold. */
   cargo?: string;
+  /** A parked car from around town, made real while you're near: its spot's id. */
+  parked?: number;
   /** Flying on with nobody aboard (after a jump): the heading and throttle it holds. */
   autopilot?: { yaw: number; throttle: number; height: number };
   /** Set on a vehicle riding in a cargo plane's hold: that plane's id. */
@@ -249,6 +252,14 @@ export class Simulation {
   onTalk?: (id: string) => void;
   /** Streetlights, signs and signal poles: solid, and knocked flat by fast vehicles. */
   furniture?: Furniture;
+  /** Parked cars around town: scenery far away, real vehicles within 60 m. */
+  parked: ParkedSpot[] = [];
+  /** Parked spots that are real vehicles right now. */
+  readonly parkedLive = new Set<number>();
+  /** Parked spots that became real or went back to scenery since the renderer last asked. */
+  readonly parkedChanged = new Set<number>();
+  private parkedTimer = 0;
+  private parkedGrid: { of: ParkedSpot[]; cells: Map<number, ParkedSpot[]> } | null = null;
   /** Garages, and what happens when you stop at one. */
   garages: Garage[] = [];
   onGarage?: (garage: Garage, e: VehicleEntry) => void;
@@ -1022,8 +1033,12 @@ export class Simulation {
     if (!c || c.spec.kind !== 'car' || c.id === this.layout.yours || !home) return null;
     const old = this.byId.get(this.layout.yours);
     if (old) this.removeVehicle(old);
-    // The town's own car comes back to its spot later; a taken car simply stays with you.
-    if (!c.taken) this.awaiting.push(c.spot);
+    // The town's own car comes back to its spot later (a parked one as scenery); a taken car simply stays with you.
+    if (c.parked !== undefined) {
+      this.parkedLive.delete(c.parked);
+      this.parkedChanged.add(c.parked);
+      c.parked = undefined;
+    } else if (!c.taken) this.awaiting.push(c.spot);
     if (c.id === this.layout.raceVehicle) {
       this.nextGate = 0;
       this.elapsed = 0;
@@ -1592,7 +1607,46 @@ export class Simulation {
     this.sealife?.step(dt, this);
     this.story?.step(dt, this);
     this.sendHome(dt);
+    this.stepParked(dt);
     this.furniture?.step(dt, (x, z) => this.outOfSight(x, z));
+  }
+
+  /** Parked cars near you become real vehicles; untouched ones far off go back to scenery. */
+  private stepParked(dt: number) {
+    if (!this.parked.length) return;
+    this.parkedTimer -= dt;
+    if (this.parkedTimer > 0) return;
+    this.parkedTimer = 0.5;
+    const me = this.active;
+    const G = 64;
+    if (this.parkedGrid?.of !== this.parked) {
+      const cells = new Map<number, ParkedSpot[]>();
+      for (const s of this.parked) {
+        const k = Math.floor(s.x / G) * 100000 + Math.floor(s.z / G);
+        cells.set(k, [...(cells.get(k) ?? []), s]);
+      }
+      this.parkedGrid = { of: this.parked, cells };
+    }
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++)
+        for (const s of this.parkedGrid.cells.get(Math.floor(me.x / G + i) * 100000 + Math.floor(me.z / G + j)) ?? []) {
+          if (this.parkedLive.has(s.id) || Math.hypot(s.x - me.x, s.z - me.z) > parkedRules.live) continue;
+          const e = this.build({ id: 'parked-' + s.id, model: s.style, x: s.x, z: s.z, yaw: s.yaw });
+          e.paint = s.paint;
+          e.parked = s.id;
+          this.vehicles.push(e);
+          this.byId.set(e.id, e);
+          this.parkedLive.add(s.id);
+          this.parkedChanged.add(s.id);
+        }
+    for (const e of [...this.vehicles]) {
+      if (e.parked === undefined || e.id === this.mode || this.riding(e)) continue;
+      const b = e.physics.body.position;
+      if (Math.hypot(b.x - me.x, b.z - me.z) < parkedRules.release || this.awayFromHome(e)) continue;
+      this.removeVehicle(e);
+      this.parkedLive.delete(e.parked);
+      this.parkedChanged.add(e.parked);
+    }
   }
 
   /** True when the player is 150 m or more from (x, z) and can't see it. */
