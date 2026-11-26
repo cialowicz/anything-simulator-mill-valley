@@ -71,7 +71,19 @@ export function placeTrunk(t: Tree): Obstacle[] {
   });
 }
 
+/** Where a tree stands, as a key: trees are found again by where they are. */
+const treeKey = (t: { x: number; z: number }) => `${Math.round(t.x * 10)},${Math.round(t.z * 10)}`;
+
 export class Forest {
+  /**
+   * Trees Mr. Hangreen has felled (specs/37-superheroes.md): the way each fell, and when. They
+   * stand again `back` seconds later, once nobody's within `away` m.
+   */
+  readonly felled = new Map<string, { x: number; z: number; dx: number; dz: number; time: number }>();
+  /** Where trees fell or stood again since the renderer last looked. */
+  readonly changed: { x: number; z: number }[] = [];
+  /** Seconds, set by the game, for when trees fell. */
+  now = 0;
   private cache = new Map<number, Tree | null>();
   /** Scanned trees by 12 m cell: `start[cell]`…`start[cell + 1]` index into `order`. */
   private scan: { cols: number; rows: number; start: Int32Array; order: Int32Array } | null = null;
@@ -297,8 +309,39 @@ export class Forest {
     const out: Obstacle[] = [];
     // The biggest scanned redwoods' trunks reach about 5 m from their centers.
     for (const t of this.within(x - radius - 6, z - radius - 6, x + radius + 6, z + radius + 6))
-      if (t.trunk > 0 && Math.hypot(t.x - x, t.z - z) < radius + t.trunk + 0.5) out.push(...placeTrunk(t));
+      if (t.trunk > 0 && Math.hypot(t.x - x, t.z - z) < radius + t.trunk + 0.5 && !this.isFelled(t)) out.push(...placeTrunk(t));
     return out;
+  }
+
+  /** Whether Mr. Hangreen has felled this tree, and which way it lies. */
+  fallOf(t: { x: number; z: number }) {
+    return this.felled.get(treeKey(t));
+  }
+
+  isFelled(t: { x: number; z: number }) {
+    return this.felled.has(treeKey(t));
+  }
+
+  /** Fells the standing trees whose trunks reach into the circle, tipping them along (dx, dz). Returns how many fell. */
+  fell(x: number, z: number, radius: number, dx: number, dz: number) {
+    let count = 0;
+    const l = Math.hypot(dx, dz) || 1;
+    for (const t of this.within(x - radius - 6, z - radius - 6, x + radius + 6, z + radius + 6)) {
+      if (t.trunk <= 0 || this.isFelled(t) || Math.hypot(t.x - x, t.z - z) > radius + t.trunk) continue;
+      this.felled.set(treeKey(t), { x: t.x, z: t.z, dx: dx / l, dz: dz / l, time: this.now });
+      this.changed.push({ x: t.x, z: t.z });
+      count++;
+    }
+    return count;
+  }
+
+  /** Felled trees stand again after `back` seconds, once none of `players` is within `away` m. */
+  standAgain(back: number, away: number, players: readonly { x: number; z: number }[]) {
+    for (const [key, f] of this.felled) {
+      if (this.now - f.time < back || players.some((p) => Math.hypot(p.x - f.x, p.z - f.z) < away)) continue;
+      this.felled.delete(key);
+      this.changed.push({ x: f.x, z: f.z });
+    }
   }
 }
 

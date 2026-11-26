@@ -3,6 +3,7 @@
 // the game and the shared town's server. See specs/36-explosions.md.
 import type { V3 } from '../physics/math';
 import type { CarStyle, PlaneSpec, VehicleSpec } from './vehicles';
+import type { HitWeapon } from './simulation';
 
 export const blastRules = {
   /** Seconds a vehicle burns at 0% before it explodes. */
@@ -100,7 +101,7 @@ export interface BlastTarget {
   y1: number;
   radius: number;
   ref?: { on: string; id: number };
-  hit(damage: number, push: { x: number; z: number }, point: V3, melee: boolean, weapon?: 'shotgun' | 'rpg'): void;
+  hit(damage: number, push: { x: number; z: number }, point: V3, melee: boolean, weapon?: HitWeapon): void;
 }
 
 /**
@@ -114,7 +115,7 @@ export function blastTargets(
   point: V3,
   power: BlastPower,
   skip?: (t: BlastTarget) => boolean,
-  weapon: 'shotgun' | 'rpg' = 'shotgun',
+  weapon: HitWeapon = 'shotgun',
 ) {
   const nearest = new Map<unknown, { t: BlastTarget; d: number }>();
   for (const t of targets) {

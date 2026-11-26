@@ -61,6 +61,7 @@ import { SignalRenderer } from './signals';
 import { SoundSystem } from '../audio/sound';
 import { loadHero, saveHero, type Hero } from '../gameplay/character';
 import { HeroPicker } from './hero-picker';
+import { hangreenRules } from '../gameplay/hangreen';
 import { personCocoon, townWebs, WebActors } from './webs';
 import { shopSpots, shopTitle } from '../gameplay/shops';
 import { Creator } from './creator';
@@ -158,6 +159,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   ]);
   world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r), ...furniture.near(x, z, r), ...fixedSolid.near(x, z, r)];
   game.furniture = furniture;
+  // Trees Mr. Hangreen can fell (specs/37-superheroes.md).
+  game.trees = forest;
   if (settings.traffic) {
     game.npcs = traffic;
     traffic.spawnAll(game.active, 25, 700);
@@ -863,6 +866,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       audio.boom(b.at, b.big, b.shell);
     }
     game.blasts.length = 0;
+    // Mr. Hangreen's pounds, his own and other players': dust rolling out and a deep boom.
+    for (const p of [...game.pounds, ...remotes.pounds.map((q) => ({ ...q, radius: hangreenRules.pound.radius }))]) {
+      effects.pound(p, p.radius);
+      audio.boom(p, false);
+    }
+    game.pounds.length = 0;
+    remotes.pounds.length = 0;
+    // Felled trees stand again once nobody's near.
+    forest.now = game.time;
+    forest.standAgain(hangreenRules.fell.back, hangreenRules.fell.away, [game.active, ...remotes.markers()]);
     if (game.dryFire) {
       audio.click();
       game.dryFire = false;
@@ -1273,6 +1286,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     walker.webbed = game.webbed > 0;
     walker.flying = game.mode === 'foot' && game.walker.flight ? game.walker.flight : null;
     walker.gliding = game.mode === 'foot' && Boolean(game.walker.glide);
+    walker.crouch = game.mode === 'foot' ? Math.min(1, game.walker.crouch ?? 0) : 0;
+    walker.lifting = game.held !== null;
     walker.grapple = game.mode === 'foot' ? (game.walker.grapple?.hook ?? null) : null;
     // Eyeblast's eye beam: fingers to his visor, head turned along the beam, a crackle and sparks.
     walker.visor = game.beam !== null;

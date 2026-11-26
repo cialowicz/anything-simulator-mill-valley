@@ -27,6 +27,7 @@ import { bodyOf, clawMoves, heroMatch, heroStats, powerStats, Powers, type ClawM
 import { anchorFor, capSpeed, webRules, type Swing } from './web';
 import { armorRules, flightTarget, type Flight } from './armor';
 import { capeRules, type Wingblade, type Grapple } from './cape';
+import { hangreenRules, type Fellable, type Pound } from './hangreen';
 import { Ragdoll, type DollMover } from './ragdoll';
 import type { SharedTownLink, TargetRef, Town, TownPlayer, TownVehicle } from './town';
 import type { FlightMode } from '../settings';
@@ -126,6 +127,8 @@ export interface Walker {
   glide?: { vx: number; vz: number; time: number } | null;
   /** Pulled along Brooding Benevolent Billionaire's grappling line. */
   grapple?: Grapple | null;
+  /** Mr. Hangreen crouching to leap: seconds Space has been held on the ground. */
+  crouch?: number;
 }
 
 export const chuteRules = {
@@ -416,6 +419,18 @@ export class Simulation {
   webbed = 0;
   /** Brooding Benevolent Billionaire's wingblades in flight (specs/37-superheroes.md). */
   readonly wingblades: Wingblade[] = [];
+  /** Mr. Hangreen's shockwaves since the renderer last took them, and how many in all (for other players). */
+  readonly pounds: Pound[] = [];
+  poundCount = 0;
+  /** The car Mr. Hangreen holds over his head, and one he's just thrown (shown to other players a while). */
+  held: VehicleEntry | null = null;
+  thrown: { e: VehicleEntry; until: number } | null = null;
+  /** Trees Mr. Hangreen can fell (the map's forest). */
+  trees?: Fellable;
+  /** Diving down to pound, and the last time he bowled something over running. */
+  private diving = false;
+  /** What Mr. Hangreen has bowled over lately, and when. */
+  private slammed = new Map<string, number>();
   /** Eyeblast's beam while it's firing: from his visor to where it ends, and what it's on. */
   beam: { from: V3; to: V3; hit: Target['kind'] | 'world' | null } | null = null;
   /** Seconds left lunging forward in a claw swipe. */
@@ -1072,6 +1087,18 @@ export class Simulation {
 
   /** Takes an NPC car out of traffic and puts the player at the wheel. */
   private takeCar(id: number) {
+    const entry = this.seizeCar(id);
+    if (!entry) return;
+    this.armory.select(null);
+    this.binoculars = 0;
+    this.mode = entry.id;
+    this.center();
+    this.message("Hey, that's my car!");
+    this.offense('carjacking');
+  }
+
+  /** Takes an NPC car out of traffic as a real one (its driver jumps out), without getting in. */
+  private seizeCar(id: number): VehicleEntry | undefined {
     const pose = this.npcs?.takeCar?.(id);
     if (!pose) return;
     const spec = specs[pose.style];
@@ -1098,12 +1125,7 @@ export class Simulation {
     if (taken.length >= takenLimit) this.removeVehicle(taken[0]);
     this.vehicles.push(entry);
     this.byId.set(entry.id, entry);
-    this.armory.select(null);
-    this.binoculars = 0;
-    this.mode = entry.id;
-    this.center();
-    this.message("Hey, that's my car!");
-    this.offense('carjacking');
+    return entry;
   }
 
   /** Something a cop may have seen you do (never in a match). */
@@ -1729,6 +1751,11 @@ export class Simulation {
     if (this.walker.swing) this.letGo();
   }
 
+  /** How far around and how tall you are on foot: Mr. Hangreen is bigger. */
+  private get girth() {
+    return this.heroId === 'hangreen' ? { radius: hangreenRules.radius, tall: hangreenRules.tall } : { radius: 0.35, tall: 1.7 };
+  }
+
   /** How tough, quick and healing you are as yourself or a hero, evened out in a match. */
   get body() {
     return bodyOf(this.heroId, this.inMatch);
@@ -1858,6 +1885,8 @@ export class Simulation {
     if (this.powers.current === 'web') return this.useWeb(dt, keys.has('Mouse0'));
     if (this.powers.current === 'blaster' || this.powers.current === 'missiles') return this.useArmor(dt, keys.has('Mouse0'));
     if (this.powers.current === 'beam') return this.useBeam(dt, keys.has('Mouse0'));
+    if (this.powers.current !== 'throw') this.dropHeld();
+    if (this.powers.current === 'smash' || this.powers.current === 'pound' || this.powers.current === 'throw') return this.useHangreen(dt, keys.has('Mouse0'));
     if (this.powers.current === 'wingblade' || this.powers.current === 'grapple') {
       const fire = this.powers.update(dt, keys.has('Mouse0'));
       if (!fire) return;
@@ -1945,7 +1974,7 @@ export class Simulation {
     const p = this.powers.current;
     const w = this.walker;
     return (
-      (p === 'web' || p === 'blaster' || p === 'missiles' || p === 'beam' || p === 'wingblade' || p === 'grapple') &&
+      (p === 'web' || p === 'blaster' || p === 'missiles' || p === 'beam' || p === 'wingblade' || p === 'grapple' || (p === 'throw' && this.held !== null)) &&
       this.mode === 'foot' &&
       !w.swing &&
       !w.fling &&
@@ -2189,6 +2218,166 @@ export class Simulation {
     }
   }
 
+  /** Mr. Hangreen's smash, ground pound and throw (specs/37-superheroes.md). */
+  private useHangreen(dt: number, trigger: boolean) {
+    const w = this.walker;
+    this.holdOverhead();
+    const fire = this.powers.update(dt, trigger);
+    if (!fire) return;
+    const s = Math.sin(w.yaw),
+      c = Math.cos(w.yaw);
+    if (fire.power === 'smash') {
+      const stats = powerStats.smash;
+      this.swing(stats, fire.hand, { shove: stats.shove, weapon: 'smash' });
+      // Fists through trees and poles too.
+      const at = { x: w.x - s * 1.2, z: w.z - c * 1.2 };
+      this.trees?.fell(at.x, at.z, 0.9, -s, -c);
+      this.knockPoles(at.x, at.z, 1.2, -s, -c);
+      return;
+    }
+    if (fire.power === 'pound') {
+      if (w.airborne || w.fling) {
+        // Straight down, to land in a bigger pound.
+        w.vy = -hangreenRules.pound.dive;
+        if (w.fling) w.fling = { vx: 0, vz: 0 };
+        this.diving = true;
+        return;
+      }
+      const p = hangreenRules.pound;
+      return this.pound(p.radius, p.damage, p.shove);
+    }
+    // Throw: lift the car in front of him, or throw the one he holds.
+    if (this.held) {
+      const e = this.held;
+      this.held = null;
+      const { dir } = this.aimLine();
+      const b = e.physics.body;
+      b.velocity = dir.scale(hangreenRules.throw.speed).add(new V3(0, hangreenRules.throw.up, 0));
+      b.angular = new V3(2.5, 0.8, 1.5);
+      b.wake();
+      this.thrown = { e, until: this.time + 4 };
+      this.npcs?.alarm?.(w.x, w.z, 30);
+      return;
+    }
+    let best: VehicleEntry | null = null,
+      near = hangreenRules.throw.reach;
+    for (const e of this.vehicles) {
+      if (e === this.current || this.riding(e) || e.spec.kind !== 'car' || e.condition <= 0) continue;
+      for (const f of e.physics.footprint()) {
+        const d = Math.hypot(f.x - w.x, f.z - w.z) - f.radius;
+        const ahead = (f.x - w.x) * -s + (f.z - w.z) * -c;
+        if (ahead > 0 && d < near) {
+          near = d;
+          best = e;
+        }
+      }
+    }
+    if (!best) {
+      // A car in traffic: its driver jumps out.
+      const npc = this.npcs?.carAt?.(w.x - s * 1.6, w.z - c * 1.6, hangreenRules.throw.reach);
+      if (npc) best = this.seizeCar(npc.id) ?? null;
+    }
+    if (!best) return this.message('Nothing to throw', 1.2);
+    this.held = best;
+    this.holdOverhead();
+  }
+
+  /** The held car over his head, turned across his shoulders. */
+  private holdOverhead() {
+    const e = this.held;
+    if (!e) return;
+    const w = this.walker;
+    const b = e.physics.body;
+    b.position = new V3(w.x, w.y + hangreenRules.throw.over, w.z);
+    b.orientation = Quat.fromYawPitchRoll(w.yaw + Math.PI / 2);
+    b.velocity = new V3(0, 0, 0);
+    b.angular = new V3(0, 0, 0);
+    b.wake();
+  }
+
+  /** Lets go of the car over his head: it drops where it is. */
+  private dropHeld() {
+    if (!this.held) return;
+    this.held.physics.body.wake();
+    this.held = null;
+  }
+
+  /** A shockwave around his feet: everything nearby thrown, poles knocked down, him unhurt. */
+  private pound(radius: number, damage: number, shove: number) {
+    const w = this.walker;
+    const at = new V3(w.x, w.y + 0.3, w.z);
+    this.blast(at, { damage, radius, shove }, { spare: true, dust: true, weapon: 'pound' });
+    this.knockPoles(w.x, w.z, radius / 2);
+    this.pounds.push({ x: w.x, y: w.y, z: w.z, radius, time: this.time });
+    this.poundCount++;
+  }
+
+  /** Coming down: a dive lands in a big pound; any hard enough landing sends a shockwave. */
+  private landed(down: number) {
+    if (this.heroId !== 'hangreen') return;
+    if (this.diving) {
+      this.diving = false;
+      const a = hangreenRules.pound.air;
+      return this.pound(a.radius, a.damage, a.shove);
+    }
+    const { min, full } = hangreenRules.shock;
+    if (down <= min) return;
+    const k = Math.min(1, down / full);
+    const p = hangreenRules.pound;
+    this.pound(p.radius * k, p.damage * k, p.shove * k);
+  }
+
+  /**
+   * Running into things: trees in his way fall, poles go down, and (fast enough) whatever's in
+   * front of him is bowled over.
+   */
+  private smashThrough(x: number, z: number, dt: number) {
+    const w = this.walker;
+    const vx = (x - w.x) / dt,
+      vz = (z - w.z) / dt;
+    const speed = Math.hypot(vx, vz);
+    if (speed < hangreenRules.fell.speed) return;
+    const ux = vx / speed,
+      uz = vz / speed;
+    this.trees?.fell(x + ux * 0.5, z + uz * 0.5, hangreenRules.radius + 0.4, ux, uz);
+    this.knockPoles(x + ux * 0.5, z + uz * 0.5, hangreenRules.radius + 0.4, ux, uz);
+    if (speed < hangreenRules.slam.speed) return;
+    // Whatever's in reach ahead is bowled over, each thing at most every `every` seconds.
+    const r = hangreenRules.slam;
+    for (const [key, at] of this.slammed) if (this.time - at > r.every) this.slammed.delete(key);
+    for (const t of this.targetsNear(x, z, r.range + 2)) {
+      const dx = t.x - x,
+        dz = t.z - z;
+      const d = Math.hypot(dx, dz);
+      if (d - t.radius > r.range || t.y1 < w.y + 0.1 || t.y0 > w.y + hangreenRules.tall) continue;
+      if (d > 0.01 && (dx * ux + dz * uz) / d < Math.cos(r.spread / 2)) continue;
+      const key = t.ref ? `${t.ref.on}:${t.ref.id}` : `${t.kind}:${Math.round(t.x * 2)},${Math.round(t.z * 2)}`;
+      if (this.slammed.has(key)) continue;
+      this.slammed.set(key, this.time);
+      const ax = d > 0.01 ? dx / d : ux,
+        az = d > 0.01 ? dz / d : uz;
+      t.hit(r.damage, { x: (ax + ux) * 0.5 * r.shove, z: (az + uz) * 0.5 * r.shove }, new V3(t.x - ax * t.radius, w.y + 1.2, t.z - az * t.radius), true, 'smash');
+      this.swings.push({ at: new V3(t.x, w.y + 1.2, t.z), time: this.time, hit: true });
+    }
+  }
+
+  /** Street furniture within `radius` of (x, z) knocked flat, falling along (dx, dz) (away from him if not given). */
+  private knockPoles(x: number, z: number, radius: number, dx?: number, dz?: number) {
+    const f = this.furniture;
+    if (!f) return;
+    const w = this.walker;
+    for (const p of [...f.around(x, z, radius + 1)]) {
+      if (p.state !== 'up' || Math.hypot(p.x - x, p.z - z) > radius) continue;
+      const ax = dx ?? p.x - w.x,
+        az = dz ?? p.z - w.z;
+      const l = Math.hypot(ax, az) || 1;
+      const v = { x: (ax / l) * 20, y: 0, z: (az / l) * 20 };
+      // Struck as a fast car would strike it, from just behind it.
+      const striker = { physics: { footprint: () => [{ x: p.x - (ax / l) * 0.4, z: p.z - (az / l) * 0.4, radius: 0.3, y0: p.y, y1: p.y + 2.5 }], body: { velocity: v } } };
+      f.strike([striker], 1 / 60, () => {});
+    }
+  }
+
   /** F as Brooding Benevolent Billionaire: the Nightcar rolls up beside him, on the first clear spot (specs/37-superheroes.md). */
   callNightcar(): boolean {
     const w = this.walker;
@@ -2291,8 +2480,9 @@ export class Simulation {
     }
     // Landed.
     const safe = this.body.landing;
-    if (down > safe) this.hurt(6 * (down - safe));
+    if (down > safe && !this.diving) this.hurt(6 * (down - safe));
     Object.assign(w, { x, z, y: floor, vy: 0, fling: null, glide: null, grapple: null, airborne: false, speed: 0, forward: 0, side: 0 });
+    this.landed(down);
     return null;
   }
 
@@ -2357,7 +2547,22 @@ export class Simulation {
       const b = e.physics.body.position;
       if (Math.hypot(b.x - x, b.z - z) > range + 8) continue;
       for (const c of e.physics.footprint())
-        out.push({ kind: 'vehicle', ...c, police: e.pursuer, hit: (damage, push, point, _melee, weapon) => weapon !== 'web' && this.shootVehicle(e, damage, point, push) });
+        out.push({
+          kind: 'vehicle',
+          ...c,
+          police: e.pursuer,
+          hit: (damage, push, point, _melee, weapon) => {
+            if (weapon === 'web') return;
+            this.shootVehicle(e, damage, point, push);
+            // Mr. Hangreen's fists shove a car too, lighter cars more (specs/37-superheroes.md).
+            if (weapon === 'smash' && e !== this.held) {
+              const b = e.physics.body;
+              const k = Math.min(1.5, 1500 / e.spec.mass);
+              b.velocity = b.velocity.add(new V3(push.x * k, Math.hypot(push.x, push.z) * 0.3 * k, push.z * k));
+              b.wake();
+            }
+          },
+        });
     }
     // In a shared town, hits on its NPCs go to the server too.
     const shared = this.shared;
@@ -2769,8 +2974,8 @@ export class Simulation {
    * nothing at the edge. `source` is the vehicle that blew up (spared), `spare` leaves you out
    * (thrown out and hurt already), and `remote` skips the NPCs the server has blasted itself.
    */
-  blast(point: V3, power: BlastPower, o: { source?: VehicleEntry; spare?: boolean; remote?: boolean; rocket?: boolean; shell?: boolean } = {}) {
-    blastTargets(this.targetsNear(point.x, point.z, power.radius + 8, false), point, power, o.remote ? (t) => Boolean(t.ref) : undefined, o.rocket ? 'rpg' : 'shotgun');
+  blast(point: V3, power: BlastPower, o: { source?: VehicleEntry; spare?: boolean; remote?: boolean; rocket?: boolean; shell?: boolean; dust?: boolean; weapon?: HitWeapon } = {}) {
+    blastTargets(this.targetsNear(point.x, point.z, power.radius + 8, false), point, power, o.remote ? (t) => Boolean(t.ref) : undefined, o.weapon ?? (o.rocket ? 'rpg' : 'shotgun'));
     for (const e of this.vehicles) {
       if (e === o.source || this.riding(e)) continue;
       const pos = e.physics.body.position;
@@ -2801,7 +3006,8 @@ export class Simulation {
       }
       if (damage > 0) this.hurt(damage, true);
     }
-    this.blasts.push({ at: point, time: this.time, big: power === blastRules.vehicle || undefined, shell: o.shell || undefined });
+    // A shockwave is dust, not fire.
+    if (!o.dust) this.blasts.push({ at: point, time: this.time, big: power === blastRules.vehicle || undefined, shell: o.shell || undefined });
     if (!o.remote) this.npcs?.alarm?.(point.x, point.z, blastRules.alarm);
   }
 
@@ -2947,6 +3153,8 @@ export class Simulation {
   tumble(velocity: V3, mode?: 'tuck' | 'flop', struck?: { velocity: V3; away: V3 }) {
     const w = this.walker;
     w.swing = w.fling = w.flight = w.glide = w.grapple = null;
+    this.dropHeld();
+    this.diving = false;
     const horizontal = Math.hypot(velocity.x, velocity.z);
     const kind = mode ?? (horizontal > 11 ? 'flop' : 'tuck');
     const radius = kind === 'tuck' ? 0.42 : 0.3;
@@ -2959,7 +3167,7 @@ export class Simulation {
     const feet = Math.max(w.y, this.world.ground(w.x, w.z, w.y + 1).y);
     let doll: Ragdoll | undefined;
     if (kind === 'flop') {
-      doll = Ragdoll.standing(1.75, new V3(w.x, feet, w.z), w.yaw);
+      doll = Ragdoll.standing(this.heroId ? heroStats[this.heroId].height : 1.75, new V3(w.x, feet, w.z), w.yaw);
       if (struck) doll.launch(struck.velocity, { vehicle: true, away: struck.away });
       else doll.setVelocity(velocity, spin.scale(0.4));
     }
@@ -3391,20 +3599,22 @@ export class Simulation {
       x -= s * step;
       z -= c * step;
     }
+    const { radius, tall } = this.girth;
+    if (this.heroId === 'hangreen') this.smashThrough(x, z, dt);
     // Push out of buildings, trees, vehicles and NPCs, sliding along them. A vehicle that
     // runs into you knocks you flying.
     for (let pass = 0; pass < 3; pass++) {
-      const hit = this.world.solid(x, z, 0.35, w.y + 0.3, w.y + 1.7);
+      const hit = this.world.solid(x, z, radius, w.y + 0.3, w.y + tall);
       if (hit) {
         x += hit.nx * hit.depth;
         z += hit.nz * hit.depth;
       }
       for (const k of this.movingCircles(x, z)) {
-        if (k.y1 < w.y + 0.2 || k.y0 > w.y + 1.7) continue;
+        if (k.y1 < w.y + 0.2 || k.y0 > w.y + tall) continue;
         const dx = x - k.x,
           dz = z - k.z;
         const d = Math.hypot(dx, dz),
-          overlap = k.radius + 0.35 - d;
+          overlap = k.radius + radius - d;
         if (overlap <= 0 || d < 1e-6) continue;
         const toward = (k.velocity.x * dx + k.velocity.z * dz) / d;
         const speed = Math.hypot(k.velocity.x, k.velocity.z);
@@ -3462,15 +3672,38 @@ export class Simulation {
     w.underwater = false;
     const support = floor;
     w.swimming = false;
-    if (keys.has('Space') && w.vy === 0 && w.y <= support + 0.05) w.vy = this.body.jump;
+    const grounded = w.vy === 0 && w.y <= support + 0.05;
+    if (this.heroId === 'hangreen' && grounded) {
+      // A tap jumps; held, he crouches, and letting go leaps him the way he faces.
+      if (keys.has('Space')) w.crouch = (w.crouch ?? 0) + dt;
+      else if (w.crouch) {
+        const held = w.crouch;
+        w.crouch = 0;
+        if (held < hangreenRules.leap.hold) w.vy = this.body.jump;
+        else {
+          const k = Math.min(1, (held - hangreenRules.leap.hold) / (hangreenRules.leap.full - hangreenRules.leap.hold));
+          const [up0, up1] = hangreenRules.leap.up,
+            [ahead0, ahead1] = hangreenRules.leap.ahead;
+          const ahead = ahead0 + (ahead1 - ahead0) * k;
+          w.vy = up0 + (up1 - up0) * k;
+          w.fling = { vx: -s * ahead, vz: -c * ahead };
+          w.y += w.vy * dt;
+          w.airborne = true;
+          return;
+        }
+      }
+    } else if (keys.has('Space') && w.vy === 0 && w.y <= support + 0.05) w.vy = this.body.jump;
     if (w.vy !== 0 || w.y > support + 0.45) {
       w.vy -= gravity * dt;
       w.y += w.vy * dt;
       if (w.y <= support) {
         const safe = this.body.landing;
-        if (w.vy < -safe) this.hurt(6 * (-w.vy - safe));
+        const down = -w.vy;
+        // A dive into a pound doesn't hurt him.
+        if (down > safe && !this.diving) this.hurt(6 * (down - safe));
         w.y = support;
         w.vy = 0;
+        this.landed(down);
       }
     } else w.y = support;
     w.airborne = w.y > support + 0.05;

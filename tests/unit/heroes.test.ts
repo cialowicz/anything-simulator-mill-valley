@@ -205,6 +205,8 @@ describe('hero stats', () => {
       run(game, 0.5, new Set(['KeyW', 'ShiftLeft']));
       expect(game.walker.speed, `${hero} run`).toBeCloseTo(s.run, 1);
       run(game, dt, new Set(['Space']));
+      // Mr. Hangreen jumps when Space comes up (held, he crouches to leap).
+      if (hero === 'hangreen') run(game, dt);
       expect(game.walker.vy, `${hero} jump`).toBeGreaterThan(s.jump - 0.5);
       // Down again from his own jump, unhurt.
       run(game, 4);

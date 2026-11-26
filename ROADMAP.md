@@ -99,6 +99,7 @@
 - [Steelsuit](specs/37-superheroes.md#steelsuit-phase-3) — Jump and press Space again to fly: hover, cruise with WASD, climb and descend, and boost flat out the way you look with Shift+W, leaning into turns with flames under his boots, then come down to land. Blaster bolts from his palm knock things flying, and shoulder missiles burst like RPG rockets. Other players see him fly.
 - [Eyeblast](specs/37-superheroes.md#eyeblast-phase-3) — Hold the click to fire a steady red eye beam from his visor along the crosshair, fingers to his visor: it hits what it's on seven times a second, knocking people over and stalling cars, with sparks where it lands. Other players see the beam.
 - [Brooding Benevolent Billionaire](specs/37-superheroes.md#brooding-benevolent-billionaire-phase-4) — Wingblades that knock people over and fly back to his hand, a grappling gun that pulls him up over walls and launches him into a glide, a cape that spreads into wings to glide (W dives, S floats), and F to call the Nightcar, a long, low, armored bat-car with machine guns. Other players see him glide and grapple.
+- [Mr. Hangreen](specs/37-superheroes.md#mr-hangreen-phase-5) — Hold Space to crouch and leap up to 25 m high and 100 m across, landing in a shockwave; smash, ground-pound (diving from the air for a bigger one) and lift a car over his head to throw it; running, he bowls over people and cars, knocks down poles and fells trees, which lie where they fall. Other players see his leaps, pounds and the car he throws; he falls as a Hangreen-sized rag doll.
 - [Riding along through a hitch](specs/31-multiplayer.md#riding-together) — A passenger is no longer thrown out onto the road when the driver's device stalls or their Wi-Fi drops for a few seconds: the driver you ride with gets 15 s rather than everyone's 3, and a driver who disconnects still ends the ride at once. The multiplayer browser tests give up their lobby seats between tests (so the next test's first player is host) and draw smaller pages, so software-drawn CI runs keep up.
 
 ## In progress
@@ -175,7 +176,7 @@ Military base and armed vehicles, in phases with a check-in after each:
 2. ~~Webshot: webs that tie up people, animals, monsters and cars, and web-swinging from a line shot up into the sky.~~ Done, with Wolfclaw's slashes now a lunging swipe and a jab in turn.
 3. ~~Steelsuit flying with blaster shots, and Eyeblast's eye beam.~~ Done, with Steelsuit's shoulder missiles too.
 4. ~~Brooding Benevolent Billionaire: wingblades, jumping and gliding on his cape, and his own car that comes when he calls.~~ Done, with a grappling gun that pulls him up over walls into a glide.
-5. Mr. Hangreen: huge leaps, a ground pound, throwing cars, and smashing through trees, poles, fences and parked cars.
+5. ~~Mr. Hangreen: huge leaps, a ground pound, throwing cars, and smashing through trees, poles, fences and parked cars.~~ Done; buildings (and fences, which are part of the scenery) still stop him.
 
 ## Ideas for next time
 
