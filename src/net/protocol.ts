@@ -42,7 +42,8 @@ export type ClientMessage =
   | { t: 'restart' };
 
 export type ServerMessage =
-  | { t: 'welcome'; id: string; view: LobbyView; chat: ChatLine[] }
+  /** Seated: who you are, the lobby, the chat so far, and the build of the game the server serves. */
+  | { t: 'welcome'; id: string; view: LobbyView; chat: ChatLine[]; build?: string | null }
   | { t: 'view'; view: LobbyView }
   | { t: 'chat'; line: ChatLine }
   /** New poses, each stamped with the server time it arrived. */

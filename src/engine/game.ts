@@ -83,6 +83,7 @@ import { V3, clamp } from '../physics/math';
 import { presenceRules } from '../net/presence';
 import { punchTime, type Punch } from '../gameplay/animation';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
+import { nearestEngine, rideSound, type EngineSource } from '../audio/remote-sound';
 import { Gearbox, sirenRange, aircraftRange, engineForStyle, engineOf, engines, silentState, underRoof, type SoundState } from '../audio/mix';
 import { rainWind } from '../audio/rain-dsp';
 import { Motion, doppler, echoFor, survey, type AcousticWorld } from '../audio/spatial';
@@ -584,6 +585,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       client.onTook ??= (id, car) => sharedTown.took(id, car);
     }
     applyClaims(client);
+    staleBanner.hidden = !client?.stale;
     const sharing = !!client?.sharedTown;
     if (sharing === !!game.shared) return;
     sharedTown.clear();
@@ -605,6 +607,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     return { x: screen.x, y: screen.y };
   });
   hud.players = () => remotes.markers();
+  // Other players' vehicles are solid where they're drawn; not the one you ride in.
+  game.others = { obstacles: (x, z, r) => remotes.obstacles(x, z, r, game.mode === 'passenger' ? game.passenger?.driver : undefined) };
+  // A page older than the game the Mac serves says so, with a reload.
+  const staleBanner = document.getElementById('stale-build')!;
+  staleBanner.querySelector('button')!.addEventListener('click', () => location.reload());
 
   // Deathmatch and capture the flag (specs/31-multiplayer.md#matches): the server keeps the
   // score and the flags; this device plays its part.
@@ -824,7 +831,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   // Keyed by the vehicle itself: your car keeps its id when it changes model.
   let gearbox: { entry: object; box: Gearbox } | null = null,
-    trafficBox: { id: number; box: Gearbox } | null = null;
+    trafficBox: { key: string; box: Gearbox } | null = null,
+    passengerBox: { key: string; box: Gearbox } | null = null;
   let stepDistance = 0,
     lastThump = -Infinity,
     lastSurvey = -Infinity;
@@ -865,30 +873,42 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       lastSurvey = elapsed;
       audio.echo(echoFor(survey(acoustics, eye), eye.y < game.surfaceAt(eye.x, eye.z) - 0.02));
     }
-    // The nearest NPC car plays its own engine, through its own gearbox.
-    let near: NpcCar | null = null,
-      nearDistance = Infinity;
-    for (const car of game.npcs ? traffic.cars : []) {
-      const d = Math.hypot(car.x - eye.x, car.z - eye.z);
-      if (d < 30 && d < nearDistance) [near, nearDistance] = [car, d];
+    // The nearest car plays its own engine, through its own gearbox: one in traffic, or one
+    // another player drives (at their throttle). Not the one you ride in: that's your engine.
+    const riding = game.mode === 'passenger' ? game.passenger?.driver : undefined;
+    const sources: EngineSource[] = [];
+    for (const car of game.npcs ? traffic.cars : [])
+      sources.push({ key: `car ${car.id}`, x: car.x, y: car.y, z: car.z, speed: car.speed, throttle: car.speed > 0.5 ? 0.5 : 0, engine: engineForStyle(car.style) });
+    for (const m of remotes.markers()) {
+      const pose = remotes.poseOf(m.id);
+      if (m.id === riding || pose?.k !== 'ride') continue;
+      const heard = rideSound(pose.model, pose.speed, pose.th);
+      if (heard?.mode === 'car') sources.push({ key: `player ${m.id}`, x: pose.x, y: pose.y, z: pose.z, speed: heard.speed, throttle: heard.throttle, engine: heard.engine });
     }
+    const near = nearestEngine(eye, sources);
     let nearest: SoundState['traffic'] = null;
     if (near) {
-      const engine = engineForStyle(near.style);
-      const box = trafficBox?.id === near.id ? trafficBox.box : new Gearbox(45, engine);
-      trafficBox = { id: near.id, box };
-      const rpm = box.update(near.speed, near.speed > 0.5 ? 0.5 : 0, dt);
+      const box = trafficBox?.key === near.key ? trafficBox.box : new Gearbox(45, near.engine);
+      trafficBox = { key: near.key, box };
+      const rpm = box.update(near.speed, near.throttle, dt);
       const at = { x: near.x, y: near.y + 0.6, z: near.z };
-      const shift = doppler(eye, hearing, at, motion.velocity(`car ${near.id}`, at, game.time));
-      nearest = { distance: nearDistance, speed: near.speed, rpm, engine, doppler: shift, at };
+      const shift = doppler(eye, hearing, at, motion.velocity(near.key, at, game.time));
+      nearest = { distance: near.distance, speed: near.speed, rpm, engine: near.engine, doppler: shift, at };
     }
     // The nearest airplane in the pattern drones overhead.
     let aircraft: SoundState['aircraft'] = null;
-    for (const [i, plane] of (traffic.air?.planes ?? []).entries()) {
+    const planes = (traffic.air?.planes ?? []).map((plane, i) => ({ key: `plane ${i}`, x: plane.x, y: plane.y, z: plane.z }));
+    // Other players' airplanes too.
+    for (const m of remotes.markers()) {
+      const pose = remotes.poseOf(m.id);
+      if (m.id !== riding && pose?.k === 'ride' && rideSound(pose.model, pose.speed, pose.th)?.mode === 'plane')
+        planes.push({ key: `player plane ${m.id}`, x: pose.x, y: pose.y, z: pose.z });
+    }
+    for (const plane of planes) {
       const d = Math.hypot(plane.x - eye.x, plane.y - eye.y, plane.z - eye.z);
       if (d >= aircraftRange || (aircraft && d >= aircraft.distance)) continue;
       const at = { x: plane.x, y: plane.y, z: plane.z };
-      aircraft = { distance: d, doppler: doppler(eye, hearing, at, motion.velocity(`plane ${i}`, at, game.time)), at };
+      aircraft = { distance: d, doppler: doppler(eye, hearing, at, motion.velocity(plane.key, at, game.time)), at };
     }
     // Sirens wailing in town: NPC cruisers, and any cruiser of yours left with its siren on.
     const sirens: NonNullable<SoundState['sirens']> = [];
@@ -902,8 +922,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         const p = e.physics.body.position;
         wailing(`siren ${e.id}`, { x: p.x, y: p.y + 1, z: p.z });
       }
-    const state: SoundState = { ...silentState, paused: game.paused, traffic: nearest, aircraft, sirens, siren: !!c?.siren };
+    // Other players' cruisers with their lights on (yours, if you ride in one, wails as your own).
+    const ridePose = riding ? remotes.poseOf(riding) : null;
+    for (const m of remotes.markers()) {
+      const pose = remotes.poseOf(m.id);
+      if (m.id !== riding && pose?.k === 'ride' && pose.siren) wailing(`player siren ${m.id}`, { x: pose.x, y: pose.y + 1, z: pose.z });
+    }
+    const state: SoundState = { ...silentState, paused: game.paused, traffic: nearest, aircraft, sirens, siren: !!c?.siren || (ridePose?.k === 'ride' && ridePose.siren) };
     const p = c?.physics;
+    // Riding with someone: their vehicle's engine, as they hear it.
+    const ride = ridePose?.k === 'ride' ? rideSound(ridePose.model, ridePose.speed, ridePose.th) : null;
     if (c && p instanceof Car) {
       const engine = p.power > 0 ? engineOf(c.spec) : engines.none;
       if (gearbox?.entry !== c) gearbox = { entry: c, box: new Gearbox(c.spec.kind === 'car' ? c.spec.topSpeed : 30, engineOf(c.spec)) };
@@ -924,6 +952,20 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     } else if (c && game.plane) {
       const plane = game.plane;
       Object.assign(state, { mode: 'plane', speed: plane.airspeed, throttle: plane.engine, plane: c.spec.style });
+    } else if (ride && riding) {
+      if (ride.mode === 'car') {
+        if (passengerBox?.key !== riding) passengerBox = { key: riding, box: new Gearbox(45, ride.engine) };
+        Object.assign(state, {
+          mode: 'car',
+          speed: ride.speed,
+          throttle: ride.throttle,
+          rpm: passengerBox.box.update(ride.speed, ride.throttle, dt),
+          engine: ride.engine,
+          shift: passengerBox.box.shifting > 0,
+          surface: game.surface,
+          bike: ride.bike,
+        });
+      } else Object.assign(state, { mode: 'plane', speed: ride.speed, throttle: ride.throttle, plane: ride.plane });
     } else {
       const w = game.walker;
       state.speed = w.swimming || w.airborne ? 0 : w.speed;

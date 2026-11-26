@@ -82,6 +82,13 @@ describe('checking an update', () => {
     expect(parsePose(ride(5, [0, 0, 0, 1], { paint: 0xff0000, siren: true }))).toEqual(ride(5, [0, 0, 0, 1], { paint: 0xff0000, siren: true }));
   });
 
+  it("carries the driver's throttle, kept between 0 and 1", () => {
+    expect(parsePose(ride(5, [0, 0, 0, 1], { th: 0.6 }))).toMatchObject({ th: 0.6 });
+    expect((parsePose(ride(5, [0, 0, 0, 1], { th: 3 })) as RidePose).th).toBe(1);
+    expect(parsePose({ ...ride(5, [0, 0, 0, 1]), th: 'full' })).toBeNull();
+    expect('th' in (parsePose(ride(5, [0, 0, 0, 1])) as RidePose)).toBe(false);
+  });
+
   it('accepts every vehicle in the game, whose ids are camelCase like roadBike', () => {
     for (const model of Object.keys(specs)) expect(parsePose(ride(0, [0, 0, 0, 1], { model })), model).not.toBeNull();
   });

@@ -1253,3 +1253,28 @@ body.in-match #direction {
 body.touch-play #scoreboard {
   top: 3.9rem;
 }
+
+/* A page older than the game the Mac serves: reload to play together. */
+#stale-build {
+  position: fixed;
+  top: 0.8rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  max-width: calc(100vw - 2rem);
+  padding: 0.6rem 0.9rem;
+  border-radius: 7px;
+  background: #7a2b1f;
+  color: #fff;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+}
+#stale-build button {
+  margin-left: 0.6rem;
+  padding: 0.25rem 0.8rem;
+  border: 0;
+  border-radius: 5px;
+  background: #fff;
+  color: #7a2b1f;
+  font-weight: 700;
+  cursor: pointer;
+}
