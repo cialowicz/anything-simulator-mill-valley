@@ -9,6 +9,7 @@ import { mountStats } from '../gameplay/garage';
 import { weaponStats } from '../gameplay/weapons';
 import { touchPrompt } from '../controls/touch-layout';
 import { Helicopter, heliRules } from '../physics/helicopter';
+import { waterName } from '../gameplay/water';
 
 const METERS_PER_PIXEL = 4;
 const compass = (dx: number, dz: number) =>
@@ -122,8 +123,7 @@ export function createHud(
     }
     const road = world.roadAt(x, z);
     if (road?.name) return road.name;
-    // West of the Marin Headlands, the water is the open Pacific.
-    if (world.terrain.heightAt(x, z) < 0) return x < -2000 ? 'Pacific Ocean' : 'Richardson Bay';
+    if (world.terrain.heightAt(x, z) < 0) return waterName(x, z);
     if (Math.hypot(x, z) < 400) return 'Downtown Mill Valley';
     if (world.terrain.heightAt(x, z) > 350) return 'Mt. Tamalpais';
     const town = world.places.towns.find((t) => Math.hypot(x - t.x, z - t.z) < 1200);

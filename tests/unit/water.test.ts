@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Ripples, waveAmplitude, waveHeight, waveSet, waveShaderSource, waveUniforms } from '../../src/gameplay/water';
+import { Ripples, pacificEdge, waterName, waveAmplitude, waveHeight, waveSet, waveShaderSource, waveUniforms } from '../../src/gameplay/water';
 
 describe('waves', () => {
   it('never rise above their summed amplitudes, which grow with the wind', () => {
@@ -294,5 +294,36 @@ describe('the Pacific', () => {
       expect(u.total).toBeCloseTo(total, 9);
       expect(foam).toBeCloseTo(surf(x, z, t, set, depth, e), 9);
     }
+  });
+});
+
+describe('naming the water', () => {
+  // Lat/lon to world meters, as the map build projects them.
+  const at = (lat: number, lon: number) => ({
+    x: (lon + 122.54801) * (Math.PI / 180) * 6378137 * Math.cos(37.90649 * (Math.PI / 180)),
+    z: -(lat - 37.90649) * (Math.PI / 180) * 6378137,
+  });
+  const name = (lat: number, lon: number) => {
+    const p = at(lat, lon);
+    return waterName(p.x, p.z);
+  };
+
+  it('knows the Pacific, the Golden Gate, Richardson Bay and San Francisco Bay', () => {
+    expect(name(37.8925, -122.648)).toBe('Pacific Ocean'); // off Stinson Beach
+    expect(name(37.82, -122.54)).toBe('Pacific Ocean'); // off Point Bonita
+    expect(name(37.832, -122.555)).toBe('Pacific Ocean'); // off Tennessee Valley
+    expect(name(37.818, -122.49)).toBe('Golden Gate');
+    expect(name(37.875, -122.49)).toBe('Richardson Bay'); // beside the airfield
+    expect(name(37.89, -122.525)).toBe('Richardson Bay'); // off Mill Valley's shore
+    expect(name(37.862, -122.418)).toBe('San Francisco Bay'); // off Angel Island
+    expect(name(37.827, -122.42)).toBe('San Francisco Bay'); // by Alcatraz
+    expect(name(37.94, -122.52)).toBe('San Francisco Bay'); // off the made-up north coast
+  });
+
+  it("lets the swell in off the west edge and the Golden Gate's mouth, not from the bay", () => {
+    expect(pacificEdge(at(37.9, -122.684).x)).toBe(true);
+    expect(pacificEdge(at(37.81435, -122.53).x)).toBe(true); // south of Point Bonita
+    expect(pacificEdge(at(37.81435, -122.48).x)).toBe(false); // behind San Francisco
+    expect(pacificEdge(at(37.85, -122.41679).x)).toBe(false);
   });
 });

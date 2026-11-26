@@ -16,6 +16,7 @@ test('start downtown and jump to each landmark from the pause menu', async ({ pa
     ['Stinson Beach', /^Stinson Beach · /],
     ['Muir Beach', /^Muir Beach · /],
     ['Sausalito', /^Sausalito · /],
+    ['Tiburon', /^Tiburon · /],
     ['Downtown Mill Valley', /Miller Avenue|Throckmorton Avenue|Downtown Mill Valley/],
   ] as const) {
     await page.keyboard.press('Escape');
@@ -198,4 +199,39 @@ test('a car runs smoothly along main roads, through the junctions that used to j
     expect(off, street).toBeLessThan(3);
     expect(worst, street).toBeLessThan(0.25);
   }
+});
+
+test('the map is an island: swim off each coast and the panel names the water', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  type Sim = { game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley };
+  for (const [x, z, label] of [
+    [703, 9628, /^Pacific Ocean · /], // off Point Bonita
+    [5095, 9851, /^Golden Gate · /],
+    [11418, 4953, /^San Francisco Bay · /], // off Angel Island
+    [2460, -3730, /^San Francisco Bay · /], // off the made-up north coast
+  ] as const) {
+    const depth = await page.evaluate(
+      ([x, z]) => {
+        const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+        Object.assign(game.walker, { x, y: 0, z, vy: 0 });
+        return -world.terrain.heightAt(x, z);
+      },
+      [x, z],
+    );
+    expect(depth).toBeGreaterThan(2);
+    await advanceTime(page, 200);
+    await expect(page.locator('#location')).toHaveText(label);
+  }
+  // The edge of the map is deep water all the way round.
+  const shallowest = await page.evaluate(() => {
+    const { world } = (window as unknown as { simulator: Sim }).simulator;
+    const t = world.terrain;
+    let top = -Infinity;
+    for (let c = 0; c < t.cols; c++) top = Math.max(top, t.heights[c], t.heights[(t.rows - 1) * t.cols + c]);
+    for (let r = 0; r < t.rows; r++) top = Math.max(top, t.heights[r * t.cols], t.heights[r * t.cols + t.cols - 1]);
+    return top;
+  });
+  expect(shallowest).toBeLessThanOrEqual(-10);
 });

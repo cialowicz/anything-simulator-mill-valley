@@ -33,7 +33,7 @@ West of Mt. Tamalpais the map reaches the open ocean at Stinson Beach and Muir B
   - Water whose path back to the swell leads off the map's Pacific edge is fully open (1).
   - Land in the way casts a shadow (0) that softens with distance.
   - Bolinas Lagoon behind the Seadrift spit and all of Richardson Bay are sheltered.
-  - Only the map edge west of the Marin Headlands (x < −2000 m) counts as the Pacific.
+  - Only the map edges facing the open ocean count as the Pacific: the whole west edge, and the south edge out to about Lands End (x < 3500 m). Past that, San Francisco would block the swell, so the Golden Gate gets a little through its mouth and the bay none.
 - **Swell.** Two long waves roll in from the south-south-west, toward the beaches:
   - Wavelengths of 90 m and 140 m, so periods of about 7.6 s and 9.5 s.
   - Their total height is 0.35 m plus 0.035 m for each m/s of wind: about 0.42 m when calm and 0.9 m in a storm. Peak to trough is double that.

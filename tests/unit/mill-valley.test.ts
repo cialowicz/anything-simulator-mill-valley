@@ -11,7 +11,7 @@ import { millValleyLayout } from '../../src/gameplay/fleet';
 import { Simulation } from '../../src/gameplay/simulation';
 import { carChoices } from '../../src/gameplay/your-car';
 import { streetlightSpots } from '../../src/world/street';
-import { exposureAt, oceanField } from '../../src/gameplay/water';
+import { exposureAt, oceanField, pacificEdge, waterName } from '../../src/gameplay/water';
 import { bikeStyles } from '../../src/gameplay/vehicles';
 import { damageRules } from '../../src/gameplay/damage';
 import { garageSpots } from '../../src/gameplay/garage';
@@ -215,7 +215,130 @@ describe('the real Mill Valley map', () => {
     expect(m.aid.length).toBeGreaterThan(5);
   });
 
-  it('reaches over the mountain to Stinson Beach, south to Muir Beach and across the bay to Sausalito', () => {
+  // Lat/lon to world meters, as the build projects them.
+  const project = (lat: number, lon: number) => ({
+    x: (lon + 122.54801) * (Math.PI / 180) * 6378137 * Math.cos(37.90649 * (Math.PI / 180)),
+    z: -(lat - 37.90649) * (Math.PI / 180) * 6378137,
+  });
+
+  it('is an island: deep water all round the edge, and the real headlands and islands are land', () => {
+    const t = world.terrain;
+    const rim: number[] = [];
+    for (let c = 0; c < t.cols; c++) rim.push(t.heights[c], t.heights[(t.rows - 1) * t.cols + c]);
+    for (let r = 0; r < t.rows; r++) rim.push(t.heights[r * t.cols], t.heights[r * t.cols + t.cols - 1]);
+    expect(Math.max(...rim)).toBeLessThanOrEqual(-10);
+    for (const [name, lat, lon] of [
+      ['Point Bonita', 37.8157, -122.5297],
+      ['Angel Island', 37.8613, -122.4325],
+      ['Alcatraz', 37.8267, -122.423],
+      ['Belvedere', 37.87, -122.464],
+      ['Tiburon', 37.8735, -122.4566],
+    ] as const) {
+      const p = project(lat, lon);
+      expect(t.heightAt(p.x, p.z), name).toBeGreaterThan(2);
+    }
+  });
+
+  it('ends the land in the north in a made-up coast of cliffs and beaches, with nothing in the sea', () => {
+    const t = world.terrain;
+    // Walking south from the north edge down each column, to the first dry ground.
+    const cliffs: number[] = [];
+    let beaches = 0,
+      columns = 0;
+    for (let c = 100; c < t.cols - 100; c += 20) {
+      let r = 0;
+      while (r < t.rows && t.heights[r * t.cols + c] <= 0) r++;
+      // Only where the land runs to the coast, not where real water reaches far in.
+      if (r * t.cell > 2000) continue;
+      columns++;
+      const h = (dr: number) => t.heights[(r + dr) * t.cols + c];
+      cliffs.push(Math.max(...[2, 4, 6, 8, 10, 12].map(h)) - h(0));
+      if (h(6) - h(0) < 4) beaches++;
+    }
+    expect(columns).toBeGreaterThan(100);
+    expect(cliffs.filter((rise) => rise > 40).length).toBeGreaterThan(50);
+    expect(beaches).toBeGreaterThan(10);
+    // Near the north and west edges, nothing stands in the sea.
+    const nearEdge = (p: { x: number; z: number }) => p.z < t.minZ + 2500 || p.x < t.minX + 2500;
+    for (const e of world.edges)
+      if (!e.deck) for (const p of e.points) if (nearEdge(p)) expect(t.heightAt(p.x, p.z), e.name).toBeGreaterThan(0);
+    for (const b of world.buildings) for (const p of b.ring) if (nearEdge(p)) expect(t.heightAt(p.x, p.z)).toBeGreaterThan(0);
+    const trees = world.trees!;
+    for (let i = 0; i < trees.count; i++)
+      if (nearEdge({ x: trees.x[i], z: trees.z[i] })) expect(t.heightAt(trees.x[i], trees.z[i])).toBeGreaterThan(0.5);
+  });
+
+  it('leaves out the Golden Gate Bridge, and forks US 101 onto Alexander Avenue and Conzelman Road', () => {
+    expect(world.edges.some((e) => e.name === 'Golden Gate Bridge')).toBe(false);
+    // Down 101 southbound from Sausalito, through the open cut where the Waldo Tunnel was.
+    const outOf = new Map<number, typeof world.edges>();
+    const into = new Map<number, number>();
+    for (const e of world.edges) {
+      for (const [from, to] of e.oneway ? [[e.a, e.b]] : [[e.a, e.b], [e.b, e.a]]) {
+        if (!outOf.has(from)) outOf.set(from, []);
+        outOf.get(from)!.push(e);
+        into.set(to, (into.get(to) ?? 0) + 1);
+      }
+    }
+    const marinCity = project(37.865, -122.512);
+    const south = world.edges
+      .filter((e) => e.kind === Kind.Motorway && e.oneway && e.points[e.points.length - 1].z > e.points[0].z)
+      .sort((a, b) => Math.hypot(a.points[0].x - marinCity.x, a.points[0].z - marinCity.z) - Math.hypot(b.points[0].x - marinCity.x, b.points[0].z - marinCity.z))[0];
+    // Along the motorway and its ramps, then up to 250 m along the streets they lead onto.
+    const best = new Map<number, number>([[south.b, 0]]);
+    const queue: [number, number][] = [[south.b, 0]];
+    const reached = new Set<string>();
+    while (queue.length) {
+      const [n, street] = queue.shift()!;
+      for (const e of outOf.get(n) ?? []) {
+        const highway = e.kind === Kind.Motorway || e.kind === Kind.Link;
+        if (!highway) reached.add(e.name);
+        const further = highway && street === 0 ? 0 : street + e.length;
+        if (further > 250) continue;
+        const next = e.oneway || e.a === n ? e.b : e.a;
+        if ((best.get(next) ?? Infinity) <= further) continue;
+        best.set(next, further);
+        queue.push([next, further]);
+      }
+    }
+    expect([...reached]).toEqual(expect.arrayContaining(['Alexander Avenue', 'Conzelman Road']));
+    // No motorway or ramp near the old bridge leads nowhere, or comes from nowhere.
+    const bridgeEnd = project(37.8323, -122.4809);
+    for (const e of world.edges) {
+      if ((e.kind !== Kind.Motorway && e.kind !== Kind.Link) || !e.oneway) continue;
+      if (!e.points.some((p) => Math.hypot(p.x - bridgeEnd.x, p.z - bridgeEnd.z) < 800)) continue;
+      expect(outOf.get(e.b)?.length ?? 0, `${e.name} ${e.index}`).toBeGreaterThan(0);
+      expect(into.get(e.a) ?? 0, `${e.name} ${e.index}`).toBeGreaterThan(0);
+    }
+  });
+
+  it('cuts the Waldo Tunnel open so US 101 climbs gently over the hill', () => {
+    const [n, s] = [project(37.846, -122.4863), project(37.8433, -122.4857)];
+    const mid = { x: (n.x + s.x) / 2, z: (n.z + s.z) / 2 };
+    // Both carriageways cross the middle of where the tunnel was.
+    const through = world.edges.filter(
+      (e) =>
+        e.kind === Kind.Motorway &&
+        e.points.some((p, i) => i > 0 && (p.z - mid.z) * (e.points[i - 1].z - mid.z) <= 0 && Math.abs((p.x + e.points[i - 1].x) / 2 - mid.x) < 60),
+    );
+    expect(through.length).toBeGreaterThanOrEqual(2);
+    // The road runs at the bottom of the cut, not over the hill.
+    for (const e of through) {
+      const p = e.points.reduce((best, q) => (Math.hypot(q.x - mid.x, q.z - mid.z) < Math.hypot(best.x - mid.x, best.z - mid.z) ? q : best));
+      expect(world.ground(p.x, p.z, 1e4).y - world.terrain.heightAt(p.x, p.z)).toBeLessThan(1);
+    }
+    for (const e of through)
+      for (let i = 1; i < e.points.length; i++) {
+        const a = e.points[i - 1],
+          b = e.points[i];
+        const run = Math.hypot(b.x - a.x, b.z - a.z);
+        if (run < 5) continue;
+        const rise = Math.abs(world.ground(b.x, b.z, 1e4).y - world.ground(a.x, a.z, 1e4).y);
+        expect(rise / run).toBeLessThan(0.08);
+      }
+  });
+
+  it('reaches over the mountain to Stinson Beach, south to Muir Beach and across the bay to Sausalito and Tiburon', () => {
     // Lat/lon to world meters, as the build projects them.
     const at = (lat: number, lon: number) => ({
       x: (lon + 122.54801) * (Math.PI / 180) * 6378137 * Math.cos(37.90649 * (Math.PI / 180)),
@@ -227,17 +350,17 @@ describe('the real Mill Valley map', () => {
       expect(p.x).toBeLessThan(t.maxX - 500);
       expect(p.z).toBeLessThan(t.maxZ - 500);
     }
-    const centers = [at(37.90055, -122.64435), at(37.8609, -122.5768), at(37.8566, -122.4782)];
-    expect(world.places.towns.map((t) => t.name)).toEqual(['Stinson Beach', 'Muir Beach', 'Sausalito']);
+    const centers = [at(37.90055, -122.64435), at(37.8609, -122.5768), at(37.8566, -122.4782), at(37.8735, -122.4566)];
+    expect(world.places.towns.map((t) => t.name)).toEqual(['Stinson Beach', 'Muir Beach', 'Sausalito', 'Tiburon']);
     // Each on its main street's sidewalk.
-    expect(world.places.towns.map((t) => t.street)).toEqual(['Shoreline Highway', 'Pacific Way', 'Bridgeway']);
+    expect(world.places.towns.map((t) => t.street)).toEqual(['Shoreline Highway', 'Pacific Way', 'Bridgeway', 'Tiburon Boulevard']);
     world.places.towns.forEach((town, i) => {
       expect(Math.hypot(town.x - centers[i].x, town.z - centers[i].z), town.name).toBeLessThan(250);
       expect(world.ground(town.x, town.z, 1e4).y, town.name).toBeGreaterThan(world.waterLevel + 0.3);
     });
     const names = new Set(world.edges.map((e) => e.name));
     for (const road of ['Shoreline Highway', 'Panoramic Highway', 'Bridgeway']) expect(names).toContain(road);
-    expect(millValleyLayout(world).places.map((p) => p.name)).toEqual(expect.arrayContaining(['Stinson Beach', 'Muir Beach', 'Sausalito']));
+    expect(millValleyLayout(world).places.map((p) => p.name)).toEqual(expect.arrayContaining(['Stinson Beach', 'Muir Beach', 'Sausalito', 'Tiburon']));
   });
 
   it('opens Stinson Beach and Muir Beach to the Pacific swell, and shelters Bolinas Lagoon and Richardson Bay', () => {
@@ -245,7 +368,7 @@ describe('the real Mill Valley map', () => {
       x: (lon + 122.54801) * (Math.PI / 180) * 6378137 * Math.cos(37.90649 * (Math.PI / 180)),
       z: -(lat - 37.90649) * (Math.PI / 180) * 6378137,
     });
-    const ocean = oceanField(world.terrain, { openSea: (x) => x < -2000 });
+    const ocean = oceanField(world.terrain, { openSea: pacificEdge });
     const open = (p: { x: number; z: number }) => exposureAt(ocean, p.x, p.z);
     // Offshore of each beach.
     expect(open(at(37.8925, -122.648))).toBeGreaterThan(0.8);
@@ -540,12 +663,13 @@ describe('the real Mill Valley map', () => {
     const t = world.terrain;
     let deepest = 0,
       shallowNearShore = true;
-    // East of downtown: the bay. The Pacific coast has real cliffs that drop straight down.
+    // Only Richardson Bay: the Pacific, the Golden Gate and the islands have real cliffs that
+    // drop straight down.
     for (let r = 1; r < t.rows - 1; r++)
-      for (let c = Math.ceil(-t.minX / t.cell); c < t.cols - 1; c++) {
+      for (let c = 1; c < t.cols - 1; c++) {
         const h = t.heights[r * t.cols + c];
+        if (h >= 0 || waterName(t.minX + c * t.cell, t.minZ + r * t.cell) !== 'Richardson Bay') continue;
         deepest = Math.min(deepest, h);
-        if (h >= 0) continue;
         // A water cell next to land is within 15 m of the shore.
         const nearLand = [-1, 1].some((d) => t.heights[r * t.cols + c + d] >= 0 || t.heights[(r + d) * t.cols + c] >= 0);
         if (nearLand && h < -2) shallowNearShore = false;
