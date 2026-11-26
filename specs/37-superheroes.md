@@ -28,7 +28,7 @@ Hits stay cartoon knockouts, as with [weapons](18-weapons.md): people fall over 
 | Wolfclaw | 1.60 m | 70% | 25 a second, after 1 s | 4.6 · 9.5 m/s | 6.5 m/s | 16 m/s | 30, shove 4 m/s |
 | Eyeblast | 1.88 m | 80% | 3 a second, after 4 s | 4.4 · 8.5 m/s | 5.5 m/s | 12 m/s | 18, shove 2 m/s |
 | Steelsuit | 1.90 m | 35% | 3 a second, after 4 s | 4.2 · 8.5 m/s | 5 m/s | 30 m/s | 35, shove 5 m/s |
-| Brooding Benevolent Billionaire | 1.88 m | 75% | 2 a second, after 5 s | 4.4 · 9 m/s | 6.5 m/s | 14 m/s | 28, shove 3 m/s |
+| Brooding Benevolent Billionaire | 1.88 m | 75% | 2 a second, after 5 s | 4.4 · 9 m/s | 8.86 m/s (4 m high) | 14 m/s | 28, shove 3 m/s |
 | Mr. Hangreen | 2.60 m | 25% | 6 a second, after 3 s | 5 · 13.5 m/s | 12 m/s | 40 m/s | 80, shove 10 m/s |
 
 ## The suits

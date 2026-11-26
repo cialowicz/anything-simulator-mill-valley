@@ -94,6 +94,22 @@ describe('wingblades', () => {
   });
 });
 
+describe('jumping', () => {
+  it('jumps 4 m high, and lands unhurt', () => {
+    const { game } = town();
+    run(game, dt, ['Space']);
+    let peak = 0;
+    for (let t = 0; t < 2.5; t += dt) {
+      game.step(dt, new Set());
+      peak = Math.max(peak, game.walker.y);
+    }
+    expect(peak).toBeGreaterThan(3.85);
+    expect(peak).toBeLessThan(4.15);
+    expect(game.walker.airborne).toBe(false);
+    expect(game.health).toBe(100);
+  });
+});
+
 describe('gliding', () => {
   it('opens the cape on Space in the air: 12 m/s ahead, sinking 2.5 m/s', () => {
     const { game } = town();
