@@ -415,6 +415,62 @@ button.secondary {
 button.secondary:hover {
   background: #ffffff;
 }
+/* Play as Human or a superhero (specs/37-superheroes.md). */
+#play-as {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.1rem;
+  font-weight: 650;
+  font-size: 0.9rem;
+}
+#play-as button {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.95rem;
+  opacity: 0.7;
+}
+#play-as button[aria-pressed='true'] {
+  background: #c5e78a;
+  opacity: 1;
+}
+#hero-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+#hero-list[hidden] {
+  display: none;
+}
+#hero-list button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  text-align: left;
+  background: rgba(243, 234, 210, 0.16);
+  color: #f9fde3;
+  border: 2px solid transparent;
+}
+#hero-list button:hover {
+  background: rgba(243, 234, 210, 0.28);
+}
+#hero-list button[aria-pressed='true'] {
+  border-color: #c5e78a;
+  background: rgba(197, 231, 138, 0.22);
+}
+#hero-list .hero-name {
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+#hero-list .hero-blurb {
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.25;
+  opacity: 0.85;
+}
 body.creating #menu,
 body.creating #hud {
   display: none !important;

@@ -111,4 +111,9 @@ export interface PersonLook {
   senior?: boolean;
   /** A uniform's extras: a police officer's gold badge and belt. */
   uniform?: 'police';
+  /** Playing as a superhero: his suit replaces the clothes and hair (specs/37-superheroes.md). */
+  suit?: SuitId;
 }
+
+/** The superheroes' suits. */
+export type SuitId = 'webshot' | 'wolfclaw' | 'eyeblast' | 'steelsuit' | 'billionaire' | 'hangreen';

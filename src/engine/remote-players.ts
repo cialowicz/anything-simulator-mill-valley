@@ -83,7 +83,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     dive: w.underwater,
     fall: w.fall ? (w.fall.opened ? 2 : 1) : 0,
     open: w.fall?.open ?? 0,
-    w: hold?.weapon ?? null,
+    w: hold?.weapon ?? (game.powers.current === 'claws' ? 'claws' : null),
     pitch: hold ? Math.max(-4, Math.min(4, hold.pitch)) : 0,
     tq: t ? [t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w] : null,
     ...(t?.doll ? { rd: t.doll.relative() } : {}),
@@ -235,7 +235,7 @@ export interface PlayerMarker {
   yaw: number;
 }
 
-const handWeapons = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg'];
+const handWeapons: string[] = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg', 'claws'];
 
 export class RemotePlayers implements Rides {
   private readonly remotes = new Map<string, Remote>();
@@ -310,7 +310,8 @@ export class RemotePlayers implements Rides {
   private place(dt: number, r: Remote, p: NetPose, eye: { x: number; y: number; z: number }) {
     if (p.k === 'foot') {
       this.dropVehicle(r);
-      const hold: Hold | undefined = p.w ? { weapon: p.w, pitch: p.pitch, swing: -1, recoil: 0 } : undefined;
+      const hold: Hold | undefined = p.w && p.w !== 'claws' ? { weapon: p.w, pitch: p.pitch, swing: -1, recoil: 0 } : undefined;
+      r.walker.claws = p.w === 'claws';
       r.walker.update(dt, walkerOf(p), true, hold);
       return;
     }

@@ -94,6 +94,7 @@
 - [Steady wheels](specs/07-low-poly-look.md) — Drawn wheels no longer trail the body by up to 25 cm at speed (they wobbled and slid into the arches), stop rising before their tread pokes through a fender, and turn at most 9° a frame so they never strobe backward; the off-roader's fender strips, the pickup's skid plate and bicycle grips no longer flicker against the body.
 - [Explosions](specs/36-explosions.md) — Every vehicle has its own toughness, from 40 points for a bike to 300 for the Hercules. At 0% it catches fire and blows up 5 s later (or at once from a big enough hit) in a fireball with smoke and debris, knocking people over, hurting you, shoving cars and setting off chain reactions, and leaves a charred shell to tow. NPC car fires and explosions are shared in multiplayer.
 - [Lint and a pre-commit hook](specs/00-project-scaffold.md) — Stricter TypeScript checks (unused code, `override`, implicit returns, fall-through), ESLint for likely bugs only (unawaited promises, missed `switch` cases), and a pre-commit hook that typechecks, lints and unit-tests the staged files in a clean copy, so another session's unfinished work can't block a commit. CI lints too.
+- [Superheroes](specs/37-superheroes.md) — Play as a Human or a Superhero, picked in the menu: Webshot, Wolfclaw, Eyeblast, Steelsuit, Brooding Benevolent Billionaire or Mr. Hangreen, each in his own suit with his own toughness, healing, speed, jump and punch. Wolfclaw draws steel claws on 1, heals fast and hits hard. Other players see your suit, and heroes are evened out in matches.
 
 ## In progress
 
@@ -161,6 +162,14 @@ Military base and armed vehicles, in phases with a check-in after each:
 5. An Apache with a 30 mm chain gun and rocket pods.
 6. An F-16 with a 20 mm Vulcan and heat-seeking missiles.
 7. An AC-130 "Spooky" gunship at the base, with a 105 mm howitzer out its left side.
+
+[Superheroes](specs/37-superheroes.md), in phases with a check-in after each:
+
+1. ~~Play as a Human (the default) or a Superhero, picked in the menu and remembered: Webshot, Wolfclaw, Eyeblast, Steelsuit, Brooding Benevolent Billionaire and Mr. Hangreen, each in a code-built suit with his own toughness, healing, speed, jump and punch, and powers in place of the guns. Wolfclaw's claws, fast healing and strength. Suits and claws show in multiplayer, and heroes are evened out in matches.~~ Done.
+2. Webshot: webs that tie up people, animals, monsters and cars, and web-swinging from a line shot up into the sky.
+3. Steelsuit flying with blaster shots, and Eyeblast's eye beam.
+4. Brooding Benevolent Billionaire: wingblades, jumping and gliding on his cape, and his own car that comes when he calls.
+5. Mr. Hangreen: huge leaps, a ground pound, throwing cars, and smashing through trees, poles, fences and parked cars.
 
 ## Ideas for next time
 

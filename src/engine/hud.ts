@@ -7,6 +7,7 @@ import { Navigator } from '../gameplay/navigation';
 import { shopTitle } from '../gameplay/shops';
 import { mountStats } from '../gameplay/garage';
 import { weaponStats } from '../gameplay/weapons';
+import { heroStats, powerStats } from '../gameplay/heroes';
 import { touchPrompt } from '../controls/touch-layout';
 import { Helicopter } from '../physics/helicopter';
 import { surfaceLabel } from '../physics/world';
@@ -314,7 +315,9 @@ export function createHud(
           ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · ${c?.spec.kind === 'car' && c.spec.style === 'police' ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`
           : game.binoculars
             ? 'Mouse look · Wheel zoom · B lower binoculars · WASD walk · Esc pause'
-            : `WASD walk · Shift run · Space jump · E enter or take a car · 1–5 weapons · ${game.armory.current ? 'Click fire · R reload' : 'Click punch'} · B binoculars · Tab map · Esc pause`,
+            : game.hero
+              ? `WASD walk · Shift run · Space jump · E enter or take a car · ${heroKeys(game)}B binoculars · Tab map · Esc pause`
+              : `WASD walk · Shift run · Space jump · E enter or take a car · 1–5 weapons · ${game.armory.current ? 'Click fire · R reload' : 'Click punch'} · B binoculars · Tab map · Esc pause`,
     );
     set('location', place(p.x, p.z) + ' · ' + clockText(hour()));
     // The weapon in hand and its magazine.
@@ -322,9 +325,11 @@ export function createHud(
     const weapon = document.getElementById('weapon')!;
     // On foot, the weapon in hand; in a car, its mounted weapon.
     const mounted = c?.loadout?.weapon ? c.loadout : null;
-    weapon.hidden = !armory.current && !mounted;
+    const power = game.powers.current;
+    weapon.hidden = !armory.current && !mounted && !power;
     let ammo = '';
-    if (armory.current) {
+    if (power) ammo = powerStats[power].name;
+    else if (armory.current) {
       const s = weaponStats[armory.current];
       ammo = !s.magazine ? s.name : armory.reloading > 0 ? `${s.name} · Reloading…` : `${s.name} · ${armory.loaded[armory.current]} / ${s.magazine}`;
     } else if (mounted) {
@@ -943,3 +948,10 @@ export function createHud(
   };
 }
 
+/** A hero's keys on foot: his powers by number, and what a click does (specs/37-superheroes.md). */
+function heroKeys(game: Simulation) {
+  const hero = heroStats[game.hero!];
+  const powers = hero.powers.map((id, i) => `${i + 1} ${powerStats[id].name.toLowerCase()}`).join(' · ');
+  const click = game.powers.current ? `Click ${game.powers.current === 'claws' ? 'slash' : 'use'} · Q put away` : 'Click punch';
+  return (powers ? powers + ' · ' : '') + click + ' · ';
+}

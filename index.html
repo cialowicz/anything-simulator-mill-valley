@@ -72,10 +72,16 @@
             <button id="new-story" type="button" class="secondary">New story</button>
             <button id="join" type="button" class="secondary" hidden>Join game</button>
           </div>
+          <div id="play-as" role="group" aria-label="Play as">
+            <span class="play-as-label">Play as</span>
+            <button type="button" class="secondary" data-mode="human" aria-pressed="true">Human</button>
+            <button type="button" class="secondary" data-mode="hero" aria-pressed="false">Superhero</button>
+          </div>
+          <div id="hero-list" role="group" aria-label="Pick a superhero" hidden></div>
           <details>
             <summary>Controls</summary>
             <p>
-              <b>On foot:</b> WASD walk, Shift run, Space jump, E enter a vehicle. 1 bat, 2 pistol, 3 shotgun, 4 rifle, Q put away; click to swing or fire (or punch with nothing in hand), right-click to aim, R to reload. B raises your binoculars, and the mouse wheel zooms them. In the water, hold C to dive and Space to swim up. E talks to people with a yellow ! or a blue ?, and J opens your journal. Stop a car in a green arch to start a time trial, press P at a camera on a tripod to take a photo, and X to quit an activity.<br />
+              <b>On foot:</b> WASD walk, Shift run, Space jump, E enter a vehicle. 1 bat, 2 pistol, 3 shotgun, 4 rifle, Q put away; click to swing or fire (or punch with nothing in hand), right-click to aim, R to reload. B raises your binoculars, and the mouse wheel zooms them. As a superhero, 1, 2… pick his powers in place of the guns (Wolfclaw: 1 claws). In the water, hold C to dive and Space to swim up. E talks to people with a yellow ! or a blue ?, and J opens your journal. Stop a car in a green arch to start a time trial, press P at a camera on a tripod to take a photo, and X to quit an activity.<br />
               <b>Driving:</b> W gas, S brake and reverse, A/D steer, Space handbrake. E jumps out, even
               at speed (ouch!). Walk up to a slow car in traffic and press E to take it.<br />
               <b>Flying:</b> the mouse is the yoke: move it sideways to bank and pull it back to raise

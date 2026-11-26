@@ -1,6 +1,7 @@
 // The player's character: a name and a look, chosen in the creator or at shops in town,
 // saved in local storage.
 import { heroLook, type PersonLook } from '../world/models';
+import { isHero } from './heroes';
 
 export const hairStyles = ['short', 'long', 'buzz', 'curly', 'ponytail', 'mohawk', 'bald', 'cap', 'beanie', 'sunhat'] as const satisfies readonly PersonLook['hairStyle'][];
 export const tops = ['tee', 'long', 'tank', 'hoodie', 'jacket'] as const satisfies readonly NonNullable<PersonLook['top']>[];
@@ -75,6 +76,8 @@ export function sanitizeHero(raw: unknown): Hero {
       bottom: choice(l.bottom, bottoms, d.bottom),
       bag: choice(l.bag, bags, d.bag),
       jacket: choice(l.jacket, palettes.jacket, d.jacket),
+      // Playing as a superhero (specs/37-superheroes.md); anything else is Human.
+      ...(isHero(l.suit) ? { suit: l.suit } : {}),
     },
   };
 }
