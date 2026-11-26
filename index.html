@@ -78,9 +78,11 @@
               <b>On foot:</b> WASD walk, Shift run, Space jump, E enter a vehicle. 1 bat, 2 pistol, 3 shotgun, 4 rifle, Q put away; click to swing or fire (or punch with nothing in hand), right-click to aim, R to reload. B raises your binoculars, and the mouse wheel zooms them. In the water, hold C to dive and Space to swim up. E talks to people with a yellow ! or a blue ?, and J opens your journal. Stop a car in a green arch to start a time trial, press P at a camera on a tripod to take a photo, and X to quit an activity.<br />
               <b>Driving:</b> W gas, S brake and reverse, A/D steer, Space handbrake. E jumps out, even
               at speed (ouch!). Walk up to a slow car in traffic and press E to take it.<br />
-              <b>Flying:</b> point with the mouse where you want to go; pull the mouse back to climb, like
-              a yoke. W/S throttle, Space wheel brakes; A/D and ↓/↑ override roll and pitch. E bails out in
-              flight, and E again opens the parachute.<br />
+              <b>Flying:</b> the mouse is the yoke: move it sideways to bank and pull it back to raise
+              the nose; in a turn, pull a little to hold your height. The mouse wheel or [ ] trims, middle
+              click or C centers the yoke, and holding the right button looks around. A/D rudder, W/S
+              throttle, Space wheel brakes, ↓/↑ full nose up or down. Prefer pointing where you want to
+              go? Choose Mouse aim in Settings. E bails out in flight, and E again opens the parachute.<br />
               H honks, M mutes, Tab opens the big map, V switches view, Delete resets, Esc pauses.
             </p>
             <a href="%BASE_URL%ASSET_CREDITS.md" target="_blank" rel="noreferrer">Map data and credits</a>
@@ -98,6 +100,12 @@
               <label class="check"><input type="checkbox" name="traffic" /> Traffic</label>
               <label>Mouse sensitivity
                 <input type="range" name="mouse" min="0.25" max="2.5" step="0.05" /><output></output>
+              </label>
+              <label>Flying
+                <select name="flight">
+                  <option value="yoke">Yoke</option>
+                  <option value="aim">Mouse aim</option>
+                </select>
               </label>
               <label class="check"><input type="checkbox" name="yoke" /> Pull back to climb (yoke)</label>
               <label>Volume

@@ -75,14 +75,18 @@ The Cessna 172 and A-37B jet are parked at **Richardson Bay Airfield**, an islan
 **Taking off**
 
 1. Get in and push **W** to add throttle.
-2. Point the mouse where you want to go. The plane steers to follow the circle on screen.
+2. Steer along the ground with **A/D**.
 3. Taxi onto the runway and line up with it. Give it full throttle.
-4. When you're going fast enough, pull the mouse back (down) to lift the nose, like pulling back on a yoke.
+4. Pull the mouse back (down) to pull back the yoke. When you're going fast enough, the plane lifts off.
 
 **In the air**
 
-- Move the mouse to aim, and the plane banks and turns toward it. Pull back to climb, push forward to dive.
-- **W/S** set the throttle. **A/D** work the rudder, and **↓/↑** override the pitch.
+- The mouse is the yoke. Move it sideways to roll into a bank, then back toward the middle: the bank stays and the plane keeps turning. Roll the other way to level the wings.
+- In a turn, pull back a little, or the nose drops and you lose height. Bank very steeply and the bank keeps getting steeper unless you hold it.
+- The mouse wheel (or **[** and **]**) trims the nose, so you don't have to hold the mouse back. **C** or a middle click centers the yoke, and holding the right button lets you look around.
+- The square on the HUD shows where the yoke is. The ball under it rolls off center when the plane slips sideways: press **A** or **D** on the side it rolled to.
+- **W/S** set the throttle. **A/D** work the rudder, and **↓/↑** pull the nose fully up or push it down.
+- Rather just point where you want to go? Choose **Mouse aim** under **Flying** in Settings, and the plane banks and turns toward the circle on screen. Touch screens always fly this way.
 - Fly too slowly and the wing stalls! Keep your speed up in turns.
 - The HUD always points to the nearest runway.
 

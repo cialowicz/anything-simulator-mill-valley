@@ -153,13 +153,15 @@ export function createHud(
       // Floatplanes take off from and land on the water, and steer with water rudders.
       const floats = entry.spec.kind === 'plane' && Boolean(entry.spec.floats);
       const heli = plane instanceof Helicopter;
+      // The gesture that raises the nose, for this device and yoke style.
+      const lift = self.touch() ? (game.yoke ? 'Drag down' : 'Drag up') : game.yoke ? 'Pull the mouse back' : 'Push the mouse forward';
       objective = heli
         ? plane.rotor < 0.95
           ? 'Rotor spooling up…'
           : 'Raise the collective to lift off · W'
         : floats
-          ? 'Mouse up to take off from the water · W throttle · A/D water rudders'
-          : 'Mouse up to take off · W throttle';
+          ? `${lift} to take off from the water · W throttle · A/D water rudders`
+          : `${lift} to take off · W throttle`;
       if (plane.airborne) objective = heli ? 'Fly anywhere · land anywhere' : floats ? 'Fly anywhere · land on the water' : 'Fly anywhere · land on a runway';
       if (plane.landed && !plane.airborne) objective = floats ? 'Throttle back and settle to a stop · S' : 'Brake to a stop · Space';
       if (entry.complete) objective = 'Landing complete';
@@ -300,7 +302,7 @@ export function createHud(
       plane instanceof Helicopter
         ? 'Look down to fly forward, up to slow · Mouse turns · W/S collective · A/D sidestep · Space hover · Tab map · V view · Delete reset · Esc pause'
         : plane
-        ? `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb) · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}Tab map · V view · Delete reset · Esc pause`
+        ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or [ ] trim · C center · Right button look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}Tab map · V view · Delete reset · Esc pause`
         : c
           ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · ${c?.spec.kind === 'car' && c.spec.style === 'police' ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`
           : game.binoculars
@@ -670,6 +672,69 @@ export function createHud(
     ctx.fillText('N', 8, 14);
   }
 
+  /**
+   * The yoke's position (a dot in a square), the trim (a mark beside it), and the slip ball
+   * (in the tube below): the ball rolls off center in a slip or skid; rudder on its side
+   * centers it.
+   */
+  function yokeGauge(w: number, h: number, b: NonNullable<typeof game.plane>['body']) {
+    const size = 64;
+    const x = w / 2 - size / 2,
+      y = h - size - 120;
+    octx.lineWidth = 1.5;
+    octx.strokeStyle = 'rgba(255,255,255,0.7)';
+    octx.fillStyle = 'rgba(0,0,0,0.25)';
+    octx.fillRect(x, y, size, size);
+    octx.strokeRect(x, y, size, size);
+    octx.beginPath();
+    octx.moveTo(x + size / 2, y + 4);
+    octx.lineTo(x + size / 2, y + size - 4);
+    octx.moveTo(x + 4, y + size / 2);
+    octx.lineTo(x + size - 4, y + size / 2);
+    octx.strokeStyle = 'rgba(255,255,255,0.25)';
+    octx.stroke();
+    // Back (nose up) is down the square, as the yoke comes toward you.
+    octx.beginPath();
+    octx.arc(x + size / 2 + (game.yokeRoll * size) / 2, y + size / 2 + (game.yokePitch * size) / 2, 4.5, 0, Math.PI * 2);
+    octx.fillStyle = 'rgba(197,231,138,0.95)';
+    octx.fill();
+    // Trim: a mark on the right edge, nose-up trim lower down.
+    const ty = y + size / 2 + (game.trim * size) / 2;
+    octx.beginPath();
+    octx.moveTo(x + size + 3, ty);
+    octx.lineTo(x + size + 11, ty - 4);
+    octx.lineTo(x + size + 11, ty + 4);
+    octx.closePath();
+    octx.fillStyle = 'rgba(255,255,255,0.85)';
+    octx.fill();
+    // The slip ball.
+    const local = b.orientation.unrotate(b.velocity);
+    const slip = local.z < -1 ? Math.atan2(local.x, -local.z) : 0;
+    const tube = { x: w / 2, y: y + size + 16, half: 34 };
+    octx.beginPath();
+    octx.moveTo(tube.x - tube.half, tube.y);
+    octx.lineTo(tube.x + tube.half, tube.y);
+    octx.lineWidth = 12;
+    octx.lineCap = 'round';
+    octx.strokeStyle = 'rgba(0,0,0,0.3)';
+    octx.stroke();
+    octx.lineCap = 'butt';
+    octx.lineWidth = 1.5;
+    octx.strokeStyle = 'rgba(255,255,255,0.6)';
+    octx.beginPath();
+    for (const side of [-1, 1]) {
+      octx.moveTo(tube.x + side * 7, tube.y - 7);
+      octx.lineTo(tube.x + side * 7, tube.y + 7);
+    }
+    octx.stroke();
+    const off = Math.max(-1, Math.min(1, slip / (10 * (Math.PI / 180)))) * (tube.half - 5);
+    octx.beginPath();
+    octx.arc(tube.x + off, tube.y, 5, 0, Math.PI * 2);
+    octx.fillStyle = 'white';
+    octx.fill();
+    octx.lineWidth = 2;
+  }
+
   /** Aim circle and nose marker for mouse flying. Call every frame. */
   function reticle() {
     const plane = game.plane;
@@ -787,7 +852,24 @@ export function createHud(
     octx.strokeStyle = 'rgba(255,255,255,0.9)';
     octx.shadowColor = 'rgba(0,0,0,0.45)';
     octx.shadowBlur = 3;
-    if (a && a.z > 0) {
+    if (game.yoking) {
+      // Where the airplane is going: a ring with wings, at the flight path.
+      const v = b.velocity;
+      const speed = v.length();
+      const fp = speed > 3 ? at(v.x / speed, v.y / speed, v.z / speed) : null;
+      if (fp && fp.z > 0) {
+        octx.beginPath();
+        octx.arc(fp.x, fp.y, 6, 0, Math.PI * 2);
+        octx.moveTo(fp.x - 16, fp.y);
+        octx.lineTo(fp.x - 6, fp.y);
+        octx.moveTo(fp.x + 6, fp.y);
+        octx.lineTo(fp.x + 16, fp.y);
+        octx.moveTo(fp.x, fp.y - 6);
+        octx.lineTo(fp.x, fp.y - 12);
+        octx.stroke();
+      }
+      yokeGauge(w, h, b);
+    } else if (a && a.z > 0) {
       octx.beginPath();
       octx.arc(a.x, a.y, 13, 0, Math.PI * 2);
       octx.stroke();

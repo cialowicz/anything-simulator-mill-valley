@@ -100,14 +100,33 @@ describe('mouse aim in the air', () => {
     [specs.jet, 110],
   ] as const)('%s banks into a 90° turn and levels out', (spec, speed) => {
     const { plane, world } = cruising(spec, speed);
-    let banked = false;
+    let banked = false,
+      most = 0;
     fly(plane, world, 25, direction(-90 * rad, 0), 0.75, () => {
       if (plane.body.right.y < -Math.sin(20 * rad)) banked = true;
+      most = Math.max(most, Math.abs(bankOf(plane)));
     });
     expect(banked).toBe(true);
+    expect(most).toBeLessThan((spec === specs.jet ? 60 : 45) + 5);
     expect(plane.body.yaw).toBeLessThan(-80 * rad);
     expect(Math.abs(Math.asin(plane.body.right.y))).toBeLessThan(15 * rad);
     expect(plane.crashed).toBe(false);
+  });
+
+  it('holds a steady bank while the aim is dragged steadily around', () => {
+    const { plane, world } = cruising(specs.plane, 50);
+    const banks: number[] = [];
+    let yaw = 0;
+    for (let t = 0; t < 20; t += dt) {
+      yaw -= 15 * rad * dt;
+      const c = mouseAim(plane, direction(yaw, 0));
+      plane.controls = { ...plane.controls, ...c, throttle: 0.75, brake: 0 };
+      plane.step(dt, world);
+      if (t > 6) banks.push(bankOf(plane));
+    }
+    const mean = banks.reduce((a, b) => a + b, 0) / banks.length;
+    expect(mean).toBeGreaterThan(10);
+    for (const b of banks) expect(Math.abs(b - mean)).toBeLessThan(15);
   });
 
   it('climbs, descends, and roughly holds altitude on the horizon', () => {
@@ -134,6 +153,135 @@ describe('mouse aim in the air', () => {
     }
     expect(stalled).toBe(true);
     expect(dropped).toBe(true);
+  });
+});
+
+/** The Cessna (or another airplane) trimmed for level flight at a speed, banked to the right. */
+function trimmed(spec: PlaneSpec, speed: number, bank = 0) {
+  const { plane, world } = cruising(spec, speed, 800);
+  const q = 0.5 * 1.225 * speed * speed;
+  const alpha = ((spec.mass * 9.81) / (q * spec.wingArea) - spec.liftZero) / spec.liftSlope;
+  plane.body.orientation = Quat.fromYawPitchRoll(0, alpha, -bank * rad);
+  return { plane, world, trim: plane.pitchFor(alpha) };
+}
+/** Bank in degrees, positive with the right wing down. */
+const bankOf = (p: Plane) => Math.atan2(-p.body.right.y, p.body.up.y) / rad;
+/** Sideslip in degrees, positive with the nose left of the flight path. */
+const slipOf = (p: Plane) => {
+  const l = p.body.orientation.unrotate(p.body.velocity);
+  return Math.atan2(l.x, -l.z) / rad;
+};
+function hand(plane: Plane, world: PhysicsWorld, seconds: number, c: (t: number) => Partial<typeof plane.controls>, each?: (t: number) => void) {
+  for (let t = 0; t < seconds; t += dt) {
+    plane.controls = { throttle: 0.75, pitch: 0, roll: 0, yaw: 0, steer: 0, brake: 0, ...c(t) };
+    plane.step(dt, world);
+    each?.(t);
+  }
+}
+/** A pull that holds the height the airplane started at, as a pilot would. */
+const holdHeight = (plane: Plane, trim: number) => () => ({
+  pitch: trim + Math.max(-0.3, Math.min(0.8, (800 - plane.body.position.y) * 0.02 - plane.body.velocity.y * 0.1)),
+});
+
+describe('flying by hand', () => {
+  it('trims the wing to an angle of attack, and holds level flight hands off', () => {
+    for (const spec of [specs.plane, specs.jet, specs.cargo, specs.cub, specs.beaver]) {
+      const plane = new Plane(spec);
+      for (const alpha of [-8, -2, 0, 4, 10, 15].map((a) => a * rad))
+        if (alpha > plane.pitchTarget(-1) && alpha < plane.pitchTarget(1))
+          expect(plane.pitchTarget(plane.pitchFor(alpha))).toBeCloseTo(alpha, 6);
+    }
+    const { plane, world, trim } = trimmed(specs.plane, 50);
+    let worst = 0;
+    hand(plane, world, 30, () => ({ pitch: trim }), () => (worst = Math.max(worst, Math.abs(plane.body.position.y - 800))));
+    expect(worst).toBeLessThan(40);
+  });
+
+  it('stalls with the yoke held fully back', () => {
+    const { plane, world } = trimmed(specs.plane, 50);
+    let stalled = false;
+    hand(plane, world, 8, () => ({ pitch: 1 }), () => (stalled ||= plane.stalled));
+    expect(stalled).toBe(true);
+  });
+
+  it('sinks in a bank with the yoke neutral, and holds height with a little back-pressure', () => {
+    const neutral = trimmed(specs.plane, 50, 30);
+    hand(neutral.plane, neutral.world, 12, () => ({ pitch: neutral.trim }));
+    expect(800 - neutral.plane.body.position.y).toBeGreaterThan(25);
+    const pulled = trimmed(specs.plane, 50, 30);
+    let worst = 0,
+      pull = 0;
+    hand(pulled.plane, pulled.world, 10, holdHeight(pulled.plane, pulled.trim), () => {
+      worst = Math.max(worst, Math.abs(pulled.plane.body.position.y - 800));
+      pull = pulled.plane.controls.pitch - pulled.trim;
+    });
+    expect(worst).toBeLessThan(10);
+    expect(pull).toBeGreaterThan(0);
+  });
+
+  it('eases a shallow bank back toward level, and overbanks a steep one', () => {
+    const shallow = trimmed(specs.plane, 50, 20);
+    hand(shallow.plane, shallow.world, 12, holdHeight(shallow.plane, shallow.trim));
+    expect(bankOf(shallow.plane)).toBeGreaterThan(10);
+    expect(bankOf(shallow.plane)).toBeLessThan(20);
+    const steep = trimmed(specs.plane, 50, 60);
+    let most = 0;
+    hand(steep.plane, steep.world, 12, holdHeight(steep.plane, steep.trim), () => (most = Math.max(most, bankOf(steep.plane))));
+    expect(most).toBeGreaterThan(65);
+  });
+
+  it('yaws the nose away from the roll without rudder: much more in the Cessna than the jet', () => {
+    const slip = (spec: PlaneSpec, speed: number, rudder: number) => {
+      const { plane, world, trim } = trimmed(spec, speed);
+      let most = 0;
+      hand(plane, world, 1, () => ({ pitch: trim, roll: 1, yaw: rudder }), () => {
+        if (Math.abs(slipOf(plane)) > Math.abs(most)) most = slipOf(plane);
+      });
+      return most;
+    };
+    const cessna = slip(specs.plane, 35, 0);
+    expect(cessna).toBeGreaterThan(6);
+    expect(Math.abs(slip(specs.jet, 110, 0))).toBeLessThan(3);
+    expect(Math.abs(slip(specs.plane, 35, 1))).toBeLessThan(cessna / 2);
+  });
+
+  it.each([
+    [specs.plane, 22, 30, 600],
+    [specs.jet, 42, 56, 850],
+  ] as const)('%s takes off with the yoke pulled halfway back', (spec, low, high, distance) => {
+    const world = flatWorld();
+    const plane = new Plane(spec);
+    plane.place(world, 0, 0, 0);
+    plane.body.wake();
+    let liftoff: { speed: number; z: number } | null = null;
+    let touching = { speed: 0, z: 0 };
+    hand(plane, world, 40, () => ({ throttle: 1, pitch: 0.5 }), () => {
+      if (plane.onGround) touching = { speed: plane.airspeed, z: plane.body.position.z };
+      if (!liftoff && plane.airborne) liftoff = touching;
+    });
+    expect(liftoff).not.toBeNull();
+    expect(liftoff!.speed).toBeGreaterThanOrEqual(low);
+    expect(liftoff!.speed).toBeLessThanOrEqual(high);
+    expect(-liftoff!.z).toBeLessThan(distance);
+    expect(plane.crashed).toBe(false);
+  });
+
+  it('protects the tail with the yoke held fully back on the runway', () => {
+    const world = flatWorld();
+    const plane = new Plane(specs.jet);
+    plane.place(world, 0, 0, 0);
+    plane.body.wake();
+    let worst = 0,
+      liftoff = 0;
+    hand(plane, world, 25, () => ({ throttle: 1, pitch: 1 }), () => {
+      if (plane.clearance < 2) worst = Math.max(worst, Math.asin(plane.body.forward.y));
+      if (!liftoff && plane.airborne) liftoff = -plane.body.position.z;
+    });
+    expect(worst).toBeLessThan(12.5 * rad);
+    expect(liftoff).toBeGreaterThan(0);
+    expect(liftoff).toBeLessThan(850);
+    expect(plane.crashed).toBe(false);
+    expect(plane.body.position.y).toBeGreaterThan(20);
   });
 });
 
@@ -182,12 +330,13 @@ describe('touchdowns', () => {
   });
 });
 
-import { hold, testGame } from './helpers';
+import { hold, testGame, testLayout } from './helpers';
 
 describe('the rudder', () => {
   /** The test town's Cessna, cruising north at 500 m with the player at the controls. */
   function airborne() {
     const game = testGame();
+    game.flight = 'aim';
     game.resume();
     game.mode = 'plane';
     const e = game.entry('plane')!;
@@ -276,6 +425,7 @@ describe('the rudder', () => {
     ['cargo', 'cargo'],
   ] as const)('the %s also settles calmly after full rudder', (_, model) => {
     const game = testGame({}, [{ id: 'x', model, x: 0, z: 0, yaw: 0 }]);
+    game.flight = 'aim';
     game.resume();
     game.mode = 'x';
     const plane = game.entry('x')!.physics as Plane;
@@ -299,6 +449,7 @@ describe('the rudder', () => {
 
   it('still steers the nose wheel with A and D on the ground', () => {
     const game = testGame();
+    game.flight = 'aim';
     game.resume();
     game.mode = 'plane';
     const plane = game.entry('plane')!.physics as Plane;
@@ -307,5 +458,117 @@ describe('the rudder', () => {
     hold(game, ['KeyD'], 0.5);
     expect(plane.controls.steer).toBeGreaterThan(0.9);
     expect(plane.controls.yaw).toBeCloseTo(0, 6);
+  });
+});
+
+describe('the yoke', () => {
+  function seated(model: 'plane' | 'heli' = 'plane') {
+    const game = testGame({}, [...testLayout().vehicles, { id: 'heli', model: 'md500', x: -100, z: -200, yaw: 0 }]);
+    game.resume();
+    game.mode = model;
+    const plane = game.entry(model)!.physics as Plane;
+    plane.driven = true;
+    hold(game, [], 0.1);
+    return { game, plane };
+  }
+
+  it('is how the airplanes fly by default', () => {
+    expect(testGame().flight).toBe('yoke');
+  });
+
+  it('moves with the mouse and stays where it is left', () => {
+    const { game, plane } = seated();
+    game.look(175, 0);
+    hold(game, [], 0.5);
+    expect(game.yokeRoll).toBeCloseTo(0.5, 6);
+    expect(plane.controls.roll).toBeCloseTo(0.5, 6);
+    // Back (down) raises the nose with the yoke style on, forward with it off.
+    game.look(0, 70);
+    expect(game.yokePitch).toBeCloseTo(0.2, 6);
+    game.yoke = false;
+    game.look(0, 70);
+    expect(game.yokePitch).toBeCloseTo(0, 6);
+    game.yoke = true;
+    game.look(5000, 5000);
+    expect(game.yokeRoll).toBe(1);
+    expect(game.yokePitch).toBe(1);
+    hold(game, [], 0.1);
+    expect(plane.controls.pitch).toBe(1);
+    // Mouse sensitivity scales it.
+    game.centerYoke();
+    game.sensitivity = 2;
+    game.look(-35, 0);
+    expect(game.yokeRoll).toBeCloseTo(-0.2, 6);
+    // The aim doesn't move, and nothing centers the yoke by itself.
+    hold(game, [], 2);
+    expect(game.yokeRoll).toBeCloseTo(-0.2, 6);
+  });
+
+  it('trims with the wheel and the brackets, adding to the yoke, up to ±0.6', () => {
+    const { game, plane } = seated();
+    for (let i = 0; i < 5; i++) game.wheel(1);
+    expect(game.trim).toBeCloseTo(0.1, 6);
+    game.trimStep(-1);
+    expect(game.trim).toBeCloseTo(0.08, 6);
+    game.look(0, 35);
+    hold(game, [], 0.1);
+    expect(plane.controls.pitch).toBeCloseTo(0.18, 6);
+    for (let i = 0; i < 60; i++) game.trimStep(1);
+    expect(game.trim).toBeCloseTo(0.6, 6);
+    for (let i = 0; i < 80; i++) game.trimStep(-1);
+    expect(game.trim).toBeCloseTo(-0.6, 6);
+  });
+
+  it('centers with a middle click or C, and resets on boarding', () => {
+    const { game } = seated();
+    game.look(100, 100);
+    game.trimStep(1);
+    hold(game, ['Mouse1'], 0.1);
+    expect(game.yokeRoll).toBe(0);
+    expect(game.yokePitch).toBe(0);
+    expect(game.trim).toBeCloseTo(0.02, 6);
+    game.look(100, 100);
+    hold(game, ['KeyC'], 0.1);
+    expect(game.yokeRoll).toBe(0);
+    game.look(100, 100);
+    game.mode = 'foot';
+    hold(game, [], 0.1);
+    game.mode = 'plane';
+    hold(game, [], 0.1);
+    expect(game.yokeRoll).toBe(0);
+    expect(game.trim).toBe(0);
+  });
+
+  it('looks around with the right button held instead of moving the yoke', () => {
+    const { game } = seated();
+    hold(game, ['Mouse2'], 0.1);
+    game.look(200, 0);
+    expect(game.yokeRoll).toBe(0);
+    expect(game.lookYaw).not.toBe(0);
+    hold(game, [], 0.1);
+    expect(game.lookYaw).toBe(0);
+  });
+
+  it('works the rudder with A and D, in the air and on the ground', () => {
+    const { game, plane } = seated();
+    hold(game, ['KeyD'], 0.1);
+    expect(plane.controls.yaw).toBe(1);
+    expect(plane.controls.steer).toBe(1);
+    plane.body.position = new V3(0, 500, 0);
+    plane.body.velocity = new V3(0, 0, -45);
+    plane.airborne = true;
+    hold(game, ['KeyA'], 0.1);
+    expect(plane.controls.yaw).toBe(-1);
+    // ↓ pulls full back whatever the yoke.
+    hold(game, ['ArrowDown'], 0.1);
+    expect(plane.controls.pitch).toBe(1);
+  });
+
+  it('leaves the helicopter flying by its aim', () => {
+    const { game } = seated('heli');
+    const yaw = game.aimYaw;
+    game.look(100, 0);
+    expect(game.yokeRoll).toBe(0);
+    expect(game.aimYaw).not.toBe(yaw);
   });
 });

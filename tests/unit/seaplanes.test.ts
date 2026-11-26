@@ -125,9 +125,16 @@ describe.each(seaplanes.map((s) => [s.name, s] as const))('%s on floats', (_, sp
     return { plane, world };
   }
 
+  /** A pilot holding the nose at an attitude: the elevator trims the wing to make up the rest. */
+  const holding = (plane: Plane, attitude: number) => () => {
+    const v = plane.body.velocity;
+    const path = v.length() > 3 ? Math.asin(Math.max(-1, Math.min(1, v.y / v.length()))) : 0;
+    return { throttle: 0, pitch: plane.pitchFor(attitude - path), roll: 0, yaw: 0, steer: 0 };
+  };
+
   it('lands gently on the water and settles', () => {
     const { plane, world } = approach(plane0(spec).stallSpeed * 1.25, 1.2);
-    run(plane, world, 40, () => ({ throttle: 0, pitch: 0, roll: 0, yaw: 0, steer: 0 }));
+    run(plane, world, 40, holding(plane, 4 * rad));
     expect(plane.crashed).toBe(false);
     expect(plane.landed).toBe(true);
     expect(plane.afloat).toBe(true);
@@ -140,7 +147,7 @@ describe.each(seaplanes.map((s) => [s.name, s] as const))('%s on floats', (_, sp
     ['far too fast', 2.2, 3, 0, -2, 3],
   ])('crashes landing %s', (_label, speedFactor, sink, bank, pitch, height) => {
     const { plane, world } = approach(plane0(spec).stallSpeed * speedFactor, sink, bank * rad, pitch * rad, height);
-    run(plane, world, 8, () => ({ throttle: 0, pitch: 0, roll: 0, yaw: 0, steer: 0 }), () => plane.crashed);
+    run(plane, world, 8, holding(plane, pitch * rad), () => plane.crashed);
     expect(plane.crashed).toBe(true);
   });
 

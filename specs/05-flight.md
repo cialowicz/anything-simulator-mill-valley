@@ -2,33 +2,69 @@
 
 **Status** — Approved and implemented. This spec replaces the arcade flight rules in the [browser prototype spec](01-browser-prototype.md).
 
-Every airplane flies with real aerodynamics: lift, drag, stalls, and thrust. You steer them by pointing with the mouse. Look where you want to go, and the airplane banks and pulls to fly there. Up and down work like a yoke: pull the mouse back (down) to climb, push it forward (up) to dive. The [settings](09-settings.md) can turn the yoke style off. `W` and `S` set the throttle. The Cessna 172 is gentle. The A-37B is a fast jet that needs a long take-off run.
+Every airplane flies with real aerodynamics: lift, drag, stalls, and thrust. You fly it like a real airplane, with the mouse as the yoke: move it left or right to roll into a bank, and back to raise the nose. A neutral yoke holds the bank you set, and in a turn you pull back a little to hold your height. The [settings](09-settings.md) can switch to **mouse aim** instead, where you point where you want to go and an autopilot banks and pulls to fly there; touch screens always use mouse aim. Up and down work like a yoke in both: pull the mouse back (down) to climb, push it forward (up) to dive, unless the settings turn that off. `W` and `S` set the throttle. The Cessna 172 is gentle. The A-37B is a fast jet that needs a long take-off run.
 
 ## Controls
 
+### Yoke (the default with a mouse)
+
 | Input | On the ground | In the air |
 | --- | --- | --- |
-| Mouse | Moves the aim circle, at 0.0016 radians per pixel. Left and right steer the nose wheel toward it. Pulling the mouse back raises the aim and lifts the nose for take-off. | Moves the aim circle: left and right turn, back climbs, forward dives. The autopilot banks toward the circle and pulls the nose onto it, then rolls the wings level when the nose arrives. |
+| Mouse | Moves the yoke. Back raises the nose for take-off. | Moves the yoke: left and right roll, back pulls the nose up, forward pushes it down. 350 pixels (at a mouse sensitivity of 1) move it from the center to full deflection. It stays where you leave it; nothing centers it. |
+| Mouse wheel, `[` / `]` | Pitch trim: wheel toward you, or `]`, trims nose up; away, or `[`, nose down. Each step is 0.02 of full elevator, up to ±0.6. Trim adds to the yoke. | Same |
+| Middle click, `C` | Centers the yoke (not the trim). | Same |
+| Right mouse (hold) | Looks around: the mouse turns the view instead of moving the yoke. Letting go looks ahead again. | Same |
+| `W` / `S` | Raise or lower the throttle. It holds its setting when released. | Same |
+| `A` / `D` | Steer the nose wheel, and the rudder. | Rudder: yaw the nose left or right. |
+| `↓` / `↑` | Full nose up or down, overriding the yoke's pitch. | Same |
+| `Space` | Wheel brakes | — |
+| `V` | Chase view or cockpit view. Both look along the nose. | Same |
+
+The HUD shows the yoke's position as a dot in a small square, the trim as a mark beside it, a slip ball (centered when the turn is coordinated; step on the rudder on the side the ball has rolled to), a cross where the nose points, and a ring where the airplane is actually going.
+
+### Mouse aim (assisted, and always on touch screens)
+
+| Input | On the ground | In the air |
+| --- | --- | --- |
+| Mouse | Moves the aim circle, at 0.0016 radians per pixel. Left and right steer the nose wheel toward it. Pulling the mouse back raises the aim and lifts the nose for take-off. | Moves the aim circle: left and right turn, back climbs, forward dives. The autopilot banks toward the circle and pulls to hold the circle's height, then rolls the wings level as the airplane comes onto its heading. |
 | `W` / `S` | Raise or lower the throttle. It holds its setting when released. | Same |
 | `A` / `D` | Steer the nose wheel directly. | Rudder: yaw the nose left or right into a skid. The aim circle follows where the airplane is actually going, so it keeps the new heading and settles calmly when you let go. |
 | `↓` / `↑` | Raise or lower the nose, like pulling back or pushing forward on a yoke, overriding the mouse. | Same |
 | `Space` | Wheel brakes | — |
 | `V` | Chase view or cockpit view. Both look along the aim. | Same |
 
-The HUD draws the aim circle and a small cross where the nose points. It shows airspeed in mph, altitude above sea level in feet, vertical speed in feet per minute, throttle, and a stall warning.
+The HUD draws the aim circle and a small cross where the nose points. In both modes it shows airspeed in mph, altitude above sea level in feet, vertical speed in feet per minute, throttle, and a stall warning.
 
 ## Model
 
 - **Rigid body.** This is the same 3D rigid body the cars use. Three landing-gear wheels use the car suspension and tire model. The nose wheel steers, and the main wheels brake.
 - **Lift and drag.** Angle of attack is measured between the airflow and the wing. The lift coefficient rises linearly from the spec's zero-angle lift to its maximum, then falls past the stall. Lift acts at right angles to the airflow. Drag is parasitic drag plus induced drag. Sideslip produces a side force.
 - **Thrust.** Propeller thrust fades with airspeed. Jet thrust stays nearly constant.
-- **Control.** Pitch, roll, and yaw commands set target rotation rates, up to 0.75 rad/s in pitch, 1.2 rad/s (Cessna) or 2.0 rad/s (A-37B) in roll, and 0.35 rad/s in yaw for the autopilot's gentle corrections, rising to 0.7 rad/s at full rudder. The weathervane tendency always pushes back at full strength, so a held rudder settles into a steady skid of about 16° off the flight path, as on a real airplane. The autopilot judges which way to bank by the flight path, not the nose, so a skid alone never makes it roll. Control authority grows with dynamic pressure, so controls are soft at low speed and crisp at cruise. Aerodynamic damping and a weathervane tendency keep the nose pointed into the airflow.
-- **Mouse aim.** The aim is a world direction. The autopilot converts it into the airplane's frame. It commands pitch toward the aim, rolls toward the aim when the aim is well off the nose, and levels the wings when the aim is close.
+- **Authority.** Every control and stability moment grows with dynamic pressure, up to 1.3 times its strength at 1.2 times the stall speed, so the controls are soft when slow and crisp at cruise.
+- **Pitch.** The elevator and trim together (a pitch input from −1 to 1) set the angle of attack the tail trims the wing to. Neutral trims the wing to 45% of its maximum lift. Full back trims it 2° past the stall angle, so a held pull stalls the wing. Full forward trims it 6° below the zero-lift angle. Pitch stability pulls the wing toward that angle at 14 rad/s² per radian, with damping on how fast the angle of attack changes (5) and on the pitch rate (1). So a neutral yoke holds an angle of attack, not an attitude. Bank, and the lift tilts with the wings, the airplane sinks, and the nose drops with it unless you pull. Slow down, and it sinks until it gathers speed again. Past the stall the nose drops, as if trimmed 3° lower plus half the angle past the stall.
+- **Roll.** The ailerons set a roll rate the airframe settles toward: 1.2 rad/s at full deflection (2.0 for the A-37B, 0.7 for the C-130), 40% of that in a stall. Three more effects add to it, each set per airplane:
+  - *Dihedral* rolls the wings away from a sideslip, so the rudder alone also banks the airplane.
+  - *Spiral stability*: a banked wing slips toward its low side and the dihedral rolls it back. It is scaled by the turn rate and wing loading of a level turn at the current speed.
+  - *Overbanking*: in a turn the outer wing flies faster than the inner one, and its extra lift rolls the bank steeper. It grows with the turn rate and with how hard the wing is lifting.
+  
+  Shallow banks therefore ease back toward level, and steep ones keep steepening. The bank where the two balance is a little shallower when slow (about 25° in the Cessna near 1.4 times its stall speed) and steeper when fast (about 45° at 50 m/s).
+- **Yaw.** The rudder and the weathervane tendency work as before: full rudder asks for 0.7 rad/s, and the weathervane always pushes back, so a held rudder settles into a steady skid of about 16°. *Adverse yaw*: the down aileron's extra drag yaws the nose away from the roll, more the harder the wing is lifting. It is strongest slow. Roll into a turn without rudder and the nose first swings the wrong way and the slip ball rolls toward the turn.
+- **Handling per airplane.** Adverse yaw, dihedral, overbanking and spiral stability (rad/s per unit, as in `PlaneSpec.handling`):
+
+  | Aircraft | Adverse yaw | Dihedral | Overbank | Spiral |
+  | --- | ---: | ---: | ---: | ---: |
+  | Cessna 172 | 0.6 | 0.5 | 1.2 | 0.8 |
+  | Piper Super Cub | 0.9 | 0.6 | 1.2 | 0.8 |
+  | de Havilland Beaver | 0.6 | 0.5 | 1.2 | 0.8 |
+  | C-130 Hercules | 0.3 | 0.6 | 1.0 | 0.8 |
+  | A-37B | 0.15 | 0.3 | 0.8 | 0.6 |
+
+- **Mouse-aim autopilot.** The aim is a world direction. The autopilot works out the climb or dive the aim asks for and the lift that flies it (pulling harder in a bank, by one over the cosine of the bank, up to 2), and sets the elevator for that angle of attack, never past 90% of the stall angle. It banks by how far the aim is to the side of the flight path, 2° of bank per degree, up to 45° (40° in the C-130, 60° in the A-37B), and rolls toward that bank. It works the rudder to keep the slip ball centered, so adverse yaw never makes it wander. Empty airplanes after a bail-out fly on with the same autopilot.
 
 ## Take-off, landing, and crashes
 
 - Take off from anywhere you have room. When the wings lift the weight, the airplane leaves the ground. The Cessna lifts off at about 27 m/s and the A-37B at about 53 m/s.
-- **Tail-strike protection.** On the ground and within 3 m of it, the mouse-aim autopilot holds the nose at or below 11°, however high you aim.
+- **Tail-strike protection.** On the ground and within 3 m of it, the elevator never trims the wing to an angle of attack that would raise the nose more than 10° above the horizon, so the nose stays at or below about 11° however hard you pull, in both modes and with the arrow keys.
 - A **landing** happens when the gear touches down with a descent of at most 4 m/s, a bank of at most 15°, and only the wheels touching. After a landing, stopping at 0.5 m/s or less on either runway (Richardson Bay's 13/31 or Stinson Beach's 14/32) shows **Landing complete**. In the air, the HUD points to the nearest runway.
 - A **crash** happens on any of these: touching down too hard or banked; touching the ground with a wing, the nose, or the tail while airborne; scraping them into the ground faster than 1.5 m/s while taxiing; hitting a building or tree faster than 3 m/s; or hitting the water faster than 20 m/s. Slower than that, the airplane floats for a moment and then sinks ([water](20-water.md)). The aircraft freezes and you take 30 damage ([spec 08](08-player-and-carjacking.md)). Press **Delete** (Backspace) to reset it at its parking spot, or **E** to climb out of the wreck. To reset a wreck later, climb back in and press **Delete**.
 - **Bailing out.** In the air, **E** jumps out beside the cockpit (out the back of the C-130 with its ramp down) into free fall, carried along at the airplane's speed, and the prompt reads **E · Bail out**. **E** again opens the parachute, as in [spec 27](27-cargo-plane.md). The empty airplane flies on, wings level, on its heading. If it comes down without crashing, its engine stops and its brakes go on. A crashed airplane can't be bailed out of; E climbs out of the wreck.
@@ -88,11 +124,17 @@ These checks are unit tests in `tests/unit/flight.test.ts`, except where marked.
 
 | Check | Pass condition |
 | --- | --- |
-| Tail-strike protection | With the aim 40° up, the A-37B takes off without its nose passing 12.5° while within 2 m of the ground. |
+| Tail-strike protection | With the aim 40° up, or with full throttle and the yoke held fully back, the A-37B takes off within 850 m without its nose passing 12.5° while within 2 m of the ground, and climbs past 20 m without a strike. |
 | Rests on its gear | Both aircraft settle on three wheels, level, with their weight on the mains. |
 | Take-off roll | With full throttle and the aim raised 10°, the Cessna leaves the ground between 22 and 30 m/s within 600 m. The A-37B leaves between 42 and 56 m/s within 850 m. Below those speeds, nose-up input does not lift the airplane. |
-| Yoke-style pitch and gentler aim | Moving the mouse down raises the aim. Each pixel moves the aim 0.0016 rad. `↓` pitches the nose up. |
-| Mouse aim turns | In level cruise, aiming 90° to the right turns the heading at least 80° to the right within 25 s. The airplane banks right while turning and returns to wings level within 15° once the aim is reached. |
+| Yoke-style pitch and gentler aim | In mouse aim, moving the mouse down raises the aim. Each pixel moves the aim 0.0016 rad. `↓` pitches the nose up. |
+| Elevator trims the angle of attack | Trimmed for level flight at 50 m/s, the Cessna holds its height within 40 m for 30 s with no input. Each airplane's pitch input for an angle of attack (`pitchFor`) undoes `pitchTarget`. Full back from cruise stalls the Cessna within 8 s. |
+| Back-pressure in a bank | The Cessna, trimmed level at 50 m/s and banked 30° with the yoke neutral, loses more than 25 m in 12 s. Pulling just enough to hold height, it stays within 10 m. |
+| Bank stability | The Cessna at 50 m/s, held level by pitch alone with the ailerons neutral: released at 20° the bank eases to 10–20° after 12 s; released at 60° it steepens past 65°. |
+| Adverse yaw | From level flight at 35 m/s, a second of full right aileron with no rudder slips the Cessna more than 6° with the nose left of the flight path; the A-37B at 110 m/s slips less than 3°. Holding full rudder into the roll (D with right aileron), the Cessna slips less than half as much. |
+| Yoke in the game | Moving the mouse right rolls right and stays deflected; back raises the nose (forward with the yoke style off). 350 px is full deflection. The wheel and `[`/`]` trim by 0.02 per step up to ±0.6, and boarding resets yoke and trim. Middle click or `C` centers the yoke. Holding the right button turns the view without moving the yoke. A full-throttle take-off with the yoke pulled halfway back lifts the Cessna off between 22 and 30 m/s within 600 m. |
+| Mouse aim on touch | On a touch screen the airplanes fly by mouse aim whatever the setting. |
+| Mouse aim turns | In level cruise, aiming 90° to the right turns the heading at least 80° to the right within 25 s, never banked more than the autopilot's limit plus 5°. The airplane banks right while turning and returns to wings level within 15° once the aim is reached. Dragging the aim steadily at 15°/s, the Cessna's bank stays within 15° of its mean once the turn is under way. |
 | Climb and descend | Aiming 10° above the horizon at full throttle climbs. Aiming 5° below descends. Altitude holds roughly level when the aim is on the horizon. |
 | Stall | Holding the nose high with no throttle lets airspeed bleed off until lift drops and the nose falls. |
 | Rudder | In the air, holding `D` (or `A`) for 3 s swings the heading more than 20° right (or left) with less than 30° of bank, the nose stays within 20° of the flight path, and the aim circle within 3° of the flight path. After letting go, the wings stay within 12° of level for 8 s, the bank changes sign at most once (no rocking), and the heading then holds within 3° for 2 s. The A-37B and the C-130 also stay within 15° of level after 2 s of full rudder. On the ground, `A` and `D` still steer the nose wheel. |
@@ -105,33 +147,15 @@ These checks are unit tests in `tests/unit/flight.test.ts`, except where marked.
 | Helicopter in the browser (e2e) | At Richardson Bay Airfield, climb into the MD 500, wait for the rotor, lift off with W, look down to fly forward, hold Space to hover, lower the collective with S and land: **Landing complete**. Fast-travel to Tam Valley Elementary: the MD 500 on the ball field is in reach of a short walk, and climbing in starts the rotor spooling up. |
 | Lights | Each aircraft has its red light at the left wingtip, green at the right and white on the tail, on the model. Unpowered, all are dark. Powered, the position lights stay on and the beacon flashes about once a second, lit 15% of the time; the strobes flash twice every 1.2 s, only in the air (`tests/unit/nav-lights.test.ts`). |
 | Lights in the browser (e2e) | At night, the parked A-37B is dark; aboard, its position lights and halos are on, the beacon flashes within 1.3 s, and the strobes stay off on the ground. |
-| In the browser (e2e) | Enter the A-37B on the apron, taxi to runway 31, take off with the mouse, circle, and land back on the runway. |
+| In the browser (e2e) | Enter the A-37B on the apron, taxi to runway 31, take off with the mouse, circle, and land back on the runway (mouse aim). In the Cessna with the yoke, take off by pulling back, roll into a bank with the mouse, and see the yoke dot and slip ball move on the HUD. |
 
 ## Proposed handling revision
 
-**Status — awaiting review.** Make a small course correction easy on final approach, keep the horizon readable in a large turn, and let a helicopter pilot release Hover with confidence.
-
-### Fixed-wing turns
-
-Moving the aim circle sideways along the horizon should ask for a bank into the turn. The bank should build progressively and ease out as the airplane reaches the requested heading. The Cessna and both floatplanes should make gentle corrections, the Hercules should feel deliberate, and the A-37B should have room for a steeper, faster roll.
-
-The table gives measured peaks from the current physics and proposed upper bounds for a 90° turn. For each run, start level at 500 m over flat terrain, flying straight at the listed speed, with engine and throttle at 75%. Move the aim from straight ahead to the new heading at zero elevation and hold it there for 25 s, stepping at 120 Hz. Measure absolute bank with `atan2(right.y, up.y)` so the reading distinguishes upright from inverted flight.
-
-| Aircraft | Initial speed | Measured peak bank for 10° / 90° right | Proposed maximum bank for 90° |
-| --- | ---: | ---: | ---: |
-| Cessna 172 | 50 m/s | 28° / 118° | 45° |
-| Piper Super Cub | 45 m/s | 27° / 118° | 45° |
-| de Havilland Beaver | 48 m/s | 30° / 110° | 45° |
-| C-130 Hercules | 85 m/s | 26° / 109° | 40° |
-| A-37B | 110 m/s | 44° / 110° | 60° |
-
-- **Small correction.** For a 10° step to either side, peak bank is at most 20°. By 12 s the heading is within 2° of the target and bank is within 5° of level. Both bounds hold for the next 3 s.
-- **Quarter turn.** For a 90° step to either side, bank stays within the aircraft's bound throughout. At 25 s, heading is within 10° of target and bank is within 10° of level. The same mouse and touch aim feed the controller.
-- **Balance checks.** Run the existing takeoff, rudder, stall, landing and floatplane checks with the new controller. These cover the speed needed to lift off, the opportunity to recover from a skid, and the consequences of a hard touchdown.
+**Status — awaiting review.** Let a helicopter pilot release Hover with confidence, and make the takeoff hints name the right gesture. (The fixed-wing turn proposal that was here is replaced by the yoke and the new pitch and roll model above.)
 
 ### Takeoff and hovering
 
-- **Keyboard rotation.** Apply tail clearance protection after choosing the pilot's pitch input. On a flat runway, hold full throttle and the nose-up arrow from rest in the A-37B. It must lift off within 850 m, stay at or below 12.5° nose-up whenever clearance is below 2 m, and climb through 20 m without a strike. Check both yoke settings using the corresponding arrow. On-screen runway and water takeoff hints must name the actual gesture for the current yoke setting and input device.
+- **Takeoff hints.** On-screen runway and water takeoff hints must name the actual gesture for the current yoke setting, flying mode and input device. (Tail-strike protection after the pilot's pitch input is now part of the model above.)
 - **MD 500 hover release.** In powered flight at least 100 m above flat ground, hold a forward cyclic command until flying at 30 m/s or more. Hold Space (Hover on touch) until horizontal speed is below 1 m/s and vertical speed below 0.5 m/s. Release it with no further input. For the next 5 s horizontal speed must stay below 2 m/s and height within 3 m of release height. The prior forward tilt clears when leaving hover. A fresh pitch input after release must tilt the helicopter in the requested direction within 1 s.
 
-After approval, write the failing unit cases in the flight and helicopter suites first. After implementation, exercise a fixed-wing correction and the hover-release sequence through the browser controls, and check the takeoff hint in both yoke modes on desktop and touch.
+After approval, write the failing unit cases in the helicopter suite first. After implementation, exercise the hover-release sequence through the browser controls, and check the takeoff hint in both yoke modes on desktop and touch.

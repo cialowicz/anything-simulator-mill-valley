@@ -1,4 +1,4 @@
-// Player settings: graphics level, traffic, mouse, flying style, volume and time of day.
+// Player settings: graphics level, traffic, mouse, flying mode and style, volume and time of day.
 // Saved in local storage; URL options override graphics and traffic for one visit.
 
 export type QualityLevel = 'low' | 'medium' | 'high';
@@ -11,6 +11,8 @@ export interface Settings {
   traffic: boolean;
   /** Mouse sensitivity multiplier, 0.25–2.5. */
   mouse: number;
+  /** How the mouse flies the airplanes: the yoke directly, or by pointing (mouse aim). */
+  flight: FlightMode;
   /** Pull the mouse back (down) to climb. */
   yoke: boolean;
   /** Master volume, 0–1. */
@@ -44,10 +46,19 @@ export const graphics: Record<QualityLevel, Graphics> = {
 
 export const qualityLevels: QualityLevel[] = ['low', 'medium', 'high'];
 
+export type FlightMode = 'yoke' | 'aim';
+export const flightModes: readonly FlightMode[] = ['yoke', 'aim'];
+
+/** How the airplanes actually fly: touch screens have no yoke to move, so they always aim. */
+export function flightMode(setting: FlightMode, touch: boolean): FlightMode {
+  return touch ? 'aim' : setting;
+}
+
 export const defaultSettings: Readonly<Settings> = Object.freeze({
   quality: 'high',
   traffic: true,
   mouse: 1,
+  flight: 'yoke',
   yoke: true,
   volume: 0.7,
   time: 'cycle',
@@ -76,6 +87,7 @@ export function sanitize(raw: unknown): Settings {
     quality: choice(r.quality, qualityLevels, d.quality),
     traffic: flag(r.traffic, d.traffic),
     mouse: number(r.mouse, d.mouse, 0.25, 2.5),
+    flight: choice(r.flight, flightModes, d.flight),
     yoke: flag(r.yoke, d.yoke),
     volume: number(r.volume, d.volume, 0, 1),
     time: choice(r.time, timeSettings, d.time),

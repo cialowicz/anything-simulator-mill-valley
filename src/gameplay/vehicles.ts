@@ -6,6 +6,7 @@
 // ground with its suspension settled.
 import type { Color, Vec3 } from '../world/lowpoly';
 import type { Posture } from './animation';
+import type { Handling } from '../physics/plane';
 
 export type CarStyle =
   | 'maluch'
@@ -126,6 +127,8 @@ export interface PlaneSpec {
   fuselageRadius?: number;
   /** Fastest roll, rad/s (1.2 unless set). */
   rollRate?: number;
+  /** Adverse yaw, dihedral and overbanking ([flight spec](../../specs/05-flight.md)). */
+  handling?: Handling;
   /** The cargo hold: floor height, front and back (ramp hinge) along z, and inside width. */
   hold?: { floor: number; front: number; back: number; width: number };
   /** The rear ramp: hinged at the hold's back edge, `length` long, reaching the ground when down. */
@@ -702,6 +705,7 @@ export const specs = {
   }),
   plane: plane({
     style: 'cessna',
+    handling: { adverseYaw: 0.6, dihedral: 0.5, overbank: 1.2, spiral: 0.8 },
     name: 'Cessna 172',
     paint: 0xf4f1ea,
     trim: 0x2b5fa8,
@@ -732,6 +736,7 @@ export const specs = {
   }),
   cub: floatplane({
     style: 'cub',
+    handling: { adverseYaw: 0.9, dihedral: 0.6, overbank: 1.2, spiral: 0.8 },
     name: 'Piper Super Cub',
     paint: 0xf2c12e,
     trim: 0x1d1d1f,
@@ -758,6 +763,7 @@ export const specs = {
   }),
   beaver: floatplane({
     style: 'beaver',
+    handling: { adverseYaw: 0.6, dihedral: 0.5, overbank: 1.2, spiral: 0.8 },
     name: 'de Havilland Beaver',
     paint: 0xece8de,
     trim: 0xc23a2c,
@@ -783,6 +789,7 @@ export const specs = {
   }),
   cargo: plane({
     style: 'cargo',
+    handling: { adverseYaw: 0.3, dihedral: 0.6, overbank: 1.0, spiral: 0.8 },
     name: 'C-130 Hercules',
     paint: 0x8a939a,
     trim: 0x5b646b,
@@ -867,6 +874,7 @@ export const specs = {
   }),
   jet: plane({
     style: 'a37',
+    handling: { adverseYaw: 0.15, dihedral: 0.3, overbank: 0.8, spiral: 0.6 },
     name: 'Cessna A-37B',
     paint: 0x8d9a7c,
     trim: 0x4e5a45,
