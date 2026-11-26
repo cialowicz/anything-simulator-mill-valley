@@ -212,3 +212,28 @@ test('helicopter: spool up the MD 500, lift off on the collective, fly forward l
   }
   await expect(page.locator('#objective')).toContainText('Landing complete');
 });
+
+test('helicopter: fast-travel to Tam Valley Elementary and climb into the MD 500 on the ball field', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Tam Valley Elementary' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+  // It's a short walk from where you arrive; step up to its door.
+  const far = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const door = game.entryPoint('school-heli', -1);
+    const far = Math.hypot(door.x - game.walker.x, door.z - game.walker.z);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: door.y });
+    return far;
+  });
+  expect(far).toBeLessThan(100);
+  await advanceTime(page, 160);
+  await expect(page.locator('#prompt')).toContainText('MD 500');
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  await expect(page.locator('#mode')).toHaveText('MD 500 helicopter');
+  await expect(page.locator('#objective')).toContainText('Rotor spooling up');
+});

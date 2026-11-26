@@ -10,6 +10,14 @@ import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { Quat, V3 } from '../../src/physics/math';
 import { navLights } from '../../src/gameplay/nav-lights';
 import { planeModel } from '../../src/world/models';
+import { Forest } from '../../src/world/trees';
+import { layOutParks } from '../../src/world/parks';
+
+const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+const centroid = (ring: { x: number; z: number }[]) => ({
+  x: ring.reduce((t, p) => t + p.x, 0) / ring.length,
+  z: ring.reduce((t, p) => t + p.z, 0) / ring.length,
+});
 
 const dt = 1 / 120;
 const rad = Math.PI / 180;
@@ -283,7 +291,8 @@ describe('at the airfields', () => {
   const helis = layout.vehicles.filter((v) => v.model === 'md500');
 
   it('parks one on every airfield’s apron, its rotor clear of everything parked nearby', () => {
-    expect(helis).toHaveLength(mv.airfields.length);
+    // One per airfield, and one on Tam Valley Elementary's field.
+    expect(helis).toHaveLength(mv.airfields.length + 1);
     mv.airfields.forEach((field) => {
       const h = helis.find((v) => pointInRing(field.apron, v.x, v.z));
       expect(h).toBeDefined();
@@ -306,6 +315,57 @@ describe('at the airfields', () => {
       expect(h.crashed).toBe(false);
       expect(Math.abs(Math.asin(h.body.forward.y))).toBeLessThan(3 * rad);
     }
+  });
+});
+
+describe('at Tam Valley Elementary', () => {
+  const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
+  const bin = readFileSync('public/data/mill-valley.bin');
+  const mv = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
+  const forest = new Forest(mv);
+  mv.obstacles = (x, z, r) => forest.trunks(x, z, r);
+  const layout = millValleyLayout(mv, forest);
+  const school = mv.pois.find((p) => p.kind === 'school' && p.name === 'Tamalpais Valley Elementary School')!;
+  const field = layOutParks(mv).pitches.reduce((best, p) => (dist(centroid(p.ring), school) < dist(centroid(best.ring), school) ? p : best));
+  const heli = layout.vehicles.find((v) => v.id === 'school-heli')!;
+  const r = spec.rotor!.radius;
+
+  it('parks one on the school’s ball field, its rotor over level grass and clear of everything', () => {
+    expect(dist(centroid(field.ring), school)).toBeLessThan(150);
+    expect(heli).toBeDefined();
+    expect(heli.model).toBe('md500');
+    const ys: number[] = [];
+    for (let k = 0; k < 16; k++) {
+      const x = heli.x + Math.cos((k * Math.PI) / 8) * r,
+        z = heli.z + Math.sin((k * Math.PI) / 8) * r;
+      expect(pointInRing(field.ring, x, z)).toBe(true);
+      ys.push(mv.ground(x, z, 1e4).y);
+    }
+    ys.push(mv.ground(heli.x, heli.z, 1e4).y);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(0.4);
+    const y = mv.ground(heli.x, heli.z, 1e4).y;
+    expect(y).toBeGreaterThan(mv.waterLevel + 0.5);
+    expect(mv.solid(heli.x, heli.z, r, y + 0.2, y + 3)).toBeNull();
+    expect(forest.clutter(heli.x, heli.z, r)).toBe(false);
+    for (const piece of layOutParks(mv).pieces) expect(dist(piece, heli), piece.kind).toBeGreaterThan(r + 1);
+    for (const v of layout.vehicles) {
+      if (v === heli) continue;
+      const s = specs[v.model];
+      const reach = s.kind === 'plane' ? s.wingspan / 2 : Math.max(s.length, s.width) / 2;
+      expect(dist(v, heli), v.id).toBeGreaterThan(reach + r + 1);
+    }
+    // Facing the school: forward is (-sin yaw, -cos yaw).
+    const to = { x: school.x - heli.x, z: school.z - heli.z };
+    expect((-Math.sin(heli.yaw) * to.x - Math.cos(heli.yaw) * to.z) / Math.hypot(to.x, to.z)).toBeGreaterThan(0.99);
+  });
+
+  it('rests there, level, without crashing', () => {
+    const h = new Helicopter(spec);
+    h.place(mv, heli.x, heli.z, heli.yaw);
+    h.body.wake();
+    run(h, mv, 2);
+    expect(h.crashed).toBe(false);
+    expect(Math.abs(Math.asin(h.body.forward.y))).toBeLessThan(3 * rad);
   });
 });
 

@@ -3,6 +3,7 @@ import { Kind, pointInRing, type Airfield, type MillValley, type Place } from '.
 import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
 import { mooringRules, seaplaneAnchor, seaplaneBase } from './seaplane-base';
+import { layOutParks } from '../world/parks';
 
 /** Bushes and trunks, so nothing is parked in them. */
 export interface Clutter {
@@ -151,6 +152,66 @@ export function heliSpot(world: MillValley, field: Airfield, taken: { x: number;
   return best;
 }
 
+/** Tam Valley Elementary, as the map's points of interest name it. */
+const schoolName = 'Tamalpais Valley Elementary School';
+
+/**
+ * A spot for a helicopter on the ball field at Tam Valley Elementary (the mapped pitch nearest
+ * the school, within 150 m): the whole rotor disc over the field, the ground under it level
+ * within 0.3 m, clear of buildings, trees, the field's backstop and bleachers, and every other
+ * parked vehicle's reach by 2 m. Facing the school; the one nearest the field's middle, which
+ * leans out into the outfield. Null if there's no field or no room on it.
+ */
+export function schoolHeliSpot(world: MillValley, taken: { x: number; z: number; model: ModelId }[], plants?: Clutter): Place | null {
+  const school = world.pois.find((p) => p.kind === 'school' && p.name === schoolName);
+  if (!school) return null;
+  const middle = (ring: { x: number; z: number }[]) => ({
+    x: ring.reduce((t, p) => t + p.x, 0) / ring.length,
+    z: ring.reduce((t, p) => t + p.z, 0) / ring.length,
+  });
+  const fields = world.parks.pitches
+    .map((p) => ({ ring: p.ring, mid: middle(p.ring) }))
+    .filter((f) => f.ring.length >= 3 && Math.hypot(f.mid.x - school.x, f.mid.z - school.z) < 150)
+    .sort((a, b) => Math.hypot(a.mid.x - school.x, a.mid.z - school.z) - Math.hypot(b.mid.x - school.x, b.mid.z - school.z));
+  const field = fields[0];
+  if (!field) return null;
+  const ring = field.ring;
+  const rotor = specs.md500.wingspan / 2;
+  // The field's own equipment, and anything else of the parks' standing on it.
+  const pieces = layOutParks(world).pieces.filter((q) => Math.hypot(q.x - field.mid.x, q.z - field.mid.z) < 80);
+  const minX = Math.min(...ring.map((p) => p.x)),
+    maxX = Math.max(...ring.map((p) => p.x)),
+    minZ = Math.min(...ring.map((p) => p.z)),
+    maxZ = Math.max(...ring.map((p) => p.z));
+  let best: Place | null = null,
+    nearest = Infinity;
+  for (let x = minX; x <= maxX; x += 1)
+    for (let z = minZ; z <= maxZ; z += 1) {
+      const d = Math.hypot(x - field.mid.x, z - field.mid.z);
+      if (d >= nearest) continue;
+      const y = world.ground(x, z, 1e4).y;
+      if (y < world.waterLevel + 0.5) continue;
+      let ok = true,
+        lo = y,
+        hi = y;
+      for (let k = 0; k < 16 && ok; k++) {
+        const px = x + Math.cos((k * Math.PI) / 8) * rotor,
+          pz = z + Math.sin((k * Math.PI) / 8) * rotor;
+        if (!pointInRing(ring, px, pz)) ok = false;
+        const g = world.ground(px, pz, 1e4).y;
+        lo = Math.min(lo, g);
+        hi = Math.max(hi, g);
+      }
+      if (!ok || hi - lo > 0.3) continue;
+      if (pieces.some((q) => Math.hypot(q.x - x, q.z - z) < rotor + 2)) continue;
+      if (taken.some((t) => Math.hypot(t.x - x, t.z - z) < reach(t.model) + rotor + 2)) continue;
+      if (world.roadAt(x, z) || world.solid(x, z, rotor, y + 0.2, y + 3) || plants?.clutter(x, z, rotor + 0.5)) continue;
+      best = { x, z, yaw: Math.atan2(x - school.x, z - school.z) };
+      nearest = d;
+    }
+  return best;
+}
+
 export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   const p = world.places;
   const L = world.raceLength;
@@ -236,6 +297,11 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     const spot = carSpot(world, near, vehicles.filter((v) => v.id !== id), arrivals, plants);
     const v = vehicles.find((v) => v.id === id);
     if (spot && v) Object.assign(v, spot, { y: undefined });
+  }
+  // And an MD 500 out on the school's ball field.
+  {
+    const spot = schoolHeliSpot(world, vehicles, plants);
+    if (spot) vehicles.push({ id: 'school-heli', model: 'md500', ...spot });
   }
   for (const [models, near] of [
     [['bmx', 'roadBike', 'scooter'], p.start],
