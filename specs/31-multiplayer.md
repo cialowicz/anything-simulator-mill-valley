@@ -9,7 +9,7 @@ Up to 12 players on the home network play in one game, served from the Mac by `n
 - **`GET /net`** answers `{"lobby": true}`. The game asks for it at startup. A copy of the game served anywhere else, such as a static host or `npm run preview`, gets no answer, so it shows no **Join game** button and plays alone exactly as before.
 - **Every message is JSON.** The server checks each one's shape and drops anything else.
   - A message over 4 KB closes the connection.
-  - A player sends at most 20 messages a second, and the rest are dropped.
+  - A player sends at most 60 messages a second, and the rest are dropped. The game itself keeps well under that (see [Staying within the limit](#staying-within-the-limit)).
 - **Every 10 seconds the server pings each connection.** One that hasn't answered the previous ping is treated as disconnected.
 
 ## Joining
@@ -88,7 +88,7 @@ Your device sends where you are 15 times a second, even while paused. Each updat
 - **On foot:** your walking speeds, jumping, swimming, diving, parachute, the weapon in your hand and its aim, and a tumble or knockout as your body's center and orientation, with a [rag doll](34-ragdolls.md)'s 16 points relative to its pelvis.
 - **In a vehicle:** its model and paint, its position and rotation exactly as your screen draws it (a bike's lean included), its speed and steering, and its siren and cargo ramp.
 
-The server checks every update: numbers must be finite and inside the map, and names come from fixed lists. Each update is stamped with the server's clock when it arrives. Fifteen times a second, the server passes the new updates on to everyone else. A player sends at most 40 messages a second, which leaves room for chat on top of 15 updates.
+The server checks every update: numbers must be finite and inside the map, and names come from fixed lists. Each update is stamped with the server's clock when it arrives. Fifteen times a second, the server passes the new updates on to everyone else. Each update can carry what you fired and set off since the last, your rockets in flight and the police cars chasing you (see [What everyone sees and hears](#what-everyone-sees-and-hears)).
 
 ### How others are drawn
 
@@ -227,7 +227,7 @@ Your device works out what you hit, against the town as it draws it, and tells t
 
 - **Your hits show at once.** Someone your car runs into, or you shoot or swing at, falls on your screen at once, as in single player; the server's rag doll takes over when its snapshots say they're down (within 0.6 s).
 - **Offenses are your device's.** Whether a cop saw you run someone over or attack someone is decided on your device, against the cops as it draws them, as in single player. An officer at the station knocked flying by a player's vehicle is the server's call, and it tells that player.
-- **A chase is yours.** The police cars chasing you come out of traffic for you (as a take does) and are drawn only on your screen for now.
+- **A chase is yours, seen by all.** The police cars chasing you come out of traffic for you (as a take does) and your device drives them, as in single player. Everyone else sees them chase you (see [What everyone sees and hears](#what-everyone-sees-and-hears)).
 - **Missions stay on your device.** Monsters a story mission brings (a wave, a nest) are your device's own, alongside the town's; co-op missions come in phase 5.
 - **Traffic setting.** In the shared town the traffic is everyone's: your Traffic setting applies again when you leave the lobby.
 
@@ -240,6 +240,38 @@ The town's own vehicles (your fleet, parked around town) are shared too.
 - **Which.** Every vehicle the town starts with (the pickup, the planes, the helicopters, the parked town cars), but not your own car (the Maluch you start beside, which each player has) and not cars taken from traffic or chasing you. A device sends the vehicle's id with its pose while it drives one.
 - **Claiming.** Getting into one of the town's vehicles claims it. While someone drives it, the parked copy disappears from everyone else's town and they see the driver's instead. Nobody else can get in as its driver; they're offered a passenger seat.
 - **Where it's left.** When its driver gets out, the vehicle stays where they left it, on everyone's screen. The server remembers where each one was last left, and a player joining later finds them there.
+
+### Staying within the limit
+
+Every device stays in the shared town however hard its player plays. Holding a gun, firing a chain gun or a Vulcan, and blowing things up all stay well inside the server's 60 messages a second.
+
+- **One batch of town events per update.** What you do to the town goes out at most 15 times a second, with your pose, as one message of up to 20 events. More waits for the next batch.
+- **Aiming is sent 4 times a second.** A gun held up at people (they put their hands up for 3 s) goes out at most every 0.25 s, the newest aim only.
+- **Gunshots' alarms are merged.** Alarms within 30 m of each other in one batch go out as one, with the biggest radius. A batch has at most 4.
+- **Snapshots never stall.** A device takes in each snapshot before getting the next, so a slow device gets fewer, never a backlog. Its "taken in" is never dropped by the limit, even from a device that sends too much, so it can't be left waiting for a snapshot that never comes.
+- With the most a device sends (15 updates, 15 batches and 10 "taken in" a second), there's room left for chat and the lobby.
+
+### What everyone sees and hears
+
+Each update a device sends carries what its player did since the last one. The server passes it on with the update, and other devices play it 150 ms behind, as they draw the player.
+
+- **Shots.** Each shot's weapon, muzzle and where it ended, and what it hit. Others see its flash, tracer and puff of dust, sparks or "pow", and hear the gunshot from where it was fired, fading out with distance (heavy guns and cannon carry 500 m, hand guns 250 m). Fast guns send at most 4 shots of each weapon per update. That's enough for the tracers to look the same and still keeps the message small.
+- **Rockets in flight.** Every rocket, missile and shell of yours in flight: where it is and how fast it's going. Others see it fly, with its smoke trail, carried on along its velocity between updates. One missing from updates for 0.3 s is gone.
+- **Explosions.** Every blast your weapons or your vehicles set off: others see its fire and smoke and hear its boom. A car in traffic that blows up is the server's, and each device sees that one from the snapshots, so it isn't sent twice.
+- **Horns.** Your horn or bicycle bell, heard where you are.
+- **Police chasing you.** The cruisers in your chase and your roadblock, up to 4, with their models, positions, rotations, speeds and lights. Others see them drive, solid like other players' vehicles, with lights flashing and sirens wailing.
+- **Only seen and heard.** None of this hurts anyone on another device. What your shots and blasts do to the town goes to the server as events (above), and in a match, hits on players go as before.
+- **The weather and the time of day** are already everyone's (see [One time of day](#one-time-of-day)).
+- Each update stays under the server's 4 KB limit. If it would be over, the oldest shots are left out first, then the rockets.
+
+| Check | Pass condition |
+| --- | --- |
+| Batching town events (`outbox.test.ts`) | A gun held up for a second at 60 frames a second sends at most 4 aims, the newest. Alarms within 30 m merge, keeping the biggest radius; far apart they don't; a batch has at most 4. Other events keep their order. A batch has at most 20 events, and the rest wait. |
+| Sending effects (`outbox.test.ts`) | At most 4 shots per weapon in an update, the newest. Blasts and horns are kept. An update with many shots and rockets stays under 4 KB. |
+| Messages (`lobby-protocol.test.ts`) | A batch of up to 20 valid town events is accepted and a bad one is dropped from it. An update with shots, blasts, a horn, rockets and chase cars is accepted with only their known fields. Unknown weapons, bad numbers, over 4 chase cars or a chase car that isn't a vehicle pose are refused. |
+| Staying in the town (`lobby-server.test.ts`) | A device aiming and firing every frame for 3 s still gets its snapshots, and its shared town stays on. A device sending 100 messages a second, far past the limit, still gets its snapshots, and its shared town stays on. |
+| Passed on (`lobby-server.test.ts`) | One player's shot, blast, rocket and chase car reach the other with their update, and no effect is passed on twice. |
+| In the browser (e2e) | Two players near each other. One fires a pistol, and the other's screen shows that shot. |
 
 ### Checks
 

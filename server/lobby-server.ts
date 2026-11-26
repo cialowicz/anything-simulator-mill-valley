@@ -11,6 +11,8 @@ import { parseParty, type PartyProgress } from '../src/net/party.ts';
 import { presenceRules, type NetPose } from '../src/net/presence.ts';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/net/protocol.ts';
 import { clockRules } from '../src/net/town-clock.ts';
+import { outboxRules, type NetFx, type NetRocket } from '../src/net/outbox.ts';
+import type { RidePose } from '../src/net/presence.ts';
 import { townNetRules, type NetTakenCar, type TownEffect, type TownEvent, type TownSnapshot } from '../src/net/town-net.ts';
 
 /** The shared town (src/net/town-host.ts), which `npm run lan` loads through Vite. */
@@ -31,8 +33,12 @@ export interface TownHostLike {
 export const serverRules = {
   /** Bytes; a bigger message closes the connection. */
   maxMessage: 4096,
-  /** Messages a connection may send per second (15 poses plus room to chat); the rest are dropped. */
-  perSecond: 40,
+  /**
+   * Messages a connection may send per second; the rest are dropped, but for a "taken in". A
+   * flood guard against a runaway page: the game sends at most 15 poses, 15 batches of town
+   * events and 10 "taken in"s a second, leaving room for chat and the lobby.
+   */
+  perSecond: 60,
   pingMs: 10_000,
   expireMs: 5_000,
 };
@@ -115,8 +121,11 @@ export function attachLobby(server: Server, options: Options = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: serverRules.maxMessage });
   const connections = new Set<Connection>();
   let sentLines = 0;
-  /** Each player's newest pose, when it arrived, and whether it has gone out yet. */
-  const poses = new Map<string, { p: NetPose; time: number; sent: boolean }>();
+  /**
+   * Each player's newest pose, when it arrived, and whether it has gone out yet; the effects
+   * that came with it and any before it not yet passed on, and its rockets and chase cars.
+   */
+  const poses = new Map<string, { p: NetPose; time: number; sent: boolean; fx: NetFx[]; rk?: NetRocket[]; es?: RidePose[] }>();
 
   const send = (c: Connection, m: ServerMessage) => {
     if (c.socket.readyState === c.socket.OPEN) c.socket.send(JSON.stringify(m));
@@ -164,7 +173,9 @@ export function attachLobby(server: Server, options: Options = {}) {
     if (id === null) return;
     if (m.t === 'pose') {
       // Poses go out on their own timer, without the lobby.
-      poses.set(id, { p: m.p, time: now(), sent: false });
+      const before = poses.get(id);
+      const fx = [...(before && !before.sent ? before.fx : []), ...(m.fx ?? [])].slice(-outboxRules.held);
+      poses.set(id, { p: m.p, time: now(), sent: false, fx, ...(m.rk ? { rk: m.rk } : {}), ...(m.es ? { es: m.es } : {}) });
       town?.pose(id, m.p, now());
       // Getting into or out of one of the town's vehicles changes who has it; in capture the
       // flag, being near a flag takes, returns or captures it.
@@ -204,8 +215,10 @@ export function attachLobby(server: Server, options: Options = {}) {
       return;
     }
     if (m.t === 'town') {
-      const reply = town?.event(id, m.e);
-      if (reply && m.e.k === 'take') send(c, { t: 'took', id: m.e.id, car: reply.took });
+      for (const e of m.list) {
+        const reply = town?.event(id, e);
+        if (reply && e.k === 'take') send(c, { t: 'took', id: e.id, car: reply.took });
+      }
       return;
     }
     let result: Result;
@@ -278,8 +291,10 @@ export function attachLobby(server: Server, options: Options = {}) {
         c.window = t;
         c.count = 0;
       }
-      if (++c.count > serverRules.perSecond) return;
       const m = parseClientMessage(data.toString());
+      // Past the limit, the rest of the second is dropped; but never a "taken in", or the
+      // device would wait for a snapshot that never comes and fall out of the shared town.
+      if (++c.count > serverRules.perSecond && m?.t !== 'want') return;
       if (m) handle(c, m);
     });
     socket.on('close', () => {
@@ -317,12 +332,13 @@ export function attachLobby(server: Server, options: Options = {}) {
   }, options.pingMs ?? serverRules.pingMs);
   const relay = setInterval(() => {
     const time = now();
-    const fresh: { id: string; time: number; p: NetPose }[] = [];
+    const fresh: Extract<ServerMessage, { t: 'poses' }>['list'] = [];
     for (const [id, entry] of poses) {
       if (time - entry.time > presenceRules.stale) poses.delete(id);
       else if (!entry.sent) {
         entry.sent = true;
-        fresh.push({ id, time: entry.time, p: entry.p });
+        fresh.push({ id, time: entry.time, p: entry.p, ...(entry.fx.length ? { fx: entry.fx } : {}), ...(entry.rk ? { rk: entry.rk } : {}), ...(entry.es ? { es: entry.es } : {}) });
+        entry.fx = [];
       }
     }
     if (!fresh.length) return;

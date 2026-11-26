@@ -416,7 +416,8 @@ export class Simulation {
   /** A fighter's heat-seeker (specs/39-military-vehicles.md#the-f-16): its state, what it's on, and for how long. */
   seeker: { state: SeekerState; at?: V3; held: number; scan: number } = { state: 'off', held: 0, scan: 0 };
   /** Blasts this frame, for the effects and sound: `big` a vehicle blowing up, `shell` a tank shell bursting. */
-  readonly blasts: { at: V3; time: number; big?: boolean; shell?: boolean }[] = [];
+  /** Blasts this frame; `remote`, an NPC car the server blew up (everyone sees it from the snapshots). */
+  readonly blasts: { at: V3; time: number; big?: boolean; shell?: boolean; remote?: boolean }[] = [];
   /** The mounted weapon clicked empty since the renderer last looked. */
   dryFire = false;
   private aimSeed = 99;
@@ -3243,7 +3244,7 @@ export class Simulation {
       if (damage > 0) this.hurt(damage, true);
     }
     // A shockwave is dust, not fire.
-    if (!o.dust) this.blasts.push({ at: point, time: this.time, big: power === blastRules.vehicle || undefined, shell: o.shell || undefined });
+    if (!o.dust) this.blasts.push({ at: point, time: this.time, big: power === blastRules.vehicle || undefined, shell: o.shell || undefined, remote: o.remote || undefined });
     if (!o.remote) this.npcs?.alarm?.(point.x, point.z, blastRules.alarm);
   }
 

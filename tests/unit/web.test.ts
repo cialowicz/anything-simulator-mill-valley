@@ -304,7 +304,7 @@ describe('webs over the network', () => {
 
     const device = townSystems(h.world, { cars: 50, people: 80, benches: [], night: () => false });
     const feed = new TownFeed();
-    const client = { town: feed, serverNow: () => now + 1, send: () => {} } as unknown as LobbyClient;
+    const client = { town: feed, serverNow: () => now + 1, townEvent: () => {} } as unknown as LobbyClient;
     const sim = testGame();
     const shared = new SharedTown(device, () => client, sim);
     feed.add(now, s);

@@ -64,3 +64,51 @@ describe('messages from players', () => {
     for (const raw of bad) expect(parseClientMessage(raw), raw).toBeNull();
   });
 });
+
+describe('town events and effects from players', () => {
+  const ride = { k: 'ride', model: 'police', vid: 'police-chase-1', paint: null, x: 1, y: 0, z: 2, q: [0, 0, 0, 1], yaw: 0, speed: 20, steer: 0, siren: true, ramp: 0 };
+  const foot = { k: 'foot', x: 1, y: 2, z: 3, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: 'pistol', pitch: 0, tq: null };
+  const hit = { k: 'hit', on: 'person', id: 3, dmg: 20, push: [1, 0], at: [1, 1, 1], melee: false };
+
+  it('accepts a batch of town events, dropping a bad one from it', () => {
+    const list = [hit, { k: 'alarm', x: 1, z: 2, r: 40 }, { k: 'menace', o: [0, 1, 0], d: [0, 0, -1], r: 20 }];
+    expect(parseClientMessage(JSON.stringify({ t: 'town', list }))).toEqual({ t: 'town', list });
+    expect(parseClientMessage(JSON.stringify({ t: 'town', list: [hit, { k: 'nuke' }] }))).toEqual({ t: 'town', list: [hit] });
+    // One event alone, as an older page sends it.
+    expect(parseClientMessage(JSON.stringify({ t: 'town', e: hit }))).toEqual({ t: 'town', list: [hit] });
+    expect(parseClientMessage(JSON.stringify({ t: 'town', list: Array(21).fill(hit) }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'town', list: [{ k: 'nuke' }] }))).toBeNull();
+  });
+
+  it('accepts a pose with shots, blasts, a horn, rockets and chase cars, with only their known fields', () => {
+    const fx = [
+      { k: 'shot', w: 'chaingun', f: [1, 2, 3], t: [4, 5, 6], h: 'car' },
+      { k: 'shot', w: 'pistol', f: [1, 2, 3], t: [4, 5, 6] },
+      { k: 'blast', at: [1, 2, 3], big: 1 },
+      { k: 'blast', at: [1, 2, 3], sh: 1 },
+      { k: 'honk' },
+      { k: 'honk', bell: 1 },
+    ];
+    const m = { t: 'pose', p: foot, fx, rk: [[1, 2, 3, 40, 0, -10]], es: [ride] };
+    expect(parseClientMessage(JSON.stringify(m))).toEqual(m);
+    const extra = { ...m, fx: [{ ...fx[0], boom: 9 }], es: [{ ...ride, crown: true }] };
+    expect(parseClientMessage(JSON.stringify(extra))).toEqual({ ...m, fx: [fx[0]] });
+  });
+
+  it('refuses bad effects', () => {
+    const bad = [
+      { fx: [{ k: 'shot', w: 'laser', f: [1, 2, 3], t: [4, 5, 6] }] },
+      { fx: [{ k: 'shot', w: 'pistol', f: [1, 2, 'x'], t: [4, 5, 6] }] },
+      { fx: [{ k: 'shot', w: 'pistol', f: [1, 2, 3], t: [4, 5, 6], h: 'moon' }] },
+      { fx: [{ k: 'blast', at: [1e9, 2, 3] }] },
+      { fx: [{ k: 'fireworks' }] },
+      { fx: 'boom' },
+      { rk: [[1, 2, 3]] },
+      { rk: [[1, 2, 3, 1e6, 0, 0]] },
+      { es: Array(5).fill(ride) },
+      { es: [foot] },
+      { es: [{ ...ride, vid: undefined }] },
+    ];
+    for (const b of bad) expect(parseClientMessage(JSON.stringify({ t: 'pose', p: foot, ...b })), JSON.stringify(b)).toBeNull();
+  });
+});

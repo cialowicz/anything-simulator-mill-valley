@@ -381,7 +381,7 @@ describe('explosions in a shared town', () => {
     const client = {
       town: feed,
       serverNow: () => now + 1,
-      send: () => {},
+      townEvent: () => {},
     } as unknown as LobbyClient;
     const sim = testGame();
     const shared = new SharedTown(device, () => client, sim);
