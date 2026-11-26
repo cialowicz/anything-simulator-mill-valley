@@ -15,7 +15,7 @@
 - [Settings](specs/09-settings.md) — Low, Medium and High graphics, traffic on or off, mouse sensitivity, yoke-style flying, volume and time of day, applied at once and remembered by the browser.
 - [Sound](specs/10-sound.md) — Synthesized engines with a five-speed gearbox, tire squeal and crunch, wind, propeller and jet, horns, crash thumps, footsteps, honking NPC drivers and passing traffic.
 - [Traffic lights and stop signs](specs/11-traffic-control.md) — Mill Valley's real signals and stop signs from OpenStreetMap, plus stops where side streets meet bigger roads. NPC drivers obey them in their own style.
-- [Day and night](specs/12-day-and-night.md) — A 24-minute summer day (about 13 hours of daylight, an hour each of dusk and dawn, 9 hours of night) with a moving sun, sunset colors, stars, lit windows, streetlights, headlights, and a marine layer mornings and evenings.
+- [Day and night](specs/12-day-and-night.md) — A 24-minute summer day (about 13 hours of daylight, an hour each of dusk and dawn, 9 hours of night) with a moving sun, sunset colors, stars, lit windows, streetlights, headlights, and a marine layer that rolls in after 1 am and burns off by 10 am.
 - [Directions](specs/13-navigation.md) — A* routes along streets or trails to any place, turn-by-turn calls, the route on the minimap, and a big map on Tab.
 - [Car damage](specs/14-car-damage.md) — Condition lost in crashes, dents where you hit, steam, then smoke and lost power, a wrecked engine, and Delete to tow it back.
 - [Animals](specs/15-animals.md) — Dogs on leashes with a quarter of the townspeople, grazing deer herds with fawns, coyote packs and mountain lions that hunt a player on foot, all knocked over by cars. NPC traffic keeps off the airfield.

@@ -99,16 +99,14 @@ export function skyAt(hour: number): Sky {
   };
 }
 
-/** Marine layer thickness through the day: thick 5–9 am, clear 11 am–4 pm, back by 8 pm. */
+/** Marine layer thickness through the day: clear until 1 am, thick 3–8:30 am, burned off by 10 am. */
 const fogSchedule: [number, number][] = [
-  [0, 0.5],
-  [5, 1],
-  [9, 1],
-  [11, 0],
-  [16, 0],
-  [20, 1],
-  [23, 0.5],
-  [24, 0.5],
+  [0, 0],
+  [1, 0],
+  [3, 1],
+  [8.5, 1],
+  [10, 0],
+  [24, 0],
 ];
 export function fogAt(hour: number) {
   const h = ((hour % 24) + 24) % 24;
@@ -119,7 +117,7 @@ export function fogAt(hour: number) {
       return f0 + ((f1 - f0) * (h - h0)) / (h1 - h0);
     }
   }
-  return 0.5;
+  return fogSchedule[0][1];
 }
 
 /** Fog start and end for a marine layer thickness and the camera's height above the ground. */

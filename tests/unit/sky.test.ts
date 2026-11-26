@@ -102,10 +102,17 @@ describe('colors and lights', () => {
 });
 
 describe('marine layer', () => {
-  it('is thick in the morning and evening and clear in the afternoon', () => {
-    expect(fogAt(7)).toBeGreaterThan(0.9);
-    expect(fogAt(20)).toBeGreaterThan(0.9);
-    expect(fogAt(13)).toBeLessThan(0.05);
+  it('rolls in after 1 am, stays thick through the early morning, and burns off by 10 am', () => {
+    expect(fogAt(1)).toBeLessThan(0.05);
+    expect(fogAt(2)).toBeGreaterThan(0.3);
+    expect(fogAt(2)).toBeLessThan(0.7);
+    for (const h of [3, 5, 7, 8]) expect(fogAt(h)).toBeGreaterThan(0.9);
+    expect(fogAt(9)).toBeGreaterThan(0.4);
+    expect(fogAt(10)).toBeLessThan(0.05);
+  });
+
+  it('leaves the afternoon, evening and night before 1 am clear', () => {
+    for (const h of [11, 13, 16, 19, 20, 21.5, 23, 0, 0.5]) expect(fogAt(h)).toBeLessThan(0.05);
   });
 
   it('closes in to about 250 m near the ground and clears above 450 m', () => {
