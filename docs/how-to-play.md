@@ -73,6 +73,8 @@ Walk up to any vehicle and press **E**. There are 26 kinds to try.
 
 The Cessna 172 and A-37B jet are parked at **Richardson Bay Airfield**, an island airstrip in the bay. The C-130 Hercules is on the same apron, and another Cessna waits at the **Stinson Beach Airport** on the coast.
 
+Way up in the northwest corner, past the end of Shoreline Highway, is **Bolinas Ridge Air Base**: a 2.4 km runway on a plain below the headland's cliffs, with aircraft shelters, big hangars, a control tower, barracks, a mess hall, headquarters, a motor pool, fuel tanks, a water tower, a radar dome, an obstacle course and a firing range. Drive there up Route 1 past Bolinas Lagoon, or fast-travel.
+
 **Taking off**
 
 1. Get in and push **W** to add throttle.
@@ -284,7 +286,7 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 ## Getting around
 
 - **Tab** opens the big map. The minimap is at the bottom left.
-- The **pause menu** (Esc) has fast travel to Downtown Mill Valley, the Old Railroad Grade, Richardson Bay Airfield, Tam Valley Elementary, Hawk Hill (a lookout over the valley), Stinson Beach, Muir Beach, Sausalito, Tiburon, Stinson Beach Airport and the seaplane base. Each has a car waiting nearby. The start menu's **Start at** picks one of them to begin from, and remembers it.
+- The **pause menu** (Esc) has fast travel to Downtown Mill Valley, the Old Railroad Grade, Richardson Bay Airfield, Tam Valley Elementary, Hawk Hill (a lookout over the valley), Stinson Beach, Muir Beach, Sausalito, Tiburon, Stinson Beach Airport, the seaplane base and Bolinas Ridge Air Base. Each has a car waiting nearby. The start menu's **Start at** picks one of them to begin from, and remembers it.
 - **Directions** in the pause menu plan a route along the streets or trails to any of those places, or to the nearest ride, with turn-by-turn calls. Without a choice, directions lead to your current goal.
 - You can't fast-travel from inside a vehicle or with the police after you.
 - **Delete** (or Backspace) resets you or your vehicle if you get stuck.

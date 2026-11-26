@@ -230,8 +230,9 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   const shop = world.pois.find((poi) => poi.kind === 'motorcycle') ?? p.start;
   // A Cessna on each of the other airfields' aprons.
   p.airstrips.forEach((strip, i) => strip.aircraft.forEach((spot, j) => vehicles.push({ id: `strip-${i}-plane-${j}`, model: 'plane', ...spot })));
-  // An MD 500 helicopter on each airfield's apron.
+  // An MD 500 helicopter on each civilian airfield's apron.
   world.airfields.forEach((field, i) => {
+    if (field.military) return;
     const spot = heliSpot(world, field, vehicles);
     if (spot) vehicles.push({ id: i ? `strip-${i - 1}-heli` : 'heli', model: 'md500', ...spot });
   });
