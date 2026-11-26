@@ -13,7 +13,8 @@ export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gi
 export const activityRules = {
   storageKey: 'anything-simulator.activities.v1',
   talk: 3,
-  trial: { stop: 1, stopSpeed: 1.5, countdown: 3, timeout: 60 },
+  /** `again`: how long after a run ends R still races it again, s; `level`: a split this close is level, s. */
+  trial: { stop: 1, stopSpeed: 1.5, countdown: 3, timeout: 60, again: 30, level: 0.05 },
   dog: { circle: 90, offset: 45, bark: 8, find: 3, follow: 8, behind: 2, home: 6 },
   pizza: { shift: 5, near: 400, far: 1800, speed: 9, extra: 25, reach: 10, stopSpeed: 2 },
   photo: { reach: 25, aim: (30 * Math.PI) / 180 },
@@ -28,10 +29,13 @@ export interface ActivityHost {
   plane: unknown;
   active: { x: number; z: number; yaw: number; speed: number };
   message(text: string, seconds?: number): void;
+  /** Sets the vehicle you're driving down at rest at (x, z) facing `yaw`; false if it can't be. */
+  placeVehicle(x: number, z: number, yaw: number): boolean;
 }
 
 export interface ActivityProgress {
-  trials: Record<string, { best: number; medal: Medal | null }>;
+  /** Per trial: the best time and medal, and the checkpoint times of the best run (the last is the finish). */
+  trials: Record<string, { best: number; medal: Medal | null; splits?: number[] }>;
   rescues: number;
   pizzas: { delivered: number; stars: number; bestShift: number };
   photos: string[];
@@ -43,7 +47,17 @@ interface StorageLike {
 }
 
 type Running =
-  | { kind: 'trial'; trial: number; phase: 'countdown' | 'run'; clock: number; next: number; sinceGate: number }
+  | {
+      kind: 'trial';
+      trial: number;
+      phase: 'countdown' | 'run';
+      clock: number;
+      next: number;
+      sinceGate: number;
+      /** When each gate so far was passed, and the latest split against the best run (negative is ahead). */
+      times: number[];
+      split: number | null;
+    }
   | { kind: 'dog'; found: boolean; circle: { x: number; z: number }; bark: number }
   | { kind: 'pizza'; target: { x: number; z: number }; left: number; limit: number; done: number; stars: number; orders: number };
 
@@ -60,13 +74,23 @@ export function loadActivityProgress(storage: StorageLike | undefined, map?: Act
     return out;
   }
   if (!raw || typeof raw !== 'object') return out;
-  const trials = raw.trials as Record<string, { best?: unknown; medal?: unknown }> | undefined;
+  const trials = raw.trials as Record<string, { best?: unknown; medal?: unknown; splits?: unknown }> | undefined;
   if (trials && typeof trials === 'object')
     for (const [id, t] of Object.entries(trials)) {
-      if (map && !map.trials.some((tr) => tr.id === id)) continue;
+      const trial = map?.trials.find((tr) => tr.id === id);
+      if (map && !trial) continue;
       if (!t || typeof t.best !== 'number' || !(t.best > 0) || !Number.isFinite(t.best)) continue;
       const medal = ['gold', 'silver', 'bronze'].includes(t.medal as string) ? (t.medal as Medal) : null;
       out.trials[id] = { best: t.best, medal };
+      // Splits must be one per gate, increasing, and end at the best time.
+      const s = t.splits;
+      const fits =
+        Array.isArray(s) &&
+        s.length > 0 &&
+        (!trial || s.length === trial.gates.length) &&
+        s.every((v, i) => typeof v === 'number' && Number.isFinite(v) && v > 0 && (i === 0 || v > s[i - 1])) &&
+        Math.abs(s[s.length - 1] - t.best) < 1e-3;
+      if (fits) out.trials[id].splits = s as number[];
     }
   if (isCount(raw.rescues)) out.rescues = raw.rescues as number;
   const p = raw.pizzas as Record<string, unknown> | undefined;
@@ -80,6 +104,13 @@ export function loadActivityProgress(storage: StorageLike | undefined, map?: Act
 const compass = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
 /** Which way a point lies (+x east, +z south). */
 const direction = (dx: number, dz: number) => compass[(Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) + 8) % 8];
+
+/** A split against your best: "1.2 s ahead of your best", "0.4 s behind your best", or level. */
+export function splitText(delta: number, short = false) {
+  if (Math.abs(delta) < activityRules.trial.level) return short ? 'level' : 'level with your best';
+  const way = delta < 0 ? 'ahead' : 'behind';
+  return `${Math.abs(delta).toFixed(1)} s ${way}${short ? '' : way === 'ahead' ? ' of your best' : ' your best'}`;
+}
 
 export function clockTime(seconds: number) {
   const m = Math.floor(seconds / 60);
@@ -105,6 +136,8 @@ export class Activities {
   private stopped = new Map<number, number>();
   private primed = new Set<number>();
   private countdownShown = 0;
+  /** The trial R races again, and for how much longer once it's over. */
+  private again: { trial: number; left: number } | null = null;
 
   constructor(
     readonly map: ActivityMap,
@@ -211,12 +244,14 @@ export class Activities {
     const r = this.running;
     this.running = null;
     if (r.kind === 'pizza') this.endShift(r);
+    if (r.kind === 'trial') this.again = { trial: r.trial, left: activityRules.trial.again };
     host.message(why, 3);
     this.onChange?.();
   }
 
   private begin(run: Running, host: ActivityHost) {
     if (this.running) this.quit(host, 'Activity ended');
+    this.again = null;
     this.running = run;
     this.onChange?.();
   }
@@ -225,6 +260,7 @@ export class Activities {
   // Each frame
 
   step(dt: number, host: ActivityHost) {
+    if (this.again && (this.again.left -= dt) <= 0) this.again = null;
     const r = this.running;
     if (!r) this.armTrials(dt, host);
     else if (r.kind === 'trial') this.trial(dt, host, r);
@@ -252,10 +288,42 @@ export class Activities {
         this.stopped.clear();
         this.primed.delete(i);
         this.countdownShown = 0;
-        this.begin({ kind: 'trial', trial: i, phase: 'countdown', clock: 0, next: 0, sinceGate: 0 }, host);
-        host.message(`${t.name}! Get ready…`, 1);
+        this.startTrial(i, host);
       }
     });
+  }
+
+  private startTrial(i: number, host: ActivityHost) {
+    this.countdownShown = 0;
+    this.begin({ kind: 'trial', trial: i, phase: 'countdown', clock: 0, next: 0, sinceGate: 0, times: [], split: null }, host);
+    host.message(`${this.map.trials[i].name}! Get ready…`, 1);
+  }
+
+  /** The trial R would race again: the one running, or the last one for a while after it ends. */
+  private retryable(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless'>): number | null {
+    if (!host.car || host.plane || host.helpless) return null;
+    const r = this.running;
+    if (r) return r.kind === 'trial' ? r.trial : null;
+    return this.again?.trial ?? null;
+  }
+
+  /** Whether R would race a time trial again now. */
+  canRetry(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless'>) {
+    return this.retryable(host) !== null;
+  }
+
+  /** R: back to the start gate, stopped and facing the route, and into the countdown. */
+  retry(host: ActivityHost) {
+    const i = this.retryable(host);
+    if (i === null) return false;
+    const s = this.map.trials[i].start;
+    if (!host.placeVehicle(s.x, s.z, Math.atan2(-s.dx, -s.dz))) return false;
+    // A restart, not an ending: no "abandoned" message.
+    this.running = null;
+    this.stopped.clear();
+    this.primed.delete(i);
+    this.startTrial(i, host);
+    return true;
   }
 
   private trial(dt: number, host: ActivityHost, r: Extract<Running, { kind: 'trial' }>) {
@@ -279,22 +347,28 @@ export class Activities {
     if (r.sinceGate > activityRules.trial.timeout) return this.quit(host, 'Time trial abandoned: too long without a checkpoint');
     const g = t.gates[r.next];
     if (Math.hypot(g.x - host.active.x, g.z - host.active.z) > g.radius) return;
+    const record = this.progress.trials[t.id];
+    const best = record?.splits?.[r.next];
+    r.times.push(r.clock);
+    r.split = best === undefined ? null : r.clock - best;
     r.next++;
     r.sinceGate = 0;
     if (r.next < t.gates.length) {
-      host.message(`Checkpoint ${r.next} / ${t.gates.length} · ${clockTime(r.clock)}`, 1.5);
+      host.message(`Checkpoint ${r.next} / ${t.gates.length} · ${clockTime(r.clock)}${r.split === null ? '' : ` · ${splitText(r.split)}`}`, 2.5);
       return;
     }
     // Finished.
     const time = r.clock;
     const medal: Medal | null = time <= t.gold ? 'gold' : time <= t.silver ? 'silver' : time <= t.bronze ? 'bronze' : null;
-    const record = this.progress.trials[t.id];
     const better = !record || time < record.best;
     const rank = (m: Medal | null) => (m ? ['bronze', 'silver', 'gold'].indexOf(m) : -1);
-    this.progress.trials[t.id] = { best: better ? time : record.best, medal: rank(medal) > rank(record?.medal ?? null) ? medal : (record?.medal ?? null) };
+    const kept = rank(medal) > rank(record?.medal ?? null) ? medal : (record?.medal ?? null);
+    this.progress.trials[t.id] = better ? { best: time, medal: kept, splits: r.times } : { ...record, medal: kept };
     this.running = null;
+    this.again = { trial: r.trial, left: activityRules.trial.again };
     const won = medal ? `${medal[0].toUpperCase()}${medal.slice(1)} medal!` : 'No medal this time.';
-    host.message(`${t.name}: ${clockTime(time)} · ${won}${better && record ? ' New record!' : ''}`, 5);
+    const versus = !record ? '' : better ? ` New record, ${(record.best - time).toFixed(1)} s faster!` : ` ${(time - record.best).toFixed(1)} s off your best.`;
+    host.message(`${t.name}: ${clockTime(time)} · ${won}${versus} · R to race again`, 5);
     this.save();
   }
 
@@ -462,7 +536,8 @@ export class Activities {
       if (r.phase === 'countdown') return { text: `${t.name} · get ready`, target: null };
       const g: Gate = t.gates[r.next];
       const goal = r.clock <= t.gold ? `gold ${clockTime(t.gold)}` : r.clock <= t.silver ? `silver ${clockTime(t.silver)}` : `bronze ${clockTime(t.bronze)}`;
-      return { text: `${t.name} · ${clockTime(r.clock)} · checkpoint ${r.next + 1} / ${t.gates.length} · ${goal}`, target: { x: g.x, z: g.z, label: r.next === t.gates.length - 1 ? 'Finish' : 'Checkpoint' } };
+      const split = r.split === null ? '' : ` · ${splitText(r.split, true)}`;
+      return { text: `${t.name} · ${clockTime(r.clock)} · checkpoint ${r.next + 1} / ${t.gates.length} · ${goal}${split}`, target: { x: g.x, z: g.z, label: r.next === t.gates.length - 1 ? 'Finish' : 'Checkpoint' } };
     }
     if (r.kind === 'dog') {
       if (r.found) return { text: 'Bring Biscuit back to Maya', target: { ...this.map.maya, label: 'Maya' } };

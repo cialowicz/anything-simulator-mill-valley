@@ -1090,6 +1090,30 @@ export class Simulation {
     }
   }
 
+  /**
+   * Sets the car, truck or bike you're driving down at rest at (x, z) facing `yaw`, keeping
+   * its damage: a time trial's Race again (specs/24-activities.md). False, with a message, if
+   * it's wrecked or flooded or another vehicle stands there.
+   */
+  placeVehicle(x: number, z: number, yaw: number) {
+    const e = this.current;
+    const p = this.car;
+    if (this.paused || !e || !p || this.mode === 'passenger') return false;
+    if (p.flooded || e.condition <= 0) {
+      this.message('Tow the car back first · Delete');
+      return false;
+    }
+    if (this.occupied(e, x, z)) {
+      this.message('The start gate is blocked');
+      return false;
+    }
+    p.resetState();
+    p.place(this.world, x, z, yaw);
+    p.body.wake();
+    this.center();
+    return true;
+  }
+
   /** Sets a vehicle down at (or beside) its spot, repaired, at rest. */
   private restore(e: VehicleEntry, at: { x: number; z: number }) {
     const p = e.physics;

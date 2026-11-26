@@ -499,6 +499,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (spot) snapPhoto(spot.id);
   };
   extraKeys.KeyX = () => activities.quit(game, 'Activity ended');
+  // R in a car races the time trial again (on foot it reloads, in input.ts).
+  extraKeys.KeyR = () => {
+    if (!game.paused) activities.retry(game);
+  };
+  hud.retry = () => !activities.running && activities.canRetry(game);
   journal.extras = () => {
     const photos = loadPhotos();
     return {
@@ -756,6 +761,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const touchControls = new TouchControls(game, controls, {
     lobby: () => lobby.client?.status === 'open',
     usable: () => document.getElementById('prompt')!.textContent!.startsWith('Use ·'),
+    retry: () => activities.canRetry(game),
   });
   hud.touch = () => document.body.classList.contains('touch-play');
   const openChat = () => {

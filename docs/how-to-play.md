@@ -201,7 +201,7 @@ Bikes can get repairs and paint, but no weapons or armor.
 
 You can do these any time, as often as you like. Only one runs at a time, and **X** quits it.
 
-**Time trials.** Drive into a green start arch in any car or on any bike and stop. After 3-2-1, race through every checkpoint in order. Beat the gold, silver or bronze time for a medal.
+**Time trials.** Drive into a green start arch in any car or on any bike and stop. After 3-2-1, race through every checkpoint in order. Beat the gold, silver or bronze time for a medal. Once you've set a time, each checkpoint shows how you compare with your best run ("1.2 s ahead of your best"). Press **R** (or **Retry** on a touch screen) to go straight back to the start and race it again, mid-run or for 30 s after the finish.
 
 | Trial | Road |
 | --- | --- |
@@ -295,7 +295,7 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 | **Right-click** | Aim | | |
 | **1 2 3 4** | Bat, pistol, shotgun, rifle | | |
 | **Q** or **0** | Put the weapon away | | |
-| **R** | Reload | | |
+| **R** | Reload | Race the time trial again | |
 | **C** | Dive (in water) | | |
 | **H** | | Horn (or bell) | |
 | **L** | | Police lights and siren | |

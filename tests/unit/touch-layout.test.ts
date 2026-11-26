@@ -93,6 +93,12 @@ describe('the buttons', () => {
     expect(ids(b)).not.toContain('horn');
   });
 
+  it('in a car with a time trial to race again: Retry', () => {
+    const b = touchButtons({ ...onFoot, mode: 'car', retry: true });
+    expect(b.find((x) => x.id === 'retry')).toMatchObject({ label: 'Retry', key: 'KeyR', press: 'tap' });
+    expect(ids(touchButtons({ ...onFoot, retry: true }))).not.toContain('retry');
+  });
+
   it('in a plane: Brake, Use and Actions', () => {
     const b = touchButtons({ ...onFoot, mode: 'plane' });
     expect(ids(b).sort()).toEqual(['actions', 'jump', 'use']);
@@ -158,6 +164,8 @@ describe('prompts name buttons, not keys', () => {
     ['Engine wrecked · Delete to tow', 'Engine wrecked · Reset to tow'],
     ['Ramp open · B raises it', 'Ramp open · Ramp in ⋯ raises it'],
     ['A/D turn · W faster · S slower', 'Stick: turn, faster, slower'],
+    ['R · Race again', 'Retry · Race again'],
+    ['Miller Avenue Sprint: 1:42.3 · Gold medal! · R to race again', 'Miller Avenue Sprint: 1:42.3 · Gold medal! · Retry to race again'],
     ['⚠ Stall! Lower the nose and add throttle', '⚠ Stall! Lower the nose and add throttle'],
     ['', ''],
   ])('%s', (text, shown) => {

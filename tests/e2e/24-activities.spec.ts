@@ -67,6 +67,23 @@ test('race a time trial, find Biscuit, deliver a pizza and take a photo', async 
   await place(trial.gate.x, trial.gate.z, yaw);
   await advanceTime(page, 300);
   await expect(page.locator('#objective')).toHaveText(new RegExp(`checkpoint 2 / ${trial.gates}`));
+  // R races it again from the start gate.
+  await page.keyboard.press('r');
+  await advanceTime(page, 200);
+  await expect(page.locator('#objective')).toHaveText(/Miller Avenue Sprint · get ready/);
+  const back = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.active);
+  expect(Math.hypot(back.x - trial.start.x, back.z - trial.start.z)).toBeLessThan(2);
+  // With a best run saved, the checkpoint shows the split against it.
+  await page.evaluate(() => {
+    const { activities } = (window as unknown as { simulator: Sim }).simulator;
+    const t = activities.map.trials[0];
+    activities.progress.trials[t.id] = { best: t.gates.length * 90, medal: null, splits: t.gates.map((_, i) => (i + 1) * 90) };
+  });
+  await advanceTime(page, 3500);
+  await place(trial.gate.x, trial.gate.z, yaw);
+  await advanceTime(page, 300);
+  await expect(page.locator('#prompt')).toHaveText(/Checkpoint 1 \/ \d+ · .* · \d+\.\d s ahead of your best/);
+  await expect(page.locator('#objective')).toHaveText(/checkpoint 2 \/ .* · \d+\.\d s ahead$/);
   await page.keyboard.press('x');
   await advanceTime(page, 200);
   await expect(page.locator('#objective')).not.toHaveText(/Miller/);

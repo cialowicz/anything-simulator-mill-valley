@@ -7,7 +7,7 @@ Things to do around Mill Valley besides the story, any time and as often as you 
 ## Starting and stopping
 
 - Only one activity runs at a time, and its objective replaces the story's in the HUD, the gold beacon and the minimap star. The story keeps going underneath, and its objective comes back when the activity ends.
-- **X** quits the running activity.
+- **X** quits the running activity. **R** races the last time trial again (see Racing again).
 - The minimap shows a checkered flag at each time trial's start, a camera at each photo spot (gray once photographed), and a blue dot for Maya and Chef Gio.
 - Maya and Chef Gio stand at their places with a blue **?** over them while they have something for you. They talk with **E** like the story's people.
 - The journal (**J**) lists your medals and best times, Biscuit rescues, deliveries, and a photo album.
@@ -27,7 +27,9 @@ Four routes follow real roads. Each is built from the edges with its road's name
 - **Checkpoints.** Gates stand every 250 m along the route and at the finish. You must pass each one in order, within the road's half-width plus 6 m. Only the next gate and the start gates are drawn, and only drawn gates are solid: their legs, the ballast blocks at their feet, and the banner hanging 3.7 m up. The air race's gates on the Old Railroad Grade are always solid.
 - **Quitting.** Getting out, flying, going 60 s without reaching the next gate, or pressing **X** abandons the run.
 - **Medals.** A reference time comes from driving the route at its limits. Speed is capped by the bends, at most √(6 m/s² × radius), and by the road: 28 m/s paved, 16 m/s dirt. A forward pass accelerates at 3.5 m/s², and a backward pass brakes at 6 m/s². Gold is within 115% of the reference, silver within 140%, bronze within 175%.
-- **Records.** Your best time and best medal per trial are saved. A finish shows your time, the medal, and whether it beat your record.
+- **Records.** Your best time and best medal per trial are saved, along with the checkpoint times (splits) of your best run. A finish shows your time, the medal, and how it compares with your record: "New record, 1.2 s faster!" or "0.8 s off your best".
+- **Splits.** Once a trial has a saved best run, each checkpoint shows how you compare with that run at the same gate: "Checkpoint 3 / 10 · 0:42.1 · 1.2 s ahead of your best", "0.4 s behind your best", or "level with your best" within 0.05 s. The latest split stays on the objective line until the next checkpoint. A record saved before splits existed shows none until you set a new best.
+- **Racing again.** **R** while driving puts you back in the start gate, stopped and facing down the route, and starts the countdown. It works during a run (a quick restart), and for 30 s after a run ends, finished or abandoned, while you're in a car, truck or bike and no other activity has started. Meanwhile the prompt reads "R · Race again", and the finish message ends "R to race again". On a touch screen a **Retry** button stands beside Use while driving. A retry isn't a repair: the vehicle keeps its damage.
 
 ## Lost dog
 
@@ -62,8 +64,10 @@ Progress is saved under `anything-simulator.activities.v1` and photos under `any
 | Trial routes | `tests/unit/activities.test.ts`, on the real map: all four trials are found, 1.2 km or longer, continuous (no gap over 1 m), and start on their road. Climbs start at their lowest end. Checkpoints are 200–250 m apart. |
 | Medal times | A straight 1 km road's reference time is 1000/28 s plus the time lost accelerating. A tight bend lowers the speed through it. Gold < silver < bronze, and each trial's bronze needs an average under 20 m/s. |
 | Time trial run | In a scripted run, stopping in the start gate starts the countdown, gates passed out of order don't count, and finishing within the gold time saves gold and the time. Leaving the vehicle abandons the run. |
+| Splits | A second run compares each checkpoint with the best run's: ahead, behind, or level. A slower finish keeps the old best and its splits; a faster one replaces both. Saved splits that don't match the trial's gates, or aren't increasing, are dropped and the best time kept. |
+| Racing again | R during a run, or within 30 s of its end, puts the vehicle stopped in the start gate facing the route and starts the countdown. It does nothing on foot, after 30 s, or once another activity starts. |
 | Lost dog | Talking to Maya starts the search. The search circle holds Biscuit but isn't centered on him. Bark hints name the right direction. Walking up finds him, he follows, and reaching Maya counts a rescue. |
 | Deliveries | Talking to Chef Gio starts a shift. Order targets are houses 400–1800 m away, at the curb. Delivering early gives 3 stars, and time running out ends the shift. |
 | Photos | Every spot has a subject in line of sight. P near a spot facing the subject takes the photo, and facing away gives a hint. |
 | Saving | Saved progress loads back. Bad data (unknown trial, a negative time, a fractional count, an unknown photo) is dropped without losing the rest. |
-| In the browser | The e2e test drives a time trial to its first checkpoint, finds Biscuit and brings him home, delivers a pizza, and takes a photo, checking the HUD and journal along the way. |
+| In the browser | The e2e test drives a time trial to its first checkpoint, presses R to race again from the start gate, sees a split against a saved best, finds Biscuit and brings him home, delivers a pizza, and takes a photo, checking the HUD and journal along the way. |

@@ -33,6 +33,13 @@ class Host implements ActivityHost {
   message(text: string) {
     this.messages.push(text);
   }
+  placed: { x: number; z: number; yaw: number }[] = [];
+  placeVehicle(x: number, z: number, yaw: number) {
+    if (!this.car || this.plane) return false;
+    this.placed.push({ x, z, yaw });
+    this.active = { x, z, yaw, speed: 0 };
+    return true;
+  }
   at(p: { x: number; z: number }, speed = 0) {
     this.active = { ...this.active, x: p.x, z: p.z, speed };
   }
@@ -176,6 +183,153 @@ describe('a time trial run', () => {
   });
 });
 
+/** Drives into the trial's start gate, stops, and waits out the countdown. */
+function startTrial(a: Activities, host: Host, trial = map.trials[0]) {
+  host.drive();
+  host.at({ x: trial.start.x + 40, z: trial.start.z }, 10);
+  run(a, host, 0.2);
+  host.at(trial.start);
+  run(a, host, 1.5);
+  run(a, host, 3.2);
+  expect(a.running).toMatchObject({ kind: 'trial', phase: 'run' });
+}
+
+/** Runs the clock to `clock` s into the run, then takes gate `i`. */
+function gateAt(a: Activities, host: Host, i: number, clock: number, trial = map.trials[0]) {
+  const r = () => a.running as Extract<Activities['running'], { kind: 'trial' }>;
+  while (r().clock + 0.05 < clock) a.step(0.05, host);
+  a.step(clock - r().clock, host);
+  host.at(trial.gates[i], 20);
+  a.step(0.001, host);
+}
+
+/** Takes every gate, `gap` s apart. */
+function race(a: Activities, host: Host, gap: number, trial = map.trials[0]) {
+  trial.gates.forEach((_, i) => gateAt(a, host, i, gap * (i + 1), trial));
+}
+
+describe('splits against your best run', () => {
+  const trial = map.trials[0];
+  const n = trial.gates.length;
+
+  it('saves the best run\'s checkpoint times and compares the next run with them', () => {
+    const storage = new Memory();
+    const host = new Host();
+    const a = new Activities(map, { storage });
+    startTrial(a, host);
+    // No best yet: plain checkpoint times.
+    race(a, host, 20);
+    expect(host.messages.filter((m) => /Checkpoint/.test(m)).every((m) => !/best/.test(m))).toBe(true);
+    const first = loadActivityProgress(storage, map).trials[trial.id];
+    expect(first.splits).toHaveLength(n);
+    expect(first.splits![0]).toBeCloseTo(20, 1);
+    expect(first.splits![n - 1]).toBeCloseTo(first.best, 5);
+    for (let i = 1; i < n; i++) expect(first.splits![i]).toBeGreaterThan(first.splits![i - 1]);
+
+    // 1.2 s faster to the first gate, then 2.3 s slower to the second.
+    host.messages = [];
+    expect(a.retry(host)).toBe(true);
+    run(a, host, 3);
+    gateAt(a, host, 0, 18.8);
+    expect(host.messages.at(-1)).toBe(`Checkpoint 1 / ${n} · 0:18.8 · 1.2 s ahead of your best`);
+    expect(a.objective(host)!.text).toMatch(/ · 1\.2 s ahead$/);
+    gateAt(a, host, 1, 42.3);
+    expect(host.messages.at(-1)).toBe(`Checkpoint 2 / ${n} · 0:42.3 · 2.3 s behind your best`);
+    // Finish slower overall: the old best and its splits stay.
+    for (let i = 2; i < n; i++) gateAt(a, host, i, 42.3 + (i - 1) * 20);
+    expect(a.running).toBeNull();
+    expect(host.messages.at(-1)).toMatch(/ 2\.3 s off your best\. · R to race again$/);
+    expect(loadActivityProgress(storage, map).trials[trial.id]).toEqual(first);
+
+    // A faster run replaces both.
+    a.retry(host);
+    run(a, host, 3);
+    host.messages = [];
+    race(a, host, 19);
+    expect(host.messages.filter((m) => /ahead of your best/.test(m))).toHaveLength(n - 1);
+    expect(host.messages.at(-1)).toMatch(new RegExp(`New record, ${(n * 1).toFixed(1)} s faster! · R to race again$`));
+    const second = loadActivityProgress(storage, map).trials[trial.id];
+    expect(second.best).toBeCloseTo(first.best - n, 1);
+    expect(second.splits![0]).toBeCloseTo(19, 1);
+  });
+
+  it('says level within 0.05 s', () => {
+    const host = new Host();
+    const a = new Activities(map, { storage: new Memory() });
+    startTrial(a, host);
+    race(a, host, 20);
+    a.retry(host);
+    run(a, host, 3);
+    host.messages = [];
+    gateAt(a, host, 0, 20.03);
+    expect(host.messages.at(-1)).toMatch(/level with your best$/);
+    expect(a.objective(host)!.text).toMatch(/ · level$/);
+  });
+});
+
+describe('racing again', () => {
+  const trial = map.trials[0];
+  const yaw = Math.atan2(-trial.start.dx, -trial.start.dz);
+
+  it('after a finish, R puts you stopped in the start gate facing the route and counts down', () => {
+    const host = new Host();
+    const a = new Activities(map, { storage: new Memory() });
+    startTrial(a, host);
+    race(a, host, 15);
+    expect(a.running).toBeNull();
+    expect(a.canRetry(host)).toBe(true);
+    run(a, host, 10);
+    expect(a.retry(host)).toBe(true);
+    expect(host.placed.at(-1)).toEqual({ x: trial.start.x, z: trial.start.z, yaw });
+    expect(a.running).toMatchObject({ kind: 'trial', trial: 0, phase: 'countdown', clock: 0 });
+    expect(host.messages.at(-1)).toBe(`${trial.name}! Get ready…`);
+    run(a, host, 3.2);
+    expect(host.messages).toContain('Go!');
+    expect(a.running).toMatchObject({ phase: 'run', next: 0 });
+  });
+
+  it('restarts a run in progress', () => {
+    const host = new Host();
+    const a = new Activities(map, { storage: new Memory() });
+    startTrial(a, host);
+    gateAt(a, host, 0, 20);
+    expect(a.running).toMatchObject({ next: 1 });
+    host.at(trial.gates[1], 25);
+    host.messages = [];
+    expect(a.retry(host)).toBe(true);
+    expect(a.running).toMatchObject({ kind: 'trial', phase: 'countdown', next: 0, clock: 0 });
+    expect(host.messages.some((m) => /abandoned/i.test(m))).toBe(false);
+    expect(host.active).toMatchObject({ x: trial.start.x, z: trial.start.z, speed: 0 });
+  });
+
+  it('is offered after an abandoned run too, but not on foot, after 30 s, or once something else starts', () => {
+    const host = new Host();
+    const a = new Activities(map, { storage: new Memory() });
+    expect(a.canRetry(host)).toBe(false);
+    host.drive();
+    expect(a.retry(host)).toBe(false);
+    startTrial(a, host);
+    a.quit(host, 'Activity ended');
+    expect(a.canRetry(host)).toBe(true);
+    host.walk();
+    expect(a.canRetry(host)).toBe(false);
+    expect(a.retry(host)).toBe(false);
+    host.drive();
+    run(a, host, 31);
+    expect(a.canRetry(host)).toBe(false);
+    expect(a.retry(host)).toBe(false);
+    // Offered again after the next run, until Gio's shift starts.
+    startTrial(a, host);
+    a.quit(host, 'Activity ended');
+    host.walk();
+    host.at({ x: map.gio.x + 1, z: map.gio.z });
+    a.finishTalk('gio', host, true);
+    host.drive();
+    expect(a.canRetry(host)).toBe(false);
+    expect(a.running?.kind).toBe('pizza');
+  });
+});
+
 describe('the lost dog', () => {
   it('starts with Maya, hides Biscuit in the search circle, barks the way, and counts the rescue', () => {
     const storage = new Memory();
@@ -272,5 +426,21 @@ describe('saved activities', () => {
     expect(p.rescues).toBe(0);
     expect(p.pizzas).toEqual({ delivered: 4, stars: 9, bestShift: 3 });
     expect(p.photos).toEqual([map.photos[0].id]);
+  });
+
+  it('drops splits that don\'t fit the trial, keeping the best time', () => {
+    const n = map.trials[0].gates.length;
+    const good = Array.from({ length: n }, (_, i) => (i + 1) * 10);
+    const check = (splits: unknown) => {
+      const storage = new Memory();
+      storage.setItem('anything-simulator.activities.v1', JSON.stringify({ trials: { miller: { best: n * 10, medal: null, splits } } }));
+      return loadActivityProgress(storage, map).trials.miller;
+    };
+    expect(check(good)).toEqual({ best: n * 10, medal: null, splits: good });
+    expect(check(good.slice(1))).toEqual({ best: n * 10, medal: null });
+    expect(check([...good.slice(0, -2), good[n - 1], good[n - 2]])).toEqual({ best: n * 10, medal: null });
+    expect(check(good.map((v, i) => (i === 0 ? -1 : v)))).toEqual({ best: n * 10, medal: null });
+    expect(check(good.map((v, i) => (i === n - 1 ? v + 5 : v)))).toEqual({ best: n * 10, medal: null });
+    expect(check('fast')).toEqual({ best: n * 10, medal: null });
   });
 });

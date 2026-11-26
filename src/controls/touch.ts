@@ -27,10 +27,12 @@ export interface TouchHooks {
   lobby: () => boolean;
   /** There's something to use (the HUD's prompt starts with Use). */
   usable: () => boolean;
+  /** A time trial R would race again. */
+  retry?: () => boolean;
 }
 
 /** What the player is doing, for the buttons. */
-export function situationOf(game: Simulation, lobby: boolean): TouchSituation {
+export function situationOf(game: Simulation, lobby: boolean, retry = false): TouchSituation {
   const c = game.current;
   const spec = c?.spec;
   const fall = game.walker.fall;
@@ -44,6 +46,7 @@ export function situationOf(game: Simulation, lobby: boolean): TouchSituation {
     ramp: spec?.kind === 'plane' && Boolean(spec.ramp),
     helicopter: spec?.kind === 'plane' && Boolean(spec.rotor),
     bicycle: spec?.kind === 'car' && spec.bike === 'bicycle',
+    retry: retry && game.mode !== 'passenger',
     lobby,
   };
 }
@@ -130,7 +133,7 @@ export class TouchControls {
       this.reset();
       return;
     }
-    const s = situationOf(this.game, this.hooks.lobby());
+    const s = situationOf(this.game, this.hooks.lobby(), this.hooks.retry?.() ?? false);
     this.situation = s;
     this.chat.hidden = !s.lobby;
     // A button is never swapped out from under a finger.
