@@ -26,7 +26,7 @@ A player's guide to the game: getting around, the missions, the monsters, and ev
 ## Getting started
 
 1. Click **Character** on the start menu to make your character: name, skin, height, build, hair, facial hair, glasses and clothes. **Surprise me** picks something random.
-2. Pick where to start in **Start at** (downtown, the trailhead, the airfield, Hawk Hill, the beach towns…), then click **Play**. The mouse is captured so you can look around. **Esc** lets it go and pauses.
+2. Pick where to start in **Start at** (downtown, the trailhead, the airfield, the air base, Hawk Hill, the beach towns…), and under **Play as** whether to play as yourself or a [superhero](#superheroes). Then click **Play**. The mouse is captured so you can look around. **Esc** lets it go and pauses.
 3. Downtown, you're standing on Lytton Square, next to a green Fiat 126p "Maluch". Walk up to it and press **E** to get in. Every other start has a car waiting nearby too.
 4. Mayor Rosa is just down the sidewalk with a yellow **!** over her head. Talk to her to start the story, or just go explore.
 
@@ -43,7 +43,7 @@ The box at the top right always tells you what to do next, and the arrow at the 
 
 ## Driving and riding
 
-Walk up to any vehicle and press **E**. There are 26 kinds to try.
+Walk up to any vehicle and press **E**. There are 30 kinds to try, plus Brooding Benevolent Billionaire's Nightcar.
 
 | Kind | Vehicles |
 | --- | --- |
@@ -52,9 +52,10 @@ Walk up to any vehicle and press **E**. There are 26 kinds to try.
 | Police | Police cruiser (press **L** for lights and siren) |
 | Bicycles | BMX, Road bike, Mountain bike |
 | Motorcycles | Scooter, Dirt bike, Sport bike, Cruiser |
-| Airplanes | Cessna 172, Cessna A-37B jet, C-130 Hercules |
+| Military | Humvee, M1 Abrams tank (at Bolinas Mesa Air Base; Humvees at Richardson Bay Airfield, and a tank and a Humvee at the police station) |
+| Airplanes | Cessna 172, Cessna A-37B jet, C-130 Hercules, F-16 Fighting Falcon (at the air base and Richardson Bay Airfield) |
 | Seaplanes | Piper Super Cub, de Havilland Beaver |
-| Helicopters | MD 500 |
+| Helicopters | MD 500, AH-64 Apache (at the air base and Richardson Bay Airfield) |
 
 - **W** is the gas, **S** brakes and then reverses, **A/D** steer, and **Space** is the handbrake. Pull it in a corner to slide around!
 - Every vehicle has its own grip. The sports car, coupe and police cruiser can power-slide, and anything slides on dirt and grass.
@@ -63,17 +64,18 @@ Walk up to any vehicle and press **E**. There are 26 kinds to try.
 - **Traffic** keeps to its lanes, the speed limit and one-way streets, waits at lights and stop signs, and gives way at junctions. Drivers wait behind your car while you're in it, and steer round it once you've left it.
 - **Taking cars:** walk up to a slow or stopped car in traffic and press **E**. Most drivers stop when you step in front of them. Some steer around you, and a few reckless ones don't stop at all.
 - **Parked cars** on driveways and residential streets become real cars when you get close, so you can take those too.
-- **Riding together:** when you're playing with others, walk up to a car someone else is driving and press **E** to ride along. You can't steer, but you can look around, and **V** shows the view from your seat. SUVs, hatchbacks and sedans seat 5, the minivan 7, the pickup 3, the sports car 2, the Cessna 4, the A-37 2, the C-130 12, the Super Cub 2 (one behind the other), the Beaver 6, and the MD 500 5. Scooters, sport bikes and cruisers have a pillion seat. Jump out of the C-130's open ramp in flight!
+- **Riding together:** when you're playing with others, walk up to a car someone else is driving and press **E** to ride along. You can't steer, but you can look around, and **V** shows the view from your seat. SUVs, hatchbacks and sedans seat 5, the minivan 7, the pickup 3, the sports car 2, the Cessna 4, the A-37 2, the C-130 12, the Super Cub 2 (one behind the other), the Beaver 6, and the MD 500 5. Scooters, sport bikes and cruisers have a pillion seat. Jump out of the C-130's open ramp in flight! If the driver's Wi-Fi drops for a moment, you keep your seat; the ride only ends if they're gone for 15 seconds.
 - **Getting out:** **E** works at any speed. Slow, and you tuck and roll. Fast, and you ragdoll down the road, and it hurts a lot.
 - **Watch out for people:** townspeople jump out of the way of cars they see coming, but a car from behind, or one that follows them, knocks them flying like a rag doll. They get back up and run off, and if a cop sees it, the police come after you.
 - **Damage:** crashes dent the car where you hit. A badly damaged car steams, then smokes and loses power, and finally the engine is wrecked. **Delete** tows it back to its spot, good as new, or a garage fixes it.
+- **Explosions:** at 0% a vehicle catches fire (**On fire! Get out · E**) and blows up 5 seconds later, or at once from a big enough hit like a rocket. The fireball knocks people over, hurts you, shoves cars away and can set them off too. Big vehicles take much more: a bike or a Maluch goes up quickly, and a tank takes a beating. What's left is a charred shell; get in and press **Delete** to tow it back.
 - **Your car:** a car you leave behind drives itself home once you can't see it. You can make any car or bike *yours* at a garage or in the pause menu, and it will wait for you at the start.
 
 ## Flying
 
-The Cessna 172 and A-37B jet are parked at **Richardson Bay Airfield**, an island airstrip in the bay. The C-130 Hercules is on the same apron.
+The Cessna 172 and A-37B jet are parked at **Richardson Bay Airfield**, an island airstrip in the bay. The C-130 Hercules is on the same apron. Past the A-37B, on the free end of the apron, a detachment from the air base waits: two F-16s, two Apaches and two Humvees.
 
-Out on the Bolinas mesa, west of the little town of Bolinas, is **Bolinas Mesa Air Base**: a 2.4 km runway with aircraft shelters, big hangars, a control tower, barracks, a mess hall, headquarters, a motor pool, fuel tanks, a water tower, a radar dome, an obstacle course and a firing range. Drive there along Mesa Road from Bolinas, or fast-travel.
+Out on the Bolinas mesa, west of the little town of Bolinas, is **Bolinas Mesa Air Base**: a 2.4 km runway with aircraft shelters, big hangars, a control tower, barracks, a mess hall, headquarters, a motor pool, fuel tanks, a water tower, a radar dome, an obstacle course and a firing range. Drive there along Mesa Road from Bolinas, or fast-travel, which sets you down right behind the row of Humvees and tanks.
 
 **Humvees and tanks** stand in a row in front of the base's motor pool, three of each. Their guns ride on turrets that swing to wherever you look, so aim with the mouse and click to fire:
 
@@ -82,9 +84,13 @@ Out on the Bolinas mesa, west of the little town of Bolinas, is **Bolinas Mesa A
 - Behind them, the camera looks along your aim from over the turret, so the crosshair sits above the vehicle and you can aim at things far away.
 - Ammo never runs out, and a garage will repair them but won't fit any extra parts.
 
+![Behind an M1 Abrams tank at the air base as its 120 mm shell bursts into a fireball on a Humvee down the row](screenshots/tank-firing.jpg)
+
 Three **AH-64 Apache** helicopters stand on the helipads at the east end of the flight line. Fly one like the MD 500. Its 30 mm chain gun under the chin swings to the crosshair: click (or hold) to fire rounds that burst where they land. **F** fires Hydra rockets straight ahead from the pods on its stub wings. Hold the **right mouse button** to look around without steering, and the gun follows your look.
 
 Three **F-16 Fighting Falcons** wait in the aircraft shelters at the west end of the flight line. Taxi out, take off at full throttle, and press **G** to raise the gear. Click (or hold) to fire the 20 mm Vulcan straight ahead, where the green cross on the flight display points. Point the nose at a vehicle and hold it there: a dashed box appears around it, and after a second it turns solid red with **LOCK** on the weapon panel and a high tone. Then press **F** to fire a Sidewinder, which steers itself to the target. Without a lock, a missile flies straight ahead. On a touch screen, use the **Fire** and **Missile** buttons.
+
+![An F-16 with its gear up, low over the golden hills of the Bolinas mesa](screenshots/f-16-over-bolinas.jpg)
 
 **Taking off**
 
@@ -128,14 +134,14 @@ A wooden dock at the **seaplane base** (in the fast-travel list), on the bay's c
 
 **The helicopter**
 
-An **MD 500** helicopter waits on the apron at each airfield. Climb in and wait a few seconds while the rotor spools up.
+An **MD 500** helicopter waits on the apron at Richardson Bay Airfield, and another on Tam Valley Elementary's ball field. Climb in and wait a few seconds while the rotor spools up.
 
 - **W/S** raise and lower the collective, and it stays where you leave it. Raise it past about 60% to lift off and climb. Lower it to come down.
 - **Look down to fly forward.** The nose tips down with your look and the helicopter goes. Tipping the nose spends some lift, so it sinks unless you raise the collective a little. **Look up to slow down**: the nose comes back, and at speed it climbs as it slows. Look level and slow, and it settles into a hover.
 - **The mouse turns it** left and right. **A/D** slide sideways.
 - Hold **Space** to hover: it stops wherever it is and holds its height, and keeps hovering when you let go.
 - Coming down near the ground, it slows itself and settles softly onto its skids, so you can land anywhere. Just don't touch the ground with a rotor blade!
-- Bail out with **E** and the empty helicopter sets itself down.
+- Bail out with **E** and the empty helicopter sets itself down. As from any aircraft, you free-fall until **E** (or **Space**) opens your parachute; it never opens by itself.
 
 **Lights**
 
@@ -173,6 +179,10 @@ In the menu, **Play as** picks **Human** (yourself, the default) or **Superhero*
 | Steelsuit | **1** blasters (ready from the start): click to fire a bolt from his palm that knocks things flying. **2** missiles that burst like an RPG. **Jump, then press Space again** to fly: WASD to fly around, Space up, C down, and **Shift+W** to boost the way you look. Come down onto the ground to land. Very tough armor. |
 | Brooding Benevolent Billionaire | **1** wingblades (ready from the start): click to throw one; it knocks people over and flies back to his hand. **2** grappling gun: aim at a wall and click to be pulled up over its top and launched into a glide. **Space in the air** opens his cape to glide (W dives, S floats, Space again folds it). **F** calls the **Nightcar**, a fast armored car with machine guns, to pull up beside him. |
 | Mr. Hangreen | 2.6 m tall and the toughest of all. **1** smash (ready from the start): huge punches. **2** ground pound: a shockwave that throws everything around him (in the air he dives down for a bigger one). **3** throw: click by a car, a bike, a person, an animal or a monster to lift it over his head, and click again to throw it. Cars that run into him stop dead; he stays on his feet. **Hold Space** to crouch, then let go to leap the length of a football field. Running, he bowls over people and cars and knocks down trees and poles. |
+
+![Webshot swinging down Miller Avenue on a web line](screenshots/webshot-swinging.jpg)
+
+![Mr. Hangreen on Miller Avenue holding the green Maluch over his head](screenshots/hangreen-lifting-a-car.jpg)
 
 The **Character** button still changes your own look, and you see yourself out of costume while it's open. In multiplayer everyone sees your suit. In a match, heroes are evened out so nobody is unbeatable.
 
@@ -254,7 +264,7 @@ The original race is still at the **Old Railroad Grade**. Take the Trail pickup 
 
 ## The police
 
-Police cruisers patrol in traffic, two officers guard the **Mill Valley Police Department**, and officers walk the beat downtown. You can take one of the two cruisers parked at the station and run its lights and siren with **L**.
+Police cruisers patrol in traffic, two officers guard the **Mill Valley Police Department**, and officers walk the beat downtown. You can take one of the two cruisers parked at the station and run its lights and siren with **L**. A tank and a Humvee from the air base are parked out front too.
 
 **Pull over!** Drive 75% faster than the speed limit where a cop can see you, and you get 5 seconds to stop. Stop, and you just get a warning. Keep going, and it's a chase. Carjacking, hitting people, or attacking the police where a cop sees it starts a chase right away.
 
@@ -278,7 +288,7 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 - Down on the bay floor are schools of fish, leopard sharks, bat rays, seals, crabs, rocky reefs, kelp, and a **sunken sailboat** in the deepest spot.
 - **Don't drive into the bay!** Cars sink. When the water's over your head, press **E** to get out and swim, and **Delete** tows the car back.
 
-![Diving in Richardson Bay among a school of fish](screenshots/diving.jpg)
+![Diving underwater among a school of fish](screenshots/diving.jpg)
 
 ## Day, night and weather
 
@@ -321,20 +331,21 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 | Key | On foot | Driving | Flying |
 | --- | --- | --- | --- |
 | **W A S D** | Walk | Gas, brake/reverse, steer | Throttle, rudder (helicopter: collective, sidestep) |
-| **Mouse** | Look | Look | Aim where to fly (helicopter: look down to fly forward, up to slow) |
+| **Mouse** | Look | Look (aims a turret) | The yoke, or aim where to fly in Mouse aim (helicopter: look down to fly forward, up to slow) |
 | **Shift** | Run | | |
 | **Space** | Jump, or open the parachute | Handbrake | Wheel brakes (helicopter: hover) |
 | **E** | Get in, talk, take a car | Get out | Get out (after landing), or jump from the C-130 |
-| **Click** | Swing or fire (punch with nothing in hand) | Fire car weapons | |
+| **Click** | Swing or fire (punch with nothing in hand), or use a hero's power | Fire car weapons or the turret's gun | Fire the gun (Apache, F-16) |
 | **Right-click** | Aim | | |
-| **1 2 3 4 5** | Bat, pistol, shotgun, rifle, RPG | | |
+| **1 2 3 4 5** | Bat, pistol, shotgun, rifle, RPG (a hero's powers) | | |
 | **Q** or **0** | Put the weapon away | | |
 | **R** | Reload | Race the time trial again | |
 | **C** | Dive (in water) | | |
 | **H** | | Horn (or bell) | |
 | **L** | | Police lights and siren | |
 | **B** | Binoculars (wheel zooms) | | C-130 ramp |
-| **G** | | | Raise or lower the gear (A-37B, C-130) |
+| **G** | | | Raise or lower the gear (A-37B, C-130, F-16) |
+| **F** | Call the Nightcar (Brooding Benevolent Billionaire) | | Apache rockets, F-16 Sidewinder |
 | **↓ ↑** | | | Pitch (helicopter: climb, descend) |
 | **V** | First or third person | First or third person | First or third person |
 | **Delete** | Reset | Tow the car back | Reset the plane |
