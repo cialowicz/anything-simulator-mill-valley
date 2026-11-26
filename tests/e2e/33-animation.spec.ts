@@ -93,6 +93,7 @@ test('the hero strides with the walk clips, and swims flat in the bay', async ({
   const left = samples.map((s) => s.left),
     right = samples.map((s) => s.right);
   expect(Math.max(...left) - Math.min(...left)).toBeGreaterThan(0.2);
+  expect(Math.max(...right) - Math.min(...right)).toBeGreaterThan(0.2);
   // When one knee is out in front, the other is behind it.
   const crossed = samples.filter((s) => Math.sign(s.left - s.right) !== Math.sign(samples[0].left - samples[0].right)).length;
   expect(crossed).toBeGreaterThan(1);

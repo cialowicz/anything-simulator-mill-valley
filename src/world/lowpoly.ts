@@ -81,7 +81,7 @@ export function insetPolygon(points: Vec3[], margin: number, lift = 0): Vec3[] {
     const inward = cross(n, edges[i]);
     return [[p[0] + inward[0] * margin, p[1] + inward[1] * margin, p[2] + inward[2] * margin], edges[i]];
   });
-  let result = pts.map((p, i): Vec3 => {
+  let result = pts.map((_, i): Vec3 => {
     const [p1, e1] = lines[(i + count - 1) % count];
     const [p2, e2] = lines[i];
     const denominator = dot(cross(e1, e2), n);

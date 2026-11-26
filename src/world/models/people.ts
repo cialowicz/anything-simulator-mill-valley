@@ -1,6 +1,6 @@
 // Chunky, toy-like townsfolk with knees and elbows. Each segment hangs from its own joint
 // so the renderer can animate walking, running, jumping and tumbling.
-import { MeshData, shade, type Vec3 } from '../lowpoly';
+import { MeshData, shade } from '../lowpoly';
 import type { PersonLook, PersonModel } from './types';
 
 const skins = [0xf6d5b8, 0xefc39c, 0xdfa97c, 0xc68a5c, 0xa66c43, 0x7d4e2f, 0x5c3a24];

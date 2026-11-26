@@ -1247,7 +1247,7 @@ function a37(spec: PlaneSpec): VehicleModel {
     const t = Math.abs(x) / 2.1;
     return airfoil(x, 3.85 + 0.3 * t, 4.75 - 0.1 * t, 1.95, 0.1 - 0.04 * t);
   };
-  m.tube([stab(-2.1), stab(0), stab(2.1)], (segment, side) => (side >= 4 ? camo : paint), { y0, y1 });
+  m.tube([stab(-2.1), stab(0), stab(2.1)], (_, side) => (side >= 4 ? camo : paint), { y0, y1 });
   m.tube(
     [finSection(1.45, 2.9, 4.78, 0.16), finSection(1.75, 3.45, 4.78, 0.14), finSection(spec.height, 4.15, 4.62, 0.08)],
     (segment) => (segment === 1 ? camo : paint),

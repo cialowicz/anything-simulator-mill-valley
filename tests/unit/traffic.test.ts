@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildEdge, Kind, type Edge, type Point } from '../../src/world/map';
-import { Traffic, edgeLimit, laneCount, laneOffset, speedLimit, type NpcCar, type RoadNetwork } from '../../src/gameplay/traffic';
+import { Traffic, edgeLimit, laneCount, laneOffset, speedLimit, type RoadNetwork } from '../../src/gameplay/traffic';
 import { laneLines } from '../../src/world/lanes';
 import { airfieldCircuit, sampleLoop } from '../../src/gameplay/air-traffic';
 import { V3 } from '../../src/physics/math';
@@ -652,8 +652,8 @@ describe('pedestrians', () => {
 });
 
 describe('cars hitting people', () => {
-  /** You driving the sedan north at `speed` from z = 0 toward a person on a footway. */
-  function drive(towardCar: boolean, speed: number, react?: number) {
+  /** You in the sedan at z = 0, facing a person on a footway; each test drives it north at its own speed. */
+  function drive(towardCar: boolean, react?: number) {
     const game = testGame({}, [{ id: 'sedan', model: 'sedan', x: 0, z: 0, yaw: 0 }]);
     game.resume();
     const footway: RoadNetwork = {
@@ -679,7 +679,7 @@ describe('cars hitting people', () => {
   }
 
   it('dodge a car they see coming at them', () => {
-    const { game, t, person, car } = drive(true, 10);
+    const { game, t, person, car } = drive(true);
     let passed = false;
     for (let s = 0; s < 8 && !passed; s += dt) {
       car.body.velocity = new V3(0, car.body.velocity.y, -10);
@@ -692,7 +692,7 @@ describe('cars hitting people', () => {
   });
 
   it('get knocked flying by a fast car from behind, which loses a little speed', () => {
-    const { game, t, person, car, offenses } = drive(false, 20, 0.5);
+    const { game, t, person, car, offenses } = drive(false, 0.5);
     let after = 20;
     for (let s = 0; s < 6 && !person.doll; s += dt) {
       car.body.velocity = new V3(0, car.body.velocity.y, -20);
@@ -711,7 +711,7 @@ describe('cars hitting people', () => {
   });
 
   it('get shoved aside, not knocked over, by a car creeping into them', () => {
-    const { game, t, person, car } = drive(true, 2);
+    const { game, t, person, car } = drive(true);
     let closest = Infinity;
     for (let s = 0; s < 40 && game.active.z > person.z - 3; s += dt) {
       car.body.velocity = new V3(0, car.body.velocity.y, -2);
