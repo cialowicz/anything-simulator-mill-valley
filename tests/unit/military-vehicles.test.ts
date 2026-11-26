@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { Helicopter, heliRules } from '../../src/physics/helicopter';
 import { turretWeapons, trackRules } from '../../src/gameplay/turrets';
+import { fighterWeapons } from '../../src/gameplay/missiles';
 import { toughnessOf } from '../../src/gameplay/explosions';
 import { Car } from '../../src/physics/car';
 import { flatWorld } from '../../src/physics/world';
@@ -356,5 +357,45 @@ describe('the Apache', () => {
     expect(min[1]).toBeGreaterThanOrEqual(-1e-6);
     expect(max[1]).toBeCloseTo(apache.height, 1);
     expect(max[2] - min[2]).toBeCloseTo(apache.length, 0);
+  });
+});
+
+describe('the F-16', () => {
+  const f16 = specs.f16 as PlaneSpec;
+
+  it('is a one-seat fighter with retractable gear, a Vulcan and two Sidewinder rails', () => {
+    expect(f16).toMatchObject({ seats: 1, mass: 12000, thrust: 127000, retract: 4, length: 15.06 });
+    expect(toughnessOf.f16).toBe(200);
+    expect(f16.fighter!.rails).toHaveLength(2);
+    expect(fighterWeapons.vulcan).toMatchObject({ damage: 25, rate: 0.03, range: 1000, burst: { damage: 12, radius: 2, shove: 2 } });
+    expect(fighterWeapons.sidewinder).toMatchObject({ reload: 1.5, launch: 20, accel: 400, speed: 550, range: 5000, fuse: 6, power: { damage: 350, radius: 9, shove: 12 } });
+  });
+
+  it('fires the Vulcan from its left wing root along the nose, about 33 rounds a second, chewing up a tank', () => {
+    const game = testGame({}, [
+      { id: 'viper', model: 'f16', x: 0, z: 0, yaw: 0 },
+      { id: 'tank', model: 'tank', x: 0, z: -200, yaw: Math.PI / 2 },
+    ]);
+    game.resume();
+    Object.assign(game.walker, game.entryPoint('viper', -1));
+    game.interact();
+    expect(game.mode).toBe('viper');
+    run(game, 0.5);
+    game.shots.length = 0;
+    run(game, 1, new Set(['Mouse0']));
+    const fired = game.shots.filter((s) => s.weapon === 'vulcan');
+    expect(fired.length).toBeGreaterThanOrEqual(31);
+    expect(fired.length).toBeLessThanOrEqual(35);
+    const b = game.plane!.body;
+    expect(fired[0].from.x).toBeLessThan(b.position.x - 0.4);
+    const d = fired[0].to.sub(fired[0].from).normalize();
+    expect(d.dot(b.forward)).toBeGreaterThan(Math.cos(1 * rad));
+    expect(game.entry('tank')!.condition).toBeLessThan(50);
+  });
+
+  it('is well formed, with gear legs that fold away', () => {
+    const model = planeModel(f16);
+    expect(model.gear).toHaveLength(3);
+    expect(model.propeller).toBeUndefined();
   });
 });

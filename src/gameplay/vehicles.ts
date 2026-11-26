@@ -107,7 +107,7 @@ export interface TurretSpec {
 
 export interface PlaneSpec {
   kind: 'plane';
-  style: 'cessna' | 'a37' | 'cargo' | 'cub' | 'beaver' | 'md500' | 'apache';
+  style: 'cessna' | 'a37' | 'cargo' | 'cub' | 'beaver' | 'md500' | 'apache' | 'f16';
   name: string;
   paint: Color;
   trim: Color;
@@ -170,6 +170,12 @@ export interface PlaneSpec {
   gun?: TurretSpec;
   /** Rocket pods that fire straight along the nose, in turn, model frame. */
   rocketPods?: Vec3[];
+  /**
+   * A fighter's weapons ([military vehicles](../../specs/39-military-vehicles.md#the-f-16)): its
+   * gun's muzzle, firing along the nose, and the missile rails it fires from in turn (each
+   * missile's nose), model frame.
+   */
+  fighter?: { gun: Vec3; rails: Vec3[] };
   eye: Vec3;
   /** Seats, the pilot's included: how many players can fly in it together. */
   seats: number;
@@ -1035,6 +1041,51 @@ export const specs = {
       [-2.0, 1.55, -0.7],
       [2.0, 1.55, -0.7],
     ],
+  }),
+  f16: plane({
+    style: 'f16',
+    handling: { adverseYaw: 0.1, dihedral: 0.25, overbank: 0.8, spiral: 0.6 },
+    name: 'F-16 Fighting Falcon',
+    paint: 0x8f989e,
+    trim: 0x6c757b,
+    length: 15.06,
+    wingspan: 10.0,
+    height: 4.88,
+    mass: 12000,
+    wingArea: 27.87,
+    // The F110 with its afterburner lit, at full throttle.
+    thrust: 127000,
+    thrustFade: 1200,
+    // Automatic leading-edge flaps: more lift at low speed than its thin wing alone.
+    liftSlope: 4.5,
+    liftZero: 0.2,
+    maxLift: 1.6,
+    dragZero: 0.024,
+    // A short, broad wing: aspect ratio 3.2.
+    induced: 0.12,
+    wingHeight: 1.95,
+    gear: [
+      [0, 0, -3.5],
+      [-1.18, 0, 0.9],
+      [1.18, 0, 0.9],
+    ],
+    wheelRadius: 0.34,
+    retract: 4,
+    rollRate: 3.5,
+    cgHeight: 2.0,
+    fuselageRadius: 0.95,
+    exhausts: [[0, 2.0, 7.4]],
+    eye: [0, 2.95, -4.6],
+    chase: { range: 24, rise: 0.2 },
+    seats: 1,
+    nav: { tip: [4.6, 1.95, 2.6], tail: [0, 2.35, 7.45], beacons: [[0, 4.6, 6.95]], strobeBehind: 0.2, reach: 4.6 },
+    fighter: {
+      gun: [-0.85, 2.15, -3.5],
+      rails: [
+        [-4.93, 1.95, 0.6],
+        [4.93, 1.95, 0.6],
+      ],
+    },
   }),
   jet: plane({
     style: 'a37',

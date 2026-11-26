@@ -46,6 +46,7 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false): To
     ramp: spec?.kind === 'plane' && Boolean(spec.ramp),
     gear: spec?.kind === 'plane' && Boolean(spec.retract),
     helicopter: spec?.kind === 'plane' && Boolean(spec.rotor),
+    armed: spec?.kind === 'plane' ? (spec.fighter ? 'missiles' : spec.rocketPods ? 'rockets' : undefined) : undefined,
     bicycle: spec?.kind === 'car' && spec.bike === 'bicycle',
     retry: retry && game.mode !== 'passenger',
     lobby,

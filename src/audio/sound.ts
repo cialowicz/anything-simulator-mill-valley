@@ -134,6 +134,9 @@ export class SoundSystem {
   private jet!: { osc: OscillatorNode; roar: GainNode; gain: GainNode };
   /** A turret's motor whirring as it turns. */
   private turretMotor!: { osc: OscillatorNode; gain: GainNode };
+  /** The F-16's Vulcan buzzing, and its seeker's tone. */
+  private vulcan!: { osc: OscillatorNode; gain: GainNode; roar: GainNode };
+  private seekerTone!: { osc: OscillatorNode; gain: GainNode };
   private traffic!: { engine: EngineSound; panner: PannerNode };
   private aircraft!: { osc: OscillatorNode; gain: GainNode; panner: PannerNode };
   /** Recorded airplane engines once they load: each loop's sources and loudness. */
@@ -184,6 +187,7 @@ export class SoundSystem {
       freewheel: this.last?.freewheel.gain ?? 0,
       siren: (this.last?.siren ?? 0) > 0,
       turret: this.last?.turret.gain ?? 0,
+      vulcan: this.last?.vulcan.gain ?? 0,
       planeLoop: this.last ? (Object.keys(this.last.loops) as LoopName[]).find((k) => this.last!.loops[k].gain > 0) ?? null : null,
       lastSample: this.lastSample,
       horn: this.ctx ? this.ctx.currentTime < this.hornUntil : false,
@@ -301,6 +305,16 @@ export class SoundSystem {
     motor.type = 'sawtooth';
     this.turretMotor = { osc: motor, gain: voice(motor, filter('lowpass', 1400, 4)) };
     motor.start();
+
+    // The Vulcan: a 100 Hz saw, its rounds, over a roar of noise; the seeker: a soft square tone.
+    const buzz = ctx.createOscillator();
+    buzz.type = 'sawtooth';
+    this.vulcan = { osc: buzz, gain: voice(buzz, filter('lowpass', 2200, 1.2)), roar: voice(noiseSource(), filter('bandpass', 900, 0.7)) };
+    buzz.start();
+    const tone = ctx.createOscillator();
+    tone.type = 'square';
+    this.seekerTone = { osc: tone, gain: voice(tone, filter('lowpass', 2500, 0.7)) };
+    tone.start();
 
     // NPC airplanes in the pattern: a propeller drone, placed where the airplane is.
     const drone = ctx.createOscillator();
@@ -473,6 +487,11 @@ export class SoundSystem {
     set(this.squeal.gain, m.squeal);
     set(this.turretMotor.osc.frequency, m.turret.freq);
     set(this.turretMotor.gain.gain, m.turret.gain);
+    set(this.vulcan.osc.frequency, m.vulcan.freq);
+    set(this.vulcan.gain.gain, m.vulcan.gain);
+    set(this.vulcan.roar.gain, m.vulcan.gain * 0.8);
+    set(this.seekerTone.osc.frequency, m.seeker.freq);
+    set(this.seekerTone.gain.gain, m.seeker.gain);
     set(this.crunch.gain, m.crunch);
     set(this.wind.gain, m.wind);
     set(this.rustle.gain, m.rustle);
@@ -663,8 +682,17 @@ export class SoundSystem {
   }
 
   /** A gunshot: a sharp crack of noise with a low thump, by weapon. */
-  gunshot(weapon: 'pistol' | 'shotgun' | 'rifle' | 'rpg' | 'guns' | 'rockets' | 'lmg' | 'chaingun' | 'cannon') {
+  gunshot(weapon: 'pistol' | 'shotgun' | 'rifle' | 'rpg' | 'guns' | 'rockets' | 'lmg' | 'chaingun' | 'cannon' | 'vulcan' | 'sidewinder') {
     if (!this.ctx) return;
+    // The Vulcan's buzz plays from the mix while it fires.
+    if (weapon === 'vulcan') return;
+    if (weapon === 'sidewinder') {
+      // A missile's motor lighting off the rail: a roaring hiss and a thump.
+      this.burst(0.6, 1100, 0.9, 'bandpass');
+      this.burst(0.4, 300, 0.6);
+      this.tone(70, 0.4, 0.2);
+      return;
+    }
     if (weapon === 'cannon') {
       // The tank's 120 mm cannon (specs/39-military-vehicles.md): a boom you feel, under the recording.
       this.tone(38, 0.9, 0.7);

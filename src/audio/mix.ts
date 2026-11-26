@@ -220,6 +220,9 @@ export interface SoundState {
   siren?: boolean;
   /** Your turret's motor, and how fast it's slewing as a share of its full rate (specs/39-military-vehicles.md#sounds). */
   turret?: { motor: 'hydraulic' | 'electric'; speed: number };
+  /** Your F-16's Vulcan is firing, and what its Sidewinders' seeker is doing. */
+  vulcan?: boolean;
+  seeker?: 'off' | 'search' | 'locking' | 'locked';
   /** NPC cruisers with their sirens on: distance (m), Doppler factor and world position. */
   sirens?: { distance: number; doppler: number; at: Vec }[];
 }
@@ -279,6 +282,9 @@ export interface Mix {
   siren: number;
   /** Your turret's motor whirring as it turns: its pitch and loudness. */
   turret: { freq: number; gain: number };
+  /** The Vulcan's buzz, and the seeker's growl or tone. */
+  vulcan: { freq: number; gain: number };
+  seeker: { freq: number; gain: number };
   /** The two nearest NPC sirens, nearest first: loudness, Doppler factor and position. */
   sirens: { gain: number; rate: number; at: Vec }[];
 }
@@ -338,9 +344,16 @@ export function mixFor(s: SoundState): Mix {
     aircraft: { freq: aircraftProp, rate: 1, gain: 0, at: { x: 0, y: 0, z: 0 } },
     siren: 0,
     turret: { freq: 100, gain: 0 },
+    vulcan: { freq: 100, gain: 0 },
+    seeker: { freq: 400, gain: 0 },
     sirens: [0, 1].map(() => ({ gain: 0, rate: 1, at: { x: 0, y: 0, z: 0 } })),
   };
   if (v === 0) return mix;
+  // The F-16 (specs/39-military-vehicles.md#sounds): the Vulcan's six barrels buzz at 100 rounds
+  // a second, and the seeker growls low while it locks and sings high once it has.
+  if (s.vulcan) mix.vulcan = { freq: 100, gain: v * 0.5 };
+  if (s.seeker === 'locking') mix.seeker = { freq: 400, gain: v * 0.07 };
+  else if (s.seeker === 'locked') mix.seeker = { freq: 1600, gain: v * 0.06 };
   // A turret's motor: the tank's hydraulics hum low, the Apache's electric drive whines; both
   // rise and swell as the turret swings faster.
   const t = s.turret;

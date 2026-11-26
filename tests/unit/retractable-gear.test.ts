@@ -34,6 +34,7 @@ describe('which aircraft retract', () => {
   it('the A-37B in 5 s and the C-130 in 8 s; the rest are fixed', () => {
     expect(specs.jet.retract).toBe(5);
     expect(specs.cargo.retract).toBe(8);
+    expect(specs.f16.retract).toBe(4);
     for (const id of ['plane', 'cub', 'beaver', 'md500'] as const) expect((specs[id] as PlaneSpec).retract, id).toBeUndefined();
   });
 });

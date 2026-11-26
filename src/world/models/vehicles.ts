@@ -1329,6 +1329,126 @@ function a37(spec: PlaneSpec): VehicleModel {
   return { body: m, wheel: wheelMesh(r, 0.16, 0xd0d3cc), wheels: gearMounts(spec), gear };
 }
 
+/**
+ * The F-16 Fighting Falcon (specs/39-military-vehicles.md#the-f-16): a slim fuselage over a chin
+ * intake, a bubble canopy far forward, leading-edge extensions blending into a cropped-delta
+ * wing with a Sidewinder on each tip, one tall fin, all-moving tailplanes and a single nozzle.
+ */
+function f16(spec: PlaneSpec): VehicleModel {
+  const m = new MeshData();
+  const paint = spec.paint,
+    dark = spec.trim,
+    radome = 0x7d858a;
+  const y0 = 0.9,
+    y1 = 3.2;
+  const nose = -spec.length / 2 + 0.1,
+    tail = spec.length / 2;
+  const stations: Station[] = [
+    [nose, 2.0, 2.08, 0.03],
+    [nose + 0.6, 1.86, 2.26, 0.24],
+    [-5.8, 1.66, 2.48, 0.46],
+    [-4.6, 1.58, 2.6, 0.56],
+    [-3.4, 1.52, 2.62, 0.66],
+    [-2.0, 1.48, 2.6, 0.84],
+    [0.0, 1.48, 2.56, 0.92],
+    [2.5, 1.52, 2.5, 0.88],
+    [5.0, 1.64, 2.42, 0.74],
+    [6.8, 1.72, 2.34, 0.6],
+    [tail - 0.1, 1.76, 2.26, 0.5],
+  ];
+  m.tube(
+    stations.map(section),
+    (segment, side) => {
+      if (segment === 0) return radome;
+      if (segment === 9) return 0x3b3e40; // the nozzle's petals
+      if (side >= 4 && side <= 6 && segment === 1) return 0x2e3133; // anti-glare panel
+      return side === 11 || side === 0 || side === 10 ? shade(paint, 0.05) : paint;
+    },
+    { y0, y1 },
+  );
+  // The nozzle's dark mouth.
+  m.cylinder([0, 2.01, tail - 0.12], [0, 2.01, tail - 0.1], 0.42, 0.42, 10, 0x141516);
+  // The chin intake under the fuselage, its mouth dark.
+  const intake = (z: number, top: number, bottom: number, hw: number): Vec3[] => [
+    [-hw, top, z],
+    [-hw, bottom + 0.12, z],
+    [-hw * 0.7, bottom, z],
+    [hw * 0.7, bottom, z],
+    [hw, bottom + 0.12, z],
+    [hw, top, z],
+  ];
+  m.tube([intake(-4.3, 1.62, 0.98, 0.56), intake(-3.0, 1.56, 0.98, 0.58), intake(1.5, 1.52, 1.12, 0.56), intake(3.0, 1.56, 1.4, 0.4)], dark, { y0, y1 });
+  m.box(0, 1.3, -4.29, 0.95, 0.5, 0.02, 0x121314);
+  // The bubble canopy far forward, and its frame behind it.
+  const canopy = (z: number, w: number, h: number): Vec3[] =>
+    Array.from({ length: 7 }, (_, k) => {
+      const a = (Math.PI * k) / 6;
+      return [-Math.cos(a) * w, 2.52 + Math.sin(a) * h, z];
+    });
+  m.tube([canopy(-5.7, 0.12, 0.08), canopy(-5.2, 0.38, 0.4), canopy(-4.5, 0.48, 0.58), canopy(-3.7, 0.46, 0.55), canopy(-3.0, 0.3, 0.3)], (_, side) => (side === 6 ? interior : glass), { y0: 2.52, y1: 3.15 });
+  // The spine behind the canopy, down to the fin.
+  m.box(0, 2.62, -0.8, 0.5, 0.22, 4.4, paint, [1, 0.8]);
+  // Leading-edge extensions from the canopy back to the wing.
+  const lex = (x: number) => airfoil(x, -4.2 + 2.4 * (Math.abs(x) / 1.4), 0.2, 2.02, 0.06);
+  m.tube([lex(-1.4), lex(-0.6), lex(0.6), lex(1.4)], paint, { y0, y1 });
+  // The cropped-delta wing at the spec height: swept leading edge, straight trailing edge.
+  const tipX = 4.6;
+  const wingAt = (x: number) => {
+    const t = Math.max(0, (Math.abs(x) - 0.9) / (tipX - 0.9));
+    return airfoil(x, -1.0 + 3.0 * t, 3.0 + 0.2 * t, spec.wingHeight - 0.04 * t, 0.2 - 0.12 * t);
+  };
+  m.tube([wingAt(-tipX), wingAt(-0.9), wingAt(0.9), wingAt(tipX)], (_, side) => (side >= 4 ? paint : shade(paint, 0.05)), { y0, y1 });
+  // Wingtip rails, each with a Sidewinder: a slim body, a dark seeker, fins at its tail.
+  for (const [x, y, z] of spec.fighter!.rails) {
+    // The launcher rail along the wingtip, out to the missile.
+    m.box(Math.sign(x) * 4.75, y, 2.5, 0.27, 0.07, 1.4, dark);
+    m.cylinder([x, y, z + 0.08], [x, y, z + 2.9], 0.065, 0.065, 8, 0xe4e6e2);
+    m.cylinder([x, y, z], [x, y, z + 0.08], 0.03, 0.065, 8, 0x3a3c3e);
+    for (const dy of [-1, 1]) m.box(x, y + dy * 0.1, z + 2.7, 0.015, 0.14, 0.3, 0xcfd2cf);
+    for (const dy of [-1, 1]) m.box(x, y + dy * 0.08, z + 0.5, 0.015, 0.1, 0.16, 0xcfd2cf);
+  }
+  // All-moving tailplanes.
+  const stab = (x: number) => {
+    const t = Math.abs(x) / 2.75;
+    return airfoil(x, 5.5 + 1.3 * t, 7.4 + 0.05 * t, 1.92, 0.1 - 0.05 * t);
+  };
+  m.tube([stab(-2.75), stab(-0.7), stab(0.7), stab(2.75)], paint, { y0, y1 });
+  // The fin, up to the airplane's full height, with a dark tip.
+  m.tube(
+    [finSection(2.4, 4.4, 7.2, 0.22), finSection(3.6, 5.5, 7.25, 0.16), finSection(spec.height - 0.15, 6.5, 7.3, 0.1), finSection(spec.height, 6.6, 7.3, 0.08)],
+    (segment) => (segment === 2 ? dark : paint),
+    { y0, y1: 5 },
+  );
+  // The Vulcan's port on the left wing root.
+  const [gx, gy, gz] = spec.fighter!.gun;
+  m.cylinder([gx, gy, gz + 0.3], [gx, gy, gz], 0.06, 0.06, 6, 0x1c1d1e);
+  // Landing gear: the nose leg folds back under the intake, the mains forward into the fuselage.
+  const r = spec.wheelRadius;
+  const [noseGear, left] = spec.gear;
+  const gear: NonNullable<VehicleModel['gear']> = [];
+  {
+    const pivot: Vec3 = [0, 1.0, noseGear[2]];
+    const leg = new MeshData();
+    leg.cylinder([0, 0, 0], [0, r + 0.2 - pivot[1], 0], 0.06, 0.06, 6, steel);
+    for (const sign of [-1, 1]) leg.box(sign * 0.1, r + 0.12 - pivot[1], 0, 0.03, 0.3, 0.08, steel);
+    gear.push({ mesh: leg, pivot, axis: [1, 0, 0], angle: -Math.PI / 2 });
+  }
+  for (const sign of [-1, 1]) {
+    const x = sign * Math.abs(left[0]);
+    const pivot: Vec3 = [x * 0.6, 1.45, left[2]];
+    const leg = new MeshData();
+    leg.cylinder([0, 0, 0], [x - pivot[0], r - pivot[1], 0], 0.07, 0.07, 6, steel);
+    leg.box(x - pivot[0] - sign * 0.12, r - pivot[1], 0, 0.1, 0.06, 0.06, steel);
+    leg.box(sign * 0.08, 0.9 - pivot[1], 0, 0.03, 0.7, 0.7, shade(paint, 0.05));
+    gear.push({ mesh: leg, pivot, axis: [0, 0, 1], angle: (-sign * Math.PI) / 2 });
+  }
+  // Cockpit: the panel ahead of the pilot.
+  instrumentPanel(m, spec.eye, -5.0, 2.62, 0.36);
+  // Pitot boom on the nose.
+  m.cylinder([0, 2.04, nose], [0, 2.04, -spec.length / 2], 0.02, 0.01, 4, steel);
+  return { body: m, wheel: wheelMesh(r, 0.2, 0xd0d3cc), wheels: gearMounts(spec), gear };
+}
+
 function gearMounts(spec: PlaneSpec): WheelMount[] {
   return spec.gear.map((g, i) => ({
     position: [g[0], g[1] + spec.wheelRadius, g[2]] as Vec3,
@@ -1727,6 +1847,8 @@ export function planeModel(spec: PlaneSpec): VehicleModel {
   const model =
     spec.style === 'apache'
       ? apacheModel(spec)
+      : spec.style === 'f16'
+      ? f16(spec)
       : spec.style === 'md500'
       ? md500(spec)
       : spec.style === 'cessna'

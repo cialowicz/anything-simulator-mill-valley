@@ -62,6 +62,7 @@ export const toughnessOf: Record<CarStyle | PlaneSpec['style'], number> = {
   humvee: 220,
   tank: 900,
   apache: 400,
+  f16: 200,
   police: 160,
   cub: 50,
   cessna: 70,

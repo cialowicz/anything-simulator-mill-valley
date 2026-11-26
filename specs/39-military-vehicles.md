@@ -1,6 +1,6 @@
 # Military vehicles
 
-**Status** — Approved; building in phases ([military plan](../ROADMAP.md)): the Humvee and the tank (phase 4), the Apache (phase 5)
+**Status** — Approved; building in phases ([military plan](../ROADMAP.md)): the Humvee and the tank (phase 4), the Apache (phase 5), the F-16 (phase 6)
 
 Armed vehicles parked at [Bolinas Mesa Air Base](38-military-base.md). Each carries its weapon on a turret that swings to wherever you look, and fires with a click. Hits are cartoon knockouts as with every other weapon ([weapons](18-weapons.md)), and shells explode through the [explosions](36-explosions.md) system.
 
@@ -48,6 +48,8 @@ Recorded (credited in [ASSET_CREDITS.md](../public/ASSET_CREDITS.md)), over synt
 | Cannon | A tank firing, and a US Army cannon | A deep boom you feel under the recording |
 | Shell bursting | A tank exploding, and US Army artillery | A deep rumble and roar under the recording, heard 500 m away |
 | Apache chain gun | A 25 mm chain gun's round (US Marines) | Every round, with a thump |
+| F-16 Vulcan | Synthesized | A 100 Hz buzz, its six barrels' rate, with a roar of noise, while the click is held |
+| Sidewinder seeker | Synthesized | A low growl around 400 Hz while locking, a steady high tone at 1600 Hz once locked |
 | Turret motor | Synthesized: a buzzing saw through a resonant filter | While the turret turns: the tank's hydraulics hum around 120 Hz, the Apache's electric chin turret whines around 420 Hz, each higher and louder the faster it slews. The Humvee's ring is turned by hand, so it's quiet. |
 - Firing either weapon makes townspeople within 60 m run, as a gunshot does, and it's the police's business as any shooting is ([wanted](32-wanted.md)).
 - **No garage parts.** A car shop ([garage](21-garage.md)) repairs either, but opens no parts menu: they come armed, so it fits no guns, rockets, armor or ram plate.
@@ -63,10 +65,21 @@ An AH-64 Apache attack helicopter: two seats in tandem, a four-bladed rotor 14.6
 - **Hydra rockets.** **F** fires an unguided rocket straight along the nose from the pods, left and right in turn, one every 0.25 s while held. Each flies at 150 m/s for up to 1500 m and bursts like the car's rockets (5 m, 90 at the center).
 - Ammunition never runs out. Toughness 400 points. The weapon panel reads **M230 chain gun · F rockets**, and a crosshair shows.
 
+## The F-16
+
+An F-16 Fighting Falcon: a single-seat fighter with a bubble canopy, a chin intake, cropped-delta wings with a Sidewinder on each wingtip, one tall fin, and a 20 mm Vulcan cannon in its left wing root.
+
+- **Flying.** It flies as the other airplanes do ([flight](05-flight.md)), but fast: 15 m long, 10 m across its wingtip missiles, 4.9 m tall, 12 t, with 127 kN of thrust (the afterburner, at full throttle) on 27.9 m² of wing. It lifts off at about 75 m/s, rolls at 3.5 rad/s, and tops out near 440 m/s low down. The engine spools up and down slowly, as the A-37's does. **G** raises and lowers its gear in 4 s ([retractable gear](05-flight.md#retractable-gear)).
+- **The M61 Vulcan** fires straight along the nose, where the flight display's nose marker is. **Click** fires (hold for more): its six barrels buzz at 100 rounds a second, and in the game a round flies every 0.03 s. Each hits for 25 and bursts in a little 2 m blast (12 at its center, a 2 m/s shove), out to 1000 m, with 0.35° spread.
+- **AIM-9 Sidewinders.** A heat-seeker looks along the nose for a vehicle (a car, truck, tank, helicopter or airplane, or another player's vehicle; people and animals are too cool to see) between 100 m and 3 km away and within 12° of the nose. Kept within its cone for 1 s, it **locks**. It keeps the lock until the target is more than 20° off the nose or out of range. A box marks the target on screen: dashed while locking, solid once locked. It growls low while locking and sings a high tone once locked.
+- **F** fires a Sidewinder from the wingtips, left and right in turn, one every 1.5 s. It leaves at the airplane's speed plus 20 m/s and speeds up at 400 m/s² to 550 m/s. Locked, it steers to intercept by proportional navigation (navigation constant 4), turning at up to 30 g. It bursts when it passes within 6 m of its target, hits anything, or has flown 5 km (9 m blast, 350 at the center, a 12 m/s shove: a car or a Humvee is gone, a tank badly hurt). Fired without a lock, it flies straight. If its target vanishes, it flies on straight.
+- Ammunition never runs out. Toughness 200 points. The weapon panel reads **M61 Vulcan · F Sidewinder**, with **· Locking…** or **· LOCK** after it.
+
 ## At the base
 
 - Three Humvees and three tanks stand in a row on the grounds in front of the motor pool, noses toward the runway. Each goes home there like any parked vehicle.
 - Three Apaches stand on the three helipads at the east end of the flight line.
+- Three F-16s stand in the three westernmost aircraft shelters, noses out toward the runway.
 
 ## Acceptance checks
 
@@ -85,5 +98,8 @@ An AH-64 Apache attack helicopter: two seats in tandem, a four-bladed rotor 14.6
 | At the base (`military-base.test.ts`) | Three Humvees and three tanks park on the grounds in front of the motor pool, clear of every building and of each other. |
 | Multiplayer (`presence.test.ts`) | A ride pose carries the turret's yaw and the gun's pitch. |
 | The Apache (`military-vehicles.test.ts`) | It's a 2-seat helicopter with a 4-bladed 14.6 m rotor, 7 t, toughness 400. Parked, it rests level on its wheels with the rotor still; with someone aboard, full collective lifts it off once the rotor spools up. Its gun swings to a look 60° to the right, but stops at 100° when asked for 130°, and stops at 60° down. Holding the click fires about 10 rounds a second from under the chin; a round bursting beside a person knocks them over. Holding **F** fires about 4 rockets a second, left and right pods in turn, along the nose at 150 m/s. Holding the right button turns the look without changing the heading the helicopter holds. Its model is well formed, with a rotor, a tail rotor and a chin gun pointing forward. |
+| The F-16 (`military-vehicles.test.ts`) | It's a 1-seat jet of 12 t, toughness 200, with retractable gear (4 s). Full throttle down a runway lifts it off within 1200 m, and in level flight it passes 300 m/s. Holding the click fires about 33 rounds a second from the left wing root along the nose; a round bursting beside a person knocks them over. |
+| Sidewinders (`missiles.test.ts`) | The seeker picks the target nearest the nose within 12° and 3 km (not one 15° off, nor one 4 km out or 50 m away). In the game, a car 1 km ahead locks after 1 s, not before; turning 25° away loses the lock. Locked, a missile hits a car driving across its path 1.5 km away and blows it up; fired without a lock it flies straight along the nose. Missiles leave the wingtips in turn, 1.5 s apart. |
+| F-16s at the base (`military-base.test.ts`) | Three F-16s stand inside the three westernmost shelters, noses toward the runway, their wings and tails clear of the shelter walls. |
 | Apaches at the base (`military-base.test.ts`) | Three Apaches stand on the three helipads, their rotors clear of every building and of each other. |
 | In the browser (e2e) | Fast-travel to the base, get into a tank: its turbine plays, and the line of sight starts more than 1 m over its turret. Look right: the turret turns, its motor whirring. Click: a shell flies, the panel shows **Reloading…** and the cannon (or the shell's burst) is heard. Get into an Apache: the panel shows the chain gun. |

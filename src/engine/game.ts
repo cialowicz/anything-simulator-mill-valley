@@ -854,6 +854,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       if (shot.weapon !== 'bat' && !fired.has(shot.weapon)) {
         fired.add(shot.weapon);
         audio.gunshot(shot.weapon);
+        if (shot.weapon === 'vulcan') lastVulcan = elapsed;
         lastShot = elapsed;
       }
     }
@@ -914,6 +915,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   let gearbox: { entry: object; box: Gearbox } | null = null,
     trafficBox: { key: string; box: Gearbox } | null = null,
     passengerBox: { key: string; box: Gearbox } | null = null;
+  // When the F-16's Vulcan last fired, to keep its buzz going while it does.
+  let lastVulcan = -Infinity;
   // Your turret's aim a frame ago, to hear how fast its motor turns it.
   let lastTurret: { entry: object; yaw: number; pitch: number } | null = null;
   let stepDistance = 0,
@@ -1021,6 +1024,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       state.turret = { motor: gun.motor, speed: turned / (gun.slew * dt) };
     }
     lastTurret = c && aim ? { entry: c, yaw: aim.yaw, pitch: aim.pitch } : null;
+    // The F-16's guns and seeker (specs/39-military-vehicles.md#sounds).
+    state.vulcan = elapsed - lastVulcan < 0.08 && !game.paused;
+    state.seeker = game.seeker.state;
     // Riding with someone: their vehicle's engine, as they hear it.
     const ride = ridePose?.k === 'ride' ? rideSound(ridePose.model, ridePose.speed, ridePose.th) : null;
     if (c && p instanceof Car) {

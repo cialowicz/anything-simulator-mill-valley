@@ -387,3 +387,30 @@ describe('turret motors', () => {
     expect(mixFor({ ...car, paused: true, turret: { motor: 'hydraulic', speed: 1 } }).turret.gain).toBe(0);
   });
 });
+
+describe("the F-16's weapons", () => {
+  const flying: SoundState = { ...silentState, mode: 'plane', plane: 'f16', throttle: 0.8, speed: 200 };
+
+  it('buzzes the Vulcan at 100 Hz only while it fires', () => {
+    expect(mixFor(flying).vulcan.gain).toBe(0);
+    const firing = mixFor({ ...flying, vulcan: true });
+    expect(firing.vulcan.gain).toBeGreaterThan(0);
+    expect(firing.vulcan.freq).toBe(100);
+  });
+
+  it('growls low while the seeker locks, and sings high once it has', () => {
+    expect(mixFor(flying).seeker.gain).toBe(0);
+    expect(mixFor({ ...flying, seeker: 'search' }).seeker.gain).toBe(0);
+    const locking = mixFor({ ...flying, seeker: 'locking' });
+    const locked = mixFor({ ...flying, seeker: 'locked' });
+    expect(locking.seeker.gain).toBeGreaterThan(0);
+    expect(locked.seeker.gain).toBeGreaterThan(0);
+    expect(locking.seeker.freq).toBeCloseTo(400, -1);
+    expect(locked.seeker.freq).toBe(1600);
+    expect(mixFor({ ...flying, seeker: 'locked', paused: true }).seeker.gain).toBe(0);
+  });
+
+  it('plays the jet recording for the F-16', () => {
+    expect(mixFor(flying).loops.jet.gain).toBeGreaterThan(0);
+  });
+});

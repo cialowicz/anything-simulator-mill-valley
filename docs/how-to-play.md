@@ -84,6 +84,8 @@ Out on the Bolinas mesa, west of the little town of Bolinas, is **Bolinas Mesa A
 
 Three **AH-64 Apache** helicopters stand on the helipads at the east end of the flight line. Fly one like the MD 500. Its 30 mm chain gun under the chin swings to the crosshair: click (or hold) to fire rounds that burst where they land. **F** fires Hydra rockets straight ahead from the pods on its stub wings. Hold the **right mouse button** to look around without steering, and the gun follows your look.
 
+Three **F-16 Fighting Falcons** wait in the aircraft shelters at the west end of the flight line. Taxi out, take off at full throttle, and press **G** to raise the gear. Click (or hold) to fire the 20 mm Vulcan straight ahead, where the green cross on the flight display points. Point the nose at a vehicle and hold it there: a dashed box appears around it, and after a second it turns solid red with **LOCK** on the weapon panel and a high tone. Then press **F** to fire a Sidewinder, which steers itself to the target. Without a lock, a missile flies straight ahead. On a touch screen, use the **Fire** and **Missile** buttons.
+
 **Taking off**
 
 1. Get in and push **W** to add throttle.
