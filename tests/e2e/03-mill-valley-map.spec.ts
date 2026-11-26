@@ -194,8 +194,8 @@ test('the map is an island: swim off each coast and the panel names the water', 
     const { world } = (window as unknown as { simulator: Sim }).simulator;
     const t = world.terrain;
     let top = -Infinity;
-    for (let c = 0; c < t.cols; c++) top = Math.max(top, t.heights[c], t.heights[(t.rows - 1) * t.cols + c]);
-    for (let r = 0; r < t.rows; r++) top = Math.max(top, t.heights[r * t.cols], t.heights[r * t.cols + t.cols - 1]);
+    for (let c = 0; c < t.cols; c++) top = Math.max(top, t.height(c), t.height((t.rows - 1) * t.cols + c));
+    for (let r = 0; r < t.rows; r++) top = Math.max(top, t.height(r * t.cols), t.height(r * t.cols + t.cols - 1));
     return top;
   });
   expect(shallowest).toBeLessThanOrEqual(-10);

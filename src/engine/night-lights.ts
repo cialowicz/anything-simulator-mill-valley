@@ -4,7 +4,7 @@
 import { type AppBase, Entity, type Material, type Mesh, MeshInstance } from 'playcanvas';
 import { litRanges, porchShare, windowShares } from '../gameplay/night-lights';
 import type { LitWindows } from '../world/lit-windows';
-import { toMesh } from './meshes';
+import { letGoOfCopy, toMesh } from './meshes';
 
 type Kind = 'window' | 'porch';
 
@@ -35,6 +35,8 @@ export class SwitchedLights {
     const device = this.app.graphicsDevice;
     const part = (material: Material, label: string) => {
       const mesh = toMesh(device, sorted.mesh);
+      // Switching only moves the drawn range, so the chunk's copy can go (it's rebuilt with the chunk).
+      letGoOfCopy(mesh);
       const entity = new Entity(label);
       entity.addComponent('render', { meshInstances: [new MeshInstance(mesh, material)], castShadows: false, receiveShadows: dark !== null });
       parent.addChild(entity);

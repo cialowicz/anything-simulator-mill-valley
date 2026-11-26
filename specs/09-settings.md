@@ -8,7 +8,7 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 
 | Setting | Choices | Default |
 | --- | --- | --- |
-| Graphics | Low, Medium, High | High |
+| Graphics | Low, Medium, High | High; Low on touch screens until you pick one |
 | Traffic | On, Off | On |
 | Mouse sensitivity | 25% to 250% | 100% |
 | Flying | Yoke, Mouse aim | Yoke |
@@ -19,15 +19,18 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 
 ## Graphics levels
 
-| Level | Roads, buildings | Detailed buildings | Trees | Full-detail (5 m) terrain | Shadows | NPC cars |
-| --- | --- | --- | --- | --- | --- | --- |
-| Low | 700 m | 250 m | 350 m | 200 m | Off | 30 |
-| Medium | 1500 m | 450 m | 800 m | 350 m | 1024 px | 50 |
-| High | 3600 m | 900 m | 1900 m | 650 m | 2048 px | 70 |
+| Level | Roads, buildings | Detailed buildings | Trees | Full-detail (5 m) terrain | Shadows | NPC cars | Pixels per screen point |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Low | 700 m | 250 m | 350 m | 200 m | Off | 30 | Up to 1.25 |
+| Medium | 1500 m | 450 m | 800 m | 350 m | 1024 px | 50 | Up to 1.5 |
+| High | 3600 m | 900 m | 1900 m | 650 m | 2048 px | 70 | Up to 1.5 |
 
 - On High the ground-level haze also reaches farther, fading out at about 3.4 km instead of 2.4 km, so from a hilltop you see the houses and lights across the valley.
 - Lowering the level trims traffic down to the new car count, removing the cars farthest from you first. Raising it lets traffic fill back in over a few seconds.
 - Distant chunks fade in and out with the new radii as you move. The town doesn't reload.
+- Roads and buildings are built inside their radius and let go once they're 300 m beyond it, so Low keeps the town to about 1 km around you. The margin stops a chunk being rebuilt every time you cross its edge.
+- **Touch screens start on Low.** An iPad has far less memory than a computer, and High can use more than Safari allows one tab, so it closes the game. A device with a touch screen (it reports touch points, or its main pointer is a finger) plays on Low until you pick a level in Settings. A computer with a touch screen counts too; it can pick a higher level. Settings saved before this rule count as not picked. A computer keeps the High default.
+- Low also draws at most 1.25 pixels per screen point instead of 1.5. A Retina screen has 2, so the picture is a little softer, and the iPad has fewer pixels to fill each frame.
 
 ## Other settings
 
@@ -51,6 +54,8 @@ These checks are unit tests in `tests/unit/settings.test.ts`, `tests/unit/simula
 | Check | Pass condition |
 | --- | --- |
 | Defaults and validation | With empty, broken or throwing storage, loading returns the defaults. Values out of range are clamped, unknown choices fall back to the default, and a saved and reloaded settings object comes back unchanged. |
+| Touch screens | With nothing saved, or settings saved without a picked level, a touch screen loads Low and a computer loads High. Once a level is picked in Settings, it loads on either. `?quality=` still overrides it. |
+| Detail radius | Each level lets go of roads and buildings 300 m past its radius: 1 km on Low. Low draws at most 1.25 pixels per point, Medium and High 1.5. |
 | URL overrides | `?quality=low&traffic=off` overrides the saved graphics and traffic settings without changing what's stored. |
 | Mouse | At 200% sensitivity, the same mouse movement turns twice as far as at 100%. With the yoke off, moving the mouse down lowers the aim. |
 | Flying | Flying defaults to Yoke; saved settings without it load as Yoke, an unknown value falls back to Yoke, and Mouse aim saves and loads back. |

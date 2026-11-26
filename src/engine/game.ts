@@ -97,11 +97,14 @@ const horizon = new Color(0.83, 0.9, 0.92);
 
 export async function startGame(canvas: HTMLCanvasElement, status?: (text: string) => void) {
   const storage = browserStorage();
-  const settings = loadSettings(storage, location.search);
+  // A touch screen means a tablet or phone, which starts on Low (specs/09-settings.md). Touch
+  // points count too: an iPad that supports the Apple Pencil can report a fine pointer.
+  const touch = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
+  const settings = loadSettings(storage, location.search, { touch });
   let quality = graphics[settings.quality];
   status?.('Loading Mill Valley…');
   const device = await createGraphicsDevice(canvas, { deviceTypes: [DEVICETYPE_WEBGL2] });
-  device.maxPixelRatio = Math.min(window.devicePixelRatio, 1.5);
+  device.maxPixelRatio = Math.min(window.devicePixelRatio, quality.pixelRatio);
   const app = new AppBase(canvas);
   const options = new AppOptions();
   options.graphicsDevice = device;
@@ -1174,6 +1177,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const applySetting = (s: Settings, changed: keyof Settings) => {
     if (changed === 'quality') {
       quality = graphics[s.quality];
+      device.maxPixelRatio = Math.min(window.devicePixelRatio, quality.pixelRatio);
+      app.resizeCanvas();
       scenery.setQuality(quality);
       sun.light!.castShadows = quality.shadows > 0;
       if (quality.shadows) sun.light!.shadowResolution = quality.shadows;

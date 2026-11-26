@@ -319,6 +319,7 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. Open the setup page it prints on each iPad or phone once to trust it.
 
 - **Touch controls** work like Minecraft on the iPad. A stick at the bottom left moves you, dragging anywhere else looks around, and the buttons at the bottom right change with what you're doing. **☰** opens the options (map, journal, chat, sound, pause) and **⋯** the actions (view, reset, horn, siren, ramp, photo, weapons).
+- **Graphics on an iPad** start on **Low**, since High can use more memory than Safari gives one page and closes the game. A newer iPad can pick Medium or High in Settings, and it keeps that pick.
 - **Join game** opens the lobby for up to 12 players. Pick a name and a team, chat, and start. Everyone in the lobby sees each other in town, with name tags and dots on the map. **Enter** or **T** chats during the game, and **Go to** in the lobby takes you to a friend. Everyone shares one time of day and weather, and the host picks them in the settings.
 - **Hearing and bumping into each other:** you hear other players' cars, planes and sirens, and riding along you hear the engine as the driver does. Their vehicles are solid: you can bump cars, and a fast one will knock you over on foot.
 - **"The game on the Mac was updated":** the Mac's game changed while your page was open. Tap **Reload** to play together again.

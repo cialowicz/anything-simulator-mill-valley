@@ -3,6 +3,11 @@ import { parseMap, type MapJson } from '../../src/world/map';
 
 // A 5 × 5 grid of 10 m cells from (0, 0) to (40, 40).
 function tinyMap(overrides: Partial<MapJson> = {}) {
+  const { json, bin } = tinyJson(overrides);
+  return parseMap(json, bin);
+}
+
+function tinyJson(overrides: Partial<MapJson> = {}) {
   const cols = 5,
     rows = 5;
   const bin = new ArrayBuffer(cols * rows * 3);
@@ -37,10 +42,26 @@ function tinyMap(overrides: Partial<MapJson> = {}) {
     airfield: { centerline: [0, 0, 400, 400], width: 300, elevation: 25, apron: [], taxiways: [] },
     ...overrides,
   };
-  return parseMap(json, bin);
+  return { json, bin };
 }
 
 describe('terrain', () => {
+  it("keeps the map file's 16-bit heights as they are, read as base + step × value", () => {
+    const cols = 3,
+      rows = 3;
+    const bin = new ArrayBuffer(cols * rows * 3 + 1);
+    const raw = new Uint16Array(bin, 0, cols * rows);
+    for (let i = 0; i < raw.length; i++) raw[i] = i * 800; // 10 m a step at 1.25 cm
+    const json = { ...tinyJson().json, terrain: { minX: 0, minZ: 0, cols, rows, cell: 10, heightBase: -26, heightStep: 0.0125 } };
+    const t = parseMap(json, bin).terrain;
+    expect(t.heights).toBeInstanceOf(Uint16Array);
+    expect(t.heights.byteLength).toBe(cols * rows * 2);
+    expect(t.height(0)).toBeCloseTo(-26);
+    expect(t.height(4)).toBeCloseTo(-26 + 40);
+    expect(t.heightAt(10, 10)).toBeCloseTo(-26 + 40);
+    expect(t.heightAt(5, 0)).toBeCloseTo(-26 + 5);
+  });
+
   it('interpolates the two triangles of each cell exactly and clamps at the edge', () => {
     const world = tinyMap();
     const t = world.terrain;

@@ -14,6 +14,30 @@ type Sim = {
   world: import('../../src/world/map').MillValley;
   game: import('../../src/gameplay/simulation').Simulation;
 };
+// How many bytes of the town's terrain, roads, buildings and trees are still copied in ordinary memory.
+const sceneryCopies = (page: import('@playwright/test').Page) =>
+  page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+    const town = app.root.findByName('Mill Valley')!;
+    const seen = new Set<unknown>();
+    let copies = 0,
+      chunks = 0;
+    for (const chunk of town.children) {
+      if (!/^(Terrain|Detail|Homes|Trees) /.test(chunk.name)) continue;
+      chunks++;
+      for (const render of (chunk as import('playcanvas').Entity).findComponents('render') as import('playcanvas').RenderComponent[])
+        for (const mi of render.meshInstances) {
+          const buffers = [mi.mesh?.vertexBuffer, ...(mi.mesh?.indexBuffer ?? []), mi.instancingData?.vertexBuffer];
+          for (const b of buffers) {
+            if (!b || seen.has(b) || !(b.storage instanceof ArrayBuffer)) continue;
+            seen.add(b);
+            copies += b.storage.byteLength;
+          }
+        }
+    }
+    return { copies, chunks, onChip: app.graphicsDevice._vram.vb };
+  });
+
 const sim = (page: import('@playwright/test').Page) => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.post.active);
 
 test('High graphics blooms the lights at night, and Low draws without the extra pass', async ({ page, browserName }) => {
@@ -154,4 +178,44 @@ test('the wheels throw grass in clear weather and spray off a wet road in a stor
     spray = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.surfaceEffects.roadSpray.list.length);
   }
   expect(spray).toBeGreaterThan(0);
+});
+
+test('the town keeps no copy of its scenery in memory, and rebuilds it after a graphics reset', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 1000);
+  const built = await sceneryCopies(page);
+  expect(built.chunks).toBeGreaterThan(20);
+  expect(built.onChip).toBeGreaterThan(20e6);
+  expect(built.copies).toBeLessThan(10e6);
+  // Tag what's built now, then lose and restore the graphics as Safari can.
+  const lost = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+    for (const e of app.root.findByName('Mill Valley')!.children) (e as unknown as { old: boolean }).old = true;
+    const gl = (app.graphicsDevice as unknown as { gl: WebGL2RenderingContext }).gl;
+    // Kept: a lost context hands out no extensions.
+    const ext = gl.getExtension('WEBGL_lose_context');
+    (window as unknown as { lose: unknown }).lose = ext;
+    ext?.loseContext();
+    return !!ext;
+  });
+  expect(lost).toBe(true);
+  await page.waitForTimeout(300);
+  await page.evaluate(() => {
+    (window as unknown as { lose: WEBGL_lose_context }).lose.restoreContext();
+  });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { simulator: { app: { graphicsDevice: { contextLost: boolean } } } }).simulator.app.graphicsDevice.contextLost)).toBe(false);
+  await advanceTime(page, 1000);
+  const rebuilt = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+    const chunks = app.root.findByName('Mill Valley')!.children.filter((e) => /^(Terrain|Detail) /.test(e.name));
+    return { chunks: chunks.length, old: chunks.filter((e) => (e as unknown as { old?: boolean }).old).length };
+  });
+  expect(rebuilt.chunks).toBeGreaterThan(20);
+  expect(rebuilt.old).toBe(0);
+  expect((await sceneryCopies(page)).copies).toBeLessThan(10e6);
+  expect(errors).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath('after-reset.png') });
 });

@@ -29,7 +29,7 @@ import { dockModel } from '../world/dock';
 import { Forest, treeKinds, type TreeKind } from '../world/trees';
 import { hash } from '../world/trees';
 import { carModel, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
-import { glowMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, toMesh, windowMaterial } from './meshes';
+import { glowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, night, poolMaterial, toMesh, windowMaterial } from './meshes';
 import { SwitchedLights } from './night-lights';
 import { LitWindows } from '../world/lit-windows';
 import type { Sky } from '../gameplay/sky';
@@ -37,7 +37,7 @@ import type { Furniture, Pole } from '../gameplay/furniture';
 import type { ParkedSpot } from '../gameplay/parked';
 import { specs, type CarSpec } from '../gameplay/vehicles';
 import type { Gate } from '../gameplay/fleet';
-import type { Graphics } from '../settings';
+import { detailMargin, type Graphics } from '../settings';
 import { parkGround, pieceModel, type ParkLayout, type Piece } from '../world/parks';
 
 /** Chunks closer than this draw full trees; farther ones a single crown each. */
@@ -161,6 +161,29 @@ export class WorldRenderer {
     this.buildClouds();
     const props = meshEntity(app.graphicsDevice, 'Airfield and race props', this.props);
     this.root.addChild(props);
+    // The chunks keep no copy of their geometry, so a graphics reset rebuilds them.
+    app.graphicsDevice.on('devicerestored', () => this.rebuildChunks());
+  }
+
+  /**
+   * Drops every chunk's geometry, which the graphics reset lost and the engine can't restore
+   * (specs/35-graphics.md#memory). The next update builds the terrain around the camera at once
+   * and the rest over the following frames, as on arrival.
+   */
+  rebuildChunks() {
+    for (const c of this.chunks) {
+      this.dropTrees(c);
+      c.terrain?.destroy();
+      c.terrain = null;
+      c.lod = 0;
+      c.homes?.destroy();
+      c.homes = null;
+      c.detail?.destroy();
+      c.detail = null;
+      c.far = null;
+      c.furniture = null;
+      c.parkedEntity = null;
+    }
   }
 
   // ---------------------------------------------------------------------------------------
@@ -264,7 +287,7 @@ export class WorldRenderer {
       if (d < q.detail && !c.detail && work < budget) {
         this.buildDetail(c);
         work++;
-      } else if (d > q.detail + 900 && c.detail) {
+      } else if (d > q.detail + detailMargin && c.detail) {
         c.detail.destroy();
         c.detail = null;
         c.far = null;
@@ -343,6 +366,7 @@ export class WorldRenderer {
     const g = terrainChunk(this.world.terrain, c.ci, c.cj, lod);
     const entity = meshEntity(this.app.graphicsDevice, `Terrain ${c.ci},${c.cj}`, terrainMesh(this.app, g), {
       castShadows: false,
+      letGo: true,
     });
     this.root.addChild(entity);
     c.terrain?.destroy();
@@ -384,14 +408,15 @@ export class WorldRenderer {
     const entity = new Entity(`Detail ${c.ci},${c.cj}`);
     if (roads.vertexCount) {
       const mesh = toMesh(this.app.graphicsDevice, roads);
+      letGoOfCopy(mesh);
       entity.addComponent('render', {
         meshInstances: [new MeshInstance(mesh, roadSurfaceMaterial())],
         castShadows: false,
       });
     }
-    if (solid.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Props', solid));
+    if (solid.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Props', solid, { letGo: true }));
     const far = new Entity('Far buildings');
-    if (simple.vertexCount) far.addChild(meshEntity(this.app.graphicsDevice, 'Buildings', simple));
+    if (simple.vertexCount) far.addChild(meshEntity(this.app.graphicsDevice, 'Buildings', simple, { letGo: true }));
     this.lights.add(far, 'Lit windows', lit, 'window', windowMaterial(), lowPolyMaterial());
     this.lights.add(far, 'Window glow', spill, 'window', poolMaterial(), null);
     far.enabled = !c.homes;
@@ -399,8 +424,10 @@ export class WorldRenderer {
     c.far = far;
     if (creeks.vertexCount && this.creekMaterial) {
       const e = new Entity('Creeks');
+      const mesh = toMesh(this.app.graphicsDevice, creeks);
+      letGoOfCopy(mesh);
       e.addComponent('render', {
-        meshInstances: [new MeshInstance(toMesh(this.app.graphicsDevice, creeks), this.creekMaterial)],
+        meshInstances: [new MeshInstance(mesh, this.creekMaterial)],
         castShadows: false,
       });
       entity.addChild(e);
@@ -434,9 +461,9 @@ export class WorldRenderer {
       lampHalo(light, p.x - 1.25 * s, p.y + 5.6, p.z - 1.25 * c, 1.3, 0x9a8a6c);
       lightPool(light, p.x - 1.9 * s, 0, p.z - 1.9 * c, streetlightPool, 0x6e5e44, ground);
     }
-    entity.addChild(meshEntity(this.app.graphicsDevice, 'Poles', solid));
+    entity.addChild(meshEntity(this.app.graphicsDevice, 'Poles', solid, { letGo: true }));
     const nightOnly = (name: string, mesh: MeshData, material: StandardMaterial) => {
-      const e = meshEntity(this.app.graphicsDevice, name, mesh, { castShadows: false, receiveShadows: false, material });
+      const e = meshEntity(this.app.graphicsDevice, name, mesh, { castShadows: false, receiveShadows: false, material, letGo: true });
       e.enabled = night.on;
       this.glows.add(e);
       e.on('destroy', () => this.glows.delete(e));
@@ -479,7 +506,7 @@ export class WorldRenderer {
     const mesh = new MeshData();
     for (const s of c.parked) if (!live?.has(s.id)) mesh.append(placed(this.parkedModel(s, full), s.x, this.world.terrain.heightAt(s.x, s.z), s.z, s.yaw));
     const entity = new Entity('Parked cars');
-    if (mesh.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Parked', mesh));
+    if (mesh.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Parked', mesh, { letGo: true }));
     c.detail.addChild(entity);
     c.parkedEntity = entity;
   }
@@ -541,7 +568,7 @@ export class WorldRenderer {
       addDetailedBuilding(mesh, b, i, { lit, lamps, pools, spill, front });
     }
     const entity = new Entity(`Homes ${c.ci},${c.cj}`);
-    if (mesh.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Detailed buildings', mesh));
+    if (mesh.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Detailed buildings', mesh, { letGo: true }));
     this.lights.add(entity, 'Lit windows', lit, 'window', windowMaterial(), lowPolyMaterial());
     this.lights.add(entity, 'Porch lamps', lamps, 'porch', glowMaterial(), lowPolyMaterial());
     this.lights.add(entity, 'Porch light', pools, 'porch', poolMaterial(), null);
@@ -622,6 +649,7 @@ export class WorldRenderer {
         usage: BUFFER_STATIC,
         data: new Float32Array(data),
       });
+      letGoOfCopy(vb);
       const instance = new MeshInstance(this.treeMesh(kind as TreeKind, Number(variant), far), lowPolyMaterial());
       instance.setInstancing(vb, true);
       instances.push(instance);

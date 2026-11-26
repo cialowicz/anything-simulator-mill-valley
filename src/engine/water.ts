@@ -288,9 +288,13 @@ export class WaterRenderer {
     ocean: OceanField,
   ) {
     const device = app.graphicsDevice;
-    // A depth map of the floor, from the terrain heights.
-    const data = new Uint8Array(terrain.cols * terrain.rows);
-    for (let i = 0; i < data.length; i++) data[i] = Math.round(Math.max(0, Math.min(1, -terrain.heights[i] / maxDepth)) * 255);
+    // A depth map of the floor, from the terrain heights. Its pixels are let go once they're on
+    // the graphics chip, and made again after a graphics reset (specs/35-graphics.md#memory).
+    const depthMap = (into: Uint8Array) => {
+      for (let i = 0; i < into.length; i++) into[i] = Math.round(Math.max(0, Math.min(1, -terrain.height(i) / maxDepth)) * 255);
+      return into;
+    };
+    const data = depthMap(new Uint8Array(terrain.cols * terrain.rows));
     const depth = new Texture(device, {
       width: terrain.cols,
       height: terrain.rows,
@@ -301,6 +305,12 @@ export class WaterRenderer {
       addressU: ADDRESS_CLAMP_TO_EDGE,
       addressV: ADDRESS_CLAMP_TO_EDGE,
       levels: [data],
+    });
+    depth.setReleaseSourceAfterUpload();
+    device.on('devicerestored', () => {
+      depthMap(depth.lock() as Uint8Array);
+      depth.unlock();
+      depth.setReleaseSourceAfterUpload();
     });
     this.material = new ShaderMaterial({
       uniqueName: 'BayWater',

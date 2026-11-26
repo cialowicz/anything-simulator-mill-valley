@@ -1,6 +1,6 @@
 // Binds the menu's Settings form to the settings object: fills it in, applies each change
 // at once, and saves it. Values overridden by the URL are only saved once you change them.
-import { loadSettings, saveSettings, type Settings, type SettingsStorage } from '../settings';
+import { loadSettings, markQualityPicked, saveSettings, type Settings, type SettingsStorage } from '../settings';
 
 export function bindSettingsPanel(
   form: HTMLFormElement,
@@ -28,6 +28,7 @@ export function bindSettingsPanel(
       Object.assign(settings, { [name]: value });
       label(name);
       // Save only this change on top of what's stored, so URL overrides stay unsaved.
+      if (name === 'quality') markQualityPicked(storage);
       saveSettings(storage, { ...loadSettings(storage, ''), [name]: value });
       apply(settings, name);
     });

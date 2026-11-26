@@ -5,9 +5,11 @@ import {
   CULLFACE_NONE,
   type GraphicsDevice,
   Entity,
+  type IndexBuffer,
   Mesh,
   MeshInstance,
   StandardMaterial,
+  type VertexBuffer,
 } from 'playcanvas';
 import type { MeshData } from '../world/lowpoly';
 import { relativeViewProjection } from './relative-view';
@@ -232,15 +234,32 @@ export function toMesh(device: GraphicsDevice, data: MeshData) {
   return mesh;
 }
 
+/**
+ * Frees the engine's copy, in ordinary memory, of geometry that's already on the graphics chip
+ * (specs/35-graphics.md#memory). The engine keeps that copy only to restore the buffer after a
+ * graphics reset, so the buffer also leaves its restore list: whoever built it must build it
+ * again then. Only for geometry that's never changed after it's made.
+ */
+export function letGoOfCopy(target: Mesh | VertexBuffer | IndexBuffer) {
+  const buffers = target instanceof Mesh ? [target.vertexBuffer, ...target.indexBuffer] : [target];
+  for (const b of buffers) {
+    if (!b?.storage || !(b.storage instanceof ArrayBuffer || ArrayBuffer.isView(b.storage))) continue;
+    b.device.buffers.delete(b);
+    // Destroying the buffer reads only the copy's size, to keep the memory count right.
+    (b as { storage: unknown }).storage = { byteLength: b.numBytes };
+  }
+}
+
 /** Creates an entity that renders the given mesh data with the shared material. */
 export function meshEntity(
   device: GraphicsDevice,
   name: string,
   data: MeshData | Mesh,
-  options: { castShadows?: boolean; receiveShadows?: boolean; material?: StandardMaterial } = {},
+  options: { castShadows?: boolean; receiveShadows?: boolean; material?: StandardMaterial; letGo?: boolean } = {},
 ) {
   const entity = new Entity(name);
   const mesh = data instanceof Mesh ? data : toMesh(device, data);
+  if (options.letGo) letGoOfCopy(mesh);
   entity.addComponent('render', {
     meshInstances: [new MeshInstance(mesh, options.material ?? lowPolyMaterial())],
     castShadows: options.castShadows ?? true,

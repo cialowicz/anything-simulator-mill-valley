@@ -36,13 +36,18 @@ export interface Graphics {
   cars: number;
   /** Where the haze hides everything on the ground, in meters (it reaches farther from the air). */
   haze: number;
+  /** The most pixels drawn per screen point (a Retina screen has 2). */
+  pixelRatio: number;
 }
 
 export const graphics: Record<QualityLevel, Graphics> = {
-  low: { detail: 700, close: 250, trees: 350, fineTerrain: 200, shadows: 0, cars: 30, haze: 900 },
-  medium: { detail: 1500, close: 450, trees: 800, fineTerrain: 350, shadows: 1024, cars: 50, haze: 2400 },
-  high: { detail: 3600, close: 900, trees: 1900, fineTerrain: 650, shadows: 2048, cars: 70, haze: 3400 },
+  low: { detail: 700, close: 250, trees: 350, fineTerrain: 200, shadows: 0, cars: 30, haze: 900, pixelRatio: 1.25 },
+  medium: { detail: 1500, close: 450, trees: 800, fineTerrain: 350, shadows: 1024, cars: 50, haze: 2400, pixelRatio: 1.5 },
+  high: { detail: 3600, close: 900, trees: 1900, fineTerrain: 650, shadows: 2048, cars: 70, haze: 3400, pixelRatio: 1.5 },
 };
+
+/** How far past the detail radius roads and buildings are kept before they're let go. */
+export const detailMargin = 300;
 
 export const qualityLevels: QualityLevel[] = ['low', 'medium', 'high'];
 
@@ -66,6 +71,8 @@ export const defaultSettings: Readonly<Settings> = Object.freeze({
 });
 
 const key = 'anything-simulator:settings';
+/** Set once a graphics level is picked in Settings: until then a touch screen plays on Low. */
+const pickedKey = 'anything-simulator:quality-picked';
 
 export interface SettingsStorage {
   getItem(key: string): string | null;
@@ -95,21 +102,37 @@ export function sanitize(raw: unknown): Settings {
   };
 }
 
-/** Saved settings, with `?quality=` and `?traffic=off` from the URL on top (not saved). */
-export function loadSettings(storage: SettingsStorage | undefined, search: string): Settings {
+/**
+ * Saved settings, with `?quality=` and `?traffic=off` from the URL on top (not saved). A touch
+ * screen plays on Low until a level is picked in Settings, since High can use more memory than
+ * an iPad lets a tab have.
+ */
+export function loadSettings(storage: SettingsStorage | undefined, search: string, device: { touch: boolean } = { touch: false }): Settings {
   let saved: unknown = {};
+  let picked = false;
   try {
     const text = storage?.getItem(key);
     if (text) saved = JSON.parse(text);
+    picked = storage?.getItem(pickedKey) === '1';
   } catch {
     saved = {};
   }
   const settings = sanitize(saved);
+  if (device.touch && !picked) settings.quality = 'low';
   const params = new URLSearchParams(search);
   const quality = params.get('quality');
   if (qualityLevels.includes(quality as QualityLevel)) settings.quality = quality as QualityLevel;
   if (params.get('traffic') === 'off') settings.traffic = false;
   return settings;
+}
+
+/** Remembers that the graphics level was picked in Settings, so a touch screen keeps it. */
+export function markQualityPicked(storage: SettingsStorage | undefined) {
+  try {
+    storage?.setItem(pickedKey, '1');
+  } catch {
+    // Storage blocked: the pick lasts for this visit only.
+  }
 }
 
 export function saveSettings(storage: SettingsStorage | undefined, settings: Settings) {
