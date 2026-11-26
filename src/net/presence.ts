@@ -13,6 +13,8 @@ export const presenceRules = {
   jump: 50,
   /** Seconds without an update before a player disappears. */
   stale: 3,
+  /** The same for the driver of the vehicle you ride in: a hitch on their side mustn't throw you out. */
+  driverStale: 15,
   /** Seconds of updates kept for blending. */
   keep: 2,
   /** Name tags show within this many meters. */

@@ -281,4 +281,36 @@ describe('who is here', () => {
     s.heard = 103.5;
     expect(c.present()).toEqual([]);
   });
+
+  it('gives the driver you ride with 15 s, so a stall or a Wi-Fi hiccup on their side keeps you in your seat', async () => {
+    const { LobbyClient } = await import('../../src/net/client');
+    const c = new LobbyClient('ws://unused', 'token-test-2', () => 'Me');
+    const s = c as unknown as { id: string; view: { players: { id: string; away: boolean }[] }; status: string; heard: number; tracks: Map<string, PoseTrack>; clock: ServerClock };
+    s.id = 'me';
+    s.status = 'open';
+    const player = (id: string) => ({ id, name: id, team: null, ready: false, away: false, look: null });
+    s.view = { players: [player('me'), player('gus'), player('kim')], host: 'me', mode: 'coop', arena: 'downtown', playing: false, vehicles: [] } as unknown as typeof s.view;
+    for (const id of ['gus', 'kim']) {
+      const track = new PoseTrack();
+      track.push(100, { k: 'ride', model: 'rs6', paint: null, x: 0, y: 0, z: 0, q: [0, 0, 0, 1], speed: 0, throttle: 0, steer: 0, siren: false, ramp: 0 } as unknown as RidePose);
+      s.tracks.set(id, track);
+    }
+    // The clock is well ahead, so only the newest news from the server counts.
+    s.clock.observe(100, performance.now() / 1000 - 20);
+    // Riding in Gus's car: Gus's device goes quiet for 4 s, and so does Kim's.
+    c.sendPose({ k: 'seat', of: 'gus', seat: 1, x: 0, y: 0, z: 0, yaw: 0 });
+    s.heard = 104;
+    expect(c.present().map((p) => p.id)).toEqual(['gus']);
+    // Past 15 s, Gus is gone even so.
+    s.heard = 115.5;
+    expect(c.present()).toEqual([]);
+    // A driver whose seat is away (disconnected) is gone at once.
+    s.heard = 104;
+    s.view.players[1].away = true;
+    expect(c.present()).toEqual([]);
+    // Out of the car, the 3 s are back for everyone.
+    s.view.players[1].away = false;
+    c.sendPose({ k: 'foot', x: 0, y: 0, z: 0, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null });
+    expect(c.present()).toEqual([]);
+  });
 });
