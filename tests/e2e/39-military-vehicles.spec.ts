@@ -98,3 +98,27 @@ test('board an F-16 in its shelter: its weapons show, and the Vulcan buzzes whil
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.vulcan)).toBe(0);
   await page.screenshot({ path: test.info().outputPath('f16.png') });
 });
+
+test('Richardson Bay Airfield has two F-16s, two Apaches and two Humvees: climb into an F-16 there', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+  const count = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const here = game.vehicles.filter((v) => v.id.startsWith('rb-'));
+    return ['f16', 'apache', 'humvee'].map((m) => here.filter((v) => v.model === m).length);
+  });
+  expect(count).toEqual([2, 2, 2]);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('rb-f16-0', -1));
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#ammo')).toContainText('M61 Vulcan');
+});

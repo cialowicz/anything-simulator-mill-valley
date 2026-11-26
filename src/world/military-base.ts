@@ -120,6 +120,35 @@ export function militaryVehicleSpots(af: Airfield) {
   return row.map(({ model, t, s }, i) => ({ id: `base-${model}-${i % 3}`, model, ...frame.world(t, s), yaw: frame.facing }));
 }
 
+/**
+ * Where you arrive at the base: on the grounds just behind the row of Humvees and tanks, in the
+ * gap between the two, facing the runway with the row in front of you.
+ */
+export function baseArrival(af: Airfield) {
+  const frame = baseFrame(af);
+  return { ...frame.world(71, 181), yaw: frame.facing };
+}
+
+/**
+ * A detachment at a civilian airfield (Richardson Bay): two F-16s and two Apaches on the apron
+ * past the A-37B, and two Humvees in front of the F-16s, all facing the runway. In the apron's
+ * frame (`baseFrame`): `t` from its middle, and `depth` in from its runway-side edge.
+ */
+export function airfieldMilitarySpots(af: Airfield) {
+  const frame = baseFrame(af);
+  const near = { x: (af.apron[0].x + af.apron[1].x) / 2, z: (af.apron[0].z + af.apron[1].z) / 2 };
+  const edge = frame.local(near.x, near.z).s;
+  const row: { model: 'humvee' | 'apache' | 'f16'; t: number; depth: number }[] = [
+    { model: 'f16', t: 45, depth: 35 },
+    { model: 'f16', t: 62, depth: 35 },
+    { model: 'apache', t: 80, depth: 20 },
+    { model: 'apache', t: 80, depth: 52 },
+    { model: 'humvee', t: 40, depth: 11 },
+    { model: 'humvee', t: 48, depth: 11 },
+  ];
+  return row.map(({ model, t, depth }, i) => ({ id: `rb-${model}-${i % 2}`, model, ...frame.world(t, edge + depth), yaw: frame.facing }));
+}
+
 /** Every building on a military airfield, with the windsock by its runway's west end. */
 export function militaryBaseProps(af: Airfield, groundAt?: (x: number, z: number) => number): PlacedProp[] {
   const frame = baseFrame(af);

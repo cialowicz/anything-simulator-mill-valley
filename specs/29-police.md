@@ -16,7 +16,7 @@ Mill Valley has a police force: black-and-white cruisers patrolling with the tra
 | Who | Where |
 | --- | --- |
 | Patrol cars | About one car in sixteen in town traffic is a cruiser. They drive like everyone else, lights off, until they pull you over or join a chase ([spec 32](32-wanted.md)). |
-| Parked cruisers | Two outside the Mill Valley Police Department, parked like the fleet's cars, going home there when moved. |
+| Parked cruisers | Two outside the Mill Valley Police Department, parked like the fleet's cars, going home there when moved. A tank and a Humvee park out front too ([military vehicles](39-military-vehicles.md#at-the-police-station)). |
 | Officers on foot | About one pedestrian in twenty is an officer in uniform: a navy shirt and trousers, a peaked cap and a gold badge. Officers walk alone: no dog, no bicycle, never a child. |
 | Officers on duty | Two officers stand beside the station's door, facing the street. They turn to watch you when you come within 10 m. |
 

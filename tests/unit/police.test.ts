@@ -175,3 +175,35 @@ describe('the station', () => {
     }
   });
 });
+
+describe('the station’s armor', () => {
+  const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
+  const bin = readFileSync('public/data/mill-valley.bin');
+  const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
+  const forest = new Forest(world);
+
+  it('has a tank and a Humvee parked out front, clear of the cruisers and the officers', () => {
+    const station = policeStation(world)!;
+    const layout = millValleyLayout(world, forest);
+    const reach = (model: keyof typeof specs) => {
+      const s = specs[model];
+      return Math.max(s.length, s.kind === 'car' ? s.width : 0) / 2;
+    };
+    for (const [id, model] of [
+      ['police-humvee', 'humvee'],
+      ['police-tank', 'tank'],
+    ] as const) {
+      const v = layout.vehicles.find((q) => q.id === id)!;
+      expect(v, id).toBeTruthy();
+      expect(v.model).toBe(model);
+      expect(Math.hypot(v.x - station.door.x, v.z - station.door.z)).toBeLessThan(60);
+      const r = reach(model);
+      const y = world.ground(v.x, v.z, 1e4).y;
+      expect(world.roadAt(v.x, v.z)).toBeUndefined();
+      expect(world.solid(v.x, v.z, r, y + 0.2, y + 1.8), id).toBeNull();
+      for (const dx of [-r + 1, r - 1]) for (const dz of [-r + 1, r - 1]) expect(Math.abs(world.ground(v.x + dx, v.z + dz, 1e4).y - y)).toBeLessThan(0.6);
+      for (const p of station.posts) expect(Math.hypot(p.x - v.x, p.z - v.z)).toBeGreaterThan(r + 1);
+      for (const w of layout.vehicles) if (w !== v && specs[w.model].kind === 'car') expect(Math.hypot(w.x - v.x, w.z - v.z), `${id} and ${w.id}`).toBeGreaterThan(r + reach(w.model) + 0.5);
+    }
+  });
+});

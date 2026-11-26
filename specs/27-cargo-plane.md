@@ -38,8 +38,8 @@ A four-propeller C-130 Hercules waits on the Richardson Bay apron. It's big, hea
 
 ## Jumping
 
-- In the air with the ramp down, **E** jumps out the back. With the ramp up, you bail out beside the cockpit, as from any airplane ([spec 05](05-flight.md)). You fall, steering a little with **WASD**.
-- **E** again opens the parachute (**Space** works too). It opens by itself 150 m above the ground if you haven't. It takes 1.5 s to slow you to a 5 m/s descent.
+- In the air with the ramp down, **E** jumps out the back. With the ramp up, you bail out beside the cockpit, as from any airplane ([spec 05](05-flight.md)). You fall, steering a little with **WASD**, speeding up to a terminal velocity of 120 mph (53.6 m/s).
+- **E** again opens the parachute (**Space** works too, but only a fresh press: Space still held from a helicopter's Hover doesn't open it). It never opens by itself, however low you jump: open it in time or hit the ground hard. It takes 1.5 s to slow you to a 5 m/s descent.
 - Under the canopy you glide forward at 6 m/s. **A** and **D** turn, **W** speeds you up to 9 m/s, and **S** slows you to 3 m/s.
 - You land on your feet, or swim if you come down in water. Hitting the ground faster than 12 m/s without the parachute is a knockout, as any hard fall is.
 - The empty plane flies on, wings level, holding its heading and the height you left it at, with at least 70% throttle. It goes home with anything in its hold once it's out of sight.
@@ -57,7 +57,7 @@ These are unit tests in `tests/unit/cargo-plane.test.ts`, except where marked.
 | Loading | A car at 4 m/s heading for the lowered ramp is taken aboard and you're the pilot. At 8 m/s, broadside, or with the ramp up, it isn't. A second vehicle isn't taken while one is aboard. |
 | Carried | In flight, the car stays in the hold, ignores collisions, can't be entered, and isn't sent home. |
 | Driving out | E with the ramp down on the ground rolls the car out behind the plane with you in it. E with the ramp up leaves you on foot and the car aboard. |
-| Parachute | E with the ramp down in the air drops you in free fall out the back; with the ramp up, out beside the cockpit. E again, Space, or 150 m above the ground opens the parachute, which slows you to 5 m/s within 2 s. A/D turn and W/S change the glide. You land on your feet. A 20 m/s fall onto the ground without it knocks you out. |
+| Parachute | E with the ramp down in the air drops you in free fall out the back; with the ramp up, out beside the cockpit. E again, or a fresh press of Space, opens the parachute (Space held since before the jump doesn't), which slows you to 5 m/s within 2 s. It never opens by itself: from 600 m without it you reach 120 mph (52.5–53.7 m/s) and are knocked out on the ground. A/D turn and W/S change the glide. You land on your feet. A 20 m/s fall onto the ground without it knocks you out. |
 | Empty plane | The plane holds its height within 30 m and its heading within 10° for 20 s after you jump. |
 | Chase camera (`chase-camera.test.ts`) | For every airplane in level flight, the chase camera is outside the airframe's bounding box grown by 2 m, at least 2 m behind the tail, and the middle of the view passes over the top of the tail fin. The C-130's sits farther back than the airplane is long. |
 | In the browser | `tests/e2e/27-cargo-plane.spec.ts`: drive the Maluch into the Hercules, fly it, land, and drive out; then jump with the parachute and land. |

@@ -1030,7 +1030,9 @@ describe('the real Mill Valley map', () => {
     const layout = millValleyLayout(world);
     expect(layout.places.map((p) => p.name)).toContain('Bolinas Mesa Air Base');
     const onBase = (v: { x: number; z: number }) => pointInRing(base.apron, v.x, v.z) || pointInRing(base.grounds!, v.x, v.z);
-    expect(layout.vehicles.some((v) => specs[v.model].kind === 'car' && Math.hypot(v.x - strip.arrival.x, v.z - strip.arrival.z) < 40)).toBe(true);
+    // You arrive by the Humvees and tanks, the cars waiting there.
+    const arrival = layout.places.find((p) => p.name === 'Bolinas Mesa Air Base')!.place;
+    expect(layout.vehicles.some((v) => specs[v.model].kind === 'car' && Math.hypot(v.x - arrival.x, v.z - arrival.z) < 40)).toBe(true);
     expect(layout.vehicles.filter((v) => (v.model === 'plane' || v.model === 'md500') && onBase(v))).toHaveLength(0);
     expect(layout.onRunway(mid.x, mid.z)).toBe(true);
   });

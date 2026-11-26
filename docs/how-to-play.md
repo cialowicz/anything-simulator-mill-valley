@@ -112,7 +112,7 @@ Line up with a runway, throttle back, and come down gently. Touch down with your
 
 - Press **B** to lower the rear ramp. On the ground, you can drive a car or bike right up into the hold.
 - Fly it anywhere, land, lower the ramp, and drive out.
-- Or open the ramp in the air and press **E** to jump. You fall, steering a little with **WASD**. **Space** opens your parachute (it opens by itself 150 m above the ground). The empty plane keeps flying on its own.
+- Or open the ramp in the air and press **E** to jump. You fall, steering a little with **WASD**. Press **E** again (or **Space**) to open your parachute. It never opens by itself, so open it before you hit the ground at 120 mph. The same goes for bailing out of any airplane or helicopter. The empty plane keeps flying on its own.
 
 ![Floating down under a parachute over the bay and the hills](screenshots/parachute.jpg)
 
