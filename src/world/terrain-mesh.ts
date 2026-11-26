@@ -22,6 +22,9 @@ const golden = 0xc6b26a,
   lawn = 0x86a85c,
   park = 0x78a956,
   marsh = 0x8b9b6e,
+  pickleweed = 0x58703a,
+  rustyPickleweed = 0x8a4a34,
+  mud = 0x6b5e48,
   sand = 0xd8c9a1,
   rock = 0x9b968a,
   shore = 0xcdbf98,
@@ -53,9 +56,18 @@ export function groundColor(t: Terrain, c: number, r: number): Color {
     case Cover.park:
       color = park;
       break;
-    case Cover.wetland:
-      color = marsh;
+    case Cover.wetland: {
+      // Salt marsh: pickleweed green, reddening in rusty patches, flecked with the paler
+      // grasses, and shading to mud beside the channels.
+      // Broad drifts about 140 m across, broken up by smaller ones about 35 m across.
+      const broad = Math.sin(x * 0.045 + Math.sin(z * 0.03) * 2) * Math.cos(z * 0.05 - x * 0.012);
+      const fine = Math.sin(x * 0.18 + Math.sin(z * 0.12) * 1.5) * Math.cos(z * 0.2 - x * 0.07);
+      const rust = Math.max(0, Math.min(1, (broad * 0.6 + fine * 0.5 - 0.2) * 2.5));
+      color = mix(mix(pickleweed, rustyPickleweed, rust), marsh, hash(c, r, 7) * 0.5);
+      const wet = [i - 1, i + 1, i - t.cols, i + t.cols].some((k) => k >= 0 && k < t.heights.length && t.heights[k] < 0);
+      if (wet) color = mix(color, mud, 0.55);
       break;
+    }
     case Cover.sand:
       color = sand;
       break;
@@ -77,7 +89,8 @@ export function groundColor(t: Terrain, c: number, r: number): Color {
   }
   if (cover & ROAD_BIT) color = mix(color, 0x9c9278, 0.35);
   if (cover & BUILDING_BIT) color = mix(color, 0x8f8a78, 0.3);
-  if (h < 1.6) color = mix(color, shore, 1 - Math.max(0, h) / 1.6);
+  // Low ground fades to the sandy shore, except marsh, which grows right down to the water.
+  if (h < 1.6 && (cover & 15) !== Cover.wetland) color = mix(color, shore, 1 - Math.max(0, h) / 1.6);
   // Steep ground turns earthy, plus a little speckle so the hills don't look flat.
   color = mix(color, 0x8a7656, Math.min(0.45, Math.max(0, steep - 0.45)));
   const speckle = (hash(c, r, 9) - 0.5) * 0.12;

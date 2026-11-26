@@ -27,7 +27,7 @@ Every vehicle runs on real physics, with sprung wheels, weight transfer, tire gr
 | | |
 | --- | --- |
 | ![A Cessna 172 flying over Richardson Bay toward Mt. Tamalpais](docs/screenshots/cessna-over-the-bay.jpg) | ![The C-130 Hercules in flight over Mill Valley with its rear ramp open](docs/screenshots/c-130-ramp-open.jpg) |
-| **Fly the Cessna** over Richardson Bay toward Mt. Tamalpais. Take off from the island airfield, or the Stinson Beach strip cut into the coast. | **The C-130 Hercules.** Press **B** to lower the ramp and drive a car straight into the hold, fly it anywhere, and drive it out again. |
+| **Fly the Cessna** over Richardson Bay toward Mt. Tamalpais. Take off from the airfield on the Tiburon shore, or the Stinson Beach strip cut into the coast. | **The C-130 Hercules.** Press **B** to lower the ramp and drive a car straight into the hold, fly it anywhere, and drive it out again. |
 | ![Floating down under a parachute high above the bay and the hills](docs/screenshots/parachute.jpg) | ![A black-and-white police cruiser at dusk with its light bar on, beside the station's jail cell](docs/screenshots/police-cruiser.jpg) |
 | **Or jump out the back.** With the ramp open in the air, **E** jumps and **E** again opens your parachute. The empty plane flies on without you. | **The police.** Speed past a cop, carjack someone or start trouble, and they'll chase you. Lose them for 20 seconds, or spend a minute in the cell. |
 

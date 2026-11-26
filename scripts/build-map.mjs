@@ -14,6 +14,7 @@ import { airfield, grading, sites } from './airfield.mjs';
 import { gradeChain, gradeRoads, gradedKinds } from './road-grading.mjs';
 import { shapeCoast } from './coastline.mjs';
 import { cutThrough } from './cuts.mjs';
+import { shapeShore } from './shoreline.mjs';
 
 // A 5 m grid from zoom 15 elevation tiles (about 3.8 m per pixel here).
 const CELL = 5;
@@ -132,6 +133,89 @@ for (const w of ways) {
   cuts.push({ points, from: beyond(points[0], points[1]), to: beyond(points[n - 1], points[n - 2]), half: 9, name: w.tags.name ?? '' });
 }
 const cut = cutThrough({ heights, cols, rows, minX, minZ, cell: CELL }, cuts, { bank: 1.2 });
+// The shore as the map shows it (see shoreline.mjs): the bay reaches OpenStreetMap's
+// coastline, salt marsh lies level just above the water, and tidal channels and flats are water.
+const shore = (() => {
+  const t = (e) => e.tags ?? {};
+  const ringsOf = (e) =>
+    e.type === 'way' ? (e.geometry?.length > 3 ? [toPoints(e.geometry)] : []) : (e.members ?? []).filter((m) => m.role === 'outer' && m.geometry?.length > 3).map((m) => toPoints(m.geometry));
+  // Coastline ways joined end to end into chains, so corners between ways are judged whole.
+  const pieces = ways.filter((w) => t(w).natural === 'coastline').map((w) => ({ nodes: w.nodes, points: toPoints(w.geometry) }));
+  const byStart = new Map(pieces.map((p) => [p.nodes[0], p]));
+  const hasPrev = new Set(pieces.map((p) => p.nodes[p.nodes.length - 1]));
+  const used = new Set();
+  const chains = [];
+  for (const first of [...pieces.filter((p) => !hasPrev.has(p.nodes[0])), ...pieces]) {
+    if (used.has(first)) continue;
+    const chain = [...first.points];
+    used.add(first);
+    for (let next = byStart.get(first.nodes[first.nodes.length - 1]); next && !used.has(next); next = byStart.get(next.nodes[next.nodes.length - 1])) {
+      used.add(next);
+      chain.push(...next.points.slice(1));
+    }
+    chains.push(chain);
+  }
+  const beaches = [],
+    marshes = [],
+    tidalWater = [];
+  for (const e of osm.elements) {
+    const tags = t(e);
+    if (tags.natural === 'beach' || tags.natural === 'sand') beaches.push(...ringsOf(e));
+    else if (tags.natural === 'wetland' && (tags.wetland === 'saltmarsh' || (tags.wetland === 'marsh' && tags.tidal === 'yes'))) marshes.push(...ringsOf(e));
+    else if ((tags.natural === 'wetland' && tags.wetland === 'tidalflat') || (tags.natural === 'water' && (tags.tidal === 'yes' || tags.water === 'tidal_channel'))) tidalWater.push(...ringsOf(e));
+  }
+  // Ground within 8 m of a road (off bridges) or a building (not a houseboat), and inside a
+  // building, stays dry: more than a grid cell, so nothing drawn between grid points dips in.
+  const G = 20;
+  const near = new Map();
+  const put = (x0, z0, x1, z1, item) => {
+    for (let gx = Math.floor(x0 / G); gx <= Math.floor(x1 / G); gx++)
+      for (let gz = Math.floor(z0 / G); gz <= Math.floor(z1 / G); gz++) {
+        const key = gx * 100000 + gz;
+        if (!near.has(key)) near.set(key, []);
+        near.get(key).push(item);
+      }
+  };
+  for (const w of ways) {
+    const tags = t(w);
+    const road = tags.highway && tags.area !== 'yes' && !(tags.bridge && tags.bridge !== 'no') && !tags.tunnel;
+    const building = tags.building && tags.building !== 'houseboat';
+    if (!road && !building) continue;
+    const pts = toPoints(w.geometry);
+    // Half the road's width (generously, by class), plus 3 m.
+    const half = /^(motorway|trunk)/.test(tags.highway) ? 7 : /^(primary|secondary|tertiary)/.test(tags.highway) ? 5 : tags.highway === 'residential' ? 4 : 2;
+    const reach = road ? half + 8 : 8;
+    if (building && pts.length > 3) {
+      const xs = pts.map((p) => p.x),
+        zs = pts.map((p) => p.z);
+      put(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), { ring: pts });
+    }
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1],
+        b = pts[i];
+      put(Math.min(a.x, b.x) - reach, Math.min(a.z, b.z) - reach, Math.max(a.x, b.x) + reach, Math.max(a.z, b.z) + reach, { a, b, reach });
+    }
+  }
+  const dry = (x, z) =>
+    (near.get(Math.floor(x / G) * 100000 + Math.floor(z / G)) ?? []).some(({ a, b, reach, ring }) => {
+      if (ring) {
+        let inside = false;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++)
+          if (ring[i].z > z !== ring[j].z > z && x < ring[i].x + ((z - ring[i].z) / (ring[j].z - ring[i].z)) * (ring[j].x - ring[i].x)) inside = !inside;
+        return inside;
+      }
+      const dx = b.x - a.x,
+        dz = b.z - a.z;
+      const u = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      return Math.hypot(x - a.x - dx * u, z - a.z - dz * u) < reach;
+    });
+  const result = shapeShore({ heights, cols, rows, minX, minZ, cell: CELL }, { coastlines: chains, beaches, marshes, tidalWater, dry });
+  let flooded = 0,
+    marsh = 0;
+  for (let k = 0; k < result.flooded.length; k++) (flooded += result.flooded[k]), (marsh += result.marsh[k]);
+  console.log(`Shore: ${chains.length} coastline chains, ${((flooded * CELL * CELL) / 1e6).toFixed(2)} km² of flats flooded, ${((marsh * CELL * CELL) / 1e6).toFixed(2)} km² of salt marsh`);
+  return result;
+})();
 if (cuts.length) console.log(`Open cuts: ${cuts.length} tunnel bores (${[...new Set(cuts.map((c) => c.name))].join(', ')})`);
 // Ground the coast or a cut reshaped: no scanned trees stand there.
 const reshaped = (x, z) => {

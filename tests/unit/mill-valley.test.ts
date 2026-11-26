@@ -8,6 +8,7 @@ import { TrafficControl } from '../../src/gameplay/traffic-control';
 import { Traffic } from '../../src/gameplay/traffic';
 import { shopSpots } from '../../src/gameplay/shops';
 import { millValleyLayout } from '../../src/gameplay/fleet';
+import { seaplaneAnchor } from '../../src/gameplay/seaplane-base';
 import { Simulation } from '../../src/gameplay/simulation';
 import { carChoices } from '../../src/gameplay/your-car';
 import { streetlightSpots } from '../../src/world/street';
@@ -310,6 +311,49 @@ describe('the real Mill Valley map', () => {
       expect(outOf.get(e.b)?.length ?? 0, `${e.name} ${e.index}`).toBeGreaterThan(0);
       expect(into.get(e.a) ?? 0, `${e.name} ${e.index}`).toBeGreaterThan(0);
     }
+  });
+
+  it('makes all of Richardson Bay water, out to the coastline, and keeps the seaplane dock by its hangar', () => {
+    const water = (lat: number, lon: number) => {
+      const p = project(lat, lon);
+      return world.waterLevel - world.terrain.heightAt(p.x, p.z);
+    };
+    // The mud flats the elevation data has a little above the sea: off Seaplane Adventures,
+    // off Strawberry, along the Tiburon shore, Pickleweed Inlet and the bay's north end.
+    for (const [name, lat, lon] of [
+      ['off Seaplane Adventures', 37.87977, -122.51157],
+      ['off Strawberry', 37.89391, -122.50104],
+      ['Pickleweed Inlet', 37.8883, -122.52125],
+      ['off Blackie\'s Pasture', 37.89436, -122.4888],
+      ['off Sausalito', 37.86202, -122.48823],
+    ] as const)
+      expect(water(lat, lon), name).toBeGreaterThan(0.5);
+    // The seaplane dock stands in it, off the hangar.
+    const layout = millValleyLayout(world);
+    const base = layout.places.find((p) => p.name === 'Seaplane base')!.place;
+    expect(Math.hypot(base.x - seaplaneAnchor.x, base.z - seaplaneAnchor.z)).toBeLessThan(150);
+  });
+
+  it('lays Bothin Marsh level just above the water, cut by Coyote Creek and its tidal channels', () => {
+    const t = world.terrain;
+    // The marsh's middle: low, level and wetland underfoot.
+    const marsh = project(37.88269, -122.51992);
+    const y = t.heightAt(marsh.x, marsh.z);
+    expect(y).toBeGreaterThan(0.15);
+    expect(y).toBeLessThan(0.6);
+    expect(world.surfaceAt(marsh.x, marsh.z, y)).toBe('mud');
+    // Across the marsh there is both marsh and water.
+    let wet = 0,
+      marshy = 0;
+    for (let lat = 37.878; lat <= 37.886; lat += 0.0003)
+      for (let lon = -122.526; lon <= -122.516; lon += 0.0003) {
+        const p = project(lat, lon);
+        const h = t.heightAt(p.x, p.z);
+        if (h < 0) wet++;
+        else if (h < 0.6 && (t.coverAt(p.x, p.z) & 15) === 4) marshy++;
+      }
+    expect(marshy).toBeGreaterThan(30);
+    expect(wet).toBeGreaterThan(30);
   });
 
   it('cuts the Waldo Tunnel open so US 101 climbs gently over the hill', () => {
