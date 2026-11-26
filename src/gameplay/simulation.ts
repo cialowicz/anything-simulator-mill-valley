@@ -22,7 +22,8 @@ import { Armory, binocularRules, fistStats, weaponIds, weaponStats, type WeaponI
 import { conditionLoss, damageRules, enginePower, type Dent } from './damage';
 import { blastDistance, blastRules, blastTargets, burns, falloff, fate, toughness, type BlastPower } from './explosions';
 import { gearRules } from './gear';
-import { bodyOf, heroMatch, heroStats, powerStats, Powers, type HeroId, type MeleeStats, type PowerId } from './heroes';
+import { bodyOf, clawMoves, heroMatch, heroStats, powerStats, Powers, type ClawMove, type HeroId, type MeleeStats, type PowerId } from './heroes';
+import { anchorFor, capSpeed, webRules, type Swing } from './web';
 import { Ragdoll, type DollMover } from './ragdoll';
 import type { SharedTownLink, TargetRef, Town, TownPlayer, TownVehicle } from './town';
 import type { FlightMode } from '../settings';
@@ -112,6 +113,10 @@ export interface Walker {
   lyingDoll?: Ragdoll | null;
   /** Skydiving: horizontal velocity, and the parachute (opened, and 0–1 how full it is). */
   fall?: { vx: number; vz: number; opened: boolean; open: number } | null;
+  /** Swinging on a web line (specs/37-superheroes.md). */
+  swing?: Swing | null;
+  /** Flying free after letting go of a swing: horizontal velocity, m/s, until you land. */
+  fling?: { vx: number; vz: number } | null;
 }
 
 export const chuteRules = {
@@ -215,7 +220,7 @@ export type HitWeapon = WeaponId | PowerId;
 
 /** One shot, for tracers, flashes and sounds. */
 export interface Shot {
-  weapon: WeaponId | MountId;
+  weapon: WeaponId | MountId | 'web';
   from: V3;
   to: V3;
   hit: Target['kind'] | 'world' | null;
@@ -362,7 +367,7 @@ export class Simulation {
   readonly armory = new Armory(7);
   /** Shots and swings since the renderer last collected them. */
   readonly shots: Shot[] = [];
-  readonly swings: { at: V3; time: number; hit: boolean; hand?: 'left' | 'right' }[] = [];
+  readonly swings: { at: V3; time: number; hit: boolean; hand?: 'left' | 'right'; move?: ClawMove }[] = [];
   /** The binoculars' zoom while they're up, 0 while they're down. */
   binoculars = 0;
   /** Where the crosshair points (the camera's line of sight), or null to aim from the eyes. */
@@ -386,6 +391,10 @@ export class Simulation {
   /** Playing as a superhero, and his powers (specs/37-superheroes.md); `null` is Human. */
   private heroId: HeroId | null = null;
   powers = new Powers(null);
+  /** Seconds left stuck in another player's web, in a match. */
+  webbed = 0;
+  /** Seconds left lunging forward in a claw swipe. */
+  private lunge = 0;
   /** Simulation time of the last damage. */
   lastHurt = -Infinity;
   /** Seconds left until a knocked-out player wakes up. */
@@ -425,6 +434,8 @@ export class Simulation {
       getUp: 1,
       lying: null,
       fall: null,
+      swing: null,
+      fling: null,
     };
     this.vehicles = layout.vehicles.map((spot) => {
       const entry = this.build(spot);
@@ -909,6 +920,8 @@ export class Simulation {
       getUp: 1,
       lying: null,
       fall: null,
+      swing: null,
+      fling: null,
     });
   }
 
@@ -1134,6 +1147,8 @@ export class Simulation {
       getUp: 1,
       lying: null,
       fall: null,
+      swing: null,
+      fling: null,
     });
     this.center();
   }
@@ -1618,7 +1633,7 @@ export class Simulation {
           z = s.z + r * dz;
         const y = this.world.ground(x, z, 1e4).y;
         if (!this.standable(x, z, y, '')) continue;
-        Object.assign(this.walker, { x, z, y, yaw: s.yaw, vy: 0, tumble: null, getUp: 1, lying: null });
+        Object.assign(this.walker, { x, z, y, yaw: s.yaw, vy: 0, tumble: null, getUp: 1, lying: null, swing: null, fling: null });
         this.notice = '';
         this.center();
         return true;
@@ -1654,6 +1669,8 @@ export class Simulation {
     this.heroId = id;
     this.powers = new Powers(id);
     if (id) this.armory.select(null);
+    // Off the web line: whatever speed you had carries on.
+    if (this.walker.swing) this.letGo();
   }
 
   /** How tough, quick and healing you are as yourself or a hero, evened out in a match. */
@@ -1782,11 +1799,185 @@ export class Simulation {
 
   /** A hero's powers: punches and, picked with the number keys, slashes (specs/37-superheroes.md). */
   private usePowers(dt: number, keys: ReadonlySet<string>) {
+    if (this.powers.current === 'web') return this.useWeb(dt, keys.has('Mouse0'));
+    if (this.walker.swing) this.letGo();
     const fire = this.powers.update(dt, keys.has('Mouse0'));
     if (!fire) return;
     const hero = heroStats[this.heroId!];
-    const stats: MeleeStats = fire.power === 'punch' ? hero.punch : powerStats[fire.power];
-    this.swing(stats, fire.hand, { shove: stats.shove, weapon: fire.power === 'punch' ? undefined : fire.power });
+    let stats: MeleeStats = fire.power === 'punch' ? hero.punch : powerStats[fire.power];
+    if (fire.move) {
+      // Wolfclaw's swipe or jab, the swipe lunging him forward a step.
+      stats = { ...stats, ...clawMoves[fire.move] };
+      if (fire.move === 'swipe') this.lunge = clawMoves.swipe.time;
+    }
+    this.swing(stats, fire.hand, { shove: stats.shove, weapon: fire.power === 'punch' ? undefined : fire.power, move: fire.move });
+  }
+
+  /**
+   * Webshot's webs: aimed up, holding the click swings on a line; otherwise each click
+   * shoots a web that ties up what it hits (specs/37-superheroes.md).
+   */
+  private useWeb(dt: number, trigger: boolean) {
+    const w = this.walker;
+    if (w.swing) {
+      if (!trigger || w.swimming) this.letGo();
+      this.powers.update(dt, false);
+      return;
+    }
+    const up = this.lookPitch > webRules.swingPitch;
+    if (trigger && up && !w.swimming && this.webbed <= 0) {
+      this.powers.update(dt, false);
+      return this.attach();
+    }
+    if (this.powers.update(dt, trigger && !up)) this.shootWeb();
+  }
+
+  /** Shoots a web along the crosshair: the first thing it meets is tied up. */
+  private shootWeb() {
+    const { origin, dir } = this.aimLine();
+    const from = this.muzzle();
+    const hit = this.raycast(origin, dir, webRules.range);
+    const to = hit ? hit.point : origin.addScaled(dir, webRules.range);
+    hit?.target?.hit(0, { x: dir.x, z: dir.z }, hit.point, false, 'web');
+    this.shots.push({ weapon: 'web', from, to, hit: hit ? (hit.target?.kind ?? 'world') : null });
+  }
+
+  /** A line up to an anchor high in the sky ahead, and the swing on it begins. */
+  private attach() {
+    const w = this.walker;
+    const from = new V3(w.x, w.y, w.z);
+    const { anchor, length } = anchorFor(from, w.yaw, this.lookPitch, (x, z) => this.world.ground(x, z, from.y + 60).y);
+    const s = Math.sin(w.yaw),
+      c = Math.cos(w.yaw);
+    const ahead = new V3(-s, 0, -c);
+    const k = webRules.kick;
+    const velocity = w.fling
+      ? new V3(w.fling.vx, w.vy, w.fling.vz).add(ahead.scale(k.air))
+      : new V3(-s * w.forward + c * w.side, w.vy, -c * w.forward - s * w.side).add(ahead.scale(k.ahead)).add(new V3(0, k.up, 0));
+    w.swing = { anchor, length: Math.max(length, anchor.sub(from).length()), target: length, time: 0, velocity };
+    w.fling = null;
+  }
+
+  /** Lets go of the line: off you fly with your speed and a little lift. */
+  private letGo() {
+    const w = this.walker,
+      s = w.swing;
+    if (!s) return;
+    w.swing = null;
+    w.fling = { vx: s.velocity.x, vz: s.velocity.z };
+    w.vy = s.velocity.y + webRules.lift;
+    w.airborne = true;
+  }
+
+  /** Swinging: gravity, pumping and leaning, on a line that keeps you within its length. */
+  private swingStep(dt: number, keys: ReadonlySet<string>) {
+    const w = this.walker,
+      s = w.swing!;
+    s.time += dt;
+    const from = new V3(w.x, w.y, w.z);
+    const rope = from.sub(s.anchor).normalize();
+    const along = (u: V3) => u.sub(rope.scale(u.dot(rope)));
+    const sn = Math.sin(w.yaw),
+      cs = Math.cos(w.yaw);
+    const ahead = new V3(-sn, 0, -cs),
+      right = new V3(cs, 0, -sn);
+    let v = s.velocity.add(new V3(0, -gravity * dt, 0));
+    // He pumps on his own (more with W, less with S), only low down and well under the anchor,
+    // so chained swings stay about as high as the rooftops and never loop over the top.
+    const low = w.y < Math.min(this.world.ground(w.x, w.z, w.y + 0.7).y + webRules.pumpHeight, s.anchor.y - webRules.under);
+    const pump = low ? Math.max(0, webRules.pump + axis(keys, 'KeyW', 'KeyS') * webRules.pumpW) : 0;
+    v = v.add(along(ahead).scale(pump * dt)).add(along(right).scale(axis(keys, 'KeyD', 'KeyA') * webRules.lean * dt));
+    v = v.scale(Math.exp(-webRules.drag * dt));
+    // The line reels in when it catches, and never stays longer than clears the ground.
+    if (s.time < webRules.reel.time || s.length > s.target) s.length = Math.max(s.target, s.length - webRules.reel.speed * dt);
+    let next = from.add(v.scale(dt));
+    const d = next.sub(s.anchor);
+    if (d.length() > s.length) next = s.anchor.add(d.normalize().scale(s.length));
+    const p = this.flyClear(next, dt);
+    if (!p) return;
+    // The velocity is what the line, the walls and the ground let you move.
+    s.velocity = capSpeed(p.sub(from).scale(1 / dt));
+    this.moveTo(p, dt);
+  }
+
+  /** Flying free after letting go: gravity, a little steering, until you land. */
+  private flyStep(dt: number, keys: ReadonlySet<string>) {
+    const w = this.walker,
+      f = w.fling!;
+    const sn = Math.sin(w.yaw),
+      cs = Math.cos(w.yaw);
+    const ahead = axis(keys, 'KeyW', 'KeyS'),
+      side = axis(keys, 'KeyD', 'KeyA');
+    f.vx += (-sn * ahead + cs * side) * webRules.airControl * dt;
+    f.vz += (-cs * ahead - sn * side) * webRules.airControl * dt;
+    const k = Math.exp(-webRules.drag * dt);
+    f.vx *= k;
+    f.vz *= k;
+    w.vy -= gravity * dt;
+    const from = new V3(w.x, w.y, w.z);
+    const p = this.flyClear(from.add(new V3(f.vx, w.vy, f.vz).scale(dt)), dt);
+    if (!p) return;
+    const moved = p.sub(from).scale(1 / dt);
+    f.vx = moved.x;
+    f.vz = moved.z;
+    this.moveTo(p, dt);
+  }
+
+  /**
+   * Keeps a flying or swinging body out of walls and above the ground, landing it (and ending
+   * the swing or flight) when it comes down, or dropping it into the water to swim. Returns
+   * where it can go, or null once it has landed.
+   */
+  private flyClear(p: V3, dt: number): V3 | null {
+    const w = this.walker;
+    let { x, y, z } = p;
+    for (let pass = 0; pass < 3; pass++) {
+      const hit = this.world.solid(x, z, 0.35, y + 0.3, y + 1.7);
+      if (!hit) break;
+      x += hit.nx * hit.depth;
+      z += hit.nz * hit.depth;
+    }
+    const { minX, maxX, minZ, maxZ } = this.layout.bounds;
+    x = clamp(x, minX, maxX);
+    z = clamp(z, minZ, maxZ);
+    const floor = this.world.ground(x, z, Math.max(y, w.y) + 0.7).y;
+    const surface = this.surfaceAt(x, z);
+    if (floor < surface - 1.25 && y <= surface - 1.25) {
+      // Into the water.
+      Object.assign(w, { x, z, y: surface - 1.25, vy: 0, swing: null, fling: null, swimming: true, airborne: false });
+      this.water?.ripple?.(x, z, 1.5);
+      return null;
+    }
+    if (y > floor) return new V3(x, y, z);
+    const down = (w.y - y) / dt;
+    if (w.swing) {
+      // Swinging along the ground: feet on it, sliding a little.
+      return new V3(w.x + (x - w.x) * Math.exp(-3 * dt), floor, w.z + (z - w.z) * Math.exp(-3 * dt));
+    }
+    // Landed.
+    const safe = this.body.landing;
+    if (down > safe) this.hurt(6 * (down - safe));
+    Object.assign(w, { x, z, y: floor, vy: 0, fling: null, airborne: false, speed: 0, forward: 0, side: 0 });
+    return null;
+  }
+
+  /** Moves the walker to `p` this step, with its speeds for the animation. */
+  private moveTo(p: V3, dt: number) {
+    const w = this.walker;
+    const sn = Math.sin(w.yaw),
+      cs = Math.cos(w.yaw);
+    const mx = (p.x - w.x) / dt,
+      mz = (p.z - w.z) / dt;
+    w.speed = Math.hypot(mx, mz);
+    w.forward = -mx * sn - mz * cs;
+    w.side = mx * cs - mz * sn;
+    w.vy = (p.y - w.y) / dt;
+    w.x = p.x;
+    w.y = p.y;
+    w.z = p.z;
+    const floor = this.world.ground(p.x, p.z, p.y + 0.7).y;
+    w.airborne = p.y > floor + 0.05;
+    w.swimming = w.underwater = false;
   }
 
   /**
@@ -1794,12 +1985,12 @@ export class Simulation {
    * hit and shoved, by the bat 3 m/s and by a fist 1.5 m/s. A hero's blows shove and name
    * themselves in `o`.
    */
-  private swing(stats: WeaponStats, hand?: 'left' | 'right', o?: { shove: number; weapon?: PowerId }) {
+  private swing(stats: WeaponStats, hand?: 'left' | 'right', o?: { shove: number; weapon?: PowerId; move?: ClawMove }) {
     const w = this.walker;
     const fx = -Math.sin(w.yaw),
       fz = -Math.cos(w.yaw);
     const shove = o?.shove ?? (hand ? 1.5 : 3);
-    const swing = { at: new V3(w.x + fx * (hand ? 0.7 : 1), w.y + (hand ? 1.4 : 1.1), w.z + fz * (hand ? 0.7 : 1)), time: this.time, hit: false, hand };
+    const swing = { at: new V3(w.x + fx * (hand ? 0.7 : 1), w.y + (hand ? 1.4 : 1.1), w.z + fz * (hand ? 0.7 : 1)), time: this.time, hit: false, hand, move: o?.move };
     this.swings.push(swing);
     for (const t of this.targetsNear(w.x, w.z, stats.range + 1)) {
       const dx = t.x - w.x,
@@ -1831,7 +2022,7 @@ export class Simulation {
       const b = e.physics.body.position;
       if (Math.hypot(b.x - x, b.z - z) > range + 8) continue;
       for (const c of e.physics.footprint())
-        out.push({ kind: 'vehicle', ...c, police: e.pursuer, hit: (damage, push, point) => this.shootVehicle(e, damage, point, push) });
+        out.push({ kind: 'vehicle', ...c, police: e.pursuer, hit: (damage, push, point, _melee, weapon) => weapon !== 'web' && this.shootVehicle(e, damage, point, push) });
     }
     // In a shared town, hits on its NPCs go to the server too.
     const shared = this.shared;
@@ -2273,7 +2464,7 @@ export class Simulation {
       } else this.park(physics);
       this.mode = 'foot';
     }
-    Object.assign(this.walker, { x: p.x, z: p.z, yaw: p.yaw, vy: 0, y: this.world.ground(p.x, p.z, 1e4).y, tumble: null, getUp: 1, lying: null, fall: null });
+    Object.assign(this.walker, { x: p.x, z: p.z, yaw: p.yaw, vy: 0, y: this.world.ground(p.x, p.z, 1e4).y, tumble: null, getUp: 1, lying: null, fall: null, swing: null, fling: null });
     this.center();
   }
 
@@ -2330,6 +2521,7 @@ export class Simulation {
    */
   tumble(velocity: V3, mode?: 'tuck' | 'flop', struck?: { velocity: V3; away: V3 }) {
     const w = this.walker;
+    w.swing = w.fling = null;
     const horizontal = Math.hypot(velocity.x, velocity.z);
     const kind = mode ?? (horizontal > 11 ? 'flop' : 'tuck');
     const radius = kind === 'tuck' ? 0.42 : 0.3;
@@ -2374,6 +2566,7 @@ export class Simulation {
       if (this.noticeTime <= 0) this.notice = '';
     }
     if (this.nextGate) this.elapsed += dt;
+    if (this.webbed > 0) this.webbed = Math.max(0, this.webbed - dt);
     // Anything that put you back on foot (being busted, say) ends a ride.
     if (this.mode !== 'passenger') this.passenger = null;
     if (this.knockedOut > 0) {
@@ -2717,6 +2910,14 @@ export class Simulation {
       return;
     }
     if (this.knockedOut > 0) return;
+    // Stuck in a web in a match.
+    if (this.webbed > 0) {
+      w.speed = w.forward = w.side = 0;
+      w.swing = w.fling = null;
+      return;
+    }
+    if (w.swing) return this.swingStep(dt, keys);
+    if (w.fling) return this.flyStep(dt, keys);
     const forward = axis(keys, 'KeyW', 'KeyS'),
       right = axis(keys, 'KeyD', 'KeyA');
     const length = Math.max(1, Math.hypot(forward, right));
@@ -2727,6 +2928,13 @@ export class Simulation {
       c = Math.cos(w.yaw);
     let x = w.x + (right * c - forward * s) * pace * dt;
     let z = w.z + (-right * s - forward * c) * pace * dt;
+    if (this.lunge > 0) {
+      // A claw swipe's lunge: a quick step forward.
+      const step = (clawMoves.swipe.lunge / clawMoves.swipe.time) * Math.min(dt, this.lunge);
+      this.lunge -= dt;
+      x -= s * step;
+      z -= c * step;
+    }
     // Push out of buildings, trees, vehicles and NPCs, sliding along them. A vehicle that
     // runs into you knocks you flying.
     for (let pass = 0; pass < 3; pass++) {

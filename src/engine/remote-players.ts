@@ -38,6 +38,9 @@ function throttleOf(game: Simulation, e: NonNullable<Simulation['current']>) {
   return Math.round(Math.max(0, Math.min(1, game.plane?.engine ?? 0.5)) * 100) / 100;
 }
 
+/** Centimeters are plenty over the network. */
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
 /** The pose this device sends: on foot, or the vehicle you're in as your screen draws it. */
 export function localPose(game: Simulation, drawn: (id: string) => { position: Vec3; rotation: Quat } | null, hold: Hold | undefined): NetPose | null {
   const seat = game.mode === 'passenger' ? game.passenger : null;
@@ -83,10 +86,12 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     dive: w.underwater,
     fall: w.fall ? (w.fall.opened ? 2 : 1) : 0,
     open: w.fall?.open ?? 0,
-    w: hold?.weapon ?? (game.powers.current === 'claws' ? 'claws' : null),
+    w: hold?.weapon ?? game.powers.current,
     pitch: hold ? Math.max(-4, Math.min(4, hold.pitch)) : 0,
     tq: t ? [t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w] : null,
     ...(t?.doll ? { rd: t.doll.relative() } : {}),
+    ...(w.swing ? { sw: [r2(w.swing.anchor.x), r2(w.swing.anchor.y), r2(w.swing.anchor.z)] as [number, number, number] } : {}),
+    ...(game.webbed > 0 ? { wb: 1 as const } : {}),
   };
 }
 
@@ -235,7 +240,7 @@ export interface PlayerMarker {
   yaw: number;
 }
 
-const handWeapons: string[] = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg', 'claws'];
+const handWeapons: string[] = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg', 'claws', 'web'];
 
 export class RemotePlayers implements Rides {
   private readonly remotes = new Map<string, Remote>();
@@ -310,8 +315,10 @@ export class RemotePlayers implements Rides {
   private place(dt: number, r: Remote, p: NetPose, eye: { x: number; y: number; z: number }) {
     if (p.k === 'foot') {
       this.dropVehicle(r);
-      const hold: Hold | undefined = p.w && p.w !== 'claws' ? { weapon: p.w, pitch: p.pitch, swing: -1, recoil: 0 } : undefined;
+      const hold: Hold | undefined = p.w && p.w !== 'claws' && p.w !== 'web' ? { weapon: p.w, pitch: p.pitch, swing: -1, recoil: 0 } : undefined;
       r.walker.claws = p.w === 'claws';
+      r.walker.web = p.sw ? new V3(...p.sw) : null;
+      r.walker.webbed = p.wb === 1;
       r.walker.update(dt, walkerOf(p), true, hold);
       return;
     }
@@ -421,6 +428,19 @@ export class RemotePlayers implements Rides {
    * Other players as things to hit, in a match, where they're drawn: on foot an upright body,
    * in a vehicle its body. A hit goes to `hit` with the weapon's name as the server knows it.
    */
+  /** Other players' web lines (from the hand to the anchor), and anyone stuck in a web (specs/37-superheroes.md). */
+  webs(): { lines: { from: V3; to: V3 }[]; stuck: { x: number; y: number; z: number; yaw: number }[] } {
+    const lines: { from: V3; to: V3 }[] = [],
+      stuck: { x: number; y: number; z: number; yaw: number }[] = [];
+    for (const r of this.remotes.values()) {
+      const p = r.pose;
+      if (p?.k !== 'foot') continue;
+      if (r.walker.web) lines.push({ from: r.walker.rightHand(), to: r.walker.web });
+      if (r.walker.webbed) stuck.push({ x: p.x, y: p.y, z: p.z, yaw: p.yaw });
+    }
+    return { lines, stuck };
+  }
+
   rivalTargets(x: number, z: number, range: number, hit: (id: string, damage: number, push: { x: number; z: number }, weapon: string) => void): Target[] {
     const out: Target[] = [];
     for (const [id, r] of this.remotes) {

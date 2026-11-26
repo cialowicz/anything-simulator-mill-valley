@@ -152,12 +152,12 @@ Cars can carry weapons too. See [Garages](#garages).
 
 ## Superheroes
 
-In the menu, **Play as** picks **Human** (yourself, the default) or **Superhero**. Pick Superhero, then one of six heroes. The game remembers your choice, and you can change it any time from the pause menu. Heroes don't carry guns. **1**, **2**… pick their powers, **Q** puts them away, and with nothing picked a click throws a hero's punch. Every hero is tougher, faster and jumps higher than a regular person, and lands safely from his own jumps.
+In the menu, **Play as** picks **Human** (yourself, the default) or **Superhero**. Pick Superhero, then one of six heroes. The game remembers your choice, and you can change it any time from the pause menu. Heroes don't carry guns. Each starts with his first power ready; **1**, **2**… pick his powers, **Q** puts them away, and with nothing picked a click throws a hero's punch. Every hero is tougher, faster and jumps higher than a regular person, and lands safely from his own jumps.
 
 | Hero | Powers |
 | --- | --- |
-| Webshot | Fast and springy. Webs and web-swinging are coming. |
-| Wolfclaw | **1** claws: slash with the mouse, two slashes wreck a car. Heals in a few seconds, and punches hard. |
+| Webshot | **1** webs (ready from the start). Put the crosshair on someone and click: they're wrapped in a cocoon for 8 seconds. Webs stop cars dead, hold monsters and keep coyotes and mountain lions from biting. **Look up and hold** the mouse to swing on a web line from the sky, **W** to swing harder, and let go to fly. Look up and hold again in the air to keep swinging. |
+| Wolfclaw | **1** claws (out from the start): click to slash, a lunging swipe and then a jab, again and again. Two slashes wreck a car. Heals in a few seconds, and punches hard. |
 | Eyeblast | His eye beam is coming. |
 | Steelsuit | Very tough armor. Flying and blaster shots are coming. |
 | Brooding Benevolent Billionaire | Wingblades, gliding and his car are coming. |

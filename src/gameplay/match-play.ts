@@ -5,6 +5,7 @@ import { V3 } from '../physics/math';
 import type { Team } from '../net/lobby';
 import type { ArenaGeometry, Spawn } from './arena';
 import { healthRules, type Simulation } from './simulation';
+import { webRules } from './web';
 
 export const matchPlayRules = {
   /** Seconds outside the arena before you're knocked out. */
@@ -82,6 +83,8 @@ export class MatchPlay {
     if (!this.arena || sim.knockedOut > 0) return;
     this.lastHit = { by, at: sim.time };
     sim.hurt(n, true);
+    // Stuck in Webshot's web for a moment (specs/37-superheroes.md).
+    if (w === 'web') sim.webbed = webRules.hold.player;
     // Run over: thrown, as a townsperson would be.
     if (w === 'runover' && sim.knockedOut <= 0) sim.tumble(new V3(push[0], 3, push[1]), 'flop');
   }

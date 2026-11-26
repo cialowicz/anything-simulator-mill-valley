@@ -61,6 +61,7 @@ import { SignalRenderer } from './signals';
 import { SoundSystem } from '../audio/sound';
 import { loadHero, saveHero, type Hero } from '../gameplay/character';
 import { HeroPicker } from './hero-picker';
+import { personCocoon, townWebs, WebActors } from './webs';
 import { shopSpots, shopTitle } from '../gameplay/shops';
 import { Creator } from './creator';
 import { GaragePanel } from './garage-panel';
@@ -81,7 +82,7 @@ import { SeaLifeRenderer } from './sealife';
 import { Effects } from './effects';
 import { V3, clamp } from '../physics/math';
 import { presenceRules } from '../net/presence';
-import { punchTime, type Punch } from '../gameplay/animation';
+import { punchTime, slashTime, type Punch, type Slash } from '../gameplay/animation';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
 import { nearestEngine, rideSound, type EngineSource } from '../audio/remote-sound';
 import { Gearbox, sirenRange, aircraftRange, engineForStyle, engineOf, engines, silentState, underRoof, type SoundState } from '../audio/mix';
@@ -811,9 +812,20 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     lastSwing = -Infinity,
     wasReloading = false;
   let lastPunch: { hand: 'left' | 'right'; at: number } | null = null;
+  let lastSlash: { move: 'swipe' | 'jab'; hand: 'left' | 'right'; at: number } | null = null;
+  // Webshot's webs (specs/37-superheroes.md): cocoons, webbed cars, swing lines and strands.
+  const webs = new WebActors(app);
+  let lastWeb: { at: number; pitch: number } | null = null;
   const fireworks = () => {
     const fired = new Set<string>();
     for (const shot of game.shots) {
+      if (shot.weapon === 'web') {
+        // A web from Webshot's hand: a strand for a moment, his arm out, and a thwip.
+        webs.shot({ from: walker.rightHand(), to: shot.to });
+        lastWeb = { at: elapsed, pitch: game.lookPitch };
+        audio.swing(shot.hit !== null && shot.hit !== 'world');
+        continue;
+      }
       // A hand gun's flash starts at its drawn muzzle (in first person the hero isn't drawn).
       const muzzle = shot.weapon === 'pistol' || shot.weapon === 'shotgun' || shot.weapon === 'rifle' || shot.weapon === 'rpg' ? walker.muzzle() : null;
       effects.shot(muzzle ? { ...shot, from: muzzle } : shot);
@@ -839,7 +851,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     for (const swing of game.swings) {
       audio.swing(swing.hit);
       if (swing.hit) effects.thwack(swing.at);
-      if (swing.hand) lastPunch = { hand: swing.hand, at: elapsed };
+      if (swing.move && swing.hand) lastSlash = { move: swing.move, hand: swing.hand, at: elapsed };
+      else if (swing.hand) lastPunch = { hand: swing.hand, at: elapsed };
       else lastSwing = elapsed;
     }
     game.swings.length = 0;
@@ -852,6 +865,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (!weapon) return undefined;
     const swing = elapsed - lastSwing;
     return { weapon, pitch: game.lookPitch, swing: swing < 0.45 ? swing / 0.45 : -1, recoil: Math.max(0, 1 - (elapsed - lastShot) / 0.15) };
+  };
+  /** Wolfclaw's swipe or jab under way, for his arms and legs. */
+  const slash = (): Slash | undefined => {
+    if (!lastSlash || game.powers.current !== 'claws') return undefined;
+    const t = (elapsed - lastSlash.at) / slashTime;
+    return t < 1 ? { move: lastSlash.move, hand: lastSlash.hand, t } : undefined;
   };
   /** A punch being thrown, for the hero's arms. */
   const punch = (): Punch | undefined => {
@@ -1228,9 +1247,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // On someone else's motorcycle, you sit on the pillion behind them.
     const pillion = game.passenger && !game.firstPerson ? remotes.pillionOf(game.passenger.driver) : null;
     walker.claws = game.powers.current === 'claws';
+    walker.web = game.mode === 'foot' ? (game.walker.swing?.anchor ?? null) : null;
+    walker.webbed = game.webbed > 0;
+    // The arm out toward a web just shot.
+    walker.reach = lastWeb && elapsed - lastWeb.at < 0.3 ? new V3(0, Math.sin(lastWeb.pitch), -Math.cos(lastWeb.pitch)) : null;
     if (bike && saddle && bike.spec.kind === 'car') walker.ride(dt, saddle, bike.spec.style, bike.physics.speed, bike.spec.wheelRadius);
     else if (pillion) walker.ride(dt, pillion.seat, pillion.style, pillion.speed, pillion.wheelRadius);
-    else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && ((!game.firstPerson && !game.binoculars) || tumbling || !played)), hold(), punch());
+    else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && ((!game.firstPerson && !game.binoculars) || tumbling || !played)), hold(), punch(), slash());
     if (creator.open) rig.showcase(dt, game);
     else rig.update(dt, game, !played);
     const eye = camera.getPosition();
@@ -1288,6 +1311,17 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // After the townsfolk, so leashes start at this frame's hands.
     animals.update(dt, eye, quality.detail > 1000 ? 400 : 220, game.npcs !== undefined);
     officers.update(dt, eye, 250);
+    {
+      // Everything tied up in a web, you and other players too, and the swing lines.
+      const town = townWebs({ traffic, wildlife, monsters, police });
+      const others = remotes.webs();
+      const w = game.walker;
+      if (game.webbed > 0 && game.mode === 'foot') town.cocoons.push(personCocoon(w.x, w.y, w.z, w.yaw));
+      for (const o of others.stuck) town.cocoons.push(personCocoon(o.x, o.y, o.z, o.yaw));
+      const lines = [...others.lines];
+      if (walker.web && !game.firstPerson) lines.push({ from: walker.rightHand(), to: walker.web });
+      webs.update(dt, town.cocoons, town.cars, lines);
+    }
     jail?.update(dt);
     hud.reticle();
     hudTime += dt;

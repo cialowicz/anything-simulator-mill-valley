@@ -42,6 +42,8 @@ export interface CarNet {
   ds?: 1;
   fi?: 1;
   bu?: 1;
+  /** Seconds left webbed over (specs/37-superheroes.md). */
+  wb?: number;
 }
 
 export interface PersonNet {
@@ -61,6 +63,9 @@ export interface PersonNet {
   pn?: number;
   dn?: number;
   hp?: number;
+  /** Seconds left tied up in a web, and their dog's. */
+  wb?: number;
+  dw?: number;
   /** A bench visit: bench index, seat, phase (index into `benchPhases`). */
   b?: [number, number, number];
   /** Their dog: x, y, z, heading, speed, look, seconds down. */
@@ -110,6 +115,8 @@ export interface OfficerNet {
   h: number;
   v: number;
   dn?: number;
+  /** Seconds left tied up in a web. */
+  wb?: number;
   dc?: [number, number, number];
   rd?: number[];
 }

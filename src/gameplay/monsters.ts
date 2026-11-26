@@ -5,14 +5,16 @@ import { V3 } from '../physics/math';
 import type { KinematicBox } from '../physics/vehicle';
 import type { PhysicsWorld } from '../physics/world';
 import type { Habitat } from './animals';
-import type { Target } from './simulation';
+import type { HitWeapon, Target } from './simulation';
+import { webRules } from './web';
 import { farFromAll, nearestPlayer, townShare, type Town, type TownPlayer } from './town';
 import type { WeaponId } from './weapons';
 import { Ragdoll, type DollMover } from './ragdoll';
 
 export type MonsterKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'smallSlime' | 'nest';
 export type GroupKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'nest';
-export type MonsterState = 'wander' | 'chase' | 'down' | 'defeated';
+/** `webbed`: held in Webshot's web (specs/37-superheroes.md). */
+export type MonsterState = 'wander' | 'chase' | 'down' | 'webbed' | 'defeated';
 
 interface KindRules {
   health: number;
@@ -218,14 +220,24 @@ export class Monsters {
   }
 
   /** Damage by weapon, with each kind's strengths and weaknesses. */
-  hit(m: Monster, damage: number, push: { x: number; z: number }, melee: boolean, weapon?: WeaponId) {
+  hit(m: Monster, damage: number, push: { x: number; z: number }, melee: boolean, weapon?: HitWeapon) {
     if (m.state === 'defeated') return;
     const rules = monsterRules.kinds[m.kind];
-    m.health -= damage * (weapon ? (rules.weak[weapon] ?? 1) : 1);
+    if (weapon === 'web') return this.web(m);
+    m.health -= damage * (weapon ? ((rules.weak as Partial<Record<HitWeapon, number>>)[weapon] ?? 1) : 1);
     m.state = m.state === 'down' ? 'down' : 'chase';
     if (m.health <= 0) return this.defeat(m, push);
     if (rules.immovable) return;
     if (rules.fragile || melee) this.knock(m, push);
+  }
+
+  /** Held in a web: it can't move or attack for a while (a brute not for long; the nest not at all). */
+  private web(m: Monster) {
+    const rules = monsterRules.kinds[m.kind];
+    if (rules.stationary || m.state === 'down') return;
+    m.state = 'webbed';
+    m.timer = m.kind === 'brute' ? webRules.hold.brute : webRules.hold.monster;
+    m.speed = 0;
   }
 
   /** Knocked over: a rag doll for zombies and runners (swept off their feet by a `vehicle`). */
@@ -284,7 +296,7 @@ export class Monsters {
           y1: m.y + (m.state === 'down' ? r.height * 0.35 : r.height),
           radius: m.state === 'down' ? r.radius * 1.6 : r.radius,
           ref: { on: 'monster' as const, id: m.id },
-          hit: (damage: number, push: { x: number; z: number }, _point: V3, melee: boolean, weapon?: WeaponId) =>
+          hit: (damage: number, push: { x: number; z: number }, _point: V3, melee: boolean, weapon?: HitWeapon) =>
             this.hit(m, damage, push, melee, weapon),
         };
       });
@@ -406,6 +418,12 @@ export class Monsters {
       return;
     }
     m.cooldown = Math.max(0, m.cooldown - dt);
+    if (m.state === 'webbed') {
+      m.timer -= dt;
+      m.speed = 0;
+      if (m.timer <= 0) m.state = 'chase';
+      return;
+    }
     if (m.state === 'down') {
       m.timer -= dt;
       m.speed = 0;

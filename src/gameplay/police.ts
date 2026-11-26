@@ -6,6 +6,7 @@ import { nearestPlayer, type Town, type TownPlayer } from './town';
 import { V3 } from '../physics/math';
 import { Ragdoll, type DollMover } from './ragdoll';
 import { hitRules } from './traffic';
+import { webRules } from './web';
 
 export const policeRules = {
   /** Officers on duty turn to watch you within this, m. */
@@ -95,6 +96,8 @@ export interface Officer {
   post: Place;
   /** Seconds left lying knocked over. */
   down: number;
+  /** Seconds left tied up in Webshot's web, standing still (specs/37-superheroes.md). */
+  webbed?: number;
   /** Walking speed this step, for the animation. */
   speed: number;
   /** Shoved while falling. */
@@ -162,6 +165,11 @@ export class PoliceForce {
         else o.down = Math.max(o.down, 1e-3);
         continue;
       }
+      if (o.webbed) {
+        // Tied up at their post: stand there until they work free.
+        o.webbed = Math.max(0, o.webbed - dt);
+        continue;
+      }
       if (o.down > 0) {
         // Sliding to a stop where they fell.
         o.x += o.push.x * dt;
@@ -205,7 +213,13 @@ export class PoliceForce {
         radius: o.down > 0 ? 0.8 : 0.35,
         police: true,
         ref: { on: 'officer', id: o.id },
-        hit: (_damage, push, point) => this.knock(o, new V3(push.x, 0, push.z), { at: point }),
+        hit: (_damage, push, point, _melee, weapon) => {
+          if (weapon === 'web') o.webbed = webRules.hold.person;
+          else {
+            o.webbed = 0;
+            this.knock(o, new V3(push.x, 0, push.z), { at: point });
+          }
+        },
       });
     }
     return out;

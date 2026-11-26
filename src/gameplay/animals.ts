@@ -5,6 +5,7 @@ import type { PhysicsWorld } from '../physics/world';
 import type { Target } from './simulation';
 import { farFromAll, nearestPlayer, townShare, type Town, type TownPlayer } from './town';
 import type { AnimalKind } from '../world/models';
+import { webRules } from './web';
 
 export type Habitat = 'water' | 'town' | 'wood' | 'open';
 export type Species = 'doe' | 'buck' | 'fawn' | 'coyote' | 'lion';
@@ -21,6 +22,8 @@ export type AnimalState =
   | 'pounce'
   | 'retreat'
   | 'down'
+  /** Tied up in Webshot's web (specs/37-superheroes.md). */
+  | 'webbed'
   | 'defeated';
 
 /** An animal's call, for sound: a fright, an attack, or a cry when hit. */
@@ -233,7 +236,7 @@ export class Wildlife {
         y1: a.y + (a.state === 'down' ? hipOf[a.species] * 0.7 : hipOf[a.species] * 1.45),
         radius: a.radius + 0.1,
         ref: { on: 'animal' as const, id: a.id },
-        hit: (damage: number, push: { x: number; z: number }) => this.hit(a, damage, push),
+        hit: (damage: number, push: { x: number; z: number }, _point: unknown, _melee: boolean, weapon?: string) => (weapon === 'web' ? this.web(a) : this.hit(a, damage, push)),
       }));
   }
 
@@ -252,16 +255,26 @@ export class Wildlife {
         const g = a.group;
         g.state = g.type === 'lion' ? 'retreat' : 'alarmed';
         g.timer = g.type === 'lion' ? wildlifeRules.lionRest : wildlifeRules.packFlee;
-        for (const m of g.members) if (m !== a && m.state !== 'down' && m.state !== 'defeated') m.state = g.type === 'lion' ? 'retreat' : 'flee';
+        for (const m of g.members) if (m !== a && m.state !== 'down' && m.state !== 'webbed' && m.state !== 'defeated') m.state = g.type === 'lion' ? 'retreat' : 'flee';
         return;
       }
     }
     this.knockDown(a, push);
   }
 
+  /** Tied up in a web where it stands: it can't move or bite until it works free. */
+  web(a: Animal) {
+    if (a.state === 'defeated') return;
+    if (a.state !== 'webbed') this.call(a, 'hurt');
+    a.state = 'webbed';
+    a.timer = webRules.hold.animal;
+    a.speed = 0;
+  }
+
   /** Knocks an animal over, pushed along `push`; its group scatters. */
   knockDown(a: Animal, push: { x: number; z: number }) {
     if (a.state === 'down' || a.state === 'defeated') return;
+    // A hit tears a web off.
     this.call(a, 'hurt');
     a.state = 'down';
     a.timer = wildlifeRules.down;
@@ -271,7 +284,7 @@ export class Wildlife {
     const g = a.group;
     g.state = g.type === 'lion' ? 'retreat' : 'alarmed';
     g.timer = g.type === 'coyote' ? wildlifeRules.packFlee : g.type === 'lion' ? wildlifeRules.lionRest : wildlifeRules.deerFlee;
-    for (const m of g.members) if (m !== a && m.state !== 'down') m.state = g.type === 'lion' ? 'retreat' : 'flee';
+    for (const m of g.members) if (m !== a && m.state !== 'down' && m.state !== 'webbed') m.state = g.type === 'lion' ? 'retreat' : 'flee';
   }
 
   private call(a: Animal, what: Call['what']) {
@@ -376,6 +389,15 @@ export class Wildlife {
       return { x: -v.x, z: -v.z };
     };
     const toPlayer = Math.hypot(a.x - player.x, a.z - player.z);
+    if (a.state === 'webbed') {
+      a.timer -= dt;
+      a.speed = 0;
+      if (a.timer <= 0) {
+        a.state = g.type === 'lion' ? 'retreat' : 'flee';
+        a.heading = away(player);
+      }
+      return;
+    }
     if (a.state === 'down') {
       a.timer -= dt;
       // Slide to a stop on its side.

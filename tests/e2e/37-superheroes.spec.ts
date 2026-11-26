@@ -63,3 +63,65 @@ test('play as Wolfclaw: pick him in the menu, keep him after a reload, slash som
   expect(await playingAs(page)).toBeNull();
   expect((await heroOf(page)).look.suit).toBeUndefined();
 });
+
+test('play as Webshot: web someone into a cocoon, then swing up off the street and land', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low', async () => {
+    await page.locator('#play-as [data-mode="hero"]').click();
+    await page.getByRole('button', { name: /Webshot/ }).click();
+  });
+  expect(await playingAs(page)).toBe('webshot');
+  await advanceTime(page, 200);
+  await expect(page.locator('#ammo')).toHaveText('Web');
+  await expect(page.locator('#keys')).toContainText('Look up and hold to swing');
+  // Someone 5 m ahead, in line with the over-the-shoulder crosshair.
+  const personId = await page.evaluate(() => {
+    const { game, traffic } = (window as unknown as { simulator: Sim }).simulator;
+    const w = game.walker;
+    const p = [...traffic.people].filter((q) => !q.cycle && !q.dog).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
+    p.pace = 0.0001;
+    const yaw = p.yaw;
+    Object.assign(w, { x: p.x + Math.sin(yaw) * 5 - Math.cos(yaw) * 0.6, z: p.z + Math.cos(yaw) * 5 + Math.sin(yaw) * 0.6, y: p.y, yaw });
+    game.lookPitch = -0.1;
+    return p.id;
+  });
+  await advanceTime(page, 200);
+  await page.mouse.down();
+  await advanceTime(page, 100);
+  await page.mouse.up();
+  await advanceTime(page, 300);
+  const tied = await page.evaluate((id) => {
+    const p = (window as unknown as { simulator: Sim }).simulator.traffic.people.find((q) => q.id === id)!;
+    return { webbed: p.webbed, down: p.down };
+  }, personId);
+  expect(tied.webbed).toBeGreaterThan(6);
+  expect(tied.down).toBe(0);
+  const cocoons = await page.evaluate(() => (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator.app.root.find((e) => e.name === 'Cocoon' && e.enabled).length);
+  expect(cocoons).toBeGreaterThan(0);
+
+  // Look up and hold: up off the street and forward on a line, then let go and land.
+  const start = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.lookPitch = 0.5;
+    return { x: game.walker.x, y: game.walker.y, z: game.walker.z };
+  });
+  await page.mouse.down();
+  let peak = 0;
+  for (let i = 0; i < 6; i++) {
+    await advanceTime(page, 200);
+    peak = Math.max(peak, await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.walker.y));
+    expect(await page.evaluate(() => !!(window as unknown as { simulator: Sim }).simulator.game.walker.swing)).toBe(true);
+  }
+  const line = await page.evaluate(() => (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator.app.root.find((e) => e.name === 'Web line' && e.enabled).length);
+  expect(line).toBeGreaterThan(0);
+  await page.mouse.up();
+  await advanceTime(page, 6000);
+  const end = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    return { x: game.walker.x, z: game.walker.z, air: game.walker.airborne, fling: game.walker.fling, health: game.health };
+  });
+  expect(peak).toBeGreaterThan(start.y + 2);
+  expect(Math.hypot(end.x - start.x, end.z - start.z)).toBeGreaterThan(10);
+  expect(end.air).toBe(false);
+  expect(end.fling).toBeNull();
+});
