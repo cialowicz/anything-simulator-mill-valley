@@ -75,6 +75,8 @@ export interface RidePose {
   model: string;
   /** One of the town's own vehicles, shared by everyone: its id (see `Lobby.claim`). */
   vid?: string;
+  /** The driver's throttle, 0–1, for its engine's sound on others' devices. */
+  th?: number;
   paint: number | null;
   /** Where the vehicle's model is drawn, and its rotation, bike lean included. */
   x: number;
@@ -155,10 +157,12 @@ export function parsePose(v: unknown): NetPose | null {
     if (o.paint !== null && !(Number.isInteger(o.paint) && within(o.paint, 0, 0xffffff))) return null;
     if (!within(o.speed, -500, 500) || !within(o.steer, -2, 2) || !within(o.ramp, 0, 1) || !bool(o.siren)) return null;
     if (o.vid !== undefined && (typeof o.vid !== 'string' || !/^[A-Za-z0-9-]{1,32}$/.test(o.vid))) return null;
+    if (o.th !== undefined && !within(o.th, -10, 10)) return null;
     return {
       k: 'ride',
       model: o.model,
       ...(o.vid !== undefined ? { vid: o.vid as string } : {}),
+      ...(o.th !== undefined ? { th: Math.max(0, Math.min(1, o.th as number)) } : {}),
       paint: o.paint as number | null,
       x: o.x,
       y: o.y,

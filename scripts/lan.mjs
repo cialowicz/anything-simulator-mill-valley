@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createServer as createVite, preview } from 'vite';
 import { attachLobby } from '../server/lobby-server.ts';
+import { servedBuild } from '../src/net/build.ts';
 import { altNames, bonjourName, ensureCert, lanAddresses } from './lan-cert.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -82,7 +83,9 @@ const data = root + outDir + '/data/mill-valley';
 const binary = readFileSync(data + '.bin');
 const world = mapFrom(JSON.parse(readFileSync(data + '.json', 'utf8')), binary.buffer.slice(binary.byteOffset, binary.byteOffset + binary.byteLength));
 const town = process.env.LAN_TOWN !== 'off' ? new TownHost(world) : undefined;
-attachLobby(server.httpServer, { town, arenas: arenaBases(world), partyFile: process.env.LAN_PARTY_FILE ?? root + '.cache/party-save.json' });
+// The build served, so a page left open from before an update knows to reload.
+const build = servedBuild(readFileSync(root + outDir + '/index.html', 'utf8'));
+attachLobby(server.httpServer, { town, arenas: arenaBases(world), partyFile: process.env.LAN_PARTY_FILE ?? root + '.cache/party-save.json', build });
 
 console.log(`
 Anything Simulator on the home network

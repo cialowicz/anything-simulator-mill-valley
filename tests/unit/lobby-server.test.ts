@@ -349,3 +349,17 @@ describe('co-op on the server', () => {
     await until(() => ben.view?.party?.progress.step === 'scout');
   });
 });
+
+describe('an out-of-date page', () => {
+  it("hears the server's build, and knows when it runs another", async () => {
+    const url = await start({ build: 'index-new.js' });
+    const fresh = new LobbyClient(url, 'token-new-1', () => 'New', { build: 'index-new.js' });
+    const old = new LobbyClient(url, 'token-old-1', () => 'Old', { build: 'index-old.js' });
+    clients.push(fresh, old);
+    fresh.connect();
+    old.connect();
+    await until(() => fresh.id !== null && old.id !== null);
+    expect(fresh.stale).toBe(false);
+    expect(old.stale).toBe(true);
+  });
+});

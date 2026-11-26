@@ -281,6 +281,8 @@ export class Simulation {
   inMatch = false;
   /** Where to come back after a knockout, if not downtown. */
   respawn?: () => { x: number; z: number; yaw: number } | null;
+  /** Other players' vehicles, solid where this device draws them (see src/engine/remote-players.ts). */
+  others?: { obstacles(x: number, z: number, radius: number): KinematicBox[] };
   /** Other players as things to hit, in a match (see src/engine/rivals.ts). */
   rivals?: { targets(x: number, z: number, range: number): Target[] };
   /** Shops you can walk up to, and what happens when you press E at one. */
@@ -2295,9 +2297,13 @@ export class Simulation {
         if (c && (c.physics === a || c.physics === b)) this.frameImpact = Math.max(this.frameImpact, impact);
       }
     }
-    if (c && (this.npcs || this.monsters)) {
+    if (c && (this.npcs || this.monsters || this.others)) {
       const b = c.physics.body;
-      const boxes = [...(this.npcs?.obstacles(b.position.x, b.position.z, 12) ?? []), ...(this.monsters?.obstacles(b.position.x, b.position.z, 12) ?? [])];
+      const boxes = [
+        ...(this.npcs?.obstacles(b.position.x, b.position.z, 12) ?? []),
+        ...(this.monsters?.obstacles(b.position.x, b.position.z, 12) ?? []),
+        ...(this.others?.obstacles(b.position.x, b.position.z, 12) ?? []),
+      ];
       for (const box of boxes as (KinematicBox & { onHit?: () => void; police?: boolean })[]) {
         const impact = Vehicle.collide(c.physics, box);
         if (impact > 0.5) box.onHit?.();
@@ -2378,6 +2384,7 @@ export class Simulation {
     }
     if (this.npcs) for (const o of this.npcs.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
     if (this.monsters) for (const o of this.monsters.bodies(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
+    if (this.others) for (const o of this.others.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
     return out;
   }
 

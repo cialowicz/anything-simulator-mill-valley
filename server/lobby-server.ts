@@ -57,6 +57,8 @@ interface Options {
   matchMs?: number;
   /** Where co-op's party save is kept; none keeps it only in memory. */
   partyFile?: string;
+  /** The build of the game being served (see src/net/build.ts), so out-of-date pages know. */
+  build?: string | null;
 }
 
 /** The party save in `file`, or nothing if it's missing or broken. */
@@ -154,7 +156,7 @@ export function attachLobby(server: Server, options: Options = {}) {
       // Everyone else hears of the newcomer first; the newcomer's welcome carries the chat so far.
       share();
       c.id = joined.id;
-      send(c, { t: 'welcome', id: c.id, view: lobby.view(), chat: lobby.chat });
+      send(c, { t: 'welcome', id: c.id, view: lobby.view(), chat: lobby.chat, build: options.build ?? null });
       shareSky(c);
       return;
     }

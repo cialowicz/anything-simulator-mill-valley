@@ -6,6 +6,7 @@ import { PoseTrack, ServerClock, presenceRules, type NetPose } from './presence.
 import type { ClientMessage, ServerMessage } from './protocol.ts';
 import { skyNow, type LocalSky, type SkyState } from './town-clock.ts';
 import { TownFeed, type NetTakenCar, type TownEffect } from './town-net.ts';
+import { staleBuild } from './build.ts';
 
 export type LobbyStatus = 'connecting' | 'open' | 'closed' | 'refused';
 
@@ -15,6 +16,8 @@ interface Options {
   maxRetryMs?: number;
   /** This device's clock and settings, sent as host to bring them into the lobby. */
   sky?: () => LocalSky;
+  /** The build of the game this page runs (see build.ts). */
+  build?: string | null;
 }
 
 const chatKept = 50;
@@ -38,6 +41,8 @@ export class LobbyClient {
   private heard = -Infinity;
   /** The town clock as the server last sent it. */
   sky: SkyState | null = null;
+  /** This page runs an older (or newer) build than the server serves: it should reload. */
+  stale = false;
   /** The shared town's snapshots, when the server runs one. */
   town = new TownFeed();
   /** What the town did to you. */
@@ -56,6 +61,7 @@ export class LobbyClient {
   private readonly retryMs: number;
   private readonly maxRetryMs: number;
   private readonly localSky?: () => LocalSky;
+  private readonly build: string | null;
 
   constructor(url: string, token: string, name: () => string, options: Options = {}) {
     this.url = url;
@@ -65,6 +71,7 @@ export class LobbyClient {
     this.maxRetryMs = options.maxRetryMs ?? 5000;
     this.wait = this.retryMs;
     this.localSky = options.sky;
+    this.build = options.build ?? null;
   }
 
   /** The shared town clock now, run on from its last update by the server's time; null before one. */
@@ -183,6 +190,7 @@ export class LobbyClient {
       case 'welcome':
         this.id = m.id;
         this.view = m.view;
+        this.stale = staleBuild(this.build, m.build);
         this.chat.splice(0, this.chat.length, ...m.chat);
         this.status = 'open';
         this.error = null;

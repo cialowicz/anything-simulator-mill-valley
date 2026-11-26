@@ -306,6 +306,10 @@ test('two players ride in one car: the second gets in beside the driver, rides a
       return Math.hypot(k.x - parked.x, k.z - parked.z);
     }, { timeout: 60_000 })
     .toBeGreaterThan(10);
+  // Kim hears the Audi's engine running, as Gus does.
+  const engine = await kim.evaluate(() => (window as unknown as { simulator: { audio: { last: { engine: { gain: number; rpm: number } } | null } } }).simulator.audio.last?.engine ?? null);
+  expect(engine?.gain ?? 0).toBeGreaterThan(0);
+  expect(engine?.rpm ?? 0).toBeGreaterThan(0);
   await gus.keyboard.up('KeyW');
   await gus.keyboard.down('Space');
   await expect.poll(() => gus.evaluate(() => Math.abs((window as unknown as { simulator: { game: Game } }).simulator.game.current!.physics.speed)), { timeout: 60_000 }).toBeLessThan(0.5);

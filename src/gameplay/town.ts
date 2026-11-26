@@ -4,6 +4,8 @@
 // list of one, built from the Simulation; the server builds one from everyone's poses. See
 // specs/31-multiplayer.md#one-town-for-everyone.
 import type { V3 } from '../physics/math';
+import { bodyCircles } from '../physics/car';
+import { specs, type ModelId } from './vehicles';
 import type { RigidBody } from '../physics/rigid-body';
 import type { PhysicsWorld } from '../physics/world';
 import type { Offense } from './wanted';
@@ -130,3 +132,19 @@ export interface SharedTownLink {
   step(dt: number, town: Town): void;
   hit(ref: TargetRef, damage: number, push: { x: number; z: number }, point: V3, melee: boolean, weapon?: string): void;
 }
+
+/** The footprint of a vehicle drawn at (x, y, z) facing `yaw`, from its model. */
+export function poseFootprint(model: ModelId, x: number, y: number, z: number, yaw: number) {
+  const spec = specs[model];
+  const length = spec.length;
+  const width = spec.kind === 'car' ? spec.width : 1.6;
+  const height = spec.kind === 'car' ? spec.height : 2.5;
+  const fx = -Math.sin(yaw),
+    fz = -Math.cos(yaw);
+  // Circles run from the nose (z = 0) backward, centered on the drawn origin.
+  return bodyCircles(length, width).map((c) => {
+    const t = length / 2 - c.z;
+    return { x: x + fx * t - fz * c.x, z: z + fz * t + fx * c.x, radius: c.radius, y0: y + 0.15, y1: y + height };
+  });
+}
+

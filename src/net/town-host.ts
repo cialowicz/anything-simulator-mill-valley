@@ -3,7 +3,6 @@
 // player and the events their devices send applied for all. Loaded by `npm run lan` through
 // Vite, so it may import the game's own code. See specs/31-multiplayer.md#one-town-for-everyone.
 import { V3 } from '../physics/math';
-import { bodyCircles } from '../physics/car';
 import { parseMap, type MapJson, type MillValley } from '../world/map';
 import { Forest } from '../world/trees';
 import { ParkObstacles, layOutParks } from '../world/parks';
@@ -19,7 +18,7 @@ import type { PartyProgress } from './party';
 import type { PartyWorld } from './lobby';
 import type { ArenaBases, ArenaId } from './lobby';
 import type { TakenCar } from '../gameplay/simulation';
-import type { Town, TownPlayer, TownVehicle } from '../gameplay/town';
+import { poseFootprint, type Town, type TownPlayer, type TownVehicle } from '../gameplay/town';
 import type { Person } from '../gameplay/traffic';
 import type { Ragdoll } from '../gameplay/ragdoll';
 import { presenceRules, type NetPose } from './presence';
@@ -59,21 +58,6 @@ function dollNet(doll: Ragdoll | null | undefined) {
   if (!doll) return {};
   const c = doll.center;
   return { dc: [r2(c.x), r2(c.y), r2(c.z)] as [number, number, number], rd: doll.relative() };
-}
-
-/** The footprint of a vehicle drawn at (x, y, z) facing `yaw`, from its model. */
-function poseFootprint(model: ModelId, x: number, y: number, z: number, yaw: number) {
-  const spec = specs[model];
-  const length = spec.length;
-  const width = spec.kind === 'car' ? spec.width : 1.6;
-  const height = spec.kind === 'car' ? spec.height : 2.5;
-  const fx = -Math.sin(yaw),
-    fz = -Math.cos(yaw);
-  // Circles run from the nose (z = 0) backward, centered on the drawn origin.
-  return bodyCircles(length, width).map((c) => {
-    const t = length / 2 - c.z;
-    return { x: x + fx * t - fz * c.x, z: z + fz * t + fx * c.x, radius: c.radius, y0: y + 0.15, y1: y + height };
-  });
 }
 
 export class TownHost {

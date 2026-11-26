@@ -25,6 +25,8 @@ The start menu shows **Join game** next to Play when the server answers. Join ga
 
 A browser tab remembers its seat with a random token kept in the tab's session storage. Two tabs on one device are two players. The server never sends anyone's token to other players.
 
+**An out-of-date page.** The server tells each page which build of the game it serves (the built entry script's name, which carries a content hash). A page running an older build, left open while the Mac's game was updated, shows "The game on the Mac was updated. Reload to play together." with a **Reload** button, over the lobby and the game alike. Until it reloads it can't share the town properly, since it runs the old code. Pages from before this check can't show it; reload them by hand once.
+
 ## Names
 
 - A name is trimmed, with runs of spaces collapsed and control characters removed.
@@ -100,7 +102,9 @@ The server checks every update: numbers must be finite and inside the map, and n
 
 Each player has a color, from a palette of 12 in seating order. In capture the flag, players take their team's color instead.
 
-For now, others are only drawn: they aren't solid, and shots pass through them, until the games (phase 4). One of the town's vehicles someone else drives leaves your town while they drive it (see [Vehicles everyone shares](#vehicles-everyone-shares)).
+- **Solid vehicles.** Other players' vehicles are solid, where your screen draws them: your vehicle bounces off theirs as off a car in traffic (their device does the same with yours), and on foot they shove you aside, or knock you down if they're moving fast. Other players on foot aren't solid. Shots hit other players only in a match (see [Matches](#matches)).
+- **Heard.** Other players' vehicles sound like yours. The nearest one within 30 m, or the nearest car in traffic if that's nearer, plays its engine at its driver's throttle (each update carries it); their airplanes drone overhead like the town's, and their sirens wail.
+- One of the town's vehicles someone else drives leaves your town while they drive it (see [Vehicles everyone shares](#vehicles-everyone-shares)).
 
 ### Riding together
 
@@ -124,13 +128,15 @@ Every vehicle's count is `seats` in `src/gameplay/vehicles.ts`. The driver's sea
 - **Getting out.** E puts you out beside your seat's door, on your own feet. Out of a car moving faster than 4 m/s you tumble, as a driver does. In an airplane in the air, you bail out beside your seat's door in free fall, and from the C-130's hold with its ramp down, out the back, as the pilot can. In any other vehicle in the air, you're told "Land before exiting".
 - **When the ride ends.** If the driver gets out, drives off in another vehicle, leaves, or isn't seen for 3 seconds, you're put out where your seat was ("Your ride's over"). If you're knocked out, you slump out beside it.
 - **How passengers are drawn.** Inside cars and airplanes, passengers are hidden, as drivers are. On a motorcycle's pillion seat, the passenger sits behind the rider. The driver sees "Sam hopped in" when someone takes a seat.
-- **For now** a passenger hears the town but not the vehicle's engine, and sees no speedometer.
+- **What a passenger hears.** The vehicle's own engine, as its driver hears it: its revs follow the driver's throttle and its speed, through the gears, and its siren wails when on. A passenger still sees no speedometer.
 
 | Check | Pass condition |
 | --- | --- |
 | Seat counts and places (`seats.test.ts`) | Every vehicle has the seats in the table. Each seat is inside the vehicle and at least 0.35 m from every other, and seat 0 is the driver's eye. The C-130's passengers sit in the hold, and a pillion rider sits behind the rider. |
 | Taking a seat (`seats.test.ts`) | The free seat nearest you, never the driver's, or none when it's full. Of two players in one seat, whoever joined first keeps it, and the other moves to the next free seat or has none. |
 | Who is here (`presence.test.ts`) | A player 3 s behind the newest news from the server is gone; a device whose clock ran on through a stall, with no newer news, still sees them. |
+| Out of date (`build.test.ts`, `lobby-server.test.ts`) | The build is the entry script's hashed name. The server's welcome carries its build; a client running another says it's out of date, and one running the same doesn't. |
+| Heard and solid (`remote-sound.test.ts`, `player-collisions.test.ts`) | A car you ride in plays its own engine at its driver's throttle (guessed from its speed when an update lacks it); an airplane drones as one. The nearest engine within 30 m is chosen from traffic and players alike. Your car driving into another player's stops against it, and a fast one knocks you down on foot. An update's throttle is kept between 0 and 1. |
 | Seat poses (`presence.test.ts`) | A seat pose is accepted with only its known fields. A bad driver id or a seat outside 1–15 is refused. Poses blend within one seat, and hold across a change of seat or driver. |
 | Riding along (`passengers.test.ts`) | Offered within 3 m of a door, ahead of the parked copy, but not while the vehicle moves, flies or is full. You ride in your seat as it moves, and can't drive, shoot, travel or reset. Getting out works beside your seat's door, tumbling over 4 m/s. An airplane in the air says to land, and the C-130's open ramp drops you in free fall. A ride that ends puts you out where you were. A contested seat moves you or puts you out. A knockout slumps you out. Touch shows only Use and the actions menu. |
 | Riding together in the browser (e2e) | One player takes the Audi's wheel. The other is offered "Audi RS 6 Avant with (name)", gets in beside them, and the driver sees "(name) hopped in". The passenger is carried over 10 m as the car drives, and gets out on foot beside the car. |

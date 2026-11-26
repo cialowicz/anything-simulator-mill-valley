@@ -6,6 +6,9 @@ import { type AppBase, type Entity, Quat, Vec3 } from 'playcanvas';
 import { sanitizeHero } from '../gameplay/character';
 import { beaconColor } from '../gameplay/police';
 import type { Simulation, Target, Tumble, Walker } from '../gameplay/simulation';
+import type { KinematicBox } from '../physics/vehicle';
+import { Car } from '../physics/car';
+import { poseFootprint } from '../gameplay/town';
 import { Ragdoll } from '../gameplay/ragdoll';
 import { specs, type ModelId } from '../gameplay/vehicles';
 import { Quat as BodyQuat, V3 } from '../physics/math';
@@ -21,6 +24,17 @@ import { pillion, type Ride, type Rides } from '../gameplay/seats';
 function headingOf(q: Quat) {
   const f = q.transformVector(new Vec3(0, 0, -1));
   return Math.atan2(-f.x, -f.z);
+}
+
+/** How hard the driver has the throttle open, 0–1, for the engine's sound on others' devices. */
+function throttleOf(game: Simulation, e: NonNullable<Simulation['current']>) {
+  const p = e.physics;
+  if (p instanceof Car) {
+    const bicycle = e.spec.kind === 'car' && e.spec.bike === 'bicycle';
+    const t = bicycle ? Math.max(0, p.controls.throttle) : Math.abs(p.controls.throttle);
+    return Math.round(Math.min(1, t * (p.power > 0 ? 1 : 0)) * 100) / 100;
+  }
+  return Math.round(Math.max(0, Math.min(1, game.plane?.engine ?? 0.5)) * 100) / 100;
 }
 
 /** The pose this device sends: on foot, or the vehicle you're in as your screen draws it. */
@@ -45,6 +59,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
       q: [r.x, r.y, r.z, r.w],
       yaw: headingOf(r),
       speed: physics.speed,
+      th: throttleOf(game, e),
       steer: Math.max(-2, Math.min(2, steer)),
       siren: Boolean(e.siren),
       ramp: Math.max(0, Math.min(1, e.ramp ?? 0)),
@@ -420,6 +435,35 @@ export class RemotePlayers implements Rides {
         out.push({ kind: 'vehicle', x: p.x + fx * t * spec.length, z: p.z + fz * t * spec.length, y0: p.y, y1: p.y + height, radius: half, hit: onHit });
     }
     return out;
+  }
+
+  /**
+   * Other players' vehicles near (x, z) as moving obstacles, where they're drawn: your vehicle
+   * bounces off them and they shove you on foot. Not the one driven by `skip` (the vehicle you
+   * ride in).
+   */
+  obstacles(x: number, z: number, radius: number, skip?: string): KinematicBox[] {
+    const client = this.client();
+    if (!client?.view) return [];
+    const out: KinematicBox[] = [];
+    for (const [id, r] of this.remotes) {
+      const p = r.pose;
+      if (id === skip || p?.k !== 'ride' || !r.vehicle) continue;
+      const spec = specs[p.model as ModelId];
+      if (!spec || Math.hypot(p.x - x, p.z - z) > radius + spec.length) continue;
+      out.push({ circles: poseFootprint(p.model as ModelId, p.x, p.y, p.z, p.yaw), velocity: this.velocityOf(id, p) });
+    }
+    return out;
+  }
+
+  /** A vehicle's velocity from where it was drawn a tenth of a second ago. */
+  private velocityOf(id: string, p: RidePose) {
+    const client = this.client();
+    const before = client?.tracks.get(id)?.sample(client.drawTime() - 0.1);
+    const position = new V3(p.x, p.y, p.z);
+    return before?.k === 'ride' && before.model === p.model
+      ? position.sub(new V3(before.x, before.y, before.z)).scale(10)
+      : new BodyQuat(...p.q).rotate(new V3(0, 0, -1)).scale(p.speed);
   }
 
   /** Others on foot, where they're drawn, for running into them in a match. */

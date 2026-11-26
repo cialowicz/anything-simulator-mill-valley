@@ -2,6 +2,7 @@
 // Seats you under your name, shows the players, game type, arena and teams, the host's
 // controls, Ready, the chat, and Enter game once the host starts. Text goes in as text only.
 import { LobbyClient } from '../net/client';
+import { pageBuild } from '../net/build';
 import { arenaNames, modeNames, type ArenaId, type ChatLine, type GameMode, type Team } from '../net/lobby';
 import type { ClientMessage } from '../net/protocol';
 import type { LocalSky } from '../net/town-clock';
@@ -145,7 +146,7 @@ export class LobbyPanel {
       this.nameField.value = remembered;
       const url = new URL('/ws', location.href);
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      this.connection = new LobbyClient(url.href, seatToken(), () => this.nameField.value || remembered, { sky: this.hooks.sky });
+      this.connection = new LobbyClient(url.href, seatToken(), () => this.nameField.value || remembered, { sky: this.hooks.sky, build: pageBuild() });
       this.connection.onChange = () => this.render();
       this.connection.onChat = (line) => this.hooks.chat(line);
       this.connection.connect();
