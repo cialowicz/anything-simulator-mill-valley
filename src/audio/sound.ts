@@ -652,8 +652,24 @@ export class SoundSystem {
   }
 
   /** A gunshot: a sharp crack of noise with a low thump, by weapon. */
-  gunshot(weapon: 'pistol' | 'shotgun' | 'rifle' | 'rpg' | 'guns' | 'rockets') {
+  gunshot(weapon: 'pistol' | 'shotgun' | 'rifle' | 'rpg' | 'guns' | 'rockets' | 'lmg' | 'chaingun' | 'cannon') {
     if (!this.ctx) return;
+    if (weapon === 'cannon') {
+      // The tank's 120 mm cannon (specs/39-military-vehicles.md): a boom you feel, under the recording.
+      this.tone(38, 0.9, 0.7);
+      this.burst(0.55, 260, 0.9);
+      if (!this.play('cannon', 1)) this.burst(0.8, 900, 0.5, 'bandpass');
+      return;
+    }
+    if (weapon === 'lmg' || weapon === 'chaingun') {
+      // A heavy gun's report, with a thump under it the recording alone lacks up close.
+      const chain = weapon === 'chaingun';
+      this.tone(chain ? 65 : 95, chain ? 0.35 : 0.22, chain ? 0.12 : 0.07);
+      if (this.play(weapon, chain ? 0.85 : 0.75)) return;
+      this.burst(0.7, chain ? 900 : 1500, chain ? 0.35 : 0.25, 'bandpass');
+      this.burst(0.5, 350, 0.2);
+      return;
+    }
     if (weapon === 'rockets' || weapon === 'rpg') {
       // A rocket leaving its tube: a rising hiss and a soft thump; the RPG's backblast booms.
       const rpg = weapon === 'rpg';
@@ -675,10 +691,22 @@ export class SoundSystem {
     this.tone(shape.thump, shape.level * 0.6, 0.12);
   }
 
-  /** A rocket bursting where it hits, quieter the farther away it is. */
-  /** A rocket's burst, or (`big`) a vehicle blowing up: deeper, longer, and heard across town. */
-  boom(at: Vec, big = false) {
+  /**
+   * A rocket's burst, quieter the farther away it is; (`big`) a vehicle blowing up, deeper,
+   * longer and heard across town; or (`shell`) a tank shell bursting, heavier still.
+   */
+  boom(at: Vec, big = false, shell = false) {
     if (!this.ctx) return;
+    if (shell) {
+      const level = attenuate(this.distanceTo(at), 500);
+      if (level <= 0) return;
+      // A deep, long rumble and roar under the recorded burst and the rocket's, pitched down.
+      this.tone(32, level, 1.4);
+      this.burst(0.8 * level, 200, 1.6);
+      if (this.play('shellBoom', level, at)) this.play('boom', 0.55 * level, at, 0.6, 0.02);
+      else this.burst(0.9 * level, 500, 1.2);
+      return;
+    }
     const level = attenuate(this.distanceTo(at), big ? 400 : 120);
     if (level <= 0) return;
     // A low rumble, felt more than placed, under the recorded burst.

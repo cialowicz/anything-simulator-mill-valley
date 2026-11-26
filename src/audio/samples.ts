@@ -12,6 +12,12 @@ export const samples = {
   rifle: { rate: gun, files: variants('rifle', 2) },
   guns: { rate: gun, files: variants('guns', 2) },
   boom: { rate: other, files: variants('boom', 1) },
+  // Military (specs/39-military-vehicles.md): the Humvee's machine gun, the Apache's chain gun,
+  // the tank's cannon and its shell bursting.
+  lmg: { rate: gun, files: variants('lmg', 2) },
+  chaingun: { rate: gun, files: variants('chaingun', 1) },
+  cannon: { rate: other, files: variants('cannon', 2) },
+  shellBoom: { rate: other, files: variants('shell-boom', 2) },
   batHit: { rate: other, files: variants('bat-hit', 3) },
   thud: { rate: other, files: variants('thud', 3) },
   crash: { rate: other, files: variants('crash', 5) },
@@ -45,6 +51,10 @@ export const loops = {
   turboprop: { rate: other, file: 'loop-turboprop.wav' },
   jet: { rate: other, file: 'loop-jet.wav' },
   heli: { rate: other, file: 'loop-heli.wav' },
+  /** The Humvee's V8 diesel idling at `dieselLoopRpm`. */
+  diesel: { rate: other, file: 'loop-diesel.wav' },
+  /** The tank's gas turbine idling. */
+  turbine: { rate: other, file: 'loop-turbine.wav' },
 } satisfies Record<string, { rate: number; file: string }>;
 
 export type LoopName = keyof typeof loops;
@@ -79,6 +89,9 @@ export const sampleCredits = [
   'LukaCafuka',
   'xkeril',
   'SamsterBirdies',
+  'C-V',
+  'GaryQ',
+  'unfa',
 ];
 
 /** Which footsteps a surface takes; none in water. */

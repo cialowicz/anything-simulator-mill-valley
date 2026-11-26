@@ -26,14 +26,28 @@ Armed vehicles parked at [Bolinas Mesa Air Base](38-military-base.md). Each carr
 
 - **Where you look is where it points.** The turret swings toward the camera's crosshair: the point where a line from the camera through the middle of the screen first meets something, or 500 m out. It turns at its slew rate and raises its gun within its elevation limits, so the tank's heavy turret lags behind a quick look. The turret's yaw is measured from the hull, so it turns with the hull and stays on target only as fast as it can slew.
 - **A crosshair** marks the middle of the screen while you drive one, and the weapon panel shows the weapon (with **Reloading…** while the cannon reloads).
+- **The gunner's view.** Behind the vehicle (not in first person), the chase camera looks along your aim instead of at the vehicle: from behind and above, through a point 1.8 m over its roof, with the camera 3.4 m farther back than the vehicle is long. The crosshair's line of sight passes over the vehicle, which shows below it, so you can aim at things far away without the vehicle in the way. The look's pitch stops at 20° down and 34° up, as far as the view goes.
 - **Ammunition never runs out.**
 
 | Weapon | Slew | Elevation | Fire | Damage | Range | Spread |
 | --- | --- | --- | --- | --- | --- | --- |
 | M249 light machine gun | 3 rad/s | −10° to +45° | Hold to fire, one bullet every 0.075 s | 12 per bullet, as the car's machine guns ([garage](21-garage.md)) | 300 m | 1° |
-| 120 mm cannon | 0.7 rad/s | −8° to +20° | One shell, then 4 s to reload | A blast 8 m across: 180 at the center, a 12 m/s shove | 1500 m | 0 |
+| 120 mm cannon | 0.7 rad/s | −8° to +20° | One shell, then 4 s to reload | A blast 9 m in radius: 400 at the center, a 14 m/s shove, enough to blow up a Humvee at once within about 2.4 m (three shells for a tank) | 1500 m | 0 |
 
-- **Shells** leave the muzzle at 300 m/s along the gun and fly straight until they hit something or reach 1500 m, then burst like a rocket but bigger. The firing kicks the tank back a little, and the boom carries across town.
+- **Shells** leave the muzzle at 300 m/s along the gun and fly straight until they hit something or reach 1500 m, then burst in a fireball as big as a vehicle's explosion. The firing kicks the tank back a little, and the boom carries across town.
+
+## Sounds
+
+Recorded (credited in [ASSET_CREDITS.md](../public/ASSET_CREDITS.md)), over synthesized layers that stand in until they load:
+
+| Sound | Recording | How it plays |
+| --- | --- | --- |
+| Humvee engine | A V8 diesel idling at 640 RPM, a loop of ten turns | From as recorded at idle up to 1.85× at the 3400 RPM redline, louder with the gas down, over a quiet synthesized diesel |
+| Tank engine | An M1 Abrams's gas turbine idling (US Army) | Its whine climbs to 1.45× at the redline, a little more with the gas down, over a low synthesized rumble |
+| Machine gun | A full-power 7.62 mm rifle report with its long tail, pitched down | Every round, with a low thump; the tails run together into a roar |
+| Cannon | A tank firing, and a US Army cannon | A deep boom you feel under the recording |
+| Shell bursting | A tank exploding, and US Army artillery | A deep rumble and roar under the recording, heard 500 m away |
+| Apache chain gun | A 25 mm chain gun's round (US Marines) | Every round, with a thump |
 - Firing either weapon makes townspeople within 60 m run, as a gunshot does, and it's the police's business as any shooting is ([wanted](32-wanted.md)).
 - **No garage parts.** A car shop ([garage](21-garage.md)) repairs either, but opens no parts menu: they come armed, so it fits no guns, rockets, armor or ram plate.
 - **Multiplayer:** other players see your turret and gun turn. As with the car weapons, your shots and blasts hit the shared town's NPCs and, in a match, other players.
@@ -61,12 +75,14 @@ An AH-64 Apache attack helicopter: two seats in tandem, a four-bladed rotor 14.6
 | The Humvee drives (`car-physics.test.ts`) | It passes every car test: settling level, reaching its top speed, cornering at its rating, backing up, climbing a 25% grade, keeping its wheels down on a rutted fire road. |
 | The tank turns on its tracks | Standing still, holding **A** turns it more than 70° left in 2 s while it moves less than 1.5 m; **D** turns it right. At full throttle it reaches 17–20 m/s on level pavement and climbs a 25% dirt grade from a stop. Holding **A** at speed swings its heading left. It settles level on its tracks. |
 | The turret aims | In the game, with the look turned 90° right, the Humvee's turret reaches it within 1 s and the tank's takes over 1.5 s but gets there within 3 s; looking up 30°, the tank's gun stops at 20°. |
-| The machine gun | Holding the click in the Humvee fires about 13 bullets a second along the turret, knocks over a person 30 m away in its line, and sends people within 60 m running. |
-| The cannon | One click fires one shell from the muzzle along the gun at 300 m/s; holding the click fires the next only after 4 s. A shell at a parked car 80 m away sets it on fire or blows it up, and knocks over a person beside it. |
+| The machine gun | Holding the click in the Humvee fires about 13 bullets a second along the turret, shown and heard as its own gun, knocks over a person 30 m away in its line, and sends people within 60 m running. |
+| The cannon | One click fires one shell from the muzzle along the gun at 300 m/s, heard as a cannon; holding the click fires the next only after 4 s. A shell at a parked car 80 m away sets it on fire or blows it up, and knocks over a person beside it. One shell blows up a parked Humvee 80 m away, its own burst a heavy one. |
+| The gunner's view (`chase-camera.test.ts`) | Behind a Humvee or a tank, at any heading and at pitches from 34° down to 17° up, the middle of the view stays more than 0.3 m above the model wherever it crosses over it; the camera is outside and behind it, and the vehicle's middle shows 7° to 26° from the middle of the view. |
+| Sounds (`sound.test.ts`, `samples.test.ts`) | The Humvee has a diesel and the tank a turbine; each plays its recording at idle as recorded, faster and louder at the redline (no more than twice as fast), louder than the synthesized engine under it, and no other car plays one. The new recordings ship as mono WAVs, all the sounds together under 5 MB. |
 | No garage parts | Stopping either at a garage repairs it but opens no menu. |
 | Models (`models.test.ts`) | Both are well formed, in budget and at their sizes; each has a turret whose gun points forward along −z at rest. |
 | At the base (`military-base.test.ts`) | Three Humvees and three tanks park on the grounds in front of the motor pool, clear of every building and of each other. |
 | Multiplayer (`presence.test.ts`) | A ride pose carries the turret's yaw and the gun's pitch. |
 | The Apache (`military-vehicles.test.ts`) | It's a 2-seat helicopter with a 4-bladed 14.6 m rotor, 7 t, toughness 400. Parked, it rests level on its wheels with the rotor still; with someone aboard, full collective lifts it off once the rotor spools up. Its gun swings to a look 60° to the right, but stops at 100° when asked for 130°, and stops at 60° down. Holding the click fires about 10 rounds a second from under the chin; a round bursting beside a person knocks them over. Holding **F** fires about 4 rockets a second, left and right pods in turn, along the nose at 150 m/s. Holding the right button turns the look without changing the heading the helicopter holds. Its model is well formed, with a rotor, a tail rotor and a chin gun pointing forward. |
 | Apaches at the base (`military-base.test.ts`) | Three Apaches stand on the three helipads, their rotors clear of every building and of each other. |
-| In the browser (e2e) | Fast-travel to the base, get into a tank, look right: the turret turns. Click: a shell flies and the panel shows **Reloading…**. Get into an Apache: the panel shows the chain gun. |
+| In the browser (e2e) | Fast-travel to the base, get into a tank: its turbine plays, and the line of sight starts more than 1 m over its turret. Look right: the turret turns. Click: a shell flies, the panel shows **Reloading…** and the cannon (or the shell's burst) is heard. Get into an Apache: the panel shows the chain gun. |

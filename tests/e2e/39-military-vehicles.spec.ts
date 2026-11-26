@@ -3,7 +3,7 @@ import { advanceTime, captureMouse, look, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
-type Sim = { game: import('../../src/gameplay/simulation').Simulation };
+type Sim = { game: import('../../src/gameplay/simulation').Simulation; audio: { state: { planeLoop: string | null; lastSample: string | null } } };
 
 test('board a tank at the base, swing its turret with the mouse and fire', async ({ page, browserName }) => {
   test.setTimeout(120_000);
@@ -23,6 +23,14 @@ test('board a tank at the base, swing its turret with the mouse and fire', async
   await advanceTime(page, 300);
   await expect(page.locator('#mode')).toHaveText('M1 Abrams tank');
   await expect(page.locator('#ammo')).toHaveText('120 mm cannon');
+  // Its gas turbine whines.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.planeLoop)).toBe('turbine');
+  // The crosshair's line of sight starts behind and above the turret, clear of the tank.
+  const sight = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    return { from: game.aimRay!.origin.y, top: game.current!.physics.body.position.y + 1.5 };
+  });
+  expect(sight.from).toBeGreaterThan(sight.top + 1);
   // Look right: the turret follows.
   await look(page, 400, 0);
   await advanceTime(page, 2500);
@@ -37,6 +45,8 @@ test('board a tank at the base, swing its turret with the mouse and fire', async
   expect(reload).toBeGreaterThan(3);
   await advanceTime(page, 200);
   await expect(page.locator('#ammo')).toHaveText('120 mm cannon · Reloading…');
+  // Heard as a cannon's boom (or, once the shell lands, its burst).
+  await expect.poll(() => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.lastSample)).toMatch(/^(cannon|shellBoom|boom)$/);
   await page.screenshot({ path: test.info().outputPath('tank.png') });
 });
 

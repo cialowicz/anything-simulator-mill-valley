@@ -342,3 +342,28 @@ describe('police', () => {
     expect(mixFor(silentState).sirens).toHaveLength(2);
   });
 });
+
+describe('military vehicles', () => {
+  it('gives the Humvee a diesel and the tank a turbine, each a recording that rises with the revs', () => {
+    expect(engineOf(specs.humvee).name).toBe('diesel');
+    expect(engineOf(specs.tank).name).toBe('turbine');
+    for (const [spec, loop] of [
+      [specs.humvee, 'diesel'],
+      [specs.tank, 'turbine'],
+    ] as const) {
+      const e = engineOf(spec);
+      const idle = mixFor({ ...car, engine: e, rpm: e.idle, throttle: 0, speed: 0 });
+      const flat = mixFor({ ...car, engine: e, rpm: e.redline, throttle: 1 });
+      expect(idle.loops[loop].gain, loop).toBeGreaterThan(0);
+      expect(flat.loops[loop].gain, loop).toBeGreaterThan(idle.loops[loop].gain);
+      expect(flat.loops[loop].rate, loop).toBeGreaterThan(idle.loops[loop].rate);
+      expect(idle.loops[loop].rate, loop).toBeCloseTo(1, 1);
+      expect(flat.loops[loop].rate, loop).toBeLessThanOrEqual(2);
+      // The synthesized engine stays underneath, quieter than the recording.
+      expect(flat.engine.gain, loop).toBeLessThan(flat.loops[loop].gain);
+      for (const other of ['piston', 'turboprop', 'jet', 'heli', loop === 'diesel' ? 'turbine' : 'diesel'] as const) expect(flat.loops[other].gain).toBe(0);
+    }
+    // Other cars play no recording.
+    expect(Object.values(mixFor(car).loops).every((l) => l.gain === 0)).toBe(true);
+  });
+});

@@ -858,9 +858,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // Rockets in flight, their bursts, and an empty mount's click.
     effects.rockets(game.rockets, 1 / 60);
     for (const b of game.blasts) {
-      if (b.big) effects.explosion(b.at);
+      if (b.big || b.shell) effects.explosion(b.at);
       else effects.blast(b.at);
-      audio.boom(b.at, b.big);
+      audio.boom(b.at, b.big, b.shell);
     }
     game.blasts.length = 0;
     if (game.dryFire) {

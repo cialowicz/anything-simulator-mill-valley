@@ -4,6 +4,10 @@
 import type { Surface } from '../physics/world';
 import type { CarStyle, PlaneSpec, VehicleSpec } from '../gameplay/vehicles';
 import type { Vec } from './spatial';
+import type { LoopName } from './samples';
+
+/** The RPM the recorded diesel (the Humvee's) was idling at: its 187.6 ms cycle is two turns. */
+export const dieselLoopRpm = 640;
 
 /** What the engine model needs to know about an engine. */
 export interface EngineProfile {
@@ -75,6 +79,24 @@ export const engines = {
   single: engine({ name: 'single', firing: [0], idle: 1400, redline: 10000, pipe: [0.85, 0.85], muffler: 3400, rough: 0.35, crackle: 0.08, intake: 0.7, level: 1.15, clatter: 0.45, response: 0.015 }),
   // The sport bike shrieks: an airbox howl and an exhaust that opens up high in the revs.
   bikeFour: engine({ name: 'bikeFour', firing: fourFiring, idle: 1200, redline: 12000, pipe: [0.95, 0.95], muffler: 4600, rough: 0.07, crackle: 0.07, intake: 0.9, level: 1.1, clatter: 0.25, response: 0.018 }),
+  // Military (specs/39-military-vehicles.md): under recordings that carry the sound, the
+  // Humvee's 6.5 L V8 diesel, slow-revving and clattering, and the tank's gas turbine, whose
+  // drivetrain only rumbles under its whine.
+  diesel: engine({
+    name: 'diesel',
+    firing: [0, 90, 180, 270, 360, 450, 540, 630],
+    bank: [0, 1, 1, 0, 1, 0, 0, 1],
+    idle: dieselLoopRpm,
+    redline: 3400,
+    pipe: [1.9, 2.0],
+    muffler: 700,
+    rough: 0.2,
+    intake: 0.3,
+    level: 0.5,
+    clatter: 0.5,
+    response: 0.06,
+  }),
+  turbine: engine({ name: 'turbine', firing: fourFiring, idle: 1000, redline: 3000, muffler: 350, rough: 0.05, intake: 0.2, level: 0.35, clatter: 0, response: 0.08 }),
   // The cruiser's deep, loping V-twin through long straight pipes.
   vTwin: engine({ name: 'vTwin', firing: [0, 405], bank: [0, 1], idle: 800, redline: 5500, pipe: [1.5, 1.62], muffler: 900, rough: 0.4, crackle: 0.04, intake: 0.5, level: 1.3, clatter: 0.35, response: 0.03 }),
 } satisfies Record<string, EngineProfile>;
@@ -85,7 +107,9 @@ export function engineForStyle(style: CarStyle): EngineProfile {
     case 'maluch':
       return engines.twin;
     case 'humvee':
+      return engines.diesel;
     case 'tank':
+      return engines.turbine;
     case 'pickup':
     case 'offroad':
     case 'sport':
@@ -241,7 +265,7 @@ export interface Mix {
   prop: { freq: number; gain: number };
   jet: { freq: number; gain: number };
   /** Recorded airplane engines; the synthesized prop and jet stand in until they load. */
-  loops: { piston: LoopVoice; turboprop: LoopVoice; jet: LoopVoice; heli: LoopVoice };
+  loops: Record<LoopName, LoopVoice>;
   /** A coasting bicycle's freewheel: ticks per second and loudness. */
   freewheel: { rate: number; gain: number };
   /** A pedaled bicycle's chain whirring over the sprockets. */
@@ -303,7 +327,7 @@ export function mixFor(s: SoundState): Mix {
     rustle: 0,
     prop: { freq: 30, gain: 0 },
     jet: { freq: 2000, gain: 0 },
-    loops: { piston: { rate: 1, gain: 0 }, turboprop: { rate: 1, gain: 0 }, jet: { rate: 1, gain: 0 }, heli: { rate: 1, gain: 0 } },
+    loops: { piston: { rate: 1, gain: 0 }, turboprop: { rate: 1, gain: 0 }, jet: { rate: 1, gain: 0 }, heli: { rate: 1, gain: 0 }, diesel: { rate: 1, gain: 0 }, turbine: { rate: 1, gain: 0 } },
     freewheel: { rate: 0, gain: 0 },
     chain: 0,
     traffic: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 260, at: { x: 0, y: 0, z: 0 } },
@@ -325,6 +349,16 @@ export function mixFor(s: SoundState): Mix {
         gain: v * e.level * (0.16 + 0.2 * load),
         brightness: 500 + 2500 * load + (s.rpm / e.redline) * 1200,
       };
+      // The Humvee's and the tank's recordings: from as recorded at idle, up to nearly twice as
+      // fast at the redline, and louder with the gas down. The turbine's whine climbs less.
+      const loop = e.name === 'diesel' || e.name === 'turbine' ? e.name : null;
+      if (loop) {
+        const revs = Math.max(0, Math.min(1, (s.rpm - e.idle) / (e.redline - e.idle)));
+        mix.loops[loop] = {
+          rate: loop === 'diesel' ? 1 + 0.85 * revs : 1 + 0.45 * revs + 0.1 * load,
+          gain: v * (loop === 'diesel' ? 0.42 + 0.3 * load : 0.36 + 0.28 * load + 0.1 * revs),
+        };
+      }
     }
     const slide = Math.min(1, s.skid);
     if (paved(s.surface)) mix.squeal = v * 0.35 * slide;

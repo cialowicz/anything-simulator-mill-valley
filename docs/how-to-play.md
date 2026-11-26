@@ -78,7 +78,8 @@ Out on the Bolinas mesa, west of the little town of Bolinas, is **Bolinas Mesa A
 **Humvees and tanks** stand in a row in front of the base's motor pool, three of each. Their guns ride on turrets that swing to wherever you look, so aim with the mouse and click to fire:
 
 - The **Humvee** drives like a big off-road truck. Its M249 light machine gun on the roof turns quickly; hold the click to keep firing.
-- The **M1 Abrams tank** drives on tracks: **A** and **D** turn the whole tank, and standing still it spins on the spot. Its turret turns slowly, so give it a moment to catch up with your look. Click to fire its 120 mm cannon: a big exploding shell, then 4 seconds to reload. It can take a lot of damage, but it's slow.
+- The **M1 Abrams tank** drives on tracks: **A** and **D** turn the whole tank, and standing still it spins on the spot. Its turret turns slowly, so give it a moment to catch up with your look. Click to fire its 120 mm cannon: a big exploding shell that blows up a Humvee in one hit, then 4 seconds to reload. It can take a lot of damage, but it's slow.
+- Behind them, the camera looks along your aim from over the turret, so the crosshair sits above the vehicle and you can aim at things far away.
 - Ammo never runs out, and a garage will repair them but won't fit any extra parts.
 
 Three **AH-64 Apache** helicopters stand on the helipads at the east end of the flight line. Fly one like the MD 500. Its 30 mm chain gun under the chin swings to the crosshair: click (or hold) to fire rounds that burst where they land. **F** fires Hydra rockets straight ahead from the pods on its stub wings. Hold the **right mouse button** to look around without steering, and the gun follows your look.
