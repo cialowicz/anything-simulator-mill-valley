@@ -88,7 +88,7 @@ export interface CarSpec {
 
 /** A turret and its gun ([military vehicles](../../specs/39-military-vehicles.md#the-turret)). */
 export interface TurretSpec {
-  weapon: 'lmg' | 'cannon';
+  weapon: 'lmg' | 'cannon' | 'chaingun';
   /** Where the turret turns about the hull's up axis, model frame. */
   ring: Vec3;
   /** Where the gun pivots up and down, in the turret's frame (from the ring). */
@@ -99,11 +99,13 @@ export interface TurretSpec {
   slew: number;
   /** The gun's lowest and highest angle from the hull, radians. */
   elevation: [number, number];
+  /** How far either side of the nose the turret can turn, radians (all the way round unless set). */
+  yawLimit?: number;
 }
 
 export interface PlaneSpec {
   kind: 'plane';
-  style: 'cessna' | 'a37' | 'cargo' | 'cub' | 'beaver' | 'md500';
+  style: 'cessna' | 'a37' | 'cargo' | 'cub' | 'beaver' | 'md500' | 'apache';
   name: string;
   paint: Color;
   trim: Color;
@@ -162,6 +164,10 @@ export interface PlaneSpec {
   exhausts?: Vec3[];
   /** Retractable gear: seconds to raise or lower it ([flight spec](../../specs/05-flight.md#retractable-gear)). */
   retract?: number;
+  /** A gunship's gun in a turret that swings to where you look ([military vehicles](../../specs/39-military-vehicles.md)). */
+  gun?: TurretSpec;
+  /** Rocket pods that fire straight along the nose, in turn, model frame. */
+  rocketPods?: Vec3[];
   eye: Vec3;
   /** Seats, the pilot's included: how many players can fly in it together. */
   seats: number;
@@ -985,6 +991,48 @@ export const specs = {
     seats: 5,
     nav: { tip: [0.95, 1.5, 4.85], tail: [0, 1.5, 5.3], beacons: [[0, 2.38, 4.98]], strobeBehind: 0.1, reach: 0.95 },
     chase: { range: 14, rise: 0.22 },
+  }),
+  apache: plane({
+    style: 'apache',
+    name: 'AH-64 Apache',
+    paint: 0x3d4535,
+    trim: 0x2a2f26,
+    length: 15.5,
+    wingspan: 14.6,
+    height: 3.9,
+    mass: 7000,
+    // It flies on its rotor (src/physics/helicopter.ts), as the MD 500 does; these wing numbers
+    // only set a nominal stall speed.
+    wingArea: 12,
+    thrust: 0,
+    thrustFade: 100,
+    liftSlope: 5,
+    liftZero: 0,
+    maxLift: 1,
+    dragZero: 0.05,
+    induced: 0.05,
+    wingHeight: 3.75,
+    // Two main wheels ahead and the tail wheel, sliding like skids.
+    gear: [
+      [-1.05, 0, -2.5],
+      [1.05, 0, -2.5],
+      [-0.2, 0, 6.6],
+      [0.2, 0, 6.6],
+    ],
+    pads: true,
+    wheelRadius: 0.06,
+    cgHeight: 1.6,
+    rotor: { hub: [0, 3.75, -0.3], radius: 7.3, blades: 4, tail: { hub: [-0.45, 3.0, 7.95], radius: 1.4, blades: 4 } },
+    eye: [0, 2.55, -3.6],
+    tandem: true,
+    seats: 2,
+    nav: { tip: [2.5, 1.95, -0.6], tail: [0, 2.7, 8.05], beacons: [[0, 3.3, 7.6]], strobeBehind: 0.15, reach: 2.5 },
+    chase: { range: 24, rise: 0.22 },
+    gun: { weapon: 'chaingun', ring: [0, 0.95, -5.6], gun: [0, -0.28, 0], barrel: 1.7, slew: 2.5, elevation: [(-60 * Math.PI) / 180, (11 * Math.PI) / 180], yawLimit: (100 * Math.PI) / 180 },
+    rocketPods: [
+      [-2.0, 1.55, -0.7],
+      [2.0, 1.55, -0.7],
+    ],
   }),
   jet: plane({
     style: 'a37',

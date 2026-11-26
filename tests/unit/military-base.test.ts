@@ -6,7 +6,7 @@ import { allAirfieldProps, ObstacleGrid } from '../../src/world/solids';
 import { baseFrame, militaryBaseProps, militaryFootprint, militarySizes, militaryVehicleSpots } from '../../src/world/military-base';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { propModel, type PropKind } from '../../src/world/models';
-import { specs } from '../../src/gameplay/vehicles';
+import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { testGame, hold } from './helpers';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
@@ -40,7 +40,7 @@ describe('its buildings', () => {
     expect(count('radarDome')).toBe(1);
     expect(count('obstacleCourse')).toBe(1);
     expect(count('firingRange')).toBe(1);
-    expect(count('helipad')).toBe(2);
+    expect(count('helipad')).toBe(3);
     expect(count('guardHouse')).toBe(1);
     expect(count('fence')).toBeGreaterThanOrEqual(150);
     // The civilian airfield's hangar and picnic tables aren't here.
@@ -117,14 +117,14 @@ describe('its buildings', () => {
 
 describe('its vehicles', () => {
   it('parks three Humvees and three tanks on the grounds in front of the motor pool, clear of everything', () => {
-    const spots = militaryVehicleSpots(base);
+    const spots = militaryVehicleSpots(base).filter((v) => v.model !== 'apache');
     expect(spots.filter((v) => v.model === 'humvee')).toHaveLength(3);
     expect(spots.filter((v) => v.model === 'tank')).toHaveLength(3);
     const frame = baseFrame(base);
     const props = militaryBaseProps(base).filter((p) => p.kind !== 'windsock' && p.kind !== 'helipad');
     // A vehicle's footprint in the base frame (they face the runway); the tank's gun reaches 2.2 m past its nose.
     const box = (v: (typeof spots)[number]) => {
-      const spec = specs[v.model];
+      const spec = specs[v.model] as CarSpec;
       const { t, s } = frame.local(v.x, v.z);
       const reach = v.model === 'tank' ? 2.2 : 0;
       return { t, s: s - reach / 2, ht: spec.width / 2, hs: spec.length / 2 + reach / 2 };
@@ -147,6 +147,30 @@ describe('its vehicles', () => {
     // They're in the town's fleet.
     const ids = new Set(millValleyLayout(world).vehicles.map((v) => v.id));
     for (const v of spots) expect(ids.has(v.id)).toBe(true);
+  });
+});
+
+describe('its Apaches', () => {
+  it('stand one on each helipad, their rotors clear of every building and of each other', () => {
+    const apaches = militaryVehicleSpots(base).filter((v) => v.model === 'apache');
+    const pads = militaryBaseProps(base).filter((p) => p.kind === 'helipad');
+    expect(apaches).toHaveLength(3);
+    const frame = baseFrame(base);
+    const radius = (specs.apache as PlaneSpec).rotor!.radius;
+    for (const a of apaches) {
+      expect(pads.some((p) => Math.hypot(p.x - a.x, p.z - a.z) < 0.5)).toBe(true);
+      const { t, s } = frame.local(a.x, a.z);
+      for (const p of militaryBaseProps(base)) {
+        if (p.kind === 'helipad' || p.kind === 'windsock') continue;
+        const q = frame.local(p.x, p.z);
+        const f = militaryFootprint(p.kind, frame.turn(p.yaw));
+        // The nearest point of the building's footprint, from the rotor's center.
+        const dt = Math.max(0, Math.abs(q.t - t) - f.ht),
+          ds = Math.max(0, Math.abs(q.s - s) - f.hs);
+        expect(Math.hypot(dt, ds), `${a.id} and ${p.kind}`).toBeGreaterThan(radius + 2);
+      }
+      for (const b of apaches) if (b !== a) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(2 * radius + 4);
+    }
   });
 });
 

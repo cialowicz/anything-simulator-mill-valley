@@ -1,6 +1,6 @@
 # Military vehicles
 
-**Status** — Approved; building in phases (this is phase 4 of the [military plan](../ROADMAP.md): the Humvee and the tank)
+**Status** — Approved; building in phases ([military plan](../ROADMAP.md)): the Humvee and the tank (phase 4), the Apache (phase 5)
 
 Armed vehicles parked at [Bolinas Mesa Air Base](38-military-base.md). Each carries its weapon on a turret that swings to wherever you look, and fires with a click. Hits are cartoon knockouts as with every other weapon ([weapons](18-weapons.md)), and shells explode through the [explosions](36-explosions.md) system.
 
@@ -38,9 +38,20 @@ Armed vehicles parked at [Bolinas Mesa Air Base](38-military-base.md). Each carr
 - **No garage parts.** A car shop ([garage](21-garage.md)) repairs either, but opens no parts menu: they come armed, so it fits no guns, rockets, armor or ram plate.
 - **Multiplayer:** other players see your turret and gun turn. As with the car weapons, your shots and blasts hit the shared town's NPCs and, in a match, other players.
 
+## The Apache
+
+An AH-64 Apache attack helicopter: two seats in tandem, a four-bladed rotor 14.6 m across, stub wings carrying rocket pods, and a chain gun in a turret under its chin.
+
+- **Flying.** It flies exactly as the MD 500 does ([flight](05-flight.md#the-helicopter)): the collective on **W/S**, look down to fly forward, the mouse turns it, **A/D** sidestep and **Space** hovers. It's bigger and heavier: 15.5 m long, 3.9 m tall, 7 t. It stands on two main wheels and a tail wheel, sliding no more than the MD 500's skids.
+- **The M230 30 mm chain gun** swings in its chin turret to the point under the crosshair, at 2.5 rad/s, up to 100° either side of the nose, from 60° below the nose to 11° above it. **Click** fires (hold for more): one round every 0.1 s, 1200 m reach, 0.5° spread. Each round hits for 25 and bursts in a little 2.5 m blast (25 at its center, a 3 m/s shove), so it chews through cars and knocks over whatever is near where it lands.
+- **Looking around.** Hold the **right mouse button** to look around without steering: the camera turns on its own, the helicopter holds its heading and cyclic, and the gun follows your look. Letting go looks ahead again.
+- **Hydra rockets.** **F** fires an unguided rocket straight along the nose from the pods, left and right in turn, one every 0.25 s while held. Each flies at 150 m/s for up to 1500 m and bursts like the car's rockets (5 m, 90 at the center).
+- Ammunition never runs out. Toughness 400 points. The weapon panel reads **M230 chain gun · F rockets**, and a crosshair shows.
+
 ## At the base
 
 - Three Humvees and three tanks stand in a row on the grounds in front of the motor pool, noses toward the runway. Each goes home there like any parked vehicle.
+- Three Apaches stand on the three helipads at the east end of the flight line.
 
 ## Acceptance checks
 
@@ -56,4 +67,6 @@ Armed vehicles parked at [Bolinas Mesa Air Base](38-military-base.md). Each carr
 | Models (`models.test.ts`) | Both are well formed, in budget and at their sizes; each has a turret whose gun points forward along −z at rest. |
 | At the base (`military-base.test.ts`) | Three Humvees and three tanks park on the grounds in front of the motor pool, clear of every building and of each other. |
 | Multiplayer (`presence.test.ts`) | A ride pose carries the turret's yaw and the gun's pitch. |
-| In the browser (e2e) | Fast-travel to the base, get into a tank, look right: the turret turns. Click: a shell flies and the panel shows **Reloading…**. |
+| The Apache (`military-vehicles.test.ts`) | It's a 2-seat helicopter with a 4-bladed 14.6 m rotor, 7 t, toughness 400. Parked, it rests level on its wheels with the rotor still; with someone aboard, full collective lifts it off once the rotor spools up. Its gun swings to a look 60° to the right, but stops at 100° when asked for 130°, and stops at 60° down. Holding the click fires about 10 rounds a second from under the chin; a round bursting beside a person knocks them over. Holding **F** fires about 4 rockets a second, left and right pods in turn, along the nose at 150 m/s. Holding the right button turns the look without changing the heading the helicopter holds. Its model is well formed, with a rotor, a tail rotor and a chin gun pointing forward. |
+| Apaches at the base (`military-base.test.ts`) | Three Apaches stand on the three helipads, their rotors clear of every building and of each other. |
+| In the browser (e2e) | Fast-travel to the base, get into a tank, look right: the turret turns. Click: a shell flies and the panel shows **Reloading…**. Get into an Apache: the panel shows the chain gun. |

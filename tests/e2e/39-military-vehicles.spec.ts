@@ -39,3 +39,23 @@ test('board a tank at the base, swing its turret with the mouse and fire', async
   await expect(page.locator('#ammo')).toHaveText('120 mm cannon · Reloading…');
   await page.screenshot({ path: test.info().outputPath('tank.png') });
 });
+
+test('board an Apache on a helipad: the panel shows its chain gun and rockets', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Bolinas Mesa Air Base' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('base-apache-0', -1));
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('AH-64 Apache');
+  await expect(page.locator('#ammo')).toHaveText('M230 chain gun · F rockets');
+  await page.screenshot({ path: test.info().outputPath('apache.png') });
+});

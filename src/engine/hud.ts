@@ -317,7 +317,7 @@ export function createHud(
     set(
       'keys',
       plane instanceof Helicopter
-        ? 'Look down to fly forward, up to slow · Mouse turns · W/S collective · A/D sidestep · Space hover · Tab map · V view · Delete reset · Esc pause'
+        ? `Look down to fly forward, up to slow · Mouse turns · W/S collective · A/D sidestep · Space hover · ${c?.spec.kind === 'plane' && c.spec.gun ? 'Click gun · F rockets · Right button look · ' : ''}Tab map · V view · Delete reset · Esc pause`
         : plane
         ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or [ ] trim · C center · Right button look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.retract ? 'G gear · ' : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}Tab map · V view · Delete reset · Esc pause`
         : c
@@ -336,7 +336,7 @@ export function createHud(
     const mounted = c?.loadout?.weapon ? c.loadout : null;
     const power = game.powers.current;
     // A Humvee's or tank's turret (specs/39-military-vehicles.md).
-    const turret = c?.spec.kind === 'car' && game.mode === c.id ? c.spec.turret : undefined;
+    const turret = c && game.mode === c.id ? (c.spec.kind === 'car' ? c.spec.turret : c.spec.gun) : undefined;
     weapon.hidden = !armory.current && !mounted && !power && !turret;
     let ammo = '';
     if (power) ammo = powerStats[power].name;
@@ -348,7 +348,7 @@ export function createHud(
       ammo = `${s.name} · ${mounted.ammo} / ${s.ammo}`;
     } else if (turret) {
       const s = turretWeapons[turret.weapon];
-      ammo = turret.weapon === 'cannon' && (c?.reload ?? 0) > 0 ? `${s.name} · Reloading…` : s.name;
+      ammo = turret.weapon === 'cannon' && (c?.reload ?? 0) > 0 ? `${s.name} · Reloading…` : c?.spec.kind === 'plane' && c.spec.rocketPods ? `${s.name} · F rockets` : s.name;
     }
     const el = document.getElementById('ammo')!;
     if (ammo && el.textContent !== ammo) el.textContent = ammo;
@@ -815,7 +815,8 @@ export function createHud(
       octx.restore();
     }
     // A crosshair for guns, a dot for the bat.
-    const aimingTurret = game.current?.spec.kind === 'car' && Boolean(game.current.spec.turret) && game.mode === game.current.id;
+    const gunner = game.current?.spec;
+    const aimingTurret = Boolean(gunner && (gunner.kind === 'car' ? gunner.turret : gunner.gun)) && game.mode === game.current?.id;
     if (((game.armory.current || game.aimingPower) && !game.binoculars && game.mode === 'foot' && !game.helpless && !game.paused) || (aimingTurret && !game.paused)) {
       const cx = w / 2,
         cy = h / 2;

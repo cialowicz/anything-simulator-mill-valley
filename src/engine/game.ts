@@ -1192,7 +1192,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       const eyePos = camera.getPosition(),
         look = camera.forward;
       // On foot, and at a turret's gun (specs/39-military-vehicles.md).
-      const turret = game.current?.spec.kind === 'car' && Boolean(game.current.spec.turret) && game.mode === game.current.id;
+      const spec = game.current?.spec;
+      const turret = Boolean(spec && (spec.kind === 'car' ? spec.turret : spec.gun)) && game.mode === game.current?.id;
       game.aimRay = game.mode === 'foot' || turret ? { origin: new V3(eyePos.x, eyePos.y, eyePos.z), dir: new V3(look.x, look.y, look.z) } : null;
       // What you can see decides when left vehicles go home.
       const flat = Math.hypot(look.x, look.z) || 1;

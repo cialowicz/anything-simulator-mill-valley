@@ -1,11 +1,12 @@
 // The Humvee and the tank (specs/39-military-vehicles.md).
 import { describe, expect, it } from 'vitest';
-import { specs, type CarSpec } from '../../src/gameplay/vehicles';
+import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
+import { Helicopter, heliRules } from '../../src/physics/helicopter';
 import { turretWeapons, trackRules } from '../../src/gameplay/turrets';
 import { toughnessOf } from '../../src/gameplay/explosions';
 import { Car } from '../../src/physics/car';
 import { flatWorld } from '../../src/physics/world';
-import { carModel } from '../../src/world/models';
+import { carModel, planeModel } from '../../src/world/models';
 import { parsePose, type RidePose } from '../../src/net/presence';
 import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
 import { buildEdge, Kind } from '../../src/world/map';
@@ -229,5 +230,115 @@ describe('multiplayer', () => {
     expect((parsePose({ ...pose, tu: [1.2, 0.1] }) as RidePose).tu).toEqual([1.2, 0.1]);
     expect((parsePose(pose) as RidePose).tu).toBeUndefined();
     expect(parsePose({ ...pose, tu: [1, 'x'] })).toBeNull();
+  });
+});
+
+describe('the Apache', () => {
+  const apache = specs.apache as PlaneSpec;
+
+  it('is a two-seat attack helicopter with a four-bladed rotor', () => {
+    expect(apache.rotor!.blades).toBe(4);
+    expect(apache.rotor!.radius * 2).toBeCloseTo(14.6, 1);
+    expect(apache).toMatchObject({ seats: 2, tandem: true, mass: 7000 });
+    expect(toughnessOf.apache).toBe(400);
+    expect(apache.gun).toMatchObject({ weapon: 'chaingun', slew: 2.5, yawLimit: 100 * rad });
+    expect(apache.gun!.elevation).toEqual([-60 * rad, 11 * rad]);
+    expect(apache.rocketPods).toHaveLength(2);
+    expect(turretWeapons.chaingun).toMatchObject({ rate: 0.1, range: 1200, damage: 25, burst: { damage: 25, radius: 2.5, shove: 3 } });
+    expect(turretWeapons.hydra).toMatchObject({ rate: 0.25, speed: 150, range: 1500 });
+  });
+
+  /** The test town with the player in an Apache at the origin, facing north, its rotor up to speed. */
+  function inApache() {
+    const game = testGame({}, [{ id: 'ah64', model: 'apache', x: 0, z: 0, yaw: 0 }]);
+    game.resume();
+    Object.assign(game.walker, game.entryPoint('ah64', -1));
+    game.interact();
+    expect(game.mode).toBe('ah64');
+    return game;
+  }
+
+  it('rests level on its wheels, and lifts off on the collective once the rotor spools up', () => {
+    const game = inApache();
+    const h = game.plane as Helicopter;
+    run(game, 1);
+    expect(Math.abs(Math.asin(h.body.forward.y))).toBeLessThan(2 * rad);
+    expect(h.crashed).toBe(false);
+    run(game, heliRules.spoolUp + 1);
+    run(game, 2.5, new Set(['KeyW']));
+    run(game, 5);
+    expect(h.airborne).toBe(true);
+    expect(h.crashed).toBe(false);
+  });
+
+  it('swings its chin gun to a free look, within its limits, without turning the helicopter', () => {
+    const game = inApache();
+    const look = new Set(['Mouse2']);
+    run(game, 0.2, look);
+    const heading = game.plane!.body.yaw;
+    game.lookYaw = -60 * rad;
+    run(game, 1, look);
+    expect(game.current!.turret!.yaw).toBeCloseTo(-60 * rad, 2);
+    expect(Math.abs(angle(game.plane!.body.yaw - heading))).toBeLessThan(2 * rad);
+    game.lookYaw = -130 * rad;
+    run(game, 1, look);
+    expect(game.current!.turret!.yaw).toBeCloseTo(-100 * rad, 3);
+    game.lookYaw = 0;
+    game.lookPitch = -70 * rad;
+    run(game, 1.5, look);
+    expect(game.current!.turret!.pitch).toBeCloseTo(-60 * rad, 3);
+  });
+
+  it('fires the chain gun from under the chin, about ten rounds a second, knocking someone over', () => {
+    const game = inApache();
+    const [target] = withPeople(game, [-40]);
+    const look = new Set(['Mouse2']);
+    // Look at the person's middle, 40 m ahead.
+    game.lookPitch = Math.atan2(1 - 1.2, 40);
+    run(game, 1, look);
+    game.shots.length = 0;
+    run(game, 1, new Set(['Mouse2', 'Mouse0']));
+    const fired = game.shots.filter((s) => s.weapon === 'guns');
+    expect(fired.length).toBeGreaterThanOrEqual(9);
+    expect(fired.length).toBeLessThanOrEqual(11);
+    const body = game.plane!.body.position;
+    expect(fired[0].from.y).toBeLessThan(body.y);
+    expect(fired[0].from.z).toBeLessThan(body.z - 4);
+    expect(target.down).toBeGreaterThan(0);
+  });
+
+  it('fires rockets along the nose from the pods, left and right in turn', () => {
+    const game = inApache();
+    run(game, 0.5);
+    run(game, dt, new Set(['KeyF']));
+    expect(game.rockets).toHaveLength(1);
+    const first = game.rockets[0];
+    expect(first.velocity.length()).toBeCloseTo(150, 0);
+    expect(first.velocity.z).toBeLessThan(-145);
+    const side = (r: { position: { x: number } }) => Math.sign(r.position.x - game.plane!.body.position.x);
+    run(game, 0.26, new Set(['KeyF']));
+    expect(game.rockets.length).toBeGreaterThanOrEqual(2);
+    expect(side(game.rockets[1])).toBe(-side(game.rockets[0]));
+    game.rockets.length = 0;
+    run(game, 1, new Set(['KeyF']));
+    expect(game.rockets.length).toBeGreaterThanOrEqual(3);
+    expect(game.rockets.length).toBeLessThanOrEqual(5);
+  });
+
+  it('is well formed, with a rotor, a tail rotor and a chin gun pointing forward', () => {
+    const model = planeModel(apache);
+    expect(model.body.triangleCount).toBeGreaterThan(100);
+    expect(model.body.triangleCount).toBeLessThan(3000);
+    expect(model.rotor?.hub).toEqual(apache.rotor!.hub);
+    expect(model.tailRotor?.hub).toEqual(apache.rotor!.tail.hub);
+    const r = model.rotor!.mesh.bounds();
+    expect(r.max[0] - r.min[0]).toBeGreaterThan(apache.rotor!.radius * 1.8);
+    expect(model.turret).toBeDefined();
+    const gun = model.turret!.gun.mesh.bounds();
+    expect(Math.abs(gun.min[2] + apache.gun!.barrel)).toBeLessThan(0.2);
+    const { min, max } = model.body.bounds();
+    expect(min[1]).toBeGreaterThanOrEqual(-1e-6);
+    expect(max[1]).toBeCloseTo(apache.height, 1);
+    expect(max[2] - min[2]).toBeCloseTo(apache.length, 0);
   });
 });
