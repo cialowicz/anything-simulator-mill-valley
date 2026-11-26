@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, driveFor, startPlaying } from './controls';
+import { advanceTime, captureMouse, driveFor, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -16,6 +16,7 @@ type SoundReport = {
   engineFreq: number;
   engineGain: number;
   horn: boolean;
+  rain: { model: string; rain: number; roof: boolean };
 };
 type Sim = { game: import('../../src/gameplay/simulation').Simulation; audio: { state: SoundReport } };
 
@@ -103,4 +104,26 @@ test("L wails a police cruiser's siren, and its V8 burbles", async ({ page, brow
   await page.keyboard.press('l');
   await advanceTime(page, 200);
   expect((await sound(page)).siren).toBe(false);
+});
+
+test('a storm rains through the rain model, and drums on the roof from the driver\'s seat but not behind the chase camera', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await expect.poll(async () => (await sound(page)).rain.model).toBe('modeled');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.locator('#settings-panel summary').click();
+  await page.getByLabel('Weather').selectOption('stormy');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 400);
+  expect((await sound(page)).rain.rain).toBeGreaterThan(0.9);
+  expect((await sound(page)).rain.roof).toBe(false);
+  await board(page, 'police-0');
+  expect((await sound(page)).rain.roof).toBe(false);
+  await page.keyboard.press('v');
+  await advanceTime(page, 160);
+  expect((await sound(page)).rain.roof).toBe(true);
+  await page.keyboard.press('v');
+  await advanceTime(page, 160);
+  expect((await sound(page)).rain.roof).toBe(false);
 });

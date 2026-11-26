@@ -109,6 +109,9 @@ export function engineForStyle(style: CarStyle): EngineProfile {
 
 export const engineOf = (spec: VehicleSpec) => (spec.kind === 'car' ? engineForStyle(spec.style) : engines.four);
 
+/** Whether rain drums on a roof over you: seated in first person in anything but a bike. */
+export const underRoof = (firstPerson: boolean, spec: VehicleSpec | undefined) => firstPerson && !!spec && !(spec.kind === 'car' && spec.bike);
+
 /** Engine cylinders by vehicle; bicycles have no engine (0). */
 export const cylindersOf = (spec: VehicleSpec) => engineOf(spec).cylinders;
 
