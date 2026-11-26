@@ -46,6 +46,28 @@ async function play(page) {
   await page.locator('#hud').waitFor({ state: 'visible' });
 }
 
+/** Picks Superhero and a hero in the start menu's Play as row, then plays as him. */
+async function playAs(page, hero) {
+  await page.locator('#play-as [data-mode="hero"]').click();
+  await page.getByRole('button', { name: hero }).click();
+  await play(page);
+}
+
+/** Gets into a vehicle at Bolinas Mesa Air Base, fast-traveling there first. */
+async function boardAtBase(page, id) {
+  await travel(page, 'Bolinas Mesa Air Base');
+  await sim(
+    page,
+    (id) => {
+      const { game } = window.simulator;
+      Object.assign(game.walker, game.entryPoint(id, -1));
+      game.interact();
+    },
+    id,
+  );
+  await wait(page, 600);
+}
+
 /** Fast travel from the pause menu. */
 async function travel(page, place) {
   await page.keyboard.press('Escape');
@@ -251,6 +273,8 @@ const shots = {
     await sim(page, () => {
       const { game, monsters } = window.simulator;
       const w = game.walker;
+      // Down the grade, past the redwood beside the arrival spot.
+      w.yaw += 0.45;
       const fx = -Math.sin(w.yaw),
         fz = -Math.cos(w.yaw);
       monsters.addGroup('zombie', w.x + fx * 10, w.z + fz * 10, 5);
@@ -424,6 +448,155 @@ const shots = {
     await wait(page, 3000);
     await snap(page, 'stinson-beach-surf');
   },
+  async eyeblast(page) {
+    await playAs(page, /Eyeblast/);
+    await setSky(page, 18.3);
+    await wait(page, 1500);
+    // Someone on the sidewalk 5 m ahead, in line with the over-the-shoulder crosshair.
+    await sim(page, () => {
+      const { game, traffic } = window.simulator;
+      const w = game.walker;
+      const p = [...traffic.people].filter((q) => !q.cycle && !q.dog).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
+      p.pace = 0.0001;
+      const yaw = p.yaw;
+      Object.assign(w, { x: p.x + Math.sin(yaw) * 5 - Math.cos(yaw) * 0.6, z: p.z + Math.cos(yaw) * 5 + Math.sin(yaw) * 0.6, y: p.y, yaw });
+      game.lookPitch = -0.1;
+    });
+    await wait(page, 400);
+    await page.mouse.down();
+    await wait(page, 300);
+    await hideHud(page);
+    // From the side, so the beam crosses the picture: off his right shoulder, a little ahead.
+    const view = await sim(page, () => {
+      const { game, app } = window.simulator;
+      const w = game.walker;
+      // The story's yellow objective beacon would stand in the middle of the view.
+      app.on('update', () => {
+        const beacon = app.root.findByName('Objective beacon');
+        if (beacon) beacon.enabled = false;
+      });
+      const fx = -Math.sin(w.yaw),
+        fz = -Math.cos(w.yaw);
+      return { eye: [w.x + fx * 2.5 - fz * 4.5, w.y + 2.1, w.z + fz * 2.5 + fx * 4.5], at: [w.x + fx * 3, w.y + 1.3, w.z + fz * 3] };
+    });
+    await freeCam(page, view.eye, view.at);
+    await wait(page, 300);
+    await snap(page, 'eyeblast-eye-beam');
+    await page.mouse.up();
+  },
+  async webshot(page) {
+    await playAs(page, /Webshot/);
+    await setSky(page, 16.5);
+    await wait(page, 1500);
+    // Out on Miller Avenue ahead of the Maluch, facing down the street: look up and hold to
+    // swing, then look ahead down the street mid-swing.
+    await sim(page, () => {
+      const { game } = window.simulator;
+      const { position: p, forward: f } = game.entry('mine').physics.body;
+      Object.assign(game.walker, { x: p.x + f.x * 10, z: p.z + f.z * 10, yaw: Math.atan2(-f.x, -f.z) });
+      game.lookPitch = 0.5;
+    });
+    await wait(page, 300);
+    await page.mouse.down();
+    await wait(page, 1300);
+    await sim(page, () => {
+      window.simulator.game.lookPitch = 0.05;
+    });
+    await wait(page, 300);
+    await snap(page, 'webshot-swinging');
+    await page.mouse.up();
+  },
+  async steelsuit(page) {
+    await playAs(page, /Steelsuit/);
+    await setSky(page, 17.4);
+    await wait(page, 1500);
+    // Jump, Space again to fly, climb over the rooftops, then cruise along looking down on town.
+    await tap(page, ' ');
+    await wait(page, 150);
+    await page.keyboard.down(' ');
+    await wait(page, 2600);
+    await page.keyboard.up(' ');
+    await sim(page, () => {
+      window.simulator.game.lookPitch = -0.25;
+    });
+    await page.keyboard.down('w');
+    await wait(page, 1800);
+    await snap(page, 'steelsuit-flying');
+    await page.keyboard.up('w');
+  },
+  async hangreen(page) {
+    await playAs(page, /Mr. Hangreen/);
+    await setSky(page, 15.5);
+    await wait(page, 1500);
+    // Step up to the Maluch's side and lift it over his head.
+    const at = await sim(page, () => {
+      const { game } = window.simulator;
+      const b = game.entry('mine').physics.body;
+      const p = b.position,
+        f = b.forward;
+      // Beside the car's middle, facing it.
+      const sx = f.z,
+        sz = -f.x;
+      Object.assign(game.walker, { x: p.x + sx * 2.4, z: p.z + sz * 2.4, yaw: Math.atan2(sx, sz) });
+      game.lookPitch = 0;
+      return { x: p.x + sx * 2.4, z: p.z + sz * 2.4, sx, sz, fx: f.x, fz: f.z };
+    });
+    await wait(page, 300);
+    await page.keyboard.press('3');
+    await wait(page, 300);
+    await page.mouse.down();
+    await wait(page, 120);
+    await page.mouse.up();
+    await wait(page, 900);
+    await hideHud(page);
+    // In front of him and off to one side, low, looking up at the car over his head.
+    const view = await sim(
+      page,
+      (at) => {
+        const { game } = window.simulator;
+        const w = game.walker;
+        return { eye: [w.x + at.sx * 6.5 + at.fx * 3.5, w.y + 1.4, w.z + at.sz * 6.5 + at.fz * 3.5], at: [w.x, w.y + 2.6, w.z] };
+      },
+      at,
+    );
+    await freeCam(page, view.eye, view.at);
+    await wait(page, 600);
+    await snap(page, 'hangreen-lifting-a-car');
+  },
+  async tank(page) {
+    await play(page);
+    await setSky(page, 17.2);
+    await boardAtBase(page, 'base-tank-0');
+    // Swing the turret round to the middle Humvee down the row, then fire.
+    await sim(page, () => {
+      const { game } = window.simulator;
+      const t = game.entry('base-tank-0').physics.body;
+      const h = game.entry('base-humvee-1').physics.body.position;
+      const f = t.forward;
+      game.lookYaw = Math.atan2(-(h.x - t.position.x), -(h.z - t.position.z)) - Math.atan2(-f.x, -f.z);
+      game.lookPitch = -0.08;
+    });
+    await wait(page, 4500);
+    await page.mouse.down();
+    await wait(page, 60);
+    await page.mouse.up();
+    await wait(page, 350);
+    await snap(page, 'tank-firing');
+  },
+  async f16(page) {
+    await play(page);
+    await setSky(page, 17.6);
+    await boardAtBase(page, 'base-f16-0');
+    await launch(page, 'base-f16-0', 170, 110);
+    // Gear up, and let it fly.
+    await sim(page, () => {
+      const p = window.simulator.game.entry('base-f16-0').physics;
+      Object.assign(p, { gearDown: false, gear: 0 });
+      p.body.wake();
+    });
+    await wait(page, 1600);
+    await snap(page, 'f-16-over-bolinas');
+  },
   async creator(page) {
     await page.getByRole('button', { name: 'Character' }).click();
     await wait(page, 1500);
@@ -470,6 +643,7 @@ async function open(browser, url) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: scale });
   const page = await context.newPage();
   page.on('pageerror', (e) => console.log(`  page error: ${e.message}`));
+  page.on('crash', () => console.log('  the page crashed'));
   // Stand in for pointer lock, so Play works without a real mouse capture.
   await page.addInitScript(() => {
     let captured = null;
