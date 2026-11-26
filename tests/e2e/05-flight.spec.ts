@@ -19,6 +19,26 @@ async function chooseFlying(page: import('@playwright/test').Page, mode: 'Yoke' 
   await page.getByLabel('Flying').selectOption({ label: mode });
 }
 
+/**
+ * Steers toward `heading` for `ms` with D or A (the nose wheel, and the rudder), as a pilot
+ * holds the centerline: easing off as the nose swings in, since a turning airplane keeps
+ * turning for a while after the nose wheel straightens. Returns how far off the heading it is.
+ */
+async function steerToward(page: import('@playwright/test').Page, heading: number, ms: number) {
+  const off = (yaw: number) => Math.atan2(Math.sin(heading - yaw), Math.cos(heading - yaw));
+  const before = (await state(page)).yaw;
+  await advanceTime(page, 50);
+  const now = (await state(page)).yaw;
+  const rate = Math.atan2(Math.sin(now - before), Math.cos(now - before)) / 0.05;
+  // Where the nose will be in a second if nothing changes.
+  const ahead = off(now) - rate;
+  const key = ahead < -0.02 ? 'd' : ahead > 0.02 ? 'a' : null;
+  if (key) await page.keyboard.down(key);
+  await advanceTime(page, ms);
+  if (key) await page.keyboard.up(key);
+  return off((await state(page)).yaw);
+}
+
 test('taxi the A-37B onto the runway, take off with the mouse, turn, then reset', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
@@ -54,9 +74,9 @@ test('taxi the A-37B onto the runway, take off with the mouse, turn, then reset'
   await advanceTime(page, 6000);
   const climbing = await state(page);
   expect(climbing.y).toBeGreaterThan(40);
-  // Aim left and a little down: the airplane banks and turns.
+  // Aim left and a little down: the airplane banks (at most 45°) and turns.
   await look(page, -1 / aimSpeed, -0.1 / aimSpeed);
-  await advanceTime(page, 8000);
+  await advanceTime(page, 10_000);
   const turned = await state(page);
   expect(Math.cos(turned.yaw - climbing.yaw)).toBeLessThan(0.7);
   // Hold D: the rudder swings the nose right.
@@ -100,22 +120,21 @@ test('yoke: taxi the A-37B onto the runway with the rudder, pull back to take of
   await expect(page.locator('#keys')).toContainText('Mouse yoke');
   await expect(page.locator('#objective')).toContainText('Pull the mouse back to take off');
   expect((await sim(page)).yoking).toBe(true);
-  // Steer a quarter turn right onto runway 31 with the nose wheel (D).
+  // Steer a quarter turn right onto runway 31 with the nose wheel (D), and line up on it.
   const parked = await state(page);
+  const runway = parked.yaw - Math.PI / 2;
   await driveFor(page, ['w'], 500);
-  await page.keyboard.down('d');
-  for (let i = 0; i < 60; i++) {
-    await advanceTime(page, 250);
-    const s = await state(page);
-    if (Math.atan2(Math.sin(s.yaw - parked.yaw), Math.cos(s.yaw - parked.yaw)) < -1.45) break;
-  }
-  await page.keyboard.up('d');
-  // Full power, and pull the yoke halfway back (the mouse down).
+  let lined = 0;
+  for (let i = 0; i < 80 && lined < 4; i++) lined = Math.abs(await steerToward(page, runway, 250)) < 0.03 ? lined + 1 : 0;
+  expect(lined).toBe(4);
+  // Full power, and pull the yoke halfway back (the mouse down), keeping to the centerline.
   await look(page, 0, 175);
   expect((await sim(page)).yokePitch).toBeCloseTo(0.5, 2);
-  await driveFor(page, ['w'], 2000);
-  for (let i = 0; i < 60; i++) {
-    await advanceTime(page, 500);
+  await page.keyboard.down('w');
+  for (let i = 0; i < 8; i++) await steerToward(page, runway, 250);
+  await page.keyboard.up('w');
+  for (let i = 0; i < 120; i++) {
+    await steerToward(page, runway, 250);
     if ((await page.locator('#objective').textContent())?.includes('Fly anywhere')) break;
   }
   await expect(page.locator('#objective')).toContainText('Fly anywhere');

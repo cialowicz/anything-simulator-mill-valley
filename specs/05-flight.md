@@ -169,7 +169,7 @@ These checks are unit tests in `tests/unit/flight.test.ts`, except where marked.
 | Gear in the browser (e2e) | Take off in the A-37B, press G: the HUD reads **Gear moving**, then **Gear up**. G again: **Gear down**. |
 | Lights | Each aircraft has its red light at the left wingtip, green at the right and white on the tail, on the model. Unpowered, all are dark. Powered, the position lights stay on and the beacon flashes about once a second, lit 15% of the time; the strobes flash twice every 1.2 s, only in the air (`tests/unit/nav-lights.test.ts`). |
 | Lights in the browser (e2e) | At night, the parked A-37B is dark; aboard, its position lights and halos are on, the beacon flashes within 1.3 s, and the strobes stay off on the ground. |
-| In the browser (e2e) | Enter the A-37B on the apron, taxi to runway 31, take off with the mouse, circle, and land back on the runway (mouse aim). In the Cessna with the yoke, take off by pulling back, roll into a bank with the mouse, and see the yoke dot and slip ball move on the HUD. |
+| In the browser (e2e) | Enter the A-37B on the apron, taxi to runway 31, take off with the mouse, circle, and land back on the runway (mouse aim). With the yoke, steer onto runway 31 with `D` and `A` and keep to its centerline through the takeoff roll, easing off as the nose swings in (the airplane keeps turning for a moment after the nose wheel straightens), take off by pulling back, roll into a bank with the mouse, and see the yoke dot and slip ball move on the HUD. |
 
 ## Proposed handling revision
 
