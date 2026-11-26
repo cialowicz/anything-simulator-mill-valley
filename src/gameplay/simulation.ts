@@ -25,6 +25,7 @@ import { gearRules } from './gear';
 import { bodyOf, clawMoves, heroMatch, heroStats, powerStats, Powers, type ClawMove, type HeroId, type MeleeStats, type PowerId } from './heroes';
 import { anchorFor, capSpeed, webRules, type Swing } from './web';
 import { armorRules, flightTarget, type Flight } from './armor';
+import { capeRules, type Wingblade, type Grapple } from './cape';
 import { Ragdoll, type DollMover } from './ragdoll';
 import type { SharedTownLink, TargetRef, Town, TownPlayer, TownVehicle } from './town';
 import type { FlightMode } from '../settings';
@@ -120,6 +121,10 @@ export interface Walker {
   fling?: { vx: number; vz: number } | null;
   /** Flying in Steelsuit's armor (specs/37-superheroes.md). */
   flight?: Flight | null;
+  /** Gliding on Brooding Benevolent Billionaire's cape: horizontal velocity, m/s, and seconds open. */
+  glide?: { vx: number; vz: number; time: number } | null;
+  /** Pulled along Brooding Benevolent Billionaire's grappling line. */
+  grapple?: Grapple | null;
 }
 
 export const chuteRules = {
@@ -223,7 +228,7 @@ export type HitWeapon = WeaponId | PowerId;
 
 /** One shot, for tracers, flashes and sounds. */
 export interface Shot {
-  weapon: WeaponId | MountId | 'web' | 'blaster';
+  weapon: WeaponId | MountId | 'web' | 'blaster' | 'wingblade' | 'grapple';
   from: V3;
   to: V3;
   hit: Target['kind'] | 'world' | null;
@@ -396,6 +401,8 @@ export class Simulation {
   powers = new Powers(null);
   /** Seconds left stuck in another player's web, in a match. */
   webbed = 0;
+  /** Brooding Benevolent Billionaire's wingblades in flight (specs/37-superheroes.md). */
+  readonly wingblades: Wingblade[] = [];
   /** Eyeblast's beam while it's firing: from his visor to where it ends, and what it's on. */
   beam: { from: V3; to: V3; hit: Target['kind'] | 'world' | null } | null = null;
   /** Seconds left lunging forward in a claw swipe. */
@@ -445,6 +452,8 @@ export class Simulation {
       swing: null,
       fling: null,
       flight: null,
+      glide: null,
+      grapple: null,
     };
     this.vehicles = layout.vehicles.map((spot) => {
       const entry = this.build(spot);
@@ -932,6 +941,8 @@ export class Simulation {
       swing: null,
       fling: null,
       flight: null,
+      glide: null,
+      grapple: null,
     });
   }
 
@@ -1160,6 +1171,8 @@ export class Simulation {
       swing: null,
       fling: null,
       flight: null,
+      glide: null,
+      grapple: null,
     });
     this.center();
   }
@@ -1644,7 +1657,7 @@ export class Simulation {
           z = s.z + r * dz;
         const y = this.world.ground(x, z, 1e4).y;
         if (!this.standable(x, z, y, '')) continue;
-        Object.assign(this.walker, { x, z, y, yaw: s.yaw, vy: 0, tumble: null, getUp: 1, lying: null, swing: null, fling: null, flight: null });
+        Object.assign(this.walker, { x, z, y, yaw: s.yaw, vy: 0, tumble: null, getUp: 1, lying: null, swing: null, fling: null, flight: null, glide: null, grapple: null });
         this.notice = '';
         this.center();
         return true;
@@ -1813,6 +1826,12 @@ export class Simulation {
     if (this.powers.current === 'web') return this.useWeb(dt, keys.has('Mouse0'));
     if (this.powers.current === 'blaster' || this.powers.current === 'missiles') return this.useArmor(dt, keys.has('Mouse0'));
     if (this.powers.current === 'beam') return this.useBeam(dt, keys.has('Mouse0'));
+    if (this.powers.current === 'wingblade' || this.powers.current === 'grapple') {
+      const fire = this.powers.update(dt, keys.has('Mouse0'));
+      if (!fire) return;
+      const { origin, dir } = this.aimLine();
+      return fire.power === 'grapple' ? this.fireGrapple(origin, dir) : this.throwWingblade(origin, dir);
+    }
     if (this.walker.swing) this.letGo();
     const fire = this.powers.update(dt, keys.has('Mouse0'));
     if (!fire) return;
@@ -1893,7 +1912,15 @@ export class Simulation {
   get aimingPower() {
     const p = this.powers.current;
     const w = this.walker;
-    return (p === 'web' || p === 'blaster' || p === 'missiles' || p === 'beam') && this.mode === 'foot' && !w.swing && !w.fling && !w.flight?.boost;
+    return (
+      (p === 'web' || p === 'blaster' || p === 'missiles' || p === 'beam' || p === 'wingblade' || p === 'grapple') &&
+      this.mode === 'foot' &&
+      !w.swing &&
+      !w.fling &&
+      !w.flight?.boost &&
+      !w.glide &&
+      !w.grapple
+    );
   }
 
   /** Shoots a web along the crosshair: the first thing it meets is tied up. */
@@ -2012,6 +2039,170 @@ export class Simulation {
     w.airborne = true;
   }
 
+  /** Gliding on Brooding Benevolent Billionaire's cape: ahead the way he faces, sinking slowly; Space folds it (specs/37-superheroes.md). */
+  private glideStep(dt: number, keys: ReadonlySet<string>) {
+    const w = this.walker,
+      g = w.glide!;
+    g.time += dt;
+    if (this.spacePressed && g.time > 0.05) {
+      // Folded: he drops, keeping his speed.
+      w.glide = null;
+      w.fling = { vx: g.vx, vz: g.vz };
+      return;
+    }
+    const mode = keys.has('KeyW') ? capeRules.dive : keys.has('KeyS') ? capeRules.slow : capeRules.glide;
+    const k = 1 - Math.exp(-capeRules.respond * dt);
+    g.vx += (-Math.sin(w.yaw) * mode.speed - g.vx) * k;
+    g.vz += (-Math.cos(w.yaw) * mode.speed - g.vz) * k;
+    const vy = w.vy + (-mode.sink - w.vy) * k;
+    const from = new V3(w.x, w.y, w.z);
+    w.vy = vy;
+    const p = this.flyClear(from.add(new V3(g.vx, vy, g.vz).scale(dt)), dt);
+    if (!p) return;
+    const moved = p.sub(from).scale(1 / dt);
+    g.vx = moved.x;
+    g.vz = moved.z;
+    this.moveTo(p, dt);
+  }
+
+  /** Pulled along the grappling line; at the end he's launched up and forward into a glide. */
+  private grappleStep(dt: number) {
+    const w = this.walker,
+      g = w.grapple!;
+    const from = new V3(w.x, w.y, w.z);
+    const d = g.to.sub(from);
+    const left = d.length();
+    const step = capeRules.grapple.pull * dt;
+    if (left <= Math.max(capeRules.grapple.arrive, step)) {
+      this.moveTo(g.to, dt);
+      const { up, ahead } = capeRules.grapple.launch;
+      w.grapple = null;
+      w.glide = { vx: -Math.sin(w.yaw) * ahead, vz: -Math.cos(w.yaw) * ahead, time: 0 };
+      w.vy = up;
+      w.airborne = true;
+      return;
+    }
+    const p = this.flyClear(from.add(d.scale(step / left)), dt);
+    if (!p) return;
+    this.moveTo(p, dt);
+  }
+
+  /** Fires the grappling gun along the crosshair: hooked on a wall, it'll bring him up over its top. */
+  private fireGrapple(origin: V3, dir: V3) {
+    const w = this.walker;
+    const hit = this.raycast(origin, dir, capeRules.grapple.range);
+    if (!hit || hit.target) return;
+    const inward = new V3(dir.x, 0, dir.z);
+    const flat = inward.length() > 1e-6 ? inward.normalize() : new V3(0, 0, 0);
+    const at = hit.point;
+    const probe = at.add(flat.scale(0.3));
+    let to = at.add(new V3(0, 1, 0));
+    if (flat.length() > 0 && this.world.solid(probe.x, probe.z, 0.05, at.y - 0.05, at.y + 0.05)) {
+      // A wall: find its top, and come up just above the edge on this side.
+      let top = at.y;
+      while (top < at.y + 80 && this.world.solid(probe.x, probe.z, 0.05, top, top + 0.1)) top += 0.25;
+      to = new V3(at.x, top + capeRules.grapple.over, at.z).sub(flat.scale(0.45));
+    }
+    w.grapple = { hook: at, to };
+    w.swing = w.fling = w.flight = w.glide = null;
+    w.airborne = true;
+    this.shots.push({ weapon: 'grapple', from: this.muzzle(), to: at, hit: 'world' });
+  }
+
+  /** Throws a wingblade toward what's under the crosshair. */
+  private throwWingblade(origin: V3, dir: V3) {
+    const from = this.muzzle();
+    const hit = this.raycast(origin, dir, powerStats.wingblade.range);
+    const aimed = hit ? hit.point : origin.addScaled(dir, powerStats.wingblade.range);
+    const toward = aimed.sub(from);
+    const d = toward.length() > 1 && toward.dot(dir) > 0 ? toward.normalize() : dir;
+    this.wingblades.push({ position: from, velocity: d.scale(capeRules.wingblade.speed), travelled: 0, back: false, spin: 0 });
+    this.shots.push({ weapon: 'wingblade', from, to: from, hit: null });
+  }
+
+  /** Wingblades fly out, hit the first thing they meet, and come back to Brooding Benevolent Billionaire's hand. */
+  private stepWingblades(dt: number) {
+    const w = this.walker;
+    const stats = powerStats.wingblade;
+    for (const b of [...this.wingblades]) {
+      b.spin += dt * 25;
+      if (!b.back) {
+        const speed = b.velocity.length();
+        const step = speed * dt;
+        const dir = b.velocity.scale(1 / speed);
+        const hit = this.raycast(b.position, dir, step);
+        if (hit) {
+          hit.target?.hit(stats.damage, { x: dir.x * stats.shove, z: dir.z * stats.shove }, hit.point, false, 'wingblade');
+          this.swings.push({ at: hit.point, time: this.time, hit: Boolean(hit.target) });
+          b.position = hit.point;
+          b.back = true;
+          continue;
+        }
+        b.position = b.position.addScaled(dir, step);
+        b.travelled += step;
+        if (b.travelled >= stats.range) b.back = true;
+        continue;
+      }
+      // Home to his hand.
+      const hand = new V3(w.x, w.y + 1.3, w.z);
+      const d = hand.sub(b.position);
+      const left = d.length();
+      const step = capeRules.wingblade.back * dt;
+      if (left <= Math.max(capeRules.wingblade.catch, step)) {
+        this.wingblades.splice(this.wingblades.indexOf(b), 1);
+        continue;
+      }
+      b.velocity = d.scale(capeRules.wingblade.back / left);
+      b.position = b.position.addScaled(d, step / left);
+    }
+  }
+
+  /** F as Brooding Benevolent Billionaire: the Nightcar rolls up beside him, on the first clear spot (specs/37-superheroes.md). */
+  callNightcar(): boolean {
+    const w = this.walker;
+    if (this.heroId !== 'billionaire' || this.mode !== 'foot' || this.paused || w.tumble || this.helpless || this.wanted?.jailed) return false;
+    const a = capeRules.nightcar.aside;
+    // Beside him on his right or left (a little farther out if there's no room), else ahead or
+    // behind him turned side-on: always with a door facing him.
+    const tries: [number, number][] = [
+      [-Math.PI / 2, a],
+      [Math.PI / 2, a],
+      [-Math.PI / 2, a + 1.2],
+      [Math.PI / 2, a + 1.2],
+      [0, a + 0.6],
+      [Math.PI, a + 0.6],
+    ];
+    for (const [turn, distance] of tries) {
+      const bearing = w.yaw + turn;
+      const x = w.x - Math.sin(bearing) * distance,
+        z = w.z - Math.cos(bearing) * distance;
+      // Beside him it faces his way; ahead or behind, it's turned side-on to him.
+      const yaw = turn === 0 || turn === Math.PI ? w.yaw + Math.PI / 2 : w.yaw;
+      const y = this.world.ground(x, z, w.y + 3).y;
+      if (Math.abs(y - w.y) > 2.5) continue;
+      // Room for its whole length: three circles along it, clear of buildings, trees and poles.
+      const fx = -Math.sin(yaw),
+        fz = -Math.cos(yaw);
+      if ([-1.9, 0, 1.9].some((k) => this.world.solid(x + fx * k, z + fz * k, 1.15, y + 0.3, y + 1.4))) continue;
+      let e = this.byId.get('nightcar');
+      if (e && (this.riding(e) || this.mode === e.id)) return false;
+      if (!e) {
+        e = this.build({ id: 'nightcar', model: 'nightcar', x, z, yaw });
+        e.loadout = { weapon: 'guns', ram: false, armor: true, ammo: mountStats.guns.ammo };
+        this.addVehicle(e);
+      } else {
+        e.physics.resetState();
+        e.physics.place(this.world, x, z, yaw);
+        this.park(e.physics);
+        e.spot = { ...e.spot, x, z, yaw };
+      }
+      this.message('Here comes the Nightcar!', 2);
+      return true;
+    }
+    this.message('No room for the Nightcar here', 2);
+    return false;
+  }
+
   /** Flying free after letting go: gravity, a little steering, until you land. */
   private flyStep(dt: number, keys: ReadonlySet<string>) {
     const w = this.walker,
@@ -2056,7 +2247,7 @@ export class Simulation {
     const surface = this.surfaceAt(x, z);
     if (floor < surface - 1.25 && y <= surface - 1.25) {
       // Into the water.
-      Object.assign(w, { x, z, y: surface - 1.25, vy: 0, swing: null, fling: null, swimming: true, airborne: false });
+      Object.assign(w, { x, z, y: surface - 1.25, vy: 0, swing: null, fling: null, glide: null, grapple: null, swimming: true, airborne: false });
       this.water?.ripple?.(x, z, 1.5);
       return null;
     }
@@ -2069,7 +2260,7 @@ export class Simulation {
     // Landed.
     const safe = this.body.landing;
     if (down > safe) this.hurt(6 * (down - safe));
-    Object.assign(w, { x, z, y: floor, vy: 0, fling: null, airborne: false, speed: 0, forward: 0, side: 0 });
+    Object.assign(w, { x, z, y: floor, vy: 0, fling: null, glide: null, grapple: null, airborne: false, speed: 0, forward: 0, side: 0 });
     return null;
   }
 
@@ -2576,7 +2767,7 @@ export class Simulation {
       } else this.park(physics);
       this.mode = 'foot';
     }
-    Object.assign(this.walker, { x: p.x, z: p.z, yaw: p.yaw, vy: 0, y: this.world.ground(p.x, p.z, 1e4).y, tumble: null, getUp: 1, lying: null, fall: null, swing: null, fling: null, flight: null });
+    Object.assign(this.walker, { x: p.x, z: p.z, yaw: p.yaw, vy: 0, y: this.world.ground(p.x, p.z, 1e4).y, tumble: null, getUp: 1, lying: null, fall: null, swing: null, fling: null, flight: null, glide: null, grapple: null });
     this.center();
   }
 
@@ -2633,7 +2824,7 @@ export class Simulation {
    */
   tumble(velocity: V3, mode?: 'tuck' | 'flop', struck?: { velocity: V3; away: V3 }) {
     const w = this.walker;
-    w.swing = w.fling = w.flight = null;
+    w.swing = w.fling = w.flight = w.glide = w.grapple = null;
     const horizontal = Math.hypot(velocity.x, velocity.z);
     const kind = mode ?? (horizontal > 11 ? 'flop' : 'tuck');
     const radius = kind === 'tuck' ? 0.42 : 0.3;
@@ -2736,6 +2927,7 @@ export class Simulation {
       this.binoculars = 0;
     }
     this.flyRockets(dt);
+    this.stepWingblades(dt);
     this.burn(dt);
     const town = this.town();
     // In a shared town the server steps the NPCs; this device mirrors them.
@@ -3033,6 +3225,15 @@ export class Simulation {
       return;
     }
     if (w.swing) return this.swingStep(dt, keys);
+    if (w.grapple) return this.grappleStep(dt);
+    // Brooding Benevolent Billionaire: Space in the air opens his cape.
+    if (!w.glide && this.heroId === 'billionaire' && this.spacePressed && (w.airborne || w.fling) && !w.swimming && !w.fall) {
+      const sn = Math.sin(w.yaw),
+        cs = Math.cos(w.yaw);
+      w.glide = w.fling ? { vx: w.fling.vx, vz: w.fling.vz, time: 0 } : { vx: -sn * w.forward + cs * w.side, vz: -cs * w.forward - sn * w.side, time: 0 };
+      w.fling = null;
+    }
+    if (w.glide) return this.glideStep(dt, keys);
     if (w.fling) return this.flyStep(dt, keys);
     // Steelsuit: a second Space in the air and he flies.
     if (!w.flight && this.heroId === 'steelsuit' && this.spacePressed && w.airborne && !w.swimming && !w.fall) {

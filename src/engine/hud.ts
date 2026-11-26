@@ -252,7 +252,11 @@ export function createHud(
                 ? 'Diving'
                 : w.swimming
                 ? 'Swimming'
-                : w.flight
+                : w.grapple
+                  ? 'Grappling'
+                  : w.glide
+                  ? 'Gliding'
+                  : w.flight
                   ? w.flight.boost
                     ? 'Boosting'
                     : 'Flying'
@@ -964,10 +968,13 @@ function heroKeys(game: Simulation) {
         ? 'Click fire · Q put away'
         : power === 'beam'
           ? 'Hold click: eye beam · Q put away'
+          : power === 'wingblade' || power === 'grapple'
+            ? `Click ${power === 'wingblade' ? 'throw' : 'grapple'} · Q put away`
         : power
           ? `Click ${power === 'claws' ? 'slash' : 'use'} · Q put away`
           : 'Click punch';
   // Steelsuit flies: from a jump, or in the air already.
+  if (game.hero === 'billionaire') return (powers ? powers + ' · ' : '') + click + ' · ' + (game.walker.glide ? 'Space fold the cape · W dive · S slow · ' : 'Jump, then Space to glide · F Nightcar · ');
   const fly = game.hero !== 'steelsuit' ? '' : game.walker.flight ? 'Space up · C down · Shift+W boost · Come down to land · ' : 'Jump, then Space again to fly · ';
   return (powers ? powers + ' · ' : '') + click + ' · ' + fly;
 }

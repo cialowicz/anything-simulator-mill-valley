@@ -8,7 +8,7 @@ export type HeroId = SuitId;
 export const heroIds: HeroId[] = ['webshot', 'wolfclaw', 'eyeblast', 'steelsuit', 'billionaire', 'hangreen'];
 
 /** A power picked with the number keys (more come with each phase). */
-export type PowerId = 'claws' | 'web' | 'blaster' | 'missiles' | 'beam';
+export type PowerId = 'claws' | 'web' | 'blaster' | 'missiles' | 'beam' | 'wingblade' | 'grapple';
 
 /** A blow in reach: a punch or a slash. */
 export interface MeleeStats extends WeaponStats {
@@ -30,6 +30,9 @@ export const powerStats: Record<PowerId, MeleeStats> = {
   missiles: { name: 'Missiles', damage: 0, rate: 1, range: 300, spread: 0, pellets: 1, shove: 0, matchDamage: 0 },
   // Eyeblast's steady beam: `rate` is how often it hits what it's on while held.
   beam: { name: 'Eye beam', damage: 12, rate: 0.15, range: 60, spread: 0, pellets: 1, shove: 6, matchDamage: 7 },
+  // Brooding Benevolent Billionaire's thrown wingblades, and his grappling gun (src/gameplay/cape.ts).
+  wingblade: { name: 'Wingblades', damage: 25, rate: 0.5, range: 40, spread: 0, pellets: 1, shove: 4, matchDamage: 15 },
+  grapple: { name: 'Grappling gun', damage: 0, rate: 0.5, range: 45, spread: 0, pellets: 1, shove: 0, matchDamage: 0 },
 };
 
 /**
@@ -151,7 +154,7 @@ export const heroStats: Record<HeroId, HeroStats> = {
     jump: 6.5,
     landing: 14,
     punch: punch(28, 3),
-    powers: [],
+    powers: ['wingblade', 'grapple'],
   },
   hangreen: {
     name: 'Mr. Hangreen',

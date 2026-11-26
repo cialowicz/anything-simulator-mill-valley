@@ -74,3 +74,22 @@ export function beamGlowModel(): MeshData {
   m.blob(0, 0, 0, 0.28, 0.28, 0.28, 0xffe4e6, 4);
   return m;
 }
+
+/** A wingblade, flat in the x–z plane and about 30 cm across: a black bat with scalloped wings. */
+export function wingbladeModel(): MeshData {
+  const m = new MeshData();
+  const black = 0x15161a;
+  m.box(0, 0, 0, 0.06, 0.02, 0.08, black);
+  for (const side of [-1, 1]) {
+    m.box(side * 0.08, 0, 0.01, 0.12, 0.018, 0.06, black, [1, 0.6]);
+    m.box(side * 0.14, 0, -0.01, 0.05, 0.016, 0.07, shade(black, 0.15));
+  }
+  return m;
+}
+
+/** A dark grappling line, one unit long along -z. */
+export function cableModel(): MeshData {
+  const m = new MeshData();
+  m.cylinder([0, 0, 0], [0, 0, -1], 0.012, 0.012, 4, 0x24262b);
+  return m;
+}

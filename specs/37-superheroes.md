@@ -1,6 +1,6 @@
 # Superheroes
 
-**Status** — Phases 1–3 implemented; phases 4–5 approved, not started
+**Status** — Phases 1–4 implemented; phase 5 approved, not started
 
 Play as a superhero instead of a regular person. You're a regular person unless you choose otherwise. The menu asks whether you play as a **Human** or a **Superhero**, and a superhero is one of six: Webshot, Wolfclaw, Eyeblast, Steelsuit, Brooding Benevolent Billionaire and Mr. Hangreen. Each has his own suit, built in code like everyone else (see [the low-poly look](07-low-poly-look.md)), and his own powers. Heroes work in multiplayer: other players see your suit, and your powers hit their townspeople and them in a match.
 
@@ -128,6 +128,37 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 
 - Other players see his beam, from his visor to where it ends.
 
+## Brooding Benevolent Billionaire (phase 4)
+
+**1** is his wingblades (ready when you become him), **2** his grappling gun, and **F** calls the Nightcar.
+
+### Wingblades
+
+- A click throws a wingblade along the crosshair, every 0.5 s. It flies at 35 m/s, spinning, up to 40 m, and the first thing it meets takes 25 damage and a 4 m/s shove: people are knocked over, and animals, monsters and cars are hurt. Then (or at the end of its flight) it flies back to his hand at 25 m/s.
+- In a match a wingblade does 15 to another player.
+
+### Gliding
+
+- In the air, **Space** opens his cape into wings and he glides; **Space** again folds it and he drops. Landing folds it too.
+- Gliding, he flies the way he faces at 12 m/s, sinking 2.5 m/s. **W** dives (17 m/s, sinking 4.5 m/s), and **S** slows him (7 m/s, sinking 1.8 m/s). The mouse turns him. He reaches the speed he's after in about a second.
+- He leans forward into the glide with his arms out holding the cape's wings wide.
+- Buildings stop him, and touching the water drops him in to swim.
+
+### The grappling gun
+
+- With **2** picked, a click fires the grappling gun along the crosshair at a wall or the ground up to 45 m away. Nothing to grab (sky, too far): nothing happens.
+- The line pulls him to the point at 24 m/s. Hooked on a building's wall, he's pulled up to just above the top of the wall, 1.5 m over its edge. On arrival he's launched up 7 m/s and forward 6 m/s, and his cape opens into a glide.
+- The line shows from his hand to the hook, for him and other players.
+
+### The Nightcar
+
+- **F**, on foot, calls the Nightcar: a long, low, black armored car with bat-wing fins, big rear tires and a jet exhaust. It pulls up beside him, 3.5 m to his right with its door in reach, facing his way, on the first clear spot it finds (else his left, ahead or behind). If it's already out, it comes to him the same way. Nobody else can call it.
+- It seats 2, with 520 kW driving the rear wheels, 1.15 g cornering, a 90 m/s top speed, and 250 points of toughness. It comes with twin machine guns fitted.
+
+### Seen by others
+
+- Other players see him glide with his wings out, his grappling line, and the Nightcar.
+
 ## In multiplayer
 
 - Your hero goes out with your look, so other players see your suit, and Wolfclaw's drawn claws.
@@ -136,7 +167,6 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 
 ## Later phases
 
-- **Phase 4: Brooding Benevolent Billionaire.** He throws wingblades, jumps and glides on his cape, and has his own car that he can call to him.
 - **Phase 5: Mr. Hangreen.** He leaps huge distances, ground-pounds, throws cars, and smashes through trees, poles, fences and parked cars. Buildings stay standing.
 
 ## Acceptance checks
@@ -160,6 +190,11 @@ These checks are unit tests in `tests/unit/heroes.test.ts`, `tests/unit/characte
 | Blasters and missiles | A blaster bolt hits someone 20 m ahead and knocks them over, does 30 to a coyote, and fires every 0.3 s. A missile flies toward the crosshair and bursts, every 1 s, from alternate shoulders. In a match, a bolt on another player does 18, named "blaster"; the server accepts one from 80 m. |
 | Flying over the network | A foot pose that's hovering or boosting parses. |
 | Eye beam | As Eyeblast, the beam is ready. Held 1 s at someone 15 m ahead, it hits 7 times (every 0.15 s) and knocks them over; it's there while held and gone when let go. One hit does 12 to a coyote. Held 2 s on an NPC sedan, it stalls it. A wall stops it: someone behind isn't hit, and the beam ends at the wall. In a match each hit on another player does 7, named "beam"; the server accepts one from 60 m. A foot pose with the beam's end parses. |
+| Wingblades | As Brooding Benevolent Billionaire, a click throws a wingblade that knocks over someone 15 m ahead, then comes back to his hand and is gone. Every 0.5 s. It does 25 to a coyote. In a match it does 15 to another player, named "wingblade"; the server takes one from 40 m. |
+| Gliding | Space in the air opens the cape: he sinks about 2.5 m/s and flies 12 m/s the way he faces; W dives faster and S floats slower. Space folds it and he falls. He lands unhurt from a glide. On the ground Space only jumps, and another hero can't glide. |
+| The grappling gun | Aimed at a 12 m wall 20 m ahead, the grapple pulls him to just above its top, launches him and opens his cape. Aimed at the sky, nothing happens. |
+| The Nightcar | F calls it 3.5 m to his right, facing his way; F again brings it back to him after he's walked away. Another hero's F doesn't. Its spec is fast, tough, seats 2 and has the machine guns; its model builds. A foot pose that's gliding, or grappling with the hook's point, parses. |
+| In the browser (e2e), Brooding Benevolent Billionaire | As Brooding Benevolent Billionaire, F calls the Nightcar and E gets in. On foot, a wingblade knocks over a person ahead. |
 | In the browser (e2e), Eyeblast | As Eyeblast, hold the click at a person ahead: the beam shows and they fall over. |
 | In the browser (e2e), Steelsuit | As Steelsuit, jump and press Space: he takes off, climbs on Space, and lands. A blaster bolt knocks over a person ahead. |
 | In the browser (e2e) | As Webshot, click at a person ahead: they're wrapped in a cocoon. Look up and hold: you swing up off the street and forward, then let go and land. |

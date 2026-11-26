@@ -803,6 +803,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const spec = game.current?.spec;
     if (game.car) audio.honk(spec?.kind === 'car' && spec.bike === 'bicycle');
   };
+  // Brooding Benevolent Billionaire calls the Nightcar (specs/37-superheroes.md).
+  extraKeys.KeyF = () => {
+    if (game.callNightcar()) audio.honk();
+  };
   extraKeys.KeyM = () => {
     audio.muted = !audio.muted;
   };
@@ -825,6 +829,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         webs.shot({ from: walker.rightHand(), to: shot.to });
         lastWeb = { at: elapsed, pitch: game.lookPitch };
         audio.swing(shot.hit !== null && shot.hit !== 'world');
+        continue;
+      }
+      if (shot.weapon === 'wingblade' || shot.weapon === 'grapple') {
+        // A wingblade thrown, or the grappling gun's line firing out.
+        audio.swing(false);
+        if (shot.weapon === 'grapple') audio.click();
+        lastWeb = { at: elapsed, pitch: game.lookPitch };
         continue;
       }
       if (shot.weapon === 'blaster') {
@@ -1258,6 +1269,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     walker.web = game.mode === 'foot' ? (game.walker.swing?.anchor ?? null) : null;
     walker.webbed = game.webbed > 0;
     walker.flying = game.mode === 'foot' && game.walker.flight ? game.walker.flight : null;
+    walker.gliding = game.mode === 'foot' && Boolean(game.walker.glide);
+    walker.grapple = game.mode === 'foot' ? (game.walker.grapple?.hook ?? null) : null;
     // Eyeblast's eye beam: fingers to his visor, head turned along the beam, a crackle and sparks.
     walker.visor = game.beam !== null;
     walker.gaze = game.beam ? new V3(0, 1.6 + Math.sin(game.lookPitch) * 10, -Math.cos(game.lookPitch) * 10) : null;
@@ -1339,7 +1352,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       if (walker.web && !game.firstPerson) lines.push({ from: walker.rightHand(), to: walker.web });
       const beams = [...others.beams];
       if (game.beam) beams.push({ from: game.beam.from, to: game.beam.to });
-      webs.update(dt, town.cocoons, town.cars, lines, beams);
+      const cables = [...others.cables];
+      if (walker.grapple && !game.firstPerson) cables.push({ from: walker.rightHand(), to: walker.grapple });
+      webs.update(dt, town.cocoons, town.cars, lines, beams, cables, game.wingblades);
     }
     jail?.update(dt);
     hud.reticle();

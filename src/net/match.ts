@@ -5,7 +5,7 @@
 import type { ArenaId, Team } from './lobby.ts';
 
 /** Hero powers' reach, m, as in src/gameplay/heroes.ts (specs/37-superheroes.md). */
-const heroReach = { claws: 2.2, web: 30, blaster: 80, beam: 60 };
+const heroReach = { claws: 2.2, web: 30, blaster: 80, beam: 60, wingblade: 40 };
 
 export const matchRules = {
   /** Seconds a match lasts. */

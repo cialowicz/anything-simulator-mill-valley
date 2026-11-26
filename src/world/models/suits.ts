@@ -319,3 +319,33 @@ export function flameModel(): MeshData {
   m.cone([0, 0, 0], [0, -0.55, 0], 0.05, 6, 0xffffff);
   return m;
 }
+
+/**
+ * Brooding Benevolent Billionaire's cape spread into wings for gliding, in the chest's frame from the shoulders: a
+ * scalloped black sheet from wrist to wrist, sweeping back and down to his knees.
+ */
+export function capeWingsModel(height: number): MeshData {
+  const m = new MeshData();
+  const s = height / 1.75;
+  const span = 0.95 * s,
+    drop = 1.0 * s;
+  const black = { bottom: 0x101114, top: 0x22242a };
+  // Left and right halves, each a fan of panels from the spine out to the hand.
+  for (const side of [-1, 1]) {
+    const tips: [number, number, number][] = [
+      [0, 0.02, 0.12],
+      [side * span * 0.45, 0.06, 0.16],
+      [side * span, 0.04, 0.18],
+      [side * span * 0.9, -drop * 0.35, 0.3],
+      [side * span * 0.62, -drop * 0.6, 0.36],
+      [side * span * 0.3, -drop * 0.85, 0.4],
+      [0, -drop, 0.42],
+    ];
+    for (let i = 1; i < tips.length - 1; i++) {
+      const tri = [tips[0], tips[i], tips[i + 1]];
+      m.polygon(side > 0 ? tri : [tri[0], tri[2], tri[1]], i < 3 ? black.top : black.bottom);
+      m.polygon(side > 0 ? [tri[0], tri[2], tri[1]] : tri, black.bottom);
+    }
+  }
+  return m;
+}

@@ -8,7 +8,7 @@ import { Helicopter } from '../physics/helicopter';
 import { leanAngle, postureOf, specs, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
 import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
-import { carModel, carParts, clawModel, flameModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
+import { capeWingsModel, carModel, carParts, clawModel, flameModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
 import { beaconColor } from '../gameplay/police';
 import { dent, engineAt, stage } from '../gameplay/damage';
 import { MeshData, orientToward, type Vec3 as V } from '../world/lowpoly';
@@ -709,6 +709,13 @@ const lookKey = (look: PersonLook) => 'hero-' + JSON.stringify(look);
 
 const toQuat = (q: { x: number; y: number; z: number; w: number }) => new Quat(q.x, q.y, q.z, q.w);
 
+/** A world direction in a body facing `yaw` (x right, y up, -z ahead). */
+const toBody = (yaw: number, d: V3) => {
+  const s = Math.sin(yaw),
+    c = Math.cos(yaw);
+  return new V3(d.x * c - d.z * s, d.y, d.x * s + d.z * c);
+};
+
 export type { Hold };
 
 export class WalkerActor {
@@ -729,6 +736,10 @@ export class WalkerActor {
   /** Eyeblast firing his eye beam: fingers to his visor, and his head turned to `gaze` (body frame). */
   visor = false;
   gaze: V3 | null = null;
+  /** Brooding Benevolent Billionaire gliding with his cape spread into wings, and hooked on his grappling line. */
+  gliding = false;
+  grapple: V3 | null = null;
+  private wings: Entity | null = null;
   /** Flying in Steelsuit's armor: his velocity, and boosting. */
   flying: { velocity: V3; boost: boolean } | null = null;
   private flames: Entity[] = [];
@@ -736,6 +747,8 @@ export class WalkerActor {
   /** The body's height (a hero stands his own), and how far below the knee the soles are. */
   private height: number;
   private sole: number;
+  /** The shoulders' height above the waist (the chest's frame). */
+  private shoulder: number;
   constructor(
     private readonly app: AppBase,
     private readonly world: PhysicsWorld,
@@ -745,9 +758,21 @@ export class WalkerActor {
     const model = personModel(look);
     this.height = model.height;
     this.sole = -model.parts.leftShin.mesh.bounds().min[1];
+    this.shoulder = model.parts.head.pivot[1];
     this.person = new PersonActor(app, lookKey(look), model);
     this.bones = skeleton(model);
     this.rig = bodyRig(model);
+  }
+
+  /** Brooding Benevolent Billionaire's cape spread into wings across his shoulders, while gliding. */
+  private showWings(on: boolean) {
+    if (on && !this.wings) {
+      const height = this.height;
+      this.wings = meshEntity(this.app.graphicsDevice, 'Cape wings', cached(this.app, 'cape-wings:' + height.toFixed(2), () => capeWingsModel(height)));
+      this.wings.setLocalPosition(0, this.shoulder, 0);
+      this.person.part('chest').addChild(this.wings);
+    }
+    if (this.wings) this.wings.enabled = on;
   }
 
   /** Thruster flames under the boots, and the palms when hovering; they flicker, longer when boosting. */
@@ -844,10 +869,12 @@ export class WalkerActor {
     this.weapon = null;
     this.clawBlades = [];
     this.flames = [];
+    this.wings = null;
     this.look = look;
     const model = personModel(look);
     this.height = model.height;
     this.sole = -model.parts.leftShin.mesh.bounds().min[1];
+    this.shoulder = model.parts.head.pivot[1];
     this.person = new PersonActor(this.app, lookKey(look), model);
     this.bones = skeleton(model);
     this.rig = bodyRig(model);
@@ -903,15 +930,17 @@ export class WalkerActor {
       tumble: t && !t.doll ? { mode: t.mode, energy: Math.min(1, t.velocity.length() / 8 + t.spin.length() / 12), seed: t.seed } : undefined,
       ragdoll: t?.doll ? dollPose(t.doll) : undefined,
       getUp: w.getUp < 1 ? w.getUp : undefined,
-      // Up the web line, or out toward a web just shot.
-      reach: this.web && !t ? new V3(0.1, 1, -0.12) : (this.reach ?? undefined),
+      // Up the web line, along the grappling line, or out toward a web just shot.
+      reach: this.web && !t ? new V3(0.1, 1, -0.12) : this.grapple && !t ? toBody(w.yaw, this.grapple.sub(new V3(w.x, w.y + 1.4, w.z))) : (this.reach ?? undefined),
       fly: this.flying && !t ? (this.flying.boost ? 'boost' : 'hover') : undefined,
+      glide: this.gliding && !t,
       visor: this.visor,
       lookAt: this.gaze ?? undefined,
     });
     this.hold(hold?.weapon ?? null, pose.prop);
     this.showClaws(this.claws && !t);
     this.showFlames(Boolean(this.flying) && !t, this.flying?.boost ?? false);
+    this.showWings(this.gliding && !t);
     if (!visible) return;
     this.person.apply(pose);
     if (t) {
@@ -935,6 +964,16 @@ export class WalkerActor {
       return;
     }
     this.lift = 0;
+    if (this.gliding) {
+      // Leaning well forward into the glide, the way he faces.
+      const lean = (55 * Math.PI) / 180;
+      const up = new Vec3(-Math.sin(w.yaw) * Math.sin(lean), Math.cos(lean), -Math.cos(w.yaw) * Math.sin(lean));
+      const turn = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0);
+      const axis = new Vec3().cross(Vec3.UP, up).normalize();
+      const q = new Quat().mul2(new Quat().setFromAxisAngle(axis, 55), turn);
+      this.person.tumble(new Vec3(w.x + up.x * 0.95, w.y + up.y * 0.95, w.z + up.z * 0.95), q);
+      return;
+    }
     if (this.flying) {
       // Leaning into the way he moves; boosting, flat out along his path, head first.
       const v = this.flying.velocity;

@@ -8,7 +8,7 @@ export { hoopRim, parkColliders, parkKinds, parkModel, type ParkCollider, type P
 export { animalKinds, animalModel, type AnimalKind, type AnimalLeg, type AnimalModel, type AnimalPart } from './animals';
 export { bikeModel, type BikeModel } from './bikes';
 export { weaponGrips, weaponModel } from './weapons';
-export { clawModel, flameModel, suitHeights } from './suits';
+export { capeWingsModel, clawModel, flameModel, suitHeights } from './suits';
 export { monsterLook, nestGlow, nestModel, slimeModel } from './monsters';
 export { seaModel } from './sealife';
 export { carParts } from './parts';
