@@ -286,7 +286,7 @@ describe('one time of day', () => {
     expect(lobby.setSky(sam, { time: 'night', weather: 'clear' }, 10)).toEqual({ ok: false, reason: 'Only the host can do that.' });
     expect(lobby.sky(10)).toMatchObject({ time: 'cycle', weather: 'changing' });
     expect(lobby.setSky(dad, { time: 'sunset', weather: 'changing' }, 10)).toEqual({ ok: true });
-    expect(lobby.sky(100)).toMatchObject({ time: 'sunset', hour: 18.75 });
+    expect(lobby.sky(100)).toMatchObject({ time: 'sunset', hour: 19.75 });
     expect(lobby.chat.at(-1)?.text).toBe('Dad set the time to sunset.');
     lobby.setSky(dad, { time: 'cycle', weather: 'stormy' }, 20);
     expect(lobby.chat.slice(-2).map((l) => l.text)).toEqual(['Dad let the day go by.', 'Dad set the weather to stormy.']);

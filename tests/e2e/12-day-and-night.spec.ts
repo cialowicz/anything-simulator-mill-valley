@@ -37,3 +37,16 @@ test('night falls when chosen: darker, lights on, and the clock reads 11 pm', as
   const lights = await page.evaluate(() => (window as unknown as { simulator: { sky: () => { lightsOn: boolean } } }).simulator.sky().lightsOn);
   expect(lights).toBe(true);
 });
+
+test('sunset holds the sun low at 7:45 pm with the lights coming on', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName);
+  await chooseTime(page, 'sunset');
+  await expect(page.locator('#location')).toContainText('7:45 pm');
+  const sky = await page.evaluate(
+    () => (window as unknown as { simulator: { sky: () => { lightsOn: boolean; daylight: number } } }).simulator.sky(),
+  );
+  expect(sky.lightsOn).toBe(true);
+  expect(sky.daylight).toBeGreaterThan(0.5);
+  expect(sky.daylight).toBeLessThan(1);
+});

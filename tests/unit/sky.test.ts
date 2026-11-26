@@ -4,10 +4,10 @@ import { GameClock, clockText, fogAt, fogDistance, litWindow, skyAt } from '../.
 const deg = (r: number) => (r * 180) / Math.PI;
 
 describe('sun path', () => {
-  it('peaks at 60° at 1 pm, touches the horizon at 6:30 am and 7:30 pm, and sets below it at night', () => {
+  it('peaks at 60° at 1 pm, touches the horizon at 6 am and 8 pm, and sets below it at night', () => {
     expect(deg(skyAt(13).sunElevation)).toBeCloseTo(60, 1);
-    expect(deg(skyAt(6.5).sunElevation)).toBeCloseTo(0, 1);
-    expect(deg(skyAt(19.5).sunElevation)).toBeCloseTo(0, 1);
+    expect(deg(skyAt(6).sunElevation)).toBeCloseTo(0, 1);
+    expect(deg(skyAt(20).sunElevation)).toBeCloseTo(0, 1);
     expect(skyAt(0).sunElevation).toBeLessThan(-0.3);
     for (let h = 0; h < 24; h += 0.25) expect(Math.abs(skyAt(h).sunDirection.length() - 1)).toBeLessThan(1e-6);
   });
@@ -19,10 +19,68 @@ describe('sun path', () => {
   });
 });
 
+describe('a summer day', () => {
+  // Minutes in each part of the day, sampled once a game minute.
+  const parts = () => {
+    let day = 0,
+      night = 0,
+      dusk = 0,
+      dawn = 0;
+    for (let m = 0; m < 24 * 60; m++) {
+      const h = m / 60,
+        light = skyAt(h).daylight;
+      if (light >= 0.999) day++;
+      else if (light <= 0.001) night++;
+      else if (h > 12) dusk++;
+      else dawn++;
+    }
+    return { day: day / 60, night: night / 60, dusk: dusk / 60, dawn: dawn / 60 };
+  };
+
+  it('gives about 13 hours of daylight, an hour each of dusk and dawn, and 9 hours of night', () => {
+    const p = parts();
+    expect(p.day).toBeGreaterThan(12.75);
+    expect(p.day).toBeLessThan(13.25);
+    expect(p.night).toBeGreaterThan(8.75);
+    expect(p.night).toBeLessThan(9.25);
+    for (const t of [p.dusk, p.dawn]) {
+      expect(t).toBeGreaterThan(0.8);
+      expect(t).toBeLessThan(1.2);
+    }
+  });
+
+  it('starts dusk around 7:30 pm and ends dawn around 6:30 am', () => {
+    expect(skyAt(19.4).daylight).toBe(1);
+    expect(skyAt(19.75).daylight).toBeLessThan(1);
+    expect(skyAt(20.6).daylight).toBe(0);
+    expect(skyAt(5.4).daylight).toBe(0);
+    expect(skyAt(6.25).daylight).toBeGreaterThan(0);
+    expect(skyAt(6.6).daylight).toBe(1);
+  });
+
+  it('holds a full-day sky through daylight and a full-night sky through the night', () => {
+    for (let h = 6.6; h < 19.4; h += 0.1) {
+      const s = skyAt(h);
+      expect(s.sunIntensity).toBeCloseTo(1.6, 6);
+      for (const c of s.skyTint) expect(c).toBeCloseTo(1, 6);
+      expect(s.stars).toBe(0);
+      expect(s.moonIntensity).toBe(0);
+      expect(s.lightsOn).toBe(false);
+    }
+    for (let h = 20.6; h < 24 + 5.4; h += 0.1) {
+      const s = skyAt(h);
+      expect(s.sunIntensity).toBe(0);
+      expect(s.stars).toBe(1);
+      expect(s.moonIntensity).toBeCloseTo(0.35, 6);
+      expect(s.lightsOn).toBe(true);
+    }
+  });
+});
+
 describe('colors and lights', () => {
   it('warms the light at sunset and darkens the night sky without going black', () => {
     const noon = skyAt(12),
-      sunset = skyAt(19.1),
+      sunset = skyAt(19.75),
       night = skyAt(23);
     expect(sunset.sunColor[0] - sunset.sunColor[2]).toBeGreaterThan(noon.sunColor[0] - noon.sunColor[2] + 0.2);
     const brightness = (c: number[]) => c[0] + c[1] + c[2];
@@ -34,7 +92,7 @@ describe('colors and lights', () => {
 
   it('turns the lights on below 4° of sun elevation', () => {
     expect(skyAt(23).lightsOn).toBe(true);
-    expect(skyAt(6).lightsOn).toBe(true);
+    expect(skyAt(5.5).lightsOn).toBe(true);
     expect(skyAt(12).lightsOn).toBe(false);
     for (let h = 0; h < 24; h += 0.05) {
       const s = skyAt(h);
@@ -70,7 +128,7 @@ describe('the clock', () => {
     clock.step(600);
     expect(clock.hour).toBe(23);
     clock.setting = 'sunset';
-    expect(clock.hour).toBe(18.75);
+    expect(clock.hour).toBe(19.75);
     clock.setting = 'morning';
     expect(clock.hour).toBe(8);
     clock.setting = 'noon';
