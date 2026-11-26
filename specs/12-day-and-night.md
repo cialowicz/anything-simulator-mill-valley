@@ -37,7 +37,7 @@ From dusk to dawn, while the sun is less than 4° above the horizon:
 
 ### Streetlights
 
-- Streetlights line the bigger streets (tertiary and up) within 900 m of downtown, every 32 m on alternating sides, as before. They also line every street, residential ones included, wherever the town is dense: at least 20 buildings within 75 m (Mill Valley's neighborhoods, Sausalito, Tiburon, Stinson Beach and the other towns). Those go every 40 m. Trails, fire roads and empty country roads stay dark.
+- Streetlights line the bigger streets (tertiary and up) within 900 m of downtown, every 32 m on alternating sides, as before. They also line every street, residential ones included, wherever the town is dense: at least 20 buildings within 75 m, or 8 along a main road like Miller Avenue (Mill Valley's neighborhoods, Sausalito, Tiburon, Stinson Beach and the other towns). Those go every 40 m. Trails, fire roads and empty country roads stay dark.
 - At night each lamp's lens glows and wears a soft halo, and throws a warm pool of light about 7 m across on the ground beneath it.
 
 ### Traffic signals

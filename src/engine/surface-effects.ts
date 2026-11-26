@@ -1,0 +1,213 @@
+// Little touches where vehicles meet the ground and water: rubber skid marks on the road, dust
+// off dirt roads and spray off the water. See specs/35-graphics.md.
+import {
+  type AppBase,
+  BLEND_MULTIPLICATIVE,
+  BLEND_NORMAL,
+  Color,
+  Entity,
+  type Mesh,
+  MeshInstance,
+  StandardMaterial,
+} from 'playcanvas';
+import { MeshData, mix, type Vec3 as V } from '../world/lowpoly';
+import { Puffs, SkidMarks, dustRate, sprayRate, type SkidWheel } from '../gameplay/graphics';
+import type { Simulation } from '../gameplay/simulation';
+import { V3 } from '../physics/math';
+import { lowPolyMaterial, toMesh } from './meshes';
+
+let skid: StandardMaterial | undefined;
+/** Darkens what's under it by its vertex color (white leaves it be), on the road's depth layers. */
+function skidMaterial() {
+  if (!skid) {
+    skid = lowPolyMaterial().clone() as StandardMaterial;
+    skid.diffuseVertexColor = false;
+    skid.diffuse = new Color(0, 0, 0);
+    skid.emissiveVertexColor = true;
+    skid.emissive = new Color(1, 1, 1);
+    skid.useLighting = false;
+    skid.useFog = false;
+    skid.blendType = BLEND_MULTIPLICATIVE;
+    skid.depthWrite = false;
+    skid.update();
+  }
+  return skid;
+}
+
+/** A pool of puff entities sharing one mesh, each with its own opacity. */
+class PuffPool {
+  private entities: Entity[] = [];
+
+  constructor(app: AppBase, mesh: Mesh, color: Color, size: number, lit: boolean, opacity: number) {
+    const material = new StandardMaterial();
+    // Half lit, half its own color, so the facets don't read as rock.
+    material.diffuse = new Color(color.r * 0.6, color.g * 0.6, color.b * 0.6);
+    material.emissive = lit ? new Color(color.r * 0.35, color.g * 0.35, color.b * 0.35) : color;
+    material.useLighting = lit;
+    material.opacity = opacity;
+    material.blendType = BLEND_NORMAL;
+    material.depthWrite = false;
+    material.update();
+    for (let i = 0; i < size; i++) {
+      const e = new Entity('Puff');
+      const mi = new MeshInstance(mesh, material);
+      e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false });
+      e.enabled = false;
+      app.root.addChild(e);
+      this.entities.push(e);
+    }
+  }
+
+  draw(puffs: Puffs) {
+    const list = puffs.list;
+    for (let i = 0; i < this.entities.length; i++) {
+      const e = this.entities[i];
+      const p = list[i];
+      if (!p) {
+        if (e.enabled) e.enabled = false;
+        continue;
+      }
+      e.enabled = true;
+      e.setPosition(p.x, p.y, p.z);
+      // Thinning out as it fades: it shrinks over its last part.
+      const s = puffs.sizeOf(p) * Math.min(1, puffs.opacity(p) * 2.5);
+      e.setLocalScale(s, s * 0.8, s);
+    }
+  }
+}
+
+export class SurfaceEffects {
+  readonly marks = new SkidMarks();
+  private readonly marksEntity = new Entity('Skid marks');
+  private marksMesh: Mesh | null = null;
+  private builtVersion = -1;
+  private rebuildIn = 0;
+  private readonly dust = new Puffs(120);
+  private readonly spray = new Puffs(80);
+  private readonly dustPool: PuffPool;
+  private readonly sprayPool: PuffPool;
+  /** Fractions of a puff owed, per source. */
+  private owed = new Map<string, number>();
+  private seed = 1;
+
+  constructor(private readonly app: AppBase) {
+    app.root.addChild(this.marksEntity);
+    const blob = new MeshData();
+    blob.blob(0, 0, 0, 0.5, 0.42, 0.5, 0xffffff, 7);
+    const mesh = toMesh(app.graphicsDevice, blob);
+    mesh.incRefCount();
+    this.dustPool = new PuffPool(app, mesh, new Color(0.72, 0.64, 0.5), 120, true, 0.2);
+    this.sprayPool = new PuffPool(app, mesh, new Color(0.93, 0.96, 1), 80, true, 0.5);
+  }
+
+  private random() {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
+    return this.seed / 4294967296;
+  }
+
+  /** Emits `rate` puffs a second from source `key`, built by `make`. */
+  private emit(key: string, rate: number, dt: number, make: () => void) {
+    if (rate <= 0) {
+      this.owed.delete(key);
+      return;
+    }
+    let owed = (this.owed.get(key) ?? 0) + rate * dt;
+    while (owed >= 1) {
+      make();
+      owed -= 1;
+    }
+    this.owed.set(key, owed);
+  }
+
+  update(dt: number, sim: Simulation, time: number) {
+    const wheels: SkidWheel[] = [];
+    for (const e of sim.vehicles) {
+      const p = e.physics;
+      const v = p.body.velocity;
+      const speed = Math.hypot(v.x, v.z);
+      if (p.body.sleeping || speed < 1) continue;
+      const bike = e.spec.kind === 'car' && e.spec.bike;
+      p.wheels.forEach((w, i) => {
+        if (!w.contact) return;
+        wheels.push({ key: `${e.id}:${i}`, x: w.center.x, y: w.groundY, z: w.center.z, width: bike ? 0.12 : 0.22, skidding: w.skidding, slide: w.slide, surface: w.surface });
+        // Dust behind each wheel on loose ground.
+        // From the rear wheels.
+        this.emit(`d${e.id}:${i}`, w.front && !bike ? 0 : dustRate(w.surface, speed), dt, () =>
+          this.dust.add({
+            x: w.center.x + (this.random() - 0.5) * 0.4,
+            y: w.groundY + 0.25,
+            z: w.center.z + (this.random() - 0.5) * 0.4,
+            vx: -v.x * 0.15 + (this.random() - 0.5) * 1.2,
+            vy: 0.5 + this.random() * 0.6,
+            vz: -v.z * 0.15 + (this.random() - 0.5) * 1.2,
+            size: 0.35 + this.random() * 0.3 + speed * 0.012,
+            life: 1.5,
+          }),
+        );
+      });
+      // Spray from the bow or the floats, moving on the water.
+      const b = p.body.position;
+      const surface = sim.surfaceAt(b.x, b.z);
+      // Afloat: deep water under it (not a dock), and the hull or floats down at the surface.
+      const onWater = sim.world.ground(b.x, b.z, surface - 1).y < surface - 0.4 && b.y < surface + 3.5 && b.y > surface - 2;
+      const forward = p.body.forward;
+      const right = new V3(-forward.z, 0, forward.x).normalize();
+      const length = e.spec.kind === 'car' ? e.spec.length / 2 : e.spec.floats ? e.spec.floats.front : 3;
+      this.emit(`s${e.id}`, sprayRate(onWater, speed), dt, () => {
+        const side = this.random() < 0.5 ? -1 : 1;
+        const across = e.spec.kind === 'plane' && e.spec.floats ? e.spec.floats.x : 0.8;
+        this.spray.add({
+          x: b.x + forward.x * length * 0.7 + right.x * side * across,
+          y: surface + 0.2,
+          z: b.z + forward.z * length * 0.7 + right.z * side * across,
+          vx: v.x * 0.5 + right.x * side * (1.5 + this.random() * 1.5),
+          vy: 1.2 + this.random() * 1.4,
+          vz: v.z * 0.5 + right.z * side * (1.5 + this.random() * 1.5),
+          size: 0.25 + this.random() * 0.2 + speed * 0.01,
+          life: 0.8,
+        });
+      });
+    }
+    this.marks.update(time, wheels);
+    this.dust.step(dt);
+    this.spray.step(dt);
+    this.dustPool.draw(this.dust);
+    this.sprayPool.draw(this.spray);
+    // Rebuild the marks when they change (at most 10 times a second), and once a second to fade.
+    this.rebuildIn -= dt;
+    if ((this.marks.version !== this.builtVersion && this.rebuildIn <= 0) || this.rebuildIn < -1) this.buildMarks(time);
+  }
+
+  private buildMarks(time: number) {
+    this.builtVersion = this.marks.version;
+    this.rebuildIn = 0.1;
+    const mesh = new MeshData();
+    for (const s of this.marks.segments) {
+      const dx = s.bx - s.ax,
+        dz = s.bz - s.az;
+      const l = Math.hypot(dx, dz) || 1;
+      const px = (-dz / l) * (s.width / 2),
+        pz = (dx / l) * (s.width / 2);
+      const k = s.dark * this.marks.fade(s, time);
+      const color = mix(0xffffff, 0x2a2a2a, k);
+      const lift = 0.03;
+      const pts: V[] = [
+        [s.ax - px, s.ay + lift, s.az - pz],
+        [s.ax + px, s.ay + lift, s.az + pz],
+        [s.bx + px, s.by + lift, s.bz + pz],
+        [s.bx - px, s.by + lift, s.bz - pz],
+      ];
+      // Facing up, on top of the road's paint.
+      const up = (pts[1][2] - pts[0][2]) * (pts[2][0] - pts[0][0]) - (pts[1][0] - pts[0][0]) * (pts[2][2] - pts[0][2]);
+      mesh.polygon(up > 0 ? pts : pts.reverse(), color, 5);
+    }
+    if (this.marksMesh) {
+      this.marksEntity.removeComponent('render');
+      this.marksMesh.destroy();
+      this.marksMesh = null;
+    }
+    if (!mesh.vertexCount) return;
+    this.marksMesh = toMesh(this.app.graphicsDevice, mesh);
+    this.marksEntity.addComponent('render', { meshInstances: [new MeshInstance(this.marksMesh, skidMaterial())], castShadows: false, receiveShadows: false });
+  }
+}

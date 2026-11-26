@@ -244,7 +244,8 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 ## Day, night and weather
 
 - A whole day takes 24 minutes. The game starts at 2 pm.
-- At night the windows, streetlights and headlights come on, the stars come out, and more monsters roam. Runners only come out at night.
+- At night the streetlights and headlights come on, and windows light up house by house, then go dark as people go to bed (a few early risers switch on again before dawn). The Milky Way and the stars wheel across the sky, a full moon rises at sunset, and more monsters roam. Runners only come out at night.
+- In the rain the roads go dark and shiny. Slide your tires and you'll leave skid marks; dirt roads kick up dust.
 - Fog rolls in over the ridge in the mornings and evenings. The weather changes too, with wind, rain and storms that whip up the waves.
 - In **Settings** you can pin the time (morning, noon, sunset or night) and the weather.
 
