@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Gearbox, attenuate, cylindersOf, engineForStyle, engineOf, engines, firingRate, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
-import { specs } from '../../src/gameplay/vehicles';
+import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 
 const car: SoundState = { ...silentState, mode: 'car', speed: 10, throttle: 1, rpm: 3000, engine: engines.four };
 
@@ -365,5 +365,25 @@ describe('military vehicles', () => {
     }
     // Other cars play no recording.
     expect(Object.values(mixFor(car).loops).every((l) => l.gain === 0)).toBe(true);
+  });
+});
+
+describe('turret motors', () => {
+  it("whirs while a turret turns, faster and louder the faster it slews: the tank's deep hydraulics, the Apache's higher electric drive", () => {
+    expect((specs.tank as CarSpec).turret!.motor).toBe('hydraulic');
+    expect((specs.apache as PlaneSpec).gun!.motor).toBe('electric');
+    // The Humvee's gunner turns its ring by hand.
+    expect((specs.humvee as CarSpec).turret!.motor).toBeUndefined();
+    const still = mixFor({ ...car, turret: { motor: 'hydraulic', speed: 0 } });
+    const slow = mixFor({ ...car, turret: { motor: 'hydraulic', speed: 0.3 } });
+    const fast = mixFor({ ...car, turret: { motor: 'hydraulic', speed: 1 } });
+    expect(still.turret.gain).toBe(0);
+    expect(mixFor(car).turret.gain).toBe(0);
+    expect(slow.turret.gain).toBeGreaterThan(0);
+    expect(fast.turret.gain).toBeGreaterThan(slow.turret.gain);
+    expect(fast.turret.freq).toBeGreaterThan(slow.turret.freq);
+    const electric = mixFor({ ...car, turret: { motor: 'electric', speed: 1 } });
+    expect(electric.turret.freq).toBeGreaterThan(fast.turret.freq * 2);
+    expect(mixFor({ ...car, paused: true, turret: { motor: 'hydraulic', speed: 1 } }).turret.gain).toBe(0);
   });
 });

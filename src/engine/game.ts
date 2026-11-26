@@ -914,6 +914,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   let gearbox: { entry: object; box: Gearbox } | null = null,
     trafficBox: { key: string; box: Gearbox } | null = null,
     passengerBox: { key: string; box: Gearbox } | null = null;
+  // Your turret's aim a frame ago, to hear how fast its motor turns it.
+  let lastTurret: { entry: object; yaw: number; pitch: number } | null = null;
   let stepDistance = 0,
     lastThump = -Infinity,
     lastSurvey = -Infinity;
@@ -1011,6 +1013,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     const state: SoundState = { ...silentState, paused: game.paused, traffic: nearest, aircraft, sirens, siren: !!c?.siren || (ridePose?.k === 'ride' && ridePose.siren) };
     const p = c?.physics;
+    // A turret's motor, by how fast it's turning (specs/39-military-vehicles.md#sounds).
+    const gun = c ? (c.spec.kind === 'car' ? c.spec.turret : c.spec.gun) : undefined;
+    const aim = c?.turret;
+    if (c && gun?.motor && aim && game.mode === c.id && lastTurret?.entry === c && dt > 0) {
+      const turned = Math.hypot(Math.atan2(Math.sin(aim.yaw - lastTurret.yaw), Math.cos(aim.yaw - lastTurret.yaw)), aim.pitch - lastTurret.pitch);
+      state.turret = { motor: gun.motor, speed: turned / (gun.slew * dt) };
+    }
+    lastTurret = c && aim ? { entry: c, yaw: aim.yaw, pitch: aim.pitch } : null;
     // Riding with someone: their vehicle's engine, as they hear it.
     const ride = ridePose?.k === 'ride' ? rideSound(ridePose.model, ridePose.speed, ridePose.th) : null;
     if (c && p instanceof Car) {

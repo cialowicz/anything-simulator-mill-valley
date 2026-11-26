@@ -3,7 +3,7 @@ import { advanceTime, captureMouse, look, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
-type Sim = { game: import('../../src/gameplay/simulation').Simulation; audio: { state: { planeLoop: string | null; lastSample: string | null } } };
+type Sim = { game: import('../../src/gameplay/simulation').Simulation; audio: { state: { planeLoop: string | null; lastSample: string | null; turret: number } } };
 
 test('board a tank at the base, swing its turret with the mouse and fire', async ({ page, browserName }) => {
   test.setTimeout(120_000);
@@ -31,9 +31,11 @@ test('board a tank at the base, swing its turret with the mouse and fire', async
     return { from: game.aimRay!.origin.y, top: game.current!.physics.body.position.y + 1.5 };
   });
   expect(sight.from).toBeGreaterThan(sight.top + 1);
-  // Look right: the turret follows.
+  // Look right: the turret follows, its hydraulics whirring as it swings, then quiet.
   await look(page, 400, 0);
-  await advanceTime(page, 2500);
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.turret)).toBeGreaterThan(0);
+  await advanceTime(page, 2200);
   const yaw = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.current!.turret?.yaw ?? 0);
   expect(yaw).toBeLessThan(-0.3);
   // Click: a shell flies and the cannon reloads.

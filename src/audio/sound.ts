@@ -132,6 +132,8 @@ export class SoundSystem {
   private rustle!: GainNode;
   private prop!: { osc: OscillatorNode; gain: GainNode };
   private jet!: { osc: OscillatorNode; roar: GainNode; gain: GainNode };
+  /** A turret's motor whirring as it turns. */
+  private turretMotor!: { osc: OscillatorNode; gain: GainNode };
   private traffic!: { engine: EngineSound; panner: PannerNode };
   private aircraft!: { osc: OscillatorNode; gain: GainNode; panner: PannerNode };
   /** Recorded airplane engines once they load: each loop's sources and loudness. */
@@ -181,6 +183,7 @@ export class SoundSystem {
       loops: Object.keys(this.engineLoops).length,
       freewheel: this.last?.freewheel.gain ?? 0,
       siren: (this.last?.siren ?? 0) > 0,
+      turret: this.last?.turret.gain ?? 0,
       planeLoop: this.last ? (Object.keys(this.last.loops) as LoopName[]).find((k) => this.last!.loops[k].gain > 0) ?? null : null,
       lastSample: this.lastSample,
       horn: this.ctx ? this.ctx.currentTime < this.hornUntil : false,
@@ -292,6 +295,12 @@ export class SoundSystem {
     whine.type = 'sine';
     this.jet = { osc: whine, gain: voice(whine), roar: voice(noiseSource(), filter('bandpass', 700, 0.8)) };
     whine.start();
+
+    // A turret's motor: a buzzing saw, its upper harmonics singing through a resonant filter.
+    const motor = ctx.createOscillator();
+    motor.type = 'sawtooth';
+    this.turretMotor = { osc: motor, gain: voice(motor, filter('lowpass', 1400, 4)) };
+    motor.start();
 
     // NPC airplanes in the pattern: a propeller drone, placed where the airplane is.
     const drone = ctx.createOscillator();
@@ -462,6 +471,8 @@ export class SoundSystem {
     const set = (p: AudioParam, v: number) => p.setTargetAtTime(v, t, smooth);
     this.engine.set(m.engine, t);
     set(this.squeal.gain, m.squeal);
+    set(this.turretMotor.osc.frequency, m.turret.freq);
+    set(this.turretMotor.gain.gain, m.turret.gain);
     set(this.crunch.gain, m.crunch);
     set(this.wind.gain, m.wind);
     set(this.rustle.gain, m.rustle);
