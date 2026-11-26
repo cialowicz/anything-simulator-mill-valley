@@ -1,7 +1,7 @@
 import { climbText, distanceText, feetPerMeter, heightText, speedText } from '../gameplay/units';
 import type { Simulation } from '../gameplay/simulation';
-import { Kind, closestOnSegment, type MillValley } from '../world/map';
-import { groundColor } from '../world/terrain-mesh';
+import { closestOnSegment, type MillValley } from '../world/map';
+import { MAP_METERS_PER_PIXEL as METERS_PER_PIXEL, MapPictures } from './map-tiles';
 import { clockText } from '../gameplay/sky';
 import { Navigator } from '../gameplay/navigation';
 import { shopTitle } from '../gameplay/shops';
@@ -15,68 +15,9 @@ import { Helicopter } from '../physics/helicopter';
 import { surfaceLabel } from '../physics/world';
 import { waterName } from '../gameplay/water';
 
-const METERS_PER_PIXEL = 4;
 const compass = (dx: number, dz: number) =>
   ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8];
 const time = (seconds: number) => seconds.toFixed(2) + ' s';
-
-/** Draws the whole map once; the minimap shows a moving window of it. */
-function renderMap(world: MillValley) {
-  const t = world.terrain;
-  const base = document.createElement('canvas');
-  base.width = t.cols;
-  base.height = t.rows;
-  const image = base.getContext('2d')!.createImageData(t.cols, t.rows);
-  for (let r = 0; r < t.rows; r++)
-    for (let c = 0; c < t.cols; c++) {
-      const color = t.height(r * t.cols + c) < 0 ? 0x3f7a99 : groundColor(t, c, r);
-      const i = (r * t.cols + c) * 4;
-      // Darken toward the hilltops' far side so the relief reads.
-      image.data[i] = ((color >> 16) & 255) * 0.85;
-      image.data[i + 1] = ((color >> 8) & 255) * 0.85;
-      image.data[i + 2] = (color & 255) * 0.85;
-      image.data[i + 3] = 255;
-    }
-  base.getContext('2d')!.putImageData(image, 0, 0);
-  const map = document.createElement('canvas');
-  map.width = Math.ceil(((t.cols - 1) * t.cell) / METERS_PER_PIXEL);
-  map.height = Math.ceil(((t.rows - 1) * t.cell) / METERS_PER_PIXEL);
-  const ctx = map.getContext('2d')!;
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(base, 0, 0, map.width, map.height);
-  const px = (x: number) => (x - t.minX) / METERS_PER_PIXEL,
-    pz = (z: number) => (z - t.minZ) / METERS_PER_PIXEL;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  const styles: [Kind[], string, number, number[]][] = [
-    [[Kind.Path, Kind.Footway], '#e8dcc0', 1, [2, 2]],
-    [[Kind.Track], '#c58f52', 1.6, [4, 2]],
-    [[Kind.Service], '#d8d6cf', 1.2, []],
-    [[Kind.Residential], '#f4f2ea', 1.8, []],
-    [[Kind.Tertiary, Kind.Link], '#fff8de', 2.6, []],
-    [[Kind.Secondary, Kind.Primary], '#ffe9a6', 3.2, []],
-    [[Kind.Motorway], '#f7c46b', 4, []],
-    [[Kind.Runway], '#5d6264', 7, []],
-  ];
-  for (const [kinds, color, width, dash] of styles) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.setLineDash(dash);
-    ctx.beginPath();
-    for (const e of world.edges) {
-      if (!kinds.includes(e.kind)) continue;
-      e.points.forEach((p, i) => (i ? ctx.lineTo(px(p.x), pz(p.z)) : ctx.moveTo(px(p.x), pz(p.z))));
-    }
-    ctx.stroke();
-  }
-  ctx.setLineDash([]);
-  ctx.strokeStyle = '#ff7a2f';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  world.race.forEach((p, i) => (i ? ctx.lineTo(px(p.x), pz(p.z)) : ctx.moveTo(px(p.x), pz(p.z))));
-  ctx.stroke();
-  return { map, px, pz };
-}
 
 export function createHud(
   game: Simulation,
@@ -93,7 +34,10 @@ export function createHud(
   const ctx = minimap.getContext('2d')!;
   const overlay = document.getElementById('overlay') as HTMLCanvasElement;
   const octx = overlay.getContext('2d')!;
-  const { map, px, pz } = renderMap(world);
+  // The pictures under both maps: tiles for the minimap, one small picture for the big map.
+  const pictures = new MapPictures(world);
+  const { px, pz } = pictures;
+  const map = pictures.size;
   const nav = new Navigator(world);
   const sign = document.getElementById('direction')!;
   const bigmap = document.getElementById('bigmap') as HTMLCanvasElement;
@@ -537,7 +481,7 @@ export function createHud(
     g.save();
     g.translate((w - map.width * scale) / 2, (h - map.height * scale) / 2);
     g.scale(scale, scale);
-    g.drawImage(map, 0, 0);
+    pictures.drawWhole(g);
     drawRoute(g, scale, flying, p);
     drawGarages(g, scale, 9);
     const goal = self.objective()?.target;
@@ -605,7 +549,9 @@ export function createHud(
     ctx.translate(W / 2, H / 2);
     ctx.scale(s, s);
     ctx.translate(-px(p.x), -pz(p.z));
-    ctx.drawImage(map, 0, 0);
+    pictures.nextFrame();
+    const half = { x: W / 2 / s, z: H / 2 / s };
+    pictures.drawView(ctx, { x0: px(p.x) - half.x, z0: pz(p.z) - half.z, x1: px(p.x) + half.x, z1: pz(p.z) + half.z }, s);
     drawRoute(ctx, s, flying, p);
     drawGarages(ctx, s, 8);
     if (game.mode === game.layout.raceVehicle) {
@@ -940,6 +886,8 @@ export function createHud(
     text,
     reticle,
     nav,
+    /** The maps' pictures. */
+    pictures,
     /** Set to report where monsters are, for the minimap and the warning. */
     set objective(fn: typeof self.objective) {
       self.objective = fn;
