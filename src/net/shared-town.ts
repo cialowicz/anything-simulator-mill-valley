@@ -293,6 +293,9 @@ export class SharedTown implements Npcs, SharedTownLink {
           }
           break;
         }
+        case 'shot':
+          // A rival's hit in a match: game.ts hands it to match play.
+          break;
       }
   }
 
