@@ -29,7 +29,7 @@ import { Simulation } from '../gameplay/simulation';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
 import { carChoices, loadCar, saveCar } from '../gameplay/your-car';
-import type { ModelId } from '../gameplay/vehicles';
+import { specs, type ModelId } from '../gameplay/vehicles';
 import { type NpcCar } from '../gameplay/traffic';
 import { townSystems } from '../gameplay/town-setup';
 import { SharedTown } from '../net/shared-town';
@@ -83,7 +83,8 @@ import { V3, clamp } from '../physics/math';
 import { presenceRules } from '../net/presence';
 import { punchTime, type Punch } from '../gameplay/animation';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
-import { Gearbox, sirenRange, aircraftRange, engineForStyle, engineOf, engines, silentState, type SoundState } from '../audio/mix';
+import { Gearbox, sirenRange, aircraftRange, engineForStyle, engineOf, engines, silentState, underRoof, type SoundState } from '../audio/mix';
+import { rainWind } from '../audio/rain-dsp';
 import { Motion, doppler, echoFor, survey, type AcousticWorld } from '../audio/spatial';
 import { Car } from '../physics/car';
 import { graphics, loadSettings, type Settings } from '../settings';
@@ -1146,7 +1147,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       scenery.setWetness(wetness.look());
     }
     document.body.classList.toggle('underwater', under);
-    audio.surroundings(weather.rain, under);
+    audio.surroundings(weather.rain, under, rainWind(weather.wind), underRoof(game.firstPerson, game.current?.spec ?? (game.passenger ? specs[game.passenger.model] : undefined)));
     water.update(eye, {
       time: game.time,
       waves,

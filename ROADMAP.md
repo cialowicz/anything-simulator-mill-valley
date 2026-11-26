@@ -85,6 +85,7 @@
 - [The town glows at night](specs/12-day-and-night.md#lights-at-night) — Lit windows glow brighter, onto the walls around them and the ground outside; streetlight and porch pools are three times as wide and fade like real lamps; lamps, windows and every car's head- and taillights (now with halos) shine through the haze; your headlight beam reaches 90 m and fades with the square of the distance. High graphics sees 3.6 km (from 2.6 km).
 - [Bridges over canals](specs/03-mill-valley-map.md) — Short bridges over ponds and canals, like Flamingo Road's in Tam Valley, hump up on steep ramps to stand 2.2 m over the water; canals are drawn once at their own water level instead of floating over the road, and creeks no longer run through ponds. The ground on humped decks now matches the drawn deck.
 
+- [Rain you can hear](specs/10-sound.md#rain) — Rain modeled drop by drop in an AudioWorklet instead of a steady hiss: a far-off wash, single ticks, puddle plinks, gutter drips and gusts that swell with the wind, different in each ear, and drumming low on the roof from inside a vehicle.
 ## In progress
 
 Building in phases, with a check-in after each:

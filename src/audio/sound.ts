@@ -9,6 +9,7 @@ import { crashLayers, monsterCall, type Voice } from './events';
 import type { Surface } from '../physics/world';
 import type { MonsterKind } from '../gameplay/monsters';
 import engineWorklet from './engine-worklet.ts?worker&url';
+import rainWorklet from './rain-worklet.ts?worker&url';
 
 const smooth = 0.06;
 
@@ -148,7 +149,11 @@ export class SoundSystem {
   private forward: Vec = { x: 0, y: 0, z: -1 };
   private hornUntil = 0;
   private muffle!: BiquadFilterNode;
+  /** The fallback rain: a filtered hiss, until (or unless) the rain model loads. */
   private rainVoice!: GainNode;
+  private rainModel: AudioWorkletNode | null = null;
+  /** The rain last asked for, for tests: how hard, and whether it's on a roof. */
+  private rainLevel = { rain: 0, roof: false };
   private readonly recordings = new Map<SampleName, AudioBuffer[]>();
   private readonly picker = new Picker();
   /** The last recording played, for tests. */
@@ -180,6 +185,7 @@ export class SoundSystem {
       lastSample: this.lastSample,
       horn: this.ctx ? this.ctx.currentTime < this.hornUntil : false,
       echo: this.echoLevels,
+      rain: { model: this.rainModel ? 'modeled' : this.ctx ? 'simple' : 'none', ...this.rainLevel },
     };
   }
 
@@ -251,6 +257,7 @@ export class SoundSystem {
     void this.loadEngines(ctx);
     void this.loadSamples(ctx);
     void this.loadLoops(ctx);
+    void this.loadRain(ctx);
 
     this.squeal = voice(noiseSource(), filter('bandpass', 1500, 9));
     this.crunch = voice(noiseSource(), filter('lowpass', 700, 0.7));
@@ -335,6 +342,20 @@ export class SoundSystem {
   /** The distance from the listener to a world position. */
   private distanceTo(p: Vec) {
     return Math.hypot(p.x - this.eye.x, p.y - this.eye.y, p.z - this.eye.z);
+  }
+
+  /** Loads the rain model; until it runs, or if it can't, the hiss stands in. */
+  private async loadRain(ctx: AudioContext) {
+    try {
+      await ctx.audioWorklet.addModule(rainWorklet);
+      const node = new AudioWorkletNode(ctx, 'rain', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { seed: 7 } });
+      node.connect(this.master);
+      this.rainVoice.gain.cancelScheduledValues(ctx.currentTime);
+      this.rainVoice.gain.setValueAtTime(0, ctx.currentTime);
+      this.rainModel = node;
+    } catch (e) {
+      console.warn('Rain model unavailable; using a simple rain hiss.', e);
+    }
   }
 
   /** Fetches and decodes every recording; a set that fails stays synthesized. */
@@ -486,12 +507,23 @@ export class SoundSystem {
     });
   }
 
-  /** Rain on everything (0–1), and whether the listener is under water. */
-  surroundings(rain: number, underwater: boolean) {
+  /**
+   * Rain on everything (0–1), whether the listener is under water, how gusty it is (0–1, see
+   * rainWind) and whether the rain is drumming on a roof overhead.
+   */
+  surroundings(rain: number, underwater: boolean, wind = 0, roof = false) {
+    this.rainLevel = { rain: underwater ? 0 : rain, roof };
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
-    this.rainVoice.gain.setTargetAtTime(underwater ? 0 : rain * 0.18, t, 0.3);
+    if (this.rainModel) {
+      const param = (name: string) => this.rainModel!.parameters.get(name)!;
+      param('rain').setTargetAtTime(rain, t, 0.3);
+      param('wind').setTargetAtTime(wind, t, 0.5);
+      // Getting in or out, the roof closes over you or opens up in a moment.
+      param('roof').setTargetAtTime(roof ? 1 : 0, t, 0.08);
+      param('gain').setTargetAtTime(underwater ? 0 : 1, t, 0.05);
+    } else this.rainVoice.gain.setTargetAtTime(underwater ? 0 : rain * 0.18, t, 0.3);
     this.muffle.frequency.setTargetAtTime(underwater ? 500 : 20000, t, 0.05);
   }
 

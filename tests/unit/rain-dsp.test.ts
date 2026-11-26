@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { RainSynth, rainWind, type RainInput } from '../../src/audio/rain-dsp';
+import { underRoof } from '../../src/audio/mix';
+import { specs } from '../../src/gameplay/vehicles';
+
+const rate = 48000;
+
+/** Renders `seconds` of rain in 128-sample blocks, like an AudioWorklet does. */
+function run(synth: RainSynth, seconds: number, input: RainInput) {
+  const n = Math.round(seconds * rate);
+  const left = new Float32Array(n);
+  const right = new Float32Array(n);
+  const l = new Float32Array(128);
+  const r = new Float32Array(128);
+  for (let i = 0; i < n; i += 128) {
+    synth.render(l, r, input);
+    const k = Math.min(128, n - i);
+    left.set(l.subarray(0, k), i);
+    right.set(r.subarray(0, k), i);
+  }
+  return { left, right };
+}
+
+const rms = (x: Float32Array) => Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length);
+
+/** How much the loudness of `window`-second stretches varies: their RMS's spread over its mean. */
+function swing(x: Float32Array, window: number) {
+  const n = Math.round(window * rate);
+  const levels: number[] = [];
+  for (let i = 0; i + n <= x.length; i += n) levels.push(rms(x.subarray(i, i + n)));
+  const mean = levels.reduce((s, v) => s + v, 0) / levels.length;
+  const sd = Math.sqrt(levels.reduce((s, v) => s + (v - mean) ** 2, 0) / levels.length);
+  return sd / mean;
+}
+
+/** Kurtosis: about 3 for steady noise, far higher when separate clicks stand out. */
+function kurtosis(x: Float32Array) {
+  const mean = x.reduce((s, v) => s + v, 0) / x.length;
+  let m2 = 0,
+    m4 = 0;
+  for (const v of x) {
+    const d = v - mean;
+    m2 += d * d;
+    m4 += d ** 4;
+  }
+  m2 /= x.length;
+  m4 /= x.length;
+  return m4 / (m2 * m2);
+}
+
+function correlation(a: Float32Array, b: Float32Array) {
+  let ab = 0,
+    aa = 0,
+    bb = 0;
+  for (let i = 0; i < a.length; i++) {
+    ab += a[i] * b[i];
+    aa += a[i] * a[i];
+    bb += b[i] * b[i];
+  }
+  return ab / Math.sqrt(aa * bb);
+}
+
+/** The RMS frequency in Hz, from how fast the signal changes against how big it is. */
+function rmsFrequency(x: Float32Array) {
+  let d = 0,
+    s = 0;
+  for (let i = 1; i < x.length; i++) {
+    d += (x[i] - x[i - 1]) ** 2;
+    s += x[i] * x[i];
+  }
+  return (rate / (2 * Math.PI)) * Math.sqrt(d / s);
+}
+
+const storm: RainInput = { rain: 1, wind: 1, roof: 0, gain: 1 };
+
+describe('rain', () => {
+  it('is silent with no rain or no gain', () => {
+    expect(rms(run(new RainSynth(rate, 1), 1, { ...storm, rain: 0 }).left)).toBe(0);
+    expect(rms(run(new RainSynth(rate, 1), 1, { ...storm, gain: 0 }).left)).toBe(0);
+  });
+
+  it('swings in loudness instead of hissing steadily', () => {
+    const { left } = run(new RainSynth(rate, 3), 12, { ...storm, wind: 0.5 });
+    expect(swing(left, 0.1)).toBeGreaterThan(0.12);
+  });
+
+  it('swings more in a windy storm than in calm air', () => {
+    const windy = run(new RainSynth(rate, 5), 24, storm).left;
+    const calm = run(new RainSynth(rate, 5), 24, { ...storm, wind: 0 }).left;
+    expect(swing(windy, 1)).toBeGreaterThan(swing(calm, 1));
+  });
+
+  it('is separate drops in light rain and a roar in heavy rain', () => {
+    const light = run(new RainSynth(rate, 7), 6, { ...storm, rain: 0.2 }).left;
+    const heavy = run(new RainSynth(rate, 7), 6, storm).left;
+    expect(rms(light)).toBeLessThan(rms(heavy));
+    expect(kurtosis(light)).toBeGreaterThan(kurtosis(heavy));
+    expect(kurtosis(light)).toBeGreaterThan(6);
+  });
+
+  it('differs between the ears', () => {
+    const { left, right } = run(new RainSynth(rate, 9), 4, storm);
+    expect(Math.abs(correlation(left, right))).toBeLessThan(0.3);
+  });
+
+  it('drums darker on a roof', () => {
+    const open = run(new RainSynth(rate, 11), 4, storm).left;
+    const roof = run(new RainSynth(rate, 11), 4, { ...storm, roof: 1 }).left;
+    expect(rms(roof)).toBeGreaterThan(0);
+    expect(rmsFrequency(roof)).toBeLessThan(rmsFrequency(open) * 0.6);
+  });
+
+  it('never clips or goes non-finite, and repeats for the same seed', () => {
+    const a = run(new RainSynth(rate, 13), 4, { ...storm, roof: 0.5 });
+    const b = run(new RainSynth(rate, 13), 4, { ...storm, roof: 0.5 });
+    const c = run(new RainSynth(rate, 14), 4, { ...storm, roof: 0.5 });
+    for (const x of [a.left, a.right]) for (const v of x) expect(Number.isFinite(v) && Math.abs(v) <= 1).toBe(true);
+    expect(a.left).toEqual(b.left);
+    expect(a.left).not.toEqual(c.left);
+  });
+
+  it('maps the weather wind from calm to a storm onto 0–1', () => {
+    expect(rainWind(2)).toBe(0);
+    expect(rainWind(16)).toBe(1);
+    expect(rainWind(9)).toBeCloseTo(0.5);
+    expect(rainWind(40)).toBe(1);
+  });
+});
+
+describe('under a roof', () => {
+  it('is inside a closed vehicle in first person, not on a bike or behind the chase camera', () => {
+    expect(underRoof(true, specs.sedan)).toBe(true);
+    expect(underRoof(true, specs.plane)).toBe(true);
+    expect(underRoof(false, specs.sedan)).toBe(false);
+    expect(underRoof(true, specs.bmx)).toBe(false);
+    expect(underRoof(true, specs.sportBike)).toBe(false);
+    expect(underRoof(true, undefined)).toBe(false);
+  });
+});

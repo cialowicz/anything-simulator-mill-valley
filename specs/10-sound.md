@@ -2,7 +2,7 @@
 
 **Status** — Approved and implemented
 
-Car and motorcycle engines, tires, wind and horns are synthesized live with the Web Audio API, so they follow the game moment to moment. Airplane engines, short sharp sounds, and the voices of people, animals and monsters are [recorded](#recorded-sounds), because synthesis struggles to make those sound real. Sound starts when you press Play, because browsers only allow audio after a click. The **Volume** [setting](09-settings.md) sets the overall level, and **M** mutes. Nothing plays while the game is paused.
+Car and motorcycle engines, tires, wind, rain and horns are synthesized live with the Web Audio API, so they follow the game moment to moment. Airplane engines, short sharp sounds, and the voices of people, animals and monsters are [recorded](#recorded-sounds), because synthesis struggles to make those sound real. Sound starts when you press Play, because browsers only allow audio after a click. The **Volume** [setting](09-settings.md) sets the overall level, and **M** mutes. Nothing plays while the game is paused.
 
 ## Your vehicle
 
@@ -49,6 +49,18 @@ Car and motorcycle engines, tires, wind and horns are synthesized live with the 
 - **Townspeople** cry out when they're hit, and yelp in surprise when they jump out of a vehicle's way, at most once every 3 s each. Adults have higher or lower voices, and children's are higher still. A dog that's hit yelps, and dogs out on a walk bark now and then when you're near.
 - **Wild animals**: when a herd of deer takes fright, its nearest adult snorts. Coyotes snarl as they bite, and a mountain lion snarls as it pounces. Any animal knocked over or defeated cries out. At night, coyotes howl in the distance now and then.
 - **Monsters**: zombies and runners groan, brutes roar when they smash, and slimes squelch. Each happens with an attack, and now and then from monsters within 40 m.
+
+## Rain
+
+Rain is modeled drop by drop, not a recording or a steady hiss, so it never loops and changes with the weather. Like the engines, the model runs in an `AudioWorklet`. If a browser can't load it, a filtered-noise hiss plays instead. It's made of five layers, each different in the left and right ear so the rain surrounds you:
+
+- **Wash**: the far-off roar of countless drops, a broad hiss that peaks around 2–4 kHz, softened above 7 kHz, with some low body. It grows faster than the drops do, so light rain is mostly separate drops and a downpour is mostly roar.
+- **Drops**: nearby drops land one at a time, up to about 140 a second in each ear in heavy rain. Most are soft and a few are loud. Each is a short tick at its own pitch, from 1.5 to 6 kHz.
+- **Plinks**: about one drop in six lands in a puddle and plinks, a short tone at 1.2–4 kHz that rises as the bubble it traps rings.
+- **Drips**: three drips from gutters and leaves fall now and then, each every 0.4–1.5 s with a little jitter. They're louder and lower than drops, and they plink.
+- **Gusts**: the rain swells and eases over a few seconds, and quickly flutters. Wind deepens the swells, from calm (2 m/s) to a storm's 16 m/s.
+
+**Under a roof** (in first person inside a car, an airplane or the helicopter, but not on a bike), rain drums on the roof instead. Drops become low thuds at 250–900 Hz and come faster, and the wash is muffled under about 1 kHz. Under water, the rain is silent.
 
 ## Sound in space
 
@@ -113,6 +125,7 @@ These checks are unit tests in `tests/unit/sound.test.ts`, `tests/unit/engine-ds
 | Silence | Paused or at zero volume, every voice is silent. On foot and standing still, engine and wind are silent. |
 | Aircraft | The Beaver's engine loop plays slower than the Cessna's, and the Cub's faster. The MD 500 is silent with its rotor still; at speed it buzzes near 41 Hz and plays its turbine loop, faster as the rotor spools up. |
 | Airplanes | The Cessna's propeller pitch and the A-37's jet whine both rise with throttle. The Cessna plays only the piston loop, the C-130 only the turboprop loop and the A-37 only the jet loop, each faster and louder with the throttle and played at 0.5–1.6 times its recorded speed. At full throttle the Cessna's loop plays at 2700 ÷ 2250. The C-130's four engines start at four different points in the loop and run at four different speeds within 3% of each other, two on each side, balanced. A pattern airplane's loop rate follows its Doppler shift. |
+| Rain | With no rain, or at zero gain, the model is silent. Its loudness swings from moment to moment: 0.1 s windows vary by more than 12% over 12 s, where a steady hiss barely varies. Over 1 s windows, a storm's wind swings it more than calm air. Light rain is quieter and spikier (higher kurtosis) than heavy rain, and spiky enough to hear single drops. The left and right ears are only loosely related (correlation under 0.3). Under a roof the rain sounds darker: its RMS frequency is under 60% of the open-air rain's. It never clips and never goes non-finite, and the same seed gives the same rain. A closed vehicle in first person is under a roof; a bike, or the chase camera, isn't. |
 | Sirens | The police cruiser has a V8. The wail starts at 700 Hz, peaks at 1600 Hz after 2 s, is back at 700 Hz after 4 s, and never leaves that range. Your siren sounds only while it's on and you're in the car. In town, only the two nearest sirens within 400 m play, nearest first and louder, each at its Doppler factor; one at 400 m is silent. Paused or muted, every siren is silent. |
 | Crashes | A light knock crunches metal over a thud, with no glass or debris. Debris joins above 8 m/s, a little after the hit, and glass above 12 m/s. Above 18 m/s, a second crunch is added. Harder hits are louder and thud heavier, and no layer is ever louder than full. |
 | Voices | Bearded people have lower voices, people with long hair or a ponytail higher ones, and children the highest. Shorter people are a little higher. A person's cry matches their register and pitch. Every animal and monster call is a listed recording at a sensible level and pitch. The howl carries more than twice as far as a coyote's attack. Fawns are higher than does and small slimes higher than big ones. Runners use zombie groans. |

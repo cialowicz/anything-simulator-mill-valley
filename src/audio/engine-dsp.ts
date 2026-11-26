@@ -37,7 +37,7 @@ interface Bank {
 }
 
 /** A biquad filter's coefficients and state. */
-class Biquad {
+export class Biquad {
   private b0 = 1;
   private b1 = 0;
   private b2 = 0;
