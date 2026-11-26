@@ -1,6 +1,6 @@
 # Superheroes
 
-**Status** — Phases 1–4 implemented; phase 5 approved, not started
+**Status** — All five phases implemented
 
 Play as a superhero instead of a regular person. You're a regular person unless you choose otherwise. The menu asks whether you play as a **Human** or a **Superhero**, and a superhero is one of six: Webshot, Wolfclaw, Eyeblast, Steelsuit, Brooding Benevolent Billionaire and Mr. Hangreen. Each has his own suit, built in code like everyone else (see [the low-poly look](07-low-poly-look.md)), and his own powers. Heroes work in multiplayer: other players see your suit, and your powers hit their townspeople and them in a match.
 
@@ -29,7 +29,7 @@ Hits stay cartoon knockouts, as with [weapons](18-weapons.md): people fall over 
 | Eyeblast | 1.88 m | 80% | 3 a second, after 4 s | 4.4 · 8.5 m/s | 5.5 m/s | 12 m/s | 18, shove 2 m/s |
 | Steelsuit | 1.90 m | 35% | 3 a second, after 4 s | 4.2 · 8.5 m/s | 5 m/s | 30 m/s | 35, shove 5 m/s |
 | Brooding Benevolent Billionaire | 1.88 m | 75% | 2 a second, after 5 s | 4.4 · 9 m/s | 8.86 m/s (4 m high) | 14 m/s | 28, shove 3 m/s |
-| Mr. Hangreen | 2.60 m | 25% | 6 a second, after 3 s | 5 · 13.5 m/s | 12 m/s | 40 m/s | 80, shove 10 m/s |
+| Mr. Hangreen | 2.60 m | 25% | 6 a second, after 3 s | 5 · 13.5 m/s | 9 m/s (4 m), and leaps | 40 m/s | 80, shove 10 m/s |
 
 ## The suits
 
@@ -159,15 +159,42 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 
 - Other players see him glide with his wings out, his grappling line, and the Nightcar.
 
+## Mr. Hangreen (phase 5)
+
+**1** is his smash (ready when you become him), **2** his ground pound and **3** his throw.
+
+### Big
+
+- He's 2.6 m tall and bumps into things as a big body: 0.6 m around and 2.5 m high. Knocked out, he falls as a rag doll his own size.
+
+### Leaping
+
+- **Tap Space** and he jumps 4 m (9 m/s).
+- **Hold Space** on the ground and he crouches, charging; let go and he leaps the way he faces. Held 0.25 s it's a small leap (12 m/s up, 8 m/s ahead); held 1 s or more, a huge one (22 m/s up, 22 m/s ahead): about 25 m high and 100 m across. In the air **W**/**A**/**S**/**D** steer a little.
+- Landing faster than 14 m/s sends out a **shockwave** that throws everything nearby, as a ground pound does, sized by how hard he came down (full size at 25 m/s). He's never hurt by his own landings below 40 m/s.
+
+### Smash, pound and throw
+
+- **Smash** (**1**): click to punch with either fist, every 0.4 s: 80 damage and a 10 m/s shove, reaching 1.9 m in front. It knocks poles flat and fells trees it hits.
+- **Ground pound** (**2**): a click slams both fists into the ground, every 1.2 s: a shockwave out to 8 m that does up to 60 damage and shoves up to 12 m/s, falling off with distance. People and animals go flying, cars are shoved and damaged, poles within 4 m fall. In the air, a click dives him straight down at 35 m/s, and he lands in a pound out to 10 m with up to 80 damage. He's never hurt by his own pound, and dust rings out from it.
+- **Throw** (**3**): a click with a car within 3.5 m in front of him (any parked car, your own, or one in traffic, its driver jumping out) lifts it over his head. A second click throws it along the crosshair at 28 m/s, rising 6 m/s, tumbling. It crashes, dents and burns like any car, and knocks over whoever it hits. He walks with it overhead; switching power, or getting knocked out, drops it.
+- In a match, his smash does 15, a pound up to 25.
+
+### Smashing through
+
+- Running at more than 6 m/s, he bowls over whatever's in front of him every 0.25 s: 40 damage and a 9 m/s shove to people, animals, monsters and cars within 1.3 m in a 140° arc ahead.
+- Running into a tree (faster than 4 m/s) fells it: it tips over the way he's going and lies there, and he runs on through. Felled trees stand back up a minute and a half later, once he's 150 m away. Poles, signs and signals go down as when a car hits them.
+- Buildings still stop him.
+
+### Seen by others
+
+- Other players see his leaps, his pounds (as a ring of dust) and a car he's holding or has just thrown. Felled trees and knocked poles are each player's own.
+
 ## In multiplayer
 
 - Your hero goes out with your look, so other players see your suit, and Wolfclaw's drawn claws.
 - In a shared town, your powers' hits on townspeople, animals, monsters and NPC cars go to the server, as weapon hits do.
 - **Matches are evened out.** In deathmatch and capture the flag, a hero takes at least 75% of each hit, heals at most 6 points a second, starting at least 2 s after a hit, and each power's hits on other players do its match damage: claws 30, any hero's punch 15. The server checks each power's reach like a weapon's.
-
-## Later phases
-
-- **Phase 5: Mr. Hangreen.** He leaps huge distances, ground-pounds, throws cars, and smashes through trees, poles, fences and parked cars. Buildings stay standing.
 
 ## Acceptance checks
 
@@ -195,6 +222,8 @@ These checks are unit tests in `tests/unit/heroes.test.ts`, `tests/unit/characte
 | The grappling gun | Aimed at a 12 m wall 20 m ahead, the grapple pulls him to just above its top, launches him and opens his cape. Aimed at the sky, nothing happens. |
 | The Nightcar | F calls it 3.5 m to his right, facing his way; F again brings it back to him after he's walked away. Another hero's F doesn't. Its spec is fast, tough, seats 2 and has the machine guns; its model builds. A foot pose that's gliding, or grappling with the hook's point, parses. |
 | In the browser (e2e), Brooding Benevolent Billionaire | As Brooding Benevolent Billionaire, F calls the Nightcar and E gets in. On foot, a wingblade knocks over a person ahead. |
+| Mr. Hangreen | He collides 0.6 m around. A tap jumps 4 m; held 1 s, a leap goes 20 m or more high and 60 m or more ahead, and lands unhurt in a shockwave that knocks someone 4 m away over. His smash knocks someone over and does 80 to a monster. A pound throws someone 5 m away and shoves a parked car, and doesn't hurt him; in the air it dives him down. Grabbing a car 3 m in front lifts it over his head; throwing sends it flying along the crosshair, and it lands 20 m or more away. Running at a tree fells it, and he passes where it stood. A knocked-out Mr. Hangreen's rag doll is 2.6 m tall. A foot pose with a pound count and a held car parses. |
+| In the browser (e2e), Mr. Hangreen | As Mr. Hangreen, a ground pound knocks over a person beside him, and holding Space then letting go leaps him high. |
 | In the browser (e2e), Eyeblast | As Eyeblast, hold the click at a person ahead: the beam shows and they fall over. |
 | In the browser (e2e), Steelsuit | As Steelsuit, jump and press Space: he takes off, climbs on Space, and lands. A blaster bolt knocks over a person ahead. |
 | In the browser (e2e) | As Webshot, click at a person ahead: they're wrapped in a cocoon. Look up and hold: you swing up off the street and forward, then let go and land. |

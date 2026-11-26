@@ -256,3 +256,45 @@ test('play as Brooding Benevolent Billionaire: throw a wingblade at someone ahea
   await page.keyboard.press('KeyE');
   await expect.poll(() => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.mode)).toBe('nightcar');
 });
+
+test('play as Mr. Hangreen: a ground pound knocks over someone beside him, and a held Space leaps him high', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low', async () => {
+    await page.locator('#play-as [data-mode="hero"]').click();
+    await page.getByRole('button', { name: /Mr. Hangreen/ }).click();
+  });
+  expect(await playingAs(page)).toBe('hangreen');
+  await advanceTime(page, 200);
+  await expect(page.locator('#ammo')).toHaveText('Smash');
+  // Someone 3 m away; the pound on 2.
+  const personId = await page.evaluate(() => {
+    const { game, traffic } = (window as unknown as { simulator: Sim }).simulator;
+    const w = game.walker;
+    const p = [...traffic.people].filter((q) => !q.cycle && !q.dog).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
+    p.pace = 0.0001;
+    Object.assign(w, { x: p.x + 3, z: p.z, y: p.y });
+    return p.id;
+  });
+  await page.keyboard.press('Digit2');
+  await advanceTime(page, 200);
+  await expect(page.locator('#ammo')).toHaveText('Ground pound');
+  await page.mouse.down();
+  await advanceTime(page, 100);
+  await page.mouse.up();
+  await advanceTime(page, 300);
+  const down = await page.evaluate((id) => (window as unknown as { simulator: Sim }).simulator.traffic.people.find((q) => q.id === id)!.down, personId);
+  expect(down).toBeGreaterThan(0);
+
+  // Hold Space to crouch, let go to leap.
+  const start = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.walker.y);
+  await page.keyboard.down('Space');
+  await advanceTime(page, 1100);
+  await expect(page.locator('#speed')).toContainText('Crouching');
+  await page.keyboard.up('Space');
+  let peak = start;
+  for (let i = 0; i < 12; i++) {
+    await advanceTime(page, 200);
+    peak = Math.max(peak, await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.walker.y));
+  }
+  expect(peak).toBeGreaterThan(start + 15);
+});

@@ -39,6 +39,16 @@ function throttleOf(game: Simulation, e: NonNullable<Simulation['current']>) {
   return Math.round(Math.max(0, Math.min(1, game.plane?.engine ?? 0.5)) * 100) / 100;
 }
 
+/** A car Mr. Hangreen holds or has just thrown, as drawn: its model origin and rotation. */
+function heldCarPose(game: Simulation): { hc?: { m: string; p: [number, number, number]; q: [number, number, number, number] } } {
+  const e = game.held ?? (game.thrown && game.time < game.thrown.until ? game.thrown.e : null);
+  if (!e || !(e.physics instanceof Car)) return {};
+  const b = e.physics.body;
+  const base = b.position.add(b.up.scale(-e.physics.cgHeight));
+  const q = b.orientation;
+  return { hc: { m: e.model, p: [r2(base.x), r2(base.y), r2(base.z)], q: [q.x, q.y, q.z, q.w] } };
+}
+
 /** Centimeters are plenty over the network. */
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -96,13 +106,15 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     ...(game.webbed > 0 ? { wb: 1 as const } : {}),
     ...(w.flight ? { fl: w.flight.boost ? (2 as const) : (1 as const) } : {}),
     ...(w.glide ? { gl: 1 as const } : {}),
+    ...(game.hero === 'hangreen' ? { pd: game.poundCount } : {}),
+    ...heldCarPose(game),
     ...(w.grapple ? { gp: [r2(w.grapple.hook.x), r2(w.grapple.hook.y), r2(w.grapple.hook.z)] as [number, number, number] } : {}),
     ...(game.beam ? { bm: [r2(game.beam.to.x), r2(game.beam.to.y), r2(game.beam.to.z)] as [number, number, number] } : {}),
   };
 }
 
-/** A Walker for the character animation, from a pose on foot. */
-function walkerOf(p: FootPose): Walker {
+/** A Walker for the character animation, from a pose on foot; `height` sizes a rag doll (Mr. Hangreen's is bigger). */
+function walkerOf(p: FootPose, height = 1.75): Walker {
   const tumble: Tumble | null = p.tq
     ? {
         mode: 'flop',
@@ -114,7 +126,7 @@ function walkerOf(p: FootPose): Walker {
         time: 1,
         seed: 1,
         heading: p.yaw,
-        doll: p.rd ? Ragdoll.fromPoints(1.75, new V3(p.x, p.y, p.z), p.rd) : undefined,
+        doll: p.rd ? Ragdoll.fromPoints(height, new V3(p.x, p.y, p.z), p.rd) : undefined,
       }
     : null;
   return {
@@ -237,6 +249,9 @@ interface Remote {
   pose: NetPose | null;
   /** Eyeblast's beam, firing: where it ends. */
   beam?: V3 | null;
+  /** Mr. Hangreen's pounds seen so far, and the car he holds or has just thrown. */
+  pounds?: number;
+  heldCar?: RemoteVehicle | null;
 }
 
 export interface PlayerMarker {
@@ -339,7 +354,22 @@ export class RemotePlayers implements Rides {
       const s = Math.sin(p.yaw),
         c = Math.cos(p.yaw);
       r.walker.flying = p.fl ? { velocity: new V3(-s * p.fw + c * p.sd, p.vy, -c * p.fw - s * p.sd), boost: p.fl === 2 } : null;
-      r.walker.update(dt, walkerOf(p), true, hold);
+      // Mr. Hangreen: a new pound rings out dust; a car over his head or flying from his hands.
+      if (p.pd !== undefined) {
+        if (r.pounds !== undefined && p.pd > r.pounds) this.pounds.push({ x: p.x, y: p.y, z: p.z });
+        r.pounds = p.pd;
+      }
+      const held = p.hc && specs[p.hc.m as ModelId] ? p.hc : null;
+      if (r.heldCar && (!held || r.heldCar.model !== held.m)) {
+        r.heldCar.destroy();
+        r.heldCar = null;
+      }
+      if (held) {
+        r.heldCar ??= new RemoteVehicle(this.app, 'held:' + held.m, held.m as ModelId, null);
+        r.heldCar.rig.root.setPosition(held.p[0], held.p[1], held.p[2]);
+        r.heldCar.rig.root.setRotation(new Quat(held.q[0], held.q[1], held.q[2], held.q[3]));
+      }
+      r.walker.update(dt, walkerOf(p, r.walker.bodyHeight), true, hold);
       return;
     }
     if (p.k === 'seat') {
@@ -377,6 +407,7 @@ export class RemotePlayers implements Rides {
 
   private remove(id: string, r: Remote) {
     this.dropVehicle(r);
+    r.heldCar?.destroy();
     r.walker.person.root.destroy();
     r.tag.remove();
     this.remotes.delete(id);
@@ -448,6 +479,9 @@ export class RemotePlayers implements Rides {
    * Other players as things to hit, in a match, where they're drawn: on foot an upright body,
    * in a vehicle its body. A hit goes to `hit` with the weapon's name as the server knows it.
    */
+  /** Where other players' Hangreens pounded since the game last took them, for the dust. */
+  readonly pounds: { x: number; y: number; z: number }[] = [];
+
   /** Other players' web lines (from the hand to the anchor), and anyone stuck in a web (specs/37-superheroes.md). */
   webs(): { lines: { from: V3; to: V3 }[]; stuck: { x: number; y: number; z: number; yaw: number }[]; beams: { from: V3; to: V3 }[]; cables: { from: V3; to: V3 }[] } {
     const lines: { from: V3; to: V3 }[] = [],

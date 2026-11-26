@@ -175,6 +175,19 @@ export class Effects {
   }
 
   /** A puff where the bat connects. */
+  /** Mr. Hangreen's ground pound: a ring of dust rolling out to `radius`, and one in the middle. */
+  pound(at: { x: number; y: number; z: number }, radius: number) {
+    const n = 12;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const r = radius * 0.35;
+      this.add(this.meshes.dust, new Vec3(at.x + Math.cos(a) * r, at.y + 0.3, at.z + Math.sin(a) * r), 0.9, 0.7, 2.2, false, {
+        velocity: new Vec3(Math.cos(a) * radius * 1.2, 0.6, Math.sin(a) * radius * 1.2),
+      });
+    }
+    this.add(this.meshes.dust, new Vec3(at.x, at.y + 0.4, at.z), 1, 1.2, 1.8, false);
+  }
+
   thwack(at: { x: number; y: number; z: number }) {
     this.add(this.meshes.pow, new Vec3(at.x, at.y, at.z), 0.3, 0.25, 1.2, false);
   }

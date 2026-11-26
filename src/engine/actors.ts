@@ -756,6 +756,9 @@ export class WalkerActor {
   /** Eyeblast firing his eye beam: fingers to his visor, and his head turned to `gaze` (body frame). */
   visor = false;
   gaze: V3 | null = null;
+  /** Mr. Hangreen crouching to leap (0–1), and holding a car over his head. */
+  crouch = 0;
+  lifting = false;
   /** Brooding Benevolent Billionaire gliding with his cape spread into wings, and hooked on his grappling line. */
   gliding = false;
   grapple: V3 | null = null;
@@ -814,6 +817,11 @@ export class WalkerActor {
       const length = (boost ? 0.7 : hand ? 0.22 : 0.4) * flicker;
       e.setLocalScale(1, length, 1);
     });
+  }
+
+  /** How tall the body is (a hero stands his own height). */
+  get bodyHeight() {
+    return this.height;
   }
 
   /** Shows or hides the claws out of both fists. */
@@ -954,6 +962,8 @@ export class WalkerActor {
       reach: this.web && !t ? new V3(0.1, 1, -0.12) : this.grapple && !t ? toBody(w.yaw, this.grapple.sub(new V3(w.x, w.y + 1.4, w.z))) : (this.reach ?? undefined),
       fly: this.flying && !t ? (this.flying.boost ? 'boost' : 'hover') : undefined,
       glide: this.gliding && !t,
+      crouch: this.crouch,
+      gesture: this.lifting && !t ? 'handsUp' : undefined,
       visor: this.visor,
       lookAt: this.gaze ?? undefined,
     });

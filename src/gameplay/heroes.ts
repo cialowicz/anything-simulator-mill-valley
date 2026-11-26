@@ -8,7 +8,7 @@ export type HeroId = SuitId;
 export const heroIds: HeroId[] = ['webshot', 'wolfclaw', 'eyeblast', 'steelsuit', 'billionaire', 'hangreen'];
 
 /** A power picked with the number keys (more come with each phase). */
-export type PowerId = 'claws' | 'web' | 'blaster' | 'missiles' | 'beam' | 'wingblade' | 'grapple';
+export type PowerId = 'claws' | 'web' | 'blaster' | 'missiles' | 'beam' | 'wingblade' | 'grapple' | 'smash' | 'pound' | 'throw';
 
 /** A blow in reach: a punch or a slash. */
 export interface MeleeStats extends WeaponStats {
@@ -33,6 +33,10 @@ export const powerStats: Record<PowerId, MeleeStats> = {
   // Brooding Benevolent Billionaire's thrown wingblades, and his grappling gun (src/gameplay/cape.ts).
   wingblade: { name: 'Wingblades', damage: 25, rate: 0.5, range: 40, spread: 0, pellets: 1, shove: 4, matchDamage: 15 },
   grapple: { name: 'Grappling gun', damage: 0, rate: 0.5, range: 45, spread: 0, pellets: 1, shove: 0, matchDamage: 0 },
+  // Mr. Hangreen's punch, ground pound (src/gameplay/hangreen.ts) and car throw.
+  smash: { name: 'Smash', damage: 80, rate: 0.4, range: 1.9, spread: 80 * degree, pellets: 0, shove: 10, matchDamage: 15 },
+  pound: { name: 'Ground pound', damage: 60, rate: 1.2, range: 8, spread: 0, pellets: 0, shove: 12, matchDamage: 25 },
+  throw: { name: 'Throw', damage: 0, rate: 0.5, range: 3.5, spread: 0, pellets: 0, shove: 0, matchDamage: 0 },
 };
 
 /**
@@ -165,10 +169,11 @@ export const heroStats: Record<HeroId, HeroStats> = {
     heal: { delay: 3, rate: 6 },
     walk: 5,
     run: 13.5,
-    jump: 12,
+    // A tap jumps 4 m; held, Space leaps (src/gameplay/hangreen.ts).
+    jump: 9,
     landing: 40,
     punch: punch(80, 10, 1.9),
-    powers: [],
+    powers: ['smash', 'pound', 'throw'],
   },
 };
 

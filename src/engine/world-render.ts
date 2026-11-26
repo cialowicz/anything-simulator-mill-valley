@@ -238,6 +238,7 @@ export class WorldRenderer {
 
   /** Builds or swaps chunk content around the camera. Call every frame. */
   update(camera: Vec3, budget = 2, time = 0) {
+    this.refellTrees();
     this.sky.setPosition(camera.x, 0, camera.z);
     for (const g of this.glows) g.enabled = night.on;
     for (const b of this.boats) {
@@ -550,6 +551,22 @@ export class WorldRenderer {
     if (c.far) c.far.enabled = false;
   }
 
+  /** Rebuilds the trees of chunks where Mr. Hangreen felled one, or one stood again. */
+  private refellTrees() {
+    const changed = this.forest.changed;
+    if (!changed.length) return;
+    const size = CHUNK_CELLS * this.world.terrain.cell;
+    for (const c of this.chunks) {
+      if (!c.trees) continue;
+      if (changed.some((p) => Math.abs(p.x - c.center.x) <= size / 2 + 6 && Math.abs(p.z - c.center.z) <= size / 2 + 6)) {
+        const far = c.farTrees;
+        this.dropTrees(c);
+        this.buildTrees(c, far);
+      }
+    }
+    changed.length = 0;
+  }
+
   private dropTrees(c: Chunk) {
     if (!c.trees) return;
     c.trees.destroy();
@@ -579,11 +596,15 @@ export class WorldRenderer {
       bottom = Infinity;
     const m = new Mat4(),
       q = new Quat();
+    const tip = new Quat();
     for (const t of this.forest.within(minX, minZ, minX + size - 0.01, minZ + size - 0.01)) {
       const key = t.kind + '|' + (t.variant % 2);
       let list = groups.get(key);
       if (!list) groups.set(key, (list = []));
       q.setFromEulerAngles(0, (t.yaw * 180) / Math.PI, 0);
+      // Felled by Mr. Hangreen: lying on the ground the way it fell, from its base.
+      const fell = this.forest.fallOf(t);
+      if (fell) q.mul2(tip.setFromAxisAngle(new Vec3(-fell.dz, 0, fell.dx), -86), q.clone());
       m.setTRS(new Vec3(t.x, t.y - 0.2, t.z), q, new Vec3(t.spread, t.scale, t.spread));
       list.push(...m.data);
       top = Math.max(top, t.y + t.height);

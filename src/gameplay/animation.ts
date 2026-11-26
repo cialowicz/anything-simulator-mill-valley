@@ -79,6 +79,8 @@ export interface Motion {
   visor?: boolean;
   /** Brooding Benevolent Billionaire gliding: arms spread wide holding his cape's wings, legs trailing together. */
   glide?: boolean;
+  /** Mr. Hangreen crouching to leap, 0 (standing) to 1 (deep). */
+  crouch?: number;
 }
 
 export type Gesture = 'wave' | 'handsUp' | 'cower' | 'talk';
@@ -403,6 +405,15 @@ export class Animator {
       this.wasAirborne = false;
       pose = this.stand(dt, m);
       state = 'stand';
+      if (m.crouch) {
+        // Down on bent knees, leaning in, ready to spring.
+        const k = Math.min(1, m.crouch);
+        const j = pose.joints;
+        for (const t of ['leftThigh', 'rightThigh'] as const) j[t][0] += 60 * k;
+        for (const s of ['leftShin', 'rightShin'] as const) j[s][0] -= 110 * k;
+        j.torso[0] -= 25 * k;
+        j.head[0] += 20 * k;
+      }
       if (this.landing >= 0) {
         // Touch down with the landing clip, fading out (quicker when moving on).
         const moving = clamp(Math.hypot(m.forward, m.side) / 2, 0, 1);

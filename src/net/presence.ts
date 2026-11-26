@@ -42,7 +42,7 @@ export const playerColors = [
 
 const weapons = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg'] as const;
 /** Hero powers drawn in hand (specs/37-superheroes.md). */
-const powers = ['claws', 'web', 'blaster', 'missiles', 'beam', 'wingblade', 'grapple'] as const;
+const powers = ['claws', 'web', 'blaster', 'missiles', 'beam', 'wingblade', 'grapple', 'smash', 'pound', 'throw'] as const;
 export type NetWeapon = (typeof weapons)[number] | (typeof powers)[number];
 export type Quaternion = [number, number, number, number];
 
@@ -79,6 +79,9 @@ export interface FootPose {
   /** Brooding Benevolent Billionaire gliding on his cape, and where his grappling line is hooked. */
   gl?: 1;
   gp?: [number, number, number];
+  /** Mr. Hangreen's pounds so far (each new one shows its dust), and a car he holds or has just thrown: model, position, rotation. */
+  pd?: number;
+  hc?: { m: string; p: [number, number, number]; q: Quaternion };
 }
 
 /** Numbers in a rag doll's points. */
@@ -134,6 +137,16 @@ function quaternion(v: unknown): Quaternion | null {
   return [v[0] / length, v[1] / length, v[2] / length, v[3] / length];
 }
 
+/** A car Mr. Hangreen holds or has thrown, if `v` looks like one. */
+function heldCar(v: unknown, extent: number): { hc?: { m: string; p: [number, number, number]; q: Quaternion } } {
+  if (typeof v !== 'object' || v === null) return {};
+  const o = v as Record<string, unknown>;
+  const q = quaternion(o.q);
+  if (typeof o.m !== 'string' || !/^[A-Za-z0-9]{1,32}$/.test(o.m) || !q) return {};
+  if (!Array.isArray(o.p) || o.p.length !== 3 || !within(o.p[0], -extent, extent) || !within(o.p[1], -1000, 20_000) || !within(o.p[2], -extent, extent)) return {};
+  return { hc: { m: o.m, p: [o.p[0], o.p[1], o.p[2]], q } };
+}
+
 /** The pose in `v` with only its known fields, or null if it isn't one. */
 export function parsePose(v: unknown): NetPose | null {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
@@ -177,6 +190,8 @@ export function parsePose(v: unknown): NetPose | null {
       ...(o.wb === 1 ? { wb: 1 as const } : {}),
       ...(o.fl === 1 || o.fl === 2 ? { fl: o.fl } : {}),
       ...(o.gl === 1 ? { gl: 1 as const } : {}),
+      ...(Number.isInteger(o.pd) && within(o.pd, 0, 1e9) ? { pd: o.pd as number } : {}),
+      ...heldCar(o.hc, e),
       ...(Array.isArray(o.gp) && o.gp.length === 3 && within(o.gp[0], -e, e) && within(o.gp[1], -1000, 20_000) && within(o.gp[2], -e, e)
         ? { gp: [o.gp[0], o.gp[1], o.gp[2]] as [number, number, number] }
         : {}),
