@@ -39,6 +39,8 @@ export class LobbyClient {
   readonly clock = new ServerClock();
   /** The newest server time stamp this device has taken in. */
   private heard = -Infinity;
+  /** Whose vehicle this player rides in, from the pose it last sent. */
+  private riding: string | null = null;
   /** The town clock as the server last sent it. */
   sky: SkyState | null = null;
   /** This page runs an older (or newer) build than the server serves: it should reload. */
@@ -99,6 +101,7 @@ export class LobbyClient {
   }
 
   sendPose(p: NetPose) {
+    this.riding = p.k === 'seat' ? p.of : null;
     this.send({ t: 'pose', p });
   }
 
@@ -120,13 +123,15 @@ export class LobbyClient {
   /**
    * Others who are here: seated, not away, and heard from within 3 seconds of the newest news
    * from the server. Against that rather than the clock, so a page that stalled (its messages
-   * still waiting) doesn't count everyone gone for a frame.
+   * still waiting) doesn't count everyone gone for a frame. The driver you ride with gets
+   * longer, so a hitch on their device doesn't drop you out of their car.
    */
   present() {
     const now = Math.min(this.clock.now(this.local()), this.heard);
     return (this.view?.players ?? []).filter((p) => {
       const track = this.tracks.get(p.id);
-      return p.id !== this.id && !p.away && track && now - track.latest < presenceRules.stale;
+      const stale = p.id === this.riding ? presenceRules.driverStale : presenceRules.stale;
+      return p.id !== this.id && !p.away && track && now - track.latest < stale;
     });
   }
 
@@ -140,6 +145,7 @@ export class LobbyClient {
     this.tracks.clear();
     this.heard = -Infinity;
     this.sky = null;
+    this.riding = null;
     this.town = new TownFeed();
     this.changed();
   }

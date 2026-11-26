@@ -52,7 +52,9 @@ test.afterAll(() => {
 // Each player's page keeps rendering until its context closes; close them between tests.
 const contexts: BrowserContext[] = [];
 async function newContext(browser: Browser) {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  // Smaller pages than the usual 1280×720: two pages drawn in software (as on CI) at once
+  // run the game slower than real time, since each frame advances it at most 0.1 s.
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 960, height: 540 } });
   contexts.push(context);
   return context;
 }
@@ -370,9 +372,10 @@ test('the host sets the time of day and the weather for everyone', async ({ brow
     );
   await choose(host, 'time', 'night');
   await choose(host, 'weather', 'stormy');
-  await expect.poll(() => guest.evaluate(() => (window as unknown as { simulator: Sim }).simulator.sky().hour)).toBe(23);
+  // The guest's page, behind the host's and drawn in software, can take a while to draw a frame.
+  await expect.poll(() => guest.evaluate(() => (window as unknown as { simulator: Sim }).simulator.sky().hour), { timeout: 30_000 }).toBe(23);
   expect(await guest.evaluate(() => (window as unknown as { simulator: Sim }).simulator.sky().lightsOn)).toBe(true);
-  await expect.poll(() => guest.evaluate(() => (window as unknown as { simulator: Sim }).simulator.weather.setting)).toBe('stormy');
+  await expect.poll(() => guest.evaluate(() => (window as unknown as { simulator: Sim }).simulator.weather.setting), { timeout: 30_000 }).toBe('stormy');
   await expect(guest.locator('#lobby')).toContainText('Ada set the time to night.');
   // The guest's own settings stay as they were, marked as the host's call.
   await expect(guest.locator('#settings select[name="time"]')).toHaveValue('cycle');
