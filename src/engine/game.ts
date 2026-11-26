@@ -79,7 +79,8 @@ import { activityMap } from '../gameplay/activity-map';
 import { findRoute } from '../gameplay/navigation';
 import { ActivityRenderer } from './activity-actors';
 import { Weather } from '../gameplay/weather';
-import { Ripples, exposureAt, oceanField, pacificEdge, swellHeight, swellSet, waveHeight, waveSet } from '../gameplay/water';
+import { Ripples, exposureAt, oceanField, pacificEdge, seaSurface, swellSet, waveSet, type Sea } from '../gameplay/water';
+import { Wakes, wakeRules } from '../gameplay/wakes';
 import { SeaLife, reefSpots, wreckSpot } from '../gameplay/sealife';
 import { WaterRenderer } from './water';
 import { SeaLifeRenderer } from './sealife';
@@ -215,7 +216,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const angle = (Math.acos(Math.max(-1, Math.min(1, toward.y))) * 180) / Math.PI;
     light.setRotation(axis.length() > 1e-6 ? new Quat().setFromAxisAngle(axis.normalize(), angle) : new Quat());
   };
-  // Weather and the bay: waves from the wind, ripples from anything moving in the water.
+  // Weather and the bay: waves from the wind, ripples from anything moving in the water, and wakes from boats.
   const weather = new Weather(31);
   weather.setting = settings.weather;
   let weatherHours = 0;
@@ -226,13 +227,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The Pacific: open water west of the Marin Headlands takes the swell.
   const ocean = oceanField(world.terrain, { openSea: pacificEdge });
   const ripples = new Ripples();
+  const wakes = new Wakes();
   const depthAt = (x: number, z: number) => world.waterLevel - world.terrain.heightAt(x, z);
+  const bay: Sea = { waves, swell, depth: depthAt, exposure: (x, z) => exposureAt(ocean, x, z), wakes };
   game.water = {
-    surface: (x, z, t) => {
-      const depth = depthAt(x, z);
-      return world.waterLevel + waveHeight(x, z, t, waves, depth) + swellHeight(x, z, t, swell, depth, exposureAt(ocean, x, z)) + ripples.height(x, z, t);
-    },
+    surface: (x, z, t, owner) => world.waterLevel + seaSurface(bay, x, z, t, owner).height + ripples.height(x, z, t),
     ripple: (x, z, strength) => ripples.add(x, z, game.time, strength),
+    wake: (owner, x, z, speed, mass) => wakes.trail(owner, x, z, speed, mass, game.time),
     // The wind the sailboat sails on: the way it blows (specs/40-watercraft.md#sailing).
     wind: () => ({ x: Math.cos(weather.direction) * weather.wind, z: Math.sin(weather.direction) * weather.wind }),
   };
@@ -1315,12 +1316,27 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         weatherHours += dt / 60;
       }
       weather.update(weatherHours);
-      waves = waveSet(weather.wind, weather.direction);
-      swell = swellSet(weather.wind);
-      // Vehicles stir the water; raindrops patter on it.
-      for (const e of game.vehicles)
+      waves = bay.waves = waveSet(weather.wind, weather.direction);
+      swell = bay.swell = swellSet(weather.wind);
+      // Vehicles stir the water; raindrops patter on it. Boats and floatplanes going faster
+      // leave a wake instead (the game drops it, specs/20-water.md#wakes).
+      for (const e of game.vehicles) {
+        const hull = e.spec.kind === 'boat' || (e.spec.kind === 'plane' && !!e.spec.floats);
+        if (hull && Math.abs(e.physics.speed) >= wakeRules.minSpeed) continue;
         if (e.physics.wet && Math.abs(e.physics.speed) > 1 && Math.floor(elapsed / 0.25) !== Math.floor((elapsed - dt) / 0.25))
           ripples.add(e.physics.body.position.x, e.physics.body.position.z, game.time, 0.8);
+      }
+      // Other players' boats and floatplanes leave wakes where this device draws them.
+      for (const r of remotes.all()) {
+        const spec = specs[r.model];
+        if (spec.kind !== 'boat' && !(spec.kind === 'plane' && spec.floats && !r.airborne)) continue;
+        const back = spec.kind === 'boat' ? spec.length * 0.45 : spec.floats!.back;
+        const ahead = r.orientation.rotate(new V3(0, 0, -1));
+        const onWater = r.position.y < game.surfaceAt(r.position.x, r.position.z) + 3;
+        const speed = onWater ? Math.hypot(r.velocity.x, r.velocity.z) : 0;
+        wakes.trail(`remote:${r.driver}`, r.position.x - ahead.x * back, r.position.z - ahead.z * back, speed, spec.mass, game.time);
+      }
+      wakes.prune(game.time);
       if (weather.rain > 0.3 && Math.random() < dt / 0.15) {
         const eye = camera.getPosition();
         const x = eye.x + (Math.random() - 0.5) * 30,
@@ -1411,6 +1427,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       waves,
       swell,
       ripples: ripples.active(game.time),
+      wakes: wakes.uniforms(game.time, eye),
       wind: weather.wind,
       rain: under ? 0 : weather.rain,
       sunDirection: sky.sunIntensity > 0.05 ? [sky.sunDirection.x, sky.sunDirection.y, sky.sunDirection.z] : [0.3, 0.8, 0.2],
@@ -1462,5 +1479,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

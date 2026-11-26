@@ -7,6 +7,7 @@ import { Quat, V3 } from '../../src/physics/math';
 import { boatIds, specs, type BoatSpec } from '../../src/gameplay/vehicles';
 import { boatRpm, engineOf, engines, mixFor, silentState } from '../../src/audio/mix';
 import { hold, testGame } from './helpers';
+import { Wakes } from '../../src/gameplay/wakes';
 
 const dt = 1 / 120;
 const rad = Math.PI / 180;
@@ -204,6 +205,56 @@ describe('the jet ski', () => {
   });
 });
 
+describe('wakes', () => {
+  /**
+   * A bowrider at 15 m/s crossing the path a cruiser took at 15 m/s, 40 m behind it; returns
+   * how far the bowrider rises and falls while it crosses.
+   */
+  const crossing = (withWake: boolean) => {
+    const world = bay();
+    const wakes = new Wakes();
+    const boat = new Boat(specs.runabout as BoatSpec);
+    let time = 0;
+    boat.waterAt = (x, z) => (withWake ? wakes.height(x, z, time, 'runabout') : 0);
+    // Heading +x, at speed, in line to cross 40 m behind the cruiser.
+    boat.place(world, -105, -65, -Math.PI / 2);
+    boat.body.wake();
+    boat.driven = true;
+    boat.body.velocity = new V3(15, 0, 0);
+    let low = Infinity,
+      high = -Infinity;
+    run(boat, world, 9, {}, (t) => {
+      time = t;
+      wakes.trail('cruiser', 0, -15 * t, 15, specs.yacht.mass, t);
+      boat.controls = { ...boat.controls, throttle: boat.speed < 15 ? 1 : 0.4 };
+      if (t > 5) {
+        low = Math.min(low, boat.body.position.y);
+        high = Math.max(high, boat.body.position.y);
+      }
+    });
+    return high - low;
+  };
+
+  it("heaves a bowrider crossing a cruiser's wake at 15 m/s", () => {
+    expect(crossing(true) - crossing(false)).toBeGreaterThan(0.15);
+  });
+
+  it('reports a splashdown landing from a jump, but not settling gently', () => {
+    const { boat, world } = afloat(specs.runabout as BoatSpec);
+    run(boat, world, 2);
+    expect(boat.splashdown).toBe(0);
+    // Lifted 0.8 m: its bottom drops about 0.45 m to the water, landing at about 3 m/s.
+    boat.body.position = boat.body.position.add(new V3(0, 0.8, 0));
+    boat.body.velocity = new V3();
+    let landed = 0;
+    run(boat, world, 1.5, {}, () => {
+      landed = Math.max(landed, boat.splashdown);
+    });
+    expect(landed).toBeGreaterThan(2.5);
+    expect(landed).toBeLessThan(4.5);
+  });
+});
+
 describe('running aground', () => {
   /** Water to x = 60, then a beach rising 1 in 15 onto dry sand. */
   const beach = () => flatWorld({ height: (x) => Math.min(3, -2 + Math.max(0, x - 40) / 15), waterLevel: 0, surface: (x) => (x > 70 ? 'sand' : 'water') });
@@ -356,6 +407,36 @@ describe('at the helm', () => {
     expect(game.mode).toBe('foot');
     hold(game, [], 3);
     expect(game.walker.swimming).toBe(true);
+  });
+
+  it('leaves a wake behind it as it drives off', () => {
+    const game = moored('runabout');
+    const wakes = new Wakes();
+    game.water = {
+      surface: (x, z, t, owner) => wakes.height(x, z, t, owner),
+      wake: (owner, x, z, speed, mass) => wakes.trail(owner, x, z, speed, mass, game.time),
+    };
+    const door = game.entryPoint('runabout', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: -1.25, swimming: true });
+    game.interact();
+    hold(game, ['KeyW'], 10);
+    const boat = game.boat!;
+    expect(boat.speed).toBeGreaterThan(12);
+    const mine = wakes.active(game.time).filter((s) => s.owner === 'runabout');
+    expect(mine.length).toBeGreaterThan(5);
+    // Every source lies behind the boat, along where it went.
+    const b = boat.body.position,
+      ahead = boat.body.forward;
+    for (const s of mine) expect((s.x - b.x) * ahead.x + (s.z - b.z) * ahead.z).toBeLessThan(0);
+    // 30 m behind it, out to one side, the wake lifts the water.
+    const right = new V3(-ahead.z, 0, ahead.x);
+    let top = 0;
+    for (let lat = 0; lat <= 20; lat += 0.25) {
+      const x = b.x - ahead.x * 30 + right.x * lat,
+        z = b.z - ahead.z * 30 + right.z * lat;
+      top = Math.max(top, game.surfaceAt(x, z));
+    }
+    expect(top).toBeGreaterThan(0.1);
   });
 
   it("hauls a sailboat's sail in on W, holding it, and runs its outboard on Space", () => {

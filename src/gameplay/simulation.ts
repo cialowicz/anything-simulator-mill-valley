@@ -390,10 +390,15 @@ export class Simulation {
     bodies(x: number, z: number, radius: number): KinematicBox[];
     carriables?(x: number, z: number, range: number): Carriable[];
   };
-  /** The water surface (waves included) at (x, z) and time t; flat sea level by default. */
+  /**
+   * The water surface (waves and wakes included) at (x, z) and time t; flat sea level by
+   * default. A hull `owner` doesn't feel its own newest wake.
+   */
   water?: {
-    surface(x: number, z: number, t: number): number;
+    surface(x: number, z: number, t: number, owner?: string): number;
     ripple?(x: number, z: number, strength: number): void;
+    /** A hull `owner` of `mass` kg with its stern at (x, z), going `speed` m/s over the water, leaves a wake. */
+    wake?(owner: string, x: number, z: number, speed: number, mass: number): void;
     /** The wind, m/s, as the way it blows (for sailing). */
     wind?(): { x: number; z: number };
   };
@@ -433,6 +438,8 @@ export class Simulation {
   /** Blasts this frame, for the effects and sound: `big` a vehicle blowing up, `shell` a tank shell bursting. */
   /** Blasts this frame; `remote`, an NPC car the server blew up (everyone sees it from the snapshots). */
   readonly blasts: { at: V3; time: number; big?: boolean; shell?: boolean; remote?: boolean }[] = [];
+  /** Hulls landing back on the water from a jump since the renderer last took them: `speed` m/s down, `width` m across. */
+  readonly splashes: { x: number; y: number; z: number; speed: number; width: number }[] = [];
   /** The mounted weapon clicked empty since the renderer last looked. */
   dryFire = false;
   private aimSeed = 99;
@@ -547,16 +554,16 @@ export class Simulation {
   /** A new vehicle parked at a spot, not yet on the map. */
   private build(spot: ParkingSpot): VehicleEntry {
     const spec = specs[spot.model];
-    const physics = spec.kind === 'car' ? new Car(spec) : spec.kind === 'boat' ? this.newBoat(spec) : spec.rotor ? new Helicopter(spec) : new Plane(spec);
+    const physics = spec.kind === 'car' ? new Car(spec) : spec.kind === 'boat' ? this.newBoat(spec, spot.id) : spec.rotor ? new Helicopter(spec) : new Plane(spec);
     physics.place(this.world, spot.x, spot.z, spot.yaw);
     this.park(physics);
     return { id: spot.id, model: spot.model, spec, spot, physics, complete: false, taken: false, condition: 100, dents: [] };
   }
 
-  /** A boat floating on the waves the game draws, sailing on its wind. */
-  private newBoat(spec: BoatSpec) {
+  /** A boat floating on the waves (and others' wakes) the game draws, sailing on its wind. */
+  private newBoat(spec: BoatSpec, id: string) {
     const boat = new Boat(spec);
-    boat.waterAt = (x, z) => this.surfaceAt(x, z);
+    boat.waterAt = (x, z) => this.surfaceAt(x, z, id);
     boat.windAt = () => this.water?.wind?.() ?? { x: 0, z: 0 };
     return boat;
   }
@@ -3313,9 +3320,34 @@ export class Simulation {
   // ---------------------------------------------------------------------------------------
   // Water and breath
 
-  /** Height of the water surface at (x, z) right now. */
-  surfaceAt(x: number, z: number) {
-    return this.water ? this.water.surface(x, z, this.time) : this.world.waterLevel;
+  /** Height of the water surface at (x, z) right now, as hull `owner` (if any) feels it. */
+  surfaceAt(x: number, z: number, owner?: string) {
+    return this.water ? this.water.surface(x, z, this.time, owner) : this.world.waterLevel;
+  }
+
+  /** Hulls moving over the water leave wakes, and a hull landing from a jump splashes (specs/20-water.md#wakes). */
+  private stirWater() {
+    for (const e of this.vehicles) {
+      if (this.riding(e)) continue;
+      const p = e.physics,
+        spec = e.spec;
+      const b = p.body;
+      if (p instanceof Boat && p.splashdown > 0 && spec.kind === 'boat') {
+        const y = this.surfaceAt(b.position.x, b.position.z);
+        this.splashes.push({ x: b.position.x, y, z: b.position.z, speed: p.splashdown, width: spec.width });
+        // Don't let the queue grow if nothing draws it (tests, a hidden tab).
+        if (this.splashes.length > 32) this.splashes.shift();
+        this.water?.ripple?.(b.position.x, b.position.z, Math.min(2, p.splashdown / 2));
+        p.splashdown = 0;
+      }
+      if (!this.water?.wake) continue;
+      const afloat = p instanceof Boat ? p.afloat : p instanceof Plane && spec.kind === 'plane' && spec.floats ? p.afloat : false;
+      // The stern, or the floats' heels.
+      const back = spec.kind === 'boat' ? spec.length * 0.45 : spec.kind === 'plane' && spec.floats ? spec.floats.back : 0;
+      const forward = b.forward;
+      const speed = afloat ? Math.hypot(b.velocity.x, b.velocity.z) : 0;
+      this.water.wake(e.id, b.position.x - forward.x * back, b.position.z - forward.z * back, speed, spec.mass);
+    }
   }
 
   /** True when the water is over the eyes in the current vehicle. */
@@ -3560,6 +3592,7 @@ export class Simulation {
       }
     }
     for (const [e, hit] of hits) this.damage(e, hit);
+    this.stirWater();
     this.stepCargo(dt);
     if (c && this.mode === c.id && !this.riding(c)) {
       this.checkGarage(c, dt);

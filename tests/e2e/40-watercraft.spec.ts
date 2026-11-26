@@ -3,7 +3,7 @@ import { advanceTime, captureMouse, driveFor, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
-type Sim = { game: import('../../src/gameplay/simulation').Simulation };
+type Sim = { game: import('../../src/gameplay/simulation').Simulation; wakes: import('../../src/gameplay/wakes').Wakes };
 
 /** Fast-travels to a marina and climbs aboard one of its boats from the dock. */
 async function board(page: import('@playwright/test').Page, marina: string, model: string) {
@@ -40,6 +40,23 @@ test('take a bowrider out from the marina: W speeds it over the water, and E at 
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.boat!.afloat)).toBe(true);
   await expect(page.locator('#speed')).toHaveText(/^[1-9]\d* mph$/);
   await expect(page.locator('#details')).toContainText('condition');
+  // It leaves a wake: sources trail behind it, and the wake lifts the water out to its sides.
+  const wake = await page.evaluate(() => {
+    const { game, wakes } = (window as unknown as { simulator: Sim }).simulator;
+    const boat = game.boat!;
+    const b = boat.body.position,
+      ahead = boat.body.forward;
+    const mine = wakes.active(game.time).filter((s) => s.owner === game.mode);
+    const behind = mine.every((s) => (s.x - b.x) * ahead.x + (s.z - b.z) * ahead.z < 0);
+    let top = 0;
+    for (const back of [10, 15, 20])
+      for (let lat = -15; lat <= 15; lat += 0.25)
+        top = Math.max(top, wakes.height(b.x - ahead.x * back - ahead.z * lat, b.z - ahead.z * back + ahead.x * lat, game.time));
+    return { sources: mine.length, behind, top };
+  });
+  expect(wake.sources).toBeGreaterThan(3);
+  expect(wake.behind).toBe(true);
+  expect(wake.top).toBeGreaterThan(0.05);
   await page.screenshot({ path: test.info().outputPath('bowrider.png') });
   // Over the side while it's moving: into the water, swimming.
   await page.keyboard.down('w');

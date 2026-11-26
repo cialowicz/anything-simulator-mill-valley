@@ -22,6 +22,8 @@ Boats wait at docks in the real marinas around Richardson Bay, Horseshoe Cove, T
 
 - **Buoyancy.** Each hull is sampled at a grid of points over its bottom. The water's surface at each point (with the waves and swell, [water](20-water.md#waves)) sets how deep that point sits, and the water pushes it up in proportion. The hull floats where that support equals its weight, at its draft. Pitch and roll come from the same points: a hull heeled or pitched pushes deeper on one side and recovers.
 - **Waves move boats.** Boats bob and pitch over the wind waves and roll over the Pacific swell. Flat out over the swell, a planing boat jumps.
+- **Wakes.** Every boat leaves a V-shaped [wake](20-water.md#wakes) that other boats and swimmers ride over. A cruiser's wake is big enough for a bowrider or jet ski to jump at speed.
+- **Splashdown.** A hull landing back on the water from a jump, faster than 1.5 m/s downward, throws a burst of spray out to both sides, more the harder it lands, and sets off a ripple.
 - **Boats don't sink** in deep water, unlike cars ([water](20-water.md#vehicles-in-the-water)). A boat burnt out by an explosion stays afloat as a charred hull.
 - **Running aground.** On sand, mud or a beach, the hull rests on the ground and slides to a stop on it. The propeller or jet drives only while it's in the water, so the engine can't push a boat across land. **Delete** tows it back to its dock.
 - **Docks and buildings** stop a boat at its sides, like any vehicle's footprint ([driving physics](04-driving-physics.md)), and you still walk along a dock's deck. The seaplane base's dock stays open, as before, since the floatplanes moored at it reach in over its deck. Boats bump each other and other vehicles.
@@ -113,6 +115,7 @@ These checks are unit tests in `tests/unit/boats.test.ts`, `tests/unit/marinas.t
 | Check | Pass condition |
 | --- | --- |
 | Floating | Each boat set down on calm water settles at its draft within 5 cm, level, and falls asleep. Dropped from 1 m, it bobs and settles without sinking. It rides up and down with a wave under it. |
+| Wakes | A bowrider driven 15 m/s for 10 s leaves wake sources behind it, and the water 30 m behind it and off to the side is raised by its wake. Landing from a jump at 3 m/s downward reports a splashdown; settling gently doesn't. |
 | Righting | Heeled 30° and let go, each boat rights itself. The sailboat rights from 60°. |
 | Top speed | Flat out on calm water for 60 s, each powerboat reaches its top speed within 10%. |
 | Planing | The bowrider's resistance peaks near its hump speed. At 15 m/s it sits at least 8 cm higher than at rest. |
@@ -128,4 +131,4 @@ These checks are unit tests in `tests/unit/boats.test.ts`, `tests/unit/marinas.t
 | Models | Each boat's model is as long and wide as its spec, its keel reaching down to the spec's, under 2,500 triangles, with the skipper's seat under the eye. The sailboat's mainsail swings about its mast and its jib about its tack. |
 | Touch | A powerboat has no Brake button; the sailboat's Space button is **Motor**; a capsized boat shows **Upright** (`tests/unit/touch-layout.test.ts`). |
 | Sounds | Each boat's engine is one of the engine model's profiles. Its revs rise with the throttle at a standstill. Water hiss grows with speed. Luffing sails make a flapping sound. |
-| In the browser (e2e, `tests/e2e/40-watercraft.spec.ts`) | Fast-travel to a marina, walk to the bowrider and get in. **W** speeds it up across the water, and the HUD shows its speed. **E** at speed drops you in the water, swimming. The sailboat shows its sail power and the wind on the HUD. |
+| In the browser (e2e, `tests/e2e/40-watercraft.spec.ts`) | Fast-travel to a marina, walk to the bowrider and get in. **W** speeds it up across the water, and the HUD shows its speed. **E** at speed drops you in the water, swimming. The bowrider leaves a wake: wake sources trail behind it, and the water there is raised. The sailboat shows its sail power and the wind on the HUD. |

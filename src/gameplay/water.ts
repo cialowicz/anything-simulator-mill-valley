@@ -1,6 +1,7 @@
-// The bay's surface: four waves traveling with the wind, calming in the shallows, plus ripples
-// spreading from swimmers, splashes, vehicles and raindrops. The same numbers drive the
-// shader that draws the water and the game that floats things on it.
+// The bay's surface: four Gerstner waves traveling with the wind, calming in the shallows,
+// plus ripples spreading from swimmers, splashes, vehicles and raindrops, and boats' wakes
+// (src/gameplay/wakes.ts). The same numbers drive the shader that draws the water and the
+// game that floats things on it.
 
 export interface Wave {
   /** Unit direction of travel. */
@@ -12,6 +13,8 @@ export interface Wave {
   omega: number;
   amp: number;
   phase: number;
+  /** Steepness, 0–1: the water's sideways motion is `q·amp`, bunching it into sharp crests. */
+  q: number;
 }
 
 const g = 9.81;
@@ -20,8 +23,14 @@ const shares = [0.4, 0.3, 0.2, 0.1];
 const turns = [-0.35, 0.2, 0.55, -0.6];
 const phases = [0, 1.7, 4.1, 2.6];
 
-/** Total wave height (sum of amplitudes) for a wind speed in m/s. */
-export const waveAmplitude = (wind: number) => 0.08 + 0.035 * wind;
+/** Total wave height (sum of amplitudes) for a wind speed in m/s: it grows with the square of the wind. */
+export const waveAmplitude = (wind: number) => 0.08 + 0.02 * wind + 0.0016 * wind * wind;
+
+/** How steep (Gerstner) the waves and swell are in a wind of `wind` m/s: gentle when calm, peaked in a storm. */
+export const waveSteepness = (wind: number) => Math.min(1, 0.3 + 0.045 * wind);
+
+/** How tightly a set of waves can bunch the water at worst; under 1, a crest never curls over. */
+export const fold = (set: Wave[]) => set.reduce((s, w) => s + w.q * w.k * w.amp, 0);
 
 /** The four waves for a wind blowing toward `direction` (radians from +x toward +z). */
 export function waveSet(wind: number, direction: number): Wave[] {
@@ -32,18 +41,33 @@ export function waveSet(wind: number, direction: number): Wave[] {
     const lambda = l * stretch;
     const k = (2 * Math.PI) / lambda;
     const a = direction + turns[i];
-    return { dx: Math.cos(a), dz: Math.sin(a), k, omega: Math.sqrt(g * k), amp: total * shares[i], phase: phases[i] };
+    return { dx: Math.cos(a), dz: Math.sin(a), k, omega: Math.sqrt(g * k), amp: total * shares[i], phase: phases[i], q: waveSteepness(wind) };
   });
 }
 
 /** How much of the waves reach water this deep: all of them past 2 m. */
 export const shallows = (depth: number) => Math.max(0, Math.min(1, depth / 2));
 
-/** Height of the surface above sea level at (x, z) and time t, over water `depth` deep. */
+/**
+ * Height above sea level of the point of water that rests at (x, z), at time t, over water
+ * `depth` deep. (Gerstner waves also move it sideways: see `waveShift`.)
+ */
 export function waveHeight(x: number, z: number, t: number, set: Wave[], depth: number) {
   let h = 0;
   for (const w of set) h += w.amp * Math.sin(w.k * (w.dx * x + w.dz * z) - w.omega * t + w.phase);
   return h * shallows(depth);
+}
+
+/** How far the point of water resting at (x, z) is moved sideways at time t, scaled by `scale`. */
+export function waveShift(x: number, z: number, t: number, set: Wave[], scale: number): [number, number] {
+  let dx = 0,
+    dz = 0;
+  for (const w of set) {
+    const c = w.q * w.amp * Math.cos(w.k * (w.dx * x + w.dz * z) - w.omega * t + w.phase);
+    dx += c * w.dx;
+    dz += c * w.dz;
+  }
+  return [dx * scale, dz * scale];
 }
 
 // ---------------------------------------------------------------------------------------
@@ -57,7 +81,7 @@ const swellTurns = [-0.17, 0.21];
 const swellPhases = [0.9, 3.3];
 
 /** Total swell height (sum of amplitudes) for a wind speed in m/s. */
-export const swellAmplitude = (wind: number) => 0.35 + 0.035 * wind;
+export const swellAmplitude = (wind: number) => 0.35 + 0.0055 * wind * wind;
 
 export function swellSet(wind: number): Wave[] {
   const total = swellAmplitude(wind);
@@ -65,7 +89,7 @@ export function swellSet(wind: number): Wave[] {
   return swellLengths.map((lambda, i) => {
     const k = (2 * Math.PI) / lambda;
     const a = base + swellTurns[i];
-    return { dx: Math.cos(a), dz: Math.sin(a), k, omega: Math.sqrt(g * k), amp: total * swellShares[i], phase: swellPhases[i] };
+    return { dx: Math.cos(a), dz: Math.sin(a), k, omega: Math.sqrt(g * k), amp: total * swellShares[i], phase: swellPhases[i], q: waveSteepness(wind) };
   });
 }
 
@@ -76,10 +100,93 @@ function rawSwell(x: number, z: number, t: number, set: Wave[]) {
   return h;
 }
 
+/** How much of the swell reaches water `depth` deep that is `exposure` open to the Pacific. */
+export const swellReach = (depth: number, exposure: number) => (exposure <= 0 || depth <= 0 ? 0 : exposure * Math.min(1, depth / 3));
+
 /** Swell height at (x, z) over water `depth` deep that is `exposure` open to the Pacific. */
 export function swellHeight(x: number, z: number, t: number, set: Wave[], depth: number, exposure: number) {
   if (exposure <= 0 || depth <= 0) return 0;
-  return rawSwell(x, z, t, set) * exposure * Math.min(1, depth / 3);
+  return rawSwell(x, z, t, set) * swellReach(depth, exposure);
+}
+
+// ---------------------------------------------------------------------------------------
+// The whole sea: wind waves, swell and wakes, and finding its height at a spot.
+
+/** Everything that shapes the water's surface. */
+export interface Sea {
+  waves: Wave[];
+  swell: Wave[];
+  /** Depth of the floor below sea level, m (negative on land). */
+  depth(x: number, z: number): number;
+  /** How open the water is to the Pacific swell, 0–1. */
+  exposure(x: number, z: number): number;
+  /** Boats' wakes, calmed in the shallows like the waves. */
+  wakes?: { height(x: number, z: number, t: number, owner?: string): number };
+}
+
+/** Where the point of water resting at (x0, z0) is at time t, and its height from waves and swell. */
+export function seaAt(sea: Sea, x0: number, z0: number, t: number) {
+  const out = { x: 0, z: 0, height: 0, depth: 0 };
+  moveWater(sea, x0, z0, t, out);
+  return out;
+}
+
+/** `seaAt` into `out`, without allocating: it runs a few times for every float point, every step. */
+function moveWater(sea: Sea, x0: number, z0: number, t: number, out: { x: number; z: number; height: number; depth: number }) {
+  const depth = sea.depth(x0, z0);
+  const shallow = shallows(depth),
+    open = swellReach(depth, sea.exposure(x0, z0));
+  let x = x0,
+    z = z0,
+    height = 0;
+  if (shallow > 0)
+    for (const w of sea.waves) {
+      const theta = w.k * (w.dx * x0 + w.dz * z0) - w.omega * t + w.phase;
+      const c = w.q * w.amp * Math.cos(theta) * shallow;
+      x += c * w.dx;
+      z += c * w.dz;
+      height += w.amp * Math.sin(theta) * shallow;
+    }
+  if (open > 0)
+    for (const w of sea.swell) {
+      const theta = w.k * (w.dx * x0 + w.dz * z0) - w.omega * t + w.phase;
+      const c = w.q * w.amp * Math.cos(theta) * open;
+      x += c * w.dx;
+      z += c * w.dz;
+      height += w.amp * Math.sin(theta) * open;
+    }
+  out.x = x;
+  out.z = z;
+  out.height = height;
+  out.depth = depth;
+}
+
+/** At most this many steps to find the point of water that has moved to a spot; it stops sooner, within a millimeter. */
+const inverseSteps = 6;
+const moved = { x: 0, z: 0, height: 0, depth: 0 };
+
+/**
+ * The surface's height above sea level at (x, z) and time t: the waves and swell of the point
+ * of water that has moved there (found in a few fixed-point steps; they converge because the
+ * sea's fold stays under 1), plus wakes calmed by its depth. A hull `owner` doesn't feel its
+ * own newest wake.
+ */
+export function seaSurface(sea: Sea, x: number, z: number, t: number, owner?: string) {
+  let x0 = x,
+    z0 = z;
+  moveWater(sea, x0, z0, t, moved);
+  for (let i = 0; i < inverseSteps; i++) {
+    const ex = moved.x - x,
+      ez = moved.z - z;
+    if (ex * ex + ez * ez < 1e-6) break;
+    x0 -= ex;
+    z0 -= ez;
+    moveWater(sea, x0, z0, t, moved);
+  }
+  const height = moved.height,
+    depth = moved.depth;
+  const wake = sea.wakes ? sea.wakes.height(x, z, t, owner) * shallows(depth) : 0;
+  return { height: height + wake, depth };
 }
 
 const smoothstep = (a: number, b: number, v: number) => {
@@ -170,6 +277,7 @@ export function swellUniforms(set: Wave[]) {
   return {
     waves: set.flatMap((w) => [w.dx * w.k, w.dz * w.k, w.omega, w.amp]),
     phases: set.map((w) => w.phase),
+    chop: set.map((w) => w.q),
     total: set.reduce((s, w) => s + w.amp, 0),
   };
 }
@@ -202,7 +310,7 @@ export class Ripples {
   /** Extra surface height from ripples (same formula as the shader). */
   height(x: number, z: number, t: number) {
     let h = 0;
-    for (const r of this.active(t)) h += rippleAt(Math.hypot(x - r.x, z - r.z), t - r.t0, r.strength);
+    for (const r of this.list) h += rippleAt(Math.hypot(x - r.x, z - r.z), t - r.t0, r.strength);
     return h;
   }
 }
@@ -220,10 +328,12 @@ export function waveShaderSource() {
   return `
 uniform vec4 uWaves[4];   // (dx·k, dz·k, omega, amp)
 uniform vec4 uPhases;
+uniform vec4 uChop;       // each wave's steepness q
 uniform vec4 uRipples[16]; // (x, z, age, strength)
 uniform float uTime;
 uniform vec4 uSwell[2];   // (dx·k, dz·k, omega, amp)
 uniform vec3 uSwellPhases; // (phase 0, phase 1, total amplitude)
+uniform vec2 uSwellChop;
 
 float rawSwell(vec2 p) {
   return uSwell[0].w * sin(dot(uSwell[0].xy, p) - uSwell[0].z * uTime + uSwellPhases.x)
@@ -246,15 +356,55 @@ float rippleAt(float d, float age, float strength) {
   return strength * 0.06 * sin(8.0 * (d - front)) * (1.0 - age / ${rippleLife.toFixed(1)}) * exp(-d * 0.3);
 }
 
-float waveHeight(vec2 p, float depth) {
+float rippleHeight(vec2 p) {
   float h = 0.0;
-  h += uWaves[0].w * sin(dot(uWaves[0].xy, p) - uWaves[0].z * uTime + uPhases.x);
-  h += uWaves[1].w * sin(dot(uWaves[1].xy, p) - uWaves[1].z * uTime + uPhases.y);
-  h += uWaves[2].w * sin(dot(uWaves[2].xy, p) - uWaves[2].z * uTime + uPhases.z);
-  h += uWaves[3].w * sin(dot(uWaves[3].xy, p) - uWaves[3].z * uTime + uPhases.w);
-  h *= clamp(depth / 2.0, 0.0, 1.0);
   for (int i = 0; i < 16; i++) h += rippleAt(length(p - uRipples[i].xy), uRipples[i].z, uRipples[i].w);
   return h;
+}
+
+// One Gerstner wave's (sideways x, height, sideways z) for the water resting at p.
+vec3 gerstner(vec4 w, float phase, float q, vec2 p) {
+  float theta = dot(w.xy, p) - w.z * uTime + phase;
+  vec2 d = w.xy / max(1e-6, length(w.xy));
+  float c = q * w.w * cos(theta);
+  return vec3(d.x * c, w.w * sin(theta), d.y * c);
+}
+
+// Where the waves and swell move the water resting at p: (sideways x, height, sideways z).
+// 'shallow' calms the wind waves (depth / 2 m), 'open' the swell (its reach).
+vec3 seaOffset(vec2 p, float shallow, float open) {
+  vec3 o = gerstner(uWaves[0], uPhases.x, uChop.x, p) + gerstner(uWaves[1], uPhases.y, uChop.y, p)
+         + gerstner(uWaves[2], uPhases.z, uChop.z, p) + gerstner(uWaves[3], uPhases.w, uChop.w, p);
+  o *= shallow;
+  if (open > 0.0) o += (gerstner(uSwell[0], uSwellPhases.x, uSwellChop.x, p) + gerstner(uSwell[1], uSwellPhases.y, uSwellChop.y, p)) * open;
+  return o;
+}
+
+// One wave's share of the surface's slope (d height / d x, d height / d z) and of how it
+// bunches the water (xx, zz, xz), for the water resting at p, times 'scale'.
+void gerstnerSlope(vec4 w, float phase, float q, vec2 p, float scale, inout vec2 slope, inout vec3 bunch) {
+  float theta = dot(w.xy, p) - w.z * uTime + phase;
+  float k = max(1e-6, length(w.xy));
+  vec2 d = w.xy / k;
+  float ka = k * w.w * scale;
+  slope += ka * cos(theta) * d;
+  bunch += q * ka * sin(theta) * vec3(d.x * d.x, d.y * d.y, d.x * d.y);
+}
+
+// The sea's shape at the water resting at p: (slope x, slope z, Jacobian, normal's up part).
+// The Jacobian is 1 on flat water and falls toward 0 where crests bunch up: whitecaps.
+vec4 seaShape(vec2 p, float shallow, float open) {
+  vec2 slope = vec2(0.0);
+  vec3 b = vec3(0.0);
+  gerstnerSlope(uWaves[0], uPhases.x, uChop.x, p, shallow, slope, b);
+  gerstnerSlope(uWaves[1], uPhases.y, uChop.y, p, shallow, slope, b);
+  gerstnerSlope(uWaves[2], uPhases.z, uChop.z, p, shallow, slope, b);
+  gerstnerSlope(uWaves[3], uPhases.w, uChop.w, p, shallow, slope, b);
+  if (open > 0.0) {
+    gerstnerSlope(uSwell[0], uSwellPhases.x, uSwellChop.x, p, open, slope, b);
+    gerstnerSlope(uSwell[1], uSwellPhases.y, uSwellChop.y, p, open, slope, b);
+  }
+  return vec4(slope, (1.0 - b.x) * (1.0 - b.y) - b.z * b.z, 1.0 - b.x - b.y);
 }
 `;
 }
@@ -264,6 +414,7 @@ export function waveUniforms(set: Wave[]) {
   return {
     waves: set.flatMap((w) => [w.dx * w.k, w.dz * w.k, w.omega, w.amp]),
     phases: set.map((w) => w.phase),
+    chop: set.map((w) => w.q),
   };
 }
 
