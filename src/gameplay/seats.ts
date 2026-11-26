@@ -69,7 +69,7 @@ function boatSeats(spec: BoatSpec): Vec3[] {
     for (const z of [stern - 1.9, stern - 1.0]) for (const x of [-1.2, 1.2]) out.push([x, spec.depth + 1.15, z]);
   } else {
     out.push([...spec.eye], [-ex, ey, ez]);
-    const back = spec.style === 'runabout' ? hullShape(spec).stern - 0.5 : ez + 0.9;
+    const back = spec.style === 'runabout' ? hullShape(spec).stern - 0.5 : spec.style === 'speedboat' ? ez + 1.0 : ez + 0.9;
     const across = spec.style === 'runabout' ? [-0.65, 0, 0.65] : [-0.55, 0.55];
     for (const x of across) out.push([x, ey - 0.03, back]);
   }

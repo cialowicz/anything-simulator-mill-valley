@@ -281,7 +281,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     const dock = marinaDock(world, m);
     return dock ? [dock] : [];
   });
-  world.docks = [...(sea ? [sea.dock] : []), ...harbors.map((h) => h.dock)];
+  world.docks = [...(sea ? [sea.dock, ...sea.fingers] : []), ...harbors.map((h) => h.dock)];
   if (sea) vehicles.push({ id: 'beaver', model: 'beaver', ...sea.spots.beaver }, { id: 'cub', model: 'cub', ...sea.spots.cub });
   harbors.forEach((h, i) => h.spots.forEach((spot) => vehicles.push({ id: `marina-${i}-${spot.model}`, model: spot.model, x: spot.x, z: spot.z, yaw: spot.yaw })));
   const hawkHill = hilltop(37.88359183428171, -122.53014940189036);

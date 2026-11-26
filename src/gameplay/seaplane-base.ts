@@ -1,6 +1,7 @@
 // The seaplane base: a wooden dock run out from the shore nearest Seaplane Adventures on
-// Redwood Highway, with the de Havilland Beaver and the Piper Super Cub moored either side
-// of it, noses toward open water. The map's water is found at load time, so the base follows
+// Redwood Highway, forking at its end into two fingers, with the de Havilland Beaver moored
+// outside one and the Piper Super Cub outside the other, noses toward open water. The fingers
+// spread apart, so each airplane taxis straight out clear of the other's wings. The map's water is found at load time, so the base follows
 // the shoreline wherever the map build puts it.
 import type { PhysicsWorld } from '../physics/world';
 import { type Dock, type Place, type Point } from '../world/map';
@@ -36,10 +37,18 @@ export const mooringRules = {
   swing: Math.PI / 4,
   /** Open water the airplanes need ahead of them to taxi out. */
   ahead: 40,
+  /** The dock forks at its end into two fingers this long, each turned this far off its line. */
+  finger: 12,
+  fork: Math.PI / 6,
+  /** How far along its finger each airplane's center is moored. */
+  moor: 9,
 };
 
 export interface SeaplaneBase {
+  /** The dock from the shore out to the fork. */
   dock: Dock;
+  /** The two fingers from the fork: the Beaver's, then the Cub's. */
+  fingers: [Dock, Dock];
   spots: { beaver: Place; cub: Place };
   /** Where you arrive by fast travel: on the dock, near its shore end, facing the water. */
   arrival: Place;
@@ -109,26 +118,32 @@ function layOut(world: PhysicsWorld, end: Point, depth: (x: number, z: number) =
   const u = { x: Math.cos(out + best.turn), z: Math.sin(out + best.turn) };
   shore = { x: end.x - u.x * nearest, z: end.z - u.z * nearest };
   const n = { x: -u.z, z: u.x };
-  const yaw = Math.atan2(-u.x, -u.z);
-  const at = (along: number, across: number): Point => ({ x: end.x + u.x * along + n.x * across, z: end.z + u.z * along + n.z * across });
-  // Clear water ahead to taxi out.
-  for (let s = 4; s <= r.ahead; s += 4) for (const side of [-8, 0, 8]) if (depth(at(s, side).x, at(s, side).z) < r.floatDepth) return null;
-  // The Beaver at the end on one side, the Cub a little nearer the shore on the other, so
-  // their high wings, which reach out over the dock, never overlap.
+  // The fork: the Beaver's finger turned toward +n, the Cub's toward −n. Each airplane lies
+  // outside its finger, its nose along it, so their high wings reach in over the fingers, and
+  // the fingers spread apart, so neither airplane's way out crosses the other's wings.
   const offset = (spec: PlaneSpec) => r.dockWidth / 2 + spec.floats!.x + spec.floats!.width / 2 + r.gap;
-  const beaver = at(-5, offset(specs.beaver));
-  const cub = at(-12.5, -offset(specs.cub));
-  for (const [spot, spec] of [
-    [beaver, specs.beaver],
-    [cub, specs.cub],
-  ] as [Point, PlaneSpec][]) {
-    const f = spec.floats!;
+  const moorings = ([1, -1] as const).map((side) => {
+    const c = Math.cos(r.fork),
+      sn = Math.sin(r.fork) * side;
+    const f = { x: u.x * c + n.x * sn, z: u.z * c + n.z * sn };
+    // Out to the side, away from the other finger.
+    const o = { x: (n.x * c - u.x * Math.sin(r.fork)) * side, z: (n.z * c - u.z * Math.sin(r.fork)) * side };
+    const spec = side > 0 ? specs.beaver : specs.cub;
+    const spot = { x: end.x + f.x * r.moor + o.x * offset(spec), z: end.z + f.z * r.moor + o.z * offset(spec) };
+    return { f, o, spec, spot, yaw: Math.atan2(-f.x, -f.z), tip: { x: end.x + f.x * r.finger, z: end.z + f.z * r.finger } };
+  });
+  for (const { f, o, spec, spot, yaw, tip } of moorings) {
+    // The finger out over deep water, and clear water ahead of the airplane to taxi out.
+    if (depth(tip.x, tip.z) < r.depth) return null;
+    for (let s = 4; s <= r.ahead; s += 4)
+      for (const side of [-8, 0, 8]) if (depth(spot.x + f.x * s + o.x * side, spot.z + f.z * s + o.z * side) < r.floatDepth) return null;
+    const fl = spec.floats!;
     const c = Math.cos(yaw),
       s = Math.sin(yaw);
     for (const side of [-1, 0, 1])
-      for (const z of [f.front, (f.front + f.back) / 2, f.back]) {
-        const x = spot.x + side * f.x * c + z * s,
-          zz = spot.z - side * f.x * s + z * c;
+      for (const z of [fl.front, (fl.front + fl.back) / 2, fl.back]) {
+        const x = spot.x + side * fl.x * c + z * s,
+          zz = spot.z - side * fl.x * s + z * c;
         if (depth(x, zz) < r.floatDepth) return null;
       }
     // Wings clear of buildings and anything standing in the water.
@@ -138,9 +153,12 @@ function layOut(world: PhysicsWorld, end: Point, depth: (x: number, z: number) =
   // From 4 m up the bank out to the end.
   const a = { x: shore.x - u.x * 4, z: shore.z - u.z * 4 };
   const dock: Dock = { a, b: { ...end }, width: r.dockWidth, y: deck };
+  const [beaver, cub] = moorings;
+  const finger = (m: (typeof moorings)[number]): Dock => ({ a: { ...end }, b: m.tip, width: r.dockWidth, y: deck });
   return {
     dock,
-    spots: { beaver: { ...beaver, yaw }, cub: { ...cub, yaw } },
-    arrival: { x: shore.x + u.x * 2, z: shore.z + u.z * 2, yaw },
+    fingers: [finger(beaver), finger(cub)],
+    spots: { beaver: { ...beaver.spot, yaw: beaver.yaw }, cub: { ...cub.spot, yaw: cub.yaw } },
+    arrival: { x: shore.x + u.x * 2, z: shore.z + u.z * 2, yaw: Math.atan2(-u.x, -u.z) },
   };
 }

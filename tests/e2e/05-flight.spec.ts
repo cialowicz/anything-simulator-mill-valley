@@ -287,7 +287,29 @@ test('seaplane: walk the dock to the Super Cub and take off from the water', asy
   await page.getByRole('button', { name: 'Seaplane base' }).click();
   await captureMouse(page, 'Resume');
   await advanceTime(page, 240);
-  // Down the dock until the Cub's door is in reach.
+  // Down the dock to where it forks, then out along the Cub's finger until its door is in reach.
+  const fork = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    return (game.world as import('../../src/world/map').MillValley).docks[0].b;
+  });
+  const near = async (p: { x: number; z: number }, d: number) => {
+    const s = await state(page);
+    return Math.hypot(s.x - p.x, s.z - p.z) < d;
+  };
+  await page.keyboard.down('w');
+  for (let i = 0; i < 60 && !(await near(fork, 1.5)); i++) await advanceTime(page, 250);
+  await page.keyboard.up('w');
+  expect(await near(fork, 1.5)).toBe(true);
+  // Turn toward the Cub's door on the dock side, its nearer one (on foot, the mouse turns you 0.0025 rad a pixel).
+  const turn = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const w = game.walker;
+    const doors = [-1, 1].map((side) => game.entryPoint('cub', side));
+    const door = doors.reduce((a, b) => (Math.hypot(a.x - w.x, a.z - w.z) < Math.hypot(b.x - w.x, b.z - w.z) ? a : b));
+    const want = Math.atan2(-(door.x - w.x), -(door.z - w.z));
+    return Math.atan2(Math.sin(want - w.yaw), Math.cos(want - w.yaw));
+  });
+  await look(page, -turn / 0.0025, 0);
   await page.keyboard.down('w');
   for (let i = 0; i < 60 && !(await page.locator('#prompt').textContent())?.includes('Super Cub'); i++) await advanceTime(page, 250);
   await page.keyboard.up('w');
