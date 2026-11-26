@@ -8,7 +8,7 @@ export type HeroId = SuitId;
 export const heroIds: HeroId[] = ['webshot', 'wolfclaw', 'eyeblast', 'steelsuit', 'billionaire', 'hangreen'];
 
 /** A power picked with the number keys (more come with each phase). */
-export type PowerId = 'claws' | 'web';
+export type PowerId = 'claws' | 'web' | 'blaster' | 'missiles';
 
 /** A blow in reach: a punch or a slash. */
 export interface MeleeStats extends WeaponStats {
@@ -25,6 +25,9 @@ export const powerStats: Record<PowerId, MeleeStats> = {
   claws: { name: 'Claws', damage: 60, rate: 0.3, range: 2.2, spread: 140 * degree, pellets: 0, shove: 5, matchDamage: 30 },
   // Webs tie things up rather than hurt them (src/gameplay/web.ts); a webbed player takes 1.
   web: { name: 'Web', damage: 0, rate: webRules.rate, range: webRules.range, spread: 0, pellets: 1, shove: 0, matchDamage: 1 },
+  // Steelsuit's palm bolts, and his shoulder missiles (which burst like RPG rockets).
+  blaster: { name: 'Blasters', damage: 30, rate: 0.3, range: 80, spread: 0, pellets: 1, shove: 8, matchDamage: 18 },
+  missiles: { name: 'Missiles', damage: 0, rate: 1, range: 300, spread: 0, pellets: 1, shove: 0, matchDamage: 0 },
 };
 
 /**
@@ -133,7 +136,7 @@ export const heroStats: Record<HeroId, HeroStats> = {
     jump: 5,
     landing: 30,
     punch: punch(35, 5),
-    powers: [],
+    powers: ['blaster', 'missiles'],
   },
   billionaire: {
     name: 'Brooding Benevolent Billionaire',
@@ -234,6 +237,8 @@ export class Powers {
     this.cooldown += this.stats.rate;
     const b = this.blows++;
     if (this.current === 'claws') return { power: 'claws', hand: clawHands[b % 4], move: b % 2 ? 'jab' : 'swipe' };
+    // Missiles go from alternate shoulders, starting on the left.
+    if (this.current === 'missiles') return { power: 'missiles', hand: b % 2 ? 'right' : 'left' };
     return { power: this.current ?? 'punch', hand: b % 2 ? 'left' : 'right' };
   }
 }

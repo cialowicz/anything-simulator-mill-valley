@@ -1,6 +1,6 @@
 # Superheroes
 
-**Status** — Phases 1 and 2 implemented; phases 3–5 approved, not started
+**Status** — Phases 1 and 2 and Steelsuit (phase 3) implemented; Eyeblast and phases 4–5 approved, not started
 
 Play as a superhero instead of a regular person. You're a regular person unless you choose otherwise. The menu asks whether you play as a **Human** or a **Superhero**, and a superhero is one of six: Webshot, Wolfclaw, Eyeblast, Steelsuit, Brooding Benevolent Billionaire and Mr. Hangreen. Each has his own suit, built in code like everyone else (see [the low-poly look](07-low-poly-look.md)), and his own powers. Heroes work in multiplayer: other players see your suit, and your powers hit their townspeople and them in a match.
 
@@ -88,6 +88,31 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 - Other players see your swing line, and anyone tied up in a cocoon, on their screens too.
 - In a shared town, webs go to the server like any hit. Townspeople, animals, monsters, officers and cars stay tied up for everyone, and their cocoons come with the town's updates.
 
+## Steelsuit (phase 3)
+
+**1** is his blasters (ready when you become him) and **2** his missiles.
+
+### Flying
+
+- **Jump, then press Space again in the air** to fly. In flight he hovers: gravity doesn't pull him down.
+- **W**/**S** fly forward and back and **A**/**D** sideways, at up to 14 m/s, toward where you face. **Space** climbs and **C** descends, at up to 9 m/s. Let go and he slows to a hover (in about half a second).
+- **Shift** with **W** boosts: he flies the way you look, up or down too, speeding up to 60 m/s.
+- He leans into the way he's moving, up to 25° when cruising. Boosting, he flies flat out, head first, along his path. Flames burn under his boots, and under his palms when hovering.
+- **Land** by coming down onto the ground without holding Space; he walks off. Coming down faster than his safe landing (30 m/s) hurts. Touching the water drops him in to swim.
+- Buildings and hills stop him, as anyone on foot. He can fly up to 1,500 m above the sea.
+- A big blast knocks him out of the air.
+
+### Blasters and missiles
+
+- While he has a power picked, on the ground or hovering, the camera looks over his shoulder with a crosshair, like a gun; boosting, it follows behind.
+- **Blasters** (**1**): a click fires a bright bolt from his palm along the crosshair, up to 80 m, every 0.3 s, his arm thrown out after it. It does 30 damage and shoves what it hits 8 m/s. People within 40 m run, as from a gunshot.
+- **Missiles** (**2**): a click fires a missile from alternate shoulders toward whatever is under the crosshair, every 1 s. It flies and bursts like an RPG rocket (and can hurt him close up).
+- In a match, a blaster bolt does 18 to another player; missiles count as RPG rockets.
+
+### Seen by others
+
+- Other players see him fly: leaning, flat out when boosting, with his boot flames.
+
 ## In multiplayer
 
 - Your hero goes out with your look, so other players see your suit, and Wolfclaw's drawn claws.
@@ -96,7 +121,7 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 
 ## Later phases
 
-- **Phase 3: Steelsuit and Eyeblast.** Steelsuit flies, hovering and boosting, and fires blaster shots. Eyeblast fires a red beam from his visor that knocks things back.
+- **Phase 3, Eyeblast.** He fires a red beam from his visor that knocks things back.
 - **Phase 4: Brooding Benevolent Billionaire.** He throws wingblades, jumps and glides on his cape, and has his own car that he can call to him.
 - **Phase 5: Mr. Hangreen.** He leaps huge distances, ground-pounds, throws cars, and smashes through trees, poles, fences and parked cars. Buildings stay standing.
 
@@ -117,5 +142,9 @@ These checks are unit tests in `tests/unit/heroes.test.ts`, `tests/unit/characte
 | Swinging | Holding the click while looking up lifts Webshot off the ground and carries him forward, never farther from the anchor than the line. The anchor is ahead and high above, and never so low that the swing would touch the ground. Letting go keeps his speed in the air, and he lands unhurt. Holding again in the air starts a new swing. Aimed level, holding doesn't swing. |
 | Webbed in a match | A web on another player in a match does 1 damage, named "web", and a player it hits can't move for 1.5 s. The server accepts a web from 30 m. |
 | Webs over the network | A webbed person's, dog's, car's and officer's time left, and a webbed animal's or monster's state, go out with the town and come back. A foot pose with a swing line's anchor, or tied up, parses. |
+| Flying | As Steelsuit, Space in the air takes off; on the ground Space only jumps. In flight he hovers in place with no keys, climbs on Space and descends on C at 9 m/s, cruises at 14 m/s on W, and boosts toward where he looks (up too) to 60 m/s with Shift and W. Coming down onto the ground without Space lands him unhurt; a boost into the ground faster than 30 m/s hurts. A wall stops him. Another hero can't fly. |
+| Blasters and missiles | A blaster bolt hits someone 20 m ahead and knocks them over, does 30 to a coyote, and fires every 0.3 s. A missile flies toward the crosshair and bursts, every 1 s, from alternate shoulders. In a match, a bolt on another player does 18, named "blaster"; the server accepts one from 80 m. |
+| Flying over the network | A foot pose that's hovering or boosting parses. |
+| In the browser (e2e), Steelsuit | As Steelsuit, jump and press Space: he takes off, climbs on Space, and lands. A blaster bolt knocks over a person ahead. |
 | In the browser (e2e) | As Webshot, click at a person ahead: they're wrapped in a cocoon. Look up and hold: you swing up off the street and forward, then let go and land. |
 | In the browser (e2e), phase 1 | Pick **Superhero**, then **Wolfclaw**: the suit shows and the choice survives a reload. Press **1** and slash a person beside you: they fall over. Pick **Human**: your own character is back. |

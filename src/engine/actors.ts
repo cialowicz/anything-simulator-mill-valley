@@ -8,7 +8,7 @@ import { Helicopter } from '../physics/helicopter';
 import { leanAngle, postureOf, specs, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
 import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
-import { carModel, carParts, clawModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
+import { carModel, carParts, clawModel, flameModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
 import { beaconColor } from '../gameplay/police';
 import { dent, engineAt, stage } from '../gameplay/damage';
 import { MeshData, orientToward, type Vec3 as V } from '../world/lowpoly';
@@ -23,6 +23,7 @@ import { charredMaterial, glowMaterial, haloMaterial, lowPolyMaterial, meshEntit
 import { haloRadius, navState, type NavColor } from '../gameplay/nav-lights';
 import { frontOf } from '../world/models/headlight-pool';
 import { foldPoint } from '../gameplay/gear';
+import { armorRules } from '../gameplay/armor';
 import { navColors } from '../world/models/vehicles';
 
 const meshes = new Map<string, Mesh>();
@@ -725,9 +726,13 @@ export class WalkerActor {
   webbed = false;
   /** The right arm out straight this way (body frame), as when shooting a web. */
   reach: V3 | null = null;
+  /** Flying in Steelsuit's armor: his velocity, and boosting. */
+  flying: { velocity: V3; boost: boolean } | null = null;
+  private flames: Entity[] = [];
   private clawBlades: Entity[] = [];
-  /** The body's height (a hero stands his own). */
+  /** The body's height (a hero stands his own), and how far below the knee the soles are. */
   private height: number;
+  private sole: number;
   constructor(
     private readonly app: AppBase,
     private readonly world: PhysicsWorld,
@@ -736,9 +741,31 @@ export class WalkerActor {
     this.look = look;
     const model = personModel(look);
     this.height = model.height;
+    this.sole = -model.parts.leftShin.mesh.bounds().min[1];
     this.person = new PersonActor(app, lookKey(look), model);
     this.bones = skeleton(model);
     this.rig = bodyRig(model);
+  }
+
+  /** Thruster flames under the boots, and the palms when hovering; they flicker, longer when boosting. */
+  private showFlames(on: boolean, boost: boolean) {
+    if (on && !this.flames.length) {
+      const mesh = cached(this.app, 'flame', flameModel);
+      for (const part of ['leftShin', 'rightShin', 'leftForearm', 'rightForearm'] as const) {
+        const e = meshEntity(this.app.graphicsDevice, 'Flame', mesh, { castShadows: false });
+        e.setLocalPosition(0, part.endsWith('Shin') ? -this.sole : -this.rig.lower - 0.06, 0);
+        this.person.part(part).addChild(e);
+        this.flames.push(e);
+      }
+    }
+    this.flames.forEach((e, i) => {
+      const hand = i >= 2;
+      e.enabled = on && (!hand || !boost);
+      if (!e.enabled) return;
+      const flicker = 0.8 + Math.random() * 0.4;
+      const length = (boost ? 0.7 : hand ? 0.22 : 0.4) * flicker;
+      e.setLocalScale(1, length, 1);
+    });
   }
 
   /** Shows or hides the claws out of both fists. */
@@ -813,9 +840,11 @@ export class WalkerActor {
     this.person.root.destroy();
     this.weapon = null;
     this.clawBlades = [];
+    this.flames = [];
     this.look = look;
     const model = personModel(look);
     this.height = model.height;
+    this.sole = -model.parts.leftShin.mesh.bounds().min[1];
     this.person = new PersonActor(this.app, lookKey(look), model);
     this.bones = skeleton(model);
     this.rig = bodyRig(model);
@@ -873,9 +902,11 @@ export class WalkerActor {
       getUp: w.getUp < 1 ? w.getUp : undefined,
       // Up the web line, or out toward a web just shot.
       reach: this.web && !t ? new V3(0.1, 1, -0.12) : (this.reach ?? undefined),
+      fly: this.flying && !t ? (this.flying.boost ? 'boost' : 'hover') : undefined,
     });
     this.hold(hold?.weapon ?? null, pose.prop);
     this.showClaws(this.claws && !t);
+    this.showFlames(Boolean(this.flying) && !t, this.flying?.boost ?? false);
     if (!visible) return;
     this.person.apply(pose);
     if (t) {
@@ -899,13 +930,28 @@ export class WalkerActor {
       return;
     }
     this.lift = 0;
+    if (this.flying) {
+      // Leaning into the way he moves; boosting, flat out along his path, head first.
+      const v = this.flying.velocity;
+      const flat = Math.hypot(v.x, v.z);
+      let up = new Vec3(0, 1, 0);
+      if (this.flying.boost && v.length() > 5) up = new Vec3(v.x, v.y, v.z).normalize();
+      else if (flat > 0.3) {
+        const a = Math.min(armorRules.maxLean, flat * armorRules.lean * (Math.PI / 180));
+        up = new Vec3((v.x / flat) * Math.sin(a), Math.cos(a), (v.z / flat) * Math.sin(a));
+      }
+      const turn = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0);
+      const axis = new Vec3().cross(Vec3.UP, up);
+      const lean = axis.length() > 1e-4 ? new Quat().setFromAxisAngle(axis.normalize(), (Math.acos(Math.min(1, up.y)) * 180) / Math.PI) : new Quat();
+      this.person.tumble(new Vec3(w.x + up.x * 0.95, w.y + up.y * 0.95, w.z + up.z * 0.95), new Quat().mul2(lean, turn));
+      return;
+    }
     if (this.web) {
       // Hanging from the line: the body leans along it, facing the way you're headed.
       const up = new Vec3(this.web.x - w.x, this.web.y - w.y, this.web.z - w.z).normalize();
       const turn = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0);
       const axis = new Vec3().cross(Vec3.UP, up);
-      const angle = Math.asin(Math.min(1, axis.length()));
-      const lean = axis.length() > 1e-4 ? new Quat().setFromAxisAngle(axis.normalize(), (angle * 180) / Math.PI) : new Quat();
+      const lean = axis.length() > 1e-4 ? new Quat().setFromAxisAngle(axis.normalize(), (Math.acos(Math.min(1, up.y)) * 180) / Math.PI) : new Quat();
       const q = new Quat().mul2(lean, turn);
       this.person.tumble(new Vec3(w.x + up.x * 0.95, w.y + up.y * 0.95, w.z + up.z * 0.95), q);
       return;

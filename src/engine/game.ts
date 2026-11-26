@@ -826,6 +826,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         audio.swing(shot.hit !== null && shot.hit !== 'world');
         continue;
       }
+      if (shot.weapon === 'blaster') {
+        // From Steelsuit's palm, his arm thrown out after it.
+        effects.shot({ ...shot, from: walker.rightHand() });
+        lastWeb = { at: elapsed, pitch: game.lookPitch };
+        audio.blaster();
+        continue;
+      }
       // A hand gun's flash starts at its drawn muzzle (in first person the hero isn't drawn).
       const muzzle = shot.weapon === 'pistol' || shot.weapon === 'shotgun' || shot.weapon === 'rifle' || shot.weapon === 'rpg' ? walker.muzzle() : null;
       effects.shot(muzzle ? { ...shot, from: muzzle } : shot);
@@ -1249,6 +1256,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     walker.claws = game.powers.current === 'claws';
     walker.web = game.mode === 'foot' ? (game.walker.swing?.anchor ?? null) : null;
     walker.webbed = game.webbed > 0;
+    walker.flying = game.mode === 'foot' && game.walker.flight ? game.walker.flight : null;
     // The arm out toward a web just shot.
     walker.reach = lastWeb && elapsed - lastWeb.at < 0.3 ? new V3(0, Math.sin(lastWeb.pitch), -Math.cos(lastWeb.pitch)) : null;
     if (bike && saddle && bike.spec.kind === 'car') walker.ride(dt, saddle, bike.spec.style, bike.physics.speed, bike.spec.wheelRadius);

@@ -23,7 +23,7 @@ interface Effect {
 
 export class Effects {
   private live: Effect[] = [];
-  private meshes: Record<'tracer' | 'flash' | 'dust' | 'spark' | 'pow' | 'rocket' | 'smoke' | 'fire' | 'core' | 'flame' | 'soot' | 'debris', Mesh>;
+  private meshes: Record<'tracer' | 'bolt' | 'flash' | 'dust' | 'spark' | 'pow' | 'rocket' | 'smoke' | 'fire' | 'core' | 'flame' | 'soot' | 'debris', Mesh>;
   private seed = 7;
   /** Vehicle explosions drawn so far (for tests). */
   explosions = 0;
@@ -41,6 +41,11 @@ export class Effects {
     this.meshes = {
       // A unit-long bar along -z from the origin.
       tracer: make((m) => m.box(0, 0, -0.5, 0.03, 0.03, 1, 0xfff1a8)),
+      // Steelsuit's blaster bolt: thicker, white-blue.
+      bolt: make((m) => {
+        m.box(0, 0, -0.5, 0.09, 0.09, 1, 0xbfefff);
+        m.box(0, 0, -0.5, 0.04, 0.04, 1.01, 0xffffff);
+      }),
       flash: make((m) => {
         m.blob(0, 0, 0, 0.09, 0.09, 0.16, 0xffd25a, 4);
         m.box(0, 0, -0.1, 0.22, 0.03, 0.03, 0xffe9a0);
@@ -99,7 +104,7 @@ export class Effects {
     flash.lookAt(to);
     const length = from.distance(to);
     if (length > 0.5) {
-      const tracer = this.add(this.meshes.tracer, from, 0.06, 1, 0, true);
+      const tracer = this.add(s.weapon === 'blaster' ? this.meshes.bolt : this.meshes.tracer, from, s.weapon === 'blaster' ? 0.12 : 0.06, 1, 0, true);
       tracer.lookAt(to);
       tracer.setLocalScale(1, 1, length);
     }

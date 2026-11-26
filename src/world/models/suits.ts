@@ -311,3 +311,11 @@ export function clawModel(): MeshData {
   }
   return m;
 }
+
+/** An armor thruster's flame: a bright cone 1 m long pointing down -y from the origin, white-hot at the nozzle. */
+export function flameModel(): MeshData {
+  const m = new MeshData();
+  m.cone([0, 0, 0], [0, -1, 0], 0.09, 7, { top: 0xfff6d8, bottom: 0xff8a1c });
+  m.cone([0, 0, 0], [0, -0.55, 0], 0.05, 6, 0xffffff);
+  return m;
+}

@@ -125,3 +125,59 @@ test('play as Webshot: web someone into a cocoon, then swing up off the street a
   expect(end.air).toBe(false);
   expect(end.fling).toBeNull();
 });
+
+test('play as Steelsuit: take off from a jump, climb, land, and knock someone over with a blaster', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low', async () => {
+    await page.locator('#play-as [data-mode="hero"]').click();
+    await page.getByRole('button', { name: /Steelsuit/ }).click();
+  });
+  expect(await playingAs(page)).toBe('steelsuit');
+  await advanceTime(page, 200);
+  await expect(page.locator('#ammo')).toHaveText('Blasters');
+  await expect(page.locator('#keys')).toContainText('Jump, then Space again to fly');
+  const walker = () =>
+    page.evaluate(() => {
+      const w = (window as unknown as { simulator: Sim }).simulator.game.walker;
+      return { y: w.y, flying: !!w.flight, air: w.airborne };
+    });
+  // Jump, then Space again in the air: flying.
+  await page.keyboard.press('Space');
+  await advanceTime(page, 150);
+  await page.keyboard.press('Space');
+  await advanceTime(page, 100);
+  const up = await walker();
+  expect(up.flying).toBe(true);
+  await expect(page.locator('#speed')).toContainText('Flying');
+  await page.keyboard.down('Space');
+  await advanceTime(page, 1500);
+  await page.keyboard.up('Space');
+  const high = await walker();
+  expect(high.y).toBeGreaterThan(up.y + 8);
+  // Down with C until he lands.
+  await page.keyboard.down('KeyC');
+  await advanceTime(page, 4000);
+  await page.keyboard.up('KeyC');
+  const down = await walker();
+  expect(down.flying).toBe(false);
+  expect(down.air).toBe(false);
+
+  // A blaster bolt at someone ahead, in line with the over-the-shoulder crosshair.
+  const personId = await page.evaluate(() => {
+    const { game, traffic } = (window as unknown as { simulator: Sim }).simulator;
+    const w = game.walker;
+    const p = [...traffic.people].filter((q) => !q.cycle && !q.dog).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
+    p.pace = 0.0001;
+    const yaw = p.yaw;
+    Object.assign(w, { x: p.x + Math.sin(yaw) * 6 - Math.cos(yaw) * 0.6, z: p.z + Math.cos(yaw) * 6 + Math.sin(yaw) * 0.6, y: p.y, yaw });
+    game.lookPitch = -0.1;
+    return p.id;
+  });
+  await advanceTime(page, 200);
+  await page.mouse.down();
+  await advanceTime(page, 100);
+  await page.mouse.up();
+  await advanceTime(page, 200);
+  const hit = await page.evaluate((id) => (window as unknown as { simulator: Sim }).simulator.traffic.people.find((q) => q.id === id)!.down, personId);
+  expect(hit).toBeGreaterThan(0);
+});

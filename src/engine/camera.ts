@@ -118,9 +118,8 @@ export class CameraRig {
         this.smoothed = null;
         return;
       }
-      // Webshot's webs aim like a gun on the ground (specs/37-superheroes.md); swinging, the chase view follows.
-      const webbing = sim.powers.current === 'web' && !sim.walker.swing && !sim.walker.fling;
-      const armed = sim.armory.current ?? (webbing ? 'web' : null);
+      // Webshot's webs and Steelsuit's blasters aim like a gun (specs/37-superheroes.md); swinging or boosting, the chase view follows.
+      const armed = sim.armory.current ?? (sim.aimingPower ? sim.powers.current : null);
       const zoom = armed === 'rifle' && sim.armory.aiming ? 3 : 1;
       cam.camera!.fov = 60 / zoom;
       if (armed && !sim.firstPerson) {

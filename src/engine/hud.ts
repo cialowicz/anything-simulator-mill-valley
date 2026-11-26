@@ -252,7 +252,11 @@ export function createHud(
                 ? 'Diving'
                 : w.swimming
                 ? 'Swimming'
-                : w.airborne
+                : w.flight
+                  ? w.flight.boost
+                    ? 'Boosting'
+                    : 'Flying'
+                  : w.airborne
                   ? 'Jumping'
                   : p.speed > 5
                     ? 'Running'
@@ -801,8 +805,7 @@ export function createHud(
       octx.restore();
     }
     // A crosshair for guns, a dot for the bat.
-    const webbing = game.powers.current === 'web' && !game.walker.swing && !game.walker.fling;
-    if ((game.armory.current || webbing) && !game.binoculars && game.mode === 'foot' && !game.paused && !game.helpless) {
+    if ((game.armory.current || game.aimingPower) && !game.binoculars && game.mode === 'foot' && !game.paused && !game.helpless) {
       const cx = w / 2,
         cy = h / 2;
       octx.strokeStyle = 'rgba(255,255,255,0.92)';
@@ -954,6 +957,15 @@ function heroKeys(game: Simulation) {
   const hero = heroStats[game.hero!];
   const powers = hero.powers.map((id, i) => `${i + 1} ${powerStats[id].name.toLowerCase()}`).join(' · ');
   const power = game.powers.current;
-  const click = power === 'web' ? 'Click web · Look up and hold to swing · Q put away' : power ? `Click ${power === 'claws' ? 'slash' : 'use'} · Q put away` : 'Click punch';
-  return (powers ? powers + ' · ' : '') + click + ' · ';
+  const click =
+    power === 'web'
+      ? 'Click web · Look up and hold to swing · Q put away'
+      : power === 'blaster' || power === 'missiles'
+        ? 'Click fire · Q put away'
+        : power
+          ? `Click ${power === 'claws' ? 'slash' : 'use'} · Q put away`
+          : 'Click punch';
+  // Steelsuit flies: from a jump, or in the air already.
+  const fly = game.hero !== 'steelsuit' ? '' : game.walker.flight ? 'Space up · C down · Shift+W boost · Come down to land · ' : 'Jump, then Space again to fly · ';
+  return (powers ? powers + ' · ' : '') + click + ' · ' + fly;
 }

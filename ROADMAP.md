@@ -96,6 +96,7 @@
 - [Lint and a pre-commit hook](specs/00-project-scaffold.md) — Stricter TypeScript checks (unused code, `override`, implicit returns, fall-through), ESLint for likely bugs only (unawaited promises, missed `switch` cases), and a pre-commit hook that typechecks, lints and unit-tests the staged files in a clean copy, so another session's unfinished work can't block a commit. CI lints too.
 - [Superheroes](specs/37-superheroes.md) — Play as a Human or a Superhero, picked in the menu: Webshot, Wolfclaw, Eyeblast, Steelsuit, Brooding Benevolent Billionaire or Mr. Hangreen, each in his own suit with his own toughness, healing, speed, jump and punch. Wolfclaw draws steel claws on 1, heals fast and hits hard. Other players see your suit, and heroes are evened out in matches.
 - [Webshot](specs/37-superheroes.md#webshot-phase-2) — Webs that wrap townspeople and officers in cocoons, hold monsters and animals and stop cars dead, and web-swinging: look up and hold to swing from a line high in the sky, pump with W, let go to fly and catch another line in the air. Cocoons and swing lines show for everyone in multiplayer. Wolfclaw now alternates a lunging swipe and a jab.
+- [Steelsuit](specs/37-superheroes.md#steelsuit-phase-3) — Jump and press Space again to fly: hover, cruise with WASD, climb and descend, and boost flat out the way you look with Shift+W, leaning into turns with flames under his boots, then come down to land. Blaster bolts from his palm knock things flying, and shoulder missiles burst like RPG rockets. Other players see him fly.
 - [Riding along through a hitch](specs/31-multiplayer.md#riding-together) — A passenger is no longer thrown out onto the road when the driver's device stalls or their Wi-Fi drops for a few seconds: the driver you ride with gets 15 s rather than everyone's 3, and a driver who disconnects still ends the ride at once. The multiplayer browser tests give up their lobby seats between tests (so the next test's first player is host) and draw smaller pages, so software-drawn CI runs keep up.
 
 ## In progress
@@ -169,7 +170,7 @@ Military base and armed vehicles, in phases with a check-in after each:
 
 1. ~~Play as a Human (the default) or a Superhero, picked in the menu and remembered: Webshot, Wolfclaw, Eyeblast, Steelsuit, Brooding Benevolent Billionaire and Mr. Hangreen, each in a code-built suit with his own toughness, healing, speed, jump and punch, and powers in place of the guns. Wolfclaw's claws, fast healing and strength. Suits and claws show in multiplayer, and heroes are evened out in matches.~~ Done.
 2. ~~Webshot: webs that tie up people, animals, monsters and cars, and web-swinging from a line shot up into the sky.~~ Done, with Wolfclaw's slashes now a lunging swipe and a jab in turn.
-3. Steelsuit flying with blaster shots, and Eyeblast's eye beam.
+3. ~~Steelsuit flying with blaster shots~~ Done, with shoulder missiles too. Next: Eyeblast's eye beam.
 4. Brooding Benevolent Billionaire: wingblades, jumping and gliding on his cape, and his own car that comes when he calls.
 5. Mr. Hangreen: huge leaps, a ground pound, throwing cars, and smashing through trees, poles, fences and parked cars.
 
