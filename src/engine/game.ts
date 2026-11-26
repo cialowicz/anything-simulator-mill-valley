@@ -53,7 +53,7 @@ import { GameClock, fogDistance, skyAt } from '../gameplay/sky';
 import { moonlightDirection } from '../gameplay/night-sky';
 import { NightSkyRenderer } from './night-sky';
 import { PostEffects } from './post';
-import { Wetness, hazeColor, postFor } from '../gameplay/graphics';
+import { Wetness, hazeColor, postFor, windDrift } from '../gameplay/graphics';
 import { SurfaceEffects } from './surface-effects';
 import { setNightGlow, useCameraRelativeProjection } from './meshes';
 import { AnimalRenderer } from './animals';
@@ -1210,8 +1210,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     nightSky.update(eye, clock.hour, under ? 0 : sky.stars * (1 - weather.haze * 0.9) * (1 - weather.rain), fogColor);
     scenery.lights.update(clock.hour);
     if (!game.paused) {
-      surfaceEffects.update(dt, game, game.time);
       wetness.step(dt, weather.rain);
+      // The rain wets the ground the tires grip as well as the roads' look.
+      world.wetness = wetness.level;
+      surfaceEffects.update(dt, game, game.time, { wetness: wetness.level, wind: windDrift(weather.wind, weather.direction) });
       scenery.setWetness(wetness.look());
     }
     document.body.classList.toggle('underwater', under);

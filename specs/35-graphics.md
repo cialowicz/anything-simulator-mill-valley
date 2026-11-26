@@ -2,7 +2,7 @@
 
 **Status** — Approved and implemented
 
-The low-poly town gets a finish: richer color and glowing lights at night on High, a blue haze over the far hills, longer shadows, and small touches that make driving feel physical: skid marks, dust on dirt roads, wet streets in the rain and spray off the water. Frame rate on the iPads comes first, so the costly parts are High-only. See [day and night](12-day-and-night.md) for the night lights and the sky.
+The low-poly town gets a finish: richer color and glowing lights at night on High, a blue haze over the far hills, longer shadows, and small touches that make driving feel physical: skid marks, dust, grass and mud flung off the wheels by the weather, wet streets in the rain and spray off the water. Frame rate on the iPads comes first, so the costly parts are High-only. See [day and night](12-day-and-night.md) for the night lights and the sky.
 
 ## By graphics level
 
@@ -36,9 +36,19 @@ The low-poly town gets a finish: richer color and glowing lights at night on Hig
 - Marks are strips the tire's width, laid down every 0.3 m, darker the harder the slide. They stay for 40 s and fade over their last 10 s. At most 600 segments are kept; the oldest go first.
 - Marks follow the ground and are drawn over the road without flickering.
 
-## Dust
+## Wheel debris
 
-- A car or bike on dirt, gravel or a fire road faster than 4 m/s kicks up tan dust behind each driven wheel, more the faster it goes. Puffs grow, drift and fade over 1.5 s. At most 120 puffs at once.
+What a wheel throws depends on the ground and the weather (`wheelDebris` in `src/gameplay/graphics.ts`), from each rear (driven-looking) wheel of a car and both wheels of a bike, faster than 4 m/s and more the faster it goes:
+
+| Weather | Pavement | Dirt, sand | Grass | Mud |
+| --- | --- | --- | --- | --- |
+| Clear | — | tan dust; a few pebbles | grass clippings | dry dust and clods |
+| Breezy, windy | — | dust, streaming downwind; pebbles | clippings, blown downwind | dust and clods, blown downwind |
+| Stormy (wet) | a mist of road spray off the tires | no dust: mud clods and spray | wet clumps of grass and mud | mud clods, thick and fast |
+
+- Dust and spray are puffs that grow and fade (dust over 1.5 s, road spray over 0.7 s; at most 120 dust and 100 road-spray puffs). Wind carries them: they drift toward the wind's speed and direction, a third of it for dust and half for spray.
+- Pebbles, clippings and clods are small solid bits flung up and back off the tire that arc under gravity, land and fade over 0.4 s. At most 160 bits at once. Clods are dark brown, wetter clods darker; clippings green.
+- How wet it is (see below) blends dry into wet: dust thins out as the ground wets (none past half wet), spray and clods grow with it.
 
 ## Wet roads
 
@@ -59,7 +69,8 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 | Lamp halos (`models.test.ts`) | Every car and motorcycle has a halo round each headlight (white) and taillight (red), centered on the lamp, bright in the middle and black at the rim. A bicycle has none. |
 | Haze | The haze color is bluer than the horizon at noon and the same as the horizon at night. |
 | Skid marks | A squealing wheel sliding at 4 m/s lays a segment every 0.3 m, darker than one sliding at 2.6 m/s; at 2 m/s, on dirt, or not squealing, none. Marks fade over their last 10 s and are gone after 40 s. Never more than 600 segments. |
-| Dust | A car at 10 m/s on dirt puffs dust; on pavement, or at 3 m/s on dirt, it doesn't. Puffs fade out by 1.5 s; never more than 120. |
+| Dust | In clear weather a car at 10 m/s on dirt puffs dust; on pavement, or at 3 m/s on dirt, it doesn't. Puffs fade out by 1.5 s; never more than 120. |
+| Wheel debris | Clear, a car at 12 m/s on dirt throws dust and pebbles, on grass clippings, on pavement nothing. Wet, on pavement it throws spray, on dirt clods and no dust, on mud more clods than on dirt. Under 4 m/s nothing. Wind carries dust downwind; with no wind it doesn't drift sideways. Bits fall under gravity, stop at the ground and are gone 0.4 s after landing; never more than 160. |
 | Wet roads | Dry roads are unchanged; heavy rain darkens them by 35% and makes them glossier; they are still wet 10 s after the rain stops and dry by 35 s. |
 | Spray | A boat at 6 m/s on the water sprays; one at 2 m/s, or a car on land, doesn't. |
-| In the browser (e2e, `35-graphics.spec.ts`) | High graphics turns on bloom at night, and Low turns it off. Driving at night on High, the beam casts shadows from a 2048 map; on Low it doesn't. Traffic shows its headlight pools at night and not by day. Skidding the Maluch leaves marks on the road. |
+| In the browser (e2e, `35-graphics.spec.ts`) | High graphics turns on bloom at night, and Low turns it off. Driving at night on High, the beam casts shadows from a 2048 map; on Low it doesn't. Traffic shows its headlight pools at night and not by day. Skidding the Maluch leaves marks on the road. Driving fast on a wet road throws spray, and the physics feels the wet. |

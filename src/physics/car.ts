@@ -2,7 +2,7 @@ import type { CarSpec } from '../gameplay/vehicles';
 import { Quat, V3, approach, clamp } from './math';
 import { RigidBody, gravity } from './rigid-body';
 import { Vehicle, Wheel } from './vehicle';
-import { grip as surfaceGrip, type PhysicsWorld } from './world';
+import { type PhysicsWorld } from './world';
 
 export interface CarControls {
   /** 0–1 accelerator; negative values drive in reverse. */
@@ -298,7 +298,7 @@ export class Car extends Vehicle {
     for (const w of this.wheels)
       if (w.front) {
         rest += w.stiffness * w.preload;
-        if (w.contact) grip += surfaceGrip[w.surface] * this.offroad(w) * w.load;
+        if (w.contact) grip += w.surfaceGrip * this.offroad(w) * w.load;
       }
     const now = this.spec.grip * clamp(grip / Math.max(rest, 1e-6), 0.25, 1.5);
     if (this.wheels.some((w) => w.front && w.contact)) this.frontShare += (now - this.frontShare) * (1 - Math.exp(-dt * 5));

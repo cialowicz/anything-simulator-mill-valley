@@ -23,6 +23,47 @@ export const rollingDrag: Record<Surface, number> = {
   water: 0.25,
 };
 
+/** Grip once soaked by rain: slipperier everywhere but sand, which packs firmer when damp. */
+export const wetGrip: Record<Surface, number> = {
+  pavement: 0.7,
+  dirt: 0.5,
+  grass: 0.4,
+  sand: 0.55,
+  mud: 0.3,
+  water: 0.3,
+};
+
+/** Rolling drag once soaked: wet dirt and mud bog down, damp sand rolls easier. */
+export const wetRollingDrag: Record<Surface, number> = {
+  pavement: 0.012,
+  dirt: 0.045,
+  grass: 0.06,
+  sand: 0.09,
+  mud: 0.12,
+  water: 0.25,
+};
+
+const blend = (dry: number, wet: number, wetness: number) => {
+  const k = Math.max(0, Math.min(1, wetness));
+  return k === 0 ? dry : dry + (wet - dry) * k;
+};
+
+/** A surface's grip at a wetness from 0 (dry) to 1 (soaked). */
+export function gripOn(surface: Surface, wetness: number) {
+  return blend(grip[surface], wetGrip[surface], wetness);
+}
+
+/** What to call the ground for the driving details: "Pavement", or "Wet pavement" once over a third wet. */
+export function surfaceLabel(surface: Surface, wetness: number) {
+  const wet = wetness > 1 / 3 && surface !== 'water';
+  return wet ? `Wet ${surface}` : surface.charAt(0).toUpperCase() + surface.slice(1);
+}
+
+/** A surface's rolling drag at a wetness from 0 (dry) to 1 (soaked). */
+export function rollingDragOn(surface: Surface, wetness: number) {
+  return blend(rollingDrag[surface], wetRollingDrag[surface], wetness);
+}
+
 export interface GroundHit {
   y: number;
   normal: V3;
@@ -42,6 +83,8 @@ export interface PhysicsWorld {
   /** Push-out for a vertical cylinder against buildings, or null when clear. */
   solid(x: number, z: number, radius: number, y0: number, y1: number): Contact | null;
   readonly waterLevel: number;
+  /** How wet the ground is from rain, 0 (dry) to 1 (soaked). Dry when left out. */
+  readonly wetness?: number;
 }
 
 export interface FlatWorldOptions {
@@ -53,6 +96,8 @@ export interface FlatWorldOptions {
   /** Ground height override, for tests that need water or bumps. */
   height?: (x: number, z: number) => number;
   waterLevel?: number;
+  /** How wet the ground is, 0 to 1. */
+  wetness?: number;
   /** Extra obstacles, like the map's tree trunks and street furniture. */
   obstacles?: (x: number, z: number, radius: number) => Obstacle[];
 }
@@ -150,6 +195,7 @@ export function flatWorld(options: FlatWorldOptions = {}): PhysicsWorld {
   const surface = options.surface ?? 'pavement';
   return {
     waterLevel: options.waterLevel ?? -1000,
+    wetness: options.wetness,
     ground(x, z) {
       const y = height(x, z);
       const n = options.height
