@@ -85,7 +85,8 @@ export function bikeModel(spec: CarSpec, paint: Color = spec.paint): BikeModel {
     const half = spec.width / 2;
     tube(body, [-half, stem[1], stem[2]], [half, stem[1], stem[2]], 0.012, style === 'roadBike' ? black : metal);
     if (style === 'roadBike') for (const s of [-1, 1]) tube(body, [s * half, stem[1], stem[2]], [s * half, stem[1] - 0.12, stem[2] - 0.08], 0.012, black);
-    for (const s of [-1, 1]) body.cylinder([s * (half - 0.09), stem[1], stem[2]], [s * half, stem[1], stem[2]], 0.017, 0.017, 6, black);
+    // Grips over the bar's ends, capping them (flush caps would flicker).
+    for (const s of [-1, 1]) body.cylinder([s * (half - 0.09), stem[1], stem[2]], [s * (half + 0.01), stem[1], stem[2]], 0.017, 0.017, 6, black);
     seat = [0, saddle[1] + 0.05, saddle[2]];
     bars = stem;
     feet = BB;

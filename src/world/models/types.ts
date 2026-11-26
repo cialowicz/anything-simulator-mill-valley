@@ -9,6 +9,11 @@ export interface WheelMount {
   radius: number;
   /** True for wheels that turn with the steering. */
   steer: boolean;
+  /**
+   * How far the drawn wheel may rise above rest before its tread would poke up through the
+   * body. The suspension may travel further; the drawn wheel stops here. Unlimited if absent.
+   */
+  bump?: number;
 }
 
 export interface VehicleModel {

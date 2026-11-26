@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
-import { gradient, type MeshData, type Vec3 } from '../../src/world/lowpoly';
+import { gradient, MeshData, type Vec3 } from '../../src/world/lowpoly';
+import { wheelRoom } from '../../src/world/models/vehicles';
 import {
   eyePupil,
   eyeWhite,
@@ -158,6 +159,107 @@ describe('car models', () => {
     const shapes = new Set(cars.map((s) => carModel(s).body.positions.length));
     expect(shapes.size).toBeGreaterThan(5);
   });
+});
+
+describe('wheels under the body', () => {
+  it('measures how far a tire can rise before its tread meets the surface above it', () => {
+    // A slab whose top is 1.1 m up over a 30 cm tire centered 0.3 m up: the tread's crown
+    // (0.6 m) may rise 50 cm, less the 1.5 cm margin.
+    const slab = new MeshData().box(0, 1, 0, 2, 0.2, 2, 0x888888);
+    expect(wheelRoom(slab, [0, 0.3, 0], 0.3, 0.2, 0)).toBeCloseTo(0.485, 3);
+    // Lowered over the back half of the tire only, the slab still limits it.
+    const low = new MeshData().box(0, 0.8, 0.5, 2, 0.2, 1, 0x888888);
+    expect(wheelRoom(low, [0, 0.3, 0], 0.3, 0.2, 0)).toBeLessThan(0.9 - 0.6);
+    // Nothing above it: no limit. Already poking through: none at all.
+    expect(wheelRoom(new MeshData().box(5, 1, 0, 1, 0.2, 1, 0x888888), [0, 0.3, 0], 0.3, 0.2, 0)).toBe(Infinity);
+    expect(wheelRoom(new MeshData().box(0, 0.5, 0, 2, 0.2, 2, 0x888888), [0, 0.3, 0], 0.3, 0.2, 0)).toBe(0);
+  });
+
+  it('gives every car wheel room to ride over ordinary bumps before the drawn wheel stops', () => {
+    for (const spec of Object.values(specs)) {
+      if (spec.kind !== 'car' || spec.bike) continue;
+      for (const mount of carModel(spec).wheels) {
+        // A 3 cm road ripple at 25 m/s compresses every car's springs about 4 cm.
+        expect(mount.bump, spec.name).toBeGreaterThan(0.05);
+        expect(mount.bump, spec.name).toBeLessThan(1);
+      }
+    }
+  });
+});
+
+/**
+ * Pairs of triangles lying in one plane, facing the same way, overlapping by more than a
+ * sliver, in different colors or the same depth layer: the depth buffer can't tell which is
+ * in front, so they flicker (z-fighting). Faces a decal layer pulls forward are fine.
+ */
+function zFighting(mesh: MeshData, tolerance = 0.002) {
+  const p = mesh.positions,
+    c = mesh.colors;
+  type Tri = { n: number[]; d: number; pts: number[][]; color: number[]; layer: number };
+  const tris: Tri[] = [];
+  for (let i = 0; i < p.length; i += 9) {
+    const a = [p[i], p[i + 1], p[i + 2]],
+      b = [p[i + 3], p[i + 4], p[i + 5]],
+      e = [p[i + 6], p[i + 7], p[i + 8]];
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+      v = [e[0] - a[0], e[1] - a[1], e[2] - a[2]];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const len = Math.hypot(n[0], n[1], n[2]);
+    if (len < 1e-9) continue;
+    const unit = n.map((x) => x / len);
+    const k = (i / 3) * 4;
+    tris.push({ n: unit, d: unit[0] * a[0] + unit[1] * a[1] + unit[2] * a[2], pts: [a, b, e], color: c.slice(k, k + 3), layer: c[k + 3] });
+  }
+  // Separating axes in the shared plane: the overlap must be deeper than `tolerance` on every one.
+  const overlap = (s: Tri, t: Tri) => {
+    const axes: number[][] = [];
+    for (const tri of [s, t])
+      for (let j = 0; j < 3; j++) {
+        const q = tri.pts[j],
+          r = tri.pts[(j + 1) % 3];
+        const edge = [r[0] - q[0], r[1] - q[1], r[2] - q[2]];
+        axes.push([s.n[1] * edge[2] - s.n[2] * edge[1], s.n[2] * edge[0] - s.n[0] * edge[2], s.n[0] * edge[1] - s.n[1] * edge[0]]);
+      }
+    for (const axis of axes) {
+      const l = Math.hypot(axis[0], axis[1], axis[2]);
+      if (l < 1e-12) continue;
+      const proj = (tri: Tri) => tri.pts.map((q) => (q[0] * axis[0] + q[1] * axis[1] + q[2] * axis[2]) / l);
+      const ps = proj(s),
+        pt = proj(t);
+      if (Math.min(Math.max(...ps), Math.max(...pt)) - Math.max(Math.min(...ps), Math.min(...pt)) < tolerance) return false;
+    }
+    return true;
+  };
+  const found: string[] = [];
+  for (let i = 0; i < tris.length; i++)
+    for (let j = i + 1; j < tris.length; j++) {
+      const s = tris[i],
+        t = tris[j];
+      // Shades of one paint (its sunlit gradient) flicker invisibly.
+      if (s.layer !== t.layer || Math.max(...s.color.map((x, k) => Math.abs(x - t.color[k]))) <= 16) continue;
+      if (s.n[0] * t.n[0] + s.n[1] * t.n[1] + s.n[2] * t.n[2] < 0.9999) continue;
+      // Every corner of each within a millimeter of the other's plane.
+      const off = (a: Tri, b: Tri) => b.pts.some((q) => Math.abs(a.n[0] * q[0] + a.n[1] * q[1] + a.n[2] * q[2] - a.d) > 0.001);
+      if (off(s, t) || off(t, s)) continue;
+      if (overlap(s, t)) found.push(`(${s.pts[0].map((x) => x.toFixed(2))}) ${s.color.join()} / ${t.color.join()}`);
+    }
+  return found;
+}
+
+describe('no flickering faces', () => {
+  it('finds two faces drawn in one place', () => {
+    const doubled = new MeshData().box(0, 0, 0, 1, 1, 1, 0x888888).box(0.4, 0, 0, 0.2, 0.2, 0.2, 0x222222);
+    expect(zFighting(doubled).length).toBeGreaterThan(0);
+    const proud = new MeshData().box(0, 0, 0, 1, 1, 1, 0x888888).box(0.41, 0, 0, 0.2, 0.2, 0.2, 0x222222);
+    expect(zFighting(proud)).toEqual([]);
+  });
+
+  it.each(Object.values(specs).filter((s): s is CarSpec => s.kind === 'car').map((s) => [s.name, s] as const))(
+    "%s's body has no trim lying flush in another color",
+    (_, spec) => {
+      expect([...new Set(zFighting(carModel(spec).body))]).toEqual([]);
+    },
+  );
 });
 
 describe('plane models', () => {

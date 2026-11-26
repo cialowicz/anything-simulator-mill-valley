@@ -55,6 +55,13 @@ export class Wheel {
   load = 0;
   steer = 0;
   spin = 0;
+  /** How fast the tire turns, rad/s, rolling forward positive (0 when locked). */
+  rate = 0;
+  /**
+   * How far the wheel center sits above its rest position along the body's up axis, m:
+   * positive when the spring is compressed, negative when it hangs in the air.
+   */
+  rise = 0;
   skidding = false;
   /** How fast the tire slides over the ground (sideways, or all of it when locked), m/s. */
   slide = 0;
@@ -65,7 +72,7 @@ export class Wheel {
   groundY = 0;
   /** Ground normal under the wheel at the last step. */
   normal = new V3(0, 1, 0);
-  /** Wheel center in world space after the last step. */
+  /** Wheel center in world space after the last step: on its strut, `rise` above rest. */
   center = new V3();
 
   constructor(setup: WheelSetup, cgHeight: number) {
@@ -117,12 +124,14 @@ export class Wheel {
     this.contact = s < reach;
     const length = clamp(s, 0, reach);
     this.center = mount.addScaled(down, length);
+    this.rise = this.travel - length;
     this.skidding = false;
     this.slide = 0;
     if (!this.contact) {
       this.load = 0;
       this.compression = this.lastCompression = -this.preload;
-      this.spin += (this.spinRate(body) * dt) % (2 * Math.PI);
+      this.rate = this.spinRate(body);
+      this.spin = (this.spin + this.rate * dt) % (2 * Math.PI);
       return;
     }
     this.compression = this.travel - s;
@@ -175,7 +184,22 @@ export class Wheel {
       this.slide = Math.abs(vLat);
     }
     body.applyForce(n.scale(load).add(forward.scale(fLong)).add(lateral.scale(fLat)), at);
-    this.spin = (this.spin + (locked ? 0 : vLong / this.radius) * dt) % (2 * Math.PI);
+    this.rate = locked ? 0 : vLong / this.radius;
+    this.spin = (this.spin + this.rate * dt) % (2 * Math.PI);
+  }
+
+  /**
+   * Puts the center back on its strut under the body where it is now. `update` finds it
+   * before the body moves, so without this the wheel trails by speed × step.
+   */
+  follow(body: RigidBody) {
+    this.center = body.toWorld(this.rest.addScaled(new V3(0, 1, 0), this.rise));
+  }
+
+  /** At rest under the body: placed, parked or carried. */
+  settle(body: RigidBody) {
+    this.rise = 0;
+    this.center = body.toWorld(this.rest);
   }
 
   private spinRate(body: RigidBody) {
@@ -302,7 +326,8 @@ export abstract class Vehicle {
       w.compression = 0;
       w.contact = true;
       w.load = w.stiffness * w.preload;
-      w.center = b.toWorld(w.rest);
+      w.rate = 0;
+      w.settle(b);
     }
     b.sleeping = true;
     this.stillTime = 0;
@@ -310,7 +335,7 @@ export abstract class Vehicle {
 
   /** Moved by hand rather than by physics (riding in a cargo hold): wheels at rest under the body. */
   carried() {
-    for (const w of this.wheels) w.center = this.body.toWorld(w.rest);
+    for (const w of this.wheels) w.settle(this.body);
   }
 
   step(dt: number, world: PhysicsWorld) {
@@ -328,6 +353,7 @@ export abstract class Vehicle {
     this.body.integrate(dt);
     this.afterIntegrate();
     this.collideBuildings(world);
+    for (const w of this.wheels) w.follow(this.body);
     // Fall asleep when left alone and still, so parked vehicles never creep.
     const still = this.body.velocity.length() < 0.06 && this.body.angular.length() < 0.06;
     this.stillTime = !this.driven && still ? this.stillTime + dt : 0;

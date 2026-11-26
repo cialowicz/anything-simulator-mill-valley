@@ -19,6 +19,7 @@ import { night } from './meshes';
 import type { LobbyClient } from '../net/client';
 import { playerColor, presenceRules, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, type Ride, type Rides } from '../gameplay/seats';
+import { drawnSpinStep } from '../gameplay/graphics';
 
 /** Heading from a rotation: 0 faces north (-z), positive turns left. */
 function headingOf(q: Quat) {
@@ -147,6 +148,8 @@ export interface OwnVehicle {
 class RemoteVehicle {
   readonly rig: VehicleRig;
   private spin = 0;
+  /** How far the drawn wheels have turned (see `drawnSpinStep`). */
+  private wheelTurn = 0;
   private rotorTurns = 0;
   private flash = 0;
 
@@ -170,7 +173,8 @@ class RemoteVehicle {
     this.rig.root.setPosition(p.x, p.y, p.z);
     this.rig.root.setRotation(new Quat(p.q[0], p.q[1], p.q[2], p.q[3]));
     this.spin += (p.speed / spec.wheelRadius) * dt;
-    const roll = new Quat().setFromEulerAngles((-this.spin * 180) / Math.PI, 0, 0);
+    this.wheelTurn = (this.wheelTurn + drawnSpinStep(p.speed / spec.wheelRadius, dt)) % (2 * Math.PI);
+    const roll = new Quat().setFromEulerAngles((-this.wheelTurn * 180) / Math.PI, 0, 0);
     this.rig.wheels.forEach((holder, i) => {
       // The front wheels (listed first) steer.
       const steer = new Quat().setFromEulerAngles(0, (-(i < 2 ? p.steer : 0) * 180) / Math.PI, 0);

@@ -215,7 +215,7 @@ export class Plane extends Vehicle {
     for (const w of this.wheels) {
       w.contact = false;
       w.load = 0;
-      w.center = b.toWorld(w.rest);
+      w.settle(b);
     }
     this.afloat = true;
   }

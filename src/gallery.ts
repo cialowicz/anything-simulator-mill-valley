@@ -5,6 +5,10 @@
 //   &pitch=<deg>   camera elevation (default 22)
 //   &view=eye      for vehicles: look forward from the driver's or pilot's eye
 //   &zoom=<n>      move the camera n times closer (default 1)
+//   &rise=<m>      raise every wheel this far above rest, as if the suspension compressed
+//                  ("full" for the spec's whole travel); the drawn wheel still stops at its bump limit
+//   &bump=off      ignore the bump limit, to see where the tire would poke through the body
+//   &steer=<deg>   turn the steered wheels (positive is left)
 import {
   AppBase,
   AppOptions,
@@ -136,7 +140,11 @@ async function start() {
     const wheelMesh = toMesh(device, model.wheel);
     for (const w of model.wheels) {
       const e = meshEntity(device, 'wheel', wheelMesh);
-      e.setLocalPosition(...w.position);
+      const travel = 'travel' in spec ? spec.travel : 0;
+      const asked = params.get('rise') === 'full' ? travel : Number(params.get('rise') ?? 0);
+      const rise = params.get('bump') === 'off' ? asked : Math.min(asked, w.bump ?? Infinity);
+      e.setLocalPosition(w.position[0], w.position[1] + rise, w.position[2]);
+      if (w.steer) e.setLocalEulerAngles(0, Number(params.get('steer') ?? 0), 0);
       root.addChild(e);
     }
     let tris = model.body.triangleCount + model.wheel.triangleCount * model.wheels.length;

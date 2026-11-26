@@ -1,7 +1,7 @@
 // Moving things on screen: the player's vehicles (with suspension travel, steering and
 // spinning wheels), animated people, and the pools of NPC cars, pedestrians and airplanes.
 import { type AppBase, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, Mesh, Quat, SHADOW_PCF3_32F, Vec3 } from 'playcanvas';
-import { headlightBeam } from '../gameplay/graphics';
+import { drawnSpinStep, headlightBeam } from '../gameplay/graphics';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
 import { Helicopter } from '../physics/helicopter';
@@ -364,6 +364,8 @@ export class PlayerVehicleActor {
 
   /** Bikes lean into turns about their tire contact line. */
   lean = 0;
+  /** How far each drawn wheel has turned (see `drawnSpinStep`). */
+  private spins: number[] = [];
 
   /** `camera` sizes the aircraft lights' night halos. */
   update(dt: number, camera?: Vec3) {
@@ -384,11 +386,11 @@ export class PlayerVehicleActor {
         const holder = this.rig.wheels[i];
         const a = p.wheels[first],
           c = p.wheels[first + 1];
-        const local = b.orientation.unrotate(a.center.add(c.center).scale(0.5).sub(base));
         const mount = this.rig.model.wheels[i].position;
-        holder.setLocalPosition(mount[0], local.y, mount[2]);
+        holder.setLocalPosition(mount[0], p.cgHeight + (a.rest.y + a.rise + c.rest.y + c.rise) / 2, mount[2]);
+        const spin = (this.spins[i] = ((this.spins[i] ?? 0) + drawnSpinStep(a.rate, dt)) % (2 * Math.PI));
         const steer = new Quat().setFromEulerAngles(0, (-a.steer * 180) / Math.PI, 0);
-        const roll = new Quat().setFromEulerAngles((-a.spin * 180) / Math.PI, 0, 0);
+        const roll = new Quat().setFromEulerAngles((-spin * 180) / Math.PI, 0, 0);
         holder.setLocalRotation(new Quat().mul2(steer, roll));
       });
     } else {
@@ -396,12 +398,15 @@ export class PlayerVehicleActor {
       p.wheels.forEach((w, i) => {
         const holder = this.rig.wheels[i];
         if (!holder) return;
-        // Wheel centers come from the physics, so suspension travel shows.
-        holder.setPosition(w.center.x, w.center.y, w.center.z);
+        // On its strut under the body as drawn now, so suspension travel shows and the wheel
+        // never trails the body. It stops rising where its tread would poke through the fender.
+        const rise = Math.min(w.rise, this.rig.model.wheels[i]?.bump ?? Infinity);
+        holder.setLocalPosition(w.rest.x, p.cgHeight + w.rest.y + rise, w.rest.z);
         // Steer about the body's up, then roll about the axle.
+        const spin = (this.spins[i] = ((this.spins[i] ?? 0) + drawnSpinStep(w.rate, dt)) % (2 * Math.PI));
         const steer = new Quat().setFromEulerAngles(0, (-w.steer * 180) / Math.PI, 0);
-        const roll = new Quat().setFromEulerAngles((-w.spin * 180) / Math.PI, 0, 0);
-        holder.setRotation(new Quat().mul2(q, new Quat().mul2(steer, roll)));
+        const roll = new Quat().setFromEulerAngles((-spin * 180) / Math.PI, 0, 0);
+        holder.setLocalRotation(new Quat().mul2(steer, roll));
       });
     }
     if (p instanceof Helicopter) {
@@ -991,7 +996,7 @@ export class NpcRenderer {
       actor.rig.root.setEulerAngles(0, (car.yaw * 180) / Math.PI, 0);
       // Pitch about the car's own right axis.
       actor.rig.root.rotateLocal((car.pitch * 180) / Math.PI, 0, 0);
-      actor.spin += (car.speed / specs[car.style].wheelRadius) * dt;
+      actor.spin = (actor.spin + drawnSpinStep(car.speed / specs[car.style].wheelRadius, dt)) % (2 * Math.PI);
       for (const w of actor.rig.wheels) w.setLocalEulerAngles((-actor.spin * 180) / Math.PI, 0, 0);
       if (actor.rider) this.ridden(actor, car.yaw, car.speed, dt, car.style);
       // A shot-up car smokes from its engine; its rider has run off.
@@ -1041,7 +1046,7 @@ export class NpcRenderer {
       } else if (cycle && p.cycle) {
         cycle.rig.root.setPosition(p.x, p.y, p.z);
         cycle.rig.root.setEulerAngles(0, (p.yaw * 180) / Math.PI, 0);
-        cycle.spin += (p.speed / specs[p.cycle].wheelRadius) * dt;
+        cycle.spin = (cycle.spin + drawnSpinStep(p.speed / specs[p.cycle].wheelRadius, dt)) % (2 * Math.PI);
         for (const w of cycle.rig.wheels) w.setLocalEulerAngles((-cycle.spin * 180) / Math.PI, 0, 0);
         this.ridden({ rig: cycle.rig, rider: actor, lean: cycle.lean, yaw: cycle.yaw }, p.yaw, p.speed, dt, p.cycle, cycle);
         continue;

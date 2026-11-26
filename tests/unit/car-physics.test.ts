@@ -631,3 +631,49 @@ describe('trucks', () => {
     }
   });
 });
+
+describe('drawn wheels', () => {
+  it('keeps each wheel center on its strut under the body, however short the last step', () => {
+    // The frame's physics ends with a leftover step of any length; a wheel center found before
+    // the body moved would trail its strut by speed × step (25 cm at 30 m/s), a different
+    // amount every frame, so the drawn wheels would wobble and slide into the arches.
+    const world = flatWorld();
+    const car = launched(specs.suv as CarSpec, 30, world);
+    car.controls = { ...idle, throttle: 0.5, steer: 0.3 };
+    for (const h of [dt, dt, 0.0013, dt, 0.006, 0.0002, dt]) {
+      car.step(h, world);
+      for (const w of car.wheels) {
+        const local = car.body.orientation.unrotate(w.center.sub(car.body.position));
+        expect(Math.abs(local.x - w.rest.x)).toBeLessThan(1e-6);
+        expect(Math.abs(local.z - w.rest.z)).toBeLessThan(1e-6);
+        expect(Math.abs(local.y - (w.rest.y + w.rise))).toBeLessThan(1e-6);
+      }
+    }
+  });
+
+  it('reports how far each wheel rides up from rest and how fast it turns', () => {
+    const world = flatWorld();
+    const car = new Car(specs.sedan as CarSpec);
+    car.place(world, 0, 0, 0);
+    car.body.wake();
+    drive(car, world, 2);
+    for (const w of car.wheels) expect(Math.abs(w.rise)).toBeLessThan(0.01);
+    // Dropped from 30 cm, every wheel hangs below rest in the air and then rides up on landing.
+    car.body.position = car.body.position.add(new V3(0, 0.3, 0));
+    car.body.wake();
+    car.step(dt, world);
+    for (const w of car.wheels) expect(w.rise).toBeLessThan(-0.02);
+    let most = 0;
+    for (let t = 0; t < 1; t += dt) {
+      car.step(dt, world);
+      most = Math.max(most, ...car.wheels.map((w) => w.rise));
+    }
+    expect(most).toBeGreaterThan(0.02);
+    // Rolling at 20 m/s each tire turns at speed / radius; the handbrake stops the rear ones.
+    const rolling = launched(specs.sedan as CarSpec, 20, world);
+    drive(rolling, world, 0.5);
+    for (const w of rolling.wheels) expect(w.rate).toBeCloseTo(rolling.speed / w.radius, 0);
+    drive(rolling, world, 0.3, { handbrake: true });
+    for (const w of rolling.wheels.filter((w) => !w.front)) expect(w.rate).toBe(0);
+  });
+});
