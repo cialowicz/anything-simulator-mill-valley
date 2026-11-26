@@ -354,6 +354,73 @@ test('helicopter: spool up the MD 500, lift off on the collective, fly forward l
   await expect(page.locator('#objective')).toContainText('Landing complete');
 });
 
+test('helicopter: pulled back at 150 mph it flares to a stop, and turned around it sheds its speed', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const door = game.entryPoint('heli', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: door.y });
+  });
+  await advanceTime(page, 160);
+  await page.keyboard.press('e');
+  await advanceTime(page, 7000);
+  await driveFor(page, ['w'], 2600);
+  await advanceTime(page, 3000);
+  await expect(page.locator('#objective')).toContainText('Fly anywhere · land anywhere');
+  type Flight = { y: number; level: number; ahead: number; across: number };
+  /** Puts the helicopter 500 m higher, flying the way it faces at 66 m/s (about 150 mph), at `collective`. */
+  const cruise = (collective: number) =>
+    page.evaluate((c) => {
+      const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+      const h = game.plane as import('../../src/physics/helicopter').Helicopter;
+      const b = h.body;
+      b.position.y += 500;
+      b.velocity.x = -Math.sin(b.yaw) * 66;
+      b.velocity.y = 0;
+      b.velocity.z = -Math.cos(b.yaw) * 66;
+      h.command.collective = c;
+    }, collective);
+  const flight = () =>
+    page.evaluate((): Flight => {
+      const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+      const b = game.plane!.body;
+      const v = b.velocity;
+      return {
+        y: b.position.y,
+        level: Math.hypot(v.x, v.z),
+        ahead: -Math.sin(b.yaw) * v.x - Math.cos(b.yaw) * v.z,
+        across: Math.cos(b.yaw) * v.x - Math.sin(b.yaw) * v.z,
+      };
+    });
+  // The collective down, the look all the way up: it flares, slowing hard without falling.
+  await cruise(0);
+  const y = (await flight()).y;
+  await look(page, 0, (40 * Math.PI) / 180 / aimSpeed);
+  await advanceTime(page, 4000);
+  let f = await flight();
+  expect(f.level).toBeLessThan(38);
+  expect(f.y).toBeGreaterThan(y - 10);
+  // The collective up, the look down, and turned around: little of the old speed is left
+  // once the nose is round, and soon it flies off the new way.
+  await look(page, 0, (-80 * Math.PI) / 180 / aimSpeed);
+  await cruise(1);
+  await look(page, Math.PI / aimSpeed, 0);
+  await advanceTime(page, 4000);
+  f = await flight();
+  expect(f.level).toBeLessThan(35);
+  await advanceTime(page, 5000);
+  f = await flight();
+  expect(f.ahead).toBeGreaterThan(2);
+  expect(Math.abs(f.across)).toBeLessThan(3);
+  expect(await page.locator('#objective').textContent()).not.toContain('strike');
+});
+
 test('helicopter: fast-travel to Tam Valley Elementary and climb into the MD 500 on the ball field', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

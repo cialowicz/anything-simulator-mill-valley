@@ -22,6 +22,12 @@ export const heliRules = {
    */
   heave: 0.86,
   inflow: 0.12,
+  /**
+   * The flare: thrust gained per m/s of air rushing up through a disc pitched back as it flies
+   * forward (m/s² per m/s), far more than a disc pitched down loses. It holds the helicopter up
+   * while it slows, even with the collective down.
+   */
+  flareLift: 0.6,
   /** Sideways speed with A or D held, m/s. */
   sidestep: 8,
   /** Near the ground the descent eases off to `flare` m/s plus `flareRate` per meter of height. */
@@ -30,17 +36,39 @@ export const heliRules = {
   /** The steepest the cyclic tilts the nose down and up, radians. */
   maxTilt: 20 * degrees,
   backTilt: 15 * degrees,
+  /**
+   * Flying forward faster than `flareFrom` m/s, pulling the cyclic back tilts the nose further,
+   * up to `flareTilt` at `flareFull` m/s and beyond, to flare to a stop. Flying tail-first, as
+   * after turning around at speed, pushing it forward tilts the nose down as far.
+   */
+  flareTilt: 35 * degrees,
+  flareFrom: 5,
+  flareFull: 20,
   /** Near the ground the cyclic tilts at most `groundTilt` plus `groundTiltRate` per meter of height. */
   groundTilt: 4 * degrees,
   groundTiltRate: 3 * degrees,
   /** With the cyclic centered and slower than this (m/s), it eases out its drift, tilting up to `steadyTilt`. */
   steady: 6,
   steadyTilt: 6 * degrees,
+  /**
+   * Against a slide, the cyclic tilts the rotor sideways for up to `slideBrake` m/s², banking up
+   * to `maxBank`: turned around at speed, it banks hard against the old motion to shed it.
+   */
+  slideBrake: 8,
+  maxBank: 40 * degrees,
   /** Fastest turn, rad/s. */
   turnRate: 1.2,
-  /** Drag area forward and sideways (m²), and of the rotor disc falling through the air. */
+  /**
+   * Drag area head-on (m²), tail-first and broadside (the tail boom and fin against the air,
+   * so it sheds a slide or a backward drift quickly), and of the rotor disc falling through
+   * the air. These are the MD 500's, at `baseMass` kg; a heavier helicopter's grow with its
+   * size, as mass^(2/3).
+   */
   dragArea: 1.4,
+  backArea: 10,
+  sideArea: 12,
   discArea: 6,
+  baseMass: 1100,
 };
 
 /**
@@ -119,10 +147,6 @@ export class Helicopter extends Plane {
     this.engine = this.rotor;
     this.rotorAngle = (this.rotorAngle + this.rotor * 8.2 * 2 * Math.PI * dt) % (2 * Math.PI * 1000);
     const v = body.velocity;
-    // Drag on the airframe, and the rotor disc resisting a fall.
-    const speed = v.length();
-    if (speed > 0.01) body.applyForce(v.scale(-0.5 * air * r.dragArea * speed));
-    body.applyForce(new V3(0, -0.5 * air * r.discArea * v.y * Math.abs(v.y), 0));
     const m = body.mass;
     const weight = m * gravity;
     const full = r.maxThrust * weight * this.rotor * this.rotor;
@@ -133,16 +157,27 @@ export class Helicopter extends Plane {
     const right = new V3(Math.cos(yaw), 0, -Math.sin(yaw));
     const along = v.dot(ahead),
       across = v.dot(right);
+    // Drag on the airframe, far more side-on than head-on, and the rotor disc resisting a fall.
+    const size = (m / r.baseMass) ** (2 / 3);
+    const speed = v.length();
+    const q = 0.5 * air * size * speed;
+    if (speed > 0.01) body.applyForce(ahead.scale(-q * (along >= 0 ? r.dragArea : r.backArea) * along).add(right.scale(-q * r.sideArea * across)).add(new V3(0, -q * r.dragArea * v.y, 0)));
+    body.applyForce(new V3(0, -0.5 * air * size * r.discArea * v.y * Math.abs(v.y), 0));
     // Thrust lost to air flowing through the rotor: climbing, or flying into a disc pitched
-    // down (and gained sinking, or flying into one pitched back).
+    // down. Sinking, or flying into a disc pitched back (the flare), gains it.
     const flat = new V3(v.x, 0, v.z);
-    const inflow = m * (r.heave * v.y + r.inflow * flat.dot(up));
+    const through = flat.dot(up);
+    const inflow = m * (r.heave * v.y + (through > 0 ? r.inflow : r.flareLift) * through);
     const { pitch, bank } = this.attitude;
-    const drag = (u: number) => (0.5 * air * r.dragArea * u * Math.abs(u)) / m;
+    const drag = (u: number, area = r.dragArea) => (0.5 * air * size * area * u * Math.abs(u)) / m;
     // The cyclic, fore and aft: the pitch asked for, or with the autopilot hovering (or the
-    // cyclic centered and slow), the tilt that brings it to a stop.
-    const stop = clamp(-along * 0.45, -4, 4) + drag(along);
-    let pitchTarget = clamp(command.pitch, -r.maxTilt, r.backTilt);
+    // cyclic centered and slow), the tilt that brings it to a stop. Pulled back at speed, it
+    // tilts further, to flare.
+    const stop = clamp(-along * 0.45, -4, 4) + drag(along, along >= 0 ? r.dragArea : r.backArea);
+    const flaring = (u: number) => clamp((u - r.flareFrom) / (r.flareFull - r.flareFrom), 0, 1);
+    const back = r.backTilt + (r.flareTilt - r.backTilt) * flaring(along);
+    const forward = r.maxTilt + (r.flareTilt - r.maxTilt) * flaring(-along);
+    let pitchTarget = command.pitch > 0 ? (Math.min(command.pitch, r.backTilt) / r.backTilt) * back : (Math.max(command.pitch, -r.maxTilt) / r.maxTilt) * forward;
     if (command.hover !== undefined) pitchTarget = clamp(-Math.atan(stop / gravity), -r.maxTilt, r.backTilt);
     else if (command.pitch === 0) {
       const fade = clamp((r.steady - Math.abs(along)) / 2, 0, 1);
@@ -171,11 +206,13 @@ export class Helicopter extends Plane {
     const rates = body.orientation.unrotate(body.angular);
     const inertia = body.inertia;
     // The cyclic, side to side: hold the sideways speed asked for (none, unless sidestepping),
-    // banking into turns at speed as an airplane does.
-    const wantAcross = clamp((command.side - across) * 0.8, -4, 4) + drag(across);
+    // banking into turns at speed as an airplane does. Sidestepping, it makes up for the drag;
+    // stopping a slide, it lets the drag help.
+    const holding = command.side !== 0 && Math.sign(command.side) === Math.sign(across);
+    const wantAcross = clamp((command.side - across) * 0.8, -r.slideBrake, r.slideBrake) + (holding ? drag(across, r.sideArea) : 0);
     const turning = rates.y;
     const coordinated = Math.atan((along * -turning) / gravity);
-    const bankTarget = clamp(Math.atan(wantAcross / gravity) + clamp(coordinated, -0.5, 0.5), -r.maxTilt * 1.4, r.maxTilt * 1.4);
+    const bankTarget = clamp(Math.atan(wantAcross / gravity) + clamp(coordinated, -0.5, 0.5), -r.maxBank, r.maxBank);
     const kp = 16,
       kd = 7;
     // Positive x turns the nose up; positive z rolls left (right wing up).
