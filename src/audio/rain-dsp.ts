@@ -211,7 +211,7 @@ export class RainSynth {
       return;
     }
     if (this.random() < plinkShare) this.plink(ear, amp * 0.2, this.between(2000, 5000), this.between(0.0008, 0.0015));
-    else this.tick(ear, amp * 0.45, this.between(1500, 6000), this.between(0.0002, 0.0008), this.between(0.8, 2));
+    else this.tick(ear, amp * 0.38, this.between(1500, 5000), this.between(0.0003, 0.0009), this.between(0.8, 2));
   }
 
   /** A drip splats: a short, fat burst of noise, the same in both ears but placed between them. */
