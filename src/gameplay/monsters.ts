@@ -7,6 +7,7 @@ import type { PhysicsWorld } from '../physics/world';
 import type { Habitat } from './animals';
 import type { Simulation, Target } from './simulation';
 import type { WeaponId } from './weapons';
+import { Ragdoll, type DollMover } from './ragdoll';
 
 export type MonsterKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'smallSlime' | 'nest';
 export type GroupKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'nest';
@@ -93,7 +94,14 @@ export interface Monster {
   target: { x: number; z: number } | null;
   /** Wander pause or leg timer. */
   wanderTimer: number;
+  /** Knocked over or defeated: the rag doll it lies as (see specs/34-ragdolls.md). */
+  doll?: Ragdoll | null;
 }
+
+/** Monsters with bodies like ours, which fall as rag dolls. */
+const jointed = (m: Monster) => m.kind === 'zombie' || m.kind === 'runner' || m.kind === 'brute';
+/** Most monster rag dolls moving at once. */
+const movingDolls = 6;
 
 export interface MonsterGroup {
   id: number;
@@ -214,23 +222,42 @@ export class Monsters {
     const rules = monsterRules.kinds[m.kind];
     m.health -= damage * (weapon ? (rules.weak[weapon] ?? 1) : 1);
     m.state = m.state === 'down' ? 'down' : 'chase';
-    if (m.health <= 0) return this.defeat(m);
+    if (m.health <= 0) return this.defeat(m, push);
     if (rules.immovable) return;
     if (rules.fragile || melee) this.knock(m, push);
   }
 
-  private knock(m: Monster, push: { x: number; z: number }) {
+  /** Knocked over: a rag doll for zombies and runners (swept off their feet by a `vehicle`). */
+  private knock(m: Monster, push: { x: number; z: number }, vehicle = false) {
     m.state = 'down';
     m.timer = 1.5;
+    if (jointed(m)) return this.fall(m, push, vehicle);
     const l = Math.hypot(push.x, push.z) || 1;
     this.move(m, { x: push.x / l, z: push.z / l }, Math.min(1.5, l * 0.3), 1);
   }
 
-  private defeat(m: Monster) {
+  /** Falls as a rag doll pushed by `push`, or swept off its feet by a vehicle going that way. */
+  private fall(m: Monster, push: { x: number; z: number }, vehicle: boolean) {
+    m.doll ??= Ragdoll.standing(monsterRules.kinds[m.kind].height, new V3(m.x, m.y, m.z), m.yaw);
+    const v = new V3(push.x, 0, push.z);
+    if (vehicle) {
+      const along = v.normalize();
+      m.doll.launch(v, { vehicle: true, away: new V3(-along.z, 0, along.x).scale(m.id % 2 ? 1 : -1) });
+    } else m.doll.launch(v);
+    m.speed = 0;
+    const moving = this.monsters.filter((o) => o.doll && !o.doll.settled);
+    if (moving.length > movingDolls) {
+      moving.sort((a, b) => b.doll!.time - a.doll!.time);
+      for (const o of moving.slice(0, moving.length - movingDolls)) o.doll!.settle();
+    }
+  }
+
+  private defeat(m: Monster, push: { x: number; z: number } = { x: 0, z: 0 }, vehicle = false) {
     this.defeats.push({ kind: m.kind, x: m.x, z: m.z, tag: m.tag });
     m.state = 'defeated';
     m.timer = 2;
     m.speed = 0;
+    if (jointed(m)) this.fall(m, push, vehicle);
     const split = monsterRules.kinds[m.kind].splits;
     if (split)
       for (const side of [-1, 1]) {
@@ -291,6 +318,21 @@ export class Monsters {
       this.refill = 1.5;
       if (this.groups.length < this.wanted()) this.spawn(player);
     }
+    // Rag dolls tumble and settle; vehicles shove them about.
+    const movers: DollMover[] = [];
+    for (const e of sim.vehicles) {
+      const b = e.physics.body;
+      if (!b.sleeping && Math.hypot(b.velocity.x, b.velocity.z) > 0.5) movers.push({ circles: e.physics.footprint(), velocity: b.velocity });
+    }
+    for (const m of this.monsters) {
+      if (!m.doll) continue;
+      if (!m.doll.settled && Math.hypot(m.x - player.x, m.z - player.z) > 150) m.doll.settle();
+      m.doll.step(dt, this.world, movers.filter((v) => v.circles.length && Math.hypot(v.circles[0].x - m.x, v.circles[0].z - m.z) < 12));
+      const c = m.doll.center;
+      m.x = c.x;
+      m.z = c.z;
+      m.y = this.world.ground(c.x, c.z, c.y + 0.5).y;
+    }
     // Fade out the defeated.
     for (const m of [...this.monsters])
       if (m.state === 'defeated') {
@@ -319,8 +361,9 @@ export class Monsters {
           if (m.state === 'down') continue;
           if (Math.hypot(m.x - c.x, m.z - c.z) < c.radius + r.radius) {
             this.hit(m, speed * monsterRules.runOver * (ram ? 2 : 1), { x: v.x, z: v.z }, true);
-            // hit() may have just defeated it.
-            if ((m.state as MonsterState) !== 'defeated') this.knock(m, { x: v.x, z: v.z });
+            // Swept off its feet, defeated or not (hit() may have just defeated it).
+            if ((m.state as MonsterState) !== 'defeated') this.knock(m, { x: v.x, z: v.z }, true);
+            else if (m.doll) m.doll.launch(new V3(v.x, 0, v.z), { vehicle: true, away: new V3(-v.z, 0, v.x) });
           }
         }
     }
@@ -355,7 +398,11 @@ export class Monsters {
     if (m.state === 'down') {
       m.timer -= dt;
       m.speed = 0;
-      if (m.timer <= 0) m.state = 'chase';
+      if (m.timer <= 0 && (!m.doll || (m.doll.settled && m.doll.rested >= 0.5))) {
+        // Up from where the doll came to rest.
+        m.state = 'chase';
+        m.doll = null;
+      }
       return;
     }
     // Townspeople nearby run from it.

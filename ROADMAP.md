@@ -74,6 +74,7 @@
 - [The MD 500 helicopter](specs/05-flight.md#the-helicopter) — One on each airfield's apron, seating five. The rotor spools up, then the mouse turns it and aiming up or down climbs or descends; W/S set a cruise speed that holds, A/D sidestep, Space hovers. It banks into turns, eases its descent to land softly anywhere, settles itself after a bail-out, and plays a recorded turbine helicopter with a five-blade buzz on top.
 - [Bigger truck wheels](specs/04-driving-physics.md) — The off-roader, trail pickup and SUV ride on bigger wheels, and the off-roader and pickup on longer, softer suspension (32 and 34 cm of travel), with the pickup lifted 5 cm.
 - [An island](specs/03-mill-valley-map.md#the-made-up-coast) — The map grows to 23.5 × 14.3 km and becomes an island: south over the whole Marin Headlands to Point Bonita, east to Tiburon (a new fast-travel spot), Belvedere, Angel Island and Alcatraz, with deep water at every edge. Where the real land ran off the map in the north, a made-up coast wanders in bays and points, with sea cliffs below the ridges and beaches at the valley mouths, and the hills behind keep their shape. The Golden Gate Bridge is left out, US 101 runs through an open cut where the Waldo Tunnel was and forks onto Alexander Avenue and Conzelman Road, and the location panel names the Pacific, the Golden Gate, Richardson Bay and San Francisco Bay.
+- [Rag dolls and running people over](specs/34-ragdolls.md) — Anyone knocked over (you, townspeople, officers, zombies) falls as a jointed rag doll that tumbles, slides and settles, then gets up where it lands. Cars can hit people now: townspeople dodge the cars they see or hear in time, and the rest go flying, cyclists off their bikes.
 
 ## In progress
 
@@ -123,6 +124,14 @@ Characters, animation and interactions, in phases with a check-in after each:
 3. ~~Animals: knees and hocks, feet planted by a gait planner and reached by IK, blended walk, trot, gallop and bound, grazing, sniffing, sitting, stalking and pouncing, loose knockdowns, and leashes held in the owner's hand with sag.~~ Done; the CC0 animal packs only come as FBX without deer, coyotes or lions, so animals move procedurally.
 4. ~~Models: hips and chest that twist apart, hands and feet with shape, faces, and more variety among townspeople.~~ Done.
 5. ~~Interactions: townspeople notice you and wave, story characters face you and gesture as they talk, people put their hands up or cower at gunpoint, carjacked drivers are dragged out, and people sit on park benches.~~ Done.
+
+Making the game more complete, in phases with a check-in after each:
+
+1. ~~Rag dolls for everyone knocked over, and cars that hit people: dodges that can come too late, cyclists thrown off, NPC cars too.~~ Done.
+2. Graphics: distance haze, tone mapping and color grading, night bloom, skid marks, dust on dirt roads, wet roads in rain, spray from boats and floats; longer-range shadows and ambient occlusion on High. The iPads' frame rate comes first.
+3. Finish multiplayer (the phases above): one shared town on the server, deathmatch and capture the flag, co-op missions.
+4. Traffic and townspeople: pulling over for sirens, reacting to crashes, swerving and emergency stops, trips to destinations with parking and pulling out, buses and a school bus, and more natural pedestrian traffic.
+5. More story: repeatable jobs (taxi, ambulance, fire, pizza, seaplane tours, cargo drops), the sergeant's missions, and a second act written for co-op.
 
 ## Ideas for next time
 

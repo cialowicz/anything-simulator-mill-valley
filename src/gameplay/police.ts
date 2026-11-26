@@ -2,6 +2,9 @@
 // its door, and the light bar's flashing. Patrol cars and officers on foot live in traffic.
 import type { MillValley, Place } from '../world/map';
 import type { Simulation, Target } from './simulation';
+import { V3 } from '../physics/math';
+import { Ragdoll, type DollMover } from './ragdoll';
+import { hitRules } from './traffic';
 
 export const policeRules = {
   /** Officers on duty turn to watch you within this, m. */
@@ -95,6 +98,8 @@ export interface Officer {
   speed: number;
   /** Shoved while falling. */
   push: { x: number; z: number };
+  /** Knocked over: the rag doll they lie as (see specs/34-ragdolls.md). */
+  doll?: Ragdoll | null;
 }
 
 /** The officers on duty at the station: standing at their posts, watching you go by. */
@@ -105,10 +110,59 @@ export class PoliceForce {
     this.officers = posts.map((post, id) => ({ id, x: post.x, y: ground(post.x, post.z), z: post.z, yaw: post.yaw, post, down: 0, speed: 0, push: { x: 0, z: 0 } }));
   }
 
+  /** Knocks an officer over as a rag doll: by a hit, or swept off their feet by a vehicle. */
+  knock(o: Officer, velocity: V3, how: { vehicle?: boolean; away?: V3; at?: V3 } = {}) {
+    o.doll ??= Ragdoll.standing(1.8, new V3(o.x, o.y, o.z), o.yaw);
+    o.doll.launch(velocity, how);
+    o.down = policeRules.down;
+    o.push = { x: 0, z: 0 };
+  }
+
   step(dt: number, sim: Simulation) {
     const me = sim.active;
+    // Vehicles running into officers: knocked flying (always seen: it's an offense), or shoved.
+    const movers: (DollMover & { driven: boolean })[] = [];
+    for (const e of sim.vehicles) {
+      const b = e.physics.body;
+      if (b.sleeping || Math.hypot(b.velocity.x, b.velocity.z) < 0.5) continue;
+      movers.push({ circles: e.physics.footprint(), velocity: b.velocity, driven: e === sim.current });
+    }
+    for (const o of this.officers) {
+      if (o.down > 0) continue;
+      for (const m of movers)
+        for (const c of m.circles) {
+          if (o.y + 1.75 < c.y0 || o.y > c.y1) continue;
+          const dx = o.x - c.x,
+            dz = o.z - c.z;
+          const d = Math.hypot(dx, dz);
+          const overlap = c.radius + 0.35 - d;
+          if (overlap <= 0 || d < 1e-6 || o.down > 0) continue;
+          const toward = (m.velocity.x * dx + m.velocity.z * dz) / d;
+          if (toward > hitRules.speed) {
+            const along = new V3(m.velocity.x, 0, m.velocity.z).normalize();
+            this.knock(o, new V3(m.velocity.x, 0, m.velocity.z), { vehicle: true, away: new V3(dx / d, 0, dz / d).reject(along) });
+            if (m.driven) sim.offense('police');
+          } else {
+            o.x += (dx / d) * overlap;
+            o.z += (dz / d) * overlap;
+          }
+        }
+    }
     for (const o of this.officers) {
       o.speed = 0;
+      if (o.doll) {
+        const doll = o.doll;
+        doll.step(dt, sim.world, movers.filter((m) => m.circles.length && Math.hypot(m.circles[0].x - o.x, m.circles[0].z - o.z) < 10));
+        const c = doll.center;
+        o.x = c.x;
+        o.z = c.z;
+        o.y = sim.world.ground(c.x, c.z, c.y + 0.5).y;
+        o.down = Math.max(0, o.down - dt);
+        // Up where they landed, once the doll has lain still a moment.
+        if (o.down <= 0 && doll.settled && doll.rested >= hitRules.rested) o.doll = null;
+        else o.down = Math.max(o.down, 1e-3);
+        continue;
+      }
       if (o.down > 0) {
         // Sliding to a stop where they fell.
         o.x += o.push.x * dt;
@@ -127,6 +181,7 @@ export class PoliceForce {
         o.z += ((o.post.z - o.z) / away) * step;
         o.yaw = Math.atan2(-(o.post.x - o.x), -(o.post.z - o.z));
         o.speed = policeRules.walk;
+        o.y = sim.world.ground(o.x, o.z, o.y + 1).y;
         continue;
       }
       o.x = o.post.x;
@@ -151,10 +206,7 @@ export class PoliceForce {
         y1: o.y + (o.down > 0 ? 0.45 : 1.75),
         radius: o.down > 0 ? 0.8 : 0.35,
         police: true,
-        hit: (_damage, push) => {
-          o.down = policeRules.down;
-          o.push = { x: push.x * 0.6, z: push.z * 0.6 };
-        },
+        hit: (_damage, push, point) => this.knock(o, new V3(push.x, 0, push.z), { at: point }),
       });
     }
     return out;

@@ -24,7 +24,7 @@ On foot you can carry a baseball bat, a pistol, a shotgun and a rifle to defend 
 
 | Target | Result |
 | --- | --- |
-| Townspeople | Knocked over for 3 s (2 s by the bat), then they get up and run away from you for 8 s. Nobody is ever hurt for good. |
+| Townspeople | Knocked over as a [rag doll](34-ragdolls.md#shot-and-hit) for 3 s (2 s by the bat, and always until the doll has rested half a second), then they get up where they lie and run away from you for 8 s. Nobody is ever hurt for good. |
 | Anyone nearby | A gunshot within 40 m makes pedestrians run away from you for 8 s. |
 | NPC cars | Each car has 100 points. At 0 it stalls for good: it stops, smokes, and the driver jumps out and runs. |
 | Your own vehicles | Shots cost a car 0.3% condition per damage point and leave a small dent where they hit. |

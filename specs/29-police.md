@@ -20,7 +20,7 @@ Mill Valley has a police force: black-and-white cruisers patrolling with the tra
 | Officers on foot | About one pedestrian in twenty is an officer in uniform: a navy shirt and trousers, a peaked cap and a gold badge. Officers walk alone: no dog, no bicycle, never a child. |
 | Officers on duty | Two officers stand beside the station's door, facing the street. They turn to watch you when you come within 10 m. |
 
-- Officers are townspeople too: hit one and they fall over and get up again, as anyone does. Taking a cruiser from traffic works like taking any car.
+- Officers are townspeople too: hit one, or drive into one, and they fall as a [rag doll](34-ragdolls.md) and get up again, as anyone does. Driving into an officer is always an offense. Taking a cruiser from traffic works like taking any car.
 - The station's officers stay at their posts. If knocked over, they get up after 3 s and walk back.
 - The big map and minimap show the station as a blue star.
 
@@ -35,5 +35,5 @@ These are unit tests in `tests/unit/police.test.ts`, except where marked.
 | Patrol cars | Of 600 cars spawned into traffic, between 3% and 10% are cruisers, all in police paint. |
 | Officers on foot | Of 600 pedestrians spawned, between 2% and 9% are officers, none a child or with a dog or bicycle. |
 | The station | On the real map, the station's two cruisers are parked within 60 m of the Mill Valley Police Department, and its two officers stand within 25 m of it, on dry, clear ground off the road. |
-| Officers on duty | They stay at their posts. Hit, they fall for 3 s, then walk back. They face you within 10 m. |
+| Officers on duty | They stay at their posts. Hit, they fall for 3 s, then walk back. Driven into, they fall as a rag doll and an offense is reported. They face you within 10 m. |
 | In the browser | `tests/e2e/29-police.spec.ts`: the station's officers and cruisers are there; get into a cruiser and switch on the lights and siren. |

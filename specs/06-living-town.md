@@ -22,7 +22,7 @@ Mill Valley is busy. Cars drive the real streets and stop for each other and for
   - **Right on red.** A cautious or bold driver turning right at a red light stops fully at the line, waits 2 s, then turns once nothing is turning through the junction and no cross traffic is coming as above. Reckless drivers behave as at any red light.
 - **Following and yielding.** Each car looks ahead along its heading for other NPC cars, the player's vehicle, and people in the road. It keeps a gap of at least 6 m plus 1.2 s of travel. It stops for anything within its stopping distance. Another car counts as in the way by its width when it's heading the same way and its length when it's crosswise, so cars in the next lane don't hold it up. Through a junction it also measures along its path, so it sees a car further round the same turn or already on the road it's turning onto, which a straight look ahead misses round a tight corner. A car that has waited more than 6 s behind another stopped NPC eases through to break any gridlock. It never eases through the player.
 - **Your parked cars.** NPC drivers stop behind your vehicle in their lane, and wait for you while you're in it. One you've left empty they treat like a double-parked car: after waiting 2 s behind it, any driver steers round it on the left once no oncoming car is within 40 m (bold drivers go round straight away, as before). They don't turn into a street, or appear on one, where your empty vehicles stand in every lane going their way, if there's another way to go. They don't honk at an empty car. Never mid-turn: a car stuck 10 s behind one, more than 60 m from you, goes back to traffic elsewhere. Downtown, the curb spots where your cars wait are narrow streets' parking lanes, so this keeps traffic moving past them.
-- **Being hit.** NPC cars are solid to the player's vehicle. A car the player hits stops for 3 s. An NPC car moving faster than 3 m/s that hits you on foot knocks you into a tumble.
+- **Being hit.** NPC cars are solid to the player's vehicle. A car the player hits stops for 3 s. An NPC car moving faster than 3 m/s that hits you on foot, or a townsperson, knocks them down as a [rag doll](34-ragdolls.md), and its driver stops.
 - **Temperaments and carjacking.** Drivers are cautious, bold, or reckless around you, and you can take any slow car. See [spec 08](08-player-and-carjacking.md).
 - **Population.** About 70 cars keep circulating within 800 m of the player. Cars that fall more than 900 m behind respawn on a random road 250 to 800 m away, out of sight in the haze. This keeps the town busy wherever you go. Away from every road, as when flying out over the ocean, there's nowhere to respawn. Cars and people then wait where they are, and the game looks for a spot at most once per step for cars and once for people, so the search never slows the frame.
 
@@ -31,7 +31,7 @@ About one NPC vehicle in ten is a motorcycle, and one pedestrian in eight rides 
 ## People
 
 - About 80 pedestrians walk footways, trails, fire roads, and the sidewalks beside residential and larger streets, 1.2–1.6 m/s. Mill Valley has kids too: one in six is a child.
-- They turn at path junctions at random. They stop rather than walk into you. If a vehicle comes at them faster than 3 m/s, they hop out of its way.
+- They turn at path junctions at random. They stop rather than walk into you. If a vehicle comes at them faster than 3 m/s, they hop out of its way, once they see it in front of them or hear it close behind and have had time to react. Too late, and it knocks them flying as a [rag doll](34-ragdolls.md#cars-hitting-people).
 - Limbs swing in step with walking speed.
 
 ## Aircraft and boats
@@ -62,7 +62,7 @@ These checks are unit tests in `tests/unit/traffic.test.ts`, except where marked
 | Stops for the player | A cautious car approaching the player's vehicle in its lane slows almost to a stop behind it. With the player in it, it waits there. Empty, it passes it on the left, never within 1.8 m of its middle. |
 | Real town traffic (soak) | 70 cars on the real map for 4 minutes downtown: no car stands still for 30 s or more, and none drives a one-way street backward. |
 | No gridlock | Two cars waiting head-on at a junction resolve within 10 s. |
-| Pedestrians dodge | A pedestrian in the path of a vehicle at 10 m/s steps aside before the vehicle arrives. |
+| Pedestrians dodge | A pedestrian in the path of a vehicle at 10 m/s steps aside before the vehicle arrives, whether it comes from in front or from behind. Faster cars from behind can hit them (see [rag dolls](34-ragdolls.md)). |
 | Pattern flight | The airfield circuit is continuous and closed. It touches the runway centerline on final and climbs back to 300 m. |
 | Population follows the player (unit) | After the player moves 2 km, at least 80% of NPC cars are within 900 m of the player. |
 | No roads in range (unit) | With the player 8 km from a 30 × 30 grid, each step scans the road network at most twice more than the same step in town (once for cars, once for people), not once per NPC. Back in town, 80% of cars and people return around the player within 1 s. |

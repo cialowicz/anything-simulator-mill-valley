@@ -6,6 +6,7 @@ import { type AppBase, type Entity, Quat, Vec3 } from 'playcanvas';
 import { sanitizeHero } from '../gameplay/character';
 import { beaconColor } from '../gameplay/police';
 import type { Simulation, Tumble, Walker } from '../gameplay/simulation';
+import { Ragdoll } from '../gameplay/ragdoll';
 import { specs, type ModelId } from '../gameplay/vehicles';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
@@ -67,6 +68,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     w: hold?.weapon ?? null,
     pitch: hold ? Math.max(-4, Math.min(4, hold.pitch)) : 0,
     tq: t ? [t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w] : null,
+    ...(t?.doll ? { rd: t.doll.relative() } : {}),
   };
 }
 
@@ -83,6 +85,7 @@ function walkerOf(p: FootPose): Walker {
         time: 1,
         seed: 1,
         heading: p.yaw,
+        doll: p.rd ? Ragdoll.fromPoints(1.75, new V3(p.x, p.y, p.z), p.rd) : undefined,
       }
     : null;
   return {

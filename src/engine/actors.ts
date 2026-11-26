@@ -14,6 +14,7 @@ import { MeshData, orientToward, type Vec3 as V } from '../world/lowpoly';
 import type { WeaponId } from '../gameplay/weapons';
 import { Animator, groundLift, joints, posePoints, skeleton, type Hold, type Pose, type Skeleton } from '../gameplay/animation';
 import { bodyRig, type BodyRig } from '../gameplay/ik';
+import { dollPose, type Ragdoll } from '../gameplay/ragdoll';
 import { collarOf, dogKindOf } from './animals';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
@@ -562,6 +563,15 @@ export class PersonActor {
     this.root.setRotation(rotation);
   }
 
+  /** Places a rag doll's body by its pelvis and turn, for a body drawn `scale` times its size. */
+  doll(doll: Ragdoll, scale = 1) {
+    const q = toQuat(doll.orientation());
+    const c = doll.center;
+    const offset = q.transformVector(new Vec3(0, this.hipHeight * scale, 0));
+    this.root.setPosition(c.x - offset.x, c.y - offset.y, c.z - offset.z);
+    this.root.setRotation(q);
+  }
+
   /** Places a tumbling body by its center and orientation. */
   tumble(center: Vec3, orientation: Quat) {
     const offset = orientation.transformVector(new Vec3(0, this.hipHeight, 0));
@@ -704,14 +714,16 @@ export class WalkerActor {
       swimming: w.swimming,
       underwater: w.underwater,
       height: this.look.height,
-      tumble: t ? { mode: t.mode, energy: Math.min(1, t.velocity.length() / 8 + t.spin.length() / 12), seed: t.seed } : undefined,
+      tumble: t && !t.doll ? { mode: t.mode, energy: Math.min(1, t.velocity.length() / 8 + t.spin.length() / 12), seed: t.seed } : undefined,
+      ragdoll: t?.doll ? dollPose(t.doll) : undefined,
       getUp: w.getUp < 1 ? w.getUp : undefined,
     });
     this.hold(hold?.weapon ?? null, pose.prop);
     if (!visible) return;
     this.person.apply(pose);
     if (t) {
-      this.person.tumble(new Vec3(t.center.x, t.center.y, t.center.z), toQuat(t.orientation));
+      if (t.doll) this.person.doll(t.doll);
+      else this.person.tumble(new Vec3(t.center.x, t.center.y, t.center.z), toQuat(t.orientation));
       this.clearGround(dt, pose);
       return;
     }
@@ -720,7 +732,8 @@ export class WalkerActor {
       const k = w.getUp * w.getUp * (3 - 2 * w.getUp);
       const upright = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0);
       const q = new Quat().slerp(toQuat(w.lying), upright, k);
-      const lyingCenter = new Vec3(w.x, w.y + 0.35, w.z);
+      const pelvis = w.lyingDoll?.center;
+      const lyingCenter = pelvis ? new Vec3(pelvis.x, pelvis.y, pelvis.z) : new Vec3(w.x, w.y + 0.35, w.z);
       const offset = q.transformVector(new Vec3(0, this.person.hipHeight, 0));
       const lyingRoot = lyingCenter.clone().sub(offset);
       this.person.root.setPosition(lyingRoot.lerp(lyingRoot, new Vec3(w.x, w.y, w.z), k));
@@ -971,7 +984,12 @@ export class NpcRenderer {
       const cycle = p.cycle ? this.cycleFor(p.id, p.cycle) : undefined;
       if (cycle) cycle.rig.root.enabled = !far;
       if (far) continue;
-      if (cycle && p.cycle) {
+      if (cycle && p.doll && p.fallen) {
+        // Knocked off: the bike lies on its side where they were hit.
+        const f = p.fallen;
+        cycle.rig.root.setPosition(f.x, f.y + 0.12, f.z);
+        cycle.rig.root.setEulerAngles(0, (f.yaw * 180) / Math.PI, 82);
+      } else if (cycle && p.cycle) {
         cycle.rig.root.setPosition(p.x, p.y, p.z);
         cycle.rig.root.setEulerAngles(0, (p.yaw * 180) / Math.PI, 0);
         cycle.spin += (p.speed / specs[p.cycle].wheelRadius) * dt;
@@ -983,6 +1001,16 @@ export class NpcRenderer {
       const look = looks[p.look % looks.length];
       let mood = this.moods.get(p.id);
       if (!mood) this.moods.set(p.id, (mood = { greeted: false, wave: 0, rise: 1, seat: 0, yaw: p.yaw, lying: null }));
+      if (p.doll) {
+        // Knocked over: the rag doll as it tumbles and lies.
+        actor.apply(actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: look.height, ragdoll: dollPose(p.doll) }));
+        actor.doll(p.doll);
+        const c = p.doll.center;
+        mood.lying = { quat: toQuat(p.doll.orientation()), x: c.x, y: c.y - 0.15, z: c.z };
+        mood.rise = 0;
+        mood.yaw = p.yaw;
+        continue;
+      }
       if (p.down > 0) {
         // Knocked over: flat on their back, limbs loose.
         actor.apply(

@@ -107,9 +107,12 @@ describe('each monster', () => {
     const health = b.health;
     monsters.hit(b, 70, { x: 1, z: 0 }, false, 'rifle');
     expect(health - b.health).toBeCloseTo(140, 6);
-    run(game, 4);
+    let flung = false;
+    run(game, 4, () => {
+      flung ||= game.walker.tumble !== null;
+    });
     expect(game.health).toBeLessThanOrEqual(70 + 1e-6);
-    expect(game.walker.tumble !== null || game.walker.getUp < 1).toBe(true);
+    expect(flung).toBe(true);
   });
 
   it('stops a car that drives into a brute, and the car is damaged', () => {
@@ -176,6 +179,39 @@ describe('vehicles and townspeople', () => {
     expect(pack).toHaveLength(5);
     run(game, 20, undefined, new Set(['Space']));
     expect(game.entry('maluch')!.condition).toBeLessThan(90);
+  });
+
+  it('a car at 6 m/s bowls a zombie over as a rag doll, and it gets up where it lands', () => {
+    const { game, monsters } = setup();
+    const [z] = monsters.addGroup('zombie', 300, 292, 1);
+    Object.assign(game.walker, game.entryPoint('maluch', -1));
+    game.interact();
+    const car = game.car!;
+    car.body.wake();
+    for (let s = 0; s < 2 && z.state !== 'down'; s += dt) {
+      car.body.velocity = car.body.forward.scale(6);
+      game.step(dt, new Set());
+    }
+    expect(z.state).toBe('down');
+    expect(z.doll).toBeTruthy();
+    car.body.velocity = new V3(0, 0, 0);
+    let rest: V3 | null = null;
+    run(game, 8, () => {
+      if (z.doll?.settled && !rest) rest = z.doll.center;
+    });
+    expect(z.state).not.toBe('down');
+    expect(z.doll).toBeFalsy();
+    expect(rest).not.toBeNull();
+    // Getting up from where the doll lay (it may have shambled a little since).
+    expect(Math.hypot(z.x - rest!.x, z.z - rest!.z)).toBeLessThan(6);
+  });
+
+  it('defeated zombies fall as rag dolls while they fade', () => {
+    const { monsters } = setup();
+    const [z] = monsters.addGroup('zombie', 340, 0, 1);
+    monsters.hit(z, 100, { x: 2, z: 0 }, false, 'rifle');
+    expect(z.state).toBe('defeated');
+    expect(z.doll).toBeTruthy();
   });
 
   it('pedestrians run from monsters within 20 m', () => {

@@ -162,6 +162,21 @@ describe('jumping, falling, swimming and tumbling', () => {
     expect(x(half, 'leftThigh')).toBeGreaterThan(x(done, 'leftThigh'));
   });
 
+  it("draws a rag doll's pose as it is, without a weapon, and gets up from it", () => {
+    const doll = cycle({ ...still }, 0.1).at(-1)!;
+    doll.joints.leftThigh = [95, 0, -20];
+    doll.joints.leftShin = [-70, 0, 0];
+    doll.joints.rightUpperArm = [10, 0, 120];
+    const a = new Animator();
+    let pose = a.update(dt, { ...still, ragdoll: doll });
+    for (let t = 0; t < 0.3; t += dt) pose = a.update(dt, { ...still, ragdoll: doll, hold: { weapon: 'pistol', pitch: 0, swing: -1, recoil: 0 } });
+    expect(pose.joints.leftThigh).toEqual(doll.joints.leftThigh);
+    expect(pose.joints.rightUpperArm).toEqual(doll.joints.rightUpperArm);
+    expect(pose.prop).toBeUndefined();
+    const rising = a.update(dt, { ...still, getUp: 0.05 });
+    expect(x(rising, 'leftThigh')).toBeGreaterThan(70);
+  });
+
   it('strokes with the arms while swimming', () => {
     const swim = cycle({ ...still, swimming: true, forward: 1.5 });
     expect(peak(swim, (p) => x(p, 'leftUpperArm'))).toBeGreaterThan(60);

@@ -651,6 +651,123 @@ describe('pedestrians', () => {
   });
 });
 
+describe('cars hitting people', () => {
+  /** You driving the sedan north at `speed` from z = 0 toward a person on a footway. */
+  function drive(towardCar: boolean, speed: number, react?: number) {
+    const game = testGame({}, [{ id: 'sedan', model: 'sedan', x: 0, z: 0, yaw: 0 }]);
+    game.resume();
+    const footway: RoadNetwork = {
+      nodes: [
+        { x: 0, z: -40 },
+        { x: 0, z: -400 },
+      ],
+      edges: [buildEdge(0, 0, 1, [{ x: 0, z: -40 }, { x: 0, z: -400 }], Kind.Footway, 2)],
+    };
+    const t = new Traffic(footway, game.world, { cars: 0, people: 0, seed: 3 });
+    game.npcs = t;
+    // Walking toward the car (facing it), or away from it (their back to it), 60 m up the path.
+    const person = t.addPerson(footway.edges[0], !towardCar, towardCar ? 340 : 20);
+    person.side = person.baseSide = 0;
+    if (react !== undefined) person.react = react;
+    const offenses: string[] = [];
+    game.offense = (what) => void offenses.push(what);
+    Object.assign(game.walker, { x: 20, z: 0 });
+    game.mode = 'sedan';
+    const car = game.car!;
+    car.body.wake();
+    return { game, t, person, car, offenses };
+  }
+
+  it('dodge a car they see coming at them', () => {
+    const { game, t, person, car } = drive(true, 10);
+    let passed = false;
+    for (let s = 0; s < 8 && !passed; s += dt) {
+      car.body.velocity = new V3(0, car.body.velocity.y, -10);
+      game.step(dt, new Set());
+      passed = game.active.z < person.z - 3;
+    }
+    expect(passed).toBe(true);
+    expect(person.doll).toBeNull();
+    expect(t.cries.some((c) => c.what === 'hurt')).toBe(false);
+  });
+
+  it('get knocked flying by a fast car from behind, which loses a little speed', () => {
+    const { game, t, person, car, offenses } = drive(false, 20, 0.5);
+    let after = 20;
+    for (let s = 0; s < 6 && !person.doll; s += dt) {
+      car.body.velocity = new V3(0, car.body.velocity.y, -20);
+      game.step(dt, new Set());
+      after = -car.body.velocity.z;
+    }
+    expect(person.doll).not.toBeNull();
+    expect(person.down).toBeGreaterThan(0);
+    expect(after).toBeLessThan(19.6);
+    expect(t.cries.filter((c) => c.what === 'hurt' && c.id === person.id)).toHaveLength(1);
+    expect(offenses).toEqual(['person']);
+    expect(game.impact).toBeGreaterThan(5);
+    // Flung ahead of the car and up off the path.
+    hold(game, [], 0.3);
+    expect(person.doll!.center.y).toBeGreaterThan(0.5);
+  });
+
+  it('get shoved aside, not knocked over, by a car creeping into them', () => {
+    const { game, t, person, car } = drive(true, 2);
+    let closest = Infinity;
+    for (let s = 0; s < 40 && game.active.z > person.z - 3; s += dt) {
+      car.body.velocity = new V3(0, car.body.velocity.y, -2);
+      game.step(dt, new Set());
+      if (Math.abs(game.active.z - person.z) < 2) closest = Math.min(closest, Math.abs(person.x - game.active.x));
+    }
+    expect(person.doll).toBeNull();
+    expect(t.cries.some((c) => c.what === 'hurt')).toBe(false);
+    expect(closest).toBeGreaterThan(1.2);
+  });
+
+  it('get knocked over by an NPC car too, whose driver stops; no offense', () => {
+    const { game, t } = traffic(street(), 0);
+    const offenses: string[] = [];
+    game.offense = (what) => void offenses.push(what);
+    const car = t.addCar(t.network.edges[0], true, 100);
+    const person = t.addPerson(t.network.edges[0], true, 100 + car.length / 2 + 1.5);
+    person.pace = 0;
+    person.side = person.baseSide = car.lane;
+    for (let s = 0; s < 3 && !person.doll; s += dt) {
+      car.speed = 8;
+      game.step(dt, new Set());
+    }
+    expect(person.doll).not.toBeNull();
+    expect(car.stunned).toBeGreaterThan(0);
+    expect(offenses).toEqual([]);
+  });
+
+  it('get up where the doll came to rest, then head back to their path', () => {
+    const { game, t } = traffic(grid(4, 100), 0, 20);
+    t.spawnAll(game.active, 0, 300);
+    const p = t.people.find((q) => !q.cycle && Math.hypot(q.x - game.active.x, q.z - game.active.z) < 140)!;
+    t.knock(p, new V3(6, 0, 0));
+    let rest: V3 | null = null;
+    for (let s = 0; s < 15 && p.doll; s += dt) {
+      game.step(dt, new Set());
+      if (p.doll?.settled && !rest) rest = p.doll.center;
+    }
+    expect(p.doll).toBeNull();
+    expect(rest).not.toBeNull();
+    expect(Math.hypot(p.x - rest!.x, p.z - rest!.z)).toBeLessThan(1);
+    const off = Math.hypot(p.push.x, p.push.z);
+    hold(game, [], 12);
+    expect(Math.hypot(p.push.x, p.push.z)).toBeLessThan(off);
+  });
+
+  it('keep at most eight dolls tumbling at once', () => {
+    const { game, t } = traffic(grid(4, 100), 0, 24);
+    t.spawnAll(game.active, 0, 140);
+    const knocked = t.people.slice(0, 12);
+    for (const p of knocked) t.knock(p, new V3(8, 2, 0));
+    expect(t.people.filter((p) => p.doll && !p.doll.settled).length).toBeLessThanOrEqual(8);
+    expect(knocked.every((p) => p.doll)).toBe(true);
+  });
+});
+
 describe('townspeople reacting', () => {
   const footway = (): RoadNetwork => {
     const nodes = [

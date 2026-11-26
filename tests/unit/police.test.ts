@@ -123,6 +123,32 @@ describe('officers on duty', () => {
     hold(game, [], 4);
     expect(Math.hypot(o.x - o.post.x, o.z - o.post.z)).toBeLessThan(0.2);
   });
+
+  it('go down as rag dolls when you drive into them, which is always an offense', () => {
+    const game = testGame({}, [{ id: 'sedan', model: 'sedan', x: 0, z: 20, yaw: 0 }]);
+    game.resume();
+    const police = new PoliceForce([{ x: 0, z: -10, yaw: 0 }]);
+    game.police = police;
+    const offenses: string[] = [];
+    game.offense = (what) => void offenses.push(what);
+    const o = police.officers[0];
+    Object.assign(game.walker, { x: 30, z: 20 });
+    game.mode = 'sedan';
+    const car = game.car!;
+    car.body.wake();
+    for (let s = 0; s < 4 && !o.doll; s += 1 / 60) {
+      car.body.velocity = new V3(0, car.body.velocity.y, -12);
+      game.step(1 / 60, new Set());
+    }
+    expect(o.doll).not.toBeNull();
+    expect(o.down).toBeGreaterThan(0);
+    expect(offenses).toContain('police');
+    // Up again where the doll came to rest, then back to the post.
+    hold(game, [], 6);
+    expect(o.doll).toBeNull();
+    hold(game, [], 20);
+    expect(Math.hypot(o.x - o.post.x, o.z - o.post.z)).toBeLessThan(0.2);
+  });
 });
 
 describe('the station', () => {
