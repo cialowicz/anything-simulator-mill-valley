@@ -44,6 +44,10 @@ import { CameraRig, nearClip } from './camera';
 import { NpcRenderer, PlayerVehicleActor, WalkerActor } from './actors';
 import { WorldRenderer } from './world-render';
 import { GameClock, fogDistance, skyAt } from '../gameplay/sky';
+import { moonlightDirection } from '../gameplay/night-sky';
+import { NightSkyRenderer } from './night-sky';
+import { PostEffects } from './post';
+import { hazeColor } from '../gameplay/graphics';
 import { setNightGlow, useCameraRelativeProjection } from './meshes';
 import { TrafficControl } from '../gameplay/traffic-control';
 import { Wildlife, type Habitat } from '../gameplay/animals';
@@ -210,6 +214,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     normalOffsetBias: 0.05,
   });
   app.root.addChild(sun);
+  const post = new PostEffects(app, camera, sun);
+  post.setQuality(settings.quality);
   const moon = new Entity('Moon');
   moon.addComponent('light', { type: 'directional', intensity: 0, color: new Color(0.55, 0.65, 0.95), castShadows: false });
   app.root.addChild(moon);
@@ -259,7 +265,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     };
     const d = sky.sunDirection;
     aim(sun, d);
-    aim(moon, { x: -d.x * 0.6, y: Math.max(0.5, -d.y), z: -d.z * 0.6 });
+    aim(moon, moonlightDirection(clock.hour));
     sun.light!.color = new Color(...sky.sunColor);
     sun.light!.intensity = sky.sunIntensity;
     sun.enabled = sky.sunIntensity > 0.01;
@@ -270,6 +276,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     app.scene.fog.color = horizon;
     camera.camera!.clearColor = horizon;
     setNightGlow(sky.lightsOn, sky.glow);
+    post.update(1 - sky.daylight);
   };
 
   // The Mill Valley Police Department: two officers on duty at its door.
@@ -297,6 +304,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     changed: game.parkedChanged,
   });
   const water = new WaterRenderer(app, world.terrain, quality.detail, ocean);
+  const nightSky = new NightSkyRenderer(app);
   scenery.creekMaterial = water.creeks;
   const sea = new SeaLifeRenderer(app, sealife);
   // Reefs, kelp and the sunken sailboat on the bay floor.
@@ -828,6 +836,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       scenery.setQuality(quality);
       sun.light!.castShadows = quality.shadows > 0;
       if (quality.shadows) sun.light!.shadowResolution = quality.shadows;
+      post.setQuality(s.quality);
       traffic.resize(quality.cars, game.active);
     } else if (changed === 'traffic') {
       if (s.traffic && !game.npcs) {
@@ -949,9 +958,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const under = eye.y < game.surfaceAt(eye.x, eye.z) - 0.02;
     app.scene.fog.start = under ? 0 : fog.start * (1 - weather.haze * 0.4);
     app.scene.fog.end = under ? 25 : fog.end * (1 - weather.haze * 0.45);
-    const fogColor = under ? new Color(0.1, 0.34, 0.4) : new Color(...sky.horizon);
+    // Far hills fade into a blue haze by day.
+    const fogColor = under ? new Color(0.1, 0.34, 0.4) : new Color(...hazeColor(sky));
     app.scene.fog.color = fogColor;
     camera.camera!.clearColor = fogColor;
+    // Haze and rain hide the stars and the moon.
+    nightSky.update(eye, clock.hour, under ? 0 : sky.stars * (1 - weather.haze * 0.9) * (1 - weather.rain), fogColor);
+    scenery.lights.update(clock.hour);
     document.body.classList.toggle('underwater', under);
     audio.surroundings(weather.rain, under);
     water.update(eye, {
@@ -994,5 +1007,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { post, nightSky, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

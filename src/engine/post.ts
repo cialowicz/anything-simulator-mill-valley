@@ -1,0 +1,70 @@
+// The finish on the rendered frame for each graphics level: on High a post-processing pass
+// with bloom (stronger at night), ambient occlusion and a touch of grading. See
+// specs/35-graphics.md.
+import { type AppBase, CameraFrame, type Entity, SSAOTYPE_COMBINE, SSAOTYPE_NONE, TONEMAP_LINEAR } from 'playcanvas';
+import { postFor } from '../gameplay/graphics';
+import type { QualityLevel } from '../settings';
+
+export class PostEffects {
+  private frame: CameraFrame | null = null;
+  private level: QualityLevel = 'low';
+  private bloom = -1;
+
+  constructor(
+    private readonly app: AppBase,
+    private readonly camera: Entity,
+    private readonly sun: Entity,
+  ) {}
+
+  setQuality(level: QualityLevel) {
+    this.level = level;
+    const post = postFor(level, 0);
+    const light = this.sun.light!;
+    light.shadowDistance = post.shadows.distance;
+    light.numCascades = post.shadows.cascades;
+    const cam = this.camera.camera!;
+    if (level === 'high') {
+      if (!this.frame) this.frame = new CameraFrame(this.app, cam);
+      const f = this.frame;
+      f.enabled = true;
+      // No film curve: its toe crushes the dark night to black.
+      f.rendering.toneMapping = TONEMAP_LINEAR;
+      f.rendering.samples = 1;
+      f.ssao.type = post.ssao ? SSAOTYPE_COMBINE : SSAOTYPE_NONE;
+      f.ssao.intensity = 0.45;
+      f.ssao.radius = 0.9;
+      f.ssao.samples = 8;
+      f.ssao.blurEnabled = true;
+      f.ssao.scale = 0.5;
+      f.grading.enabled = !!post.grading;
+      if (post.grading) {
+        f.grading.contrast = post.grading.contrast;
+        f.grading.saturation = post.grading.saturation;
+        f.grading.brightness = 1;
+      }
+      f.bloom.blurLevel = 7;
+      f.bloom.threshold = 0.85;
+      this.bloom = -1;
+      cam.toneMapping = TONEMAP_LINEAR;
+    } else {
+      if (this.frame) this.frame.enabled = false;
+      cam.toneMapping = TONEMAP_LINEAR;
+    }
+    this.update(0);
+  }
+
+  /** Strengthens the bloom as night falls (`night` 0–1). */
+  update(night: number) {
+    const f = this.frame;
+    if (!f || this.level !== 'high') return;
+    const bloom = postFor('high', night).bloom;
+    if (Math.abs(bloom - this.bloom) < 0.0005) return;
+    this.bloom = bloom;
+    f.bloom.intensity = bloom;
+    f.update();
+  }
+
+  get active() {
+    return this.level === 'high' && !!this.frame?.enabled;
+  }
+}

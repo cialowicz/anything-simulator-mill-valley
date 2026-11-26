@@ -4,9 +4,27 @@ import { MeshData } from '../world/lowpoly';
 import type { MillValley } from '../world/map';
 import { propModel, signalLamp } from '../world/models';
 import type { Cluster, Light, TrafficControl } from '../gameplay/traffic-control';
-import { glowMaterial, meshEntity } from './meshes';
+import { glowMaterial, meshEntity, night, poolMaterial } from './meshes';
+import { lampHalo } from '../world/building-mesh';
 
 const colors: Light[] = ['red', 'yellow', 'green'];
+/** Each lamp's halo at night, in its own color. */
+const haloColors: Record<Light, number> = { red: 0x8c1c12, yellow: 0x8c6c12, green: 0x128c48 };
+
+/** The middle of a mesh's points. */
+function middle(mesh: MeshData): [number, number, number] {
+  const p = mesh.positions;
+  let x = 0,
+    y = 0,
+    z = 0;
+  for (let i = 0; i < p.length; i += 3) {
+    x += p[i];
+    y += p[i + 1];
+    z += p[i + 2];
+  }
+  const n = p.length / 3 || 1;
+  return [x / n, y / n, z / n];
+}
 
 /** Rotates and moves a model so its front (-z) faces along yaw. */
 function placed(mesh: MeshData, x: number, y: number, z: number, yaw: number) {
@@ -25,6 +43,8 @@ interface Built {
   root: Entity;
   /** [axis][color] lamp groups. */
   lamps: Entity[][];
+  /** [axis][color] halos, shown at night with their lamp. */
+  halos: Entity[][];
 }
 
 export class SignalRenderer {
@@ -40,6 +60,7 @@ export class SignalRenderer {
     const device = this.app.graphicsDevice;
     const poles = new MeshData();
     const lamps = [0, 1].map(() => colors.map(() => new MeshData()));
+    const halos = [0, 1].map(() => colors.map(() => new MeshData()));
     const pole = propModel('trafficSignal');
     const lit = Object.fromEntries(colors.map((c) => [c, signalLamp(c)])) as Record<Light, MeshData>;
     for (const a of cluster.approaches) {
@@ -48,7 +69,12 @@ export class SignalRenderer {
       // The head faces oncoming traffic.
       const yaw = Math.atan2(p.dx, p.dz);
       poles.append(placed(pole, p.x, y, p.z, yaw));
-      colors.forEach((c, i) => lamps[a.axis][i].append(placed(lit[c], p.x, y, p.z, yaw)));
+      colors.forEach((c, i) => {
+        const lamp = placed(lit[c], p.x, y, p.z, yaw);
+        lamps[a.axis][i].append(lamp);
+        const [hx, hy, hz] = middle(lamp);
+        lampHalo(halos[a.axis][i], hx, hy, hz, 0.9, haloColors[c]);
+      });
     }
     const root = new Entity('Signals');
     root.addChild(meshEntity(device, 'Signal poles', poles));
@@ -63,8 +89,19 @@ export class SignalRenderer {
         return e;
       }),
     );
+    const haloGroups = halos.map((axis) =>
+      axis.map((mesh) => {
+        const e = meshEntity(device, 'Signal halo', mesh.vertexCount ? mesh : new MeshData(), {
+          castShadows: false,
+          receiveShadows: false,
+          material: poolMaterial(),
+        });
+        if (mesh.vertexCount) root.addChild(e);
+        return e;
+      }),
+    );
     this.app.root.addChild(root);
-    return { root, lamps: groups };
+    return { root, lamps: groups, halos: haloGroups };
   }
 
   update(camera: { x: number; z: number }, time: number, range = 500) {
@@ -81,7 +118,10 @@ export class SignalRenderer {
         const a = cluster.approaches.find((x) => x.axis === axis);
         if (!a) continue;
         const light = this.control.light(a, time);
-        colors.forEach((c, i) => (b!.lamps[axis][i].enabled = c === light));
+        colors.forEach((c, i) => {
+          b!.lamps[axis][i].enabled = c === light;
+          b!.halos[axis][i].enabled = c === light && night.on;
+        });
       }
     }
   }

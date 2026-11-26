@@ -20,7 +20,7 @@ import {
 } from 'playcanvas';
 import { MeshData, mix, type Vec3 as V } from '../world/lowpoly';
 import { Kind, apronLift, type Airfield, type Edge, type MillValley, type Point } from '../world/map';
-import { addBuilding, addDetailedBuilding } from '../world/building-mesh';
+import { addBuilding, addDetailedBuilding, lampHalo, lightPool } from '../world/building-mesh';
 import { addJunction, addRoad, addStream } from '../world/road-mesh';
 import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
 import { triangulate } from '../world/triangulate';
@@ -29,7 +29,9 @@ import { dockModel } from '../world/dock';
 import { Forest, treeKinds, type TreeKind } from '../world/trees';
 import { hash } from '../world/trees';
 import { carModel, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
-import { glowMaterial, lowPolyMaterial, meshEntity, night, starMaterial, toMesh, windowMaterial } from './meshes';
+import { glowMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, toMesh, windowMaterial } from './meshes';
+import { SwitchedLights } from './night-lights';
+import { LitWindows } from '../world/lit-windows';
 import type { Sky } from '../gameplay/sky';
 import type { TrafficControl } from '../gameplay/traffic-control';
 import type { Furniture, Pole } from '../gameplay/furniture';
@@ -121,9 +123,10 @@ export class WorldRenderer {
   private treeMeshes = new Map<string, Mesh>();
   private sky: Entity;
   private skyMaterial!: StandardMaterial;
-  private stars: Entity;
   /** The flowing-water material for creeks (set by the water renderer). */
   creekMaterial: Material | null = null;
+  /** Windows and porch lights that switch through the night. */
+  readonly lights: SwitchedLights;
   /** Streetlight glow per chunk, shown only at night. */
   private glows = new Set<Entity>();
   private boats: { entity: Entity; phase: number; x: number; z: number; yaw: number }[] = [];
@@ -148,11 +151,11 @@ export class WorldRenderer {
     private readonly parkedCars?: { spots: ParkedSpot[]; live: Set<number>; changed: Set<number> },
   ) {
     app.root.addChild(this.root);
+    this.lights = new SwitchedLights(app);
     this.instanceFormat = VertexFormat.getDefaultInstancingFormat(app.graphicsDevice);
     this.junctions = this.nodeEdges();
     this.bucket();
     this.sky = this.buildSky();
-    this.stars = this.buildStars();
     this.props = new MeshData();
     this.buildAirfield();
     this.buildGates(gates);
@@ -238,7 +241,6 @@ export class WorldRenderer {
   /** Builds or swaps chunk content around the camera. Call every frame. */
   update(camera: Vec3, budget = 2, time = 0) {
     this.sky.setPosition(camera.x, 0, camera.z);
-    this.stars.setPosition(camera.x, 0, camera.z);
     for (const g of this.glows) g.enabled = night.on;
     for (const b of this.boats) {
       b.entity.setPosition(b.x, Math.sin(time * 0.9 + b.phase) * 0.12, b.z);
@@ -306,19 +308,13 @@ export class WorldRenderer {
     this.chunks[cj * across + ci].props.push({ kind, x, z, yaw });
   }
 
-  /** Tints the sky dome and fades the stars for the time of day. */
+  /** Tints the sky dome for the time of day (the stars and moon are the night sky's). */
   setSky(sky: Sky) {
     const m = this.skyMaterial;
     const [r, g, b] = sky.skyTint;
     if (Math.abs(m.emissive.r - r) + Math.abs(m.emissive.g - g) + Math.abs(m.emissive.b - b) > 0.004) {
       m.emissive = new Color(r, g, b);
       m.update();
-    }
-    this.stars.enabled = sky.stars > 0.01;
-    const s = starMaterial();
-    if (Math.abs(s.emissiveIntensity - sky.stars) > 0.01) {
-      s.emissiveIntensity = sky.stars;
-      s.update();
     }
   }
 
@@ -366,7 +362,7 @@ export class WorldRenderer {
     const solid = new MeshData();
     // Simple buildings for the distance, in their own entity so detailed ones can replace them.
     const simple = new MeshData();
-    const lit = new MeshData();
+    const lit = new LitWindows();
     for (const i of c.buildings) addBuilding(simple, w.buildings[i], i, lit);
     for (const p of c.props) solid.append(placed(propModel(p.kind), p.x, w.ground(p.x, p.z, 1e4).y, p.z, p.yaw));
     // Pitches and playgrounds on the ground, and the parks' equipment, benches and tables.
@@ -385,7 +381,7 @@ export class WorldRenderer {
     if (solid.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Props', solid));
     const far = new Entity('Far buildings');
     if (simple.vertexCount) far.addChild(meshEntity(this.app.graphicsDevice, 'Buildings', simple));
-    if (lit.vertexCount) far.addChild(meshEntity(this.app.graphicsDevice, 'Lit windows', lit, { castShadows: false, material: windowMaterial() }));
+    this.lights.add(far, 'Lit windows', lit, 'window', windowMaterial(), lowPolyMaterial());
     far.enabled = !c.homes;
     entity.addChild(far);
     c.far = far;
@@ -412,24 +408,30 @@ export class WorldRenderer {
     const entity = new Entity('Street furniture');
     const solid = new MeshData();
     const glow = new MeshData();
+    // The light it throws: a halo round the lens and a pool on the ground beneath.
+    const light = new MeshData();
     const lens = new MeshData();
     lens.box(0, 5.725, -1.25, 0.3, 0.03, 0.46, 0xfff0c8);
+    const ground = (x: number, z: number) => this.world.ground(x, z, 1e4).y;
     for (const p of standing) {
       solid.append(placed(poleModel(p.kind), p.x, p.y, p.z, p.yaw));
-      if (p.kind === 'streetlight') glow.append(placed(lens, p.x, p.y, p.z, p.yaw));
+      if (p.kind !== 'streetlight') continue;
+      glow.append(placed(lens, p.x, p.y, p.z, p.yaw));
+      const s = Math.sin(p.yaw),
+        c = Math.cos(p.yaw);
+      lampHalo(light, p.x - 1.25 * s, p.y + 5.6, p.z - 1.25 * c, 1.3, 0x9a8a6c);
+      lightPool(light, p.x - 1.9 * s, 0, p.z - 1.9 * c, 6, 0x6e5e44, ground);
     }
     entity.addChild(meshEntity(this.app.graphicsDevice, 'Poles', solid));
-    if (glow.vertexCount) {
-      const lamps = meshEntity(this.app.graphicsDevice, 'Streetlight glow', glow, {
-        castShadows: false,
-        receiveShadows: false,
-        material: glowMaterial(),
-      });
-      lamps.enabled = night.on;
-      this.glows.add(lamps);
-      lamps.on('destroy', () => this.glows.delete(lamps));
-      entity.addChild(lamps);
-    }
+    const nightOnly = (name: string, mesh: MeshData, material: StandardMaterial) => {
+      const e = meshEntity(this.app.graphicsDevice, name, mesh, { castShadows: false, receiveShadows: false, material });
+      e.enabled = night.on;
+      this.glows.add(e);
+      e.on('destroy', () => this.glows.delete(e));
+      entity.addChild(e);
+    };
+    if (glow.vertexCount) nightOnly('Streetlight glow', glow, glowMaterial());
+    if (light.vertexCount) nightOnly('Streetlight light', light, poolMaterial());
     c.detail.addChild(entity);
     c.furniture = entity;
   }
@@ -517,15 +519,19 @@ export class WorldRenderer {
   private buildHomes(c: Chunk) {
     const w = this.world;
     const mesh = new MeshData();
-    const lit = new MeshData();
+    const lit = new LitWindows(),
+      lamps = new LitWindows(),
+      pools = new LitWindows();
     for (const i of c.buildings) {
       const b = w.buildings[i];
       const front = w.streetNear((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 60);
-      addDetailedBuilding(mesh, b, i, { lit, front });
+      addDetailedBuilding(mesh, b, i, { lit, lamps, pools, front });
     }
     const entity = new Entity(`Homes ${c.ci},${c.cj}`);
     if (mesh.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Detailed buildings', mesh));
-    if (lit.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Lit windows', lit, { castShadows: false, material: windowMaterial() }));
+    this.lights.add(entity, 'Lit windows', lit, 'window', windowMaterial(), lowPolyMaterial());
+    this.lights.add(entity, 'Porch lamps', lamps, 'porch', glowMaterial(), lowPolyMaterial());
+    this.lights.add(entity, 'Porch light', pools, 'porch', poolMaterial(), null);
     this.root.addChild(entity);
     c.homes = entity;
     if (c.far) c.far.enabled = false;
@@ -634,43 +640,6 @@ export class WorldRenderer {
       castShadows: false,
       receiveShadows: false,
     });
-    this.root.addChild(entity);
-    return entity;
-  }
-
-  private buildStars() {
-    const stars = new MeshData();
-    const radius = 8600;
-    for (let k = 0; k < 700; k++) {
-      const az = hash(k, 1, 53) * Math.PI * 2;
-      const el = Math.asin(0.08 + 0.92 * hash(k, 2, 53));
-      const size = 9 + hash(k, 3, 53) * 16;
-      const brightness = 0.45 + 0.55 * hash(k, 4, 53);
-      const c = new Vec3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).mulScalar(radius);
-      // A small triangle facing the center.
-      const n = c.clone().normalize();
-      const t = new Vec3().cross(n, Math.abs(n.y) > 0.9 ? Vec3.RIGHT : Vec3.UP).normalize().mulScalar(size);
-      const b = new Vec3().cross(n, t).normalize().mulScalar(size);
-      const pts: V[] = [
-        [c.x + t.x, c.y + t.y, c.z + t.z],
-        [c.x - t.x * 0.5 + b.x * 0.87, c.y - t.y * 0.5 + b.y * 0.87, c.z - t.z * 0.5 + b.z * 0.87],
-        [c.x - t.x * 0.5 - b.x * 0.87, c.y - t.y * 0.5 - b.y * 0.87, c.z - t.z * 0.5 - b.z * 0.87],
-      ];
-      const shade = Math.round(255 * brightness);
-      const color = (shade << 16) | (shade << 8) | Math.min(255, shade + 20);
-      stars.polygon(pts, color);
-      stars.polygon([pts[0], pts[2], pts[1]], color);
-    }
-    const material = starMaterial();
-    material.emissiveVertexColor = true;
-    material.update();
-    const entity = new Entity('Stars');
-    entity.addComponent('render', {
-      meshInstances: [new MeshInstance(toMesh(this.app.graphicsDevice, stars), material)],
-      castShadows: false,
-      receiveShadows: false,
-    });
-    entity.enabled = false;
     this.root.addChild(entity);
     return entity;
   }

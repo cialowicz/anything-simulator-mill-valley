@@ -2,6 +2,7 @@ import {
   type AppBase,
   BLEND_ADDITIVE,
   Color,
+  CULLFACE_NONE,
   type GraphicsDevice,
   Entity,
   Mesh,
@@ -46,9 +47,11 @@ vec4 projectRelative(vec4 world) {
  * anywhere on the map (see `relative-view.ts`). Then pulls it toward the camera by its depth
  * layer (`255 − alpha`, see `MeshData.polygon`), so windows, trim, road paint and overlapping
  * road ribbons keep a fixed order in the depth buffer at any distance instead of flickering.
+ * The depth prepass (for ambient occlusion on High) projects the same way, so the main pass
+ * finds the same depths in it.
  */
 export const depthLayerVS = `
-#ifdef FORWARD_PASS
+#if defined(FORWARD_PASS) || defined(PREPASS_PASS)
   gl_Position = projectRelative(vec4(dPositionW, 1.0));
 #endif
 #ifdef VERTEX_COLOR
@@ -146,20 +149,27 @@ export function haloMaterial() {
   return halo;
 }
 
-let stars: StandardMaterial | undefined;
-/** Additive and unlit, so faded-out stars vanish against the sky. */
-export function starMaterial() {
-  if (!stars) {
-    stars = new StandardMaterial();
-    stars.diffuse = new Color(0, 0, 0);
-    stars.emissive = new Color(1, 1, 1);
-    stars.useLighting = false;
-    stars.useFog = false;
-    stars.blendType = BLEND_ADDITIVE;
-    stars.depthWrite = false;
-    stars.update();
+let pool: StandardMaterial | undefined;
+/**
+ * Pools of light on the ground under lamps: added onto whatever is there, in their vertex
+ * colors, with the shared material's depth layers so they sit on the road without flickering.
+ */
+export function poolMaterial() {
+  if (!pool) {
+    pool = lowPolyMaterial().clone() as StandardMaterial;
+    pool.diffuseVertexColor = false;
+    pool.diffuse = new Color(0, 0, 0);
+    pool.emissiveVertexColor = true;
+    pool.emissive = new Color(1, 1, 1);
+    pool.emissiveIntensity = 0;
+    pool.useLighting = false;
+    pool.useFog = false;
+    pool.blendType = BLEND_ADDITIVE;
+    pool.depthWrite = false;
+    pool.cull = CULLFACE_NONE;
+    pool.update();
   }
-  return stars;
+  return pool;
 }
 
 /** Night-light state shared by everything that glows. */
@@ -172,6 +182,19 @@ export function setNightGlow(lightsOn: boolean, amount: number) {
   if (Math.abs(w.emissiveIntensity - amount * 0.9) > 0.01) {
     w.emissiveIntensity = amount * 0.9;
     w.update();
+  }
+  // Lamps burn brighter than daylight at night, so bloom catches them.
+  const g = glowMaterial();
+  const lamp = lightsOn ? 1 + 1.5 * amount : 1;
+  if (Math.abs(g.emissiveIntensity - lamp) > 0.01) {
+    g.emissiveIntensity = lamp;
+    g.update();
+  }
+  const p = poolMaterial();
+  const pools = lightsOn ? amount * 0.8 : 0;
+  if (Math.abs(p.emissiveIntensity - pools) > 0.01) {
+    p.emissiveIntensity = pools;
+    p.update();
   }
 }
 
