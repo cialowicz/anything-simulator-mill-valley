@@ -64,6 +64,8 @@ export const loops = {
   vulcan: { rate: gun, file: 'loop-vulcan.wav' },
   /** The Humvee's V8 diesel idling at `dieselLoopRpm`. */
   diesel: { rate: other, file: 'loop-diesel.wav' },
+  /** A big-cammed V8 loping at `v8IdleRpm`, the speedboat's idle. */
+  v8idle: { rate: other, file: 'loop-v8-idle.wav' },
   /** The tank's gas turbine idling. */
   turbine: { rate: other, file: 'loop-turbine.wav' },
 } satisfies Record<string, { rate: number; file: string }>;
@@ -106,6 +108,7 @@ export const sampleCredits = [
   'Rmutt',
   'Seidhepriest',
   'Nox_Sound',
+  'karlosdearma',
 ];
 
 /** Which footsteps a surface takes; none in water. */

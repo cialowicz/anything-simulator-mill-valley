@@ -22,7 +22,7 @@ The heights come from [Terrain Tiles on AWS](https://registry.opendata.aws/terra
 
 Car and motorcycle engines, tires, wind, horns, the bicycle's freewheel and bell, and the stand-ins used until recordings load are synthesized in the browser with the Web Audio API.
 
-The recordings in `audio/` are trimmed from these sources, all released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) or in the public domain. These are the airplane and helicopter engines, gunshots, the F-16's cannon, rocket launches, explosions, bat hits, crashes, footsteps, and the voices of townspeople, dogs, wild animals and monsters. Credit isn't required, but we're glad to give it. `scripts/build-sounds.mjs` lists which file each sound comes from.
+The recordings in `audio/` are trimmed from these sources, all released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) or in the public domain, except the speedboat's V8 idle (below). These are the airplane and helicopter engines, gunshots, the F-16's cannon, rocket launches, explosions, bat hits, crashes, footsteps, and the voices of townspeople, dogs, wild animals and monsters. Credit isn't required, but we're glad to give it. `scripts/build-sounds.mjs` lists which file each sound comes from.
 
 - **The Free Firearm Sound Library** ([freefirearmsfx.com](http://freefirearmsfx.com)): the Walther PPQ, Colt 1911, Benelli Nova, Mossberg 190, Tikka T3 and AK-47 shots. [OpenGameArt](https://opengameart.org/content/the-free-firearm-sound-library)
 - **Fantozzi**: stone and sand footsteps. [OpenGameArt](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone)
@@ -57,6 +57,7 @@ The recordings in `audio/` are trimmed from these sources, all released under [C
 - **GaryQ**: a tank firing, the tank's cannon. [Tank fire mixed](https://freesound.org/people/GaryQ/sounds/127845/)
 - **unfa**: a tank exploding, a shell bursting. [Tank explosion](https://freesound.org/people/unfa/sounds/231765/)
 - The Humvee's machine gun is the Free Firearm Sound Library's Mosin–Nagant, pitched down.
+- **karlosdearma** on Pixabay: a Dodge Charger's big-cammed V8 idling, the speedboat's idle. [Motor V8 Dodge Charger](https://pixabay.com/sound-effects/film-special-effects-motor-v8-dodge-charger-243223/). Unlike the rest, it's under the [Pixabay Content License](https://pixabay.com/service/license-summary/), not CC0: free to use in this game, not to be redistributed on its own.
 - BigSoundBank's bike bells ([2](https://bigsoundbank.com/detail-0275.html), [5](https://bigsoundbank.com/detail-1102.html)) ring on the bicycle.
 
 ## Models and textures
