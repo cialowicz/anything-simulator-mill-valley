@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
 import { Monsters } from '../../src/gameplay/monsters';
+import { Wildlife } from '../../src/gameplay/animals';
 import { hangreenRules } from '../../src/gameplay/hangreen';
 import { powerStats } from '../../src/gameplay/heroes';
 import type { Simulation } from '../../src/gameplay/simulation';
@@ -154,6 +155,94 @@ describe('smash, pound and throw', () => {
     expect(car.physics.body.velocity.length()).toBeGreaterThan(hangreenRules.throw.speed * 0.9);
     run(game, 3);
     expect(-car.physics.body.position.z).toBeGreaterThan(20);
+  });
+});
+
+describe('unstoppable', () => {
+  it("isn't knocked over by a car that runs into him: it stops dead against him, crumpled", () => {
+    const { game } = town({}, { x: 0, z: 8 });
+    const car = game.entry('maluch')!;
+    // Rolling north at 15 m/s, straight at him.
+    car.physics.body.velocity = new V3(0, 0, -15);
+    car.physics.body.wake();
+    run(game, 1.5);
+    expect(game.walker.tumble).toBeNull();
+    expect(game.knockedOut).toBe(0);
+    expect(Math.abs(car.physics.body.velocity.z)).toBeLessThan(4);
+    expect(car.condition).toBeLessThan(100);
+  });
+
+  it('shrugs off a run-over in a match and a brute’s charge', () => {
+    const { game } = town();
+    game.town().players[0].tumble(new V3(8, 4, 0), 'flop');
+    expect(game.walker.tumble).toBeNull();
+  });
+});
+
+describe('throwing anything', () => {
+  it('lifts someone in front over his head and throws them flying', () => {
+    const { game, traffic, edge } = town();
+    const p = bystander(traffic, edge, -1.8);
+    game.choose(3);
+    run(game, dt, ['Mouse0']);
+    expect(game.carrying).toBeTruthy();
+    expect(p.carried).toBe(true);
+    run(game, 0.5);
+    expect(p.doll!.center.y).toBeGreaterThan(2.3);
+    expect(Math.hypot(p.x, p.z)).toBeLessThan(1);
+    game.lookPitch = 0.1;
+    run(game, dt, ['Mouse0']);
+    expect(game.carrying).toBeNull();
+    expect(p.carried).toBe(false);
+    run(game, 2);
+    expect(-p.z).toBeGreaterThan(10);
+    expect(p.down).toBeGreaterThan(0);
+  });
+
+  it('throws a deer, which lands knocked over far away', () => {
+    const { game } = town();
+    const wild = new Wildlife(game.world, () => 'open', { herds: 0, packs: 0, lions: 0, seed: 1 });
+    game.wildlife = wild;
+    const [deer] = wild.addGroup('deer', 0, -2, 1);
+    Object.assign(deer, { x: 0, z: -2 });
+    game.choose(3);
+    run(game, dt, ['Mouse0']);
+    expect(deer.carried).toBe(true);
+    run(game, 0.5);
+    expect(deer.y).toBeGreaterThan(2);
+    run(game, dt, ['Mouse0']);
+    run(game, 3);
+    expect(deer.carried).toBe(false);
+    expect(-deer.z).toBeGreaterThan(10);
+    expect(deer.y).toBeLessThan(0.5);
+  });
+
+  it('throws a zombie as a rag doll, and it gets hurt', () => {
+    const { game } = town();
+    const monsters = new Monsters(game.world, () => 'open', { seed: 5, night: () => false, safe: [], groupsDay: 0, groupsNight: 0 });
+    game.monsters = monsters;
+    const [zombie] = monsters.addGroup('zombie', 0, -2, 1);
+    Object.assign(zombie, { x: 0, z: -2 });
+    const health = zombie.health;
+    game.choose(3);
+    run(game, dt, ['Mouse0']);
+    expect(zombie.carried).toBe(true);
+    run(game, 0.5);
+    run(game, dt, ['Mouse0']);
+    run(game, 2);
+    expect(zombie.carried).toBe(false);
+    expect(-zombie.z).toBeGreaterThan(8);
+    expect(zombie.health).toBeLessThan(health);
+  });
+
+  it('picks up a parked bike too', () => {
+    const game = testGame({}, [{ id: 'bike', model: 'roadBike', x: 0, z: -2, yaw: 0 }]);
+    game.resume();
+    Object.assign(game.walker, { x: 0, z: 0, yaw: 0 });
+    game.hero = 'hangreen';
+    game.choose(3);
+    run(game, dt, ['Mouse0']);
+    expect(game.held?.id).toBe('bike');
   });
 });
 

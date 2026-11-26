@@ -5,7 +5,7 @@ import { V3 } from '../physics/math';
 import type { KinematicBox } from '../physics/vehicle';
 import type { PhysicsWorld } from '../physics/world';
 import type { Habitat } from './animals';
-import type { HitWeapon, Target } from './simulation';
+import type { Carriable, HitWeapon, Target } from './simulation';
 import { webRules } from './web';
 import { farFromAll, nearestPlayer, townShare, type Town, type TownPlayer } from './town';
 import type { WeaponId } from './weapons';
@@ -99,6 +99,8 @@ export interface Monster {
   wanderTimer: number;
   /** Knocked over or defeated: the rag doll it lies as (see specs/34-ragdolls.md). */
   doll?: Ragdoll | null;
+  /** Held over Mr. Hangreen's head, or (a slime) flying from his hands (specs/37-superheroes.md). */
+  carried?: boolean;
 }
 
 /** Monsters with bodies like ours, which fall as rag dolls. */
@@ -249,6 +251,47 @@ export class Monsters {
     this.move(m, { x: push.x / l, z: push.z / l }, Math.min(1.5, l * 0.3), 1);
   }
 
+  /**
+   * Monsters Mr. Hangreen could pick up near (x, z) (not the nest): zombies, runners and brutes lie
+   * across his shoulders as rag dolls and are thrown as them, hurt 30; slimes fly as a point
+   * and are hurt where they land (specs/37-superheroes.md).
+   */
+  carriables(x: number, z: number, range: number): Carriable[] {
+    return this.monsters
+      .filter((m) => m.state !== 'defeated' && !m.carried && !monsterRules.kinds[m.kind].stationary && Math.hypot(m.x - x, m.z - z) <= range + 2)
+      .map((m) => {
+        const r = monsterRules.kinds[m.kind];
+        const doll = jointed(m);
+        return {
+          kind: 'monster' as const,
+          x: m.x,
+          z: m.z,
+          y0: m.y,
+          y1: m.y + r.height,
+          radius: r.radius,
+          ref: { on: 'monster' as const, id: m.id },
+          hold: (at: V3, yaw: number) => {
+            Object.assign(m, { carried: true, state: 'down', timer: 3, speed: 0, x: at.x, z: at.z, y: at.y - (doll ? 0.9 : r.height / 2) });
+            if (doll) m.doll = Ragdoll.lying(r.height, at, yaw);
+          },
+          toss: (velocity: V3) => {
+            if (!doll) return false;
+            m.carried = false;
+            m.health -= 30;
+            if (m.health <= 0) this.defeat(m);
+            m.doll?.launch(velocity);
+            return true;
+          },
+          place: (at: V3) => Object.assign(m, { x: at.x, y: at.y - r.height / 2, z: at.z }),
+          land: (speed: number) => {
+            m.carried = false;
+            m.y = this.world.ground(m.x, m.z, m.y + 2).y;
+            this.hit(m, Math.min(80, speed * 2), { x: 0, z: 0 }, false);
+          },
+        };
+      });
+  }
+
   /** Falls as a rag doll pushed by `push`, or swept off its feet by a vehicle going that way. */
   private fall(m: Monster, push: { x: number; z: number }, vehicle: boolean) {
     m.doll ??= Ragdoll.standing(monsterRules.kinds[m.kind].height, new V3(m.x, m.y, m.z), m.yaw);
@@ -285,7 +328,7 @@ export class Monsters {
   /** Monsters shots and swings can hit near (x, z). */
   targets(x: number, z: number, range: number): Target[] {
     return this.monsters
-      .filter((m) => m.state !== 'defeated' && Math.hypot(m.x - x, m.z - z) <= range + 2)
+      .filter((m) => m.state !== 'defeated' && !m.carried && Math.hypot(m.x - x, m.z - z) <= range + 2)
       .map((m) => {
         const r = monsterRules.kinds[m.kind];
         return {
@@ -348,7 +391,7 @@ export class Monsters {
     const movers: DollMover[] = [];
     for (const v of town.vehicles) if (!v.sleeping && Math.hypot(v.velocity.x, v.velocity.z) > 0.5) movers.push({ circles: v.circles, velocity: v.velocity });
     for (const m of mine) {
-      if (!m.doll) continue;
+      if (!m.doll || m.carried) continue;
       if (!m.doll.settled && farFromAll(town, m.x, m.z, 150)) m.doll.settle();
       m.doll.step(dt, this.world, movers.filter((v) => v.circles.length && Math.hypot(v.circles[0].x - m.x, v.circles[0].z - m.z) < 12));
       const c = m.doll.center;
@@ -391,7 +434,7 @@ export class Monsters {
     }
     const night = this.options.night();
     // Each goes for the player nearest it.
-    for (const m of mine) if (m.state !== 'defeated') this.act(m, dt, town, nearestPlayer(town, m.x, m.z)!.player, night);
+    for (const m of mine) if (m.state !== 'defeated' && !m.carried) this.act(m, dt, town, nearestPlayer(town, m.x, m.z)!.player, night);
   }
 
   /** Takes away every monster with this story tag at once. */

@@ -166,6 +166,7 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 ### Big
 
 - He's 2.6 m tall and bumps into things as a big body: 0.6 m around and 2.5 m high. Knocked out, he falls as a rag doll his own size.
+- **Nothing in town knocks him over.** A car, bike or truck that runs into him stops dead against him as against a wall, bouncing back a little and taking three times its speed in damage, and he stays on his feet. NPC cars stall where they hit him. Being run over in a match and a brute's charge don't knock him over either. Only explosions do.
 
 ### Leaping
 
@@ -177,7 +178,11 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 
 - **Smash** (**1**): click to punch with either fist, every 0.4 s: 80 damage and a 10 m/s shove, reaching 1.9 m in front. It knocks poles flat and fells trees it hits.
 - **Ground pound** (**2**): a click slams both fists into the ground, every 1.2 s: a shockwave out to 8 m that does up to 60 damage and shoves up to 12 m/s, falling off with distance. People and animals go flying, cars are shoved and damaged, poles within 4 m fall. In the air, a click dives him straight down at 35 m/s, and he lands in a pound out to 10 m with up to 80 damage. He's never hurt by his own pound, and dust rings out from it.
-- **Throw** (**3**): a click with a car within 3.5 m in front of him (any parked car, your own, or one in traffic, its driver jumping out) lifts it over his head. A second click throws it along the crosshair at 28 m/s, rising 6 m/s, tumbling. It crashes, dents and burns like any car, and knocks over whoever it hits. He walks with it overhead; switching power, or getting knocked out, drops it.
+- **Throw** (**3**): a click picks up whatever is nearest within 3.5 m in front of him and lifts it over his head: a car or a bike (parked, your own, or one in traffic, its driver jumping out), a townsperson (a rider comes off their bike) or a police officer, a dog, a deer, coyote or mountain lion, or a monster (not the nest). A second click throws it along the crosshair.
+  - A car or bike flies at 28 m/s, rising 6 m/s, tumbling. It crashes, dents and burns like any car, and knocks over whoever it hits.
+  - People, officers, zombies, runners and brutes lie across his hands as rag dolls and fly as them at 22 m/s, rising 6 m/s; a thrown monster loses 30. Picking up a person or an officer in a cop's sight is an offense.
+  - Dogs, deer, coyotes, lions and slimes fly at 22 m/s, rising 6 m/s, until they come down (a wall stops them), knocked over where they land; a coyote, lion or slime is hurt by twice its landing speed (at most 80).
+  - He walks with it overhead; switching power, or getting knocked out, drops it. In a shared town, a thrown person, animal or monster is knocked flying on the server too.
 - In a match, his smash does 15, a pound up to 25.
 
 ### Smashing through
@@ -222,7 +227,7 @@ These checks are unit tests in `tests/unit/heroes.test.ts`, `tests/unit/characte
 | The grappling gun | Aimed at a 12 m wall 20 m ahead, the grapple pulls him to just above its top, launches him and opens his cape. Aimed at the sky, nothing happens. |
 | The Nightcar | F calls it 3.5 m to his right, facing his way; F again brings it back to him after he's walked away. Another hero's F doesn't. Its spec is fast, tough, seats 2 and has the machine guns; its model builds. A foot pose that's gliding, or grappling with the hook's point, parses. |
 | In the browser (e2e), Brooding Benevolent Billionaire | As Brooding Benevolent Billionaire, F calls the Nightcar and E gets in. On foot, a wingblade knocks over a person ahead. |
-| Mr. Hangreen | He collides 0.6 m around. A tap jumps 4 m; held 1 s, a leap goes 20 m or more high and 60 m or more ahead, and lands unhurt in a shockwave that knocks someone 4 m away over. His smash knocks someone over and does 80 to a monster. A pound throws someone 5 m away and shoves a parked car, and doesn't hurt him; in the air it dives him down. Grabbing a car 3 m in front lifts it over his head; throwing sends it flying along the crosshair, and it lands 20 m or more away. Running at a tree fells it, and he passes where it stood. A knocked-out Mr. Hangreen's rag doll is 2.6 m tall. A foot pose with a pound count and a held car parses. |
+| Mr. Hangreen | He collides 0.6 m around. A tap jumps 4 m; held 1 s, a leap goes 20 m or more high and 60 m or more ahead, and lands unhurt in a shockwave that knocks someone 4 m away over. His smash knocks someone over and does 80 to a monster. A pound throws someone 5 m away and shoves a parked car, and doesn't hurt him; in the air it dives him down. Grabbing a car 3 m in front lifts it over his head; throwing sends it flying along the crosshair, and it lands 20 m or more away. He picks up a parked bike the same way. Someone 1.8 m in front is lifted over his head (above 2.3 m) and thrown, landing knocked over more than 10 m away. A deer is carried above 2 m and lands knocked over more than 10 m away. A thrown zombie flies more than 8 m and is hurt. A car rolling into him at 15 m/s doesn't knock him over: it stops (under 4 m/s) and is damaged, and nothing the town does tumbles him. Running at a tree fells it, and he passes where it stood. A knocked-out Mr. Hangreen's rag doll is 2.6 m tall. A foot pose with a pound count and a held car parses. |
 | In the browser (e2e), Mr. Hangreen | As Mr. Hangreen, a ground pound knocks over a person beside him, and holding Space then letting go leaps him high. |
 | In the browser (e2e), Eyeblast | As Eyeblast, hold the click at a person ahead: the beam shows and they fall over. |
 | In the browser (e2e), Steelsuit | As Steelsuit, jump and press Space: he takes off, climbs on Space, and lands. A blaster bolt knocks over a person ahead. |

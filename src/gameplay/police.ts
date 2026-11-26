@@ -1,7 +1,7 @@
 // The police: the Mill Valley Police Department with its cruisers and the officers on duty at
 // its door, and the light bar's flashing. Patrol cars and officers on foot live in traffic.
 import type { MillValley, Place } from '../world/map';
-import type { Target } from './simulation';
+import type { Carriable, Target } from './simulation';
 import { nearestPlayer, type Town, type TownPlayer } from './town';
 import { V3 } from '../physics/math';
 import { Ragdoll, type DollMover } from './ragdoll';
@@ -98,6 +98,8 @@ export interface Officer {
   down: number;
   /** Seconds left tied up in Webshot's web, standing still (specs/37-superheroes.md). */
   webbed?: number;
+  /** Held over Mr. Hangreen's head. */
+  carried?: boolean;
   /** Walking speed this step, for the animation. */
   speed: number;
   /** Shoved while falling. */
@@ -115,6 +117,31 @@ export class PoliceForce {
   }
 
   /** Knocks an officer over as a rag doll: by a hit, or swept off their feet by a vehicle. */
+  /** Officers Mr. Hangreen could pick up near (x, z): across his shoulders, and thrown as rag dolls (specs/37-superheroes.md). */
+  carriables(x: number, z: number, range: number): Carriable[] {
+    return this.officers
+      .filter((o) => !o.carried && Math.hypot(o.x - x, o.z - z) <= range + 1)
+      .map((o) => ({
+        kind: 'person' as const,
+        x: o.x,
+        z: o.z,
+        y0: o.y,
+        y1: o.y + 1.75,
+        radius: 0.35,
+        police: true,
+        ref: { on: 'officer' as const, id: o.id },
+        hold: (at: V3, yaw: number) => {
+          o.doll = Ragdoll.lying(1.8, at, yaw);
+          Object.assign(o, { carried: true, webbed: 0, x: at.x, y: at.y - 0.9, z: at.z, down: policeRules.down });
+        },
+        toss: (velocity: V3) => {
+          o.carried = false;
+          this.knock(o, velocity);
+          return true;
+        },
+      }));
+  }
+
   knock(o: Officer, velocity: V3, how: { vehicle?: boolean; away?: V3; at?: V3 } = {}) {
     o.doll ??= Ragdoll.standing(1.8, new V3(o.x, o.y, o.z), o.yaw);
     o.doll.launch(velocity, how);
@@ -152,6 +179,7 @@ export class PoliceForce {
     }
     for (const o of this.officers) {
       o.speed = 0;
+      if (o.carried) continue;
       if (o.doll) {
         const doll = o.doll;
         doll.step(dt, town.world, movers.filter((m) => m.circles.length && Math.hypot(m.circles[0].x - o.x, m.circles[0].z - o.z) < 10));
@@ -203,7 +231,7 @@ export class PoliceForce {
   targets(x: number, z: number, range: number): Target[] {
     const out: Target[] = [];
     for (const o of this.officers) {
-      if (Math.hypot(o.x - x, o.z - z) > range + 1) continue;
+      if (o.carried || Math.hypot(o.x - x, o.z - z) > range + 1) continue;
       out.push({
         kind: 'person',
         x: o.x,

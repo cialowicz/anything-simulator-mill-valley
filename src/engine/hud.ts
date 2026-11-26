@@ -981,7 +981,7 @@ function heroKeys(game: Simulation) {
           : power === 'wingblade' || power === 'grapple'
             ? `Click ${power === 'wingblade' ? 'throw' : 'grapple'} · Q put away`
             : power === 'smash' || power === 'pound' || power === 'throw'
-              ? `Click ${power === 'smash' ? 'smash' : power === 'pound' ? 'pound (in the air: dive)' : game.held ? 'throw the car' : 'lift a car'} · Q put away`
+              ? `Click ${power === 'smash' ? 'smash' : power === 'pound' ? 'pound (in the air: dive)' : game.held || game.carrying ? 'throw' : 'pick something up'} · Q put away`
         : power
           ? `Click ${power === 'claws' ? 'slash' : 'use'} · Q put away`
           : 'Click punch';

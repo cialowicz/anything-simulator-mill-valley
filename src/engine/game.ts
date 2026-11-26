@@ -1297,7 +1297,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     walker.flying = game.mode === 'foot' && game.walker.flight ? game.walker.flight : null;
     walker.gliding = game.mode === 'foot' && Boolean(game.walker.glide);
     walker.crouch = game.mode === 'foot' ? Math.min(1, game.walker.crouch ?? 0) : 0;
-    walker.lifting = game.held !== null;
+    walker.lifting = game.held !== null || game.carrying !== null;
     walker.grapple = game.mode === 'foot' ? (game.walker.grapple?.hook ?? null) : null;
     // Eyeblast's eye beam: fingers to his visor, head turned along the beam, a crackle and sparks.
     walker.visor = game.beam !== null;

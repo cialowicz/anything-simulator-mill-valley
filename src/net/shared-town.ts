@@ -275,7 +275,8 @@ export class SharedTown implements Npcs, SharedTownLink {
           sim.hurt(e.n);
           break;
         case 'tumble':
-          sim.tumble(new V3(e.v[0], e.v[1], e.v[2]), e.m);
+          // Nothing knocks Mr. Hangreen over.
+          if (sim.hero !== 'hangreen') sim.tumble(new V3(e.v[0], e.v[1], e.v[2]), e.m);
           break;
         case 'offense':
           sim.offense(e.what);

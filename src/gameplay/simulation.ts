@@ -241,6 +241,28 @@ export interface Target {
 /** What a hit came from: a weapon, or a hero's power (specs/37-superheroes.md). */
 export type HitWeapon = WeaponId | PowerId;
 
+/**
+ * Something Mr. Hangreen can pick up and throw (specs/37-superheroes.md): a person, an animal or a
+ * monster. Things with rag dolls fly as them (`toss` returns true); the rest fly as a point the
+ * simulation moves (`place`) until they come down (`land`).
+ */
+export interface Carriable {
+  kind: Target['kind'];
+  x: number;
+  z: number;
+  y0: number;
+  y1: number;
+  radius: number;
+  police?: boolean;
+  ref?: TargetRef;
+  /** Pinned over his head, centered at `at`, him facing `yaw`: called every step while held. */
+  hold(at: V3, yaw: number): void;
+  /** Thrown at `velocity`: true if it flies as a rag doll on its own. */
+  toss(velocity: V3): boolean;
+  place?(at: V3): void;
+  land?(speed: number): void;
+}
+
 /** One shot, for tracers, flashes and sounds. */
 export interface Shot {
   weapon: WeaponId | MountId | TurretSpec['weapon'] | 'web' | 'blaster' | 'wingblade' | 'grapple';
@@ -260,6 +282,8 @@ export interface Npcs {
   takeCar?(id: number): TakenCar | undefined;
   /** Things shots can hit near (x, z). */
   targets?(x: number, z: number, range: number): Target[];
+  /** People and dogs Mr. Hangreen could pick up near (x, z). */
+  carriables?(x: number, z: number, range: number): Carriable[];
   /** A gunshot at (x, z): people nearby run away. */
   alarm?(x: number, z: number, radius: number): void;
   /** A gun aimed along a line: townspeople in front of it are held up. */
@@ -341,13 +365,14 @@ export class Simulation {
   spots: Spot[] = [];
   onVisit?: (spot: Spot) => void;
   /** Animals and anything else that lives around the player. */
-  wildlife?: { step(dt: number, town: Town): void; targets?(x: number, z: number, range: number): Target[] };
+  wildlife?: { step(dt: number, town: Town): void; targets?(x: number, z: number, range: number): Target[]; carriables?(x: number, z: number, range: number): Carriable[] };
   /** Monsters out past the edges of town. */
   monsters?: {
     step(dt: number, town: Town): void;
     targets(x: number, z: number, range: number): Target[];
     obstacles(x: number, z: number, radius: number): KinematicBox[];
     bodies(x: number, z: number, radius: number): KinematicBox[];
+    carriables?(x: number, z: number, range: number): Carriable[];
   };
   /** The water surface (waves included) at (x, z) and time t; flat sea level by default. */
   water?: { surface(x: number, z: number, t: number): number; ripple?(x: number, z: number, strength: number): void };
@@ -425,6 +450,9 @@ export class Simulation {
   /** The car Mr. Hangreen holds over his head, and one he's just thrown (shown to other players a while). */
   held: VehicleEntry | null = null;
   thrown: { e: VehicleEntry; until: number } | null = null;
+  /** A person, animal or monster Mr. Hangreen holds over his head, and things flying from his hands. */
+  carrying: Carriable | null = null;
+  private readonly thrownThings: { c: Carriable; position: V3; velocity: V3 }[] = [];
   /** Trees Mr. Hangreen can fell (the map's forest). */
   trees?: Fellable;
   /** Diving down to pound, and the last time he bowled something over running. */
@@ -575,7 +603,8 @@ export class Simulation {
       helpless: this.helpless,
       vehicle: null,
       hurt: (n) => this.hurt(n),
-      tumble: (v, mode) => this.tumble(v, mode),
+      // Nothing in the town knocks Mr. Hangreen over (specs/37-superheroes.md).
+      tumble: (v, mode) => this.heroId !== 'hangreen' && this.tumble(v, mode),
       offense: (what) => this.offense(what),
       thump: (speed) => this.thump(speed),
       damageVehicle: (percent) => {
@@ -1974,7 +2003,7 @@ export class Simulation {
     const p = this.powers.current;
     const w = this.walker;
     return (
-      (p === 'web' || p === 'blaster' || p === 'missiles' || p === 'beam' || p === 'wingblade' || p === 'grapple' || (p === 'throw' && this.held !== null)) &&
+      (p === 'web' || p === 'blaster' || p === 'missiles' || p === 'beam' || p === 'wingblade' || p === 'grapple' || (p === 'throw' && (this.held !== null || this.carrying !== null))) &&
       this.mode === 'foot' &&
       !w.swing &&
       !w.fling &&
@@ -2246,7 +2275,8 @@ export class Simulation {
       const p = hangreenRules.pound;
       return this.pound(p.radius, p.damage, p.shove);
     }
-    // Throw: lift the car in front of him, or throw the one he holds.
+    // Throw: lift what's in front of him, or throw what he holds.
+    if (this.carrying) return this.throwCarried(this.aimLine().dir);
     if (this.held) {
       const e = this.held;
       this.held = null;
@@ -2272,6 +2302,29 @@ export class Simulation {
         }
       }
     }
+    // People, animals and monsters too: whichever is nearest in front.
+    let thing: Carriable | null = null;
+    const things = [
+      ...(this.npcs?.carriables?.(w.x, w.z, hangreenRules.throw.reach + 2) ?? []),
+      ...(this.wildlife?.carriables?.(w.x, w.z, hangreenRules.throw.reach + 2) ?? []),
+      ...(this.monsters?.carriables?.(w.x, w.z, hangreenRules.throw.reach + 2) ?? []),
+      ...(this.police?.carriables(w.x, w.z, hangreenRules.throw.reach + 2) ?? []),
+    ];
+    for (const t of things) {
+      const d = Math.hypot(t.x - w.x, t.z - w.z) - t.radius;
+      const ahead = (t.x - w.x) * -s + (t.z - w.z) * -c;
+      if (ahead > 0 && d < near && t.y1 > w.y - 0.5 && t.y0 < w.y + hangreenRules.tall) {
+        near = d;
+        thing = t;
+        best = null;
+      }
+    }
+    if (thing) {
+      this.carrying = thing;
+      if (thing.kind === 'person') this.offense(thing.police ? 'police' : 'person');
+      this.holdOverhead();
+      return;
+    }
     if (!best) {
       // A car in traffic: its driver jumps out.
       const npc = this.npcs?.carAt?.(w.x - s * 1.6, w.z - c * 1.6, hangreenRules.throw.reach);
@@ -2282,11 +2335,47 @@ export class Simulation {
     this.holdOverhead();
   }
 
-  /** The held car over his head, turned across his shoulders. */
+  /** Throws what he's carrying along the crosshair: a rag doll on its own, or as a point we move. */
+  private throwCarried(dir: V3) {
+    const c = this.carrying!;
+    this.carrying = null;
+    const w = this.walker;
+    const at = new V3(w.x, w.y + hangreenRules.throw.carry, w.z);
+    const v = dir.scale(hangreenRules.throw.living).add(new V3(0, hangreenRules.throw.up, 0));
+    if (!c.toss(v)) this.thrownThings.push({ c, position: at, velocity: v });
+    // In a shared town, the server knocks them flying too.
+    if (this.shared && c.ref) this.shared.hit(c.ref, 20, { x: v.x, z: v.z }, at, false, 'throw');
+    this.npcs?.alarm?.(w.x, w.z, 30);
+  }
+
+  /** Things thrown without a rag doll: through the air until they come down. */
+  private stepFlying(dt: number) {
+    for (const f of [...this.thrownThings]) {
+      f.velocity = f.velocity.add(new V3(0, -gravity * dt, 0));
+      let p = f.position.addScaled(f.velocity, dt);
+      // A wall stops it flat.
+      if (this.world.solid(p.x, p.z, 0.3, p.y - 0.3, p.y + 0.3)) {
+        p = new V3(f.position.x, p.y, f.position.z);
+        f.velocity = new V3(0, Math.min(0, f.velocity.y), 0);
+      }
+      f.position = p;
+      const ground = this.world.ground(p.x, p.z, p.y + 1).y;
+      if (p.y > ground + 0.2) {
+        f.c.place?.(p);
+        continue;
+      }
+      f.c.place?.(new V3(p.x, ground + 0.2, p.z));
+      f.c.land?.(f.velocity.length());
+      this.thrownThings.splice(this.thrownThings.indexOf(f), 1);
+    }
+  }
+
+  /** The held car over his head, turned across his shoulders; or the person or animal he carries. */
   private holdOverhead() {
+    const w = this.walker;
+    if (this.carrying) this.carrying.hold(new V3(w.x, w.y + hangreenRules.throw.carry, w.z), w.yaw);
     const e = this.held;
     if (!e) return;
-    const w = this.walker;
     const b = e.physics.body;
     b.position = new V3(w.x, w.y + hangreenRules.throw.over, w.z);
     b.orientation = Quat.fromYawPitchRoll(w.yaw + Math.PI / 2);
@@ -2295,8 +2384,14 @@ export class Simulation {
     b.wake();
   }
 
-  /** Lets go of the car over his head: it drops where it is. */
+  /** Lets go of what's over his head: it drops where it is. */
   private dropHeld() {
+    if (this.carrying) {
+      const c = this.carrying;
+      this.carrying = null;
+      const w = this.walker;
+      if (!c.toss(new V3(0, 0, 0))) this.thrownThings.push({ c, position: new V3(w.x, w.y + hangreenRules.throw.carry, w.z), velocity: new V3(0, 0, 0) });
+    }
     if (!this.held) return;
     this.held.physics.body.wake();
     this.held = null;
@@ -3260,6 +3355,7 @@ export class Simulation {
     }
     this.flyRockets(dt);
     this.stepWingblades(dt);
+    this.stepFlying(dt);
     this.burn(dt);
     const town = this.town();
     // In a shared town the server steps the NPCs; this device mirrors them.
@@ -3533,13 +3629,13 @@ export class Simulation {
 
   /** Vehicles around the walker as moving circles, for pushing out and getting hit. */
   private movingCircles(x: number, z: number) {
-    const out: { x: number; z: number; radius: number; y0: number; y1: number; velocity: V3 }[] = [];
+    const out: { x: number; z: number; radius: number; y0: number; y1: number; velocity: V3; entry?: VehicleEntry; bump?: () => void }[] = [];
     for (const e of this.vehicles) {
       const b = e.physics.body;
-      if (Math.hypot(b.position.x - x, b.position.z - z) > 16) continue;
-      for (const c of e.physics.footprint()) out.push({ ...c, velocity: b.pointVelocity(new V3(c.x, b.position.y, c.z)) });
+      if (e === this.held || Math.hypot(b.position.x - x, b.position.z - z) > 16) continue;
+      for (const c of e.physics.footprint()) out.push({ ...c, velocity: b.pointVelocity(new V3(c.x, b.position.y, c.z)), entry: e });
     }
-    if (this.npcs) for (const o of this.npcs.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
+    if (this.npcs) for (const o of this.npcs.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity, bump: o.onHit });
     if (this.monsters) for (const o of this.monsters.bodies(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
     if (this.others) for (const o of this.others.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
     return out;
@@ -3618,7 +3714,19 @@ export class Simulation {
         if (overlap <= 0 || d < 1e-6) continue;
         const toward = (k.velocity.x * dx + k.velocity.z * dz) / d;
         const speed = Math.hypot(k.velocity.x, k.velocity.z);
-        if (speed > 3 && toward > 1.5 && this.time - this.lastHurt >= healthRules.grace) {
+        if (speed > 3 && toward > 1.5 && this.heroId === 'hangreen') {
+          // Like hitting a wall: it stops dead against him, crumpled, and he stands his ground.
+          if (k.entry) {
+            const b = k.entry.physics.body;
+            b.velocity = b.velocity.scale(-0.15);
+            b.angular = b.angular.scale(0.3);
+            this.damageVehicle(k.entry, speed * 3);
+          } else {
+            k.bump?.();
+            this.npcs?.targets?.(k.x, k.z, 2).find((t) => t.kind === 'car')?.hit(speed * 3, { x: 0, z: 0 }, new V3(k.x, w.y + 0.8, k.z), true);
+          }
+          this.thump(speed);
+        } else if (speed > 3 && toward > 1.5 && this.time - this.lastHurt >= healthRules.grace) {
           w.x = x;
           w.z = z;
           this.tumble(new V3(k.velocity.x * 1.1 + (dx / d) * 2, 3 + speed * 0.15, k.velocity.z * 1.1 + (dz / d) * 2), 'flop', {
