@@ -218,6 +218,8 @@ export interface SoundState {
   aircraft: { distance: number; doppler: number; at: Vec } | null;
   /** Your police cruiser's siren is on. */
   siren?: boolean;
+  /** Your turret's motor, and how fast it's slewing as a share of its full rate (specs/39-military-vehicles.md#sounds). */
+  turret?: { motor: 'hydraulic' | 'electric'; speed: number };
   /** NPC cruisers with their sirens on: distance (m), Doppler factor and world position. */
   sirens?: { distance: number; doppler: number; at: Vec }[];
 }
@@ -275,6 +277,8 @@ export interface Mix {
   aircraft: { freq: number; rate: number; gain: number; at: Vec };
   /** Your cruiser's siren. */
   siren: number;
+  /** Your turret's motor whirring as it turns: its pitch and loudness. */
+  turret: { freq: number; gain: number };
   /** The two nearest NPC sirens, nearest first: loudness, Doppler factor and position. */
   sirens: { gain: number; rate: number; at: Vec }[];
 }
@@ -333,9 +337,18 @@ export function mixFor(s: SoundState): Mix {
     traffic: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 260, at: { x: 0, y: 0, z: 0 } },
     aircraft: { freq: aircraftProp, rate: 1, gain: 0, at: { x: 0, y: 0, z: 0 } },
     siren: 0,
+    turret: { freq: 100, gain: 0 },
     sirens: [0, 1].map(() => ({ gain: 0, rate: 1, at: { x: 0, y: 0, z: 0 } })),
   };
   if (v === 0) return mix;
+  // A turret's motor: the tank's hydraulics hum low, the Apache's electric drive whines; both
+  // rise and swell as the turret swings faster.
+  const t = s.turret;
+  if (t && t.speed > 0.02) {
+    const speed = Math.min(1, t.speed);
+    const hydraulic = t.motor === 'hydraulic';
+    mix.turret = { freq: (hydraulic ? 120 : 420) * (0.75 + 0.45 * speed), gain: v * (hydraulic ? 0.2 : 0.12) * Math.min(1, 0.35 + speed) };
+  }
   const wind = Math.min(0.5, (Math.max(s.speed, s.fall) / 45) ** 2);
   if (s.mode === 'car') {
     const e = s.engine;

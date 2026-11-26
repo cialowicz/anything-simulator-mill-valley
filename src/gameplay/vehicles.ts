@@ -101,6 +101,8 @@ export interface TurretSpec {
   elevation: [number, number];
   /** How far either side of the nose the turret can turn, radians (all the way round unless set). */
   yawLimit?: number;
+  /** What turns it, heard as it slews: hydraulics or an electric drive (turned by hand unless set). */
+  motor?: 'hydraulic' | 'electric';
 }
 
 export interface PlaneSpec {
@@ -820,7 +822,7 @@ export const specs = {
     seat: 1.7,
     seats: 4,
     tracks: true,
-    turret: { weapon: 'cannon', ring: [0, 1.55, 0.6], gun: [0, 0.45, -1.4], barrel: 5.3, slew: 0.7, elevation: [(-8 * Math.PI) / 180, (20 * Math.PI) / 180] },
+    turret: { weapon: 'cannon', ring: [0, 1.55, 0.6], gun: [0, 0.45, -1.4], barrel: 5.3, slew: 0.7, elevation: [(-8 * Math.PI) / 180, (20 * Math.PI) / 180], motor: 'hydraulic' },
   }),
   plane: plane({
     style: 'cessna',
@@ -1028,7 +1030,7 @@ export const specs = {
     seats: 2,
     nav: { tip: [2.5, 1.95, -0.6], tail: [0, 2.7, 8.05], beacons: [[0, 3.3, 7.6]], strobeBehind: 0.15, reach: 2.5 },
     chase: { range: 24, rise: 0.22 },
-    gun: { weapon: 'chaingun', ring: [0, 0.95, -5.6], gun: [0, -0.28, 0], barrel: 1.7, slew: 2.5, elevation: [(-60 * Math.PI) / 180, (11 * Math.PI) / 180], yawLimit: (100 * Math.PI) / 180 },
+    gun: { weapon: 'chaingun', ring: [0, 0.95, -5.6], gun: [0, -0.28, 0], barrel: 1.7, slew: 2.5, elevation: [(-60 * Math.PI) / 180, (11 * Math.PI) / 180], yawLimit: (100 * Math.PI) / 180, motor: 'electric' },
     rocketPods: [
       [-2.0, 1.55, -0.7],
       [2.0, 1.55, -0.7],
