@@ -74,6 +74,7 @@ const layout: { kind: PropKind; t: number; s: number; turn?: number }[] = [
   { kind: 'bigHangar', t: 90, s: 127 },
   { kind: 'helipad', t: 200, s: 90 },
   { kind: 'helipad', t: 260, s: 90 },
+  { kind: 'helipad', t: 320, s: 90 },
   // The grounds.
   { kind: 'flagpole', t: -60, s: 168 },
   { kind: 'headquarters', t: -60, s: 190 },
@@ -100,16 +101,18 @@ function fence() {
 }
 
 /**
- * Where the base's armored vehicles park: a row on the grounds in front of the motor pool,
- * three Humvees then three tanks, noses toward the runway (specs/39-military-vehicles.md).
+ * Where the base's vehicles park (specs/39-military-vehicles.md): a row on the grounds in front
+ * of the motor pool, three Humvees then three tanks, and an Apache on each helipad, all facing
+ * the runway.
  */
 export function militaryVehicleSpots(af: Airfield) {
   const frame = baseFrame(af);
-  const row: { model: 'humvee' | 'tank'; t: number }[] = [
-    ...[48, 55, 62].map((t) => ({ model: 'humvee' as const, t })),
-    ...[80, 92, 104].map((t) => ({ model: 'tank' as const, t })),
+  const row: { model: 'humvee' | 'tank' | 'apache'; t: number; s: number }[] = [
+    ...[48, 55, 62].map((t) => ({ model: 'humvee' as const, t, s: 170 })),
+    ...[80, 92, 104].map((t) => ({ model: 'tank' as const, t, s: 170 })),
+    ...layout.filter((p) => p.kind === 'helipad').map((p) => ({ model: 'apache' as const, t: p.t, s: p.s })),
   ];
-  return row.map(({ model, t }, i) => ({ id: `base-${model}-${i % 3}`, model, ...frame.world(t, 170), yaw: frame.facing }));
+  return row.map(({ model, t, s }, i) => ({ id: `base-${model}-${i % 3}`, model, ...frame.world(t, s), yaw: frame.facing }));
 }
 
 /** Every building on a military airfield, with the windsock by its runway's west end. */

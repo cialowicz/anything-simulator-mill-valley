@@ -4,6 +4,7 @@ import type { BikeStyle, CarSpec, CarStyle, PlaneSpec, VehicleSpec } from '../..
 import { bikeModel } from './bikes';
 import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
 import { humveeModel, tankModel } from './armor';
+import { apacheModel } from './apache';
 import { lampHalo } from '../building-mesh';
 
 const { head: headHalo, tail: tailHalo } = headTailHalos;
@@ -1724,7 +1725,9 @@ function md500(spec: PlaneSpec): VehicleModel {
 
 export function planeModel(spec: PlaneSpec): VehicleModel {
   const model =
-    spec.style === 'md500'
+    spec.style === 'apache'
+      ? apacheModel(spec)
+      : spec.style === 'md500'
       ? md500(spec)
       : spec.style === 'cessna'
         ? cessna(spec)

@@ -81,6 +81,8 @@ Out on the Bolinas mesa, west of the little town of Bolinas, is **Bolinas Mesa A
 - The **M1 Abrams tank** drives on tracks: **A** and **D** turn the whole tank, and standing still it spins on the spot. Its turret turns slowly, so give it a moment to catch up with your look. Click to fire its 120 mm cannon: a big exploding shell, then 4 seconds to reload. It can take a lot of damage, but it's slow.
 - Ammo never runs out, and a garage will repair them but won't fit any extra parts.
 
+Three **AH-64 Apache** helicopters stand on the helipads at the east end of the flight line. Fly one like the MD 500. Its 30 mm chain gun under the chin swings to the crosshair: click (or hold) to fire rounds that burst where they land. **F** fires Hydra rockets straight ahead from the pods on its stub wings. Hold the **right mouse button** to look around without steering, and the gun follows your look.
+
 **Taking off**
 
 1. Get in and push **W** to add throttle.

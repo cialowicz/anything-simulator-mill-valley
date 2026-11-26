@@ -9,6 +9,8 @@ const degree = Math.PI / 180;
 export const turretWeapons = {
   lmg: { name: 'M249 light machine gun', damage: 12, rate: 0.075, range: 300, spread: 1 * degree },
   cannon: { name: '120 mm cannon', reload: 4, speed: 300, range: 1500, power: { damage: 180, radius: 8, shove: 12 } satisfies BlastPower },
+  chaingun: { name: 'M230 chain gun', damage: 25, rate: 0.1, range: 1200, spread: 0.5 * degree, burst: { damage: 25, radius: 2.5, shove: 3 } satisfies BlastPower },
+  hydra: { name: 'Hydra rockets', rate: 0.25, speed: 150, range: 1500 },
 };
 
 /** A tracked hull's turning, rad/s: pivoting in place, and at speed; its tracks' sideways grip while turning. */
@@ -25,7 +27,10 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Swings a turret toward `want` (hull frame) at its slew rate, the gun within its limits. */
 export function slewTurret(aim: TurretAim, want: TurretAim, spec: TurretSpec, dt: number) {
   const step = spec.slew * dt;
-  const dy = wrap(want.yaw - aim.yaw);
+  const limit = spec.yawLimit ?? Infinity;
+  const target = Math.max(-limit, Math.min(limit, want.yaw));
+  // A turret that can't turn all the way round swings the short way within its limits.
+  const dy = limit < Math.PI ? target - aim.yaw : wrap(target - aim.yaw);
   aim.yaw = wrap(aim.yaw + Math.max(-step, Math.min(step, dy)));
   const pitch = Math.max(spec.elevation[0], Math.min(spec.elevation[1], want.pitch));
   aim.pitch += Math.max(-step, Math.min(step, pitch - aim.pitch));

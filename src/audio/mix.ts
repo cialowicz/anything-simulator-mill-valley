@@ -349,15 +349,18 @@ export function mixFor(s: SoundState): Mix {
       const rpm = 650 + 1550 * s.throttle;
       mix.prop = { freq: (rpm / 60) * 3, gain: v * (0.14 + 0.24 * s.throttle) };
       mix.loops.piston = { rate: Math.max(0.5, (rpm / pistonLoopRpm) * 0.82), gain: v * (0.26 + 0.34 * s.throttle) };
-    } else if (s.plane === 'md500') {
+    } else if (s.plane === 'md500' || s.plane === 'apache') {
       // A turbine helicopter: five blades at 8.2 turns a second, a fast slapping buzz that
       // rises with the rotor's speed, over the turbine's whine. Its throttle is the rotor speed.
+      // The Apache's four big blades turn at 4.8 a second: a slower, deeper beat.
       const rotor = s.throttle;
-      mix.prop = { freq: 41 * Math.max(0.15, rotor), gain: v * 0.22 * rotor };
-      mix.jet = { freq: 1800 + 3200 * rotor, gain: v * 0.06 * rotor };
+      const apache = s.plane === 'apache';
+      mix.prop = { freq: (apache ? 19 : 41) * Math.max(0.15, rotor), gain: v * (apache ? 0.3 : 0.22) * rotor };
+      mix.jet = { freq: (apache ? 1500 : 1800) + 3200 * rotor, gain: v * 0.06 * rotor };
       // The recording: a Bell 206's turbine and rotor, a touch quicker for the MD 500's smaller,
-      // faster rotor, winding up and down with it. The synthesized blade buzz stays on top.
-      mix.loops.heli = { rate: Math.max(0.5, 1.15 * rotor), gain: v * 0.4 * Math.min(1, rotor * 1.5) };
+      // faster rotor (slower for the Apache's), winding up and down with it. The synthesized
+      // blade buzz stays on top.
+      mix.loops.heli = { rate: Math.max(0.5, (apache ? 0.85 : 1.15) * rotor), gain: v * 0.4 * Math.min(1, rotor * 1.5) };
     } else if (s.plane === 'cargo') {
       // Four turboprops: a deep, steady drone of four-bladed propellers, and a turbine whine.
       const rpm = 1000 + 20 * s.throttle;

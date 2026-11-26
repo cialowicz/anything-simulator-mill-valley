@@ -191,6 +191,8 @@ export interface VehicleEntry {
   turret?: TurretAim;
   /** Seconds until the turret's weapon fires again (the cannon's reload, the machine gun's next shot). */
   reload?: number;
+  /** A gunship's rocket pods: seconds to the next rocket, and which pod it comes from. */
+  pods?: { next: number; side: number };
 }
 
 /** A rocket (or a shell) in flight. */
@@ -600,6 +602,16 @@ export class Simulation {
     const p = this.aimPitch;
     return new V3(-Math.sin(this.aimYaw) * Math.cos(p), Math.sin(p), -Math.cos(this.aimYaw) * Math.cos(p));
   }
+  /**
+   * Where a flying player looks: the aim, or, while looking around a gunship with the right
+   * button held (specs/39-military-vehicles.md#the-apache), the look turned from the aim's heading.
+   */
+  get viewAim() {
+    if (!this.freeLook || !(this.plane instanceof Helicopter)) return this.aim;
+    const yaw = this.aimYaw + this.lookYaw,
+      p = this.lookPitch;
+    return new V3(-Math.sin(yaw) * Math.cos(p), Math.sin(p), -Math.cos(yaw) * Math.cos(p));
+  }
   get surface() {
     const a = this.active;
     return this.world.ground(a.x, a.z, a.y + 0.5).surface;
@@ -777,6 +789,12 @@ export class Simulation {
       // Like a yoke: pull back (move the mouse down) to raise the nose, unless turned off.
       this.yokeRoll = clamp(this.yokeRoll + dx / yokeRules.travel, -1, 1);
       this.yokePitch = clamp(this.yokePitch + (this.yoke ? dy : -dy) / yokeRules.travel, -1, 1);
+      return;
+    }
+    // Looking around a gunship: the view turns, the helicopter flies on.
+    if (this.freeLook && this.plane instanceof Helicopter) {
+      this.lookYaw -= dx * lookSpeed;
+      this.lookPitch = clamp(this.lookPitch - dy * lookSpeed, -1.4, 1.05);
       return;
     }
     if (this.flying && !this.yoking) {
@@ -2579,8 +2597,9 @@ export class Simulation {
   private useTurret(c: VehicleEntry, dt: number, keys: ReadonlySet<string>) {
     const spec = c.spec;
     const p = c.physics;
-    if (spec.kind !== 'car' || !spec.turret || !(p instanceof Car)) return;
-    const t = spec.turret;
+    if (spec.kind === 'plane' && spec.rocketPods) this.firePods(c, spec.rocketPods, dt, keys);
+    const t = spec.kind === 'car' ? spec.turret : spec.gun;
+    if (!t) return;
     const aim = (c.turret ??= { yaw: 0, pitch: 0 });
     const b = p.body;
     let local: V3;
@@ -2591,6 +2610,9 @@ export class Simulation {
       const target = hit ? hit.point : this.aimRay.origin.addScaled(dir, 500 + spec.length);
       const pivot = p.toWorld(new V3(t.ring[0], t.ring[1] + t.gun[1], t.ring[2]));
       local = b.orientation.unrotate(target.sub(pivot));
+    } else if (spec.kind === 'plane') {
+      // A gunship's gun: along the view.
+      local = b.orientation.unrotate(this.viewAim);
     } else {
       // Along the look: its heading from the hull's, and its pitch from the horizon.
       const level = b.orientation.rotate(new V3(-Math.sin(this.lookYaw), 0, -Math.cos(this.lookYaw)));
@@ -2608,8 +2630,8 @@ export class Simulation {
       const g = gunDirection(aim);
       return { from, dir: b.orientation.rotate(new V3(g.x, g.y, g.z)).normalize() };
     };
-    if (t.weapon === 'lmg') {
-      const w = turretWeapons.lmg;
+    if (t.weapon === 'lmg' || t.weapon === 'chaingun') {
+      const w = turretWeapons[t.weapon];
       while (c.reload <= 1e-9) {
         c.reload += w.rate;
         const { from, dir } = fire();
@@ -2618,6 +2640,8 @@ export class Simulation {
         // Monster weaknesses treat machine-gun bullets like the pistol's, as the car's guns.
         if (hit?.target) hit.target.hit(w.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false, 'pistol');
         this.shots.push({ weapon: 'guns', from, to: hit ? hit.point : from.addScaled(d, w.range), hit: hit ? (hit.target?.kind ?? 'world') : null });
+        // The chain gun's rounds burst where they land.
+        if (hit && 'burst' in w) this.blast(hit.point, w.burst);
       }
     } else {
       if (c.reload > 1e-9) return;
@@ -2631,6 +2655,26 @@ export class Simulation {
       b.velocity = b.velocity.addScaled(dir, -0.35);
     }
     this.npcs?.alarm?.(b.position.x, b.position.z, 60);
+  }
+
+  /** A gunship's rocket pods: one rocket along the nose while F is held, left and right in turn. */
+  private firePods(c: VehicleEntry, pods: readonly (readonly [number, number, number])[], dt: number, keys: ReadonlySet<string>) {
+    const w = turretWeapons.hydra;
+    const pod = (c.pods ??= { next: 0, side: 0 });
+    const held = keys.has('KeyF') && c.condition > 0;
+    pod.next = Math.max(held ? -dt : 0, pod.next - dt);
+    if (!held) return;
+    const p = c.physics;
+    while (pod.next <= 1e-9) {
+      pod.next += w.rate;
+      const [x, y, z] = pods[pod.side];
+      pod.side = (pod.side + 1) % pods.length;
+      const from = p.toWorld(new V3(x, y, z - 1));
+      const dir = p.body.forward;
+      this.rockets.push({ position: from, velocity: dir.scale(w.speed), travelled: 0, range: w.range });
+      this.shots.push({ weapon: 'rockets', from, to: from.addScaled(dir, 1.5), hit: null });
+    }
+    this.npcs?.alarm?.(p.body.position.x, p.body.position.z, 60);
   }
 
   /** Rockets fly straight and burst on the first thing they reach, or at the end of their range. */
@@ -2956,7 +3000,8 @@ export class Simulation {
     if (c) this.control(c, dt, keys);
     if (!this.yoking) {
       this.yokeFor = null;
-      this.freeLook = false;
+      // A gunship keeps its own free look (see flyHelicopter).
+      if (!(this.plane instanceof Helicopter && this.plane.spec.gun)) this.freeLook = false;
     }
     this.flyEmpty();
     this.frameImpact = 0;
@@ -3144,6 +3189,14 @@ export class Simulation {
    */
   private flyHelicopter(p: Helicopter, keys: ReadonlySet<string>, dt: number) {
     const r = heliRules;
+    // A gunship: the right button looks around without steering; letting go looks ahead again.
+    const looking = keys.has('Mouse2') && Boolean(p.spec.gun);
+    if (this.freeLook && !looking) {
+      this.lookYaw = 0;
+      this.lookPitch = 0;
+    }
+    if (looking && !this.freeLook) this.lookPitch = this.aimPitch;
+    this.freeLook = looking;
     const collective = clamp(p.command.collective + axis(keys, 'KeyW', 'KeyS') * 0.4 * dt, 0, 1);
     const look = this.aimPitch;
     const tilt = clamp((Math.abs(look) - heliAim.dead) / (heliAim.full - heliAim.dead), 0, 1);

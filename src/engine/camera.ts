@@ -166,7 +166,7 @@ export class CameraRig {
       orientation: b.orientation,
       eye: p.toWorld(new V3(...c.spec.eye)),
       // Flying by the yoke, the view looks along the nose (and around, with the right button).
-      aim: c.spec.kind === 'plane' && !sim.yoking ? sim.aim : null,
+      aim: c.spec.kind === 'plane' && !sim.yoking ? sim.viewAim : null,
     });
   }
 
