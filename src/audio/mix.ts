@@ -2,7 +2,7 @@
 // pitch and loudness, and how town sounds fade and pan. The Web Audio graph in sound.ts
 // follows these targets; keeping them pure makes them testable.
 import type { Surface } from '../physics/world';
-import type { CarStyle, VehicleSpec } from '../gameplay/vehicles';
+import type { CarStyle, PlaneSpec, VehicleSpec } from '../gameplay/vehicles';
 import type { Vec } from './spatial';
 
 /** What the engine model needs to know about an engine. */
@@ -175,7 +175,7 @@ export interface SoundState {
   /** 0–1 how hard the tires slide. */
   skid: number;
   surface: Surface;
-  plane: 'cessna' | 'a37' | 'cargo';
+  plane: PlaneSpec['style'];
   /** On two wheels: a bicycle freewheels and whirs its chain, and riders feel more wind. */
   bike?: 'bicycle' | 'motorcycle';
   /** Falling or tumbling speed on foot, m/s. */
@@ -235,7 +235,7 @@ export interface Mix {
   prop: { freq: number; gain: number };
   jet: { freq: number; gain: number };
   /** Recorded airplane engines; the synthesized prop and jet stand in until they load. */
-  loops: { piston: LoopVoice; turboprop: LoopVoice; jet: LoopVoice };
+  loops: { piston: LoopVoice; turboprop: LoopVoice; jet: LoopVoice; heli: LoopVoice };
   /** A coasting bicycle's freewheel: ticks per second and loudness. */
   freewheel: { rate: number; gain: number };
   /** A pedaled bicycle's chain whirring over the sprockets. */
@@ -297,7 +297,7 @@ export function mixFor(s: SoundState): Mix {
     rustle: 0,
     prop: { freq: 30, gain: 0 },
     jet: { freq: 2000, gain: 0 },
-    loops: { piston: { rate: 1, gain: 0 }, turboprop: { rate: 1, gain: 0 }, jet: { rate: 1, gain: 0 } },
+    loops: { piston: { rate: 1, gain: 0 }, turboprop: { rate: 1, gain: 0 }, jet: { rate: 1, gain: 0 }, heli: { rate: 1, gain: 0 } },
     freewheel: { rate: 0, gain: 0 },
     chain: 0,
     traffic: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 260, at: { x: 0, y: 0, z: 0 } },
@@ -331,12 +331,27 @@ export function mixFor(s: SoundState): Mix {
       else if (s.speed > 0.5) mix.freewheel = { rate: (s.speed / wheelCircumference) * pawls, gain: v * (0.05 + 0.07 * pace) };
     }
   } else if (s.mode === 'plane') {
-    if (s.plane === 'cessna') {
-      const rpm = 700 + 2000 * s.throttle;
+    if (s.plane === 'cessna' || s.plane === 'cub') {
+      // The Super Cub's four turns a little faster and sounds a little lighter than the Cessna's.
+      const rpm = (s.plane === 'cub' ? 750 : 700) + (s.plane === 'cub' ? 1950 : 2000) * s.throttle;
       // Two blades pass per turn.
       mix.prop = { freq: (rpm / 60) * 2, gain: v * (0.12 + 0.22 * s.throttle) };
       // Slowed much below half speed a recording turns to mud, so idle holds there.
-      mix.loops.piston = { rate: Math.max(0.5, rpm / pistonLoopRpm), gain: v * (0.22 + 0.3 * s.throttle) };
+      mix.loops.piston = { rate: Math.max(0.5, rpm / pistonLoopRpm) * (s.plane === 'cub' ? 1.06 : 1), gain: v * (0.22 + 0.3 * s.throttle) * (s.plane === 'cub' ? 0.9 : 1) };
+    } else if (s.plane === 'beaver') {
+      // A big nine-cylinder radial: slower and deeper, with a three-bladed propeller.
+      const rpm = 650 + 1550 * s.throttle;
+      mix.prop = { freq: (rpm / 60) * 3, gain: v * (0.14 + 0.24 * s.throttle) };
+      mix.loops.piston = { rate: Math.max(0.5, (rpm / pistonLoopRpm) * 0.82), gain: v * (0.26 + 0.34 * s.throttle) };
+    } else if (s.plane === 'md500') {
+      // A turbine helicopter: five blades at 8.2 turns a second, a fast slapping buzz that
+      // rises with the rotor's speed, over the turbine's whine. Its throttle is the rotor speed.
+      const rotor = s.throttle;
+      mix.prop = { freq: 41 * Math.max(0.15, rotor), gain: v * 0.22 * rotor };
+      mix.jet = { freq: 1800 + 3200 * rotor, gain: v * 0.06 * rotor };
+      // The recording: a Bell 206's turbine and rotor, a touch quicker for the MD 500's smaller,
+      // faster rotor, winding up and down with it. The synthesized blade buzz stays on top.
+      mix.loops.heli = { rate: Math.max(0.5, 1.15 * rotor), gain: v * 0.4 * Math.min(1, rotor * 1.5) };
     } else if (s.plane === 'cargo') {
       // Four turboprops: a deep, steady drone of four-bladed propellers, and a turbine whine.
       const rpm = 1000 + 20 * s.throttle;

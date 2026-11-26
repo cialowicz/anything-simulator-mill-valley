@@ -96,6 +96,12 @@ describe('the buttons', () => {
     expect(label(b, 'jump')).toBe('Brake');
   });
 
+  it('in a helicopter: Space is Hover', () => {
+    const b = touchButtons({ ...onFoot, mode: 'plane', helicopter: true });
+    expect(ids(b).sort()).toEqual(['actions', 'jump', 'use']);
+    expect(label(b, 'jump')).toBe('Hover');
+  });
+
   it('presses keys: Jump, Fire and Dive are held; Aim toggles', () => {
     const b = touchButtons({ ...onFoot, weapon: 'rifle', swimming: true });
     const of = (id: string) => b.find((x) => x.id === id)!;

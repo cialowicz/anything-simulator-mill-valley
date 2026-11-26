@@ -128,11 +128,29 @@ describe('voices', () => {
     expect(mixFor(jet).prop.gain).toBe(0);
   });
 
+  it('gives each new aircraft its own engine', () => {
+    const plane: SoundState = { ...silentState, mode: 'plane', plane: 'cessna', throttle: 1, speed: 30 };
+    // The Beaver's big radial turns slower and deeper than the Cessna; the Cub's four a little quicker.
+    expect(mixFor({ ...plane, plane: 'beaver' }).loops.piston.rate).toBeLessThan(mixFor(plane).loops.piston.rate);
+    expect(mixFor({ ...plane, plane: 'cub' }).loops.piston.rate).toBeGreaterThan(mixFor(plane).loops.piston.rate);
+    // The helicopter: no sound with the rotor still, then a blade buzz near 41 Hz and a turbine whine at speed.
+    const heli: SoundState = { ...plane, plane: 'md500' };
+    const still = mixFor({ ...heli, throttle: 0, speed: 0 });
+    expect(still.prop.gain + still.jet.gain + still.loops.heli.gain).toBe(0);
+    const flying = mixFor(heli);
+    expect(flying.prop.freq).toBeCloseTo(41, 0);
+    expect(flying.prop.gain).toBeGreaterThan(0);
+    expect(flying.jet.freq).toBeGreaterThan(mixFor({ ...heli, throttle: 0.5 }).jet.freq);
+    // The recorded turbine plays at speed, winding up with the rotor.
+    expect(flying.loops.heli.gain).toBeGreaterThan(0);
+    expect(flying.loops.heli.rate).toBeGreaterThan(mixFor({ ...heli, throttle: 0.6 }).loops.heli.rate);
+  });
+
   it('goes silent when paused, muted, or standing still on foot', () => {
     for (const state of [{ ...car, paused: true, siren: true, sirens: [{ distance: 10, doppler: 1, at: { x: 0, y: 0, z: 0 } }] }, { ...car, volume: 0, siren: true }]) {
       const m = mixFor(state);
       expect(m.engine.gain + m.squeal + m.crunch + m.wind + m.prop.gain + m.jet.gain + m.traffic.gain + m.aircraft.gain).toBe(0);
-      expect(m.loops.piston.gain + m.loops.turboprop.gain + m.loops.jet.gain + m.freewheel.gain + m.chain).toBe(0);
+      expect(m.loops.piston.gain + m.loops.turboprop.gain + m.loops.jet.gain + m.loops.heli.gain + m.freewheel.gain + m.chain).toBe(0);
       expect(m.siren + m.sirens.reduce((sum, s) => sum + s.gain, 0)).toBe(0);
     }
     const still = mixFor({ ...silentState, mode: 'foot' });

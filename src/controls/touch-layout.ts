@@ -50,6 +50,8 @@ export interface TouchSituation {
   police: boolean;
   /** In a plane with a cargo ramp. */
   ramp: boolean;
+  /** Flying a helicopter: Space comes to a hover. */
+  helicopter?: boolean;
   bicycle: boolean;
   /** Seated in the multiplayer lobby. */
   lobby: boolean;
@@ -74,7 +76,7 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
       { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },
       { id: 'actions', label: '⋯' },
     ];
-  const jump = s.mode !== 'foot' ? 'Brake' : s.freeFall ? 'Chute' : s.swimming ? 'Up' : 'Jump';
+  const jump = s.mode !== 'foot' ? (s.helicopter ? 'Hover' : 'Brake') : s.freeFall ? 'Chute' : s.swimming ? 'Up' : 'Jump';
   const list: TouchButton[] = [
     { id: 'jump', label: jump, key: 'Space', press: 'hold' },
     { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },

@@ -77,7 +77,7 @@ export interface CarSpec {
 
 export interface PlaneSpec {
   kind: 'plane';
-  style: 'cessna' | 'a37' | 'cargo';
+  style: 'cessna' | 'a37' | 'cargo' | 'cub' | 'beaver' | 'md500';
   name: string;
   paint: Color;
   trim: Color;
@@ -97,8 +97,25 @@ export interface PlaneSpec {
   induced: number;
   /** Height of the wing above the ground at rest (high wing on the Cessna, low on the jet). */
   wingHeight: number;
-  /** Wheel contact points at rest: nose gear first, then the left and right mains. */
-  gear: [Vec3, Vec3, Vec3];
+  /**
+   * Contact points at rest. Wheels: the nose gear first, then the left and right mains. With
+   * `pads`, the points are skid shoes or the floats' keels, which slide instead of rolling.
+   */
+  gear: Vec3[];
+  pads?: boolean;
+  /**
+   * Floats for landing on water: one each side at ±x, from `front` to `back` along z, `width`
+   * wide and `depth` deep, their keels at the model's ground (y = 0).
+   */
+  floats?: { x: number; front: number; back: number; width: number; depth: number };
+  /** Seats one behind the other on the centerline, as in a Super Cub. */
+  tandem?: boolean;
+  /**
+   * A helicopter's rotors: the main rotor's hub, radius and blades (it turns about y), and the
+   * tail rotor's (it turns about x). A helicopter's `wingspan` is its main rotor's diameter and
+   * its `wingHeight` the rotor's height.
+   */
+  rotor?: { hub: Vec3; radius: number; blades: number; tail: { hub: Vec3; radius: number; blades: number } };
   wheelRadius: number;
   cgHeight: number;
   /** Propeller hub for single-engine propeller aircraft. */
@@ -172,6 +189,12 @@ function bike(style: BikeStyle, n: BikeNumbers): CarSpec {
   return { ...spec, eye: [0, spec.height - 0.12, seatZ - 0.1] };
 }
 
+/** How far out from the centerline you stand to get in: beside a car's body, a cockpit, or just past a float. */
+export function doorReach(spec: VehicleSpec) {
+  if (spec.kind === 'car') return spec.width / 2;
+  return spec.floats ? spec.floats.x + spec.floats.width / 2 + 0.35 : 0.9;
+}
+
 /** How a rider sits on each bike. */
 export function postureOf(style: CarStyle): Posture {
   return style === 'scooter' ? 'scooter' : style === 'dirtBike' ? 'dirt' : style === 'sportBike' ? 'sport' : style === 'cruiser' ? 'cruiser' : 'bicycle';
@@ -185,6 +208,14 @@ export function leanAngle(speed: number, yawRate: number) {
 
 function plane(n: Omit<PlaneSpec, 'kind'>): PlaneSpec {
   return { kind: 'plane', ...n };
+}
+
+/** A floatplane: its contact points are pads under the floats' keels, fore and aft on each side. */
+function floatplane(n: Omit<PlaneSpec, 'kind' | 'gear' | 'pads' | 'wheelRadius'> & { floats: NonNullable<PlaneSpec['floats']> }): PlaneSpec {
+  const f = n.floats;
+  const gear: Vec3[] = [];
+  for (const z of [f.front + 0.7, f.back - 0.5]) for (const side of [-1, 1]) gear.push([side * f.x, 0, z]);
+  return plane({ ...n, gear, pads: true, wheelRadius: 0.08 });
 }
 
 export const specs = {
@@ -699,6 +730,57 @@ export const specs = {
     seats: 4,
     nav: { tip: [5.5, 2.17, -0.85], tail: [0, 1.46, 4.86], beacons: [[0, 2.76, 4.68]], strobeBehind: 0.16 },
   }),
+  cub: floatplane({
+    style: 'cub',
+    name: 'Piper Super Cub',
+    paint: 0xf2c12e,
+    trim: 0x1d1d1f,
+    length: 7.49,
+    wingspan: 10.73,
+    height: 3.3,
+    mass: 800,
+    wingArea: 16.6,
+    thrust: 2700,
+    thrustFade: 85,
+    liftSlope: 5.0,
+    liftZero: 0.4,
+    maxLift: 1.8,
+    dragZero: 0.05,
+    induced: 0.055,
+    wingHeight: 2.75,
+    floats: { x: 1.05, front: -3.05, back: 2.55, width: 0.5, depth: 0.5 },
+    cgHeight: 1.75,
+    propeller: [0, 1.72, -2.55],
+    eye: [0, 2.32, -0.75],
+    tandem: true,
+    seats: 2,
+    nav: { tip: [5.37, 2.87, -0.7], tail: [0, 2.0, 4.5], beacons: [[0, 3.34, 4.2]], strobeBehind: 0.16 },
+  }),
+  beaver: floatplane({
+    style: 'beaver',
+    name: 'de Havilland Beaver',
+    paint: 0xece8de,
+    trim: 0xc23a2c,
+    length: 10.81,
+    wingspan: 14.64,
+    height: 4.25,
+    mass: 2300,
+    wingArea: 23.2,
+    thrust: 7600,
+    thrustFade: 85,
+    liftSlope: 5.0,
+    liftZero: 0.45,
+    maxLift: 2.0,
+    dragZero: 0.05,
+    induced: 0.05,
+    wingHeight: 3.35,
+    floats: { x: 1.45, front: -4.35, back: 3.55, width: 0.75, depth: 0.75 },
+    cgHeight: 2.3,
+    propeller: [0, 2.4, -3.75],
+    eye: [-0.38, 3.0, -1.55],
+    seats: 6,
+    nav: { tip: [7.3, 3.5, -0.9], tail: [0, 2.85, 6.4], beacons: [[0, 4.3, 6.0]], strobeBehind: 0.2 },
+  }),
   cargo: plane({
     style: 'cargo',
     name: 'C-130 Hercules',
@@ -747,6 +829,41 @@ export const specs = {
       ],
       strobeBehind: 0.4,
     },
+  }),
+  md500: plane({
+    style: 'md500',
+    name: 'MD 500 helicopter',
+    paint: 0x23395d,
+    trim: 0xf2c14e,
+    length: 7.62,
+    wingspan: 8.05,
+    height: 2.7,
+    mass: 1100,
+    // A helicopter flies on its rotor (src/physics/helicopter.ts); these wing numbers only
+    // set a nominal stall speed.
+    wingArea: 10,
+    thrust: 0,
+    thrustFade: 100,
+    liftSlope: 5,
+    liftZero: 0,
+    maxLift: 1,
+    dragZero: 0.05,
+    induced: 0.05,
+    wingHeight: 2.62,
+    gear: [
+      [-1.0, 0, -1.3],
+      [1.0, 0, -1.3],
+      [-1.0, 0, 1.1],
+      [1.0, 0, 1.1],
+    ],
+    pads: true,
+    wheelRadius: 0.06,
+    cgHeight: 1.1,
+    rotor: { hub: [0, 2.62, -0.1], radius: 4.025, blades: 5, tail: { hub: [-0.3, 1.72, 5.0], radius: 0.66, blades: 2 } },
+    eye: [-0.37, 1.52, -1.0],
+    seats: 5,
+    nav: { tip: [0.95, 1.5, 4.85], tail: [0, 1.5, 5.3], beacons: [[0, 2.38, 4.98]], strobeBehind: 0.1, reach: 0.95 },
+    chase: { range: 14, rise: 0.22 },
   }),
   jet: plane({
     style: 'a37',

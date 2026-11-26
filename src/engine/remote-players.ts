@@ -10,7 +10,7 @@ import { specs, type ModelId } from '../gameplay/vehicles';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import { carModel, planeModel, type VehicleModel } from '../world/models';
-import { VehicleRig, WalkerActor, type Hold } from './actors';
+import { VehicleRig, WalkerActor, drawnRotorRate, spinRotors, type Hold } from './actors';
 import { night } from './meshes';
 import type { LobbyClient } from '../net/client';
 import { playerColor, presenceRules, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
@@ -128,6 +128,7 @@ export interface OwnVehicle {
 class RemoteVehicle {
   readonly rig: VehicleRig;
   private spin = 0;
+  private rotorTurns = 0;
   private flash = 0;
 
   constructor(
@@ -161,6 +162,8 @@ class RemoteVehicle {
       this.rig.propeller.setLocalEulerAngles(0, 0, turn);
       this.rig.extraProps.forEach((e, i) => e.setLocalEulerAngles(0, 0, turn + (i + 1) * 40));
     }
+    // A helicopter someone's flying has its rotors turning.
+    if (this.rig.rotor) spinRotors(this.rig, (this.rotorTurns += dt * drawnRotorRate));
     if (this.rig.lamps) this.rig.lamps.enabled = night.on;
     this.flash += dt;
     if (this.rig.beacons) {

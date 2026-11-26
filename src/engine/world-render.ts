@@ -25,6 +25,7 @@ import { addJunction, addRoad, addStream } from '../world/road-mesh';
 import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
 import { triangulate } from '../world/triangulate';
 import { airfieldProps } from '../world/solids';
+import { dockModel } from '../world/dock';
 import { Forest, treeKinds, type TreeKind } from '../world/trees';
 import { hash } from '../world/trees';
 import { carModel, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
@@ -676,6 +677,13 @@ export class WorldRenderer {
 
   private buildAirfield() {
     for (const af of this.world.airfields) this.buildField(af, af === this.world.airfield);
+    // The seaplane base's dock.
+    for (const dock of this.world.docks) {
+      const u = { x: dock.b.x - dock.a.x, z: dock.b.z - dock.a.z };
+      const length = Math.hypot(u.x, u.z);
+      const floorAt = (along: number) => this.world.terrain.heightAt(dock.a.x + (u.x / length) * along, dock.a.z + (u.z / length) * along) - dock.y;
+      this.props.append(placed(dockModel(dock, floorAt), dock.a.x, dock.y, dock.a.z, Math.atan2(-u.x, -u.z)));
+    }
   }
 
   /** One airfield's apron, buildings and windsock. The main one also gets the control tower. */

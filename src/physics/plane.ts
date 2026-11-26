@@ -1,10 +1,41 @@
 import type { PlaneSpec } from '../gameplay/vehicles';
-import { V3, approach, clamp, degrees } from './math';
+import { Quat, V3, approach, clamp, degrees } from './math';
 import { gravity } from './rigid-body';
 import { Vehicle, Wheel } from './vehicle';
 import type { PhysicsWorld } from './world';
 
 const air = 1.225;
+const water = 1000;
+
+/** How seaplane floats behave in the water. */
+export const floatRules = {
+  /** Samples along each float's keel. */
+  samples: 8,
+  /** Share of a float's box (width × depth × length) that displaces water. */
+  fullness: 0.6,
+  /** Heave damping as a share of critical. */
+  heaveDamping: 0.6,
+  /** The drag hump peaks at this share of the stall speed, then the floats plane on the step. */
+  hump: 0.4,
+  /**
+   * Past the hump the floats ride on their steps, just behind the center of gravity: the
+   * water's support gathers there (up to this share), so the elevator can raise the nose.
+   */
+  onStep: 0.85,
+  /** Nose down this far, the bows have dug in and the floats no longer ride on their steps. */
+  bowDig: 2 * (Math.PI / 180),
+  /** Where the steps are, along z in the model frame: under the center of gravity. */
+  stepZ: 0,
+  /** Water resistance per unit of weight the water carries: at rest-ish, at the hump, and planing. */
+  resistance: { low: 0.03, hump: 0.18, planing: 0.06 },
+  /** Water rudders: yaw rate at full steer (rad/s), and the speeds over which they fade out. */
+  rudderRate: 0.6,
+  rudderFade: [8, 16] as [number, number],
+  /** Landing on the water faster than this many times the stall speed crashes. */
+  tooFast: 1.9,
+  /** Touching down this far nose-down digs the floats in. */
+  noseDown: 5 * (Math.PI / 180),
+};
 
 export interface PlaneControls {
   /** Throttle setting 0–1. The engine follows it with some lag. */
@@ -35,6 +66,12 @@ export class Plane extends Vehicle {
   clearance = 0;
   /** Seconds without wheel contact while above the ground. */
   private looseTime = 0;
+  /** A floatplane with its floats in the water. */
+  afloat = false;
+  /** Why it crashes when the hull (not the gear) touches down in the air. */
+  protected strikeReason = 'Hit the ground with a wing or the tail';
+  /** Where a floatplane floats at rest: how deep its keels sit. */
+  readonly draft: number;
   private readonly stallAngle: number;
   /** Speed where the wing at maximum lift carries the weight. */
   readonly stallSpeed: number;
@@ -50,26 +87,26 @@ export class Plane extends Vehicle {
       ),
       spec.cgHeight,
     );
-    const [nose, left, right] = spec.gear;
+    const [nose, left] = spec.gear;
     const noseShare = left[2] / (left[2] - nose[2]);
     spec.gear.forEach((g, i) => {
-      const share = i === 0 ? noseShare : (1 - noseShare) / 2;
+      const share = spec.pads ? 1 / spec.gear.length : i === 0 ? noseShare : (1 - noseShare) / 2;
       this.wheels.push(
         new Wheel(
           {
             position: new V3(g[0], spec.wheelRadius, g[2]),
             radius: spec.wheelRadius,
-            travel: 0.14,
+            // Skid shoes and float keels are stiff; wheels ride on oleo struts.
+            travel: spec.pads ? 0.05 : 0.14,
             load: spec.mass * gravity * share,
-            springHz: 2.2,
-            dampingRatio: 0.55,
-            front: i === 0,
+            springHz: spec.pads ? 3 : 2.2,
+            dampingRatio: spec.pads ? 0.7 : 0.55,
+            front: !spec.pads && i === 0,
           },
           spec.cgHeight,
         ),
       );
     });
-    void right;
     const noseZ = spec.propeller && !spec.propellers ? spec.propeller[2] - 0.15 : -spec.length / 2;
     const tailZ = noseZ + spec.length;
     const tailBottom = spec.cgHeight * 1.05;
@@ -109,14 +146,96 @@ export class Plane extends Vehicle {
     this.stallAngle = (spec.maxLift - spec.liftZero) / spec.liftSlope;
     this.stallSpeed = Math.sqrt((2 * spec.mass * gravity) / (air * spec.wingArea * spec.maxLift));
     this.rollRate = spec.rollRate ?? (spec.style === 'a37' ? 2.0 : 1.2);
+    const f = spec.floats;
+    this.draft = f ? Math.min(f.depth, spec.mass / (water * floatRules.fullness * 2 * f.width * (f.back - f.front))) : 0;
   }
 
   get airspeed() {
     return this.body.velocity.length();
   }
 
+  /** On its wheels, skids or floats, on the ground or the water. */
   get onGround() {
-    return this.wheels.some((w) => w.contact);
+    return this.afloat || this.wheels.some((w) => w.contact);
+  }
+
+  protected resting() {
+    return this.onGround;
+  }
+
+  /** Sets the airplane down at rest: a floatplane over deep enough water floats at its draft. */
+  place(world: PhysicsWorld, x: number, z: number, yaw: number, fromY = 1e4) {
+    super.place(world, x, z, yaw, fromY);
+    const f = this.spec.floats;
+    this.afloat = false;
+    if (!f || world.ground(x, z, fromY).y > world.waterLevel - this.draft - 0.1) return;
+    const b = this.body;
+    b.orientation = Quat.fromYawPitchRoll(yaw);
+    b.position = new V3(x, world.waterLevel - this.draft + this.cgHeight, z);
+    for (const w of this.wheels) {
+      w.contact = false;
+      w.load = 0;
+      w.center = b.toWorld(w.rest);
+    }
+    this.afloat = true;
+  }
+
+  /**
+   * Floats in the water: buoyancy from how deep each keel sample sits, heave damping, water
+   * resistance that rises to a hump and eases off as the floats plane, a keel that stops them
+   * sliding sideways, and water rudders for steering at taxi speeds.
+   */
+  private floatForces(world: PhysicsWorld) {
+    const f = this.spec.floats!;
+    const b = this.body;
+    const r = floatRules;
+    const n = r.samples;
+    const length = f.back - f.front;
+    const ds = length / n;
+    const stiffness = water * gravity * f.width * r.fullness * ds;
+    const totalStiffness = stiffness * n * 2;
+    const heave = (r.heaveDamping * 2 * Math.sqrt(totalStiffness * b.mass)) / (2 * n);
+    const hump = r.hump * this.stallSpeed;
+    // Nose down, the bows dig in and the support spreads forward again, raising the nose.
+    const attitude = Math.asin(clamp(b.forward.y, -1, 1));
+    const planing = r.onStep * clamp((Math.abs(this.speed) - hump) / hump, 0, 1) * clamp(1 + attitude / r.bowDig, 0, 1);
+    let wet = false;
+    for (const side of [-1, 1])
+      for (let i = 0; i < n; i++) {
+        const at = this.toWorld(new V3(side * f.x, 0, f.front + (i + 0.5) * ds));
+        if (world.ground(at.x, at.z, at.y + 0.3).y > world.waterLevel - 0.05) continue;
+        const sunk = clamp(world.waterLevel - at.y, 0, f.depth);
+        if (sunk <= 0) continue;
+        wet = true;
+        const lift = stiffness * sunk;
+        const v = b.pointVelocity(at);
+        // On the step, the support acts nearer the step (see `onStep`).
+        const z = f.front + (i + 0.5) * ds;
+        const lever = 1 - planing;
+        const push = lever < 1 ? this.toWorld(new V3(side * f.x, 0, r.stepZ + (z - r.stepZ) * lever)) : at;
+        const along = v.dot(b.forward),
+          across = v.dot(b.right);
+        const pace = Math.abs(along) / hump;
+        const mu =
+          pace < 1 ? r.resistance.low + (r.resistance.hump - r.resistance.low) * pace : r.resistance.planing + (r.resistance.hump - r.resistance.planing) * Math.exp(-(pace - 1) * 1.5);
+        const drag = -Math.sign(along) * lift * mu * Math.min(1, Math.abs(along) / 0.5);
+        // The keel: water resists sliding sideways, more so the deeper it sits.
+        const keel = -across * water * ds * (sunk + 0.1) * (2 + 2 * Math.abs(across));
+        b.applyForce(new V3(0, lift - heave * v.y, 0), push);
+        // The water's drag acts on the floats' bottoms, but its resultant passes higher, about
+        // halfway up to the center of gravity, so it tips the nose down only a little.
+        const resultant = this.toWorld(new V3(side * f.x, this.cgHeight * 0.5, z));
+        b.applyForce(new V3().addScaled(b.forward, drag).addScaled(b.right, keel), resultant);
+      }
+    this.afloat = wet;
+    if (!wet) return;
+    // Water rudders: a yaw rate from the steering, fading out as the airplane speeds up.
+    const speed = Math.abs(this.speed);
+    const [fade0, fade1] = r.rudderFade;
+    const authority = Math.min(1, 0.35 + speed / 4) * (1 - clamp((speed - fade0) / (fade1 - fade0), 0, 1));
+    const rate = b.orientation.unrotate(b.angular).y;
+    const target = -this.controls.steer * r.rudderRate * authority;
+    if (authority > 0) b.applyLocalTorque(new V3(0, b.inertia.y * (target - rate) * 15 * authority, 0));
   }
 
   /** Lift coefficient for an angle of attack, with a stall past the critical angle. */
@@ -130,6 +249,9 @@ export class Plane extends Vehicle {
 
   protected wheelInput(wheel: Wheel, index: number) {
     const speed = Math.abs(this.speed);
+    // Skids and floats slide on the ground, and hold still when stopped.
+    if (this.spec.pads)
+      return { drive: 0, brake: (this.spec.mass * gravity * 0.5) / this.wheels.length, locked: speed > 0.3, grip: 0.5 };
     wheel.steer = index === 0 ? this.controls.steer * 0.6 * (1 / (1 + (speed / 14) ** 2)) : 0;
     return {
       drive: 0,
@@ -139,8 +261,9 @@ export class Plane extends Vehicle {
     };
   }
 
-  protected applyForces(dt: number) {
+  protected applyForces(dt: number, world: PhysicsWorld) {
     const { spec, body, controls } = this;
+    if (spec.floats) this.floatForces(world);
     this.engine = approach(this.engine, controls.throttle, (spec.style === 'a37' ? 0.4 : 1.5) * dt);
     const v = body.velocity;
     const speed = v.length();
@@ -200,12 +323,17 @@ export class Plane extends Vehicle {
     const ground = world.ground(b.position.x, b.position.z, b.position.y);
     const bank = Math.abs(Math.asin(clamp(b.right.y, -1, 1)));
     const wheelsDown = this.onGround;
-    this.clearance = b.position.y - this.cgHeight - ground.y;
-    if (wasAirborne && this.hullContact) return this.crash('Hit the ground with a wing or the tail');
+    const floats = Boolean(this.spec.floats);
+    // A floatplane's height is measured from the water when it's over the water.
+    this.clearance = b.position.y - this.cgHeight - (floats ? Math.max(ground.y, world.waterLevel) : ground.y);
+    if (wasAirborne && this.hullContact) return this.crash(this.strikeReason);
     if (this.hullContact && this.impact > 1.5) return this.crash('Crashed into the ground');
     if (this.impact > 3 && !this.hullContact) return this.crash('Crashed into a building');
-    // Hitting the water fast is a crash; slower, the airplane floats a while, then sinks.
-    if (ground.y < world.waterLevel && b.position.y - this.cgHeight < world.waterLevel + 0.3) {
+    if (floats) {
+      // A wingtip, the nose or the tail in the water at speed cartwheels it.
+      if (this.wet && b.velocity.length() > 8) return this.crash('Caught a wing in the water');
+    } else if (ground.y < world.waterLevel && b.position.y - this.cgHeight < world.waterLevel + 0.3) {
+      // Hitting the water fast is a crash; slower, the airplane floats a while, then sinks.
       if (b.velocity.length() > 20) return this.crash('Crashed into the water');
       this.airborne = false;
     }
@@ -213,6 +341,8 @@ export class Plane extends Vehicle {
       if (sink > 4) return this.crash('Landed too hard');
       if (bank > 15 * degrees) return this.crash('Landed with the wings tilted');
       if (this.hullContact) return this.crash('Touched down on the wrong part');
+      if (this.afloat && b.velocity.length() > floatRules.tooFast * this.stallSpeed) return this.crash('Hit the water too fast');
+      if (this.afloat && Math.asin(clamp(b.forward.y, -1, 1)) < -floatRules.noseDown) return this.crash('Dug the floats in');
       this.airborne = false;
       this.landed = true;
       this.looseTime = 0;
@@ -240,6 +370,7 @@ export class Plane extends Vehicle {
     this.airborne = false;
     this.landed = false;
     this.stalled = false;
+    this.afloat = false;
     this.engine = 0;
     this.controls = { throttle: 0, pitch: 0, roll: 0, yaw: 0, steer: 0, brake: 0 };
   }

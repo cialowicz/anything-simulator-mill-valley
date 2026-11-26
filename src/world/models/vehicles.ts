@@ -1317,8 +1317,279 @@ function hercules(spec: PlaneSpec): VehicleModel {
   };
 }
 
+/** Where a floatplane's shape differs: the Super Cub's slim taildragger body, the Beaver's radial cowl. */
+interface FloatplaneShape {
+  stations: Station[];
+  /** Which fuselage segments are the windshield and the side windows. */
+  windshield: number;
+  windows: [Station, Station, [number, number][], number, number][];
+  wing: { le: number; te: number };
+  struts: { root: Vec3; tip: Vec3 }[];
+  stab: { y: number; le: number; te: number; half: number };
+  fin: { le: number; te: number; topLe: number; topTe: number; t: number };
+  /** Float struts land on the fuselage this far out (x) and at this height. */
+  belly: { x: number; y: number };
+  floatColor: Color;
+  blades: number;
+  bladeLength: number;
+  /** A big round radial cowl in front, rather than a slim one. */
+  radial?: boolean;
+}
+
+const floatplaneShapes: Record<'cub' | 'beaver', FloatplaneShape> = {
+  cub: {
+    stations: [
+      [-2.62, 1.52, 1.92, 0.24],
+      [-2.4, 1.38, 2.02, 0.36],
+      [-1.75, 1.3, 2.1, 0.4],
+      [-1.2, 1.3, 2.62, 0.4],
+      [0.45, 1.32, 2.64, 0.38],
+      [1.25, 1.45, 2.38, 0.3],
+      [2.9, 1.8, 2.15, 0.15],
+      [4.42, 2.0, 2.1, 0.04],
+    ],
+    windshield: 2,
+    windows: [],
+    wing: { le: -1.05, te: 0.55 },
+    struts: [
+      { root: [0.36, 1.36, -1.15], tip: [2.95, 2.68, -0.85] },
+      { root: [0.36, 1.36, -0.95], tip: [2.95, 2.68, 0.32] },
+    ],
+    stab: { y: 2.05, le: 3.7, te: 4.42, half: 1.6 },
+    fin: { le: 3.5, te: 4.44, topLe: 4.05, topTe: 4.4, t: 0.08 },
+    belly: { x: 0.3, y: 1.32 },
+    floatColor: 0xc6cbcf,
+    blades: 2,
+    bladeLength: 0.95,
+  },
+  beaver: {
+    stations: [
+      [-3.62, 1.92, 2.88, 0.52],
+      [-3.45, 1.72, 3.02, 0.66],
+      [-2.4, 1.62, 3.0, 0.66],
+      [-1.95, 1.6, 3.28, 0.66],
+      [-1.35, 1.58, 3.3, 0.66],
+      [1.1, 1.6, 3.26, 0.63],
+      [2.1, 1.8, 3.12, 0.52],
+      [4.4, 2.35, 3.0, 0.26],
+      [6.45, 2.78, 2.98, 0.05],
+    ],
+    windshield: 2,
+    windows: [],
+    wing: { le: -1.5, te: 0.4 },
+    struts: [{ root: [0.58, 1.66, -0.7], tip: [3.3, 3.28, -0.95] }],
+    stab: { y: 2.98, le: 5.4, te: 6.45, half: 2.55 },
+    fin: { le: 4.7, te: 6.46, topLe: 5.75, topTe: 6.35, t: 0.12 },
+    belly: { x: 0.45, y: 1.62 },
+    floatColor: 0xe0ddd5,
+    blades: 3,
+    bladeLength: 1.3,
+    radial: true,
+  },
+};
+floatplaneShapes.cub.windows = [[floatplaneShapes.cub.stations[3], floatplaneShapes.cub.stations[4], [[-1.1, -0.2], [-0.1, 0.35]], 1.95, 2.5]];
+floatplaneShapes.beaver.windows = [[floatplaneShapes.beaver.stations[4], floatplaneShapes.beaver.stations[5], [[-1.25, -0.5], [-0.35, 0.35], [0.45, 1.0]], 2.55, 3.15]];
+
+/**
+ * A high-wing floatplane, the Super Cub or the Beaver: fuselage, strut-braced wing, tail, and
+ * two floats on struts with spreader bars, their keels at the model's ground.
+ */
+function floatplane(spec: PlaneSpec): VehicleModel {
+  const shape = floatplaneShapes[spec.style as 'cub' | 'beaver'];
+  const m = new MeshData();
+  const paint = spec.paint,
+    trimColor = spec.trim;
+  const y0 = 0.5,
+    y1 = spec.height;
+  m.tube(
+    shape.stations.map(section),
+    (segment, side) => {
+      if (segment === shape.windshield && side >= 4 && side <= 6) return glass;
+      if (segment === shape.windshield + 1 && side === 5) return glass;
+      if (side === 2 || side === 8) return trimColor;
+      if (shape.radial && segment === 0) return 0x2e3033;
+      return paint;
+    },
+    { y0, y1 },
+  );
+  for (const [a, b, spans, wy0, wy1] of shape.windows) sideWindows(m, a, b, spans, wy0, wy1);
+  // A radial engine's round cowl, its dark front showing the cylinders' shadows.
+  if (shape.radial) {
+    const [z0, yb, yt] = shape.stations[0];
+    const cy = (yb + yt) / 2,
+      r = (yt - yb) / 2 + 0.06;
+    m.cylinder([0, cy, z0 + 0.5], [0, cy, z0 - 0.02], r, r * 0.95, 12, paint);
+    m.cylinder([0, cy, z0 - 0.02], [0, cy, z0 - 0.04], r * 0.82, r * 0.82, 12, 0x232426);
+  }
+  // The high wing, straight and with a little dihedral.
+  const half = spec.wingspan / 2;
+  const wingAt = (x: number) => airfoil(x, shape.wing.le, shape.wing.te, spec.wingHeight + 0.02 * Math.max(0, Math.abs(x) - 0.6), 0.18);
+  m.tube([wingAt(-half), wingAt(-0.6), wingAt(0.6), wingAt(half)], (segment, side) => (segment !== 1 && side >= 4 && segment >= 0 && segment <= 2 ? { bottom: paint, top: shade(paint, 1.06) } : paint), { y0, y1 });
+  // Trim on the tips, and the dark lens housings for the lights.
+  const tipY = spec.wingHeight + 0.02 * (half - 0.6);
+  for (const sign of [-1, 1]) m.box(sign * (half - 0.45), tipY + 0.1, (shape.wing.le + shape.wing.te) / 2, 0.6, 0.03, shape.wing.te - shape.wing.le - 0.1, trimColor);
+  for (const { root, tip } of shape.struts)
+    for (const sign of [-1, 1]) m.cylinder([sign * root[0], root[1], root[2]], [sign * tip[0], tip[1], tip[2]], 0.035, 0.03, 5, paint);
+  // The tail: stabilizer and fin.
+  const st = shape.stab;
+  const stab = (x: number) => {
+    const t = Math.abs(x) / st.half;
+    return airfoil(x, st.le + 0.15 * t, st.te - 0.05 * t, st.y, 0.08 - 0.03 * t);
+  };
+  m.tube([stab(-st.half), stab(0), stab(st.half)], paint, { y0, y1 });
+  const fn = shape.fin;
+  m.tube(
+    [finSection(st.y - 0.05, fn.le, fn.te, fn.t), finSection((st.y + spec.height) / 2, (fn.le + fn.topLe) / 2, fn.te, fn.t * 0.9), finSection(spec.height, fn.topLe, fn.topTe, fn.t * 0.6)],
+    (segment) => (segment === 1 ? { bottom: paint, top: trimColor } : paint),
+    { y0, y1 },
+  );
+  // The floats: a raised bow, a flat run to the step under the center of gravity, then an
+  // afterbody that rises to the stern. Struts and spreader bars hold them under the fuselage.
+  const f = spec.floats!;
+  const d = f.depth,
+    w = f.width / 2,
+    L = f.back - f.front;
+  const floatStations = (x: number): Vec3[][] =>
+    (
+      [
+        [f.front, 0.62 * d, 0.84 * d, 0.12 * w],
+        [f.front + 0.06 * L, 0.24 * d, 0.95 * d, 0.7 * w],
+        [f.front + 0.18 * L, 0.02 * d, d, w],
+        [-0.02, 0, d, w],
+        [0.02, 0.1 * d, d, 0.97 * w],
+        [f.back - 0.3 * L, 0.32 * d, 0.97 * d, 0.75 * w],
+        [f.back, 0.66 * d, 0.86 * d, 0.12 * w],
+      ] as Station[]
+    ).map((station) => section(station).map(([sx, sy, sz]): Vec3 => [sx + x, sy, sz]));
+  for (const sign of [-1, 1]) {
+    const x = sign * f.x;
+    m.tube(floatStations(x), (segment, side) => (side >= 4 && side <= 6 ? shade(shape.floatColor, 0.92) : segment === 0 ? trimColor : shape.floatColor), { y0: 0, y1: d });
+    // Float struts up to the fuselage, fore and aft, and a diagonal brace.
+    for (const z of [f.front + 0.33 * L, f.front + 0.62 * L])
+      m.cylinder([x, d, z], [sign * shape.belly.x, shape.belly.y, z], 0.04, 0.035, 5, steel);
+    m.cylinder([x, d, f.front + 0.33 * L], [sign * shape.belly.x, shape.belly.y, f.front + 0.62 * L], 0.03, 0.03, 5, steel);
+    // A water rudder hinged at each stern.
+    m.box(x, 0.48 * d, f.back + 0.08, 0.03, 0.32 * d, 0.22, trimColor);
+  }
+  for (const z of [f.front + 0.33 * L, f.front + 0.62 * L]) m.cylinder([-f.x, d * 0.9, z], [f.x, d * 0.9, z], 0.03, 0.03, 5, steel);
+  // Cockpit: a panel and a stick for the pilot.
+  const [ex, ey, ez] = spec.eye;
+  const panelZ = ez - 0.6;
+  instrumentPanel(m, spec.eye, panelZ, ey - 0.15, shape.stations[3][3] - 0.05);
+  m.cylinder([ex, ey - 0.9, ez - 0.3], [ex, ey - 0.45, ez - 0.35], 0.02, 0.02, 5, 0x26282a);
+  // The propeller: pitched blades and a spinner.
+  const r = shape.bladeLength;
+  const blade = new MeshData().box(0, r * 0.52, 0, 0.14, r * 0.92, 0.035, 0x3a3d40, [0.65, 1]).box(0, r * 0.95, 0, 0.1, r * 0.1, 0.036, 0xf3f1ea);
+  const pitched = new MeshData().append(blade, ...turn('y', 0.35));
+  const props = new MeshData();
+  for (let k = 0; k < shape.blades; k++) props.append(pitched, ...turn('z', (k * 2 * Math.PI) / shape.blades));
+  props.cone([0, 0, 0.12], [0, 0, -0.32], shape.radial ? 0.24 : 0.17, 8, shape.radial ? 0x2e3033 : paint);
+  return {
+    body: m,
+    wheel: wheelMesh(spec.wheelRadius, 0.1, steel),
+    wheels: [],
+    propeller: { mesh: props, hub: spec.propeller! },
+  };
+}
+
+/**
+ * The MD 500: an egg-shaped cabin under a big bubble windshield, a slim tail boom with a
+ * stabilizer between little end fins, a fin above and below, skids on two cross tubes, a
+ * five-bladed main rotor and a two-bladed tail rotor on the left.
+ */
+function md500(spec: PlaneSpec): VehicleModel {
+  const m = new MeshData();
+  const paint = spec.paint,
+    trimColor = spec.trim;
+  const rotor = spec.rotor!;
+  const y0 = 0.5,
+    y1 = spec.height;
+  const stations: Station[] = [
+    [-1.98, 0.98, 1.12, 0.08],
+    [-1.82, 0.72, 1.52, 0.44],
+    [-1.42, 0.58, 1.84, 0.66],
+    [-0.8, 0.55, 1.98, 0.72],
+    [0.0, 0.55, 2.0, 0.72],
+    [0.6, 0.6, 1.95, 0.66],
+    [1.15, 0.85, 1.85, 0.48],
+    [1.45, 1.15, 1.7, 0.25],
+  ];
+  m.tube(
+    stations.map(section),
+    (segment, side) => {
+      // The bubble: everything forward but the belly is glass.
+      if (segment <= 1 && side >= 1 && side <= 10) return glass;
+      if (segment === 2 && side >= 3 && side <= 7) return glass;
+      // Door windows.
+      if (segment === 3 && (side === 3 || side === 7)) return glass;
+      if (side === 2 || side === 8) return trimColor;
+      return paint;
+    },
+    { y0, y1 },
+  );
+  // The engine fairing behind the mast, and the mast up to the rotor hub.
+  const [hx, hy, hz] = rotor.hub;
+  m.box(0, 2.06, 0.15, 0.7, 0.16, 1.2, paint);
+  m.cylinder([hx, 2.1, hz], [hx, hy - 0.08, hz], 0.09, 0.08, 6, steel);
+  // The tail boom, tapering back to the tail.
+  const tailZ = rotor.tail.hub[2];
+  m.cylinder([0, 1.42, 1.3], [0, 1.5, tailZ + 0.15], 0.2, 0.1, 8, paint);
+  m.cylinder([0, 1.5, tailZ - 0.6], [0, 1.5, tailZ - 0.2], 0.105, 0.105, 8, trimColor);
+  // The stabilizer and its end fins, where the position lights sit.
+  const [tipX, tipY, tipZ] = spec.nav.tip;
+  m.box(0, tipY, tipZ, tipX * 2, 0.05, 0.38, paint);
+  for (const side of [-1, 1]) m.box(side * tipX, tipY, tipZ, 0.04, 0.32, 0.36, trimColor);
+  // The fin above, with the beacon on top, and the small fin below.
+  m.tube([finSection(1.45, tailZ - 0.45, tailZ + 0.2, 0.07), finSection(2.0, tailZ - 0.15, tailZ + 0.18, 0.06), finSection(2.34, tailZ - 0.05, tailZ + 0.12, 0.05)], (segment) => (segment === 1 ? trimColor : paint), { y0, y1 });
+  m.tube([finSection(1.0, tailZ - 0.1, tailZ + 0.2, 0.05), finSection(1.48, tailZ - 0.4, tailZ + 0.18, 0.06)], paint, { y0, y1 });
+  // The tail rotor's gearbox.
+  m.box(rotor.tail.hub[0] / 2, rotor.tail.hub[1], tailZ, Math.abs(rotor.tail.hub[0]), 0.12, 0.16, steel);
+  // Skids on two cross tubes, their fronts turned up.
+  const [front, back] = [spec.gear[0][2], spec.gear[2][2]];
+  const skidX = Math.abs(spec.gear[0][0]);
+  for (const side of [-1, 1]) {
+    const x = side * skidX;
+    m.cylinder([x, 0.05, front - 0.3], [x, 0.05, back + 0.35], 0.05, 0.05, 6, steel);
+    m.cylinder([x, 0.05, front - 0.3], [x, 0.26, front - 0.62], 0.05, 0.045, 6, steel);
+    for (const z of [front + 0.3, back - 0.25]) m.cylinder([x, 0.05, z], [side * 0.55, 0.6, z], 0.045, 0.045, 6, steel);
+  }
+  for (const z of [front + 0.3, back - 0.25]) m.cylinder([-0.55, 0.6, z], [0.55, 0.6, z], 0.045, 0.045, 6, steel);
+  // Cockpit: the panel ahead of both front seats, a cyclic stick for the pilot.
+  const [ex, ey, ez] = spec.eye;
+  instrumentPanel(m, spec.eye, ez - 0.55, ey - 0.25, 0.55);
+  m.cylinder([ex, ey - 0.95, ez - 0.25], [ex, ey - 0.5, ez - 0.32], 0.02, 0.02, 5, 0x26282a);
+  // The main rotor: five long, thin blades with yellow tips, round the hub.
+  const r = rotor.radius;
+  const blade = new MeshData().box((0.15 + r) / 2, 0, 0, r - 0.15, 0.04, 0.19, 0x2b2d30).box(r - 0.12, 0.001, 0, 0.24, 0.042, 0.195, 0xf2c14e);
+  const main = new MeshData();
+  for (let k = 0; k < rotor.blades; k++) main.append(blade, ...turn('y', (k * 2 * Math.PI) / rotor.blades));
+  main.cylinder([0, -0.08, 0], [0, 0.1, 0], 0.2, 0.16, 8, 0x3a3d40);
+  // The tail rotor: two blades turning in the y–z plane.
+  const tr = rotor.tail.radius;
+  const tailBlade = new MeshData().box(0, tr / 2, 0, 0.03, tr, 0.12, 0x2b2d30).box(0, tr - 0.06, 0, 0.031, 0.12, 0.121, 0xf2c14e);
+  const tail = new MeshData();
+  for (let k = 0; k < rotor.tail.blades; k++) tail.append(tailBlade, ...turn('x', (k * 2 * Math.PI) / rotor.tail.blades));
+  tail.cylinder([-0.03, 0, 0], [0.05, 0, 0], 0.06, 0.06, 6, steel);
+  return {
+    body: m,
+    wheel: wheelMesh(spec.wheelRadius, 0.1, steel),
+    wheels: [],
+    rotor: { mesh: main, hub: rotor.hub },
+    tailRotor: { mesh: tail, hub: rotor.tail.hub },
+  };
+}
+
 export function planeModel(spec: PlaneSpec): VehicleModel {
-  const model = spec.style === 'cessna' ? cessna(spec) : spec.style === 'cargo' ? hercules(spec) : a37(spec);
+  const model =
+    spec.style === 'md500'
+      ? md500(spec)
+      : spec.style === 'cessna'
+        ? cessna(spec)
+        : spec.style === 'cargo'
+          ? hercules(spec)
+          : spec.style === 'cub' || spec.style === 'beaver'
+            ? floatplane(spec)
+            : a37(spec);
   return { ...model, navLights: navLightModel(spec) };
 }
 

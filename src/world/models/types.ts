@@ -28,6 +28,10 @@ export interface VehicleModel {
    * the anti-collision beacons and the strobes, drawn separately so they can flash.
    */
   navLights?: { position: MeshData; beacon: MeshData; strobe: MeshData; lights: NavLight[] };
+  /** A helicopter's main rotor, centered on its hub and turning about y. */
+  rotor?: { mesh: MeshData; hub: Vec3 };
+  /** A helicopter's tail rotor, centered on its hub and turning about x. */
+  tailRotor?: { mesh: MeshData; hub: Vec3 };
   /** Several propellers alike, one at each hub. */
   propellers?: { mesh: MeshData; hubs: Vec3[] };
   /**

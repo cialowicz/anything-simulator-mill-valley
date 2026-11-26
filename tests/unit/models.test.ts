@@ -32,7 +32,8 @@ import {
 } from '../../src/world/models';
 
 const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !s.bike);
-const planes = Object.values(specs).filter((s): s is PlaneSpec => s.kind === 'plane');
+// Airplanes; the helicopter's model has its own checks in helicopter.test.ts.
+const planes = Object.values(specs).filter((s): s is PlaneSpec => s.kind === 'plane' && !s.rotor);
 
 /** A small deterministic random source so tests are repeatable. */
 function seeded(seed: number) {
@@ -188,7 +189,8 @@ describe('plane models', () => {
       expect(Math.abs(mid - spec.wingHeight)).toBeLessThan(0.25);
     }
 
-    expect(model.wheels).toHaveLength(3);
+    // Skids and floats have no wheels to draw.
+    expect(model.wheels).toHaveLength(spec.pads ? 0 : 3);
     model.wheels.forEach((mount, i) => {
       expect(mount.steer).toBe(i === 0);
       expect(mount.radius).toBeCloseTo(spec.wheelRadius, 6);
@@ -200,12 +202,14 @@ describe('plane models', () => {
     near(wheel.max[1] - wheel.min[1], spec.wheelRadius * 2, 0.04);
     expect(Math.abs(wheel.max[0] + wheel.min[0])).toBeLessThan(1e-6);
 
-    if (spec.style === 'cessna') {
+    if (spec.propeller && !spec.propellers) {
       expect(model.propeller).toBeDefined();
       expect(model.propeller!.hub).toEqual(spec.propeller);
       expectWellFormed(model.propeller!.mesh);
       const prop = model.propeller!.mesh.bounds();
-      for (let k = 0; k < 2; k++) expect(Math.abs(prop.max[k] + prop.min[k])).toBeLessThan(0.1);
+      // Centered across; a three-bladed propeller reaches higher above the hub than below it.
+      expect(Math.abs(prop.max[0] + prop.min[0])).toBeLessThan(0.1);
+      expect(prop.max[1]).toBeGreaterThanOrEqual(-prop.min[1] - 0.1);
       expect(prop.max[1] - prop.min[1]).toBeGreaterThan(1.5);
       expect(prop.max[2] - prop.min[2]).toBeLessThan(0.7);
       // The blade tips clear the ground.

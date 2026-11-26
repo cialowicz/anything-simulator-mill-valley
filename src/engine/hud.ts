@@ -8,6 +8,7 @@ import { shopTitle } from '../gameplay/shops';
 import { mountStats } from '../gameplay/garage';
 import { weaponStats } from '../gameplay/weapons';
 import { touchPrompt } from '../controls/touch-layout';
+import { Helicopter, heliRules } from '../physics/helicopter';
 
 const METERS_PER_PIXEL = 4;
 const compass = (dx: number, dz: number) =>
@@ -144,14 +145,28 @@ export function createHud(
     let target: { x: number; z: number; label: string } | null = null;
     if (plane) {
       const entry = c!;
-      objective = 'Mouse up to take off · W throttle';
-      if (plane.airborne) objective = 'Fly anywhere · land on a runway';
-      if (plane.landed && !plane.airborne) objective = 'Brake to a stop · Space';
+      // Floatplanes take off from and land on the water, and steer with water rudders.
+      const floats = entry.spec.kind === 'plane' && Boolean(entry.spec.floats);
+      const heli = plane instanceof Helicopter;
+      objective = heli
+        ? plane.rotor < 0.95
+          ? 'Rotor spooling up…'
+          : `Mouse ${game.yoke ? 'back' : 'up'} to lift off · W to fly forward`
+        : floats
+          ? 'Mouse up to take off from the water · W throttle · A/D water rudders'
+          : 'Mouse up to take off · W throttle';
+      if (plane.airborne) objective = heli ? 'Fly anywhere · land anywhere' : floats ? 'Fly anywhere · land on the water' : 'Fly anywhere · land on a runway';
+      if (plane.landed && !plane.airborne) objective = floats ? 'Throttle back and settle to a stop · S' : 'Brake to a stop · Space';
       if (entry.complete) objective = 'Landing complete';
       if (plane.crashed) objective = plane.crashReason + ' · Press Delete';
       const p = game.active;
-      const [a, b] = world.nearestAirfield(p.x, p.z).centerline;
-      target = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, label: 'Runway' };
+      const base = game.layout.seaplaneBase;
+      if (floats && base) target = { x: base.x, z: base.z, label: 'Seaplane base' };
+      else if (heli) target = null;
+      else {
+        const [a, b] = world.nearestAirfield(p.x, p.z).centerline;
+        target = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, label: 'Runway' };
+      }
     } else if (racing) {
       objective = game.result === null ? 'Drive up through the start gate' : 'Finished · ' + time(game.result);
       if (game.nextGate) {
@@ -200,7 +215,8 @@ export function createHud(
     if (plane) {
       const climb = plane.body.velocity.y;
       set('speed', speedText(plane.airspeed));
-      set('details', `${heightText(p.y)} up · ${climbText(climb)} · ${Math.round(plane.controls.throttle * 100)}% throttle`);
+      const power = plane instanceof Helicopter ? `${speedText(plane.setting * heliRules.cruise)} set` : `${Math.round(plane.controls.throttle * 100)}% throttle`;
+      set('details', `${heightText(p.y)} up · ${climbText(climb)} · ${power}`);
     } else if (c) {
       set('speed', speedText(p.speed));
       const car = game.car;
@@ -275,7 +291,9 @@ export function createHud(
     set('prompt', self.touch() ? touchPrompt(prompt) : prompt);
     set(
       'keys',
-      plane
+      plane instanceof Helicopter
+        ? `Mouse turns, ${game.yoke ? 'back' : 'up'} climbs, ${game.yoke ? 'forward' : 'down'} descends · W/S speed · A/D sidestep · Space hover · ↑/↓ climb/descend · Tab map · V view · Delete reset · Esc pause`
+        : plane
         ? `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb) · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}Tab map · V view · Delete reset · Esc pause`
         : c
           ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · ${c?.spec.kind === 'car' && c.spec.style === 'police' ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`

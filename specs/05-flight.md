@@ -2,7 +2,7 @@
 
 **Status** — Approved and implemented. This spec replaces the arcade flight rules in the [browser prototype spec](01-browser-prototype.md).
 
-Both aircraft fly with real aerodynamics: lift, drag, stalls, and thrust. You steer them by pointing with the mouse. Look where you want to go, and the airplane banks and pulls to fly there. Up and down work like a yoke: pull the mouse back (down) to climb, push it forward (up) to dive. The [settings](09-settings.md) can turn the yoke style off. `W` and `S` set the throttle. The Cessna 172 is gentle. The A-37B is a fast jet that needs a long take-off run.
+Every airplane flies with real aerodynamics: lift, drag, stalls, and thrust. You steer them by pointing with the mouse. Look where you want to go, and the airplane banks and pulls to fly there. Up and down work like a yoke: pull the mouse back (down) to climb, push it forward (up) to dive. The [settings](09-settings.md) can turn the yoke style off. `W` and `S` set the throttle. The Cessna 172 is gentle. The A-37B is a fast jet that needs a long take-off run.
 
 ## Controls
 
@@ -34,6 +34,42 @@ The HUD draws the aim circle and a small cross where the nose points. It shows a
 - **Bailing out.** In the air, **E** jumps out beside the cockpit (out the back of the C-130 with its ramp down) into free fall, carried along at the airplane's speed, and the prompt reads **E · Bail out**. **E** again opens the parachute, as in [spec 27](27-cargo-plane.md). The empty airplane flies on, wings level, on its heading. A crashed airplane can't be bailed out of; E climbs out of the wreck.
 - Flying more than 2 km beyond the map edge shows a turn-back warning. At 3 km beyond, it counts as a crash.
 
+## Seaplanes
+
+Two floatplanes wait at the **seaplane base**, a wooden dock out into Richardson Bay's channel near Seaplane Adventures on Redwood Highway (the real hangar's water is under the airfield's fill, so the dock goes where the channel comes closest, beside a road). The **Piper Super Cub** is a yellow two-seater, pilot and passenger one behind the other. The **de Havilland Beaver** is a white-and-red bush plane with a big radial engine, seating six. Both sit on two floats with water rudders, and land and take off only on the water.
+
+- **The base.** The game finds it when the map loads: the nearest water to the hangar at least 1.5 m deep, with a shore 14–60 m away and a road within 80 m. The dock runs out from the shore, turned up to 45° toward the longest stretch of open water so the moored airplanes point down at least 300 m of water. It's 2.4 m wide, 45 cm above the water, on pilings, and you can walk and drive on it. The Beaver is moored near the end on one side and the Cub a little nearer the shore on the other, so their wings don't overlap, each with its door beside the deck. A car waits on the shore, and **Seaplane base** is a fast-travel place.
+- **Getting in and out.** Walk along the dock to the door, or swim up to it. At the dock you climb out onto the deck; away from it you climb out into the water and swim.
+- **Floats.** Each float is sampled at 8 points along its keel. Buoyancy grows with how deep each sits (60% of the float's box displaces water), with heave damping, so the airplanes float level with their floats about a third under (the Cub draws 24 cm, the Beaver 33 cm).
+- **Water resistance.** It is a share of the weight the water carries: 3% when slow, rising to 18% at the hump (40% of the stall speed), then easing to 6% as the floats plane on their steps. On the step the water's support gathers under the center of gravity, so the elevator can raise the nose; if the nose drops 2° the bows dig in and the support spreads forward again, lifting it. A keel resists sliding sideways.
+- **Water rudders.** `A` and `D` turn the airplane at taxi speeds, up to 0.6 rad/s, fading out between 8 and 16 m/s, where the air rudder takes over.
+- **Take-off.** Full power with the aim raised: the Cub runs onto the step and lifts off at about 27 m/s within 450 m, the Beaver within 800 m.
+- **Landing on water** follows the runway rules (at most 4 m/s down, 15° of bank, and nothing but the floats touching), plus two of its own: touching down faster than 1.9 times the stall speed, or more than 5° nose down, crashes. A wingtip, the nose or the tail in the water faster than 8 m/s cartwheels it. Floatplanes don't crash for touching the water fast the way wheeled airplanes do. Stopped on the water after a landing shows **Landing complete**. There are no brakes on the water: throttle back and the water slows you.
+- **On land** the floats slide on their keels and hold still when stopped.
+- In the air the HUD points to the seaplane base, and the objectives say "land on the water".
+- **Sound.** The Cub plays the piston recording a little faster and lighter than the Cessna. The Beaver's nine-cylinder radial runs slower and deeper, with a three-bladed propeller.
+
+## The helicopter
+
+An **MD 500** helicopter, dark blue with gold stripes, waits on the apron of each airfield (Richardson Bay and Stinson Beach), its five-bladed rotor clear of the airplanes' wings. It seats five: two in front, three behind. It flies on its rotor, through a flight controller that holds what you ask for, so it hovers by itself.
+
+| Input | What it does |
+| --- | --- |
+| Mouse left and right | Turn: the helicopter swings to face the aim, at up to 1.2 rad/s. |
+| Mouse back (up without yoke style) | Aim above the horizon to climb, below it to descend. Within 4° of level it holds its height; 25° past that is full rate, 8 m/s up or 6 m/s down. |
+| `W` / `S` | Raise or lower the cruise speed, up to 60 m/s (about 135 mph) forward or 8 m/s backward. It holds its setting when released, like an airplane's throttle. |
+| `A` / `D` | Sidestep left or right at 8 m/s. |
+| `Space` | Come to a hover: the speed setting goes to 0. |
+| `↑` / `↓` | Climb or descend at full rate, overriding the mouse. |
+
+- **The rotor** spools up over 6 s once you're aboard (the HUD says "Rotor spooling up…") and runs down over 12 s after you get out. Its thrust grows with the square of its speed, up to 1.7 times the weight, so it can't lift off until it's nearly up to speed.
+- **Flying.** The cyclic tilts the helicopter toward the speed you asked for, up to 25°, nose down to fly forward, banking into turns at speed as an airplane does. The collective holds the rate of climb. Drag on the airframe, and on the rotor disc when falling, limits its speed.
+- **Landing.** Near the ground the descent eases off by itself to 0.4 m/s plus 0.45 m/s per meter of height, so it settles softly onto its skids. The landing rules are the airplanes' (at most 4 m/s down, 15° of bank, only the skids touching), and it can land anywhere. Stopped after a landing shows **Landing complete**. A rotor blade, the nose or the tail touching the ground in the air is a **Rotor strike**.
+- **Bailing out** works as from an airplane. The empty helicopter stops where it is, holds its heading and settles gently to the ground.
+- On the ground with nothing asking it up, it rests on its skids, which slide and hold still like floats.
+- The HUD shows the speed setting in place of the throttle.
+- On touch screens, Space's button reads **Hover**.
+
 ## Lights
 
 Every aircraft carries position lights, as real ones do: **red** on the left wingtip, **green** on the right, and **white** on the tail. A **red anti-collision beacon** on top of the fin (the C-130 has a second under its belly) flashes once a second, and **white strobes** beside the tip lights double-flash every 1.2 s.
@@ -58,6 +94,12 @@ These checks are unit tests in `tests/unit/flight.test.ts`, except where marked.
 | Stall | Holding the nose high with no throttle lets airspeed bleed off until lift drops and the nose falls. |
 | Rudder | In the air, holding `D` (or `A`) for 3 s swings the heading more than 20° right (or left) with less than 30° of bank, the nose stays within 20° of the flight path, and the aim circle within 3° of the flight path. After letting go, the wings stay within 12° of level for 8 s, the bank changes sign at most once (no rocking), and the heading then holds within 3° for 2 s. The A-37B and the C-130 also stay within 15° of level after 2 s of full rudder. On the ground, `A` and `D` still steer the nose wheel. |
 | Landing rules | A gentle touchdown on the runway lands and brakes to **Landing complete**. A 7 m/s touchdown, a 30° bank, a wingtip strike, or a touchdown on the bay at landing speed crashes. |
+| Seaplanes float (`tests/unit/seaplanes.test.ts`) | The Super Cub and the Beaver float level (within 2.5° of pitch, 1° of roll) with their hulls dry and their floats under 70% of their depth in the water; at a quarter throttle they taxi at 1.5–9 m/s and full right water rudder turns them 60–240° in 6 s. |
+| Seaplanes take off and land (`seaplanes.test.ts`) | At full power with the aim 8° up, each lifts off from the water between 0.85 and 1.45 times its stall speed, the Cub within 450 m and the Beaver within 800 m, and climbs past 15 m. Gliding in at 1.25 times the stall speed, sinking 1.2 m/s, each lands, stays afloat and slows below 2 m/s. Touching down at 6 m/s, banked 30°, or at 2.2 times the stall speed crashes. On land they rest on their floats. A Cessna still crashes on the water. In the game, you board from the water, climb out into it away from a dock, and a landing completes once stopped on the water. |
+| Seaplane base (`tests/unit/seaplane-base.test.ts`) | On a test shoreline, the dock runs from dry land out into water at least 1.5 m deep, within 80 m, pointing over 300 m of open water. The Beaver and Cub sit either side of it with at least 0.85 m of water under each float, facing out, with a door beside the deck. The deck is walkable at 45 cm above the water. On the real map, the base is within 800 m of the hangar, both airplanes float there, a car waits, and **Seaplane base** is a fast-travel place. |
+| Seaplane in the browser (e2e) | Fast travel to the seaplane base, walk down the dock to the Super Cub, climb in, and take off from the water with the mouse. |
+| Helicopter (`tests/unit/helicopter.test.ts`) | The MD 500 rests level on its skids with the rotor still. With someone aboard, it can't lift off until the rotor spools up, then climbs past 30 m in 12 s and hovers within 1.5 m of its height and 3 m of its spot. At the cruise setting it flies within 10% of 60 m/s, nose down more than 8°, within 10 m of its height, and comes back below 2 m/s. Turning 90° at 40 m/s it ends within 10° of the new heading, banked over 10° into the turn. It sidesteps at 80% of 8 m/s. Descending at full rate it touches down below 1.5 m/s and lands. With no power from 25 m, or a blade tip on the ground, it crashes. Empty, it settles to the ground. In the game: aiming up lifts off, W holds the full setting, Space returns to a hover, and after a bail-out it lands by itself. On the real map, each airfield's apron has one, at least 1 m beyond the reach of every other vehicle there. |
+| Helicopter in the browser (e2e) | At Richardson Bay Airfield, climb into the MD 500, wait for the rotor, lift off by pulling the mouse back, fly forward with W, hover with Space, aim down and land: **Landing complete**. |
 | Lights | Each aircraft has its red light at the left wingtip, green at the right and white on the tail, on the model. Unpowered, all are dark. Powered, the position lights stay on and the beacon flashes about once a second, lit 15% of the time; the strobes flash twice every 1.2 s, only in the air (`tests/unit/nav-lights.test.ts`). |
 | Lights in the browser (e2e) | At night, the parked A-37B is dark; aboard, its position lights and halos are on, the beacon flashes within 1.3 s, and the strobes stay off on the ground. |
 | In the browser (e2e) | Enter the A-37B on the apron, taxi to runway 30, take off with the mouse, circle, and land back on the runway. |

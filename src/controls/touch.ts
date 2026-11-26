@@ -42,6 +42,7 @@ export function situationOf(game: Simulation, lobby: boolean): TouchSituation {
     mounted: Boolean(c?.loadout?.weapon),
     police: spec?.kind === 'car' && spec.style === 'police',
     ramp: spec?.kind === 'plane' && Boolean(spec.ramp),
+    helicopter: spec?.kind === 'plane' && Boolean(spec.rotor),
     bicycle: spec?.kind === 'car' && spec.bike === 'bicycle',
     lobby,
   };

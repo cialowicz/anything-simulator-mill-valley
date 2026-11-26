@@ -18,6 +18,7 @@
 // or bsb-<id>-… is https://bigsoundbank.com/detail-<id>.html, oga-<author>/ is that
 // OpenGameArt pack, and nri-… is from the National Park Service sound gallery.
 //   cessna/ turboprop/ jet/        airplane engines, cut into loops
+//   helicopter/                    a turbine helicopter, cut into a loop
 //   crash/ glass/ debris/          crashes
 //   bicycle/                       bike bells
 //   human-voice/ dog/ deer/ coyote/ cougar/ zombie/ monster-roar/ slime/   voices
@@ -70,6 +71,9 @@ const sounds = [
   { out: 'loop-piston', src: 'cessna/fs737571_cessna172s_cruise_loop.mp3', at: 0.03, length: 3.65, rate: other, loop: true },
   { out: 'loop-turboprop', src: 'turboprop/fs476932_dash8q400_exterior_takeoff.mp3', at: 180, length: 3.2, rate: other, loop: true },
   { out: 'loop-jet', src: 'jet/fs205581_jet_turbine_test.mp3', at: 13.5, length: 3, rate: other, loop: true },
+  // A Bell 206 JetRanger running at full rotor speed: the MD 500's Allison 250 turbine family.
+  // 3.81 s is 50 passes of its two blades (13.1 Hz), so the loop's rhythm meets itself.
+  { out: 'loop-heli', src: 'helicopter/fs425480_bell206_turbine_full_power.mp3', at: 380, length: 3.81, rate: other, loop: true },
   // Townspeople: hit, and startled by a vehicle.
   { out: 'hurt-low-1', src: 'human-voice/fs-719053-oof-original.mp3', at: 0, length: 0.4, rate: other },
   { out: 'hurt-low-2', src: 'human-voice/oga-arcadeparty-male/humanYell4.wav', at: 0, length: 0.5, rate: other },

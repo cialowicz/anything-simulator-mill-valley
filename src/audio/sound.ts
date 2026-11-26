@@ -452,8 +452,9 @@ export class SoundSystem {
         target = m.loops[name];
       if (!loop) continue;
       if (target.gain > 0) {
-        propGain = 0;
-        if (name === 'jet') jetGain = 0;
+        // The helicopter keeps its synthesized five-blade buzz over the recording's two blades.
+        if (name !== 'heli') propGain = 0;
+        if (name === 'jet' || name === 'heli') jetGain = 0;
       }
       set(loop.gain.gain, target.gain);
       for (const { src, detune } of loop.sources) set(src.playbackRate, target.rate * detune);
