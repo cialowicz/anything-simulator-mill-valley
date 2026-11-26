@@ -70,6 +70,7 @@
 - [One time of day](specs/31-multiplayer.md#one-time-of-day) — In the lobby, the server keeps one town clock and weather schedule for everyone, the host's Time of day and Weather settings apply to all (announced in the chat), and the first player in brings their own clock so the sky doesn't jump.
 - [Bail out and new keys](specs/05-flight.md) — E bails out of any airplane in flight and E again opens the parachute; R reloads, and Delete (Backspace) resets.
 - [Aircraft lights](specs/05-flight.md#lights) — Red and green wingtip lights and a white tail light, a flashing red beacon and double-flashing white strobes in the air on every aircraft, with night halos that show airplanes from across town.
+- [Bigger truck wheels](specs/04-driving-physics.md) — The off-roader, trail pickup and SUV ride on bigger wheels, and the off-roader and pickup on longer, softer suspension (32 and 34 cm of travel), with the pickup lifted 5 cm.
 
 ## In progress
 

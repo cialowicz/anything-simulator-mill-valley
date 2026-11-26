@@ -613,3 +613,21 @@ describe('bumpy roads', () => {
     }
   });
 });
+
+describe('trucks', () => {
+  const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !s.bike);
+  const trucks = [specs.offroad, specs.pickup, specs.suv] as CarSpec[];
+  it('the off-roader, trail pickup and SUV ride on the biggest wheels', () => {
+    const others = cars.filter((c) => !trucks.includes(c));
+    for (const t of trucks) for (const c of others) expect(t.wheelRadius).toBeGreaterThan(c.wheelRadius);
+    expect(specs.offroad.wheelRadius).toBeCloseTo(0.425, 6);
+    expect(specs.pickup.wheelRadius).toBeCloseTo(0.435, 6);
+    expect(specs.suv.wheelRadius).toBeCloseTo(0.405, 6);
+  });
+  it('the off-roader and trail pickup have the longest suspension travel', () => {
+    for (const t of [specs.offroad, specs.pickup] as CarSpec[]) {
+      expect(t.travel).toBeGreaterThanOrEqual(0.32);
+      for (const c of cars) if (c !== specs.offroad && c !== specs.pickup) expect(t.travel).toBeGreaterThan(c.travel + 0.05);
+    }
+  });
+});
