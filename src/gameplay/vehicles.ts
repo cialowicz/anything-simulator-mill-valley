@@ -22,6 +22,7 @@ export type CarStyle =
   | 'wagon'
   | 'police'
   | 'rs6'
+  | 'nightcar'
   | BikeStyle;
 
 /** Two-wheelers: bicycles, then motorcycles. */
@@ -552,6 +553,35 @@ export const specs = {
     steer: 0.55,
     seat: 0.98,
     seats: 5,
+  }),
+  // Brooding Benevolent Billionaire's car (specs/37-superheroes.md): long, low and armored, with a big V8 to the rear
+  // wheels and grip like a race car. It only comes when Brooding Benevolent Billionaire calls it.
+  nightcar: car('nightcar', {
+    name: 'Nightcar',
+    paint: 0x1b1d22,
+    length: 5.6,
+    width: 2.25,
+    // To the tops of its tail fins.
+    height: 1.45,
+    wheelbase: 3.1,
+    track: 1.9,
+    wheelRadius: 0.36,
+    frontOverhang: 1.25,
+    clearance: 0.14,
+    mass: 1900,
+    power: 520000,
+    drive: 'rear',
+    cgHeight: 0.45,
+    cgBehind: 0.15,
+    springHz: 2.0,
+    travel: 0.14,
+    damping: 0.4,
+    grip: 1.65,
+    cornering: 1.15,
+    topSpeed: 90,
+    steer: 0.5,
+    seat: 0.85,
+    seats: 2,
   }),
   bmx: bike('bmx', {
     bike: 'bicycle',

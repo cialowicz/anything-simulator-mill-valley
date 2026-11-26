@@ -217,3 +217,42 @@ test('play as Eyeblast: hold the eye beam on someone ahead, and they fall over',
   expect(down).toBeGreaterThan(0);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.beam)).toBeNull();
 });
+
+test('play as Brooding Benevolent Billionaire: throw a wingblade at someone ahead, then call the Nightcar and get in', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low', async () => {
+    await page.locator('#play-as [data-mode="hero"]').click();
+    await page.getByRole('button', { name: /Brooding Benevolent Billionaire/ }).click();
+  });
+  expect(await playingAs(page)).toBe('billionaire');
+  await advanceTime(page, 200);
+  await expect(page.locator('#ammo')).toHaveText('Wingblades');
+  // A wingblade at someone 8 m ahead, in line with the over-the-shoulder crosshair.
+  const personId = await page.evaluate(() => {
+    const { game, traffic } = (window as unknown as { simulator: Sim }).simulator;
+    const w = game.walker;
+    const p = [...traffic.people].filter((q) => !q.cycle && !q.dog).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
+    p.pace = 0.0001;
+    const yaw = p.yaw;
+    Object.assign(w, { x: p.x + Math.sin(yaw) * 8 - Math.cos(yaw) * 0.6, z: p.z + Math.cos(yaw) * 8 + Math.sin(yaw) * 0.6, y: p.y, yaw });
+    game.lookPitch = -0.1;
+    return p.id;
+  });
+  await advanceTime(page, 200);
+  await page.mouse.down();
+  await advanceTime(page, 100);
+  await page.mouse.up();
+  await advanceTime(page, 600);
+  const down = await page.evaluate((id) => (window as unknown as { simulator: Sim }).simulator.traffic.people.find((q) => q.id === id)!.down, personId);
+  expect(down).toBeGreaterThan(0);
+
+  // F calls the Nightcar beside him; E gets in.
+  await page.keyboard.press('KeyF');
+  await advanceTime(page, 300);
+  await expect(page.locator('#prompt')).toContainText('Here comes the Nightcar');
+  // Once the news has gone, its door is in reach.
+  await advanceTime(page, 2300);
+  await expect(page.locator('#prompt')).toContainText('Enter Nightcar');
+  await page.keyboard.press('KeyE');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.mode)).toBe('nightcar');
+});

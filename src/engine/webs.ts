@@ -1,7 +1,7 @@
 // Draws Webshot's webs (specs/37-superheroes.md): cocoons on whatever is tied up, nets
 // over webbed cars' windshields, swing lines, and strands left by web shots for a moment.
 import { type AppBase, Entity, type Mesh, Vec3 } from 'playcanvas';
-import { beamGlowModel, beamModel, cocoonModel, webNetModel, webStrandModel } from '../world/models/webs';
+import { wingbladeModel, beamGlowModel, beamModel, cableModel, cocoonModel, webNetModel, webStrandModel } from '../world/models/webs';
 import { meshEntity, toMesh } from './meshes';
 import type { Traffic } from '../gameplay/traffic';
 import type { Wildlife } from '../gameplay/animals';
@@ -75,6 +75,8 @@ export class WebActors {
   private readonly lines: Pool;
   private readonly beams: Pool;
   private readonly glows: Pool;
+  private readonly cables: Pool;
+  private readonly wingblades: Pool;
   private strands: { line: Line; age: number }[] = [];
 
   constructor(app: AppBase) {
@@ -83,12 +85,16 @@ export class WebActors {
       net = toMesh(device, webNetModel()),
       strand = toMesh(device, webStrandModel()),
       beam = toMesh(device, beamModel()),
-      glow = toMesh(device, beamGlowModel());
+      glow = toMesh(device, beamGlowModel()),
+      cable = toMesh(device, cableModel()),
+      wingblade = toMesh(device, wingbladeModel());
     const single = (name: string, mesh: Mesh) => () => meshEntity(device, name, mesh, { castShadows: false });
     this.cocoons = new Pool(app, () => meshEntity(device, 'Cocoon', cocoon));
     this.lines = new Pool(app, single('Web line', strand));
     this.beams = new Pool(app, single('Eye beam', beam));
     this.glows = new Pool(app, single('Beam glow', glow));
+    this.cables = new Pool(app, single('Grappling line', cable));
+    this.wingblades = new Pool(app, single('Wingblade', wingblade));
     this.nets = new Pool(app, () => {
       // A holder turned with the car, and the net laid over the windshield inside it.
       const holder = new Entity('Webbed car');
@@ -104,7 +110,33 @@ export class WebActors {
   }
 
   /** Cocoons, webbed cars and web lines, and Eyeblast's beams (glowing at both ends, flickering). */
-  update(dt: number, cocoons: readonly Cocoon[], cars: readonly WebbedCar[], lines: readonly Line[], beams: readonly Line[] = []) {
+  update(
+    dt: number,
+    cocoons: readonly Cocoon[],
+    cars: readonly WebbedCar[],
+    lines: readonly Line[],
+    beams: readonly Line[] = [],
+    cables: readonly Line[] = [],
+    wingblades: readonly { position: { x: number; y: number; z: number }; velocity: { x: number; z: number }; spin: number }[] = [],
+  ) {
+    for (const c of cables) {
+      const from = new Vec3(c.from.x, c.from.y, c.from.z),
+        to = new Vec3(c.to.x, c.to.y, c.to.z);
+      const length = from.distance(to);
+      if (length < 0.05) continue;
+      const e = this.cables.next();
+      e.setPosition(from);
+      e.lookAt(to);
+      e.setLocalScale(1, 1, length);
+    }
+    this.cables.finish();
+    for (const b of wingblades) {
+      const e = this.wingblades.next();
+      e.setPosition(b.position.x, b.position.y, b.position.z);
+      // Flat, spinning about the up axis as it flies.
+      e.setEulerAngles(0, (b.spin * 180) / Math.PI, 0);
+    }
+    this.wingblades.finish();
     for (const b of beams) {
       const from = new Vec3(b.from.x, b.from.y, b.from.z),
         to = new Vec3(b.to.x, b.to.y, b.to.z);

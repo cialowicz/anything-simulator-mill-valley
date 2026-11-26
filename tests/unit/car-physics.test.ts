@@ -353,7 +353,7 @@ describe('staying composed', () => {
   });
 
   it('lets powerful rear-drive cars kick the tail out flooring it in a slow corner, and catches them when you lift', () => {
-    expect(cars.filter(powerSlides).map((s) => s.style)).toEqual(['coupe', 'police', 'sport']);
+    expect(cars.filter(powerSlides).map((s) => s.style)).toEqual(['coupe', 'police', 'sport', 'nightcar']);
     for (const spec of cars.filter((s) => !s.bike)) {
       const world = flatWorld();
       const car = launched(spec, 10, world);

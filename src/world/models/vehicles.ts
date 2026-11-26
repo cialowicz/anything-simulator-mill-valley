@@ -425,6 +425,34 @@ const shapes: Record<Exclude<CarStyle, BikeStyle>, (f: Frame) => CarShape> = {
     bumper: steel,
     rim: 0xd8dcdf,
   }),
+  // Brooding Benevolent Billionaire's car: a long low nose, a bubble canopy set well back, and a high tail between fins.
+  nightcar: (f) => ({
+    front: f.zF + 0.04,
+    back: f.zR - 0.04,
+    top: [
+      [f.zF + 0.04, 0.5],
+      [f.zF + 0.6, 0.8],
+      [-0.5, 0.84],
+      [1.1, 0.88],
+      [1.9, 0.95],
+      [f.zR - 0.04, 0.98],
+    ],
+    cabin: [
+      [-0.5, 0.84],
+      [-0.05, 1.12],
+      [0.2, 1.16],
+      [0.75, 1.14],
+      [1.1, 0.88],
+    ],
+    glassEdges: [true, true, true, true],
+    pillars: [],
+    tumble: 0.62,
+    ends: 0.8,
+    lights: 'slim',
+    bumper: 0x121316,
+    rim: 0x2a2c30,
+    rocker: 0x121316,
+  }),
   // A low, wide estate: a long roof sloping down to a raked tailgate, slim lights, dark wheels.
   rs6: (f) => ({
     front: f.zF + 0.06,
@@ -815,6 +843,21 @@ function details(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: Col
       const tail = s.back + 0.012;
       m.box(0, f.clr + 0.1, tail, f.W * 0.5, 0.12, 0.05, charcoal);
       for (const sign of [-1, 1]) m.cylinder([sign * 0.6, f.clr + 0.12, tail - 0.04], [sign * 0.6, f.clr + 0.12, tail + 0.05], 0.075, 0.075, 8, steel);
+      break;
+    }
+    case 'nightcar': {
+      // Bat-wing fins sweeping up from the rear corners, with a jet nozzle between them glowing
+      // orange, and a long black intake down the nose.
+      const tail = s.back;
+      for (const sign of [-1, 1]) {
+        m.box(sign * hw * 0.78, 1.15, tail - 0.45, 0.06, 0.55, 1.1, paint, [1, 0.35]);
+        m.box(sign * hw * 0.78, 1.42, tail - 0.18, 0.05, 0.1, 0.45, shade(paint, 0.12));
+      }
+      m.cylinder([0, 0.62, tail - 0.1], [0, 0.62, tail + 0.12], 0.24, 0.2, 8, 0x2a2c30);
+      m.cylinder([0, 0.62, tail + 0.1], [0, 0.62, tail + 0.13], 0.16, 0.16, 8, 0xff8a1c);
+      m.box(0, 0.83, s.front + 0.9, f.W * 0.28, 0.06, 1.3, 0x0d0e10);
+      // A small yellow bat on the nose.
+      m.box(0, 0.55, s.front + 0.05, 0.32, 0.08, 0.02, 0xe2b72d);
       break;
     }
     case 'offroad': {

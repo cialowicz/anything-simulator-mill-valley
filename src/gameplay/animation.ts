@@ -77,6 +77,8 @@ export interface Motion {
   fly?: 'hover' | 'boost';
   /** Eyeblast firing his eye beam: two fingers to the side of his visor. */
   visor?: boolean;
+  /** Brooding Benevolent Billionaire gliding: arms spread wide holding his cape's wings, legs trailing together. */
+  glide?: boolean;
 }
 
 export type Gesture = 'wave' | 'handsUp' | 'cower' | 'talk';
@@ -117,6 +119,22 @@ const postures: Record<Posture, { torso: number; head: number; thigh: number; sh
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** Brooding Benevolent Billionaire gliding: arms out straight to the sides, holding the cape wide; legs together, trailing. */
+function glidePose(): Pose {
+  const j = blank();
+  j.leftUpperArm = [-6, 0, -82];
+  j.rightUpperArm = [-6, 0, 82];
+  j.leftForearm = [6, 0, 0];
+  j.rightForearm = [6, 0, 0];
+  j.leftThigh = [-4, 0, -3];
+  j.rightThigh = [-4, 0, 3];
+  j.leftShin = [-8, 0, 0];
+  j.rightShin = [-8, 0, 0];
+  // Head up to see ahead, leaning into the glide.
+  j.head = [28, 0, 0];
+  return { bob: 0, joints: j };
+}
 
 /** Steelsuit's flying poses: hovering with arms down and out, palms to the ground; boosting with arms swept back along his sides and legs together. */
 function flyPose(mode: 'hover' | 'boost'): Pose {
@@ -368,6 +386,10 @@ export class Animator {
     } else if (m.swimming) {
       pose = this.swim(dt, m);
       state = 'swim';
+    } else if (m.glide) {
+      pose = glidePose();
+      state = 'glide';
+      this.wasAirborne = true;
     } else if (m.fly) {
       pose = flyPose(m.fly);
       state = 'fly-' + m.fly;

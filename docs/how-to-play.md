@@ -160,7 +160,7 @@ In the menu, **Play as** picks **Human** (yourself, the default) or **Superhero*
 | Wolfclaw | **1** claws (out from the start): click to slash, a lunging swipe and then a jab, again and again. Two slashes wreck a car. Heals in a few seconds, and punches hard. |
 | Eyeblast | **1** eye beam (ready from the start): **hold** the mouse to fire a red beam from his visor at whatever is under the crosshair. It knocks people over, wears down monsters and stalls cars. |
 | Steelsuit | **1** blasters (ready from the start): click to fire a bolt from his palm that knocks things flying. **2** missiles that burst like an RPG. **Jump, then press Space again** to fly: WASD to fly around, Space up, C down, and **Shift+W** to boost the way you look. Come down onto the ground to land. Very tough armor. |
-| Brooding Benevolent Billionaire | Wingblades, gliding and his car are coming. |
+| Brooding Benevolent Billionaire | **1** wingblades (ready from the start): click to throw one; it knocks people over and flies back to his hand. **2** grappling gun: aim at a wall and click to be pulled up over its top and launched into a glide. **Space in the air** opens his cape to glide (W dives, S floats, Space again folds it). **F** calls the **Nightcar**, a fast armored car with machine guns, to pull up beside him. |
 | Mr. Hangreen | 2.6 m tall, the toughest, fastest and strongest, with the biggest jump. Smashing is coming. |
 
 The **Character** button still changes your own look, and you see yourself out of costume while it's open. In multiplayer everyone sees your suit. In a match, heroes are evened out so nobody is unbeatable.

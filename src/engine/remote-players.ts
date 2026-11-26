@@ -20,6 +20,7 @@ import type { LobbyClient } from '../net/client';
 import { playerColor, presenceRules, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, type Ride, type Rides } from '../gameplay/seats';
 import { drawnSpinStep } from '../gameplay/graphics';
+import { weaponIds, type WeaponId } from '../gameplay/weapons';
 
 /** Heading from a rotation: 0 faces north (-z), positive turns left. */
 function headingOf(q: Quat) {
@@ -93,6 +94,8 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     ...(w.swing ? { sw: [r2(w.swing.anchor.x), r2(w.swing.anchor.y), r2(w.swing.anchor.z)] as [number, number, number] } : {}),
     ...(game.webbed > 0 ? { wb: 1 as const } : {}),
     ...(w.flight ? { fl: w.flight.boost ? (2 as const) : (1 as const) } : {}),
+    ...(w.glide ? { gl: 1 as const } : {}),
+    ...(w.grapple ? { gp: [r2(w.grapple.hook.x), r2(w.grapple.hook.y), r2(w.grapple.hook.z)] as [number, number, number] } : {}),
     ...(game.beam ? { bm: [r2(game.beam.to.x), r2(game.beam.to.y), r2(game.beam.to.z)] as [number, number, number] } : {}),
   };
 }
@@ -244,7 +247,10 @@ export interface PlayerMarker {
   yaw: number;
 }
 
-const handWeapons: string[] = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg', 'claws', 'web', 'blaster', 'beam'];
+/** Weapons drawn in hand (a hero's powers aren't). */
+const gunsInHand = weaponIds;
+
+const handWeapons: string[] = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg', 'claws', 'web', 'blaster', 'beam', 'wingblade'];
 
 export class RemotePlayers implements Rides {
   private readonly remotes = new Map<string, Remote>();
@@ -319,11 +325,13 @@ export class RemotePlayers implements Rides {
   private place(dt: number, r: Remote, p: NetPose, eye: { x: number; y: number; z: number }) {
     if (p.k === 'foot') {
       this.dropVehicle(r);
-      const hold: Hold | undefined = p.w && p.w !== 'claws' && p.w !== 'web' && p.w !== 'blaster' && p.w !== 'missiles' && p.w !== 'beam' ? { weapon: p.w, pitch: p.pitch, swing: -1, recoil: 0 } : undefined;
+      const hold: Hold | undefined = p.w && (gunsInHand as readonly string[]).includes(p.w) ? { weapon: p.w as WeaponId, pitch: p.pitch, swing: -1, recoil: 0 } : undefined;
       r.walker.claws = p.w === 'claws';
       r.walker.web = p.sw ? new V3(...p.sw) : null;
       r.walker.webbed = p.wb === 1;
       r.walker.visor = !!p.bm;
+      r.walker.gliding = p.gl === 1;
+      r.walker.grapple = p.gp ? new V3(...p.gp) : null;
       r.beam = p.bm ? new V3(...p.bm) : null;
       // Flying: his velocity from the pose's speeds along and across his heading, and climb.
       const s = Math.sin(p.yaw),
@@ -439,8 +447,9 @@ export class RemotePlayers implements Rides {
    * in a vehicle its body. A hit goes to `hit` with the weapon's name as the server knows it.
    */
   /** Other players' web lines (from the hand to the anchor), and anyone stuck in a web (specs/37-superheroes.md). */
-  webs(): { lines: { from: V3; to: V3 }[]; stuck: { x: number; y: number; z: number; yaw: number }[]; beams: { from: V3; to: V3 }[] } {
+  webs(): { lines: { from: V3; to: V3 }[]; stuck: { x: number; y: number; z: number; yaw: number }[]; beams: { from: V3; to: V3 }[]; cables: { from: V3; to: V3 }[] } {
     const lines: { from: V3; to: V3 }[] = [],
+      cables: { from: V3; to: V3 }[] = [],
       beams: { from: V3; to: V3 }[] = [],
       stuck: { x: number; y: number; z: number; yaw: number }[] = [];
     for (const r of this.remotes.values()) {
@@ -449,9 +458,10 @@ export class RemotePlayers implements Rides {
       // Eyeblast's beam, from his visor.
       if (r.beam) beams.push({ from: new V3(p.x - Math.sin(p.yaw) * 0.12, p.y + 1.7, p.z - Math.cos(p.yaw) * 0.12), to: r.beam });
       if (r.walker.web) lines.push({ from: r.walker.rightHand(), to: r.walker.web });
+      if (r.walker.grapple) cables.push({ from: r.walker.rightHand(), to: r.walker.grapple });
       if (r.walker.webbed) stuck.push({ x: p.x, y: p.y, z: p.z, yaw: p.yaw });
     }
-    return { lines, stuck, beams };
+    return { lines, stuck, beams, cables };
   }
 
   rivalTargets(x: number, z: number, range: number, hit: (id: string, damage: number, push: { x: number; z: number }, weapon: string) => void): Target[] {
