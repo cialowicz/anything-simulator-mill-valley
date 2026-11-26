@@ -53,6 +53,8 @@ export interface TouchSituation {
   /** Flying a helicopter: Space comes to a hover. */
   helicopter?: boolean;
   bicycle: boolean;
+  /** A time trial R would race again (specs/24-activities.md). */
+  retry?: boolean;
   /** Seated in the multiplayer lobby. */
   lobby: boolean;
 }
@@ -63,7 +65,7 @@ export interface TouchSituation {
 export type Press = 'hold' | 'tap' | 'toggle';
 
 export interface TouchButton {
-  id: 'jump' | 'use' | 'fire' | 'aim' | 'reload' | 'weapon' | 'dive' | 'horn' | 'actions';
+  id: 'jump' | 'use' | 'fire' | 'aim' | 'reload' | 'weapon' | 'dive' | 'horn' | 'retry' | 'actions';
   label: string;
   key?: string;
   press?: Press;
@@ -93,6 +95,7 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
   } else if (s.mode === 'car') {
     if (s.mounted) list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
     else list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH', press: 'tap' });
+    if (s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
   }
   list.push({ id: 'actions', label: '⋯' });
   return list;
@@ -145,6 +148,8 @@ const promptWords: [RegExp, string][] = [
   [/ Delete to tow$/, ' Reset to tow'],
   [/ B raises it$/, ' Ramp in ⋯ raises it'],
   [/^A\/D turn · W faster · S slower$/, 'Stick: turn, faster, slower'],
+  [/^R · Race again$/, 'Retry · Race again'],
+  [/ R to race again$/, ' Retry to race again'],
 ];
 
 /** The HUD's prompt with buttons named in place of keys. */

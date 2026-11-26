@@ -113,6 +113,8 @@ export function createHud(
     arena: (): { x: number; z: number; radius: number; flags: { x: number; z: number; color: string }[] } | null => null,
     /** Playing with touch controls: prompts name buttons, not keys. */
     touch: () => false,
+    /** A finished or abandoned time trial that R races again. */
+    retry: () => false,
   };
   const set = (id: string, text: string) => {
     if (labels[id].textContent !== text) labels[id].textContent = text;
@@ -279,6 +281,7 @@ export function createHud(
       else if (spot) prompt = (spot.kind === 'barber' ? 'E · Get a haircut at ' : 'E · Try on clothes at ') + shopTitle(spot);
       else if (game.passenger) prompt = 'E · Get out';
       else if (!c) prompt = nearby ? (nearby.startsWith('npc:') ? 'E · Take the ' : 'E · Enter ') + game.targetName(nearby) : '';
+      else if (game.car && self.retry()) prompt = 'R · Race again';
       else if (game.car && Math.abs(p.speed) > 4) prompt = 'E · Jump out (ouch!)';
       else if (plane?.crashed) prompt = 'Delete · Reset aircraft';
       else if (plane?.stalled) prompt = '⚠ Stall! Lower the nose and add throttle';
@@ -833,6 +836,10 @@ export function createHud(
     /** Set to say when touch controls are in use. */
     set touch(fn: () => boolean) {
       self.touch = fn;
+    },
+    /** Set to say when R races a time trial again. */
+    set retry(fn: () => boolean) {
+      self.retry = fn;
     },
     toggleMap() {
       bigmap.hidden = !bigmap.hidden;

@@ -1094,7 +1094,8 @@ body.touch-play {
   bottom: calc(var(--bottom) + 5.2rem);
 }
 #touch .tb-reload,
-#touch .tb-dive {
+#touch .tb-dive,
+#touch .tb-retry {
   right: calc(var(--right) + 11.4rem);
   bottom: var(--bottom);
 }

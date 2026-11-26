@@ -95,6 +95,30 @@ describe('exploration', () => {
   });
 });
 
+describe('racing a time trial again', () => {
+  it('sets the car you drive down stopped where asked, damage and all, but not a wrecked one', () => {
+    const game = testGame();
+    game.resume();
+    game.interact();
+    hold(game, ['KeyW'], 1.5);
+    const e = game.current!;
+    e.condition = 60;
+    expect(game.placeVehicle(30, -40, Math.PI / 2)).toBe(true);
+    const b = e.physics.body;
+    expect(b.position.x).toBeCloseTo(30, 1);
+    expect(b.position.z).toBeCloseTo(-40, 1);
+    expect(b.yaw).toBeCloseTo(Math.PI / 2, 2);
+    expect(b.velocity.length()).toBeLessThan(0.01);
+    expect(e.condition).toBe(60);
+    e.condition = 0;
+    expect(game.placeVehicle(0, -60, 0)).toBe(false);
+    expect(b.position.z).toBeCloseTo(-40, 1);
+    game.interact();
+    expect(game.mode).toBe('foot');
+    expect(game.placeVehicle(0, -60, 0)).toBe(false);
+  });
+});
+
 describe('flying', () => {
   function inPlane() {
     const game = testGame();

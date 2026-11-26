@@ -41,6 +41,7 @@ Laid out like Minecraft on the iPad. The controls show only while playing with t
 | Bottom right | **Weapon** | Cycles holstered, bat, pistol, shotgun and rifle. On foot only. |
 | Bottom right | **Dive** | C while held. Shown while swimming. |
 | Bottom right | **Horn** (**Bell** on a bicycle) | H. Shown in a car without a mounted weapon. |
+| Bottom right | **Retry** | R. Shown in a car, truck or bike while a time trial can be raced again (specs/24-activities.md). |
 | Bottom right | **⋯ Actions** | Opens the actions menu. |
 | Top center | **❚❚ Pause** | Pauses, as Esc does. |
 | Left of Pause | **☰ Menu** | Opens the options menu. |
@@ -72,7 +73,7 @@ Tapping a menu item does the action and closes the menu. Tapping anywhere outsid
 
 ## Prompts
 
-The center prompt names buttons rather than keys, such as "Use · Enter the Sedan" instead of "E · Enter the Sedan", "Reset · Tow the car back" and "Use · Open the parachute". **Chute** (Space) opens it too.
+The center prompt names buttons rather than keys, such as "Use · Enter the Sedan" instead of "E · Enter the Sedan", "Reset · Tow the car back", "Use · Open the parachute" and "Retry · Race again". **Chute** (Space) opens it too.
 
 ## The page
 

@@ -88,6 +88,7 @@
 - [Bridges over canals](specs/03-mill-valley-map.md) — Short bridges over ponds and canals, like Flamingo Road's in Tam Valley, hump up on steep ramps to stand 2.2 m over the water; canals are drawn once at their own water level instead of floating over the road, and creeks no longer run through ponds. The ground on humped decks now matches the drawn deck.
 - [Rain you can hear](specs/10-sound.md#rain) — Rain modeled drop by drop in an AudioWorklet instead of a steady hiss: a far-off wash, single ticks, puddle plinks, gutter drips and gusts that swell with the wind, different in each ear, and drumming low on the roof from inside a vehicle.
 - [Wet ground and wheel debris](specs/04-driving-physics.md) — Rain soaks the ground as it darkens the roads: wet pavement stops longer and slides wider, wet dirt and grass lose a third or more of their grip, mud bogs down and damp sand packs firmer, and the details read "Wet pavement". The [wheels throw](specs/35-graphics.md#wheel-debris) what the ground and weather give them: dust and pebbles off dry dirt, grass clippings, mud clods, and spray off wet roads, with dust and spray carried downwind.
+- [One more try](specs/24-activities.md#time-trials) — Time trials save the checkpoint times of your best run and show a split at each checkpoint ("1.2 s ahead of your best"), kept on the objective line; the finish says how far off or under your record you were, and **R** (a **Retry** button on touch) puts you back in the start gate for the countdown, mid-run or for 30 s after the run ends.
 
 ## In progress
 
