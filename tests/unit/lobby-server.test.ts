@@ -282,3 +282,36 @@ describe('the shared town on the server', () => {
     await until(() => leo.view?.vehicles.some((v) => v.id === 'pickup' && v.by === sam.id) ?? false);
   });
 });
+
+describe('matches on the server', () => {
+  it("passes one player's hit to the other, and scores their knockout", async () => {
+    const url = await start();
+    const sam = client(url, 'token-sam-1', 'Sam');
+    await until(() => sam.id !== null);
+    const leo = client(url, 'token-leo-1', 'Leo');
+    await until(() => leo.id !== null && sam.view?.players.length === 2);
+    sam.send({ t: 'mode', mode: 'deathmatch' });
+    await until(() => leo.view?.mode === 'deathmatch');
+    sam.send({ t: 'ready', ready: true });
+    leo.send({ t: 'ready', ready: true });
+    await until(() => sam.view!.players.every((p) => p.ready));
+    sam.send({ t: 'start' });
+    await until(() => !!leo.view?.match);
+    const pose = (x: number): FootPose => ({ k: 'foot', x, y: 0, z: 0, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null });
+    sam.sendPose(pose(0));
+    leo.sendPose(pose(30));
+    const hits: unknown[] = [];
+    leo.onEffects = (list) => hits.push(...list);
+    // Give the poses a moment to land, then shoot.
+    await new Promise((r) => setTimeout(r, 100));
+    sam.send({ t: 'pvp', to: leo.id!, n: 20, push: [3, 0], w: 'pistol' });
+    await until(() => hits.length > 0);
+    expect(hits[0]).toEqual({ k: 'shot', by: sam.id, n: 20, push: [3, 0], w: 'pistol' });
+    // A bat can't reach 30 m.
+    sam.send({ t: 'pvp', to: leo.id!, n: 34, push: [3, 0], w: 'bat' });
+    leo.send({ t: 'down', by: sam.id });
+    await until(() => sam.view?.match?.score[sam.id!] === 1);
+    expect(sam.chat.at(-1)!.text).toBe('Sam knocked out Leo.');
+    expect(hits).toHaveLength(1);
+  });
+});

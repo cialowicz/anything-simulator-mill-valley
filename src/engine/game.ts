@@ -33,6 +33,10 @@ import type { ModelId } from '../gameplay/vehicles';
 import { type NpcCar } from '../gameplay/traffic';
 import { townSystems } from '../gameplay/town-setup';
 import { SharedTown } from '../net/shared-town';
+import { MatchPlay } from '../gameplay/match-play';
+import { arenaGeometry, type ArenaGeometry } from '../gameplay/arena';
+import { FlagMarkers } from './flags';
+import type { ArenaId } from '../net/lobby';
 import type { LobbyClient } from '../net/client';
 import { loadMap, type Place } from '../world/map';
 import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
@@ -75,7 +79,8 @@ import { SeaLife, reefSpots, wreckSpot } from '../gameplay/sealife';
 import { WaterRenderer } from './water';
 import { SeaLifeRenderer } from './sealife';
 import { Effects } from './effects';
-import { V3 } from '../physics/math';
+import { V3, clamp } from '../physics/math';
+import { presenceRules } from '../net/presence';
 import { punchTime, type Punch } from '../gameplay/animation';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
 import { Gearbox, sirenRange, aircraftRange, engineForStyle, engineOf, engines, silentState, type SoundState } from '../audio/mix';
@@ -564,7 +569,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const syncSharedTown = () => {
     const client = lobby.client;
     if (client) {
-      client.onEffects ??= (list) => sharedTown.apply(list);
+      client.onEffects ??= (list) => {
+        sharedTown.apply(list);
+        for (const e of list) if (e.k === 'shot') matchPlay.shot(e.by, e.n, e.push, e.w);
+      };
       client.onTook ??= (id, car) => sharedTown.took(id, car);
     }
     applyClaims(client);
@@ -589,6 +597,120 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     return { x: screen.x, y: screen.y };
   });
   hud.players = () => remotes.markers();
+
+  // Deathmatch and capture the flag (specs/31-multiplayer.md#matches): the server keeps the
+  // score and the flags; this device plays its part.
+  const matchPlay = new MatchPlay(game, (m) => lobby.client?.send(m), () => remotes.markers());
+  const flagMarkers = new FlagMarkers(app);
+  const arenas = new Map<ArenaId, ArenaGeometry>();
+  const arenaOf = (id: ArenaId) => {
+    let a = arenas.get(id);
+    if (!a) arenas.set(id, (a = arenaGeometry(world, id)));
+    return a;
+  };
+  /** The match on now, as the lobby has it. */
+  const currentMatch = () => {
+    const client = lobby.client;
+    const v = client?.status === 'open' ? client.view : null;
+    return v?.playing && v.match ? { client: client!, view: v, match: v.match } : null;
+  };
+  /** Where player `id` is drawn: you, or another player. */
+  const playerAt = (id: string) => {
+    if (id === lobby.client?.id) return game.active;
+    return remotes.poseOf(id);
+  };
+  const flagsNow = () => {
+    const m = currentMatch();
+    return m ? FlagMarkers.where(m.match, arenaOf(m.match.arena), playerAt) : null;
+  };
+  hud.arena = () => {
+    const m = currentMatch();
+    if (!m) return null;
+    const a = arenaOf(m.match.arena);
+    const where = flagsNow();
+    const flags = where ? (['red', 'blue'] as const).flatMap((t) => (where[t] ? [{ x: where[t]!.x, z: where[t]!.z, color: presenceRules.teamColors[t] }] : [])) : [];
+    return { x: a.center.x, z: a.center.z, radius: a.radius, flags };
+  };
+  const scoreboard = document.getElementById('scoreboard')!;
+  let scoreText = '';
+  /** Starts and ends this device's part in a match, and keeps the scoreboard. */
+  const syncMatch = () => {
+    const m = currentMatch();
+    const on = !!m && !m.match.over;
+    if (on && !matchPlay.active) {
+      const client = m!.client;
+      const team = m!.match.mode === 'ctf' ? (m!.view.players.find((p) => p.id === client.id)?.team ?? null) : null;
+      matchPlay.start(arenaOf(m!.match.arena), team);
+      game.rivals = {
+        targets: (x, z, range) =>
+          remotes.rivalTargets(x, z, range, (to, n, push, w) =>
+            client.send({ t: 'pvp', to, n, push: [clamp(push.x, -50, 50), clamp(push.z, -50, 50)], w }),
+          ),
+      };
+    } else if (!on && matchPlay.active) {
+      matchPlay.end();
+      game.rivals = undefined;
+    }
+    document.body.classList.toggle('in-match', !!m);
+    scoreboard.hidden = !m;
+    if (!m) return;
+    const { match, view, client } = m;
+    const left = Math.max(0, Math.ceil(match.endsAt - client.serverNow()));
+    const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    const name = (id: string) => view.players.find((p) => p.id === id)?.name ?? 'Someone';
+    let score: [string, string][] = [];
+    let flags = '';
+    if (match.mode === 'ctf') {
+      score = [
+        [`Red ${match.score.red ?? 0}`, 'red'],
+        ['–', ''],
+        [`${match.score.blue ?? 0} Blue`, 'blue'],
+      ];
+      const said = (t: 'red' | 'blue') => {
+        const f = match.flags![t];
+        return f.at === 'home' ? 'home' : f.at === 'dropped' ? 'dropped' : `with ${name(f.by)}`;
+      };
+      flags = `Red flag ${said('red')} · Blue flag ${said('blue')}`;
+    } else {
+      const ranked = Object.entries(match.score).sort((a, b) => b[1] - a[1]);
+      const top = ranked.slice(0, 3);
+      score = top.map(([id, n]) => [`${name(id)} ${n}`, '']);
+      if (client.id && !top.some(([id]) => id === client.id)) score.push([`You ${match.score[client.id] ?? 0}`, '']);
+      if (!score.length) score = [['No knockouts yet', '']];
+    }
+    const text = JSON.stringify([clock, score, flags, match.over?.text ?? '']);
+    if (text === scoreText) return;
+    scoreText = text;
+    (scoreboard.querySelector('.clock') as HTMLElement).textContent = clock;
+    const s = scoreboard.querySelector('.score') as HTMLElement;
+    s.replaceChildren(
+      ...score.map(([t, team], i) => {
+        const b = document.createElement('b');
+        b.textContent = (i && match.mode !== 'ctf' ? ' · ' : ' ') + t;
+        if (team) b.className = team;
+        return b;
+      }),
+    );
+    (scoreboard.querySelector('.flags') as HTMLElement).textContent = flags;
+    (scoreboard.querySelector('.result') as HTMLElement).textContent = match.over?.text ?? '';
+  };
+  /** Each other player your vehicle runs into, at most once a second each. */
+  const runOver = new Map<string, number>();
+  const hitWithVehicle = () => {
+    const e = game.current;
+    const client = lobby.client;
+    if (!matchPlay.active || !e || !client) return;
+    const speed = Math.abs(e.physics.speed);
+    if (speed <= 4) return;
+    const v = e.physics.body.velocity;
+    const circles = e.physics.footprint();
+    for (const o of remotes.onFoot()) {
+      if (elapsed - (runOver.get(o.id) ?? -Infinity) < 1) continue;
+      if (!circles.some((c) => Math.hypot(c.x - o.x, c.z - o.z) < c.radius + 0.4 && o.y < c.y1 && o.y + 1.8 > c.y0)) continue;
+      runOver.set(o.id, elapsed);
+      client.send({ t: 'pvp', to: o.id, n: Math.min(200, Math.round(12 * (speed - 4))), push: [clamp(v.x, -50, 50), clamp(v.z, -50, 50)], w: 'runover' });
+    }
+  };
   // Riding along in others' vehicles, and others riding in yours.
   game.rides = remotes;
   remotes.own = () => {
@@ -914,6 +1036,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     startLabel.hidden = played;
     touchControls.update();
     syncSharedTown();
+    syncMatch();
     if (!game.paused) {
       played = true;
       // Shots go where the camera (and its crosshair) points.
@@ -927,6 +1050,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         game.step(h, keys);
         stepped();
       }
+      matchPlay.step(dt);
+      hitWithVehicle();
+      flagMarkers.update(flagsNow(), elapsed);
     }
     elapsed += dt;
     // In the lobby, the town clock and weather are everyone's, run by the server's time even
@@ -1061,5 +1187,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { post, nightSky, surfaceEffects, headlightShadows, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

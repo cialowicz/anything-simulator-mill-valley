@@ -108,6 +108,8 @@ export function createHud(
     places: (): { x: number; z: number; kind: 'trial' | 'photo' | 'giver' | 'police'; done: boolean }[] => [],
     /** Other players in the town, in their colors. */
     players: (): { x: number; z: number; name: string; color: string }[] => [],
+    /** A match's arena edge and flags, while one is on. */
+    arena: (): { x: number; z: number; radius: number; flags: { x: number; z: number; color: string }[] } | null => null,
     /** Playing with touch controls: prompts name buttons, not keys. */
     touch: () => false,
   };
@@ -416,6 +418,34 @@ export function createHud(
   }
 
   /** Garages as blue squares with a white wrench bar, `size` pixels across at this scale. */
+  /** A match's arena: its edge dashed, and each flag as a pennant in its team's color. */
+  function drawArena(g: CanvasRenderingContext2D, scale: number) {
+    const a = self.arena();
+    if (!a) return;
+    g.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    g.lineWidth = 2 / scale;
+    g.setLineDash([6 / scale, 4 / scale]);
+    g.beginPath();
+    g.arc(px(a.x), pz(a.z), a.radius / METERS_PER_PIXEL, 0, Math.PI * 2);
+    g.stroke();
+    g.setLineDash([]);
+    for (const f of a.flags) {
+      const x = px(f.x),
+        z = pz(f.z);
+      g.fillStyle = f.color;
+      g.strokeStyle = '#1b2b20';
+      g.lineWidth = 1.5 / scale;
+      g.beginPath();
+      g.moveTo(x, z);
+      g.lineTo(x, z - 12 / scale);
+      g.lineTo(x + 9 / scale, z - 8.5 / scale);
+      g.lineTo(x, z - 5 / scale);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    }
+  }
+
   /** Other players: a dot in each one's color, with names where there's room (the big map). */
   function drawPlayers(g: CanvasRenderingContext2D, scale: number, size: number, named: boolean) {
     g.lineWidth = 1.5 / scale;
@@ -485,6 +515,7 @@ export function createHud(
       g.strokeText(name, px(place.x), pz(place.z) - 8 / scale);
       g.fillText(name, px(place.x), pz(place.z) - 8 / scale);
     }
+    drawArena(g, scale);
     drawPlayers(g, scale, 6, true);
     g.translate(px(p.x), pz(p.z));
     g.rotate(-p.yaw);
@@ -612,6 +643,7 @@ export function createHud(
       ctx.arc(px(b.x), pz(b.z), 3.2 / s, 0, Math.PI * 2);
       ctx.fill();
     }
+    drawArena(ctx, s);
     drawPlayers(ctx, s, 4, false);
     ctx.restore();
     ctx.save();
@@ -792,6 +824,10 @@ export function createHud(
     /** Set to report other players in the town, for the minimap and big map. */
     set players(fn: typeof self.players) {
       self.players = fn;
+    },
+    /** Set to report a match's arena and flags, for the minimap and big map. */
+    set arena(fn: typeof self.arena) {
+      self.arena = fn;
     },
     /** Set to say when touch controls are in use. */
     set touch(fn: () => boolean) {

@@ -423,6 +423,16 @@ export class Wanted {
     this.startChase(sim);
   }
 
+  /** Calls off the police at once (a match starts): no pull-over, chase or cell. */
+  callOff(sim: Simulation) {
+    if (this.state === 'chase') this.endChase(sim, true);
+    if (this.caller !== undefined) sim.npcs?.siren?.(this.caller, false);
+    this.caller = undefined;
+    this.state = 'clear';
+    this.jailLeft = 0;
+    this.grace = wantedRules.grace;
+  }
+
   /** The chase is on: one cruiser to start with. */
   startChase(sim: Simulation) {
     if (this.state === 'chase' || this.state === 'jail') return;

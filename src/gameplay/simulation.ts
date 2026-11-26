@@ -277,6 +277,12 @@ export class Simulation {
   npcs?: Npcs;
   /** The lobby server's town, mirrored here in place of stepping the NPC systems. */
   shared?: SharedTownLink;
+  /** In a deathmatch or capture the flag: no offenses, and knockouts come back at a spawn. */
+  inMatch = false;
+  /** Where to come back after a knockout, if not downtown. */
+  respawn?: () => { x: number; z: number; yaw: number } | null;
+  /** Other players as things to hit, in a match (see src/engine/rivals.ts). */
+  rivals?: { targets(x: number, z: number, range: number): Target[] };
   /** Shops you can walk up to, and what happens when you press E at one. */
   spots: Spot[] = [];
   onVisit?: (spot: Spot) => void;
@@ -964,8 +970,9 @@ export class Simulation {
     this.offense('carjacking');
   }
 
-  /** Something a cop may have seen you do. */
+  /** Something a cop may have seen you do (never in a match). */
   offense(what: Offense) {
+    if (this.inMatch) return;
     this.wanted?.report(what, this);
   }
 
@@ -1042,6 +1049,7 @@ export class Simulation {
 
   /** Fast travel on foot to a named place. */
   travel(place: { x: number; z: number; yaw: number }) {
+    if (this.inMatch) return this.message('Not during a match');
     if (this.wanted?.jailed) return this.message('Not from in here');
     if (this.wanted && this.wanted.state !== 'clear') return this.message('Not with the police after you');
     if (this.mode !== 'foot') return this.message('Park and step out first');
@@ -1646,6 +1654,7 @@ export class Simulation {
       ...(this.wildlife?.targets?.(x, z, range) ?? []),
       ...(this.monsters?.targets(x, z, range) ?? []),
       ...(this.police?.targets(x, z, range) ?? []),
+      ...(this.rivals?.targets(x, z, range) ?? []),
     ];
     for (const e of this.vehicles) {
       if (e === this.current) continue;
@@ -1954,10 +1963,13 @@ export class Simulation {
   // ---------------------------------------------------------------------------------------
   // Health
 
-  /** Applies damage, unless the player was hurt moments ago. */
-  hurt(amount: number) {
+  /**
+   * Applies damage, unless the player was hurt moments ago. Another player's hit in a match
+   * (`unguarded`) always lands.
+   */
+  hurt(amount: number, unguarded = false) {
     if (amount <= 0 || this.knockedOut > 0) return;
-    if (this.time - this.lastHurt < healthRules.grace) return;
+    if (!unguarded && this.time - this.lastHurt < healthRules.grace) return;
     this.lastHurt = this.time;
     this.health = Math.max(0, this.health - amount);
     if (this.health > 0) {
@@ -1967,7 +1979,28 @@ export class Simulation {
     this.knockOut();
   }
 
-  /** Out cold: you slump out of any vehicle and wake up downtown. */
+  /** On foot at `p` at once, out of whatever you were in (a match starting). */
+  place(p: { x: number; z: number; yaw: number }) {
+    if (this.mode === 'passenger') this.leaveRide('');
+    const e = this.current;
+    if (e) {
+      const physics = e.physics;
+      if (physics instanceof Car) {
+        physics.driven = false;
+        physics.controls = { throttle: 0, brake: 1, steer: 0, handbrake: true };
+      } else this.park(physics);
+      this.mode = 'foot';
+    }
+    Object.assign(this.walker, { x: p.x, z: p.z, yaw: p.yaw, vy: 0, y: this.world.ground(p.x, p.z, 1e4).y, tumble: null, getUp: 1, lying: null, fall: null });
+    this.center();
+  }
+
+  /** Out cold at once (in a match, outside the arena too long). */
+  faint() {
+    if (this.knockedOut <= 0) this.knockOut();
+  }
+
+  /** Out cold: you slump out of any vehicle and wake up downtown (or, in a match, at a spawn). */
   private knockOut() {
     this.knockedOut = healthRules.knockout;
     this.message('Knocked out!', healthRules.knockout);
@@ -2000,7 +2033,13 @@ export class Simulation {
     this.lastHurt = this.time;
     this.mode = 'foot';
     this.resetWalker();
-    this.message('You wake up downtown, good as new.', 2.5);
+    const spawn = this.respawn?.();
+    if (spawn) {
+      Object.assign(this.walker, { x: spawn.x, z: spawn.z, yaw: spawn.yaw, y: this.world.ground(spawn.x, spawn.z, 1e4).y });
+      this.center();
+      this.armory.refill();
+      this.message('Back in the fight!', 2);
+    } else this.message('You wake up downtown, good as new.', 2.5);
   }
 
   /**

@@ -64,7 +64,7 @@ When the host leaves, or the host's seat is freed after 60 seconds away, the pla
 - **Ending the game** (host only) takes everyone back to the lobby and makes everyone not ready.
 - **The lobby button** in the start menu, reading Join game or Lobby once you've joined, opens the lobby again from the pause menu.
 
-Entering a game puts everyone in the same town, as described in [In the town together](#in-the-town-together). The rules of deathmatch and capture the flag arrive in phase 4, and co-op missions in phase 5.
+Entering a game puts everyone in the same town, as described in [In the town together](#in-the-town-together). Deathmatch and capture the flag are played as in [Matches](#matches); co-op missions arrive in phase 5.
 
 ## Chat
 
@@ -238,3 +238,60 @@ The town's own vehicles (your fleet, parked around town) are shared too.
 | Claiming (`lobby.test.ts`) | A player who gets into the Maluch claims it; another player can't drive it while it's claimed. Getting out frees it and keeps where it was left; a player who joins later is told. |
 | On the network (`lobby-server.test.ts`) | Two players on the server get snapshots with the same cars, near each of them. A device that never says it took in a snapshot gets no second one. |
 | In the browser (e2e) | Two players near each other see the same townsperson in the same place within 2 m. One runs them over, and the other sees them fall. |
+
+## Matches
+
+Deathmatch and capture the flag are played in the shared town, in an arena around the place the host picked. Vehicles are allowed.
+
+### The arena
+
+| Arena | Center |
+| --- | --- |
+| Downtown Mill Valley | Lytton Square (the start) |
+| Richardson Bay Airfield | The airfield's arrival spot by the apron |
+| Tam Valley Elementary | The sidewalk outside the school |
+
+- **Its edge** is a circle 200 m from the center, drawn on the minimap and the big map.
+- **Leaving it**, on foot or in a vehicle, shows "Back to the arena! 5" counting down. Still outside after 5 seconds, you're knocked out, with no one credited.
+- **Bases (capture the flag).** Red's and Blue's bases face each other across the center, 100–160 m apart, each on dry ground outside any building, on a street where there is one. Each base flies its team's flag.
+- **Spawn points.** Ten for deathmatch, spread 30–150 m from the center; four per team within 25 m of its base. All on dry ground outside buildings.
+
+### Starting and ending
+
+- **Start.** When the host starts a match, every player in the town is put at a spawn point (their team's in capture the flag), with full health, every weapon loaded, and no police after them. A player who enters later starts the same way.
+- **Length.** 10 minutes. Deathmatch is won by the first to 15 knockouts; capture the flag by the first team to 3 captures. When time runs out, the most knockouts (or captures) wins; equal scores tie.
+- **The end.** The result shows to everyone for 10 seconds ("Red wins 3–1!", "Sam wins with 15!", "A tie!"), and the chat says it too. Then everyone is back in the lobby, not ready, still in the town where they stand. The host can end a match early at any time.
+
+### Fighting
+
+- **Others are targets.** In a match, other players can be hit by every weapon and by fists, where they're drawn on your screen: on foot, a body like a townsperson's; in a vehicle, its body. Your device works out the hit and tells the server, which passes it to them. Damage is the weapon's own (bat 34, pistol 20, shotgun 9 a pellet, rifle 70, fists 12). The 1.5-second grace that spares you from bites stacking up doesn't apply to other players' hits.
+- **Running people over.** Your vehicle running into another player on foot at over 4 m/s hits them for 12 for each m/s over 4, and throws them as a townsperson would be. Once a second at most for the same player.
+- **Teams.** In capture the flag, teammates' hits do nothing.
+- **What the server checks.** A hit only counts during a match, from a player who isn't knocked out, on a player of the other team (in capture the flag), within the weapon's range plus 20 m of where the server last had them (300 m for vehicles' weapons), and for no more than 200.
+- **Knocked out.** At no health you're knocked out (as anywhere) and your device tells the server who did it: whoever last hit you in the 10 seconds before, if anyone. The chat says "Sam knocked out Leo" (or "Leo was knocked out"). After 3 seconds you come back at a spawn point (in capture the flag, your team's) away from the others where possible, with full health and weapons loaded.
+- **No police.** Nothing done in a match is an offense, and no chase starts.
+
+### Capture the flag
+
+The server decides everything about the flags from the poses players send.
+
+- **Taking.** A player who comes within 3 m of the other team's flag (at its base or where it was dropped) takes it. "Sam took the Blue flag!" They carry it on foot or in a vehicle, and it's drawn on them.
+- **Capturing.** Carrying it within 4 m of their own base while their own flag is at home scores a capture for their team, and both flags are home again. "Sam captured the Blue flag! Red 1–0."
+- **Dropping.** A carrier who is knocked out, leaves, or is away drops the flag where they were. A dropped flag goes back to its base after 30 seconds, or at once when a player of its own team comes within 3 m ("Leo returned the Red flag").
+- **Seeing them.** Each flag is a pole with a cloth in its team's color, at its base, where it was dropped, or over its carrier, and shows on the minimap and the big map.
+
+### The scoreboard
+
+During a match the HUD shows the time left and the score: in deathmatch, the top three and your own knockouts; in capture the flag, "Red 1 – 0 Blue" and where each flag is (home, carried, dropped).
+
+### Checks
+
+| Check | Pass condition |
+| --- | --- |
+| Arenas (`arena.test.ts`, real map) | Each arena's bases are 100–160 m apart, within the arena, on dry ground outside buildings. Ten deathmatch spawns and four per team, all within the arena on dry ground outside buildings, team spawns within 25 m of their base. |
+| Scoring (`match.test.ts`) | A knockout credits the hitter, not a teammate or nobody. Deathmatch ends at 15 knockouts with the winner, or at 10 minutes with the most, or a tie. The end shows for 10 s, then the lobby is back, not ready. |
+| Flags (`match.test.ts`) | A Blue player near the Red flag takes it; near their own base with their flag home, captures it (score 1–0, flags home). A carrier knocked out drops it there; a Red player near it returns it; left alone it returns after 30 s. Three captures win. A carrier who leaves drops it. |
+| Hits (`match.test.ts`) | A hit within range during a match passes on; one from too far, between teammates, by a knocked-out player, outside a match, or over 200 is dropped. |
+| On the network (`lobby-server.test.ts`) | One player's hit reaches the other as damage with the shooter's id; their knockout scores for the shooter and is announced. |
+| On the device (`match-play.test.ts`) | A match start puts you at a spawn with full health and weapons loaded. Others' hits hurt you without the grace; at no health you report who did it and come back at a spawn after 3 s. Outside the arena for 5 s knocks you out. Nothing in a match is an offense. |
+| In the browser (e2e) | Two players start capture the flag at Downtown Mill Valley and appear at their bases. Red shoots Blue down and the score shows it; Blue's flag is taken and captured, and the scoreboard reads Red 1 – 0 Blue on both screens. |

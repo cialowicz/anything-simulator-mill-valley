@@ -1205,3 +1205,51 @@ body.touch-play #prompt {
 body.touch-play #chat-feed {
   bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 170px);
 }
+
+/* A match's scoreboard: time left, the score, the flags, and the result at the end. */
+#scoreboard {
+  position: absolute;
+  top: 1.4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.3rem 0.9rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.45rem 0.9rem;
+  background: rgba(21, 34, 30, 0.9);
+  border: 1px solid #f9fde333;
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#scoreboard .clock {
+  color: #c5e78a;
+}
+#scoreboard .score b.red {
+  color: #ff8a80;
+}
+#scoreboard .score b.blue {
+  color: #8ab8ff;
+}
+#scoreboard .flags {
+  color: #f9fde3bb;
+  font-size: 0.85em;
+}
+#scoreboard .result {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 1.5rem;
+}
+#scoreboard .result:empty {
+  display: none;
+}
+body.in-match #direction {
+  display: none;
+}
+/* Below the touch screen's menu and chat buttons along the top. */
+body.touch-play #scoreboard {
+  top: 3.9rem;
+}

@@ -28,7 +28,11 @@ export type ClientMessage =
   /** What I did to the shared town. */
   | { t: 'town'; e: TownEvent }
   /** I've taken in the last town snapshot: send the next. */
-  | { t: 'want' };
+  | { t: 'want' }
+  /** In a match, I hit player `to` for `n` with weapon `w`. */
+  | { t: 'pvp'; to: string; n: number; push: [number, number]; w: string }
+  /** In a match, I was knocked out, by player `by` if anyone. */
+  | { t: 'down'; by: string | null };
 
 export type ServerMessage =
   | { t: 'welcome'; id: string; view: LobbyView; chat: ChatLine[] }
@@ -101,6 +105,14 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (o.hours !== undefined) m.hours = o.hours as number;
       return m;
     }
+    case 'pvp': {
+      const push = o.push;
+      if (!text(o.to, 16) || !(typeof o.n === 'number' && Number.isFinite(o.n) && o.n > 0 && o.n <= 1000) || !text(o.w, 16)) return null;
+      if (!Array.isArray(push) || push.length !== 2 || !push.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 50)) return null;
+      return { t: 'pvp', to: o.to as string, n: o.n, push: [push[0], push[1]], w: o.w as string };
+    }
+    case 'down':
+      return o.by === null || text(o.by, 16) ? { t: 'down', by: (o.by as string | null) ?? null } : null;
     case 'want':
     case 'shuffle':
     case 'start':

@@ -373,3 +373,46 @@ describe("the town's vehicles", () => {
     expect(lobby.claim(ben, ride(undefined, 3))).toBe(false);
   });
 });
+
+describe('matches in the lobby', () => {
+  const at = (x: number): NetPose => ({ k: 'foot', x, y: 0, z: 0, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null });
+  function ctf() {
+    const lobby = new Lobby({ downtown: { red: { x: -60, y: 0, z: 0 }, blue: { x: 60, y: 0, z: 0 } } });
+    const sam = seat(lobby, 'token-sam', 'Sam');
+    const leo = seat(lobby, 'token-leo', 'Leo');
+    lobby.setMode(sam, 'ctf');
+    for (const id of [sam, leo]) lobby.setReady(id, true);
+    expect(lobby.start(sam, 100).ok).toBe(true);
+    return { lobby, sam, leo };
+  }
+
+  it('starts a match with the flags home, announces what the flags do, and scores by name', () => {
+    const { lobby, sam, leo } = ctf();
+    expect(lobby.view().match).toMatchObject({ mode: 'ctf', arena: 'downtown', endsAt: 700, flags: { red: { at: 'home' }, blue: { at: 'home' } } });
+    // Sam is Red: Blue's flag is at x = 60.
+    expect(player(lobby, sam).team).toBe('red');
+    expect(lobby.matchPose(sam, at(59), 101)).toBe(true);
+    expect(lobby.chat.at(-1)!.text).toBe('Sam took the Blue flag!');
+    lobby.down(sam, leo, 102);
+    expect(lobby.chat.slice(-2).map((l) => l.text)).toEqual(['Leo knocked out Sam.', 'Sam dropped the Blue flag.']);
+  });
+
+  it('shows the result, then is back in the lobby, not ready', () => {
+    const { lobby, sam } = ctf();
+    lobby.tickMatch(700);
+    expect(lobby.view().match?.over?.text).toBe('A tie!');
+    expect(lobby.view().playing).toBe(true);
+    expect(lobby.tickMatch(710)).toBe(true);
+    expect(lobby.view().playing).toBe(false);
+    expect(lobby.view().match).toBeUndefined();
+    expect(player(lobby, sam).ready).toBe(false);
+  });
+
+  it('counts hits only between enemies in range, during the match', () => {
+    const { lobby, sam, leo } = ctf();
+    expect(lobby.hitOk(sam, leo, 20, 'pistol', { x: 0, z: 0 }, { x: 50, z: 0 }, 101)).toBe(true);
+    expect(lobby.hitOk(sam, 'nobody', 20, 'pistol', { x: 0, z: 0 }, { x: 50, z: 0 }, 101)).toBe(false);
+    lobby.end(sam);
+    expect(lobby.hitOk(sam, leo, 20, 'pistol', { x: 0, z: 0 }, { x: 50, z: 0 }, 102)).toBe(false);
+  });
+});

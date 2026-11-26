@@ -414,3 +414,67 @@ test('one town for everyone: two players see the same townspeople, and one knock
   }, person.id);
   await expect.poll(async () => (await where(vic, person.id))?.down, { timeout: 30_000 }).toBe(true);
 });
+
+test('capture the flag: both start at their bases, Red knocks Blue out, and Red captures Blue’s flag', async ({ browser, browserName }) => {
+  test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
+  type Spot = { x: number; z: number };
+  type Sim = {
+    game: { inMatch: boolean; walker: { x: number; y: number; z: number }; knockedOut: number; rivals?: { targets(x: number, z: number, r: number): { kind: string; hit(d: number, p: Spot, at: unknown, melee: boolean, w?: string): void }[] } };
+    matchPlay: { geometry: { bases: { red: Spot; blue: Spot } } | null };
+  };
+  const sim = <T,>(page: Page, f: (s: Sim) => T) => page.evaluate(f as never) as Promise<T>;
+  /** Has the chat had this line? (The lobby's log is hidden while playing.) */
+  const said = (page: Page, text: string) =>
+    page.evaluate((text) => (window as unknown as { simulator: { lobby: { client: { chat: { text: string }[] } } } }).simulator.lobby.client.chat.some((l) => l.text === text), text);
+  const ivy = await joinAs(browser, 'Ivy', 'touch');
+  const jon = await joinAs(browser, 'Jon', 'touch');
+  // Whoever hosts now picks capture the flag; Ivy is Red and Jon Blue.
+  const host = (await ivy.getByRole('combobox', { name: 'Game type' }).isEnabled()) ? ivy : jon;
+  await host.getByRole('combobox', { name: 'Game type' }).selectOption('ctf');
+  // Players still away from earlier tests may have been dealt in: pick the teams.
+  await expect(row(ivy, 'Ivy')).toContainText(/Red|Blue/);
+  if (!(await row(ivy, 'Ivy').textContent())!.includes('Red')) await ivy.getByRole('button', { name: 'Join Red' }).click();
+  if (!(await row(jon, 'Jon').textContent())!.includes('Blue')) await jon.getByRole('button', { name: 'Join Blue' }).click();
+  await expect(row(ivy, 'Ivy')).toContainText('Red');
+  await expect(row(ivy, 'Jon')).toContainText('Blue');
+  for (const page of [ivy, jon]) await page.getByRole('button', { name: 'Ready' }).click();
+  await host.getByRole('button', { name: 'Start' }).click();
+  for (const page of [ivy, jon]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Enter game' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+    await expect.poll(() => sim(page, () => (window as unknown as { simulator: Sim }).simulator.game.inMatch), { timeout: 30_000 }).toBe(true);
+    await expect(page.locator('#scoreboard')).toContainText('Red 0');
+  }
+  // Each at their own base.
+  const bases = (await sim(ivy, () => (window as unknown as { simulator: Sim }).simulator.matchPlay.geometry!.bases))!;
+  const at = (page: Page) => sim(page, () => (window as unknown as { simulator: Sim }).simulator.game.walker);
+  const ivyAt = await at(ivy),
+    jonAt = await at(jon);
+  expect(Math.hypot(ivyAt.x - bases.red.x, ivyAt.z - bases.red.z)).toBeLessThan(26);
+  expect(Math.hypot(jonAt.x - bases.blue.x, jonAt.z - bases.blue.z)).toBeLessThan(26);
+
+  // Ivy's rifle finds Jon where her screen draws him: two hits put him down, and everyone hears who did it.
+  await ivy.bringToFront();
+  await expect
+    .poll(() => sim(ivy, () => (window as unknown as { simulator: Sim }).simulator.game.rivals?.targets(0, 0, 1e6).length ?? 0), { timeout: 30_000 })
+    .toBeGreaterThan(0);
+  await sim(ivy, () => {
+    const t = (window as unknown as { simulator: Sim }).simulator.game.rivals!.targets(0, 0, 1e6)[0];
+    t.hit(70, { x: 1, z: 0 }, null, false, 'rifle');
+    setTimeout(() => t.hit(70, { x: 1, z: 0 }, null, false, 'rifle'), 300);
+  });
+  await expect.poll(() => said(jon, 'Ivy knocked out Jon.'), { timeout: 60_000 }).toBe(true);
+
+  // Ivy runs to Blue's base, takes the flag, and brings it home with hers there: a capture.
+  const go = (p: Spot) =>
+    ivy.evaluate((p) => {
+      const g = (window as unknown as { simulator: Sim }).simulator.game;
+      Object.assign(g.walker, { x: p.x, z: p.z });
+    }, p);
+  await go(bases.blue);
+  await expect.poll(() => said(ivy, 'Ivy took the Blue flag!'), { timeout: 30_000 }).toBe(true);
+  await go(bases.red);
+  for (const page of [ivy, jon]) await expect(page.locator('#scoreboard')).toContainText('Red 1', { timeout: 30_000 });
+  await ivy.screenshot({ path: test.info().outputPath('capture.png') });
+});

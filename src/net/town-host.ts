@@ -10,12 +10,26 @@ import { ParkObstacles, layOutParks } from '../world/parks';
 import { skyAt } from '../gameplay/sky';
 import { specs, type ModelId } from '../gameplay/vehicles';
 import { townSystems } from '../gameplay/town-setup';
+import { arenaGeometry } from '../gameplay/arena';
+import type { ArenaBases, ArenaId } from './lobby';
 import type { TakenCar } from '../gameplay/simulation';
 import type { Town, TownPlayer, TownVehicle } from '../gameplay/town';
 import type { Person } from '../gameplay/traffic';
 import type { Ragdoll } from '../gameplay/ragdoll';
 import { presenceRules, type NetPose } from './presence';
 import { benchPhases, townNetRules, type TownEffect, type TownEvent, type TownSnapshot } from './town-net';
+
+/** Where Red's and Blue's flags fly in each arena, for the lobby's capture the flag. */
+export function arenaBases(world: MillValley): ArenaBases {
+  const out: ArenaBases = {};
+  for (const id of ['downtown', 'airfield', 'school'] as ArenaId[]) out[id] = arenaGeometry(world, id).bases;
+  return out;
+}
+
+/** The map from its two files. */
+export function mapFrom(json: MapJson, binary: ArrayBuffer) {
+  return parseMap(json, binary);
+}
 
 export const townHostRules = {
   /** Steps a second. */
