@@ -668,3 +668,58 @@ describe('faces, hands, shoes and clothes', () => {
     for (const s of seniors) expect(seniorHair).toContain(s.hair);
   });
 });
+
+describe('headlight pools', () => {
+  const bikes = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !!s.bike);
+  const lit = [...cars, ...bikes.filter((s) => s.bike === 'motorcycle')];
+
+  it('lie on the road ahead of every car and motorcycle, and fade out at their edges', () => {
+    for (const spec of lit) {
+      const model = carModel(spec);
+      const beam = model.beam!;
+      expect(beam, spec.style).toBeDefined();
+      expect(beam.vertexCount).toBeGreaterThan(0);
+      expect(beam.vertexCount).toBeLessThan(400);
+      const p = beam.positions;
+      let minZ = Infinity,
+        maxZ = -Infinity,
+        maxY = -Infinity,
+        minY = Infinity;
+      for (let i = 0; i < p.length; i += 3) {
+        minZ = Math.min(minZ, p[i + 2]);
+        maxZ = Math.max(maxZ, p[i + 2]);
+        minY = Math.min(minY, p[i + 1]);
+        maxY = Math.max(maxY, p[i + 1]);
+      }
+      // The front of the body is its most forward (−z) vertex.
+      let front = Infinity;
+      for (let i = 2; i < model.body.positions.length; i += 3) front = Math.min(front, model.body.positions[i]);
+      expect(maxZ, spec.style).toBeLessThan(front + 0.01);
+      expect(front - minZ, spec.style).toBeGreaterThan(16);
+      expect(front - minZ, spec.style).toBeLessThan(20);
+      expect(minY).toBeGreaterThan(0);
+      expect(maxY).toBeLessThan(0.15);
+      // Widest away from the car.
+      const widthAt = (z: number) => {
+        let w = 0;
+        for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i + 2] - z) < 1.5) w = Math.max(w, Math.abs(p[i]));
+        return w;
+      };
+      expect(widthAt(minZ + 1)).toBeGreaterThan(widthAt(maxZ - 1));
+      // Black (adding no light) at the far edge and the sides.
+      const c = beam.colors;
+      for (let i = 0, v = 0; i < p.length; i += 3, v++) {
+        const rim = Math.abs(p[i + 2] - minZ) < 1e-6 || Math.abs(p[i]) >= widthAt(p[i + 2]) - 1e-6;
+        if (rim) expect(c[v * 4] + c[v * 4 + 1] + c[v * 4 + 2]).toBe(0);
+      }
+      // And bright somewhere.
+      let peak = 0;
+      for (let v = 0; v < c.length; v += 4) peak = Math.max(peak, c[v]);
+      expect(peak).toBeGreaterThan(80);
+    }
+  });
+
+  it('are left off bicycles', () => {
+    for (const spec of bikes.filter((s) => s.bike === 'bicycle')) expect(carModel(spec).beam).toBeUndefined();
+  });
+});

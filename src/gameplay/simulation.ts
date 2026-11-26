@@ -21,6 +21,7 @@ import { freeSeat, rideSpec, seatPoints, settleSeat, type Ride, type Rides } fro
 import { Armory, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
 import { conditionLoss, damageRules, enginePower, stage, type Dent } from './damage';
 import { Ragdoll, type DollMover } from './ragdoll';
+import type { SharedTownLink, TargetRef, Town, TownPlayer, TownVehicle } from './town';
 import {
   MountTrigger,
   autoAim,
@@ -195,6 +196,8 @@ export interface Target {
   radius: number;
   /** An officer, a police cruiser: hitting it is attacking the police. */
   police?: boolean;
+  /** Which NPC this is, so a hit can be told to a shared town's server. */
+  ref?: TargetRef;
   /** `push` is the shove direction (m/s), `melee` true for the bat, and `weapon` what hit it. */
   hit(damage: number, push: { x: number; z: number }, point: V3, melee: boolean, weapon?: WeaponId): void;
 }
@@ -209,7 +212,7 @@ export interface Shot {
 
 /** NPC systems the simulation steps and collides with. */
 export interface Npcs {
-  step(dt: number, sim: Simulation): void;
+  step(dt: number, town: Town): void;
   /** Obstacles near (x, z) that player vehicles and the walker collide with. */
   obstacles(x: number, z: number, radius: number): (KinematicBox & { onHit?: () => void; police?: boolean })[];
   /** The NPC car whose driver's door is within reach and that is slow enough to take. */
@@ -272,14 +275,16 @@ export class Simulation {
   result: number | null = null;
   time = 0;
   npcs?: Npcs;
+  /** The lobby server's town, mirrored here in place of stepping the NPC systems. */
+  shared?: SharedTownLink;
   /** Shops you can walk up to, and what happens when you press E at one. */
   spots: Spot[] = [];
   onVisit?: (spot: Spot) => void;
   /** Animals and anything else that lives around the player. */
-  wildlife?: { step(dt: number, sim: Simulation): void; targets?(x: number, z: number, range: number): Target[] };
+  wildlife?: { step(dt: number, town: Town): void; targets?(x: number, z: number, range: number): Target[] };
   /** Monsters out past the edges of town. */
   monsters?: {
-    step(dt: number, sim: Simulation): void;
+    step(dt: number, town: Town): void;
     targets(x: number, z: number, range: number): Target[];
     obstacles(x: number, z: number, radius: number): KinematicBox[];
     bodies(x: number, z: number, radius: number): KinematicBox[];
@@ -289,7 +294,7 @@ export class Simulation {
   /** Seconds of air left, out of 25. */
   breath = breathRules.max;
   /** Fish, sharks, rays, seals and crabs in the bay. */
-  sealife?: { step(dt: number, sim: Simulation): void };
+  sealife?: { step(dt: number, town: Town): void };
   /** The story: missions, people to talk to, pickups and discoveries. */
   story?: { step(dt: number, sim: Simulation): void; talkable(sim: Simulation): { id: string; distance: number } | undefined };
   /** Pressing E beside someone in the story. */
@@ -425,6 +430,68 @@ export class Simulation {
   get helpless() {
     return this.walker.tumble !== null || this.walker.getUp < 1 || this.knockedOut > 0;
   }
+  /**
+   * The town as the NPC systems see it: this player alone, with every vehicle of theirs. The
+   * server builds the same from everyone's poses (see `town.ts`).
+   */
+  town(): Town {
+    const current = this.current;
+    const vehicle = (e: VehicleEntry, driver: TownPlayer | null): TownVehicle => {
+      const b = e.physics.body;
+      return {
+        circles: e.physics.footprint(),
+        position: b.position,
+        forward: b.forward,
+        right: b.right,
+        velocity: b.velocity,
+        speed: e.physics.speed,
+        sleeping: b.sleeping,
+        width: e.spec.kind === 'car' ? e.spec.width : e.spec.wingspan,
+        body: b,
+        driver,
+        ram: e.loadout?.ram ?? false,
+      };
+    };
+    const a = this.active;
+    const me: TownPlayer = {
+      id: 'me',
+      x: a.x,
+      y: a.y,
+      z: a.z,
+      yaw: a.yaw,
+      speed: a.speed,
+      foot: this.mode === 'foot' ? this.walker : null,
+      helpless: this.helpless,
+      vehicle: null,
+      hurt: (n) => this.hurt(n),
+      tumble: (v, mode) => this.tumble(v, mode),
+      offense: (what) => this.offense(what),
+      thump: (speed) => this.thump(speed),
+      damageVehicle: (percent) => {
+        if (current) this.damageVehicle(current, percent);
+      },
+      shoveVehicle: (dv) => {
+        if (!current) return;
+        const b = current.physics.body;
+        b.wake();
+        b.velocity = b.velocity.add(dv);
+      },
+    };
+    const vehicles = this.vehicles.map((e) => {
+      const v = vehicle(e, e === current ? me : null);
+      if (e === current) me.vehicle = v;
+      return v;
+    });
+    return {
+      time: this.time,
+      world: this.world,
+      players: [me],
+      vehicles,
+      onRunway: (x, z) => this.layout.onRunway(x, z),
+      alarm: (x, z, r) => this.npcs?.alarm?.(x, z, r),
+    };
+  }
+
   /** Position, heading and speed of whatever the player controls. */
   get active() {
     const c = this.current;
@@ -896,6 +963,52 @@ export class Simulation {
     const i = this.vehicles.indexOf(e);
     if (i >= 0) this.vehicles.splice(i, 1);
     this.byId.delete(e.id);
+  }
+
+  /** Town vehicles another player is driving: set aside here until they leave them. */
+  private readonly elsewhere = new Map<string, VehicleEntry>();
+
+  /** Another player drives vehicle `id`: its copy here goes until they leave it. False if it's yours now. */
+  driveElsewhere(id: string) {
+    const e = this.byId.get(id);
+    // Riding along in theirs, the copy here goes too: one vehicle on screen, not two.
+    if (!e || e === this.current || e.aboard || e.cargo) return false;
+    this.removeVehicle(e);
+    this.elsewhere.set(id, e);
+    return true;
+  }
+
+  /** Vehicle `id` was left at `at` (its model's position and rotation): here it comes back, there. */
+  leftElsewhere(id: string, at?: readonly number[]) {
+    const e = this.elsewhere.get(id) ?? this.byId.get(id);
+    if (!e || e === this.current) return;
+    if (this.elsewhere.delete(id)) this.addVehicle(e);
+    if (!at) return;
+    const b = e.physics.body;
+    const q = new Quat(at[3], at[4], at[5], at[6]);
+    // The model's origin is on the ground below the center of gravity.
+    const up = q.rotate(new V3(0, 1, 0));
+    const p = new V3(at[0], at[1], at[2]).add(up.scale(e.physics.cgHeight));
+    if (b.position.sub(p).length() < 0.05) return;
+    b.position = p;
+    b.orientation = q;
+    b.velocity = new V3();
+    b.angular = new V3();
+  }
+
+  /** One of the town's own vehicles, shared in a lobby: not your own car, nor one taken from traffic. */
+  isTownVehicle(e: VehicleEntry) {
+    return e.id !== this.layout.yours && !e.taken && !e.pursuer && e.parked === undefined && this.layout.vehicles.some((v) => v.id === e.id);
+  }
+
+  /** Every vehicle's id, those set aside included. */
+  allVehicleIds() {
+    return [...this.byId.keys(), ...this.elsewhere.keys()];
+  }
+
+  /** Is vehicle `id` set aside for another player? */
+  isElsewhere(id: string) {
+    return this.elsewhere.has(id);
   }
 
   /** A vehicle that isn't one of the fleet's, such as a police cruiser in a chase. */
@@ -1501,6 +1614,21 @@ export class Simulation {
       for (const c of e.physics.footprint())
         out.push({ kind: 'vehicle', ...c, police: e.pursuer, hit: (damage, push, point) => this.shootVehicle(e, damage, point, push) });
     }
+    // In a shared town, hits on its NPCs go to the server too.
+    const shared = this.shared;
+    if (shared)
+      for (let i = 0; i < out.length; i++) {
+        const t = out[i];
+        const ref = t.ref;
+        if (ref)
+          out[i] = {
+            ...t,
+            hit: (damage, push, point, melee, weapon) => {
+              t.hit(damage, push, point, melee, weapon);
+              shared.hit(ref, damage, push, point, melee, weapon);
+            },
+          };
+      }
     // Hitting the police, or a person, is an offense if a cop sees it.
     return out.map((t) =>
       t.police || t.kind === 'person'
@@ -1932,14 +2060,19 @@ export class Simulation {
     if (this.mode === 'foot' && !this.helpless) this.useWeapon(dt, keys);
     else if (this.armory.current) this.armory.select(null);
     this.flyRockets(dt);
-    this.npcs?.step(dt, this);
-    this.wildlife?.step(dt, this);
-    this.monsters?.step(dt, this);
-    this.sealife?.step(dt, this);
+    const town = this.town();
+    // In a shared town the server steps the NPCs; this device mirrors them.
+    if (this.shared) this.shared.step(dt, town);
+    else {
+      this.npcs?.step(dt, town);
+      this.wildlife?.step(dt, town);
+      this.monsters?.step(dt, town);
+    }
+    this.sealife?.step(dt, town);
     this.story?.step(dt, this);
     this.sendHome(dt);
     this.stepParked(dt);
-    this.police?.step(dt, this);
+    if (!this.shared) this.police?.step(dt, town);
     this.wanted?.step(dt, this);
     this.furniture?.step(dt, (x, z) => this.outOfSight(x, z));
   }

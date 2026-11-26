@@ -2,6 +2,15 @@
 // rules with the time passed in, run by the server (server/lobby-server.ts) and tested alone.
 // Only erasable TypeScript and .ts imports, so Node runs it as is.
 import { TownClock, type LocalSky, type SkyState, type TimeSetting } from './town-clock.ts';
+import type { NetPose } from './presence.ts';
+
+/** One of the town's vehicles: who drives it, or where it was last left. */
+export interface SharedVehicle {
+  id: string;
+  by: string | null;
+  /** Where it was left: x, y, z of its model, and its rotation as a quaternion. */
+  at?: [number, number, number, number, number, number, number];
+}
 
 export const lobbyRules = {
   maxPlayers: 12,
@@ -43,6 +52,8 @@ export interface LobbyView {
   mode: GameMode;
   arena: ArenaId;
   playing: boolean;
+  /** The town's vehicles someone drives or has left somewhere. */
+  vehicles: SharedVehicle[];
 }
 
 export interface ChatLine {
@@ -87,6 +98,9 @@ function list(names: string[]) {
 export class Lobby {
   /** In the order they joined. */
   private readonly seats: Seat[] = [];
+  /** The town's vehicles someone drives or has left, by id, and where each was last driven. */
+  private readonly vehicles = new Map<string, SharedVehicle>();
+  private readonly lastAt = new Map<string, [number, number, number, number, number, number, number]>();
   private host: string | null = null;
   private mode: GameMode = 'coop';
   private arena: ArenaId = 'downtown';
@@ -128,7 +142,39 @@ export class Lobby {
       mode: this.mode,
       arena: this.arena,
       playing: this.playing,
+      vehicles: [...this.vehicles.values()].map((v) => ({ ...v })),
     };
+  }
+
+  /**
+   * A pose from player `id`: driving one of the town's vehicles (`vid`) claims it if nobody
+   * else has; stepping out of it (or into another) leaves it where it was. True if anything
+   * changed.
+   */
+  claim(id: string, pose: NetPose): boolean {
+    const vid = pose.k === 'ride' ? pose.vid : undefined;
+    let changed = this.release(id, vid);
+    if (vid && pose.k === 'ride') {
+      const v = this.vehicles.get(vid);
+      if (!v || v.by === null) {
+        this.vehicles.set(vid, { id: vid, by: id });
+        changed = true;
+      }
+      if (this.vehicles.get(vid)!.by === id) this.lastAt.set(vid, [pose.x, pose.y, pose.z, ...pose.q]);
+    }
+    return changed;
+  }
+
+  /** Lets go of what player `id` drives, but `keep`, leaving it where it was. */
+  private release(id: string, keep?: string) {
+    let changed = false;
+    for (const v of this.vehicles.values())
+      if (v.by === id && v.id !== keep) {
+        const at = this.lastAt.get(v.id);
+        this.vehicles.set(v.id, at ? { id: v.id, by: null, at } : { id: v.id, by: null });
+        changed = true;
+      }
+    return changed;
   }
 
   /** Takes a seat, or takes back the seat this token held. */
@@ -155,6 +201,7 @@ export class Lobby {
   disconnect(id: string, now: number) {
     const seat = this.seat(id);
     if (seat && seat.leftAt === null) seat.leftAt = now;
+    this.release(id);
   }
 
   /** Frees seats away for too long; true if any were. */
@@ -305,6 +352,7 @@ export class Lobby {
 
   private remove(seat: Seat) {
     this.seats.splice(this.seats.indexOf(seat), 1);
+    this.release(seat.id);
     this.announce(`${seat.name} left.`);
     if (this.host === seat.id) {
       this.host = this.seats[0]?.id ?? null;

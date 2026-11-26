@@ -34,3 +34,42 @@ export function hold(game: Simulation, keys: string[], seconds: number) {
   const set = new Set(keys);
   for (let t = 0; t < seconds; t += dt) game.step(dt, set);
 }
+
+/**
+ * Another player in the town, on foot at (x, z) unless given a vehicle, recording what the
+ * town does to them.
+ */
+export function otherPlayer(id: string, x: number, z: number, vehicle: import('../../src/gameplay/town').TownVehicle | null = null) {
+  const log: string[] = [];
+  const player: import('../../src/gameplay/town').TownPlayer = {
+    id,
+    x,
+    y: 0,
+    z,
+    yaw: 0,
+    speed: vehicle ? vehicle.speed : 0,
+    foot: vehicle ? null : { x, y: 0, z },
+    helpless: false,
+    vehicle,
+    hurt: (n) => log.push(`hurt ${n}`),
+    tumble: () => log.push('tumble'),
+    offense: (what) => log.push(`offense ${what}`),
+    thump: () => log.push('thump'),
+    damageVehicle: (n) => log.push(`damage ${n}`),
+    shoveVehicle: () => log.push('shove'),
+  };
+  if (vehicle) vehicle.driver = player;
+  return { player, log };
+}
+
+/** Steps `system` for `seconds` in the game's town plus `others`, without stepping the game itself. */
+export function stepTown(game: Simulation, system: { step(dt: number, town: import('../../src/gameplay/town').Town): void }, others: import('../../src/gameplay/town').TownPlayer[], seconds: number, each?: () => void) {
+  for (let t = 0; t < seconds; t += dt) {
+    game.time += dt;
+    const town = game.town();
+    town.players.push(...others);
+    town.vehicles.push(...others.flatMap((o) => (o.vehicle ? [o.vehicle] : [])));
+    system.step(dt, town);
+    each?.();
+  }
+}

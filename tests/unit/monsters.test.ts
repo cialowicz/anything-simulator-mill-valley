@@ -4,7 +4,7 @@ import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
 import { buildEdge, Kind } from '../../src/world/map';
 import { V3 } from '../../src/physics/math';
 import type { Simulation } from '../../src/gameplay/simulation';
-import { dt, testGame } from './helpers';
+import { dt, otherPlayer, stepTown, testGame } from './helpers';
 
 const safe = [{ x: 0, z: 0, radius: 100 }];
 function setup(night = false, extra: Partial<ConstructorParameters<typeof Monsters>[2]> = {}) {
@@ -230,5 +230,18 @@ describe('vehicles and townspeople', () => {
     run(game, 0.2);
     expect(near.panic).toBeGreaterThan(0);
     expect(far.panic).toBe(0);
+  });
+});
+
+describe('with several players', () => {
+  it('go for the nearer player, and hurt only them', () => {
+    const { game, monsters } = setup();
+    const [z] = monsters.addGroup('zombie', 300, 30, 1);
+    const leo = otherPlayer('leo', 300, 36);
+    const health = game.health;
+    stepTown(game, monsters, [leo.player], 8);
+    expect(dist(z, leo.player)).toBeLessThan(dist(z, game.walker));
+    expect(leo.log.some((l) => l.startsWith('hurt'))).toBe(true);
+    expect(game.health).toBe(health);
   });
 });

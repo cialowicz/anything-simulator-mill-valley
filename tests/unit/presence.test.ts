@@ -237,6 +237,7 @@ describe('player colors', () => {
     mode,
     arena: 'downtown' as const,
     playing: false,
+    vehicles: [],
   });
 
   it('gives each player a palette color in seating order', () => {
@@ -250,5 +251,26 @@ describe('player colors', () => {
     const v = view('ctf', ['red', 'blue']);
     expect(playerColor(v, 'p1')).toBe(presenceRules.teamColors.red);
     expect(playerColor(v, 'p2')).toBe(presenceRules.teamColors.blue);
+  });
+});
+
+describe('who is here', () => {
+  it('counts a player gone after 3 s without news of them, against the newest news from the server, so a stalled page loses no one', async () => {
+    const { LobbyClient } = await import('../../src/net/client');
+    const c = new LobbyClient('ws://unused', 'token-test-1', () => 'Me');
+    const s = c as unknown as { id: string; view: unknown; status: string; heard: number; tracks: Map<string, PoseTrack>; clock: ServerClock };
+    s.id = 'me';
+    s.status = 'open';
+    s.view = { players: [{ id: 'me', name: 'Me', team: null, ready: false, away: false, look: null }, { id: 'gus', name: 'Gus', team: null, ready: false, away: false, look: null }], host: 'me', mode: 'coop', arena: 'downtown', playing: false, vehicles: [] };
+    const track = new PoseTrack();
+    track.push(100, { k: 'foot', x: 0, y: 0, z: 0, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null });
+    s.tracks.set('gus', track);
+    // The page stalled: its clock has run 5 s past the last message it got to.
+    s.clock.observe(100, performance.now() / 1000 - 5);
+    s.heard = 100.1;
+    expect(c.present().map((p) => p.id)).toEqual(['gus']);
+    // Messages keep coming, but none from Gus for over 3 s: gone.
+    s.heard = 103.5;
+    expect(c.present()).toEqual([]);
   });
 });

@@ -1,0 +1,292 @@
+// The shared town on the wire: the snapshots the server sends each player of the NPCs near
+// them, blending between snapshots for smooth drawing, and the events a device sends about
+// what its player did to the town. Shared by the browser and the server: no runtime imports
+// and only erasable TypeScript, so Node runs it as is. See specs/31-multiplayer.md#one-town-for-everyone.
+
+export const townNetRules = {
+  /** Snapshots per second. */
+  rate: 10,
+  /** Seconds behind the newest snapshot that the town is drawn. */
+  delay: 0.15,
+  /** Meters between two snapshots beyond which something jumps instead of sliding. */
+  jump: 50,
+  /** Seconds missing from the snapshots before something leaves. */
+  gone: 1,
+  /** How far from a player NPCs are sent to them, m. */
+  ranges: { cars: 900, people: 420, wild: 600 },
+  /** Events about an NPC farther than this from the sender's last pose are dropped, m. */
+  reach: 30,
+  /** No vehicle goes faster than this, m/s. */
+  topSpeed: 120,
+  /** Seconds a hit this device predicted stands before the server's word replaces it. */
+  predict: 0.6,
+};
+
+/** Bench visit phases, by index. */
+export const benchPhases = ['go', 'sit', 'back'] as const;
+
+export interface CarNet {
+  i: number;
+  /** Style and paint. */
+  s: string;
+  p: number;
+  x: number;
+  y: number;
+  z: number;
+  /** Heading and pitch, radians; speed, m/s. */
+  h: number;
+  pi: number;
+  v: number;
+  /** Siren on, shot up. */
+  sr?: 1;
+  ds?: 1;
+}
+
+export interface PersonNet {
+  i: number;
+  x: number;
+  y: number;
+  z: number;
+  h: number;
+  v: number;
+  /** Look index; a child; the bicycle they ride; an officer in uniform. */
+  l: number;
+  c?: 1;
+  cy?: string;
+  o?: 1;
+  /** Seconds left held up, running away, and knocked down; the hop off the curb, m. */
+  hd?: number;
+  pn?: number;
+  dn?: number;
+  hp?: number;
+  /** A bench visit: bench index, seat, phase (index into `benchPhases`). */
+  b?: [number, number, number];
+  /** Their dog: x, y, z, heading, speed, look, seconds down. */
+  d?: [number, number, number, number, number, number, number];
+  /** Where a cyclist's bike fell: x, y, z, heading. */
+  f?: [number, number, number, number];
+  /** Lying as a rag doll: the pelvis, and the 16 points relative to it. */
+  dc?: [number, number, number];
+  rd?: number[];
+}
+
+export interface AnimalNet {
+  i: number;
+  /** Species and the model to draw. */
+  sp: string;
+  k: string;
+  x: number;
+  y: number;
+  z: number;
+  h: number;
+  v: number;
+  /** State, seconds left in it, and the group's state. */
+  st: string;
+  t: number;
+  g: string;
+}
+
+export interface MonsterNet {
+  i: number;
+  k: string;
+  x: number;
+  y: number;
+  z: number;
+  h: number;
+  v: number;
+  st: string;
+  t: number;
+  dc?: [number, number, number];
+  rd?: number[];
+}
+
+export interface OfficerNet {
+  i: number;
+  x: number;
+  y: number;
+  z: number;
+  h: number;
+  v: number;
+  dn?: number;
+  dc?: [number, number, number];
+  rd?: number[];
+}
+
+export interface PlaneNet {
+  x: number;
+  y: number;
+  z: number;
+  h: number;
+  pi: number;
+  bk: number;
+  pr: number;
+}
+
+export interface TownSnapshot {
+  /** The town's own clock, s: the traffic signals cycle by it. */
+  t: number;
+  cars: CarNet[];
+  people: PersonNet[];
+  animals: AnimalNet[];
+  monsters: MonsterNet[];
+  officers: OfficerNet[];
+  planes: PlaneNet[];
+}
+
+export type TownKind = 'cars' | 'people' | 'animals' | 'monsters' | 'officers';
+const kinds: TownKind[] = ['cars', 'people', 'animals', 'monsters', 'officers'];
+
+/** What a target belongs to, so a hit on this device can be told to the server. */
+export type TargetSystem = 'person' | 'dog' | 'car' | 'animal' | 'monster' | 'officer';
+const systems: TargetSystem[] = ['person', 'dog', 'car', 'animal', 'monster', 'officer'];
+
+export type TownEvent =
+  /** A shot or swing hit an NPC. */
+  | { k: 'hit'; on: TargetSystem; id: number; dmg: number; push: [number, number]; at: [number, number, number]; melee: boolean; w?: string }
+  /** My vehicle ran into a person or officer at this velocity. */
+  | { k: 'struck'; on: 'person' | 'officer'; id: number; v: [number, number, number] }
+  /** My vehicle ran into an NPC car. */
+  | { k: 'bump'; id: number }
+  /** A gunshot: people within `r` run. */
+  | { k: 'alarm'; x: number; z: number; r: number }
+  /** A gun aimed from `o` along `d`: people in front put their hands up. */
+  | { k: 'menace'; o: [number, number, number]; d: [number, number, number]; r: number }
+  /** Take an NPC car out of traffic: to drive (carjack), or for a chase (a patrol car with its driver). */
+  | { k: 'take'; id: number; why: 'carjack' | 'chase' }
+  /** A patrol car's siren. */
+  | { k: 'siren'; id: number; on: boolean };
+
+/** An NPC car the server took out of traffic for you: its style, paint and where it was. */
+export interface NetTakenCar {
+  style: string;
+  paint: number;
+  x: number;
+  y?: number;
+  z: number;
+  yaw: number;
+  speed: number;
+}
+
+/** What the town did to one player, from the server. */
+export type TownEffect =
+  | { k: 'hurt'; n: number }
+  | { k: 'tumble'; v: [number, number, number]; m?: 'tuck' | 'flop' }
+  | { k: 'offense'; what: 'carjacking' | 'person' | 'police' }
+  | { k: 'thump'; s: number }
+  | { k: 'damage'; n: number }
+  | { k: 'shove'; v: [number, number, number] };
+
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const within = (v: unknown, lo: number, hi: number): v is number => finite(v) && v >= lo && v <= hi;
+const extent = 50_000;
+const id = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1e9;
+const triple = (v: unknown, lo: number, hi: number): v is [number, number, number] =>
+  Array.isArray(v) && v.length === 3 && v.every((n) => within(n, lo, hi));
+
+/** The event in `v` with only its known fields, or null if it isn't one. */
+export function parseTownEvent(v: unknown): TownEvent | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const top = townNetRules.topSpeed;
+  switch (o.k) {
+    case 'hit': {
+      if (!systems.includes(o.on as TargetSystem) || !id(o.id) || !within(o.dmg, 0, 10_000) || typeof o.melee !== 'boolean') return null;
+      const push = o.push;
+      if (!Array.isArray(push) || push.length !== 2 || !push.every((n) => within(n, -top, top))) return null;
+      if (!triple(o.at, -extent, extent)) return null;
+      if (o.w !== undefined && (typeof o.w !== 'string' || o.w.length > 16)) return null;
+      const e: TownEvent = { k: 'hit', on: o.on as TargetSystem, id: o.id, dmg: o.dmg, push: [push[0], push[1]], at: [o.at[0], o.at[1], o.at[2]], melee: o.melee };
+      if (o.w !== undefined) e.w = o.w as string;
+      return e;
+    }
+    case 'struck':
+      return (o.on === 'person' || o.on === 'officer') && id(o.id) && triple(o.v, -top, top) ? { k: 'struck', on: o.on, id: o.id, v: [o.v[0], o.v[1], o.v[2]] } : null;
+    case 'bump':
+      return id(o.id) ? { k: 'bump', id: o.id } : null;
+    case 'alarm':
+      return within(o.x, -extent, extent) && within(o.z, -extent, extent) && within(o.r, 0, 200) ? { k: 'alarm', x: o.x, z: o.z, r: o.r } : null;
+    case 'menace':
+      return triple(o.o, -extent, extent) && triple(o.d, -1.01, 1.01) && within(o.r, 0, 200) ? { k: 'menace', o: [o.o[0], o.o[1], o.o[2]], d: [o.d[0], o.d[1], o.d[2]], r: o.r } : null;
+    case 'take':
+      return id(o.id) && (o.why === 'carjack' || o.why === 'chase') ? { k: 'take', id: o.id, why: o.why } : null;
+    case 'siren':
+      return id(o.id) && typeof o.on === 'boolean' ? { k: 'siren', id: o.id, on: o.on } : null;
+    default:
+      return null;
+  }
+}
+
+/** An empty snapshot. */
+export function emptySnapshot(): TownSnapshot {
+  return { t: 0, cars: [], people: [], animals: [], monsters: [], officers: [], planes: [] };
+}
+
+/** Shortest turn from `a` to `b`, radians. */
+const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** Blends one entity between two snapshots: positions, heading and speed slide; the rest is taken from the newer. */
+function blendOne<T extends { x: number; y: number; z: number; h: number; v: number }>(a: T, b: T, t: number): T {
+  if (Math.hypot(b.x - a.x, b.z - a.z) > townNetRules.jump) return b;
+  return { ...b, x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), h: a.h + turn(a.h, b.h) * t, v: lerp(a.v, b.v, t) };
+}
+
+/**
+ * The snapshots one device has received, stamped with the server's time, and the town as it
+ * stands `delay` seconds behind the newest: each NPC blended between the two snapshots around
+ * that moment. NPCs missing from the newer one stay as last seen for `gone` seconds.
+ */
+export class TownFeed {
+  private list: { time: number; s: TownSnapshot }[] = [];
+  /** When each NPC was last in a snapshot, by kind and id. */
+  private seen = new Map<string, { time: number; last: unknown }>();
+
+  add(time: number, s: TownSnapshot) {
+    if (this.list.length && time <= this.list[this.list.length - 1].time) return;
+    this.list.push({ time, s });
+    for (const kind of kinds) for (const e of s[kind] as { i: number }[]) this.seen.set(`${kind}:${e.i}`, { time, last: e });
+    // Two seconds of snapshots are plenty to blend.
+    while (this.list.length > 2 && this.list[1].time < time - 2) this.list.shift();
+    for (const [key, v] of this.seen) if (v.time < time - townNetRules.gone - 1) this.seen.delete(key);
+  }
+
+  get newest() {
+    return this.list.length ? this.list[this.list.length - 1].time : -Infinity;
+  }
+
+  /** The town at server time `now` minus the delay, or null before the first snapshot. */
+  at(now: number): TownSnapshot | null {
+    if (!this.list.length) return null;
+    const time = now - townNetRules.delay;
+    let i = this.list.length - 1;
+    while (i > 0 && this.list[i - 1].time >= time) i--;
+    const b = this.list[i];
+    const a = i > 0 ? this.list[i - 1] : b;
+    const t = b.time > a.time ? Math.max(0, Math.min(1, (time - a.time) / (b.time - a.time))) : 1;
+    const out = emptySnapshot();
+    out.t = lerp(a.s.t, b.s.t, t);
+    for (const kind of kinds) {
+      const older = new Map((a.s[kind] as { i: number }[]).map((e) => [e.i, e]));
+      const list = out[kind] as unknown[];
+      const present = new Set<number>();
+      for (const e of b.s[kind] as (CarNet & { i: number })[]) {
+        present.add(e.i);
+        const before = older.get(e.i) as typeof e | undefined;
+        list.push(before ? blendOne(before, e, t) : e);
+      }
+      // Missing lately but seen within `gone`: as last seen.
+      for (const [key, v] of this.seen) {
+        if (!key.startsWith(kind + ':')) continue;
+        const e = v.last as { i: number };
+        if (present.has(e.i) || v.time > b.time) continue;
+        if (b.time - v.time <= townNetRules.gone && time - v.time <= townNetRules.gone) list.push(e);
+      }
+    }
+    // Airplanes keep their order: blend by index.
+    out.planes = b.s.planes.map((p, k) => {
+      const q = a.s.planes[k];
+      return q ? { ...p, x: lerp(q.x, p.x, t), y: lerp(q.y, p.y, t), z: lerp(q.z, p.z, t), h: q.h + turn(q.h, p.h) * t, pi: lerp(q.pi, p.pi, t), bk: lerp(q.bk, p.bk, t) } : p;
+    });
+    return out;
+  }
+}

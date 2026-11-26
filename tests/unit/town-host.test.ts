@@ -1,0 +1,179 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { Kind, type MapJson } from '../../src/world/map';
+import { TownHost } from '../../src/net/town-host';
+import { TownFeed, townNetRules } from '../../src/net/town-net';
+import { SharedTown } from '../../src/net/shared-town';
+import { townSystems } from '../../src/gameplay/town-setup';
+import type { LobbyClient } from '../../src/net/client';
+import { testGame } from './helpers';
+import { V3 } from '../../src/physics/math';
+import type { FootPose } from '../../src/net/presence';
+
+const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
+const bin = readFileSync('public/data/mill-valley.bin');
+const host = () => TownHost.fromMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
+
+const foot = (x: number, z: number, y = 0): FootPose => ({ k: 'foot', x, y, z, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null });
+const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** Steps the host for `seconds` with every player standing still, re-sending their poses. */
+function run(h: TownHost, poses: Record<string, FootPose>, seconds: number, from = 0) {
+  const dt = 1 / 30;
+  let now = from;
+  for (let t = 0; t < seconds; t += dt) {
+    now += dt;
+    for (const [id, p] of Object.entries(poses)) h.pose(id, p, now);
+    h.step(dt, now);
+  }
+  return now;
+}
+
+describe('the shared town on the server', () => {
+  const h = host();
+  // Two spots on residential streets about 3 km apart.
+  const streets = h.world.edges.filter((e) => e.kind === Kind.Residential).map((e) => e.points[e.points.length >> 1]);
+  const a = streets[0];
+  const b = streets.find((p) => dist(p, a) > 2500 && dist(p, a) < 3500)!;
+  const poses = { sam: foot(a.x, a.z, h.world.ground(a.x, a.z, 500).y), leo: foot(b.x, b.z, h.world.ground(b.x, b.z, 500).y) };
+  const now = run(h, poses, 30);
+
+  it('fills the town around both players, and sends each only what is near them', () => {
+    for (const [id, p] of Object.entries(poses)) {
+      const s = h.snapshot(id)!;
+      expect(s.cars.length).toBeGreaterThan(3);
+      expect(s.people.length).toBeGreaterThan(3);
+      for (const c of s.cars) expect(dist(c, p)).toBeLessThanOrEqual(townNetRules.ranges.cars);
+      for (const q of s.people) expect(dist(q, p)).toBeLessThanOrEqual(townNetRules.ranges.people);
+    }
+    expect(h.snapshot('nobody')).toBeNull();
+  });
+
+  it('knocks someone down when a player runs into them nearby, and ignores the rest', () => {
+    const person = h.systems.traffic.people.find((p) => dist(p, poses.sam) < 400 && !p.doll && p.down <= 0)!;
+    const far = { ...poses.sam, x: person.x + 40, z: person.z };
+    h.pose('sam', far, now);
+    h.event('sam', { k: 'struck', on: 'person', id: person.id, v: [12, 0, 0] });
+    expect(person.doll).toBeNull();
+    h.pose('sam', { ...poses.sam, x: person.x + 3, z: person.z }, now);
+    h.event('sam', { k: 'struck', on: 'person', id: 999_999, v: [12, 0, 0] });
+    expect(person.doll).toBeNull();
+    h.event('sam', { k: 'struck', on: 'person', id: person.id, v: [12, 0, 0] });
+    expect(person.doll).not.toBeNull();
+    const s = h.snapshot('sam')!;
+    const sent = s.people.find((q) => q.i === person.id)!;
+    expect(sent.rd).toHaveLength(48);
+    expect(sent.dc![0]).toBeCloseTo(person.doll!.center.x, 1);
+  });
+
+  it('gives an NPC car to the first player who takes it, and nothing to the second', () => {
+    const car = h.systems.traffic.cars.find((c) => dist(c, poses.leo) < 900)!;
+    h.pose('leo', { ...poses.leo, x: car.x + 2, z: car.z }, now);
+    h.pose('sam', { ...poses.sam, x: car.x - 2, z: car.z }, now);
+    const first = h.event('leo', { k: 'take', id: car.id, why: 'carjack' });
+    const second = h.event('sam', { k: 'take', id: car.id, why: 'carjack' });
+    expect(first?.took?.style).toBe(car.style);
+    expect(second?.took).toBeNull();
+    expect(h.systems.traffic.cars.includes(car)).toBe(false);
+  });
+
+  it('rests with nobody in it', () => {
+    const before = h.time;
+    h.step(1, now + 100);
+    expect(h.time).toBe(before);
+  });
+});
+
+describe('a device mirroring the shared town', () => {
+  const h = host();
+  const at = h.world.edges.find((e) => e.kind === Kind.Residential)!.points[0];
+  const sam = foot(at.x, at.z, h.world.ground(at.x, at.z, 500).y);
+  const now = run(h, { sam }, 20);
+  // Knock someone down, so the snapshot carries a rag doll.
+  const victim = h.systems.traffic.people.find((p) => dist(p, sam) < 300 && !p.doll && p.down <= 0)!;
+  h.pose('sam', { ...sam, x: victim.x + 2, z: victim.z }, now);
+  h.event('sam', { k: 'struck', on: 'person', id: victim.id, v: [14, 0, 0] });
+
+  // The device's own systems, empty, and a stand-in for its connection.
+  const device = townSystems(h.world, { cars: 50, people: 80, benches: [], night: () => false });
+  const feed = new TownFeed();
+  const sent: unknown[] = [];
+  const client = { town: feed, serverNow: () => now + 1, send: (m: unknown) => sent.push(m) } as unknown as LobbyClient;
+  const sim = testGame();
+  const shared = new SharedTown(device, () => client, sim);
+  const snapshot = h.snapshot('sam')!;
+  feed.add(now, snapshot);
+  shared.step(1 / 60, { ...sim.town(), vehicles: [] });
+
+  it('draws the same cars and people where the server has them', () => {
+    expect(device.traffic.cars.map((c) => c.id).sort()).toEqual(snapshot.cars.map((c) => c.i).sort());
+    for (const n of snapshot.cars) {
+      const c = device.traffic.cars.find((q) => q.id === n.i)!;
+      expect([c.x, c.z, c.style]).toEqual([n.x, n.z, n.s]);
+    }
+    expect(device.traffic.people.length).toBe(snapshot.people.length);
+    const down = device.traffic.people.find((p) => p.id === victim.id)!;
+    expect(down.doll).not.toBeNull();
+    expect(dist(down.doll!.center, victim.doll!.center)).toBeLessThan(0.05);
+    expect(device.traffic.time).toBeCloseTo(h.systems.traffic.time, 2);
+  });
+
+  it('takes a car at once, tells the server, and keeps it out of the mirror', () => {
+    const car = device.traffic.cars[0];
+    const pose = shared.takeCar(car.id)!;
+    expect(pose.style).toBe(car.style);
+    expect(sent).toContainEqual({ t: 'town', e: { k: 'take', id: car.id, why: 'carjack' } });
+    shared.step(1 / 60, { ...sim.town(), vehicles: [] });
+    expect(device.traffic.cars.some((c) => c.id === car.id)).toBe(false);
+  });
+
+  it("keeps a mission's own monsters on this device, apart from the server's", () => {
+    const [zombie] = device.monsters.addGroup('zombie', at.x + 60, at.z, 1);
+    zombie.tag = 'wave';
+    feed.add(now + 0.1, h.snapshot('sam')!);
+    shared.step(1 / 60, { ...sim.town(), vehicles: [] });
+    expect(device.monsters.monsters).toContain(zombie);
+    for (const m of device.monsters.monsters) if (m !== zombie) expect(m.id).toBeGreaterThanOrEqual(1_000_000);
+    // Hitting it tells the server nothing.
+    const before = sent.length;
+    shared.hit({ on: 'monster', id: zombie.id }, 10, { x: 1, z: 0 }, new V3(zombie.x, 1, zombie.z), false);
+    expect(sent.length).toBe(before);
+  });
+
+  it('tells the server when your car bumps an NPC car', () => {
+    const car = device.traffic.cars[0];
+    const box = shared.obstacles(car.x, car.z, 5).find((b) => (b as { car?: { id: number } }).car?.id === car.id)!;
+    box.onHit!();
+    expect(sent).toContainEqual({ t: 'town', e: { k: 'bump', id: car.id } });
+  });
+});
+
+describe('your own car in the shared town', () => {
+  it('knocks down someone it runs into at once, and tells the server', () => {
+    const h = host();
+    const at = h.world.edges.find((e) => e.kind === Kind.Residential)!.points[0];
+    const sam = foot(at.x, at.z, h.world.ground(at.x, at.z, 500).y);
+    const now = run(h, { sam }, 10);
+    const device = townSystems(h.world, { cars: 50, people: 80, benches: [], night: () => false });
+    const feed = new TownFeed();
+    const sent: { t: string; e: { k: string; id: number } }[] = [];
+    const client = { town: feed, serverNow: () => now + 1, send: (m: (typeof sent)[number]) => sent.push(m) } as unknown as LobbyClient;
+    const sim = testGame();
+    const shared = new SharedTown(device, () => client, sim);
+    feed.add(now, h.snapshot('sam')!);
+    shared.step(1 / 60, { ...sim.town(), vehicles: [] });
+    const person = device.traffic.people.find((p) => !p.cycle && !p.doll && !p.bench)!;
+    // A car of yours, at 15 m/s, right on them.
+    const town = sim.town();
+    const v = new V3(15, 0, 0);
+    const me = town.players[0];
+    town.vehicles = [
+      { circles: [{ x: person.x - 0.5, z: person.z, radius: 1, y0: person.y + 0.2, y1: person.y + 1.5 }], position: new V3(person.x - 0.5, person.y + 0.6, person.z), forward: new V3(1, 0, 0), right: new V3(0, 0, 1), velocity: v, speed: 15, sleeping: false, width: 1.8, body: null, driver: me },
+    ];
+    // Body null stands in for a car the test can't simulate; mark it as this device's own.
+    town.vehicles[0].body = sim.vehicles[0].physics.body;
+    shared.step(1 / 60, town);
+    expect(device.traffic.people.find((p) => p.id === person.id)!.doll).not.toBeNull();
+    expect(sent.some((m) => m.e.k === 'struck' && m.e.id === person.id)).toBe(true);
+  });
+});

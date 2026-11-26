@@ -33,7 +33,7 @@ The sun crosses the sky, evening turns gold and pink, and the town lights up at 
 From dusk to dawn, while the sun is less than 4° above the horizon:
 
 - Every car's headlights glow white and its taillights glow red, including the player's vehicles and NPC traffic.
-- The car you are driving casts a real headlight beam on the road ahead.
+- The car you are driving casts a real headlight beam on the road ahead, with shadows on Medium and High; every other moving car throws a drawn pool of headlight on the road ahead of it. See [graphics](35-graphics.md#headlights).
 
 ### Streetlights
 

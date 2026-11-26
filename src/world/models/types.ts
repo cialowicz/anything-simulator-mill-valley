@@ -19,6 +19,8 @@ export interface VehicleModel {
   wheels: WheelMount[];
   /** Headlight and taillight faces that glow at night, just proud of the body. */
   lamps?: MeshData;
+  /** The pool of headlight thrown on the road ahead at night, by cars and motorcycles. */
+  beam?: MeshData;
   /** Propeller or rotor blades centered on the origin, spinning about the z axis. */
   propeller?: { mesh: MeshData; hub: Vec3 };
   /** A police light bar's red and blue lenses, flashed in turn (glowing when lit). */

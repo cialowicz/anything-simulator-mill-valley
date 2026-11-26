@@ -1,6 +1,5 @@
 import { Furniture } from '../gameplay/furniture';
 import { parkedCars } from '../gameplay/parked';
-import { PoliceForce, policeStation } from '../gameplay/police';
 import { JailRenderer, OfficerRenderer } from './police-actors';
 import { Wanted, jailCell, roadsFrom } from '../gameplay/wanted';
 import { streetlightSpots } from '../world/street';
@@ -31,8 +30,10 @@ import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
 import { carChoices, loadCar, saveCar } from '../gameplay/your-car';
 import type { ModelId } from '../gameplay/vehicles';
-import { Traffic, type NpcCar } from '../gameplay/traffic';
-import { AirTraffic } from '../gameplay/air-traffic';
+import { type NpcCar } from '../gameplay/traffic';
+import { townSystems } from '../gameplay/town-setup';
+import { SharedTown } from '../net/shared-town';
+import type { LobbyClient } from '../net/client';
 import { loadMap } from '../world/map';
 import { Forest } from '../world/trees';
 import { ObstacleGrid, allAirfieldProps } from '../world/solids';
@@ -41,21 +42,17 @@ import { placeColliders } from '../physics/world';
 import { ParkObstacles, layOutParks } from '../world/parks';
 import { createHud } from './hud';
 import { CameraRig, nearClip } from './camera';
-import { NpcRenderer, PlayerVehicleActor, WalkerActor } from './actors';
+import { NpcRenderer, PlayerVehicleActor, WalkerActor, headlightShadows } from './actors';
 import { WorldRenderer } from './world-render';
 import { GameClock, fogDistance, skyAt } from '../gameplay/sky';
 import { moonlightDirection } from '../gameplay/night-sky';
 import { NightSkyRenderer } from './night-sky';
 import { PostEffects } from './post';
-import { Wetness, hazeColor } from '../gameplay/graphics';
+import { Wetness, hazeColor, postFor } from '../gameplay/graphics';
 import { SurfaceEffects } from './surface-effects';
 import { setNightGlow, useCameraRelativeProjection } from './meshes';
-import { TrafficControl } from '../gameplay/traffic-control';
-import { Wildlife, type Habitat } from '../gameplay/animals';
 import { AnimalRenderer } from './animals';
-import { Monsters } from '../gameplay/monsters';
 import { MonsterRenderer } from './monsters';
-import { BUILDING_BIT, Cover, Kind, ROAD_BIT } from '../world/map';
 import { SignalRenderer } from './signals';
 import { SoundSystem } from '../audio/sound';
 import { loadHero, saveHero } from '../gameplay/character';
@@ -64,7 +61,7 @@ import { Creator } from './creator';
 import { GaragePanel } from './garage-panel';
 import { garageSpots } from '../gameplay/garage';
 import { Story } from '../gameplay/story';
-import { storyMap, townSafeAreas } from '../gameplay/story-map';
+import { storyMap } from '../gameplay/story-map';
 import { StoryRenderer } from './story-actors';
 import { DialoguePanel, JournalPanel } from './story-ui';
 import { Activities, giverNames, type GiverId } from '../gameplay/activities';
@@ -120,22 +117,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (choice) saveCar(storage, choice);
     yourCar.value = choice?.model ?? '';
   };
-  // NPCs keep off the airfields: the runways, the taxiways and the roads out to the aprons.
-  const traffic = new Traffic(world, world, {
+  // Traffic, townspeople, wildlife, monsters and the police, built as the server's shared town builds them.
+  const town = townSystems(world, {
     cars: quality.cars,
     people: 80,
-    seed: 2026,
-    // Park benches townspeople may sit on.
     benches: parks.pieces.filter((p) => p.kind === 'bench').map(({ x, z, yaw }) => ({ x, z, yaw })),
-    offLimits: (e) =>
-      e.kind === Kind.Runway ||
-      e.name === 'Taxiway' ||
-      e.name === 'Airfield Road' ||
-      e.name === 'Airport Road' ||
-      e.points.some((p) => world.onRunway(p.x, p.z)),
+    night: () => sky.lightsOn,
   });
-  traffic.air = new AirTraffic(world.airfield, world);
-  const control = new TrafficControl(world, world.controls);
+  const { traffic, control, wildlife, monsters, police, station } = town;
   // Street furniture: streetlights, stop signs, signal poles, and the shops' and garages'
   // signs. All solid; most get knocked flat by a fast car.
   const shops = shopSpots(world);
@@ -159,36 +148,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   ]);
   world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r), ...furniture.near(x, z, r), ...fixedSolid.near(x, z, r)];
   game.furniture = furniture;
-  traffic.control = control;
   if (settings.traffic) {
     game.npcs = traffic;
     traffic.spawnAll(game.active, 25, 700);
   }
-  // Deer, coyotes and mountain lions in their habitats around the player.
-  const habitat = (x: number, z: number): Habitat => {
-    if (world.terrain.heightAt(x, z) < 0.3) return 'water';
-    const c = world.terrain.coverAt(x, z);
-    if (c & (BUILDING_BIT | ROAD_BIT)) return 'town';
-    const kind = c & 15;
-    return kind === Cover.water ? 'water' : kind === Cover.developed ? 'town' : kind === Cover.wood ? 'wood' : 'open';
-  };
-  const wildlife = new Wildlife(world, habitat, {
-    herds: 4,
-    packs: 2,
-    lions: 1,
-    seed: 77,
-    night: () => sky.lightsOn,
-    lionHabitat: (x, z) => habitat(x, z) === 'wood' && world.terrain.heightAt(x, z) > 120,
-  });
   game.wildlife = wildlife;
-  // Monsters out past the edges of town; downtown, the airfield and the school are safe.
-  const monsters = new Monsters(world, habitat, {
-    seed: 66,
-    night: () => sky.lightsOn,
-    safe: townSafeAreas(world),
-    groupsDay: 3,
-    groupsNight: 6,
-  });
   game.monsters = monsters;
   game.sensitivity = settings.mouse;
   game.yoke = settings.yoke;
@@ -217,6 +181,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.root.addChild(sun);
   const post = new PostEffects(app, camera, sun);
   post.setQuality(settings.quality);
+  headlightShadows.size = postFor(settings.quality, 0).headlightShadows;
   const moon = new Entity('Moon');
   moon.addComponent('light', { type: 'directional', intensity: 0, color: new Color(0.55, 0.65, 0.95), castShadows: false });
   app.root.addChild(moon);
@@ -281,8 +246,6 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
 
   // The Mill Valley Police Department: two officers on duty at its door.
-  const station = policeStation(world);
-  const police = new PoliceForce(station?.posts ?? [], (x, z) => world.terrain.heightAt(x, z));
   game.police = police;
   // Pull-overs, chases and the cell at the station (specs/32-wanted.md).
   const wanted = new Wanted(roadsFrom(world), station ? jailCell(station, world, game.layout.vehicles) : null);
@@ -571,6 +534,50 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     },
   });
   void lobby.probe();
+  // The town's vehicles others drive are theirs: the copy here goes until they leave it, where they left it.
+  const leftAt = new Map<string, string>();
+  const applyClaims = (client: LobbyClient | null) => {
+    const me = client?.status === 'open' ? client.id : null;
+    const list = me ? (client!.view?.vehicles ?? []) : [];
+    const listed = new Set<string>();
+    for (const v of list) {
+      listed.add(v.id);
+      if (v.by && v.by !== me) {
+        if (!game.isElsewhere(v.id)) game.driveElsewhere(v.id);
+        leftAt.delete(v.id);
+      } else if (!v.by) {
+        const key = v.at ? v.at.join(',') : '';
+        if (game.isElsewhere(v.id) || leftAt.get(v.id) !== key) {
+          game.leftElsewhere(v.id, v.at);
+          leftAt.set(v.id, key);
+        }
+      }
+    }
+    // Out of the lobby (or forgotten by it): everything set aside comes back.
+    for (const e of game.allVehicleIds()) if (!listed.has(e) && game.isElsewhere(e)) game.leftElsewhere(e);
+  };
+  // In the lobby, the server runs the town: this device mirrors it (src/net/shared-town.ts).
+  const sharedTown = new SharedTown({ traffic, wildlife, monsters, police }, () => lobby.client, game);
+  const syncSharedTown = () => {
+    const client = lobby.client;
+    if (client) {
+      client.onEffects ??= (list) => sharedTown.apply(list);
+      client.onTook ??= (id, car) => sharedTown.took(id, car);
+    }
+    applyClaims(client);
+    const sharing = !!client?.sharedTown;
+    if (sharing === !!game.shared) return;
+    sharedTown.clear();
+    if (sharing) {
+      game.shared = sharedTown;
+      game.npcs = sharedTown;
+    } else {
+      // Back to this device's own town.
+      game.shared = undefined;
+      game.npcs = settings.traffic ? traffic : undefined;
+      if (settings.traffic) traffic.spawnAll(game.active, 25, 700);
+    }
+  };
   const remotes = new RemotePlayers(app, world, () => lobby.client, (x, y, z) => {
     const cam = camera.camera!;
     const toPoint = new Vec3(x, y, z).sub(camera.getPosition());
@@ -840,8 +847,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       sun.light!.castShadows = quality.shadows > 0;
       if (quality.shadows) sun.light!.shadowResolution = quality.shadows;
       post.setQuality(s.quality);
+      headlightShadows.size = postFor(s.quality, 0).headlightShadows;
       traffic.resize(quality.cars, game.active);
     } else if (changed === 'traffic') {
+      // The shared town's traffic is everyone's: the setting waits for single player.
+      if (game.shared) return;
       if (s.traffic && !game.npcs) {
         game.npcs = traffic;
         traffic.spawnAll(game.active, 25, 700);
@@ -868,6 +878,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   function frame(dt: number) {
     places.hidden = !played;
     touchControls.update();
+    syncSharedTown();
     if (!game.paused) {
       played = true;
       // Shots go where the camera (and its crosshair) points.
@@ -1015,5 +1026,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { post, nightSky, surfaceEffects, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { post, nightSky, surfaceEffects, headlightShadows, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

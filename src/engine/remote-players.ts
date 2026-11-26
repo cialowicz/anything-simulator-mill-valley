@@ -37,6 +37,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     return {
       k: 'ride',
       model: e.model,
+      ...(game.isTownVehicle(e) ? { vid: e.id } : {}),
       paint: e.paint ?? null,
       x: at.position.x,
       y: at.position.y,
@@ -167,7 +168,7 @@ class RemoteVehicle {
     }
     // A helicopter someone's flying has its rotors turning.
     if (this.rig.rotor) spinRotors(this.rig, (this.rotorTurns += dt * drawnRotorRate));
-    if (this.rig.lamps) this.rig.lamps.enabled = night.on;
+    this.rig.nightLights(true);
     this.flash += dt;
     if (this.rig.beacons) {
       const lit = p.siren ? beaconColor(this.flash) : null;

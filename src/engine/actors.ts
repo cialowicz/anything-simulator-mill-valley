@@ -1,6 +1,6 @@
 // Moving things on screen: the player's vehicles (with suspension travel, steering and
 // spinning wheels), animated people, and the pools of NPC cars, pedestrians and airplanes.
-import { type AppBase, Color, Entity, Mesh, Quat, Vec3 } from 'playcanvas';
+import { type AppBase, Color, Entity, Mesh, Quat, SHADOW_PCF3_32F, Vec3 } from 'playcanvas';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
 import { Helicopter } from '../physics/helicopter';
@@ -18,8 +18,9 @@ import { dollPose, type Ragdoll } from '../gameplay/ragdoll';
 import { collarOf, dogKindOf } from './animals';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
-import { glowMaterial, haloMaterial, meshEntity, night, toMesh } from './meshes';
+import { glowMaterial, haloMaterial, meshEntity, night, poolMaterial, toMesh } from './meshes';
 import { haloRadius, navState, type NavColor } from '../gameplay/nav-lights';
+import { frontOf } from '../world/models/headlight-pool';
 import { navColors } from '../world/models/vehicles';
 
 const meshes = new Map<string, Mesh>();
@@ -140,6 +141,8 @@ export class VehicleRig {
   readonly beacons?: { red: Entity; blue: Entity };
   /** Headlight and taillight glow, shown at night. */
   readonly lamps?: Entity;
+  /** The drawn pool of headlight on the road ahead, at night while it's moving. */
+  readonly pool?: Entity;
   /** An aircraft's position lights, beacon and strobes. */
   readonly nav?: NavLightRig;
   /** A helicopter's main rotor (turned about y) and tail rotor (about x). */
@@ -163,6 +166,15 @@ export class VehicleRig {
       });
       this.lamps.enabled = false;
       this.root.addChild(this.lamps);
+    }
+    if (model.beam?.vertexCount) {
+      this.pool = meshEntity(app.graphicsDevice, 'Headlight pool', cached(app, key + ':beam', () => model.beam!), {
+        castShadows: false,
+        receiveShadows: false,
+        material: poolMaterial(),
+      });
+      this.pool.enabled = false;
+      this.root.addChild(this.pool);
     }
     const wheel = cached(app, key + ':wheel', () => model.wheel);
     for (const mount of model.wheels) {
@@ -223,7 +235,16 @@ export class VehicleRig {
     }
     app.root.addChild(this.root);
   }
+
+  /** Lamps glow at night; `pool` also throws the headlight's pool on the road ahead. */
+  nightLights(pool: boolean) {
+    if (this.lamps) this.lamps.enabled = night.on;
+    if (this.pool) this.pool.enabled = night.on && pool;
+  }
 }
+
+/** Your headlight beam's shadow map size for the graphics level, 0 for none (see `postFor`). */
+export const headlightShadows = { size: 0 };
 
 export class PlayerVehicleActor {
   private rig: VehicleRig;
@@ -292,8 +313,9 @@ export class PlayerVehicleActor {
 
   /** Glowing lamps at night, plus a real headlight beam while you drive. */
   lights(driving: boolean) {
-    if (this.rig.lamps) this.rig.lamps.enabled = night.on;
     const beam = night.on && driving && this.entry.spec.kind === 'car';
+    // Without the real beam, a moving car (someone else driving it) throws a drawn pool.
+    this.rig.nightLights(!beam && Math.abs(this.entry.physics.speed) > 1);
     if (beam && !this.beam) {
       const spec = this.entry.spec;
       this.beam = new Entity('Headlights');
@@ -305,13 +327,24 @@ export class PlayerVehicleActor {
         innerConeAngle: 16,
         outerConeAngle: 34,
         castShadows: false,
+        shadowType: SHADOW_PCF3_32F,
+        shadowBias: 0.2,
+        normalOffsetBias: 0.06,
       });
       // Spot lights shine down their -y axis; tip it forward and a little down.
-      this.beam.setLocalPosition(0, spec.kind === 'car' ? spec.height * 0.45 : 1, spec.kind === 'car' ? -spec.length / 2 : -2);
+      // Just ahead of the bumper, so the car's own body doesn't shadow its beam.
+      this.beam.setLocalPosition(0, spec.kind === 'car' ? spec.height * 0.45 : 1, frontOf(this.rig.model.body) - 0.3);
       this.beam.setLocalEulerAngles(84, 0, 0);
       this.rig.root.addChild(this.beam);
     }
-    if (this.beam) this.beam.enabled = beam;
+    if (this.beam) {
+      this.beam.enabled = beam;
+      // People, trees, posts and parked cars throw shadows in it on Medium and High.
+      const light = this.beam.light!;
+      const size = headlightShadows.size;
+      if (light.castShadows !== size > 0) light.castShadows = size > 0;
+      if (size > 0 && light.shadowResolution !== size) light.shadowResolution = size;
+    }
   }
 
   /** Bikes lean into turns about their tire contact line. */
@@ -936,7 +969,7 @@ export class NpcRenderer {
       seen.add(car.id);
       actor.rig.root.enabled = !far;
       if (far) continue;
-      if (actor.rig.lamps) actor.rig.lamps.enabled = night.on;
+      actor.rig.nightLights(true);
       flashBeacons(actor.rig, car.siren, this.flash);
       actor.rig.root.setPosition(car.x, car.y, car.z);
       actor.rig.root.setEulerAngles(0, (car.yaw * 180) / Math.PI, 0);

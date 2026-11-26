@@ -9,16 +9,20 @@ export interface Post {
   ssao: boolean;
   grading: { contrast: number; saturation: number } | null;
   shadows: { distance: number; cascades: number };
+  /** The shadow map size for your own headlight beam, 0 for no shadows. */
+  headlightShadows: number;
 }
 
 /** The finish for a graphics level, `night` 0 (day) to 1 (night): bloom is stronger at night. */
 export function postFor(level: QualityLevel, night: number): Post {
-  if (level !== 'high') return { bloom: 0, ssao: false, grading: null, shadows: { distance: 75, cascades: 2 } };
+  if (level !== 'high')
+    return { bloom: 0, ssao: false, grading: null, shadows: { distance: 75, cascades: 2 }, headlightShadows: level === 'medium' ? 512 : 0 };
   return {
     bloom: 0.012 + 0.028 * night,
     ssao: true,
     grading: { contrast: 1, saturation: 1.1 },
     shadows: { distance: 200, cascades: 3 },
+    headlightShadows: 1024,
   };
 }
 

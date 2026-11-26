@@ -3,6 +3,7 @@
 import { arenaNames, modeNames, teams, type ArenaId, type ChatLine, type GameMode, type LobbyView, type Team } from './lobby.ts';
 import { parseLook, parsePose, type NetPose } from './presence.ts';
 import { timeSettings, weatherSettings, type LocalSky, type SkyState } from './town-clock.ts';
+import { parseTownEvent, type NetTakenCar, type TownEffect, type TownEvent, type TownSnapshot } from './town-net.ts';
 
 export type ClientMessage =
   | { t: 'hello'; token: string; name: string }
@@ -23,7 +24,11 @@ export type ClientMessage =
   /** I just went to player `to`. */
   | { t: 'went'; to: string }
   /** The host's Time of day and Weather; on first joining an empty lobby, also my clock. */
-  | ({ t: 'sky' } & LocalSky);
+  | ({ t: 'sky' } & LocalSky)
+  /** What I did to the shared town. */
+  | { t: 'town'; e: TownEvent }
+  /** I've taken in the last town snapshot: send the next. */
+  | { t: 'want' };
 
 export type ServerMessage =
   | { t: 'welcome'; id: string; view: LobbyView; chat: ChatLine[] }
@@ -33,6 +38,12 @@ export type ServerMessage =
   | { t: 'poses'; time: number; list: { id: string; time: number; p: NetPose }[] }
   /** The town clock, on joining, on every change and every 10 s. */
   | { t: 'sky'; sky: SkyState }
+  /** The shared town near you, stamped with the server time. */
+  | { t: 'town'; time: number; s: TownSnapshot }
+  /** What the town did to you. */
+  | { t: 'you'; list: TownEffect[] }
+  /** The NPC car you asked to take (`id`), or null if someone else got it. */
+  | { t: 'took'; id: number; car: NetTakenCar | null }
   | { t: 'error'; reason: string }
   /** Not seated (the game is full); the server closes the connection. */
   | { t: 'refused'; reason: string };
@@ -75,6 +86,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const look = parseLook(o.look);
       return look ? { t: 'look', look } : null;
     }
+    case 'town': {
+      const e = parseTownEvent(o.e);
+      return e ? { t: 'town', e } : null;
+    }
     case 'went':
       return text(o.to, 16) ? { t: 'went', to: o.to as string } : null;
     case 'sky': {
@@ -86,11 +101,12 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (o.hours !== undefined) m.hours = o.hours as number;
       return m;
     }
+    case 'want':
     case 'shuffle':
     case 'start':
     case 'end':
     case 'leave':
-      return { t: o.t };
+      return { t: o.t } as ClientMessage;
     default:
       return null;
   }

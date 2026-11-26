@@ -5,7 +5,8 @@ import { V3 } from '../physics/math';
 import type { KinematicBox } from '../physics/vehicle';
 import type { PhysicsWorld } from '../physics/world';
 import type { Habitat } from './animals';
-import type { Simulation, Target } from './simulation';
+import type { Target } from './simulation';
+import { farFromAll, nearestPlayer, townShare, type Town, type TownPlayer } from './town';
 import type { WeaponId } from './weapons';
 import { Ragdoll, type DollMover } from './ragdoll';
 
@@ -282,6 +283,7 @@ export class Monsters {
           y0: m.y,
           y1: m.y + (m.state === 'down' ? r.height * 0.35 : r.height),
           radius: m.state === 'down' ? r.radius * 1.6 : r.radius,
+          ref: { on: 'monster' as const, id: m.id },
           hit: (damage: number, push: { x: number; z: number }, _point: V3, melee: boolean, weapon?: WeaponId) =>
             this.hit(m, damage, push, melee, weapon),
         };
@@ -308,25 +310,34 @@ export class Monsters {
       });
   }
 
-  step(dt: number, sim: Simulation) {
-    const player = sim.active;
-    // Leave when far behind; new groups appear now and then.
-    for (const g of [...this.groups])
-      if (!g.members.some((m) => m.tag) && g.members.every((m) => Math.hypot(m.x - player.x, m.z - player.z) > monsterRules.despawn)) this.removeGroup(g);
+  /**
+   * Steps the monsters for the town's players. `storyOnly` steps just the story's own (tagged)
+   * ones and spawns none: in a shared town the server runs the rest.
+   */
+  step(dt: number, town: Town, storyOnly = false) {
+    const players = town.players;
+    if (!players.length) return;
+    const all = this.monsters;
+    const mine = storyOnly ? all.filter((m) => m.tag) : all;
+    // Leave when far behind every player; new groups appear now and then, around the player
+    // with the fewest near them.
+    if (!storyOnly)
+      for (const g of [...this.groups])
+        if (!g.members.some((m) => m.tag) && g.members.every((m) => farFromAll(town, m.x, m.z, monsterRules.despawn))) this.removeGroup(g);
     this.refill -= dt;
-    if (this.refill <= 0) {
+    if (!storyOnly && this.refill <= 0) {
       this.refill = 1.5;
-      if (this.groups.length < this.wanted()) this.spawn(player);
+      if (this.groups.length < Math.round(this.wanted() * townShare(players.length))) {
+        const near = (pl: TownPlayer) => this.monsters.filter((m) => Math.hypot(m.x - pl.x, m.z - pl.z) < monsterRules.despawn).length;
+        this.spawn(players.reduce((best, pl) => (near(pl) < near(best) ? pl : best)));
+      }
     }
     // Rag dolls tumble and settle; vehicles shove them about.
     const movers: DollMover[] = [];
-    for (const e of sim.vehicles) {
-      const b = e.physics.body;
-      if (!b.sleeping && Math.hypot(b.velocity.x, b.velocity.z) > 0.5) movers.push({ circles: e.physics.footprint(), velocity: b.velocity });
-    }
-    for (const m of this.monsters) {
+    for (const v of town.vehicles) if (!v.sleeping && Math.hypot(v.velocity.x, v.velocity.z) > 0.5) movers.push({ circles: v.circles, velocity: v.velocity });
+    for (const m of mine) {
       if (!m.doll) continue;
-      if (!m.doll.settled && Math.hypot(m.x - player.x, m.z - player.z) > 150) m.doll.settle();
+      if (!m.doll.settled && farFromAll(town, m.x, m.z, 150)) m.doll.settle();
       m.doll.step(dt, this.world, movers.filter((v) => v.circles.length && Math.hypot(v.circles[0].x - m.x, v.circles[0].z - m.z) < 12));
       const c = m.doll.center;
       m.x = c.x;
@@ -334,26 +345,25 @@ export class Monsters {
       m.y = this.world.ground(c.x, c.z, c.y + 0.5).y;
     }
     // Fade out the defeated.
-    for (const m of [...this.monsters])
+    for (const m of [...mine])
       if (m.state === 'defeated') {
         m.timer -= dt;
         if (m.timer <= 0) this.remove(m);
       }
     // Vehicles run over the small ones.
-    for (const e of sim.vehicles) {
-      const p = e.physics;
-      const speed = Math.abs(p.speed);
-      if (speed <= 4 || p.body.sleeping) continue;
-      const v = p.body.velocity;
-      for (const c of p.footprint())
-        for (const m of this.monsters) {
+    for (const e of town.vehicles) {
+      const speed = Math.abs(e.speed);
+      if (speed <= 4 || e.sleeping) continue;
+      const v = e.velocity;
+      for (const c of e.circles)
+        for (const m of mine) {
           const r = monsterRules.kinds[m.kind];
           if (m.state === 'defeated') continue;
-          const ram = e.loadout?.ram ?? false;
+          const ram = e.ram ?? false;
           if (r.immovable) {
             // A ram plate hurts a brute it slams into fast.
-            if (ram && speed > 6 && Math.hypot(m.x - c.x, m.z - c.z) < c.radius + r.radius + 0.4 && sim.time - (m.rammed ?? -Infinity) > 1) {
-              m.rammed = sim.time;
+            if (ram && speed > 6 && Math.hypot(m.x - c.x, m.z - c.z) < c.radius + r.radius + 0.4 && town.time - (m.rammed ?? -Infinity) > 1) {
+              m.rammed = town.time;
               this.hit(m, monsterRules.ram * (speed - 6), { x: v.x, z: v.z }, true);
             }
             continue;
@@ -368,7 +378,8 @@ export class Monsters {
         }
     }
     const night = this.options.night();
-    for (const m of this.monsters) if (m.state !== 'defeated') this.act(m, dt, sim, player, night);
+    // Each goes for the player nearest it.
+    for (const m of mine) if (m.state !== 'defeated') this.act(m, dt, town, nearestPlayer(town, m.x, m.z)!.player, night);
   }
 
   /** Takes away every monster with this story tag at once. */
@@ -388,7 +399,7 @@ export class Monsters {
     for (const m of g.members) this.monsters.splice(this.monsters.indexOf(m), 1);
   }
 
-  private act(m: Monster, dt: number, sim: Simulation, player: { x: number; z: number }, night: boolean) {
+  private act(m: Monster, dt: number, town: Town, player: TownPlayer, night: boolean) {
     const r = monsterRules.kinds[m.kind];
     if (r.stationary) {
       m.speed = 0;
@@ -406,7 +417,7 @@ export class Monsters {
       return;
     }
     // Townspeople nearby run from it.
-    sim.npcs?.alarm?.(m.x, m.z, 20);
+    town.alarm?.(m.x, m.z, 20);
     const dx = player.x - m.x,
       dz = player.z - m.z;
     const d = Math.hypot(dx, dz);
@@ -422,13 +433,13 @@ export class Monsters {
       }
     }
     if (m.state === 'chase') {
-      const reach = r.radius + monsterRules.reach + (sim.mode === 'foot' ? 0 : 1.2);
+      const reach = r.radius + monsterRules.reach + (player.foot ? 0 : 1.2);
       if (d <= reach) {
         m.speed = 0;
         m.yaw = Math.atan2(-dx, -dz);
         if (m.cooldown <= 0) {
           m.cooldown = r.every;
-          this.attack(m, sim, { x: dx / (d || 1), z: dz / (d || 1) });
+          this.attack(m, player, { x: dx / (d || 1), z: dz / (d || 1) });
         }
         return;
       }
@@ -467,22 +478,17 @@ export class Monsters {
     this.move(m, { x: tx / td, z: tz / td }, r.walk, dt);
   }
 
-  private attack(m: Monster, sim: Simulation, toward: { x: number; z: number }) {
+  private attack(m: Monster, player: TownPlayer, toward: { x: number; z: number }) {
     const r = monsterRules.kinds[m.kind];
     this.events.push({ kind: m.kind, x: m.x, z: m.z });
-    const e = sim.current;
-    if (e) {
+    if (player.vehicle) {
       // At a vehicle: claw it, or a brute smashes and shoves it.
-      sim.damageVehicle(e, m.kind === 'brute' ? monsterRules.smash : monsterRules.claw);
-      if (m.kind === 'brute') {
-        const b = e.physics.body;
-        b.wake();
-        b.velocity = b.velocity.add(new V3(toward.x * 4, 1.5, toward.z * 4));
-      }
+      player.damageVehicle(m.kind === 'brute' ? monsterRules.smash : monsterRules.claw);
+      if (m.kind === 'brute') player.shoveVehicle(new V3(toward.x * 4, 1.5, toward.z * 4));
       return;
     }
-    if (m.kind === 'brute') sim.tumble(new V3(toward.x * 8, 4, toward.z * 8), 'flop');
-    sim.hurt(r.damage);
+    if (m.kind === 'brute') player.tumble(new V3(toward.x * 8, 4, toward.z * 8), 'flop');
+    player.hurt(r.damage);
   }
 
   /** Steps along a direction, around water and buildings, never into a safe area. */

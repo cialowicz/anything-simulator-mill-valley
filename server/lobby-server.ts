@@ -8,6 +8,18 @@ import { Lobby, type Result } from '../src/net/lobby.ts';
 import { presenceRules, type NetPose } from '../src/net/presence.ts';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/net/protocol.ts';
 import { clockRules } from '../src/net/town-clock.ts';
+import { townNetRules, type NetTakenCar, type TownEffect, type TownEvent, type TownSnapshot } from '../src/net/town-net.ts';
+
+/** The shared town (src/net/town-host.ts), which `npm run lan` loads through Vite. */
+export interface TownHostLike {
+  hour: number;
+  pose(id: string, pose: NetPose, time: number): void;
+  leave(id: string): void;
+  step(dt: number, now: number): void;
+  snapshot(id: string): TownSnapshot | null;
+  effects(id: string): TownEffect[];
+  event(id: string, e: TownEvent): { took: NetTakenCar | null } | void;
+}
 
 export const serverRules = {
   /** Bytes; a bigger message closes the connection. */
@@ -27,6 +39,11 @@ interface Options {
   poseMs?: number;
   /** How often the town clock goes out to everyone; every 10 s by default. */
   skyMs?: number;
+  /** The shared town, stepped 30 times a second; without it, each device runs its own. */
+  town?: TownHostLike;
+  /** How often the town steps, and its snapshots go out. */
+  townStepMs?: number;
+  townSendMs?: number;
 }
 
 interface Connection {
@@ -36,6 +53,8 @@ interface Connection {
   /** Message budget for the current second. */
   window: number;
   count: number;
+  /** Ready for the next town snapshot: a device takes in one before it gets another, so a slow one never falls behind. */
+  want: boolean;
 }
 
 /** The Origin header's host must match the Host header; tools without an Origin are let in. */
@@ -52,6 +71,7 @@ function sameOrigin(req: IncomingMessage) {
 export function attachLobby(server: Server, options: Options = {}) {
   const now = options.now ?? (() => Date.now() / 1000);
   const lobby = new Lobby();
+  const town = options.town;
   const wss = new WebSocketServer({ noServer: true, maxPayload: serverRules.maxMessage });
   const connections = new Set<Connection>();
   let sentLines = 0;
@@ -105,6 +125,18 @@ export function attachLobby(server: Server, options: Options = {}) {
     if (m.t === 'pose') {
       // Poses go out on their own timer, without the lobby.
       poses.set(id, { p: m.p, time: now(), sent: false });
+      town?.pose(id, m.p, now());
+      // Getting into or out of one of the town's vehicles changes who has it.
+      if (lobby.claim(id, m.p)) share();
+      return;
+    }
+    if (m.t === 'want') {
+      c.want = true;
+      return;
+    }
+    if (m.t === 'town') {
+      const reply = town?.event(id, m.e);
+      if (reply && m.e.k === 'take') send(c, { t: 'took', id: m.e.id, car: reply.took });
       return;
     }
     let result: Result;
@@ -149,6 +181,7 @@ export function attachLobby(server: Server, options: Options = {}) {
       case 'leave':
         c.id = null;
         poses.delete(id);
+        town?.leave(id);
         lobby.leave(id, now());
         c.socket.close(1000, 'left');
         result = { ok: true };
@@ -159,7 +192,7 @@ export function attachLobby(server: Server, options: Options = {}) {
   };
 
   wss.on('connection', (socket: WebSocket) => {
-    const c: Connection = { socket, id: null, alive: true, window: Date.now(), count: 0 };
+    const c: Connection = { socket, id: null, alive: true, window: Date.now(), count: 0, want: true };
     connections.add(c);
     socket.on('pong', () => (c.alive = true));
     socket.on('message', (data: Buffer, binary: boolean) => {
@@ -177,6 +210,7 @@ export function attachLobby(server: Server, options: Options = {}) {
       connections.delete(c);
       if (c.id !== null) {
         poses.delete(c.id);
+        town?.leave(c.id);
         lobby.disconnect(c.id, now());
         share();
       }
@@ -223,6 +257,32 @@ export function attachLobby(server: Server, options: Options = {}) {
     }
   }, options.poseMs ?? 1000 / presenceRules.rate);
   const skies = setInterval(() => shareSky(), options.skyMs ?? clockRules.shareEvery * 1000);
+  // The shared town: stepped steadily, and what's near each player sent to them with what it did to them.
+  let stepped = now();
+  const townStep = town
+    ? setInterval(() => {
+        const t = now();
+        const dt = Math.min(0.1, Math.max(0, t - stepped));
+        stepped = t;
+        town.hour = lobby.sky(t).hour;
+        town.step(dt, t);
+      }, options.townStepMs ?? 1000 / 30)
+    : null;
+  const townSend = town
+    ? setInterval(() => {
+        const time = now();
+        for (const c of connections) {
+          if (c.id === null) continue;
+          const effects = town.effects(c.id);
+          if (effects.length) send(c, { t: 'you', list: effects });
+          if (!c.want) continue;
+          const s = town.snapshot(c.id);
+          if (!s) continue;
+          c.want = false;
+          send(c, { t: 'town', time, s });
+        }
+      }, options.townSendMs ?? 1000 / townNetRules.rate)
+    : null;
   const expire = setInterval(() => {
     if (lobby.expire(now())) share();
   }, options.expireMs ?? serverRules.expireMs);
@@ -238,6 +298,8 @@ export function attachLobby(server: Server, options: Options = {}) {
       clearInterval(relay);
       clearInterval(expire);
       clearInterval(skies);
+      if (townStep) clearInterval(townStep);
+      if (townSend) clearInterval(townSend);
       server.off('upgrade', upgrade);
       for (const c of connections) c.socket.terminate();
       wss.close();

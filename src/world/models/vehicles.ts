@@ -2,6 +2,7 @@
 // src/gameplay/vehicles.ts, so the visible body always matches the simulated one.
 import type { BikeStyle, CarSpec, CarStyle, PlaneSpec, VehicleSpec } from '../../gameplay/vehicles';
 import { bikeModel } from './bikes';
+import { frontOf, headlightPool } from './headlight-pool';
 import {
   MeshData,
   insetPolygon,
@@ -856,7 +857,7 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
     { position: [-spec.track / 2, spec.wheelRadius, f.ra], radius: spec.wheelRadius, steer: false },
     { position: [spec.track / 2, spec.wheelRadius, f.ra], radius: spec.wheelRadius, steer: false },
   ];
-  return { body, wheel, wheels, lamps, beacons };
+  return { body, wheel, wheels, lamps, beacons, beam: headlightPool(frontOf(body), (f.W / 2) * s.ends * 0.66) };
 }
 
 /** A cruiser's white front doors, push bar and roof light bar; returns the bar's two lenses. */

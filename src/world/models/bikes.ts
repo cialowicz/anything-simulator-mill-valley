@@ -4,6 +4,7 @@
 import { MeshData, shade, type Color, type Vec3 } from '../lowpoly';
 import type { CarSpec } from '../../gameplay/vehicles';
 import type { VehicleModel } from './types';
+import { frontOf, headlightPool } from './headlight-pool';
 
 export interface BikeModel extends VehicleModel {
   /** Where the rider's hips sit. */
@@ -155,6 +156,7 @@ export function bikeModel(spec: CarSpec, paint: Color = spec.paint): BikeModel {
       { position: R, radius: r, steer: false },
     ],
     lamps,
+    beam: motorcycle ? headlightPool(frontOf(body), 0.15) : undefined,
     seat,
     bars,
     feet,

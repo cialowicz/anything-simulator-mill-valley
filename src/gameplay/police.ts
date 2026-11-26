@@ -1,7 +1,8 @@
 // The police: the Mill Valley Police Department with its cruisers and the officers on duty at
 // its door, and the light bar's flashing. Patrol cars and officers on foot live in traffic.
 import type { MillValley, Place } from '../world/map';
-import type { Simulation, Target } from './simulation';
+import type { Target } from './simulation';
+import { nearestPlayer, type Town, type TownPlayer } from './town';
 import { V3 } from '../physics/math';
 import { Ragdoll, type DollMover } from './ragdoll';
 import { hitRules } from './traffic';
@@ -118,14 +119,12 @@ export class PoliceForce {
     o.push = { x: 0, z: 0 };
   }
 
-  step(dt: number, sim: Simulation) {
-    const me = sim.active;
+  step(dt: number, town: Town) {
     // Vehicles running into officers: knocked flying (always seen: it's an offense), or shoved.
-    const movers: (DollMover & { driven: boolean })[] = [];
-    for (const e of sim.vehicles) {
-      const b = e.physics.body;
-      if (b.sleeping || Math.hypot(b.velocity.x, b.velocity.z) < 0.5) continue;
-      movers.push({ circles: e.physics.footprint(), velocity: b.velocity, driven: e === sim.current });
+    const movers: (DollMover & { driver: TownPlayer | null })[] = [];
+    for (const v of town.vehicles) {
+      if (v.sleeping || Math.hypot(v.velocity.x, v.velocity.z) < 0.5) continue;
+      movers.push({ circles: v.circles, velocity: v.velocity, driver: v.driver });
     }
     for (const o of this.officers) {
       if (o.down > 0) continue;
@@ -141,7 +140,7 @@ export class PoliceForce {
           if (toward > hitRules.speed) {
             const along = new V3(m.velocity.x, 0, m.velocity.z).normalize();
             this.knock(o, new V3(m.velocity.x, 0, m.velocity.z), { vehicle: true, away: new V3(dx / d, 0, dz / d).reject(along) });
-            if (m.driven) sim.offense('police');
+            m.driver?.offense('police');
           } else {
             o.x += (dx / d) * overlap;
             o.z += (dz / d) * overlap;
@@ -152,11 +151,11 @@ export class PoliceForce {
       o.speed = 0;
       if (o.doll) {
         const doll = o.doll;
-        doll.step(dt, sim.world, movers.filter((m) => m.circles.length && Math.hypot(m.circles[0].x - o.x, m.circles[0].z - o.z) < 10));
+        doll.step(dt, town.world, movers.filter((m) => m.circles.length && Math.hypot(m.circles[0].x - o.x, m.circles[0].z - o.z) < 10));
         const c = doll.center;
         o.x = c.x;
         o.z = c.z;
-        o.y = sim.world.ground(c.x, c.z, c.y + 0.5).y;
+        o.y = town.world.ground(c.x, c.z, c.y + 0.5).y;
         o.down = Math.max(0, o.down - dt);
         // Up where they landed, once the doll has lain still a moment.
         if (o.down <= 0 && doll.settled && doll.rested >= hitRules.rested) o.doll = null;
@@ -181,15 +180,14 @@ export class PoliceForce {
         o.z += ((o.post.z - o.z) / away) * step;
         o.yaw = Math.atan2(-(o.post.x - o.x), -(o.post.z - o.z));
         o.speed = policeRules.walk;
-        o.y = sim.world.ground(o.x, o.z, o.y + 1).y;
+        o.y = town.world.ground(o.x, o.z, o.y + 1).y;
         continue;
       }
       o.x = o.post.x;
       o.z = o.post.z;
-      const dx = me.x - o.x,
-        dz = me.z - o.z;
-      // Watching you when you're near, otherwise facing the street.
-      o.yaw = Math.hypot(dx, dz) < policeRules.watch ? Math.atan2(-dx, -dz) : o.post.yaw;
+      // Watching the nearest player when they're near, otherwise facing the street.
+      const near = nearestPlayer(town, o.x, o.z);
+      o.yaw = near && near.distance < policeRules.watch ? Math.atan2(-(near.player.x - o.x), -(near.player.z - o.z)) : o.post.yaw;
     }
   }
 
@@ -206,6 +204,7 @@ export class PoliceForce {
         y1: o.y + (o.down > 0 ? 0.45 : 1.75),
         radius: o.down > 0 ? 0.8 : 0.35,
         police: true,
+        ref: { on: 'officer', id: o.id },
         hit: (_damage, push, point) => this.knock(o, new V3(push.x, 0, push.z), { at: point }),
       });
     }

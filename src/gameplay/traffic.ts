@@ -7,7 +7,8 @@ import type { KinematicBox } from '../physics/vehicle';
 import { bodyCircles } from '../physics/car';
 import type { PhysicsWorld } from '../physics/world';
 import { Kind, type Edge, type Point } from '../world/map';
-import type { Npcs, Simulation, Target } from './simulation';
+import type { Npcs, Target } from './simulation';
+import { farFromAll, townShare, type Town, type TownPlayer, type TownVehicle } from './town';
 import { specs, type CarStyle } from './vehicles';
 import type { AirTraffic } from './air-traffic';
 import { stopSetback, type TrafficControl } from './traffic-control';
@@ -35,6 +36,8 @@ interface Blocker {
   kind: 'walker' | 'vehicle' | 'person';
   /** One of your vehicles standing empty: drivers go around it rather than wait for you. */
   parked?: boolean;
+  /** A player on foot who is down (tumbling or knocked out). */
+  down?: boolean;
 }
 
 export interface NpcCar {
@@ -184,8 +187,8 @@ export const hitRules = {
 
 /** A moving vehicle that can hit people: yours (`body`) or an NPC car (`car`). */
 interface Hitter extends DollMover {
-  /** The player is driving it. */
-  driven: boolean;
+  /** The player driving it, if any. */
+  driver: TownPlayer | null;
   body?: RigidBody;
   car?: NpcCar;
 }
@@ -397,7 +400,15 @@ export class Traffic implements Npcs {
   }
 
   /** A spot in the ring, on one of `candidates` (the ring's edges, if already known). */
-  private pick(edges: Edge[], center: Point, min: number, max: number, cars: boolean, candidates = this.ring(edges, center, min, max)) {
+  private pick(
+    edges: Edge[],
+    center: Point,
+    min: number,
+    max: number,
+    cars: boolean,
+    candidates = this.ring(edges, center, min, max),
+    clear: (x: number, z: number) => boolean = () => true,
+  ) {
     for (let tries = 0; tries < 40 && candidates.length; tries++) {
       const edge = candidates[Math.floor(this.rand() * candidates.length)];
       const forward = edge.oneway && cars ? true : this.rand() < 0.5;
@@ -405,7 +416,7 @@ export class Traffic implements Npcs {
       const s = 3 + this.rand() * Math.max(0, edge.length - 6);
       const p = this.pointAt(edge, forward, s, 0);
       const d = Math.hypot(p.x - center.x, p.z - center.z);
-      if (d < min || d > max) continue;
+      if (d < min || d > max || !clear(p.x, p.z)) continue;
       if (cars && this.cars.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 14)) continue;
       return { edge, forward, s };
     }
@@ -932,7 +943,7 @@ export class Traffic implements Npcs {
   }
 
   /** Vehicles that run into people knock them flying or, slowly, shove them aside. */
-  private collide(hitters: Hitter[], sim: Simulation) {
+  private collide(hitters: Hitter[]) {
     for (const p of this.people) {
       if (p.doll || p.down > 0) continue;
       outer: for (const h of hitters) {
@@ -949,7 +960,7 @@ export class Traffic implements Npcs {
             nz = d > 1e-6 ? dz / d : 0;
           const toward = h.velocity.x * nx + h.velocity.z * nz;
           if (toward > hitRules.speed) {
-            this.struck(p, h, nx, nz, toward, sim);
+            this.struck(p, h, nx, nz, toward);
             break outer;
           }
           p.push.x += nx * overlap;
@@ -959,19 +970,19 @@ export class Traffic implements Npcs {
     }
   }
 
-  private struck(p: Person, h: Hitter, nx: number, nz: number, toward: number, sim: Simulation) {
+  private struck(p: Person, h: Hitter, nx: number, nz: number, toward: number) {
     const v = new V3(h.velocity.x, 0, h.velocity.z);
     const along = v.normalize();
     let away = new V3(nx, 0, nz).reject(along);
     if (away.length() < 0.2) away = new V3(-along.z, 0, along.x).scale(p.id % 2 ? 1 : -1);
     this.knock(p, v, { vehicle: true, away });
-    if (h.driven) sim.offense(p.officer ? 'police' : 'person');
+    h.driver?.offense(p.officer ? 'police' : 'person');
+    // The vehicle loses the person's momentum, and its driver hears it.
     if (h.body) {
-      // The vehicle loses the person's momentum, and you hear it.
       const mass = hitRules.mass * (p.child ? 0.5 : 1);
       h.body.applyImpulse(along.scale(-mass * toward * 0.9), new V3(p.x, h.body.position.y, p.z));
-      sim.thump(Math.min(7.5, 5.5 + toward * 0.1));
     }
+    h.driver?.thump(Math.min(7.5, 5.5 + toward * 0.1));
     // An NPC driver who hits someone stops.
     if (h.car && !h.car.disabled) {
       h.car.stunned = Math.max(h.car.stunned, 3);
@@ -980,10 +991,9 @@ export class Traffic implements Npcs {
   }
 
   /** Lying as a rag doll: it tumbles and settles, then they lie still, get up where they are and run. */
-  private lieDown(p: Person, dt: number, sim: Simulation, hitters: Hitter[]) {
+  private lieDown(p: Person, dt: number, town: Town, hitters: Hitter[]) {
     const doll = p.doll!;
-    const player = sim.active;
-    if (!doll.settled && Math.hypot(p.x - player.x, p.z - player.z) > hitRules.far) doll.settle();
+    if (!doll.settled && farFromAll(town, p.x, p.z, hitRules.far)) doll.settle();
     const near = hitters.filter((h) => h.circles.length && Math.hypot(h.circles[0].x - p.x, h.circles[0].z - p.z) < 10);
     doll.step(dt, this.world, near);
     const c = doll.center;
@@ -1032,6 +1042,7 @@ export class Traffic implements Npcs {
           y1: p.y + (p.down > 0 ? 0.45 : 1.7),
           radius: p.down > 0 ? 0.8 : 0.35,
           police: p.officer,
+          ref: { on: 'person', id: p.id },
           hit: (_damage, push, point, melee) => this.knock(p, new V3(push.x, 0, push.z), { at: point }, melee ? 2 : hitRules.lie),
         });
       const dog = p.dog;
@@ -1043,6 +1054,7 @@ export class Traffic implements Npcs {
           y0: dog.y,
           y1: dog.y + 0.6,
           radius: 0.3,
+          ref: { on: 'dog', id: p.id },
           hit: () => {
             if (dog.down <= 0) this.cry({ who: 'dog', what: 'yelp', x: dog.x, z: dog.z, id: p.id, child: p.child, look: p.look });
             dog.down = 2;
@@ -1055,7 +1067,7 @@ export class Traffic implements Npcs {
     for (const b of this.boxes) {
       if (!near(b.car, b.car.length)) continue;
       for (const c of b.circles)
-        out.push({ kind: 'car', x: c.x, z: c.z, y0: c.y0, y1: c.y1, radius: c.radius, police: b.car.style === 'police', hit: (damage) => this.damageCar(b.car, damage) });
+        out.push({ kind: 'car', x: c.x, z: c.z, y0: c.y0, y1: c.y1, radius: c.radius, police: b.car.style === 'police', ref: { on: 'car', id: b.car.id }, hit: (damage) => this.damageCar(b.car, damage) });
     }
     return out;
   }
@@ -1087,34 +1099,50 @@ export class Traffic implements Npcs {
     this.hash.clear();
   }
 
-  step(dt: number, sim: Simulation) {
+  /** How many cars and people the town keeps for its players (see `townShare`). */
+  private wanted(town: Town) {
+    const share = townShare(town.players.length);
+    return { cars: Math.round(this.options.cars * share), people: Math.round(this.options.people * share) };
+  }
+
+  step(dt: number, town: Town) {
     this.time += dt;
-    const player = sim.active;
-    // Respawn anything that fell too far behind. The ring of roads around the player is found
-    // once per step and shared; once a search comes up empty (out over the water, say), the
-    // rest wait for the next step rather than each scanning the whole network again.
-    const respawner = (edges: Edge[], [min, max]: [number, number], cars: boolean) => {
-      let candidates: Edge[] | undefined;
-      let stuck = false;
+    const players = town.players;
+    if (!players.length) return;
+    const wanted = this.wanted(town);
+    // Respawn anything that fell too far behind every player, around whichever player has the
+    // fewest near them. Each player's ring of roads is found once per step and shared; once a
+    // search comes up empty (out over the water, say), that player waits for the next step
+    // rather than scanning the whole network again.
+    const respawner = (edges: Edge[], [min, max]: [number, number], cars: boolean, range: number, list: Point[]) => {
+      const near = players.map((pl) => list.filter((q) => Math.hypot(q.x - pl.x, q.z - pl.z) <= range).length);
+      const rings: (Edge[] | undefined)[] = [];
+      const stuck: boolean[] = [];
       return () => {
-        if (stuck) return null;
-        const spot = this.pick(edges, player, min, max, cars, (candidates ??= this.ring(edges, player, min, max)));
-        stuck = !spot;
+        let i = -1;
+        for (let k = 0; k < players.length; k++) if (!stuck[k] && (i < 0 || near[k] < near[i])) i = k;
+        if (i < 0) return null;
+        const player = players[i];
+        const spot = this.pick(edges, player, min, max, cars, (rings[i] ??= this.ring(edges, player, min, max)), (x, z) =>
+          players.every((o) => o === player || Math.hypot(o.x - x, o.z - z) >= min),
+        );
+        if (!spot) stuck[i] = true;
+        else near[i]++;
         return spot;
       };
     };
-    const carSpot = respawner(this.carEdges, this.respawn.cars, true);
-    const personSpot = respawner(this.walkEdges, this.respawn.people, false);
+    const carSpot = respawner(this.carEdges, this.respawn.cars, true, this.despawn.cars, this.cars);
+    const personSpot = respawner(this.walkEdges, this.respawn.people, false, this.despawn.people, this.people);
     for (const car of this.cars)
-      if (car.stranded || Math.hypot(car.x - player.x, car.z - player.z) > this.despawn.cars) {
+      if (car.stranded || farFromAll(town, car.x, car.z, this.despawn.cars)) {
         const spot = carSpot();
         if (spot) this.reset(car, spot.edge, spot.forward, spot.s);
       }
     // Drivers whose cars were taken add to the crowd; let the extras go once out of range.
-    for (let i = this.people.length - 1; i >= 0 && this.people.length > this.options.people; i--)
-      if (Math.hypot(this.people[i].x - player.x, this.people[i].z - player.z) > this.despawn.people) this.people.splice(i, 1);
+    for (let i = this.people.length - 1; i >= 0 && this.people.length > wanted.people; i--)
+      if (farFromAll(town, this.people[i].x, this.people[i].z, this.despawn.people)) this.people.splice(i, 1);
     for (const p of this.people)
-      if (Math.hypot(p.x - player.x, p.z - player.z) > this.despawn.people) {
+      if (farFromAll(town, p.x, p.z, this.despawn.people)) {
         const spot = personSpot();
         if (spot) {
           Object.assign(p, { edge: spot.edge, forward: spot.forward, s: spot.s, push: { x: 0, z: 0 }, hop: 0, lift: 0, doll: null, fallen: null, down: 0 });
@@ -1122,17 +1150,20 @@ export class Traffic implements Npcs {
           this.placePerson(p);
         }
       }
-    // Replace cars the player has taken, one per step.
-    if (this.cars.length < this.options.cars) {
+    // Fill up to the town's numbers (cars the players have taken, or players joining), one per step.
+    if (this.cars.length < wanted.cars) {
       const spot = carSpot();
       if (spot) this.addCar(spot.edge, spot.forward, spot.s);
     }
-    // Things NPC cars stop for (or swerve around): the player's vehicles, the walker and people.
+    if (this.people.length < wanted.people) {
+      const spot = personSpot();
+      if (spot) this.addPerson(spot.edge, spot.forward, spot.s);
+    }
+    // Things NPC cars stop for (or swerve around): the players' vehicles, players on foot and people.
     const blockers: Blocker[] = [];
-    const current = sim.current;
-    for (const e of sim.vehicles) {
-      const parked = e !== current && Math.abs(e.physics.speed) < 0.5;
-      for (const c of e.physics.footprint()) blockers.push({ ...c, kind: 'vehicle', parked });
+    for (const v of town.vehicles) {
+      const parked = !v.driver && Math.abs(v.speed) < 0.5;
+      for (const c of v.circles) blockers.push({ ...c, kind: 'vehicle', parked });
     }
     this.parked = blockers.filter((b) => b.parked);
     const key = this.parked.map((b) => `${b.x.toFixed(0)},${b.z.toFixed(0)}`).join(';');
@@ -1142,12 +1173,26 @@ export class Traffic implements Npcs {
       // Plans made before: think again about turning into a street now blocked.
       for (const car of this.cars) if (car.next && !car.turn && this.parkedIn(car.next.edge, car.next.forward)) car.next = null;
     }
-    if (sim.mode === 'foot') blockers.push({ x: sim.walker.x, z: sim.walker.z, radius: 0.4, kind: 'walker' });
+    for (const pl of players) if (pl.foot) blockers.push({ x: pl.foot.x, z: pl.foot.z, radius: 0.4, kind: 'walker', down: pl.helpless });
     for (const p of this.people) blockers.push({ x: p.x, z: p.z, radius: 0.35, kind: 'person' });
     this.rebuildHash();
-    const walkerDown = sim.helpless;
-    for (const car of this.cars) this.drive(car, dt, blockers, walkerDown, player);
-    // Kinematic boxes for collisions with the player's vehicle.
+    for (const car of this.cars) this.drive(car, dt, blockers, town);
+    this.rebuildBoxes();
+    const movers = town.vehicles
+      .filter((v) => !v.sleeping && Math.abs(v.speed) > 3)
+      .map((v) => ({ body: v, width: v.width, speed: Math.abs(v.speed) }));
+    // Everything moving that can run into people.
+    const hitters: Hitter[] = [];
+    hitters.push(...this.hitters(town.vehicles.filter((v) => !v.reported)));
+    for (const box of this.boxes)
+      if (Math.abs(box.car.speed) > 0.5) hitters.push({ circles: box.circles, velocity: box.velocity, driver: null, car: box.car });
+    this.collide(hitters);
+    for (const p of this.people) this.walk(p, dt, town, movers, hitters);
+    this.air?.step(dt, town);
+  }
+
+  /** Kinematic boxes for collisions with the players' vehicles, from where the cars are now. */
+  rebuildBoxes() {
     this.boxes = this.cars.map((car) => {
       const fx = -Math.sin(car.yaw),
         fz = -Math.cos(car.yaw);
@@ -1167,21 +1212,37 @@ export class Traffic implements Npcs {
         },
       };
     });
-    const movers = sim.vehicles
-      .filter((e) => !e.physics.body.sleeping && Math.abs(e.physics.speed) > 3)
-      .map((e) => ({ body: e.physics.body, width: e.spec.kind === 'car' ? e.spec.width : e.spec.wingspan, speed: Math.abs(e.physics.speed) }));
-    // Everything moving that can run into people.
-    const hitters: Hitter[] = [];
-    for (const e of sim.vehicles) {
-      const b = e.physics.body;
-      if (b.sleeping || Math.hypot(b.velocity.x, b.velocity.z) < 0.5) continue;
-      hitters.push({ circles: e.physics.footprint(), velocity: b.velocity, driven: e === sim.current, body: b });
+  }
+
+  /** Vehicles moving fast enough to run into people. */
+  private hitters(vehicles: TownVehicle[]): Hitter[] {
+    const out: Hitter[] = [];
+    for (const v of vehicles) {
+      if (v.sleeping || Math.hypot(v.velocity.x, v.velocity.z) < 0.5) continue;
+      out.push({ circles: v.circles, velocity: v.velocity, driver: v.driver, body: v.body ?? undefined });
     }
-    for (const box of this.boxes)
-      if (Math.abs(box.car.speed) > 0.5) hitters.push({ circles: box.circles, velocity: box.velocity, driven: false, car: box.car });
-    this.collide(hitters, sim);
-    for (const p of this.people) this.walk(p, dt, sim, movers, hitters);
-    this.air?.step(dt, sim);
+    return out;
+  }
+
+  /**
+   * In a shared town, this device's own vehicles against the people as drawn: those they run
+   * into fall at once (and go to the server), rather than a moment later from its snapshots.
+   * Returns the people knocked over.
+   */
+  runOver(vehicles: TownVehicle[]): Person[] {
+    const before = new Set(this.people.filter((p) => p.doll));
+    this.collide(this.hitters(vehicles));
+    return this.people.filter((p) => p.doll && !before.has(p));
+  }
+
+  /** A player's vehicle ran into person `id` at `velocity`, as their device reports. */
+  strikePerson(id: number, velocity: V3) {
+    const p = this.people.find((q) => q.id === id);
+    if (!p || p.doll || p.down > 0) return false;
+    const speed = Math.hypot(velocity.x, velocity.z);
+    if (speed <= hitRules.speed) return false;
+    this.struck(p, { circles: [], velocity, driver: null }, velocity.x / speed, velocity.z / speed, speed);
+    return true;
   }
 
   private reset(car: NpcCar, edge: Edge, forward: boolean, s: number) {
@@ -1239,7 +1300,7 @@ export class Traffic implements Npcs {
     return out;
   }
 
-  private drive(car: NpcCar, dt: number, blockers: Blocker[], walkerDown: boolean, player: Point) {
+  private drive(car: NpcCar, dt: number, blockers: Blocker[], town: Town) {
     if (car.calm > 0) car.calm -= dt;
     if (car.stunned > 0) {
       car.stunned -= dt;
@@ -1327,7 +1388,7 @@ export class Traffic implements Npcs {
       const lateral = -rx * fz + rz * fx;
       // Reckless drivers floor it at a pedestrian player standing in front of them.
       if (car.temper === 'reckless' && b.kind === 'walker') {
-        if (walkerDown) car.calm = 10;
+        if (b.down) car.calm = 10;
         if (car.calm <= 0 && along > 0 && along < 15 && Math.abs(lateral) < 3) {
           charging = true;
           swerve = clamp(lateral, -2, 2);
@@ -1376,7 +1437,7 @@ export class Traffic implements Npcs {
     else car.waiting = 0;
     // Held up for good by one of your empty vehicles where you can't see: back to traffic elsewhere.
     car.parkedWait = heldByParked && car.speed < 0.1 ? car.parkedWait + dt : 0;
-    if (car.parkedWait > 10 && Math.hypot(car.x - player.x, car.z - player.z) > 60) car.stranded = true;
+    if (car.parkedWait > 10 && farFromAll(town, car.x, car.z, 60)) car.stranded = true;
     if (car.waiting > 6 && this.inCycle(car)) {
       car.ghost = 4;
       car.waiting = 0;
@@ -1726,12 +1787,12 @@ export class Traffic implements Npcs {
   private walk(
     p: Person,
     dt: number,
-    sim: Simulation,
+    town: Town,
     movers: { body: { position: V3; forward: V3; right: V3 }; width: number; speed: number }[],
     hitters: Hitter[] = [],
   ) {
     if (p.dog && p.dog.down > 0) p.dog.down = Math.max(0, p.dog.down - dt);
-    if (p.doll) return this.lieDown(p, dt, sim, hitters);
+    if (p.doll) return this.lieDown(p, dt, town, hitters);
     // Knocked over: lie still, then get up and run.
     if (p.down > 0) {
       p.down = Math.max(0, p.down - dt);
@@ -1828,10 +1889,11 @@ export class Traffic implements Npcs {
         }
       }
     }
-    // Wait for the player rather than walk into them.
-    const w = sim.mode === 'foot' ? sim.walker : null;
+    // Wait for a player on foot rather than walk into them.
     let blocked = false;
-    if (w) {
+    for (const pl of town.players) {
+      const w = pl.foot;
+      if (!w || blocked) continue;
       const fx = -Math.sin(p.yaw),
         fz = -Math.cos(p.yaw);
       const rx = w.x - p.x,

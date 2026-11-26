@@ -1,6 +1,6 @@
 # Playing together
 
-Up to 12 players on the home network play in one game, served from the Mac by `npm run lan`. Each player uses a browser, and the iPads use Safari. This spec grows phase by phase (see the [roadmap](../ROADMAP.md)). So far it covers the server, the lobby, seeing each other in the town, and riding together. A shared town, with the same traffic, people and animals for everyone, comes next.
+Up to 12 players on the home network play in one game, served from the Mac by `npm run lan`. Each player uses a browser, and the iPads use Safari. This spec grows phase by phase (see the [roadmap](../ROADMAP.md)). So far it covers the server, the lobby, seeing each other in the town, riding together, and one shared town with the same traffic, people and animals for everyone.
 
 ## The server
 
@@ -96,11 +96,11 @@ The server checks every update: numbers must be finite and inside the map, and n
 - **On foot** they walk, run, jump, swim, dive, hang under a parachute, carry their weapon and tumble as they do on their own screen.
 - **In a car or plane** you see the vehicle, with spinning wheels or propellers, steered front wheels, the siren's lights and the ramp. **On a bike or motorcycle** their character rides it.
 - **Name tags** hang just above heads, or a vehicle's roof, within 150 m, underlined in the player's color. The big map covers them.
-- **Leaving:** a player who stops sending for 3 seconds, or whose seat is away, disappears until they send again.
+- **Leaving:** a player who stops sending for 3 seconds, or whose seat is away, disappears until they send again. The 3 seconds count against the newest news from the server, not the device's clock, so a device that stalled for a moment (its messages still waiting) doesn't lose everyone, or the ride it's in.
 
 Each player has a color, from a palette of 12 in seating order. In capture the flag, players take their team's color instead.
 
-For now, others are only drawn: they aren't solid, and shots pass through them. A car someone else is driving still sits parked on your device too. Both change with the shared town (phase 3) and the games (phase 4).
+For now, others are only drawn: they aren't solid, and shots pass through them, until the games (phase 4). One of the town's vehicles someone else drives leaves your town while they drive it (see [Vehicles everyone shares](#vehicles-everyone-shares)).
 
 ### Riding together
 
@@ -130,6 +130,7 @@ Every vehicle's count is `seats` in `src/gameplay/vehicles.ts`. The driver's sea
 | --- | --- |
 | Seat counts and places (`seats.test.ts`) | Every vehicle has the seats in the table. Each seat is inside the vehicle and at least 0.35 m from every other, and seat 0 is the driver's eye. The C-130's passengers sit in the hold, and a pillion rider sits behind the rider. |
 | Taking a seat (`seats.test.ts`) | The free seat nearest you, never the driver's, or none when it's full. Of two players in one seat, whoever joined first keeps it, and the other moves to the next free seat or has none. |
+| Who is here (`presence.test.ts`) | A player 3 s behind the newest news from the server is gone; a device whose clock ran on through a stall, with no newer news, still sees them. |
 | Seat poses (`presence.test.ts`) | A seat pose is accepted with only its known fields. A bad driver id or a seat outside 1–15 is refused. Poses blend within one seat, and hold across a change of seat or driver. |
 | Riding along (`passengers.test.ts`) | Offered within 3 m of a door, ahead of the parked copy, but not while the vehicle moves, flies or is full. You ride in your seat as it moves, and can't drive, shoot, travel or reset. Getting out works beside your seat's door, tumbling over 4 m/s. An airplane in the air says to land, and the C-130's open ramp drops you in free fall. A ride that ends puts you out where you were. A contested seat moves you or puts you out. A knockout slumps you out. Touch shows only Use and the actions menu. |
 | Riding together in the browser (e2e) | One player takes the Audi's wheel. The other is offered "Audi RS 6 Avant with (name)", gets in beside them, and the driver sees "(name) hopped in". The passenger is carried over 10 m as the car drives, and gets out on foot beside the car. |
@@ -173,3 +174,67 @@ Everyone in the lobby shares one town clock, kept by the server, so the sun, the
 | Messages (`lobby-protocol.test.ts`) | A sky message with known time and weather settings, and an hour from 0 to 24 and game hours of 0 or more if given, is accepted with only its known fields. Unknown settings or bad numbers are refused. |
 | Over the network (`lobby-server.test.ts`) | A joining player gets the clock. When the host pins the time to night, another player's clock reads 11 pm. Every player's hour agrees within a game minute. |
 | In the browser (e2e) | Two players in the lobby. The host sets Time of day to Night, and the other player's sky turns to night with the town's lights on, while that player's own setting stays Cycle. |
+
+## One town for everyone
+
+In the lobby, everyone shares one town. The server runs the townspeople, their dogs, the traffic and its police, the wildlife and the monsters, and every device draws the same ones in the same places. Playing alone, or from a copy of the game with no server, the device runs its own town as before.
+
+### A town for a list of players
+
+The town's NPC systems serve a list of players. Single player is a list of one, so nothing changes there.
+
+- **Spawning.** Cars, people, animals and monsters appear around the players, in the same rings as before (cars 250–800 m away, people 110–340 m). Each new one goes to the player with the fewest of that kind near them, so a player who drives off alone soon has a town around them too.
+- **Leaving.** An NPC leaves only once it's farther than its despawn distance from *every* player (cars 900 m, people 420 m, as before).
+- **How many.** The town holds the single-player numbers for one player. Each further player adds half again, up to twice the single-player numbers: 2 players get 1.5×, 3 or more get 2×. The server uses Medium's 50 cars and 80 people as the base.
+- **Reacting.** Townspeople notice, dodge and stop for every player on foot or driving. Cars stop for every player's vehicle and every player on foot. Dogs and wild animals react to the nearest player, and monsters chase the nearest player they can see.
+- **What the town does to a player** goes to that player: a dog's bite or a monster's blow hurts them, a brute knocks them over, a monster's claws damage their vehicle, and running someone over thumps their car and, in a cop's sight, starts a chase for them alone.
+
+### The server runs the town
+
+- **`npm run lan` starts the town** with the lobby. It loads the same map the game uses and steps the town 30 times a second for the players in it: seated, connected, and sending poses in the last 3 seconds. With nobody in the town it rests.
+- **Snapshots.** Ten times a second, each player gets the NPCs near them: cars within 900 m, people and dogs within 420 m, animals and monsters within 600 m, and all air traffic. Each one has an id, its position, heading and speed, and what it's doing (walking, fleeing, lying down, its siren). Someone knocked down sends their [rag doll](34-ragdolls.md)'s 16 points. A device gets its next snapshot only after telling the server it has taken in the last, so a slow device gets fewer, never a growing backlog that holds up the lobby's own messages.
+- **Drawing.** As with players, each device draws the town 150 ms behind the newest snapshot, blended between the two around it. Something that moved over 50 m between snapshots (respawned) jumps there. One that's gone from the snapshots for 1 second leaves.
+- **Signals and the sea.** The traffic signals already run on the shared town clock. Fish and sea creatures stay on each device; nobody can touch them.
+
+### What you do to the town
+
+Your device works out what you hit, against the town as it draws it, and tells the server, which applies it for everyone:
+
+| You | The server |
+| --- | --- |
+| Run into someone in your vehicle | Knocks them down as a rag doll, launched with your vehicle's speed and direction. In a cop's sight it's an offense for you. |
+| Run into an NPC car | Stops it, and stuns it for 3 s. |
+| Shoot or hit someone, an animal or a monster | Applies the damage and knockdown from your weapon. |
+| Fire a gun | People within its alarm radius run. |
+| Aim at townspeople | Those in front of the gun put their hands up. |
+| Take an NPC car (carjack) | Takes it out of traffic and puts its driver on the sidewalk. Your device takes it at once, without waiting, so you drive off as in single player. The server gives it to the first player to ask; a second asking at the same moment gets "gone", but keeps the copy already on their screen. |
+
+- **Your hits show at once.** Someone your car runs into, or you shoot or swing at, falls on your screen at once, as in single player; the server's rag doll takes over when its snapshots say they're down (within 0.6 s).
+- **Offenses are your device's.** Whether a cop saw you run someone over or attack someone is decided on your device, against the cops as it draws them, as in single player. An officer at the station knocked flying by a player's vehicle is the server's call, and it tells that player.
+- **A chase is yours.** The police cars chasing you come out of traffic for you (as a take does) and are drawn only on your screen for now.
+- **Missions stay on your device.** Monsters a story mission brings (a wave, a nest) are your device's own, alongside the town's; co-op missions come in phase 5.
+- **Traffic setting.** In the shared town the traffic is everyone's: your Traffic setting applies again when you leave the lobby.
+
+Every event is checked like a pose: known kinds, ids of NPCs that exist, finite numbers inside the map, and a speed no more than a vehicle's top speed. An event about an NPC more than 30 m from the sender's last pose is dropped.
+
+### Vehicles everyone shares
+
+The town's own vehicles (your fleet, parked around town) are shared too.
+
+- **Which.** Every vehicle the town starts with (the pickup, the planes, the helicopters, the parked town cars), but not your own car (the Maluch you start beside, which each player has) and not cars taken from traffic or chasing you. A device sends the vehicle's id with its pose while it drives one.
+- **Claiming.** Getting into one of the town's vehicles claims it. While someone drives it, the parked copy disappears from everyone else's town and they see the driver's instead. Nobody else can get in as its driver; they're offered a passenger seat.
+- **Where it's left.** When its driver gets out, the vehicle stays where they left it, on everyone's screen. The server remembers where each one was last left, and a player joining later finds them there.
+
+### Checks
+
+| Check | Pass condition |
+| --- | --- |
+| A list of players (`town.test.ts`) | The nearest of two players and their distance. Something within range of either player isn't far from all; past both, it is. With no players, everything is far. |
+| Two players far apart (`traffic.test.ts`) | With two players 3 km apart, each has cars and people around them after 30 s. A car near either player stays; one near neither respawns. The counts are 1.5× single player's. |
+| Reacting per player (`traffic.test.ts`, `monsters.test.ts`, `animals.test.ts`) | A car stops for the second player on foot in its lane. A monster goes for the player nearer to it, and its blow hurts that player, not the other. A dog bites the player beside it. Running someone over is an offense for the player driving, not the other. |
+| Single player unchanged | All existing traffic, animals, monsters, police and sea life tests pass unchanged. |
+| Snapshots (`town-net.test.ts`) | A snapshot holds only NPCs within range of its player. Reading it back gives the same positions, headings and states, and a fallen person's 16 doll points. Blending two snapshots puts a car halfway between them halfway in time; a jump of over 50 m doesn't blend; an id missing for 1 s is gone. |
+| Events (`town-net.test.ts`) | A hit on a person in range knocks them down; one 40 m away, on a made-up id, or with a speed of 500 m/s is dropped. Two players taking one car: the first gets it, the second gets nothing. |
+| Claiming (`lobby.test.ts`) | A player who gets into the Maluch claims it; another player can't drive it while it's claimed. Getting out frees it and keeps where it was left; a player who joins later is told. |
+| On the network (`lobby-server.test.ts`) | Two players on the server get snapshots with the same cars, near each of them. A device that never says it took in a snapshot gets no second one. |
+| In the browser (e2e) | Two players near each other see the same townsperson in the same place within 2 m. One runs them over, and the other sees them fall. |
