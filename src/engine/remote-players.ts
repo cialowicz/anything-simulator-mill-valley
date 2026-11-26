@@ -9,13 +9,14 @@ import type { Simulation, Target, Tumble, VehicleEntry, Walker } from '../gamepl
 import type { KinematicBox } from '../physics/vehicle';
 import { Car } from '../physics/car';
 import { Plane } from '../physics/plane';
+import { Boat } from '../physics/boat';
 import { poseFootprint } from '../gameplay/town';
 import { Ragdoll } from '../gameplay/ragdoll';
 import { specs, type ModelId } from '../gameplay/vehicles';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
-import { carModel, planeModel, type VehicleModel } from '../world/models';
-import { VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, spinRotors, type Hold } from './actors';
+import { boatModel, carModel, planeModel, type VehicleModel } from '../world/models';
+import { VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, spinRotors, swingSails, type Hold } from './actors';
 import type { LobbyClient } from '../net/client';
 import { allyOf, playerColor, presenceRules, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, type Ride, type Rides } from '../gameplay/seats';
@@ -120,6 +121,7 @@ export function vehiclePose(game: Simulation, e: VehicleEntry, drawn: (id: strin
     ramp: Math.max(0, Math.min(1, e.ramp ?? 0)),
     ...(physics instanceof Plane && physics.spec.retract ? { gr: physics.gear } : {}),
     ...(e.turret ? { tu: [e.turret.yaw, e.turret.pitch] as [number, number] } : {}),
+    ...(physics instanceof Boat && physics.spec.sail ? { sl: [Math.round(physics.boom * 100) / 100, physics.luffing ? 1 : 0] as [number, 0 | 1] } : {}),
   };
 }
 
@@ -215,6 +217,7 @@ export class RemoteVehicle {
   private spin = 0;
   /** How far the drawn wheels have turned (see `drawnSpinStep`). */
   private wheelTurn = 0;
+  private sailTime = 0;
   private rotorTurns = 0;
   private flash = 0;
 
@@ -227,7 +230,7 @@ export class RemoteVehicle {
     const spec = specs[model];
     let built = models.get(key);
     if (!built) {
-      built = spec.kind === 'car' ? carModel(spec, paint ?? undefined) : planeModel(spec);
+      built = spec.kind === 'car' ? carModel(spec, paint ?? undefined) : spec.kind === 'boat' ? boatModel(spec) : planeModel(spec);
       models.set(key, built);
     }
     this.rig = new VehicleRig(app, 'remote:' + key, built);
@@ -237,8 +240,9 @@ export class RemoteVehicle {
     const spec = specs[this.model];
     this.rig.root.setPosition(p.x, p.y, p.z);
     this.rig.root.setRotation(new Quat(p.q[0], p.q[1], p.q[2], p.q[3]));
-    this.spin += (p.speed / spec.wheelRadius) * dt;
-    this.wheelTurn = (this.wheelTurn + drawnSpinStep(p.speed / spec.wheelRadius, dt)) % (2 * Math.PI);
+    const wheelRadius = spec.kind === 'boat' ? 1 : spec.wheelRadius;
+    this.spin += (p.speed / wheelRadius) * dt;
+    this.wheelTurn = (this.wheelTurn + drawnSpinStep(p.speed / wheelRadius, dt)) % (2 * Math.PI);
     const roll = new Quat().setFromEulerAngles((-this.wheelTurn * 180) / Math.PI, 0, 0);
     this.rig.wheels.forEach((holder, i) => {
       // The front wheels (listed first) steer.
@@ -248,6 +252,10 @@ export class RemoteVehicle {
     });
     foldGear(this.rig, p.gr ?? 1);
     if (p.tu) aimTurret(this.rig, p.tu[0], p.tu[1]);
+    if (p.sl) {
+      this.sailTime += dt;
+      swingSails(this.rig, p.sl[0], p.sl[1] ? 6 : 0, this.sailTime);
+    }
     if (this.rig.propeller) {
       const turn = ((this.spin * 3 + p.speed) * 180) / Math.PI;
       this.rig.propeller.setLocalEulerAngles(0, 0, turn);
@@ -438,8 +446,8 @@ export class RemotePlayers implements Rides {
     }
     r.vehicle.update(dt, p, this.world, eye);
     const spec = specs[model];
-    const saddle = spec.kind === 'car' && spec.bike ? r.vehicle.saddle : null;
-    if (saddle && spec.kind === 'car') r.walker.ride(dt, saddle, spec.style, p.speed, spec.wheelRadius);
+    const saddle = (spec.kind === 'car' && spec.bike) || spec.kind === 'boat' ? r.vehicle.saddle : null;
+    if (saddle && spec.kind !== 'plane') r.walker.ride(dt, saddle, spec.style, p.speed, spec.kind === 'car' ? spec.wheelRadius : 1);
     else r.walker.person.visible = false;
   }
 

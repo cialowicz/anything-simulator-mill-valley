@@ -379,7 +379,7 @@ export abstract class Vehicle {
    * drag on every hull point under the surface slows it (sinking ≤ ~0.5 m/s) and stops it
    * tumbling.
    */
-  private floatInWater(world: PhysicsWorld) {
+  protected floatInWater(world: PhysicsWorld) {
     const b = this.body;
     const under: V3[] = [];
     for (const p of this.hull) {
@@ -396,6 +396,12 @@ export abstract class Vehicle {
     }
   }
 
+  /**
+   * How far above a hull point a deck counts as the ground under it, m. A boat's is below the
+   * point, so a dock it noses under never lifts it onto the deck.
+   */
+  protected hullReach = 0.5;
+
   /** Stiff, damped, frictional contacts for hull points that dip below the ground. */
   private groundHull(world: PhysicsWorld) {
     const b = this.body;
@@ -403,7 +409,7 @@ export abstract class Vehicle {
     const c = 2 * Math.sqrt(k * b.mass) * 0.35;
     for (const p of this.hull) {
       const w = this.toWorld(p);
-      const hit = world.ground(w.x, w.z, w.y + 0.5);
+      const hit = world.ground(w.x, w.z, w.y + this.hullReach);
       const depth = (hit.y - w.y) * hit.normal.y;
       if (depth <= 0) continue;
       this.hullContact = true;

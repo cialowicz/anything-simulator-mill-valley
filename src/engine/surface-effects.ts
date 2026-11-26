@@ -255,10 +255,10 @@ export class SurfaceEffects {
       const onWater = sim.world.ground(b.x, b.z, surface - 1).y < surface - 0.4 && b.y < surface + 3.5 && b.y > surface - 2;
       const forward = p.body.forward;
       const right = new V3(-forward.z, 0, forward.x).normalize();
-      const length = e.spec.kind === 'car' ? e.spec.length / 2 : e.spec.floats ? e.spec.floats.front : 3;
+      const length = e.spec.kind !== 'plane' ? e.spec.length / 2 : e.spec.floats ? e.spec.floats.front : 3;
       this.emit(`s${e.id}`, sprayRate(onWater, speed), dt, () => {
         const side = this.random() < 0.5 ? -1 : 1;
-        const across = e.spec.kind === 'plane' && e.spec.floats ? e.spec.floats.x : 0.8;
+        const across = e.spec.kind === 'plane' && e.spec.floats ? e.spec.floats.x : e.spec.kind === 'boat' ? e.spec.width * 0.45 : 0.8;
         this.spray.add({
           x: b.x + forward.x * length * 0.7 + right.x * side * across,
           y: surface + 0.2,

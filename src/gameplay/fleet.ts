@@ -3,6 +3,7 @@ import { Kind, pointInRing, type Airfield, type MillValley, type Place } from '.
 import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
 import { mooringRules, seaplaneAnchor, seaplaneBase } from './seaplane-base';
+import { marinaDock, marinas } from './marinas';
 import { layOutParks } from '../world/parks';
 import { airfieldMilitarySpots, baseArrival, militaryVehicleSpots } from '../world/military-base';
 
@@ -45,6 +46,8 @@ export interface Layout {
   places: { name: string; place: Place }[];
   /** The seaplane base's dock, where floatplanes head home to. */
   seaplaneBase?: { x: number; z: number };
+  /** The marinas with docks, for boats to head to ([watercraft](../../specs/40-watercraft.md)). */
+  marinas?: { name: string; x: number; z: number }[];
 }
 
 export const passengerCars: ModelId[] = ['compact', 'coupe', 'hatchback', 'minivan', 'offroad', 'sedan', 'sport', 'suv', 'wagon'];
@@ -273,10 +276,16 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       }
     return null;
   });
-  world.docks = sea ? [sea.dock] : [];
+  // The marinas: a dock at each, its boats moored along it (specs/40-watercraft.md#where-they-are).
+  const harbors = marinas.flatMap((m) => {
+    const dock = marinaDock(world, m);
+    return dock ? [dock] : [];
+  });
+  world.docks = [...(sea ? [sea.dock] : []), ...harbors.map((h) => h.dock)];
   if (sea) vehicles.push({ id: 'beaver', model: 'beaver', ...sea.spots.beaver }, { id: 'cub', model: 'cub', ...sea.spots.cub });
+  harbors.forEach((h, i) => h.spots.forEach((spot) => vehicles.push({ id: `marina-${i}-${spot.model}`, model: spot.model, x: spot.x, z: spot.z, yaw: spot.yaw })));
   const hawkHill = hilltop(37.88359183428171, -122.53014940189036);
-  const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school, hawkHill, ...p.towns, ...p.airstrips.map((s) => s.arrival), ...(sea ? [sea.arrival] : [])];
+  const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school, hawkHill, ...p.towns, ...p.airstrips.map((s) => s.arrival), ...(sea ? [sea.arrival] : []), ...harbors.map((h) => h.arrival)];
   // One more car in each town, and at each of the other airfields.
   for (const [i, town] of p.towns.entries()) {
     const id = `town-${i}`;
@@ -374,8 +383,10 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       ...p.towns.map((t) => ({ name: t.name, place: t })),
       ...p.airstrips.map((s) => ({ name: s.name, place: s.arrival })),
       ...(sea ? [{ name: 'Seaplane base', place: sea.arrival }] : []),
+      ...harbors.map((h) => ({ name: h.name, place: h.arrival })),
     ],
     seaplaneBase: sea ? sea.dock.b : undefined,
+    marinas: harbors.map((h) => ({ name: h.name, x: h.dock.b.x, z: h.dock.b.z })),
   };
 }
 

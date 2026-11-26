@@ -90,6 +90,15 @@ describe('checking an update', () => {
     expect('th' in (parsePose(ride(5, [0, 0, 0, 1])) as RidePose)).toBe(false);
   });
 
+  it("carries a sailboat's boom and whether its sails luff, refusing anything else", () => {
+    expect(parsePose(ride(5, [0, 0, 0, 1], { model: 'sloop', sl: [-0.6, 1] }))).toMatchObject({ sl: [-0.6, 1] });
+    expect(parsePose({ ...ride(5, [0, 0, 0, 1], { model: 'sloop' }), sl: [9, 0] })).toBeNull();
+    expect(parsePose({ ...ride(5, [0, 0, 0, 1], { model: 'sloop' }), sl: [0.2, 2] })).toBeNull();
+    const a = ride(5, [0, 0, 0, 1], { model: 'sloop', sl: [0, 0] }),
+      b = ride(5, [0, 0, 0, 1], { model: 'sloop', sl: [1, 1] });
+    expect(blendPose(a, b, 0.5)).toMatchObject({ sl: [0.5, 1] });
+  });
+
   it('accepts every vehicle in the game, whose ids are camelCase like roadBike', () => {
     for (const model of Object.keys(specs)) expect(parsePose(ride(0, [0, 0, 0, 1], { model })), model).not.toBeNull();
   });

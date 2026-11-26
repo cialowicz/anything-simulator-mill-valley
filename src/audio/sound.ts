@@ -132,6 +132,10 @@ export class SoundSystem {
   private crunch!: GainNode;
   private wind!: GainNode;
   private rustle!: GainNode;
+  /** A boat: water hissing past the hull (its band moves with speed), the hull slapping, sails flapping. */
+  private wash!: { filter: BiquadFilterNode; gain: GainNode };
+  private slap!: GainNode;
+  private luff!: GainNode;
   private prop!: { osc: OscillatorNode; gain: GainNode };
   private jet!: { osc: OscillatorNode; roar: GainNode; gain: GainNode };
   /** A turret's motor whirring as it turns. */
@@ -281,6 +285,27 @@ export class SoundSystem {
     noiseSource().connect(filter('lowpass', 14, 0.7)).connect(swing).connect(crackle.gain);
     this.rustle = voice(noiseSource(), filter('highpass', 1200, 0.5), filter('bandpass', 3400, 0.6), crackle);
     this.rainVoice = voice(noiseSource(), filter('highpass', 1800, 0.4));
+    // Boats (specs/40-watercraft.md#sounds). The wash: noise through a band that brightens
+    // with speed. The slap: low thumps, as slow noise swings a deep rumble's loudness. The
+    // luff: canvas flapping, a band of noise beaten by a fast flutter.
+    const washBand = filter('bandpass', 400, 0.9);
+    this.wash = { filter: washBand, gain: voice(noiseSource(), filter('highpass', 120, 0.5), washBand) };
+    const thump = ctx.createGain();
+    thump.gain.value = 0.5;
+    const thumps = ctx.createGain();
+    thumps.gain.value = 3;
+    noiseSource().connect(filter('lowpass', 4, 0.7)).connect(thumps).connect(thump.gain);
+    this.slap = voice(noiseSource(), filter('lowpass', 240, 0.9), thump);
+    const flap = ctx.createGain();
+    flap.gain.value = 0.5;
+    const flutter = ctx.createOscillator();
+    flutter.type = 'triangle';
+    flutter.frequency.value = 7.5;
+    const depth = ctx.createGain();
+    depth.gain.value = 0.5;
+    flutter.connect(depth).connect(flap.gain);
+    flutter.start();
+    this.luff = voice(noiseSource(), filter('bandpass', 650, 0.7), flap);
 
     // A bicycle's freewheel: one pawl click per 1/60 s, looped and sped up with the wheel.
     const click = ctx.createBuffer(1, Math.round(ctx.sampleRate / 60), ctx.sampleRate);
@@ -504,6 +529,10 @@ export class SoundSystem {
     set(this.crunch.gain, m.crunch);
     set(this.wind.gain, m.wind);
     set(this.rustle.gain, m.rustle);
+    set(this.wash.filter.frequency, m.wash.freq);
+    set(this.wash.gain.gain, m.wash.gain);
+    set(this.slap.gain, m.slap);
+    set(this.luff.gain, m.luff);
     // Recorded airplane engines, once loaded, stand in for the synthesized prop and jet.
     let propGain = m.prop.gain,
       jetGain = m.jet.gain;

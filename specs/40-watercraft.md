@@ -1,0 +1,131 @@
+# Watercraft
+
+**Status** — Approved and implemented
+
+Boats wait at docks in the real marinas around Richardson Bay, Horseshoe Cove, Tiburon and Bolinas Lagoon: a bowrider with an outboard, a jet ski, a sailboat and a big flybridge cruiser. You walk out along a dock (or swim up) and press **E** to take the helm. Every boat floats on the waves you see, rides the Pacific swell, and leaves a wake.
+
+## The boats
+
+| | Bowrider | Jet ski | Sailboat | Cruiser |
+| --- | --- | --- | --- | --- |
+| Model | A 19 ft open bowrider | A three-seat personal watercraft | A 24 ft sloop | A 41 ft flybridge motor yacht |
+| Size | 5.8 × 2.35 m | 3.3 × 1.22 m | 7.3 × 2.6 m, its mast 10.5 m over the water | 12.5 × 4.2 m, 4.9 m to the radar arch |
+| Weight | 1.3 t | 450 kg | 1.6 t, half of it in its keel | 12 t |
+| Power | A 150 hp (110 kW) outboard | A 180 hp (130 kW) engine driving a water jet | 25 m² of sail, and a 6 hp (4.5 kW) outboard | Twin 500 hp (370 kW) diesels on shafts and rudders |
+| Top speed | 20 m/s (45 mph) | 25 m/s (56 mph) | Its hull speed, about 3.3 m/s (7 mph), a little more in a storm | 15 m/s (34 mph) |
+| Hull | Planing | Planing | Displacement, with a deep keel | Planing |
+| Draft at rest | 0.35 m (0.8 m to the bottom of the outboard) | 0.25 m | 1.3 m to the keel's tip | 0.8 m (1.1 m to its propellers) |
+| Seats | 5 | 3, one behind the other | 4 | 8 |
+| Toughness ([explosions](36-explosions.md#toughness)) | 90 points | 60 points | 100 points | 300 points |
+
+## Floating
+
+- **Buoyancy.** Each hull is sampled at a grid of points over its bottom. The water's surface at each point (with the waves and swell, [water](20-water.md#waves)) sets how deep that point sits, and the water pushes it up in proportion. The hull floats where that support equals its weight, at its draft. Pitch and roll come from the same points: a hull heeled or pitched pushes deeper on one side and recovers.
+- **Waves move boats.** Boats bob and pitch over the wind waves and roll over the Pacific swell. Flat out over the swell, a planing boat jumps.
+- **Boats don't sink** in deep water, unlike cars ([water](20-water.md#vehicles-in-the-water)). A boat burnt out by an explosion stays afloat as a charred hull.
+- **Running aground.** On sand, mud or a beach, the hull rests on the ground and slides to a stop on it. The propeller or jet drives only while it's in the water, so the engine can't push a boat across land. **Delete** tows it back to its dock.
+- **Docks and buildings** stop a boat at its sides, like any vehicle's footprint ([driving physics](04-driving-physics.md)), and you still walk along a dock's deck. The seaplane base's dock stays open, as before, since the floatplanes moored at it reach in over its deck. Boats bump each other and other vehicles.
+
+## Driving a powerboat
+
+The bowrider, jet ski and cruiser all drive the same way:
+
+- **W** opens the throttle, **S** reverses at 40% power, and **A/D** steer. Let go and the engine idles, and the boat coasts to a stop.
+- **Thrust** is the engine's power over the boat's speed, held at full speed's worth below 40% of top speed: `η·P / max(v, 0.4·vtop)`, with a propulsive efficiency `η` of 0.6 (0.45 for the jet ski's water jet). The cruiser's thrust holds below 60% of its top speed, so it's slow to get going. Water resistance balances the thrust at top speed. The boat starts with resistance that rises to a **hump**, at about half the square root of gravity times its length (3.8 m/s for the bowrider). Its bow rises as it climbs over the hump. Past the hump, the hull rises **on plane**: up to half its weight is carried by the water's lift rather than buoyancy, it sits higher, and the resistance eases.
+- **Steering.** The outboard, the jet nozzle and the cruiser's rudders turn the boat toward a turning rate set by its tightest turn and its cornering limit: `min(v / R, a / v)`.
+
+  | | Tightest turn (R) | Cornering limit (a) |
+  | --- | --- | --- |
+  | Jet ski | 7 m | 1.5 g |
+  | Bowrider | 12 m | 0.9 g |
+  | Cruiser | 25 m | 0.4 g |
+  | Sailboat | 8 m | 0.5 g |
+
+  The steering works once the boat moves through the water or the engine pushes. With the throttle open at a standstill, the engine can pivot the boat. At idle and stopped, a boat barely turns. Going astern, the steering reverses, as in a car.
+- **Turning at speed**, a planing boat banks into the turn, the jet ski most of all (up to 30°). The hull resists sliding sideways, the jet ski least, so it skids out in tight turns.
+- **The cruiser** feels heavy: it takes several seconds to get going and to stop.
+
+## Sailing
+
+The sailboat sails on the wind ([weather](20-water.md#weather)). It trims its own sails; you choose how much sail to use and where to steer.
+
+- **W/S** haul the sail in or let it out: the sail power, 0 to 100%, holds where you leave it, like an airplane's throttle. It starts at 0% with the sails luffing. **A/D** steer with the rudder, which needs the boat moving through the water.
+- **Hold Space** to run the outboard: up to about 2.5 m/s (6 mph), for light air and getting in and out of the marina.
+- **The wind** blows over the boat as the true wind less the boat's own motion: the apparent wind. It drives the boat by how far off the bow it comes from:
+
+| Apparent wind off the bow | Point of sail | Drive (share of the sail's force) | Heeling force |
+| --- | --- | --- | --- |
+| Under 35° | In irons: the sails luff | 0 | 0 |
+| 35°–55° | Close-hauled | Rising from 0.3 to 0.8 | 1.0 to 0.9 |
+| 55°–80° | Close reach | 0.8 to 1.0 | Falling from 0.9 |
+| 80°–110° | Beam reach: fastest | 1.0 to 0.95 | 0.6 to 0.35 |
+| 110°–150° | Broad reach | Falling to 0.8 | Falling to 0.1 |
+| 150°–180° | Running | Falling to 0.7 | Falling to 0 |
+
+  The sail's force is `½·ρair·A·Cwind·Va²`, times the sail power. Drive pushes the boat forward. The heeling force pushes it sideways at the sail's center of effort, 4.6 m up, so it heels, and the keel resists the leeway.
+- **Heeling.** The keel's ballast rights the boat. Past 22° of heel, the sails ease themselves over the next 12°, the way a crew lets the sheets out in a gust, so the boat never heels much past 30°.
+- **The boom** swings out to leeward with the wind: about 10° close-hauled, 45° on a reach and 80° running. With the sail let out to 0%, or in irons, it swings loose and flaps.
+- **Hull speed.** Its resistance climbs steeply past its hull speed, so it sails at 1–1.5 m/s in clear weather, near hull speed in a breeze, and a little past it in a storm.
+- **The HUD** shows the sail power, the point of sail, and the true wind's speed and direction: **Sail 60% · Beam reach · Wind 13 mph from the W**.
+
+## Riding
+
+- You sit at the helm, seen from outside: astride the jet ski, at the wheel of the bowrider, the tiller of the sailboat, and up on the cruiser's flybridge.
+- **Getting on.** Walk within 3 m of a boat's side on its dock, or swim up to it, and press **E**. **Getting off.** Stopped at a dock, you step out onto the dock. Out on the water, you jump in and swim. Faster than 4 m/s, you tumble into the water.
+- Friends ride along in the other seats ([multiplayer](31-multiplayer.md#riding-together)) and see the boat, its boom and its wake as you do.
+- **R** turns a capsized boat back upright where it floats; the touch screen shows an **Upright** button. **Delete** tows a boat back to its dock.
+- Boats more than 250 m from you, with nobody aboard, float on calm water and soon sleep, to save work. The waves wake them as you come near.
+- **On the HUD**, a powerboat shows its throttle and **On the plane**, or **Aground**. The pointer leads straight to the nearest marina, with no roads to follow on the water.
+
+## Sounds
+
+- **Engines** are made with the [engine model](10-sound.md#engines), not recordings:
+  - The bowrider's outboard is a V6 four-stroke.
+  - The jet ski's is a high-revving triple.
+  - The cruiser's twin diesels thrum low.
+  - The sailboat's little outboard is a buzzy single.
+  
+  A boat's revs follow the throttle more than its speed, as a propeller loads the engine. They climb as it comes onto the plane.
+- **Water** hisses past the hull louder and brighter with speed. The hull slaps as it pitches over the waves.
+- **The sails flap** while they luff: in irons, let out, or in a gust.
+
+## Where they are
+
+Each marina gets a wooden dock from the shore out into water deep enough for its boats (as at the [seaplane base](05-flight.md#seaplanes)), with its boats moored along both sides, bows out toward open water. A dock is placed only where there's a shore within reach and room for every boat.
+
+| Marina | Where | Boats |
+| --- | --- | --- |
+| Schoonmaker Point Marina | Sausalito | Bowrider, jet ski, sailboat |
+| Clipper Yacht Harbor | Sausalito | Cruiser, sailboat |
+| Richardson Bay Marina | Sausalito, by Kappas Marina | Bowrider, jet ski |
+| Sausalito Yacht Club | Downtown Sausalito | Sailboat, cruiser |
+| Travis Marina | Horseshoe Cove, under the Golden Gate Bridge | Bowrider, cruiser |
+| Corinthian Yacht Club | Tiburon | Sailboat, jet ski |
+| Bolinas Lagoon | Off Wharf Road, Bolinas | Bowrider, jet ski |
+
+- Each marina is a fast-travel place in the pause menu. You arrive on its dock, near the shore end.
+- On foot or in a boat, the HUD points to the nearest marina.
+
+## Acceptance checks
+
+These checks are unit tests in `tests/unit/boats.test.ts`, `tests/unit/marinas.test.ts` and `tests/unit/models.test.ts`, except where marked.
+
+| Check | Pass condition |
+| --- | --- |
+| Floating | Each boat set down on calm water settles at its draft within 5 cm, level, and falls asleep. Dropped from 1 m, it bobs and settles without sinking. It rides up and down with a wave under it. |
+| Righting | Heeled 30° and let go, each boat rights itself. The sailboat rights from 60°. |
+| Top speed | Flat out on calm water for 60 s, each powerboat reaches its top speed within 10%. |
+| Planing | The bowrider's resistance peaks near its hump speed. At 15 m/s it sits at least 8 cm higher than at rest. |
+| Steering | At full speed and full steer, each powerboat turns a circle within 30% of its turning radius. Stopped at idle, a full steer turns it less than 0.1 rad/s. |
+| Reverse | **S** from a standstill backs the bowrider up. |
+| Jet ski | It banks at least 15° into a full-speed turn. Sliding sideways, it sheds less of that speed per second than the bowrider. |
+| Aground | A boat driven at a beach stops on it. On the sand, full throttle doesn't move it. |
+| Sailing | With 6 m/s of wind from abeam, 100% sail drives the sailboat past 2 m/s within 60 s. Pointing 20° off the wind, it gets no drive and drifts back. With 0% sail, it gets no drive. It sails faster on a reach than close-hauled. In 16 m/s of wind it heels less than 35°. |
+| Outboard | Holding Space on a calm day, the sailboat motors at 2–3 m/s. |
+| Docks | Every moored boat and floatplane starts clear of every solid dock. At each marina the map has water for, a dock runs from dry land out over water at least as deep as its deepest boat's draft plus 0.3 m. Every boat on it floats there, clear of the dock, the shore and each other, bow toward open water. |
+| Fleet | The map's layout includes each boat model at least once. Every marina with a dock is a fast-travel place, with a boat within 40 m of where you arrive. |
+| At the helm | Swimming up to a boat, **E** boards it. **W** drives a bowrider past 8 m/s in 6 s, and **E** at speed drops you in the water. A sailboat's sail power holds where **W** leaves it, and **Space** motors it along. **R** rights a capsized boat where it floats. |
+| Models | Each boat's model is as long and wide as its spec, its keel reaching down to the spec's, under 2,500 triangles, with the skipper's seat under the eye. The sailboat's mainsail swings about its mast and its jib about its tack. |
+| Touch | A powerboat has no Brake button; the sailboat's Space button is **Motor**; a capsized boat shows **Upright** (`tests/unit/touch-layout.test.ts`). |
+| Sounds | Each boat's engine is one of the engine model's profiles. Its revs rise with the throttle at a standstill. Water hiss grows with speed. Luffing sails make a flapping sound. |
+| In the browser (e2e, `tests/e2e/40-watercraft.spec.ts`) | Fast-travel to a marina, walk to the bowrider and get in. **W** speeds it up across the water, and the HUD shows its speed. **E** at speed drops you in the water, swimming. The sailboat shows its sail power and the wind on the HUD. |

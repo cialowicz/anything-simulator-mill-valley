@@ -96,7 +96,7 @@ The server checks every update: numbers must be finite and inside the map, and n
 - **Big moves:** a move of more than 50 m between two updates, such as a teleport, jumps straight there instead of sliding.
 - **Characters:** each player looks like their own character from the creator. A player's look goes to the server on joining and whenever it changes.
 - **On foot** they walk, run, jump, swim, dive, hang under a parachute, carry their weapon and tumble as they do on their own screen.
-- **In a car or plane** you see the vehicle, with spinning wheels or propellers, steered front wheels, the siren's lights and the ramp. **On a bike or motorcycle** their character rides it.
+- **In a car or plane** you see the vehicle, with spinning wheels or propellers, steered front wheels, the siren's lights and the ramp. **On a bike or motorcycle** their character rides it. **In a boat** their character sits at the helm, and a sailboat's boom swings out (and its sails flap) as on their screen ([watercraft](40-watercraft.md)).
 - **Name tags** hang just above heads, or a vehicle's roof, within 150 m, underlined in the player's color. The big map covers them.
 - **Leaving:** a player who stops sending for 3 seconds, or whose seat is away, disappears until they send again. The 3 seconds count against the newest news from the server, not the device's clock, so a device that stalled for a moment (its messages still waiting) doesn't lose everyone, or the ride it's in.
 

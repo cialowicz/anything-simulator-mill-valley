@@ -36,7 +36,7 @@ describe('seats', () => {
     expect(points[0]).toEqual(spec.eye);
     for (let i = 0; i < points.length; i++)
       for (let j = i + 1; j < points.length; j++) expect(Math.hypot(...points[i].map((v, k) => v - points[j][k])), `${i} and ${j}`).toBeGreaterThan(0.35);
-    const half = spec.kind === 'car' ? spec.width / 2 : spec.wingspan / 2;
+    const half = spec.kind === 'plane' ? spec.wingspan / 2 : spec.width / 2;
     for (const [x, y, z] of points) {
       expect(Math.abs(x)).toBeLessThan(half);
       expect(y).toBeGreaterThan(0.3);

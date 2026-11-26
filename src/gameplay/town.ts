@@ -137,8 +137,8 @@ export interface SharedTownLink {
 export function poseFootprint(model: ModelId, x: number, y: number, z: number, yaw: number) {
   const spec = specs[model];
   const length = spec.length;
-  const width = spec.kind === 'car' ? spec.width : 1.6;
-  const height = spec.kind === 'car' ? spec.height : 2.5;
+  const width = spec.kind !== 'plane' ? spec.width : 1.6;
+  const height = spec.kind === 'car' ? spec.height : spec.kind === 'boat' ? spec.depth + 0.8 : 2.5;
   const fx = -Math.sin(yaw),
     fz = -Math.cos(yaw);
   // Circles run from the nose (z = 0) backward, centered on the drawn origin.

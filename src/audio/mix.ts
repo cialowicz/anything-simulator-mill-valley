@@ -2,7 +2,7 @@
 // pitch and loudness, and how town sounds fade and pan. The Web Audio graph in sound.ts
 // follows these targets; keeping them pure makes them testable.
 import type { Surface } from '../physics/world';
-import type { CarStyle, PlaneSpec, VehicleSpec } from '../gameplay/vehicles';
+import type { BoatStyle, CarStyle, PlaneSpec, VehicleSpec } from '../gameplay/vehicles';
 import type { Vec } from './spatial';
 import type { LoopName } from './samples';
 
@@ -99,7 +99,37 @@ export const engines = {
   turbine: engine({ name: 'turbine', firing: fourFiring, idle: 1000, redline: 3000, muffler: 350, rough: 0.05, intake: 0.2, level: 0.35, clatter: 0, response: 0.08 }),
   // The cruiser's deep, loping V-twin through long straight pipes.
   vTwin: engine({ name: 'vTwin', firing: [0, 405], bank: [0, 1], idle: 800, redline: 5500, pipe: [1.5, 1.62], muffler: 900, rough: 0.4, crackle: 0.04, intake: 0.5, level: 1.3, clatter: 0.35, response: 0.03 }),
+  // Boats (specs/40-watercraft.md#sounds). The bowrider's 150 hp V6 four-stroke outboard, its
+  // exhaust out through the propeller's hub under the water: a muffled, even burble.
+  outboard: engine({ name: 'outboard', firing: [0, 120, 240, 360, 480, 600], bank: [0, 1, 0, 1, 0, 1], idle: 700, redline: 5800, pipe: [0.7, 0.7], muffler: 650, rough: 0.12, intake: 0.55, level: 1.0, clatter: 0.12, response: 0.05 }),
+  // The jet ski's high-revving triple, in a hull with a short wet exhaust.
+  triple: engine({ name: 'triple', firing: [0, 240, 480], idle: 1600, redline: 8000, pipe: [0.6, 0.6], muffler: 1500, rough: 0.16, crackle: 0.03, intake: 0.75, level: 1.05, clatter: 0.2, response: 0.025 }),
+  // The cruiser's twin diesels, thrumming low through wet exhausts at the transom.
+  marineDiesel: engine({
+    name: 'marineDiesel',
+    firing: [0, 90, 180, 270, 360, 450, 540, 630],
+    bank: [0, 1, 1, 0, 1, 0, 0, 1],
+    idle: 650,
+    redline: 2400,
+    pipe: [3.2, 3.4],
+    muffler: 420,
+    rough: 0.18,
+    intake: 0.35,
+    level: 0.9,
+    clatter: 0.45,
+    response: 0.09,
+  }),
+  // The sailboat's little 6 hp outboard: a buzzy single.
+  smallOutboard: engine({ name: 'smallOutboard', firing: [0], idle: 1200, redline: 5500, pipe: [0.4, 0.4], muffler: 2200, rough: 0.3, intake: 0.5, level: 0.7, clatter: 0.35, response: 0.02 }),
 } satisfies Record<string, EngineProfile>;
+
+/** The engine in each boat. */
+export function engineForBoat(style: BoatStyle): EngineProfile {
+  return style === 'runabout' ? engines.outboard : style === 'jetski' ? engines.triple : style === 'yacht' ? engines.marineDiesel : engines.smallOutboard;
+}
+
+/** A boat engine's RPM at `revs` (0 idle, 1 redline): its propeller loads it, so it follows the throttle more than the speed. */
+export const boatRpm = (engine: EngineProfile, revs: number) => engine.idle + (engine.redline - engine.idle) * Math.max(0, Math.min(1, revs));
 
 /** The engine in a car, bike or NPC car of this style. */
 export function engineForStyle(style: CarStyle): EngineProfile {
@@ -134,7 +164,7 @@ export function engineForStyle(style: CarStyle): EngineProfile {
   }
 }
 
-export const engineOf = (spec: VehicleSpec) => (spec.kind === 'car' ? engineForStyle(spec.style) : engines.four);
+export const engineOf = (spec: VehicleSpec) => (spec.kind === 'car' ? engineForStyle(spec.style) : spec.kind === 'boat' ? engineForBoat(spec.style) : engines.four);
 
 /** Whether rain drums on a roof over you: seated in first person in anything but a bike. */
 export const underRoof = (firstPerson: boolean, spec: VehicleSpec | undefined) => firstPerson && !!spec && !(spec.kind === 'car' && spec.bike);
@@ -225,6 +255,11 @@ export interface SoundState {
   seeker?: 'off' | 'search' | 'locking' | 'locked';
   /** NPC cruisers with their sirens on: distance (m), Doppler factor and world position. */
   sirens?: { distance: number; doppler: number; at: Vec }[];
+  /**
+   * In a boat: how fast the hull slaps over the waves (m/s), and how hard its sails luff (0–1).
+   * The water hisses past by `speed`.
+   */
+  boat?: { slap: number; luff: number };
 }
 
 export const silentState: SoundState = {
@@ -287,6 +322,10 @@ export interface Mix {
   seeker: { freq: number; gain: number };
   /** The two nearest NPC sirens, nearest first: loudness, Doppler factor and position. */
   sirens: { gain: number; rate: number; at: Vec }[];
+  /** A boat: water hissing past the hull (its band's center, Hz), the hull slapping, and the sails flapping. */
+  wash: { freq: number; gain: number };
+  slap: number;
+  luff: number;
 }
 
 /** Distance fade: full up close, silent at `range` (120 m for sounds around town). */
@@ -347,6 +386,9 @@ export function mixFor(s: SoundState): Mix {
     vulcan: { freq: 100, gain: 0 },
     seeker: { freq: 400, gain: 0 },
     sirens: [0, 1].map(() => ({ gain: 0, rate: 1, at: { x: 0, y: 0, z: 0 } })),
+    wash: { freq: 400, gain: 0 },
+    slap: 0,
+    luff: 0,
   };
   if (v === 0) return mix;
   // The F-16 (specs/39-military-vehicles.md#sounds): the Vulcan's six barrels buzz at 100 rounds
@@ -391,7 +433,14 @@ export function mixFor(s: SoundState): Mix {
       }
     }
     const slide = Math.min(1, s.skid);
-    if (paved(s.surface)) mix.squeal = v * 0.35 * slide;
+    if (s.boat) {
+      // Water: a low swish when slow, a bright hiss of spray on the plane; the hull slapping
+      // down over the waves; the sails flapping when they luff.
+      const pace = Math.min(1, s.speed / 20);
+      mix.wash = { freq: 350 + 2200 * pace, gain: v * (0.04 + 0.3 * Math.sqrt(pace)) * Math.min(1, s.speed / 0.8) };
+      mix.slap = v * 0.35 * Math.min(1, s.boat.slap / 1.2);
+      mix.luff = v * 0.22 * Math.min(1, s.boat.luff);
+    } else if (paved(s.surface)) mix.squeal = v * 0.35 * slide;
     else mix.crunch = v * 0.4 * Math.min(1, slide + s.speed / 30);
     // Out in the open on two wheels, the wind roars more.
     mix.wind = v * (s.bike ? Math.min(0.75, wind * 1.5) : wind);

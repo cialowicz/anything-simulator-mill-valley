@@ -15,10 +15,29 @@ import { touchPrompt } from '../controls/touch-layout';
 import { Helicopter } from '../physics/helicopter';
 import { surfaceLabel } from '../physics/world';
 import { waterName } from '../gameplay/water';
+import { gunOf } from '../gameplay/vehicles';
+import type { Boat } from '../physics/boat';
 
 const compass = (dx: number, dz: number) =>
   ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8];
 const time = (seconds: number) => seconds.toFixed(2) + ' s';
+
+/**
+ * A boat's details line: a powerboat's throttle and whether it's planing; a sailboat's sail
+ * power, point of sail and the true wind (specs/40-watercraft.md#sailing).
+ */
+export function boatDetails(boat: Boat, wind: { x: number; z: number }) {
+  if (boat.spec.drive === 'sail') {
+    const speed = Math.hypot(wind.x, wind.z);
+    // The wind is named for where it blows from.
+    const from = speed > 0.3 ? ` from the ${compass(-wind.x, -wind.z)}` : '';
+    const motor = boat.controls.motor ? ' · Outboard running' : '';
+    return `Sail ${Math.round(boat.controls.sail * 100)}% · ${boat.pointOfSail} · Wind ${speedText(speed)}${from}${motor}`;
+  }
+  const t = boat.controls.throttle;
+  const power = t > 0 ? `${Math.round(t * 100)}% ahead` : t < 0 ? 'Astern' : 'Idle';
+  return `${power}${boat.planing > 0.5 ? ' · On the plane' : boat.afloat ? '' : ' · Aground'}`;
+}
 
 export function createHud(
   game: Simulation,
@@ -93,7 +112,8 @@ export function createHud(
     set('view', game.firstPerson ? 'First person' : 'Third person');
     set('mode', name);
     const racing = game.mode === game.layout.raceVehicle;
-    set('activity', plane ? (plane.airborne ? 'Flying' : 'Airfield') : racing ? 'Muddy time trial' : c ? 'Driving' : 'Free roam');
+    const boat = game.boat;
+    set('activity', plane ? (plane.airborne ? 'Flying' : 'Airfield') : racing ? 'Muddy time trial' : boat ? (boat.spec.drive === 'sail' ? 'Sailing' : 'Boating') : c ? 'Driving' : 'Free roam');
     // Objective and a pointer to the next thing worth doing.
     let objective: string;
     let target: { x: number; z: number; label: string } | null = null;
@@ -145,6 +165,15 @@ export function createHud(
             if (d < best) (best = d), (target = { x: b.x, z: b.z, label: e.spec.name.split(' · ')[0] });
           }
       }
+    } else if (boat) {
+      // Boats (specs/40-watercraft.md): anywhere on the water, pointed at the nearest marina.
+      objective = boat.spec.drive === 'sail' ? (boat.luffing ? 'Haul in the sail · W · and steer across the wind' : 'Sail anywhere on the water') : 'Cruise anywhere on the water';
+      const p = game.active;
+      let best = Infinity;
+      for (const m of game.layout.marinas ?? []) {
+        const d = Math.hypot(m.x - p.x, m.z - p.z);
+        if (d < best) (best = d), (target = { x: m.x, z: m.z, label: m.name });
+      }
     } else if (c) {
       objective = 'Drive anywhere in Mill Valley';
       const t = world.places.trailhead;
@@ -162,7 +191,7 @@ export function createHud(
       }
     }
     set('objective', objective);
-    directions(p, target, plane !== undefined, c !== undefined);
+    directions(p, target, plane !== undefined || boat !== undefined, c !== undefined);
     if (racing && game.best !== null) set('record', 'Session best · ' + time(game.best));
     else if (target) {
       const d = Math.hypot(target.x - p.x, target.z - p.z);
@@ -177,6 +206,9 @@ export function createHud(
       // Retractable gear (specs/05-flight.md#retractable-gear).
       const gear = plane.spec.retract ? ` · ${plane.gear >= 1 ? 'Gear down' : plane.gear <= 0 ? 'Gear up' : 'Gear moving'}` : '';
       set('details', `${heightText(p.y)} up · ${climbText(climb)} · ${power}${gear}${condition}`);
+    } else if (boat && c) {
+      set('speed', speedText(p.speed));
+      set('details', boatDetails(boat, game.water?.wind?.() ?? { x: 0, z: 0 }) + ` · ${Math.round(c.condition)}% condition`);
     } else if (c) {
       set('speed', speedText(p.speed));
       const car = game.car;
@@ -254,6 +286,8 @@ export function createHud(
       else if (c.burning !== undefined) prompt = '🔥 On fire! Get out · E';
       else if (c.burnt) prompt = 'Burnt out · Delete to tow';
       else if (game.car && self.retry()) prompt = 'R · Race again';
+      else if (game.boat && game.boat.body.up.y < 0.6) prompt = 'R · Turn the boat upright';
+      else if (game.boat && Math.abs(p.speed) > 4) prompt = 'E · Jump in the water';
       else if (game.car && Math.abs(p.speed) > 4) prompt = 'E · Jump out (ouch!)';
       else if (plane?.crashed) prompt = 'Delete · Reset aircraft';
       else if (plane?.stalled) prompt = '⚠ Stall! Lower the nose and add throttle';
@@ -274,6 +308,10 @@ export function createHud(
         ? `Look down to fly forward, up to slow · Mouse turns · W/S collective · A/D sidestep · Space hover · ${c?.spec.kind === 'plane' && c.spec.gun ? 'Click gun · F rockets · Right button look · ' : ''}Tab map · V view · Delete reset · Esc pause`
         : plane
         ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or [ ] trim · C center · Right button look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.retract ? 'G gear · ' : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}${c?.spec.kind === 'plane' && c.spec.fighter ? 'Click gun · F missile · ' : ''}Tab map · V view · Delete reset · Esc pause`
+        : boat
+          ? boat.spec.drive === 'sail'
+            ? 'W haul in the sail · S let it out · A/D steer · Space outboard · Tab map · V view · Delete tow to the dock · Esc pause'
+            : 'W ahead · S slow/astern · A/D steer · Tab map · V view · Delete tow to the dock · Esc pause'
         : c
           ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · ${c?.spec.kind === 'car' && c.spec.style === 'police' ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`
           : game.binoculars
@@ -290,7 +328,7 @@ export function createHud(
     const mounted = c?.loadout?.weapon ? c.loadout : null;
     const power = game.powers.current;
     // A Humvee's or tank's turret (specs/39-military-vehicles.md).
-    const turret = c && game.mode === c.id ? (c.spec.kind === 'car' ? c.spec.turret : c.spec.gun) : undefined;
+    const turret = c && game.mode === c.id ? gunOf(c.spec) : undefined;
     const fighter = c && game.mode === c.id && c.spec.kind === 'plane' ? c.spec.fighter : undefined;
     weapon.hidden = !armory.current && !mounted && !power && !turret && !fighter;
     let ammo = '';
@@ -363,7 +401,8 @@ export function createHud(
     if (flying) {
       flightTarget = dest;
       const dist = Math.hypot(dest.x - p.x, dest.z - p.z);
-      return show('↑', `Fly to ${dest.label} · ${compass(dest.x - p.x, dest.z - p.z)}`, distanceText(dist));
+      // On the water there are no roads to follow: steer straight for it, as in the air.
+      return show('↑', `${game.boat ? 'Head' : 'Fly'} to ${dest.label} · ${compass(dest.x - p.x, dest.z - p.z)}`, distanceText(dist));
     }
     nav.update(p, driving ? 'drive' : 'walk', game.time);
     if (nav.arrived && typeof choice === 'number') {
@@ -780,7 +819,7 @@ export function createHud(
     }
     // A crosshair for guns, a dot for the bat.
     const gunner = game.current?.spec;
-    const aimingTurret = Boolean(gunner && (gunner.kind === 'car' ? gunner.turret : gunner.gun)) && game.mode === game.current?.id;
+    const aimingTurret = Boolean(gunner && gunOf(gunner)) && game.mode === game.current?.id;
     if (((game.armory.current || game.aimingPower) && !game.binoculars && game.mode === 'foot' && !game.helpless && !game.paused) || (aimingTurret && !game.paused)) {
       const cx = w / 2,
         cy = h / 2;

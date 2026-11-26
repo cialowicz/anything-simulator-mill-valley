@@ -1,0 +1,388 @@
+// Watercraft physics (specs/40-watercraft.md): floating, righting, powerboats, sailing,
+// running aground, and the boats' engine sounds.
+import { describe, expect, it } from 'vitest';
+import { Boat, boatRules, pointOfSail, sailCoefficients } from '../../src/physics/boat';
+import { flatWorld, type PhysicsWorld } from '../../src/physics/world';
+import { Quat, V3 } from '../../src/physics/math';
+import { boatIds, specs, type BoatSpec } from '../../src/gameplay/vehicles';
+import { boatRpm, engineOf, engines, mixFor, silentState } from '../../src/audio/mix';
+import { hold, testGame } from './helpers';
+
+const dt = 1 / 120;
+const rad = Math.PI / 180;
+const all = boatIds.map((id) => specs[id] as BoatSpec);
+const powerboats = all.filter((s) => s.drive !== 'sail');
+const sloop = specs.sloop as BoatSpec;
+
+/** Open water 12 m deep. */
+const bay = () => flatWorld({ height: () => -12, waterLevel: 0, surface: 'water' });
+
+function afloat(spec: BoatSpec, world: PhysicsWorld = bay(), yaw = 0) {
+  const boat = new Boat(spec);
+  boat.place(world, 0, 0, yaw);
+  boat.body.wake();
+  boat.driven = true;
+  return { boat, world };
+}
+
+function run(boat: Boat, world: PhysicsWorld, seconds: number, controls: Partial<Boat['controls']> = {}, each?: (t: number) => boolean | void) {
+  boat.controls = { ...boat.controls, ...controls };
+  for (let t = 0; t < seconds; t += dt) {
+    boat.step(dt, world);
+    if (each?.(t)) return;
+  }
+}
+
+/** Height of the hull's bottom (the model's origin) below the water: the draft. */
+const draftOf = (boat: Boat) => -(boat.body.position.y - boat.body.up.y * boat.cgHeight);
+const heelOf = (boat: Boat) => Math.abs(Math.asin(Math.max(-1, Math.min(1, boat.body.right.y))));
+const flat = (boat: Boat) => Math.hypot(boat.body.velocity.x, boat.body.velocity.z);
+
+describe('the boats', () => {
+  it('are a bowrider, a jet ski, a sailboat and a cruiser', () => {
+    expect(all.map((s) => s.style).sort()).toEqual(['jetski', 'runabout', 'sloop', 'yacht']);
+    for (const s of all) {
+      expect(s.kind).toBe('boat');
+      expect(s.seats).toBeGreaterThan(0);
+      expect(s.draft).toBeGreaterThan(0);
+      expect(s.draft).toBeLessThan(s.depth);
+    }
+    expect(specs.jetski.seats).toBe(3);
+    expect(specs.yacht.seats).toBe(8);
+    expect(sloop.sail).toBeDefined();
+  });
+});
+
+describe.each(all.map((s) => [s.name, s] as const))('%s', (_, spec) => {
+  it('settles at its draft on calm water, level, and falls asleep', () => {
+    const { boat, world } = afloat(spec);
+    boat.driven = false;
+    run(boat, world, 8);
+    expect(Math.abs(draftOf(boat) - spec.draft)).toBeLessThan(0.05);
+    expect(Math.abs(Math.asin(boat.body.forward.y))).toBeLessThan(1.5 * rad);
+    expect(heelOf(boat)).toBeLessThan(1 * rad);
+    expect(boat.afloat).toBe(true);
+    expect(boat.body.sleeping).toBe(true);
+  });
+
+  it('dropped from a meter up, bobs and settles without sinking', () => {
+    const { boat, world } = afloat(spec);
+    boat.body.position = boat.body.position.add(new V3(0, 1, 0));
+    let deepest = 0;
+    run(boat, world, 10, {}, () => {
+      deepest = Math.max(deepest, draftOf(boat));
+    });
+    expect(deepest).toBeLessThan(spec.depth + 0.3);
+    expect(Math.abs(draftOf(boat) - spec.draft)).toBeLessThan(0.05);
+  });
+
+  it('rides up and down with a wave under it', () => {
+    const world = bay();
+    const boat = new Boat(spec);
+    let time = 0;
+    boat.waterAt = (x) => 0.4 * Math.sin((2 * Math.PI * (x - 3 * time)) / 40);
+    boat.place(world, 0, 0, 0);
+    boat.body.wake();
+    let low = Infinity,
+      high = -Infinity;
+    run(boat, world, 20, {}, (t) => {
+      time = t;
+      if (t > 8) {
+        low = Math.min(low, boat.body.position.y);
+        high = Math.max(high, boat.body.position.y);
+      }
+    });
+    expect(high - low).toBeGreaterThan(0.4);
+  });
+
+  it('rights itself from 30° of heel', () => {
+    const { boat, world } = afloat(spec);
+    boat.body.orientation = Quat.fromYawPitchRoll(0, 0, 30 * rad);
+    run(boat, world, 12);
+    expect(heelOf(boat)).toBeLessThan(3 * rad);
+    expect(boat.body.up.y).toBeGreaterThan(0.99);
+  });
+});
+
+describe('the sailboat', () => {
+  it('rights itself from 60° of heel on its keel', () => {
+    const { boat, world } = afloat(sloop);
+    boat.body.orientation = Quat.fromYawPitchRoll(0, 0, 60 * rad);
+    run(boat, world, 15);
+    expect(heelOf(boat)).toBeLessThan(3 * rad);
+  });
+});
+
+describe.each(powerboats.map((s) => [s.name, s] as const))('%s under power', (_, spec) => {
+  it('reaches its top speed within 10% flat out', () => {
+    const { boat, world } = afloat(spec);
+    run(boat, world, 60, { throttle: 1 });
+    expect(boat.speed).toBeGreaterThan(spec.topSpeed * 0.9);
+    expect(boat.speed).toBeLessThan(spec.topSpeed * 1.1);
+  });
+
+  it('turns a circle near its turning radius at full speed and full steer', () => {
+    const { boat, world } = afloat(spec);
+    run(boat, world, 40, { throttle: 1 });
+    run(boat, world, 8, { throttle: 1, steer: 1 });
+    // Steady: how far it travels per radian it turns.
+    let travelled = 0,
+      turned = 0;
+    run(boat, world, 3, {}, () => {
+      travelled += flat(boat) * dt;
+      turned += boat.body.angular.y * dt;
+    });
+    const radius = travelled / Math.abs(turned);
+    const speed = flat(boat);
+    const expected = Math.max(spec.turnRadius, (speed * speed) / (spec.cornering * 9.81));
+    expect(radius).toBeGreaterThan(expected * 0.7);
+    expect(radius).toBeLessThan(expected * 1.3);
+    // A turn to the right (D) turns the bow right: the yaw falls.
+    expect(turned).toBeLessThan(0);
+  });
+
+  it('barely turns stopped at idle', () => {
+    const { boat, world } = afloat(spec);
+    run(boat, world, 3, { throttle: 0, steer: 1 });
+    expect(Math.abs(boat.body.angular.y)).toBeLessThan(0.1);
+  });
+
+  it('backs up on S', () => {
+    const { boat, world } = afloat(spec);
+    run(boat, world, 6, { throttle: -1 });
+    expect(boat.speed).toBeLessThan(-0.8);
+  });
+});
+
+describe('planing', () => {
+  it("peaks the bowrider's resistance near its hump speed", () => {
+    const spec = specs.runabout as BoatSpec;
+    const hump = boatRules.humpSpeed(spec);
+    expect(hump).toBeGreaterThan(3);
+    expect(hump).toBeLessThan(4.5);
+    const share = (u: number) => boatRules.resistance(spec, u) / (spec.mass * 9.81) - boatRules.skin(spec) * u * u;
+    expect(share(hump)).toBeGreaterThan(share(hump * 0.6));
+    expect(share(hump)).toBeGreaterThan(share(hump * 2.5));
+  });
+
+  it('lifts the bowrider at least 8 cm on the plane at 15 m/s', () => {
+    const spec = specs.runabout as BoatSpec;
+    const { boat, world } = afloat(spec);
+    const rest = boat.body.position.y;
+    // Throttle held to cruise near 15 m/s.
+    for (let t = 0; t < 40; t += dt) {
+      boat.controls = { ...boat.controls, throttle: boat.speed < 15 ? 1 : 0.3 };
+      boat.step(dt, world);
+    }
+    expect(boat.speed).toBeGreaterThan(13);
+    expect(boat.planing).toBeGreaterThan(0.5);
+    expect(boat.body.position.y - rest).toBeGreaterThan(0.08);
+  });
+});
+
+describe('the jet ski', () => {
+  it('banks at least 15° into a full-speed turn', () => {
+    const { boat, world } = afloat(specs.jetski as BoatSpec);
+    run(boat, world, 30, { throttle: 1 });
+    let most = 0;
+    run(boat, world, 4, { throttle: 1, steer: -1 }, () => {
+      most = Math.max(most, heelOf(boat));
+    });
+    expect(most).toBeGreaterThan(15 * rad);
+    // Into the turn: turning left (A), the left side goes down.
+    expect(boat.body.right.y).toBeGreaterThan(0);
+  });
+
+  it('slides sideways longer than the bowrider', () => {
+    const shed = (spec: BoatSpec) => {
+      const { boat, world } = afloat(spec);
+      boat.body.velocity = new V3(6, 0, 0);
+      run(boat, world, 1);
+      return 6 - Math.abs(boat.body.velocity.x);
+    };
+    expect(shed(specs.jetski as BoatSpec)).toBeLessThan(shed(specs.runabout as BoatSpec));
+  });
+});
+
+describe('running aground', () => {
+  /** Water to x = 60, then a beach rising 1 in 15 onto dry sand. */
+  const beach = () => flatWorld({ height: (x) => Math.min(3, -2 + Math.max(0, x - 40) / 15), waterLevel: 0, surface: (x) => (x > 70 ? 'sand' : 'water') });
+
+  it('stops a bowrider driven at a beach', () => {
+    const world = beach();
+    const boat = new Boat(specs.runabout as BoatSpec);
+    boat.place(world, -80, 0, -Math.PI / 2);
+    boat.body.wake();
+    boat.driven = true;
+    run(boat, world, 30, { throttle: 0.6 });
+    const stop = boat.body.position.x;
+    expect(stop).toBeLessThan(140);
+    run(boat, world, 4, { throttle: 0.6 });
+    expect(Math.abs(boat.body.position.x - stop)).toBeLessThan(1);
+    expect(boat.hullContact).toBe(true);
+  });
+
+  it("can't drive on dry sand", () => {
+    const world = beach();
+    const boat = new Boat(specs.runabout as BoatSpec);
+    boat.place(world, 120, 0, -Math.PI / 2);
+    boat.body.wake();
+    boat.driven = true;
+    run(boat, world, 5, { throttle: 1 });
+    expect(Math.hypot(boat.body.position.x - 120, boat.body.position.z)).toBeLessThan(0.5);
+    expect(boat.afloat).toBe(false);
+  });
+});
+
+describe('sailing', () => {
+  /** The wind blowing from the boat's right side (it heads north, -z; the wind blows west, -x). */
+  function sail(windSpeed: number, offBow: number, power: number, seconds: number) {
+    const { boat, world } = afloat(sloop);
+    // Wind from `offBow` off the starboard bow: it comes from that direction and blows the other way.
+    const from = new V3(Math.sin(offBow), 0, -Math.cos(offBow));
+    boat.windAt = () => ({ x: -from.x * windSpeed, z: -from.z * windSpeed });
+    let heel = 0;
+    run(boat, world, seconds, { sail: power }, () => {
+      heel = Math.max(heel, heelOf(boat));
+    });
+    return { boat, heel };
+  }
+
+  it('names the points of sail and gives no drive in irons', () => {
+    expect(pointOfSail(20 * rad)).toBe('In irons');
+    expect(pointOfSail(45 * rad)).toBe('Close-hauled');
+    expect(pointOfSail(90 * rad)).toBe('Beam reach');
+    expect(pointOfSail(130 * rad)).toBe('Broad reach');
+    expect(pointOfSail(175 * rad)).toBe('Running');
+    expect(sailCoefficients(20 * rad)).toEqual({ drive: 0, heel: 0 });
+    expect(sailCoefficients(90 * rad).drive).toBeGreaterThan(sailCoefficients(45 * rad).drive);
+    expect(sailCoefficients(45 * rad).heel).toBeGreaterThan(sailCoefficients(150 * rad).heel);
+  });
+
+  it('beats 2 m/s on a beam reach in a 6 m/s breeze', () => {
+    const { boat } = sail(6, 90 * rad, 1, 60);
+    expect(boat.speed).toBeGreaterThan(2);
+    expect(boat.speed).toBeLessThan(boatRules.humpSpeed(sloop) * 1.15);
+    expect(boat.pointOfSail).not.toBe('In irons');
+  });
+
+  it('gets no drive pointed 20° off the wind, and drifts back', () => {
+    const { boat } = sail(6, 20 * rad, 1, 20);
+    expect(boat.speed).toBeLessThan(0.05);
+    expect(boat.luffing).toBe(true);
+  });
+
+  it('gets no drive with the sail let out to 0%', () => {
+    const { boat } = sail(6, 90 * rad, 0, 20);
+    expect(Math.abs(boat.speed)).toBeLessThan(0.1);
+    expect(boat.luffing).toBe(true);
+  });
+
+  it('sails faster on a reach than close-hauled', () => {
+    expect(sail(6, 90 * rad, 1, 50).boat.speed).toBeGreaterThan(sail(6, 45 * rad, 1, 50).boat.speed + 0.3);
+  });
+
+  it('swings the boom out to leeward, further off the wind', () => {
+    const reach = sail(6, 90 * rad, 1, 20).boat;
+    const run = sail(6, 170 * rad, 1, 20).boat;
+    // The wind comes over the starboard side, so the boom swings out to port (negative).
+    expect(reach.boom).toBeLessThan(-20 * rad);
+    expect(Math.abs(run.boom)).toBeGreaterThan(Math.abs(reach.boom));
+  });
+
+  it('heels less than 35° in a storm', () => {
+    const { heel, boat } = sail(16, 60 * rad, 1, 40);
+    expect(heel).toBeLessThan(35 * rad);
+    expect(heel).toBeGreaterThan(8 * rad);
+    expect(boat.body.up.y).toBeGreaterThan(0.8);
+  });
+
+  it('motors at 2–3 m/s on its outboard with Space held, on a calm day', () => {
+    const { boat, world } = afloat(sloop);
+    run(boat, world, 60, { motor: true, sail: 0 });
+    expect(boat.speed).toBeGreaterThan(2);
+    expect(boat.speed).toBeLessThan(3);
+  });
+});
+
+describe('boat sounds', () => {
+  it("gives every boat one of the engine model's profiles", () => {
+    const profiles = Object.values(engines);
+    for (const s of all) expect(profiles).toContain(engineOf(s));
+    expect(engineOf(specs.runabout)).not.toBe(engineOf(specs.yacht));
+  });
+
+  it('revs with the throttle at a standstill', () => {
+    const e = engineOf(specs.runabout);
+    expect(boatRpm(e, 0)).toBeCloseTo(e.idle, 0);
+    expect(boatRpm(e, 1)).toBeGreaterThan(boatRpm(e, 0.5));
+    expect(boatRpm(e, 1)).toBeLessThanOrEqual(e.redline);
+  });
+
+  it('hisses louder with speed and flaps luffing sails', () => {
+    const base = { ...silentState, mode: 'car' as const, engine: engines.none, surface: 'water' as const };
+    const slow = mixFor({ ...base, speed: 2, boat: { slap: 0, luff: 0 } });
+    const fast = mixFor({ ...base, speed: 15, boat: { slap: 0, luff: 0 } });
+    expect(fast.wash.gain).toBeGreaterThan(slow.wash.gain);
+    expect(fast.wash.freq).toBeGreaterThan(slow.wash.freq);
+    // No gravel crunch from the water.
+    expect(fast.crunch).toBe(0);
+    expect(mixFor({ ...base, speed: 0, boat: { slap: 0, luff: 1 } }).luff).toBeGreaterThan(0);
+    expect(mixFor({ ...base, speed: 0, boat: { slap: 1, luff: 0 } }).slap).toBeGreaterThan(0);
+    expect(mixFor({ ...base, speed: 10 }).wash.gain).toBe(0);
+  });
+});
+
+describe('at the helm', () => {
+  /** Land west of x = 100, then water 5 m deep. */
+  const moored = (model: 'runabout' | 'sloop') => {
+    const game = testGame({ height: (x) => (x < 100 ? 1 : -5), waterLevel: 0 }, [{ id: model, model, x: 160, z: 0, yaw: -Math.PI / 2 }]);
+    game.resume();
+    return game;
+  };
+
+  it('boards from the water, drives off on W, and jumping in at speed is a swim', () => {
+    const game = moored('runabout');
+    const door = game.entryPoint('runabout', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: -1.25, swimming: true });
+    expect(game.nearby()).toBe('runabout');
+    game.interact();
+    expect(game.mode).toBe('runabout');
+    expect(game.boat).toBeDefined();
+    hold(game, ['KeyW'], 6);
+    expect(game.boat!.speed).toBeGreaterThan(8);
+    expect(game.boat!.controls.throttle).toBe(1);
+    game.interact();
+    expect(game.mode).toBe('foot');
+    hold(game, [], 3);
+    expect(game.walker.swimming).toBe(true);
+  });
+
+  it("hauls a sailboat's sail in on W, holding it, and runs its outboard on Space", () => {
+    const game = moored('sloop');
+    const door = game.entryPoint('sloop', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: -1.25, swimming: true });
+    game.interact();
+    hold(game, ['KeyW'], 1);
+    const sail = game.boat!.controls.sail;
+    expect(sail).toBeCloseTo(0.5, 1);
+    hold(game, [], 1);
+    expect(game.boat!.controls.sail).toBe(sail);
+    hold(game, ['Space'], 10);
+    expect(game.boat!.speed).toBeGreaterThan(1.5);
+  });
+
+  it('rights a capsized boat on R, where it floats', () => {
+    const game = moored('runabout');
+    const door = game.entryPoint('runabout', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: -1.25, swimming: true });
+    game.interact();
+    const b = game.boat!.body;
+    b.orientation = Quat.fromYawPitchRoll(0, 0, Math.PI);
+    hold(game, [], 0.5);
+    const at = b.position;
+    expect(game.rightBoat()).toBe(true);
+    expect(b.up.y).toBeGreaterThan(0.99);
+    expect(Math.hypot(b.position.x - at.x, b.position.z - at.z)).toBeLessThan(0.5);
+  });
+});

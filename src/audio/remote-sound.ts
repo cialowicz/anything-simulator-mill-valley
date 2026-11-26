@@ -27,6 +27,7 @@ export function rideSound(model: string, speed: number, throttle: number | undef
   if (spec.kind === 'car') {
     return { mode: 'car', speed: s, throttle: th, engine: engineOf(spec), ...(spec.bike ? { bike: spec.bike } : {}) };
   }
+  if (spec.kind === 'boat') return { mode: 'car', speed: s, throttle: th, engine: engineOf(spec) };
   return { mode: 'plane', speed: s, throttle: throttle === undefined ? (s > 1 ? 0.7 : 0.25) : th, engine: engineOf(spec), plane: spec.style };
 }
 

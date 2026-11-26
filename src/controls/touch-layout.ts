@@ -57,6 +57,9 @@ export interface TouchSituation {
   /** Flying an armed aircraft: a gun, and F fires its rockets (the Apache) or missiles (the F-16). */
   armed?: 'rockets' | 'missiles';
   bicycle: boolean;
+  /** At a boat's helm: a powerboat, or a sailboat whose Space runs its outboard; and whether it's capsized (R rights it). */
+  boat?: 'power' | 'sail';
+  capsized?: boolean;
   /** A time trial R would race again (specs/24-activities.md). */
   retry?: boolean;
   /** Seated in the multiplayer lobby. */
@@ -82,9 +85,10 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
       { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },
       { id: 'actions', label: '⋯' },
     ];
-  const jump = s.mode !== 'foot' ? (s.helicopter ? 'Hover' : 'Brake') : s.freeFall ? 'Chute' : s.swimming ? 'Up' : 'Jump';
+  const jump = s.mode !== 'foot' ? (s.helicopter ? 'Hover' : s.boat === 'sail' ? 'Motor' : 'Brake') : s.freeFall ? 'Chute' : s.swimming ? 'Up' : 'Jump';
   const list: TouchButton[] = [
-    { id: 'jump', label: jump, key: 'Space', press: 'hold' },
+    // A powerboat has no brake: it slows on the throttle.
+    ...(s.boat === 'power' ? [] : [{ id: 'jump', label: jump, key: 'Space', press: 'hold' } as TouchButton]),
     { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },
   ];
   if (s.mode === 'foot') {
@@ -96,6 +100,8 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     }
     if (s.swimming) list.push({ id: 'dive', label: 'Dive', key: 'KeyC', press: 'hold' });
     list.push({ id: 'weapon', label: 'Weapon' });
+  } else if (s.mode === 'car' && s.boat) {
+    if (s.capsized) list.push({ id: 'retry', label: 'Upright', key: 'KeyR', press: 'tap' });
   } else if (s.mode === 'car') {
     if (s.mounted) list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
     else list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH', press: 'tap' });

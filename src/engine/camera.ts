@@ -222,9 +222,11 @@ export class CameraRig {
       cam.lookAt(new Vec3(base.x + view.target[0], base.y + view.target[1], base.z + view.target[2]));
       return;
     }
-    const range = spec.length + 3.4;
-    const focus = new Vec3(base.x, base.y + spec.height * 0.75 + 0.3, base.z);
-    const e = 0.2 - pitch * 0.65;
+    // A boat: from its own distance, looking at its deck rather than up its mast.
+    const boat = spec.kind === 'boat' ? spec : null;
+    const range = boat?.chase?.range ?? spec.length + 3.4;
+    const focus = new Vec3(base.x, base.y + (boat ? boat.depth + 0.9 : spec.height * 0.75 + 0.3), base.z);
+    const e = (boat?.chase?.rise ?? 0.2) - pitch * 0.65;
     const desired = new Vec3(
       focus.x + Math.sin(yaw) * range * Math.cos(e),
       focus.y + range * Math.sin(e),

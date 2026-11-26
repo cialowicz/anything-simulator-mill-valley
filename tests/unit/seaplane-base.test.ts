@@ -96,7 +96,10 @@ describe('the seaplane base in Mill Valley', () => {
     expect(beaver).toBeDefined();
     expect(cub).toBeDefined();
     for (const v of [beaver, cub]) expect(Math.hypot(v.x - seaplaneAnchor.x, v.z - seaplaneAnchor.z)).toBeLessThan(800);
-    expect(mv.docks).toHaveLength(1);
+    // Its dock is the map's first; the marinas' follow (specs/40-watercraft.md).
+    const dock = mv.docks[0];
+    expect(Math.hypot(dock.b.x - seaplaneAnchor.x, dock.b.z - seaplaneAnchor.z)).toBeLessThan(800);
+    expect(Math.hypot(dock.b.x - beaver.x, dock.b.z - beaver.z)).toBeLessThan(20);
     expect(layout.places.some((p) => p.name === 'Seaplane base')).toBe(true);
     // A car waits on the shore.
     expect(layout.vehicles.some((v) => v.id === 'seaplane-car')).toBe(true);

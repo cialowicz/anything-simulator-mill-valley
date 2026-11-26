@@ -105,6 +105,16 @@ describe('the buttons', () => {
     expect(label(b, 'jump')).toBe('Brake');
   });
 
+  it('in a boat: no brake or horn on a powerboat, Motor on a sailboat, and Upright once capsized', () => {
+    const power = touchButtons({ ...onFoot, mode: 'car', boat: 'power' });
+    expect(ids(power).sort()).toEqual(['actions', 'use']);
+    const sail = touchButtons({ ...onFoot, mode: 'car', boat: 'sail' });
+    expect(ids(sail).sort()).toEqual(['actions', 'jump', 'use']);
+    expect(label(sail, 'jump')).toBe('Motor');
+    const over = touchButtons({ ...onFoot, mode: 'car', boat: 'power', capsized: true });
+    expect(label(over, 'retry')).toBe('Upright');
+  });
+
   it('in a helicopter: Space is Hover', () => {
     const b = touchButtons({ ...onFoot, mode: 'plane', helicopter: true });
     expect(ids(b).sort()).toEqual(['actions', 'jump', 'use']);
