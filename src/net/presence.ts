@@ -42,7 +42,7 @@ export const playerColors = [
 
 const weapons = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg'] as const;
 /** Hero powers drawn in hand (specs/37-superheroes.md). */
-const powers = ['claws'] as const;
+const powers = ['claws', 'web'] as const;
 export type NetWeapon = (typeof weapons)[number] | (typeof powers)[number];
 export type Quaternion = [number, number, number, number];
 
@@ -68,6 +68,10 @@ export interface FootPose {
   tq: Quaternion | null;
   /** A rag doll's 16 points relative to its pelvis at (x, y, z), x, y, z each (see specs/34-ragdolls.md). */
   rd?: number[];
+  /** Swinging on a web: where the line is anchored (specs/37-superheroes.md). */
+  sw?: [number, number, number];
+  /** Stuck in a web in a match. */
+  wb?: 1;
 }
 
 /** Numbers in a rag doll's points. */
@@ -137,6 +141,11 @@ export function parsePose(v: unknown): NetPose | null {
     if (o.w !== null && !(weapons as readonly string[]).includes(o.w as string) && !(powers as readonly string[]).includes(o.w as string)) return null;
     // A doll that doesn't look like one is left out, not the whole pose.
     const rd = Array.isArray(o.rd) && o.rd.length === dollLength && o.rd.every((n) => within(n, -4, 4)) ? (o.rd as number[]).slice() : undefined;
+    // A swing line's anchor that doesn't look like one is left out too.
+    const sw =
+      Array.isArray(o.sw) && o.sw.length === 3 && within(o.sw[0], -e, e) && within(o.sw[1], -1000, 20_000) && within(o.sw[2], -e, e)
+        ? ([o.sw[0], o.sw[1], o.sw[2]] as [number, number, number])
+        : undefined;
     return {
       k: 'foot',
       x: o.x,
@@ -155,6 +164,8 @@ export function parsePose(v: unknown): NetPose | null {
       pitch: o.pitch,
       tq,
       ...(rd && tq ? { rd } : {}),
+      ...(sw ? { sw } : {}),
+      ...(o.wb === 1 ? { wb: 1 as const } : {}),
     };
   }
   if (o.k === 'ride') {

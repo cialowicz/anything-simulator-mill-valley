@@ -801,7 +801,8 @@ export function createHud(
       octx.restore();
     }
     // A crosshair for guns, a dot for the bat.
-    if (game.armory.current && !game.binoculars && game.mode === 'foot' && !game.paused && !game.helpless) {
+    const webbing = game.powers.current === 'web' && !game.walker.swing && !game.walker.fling;
+    if ((game.armory.current || webbing) && !game.binoculars && game.mode === 'foot' && !game.paused && !game.helpless) {
       const cx = w / 2,
         cy = h / 2;
       octx.strokeStyle = 'rgba(255,255,255,0.92)';
@@ -952,6 +953,7 @@ export function createHud(
 function heroKeys(game: Simulation) {
   const hero = heroStats[game.hero!];
   const powers = hero.powers.map((id, i) => `${i + 1} ${powerStats[id].name.toLowerCase()}`).join(' · ');
-  const click = game.powers.current ? `Click ${game.powers.current === 'claws' ? 'slash' : 'use'} · Q put away` : 'Click punch';
+  const power = game.powers.current;
+  const click = power === 'web' ? 'Click web · Look up and hold to swing · Q put away' : power ? `Click ${power === 'claws' ? 'slash' : 'use'} · Q put away` : 'Click punch';
   return (powers ? powers + ' · ' : '') + click + ' · ';
 }

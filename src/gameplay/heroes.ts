@@ -2,12 +2,13 @@
 // is, and the powers they use in place of the guns. Pure rules; the simulation applies them.
 import { suitHeights, type SuitId } from '../world/models';
 import { fistStats, type WeaponStats } from './weapons';
+import { webRules } from './web';
 
 export type HeroId = SuitId;
 export const heroIds: HeroId[] = ['webshot', 'wolfclaw', 'eyeblast', 'steelsuit', 'billionaire', 'hangreen'];
 
 /** A power picked with the number keys (more come with each phase). */
-export type PowerId = 'claws';
+export type PowerId = 'claws' | 'web';
 
 /** A blow in reach: a punch or a slash. */
 export interface MeleeStats extends WeaponStats {
@@ -20,8 +21,23 @@ export interface MeleeStats extends WeaponStats {
 const degree = Math.PI / 180;
 
 export const powerStats: Record<PowerId, MeleeStats> = {
-  claws: { name: 'Claws', damage: 60, rate: 0.3, range: 1.8, spread: 120 * degree, pellets: 0, shove: 5, matchDamage: 30 },
+  // `range` is the farthest a slash reaches (a jab); see `clawMoves`.
+  claws: { name: 'Claws', damage: 60, rate: 0.3, range: 2.2, spread: 140 * degree, pellets: 0, shove: 5, matchDamage: 30 },
+  // Webs tie things up rather than hurt them (src/gameplay/web.ts); a webbed player takes 1.
+  web: { name: 'Web', damage: 0, rate: webRules.rate, range: webRules.range, spread: 0, pellets: 1, shove: 0, matchDamage: 1 },
 };
+
+/**
+ * Wolfclaw's slashes alternate a lunging swipe and a jab, switching hands: swipe right, jab
+ * left, swipe left, jab right. A swipe cuts a wide arc and carries him forward a step
+ * (`lunge` m over `time` s); a jab reaches farther in a narrow line.
+ */
+export const clawMoves = {
+  swipe: { range: 1.8, spread: 140 * degree, lunge: 0.9, time: 0.18 },
+  jab: { range: 2.2, spread: 50 * degree },
+};
+export type ClawMove = keyof typeof clawMoves;
+const clawHands = ['right', 'left', 'left', 'right'] as const;
 
 export interface BodyStats {
   /** Share of each hit's damage taken. */
@@ -76,9 +92,9 @@ export const heroStats: Record<HeroId, HeroStats> = {
     walk: 4.8,
     run: 11,
     jump: 9,
-    landing: 25,
+    landing: 35,
     punch: punch(25, 3),
-    powers: [],
+    powers: ['web'],
   },
   wolfclaw: {
     name: 'Wolfclaw',
@@ -166,6 +182,8 @@ export interface PowerFire {
   power: PowerId | 'punch';
   /** Which hand a punch or slash comes from. */
   hand?: 'left' | 'right';
+  /** For the claws: a swipe or a jab. */
+  move?: ClawMove;
 }
 
 /** A hero's picked power and its timing, like the armory for guns. */
@@ -174,8 +192,10 @@ export class Powers {
   private cooldown = 0;
   private blows = 0;
 
-  /** `hero` is null for a Human, who has none. */
-  constructor(readonly hero: HeroId | null) {}
+  /** `hero` is null for a Human, who has none. A hero starts with his first power ready. */
+  constructor(readonly hero: HeroId | null) {
+    this.current = this.list[0] ?? null;
+  }
 
   get list(): PowerId[] {
     return this.hero ? heroStats[this.hero].powers : [];
@@ -212,6 +232,8 @@ export class Powers {
     this.cooldown = Math.max(trigger ? -dt : 0, this.cooldown - dt);
     if (!trigger || this.cooldown > 1e-9) return null;
     this.cooldown += this.stats.rate;
-    return { power: this.current ?? 'punch', hand: this.blows++ % 2 ? 'left' : 'right' };
+    const b = this.blows++;
+    if (this.current === 'claws') return { power: 'claws', hand: clawHands[b % 4], move: b % 2 ? 'jab' : 'swipe' };
+    return { power: this.current ?? 'punch', hand: b % 2 ? 'left' : 'right' };
   }
 }

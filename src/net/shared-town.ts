@@ -80,7 +80,7 @@ export class SharedTown implements Npcs, SharedTownLink {
       if (this.taken.has(n.i)) continue;
       let car = cars.get(n.i);
       if (!car || car.style !== n.s) car = blankCar(traffic, n.i, n.s as CarStyle);
-      Object.assign(car, { paint: n.p, x: n.x, y: n.y, z: n.z, yaw: n.h, pitch: n.pi, speed: n.v, siren: !!n.sr, disabled: !!n.ds, fire: n.fi ? 1 : 0, burnt: !!n.bu });
+      Object.assign(car, { paint: n.p, x: n.x, y: n.y, z: n.z, yaw: n.h, pitch: n.pi, speed: n.v, siren: !!n.sr, disabled: !!n.ds, fire: n.fi ? 1 : 0, burnt: !!n.bu, webbed: n.wb ?? 0 });
       traffic.cars.push(car);
       // Seen whole and now blown up: the server set it off, so this device sees the fireball
       // and hurts its own player. One already burnt when it came in sight just lies there.
@@ -124,6 +124,7 @@ export class SharedTown implements Npcs, SharedTownLink {
         cycle: (n.cy ?? null) as Person['cycle'],
         officer: !!n.o,
         held: n.hd ?? 0,
+        webbed: n.wb ?? 0,
         panic: n.pn ?? 0,
         down: n.dn ?? 0,
         hop: n.hp ?? 0,
@@ -134,7 +135,7 @@ export class SharedTown implements Npcs, SharedTownLink {
       if (n.d) {
         const [x, y, z, yaw, speed, look, down] = n.d;
         p.dog ??= { x, y, z, yaw, speed, look, sniff: { side: 0.8, back: 0.5, time: 0 }, down };
-        Object.assign(p.dog, { x, y, z, yaw, speed, look, down });
+        Object.assign(p.dog, { x, y, z, yaw, speed, look, down, webbed: n.dw ?? 0 });
       } else p.dog = null;
       traffic.people.push(p);
     }
@@ -171,7 +172,7 @@ export class SharedTown implements Npcs, SharedTownLink {
 
     for (const n of s.officers) {
       const o = police.officers.find((q) => q.id === n.i);
-      if (o) Object.assign(o, { x: n.x, y: n.y, z: n.z, yaw: n.h, speed: n.v, down: n.dn ?? 0, doll: doll(1.8, n.dc, n.rd) });
+      if (o) Object.assign(o, { x: n.x, y: n.y, z: n.z, yaw: n.h, speed: n.v, down: n.dn ?? 0, webbed: n.wb ?? 0, doll: doll(1.8, n.dc, n.rd) });
     }
 
     const planes = traffic.air?.planes ?? [];
@@ -325,6 +326,7 @@ function blankCar(traffic: Traffic, id: number, style: CarStyle): NpcCar {
     width: spec.width,
     height: spec.height,
     stunned: 0,
+    webbed: 0,
     waiting: 0,
     ghost: 0,
     blockedBy: null,
@@ -383,6 +385,7 @@ function blankPerson(traffic: Traffic, id: number): Person {
     down: 0,
     panic: 0,
     held: 0,
+    webbed: 0,
     bench: null,
     rest: 5,
     threat: { x: 0, z: 0 },

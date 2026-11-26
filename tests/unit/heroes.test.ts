@@ -2,7 +2,7 @@
 // hero's stats, Wolfclaw's claws, matches, and what goes over the network.
 import { describe, expect, it } from 'vitest';
 import { defaultHero, loadHero, saveHero, sanitizeHero } from '../../src/gameplay/character';
-import { heroIds, heroMatch, heroStats, humanStats, powerStats, Powers } from '../../src/gameplay/heroes';
+import { clawMoves, heroIds, heroMatch, heroStats, humanStats, powerStats, Powers } from '../../src/gameplay/heroes';
 import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
 import { toughnessOf } from '../../src/gameplay/explosions';
 import type { Simulation, Target } from '../../src/gameplay/simulation';
@@ -107,11 +107,14 @@ describe('powers only', () => {
   it('keeps heroes off the guns; Wolfclaw draws and sheathes his claws', () => {
     const { game } = town();
     game.hero = 'wolfclaw';
+    // His claws are out from the start.
+    expect(game.powers.current).toBe('claws');
     game.selectWeapon('pistol');
     expect(game.armory.current).toBeNull();
     game.choose(2);
     expect(game.armory.current).toBeNull();
-    expect(game.powers.current).toBeNull();
+    expect(game.powers.current).toBe('claws');
+    game.choose(null);
     game.choose(1);
     expect(game.powers.current).toBe('claws');
     game.choose(null);
@@ -125,21 +128,21 @@ describe('powers only', () => {
     expect(game.armory.current).toBe('pistol');
   });
 
-  it('slashes every 0.3 s while held, alternating hands', () => {
+  it('slashes every 0.3 s while held: a swipe, then a jab, switching hands', () => {
     const p = new Powers('wolfclaw');
     p.select('claws');
     const times: number[] = [];
-    const hands: string[] = [];
+    const blows: string[] = [];
     for (let t = 0; t < 1.0; t += dt) {
       const f = p.update(dt, true);
       if (f) {
         times.push(t);
-        hands.push(f.hand!);
+        blows.push(`${f.move} ${f.hand}`);
       }
     }
     expect(times).toHaveLength(4);
     for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBeCloseTo(powerStats.claws.rate, 1);
-    expect(hands).toEqual(['right', 'left', 'right', 'left']);
+    expect(blows).toEqual(['swipe right', 'jab left', 'swipe left', 'jab right']);
   });
 });
 
@@ -154,6 +157,27 @@ describe('Wolfclaw’s claws', () => {
     expect(front.down).toBeGreaterThan(0);
     expect(back.down).toBe(0);
     expect(game.swings.at(-1)?.hit).toBe(true);
+  });
+
+  it('lunge forward a step on a swipe, and reach farther, in a narrower line, on a jab', () => {
+    const { game, traffic, edge } = town();
+    game.hero = 'wolfclaw';
+    // 2 m ahead: past a swipe's reach (once he's lunged it's in reach), and a jab's.
+    const ahead = bystander(traffic, edge, 2.6);
+    // Ahead and well off to the side: inside a swipe's wide arc, outside a jab's narrow one.
+    const aside = bystander(traffic, edge, 0.8);
+    aside.x = 1.2;
+    run(game, dt, trigger);
+    expect(game.swings.at(-1)?.move).toBe('swipe');
+    expect(aside.down).toBeGreaterThan(0);
+    expect(ahead.down).toBe(0);
+    run(game, clawMoves.swipe.time + 0.02);
+    expect(-game.walker.z).toBeGreaterThan(clawMoves.swipe.lunge * 0.8);
+    expect(-game.walker.z).toBeLessThan(clawMoves.swipe.lunge * 1.2);
+    // The jab reaches the one ahead.
+    run(game, powerStats.claws.rate, trigger);
+    expect(game.swings.at(-1)?.move).toBe('jab');
+    expect(ahead.down).toBeGreaterThan(0);
   });
 
   it('wreck an NPC sedan in two slashes', () => {

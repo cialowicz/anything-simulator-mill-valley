@@ -240,6 +240,7 @@ export class TownHost {
           ...(c.disabled ? { ds: 1 as const } : {}),
           ...(c.fire > 0 ? { fi: 1 as const } : {}),
           ...(c.burnt ? { bu: 1 as const } : {}),
+          ...(c.webbed > 0 ? { wb: r2(c.webbed) } : {}),
         })),
       people: s.traffic.people.filter((p) => near(p, r.people)).map(personNet),
       animals: s.wildlife.animals
@@ -248,7 +249,7 @@ export class TownHost {
       monsters: s.monsters.monsters
         .filter((m) => near(m, r.wild))
         .map((m) => ({ i: m.id, k: m.kind, x: r2(m.x), y: r2(m.y), z: r2(m.z), h: r3(m.yaw), v: r2(m.speed), st: m.state, t: r2(Math.min(m.timer, 1e6)), ...dollNet(m.doll) })),
-      officers: s.police.officers.map((o) => ({ i: o.id, x: r2(o.x), y: r2(o.y), z: r2(o.z), h: r3(o.yaw), v: r2(o.speed), ...(o.down > 0 ? { dn: r2(o.down) } : {}), ...dollNet(o.doll) })),
+      officers: s.police.officers.map((o) => ({ i: o.id, x: r2(o.x), y: r2(o.y), z: r2(o.z), h: r3(o.yaw), v: r2(o.speed), ...(o.down > 0 ? { dn: r2(o.down) } : {}), ...(o.webbed ? { wb: r2(o.webbed) } : {}), ...dollNet(o.doll) })),
       planes: (s.traffic.air?.planes ?? []).map((p) => ({ x: r2(p.x), y: r2(p.y), z: r2(p.z), h: r3(p.yaw), pi: r3(p.pitch), bk: r3(p.bank), pr: r2(p.propeller) })),
     };
   }
@@ -322,6 +323,8 @@ function personNet(p: Person) {
     ...(p.cycle ? { cy: p.cycle } : {}),
     ...(p.officer ? { o: 1 as const } : {}),
     ...(p.held > 0 ? { hd: r2(p.held) } : {}),
+    ...(p.webbed > 0 ? { wb: r2(p.webbed) } : {}),
+    ...(dog?.webbed ? { dw: r2(dog.webbed) } : {}),
     ...(p.panic > 0 ? { pn: r2(p.panic) } : {}),
     ...(p.down > 0 ? { dn: r2(p.down) } : {}),
     ...(p.hop > 0 ? { hp: r2(p.hop) } : {}),

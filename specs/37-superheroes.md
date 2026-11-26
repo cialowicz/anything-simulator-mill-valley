@@ -1,6 +1,6 @@
 # Superheroes
 
-**Status** — Phase 1 implemented; phases 2–5 approved, not started
+**Status** — Phases 1 and 2 implemented; phases 3–5 approved, not started
 
 Play as a superhero instead of a regular person. You're a regular person unless you choose otherwise. The menu asks whether you play as a **Human** or a **Superhero**, and a superhero is one of six: Webshot, Wolfclaw, Eyeblast, Steelsuit, Brooding Benevolent Billionaire and Mr. Hangreen. Each has his own suit, built in code like everyone else (see [the low-poly look](07-low-poly-look.md)), and his own powers. Heroes work in multiplayer: other players see your suit, and your powers hit their townspeople and them in a match.
 
@@ -15,7 +15,8 @@ Hits stay cartoon knockouts, as with [weapons](18-weapons.md): people fall over 
 
 ## Every hero
 
-- **Powers only.** Heroes don't carry the bat, pistol, shotgun or rifle. **1**, **2**… pick the hero's powers in order, **0** or **Q** puts them away, and the mouse wheel cycles through them. With nothing picked, the trigger throws a hero's punch.
+- **Powers only.** Heroes don't carry the bat, pistol, shotgun, rifle or RPG. **1**, **2**… pick the hero's powers in order, **0** or **Q** puts them away, and the mouse wheel cycles through them. With nothing picked, the trigger throws a hero's punch.
+- A hero starts with his first power ready (Webshot's webs, Wolfclaw's claws).
 - Each hero has his own height, toughness, healing, speed, jump and punch. The health bar still runs from 0 to 100; a tough hero loses less of it from each hit.
 - A hero lands safely from his own jumps. Each hero has a landing speed he can take without getting hurt.
 - Heroes still drive, fly, swim, dive and skydive like anyone else.
@@ -23,7 +24,7 @@ Hits stay cartoon knockouts, as with [weapons](18-weapons.md): people fall over 
 | Hero | Height | Damage taken | Heals | Walk · run | Jump | Lands safely up to | Punch |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Human | yours | all of it | 1.5 a second, 5 s after a hit | 4.2 · 7.5 m/s | 4.6 m/s | 9 m/s | 12, light shove |
-| Webshot | 1.78 m | 60% | 4 a second, after 3 s | 4.8 · 11 m/s | 9 m/s | 25 m/s | 25, shove 3 m/s |
+| Webshot | 1.78 m | 60% | 4 a second, after 3 s | 4.8 · 11 m/s | 9 m/s | 35 m/s | 25, shove 3 m/s |
 | Wolfclaw | 1.60 m | 70% | 25 a second, after 1 s | 4.6 · 9.5 m/s | 6.5 m/s | 16 m/s | 30, shove 4 m/s |
 | Eyeblast | 1.88 m | 80% | 3 a second, after 4 s | 4.4 · 8.5 m/s | 5.5 m/s | 12 m/s | 18, shove 2 m/s |
 | Steelsuit | 1.90 m | 35% | 3 a second, after 4 s | 4.2 · 8.5 m/s | 5 m/s | 30 m/s | 35, shove 5 m/s |
@@ -43,9 +44,49 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 
 ## Wolfclaw (phase 1)
 
-- **1** draws the claws, and **Q** sheathes them. Click to slash, alternating hands. A slash reaches 1.8 m in a 120° arc in front, does 60 damage and shoves 5 m/s, every 0.3 s. Two slashes wreck a sedan.
+- **1** draws the claws (they're out when you become him), and **Q** sheathes them. Click to slash, every 0.3 s. Each slash does 60 damage and shoves 5 m/s, and two wreck a sedan.
+- Slashes alternate a **lunging swipe** and a **jab**, switching hands: swipe right, jab left, swipe left, jab right.
+  - A swipe winds the claws up high and out to the side, then cuts down and across in front as his shoulders turn through. He lunges onto that foot, a 0.9 m step forward over 0.18 s. It reaches 1.8 m in a 140° arc.
+  - A jab drives the claws straight out from the shoulder, his body leaning in behind it. It reaches 2.2 m in a narrow 50° arc.
+  - The other hand stays up on guard.
 - **Fast healing.** He heals 25 points a second, starting 1 s after a hit.
 - **Super strength.** His punches hit and shove harder than a human's (see the table).
+
+## Webshot (phase 2)
+
+**1** is his webs, ready when you become him. What a click does depends on where you aim.
+
+### Webs
+
+- Aiming no more than 12° above the horizon, a click shoots a web along the crosshair, up to 30 m, every 0.4 s. It stops at the first thing it meets, like a bullet, and ties that up:
+
+| What it hits | Tied up |
+| --- | --- |
+| A townsperson or a police officer | Wrapped in a web cocoon, standing, for 8 s, then they break free and run away for 8 s |
+| A dog, deer, coyote or mountain lion | Wrapped for 8 s, standing still. A coyote or lion can't bite. Then it runs off |
+| A zombie, runner or slime | Held in a cocoon for 6 s: it can't move or attack |
+| A brute | Held for 3 s |
+| The nest | Nothing |
+| An NPC car | Stops dead with its windshield webbed over for 6 s, then drives on |
+| Another player, in a match | Stuck in place for 1.5 s (it counts as 1 point of damage) |
+
+- A web does no damage. Webbing something again starts its time over. Any other hit (a punch, a car) works as usual and tears the web off.
+- Webbing a person or an officer in a cop's sight is an offense, like hitting them.
+
+### Swinging
+
+- **Hold** the click while aiming more than 12° above the horizon: a line shoots up to an anchor high in the sky ahead, out of sight above the screen, and you swing on it.
+- The anchor is 18 m ahead along your heading (nearer overhead, down to 9 m, the higher you look), 28 m above the ground there, and never less than 45° above you, so it's always off the top of the screen. The line never lets you swing lower than 1 m above the ground under the anchor, and it reels in for the first 0.35 s (and until it's that short), yanking you up.
+- A new line kicks you forward 7 m/s and up 3 m/s from the ground, or forward 3 m/s in the air.
+- Gravity swings you, and he pumps along the swing by himself (4 m/s²). **W** pumps harder (9 m/s²), **S** stops pumping, and **A**/**D** lean you sideways (3 m/s²). Pumping only works within 22 m of the ground and at least 8 m below the anchor, so chained swings stay about rooftop high. The mouse turns you, and the next line goes where you face. Your top speed is 35 m/s.
+- **Let go** to fly off with your speed and a little lift (2 m/s up). In the air, look up and hold again to shoot a new line and keep swinging. Your speed carries you until you land, and you can steer a little (2 m/s²). Webshot lands safely up to 35 m/s.
+- Buildings and hills stop you as they stop anyone on foot, and you can land in the water and swim.
+- Your arm reaches up along the line.
+
+### In multiplayer
+
+- Other players see your swing line, and anyone tied up in a cocoon, on their screens too.
+- In a shared town, webs go to the server like any hit. Townspeople, animals, monsters, officers and cars stay tied up for everyone, and their cocoons come with the town's updates.
 
 ## In multiplayer
 
@@ -55,7 +96,6 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 
 ## Later phases
 
-- **Phase 2: Webshot.** Webs shot at a target tie it up: people and animals are stuck in a web cocoon, monsters are held, and cars stop dead. Hold the button while looking up into the sky to shoot a line to an anchor high above and ahead, off the top of the screen, and swing on it; let go to fly off.
 - **Phase 3: Steelsuit and Eyeblast.** Steelsuit flies, hovering and boosting, and fires blaster shots. Eyeblast fires a red beam from his visor that knocks things back.
 - **Phase 4: Brooding Benevolent Billionaire.** He throws wingblades, jumps and glides on his cape, and has his own car that he can call to him.
 - **Phase 5: Mr. Hangreen.** He leaps huge distances, ground-pounds, throws cars, and smashes through trees, poles, fences and parked cars. Buildings stay standing.
@@ -69,8 +109,13 @@ These checks are unit tests in `tests/unit/heroes.test.ts`, `tests/unit/characte
 | Saving the choice | A saved hero reloads, and an unknown one loads as Human. An old save with no hero loads as Human. |
 | Every suit builds | Every suit makes a well-formed, deterministic model with the same parts as a person. Its soles are at the ground and its head's top is within 8 cm of the hero's height, allowing for Wolfclaw's fins and Brooding Benevolent Billionaire's ears. A suit ignores your clothes but keeps your skin where the face shows. |
 | Powers only | As a hero, **2** to **4** don't pick a gun. As Wolfclaw, **1** draws the claws and **Q** sheathes them. |
-| Claws | A slash hits someone 1.5 m in front and shoves them, and misses someone 1.5 m behind. Holding the trigger slashes every 0.3 s, alternating hands. Two slashes wreck an NPC sedan. |
+| Claws | A slash hits someone 1.5 m in front and shoves them, and misses someone 1.5 m behind. Holding the trigger slashes every 0.3 s: swipe right, jab left, swipe left, jab right. A swipe lunges him about 0.9 m forward and hits someone well off to the side in front; the jab that follows reaches someone 2.6 m ahead of where he started. Two slashes wreck an NPC sedan. |
 | Hero stats | A hero walks, runs and jumps at his speeds, and lands safely from his own jump. He loses his share of each hit. Wolfclaw heals 25 a second, starting 1 s after a hit. |
-| Matches | In a match, a hero takes at least 75% of each hit and heals no faster than 6 a second. Claws on another player do 30. The server accepts a claw hit from 1.8 m and refuses one from 30 m. |
+| Matches | In a match, a hero takes at least 75% of each hit and heals no faster than 6 a second. Claws on another player do 30. The server accepts a claw hit from 2.2 m and refuses one from 30 m. |
 | In multiplayer | A look with a hero goes out and comes back with it. A foot pose with drawn claws parses, and one with an unknown weapon doesn't. |
-| In the browser (e2e) | Pick **Superhero**, then **Wolfclaw**: the suit shows and the choice survives a reload. Press **1** and slash a person beside you: they fall over. Pick **Human**: your own character is back. |
+| Webs | Aimed level, a click webs someone 10 m ahead: they stand in a cocoon, don't fall, and break free and run 8 s later. A webbed NPC car stops dead and loses no toughness. A webbed coyote can't bite, and runs off after 8 s. A zombie is held 6 s, a brute 3 s, and the nest not at all. Webs reach 30 m and fire every 0.4 s. Aimed up, a click doesn't shoot a web. |
+| Swinging | Holding the click while looking up lifts Webshot off the ground and carries him forward, never farther from the anchor than the line. The anchor is ahead and high above, and never so low that the swing would touch the ground. Letting go keeps his speed in the air, and he lands unhurt. Holding again in the air starts a new swing. Aimed level, holding doesn't swing. |
+| Webbed in a match | A web on another player in a match does 1 damage, named "web", and a player it hits can't move for 1.5 s. The server accepts a web from 30 m. |
+| Webs over the network | A webbed person's, dog's, car's and officer's time left, and a webbed animal's or monster's state, go out with the town and come back. A foot pose with a swing line's anchor, or tied up, parses. |
+| In the browser (e2e) | As Webshot, click at a person ahead: they're wrapped in a cocoon. Look up and hold: you swing up off the street and forward, then let go and land. |
+| In the browser (e2e), phase 1 | Pick **Superhero**, then **Wolfclaw**: the suit shows and the choice survives a reload. Press **1** and slash a person beside you: they fall over. Pick **Human**: your own character is back. |

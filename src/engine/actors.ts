@@ -13,7 +13,7 @@ import { beaconColor } from '../gameplay/police';
 import { dent, engineAt, stage } from '../gameplay/damage';
 import { MeshData, orientToward, type Vec3 as V } from '../world/lowpoly';
 import type { WeaponId } from '../gameplay/weapons';
-import { Animator, groundLift, joints, posePoints, skeleton, type Hold, type Pose, type Punch, type Skeleton } from '../gameplay/animation';
+import { Animator, groundLift, joints, posePoints, skeleton, type Hold, type Pose, type Punch, type Skeleton, type Slash } from '../gameplay/animation';
 import { bodyRig, type BodyRig } from '../gameplay/ik';
 import { dollPose, type Ragdoll } from '../gameplay/ragdoll';
 import { collarOf, dogKindOf } from './animals';
@@ -720,6 +720,11 @@ export class WalkerActor {
   private canopy: Entity | null = null;
   /** Wolfclaw's claws are out (specs/37-superheroes.md). */
   claws = false;
+  /** Swinging on a web line anchored here, and stuck in a web (specs/37-superheroes.md). */
+  web: V3 | null = null;
+  webbed = false;
+  /** The right arm out straight this way (body frame), as when shooting a web. */
+  reach: V3 | null = null;
   private clawBlades: Entity[] = [];
   /** The body's height (a hero stands his own). */
   private height: number;
@@ -785,6 +790,13 @@ export class WalkerActor {
     };
   }
 
+  /** The right hand, in the world: where a web line or shot starts. */
+  rightHand(): V3 {
+    const at = new Vec3();
+    this.person.part('rightForearm').getWorldTransform().transformPoint(new Vec3(0, -this.rig.lower, 0), at);
+    return new V3(at.x, at.y, at.z);
+  }
+
   /** Where the gun in hand fires from, in the world, while it's drawn on screen. */
   muzzle(): V3 | null {
     const w = this.weapon;
@@ -841,12 +853,13 @@ export class WalkerActor {
     this.lift = need >= this.lift ? need : Math.max(need, this.lift - 1.5 * dt);
     root.setPosition(p.x, p.y + this.lift, p.z);
   }
-  update(dt: number, w: Walker, visible: boolean, hold?: Hold, punch?: Punch) {
+  update(dt: number, w: Walker, visible: boolean, hold?: Hold, punch?: Punch, slash?: Slash) {
     this.person.visible = visible;
     const t = w.tumble;
     const pose = this.person.animator.update(dt, {
       hold,
       punch,
+      slash,
       yaw: w.yaw,
       forward: w.forward,
       side: w.side,
@@ -858,6 +871,8 @@ export class WalkerActor {
       tumble: t && !t.doll ? { mode: t.mode, energy: Math.min(1, t.velocity.length() / 8 + t.spin.length() / 12), seed: t.seed } : undefined,
       ragdoll: t?.doll ? dollPose(t.doll) : undefined,
       getUp: w.getUp < 1 ? w.getUp : undefined,
+      // Up the web line, or out toward a web just shot.
+      reach: this.web && !t ? new V3(0.1, 1, -0.12) : (this.reach ?? undefined),
     });
     this.hold(hold?.weapon ?? null, pose.prop);
     this.showClaws(this.claws && !t);
@@ -884,6 +899,17 @@ export class WalkerActor {
       return;
     }
     this.lift = 0;
+    if (this.web) {
+      // Hanging from the line: the body leans along it, facing the way you're headed.
+      const up = new Vec3(this.web.x - w.x, this.web.y - w.y, this.web.z - w.z).normalize();
+      const turn = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0);
+      const axis = new Vec3().cross(Vec3.UP, up);
+      const angle = Math.asin(Math.min(1, axis.length()));
+      const lean = axis.length() > 1e-4 ? new Quat().setFromAxisAngle(axis.normalize(), (angle * 180) / Math.PI) : new Quat();
+      const q = new Quat().mul2(lean, turn);
+      this.person.tumble(new Vec3(w.x + up.x * 0.95, w.y + up.y * 0.95, w.z + up.z * 0.95), q);
+      return;
+    }
     const f = w.fall;
     if (this.canopy) this.canopy.enabled = Boolean(f?.opened);
     if (f && !f.opened) {

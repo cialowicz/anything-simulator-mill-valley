@@ -15,6 +15,7 @@ import type { AirTraffic } from './air-traffic';
 import { stopSetback, type TrafficControl } from './traffic-control';
 import { laneCenter, lanesFor } from '../world/lanes';
 import { Ragdoll, type DollMover } from './ragdoll';
+import { webRules } from './web';
 import type { RigidBody } from '../physics/rigid-body';
 
 export interface RoadNetwork {
@@ -63,6 +64,8 @@ export interface NpcCar {
   width: number;
   height: number;
   stunned: number;
+  /** Seconds left webbed over by Webshot, stopped dead (specs/37-superheroes.md). */
+  webbed: number;
   waiting: number;
   ghost: number;
   blockedBy: NpcCar | null;
@@ -151,6 +154,8 @@ export interface Person {
   panic: number;
   /** Seconds left held up at gunpoint: standing still, hands up, facing `threat`. */
   held: number;
+  /** Seconds left tied up in Webshot's web, standing still (specs/37-superheroes.md). */
+  webbed: number;
   /** A visit to a park bench: walking over, sitting, or walking back to the path. */
   bench: { index: number; seat: number; phase: 'go' | 'sit' | 'back'; time: number } | null;
   /** Seconds before they look for a bench again. */
@@ -305,6 +310,8 @@ export interface Dog {
   sniff: { side: number; back: number; time: number };
   /** Seconds left knocked over. */
   down: number;
+  /** Seconds left tied up in a web. */
+  webbed?: number;
 }
 
 const leash = 2.5;
@@ -457,6 +464,7 @@ export class Traffic implements Npcs {
       width: spec.width,
       height: spec.height,
       stunned: 0,
+      webbed: 0,
       waiting: 0,
       ghost: 0,
       blockedBy: null,
@@ -525,6 +533,7 @@ export class Traffic implements Npcs {
       down: 0,
       panic: 0,
       held: 0,
+      webbed: 0,
       bench: null,
       rest: 5 + (id % 7) * 3,
       threat: { x: 0, z: 0 },
@@ -634,6 +643,10 @@ export class Traffic implements Npcs {
 
   /** The dog trots beside its owner, wanders to sniff, and never strays past its leash. */
   private walkDog(p: Person, dog: Dog, dt: number) {
+    if (dog.webbed) {
+      dog.speed = 0;
+      return;
+    }
     const fx = -Math.sin(p.yaw),
       fz = -Math.cos(p.yaw);
     dog.sniff.time -= dt;
@@ -941,7 +954,7 @@ export class Traffic implements Npcs {
     }
     p.doll.launch(velocity, how);
     p.down = Math.max(p.down, lie);
-    Object.assign(p, { panic: 0, held: 0, hop: 0, lift: 0, alarm: 0, speed: 0, bench: null });
+    Object.assign(p, { panic: 0, held: 0, webbed: 0, hop: 0, lift: 0, alarm: 0, speed: 0, bench: null });
     p.threat = { x: p.x - velocity.x, z: p.z - velocity.z };
     // Only so many dolls tumble at once: the oldest come to rest where they are.
     const moving = this.people.filter((q) => q.doll && !q.doll.settled);
@@ -1052,7 +1065,8 @@ export class Traffic implements Npcs {
           radius: p.down > 0 ? 0.8 : 0.35,
           police: p.officer,
           ref: { on: 'person', id: p.id },
-          hit: (_damage, push, point, melee) => this.knock(p, new V3(push.x, 0, push.z), { at: point }, melee ? 2 : hitRules.lie),
+          hit: (_damage, push, point, melee, weapon) =>
+            weapon === 'web' ? this.web(p, { x: p.x - push.x * 10, z: p.z - push.z * 10 }) : this.knock(p, new V3(push.x, 0, push.z), { at: point }, melee ? 2 : hitRules.lie),
         });
       const dog = p.dog;
       if (dog && near(dog, 1))
@@ -1064,9 +1078,16 @@ export class Traffic implements Npcs {
           y1: dog.y + 0.6,
           radius: 0.3,
           ref: { on: 'dog', id: p.id },
-          hit: () => {
+          hit: (_damage, _push, _point, _melee, weapon) => {
             if (dog.down <= 0) this.cry({ who: 'dog', what: 'yelp', x: dog.x, z: dog.z, id: p.id, child: p.child, look: p.look });
+            if (weapon === 'web') {
+              // Tied up where it stands; its owner waits for it.
+              dog.webbed = webRules.hold.animal;
+              dog.down = 0;
+              return;
+            }
             dog.down = 2;
+            dog.webbed = 0;
             // The owner grabs the leash and runs.
             p.panic = 8;
             p.threat = { x: dog.x, z: dog.z };
@@ -1076,9 +1097,29 @@ export class Traffic implements Npcs {
     for (const b of this.boxes) {
       if (!near(b.car, b.car.length)) continue;
       for (const c of b.circles)
-        out.push({ kind: 'car', x: c.x, z: c.z, y0: c.y0, y1: c.y1, radius: c.radius, police: b.car.style === 'police', ref: { on: 'car', id: b.car.id }, hit: (damage) => this.damageCar(b.car, damage) });
+        out.push({ kind: 'car', x: c.x, z: c.z, y0: c.y0, y1: c.y1, radius: c.radius, police: b.car.style === 'police', ref: { on: 'car', id: b.car.id }, hit: (damage, _push, _point, _melee, weapon) => (weapon === 'web' ? this.webCar(b.car) : this.damageCar(b.car, damage)) });
     }
     return out;
+  }
+
+  /** Webshot's web: tied up standing for 8 s, then they break free and run from `from`. */
+  web(p: Person, from: Point) {
+    if (p.doll || p.cycle) {
+      // A rider or someone already down is knocked over instead (well, off the bike).
+      if (p.cycle) this.knock(p, new V3(0, 0, 0), {}, hitRules.lie);
+      return;
+    }
+    if (p.webbed <= 0) this.cry({ who: 'person', what: 'startled', x: p.x, z: p.z, id: p.id, child: p.child, look: p.look });
+    Object.assign(p, { webbed: webRules.hold.person, held: 0, panic: 0, speed: 0, hop: 0, alarm: 0 });
+    p.threat = { x: from.x, z: from.z };
+    if (p.bench) p.bench.phase = 'back';
+  }
+
+  /** A web over an NPC car's windshield: it stops dead for 6 s. */
+  webCar(car: NpcCar) {
+    car.webbed = webRules.hold.car;
+    car.stunned = Math.max(car.stunned, webRules.hold.car);
+    car.speed = 0;
   }
 
   /**
@@ -1285,6 +1326,7 @@ export class Traffic implements Npcs {
       laneIndex: 0,
       speed: edgeLimit(edge) * 0.6,
       stunned: 0,
+      webbed: 0,
       waiting: 0,
       ghost: 0,
       blockedBy: null,
@@ -1336,6 +1378,7 @@ export class Traffic implements Npcs {
 
   private drive(car: NpcCar, dt: number, blockers: Blocker[], town: Town) {
     if (car.calm > 0) car.calm -= dt;
+    if (car.webbed > 0) car.webbed = Math.max(0, car.webbed - dt);
     if (car.stunned > 0) {
       car.stunned -= dt;
       car.speed = 0;
@@ -1827,6 +1870,21 @@ export class Traffic implements Npcs {
   ) {
     if (p.dog && p.dog.down > 0) p.dog.down = Math.max(0, p.dog.down - dt);
     if (p.doll) return this.lieDown(p, dt, town, hitters);
+    // Tied up in a web: stand still, then break free and run.
+    if (p.webbed > 0) {
+      p.webbed = Math.max(0, p.webbed - dt);
+      p.speed = 0;
+      if (p.webbed === 0) p.panic = 8;
+      if (!p.bench) this.placePerson(p, dt);
+      return;
+    }
+    // Waiting for a webbed dog.
+    if (p.dog?.webbed) {
+      p.dog.webbed = Math.max(0, p.dog.webbed - dt);
+      p.speed = 0;
+      if (!p.bench) this.placePerson(p, dt);
+      return;
+    }
     // Knocked over: lie still, then get up and run.
     if (p.down > 0) {
       p.down = Math.max(0, p.down - dt);

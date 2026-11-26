@@ -57,6 +57,8 @@ export interface Motion {
   hold?: Hold;
   /** A punch with nothing in hand: which fist, and its progress (0–1). */
   punch?: Punch;
+  /** Wolfclaw's claws: a lunging swipe or a jab, which hand, and its progress (0–1). */
+  slash?: Slash;
   /** Walking a dog: where its collar is, in the body frame; the right hand holds the leash. */
   leash?: V3;
   /** Something to watch, in the body frame: the head (and a little the shoulders) turn to it. */
@@ -69,6 +71,8 @@ export interface Motion {
   monster?: 'zombie' | 'runner' | 'brute';
   /** Seated on a bike: how to sit, and the pedaling rate in radians per second. */
   riding?: { posture: Posture; pedal: number };
+  /** The right arm reaching out straight this way, in the body frame: up a web line, or shooting one. */
+  reach?: V3;
 }
 
 export type Gesture = 'wave' | 'handsUp' | 'cower' | 'talk';
@@ -78,6 +82,15 @@ export interface Punch {
   /** 0 at the throw, 1 back on guard. */
   t: number;
 }
+
+export interface Slash {
+  move: 'swipe' | 'jab';
+  hand: 'left' | 'right';
+  t: number;
+}
+
+/** How long a claw swipe or jab takes, in seconds (one slash's time). */
+export const slashTime = 0.3;
 
 /** How long a punch takes to land and come back to guard, in seconds. */
 export const punchTime = 0.35;
@@ -355,9 +368,18 @@ export class Animator {
       this.throwPunch(pose, punch);
       state += '|punch-swing';
     }
-    if (m.gesture && !hold && !punch && (state.startsWith('stand') || state.startsWith('sit'))) {
+    const slash = !hold && !punch && m.slash && m.slash.t >= 0 && m.slash.t < 1 && (state.startsWith('stand') || state.startsWith('air')) ? m.slash : undefined;
+    if (slash) {
+      this.throwSlash(pose, slash, state.startsWith('stand'));
+      state += '|slash-swing';
+    }
+    if (m.gesture && !hold && !punch && !slash && (state.startsWith('stand') || state.startsWith('sit'))) {
       this.gesture(pose, m.gesture);
       state += '|' + m.gesture;
+    }
+    if (m.reach && !hold && !m.tumble && !m.ragdoll && !m.riding && !m.swimming && !gettingUp) {
+      this.reachOut(pose, m.reach);
+      state += '|reach';
     }
     // On the ground, the hips sit where the lower foot touches it.
     if (state.startsWith('stand')) pose.bob = this.groundBob(pose);
@@ -422,6 +444,16 @@ export class Animator {
     pose.joints.chest[0] -= stoop * 0.55;
     pose.joints.head[0] += stoop * 0.8;
     return pose;
+  }
+
+  /** The right arm out straight along `dir` (body frame), the elbow down and out. */
+  private reachOut(pose: Pose, dir: V3) {
+    const rig = this.rig;
+    const shoulder = rig.bones.rightUpperArm.pivot;
+    const s = solveArm(shoulder, shoulder.add(dir.normalize().scale(0.97 * (rig.upper + rig.lower))), new V3(1, -0.4, 0.3), rig.upper, rig.lower);
+    const previous = this.last?.joints.rightUpperArm;
+    pose.joints.rightUpperArm = previous ? nearestAngles(s.upperArm, previous) : s.upperArm;
+    pose.joints.rightForearm = s.forearm;
   }
 
   /** Arms (and for cowering, the whole body) for a gesture. */
@@ -711,6 +743,69 @@ export class Animator {
       const jab = shoulder.add(new V3(inward * 0.14 * s, 0.02 * s, -0.97 * reach));
       const target = side === p.hand ? guard.add(jab.sub(guard).scale(out)) : guard;
       const sol = solveArm(shoulder, target, new V3(-inward * 0.6, -1, 0.15), rig.upper, rig.lower);
+      j[`${side}UpperArm`] = previous ? nearestAngles(sol.upperArm, previous[`${side}UpperArm`]) : sol.upperArm;
+      j[`${side}Forearm`] = sol.forearm;
+    }
+  }
+
+  /**
+   * Wolfclaw's claws. A swipe winds the hand up high and out to its side, then cuts down and
+   * across the front as the shoulders turn through and he lunges onto that foot. A jab drives
+   * the hand straight out from the shoulder, the body leaning in behind it. The other hand
+   * stays up on guard. `standing` bends the legs into the lunge.
+   */
+  private throwSlash(pose: Pose, sl: Slash, standing: boolean) {
+    const j = pose.joints;
+    const rig = this.rig;
+    const s = rig.height / 1.75;
+    const reach = rig.upper + rig.lower;
+    const sign = sl.hand === 'right' ? 1 : -1;
+    const t = sl.t;
+    const previous = this.last?.joints;
+    let target: V3;
+    const shoulderOf = (side: 'left' | 'right') => rig.bones[`${side}UpperArm`].pivot;
+    const shoulder = shoulderOf(sl.hand);
+    // Out and back: 0 → 1 over the strike, held, then back to guard.
+    const ease = (a: number, b: number) => smooth(clamp((t - a) / (b - a), 0, 1));
+    if (sl.move === 'swipe') {
+      const wind = ease(0, 0.22),
+        cut = ease(0.22, 0.55),
+        back = ease(0.7, 1);
+      const guard = shoulder.add(new V3(-sign * 0.13, 0.1, -0.3).scale(s));
+      const high = shoulder.add(new V3(sign * 0.38, 0.32, -0.18).scale(s));
+      const across = shoulder.add(new V3(-sign * 0.42, -0.22, -0.55).scale(s));
+      const lerp = (a: V3, b: V3, k: number) => a.add(b.sub(a).scale(k));
+      target = lerp(lerp(lerp(guard, high, wind), across, cut), guard, back);
+      // Shoulders turn away on the wind-up and through on the cut; he leans into it.
+      const turn = (-20 * wind + 55 * cut) * (1 - back) * sign;
+      const lean = 14 * Math.sin(Math.PI * clamp(t / 0.8, 0, 1));
+      j.torso = [j.torso[0] * 0.5 - lean * 0.4, j.torso[1] * 0.4 + turn * 0.35, j.torso[2] * 0.4];
+      j.chest = [j.chest[0] * 0.5 - lean * 0.6, j.chest[1] * 0.4 + turn * 0.65, j.chest[2] * 0.4];
+      j.head = [j.head[0] + lean * 0.7, j.head[1] - turn * 0.6, j.head[2]];
+      if (standing) {
+        // Lunging onto the foot on the swiping side, the other leg pushing back.
+        const l = Math.sin(Math.PI * clamp(t / 0.85, 0, 1));
+        const front = sl.hand === 'right' ? 'right' : 'left',
+          rear = front === 'right' ? 'left' : 'right';
+        j[`${front}Thigh`] = [38 * l, 0, j[`${front}Thigh`][2]];
+        j[`${front}Shin`] = [-42 * l, 0, 0];
+        j[`${rear}Thigh`] = [-18 * l, 0, j[`${rear}Thigh`][2]];
+        j[`${rear}Shin`] = [-12 * l, 0, 0];
+      }
+    } else {
+      const out = t < 0.22 ? smooth(t / 0.22) : t < 0.45 ? 1 : 1 - ease(0.45, 1);
+      const guard = shoulder.add(new V3(-sign * 0.13, 0.1, -0.3).scale(s));
+      const thrust = shoulder.add(new V3(-sign * 0.05 * s, 0.04 * s, -0.99 * reach));
+      target = guard.add(thrust.sub(guard).scale(out));
+      j.torso = [j.torso[0] * 0.5 - 6 * out, j.torso[1] * 0.4 + sign * 10 * out, j.torso[2] * 0.4];
+      j.chest = [j.chest[0] * 0.5 - 8 * out, j.chest[1] * 0.4 + sign * 24 * out, j.chest[2] * 0.4];
+      j.head = [j.head[0] + 8 * out, j.head[1] - sign * 22 * out, j.head[2]];
+    }
+    for (const side of ['left', 'right'] as const) {
+      const at = shoulderOf(side);
+      const inward = side === 'right' ? -1 : 1;
+      const aim = side === sl.hand ? target : at.add(new V3(inward * 0.13, 0.12, -0.28).scale(s));
+      const sol = solveArm(at, aim, new V3(-inward * 0.7, -1, 0.2), rig.upper, rig.lower);
       j[`${side}UpperArm`] = previous ? nearestAngles(sol.upperArm, previous[`${side}UpperArm`]) : sol.upperArm;
       j[`${side}Forearm`] = sol.forearm;
     }

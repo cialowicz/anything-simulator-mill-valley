@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Animator, groundLift, posePoints, punchReach, punchTime, skeleton, type Motion, type Pose } from '../../src/gameplay/animation';
+import { Animator, groundLift, posePoints, punchReach, punchTime, skeleton, slashTime, type Motion, type Pose } from '../../src/gameplay/animation';
 import { bodyRig, eulerOf, eulerQuat, handPoint, jointFrames, propFrame, solveArm, type BodyRig } from '../../src/gameplay/ik';
 import type { WeaponId } from '../../src/gameplay/weapons';
 import { Quat, V3 } from '../../src/physics/math';
@@ -492,5 +492,48 @@ describe('punching', () => {
     expect(punchReach(0.3)).toBeCloseTo(1, 5);
     expect(punchReach(1)).toBe(0);
     expect(punchReach(0.15)).toBeGreaterThan(punchReach(0.65));
+  });
+});
+
+describe("Wolfclaw's slashes", () => {
+  const look = { ...heroLook, suit: 'wolfclaw' as const };
+  const rig = bodyRig(personModel(look));
+  const height = personModel(look).height;
+  /** The pose `t` of the way through a swipe or jab, after standing a moment. */
+  const at = (move: 'swipe' | 'jab', hand: 'left' | 'right', t: number) => {
+    const a = new Animator(rig);
+    for (let s = 0; s < 0.5; s += dt) a.update(dt, { ...still, height });
+    let pose = a.update(dt, { ...still, height, slash: { move, hand, t: 0 } });
+    for (let s = dt; s <= t * slashTime + 1e-9; s += dt) pose = a.update(dt, { ...still, height, slash: { move, hand, t: s / slashTime } });
+    return pose;
+  };
+
+  it('swipes from high and out to the side, down and across the front, lunging onto that foot', () => {
+    for (const [hand, sign] of [['right', 1], ['left', -1]] as const) {
+      const wound = handPoint(rig, at('swipe', hand, 0.22), hand);
+      const cut = handPoint(rig, at('swipe', hand, 0.55), hand);
+      // Out on its own side and up high, then across to the other side, lower and in front.
+      expect(wound.x * sign).toBeGreaterThan(0.25);
+      expect(cut.x * sign).toBeLessThan(0);
+      expect(wound.y).toBeGreaterThan(cut.y + 0.2);
+      expect(-cut.z).toBeGreaterThan(0.3);
+      // The shoulders turn through the cut, and the front knee bends into the lunge.
+      expect(at('swipe', hand, 0.55).joints.chest[1] * sign).toBeGreaterThan(15);
+      const lunge = at('swipe', hand, 0.4);
+      expect(lunge.joints[`${hand}Thigh`][0]).toBeGreaterThan(20);
+      expect(lunge.joints[`${hand}Shin`][0]).toBeLessThan(-20);
+    }
+  });
+
+  it('jabs straight out from the shoulder, unlike a punch from the guard, and back', () => {
+    for (const hand of ['right', 'left'] as const) {
+      const other = hand === 'right' ? 'left' : 'right';
+      const out = at('jab', hand, 0.33);
+      const reach = rig.upper + rig.lower;
+      expect(-handPoint(rig, out, hand).z).toBeGreaterThan(reach * 0.85);
+      // The other hand up on guard.
+      expect(handPoint(rig, out, other).y).toBeGreaterThan(height * 0.72);
+      expect(-handPoint(rig, at('jab', hand, 0.98), hand).z).toBeLessThan(0.5);
+    }
   });
 });
