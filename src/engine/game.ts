@@ -796,7 +796,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const fired = new Set<string>();
     for (const shot of game.shots) {
       // A hand gun's flash starts at its drawn muzzle (in first person the hero isn't drawn).
-      const muzzle = shot.weapon === 'pistol' || shot.weapon === 'shotgun' || shot.weapon === 'rifle' ? walker.muzzle() : null;
+      const muzzle = shot.weapon === 'pistol' || shot.weapon === 'shotgun' || shot.weapon === 'rifle' || shot.weapon === 'rpg' ? walker.muzzle() : null;
       effects.shot(muzzle ? { ...shot, from: muzzle } : shot);
       if (shot.weapon !== 'bat' && !fired.has(shot.weapon)) {
         fired.add(shot.weapon);

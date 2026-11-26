@@ -1716,12 +1716,28 @@ export class Simulation {
     if (fire.weapon === 'bat') return this.swing(stats);
     const { origin, dir } = this.aimLine();
     const from = this.muzzle();
+    if (fire.weapon === 'rpg') return this.launch(from, origin, this.armory.spread(dir, fire.pellets)[0], stats);
     for (const d of this.armory.spread(dir, fire.pellets)) {
       const hit = this.raycast(origin, d, stats.range);
       const to = hit ? hit.point : origin.addScaled(d, stats.range);
       if (hit?.target) hit.target.hit(stats.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false, fire.weapon);
       this.shots.push({ weapon: fire.weapon, from, to, hit: hit ? (hit.target?.kind ?? 'world') : null });
     }
+    this.npcs?.alarm?.(this.walker.x, this.walker.z, 40);
+  }
+
+  /**
+   * The RPG: a rocket from the launcher's muzzle toward whatever is under the crosshair, which
+   * then flies and bursts as the car's rockets do (specs/18-weapons.md).
+   */
+  private launch(from: V3, origin: V3, dir: V3, stats: WeaponStats) {
+    const hit = this.raycast(origin, dir, stats.range);
+    const aimed = hit ? hit.point : origin.addScaled(dir, stats.range);
+    const toward = aimed.sub(from);
+    // Something closer than the muzzle is: straight along the aim.
+    const d = toward.length() > 1 && toward.dot(dir) > 0 ? toward.normalize() : dir;
+    this.rockets.push({ position: from, velocity: d.scale(stats.speed!), travelled: 0 });
+    this.shots.push({ weapon: 'rpg', from, to: from.addScaled(d, 1.5), hit: null });
     this.npcs?.alarm?.(this.walker.x, this.walker.z, 40);
   }
 
@@ -2015,7 +2031,7 @@ export class Simulation {
   /** A rocket's burst: damage falling off to nothing at the blast radius, shoving things away. */
   private burst(point: V3) {
     const { damage, radius } = mountStats.rockets;
-    this.blast(point, { damage, radius: radius!, shove: 6 });
+    this.blast(point, { damage, radius: radius!, shove: 6 }, { rocket: true });
   }
 
   // ---------------------------------------------------------------------------------------
@@ -2080,8 +2096,8 @@ export class Simulation {
    * nothing at the edge. `source` is the vehicle that blew up (spared), `spare` leaves you out
    * (thrown out and hurt already), and `remote` skips the NPCs the server has blasted itself.
    */
-  blast(point: V3, power: BlastPower, o: { source?: VehicleEntry; spare?: boolean; remote?: boolean } = {}) {
-    blastTargets(this.targetsNear(point.x, point.z, power.radius + 8, false), point, power, o.remote ? (t) => Boolean(t.ref) : undefined);
+  blast(point: V3, power: BlastPower, o: { source?: VehicleEntry; spare?: boolean; remote?: boolean; rocket?: boolean } = {}) {
+    blastTargets(this.targetsNear(point.x, point.z, power.radius + 8, false), point, power, o.remote ? (t) => Boolean(t.ref) : undefined, o.rocket ? 'rpg' : 'shotgun');
     for (const e of this.vehicles) {
       if (e === o.source || this.riding(e)) continue;
       const pos = e.physics.body.position;

@@ -94,15 +94,22 @@ export interface BlastTarget {
   y1: number;
   radius: number;
   ref?: { on: string; id: number };
-  hit(damage: number, push: { x: number; z: number }, point: V3, melee: boolean, weapon?: 'shotgun'): void;
+  hit(damage: number, push: { x: number; z: number }, point: V3, melee: boolean, weapon?: 'shotgun' | 'rpg'): void;
 }
 
 /**
  * Hits each thing near a blast once, by its nearest part (a car is several cylinders), with
  * damage and an outward shove falling off with distance. Monster weaknesses treat a blast
- * like a shotgun's. `skip` leaves some targets out (those another device will handle).
+ * like a shotgun's; a rocket's blast is the RPG's, which they take the same way, and which a
+ * deathmatch reaches farther with. `skip` leaves some targets out (those another device will handle).
  */
-export function blastTargets(targets: readonly BlastTarget[], point: V3, power: BlastPower, skip?: (t: BlastTarget) => boolean) {
+export function blastTargets(
+  targets: readonly BlastTarget[],
+  point: V3,
+  power: BlastPower,
+  skip?: (t: BlastTarget) => boolean,
+  weapon: 'shotgun' | 'rpg' = 'shotgun',
+) {
   const nearest = new Map<unknown, { t: BlastTarget; d: number }>();
   for (const t of targets) {
     if (skip?.(t)) continue;
@@ -118,7 +125,7 @@ export function blastTargets(targets: readonly BlastTarget[], point: V3, power: 
     const dx = t.x - point.x,
       dz = t.z - point.z;
     const l = Math.hypot(dx, dz) || 1;
-    t.hit(power.damage * f, { x: (dx / l) * power.shove * f, z: (dz / l) * power.shove * f }, point, false, 'shotgun');
+    t.hit(power.damage * f, { x: (dx / l) * power.shove * f, z: (dz / l) * power.shove * f }, point, false, weapon);
   }
   return nearest.size;
 }

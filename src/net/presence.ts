@@ -38,7 +38,7 @@ export const playerColors = [
   '#b0e04f',
 ];
 
-const weapons = ['bat', 'pistol', 'shotgun', 'rifle'] as const;
+const weapons = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg'] as const;
 export type NetWeapon = (typeof weapons)[number];
 export type Quaternion = [number, number, number, number];
 

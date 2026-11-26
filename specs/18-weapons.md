@@ -2,11 +2,11 @@
 
 **Status** — Approved and implemented
 
-On foot you can carry a baseball bat, a pistol, a shotgun and a rifle to defend yourself from coyotes, mountain lions and, later, monsters. Anything can be hit. Hits are cartoon knockouts with no blood or gore: people and animals tip over and get back up, dangerous animals that take enough hits fade away, and cars stall and smoke.
+On foot you can carry a baseball bat, a pistol, a shotgun, a rifle and an RPG to defend yourself from coyotes, mountain lions and, later, monsters. Anything can be hit. Hits are cartoon knockouts with no blood or gore: people and animals tip over and get back up, dangerous animals that take enough hits fade away, and cars stall and smoke.
 
 ## Carrying and switching
 
-- **1** bat, **2** pistol, **3** shotgun, **4** rifle, **0** or **Q** puts it away. The mouse wheel cycles through them. Switching works the same standing, walking or running (with Shift held).
+- **1** bat, **2** pistol, **3** shotgun, **4** rifle, **5** RPG, **0** or **Q** puts it away. The mouse wheel cycles through them. Switching works the same standing, walking or running (with Shift held).
 - **Fists.** With no weapon in hand, **left mouse** throws a punch, alternating left and right: a 1.2 m reach in a 70° arc in front, 12 damage and a light shove, every 0.4 s. A punch knocks a person, a dog or a deer over like the bat does, and takes a few punches to defeat a coyote. A car takes many punches to stall.
 - **Binoculars.** **B** on foot raises the binoculars, and **B** again (or running, swimming, getting into a vehicle, or picking a weapon) lowers them. Through them you look from your eyes at 6× zoom inside a double-circle frame; the mouse wheel zooms between 3× and 12×, and the mouse looks around more slowly the closer you zoom. You can't fire while looking, and you keep the weapon you had. You can walk while looking.
 - Weapons work on foot only. Getting into a vehicle puts yours away. Car guns come with the [car shop](../ROADMAP.md).
@@ -20,7 +20,9 @@ On foot you can carry a baseball bat, a pistol, a shotgun and a rifle to defend 
 | Pistol | One bullet | 20 | 0.22 s | 12 | 1.2 s | 120 m | 0.8° |
 | Shotgun | Eight pellets | 9 each | 0.8 s | 6 | 2.4 s | 35 m | 5° |
 | Rifle | One bullet | 70 | 1.1 s | 5 | 2.2 s | 400 m | 0.1° (0° aimed) |
+| RPG | One rocket that explodes | 90 at the center of a 5 m blast | — | 1 | 2.5 s | 300 m | 0.5° |
 
+- **The RPG** fires one rocket, then reloads for 2.5 s. The rocket leaves the launcher's muzzle at 70 m/s toward the point under the crosshair and flies straight, like the [car's rocket pod](21-garage.md). It bursts on the first thing it reaches, or at the end of its 300 m, in a rocket's [blast](36-explosions.md#blast-damage): 5 m across, 90 damage and a 6 m/s shove at the center. It can set vehicles on fire and blow them up, and the blast hurts you too if you fire it at something close. Monsters take it like a shotgun blast. In a deathmatch, a rocket's blast counts against other players up to 300 m from you.
 - Bullets travel instantly along the line through the crosshair. They stop at the first thing they meet: a building, the ground, a vehicle, a person or an animal. Spread is a random cone around that line, the same for each shot in a test run.
 
 ## What happens when you hit something
@@ -39,7 +41,7 @@ On foot you can carry a baseball bat, a pistol, a shotgun and a rifle to defend 
 ## On screen and in your ears
 
 - A crosshair marks the center of the screen while you hold a gun. The weapon panel shows its name and ammunition, for example **Pistol · 9 / 12**, or **Reloading…**.
-- Your character holds the weapon in both hands, posed by [arm IK](33-animation.md#holding-weapons-phase-1): the bat over the right shoulder until it swings, the pistol out in front, and the long guns with the butt in the shoulder. The gun points along your aim, and legs keep walking and running.
+- Your character holds the weapon in both hands, posed by [arm IK](33-animation.md#holding-weapons-phase-1): the bat over the right shoulder until it swings, the pistol out in front, the long guns with the butt in the shoulder, and the RPG resting on the right shoulder with both hands on its grips. The gun points along your aim, and legs keep walking and running.
 - Each shot has a muzzle flash, a brief bright tracer line and a puff of dust or sparks where it lands. A hit person or animal shows a white "pow" puff.
 - Each gun has its own [recorded shot](10-sound.md#recorded-sounds): a pistol crack, a shotgun boom, a rifle crack with a long tail. The bat whooshes and thwacks, and reloading clicks.
 
@@ -61,4 +63,6 @@ These checks are unit tests in `tests/unit/weapons.test.ts`, except where marked
 | Animals | Enough hits defeat a coyote, which fades out and is removed after 2 s. A deer is knocked over and runs away, and is never removed. |
 | Your vehicles | Shooting your parked Maluch costs condition and adds a dent. |
 | Fists and binoculars (e2e) | With no weapon, clicking beside a person knocks them over. **B** shows the binocular frame and narrows the view; **B** again hides it. |
+| RPG (`tests/unit/weapons.test.ts`) | **5** picks the RPG, which holds one rocket and reloads for 2.5 s: holding the trigger for 6 s fires three rockets. Each leaves from the muzzle toward the crosshair at 70 m/s. A rocket at your parked Maluch 30 m away blows it up; one at a person knocks them over and the people within 40 m run. A rocket's blast reaches a rival in a deathmatch 200 m away, as the RPG. Monsters weak to the shotgun are as weak to it. The model is well formed and points forward. |
+| RPG in the browser (e2e) | Press **5**: the panel shows **RPG · 1 / 1**. Click: a rocket flies, the panel shows **Reloading…**, and it bursts. |
 | In the browser (e2e) | Press **2** for the pistol: the panel shows **Pistol · 12 / 12** and a crosshair appears. Click to fire: the count drops and an NPC car in your sights takes damage. Press **1** and swing the bat at a person beside you: they fall over. |

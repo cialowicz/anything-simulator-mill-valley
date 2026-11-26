@@ -95,8 +95,8 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     // Delete (labelled delete on a Mac, which sends Backspace) resets.
     if (code === 'Backspace' || code === 'Delete') game.reset();
     if (code === 'Escape') release();
-    // Weapons: 1–4 pick one, 0 or Q puts it away, R reloads.
-    const weapon = { Digit1: 'bat', Digit2: 'pistol', Digit3: 'shotgun', Digit4: 'rifle' }[code] as WeaponId | undefined;
+    // Weapons: 1–5 pick one, 0 or Q puts it away, R reloads.
+    const weapon = { Digit1: 'bat', Digit2: 'pistol', Digit3: 'shotgun', Digit4: 'rifle', Digit5: 'rpg' }[code] as WeaponId | undefined;
     if (weapon) game.selectWeapon(weapon);
     if (code === 'Digit0' || code === 'KeyQ') game.selectWeapon(null);
     if (code === 'KeyR') game.reloadWeapon();

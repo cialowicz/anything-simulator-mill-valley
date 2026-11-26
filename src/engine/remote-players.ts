@@ -235,7 +235,7 @@ export interface PlayerMarker {
   yaw: number;
 }
 
-const handWeapons = ['bat', 'pistol', 'shotgun', 'rifle'];
+const handWeapons = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg'];
 
 export class RemotePlayers implements Rides {
   private readonly remotes = new Map<string, Remote>();

@@ -155,7 +155,7 @@ Making the game more complete, in phases with a check-in after each:
 Military base and armed vehicles, in phases with a check-in after each:
 
 1. ~~Retractable gear on G for the A-37B and the C-130 (the F-16 too, once it's here), with a belly landing if you forget, a gear warning horn, and legs that fold into the airplane ([flight](specs/05-flight.md#retractable-gear)).~~ Done.
-2. An RPG for the player on foot, its rocket blowing up like the car's rocket pod.
+2. ~~An RPG for the player on foot (**5**), its rocket blowing up like the car's rocket pod ([weapons](specs/18-weapons.md)).~~ Done; rocket blasts now count in deathmatch up to 300 m (they were capped at the shotgun's 35 m).
 3. A military base in the far northwest, on a coastal plain along the north shore: a long runway, hangars, aircraft shelters, a control tower, barracks and more, with a road to Shoreline Highway.
 4. A Humvee with a light machine gun and a tank with a turret and exploding shells, both aimed where you look.
 5. An Apache with a 30 mm chain gun and rocket pods.

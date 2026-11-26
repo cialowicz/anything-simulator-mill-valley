@@ -129,7 +129,7 @@ Every aircraft has a red light on its left wingtip, green on the right and white
 
 ## Weapons
 
-Weapons work on foot. **1–4** pick one (walking or running), **Q** or **0** puts it away, and the mouse wheel cycles through them. Click to swing or fire, and hold to keep firing. Right-click aims over your shoulder, and the rifle zooms in. **R** reloads. With nothing in hand, click to **punch**, left and right.
+Weapons work on foot. **1–5** pick one (walking or running), **Q** or **0** puts it away, and the mouse wheel cycles through them. Click to swing or fire, and hold to keep firing. Right-click aims over your shoulder, and the rifle zooms in. **R** reloads. With nothing in hand, click to **punch**, left and right.
 
 Press **B** to look through your **binoculars**, and the mouse wheel to zoom from 3× to 12×. Press **B** again, run, or pick a weapon to put them down.
 
@@ -141,6 +141,7 @@ Press **B** to look through your **binoculars**, and the mouse wheel to zoom fro
 | **2** Pistol | Fast shots, 12 to a magazine. |
 | **3** Shotgun | Eight pellets at a time, up close. Great against zombie packs. |
 | **4** Rifle | One big, accurate shot, far away. Great against brutes. |
+| **5** RPG | One rocket that explodes, then a slow reload. Blows up cars. Stand well back from where it lands! |
 
 Ammo never runs out, but magazines do. Every hit is a cartoon knockout with no gore. People fall over and get back up, crowds run off, cars stall and smoke, and coyotes and mountain lions fade away.
 
@@ -297,7 +298,7 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 | **E** | Get in, talk, take a car | Get out | Get out (after landing), or jump from the C-130 |
 | **Click** | Swing or fire (punch with nothing in hand) | Fire car weapons | |
 | **Right-click** | Aim | | |
-| **1 2 3 4** | Bat, pistol, shotgun, rifle | | |
+| **1 2 3 4 5** | Bat, pistol, shotgun, rifle, RPG | | |
 | **Q** or **0** | Put the weapon away | | |
 | **R** | Reload | Race the time trial again | |
 | **C** | Dive (in water) | | |
