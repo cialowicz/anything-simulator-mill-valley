@@ -137,6 +137,9 @@ Every vehicle's count is `seats` in `src/gameplay/vehicles.ts`. The driver's sea
 | Who is here (`presence.test.ts`) | A player 3 s behind the newest news from the server is gone; a device whose clock ran on through a stall, with no newer news, still sees them. The driver you ride with stays for 15 s, unless their seat is away; out of the car, 3 s again. |
 | Out of date (`build.test.ts`, `lobby-server.test.ts`) | The build is the entry script's hashed name. The server's welcome carries its build; a client running another says it's out of date, and one running the same doesn't. |
 | Heard and solid (`remote-sound.test.ts`, `player-collisions.test.ts`) | A car you ride in plays its own engine at its driver's throttle (guessed from its speed when an update lacks it); an airplane drones as one. The nearest engine within 30 m is chosen from traffic and players alike. Your car driving into another player's stops against it, and a fast one knocks you down on foot. An update's throttle is kept between 0 and 1. |
+| Friends (`presence.test.ts`) | Everyone is a friend in co-op and before a game starts. In capture the flag only your own team, and no one when you have no team. In deathmatch no one. |
+| Edge tags (`edge-tags.test.ts`) | A friend on the minimap has no tag. One due north, east, south or west sits on the middle of that edge, and one off a corner sits near that corner. Every tag is inside the minimap. Two friends in the same direction don't overlap, and the nearer one keeps the spot. The arrow points at the friend, and the distance uses the game's units. |
+| Edge tags in the browser (e2e) | In co-op, two players 400 m apart each see the other's tag on the minimap's edge, with a distance. Going to the other puts them on the minimap, and the tag goes. |
 | Seat poses (`presence.test.ts`) | A seat pose is accepted with only its known fields. A bad driver id or a seat outside 1–15 is refused. Poses blend within one seat, and hold across a change of seat or driver. |
 | Riding along (`passengers.test.ts`) | Offered within 3 m of a door, ahead of the parked copy, but not while the vehicle moves, flies or is full. You ride in your seat as it moves, and can't drive, shoot, travel or reset. Getting out works beside your seat's door, tumbling over 4 m/s. An airplane in the air says to land, and the C-130's open ramp drops you in free fall. A ride that ends puts you out where you were. A contested seat moves you or puts you out. A knockout slumps you out. Touch shows only Use and the actions menu. |
 | Riding together in the browser (e2e) | One player takes the Audi's wheel. The other is offered "Audi RS 6 Avant with (name)", gets in beside them, and the driver sees "(name) hopped in". The passenger is carried over 10 m as the car drives, and gets out on foot beside the car. |
@@ -145,6 +148,13 @@ Every vehicle's count is `seats` in `src/gameplay/vehicles.ts`. The driver's sea
 ### The map
 
 Other players show on the minimap and the big map (Tab) as dots in their color, with their names on the big map.
+
+**Tags on the minimap's edge.** A friend who is off the minimap gets a tag just inside its edge, in the direction they are, so you can head their way without opening the big map. A tag reads, for example, **↗ Mom 0.4 mi**: an arrow pointing at them (one of 8 directions, north up, as the minimap is), their name, and how far they are across the ground, in the same units as Directions. It's underlined in their color, like their name tag.
+
+- **Who's a friend.** Everyone in co-op, and everyone before a game starts, whatever type is picked. In capture the flag, only your own team. In deathmatch, no one: a match doesn't tell you where your rivals are.
+- **Only off the map.** A friend whose dot shows on the minimap, more than 4 pixels inside its edge, has no tag. Zoom changes with what you're in (on foot, driving or flying), so a tag comes and goes with it.
+- **Where the tag sits.** On the edge where the line from you toward them leaves the minimap: the left or right edge, or the top or bottom. A tag never hangs outside the minimap. Tags that would overlap move apart, the nearest friend first: along the left and right edges up or down a row, and on the top and bottom edges a row inward. One that can't fit within 4 rows sits where it last tried.
+- **On a small screen** the minimap shrinks but the tags keep their size.
 
 ### Chat in the game
 
