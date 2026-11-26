@@ -22,7 +22,7 @@ export const rainWind = (speed: number) => Math.max(0, Math.min(1, (speed - 2) /
 const openDrops = 140;
 const roofDrops = 220;
 /** The share of open-air drops that land in a puddle and plink. */
-const plinkShare = 1 / 6;
+const plinkShare = 1 / 25;
 const voicesPerEar = 48;
 const dripCount = 3;
 
@@ -146,7 +146,7 @@ export class RainSynth {
       next: this.random() * 1.5 * this.rate,
       left: Math.cos(angle),
       right: Math.sin(angle),
-      pitch: this.between(600, 1500),
+      pitch: this.between(900, 2500),
       falls: 0,
     };
   }
@@ -161,10 +161,14 @@ export class RainSynth {
     return quietest;
   }
 
-  /** Starts a tick: a noise burst of `burst` s ringing at `pitch` Hz for about `ring` s. */
-  private tick(ear: Ear, amp: number, pitch: number, burst: number, ring: number) {
+  /**
+   * Starts a tick: a noise burst of `burst` s colored around `pitch` Hz. A low `q` (1–2) makes
+   * it a click; higher, it rings like a tone and bloops.
+   */
+  private tick(ear: Ear, amp: number, pitch: number, burst: number, q: number) {
     const v = this.voiceIn(ear);
     const w = (2 * Math.PI * Math.min(pitch, this.rate * 0.45)) / this.rate;
+    const ring = q / (Math.PI * pitch);
     const r = Math.exp(-1 / (ring * this.rate));
     v.active = true;
     v.plink = false;
@@ -203,22 +207,21 @@ export class RainSynth {
     const u = this.random();
     const amp = 0.06 + 0.5 * u * u * u;
     if (roof) {
-      this.tick(ear, amp * 2.2, this.between(250, 900), this.between(0.001, 0.003), this.between(0.008, 0.025));
+      this.tick(ear, amp * 1.4, this.between(250, 900), this.between(0.0008, 0.0025), this.between(1.5, 3));
       return;
     }
-    if (this.random() < plinkShare) this.plink(ear, amp * 0.7, this.between(1200, 4000), this.between(0.003, 0.01));
-    else this.tick(ear, amp, this.between(1500, 6000), this.between(0.0003, 0.0015), this.between(0.002, 0.006));
+    if (this.random() < plinkShare) this.plink(ear, amp * 0.2, this.between(2000, 5000), this.between(0.0008, 0.0015));
+    else this.tick(ear, amp * 0.45, this.between(1500, 6000), this.between(0.0002, 0.0008), this.between(0.8, 2));
   }
 
+  /** A drip splats: a short, fat burst of noise, the same in both ears but placed between them. */
   private fall(drip: Drip, level: number) {
-    const amp = (0.35 + 0.35 * this.random()) * level;
-    const ring = this.between(0.006, 0.015);
-    const pitch = drip.pitch * (0.9 + 0.2 * this.random());
-    this.tick(this.ears[0], amp * drip.left, pitch, 0.0015, ring);
-    this.tick(this.ears[1], amp * drip.right, pitch, 0.0015, ring);
-    const plink = this.between(700, 1800);
-    this.plink(this.ears[0], amp * 0.6 * drip.left, plink, ring);
-    this.plink(this.ears[1], amp * 0.6 * drip.right, plink, ring);
+    const amp = (0.12 + 0.12 * this.random()) * level;
+    const pitch = drip.pitch * (0.85 + 0.3 * this.random());
+    const burst = this.between(0.0008, 0.0016);
+    const q = this.between(0.8, 1.4);
+    this.tick(this.ears[0], amp * drip.left, pitch, burst, q);
+    this.tick(this.ears[1], amp * drip.right, pitch, burst, q);
     drip.next = drip.period * (0.85 + 0.3 * this.random());
     // Now and then the water finds a new path, and the drip changes.
     if (++drip.falls > 12 + this.random() * 20) Object.assign(drip, this.newDrip(), { next: drip.next });
@@ -246,7 +249,7 @@ export class RainSynth {
       for (const drip of this.drips) if (--drip.next <= 0) this.fall(drip, drips);
       for (let e = 0; e < 2; e++) {
         const ear = this.ears[e];
-        const swell = Math.max(0, 1 + depth * gust + 0.12 * ear.flutter.step(() => this.random(), rate));
+        const swell = Math.max(0, 1 + depth * gust + 0.2 * ear.flutter.step(() => this.random(), rate));
         // Drops arrive at random, more of them in a gust.
         if (this.random() < (dropRate * swell) / rate) this.drop(ear, this.random() < roof);
         const noise = this.random() * 2 - 1;

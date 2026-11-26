@@ -98,6 +98,31 @@ describe('rain', () => {
     expect(kurtosis(light)).toBeGreaterThan(6);
   });
 
+  it('lands drops as clicks that die at once, not ringing bloops', () => {
+    // Light rain, where single drops and drips stand out: the 20 loudest, at least 30 ms apart.
+    const x = run(new RainSynth(rate, 17), 10, { ...storm, rain: 0.3, wind: 0 }).left;
+    const order = Array.from(x.keys()).sort((a, b) => Math.abs(x[b]) - Math.abs(x[a]));
+    const peaks: number[] = [];
+    for (const i of order) {
+      if (peaks.length === 20) break;
+      if (peaks.every((p) => Math.abs(p - i) > rate * 0.03)) peaks.push(i);
+    }
+    // How long each takes to sink back into the wash: its 0.5 ms loudness under 30 dB below its
+    // peak, or under twice the usual loudness.
+    const w = rate / 2000;
+    const level = (i: number) => rms(x.subarray(Math.max(0, i - w / 2), i + w / 2));
+    const levels: number[] = [];
+    for (let i = 0; i + w <= x.length; i += w) levels.push(rms(x.subarray(i, i + w)));
+    const usual = levels.sort((a, b) => a - b)[levels.length >> 1];
+    const tails = peaks.map((p) => {
+      const floor = Math.max(level(p) * 0.03, usual * 2);
+      let i = p;
+      while (i < Math.min(x.length, p + rate * 0.03) && level(i) > floor) i += w / 4;
+      return (i - p) / rate;
+    });
+    expect(Math.max(...tails)).toBeLessThan(0.004);
+  });
+
   it('differs between the ears', () => {
     const { left, right } = run(new RainSynth(rate, 9), 4, storm);
     expect(Math.abs(correlation(left, right))).toBeLessThan(0.3);
