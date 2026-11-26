@@ -9,8 +9,8 @@ import { specs, type PlaneSpec } from './vehicles';
 
 /**
  * Seaplane Adventures' hangar on Redwood Highway (37.8789° N, 122.5134° W), in map meters.
- * Richardson Bay Airfield's fill takes the water right in front of it, so the dock goes
- * where the bay's channel comes closest.
+ * The bay reaches the shore in front of it (the map build floods the mud flats out to the
+ * coastline), so the dock runs out right off the hangar.
  */
 export const seaplaneAnchor: Point = { x: 3041, z: 3068 };
 
