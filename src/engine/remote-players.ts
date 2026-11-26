@@ -16,7 +16,6 @@ import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import { carModel, planeModel, type VehicleModel } from '../world/models';
 import { VehicleRig, WalkerActor, drawnRotorRate, foldGear, spinRotors, type Hold } from './actors';
-import { night } from './meshes';
 import type { LobbyClient } from '../net/client';
 import { playerColor, presenceRules, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, type Ride, type Rides } from '../gameplay/seats';

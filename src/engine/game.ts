@@ -30,7 +30,6 @@ import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
 import { carChoices, loadCar, saveCar } from '../gameplay/your-car';
 import { specs, type ModelId } from '../gameplay/vehicles';
-import { type NpcCar } from '../gameplay/traffic';
 import { townSystems } from '../gameplay/town-setup';
 import { SharedTown } from '../net/shared-town';
 import { MatchPlay } from '../gameplay/match-play';
@@ -273,7 +272,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       ...[...layout.gates, ...trialStarts].map((g) => ({ x: g.x, z: g.z, r: 30 })),
     ],
   });
-  const scenery = new WorldRenderer(app, world, forest, quality, layout.gates, control, parks, furniture, {
+  const scenery = new WorldRenderer(app, world, forest, quality, layout.gates, parks, furniture, {
     spots: game.parked,
     live: game.parkedLive,
     changed: game.parkedChanged,

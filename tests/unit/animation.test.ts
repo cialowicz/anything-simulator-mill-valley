@@ -210,7 +210,7 @@ describe('keeping a tumbling body out of the ground', () => {
     const raised = sunk.map((p) => new V3(p.x, p.y + lift, p.z));
     expect(lowest(raised)).toBeGreaterThanOrEqual(-1e-6);
     // On a slope, each point is checked against the ground beneath it.
-    const slope = (x: number, z: number) => z * 0.3;
+    const slope = (_x: number, z: number) => z * 0.3;
     const lifted = groundLift(sunk, slope);
     for (const p of sunk) expect(p.y + lifted).toBeGreaterThanOrEqual(slope(p.x, p.z) - 1e-6);
   });

@@ -250,7 +250,7 @@ export class Car extends Vehicle {
    * enough to stop that was unstable. Holding it vertical when stopped left it teetering on
    * its uphill wheels across a steep slope, creeping and never still enough to sleep.)
    */
-  protected afterIntegrate() {
+  protected override afterIntegrate() {
     const { spec, body } = this;
     if (!spec.bike) return;
     let ground = new V3();

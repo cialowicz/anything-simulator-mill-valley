@@ -48,7 +48,7 @@ export function densify(points: Point[], step: number) {
 
 /** Left/right offsets (unit miters scaled to stay at the half-width) for each point. */
 function sides(points: Point[]) {
-  return points.map((p, i) => {
+  return points.map((_, i) => {
     const a = points[Math.max(0, i - 1)],
       b = points[Math.min(points.length - 1, i + 1)];
     let dx = b.x - a.x,

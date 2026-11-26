@@ -95,11 +95,11 @@ export class Helicopter extends Plane {
   }
 
   /** Stays awake until the rotor has stopped turning. */
-  protected resting() {
+  protected override resting() {
     return super.resting() && this.rotor < 0.01;
   }
 
-  resetState() {
+  override resetState() {
     super.resetState();
     this.rotor = 0;
     this.command = { collective: 0, pitch: 0, side: 0, heading: this.body.yaw };
@@ -111,7 +111,7 @@ export class Helicopter extends Plane {
     return { pitch: Math.asin(clamp(b.forward.y, -1, 1)), bank: -Math.asin(clamp(b.right.y, -1, 1)) };
   }
 
-  protected applyForces(dt: number) {
+  protected override applyForces(dt: number) {
     const { body, controls, command } = this;
     const r = heliRules;
     // The engine: someone at the controls (or flying on empty) keeps the rotor turning.

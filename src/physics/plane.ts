@@ -225,12 +225,12 @@ export class Plane extends Vehicle {
     return this.afloat || this.wheels.some((w) => w.contact);
   }
 
-  protected resting() {
+  protected override resting() {
     return this.onGround;
   }
 
   /** Sets the airplane down at rest: a floatplane over deep enough water floats at its draft. */
-  place(world: PhysicsWorld, x: number, z: number, yaw: number, fromY = 1e4) {
+  override place(world: PhysicsWorld, x: number, z: number, yaw: number, fromY = 1e4) {
     super.place(world, x, z, yaw, fromY);
     const f = this.spec.floats;
     this.afloat = false;
@@ -430,7 +430,7 @@ export class Plane extends Vehicle {
     return clamp(u, -1, 1);
   }
 
-  step(dt: number, world: PhysicsWorld) {
+  override step(dt: number, world: PhysicsWorld) {
     if (this.crashed) return;
     const sink = -this.body.velocity.y;
     const wasAirborne = this.airborne;

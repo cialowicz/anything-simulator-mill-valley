@@ -33,7 +33,6 @@ import { glowMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, toMesh,
 import { SwitchedLights } from './night-lights';
 import { LitWindows } from '../world/lit-windows';
 import type { Sky } from '../gameplay/sky';
-import type { TrafficControl } from '../gameplay/traffic-control';
 import type { Furniture, Pole } from '../gameplay/furniture';
 import type { ParkedSpot } from '../gameplay/parked';
 import { specs, type CarSpec } from '../gameplay/vehicles';
@@ -145,7 +144,6 @@ export class WorldRenderer {
     private readonly forest: Forest,
     private quality: Graphics,
     gates: Gate[],
-    private readonly control?: TrafficControl,
     private readonly parks: ParkLayout = { pitches: [], playgrounds: [], pieces: [] },
     private readonly furniture?: Furniture,
     private readonly parkedCars?: { spots: ParkedSpot[]; live: Set<number>; changed: Set<number> },
