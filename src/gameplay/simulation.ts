@@ -22,6 +22,7 @@ import { Armory, binocularRules, fistStats, weaponIds, weaponStats, type WeaponI
 import { conditionLoss, damageRules, enginePower, type Dent } from './damage';
 import { blastDistance, blastRules, blastTargets, burns, falloff, fate, toughness, type BlastPower } from './explosions';
 import { gearRules } from './gear';
+import { bodyOf, heroMatch, heroStats, powerStats, Powers, type HeroId, type MeleeStats, type PowerId } from './heroes';
 import { Ragdoll, type DollMover } from './ragdoll';
 import type { SharedTownLink, TargetRef, Town, TownPlayer, TownVehicle } from './town';
 import type { FlightMode } from '../settings';
@@ -49,8 +50,6 @@ export const heliAim = { dead: 2 * degrees, full: 25 * degrees };
 export const aimSpeed = 0.0016;
 /** The yoke: pixels of mouse from center to full deflection, and the trim's steps and range. */
 export const yokeRules = { travel: 350, trimStep: 0.02, maxTrim: 0.6 };
-const walkSpeed = 4.2;
-const runSpeed = 7.5;
 /** How far beyond the map edge an aircraft may stray before warnings and then a crash. */
 const flightMargin = { warn: 2000, crash: 3000 };
 export const healthRules = { max: 100, regenDelay: 5, regenRate: 1.5, grace: 1.5, knockout: 3 };
@@ -208,8 +207,11 @@ export interface Target {
   /** Which NPC this is, so a hit can be told to a shared town's server. */
   ref?: TargetRef;
   /** `push` is the shove direction (m/s), `melee` true for the bat, and `weapon` what hit it. */
-  hit(damage: number, push: { x: number; z: number }, point: V3, melee: boolean, weapon?: WeaponId): void;
+  hit(damage: number, push: { x: number; z: number }, point: V3, melee: boolean, weapon?: HitWeapon): void;
 }
+
+/** What a hit came from: a weapon, or a hero's power (specs/37-superheroes.md). */
+export type HitWeapon = WeaponId | PowerId;
 
 /** One shot, for tracers, flashes and sounds. */
 export interface Shot {
@@ -381,6 +383,9 @@ export class Simulation {
   /** Holding the right button in the yoke looks around instead. */
   private freeLook = false;
   health = healthRules.max;
+  /** Playing as a superhero, and his powers (specs/37-superheroes.md); `null` is Human. */
+  private heroId: HeroId | null = null;
+  powers = new Powers(null);
   /** Simulation time of the last damage. */
   lastHurt = -Infinity;
   /** Seconds left until a knocked-out player wakes up. */
@@ -1639,10 +1644,39 @@ export class Simulation {
   // Weapons
 
   /** Picks a weapon on foot (null puts it away). */
+  get hero() {
+    return this.heroId;
+  }
+
+  /** Becomes a superhero (or Human, `null`): his powers in place of the guns. */
+  set hero(id: HeroId | null) {
+    if (id === this.heroId) return;
+    this.heroId = id;
+    this.powers = new Powers(id);
+    if (id) this.armory.select(null);
+  }
+
+  /** How tough, quick and healing you are as yourself or a hero, evened out in a match. */
+  get body() {
+    return bodyOf(this.heroId, this.inMatch);
+  }
+
+  /** A weapon key: a weapon, or for a hero the power on that key. */
   selectWeapon(id: WeaponId | null) {
     if (this.mode !== 'foot' || this.paused || this.wanted?.jailed) return;
     this.binoculars = 0;
+    if (this.heroId) return this.powers.choose(id ? weaponIds.indexOf(id) + 1 : null);
     this.armory.select(id);
+  }
+
+  /** Number key `slot` (1 is the first): a weapon, or a hero's power; `null` puts it away. */
+  choose(slot: number | null) {
+    if (this.heroId) {
+      if (this.mode !== 'foot' || this.paused || this.wanted?.jailed) return;
+      this.binoculars = 0;
+      return this.powers.choose(slot);
+    }
+    this.selectWeapon(slot === null ? null : (weaponIds[slot - 1] ?? this.armory.current));
   }
 
   /** Cycles through holstered, bat, pistol, shotgun and rifle; through binoculars, zooms them. */
@@ -1651,6 +1685,10 @@ export class Simulation {
       this.binoculars = clamp(this.binoculars * (step > 0 ? 1.25 : 0.8), binocularRules.min, binocularRules.max);
       // Land exactly on the ends.
       for (const z of [binocularRules.min, binocularRules.max]) if (Math.abs(this.binoculars - z) < 0.05) this.binoculars = z;
+      return;
+    }
+    if (this.heroId) {
+      if (this.mode === 'foot' && !this.paused) this.powers.cycle(step);
       return;
     }
     const list: (WeaponId | null)[] = [null, ...weaponIds];
@@ -1696,13 +1734,14 @@ export class Simulation {
   private useWeapon(dt: number, keys: ReadonlySet<string>) {
     // Looking through binoculars: no firing, and running lowers them.
     const w = this.walker;
-    if (this.binoculars && (w.swimming || (w.speed > walkSpeed + 0.5 && (keys.has('ShiftLeft') || keys.has('ShiftRight'))))) this.binoculars = 0;
+    if (this.binoculars && (w.swimming || (w.speed > this.body.walk + 0.5 && (keys.has('ShiftLeft') || keys.has('ShiftRight'))))) this.binoculars = 0;
     if (this.binoculars) {
       this.armory.aiming = false;
       this.armory.update(dt, false);
       return;
     }
     this.armory.aiming = keys.has('Mouse2');
+    if (this.heroId) return this.usePowers(dt, keys);
     // A gun in hand holds up whoever it points at.
     const held = this.armory.current;
     if (held && held !== 'bat') {
@@ -1741,15 +1780,25 @@ export class Simulation {
     this.npcs?.alarm?.(this.walker.x, this.walker.z, 40);
   }
 
+  /** A hero's powers: punches and, picked with the number keys, slashes (specs/37-superheroes.md). */
+  private usePowers(dt: number, keys: ReadonlySet<string>) {
+    const fire = this.powers.update(dt, keys.has('Mouse0'));
+    if (!fire) return;
+    const hero = heroStats[this.heroId!];
+    const stats: MeleeStats = fire.power === 'punch' ? hero.punch : powerStats[fire.power];
+    this.swing(stats, fire.hand, { shove: stats.shove, weapon: fire.power === 'punch' ? undefined : fire.power });
+  }
+
   /**
    * A bat swing or a punch (`hand`): everything within reach in the weapon's arc in front is
-   * hit and shoved, by the bat 3 m/s and by a fist 1.5 m/s.
+   * hit and shoved, by the bat 3 m/s and by a fist 1.5 m/s. A hero's blows shove and name
+   * themselves in `o`.
    */
-  private swing(stats: WeaponStats, hand?: 'left' | 'right') {
+  private swing(stats: WeaponStats, hand?: 'left' | 'right', o?: { shove: number; weapon?: PowerId }) {
     const w = this.walker;
     const fx = -Math.sin(w.yaw),
       fz = -Math.cos(w.yaw);
-    const shove = hand ? 1.5 : 3;
+    const shove = o?.shove ?? (hand ? 1.5 : 3);
     const swing = { at: new V3(w.x + fx * (hand ? 0.7 : 1), w.y + (hand ? 1.4 : 1.1), w.z + fz * (hand ? 0.7 : 1)), time: this.time, hit: false, hand };
     this.swings.push(swing);
     for (const t of this.targetsNear(w.x, w.z, stats.range + 1)) {
@@ -1760,7 +1809,7 @@ export class Simulation {
       if (d > 0.01 && (dx * fx + dz * fz) / d < Math.cos(stats.spread / 2)) continue;
       const ux = d > 0.01 ? dx / d : fx,
         uz = d > 0.01 ? dz / d : fz;
-      t.hit(stats.damage, { x: ux * shove, z: uz * shove }, new V3(t.x - ux * t.radius, w.y + 1, t.z - uz * t.radius), true, hand ? undefined : 'bat');
+      t.hit(stats.damage, { x: ux * shove, z: uz * shove }, new V3(t.x - ux * t.radius, w.y + 1, t.z - uz * t.radius), true, o ? o.weapon : hand ? undefined : 'bat');
       swing.hit = true;
     }
   }
@@ -1775,7 +1824,7 @@ export class Simulation {
       ...(this.wildlife?.targets?.(x, z, range) ?? []),
       ...(this.monsters?.targets(x, z, range) ?? []),
       ...(this.police?.targets(x, z, range) ?? []),
-      ...(this.rivals?.targets(x, z, range) ?? []),
+      ...(this.rivals?.targets(x, z, range).map((t) => (this.heroId ? { ...t, hit: this.evenedOut(t.hit) } : t)) ?? []),
     ];
     for (const e of fleet ? this.vehicles : []) {
       if (e === this.current) continue;
@@ -1811,6 +1860,14 @@ export class Simulation {
           }
         : t,
     );
+  }
+
+  /** A hero's hit on another player in a match does the power's match damage (specs/37-superheroes.md). */
+  private evenedOut(hit: Target['hit']): Target['hit'] {
+    return (damage, push, point, melee, weapon) => {
+      const power = weapon && weapon in powerStats ? powerStats[weapon as PowerId] : null;
+      hit(power ? power.matchDamage : melee && !weapon ? heroMatch.punch : damage, push, point, melee, weapon);
+    };
   }
 
   /** The first thing along a line: a target, a building or the ground. */
@@ -2192,6 +2249,8 @@ export class Simulation {
    */
   hurt(amount: number, unguarded = false) {
     if (amount <= 0 || this.knockedOut > 0) return;
+    // A hero takes only his share (specs/37-superheroes.md).
+    amount *= this.body.takes;
     if (!unguarded && this.time - this.lastHurt < healthRules.grace) return;
     this.lastHurt = this.time;
     this.health = Math.max(0, this.health - amount);
@@ -2320,8 +2379,7 @@ export class Simulation {
     if (this.knockedOut > 0) {
       this.knockedOut -= dt;
       if (this.knockedOut <= 0) this.wakeUp();
-    } else if (this.time - this.lastHurt > healthRules.regenDelay)
-      this.health = Math.min(healthRules.max, this.health + healthRules.regenRate * dt);
+    } else if (this.time - this.lastHurt > this.body.heal.delay) this.health = Math.min(healthRules.max, this.health + this.body.heal.rate * dt);
     const c = this.current;
     const before = c ? this.active : undefined;
     if (c) this.control(c, dt, keys);
@@ -2664,7 +2722,7 @@ export class Simulation {
     const length = Math.max(1, Math.hypot(forward, right));
     const shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
     const pace =
-      (w.underwater ? (shift ? breathRules.sprint : breathRules.swim) : w.swimming ? 2 : shift ? runSpeed : walkSpeed) / length;
+      (w.underwater ? (shift ? breathRules.sprint : breathRules.swim) : w.swimming ? 2 : shift ? this.body.run : this.body.walk) / length;
     const s = Math.sin(w.yaw),
       c = Math.cos(w.yaw);
     let x = w.x + (right * c - forward * s) * pace * dt;
@@ -2740,12 +2798,13 @@ export class Simulation {
     w.underwater = false;
     const support = floor;
     w.swimming = false;
-    if (keys.has('Space') && w.vy === 0 && w.y <= support + 0.05) w.vy = 4.6;
+    if (keys.has('Space') && w.vy === 0 && w.y <= support + 0.05) w.vy = this.body.jump;
     if (w.vy !== 0 || w.y > support + 0.45) {
       w.vy -= gravity * dt;
       w.y += w.vy * dt;
       if (w.y <= support) {
-        if (w.vy < -9) this.hurt(6 * (-w.vy - 9));
+        const safe = this.body.landing;
+        if (w.vy < -safe) this.hurt(6 * (-w.vy - safe));
         w.y = support;
         w.vy = 0;
       }

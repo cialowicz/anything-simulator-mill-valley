@@ -39,7 +39,9 @@ export const playerColors = [
 ];
 
 const weapons = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg'] as const;
-export type NetWeapon = (typeof weapons)[number];
+/** Hero powers drawn in hand (specs/37-superheroes.md). */
+const powers = ['claws'] as const;
+export type NetWeapon = (typeof weapons)[number] | (typeof powers)[number];
 export type Quaternion = [number, number, number, number];
 
 export interface FootPose {
@@ -130,7 +132,7 @@ export function parsePose(v: unknown): NetPose | null {
     if (!bool(o.air) || !bool(o.swim) || !bool(o.dive)) return null;
     if (o.fall !== 0 && o.fall !== 1 && o.fall !== 2) return null;
     if (!within(o.open, 0, 1) || !within(o.pitch, -4, 4)) return null;
-    if (o.w !== null && !weapons.includes(o.w as NetWeapon)) return null;
+    if (o.w !== null && !(weapons as readonly string[]).includes(o.w as string) && !(powers as readonly string[]).includes(o.w as string)) return null;
     // A doll that doesn't look like one is left out, not the whole pose.
     const rd = Array.isArray(o.rd) && o.rd.length === dollLength && o.rd.every((n) => within(n, -4, 4)) ? (o.rd as number[]).slice() : undefined;
     return {

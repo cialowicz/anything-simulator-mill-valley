@@ -4,6 +4,9 @@
 // specs/31-multiplayer.md#matches.
 import type { ArenaId, Team } from './lobby.ts';
 
+/** Hero powers' reach, m, as in src/gameplay/heroes.ts (specs/37-superheroes.md). */
+const heroReach = { claws: 1.8 };
+
 export const matchRules = {
   /** Seconds a match lasts. */
   length: 600,
@@ -24,7 +27,7 @@ export const matchRules = {
   /** Meters of slack on a weapon's range for where the server last had the players. */
   slack: 20,
   /** Each weapon's reach, m: hand weapons, fists, a vehicle's guns, and running someone over. */
-  ranges: { bat: 1.8, pistol: 120, shotgun: 35, rifle: 400, rpg: 300, fists: 1.2, vehicle: 280, runover: 10 } as Record<string, number>,
+  ranges: { bat: 1.8, pistol: 120, shotgun: 35, rifle: 400, rpg: 300, fists: 1.2, vehicle: 280, runover: 10, ...heroReach } as Record<string, number>,
 };
 
 export type MatchMode = 'deathmatch' | 'ctf';

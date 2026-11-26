@@ -28,12 +28,15 @@ import {
 } from 'playcanvas';
 import { lowPolyMaterial, meshEntity, toMesh, useCameraRelativeProjection } from './engine/meshes';
 import { modelIds, specs, type VehicleSpec } from './gameplay/vehicles';
+import { heroIds } from './gameplay/heroes';
 import { foldPoint } from './gameplay/gear';
 import { MeshData, type Vec3 as V3 } from './world/lowpoly';
 import {
   parkKinds,
   parkModel,
   personModel,
+  heroLook,
+  type PersonLook,
   propKinds,
   propModel,
   randomLook,
@@ -175,45 +178,50 @@ async function start() {
     add(id, root, model.body);
   }
 
-  // People: a few adults and children.
+  // People: a few adults and children, and the superheroes in their suits.
   const random = seeded(42);
-  const crowd = new Entity('people');
-  const crowdMeshes: MeshData[] = [];
-  for (let i = 0; i < 8; i++) {
-    const person = personModel(randomLook(random, i >= 5));
-    const p = new Entity('person');
-    p.setLocalPosition(i * 0.9 - 3.2, 0, 0);
-    let tris = 0;
-    const entities = new Map<string, Entity>();
-    const jointAt = (name: keyof typeof person.parts): number[] => {
-      const part = person.parts[name];
-      const base = part.parent ? jointAt(part.parent) : [0, 0, 0];
-      return base.map((v, k) => v + part.pivot[k]);
-    };
-    for (const name of Object.keys(person.parts) as (keyof typeof person.parts)[]) {
-      const part = person.parts[name];
-      const e = meshEntity(device, name, part.mesh);
-      e.setLocalPosition(...part.pivot);
-      // A mid-stride pose shows off the knees and elbows.
-      const pose: Record<string, number> = { leftUpperArm: 18, leftForearm: 30, rightUpperArm: -12, rightForearm: 15, leftThigh: -15, rightThigh: 22, rightShin: -35 };
-      e.setLocalEulerAngles(pose[name] ?? 0, 0, 0);
-      entities.set(name, e);
-      tris += part.mesh.triangleCount;
-      const b = part.mesh.bounds();
-      const at = jointAt(name);
-      const m = new MeshData();
-      m.positions.push(...b.min.map((v, k) => v + at[k] + (k === 0 ? i * 0.9 - 3.2 : 0)));
-      m.positions.push(...b.max.map((v, k) => v + at[k] + (k === 0 ? i * 0.9 - 3.2 : 0)));
-      crowdMeshes.push(m);
-    }
-    for (const name of Object.keys(person.parts) as (keyof typeof person.parts)[]) {
-      const parent = person.parts[name].parent;
-      (parent ? entities.get(parent)! : p).addChild(entities.get(name)!);
-    }
-    stats['person ' + i] = tris;
-    crowd.addChild(p);
-  }
-  add('people', crowd, crowdMeshes);
+  const people = (name: string, looks: PersonLook[], spacing: number) => {
+    const crowd = new Entity(name);
+    const crowdMeshes: MeshData[] = [];
+    looks.forEach((look, i) => {
+      const person = personModel(look);
+      const p = new Entity('person');
+      const x = (i - (looks.length - 1) / 2) * spacing;
+      p.setLocalPosition(x, 0, 0);
+      let tris = 0;
+      const entities = new Map<string, Entity>();
+      const jointAt = (name: keyof typeof person.parts): number[] => {
+        const part = person.parts[name];
+        const base = part.parent ? jointAt(part.parent) : [0, 0, 0];
+        return base.map((v, k) => v + part.pivot[k]);
+      };
+      for (const name of Object.keys(person.parts) as (keyof typeof person.parts)[]) {
+        const part = person.parts[name];
+        const e = meshEntity(device, name, part.mesh);
+        e.setLocalPosition(...part.pivot);
+        // A mid-stride pose shows off the knees and elbows.
+        const pose: Record<string, number> = { leftUpperArm: 18, leftForearm: 30, rightUpperArm: -12, rightForearm: 15, leftThigh: -15, rightThigh: 22, rightShin: -35 };
+        e.setLocalEulerAngles(pose[name] ?? 0, 0, 0);
+        entities.set(name, e);
+        tris += part.mesh.triangleCount;
+        const b = part.mesh.bounds();
+        const at = jointAt(name);
+        const m = new MeshData();
+        m.positions.push(...b.min.map((v, k) => v + at[k] + (k === 0 ? x : 0)));
+        m.positions.push(...b.max.map((v, k) => v + at[k] + (k === 0 ? x : 0)));
+        crowdMeshes.push(m);
+      }
+      for (const name of Object.keys(person.parts) as (keyof typeof person.parts)[]) {
+        const parent = person.parts[name].parent;
+        (parent ? entities.get(parent)! : p).addChild(entities.get(name)!);
+      }
+      stats[name + ' ' + i] = tris;
+      crowd.addChild(p);
+    });
+    add(name, crowd, crowdMeshes);
+  };
+  people('people', Array.from({ length: 8 }, (_, i) => randomLook(random, i >= 5)), 0.9);
+  people('heroes', heroIds.map((suit) => ({ ...heroLook, suit })), 1.4);
 
   for (const kind of treeKinds) {
     const group = new Entity(kind);

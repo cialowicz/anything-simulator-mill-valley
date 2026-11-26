@@ -59,7 +59,8 @@ import { AnimalRenderer } from './animals';
 import { MonsterRenderer } from './monsters';
 import { SignalRenderer } from './signals';
 import { SoundSystem } from '../audio/sound';
-import { loadHero, saveHero } from '../gameplay/character';
+import { loadHero, saveHero, type Hero } from '../gameplay/character';
+import { HeroPicker } from './hero-picker';
 import { shopSpots, shopTitle } from '../gameplay/shops';
 import { Creator } from './creator';
 import { GaragePanel } from './garage-panel';
@@ -325,6 +326,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Your character, from the creator or the shops, saved in the browser.
   let hero = loadHero(storage);
   const walker = new WalkerActor(app, world, hero.look);
+  // Playing as a superhero, picked in the menu (specs/37-superheroes.md).
+  game.hero = hero.look.suit ?? null;
   // The story: missions from the town's people, pickups and discoveries, saved as you go.
   const story = new Story(storyMap(world, layout, game.garages, monsters.options.safe), { storage, monsters });
   story.heroName = hero.name;
@@ -413,19 +416,33 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     if (confirm('Start the story over? Your missions, discoveries, acorns and items will be reset.')) story.reset();
   });
+  /** In the creator you see yourself out of costume; otherwise in your hero's suit. */
+  const dress = () => {
+    const { suit: _suit, ...plain } = hero.look;
+    walker.setLook(creator.open ? plain : hero.look);
+  };
+  /** Your character changed: kept, shown, saved and shared. */
+  const heroChanged = (changed: Hero) => {
+    hero = changed;
+    story.heroName = hero.name;
+    game.hero = hero.look.suit ?? null;
+    dress();
+    saveHero(storage, hero);
+    lobby.lookChanged();
+  };
   const creator = new Creator(
     hero,
-    (changed) => {
-      hero = changed;
-      story.heroName = hero.name;
-      walker.setLook(hero.look);
-      saveHero(storage, hero);
-      lobby.lookChanged();
-    },
+    // The creator edits your own look; your hero choice stays.
+    (changed) => heroChanged({ ...changed, look: { ...changed.look, ...(game.hero ? { suit: game.hero } : {}) } }),
     (resume) => {
+      dress();
       if (resume) controls.capture();
     },
   );
+  new HeroPicker(game.hero, (suit) => {
+    const { suit: _old, ...look } = hero.look;
+    heroChanged({ ...hero, look: suit ? { ...look, suit } : look });
+  });
   document.getElementById('character')!.addEventListener('click', () => {
     // In a vehicle, show your character standing at the driver's door.
     const c = game.current;
@@ -434,6 +451,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       Object.assign(game.walker, { x: door.x, z: door.z, y: world.ground(door.x, door.z, door.y + 1).y, yaw: c.physics.body.yaw + Math.PI / 2 });
     }
     creator.show('all', 'Your character', false);
+    dress();
   });
   const garage = new GaragePanel(
     (change) => {
@@ -465,6 +483,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   game.onVisit = (spot) => {
     creator.show(spot.kind === 'barber' ? 'hair' : 'clothes', spot.kind === 'barber' ? `Haircut at ${shopTitle(spot)}` : `Clothes at ${shopTitle(spot)}`, true);
+    dress();
     game.pause();
     controls.release();
   };
@@ -1208,6 +1227,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const saddle = bike && !creator.open && !game.firstPerson ? vehicles.get(bike.id)?.saddle : null;
     // On someone else's motorcycle, you sit on the pillion behind them.
     const pillion = game.passenger && !game.firstPerson ? remotes.pillionOf(game.passenger.driver) : null;
+    walker.claws = game.powers.current === 'claws';
     if (bike && saddle && bike.spec.kind === 'car') walker.ride(dt, saddle, bike.spec.style, bike.physics.speed, bike.spec.wheelRadius);
     else if (pillion) walker.ride(dt, pillion.seat, pillion.style, pillion.speed, pillion.wheelRadius);
     else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && ((!game.firstPerson && !game.binoculars) || tumbling || !played)), hold(), punch());

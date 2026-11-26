@@ -11,6 +11,7 @@ A player's guide to the game: getting around, the missions, the monsters, and ev
 - [Driving and riding](#driving-and-riding)
 - [Flying](#flying)
 - [Weapons](#weapons)
+- [Superheroes](#superheroes)
 - [Monsters](#monsters)
 - [The story: The Night Things](#the-story-the-night-things)
 - [Garages](#garages)
@@ -146,6 +147,21 @@ Press **B** to look through your **binoculars**, and the mouse wheel to zoom fro
 Ammo never runs out, but magazines do. Every hit is a cartoon knockout with no gore. People fall over and get back up, crowds run off, cars stall and smoke, and coyotes and mountain lions fade away.
 
 Cars can carry weapons too. See [Garages](#garages).
+
+## Superheroes
+
+In the menu, **Play as** picks **Human** (yourself, the default) or **Superhero**. Pick Superhero, then one of six heroes. The game remembers your choice, and you can change it any time from the pause menu. Heroes don't carry guns. **1**, **2**… pick their powers, **Q** puts them away, and with nothing picked a click throws a hero's punch. Every hero is tougher, faster and jumps higher than a regular person, and lands safely from his own jumps.
+
+| Hero | Powers |
+| --- | --- |
+| Webshot | Fast and springy. Webs and web-swinging are coming. |
+| Wolfclaw | **1** claws: slash with the mouse, two slashes wreck a car. Heals in a few seconds, and punches hard. |
+| Eyeblast | His eye beam is coming. |
+| Steelsuit | Very tough armor. Flying and blaster shots are coming. |
+| Brooding Benevolent Billionaire | Wingblades, gliding and his car are coming. |
+| Mr. Hangreen | 2.6 m tall, the toughest, fastest and strongest, with the biggest jump. Smashing is coming. |
+
+The **Character** button still changes your own look, and you see yourself out of costume while it's open. In multiplayer everyone sees your suit. In a match, heroes are evened out so nobody is unbeatable.
 
 ## Monsters
 

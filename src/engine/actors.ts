@@ -8,7 +8,7 @@ import { Helicopter } from '../physics/helicopter';
 import { leanAngle, postureOf, specs, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
 import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
-import { carModel, carParts, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
+import { carModel, carParts, clawModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
 import { beaconColor } from '../gameplay/police';
 import { dent, engineAt, stage } from '../gameplay/damage';
 import { MeshData, orientToward, type Vec3 as V } from '../world/lowpoly';
@@ -718,6 +718,11 @@ export class WalkerActor {
   private look: PersonLook;
   private weapon: { id: WeaponId; entity: Entity } | null = null;
   private canopy: Entity | null = null;
+  /** Wolfclaw's claws are out (specs/37-superheroes.md). */
+  claws = false;
+  private clawBlades: Entity[] = [];
+  /** The body's height (a hero stands his own). */
+  private height: number;
   constructor(
     private readonly app: AppBase,
     private readonly world: PhysicsWorld,
@@ -725,9 +730,22 @@ export class WalkerActor {
   ) {
     this.look = look;
     const model = personModel(look);
+    this.height = model.height;
     this.person = new PersonActor(app, lookKey(look), model);
     this.bones = skeleton(model);
     this.rig = bodyRig(model);
+  }
+
+  /** Shows or hides the claws out of both fists. */
+  private showClaws(on: boolean) {
+    if (on && !this.clawBlades.length)
+      for (const part of ['leftForearm', 'rightForearm'] as const) {
+        const blade = meshEntity(this.app.graphicsDevice, 'Claws', cached(this.app, 'claws', clawModel));
+        blade.setLocalPosition(0, -this.rig.lower, 0);
+        this.person.part(part).addChild(blade);
+        this.clawBlades.push(blade);
+      }
+    for (const b of this.clawBlades) b.enabled = on;
   }
 
   /** Puts a weapon in the right hand, placed there by the pose, or empties the hand. */
@@ -782,8 +800,10 @@ export class WalkerActor {
     const visible = this.person.root.enabled;
     this.person.root.destroy();
     this.weapon = null;
+    this.clawBlades = [];
     this.look = look;
     const model = personModel(look);
+    this.height = model.height;
     this.person = new PersonActor(this.app, lookKey(look), model);
     this.bones = skeleton(model);
     this.rig = bodyRig(model);
@@ -794,6 +814,7 @@ export class WalkerActor {
   ride(dt: number, saddle: { point: Vec3; rotation: Quat }, style: CarStyle, speed: number, wheelRadius: number) {
     this.person.visible = true;
     this.hold(null);
+    this.showClaws(false);
     const posture = postureOf(style);
     const pose = this.person.animator.update(dt, {
       forward: 0,
@@ -801,7 +822,7 @@ export class WalkerActor {
       airborne: false,
       vy: 0,
       swimming: false,
-      height: this.look.height,
+      height: this.height,
       riding: { posture, pedal: posture === 'bicycle' ? (Math.abs(speed) / wheelRadius) * 0.4 : 0 },
     });
     this.person.apply(pose);
@@ -833,12 +854,13 @@ export class WalkerActor {
       vy: w.vy,
       swimming: w.swimming,
       underwater: w.underwater,
-      height: this.look.height,
+      height: this.height,
       tumble: t && !t.doll ? { mode: t.mode, energy: Math.min(1, t.velocity.length() / 8 + t.spin.length() / 12), seed: t.seed } : undefined,
       ragdoll: t?.doll ? dollPose(t.doll) : undefined,
       getUp: w.getUp < 1 ? w.getUp : undefined,
     });
     this.hold(hold?.weapon ?? null, pose.prop);
+    this.showClaws(this.claws && !t);
     if (!visible) return;
     this.person.apply(pose);
     if (t) {

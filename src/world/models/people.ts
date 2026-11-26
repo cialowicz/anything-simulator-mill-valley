@@ -2,6 +2,7 @@
 // so the renderer can animate walking, running, jumping and tumbling.
 import { MeshData, shade } from '../lowpoly';
 import type { PersonLook, PersonModel } from './types';
+import { suitModel } from './suits';
 
 const skins = [0xf6d5b8, 0xefc39c, 0xdfa97c, 0xc68a5c, 0xa66c43, 0x7d4e2f, 0x5c3a24];
 const hairs = [0x2a1d15, 0x46301f, 0x6e4526, 0xa8743d, 0xd9b56c, 0x9b3d1f, 0x8e8e8c, 0x1b1b1d];
@@ -83,8 +84,12 @@ export const seniorHair = [0x9a9a98, 0xc9c9c6, 0xe8e6e1];
 export const soleOf = (shoes: number) => shade(shoes, -0.35);
 const jackets = [0x3e5f8a, 0x2b2b2e, 0x5b6b3a, 0xa8835a, 0x23324d, 0x9e3b32];
 
-/** Builds a person whose top of head is at `look.height`, feet at y = 0, facing -z. */
+/** Builds a person whose top of head is at `look.height`, feet at y = 0, facing -z. A hero wears his suit (and stands his own height). */
 export function personModel(look: PersonLook): PersonModel {
+  return look.suit ? suitModel(look, bodyModel) : bodyModel(look);
+}
+
+function bodyModel(look: PersonLook): PersonModel {
   const H = look.height;
   const child = H < 1.45;
   // Children have bigger heads and shorter legs, which reads as "kid" at any distance.
