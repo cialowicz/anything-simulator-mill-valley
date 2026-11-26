@@ -37,9 +37,11 @@ export interface CarNet {
   h: number;
   pi: number;
   v: number;
-  /** Siren on, shot up. */
+  /** Siren on, shot up, on fire, blown up. */
   sr?: 1;
   ds?: 1;
+  fi?: 1;
+  bu?: 1;
 }
 
 export interface PersonNet {

@@ -1,7 +1,7 @@
 // Brief visual effects for shots: a muzzle flash, a bright tracer line, and a puff where it
 // lands — dust on the ground and buildings, sparks on vehicles, a white "pow" on people and
-// animals. No blood.
-import { type AppBase, Entity, type Mesh, Vec3 } from 'playcanvas';
+// animals. No blood. And vehicles blowing up: a fireball, a flash, smoke and debris.
+import { type AppBase, Color, Entity, type Mesh, Vec3 } from 'playcanvas';
 import { MeshData } from '../world/lowpoly';
 import type { Shot } from '../gameplay/simulation';
 import { glowMaterial, meshEntity, toMesh } from './meshes';
@@ -12,11 +12,21 @@ interface Effect {
   life: number;
   grow: number;
   size: number;
+  /** Moving pieces: m/s, and how hard they fall (smoke rises with a negative pull). */
+  velocity?: Vec3;
+  gravity?: number;
+  /** Tumbling debris, degrees per second about each axis. */
+  spin?: Vec3;
+  /** A flash of light that fades with the effect: its starting intensity. */
+  light?: number;
 }
 
 export class Effects {
   private live: Effect[] = [];
-  private meshes: Record<'tracer' | 'flash' | 'dust' | 'spark' | 'pow' | 'rocket' | 'smoke' | 'fire', Mesh>;
+  private meshes: Record<'tracer' | 'flash' | 'dust' | 'spark' | 'pow' | 'rocket' | 'smoke' | 'fire' | 'core' | 'flame' | 'soot' | 'debris', Mesh>;
+  private seed = 7;
+  /** Vehicle explosions drawn so far (for tests). */
+  explosions = 0;
   private flying: Entity[] = [];
   private trailTime = 0;
 
@@ -54,10 +64,22 @@ export class Effects {
       }),
       smoke: make((m) => m.blob(0, 0, 0, 0.5, 0.45, 0.5, 0x8d8a85, 4)),
       fire: make((m) => m.blob(0, 0, 0, 0.5, 0.5, 0.5, 0xffa63d, 5)),
+      core: make((m) => m.blob(0, 0, 0, 0.5, 0.5, 0.5, 0xfff0a8, 5)),
+      flame: make((m) => m.blob(0, 0, 0, 0.5, 0.5, 0.5, 0xf2541b, 5)),
+      soot: make((m) => m.blob(0, 0, 0, 0.5, 0.45, 0.5, 0x2c2a29, 4)),
+      debris: make((m) => {
+        m.box(0, 0, 0, 0.42, 0.08, 0.3, 0x2b2826);
+        m.box(0.12, 0.06, 0, 0.12, 0.1, 0.24, 0x4a4541);
+      }),
     };
   }
 
-  private add(mesh: Mesh, at: Vec3, life: number, size: number, grow: number, glow: boolean) {
+  private random() {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
+    return this.seed / 4294967296;
+  }
+
+  private add(mesh: Mesh, at: Vec3, life: number, size: number, grow: number, glow: boolean, motion?: Pick<Effect, 'velocity' | 'gravity' | 'spin'>) {
     const entity = meshEntity(this.app.graphicsDevice, 'Effect', mesh, {
       castShadows: false,
       receiveShadows: false,
@@ -66,7 +88,7 @@ export class Effects {
     entity.setPosition(at);
     entity.setLocalScale(size, size, size);
     this.app.root.addChild(entity);
-    this.live.push({ entity, age: 0, life, grow, size });
+    this.live.push({ entity, age: 0, life, grow, size, ...motion });
     return entity;
   }
 
@@ -115,6 +137,38 @@ export class Effects {
     this.add(this.meshes.dust, p, 1.1, 1.6, 1.4, false);
   }
 
+  /**
+   * A vehicle blowing up: a bright fireball swelling from about 4 m to 10 m across, flame
+   * blobs bursting out of it, a flash that lights the street, a column of black smoke and
+   * chunks of debris thrown out to fall back.
+   */
+  explosion(at: { x: number; y: number; z: number }) {
+    this.explosions++;
+    const p = new Vec3(at.x, at.y, at.z);
+    const r = () => this.random() * 2 - 1;
+    this.add(this.meshes.fire, p, 0.7, 4, 1.5, true);
+    this.add(this.meshes.core, p, 0.4, 2.6, 1.4, true);
+    for (let i = 0; i < 7; i++) {
+      const from = new Vec3(p.x + r() * 1.5, p.y + this.random() * 1.2, p.z + r() * 1.5);
+      this.add(i % 2 ? this.meshes.flame : this.meshes.core, from, 0.5 + this.random() * 0.4, 1.6 + this.random() * 1.4, 1.2, true, { velocity: new Vec3(r() * 5, 3 + this.random() * 5, r() * 5), gravity: 2 });
+    }
+    for (let i = 0; i < 9; i++) {
+      const from = new Vec3(p.x + r() * 1.2, p.y + 0.5 + this.random() * 1.5, p.z + r() * 1.2);
+      this.add(this.meshes.soot, from, 2.4 + this.random() * 1.2, 1.6 + this.random(), 1.6, false, { velocity: new Vec3(r() * 1.2, 2.5 + this.random() * 2.5, r() * 1.2), gravity: -0.3 });
+    }
+    for (let i = 0; i < 12; i++) {
+      const velocity = new Vec3(r() * 9, 6 + this.random() * 8, r() * 9);
+      this.add(this.meshes.debris, p.clone(), 1.4 + this.random() * 0.6, 0.6 + this.random() * 0.8, 0, false, { velocity, gravity: 9.8, spin: new Vec3(r() * 700, r() * 700, r() * 700) });
+    }
+    this.add(this.meshes.dust, new Vec3(p.x, p.y - 0.5, p.z), 1.4, 3, 1.4, false);
+    // The flash: a short-lived warm light.
+    const flash = new Entity('Explosion flash');
+    flash.addComponent('light', { type: 'omni', color: new Color(1, 0.62, 0.25), intensity: 6, range: 30, castShadows: false });
+    flash.setPosition(p.x, p.y + 1.5, p.z);
+    this.app.root.addChild(flash);
+    this.live.push({ entity: flash, age: 0, life: 0.5, grow: 0, size: 1, light: 6 });
+  }
+
   /** A puff where the bat connects. */
   thwack(at: { x: number; y: number; z: number }) {
     this.add(this.meshes.pow, new Vec3(at.x, at.y, at.z), 0.3, 0.25, 1.2, false);
@@ -124,6 +178,19 @@ export class Effects {
     for (const e of this.live) {
       e.age += dt;
       const t = e.age / e.life;
+      if (e.light !== undefined) {
+        e.entity.light!.intensity = e.light * Math.max(0, 1 - t) ** 2;
+        continue;
+      }
+      const v = e.velocity;
+      if (v) {
+        v.y -= (e.gravity ?? 0) * dt;
+        const at = e.entity.getPosition();
+        e.entity.setPosition(at.x + v.x * dt, at.y + v.y * dt, at.z + v.z * dt);
+        // Smoke slows as it spreads; flames and debris keep going.
+        if ((e.gravity ?? 0) < 0) v.mulScalar(Math.max(0, 1 - 0.6 * dt));
+      }
+      if (e.spin) e.entity.rotateLocal(e.spin.x * dt, e.spin.y * dt, e.spin.z * dt);
       // Flashes and tracers just blink; puffs grow, then shrink away at the end.
       if (e.life <= 0.1) continue;
       const scale = e.size * (1 + e.grow * t) * Math.min(1, (1 - t) * 4);

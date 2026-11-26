@@ -223,7 +223,9 @@ export function createHud(
       const climb = plane.body.velocity.y;
       set('speed', speedText(plane.airspeed));
       const power = plane instanceof Helicopter ? `${Math.round(plane.command.collective * 100)}% collective` : `${Math.round(plane.controls.throttle * 100)}% throttle`;
-      set('details', `${heightText(p.y)} up · ${climbText(climb)} · ${power}`);
+      // Condition only once it's been hit (specs/36-explosions.md).
+      const condition = c && c.condition < 100 ? ` · ${Math.round(c.condition)}% condition` : '';
+      set('details', `${heightText(p.y)} up · ${climbText(climb)} · ${power}${condition}`);
     } else if (c) {
       set('speed', speedText(p.speed));
       const car = game.car;
@@ -283,6 +285,8 @@ export function createHud(
       else if (spot) prompt = (spot.kind === 'barber' ? 'E · Get a haircut at ' : 'E · Try on clothes at ') + shopTitle(spot);
       else if (game.passenger) prompt = 'E · Get out';
       else if (!c) prompt = nearby ? (nearby.startsWith('npc:') ? 'E · Take the ' : 'E · Enter ') + game.targetName(nearby) : '';
+      else if (c.burning !== undefined) prompt = '🔥 On fire! Get out · E';
+      else if (c.burnt) prompt = 'Burnt out · Delete to tow';
       else if (game.car && self.retry()) prompt = 'R · Race again';
       else if (game.car && Math.abs(p.speed) > 4) prompt = 'E · Jump out (ouch!)';
       else if (plane?.crashed) prompt = 'Delete · Reset aircraft';

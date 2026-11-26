@@ -14,6 +14,7 @@ import { StoryWorld } from '../gameplay/story-world';
 import { storyMap } from '../gameplay/story-map';
 import { millValleyLayout } from '../gameplay/fleet';
 import { garageSpots } from '../gameplay/garage';
+import { blastRules, blastTargets } from '../gameplay/explosions';
 import type { PartyProgress } from './party';
 import type { PartyWorld } from './lobby';
 import type { ArenaBases, ArenaId } from './lobby';
@@ -195,6 +196,13 @@ export class TownHost {
     s.wildlife.step(dt, town);
     s.monsters.step(dt, town);
     s.police.step(dt, town);
+    // Cars that blew up knock over and damage the NPCs round them; each device hurts its own player.
+    for (const b of s.traffic.explosions.splice(0)) {
+      const r = blastRules.vehicle.radius + 3;
+      const near = [...s.traffic.targets(b.x, b.z, r), ...s.wildlife.targets(b.x, b.z, r), ...s.monsters.targets(b.x, b.z, r), ...s.police.targets(b.x, b.z, r)];
+      blastTargets(near, new V3(b.x, b.y, b.z), blastRules.vehicle);
+      s.traffic.alarm(b.x, b.z, blastRules.alarm);
+    }
   }
 
   /** What the town did to player `id` since last asked. */
@@ -230,6 +238,8 @@ export class TownHost {
           v: r2(c.speed),
           ...(c.siren ? { sr: 1 as const } : {}),
           ...(c.disabled ? { ds: 1 as const } : {}),
+          ...(c.fire > 0 ? { fi: 1 as const } : {}),
+          ...(c.burnt ? { bu: 1 as const } : {}),
         })),
       people: s.traffic.people.filter((p) => near(p, r.people)).map(personNet),
       animals: s.wildlife.animals
