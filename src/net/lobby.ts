@@ -3,6 +3,10 @@
 // Only erasable TypeScript and .ts imports, so Node runs it as is.
 import { TownClock, type LocalSky, type SkyState, type TimeSetting } from './town-clock.ts';
 import type { NetPose } from './presence.ts';
+import { Match, type MatchView } from './match.ts';
+
+/** Where Red's and Blue's flags fly in each arena (from src/gameplay/arena.ts). */
+export type ArenaBases = Partial<Record<ArenaId, Record<Team, { x: number; y: number; z: number }>>>;
 
 /** One of the town's vehicles: who drives it, or where it was last left. */
 export interface SharedVehicle {
@@ -54,6 +58,8 @@ export interface LobbyView {
   playing: boolean;
   /** The town's vehicles someone drives or has left somewhere. */
   vehicles: SharedVehicle[];
+  /** The deathmatch or capture the flag being played. */
+  match?: MatchView;
 }
 
 export interface ChatLine {
@@ -113,6 +119,13 @@ export class Lobby {
   private town: TownClock | null = null;
   /** Who may seed the town clock with their own hour: the first player into an empty lobby. */
   private seeder: string | null = null;
+  private match: Match | null = null;
+
+  private readonly arenas: ArenaBases;
+
+  constructor(arenas: ArenaBases = {}) {
+    this.arenas = arenas;
+  }
 
   /** The town clock at server time `now`. */
   sky(now: number): SkyState {
@@ -143,6 +156,7 @@ export class Lobby {
       arena: this.arena,
       playing: this.playing,
       vehicles: [...this.vehicles.values()].map((v) => ({ ...v })),
+      ...(this.match ? { match: this.match.view() } : {}),
     };
   }
 
@@ -202,6 +216,49 @@ export class Lobby {
     const seat = this.seat(id);
     if (seat && seat.leftAt === null) seat.leftAt = now;
     this.release(id);
+    this.clock = now;
+    for (const line of this.match?.leave(id, now) ?? []) this.announce(line);
+  }
+
+  // Matches (src/net/match.ts)
+
+  private teamOf = (id: string) => this.seat(id)?.team ?? null;
+
+  /** Player `id` is at `pose`: flags are taken, returned and captured. True if anything changed. */
+  matchPose(id: string, pose: NetPose, now: number) {
+    if (!this.match || !this.seat(id)) return false;
+    this.clock = now;
+    const lines = this.match.pose(id, this.teamOf, { x: pose.x, y: pose.y, z: pose.z }, now);
+    for (const line of lines) this.announce(line);
+    return lines.length > 0;
+  }
+
+  /** Player `id` was knocked out, by `by` if anyone. */
+  down(id: string, by: string | null, now: number) {
+    if (!this.match || !this.seat(id)) return false;
+    this.clock = now;
+    for (const line of this.match.down(id, by && this.seat(by) ? by : null, this.teamOf, now)) this.announce(line);
+    return true;
+  }
+
+  /** Does a hit from `from` (at `a`) on `to` (at `b`) count? */
+  hitOk(from: string, to: string, damage: number, weapon: string, a: { x: number; z: number }, b: { x: number; z: number }, now: number) {
+    return !!this.match && !!this.seat(from) && !!this.seat(to) && this.match.hitOk(from, to, damage, weapon, a, b, this.teamOf, now);
+  }
+
+  /** The match clock: flags going home, the result, and back to the lobby after it. True if anything changed. */
+  tickMatch(now: number) {
+    if (!this.match) return false;
+    this.clock = now;
+    const t = this.match.tick(now);
+    for (const line of t.announce) this.announce(line);
+    if (t.done) {
+      this.match = null;
+      this.playing = false;
+      this.unready();
+      return true;
+    }
+    return t.announce.length > 0;
   }
 
   /** Frees seats away for too long; true if any were. */
@@ -275,7 +332,8 @@ export class Lobby {
     return ok;
   }
 
-  start(id: string): Result {
+  start(id: string, now = this.clock): Result {
+    this.clock = now;
     const refused = this.hostCheck(id, true);
     if (refused) return refused;
     const here = this.seats.filter((s) => s.leftAt === null);
@@ -283,6 +341,8 @@ export class Lobby {
     if (waiting.length) return fail(`Waiting for ${list(waiting)} to be ready.`);
     if (this.mode === 'ctf' && !teams.every((t) => here.some((s) => s.team === t))) return fail('Each team needs at least one player.');
     this.playing = true;
+    if (this.mode !== 'coop')
+      this.match = new Match(this.mode, this.arena, this.clock, this.arenas[this.arena], (pid) => this.seat(pid)?.name ?? 'Someone');
     const starter = this.seat(id)!.name;
     this.announce(`${starter} started ${modeNames[this.mode]}${this.mode === 'coop' ? '' : ' at ' + arenaNames[this.arena]}.`);
     return ok;
@@ -293,6 +353,7 @@ export class Lobby {
     if (refused) return refused;
     if (!this.playing) return fail('No game is running.');
     this.playing = false;
+    this.match = null;
     this.unready();
     this.announce(`${this.seat(id)!.name} ended the game.`);
     return ok;
@@ -351,6 +412,7 @@ export class Lobby {
   }
 
   private remove(seat: Seat) {
+    for (const line of this.match?.leave(seat.id, this.clock) ?? []) this.announce(line);
     this.seats.splice(this.seats.indexOf(seat), 1);
     this.release(seat.id);
     this.announce(`${seat.name} left.`);
@@ -360,6 +422,7 @@ export class Lobby {
     }
     if (!this.seats.length) {
       this.playing = false;
+      this.match = null;
       this.chat.length = 0;
     }
   }

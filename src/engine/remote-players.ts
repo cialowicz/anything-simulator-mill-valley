@@ -5,7 +5,7 @@
 import { type AppBase, type Entity, Quat, Vec3 } from 'playcanvas';
 import { sanitizeHero } from '../gameplay/character';
 import { beaconColor } from '../gameplay/police';
-import type { Simulation, Tumble, Walker } from '../gameplay/simulation';
+import type { Simulation, Target, Tumble, Walker } from '../gameplay/simulation';
 import { Ragdoll } from '../gameplay/ragdoll';
 import { specs, type ModelId } from '../gameplay/vehicles';
 import { Quat as BodyQuat, V3 } from '../physics/math';
@@ -213,6 +213,8 @@ export interface PlayerMarker {
   yaw: number;
 }
 
+const handWeapons = ['bat', 'pistol', 'shotgun', 'rifle'];
+
 export class RemotePlayers implements Rides {
   private readonly remotes = new Map<string, Remote>();
   private readonly tags: HTMLElement;
@@ -389,6 +391,41 @@ export class RemotePlayers implements Rides {
       const pose = this.remotes.get(player.id)?.pose;
       if (pose) out.push({ id: player.id, name: player.name, color: playerColor(client.view, player.id), x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw });
     }
+    return out;
+  }
+
+  /**
+   * Other players as things to hit, in a match, where they're drawn: on foot an upright body,
+   * in a vehicle its body. A hit goes to `hit` with the weapon's name as the server knows it.
+   */
+  rivalTargets(x: number, z: number, range: number, hit: (id: string, damage: number, push: { x: number; z: number }, weapon: string) => void): Target[] {
+    const out: Target[] = [];
+    for (const [id, r] of this.remotes) {
+      const p = r.pose;
+      if (!p || p.k === 'seat' || Math.hypot(p.x - x, p.z - z) > range + 8) continue;
+      const onHit: Target['hit'] = (damage, push, _point, melee, weapon) =>
+        hit(id, damage, push, weapon && handWeapons.includes(weapon) ? weapon : melee ? 'fists' : 'vehicle');
+      if (p.k === 'foot') {
+        const down = p.tq !== null;
+        out.push({ kind: 'person', x: p.x, z: p.z, y0: down ? p.y - 0.4 : p.y, y1: down ? p.y + 0.5 : p.y + 1.8, radius: down ? 0.8 : 0.4, hit: onHit });
+        continue;
+      }
+      const spec = specs[p.model as ModelId];
+      if (!spec) continue;
+      const fx = -Math.sin(p.yaw),
+        fz = -Math.cos(p.yaw);
+      const half = spec.kind === 'car' ? spec.width / 2 : 1.3;
+      const height = spec.kind === 'car' ? spec.height : 2.5;
+      for (const t of [-0.33, 0, 0.33])
+        out.push({ kind: 'vehicle', x: p.x + fx * t * spec.length, z: p.z + fz * t * spec.length, y0: p.y, y1: p.y + height, radius: half, hit: onHit });
+    }
+    return out;
+  }
+
+  /** Others on foot, where they're drawn, for running into them in a match. */
+  onFoot(): { id: string; x: number; y: number; z: number }[] {
+    const out: { id: string; x: number; y: number; z: number }[] = [];
+    for (const [id, r] of this.remotes) if (r.pose?.k === 'foot') out.push({ id, x: r.pose.x, y: r.pose.y, z: r.pose.z });
     return out;
   }
 

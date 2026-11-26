@@ -77,7 +77,13 @@ export class Armory {
     this.cooldown = 0;
   }
 
-  /** Starts reloading early (F). */
+  /** Every magazine full at once (back in a match). */
+  refill() {
+    for (const id of weaponIds) this.loaded[id] = weaponStats[id].magazine ?? 0;
+    this.reloading = 0;
+  }
+
+    /** Starts reloading early (F). */
   reload() {
     const s = this.stats;
     if (!s?.magazine || this.reloading > 0 || this.loaded[this.current!] === s.magazine) return;

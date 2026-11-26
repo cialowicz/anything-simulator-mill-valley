@@ -75,16 +75,14 @@ const server = await preview({
 });
 // The shared town runs the game's own code, which Vite loads for Node; the map comes from the
 // build. LAN_TOWN=off leaves each device to run its own town, as before the shared town.
-let town;
-if (process.env.LAN_TOWN !== 'off') {
-  const loader = await createVite({ root, configFile: root + 'vite.config.ts', server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', logLevel: 'error' });
-  const { TownHost } = await loader.ssrLoadModule('/src/net/town-host.ts');
-  await loader.close();
-  const data = root + outDir + '/data/mill-valley';
-  const binary = readFileSync(data + '.bin');
-  town = TownHost.fromMap(JSON.parse(readFileSync(data + '.json', 'utf8')), binary.buffer.slice(binary.byteOffset, binary.byteOffset + binary.byteLength));
-}
-attachLobby(server.httpServer, { town });
+const loader = await createVite({ root, configFile: root + 'vite.config.ts', server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', logLevel: 'error' });
+const { TownHost, arenaBases, mapFrom } = await loader.ssrLoadModule('/src/net/town-host.ts');
+await loader.close();
+const data = root + outDir + '/data/mill-valley';
+const binary = readFileSync(data + '.bin');
+const world = mapFrom(JSON.parse(readFileSync(data + '.json', 'utf8')), binary.buffer.slice(binary.byteOffset, binary.byteOffset + binary.byteLength));
+const town = process.env.LAN_TOWN !== 'off' ? new TownHost(world) : undefined;
+attachLobby(server.httpServer, { town, arenas: arenaBases(world) });
 
 console.log(`
 Anything Simulator on the home network

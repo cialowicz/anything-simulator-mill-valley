@@ -4,7 +4,7 @@
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { Lobby, type Result } from '../src/net/lobby.ts';
+import { Lobby, type ArenaBases, type Result } from '../src/net/lobby.ts';
 import { presenceRules, type NetPose } from '../src/net/presence.ts';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/net/protocol.ts';
 import { clockRules } from '../src/net/town-clock.ts';
@@ -44,6 +44,10 @@ interface Options {
   /** How often the town steps, and its snapshots go out. */
   townStepMs?: number;
   townSendMs?: number;
+  /** Where the flags fly in each arena, for capture the flag. */
+  arenas?: ArenaBases;
+  /** How often the match clock runs. */
+  matchMs?: number;
 }
 
 interface Connection {
@@ -70,7 +74,7 @@ function sameOrigin(req: IncomingMessage) {
 
 export function attachLobby(server: Server, options: Options = {}) {
   const now = options.now ?? (() => Date.now() / 1000);
-  const lobby = new Lobby();
+  const lobby = new Lobby(options.arenas);
   const town = options.town;
   const wss = new WebSocketServer({ noServer: true, maxPayload: serverRules.maxMessage });
   const connections = new Set<Connection>();
@@ -126,8 +130,22 @@ export function attachLobby(server: Server, options: Options = {}) {
       // Poses go out on their own timer, without the lobby.
       poses.set(id, { p: m.p, time: now(), sent: false });
       town?.pose(id, m.p, now());
-      // Getting into or out of one of the town's vehicles changes who has it.
-      if (lobby.claim(id, m.p)) share();
+      // Getting into or out of one of the town's vehicles changes who has it; in capture the
+      // flag, being near a flag takes, returns or captures it.
+      const claimed = lobby.claim(id, m.p);
+      if (lobby.matchPose(id, m.p, now()) || claimed) share();
+      return;
+    }
+    if (m.t === 'pvp') {
+      // A hit on another player counts only as the match rules allow, from where the server had them both.
+      const a = poses.get(id)?.p,
+        b = poses.get(m.to)?.p;
+      if (!a || !b || !lobby.hitOk(id, m.to, m.n, m.w, a, b, now())) return;
+      for (const other of connections) if (other.id === m.to) send(other, { t: 'you', list: [{ k: 'shot', by: id, n: m.n, push: m.push, w: m.w }] });
+      return;
+    }
+    if (m.t === 'down') {
+      if (lobby.down(id, m.by, now())) share();
       return;
     }
     if (m.t === 'want') {
@@ -160,7 +178,7 @@ export function attachLobby(server: Server, options: Options = {}) {
         result = lobby.setReady(id, m.ready);
         break;
       case 'start':
-        result = lobby.start(id);
+        result = lobby.start(id, now());
         break;
       case 'end':
         result = lobby.end(id);
@@ -283,6 +301,10 @@ export function attachLobby(server: Server, options: Options = {}) {
         }
       }, options.townSendMs ?? 1000 / townNetRules.rate)
     : null;
+  // The match clock: dropped flags going home, the result, and back to the lobby.
+  const matchClock = setInterval(() => {
+    if (lobby.tickMatch(now())) share();
+  }, options.matchMs ?? 500);
   const expire = setInterval(() => {
     if (lobby.expire(now())) share();
   }, options.expireMs ?? serverRules.expireMs);
@@ -298,6 +320,7 @@ export function attachLobby(server: Server, options: Options = {}) {
       clearInterval(relay);
       clearInterval(expire);
       clearInterval(skies);
+      clearInterval(matchClock);
       if (townStep) clearInterval(townStep);
       if (townSend) clearInterval(townSend);
       server.off('upgrade', upgrade);
