@@ -24,7 +24,7 @@ export const matchRules = {
   /** Meters of slack on a weapon's range for where the server last had the players. */
   slack: 20,
   /** Each weapon's reach, m: hand weapons, fists, a vehicle's guns, and running someone over. */
-  ranges: { bat: 1.8, pistol: 120, shotgun: 35, rifle: 400, fists: 1.2, vehicle: 280, runover: 10 } as Record<string, number>,
+  ranges: { bat: 1.8, pistol: 120, shotgun: 35, rifle: 400, rpg: 300, fists: 1.2, vehicle: 280, runover: 10 } as Record<string, number>,
 };
 
 export type MatchMode = 'deathmatch' | 'ctf';

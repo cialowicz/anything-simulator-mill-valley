@@ -130,6 +130,7 @@ export function touchActions(s: TouchSituation): MenuItem[] {
       { id: 'pistol', label: 'Pistol', key: 'Digit2' },
       { id: 'shotgun', label: 'Shotgun', key: 'Digit3' },
       { id: 'rifle', label: 'Rifle', key: 'Digit4' },
+      { id: 'rpg', label: 'RPG', key: 'Digit5' },
     );
   return list;
 }

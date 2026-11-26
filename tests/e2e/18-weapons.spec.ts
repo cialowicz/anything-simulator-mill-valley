@@ -60,6 +60,30 @@ test('fire the pistol at a car, then knock someone over with the bat', async ({ 
   expect(down).toBeGreaterThan(0);
 });
 
+test('fire the RPG: a rocket flies, it reloads, and it bursts', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName);
+  await page.keyboard.press('5');
+  await advanceTime(page, 160);
+  await expect(page.locator('#ammo')).toHaveText('RPG · 1 / 1');
+  // Aim a little down the road, so the rocket lands in sight.
+  await page.evaluate(() => {
+    (window as unknown as { simulator: Sim }).simulator.game.lookPitch = -0.08;
+  });
+  await advanceTime(page, 300);
+  await page.screenshot({ path: test.info().outputPath('rpg-held.png') });
+  await page.mouse.down();
+  await advanceTime(page, 50);
+  await page.mouse.up();
+  const flying = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.rockets.length);
+  expect(flying).toBe(1);
+  await expect(page.locator('#ammo')).toContainText('Reloading');
+  await advanceTime(page, 1500);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.rockets.length)).toBe(0);
+  await advanceTime(page, 1500);
+  await expect(page.locator('#ammo')).toHaveText('RPG · 1 / 1');
+});
+
 test('punch someone with no weapon, and look through the binoculars', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);

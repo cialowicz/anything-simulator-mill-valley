@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Armory, fistStats, weaponStats } from '../../src/gameplay/weapons';
+import { Armory, fistStats, weaponIds, weaponStats } from '../../src/gameplay/weapons';
+import { matchRules } from '../../src/net/match';
+import { monsterRules } from '../../src/gameplay/monsters';
 import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
 import { Wildlife } from '../../src/gameplay/animals';
 import { buildEdge, Kind } from '../../src/world/map';
@@ -303,5 +305,78 @@ describe('switching while running', () => {
     game.selectWeapon('rifle');
     run(game, 0.1, keys);
     expect(game.armory.current).toBe('rifle');
+  });
+});
+
+describe('the RPG', () => {
+  it('is picked with 5, holds one rocket and reloads for 2.5 s', () => {
+    expect(weaponIds).toContain('rpg');
+    const s = weaponStats.rpg;
+    expect(s).toMatchObject({ name: 'RPG', magazine: 1, reload: 2.5, range: 300 });
+    const { game } = town();
+    game.selectWeapon('rpg');
+    expect(game.armory.current).toBe('rpg');
+    run(game, 6, trigger);
+    expect(game.shots.filter((s) => s.weapon === 'rpg')).toHaveLength(3);
+  });
+
+  it('fires a rocket from the muzzle toward the crosshair at 70 m/s', () => {
+    const { game } = town();
+    game.selectWeapon('rpg');
+    run(game, dt, trigger);
+    expect(game.rockets).toHaveLength(1);
+    const r = game.rockets[0];
+    expect(r.velocity.length()).toBeCloseTo(70, 1);
+    // From about where the launcher is (one step's flight on), heading north (the way the player faces).
+    expect(Math.hypot(r.position.x - game.walker.x, r.position.z - game.walker.z)).toBeLessThan(0.8 + 70 * dt);
+    expect(r.velocity.z).toBeLessThan(-69);
+  });
+
+  it('blows up your parked Maluch 30 m away', () => {
+    const { game } = town();
+    // Face east, at the Maluch, aiming a touch down at its middle.
+    game.walker.yaw = -Math.PI / 2;
+    game.lookPitch = -0.025;
+    game.selectWeapon('rpg');
+    run(game, dt, trigger);
+    run(game, 1);
+    const m = game.entry('maluch')!;
+    expect(m.burnt || m.burning !== undefined).toBe(true);
+    expect(game.blasts.length).toBeGreaterThan(0);
+  });
+
+  it('knocks a person over and sends people within 40 m running', () => {
+    const { game, traffic, edge } = town();
+    const target = bystander(traffic, edge, 20);
+    const nearby = bystander(traffic, edge, -30);
+    game.lookPitch = -0.02;
+    game.selectWeapon('rpg');
+    run(game, dt, trigger);
+    run(game, 0.6);
+    expect(target.down).toBeGreaterThan(0);
+    expect(nearby.panic).toBeGreaterThan(0);
+  });
+
+  it("reaches a rival 200 m away in a deathmatch, as the RPG", () => {
+    const { game } = town();
+    const hits: (string | undefined)[] = [];
+    game.rivals = {
+      targets: (x, z, range) =>
+        Math.hypot(x + 200, z) <= range + 8
+          ? [{ kind: 'person', x: -200, z: 0, y0: 0, y1: 1.8, radius: 0.4, hit: (_d, _p, _pt, _m, w) => hits.push(w) }]
+          : [],
+    };
+    // Facing west, over open ground.
+    game.walker.yaw = Math.PI / 2;
+    game.lookPitch = 0;
+    game.selectWeapon('rpg');
+    run(game, dt, trigger);
+    run(game, 3.5);
+    expect(hits).toContain('rpg');
+    expect(matchRules.ranges.rpg).toBe(300);
+  });
+
+  it('hurts monsters as a shotgun does', () => {
+    for (const kind of Object.values(monsterRules.kinds)) expect(kind.weak.rpg, JSON.stringify(kind.weak)).toBe(kind.weak.shotgun);
   });
 });

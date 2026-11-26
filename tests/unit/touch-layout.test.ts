@@ -129,7 +129,7 @@ describe('the buttons', () => {
 describe('the menus', () => {
   it('actions on foot: view, reset, photo, end activity and the weapons', () => {
     const a = ids(touchActions(onFoot));
-    expect(a).toEqual(expect.arrayContaining(['view', 'reset', 'photo', 'binoculars', 'quit', 'holster', 'bat', 'pistol', 'shotgun', 'rifle']));
+    expect(a).toEqual(expect.arrayContaining(['view', 'reset', 'photo', 'binoculars', 'quit', 'holster', 'bat', 'pistol', 'shotgun', 'rifle', 'rpg']));
     expect(touchActions(onFoot).find((x) => x.id === 'binoculars')!.key).toBe('KeyB');
     expect(a).not.toContain('siren');
     expect(a).not.toContain('horn');

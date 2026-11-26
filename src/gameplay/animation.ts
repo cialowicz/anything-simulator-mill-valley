@@ -607,7 +607,7 @@ export class Animator {
     const settled = 1 - clamp(Math.hypot(m.forward, m.side) / 1.3, 0, 1);
     const aimDeg = (h.pitch * 180) / Math.PI;
     const grips = weaponGrips[h.weapon];
-    const long = h.weapon === 'shotgun' || h.weapon === 'rifle';
+    const long = h.weapon === 'shotgun' || h.weapon === 'rifle' || h.weapon === 'rpg';
     let place: { origin: V3; rotation: Quat };
     let style: keyof typeof poles;
 

@@ -314,7 +314,7 @@ export function createHud(
           ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · ${c?.spec.kind === 'car' && c.spec.style === 'police' ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`
           : game.binoculars
             ? 'Mouse look · Wheel zoom · B lower binoculars · WASD walk · Esc pause'
-            : `WASD walk · Shift run · Space jump · E enter or take a car · 1–4 weapons · ${game.armory.current ? 'Click fire · R reload' : 'Click punch'} · B binoculars · Tab map · Esc pause`,
+            : `WASD walk · Shift run · Space jump · E enter or take a car · 1–5 weapons · ${game.armory.current ? 'Click fire · R reload' : 'Click punch'} · B binoculars · Tab map · Esc pause`,
     );
     set('location', place(p.x, p.z) + ' · ' + clockText(hour()));
     // The weapon in hand and its magazine.

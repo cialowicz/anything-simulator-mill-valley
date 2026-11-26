@@ -40,13 +40,13 @@ interface KindRules {
 
 export const monsterRules = {
   kinds: {
-    zombie: { health: 60, walk: 0.7, run: 1.1, lunge: 2, lungeRange: 8, damage: 6, every: 1.2, radius: 0.35, height: 1.75, weak: { shotgun: 1.5 } },
+    zombie: { health: 60, walk: 0.7, run: 1.1, lunge: 2, lungeRange: 8, damage: 6, every: 1.2, radius: 0.35, height: 1.75, weak: { shotgun: 1.5, rpg: 1.5 } },
     runner: { health: 40, walk: 1.4, run: 6.5, damage: 10, every: 0.8, radius: 0.35, height: 1.7, weak: {}, fragile: true },
     brute: { health: 400, walk: 1.2, run: 2, damage: 30, every: 2, radius: 0.95, height: 3, weak: { rifle: 2 }, immovable: true },
-    slime: { health: 50, walk: 1, run: 1.5, damage: 5, every: 1, radius: 0.6, height: 0.9, weak: { bat: 2, pistol: 0.6, shotgun: 0.6, rifle: 0.6 }, splits: 'smallSlime' },
-    smallSlime: { health: 25, walk: 1, run: 1.7, damage: 3, every: 1, radius: 0.4, height: 0.55, weak: { bat: 2, pistol: 0.6, shotgun: 0.6, rifle: 0.6 } },
-    // The nest on Mt. Tamalpais: a huge pod that never moves. Rockets count as shotgun blasts.
-    nest: { health: 1500, walk: 0, run: 0, damage: 0, every: 99, radius: 2.2, height: 3.6, weak: { shotgun: 1.5, rifle: 1.2 }, immovable: true, stationary: true },
+    slime: { health: 50, walk: 1, run: 1.5, damage: 5, every: 1, radius: 0.6, height: 0.9, weak: { bat: 2, pistol: 0.6, shotgun: 0.6, rifle: 0.6, rpg: 0.6 }, splits: 'smallSlime' },
+    smallSlime: { health: 25, walk: 1, run: 1.7, damage: 3, every: 1, radius: 0.4, height: 0.55, weak: { bat: 2, pistol: 0.6, shotgun: 0.6, rifle: 0.6, rpg: 0.6 } },
+    // The nest on Mt. Tamalpais: a huge pod that never moves. Rocket blasts hurt as the shotgun does.
+    nest: { health: 1500, walk: 0, run: 0, damage: 0, every: 99, radius: 2.2, height: 3.6, weak: { shotgun: 1.5, rifle: 1.2, rpg: 1.5 }, immovable: true, stationary: true },
   } satisfies Record<MonsterKind, KindRules> as Record<MonsterKind, KindRules>,
   sense: 40,
   senseNight: 60,

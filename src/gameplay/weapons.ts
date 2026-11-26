@@ -1,10 +1,10 @@
-// The weapons you carry on foot: a bat and three guns, with fire rates, magazines that
-// reload themselves, and shot spread, plus your fists with nothing in hand. Ammunition never
-// runs out.
+// The weapons you carry on foot: a bat, three guns and an RPG, with fire rates, magazines
+// that reload themselves, and shot spread, plus your fists with nothing in hand. Ammunition
+// never runs out.
 import { V3 } from '../physics/math';
 
-export type WeaponId = 'bat' | 'pistol' | 'shotgun' | 'rifle';
-export const weaponIds: WeaponId[] = ['bat', 'pistol', 'shotgun', 'rifle'];
+export type WeaponId = 'bat' | 'pistol' | 'shotgun' | 'rifle' | 'rpg';
+export const weaponIds: WeaponId[] = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg'];
 
 export interface WeaponStats {
   name: string;
@@ -17,6 +17,8 @@ export interface WeaponStats {
   /** Full cone angle in radians. */
   spread: number;
   pellets: number;
+  /** A rocket's flight speed, m/s (the RPG). */
+  speed?: number;
 }
 
 const degree = Math.PI / 180;
@@ -25,6 +27,8 @@ export const weaponStats: Record<WeaponId, WeaponStats> = {
   pistol: { name: 'Pistol', damage: 20, rate: 0.22, magazine: 12, reload: 1.2, range: 120, spread: 0.8 * degree, pellets: 1 },
   shotgun: { name: 'Shotgun', damage: 9, rate: 0.8, magazine: 6, reload: 2.4, range: 35, spread: 5 * degree, pellets: 8 },
   rifle: { name: 'Rifle', damage: 70, rate: 1.1, magazine: 5, reload: 2.2, range: 400, spread: 0.1 * degree, pellets: 1 },
+  // One rocket that bursts in a rocket's blast (specs/18-weapons.md); `damage` is the blast's at its center.
+  rpg: { name: 'RPG', damage: 90, rate: 0.3, magazine: 1, reload: 2.5, range: 300, spread: 0.5 * degree, pellets: 1, speed: 70 },
 };
 
 /** Punching with nothing in hand: a short jab in front, alternating hands. */
@@ -48,7 +52,7 @@ export interface Fire {
 
 export class Armory {
   current: WeaponId | null = null;
-  loaded: Record<WeaponId, number> = { bat: 0, pistol: 12, shotgun: 6, rifle: 5 };
+  loaded: Record<WeaponId, number> = { bat: 0, pistol: 12, shotgun: 6, rifle: 5, rpg: 1 };
   /** Seconds left reloading (0 when not). */
   reloading = 0;
   private cooldown = 0;

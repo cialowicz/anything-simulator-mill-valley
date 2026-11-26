@@ -652,12 +652,14 @@ export class SoundSystem {
   }
 
   /** A gunshot: a sharp crack of noise with a low thump, by weapon. */
-  gunshot(weapon: 'pistol' | 'shotgun' | 'rifle' | 'guns' | 'rockets') {
+  gunshot(weapon: 'pistol' | 'shotgun' | 'rifle' | 'rpg' | 'guns' | 'rockets') {
     if (!this.ctx) return;
-    if (weapon === 'rockets') {
-      // A rocket leaving its tube: a rising hiss and a soft thump.
-      this.burst(0.45, 1500, 0.5, 'bandpass');
-      this.tone(80, 0.35, 0.15);
+    if (weapon === 'rockets' || weapon === 'rpg') {
+      // A rocket leaving its tube: a rising hiss and a soft thump; the RPG's backblast booms.
+      const rpg = weapon === 'rpg';
+      this.burst(rpg ? 0.6 : 0.45, 1500, 0.5, 'bandpass');
+      this.tone(rpg ? 60 : 80, rpg ? 0.6 : 0.35, rpg ? 0.25 : 0.15);
+      if (rpg) this.burst(0.5, 350, 0.4);
       return;
     }
     const recorded = { pistol: 0.5, shotgun: 0.8, rifle: 0.75, guns: 0.4 }[weapon];

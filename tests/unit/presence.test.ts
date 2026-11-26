@@ -79,6 +79,7 @@ describe('a passenger’s update', () => {
 describe('checking an update', () => {
   it('accepts a well-formed pose on foot and in a vehicle', () => {
     expect(parsePose(foot(1, 2, 0.5, { w: 'rifle', pitch: 0.2 }))).toEqual(foot(1, 2, 0.5, { w: 'rifle', pitch: 0.2 }));
+    expect(parsePose(foot(1, 2, 0.5, { w: 'rpg', pitch: 0.2 }))).toEqual(foot(1, 2, 0.5, { w: 'rpg', pitch: 0.2 }));
     expect(parsePose(ride(5, [0, 0, 0, 1], { paint: 0xff0000, siren: true }))).toEqual(ride(5, [0, 0, 0, 1], { paint: 0xff0000, siren: true }));
   });
 

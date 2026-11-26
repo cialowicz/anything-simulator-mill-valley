@@ -363,7 +363,7 @@ describe('monsters', () => {
 });
 
 describe('weapons', () => {
-  it.each(['bat', 'pistol', 'shotgun', 'rifle'] as const)('%s is well formed, small, and points forward', (id) => {
+  it.each(['bat', 'pistol', 'shotgun', 'rifle', 'rpg'] as const)('%s is well formed, small, and points forward', (id) => {
     const m = weaponModel(id);
     expectWellFormed(m);
     expect(m.triangleCount).toBeLessThan(300);
