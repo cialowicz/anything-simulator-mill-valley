@@ -151,7 +151,8 @@ export const heroStats: Record<HeroId, HeroStats> = {
     heal: { delay: 5, rate: 2 },
     walk: 4.4,
     run: 9,
-    jump: 6.5,
+    // Up 4 m: √(2 · 9.81 · 4).
+    jump: 8.86,
     landing: 14,
     punch: punch(28, 3),
     powers: ['wingblade', 'grapple'],
