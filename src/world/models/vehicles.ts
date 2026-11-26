@@ -88,6 +88,65 @@ function wheelMesh(radius: number, width: number, rim: Color) {
   return m;
 }
 
+/**
+ * The highest up-facing surface of `shell` straight above (x, z), or null when nothing of
+ * it covers that spot.
+ */
+export function ceilingAbove(shell: MeshData, x: number, z: number): number | null {
+  const p = shell.positions,
+    n = shell.normals;
+  let top: number | null = null;
+  for (let i = 0; i < p.length; i += 9) {
+    if (n[i + 1] <= 0.05) continue;
+    const ax = p[i],
+      az = p[i + 2],
+      bx = p[i + 3],
+      bz = p[i + 5],
+      cx = p[i + 6],
+      cz = p[i + 8];
+    const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    if (Math.abs(det) < 1e-12) continue;
+    const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / det,
+      v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / det,
+      w = 1 - u - v;
+    if (u < -1e-9 || v < -1e-9 || w < -1e-9) continue;
+    const y = u * p[i + 1] + v * p[i + 4] + w * p[i + 7];
+    if (top === null || y > top) top = y;
+  }
+  return top;
+}
+
+/**
+ * How far a wheel centered at `center` may rise above it, steered either way up to `steer`,
+ * before its tread pokes up through the top of the closed `shell` (a fender or hood). Rising
+ * into the shell is fine: the tire tucks up into the wheel well, hidden behind the skin. Tread
+ * points beside the body (a steered tire's corners) are in the open, so they don't count.
+ */
+export function wheelRoom(shell: MeshData, center: Vec3, radius: number, width: number, steer: number, margin = 0.015) {
+  const w = width / 2;
+  // The tread's cross-section, as `wheelMesh` builds it.
+  const profile: [number, number][] = [
+    [-w, radius * 0.84],
+    [-w * 0.55, radius],
+    [w * 0.55, radius],
+    [w, radius * 0.84],
+  ];
+  let room = Infinity;
+  for (const yaw of steer ? [-steer, -steer / 2, 0, steer / 2, steer] : [0])
+    for (const [dx, r] of profile)
+      for (let k = -12; k <= 12; k++) {
+        // Around the upper half of the tire, front to back.
+        const a = (k / 12) * (Math.PI / 2);
+        const dz = Math.sin(a) * r,
+          y = center[1] + Math.cos(a) * r;
+        const x = center[0] + dx * Math.cos(yaw) + dz * Math.sin(yaw),
+          z = center[2] - dx * Math.sin(yaw) + dz * Math.cos(yaw);
+        const top = ceilingAbove(shell, x, z);
+        if (top !== null) room = Math.min(room, top - margin - y);
+      }
+  return Math.max(0, room);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Cars
 // ---------------------------------------------------------------------------------------------
@@ -763,8 +822,9 @@ function details(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: Col
       const spare = new MeshData().append(wheel, ...turn('y', Math.PI / 2, [0, 1.0, s.back + 0.14]));
       m.append(spare);
       m.box(0, f.clr + 0.12, (s.back + f.zR) / 2 - 0.06, f.W * s.ends, 0.2, f.zR - s.back - 0.12, s.bumper);
-      // Flat fender tops over the front wheels and a hood latch strip.
-      for (const sign of [-1, 1]) m.box(sign * (hw - 0.02), 0.95, f.fa, 0.04, 0.06, f.r * 2.6, charcoal);
+      // Flat fender tops over the front wheels and a hood latch strip, standing proud of the
+      // side (flush, their faces flickered against the paint).
+      for (const sign of [-1, 1]) m.box(sign * (hw + 0.005), 0.95, f.fa, 0.04, 0.06, f.r * 2.6, charcoal);
       break;
     }
     case 'pickup': {
@@ -825,8 +885,8 @@ function details(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: Col
           0x1d1f21,
         );
       }
-      // Skid plate.
-      m.box(0, f.clr + 0.03, s.front + 0.2, f.W * 0.6, 0.06, 0.5, 0x8c9095);
+      // Skid plate, hanging just below the underbody so the two never flicker.
+      m.box(0, f.clr + 0.02, s.front + 0.2, f.W * 0.6, 0.06, 0.5, 0x8c9095);
       break;
     }
     case 'minivan': {
@@ -849,8 +909,10 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   if (spec.bike) return bikeModel(spec, paint);
   const f = frameOf(spec);
   const s = shapes[spec.style as Exclude<CarStyle, BikeStyle>](f);
-  const body = new MeshData();
-  lowerBody(body, f, s, spec.style, paint);
+  // The lower body is one closed shell; the wheels' room to rise is measured against it.
+  const shell = new MeshData();
+  lowerBody(shell, f, s, spec.style, paint);
+  const body = new MeshData().append(shell);
   const { xAt } = greenhouse(body, f, s, paint);
   cockpit(body, f, s, xAt);
   const lamps = new MeshData(),
@@ -859,11 +921,16 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, s.rim);
   details(body, f, s, spec.style, paint, wheel);
   const beacons = spec.style === 'police' ? policeKit(body, f, s) : undefined;
+  const mount = (x: number, z: number, steer: boolean): WheelMount => {
+    const position: Vec3 = [x, spec.wheelRadius, z];
+    const bump = wheelRoom(shell, position, spec.wheelRadius, spec.wheelWidth, steer ? spec.steer : 0);
+    return { position, radius: spec.wheelRadius, steer, bump };
+  };
   const wheels: WheelMount[] = [
-    { position: [-spec.track / 2, spec.wheelRadius, f.fa], radius: spec.wheelRadius, steer: true },
-    { position: [spec.track / 2, spec.wheelRadius, f.fa], radius: spec.wheelRadius, steer: true },
-    { position: [-spec.track / 2, spec.wheelRadius, f.ra], radius: spec.wheelRadius, steer: false },
-    { position: [spec.track / 2, spec.wheelRadius, f.ra], radius: spec.wheelRadius, steer: false },
+    mount(-spec.track / 2, f.fa, true),
+    mount(spec.track / 2, f.fa, true),
+    mount(-spec.track / 2, f.ra, false),
+    mount(spec.track / 2, f.ra, false),
   ];
   return { body, wheel, wheels, lamps, halos, beacons, beam: headlightPool(frontOf(body), (f.W / 2) * s.ends * 0.66) };
 }

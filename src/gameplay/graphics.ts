@@ -293,3 +293,17 @@ export class Wetness {
     return { darken: 0.35 * this.wet, gloss: 0.55 * this.wet };
   }
 }
+
+/** A tire's tread facets (see `wheelMesh`): the finest pattern on a drawn wheel. */
+export const tireSides = 16;
+
+/**
+ * How far to turn a drawn wheel this frame, for a tire turning at `rate` rad/s. Between
+ * frames a fast wheel turns further than its tread pattern repeats, so it strobes: it seems
+ * to stand still, crawl backward or jitter (the wagon-wheel effect). Turning at most 40% of
+ * a facet per frame always reads as rolling forward, so faster than that it turns at that.
+ */
+export function drawnSpinStep(rate: number, dt: number, sides = tireSides) {
+  const most = ((2 * Math.PI) / sides) * 0.4;
+  return Math.max(-most, Math.min(most, rate * dt));
+}

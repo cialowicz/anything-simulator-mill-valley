@@ -114,3 +114,61 @@ test('the camera keeps a close near plane only in first person', async ({ page, 
   await advanceTime(page, 160);
   expect(await near()).toBeCloseTo(0.3, 5);
 });
+
+test('a car driven at speed keeps its wheels under their arches, rolling steadily forward', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  await page.keyboard.down('w');
+  await advanceTime(page, 3000);
+  // Record the drawn wheels of your car every frame for a second at speed.
+  await page.evaluate(() => {
+    type Sim = { app: import('playcanvas').AppBase; game: import('../../src/gameplay/simulation').Simulation };
+    const { app, game } = (window as unknown as { simulator: Sim }).simulator;
+    const body = game.current!.physics.body.position;
+    const roots = new Set((app.root.find((e) => e.name === 'Wheel') as import('playcanvas').Entity[]).map((w) => w.parent!));
+    const root = [...roots].sort((a, b) => a.getPosition().distance(body as never) - b.getPosition().distance(body as never))[0] as import('playcanvas').Entity;
+    const wheels = root.children.filter((c) => c.name === 'Wheel') as import('playcanvas').Entity[];
+    const frames: { speed: number; wheels: { x: number; y: number; z: number; q: number[] }[] }[] = [];
+    app.on('postrender', () => {
+      frames.push({
+        speed: game.current!.physics.speed,
+        wheels: wheels.map((w) => {
+          const p = w.getLocalPosition(),
+            q = w.getLocalRotation();
+          return { x: p.x, y: p.y, z: p.z, q: [q.x, q.y, q.z, q.w] };
+        }),
+      });
+    });
+    (window as unknown as { wheelFrames: typeof frames }).wheelFrames = frames;
+  });
+  await advanceTime(page, 1000);
+  await page.keyboard.up('w');
+  const { frames, mounts } = await page.evaluate(() => {
+    type Sim = { game: import('../../src/gameplay/simulation').Simulation };
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const p = game.current!.physics as import('../../src/physics/car').Car;
+    return {
+      frames: (window as unknown as { wheelFrames: { speed: number; wheels: { x: number; y: number; z: number; q: number[] }[] }[] }).wheelFrames,
+      mounts: p.wheels.map((w) => ({ x: w.rest.x, y: w.rest.y + p.cgHeight, z: w.rest.z, travel: w.travel })),
+    };
+  });
+  expect(frames.length).toBeGreaterThan(10);
+  expect(Math.min(...frames.map((f) => f.speed))).toBeGreaterThan(8);
+  const facet = (2 * Math.PI) / 16;
+  frames.forEach((frame, n) => {
+    frame.wheels.forEach((w, i) => {
+      // Each wheel sits right under its mount, never trailing the body, and within its travel.
+      expect(Math.abs(w.x - mounts[i].x)).toBeLessThan(0.001);
+      expect(Math.abs(w.z - mounts[i].z)).toBeLessThan(0.001);
+      expect(Math.abs(w.y - mounts[i].y)).toBeLessThan(mounts[i].travel);
+      if (n === 0) return;
+      // And turns less than half a tread facet between frames, so it never strobes.
+      const a = frames[n - 1].wheels[i].q;
+      const dot = Math.abs(a[0] * w.q[0] + a[1] * w.q[1] + a[2] * w.q[2] + a[3] * w.q[3]);
+      expect(2 * Math.acos(Math.min(1, dot))).toBeLessThan(facet * 0.5);
+    });
+  });
+});

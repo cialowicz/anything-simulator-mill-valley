@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Bits, Puffs, SkidMarks, Wetness, bitRules, hazeColor, headlightBeam, postFor, skidRules, sprayRate, wheelDebris, windDrift } from '../../src/gameplay/graphics';
+import { Bits, Puffs, SkidMarks, Wetness, bitRules, drawnSpinStep, hazeColor, headlightBeam, postFor, skidRules, sprayRate, wheelDebris, windDrift } from '../../src/gameplay/graphics';
 import { skyAt } from '../../src/gameplay/sky';
 
 describe('graphics levels', () => {
@@ -212,5 +212,29 @@ describe('wet roads', () => {
     expect(w.look().darken).toBeGreaterThan(0.1);
     for (let t = 0; t < 25; t += 0.1) w.step(0.1, 0);
     expect(w.look().darken).toBe(0);
+  });
+});
+
+describe('drawn wheel spin', () => {
+  const facet = (2 * Math.PI) / 16;
+  it('turns a slow wheel exactly as fast as it rolls', () => {
+    expect(drawnSpinStep(5, 1 / 60)).toBeCloseTo(5 / 60, 9);
+    expect(drawnSpinStep(-5, 1 / 60)).toBeCloseTo(-5 / 60, 9);
+    expect(drawnSpinStep(0, 1 / 60)).toBe(0);
+  });
+
+  it('never turns a fast wheel far enough between frames to strobe', () => {
+    // A tire's 16 tread facets repeat every 22.5°: turning near or past that between frames
+    // makes the wheel seem to stand still, crawl backward or jitter. 40% of a facet always
+    // reads as rolling forward.
+    for (const fps of [30, 60, 120])
+      for (let speed = 1; speed <= 60; speed += 0.5) {
+        const step = drawnSpinStep(speed / 0.33, 1 / fps);
+        expect(step).toBeGreaterThan(0);
+        expect(step).toBeLessThanOrEqual(facet * 0.4 + 1e-9);
+        expect(drawnSpinStep(-speed / 0.33, 1 / fps)).toBeCloseTo(-step, 9);
+      }
+    // Once fast enough to strobe it turns at that most, every frame alike.
+    expect(drawnSpinStep(30 / 0.33, 1 / 60)).toBeCloseTo(facet * 0.4, 9);
   });
 });
