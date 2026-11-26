@@ -136,6 +136,8 @@ export class SoundSystem {
   private turretMotor!: { osc: OscillatorNode; gain: GainNode };
   /** The F-16's Vulcan buzzing, and its seeker's tone. */
   private vulcan!: { osc: OscillatorNode; gain: GainNode; roar: GainNode };
+  /** The Vulcan was firing last update, so letting go plays the end of its burst. */
+  private vulcanFiring = false;
   private seekerTone!: { osc: OscillatorNode; gain: GainNode };
   private traffic!: { engine: EngineSound; panner: PannerNode };
   private aircraft!: { osc: OscillatorNode; gain: GainNode; panner: PannerNode };
@@ -487,9 +489,14 @@ export class SoundSystem {
     set(this.squeal.gain, m.squeal);
     set(this.turretMotor.osc.frequency, m.turret.freq);
     set(this.turretMotor.gain.gain, m.turret.gain);
+    // Once the recorded M61 loads, the synthesized buzz only fills in under it.
+    const buzz = this.engineLoops.vulcan ? 0.3 : 1;
     set(this.vulcan.osc.frequency, m.vulcan.freq);
-    set(this.vulcan.gain.gain, m.vulcan.gain);
-    set(this.vulcan.roar.gain, m.vulcan.gain * 0.8);
+    set(this.vulcan.gain.gain, m.vulcan.gain * buzz);
+    set(this.vulcan.roar.gain, m.vulcan.gain * 0.8 * buzz);
+    const firing = m.vulcan.gain > 0;
+    if (this.vulcanFiring && !firing && !this.muted) this.play('vulcanTail', 0.8);
+    this.vulcanFiring = firing;
     set(this.seekerTone.osc.frequency, m.seeker.freq);
     set(this.seekerTone.gain.gain, m.seeker.gain);
     set(this.crunch.gain, m.crunch);
@@ -502,10 +509,11 @@ export class SoundSystem {
       const loop = this.engineLoops[name],
         target = m.loops[name];
       if (!loop) continue;
-      if (target.gain > 0) {
-        // The helicopter keeps its synthesized five-blade buzz over the recording's two blades.
-        if (name !== 'heli') propGain = 0;
-        if (name === 'jet' || name === 'heli') jetGain = 0;
+      if (target.gain > 0 && name !== 'vulcan') {
+        // The helicopters keep their synthesized blade buzz over the recordings' two blades.
+        const heli = name === 'heli' || name === 'rotor';
+        if (!heli) propGain = 0;
+        if (name === 'jet' || heli) jetGain = 0;
       }
       set(loop.gain.gain, target.gain);
       for (const { src, detune } of loop.sources) set(src.playbackRate, target.rate * detune);
@@ -687,10 +695,11 @@ export class SoundSystem {
     // The Vulcan's buzz plays from the mix while it fires.
     if (weapon === 'vulcan') return;
     if (weapon === 'sidewinder') {
-      // A missile's motor lighting off the rail: a roaring hiss and a thump.
+      // A missile's motor lighting off the rail: the recorded launch, or a roaring hiss, with a thump.
+      this.tone(70, 0.4, 0.2);
+      if (this.play('launch', 0.9, null, 1.1)) return;
       this.burst(0.6, 1100, 0.9, 'bandpass');
       this.burst(0.4, 300, 0.6);
-      this.tone(70, 0.4, 0.2);
       return;
     }
     if (weapon === 'cannon') {
@@ -712,9 +721,11 @@ export class SoundSystem {
     if (weapon === 'rockets' || weapon === 'rpg') {
       // A rocket leaving its tube: a rising hiss and a soft thump; the RPG's backblast booms.
       const rpg = weapon === 'rpg';
-      this.burst(rpg ? 0.6 : 0.45, 1500, 0.5, 'bandpass');
       this.tone(rpg ? 60 : 80, rpg ? 0.6 : 0.35, rpg ? 0.25 : 0.15);
       if (rpg) this.burst(0.5, 350, 0.4);
+      // The recorded launch, a little higher for the small rockets fired in quick succession.
+      if (this.play('launch', rpg ? 0.9 : 0.6, null, rpg ? 1 : 1.15)) return;
+      this.burst(rpg ? 0.6 : 0.45, 1500, 0.5, 'bandpass');
       return;
     }
     const recorded = { pistol: 0.5, shotgun: 0.8, rifle: 0.75, guns: 0.4 }[weapon];
@@ -753,8 +764,9 @@ export class SoundSystem {
     if (big) {
       // The fuel going up: a long low roar, and the burst pitched down and doubled.
       this.burst(0.7 * level, 220, 1.6);
-      if (this.play('boom', level, at, 0.7)) {
-        this.play('boom', 0.6 * level, at, 0.55, 0.08);
+      // A real blast rolling on, with the rocket's burst pitched down at its heart.
+      if (this.play('blast', level, at)) {
+        this.play('boom', 0.5 * level, at, 0.7);
         return;
       }
     } else if (this.play('boom', 0.9 * level, at)) return;

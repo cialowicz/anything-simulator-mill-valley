@@ -89,8 +89,9 @@ describe('recorded sounds', () => {
       last = v;
     }
     expect(seen.size).toBe(samples.stepHard.files.length);
-    expect(picker.pick('boom')).toBe(0);
-    expect(picker.pick('boom')).toBe(0);
+    // A sound with one recording always plays it.
+    expect(picker.pick('vulcanTail')).toBe(0);
+    expect(picker.pick('vulcanTail')).toBe(0);
   });
 
   it('shifts the pitch by up to 6%', () => {

@@ -337,7 +337,7 @@ export function mixFor(s: SoundState): Mix {
     rustle: 0,
     prop: { freq: 30, gain: 0 },
     jet: { freq: 2000, gain: 0 },
-    loops: { piston: { rate: 1, gain: 0 }, turboprop: { rate: 1, gain: 0 }, jet: { rate: 1, gain: 0 }, heli: { rate: 1, gain: 0 }, diesel: { rate: 1, gain: 0 }, turbine: { rate: 1, gain: 0 } },
+    loops: { piston: { rate: 1, gain: 0 }, turboprop: { rate: 1, gain: 0 }, jet: { rate: 1, gain: 0 }, heli: { rate: 1, gain: 0 }, rotor: { rate: 1, gain: 0 }, vulcan: { rate: 1, gain: 0 }, diesel: { rate: 1, gain: 0 }, turbine: { rate: 1, gain: 0 } },
     freewheel: { rate: 0, gain: 0 },
     chain: 0,
     traffic: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 260, at: { x: 0, y: 0, z: 0 } },
@@ -351,7 +351,11 @@ export function mixFor(s: SoundState): Mix {
   if (v === 0) return mix;
   // The F-16 (specs/39-military-vehicles.md#sounds): the Vulcan's six barrels buzz at 100 rounds
   // a second, and the seeker growls low while it locks and sings high once it has.
-  if (s.vulcan) mix.vulcan = { freq: 100, gain: v * 0.5 };
+  if (s.vulcan) {
+    // The recorded M61 burst, with the synthesized buzz kept under it until it loads.
+    mix.vulcan = { freq: 100, gain: v * 0.5 };
+    mix.loops.vulcan = { rate: 1, gain: v * 0.75 };
+  }
   if (s.seeker === 'locking') mix.seeker = { freq: 400, gain: v * 0.07 };
   else if (s.seeker === 'locked') mix.seeker = { freq: 1600, gain: v * 0.06 };
   // A turret's motor: the tank's hydraulics hum low, the Apache's electric drive whines; both
@@ -417,10 +421,12 @@ export function mixFor(s: SoundState): Mix {
       const apache = s.plane === 'apache';
       mix.prop = { freq: (apache ? 19 : 41) * Math.max(0.15, rotor), gain: v * (apache ? 0.3 : 0.22) * rotor };
       mix.jet = { freq: (apache ? 1500 : 1800) + 3200 * rotor, gain: v * 0.06 * rotor };
-      // The recording: a Bell 206's turbine and rotor, a touch quicker for the MD 500's smaller,
-      // faster rotor (slower for the Apache's), winding up and down with it. The synthesized
-      // blade buzz stays on top.
-      mix.loops.heli = { rate: Math.max(0.5, (apache ? 0.85 : 1.15) * rotor), gain: v * 0.4 * Math.min(1, rotor * 1.5) };
+      // The recording, winding up and down with the rotor: for the MD 500 a Bell 206's turbine
+      // and rotor, a touch quicker for its smaller, faster rotor; for the Apache a Huey's big
+      // blades booming. The synthesized blade buzz stays on top.
+      const spun = Math.min(1, rotor * 1.5);
+      if (apache) mix.loops.rotor = { rate: Math.max(0.5, rotor), gain: v * 0.6 * spun };
+      else mix.loops.heli = { rate: Math.max(0.5, 1.15 * rotor), gain: v * 0.4 * spun };
     } else if (s.plane === 'cargo') {
       // Four turboprops: a deep, steady drone of four-bladed propellers, and a turbine whine.
       const rpm = 1000 + 20 * s.throttle;

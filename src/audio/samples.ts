@@ -11,7 +11,14 @@ export const samples = {
   shotgun: { rate: gun, files: variants('shotgun', 2) },
   rifle: { rate: gun, files: variants('rifle', 2) },
   guns: { rate: gun, files: variants('guns', 2) },
-  boom: { rate: other, files: variants('boom', 1) },
+  /** A rocket's burst. */
+  boom: { rate: other, files: variants('boom', 2) },
+  /** A vehicle blowing up: a big blast with a rolling tail. */
+  blast: { rate: other, files: variants('blast', 2) },
+  /** A rocket or missile leaving its rail. */
+  launch: { rate: other, files: variants('launch', 2) },
+  /** The F-16's Vulcan stopping: the end of its burst and its echo. */
+  vulcanTail: { rate: other, files: variants('vulcan-tail', 1) },
   // Military (specs/39-military-vehicles.md): the Humvee's machine gun, the Apache's chain gun,
   // the tank's cannon and its shell bursting.
   lmg: { rate: gun, files: variants('lmg', 2) },
@@ -51,6 +58,10 @@ export const loops = {
   turboprop: { rate: other, file: 'loop-turboprop.wav' },
   jet: { rate: other, file: 'loop-jet.wav' },
   heli: { rate: other, file: 'loop-heli.wav' },
+  /** The Apache: a Huey's two big blades slapping. */
+  rotor: { rate: other, file: 'loop-rotor.wav' },
+  /** The F-16's M61 Vulcan firing, played as recorded while the click is held. */
+  vulcan: { rate: gun, file: 'loop-vulcan.wav' },
   /** The Humvee's V8 diesel idling at `dieselLoopRpm`. */
   diesel: { rate: other, file: 'loop-diesel.wav' },
   /** The tank's gas turbine idling. */
@@ -92,6 +103,9 @@ export const sampleCredits = [
   'C-V',
   'GaryQ',
   'unfa',
+  'Rmutt',
+  'Seidhepriest',
+  'Nox_Sound',
 ];
 
 /** Which footsteps a surface takes; none in water. */
