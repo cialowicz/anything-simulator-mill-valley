@@ -52,7 +52,7 @@ test('board a tank at the base, swing its turret with the mouse and fire', async
   await page.screenshot({ path: test.info().outputPath('tank.png') });
 });
 
-test('board an Apache on a helipad: the panel shows its chain gun and rockets', async ({ page, browserName }) => {
+test('board an Apache on a helipad: the panel shows its chain gun and rockets, and its rotor booms', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
@@ -69,6 +69,9 @@ test('board an Apache on a helipad: the panel shows its chain gun and rockets', 
   await advanceTime(page, 300);
   await expect(page.locator('#mode')).toHaveText('AH-64 Apache');
   await expect(page.locator('#ammo')).toHaveText('M230 chain gun · F rockets');
+  // Its rotor spools up booming like a Huey, not the MD 500's JetRanger.
+  await advanceTime(page, 1000);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.planeLoop)).toBe('rotor');
   await page.screenshot({ path: test.info().outputPath('apache.png') });
 });
 

@@ -36,6 +36,8 @@ Car and motorcycle engines, tires, wind, rain and horns are synthesized live wit
   - The **A-37** plays a jet, its whine rising with the throttle.
   - The **Super Cub** plays the Cessna's piston recording 6% faster and a little quieter; the **Beaver**'s big radial plays it slower (650–2200 RPM, at 82% of the rate) and louder, with a three-bladed propeller's beat.
   - The **MD 500 helicopter** plays a turbine helicopter, winding up and down with the rotor (at up to 1.15 times its recorded speed, never below half), with a synthesized five-blade buzz near 41 Hz layered on top, since the recording's two-bladed rotor beats slower than the MD 500's five.
+  - The **Apache** plays the Huey, as recorded at full rotor speed and slower as it winds up (never below half), louder than the MD 500, under its synthesized four-blade buzz near 19 Hz.
+  - The **F-16's Vulcan** plays its recorded burst as recorded while the click is held, with the synthesized buzz at 30% under it, and the burst's end when you let go.
   - Until the recordings load, or if they fail, the synthesized propeller and jet play instead.
 - **Horn**: **H** honks your car's horn. On a bicycle it rings the bell, two quick dings.
 - **Siren**: with a police cruiser's lights and siren on (**L**), it wails, sweeping from 700 Hz up to 1600 Hz and back every 4 s. The siren is a square wave through a horn-like filter.
@@ -80,7 +82,10 @@ These sounds are CC0 or public-domain recordings, credited in [ASSET_CREDITS.md]
 | Shotgun | Benelli Nova and Mossberg 190, from the same library | 2 |
 | Rifle | Tikka T3 .30-06, from the same library | 2 |
 | Car machine guns | AK-47 single shots, cut short, from the same library | 2 |
-| Rocket burst | qubodup's synthesized explosion, over a low synthesized rumble | 1 |
+| Rocket burst | A Marine Corps disposal blast and an explosion, both from US military videos, over a low synthesized rumble | 2 |
+| Vehicle blowing up | A windswept explosion from a US government video and Nox_Sound's explosion with falling debris, with the rocket's burst pitched down under it and a long synthesized roar | 2 |
+| Rocket or missile launch | An M142 HIMARS rocket and an AGM-114 Hellfire leaving their rails (US Army); the car's and Apache's small rockets play them 15% higher and quieter, and a Sidewinder 10% higher | 2 |
+| The F-16's Vulcan stopping | The end of an M61A2's burst and its echo, played when you let go | 1 |
 | Bat hit | Independent.nu wood impacts, with a qubodup punch thud | 3 + 3 |
 | Crash | A real car-on-car crash, loud metal crashes and collisions, a layered car crash and a dumpster boom, from Freesound | 5 |
 | Glass and debris | A glass panel shattering and a pane breaking; debris and scrap metal falling | 2 + 2 |
@@ -96,7 +101,7 @@ These sounds are CC0 or public-domain recordings, credited in [ASSET_CREDITS.md]
 | Brutes | Deep monster roars by trazzz123 and ecfike | 3 |
 | Slimes | Slime attacks and squishes by qubodup and ezduzziteh; small slimes play them 40% higher | 4 |
 
-Airplane engines are loops of 3–4 s:
+Airplane engines are loops of 1.5–4 s:
 
 | Airplane | Recording |
 | --- | --- |
@@ -104,12 +109,14 @@ Airplane engines are loops of 3–4 s:
 | C-130 | A Dash 8 Q400's turboprops, recorded outside as it climbs away, played four times |
 | A-37 | A jet turbine test from a US government film |
 | MD 500 helicopter | A Bell 206 JetRanger, the same Allison 250 turbine family, running at full rotor speed on the ground; 3.81 s, 50 passes of its two blades |
+| Apache | A UH-1 Huey hovering overhead, its two big blades slapping at 10.64 Hz; 1.974 s, 21 slaps |
+| F-16's Vulcan | The steady middle of an M61A2's 6,000-rounds-a-minute burst on an F-35; 1.6 s, at 32 kHz |
 
 - **Variation**: each play picks a random variant, never the same one twice in a row, and shifts the pitch by up to ±6%, so repeats don't sound mechanical.
 - **Voices** come from where they happen and fade with distance: a townsperson's cry out to 60 m, a dog's bark to 80 m, a deer or coyote to 90–100 m, a mountain lion and monsters to 120 m, and a coyote's howl to 500 m. Each townsperson keeps their own pitch: shorter people sound a little higher, and children higher still. A beard means a lower voice, and long hair or a ponytail a higher one. Otherwise, people under 1.68 m have higher voices.
 - **Files**: `scripts/build-sounds.mjs` trims each source recording to its onset, fades it out, levels it to −1 dBFS and saves it as a mono 16-bit WAV in `public/audio/`. For a loop, it crossfades the stretch just past the end into the start, so the loop wraps without a click, and blocks rumble below 30 Hz. A sound can be lowered in pitch as it's built. Gunshots are 32 kHz and the rest 22.05 kHz. Altogether the files stay under 5 MB. WAV plays in every browser, and it has no encoder delay to blur the start of a shot. `node scripts/build-sounds.mjs <sources> [names…]` rebuilds every sound, or only those whose names start with the given names.
 - **Loading**: the recordings load after **Play**. Until they arrive, or if any fail, the synthesized versions play.
-- The rocket's launch hiss, the bat's whoosh, the reload click, the bicycle's freewheel and chain, and a crash's low thud stay synthesized.
+- The bat's whoosh, the reload click, the bicycle's freewheel and chain, and a crash's low thud stay synthesized.
 
 ## Acceptance checks
 

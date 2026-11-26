@@ -11,7 +11,6 @@
 //   qubodupPunch/              qubodup, Punch
 //   qubodupImpact/             qubodup, Impact
 //   metal_interactions/        qubodup, Metal Interactions
-//   synthetic_explosion_1.flac qubodup, Synthesized explosion
 //
 // and these folders of single recordings, each named after its source in its file name:
 // fs<id>_… or fs-<id>-… is https://freesound.org/s/<id>/ (the preview MP3 is enough), bsb<id>…
@@ -20,7 +19,9 @@
 //   cessna/ turboprop/ jet/        airplane engines, cut into loops
 //   helicopter/                    a turbine helicopter, cut into a loop
 //   military/                      the Humvee's diesel, the tank's turbine, its cannon, shells
-//                                  bursting, and the Apache's chain gun
+//                                  bursting, the Apache's chain gun, the Vulcan, rocket launches
+//                                  and explosions
+//   helicopter/                    also the Huey's rotor, the Apache's loop
 //   crash/ glass/ debris/          crashes
 //   bicycle/                       bike bells
 //   human-voice/ dog/ deer/ coyote/ cougar/ zombie/ monster-roar/ slime/   voices
@@ -47,7 +48,17 @@ const sounds = [
   { out: 'rifle-2', src: `${guns}/Tikka/W_29P.wav`, at: 5.5, length: 1.5, rate: gun },
   { out: 'guns-1', src: `${guns}/AK-47/C_28P.wav`, at: 0.4, length: 0.4, rate: gun },
   { out: 'guns-2', src: `${guns}/AK-47/C_28P.wav`, at: 3.1, length: 0.4, rate: gun },
-  { out: 'boom-1', src: 'synthetic_explosion_1.flac', at: 0, length: 1.2, rate: other },
+  // A rocket's burst: a US Marine Corps disposal blast, and a US government video's explosion.
+  { out: 'boom-1', src: 'military/fs855893_blast_usmc_eod.mp3', at: 0, length: 1.3, rate: other },
+  { out: 'boom-2', src: 'military/fs182429_explosion_usgov.mp3', at: 0, length: 1.3, rate: other },
+  // A vehicle blowing up: a windswept explosion from a US government video, and a blast with debris raining down.
+  { out: 'blast-1', src: 'military/fs182797_windy_explosion_usgov.mp3', at: 0.4, length: 1.95, rate: other },
+  { out: 'blast-2', src: 'military/fs560510_explosion_debris_x3.mp3', at: 7.9, length: 1.95, rate: other },
+  // A rocket or missile leaving its rail: an M142 HIMARS rocket (US Army), and an AGM-114 Hellfire.
+  { out: 'launch-1', src: 'military/fs854476_m142_himars_launch8.mp3', at: 0, length: 1.9, rate: other },
+  { out: 'launch-2', src: 'military/fs162368_agm114_hellfire_launch.mp3', at: 0, length: 1.9, rate: other },
+  // The F-16's Vulcan stopping: the last of an M61A2's burst on an F-35, and its echo dying away.
+  { out: 'vulcan-tail-1', src: 'military/fs611449_m61a2_f35.mp3', at: 2.8, length: 1.6, rate: other },
   // Military (specs/39-military-vehicles.md). The Humvee's machine gun: a full-power 7.62 mm
   // rifle report with its long outdoor tail, pitched down a touch; fired every 0.075 s the tails
   // run together into a roar.
@@ -89,6 +100,11 @@ const sounds = [
   // A Bell 206 JetRanger running at full rotor speed: the MD 500's Allison 250 turbine family.
   // 3.81 s is 50 passes of its two blades (13.1 Hz), so the loop's rhythm meets itself.
   { out: 'loop-heli', src: 'helicopter/fs425480_bell206_turbine_full_power.mp3', at: 380, length: 3.81, rate: other, loop: true },
+  // The Apache: a UH-1 Huey hovering overhead, its two blades slapping at 10.64 Hz; 1.974 s is
+  // 21 slaps, so the beat meets itself.
+  { out: 'loop-rotor', src: 'helicopter/fs156906_uh1_huey_flyby_landing.mp3', at: 76, length: 1.974, rate: other, loop: true },
+  // The F-16's Vulcan firing: the steady middle of an M61A2's 6,000-rounds-a-minute burst.
+  { out: 'loop-vulcan', src: 'military/fs611449_m61a2_f35.mp3', at: 0.9, length: 1.6, rate: gun, loop: true },
   // A dually pickup's V8 diesel idling at 640 RPM, the Humvee's 6.5 L V8 diesel: 1.876 s is
   // ten turns of its 187.6 ms cycle, so its clatter meets itself.
   { out: 'loop-diesel', src: 'military/fs565598_dually_diesel_idle.mp3', at: 20, length: 1.876, rate: other, loop: true },

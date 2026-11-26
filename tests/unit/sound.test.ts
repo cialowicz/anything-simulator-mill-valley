@@ -398,6 +398,14 @@ describe("the F-16's weapons", () => {
     expect(firing.vulcan.freq).toBe(100);
   });
 
+  it('plays the recorded M61 burst as recorded while the Vulcan fires, louder than its synthesized buzz', () => {
+    expect(mixFor(flying).loops.vulcan.gain).toBe(0);
+    const firing = mixFor({ ...flying, vulcan: true });
+    expect(firing.loops.vulcan.rate).toBe(1);
+    expect(firing.loops.vulcan.gain).toBeGreaterThan(firing.vulcan.gain);
+    expect(mixFor({ ...flying, vulcan: true, paused: true }).loops.vulcan.gain).toBe(0);
+  });
+
   it('growls low while the seeker locks, and sings high once it has', () => {
     expect(mixFor(flying).seeker.gain).toBe(0);
     expect(mixFor({ ...flying, seeker: 'search' }).seeker.gain).toBe(0);
@@ -412,5 +420,22 @@ describe("the F-16's weapons", () => {
 
   it('plays the jet recording for the F-16', () => {
     expect(mixFor(flying).loops.jet.gain).toBeGreaterThan(0);
+  });
+});
+
+describe("the Apache's rotor", () => {
+  const apache: SoundState = { ...silentState, mode: 'plane', plane: 'apache', throttle: 1, speed: 30 };
+
+  it('booms with the recorded Huey rotor, not the MD 500\'s JetRanger, winding up with the rotor', () => {
+    const full = mixFor(apache);
+    expect(full.loops.rotor.gain).toBeGreaterThan(0);
+    expect(full.loops.heli.gain).toBe(0);
+    expect(full.loops.rotor.rate).toBeGreaterThan(mixFor({ ...apache, throttle: 0.6 }).loops.rotor.rate);
+    const still = mixFor({ ...apache, throttle: 0 });
+    expect(still.loops.rotor.gain).toBe(0);
+    // Louder than the MD 500's recording.
+    const md500 = mixFor({ ...apache, plane: 'md500' });
+    expect(md500.loops.rotor.gain).toBe(0);
+    expect(full.loops.rotor.gain).toBeGreaterThan(md500.loops.heli.gain);
   });
 });
