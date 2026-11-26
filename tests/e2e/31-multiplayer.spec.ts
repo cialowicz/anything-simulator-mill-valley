@@ -249,7 +249,7 @@ test('players see each other in the town, chat in the game, and go to each other
   await expect(ben.locator('.nametag', { hasText: 'Mom' })).toBeVisible();
 });
 
-test('friends off the minimap are tagged on its edge with how far they are', async ({ browser, browserName }) => {
+test('friends off the minimap get a tab outside its frame with how far they are', async ({ browser, browserName }) => {
   test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
   // Co-op, before a game starts: everyone is a friend. Both play by touch (see above).
   const kim = await joinAs(browser, 'Kim', 'touch');
@@ -266,17 +266,25 @@ test('friends off the minimap are tagged on its edge with how far they are', asy
   const k = await where(kim);
   await put(ola, { x: k.x + 400, z: k.z });
   const tag = (page: Page, name: string) => page.locator('.map .map-edge-tag', { hasText: name });
-  await expect(tag(kim, 'Ola')).toHaveText(/^→\s*Ola\s*0\.[23] mi$/, { timeout: 30_000 });
-  await expect(tag(ola, 'Kim')).toHaveText(/^←\s*Kim\s*0\.[23] mi$/, { timeout: 30_000 });
-  // The tag sits inside the minimap, on its right edge.
-  const map = (await kim.locator('#map').boundingBox())!,
-    box = (await tag(kim, 'Ola').boundingBox())!;
-  expect(box.x).toBeGreaterThanOrEqual(map.x - 0.5);
-  expect(box.y).toBeGreaterThanOrEqual(map.y - 0.5);
-  expect(box.x + box.width).toBeCloseTo(map.x + map.width, 0);
-  expect(box.y + box.height).toBeLessThanOrEqual(map.y + map.height + 0.5);
+  await expect(tag(kim, 'Ola')).toHaveText(/^Ola\s*0\.[23] mi$/, { timeout: 30_000 });
+  await expect(tag(ola, 'Kim')).toHaveText(/^Kim\s*0\.[23] mi$/, { timeout: 30_000 });
+  // Kim's tab for Ola stands outside the panel's right side, level with the minimap's middle;
+  // Ola's for Kim outside its left side.
+  for (const [page, name, side] of [
+    [kim, 'Ola', 'right'],
+    [ola, 'Kim', 'left'],
+  ] as const) {
+    const panel = (await page.locator('.map').boundingBox())!,
+      map = (await page.locator('#map').boundingBox())!,
+      box = (await tag(page, name).boundingBox())!;
+    if (side === 'right') expect(box.x).toBeGreaterThanOrEqual(panel.x + panel.width);
+    else expect(box.x + box.width).toBeLessThanOrEqual(panel.x);
+    expect(box.height).toBeGreaterThan(box.width);
+    expect(box.y).toBeLessThan(map.y + map.height / 2);
+    expect(box.y + box.height).toBeGreaterThan(map.y + map.height / 2);
+  }
   await kim.screenshot({ path: test.info().outputPath('edge-tag.png') });
-  // Ola comes back beside Kim: her dot is on the minimap, so the tag goes.
+  // Ola comes back beside Kim: her dot is on the minimap, so the tab goes.
   await put(ola, { x: k.x + 5, z: k.z });
   await expect(tag(kim, 'Ola')).toHaveCount(0, { timeout: 30_000 });
 });
