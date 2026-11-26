@@ -36,7 +36,7 @@ describe('the specs', () => {
     expect(t.turret?.elevation).toEqual([-8 * rad, 20 * rad]);
     expect(turretWeapons.lmg).toMatchObject({ damage: 12, rate: 0.075, range: 300 });
     expect(turretWeapons.cannon).toMatchObject({ reload: 4, speed: 300, range: 1500 });
-    expect(turretWeapons.cannon.power).toEqual({ damage: 180, radius: 8, shove: 12 });
+    expect(turretWeapons.cannon.power).toEqual({ damage: 400, radius: 9, shove: 14 });
   });
 });
 
@@ -151,8 +151,8 @@ describe('the machine gun', () => {
     run(game, 0.5);
     game.shots.length = 0;
     run(game, 1, new Set(['Mouse0']));
-    // Shown and heard as the car's machine guns.
-    const fired = game.shots.filter((s) => s.weapon === 'guns');
+    // Shown and heard as a machine gun of its own.
+    const fired = game.shots.filter((s) => s.weapon === 'lmg');
     expect(fired.length).toBeGreaterThanOrEqual(12);
     expect(fired.length).toBeLessThanOrEqual(15);
     expect(target.down).toBeGreaterThan(0);
@@ -164,8 +164,11 @@ describe('the cannon', () => {
   it('fires one shell along the gun at 300 m/s, then reloads for 4 s', () => {
     const game = driving('tank');
     run(game, 0.5);
+    game.shots.length = 0;
     run(game, dt, new Set(['Mouse0']));
     expect(game.rockets).toHaveLength(1);
+    // Heard as a cannon's boom, not a rocket's launch.
+    expect(game.shots.map((s) => s.weapon)).toEqual(['cannon']);
     const shell = game.rockets[0];
     expect(shell.velocity.length()).toBeCloseTo(300, 0);
     expect(shell.velocity.z).toBeLessThan(-295);
@@ -185,6 +188,19 @@ describe('the cannon', () => {
     run(game, 1);
     const sedan = game.entry('sedan')!;
     expect(sedan.burnt || sedan.burning !== undefined).toBe(true);
+  });
+
+  it('blows up a Humvee 80 m away with one shell, in a heavy blast of its own', () => {
+    const game = driving('tank', [{ id: 'target', model: 'humvee', x: 0, z: -80, yaw: Math.PI / 2 }]);
+    // At its middle, about 1.2 m up.
+    game.lookPitch = -0.55 * rad;
+    run(game, 1);
+    game.blasts.length = 0;
+    run(game, dt, new Set(['Mouse0']));
+    run(game, 1);
+    expect(game.entry('target')!.burnt).toBe(true);
+    // The shell's own burst is a heavy one, before the Humvee's.
+    expect(game.blasts[0].shell).toBe(true);
   });
 });
 
@@ -298,7 +314,7 @@ describe('the Apache', () => {
     run(game, 1, look);
     game.shots.length = 0;
     run(game, 1, new Set(['Mouse2', 'Mouse0']));
-    const fired = game.shots.filter((s) => s.weapon === 'guns');
+    const fired = game.shots.filter((s) => s.weapon === 'chaingun');
     expect(fired.length).toBeGreaterThanOrEqual(9);
     expect(fired.length).toBeLessThanOrEqual(11);
     const body = game.plane!.body.position;

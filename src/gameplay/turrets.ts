@@ -8,10 +8,16 @@ const degree = Math.PI / 180;
 
 export const turretWeapons = {
   lmg: { name: 'M249 light machine gun', damage: 12, rate: 0.075, range: 300, spread: 1 * degree },
-  cannon: { name: '120 mm cannon', reload: 4, speed: 300, range: 1500, power: { damage: 180, radius: 8, shove: 12 } satisfies BlastPower },
+  cannon: { name: '120 mm cannon', reload: 4, speed: 300, range: 1500, power: { damage: 400, radius: 9, shove: 14 } satisfies BlastPower },
   chaingun: { name: 'M230 chain gun', damage: 25, rate: 0.1, range: 1200, spread: 0.5 * degree, burst: { damage: 25, radius: 2.5, shove: 3 } satisfies BlastPower },
   hydra: { name: 'Hydra rockets', rate: 0.25, speed: 150, range: 1500 },
 };
+
+/**
+ * The look's pitch limits from a gunner's chase view, radians: the guns barely point down, and
+ * looking far up shows only sky ([military vehicles](../../specs/39-military-vehicles.md)).
+ */
+export const gunnerPitch = [-0.35, 0.6] as const;
 
 /** A tracked hull's turning, rad/s: pivoting in place, and at speed; its tracks' sideways grip while turning. */
 export const trackRules = { pivot: 0.7, atSpeed: 0.45, scrub: 0.4, speedForSlowest: 15, gain: 40 };

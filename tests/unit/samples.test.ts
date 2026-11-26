@@ -63,9 +63,9 @@ describe('recorded sounds', () => {
     }
   });
 
-  it('stays under 4 MB altogether', () => {
+  it('stays under 5 MB altogether', () => {
     const total = [...files, ...loopFiles].reduce((sum, { file }) => sum + statSync(join(dir, file)).size, 0);
-    expect(total).toBeLessThan(4 * 1024 * 1024);
+    expect(total).toBeLessThan(5 * 1024 * 1024);
   });
 
   it('credits every source pack', () => {

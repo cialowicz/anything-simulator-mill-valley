@@ -48,6 +48,11 @@ The recordings in `audio/` are trimmed from these sources, all released under [C
 - **PauliusI**, **moxobna**, **RichieMcMullen**, **squareal** and **buzzatsea**: crashes. [Real car crash](https://freesound.org/people/PauliusI/sounds/346299/), [Loud metal crash](https://freesound.org/people/moxobna/sounds/40158/), [Metal collision](https://freesound.org/people/RichieMcMullen/sounds/386798/), [Layered car crash](https://freesound.org/people/squareal/sounds/237375/), [Dumpster booms](https://freesound.org/people/buzzatsea/sounds/602896/)
 - **LukaCafuka** and **unfa**: breaking glass. [Glass panel shatter](https://freesound.org/people/LukaCafuka/sounds/758207/), [Glass pane break](https://freesound.org/people/unfa/sounds/221528/)
 - **xkeril** and **SamsterBirdies**: falling debris. [Debris fall](https://freesound.org/people/xkeril/sounds/703248/), [Scrap metal dropping](https://freesound.org/people/SamsterBirdies/sounds/587443/)
+- **C-V**: a dually pickup's V8 diesel idling, the Humvee's engine. [Diesel idle 1](https://freesound.org/people/C-V/sounds/565598/)
+- **qubodup**'s extracts from US government videos (public domain): an M1 Abrams idling, the tank's turbine ([M1 Abrams tank engine and shots](https://freesound.org/people/qubodup/sounds/169743/)); a cannon shot, the tank's cannon ([Cannon shot](https://freesound.org/people/qubodup/sounds/187767/)); artillery, a shell bursting ([Artillery shots](https://freesound.org/people/qubodup/sounds/182822/)); and a LAV-25's 25 mm chain gun, the Apache's ([Autocannon three-shot burst](https://freesound.org/people/qubodup/sounds/854186/))
+- **GaryQ**: a tank firing, the tank's cannon. [Tank fire mixed](https://freesound.org/people/GaryQ/sounds/127845/)
+- **unfa**: a tank exploding, a shell bursting. [Tank explosion](https://freesound.org/people/unfa/sounds/231765/)
+- The Humvee's machine gun is the Free Firearm Sound Library's Mosin–Nagant, pitched down.
 - BigSoundBank's bike bells ([2](https://bigsoundbank.com/detail-0275.html), [5](https://bigsoundbank.com/detail-1102.html)) ring on the bicycle.
 
 ## Models and textures

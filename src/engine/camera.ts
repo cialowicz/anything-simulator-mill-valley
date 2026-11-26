@@ -3,7 +3,7 @@ import type { Simulation } from '../gameplay/simulation';
 import type { MillValley } from '../world/map';
 import { type Quat as BodyQuat, V3 } from '../physics/math';
 import { specs, type VehicleSpec } from '../gameplay/vehicles';
-import { planeChase } from './chase';
+import { gunnerChase, gunnerView, planeChase } from './chase';
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** A blend that was `amount` per frame at 60 fps, adjusted for a frame of `dt` seconds. */
@@ -212,6 +212,16 @@ export class CameraRig {
     // Chase camera: swing in behind the car's heading, a little lazily.
     this.chaseYaw = angleLerp(this.chaseYaw, Math.atan2(-forward.x, -forward.z), 1 - Math.exp(-dt * 3.5));
     const yaw = this.chaseYaw + sim.lookYaw;
+    if (spec.kind === 'car' && spec.turret) {
+      // At a turret's gun: look along the aim over the top, the crosshair clear of the vehicle.
+      const view = gunnerChase(spec, yaw, pitch);
+      const sight = new Vec3(base.x, base.y + spec.height + gunnerView.above, base.z);
+      const point = this.clear(sight, new Vec3(base.x + view.eye[0], base.y + view.eye[1], base.z + view.eye[2]));
+      this.smoothed = this.smoothed ? this.smoothed.lerp(this.smoothed, point, 1 - Math.exp(-dt * 20)) : point;
+      cam.setPosition(this.smoothed);
+      cam.lookAt(new Vec3(base.x + view.target[0], base.y + view.target[1], base.z + view.target[2]));
+      return;
+    }
     const range = spec.length + 3.4;
     const focus = new Vec3(base.x, base.y + spec.height * 0.75 + 0.3, base.z);
     const e = 0.2 - pitch * 0.65;

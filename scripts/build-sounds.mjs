@@ -19,6 +19,8 @@
 // OpenGameArt pack, and nri-… is from the National Park Service sound gallery.
 //   cessna/ turboprop/ jet/        airplane engines, cut into loops
 //   helicopter/                    a turbine helicopter, cut into a loop
+//   military/                      the Humvee's diesel, the tank's turbine, its cannon, shells
+//                                  bursting, and the Apache's chain gun
 //   crash/ glass/ debris/          crashes
 //   bicycle/                       bike bells
 //   human-voice/ dog/ deer/ coyote/ cougar/ zombie/ monster-roar/ slime/   voices
@@ -46,6 +48,19 @@ const sounds = [
   { out: 'guns-1', src: `${guns}/AK-47/C_28P.wav`, at: 0.4, length: 0.4, rate: gun },
   { out: 'guns-2', src: `${guns}/AK-47/C_28P.wav`, at: 3.1, length: 0.4, rate: gun },
   { out: 'boom-1', src: 'synthetic_explosion_1.flac', at: 0, length: 1.2, rate: other },
+  // Military (specs/39-military-vehicles.md). The Humvee's machine gun: a full-power 7.62 mm
+  // rifle report with its long outdoor tail, pitched down a touch; fired every 0.075 s the tails
+  // run together into a roar.
+  { out: 'lmg-1', src: `${guns}/Mosin Nagant/M_26P.wav`, at: 1.0, length: 0.65, rate: gun, pitch: 0.9 },
+  { out: 'lmg-2', src: `${guns}/Mosin Nagant/M_21P.wav`, at: 0.95, length: 0.55, rate: gun, pitch: 0.9 },
+  // The Apache's chain gun: the last round of a Marine LAV-25's 25 mm burst, with its tail.
+  { out: 'chaingun-1', src: 'military/fs854186_autocannon_burst.mp3', at: 0.53, length: 0.7, rate: gun },
+  // The tank's 120 mm cannon: a mixed tank shot, and a US Army cannon.
+  { out: 'cannon-1', src: 'military/fs127845_tank_fire_mixed.mp3', at: 0, length: 1.6, rate: other },
+  { out: 'cannon-2', src: 'military/fs187767_cannon_shot.mp3', at: 0, length: 1.6, rate: other },
+  // A shell bursting: unfa's tank explosion, and a US Army artillery boom.
+  { out: 'shell-boom-1', src: 'military/fs231765_tank_explosion.mp3', at: 0, length: 1.8, rate: other },
+  { out: 'shell-boom-2', src: 'military/fs182822_artillery_shots.mp3', at: 7.1, length: 1.8, rate: other },
   { out: 'bat-hit-1', src: 'wood_impact/impactwood14.mp3.flac', at: 0, length: 0.5, rate: other },
   { out: 'bat-hit-2', src: 'wood_impact/impactwood11.mp3.flac', at: 0, length: 0.5, rate: other },
   { out: 'bat-hit-3', src: 'wood_impact/impactwood23.mp3.flac', at: 0, length: 0.5, rate: other },
@@ -74,6 +89,11 @@ const sounds = [
   // A Bell 206 JetRanger running at full rotor speed: the MD 500's Allison 250 turbine family.
   // 3.81 s is 50 passes of its two blades (13.1 Hz), so the loop's rhythm meets itself.
   { out: 'loop-heli', src: 'helicopter/fs425480_bell206_turbine_full_power.mp3', at: 380, length: 3.81, rate: other, loop: true },
+  // A dually pickup's V8 diesel idling at 640 RPM, the Humvee's 6.5 L V8 diesel: 1.876 s is
+  // ten turns of its 187.6 ms cycle, so its clatter meets itself.
+  { out: 'loop-diesel', src: 'military/fs565598_dually_diesel_idle.mp3', at: 20, length: 1.876, rate: other, loop: true },
+  // An M1 Abrams idling, from a US Army video: the gas turbine's whine.
+  { out: 'loop-turbine', src: 'military/fs169743_m1_abrams_engine_and_shot.mp3', at: 0.05, length: 1.8, rate: other, loop: true },
   // Townspeople: hit, and startled by a vehicle.
   { out: 'hurt-low-1', src: 'human-voice/fs-719053-oof-original.mp3', at: 0, length: 0.4, rate: other },
   { out: 'hurt-low-2', src: 'human-voice/oga-arcadeparty-male/humanYell4.wav', at: 0, length: 0.5, rate: other },

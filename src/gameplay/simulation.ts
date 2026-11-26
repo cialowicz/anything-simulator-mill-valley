@@ -10,7 +10,7 @@ import { gravity } from '../physics/rigid-body';
 import { Vehicle, type KinematicBox } from '../physics/vehicle';
 import type { PhysicsWorld } from '../physics/world';
 import type { Layout, ParkingSpot } from './fleet';
-import { doorReach, specs, type CarStyle, type ModelId, type PlaneSpec, type VehicleSpec } from './vehicles';
+import { doorReach, specs, type CarStyle, type ModelId, type PlaneSpec, type TurretSpec, type VehicleSpec } from './vehicles';
 import type { Spot } from './shops';
 import { homeRules, type CarChoice } from './your-car';
 import type { Furniture } from './furniture';
@@ -22,7 +22,7 @@ import { Armory, binocularRules, fistStats, weaponIds, weaponStats, type WeaponI
 import { conditionLoss, damageRules, enginePower, type Dent } from './damage';
 import { blastDistance, blastRules, blastTargets, burns, falloff, fate, toughness, type BlastPower } from './explosions';
 import { gearRules } from './gear';
-import { aimOf, gunDirection, muzzleOf, slewTurret, turretWeapons, type TurretAim } from './turrets';
+import { aimOf, gunDirection, gunnerPitch, muzzleOf, slewTurret, turretWeapons, type TurretAim } from './turrets';
 import { bodyOf, clawMoves, heroMatch, heroStats, powerStats, Powers, type ClawMove, type HeroId, type MeleeStats, type PowerId } from './heroes';
 import { anchorFor, capSpeed, webRules, type Swing } from './web';
 import { armorRules, flightTarget, type Flight } from './armor';
@@ -203,6 +203,8 @@ export interface Rocket {
   /** How far it flies, and how it bursts, if not as the car's rockets do. */
   range?: number;
   power?: BlastPower;
+  /** A tank's shell: its burst is a heavy one, seen and heard as such. */
+  shell?: boolean;
 }
 
 /** What the simulation needs from a car about to be taken. */
@@ -238,7 +240,7 @@ export type HitWeapon = WeaponId | PowerId;
 
 /** One shot, for tracers, flashes and sounds. */
 export interface Shot {
-  weapon: WeaponId | MountId | 'web' | 'blaster' | 'wingblade' | 'grapple';
+  weapon: WeaponId | MountId | TurretSpec['weapon'] | 'web' | 'blaster' | 'wingblade' | 'grapple';
   from: V3;
   to: V3;
   hit: Target['kind'] | 'world' | null;
@@ -377,7 +379,8 @@ export class Simulation {
   readonly mount = new MountTrigger();
   /** Rockets in flight, and bursts since the renderer last collected them. */
   readonly rockets: Rocket[] = [];
-  readonly blasts: { at: V3; time: number; big?: boolean }[] = [];
+  /** Blasts this frame, for the effects and sound: `big` a vehicle blowing up, `shell` a tank shell bursting. */
+  readonly blasts: { at: V3; time: number; big?: boolean; shell?: boolean }[] = [];
   /** The mounted weapon clicked empty since the renderer last looked. */
   dryFire = false;
   private aimSeed = 99;
@@ -810,7 +813,10 @@ export class Simulation {
     }
     if (this.mode === 'foot' && !this.walker.tumble) this.walker.yaw -= dx * lookSpeed;
     else this.lookYaw -= dx * lookSpeed;
-    this.lookPitch = clamp(this.lookPitch - dy * lookSpeed, -1.05, 1.05);
+    // From a gunner's chase view, only as far as the view goes (specs/39-military-vehicles.md).
+    const c = this.current;
+    const [low, high] = c?.spec.kind === 'car' && c.spec.turret && this.mode === c.id && !this.firstPerson ? gunnerPitch : [-1.05, 1.05];
+    this.lookPitch = clamp(this.lookPitch - dy * lookSpeed, low, high);
   }
   /** Shows a line of news at the top of the screen. */
   message(text: string, seconds = 2.5) {
@@ -2639,7 +2645,7 @@ export class Simulation {
         const hit = this.raycast(from, d, w.range);
         // Monster weaknesses treat machine-gun bullets like the pistol's, as the car's guns.
         if (hit?.target) hit.target.hit(w.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false, 'pistol');
-        this.shots.push({ weapon: 'guns', from, to: hit ? hit.point : from.addScaled(d, w.range), hit: hit ? (hit.target?.kind ?? 'world') : null });
+        this.shots.push({ weapon: t.weapon, from, to: hit ? hit.point : from.addScaled(d, w.range), hit: hit ? (hit.target?.kind ?? 'world') : null });
         // The chain gun's rounds burst where they land.
         if (hit && 'burst' in w) this.blast(hit.point, w.burst);
       }
@@ -2648,8 +2654,8 @@ export class Simulation {
       const w = turretWeapons.cannon;
       c.reload = w.reload;
       const { from, dir } = fire();
-      this.rockets.push({ position: from, velocity: dir.scale(w.speed), travelled: 0, range: w.range, power: w.power });
-      this.shots.push({ weapon: 'rockets', from, to: from.addScaled(dir, 3), hit: null });
+      this.rockets.push({ position: from, velocity: dir.scale(w.speed), travelled: 0, range: w.range, power: w.power, shell: true });
+      this.shots.push({ weapon: 'cannon', from, to: from.addScaled(dir, 3), hit: null });
       // The recoil rocks the hull back.
       b.wake();
       b.velocity = b.velocity.addScaled(dir, -0.35);
@@ -2686,7 +2692,7 @@ export class Simulation {
       const dir = r.velocity.scale(1 / speed);
       const hit = this.raycast(r.position, dir, step);
       if (hit || r.travelled + step >= (r.range ?? stats.range)) {
-        this.burst(hit ? hit.point : r.position.addScaled(dir, step), r.power);
+        this.burst(hit ? hit.point : r.position.addScaled(dir, step), r.power, r.shell);
         this.rockets.splice(this.rockets.indexOf(r), 1);
         continue;
       }
@@ -2696,9 +2702,9 @@ export class Simulation {
   }
 
   /** A rocket's burst: damage falling off to nothing at the blast radius, shoving things away. */
-  private burst(point: V3, power?: BlastPower) {
+  private burst(point: V3, power?: BlastPower, shell?: boolean) {
     const { damage, radius } = mountStats.rockets;
-    this.blast(point, power ?? { damage, radius: radius!, shove: 6 }, { rocket: true });
+    this.blast(point, power ?? { damage, radius: radius!, shove: 6 }, { rocket: true, shell });
   }
 
   // ---------------------------------------------------------------------------------------
@@ -2763,7 +2769,7 @@ export class Simulation {
    * nothing at the edge. `source` is the vehicle that blew up (spared), `spare` leaves you out
    * (thrown out and hurt already), and `remote` skips the NPCs the server has blasted itself.
    */
-  blast(point: V3, power: BlastPower, o: { source?: VehicleEntry; spare?: boolean; remote?: boolean; rocket?: boolean } = {}) {
+  blast(point: V3, power: BlastPower, o: { source?: VehicleEntry; spare?: boolean; remote?: boolean; rocket?: boolean; shell?: boolean } = {}) {
     blastTargets(this.targetsNear(point.x, point.z, power.radius + 8, false), point, power, o.remote ? (t) => Boolean(t.ref) : undefined, o.rocket ? 'rpg' : 'shotgun');
     for (const e of this.vehicles) {
       if (e === o.source || this.riding(e)) continue;
@@ -2795,7 +2801,7 @@ export class Simulation {
       }
       if (damage > 0) this.hurt(damage, true);
     }
-    this.blasts.push({ at: point, time: this.time, big: power === blastRules.vehicle || undefined });
+    this.blasts.push({ at: point, time: this.time, big: power === blastRules.vehicle || undefined, shell: o.shell || undefined });
     if (!o.remote) this.npcs?.alarm?.(point.x, point.z, blastRules.alarm);
   }
 
