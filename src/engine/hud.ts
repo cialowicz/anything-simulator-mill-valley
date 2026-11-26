@@ -29,7 +29,7 @@ function renderMap(world: MillValley) {
   const image = base.getContext('2d')!.createImageData(t.cols, t.rows);
   for (let r = 0; r < t.rows; r++)
     for (let c = 0; c < t.cols; c++) {
-      const color = t.heights[r * t.cols + c] < 0 ? 0x3f7a99 : groundColor(t, c, r);
+      const color = t.height(r * t.cols + c) < 0 ? 0x3f7a99 : groundColor(t, c, r);
       const i = (r * t.cols + c) * 4;
       // Darken toward the hilltops' far side so the relief reads.
       image.data[i] = ((color >> 16) & 255) * 0.85;

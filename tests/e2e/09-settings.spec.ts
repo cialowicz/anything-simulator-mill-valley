@@ -31,3 +31,20 @@ test('lower the graphics and turn traffic off from the menu, and keep the choice
   await expect(page.getByLabel('Graphics')).toHaveValue('low');
   await expect(page.getByLabel('Traffic')).not.toBeChecked();
 });
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true });
+
+  test('starts on Low until a level is picked, then keeps the pick', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto('/');
+    await waitForPlay(page);
+    await page.locator('#settings-panel summary').click();
+    await expect(page.getByLabel('Graphics')).toHaveValue('low');
+    await page.getByLabel('Graphics').selectOption('medium');
+    await page.reload();
+    await waitForPlay(page);
+    await page.locator('#settings-panel summary').click();
+    await expect(page.getByLabel('Graphics')).toHaveValue('medium');
+  });
+});

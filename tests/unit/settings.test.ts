@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultSettings, flightMode, graphics, loadSettings, saveSettings, type Settings } from '../../src/settings';
+import { defaultSettings, detailMargin, flightMode, graphics, loadSettings, markQualityPicked, saveSettings, type Settings } from '../../src/settings';
 
 function memory(initial: Record<string, string> = {}) {
   const data = { ...initial };
@@ -69,5 +69,32 @@ describe('settings', () => {
     expect(graphics.high).toMatchObject({ detail: 3600, close: 900, trees: 1900, fineTerrain: 650, shadows: 2048, cars: 70, haze: 3400 });
     // On High the haze ends just inside what's built, so the far edge of town doesn't show.
     expect(graphics.high.haze).toBeLessThan(graphics.high.detail);
+  });
+
+  it('starts touch screens on Low until a level is picked, and computers on High', () => {
+    const touch = { touch: true };
+    expect(loadSettings(memory(), '', touch).quality).toBe('low');
+    expect(loadSettings(memory(), '').quality).toBe('high');
+    // Settings saved before the rule (or from changing something else) don't count as a pick.
+    const store = memory();
+    saveSettings(store, { ...defaultSettings, quality: 'high', volume: 0.4 });
+    expect(loadSettings(store, '', touch)).toMatchObject({ quality: 'low', volume: 0.4 });
+    expect(loadSettings(store, '').quality).toBe('high');
+    // Picking a level in Settings sticks on either.
+    markQualityPicked(store);
+    expect(loadSettings(store, '', touch).quality).toBe('high');
+    saveSettings(store, { ...defaultSettings, quality: 'medium' });
+    expect(loadSettings(store, '', touch).quality).toBe('medium');
+    // The URL still overrides it for one visit.
+    expect(loadSettings(memory(), '?quality=high', touch).quality).toBe('high');
+    expect(() => markQualityPicked(broken)).not.toThrow();
+  });
+
+  it('lets go of roads and buildings 300 m past the radius, and draws fewer pixels on Low', () => {
+    expect(detailMargin).toBe(300);
+    expect(graphics.low.detail + detailMargin).toBe(1000);
+    expect(graphics.low.pixelRatio).toBe(1.25);
+    expect(graphics.medium.pixelRatio).toBe(1.5);
+    expect(graphics.high.pixelRatio).toBe(1.5);
   });
 });

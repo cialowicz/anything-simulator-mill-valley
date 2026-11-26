@@ -58,6 +58,14 @@ What a wheel throws depends on the ground and the weather (`wheelDebris` in `src
 
 - A boat, or a seaplane or a car in the water, moving faster than 3 m/s on the surface throws white spray from its bow or floats, more the faster it goes. Puffs fade over 0.8 s.
 
+## Memory
+
+The iPads set the budget. An iPad mini 6 has 4 GB, and Safari closes a tab that uses much more than about 1.5 GB, so the town is built to keep only one copy of anything big.
+
+- **Scenery lives on the graphics chip only.** Once a chunk's terrain, roads, buildings, street furniture, parked cars and tree positions are uploaded, the engine's own copy in ordinary memory is freed. Shared models (a tree, a car, a person) keep theirs, since they're small and reused.
+- **A graphics reset rebuilds the scenery.** Safari can reset the graphics while the iPad is asleep or the game is in the background. The engine restores what it kept a copy of, and the town then rebuilds every chunk around you from the map, as it does when you arrive somewhere new. The water's depth map is rebuilt from the terrain the same way, so it too keeps no copy.
+- **Terrain stays as stored.** Heights stay in the map file's 16-bit steps (1.25 cm), half the memory of 32-bit floats, and are read as `base + step × value`. See [the map](03-mill-valley-map.md).
+
 ## Acceptance checks
 
 These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
@@ -73,4 +81,6 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 | Wheel debris | Clear, a car at 12 m/s on dirt throws dust and pebbles, on grass clippings, on pavement nothing. Wet, on pavement it throws spray, on dirt clods and no dust, on mud more clods than on dirt. Under 4 m/s nothing. Wind carries dust downwind; with no wind it doesn't drift sideways. Bits fall under gravity, stop at the ground and are gone 0.4 s after landing; never more than 160. |
 | Wet roads | Dry roads are unchanged; heavy rain darkens them by 35% and makes them glossier; they are still wet 10 s after the rain stops and dry by 35 s. |
 | Spray | A boat at 6 m/s on the water sprays; one at 2 m/s, or a car on land, doesn't. |
+| Scenery copies (`scenery-memory.test.ts`) | A mesh whose copy is let go has no copy in ordinary memory and is no longer on the engine's restore list. It can still be destroyed, and the memory count goes back to where it was. A graphics reset doesn't touch it. A mesh that keeps its copy is restored as before. |
+| In the browser (e2e, `35-graphics.spec.ts`) | Once the town is built, its scenery keeps less than 10 MB of copies in ordinary memory. After a simulated graphics reset the terrain, roads and buildings around you are rebuilt and drawn, with no errors. |
 | In the browser (e2e, `35-graphics.spec.ts`) | High graphics turns on bloom at night, and Low turns it off. Driving at night on High, the beam casts shadows from a 2048 map; on Low it doesn't. Traffic shows its headlight pools at night and not by day. Skidding the Maluch leaves marks on the road. Driving fast on a wet road throws spray, and the physics feels the wet. |

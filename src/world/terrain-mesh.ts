@@ -34,7 +34,7 @@ const golden = 0xc6b26a,
 /** Color of the ground at a grid point. */
 export function groundColor(t: Terrain, c: number, r: number): Color {
   const i = r * t.cols + c;
-  const h = t.heights[i];
+  const h = t.height(i);
   const cover = t.cover[i];
   if (h < 0) return mix(seabed, 0x4d6f78, Math.min(1, -h / 3));
   const x = t.minX + c * t.cell,
@@ -64,7 +64,7 @@ export function groundColor(t: Terrain, c: number, r: number): Color {
       const fine = Math.sin(x * 0.18 + Math.sin(z * 0.12) * 1.5) * Math.cos(z * 0.2 - x * 0.07);
       const rust = Math.max(0, Math.min(1, (broad * 0.6 + fine * 0.5 - 0.2) * 2.5));
       color = mix(mix(pickleweed, rustyPickleweed, rust), marsh, hash(c, r, 7) * 0.5);
-      const wet = [i - 1, i + 1, i - t.cols, i + t.cols].some((k) => k >= 0 && k < t.heights.length && t.heights[k] < 0);
+      const wet = [i - 1, i + 1, i - t.cols, i + t.cols].some((k) => k >= 0 && k < t.heights.length && t.height(k) < 0);
       if (wet) color = mix(color, mud, 0.55);
       break;
     }
@@ -124,13 +124,13 @@ export function terrainChunk(t: Terrain, ci: number, cj: number, step = 1): Terr
   const put = (c: number, r: number, drop: number) => {
     const x = t.minX + c * t.cell,
       z = t.minZ + r * t.cell;
-    const y = t.heights[r * t.cols + c] - drop;
+    const y = t.height(r * t.cols + c) - drop;
     positions.set([x, y, z], v * 3);
     // Smooth normal from central differences.
-    const hl = t.heights[r * t.cols + Math.max(0, c - 1)],
-      hr = t.heights[r * t.cols + Math.min(t.cols - 1, c + 1)];
-    const hu = t.heights[Math.max(0, r - 1) * t.cols + c],
-      hd = t.heights[Math.min(t.rows - 1, r + 1) * t.cols + c];
+    const hl = t.height(r * t.cols + Math.max(0, c - 1)),
+      hr = t.height(r * t.cols + Math.min(t.cols - 1, c + 1));
+    const hu = t.height(Math.max(0, r - 1) * t.cols + c),
+      hd = t.height(Math.min(t.rows - 1, r + 1) * t.cols + c);
     const nx = hl - hr,
       nz = hu - hd,
       ny = 2 * t.cell;

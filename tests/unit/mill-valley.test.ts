@@ -227,8 +227,8 @@ describe('the real Mill Valley map', () => {
   it('is an island: deep water all round the edge, and the real headlands and islands are land', () => {
     const t = world.terrain;
     const rim: number[] = [];
-    for (let c = 0; c < t.cols; c++) rim.push(t.heights[c], t.heights[(t.rows - 1) * t.cols + c]);
-    for (let r = 0; r < t.rows; r++) rim.push(t.heights[r * t.cols], t.heights[r * t.cols + t.cols - 1]);
+    for (let c = 0; c < t.cols; c++) rim.push(t.height(c), t.height((t.rows - 1) * t.cols + c));
+    for (let r = 0; r < t.rows; r++) rim.push(t.height(r * t.cols), t.height(r * t.cols + t.cols - 1));
     expect(Math.max(...rim)).toBeLessThanOrEqual(-10);
     for (const [name, lat, lon] of [
       ['Point Bonita', 37.8157, -122.5297],
@@ -281,7 +281,7 @@ describe('the real Mill Valley map', () => {
       const k = queue[head];
       if (Math.floor(k / t.cols) < 20) reached = true;
       for (const n of [k - 1, k + 1, k - t.cols, k + t.cols])
-        if (n >= 0 && n < seen.length && !seen[n] && t.heights[n] < -0.5) (seen[n] = 1), queue.push(n);
+        if (n >= 0 && n < seen.length && !seen[n] && t.height(n) < -0.5) (seen[n] = 1), queue.push(n);
     }
     expect(reached).toBe(true);
   });
@@ -325,9 +325,9 @@ describe('the real Mill Valley map', () => {
       const x = t.minX + c * t.cell;
       if (x < -16500 || x > 2500) continue;
       let r = 0;
-      while (r < t.rows && t.heights[r * t.cols + c] <= 0) r++;
+      while (r < t.rows && t.height(r * t.cols + c) <= 0) r++;
       columns++;
-      const h = (dr: number) => t.heights[(r + dr) * t.cols + c];
+      const h = (dr: number) => t.height((r + dr) * t.cols + c);
       cliffs.push(Math.max(...[2, 4, 6, 8, 10, 12].map(h)) - h(0));
       if (h(6) - h(0) < 4) beaches++;
     }
@@ -959,11 +959,11 @@ describe('the real Mill Valley map', () => {
     // drop straight down.
     for (let r = 1; r < t.rows - 1; r++)
       for (let c = 1; c < t.cols - 1; c++) {
-        const h = t.heights[r * t.cols + c];
+        const h = t.height(r * t.cols + c);
         if (h >= 0 || waterName(t.minX + c * t.cell, t.minZ + r * t.cell) !== 'Richardson Bay') continue;
         deepest = Math.min(deepest, h);
         // A water cell next to land is within 15 m of the shore.
-        const nearLand = [-1, 1].some((d) => t.heights[r * t.cols + c + d] >= 0 || t.heights[(r + d) * t.cols + c] >= 0);
+        const nearLand = [-1, 1].some((d) => t.height(r * t.cols + c + d) >= 0 || t.height((r + d) * t.cols + c) >= 0);
         if (nearLand && h < -2) shallowNearShore = false;
       }
     expect(deepest).toBeLessThan(-10);

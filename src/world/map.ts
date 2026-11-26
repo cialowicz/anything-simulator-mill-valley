@@ -223,10 +223,19 @@ export class Terrain {
     readonly cols: number,
     readonly rows: number,
     readonly cell: number,
-    /** Heights in meters, row-major from north-west. */
-    readonly heights: Float32Array,
+    /**
+     * Heights row-major from north-west, as `heightBase + heightStep × value` meters: the map
+     * file's 16-bit steps, kept as they are to halve the memory, or plain meters (step 1).
+     */
+    readonly heights: Float32Array | Uint16Array,
     readonly cover: Uint8Array,
+    readonly heightBase = 0,
+    readonly heightStep = 1,
   ) {}
+  /** Height in meters of grid point `i`. */
+  height(i: number) {
+    return this.heightBase + this.heights[i] * this.heightStep;
+  }
   get maxX() {
     return this.minX + (this.cols - 1) * this.cell;
   }
@@ -242,11 +251,13 @@ export class Terrain {
     const fx = gx - c,
       fz = gz - r;
     const h = this.heights,
-      i = r * this.cols + c;
-    const h00 = h[i],
-      h10 = h[i + 1],
-      h01 = h[i + this.cols],
-      h11 = h[i + this.cols + 1];
+      i = r * this.cols + c,
+      b = this.heightBase,
+      k = this.heightStep;
+    const h00 = b + h[i] * k,
+      h10 = b + h[i + 1] * k,
+      h01 = b + h[i + this.cols] * k,
+      h11 = b + h[i + this.cols + 1] * k;
     return fx >= fz
       ? h00 + (h10 - h00) * fx + (h11 - h10) * fz
       : h00 + (h11 - h01) * fx + (h01 - h00) * fz;
@@ -259,11 +270,13 @@ export class Terrain {
       r = Math.min(Math.floor(gz), this.rows - 2);
     const h = this.heights,
       i = r * this.cols + c,
-      s = this.cell;
-    const h00 = h[i],
-      h10 = h[i + 1],
-      h01 = h[i + this.cols],
-      h11 = h[i + this.cols + 1];
+      s = this.cell,
+      k = this.heightStep;
+    // The base cancels out of the slopes.
+    const h00 = h[i] * k,
+      h10 = h[i + 1] * k,
+      h01 = h[i + this.cols] * k,
+      h11 = h[i + this.cols + 1] * k;
     const [dx, dz] = gx - c >= gz - r ? [h10 - h00, h11 - h10] : [h11 - h01, h01 - h00];
     return new V3(-dx / s, 1, -dz / s).normalize();
   }
@@ -745,16 +758,17 @@ export class MillValley implements PhysicsWorld {
 
 export function parseMap(json: MapJson, binary: ArrayBuffer) {
   const { cols, rows, minX, minZ, cell, heightBase = 0, heightStep } = json.terrain;
-  const heights = new Float32Array(cols * rows);
+  // The map's 16-bit steps stay as they are (copied, so the file's buffer can go); an older
+  // file's decimeters become meters.
+  let terrain: Terrain;
+  const cover = new Uint8Array(binary, cols * rows * 2, cols * rows).slice();
   if (heightStep) {
-    const raw = new Uint16Array(binary, 0, cols * rows);
-    for (let i = 0; i < raw.length; i++) heights[i] = heightBase + raw[i] * heightStep;
+    terrain = new Terrain(minX, minZ, cols, rows, cell, new Uint16Array(binary, 0, cols * rows).slice(), cover, heightBase, heightStep);
   } else {
     const raw = new Int16Array(binary, 0, cols * rows);
-    for (let i = 0; i < raw.length; i++) heights[i] = raw[i] / 10;
+    terrain = new Terrain(minX, minZ, cols, rows, cell, Float32Array.from(raw, (v) => v / 10), cover);
   }
-  const cover = new Uint8Array(binary, cols * rows * 2, cols * rows).slice();
-  const world = new MillValley(new Terrain(minX, minZ, cols, rows, cell, heights, cover), json);
+  const world = new MillValley(terrain, json);
   if (json.trees && binary.byteLength >= json.trees.offset + json.trees.count * 8) {
     const { offset, count, kinds } = json.trees;
     const view = new DataView(binary, offset, count * 8);
