@@ -112,9 +112,10 @@ A wooden dock at the **seaplane base** (in the fast-travel list), on the bay's c
 
 An **MD 500** helicopter waits on the apron at each airfield. Climb in and wait a few seconds while the rotor spools up.
 
-- **The mouse turns it.** Aim above the horizon to climb and below it to come down. Aim level and it holds its height.
-- **W/S** set how fast to fly, and it keeps that speed. **Space** stops you in a hover. **A/D** slide sideways.
-- **↑/↓** climb or descend at full rate.
+- **W/S** raise and lower the collective, and it stays where you leave it. Raise it past about 60% to lift off and climb. Lower it to come down.
+- **Look down to fly forward.** The nose tips down with your look and the helicopter goes. Tipping the nose spends some lift, so it sinks unless you raise the collective a little. **Look up to slow down**: the nose comes back, and at speed it climbs as it slows. Look level and slow, and it settles into a hover.
+- **The mouse turns it** left and right. **A/D** slide sideways.
+- Hold **Space** to hover: it stops wherever it is and holds its height, and keeps hovering when you let go.
 - Coming down near the ground, it slows itself and settles softly onto its skids, so you can land anywhere. Just don't touch the ground with a rotor blade!
 - Bail out with **E** and the empty helicopter sets itself down.
 
@@ -270,8 +271,8 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 
 | Key | On foot | Driving | Flying |
 | --- | --- | --- | --- |
-| **W A S D** | Walk | Gas, brake/reverse, steer | Throttle, rudder (helicopter: speed, sidestep) |
-| **Mouse** | Look | Look | Aim where to fly |
+| **W A S D** | Walk | Gas, brake/reverse, steer | Throttle, rudder (helicopter: collective, sidestep) |
+| **Mouse** | Look | Look | Aim where to fly (helicopter: look down to fly forward, up to slow) |
 | **Shift** | Run | | |
 | **Space** | Jump, or open the parachute | Handbrake | Wheel brakes (helicopter: hover) |
 | **E** | Get in, talk, take a car | Get out | Get out (after landing), or jump from the C-130 |

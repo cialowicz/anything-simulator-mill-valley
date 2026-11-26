@@ -23,6 +23,9 @@ function run(h: Helicopter, world: PhysicsWorld, seconds: number, each?: (t: num
   }
 }
 
+/** The collective that holds a level hover with the rotor up to speed. */
+const hoverCollective = 1 / heliRules.maxThrust;
+
 /** Parked on flat ground, someone at the controls, the rotor up to speed. */
 function ready(world = flatWorld()) {
   const h = new Helicopter(spec);
@@ -31,15 +34,16 @@ function ready(world = flatWorld()) {
   h.body.wake();
   h.controls.throttle = 1;
   h.rotor = 1;
-  h.command = { speed: 0, side: 0, climb: 0, heading: 0 };
+  h.command = { collective: 0, pitch: 0, side: 0, heading: 0 };
   return { h, world };
 }
 
-/** Hovering at `height` meters, level, facing north. */
+/** Hovering at `height` meters, level, facing north, the collective at a hover. */
 function hovering(height = 60) {
   const { h, world } = ready();
   h.body.position = new V3(0, height, 0);
   h.airborne = true;
+  h.command.collective = hoverCollective;
   return { h, world };
 }
 
@@ -70,7 +74,7 @@ describe('the MD 500', () => {
     h.driven = true;
     h.body.wake();
     h.controls.throttle = 1;
-    h.command = { speed: 0, side: 0, climb: 4, heading: 0 };
+    h.command = { collective: 0.8, pitch: 0, side: 0, heading: 0 };
     run(h, world, heliRules.spoolUp * 0.5);
     expect(h.airborne).toBe(false);
     run(h, world, heliRules.spoolUp + 4);
@@ -78,41 +82,105 @@ describe('the MD 500', () => {
     expect(h.airborne).toBe(true);
   });
 
-  it('lifts off, climbs, then hovers in place holding its height', () => {
+  it('rests on its skids with less collective than a hover takes', () => {
     const { h, world } = ready();
-    h.command.climb = 6;
+    h.command.collective = hoverCollective * 0.9;
+    run(h, world, 4);
+    expect(h.airborne).toBe(false);
+    expect(h.body.velocity.length()).toBeLessThan(0.1);
+  });
+
+  it('climbs, holds and sinks on the collective, the cyclic centered', () => {
+    const { h, world } = ready();
+    h.command.collective = 1;
     run(h, world, 12);
-    expect(h.body.position.y).toBeGreaterThan(30);
-    h.command.climb = 0;
-    run(h, world, 3);
+    expect(h.airborne).toBe(true);
+    expect(h.body.velocity.y).toBeGreaterThan(6.5);
+    expect(h.body.velocity.y).toBeLessThan(9.5);
+    h.command.collective = hoverCollective;
+    run(h, world, 6);
     const y = h.body.position.y,
       x = h.body.position.x,
       z = h.body.position.z;
     run(h, world, 10);
-    expect(Math.abs(h.body.position.y - y)).toBeLessThan(1.5);
+    expect(Math.abs(h.body.velocity.y)).toBeLessThan(0.5);
+    expect(Math.abs(h.body.position.y - y)).toBeLessThan(3);
     expect(Math.hypot(h.body.position.x - x, h.body.position.z - z)).toBeLessThan(3);
     expect(Math.abs(Math.asin(h.body.right.y))).toBeLessThan(3 * rad);
+    h.command.collective = 0.3;
+    run(h, world, 4);
+    expect(h.body.velocity.y).toBeLessThan(-3);
     expect(h.crashed).toBe(false);
   });
 
-  it('flies forward at cruise speed nose down, holding its height, and comes back to a hover', () => {
+  it('pitched nose down at a hover collective, trades height for speed', () => {
+    const { h, world } = hovering(200);
+    h.command.pitch = -20 * rad;
+    run(h, world, 15);
+    expect(h.speed).toBeGreaterThan(20);
+    expect(Math.asin(h.body.forward.y)).toBeLessThan(-15 * rad);
+    expect(h.body.position.y).toBeLessThan(200 - 10);
+  });
+
+  it('pitched nose down at full collective, cruises at speed without losing height', () => {
+    const { h, world } = hovering(100);
+    h.command.pitch = -heliRules.maxTilt;
+    h.command.collective = 1;
+    run(h, world, 40);
+    expect(h.speed).toBeGreaterThan(55);
+    expect(h.speed).toBeLessThan(80);
+    expect(h.body.position.y).toBeGreaterThan(100);
+  });
+
+  it('pitched back at speed, slows down and climbs', () => {
+    const { h, world } = hovering(100);
+    h.command.pitch = -heliRules.maxTilt;
+    h.command.collective = 1;
+    run(h, world, 40, () => h.speed > 50);
+    h.command.collective = hoverCollective;
+    // Level the nose a moment, then pull back.
+    h.command.pitch = 0;
+    run(h, world, 1);
+    const y = h.body.position.y;
+    h.command.pitch = heliRules.backTilt;
+    let climbed = 0;
+    run(h, world, 5, () => void (climbed = Math.max(climbed, h.body.position.y - y)));
+    expect(h.speed).toBeLessThan(40);
+    expect(climbed).toBeGreaterThan(2);
+    expect(h.crashed).toBe(false);
+  });
+
+  it('with the cyclic centered and slow, settles into a hover by itself', () => {
     const { h, world } = hovering();
-    h.command.speed = heliRules.cruise;
-    let pitch = 0;
-    run(h, world, 30, () => void (pitch = Math.min(pitch, Math.asin(h.body.forward.y))));
-    expect(h.speed).toBeGreaterThan(heliRules.cruise * 0.9);
-    expect(h.speed).toBeLessThan(heliRules.cruise * 1.1);
-    expect(pitch).toBeLessThan(-8 * rad);
-    expect(Math.abs(h.body.position.y - 60)).toBeLessThan(10);
-    h.command.speed = 0;
+    h.body.velocity = new V3(2, 0, -4);
+    run(h, world, 10);
+    expect(Math.hypot(h.body.velocity.x, h.body.velocity.z)).toBeLessThan(2);
+  });
+
+  it('hovers on the autopilot from speed, holding its height, and leaves the collective at a hover', () => {
+    const { h, world } = hovering();
+    h.command.pitch = -15 * rad;
+    h.command.collective = 0.75;
+    run(h, world, 30, () => h.speed > 40);
+    const y = h.body.position.y;
+    h.command.hover = 0;
     run(h, world, 20);
+    expect(h.body.velocity.length()).toBeLessThan(2);
+    expect(Math.abs(h.body.position.y - y)).toBeLessThan(5);
+    expect(h.command.collective).toBeGreaterThan(hoverCollective * 0.9);
+    expect(h.command.collective).toBeLessThan(hoverCollective * 1.1);
+    // Let go: it keeps hovering.
+    h.command.hover = undefined;
+    h.command.pitch = 0;
+    run(h, world, 5);
     expect(h.body.velocity.length()).toBeLessThan(2);
   });
 
   it('turns to face the aim, banking into the turn at speed', () => {
-    const { h, world } = hovering();
-    h.command.speed = 40;
-    run(h, world, 15);
+    const { h, world } = hovering(100);
+    h.command.pitch = -12 * rad;
+    h.command.collective = 0.7;
+    run(h, world, 30, () => h.speed > 35);
     h.command.heading = -Math.PI / 2;
     let bank = 0;
     run(h, world, 10, () => void (bank = Math.max(bank, -Math.asin(h.body.right.y))));
@@ -120,9 +188,9 @@ describe('the MD 500', () => {
     // Banked right (right wing down) while turning right.
     expect(bank).toBeGreaterThan(10 * rad);
     // The path follows the nose.
-    run(h, world, 5);
+    run(h, world, 3);
     const v = h.body.velocity;
-    expect(v.x).toBeGreaterThan(30);
+    expect(v.x).toBeGreaterThan(25);
   });
 
   it('sidesteps', () => {
@@ -133,9 +201,9 @@ describe('the MD 500', () => {
     expect(Math.abs(angle(h.body.yaw))).toBeLessThan(5 * rad);
   });
 
-  it('eases its descent near the ground and lands softly', () => {
+  it('eases its descent near the ground and lands softly with the collective down', () => {
     const { h, world } = hovering(40);
-    h.command.climb = -heliRules.descend;
+    h.command.collective = 0;
     let sink = 0;
     run(h, world, 40, () => {
       if (!h.landed) sink = -h.body.velocity.y;
@@ -144,6 +212,14 @@ describe('the MD 500', () => {
     expect(h.landed).toBe(true);
     expect(h.crashed).toBe(false);
     expect(sink).toBeLessThan(1.5);
+  });
+
+  it('keeps its blades clear of the ground, nose down at the hover', () => {
+    const { h, world } = hovering(1.5);
+    h.command.pitch = -heliRules.maxTilt;
+    h.command.collective = hoverCollective * 1.05;
+    run(h, world, 4, () => h.crashed);
+    expect(h.crashed).toBe(false);
   });
 
   it('crashes falling from height with no power, or touching a rotor blade to the ground', () => {
@@ -161,7 +237,7 @@ describe('the MD 500', () => {
   it('holds a level hover with nobody aboard, then settles to the ground', () => {
     const { h, world } = hovering(30);
     h.driven = false;
-    h.command = { speed: 0, side: 0, climb: -heliRules.descend * 0.5, heading: 0 };
+    h.command = { collective: hoverCollective, pitch: 0, side: 0, heading: 0, hover: -3 };
     run(h, world, 40, () => h.landed && h.body.velocity.length() < 0.1);
     expect(h.landed).toBe(true);
     expect(h.crashed).toBe(false);
@@ -243,36 +319,59 @@ describe('flying it in the game', () => {
     expect(game.mode).toBe('heli');
     return game;
   };
-  /** Raises the aim by `radians`, as the mouse would. */
+  /** Raises the aim (the look) by `radians`, as the mouse would. */
   const aimUp = (game: ReturnType<typeof testGame>, radians: number) => game.look(0, ((game.yoke ? 1 : -1) * radians) / aimSpeed / game.sensitivity);
 
-  it('spools up, lifts off when you aim up, flies forward on W and hovers on Space', () => {
+  it('lifts off on W, flies forward looking down, slows looking up, hovers on Space and lands on S', () => {
     const game = inHeli();
     const h = game.plane as Helicopter;
     hold(game, [], heliRules.spoolUp + 1);
     expect(h.airborne).toBe(false);
+    // Looking up or down, or holding Space, on the ground doesn't lift it.
     aimUp(game, 20 * rad);
-    hold(game, [], 8);
+    hold(game, ['Space'], 2);
+    expect(h.airborne).toBe(false);
+    expect(h.command.collective).toBe(0);
+    aimUp(game, -20 * rad);
+    // Raise the collective: it holds its setting.
+    hold(game, ['KeyW'], 2.5);
+    expect(h.command.collective).toBe(1);
+    hold(game, [], 5);
     expect(h.airborne).toBe(true);
     expect(game.active.y).toBeGreaterThan(20);
+    // Look down toward the ground: the nose goes down and it flies forward.
+    aimUp(game, -30 * rad);
+    hold(game, [], 15);
+    expect(h.speed).toBeGreaterThan(30);
+    expect(Math.asin(h.body.forward.y)).toBeLessThan(-12 * rad);
+    // Look up: it pitches back and slows.
+    const level = () => Math.hypot(h.body.velocity.x, h.body.velocity.z);
+    aimUp(game, 50 * rad);
+    const fast = level();
+    hold(game, [], 4);
+    expect(Math.asin(h.body.forward.y)).toBeGreaterThan(5 * rad);
+    expect(level()).toBeLessThan(fast - 8);
+    // Space brings it to a hover, whatever the look.
+    hold(game, ['Space'], 15);
+    expect(h.body.velocity.length()).toBeLessThan(2);
+    const collective = h.command.collective;
+    expect(collective).toBeLessThan(0.7);
     aimUp(game, -20 * rad);
-    hold(game, ['KeyW'], 3);
-    expect(h.setting).toBe(1);
-    hold(game, [], 20);
-    expect(h.speed).toBeGreaterThan(heliRules.cruise * 0.8);
-    hold(game, ['Space'], 0.1);
-    expect(h.setting).toBe(0);
-    hold(game, [], 20);
-    expect(h.body.velocity.length()).toBeLessThan(3);
+    // S lowers the collective and it settles onto the ground.
+    hold(game, ['KeyS'], 0.5);
+    expect(h.command.collective).toBeLessThan(collective);
+    hold(game, [], 60);
+    expect(h.airborne).toBe(false);
     expect(h.crashed).toBe(false);
+    expect(game.entry('heli')!.complete).toBe(true);
   });
 
   it('settles to the ground by itself after you bail out', () => {
     const game = inHeli();
     const h = game.plane as Helicopter;
     hold(game, [], heliRules.spoolUp + 1);
-    aimUp(game, 25 * rad);
-    hold(game, [], 10);
+    hold(game, ['KeyW'], 2.5);
+    hold(game, [], 6);
     expect(h.airborne).toBe(true);
     game.interact();
     expect(game.mode).toBe('foot');
@@ -280,5 +379,8 @@ describe('flying it in the game', () => {
     expect(h.crashed).toBe(false);
     expect(h.airborne).toBe(false);
     expect(game.entry('heli')!.physics.body.velocity.length()).toBeLessThan(0.5);
+    // Down on the ground, nobody aboard: the rotor runs down.
+    hold(game, [], heliRules.spoolDown + 2);
+    expect(h.rotor).toBeLessThan(0.05);
   });
 });

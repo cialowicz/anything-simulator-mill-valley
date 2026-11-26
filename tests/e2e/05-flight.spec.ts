@@ -169,7 +169,7 @@ test('seaplane: walk the dock to the Super Cub and take off from the water', asy
   expect(await page.locator('#objective').textContent()).not.toContain('Crash');
 });
 
-test('helicopter: spool up the MD 500, lift off, fly forward, hover and land', async ({ page, browserName }) => {
+test('helicopter: spool up the MD 500, lift off on the collective, fly forward looking down, hover and land', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
@@ -191,22 +191,21 @@ test('helicopter: spool up the MD 500, lift off, fly forward, hover and land', a
   await expect(page.locator('#objective')).toContainText('Rotor spooling up');
   await advanceTime(page, 7000);
   await expect(page.locator('#objective')).toContainText('lift off');
-  // Pull the mouse back to aim 20° up: it climbs.
-  await look(page, 0, (20 * Math.PI) / 180 / aimSpeed);
-  await advanceTime(page, 6000);
+  // Raise the collective with W: it lifts off and climbs.
+  await driveFor(page, ['w'], 2600);
+  await expect(page.locator('#details')).toContainText('100% collective');
+  await advanceTime(page, 3000);
   await expect(page.locator('#objective')).toContainText('Fly anywhere · land anywhere');
-  const up = await state(page);
-  expect(up.y).toBeGreaterThan(20);
-  // Level the aim and fly forward.
-  await look(page, 0, (-20 * Math.PI) / 180 / aimSpeed);
-  await driveFor(page, ['w'], 1500);
-  await advanceTime(page, 8000);
-  expect((await state(page)).speed).toBeGreaterThan(15);
-  // Space comes to a hover; aim down and it settles onto the ground.
-  await driveFor(page, ['Space'], 200);
-  await advanceTime(page, 12000);
+  expect((await state(page)).y).toBeGreaterThan(10);
+  // Look down toward the ground: the nose goes down and it flies forward.
+  await look(page, 0, (-30 * Math.PI) / 180 / aimSpeed);
+  await advanceTime(page, 6000);
+  expect((await state(page)).speed).toBeGreaterThan(12);
+  // Hold Space to hover, then lower the collective with S and settle onto the ground.
+  await driveFor(page, ['Space'], 9000);
   expect(Math.abs((await state(page)).speed)).toBeLessThan(3);
-  await look(page, 0, (-25 * Math.PI) / 180 / aimSpeed);
+  await look(page, 0, (30 * Math.PI) / 180 / aimSpeed);
+  await driveFor(page, ['s'], 1200);
   for (let i = 0; i < 40; i++) {
     await advanceTime(page, 1000);
     if ((await page.locator('#objective').textContent())?.includes('Landing complete')) break;

@@ -39,8 +39,8 @@ export { clamp };
 
 const physicsStep = 1 / 120;
 const lookSpeed = 0.0025;
-/** A helicopter's aim: within `dead` of level it holds its height; `full` past that, it climbs or descends at full rate. */
-export const heliAim = { dead: 4 * degrees, full: 25 * degrees };
+/** A helicopter's cyclic follows the look: within `dead` of level it's centered; `full` past that, it's at full tilt. */
+export const heliAim = { dead: 2 * degrees, full: 25 * degrees };
 /** Mouse-aim sensitivity for flying, radians per pixel. */
 export const aimSpeed = 0.0016;
 const walkSpeed = 4.2;
@@ -589,7 +589,7 @@ export class Simulation {
     if (c) {
       const f = c.physics.body.forward;
       this.aimYaw = c.physics.body.yaw;
-      // A helicopter's aim above or below the horizon climbs or descends, so it starts level.
+      // A helicopter's look pitches its nose (the cyclic), so it starts level.
       this.aimPitch = c.physics instanceof Helicopter ? 0 : Math.asin(clamp(f.y, -1, 1));
     }
   }
@@ -1229,6 +1229,8 @@ export class Simulation {
       if (!e.autopilot || !(p instanceof Plane)) continue;
       if (e.id === this.mode || !p.airborne || p.crashed) {
         e.autopilot = undefined;
+        // Down with nobody aboard: the engine stops and the brakes go on.
+        if (e.id !== this.mode) this.park(p);
         continue;
       }
       const a = e.autopilot;
@@ -1236,7 +1238,7 @@ export class Simulation {
       // An empty helicopter stops, holds its heading and settles gently to the ground.
       if (p instanceof Helicopter) {
         p.controls = { ...p.controls, throttle: 1 };
-        p.command = { speed: 0, side: 0, climb: -heliRules.descend * 0.5, heading: a.yaw };
+        p.command = { ...p.command, pitch: 0, side: 0, heading: a.yaw, hover: -3 };
         continue;
       }
       // Nose a touch up, more below the height it was left at and less above, damped by the climb rate.
@@ -2028,20 +2030,28 @@ export class Simulation {
   }
 
   /**
-   * The helicopter: turn toward the aim, and climb or descend by aiming above or below the
-   * horizon (or with ↑/↓). W and S set a cruise speed that holds, Space comes to a hover, and
-   * A and D sidestep. The flight controller does the rest (src/physics/helicopter.ts).
+   * The helicopter: W and S move the collective, which holds its setting. Looking down pitches
+   * the nose down to fly forward, and looking up pitches it back (or ↑/↓). It turns to face the
+   * aim, A and D sidestep, and holding Space hovers. The flight computer does the rest
+   * (src/physics/helicopter.ts).
    */
   private flyHelicopter(p: Helicopter, keys: ReadonlySet<string>, dt: number) {
     const r = heliRules;
-    p.setting = keys.has('Space') ? 0 : clamp(p.setting + axis(keys, 'KeyW', 'KeyS') * 0.4 * dt, -r.backward / r.cruise, 1);
-    const dead = heliAim.dead;
-    const pitch = this.aimPitch;
-    let climb = Math.abs(pitch) < dead ? 0 : clamp((pitch - Math.sign(pitch) * dead) / heliAim.full, -1, 1);
-    climb *= climb > 0 ? r.climb : r.descend;
-    const arrows = axis(keys, 'ArrowUp', 'ArrowDown');
-    if (arrows) climb = arrows > 0 ? r.climb : -r.descend;
-    p.command = { speed: p.setting * r.cruise, side: axis(keys, 'KeyD', 'KeyA') * r.sidestep, climb, heading: this.aimYaw };
+    const collective = clamp(p.command.collective + axis(keys, 'KeyW', 'KeyS') * 0.4 * dt, 0, 1);
+    const look = this.aimPitch;
+    const tilt = clamp((Math.abs(look) - heliAim.dead) / (heliAim.full - heliAim.dead), 0, 1);
+    let pitch = Math.sign(look) * tilt * (look > 0 ? r.backTilt : r.maxTilt);
+    // Yoke convention, as in the airplanes: ↓ pulls the nose up, ↑ pushes it down.
+    const nose = axis(keys, 'ArrowDown', 'ArrowUp') * (this.yoke ? 1 : -1);
+    if (nose) pitch = nose > 0 ? r.backTilt : -r.maxTilt;
+    p.command = {
+      collective,
+      pitch,
+      side: axis(keys, 'KeyD', 'KeyA') * r.sidestep,
+      heading: this.aimYaw,
+      // The hover autopilot, once off the ground.
+      hover: keys.has('Space') && p.airborne ? 0 : undefined,
+    };
     p.controls = { ...p.controls, throttle: 1 };
   }
 
@@ -2051,10 +2061,7 @@ export class Simulation {
     if (p instanceof Car) p.controls = { throttle: 0, brake: 1, steer: 0, handbrake: true };
     else p.controls = { throttle: 0, pitch: 0, roll: 0, yaw: 0, steer: 0, brake: 1 };
     // Nobody at a helicopter's controls: the collective goes down and the rotor runs down.
-    if (p instanceof Helicopter) {
-      p.setting = 0;
-      p.command = { speed: 0, side: 0, climb: 0, heading: p.body.yaw };
-    }
+    if (p instanceof Helicopter) p.command = { collective: 0, pitch: 0, side: 0, heading: p.body.yaw };
   }
 
   private collideVehicles() {

@@ -1,33 +1,41 @@
-// A helicopter: the MD 500. It flies on its rotor's thrust, tilted by the cyclic and set by the
-// collective, through a flight controller that holds what you ask for: a speed along the
-// heading, a sideways speed, a rate of climb, and a heading to turn to. Everything else
-// (landing, crashing, bailing out, its skids on the ground) is the airplane's.
+// A helicopter: the MD 500. The pilot flies it as a helicopter: the collective sets the rotor's
+// thrust, and the cyclic tilts the nose, and the thrust with it, to go forward or back. A flight
+// computer keeps it upright, turns it to face the aim, stops it sliding sideways, and can hover
+// it. Everything else (landing, crashing, bailing out, its skids on the ground) is the airplane's.
 import type { PlaneSpec } from '../gameplay/vehicles';
 import { V3, approach, clamp } from './math';
 import { gravity } from './rigid-body';
 import { Plane } from './plane';
 
 const air = 1.225;
+const degrees = Math.PI / 180;
 
 export const heliRules = {
   /** Seconds for the rotor to spool up from still, and to run down. */
   spoolUp: 6,
   spoolDown: 12,
-  /** Rotor thrust at full speed, as a share of the weight. */
+  /** Rotor thrust at full collective and full rotor speed, as a share of the weight. */
   maxThrust: 1.7,
-  /** The speed W/S set at full, m/s (about 135 mph), and backward at most. */
-  cruise: 60,
-  backward: 8,
+  /**
+   * Air through the rotor: thrust lost per m/s of climb (and gained per m/s of sink), and per
+   * m/s of forward speed through a disc pitched toward it, as m/s² per m/s.
+   */
+  heave: 0.86,
+  inflow: 0.12,
   /** Sideways speed with A or D held, m/s. */
   sidestep: 8,
-  /** Fastest climb and descent asked for, m/s. */
-  climb: 8,
-  descend: 6,
   /** Near the ground the descent eases off to `flare` m/s plus `flareRate` per meter of height. */
   flare: 0.4,
   flareRate: 0.45,
-  /** The steepest the cyclic tilts the helicopter, radians. */
-  maxTilt: 25 * (Math.PI / 180),
+  /** The steepest the cyclic tilts the nose down and up, radians. */
+  maxTilt: 20 * degrees,
+  backTilt: 15 * degrees,
+  /** Near the ground the cyclic tilts at most `groundTilt` plus `groundTiltRate` per meter of height. */
+  groundTilt: 4 * degrees,
+  groundTiltRate: 3 * degrees,
+  /** With the cyclic centered and slower than this (m/s), it eases out its drift, tilting up to `steadyTilt`. */
+  steady: 6,
+  steadyTilt: 6 * degrees,
   /** Fastest turn, rad/s. */
   turnRate: 1.2,
   /** Drag area forward and sideways (m²), and of the rotor disc falling through the air. */
@@ -35,12 +43,17 @@ export const heliRules = {
   discArea: 6,
 };
 
-/** What the pilot asks for: m/s along the heading and to the right, m/s up, and a heading (yaw). */
+/**
+ * What the pilot asks for: the collective (0 to 1), the nose-up pitch the cyclic holds
+ * (radians; 0 is centered), m/s to the right, and a heading (yaw). With `hover` set, the
+ * autopilot brings it to a stop and holds that rate of climb (m/s), moving the collective.
+ */
 export interface HeliCommand {
-  speed: number;
+  collective: number;
+  pitch: number;
   side: number;
-  climb: number;
   heading: number;
+  hover?: number;
 }
 
 export class Helicopter extends Plane {
@@ -48,9 +61,7 @@ export class Helicopter extends Plane {
   rotor = 0;
   /** Turns of the rotor so far, for drawing it. */
   rotorAngle = 0;
-  command: HeliCommand = { speed: 0, side: 0, climb: 0, heading: 0 };
-  /** The cruise speed W and S set, as a share of `heliRules.cruise` (negative: backward). */
-  setting = 0;
+  command: HeliCommand = { collective: 0, pitch: 0, side: 0, heading: 0 };
 
   constructor(spec: PlaneSpec) {
     super(spec);
@@ -91,8 +102,7 @@ export class Helicopter extends Plane {
   resetState() {
     super.resetState();
     this.rotor = 0;
-    this.setting = 0;
-    this.command = { speed: 0, side: 0, climb: 0, heading: this.body.yaw };
+    this.command = { collective: 0, pitch: 0, side: 0, heading: this.body.yaw };
   }
 
   /** Pitch (nose up positive) and bank (right wing down positive), radians. */
@@ -115,31 +125,57 @@ export class Helicopter extends Plane {
     body.applyForce(new V3(0, -0.5 * air * r.discArea * v.y * Math.abs(v.y), 0));
     const m = body.mass;
     const weight = m * gravity;
-    const available = r.maxThrust * weight * this.rotor * this.rotor;
-    // On the ground with nothing asking it up, the blades sit flat: it rests on its skids.
-    const resting = this.onGround && command.climb <= 0.05;
-    const rates = body.orientation.unrotate(body.angular);
-    const inertia = body.inertia;
-    if (resting) {
-      body.applyForce(body.up.scale(Math.min(available, 0.25 * weight)));
-      return;
-    }
+    const full = r.maxThrust * weight * this.rotor * this.rotor;
+    const up = body.up;
     // Along the heading and across it, on the level.
     const yaw = body.yaw;
     const ahead = new V3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new V3(Math.cos(yaw), 0, -Math.sin(yaw));
     const along = v.dot(ahead),
       across = v.dot(right);
-    // The cyclic: tilt toward the acceleration wanted, plus what holds the speed against drag.
+    // Thrust lost to air flowing through the rotor: climbing, or flying into a disc pitched
+    // down (and gained sinking, or flying into one pitched back).
+    const flat = new V3(v.x, 0, v.z);
+    const inflow = m * (r.heave * v.y + r.inflow * flat.dot(up));
+    const { pitch, bank } = this.attitude;
     const drag = (u: number) => (0.5 * air * r.dragArea * u * Math.abs(u)) / m;
-    const wantAlong = clamp((command.speed - along) * 0.45, -4, 4) + drag(along);
+    // The cyclic, fore and aft: the pitch asked for, or with the autopilot hovering (or the
+    // cyclic centered and slow), the tilt that brings it to a stop.
+    const stop = clamp(-along * 0.45, -4, 4) + drag(along);
+    let pitchTarget = clamp(command.pitch, -r.maxTilt, r.backTilt);
+    if (command.hover !== undefined) pitchTarget = clamp(-Math.atan(stop / gravity), -r.maxTilt, r.backTilt);
+    else if (command.pitch === 0) {
+      const fade = clamp((r.steady - Math.abs(along)) / 2, 0, 1);
+      pitchTarget = fade * clamp(-Math.atan(stop / gravity), -r.steadyTilt, r.steadyTilt);
+    }
+    // Near the ground, keep the blades clear of it.
+    const near = r.groundTilt + Math.max(0, this.clearance) * r.groundTiltRate;
+    pitchTarget = clamp(pitchTarget, -near, near);
+    // The collective: the pilot's, or the autopilot's to hold its rate of climb.
+    const tiltCos = Math.max(0.5, up.y);
+    if (command.hover !== undefined && full > 0) {
+      const lift = clamp((command.hover - v.y) * 1.6, -6, 7);
+      command.collective = clamp(((m * (gravity + lift)) / tiltCos + inflow) / full, 0, 1);
+    }
+    let thrust = clamp(command.collective * full - inflow, 0, full);
+    // Near the ground the descent eases off: the air cushions it.
+    if (this.clearance < 10) {
+      const sink = -(r.flare + Math.max(0, this.clearance) * r.flareRate);
+      if (v.y < sink) thrust = Math.min(full, Math.max(thrust, (m * (gravity + clamp((sink - v.y) * 1.6, 0, 7))) / tiltCos));
+    }
+    // On the ground with less than a hover's thrust, the blades sit flat: it rests on its skids.
+    if (this.onGround && command.collective * full <= weight * 1.0001) {
+      body.applyForce(up.scale(Math.min(command.collective * full, 0.25 * weight)));
+      return;
+    }
+    const rates = body.orientation.unrotate(body.angular);
+    const inertia = body.inertia;
+    // The cyclic, side to side: hold the sideways speed asked for (none, unless sidestepping),
+    // banking into turns at speed as an airplane does.
     const wantAcross = clamp((command.side - across) * 0.8, -4, 4) + drag(across);
-    // Turning at speed, bank into the turn as an airplane does.
     const turning = rates.y;
     const coordinated = Math.atan((along * -turning) / gravity);
-    const pitchTarget = clamp(-Math.atan(wantAlong / gravity), -r.maxTilt, r.maxTilt);
-    const bankTarget = clamp(Math.atan(wantAcross / gravity) + clamp(coordinated, -0.5, 0.5), -r.maxTilt * 1.2, r.maxTilt * 1.2);
-    const { pitch, bank } = this.attitude;
+    const bankTarget = clamp(Math.atan(wantAcross / gravity) + clamp(coordinated, -0.5, 0.5), -r.maxTilt * 1.4, r.maxTilt * 1.4);
     const kp = 16,
       kd = 7;
     // Positive x turns the nose up; positive z rolls left (right wing up).
@@ -155,11 +191,6 @@ export class Helicopter extends Plane {
     const off = Math.atan2(Math.sin(command.heading - yaw), Math.cos(command.heading - yaw));
     const turnTarget = clamp(off * 1.6, -r.turnRate, r.turnRate);
     body.applyLocalTorque(new V3(0, inertia.y * (turnTarget - rates.y) * 4 * authority, 0));
-    // The collective: hold the rate of climb, easing a descent near the ground.
-    let climb = clamp(command.climb, -r.descend, r.climb);
-    if (this.clearance < 10) climb = Math.max(climb, -(r.flare + Math.max(0, this.clearance) * r.flareRate));
-    const lift = clamp((climb - v.y) * 1.6, -6, 7);
-    const tiltCos = Math.max(0.5, body.up.y);
-    body.applyForce(body.up.scale(clamp((m * (gravity + lift)) / tiltCos, 0, available)));
+    body.applyForce(up.scale(thrust));
   }
 }
