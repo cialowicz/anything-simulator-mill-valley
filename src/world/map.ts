@@ -383,6 +383,8 @@ export function pointInRing(ring: Point[], x: number, z: number) {
 
 export class MillValley implements PhysicsWorld {
   readonly waterLevel = 0;
+  /** How wet the ground is from rain, 0 to 1: the game sets it from the weather. */
+  wetness = 0;
   readonly nodes: Point[];
   readonly edges: Edge[];
   readonly buildings: Building[];

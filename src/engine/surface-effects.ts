@@ -1,5 +1,6 @@
-// Little touches where vehicles meet the ground and water: rubber skid marks on the road, dust
-// off dirt roads and spray off the water. See specs/35-graphics.md.
+// Little touches where vehicles meet the ground and water: rubber skid marks on the road, dust,
+// pebbles, grass and mud flung off the wheels by the weather, and spray off wet roads and the
+// water. See specs/35-graphics.md.
 import {
   type AppBase,
   BLEND_MULTIPLICATIVE,
@@ -11,7 +12,7 @@ import {
   StandardMaterial,
 } from 'playcanvas';
 import { MeshData, mix, type Vec3 as V } from '../world/lowpoly';
-import { Puffs, SkidMarks, dustRate, sprayRate, type SkidWheel } from '../gameplay/graphics';
+import { Bits, Puffs, SkidMarks, sprayRate, wheelDebris, type BitKind, type SkidWheel } from '../gameplay/graphics';
 import type { Simulation } from '../gameplay/simulation';
 import { V3 } from '../physics/math';
 import { lowPolyMaterial, toMesh } from './meshes';
@@ -76,16 +77,80 @@ class PuffPool {
   }
 }
 
+/** Bits' colors: gray pebbles, green clippings, brown clods, darker when wet. */
+const bitColors: Record<BitKind, Color> = {
+  pebble: new Color(0.55, 0.52, 0.47),
+  clipping: new Color(0.36, 0.55, 0.22),
+  clod: new Color(0.42, 0.3, 0.19),
+  wetClod: new Color(0.25, 0.17, 0.1),
+};
+
+/** A pool of small solid bits sharing one mesh, colored by kind. */
+class BitPool {
+  private entities: { e: Entity; mi: MeshInstance }[] = [];
+  private materials = {} as Record<BitKind, StandardMaterial>;
+
+  constructor(app: AppBase, mesh: Mesh, size: number) {
+    for (const kind of Object.keys(bitColors) as BitKind[]) {
+      const c = bitColors[kind];
+      const m = new StandardMaterial();
+      m.diffuse = c;
+      m.emissive = new Color(c.r * 0.25, c.g * 0.25, c.b * 0.25);
+      m.update();
+      this.materials[kind] = m;
+    }
+    for (let i = 0; i < size; i++) {
+      const e = new Entity('Wheel debris');
+      const mi = new MeshInstance(mesh, this.materials.pebble);
+      e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false });
+      e.enabled = false;
+      app.root.addChild(e);
+      this.entities.push({ e, mi });
+    }
+  }
+
+  draw(bits: Bits) {
+    const list = bits.list;
+    for (let i = 0; i < this.entities.length; i++) {
+      const { e, mi } = this.entities[i];
+      const b = list[i];
+      if (!b) {
+        if (e.enabled) e.enabled = false;
+        continue;
+      }
+      e.enabled = true;
+      const m = this.materials[b.kind];
+      if (mi.material !== m) mi.material = m;
+      e.setPosition(b.x, b.y, b.z);
+      const k = bits.scaleOf(b);
+      // Clippings are flat blades; clods and pebbles lumps.
+      if (b.kind === 'clipping') e.setLocalScale(k * 1.6, k * 0.3, k * 0.6);
+      else e.setLocalScale(k, k * 0.8, k);
+    }
+  }
+}
+
+/** The weather where vehicles drive: how wet the ground is and the wind (m/s along x and z). */
+export interface GroundWeather {
+  wetness: number;
+  wind: { x: number; z: number };
+}
+
 export class SurfaceEffects {
   readonly marks = new SkidMarks();
   private readonly marksEntity = new Entity('Skid marks');
   private marksMesh: Mesh | null = null;
   private builtVersion = -1;
   private rebuildIn = 0;
-  private readonly dust = new Puffs(120);
-  private readonly spray = new Puffs(80);
+  private readonly dust = new Puffs(120, 1 / 3);
+  private readonly spray = new Puffs(80, 1 / 2);
+  /** Mist thrown off the tires on a wet road. */
+  readonly roadSpray = new Puffs(100, 1 / 2);
+  readonly bits = new Bits();
   private readonly dustPool: PuffPool;
   private readonly sprayPool: PuffPool;
+  private readonly roadSprayPool: PuffPool;
+  private readonly bitPool: BitPool;
   /** Fractions of a puff owed, per source. */
   private owed = new Map<string, number>();
   private seed = 1;
@@ -98,6 +163,12 @@ export class SurfaceEffects {
     mesh.incRefCount();
     this.dustPool = new PuffPool(app, mesh, new Color(0.72, 0.64, 0.5), 120, true, 0.2);
     this.sprayPool = new PuffPool(app, mesh, new Color(0.93, 0.96, 1), 80, true, 0.5);
+    this.roadSprayPool = new PuffPool(app, mesh, new Color(0.82, 0.85, 0.88), 100, true, 0.22);
+    const lump = new MeshData();
+    lump.blob(0, 0, 0, 0.5, 0.5, 0.5, 0xffffff, 3);
+    const lumpMesh = toMesh(app.graphicsDevice, lump);
+    lumpMesh.incRefCount();
+    this.bitPool = new BitPool(app, lumpMesh, 160);
   }
 
   private random() {
@@ -119,7 +190,8 @@ export class SurfaceEffects {
     this.owed.set(key, owed);
   }
 
-  update(dt: number, sim: Simulation, time: number) {
+  update(dt: number, sim: Simulation, time: number, weather: GroundWeather = { wetness: 0, wind: { x: 0, z: 0 } }) {
+    const wet = weather.wetness;
     const wheels: SkidWheel[] = [];
     for (const e of sim.vehicles) {
       const p = e.physics;
@@ -130,9 +202,11 @@ export class SurfaceEffects {
       p.wheels.forEach((w, i) => {
         if (!w.contact) return;
         wheels.push({ key: `${e.id}:${i}`, x: w.center.x, y: w.groundY, z: w.center.z, width: bike ? 0.12 : 0.22, skidding: w.skidding, slide: w.slide, surface: w.surface });
-        // Dust behind each wheel on loose ground.
-        // From the rear wheels.
-        this.emit(`d${e.id}:${i}`, w.front && !bike ? 0 : dustRate(w.surface, speed), dt, () =>
+        // What the ground and the weather give each rear wheel (both of a bike's) to throw.
+        if (w.front && !bike) return;
+        const rates = wheelDebris(w.surface, speed, wet);
+        const key = `${e.id}:${i}`;
+        this.emit(`d${key}`, rates.dust, dt, () =>
           this.dust.add({
             x: w.center.x + (this.random() - 0.5) * 0.4,
             y: w.groundY + 0.25,
@@ -144,6 +218,35 @@ export class SurfaceEffects {
             life: 1.5,
           }),
         );
+        // A fine mist kicked up off the tire, hanging just behind it.
+        this.emit(`r${key}`, rates.spray, dt, () =>
+          this.roadSpray.add({
+            x: w.center.x - (v.x / speed) * w.radius + (this.random() - 0.5) * 0.3,
+            y: w.groundY + 0.2,
+            z: w.center.z - (v.z / speed) * w.radius + (this.random() - 0.5) * 0.3,
+            vx: v.x * 0.25 + (this.random() - 0.5) * 0.8,
+            vy: 0.3 + this.random() * 0.5,
+            vz: v.z * 0.25 + (this.random() - 0.5) * 0.8,
+            size: 0.3 + this.random() * 0.2 + speed * 0.015,
+            life: 0.7,
+          }),
+        );
+        // Bits flung up and back off the tread: they trail the vehicle as it drives away.
+        const fling = (kind: BitKind, size: number) =>
+          this.bits.add({
+            x: w.center.x - (v.x / speed) * w.radius * 0.8,
+            y: w.groundY + 0.15,
+            z: w.center.z - (v.z / speed) * w.radius * 0.8,
+            vx: v.x * (0.1 + this.random() * 0.25) + (this.random() - 0.5) * 2,
+            vy: 1.5 + this.random() * 2.5 + speed * 0.04,
+            vz: v.z * (0.1 + this.random() * 0.25) + (this.random() - 0.5) * 2,
+            size: size * (0.7 + this.random() * 0.6),
+            ground: w.groundY + 0.02,
+            kind,
+          });
+        this.emit(`p${key}`, rates.pebbles, dt, () => fling('pebble', 0.06));
+        this.emit(`c${key}`, rates.clippings, dt, () => fling('clipping', 0.09));
+        this.emit(`m${key}`, rates.clods, dt, () => fling(wet > 0.5 ? 'wetClod' : 'clod', 0.1));
       });
       // Spray from the bow or the floats, moving on the water.
       const b = p.body.position;
@@ -169,10 +272,14 @@ export class SurfaceEffects {
       });
     }
     this.marks.update(time, wheels);
-    this.dust.step(dt);
-    this.spray.step(dt);
+    this.dust.step(dt, weather.wind);
+    this.spray.step(dt, weather.wind);
+    this.roadSpray.step(dt, weather.wind);
+    this.bits.step(dt);
     this.dustPool.draw(this.dust);
     this.sprayPool.draw(this.spray);
+    this.roadSprayPool.draw(this.roadSpray);
+    this.bitPool.draw(this.bits);
     // Rebuild the marks when they change (at most 10 times a second), and once a second to fade.
     this.rebuildIn -= dt;
     if ((this.marks.version !== this.builtVersion && this.rebuildIn <= 0) || this.rebuildIn < -1) this.buildMarks(time);

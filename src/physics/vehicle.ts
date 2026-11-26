@@ -2,7 +2,7 @@
 // and circle footprints that collide with buildings and other vehicles.
 import { V3, Quat, clamp } from './math';
 import { RigidBody, gravity } from './rigid-body';
-import { grip as surfaceGrip, rollingDrag, type PhysicsWorld, type Surface } from './world';
+import { gripOn, rollingDragOn, type PhysicsWorld, type Surface } from './world';
 
 export interface WheelSetup {
   /** Wheel center at rest in the model frame (origin on the ground below the CG). */
@@ -20,10 +20,14 @@ export interface WheelSetup {
 
 const carPeakSlip = 8 * (Math.PI / 180);
 
-/** Lateral force fraction for a slip angle: linear to the peak, then easing to 70%. */
-export function lateralCurve(slip: number, peakSlip = carPeakSlip) {
+/**
+ * Lateral force fraction for a slip angle: linear to the peak, then easing to 70% (55% for a
+ * soaked tire, which lets go more suddenly).
+ */
+export function lateralCurve(slip: number, peakSlip = carPeakSlip, wetness = 0) {
   const a = Math.abs(slip);
-  const value = a <= peakSlip ? a / peakSlip : 1 - 0.3 * Math.min(1, (a - peakSlip) / (3 * peakSlip));
+  const fall = 0.3 + 0.15 * Math.max(0, Math.min(1, wetness));
+  const value = a <= peakSlip ? a / peakSlip : 1 - fall * Math.min(1, (a - peakSlip) / (3 * peakSlip));
   return Math.sign(slip) * value;
 }
 
@@ -55,6 +59,9 @@ export class Wheel {
   /** How fast the tire slides over the ground (sideways, or all of it when locked), m/s. */
   slide = 0;
   surface: Surface = 'pavement';
+  /** How wet the ground under the tire is (0 to 1), and the grip that leaves it. */
+  wetness = 0;
+  surfaceGrip = 1;
   groundY = 0;
   /** Ground normal under the wheel at the last step. */
   normal = new V3(0, 1, 0);
@@ -99,6 +106,8 @@ export class Wheel {
     this.groundY = hit.y;
     this.normal = n;
     this.surface = hit.surface;
+    this.wetness = world.wetness ?? 0;
+    this.surfaceGrip = gripOn(hit.surface, this.wetness);
     const facing = -n.dot(down);
     const reach = this.travel + this.preload;
     // Distance from the mount to the wheel center along the strut.
@@ -132,7 +141,7 @@ export class Wheel {
     const v = body.pointVelocity(at).reject(n);
     const vLong = v.dot(forward),
       vLat = v.dot(lateral);
-    const mu = grip * surfaceGrip[hit.surface];
+    const mu = grip * this.surfaceGrip;
     const limit = mu * load;
     let fLong: number, fLat: number;
     const slide = Math.hypot(vLong, vLat);
@@ -145,7 +154,7 @@ export class Wheel {
       this.slide = slide;
     } else {
       const slip = Math.atan2(vLat, Math.max(Math.abs(vLong), 1));
-      fLat = -limit * lateralCurve(slip, this.peakSlip);
+      fLat = -limit * lateralCurve(slip, this.peakSlip, hit.surface === 'pavement' ? this.wetness : 0);
       const resist = Math.min(1, Math.abs(vLong) / 0.3);
       const brakeForce = -Math.sign(vLong) * brake * resist;
       const roll = -Math.sign(vLong) * rolling * load * resist;
@@ -311,7 +320,7 @@ export abstract class Vehicle {
     if (this.body.sleeping) return;
     this.wheels.forEach((w, i) => {
       const input = this.wheelInput(w, i);
-      w.update(this.body, world, dt, input.drive, input.brake, input.locked, input.grip, rollingDrag[w.surface], input.traction ?? true);
+      w.update(this.body, world, dt, input.drive, input.brake, input.locked, input.grip, rollingDragOn(w.surface, world.wetness ?? 0), input.traction ?? true);
     });
     this.groundHull(world);
     this.floatInWater(world);

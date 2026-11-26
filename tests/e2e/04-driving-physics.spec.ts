@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, driveFor, startPlaying, state } from './controls';
+import { advanceTime, captureMouse, driveFor, startPlaying, state } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -110,4 +110,58 @@ test('the sports car kicks its tail out flooring it in a slow corner, and the ti
   }
   expect(rear).toBeGreaterThan(0);
   expect(sideways).toBeGreaterThan((10 * Math.PI) / 180);
+});
+
+test('in a storm the road gets wet: the details say so and the Maluch takes further to stop', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  /** Meters the Maluch takes to stop from 14 m/s with the brake held, from where it stands. */
+  const stop = async () => {
+    await page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      const b = game.car!.body;
+      b.wake();
+      b.angular = b.angular.scale(0);
+      b.velocity = b.forward.scale(14);
+    });
+    const start = await state(page);
+    await page.keyboard.down('s');
+    for (let i = 0; i < 40 && (await state(page)).speed > 0.3; i++) await advanceTime(page, 80);
+    await page.keyboard.up('s');
+    const end = await state(page);
+    // Back where it started, for the next stop.
+    await page.evaluate(
+      ([x, z]) => {
+        const { game } = (window as unknown as { simulator: Sim }).simulator;
+        const b = game.car!.body;
+        const p = b.position.clone();
+        p.x = x;
+        p.z = z;
+        p.y += 0.3;
+        b.position = p;
+        b.velocity = b.velocity.scale(0);
+      },
+      [start.x, start.z],
+    );
+    await advanceTime(page, 400);
+    return Math.hypot(end.x - start.x, end.z - start.z);
+  };
+  await expect(page.locator('#details')).toContainText('Pavement');
+  await expect(page.locator('#details')).not.toContainText('Wet');
+  const dry = await stop();
+  expect(dry).toBeGreaterThan(3);
+
+  await page.keyboard.press('Escape');
+  await page.locator('#settings-panel summary').click();
+  await page.getByLabel('Weather').selectOption('stormy');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 8000);
+  const wetness = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.world.wetness);
+  expect(wetness).toBeGreaterThan(0.9);
+  await expect(page.locator('#details')).toContainText('Wet pavement');
+  const wet = await stop();
+  expect(wet).toBeGreaterThan(dry * 1.1);
 });

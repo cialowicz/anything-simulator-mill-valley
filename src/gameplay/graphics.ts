@@ -118,12 +118,43 @@ export class SkidMarks {
 }
 
 // ---------------------------------------------------------------------------------------
-// Dust and spray
+// Dust, debris and spray
 
-/** Dust puffs a second from one driven wheel on loose ground. */
-export function dustRate(surface: string, speed: number) {
-  if (surface !== 'dirt' && surface !== 'sand' && surface !== 'mud') return 0;
-  return speed > 4 ? Math.min(8, (speed - 4) * 0.5) : 0;
+/** What one wheel throws each second: puffs of dust and road spray, and bits of each kind. */
+export interface DebrisRates {
+  dust: number;
+  spray: number;
+  pebbles: number;
+  clippings: number;
+  clods: number;
+}
+
+/**
+ * What a wheel rolling at `speed` throws off the ground at a wetness from 0 to 1 (see
+ * specs/35-graphics.md#wheel-debris): dust, pebbles and clippings when dry; road spray and mud
+ * clods when wet. Nothing under 4 m/s, and more the faster it goes.
+ */
+export function wheelDebris(surface: string, speed: number, wetness: number): DebrisRates {
+  const rates: DebrisRates = { dust: 0, spray: 0, pebbles: 0, clippings: 0, clods: 0 };
+  if (speed <= 4 || surface === 'water') return rates;
+  const s = speed - 4;
+  const wet = Math.max(0, Math.min(1, wetness));
+  // Dust thins out as the ground wets, gone by half wet.
+  const dry = Math.max(0, 1 - 2 * wet);
+  const loose = surface === 'dirt' || surface === 'sand' || surface === 'mud';
+  if (loose) rates.dust = Math.min(8, s * 0.5) * dry;
+  if (surface === 'pavement') rates.spray = Math.min(10, s * 0.6) * wet;
+  else rates.spray = Math.min(4, s * 0.25) * wet;
+  if (surface === 'dirt' || surface === 'sand') rates.pebbles = Math.min(3, s * 0.2) * (1 - 0.7 * wet);
+  if (surface === 'grass') rates.clippings = Math.min(4, s * 0.3);
+  if (surface === 'mud') rates.clods = Math.min(6, s * 0.35) * (0.4 + 0.6 * wet);
+  else if (surface === 'dirt' || surface === 'grass') rates.clods = Math.min(4, s * 0.25) * wet;
+  return rates;
+}
+
+/** The wind's velocity over the ground: `speed` m/s blowing toward `direction` (radians from +x toward +z). */
+export function windDrift(speed: number, direction: number) {
+  return speed === 0 ? { x: 0, z: 0 } : { x: Math.cos(direction) * speed, z: Math.sin(direction) * speed };
 }
 
 /** Spray puffs a second from a hull or float moving on the water. */
@@ -143,25 +174,33 @@ export interface Puff {
   age: number;
 }
 
-/** Short-lived puffs that drift, grow and fade; the oldest go first past `max`. */
+/**
+ * Short-lived puffs that drift, grow and fade; the oldest go first past `max`. The wind carries
+ * them: their sideways speed settles toward `carry` times the wind's.
+ */
 export class Puffs {
   readonly list: Puff[] = [];
-  constructor(private readonly max: number) {}
+  constructor(
+    private readonly max: number,
+    private readonly carry = 0,
+  ) {}
 
   add(p: Omit<Puff, 'age'>) {
     this.list.push({ ...p, age: 0 });
     while (this.list.length > this.max) this.list.shift();
   }
 
-  step(dt: number) {
+  step(dt: number, wind: { x: number; z: number } = { x: 0, z: 0 }) {
     const drag = Math.exp(-1.5 * dt);
+    const wx = wind.x * this.carry,
+      wz = wind.z * this.carry;
     for (const p of this.list) {
       p.age += dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.z += p.vz * dt;
-      p.vx *= drag;
-      p.vz *= drag;
+      p.vx = wx + (p.vx - wx) * drag;
+      p.vz = wz + (p.vz - wz) * drag;
     }
     for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].age >= this.list[i].life) this.list.splice(i, 1);
   }
@@ -176,6 +215,62 @@ export class Puffs {
   }
 }
 
+export type BitKind = 'pebble' | 'clipping' | 'clod' | 'wetClod';
+
+export interface Bit {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  size: number;
+  /** Ground height where it was thrown, where it lands. */
+  ground: number;
+  kind: BitKind;
+  age: number;
+  /** Age when it landed, or null while in the air. */
+  landed: number | null;
+}
+
+/** Bits flung off the tires: at most `max` at once, fading over `fade` s once landed (`life` s at most). */
+export const bitRules = { max: 160, fade: 0.4, life: 3 };
+
+/** Small solid bits (pebbles, clippings, clods) that arc under gravity, land and fade. */
+export class Bits {
+  readonly list: Bit[] = [];
+
+  add(b: Omit<Bit, 'age' | 'landed'>) {
+    this.list.push({ ...b, age: 0, landed: null });
+    if (this.list.length > bitRules.max) this.list.splice(0, this.list.length - bitRules.max);
+  }
+
+  step(dt: number) {
+    for (const b of this.list) {
+      b.age += dt;
+      if (b.landed !== null) continue;
+      b.vy -= 9.81 * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.z += b.vz * dt;
+      if (b.y <= b.ground && b.vy < 0) {
+        b.y = b.ground;
+        b.vx = b.vy = b.vz = 0;
+        b.landed = b.age;
+      }
+    }
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const b = this.list[i];
+      if (b.age >= bitRules.life || (b.landed !== null && b.age - b.landed >= bitRules.fade)) this.list.splice(i, 1);
+    }
+  }
+
+  /** Full size in the air, shrinking away once landed. */
+  scaleOf(b: Bit) {
+    return b.landed === null ? b.size : b.size * Math.max(0, 1 - (b.age - b.landed) / bitRules.fade);
+  }
+}
+
 // ---------------------------------------------------------------------------------------
 // Wet roads
 
@@ -186,6 +281,11 @@ export class Wetness {
   step(dt: number, rain: number) {
     if (rain > this.wet) this.wet = Math.min(rain, this.wet + dt / 5);
     else this.wet = Math.max(rain, this.wet - dt / 30);
+  }
+
+  /** How wet the ground is, 0 (dry) to 1 (soaked). */
+  get level() {
+    return this.wet;
   }
 
   /** How much darker (0–0.35) and glossier the roads are. */

@@ -9,6 +9,7 @@ import { mountStats } from '../gameplay/garage';
 import { weaponStats } from '../gameplay/weapons';
 import { touchPrompt } from '../controls/touch-layout';
 import { Helicopter } from '../physics/helicopter';
+import { surfaceLabel } from '../physics/world';
 import { waterName } from '../gameplay/water';
 
 const METERS_PER_PIXEL = 4;
@@ -226,7 +227,7 @@ export function createHud(
         'details',
         car?.flooded
           ? 'Engine flooded'
-          : capitalize(game.surface) + (car?.wheels.some((w) => w.skidding) ? ' · skidding!' : '') + ` · ${Math.round(c.condition)}% condition`,
+          : surfaceLabel(game.surface, game.world.wetness ?? 0) + (car?.wheels.some((w) => w.skidding) ? ' · skidding!' : '') + ` · ${Math.round(c.condition)}% condition`,
       );
     } else {
       const w = game.walker;
@@ -846,4 +847,3 @@ export function createHud(
   };
 }
 
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

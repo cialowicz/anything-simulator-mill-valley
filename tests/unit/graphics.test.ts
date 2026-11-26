@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Puffs, SkidMarks, Wetness, dustRate, hazeColor, headlightBeam, postFor, skidRules, sprayRate } from '../../src/gameplay/graphics';
+import { Bits, Puffs, SkidMarks, Wetness, bitRules, hazeColor, headlightBeam, postFor, skidRules, sprayRate, wheelDebris, windDrift } from '../../src/gameplay/graphics';
 import { skyAt } from '../../src/gameplay/sky';
 
 describe('graphics levels', () => {
@@ -75,11 +75,11 @@ describe('skid marks', () => {
 });
 
 describe('dust and spray', () => {
-  it('puffs dust behind a car on dirt, not on pavement or at a crawl', () => {
-    expect(dustRate('dirt', 10)).toBeGreaterThan(0);
-    expect(dustRate('dirt', 20)).toBeGreaterThan(dustRate('dirt', 10));
-    expect(dustRate('pavement', 10)).toBe(0);
-    expect(dustRate('dirt', 3)).toBe(0);
+  it('puffs dust behind a car on dirt in clear weather, not on pavement or at a crawl', () => {
+    expect(wheelDebris('dirt', 10, 0).dust).toBeGreaterThan(0);
+    expect(wheelDebris('dirt', 20, 0).dust).toBeGreaterThan(wheelDebris('dirt', 10, 0).dust);
+    expect(wheelDebris('pavement', 10, 0).dust).toBe(0);
+    expect(wheelDebris('dirt', 3, 0).dust).toBe(0);
   });
 
   it('fades puffs out by their end, and keeps at most the limit', () => {
@@ -100,11 +100,112 @@ describe('dust and spray', () => {
   });
 });
 
+describe('wheel debris', () => {
+  const none = { dust: 0, spray: 0, pebbles: 0, clippings: 0, clods: 0 };
+
+  it('throws dust and pebbles off dry dirt, clippings off grass, and nothing off dry pavement', () => {
+    const dirt = wheelDebris('dirt', 12, 0);
+    expect(dirt.dust).toBeGreaterThan(0);
+    expect(dirt.pebbles).toBeGreaterThan(0);
+    expect(dirt.spray).toBe(0);
+    expect(wheelDebris('grass', 12, 0).clippings).toBeGreaterThan(0);
+    expect(wheelDebris('grass', 12, 0).dust).toBe(0);
+    expect(wheelDebris('pavement', 12, 0)).toEqual(none);
+    const mud = wheelDebris('mud', 12, 0);
+    expect(mud.dust).toBeGreaterThan(0);
+    expect(mud.clods).toBeGreaterThan(0);
+  });
+
+  it('throws spray off wet pavement, and clods but no dust off wet dirt, more off mud', () => {
+    const road = wheelDebris('pavement', 12, 1);
+    expect(road.spray).toBeGreaterThan(0);
+    expect(road.dust + road.pebbles + road.clods + road.clippings).toBe(0);
+    const dirt = wheelDebris('dirt', 12, 1);
+    expect(dirt.dust).toBe(0);
+    expect(dirt.clods).toBeGreaterThan(0);
+    expect(dirt.spray).toBeGreaterThan(0);
+    expect(wheelDebris('mud', 12, 1).clods).toBeGreaterThan(dirt.clods);
+    expect(wheelDebris('grass', 12, 1).clods).toBeGreaterThan(0);
+    expect(wheelDebris('grass', 12, 1).clippings).toBeGreaterThan(0);
+    // Half wet: no dust left, some spray.
+    expect(wheelDebris('dirt', 12, 0.5).dust).toBe(0);
+    expect(wheelDebris('pavement', 12, 0.5).spray).toBeGreaterThan(0);
+    expect(wheelDebris('pavement', 12, 0.5).spray).toBeLessThan(road.spray);
+  });
+
+  it('throws more the faster it goes, and nothing under 4 m/s', () => {
+    for (const [surface, wet] of [['pavement', 1], ['dirt', 0], ['dirt', 1], ['grass', 0], ['mud', 1]] as const) {
+      expect(wheelDebris(surface, 3.9, wet), `${surface} ${wet}`).toEqual(none);
+      const slow = wheelDebris(surface, 8, wet),
+        fast = wheelDebris(surface, 20, wet);
+      const total = (r: typeof slow) => r.dust + r.spray + r.pebbles + r.clippings + r.clods;
+      expect(total(fast), `${surface} ${wet}`).toBeGreaterThan(total(slow));
+    }
+    // Water is the boats' spray, not the wheels'.
+    expect(wheelDebris('water', 12, 1)).toEqual(none);
+  });
+
+  it('lets the wind carry dust and spray downwind, and with no wind they stay put', () => {
+    expect(windDrift(0, 0)).toEqual({ x: 0, z: 0 });
+    // Blowing toward +x.
+    const east = windDrift(12, 0);
+    expect(east.x).toBeCloseTo(12);
+    expect(east.z).toBeCloseTo(0);
+    const south = windDrift(10, Math.PI / 2);
+    expect(south.z).toBeCloseTo(10);
+
+    const still = new Puffs(10, 1 / 3);
+    const windy = new Puffs(10, 1 / 3);
+    for (const p of [still, windy]) p.add({ x: 0, y: 0, z: 0, vx: 0, vy: 0.5, vz: 0, size: 0.5, life: 1.5 });
+    for (let i = 0; i < 60; i++) {
+      still.step(1 / 60);
+      windy.step(1 / 60, east);
+    }
+    expect(still.list[0].x).toBe(0);
+    expect(still.list[0].z).toBe(0);
+    expect(windy.list[0].x).toBeGreaterThan(0.5);
+    // At most a third of the wind's speed for dust.
+    expect(windy.list[0].vx).toBeLessThanOrEqual(4 + 1e-9);
+  });
+
+  it('flings bits that arc under gravity, land on the ground and fade out', () => {
+    const bits = new Bits();
+    bits.add({ x: 0, y: 0.2, z: 0, vx: 1, vy: 3, vz: 0, size: 0.06, ground: 0, kind: 'pebble' });
+    let top = 0;
+    for (let t = 0; t < 0.5; t += 1 / 120) {
+      bits.step(1 / 120);
+      top = Math.max(top, bits.list[0]?.y ?? 0);
+    }
+    expect(top).toBeGreaterThan(0.5);
+    // Down and resting on the ground by about 0.65 s, then gone 0.4 s after landing.
+    for (let t = 0; t < 0.2; t += 1 / 120) bits.step(1 / 120);
+    const b = bits.list[0];
+    expect(b.y).toBe(0);
+    expect(b.landed).not.toBeNull();
+    const x = b.x;
+    bits.step(0.1);
+    expect(b.x).toBe(x);
+    expect(bits.scaleOf(b)).toBeLessThan(b.size);
+    bits.step(bitRules.fade);
+    expect(bits.list).toHaveLength(0);
+  });
+
+  it('keeps at most 160 bits', () => {
+    const bits = new Bits();
+    for (let i = 0; i < 300; i++) bits.add({ x: i, y: 1, z: 0, vx: 0, vy: 0, vz: 0, size: 0.05, ground: 0, kind: 'clod' });
+    expect(bits.list).toHaveLength(bitRules.max);
+    expect(bitRules.max).toBe(160);
+    expect(bits.list[0].x).toBe(140);
+  });
+});
+
 describe('wet roads', () => {
   it('stay as they are when dry, darken and shine in heavy rain, and dry after it stops', () => {
     const w = new Wetness();
     expect(w.look()).toEqual({ darken: 0, gloss: 0 });
+    expect(w.level).toBe(0);
     for (let t = 0; t < 30; t += 0.1) w.step(0.1, 1);
+    expect(w.level).toBeCloseTo(1, 2);
     expect(w.look().darken).toBeCloseTo(0.35, 2);
     expect(w.look().gloss).toBeGreaterThan(0.3);
     for (let t = 0; t < 10; t += 0.1) w.step(0.1, 0);
