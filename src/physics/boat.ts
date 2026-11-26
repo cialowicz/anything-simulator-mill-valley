@@ -74,8 +74,9 @@ export const boatRules = {
   lift: 0.5,
   /** A displacement hull's wave resistance at its hull speed, as a share of its weight. */
   hullWave: 0.05,
-  /** Resistance per m/s at low speed, as a share of the weight. */
+  /** Resistance per m/s at low speed, as a share of the weight, growing no more past `linearTo` m/s. */
   linear: 0.006,
+  linearTo: 8,
   /** Sideways resistance per m/s and per (m/s)², as m/s² for a hull of grip 1. */
   slide: [1.2, 0.5] as const,
   /** Sails: they luff closer to the wind than this, and ease themselves past `depower` of heel. */
@@ -105,12 +106,12 @@ export const boatRules = {
     const top = spec.topSpeed;
     const thrust = (boatRules.efficiency[spec.drive] * spec.power) / top;
     const w = spec.mass * gravity;
-    return Math.max(0.0002, (thrust / w - boatRules.wave(spec, top) - boatRules.linear * top) / (top * top));
+    return Math.max(0.00005, (thrust / w - boatRules.wave(spec, top) - boatRules.linear * Math.min(top, boatRules.linearTo)) / (top * top));
   },
   /** The water's resistance at `u` m/s, N (positive, against the motion). */
   resistance(spec: BoatSpec, u: number) {
     const a = Math.abs(u);
-    return spec.mass * gravity * (boatRules.wave(spec, a) + boatRules.linear * a + boatRules.skin(spec) * a * a);
+    return spec.mass * gravity * (boatRules.wave(spec, a) + boatRules.linear * Math.min(a, boatRules.linearTo) + boatRules.skin(spec) * a * a);
   },
 };
 
@@ -169,6 +170,10 @@ export class Boat extends Vehicle {
   splashdown = 0;
   /** How long the hull has been out of the water, s. */
   private dryFor = 0;
+  /** The pitch, bow up, the water holds the hull at now, radians. */
+  private trim = 0;
+
+
   private readonly samples: Sample[] = [];
   private readonly stern: number;
   /** The water's surface where it fell asleep. */
@@ -271,6 +276,7 @@ export class Boat extends Vehicle {
     this.afloat = floating >= floor;
     this.dryFor = 0;
     this.splashdown = 0;
+    this.trim = 0;
     b.position = new V3(x, Math.max(floating, floor) + this.cgHeight, z);
     this.sleptAt = water;
     b.sleeping = false;
@@ -293,9 +299,11 @@ export class Boat extends Vehicle {
     // Buoyancy and heave damping at each point under the surface.
     let support = 0,
       heaving = 0;
+    // On the plane, the water holds the hull at its running trim, bow up, as it holds it level at
+    // rest: each point feels the water as deep as it would be with the hull tipped back to it.
     for (const s of this.samples) {
       const at = b.toWorld(s.at);
-      const sunk = clamp(this.surface(world, at.x, at.z) - at.y, 0, s.cap);
+      const sunk = clamp(this.surface(world, at.x, at.z) - at.y - s.at.z * this.trim, 0, s.cap);
       if (sunk <= 0) continue;
       const vy = b.pointVelocity(at).y;
       const f = Math.max(0, s.k * sunk - s.c * vy * Math.min(1, sunk / 0.05));
@@ -340,8 +348,10 @@ export class Boat extends Vehicle {
     this.revs = approach(this.revs, revsTarget, dt / 0.4);
     if (thrust) b.applyForce(ahead.scale(thrust));
     // The water: resistance along the heading, and the hull and keel against sliding sideways.
-    if (wet > 0) {
-      const resist = boatRules.resistance(spec, u) * wet;
+    if (wet > 0 || propIn) {
+      // Skipping over chop with the propeller still biting, the hull feels all of the water's
+      // drag: it's no faster in waves than on calm water.
+      const resist = boatRules.resistance(spec, u) * (propIn ? 1 : wet);
       if (Math.abs(u) > 1e-4) b.applyForce(ahead.scale(-Math.sign(u) * Math.min(resist, (m * Math.abs(u)) / dt)));
       const [lin, quad] = boatRules.slide;
       const lateral = -m * spec.grip * (lin * side + quad * side * Math.abs(side)) * wet;
@@ -353,17 +363,20 @@ export class Boat extends Vehicle {
     // On the plane: the water's lift carries part of the weight, and the bow rises over the hump.
     this.planing = spec.planing ? clamp((Math.abs(u) - vh) / (1.5 * vh), 0, 1) : 0;
     if (wet > 0 && spec.planing && u > 0) {
-      b.applyForce(new V3(0, boatRules.lift * this.planing * weight * wet, 0), b.toWorld(new V3(0, 0, spec.length * 0.04)));
+      b.applyForce(new V3(0, boatRules.lift * this.planing * weight * wet, 0));
       const bell = Math.exp(-(((u / vh - 1.2) / 0.5) ** 2));
       b.applyLocalTorque(new V3(weight * spec.length * 0.02 * bell * wet, 0, 0));
     }
+    // Running trim: on the plane, the water holds the hull bow up (see the buoyancy above).
+    this.trim = (spec.runningTrim ?? 0) * this.planing;
     const rates = b.orientation.unrotate(b.angular);
     const inertia = b.inertia;
     // Steering: toward a turning rate set by the speed, the tightest turn and the cornering
     // limit, with authority once the boat moves through the water or the engine pushes.
     const speed = Math.abs(u);
     const rate = speed > 0.1 ? Math.min(speed / spec.turnRadius, (spec.cornering * gravity) / speed) : 0;
-    const pivot = boatRules.pivot[drive] * push;
+    // The engine pivots a boat at a standstill; under way the steering's turning rate takes over.
+    const pivot = boatRules.pivot[drive] * push * clamp(1 - speed / 5, 0, 1);
     const flow = sailing ? speed / 1.5 : speed / 2;
     const authority = clamp(flow + push * (sailing ? 0.5 : 0.8), 0, 1) * wet;
     const astern = u < -0.5 ? -1 : 1;

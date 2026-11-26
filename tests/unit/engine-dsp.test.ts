@@ -53,6 +53,42 @@ describe('engine model', () => {
     expect(Math.abs(lag - rate / 100)).toBeLessThanOrEqual(rate / 100 * 0.03);
   });
 
+  it("lopes at idle on a lumpy cam, and smooths out near the redline", () => {
+    const e = engines.marineV8;
+    const spread = (rpm: number, load: number) => {
+      const amps: number[] = [];
+      const synth = make(e);
+      synth.onFire = (_c, _s, amp) => amps.push(amp);
+      run(synth, 2, { rpm, load, gain: 0.5 });
+      const mean = amps.reduce((s, a) => s + a, 0) / amps.length;
+      return Math.sqrt(amps.reduce((s, a) => s + (a - mean) ** 2, 0) / amps.length) / mean;
+    };
+    expect(spread(e.idle, 0)).toBeGreaterThan(3 * spread(e.redline * 0.9, 1));
+    // An engine without a lumpy cam varies about as much either way.
+    const plain = engines.v8;
+    const flat = (rpm: number, load: number) => {
+      const amps: number[] = [];
+      const synth = make(plain);
+      synth.onFire = (_c, _s, amp) => amps.push(amp);
+      run(synth, 2, { rpm, load, gain: 0.5 });
+      const mean = amps.reduce((s, a) => s + a, 0) / amps.length;
+      return Math.sqrt(amps.reduce((s, a) => s + (a - mean) ** 2, 0) / amps.length) / mean;
+    };
+    expect(flat(plain.idle, 0)).toBeLessThan(2 * flat(plain.redline * 0.9, 1));
+  });
+
+  it('fires a twin installation twice as often as one engine, the two beating against each other', () => {
+    const one = make({ ...engines.marineV8, twin: false });
+    const two = make(engines.marineV8);
+    run(one, 1, { rpm: 3000, load: 0.5, gain: 0.5 });
+    run(two, 1, { rpm: 3000, load: 0.5, gain: 0.5 });
+    // A V8 at 3000 RPM fires 200 times a second; the second engine a touch faster.
+    expect(one.fired).toBeGreaterThan(195);
+    expect(one.fired).toBeLessThan(205);
+    expect(two.fired / one.fired).toBeGreaterThan(1.97);
+    expect(two.fired / one.fired).toBeLessThan(2.03);
+  });
+
   it('is louder under load than coasting', () => {
     const coast = rms(run(make(engines.four), 1, { rpm: 3000, load: 0, gain: 0.5 }).subarray(rate / 2));
     const full = rms(run(make(engines.four), 1, { rpm: 3000, load: 1, gain: 0.5 }).subarray(rate / 2));

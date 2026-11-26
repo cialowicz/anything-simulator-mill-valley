@@ -166,6 +166,20 @@ describe('planing', () => {
     expect(share(hump)).toBeGreaterThan(share(hump * 2.5));
   });
 
+  /** Bow up, radians. */
+  const pitchOf = (boat: Boat) => Math.asin(Math.max(-1, Math.min(1, boat.body.forward.y)));
+
+  it.each(powerboats.filter((s) => s.planing).map((s) => [s.name, s] as const))('tips the %s back to its running trim flat out, and level once stopped', (_, spec) => {
+    expect(spec.runningTrim).toBeGreaterThan(2 * rad);
+    const { boat, world } = afloat(spec);
+    run(boat, world, 40, { throttle: 1 });
+    expect(boat.planing).toBeGreaterThan(0.9);
+    expect(Math.abs(pitchOf(boat) - spec.runningTrim!)).toBeLessThan(1.5 * rad);
+    run(boat, world, 60, { throttle: 0 });
+    expect(Math.abs(boat.speed)).toBeLessThan(1);
+    expect(Math.abs(pitchOf(boat))).toBeLessThan(1 * rad);
+  });
+
   it('lifts the bowrider at least 8 cm on the plane at 15 m/s', () => {
     const spec = specs.runabout as BoatSpec;
     const { boat, world } = afloat(spec);
@@ -184,11 +198,13 @@ describe('planing', () => {
 describe('the speedboat', () => {
   const spec = specs.speedboat as BoatSpec;
 
-  it('is the fastest boat, on a sterndrive', () => {
+  it('is the fastest boat, on sterndrives, past 100 mph within 60 s', () => {
     expect(spec.drive).toBe('sterndrive');
     for (const other of all) if (other !== spec) expect(spec.topSpeed).toBeGreaterThan(other.topSpeed);
     const { boat, world } = afloat(spec);
     run(boat, world, 60, { throttle: 1 });
+    expect(boat.speed).toBeGreaterThan(44.7);
+    expect(boat.afloat).toBe(true);
     for (const other of powerboats.filter((s) => s !== spec)) {
       const rival = afloat(other);
       run(rival.boat, rival.world, 60, { throttle: 1 });
@@ -389,6 +405,15 @@ describe('boat sounds', () => {
     const profiles = Object.values(engines);
     for (const s of all) expect(profiles).toContain(engineOf(s));
     expect(engineOf(specs.runabout)).not.toBe(engineOf(specs.yacht));
+  });
+
+  it("gives the speedboat twin lumpy-cammed V8s that roar with the revs", () => {
+    const e = engineOf(specs.speedboat);
+    expect(e.cylinders).toBe(8);
+    expect(e.twin).toBe(true);
+    expect(e.lope).toBeGreaterThan(0.5);
+    const at = (revs: number) => mixFor({ ...silentState, mode: 'car' as const, engine: e, rpm: boatRpm(e, revs), throttle: 1, speed: 20, surface: 'water' as const, boat: { slap: 0, luff: 0 } }).engine.gain;
+    expect(at(0.95)).toBeGreaterThan(at(0.1) * 1.3);
   });
 
   it('revs with the throttle at a standstill', () => {

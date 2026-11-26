@@ -82,13 +82,14 @@ export class EngineSynth {
   fired = 0;
   skipped = 0;
   pops = 0;
-  /** Called at each firing with the cylinder (its place in the firing order) and the sample number. */
-  onFire?: (cylinder: number, sample: number) => void;
+  /** Called at each firing with the cylinder (its place in the firing order), the sample number and the pulse's strength. */
+  onFire?: (cylinder: number, sample: number, amp: number) => void;
 
   private profile!: EngineProfile;
   private banks: Bank[] = [];
-  /** Crank angle in the 720° cycle. */
+  /** Crank angle in the 720° cycle, and a twin's second engine's. */
   private phase = 0;
+  private phase2 = 263;
   private sample = 0;
   private rpm = -1;
   private load = 0;
@@ -166,12 +167,24 @@ export class EngineSynth {
       this.load += (input.load - this.load) * kLoad;
       this.gain += (input.gain - this.gain) * kGain;
 
-      const next = this.phase + (this.rpm / 60) * (360 / rate);
+      // A lumpy cam's idle hunts up and down about once a second.
+      const hunt = p.lope ? 1 + 0.05 * this.lopeNow() * Math.sin((2 * Math.PI * 1.1 * this.sample) / rate) : 1;
+      const step = (this.rpm * hunt * 360) / (60 * rate);
+      const next = this.phase + step;
       for (let c = 0; c < p.firing.length; c++) {
         const a = p.firing[c];
         if ((a > this.phase && a <= next) || (a + 720 > this.phase && a + 720 <= next)) this.fire(c);
       }
       this.phase = next >= 720 ? next - 720 : next;
+      if (p.twin) {
+        // The second engine, a touch faster, so the two beat against each other.
+        const next2 = this.phase2 + step * 1.006;
+        for (let c = 0; c < p.firing.length; c++) {
+          const a = p.firing[c];
+          if ((a > this.phase2 && a <= next2) || (a + 720 > this.phase2 && a + 720 <= next2)) this.fire(c);
+        }
+        this.phase2 = next2 >= 720 ? next2 - 720 : next2;
+      }
 
       const white = this.random() * 2 - 1;
       let sum = 0,
@@ -219,6 +232,14 @@ export class EngineSynth {
     }
   }
 
+  /** How hard a lumpy cam lopes now: fully at idle off the gas, gone near the redline. */
+  private lopeNow() {
+    const p = this.profile;
+    if (!p.lope) return 0;
+    const revs = Math.max(0, Math.min(1, (this.rpm - p.idle) / (p.redline - p.idle)));
+    return p.lope * (1 - revs) ** 2 * (1 - 0.6 * this.load);
+  }
+
   private fire(cylinder: number) {
     const p = this.profile;
     const range = p.redline - p.idle;
@@ -229,6 +250,12 @@ export class EngineSynth {
     }
     let amp = (0.3 + 0.7 * this.load) * (1 + p.rough * 0.6 * (this.random() * 2 - 1));
     let noise = 0.15 + 0.35 * this.load;
+    // A lumpy cam: the overlap leaves each charge a different strength, and now and then a weak one.
+    const lope = this.lopeNow();
+    if (lope > 0) {
+      amp *= Math.max(0.2, 1 + lope * 0.9 * (this.random() * 2 - 1));
+      if (this.random() < lope * 0.15) amp *= 0.3;
+    }
     // Lifting off at high revs, unburnt fuel pops in the exhaust.
     if (p.crackle > 0 && this.load < 0.1 && this.rpm > p.idle + 0.45 * range && this.random() < p.crackle) {
       amp = 1.8;
@@ -243,12 +270,12 @@ export class EngineSynth {
     if (!slot) slot = bank.pulses.reduce((oldest, q) => (q.age > oldest.age ? q : oldest));
     slot.active = true;
     slot.age = 0;
-    slot.delay = Math.floor(p.rough * this.random() * 0.0004 * this.rate);
+    slot.delay = Math.floor((p.rough + lope) * this.random() * 0.0004 * this.rate);
     slot.width = width;
     slot.amp = amp;
     slot.noise = noise;
     this.tick = 0.6 + 0.4 * this.random();
     this.fired++;
-    this.onFire?.(cylinder, this.sample);
+    this.onFire?.(cylinder, this.sample, amp);
   }
 }
