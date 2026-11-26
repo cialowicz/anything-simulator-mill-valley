@@ -695,6 +695,14 @@ export class SoundSystem {
     this.burst(0.5 * level, 1200, 0.3, 'bandpass');
   }
 
+  /** Steelsuit's blaster: a bright rising whine and a soft thump (specs/37-superheroes.md). */
+  blaster() {
+    if (!this.ctx) return;
+    this.burst(0.35, 2600, 0.18, 'bandpass');
+    this.tone(520, 0.22, 0.12);
+    this.tone(90, 0.3, 0.1);
+  }
+
   /** The bat: a whoosh, and a thwack if it connects. */
   swing(hit: boolean) {
     if (!this.ctx) return;

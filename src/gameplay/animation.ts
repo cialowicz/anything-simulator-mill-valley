@@ -73,6 +73,8 @@ export interface Motion {
   riding?: { posture: Posture; pedal: number };
   /** The right arm reaching out straight this way, in the body frame: up a web line, or shooting one. */
   reach?: V3;
+  /** Flying in Steelsuit's armor: hovering (arms out, palms down) or boosting (flat out, arms back). */
+  fly?: 'hover' | 'boost';
 }
 
 export type Gesture = 'wave' | 'handsUp' | 'cower' | 'talk';
@@ -113,6 +115,32 @@ const postures: Record<Posture, { torso: number; head: number; thigh: number; sh
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** Steelsuit's flying poses: hovering with arms down and out, palms to the ground; boosting with arms swept back along his sides and legs together. */
+function flyPose(mode: 'hover' | 'boost'): Pose {
+  const j = blank();
+  if (mode === 'hover') {
+    j.leftThigh = [4, 0, -4];
+    j.rightThigh = [-2, 0, 4];
+    j.leftShin = [-10, 0, 0];
+    j.rightShin = [-6, 0, 0];
+    j.leftUpperArm = [-8, 0, -26];
+    j.rightUpperArm = [-8, 0, 26];
+    j.leftForearm = [18, 0, 0];
+    j.rightForearm = [18, 0, 0];
+  } else {
+    j.leftThigh = [-2, 0, -2];
+    j.rightThigh = [-2, 0, 2];
+    j.leftShin = [-4, 0, 0];
+    j.rightShin = [-4, 0, 0];
+    // Along his sides toward his feet, just off his back.
+    j.leftUpperArm = [-6, 0, -12];
+    j.rightUpperArm = [-6, 0, 12];
+    // Head up to see where he's going.
+    j.head = [35, 0, 0];
+  }
+  return { bob: 0, joints: j };
+}
 const blank = (): Record<Joint, Angles> =>
   Object.fromEntries(joints.map((j) => [j, [0, 0, 0] as Angles])) as Record<Joint, Angles>;
 
@@ -338,6 +366,10 @@ export class Animator {
     } else if (m.swimming) {
       pose = this.swim(dt, m);
       state = 'swim';
+    } else if (m.fly) {
+      pose = flyPose(m.fly);
+      state = 'fly-' + m.fly;
+      this.wasAirborne = true;
     } else if (m.airborne) {
       pose = this.air(m);
       state = 'air';

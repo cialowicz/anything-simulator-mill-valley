@@ -42,7 +42,7 @@ export const playerColors = [
 
 const weapons = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg'] as const;
 /** Hero powers drawn in hand (specs/37-superheroes.md). */
-const powers = ['claws', 'web'] as const;
+const powers = ['claws', 'web', 'blaster', 'missiles'] as const;
 export type NetWeapon = (typeof weapons)[number] | (typeof powers)[number];
 export type Quaternion = [number, number, number, number];
 
@@ -72,6 +72,8 @@ export interface FootPose {
   sw?: [number, number, number];
   /** Stuck in a web in a match. */
   wb?: 1;
+  /** Flying in Steelsuit's armor: 1 hovering or cruising, 2 boosting. */
+  fl?: 1 | 2;
 }
 
 /** Numbers in a rag doll's points. */
@@ -166,6 +168,7 @@ export function parsePose(v: unknown): NetPose | null {
       ...(rd && tq ? { rd } : {}),
       ...(sw ? { sw } : {}),
       ...(o.wb === 1 ? { wb: 1 as const } : {}),
+      ...(o.fl === 1 || o.fl === 2 ? { fl: o.fl } : {}),
     };
   }
   if (o.k === 'ride') {

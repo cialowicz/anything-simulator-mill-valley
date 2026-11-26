@@ -24,6 +24,7 @@ import { blastDistance, blastRules, blastTargets, burns, falloff, fate, toughnes
 import { gearRules } from './gear';
 import { bodyOf, clawMoves, heroMatch, heroStats, powerStats, Powers, type ClawMove, type HeroId, type MeleeStats, type PowerId } from './heroes';
 import { anchorFor, capSpeed, webRules, type Swing } from './web';
+import { armorRules, flightTarget, type Flight } from './armor';
 import { Ragdoll, type DollMover } from './ragdoll';
 import type { SharedTownLink, TargetRef, Town, TownPlayer, TownVehicle } from './town';
 import type { FlightMode } from '../settings';
@@ -117,6 +118,8 @@ export interface Walker {
   swing?: Swing | null;
   /** Flying free after letting go of a swing: horizontal velocity, m/s, until you land. */
   fling?: { vx: number; vz: number } | null;
+  /** Flying in Steelsuit's armor (specs/37-superheroes.md). */
+  flight?: Flight | null;
 }
 
 export const chuteRules = {
@@ -220,7 +223,7 @@ export type HitWeapon = WeaponId | PowerId;
 
 /** One shot, for tracers, flashes and sounds. */
 export interface Shot {
-  weapon: WeaponId | MountId | 'web';
+  weapon: WeaponId | MountId | 'web' | 'blaster';
   from: V3;
   to: V3;
   hit: Target['kind'] | 'world' | null;
@@ -395,6 +398,9 @@ export class Simulation {
   webbed = 0;
   /** Seconds left lunging forward in a claw swipe. */
   private lunge = 0;
+  /** Space held last step, and pressed just this step (Steelsuit takes off on a second press in the air). */
+  private spaceHeld = false;
+  private spacePressed = false;
   /** Simulation time of the last damage. */
   lastHurt = -Infinity;
   /** Seconds left until a knocked-out player wakes up. */
@@ -436,6 +442,7 @@ export class Simulation {
       fall: null,
       swing: null,
       fling: null,
+      flight: null,
     };
     this.vehicles = layout.vehicles.map((spot) => {
       const entry = this.build(spot);
@@ -922,6 +929,7 @@ export class Simulation {
       fall: null,
       swing: null,
       fling: null,
+      flight: null,
     });
   }
 
@@ -1149,6 +1157,7 @@ export class Simulation {
       fall: null,
       swing: null,
       fling: null,
+      flight: null,
     });
     this.center();
   }
@@ -1633,7 +1642,7 @@ export class Simulation {
           z = s.z + r * dz;
         const y = this.world.ground(x, z, 1e4).y;
         if (!this.standable(x, z, y, '')) continue;
-        Object.assign(this.walker, { x, z, y, yaw: s.yaw, vy: 0, tumble: null, getUp: 1, lying: null, swing: null, fling: null });
+        Object.assign(this.walker, { x, z, y, yaw: s.yaw, vy: 0, tumble: null, getUp: 1, lying: null, swing: null, fling: null, flight: null });
         this.notice = '';
         this.center();
         return true;
@@ -1800,6 +1809,7 @@ export class Simulation {
   /** A hero's powers: punches and, picked with the number keys, slashes (specs/37-superheroes.md). */
   private usePowers(dt: number, keys: ReadonlySet<string>) {
     if (this.powers.current === 'web') return this.useWeb(dt, keys.has('Mouse0'));
+    if (this.powers.current === 'blaster' || this.powers.current === 'missiles') return this.useArmor(dt, keys.has('Mouse0'));
     if (this.walker.swing) this.letGo();
     const fire = this.powers.update(dt, keys.has('Mouse0'));
     if (!fire) return;
@@ -1830,6 +1840,34 @@ export class Simulation {
       return this.attach();
     }
     if (this.powers.update(dt, trigger && !up)) this.shootWeb();
+  }
+
+  /** Steelsuit's blaster bolts from his palm, and missiles from alternate shoulders, along the crosshair. */
+  private useArmor(dt: number, trigger: boolean) {
+    const fire = this.powers.update(dt, trigger);
+    if (!fire) return;
+    const { origin, dir } = this.aimLine();
+    const w = this.walker;
+    if (fire.power === 'missiles') {
+      const side = fire.hand === 'right' ? 1 : -1;
+      const s = Math.sin(w.yaw),
+        c = Math.cos(w.yaw);
+      const from = new V3(w.x + c * 0.3 * side - s * 0.2, w.y + 1.65, w.z - s * 0.3 * side - c * 0.2);
+      return this.launch(from, origin, dir, { ...weaponStats.rpg, range: powerStats.missiles.range });
+    }
+    const stats = powerStats.blaster;
+    const hit = this.raycast(origin, dir, stats.range);
+    const to = hit ? hit.point : origin.addScaled(dir, stats.range);
+    hit?.target?.hit(stats.damage, { x: dir.x * stats.shove, z: dir.z * stats.shove }, hit.point, false, 'blaster');
+    this.shots.push({ weapon: 'blaster', from: this.muzzle(), to, hit: hit ? (hit.target?.kind ?? 'world') : null });
+    this.npcs?.alarm?.(w.x, w.z, 40);
+  }
+
+  /** A power that aims along the crosshair is picked, and you're not swinging, flying free or boosting. */
+  get aimingPower() {
+    const p = this.powers.current;
+    const w = this.walker;
+    return (p === 'web' || p === 'blaster' || p === 'missiles') && this.mode === 'foot' && !w.swing && !w.fling && !w.flight?.boost;
   }
 
   /** Shoots a web along the crosshair: the first thing it meets is tied up. */
@@ -1898,6 +1936,54 @@ export class Simulation {
     // The velocity is what the line, the walls and the ground let you move.
     s.velocity = capSpeed(p.sub(from).scale(1 / dt));
     this.moveTo(p, dt);
+  }
+
+  /**
+   * Flying in Steelsuit's armor: hovering, cruising where the keys say, or boosting the way he
+   * looks; down onto the ground without Space, he lands (specs/37-superheroes.md).
+   */
+  private flyArmor(dt: number, keys: ReadonlySet<string>) {
+    const w = this.walker,
+      f = w.flight!;
+    f.boost = keys.has('KeyW') && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
+    const target = flightTarget(w.yaw, this.lookPitch, f.boost, axis(keys, 'KeyW', 'KeyS'), axis(keys, 'KeyD', 'KeyA'), axis(keys, 'Space', 'KeyC'));
+    const k = 1 - Math.exp(-(f.boost ? armorRules.boostRespond : armorRules.respond) * dt);
+    const v = f.velocity.add(target.sub(f.velocity).scale(k));
+    const from = new V3(w.x, w.y, w.z);
+    let { x, y, z } = from.add(v.scale(dt));
+    y = Math.min(y, armorRules.ceiling);
+    for (let pass = 0; pass < 3; pass++) {
+      const hit = this.world.solid(x, z, 0.35, y + 0.3, y + 1.7);
+      if (!hit) break;
+      x += hit.nx * hit.depth;
+      z += hit.nz * hit.depth;
+    }
+    const { minX, maxX, minZ, maxZ } = this.layout.bounds;
+    x = clamp(x, minX, maxX);
+    z = clamp(z, minZ, maxZ);
+    const floor = this.world.ground(x, z, Math.max(y, w.y) + 0.7).y;
+    const surface = this.surfaceAt(x, z);
+    if (floor < surface - 1.25 && y <= surface - 1.25) {
+      // Down into the water.
+      Object.assign(w, { x, z, y: surface - 1.25, vy: 0, flight: null, swimming: true, airborne: false });
+      this.water?.ripple?.(x, z, 1.5);
+      return;
+    }
+    if (y <= floor) {
+      if (keys.has('Space')) y = floor;
+      else {
+        // Landed: walk off, hurt only by coming down too hard.
+        const down = -v.y;
+        const safe = this.body.landing;
+        if (down > safe) this.hurt(6 * (down - safe));
+        Object.assign(w, { x, z, y: floor, vy: 0, flight: null, airborne: false, speed: 0, forward: 0, side: 0 });
+        return;
+      }
+    }
+    const p = new V3(x, y, z);
+    f.velocity = p.sub(from).scale(1 / dt);
+    this.moveTo(p, dt);
+    w.airborne = true;
   }
 
   /** Flying free after letting go: gravity, a little steering, until you land. */
@@ -2464,7 +2550,7 @@ export class Simulation {
       } else this.park(physics);
       this.mode = 'foot';
     }
-    Object.assign(this.walker, { x: p.x, z: p.z, yaw: p.yaw, vy: 0, y: this.world.ground(p.x, p.z, 1e4).y, tumble: null, getUp: 1, lying: null, fall: null, swing: null, fling: null });
+    Object.assign(this.walker, { x: p.x, z: p.z, yaw: p.yaw, vy: 0, y: this.world.ground(p.x, p.z, 1e4).y, tumble: null, getUp: 1, lying: null, fall: null, swing: null, fling: null, flight: null });
     this.center();
   }
 
@@ -2521,7 +2607,7 @@ export class Simulation {
    */
   tumble(velocity: V3, mode?: 'tuck' | 'flop', struck?: { velocity: V3; away: V3 }) {
     const w = this.walker;
-    w.swing = w.fling = null;
+    w.swing = w.fling = w.flight = null;
     const horizontal = Math.hypot(velocity.x, velocity.z);
     const kind = mode ?? (horizontal > 11 ? 'flop' : 'tuck');
     const radius = kind === 'tuck' ? 0.42 : 0.3;
@@ -2566,6 +2652,9 @@ export class Simulation {
       if (this.noticeTime <= 0) this.notice = '';
     }
     if (this.nextGate) this.elapsed += dt;
+    const space = keys.has('Space');
+    this.spacePressed = space && !this.spaceHeld;
+    this.spaceHeld = space;
     if (this.webbed > 0) this.webbed = Math.max(0, this.webbed - dt);
     // Anything that put you back on foot (being busted, say) ends a ride.
     if (this.mode !== 'passenger') this.passenger = null;
@@ -2918,6 +3007,13 @@ export class Simulation {
     }
     if (w.swing) return this.swingStep(dt, keys);
     if (w.fling) return this.flyStep(dt, keys);
+    // Steelsuit: a second Space in the air and he flies.
+    if (!w.flight && this.heroId === 'steelsuit' && this.spacePressed && w.airborne && !w.swimming && !w.fall) {
+      const sn = Math.sin(w.yaw),
+        cs = Math.cos(w.yaw);
+      w.flight = { velocity: new V3(-sn * w.forward + cs * w.side, w.vy, -cs * w.forward - sn * w.side), boost: false };
+    }
+    if (w.flight) return this.flyArmor(dt, keys);
     const forward = axis(keys, 'KeyW', 'KeyS'),
       right = axis(keys, 'KeyD', 'KeyA');
     const length = Math.max(1, Math.hypot(forward, right));

@@ -92,6 +92,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     ...(t?.doll ? { rd: t.doll.relative() } : {}),
     ...(w.swing ? { sw: [r2(w.swing.anchor.x), r2(w.swing.anchor.y), r2(w.swing.anchor.z)] as [number, number, number] } : {}),
     ...(game.webbed > 0 ? { wb: 1 as const } : {}),
+    ...(w.flight ? { fl: w.flight.boost ? (2 as const) : (1 as const) } : {}),
   };
 }
 
@@ -240,7 +241,7 @@ export interface PlayerMarker {
   yaw: number;
 }
 
-const handWeapons: string[] = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg', 'claws', 'web'];
+const handWeapons: string[] = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg', 'claws', 'web', 'blaster'];
 
 export class RemotePlayers implements Rides {
   private readonly remotes = new Map<string, Remote>();
@@ -315,10 +316,14 @@ export class RemotePlayers implements Rides {
   private place(dt: number, r: Remote, p: NetPose, eye: { x: number; y: number; z: number }) {
     if (p.k === 'foot') {
       this.dropVehicle(r);
-      const hold: Hold | undefined = p.w && p.w !== 'claws' && p.w !== 'web' ? { weapon: p.w, pitch: p.pitch, swing: -1, recoil: 0 } : undefined;
+      const hold: Hold | undefined = p.w && p.w !== 'claws' && p.w !== 'web' && p.w !== 'blaster' && p.w !== 'missiles' ? { weapon: p.w, pitch: p.pitch, swing: -1, recoil: 0 } : undefined;
       r.walker.claws = p.w === 'claws';
       r.walker.web = p.sw ? new V3(...p.sw) : null;
       r.walker.webbed = p.wb === 1;
+      // Flying: his velocity from the pose's speeds along and across his heading, and climb.
+      const s = Math.sin(p.yaw),
+        c = Math.cos(p.yaw);
+      r.walker.flying = p.fl ? { velocity: new V3(-s * p.fw + c * p.sd, p.vy, -c * p.fw - s * p.sd), boost: p.fl === 2 } : null;
       r.walker.update(dt, walkerOf(p), true, hold);
       return;
     }
