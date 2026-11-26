@@ -1,4 +1,4 @@
-// Bolinas Ridge Air Base's buildings (specs/38-military-base.md): low-poly, base at the origin,
+// Bolinas Mesa Air Base's buildings (specs/38-military-base.md): low-poly, base at the origin,
 // front (the doors, the entrance) toward -z. Their solid parts are in `militaryColliders`.
 import { MeshData, orientToward, shade, type Color, type Paint, type Vec3 } from '../lowpoly';
 import { boxCollider, type Collider } from '../../physics/world';

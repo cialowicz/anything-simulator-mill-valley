@@ -24,7 +24,7 @@ export const propKinds = [
   'raceGate',
   'fuelPump',
   'picnicTable',
-  // Bolinas Ridge Air Base's buildings (./military.ts).
+  // Bolinas Mesa Air Base's buildings (./military.ts).
   ...militaryKinds,
 ] as const;
 export type PropKind = (typeof propKinds)[number];

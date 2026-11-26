@@ -320,6 +320,14 @@ describe('naming the water', () => {
     expect(name(37.94, -122.52)).toBe('San Francisco Bay'); // off the made-up north coast
   });
 
+  it('names the drowned watershed lakes Lagunitas Fjord, and the lagoon and sea beyond them the Pacific', () => {
+    expect(name(37.9445, -122.6295)).toBe('Lagunitas Fjord'); // Alpine Lake
+    expect(name(37.953, -122.604)).toBe('Lagunitas Fjord'); // Bon Tempe Lake
+    expect(name(37.9555, -122.5745)).toBe('Lagunitas Fjord'); // Phoenix Lake
+    expect(name(37.92, -122.69)).toBe('Pacific Ocean'); // Bolinas Lagoon
+    expect(name(37.99, -122.62)).toBe('Pacific Ocean'); // where Fairfax was
+  });
+
   it("lets the swell in off the west edge and the Golden Gate's mouth, not from the bay", () => {
     expect(pacificEdge(at(37.9, -122.684).x)).toBe(true);
     expect(pacificEdge(at(37.81435, -122.53).x)).toBe(true); // south of Point Bonita

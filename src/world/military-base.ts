@@ -1,4 +1,4 @@
-// Bolinas Ridge Air Base's buildings (specs/38-military-base.md): where each stands, in the
+// Bolinas Mesa Air Base's buildings (specs/38-military-base.md): where each stands, in the
 // base's own frame, laid square to the runway. The renderer draws them and the physics makes
 // them solid from the same list.
 import type { Airfield } from './map';
@@ -85,20 +85,17 @@ const layout: { kind: PropKind; t: number; s: number; turn?: number }[] = [
   { kind: 'radarDome', t: 330, s: 270 },
   { kind: 'obstacleCourse', t: -150, s: 335 },
   { kind: 'firingRange', t: 120, s: 345 },
-  // The gate is at the flight line's west end, where the road along the runway comes in:
-  // the guard house stands inside it, its barrier on the road side.
-  { kind: 'guardHouse', t: -385, s: 66, turn: -1 },
+  // The gate is in the middle of the back fence, where the road comes in: the guard house
+  // stands inside it, its barrier on the road side.
+  { kind: 'guardHouse', t: 14, s: 399 },
 ];
 
-/**
- * The fence: panels along the back of the grounds and up both ends toward the runway; at the
- * west end it stops short, leaving the gate for the road beside the runway.
- */
+/** The fence: panels along the back of the grounds (a gap for the gate) and up both ends toward the runway. */
 function fence() {
   const out: { kind: PropKind; t: number; s: number; turn: number }[] = [];
-  for (let t = -393; t <= 393; t += 10) out.push({ kind: 'fence', t, s: 410, turn: 0 });
-  for (let s = 75; s <= 405; s += 10) out.push({ kind: 'fence', t: -398, s, turn: 1 });
-  for (let s = 45; s <= 405; s += 10) out.push({ kind: 'fence', t: 398, s, turn: 1 });
+  // A few meters in from the pad's edge, where the ground is still level.
+  for (let t = -390; t <= 390; t += 10) if (Math.abs(t) > 10) out.push({ kind: 'fence', t, s: 407, turn: 0 });
+  for (const t of [-395, 395]) for (let s = 45; s <= 405; s += 10) out.push({ kind: 'fence', t, s, turn: 1 });
   return out;
 }
 

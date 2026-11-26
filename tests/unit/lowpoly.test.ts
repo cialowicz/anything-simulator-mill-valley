@@ -208,3 +208,13 @@ describe('placement helpers', () => {
     expectOutward(box, [1, 2, 3]);
   });
 });
+
+describe('appending a big mesh', () => {
+  it("doesn't overflow the stack copying hundreds of thousands of vertices' colors", () => {
+    const big = new MeshData();
+    for (let i = 0; i < 20000; i++) big.box(i, 0, 0, 1, 1, 1, 0x808080);
+    const into = new MeshData().append(big);
+    expect(into.colors.length).toBe(big.colors.length);
+    expect(into.positions.length).toBe(big.positions.length);
+  });
+});

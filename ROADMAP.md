@@ -160,7 +160,8 @@ Military base and armed vehicles, in phases with a check-in after each:
 
 1. ~~Retractable gear on G for the A-37B and the C-130 (the F-16 too, once it's here), with a belly landing if you forget, a gear warning horn, and legs that fold into the airplane ([flight](specs/05-flight.md#retractable-gear)).~~ Done.
 2. ~~An RPG for the player on foot (**5**), its rocket blowing up like the car's rocket pod ([weapons](specs/18-weapons.md)).~~ Done; rocket blasts now count in deathmatch up to 300 m (they were capped at the shotgun's 35 m).
-3. ~~A military base in the far northwest, on a coastal plain along the north shore: a long runway, hangars, aircraft shelters, a control tower, barracks and more, with a road to Shoreline Highway ([military base](specs/38-military-base.md)).~~ Done.
+3. ~~A military base in the far northwest, on a coastal plain along the north shore, with a road to Shoreline Highway.~~ Done, then moved:
+   - ~~A bigger map: west to Bolinas and its mesa, north over the Mt. Tamalpais watershed, cut off by a made-up coast from Palomarin to Greenbrae (Fairfax, San Rafael and Richmond become sea), the watershed's lakes drowned into fjords, Route 1 wrapping round into Bolinas–Fairfax Road and US 101 ending at Greenbrae, Stinson Beach Airport removed, and the air base rebuilt as Bolinas Mesa Air Base on the mesa ([map](specs/03-mill-valley-map.md), [base](specs/38-military-base.md)).~~ Done.
 4. A Humvee with a light machine gun and a tank with a turret and exploding shells, both aimed where you look.
 5. An Apache with a 30 mm chain gun and rocket pods.
 6. An F-16 with a 20 mm Vulcan and heat-seeking missiles.
