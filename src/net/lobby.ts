@@ -35,6 +35,8 @@ export const lobbyRules = {
   /** Messages a player may send in any `chatWindow` seconds. */
   chatBurst: 5,
   chatWindow: 5,
+  /** In co-op, how close (m) a helper must be to a friend's body, where the server has them both. */
+  helpReach: 4,
 };
 
 export type GameMode = 'coop' | 'deathmatch' | 'ctf';
@@ -183,6 +185,16 @@ export class Lobby {
       changed = true;
     }
     return changed;
+  }
+
+  /**
+   * In co-op, whether player `from`, on their feet at `a`, can help up player `to`, lying at `b`
+   * (src/gameplay/help-up.ts).
+   */
+  helpOk(from: string, to: string, a: NetPose, b: NetPose) {
+    if (!this.coop || from === to || !this.seat(from) || !this.seat(to)) return false;
+    if (a.k !== 'foot' || a.tq !== null || b.k !== 'foot' || b.tq === null || b.gu !== undefined) return false;
+    return Math.hypot(a.x - b.x, a.z - b.z) <= lobbyRules.helpReach && Math.abs(a.y - b.y) <= lobbyRules.helpReach;
   }
 
   /** The party's progress, while co-op is on. */

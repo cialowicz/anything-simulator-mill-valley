@@ -185,7 +185,9 @@ export type TownEffect =
   | { k: 'damage'; n: number }
   | { k: 'shove'; v: [number, number, number] }
   /** In a match, another player hit you for `n` with `w`, shoving you by `push` (m/s). */
-  | { k: 'shot'; by: string; n: number; push: [number, number]; w: string };
+  | { k: 'shot'; by: string; n: number; push: [number, number]; w: string }
+  /** In co-op, player `by`, standing at `at` (x, z), is helping you up. */
+  | { k: 'help'; by: string; at: [number, number] };
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const within = (v: unknown, lo: number, hi: number): v is number => finite(v) && v >= lo && v <= hi;

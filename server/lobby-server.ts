@@ -191,6 +191,14 @@ export function attachLobby(server: Server, options: Options = {}) {
       for (const other of connections) if (other.id === m.to) send(other, { t: 'you', list: [{ k: 'shot', by: id, n: m.n, push: m.push, w: m.w }] });
       return;
     }
+    if (m.t === 'help') {
+      // In co-op, a friend's help goes to the one lying down, from where the server had them both.
+      const a = poses.get(id)?.p,
+        b = poses.get(m.to)?.p;
+      if (!a || !b || !lobby.helpOk(id, m.to, a, b)) return;
+      for (const other of connections) if (other.id === m.to) send(other, { t: 'you', list: [{ k: 'help', by: id, at: [a.x, a.z] }] });
+      return;
+    }
     if (m.t === 'down') {
       if (lobby.down(id, m.by, now())) share();
       return;

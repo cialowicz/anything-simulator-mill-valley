@@ -82,6 +82,11 @@ export interface FootPose {
   /** Mr. Hangreen's pounds so far (each new one shows its dust), and a car he holds or has just thrown: model, position, rotation. */
   pd?: number;
   hc?: { m: string; p: [number, number, number]; q: Quaternion };
+  /** Helping a friend up in co-op: 0–1 through bending down and pulling them up. */
+  hp?: number;
+  /** Getting up, 0–1: `tq` is how the body lay, (x, y, z) its pelvis; `hu` when a friend pulls you up. */
+  gu?: number;
+  hu?: 1;
 }
 
 /** Numbers in a rag doll's points. */
@@ -192,6 +197,8 @@ export function parsePose(v: unknown): NetPose | null {
       ...(o.gl === 1 ? { gl: 1 as const } : {}),
       ...(Number.isInteger(o.pd) && within(o.pd, 0, 1e9) ? { pd: o.pd as number } : {}),
       ...heldCar(o.hc, e),
+      ...(within(o.hp, 0, 1) ? { hp: o.hp as number } : {}),
+      ...(tq && within(o.gu, 0, 1) ? { gu: o.gu as number, ...(o.hu === 1 ? { hu: 1 as const } : {}) } : {}),
       ...(Array.isArray(o.gp) && o.gp.length === 3 && within(o.gp[0], -e, e) && within(o.gp[1], -1000, 20_000) && within(o.gp[2], -e, e)
         ? { gp: [o.gp[0], o.gp[1], o.gp[2]] as [number, number, number] }
         : {}),

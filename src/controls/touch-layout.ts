@@ -160,6 +160,7 @@ const promptWords: [RegExp, string][] = [
   [/^A\/D turn · W faster · S slower$/, 'Stick: turn, faster, slower'],
   [/^R · Race again$/, 'Retry · Race again'],
   [/ R to race again$/, ' Retry to race again'],
+  [/ · Space to wake up downtown$/, ' · Jump to wake up downtown'],
 ];
 
 /** The HUD's prompt with buttons named in place of keys. */

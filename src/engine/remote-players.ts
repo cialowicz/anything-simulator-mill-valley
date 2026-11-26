@@ -21,6 +21,7 @@ import { allyOf, playerColor, presenceRules, type FootPose, type NetPose, type Q
 import { pillion, type Ride, type Rides } from '../gameplay/seats';
 import { drawnSpinStep } from '../gameplay/graphics';
 import { weaponIds, type WeaponId } from '../gameplay/weapons';
+import type { DownedFriend } from '../gameplay/help-up';
 
 /** Heading from a rotation: 0 faces north (-z), positive turns left. */
 function headingOf(q: Quat) {
@@ -60,11 +61,15 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
   if (e) return vehiclePose(game, e, drawn);
   const w = game.walker;
   const t = w.tumble;
+  // Getting up: how the body lay and where its pelvis was, so others see the rise.
+  const rising = !t && w.getUp < 1 && w.lying ? w.lying : null;
+  const lay = rising ? (w.lyingDoll?.center ?? new V3(w.x, w.y + 0.35, w.z)) : null;
+  const at = t ? t.center : (lay ?? w);
   return {
     k: 'foot',
-    x: t ? t.center.x : w.x,
-    y: t ? t.center.y : w.y,
-    z: t ? t.center.z : w.z,
+    x: at.x,
+    y: at.y,
+    z: at.z,
     yaw: w.yaw,
     fw: w.forward,
     sd: w.side,
@@ -76,8 +81,10 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     open: w.fall?.open ?? 0,
     w: hold?.weapon ?? game.powers.current,
     pitch: hold ? Math.max(-4, Math.min(4, hold.pitch)) : 0,
-    tq: t ? [t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w] : null,
-    ...(t?.doll ? { rd: t.doll.relative() } : {}),
+    tq: t ? [t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w] : rising ? [rising.x, rising.y, rising.z, rising.w] : null,
+    ...(t?.doll ? { rd: t.doll.relative() } : rising && w.lyingDoll ? { rd: w.lyingDoll.relative() } : {}),
+    ...(rising ? { gu: w.getUp, ...(w.helpedUp ? { hu: 1 as const } : {}) } : {}),
+    ...(w.help !== undefined ? { hp: Math.round(w.help * 100) / 100 } : {}),
     ...(w.swing ? { sw: [r2(w.swing.anchor.x), r2(w.swing.anchor.y), r2(w.swing.anchor.z)] as [number, number, number] } : {}),
     ...(game.webbed > 0 ? { wb: 1 as const } : {}),
     ...(w.flight ? { fl: w.flight.boost ? (2 as const) : (1 as const) } : {}),
@@ -128,8 +135,26 @@ export function escortPoses(game: Simulation, drawn: (id: string) => { position:
   return out;
 }
 
-/** A Walker for the character animation, from a pose on foot; `height` sizes a rag doll (Mr. Hangreen's is bigger). */
-function walkerOf(p: FootPose, height = 1.75): Walker {
+/**
+ * A Walker for the character animation, from a pose on foot; `height` sizes a rag doll (the
+ * Mr. Hangreen's is bigger), and `ground` stands a rising body on its feet.
+ */
+function walkerOf(p: FootPose, height = 1.75, ground?: (x: number, z: number, y: number) => number): Walker {
+  if (p.gu !== undefined && p.tq) {
+    // Getting up from where the body lay, (x, y, z) its pelvis.
+    const doll = p.rd ? Ragdoll.fromPoints(height, new V3(p.x, p.y, p.z), p.rd) : null;
+    return {
+      ...walkerOf({ ...p, tq: null }),
+      y: ground ? ground(p.x, p.z, p.y + 0.5) : p.y - 0.35,
+      speed: 0,
+      forward: 0,
+      side: 0,
+      getUp: p.gu,
+      lying: new BodyQuat(...p.tq),
+      lyingDoll: doll,
+      helpedUp: p.hu === 1,
+    };
+  }
   const tumble: Tumble | null = p.tq
     ? {
         mode: 'flop',
@@ -160,6 +185,7 @@ function walkerOf(p: FootPose, height = 1.75): Walker {
     getUp: 1,
     lying: null,
     fall: p.fall ? { vx: 0, vz: 0, opened: p.fall === 2, open: p.open } : null,
+    ...(p.hp !== undefined ? { help: p.hp } : {}),
   };
 }
 
@@ -386,7 +412,7 @@ export class RemotePlayers implements Rides {
         r.heldCar.rig.root.setPosition(held.p[0], held.p[1], held.p[2]);
         r.heldCar.rig.root.setRotation(new Quat(held.q[0], held.q[1], held.q[2], held.q[3]));
       }
-      r.walker.update(dt, walkerOf(p, r.walker.bodyHeight), true, hold);
+      r.walker.update(dt, walkerOf(p, r.walker.bodyHeight, (x, z, y) => this.world.ground(x, z, y).y), true, hold);
       return;
     }
     if (p.k === 'seat') {
@@ -568,6 +594,19 @@ export class RemotePlayers implements Rides {
     return before?.k === 'ride' && before.model === p.model
       ? position.sub(new V3(before.x, before.y, before.z)).scale(10)
       : new BodyQuat(...p.q).rotate(new V3(0, 0, -1)).scale(p.speed);
+  }
+
+  /** Friends lying down (knocked out or over, not yet getting up), where they're drawn: to help up in co-op. */
+  downed(): DownedFriend[] {
+    const client = this.client();
+    if (!client?.view) return [];
+    const out: DownedFriend[] = [];
+    for (const player of client.view.players) {
+      const p = this.remotes.get(player.id)?.pose;
+      if (p?.k === 'foot' && p.tq !== null && p.gu === undefined && allyOf(client.view, client.id, player.id))
+        out.push({ id: player.id, name: player.name, x: p.x, y: p.y, z: p.z });
+    }
+    return out;
   }
 
   /** Others on foot, where they're drawn, for running into them in a match. */

@@ -19,7 +19,7 @@ Your character can get hurt now. Jump out of a speeding car and you tuck and rol
 | Landing from a fall faster than 9 m/s, or slamming into a wall while tumbling faster than 6 m/s | 6 × (speed − limit) |
 
 - After a hit you can't be hurt again for 1.5 s, so one crash counts once.
-- At 0 health you are **knocked out**. Any vehicle you were in stays where it is. After 3 s you wake up on the starting sidewalk with full health.
+- At 0 health you are **knocked out**: on foot you fall where you stand as a rag doll, and any vehicle you were in stays where it is. After 3 s you wake up on the starting sidewalk with full health. In co-op with friends in the game you stay down for 30 s so one can [help you up](31-multiplayer.md#helping-each-other-up).
 
 ## Getting out at speed
 
