@@ -2,7 +2,7 @@
 
 **Status** — Approved; building
 
-Bolinas Mesa Air Base is a made-up air base on the Bolinas mesa, west-north-west of the town of Bolinas: a long runway along the open western half of the mesa, near the cliffs over Duxbury Reef, with the base on its inland side. Later phases park the Humvee, the tank, the Apache, the F-16 and the AC-130 gunship there ([roadmap](../ROADMAP.md)).
+Bolinas Mesa Air Base is a made-up air base on the Bolinas mesa, west-north-west of the town of Bolinas: a long runway along the open western half of the mesa, near the cliffs over Duxbury Reef, with the base on its inland side. Three Humvees and three tanks park in front of its motor pool ([military vehicles](39-military-vehicles.md)); later phases add the Apache, the F-16 and the AC-130 gunship ([roadmap](../ROADMAP.md)).
 
 ## The site
 

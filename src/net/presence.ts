@@ -105,6 +105,8 @@ export interface RidePose {
   ramp: number;
   /** Retractable gear: 1 down, 0 up (down when missing). */
   gr?: number;
+  /** A turret's yaw from the hull and its gun's pitch, radians. */
+  tu?: [number, number];
 }
 
 /** Riding as a passenger in the vehicle player `of` drives, in seat `seat` (1 is the front passenger). */
@@ -191,6 +193,7 @@ export function parsePose(v: unknown): NetPose | null {
     if (o.vid !== undefined && (typeof o.vid !== 'string' || !/^[A-Za-z0-9-]{1,32}$/.test(o.vid))) return null;
     if (o.th !== undefined && !within(o.th, -10, 10)) return null;
     if (o.gr !== undefined && !within(o.gr, 0, 1)) return null;
+    if (o.tu !== undefined && !(Array.isArray(o.tu) && o.tu.length === 2 && within(o.tu[0], -7, 7) && within(o.tu[1], -2, 2))) return null;
     return {
       k: 'ride',
       model: o.model,
@@ -207,6 +210,7 @@ export function parsePose(v: unknown): NetPose | null {
       siren: o.siren,
       ramp: o.ramp,
       ...(o.gr !== undefined ? { gr: o.gr as number } : {}),
+      ...(o.tu !== undefined ? { tu: [o.tu[0], o.tu[1]] as [number, number] } : {}),
     };
   }
   if (o.k === 'seat') {
@@ -289,6 +293,7 @@ export function blendPose(a: NetPose, b: NetPose, t: number): NetPose {
       steer: lerp(a.steer, b.steer, t),
       ramp: lerp(a.ramp, b.ramp, t),
       ...(a.gr !== undefined || b.gr !== undefined ? { gr: lerp(a.gr ?? 1, b.gr ?? 1, t) } : {}),
+      ...(a.tu && b.tu ? { tu: [lerpAngle(a.tu[0], b.tu[0], t), lerp(a.tu[1], b.tu[1], t)] as [number, number] } : {}),
     };
   }
   if (a.k === 'seat' && b.k === 'seat') {

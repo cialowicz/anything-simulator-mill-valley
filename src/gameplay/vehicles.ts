@@ -23,6 +23,8 @@ export type CarStyle =
   | 'police'
   | 'rs6'
   | 'nightcar'
+  | 'humvee'
+  | 'tank'
   | BikeStyle;
 
 /** Two-wheelers: bicycles, then motorcycles. */
@@ -75,6 +77,28 @@ export interface CarSpec {
   offroadGrip?: number;
   /** Seats, the driver's included: how many players can ride in it together. */
   seats: number;
+  /**
+   * Steers its tracks instead of its wheels: A and D turn the hull, pivoting in place when
+   * stopped ([military vehicles](../../specs/39-military-vehicles.md)).
+   */
+  tracks?: boolean;
+  /** A weapon on a turret that swings to where you look. */
+  turret?: TurretSpec;
+}
+
+/** A turret and its gun ([military vehicles](../../specs/39-military-vehicles.md#the-turret)). */
+export interface TurretSpec {
+  weapon: 'lmg' | 'cannon';
+  /** Where the turret turns about the hull's up axis, model frame. */
+  ring: Vec3;
+  /** Where the gun pivots up and down, in the turret's frame (from the ring). */
+  gun: Vec3;
+  /** From the gun's pivot forward to its muzzle, m. */
+  barrel: number;
+  /** How fast the turret and gun turn, rad/s. */
+  slew: number;
+  /** The gun's lowest and highest angle from the hull, radians. */
+  elevation: [number, number];
 }
 
 export interface PlaneSpec {
@@ -734,6 +758,63 @@ export const specs = {
     topSpeed: 50,
     steer: 0.42,
     seats: 2,
+  }),
+  humvee: car('humvee', {
+    name: 'Humvee',
+    paint: 0x5d6a3a,
+    length: 4.84,
+    width: 2.3,
+    height: 1.9,
+    wheelbase: 3.3,
+    track: 1.86,
+    wheelRadius: 0.47,
+    frontOverhang: 0.78,
+    clearance: 0.41,
+    mass: 2600,
+    power: 140000,
+    drive: 'all',
+    cgHeight: 0.95,
+    cgBehind: 0.1,
+    springHz: 1.2,
+    travel: 0.3,
+    damping: 0.5,
+    grip: 1.2,
+    cornering: 0.7,
+    topSpeed: 31,
+    steer: 0.6,
+    offroadGrip: 1.35,
+    seat: 1.42,
+    seats: 4,
+    turret: { weapon: 'lmg', ring: [0, 1.9, 0.2], gun: [0, 0.42, -0.15], barrel: 1.05, slew: 3, elevation: [(-10 * Math.PI) / 180, (45 * Math.PI) / 180] },
+  }),
+  tank: car('tank', {
+    name: 'M1 Abrams tank',
+    paint: 0xb59b6a,
+    length: 7.9,
+    width: 3.66,
+    height: 2.44,
+    wheelbase: 4.6,
+    track: 2.9,
+    wheelRadius: 0.42,
+    frontOverhang: 1.65,
+    clearance: 0.48,
+    mass: 40000,
+    power: 1100000,
+    drive: 'all',
+    cgHeight: 1.1,
+    cgBehind: 0,
+    springHz: 1.4,
+    travel: 0.25,
+    damping: 0.55,
+    grip: 1.0,
+    cornering: 0.5,
+    topSpeed: 19,
+    steer: 0,
+    offroadGrip: 1.5,
+    seat: 1.7,
+    seats: 4,
+    tracks: true,
+    turret: { weapon: 'cannon', ring: [0, 1.55, 0.6], gun: [0, 0.45, -1.4], barrel: 5.3, slew: 0.7, elevation: [(-8 * Math.PI) / 180, (20 * Math.PI) / 180] },
   }),
   plane: plane({
     style: 'cessna',

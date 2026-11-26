@@ -22,6 +22,7 @@ import { Armory, binocularRules, fistStats, weaponIds, weaponStats, type WeaponI
 import { conditionLoss, damageRules, enginePower, type Dent } from './damage';
 import { blastDistance, blastRules, blastTargets, burns, falloff, fate, toughness, type BlastPower } from './explosions';
 import { gearRules } from './gear';
+import { aimOf, gunDirection, muzzleOf, slewTurret, turretWeapons, type TurretAim } from './turrets';
 import { bodyOf, clawMoves, heroMatch, heroStats, powerStats, Powers, type ClawMove, type HeroId, type MeleeStats, type PowerId } from './heroes';
 import { anchorFor, capSpeed, webRules, type Swing } from './web';
 import { armorRules, flightTarget, type Flight } from './armor';
@@ -186,13 +187,20 @@ export interface VehicleEntry {
   aboard?: string;
   /** A cruiser chasing you or blocking the road: officers inside, never yours, never parked home. */
   pursuer?: boolean;
+  /** A turret's aim, relative to the hull ([military vehicles](../../specs/39-military-vehicles.md)). */
+  turret?: TurretAim;
+  /** Seconds until the turret's weapon fires again (the cannon's reload, the machine gun's next shot). */
+  reload?: number;
 }
 
-/** A rocket in flight. */
+/** A rocket (or a shell) in flight. */
 export interface Rocket {
   position: V3;
   velocity: V3;
   travelled: number;
+  /** How far it flies, and how it bursts, if not as the car's rockets do. */
+  range?: number;
+  power?: BlastPower;
 }
 
 /** What the simulation needs from a car about to be taken. */
@@ -2485,7 +2493,8 @@ export class Simulation {
     this.garageWait = 0;
     this.garageLatch = g;
     this.visitGarage(c, g);
-    this.onGarage?.(g, c);
+    // Vehicles that come armed get no parts menu.
+    if (c.spec.kind !== 'car' || !c.spec.turret) this.onGarage?.(g, c);
   }
 
   private random() {
@@ -2561,6 +2570,69 @@ export class Simulation {
     this.npcs?.alarm?.(at.x, at.z, 40);
   }
 
+  /**
+   * A turret swings to where you look (the point under the crosshair, or along the look) and
+   * fires while the left button is held: the machine gun at its rate, the cannon one shell
+   * per reload ([military vehicles](../../specs/39-military-vehicles.md)). The machine gun's
+   * shots show and sound as the car's machine guns, the cannon's as a rocket's launch.
+   */
+  private useTurret(c: VehicleEntry, dt: number, keys: ReadonlySet<string>) {
+    const spec = c.spec;
+    const p = c.physics;
+    if (spec.kind !== 'car' || !spec.turret || !(p instanceof Car)) return;
+    const t = spec.turret;
+    const aim = (c.turret ??= { yaw: 0, pitch: 0 });
+    const b = p.body;
+    let local: V3;
+    if (this.aimRay) {
+      // At whatever the crosshair is on, from the gun's pivot.
+      const dir = this.aimRay.dir.normalize();
+      const hit = this.raycast(this.aimRay.origin.addScaled(dir, spec.length), dir, 500);
+      const target = hit ? hit.point : this.aimRay.origin.addScaled(dir, 500 + spec.length);
+      const pivot = p.toWorld(new V3(t.ring[0], t.ring[1] + t.gun[1], t.ring[2]));
+      local = b.orientation.unrotate(target.sub(pivot));
+    } else {
+      // Along the look: its heading from the hull's, and its pitch from the horizon.
+      const level = b.orientation.rotate(new V3(-Math.sin(this.lookYaw), 0, -Math.cos(this.lookYaw)));
+      const flat = Math.hypot(level.x, level.z) || 1;
+      const c0 = Math.cos(this.lookPitch);
+      local = b.orientation.unrotate(new V3((level.x / flat) * c0, Math.sin(this.lookPitch), (level.z / flat) * c0));
+    }
+    slewTurret(aim, aimOf(local), t, dt);
+    const held = keys.has('Mouse0') && c.condition > 0;
+    c.reload = Math.max(held ? -dt : 0, (c.reload ?? 0) - dt);
+    if (!held) return;
+    const fire = () => {
+      const m = muzzleOf(t, aim);
+      const from = p.toWorld(new V3(m.x, m.y, m.z));
+      const g = gunDirection(aim);
+      return { from, dir: b.orientation.rotate(new V3(g.x, g.y, g.z)).normalize() };
+    };
+    if (t.weapon === 'lmg') {
+      const w = turretWeapons.lmg;
+      while (c.reload <= 1e-9) {
+        c.reload += w.rate;
+        const { from, dir } = fire();
+        const d = this.jitter(dir, w.spread);
+        const hit = this.raycast(from, d, w.range);
+        // Monster weaknesses treat machine-gun bullets like the pistol's, as the car's guns.
+        if (hit?.target) hit.target.hit(w.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false, 'pistol');
+        this.shots.push({ weapon: 'guns', from, to: hit ? hit.point : from.addScaled(d, w.range), hit: hit ? (hit.target?.kind ?? 'world') : null });
+      }
+    } else {
+      if (c.reload > 1e-9) return;
+      const w = turretWeapons.cannon;
+      c.reload = w.reload;
+      const { from, dir } = fire();
+      this.rockets.push({ position: from, velocity: dir.scale(w.speed), travelled: 0, range: w.range, power: w.power });
+      this.shots.push({ weapon: 'rockets', from, to: from.addScaled(dir, 3), hit: null });
+      // The recoil rocks the hull back.
+      b.wake();
+      b.velocity = b.velocity.addScaled(dir, -0.35);
+    }
+    this.npcs?.alarm?.(b.position.x, b.position.z, 60);
+  }
+
   /** Rockets fly straight and burst on the first thing they reach, or at the end of their range. */
   private flyRockets(dt: number) {
     const stats = mountStats.rockets;
@@ -2569,8 +2641,8 @@ export class Simulation {
       const step = speed * dt;
       const dir = r.velocity.scale(1 / speed);
       const hit = this.raycast(r.position, dir, step);
-      if (hit || r.travelled + step >= stats.range) {
-        this.burst(hit ? hit.point : r.position.addScaled(dir, step));
+      if (hit || r.travelled + step >= (r.range ?? stats.range)) {
+        this.burst(hit ? hit.point : r.position.addScaled(dir, step), r.power);
         this.rockets.splice(this.rockets.indexOf(r), 1);
         continue;
       }
@@ -2580,9 +2652,9 @@ export class Simulation {
   }
 
   /** A rocket's burst: damage falling off to nothing at the blast radius, shoving things away. */
-  private burst(point: V3) {
+  private burst(point: V3, power?: BlastPower) {
     const { damage, radius } = mountStats.rockets;
-    this.blast(point, { damage, radius: radius!, shove: 6 }, { rocket: true });
+    this.blast(point, power ?? { damage, radius: radius!, shove: 6 }, { rocket: true });
   }
 
   // ---------------------------------------------------------------------------------------
@@ -2912,6 +2984,7 @@ export class Simulation {
     if (c && this.mode === c.id && !this.riding(c)) {
       this.checkGarage(c, dt);
       this.useMount(c, dt, keys);
+      this.useTurret(c, dt, keys);
       this.keepInBounds(c);
       this.updateFlight(c);
       if (c.physics instanceof Car && this.frameImpact > 8) this.hurt(5 * (this.frameImpact - 8));

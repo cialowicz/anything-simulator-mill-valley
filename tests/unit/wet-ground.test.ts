@@ -155,7 +155,8 @@ describe('driving in the wet', () => {
     expect(g).toBeGreaterThan(0.6 * specs.sedan.cornering);
   });
 
-  it.each(cars.map((s) => [s.name, s] as const))('%s holds a steady turn on wet pavement, no tighter than its rating', (_, spec) => {
+  // A tracked tank steers its tracks, not its wheels (tests/unit/military-vehicles.test.ts).
+  it.each(cars.filter((s) => !s.tracks).map((s) => [s.name, s] as const))('%s holds a steady turn on wet pavement, no tighter than its rating', (_, spec) => {
     const world = flatWorld({ wetness: 1 });
     const car = launched(spec, 18, world);
     let g = 0,

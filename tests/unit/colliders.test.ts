@@ -100,7 +100,7 @@ describe('colliders fit what is drawn', () => {
     const body = carModel(spec).body;
     const { min } = body.bounds();
     // The model's nose is its most forward point (−z).
-    const circles = bodyCircles(spec.length, spec.width, !spec.bike).map((c) => ({ ...c, z: min[2] + c.z, height: spec.height }));
+    const circles = bodyCircles(spec.length, spec.width, !spec.bike, spec.tracks).map((c) => ({ ...c, z: min[2] + c.z, height: spec.height }));
     const heights = bodyHeights.filter((h) => h > spec.clearance + 0.05 && h < spec.height - 0.05);
     // Mirrors and handlebars stand a little proud; a bike is narrow but long-bodied.
     // A bike's circles also cover its rider, who isn't part of the body model.

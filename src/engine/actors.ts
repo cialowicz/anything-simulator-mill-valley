@@ -149,6 +149,13 @@ export function foldGear(rig: VehicleRig, down: number) {
   });
 }
 
+/** Turns a rig's turret (yaw from the hull, positive left) and raises its gun (pitch, positive up). */
+export function aimTurret(rig: VehicleRig, yaw: number, pitch: number) {
+  if (!rig.turret) return;
+  rig.turret.yaw.setLocalEulerAngles(0, (yaw * 180) / Math.PI, 0);
+  rig.turret.gun.setLocalEulerAngles((pitch * 180) / Math.PI, 0, 0);
+}
+
 /** A vehicle entity tree: body plus separately animated wheels and propeller. */
 export class VehicleRig {
   readonly root: Entity;
@@ -173,6 +180,8 @@ export class VehicleRig {
   readonly tailRotor?: Entity;
   /** Retractable gear's legs, each at its pivot, folded about its axis. */
   readonly legs: Entity[] = [];
+  /** A turret, turned about its ring, and its gun, pitched in it. */
+  readonly turret?: { yaw: Entity; gun: Entity };
 
   /** The body mesh, when this rig has its own copy (to dent). */
   readonly body?: Mesh;
@@ -258,6 +267,16 @@ export class VehicleRig {
       e.setLocalPosition(...part.hub);
       this.root.addChild(e);
       (this as { rotor?: Entity; tailRotor?: Entity })[name] = e;
+    }
+    if (model.turret) {
+      const t = model.turret;
+      const yaw = meshEntity(app.graphicsDevice, 'Turret', cached(app, key + ':turret', () => t.mesh));
+      yaw.setLocalPosition(...t.ring);
+      const gun = meshEntity(app.graphicsDevice, 'Gun', cached(app, key + ':gun', () => t.gun.mesh));
+      gun.setLocalPosition(...t.gun.pivot);
+      yaw.addChild(gun);
+      this.root.addChild(yaw);
+      (this as { turret?: { yaw: Entity; gun: Entity } }).turret = { yaw, gun };
     }
     model.gear?.forEach((leg, i) => {
       const e = meshEntity(app.graphicsDevice, 'Gear leg', cached(app, `${key}:leg${i}`, () => leg.mesh));
@@ -452,6 +471,7 @@ export class PlayerVehicleActor {
       });
     }
     if (p instanceof Plane) foldGear(this.rig, p.gear);
+    if (this.entry.turret) aimTurret(this.rig, this.entry.turret.yaw, this.entry.turret.pitch);
     if (p instanceof Helicopter) {
       this.rotorTurns += dt * p.rotor * drawnRotorRate;
       spinRotors(this.rig, this.rotorTurns);

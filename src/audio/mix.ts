@@ -84,6 +84,8 @@ export function engineForStyle(style: CarStyle): EngineProfile {
   switch (style) {
     case 'maluch':
       return engines.twin;
+    case 'humvee':
+    case 'tank':
     case 'pickup':
     case 'offroad':
     case 'sport':

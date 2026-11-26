@@ -57,6 +57,9 @@ export const toughnessOf: Record<CarStyle | PlaneSpec['style'], number> = {
   suv: 130,
   offroad: 140,
   pickup: 140,
+  // Military: armored ([military vehicles](../../specs/39-military-vehicles.md)).
+  humvee: 220,
+  tank: 900,
   police: 160,
   cub: 50,
   cessna: 70,

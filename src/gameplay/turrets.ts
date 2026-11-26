@@ -1,0 +1,59 @@
+// Turret weapons and tank tracks ([military vehicles](../../specs/39-military-vehicles.md)): the
+// Humvee's machine gun and the tank's cannon, how a turret swings to where you look, and how
+// a tracked hull turns.
+import type { BlastPower } from './explosions';
+import type { TurretSpec } from './vehicles';
+
+const degree = Math.PI / 180;
+
+export const turretWeapons = {
+  lmg: { name: 'M249 light machine gun', damage: 12, rate: 0.075, range: 300, spread: 1 * degree },
+  cannon: { name: '120 mm cannon', reload: 4, speed: 300, range: 1500, power: { damage: 180, radius: 8, shove: 12 } satisfies BlastPower },
+};
+
+/** A tracked hull's turning, rad/s: pivoting in place, and at speed; its tracks' sideways grip while turning. */
+export const trackRules = { pivot: 0.7, atSpeed: 0.45, scrub: 0.4, speedForSlowest: 15, gain: 40 };
+
+/** A turret's aim, relative to the hull: yaw about its up axis (positive left) and the gun's pitch (positive up). */
+export interface TurretAim {
+  yaw: number;
+  pitch: number;
+}
+
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** Swings a turret toward `want` (hull frame) at its slew rate, the gun within its limits. */
+export function slewTurret(aim: TurretAim, want: TurretAim, spec: TurretSpec, dt: number) {
+  const step = spec.slew * dt;
+  const dy = wrap(want.yaw - aim.yaw);
+  aim.yaw = wrap(aim.yaw + Math.max(-step, Math.min(step, dy)));
+  const pitch = Math.max(spec.elevation[0], Math.min(spec.elevation[1], want.pitch));
+  aim.pitch += Math.max(-step, Math.min(step, pitch - aim.pitch));
+}
+
+/** A direction in the hull's frame (x right, y up, −z forward) as a turret aim. */
+export function aimOf(local: { x: number; y: number; z: number }): TurretAim {
+  const l = Math.hypot(local.x, local.y, local.z) || 1;
+  return { yaw: Math.atan2(-local.x, -local.z), pitch: Math.asin(Math.max(-1, Math.min(1, local.y / l))) };
+}
+
+/** The gun's direction in the hull's frame for an aim. */
+export function gunDirection(aim: TurretAim) {
+  const c = Math.cos(aim.pitch);
+  return { x: -Math.sin(aim.yaw) * c, y: Math.sin(aim.pitch), z: -Math.cos(aim.yaw) * c };
+}
+
+/** The muzzle, in the hull's model frame (origin on the ground under the center of gravity). */
+export function muzzleOf(spec: TurretSpec, aim: TurretAim) {
+  const d = gunDirection(aim);
+  // The gun's pivot, turned with the turret about the ring.
+  const s = Math.sin(aim.yaw),
+    c = Math.cos(aim.yaw);
+  const gx = spec.gun[0] * c + spec.gun[2] * s,
+    gz = -spec.gun[0] * s + spec.gun[2] * c;
+  return {
+    x: spec.ring[0] + gx + d.x * spec.barrel,
+    y: spec.ring[1] + spec.gun[1] + d.y * spec.barrel,
+    z: spec.ring[2] + gz + d.z * spec.barrel,
+  };
+}

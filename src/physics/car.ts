@@ -3,6 +3,7 @@ import { Quat, V3, approach, clamp } from './math';
 import { RigidBody, gravity } from './rigid-body';
 import { Vehicle, Wheel } from './vehicle';
 import { type PhysicsWorld } from './world';
+import { trackRules } from '../gameplay/turrets';
 
 export interface CarControls {
   /** 0–1 accelerator; negative values drive in reverse. */
@@ -106,7 +107,7 @@ export class Car extends Vehicle {
       for (const z of [nose, tail])
         for (const y of [spec.clearance, spec.height]) this.hull.push(new V3(x * 0.95, y, z * 0.97));
     this.hull.push(new V3(0, spec.height, (nose + tail) / 2));
-    for (const c of bodyCircles(spec.length, spec.width, !spec.bike)) this.circles.push({ ...c, z: nose + c.z });
+    for (const c of bodyCircles(spec.length, spec.width, !spec.bike, spec.tracks)) this.circles.push({ ...c, z: nose + c.z });
     this.bottom = spec.clearance;
     this.top = spec.height;
     this.drag = spec.power / spec.topSpeed ** 3;
@@ -148,7 +149,8 @@ export class Car extends Vehicle {
       // The rear tires grip a little more than the fronts, so at the limit the nose runs wide
       // (understeer) rather than the tail stepping out: the stable setup of real cars. How much
       // more depends on the drivetrain.
-      grip: spec.grip * offroad * (wheel.front ? 1 : spec.bike ? rearGrip : this.feel.rearGrip),
+      // A tracked hull's tracks scrub sideways while it turns.
+      grip: spec.grip * offroad * (wheel.front ? 1 : spec.bike ? rearGrip : this.feel.rearGrip) * (spec.tracks && Math.abs(this.steerInput) > 0.05 ? trackRules.scrub : 1),
       // Powerful rear-drive cars can spin their rear tires, on pavement; loose ground is
       // slippery enough already.
       traction: !powerSlides(spec) || loose(wheel.surface),
@@ -167,6 +169,7 @@ export class Car extends Vehicle {
     this.steerInput = approach(this.steerInput, controls.steer, dt / (back ? turnIn * 0.6 : turnIn));
     // The bite of turning in: up while the wheel goes in, fading over about 0.6 s once it stops.
     this.bite = Math.abs(this.steerInput) > before + 1e-6 ? Math.min(1, this.bite + dt / 0.15) : Math.max(0, this.bite - dt / 0.6);
+    if (spec.tracks) this.turnTracks();
     let target = this.steerInput * spec.steer;
     // Rolling forward, the front wheels turn only so far past the way the front of the car is
     // actually going: by the tires' slip for a turn at the car's rating (or all they can give,
@@ -265,6 +268,21 @@ export class Car extends Vehicle {
     body.angular = body.angular.addScaled(f, -body.angular.dot(f));
   }
 
+  /**
+   * A tracked hull has no steered wheels: A and D set the rate its nose swings at (A always
+   * left), quickest standing still, where it pivots in place, and gentler at speed. Driving
+   * one track ahead of the other is modeled as a torque toward that rate while it's on the ground.
+   */
+  private turnTracks() {
+    const { body } = this;
+    if (!this.wheels.some((w) => w.contact) || this.flooded) return;
+    const speed = Math.abs(this.speed);
+    const most = trackRules.pivot + (trackRules.atSpeed - trackRules.pivot) * clamp(speed / trackRules.speedForSlowest, 0, 1);
+    const want = -this.steerInput * most * this.power;
+    const rate = body.angular.dot(body.up);
+    body.applyLocalTorque(new V3(0, body.inertia.y * (want - rate) * trackRules.gain, 0));
+  }
+
   /** Knobby (or slick) tires change grip off the pavement, and all-wheel drive helps there. */
   private offroad(wheel: Wheel) {
     return loose(wheel.surface) ? (this.spec.offroadGrip ?? 1) * (this.spec.bike ? 1 : this.feel.loose) : 1;
@@ -321,15 +339,17 @@ export class Car extends Vehicle {
 /**
  * Circles covering a `length` × `width` body from its nose (z = 0) back to z = `length`: a row
  * as wide as the body, plus (with `corners`) a small one tucked into each corner, which the
- * row alone would leave poking out by about 40% of the half-width.
+ * row alone would leave poking out by about 40% of the half-width. A `boxy` body (a tank's
+ * square-cornered hull) gets big corner circles instead.
  */
-export function bodyCircles(length: number, width: number, corners = true): { x: number; z: number; radius: number }[] {
+export function bodyCircles(length: number, width: number, corners = true, boxy = false): { x: number; z: number; radius: number }[] {
   const w = width / 2;
   // Close enough that the sides dip in between them by under 1/12 of the half-width.
-  const count = Math.max(2, Math.ceil((length - width) / (0.8 * w)) + 1);
+  // A boxy body's straight sides get a closer row.
+  const count = Math.max(2, Math.ceil((length - width) / ((boxy ? 0.6 : 0.8) * w)) + 1);
   const out = Array.from({ length: count }, (_, i) => ({ x: 0, z: w + ((length - 2 * w) * i) / (count - 1), radius: w }));
   if (corners) {
-    const r = Math.min(0.3, w * 0.4);
+    const r = boxy ? Math.min(0.75, w * 0.4) : Math.min(0.3, w * 0.4);
     for (const x of [-(w - r), w - r]) for (const z of [r, length - r]) out.push({ x, z, radius: r });
   }
   return out;
