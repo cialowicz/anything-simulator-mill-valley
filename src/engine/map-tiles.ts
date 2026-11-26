@@ -8,6 +8,13 @@ import { groundColor } from '../world/terrain-mesh';
 export const MAP_METERS_PER_PIXEL = 4;
 /** A tile's width and height in pixels: 2 km. */
 export const TILE = 512;
+/**
+ * Pixels of the neighboring tiles drawn round each tile's edge. Enlarged, a picture's edge pixels
+ * have nothing to blend toward and show a seam; with its neighbors' pixels there they blend.
+ */
+export const TILE_PAD = 2;
+/** A tile's canvas, with its border. */
+export const TILE_CANVAS = TILE + 2 * TILE_PAD;
 /** How many tiles are kept at once. */
 export const KEPT_TILES = 16;
 /** How many tiles may be made in one frame. */
@@ -73,8 +80,8 @@ export class TileCache<T> {
   }
 }
 
-/** Wide enough for the widest line (the runway's 7 px) on either side. */
-const ROAD_MARGIN = 5;
+/** Wide enough for half the widest line (the runway's 7 px) and a tile's border, and a little more. */
+const ROAD_MARGIN = 6;
 
 /** For each tile, the roads with a stretch inside it (or within a line's width of it). */
 export function roadTiles(edges: readonly { points: readonly { x: number; z: number }[] }[], px: (x: number) => number, pz: (z: number) => number, size: Size) {
@@ -180,8 +187,15 @@ export class MapPictures {
       }
       const x = i * TILE,
         z = j * TILE;
-      if (tile) g.drawImage(tile, x, z, TILE + overlap, TILE + overlap);
-      else {
+      if (tile) {
+        // Only the tile's own square: its border is there to blend toward, not to be shown.
+        g.save();
+        g.beginPath();
+        g.rect(x, z, TILE + overlap, TILE + overlap);
+        g.clip();
+        g.drawImage(tile, x - TILE_PAD, z - TILE_PAD, TILE_CANVAS, TILE_CANVAS);
+        g.restore();
+      } else {
         // Not made yet: the big map's picture, enlarged, for now.
         const k = MAP_METERS_PER_PIXEL / OVERVIEW_METERS_PER_PIXEL;
         g.drawImage(this.overview, x * k, z * k, TILE * k, TILE * k, x, z, TILE + overlap, TILE + overlap);
@@ -217,19 +231,22 @@ export class MapPictures {
     return picture;
   }
 
-  /** Tile (i, j): the terrain's colors scaled up smoothly, then its roads and the Grade. */
+  /** Tile (i, j) and its border: the terrain's colors scaled up smoothly, then its roads and the Grade. */
   private drawTile(i: number, j: number, reuse: HTMLCanvasElement | undefined) {
     const t = this.world.terrain;
-    const tile = reuse ?? canvas(TILE, TILE);
+    const tile = reuse ?? canvas(TILE_CANVAS, TILE_CANVAS);
     const g = tile.getContext('2d')!;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, TILE, TILE);
-    // The grid points under the tile, one beyond each edge so the smoothing has neighbors.
+    g.clearRect(0, 0, TILE_CANVAS, TILE_CANVAS);
+    // Where the canvas starts, in minimap pixels.
+    const left = i * TILE - TILE_PAD,
+      top = j * TILE - TILE_PAD;
+    // The grid points under it, one beyond each edge so the smoothing has neighbors.
     const perCell = t.cell / MAP_METERS_PER_PIXEL;
-    const c0 = Math.max(0, Math.floor((i * TILE) / perCell) - 1),
-      c1 = Math.min(t.cols - 1, Math.ceil(((i + 1) * TILE) / perCell) + 1);
-    const r0 = Math.max(0, Math.floor((j * TILE) / perCell) - 1),
-      r1 = Math.min(t.rows - 1, Math.ceil(((j + 1) * TILE) / perCell) + 1);
+    const c0 = Math.max(0, Math.floor(left / perCell) - 1),
+      c1 = Math.min(t.cols - 1, Math.ceil((left + TILE_CANVAS) / perCell) + 1);
+    const r0 = Math.max(0, Math.floor(top / perCell) - 1),
+      r1 = Math.min(t.rows - 1, Math.ceil((top + TILE_CANVAS) / perCell) + 1);
     if (c1 >= c0 && r1 >= r0) {
       const w = c1 - c0 + 1,
         h = r1 - r0 + 1;
@@ -248,9 +265,9 @@ export class MapPictures {
       sg.putImageData(image, 0, 0);
       // Each grid point's pixel centered on the point.
       g.imageSmoothingEnabled = true;
-      g.drawImage(this.scratch, 0, 0, w, h, c0 * perCell - perCell / 2 - i * TILE, r0 * perCell - perCell / 2 - j * TILE, w * perCell, h * perCell);
+      g.drawImage(this.scratch, 0, 0, w, h, c0 * perCell - perCell / 2 - left, r0 * perCell - perCell / 2 - top, w * perCell, h * perCell);
     }
-    g.translate(-i * TILE, -j * TILE);
+    g.translate(-left, -top);
     const edges = (this.roads.get(tileKey(i, j)) ?? []).map((n) => this.world.edges[n]);
     this.drawLines(g, edges);
     g.setTransform(1, 0, 0, 1, 0, 0);
