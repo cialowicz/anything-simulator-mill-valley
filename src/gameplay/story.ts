@@ -2,7 +2,16 @@
 // order (scouting, slime samples, gearing up, defending the school, and destroying the nest
 // on Mt. Tamalpais), while first-aid kits, golden acorns and discoveries wait around town.
 // Progress is saved in the browser after every change.
-import type { Monster, Monsters, SafeArea } from './monsters';
+import type { Monsters } from './monsters';
+import { StoryWorld } from './story-world';
+import { mergeProgress } from '../net/party';
+import type { PartyWorld } from '../net/lobby';
+
+/** Co-op: where this device's story changes go, and the samples it picks up. */
+export interface PartyLink {
+  send(progress: Progress): void;
+  takeGoo(id: number): void;
+}
 import { healthRules, type Simulation } from './simulation';
 import { linesFor, storyTeller, type Line } from './dialogue';
 
@@ -54,8 +63,6 @@ export const storyRules = {
   gold: 0xd4af37,
 };
 
-const waveKinds = ['zombie', 'zombie', 'zombie', 'zombie', 'zombie', 'zombie', 'runner', 'runner', 'runner', 'runner', 'brute', 'brute'] as const;
-
 export interface Place {
   x: number;
   z: number;
@@ -101,6 +108,9 @@ interface StorageLike {
   setItem(key: string, value: string): void;
 }
 
+/** Slime samples' pickup ids start here, apart from acorns and first-aid kits. */
+const gooIds = 1_000_000;
+
 export const freshProgress = (): Progress => ({ step: 'meet', sightings: [], items: { goo: 0, firstAid: 0 }, acorns: [], found: [] });
 
 const isCount = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
@@ -138,21 +148,27 @@ export function saveProgress(storage: StorageLike | undefined, progress: Progres
 
 export class Story {
   progress: Progress;
-  pickups: Pickup[] = [];
+  /** Acorns and first-aid kits on the ground (slime samples are the world's). */
+  private own: Pickup[] = [];
   /** Your character's name, for the lines that use it. */
   heroName = 'friend';
   /** Called after anything the journal shows changes. */
   onChange?: () => void;
   private nextPickup = 0;
   private aidTimers: number[];
-  private creekSpawned = -Infinity;
-  private wave: { arrived: number } | null = null;
-  private schoolRadius: number | null = null;
-  private nestMonster: Monster | null = null;
-  private helperTimer = 0;
-  private groups: { day: number; night: number } | null = null;
   private storage?: StorageLike;
   private monsters?: Monsters;
+  /** The story's monsters, run here (single player): slimes, the wave and the nest. */
+  readonly world: StoryWorld | null;
+  /** Co-op: the party's story is shared through this; null in single player. */
+  private link: PartyLink | null = null;
+  /** Co-op with the shared town: the story's monsters as the server runs them. */
+  private remote: PartyWorld | null = null;
+
+  /** Playing the party's story in co-op. */
+  get inParty() {
+    return this.link !== null;
+  }
 
   constructor(
     readonly map: StoryMap,
@@ -160,52 +176,92 @@ export class Story {
   ) {
     this.storage = options.storage;
     this.monsters = options.monsters;
+    this.world = options.monsters ? new StoryWorld(map, options.monsters) : null;
     this.progress = loadProgress(this.storage);
     this.aidTimers = map.aid.map(() => 0);
     this.placePickups();
-    if (this.progress.step === 'done') this.calmDown();
+    this.world?.calm(this.progress.step === 'done');
+  }
+
+  /** Everything to pick up: acorns, first-aid kits and slime samples. */
+  get pickups(): Pickup[] {
+    const source = this.remote ? this.remote.goo : (this.world?.goo ?? []);
+    const goo = source.map((g): Pickup => ({ id: gooIds + g.id, item: 'goo', x: g.x, z: g.z }));
+    return [...this.own, ...goo];
+  }
+
+  /**
+   * Co-op starts: the story plays from the party's progress, its changes go through `link`, and
+   * the single-player save is left alone. First-aid kits stay your own.
+   */
+  joinParty(progress: Progress, link: PartyLink) {
+    const aid = this.progress.items.firstAid;
+    this.link = link;
+    this.world?.reset();
+    this.progress = { ...structuredClone(progress), items: { goo: progress.items.goo, firstAid: aid } };
+    this.placePickups();
+    this.world?.calm(this.progress.step === 'done');
+    this.onChange?.();
+  }
+
+  /**
+   * The party's progress and its monsters, from the server: merged with this device's own
+   * (which may be a step ahead, not yet heard). True if the party moved on to a new mission.
+   */
+  partyUpdate(progress: Progress, world: PartyWorld | null) {
+    if (!this.link) return false;
+    const before = this.progress;
+    const merged = mergeProgress(before, progress);
+    const moved = merged.step !== before.step;
+    const changed = JSON.stringify(merged) !== JSON.stringify({ ...before, items: { ...before.items, firstAid: 0 } });
+    this.progress = { ...merged, items: { goo: merged.items.goo, firstAid: before.items.firstAid } };
+    // The server runs the story's monsters: none here.
+    if (world && !this.remote) this.world?.reset();
+    this.remote = world;
+    if (changed) {
+      this.own = this.own.filter((p) => p.item !== 'acorn' || !this.progress.acorns.includes(p.slot!));
+      this.world?.calm(this.progress.step === 'done');
+      this.onChange?.();
+    }
+    return moved;
+  }
+
+  /** Co-op ends: back to your own story, as saved. */
+  leaveParty() {
+    if (!this.link) return;
+    this.link = null;
+    this.remote = null;
+    this.world?.reset();
+    this.progress = loadProgress(this.storage);
+    this.placePickups();
+    this.world?.calm(this.progress.step === 'done');
+    this.onChange?.();
   }
 
   private placePickups() {
-    this.pickups = [];
+    this.own = [];
     this.map.acorns.forEach((a, i) => {
-      if (!this.progress.acorns.includes(i)) this.pickups.push({ id: this.nextPickup++, item: 'acorn', x: a.x, z: a.z, slot: i });
+      if (!this.progress.acorns.includes(i)) this.own.push({ id: this.nextPickup++, item: 'acorn', x: a.x, z: a.z, slot: i });
     });
-    this.map.aid.forEach((a, i) => this.pickups.push({ id: this.nextPickup++, item: 'firstAid', x: a.x, z: a.z, slot: i }));
+    this.map.aid.forEach((a, i) => this.own.push({ id: this.nextPickup++, item: 'firstAid', x: a.x, z: a.z, slot: i }));
   }
 
   private changed() {
-    saveProgress(this.storage, this.progress);
+    if (this.link) this.link.send(structuredClone(this.progress));
+    else saveProgress(this.storage, this.progress);
     this.onChange?.();
   }
 
   private advance(step: StepId, sim: Simulation, news?: string) {
     this.progress.step = step;
     if (news) sim.message(news, 4);
-    if (step === 'done') this.calmDown();
+    this.world?.calm(step === 'done');
     this.changed();
-  }
-
-  /** After the story: half as many monster groups. */
-  private calmDown() {
-    const o = this.monsters?.options;
-    if (!o || this.groups) return;
-    this.groups = { day: o.groupsDay, night: o.groupsNight };
-    o.groupsDay = Math.ceil(o.groupsDay / 2);
-    o.groupsNight = Math.ceil(o.groupsNight / 2);
   }
 
   /** Starts the story over (keeping nothing). */
   reset() {
-    this.endWave();
-    this.monsters?.removeTagged('nest');
-    this.monsters?.removeTagged('nestHelper');
-    this.nestMonster = null;
-    if (this.groups && this.monsters) {
-      this.monsters.options.groupsDay = this.groups.day;
-      this.monsters.options.groupsNight = this.groups.night;
-      this.groups = null;
-    }
+    this.world?.reset();
     this.progress = freshProgress();
     this.placePickups();
     this.changed();
@@ -285,13 +341,13 @@ export class Story {
       case 'gear':
         return { text: 'Get a weapon fitted at a garage', target: who('mechanic') };
       case 'defend':
-        if (!this.wave) return { text: 'Get to Tam Valley Elementary', target: who('coach') };
-        return { text: `Stop the monsters attacking the school · ${this.waveLeft()} left`, target: { ...this.map.school, label: 'School' } };
+        if (!(this.remote ? this.remote.wave : this.world?.waveOn)) return { text: 'Get to Tam Valley Elementary', target: who('coach') };
+        return { text: `Stop the monsters attacking the school · ${this.remote ? this.remote.left : this.world!.waveLeft()} left`, target: { ...this.map.school, label: 'School' } };
       case 'source':
         return { text: 'Talk to Ranger Kai at the Old Railroad Grade', target: who('ranger') };
       case 'nest': {
-        const n = this.nestMonster;
-        const health = n ? ` · ${Math.max(0, Math.round((n.health / 1500) * 100))}%` : '';
+        const n = this.remote ? this.remote.nest : (this.world?.nestHealth() ?? null);
+        const health = n !== null ? ` · ${n}%` : '';
         return { text: `Destroy the nest on Mt. Tamalpais${health}`, target: { ...this.map.nest, label: 'Nest' } };
       }
       case 'home':
@@ -312,7 +368,16 @@ export class Story {
     this.collect(sim);
     this.firstAid(dt, sim);
     if (!sim.plane) this.discover(sim, a);
-    this.readMonsters(sim);
+    // The story's monsters, for you alone here (unless the server runs them for the party).
+    if (this.remote && this.monsters) {
+      this.monsters.defeats.length = 0;
+      this.monsters.arrivals.length = 0;
+    }
+    for (const e of (!this.remote && this.world?.step(dt, sim.time, [a], this.progress)) || []) {
+      if (e.advance) this.advance(e.advance, sim, e.news);
+      else sim.message(e.news, 4);
+      this.onChange?.();
+    }
     const p = this.progress;
     if (p.step === 'scout') {
       this.map.sightings.forEach((s, i) => {
@@ -322,22 +387,17 @@ export class Story {
         this.changed();
       });
       if (p.sightings.length >= 3) this.advance('report', sim, 'All three checked. Tell Dr. Patel at the library!');
-    } else if (p.step === 'samples') this.slimeCreek(sim, a);
-    else if (p.step === 'gear') {
+    } else if (p.step === 'gear') {
       if (sim.vehicles.some((e) => e.loadout?.weapon)) this.advance('defend', sim, 'Coach Sam is calling from Tam Valley Elementary!');
-    } else if (p.step === 'defend') this.defend(sim, a);
-    else if (p.step === 'nest') this.nest(dt, sim, a);
+    }
   }
 
   private collect(sim: Simulation) {
     if (sim.plane || sim.helpless) return;
     const a = sim.active;
     const reach = sim.mode === 'foot' ? storyRules.pickup.foot : storyRules.pickup.car;
-    for (const pick of [...this.pickups]) {
-      if (pick.expires !== undefined && sim.time > pick.expires) {
-        this.pickups.splice(this.pickups.indexOf(pick), 1);
-        continue;
-      }
+    for (const pick of this.pickups) {
+      if (pick.expires !== undefined && sim.time > pick.expires) continue;
       if (Math.hypot(pick.x - a.x, pick.z - a.z) > reach) continue;
       const items = this.progress.items;
       if (pick.item === 'firstAid') {
@@ -350,10 +410,11 @@ export class Story {
         this.progress.acorns.push(pick.slot!);
         sim.message(`Golden acorn · ${this.progress.acorns.length} / ${this.map.acorns.length}`, 3);
       } else {
+        if (!this.takeGoo(pick.id - gooIds)) continue;
         items.goo++;
         sim.message(`Slime sample · ${items.goo}`, 2);
       }
-      this.pickups.splice(this.pickups.indexOf(pick), 1);
+      if (pick.item !== 'goo') this.own.splice(this.own.indexOf(pick), 1);
       this.changed();
     }
   }
@@ -362,7 +423,7 @@ export class Story {
     this.aidTimers.forEach((t, i) => {
       if (t <= 0) return;
       this.aidTimers[i] = t - dt;
-      if (this.aidTimers[i] <= 0) this.pickups.push({ id: this.nextPickup++, item: 'firstAid', ...this.map.aid[i], slot: i });
+      if (this.aidTimers[i] <= 0) this.own.push({ id: this.nextPickup++, item: 'firstAid', ...this.map.aid[i], slot: i });
     });
     const items = this.progress.items;
     if (items.firstAid > 0 && sim.health > 0 && sim.health < storyRules.aid.auto && sim.knockedOut <= 0) {
@@ -386,115 +447,16 @@ export class Story {
     }
   }
 
-  /** Slime samples from defeated slimes; wave and nest results. */
-  private readMonsters(sim: Simulation) {
-    const m = this.monsters;
-    if (!m) return;
-    for (const d of m.defeats) {
-      if (d.kind === 'slime' || d.kind === 'smallSlime')
-        this.pickups.push({ id: this.nextPickup++, item: 'goo', x: d.x, z: d.z, expires: sim.time + storyRules.gooLife });
-      if (d.tag === 'nest' && this.progress.step === 'nest') {
-        this.nestMonster = null;
-        this.monsters?.removeTagged('nestHelper');
-        this.advance('home', sim, 'The nest is destroyed! Tell Mayor Rosa!');
-      }
+  /** Picks up slime sample `id`: from the world here, or (in co-op with the shared town) the server's. */
+  private takeGoo(id: number) {
+    if (this.remote) {
+      const i = this.remote.goo.findIndex((g) => g.id === id);
+      if (i < 0) return false;
+      this.remote.goo.splice(i, 1);
+      this.link?.takeGoo(id);
+      return true;
     }
-    m.defeats.length = 0;
-    for (const r of m.arrivals) if (r.tag === 'wave' && this.wave) this.wave.arrived++;
-    m.arrivals.length = 0;
-  }
-
-  private slimeCreek(sim: Simulation, a: Place) {
-    const m = this.monsters;
-    if (!m || this.progress.items.goo >= storyRules.samples) return;
-    const c = this.map.slimeCreek;
-    if (Math.hypot(c.x - a.x, c.z - a.z) > storyRules.creek || sim.time - this.creekSpawned < 30) return;
-    const live = m.monsters.some((s) => (s.kind === 'slime' || s.kind === 'smallSlime') && s.state !== 'defeated' && Math.hypot(s.x - c.x, s.z - c.z) < 60);
-    if (live) return;
-    this.creekSpawned = sim.time;
-    m.addGroup('slime', c.x, c.z, 4);
-  }
-
-  private waveLeft() {
-    return this.monsters?.monsters.filter((m) => m.tag === 'wave' && m.state !== 'defeated').length ?? 0;
-  }
-
-  private schoolArea(): SafeArea | undefined {
-    const s = this.map.school;
-    return this.monsters?.options.safe.find((a) => Math.hypot(a.x - s.x, a.z - s.z) < 1);
-  }
-
-  private startWave() {
-    const m = this.monsters!;
-    const s = this.map.school;
-    const area = this.schoolArea();
-    if (area) {
-      this.schoolRadius ??= area.radius;
-      area.radius = storyRules.wave.yard;
-    }
-    waveKinds.forEach((kind, k) => {
-      const start = this.map.waveStarts[k % this.map.waveStarts.length];
-      const angle = k * 2.4;
-      const [monster] = m.addGroup(kind, start.x + Math.cos(angle) * 4, start.z + Math.sin(angle) * 4, 1);
-      monster.tag = 'wave';
-      monster.goal = { x: s.x, z: s.z, radius: storyRules.wave.yard };
-    });
-    this.wave = { arrived: 0 };
-  }
-
-  private endWave() {
-    this.monsters?.removeTagged('wave');
-    const area = this.schoolArea();
-    if (area && this.schoolRadius !== null) area.radius = this.schoolRadius;
-    this.schoolRadius = null;
-    this.wave = null;
-  }
-
-  private defend(sim: Simulation, a: Place) {
-    if (!this.monsters) return;
-    const s = this.map.school;
-    if (!this.wave) {
-      if (Math.hypot(s.x - a.x, s.z - a.z) <= storyRules.wave.start) {
-        this.startWave();
-        sim.message('Here they come! Protect the school!', 4);
-        this.onChange?.();
-      }
-      return;
-    }
-    if (this.wave.arrived >= storyRules.wave.fail) {
-      this.endWave();
-      this.startWave();
-      sim.message("The school's doors held, but monsters got through. Here they come again!", 5);
-      return;
-    }
-    if (this.waveLeft() === 0) {
-      this.endWave();
-      this.advance('source', sim, 'The school is safe! Ranger Kai wants to talk to you.');
-    }
-  }
-
-  private nest(dt: number, sim: Simulation, a: Place) {
-    const m = this.monsters;
-    if (!m) return;
-    const n = this.map.nest;
-    const d = Math.hypot(n.x - a.x, n.z - a.z);
-    if (this.nestMonster && !m.monsters.includes(this.nestMonster)) this.nestMonster = null;
-    if (!this.nestMonster) {
-      if (d > storyRules.nest.appear) return;
-      const [nest] = m.addGroup('nest', n.x, n.z, 1);
-      nest.tag = 'nest';
-      this.nestMonster = nest;
-    }
-    if (d > storyRules.nest.near) return;
-    this.helperTimer += dt;
-    if (this.helperTimer < storyRules.nest.every) return;
-    this.helperTimer = 0;
-    const helpers = m.monsters.filter((h) => h.tag === 'nestHelper' && h.state !== 'defeated').length;
-    if (helpers >= storyRules.nest.helpers) return;
-    const angle = sim.time * 1.7;
-    const [helper] = m.addGroup(Math.floor(sim.time) % 3 === 0 ? 'runner' : 'zombie', n.x + Math.cos(angle) * 5, n.z + Math.sin(angle) * 5, 1);
-    helper.tag = 'nestHelper';
-    helper.state = 'chase';
+    return this.world?.takeGoo(id) ?? false;
   }
 
   /** What the journal shows. */

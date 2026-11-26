@@ -62,6 +62,8 @@ The HUD shows the current objective, with directions and a gold beacon over wher
 
 ## Saving
 
+- In co-op, everyone in the lobby plays one party story instead, kept on the server; see [Co-op](31-multiplayer.md#co-op). Your own save is untouched.
+
 The story's step, discoveries, acorns and items are saved in the browser after every change. Anything unreadable starts a fresh story.
 
 ## Acceptance checks

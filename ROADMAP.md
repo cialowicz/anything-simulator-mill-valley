@@ -69,6 +69,7 @@
 - [Traffic that follows the rules](specs/06-living-town.md#traffic) — Real lane counts and posted speed limits from OpenStreetMap, with wider multi-lane roads and lane lines painted to match, and reversed one-way streets the right way round. Drivers get into the left lane to turn left and the right lane to turn right, merge only into a gap, pass stalled cars, wait for oncoming traffic before turning left, give way to cross traffic at stop signs and unsigned junctions (first come, first served, then yield to the right), turn right on red after stopping, and wait their turn to merge. Fixes: traffic no longer jams for good downtown behind your parked cars (drivers go round an empty one and route around blocked streets), a swerving driver mid-turn no longer drifts off sideways, cars no longer rear-end each other round tight corners, and a one-way dead end sends a car back to traffic instead of teleporting it.
 - [One town for everyone](specs/31-multiplayer.md#one-town-for-everyone) — In the lobby the server runs the town: the same traffic, townspeople, dogs, wildlife, monsters and officers on every screen, filled around every player and scaled up to twice for more players. What you hit falls at once and for everyone; the town's vehicles belong to whoever drives them and stay where they're left.
 - [Matches](specs/31-multiplayer.md#matches) — Deathmatch (first to 15 knockouts) and capture the flag (first to 3 captures) in 10-minute matches at Downtown Mill Valley, Richardson Bay Airfield or Tam Valley Elementary: start at a spawn or your team's base, hit each other with every weapon and your vehicle, come back 3 s after a knockout, stay inside the 200 m arena, with flags you take, drop, return and capture, a scoreboard, and the result for everyone.
+- [Co-op](specs/31-multiplayer.md#co-op) — The story played together: one party save on the Mac that carries on between sessions, merged from everyone's progress (missions, sightings, samples, acorns and discoveries); the slimes, the school's wave and the nest run on the server so everyone fights the same ones; first-aid kits stay each player's own, and the host can start the party's story over.
 - [One time of day](specs/31-multiplayer.md#one-time-of-day) — In the lobby, the server keeps one town clock and weather schedule for everyone, the host's Time of day and Weather settings apply to all (announced in the chat), and the first player in brings their own clock so the sky doesn't jump.
 - [Bail out and new keys](specs/05-flight.md) — E bails out of any airplane in flight and E again opens the parachute; R reloads, and Delete (Backspace) resets.
 - [Aircraft lights](specs/05-flight.md#lights) — Red and green wingtip lights and a white tail light, a flashing red beacon and double-flashing white strobes in the air on every aircraft, with night halos that show airplanes from across town.
@@ -84,8 +85,8 @@
 - [Start anywhere, binoculars and fists](specs/13-navigation.md#where-you-start) — A **Start at** list on the start menu picks any fast-travel place to begin from and is remembered, with Hawk Hill, a lookout above Tam Valley, as a new one. **B** raises [binoculars](specs/18-weapons.md#carrying-and-switching) (3–12× on the wheel), and with no weapon you punch, left and right.
 - [The town glows at night](specs/12-day-and-night.md#lights-at-night) — Lit windows glow brighter, onto the walls around them and the ground outside; streetlight and porch pools are three times as wide and fade like real lamps; lamps, windows and every car's head- and taillights (now with halos) shine through the haze; your headlight beam reaches 90 m and fades with the square of the distance. High graphics sees 3.6 km (from 2.6 km).
 - [Bridges over canals](specs/03-mill-valley-map.md) — Short bridges over ponds and canals, like Flamingo Road's in Tam Valley, hump up on steep ramps to stand 2.2 m over the water; canals are drawn once at their own water level instead of floating over the road, and creeks no longer run through ponds. The ground on humped decks now matches the drawn deck.
-
 - [Rain you can hear](specs/10-sound.md#rain) — Rain modeled drop by drop in an AudioWorklet instead of a steady hiss: a far-off wash, single ticks, puddle plinks, gutter drips and gusts that swell with the wind, different in each ear, and drumming low on the roof from inside a vehicle.
+
 ## In progress
 
 Building in phases, with a check-in after each:
@@ -125,7 +126,7 @@ Playing together on the home network, in phases with a check-in after each:
    - ~~Other players walking, riding, driving and flying in your town, with name tags, on the map, chat in the game, and Go to a player.~~ Done.
    - ~~One shared town run on the server (traffic, people, animals, parked cars), and claiming vehicles.~~ Done; sea life stays on each device, and a chase's police cars show only for the chased player.
 4. ~~Deathmatch and capture the flag in arenas near the spawn areas, with vehicles allowed.~~ Done.
-5. Co-op missions with one shared party save.
+5. ~~Co-op missions with one shared party save.~~ Done.
 
 Characters, animation and interactions, in phases with a check-in after each:
 
@@ -139,7 +140,7 @@ Making the game more complete, in phases with a check-in after each:
 
 1. ~~Rag dolls for everyone knocked over, and cars that hit people: dodges that can come too late, cyclists thrown off, NPC cars too.~~ Done.
 2. ~~Graphics: distance haze, color grading, night bloom, skid marks, dust on dirt roads, wet roads in rain, spray from boats and floats; longer-range shadows and ambient occlusion on High. Night lights: streetlights in dense areas, glowing signals, windows by bedtime, porch lights, the Milky Way and the moon. Headlight shadows from your car, and headlight pools from traffic.~~ Done.
-3. Finish multiplayer (the phases above): one shared town on the server, deathmatch and capture the flag, co-op missions.
+3. ~~Finish multiplayer (the phases above): one shared town on the server, deathmatch and capture the flag, co-op missions.~~ Done.
 4. Traffic and townspeople: pulling over for sirens, reacting to crashes, swerving and emergency stops, trips to destinations with parking and pulling out, buses and a school bus, and more natural pedestrian traffic.
 5. More story: repeatable jobs (taxi, ambulance, fire, pizza, seaplane tours, cargo drops), the sergeant's missions, and a second act written for co-op.
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Lobby, cleanName, lobbyRules } from '../../src/net/lobby';
 import type { NetPose } from '../../src/net/presence';
+import { freshParty, type PartyProgress } from '../../src/net/party';
 
 /** Joins and returns the new seat's id, failing the test on a refusal. */
 function seat(lobby: Lobby, token: string, name: string, now = 0) {
@@ -414,5 +415,50 @@ describe('matches in the lobby', () => {
     expect(lobby.hitOk(sam, 'nobody', 20, 'pistol', { x: 0, z: 0 }, { x: 50, z: 0 }, 101)).toBe(false);
     lobby.end(sam);
     expect(lobby.hitOk(sam, leo, 20, 'pistol', { x: 0, z: 0 }, { x: 50, z: 0 }, 102)).toBe(false);
+  });
+});
+
+describe("co-op's party", () => {
+  function coop(party?: PartyProgress) {
+    const lobby = new Lobby({}, party);
+    const sam = seat(lobby, 'token-sam', 'Sam');
+    const leo = seat(lobby, 'token-leo', 'Leo');
+    for (const id of [sam, leo]) lobby.setReady(id, true);
+    return { lobby, sam, leo };
+  }
+  const at = (step: PartyProgress['step'], more: Partial<PartyProgress> = {}): PartyProgress => ({ ...freshParty(), step, ...more });
+
+  it('starts from the party save, merges what players send, and shows it to everyone in co-op', () => {
+    const { lobby, sam, leo } = coop(at('scout', { sightings: [1] }));
+    // Not before the game starts.
+    expect(lobby.story(leo, at('report'))).toBe(false);
+    expect(lobby.view().party).toBeUndefined();
+    lobby.start(sam, 1);
+    expect(lobby.view().party?.progress).toMatchObject({ step: 'scout', sightings: [1] });
+    expect(lobby.story(leo, at('scout', { sightings: [0], acorns: [4] }))).toBe(true);
+    expect(lobby.view().party?.progress).toMatchObject({ step: 'scout', sightings: [1, 0], acorns: [4] });
+    expect(lobby.chat.at(-1)!.text).toBe('Leo found a golden acorn.');
+    // The same again changes nothing.
+    expect(lobby.story(leo, at('scout', { sightings: [0], acorns: [4] }))).toBe(false);
+    expect(lobby.partySave()).toMatchObject({ step: 'scout', acorns: [4] });
+  });
+
+  it("takes the story world's news, and its move to the next mission", () => {
+    const { lobby, sam } = coop(at('defend'));
+    lobby.start(sam, 1);
+    expect(lobby.storyWorld([{ news: 'The school is safe! Ranger Kai wants to talk to you.', advance: 'source' }], { wave: false, left: 0, nest: null, goo: [] })).toBe(true);
+    expect(lobby.view().party?.progress.step).toBe('source');
+    expect(lobby.chat.at(-1)!.text).toBe('The school is safe! Ranger Kai wants to talk to you.');
+    // A sample picked up counts for the party.
+    lobby.addGoo();
+    expect(lobby.view().party?.progress.items.goo).toBe(1);
+  });
+
+  it('restarts for the host only', () => {
+    const { lobby, sam, leo } = coop(at('nest', { acorns: [1, 2] }));
+    lobby.start(sam, 1);
+    expect(lobby.restartStory(leo).ok).toBe(false);
+    expect(lobby.restartStory(sam).ok).toBe(true);
+    expect(lobby.view().party?.progress).toEqual(freshParty());
   });
 });

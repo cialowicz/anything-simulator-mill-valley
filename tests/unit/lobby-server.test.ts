@@ -315,3 +315,37 @@ describe('matches on the server', () => {
     expect(hits).toHaveLength(1);
   });
 });
+
+describe('co-op on the server', () => {
+  it("shares one player's story progress with the other, and keeps the party save on disk", async () => {
+    const { mkdtempSync, readFileSync, existsSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const file = join(mkdtempSync(join(tmpdir(), 'party-')), 'party-save.json');
+    const url = await start({ partyFile: file });
+    const sam = client(url, 'token-sam-1', 'Sam');
+    await until(() => sam.id !== null);
+    const leo = client(url, 'token-leo-1', 'Leo');
+    await until(() => leo.id !== null && sam.view?.players.length === 2);
+    sam.send({ t: 'ready', ready: true });
+    leo.send({ t: 'ready', ready: true });
+    await until(() => sam.view!.players.every((p) => p.ready));
+    sam.send({ t: 'start' });
+    await until(() => leo.view?.party?.progress.step === 'meet');
+    leo.send({ t: 'story', p: { step: 'scout', sightings: [], items: { goo: 0, firstAid: 1 }, acorns: [2], found: [] } });
+    await until(() => sam.view?.party?.progress.step === 'scout');
+    expect(sam.view!.party!.progress.acorns).toEqual([2]);
+    await until(() => existsSync(file), 4000);
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ step: 'scout', acorns: [2] });
+    // A new server picks the party up where it was.
+    lobby.close();
+    await new Promise((r) => server.close(r));
+    const again = await start({ partyFile: file });
+    const ben = client(again, 'token-ben-1', 'Ben');
+    await until(() => ben.id !== null);
+    ben.send({ t: 'ready', ready: true });
+    await until(() => ben.view?.players[0].ready ?? false);
+    ben.send({ t: 'start' });
+    await until(() => ben.view?.party?.progress.step === 'scout');
+  });
+});

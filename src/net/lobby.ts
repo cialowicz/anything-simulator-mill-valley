@@ -4,6 +4,15 @@
 import { TownClock, type LocalSky, type SkyState, type TimeSetting } from './town-clock.ts';
 import type { NetPose } from './presence.ts';
 import { Match, type MatchView } from './match.ts';
+import { freshParty, mergeProgress, partySteps, type PartyProgress } from './party.ts';
+
+/** What the story's monsters are doing for the party (run by the server's town). */
+export interface PartyWorld {
+  wave: boolean;
+  left: number;
+  nest: number | null;
+  goo: { id: number; x: number; z: number }[];
+}
 
 /** Where Red's and Blue's flags fly in each arena (from src/gameplay/arena.ts). */
 export type ArenaBases = Partial<Record<ArenaId, Record<Team, { x: number; y: number; z: number }>>>;
@@ -60,6 +69,8 @@ export interface LobbyView {
   vehicles: SharedVehicle[];
   /** The deathmatch or capture the flag being played. */
   match?: MatchView;
+  /** In co-op: the party's story, and what its monsters are doing. */
+  party?: { progress: PartyProgress; world: PartyWorld | null };
 }
 
 export interface ChatLine {
@@ -122,9 +133,72 @@ export class Lobby {
   private match: Match | null = null;
 
   private readonly arenas: ArenaBases;
+  private party: PartyProgress;
+  private partyWorld: PartyWorld | null = null;
 
-  constructor(arenas: ArenaBases = {}) {
+  constructor(arenas: ArenaBases = {}, party: PartyProgress = freshParty()) {
     this.arenas = arenas;
+    this.party = party;
+  }
+
+  // Co-op (src/net/party.ts)
+
+  private get coop() {
+    return this.playing && this.mode === 'coop';
+  }
+
+  /** The party's progress, to keep on disk. */
+  partySave(): PartyProgress {
+    return structuredClone(this.party);
+  }
+
+  /** Player `id`'s story progress, merged into the party's. True if it changed anything. */
+  story(id: string, progress: PartyProgress) {
+    const seat = this.seat(id);
+    if (!seat || !this.coop) return false;
+    const before = this.party;
+    const merged = mergeProgress(before, progress);
+    if (JSON.stringify(merged) === JSON.stringify(before)) return false;
+    const acorns = merged.acorns.length - before.acorns.length;
+    if (acorns > 0) this.announce(acorns === 1 ? `${seat.name} found a golden acorn.` : `${seat.name} found ${acorns} golden acorns.`);
+    this.party = merged;
+    return true;
+  }
+
+  /** A slime sample picked up for the party. */
+  addGoo() {
+    this.party = { ...this.party, items: { ...this.party.items, goo: this.party.items.goo + 1 } };
+  }
+
+  /** The story's monsters: their news, the mission they move the party to, and what they're doing. True if anything changed. */
+  storyWorld(events: { news: string; advance?: PartyProgress['step'] }[], world: PartyWorld) {
+    let changed = false;
+    for (const e of events) {
+      this.announce(e.news);
+      changed = true;
+      if (e.advance && partySteps.indexOf(e.advance) > partySteps.indexOf(this.party.step)) this.party = { ...this.party, step: e.advance };
+    }
+    if (JSON.stringify(world) !== JSON.stringify(this.partyWorld)) {
+      this.partyWorld = world;
+      changed = true;
+    }
+    return changed;
+  }
+
+  /** The party's progress, while co-op is on. */
+  partyProgress(): PartyProgress | null {
+    return this.coop ? this.party : null;
+  }
+
+  /** The host starts the party's story over. */
+  restartStory(id: string): Result {
+    const refused = this.hostCheck(id, false);
+    if (refused) return refused;
+    if (!this.coop) return fail('Start co-op first.');
+    this.party = freshParty();
+    this.partyWorld = null;
+    this.announce(`${this.seat(id)!.name} started the story over.`);
+    return ok;
   }
 
   /** The town clock at server time `now`. */
@@ -157,6 +231,7 @@ export class Lobby {
       playing: this.playing,
       vehicles: [...this.vehicles.values()].map((v) => ({ ...v })),
       ...(this.match ? { match: this.match.view() } : {}),
+      ...(this.coop ? { party: { progress: structuredClone(this.party), world: this.partyWorld && structuredClone(this.partyWorld) } } : {}),
     };
   }
 
