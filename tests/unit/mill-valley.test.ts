@@ -19,6 +19,7 @@ import { damageRules } from '../../src/gameplay/damage';
 import { garageSpots } from '../../src/gameplay/garage';
 import { storyMap, townSafeAreas } from '../../src/gameplay/story-map';
 import { characterIds } from '../../src/gameplay/story';
+import { airfieldOffLimits } from '../../src/gameplay/town-setup';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readFileSync('public/data/mill-valley.bin');
@@ -976,6 +977,88 @@ describe('the real Mill Valley map', () => {
     const layout = millValleyLayout(world);
     expect(layout.places.map((p) => p.name)).toContain('Stinson Beach Airport');
     expect(layout.vehicles.some((v) => v.model === 'plane' && pointInRing(apron, v.x, v.z))).toBe(true);
+    expect(layout.onRunway(mid.x, mid.z)).toBe(true);
+  });
+
+  it('builds Bolinas Ridge Air Base on a coastal plain in the northwest (specs/38-military-base.md)', () => {
+    const base = world.airfields.find((f) => f.military)!;
+    expect(base?.name).toBe('Bolinas Ridge Air Base');
+    expect(world.airfields.filter((f) => f.military)).toHaveLength(1);
+    const [a, b] = base.centerline;
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    const u = { x: (b.x - a.x) / length, z: (b.z - a.z) / length };
+    const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+    expect(mid.x).toBeLessThan(-8500);
+    expect(mid.z).toBeLessThan(-2500);
+    expect(length).toBeGreaterThanOrEqual(2400);
+    expect(base.width).toBeGreaterThanOrEqual(45);
+    expect(base.grade).toBe(0);
+    expect(base.elevation).toBeCloseTo(6, 0);
+    // The runway and its shoulders are level.
+    for (let t = -length / 2; t <= length / 2; t += 25)
+      for (const s of [-30, -15, 0, 15, 30]) {
+        const x = mid.x + u.x * t - u.z * s,
+          z = mid.z + u.z * t + u.x * s;
+        expect(Math.abs(world.terrain.heightAt(x, z) - base.elevation)).toBeLessThan(0.15);
+        expect(world.buildingNear(x, z, 0.5)).toBeFalsy();
+        const road = world.roadAt(x, z);
+        if (road) expect(['Runway 09/27', 'Taxiway', 'Air Base Road']).toContain(road.name);
+      }
+    expect(world.onRunway(mid.x, mid.z)).toBe(true);
+    // North of the runway (away from the base) the plain slopes gently into the sea.
+    const near = { x: (base.apron[0].x + base.apron[1].x) / 2, z: (base.apron[0].z + base.apron[1].z) / 2 };
+    const far = { x: (base.grounds![2].x + base.grounds![3].x) / 2, z: (base.grounds![2].z + base.grounds![3].z) / 2 };
+    const out = { x: near.x - far.x, z: near.z - far.z };
+    const ol = Math.hypot(out.x, out.z);
+    const sea = { x: out.x / ol, z: out.z / ol };
+    for (let t = -length / 2 + 100; t <= length / 2 - 100; t += 200) {
+      // From the runway strip's edge, down to the water, as a gentle beach: on average no
+      // steeper than 1 in 6, and nowhere steeper than 1 in 3 (the waterline has a small step).
+      let last = base.elevation,
+        water = Infinity;
+      for (let d = 35; d <= 400 && water === Infinity; d += 5) {
+        const h = world.terrain.heightAt(mid.x + u.x * t + sea.x * d, mid.z + u.z * t + sea.z * d);
+        expect(last - h, `${t}, ${d}`).toBeLessThan(5 / 3);
+        last = h;
+        if (h < 0) water = d;
+      }
+      expect(water, `${t}`).toBeLessThan(400);
+      expect(base.elevation / (water - (base.width / 2 + 10)), `${t}`).toBeLessThan(1 / 6);
+    }
+    // The flight line and the grounds are level with the runway.
+    for (const ring of [base.apron, base.grounds!]) {
+      const c = { x: ring.reduce((t, p) => t + p.x, 0) / 4, z: ring.reduce((t, p) => t + p.z, 0) / 4 };
+      for (const p of [c, ...ring]) expect(Math.abs(world.terrain.heightAt(p.x * 0.9 + c.x * 0.1, p.z * 0.9 + c.z * 0.1) - base.apronElevation)).toBeLessThan(0.15);
+    }
+    // The whole flight line is paved, even 800 m from its first corner.
+    const [west, east, corner] = base.apron;
+    expect(world.roadRaise(east.x * 0.93 + corner.x * 0.05 + west.x * 0.02, east.z * 0.93 + corner.z * 0.05 + west.z * 0.02)).toBe(apronLift);
+    // Air Base Road joins Shoreline Highway, on dry land and never steeper than 10%.
+    const road = world.edges.find((e) => e.name === 'Air Base Road')!;
+    expect(road).toBeDefined();
+    const ends = new Set(world.edges.filter((e) => e.name === 'Air Base Road').flatMap((e) => [e.a, e.b]));
+    expect(world.edges.some((e) => e.name === 'Shoreline Highway' && (ends.has(e.a) || ends.has(e.b)))).toBe(true);
+    for (const e of world.edges.filter((q) => q.name === 'Air Base Road'))
+      for (let i = 1; i < e.points.length; i++) {
+        const a = e.points[i - 1],
+          b = e.points[i];
+        const ha = world.ground(a.x, a.z, 1e4).y,
+          hb = world.ground(b.x, b.z, 1e4).y;
+        expect(ha).toBeGreaterThan(0.5);
+        expect(Math.abs(hb - ha) / Math.hypot(b.x - a.x, b.z - a.z)).toBeLessThan(0.1);
+      }
+    // Traffic keeps off it, as off the other airfields.
+    const off = airfieldOffLimits(world);
+    expect(off(road)).toBe(true);
+    expect(world.edges.filter((e) => e.name === 'Runway 09/27').every(off)).toBe(true);
+    // A fast-travel place with a car, and no civilian aircraft.
+    const strip = world.places.airstrips.find((p) => p.name === 'Bolinas Ridge Air Base')!;
+    expect(strip.aircraft).toHaveLength(0);
+    const layout = millValleyLayout(world);
+    expect(layout.places.map((p) => p.name)).toContain('Bolinas Ridge Air Base');
+    const onBase = (v: { x: number; z: number }) => pointInRing(base.apron, v.x, v.z) || pointInRing(base.grounds!, v.x, v.z);
+    expect(layout.vehicles.some((v) => specs[v.model].kind === 'car' && Math.hypot(v.x - strip.arrival.x, v.z - strip.arrival.z) < 40)).toBe(true);
+    expect(layout.vehicles.filter((v) => (v.model === 'plane' || v.model === 'md500') && onBase(v))).toHaveLength(0);
     expect(layout.onRunway(mid.x, mid.z)).toBe(true);
   });
 

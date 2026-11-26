@@ -1,6 +1,7 @@
 // Street furniture, airfield buildings and bay sailboats. Base at the origin, front toward -z.
 import { MeshData, mix, orientToward, shade, turn, type Color, type Paint, type Vec3 } from '../lowpoly';
 import { boxCollider, type Collider } from '../../physics/world';
+import { militaryColliders, militaryKinds, militaryModel, type MilitaryKind } from './military';
 
 export const propKinds = [
   'streetlight',
@@ -23,6 +24,8 @@ export const propKinds = [
   'raceGate',
   'fuelPump',
   'picnicTable',
+  // Bolinas Ridge Air Base's buildings (./military.ts).
+  ...militaryKinds,
 ] as const;
 export type PropKind = (typeof propKinds)[number];
 
@@ -545,6 +548,7 @@ function picnicTable() {
  * looks where a prop has several (fuel pump color); `paint` recolors the race gate.
  */
 export function propModel(kind: PropKind, variant = 0, paint?: Color): MeshData {
+  if (isMilitary(kind)) return militaryModel(kind);
   switch (kind) {
     case 'streetlight':
       return streetlight();
@@ -589,6 +593,8 @@ export function propModel(kind: PropKind, variant = 0, paint?: Color): MeshData 
   }
 }
 
+const isMilitary = (kind: PropKind): kind is MilitaryKind => (militaryKinds as readonly string[]).includes(kind);
+
 const hangarSize = { W: 17.2, D: 12, eave: 4.5, ridge: 9, door: 15, lintel: 5.2 };
 
 /** The race gate's arch: a half-ellipse `span` out to each side and `rise` up, a tube of radius 0.5. */
@@ -601,6 +607,7 @@ const gateArch = { span: 6, rise: 5.6, r: 0.5 };
  * moored sailboats) have none.
  */
 export function propColliders(kind: PropKind): Collider[] {
+  if (isMilitary(kind)) return militaryColliders(kind);
   switch (kind) {
     case 'streetlight':
       return [{ x: 0, z: 0, radius: 0.2, height: 6 }];

@@ -721,29 +721,52 @@ const gradeMade = (points, halfWidth, blend, profileOf) =>
   });
   addPath(path, 4, 7, runway.road, runway.causewayJoin.node);
 }
-// A carved airfield's road climbs (or drops) from its apron's gate to the nearest street.
+// A carved airfield's road climbs (or drops) from its apron's gate to the nearest street, or
+// along its own route (a base's: along the shelf by its runway, then down the shore) to the
+// nearest point of the street it's meant to meet.
 for (const f of carved) {
+  const from = f.route[f.route.length - 1];
   let best = -1,
     bestD = Infinity;
   for (const e of edges) {
-    if (e.kind < 1 || e.kind > 4 || e.bridge || e.name === f.road) continue;
+    if (e.kind < 1 || e.kind > 4 || e.bridge || e.name === f.road || (f.street && e.name !== f.street)) continue;
     for (const i of [e.a, e.b]) {
-      const d = Math.hypot(nodes[i].x - f.gate.x, nodes[i].z - f.gate.z);
+      const d = Math.hypot(nodes[i].x - from.x, nodes[i].z - from.z);
       if (d < bestD) (best = i), (bestD = d);
     }
   }
+  if (best < 0) throw new Error(`${f.road} found no street to join`);
   const end = nodes[best];
   const street = heightAt(end.x, end.z);
-  const total = Math.hypot(end.x - f.gate.x, end.z - f.gate.z);
-  const path = resample([f.gate, end], 20);
+  const route = [...f.route, end];
+  // Distance along the route at each corner; the first leg of a base's route is its level shelf.
+  const at = [0];
+  for (let i = 1; i < route.length; i++) at.push(at[i - 1] + Math.hypot(route[i].x - route[i - 1].x, route[i].z - route[i - 1].z));
+  const level = f.route.length > 1 ? at[1] : 0;
+  const total = at[at.length - 1];
+  const along = (p) => {
+    let bestAt = 0,
+      near = Infinity;
+    for (let i = 1; i < route.length; i++) {
+      const a = route[i - 1],
+        b = route[i];
+      const dx = b.x - a.x,
+        dz = b.z - a.z;
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      const d = Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t);
+      if (d < near) (near = d), (bestAt = at[i - 1] + (at[i] - at[i - 1]) * t);
+    }
+    return bestAt;
+  };
+  const path = resample(route, 20);
   gradeMade(path, 4, 10, (p) => {
-    const t = Math.min(1, Math.hypot(p.x - f.gate.x, p.z - f.gate.z) / total);
+    const t = Math.min(1, Math.max(0, (along(p) - level) / (total - level || 1)));
     // Level away from the apron, then an even climb, easing onto the street.
     const ease = t * t * (3 - 2 * t);
     return f.apronElevation + (street - f.apronElevation) * ease;
   });
   addPath(path, 4, 7, f.road, best);
-  f.join = { node: best, distance: Math.round(bestD) };
+  f.join = { node: best, distance: Math.round(bestD), street: edges.find((e) => e.a === best || e.b === best)?.name };
 }
 for (let k = 0; k < heights.length; k++) {
   if (graded.road[k]) cover[k] |= ROAD_BIT;
@@ -768,13 +791,15 @@ for (const f of carved) {
       const k = r * cols + c;
       const pad = f.padAt(minX + c * CELL, minZ + r * CELL);
       const o = heights[k];
-      const want = pad.distance === 0 ? pad.height : Math.min(pad.height + grading.cut * pad.distance, Math.max(pad.height - grading.fill * pad.distance, o));
+      const want = pad.distance === 0 ? pad.height : Math.min(pad.height + grading.cut * pad.distance, Math.max(pad.height - f.fill * pad.distance, o));
       const diff = want - o;
       // Trees stay 20 m clear of the pad, so wingtips can't clip them.
       if (pad.distance <= 20 || Math.abs(diff) > 0.3) carvedCells[k] = 1;
       if (Math.abs(diff) > 0.3) moved.set(k, diff);
       heights[k] = want;
-      if (pad.distance === 0 || diff > 0.5) cover[k] = (cover[k] & 0xf0) | COVER.grass;
+      // Fill that slopes gently into the sea is beach where it meets the water.
+      if (f.beach && pad.distance > 0 && diff > 0.5 && want < 2.5) cover[k] = (cover[k] & 0xf0) | COVER.sand;
+      else if (pad.distance === 0 || diff > 0.5) cover[k] = (cover[k] & 0xf0) | COVER.grass;
       else if (diff < -1) cover[k] = (cover[k] & 0xf0) | COVER.rock;
       if (diff > 0) fill += diff * CELL * CELL;
       else cut -= diff * CELL * CELL;
@@ -1654,6 +1679,8 @@ const places = {
     const u = { x: (p1.x - p0.x) / Math.hypot(p1.x - p0.x, p1.z - p0.z), z: (p1.z - p0.z) / Math.hypot(p1.x - p0.x, p1.z - p0.z) };
     const facing = yawOf(-out.x, -out.z);
     const mid = { x: (near.x + far.x) / 2, z: (near.z + far.z) / 2 };
+    // A base's arrival is by the gate at the back of its grounds; civilian aircraft park only at the others.
+    if (f.military) return { name: f.name, aircraft: [], arrival: { ...f.arrival, yaw: facing } };
     return {
       name: f.name,
       aircraft: [{ x: mid.x - u.x * 25, z: mid.z - u.z * 25, yaw: facing }],
@@ -1869,6 +1896,7 @@ const json = {
     grade: Math.round(f.grade * 1e5),
     apron: flat(f.apron),
     taxiways: f.taxiways.map(flat),
+    ...(f.military && { military: true, grounds: flat(f.grounds) }),
   })),
 };
 const binary = Buffer.alloc(treeOffset + placedTrees.length * 8);
@@ -1906,7 +1934,7 @@ for (const f of carved)
   console.log(
     `${f.name}: ${f.runway} at ${f.centerline.map((p) => `(${Math.round(p.x)}, ${Math.round(p.z)})`).join('–')}, ` +
       `elev ${f.elevation.toFixed(1)} m, grade ${(f.grade * 100).toFixed(2)}%, cut ${f.earthworks.cut} m³ (deepest ${f.earthworks.deepest} m), ` +
-      `fill ${f.earthworks.fill} m³, ${f.removedPaths} paths removed, ${f.road} joins node ${f.join.node} after ${f.join.distance} m`,
+      `fill ${f.earthworks.fill} m³, ${f.removedPaths} paths removed, ${f.road} joins ${f.join.street} (node ${f.join.node}) after ${f.join.distance} m`,
 );
 
 // ---------------------------------------------------------------------------------------

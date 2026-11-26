@@ -3,6 +3,7 @@
 import { placeColliders, type Obstacle } from '../physics/world';
 import { apronLift, type Airfield, type MillValley } from './map';
 import { propColliders, type PropKind } from './models';
+import { militaryBaseProps } from './military-base';
 
 export interface PlacedProp {
   kind: PropKind;
@@ -17,6 +18,7 @@ export interface PlacedProp {
 
 /** One airfield's hangar, fuel pump, windsock and picnic tables, and the main one's tower. */
 export function airfieldProps(af: Airfield, main: boolean, groundAt: (x: number, z: number) => number): PlacedProp[] {
+  if (af.military) return militaryBaseProps(af, groundAt);
   const [a, b] = af.centerline;
   const length = Math.hypot(b.x - a.x, b.z - a.z);
   const u = { x: (b.x - a.x) / length, z: (b.z - a.z) / length };

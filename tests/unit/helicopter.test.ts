@@ -290,10 +290,11 @@ describe('at the airfields', () => {
   const layout = millValleyLayout(mv);
   const helis = layout.vehicles.filter((v) => v.model === 'md500');
 
-  it('parks one on every airfield’s apron, its rotor clear of everything parked nearby', () => {
-    // One per airfield, and one on Tam Valley Elementary's field.
-    expect(helis).toHaveLength(mv.airfields.length + 1);
-    mv.airfields.forEach((field) => {
+  it('parks one on every civilian airfield’s apron, its rotor clear of everything parked nearby', () => {
+    // One per civilian airfield (not the air base), and one on Tam Valley Elementary's field.
+    const civilian = mv.airfields.filter((f) => !f.military);
+    expect(helis).toHaveLength(civilian.length + 1);
+    civilian.forEach((field) => {
       const h = helis.find((v) => pointInRing(field.apron, v.x, v.z));
       expect(h).toBeDefined();
       expect(mv.onRunway(h!.x, h!.z)).toBe(false);

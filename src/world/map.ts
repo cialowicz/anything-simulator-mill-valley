@@ -15,6 +15,10 @@ export interface Airfield {
   grade: number;
   apron: Point[];
   taxiways: Point[][];
+  /** A military base ([spec](../../specs/38-military-base.md)): its apron is the flight line. */
+  military?: boolean;
+  /** A base's grounds behind its flight line, level with it: the far edge (corners 2 and 3) has the gate. */
+  grounds?: Point[];
 }
 
 export interface Place {
@@ -64,7 +68,17 @@ export interface MapJson {
   };
   airfield: { centerline: number[]; width: number; elevation: number; apron: number[]; taxiways: number[][] };
   /** Every airfield, the main one first. Grade is rise per meter toward the centerline's second end, × 10⁵. */
-  airfields?: { name: string; centerline: number[]; width: number; elevation: number; grade: number; apron: number[]; taxiways: number[][] }[];
+  airfields?: {
+    name: string;
+    centerline: number[];
+    width: number;
+    elevation: number;
+    grade: number;
+    apron: number[];
+    taxiways: number[][];
+    military?: boolean;
+    grounds?: number[];
+  }[];
   /** Junction nodes with signals, and flat [node, edge] stop-sign approaches. */
   controls?: { signals: number[]; stops: number[] };
   /** Points of interest: kind (OSM amenity, shop, leisure or tourism value), name, x, z (dm). */
@@ -493,7 +507,7 @@ export class MillValley implements PhysicsWorld {
     this.places = { ...json.places, airstrips: json.places.airstrips ?? [] };
     this.controls = json.controls ?? { signals: [], stops: [] };
     this.pois = (json.pois ?? []).map((p) => ({ kind: p.k, name: p.n, x: p.x / 10, z: p.z / 10 }));
-    const field = (f: MapJson['airfield'] & { name?: string; grade?: number }): Airfield => {
+    const field = (f: MapJson['airfield'] & { name?: string; grade?: number; military?: boolean; grounds?: number[] }): Airfield => {
       const line = decode(f.centerline);
       const [a, b] = line;
       const apron = decode(f.apron);
@@ -513,6 +527,8 @@ export class MillValley implements PhysicsWorld {
         grade,
         apron,
         taxiways: f.taxiways.map(decode),
+        ...(f.military && { military: true }),
+        ...(f.grounds && { grounds: decode(f.grounds) }),
       };
     };
     this.airfields = (json.airfields ?? [json.airfield]).map(field);
@@ -610,7 +626,7 @@ export class MillValley implements PhysicsWorld {
   roadRaise(x: number, z: number) {
     let raise = 0;
     for (const { apron } of this.airfields)
-      if (apron.length > 2 && Math.abs(x - apron[0].x) < 400 && Math.abs(z - apron[0].z) < 400 && pointInRing(apron, x, z)) raise = apronLift;
+      if (apron.length > 2 && apron.some((p) => Math.abs(x - p.x) < 1000 && Math.abs(z - p.z) < 1000) && pointInRing(apron, x, z)) raise = apronLift;
     for (const { edge, i } of this.roads.at(x, z)) {
       const lift = roadLift[edge.kind] ?? 0;
       if (lift <= raise) continue;

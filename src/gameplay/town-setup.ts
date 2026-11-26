@@ -1,7 +1,7 @@
 // The town's NPC systems, built the same way by the game and by the server's shared town:
 // traffic with its townspeople and air traffic, the signals they obey, wildlife, monsters and
 // the officers at the police station. See specs/31-multiplayer.md#one-town-for-everyone.
-import { BUILDING_BIT, Cover, Kind, ROAD_BIT, type MillValley } from '../world/map';
+import { BUILDING_BIT, Cover, Kind, ROAD_BIT, type Edge, type MillValley } from '../world/map';
 import { Traffic, type Bench } from './traffic';
 import { AirTraffic } from './air-traffic';
 import { TrafficControl } from './traffic-control';
@@ -30,6 +30,12 @@ export interface TownOptions {
   night: () => boolean;
 }
 
+/** The runways, the taxiways and the roads out to the aprons, where NPCs never go. */
+export function airfieldOffLimits(world: MillValley) {
+  const roads = new Set(['Taxiway', 'Airfield Road', 'Airport Road', 'Air Base Road']);
+  return (e: Edge) => e.kind === Kind.Runway || roads.has(e.name) || e.points.some((p) => world.onRunway(p.x, p.z));
+}
+
 export function townSystems(world: MillValley, options: TownOptions) {
   // NPCs keep off the airfields: the runways, the taxiways and the roads out to the aprons.
   const traffic = new Traffic(world, world, {
@@ -37,12 +43,7 @@ export function townSystems(world: MillValley, options: TownOptions) {
     people: options.people,
     seed: 2026,
     benches: options.benches,
-    offLimits: (e) =>
-      e.kind === Kind.Runway ||
-      e.name === 'Taxiway' ||
-      e.name === 'Airfield Road' ||
-      e.name === 'Airport Road' ||
-      e.points.some((p) => world.onRunway(p.x, p.z)),
+    offLimits: airfieldOffLimits(world),
   });
   traffic.air = new AirTraffic(world.airfield, world);
   const control = new TrafficControl(world, world.controls);
