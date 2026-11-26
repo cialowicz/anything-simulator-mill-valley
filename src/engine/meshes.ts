@@ -127,6 +127,25 @@ export function glowMaterial() {
   return glow;
 }
 
+let halo: StandardMaterial | undefined;
+/** A soft additive glow around a light, in its vertex color: aircraft lights seen from afar. */
+export function haloMaterial() {
+  if (!halo) {
+    halo = new StandardMaterial();
+    halo.diffuse = new Color(0, 0, 0);
+    halo.emissiveVertexColor = true;
+    halo.vertexColorGamma = true;
+    halo.emissive = new Color(1, 1, 1);
+    halo.useLighting = false;
+    halo.useFog = false;
+    halo.blendType = BLEND_ADDITIVE;
+    halo.depthWrite = false;
+    halo.opacity = 0.4;
+    halo.update();
+  }
+  return halo;
+}
+
 let stars: StandardMaterial | undefined;
 /** Additive and unlit, so faded-out stars vanish against the sky. */
 export function starMaterial() {

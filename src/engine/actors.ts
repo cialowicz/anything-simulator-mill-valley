@@ -16,7 +16,9 @@ import { bodyRig, type BodyRig } from '../gameplay/ik';
 import { collarOf, dogKindOf } from './animals';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
-import { glowMaterial, meshEntity, night, toMesh } from './meshes';
+import { glowMaterial, haloMaterial, meshEntity, night, toMesh } from './meshes';
+import { haloRadius, navState, type NavColor } from '../gameplay/nav-lights';
+import { navColors } from '../world/models/vehicles';
 
 const meshes = new Map<string, Mesh>();
 function cached(app: AppBase, key: string, build: () => Parameters<typeof toMesh>[1]) {
@@ -45,6 +47,72 @@ function flashBeacons(rig: VehicleRig, on: boolean, time: number) {
   rig.beacons.blue.enabled = lit === 'blue';
 }
 
+/** One unit-radius halo per light color, shared by every aircraft. */
+function haloMesh(app: AppBase, color: NavColor) {
+  return cached(app, 'halo:' + color, () => new MeshData().blob(0, 0, 0, 1, 1, 1, navColors[color], 4));
+}
+
+/**
+ * An aircraft's lights: glowing lenses that are lit, flashed or dark by `navState`, and at
+ * night a halo around each lit one that keeps its size on screen, so airplanes show from afar.
+ */
+class NavLightRig {
+  private position: Entity;
+  private beacon: Entity;
+  private strobe: Entity;
+  private halos: { entity: Entity; kind: 'position' | 'beacon' | 'strobe'; at: Vec3 }[] = [];
+  private readonly phase: number;
+  private static made = 0;
+
+  constructor(app: AppBase, key: string, root: Entity, nav: NonNullable<VehicleModel['navLights']>) {
+    const lens = (name: 'position' | 'beacon' | 'strobe') => {
+      const e = meshEntity(app.graphicsDevice, 'Nav ' + name, cached(app, `${key}:nav-${name}`, () => nav[name]), {
+        castShadows: false,
+        receiveShadows: false,
+        material: glowMaterial(),
+      });
+      e.enabled = false;
+      root.addChild(e);
+      return e;
+    };
+    this.position = lens('position');
+    this.beacon = lens('beacon');
+    this.strobe = lens('strobe');
+    for (const l of nav.lights) {
+      const entity = meshEntity(app.graphicsDevice, 'Halo', haloMesh(app, l.color), { castShadows: false, receiveShadows: false, material: haloMaterial() });
+      entity.setLocalPosition(...l.at);
+      entity.enabled = false;
+      root.addChild(entity);
+      this.halos.push({ entity, kind: l.kind, at: new Vec3(...l.at) });
+    }
+    this.phase = (NavLightRig.made++ * 0.37) % 1;
+  }
+
+  /** Which lenses are lit right now, and how many night halos show. */
+  get lit() {
+    return { position: this.position.enabled, beacon: this.beacon.enabled, strobe: this.strobe.enabled, halos: this.halos.filter((h) => h.entity.enabled).length };
+  }
+
+  update(time: number, powered: boolean, airborne: boolean, camera?: Vec3) {
+    const state = navState(time, powered, airborne, this.phase);
+    this.position.enabled = state.position;
+    this.beacon.enabled = state.beacon;
+    this.strobe.enabled = state.strobe;
+    const at = new Vec3();
+    for (const h of this.halos) {
+      const lit = state[h.kind];
+      // Steady lights glow only at night; a strobe's flash shows by day too.
+      const show = lit && camera !== undefined && (night.on || h.kind === 'strobe');
+      h.entity.enabled = show;
+      if (!show) continue;
+      h.entity.parent!.getWorldTransform().transformPoint(h.at, at);
+      // The halo is in the aircraft's frame, which isn't scaled, so its local scale is its radius.
+      const r = haloRadius(at.distance(camera!)) * (h.kind === 'strobe' ? 1.6 : 1);
+      h.entity.setLocalScale(r, r, r);
+    }
+  }
+}
+
 /** A vehicle entity tree: body plus separately animated wheels and propeller. */
 export class VehicleRig {
   readonly root: Entity;
@@ -58,6 +126,8 @@ export class VehicleRig {
   readonly beacons?: { red: Entity; blue: Entity };
   /** Headlight and taillight glow, shown at night. */
   readonly lamps?: Entity;
+  /** An aircraft's position lights, beacon and strobes. */
+  readonly nav?: NavLightRig;
 
   /** The body mesh, when this rig has its own copy (to dent). */
   readonly body?: Mesh;
@@ -115,6 +185,7 @@ export class VehicleRig {
       };
       (this as { beacons?: { red: Entity; blue: Entity } }).beacons = { red: lens('red'), blue: lens('blue') };
     }
+    if (model.navLights) this.nav = new NavLightRig(app, key, this.root, model.navLights);
     if (model.ramp) {
       const hinge = new Entity('Ramp');
       hinge.setLocalPosition(...model.ramp.hinge);
@@ -218,7 +289,8 @@ export class PlayerVehicleActor {
   /** Bikes lean into turns about their tire contact line. */
   lean = 0;
 
-  update(dt: number) {
+  /** `camera` sizes the aircraft lights' night halos. */
+  update(dt: number, camera?: Vec3) {
     const p = this.entry.physics;
     const b = p.body;
     const base = b.position.add(b.up.scale(-p.cgHeight));
@@ -265,6 +337,9 @@ export class PlayerVehicleActor {
     // A cruiser's light bar flashes red and blue while its siren's on.
     this.flash += dt;
     flashBeacons(this.rig, Boolean(this.entry.siren), this.flash);
+    // An aircraft's lights are on while someone's at the controls or its engine runs.
+    if (this.rig.nav && p instanceof Plane)
+      this.rig.nav.update(this.flash, !p.crashed && (p.driven || p.engine > 0.02 || Boolean(this.entry.autopilot)), p.airborne, camera);
     const ramp = this.rig.model.ramp;
     if (this.rig.ramp && ramp) {
       const open = this.entry.ramp ?? 0;
@@ -286,6 +361,11 @@ export class PlayerVehicleActor {
     const point = new Vec3();
     this.rig.root.getWorldTransform().transformPoint(new Vec3(...seat), point);
     return { point, rotation: this.rig.root.getRotation().clone() };
+  }
+
+  /** An aircraft's lights that are lit right now (for tests), or null without any. */
+  get navLit() {
+    return this.rig.nav?.lit ?? null;
   }
 
   /** What's puffing out of the engine right now: 'steam', 'smoke' or nothing. */
@@ -965,6 +1045,7 @@ export class NpcRenderer {
         rig.root.setEulerAngles(0, (p.yaw * 180) / Math.PI, 0);
         rig.root.rotateLocal((p.pitch * 180) / Math.PI, 0, (p.bank * 180) / Math.PI);
         rig.propeller?.setLocalEulerAngles(0, 0, (p.propeller * 180) / Math.PI);
+        rig.nav?.update(this.flash, true, true, camera);
       });
   }
 }

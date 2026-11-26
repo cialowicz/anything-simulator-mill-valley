@@ -912,8 +912,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       scenery.setSky(sky);
     }
     syncVehicles();
+    const viewer = camera.getPosition();
     for (const v of vehicles.values()) {
-      v.update(dt);
+      v.update(dt, viewer);
       v.lights(v.entry.id === game.mode);
     }
     // Others in the town, and where you are for them, 15 times a second.

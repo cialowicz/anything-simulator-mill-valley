@@ -1,6 +1,7 @@
 // Shapes returned by the low-poly model library. All meshes are in the model frame described
 // in src/gameplay/vehicles.ts: meters, +x right, +y up, -z forward, origin on the ground.
 import type { MeshData, Vec3 } from '../lowpoly';
+import type { NavLight } from '../../gameplay/nav-lights';
 
 export interface WheelMount {
   /** Wheel center at rest in the model frame. */
@@ -22,6 +23,11 @@ export interface VehicleModel {
   propeller?: { mesh: MeshData; hub: Vec3 };
   /** A police light bar's red and blue lenses, flashed in turn (glowing when lit). */
   beacons?: { red: MeshData; blue: MeshData };
+  /**
+   * An aircraft's lights, each lens glowing in its own color: the steady position lights,
+   * the anti-collision beacons and the strobes, drawn separately so they can flash.
+   */
+  navLights?: { position: MeshData; beacon: MeshData; strobe: MeshData; lights: NavLight[] };
   /** Several propellers alike, one at each hub. */
   propellers?: { mesh: MeshData; hubs: Vec3[] };
   /**

@@ -13,6 +13,7 @@ import {
   type Vec3,
 } from '../lowpoly';
 import type { VehicleModel, WheelMount } from './types';
+import { navLights, type NavColor, type NavLight } from '../../gameplay/nav-lights';
 
 /** Dark teal-blue glass, lighter toward the top where it catches the sky. */
 export const glass: Paint = { bottom: 0x1b3443, top: 0x5f97a8 };
@@ -1317,7 +1318,24 @@ function hercules(spec: PlaneSpec): VehicleModel {
 }
 
 export function planeModel(spec: PlaneSpec): VehicleModel {
-  return spec.style === 'cessna' ? cessna(spec) : spec.style === 'cargo' ? hercules(spec) : a37(spec);
+  const model = spec.style === 'cessna' ? cessna(spec) : spec.style === 'cargo' ? hercules(spec) : a37(spec);
+  return { ...model, navLights: navLightModel(spec) };
+}
+
+/** Lit lens colors: brighter than paint, since they glow. */
+export const navColors: Record<NavColor, Color> = { red: 0xff3a2e, green: 0x3dff6a, white: 0xfff8ec };
+
+/** Small glowing lenses at each of the aircraft's lights, grouped by how they flash. */
+function navLightModel(spec: PlaneSpec): NonNullable<VehicleModel['navLights']> {
+  const lights = navLights(spec);
+  // Lenses grow with the aircraft: 7 cm on a light airplane, 14 cm on the Hercules.
+  const r = Math.min(0.14, Math.max(0.07, spec.wingspan * 0.0035));
+  const group = (kind: NavLight['kind']) => {
+    const m = new MeshData();
+    for (const l of lights) if (l.kind === kind) m.blob(l.at[0], l.at[1], l.at[2], r, r, r * 1.4, navColors[l.color], 4);
+    return m;
+  };
+  return { position: group('position'), beacon: group('beacon'), strobe: group('strobe'), lights };
 }
 
 /** Any vehicle, cars in their spec paint. */

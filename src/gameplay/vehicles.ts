@@ -118,6 +118,13 @@ export interface PlaneSpec {
   eye: Vec3;
   /** Seats, the pilot's included: how many players can fly in it together. */
   seats: number;
+  /**
+   * Position lights: the right wingtip's (the left one mirrors it), the white tail light,
+   * the red anti-collision beacons, and how far behind the tip lights the white strobes sit.
+   * `reach` is how far out the tip lights are when they aren't at the wingtips (a helicopter's
+   * stabilizer); otherwise they're at half the wingspan.
+   */
+  nav: { tip: Vec3; tail: Vec3; beacons: Vec3[]; strobeBehind: number; reach?: number };
   /** The chase camera: meters back from the center of gravity, and how high as a share of that (14.5 m and 0.2 unless set). */
   chase?: { range: number; rise: number };
 }
@@ -690,6 +697,7 @@ export const specs = {
     propeller: [0, 1.15, -3.0],
     eye: [-0.3, 1.82, -0.45],
     seats: 4,
+    nav: { tip: [5.5, 2.17, -0.85], tail: [0, 1.46, 4.86], beacons: [[0, 2.76, 4.68]], strobeBehind: 0.16 },
   }),
   cargo: plane({
     style: 'cargo',
@@ -730,6 +738,15 @@ export const specs = {
     // Far enough back to see all 40 m of wing, and high enough to look over the 11.6 m tail fin.
     chase: { range: 40, rise: 0.36 },
     seats: 12,
+    nav: {
+      tip: [20.2, 5.75, -1.0],
+      tail: [0, 5.22, 15.0],
+      beacons: [
+        [0, 11.66, 13.6],
+        [0, 0.66, -3],
+      ],
+      strobeBehind: 0.4,
+    },
   }),
   jet: plane({
     style: 'a37',
@@ -763,6 +780,7 @@ export const specs = {
     eye: [-0.35, 2.0, -1.6],
     chase: { range: 17, rise: 0.2 },
     seats: 2,
+    nav: { tip: [5.47, 1.0, -0.55], tail: [0, 1.42, 4.82], beacons: [[0, 2.74, 4.42]], strobeBehind: 0.25 },
   }),
 } satisfies Record<string, VehicleSpec>;
 
