@@ -633,14 +633,22 @@ export class SoundSystem {
   }
 
   /** A rocket bursting where it hits, quieter the farther away it is. */
-  boom(at: Vec) {
+  /** A rocket's burst, or (`big`) a vehicle blowing up: deeper, longer, and heard across town. */
+  boom(at: Vec, big = false) {
     if (!this.ctx) return;
-    const level = attenuate(this.distanceTo(at));
+    const level = attenuate(this.distanceTo(at), big ? 400 : 120);
     if (level <= 0) return;
     // A low rumble, felt more than placed, under the recorded burst.
-    this.tone(55, 0.6 * level, 0.35);
-    if (this.play('boom', 0.9 * level, at)) return;
-    this.burst(0.9 * level, 300, 0.9);
+    this.tone(big ? 38 : 55, (big ? 0.9 : 0.6) * level, big ? 1.2 : 0.35);
+    if (big) {
+      // The fuel going up: a long low roar, and the burst pitched down and doubled.
+      this.burst(0.7 * level, 220, 1.6);
+      if (this.play('boom', level, at, 0.7)) {
+        this.play('boom', 0.6 * level, at, 0.55, 0.08);
+        return;
+      }
+    } else if (this.play('boom', 0.9 * level, at)) return;
+    this.burst(0.9 * level, 300, big ? 1.4 : 0.9);
     this.burst(0.5 * level, 1200, 0.3, 'bandpass');
   }
 

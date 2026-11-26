@@ -5,6 +5,7 @@ import { Wildlife } from '../../src/gameplay/animals';
 import { buildEdge, Kind } from '../../src/world/map';
 import { V3 } from '../../src/physics/math';
 import type { Simulation } from '../../src/gameplay/simulation';
+import { toughnessOf } from '../../src/gameplay/explosions';
 import { dt, testGame } from './helpers';
 
 const trigger = new Set(['Mouse0']);
@@ -136,9 +137,11 @@ describe('shooting', () => {
     expect(Math.hypot(target.x - game.walker.x, target.z - game.walker.z)).toBeGreaterThan(8);
   });
 
-  it('stalls an NPC car after five pistol hits, and the driver runs', () => {
+  it('stalls an NPC sedan after five pistol hits, and the driver runs', () => {
     const { game, traffic, edge } = town();
     const car = traffic.addCar(edge, true, 200 + 12, 'cautious');
+    // A sedan: tougher cars take more hits (specs/36-explosions.md).
+    Object.assign(car, { style: 'sedan', health: toughnessOf.sedan });
     car.speed = 0;
     car.stunned = 1e9;
     game.walker.x = car.x;

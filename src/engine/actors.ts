@@ -1,6 +1,6 @@
 // Moving things on screen: the player's vehicles (with suspension travel, steering and
 // spinning wheels), animated people, and the pools of NPC cars, pedestrians and airplanes.
-import { type AppBase, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, Mesh, Quat, SHADOW_PCF3_32F, Vec3 } from 'playcanvas';
+import { type AppBase, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, Mesh, Quat, type RenderComponent, SHADOW_PCF3_32F, Vec3 } from 'playcanvas';
 import { drawnSpinStep, headlightBeam } from '../gameplay/graphics';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
@@ -19,7 +19,7 @@ import { dollPose, type Ragdoll } from '../gameplay/ragdoll';
 import { collarOf, dogKindOf } from './animals';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
-import { glowMaterial, haloMaterial, meshEntity, night, poolMaterial, toMesh } from './meshes';
+import { charredMaterial, glowMaterial, haloMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, toMesh } from './meshes';
 import { haloRadius, navState, type NavColor } from '../gameplay/nav-lights';
 import { frontOf } from '../world/models/headlight-pool';
 import { navColors } from '../world/models/vehicles';
@@ -250,9 +250,21 @@ export class VehicleRig {
 
   /** Lamps glow at night; `pool` also throws the headlight's pool on the road ahead. */
   nightLights(pool: boolean) {
-    if (this.lamps) this.lamps.enabled = night.on;
-    if (this.halos) this.halos.enabled = night.on;
-    if (this.pool) this.pool.enabled = night.on && pool;
+    const on = night.on && !this.charred;
+    if (this.lamps) this.lamps.enabled = on;
+    if (this.halos) this.halos.enabled = on;
+    if (this.pool) this.pool.enabled = on && pool;
+  }
+
+  /** Burnt out: drawn in soot, with dead lamps. */
+  private charred = false;
+  char(on: boolean) {
+    if (on === this.charred) return;
+    this.charred = on;
+    const from = on ? lowPolyMaterial() : charredMaterial(),
+      to = on ? charredMaterial() : lowPolyMaterial();
+    for (const r of this.root.findComponents('render') as RenderComponent[]) for (const mi of r.meshInstances) if (mi.material === from) mi.material = to;
+    if (on) this.nightLights(false);
   }
 }
 
@@ -274,6 +286,7 @@ export class PlayerVehicleActor {
   private positions?: Float32Array;
   private dented = 0;
   private smoke: Smoke;
+  private flames: Smoke;
 
   constructor(
     app: AppBase,
@@ -292,6 +305,7 @@ export class PlayerVehicleActor {
       this.positions = this.original.slice();
     }
     this.smoke = new Smoke(app);
+    this.flames = new Smoke(app);
   }
 
   /** Bolts on (or takes off) garage parts when the loadout changes. */
@@ -326,7 +340,7 @@ export class PlayerVehicleActor {
 
   /** Glowing lamps at night, plus a real headlight beam while you drive. */
   lights(driving: boolean) {
-    const beam = night.on && driving && this.entry.spec.kind === 'car';
+    const beam = night.on && driving && this.entry.spec.kind === 'car' && !this.entry.burnt;
     // Without the real beam, a moving car (someone else driving it) throws a drawn pool.
     this.rig.nightLights(!beam && Math.abs(this.entry.physics.speed) > 1);
     if (beam && !this.beam) {
@@ -432,11 +446,14 @@ export class PlayerVehicleActor {
     }
     this.updateDents();
     this.updateParts();
-    // Steam, then smoke, from the engine.
-    const s = this.entry.spec.kind === 'car' ? stage(this.entry.condition) : 'fine';
-    const [ex, ey, ez] = engineAt(this.entry.spec);
+    // Steam, then smoke, from the engine; flames once it's on fire, and soot from a burnt shell.
+    const e = this.entry;
+    const s = stage(e.condition);
+    const [ex, ey, ez] = engineAt(e.spec);
     const at = base.add(b.orientation.rotate(new V3(ex, ey, ez)));
-    this.smoke.update(dt, s === 'fine' ? null : s === 'steam' ? 'steam' : 'smoke', at, b.velocity);
+    this.smoke.update(dt, e.burnt ? 'soot' : s === 'fine' ? null : s === 'steam' ? 'steam' : 'smoke', at, b.velocity);
+    this.flames.update(dt, e.burning !== undefined ? 'fire' : null, at, b.velocity);
+    this.rig.char(Boolean(e.burnt));
   }
 
   /** For bikes: where the rider sits, in the world, and the bike's leaned rotation. */
@@ -470,6 +487,7 @@ export class PlayerVehicleActor {
   destroy() {
     this.rig.root.destroy();
     this.smoke.destroy();
+    this.flames.destroy();
   }
 }
 
@@ -482,12 +500,22 @@ interface Puff {
   size: number;
 }
 
+type PuffKind = 'steam' | 'smoke' | 'fire' | 'soot';
+/** Puffs a second, life (s), size and rise (m/s) of each kind. */
+const puffKinds: Record<PuffKind, { rate: number; life: number; size: number; rise: number }> = {
+  steam: { rate: 6, life: 1.5, size: 0.3, rise: 1.1 },
+  smoke: { rate: 14, life: 1.5, size: 0.42, rise: 1.1 },
+  // Flames lick up fast and die quickly; a burnt shell smoulders thinly and long.
+  fire: { rate: 24, life: 0.55, size: 0.4, rise: 2.2 },
+  soot: { rate: 3, life: 2.6, size: 0.5, rise: 0.9 },
+};
+
 /** Low-poly puffs that rise, drift, grow and fade (by shrinking away) over 1.5 s. */
 class Smoke {
   private puffs: Puff[] = [];
   private pending = 0;
-  active: 'steam' | 'smoke' | null = null;
-  private meshes: Record<'steam' | 'smoke', Mesh>;
+  active: PuffKind | null = null;
+  private meshes: Record<PuffKind, Mesh>;
   private seed = 1;
 
   constructor(private readonly app: AppBase) {
@@ -499,6 +527,8 @@ class Smoke {
     this.meshes = {
       steam: cached(app, 'puff:steam', () => blob(0xe4e8ea)),
       smoke: cached(app, 'puff:smoke', () => blob(0x37383b)),
+      fire: cached(app, 'puff:fire', () => blob(0xff8a2a)),
+      soot: cached(app, 'puff:smoke', () => blob(0x37383b)),
     };
   }
 
@@ -507,22 +537,30 @@ class Smoke {
     return this.seed / 4294967296;
   }
 
-  update(dt: number, kind: 'steam' | 'smoke' | null, at: V3, carVelocity: V3) {
+  update(dt: number, kind: PuffKind | null, at: V3, carVelocity: V3) {
     this.active = kind;
     if (kind) {
-      this.pending += dt * (kind === 'steam' ? 6 : 14);
+      const k = puffKinds[kind];
+      const fire = kind === 'fire';
+      this.pending += dt * k.rate;
       while (this.pending >= 1) {
         this.pending -= 1;
-        const entity = meshEntity(this.app.graphicsDevice, 'Puff', this.meshes[kind], { castShadows: false, receiveShadows: false });
+        const entity = meshEntity(this.app.graphicsDevice, 'Puff', this.meshes[kind], {
+          castShadows: false,
+          receiveShadows: false,
+          material: fire ? glowMaterial() : undefined,
+        });
         this.app.root.addChild(entity);
         const r = () => this.random() - 0.5;
+        // Flames spread over the whole engine bay.
+        const spread = fire ? 0.9 : 0.3;
         this.puffs.push({
           entity,
           age: 0,
-          life: 1.5,
-          position: at.add(new V3(r() * 0.3, 0, r() * 0.3)),
-          velocity: carVelocity.scale(0.6).add(new V3(r() * 0.6, 1.1 + this.random() * 0.6, r() * 0.6)),
-          size: kind === 'steam' ? 0.3 : 0.42,
+          life: k.life,
+          position: at.add(new V3(r() * spread, 0, r() * spread)),
+          velocity: carVelocity.scale(0.6).add(new V3(r() * 0.6, k.rise + this.random() * 0.6, r() * 0.6)),
+          size: k.size,
         });
       }
     } else this.pending = 0;
@@ -869,7 +907,7 @@ function leashTarget(p: { x: number; y: number; z: number; yaw: number }, dog: {
 export class NpcRenderer {
   private cars = new Map<
     number,
-    { rig: VehicleRig; spin: number; style: CarStyle; paint: number; rider?: PersonActor; lean: number; yaw: number; smoke?: Smoke }
+    { rig: VehicleRig; spin: number; style: CarStyle; paint: number; rider?: PersonActor; lean: number; yaw: number; smoke?: Smoke; flames?: Smoke }
   >();
   private people = new Map<number, PersonActor>();
 
@@ -999,21 +1037,28 @@ export class NpcRenderer {
       actor.spin = (actor.spin + drawnSpinStep(car.speed / specs[car.style].wheelRadius, dt)) % (2 * Math.PI);
       for (const w of actor.rig.wheels) w.setLocalEulerAngles((-actor.spin * 180) / Math.PI, 0, 0);
       if (actor.rider) this.ridden(actor, car.yaw, car.speed, dt, car.style);
-      // A shot-up car smokes from its engine; its rider has run off.
-      if (car.disabled) {
+      // A shot-up car smokes from its engine, burns, and is left a sooty shell; its rider has run off.
+      if (car.disabled || car.burnt) {
         if (actor.rider) actor.rider.visible = false;
         actor.smoke ??= new Smoke(this.app);
         const [ex, ey, ez] = engineAt(specs[car.style]);
         const c = Math.cos(car.yaw),
           s = Math.sin(car.yaw);
-        actor.smoke.update(dt, 'smoke', new V3(car.x + ex * c + ez * s, car.y + ey, car.z - ex * s + ez * c), new V3(0, 0, 0));
+        const at = new V3(car.x + ex * c + ez * s, car.y + ey, car.z - ex * s + ez * c);
+        actor.smoke.update(dt, car.burnt ? 'soot' : 'smoke', at, new V3(0, 0, 0));
+        if (car.fire > 0 || actor.flames) {
+          actor.flames ??= new Smoke(this.app);
+          actor.flames.update(dt, car.fire > 0 ? 'fire' : null, at, new V3(0, 0, 0));
+        }
       }
+      actor.rig.char(car.burnt);
     }
     for (const [id, actor] of this.cars)
       if (!seen.has(id)) {
         actor.rig.root.destroy();
         actor.rider?.root.destroy();
         actor.smoke?.destroy();
+        actor.flames?.destroy();
         this.cars.delete(id);
       }
     const present = new Set(this.traffic.people.map((p) => p.id));

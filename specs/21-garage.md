@@ -30,7 +30,7 @@ Mill Valley's real repair shops, tire shops and car dealers are garages. Drive i
 | Weapon | Damage | Rate | Ammo | Range | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Twin machine guns | 14 a bullet | 11 a second, from alternate barrels | 300 | 150 m | 1.2° of spread |
-| Rocket pod | 90 at the center, falling off to nothing at 5 m | 1 every 0.6 s | 12 | 300 m | Flies at 70 m/s, bursts on anything it touches, and shoves things away |
+| Rocket pod | 90 at the center, falling off to nothing at 5 m | 1 every 0.6 s | 12 | 300 m | Flies at 70 m/s, bursts on anything it touches, and shoves things away. Vehicles take the full damage in points, so one can [blow up](36-explosions.md) a Maluch |
 
 - Click (or hold) the left mouse button to fire while driving. The weapon fires along the car's heading. If a target is within 8° of that line and in range, shots turn toward it, so they're easier to aim.
 - The HUD shows the weapon and its ammo. With no ammo left, the trigger clicks. Garages refill it.

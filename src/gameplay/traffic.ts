@@ -7,7 +7,8 @@ import type { KinematicBox } from '../physics/vehicle';
 import { bodyCircles } from '../physics/car';
 import type { PhysicsWorld } from '../physics/world';
 import { Kind, type Edge, type Point } from '../world/map';
-import type { Npcs, Target } from './simulation';
+import type { Boom, Npcs, Target } from './simulation';
+import { blastRules, burns, fate, toughnessOf } from './explosions';
 import { farFromAll, townShare, type Town, type TownPlayer, type TownVehicle } from './town';
 import { specs, type CarStyle } from './vehicles';
 import type { AirTraffic } from './air-traffic';
@@ -82,10 +83,14 @@ export interface NpcCar {
   yellow: { edge: Edge; go: boolean } | null;
   /** Seconds the player has been in this driver's way. */
   annoyed: number;
-  /** Damage points left before the car stalls for good. */
+  /** Damage points left before the car stalls for good (its toughness when new). */
   health: number;
   /** Shot until it stalled: it stays put, smoking, with nobody inside. */
   disabled: boolean;
+  /** On fire: seconds until it explodes (0 when it isn't burning). */
+  fire: number;
+  /** Blown up: a charred shell. */
+  burnt: boolean;
   /** A police cruiser's lights and siren. */
   siren: boolean;
   /** Simulation time of this driver's last honk. */
@@ -319,6 +324,8 @@ export class Traffic implements Npcs {
   readonly honks: Honk[] = [];
   /** Cries since the audio last collected them. */
   readonly cries: Cry[] = [];
+  /** Cars that blew up since the simulation (or the server) last took them. */
+  readonly explosions: Boom[] = [];
   private readonly rand: () => number;
   private readonly adjacency: Step[][] = [];
   private readonly carEdges: Edge[];
@@ -465,8 +472,10 @@ export class Traffic implements Npcs {
       yellow: null,
       annoyed: 0,
       lastHonk: -Infinity,
-      health: 100,
+      health: toughnessOf[style],
       disabled: false,
+      fire: 0,
+      burnt: false,
       siren: false,
       yieldWait: 0,
       crossWait: 0,
@@ -1072,11 +1081,21 @@ export class Traffic implements Npcs {
     return out;
   }
 
-  /** Takes damage points off an NPC car; at zero it stalls for good and the driver runs. */
+  /**
+   * Takes damage points off an NPC car. At zero it stalls for good, catches fire and the driver
+   * runs; well past zero it explodes (specs/36-explosions.md).
+   */
   damageCar(car: NpcCar, damage: number) {
-    if (car.disabled) return;
-    car.health -= damage;
-    if (car.health > 0) return;
+    if (car.burnt) return;
+    // Once stalled, each hit counts from zero again: only a big one sets it off early.
+    const left = (car.disabled ? 0 : car.health) - damage;
+    car.health = left;
+    if (burns(specs[car.style])) {
+      const next = fate(left, toughnessOf[car.style]);
+      if (next === 'explode') car.fire = car.fire > 0 ? Math.min(car.fire, blastRules.chain) : blastRules.chain;
+      else if (next === 'fire' && car.fire <= 0) car.fire = blastRules.fuse;
+    }
+    if (car.disabled || left > 0) return;
     car.disabled = true;
     car.stunned = Infinity;
     car.speed = 0;
@@ -1087,6 +1106,18 @@ export class Traffic implements Npcs {
     driver.panic = 8;
     driver.threat = { x: car.x, z: car.z };
     this.placePerson(driver);
+  }
+
+  /** Burning cars count down; each one that goes up is left a burnt shell and reported. */
+  private burn(dt: number) {
+    for (const car of this.cars) {
+      if (car.fire <= 0) continue;
+      car.fire -= dt;
+      if (car.fire > 0) continue;
+      car.fire = 0;
+      car.burnt = true;
+      this.explosions.push({ x: car.x, y: car.y + car.height * 0.5, z: car.z });
+    }
   }
 
   /** Removes every NPC car, pedestrian and airplane. */
@@ -1107,6 +1138,7 @@ export class Traffic implements Npcs {
 
   step(dt: number, town: Town) {
     this.time += dt;
+    this.burn(dt);
     const players = town.players;
     if (!players.length) return;
     const wanted = this.wanted(town);
@@ -1266,8 +1298,10 @@ export class Traffic implements Npcs {
       yellow: null,
       annoyed: 0,
       lastHonk: -Infinity,
-      health: 100,
+      health: toughnessOf[car.style],
       disabled: false,
+      fire: 0,
+      burnt: false,
       yieldWait: 0,
       crossWait: 0,
       parkedWait: 0,

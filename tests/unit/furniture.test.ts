@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Furniture, poleRules, type PoleKind } from '../../src/gameplay/furniture';
 import { V3 } from '../../src/physics/math';
+import { toughness } from '../../src/gameplay/explosions';
 import { hold, testGame } from './helpers';
 
 /** The test town with one pole north of the Maluch, and the player at the wheel. */
@@ -56,7 +57,8 @@ describe('street furniture', () => {
     expect(knocked).toBe(true);
     expect(after / before).toBeGreaterThan(0.8);
     expect(after / before).toBeLessThan(0.95);
-    expect(e.condition).toBeCloseTo(100 - poleRules.streetlight.damage, 0);
+    // Damage points, out of the Maluch's toughness.
+    expect(e.condition).toBeCloseTo(100 - (poleRules.streetlight.damage * 100) / toughness(e.spec), 0);
     expect(furniture.events.some((ev) => ev.kind === 'knock' && ev.pole === 'streetlight')).toBe(true);
     // It falls the way the car was going (north), and is flat within a second.
     expect(pole.fallZ).toBeLessThan(-0.9);

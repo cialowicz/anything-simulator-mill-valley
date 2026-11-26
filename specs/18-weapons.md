@@ -29,8 +29,8 @@ On foot you can carry a baseball bat, a pistol, a shotgun and a rifle to defend 
 | --- | --- |
 | Townspeople | Knocked over as a [rag doll](34-ragdolls.md#shot-and-hit) for 3 s (2 s by the bat, and always until the doll has rested half a second), then they get up where they lie and run away from you for 8 s. Nobody is ever hurt for good. |
 | Anyone nearby | A gunshot within 40 m makes pedestrians run away from you for 8 s. |
-| NPC cars | Each car has 100 points. At 0 it stalls for good: it stops, smokes, and the driver jumps out and runs. |
-| Your own vehicles | Shots cost a car 0.3% condition per damage point and leave a small dent where they hit. |
+| NPC cars | Each car has its [toughness](36-explosions.md#toughness) in points: 100 for a sedan, 160 for a police cruiser. At 0 it stalls for good: it stops, catches fire, the driver jumps out and runs, and it explodes 5 s later. |
+| Your own vehicles | Shots cost a vehicle 0.3 points of its toughness per damage point, and leave a small dent where they hit a car. |
 | Deer, fawns and dogs | Knocked over, then they run away. They're never defeated. |
 | Coyotes (40 points) and mountain lions (120) | Knocked back with each hit. At 0 points they tip over and fade away over 2 s. A hit coyote's pack runs off. |
 
@@ -57,7 +57,7 @@ These checks are unit tests in `tests/unit/weapons.test.ts`, except where marked
 | First thing hit | A shot stops at a wall in front of a person behind it. It hits the nearest of two people in line, and the ground ends a downward shot. |
 | Bat | A swing hits someone 1.5 m in front and shoves them away. It misses someone 1.5 m behind. |
 | Townspeople | A shot person falls, gets up after 3 s and runs away. People within 40 m of a gunshot run away, and those farther off don't. |
-| NPC cars | Five pistol hits stall an NPC car for good, and its driver runs away. |
+| NPC cars | Five pistol hits stall an NPC sedan for good, and its driver runs away. |
 | Animals | Enough hits defeat a coyote, which fades out and is removed after 2 s. A deer is knocked over and runs away, and is never removed. |
 | Your vehicles | Shooting your parked Maluch costs condition and adds a dent. |
 | Fists and binoculars (e2e) | With no weapon, clicking beside a person knocks them over. **B** shows the binocular frame and narrows the view; **B** again hides it. |

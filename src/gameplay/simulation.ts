@@ -19,7 +19,8 @@ import type { Offense, Wanted } from './wanted';
 import { parkedRules, type ParkedSpot } from './parked';
 import { freeSeat, rideSpec, seatPoints, settleSeat, type Ride, type Rides } from './seats';
 import { Armory, binocularRules, fistStats, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
-import { conditionLoss, damageRules, enginePower, stage, type Dent } from './damage';
+import { conditionLoss, damageRules, enginePower, type Dent } from './damage';
+import { blastDistance, blastRules, blastTargets, burns, falloff, fate, toughness, type BlastPower } from './explosions';
 import { Ragdoll, type DollMover } from './ragdoll';
 import type { SharedTownLink, TargetRef, Town, TownPlayer, TownVehicle } from './town';
 import type { FlightMode } from '../settings';
@@ -146,8 +147,12 @@ export interface VehicleEntry {
   taken: boolean;
   /** The pilot has already been hurt by this crash. */
   crashHurt?: boolean;
-  /** Cars: 0–100%. */
+  /** 0–100%: the share of its toughness (specs/36-explosions.md) left. */
   condition: number;
+  /** On fire: seconds until it explodes. */
+  burning?: number;
+  /** Blown up: a charred shell until it's towed. */
+  burnt?: boolean;
   /** Dents in the model frame, oldest first; cleared by a reset. */
   dents: Dent[];
   /** Weapons, ram plate and armor fitted at a garage. */
@@ -234,6 +239,19 @@ export interface Npcs {
   removeCar?(id: number): TakenCar | undefined;
   /** A patrol car's lights and siren on or off. */
   siren?(id: number, on: boolean): void;
+  /**
+   * NPC cars that blew up since the simulation last took them. `remote`: the server already
+   * blasted its own NPCs, so only this device's player and vehicles are left to hit.
+   */
+  readonly explosions?: Boom[];
+}
+
+/** Where an NPC car blew up. */
+export interface Boom {
+  x: number;
+  y: number;
+  z: number;
+  remote?: boolean;
 }
 
 /** Riding along in a vehicle another player drives (mode 'passenger'), as this device draws it. */
@@ -333,7 +351,7 @@ export class Simulation {
   readonly mount = new MountTrigger();
   /** Rockets in flight, and bursts since the renderer last collected them. */
   readonly rockets: Rocket[] = [];
-  readonly blasts: { at: V3; time: number }[] = [];
+  readonly blasts: { at: V3; time: number; big?: boolean }[] = [];
   /** The mounted weapon clicked empty since the renderer last looked. */
   dryFire = false;
   private aimSeed = 99;
@@ -773,8 +791,8 @@ export class Simulation {
       let exit = wet ? undefined : doors.find((door) => this.standable(door.x, door.z, door.y, e.id));
       // Tipped over and stopped: crawl out wherever there's room close by.
       if (!exit && !wet && p.body.up.y < 0.7 && p.body.velocity.length() < 1) exit = this.crawlOut(e);
-      // You can always scramble out of a wreck, even into the bay.
-      if (!exit && ((p instanceof Plane && p.crashed) || wet)) exit = door0;
+      // You can always scramble out of a wreck or a burning vehicle, even into the bay.
+      if (!exit && ((p instanceof Plane && p.crashed) || wet || e.burning !== undefined || e.burnt)) exit = door0;
       if (!exit) return this.message('Find room to exit');
       const b = p.body;
       const doorWorld = new V3(exit.x, b.position.y, exit.z);
@@ -1161,6 +1179,8 @@ export class Simulation {
     e.complete = false;
     e.crashHurt = false;
     e.condition = 100;
+    e.burning = undefined;
+    e.burnt = false;
     e.dents.length = 0;
     if (p instanceof Car) p.power = 1;
   }
@@ -1711,8 +1731,11 @@ export class Simulation {
     }
   }
 
-  /** Everything shootable near (x, z): townspeople, dogs, NPC cars, animals and your parked vehicles. */
-  private targetsNear(x: number, z: number, range: number): Target[] {
+  /**
+   * Everything shootable near (x, z): townspeople, dogs, NPC cars, animals and (unless `fleet`
+   * is false) your parked vehicles.
+   */
+  private targetsNear(x: number, z: number, range: number, fleet = true): Target[] {
     const out = [
       ...(this.npcs?.targets?.(x, z, range) ?? []),
       ...(this.wildlife?.targets?.(x, z, range) ?? []),
@@ -1720,7 +1743,7 @@ export class Simulation {
       ...(this.police?.targets(x, z, range) ?? []),
       ...(this.rivals?.targets(x, z, range) ?? []),
     ];
-    for (const e of this.vehicles) {
+    for (const e of fleet ? this.vehicles : []) {
       if (e === this.current) continue;
       const b = e.physics.body.position;
       if (Math.hypot(b.x - x, b.z - z) > range + 8) continue;
@@ -1787,20 +1810,39 @@ export class Simulation {
     return best ? { point: origin.addScaled(dir, best.t), target: best.target } : null;
   }
 
-  /** Wears a vehicle down by `percent` condition (claws and smashes). */
-  damageVehicle(e: VehicleEntry, percent: number) {
-    if (!(e.physics instanceof Car)) return;
-    const before = e.condition;
-    e.condition = Math.max(0, e.condition - percent * crashShare(e.loadout, false));
-    e.physics.power = enginePower(e.condition);
-    if (e === this.current && before > 0 && e.condition <= 0) this.message('Engine wrecked · Delete to tow', 4);
+  /** Wears a vehicle down by `points` of damage (claws, smashes, poles and blasts). */
+  damageVehicle(e: VehicleEntry, points: number) {
+    this.wear(e, points);
   }
 
-  /** A shot or swing at one of your vehicles: a little wear and a small dent. */
+  /**
+   * Takes damage points off a vehicle's toughness, after its armor and ram plate take their
+   * share. At 0% it catches fire, and well past it, it explodes (specs/36-explosions.md).
+   */
+  private wear(e: VehicleEntry, points: number, front = false) {
+    if (e.burnt || points <= 0) return;
+    const most = toughness(e.spec);
+    const before = e.condition;
+    const left = (e.condition / 100) * most - points * crashShare(e.loadout, front);
+    e.condition = Math.max(0, (left / most) * 100);
+    if (e.physics instanceof Car) e.physics.power = enginePower(e.condition);
+    const mine = e === this.current && this.mode === e.id;
+    if (!burns(e.spec)) {
+      if (mine && before > 0 && e.condition <= 0) this.message('Wrecked · Delete to tow', 4);
+      return;
+    }
+    const next = fate(left, most);
+    const lit = e.burning === undefined;
+    if (next === 'explode') e.burning = Math.min(e.burning ?? Infinity, blastRules.chain);
+    else if (next === 'fire' && lit) e.burning = blastRules.fuse;
+    if (mine && lit && e.burning !== undefined) this.message('On fire! Get out · E', 4);
+  }
+
+  /** A shot or swing at one of your vehicles: a little wear and, on a car, a small dent. */
   private shootVehicle(e: VehicleEntry, damage: number, point: V3, push: { x: number; z: number }) {
+    this.wear(e, damage * 0.3);
     const p = e.physics;
     if (!(p instanceof Car)) return;
-    e.condition = Math.max(0, e.condition - damage * 0.3 * crashShare(e.loadout, false));
     const b = p.body;
     const base = b.position.add(b.up.scale(-p.cgHeight));
     const local = b.orientation.unrotate(point.sub(base));
@@ -1833,6 +1875,8 @@ export class Simulation {
   /** A garage visit: full repair, dents out, ammo filled. */
   private visitGarage(e: VehicleEntry, g: Garage) {
     e.condition = 100;
+    e.burning = undefined;
+    e.burnt = false;
     e.dents.length = 0;
     if (e.physics instanceof Car) e.physics.power = enginePower(100);
     const lo = e.loadout;
@@ -1953,21 +1997,105 @@ export class Simulation {
   /** A rocket's burst: damage falling off to nothing at the blast radius, shoving things away. */
   private burst(point: V3) {
     const { damage, radius } = mountStats.rockets;
-    const R = radius!;
-    for (const t of this.targetsNear(point.x, point.z, R + 3)) {
-      const dx = t.x - point.x,
-        dz = t.z - point.z;
-      const across = Math.hypot(dx, dz);
-      const outside = Math.max(0, across - t.radius);
-      const above = point.y < t.y0 ? t.y0 - point.y : point.y > t.y1 ? point.y - t.y1 : 0;
-      const d = Math.hypot(outside, above);
-      if (d >= R) continue;
-      const l = across || 1;
-      // Monster weaknesses treat a rocket like a shotgun blast.
-      t.hit(damage * (1 - d / R), { x: (dx / l) * 6, z: (dz / l) * 6 }, point, false, 'shotgun');
+    this.blast(point, { damage, radius: radius!, shove: 6 });
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Fire and explosions (specs/36-explosions.md)
+
+  /** Burning vehicles count down to their explosion; NPC cars that blew up blast too. */
+  private burn(dt: number) {
+    for (const e of this.vehicles) {
+      if (e.burning === undefined) continue;
+      e.burning -= dt;
+      if (e.burning <= 0) this.explode(e);
     }
-    this.blasts.push({ at: point, time: this.time });
-    this.npcs?.alarm?.(point.x, point.z, 60);
+    const booms = this.npcs?.explosions;
+    if (booms?.length) for (const b of booms.splice(0)) this.blast(new V3(b.x, b.y, b.z), blastRules.vehicle, { remote: b.remote });
+  }
+
+  /** One of your vehicles blows up: it hops, it's left a charred shell, and it blasts around it. */
+  private explode(e: VehicleEntry) {
+    e.burning = undefined;
+    e.burnt = true;
+    e.condition = 0;
+    const p = e.physics;
+    const b = p.body;
+    const at = b.position;
+    if (p instanceof Car) p.power = 0;
+    else {
+      p.controls = { ...p.controls, throttle: 0 };
+      p.engine = 0;
+      e.autopilot = undefined;
+      // On the ground it's done for; in the air it falls until it hits something.
+      if (!p.airborne && !p.crashed) p.crash('Blown up');
+      e.crashHurt = true;
+    }
+    if (!b.sleeping || p instanceof Car) {
+      b.wake();
+      b.velocity = b.velocity.add(new V3(0, blastRules.hop, 0));
+      b.angular = b.angular.add(b.forward.scale(0.8));
+    }
+    const ejected = e === this.current && this.mode === e.id;
+    if (ejected) this.blowOut(e);
+    this.blast(at, blastRules.vehicle, { source: e, spare: ejected });
+  }
+
+  /** Thrown out beside the vehicle that blew up under you, hurt. */
+  private blowOut(e: VehicleEntry) {
+    const p = e.physics;
+    const b = p.body;
+    const door = this.entryPoint(e.id, -1);
+    const floor = this.world.ground(door.x, door.z, door.y + 1).y;
+    const wet = this.surfaceAt(door.x, door.z) > floor + 1.25;
+    if (p instanceof Car) p.controls = { throttle: 0, brake: 0.02, steer: 0, handbrake: false };
+    p.driven = false;
+    Object.assign(this.walker, { x: door.x, z: door.z, y: Math.max(floor, door.y - 0.8), yaw: b.yaw, vy: 0, lying: null, getUp: 1, swimming: wet });
+    this.mode = 'foot';
+    this.center();
+    if (!wet) this.tumble(b.velocity.add(b.right.scale(-5)).add(new V3(0, 4, 0)), 'flop');
+    this.hurt(blastRules.eject, true);
+  }
+
+  /**
+   * A blast at `point`: everything within its radius is hurt and shoved, falling off to
+   * nothing at the edge. `source` is the vehicle that blew up (spared), `spare` leaves you out
+   * (thrown out and hurt already), and `remote` skips the NPCs the server has blasted itself.
+   */
+  blast(point: V3, power: BlastPower, o: { source?: VehicleEntry; spare?: boolean; remote?: boolean } = {}) {
+    blastTargets(this.targetsNear(point.x, point.z, power.radius + 8, false), point, power, o.remote ? (t) => Boolean(t.ref) : undefined);
+    for (const e of this.vehicles) {
+      if (e === o.source || this.riding(e)) continue;
+      const pos = e.physics.body.position;
+      if (Math.hypot(pos.x - point.x, pos.z - point.z) > power.radius + 10) continue;
+      const d = Math.min(...e.physics.footprint().map((c) => blastDistance(c, point)));
+      const f = falloff(d, power.radius);
+      if (f <= 0) continue;
+      const points = power.damage * f;
+      this.wear(e, points);
+      if (e === this.current && this.mode === e.id && !o.spare) this.hurt(points * blastRules.cabin, true);
+      // Away and up, less for heavy vehicles. A crashed airplane stays where it lies.
+      const p = e.physics;
+      if (p instanceof Plane && p.crashed) continue;
+      const away = new V3(pos.x - point.x, 0, pos.z - point.z);
+      const dir = away.length() > 0.01 ? away.normalize() : new V3(0, 0, 0);
+      const kick = power.shove * f * Math.min(1, blastRules.shoveMass / e.spec.mass);
+      p.body.wake();
+      p.body.velocity = p.body.velocity.add(dir.scale(kick)).add(new V3(0, kick * 0.5, 0));
+    }
+    const w = this.walker;
+    if (this.mode === 'foot' && !o.spare && !w.fall) {
+      const f = falloff(blastDistance({ x: w.x, z: w.z, y0: w.y, y1: w.y + 1.8, radius: 0.35 }, point), power.radius);
+      const damage = power.damage * f;
+      if (damage > blastRules.tumble) {
+        const away = new V3(w.x - point.x, 0, w.z - point.z);
+        const dir = away.length() > 0.01 ? away.normalize() : new V3(0, 0, 1);
+        this.tumble(dir.scale(power.shove * f).add(new V3(0, power.shove * f * 0.6, 0)), 'flop');
+      }
+      if (damage > 0) this.hurt(damage, true);
+    }
+    this.blasts.push({ at: point, time: this.time, big: power === blastRules.vehicle || undefined });
+    if (!o.remote) this.npcs?.alarm?.(point.x, point.z, blastRules.alarm);
   }
 
   // ---------------------------------------------------------------------------------------
@@ -1975,11 +2103,9 @@ export class Simulation {
 
   private damage(e: VehicleEntry, hit: { speed: number; point: V3; normal: V3 }) {
     const p = e.physics as Car;
-    const before = stage(e.condition);
     // A ram plate takes front hits (the contact pushes the car backward); armor halves all.
     const front = hit.normal.dot(p.body.forward) < -0.5;
-    e.condition = Math.max(0, e.condition - conditionLoss(hit.speed) * crashShare(e.loadout, front));
-    p.power = enginePower(e.condition);
+    this.wear(e, conditionLoss(hit.speed), front);
     // Into the model frame: the origin is on the ground below the center of gravity.
     const b = p.body;
     const base = b.position.add(b.up.scale(-p.cgHeight));
@@ -1990,7 +2116,6 @@ export class Simulation {
       normal: [normal.x, normal.y, normal.z],
       depth: (hit.speed - damageRules.free) * damageRules.dentPerSpeed,
     });
-    if (e === this.current && stage(e.condition) === 'wrecked' && before !== 'wrecked') this.message('Engine wrecked · Delete to tow', 4);
   }
 
   // ---------------------------------------------------------------------------------------
@@ -2210,6 +2335,7 @@ export class Simulation {
       this.binoculars = 0;
     }
     this.flyRockets(dt);
+    this.burn(dt);
     const town = this.town();
     // In a shared town the server steps the NPCs; this device mirrors them.
     if (this.shared) this.shared.step(dt, town);
@@ -2289,11 +2415,13 @@ export class Simulation {
         else throttle = -1;
       }
       p.controls = { throttle, brake, steer: axis(keys, 'KeyD', 'KeyA'), handbrake: keys.has('Space') };
-      if (throttle && e.condition <= 0 && !this.notice) this.message('Engine wrecked · Delete to tow', 2);
+      if (throttle && e.condition <= 0 && !this.notice)
+        this.message(e.burning !== undefined ? 'On fire! Get out · E' : e.burnt ? 'Burnt out · Delete to tow' : 'Engine wrecked · Delete to tow', 2);
       return;
     }
     if (p instanceof Helicopter) return this.flyHelicopter(p, keys, dt);
-    const throttle = clamp(p.controls.throttle + axis(keys, 'KeyW', 'KeyS') * 0.5 * dt, 0, 1);
+    // A burning or burnt-out engine gives nothing.
+    const throttle = e.condition > 0 ? clamp(p.controls.throttle + axis(keys, 'KeyW', 'KeyS') * 0.5 * dt, 0, 1) : 0;
     if (this.flight === 'yoke') return this.flyYoke(e, p, keys, throttle);
     const aim = mouseAim(p, this.aim);
     const side = axis(keys, 'KeyD', 'KeyA');

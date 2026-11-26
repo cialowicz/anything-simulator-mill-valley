@@ -103,6 +103,18 @@ export function lowPolyMaterial() {
   return shared;
 }
 
+let charred: StandardMaterial | undefined;
+/** A burnt-out vehicle: its own colors darkened to soot. */
+export function charredMaterial() {
+  if (!charred) {
+    charred = lowPolyMaterial().clone() as StandardMaterial;
+    charred.diffuse = new Color(0.17, 0.15, 0.14);
+    charred.gloss = 0.05;
+    charred.update();
+  }
+  return charred;
+}
+
 let windows: StandardMaterial | undefined;
 /** Building glass that glows warm at night. */
 export function windowMaterial() {

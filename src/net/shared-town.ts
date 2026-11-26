@@ -5,7 +5,7 @@
 import { V3 } from '../physics/math';
 import { specs, type CarStyle } from '../gameplay/vehicles';
 import { Ragdoll } from '../gameplay/ragdoll';
-import type { Npcs, Simulation, TakenCar } from '../gameplay/simulation';
+import type { Boom, Npcs, Simulation, TakenCar } from '../gameplay/simulation';
 import type { SharedTownLink, TargetRef, Town } from '../gameplay/town';
 import type { NpcCar, Person, Traffic } from '../gameplay/traffic';
 import type { Animal, AnimalState, Group, Species, Wildlife } from '../gameplay/animals';
@@ -33,6 +33,10 @@ export class SharedTown implements Npcs, SharedTownLink {
   /** People this device knocked over, by id: until when (game time) its own fall stands. */
   private predicted = new Map<number, number>();
   private time = 0;
+  /** NPC cars seen in one piece, by id, so a blown-up one explodes here only once. */
+  private unburnt = new Set<number>();
+  /** NPC cars the server blew up, for the simulation to blast this device's player with. */
+  readonly explosions: Boom[] = [];
 
   constructor(
     private readonly sys: TownSystems,
@@ -76,8 +80,17 @@ export class SharedTown implements Npcs, SharedTownLink {
       if (this.taken.has(n.i)) continue;
       let car = cars.get(n.i);
       if (!car || car.style !== n.s) car = blankCar(traffic, n.i, n.s as CarStyle);
-      Object.assign(car, { paint: n.p, x: n.x, y: n.y, z: n.z, yaw: n.h, pitch: n.pi, speed: n.v, siren: !!n.sr, disabled: !!n.ds });
+      Object.assign(car, { paint: n.p, x: n.x, y: n.y, z: n.z, yaw: n.h, pitch: n.pi, speed: n.v, siren: !!n.sr, disabled: !!n.ds, fire: n.fi ? 1 : 0, burnt: !!n.bu });
       traffic.cars.push(car);
+      // Seen whole and now blown up: the server set it off, so this device sees the fireball
+      // and hurts its own player. One already burnt when it came in sight just lies there.
+      if (!n.bu) this.unburnt.add(n.i);
+      else if (this.unburnt.delete(n.i)) this.explosions.push({ x: n.x, y: n.y + car.height * 0.5, z: n.z, remote: true });
+    }
+    // Out of sight, it may burn without us: forget it until it's seen whole again.
+    if (this.unburnt.size > s.cars.length) {
+      const sent = new Set(s.cars.map((n) => n.i));
+      for (const id of this.unburnt) if (!sent.has(id)) this.unburnt.delete(id);
     }
     traffic.rebuildBoxes();
 
@@ -326,6 +339,8 @@ function blankCar(traffic: Traffic, id: number, style: CarStyle): NpcCar {
     lastHonk: -Infinity,
     health: 100,
     disabled: false,
+    fire: 0,
+    burnt: false,
     siren: false,
     yieldWait: 0,
     crossWait: 0,
