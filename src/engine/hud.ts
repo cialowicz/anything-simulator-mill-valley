@@ -962,6 +962,8 @@ function heroKeys(game: Simulation) {
       ? 'Click web · Look up and hold to swing · Q put away'
       : power === 'blaster' || power === 'missiles'
         ? 'Click fire · Q put away'
+        : power === 'beam'
+          ? 'Hold click: eye beam · Q put away'
         : power
           ? `Click ${power === 'claws' ? 'slash' : 'use'} · Q put away`
           : 'Click punch';

@@ -396,6 +396,8 @@ export class Simulation {
   powers = new Powers(null);
   /** Seconds left stuck in another player's web, in a match. */
   webbed = 0;
+  /** Eyeblast's beam while it's firing: from his visor to where it ends, and what it's on. */
+  beam: { from: V3; to: V3; hit: Target['kind'] | 'world' | null } | null = null;
   /** Seconds left lunging forward in a claw swipe. */
   private lunge = 0;
   /** Space held last step, and pressed just this step (Steelsuit takes off on a second press in the air). */
@@ -1810,6 +1812,7 @@ export class Simulation {
   private usePowers(dt: number, keys: ReadonlySet<string>) {
     if (this.powers.current === 'web') return this.useWeb(dt, keys.has('Mouse0'));
     if (this.powers.current === 'blaster' || this.powers.current === 'missiles') return this.useArmor(dt, keys.has('Mouse0'));
+    if (this.powers.current === 'beam') return this.useBeam(dt, keys.has('Mouse0'));
     if (this.walker.swing) this.letGo();
     const fire = this.powers.update(dt, keys.has('Mouse0'));
     if (!fire) return;
@@ -1863,11 +1866,34 @@ export class Simulation {
     this.npcs?.alarm?.(w.x, w.z, 40);
   }
 
+  /**
+   * Eyeblast's eye beam: while held, a steady beam from his visor along the crosshair, which
+   * hits whatever it's on every 0.15 s (specs/37-superheroes.md).
+   */
+  private useBeam(dt: number, trigger: boolean) {
+    const fire = this.powers.update(dt, trigger);
+    if (!trigger) {
+      this.beam = null;
+      return;
+    }
+    const w = this.walker;
+    const stats = powerStats.beam;
+    const { origin, dir } = this.aimLine();
+    const hit = this.raycast(origin, dir, stats.range);
+    const to = hit ? hit.point : origin.addScaled(dir, stats.range);
+    // From his visor, just in front of his eyes.
+    const eyes = new V3(w.x - Math.sin(w.yaw) * 0.12, w.y + heroStats.eyeblast.height * 0.9, w.z - Math.cos(w.yaw) * 0.12);
+    this.beam = { from: eyes, to, hit: hit ? (hit.target?.kind ?? 'world') : null };
+    if (!fire) return;
+    hit?.target?.hit(stats.damage, { x: dir.x * stats.shove, z: dir.z * stats.shove }, hit.point, false, 'beam');
+    this.npcs?.alarm?.(w.x, w.z, 40);
+  }
+
   /** A power that aims along the crosshair is picked, and you're not swinging, flying free or boosting. */
   get aimingPower() {
     const p = this.powers.current;
     const w = this.walker;
-    return (p === 'web' || p === 'blaster' || p === 'missiles') && this.mode === 'foot' && !w.swing && !w.fling && !w.flight?.boost;
+    return (p === 'web' || p === 'blaster' || p === 'missiles' || p === 'beam') && this.mode === 'foot' && !w.swing && !w.fling && !w.flight?.boost;
   }
 
   /** Shoots a web along the crosshair: the first thing it meets is tied up. */
@@ -2704,7 +2730,8 @@ export class Simulation {
     else this.walk(dt, keys);
     this.breathe(dt);
     if (this.mode === 'foot' && !this.helpless) this.useWeapon(dt, keys);
-    else {
+    if (this.mode !== 'foot' || this.helpless || this.powers.current !== 'beam' || this.binoculars) this.beam = null;
+    if (!(this.mode === 'foot' && !this.helpless)) {
       if (this.armory.current) this.armory.select(null);
       this.binoculars = 0;
     }

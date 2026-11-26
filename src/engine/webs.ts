@@ -1,7 +1,7 @@
 // Draws Webshot's webs (specs/37-superheroes.md): cocoons on whatever is tied up, nets
 // over webbed cars' windshields, swing lines, and strands left by web shots for a moment.
 import { type AppBase, Entity, type Mesh, Vec3 } from 'playcanvas';
-import { cocoonModel, webNetModel, webStrandModel } from '../world/models/webs';
+import { beamGlowModel, beamModel, cocoonModel, webNetModel, webStrandModel } from '../world/models/webs';
 import { meshEntity, toMesh } from './meshes';
 import type { Traffic } from '../gameplay/traffic';
 import type { Wildlife } from '../gameplay/animals';
@@ -73,16 +73,22 @@ export class WebActors {
   private readonly cocoons: Pool;
   private readonly nets: Pool;
   private readonly lines: Pool;
+  private readonly beams: Pool;
+  private readonly glows: Pool;
   private strands: { line: Line; age: number }[] = [];
 
   constructor(app: AppBase) {
     const device = app.graphicsDevice;
     const cocoon = toMesh(device, cocoonModel()),
       net = toMesh(device, webNetModel()),
-      strand = toMesh(device, webStrandModel());
+      strand = toMesh(device, webStrandModel()),
+      beam = toMesh(device, beamModel()),
+      glow = toMesh(device, beamGlowModel());
     const single = (name: string, mesh: Mesh) => () => meshEntity(device, name, mesh, { castShadows: false });
     this.cocoons = new Pool(app, () => meshEntity(device, 'Cocoon', cocoon));
     this.lines = new Pool(app, single('Web line', strand));
+    this.beams = new Pool(app, single('Eye beam', beam));
+    this.glows = new Pool(app, single('Beam glow', glow));
     this.nets = new Pool(app, () => {
       // A holder turned with the car, and the net laid over the windshield inside it.
       const holder = new Entity('Webbed car');
@@ -97,7 +103,29 @@ export class WebActors {
     this.strands.push({ line, age: 0 });
   }
 
-  update(dt: number, cocoons: readonly Cocoon[], cars: readonly WebbedCar[], lines: readonly Line[]) {
+  /** Cocoons, webbed cars and web lines, and Eyeblast's beams (glowing at both ends, flickering). */
+  update(dt: number, cocoons: readonly Cocoon[], cars: readonly WebbedCar[], lines: readonly Line[], beams: readonly Line[] = []) {
+    for (const b of beams) {
+      const from = new Vec3(b.from.x, b.from.y, b.from.z),
+        to = new Vec3(b.to.x, b.to.y, b.to.z);
+      const length = from.distance(to);
+      if (length < 0.05) continue;
+      const flicker = 0.85 + Math.random() * 0.3;
+      const e = this.beams.next();
+      e.setPosition(from);
+      e.lookAt(to);
+      e.setLocalScale(flicker, flicker, length);
+      for (const [at, size] of [
+        [from, 0.16],
+        [to, 0.45],
+      ] as const) {
+        const g = this.glows.next();
+        g.setPosition(at);
+        g.setLocalScale(size * flicker, size * flicker, size * flicker);
+      }
+    }
+    this.beams.finish();
+    this.glows.finish();
     for (const c of cocoons) {
       const e = this.cocoons.next();
       e.setPosition(c.x, c.y, c.z);

@@ -703,6 +703,13 @@ export class SoundSystem {
     this.tone(90, 0.3, 0.1);
   }
 
+  /** Eyeblast's eye beam, a crackle each time it hits (specs/37-superheroes.md). */
+  beam() {
+    if (!this.ctx) return;
+    this.burst(0.18, 1800, 0.12, 'bandpass');
+    this.tone(180, 0.16, 0.14);
+  }
+
   /** The bat: a whoosh, and a thwack if it connects. */
   swing(hit: boolean) {
     if (!this.ctx) return;

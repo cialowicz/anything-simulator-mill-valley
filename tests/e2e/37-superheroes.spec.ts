@@ -181,3 +181,39 @@ test('play as Steelsuit: take off from a jump, climb, land, and knock someone ov
   const hit = await page.evaluate((id) => (window as unknown as { simulator: Sim }).simulator.traffic.people.find((q) => q.id === id)!.down, personId);
   expect(hit).toBeGreaterThan(0);
 });
+
+test('play as Eyeblast: hold the eye beam on someone ahead, and they fall over', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low', async () => {
+    await page.locator('#play-as [data-mode="hero"]').click();
+    await page.getByRole('button', { name: /Eyeblast/ }).click();
+  });
+  expect(await playingAs(page)).toBe('eyeblast');
+  await advanceTime(page, 200);
+  await expect(page.locator('#ammo')).toHaveText('Eye beam');
+  // Someone 6 m ahead, in line with the over-the-shoulder crosshair.
+  const personId = await page.evaluate(() => {
+    const { game, traffic } = (window as unknown as { simulator: Sim }).simulator;
+    const w = game.walker;
+    const p = [...traffic.people].filter((q) => !q.cycle && !q.dog).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
+    p.pace = 0.0001;
+    const yaw = p.yaw;
+    Object.assign(w, { x: p.x + Math.sin(yaw) * 6 - Math.cos(yaw) * 0.6, z: p.z + Math.cos(yaw) * 6 + Math.sin(yaw) * 0.6, y: p.y, yaw });
+    game.lookPitch = -0.1;
+    return p.id;
+  });
+  await advanceTime(page, 200);
+  await page.mouse.down();
+  await advanceTime(page, 300);
+  const firing = await page.evaluate(() => ({
+    beam: !!(window as unknown as { simulator: Sim }).simulator.game.beam,
+    drawn: (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator.app.root.find((e) => e.name === 'Eye beam' && e.enabled).length,
+  }));
+  await page.mouse.up();
+  await advanceTime(page, 100);
+  expect(firing.beam).toBe(true);
+  expect(firing.drawn).toBeGreaterThan(0);
+  const down = await page.evaluate((id) => (window as unknown as { simulator: Sim }).simulator.traffic.people.find((q) => q.id === id)!.down, personId);
+  expect(down).toBeGreaterThan(0);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.beam)).toBeNull();
+});
