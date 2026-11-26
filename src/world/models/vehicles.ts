@@ -2,7 +2,10 @@
 // src/gameplay/vehicles.ts, so the visible body always matches the simulated one.
 import type { BikeStyle, CarSpec, CarStyle, PlaneSpec, VehicleSpec } from '../../gameplay/vehicles';
 import { bikeModel } from './bikes';
-import { frontOf, headlightPool } from './headlight-pool';
+import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
+import { lampHalo } from '../building-mesh';
+
+const { head: headHalo, tail: tailHalo } = headTailHalos;
 import {
   MeshData,
   insetPolygon,
@@ -621,7 +624,7 @@ function cockpit(m: MeshData, f: Frame, s: CarShape, xAt: (y: number) => number)
 }
 
 /** Lights, bumpers, grille and plate. */
-function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshData) {
+function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshData, halos?: MeshData) {
   const hw = f.W / 2;
   const noseTop = interp(s.top, s.front),
     tailTop = interp(s.top, s.back);
@@ -653,6 +656,10 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
       const hh = s.lights === 'slim' ? 0.07 : s.lights === 'round' ? 0.17 : style === 'maluch' ? 0.13 : 0.11;
       lamps.box(x, s.lights === 'round' ? ly - 0.02 : ly, zf - 0.045, hw2, hh, 0.02, 0xfffbe8);
       lamps.box(sign * hw * s.ends * 0.72, ty, s.back + 0.045, tw, 0.11, 0.02, 0xff2a18);
+    }
+    if (halos) {
+      lampHalo(halos, x, s.lights === 'round' ? ly - 0.02 : ly, zf - 0.12, headHalo.radius, headHalo.color);
+      lampHalo(halos, sign * hw * s.ends * 0.72, ty, s.back + 0.12, tailHalo.radius, tailHalo.color);
     }
   }
   // Grille between the lights.
@@ -846,8 +853,9 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   lowerBody(body, f, s, spec.style, paint);
   const { xAt } = greenhouse(body, f, s, paint);
   cockpit(body, f, s, xAt);
-  const lamps = new MeshData();
-  trim(body, f, s, spec.style, lamps);
+  const lamps = new MeshData(),
+    halos = new MeshData();
+  trim(body, f, s, spec.style, lamps, halos);
   const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, s.rim);
   details(body, f, s, spec.style, paint, wheel);
   const beacons = spec.style === 'police' ? policeKit(body, f, s) : undefined;
@@ -857,7 +865,7 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
     { position: [-spec.track / 2, spec.wheelRadius, f.ra], radius: spec.wheelRadius, steer: false },
     { position: [spec.track / 2, spec.wheelRadius, f.ra], radius: spec.wheelRadius, steer: false },
   ];
-  return { body, wheel, wheels, lamps, beacons, beam: headlightPool(frontOf(body), (f.W / 2) * s.ends * 0.66) };
+  return { body, wheel, wheels, lamps, halos, beacons, beam: headlightPool(frontOf(body), (f.W / 2) * s.ends * 0.66) };
 }
 
 /** A cruiser's white front doors, push bar and roof light bar; returns the bar's two lenses. */

@@ -55,7 +55,7 @@ function isConvex(ring: Point[]) {
  * Adds a building's walls, windows and roof. Windows that light up at night go into `lit`
  * when given, so they can glow with their own material.
  */
-export function addBuilding(mesh: MeshData, b: Building, seed: number, lit?: LitWindows) {
+export function addBuilding(mesh: MeshData, b: Building, seed: number, lit?: LitWindows, spill?: LitWindows) {
   const ring = b.ring;
   const orientation = Math.sign(signedArea(ring)) || 1;
   const house = b.type === 'house' || b.type === 'shed' || b.type === 'garage' || b.type === 'houseboat';
@@ -117,8 +117,11 @@ export function addBuilding(mesh: MeshData, b: Building, seed: number, lit?: Lit
           out,
           decalLayer(0.04),
         );
-        if (lit && litWindow(seed, windows)) lit.add(bedtime(seed, windows), draw);
-        else draw(mesh);
+        if (lit && litWindow(seed, windows)) {
+          const level = bedtime(seed, windows);
+          lit.add(level, draw);
+          spill?.add(level, (m) => windowGlow(m, cx - ux, cz - uz, cx + ux, cz + uz, y0, y0 + h, out, ground));
+        } else draw(mesh);
         windows++;
       }
     }
@@ -376,7 +379,7 @@ export function addDetailedBuilding(
   mesh: MeshData,
   b: Building,
   seed: number,
-  options: { lit?: LitWindows; lamps?: LitWindows; pools?: LitWindows; front?: Point },
+  options: { lit?: LitWindows; lamps?: LitWindows; pools?: LitWindows; spill?: LitWindows; front?: Point },
 ): BuildingDetail {
   const ring = b.ring;
   const orientation = Math.sign(signedArea(ring)) || 1;
@@ -449,6 +452,9 @@ export function addDetailedBuilding(
     facing(target, [p(t0, d0, y), p(t1, d0, y), p(t1, d1, y - drop), p(t0, d1, y - drop)], color, up ? [w.out[0] * 0.3, 1, w.out[2] * 0.3] : [0, -1, 0]);
   };
 
+  /** A lit window's glow, for the pane from `t0` to `t1` along wall `w` and `y0` to `y1` high. */
+  const glowOn = (target: MeshData, w: (typeof walls)[number], t0: number, t1: number, y0: number, y1: number) =>
+    windowGlow(target, w.a.x + w.ux * t0, w.a.z + w.uz * t0, w.a.x + w.ux * t1, w.a.z + w.uz * t1, y0, y1, w.out, ground);
   const glass: Color = 0x35505d;
   const glassTop = mix(glass, 0x9cc3d2, 0.55);
   let windows = 0;
@@ -502,7 +508,7 @@ export function addDetailedBuilding(
             const cx = w.a.x + w.ux * middle + w.out[0] * 1.3,
               cz = w.a.z + w.uz * middle + w.out[2] * 1.3;
             options.pools.add(level, (m) => {
-              lightPool(m, cx, ground + 0.17, cz, 3.2, 0xffc070);
+              lightPool(m, cx, ground + 0.17, cz, porchPool, 0xffc070);
               lampHalo(m, w.a.x + w.ux * lamp + w.out[0] * 0.15, ground + 1.91, w.a.z + w.uz * lamp + w.out[2] * 0.15, 0.7, 0x8c7450);
             });
           }
@@ -519,8 +525,11 @@ export function addDetailedBuilding(
           onWall(mesh, w, t0 - 0.08, t1 + 0.08, ground + 0.32, ground + 2.78, 0.03, trim);
           // Lit until the shop closes, about 11 pm.
           const pane = (target: MeshData) => onWall(target, w, t0, t1, ground + 0.4, ground + 2.7, 0.05, [glass, glass, glassTop, glassTop]);
-          if (options.lit) options.lit.add(0.55 + 0.05 * hash(seed, k, 61), pane);
-          else pane(mesh);
+          if (options.lit) {
+            const level = 0.55 + 0.05 * hash(seed, k, 61);
+            options.lit.add(level, pane);
+            options.spill?.add(level, (m) => glowOn(m, w, t0, t1, ground + 0.4, ground + 2.7));
+          } else pane(mesh);
         }
         const sign = awningColors[Math.floor(hash(seed, 8, 11) * awningColors.length)];
         onWall(mesh, w, 0.2, w.length - 0.2, ground + 3.0, ground + 3.6, 0.04, mix(sign, 0xffffff, 0.75));
@@ -551,8 +560,11 @@ export function addDetailedBuilding(
         if (front && f === 0 && Math.abs(t - middle) < 1.4) continue;
         onWall(mesh, w, t - half - 0.1, t + half + 0.1, y0 - 0.1, y0 + h + 0.1, 0.025, trim);
         const pane = (target: MeshData) => onWall(target, w, t - half, t + half, y0, y0 + h, 0.045, [glass, glass, glassTop, glassTop]);
-        if (options.lit && litWindow(seed, windows)) options.lit.add(bedtime(seed, windows), pane);
-        else pane(mesh);
+        if (options.lit && litWindow(seed, windows)) {
+          const level = bedtime(seed, windows);
+          options.lit.add(level, pane);
+          options.spill?.add(level, (m) => glowOn(m, w, t - half, t + half, y0, y0 + h));
+        } else pane(mesh);
         // Muntins: a cross of thin bars.
         onWall(mesh, w, t - 0.03, t + 0.03, y0, y0 + h, 0.06, trim);
         onWall(mesh, w, t - half, t + half, y0 + h / 2 - 0.03, y0 + h / 2 + 0.03, 0.06, trim);
@@ -684,19 +696,76 @@ function pointIn(ring: Point[], x: number, z: number, margin: number) {
  * edge, for an additive material. `height` gives the ground under each point (flat if not).
  */
 export function lightPool(mesh: MeshData, x: number, y: number, z: number, radius: number, color: Color, height?: (x: number, z: number) => number) {
-  const n = 14;
+  const n = 12;
   const at = (a: number, r: number): Vec3 => {
     const px = x + Math.cos(a) * r,
       pz = z + Math.sin(a) * r;
     return [px, height ? height(px, pz) + 0.04 : y, pz];
   };
-  const mid = mix(color, 0x000000, 0.45);
+  // Rings out from the lamp, each as bright as a lamp `core` of the radius up lights the
+  // ground there (falling off with the square of the distance), eased to black at the edge.
+  const core = 0.22;
+  const fall = (f: number) => 1 / (1 + (f / core) ** 2);
+  const edge = fall(1);
+  const rings = poolRings.map((f) => ({ r: f * radius, c: mix(color, 0x000000, 1 - (fall(f) - edge) / (1 - edge)) }));
   for (let k = 0; k < n; k++) {
     const a0 = (k / n) * Math.PI * 2,
       a1 = ((k + 1) / n) * Math.PI * 2;
-    // Counter-clockwise from above, in two rings.
-    mesh.polygon([at(a0, 0), at(a1, 0.45 * radius), at(a0, 0.45 * radius)].reverse() as Vec3[], [color, mid, mid].reverse(), 6);
-    mesh.polygon([at(a0, 0.45 * radius), at(a1, 0.45 * radius), at(a1, radius), at(a0, radius)].reverse() as Vec3[], [mid, mid, 0x000000, 0x000000].reverse(), 6);
+    // Counter-clockwise from above.
+    mesh.polygon([at(a0, 0), at(a1, rings[1].r), at(a0, rings[1].r)].reverse() as Vec3[], [rings[0].c, rings[1].c, rings[1].c].reverse(), 6);
+    for (let i = 1; i < rings.length - 1; i++) {
+      const p = rings[i],
+        q = rings[i + 1];
+      mesh.polygon([at(a0, p.r), at(a1, p.r), at(a1, q.r), at(a0, q.r)].reverse() as Vec3[], [p.c, p.c, q.c, q.c].reverse(), 6);
+    }
+  }
+}
+
+/** The rings of a pool of light, as shares of its radius. */
+const poolRings = [0, 0.1, 0.22, 0.36, 0.52, 0.7, 0.85, 1];
+
+/** How far a streetlight's pool of light reaches, in meters. */
+export const streetlightPool = 11;
+
+/** How far a porch lamp's pool of light reaches, in meters. */
+export const porchPool = 5;
+
+/**
+ * The glow of a lit window: a soft warm frame on the wall around it, fading out to the sides,
+ * and for a window near the ground a patch of light on the ground outside. The window spans
+ * (`x0`, `z0`) to (`x1`, `z1`) along the wall and `y0` to `y1` high; `out` is the wall's outward
+ * normal and `ground` the ground's height.
+ */
+export function windowGlow(mesh: MeshData, x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, out: Vec3, ground: number) {
+  const len = Math.hypot(x1 - x0, z1 - z0) || 1;
+  const ux = (x1 - x0) / len,
+    uz = (z1 - z0) / len;
+  const off = 0.07;
+  const p = (t: number, y: number, d = off): Vec3 => [x0 + ux * t + out[0] * d, y, z0 + uz * t + out[2] * d];
+  const side = 0.6,
+    below = Math.min(0.45, Math.max(0, y0 - ground - 0.05)),
+    above = 0.35;
+  const warm = 0x94703e,
+    none = 0x000000;
+  // Four trapezoids from the window's edge (warm) out to the frame's edge (black).
+  const inner = [p(0, y0), p(len, y0), p(len, y1), p(0, y1)];
+  const outer = [p(-side, y0 - below), p(len + side, y0 - below), p(len + side, y1 + above), p(-side, y1 + above)];
+  for (let k = 0; k < 4; k++) {
+    const k1 = (k + 1) % 4;
+    facing(mesh, [inner[k], inner[k1], outer[k1], outer[k]], [warm, warm, none, none], out, decalLayer(off));
+  }
+  // On the ground floor, light falls out across the ground below.
+  if (y0 - ground < 1.6) {
+    const g = ground + 0.06;
+    const near = 0.25,
+      far = 3.2;
+    facing(
+      mesh,
+      [p(-0.3, g, near), p(len + 0.3, g, near), p(len + 1.1, g, far), p(-1.1, g, far)],
+      [0x5a4428, 0x5a4428, none, none],
+      [0, 1, 0],
+      6,
+    );
   }
 }
 

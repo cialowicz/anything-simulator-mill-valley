@@ -55,6 +55,8 @@ export interface Motion {
   getUp?: number;
   /** A weapon in hand. */
   hold?: Hold;
+  /** A punch with nothing in hand: which fist, and its progress (0–1). */
+  punch?: Punch;
   /** Walking a dog: where its collar is, in the body frame; the right hand holds the leash. */
   leash?: V3;
   /** Something to watch, in the body frame: the head (and a little the shoulders) turn to it. */
@@ -70,6 +72,21 @@ export interface Motion {
 }
 
 export type Gesture = 'wave' | 'handsUp' | 'cower' | 'talk';
+
+export interface Punch {
+  hand: 'left' | 'right';
+  /** 0 at the throw, 1 back on guard. */
+  t: number;
+}
+
+/** How long a punch takes to land and come back to guard, in seconds. */
+export const punchTime = 0.35;
+
+/** How far a punch is out (0 on guard, 1 at full reach) at progress `t`: a fast jab, a slower return. */
+export function punchReach(t: number) {
+  if (t <= 0 || t >= 1) return 0;
+  return t < 0.3 ? smooth(t / 0.3) : 1 - smooth((t - 0.3) / 0.7);
+}
 
 export type Posture = 'bicycle' | 'scooter' | 'dirt' | 'sport' | 'cruiser';
 
@@ -333,7 +350,12 @@ export class Animator {
     for (const knee of ['leftShin', 'rightShin'] as const) pose.joints[knee][0] = Math.min(0, pose.joints[knee][0]);
     for (const elbow of ['leftForearm', 'rightForearm'] as const) pose.joints[elbow][0] = Math.max(0, pose.joints[elbow][0]);
     if (hold) this.holdWeapon(pose, m, hold);
-    if (m.gesture && !hold && (state.startsWith('stand') || state.startsWith('sit'))) {
+    const punch = !hold && m.punch && m.punch.t >= 0 && m.punch.t < 1 && state.startsWith('stand') ? m.punch : undefined;
+    if (punch) {
+      this.throwPunch(pose, punch);
+      state += '|punch-swing';
+    }
+    if (m.gesture && !hold && !punch && (state.startsWith('stand') || state.startsWith('sit'))) {
       this.gesture(pose, m.gesture);
       state += '|' + m.gesture;
     }
@@ -664,6 +686,34 @@ export class Animator {
     // The weapon rides in the right hand.
     const hand = jointFrames(rig.bones, pose).rightForearm;
     pose.prop = { position: hand.rotation.unrotate(place.origin.sub(hand.origin)), rotation: hand.rotation.conjugate().multiply(place.rotation) };
+  }
+
+  /**
+   * A punch: the throwing fist jabs straight out at shoulder height and comes back, the other
+   * stays up on guard by the chin, and the shoulders turn into it.
+   */
+  private throwPunch(pose: Pose, p: Punch) {
+    const j = pose.joints;
+    const rig = this.rig;
+    const s = rig.height / 1.75;
+    const reach = rig.upper + rig.lower;
+    const out = punchReach(p.t);
+    const sign = p.hand === 'right' ? 1 : -1;
+    // A right punch turns the shoulders to the left (positive yaw), and the hips a little.
+    j.torso = [j.torso[0] * 0.6, j.torso[1] * 0.5 + sign * 6 * out, j.torso[2] * 0.5];
+    j.chest = [j.chest[0] * 0.6 - 2, j.chest[1] * 0.5 + sign * 16 * out, j.chest[2] * 0.5];
+    j.head = [j.head[0], j.head[1] - sign * 18 * out, j.head[2]];
+    const previous = this.last?.joints;
+    for (const side of ['left', 'right'] as const) {
+      const shoulder = rig.bones[`${side}UpperArm`].pivot;
+      const inward = side === 'right' ? -1 : 1;
+      const guard = shoulder.add(new V3(inward * 0.13, 0.1, -0.3).scale(s));
+      const jab = shoulder.add(new V3(inward * 0.14 * s, 0.02 * s, -0.97 * reach));
+      const target = side === p.hand ? guard.add(jab.sub(guard).scale(out)) : guard;
+      const sol = solveArm(shoulder, target, new V3(-inward * 0.6, -1, 0.15), rig.upper, rig.lower);
+      j[`${side}UpperArm`] = previous ? nearestAngles(sol.upperArm, previous[`${side}UpperArm`]) : sol.upperArm;
+      j[`${side}Forearm`] = sol.forearm;
+    }
   }
 
   /** Sitting on a bike, pedaling a bicycle. */

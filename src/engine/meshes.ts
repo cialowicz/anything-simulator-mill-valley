@@ -172,22 +172,31 @@ export function poolMaterial() {
   return pool;
 }
 
+/** How bright a lit window's glass glows at full night (above 1 is brighter than lamp-lit paint). */
+export const windowGlow = 1.8;
+
 /** Night-light state shared by everything that glows. */
 export const night = { on: false, glow: 0 };
 
 export function setNightGlow(lightsOn: boolean, amount: number) {
   night.on = lightsOn;
   night.glow = amount;
+  // Lit windows burn brighter than anything a lamp lights, so bloom catches them.
   const w = windowMaterial();
-  if (Math.abs(w.emissiveIntensity - amount * 0.9) > 0.01) {
-    w.emissiveIntensity = amount * 0.9;
+  const pane = amount * windowGlow;
+  // At night lights shine through the haze: what glows isn't faded out by distance.
+  const fog = !lightsOn;
+  if (Math.abs(w.emissiveIntensity - pane) > 0.01 || w.useFog !== fog) {
+    w.emissiveIntensity = pane;
+    w.useFog = fog;
     w.update();
   }
   // Lamps burn brighter than daylight at night, so bloom catches them.
   const g = glowMaterial();
   const lamp = lightsOn ? 1 + 1.5 * amount : 1;
-  if (Math.abs(g.emissiveIntensity - lamp) > 0.01) {
+  if (Math.abs(g.emissiveIntensity - lamp) > 0.01 || g.useFog !== fog) {
     g.emissiveIntensity = lamp;
+    g.useFog = fog;
     g.update();
   }
   const p = poolMaterial();

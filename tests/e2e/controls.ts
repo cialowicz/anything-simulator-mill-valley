@@ -70,7 +70,8 @@ export async function waitForPlay(page: Page) {
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: loadTimeout });
 }
 
-export async function startPlaying(page: Page, browserName: string, query = '?quality=low') {
+/** Opens the game and presses Play; `beforePlay` runs in the start menu once the world has loaded. */
+export async function startPlaying(page: Page, browserName: string, query = '?quality=low', beforePlay?: () => Promise<void>) {
   await page.setViewportSize({ width: 800, height: 480 });
   // Headless Chromium on macOS has no native window to own a captured pointer.
   // The OS cursor boundary is emulated here. Firefox and Linux CI use native capture.
@@ -92,5 +93,6 @@ export async function startPlaying(page: Page, browserName: string, query = '?qu
   await page.goto('/' + query);
   await waitForPlay(page);
   await page.clock.pauseAt(new Date('2026-11-23T12:01:00Z'));
+  await beforePlay?.();
   await captureMouse(page, 'Play');
 }

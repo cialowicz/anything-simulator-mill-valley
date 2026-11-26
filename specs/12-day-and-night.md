@@ -38,7 +38,7 @@ From dusk to dawn, while the sun is less than 4° above the horizon:
 ### Streetlights
 
 - Streetlights line the bigger streets (tertiary and up) within 900 m of downtown, every 32 m on alternating sides, as before. They also line every street, residential ones included, wherever the town is dense: at least 20 buildings within 75 m, or 8 along a main road like Miller Avenue (Mill Valley's neighborhoods, Sausalito, Tiburon, Stinson Beach and the other towns). Those go every 40 m. Trails, fire roads and empty country roads stay dark.
-- At night each lamp's lens glows and wears a soft halo, and throws a warm pool of light about 7 m across on the ground beneath it.
+- At night each lamp's lens glows and wears a soft halo, and throws a warm pool of light on the ground beneath it about 22 m across: brightest right under the lamp and falling off smoothly with distance, the way a real lamp's light thins out with the square of the distance, so neighboring pools meet and the street glows end to end.
 
 ### Traffic signals
 
@@ -50,10 +50,15 @@ From dusk to dawn, while the sun is less than 4° above the horizon:
 - Each lit window belongs to a household with its own bedtime. As dusk falls they come on, from about 30% at 7:30 pm to about 90% by 9 pm. Then they go out through the evening: about 60% still lit at 11 pm, 40% at midnight, 20% at 1 am, and the night owls' 8% until 5 am.
 - Early risers, the households that went to bed first, switch on again from 5 am, about 35% by 6:15 am, and switch off as the sun comes up, all off by 7:30 am.
 - Shop windows downtown glow until closing, about 11 pm.
+- Lit windows glow brighter than anything lit by a lamp, so on High bloom spills light around them. Each lit window also throws a soft warm glow onto the wall around it, and a ground-floor window throws a faint patch of light on the ground outside it. The glow switches with its window.
 
 ### Porch lights
 
-- About half of houses drawn in full detail have a lamp beside the front door. It comes on at dusk and throws a small pool of light on the step. A third of them stay on all night; the others go off between 10 pm and 1 am.
+- About half of houses drawn in full detail have a lamp beside the front door. It comes on at dusk and throws a pool of light about 10 m across on the step and the path, fading smoothly from the door. A third of them stay on all night; the others go off between 10 pm and 1 am.
+
+### Lights in the distance
+
+- Lamps, lit windows, signals, headlights and taillights shine through the night haze: their glow isn't faded out by distance the way buildings and hills are, so from a hilltop the town glows across the valley.
 
 ## The night sky
 
@@ -83,6 +88,8 @@ These checks are unit tests in `tests/unit/sky.test.ts`, except where marked.
 | Clock | Cycle advances one game hour per real minute and wraps past midnight. The pinned settings hold their times. |
 | Lit windows | The same buildings light the same windows every night, and about 60% of them can be lit. |
 | Window schedule (`night-lights.test.ts`) | No windows by day. The evening share rises to about 90% by 9 pm, then only falls until 5 am: about 60% at 11 pm, 40% at midnight, 8% at 4 am. The morning share is 0 before 5 am, peaks near 35% at 6:15 am and is 0 by 7:30 am. Evening and morning never overlap. A chunk's windows, sorted by bedtime, light a prefix in the evening and a suffix in the morning, and the dark ones are exactly the rest. |
+| Light pools (`scenery.test.ts`) | A streetlight's pool is about 22 m across. Its brightness falls with distance from the middle: at a third of the way out it's under half of the middle's, it never brightens going out, and it's black at the edge. |
+| Window glow (`scenery.test.ts`) | A detailed house with lit windows has window glow drawn for every lit window and no others, with the same bedtime levels; ground-floor windows add a patch on the ground. |
 | Porch lights (`night-lights.test.ts`) | About half of houses have one. All are on at 9 pm, a third at 3 am, none at noon. |
 | Streetlights (`mill-valley.test.ts`) | Downtown streets are lined as before. Dense neighborhoods away from downtown get streetlights on residential streets too, never in a building, on a road or on a trail. A country road with no buildings near has none. |
 | Stars (`night-sky.test.ts`) | 2,500 unit directions, the same every time. Per area of sky, stars within 15° of the Milky Way's plane are at least 3 times as common as elsewhere. Fewer than 10% are bright. The sky turns 15° an hour about the pole, which stays put. |

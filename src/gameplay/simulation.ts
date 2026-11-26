@@ -18,7 +18,7 @@ import type { PoliceForce } from './police';
 import type { Offense, Wanted } from './wanted';
 import { parkedRules, type ParkedSpot } from './parked';
 import { freeSeat, rideSpec, seatPoints, settleSeat, type Ride, type Rides } from './seats';
-import { Armory, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
+import { Armory, binocularRules, fistStats, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
 import { conditionLoss, damageRules, enginePower, stage, type Dent } from './damage';
 import { Ragdoll, type DollMover } from './ragdoll';
 import type { SharedTownLink, TargetRef, Town, TownPlayer, TownVehicle } from './town';
@@ -330,7 +330,9 @@ export class Simulation {
   readonly armory = new Armory(7);
   /** Shots and swings since the renderer last collected them. */
   readonly shots: Shot[] = [];
-  readonly swings: { at: V3; time: number; hit: boolean }[] = [];
+  readonly swings: { at: V3; time: number; hit: boolean; hand?: 'left' | 'right' }[] = [];
+  /** The binoculars' zoom while they're up, 0 while they're down. */
+  binoculars = 0;
   /** Where the crosshair points (the camera's line of sight), or null to aim from the eyes. */
   aimRay: { origin: V3; dir: V3 } | null = null;
   /** Mouse sensitivity multiplier from the settings. */
@@ -670,6 +672,11 @@ export class Simulation {
       this.aimPitch = clamp(this.aimPitch + (this.yoke ? dy : -dy) * aimSpeed, -1.45, 1.45);
       return;
     }
+    // Through binoculars, the view turns more slowly the closer they zoom.
+    if (this.binoculars) {
+      dx /= this.binoculars;
+      dy /= this.binoculars;
+    }
     if (this.mode === 'foot' && !this.walker.tumble) this.walker.yaw -= dx * lookSpeed;
     else this.lookYaw -= dx * lookSpeed;
     this.lookPitch = clamp(this.lookPitch - dy * lookSpeed, -1.05, 1.05);
@@ -698,6 +705,7 @@ export class Simulation {
       if (target.startsWith('ride:')) return this.board(target.slice(5));
       const e = this.byId.get(target)!;
       this.armory.select(null);
+      this.binoculars = 0;
       this.mode = target;
       e.physics.driven = true;
       e.physics.body.wake();
@@ -764,6 +772,7 @@ export class Simulation {
     if (!near || near.ride.driver !== driver) return;
     const { ride, seat } = near;
     this.armory.select(null);
+    this.binoculars = 0;
     this.passenger = {
       driver,
       name: ride.name,
@@ -948,6 +957,7 @@ export class Simulation {
     this.vehicles.push(entry);
     this.byId.set(entry.id, entry);
     this.armory.select(null);
+    this.binoculars = 0;
     this.mode = entry.id;
     this.center();
     this.message("Hey, that's my car!");
@@ -1521,11 +1531,18 @@ export class Simulation {
   /** Picks a weapon on foot (null puts it away). */
   selectWeapon(id: WeaponId | null) {
     if (this.mode !== 'foot' || this.paused || this.wanted?.jailed) return;
+    this.binoculars = 0;
     this.armory.select(id);
   }
 
-  /** Cycles through holstered, bat, pistol, shotgun and rifle. */
+  /** Cycles through holstered, bat, pistol, shotgun and rifle; through binoculars, zooms them. */
   cycleWeapon(step: number) {
+    if (this.binoculars) {
+      this.binoculars = clamp(this.binoculars * (step > 0 ? 1.25 : 0.8), binocularRules.min, binocularRules.max);
+      // Land exactly on the ends.
+      for (const z of [binocularRules.min, binocularRules.max]) if (Math.abs(this.binoculars - z) < 0.05) this.binoculars = z;
+      return;
+    }
     const list: (WeaponId | null)[] = [null, ...weaponIds];
     const i = list.indexOf(this.armory.current);
     this.selectWeapon(list[(i + step + list.length) % list.length]);
@@ -1533,6 +1550,16 @@ export class Simulation {
 
   reloadWeapon() {
     if (this.mode === 'foot') this.armory.reload();
+  }
+
+  /** B on foot: raises the binoculars, or lowers them. */
+  toggleBinoculars() {
+    if (this.binoculars) {
+      this.binoculars = 0;
+      return;
+    }
+    if (this.paused || this.mode !== 'foot' || this.helpless || this.walker.tumble || this.walker.fall || this.wanted?.jailed) return;
+    this.binoculars = binocularRules.zoom;
   }
 
   /** The line through the crosshair, starting level with the player's chest. */
@@ -1557,6 +1584,14 @@ export class Simulation {
   }
 
   private useWeapon(dt: number, keys: ReadonlySet<string>) {
+    // Looking through binoculars: no firing, and running lowers them.
+    const w = this.walker;
+    if (this.binoculars && (w.swimming || (w.speed > walkSpeed + 0.5 && (keys.has('ShiftLeft') || keys.has('ShiftRight'))))) this.binoculars = 0;
+    if (this.binoculars) {
+      this.armory.aiming = false;
+      this.armory.update(dt, false);
+      return;
+    }
     this.armory.aiming = keys.has('Mouse2');
     // A gun in hand holds up whoever it points at.
     const held = this.armory.current;
@@ -1566,6 +1601,7 @@ export class Simulation {
     }
     const fire = this.armory.update(dt, keys.has('Mouse0'));
     if (!fire) return;
+    if (fire.weapon === 'fists') return this.swing(fistStats, fire.hand);
     const stats = weaponStats[fire.weapon];
     if (fire.weapon === 'bat') return this.swing(stats);
     const { origin, dir } = this.aimLine();
@@ -1579,12 +1615,16 @@ export class Simulation {
     this.npcs?.alarm?.(this.walker.x, this.walker.z, 40);
   }
 
-  /** A bat swing: everything within reach in a 100° arc in front is hit and shoved. */
-  private swing(stats: WeaponStats) {
+  /**
+   * A bat swing or a punch (`hand`): everything within reach in the weapon's arc in front is
+   * hit and shoved, by the bat 3 m/s and by a fist 1.5 m/s.
+   */
+  private swing(stats: WeaponStats, hand?: 'left' | 'right') {
     const w = this.walker;
     const fx = -Math.sin(w.yaw),
       fz = -Math.cos(w.yaw);
-    const swing = { at: new V3(w.x + fx, w.y + 1.1, w.z + fz), time: this.time, hit: false };
+    const shove = hand ? 1.5 : 3;
+    const swing = { at: new V3(w.x + fx * (hand ? 0.7 : 1), w.y + (hand ? 1.4 : 1.1), w.z + fz * (hand ? 0.7 : 1)), time: this.time, hit: false, hand };
     this.swings.push(swing);
     for (const t of this.targetsNear(w.x, w.z, stats.range + 1)) {
       const dx = t.x - w.x,
@@ -1594,7 +1634,7 @@ export class Simulation {
       if (d > 0.01 && (dx * fx + dz * fz) / d < Math.cos(stats.spread / 2)) continue;
       const ux = d > 0.01 ? dx / d : fx,
         uz = d > 0.01 ? dz / d : fz;
-      t.hit(stats.damage, { x: ux * 3, z: uz * 3 }, new V3(t.x - ux * t.radius, w.y + 1, t.z - uz * t.radius), true, 'bat');
+      t.hit(stats.damage, { x: ux * shove, z: uz * shove }, new V3(t.x - ux * t.radius, w.y + 1, t.z - uz * t.radius), true, hand ? undefined : 'bat');
       swing.hit = true;
     }
   }
@@ -2058,7 +2098,10 @@ export class Simulation {
     else this.walk(dt, keys);
     this.breathe(dt);
     if (this.mode === 'foot' && !this.helpless) this.useWeapon(dt, keys);
-    else if (this.armory.current) this.armory.select(null);
+    else {
+      if (this.armory.current) this.armory.select(null);
+      this.binoculars = 0;
+    }
     this.flyRockets(dt);
     const town = this.town();
     // In a shared town the server steps the NPCs; this device mirrors them.

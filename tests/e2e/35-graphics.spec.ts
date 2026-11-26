@@ -41,7 +41,7 @@ test('your headlights cast shadows on High, and traffic lights the road ahead of
   await page.keyboard.press('e');
   await advanceTime(page, 600);
   const night = await headlights(page);
-  expect(night.beams).toEqual([{ shadows: true, size: 1024 }]);
+  expect(night.beams).toEqual([{ shadows: true, size: 2048 }]);
   expect(night.pools).toBeGreaterThan(0);
   await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.clock.follow(12, 'cycle'));
   await advanceTime(page, 600);

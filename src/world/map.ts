@@ -44,6 +44,8 @@ export interface MapJson {
    */
   buildings: { t: number; h: number; p: number[]; m?: number; r?: number; s?: number; d?: number }[];
   pools: number[][];
+  /** Each pool's water surface in centimeters (when missing, 14 cm over its rim's highest point). */
+  poolLevels?: number[];
   streams: number[][];
   race: number[];
   places: {
@@ -385,6 +387,8 @@ export class MillValley implements PhysicsWorld {
   readonly edges: Edge[];
   readonly buildings: Building[];
   readonly pools: Point[][];
+  /** The height of each pool's (or pond's) water surface. */
+  readonly poolLevels: number[];
   readonly streams: Point[][];
   readonly race: Point[];
   readonly places: MapJson['places'] & { airstrips: NonNullable<MapJson['places']['airstrips']> };
@@ -472,6 +476,9 @@ export class MillValley implements PhysicsWorld {
       return building;
     });
     this.pools = json.pools.map(decode);
+    this.poolLevels = this.pools.map((ring, i) =>
+      json.poolLevels?.[i] !== undefined ? json.poolLevels[i] / 100 : Math.max(...ring.map((p) => terrain.heightAt(p.x, p.z))) + 0.14,
+    );
     this.streams = json.streams.map(decode);
     this.race = decode(json.race);
     this.raceLengths.push(0);
@@ -575,15 +582,22 @@ export class MillValley implements PhysicsWorld {
 
   ground(x: number, z: number, fromY: number): GroundHit {
     let y = this.terrain.heightAt(x, z);
-    let deck: number | undefined;
+    // Each bridge's height where it's nearest (a humped deck's points are close together, so
+    // its other pieces within reach are farther along, at other heights); then the highest
+    // bridge, of those crossing here, at or below `fromY`.
+    let nearest: Map<Edge, { distance: number; h: number }> | undefined;
     for (const { edge, i } of this.decks.at(x, z)) {
       const a = edge.points[i - 1],
         b = edge.points[i];
       const hit = closestOnSegment(x, z, a, b);
       if (hit.distance > edge.width / 2 + 0.3) continue;
-      const h = edge.deck![i - 1] + (edge.deck![i] - edge.deck![i - 1]) * hit.t;
-      if (h <= fromY + 0.5 && h > y && (deck === undefined || h > deck)) deck = h;
+      nearest ??= new Map();
+      const best = nearest.get(edge);
+      if (best && best.distance <= hit.distance) continue;
+      nearest.set(edge, { distance: hit.distance, h: edge.deck![i - 1] + (edge.deck![i] - edge.deck![i - 1]) * hit.t });
     }
+    let deck: number | undefined;
+    if (nearest) for (const { h } of nearest.values()) if (h <= fromY + 0.5 && h > y && (deck === undefined || h > deck)) deck = h;
     if (deck !== undefined) return { y: deck, normal: new V3(0, 1, 0), surface: 'pavement' };
     const dock = this.docks.length ? dockGround(this.docks, x, z, fromY) : null;
     if (dock !== null && dock > y) return { y: dock, normal: new V3(0, 1, 0), surface: 'pavement' };

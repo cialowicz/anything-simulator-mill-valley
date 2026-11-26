@@ -25,8 +25,8 @@ A player's guide to the game: getting around, the missions, the monsters, and ev
 ## Getting started
 
 1. Click **Character** on the start menu to make your character: name, skin, height, build, hair, facial hair, glasses and clothes. **Surprise me** picks something random.
-2. Click **Play**. The mouse is captured so you can look around. **Esc** lets it go and pauses.
-3. You're standing downtown on Lytton Square, next to a green Fiat 126p "Maluch". Walk up to it and press **E** to get in.
+2. Pick where to start in **Start at** (downtown, the trailhead, the airfield, Hawk Hill, the beach towns…), then click **Play**. The mouse is captured so you can look around. **Esc** lets it go and pauses.
+3. Downtown, you're standing on Lytton Square, next to a green Fiat 126p "Maluch". Walk up to it and press **E** to get in. Every other start has a car waiting nearby too.
 4. Mayor Rosa is just down the sidewalk with a yellow **!** over her head. Talk to her to start the story, or just go explore.
 
 The box at the top right always tells you what to do next, and the arrow at the top center gives turn-by-turn directions. A gold beacon in the world and a gold star on the minimap mark where to go.
@@ -125,7 +125,9 @@ Every aircraft has a red light on its left wingtip, green on the right and white
 
 ## Weapons
 
-Weapons work on foot. **1–4** pick one, **Q** or **0** puts it away, and the mouse wheel cycles through them. Click to swing or fire, and hold to keep firing. Right-click aims over your shoulder, and the rifle zooms in. **R** reloads.
+Weapons work on foot. **1–4** pick one (walking or running), **Q** or **0** puts it away, and the mouse wheel cycles through them. Click to swing or fire, and hold to keep firing. Right-click aims over your shoulder, and the rifle zooms in. **R** reloads. With nothing in hand, click to **punch**, left and right.
+
+Press **B** to look through your **binoculars**, and the mouse wheel to zoom from 3× to 12×. Press **B** again, run, or pick a weapon to put them down.
 
 | Weapon | Good for |
 | --- | --- |
@@ -246,6 +248,7 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 
 - A whole day takes 24 minutes. The game starts at 2 pm.
 - At night the streetlights and headlights come on, and windows light up house by house, then go dark as people go to bed (a few early risers switch on again before dawn). The Milky Way and the stars wheel across the sky, a full moon rises at sunset, and more monsters roam. Runners only come out at night.
+- Lit windows glow onto the walls and the ground outside, streetlights pour wide pools of light down the street, and lights shine through the night haze, so from a hilltop like Hawk Hill the whole town glows across the valley. On **High** graphics you see farther, too.
 - Drive at night on Medium or High graphics and your headlights throw long shadows of people, trees and posts down the road. Oncoming cars light up the road ahead of them.
 - In the rain the roads go dark and shiny. Slide your tires and you'll leave skid marks; dirt roads kick up dust.
 - Fog rolls in over the ridge in the mornings and evenings. The weather changes too, with wind, rain and storms that whip up the waves.
@@ -254,7 +257,7 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 ## Getting around
 
 - **Tab** opens the big map. The minimap is at the bottom left.
-- The **pause menu** (Esc) has fast travel to Downtown Mill Valley, the Old Railroad Grade, Richardson Bay Airfield, Tam Valley Elementary, Stinson Beach, Muir Beach, Sausalito and Stinson Beach Airport. Each has a car waiting nearby.
+- The **pause menu** (Esc) has fast travel to Downtown Mill Valley, the Old Railroad Grade, Richardson Bay Airfield, Tam Valley Elementary, Hawk Hill (a lookout over the valley), Stinson Beach, Muir Beach, Sausalito, Tiburon, Stinson Beach Airport and the seaplane base. Each has a car waiting nearby. The start menu's **Start at** picks one of them to begin from, and remembers it.
 - **Directions** in the pause menu plan a route along the streets or trails to any of those places, or to the nearest ride, with turn-by-turn calls. Without a choice, directions lead to your current goal.
 - You can't fast-travel from inside a vehicle or with the police after you.
 - **R** resets you or your vehicle if you get stuck.
@@ -278,7 +281,7 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 | **Shift** | Run | | |
 | **Space** | Jump, or open the parachute | Handbrake | Wheel brakes (helicopter: hover) |
 | **E** | Get in, talk, take a car | Get out | Get out (after landing), or jump from the C-130 |
-| **Click** | Swing or fire | Fire car weapons | |
+| **Click** | Swing or fire (punch with nothing in hand) | Fire car weapons | |
 | **Right-click** | Aim | | |
 | **1 2 3 4** | Bat, pistol, shotgun, rifle | | |
 | **Q** or **0** | Put the weapon away | | |
@@ -286,7 +289,7 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 | **C** | Dive (in water) | | |
 | **H** | | Horn (or bell) | |
 | **L** | | Police lights and siren | |
-| **B** | | | C-130 ramp |
+| **B** | Binoculars (wheel zooms) | | C-130 ramp |
 | **↓ ↑** | | | Pitch (helicopter: climb, descend) |
 | **V** | First or third person | First or third person | First or third person |
 | **Delete** | Reset | Tow the car back | Reset the plane |

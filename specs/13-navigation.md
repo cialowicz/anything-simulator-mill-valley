@@ -14,6 +14,13 @@ Pick a place and the game finds the way. A route along real streets or trails ap
   - the nearest vehicle on foot
 - When you arrive within 20 m of a chosen place, the HUD says **You've arrived**, and directions go back to following the current goal.
 
+## Where you start
+
+- The start menu has a **Start at** list of every fast-travel place, beside Play. It starts at **Downtown Mill Valley**. Picking another place takes you there at once, so the town around it loads while you're still in the menu, and Play starts you there.
+- The browser remembers the choice for next time. A saved place the map no longer has falls back to downtown.
+- Once you've played, the list is replaced by the pause menu's fast-travel buttons.
+- The places: Downtown Mill Valley, the Old Railroad Grade, Richardson Bay Airfield, Tam Valley Elementary, **Hawk Hill** (the grassy summit north of Joyce Way, 37.8836° N, 122.5301° W, about 400 ft up, facing downtown and Mt. Tamalpais), Stinson Beach, Muir Beach, Sausalito, Tiburon, the other airfields and the seaplane base. Each has a car parked within 40 m.
+
 ## The route
 
 - **Driving** routes use streets open to cars and respect one-way streets.
@@ -55,4 +62,7 @@ These checks are unit tests in `tests/unit/navigation.test.ts`, except where mar
 | Turn calls | Leaving a road with a 90° bend to the left is called **Turn left onto** the next road's name. A bend to the right is called a right turn, and a 10° bend is not called a turn. |
 | Off route | The route is recomputed after the player strays more than 30 m from it, and not before. |
 | Arrival | Within 20 m of the chosen place, the instruction is **You've arrived**. |
+| Hawk Hill (`start-place.test.ts`) | Hawk Hill is a fast-travel place within 30 m of 37.8836° N, 122.5301° W, on dry ground more than 110 m up, with a car parked within 40 m. |
+| Start choice (`start-place.test.ts`) | A saved start place is found by name; an unknown or unreadable one, or blocked storage, gives downtown. Saving and loading a choice gives it back. |
+| Start at (e2e) | Pick **Hawk Hill** in **Start at**, then press Play: you're on foot within 30 m of the summit, and the browser has remembered Hawk Hill. |
 | In the browser (e2e) | Choose a place in **Directions**, then play: the sign shows a turn instruction with a distance. **Tab** opens the big map, and pressing it again closes it. |

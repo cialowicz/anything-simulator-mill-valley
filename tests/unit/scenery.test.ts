@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { MeshData, decalLayer } from '../../src/world/lowpoly';
 import { Kind, parseMap, type Building, type MapJson } from '../../src/world/map';
-import { addBuilding, addDetailedBuilding, roofRectangles } from '../../src/world/building-mesh';
+import { addBuilding, addDetailedBuilding, lightPool, roofRectangles, streetlightPool } from '../../src/world/building-mesh';
+import { LitWindows } from '../../src/world/lit-windows';
 import { addJunction, addRoad, lift } from '../../src/world/road-mesh';
 import { terrainChunk } from '../../src/world/terrain-mesh';
 import { triangulate, signedArea } from '../../src/world/triangulate';
@@ -433,5 +434,83 @@ describe('salt marsh', () => {
     // Beside the channel the marsh shades to mud.
     const bright = (c: number) => rgb(c).reduce((a, b) => a + b, 0);
     expect(bright(groundColor(terrain, 19, 20))).toBeLessThan(bright(groundColor(terrain, 8, 20)));
+  });
+});
+
+describe('night light', () => {
+  /** Each vertex's distance from (0, 0) and its red channel, 0–255. */
+  const samples = (mesh: MeshData) => {
+    const out: { r: number; v: number; y: number }[] = [];
+    for (let i = 0; i < mesh.vertexCount; i++)
+      out.push({ r: Math.hypot(mesh.positions[i * 3], mesh.positions[i * 3 + 2]), y: mesh.positions[i * 3 + 1], v: mesh.colors[i * 4] });
+    return out;
+  };
+
+  it("throws a streetlight's pool about 22 m across that falls off smoothly like a real lamp", () => {
+    const mesh = new MeshData();
+    lightPool(mesh, 0, 0, 0, streetlightPool, 0xffffff);
+    expect(streetlightPool * 2).toBeGreaterThan(20);
+    expect(streetlightPool * 2).toBeLessThan(24);
+    const s = samples(mesh);
+    const at = (r: number) => {
+      // The brightest vertex at (about) this distance.
+      const near = s.filter((p) => Math.abs(p.r - r) < 0.05);
+      return near.length ? Math.max(...near.map((p) => p.v)) : null;
+    };
+    const rings = [...new Set(s.map((p) => Math.round(p.r * 100) / 100))].sort((a, b) => a - b);
+    expect(rings.length).toBeGreaterThanOrEqual(5);
+    const middle = at(0)!;
+    expect(middle).toBe(255);
+    // Never brightens going out, and black at the edge.
+    let last = Infinity;
+    for (const r of rings) {
+      const v = at(r)!;
+      expect(v).toBeLessThanOrEqual(last);
+      last = v;
+    }
+    expect(at(streetlightPool)).toBe(0);
+    // Steep near the lamp: a third of the way out it's under half as bright.
+    const third = rings.filter((r) => r <= streetlightPool / 3).at(-1)!;
+    const thirdValue = at(third)!;
+    expect(third).toBeGreaterThan(streetlightPool * 0.2);
+    expect(thirdValue).toBeLessThan(middle * 0.5);
+    expect(thirdValue).toBeGreaterThan(0);
+  });
+
+  const house = (height = 6): Building => {
+    const ring = [
+      { x: 0, z: 0 },
+      { x: 12, z: 0 },
+      { x: 12, z: 9 },
+      { x: 0, z: 9 },
+    ];
+    return { ring, type: 'house', height, base: 0, top: height, minX: 0, maxX: 12, minZ: 0, maxZ: 9 };
+  };
+
+  it('glows around every lit window of a detailed house, at its bedtime, with a patch on the ground under the ground floor', () => {
+    let grounded = 0;
+    for (let seed = 1; seed < 40; seed++) {
+      const lit = new LitWindows(),
+        spill = new LitWindows();
+      addDetailedBuilding(new MeshData(), house(), seed, { lit, spill, front: { x: 6, z: -10 } });
+      expect(spill.count).toBe(lit.count);
+      expect(spill.sorted().levels).toEqual(lit.sorted().levels);
+      const ys = samples(spill.mesh).map((p) => p.y);
+      if (ys.some((y) => y < 0.2)) grounded++;
+    }
+    expect(grounded).toBeGreaterThan(10);
+  });
+
+  it('glows around the lit windows of a simple building too', () => {
+    const lit = new LitWindows(),
+      spill = new LitWindows();
+    let any = false;
+    for (let seed = 1; seed < 20 && !any; seed++) {
+      addBuilding(new MeshData(), house(9), seed, lit, spill);
+      any = lit.count > 0;
+    }
+    expect(any).toBe(true);
+    expect(spill.count).toBe(lit.count);
+    expect(spill.sorted().levels).toEqual(lit.sorted().levels);
   });
 });

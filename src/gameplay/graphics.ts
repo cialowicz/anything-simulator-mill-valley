@@ -22,9 +22,12 @@ export function postFor(level: QualityLevel, night: number): Post {
     ssao: true,
     grading: { contrast: 1, saturation: 1.1 },
     shadows: { distance: 200, cascades: 3 },
-    headlightShadows: 1024,
+    headlightShadows: 2048,
   };
 }
+
+/** Your car's real headlight beam: how far it reaches (m), how bright, and how it fades. */
+export const headlightBeam = { range: 90, intensity: 8, falloff: 'inverse-square' as const };
 
 const blueHaze: Rgb = [0.62, 0.74, 0.9];
 

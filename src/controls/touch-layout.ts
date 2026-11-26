@@ -83,6 +83,7 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
   ];
   if (s.mode === 'foot') {
     if (s.weapon) list.push({ id: 'fire', label: s.weapon === 'bat' ? 'Swing' : 'Fire', key: 'Mouse0', press: 'hold' });
+    else if (!s.swimming && !s.freeFall) list.push({ id: 'fire', label: 'Punch', key: 'Mouse0', press: 'hold' });
     if (s.weapon && s.weapon !== 'bat') {
       list.push({ id: 'aim', label: 'Aim', key: 'Mouse2', press: 'toggle' });
       list.push({ id: 'reload', label: 'Reload', key: 'KeyR', press: 'tap' });
@@ -114,7 +115,7 @@ export function touchActions(s: TouchSituation): MenuItem[] {
   if (s.mode === 'car' && s.mounted) list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH' });
   if (s.mode === 'car' && s.police) list.push({ id: 'siren', label: 'Lights & siren', key: 'KeyL' });
   if (s.mode === 'plane' && s.ramp) list.push({ id: 'ramp', label: 'Ramp', key: 'KeyB' });
-  if (s.mode === 'foot') list.push({ id: 'photo', label: 'Photo', key: 'KeyP' });
+  if (s.mode === 'foot') list.push({ id: 'photo', label: 'Photo', key: 'KeyP' }, { id: 'binoculars', label: 'Binoculars', key: 'KeyB' });
   list.push({ id: 'quit', label: 'End activity', key: 'KeyX' });
   if (s.mode === 'foot')
     list.push(

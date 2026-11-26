@@ -1,5 +1,6 @@
 // The weapons you carry on foot: a bat and three guns, with fire rates, magazines that
-// reload themselves, and shot spread. Ammunition never runs out.
+// reload themselves, and shot spread, plus your fists with nothing in hand. Ammunition never
+// runs out.
 import { V3 } from '../physics/math';
 
 export type WeaponId = 'bat' | 'pistol' | 'shotgun' | 'rifle';
@@ -26,6 +27,12 @@ export const weaponStats: Record<WeaponId, WeaponStats> = {
   rifle: { name: 'Rifle', damage: 70, rate: 1.1, magazine: 5, reload: 2.2, range: 400, spread: 0.1 * degree, pellets: 1 },
 };
 
+/** Punching with nothing in hand: a short jab in front, alternating hands. */
+export const fistStats: WeaponStats = { name: 'Fists', damage: 12, rate: 0.4, range: 1.2, spread: 70 * degree, pellets: 0 };
+
+/** Binoculars (B on foot): the zoom they come up at, and how far the wheel zooms them. */
+export const binocularRules = { zoom: 6, min: 3, max: 12 };
+
 /** One random direction inside a cone: angle from the axis (0–1 of the half angle) and turn. */
 export interface Pellet {
   off: number;
@@ -33,8 +40,10 @@ export interface Pellet {
 }
 
 export interface Fire {
-  weapon: WeaponId;
+  weapon: WeaponId | 'fists';
   pellets: Pellet[];
+  /** Which fist threw a punch. */
+  hand?: 'left' | 'right';
 }
 
 export class Armory {
@@ -43,6 +52,7 @@ export class Armory {
   /** Seconds left reloading (0 when not). */
   reloading = 0;
   private cooldown = 0;
+  private punches = 0;
   private seed: number;
   /** Aiming down the sights: the rifle shoots dead straight. */
   aiming = false;
@@ -74,13 +84,17 @@ export class Armory {
     this.reloading = s.reload!;
   }
 
-  /** Advances timers; returns a shot or swing when the trigger fires one. */
+  /** Advances timers; returns a shot, swing or punch when the trigger fires one. */
   update(dt: number, trigger: boolean): Fire | null {
     const id = this.current;
-    if (!id) return null;
-    const s = weaponStats[id];
     // Carry the leftover part of a frame into the next shot, so the rate holds on average.
     this.cooldown = Math.max(trigger ? -dt : 0, this.cooldown - dt);
+    if (!id) {
+      if (!trigger || this.cooldown > 1e-9) return null;
+      this.cooldown += fistStats.rate;
+      return { weapon: 'fists', pellets: [], hand: this.punches++ % 2 ? 'left' : 'right' };
+    }
+    const s = weaponStats[id];
     if (this.reloading > 0) {
       this.reloading -= dt;
       if (this.reloading > 0) return null;

@@ -35,7 +35,7 @@ Laid out like Minecraft on the iPad. The controls show only while playing with t
 | Anywhere else on the screen | **Look** | Drag to look around, at the same speed as the mouse, scaled by the mouse setting. In a plane, it moves the aim circle like the mouse does. |
 | Bottom right, big | **Jump** | Space while held. Its label follows what it does: **Jump** on foot, **Up** while swimming, **Chute** in free fall, **Brake** in a car or plane. |
 | Bottom right | **Use** | E: talk, enter or take a vehicle, shop, get out. Glows while there's something to use. |
-| Bottom right | **Fire** (**Swing** with the bat) | The left mouse button while held. Shown with a weapon in hand, or in a car with a mounted weapon. |
+| Bottom right | **Fire** (**Swing** with the bat, **Punch** with nothing in hand) | The left mouse button while held. Shown on foot (not while swimming or falling), or in a car with a mounted weapon. |
 | Bottom right | **Aim** | Toggles the right mouse button. Shown with a gun in hand. |
 | Bottom right | **Reload** | R. Shown with a gun in hand. |
 | Bottom right | **Weapon** | Cycles holstered, bat, pistol, shotgun and rifle. On foot only. |
@@ -66,6 +66,7 @@ Tapping a menu item does the action and closes the menu. Tapping anywhere outsid
 | Lights & siren | L | In a police car |
 | Ramp | B | In a plane with a ramp |
 | Photo | P | On foot |
+| Binoculars | B | On foot |
 | End activity | X | Always |
 | Put away, Bat, Pistol, Shotgun, Rifle | 0–4 | On foot |
 

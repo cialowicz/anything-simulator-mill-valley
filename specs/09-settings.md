@@ -22,8 +22,9 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 | --- | --- | --- | --- | --- | --- | --- |
 | Low | 700 m | 250 m | 350 m | 200 m | Off | 30 |
 | Medium | 1500 m | 450 m | 800 m | 350 m | 1024 px | 50 |
-| High | 2600 m | 700 m | 1500 m | 500 m | 2048 px | 70 |
+| High | 3600 m | 900 m | 1900 m | 650 m | 2048 px | 70 |
 
+- On High the ground-level haze also reaches farther, fading out at about 3.4 km instead of 2.4 km, so from a hilltop you see the houses and lights across the valley.
 - Lowering the level trims traffic down to the new car count, removing the cars farthest from you first. Raising it lets traffic fill back in over a few seconds.
 - Distant chunks fade in and out with the new radii as you move. The town doesn't reload.
 

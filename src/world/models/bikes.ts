@@ -4,7 +4,8 @@
 import { MeshData, shade, type Color, type Vec3 } from '../lowpoly';
 import type { CarSpec } from '../../gameplay/vehicles';
 import type { VehicleModel } from './types';
-import { frontOf, headlightPool } from './headlight-pool';
+import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
+import { lampHalo } from '../building-mesh';
 
 export interface BikeModel extends VehicleModel {
   /** Where the rider's hips sit. */
@@ -144,9 +145,12 @@ export function bikeModel(spec: CarSpec, paint: Color = spec.paint): BikeModel {
   const rim = motorcycle ? (style === 'cruiser' ? chrome : 0x3c3f42) : 0xb8bcc0;
   const tire = wheel(r, spec.wheelWidth, spoked, rim);
   const lamps = new MeshData();
+  const halos = new MeshData();
   if (motorcycle) {
     lamps.box(0, bars[1] - 0.2, zf + 0.1, 0.12, 0.08, 0.02, 0xfffbe8);
     lamps.box(0, r + 0.3, zr + 0.18, 0.12, 0.05, 0.02, 0xff2a18);
+    lampHalo(halos, 0, bars[1] - 0.2, zf + 0.02, headTailHalos.head.radius * 0.8, headTailHalos.head.color);
+    lampHalo(halos, 0, r + 0.3, zr + 0.26, headTailHalos.tail.radius * 0.8, headTailHalos.tail.color);
   }
   return {
     body,
@@ -156,6 +160,7 @@ export function bikeModel(spec: CarSpec, paint: Color = spec.paint): BikeModel {
       { position: R, radius: r, steer: false },
     ],
     lamps,
+    halos,
     beam: motorcycle ? headlightPool(frontOf(body), 0.15) : undefined,
     seat,
     bars,

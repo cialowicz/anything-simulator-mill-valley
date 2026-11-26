@@ -59,3 +59,41 @@ test('fire the pistol at a car, then knock someone over with the bat', async ({ 
   const down = await page.evaluate((id) => (window as unknown as { simulator: Sim }).simulator.traffic.people.find((p) => p.id === id)!.down, personId);
   expect(down).toBeGreaterThan(0);
 });
+
+test('punch someone with no weapon, and look through the binoculars', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName);
+  await expect(page.locator('#keys')).toContainText('Click punch');
+  // Fists: someone right in front of you goes down.
+  const personId = await page.evaluate(() => {
+    const { game, traffic } = (window as unknown as { simulator: Sim }).simulator;
+    const w = game.walker;
+    const p = [...traffic.people].filter((q) => !q.cycle).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
+    p.pace = 0.0001;
+    const yaw = p.yaw;
+    Object.assign(w, { x: p.x + Math.sin(yaw) * 0.9, z: p.z + Math.cos(yaw) * 0.9, y: p.y, yaw });
+    return p.id;
+  });
+  await page.mouse.down();
+  await advanceTime(page, 100);
+  await page.mouse.up();
+  await advanceTime(page, 200);
+  const down = await page.evaluate((id) => (window as unknown as { simulator: Sim }).simulator.traffic.people.find((p) => p.id === id)!.down, personId);
+  expect(down).toBeGreaterThan(0);
+
+  // Binoculars: B raises them (a narrow view and their frame), B again lowers them.
+  const fov = () =>
+    page.evaluate(() => {
+      const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+      return (app.root.findByName('Camera') as import('playcanvas').Entity).camera!.fov;
+    });
+  await page.keyboard.press('b');
+  await advanceTime(page, 100);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.binoculars)).toBe(6);
+  expect(await fov()).toBeCloseTo(10, 0);
+  await expect(page.locator('#keys')).toContainText('Wheel zoom');
+  await page.keyboard.press('b');
+  await advanceTime(page, 100);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.binoculars)).toBe(0);
+  expect(await fov()).toBeCloseTo(60, 0);
+});
