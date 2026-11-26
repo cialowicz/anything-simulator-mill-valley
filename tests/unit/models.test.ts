@@ -92,7 +92,8 @@ const sameArrays = (a: MeshData, b: MeshData) => {
 };
 
 describe('car models', () => {
-  it.each(cars.map((s) => [s.style, s] as const))('%s matches its spec', (_, spec) => {
+  // A tracked tank draws its road wheels in its hull (tests/unit/military-vehicles.test.ts).
+  it.each(cars.filter((s) => !s.tracks).map((s) => [s.style, s] as const))('%s matches its spec', (_, spec) => {
     const model = carModel(spec);
     expectWellFormed(model.body);
     expectWellFormed(model.wheel);

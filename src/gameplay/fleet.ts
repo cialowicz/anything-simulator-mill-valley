@@ -4,6 +4,7 @@ import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
 import { mooringRules, seaplaneAnchor, seaplaneBase } from './seaplane-base';
 import { layOutParks } from '../world/parks';
+import { militaryVehicleSpots } from '../world/military-base';
 
 /** Bushes and trunks, so nothing is parked in them. */
 export interface Clutter {
@@ -230,6 +231,8 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   const shop = world.pois.find((poi) => poi.kind === 'motorcycle') ?? p.start;
   // A Cessna on each of the other airfields' aprons.
   p.airstrips.forEach((strip, i) => strip.aircraft.forEach((spot, j) => vehicles.push({ id: `strip-${i}-plane-${j}`, model: 'plane', ...spot })));
+  // The air base's Humvees and tanks, in front of its motor pool.
+  for (const field of world.airfields) if (field.military) vehicles.push(...militaryVehicleSpots(field));
   // An MD 500 helicopter on each civilian airfield's apron.
   world.airfields.forEach((field, i) => {
     if (field.military) return;

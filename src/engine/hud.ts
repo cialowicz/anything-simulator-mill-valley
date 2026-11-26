@@ -6,6 +6,7 @@ import { clockText } from '../gameplay/sky';
 import { Navigator } from '../gameplay/navigation';
 import { shopTitle } from '../gameplay/shops';
 import { mountStats } from '../gameplay/garage';
+import { turretWeapons } from '../gameplay/turrets';
 import { weaponStats } from '../gameplay/weapons';
 import { heroStats, powerStats } from '../gameplay/heroes';
 import { touchPrompt } from '../controls/touch-layout';
@@ -334,7 +335,9 @@ export function createHud(
     // On foot, the weapon in hand; in a car, its mounted weapon.
     const mounted = c?.loadout?.weapon ? c.loadout : null;
     const power = game.powers.current;
-    weapon.hidden = !armory.current && !mounted && !power;
+    // A Humvee's or tank's turret (specs/39-military-vehicles.md).
+    const turret = c?.spec.kind === 'car' && game.mode === c.id ? c.spec.turret : undefined;
+    weapon.hidden = !armory.current && !mounted && !power && !turret;
     let ammo = '';
     if (power) ammo = powerStats[power].name;
     else if (armory.current) {
@@ -343,6 +346,9 @@ export function createHud(
     } else if (mounted) {
       const s = mountStats[mounted.weapon!];
       ammo = `${s.name} · ${mounted.ammo} / ${s.ammo}`;
+    } else if (turret) {
+      const s = turretWeapons[turret.weapon];
+      ammo = turret.weapon === 'cannon' && (c?.reload ?? 0) > 0 ? `${s.name} · Reloading…` : s.name;
     }
     const el = document.getElementById('ammo')!;
     if (ammo && el.textContent !== ammo) el.textContent = ammo;
@@ -809,7 +815,8 @@ export function createHud(
       octx.restore();
     }
     // A crosshair for guns, a dot for the bat.
-    if ((game.armory.current || game.aimingPower) && !game.binoculars && game.mode === 'foot' && !game.paused && !game.helpless) {
+    const aimingTurret = game.current?.spec.kind === 'car' && Boolean(game.current.spec.turret) && game.mode === game.current.id;
+    if (((game.armory.current || game.aimingPower) && !game.binoculars && game.mode === 'foot' && !game.helpless && !game.paused) || (aimingTurret && !game.paused)) {
       const cx = w / 2,
         cy = h / 2;
       octx.strokeStyle = 'rgba(255,255,255,0.92)';

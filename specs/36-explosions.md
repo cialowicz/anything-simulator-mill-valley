@@ -24,6 +24,8 @@ Every vehicle has a number of damage points it can take. Its condition is the sh
 | SUV | 130 |
 | Off-roader, trail pickup | 140 |
 | Police cruiser | 160 |
+| Humvee ([military vehicles](39-military-vehicles.md)) | 220 |
+| M1 Abrams tank | 900 |
 | Piper Super Cub | 50 |
 | Cessna 172, MD 500 helicopter | 70 |
 | de Havilland Beaver | 90 |

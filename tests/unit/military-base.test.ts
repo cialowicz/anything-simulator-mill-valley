@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseMap, pointInRing, type MapJson } from '../../src/world/map';
 import { allAirfieldProps, ObstacleGrid } from '../../src/world/solids';
-import { baseFrame, militaryBaseProps, militaryFootprint, militarySizes } from '../../src/world/military-base';
+import { baseFrame, militaryBaseProps, militaryFootprint, militarySizes, militaryVehicleSpots } from '../../src/world/military-base';
+import { millValleyLayout } from '../../src/gameplay/fleet';
 import { propModel, type PropKind } from '../../src/world/models';
 import { specs } from '../../src/gameplay/vehicles';
 import { testGame, hold } from './helpers';
@@ -112,6 +113,41 @@ describe('its buildings', () => {
       expect(Math.min(...m.positions.filter((_, i) => i % 3 === 1))).toBeGreaterThan(-0.05);
     },
   );
+});
+
+describe('its vehicles', () => {
+  it('parks three Humvees and three tanks on the grounds in front of the motor pool, clear of everything', () => {
+    const spots = militaryVehicleSpots(base);
+    expect(spots.filter((v) => v.model === 'humvee')).toHaveLength(3);
+    expect(spots.filter((v) => v.model === 'tank')).toHaveLength(3);
+    const frame = baseFrame(base);
+    const props = militaryBaseProps(base).filter((p) => p.kind !== 'windsock' && p.kind !== 'helipad');
+    // A vehicle's footprint in the base frame (they face the runway); the tank's gun reaches 2.2 m past its nose.
+    const box = (v: (typeof spots)[number]) => {
+      const spec = specs[v.model];
+      const { t, s } = frame.local(v.x, v.z);
+      const reach = v.model === 'tank' ? 2.2 : 0;
+      return { t, s: s - reach / 2, ht: spec.width / 2, hs: spec.length / 2 + reach / 2 };
+    };
+    for (const v of spots) {
+      expect(pointInRing(base.grounds!, v.x, v.z), v.id).toBe(true);
+      expect(Math.abs(frame.turn(v.yaw))).toBeLessThan(1e-9);
+      const a = box(v);
+      for (const p of props) {
+        const { t, s } = frame.local(p.x, p.z);
+        const f = militaryFootprint(p.kind, frame.turn(p.yaw));
+        expect(Math.abs(a.t - t) < a.ht + f.ht + 1 && Math.abs(a.s - s) < a.hs + f.hs + 1, `${v.id} and ${p.kind}`).toBe(false);
+      }
+      for (const w of spots) {
+        if (w === v) continue;
+        const b = box(w);
+        expect(Math.abs(a.t - b.t) < a.ht + b.ht + 1 && Math.abs(a.s - b.s) < a.hs + b.hs + 1, `${v.id} and ${w.id}`).toBe(false);
+      }
+    }
+    // They're in the town's fleet.
+    const ids = new Set(millValleyLayout(world).vehicles.map((v) => v.id));
+    for (const v of spots) expect(ids.has(v.id)).toBe(true);
+  });
 });
 
 describe('solid buildings', () => {

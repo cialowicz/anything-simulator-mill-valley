@@ -75,6 +75,12 @@ The Cessna 172 and A-37B jet are parked at **Richardson Bay Airfield**, an islan
 
 Out on the Bolinas mesa, west of the little town of Bolinas, is **Bolinas Mesa Air Base**: a 2.4 km runway with aircraft shelters, big hangars, a control tower, barracks, a mess hall, headquarters, a motor pool, fuel tanks, a water tower, a radar dome, an obstacle course and a firing range. Drive there along Mesa Road from Bolinas, or fast-travel.
 
+**Humvees and tanks** stand in a row in front of the base's motor pool, three of each. Their guns ride on turrets that swing to wherever you look, so aim with the mouse and click to fire:
+
+- The **Humvee** drives like a big off-road truck. Its M249 light machine gun on the roof turns quickly; hold the click to keep firing.
+- The **M1 Abrams tank** drives on tracks: **A** and **D** turn the whole tank, and standing still it spins on the spot. Its turret turns slowly, so give it a moment to catch up with your look. Click to fire its 120 mm cannon: a big exploding shell, then 4 seconds to reload. It can take a lot of damage, but it's slow.
+- Ammo never runs out, and a garage will repair them but won't fit any extra parts.
+
 **Taking off**
 
 1. Get in and push **W** to add throttle.

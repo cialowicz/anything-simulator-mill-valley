@@ -54,6 +54,11 @@ export interface VehicleModel {
    * pivot at the origin, and the leg and its wheel fold about `axis` by `angle` when up.
    */
   gear?: (Fold & { mesh: MeshData })[];
+  /**
+   * A turret, modeled about its ring (it turns about y there), and its gun, modeled about its
+   * pivot in the turret's frame (it pitches about x there), the barrel along -z.
+   */
+  turret?: { mesh: MeshData; ring: Vec3; gun: { mesh: MeshData; pivot: Vec3 } };
 }
 
 export type PersonPart =

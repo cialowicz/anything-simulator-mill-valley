@@ -35,6 +35,8 @@ describe('toughness', () => {
       minivan: 120,
       offroad: 140,
       pickup: 140,
+      humvee: 220,
+      tank: 900,
       sedan: 100,
       police: 160,
       sport: 90,

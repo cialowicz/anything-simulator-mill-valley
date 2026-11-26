@@ -217,7 +217,8 @@ describe('cornering ratings', () => {
     for (const s of cars) expect(s.cornering, s.name).toBeLessThan(s.grip * 0.95);
   });
 
-  it.each(cars.map((s) => [s.name, s] as const))('%s corners at its rating at any speed, without skidding', (_, spec) => {
+  // A tracked tank steers its tracks, not its wheels (tests/unit/military-vehicles.test.ts).
+  it.each(cars.filter((s) => !s.tracks).map((s) => [s.name, s] as const))('%s corners at its rating at any speed, without skidding', (_, spec) => {
     const speeds = (spec.bike ? [6, 12, 20, 30] : [10, 18, 26, 34]).filter((v) => v <= spec.topSpeed * 0.85);
     for (const speed of speeds) {
       const r = skidpad(spec, speed);
@@ -262,7 +263,7 @@ describe('staying composed', () => {
     expect(Math.abs(car.pathRate)).toBeLessThan(0.02);
   });
 
-  const ground = cars.filter((s) => !s.bike && !powerSlides(s));
+  const ground = cars.filter((s) => !s.bike && !powerSlides(s) && !s.tracks);
   it.each(ground.map((s) => [s.name, s] as const))('%s turns hard at full lock and full throttle without the tail stepping out or spinning', (_, spec) => {
     for (const speed of [12, 25]) {
       const r = fullLock(spec, speed);
@@ -354,7 +355,8 @@ describe('staying composed', () => {
 
   it('lets powerful rear-drive cars kick the tail out flooring it in a slow corner, and catches them when you lift', () => {
     expect(cars.filter(powerSlides).map((s) => s.style)).toEqual(['coupe', 'police', 'sport', 'nightcar']);
-    for (const spec of cars.filter((s) => !s.bike)) {
+    // A tracked tank turns by scrubbing its tracks (tests/unit/military-vehicles.test.ts).
+    for (const spec of cars.filter((s) => !s.bike && !s.tracks)) {
       const world = flatWorld();
       const car = launched(spec, 10, world);
       let rear = 0,
@@ -394,7 +396,7 @@ describe('staying composed', () => {
     expect(centerX(left.rest.x, left.steer)).toBeCloseTo(centerX(right.rest.x, right.steer), 3);
   });
 
-  it.each(cars.filter((s) => !powerSlides(s)).map((s) => [s.name, s] as const))('%s pulls away at full lock and full throttle with at most a chirp from the front', (_, spec) => {
+  it.each(cars.filter((s) => !powerSlides(s) && !s.tracks).map((s) => [s.name, s] as const))('%s pulls away at full lock and full throttle with at most a chirp from the front', (_, spec) => {
     const world = flatWorld();
     const car = new Car(spec);
     car.place(world, 0, 0, 0);
@@ -617,8 +619,10 @@ describe('bumpy roads', () => {
 describe('trucks', () => {
   const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !s.bike);
   const trucks = [specs.offroad, specs.pickup, specs.suv] as CarSpec[];
+  // Among the town's cars: the military's Humvee and tank are built bigger still.
+  const town = cars.filter((c) => !c.turret);
   it('the off-roader, trail pickup and SUV ride on the biggest wheels', () => {
-    const others = cars.filter((c) => !trucks.includes(c));
+    const others = town.filter((c) => !trucks.includes(c));
     for (const t of trucks) for (const c of others) expect(t.wheelRadius).toBeGreaterThan(c.wheelRadius);
     expect(specs.offroad.wheelRadius).toBeCloseTo(0.425, 6);
     expect(specs.pickup.wheelRadius).toBeCloseTo(0.435, 6);
@@ -627,7 +631,7 @@ describe('trucks', () => {
   it('the off-roader and trail pickup have the longest suspension travel', () => {
     for (const t of [specs.offroad, specs.pickup] as CarSpec[]) {
       expect(t.travel).toBeGreaterThanOrEqual(0.32);
-      for (const c of cars) if (c !== specs.offroad && c !== specs.pickup) expect(t.travel).toBeGreaterThan(c.travel + 0.05);
+      for (const c of town) if (c !== specs.offroad && c !== specs.pickup) expect(t.travel).toBeGreaterThan(c.travel + 0.05);
     }
   });
 });

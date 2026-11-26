@@ -1,0 +1,41 @@
+import { expect, test } from '@playwright/test';
+import { advanceTime, captureMouse, look, startPlaying } from './controls';
+
+test.use({ deviceScaleFactor: 0.5 });
+
+type Sim = { game: import('../../src/gameplay/simulation').Simulation };
+
+test('board a tank at the base, swing its turret with the mouse and fire', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Bolinas Mesa Air Base' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+  // Walk up to the first tank's door and climb in.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('base-tank-0', -1));
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('M1 Abrams tank');
+  await expect(page.locator('#ammo')).toHaveText('120 mm cannon');
+  // Look right: the turret follows.
+  await look(page, 400, 0);
+  await advanceTime(page, 2500);
+  const yaw = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.current!.turret?.yaw ?? 0);
+  expect(yaw).toBeLessThan(-0.3);
+  // Click: a shell flies and the cannon reloads.
+  await page.mouse.down();
+  await advanceTime(page, 50);
+  await page.mouse.up();
+  // It fired: the cannon is reloading (the shell itself may already have burst).
+  const reload = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.current!.reload ?? 0);
+  expect(reload).toBeGreaterThan(3);
+  await advanceTime(page, 200);
+  await expect(page.locator('#ammo')).toHaveText('120 mm cannon · Reloading…');
+  await page.screenshot({ path: test.info().outputPath('tank.png') });
+});

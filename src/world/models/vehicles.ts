@@ -3,6 +3,7 @@
 import type { BikeStyle, CarSpec, CarStyle, PlaneSpec, VehicleSpec } from '../../gameplay/vehicles';
 import { bikeModel } from './bikes';
 import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
+import { humveeModel, tankModel } from './armor';
 import { lampHalo } from '../building-mesh';
 
 const { head: headHalo, tail: tailHalo } = headTailHalos;
@@ -69,7 +70,7 @@ function clipZ(points: ZY[], a: number, b: number): ZY[] {
 }
 
 /** A small tire with a beveled tread, a painted rim and a hub nut on both faces. */
-function wheelMesh(radius: number, width: number, rim: Color) {
+export function wheelMesh(radius: number, width: number, rim: Color) {
   const m = new MeshData();
   const w = width / 2;
   // 16 sides, with a vertex straight down so the tire sits on the ground at one radius.
@@ -190,7 +191,7 @@ interface CarShape {
   roofPaint?: Color;
 }
 
-const shapes: Record<Exclude<CarStyle, BikeStyle>, (f: Frame) => CarShape> = {
+const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank'>, (f: Frame) => CarShape> = {
   maluch: (f) => ({
     front: f.zF + 0.07,
     back: f.zR - 0.07,
@@ -950,8 +951,10 @@ function details(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: Col
 /** A car of any style, in its spec paint or another color for traffic. */
 export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel {
   if (spec.bike) return bikeModel(spec, paint);
+  if (spec.style === 'humvee') return humveeModel(spec, paint);
+  if (spec.style === 'tank') return tankModel(spec, paint);
   const f = frameOf(spec);
-  const s = shapes[spec.style as Exclude<CarStyle, BikeStyle>](f);
+  const s = shapes[spec.style as Exclude<CarStyle, BikeStyle | 'humvee' | 'tank'>](f);
   // The lower body is one closed shell; the wheels' room to rise is measured against it.
   const shell = new MeshData();
   lowerBody(shell, f, s, spec.style, paint);

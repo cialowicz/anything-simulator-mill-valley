@@ -99,6 +99,19 @@ function fence() {
   return out;
 }
 
+/**
+ * Where the base's armored vehicles park: a row on the grounds in front of the motor pool,
+ * three Humvees then three tanks, noses toward the runway (specs/39-military-vehicles.md).
+ */
+export function militaryVehicleSpots(af: Airfield) {
+  const frame = baseFrame(af);
+  const row: { model: 'humvee' | 'tank'; t: number }[] = [
+    ...[48, 55, 62].map((t) => ({ model: 'humvee' as const, t })),
+    ...[80, 92, 104].map((t) => ({ model: 'tank' as const, t })),
+  ];
+  return row.map(({ model, t }, i) => ({ id: `base-${model}-${i % 3}`, model, ...frame.world(t, 170), yaw: frame.facing }));
+}
+
 /** Every building on a military airfield, with the windsock by its runway's west end. */
 export function militaryBaseProps(af: Airfield, groundAt?: (x: number, z: number) => number): PlacedProp[] {
   const frame = baseFrame(af);
