@@ -402,6 +402,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       }
     });
   document.getElementById('new-story')!.addEventListener('click', () => {
+    // In co-op the party's story is the host's to restart, for everyone.
+    if (story.inParty) {
+      const client = lobby.client;
+      if (!client?.host) return game.message('Only the host can do that', 2.5);
+      if (confirm("Start the party's story over, for everyone?")) client.send({ t: 'restart' });
+      return;
+    }
     if (confirm('Start the story over? Your missions, discoveries, acorns and items will be reset.')) story.reset();
   });
   const creator = new Creator(
@@ -694,6 +701,24 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     );
     (scoreboard.querySelector('.flags') as HTMLElement).textContent = flags;
     (scoreboard.querySelector('.result') as HTMLElement).textContent = match.over?.text ?? '';
+  };
+  // Co-op (specs/31-multiplayer.md#co-op): the party's story, shared through the server.
+  let lastParty: unknown;
+  const syncParty = () => {
+    const client = lobby.client;
+    const v = client?.status === 'open' ? client.view : null;
+    const party = v?.playing && v.mode === 'coop' ? v.party : undefined;
+    if (party && client) {
+      if (!story.inParty) story.joinParty(party.progress, { send: (p) => client.send({ t: 'story', p }), takeGoo: (id) => client.send({ t: 'goo', id }) });
+      if (party === lastParty) return;
+      lastParty = party;
+      // With the shared town, the server runs the story's monsters.
+      const world = client.sharedTown ? (party.world ?? { wave: false, left: 0, nest: null, goo: [] }) : null;
+      if (story.partyUpdate(party.progress, world)) game.message(`New mission: ${story.objective(game).text}`, 4);
+    } else if (story.inParty) {
+      story.leaveParty();
+      lastParty = undefined;
+    }
   };
   /** Each other player your vehicle runs into, at most once a second each. */
   const runOver = new Map<string, number>();
@@ -1038,6 +1063,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     touchControls.update();
     syncSharedTown();
     syncMatch();
+    syncParty();
     if (!game.paused) {
       played = true;
       // Shots go where the camera (and its crosshair) points.

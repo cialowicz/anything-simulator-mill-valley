@@ -295,3 +295,38 @@ During a match the HUD shows the time left and the score: in deathmatch, the top
 | On the network (`lobby-server.test.ts`) | One player's hit reaches the other as damage with the shooter's id; their knockout scores for the shooter and is announced. |
 | On the device (`match-play.test.ts`) | A match start puts you at a spawn with full health and weapons loaded. Others' hits hurt you without the grace; at no health you report who did it and come back at a spawn after 3 s. Outside the arena for 5 s knocks you out. Nothing in a match is an offense. |
 | In the browser (e2e) | Two players start capture the flag at Downtown Mill Valley and appear at their bases. Red shoots Blue down and the score shows it; Blue's flag is taken and captured, and the scoreboard reads Red 1 – 0 Blue on both screens. |
+
+## Co-op
+
+In co-op, everyone in the lobby plays [the story](22-story.md) together, with one party save kept on the Mac. Each player's own story in single player is untouched: co-op never reads or writes it.
+
+### One party save
+
+- **The party's progress** is the story's progress: the mission, the sightings checked, the slime samples held, the golden acorns and the places discovered. The server keeps it in `.cache/party-save.json` beside the game, so the party carries on the next time `npm run lan` runs. A missing or broken file starts the story fresh.
+- **Everyone's device runs the story** for what its own player does: talking to people, checking sightings, picking up acorns and samples, discovering places, and getting a weapon fitted. When its progress changes, it sends it to the server.
+- **The server merges** what it hears: the later mission wins (with its slime count), and sightings, acorns and discoveries are added together, each once. Then everyone gets the party's progress and carries on from there. So when Leo talks to Dr. Patel, everyone's mission moves on; when Sam finds an acorn, it's found for everyone.
+- **First-aid kits** stay each player's own: picked up, carried (three at most) and used for that player alone.
+- **Messages** for the party's progress go to everyone: "New mission: collect 3 slime samples" shows on every screen, and the chat says who did it ("Leo found a golden acorn").
+
+### The story's monsters, shared
+
+With the shared town, the server runs the story's monsters too, so everyone fights the same ones:
+
+- **The creek's slimes** wait by the creek while the party needs samples and anyone is within 600 m. Each defeated slime leaves a sample on the ground for anyone to pick up (once); it melts after 60 s.
+- **The school's wave** starts when anyone comes within 120 m of the school during "Hold the Line". The objective counts the monsters left for everyone; three reaching the school restart it; defeating all twelve moves the party on.
+- **The nest** appears when anyone is within 400 m during "The Nest", and sends out helpers while anyone is within 100 m. Destroying it moves the party on.
+- Without the shared town (`LAN_TOWN=off`), each device runs these as in single player, and the progress is still shared.
+
+### Starting over
+
+- The host's **Start the story over** (in the journal) restarts the party's story for everyone, after a confirmation. Others can't.
+
+### Checks
+
+| Check | Pass condition |
+| --- | --- |
+| Merging (`party.test.ts`) | The later mission wins, with its slime count; on the same mission the higher count wins. Sightings, acorns and discoveries are joined, each once. A party save reads back; a broken one starts fresh. The party's mission list is the story's. |
+| The party on the server (`lobby.test.ts`) | Co-op starts from the party save; a player's progress merges in and everyone's view carries it; outside co-op it's ignored; the host's restart resets it, anyone else's is refused. |
+| The story's monsters on the server (`story-world.test.ts`) | Slimes wait at the creek for a player near it; a defeated one leaves a sample that one player picks up. The wave starts for a player near the school, restarts after three arrive, and moves the party on when all are defeated. The nest appears for a player within 400 m and moves the party on when destroyed. |
+| On the device (`story.test.ts`) | In co-op the story plays from the party's progress, keeps its own first-aid kits, sends its changes, and leaves the single-player save alone; out of co-op it's back to the single-player save. |
+| In the browser (e2e) | Two players start co-op. One talks to Mayor Rosa, and the other's objective changes to the sightings. |

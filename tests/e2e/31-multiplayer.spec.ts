@@ -1,4 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
@@ -28,7 +30,8 @@ test.beforeAll(async () => {
     setupPort = await freePort();
   base = `https://localhost:${port}`;
   server = spawn('node', ['scripts/lan.mjs'], {
-    env: { ...process.env, LAN_PORT: String(port), LAN_SETUP_PORT: String(setupPort), LAN_OUT_DIR: process.env.LAN_OUT_DIR ?? 'dist' },
+    // A party save of the tests' own, so the family's isn't touched.
+    env: { ...process.env, LAN_PORT: String(port), LAN_SETUP_PORT: String(setupPort), LAN_OUT_DIR: process.env.LAN_OUT_DIR ?? 'dist', LAN_PARTY_FILE: join(tmpdir(), `anything-simulator-e2e-party-${port}.json`) },
     stdio: 'pipe',
   });
   let log = '';
@@ -477,4 +480,38 @@ test('capture the flag: both start at their bases, Red knocks Blue out, and Red 
   await go(bases.red);
   for (const page of [ivy, jon]) await expect(page.locator('#scoreboard')).toContainText('Red 1', { timeout: 30_000 });
   await ivy.screenshot({ path: test.info().outputPath('capture.png') });
+});
+
+test('co-op: two players share the story; one talks to Mayor Rosa and the other’s mission moves on', async ({ browser, browserName }) => {
+  test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
+  type Sim = { story: { finishTalk(id: string, game: unknown): void; progress: { step: string } }; game: unknown };
+  const kay = await joinAs(browser, 'Kay', 'touch');
+  const lou = await joinAs(browser, 'Lou', 'touch');
+  // Earlier tests' players may still hold the host's seat for a minute after leaving, and their
+  // match may still be on: the host (who sees Start or End game) ends it first.
+  const hostPage = async () => {
+    for (const page of [kay, lou])
+      if ((await page.getByRole('button', { name: 'Start' }).isVisible()) || (await page.getByRole('button', { name: 'End game' }).isVisible())) return page;
+    return null;
+  };
+  await expect.poll(hostPage, { timeout: 120_000 }).not.toBeNull();
+  const host = (await hostPage())!;
+  if (await host.getByRole('button', { name: 'End game' }).isVisible()) await host.getByRole('button', { name: 'End game' }).click();
+  await expect(host.getByRole('combobox', { name: 'Game type' })).toBeEnabled();
+  await host.getByRole('combobox', { name: 'Game type' }).selectOption('coop');
+  for (const page of [kay, lou]) await page.getByRole('button', { name: 'Ready' }).click();
+  await host.getByRole('button', { name: 'Start' }).click();
+  for (const page of [kay, lou]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Enter game' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+    await expect(page.locator('#objective')).toHaveText('Talk to Mayor Rosa at Lytton Square', { timeout: 30_000 });
+  }
+  // Kay finishes talking to the mayor: Lou's mission moves on too.
+  await kay.evaluate(() => {
+    const s = (window as unknown as { simulator: Sim }).simulator;
+    s.story.finishTalk('mayor', s.game);
+  });
+  await lou.bringToFront();
+  await expect(lou.locator('#objective')).toContainText('Check the monster sightings', { timeout: 30_000 });
 });

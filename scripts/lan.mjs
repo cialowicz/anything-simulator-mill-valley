@@ -82,7 +82,7 @@ const data = root + outDir + '/data/mill-valley';
 const binary = readFileSync(data + '.bin');
 const world = mapFrom(JSON.parse(readFileSync(data + '.json', 'utf8')), binary.buffer.slice(binary.byteOffset, binary.byteOffset + binary.byteLength));
 const town = process.env.LAN_TOWN !== 'off' ? new TownHost(world) : undefined;
-attachLobby(server.httpServer, { town, arenas: arenaBases(world) });
+attachLobby(server.httpServer, { town, arenas: arenaBases(world), partyFile: process.env.LAN_PARTY_FILE ?? root + '.cache/party-save.json' });
 
 console.log(`
 Anything Simulator on the home network

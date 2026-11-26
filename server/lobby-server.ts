@@ -1,10 +1,13 @@
 // The lobby over WebSockets at /ws: seats each connection, applies its messages to the lobby,
 // and shares the lobby and its chat with everyone. Node runs this file as is (type stripping),
 // so it uses only erasable TypeScript and .ts import paths.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { Lobby, type ArenaBases, type Result } from '../src/net/lobby.ts';
+import { Lobby, type ArenaBases, type PartyWorld, type Result } from '../src/net/lobby.ts';
+import { parseParty, type PartyProgress } from '../src/net/party.ts';
 import { presenceRules, type NetPose } from '../src/net/presence.ts';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/net/protocol.ts';
 import { clockRules } from '../src/net/town-clock.ts';
@@ -19,6 +22,10 @@ export interface TownHostLike {
   snapshot(id: string): TownSnapshot | null;
   effects(id: string): TownEffect[];
   event(id: string, e: TownEvent): { took: NetTakenCar | null } | void;
+  /** Co-op: the story's monsters for the party's progress. */
+  storyStep?(dt: number, progress: PartyProgress): { events: { news: string; advance?: PartyProgress['step'] }[]; world: PartyWorld };
+  takeGoo?(id: number): boolean;
+  storyReset?(): void;
 }
 
 export const serverRules = {
@@ -48,6 +55,18 @@ interface Options {
   arenas?: ArenaBases;
   /** How often the match clock runs. */
   matchMs?: number;
+  /** Where co-op's party save is kept; none keeps it only in memory. */
+  partyFile?: string;
+}
+
+/** The party save in `file`, or nothing if it's missing or broken. */
+function readParty(file: string | undefined): PartyProgress | undefined {
+  if (!file) return undefined;
+  try {
+    return parseParty(JSON.parse(readFileSync(file, 'utf8'))) ?? undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 interface Connection {
@@ -74,7 +93,22 @@ function sameOrigin(req: IncomingMessage) {
 
 export function attachLobby(server: Server, options: Options = {}) {
   const now = options.now ?? (() => Date.now() / 1000);
-  const lobby = new Lobby(options.arenas);
+  const lobby = new Lobby(options.arenas, readParty(options.partyFile));
+  /** Writes the party save a moment after it changes. */
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  const saveParty = () => {
+    const file = options.partyFile;
+    if (!file || saveTimer) return;
+    saveTimer = setTimeout(() => {
+      saveTimer = undefined;
+      try {
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, JSON.stringify(lobby.partySave()));
+      } catch {
+        // A read-only disk: the party carries on in memory.
+      }
+    }, 1000);
+  };
   const town = options.town;
   const wss = new WebSocketServer({ noServer: true, maxPayload: serverRules.maxMessage });
   const connections = new Set<Connection>();
@@ -148,6 +182,21 @@ export function attachLobby(server: Server, options: Options = {}) {
       if (lobby.down(id, m.by, now())) share();
       return;
     }
+    if (m.t === 'story') {
+      if (lobby.story(id, m.p)) {
+        share();
+        saveParty();
+      }
+      return;
+    }
+    if (m.t === 'goo') {
+      if (lobby.partyProgress() && town?.takeGoo?.(m.id)) {
+        lobby.addGoo();
+        share();
+        saveParty();
+      }
+      return;
+    }
     if (m.t === 'want') {
       c.want = true;
       return;
@@ -195,6 +244,13 @@ export function attachLobby(server: Server, options: Options = {}) {
       case 'sky':
         result = lobby.setSky(id, m, now());
         if (result.ok) shareSky();
+        break;
+      case 'restart':
+        result = lobby.restartStory(id);
+        if (result.ok) {
+          town?.storyReset?.();
+          saveParty();
+        }
         break;
       case 'leave':
         c.id = null;
@@ -284,6 +340,13 @@ export function attachLobby(server: Server, options: Options = {}) {
         stepped = t;
         town.hour = lobby.sky(t).hour;
         town.step(dt, t);
+        // Co-op: the story's monsters, for the party.
+        const progress = lobby.partyProgress();
+        const story = progress && town.storyStep?.(dt, progress);
+        if (story && lobby.storyWorld(story.events, story.world)) {
+          share();
+          if (story.events.some((e) => e.advance)) saveParty();
+        }
       }, options.townStepMs ?? 1000 / 30)
     : null;
   const townSend = town
@@ -321,6 +384,7 @@ export function attachLobby(server: Server, options: Options = {}) {
       clearInterval(expire);
       clearInterval(skies);
       clearInterval(matchClock);
+      if (saveTimer) clearTimeout(saveTimer);
       if (townStep) clearInterval(townStep);
       if (townSend) clearInterval(townSend);
       server.off('upgrade', upgrade);

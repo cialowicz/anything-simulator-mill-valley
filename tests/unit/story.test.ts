@@ -272,3 +272,47 @@ describe('items and discoveries', () => {
     expect(loadProgress(storage)).toMatchObject({ step: 'nest', found: ['a', 'b'] });
   });
 });
+
+describe('co-op', () => {
+  it('plays from the party’s progress, keeps its own first-aid kits, sends its changes, and leaves the single-player save alone', () => {
+    const { game, story, storage } = setup();
+    story.progress.items.firstAid = 2;
+    saveProgress(storage, story.progress);
+    const solo = storage.getItem(storyRules.storageKey);
+    const sent: { step: string; acorns: number[] }[] = [];
+    story.joinParty({ ...freshProgress(), step: 'scout', sightings: [1] }, { send: (p) => sent.push(p), takeGoo: () => {} });
+    expect(story.inParty).toBe(true);
+    expect(story.progress).toMatchObject({ step: 'scout', sightings: [1], items: { firstAid: 2 } });
+    // An acorn found here goes to the party, not the save.
+    go(game, 20, -20);
+    run(game, 0.1);
+    expect(sent.at(-1)).toMatchObject({ step: 'scout', acorns: [0] });
+    expect(storage.getItem(storyRules.storageKey)).toBe(solo);
+    // The party moves on (someone else checked the last sightings): so does this device.
+    expect(story.partyUpdate({ ...freshProgress(), step: 'report', sightings: [0, 1, 2], acorns: [1] }, null)).toBe(true);
+    expect(story.progress).toMatchObject({ step: 'report', acorns: [0, 1], items: { firstAid: 2 } });
+    // The second acorn, found by someone else, is gone from here too.
+    expect(story.pickups.filter((p) => p.item === 'acorn')).toHaveLength(0);
+    // Out of co-op: back to your own story.
+    story.leaveParty();
+    expect(story.inParty).toBe(false);
+    expect(story.progress.step).toBe('meet');
+    expect(story.progress.items.firstAid).toBe(2);
+  });
+
+  it("shows the server's wave and nest, and picks up its slime samples for the party", () => {
+    const { game, story, monsters } = setup();
+    const taken: number[] = [];
+    story.joinParty({ ...freshProgress(), step: 'defend' }, { send: () => {}, takeGoo: (id) => taken.push(id) });
+    story.partyUpdate({ ...freshProgress(), step: 'defend' }, { wave: true, left: 7, nest: null, goo: [] });
+    expect(story.objective(game).text).toBe('Stop the monsters attacking the school · 7 left');
+    // No wave of its own here.
+    go(game, 900, 0);
+    run(game, 0.2);
+    expect(monsters.monsters.filter((m) => m.tag === 'wave')).toHaveLength(0);
+    story.partyUpdate({ ...freshProgress(), step: 'samples' }, { wave: false, left: 0, nest: null, goo: [{ id: 9, x: 900, z: 0 }] });
+    run(game, 0.1);
+    expect(taken).toEqual([9]);
+    expect(story.progress.items.goo).toBe(1);
+  });
+});

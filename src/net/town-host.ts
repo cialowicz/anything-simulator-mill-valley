@@ -11,6 +11,12 @@ import { skyAt } from '../gameplay/sky';
 import { specs, type ModelId } from '../gameplay/vehicles';
 import { townSystems } from '../gameplay/town-setup';
 import { arenaGeometry } from '../gameplay/arena';
+import { StoryWorld } from '../gameplay/story-world';
+import { storyMap } from '../gameplay/story-map';
+import { millValleyLayout } from '../gameplay/fleet';
+import { garageSpots } from '../gameplay/garage';
+import type { PartyProgress } from './party';
+import type { PartyWorld } from './lobby';
 import type { ArenaBases, ArenaId } from './lobby';
 import type { TakenCar } from '../gameplay/simulation';
 import type { Town, TownPlayer, TownVehicle } from '../gameplay/town';
@@ -72,11 +78,15 @@ function poseFootprint(model: ModelId, x: number, y: number, z: number, yaw: num
 
 export class TownHost {
   readonly systems: ReturnType<typeof townSystems>;
+  /** Co-op: the story's monsters, for the party. */
+  readonly story: StoryWorld;
   private seats = new Map<string, Seat>();
   /** Seconds the town has run. */
   time = 0;
   /** The town clock's hour, for night. */
   hour = 14;
+  /** Server time of the last step. */
+  private now = 0;
 
   static fromMap(json: MapJson, binary: ArrayBuffer) {
     return new TownHost(parseMap(json, binary));
@@ -93,6 +103,27 @@ export class TownHost {
       benches: parks.pieces.filter((p) => p.kind === 'bench').map(({ x, z, yaw }) => ({ x, z, yaw })),
       night: () => skyAt(this.hour).lightsOn,
     });
+    const layout = millValleyLayout(world, forest);
+    this.story = new StoryWorld(storyMap(world, layout, garageSpots(world), this.systems.monsters.options.safe), this.systems.monsters);
+  }
+
+  /** The story's monsters for the party at `progress`, for the players in the town now. */
+  storyStep(dt: number, progress: PartyProgress): { events: { news: string; advance?: PartyProgress['step'] }[]; world: PartyWorld } {
+    const players = [...this.seats.values()].filter((s) => this.now - s.time <= presenceRules.stale).map((s) => ({ x: s.pose.x, z: s.pose.z }));
+    const events = this.story.step(dt, this.time, players, progress);
+    const s = this.story;
+    return {
+      events,
+      world: { wave: s.waveOn, left: s.waveLeft(), nest: s.nestHealth(), goo: s.goo.map((g) => ({ id: g.id, x: r2(g.x), z: r2(g.z) })) },
+    };
+  }
+
+  takeGoo(id: number) {
+    return this.story.takeGoo(id);
+  }
+
+  storyReset() {
+    this.story.reset();
   }
 
   /** A player's newest pose, at server time `time`. */
@@ -168,6 +199,7 @@ export class TownHost {
 
   /** Steps the town `dt` seconds at server time `now`; with nobody in it, it rests. */
   step(dt: number, now: number) {
+    this.now = now;
     const town = this.town(now);
     if (!town.players.length) return;
     this.time += dt;

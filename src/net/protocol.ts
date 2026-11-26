@@ -3,6 +3,7 @@
 import { arenaNames, modeNames, teams, type ArenaId, type ChatLine, type GameMode, type LobbyView, type Team } from './lobby.ts';
 import { parseLook, parsePose, type NetPose } from './presence.ts';
 import { timeSettings, weatherSettings, type LocalSky, type SkyState } from './town-clock.ts';
+import { parseParty, type PartyProgress } from './party.ts';
 import { parseTownEvent, type NetTakenCar, type TownEffect, type TownEvent, type TownSnapshot } from './town-net.ts';
 
 export type ClientMessage =
@@ -32,7 +33,13 @@ export type ClientMessage =
   /** In a match, I hit player `to` for `n` with weapon `w`. */
   | { t: 'pvp'; to: string; n: number; push: [number, number]; w: string }
   /** In a match, I was knocked out, by player `by` if anyone. */
-  | { t: 'down'; by: string | null };
+  | { t: 'down'; by: string | null }
+  /** In co-op, my story's progress changed. */
+  | { t: 'story'; p: PartyProgress }
+  /** In co-op, I picked up slime sample `id`. */
+  | { t: 'goo'; id: number }
+  /** In co-op, the host starts the party's story over. */
+  | { t: 'restart' };
 
 export type ServerMessage =
   | { t: 'welcome'; id: string; view: LobbyView; chat: ChatLine[] }
@@ -113,6 +120,13 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     }
     case 'down':
       return o.by === null || text(o.by, 16) ? { t: 'down', by: (o.by as string | null) ?? null } : null;
+    case 'story': {
+      const p = parseParty(o.p);
+      return p ? { t: 'story', p } : null;
+    }
+    case 'goo':
+      return Number.isInteger(o.id) && (o.id as number) >= 0 && (o.id as number) < 1e9 ? { t: 'goo', id: o.id as number } : null;
+    case 'restart':
     case 'want':
     case 'shuffle':
     case 'start':
