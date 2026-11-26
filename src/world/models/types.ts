@@ -2,6 +2,7 @@
 // in src/gameplay/vehicles.ts: meters, +x right, +y up, -z forward, origin on the ground.
 import type { MeshData, Vec3 } from '../lowpoly';
 import type { NavLight } from '../../gameplay/nav-lights';
+import type { Fold } from '../../gameplay/gear';
 
 export interface WheelMount {
   /** Wheel center at rest in the model frame. */
@@ -48,6 +49,11 @@ export interface VehicleModel {
    * radians when shut and `open` when lowered (positive tips its far end down).
    */
   ramp?: { mesh: MeshData; hinge: Vec3; closed: number; open: number };
+  /**
+   * Retractable gear: one leg per wheel, in the same order. Each leg's mesh is modeled with its
+   * pivot at the origin, and the leg and its wheel fold about `axis` by `angle` when up.
+   */
+  gear?: (Fold & { mesh: MeshData })[];
 }
 
 export type PersonPart =

@@ -561,6 +561,47 @@ export class SoundSystem {
     this.hornUntil = this.ctx.currentTime + 0.5;
   }
 
+  /**
+   * Retractable gear moving: a hydraulic whine that climbs as the legs swing for `seconds`, then
+   * a thunk as they lock (specs/05-flight.md#retractable-gear).
+   */
+  gearMotor(seconds: number) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(140, t);
+    o.frequency.linearRampToValueAtTime(190, t + seconds);
+    const tone = ctx.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = 900;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.05, t + 0.3);
+    g.gain.setValueAtTime(0.05, t + seconds - 0.2);
+    g.gain.linearRampToValueAtTime(0, t + seconds);
+    o.connect(tone).connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + seconds + 0.05);
+    this.gearLock?.stop();
+    const lock = ctx.createConstantSource();
+    lock.onended = () => {
+      if (this.gearLock === lock) this.burst(0.45, 220, 0.18);
+    };
+    lock.start(t);
+    lock.stop(t + seconds);
+    this.gearLock = lock;
+  }
+
+  /** A turned-around gear stops its thunk. */
+  private gearLock?: ConstantSourceNode;
+
+  /** The gear warning horn: one short, high beep in the cockpit. */
+  gearHorn() {
+    if (this.ctx) this.beep(0.18, 0.6, null, 2);
+  }
+
   /** A bicycle bell: two quick dings of a struck metal dome, its partials out of tune with each other. */
   private ring() {
     const ctx = this.ctx!;

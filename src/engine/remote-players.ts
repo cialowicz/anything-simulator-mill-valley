@@ -8,13 +8,14 @@ import { beaconColor } from '../gameplay/police';
 import type { Simulation, Target, Tumble, Walker } from '../gameplay/simulation';
 import type { KinematicBox } from '../physics/vehicle';
 import { Car } from '../physics/car';
+import { Plane } from '../physics/plane';
 import { poseFootprint } from '../gameplay/town';
 import { Ragdoll } from '../gameplay/ragdoll';
 import { specs, type ModelId } from '../gameplay/vehicles';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import { carModel, planeModel, type VehicleModel } from '../world/models';
-import { VehicleRig, WalkerActor, drawnRotorRate, spinRotors, type Hold } from './actors';
+import { VehicleRig, WalkerActor, drawnRotorRate, foldGear, spinRotors, type Hold } from './actors';
 import { night } from './meshes';
 import type { LobbyClient } from '../net/client';
 import { playerColor, presenceRules, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
@@ -64,6 +65,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
       steer: Math.max(-2, Math.min(2, steer)),
       siren: Boolean(e.siren),
       ramp: Math.max(0, Math.min(1, e.ramp ?? 0)),
+      ...(physics instanceof Plane && physics.spec.retract ? { gr: physics.gear } : {}),
     };
   }
   const w = game.walker;
@@ -179,7 +181,9 @@ class RemoteVehicle {
       // The front wheels (listed first) steer.
       const steer = new Quat().setFromEulerAngles(0, (-(i < 2 ? p.steer : 0) * 180) / Math.PI, 0);
       holder.setLocalRotation(new Quat().mul2(steer, roll));
+      if (this.rig.model.gear) holder.setLocalPosition(...this.rig.model.wheels[i].position);
     });
+    foldGear(this.rig, p.gr ?? 1);
     if (this.rig.propeller) {
       const turn = ((this.spin * 3 + p.speed) * 180) / Math.PI;
       this.rig.propeller.setLocalEulerAngles(0, 0, turn);

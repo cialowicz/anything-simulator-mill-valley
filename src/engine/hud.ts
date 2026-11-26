@@ -225,7 +225,9 @@ export function createHud(
       const power = plane instanceof Helicopter ? `${Math.round(plane.command.collective * 100)}% collective` : `${Math.round(plane.controls.throttle * 100)}% throttle`;
       // Condition only once it's been hit (specs/36-explosions.md).
       const condition = c && c.condition < 100 ? ` · ${Math.round(c.condition)}% condition` : '';
-      set('details', `${heightText(p.y)} up · ${climbText(climb)} · ${power}${condition}`);
+      // Retractable gear (specs/05-flight.md#retractable-gear).
+      const gear = plane.spec.retract ? ` · ${plane.gear >= 1 ? 'Gear down' : plane.gear <= 0 ? 'Gear up' : 'Gear moving'}` : '';
+      set('details', `${heightText(p.y)} up · ${climbText(climb)} · ${power}${gear}${condition}`);
     } else if (c) {
       set('speed', speedText(p.speed));
       const car = game.car;
@@ -291,6 +293,7 @@ export function createHud(
       else if (game.car && Math.abs(p.speed) > 4) prompt = 'E · Jump out (ouch!)';
       else if (plane?.crashed) prompt = 'Delete · Reset aircraft';
       else if (plane?.stalled) prompt = '⚠ Stall! Lower the nose and add throttle';
+      else if (game.gearWarning) prompt = '⚠ Gear up! · G';
       else if (plane && c.ramp !== undefined && c.ramp >= 1 && plane.airborne) prompt = 'E · Jump out the back · Ramp open';
       else if (plane?.airborne) prompt = 'E · Bail out';
       else if (plane && c.ramp !== undefined && c.ramp >= 1 && c.cargo && Math.abs(p.speed) <= 0.5)
@@ -306,7 +309,7 @@ export function createHud(
       plane instanceof Helicopter
         ? 'Look down to fly forward, up to slow · Mouse turns · W/S collective · A/D sidestep · Space hover · Tab map · V view · Delete reset · Esc pause'
         : plane
-        ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or [ ] trim · C center · Right button look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}Tab map · V view · Delete reset · Esc pause`
+        ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or [ ] trim · C center · Right button look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.retract ? 'G gear · ' : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}Tab map · V view · Delete reset · Esc pause`
         : c
           ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · ${c?.spec.kind === 'car' && c.spec.style === 'police' ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`
           : game.binoculars

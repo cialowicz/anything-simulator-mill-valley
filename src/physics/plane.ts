@@ -1,4 +1,5 @@
 import type { PlaneSpec } from '../gameplay/vehicles';
+import { gearRules } from '../gameplay/gear';
 import { Quat, V3, approach, clamp, degrees } from './math';
 import { gravity } from './rigid-body';
 import { Vehicle, Wheel } from './vehicle';
@@ -105,6 +106,10 @@ export class Plane extends Vehicle {
   private looseTime = 0;
   /** A floatplane with its floats in the water. */
   afloat = false;
+  /** Retractable gear's position: 1 down and locked, 0 up. Fixed gear is always 1. */
+  gear = 1;
+  /** Whether the gear is going (or gone) down. */
+  gearDown = true;
   /** Why it crashes when the hull (not the gear) touches down in the air. */
   protected strikeReason = 'Hit the ground with a wing or the tail';
   /** Where a floatplane floats at rest: how deep its keels sit. */
@@ -188,6 +193,27 @@ export class Plane extends Vehicle {
     this.handling = { ...defaultHandling, ...spec.handling };
     const f = spec.floats;
     this.draft = f ? Math.min(f.depth, spec.mass / (water * floatRules.fullness * 2 * f.width * (f.back - f.front))) : 0;
+  }
+
+  /**
+   * G: start the gear up or down, or turn it around while it moves. It stays down on the
+   * ground (a switch on the legs senses the weight), and fixed gear never moves.
+   */
+  toggleGear(): 'fixed' | 'ground' | 'up' | 'down' {
+    if (!this.spec.retract) return 'fixed';
+    if (this.gearDown && this.onGround) return 'ground';
+    this.gearDown = !this.gearDown;
+    return this.gearDown ? 'down' : 'up';
+  }
+
+  /** Moves the gear toward where it's going; only gear down and locked touches the ground. */
+  private moveGear(dt: number) {
+    const time = this.spec.retract;
+    if (!time) return;
+    this.gear = approach(this.gear, this.gearDown ? 1 : 0, dt / time);
+    const stowed = this.gear < 1;
+    for (const w of this.wheels) w.stowed = stowed;
+    this.strikeReason = stowed ? 'Belly-landed with the gear up' : 'Hit the ground with a wing or the tail';
   }
 
   get airspeed() {
@@ -321,7 +347,7 @@ export class Plane extends Vehicle {
       const flow = v.scale(1 / speed);
       const lift = this.liftCoefficient(alpha);
       const liftDir = body.right.cross(flow).normalize();
-      const drag = spec.dragZero + spec.induced * lift * lift + (alpha > this.stallAngle ? 0.15 : 0);
+      const drag = spec.dragZero * (1 - gearRules.dragCut * (1 - this.gear)) + spec.induced * lift * lift + (alpha > this.stallAngle ? 0.15 : 0);
       body.applyForce(
         liftDir
           .scale(q * spec.wingArea * lift)
@@ -408,6 +434,7 @@ export class Plane extends Vehicle {
     if (this.crashed) return;
     const sink = -this.body.velocity.y;
     const wasAirborne = this.airborne;
+    this.moveGear(dt);
     super.step(dt, world);
     const b = this.body;
     const ground = world.ground(b.position.x, b.position.z, b.position.y);
@@ -463,6 +490,15 @@ export class Plane extends Vehicle {
     this.afloat = false;
     this.engine = 0;
     this.controls = { throttle: 0, pitch: 0, roll: 0, yaw: 0, steer: 0, brake: 0 };
+    this.lowerGear();
+  }
+
+  /** Gear down and locked at once: parked, reset or towed back. */
+  lowerGear() {
+    this.gear = 1;
+    this.gearDown = true;
+    for (const w of this.wheels) w.stowed = false;
+    if (this.spec.retract) this.strikeReason = 'Hit the ground with a wing or the tail';
   }
 }
 

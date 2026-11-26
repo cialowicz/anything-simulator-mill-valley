@@ -63,6 +63,8 @@ export class Wheel {
    */
   rise = 0;
   skidding = false;
+  /** Raised into the airplane (retractable gear up or moving): it touches nothing. */
+  stowed = false;
   /** How fast the tire slides over the ground (sideways, or all of it when locked), m/s. */
   slide = 0;
   surface: Surface = 'pavement';
@@ -121,7 +123,7 @@ export class Wheel {
     const above = n.dot(mount.sub(new V3(mount.x, hit.y, mount.z)));
     const s = facing > 0.2 ? (above - this.radius) / facing : Infinity;
     const wasContact = this.contact;
-    this.contact = s < reach;
+    this.contact = !this.stowed && s < reach;
     const length = clamp(s, 0, reach);
     this.center = mount.addScaled(down, length);
     this.rise = this.travel - length;

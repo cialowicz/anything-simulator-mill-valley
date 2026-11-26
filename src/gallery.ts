@@ -9,6 +9,7 @@
 //                  ("full" for the spec's whole travel); the drawn wheel still stops at its bump limit
 //   &bump=off      ignore the bump limit, to see where the tire would poke through the body
 //   &steer=<deg>   turn the steered wheels (positive is left)
+//   &gear=<0–1>    retractable gear: 1 down (default), 0 up
 import {
   AppBase,
   AppOptions,
@@ -22,10 +23,12 @@ import {
   RenderComponentSystem,
   RESOLUTION_AUTO,
   SHADOW_PCF3_32F,
+  Quat,
   Vec3,
 } from 'playcanvas';
 import { lowPolyMaterial, meshEntity, toMesh, useCameraRelativeProjection } from './engine/meshes';
 import { modelIds, specs, type VehicleSpec } from './gameplay/vehicles';
+import { foldPoint } from './gameplay/gear';
 import { MeshData, type Vec3 as V3 } from './world/lowpoly';
 import {
   parkKinds,
@@ -138,15 +141,26 @@ async function start() {
     const root = new Entity(id);
     root.addChild(meshEntity(device, id + ' body', model.body));
     const wheelMesh = toMesh(device, model.wheel);
-    for (const w of model.wheels) {
+    const down = Math.min(1, Math.max(0, Number(params.get('gear') ?? 1)));
+    model.wheels.forEach((w, i) => {
       const e = meshEntity(device, 'wheel', wheelMesh);
       const travel = 'travel' in spec ? spec.travel : 0;
       const asked = params.get('rise') === 'full' ? travel : Number(params.get('rise') ?? 0);
       const rise = params.get('bump') === 'off' ? asked : Math.min(asked, w.bump ?? Infinity);
-      e.setLocalPosition(w.position[0], w.position[1] + rise, w.position[2]);
-      if (w.steer) e.setLocalEulerAngles(0, Number(params.get('steer') ?? 0), 0);
+      const leg = model.gear?.[i];
+      const turn = leg ? new Quat().setFromAxisAngle(new Vec3(...leg.axis), (leg.angle * (1 - down) * 180) / Math.PI) : new Quat();
+      const at: V3 = [w.position[0], w.position[1] + rise, w.position[2]];
+      e.setLocalPosition(...(leg ? foldPoint(leg, at, down) : at));
+      const steer = new Quat().setFromEulerAngles(0, w.steer ? Number(params.get('steer') ?? 0) : 0, 0);
+      e.setLocalRotation(new Quat().mul2(turn, steer));
       root.addChild(e);
-    }
+      if (leg) {
+        const l = meshEntity(device, 'gear leg', leg.mesh);
+        l.setLocalPosition(...leg.pivot);
+        l.setLocalRotation(turn);
+        root.addChild(l);
+      }
+    });
     let tris = model.body.triangleCount + model.wheel.triangleCount * model.wheels.length;
     if (model.propeller) {
       const p = meshEntity(device, 'propeller', model.propeller.mesh);

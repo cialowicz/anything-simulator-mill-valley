@@ -65,6 +65,7 @@ Tapping a menu item does the action and closes the menu. Tapping anywhere outsid
 | Reset | Backspace | Always |
 | Horn | H | In a car with a mounted weapon, where Horn has no button |
 | Lights & siren | L | In a police car |
+| Gear | G | In an airplane with retractable gear |
 | Ramp | B | In a plane with a ramp |
 | Photo | P | On foot |
 | Binoculars | B | On foot |
