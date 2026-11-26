@@ -106,3 +106,32 @@ These checks are unit tests in `tests/unit/flight.test.ts`, except where marked.
 | Lights | Each aircraft has its red light at the left wingtip, green at the right and white on the tail, on the model. Unpowered, all are dark. Powered, the position lights stay on and the beacon flashes about once a second, lit 15% of the time; the strobes flash twice every 1.2 s, only in the air (`tests/unit/nav-lights.test.ts`). |
 | Lights in the browser (e2e) | At night, the parked A-37B is dark; aboard, its position lights and halos are on, the beacon flashes within 1.3 s, and the strobes stay off on the ground. |
 | In the browser (e2e) | Enter the A-37B on the apron, taxi to runway 31, take off with the mouse, circle, and land back on the runway. |
+
+## Proposed handling revision
+
+**Status — awaiting review.** Make a small course correction easy on final approach, keep the horizon readable in a large turn, and let a helicopter pilot release Hover with confidence.
+
+### Fixed-wing turns
+
+Moving the aim circle sideways along the horizon should ask for a bank into the turn. The bank should build progressively and ease out as the airplane reaches the requested heading. The Cessna and both floatplanes should make gentle corrections, the Hercules should feel deliberate, and the A-37B should have room for a steeper, faster roll.
+
+The table gives measured peaks from the current physics and proposed upper bounds for a 90° turn. For each run, start level at 500 m over flat terrain, flying straight at the listed speed, with engine and throttle at 75%. Move the aim from straight ahead to the new heading at zero elevation and hold it there for 25 s, stepping at 120 Hz. Measure absolute bank with `atan2(right.y, up.y)` so the reading distinguishes upright from inverted flight.
+
+| Aircraft | Initial speed | Measured peak bank for 10° / 90° right | Proposed maximum bank for 90° |
+| --- | ---: | ---: | ---: |
+| Cessna 172 | 50 m/s | 28° / 118° | 45° |
+| Piper Super Cub | 45 m/s | 27° / 118° | 45° |
+| de Havilland Beaver | 48 m/s | 30° / 110° | 45° |
+| C-130 Hercules | 85 m/s | 26° / 109° | 40° |
+| A-37B | 110 m/s | 44° / 110° | 60° |
+
+- **Small correction.** For a 10° step to either side, peak bank is at most 20°. By 12 s the heading is within 2° of the target and bank is within 5° of level. Both bounds hold for the next 3 s.
+- **Quarter turn.** For a 90° step to either side, bank stays within the aircraft's bound throughout. At 25 s, heading is within 10° of target and bank is within 10° of level. The same mouse and touch aim feed the controller.
+- **Balance checks.** Run the existing takeoff, rudder, stall, landing and floatplane checks with the new controller. These cover the speed needed to lift off, the opportunity to recover from a skid, and the consequences of a hard touchdown.
+
+### Takeoff and hovering
+
+- **Keyboard rotation.** Apply tail clearance protection after choosing the pilot's pitch input. On a flat runway, hold full throttle and the nose-up arrow from rest in the A-37B. It must lift off within 850 m, stay at or below 12.5° nose-up whenever clearance is below 2 m, and climb through 20 m without a strike. Check both yoke settings using the corresponding arrow. On-screen runway and water takeoff hints must name the actual gesture for the current yoke setting and input device.
+- **MD 500 hover release.** In powered flight at least 100 m above flat ground, hold a forward cyclic command until flying at 30 m/s or more. Hold Space (Hover on touch) until horizontal speed is below 1 m/s and vertical speed below 0.5 m/s. Release it with no further input. For the next 5 s horizontal speed must stay below 2 m/s and height within 3 m of release height. The prior forward tilt clears when leaving hover. A fresh pitch input after release must tilt the helicopter in the requested direction within 1 s.
+
+After approval, write the failing unit cases in the flight and helicopter suites first. After implementation, exercise a fixed-wing correction and the hover-release sequence through the browser controls, and check the takeoff hint in both yoke modes on desktop and touch.
