@@ -1253,23 +1253,33 @@ function a37(spec: PlaneSpec): VehicleModel {
     (segment) => (segment === 1 ? camo : paint),
     { y0, y1 },
   );
-  // Landing gear legs and doors.
+  // Landing gear: legs and doors that fold up, the mains inward into the wing roots and the
+  // nose leg forward into the nose.
   const r = spec.wheelRadius;
   const [nose, left] = spec.gear;
+  const gear: NonNullable<VehicleModel['gear']> = [];
+  {
+    const pivot: Vec3 = [0, 1.25, nose[2]];
+    const leg = new MeshData();
+    leg.cylinder([0, 0, 0], [0, r + 0.25 - pivot[1], 0], 0.05, 0.05, 6, steel);
+    for (const sign of [-1, 1]) leg.box(sign * 0.09, r + 0.15 - pivot[1], 0, 0.03, 0.34, 0.08, steel);
+    leg.box(0.0, 0.62 - pivot[1], -0.35, 0.03, 0.3, 0.5, belly);
+    gear.push({ mesh: leg, pivot, axis: [1, 0, 0], angle: Math.PI / 2 });
+  }
   for (const sign of [-1, 1]) {
     const x = sign * Math.abs(left[0]);
-    m.cylinder([x - sign * 0.13, spec.wingHeight - 0.12, left[2]], [x - sign * 0.13, r, left[2]], 0.05, 0.05, 6, steel);
-    m.box(x - sign * 0.1, r, left[2], 0.1, 0.05, 0.05, steel);
-    m.box(x - sign * 0.24, 0.55, left[2], 0.03, 0.42, 0.62, belly);
+    const pivot: Vec3 = [x, spec.wingHeight - 0.05, left[2]];
+    const leg = new MeshData();
+    leg.cylinder([-sign * 0.13, -0.07, 0], [-sign * 0.13, r - pivot[1], 0], 0.05, 0.05, 6, steel);
+    leg.box(-sign * 0.1, r - pivot[1], 0, 0.1, 0.05, 0.05, steel);
+    leg.box(-sign * 0.24, 0.55 - pivot[1], 0, 0.03, 0.42, 0.62, belly);
+    gear.push({ mesh: leg, pivot, axis: [0, 0, 1], angle: (-sign * Math.PI) / 2 });
   }
-  m.cylinder([0, 0.95, nose[2]], [0, r + 0.25, nose[2]], 0.05, 0.05, 6, steel);
-  for (const sign of [-1, 1]) m.box(sign * 0.09, r + 0.15, nose[2], 0.03, 0.34, 0.08, steel);
-  m.box(0.0, 0.62, nose[2] - 0.35, 0.03, 0.3, 0.5, belly);
   // Cockpit: panel ahead of both seats and a stick for the pilot.
   instrumentPanel(m, spec.eye, -2.2, 1.86, 0.34);
   // Pitot boom on the nose.
   m.cylinder([0, 1.46, -4.05], [0, 1.46, -4.15 - 0.0], 0.02, 0.01, 4, steel);
-  return { body: m, wheel: wheelMesh(r, 0.16, 0xd0d3cc), wheels: gearMounts(spec) };
+  return { body: m, wheel: wheelMesh(r, 0.16, 0xd0d3cc), wheels: gearMounts(spec), gear };
 }
 
 function gearMounts(spec: PlaneSpec): WheelMount[] {
@@ -1360,11 +1370,21 @@ function hercules(spec: PlaneSpec): VehicleModel {
   // Sponsons along the lower fuselage, where the main gear folds.
   const [noseGear, mainGear] = spec.gear;
   const r = spec.wheelRadius;
+  // The main wheels swing forward and up into the sponsons; the nose leg folds forward.
+  const gear: NonNullable<VehicleModel['gear']> = [];
+  {
+    const pivot: Vec3 = [0, 1.6, noseGear[2]];
+    const leg = new MeshData().cylinder([0, 0, 0], [0, r - pivot[1], 0], 0.12, 0.1, 6, steel);
+    gear.push({ mesh: leg, pivot, axis: [1, 0, 0], angle: Math.PI / 2 });
+  }
   for (const sign of [-1, 1]) {
     m.box(sign * 2.35, 1.4, mainGear[2] + 0.2, 0.8, 1.5, 6.5, paint);
-    m.box(sign * 2.35, r + 0.25, mainGear[2], 0.3, 0.5, 0.4, steel);
+    const pivot: Vec3 = [sign * Math.abs(mainGear[0]), 1.5, mainGear[2] - 1.1];
+    const leg = new MeshData()
+      .box(sign * 0.05, r + 0.25 - pivot[1], 1.1, 0.3, 0.5, 0.4, steel)
+      .cylinder([sign * 0.05, 0, 0], [sign * 0.05, r + 0.4 - pivot[1], 1.1], 0.09, 0.09, 6, steel);
+    gear.push({ mesh: leg, pivot, axis: [1, 0, 0], angle: (-40 * Math.PI) / 180 });
   }
-  m.cylinder([0, 1.2, noseGear[2]], [0, r, noseGear[2]], 0.12, 0.1, 6, steel);
   // Cockpit: panel and yoke for the pilot, behind the windows.
   const [ex, , ez] = spec.eye;
   instrumentPanel(m, spec.eye, ez - 0.9, 3.75, 1.1);
@@ -1390,6 +1410,7 @@ function hercules(spec: PlaneSpec): VehicleModel {
     wheels: gearMounts(spec),
     propellers: { mesh: props, hubs: spec.propellers! },
     ramp: { mesh: ramp, hinge: [0, hold.floor, hold.back], closed, open },
+    gear,
   };
 }
 

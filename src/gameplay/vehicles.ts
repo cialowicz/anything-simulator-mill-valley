@@ -135,6 +135,8 @@ export interface PlaneSpec {
   ramp?: { length: number };
   /** Jet exhaust nozzles for jets. */
   exhausts?: Vec3[];
+  /** Retractable gear: seconds to raise or lower it ([flight spec](../../specs/05-flight.md#retractable-gear)). */
+  retract?: number;
   eye: Vec3;
   /** Seats, the pilot's included: how many players can fly in it together. */
   seats: number;
@@ -812,6 +814,7 @@ export const specs = {
       [2.3, 0, 1.4],
     ],
     wheelRadius: 0.6,
+    retract: 8,
     cgHeight: 2.6,
     propellers: [
       [-10.8, 5.1, -5.9],
@@ -897,6 +900,7 @@ export const specs = {
       [2.1, 0, 0.36],
     ],
     wheelRadius: 0.28,
+    retract: 5,
     cgHeight: 1.15,
     exhausts: [
       [-0.55, 1.05, 3.1],

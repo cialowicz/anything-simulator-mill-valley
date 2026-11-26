@@ -50,6 +50,8 @@ export interface TouchSituation {
   police: boolean;
   /** In a plane with a cargo ramp. */
   ramp: boolean;
+  /** In an airplane with retractable gear. */
+  gear?: boolean;
   /** Flying a helicopter: Space comes to a hover. */
   helicopter?: boolean;
   bicycle: boolean;
@@ -117,6 +119,7 @@ export function touchActions(s: TouchSituation): MenuItem[] {
   ];
   if (s.mode === 'car' && s.mounted) list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH' });
   if (s.mode === 'car' && s.police) list.push({ id: 'siren', label: 'Lights & siren', key: 'KeyL' });
+  if (s.mode === 'plane' && s.gear) list.push({ id: 'gear', label: 'Gear', key: 'KeyG' });
   if (s.mode === 'plane' && s.ramp) list.push({ id: 'ramp', label: 'Ramp', key: 'KeyB' });
   if (s.mode === 'foot') list.push({ id: 'photo', label: 'Photo', key: 'KeyP' }, { id: 'binoculars', label: 'Binoculars', key: 'KeyB' });
   list.push({ id: 'quit', label: 'End activity', key: 'KeyX' });
@@ -147,6 +150,7 @@ const promptWords: [RegExp, string][] = [
   [/^Delete · /, 'Reset · '],
   [/ Delete to tow$/, ' Reset to tow'],
   [/ B raises it$/, ' Ramp in ⋯ raises it'],
+  [/^⚠ Gear up! · G$/, '⚠ Gear up! · Gear in ⋯'],
   [/^A\/D turn · W faster · S slower$/, 'Stick: turn, faster, slower'],
   [/^R · Race again$/, 'Retry · Race again'],
   [/ R to race again$/, ' Retry to race again'],

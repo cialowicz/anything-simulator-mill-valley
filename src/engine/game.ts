@@ -516,6 +516,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // B: a pilot's ramp, or on foot the binoculars.
   extraKeys.KeyB = () => (game.current ? game.toggleRamp() : game.toggleBinoculars());
   extraKeys.KeyL = () => game.toggleSiren();
+  extraKeys.KeyG = () => game.toggleGear();
   extraKeys.KeyJ = () => {
     if (!game.paused) pauseFor(() => journal.show());
   };
@@ -773,6 +774,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   extraKeys.NumpadEnter = openChat;
   extraKeys.KeyT = openChat;
   let poseTime = 0;
+  let lastGear: boolean | undefined,
+    lastGearHorn = -Infinity;
   const drawnVehicle = (id: string) => {
     const v = vehicles.get(id);
     return v ? { position: v.entity.getPosition(), rotation: v.entity.getRotation() } : null;
@@ -996,6 +999,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     // Poles knocked over since last time.
     for (const ev of furniture.events.splice(0)) audio.clang({ x: ev.x, y: world.terrain.heightAt(ev.x, ev.z) + 1, z: ev.z }, ev.speed);
+    // Retractable gear: its motor when it starts moving, and the warning horn (specs/05-flight.md).
+    const flying = game.plane;
+    const gearGoing = flying?.spec.retract ? flying.gearDown : undefined;
+    if (gearGoing !== undefined && lastGear !== undefined && gearGoing !== lastGear && flying)
+      audio.gearMotor(flying.spec.retract! * Math.abs((gearGoing ? 1 : 0) - flying.gear));
+    lastGear = gearGoing;
+    if (game.gearWarning && game.time - lastGearHorn > 0.5) {
+      lastGearHorn = game.time;
+      audio.gearHorn();
+    }
     if (game.impact > 5 && game.time - lastThump > 0.3) {
       lastThump = game.time;
       audio.thump(game.impact);

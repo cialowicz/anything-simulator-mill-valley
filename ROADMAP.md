@@ -151,6 +151,16 @@ Making the game more complete, in phases with a check-in after each:
 4. Traffic and townspeople: pulling over for sirens, reacting to crashes, swerving and emergency stops, trips to destinations with parking and pulling out, buses and a school bus, and more natural pedestrian traffic.
 5. More story: repeatable jobs (taxi, ambulance, fire, pizza, seaplane tours, cargo drops), the sergeant's missions, and a second act written for co-op.
 
+Military base and armed vehicles, in phases with a check-in after each:
+
+1. ~~Retractable gear on G for the A-37B and the C-130 (the F-16 too, once it's here), with a belly landing if you forget, a gear warning horn, and legs that fold into the airplane ([flight](specs/05-flight.md#retractable-gear)).~~ Done.
+2. An RPG for the player on foot, its rocket blowing up like the car's rocket pod.
+3. A military base in the far northwest, on a coastal plain along the north shore: a long runway, hangars, aircraft shelters, a control tower, barracks and more, with a road to Shoreline Highway.
+4. A Humvee with a light machine gun and a tank with a turret and exploding shells, both aimed where you look.
+5. An Apache with a 30 mm chain gun and rocket pods.
+6. An F-16 with a 20 mm Vulcan and heat-seeking missiles.
+7. An AC-130 "Spooky" gunship at the base, with a 105 mm howitzer out its left side.
+
 ## Ideas for next time
 
 - A radio with code-made music.

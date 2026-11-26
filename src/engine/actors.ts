@@ -22,6 +22,7 @@ import type { PhysicsWorld } from '../physics/world';
 import { charredMaterial, glowMaterial, haloMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, toMesh } from './meshes';
 import { haloRadius, navState, type NavColor } from '../gameplay/nav-lights';
 import { frontOf } from '../world/models/headlight-pool';
+import { foldPoint } from '../gameplay/gear';
 import { navColors } from '../world/models/vehicles';
 
 const meshes = new Map<string, Mesh>();
@@ -129,6 +130,24 @@ export function spinRotors(rig: VehicleRig, turns: number) {
 /** How fast rotors are drawn turning at full speed, revolutions a second. */
 export const drawnRotorRate = 1.6;
 
+/**
+ * Folds retractable gear `down` of the way down (1 down, 0 up): each leg turns about its pivot,
+ * and its wheel, already placed and turned for the gear down, swings with it.
+ */
+export function foldGear(rig: VehicleRig, down: number) {
+  const gear = rig.model.gear;
+  if (!gear) return;
+  gear.forEach((leg, i) => {
+    const turn = new Quat().setFromAxisAngle(new Vec3(...leg.axis), (leg.angle * (1 - down) * 180) / Math.PI);
+    rig.legs[i]?.setLocalRotation(turn);
+    const wheel = rig.wheels[i];
+    if (!wheel || down >= 1) return;
+    const at = wheel.getLocalPosition();
+    wheel.setLocalPosition(...foldPoint(leg, [at.x, at.y, at.z], down));
+    wheel.setLocalRotation(new Quat().mul2(turn, wheel.getLocalRotation()));
+  });
+}
+
 /** A vehicle entity tree: body plus separately animated wheels and propeller. */
 export class VehicleRig {
   readonly root: Entity;
@@ -151,6 +170,8 @@ export class VehicleRig {
   /** A helicopter's main rotor (turned about y) and tail rotor (about x). */
   readonly rotor?: Entity;
   readonly tailRotor?: Entity;
+  /** Retractable gear's legs, each at its pivot, folded about its axis. */
+  readonly legs: Entity[] = [];
 
   /** The body mesh, when this rig has its own copy (to dent). */
   readonly body?: Mesh;
@@ -237,6 +258,12 @@ export class VehicleRig {
       this.root.addChild(e);
       (this as { rotor?: Entity; tailRotor?: Entity })[name] = e;
     }
+    model.gear?.forEach((leg, i) => {
+      const e = meshEntity(app.graphicsDevice, 'Gear leg', cached(app, `${key}:leg${i}`, () => leg.mesh));
+      e.setLocalPosition(...leg.pivot);
+      this.root.addChild(e);
+      this.legs.push(e);
+    });
     if (model.ramp) {
       const hinge = new Entity('Ramp');
       hinge.setLocalPosition(...model.ramp.hinge);
@@ -423,6 +450,7 @@ export class PlayerVehicleActor {
         holder.setLocalRotation(new Quat().mul2(steer, roll));
       });
     }
+    if (p instanceof Plane) foldGear(this.rig, p.gear);
     if (p instanceof Helicopter) {
       this.rotorTurns += dt * p.rotor * drawnRotorRate;
       spinRotors(this.rig, this.rotorTurns);

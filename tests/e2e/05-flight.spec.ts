@@ -178,6 +178,43 @@ test('bail out of the A-37B in flight with E, then open the parachute with E', a
   await expect(page.locator('#mode')).toHaveText('Parachute');
 });
 
+test('retractable gear: G raises and lowers the A-37B gear in flight, and it stays down on the ground', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  await expect(page.locator('#mode')).toHaveText('Cessna A-37B');
+  await expect(page.locator('#details')).toContainText('Gear down');
+  await page.keyboard.press('g');
+  await advanceTime(page, 100);
+  await expect(page.locator('#prompt')).toHaveText('Gear stays down on the ground');
+  // 400 m up and flying at 80 m/s.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const p = game.entry(game.mode)!.physics as import('../../src/physics/plane').Plane;
+    p.body.position = p.body.position.add(p.body.up.scale(400));
+    p.body.velocity = p.body.forward.scale(80);
+    p.airborne = true;
+    p.engine = 0.7;
+    p.controls = { ...p.controls, throttle: 0.7 };
+    game.center();
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.press('g');
+  await advanceTime(page, 1000);
+  await expect(page.locator('#details')).toContainText('Gear moving');
+  await advanceTime(page, 4500);
+  await expect(page.locator('#details')).toContainText('Gear up');
+  await page.keyboard.press('g');
+  await advanceTime(page, 5500);
+  await expect(page.locator('#details')).toContainText('Gear down');
+});
+
 test('nav lights: dark when parked, steady with a flashing beacon aboard, halos at night', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

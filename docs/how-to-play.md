@@ -304,6 +304,7 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 | **H** | | Horn (or bell) | |
 | **L** | | Police lights and siren | |
 | **B** | Binoculars (wheel zooms) | | C-130 ramp |
+| **G** | | | Raise or lower the gear (A-37B, C-130) |
 | **↓ ↑** | | | Pitch (helicopter: climb, descend) |
 | **V** | First or third person | First or third person | First or third person |
 | **Delete** | Reset | Tow the car back | Reset the plane |

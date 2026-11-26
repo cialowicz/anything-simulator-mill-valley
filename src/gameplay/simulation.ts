@@ -21,6 +21,7 @@ import { freeSeat, rideSpec, seatPoints, settleSeat, type Ride, type Rides } fro
 import { Armory, binocularRules, fistStats, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
 import { conditionLoss, damageRules, enginePower, type Dent } from './damage';
 import { blastDistance, blastRules, blastTargets, burns, falloff, fate, toughness, type BlastPower } from './explosions';
+import { gearRules } from './gear';
 import { Ragdoll, type DollMover } from './ragdoll';
 import type { SharedTownLink, TargetRef, Town, TownPlayer, TownVehicle } from './town';
 import type { FlightMode } from '../settings';
@@ -455,6 +456,12 @@ export class Simulation {
   get plane() {
     const p = this.current?.physics;
     return p instanceof Plane ? p : undefined;
+  }
+  /** In the air, low and sinking, with the gear not down. */
+  get gearWarning() {
+    const p = this.plane;
+    if (!p || !p.spec.retract || p.gear >= 1 || !p.airborne || p.crashed) return false;
+    return p.clearance < gearRules.warnHeight && p.body.velocity.y < -gearRules.warnSink;
   }
   get car() {
     const p = this.current?.physics;
@@ -1298,6 +1305,17 @@ export class Simulation {
     if (this.paused || !c || c.spec.kind !== 'plane' || !c.spec.ramp) return;
     c.rampDown = !c.rampDown;
     this.message(c.rampDown ? 'Lowering the ramp' : 'Raising the ramp', 1.5);
+  }
+
+  /** G in an airplane: raise or lower retractable gear (specs/05-flight.md#retractable-gear). */
+  toggleGear() {
+    const p = this.plane;
+    if (this.paused || !p || this.mode === 'passenger' || p.crashed) return;
+    const result = p.toggleGear();
+    this.message(
+      result === 'fixed' ? 'Fixed gear' : result === 'ground' ? 'Gear stays down on the ground' : result === 'up' ? 'Raising the gear' : 'Lowering the gear',
+      1.5,
+    );
   }
 
   /** A point in a vehicle's model frame (origin on the ground below its center of gravity), in the world. */

@@ -139,6 +139,8 @@ describe('the menus', () => {
   it('actions in vehicles follow the vehicle', () => {
     expect(ids(touchActions({ ...onFoot, mode: 'car', police: true }))).toContain('siren');
     expect(ids(touchActions({ ...onFoot, mode: 'plane', ramp: true }))).toContain('ramp');
+    expect(ids(touchActions({ ...onFoot, mode: 'plane', gear: true }))).toContain('gear');
+    expect(ids(touchActions({ ...onFoot, mode: 'plane' }))).not.toContain('gear');
     expect(ids(touchActions({ ...onFoot, mode: 'car', mounted: true }))).toContain('horn');
     expect(ids(touchActions({ ...onFoot, mode: 'car' }))).not.toContain('bat');
     expect(ids(touchActions({ ...onFoot, mode: 'car' }))).not.toContain('binoculars');
@@ -150,7 +152,7 @@ describe('the menus', () => {
   });
 
   it('every action and item presses a key', () => {
-    for (const s of [onFoot, { ...onFoot, mode: 'car' as const, police: true, mounted: true }, { ...onFoot, mode: 'plane' as const, ramp: true, lobby: true }])
+    for (const s of [onFoot, { ...onFoot, mode: 'car' as const, police: true, mounted: true }, { ...onFoot, mode: 'plane' as const, ramp: true, gear: true, lobby: true }])
       for (const item of [...touchActions(s), ...menuItems(s)]) expect(item.key).toMatch(/^(Key[A-Z]|Digit\d|Tab|Backspace)$|^pause$/);
   });
 });
@@ -163,6 +165,7 @@ describe('prompts name buttons, not keys', () => {
     ['E · Open the parachute', 'Use · Open the parachute'],
     ['Engine wrecked · Delete to tow', 'Engine wrecked · Reset to tow'],
     ['Ramp open · B raises it', 'Ramp open · Ramp in ⋯ raises it'],
+    ['⚠ Gear up! · G', '⚠ Gear up! · Gear in ⋯'],
     ['A/D turn · W faster · S slower', 'Stick: turn, faster, slower'],
     ['R · Race again', 'Retry · Race again'],
     ['Miller Avenue Sprint: 1:42.3 · Gold medal! · R to race again', 'Miller Avenue Sprint: 1:42.3 · Gold medal! · Retry to race again'],
