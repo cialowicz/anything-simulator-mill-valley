@@ -163,6 +163,45 @@ const shots = {
     await snap(page, 'drive');
     await page.keyboard.up('w');
   },
+  async rain(page) {
+    await play(page);
+    await setSky(page, 16.5, 'stormy');
+    // Get in, let the ground soak up the rain, then drive off through it.
+    await board(page, 'mine');
+    await wait(page, 7000);
+    await page.keyboard.down('w');
+    await wait(page, 4500);
+    await snap(page, 'rain');
+    await page.keyboard.up('w');
+  },
+  async binoculars(page) {
+    await play(page);
+    await setSky(page, 16.2);
+    await travel(page, 'Richardson Bay Airfield');
+    // From the airfield's shore, across the water toward Mt. Tam through the binoculars.
+    const top = await summit(page);
+    await sim(
+      page,
+      (top) => {
+        const { game, world } = window.simulator;
+        const w = game.walker;
+        // Walk out toward the mountain, past the parked airplanes, to the last dry ground.
+        const d = Math.hypot(top.x - w.x, top.z - w.z);
+        const ux = (top.x - w.x) / d,
+          uz = (top.z - w.z) / d;
+        let r = 0;
+        for (let k = 10; k <= 200; k += 5) if (world.ground(w.x + ux * k, w.z + uz * k, 1e4).y > world.waterLevel + 0.5) r = k;
+        game.travel({ x: w.x + ux * r, z: w.z + uz * r, yaw: Math.atan2(-ux, -uz) });
+        const far = Math.hypot(top.x - w.x, top.z - w.z);
+        game.toggleBinoculars();
+        game.binoculars = 6;
+        game.lookPitch = Math.atan2(top.h * 0.6 - w.y, far);
+      },
+      top,
+    );
+    await wait(page, 3000);
+    await snap(page, 'binoculars');
+  },
   async fly(page) {
     await play(page);
     await setSky(page, 17.3);
@@ -218,6 +257,7 @@ const shots = {
       monsters.addGroup('brute', w.x + fx * 16 + fz * 4, w.z + fz * 16 - fx * 4, 1);
       monsters.addGroup('slime', w.x + fx * 8 - fz * 4, w.z + fz * 8 + fx * 4, 1);
       monsters.addGroup('runner', w.x + fx * 13 - fz * 7, w.z + fz * 13 + fx * 7, 2);
+      game.lookPitch = 0;
     });
     await page.keyboard.press('3');
     await page.mouse.down({ button: 'right' });

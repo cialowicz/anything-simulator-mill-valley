@@ -1,12 +1,12 @@
 # Anything Simulator
 
-![Driving the green Fiat 126p Maluch down Miller Avenue at golden hour, past a police officer on the corner](docs/screenshots/drive.jpg)
+![Driving the green Fiat 126p Maluch down Miller Avenue behind traffic, with people walking past the shops](docs/screenshots/drive.jpg)
 
 **Drive, fly, dive and fight monsters in the real Mill Valley, California.**
 
 "Anything Simulator" is a computer/video game that I am building together with my 10-year-old son. He's just getting started coding and using AI. Most of the interactions and prompts here are written by him.
 
-It's an open-world game in your browser. The whole town is real: every street, fire road and building comes from OpenStreetMap, the hills come from real elevation data, the roofs and the 280,000 trees come from a LiDAR scan, and the traffic lights are where the real ones are. Then we filled it with things to do. There are 26 vehicles to drive, ride or fly, a story with nine missions, zombies in the hills at night, police who chase you, a bay to dive in, and a C-130 you can drive a car into.
+It's an open-world game in your browser. The whole town is real: every street, fire road and building comes from OpenStreetMap, the hills come from real elevation data, the roofs and the 280,000 trees come from a LiDAR scan, and the traffic lights are where the real ones are. Then we filled it with things to do. There are 26 vehicles to drive, ride or fly, a story with nine missions, zombies in the hills at night, police who chase you, a bay to dive in, and a C-130 you can drive a car into. Friends on the same Wi-Fi can play it together, in co-op or in deathmatch and capture the flag.
 
 **[How to play →](docs/how-to-play.md)** · [Run it locally](#run-it-locally) · [Roadmap](ROADMAP.md) · [Specs](specs/)
 
@@ -22,7 +22,7 @@ Walk up to any vehicle and press **E**. You start downtown beside a cheerful gre
 - **Helicopters:** an MD 500 on each airfield.
 - **Anybody's car:** walk up to a slow car in traffic and press **E** to take it. About 3,000 parked cars on driveways and side streets turn into real cars you can take when you get close.
 
-Every vehicle runs on real physics, with sprung wheels, weight transfer, tire grip and handbrake slides. Crashes dent the car and can wreck the engine. Each airplane has lift, drag and stalls, and you steer it by pointing the mouse where you want to go.
+Every vehicle runs on real physics, with sprung wheels, weight transfer, tire grip and handbrake slides. Rain makes the roads slick and the dirt roads muddy, and the wheels fling up dust, grass, mud clods or road spray. Crashes dent the car and can wreck the engine. Each airplane has lift, drag and stalls, and you steer it by pointing the mouse where you want to go.
 
 | | |
 | --- | --- |
@@ -40,7 +40,7 @@ Monsters are coming out of the hills. **Mayor Rosa** at Lytton Square needs your
 | ![Talking with Mayor Rosa Alvarez on the sidewalk downtown](docs/screenshots/mayor-rosa.jpg) | ![Shotgun raised on the Old Railroad Grade at dusk as zombies, a slime and runners with glowing eyes come out of the redwoods](docs/screenshots/zombies-at-dusk.jpg) |
 | **Talk to the townspeople.** Six of them give you missions in conversations, and they use your character's name. | **Out past town, it isn't safe.** Zombies shamble in packs, runners sprint out of the dark, brutes smash cars aside and slimes split in two. Their eyes glow at night. |
 
-Downtown, the airfield, the beach towns and the school are safe. Everywhere else you'll want the **bat (1)**, **pistol (2)**, **shotgun (3)** or **rifle (4)**. Each monster has a weakness, and every hit is a cartoon knockout with no gore. Coyotes and mountain lions will come after you too if you're on foot.
+Downtown, the airfield, the beach towns and the school are safe. Everywhere else you'll want the **bat (1)**, **pistol (2)**, **shotgun (3)** or **rifle (4)**, or your fists in a pinch. Each monster has a weakness, and every hit is a cartoon knockout with no gore. **B** raises your binoculars to scout ahead. Coyotes and mountain lions will come after you too if you're on foot.
 
 ## Things to do
 
@@ -53,6 +53,7 @@ Downtown, the airfield, the beach towns and the school are safe. Everywhere else
 - **Find Biscuit.** Maya's dog keeps running off. Follow his barking to find him and walk him home.
 - **Deliver pizzas** for Chef Gio before they get cold. Faster deliveries earn more stars.
 - **Photos.** Press **P** at the camera tripods on the town's peaks and lookouts to fill your photo album.
+- **Start anywhere.** Pick downtown, the trailhead, an airfield, Hawk Hill or a beach town on the start menu, and there's a car waiting.
 - **Explore.** Hunt for 20 golden acorns and discover the town's real parks, playgrounds, viewpoints and landmarks. The parks have their real tennis and basketball courts, ball fields and playgrounds.
 - **Your look.** Make your character in the creator, then restyle at the town's real barbers and clothes shops.
 
@@ -64,11 +65,14 @@ Downtown, the airfield, the beach towns and the school are safe. Everywhere else
 | --- | --- |
 | ![Waves breaking into surf along Stinson Beach at golden hour](docs/screenshots/stinson-beach-surf.jpg) | ![Diving deep in Richardson Bay among a school of fish](docs/screenshots/diving.jpg) |
 | **The Pacific** rolls in a long swell and breaks into surf on the beaches, while the bay stays calm. Storms blow through, and fog rolls in over the ridge. | **Dive** with **C** to find fish, sharks, rays, seals, reefs and a sunken sailboat. Watch your breath bar, and don't drive into the bay! |
+| ![The green Maluch driving down Miller Avenue in a rainstorm, throwing spray off its wheels on the dark wet road](docs/screenshots/rain.jpg) | ![Looking through binoculars at 6× from Richardson Bay Airfield, across the water to houses and oaks on the hillside](docs/screenshots/binoculars.jpg) |
+| **In a storm** the streets go dark and slick. Cars take longer to stop, the wheels throw up spray and mud, and the rain drums on the roof. | **Binoculars (B).** Zoom from 3× to 12× to scout across the bay or spot monsters before they spot you. |
 
 - NPC drivers stop at the town's real traffic lights and stop signs. Most of them stop if you step in front of them, some swerve, and a few reckless ones won't.
 - People walk the sidewalks and trails, some with their dogs. Deer graze the hillsides, and small airplanes fly the pattern.
-- The sun crosses the sky every 24 minutes. At sunset the sky turns orange, and at night the windows, streetlights and headlights come on.
-- **Every engine is modeled cylinder by cylinder**, from the Maluch's little twin to a burbling V8, and tires, wind and horns are synthesized as you play. Gunshots, crashes and footsteps are real CC0 recordings. Sounds come from where they are: passing cars shift pitch, and downtown streets and redwood canyons echo in their own way.
+- The sun crosses the sky every 24 minutes. At sunset the sky turns orange, and at night the windows, streetlights and headlights come on. Your headlights throw long shadows down the road.
+- The marine layer rolls in over the ridge in the small hours and burns off by mid-morning, leaving the afternoons and evenings clear.
+- **Every engine is modeled cylinder by cylinder**, from the Maluch's little twin to a burbling V8, and tires, wind and horns are synthesized as you play. Gunshots, crashes and footsteps are real CC0 recordings. Rain is modeled drop by drop and drums on the roof when you're inside. Sounds come from where they are: passing cars shift pitch, and downtown streets and redwood canyons echo in their own way.
 - Everything is low poly and made in code: every car, person, tree and building, colored with gradients instead of textures. People walk, run, swim and shamble with CC0 motion clips retargeted onto them.
 
 | | |
@@ -78,19 +82,25 @@ Downtown, the airfield, the beach towns and the school are safe. Everywhere else
 
 ## Play together
 
-`npm run lan` serves the game over HTTPS to phones and tablets on your home Wi-Fi. On an iPad you get touch controls laid out like Minecraft. Up to 12 players can join the lobby, chat, and see each other walking, driving and flying around the same town. See [Playing together](specs/31-multiplayer.md).
+`npm run lan` serves the game over HTTPS to phones and tablets on your home Wi-Fi. On an iPad you get touch controls laid out like Minecraft. Up to 12 players can join the lobby and chat.
+
+- **One town.** The Mac runs the town for everyone, so you all share the same traffic, townspeople, animals and monsters. Ride along in a friend's car, hear their engines and sirens, and bump into their vehicles.
+- **Co-op.** Play the story together. Anyone's mission, acorn or discovery counts for the whole party, and the party's save lives on the Mac.
+- **Deathmatch and capture the flag.** Ten-minute matches in arenas downtown, at the airfield or at the school, with every weapon, your fists and your car.
+
+See [Playing together](specs/31-multiplayer.md).
 
 ## Controls
 
 | Where | Controls |
 | --- | --- |
-| On foot | **WASD** walk, **Shift** run, **Space** jump, mouse to look. **E** gets in a vehicle, talks to people, or takes a slow car from traffic. **1** bat, **2** pistol, **3** shotgun, **4** rifle, **Q** put it away. Click to swing or fire, right-click to aim (the rifle zooms), **R** to reload. **C** dives in water. |
+| On foot | **WASD** walk, **Shift** run, **Space** jump, mouse to look. **E** gets in a vehicle, talks to people, or takes a slow car from traffic. **1** bat, **2** pistol, **3** shotgun, **4** rifle, **Q** put it away. Click to swing or fire (or punch, with nothing in hand), right-click to aim (the rifle zooms), **R** to reload. **B** binoculars, and the wheel zooms them. **C** dives in water. |
 | Driving | **W** gas, **S** brake then reverse, **A/D** steer, **Space** handbrake (slide around corners!), **H** horn, click to fire car weapons. **L** runs a police cruiser's lights and siren. **E** gets out at any speed: you tuck and roll, or ragdoll if you're going fast, and it hurts. **Delete** tows the car back, good as new. |
 | Flying | Point the mouse where you want to go and the airplane banks to follow. Pull the mouse back (down) to climb, like a yoke. **W/S** set the throttle, **A/D** the rudder, **↓/↑** override the pitch, **Space** brakes the wheels. On the runway, pull back to take off. In the C-130, **B** opens the ramp. In the air, **E** bails out and **E** again opens the parachute. |
 | Helicopter | **W/S** raise and lower the collective, which holds its setting: wait for the rotor to spool up, then raise it to lift off. Look down to pitch the nose down and fly forward, and up to pitch back and slow down (or climb, at speed). The mouse turns it, **A/D** sidestep, and holding **Space** hovers. It lands itself softly when you come down near the ground. |
-| Anywhere | **V** first or third person, **Tab** big map, **J** journal, **P** take a photo, **X** quit an activity, **Delete** (Backspace) reset, **M** mute, **Esc** pause. |
+| Anywhere | **V** first or third person, **Tab** big map, **J** journal, **P** take a photo, **X** quit an activity, **Delete** (Backspace) reset, **M** mute, **Enter** or **T** chat with friends, **Esc** pause. |
 
-The pause menu has fast travel (downtown, the Old Railroad Grade, the airfields, the seaplane base, the school, and the beach towns), directions, your character, which car is yours, and **Settings**: graphics quality, traffic, mouse sensitivity, volume, yoke-style flying, the time of day and the weather.
+The pause menu has fast travel (downtown, the Old Railroad Grade, the airfields, the seaplane base, the school, Hawk Hill, and the beach towns), directions, your character, which car is yours, and **Settings**: graphics quality, traffic, mouse sensitivity, volume, yoke-style flying, the time of day and the weather.
 
 Your health bar is under your vehicle's name. It slowly comes back while you rest. At zero you're knocked out and wake up downtown.
 
