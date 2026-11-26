@@ -57,7 +57,19 @@ async function newContext(browser: Browser) {
   return context;
 }
 test.afterEach(async () => {
-  for (const context of contexts.splice(0)) await context.close();
+  for (const context of contexts.splice(0)) {
+    // Give up each seat first. A seat only dropped waits 60 s for its player, and the host's
+    // seat stays the host while it waits, so the next test's first player wouldn't be host.
+    for (const page of context.pages())
+      await page
+        .evaluate(() => {
+          type Client = { id: string | null; leave(): void };
+          const client = (window as unknown as { simulator?: { lobby?: { client?: Client | null } } }).simulator?.lobby?.client;
+          if (client?.id) client.leave();
+        })
+        .catch(() => {});
+    await context.close();
+  }
 });
 
 async function joinAs(browser: Browser, name: string, input: 'mouse' | 'touch' = 'mouse'): Promise<Page> {
@@ -178,8 +190,8 @@ const seen = (page: Page, name: string) =>
 
 test('players see each other in the town, chat in the game, and go to each other', async ({ browser, browserName }) => {
   test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
-  // Chromium refuses mouse capture here (see above), so both play by touch there. New names:
-  // the first test's players closed without leaving, so their seats wait 60 s under theirs.
+  // Chromium refuses mouse capture here (see above), so both play by touch there. New names
+  // in each test, so a seat an earlier test failed to give up can't make one a "Mom 2".
   const input = browserName === 'chromium' ? 'touch' : 'mouse';
   const mom = await joinAs(browser, 'Mom', input);
   const ben = await joinAs(browser, 'Ben', input);
@@ -259,7 +271,7 @@ const standBy = (page: Page, id: string, side: number) =>
 test('two players ride in one car: the second gets in beside the driver, rides along and gets out', async ({ browser, browserName }) => {
   test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
   // Both play by touch: a captured mouse would let go (and pause) as the other page comes to the front.
-  // Names no earlier test used (their seats wait 60 s, so a reused name gets a number).
+  // Names no earlier test used, in case one of their seats is still waiting for its player.
   const gus = await joinAs(browser, 'Gus', 'touch');
   const kim = await joinAs(browser, 'Kim', 'touch');
   const gusId = await gus.evaluate(() => (window as unknown as { simulator: { lobby: { client: { id: string } } } }).simulator.lobby.client.id);
