@@ -1,0 +1,27 @@
+#!/bin/sh
+# Checks what's being committed: typecheck, lint and unit tests on the staged files alone.
+# Several sessions edit this tree at once, so the working tree may hold someone else's
+# half-done work; the checks run in a copy of the index instead.
+# Turned on by `npm install` (the prepare script sets core.hooksPath to .githooks).
+# Skip in an emergency with `git commit --no-verify`.
+set -e
+root=$(git rev-parse --show-toplevel)
+copy=$(mktemp -d "${TMPDIR:-/tmp}/precommit.XXXXXX")
+trap 'rm -rf "$copy"' EXIT INT TERM
+# What we check; if the index changes while we do (another session staging), stop.
+tree=$(git write-tree)
+git checkout-index -a --prefix="$copy/"
+ln -s "$root/node_modules" "$copy/node_modules"
+cd "$copy"
+echo "pre-commit: typecheck"
+npx tsc --noEmit -p .
+echo "pre-commit: lint"
+npx eslint --max-warnings 0 .
+echo "pre-commit: unit tests"
+npx vitest run --reporter=dot
+cd "$root"
+if [ "$(git write-tree)" != "$tree" ]; then
+  echo "pre-commit: the staged files changed during the checks (another session staged something?)." >&2
+  echo "pre-commit: look at git diff --cached, unstage what isn't yours, and commit again." >&2
+  exit 1
+fi
