@@ -2,7 +2,7 @@
 
 **Status** — Approved and implemented
 
-The sun crosses the sky, evening turns gold and pink, and the town lights up at night. Fog rolls in over the ridge in the morning and evening, the way Mill Valley's marine layer does.
+The sun crosses the sky, evening turns gold and pink, and the town lights up at night. Fog rolls in over the ridge in the small hours and burns off by mid-morning, the way Mill Valley's marine layer does.
 
 ## The clock
 
@@ -70,9 +70,9 @@ From dusk to dawn, while the sun is less than 4° above the horizon:
 
 ## Marine layer
 
-- Fog thickness follows the clock. It is thick from 5 am to 9 am, burns off by 11 am, stays clear until 4 pm, rolls back in by 8 pm, and stays moderate overnight.
+- Fog thickness follows the clock. Evenings and the night before 1 am are clear. It rolls in after 1 am, is thick from 3 am to 8:30 am, and burns off by 10 am, leaving the rest of the day clear.
 - In thick fog near the ground, you can see about 250 m. Climb above 450 m and you're above the fog, with the full view back.
-- The fog color matches the time of day: pale gray in the morning, warm at sunset, dark blue at night.
+- The fog color matches the time of day: dark blue-gray in the small hours, pale gray after sunrise.
 
 ## Acceptance checks
 
@@ -84,7 +84,7 @@ These checks are unit tests in `tests/unit/sky.test.ts`, except where marked.
 | Day length | Full daylight lasts about 13 hours, dusk and dawn about an hour each, and full night about 9 hours. Sky, sunlight and stars hold steady through the day and through the night. |
 | Colors | Sunset light is warmer than noon light, with more red than blue. The night sky is darker than the day sky. Ambient light never goes to black. |
 | Lights | Lights are on at 11 pm and 6 am and off at noon. They switch at a sun elevation of 4°. |
-| Fog | Fog is thick at 7 am and 8 pm and thin at 1 pm. The visibility at the ground in thick fog is about 250 m, and above 450 m it's the clear-day distance. |
+| Fog | Fog is clear until 1 am, half thick at 2 am, thick from 3 am to 8 am, and gone by 10 am. Afternoon, evening and night before 1 am are clear. The visibility at the ground in thick fog is about 250 m, and above 450 m it's the clear-day distance. |
 | Clock | Cycle advances one game hour per real minute and wraps past midnight. The pinned settings hold their times. |
 | Lit windows | The same buildings light the same windows every night, and about 60% of them can be lit. |
 | Window schedule (`night-lights.test.ts`) | No windows by day. The evening share rises to about 90% by 9 pm, then only falls until 5 am: about 60% at 11 pm, 40% at midnight, 8% at 4 am. The morning share is 0 before 5 am, peaks near 35% at 6:15 am and is 0 by 7:30 am. Evening and morning never overlap. A chunk's windows, sorted by bedtime, light a prefix in the evening and a suffix in the morning, and the dark ones are exactly the rest. |
