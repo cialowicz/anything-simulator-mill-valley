@@ -30,14 +30,15 @@ All buildings are low-poly, solid to walk and drive into, and face the runway or
 | By the runway | A windsock. |
 
 - Traffic, townspeople and wild animals keep off the base's runway, taxiway and road, as at the other airfields ([traffic](06-living-town.md)).
-- **Bolinas Mesa Air Base** is a fast-travel place, arriving just inside the gate. A car waits there. Civilian aircraft (the Cessna and the MD 500) are not parked at the base.
+- **Bolinas Mesa Air Base** is a fast-travel place. You arrive on the grounds just behind the row of Humvees and tanks, in the gap between them, facing the runway; the Humvees are the car waiting there. Civilian aircraft (the Cessna and the MD 500) are not parked at the base.
 - In the air, the HUD points to the nearest runway as usual, and a landing on Runway 15/33 completes.
 
 ## Acceptance checks
 
 | Check | Pass condition |
 | --- | --- |
-| The site (`tests/unit/mill-valley.test.ts`) | Bolinas Mesa Air Base is the map's military airfield, on the mesa within 4 km west-north-west of Bolinas (west of the town's main street, north-west of the Big Mesa's houses). Its runway is at least 2400 m long and 45 m wide and level, and the runway, flight line and grounds are level with it within 0.15 m. Every point of the runway is at least 20 m above the sea. No building stands on the pad, and only the base's own roads cross it. Air Base Road joins Mesa Road, every point of it on dry land and none steeper than 12%. The base is a fast-travel place with a car, and no Cessna or MD 500 is parked on it. NPC traffic keeps off its runway and road. |
+| The site (`tests/unit/mill-valley.test.ts`) | Bolinas Mesa Air Base is the map's military airfield, on the mesa within 4 km west-north-west of Bolinas (west of the town's main street, north-west of the Big Mesa's houses). Its runway is at least 2400 m long and 45 m wide and level, and the runway, flight line and grounds are level with it within 0.15 m. Every point of the runway is at least 20 m above the sea. No building stands on the pad, and only the base's own roads cross it. Air Base Road joins Mesa Road, every point of it on dry land and none steeper than 12%. The base is a fast-travel place, with a car (a Humvee) within 40 m of where you arrive, and no Cessna or MD 500 is parked on it. NPC traffic keeps off its runway and road. |
 | Buildings (`tests/unit/military-base.test.ts`) | The base has 4 shelters, 2 hangars, a control tower, headquarters, a flagpole, a mess hall, 3 barracks, a motor pool, 3 fuel tanks, a water tower, a radar dome, an obstacle course, a firing range, 3 helipads, a guard house and a fence of at least 150 panels. Every one stands on the level pad, inside the flight line or grounds, and clear of the runway strip. No two buildings' solid parts overlap. Shelter and hangar doors face the runway. A C-130 fits through a hangar's door, and an A-37B fits inside a shelter. Each building is well formed and in its triangle budget. |
 | Solid (`military-base.test.ts`) | Walking into a barracks wall stops you. |
-| In the browser (e2e) | Fast-travel to Bolinas Mesa Air Base: you arrive on foot just inside the gate, by the guard house, on the base's level ground. |
+| Arriving (`military-base.test.ts`) | You arrive on the grounds, facing the runway, within 20 m of a Humvee and of a tank, behind the row and clear of buildings. No hatchback is parked on the base. |
+| In the browser (e2e) | Fast-travel to Bolinas Mesa Air Base: you arrive on foot within 20 m of a Humvee and a tank, on the base's level ground. |

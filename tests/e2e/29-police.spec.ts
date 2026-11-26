@@ -32,6 +32,8 @@ test('the station has officers on duty and cruisers; switch on a cruiser’s lig
   });
   expect(drawn.officers).toBe(2);
   expect(drawn.cruisers).toBe(2);
+  // And the station's armor, parked out front.
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.vehicles.filter((v) => v.id === 'police-tank' || v.id === 'police-humvee').length)).toBe(2);
   // Into the nearest cruiser, lights and siren on.
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;

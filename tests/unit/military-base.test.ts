@@ -213,3 +213,56 @@ describe('solid buildings', () => {
     expect(d).toBeGreaterThan(militaryFootprint('barracks', 0).hs - 0.5);
   });
 });
+
+describe('arriving at the base', () => {
+  it('puts you just behind the row of Humvees and tanks, facing the runway', () => {
+    const layout = millValleyLayout(world);
+    const place = layout.places.find((p) => p.name === 'Bolinas Mesa Air Base')!.place;
+    const frame = baseFrame(base);
+    expect(pointInRing(base.grounds!, place.x, place.z)).toBe(true);
+    expect(Math.abs(frame.turn(place.yaw))).toBeLessThan(1e-9);
+    const row = militaryVehicleSpots(base);
+    const nearest = (model: string) => Math.min(...row.filter((v) => v.model === model).map((v) => Math.hypot(v.x - place.x, v.z - place.z)));
+    expect(nearest('humvee')).toBeLessThan(20);
+    expect(nearest('tank')).toBeLessThan(20);
+    // Behind them (farther from the runway), not standing in one.
+    const { s } = frame.local(place.x, place.z);
+    for (const v of row.filter((v) => v.model === 'humvee' || v.model === 'tank')) expect(s - frame.local(v.x, v.z).s).toBeGreaterThan((specs[v.model] as CarSpec).length / 2 + 2);
+    const y = world.ground(place.x, place.z, 1e4).y;
+    expect(world.solid(place.x, place.z, 0.5, y + 0.2, y + 1.6)).toBeNull();
+    // The Humvees are the car waiting there: no hatchback on the base.
+    const onBase = (v: { x: number; z: number }) => pointInRing(base.apron, v.x, v.z) || pointInRing(base.grounds!, v.x, v.z);
+    expect(layout.vehicles.filter((v) => onBase(v) && v.model === 'hatchback')).toHaveLength(0);
+  });
+});
+
+describe('military vehicles at Richardson Bay Airfield', () => {
+  const field = world.airfields.find((f) => f.name === 'Richardson Bay Airfield')!;
+  const layout = millValleyLayout(world);
+  const reach = (v: { model: keyof typeof specs }) => {
+    const s = specs[v.model];
+    return s.kind === 'plane' ? s.wingspan / 2 : Math.max(s.length, s.width) / 2;
+  };
+
+  it('parks two Humvees, two Apaches and two F-16s on its apron, clear of everything', () => {
+    const ours = layout.vehicles.filter((v) => v.id.startsWith('rb-'));
+    for (const model of ['humvee', 'apache', 'f16'] as const) expect(ours.filter((v) => v.model === model), model).toHaveLength(2);
+    expect(ours).toHaveLength(6);
+    const frame = baseFrame(field);
+    const props = allAirfieldProps(world);
+    for (const v of ours) {
+      const r = reach(v);
+      // Wholly on the apron, facing the runway, off the runway and the roads.
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        expect(pointInRing(field.apron, v.x + Math.cos(a) * r, v.z + Math.sin(a) * r), v.id).toBe(true);
+      }
+      expect(Math.abs(frame.turn(v.yaw))).toBeLessThan(1e-9);
+      expect(world.onRunway(v.x, v.z)).toBe(false);
+      expect(world.solid(v.x, v.z, r, field.apronElevation + 0.2, field.apronElevation + 3), v.id).toBeNull();
+      for (const p of props) if (p.kind !== 'windsock') expect(Math.hypot(p.x - v.x, p.z - v.z), `${v.id} and ${p.kind}`).toBeGreaterThan(r + 2);
+      // At least 1 m beyond the reach of every other vehicle.
+      for (const w of layout.vehicles) if (w !== v) expect(Math.hypot(w.x - v.x, w.z - v.z), `${v.id} and ${w.id}`).toBeGreaterThan(r + reach(w) + 1);
+    }
+  });
+});

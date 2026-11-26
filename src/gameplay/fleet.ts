@@ -4,7 +4,7 @@ import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
 import { mooringRules, seaplaneAnchor, seaplaneBase } from './seaplane-base';
 import { layOutParks } from '../world/parks';
-import { militaryVehicleSpots } from '../world/military-base';
+import { airfieldMilitarySpots, baseArrival, militaryVehicleSpots } from '../world/military-base';
 
 /** Bushes and trunks, so nothing is parked in them. */
 export interface Clutter {
@@ -92,21 +92,39 @@ function bikeSpots(
  * A clear spot for a car near a place: level, dry, off the road and runway, out of buildings,
  * 6–35 m from where the player arrives and at least 4.5 m from other vehicles.
  */
-function carSpot(world: MillValley, near: Place, taken: { x: number; z: number }[], arrivals: { x: number; z: number }[], plants?: Clutter): Place | null {
-  for (let r = 6; r < 35; r += 1)
+function carSpot(
+  world: MillValley,
+  near: Place,
+  taken: { x: number; z: number; model?: ModelId }[],
+  arrivals: { x: number; z: number }[],
+  plants?: Clutter,
+  model?: ModelId,
+): Place | null {
+  // Room for an ordinary car, or more for a big one (a Humvee or a tank), out to 60 m.
+  const own = model ? reach(model) : 0;
+  const big = own > 2.3;
+  const room = big ? own + 0.6 : 2.6,
+    corner = big ? own - 0.6 : 2.2,
+    curb = big ? own : 2;
+  // From the others: 4.5 m between ordinary cars, or both reaches and a meter when either is bigger.
+  const apart = (o: { model?: ModelId }) => {
+    const theirs = o.model ? reach(o.model) : 0;
+    return big || theirs > 2.6 ? own + Math.max(theirs, 2.25) + 1 : 4.5;
+  };
+  for (let r = 6; r < (big ? 60 : 35); r += 1)
     for (let k = 0; k < 32; k++) {
       const a = (k / 32) * Math.PI * 2;
       const x = near.x + Math.cos(a) * r,
         z = near.z + Math.sin(a) * r;
       const y = world.ground(x, z, 1e4).y;
       if (y < world.waterLevel + 0.5 || world.roadAt(x, z) || world.onRunway(x, z)) continue;
-      if (world.solid(x, z, 2.6, y + 0.2, y + 1.8)) continue;
+      if (world.solid(x, z, room, y + 0.2, y + 1.8)) continue;
       let level = true;
-      for (const dx of [-2.2, 2.2]) for (const dz of [-2.2, 2.2]) if (Math.abs(world.ground(x + dx, z + dz, 1e4).y - y) > 0.3) level = false;
-      if (!level || world.roadAt(x + 2, z) || world.roadAt(x - 2, z) || world.roadAt(x, z + 2) || world.roadAt(x, z - 2)) continue;
-      if (taken.some((o) => Math.hypot(o.x - x, o.z - z) < 4.5)) continue;
+      for (const dx of [-corner, corner]) for (const dz of [-corner, corner]) if (Math.abs(world.ground(x + dx, z + dz, 1e4).y - y) > (big ? 0.5 : 0.3)) level = false;
+      if (!level || world.roadAt(x + curb, z) || world.roadAt(x - curb, z) || world.roadAt(x, z + curb) || world.roadAt(x, z - curb)) continue;
+      if (taken.some((o) => Math.hypot(o.x - x, o.z - z) < apart(o))) continue;
       if (arrivals.some((o) => Math.hypot(o.x - x, o.z - z) < 6)) continue;
-      if (plants?.clutter(x, z, 2.8)) continue;
+      if (plants?.clutter(x, z, big ? room + 0.2 : 2.8)) continue;
       // Parked facing the place, so you see it as you arrive.
       return { x, z, yaw: Math.atan2(x - near.x, z - near.z) };
     }
@@ -214,7 +232,9 @@ export function schoolHeliSpot(world: MillValley, taken: { x: number; z: number;
 }
 
 export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
-  const p = world.places;
+  const base = world.airfields.find((f) => f.military);
+  // At the air base you arrive by its Humvees and tanks rather than at the gate the map was built with.
+  const p = { ...world.places, airstrips: world.places.airstrips.map((s) => (base && s.name === base.name ? { ...s, arrival: baseArrival(base) } : s)) };
   const L = world.raceLength;
   world.mud = [[mudFractions[0] * L, mudFractions[1] * L]];
   const t = world.terrain;
@@ -233,6 +253,9 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   p.airstrips.forEach((strip, i) => strip.aircraft.forEach((spot, j) => vehicles.push({ id: `strip-${i}-plane-${j}`, model: 'plane', ...spot })));
   // The air base's Humvees and tanks, in front of its motor pool.
   for (const field of world.airfields) if (field.military) vehicles.push(...militaryVehicleSpots(field));
+  // A detachment from the base at Richardson Bay: two F-16s, two Apaches and two Humvees.
+  const richardson = world.airfields.find((f) => !f.military);
+  if (richardson && base) vehicles.push(...airfieldMilitarySpots(richardson));
   // An MD 500 helicopter on each civilian airfield's apron.
   world.airfields.forEach((field, i) => {
     if (field.military) return;
@@ -283,7 +306,15 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       const spot = carSpot(world, station.door, vehicles, [...arrivals, ...station.posts], plants);
       if (spot) vehicles.push({ id: `police-${i}`, model: 'police', ...spot });
     }
+  // And the station's armor: a Humvee and a tank.
+  if (station)
+    for (const model of ['humvee', 'tank'] as const) {
+      const spot = carSpot(world, station.door, vehicles, [...arrivals, ...station.posts], plants, model);
+      if (spot) vehicles.push({ id: `police-${model}`, model, ...spot });
+    }
   for (const [i, strip] of p.airstrips.entries()) {
+    // The base's Humvees are the car waiting there.
+    if (strip.name === base?.name) continue;
     const spot = carSpot(world, strip.arrival, vehicles, arrivals, plants);
     if (spot) vehicles.push({ id: `strip-${i}-car`, model: 'hatchback', ...spot });
   }

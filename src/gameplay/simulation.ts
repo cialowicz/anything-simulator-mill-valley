@@ -116,8 +116,11 @@ export interface Walker {
   lying: Quat | null;
   /** The settled rag doll to get up from, after a ragdoll. */
   lyingDoll?: Ragdoll | null;
-  /** Skydiving: horizontal velocity, and the parachute (opened, and 0–1 how full it is). */
-  fall?: { vx: number; vz: number; opened: boolean; open: number } | null;
+  /**
+   * Skydiving: horizontal velocity, and the parachute (opened, and 0–1 how full it is).
+   * `held`: Space is still down from before the jump (a helicopter's Hover), so it doesn't open the canopy until pressed again.
+   */
+  fall?: { vx: number; vz: number; opened: boolean; open: number; held?: boolean } | null;
   /** Swinging on a web line (specs/37-superheroes.md). */
   swing?: Swing | null;
   /** Flying free after letting go of a swing: horizontal velocity, m/s, until you land. */
@@ -133,8 +136,6 @@ export interface Walker {
 }
 
 export const chuteRules = {
-  /** Opens by itself this high above the ground, m. */
-  autoOpen: 150,
   /** Seconds for the canopy to fill. */
   inflate: 1.5,
   /** Descent under a full canopy, m/s. */
@@ -145,8 +146,8 @@ export const chuteRules = {
   slow: 3,
   /** Turning under the canopy, rad/s. */
   turn: 0.6,
-  /** Free fall's top speed, m/s. */
-  terminal: 50,
+  /** Free fall's top speed, m/s: 120 mph, belly down. */
+  terminal: 53.6448,
   /** Landing harder than this without a full canopy knocks you out, m/s. */
   hard: 12,
 };
@@ -1069,7 +1070,7 @@ export class Simulation {
       swimming: wet,
       lying: null,
       getUp: 1,
-      fall: high ? { vx: velocity.x, vz: velocity.z, opened: false, open: 0 } : null,
+      fall: high ? { vx: velocity.x, vz: velocity.z, opened: false, open: 0, held: true } : null,
     });
     this.passenger = null;
     this.mode = 'foot';
@@ -1106,7 +1107,7 @@ export class Simulation {
       tumble: null,
       getUp: 1,
       lying: null,
-      fall: { vx: velocity.x, vz: velocity.z, opened: false, open: 0 },
+      fall: { vx: velocity.x, vz: velocity.z, opened: false, open: 0, held: true },
     });
     this.mode = 'foot';
     this.center();
@@ -1619,8 +1620,9 @@ export class Simulation {
   private skydive(dt: number, keys: ReadonlySet<string>) {
     const w = this.walker,
       f = w.fall!;
-    const ground = this.world.ground(w.x, w.z, w.y + 1).y;
-    if (!f.opened && (keys.has('Space') || w.y - ground < chuteRules.autoOpen)) this.openChute();
+    // The canopy stays packed until you open it: E, or a fresh press of Space.
+    if (!keys.has('Space')) f.held = false;
+    else if (!f.opened && !f.held) this.openChute();
     if (f.opened) {
       f.open = Math.min(1, f.open + dt / chuteRules.inflate);
       w.yaw -= axis(keys, 'KeyD', 'KeyA') * chuteRules.turn * dt;

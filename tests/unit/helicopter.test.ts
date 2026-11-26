@@ -444,4 +444,20 @@ describe('flying it in the game', () => {
     hold(game, [], heliRules.spoolDown + 2);
     expect(h.rotor).toBeLessThan(0.05);
   });
+
+  it('bails you out into free fall even low and hovering, and E opens the parachute', () => {
+    const game = inHeli();
+    const h = game.plane as Helicopter;
+    hold(game, [], heliRules.spoolUp + 1);
+    hold(game, ['KeyW'], 8);
+    hold(game, ['Space'], 2);
+    expect(h.airborne).toBe(true);
+    expect(h.body.position.y).toBeLessThan(150);
+    game.interact();
+    // Still holding Space from the hover: the parachute stays packed.
+    hold(game, ['Space'], 0.5);
+    expect(game.walker.fall).toMatchObject({ opened: false });
+    game.interact();
+    expect(game.walker.fall!.opened).toBe(true);
+  });
 });

@@ -8,7 +8,7 @@ type Sim = {
   world: import('../../src/world/map').MillValley;
 };
 
-test('fast-travel to Bolinas Mesa Air Base and arrive by its gate', async ({ page, browserName }) => {
+test('fast-travel to Bolinas Mesa Air Base and arrive by its Humvees and tanks', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
@@ -19,14 +19,15 @@ test('fast-travel to Bolinas Mesa Air Base and arrive by its gate', async ({ pag
   const where = await page.evaluate(() => {
     const { game, world } = (window as unknown as { simulator: Sim }).simulator;
     const base = world.airfields.find((f) => f.military)!;
-    // The gate: the middle of the grounds' back fence.
-    const gate = { x: (base.grounds![2].x + base.grounds![3].x) / 2, z: (base.grounds![2].z + base.grounds![3].z) / 2 };
     const a = game.active;
-    return { mode: game.mode, gate: Math.hypot(a.x - gate.x, a.z - gate.z), height: a.y - base.apronElevation };
+    const nearest = (model: string) =>
+      Math.min(...game.vehicles.filter((v) => v.model === model && v.id.startsWith('base-')).map((v) => Math.hypot(v.physics.body.position.x - a.x, v.physics.body.position.z - a.z)));
+    return { mode: game.mode, humvee: nearest('humvee'), tank: nearest('tank'), height: a.y - base.apronElevation };
   });
   expect(where.mode).toBe('foot');
-  // By the gate, standing on the base's level ground.
-  expect(where.gate).toBeLessThan(40);
+  // Beside the row, standing on the base's level ground.
+  expect(where.humvee).toBeLessThan(20);
+  expect(where.tank).toBeLessThan(20);
   expect(Math.abs(where.height)).toBeLessThan(0.6);
   await page.screenshot({ path: test.info().outputPath('arrival.png') });
 });

@@ -331,6 +331,17 @@ describe('jumping with the parachute', () => {
     expect(game.walker.fall!.opened).toBe(true);
   });
 
+  it('stays closed while Space is still held from the cockpit, until it is pressed again', () => {
+    const { game } = inFlight();
+    hold(game, ['Space'], 0.1);
+    game.interact();
+    hold(game, ['Space'], 2);
+    expect(game.walker.fall!.opened).toBe(false);
+    hold(game, [], 0.1);
+    hold(game, ['Space'], 0.1);
+    expect(game.walker.fall!.opened).toBe(true);
+  });
+
   it('bails out of the side door with the ramp up', () => {
     const { game, plane, p } = inFlight();
     plane.rampDown = false;
@@ -347,16 +358,28 @@ describe('jumping with the parachute', () => {
     expect(plane.autopilot).toBeTruthy();
   });
 
-  it('opens by itself 150 m above the ground, and lands you on your feet', () => {
+  it('never opens by itself: you fall at 120 mph all the way down and hit hard', () => {
+    const { game } = inFlight(600);
+    game.interact();
+    let fastest = 0;
+    for (let t = 0; t < 60 && game.walker.fall; t += 1 / 60) {
+      fastest = Math.max(fastest, -game.walker.vy);
+      expect(game.walker.fall.opened).toBe(false);
+      hold(game, [], 1 / 60);
+    }
+    // 120 mph is 53.6 m/s.
+    expect(fastest).toBeGreaterThan(52.5);
+    expect(fastest).toBeLessThan(53.7);
+    expect(game.walker.fall).toBeNull();
+    expect(game.knockedOut).toBeGreaterThan(0);
+  });
+
+  it('lands you on your feet under the canopy', () => {
     const { game } = inFlight(400);
     game.interact();
-    let opened = Infinity;
-    for (let t = 0; t < 200 && game.walker.fall; t += 1 / 60) {
-      hold(game, [], 1 / 60);
-      if (game.walker.fall?.opened && opened === Infinity) opened = game.walker.y - game.world.ground(game.walker.x, game.walker.z, 1e4).y;
-    }
-    expect(opened).toBeLessThanOrEqual(151);
-    expect(opened).toBeGreaterThan(130);
+    hold(game, [], 2);
+    game.interact();
+    for (let t = 0; t < 200 && game.walker.fall; t += 1 / 60) hold(game, [], 1 / 60);
     expect(game.walker.fall).toBeNull();
     expect(game.knockedOut).toBe(0);
     expect(game.health).toBe(100);
