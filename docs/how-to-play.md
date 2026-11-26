@@ -129,6 +129,8 @@ Weapons work on foot. **1–4** pick one (walking or running), **Q** or **0** pu
 
 Press **B** to look through your **binoculars**, and the mouse wheel to zoom from 3× to 12×. Press **B** again, run, or pick a weapon to put them down.
 
+![Looking through binoculars at 6× from Richardson Bay Airfield, across the water to houses and oaks on the hillside](screenshots/binoculars.jpg)
+
 | Weapon | Good for |
 | --- | --- |
 | **1** Bat | Up close. Shoves things away. Great against slimes. |
@@ -240,7 +242,7 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 - Walk or swim into the water. Hold **C** to dive down, and let go to float back up.
 - You can hold your breath for **25 seconds**, shown by the breath bar. It refills at the surface. When it runs out, you start getting hurt.
 - Down on the bay floor are schools of fish, leopard sharks, bat rays, seals, crabs, rocky reefs, kelp, and a **sunken sailboat** in the deepest spot.
-- **Don't drive into the bay!** Cars sink. When the water's over your head, press **E** to get out and swim, and **R** tows the car back.
+- **Don't drive into the bay!** Cars sink. When the water's over your head, press **E** to get out and swim, and **Delete** tows the car back.
 
 ![Diving in Richardson Bay among a school of fish](screenshots/diving.jpg)
 
@@ -250,9 +252,13 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 - At night the streetlights and headlights come on, and windows light up house by house, then go dark as people go to bed (a few early risers switch on again before dawn). The Milky Way and the stars wheel across the sky, a full moon rises at sunset, and more monsters roam. Runners only come out at night.
 - Lit windows glow onto the walls and the ground outside, streetlights pour wide pools of light down the street, and lights shine through the night haze, so from a hilltop like Hawk Hill the whole town glows across the valley. On **High** graphics you see farther, too.
 - Drive at night on Medium or High graphics and your headlights throw long shadows of people, trees and posts down the road. Oncoming cars light up the road ahead of them.
-- In the rain the roads go dark and shiny. Slide your tires and you'll leave skid marks; dirt roads kick up dust.
-- Fog rolls in over the ridge in the mornings and evenings. The weather changes too, with wind, rain and storms that whip up the waves.
+- In the rain the roads go dark and shiny, and slippery too: cars take longer to stop and slide wider in corners, wet grass is very slippery, and mud bogs you down. The driving details on the HUD read "Wet pavement" once it's soaked in. It dries off about half a minute after the rain stops.
+- The wheels throw up whatever they're on: dust and pebbles off dry dirt, grass clippings, mud clods, and a mist of spray off wet roads. The wind blows the dust and spray along. Slide your tires and you'll leave skid marks.
+- Listen to the rain: you hear single drops, puddles and gutters around you, and from inside a car in first person it drums on the roof.
+- Fog (the marine layer) rolls in over the ridge after 1 am, is thick until morning, and burns off by 10 am, so afternoons and evenings are clear. Fly above 450 m and you're over the top of it. The weather changes too, with wind, rain and storms that whip up the waves.
 - In **Settings** you can pin the time (morning, noon, sunset or night) and the weather.
+
+![The green Maluch driving down Miller Avenue in a rainstorm, throwing spray off its wheels on the dark wet road](screenshots/rain.jpg)
 
 ## Getting around
 
@@ -260,7 +266,7 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 - The **pause menu** (Esc) has fast travel to Downtown Mill Valley, the Old Railroad Grade, Richardson Bay Airfield, Tam Valley Elementary, Hawk Hill (a lookout over the valley), Stinson Beach, Muir Beach, Sausalito, Tiburon, Stinson Beach Airport and the seaplane base. Each has a car waiting nearby. The start menu's **Start at** picks one of them to begin from, and remembers it.
 - **Directions** in the pause menu plan a route along the streets or trails to any of those places, or to the nearest ride, with turn-by-turn calls. Without a choice, directions lead to your current goal.
 - You can't fast-travel from inside a vehicle or with the police after you.
-- **R** resets you or your vehicle if you get stuck.
+- **Delete** (or Backspace) resets you or your vehicle if you get stuck.
 
 ![The big map, with Mill Valley, Mt. Tamalpais, the coast and Sausalito](screenshots/big-map.jpg)
 
