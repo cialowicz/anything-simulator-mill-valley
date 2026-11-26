@@ -296,6 +296,16 @@ export class Ragdoll {
     return Ragdoll.fromPose(dollRig(height).bones, still(), feet, Quat.fromYawPitchRoll(yaw));
   }
 
+  /**
+   * Lying flat on its back across a carrier's shoulders, centered on `center`, the body along
+   * the carrier's left–right (the carrier facing `yaw`): held over Mr. Hangreen's head.
+   */
+  static lying(height: number, center: V3, yaw: number) {
+    const orientation = Quat.fromYawPitchRoll(yaw, 0, Math.PI / 2);
+    const feet = center.sub(orientation.rotate(new V3(0, height / 2, 0)));
+    return Ragdoll.fromPose(dollRig(height).bones, still(), feet, orientation);
+  }
+
   /** In a pose, with the feet origin at `position` and the body turned by `orientation`. */
   static fromPose(bones: Skeleton, pose: Pose, position: V3, orientation: Quat) {
     return new Ragdoll(

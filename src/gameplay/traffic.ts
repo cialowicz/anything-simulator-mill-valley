@@ -7,7 +7,7 @@ import type { KinematicBox } from '../physics/vehicle';
 import { bodyCircles } from '../physics/car';
 import type { PhysicsWorld } from '../physics/world';
 import { Kind, type Edge, type Point } from '../world/map';
-import type { Boom, Npcs, Target } from './simulation';
+import type { Boom, Carriable, Npcs, Target } from './simulation';
 import { blastRules, burns, fate, toughnessOf } from './explosions';
 import { farFromAll, townShare, type Town, type TownPlayer, type TownVehicle } from './town';
 import { specs, type CarStyle } from './vehicles';
@@ -156,6 +156,8 @@ export interface Person {
   held: number;
   /** Seconds left tied up in Webshot's web, standing still (specs/37-superheroes.md). */
   webbed: number;
+  /** Held over Mr. Hangreen's head (specs/37-superheroes.md). */
+  carried?: boolean;
   /** A visit to a park bench: walking over, sitting, or walking back to the path. */
   bench: { index: number; seat: number; phase: 'go' | 'sit' | 'back'; time: number } | null;
   /** Seconds before they look for a bench again. */
@@ -312,6 +314,8 @@ export interface Dog {
   down: number;
   /** Seconds left tied up in a web. */
   webbed?: number;
+  /** Held over Mr. Hangreen's head. */
+  carried?: boolean;
 }
 
 const leash = 2.5;
@@ -643,7 +647,7 @@ export class Traffic implements Npcs {
 
   /** The dog trots beside its owner, wanders to sniff, and never strays past its leash. */
   private walkDog(p: Person, dog: Dog, dt: number) {
-    if (dog.webbed) {
+    if (dog.webbed || dog.carried) {
       dog.speed = 0;
       return;
     }
@@ -1055,6 +1059,7 @@ export class Traffic implements Npcs {
     const out: Target[] = [];
     const near = (a: { x: number; z: number }, extra: number) => Math.hypot(a.x - x, a.z - z) <= range + extra;
     for (const p of this.people) {
+      if (p.carried) continue;
       if (near(p, 1))
         out.push({
           kind: 'person',
@@ -1069,7 +1074,7 @@ export class Traffic implements Npcs {
             weapon === 'web' ? this.web(p, { x: p.x - push.x * 10, z: p.z - push.z * 10 }) : this.knock(p, new V3(push.x, 0, push.z), { at: point }, melee ? 2 : hitRules.lie),
         });
       const dog = p.dog;
-      if (dog && near(dog, 1))
+      if (dog && !dog.carried && near(dog, 1))
         out.push({
           kind: 'animal',
           x: dog.x,
@@ -1098,6 +1103,65 @@ export class Traffic implements Npcs {
       if (!near(b.car, b.car.length)) continue;
       for (const c of b.circles)
         out.push({ kind: 'car', x: c.x, z: c.z, y0: c.y0, y1: c.y1, radius: c.radius, police: b.car.style === 'police', ref: { on: 'car', id: b.car.id }, hit: (damage, _push, _point, _melee, weapon) => (weapon === 'web' ? this.webCar(b.car) : this.damageCar(b.car, damage)) });
+    }
+    return out;
+  }
+
+  /**
+   * People (riders off their bikes) and dogs Mr. Hangreen could pick up near (x, z): a person lies
+   * across his shoulders as a rag doll and is thrown as one; a dog is carried and thrown as a
+   * point, landing knocked over (specs/37-superheroes.md).
+   */
+  carriables(x: number, z: number, range: number): Carriable[] {
+    const out: Carriable[] = [];
+    for (const p of this.people) {
+      if (p.carried || Math.hypot(p.x - x, p.z - z) > range + 1) continue;
+      const height = p.child ? 1.3 : 1.72;
+      out.push({
+        kind: 'person',
+        x: p.x,
+        z: p.z,
+        y0: p.y,
+        y1: p.y + 1.7,
+        radius: 0.35,
+        police: p.officer,
+        ref: { on: 'person', id: p.id },
+        hold: (at, yaw) => {
+          if (!p.carried) {
+            if (p.cycle) p.fallen = { x: p.x, y: p.y, z: p.z, yaw: p.yaw };
+            this.cry({ who: 'person', what: 'startled', x: p.x, z: p.z, id: p.id, child: p.child, look: p.look });
+            Object.assign(p, { carried: true, cycle: null, panic: 0, held: 0, webbed: 0, speed: 0, bench: null });
+          }
+          p.doll = Ragdoll.lying(height, at, yaw);
+          Object.assign(p, { x: at.x, y: at.y - 0.9, z: at.z, down: hitRules.lie });
+        },
+        toss: (velocity) => {
+          p.carried = false;
+          this.knock(p, velocity);
+          return true;
+        },
+      });
+      const dog = p.dog;
+      if (!dog || dog.carried || Math.hypot(dog.x - x, dog.z - z) > range + 1) continue;
+      out.push({
+        kind: 'animal',
+        x: dog.x,
+        z: dog.z,
+        y0: dog.y,
+        y1: dog.y + 0.6,
+        radius: 0.3,
+        ref: { on: 'dog', id: p.id },
+        hold: (at) => {
+          if (!dog.carried) this.cry({ who: 'dog', what: 'yelp', x: dog.x, z: dog.z, id: p.id, child: p.child, look: p.look });
+          Object.assign(dog, { carried: true, down: 3, webbed: 0, x: at.x, y: at.y - 0.3, z: at.z });
+          // Its owner panics.
+          p.panic = 8;
+          p.threat = { x: at.x, z: at.z };
+        },
+        toss: () => false,
+        place: (at) => Object.assign(dog, { x: at.x, y: at.y - 0.3, z: at.z }),
+        land: () => Object.assign(dog, { carried: false, down: 2.5, y: this.world.ground(dog.x, dog.z, dog.y + 2).y }),
+      });
     }
     return out;
   }
@@ -1868,7 +1932,9 @@ export class Traffic implements Npcs {
     movers: { body: { position: V3; forward: V3; right: V3 }; width: number; speed: number }[],
     hitters: Hitter[] = [],
   ) {
-    if (p.dog && p.dog.down > 0) p.dog.down = Math.max(0, p.dog.down - dt);
+    // Held over Mr. Hangreen's head: he moves them.
+    if (p.carried) return;
+    if (p.dog && p.dog.down > 0 && !p.dog.carried) p.dog.down = Math.max(0, p.dog.down - dt);
     if (p.doll) return this.lieDown(p, dt, town, hitters);
     // Tied up in a web: stand still, then break free and run.
     if (p.webbed > 0) {

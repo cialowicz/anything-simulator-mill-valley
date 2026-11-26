@@ -86,7 +86,7 @@ export class MatchPlay {
     // Stuck in Webshot's web for a moment (specs/37-superheroes.md).
     if (w === 'web') sim.webbed = webRules.hold.player;
     // Run over: thrown, as a townsperson would be.
-    if (w === 'runover' && sim.knockedOut <= 0) sim.tumble(new V3(push[0], 3, push[1]), 'flop');
+    if (w === 'runover' && sim.knockedOut <= 0 && sim.hero !== 'hangreen') sim.tumble(new V3(push[0], 3, push[1]), 'flop');
   }
 
   step(dt: number) {

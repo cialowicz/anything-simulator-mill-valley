@@ -2,7 +2,8 @@
 // player on foot, and the odd mountain lion that stalks and pounces. Vehicles knock them
 // over. Groups appear in their habitat in a ring around the player and leave when far.
 import type { PhysicsWorld } from '../physics/world';
-import type { Target } from './simulation';
+import type { Carriable, Target } from './simulation';
+import type { V3 } from '../physics/math';
 import { farFromAll, nearestPlayer, townShare, type Town, type TownPlayer } from './town';
 import type { AnimalKind } from '../world/models';
 import { webRules } from './web';
@@ -58,6 +59,8 @@ export interface Animal {
   heading: { x: number; z: number };
   /** Damage points left; only coyotes and mountain lions can be defeated. */
   health: number;
+  /** Held over Mr. Hangreen's head, or flying from his hands (specs/37-superheroes.md). */
+  carried?: boolean;
 }
 
 /** Hip height by species, for hit boxes. */
@@ -227,7 +230,7 @@ export class Wildlife {
   /** Animals that shots and swings can hit near (x, z). */
   targets(x: number, z: number, range: number): Target[] {
     return this.animals
-      .filter((a) => a.state !== 'defeated' && Math.hypot(a.x - x, a.z - z) <= range + 1)
+      .filter((a) => a.state !== 'defeated' && !a.carried && Math.hypot(a.x - x, a.z - z) <= range + 1)
       .map((a) => ({
         kind: 'animal' as const,
         x: a.x,
@@ -260,6 +263,36 @@ export class Wildlife {
       }
     }
     this.knockDown(a, push);
+  }
+
+  /**
+   * Animals Mr. Hangreen could pick up near (x, z): carried on their side over his head, thrown as
+   * a point, and knocked over (a coyote or lion hurt) where they land (specs/37-superheroes.md).
+   */
+  carriables(x: number, z: number, range: number): Carriable[] {
+    return this.animals
+      .filter((a) => a.state !== 'defeated' && !a.carried && Math.hypot(a.x - x, a.z - z) <= range + 1)
+      .map((a) => ({
+        kind: 'animal' as const,
+        x: a.x,
+        z: a.z,
+        y0: a.y,
+        y1: a.y + hipOf[a.species] * 1.45,
+        radius: a.radius + 0.1,
+        ref: { on: 'animal' as const, id: a.id },
+        hold: (at: V3, yaw: number) => {
+          if (!a.carried) this.call(a, 'hurt');
+          Object.assign(a, { carried: true, state: 'down', timer: wildlifeRules.down, speed: 0, x: at.x, y: at.y - 0.4, z: at.z, yaw: yaw + Math.PI / 2 });
+        },
+        toss: () => false,
+        place: (at: V3) => Object.assign(a, { x: at.x, y: at.y - 0.4, z: at.z }),
+        land: (speed: number) => {
+          a.carried = false;
+          a.y = this.world.ground(a.x, a.z, a.y + 2).y;
+          a.state = 'flee';
+          this.hit(a, Math.min(80, speed * 2), { x: 0, z: 0 });
+        },
+      }));
   }
 
   /** Tied up in a web where it stands: it can't move or bite until it works free. */
@@ -373,7 +406,7 @@ export class Wildlife {
       g.state = 'calm';
       g.home = centroid(g.members);
     }
-    g.members.forEach((a, i) => a.state !== 'defeated' && this.act(a, i, g, dt, town, player, onFoot));
+    g.members.forEach((a, i) => a.state !== 'defeated' && !a.carried && this.act(a, i, g, dt, town, player, onFoot));
   }
 
   private act(a: Animal, index: number, g: Group, dt: number, town: Town, player: TownPlayer, onFoot: boolean) {
