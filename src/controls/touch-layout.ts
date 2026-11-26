@@ -54,6 +54,8 @@ export interface TouchSituation {
   gear?: boolean;
   /** Flying a helicopter: Space comes to a hover. */
   helicopter?: boolean;
+  /** Flying an armed aircraft: a gun, and F fires its rockets (the Apache) or missiles (the F-16). */
+  armed?: 'rockets' | 'missiles';
   bicycle: boolean;
   /** A time trial R would race again (specs/24-activities.md). */
   retry?: boolean;
@@ -98,6 +100,9 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     if (s.mounted) list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
     else list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH', press: 'tap' });
     if (s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
+  } else if (s.mode === 'plane' && s.armed) {
+    list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
+    list.push({ id: 'aim', label: s.armed === 'rockets' ? 'Rockets' : 'Missile', key: 'KeyF', press: 'hold' });
   }
   list.push({ id: 'actions', label: '⋯' });
   return list;

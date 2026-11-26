@@ -23,6 +23,7 @@ import { conditionLoss, damageRules, enginePower, type Dent } from './damage';
 import { blastDistance, blastRules, blastTargets, burns, falloff, fate, toughness, type BlastPower } from './explosions';
 import { gearRules } from './gear';
 import { aimOf, gunDirection, gunnerPitch, muzzleOf, slewTurret, turretWeapons, type TurretAim } from './turrets';
+import { fighterWeapons, seekerPick, seekerRules, steerMissile, type SeekerState } from './missiles';
 import { bodyOf, clawMoves, heroMatch, heroStats, powerStats, Powers, type ClawMove, type HeroId, type MeleeStats, type PowerId } from './heroes';
 import { anchorFor, capSpeed, webRules, type Swing } from './web';
 import { armorRules, flightTarget, type Flight } from './armor';
@@ -208,6 +209,10 @@ export interface Rocket {
   power?: BlastPower;
   /** A tank's shell: its burst is a heavy one, seen and heard as such. */
   shell?: boolean;
+  /** A Sidewinder: it speeds up as it flies and bursts passing near its target. */
+  missile?: boolean;
+  /** A locked Sidewinder's target: where it was last seen, and how it was moving. */
+  seek?: { at: V3; velocity: V3; distance: number };
 }
 
 /** What the simulation needs from a car about to be taken. */
@@ -265,7 +270,7 @@ export interface Carriable {
 
 /** One shot, for tracers, flashes and sounds. */
 export interface Shot {
-  weapon: WeaponId | MountId | TurretSpec['weapon'] | 'web' | 'blaster' | 'wingblade' | 'grapple';
+  weapon: WeaponId | MountId | TurretSpec['weapon'] | 'vulcan' | 'sidewinder' | 'web' | 'blaster' | 'wingblade' | 'grapple';
   from: V3;
   to: V3;
   hit: Target['kind'] | 'world' | null;
@@ -407,6 +412,8 @@ export class Simulation {
   readonly mount = new MountTrigger();
   /** Rockets in flight, and bursts since the renderer last collected them. */
   readonly rockets: Rocket[] = [];
+  /** A fighter's heat-seeker (specs/39-military-vehicles.md#the-f-16): its state, what it's on, and for how long. */
+  seeker: { state: SeekerState; at?: V3; held: number; scan: number } = { state: 'off', held: 0, scan: 0 };
   /** Blasts this frame, for the effects and sound: `big` a vehicle blowing up, `shell` a tank shell bursting. */
   readonly blasts: { at: V3; time: number; big?: boolean; shell?: boolean }[] = [];
   /** The mounted weapon clicked empty since the renderer last looked. */
@@ -2983,10 +2990,142 @@ export class Simulation {
     this.npcs?.alarm?.(p.body.position.x, p.body.position.z, 60);
   }
 
+  /**
+   * A fighter's weapons (specs/39-military-vehicles.md#the-f-16): the seeker looking along the
+   * nose for a vehicle to lock onto, the Vulcan on the click, and a Sidewinder on F.
+   */
+  private useFighter(c: VehicleEntry, f: NonNullable<PlaneSpec['fighter']>, dt: number, keys: ReadonlySet<string>) {
+    const p = c.physics,
+      b = p.body;
+    const s = this.seeker;
+    const alive = c.condition > 0 && !(p instanceof Plane && p.crashed);
+    if (!alive) {
+      this.seeker = { state: 'off', held: 0, scan: 0 };
+      return;
+    }
+    // The seeker looks ten times a second, keeping to what it's on if it can.
+    s.scan -= dt;
+    if (s.scan <= 0) {
+      s.scan = seekerRules.scan;
+      const points = this.heatSources(b.position, seekerRules.range);
+      const forward = b.forward;
+      const tracked = s.at ? this.nearestPoint(points, s.at, 15) : -1;
+      const keeps = tracked >= 0 && seekerPick(b.position, forward, [points[tracked]], s.state === 'locked' ? seekerRules.keep : seekerRules.cone) === 0;
+      const pick = keeps ? tracked : seekerPick(b.position, forward, points);
+      if (pick < 0) this.seeker = { state: 'search', held: 0, scan: s.scan };
+      else {
+        if (!keeps) Object.assign(s, { state: 'locking', held: 0 });
+        s.at = new V3(points[pick].x, points[pick].y, points[pick].z);
+      }
+    }
+    const lock = this.seeker;
+    if (lock.state === 'locking') {
+      lock.held += dt;
+      if (lock.held >= seekerRules.lockTime) lock.state = 'locked';
+    }
+    // The Vulcan, along the nose.
+    const gun = fighterWeapons.vulcan;
+    const firing = keys.has('Mouse0');
+    c.reload = Math.max(firing ? -dt : 0, (c.reload ?? 0) - dt);
+    if (firing) {
+      while (c.reload <= 1e-9) {
+        c.reload += gun.rate;
+        const from = p.toWorld(new V3(...f.gun));
+        const d = this.jitter(b.forward, gun.spread);
+        const hit = this.raycast(from, d, gun.range);
+        if (hit?.target) hit.target.hit(gun.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false, 'pistol');
+        this.shots.push({ weapon: 'vulcan', from, to: hit ? hit.point : from.addScaled(d, gun.range), hit: hit ? (hit.target?.kind ?? 'world') : null });
+        if (hit) this.blast(hit.point, gun.burst);
+      }
+      this.npcs?.alarm?.(b.position.x, b.position.z, 60);
+    }
+    // A Sidewinder from each wingtip in turn, guided if the seeker has a lock.
+    const w = fighterWeapons.sidewinder;
+    const rail = (c.pods ??= { next: 0, side: 0 });
+    const launching = keys.has('KeyF');
+    rail.next = Math.max(0, rail.next - dt);
+    if (launching && rail.next <= 0) {
+      rail.next = w.reload;
+      const from = p.toWorld(new V3(...f.rails[rail.side]));
+      rail.side = (rail.side + 1) % f.rails.length;
+      const velocity = b.velocity.add(b.forward.scale(w.launch));
+      const target = lock.state === 'locked' && lock.at ? lock.at : null;
+      this.rockets.push({
+        position: from,
+        velocity,
+        travelled: 0,
+        range: w.range,
+        power: w.power,
+        missile: true,
+        seek: target ? { at: target, velocity: new V3(0, 0, 0), distance: target.sub(from).length() } : undefined,
+      });
+      this.shots.push({ weapon: 'sidewinder', from, to: from.addScaled(b.forward, 2), hit: null });
+    }
+  }
+
+  /** What a heat-seeker sees within `range`: the middles of vehicles' parts, yours left out. */
+  private heatSources(at: V3, range: number) {
+    return this.targetsNear(at.x, at.z, range)
+      .filter((t) => t.kind === 'vehicle' || t.kind === 'car')
+      .map((t) => ({ x: t.x, y: (t.y0 + t.y1) / 2, z: t.z }));
+  }
+
+  /** The index of the point nearest `to` within `within` m, or -1. */
+  private nearestPoint(points: readonly { x: number; y: number; z: number }[], to: V3, within: number) {
+    let best = -1,
+      bestD = within;
+    points.forEach((q, i) => {
+      const d = Math.hypot(q.x - to.x, q.y - to.y, q.z - to.z);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    });
+    return best;
+  }
+
+  /** A Sidewinder in flight: speeding up, and steering to its target while it still sees it. */
+  private guide(r: Rocket, dt: number) {
+    const w = fighterWeapons.sidewinder;
+    const seek = r.seek;
+    if (seek) {
+      // Find it again where it should be now.
+      const guess = seek.at.addScaled(seek.velocity, dt);
+      const points = this.heatSources(guess, 30);
+      const k = this.nearestPoint(points, guess, 15);
+      if (k < 0) r.seek = undefined;
+      else {
+        const now = new V3(points[k].x, points[k].y, points[k].z);
+        // Its velocity, smoothed over the jitter of which part of it is nearest.
+        const k8 = Math.min(1, dt * 8);
+        seek.velocity = seek.velocity.scale(1 - k8).addScaled(now.sub(seek.at).scale(1 / dt), k8);
+        seek.at = now;
+        r.velocity = steerMissile(r.position, r.velocity, now, seek.velocity, dt);
+        return;
+      }
+    }
+    const speed = Math.min(w.speed, r.velocity.length() + w.accel * dt);
+    r.velocity = r.velocity.normalize().scale(speed);
+  }
+
   /** Rockets fly straight and burst on the first thing they reach, or at the end of their range. */
   private flyRockets(dt: number) {
     const stats = mountStats.rockets;
     for (const r of [...this.rockets]) {
+      if (r.missile) {
+        this.guide(r, dt);
+        // A guided missile bursts as it passes its target, at its closest.
+        const seek = r.seek;
+        if (seek) {
+          const d = seek.at.sub(r.position).length();
+          if (d < fighterWeapons.sidewinder.fuse && d > seek.distance) {
+            this.burst(r.position, r.power);
+            this.rockets.splice(this.rockets.indexOf(r), 1);
+            continue;
+          }
+          seek.distance = d;
+        }
+      }
       const speed = r.velocity.length();
       const step = speed * dt;
       const dir = r.velocity.scale(1 / speed);
@@ -3339,6 +3478,8 @@ export class Simulation {
       this.checkGarage(c, dt);
       this.useMount(c, dt, keys);
       this.useTurret(c, dt, keys);
+      if (c.spec.kind === 'plane' && c.spec.fighter) this.useFighter(c, c.spec.fighter, dt, keys);
+      else this.seeker = { state: 'off', held: 0, scan: 0 };
       this.keepInBounds(c);
       this.updateFlight(c);
       if (c.physics instanceof Car && this.frameImpact > 8) this.hurt(5 * (this.frameImpact - 8));

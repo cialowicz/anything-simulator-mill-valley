@@ -3,7 +3,7 @@ import { advanceTime, captureMouse, look, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
-type Sim = { game: import('../../src/gameplay/simulation').Simulation; audio: { state: { planeLoop: string | null; lastSample: string | null; turret: number } } };
+type Sim = { game: import('../../src/gameplay/simulation').Simulation; audio: { state: { planeLoop: string | null; lastSample: string | null; turret: number; vulcan: number } } };
 
 test('board a tank at the base, swing its turret with the mouse and fire', async ({ page, browserName }) => {
   test.setTimeout(120_000);
@@ -70,4 +70,31 @@ test('board an Apache on a helipad: the panel shows its chain gun and rockets', 
   await expect(page.locator('#mode')).toHaveText('AH-64 Apache');
   await expect(page.locator('#ammo')).toHaveText('M230 chain gun · F rockets');
   await page.screenshot({ path: test.info().outputPath('apache.png') });
+});
+
+test('board an F-16 in its shelter: its weapons show, and the Vulcan buzzes while it fires', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Bolinas Mesa Air Base' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('base-f16-0', -1));
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('F-16 Fighting Falcon');
+  await expect(page.locator('#ammo')).toHaveText(/^M61 Vulcan · F Sidewinder/);
+  await page.mouse.down();
+  await advanceTime(page, 150);
+  const fired = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.vulcan);
+  await page.mouse.up();
+  expect(fired).toBeGreaterThan(0);
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.vulcan)).toBe(0);
+  await page.screenshot({ path: test.info().outputPath('f16.png') });
 });

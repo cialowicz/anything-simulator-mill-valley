@@ -330,7 +330,7 @@ export class Plane extends Vehicle {
   protected applyForces(dt: number, world: PhysicsWorld) {
     const { spec, body, controls } = this;
     if (spec.floats) this.floatForces(world);
-    this.engine = approach(this.engine, controls.throttle, (spec.style === 'a37' ? 0.4 : 1.5) * dt);
+    this.engine = approach(this.engine, controls.throttle, (spec.style === 'a37' || spec.style === 'f16' ? 0.4 : 1.5) * dt);
     const v = body.velocity;
     const speed = v.length();
     const local = body.orientation.unrotate(v);

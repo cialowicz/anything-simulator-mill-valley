@@ -7,6 +7,7 @@ import { Navigator } from '../gameplay/navigation';
 import { shopTitle } from '../gameplay/shops';
 import { mountStats } from '../gameplay/garage';
 import { turretWeapons } from '../gameplay/turrets';
+import { fighterWeapons } from '../gameplay/missiles';
 import { weaponStats } from '../gameplay/weapons';
 import { heroStats, powerStats } from '../gameplay/heroes';
 import { touchPrompt } from '../controls/touch-layout';
@@ -321,7 +322,7 @@ export function createHud(
       plane instanceof Helicopter
         ? `Look down to fly forward, up to slow · Mouse turns · W/S collective · A/D sidestep · Space hover · ${c?.spec.kind === 'plane' && c.spec.gun ? 'Click gun · F rockets · Right button look · ' : ''}Tab map · V view · Delete reset · Esc pause`
         : plane
-        ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or [ ] trim · C center · Right button look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.retract ? 'G gear · ' : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}Tab map · V view · Delete reset · Esc pause`
+        ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or [ ] trim · C center · Right button look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.retract ? 'G gear · ' : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}${c?.spec.kind === 'plane' && c.spec.fighter ? 'Click gun · F missile · ' : ''}Tab map · V view · Delete reset · Esc pause`
         : c
           ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · ${c?.spec.kind === 'car' && c.spec.style === 'police' ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`
           : game.binoculars
@@ -339,7 +340,8 @@ export function createHud(
     const power = game.powers.current;
     // A Humvee's or tank's turret (specs/39-military-vehicles.md).
     const turret = c && game.mode === c.id ? (c.spec.kind === 'car' ? c.spec.turret : c.spec.gun) : undefined;
-    weapon.hidden = !armory.current && !mounted && !power && !turret;
+    const fighter = c && game.mode === c.id && c.spec.kind === 'plane' ? c.spec.fighter : undefined;
+    weapon.hidden = !armory.current && !mounted && !power && !turret && !fighter;
     let ammo = '';
     if (power) ammo = powerStats[power].name;
     else if (armory.current) {
@@ -348,6 +350,10 @@ export function createHud(
     } else if (mounted) {
       const s = mountStats[mounted.weapon!];
       ammo = `${s.name} · ${mounted.ammo} / ${s.ammo}`;
+    } else if (fighter) {
+      // The F-16 (specs/39-military-vehicles.md#the-f-16): its gun, and its seeker's lock.
+      const lock = game.seeker.state === 'locked' ? ' · LOCK' : game.seeker.state === 'locking' ? ' · Locking…' : '';
+      ammo = `${fighterWeapons.vulcan.name} · F ${fighterWeapons.sidewinder.name}${lock}`;
     } else if (turret) {
       const s = turretWeapons[turret.weapon];
       ammo = turret.weapon === 'cannon' && (c?.reload ?? 0) > 0 ? `${s.name} · Reloading…` : c?.spec.kind === 'plane' && c.spec.rocketPods ? `${s.name} · F rockets` : s.name;
@@ -916,6 +922,16 @@ export function createHud(
       octx.moveTo(n.x, n.y - 9);
       octx.lineTo(n.x, n.y + 9);
       octx.stroke();
+    }
+    // The seeker's box on its target: dashed while locking, solid once locked.
+    const seeker = game.seeker;
+    const t = seeker.at && (seeker.state === 'locking' || seeker.state === 'locked') ? project(seeker.at.x, seeker.at.y, seeker.at.z) : null;
+    if (t && t.z > 0) {
+      const locked = seeker.state === 'locked';
+      octx.strokeStyle = locked ? 'rgba(255,96,72,0.95)' : 'rgba(255,214,90,0.9)';
+      octx.setLineDash(locked ? [] : [5, 4]);
+      octx.strokeRect(t.x - 16, t.y - 16, 32, 32);
+      octx.setLineDash([]);
     }
     octx.shadowBlur = 0;
   }

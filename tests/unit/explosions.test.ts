@@ -38,6 +38,7 @@ describe('toughness', () => {
       humvee: 220,
       tank: 900,
       apache: 400,
+      f16: 200,
       sedan: 100,
       police: 160,
       sport: 90,

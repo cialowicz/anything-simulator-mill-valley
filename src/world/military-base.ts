@@ -102,15 +102,20 @@ function fence() {
 
 /**
  * Where the base's vehicles park (specs/39-military-vehicles.md): a row on the grounds in front
- * of the motor pool, three Humvees then three tanks, and an Apache on each helipad, all facing
- * the runway.
+ * of the motor pool, three Humvees then three tanks, an Apache on each helipad, and an F-16 in
+ * each of the three westernmost shelters, all facing the runway.
  */
 export function militaryVehicleSpots(af: Airfield) {
   const frame = baseFrame(af);
-  const row: { model: 'humvee' | 'tank' | 'apache'; t: number; s: number }[] = [
+  const row: { model: 'humvee' | 'tank' | 'apache' | 'f16'; t: number; s: number }[] = [
     ...[48, 55, 62].map((t) => ({ model: 'humvee' as const, t, s: 170 })),
     ...[80, 92, 104].map((t) => ({ model: 'tank' as const, t, s: 170 })),
     ...layout.filter((p) => p.kind === 'helipad').map((p) => ({ model: 'apache' as const, t: p.t, s: p.s })),
+    // Inside the three westernmost shelters, a little back from the door.
+    ...layout
+      .filter((p) => p.kind === 'shelter')
+      .slice(0, 3)
+      .map((p) => ({ model: 'f16' as const, t: p.t, s: p.s + 2 })),
   ];
   return row.map(({ model, t, s }, i) => ({ id: `base-${model}-${i % 3}`, model, ...frame.world(t, s), yaw: frame.facing }));
 }

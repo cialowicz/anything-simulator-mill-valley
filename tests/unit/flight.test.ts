@@ -32,7 +32,7 @@ function cruising(spec: PlaneSpec, speed: number, altitude = 500) {
 }
 
 describe('on the ground', () => {
-  it.each([specs.plane, specs.jet].map((s) => [s.name, s] as const))('%s rests level on its gear', (_, spec) => {
+  it.each([specs.plane, specs.jet, specs.f16].map((s) => [s.name, s] as const))('%s rests level on its gear', (_, spec) => {
     const world = flatWorld();
     const plane = new Plane(spec);
     plane.place(world, 0, 0, 0);
@@ -47,6 +47,7 @@ describe('on the ground', () => {
   it.each([
     [specs.plane, 22, 30, 600],
     [specs.jet, 42, 56, 850],
+    [specs.f16, 65, 90, 1200],
   ] as const)('%s takes off with the aim raised', (spec, low, high, distance) => {
     const world = flatWorld();
     const plane = new Plane(spec);
@@ -570,5 +571,31 @@ describe('the yoke', () => {
     game.look(100, 0);
     expect(game.yokeRoll).toBe(0);
     expect(game.aimYaw).not.toBe(yaw);
+  });
+});
+
+describe('the F-16', () => {
+  it('passes 300 m/s in level flight at full throttle, and holds its height doing it', () => {
+    const { plane, world } = cruising(specs.f16, 150);
+    plane.engine = 1;
+    let low = Infinity,
+      high = -Infinity;
+    fly(plane, world, 40, direction(0, 0), 1, () => {
+      low = Math.min(low, plane.body.position.y);
+      high = Math.max(high, plane.body.position.y);
+    });
+    expect(plane.airspeed).toBeGreaterThan(300);
+    expect(plane.airspeed).toBeLessThan(470);
+    expect(plane.crashed).toBe(false);
+    expect(high - low).toBeLessThan(60);
+  });
+
+  it('rolls faster than the A-37B', () => {
+    const roll = (spec: PlaneSpec) => {
+      const { plane, world } = cruising(spec, 150);
+      hand(plane, world, 0.6, () => ({ roll: 1 }));
+      return Math.abs(bankOf(plane));
+    };
+    expect(roll(specs.f16)).toBeGreaterThan(roll(specs.jet) + 20);
   });
 });

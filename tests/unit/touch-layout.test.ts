@@ -111,6 +111,18 @@ describe('the buttons', () => {
     expect(label(b, 'jump')).toBe('Hover');
   });
 
+  it('in an armed aircraft: Fire holds the click, and a second button holds F for rockets or missiles', () => {
+    for (const [armed, second] of [
+      ['rockets', 'Rockets'],
+      ['missiles', 'Missile'],
+    ] as const) {
+      const b = touchButtons({ ...onFoot, mode: 'plane', helicopter: armed === 'rockets', armed });
+      expect(b.find((x) => x.id === 'fire')).toMatchObject({ key: 'Mouse0', press: 'hold' });
+      expect(b.find((x) => x.id === 'aim')).toMatchObject({ label: second, key: 'KeyF', press: 'hold' });
+    }
+    expect(ids(touchButtons({ ...onFoot, mode: 'plane' }))).not.toContain('fire');
+  });
+
   it('presses keys: Jump, Fire and Dive are held; Aim toggles', () => {
     const b = touchButtons({ ...onFoot, weapon: 'rifle', swimming: true });
     const of = (id: string) => b.find((x) => x.id === id)!;

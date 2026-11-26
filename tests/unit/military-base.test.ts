@@ -117,7 +117,7 @@ describe('its buildings', () => {
 
 describe('its vehicles', () => {
   it('parks three Humvees and three tanks on the grounds in front of the motor pool, clear of everything', () => {
-    const spots = militaryVehicleSpots(base).filter((v) => v.model !== 'apache');
+    const spots = militaryVehicleSpots(base).filter((v) => v.model === 'humvee' || v.model === 'tank');
     expect(spots.filter((v) => v.model === 'humvee')).toHaveLength(3);
     expect(spots.filter((v) => v.model === 'tank')).toHaveLength(3);
     const frame = baseFrame(base);
@@ -147,6 +147,27 @@ describe('its vehicles', () => {
     // They're in the town's fleet.
     const ids = new Set(millValleyLayout(world).vehicles.map((v) => v.id));
     for (const v of spots) expect(ids.has(v.id)).toBe(true);
+  });
+});
+
+describe('its F-16s', () => {
+  it('stand inside the three westernmost shelters, noses toward the runway, clear of the walls', () => {
+    const jets = militaryVehicleSpots(base).filter((v) => v.model === 'f16');
+    expect(jets.map((j) => j.id)).toEqual(['base-f16-0', 'base-f16-1', 'base-f16-2']);
+    const frame = baseFrame(base);
+    const spec = specs.f16 as PlaneSpec;
+    const shelters = militaryBaseProps(base)
+      .filter((p) => p.kind === 'shelter')
+      .map((p) => frame.local(p.x, p.z))
+      .sort((a, b) => a.t - b.t);
+    jets.forEach((j, i) => {
+      expect(Math.abs(frame.turn(j.yaw))).toBeLessThan(1e-9);
+      const { t, s } = frame.local(j.x, j.z);
+      const shelter = shelters[i];
+      // Wingtips 2 m inside the door's width, and nose to tail inside the shelter's depth.
+      expect(Math.abs(t - shelter.t) + spec.wingspan / 2).toBeLessThan(militarySizes.shelter.door / 2 - 2);
+      expect(Math.abs(s - shelter.s) + spec.length / 2).toBeLessThan(militarySizes.shelter.depth / 2 - 1);
+    });
   });
 });
 
