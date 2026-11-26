@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultSettings, graphics, loadSettings, saveSettings, type Settings } from '../../src/settings';
+import { defaultSettings, flightMode, graphics, loadSettings, saveSettings, type Settings } from '../../src/settings';
 
 function memory(initial: Record<string, string> = {}) {
   const data = { ...initial };
@@ -26,7 +26,7 @@ describe('settings', () => {
     expect(loadSettings(memory({ 'anything-simulator:settings': '{not json' }), '')).toEqual(defaultSettings);
     expect(loadSettings(broken, '')).toEqual(defaultSettings);
     expect(() => saveSettings(broken, defaultSettings)).not.toThrow();
-    expect(defaultSettings).toMatchObject({ quality: 'high', traffic: true, mouse: 1, yoke: true, volume: 0.7, time: 'cycle', weather: 'changing' });
+    expect(defaultSettings).toMatchObject({ quality: 'high', traffic: true, mouse: 1, flight: 'yoke', yoke: true, volume: 0.7, time: 'cycle', weather: 'changing' });
   });
 
   it('clamps numbers, rejects unknown choices and round-trips', () => {
@@ -38,6 +38,19 @@ describe('settings', () => {
     const changed: Settings = { ...s, quality: 'medium', mouse: 0.5 };
     saveSettings(store, changed);
     expect(loadSettings(store, '')).toEqual(changed);
+  });
+
+  it('flies by the yoke unless mouse aim is chosen, and always by mouse aim on touch', () => {
+    const load = (saved: object) => loadSettings({ getItem: () => JSON.stringify(saved), setItem() {} }, '');
+    expect(load({}).flight).toBe('yoke');
+    expect(load({ flight: 'joystick' }).flight).toBe('yoke');
+    const stored = new Map<string, string>();
+    const storage = { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) };
+    saveSettings(storage, { ...defaultSettings, flight: 'aim' });
+    expect(loadSettings(storage, '').flight).toBe('aim');
+    expect(flightMode('yoke', false)).toBe('yoke');
+    expect(flightMode('aim', false)).toBe('aim');
+    expect(flightMode('yoke', true)).toBe('aim');
   });
 
   it('lets the URL override graphics and traffic for one visit without saving', () => {

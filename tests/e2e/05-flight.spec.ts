@@ -4,11 +4,27 @@ import { advanceTime, captureMouse, driveFor, look, startPlaying, state } from '
 
 test.use({ deviceScaleFactor: 0.5 });
 
+type Sim = import('../../src/gameplay/simulation').Simulation;
+const sim = (page: import('@playwright/test').Page) =>
+  page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: Sim } }).simulator;
+    const b = game.entry(game.mode)!.physics.body;
+    return { yokeRoll: game.yokeRoll, yokePitch: game.yokePitch, trim: game.trim, bank: Math.atan2(-b.right.y, b.up.y), yoking: game.yoking };
+  });
+
+/** In the pause menu: picks how the airplanes fly in Settings. */
+async function chooseFlying(page: import('@playwright/test').Page, mode: 'Yoke' | 'Mouse aim') {
+  const panel = page.locator('#settings-panel');
+  if (!(await panel.evaluate((d) => (d as HTMLDetailsElement).open))) await panel.locator('summary').click();
+  await page.getByLabel('Flying').selectOption({ label: mode });
+}
+
 test('taxi the A-37B onto the runway, take off with the mouse, turn, then reset', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
+  await chooseFlying(page, 'Mouse aim');
   await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
   await captureMouse(page, 'Resume');
   await advanceTime(page, 240);
@@ -68,6 +84,66 @@ test('taxi the A-37B onto the runway, take off with the mouse, turn, then reset'
   await page.keyboard.press('e');
   await advanceTime(page, 160);
   await expect(page.locator('#mode')).toHaveText('On foot');
+});
+
+test('yoke: taxi the A-37B onto the runway with the rudder, pull back to take off, bank with the mouse and trim', async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  await expect(page.locator('#mode')).toHaveText('Cessna A-37B');
+  await expect(page.locator('#keys')).toContainText('Mouse yoke');
+  await expect(page.locator('#objective')).toContainText('Pull the mouse back to take off');
+  expect((await sim(page)).yoking).toBe(true);
+  // Steer a quarter turn right onto runway 31 with the nose wheel (D).
+  const parked = await state(page);
+  await driveFor(page, ['w'], 500);
+  await page.keyboard.down('d');
+  for (let i = 0; i < 60; i++) {
+    await advanceTime(page, 250);
+    const s = await state(page);
+    if (Math.atan2(Math.sin(s.yaw - parked.yaw), Math.cos(s.yaw - parked.yaw)) < -1.45) break;
+  }
+  await page.keyboard.up('d');
+  // Full power, and pull the yoke halfway back (the mouse down).
+  await look(page, 0, 175);
+  expect((await sim(page)).yokePitch).toBeCloseTo(0.5, 2);
+  await driveFor(page, ['w'], 2000);
+  for (let i = 0; i < 60; i++) {
+    await advanceTime(page, 500);
+    if ((await page.locator('#objective').textContent())?.includes('Fly anywhere')) break;
+  }
+  await expect(page.locator('#objective')).toContainText('Fly anywhere');
+  await advanceTime(page, 3000);
+  const climbing = await state(page);
+  expect(climbing.y).toBeGreaterThan(30);
+  // Ease the pull, then roll right with the mouse and back to neutral: the bank stays.
+  await look(page, 0, -120);
+  await look(page, 70, 0);
+  await advanceTime(page, 1000);
+  await look(page, -70, 0);
+  expect((await sim(page)).yokeRoll).toBeCloseTo(0, 6);
+  await advanceTime(page, 2000);
+  expect((await sim(page)).bank).toBeGreaterThan((15 * Math.PI) / 180);
+  // Trim nose up with the wheel (toward you) and ], down with [.
+  await page.mouse.wheel(0, 100);
+  await page.keyboard.press(']');
+  await advanceTime(page, 100);
+  expect((await sim(page)).trim).toBeCloseTo(0.04, 6);
+  await page.keyboard.press('[');
+  await advanceTime(page, 100);
+  expect((await sim(page)).trim).toBeCloseTo(0.02, 6);
+  // C centers the yoke.
+  await look(page, 50, 50);
+  await page.keyboard.press('c');
+  await advanceTime(page, 100);
+  expect((await sim(page)).yokeRoll).toBe(0);
+  expect(await page.locator('#objective').textContent()).not.toContain('Crash');
 });
 
 test('bail out of the A-37B in flight with E, then open the parachute with E', async ({ page, browserName }) => {
@@ -143,6 +219,7 @@ test('seaplane: walk the dock to the Super Cub and take off from the water', asy
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
+  await chooseFlying(page, 'Mouse aim');
   await page.getByRole('button', { name: 'Seaplane base' }).click();
   await captureMouse(page, 'Resume');
   await advanceTime(page, 240);

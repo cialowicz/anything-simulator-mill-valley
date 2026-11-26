@@ -37,6 +37,43 @@ export const floatRules = {
   noseDown: 5 * (Math.PI / 180),
 };
 
+/** Near the ground, the elevator never raises the nose more than this above the horizon. */
+const maxGroundAttitude = 10 * degrees;
+
+/** How the elevator and the airframe's pitch stability behave. */
+export const pitchRules = {
+  /** Pitch stiffness toward the trimmed angle of attack, rad/s² per radian at full authority. */
+  stiffness: 14,
+  /** Damping on the angle of attack's rate of change, and on the pitch rate itself. */
+  damping: 5,
+  rateDamping: 1,
+  /** With the elevator neutral, the wing trims to this share of its maximum lift. */
+  neutralLift: 0.45,
+  /** Full back trims this far past the stall angle, so a held pull stalls the wing. */
+  pastStall: 2 * (Math.PI / 180),
+  /** Full forward trims this far below the zero-lift angle. */
+  belowZero: 6 * (Math.PI / 180),
+  /** Past the stall the nose drops, as if trimmed this much lower. */
+  stallBreak: 3 * (Math.PI / 180),
+};
+
+/** Lateral feel: rates (rad/s) per unit of lift share × aileron, sideslip, and yaw rate. */
+export interface Handling {
+  /** Nose yaw away from the roll per unit of aileron, at full lift. */
+  adverseYaw: number;
+  /** Roll rate away from a sideslip, per radian of sideslip. */
+  dihedral: number;
+  /** Roll rate into a turn, per unit of yaw rate, at full lift. */
+  overbank: number;
+  /**
+   * Roll back toward level per unit of bank (sine), scaled by a level turn's rate and lift at
+   * this speed. Overbanking overcomes it past the bank whose cosine is `overbank / spiral`.
+   */
+  spiral: number;
+}
+
+export const defaultHandling: Handling = { adverseYaw: 0, dihedral: 0, overbank: 0, spiral: 0 };
+
 export interface PlaneControls {
   /** Throttle setting 0–1. The engine follows it with some lag. */
   throttle: number;
@@ -76,6 +113,8 @@ export class Plane extends Vehicle {
   /** Speed where the wing at maximum lift carries the weight. */
   readonly stallSpeed: number;
   private readonly rollRate: number;
+  private readonly handling: Handling;
+  private lastAlpha: number | null = null;
 
   constructor(readonly spec: PlaneSpec) {
     super(
@@ -146,6 +185,7 @@ export class Plane extends Vehicle {
     this.stallAngle = (spec.maxLift - spec.liftZero) / spec.liftSlope;
     this.stallSpeed = Math.sqrt((2 * spec.mass * gravity) / (air * spec.wingArea * spec.maxLift));
     this.rollRate = spec.rollRate ?? (spec.style === 'a37' ? 2.0 : 1.2);
+    this.handling = { ...defaultHandling, ...spec.handling };
     const f = spec.floats;
     this.draft = f ? Math.min(f.depth, spec.mass / (water * floatRules.fullness * 2 * f.width * (f.back - f.front))) : 0;
   }
@@ -291,27 +331,77 @@ export class Plane extends Vehicle {
     }
     this.angleOfAttack = alpha;
     this.stalled = speed > 3 && !this.onGround && alpha > this.stallAngle;
-    // Rate-command controls: authority grows with dynamic pressure.
+    const cl = speed > 1 ? this.liftCoefficient(alpha) : 0;
+    // Control and stability moments, written as the rotation rates they settle toward. Their
+    // authority grows with dynamic pressure, so the controls are soft slow and crisp at cruise.
     const reference = 0.5 * air * (this.stallSpeed * 1.2) ** 2;
     const authority = clamp(q / reference, 0, 1.3);
     const rates = body.orientation.unrotate(body.angular);
+    const h = this.handling;
+    const aileron = clamp(controls.roll, -1, 1);
+    // Pitch: the elevator sets the angle of attack the tail trims the wing to. Static stability
+    // pulls toward it and damping steadies it, so a neutral yoke holds an angle of attack, not
+    // an attitude: bank and the nose drops, unless you pull.
+    const alphaRate = this.lastAlpha === null ? 0 : (alpha - this.lastAlpha) / dt;
+    this.lastAlpha = speed > 3 ? alpha : null;
+    let target = this.pitchTarget(controls.pitch);
+    // Tail-strike protection: near the ground the wing never trims to an angle of attack that
+    // would raise the nose more than 10° above the horizon, however hard the pull.
+    if (this.onGround || this.clearance < 3) target = Math.min(target, maxGroundAttitude - (speed > 3 ? Math.asin(clamp(v.y / speed, -1, 1)) : 0));
+    const pitchAccel =
+      authority * pitchRules.stiffness * (target - alpha) -
+      Math.sqrt(authority) * (pitchRules.damping * alphaRate + pitchRules.rateDamping * rates.x) -
+      (this.stalled ? authority * pitchRules.stiffness * ((alpha - this.stallAngle) * 0.5 + pitchRules.stallBreak) : 0);
+    const share = cl / spec.maxLift;
+    // A banked wing slips toward its low side, and the dihedral rolls it back: scaled by the
+    // turn rate and wing loading of a level turn at this speed, so the bank where the
+    // outer-wing overbanking overcomes it is the same at any speed.
+    const level = speed > 5 ? (gravity / speed) * (this.stallSpeed / speed) ** 2 : 0;
     const desired = new V3(
-      controls.pitch * 0.75 - (this.stalled ? (alpha - this.stallAngle) * 5 + 0.3 : 0),
+      0,
       // The autopilot's gentle yaw (up to 0.4) turns at 0.35 rad/s per unit; full rudder asks for
       // 0.7 rad/s. The weathervane always pushes back, so a held rudder settles into a steady
-      // skid of about 16°, as on a real airplane, rather than swinging the nose ever further.
-      -(controls.yaw * 0.35 + Math.sign(controls.yaw) * Math.max(0, Math.abs(controls.yaw) - 0.4) * 0.58) - beta * 2.5,
-      -controls.roll * this.rollRate * (this.stalled ? 0.4 : 1),
+      // skid of about 16°, as on a real airplane. Adverse yaw: the down aileron's extra drag pulls
+      // the nose away from the roll, more the harder the wing is working.
+      -(controls.yaw * 0.35 + Math.sign(controls.yaw) * Math.max(0, Math.abs(controls.yaw) - 0.4) * 0.58) -
+        beta * 2.5 +
+        h.adverseYaw * share * aileron,
+      // Roll: the ailerons, the dihedral rolling the wings away from a sideslip, and the outer
+      // wing in a turn flying faster than the inner one, rolling the bank steeper.
+      -aileron * this.rollRate * (this.stalled ? 0.4 : 1) +
+        h.dihedral * beta +
+        h.overbank * share * rates.y -
+        h.spiral * body.right.y * level,
     );
     const gain = 3 * authority;
     const inertia = body.inertia;
     body.applyLocalTorque(
       new V3(
-        inertia.x * (desired.x - rates.x) * gain * 1.8,
+        inertia.x * pitchAccel,
         inertia.y * (desired.y - rates.y) * gain,
         inertia.z * (desired.z - rates.z) * gain,
       ),
     );
+  }
+
+  /** The angle of attack the elevator trims the wing to, for a pitch input from -1 to 1. */
+  pitchTarget(input: number) {
+    const { liftZero, liftSlope, maxLift } = this.spec;
+    const u = clamp(input, -1, 1);
+    const neutral = (pitchRules.neutralLift * maxLift - liftZero) / liftSlope;
+    if (u >= 0) return neutral + u * (this.stallAngle + pitchRules.pastStall - neutral);
+    return neutral + u * (neutral - (-liftZero / liftSlope - pitchRules.belowZero));
+  }
+
+  /** The pitch input that trims the wing to an angle of attack (the inverse of `pitchTarget`). */
+  pitchFor(alpha: number) {
+    const { liftZero, liftSlope, maxLift } = this.spec;
+    const neutral = (pitchRules.neutralLift * maxLift - liftZero) / liftSlope;
+    const u =
+      alpha >= neutral
+        ? (alpha - neutral) / (this.stallAngle + pitchRules.pastStall - neutral)
+        : (alpha - neutral) / (neutral - (-liftZero / liftSlope - pitchRules.belowZero));
+    return clamp(u, -1, 1);
   }
 
   step(dt: number, world: PhysicsWorld) {
@@ -376,44 +466,59 @@ export class Plane extends Vehicle {
   }
 }
 
-const maxGroundAttitude = 11 * degrees;
+/** The mouse-aim autopilot's limits. */
+export const autopilotRules = {
+  /** Degrees of bank per degree the aim is to the side of the flight path. */
+  bankPerDegree: 2,
+  /** The steepest bank it rolls to, by style; 45° unless listed. */
+  maxBank: { cargo: 40 * degrees, a37: 60 * degrees } as Partial<Record<PlaneSpec['style'], number>>,
+  /** The most lift it pulls, as a load factor. */
+  maxLoad: 2,
+  /** It never trims the wing past this share of the stall angle. */
+  stallMargin: 0.9,
+};
 
 /**
- * Mouse-aim autopilot: turns a world-space aim direction into control inputs. The airplane
- * banks toward an aim that is well off the nose, pulls the nose onto it, and levels the
- * wings as the nose arrives. On the ground it steers the nose wheel toward the aim and
- * limits the nose-up attitude so the tail never strikes the runway.
+ * Mouse-aim autopilot: turns a world-space aim direction into control inputs. In the air it
+ * banks by how far the aim is to the side of the flight path, pulls the lift that climbs or
+ * dives toward the aim's height (more in a bank, to hold it), and works the rudder to keep
+ * the turn coordinated, rolling the wings level as the airplane comes onto the aim's heading.
+ * On the ground it steers the nose wheel toward the aim; the tail-strike protection in the
+ * pitch model keeps the nose down however high the aim is.
  */
 export function mouseAim(plane: Plane, aim: V3) {
   const b = plane.body;
-  const local = b.orientation.unrotate(aim.normalize());
-  const off = Math.acos(clamp(-local.z, -1, 1));
-  const elevation = Math.atan2(local.y, -local.z);
+  const dir = aim.normalize();
+  const local = b.orientation.unrotate(dir);
   const sideways = Math.atan2(local.x, -local.z);
-  let pitch = clamp(elevation * 3, -1, 1);
-  // Tail-strike protection on the ground and just above it.
-  if (plane.onGround || plane.clearance < 3) {
-    const attitude = Math.asin(clamp(b.forward.y, -1, 1));
-    pitch = Math.min(pitch, clamp((maxGroundAttitude - attitude) * 4, -1, 1));
-  }
-  if (plane.onGround) {
-    return { pitch, roll: clamp(b.right.y * 3, -1, 1), yaw: clamp(sideways * 2, -1, 1) * 0.4, steer: clamp(sideways * 2.5, -1, 1) };
-  }
-  // Whether to bank at all is judged by how far the aim is from where the airplane is going
-  // (its flight path), not from where its nose points: a skid on its own, with the aim on the
-  // path, keeps the wings level instead of rolling toward the aim beside the nose. Which way
-  // and how hard to roll stays in the airplane's own frame, so the roll eases off by itself as
-  // the bank brings the aim overhead.
-  let offPath = off;
-  const speed = b.velocity.length();
-  if (speed > 5) offPath = Math.acos(clamp(aim.normalize().dot(b.velocity.scale(1 / speed)), -1, 1));
-  const aggressive = clamp(local.x * 5, -1, 1);
   const level = clamp(b.right.y * 3, -1, 1);
-  const t = clamp(offPath / (12 * degrees), 0, 1);
-  return {
-    pitch,
-    roll: level + (aggressive - level) * t,
-    yaw: clamp(sideways * 2, -1, 1) * 0.4,
-    steer: 0,
-  };
+  // On the ground: trim the wing to the aim's angle above the horizon, so the airplane lifts
+  // off once that wing carries it.
+  if (plane.onGround)
+    return { pitch: plane.pitchFor(Math.asin(clamp(dir.y, -1, 1))), roll: level, yaw: clamp(sideways * 2, -1, 1) * 0.4, steer: clamp(sideways * 2.5, -1, 1) };
+  const spec = plane.spec;
+  const v = b.velocity;
+  const speed = Math.max(v.length(), 1);
+  const path = v.scale(1 / speed);
+  // Pitch: the lift that turns the flight path toward the aim's height in a couple of
+  // seconds, plus what holds the height in the bank.
+  const climb = Math.asin(clamp(path.y, -1, 1));
+  const want = Math.asin(clamp(dir.y, -1, 1));
+  const upright = Math.max(b.up.y, 1 / autopilotRules.maxLoad);
+  const load = clamp((Math.cos(climb) + ((want - climb) * 0.6 * speed) / gravity) / upright, -1, autopilotRules.maxLoad);
+  const q = 0.5 * air * speed * speed;
+  const lift = (load * spec.mass * gravity) / (q * spec.wingArea);
+  const alpha = Math.min((lift - spec.liftZero) / spec.liftSlope, ((spec.maxLift - spec.liftZero) / spec.liftSlope) * autopilotRules.stallMargin);
+  // Roll: bank toward the aim's side of the flight path, level as it comes onto the heading.
+  const track = Math.atan2(-path.x, -path.z);
+  const heading = Math.hypot(dir.x, dir.z) > 0.05 ? Math.atan2(-dir.x, -dir.z) : track;
+  const off = Math.atan2(Math.sin(track - heading), Math.cos(track - heading));
+  const most = autopilotRules.maxBank[spec.style] ?? 45 * degrees;
+  const bank = clamp(off * autopilotRules.bankPerDegree, -most, most);
+  const banked = Math.atan2(-b.right.y, b.up.y);
+  const rollRate = -b.orientation.unrotate(b.angular).z;
+  const roll = clamp((bank - banked) * 2.5 - rollRate * 0.4, -1, 1);
+  // Rudder: keep the slip ball centered.
+  const slip = Math.atan2(b.orientation.unrotate(v).x, -b.orientation.unrotate(v).z);
+  return { pitch: plane.pitchFor(alpha), roll, yaw: clamp(slip * 4, -0.4, 0.4), steer: 0 };
 }

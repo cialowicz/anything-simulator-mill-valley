@@ -164,7 +164,8 @@ export class CameraRig {
       base: b.position.add(b.up.scale(-p.cgHeight)),
       orientation: b.orientation,
       eye: p.toWorld(new V3(...c.spec.eye)),
-      aim: c.spec.kind === 'plane' ? sim.aim : null,
+      // Flying by the yoke, the view looks along the nose (and around, with the right button).
+      aim: c.spec.kind === 'plane' && !sim.yoking ? sim.aim : null,
     });
   }
 
@@ -195,7 +196,9 @@ export class CameraRig {
     }
     const forward = orientation.rotate(new V3(0, 0, -1));
     if (spec.kind === 'plane') {
-      const aim = at.aim ?? forward;
+      const aim =
+        at.aim ??
+        orientation.rotate(new V3(-Math.sin(sim.lookYaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(sim.lookYaw) * Math.cos(pitch)));
       const focus = new Vec3(base.x, base.y + spec.cgHeight, base.z);
       const view = planeChase(spec, [aim.x, aim.y, aim.z]);
       const desired = new Vec3(base.x + view.eye[0], base.y + view.eye[1], base.z + view.eye[2]);

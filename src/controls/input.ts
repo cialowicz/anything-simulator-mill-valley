@@ -100,6 +100,9 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     if (weapon) game.selectWeapon(weapon);
     if (code === 'Digit0' || code === 'KeyQ') game.selectWeapon(null);
     if (code === 'KeyR') game.reloadWeapon();
+    // Pitch trim in the yoke: ] trims the nose up, [ down.
+    if (code === 'BracketRight') game.trimStep(1);
+    if (code === 'BracketLeft') game.trimStep(-1);
     extra[code]?.();
   };
   /** A key coming up; a quick tap is held until a step has seen it. */
@@ -128,7 +131,7 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   window.addEventListener(
     'wheel',
     (e) => {
-      if (!game.paused && document.pointerLockElement === canvas && e.deltaY) game.cycleWeapon(Math.sign(e.deltaY));
+      if (!game.paused && document.pointerLockElement === canvas && e.deltaY) game.wheel(Math.sign(e.deltaY));
     },
     { passive: true },
   );

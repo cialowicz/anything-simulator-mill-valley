@@ -22,6 +22,7 @@ import { Armory, binocularRules, fistStats, weaponIds, weaponStats, type WeaponI
 import { conditionLoss, damageRules, enginePower, stage, type Dent } from './damage';
 import { Ragdoll, type DollMover } from './ragdoll';
 import type { SharedTownLink, TargetRef, Town, TownPlayer, TownVehicle } from './town';
+import type { FlightMode } from '../settings';
 import {
   MountTrigger,
   autoAim,
@@ -44,6 +45,8 @@ const lookSpeed = 0.0025;
 export const heliAim = { dead: 2 * degrees, full: 25 * degrees };
 /** Mouse-aim sensitivity for flying, radians per pixel. */
 export const aimSpeed = 0.0016;
+/** The yoke: pixels of mouse from center to full deflection, and the trim's steps and range. */
+export const yokeRules = { travel: 350, trimStep: 0.02, maxTrim: 0.6 };
 const walkSpeed = 4.2;
 const runSpeed = 7.5;
 /** How far beyond the map edge an aircraft may stray before warnings and then a crash. */
@@ -347,6 +350,17 @@ export class Simulation {
   sensitivity = 1;
   /** Pull the mouse back (and press ↓) to climb. */
   yoke = true;
+  /** How the mouse flies the airplanes: the yoke directly, or mouse aim's autopilot. */
+  flight: FlightMode = 'yoke';
+  /** The yoke's deflection, -1…1: roll left…right and nose down…up. It stays where it's left. */
+  yokeRoll = 0;
+  yokePitch = 0;
+  /** Pitch trim, added to the yoke's pitch. */
+  trim = 0;
+  /** The airplane the yoke and trim were last set for; boarding another resets them. */
+  private yokeFor: VehicleEntry | null = null;
+  /** Holding the right button in the yoke looks around instead. */
+  private freeLook = false;
   health = healthRules.max;
   /** Simulation time of the last damage. */
   lastHurt = -Infinity;
@@ -670,11 +684,35 @@ export class Simulation {
       this.aimPitch = c.physics instanceof Helicopter ? 0 : Math.asin(clamp(f.y, -1, 1));
     }
   }
+  /** Flying a fixed-wing airplane by the yoke (rather than by mouse aim, or a helicopter). */
+  get yoking() {
+    return this.flight === 'yoke' && this.plane !== undefined && !(this.plane instanceof Helicopter);
+  }
+  centerYoke() {
+    this.yokeRoll = 0;
+    this.yokePitch = 0;
+  }
+  /** A step of pitch trim: positive trims the nose up. */
+  trimStep(step: number) {
+    if (this.paused || !this.yoking) return;
+    this.trim = clamp(Math.round((this.trim + Math.sign(step) * yokeRules.trimStep) * 1000) / 1000, -yokeRules.maxTrim, yokeRules.maxTrim);
+  }
+  /** The mouse wheel (positive toward you): trims the yoke nose up, else zooms binoculars or picks a weapon. */
+  wheel(step: number) {
+    if (this.yoking) this.trimStep(step);
+    else this.cycleWeapon(step);
+  }
   look(dx: number, dy: number) {
     if (this.paused) return;
     dx *= this.sensitivity;
     dy *= this.sensitivity;
-    if (this.flying) {
+    if (this.yoking && !this.freeLook) {
+      // Like a yoke: pull back (move the mouse down) to raise the nose, unless turned off.
+      this.yokeRoll = clamp(this.yokeRoll + dx / yokeRules.travel, -1, 1);
+      this.yokePitch = clamp(this.yokePitch + (this.yoke ? dy : -dy) / yokeRules.travel, -1, 1);
+      return;
+    }
+    if (this.flying && !this.yoking) {
       // Like a yoke: pull back (move the mouse down) to raise the nose, unless turned off.
       this.aimYaw -= dx * aimSpeed;
       this.aimPitch = clamp(this.aimPitch + (this.yoke ? dy : -dy) * aimSpeed, -1.45, 1.45);
@@ -2128,6 +2166,10 @@ export class Simulation {
     const c = this.current;
     const before = c ? this.active : undefined;
     if (c) this.control(c, dt, keys);
+    if (!this.yoking) {
+      this.yokeFor = null;
+      this.freeLook = false;
+    }
     this.flyEmpty();
     this.frameImpact = 0;
     // A vehicle about to hit a pole fast enough knocks it over, slowing a little.
@@ -2252,6 +2294,7 @@ export class Simulation {
     }
     if (p instanceof Helicopter) return this.flyHelicopter(p, keys, dt);
     const throttle = clamp(p.controls.throttle + axis(keys, 'KeyW', 'KeyS') * 0.5 * dt, 0, 1);
+    if (this.flight === 'yoke') return this.flyYoke(e, p, keys, throttle);
     const aim = mouseAim(p, this.aim);
     const side = axis(keys, 'KeyD', 'KeyA');
     // Yoke convention: ↓ pulls the nose up, ↑ pushes it down.
@@ -2268,6 +2311,35 @@ export class Simulation {
     }
     if (nose) aim.pitch = nose;
     p.controls = { ...aim, throttle, brake: keys.has('Space') ? 1 : 0 };
+  }
+
+  /**
+   * Flying by the yoke: the mouse's yoke and the trim move the elevator and ailerons directly,
+   * A and D are the rudder (and the nose wheel on the ground), ↓/↑ pull or push fully.
+   */
+  private flyYoke(e: VehicleEntry, p: Plane, keys: ReadonlySet<string>, throttle: number) {
+    if (this.yokeFor !== e) {
+      this.yokeFor = e;
+      this.centerYoke();
+      this.trim = 0;
+    }
+    if (keys.has('Mouse1') || keys.has('KeyC')) this.centerYoke();
+    const looking = keys.has('Mouse2');
+    if (this.freeLook && !looking) {
+      this.lookYaw = 0;
+      this.lookPitch = 0;
+    }
+    this.freeLook = looking;
+    const side = axis(keys, 'KeyD', 'KeyA');
+    const nose = axis(keys, 'ArrowDown', 'ArrowUp') * (this.yoke ? 1 : -1);
+    p.controls = {
+      throttle,
+      pitch: nose || clamp(this.yokePitch + this.trim, -1, 1),
+      roll: this.yokeRoll,
+      yaw: side,
+      steer: p.onGround ? side : 0,
+      brake: keys.has('Space') ? 1 : 0,
+    };
   }
 
   /**

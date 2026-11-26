@@ -88,7 +88,7 @@ import { Gearbox, sirenRange, aircraftRange, engineForStyle, engineOf, engines, 
 import { rainWind } from '../audio/rain-dsp';
 import { Motion, doppler, echoFor, survey, type AcousticWorld } from '../audio/spatial';
 import { Car } from '../physics/car';
-import { graphics, loadSettings, type Settings } from '../settings';
+import { flightMode, graphics, loadSettings, type Settings } from '../settings';
 import { bindSettingsPanel, browserStorage } from './settings-panel';
 
 const horizon = new Color(0.83, 0.9, 0.92);
@@ -165,6 +165,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   game.monsters = monsters;
   game.sensitivity = settings.mouse;
   game.yoke = settings.yoke;
+  // Flying by the yoke or by mouse aim: touch screens always aim (applied each frame below).
+  let flightSetting = settings.flight;
 
   app.scene.fog.type = 'linear';
   app.scene.fog.color = horizon;
@@ -1091,6 +1093,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       }
     } else if (changed === 'mouse') game.sensitivity = s.mouse;
     else if (changed === 'yoke') game.yoke = s.yoke;
+    else if (changed === 'flight') flightSetting = s.flight;
     else if (changed === 'time' || changed === 'weather') {
       clock.setting = s.time;
       weather.setting = s.weather;
@@ -1109,6 +1112,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     places.hidden = !played;
     startLabel.hidden = played;
     touchControls.update();
+    game.flight = flightMode(flightSetting, controls.touch);
     syncSharedTown();
     syncMatch();
     syncParty();

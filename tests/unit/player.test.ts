@@ -228,6 +228,7 @@ describe('crashed aircraft', () => {
 describe('yoke-style flying', () => {
   it('pulling the mouse back raises the aim, gently', () => {
     const game = testGame();
+    game.flight = 'aim';
     game.resume();
     Object.assign(game.walker, game.entryPoint('plane', -1));
     game.interact();
