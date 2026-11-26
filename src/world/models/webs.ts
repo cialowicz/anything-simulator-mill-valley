@@ -59,3 +59,18 @@ export function webStrandModel(): MeshData {
   m.cylinder([0, 0, 0], [0, 0, -1], 0.018, 0.018, 4, web);
   return m;
 }
+
+/** Eyeblast's eye beam, one unit long along -z: a bright red beam. */
+export function beamModel(): MeshData {
+  const m = new MeshData();
+  m.cylinder([0, 0, 0], [0, 0, -1], 0.07, 0.07, 6, 0xff3340);
+  return m;
+}
+
+/** A red glow, a unit across: at Eyeblast's visor and where his beam hits. */
+export function beamGlowModel(): MeshData {
+  const m = new MeshData();
+  m.blob(0, 0, 0, 0.5, 0.5, 0.5, 0xff3b45, 5);
+  m.blob(0, 0, 0, 0.28, 0.28, 0.28, 0xffe4e6, 4);
+  return m;
+}

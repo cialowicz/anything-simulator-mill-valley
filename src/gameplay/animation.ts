@@ -75,6 +75,8 @@ export interface Motion {
   reach?: V3;
   /** Flying in Steelsuit's armor: hovering (arms out, palms down) or boosting (flat out, arms back). */
   fly?: 'hover' | 'boost';
+  /** Eyeblast firing his eye beam: two fingers to the side of his visor. */
+  visor?: boolean;
 }
 
 export type Gesture = 'wave' | 'handsUp' | 'cower' | 'talk';
@@ -412,6 +414,9 @@ export class Animator {
     if (m.reach && !hold && !m.tumble && !m.ragdoll && !m.riding && !m.swimming && !gettingUp) {
       this.reachOut(pose, m.reach);
       state += '|reach';
+    } else if (m.visor && !hold && !m.tumble && !m.ragdoll && !m.riding && !m.swimming && !gettingUp) {
+      this.touchVisor(pose);
+      state += '|visor';
     }
     // On the ground, the hips sit where the lower foot touches it.
     if (state.startsWith('stand')) pose.bob = this.groundBob(pose);
@@ -476,6 +481,17 @@ export class Animator {
     pose.joints.chest[0] -= stoop * 0.55;
     pose.joints.head[0] += stoop * 0.8;
     return pose;
+  }
+
+  /** Two fingers of the right hand to the side of the visor, the elbow out. */
+  private touchVisor(pose: Pose) {
+    const rig = this.rig;
+    const s = rig.height / 1.75;
+    const head = rig.bones.head.pivot;
+    const sol = solveArm(rig.bones.rightUpperArm.pivot, head.add(new V3(0.1 * s, 0.13 * s, -0.08 * s)), new V3(1, -0.2, 0.2), rig.upper, rig.lower);
+    const previous = this.last?.joints.rightUpperArm;
+    pose.joints.rightUpperArm = previous ? nearestAngles(sol.upperArm, previous) : sol.upperArm;
+    pose.joints.rightForearm = sol.forearm;
   }
 
   /** The right arm out straight along `dir` (body frame), the elbow down and out. */

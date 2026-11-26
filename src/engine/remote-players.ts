@@ -93,6 +93,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     ...(w.swing ? { sw: [r2(w.swing.anchor.x), r2(w.swing.anchor.y), r2(w.swing.anchor.z)] as [number, number, number] } : {}),
     ...(game.webbed > 0 ? { wb: 1 as const } : {}),
     ...(w.flight ? { fl: w.flight.boost ? (2 as const) : (1 as const) } : {}),
+    ...(game.beam ? { bm: [r2(game.beam.to.x), r2(game.beam.to.y), r2(game.beam.to.z)] as [number, number, number] } : {}),
   };
 }
 
@@ -229,6 +230,8 @@ interface Remote {
   vehicle: RemoteVehicle | null;
   tag: HTMLElement;
   pose: NetPose | null;
+  /** Eyeblast's beam, firing: where it ends. */
+  beam?: V3 | null;
 }
 
 export interface PlayerMarker {
@@ -241,7 +244,7 @@ export interface PlayerMarker {
   yaw: number;
 }
 
-const handWeapons: string[] = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg', 'claws', 'web', 'blaster'];
+const handWeapons: string[] = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg', 'claws', 'web', 'blaster', 'beam'];
 
 export class RemotePlayers implements Rides {
   private readonly remotes = new Map<string, Remote>();
@@ -316,10 +319,12 @@ export class RemotePlayers implements Rides {
   private place(dt: number, r: Remote, p: NetPose, eye: { x: number; y: number; z: number }) {
     if (p.k === 'foot') {
       this.dropVehicle(r);
-      const hold: Hold | undefined = p.w && p.w !== 'claws' && p.w !== 'web' && p.w !== 'blaster' && p.w !== 'missiles' ? { weapon: p.w, pitch: p.pitch, swing: -1, recoil: 0 } : undefined;
+      const hold: Hold | undefined = p.w && p.w !== 'claws' && p.w !== 'web' && p.w !== 'blaster' && p.w !== 'missiles' && p.w !== 'beam' ? { weapon: p.w, pitch: p.pitch, swing: -1, recoil: 0 } : undefined;
       r.walker.claws = p.w === 'claws';
       r.walker.web = p.sw ? new V3(...p.sw) : null;
       r.walker.webbed = p.wb === 1;
+      r.walker.visor = !!p.bm;
+      r.beam = p.bm ? new V3(...p.bm) : null;
       // Flying: his velocity from the pose's speeds along and across his heading, and climb.
       const s = Math.sin(p.yaw),
         c = Math.cos(p.yaw);
@@ -434,16 +439,19 @@ export class RemotePlayers implements Rides {
    * in a vehicle its body. A hit goes to `hit` with the weapon's name as the server knows it.
    */
   /** Other players' web lines (from the hand to the anchor), and anyone stuck in a web (specs/37-superheroes.md). */
-  webs(): { lines: { from: V3; to: V3 }[]; stuck: { x: number; y: number; z: number; yaw: number }[] } {
+  webs(): { lines: { from: V3; to: V3 }[]; stuck: { x: number; y: number; z: number; yaw: number }[]; beams: { from: V3; to: V3 }[] } {
     const lines: { from: V3; to: V3 }[] = [],
+      beams: { from: V3; to: V3 }[] = [],
       stuck: { x: number; y: number; z: number; yaw: number }[] = [];
     for (const r of this.remotes.values()) {
       const p = r.pose;
       if (p?.k !== 'foot') continue;
+      // Eyeblast's beam, from his visor.
+      if (r.beam) beams.push({ from: new V3(p.x - Math.sin(p.yaw) * 0.12, p.y + 1.7, p.z - Math.cos(p.yaw) * 0.12), to: r.beam });
       if (r.walker.web) lines.push({ from: r.walker.rightHand(), to: r.walker.web });
       if (r.walker.webbed) stuck.push({ x: p.x, y: p.y, z: p.z, yaw: p.yaw });
     }
-    return { lines, stuck };
+    return { lines, stuck, beams };
   }
 
   rivalTargets(x: number, z: number, range: number, hit: (id: string, damage: number, push: { x: number; z: number }, weapon: string) => void): Target[] {

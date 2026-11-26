@@ -816,6 +816,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Webshot's webs (specs/37-superheroes.md): cocoons, webbed cars, swing lines and strands.
   const webs = new WebActors(app);
   let lastWeb: { at: number; pitch: number } | null = null;
+  let lastBeam = -Infinity;
   const fireworks = () => {
     const fired = new Set<string>();
     for (const shot of game.shots) {
@@ -1257,6 +1258,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     walker.web = game.mode === 'foot' ? (game.walker.swing?.anchor ?? null) : null;
     walker.webbed = game.webbed > 0;
     walker.flying = game.mode === 'foot' && game.walker.flight ? game.walker.flight : null;
+    // Eyeblast's eye beam: fingers to his visor, head turned along the beam, a crackle and sparks.
+    walker.visor = game.beam !== null;
+    walker.gaze = game.beam ? new V3(0, 1.6 + Math.sin(game.lookPitch) * 10, -Math.cos(game.lookPitch) * 10) : null;
+    if (game.beam && elapsed - lastBeam >= 0.15) {
+      lastBeam = elapsed;
+      audio.beam();
+      if (game.beam.hit) effects.thwack(game.beam.to);
+    }
     // The arm out toward a web just shot.
     walker.reach = lastWeb && elapsed - lastWeb.at < 0.3 ? new V3(0, Math.sin(lastWeb.pitch), -Math.cos(lastWeb.pitch)) : null;
     if (bike && saddle && bike.spec.kind === 'car') walker.ride(dt, saddle, bike.spec.style, bike.physics.speed, bike.spec.wheelRadius);
@@ -1328,7 +1337,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       for (const o of others.stuck) town.cocoons.push(personCocoon(o.x, o.y, o.z, o.yaw));
       const lines = [...others.lines];
       if (walker.web && !game.firstPerson) lines.push({ from: walker.rightHand(), to: walker.web });
-      webs.update(dt, town.cocoons, town.cars, lines);
+      const beams = [...others.beams];
+      if (game.beam) beams.push({ from: game.beam.from, to: game.beam.to });
+      webs.update(dt, town.cocoons, town.cars, lines, beams);
     }
     jail?.update(dt);
     hud.reticle();

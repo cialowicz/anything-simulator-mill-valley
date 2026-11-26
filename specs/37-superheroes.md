@@ -1,6 +1,6 @@
 # Superheroes
 
-**Status** — Phases 1 and 2 and Steelsuit (phase 3) implemented; Eyeblast and phases 4–5 approved, not started
+**Status** — Phases 1–3 implemented; phases 4–5 approved, not started
 
 Play as a superhero instead of a regular person. You're a regular person unless you choose otherwise. The menu asks whether you play as a **Human** or a **Superhero**, and a superhero is one of six: Webshot, Wolfclaw, Eyeblast, Steelsuit, Brooding Benevolent Billionaire and Mr. Hangreen. Each has his own suit, built in code like everyone else (see [the low-poly look](07-low-poly-look.md)), and his own powers. Heroes work in multiplayer: other players see your suit, and your powers hit their townspeople and them in a match.
 
@@ -113,6 +113,21 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 
 - Other players see him fly: leaning, flat out when boosting, with his boot flames.
 
+## Eyeblast (phase 3)
+
+**1** is his eye beam, ready when you become him.
+
+- **Hold** the click to fire a steady red beam from his visor along the crosshair, up to 60 m. Let go and it stops. While he has it picked, the camera looks over his shoulder with a crosshair, like a gun.
+- The beam stops at the first thing it meets, like a bullet: a wall, the ground, a vehicle, a person or an animal.
+- Every 0.15 s the beam hits what it's on for 12 damage and shoves it 6 m/s away from him: people are knocked over and stay down while it holds them, coyotes and monsters wear down, and cars take damage until they stall and burn.
+- People within 40 m run, as from a gunshot.
+- While firing he holds two fingers to the side of his visor, and his head turns with the beam. A red glow shines at his visor and sparks fly where it hits.
+- In a match, each hit on another player does 7.
+
+### Seen by others
+
+- Other players see his beam, from his visor to where it ends.
+
 ## In multiplayer
 
 - Your hero goes out with your look, so other players see your suit, and Wolfclaw's drawn claws.
@@ -121,7 +136,6 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 
 ## Later phases
 
-- **Phase 3, Eyeblast.** He fires a red beam from his visor that knocks things back.
 - **Phase 4: Brooding Benevolent Billionaire.** He throws wingblades, jumps and glides on his cape, and has his own car that he can call to him.
 - **Phase 5: Mr. Hangreen.** He leaps huge distances, ground-pounds, throws cars, and smashes through trees, poles, fences and parked cars. Buildings stay standing.
 
@@ -145,6 +159,8 @@ These checks are unit tests in `tests/unit/heroes.test.ts`, `tests/unit/characte
 | Flying | As Steelsuit, Space in the air takes off; on the ground Space only jumps. In flight he hovers in place with no keys, climbs on Space and descends on C at 9 m/s, cruises at 14 m/s on W, and boosts toward where he looks (up too) to 60 m/s with Shift and W. Coming down onto the ground without Space lands him unhurt; a boost into the ground faster than 30 m/s hurts. A wall stops him. Another hero can't fly. |
 | Blasters and missiles | A blaster bolt hits someone 20 m ahead and knocks them over, does 30 to a coyote, and fires every 0.3 s. A missile flies toward the crosshair and bursts, every 1 s, from alternate shoulders. In a match, a bolt on another player does 18, named "blaster"; the server accepts one from 80 m. |
 | Flying over the network | A foot pose that's hovering or boosting parses. |
+| Eye beam | As Eyeblast, the beam is ready. Held 1 s at someone 15 m ahead, it hits 7 times (every 0.15 s) and knocks them over; it's there while held and gone when let go. One hit does 12 to a coyote. Held 2 s on an NPC sedan, it stalls it. A wall stops it: someone behind isn't hit, and the beam ends at the wall. In a match each hit on another player does 7, named "beam"; the server accepts one from 60 m. A foot pose with the beam's end parses. |
+| In the browser (e2e), Eyeblast | As Eyeblast, hold the click at a person ahead: the beam shows and they fall over. |
 | In the browser (e2e), Steelsuit | As Steelsuit, jump and press Space: he takes off, climbs on Space, and lands. A blaster bolt knocks over a person ahead. |
 | In the browser (e2e) | As Webshot, click at a person ahead: they're wrapped in a cocoon. Look up and hold: you swing up off the street and forward, then let go and land. |
 | In the browser (e2e), phase 1 | Pick **Superhero**, then **Wolfclaw**: the suit shows and the choice survives a reload. Press **1** and slash a person beside you: they fall over. Pick **Human**: your own character is back. |

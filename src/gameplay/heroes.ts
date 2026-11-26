@@ -8,7 +8,7 @@ export type HeroId = SuitId;
 export const heroIds: HeroId[] = ['webshot', 'wolfclaw', 'eyeblast', 'steelsuit', 'billionaire', 'hangreen'];
 
 /** A power picked with the number keys (more come with each phase). */
-export type PowerId = 'claws' | 'web' | 'blaster' | 'missiles';
+export type PowerId = 'claws' | 'web' | 'blaster' | 'missiles' | 'beam';
 
 /** A blow in reach: a punch or a slash. */
 export interface MeleeStats extends WeaponStats {
@@ -28,6 +28,8 @@ export const powerStats: Record<PowerId, MeleeStats> = {
   // Steelsuit's palm bolts, and his shoulder missiles (which burst like RPG rockets).
   blaster: { name: 'Blasters', damage: 30, rate: 0.3, range: 80, spread: 0, pellets: 1, shove: 8, matchDamage: 18 },
   missiles: { name: 'Missiles', damage: 0, rate: 1, range: 300, spread: 0, pellets: 1, shove: 0, matchDamage: 0 },
+  // Eyeblast's steady beam: `rate` is how often it hits what it's on while held.
+  beam: { name: 'Eye beam', damage: 12, rate: 0.15, range: 60, spread: 0, pellets: 1, shove: 6, matchDamage: 7 },
 };
 
 /**
@@ -123,7 +125,7 @@ export const heroStats: Record<HeroId, HeroStats> = {
     jump: 5.5,
     landing: 12,
     punch: punch(18, 2),
-    powers: [],
+    powers: ['beam'],
   },
   steelsuit: {
     name: 'Steelsuit',

@@ -158,7 +158,7 @@ In the menu, **Play as** picks **Human** (yourself, the default) or **Superhero*
 | --- | --- |
 | Webshot | **1** webs (ready from the start). Put the crosshair on someone and click: they're wrapped in a cocoon for 8 seconds. Webs stop cars dead, hold monsters and keep coyotes and mountain lions from biting. **Look up and hold** the mouse to swing on a web line from the sky, **W** to swing harder, and let go to fly. Look up and hold again in the air to keep swinging. |
 | Wolfclaw | **1** claws (out from the start): click to slash, a lunging swipe and then a jab, again and again. Two slashes wreck a car. Heals in a few seconds, and punches hard. |
-| Eyeblast | His eye beam is coming. |
+| Eyeblast | **1** eye beam (ready from the start): **hold** the mouse to fire a red beam from his visor at whatever is under the crosshair. It knocks people over, wears down monsters and stalls cars. |
 | Steelsuit | **1** blasters (ready from the start): click to fire a bolt from his palm that knocks things flying. **2** missiles that burst like an RPG. **Jump, then press Space again** to fly: WASD to fly around, Space up, C down, and **Shift+W** to boost the way you look. Come down onto the ground to land. Very tough armor. |
 | Brooding Benevolent Billionaire | Wingblades, gliding and his car are coming. |
 | Mr. Hangreen | 2.6 m tall, the toughest, fastest and strongest, with the biggest jump. Smashing is coming. |

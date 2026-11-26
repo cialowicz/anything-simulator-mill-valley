@@ -726,6 +726,9 @@ export class WalkerActor {
   webbed = false;
   /** The right arm out straight this way (body frame), as when shooting a web. */
   reach: V3 | null = null;
+  /** Eyeblast firing his eye beam: fingers to his visor, and his head turned to `gaze` (body frame). */
+  visor = false;
+  gaze: V3 | null = null;
   /** Flying in Steelsuit's armor: his velocity, and boosting. */
   flying: { velocity: V3; boost: boolean } | null = null;
   private flames: Entity[] = [];
@@ -903,6 +906,8 @@ export class WalkerActor {
       // Up the web line, or out toward a web just shot.
       reach: this.web && !t ? new V3(0.1, 1, -0.12) : (this.reach ?? undefined),
       fly: this.flying && !t ? (this.flying.boost ? 'boost' : 'hover') : undefined,
+      visor: this.visor,
+      lookAt: this.gaze ?? undefined,
     });
     this.hold(hold?.weapon ?? null, pose.prop);
     this.showClaws(this.claws && !t);
