@@ -451,7 +451,8 @@ export class MeshData {
       this.positions.push(q[0], q[1], q[2]);
       this.normals.push(m[0], m[1], m[2]);
     }
-    this.colors.push(...other.colors);
+    // One by one: spreading a big mesh's colors into push() overflows the call stack.
+    for (let i = 0; i < other.colors.length; i++) this.colors.push(other.colors[i]);
     return this;
   }
 

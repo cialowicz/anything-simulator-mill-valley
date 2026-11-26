@@ -296,6 +296,8 @@ function inRing(ring: { x: number; z: number }[], x: number, z: number) {
 
 /** The name of the water at (x, z), for the location panel. */
 export function waterName(x: number, z: number) {
+  // The Mt. Tamalpais watershed's lakes, drowned into fjords open to the sea (specs/03-mill-valley-map.md).
+  if (x > -10800 && x < -1800 && z > -7000 && z < -3300) return 'Lagunitas Fjord';
   // West of the Marin Headlands, and off their south shore out to Point Bonita.
   if (x < -2000 || (x < 2500 && z > 7000)) return 'Pacific Ocean';
   if (inRing(richardsonBay, x, z)) return 'Richardson Bay';

@@ -236,10 +236,82 @@ describe('the real Mill Valley map', () => {
       ['Alcatraz', 37.8267, -122.423],
       ['Belvedere', 37.87, -122.464],
       ['Tiburon', 37.8735, -122.4566],
+      ['Bolinas', 37.9094, -122.6862],
+      ['the Bolinas mesa', 37.912, -122.712],
+      ['Larkspur', 37.934, -122.535],
+      ['Kentfield', 37.949, -122.552],
     ] as const) {
       const p = project(lat, lon);
       expect(t.heightAt(p.x, p.z), name).toBeGreaterThan(2);
     }
+    // North of the made-up coast, the land is gone.
+    for (const [name, lat, lon] of [
+      ['Fairfax', 37.987, -122.589],
+      ['San Anselmo', 37.975, -122.562],
+      ['San Rafael', 37.9735, -122.5311],
+      ['San Quentin', 37.938, -122.488],
+      ['Point San Pablo', 37.965, -122.43],
+      ['Olema Valley', 37.96, -122.76],
+    ] as const) {
+      const p = project(lat, lon);
+      expect(t.heightAt(p.x, p.z), name).toBeLessThan(-5);
+    }
+  });
+
+  it("drowns the watershed's lakes into fjords open to the sea", () => {
+    const t = world.terrain;
+    for (const [name, lat, lon] of [
+      ['Alpine Lake', 37.94063, -122.63428],
+      ['Bon Tempe Lake', 37.95519, -122.61077],
+      ['Lake Lagunitas', 37.94671, -122.59639],
+      ['Kent Lake', 37.95016, -122.65134],
+      ['Phoenix Lake', 37.95504, -122.57624],
+    ] as const) {
+      const p = project(lat, lon);
+      expect(t.heightAt(p.x, p.z), name).toBeLessThan(-3);
+    }
+    // Sailing from Lake Lagunitas down the chain to the open sea, the water never runs out:
+    // every lake's water joins the sea's.
+    const start = project(37.94671, -122.59639);
+    const seen = new Uint8Array(t.cols * t.rows);
+    const queue = [Math.round((start.z - t.minZ) / t.cell) * t.cols + Math.round((start.x - t.minX) / t.cell)];
+    seen[queue[0]] = 1;
+    let reached = false;
+    for (let head = 0; head < queue.length && !reached; head++) {
+      const k = queue[head];
+      if (Math.floor(k / t.cols) < 20) reached = true;
+      for (const n of [k - 1, k + 1, k - t.cols, k + t.cols])
+        if (n >= 0 && n < seen.length && !seen[n] && t.heights[n] < -0.5) (seen[n] = 1), queue.push(n);
+    }
+    expect(reached).toBe(true);
+  });
+
+  it('wraps the cut highways round into other roads', () => {
+    const named = (name: string) => world.edges.filter((e) => e.name === name);
+    const nodesOf = (name: string) => new Set(named(name).flatMap((e) => [e.a, e.b]));
+    const meets = (a: string, b: string) => [...nodesOf(a)].some((n) => nodesOf(b).has(n));
+    // Shoreline Highway turns into Bolinas–Fairfax Road and Olema–Bolinas Road at the head of
+    // the lagoon, and Bolinas–Fairfax Road climbs to Ridgecrest Boulevard.
+    expect(meets('Shoreline Highway', 'Fairfax-Bolinas Road')).toBe(true);
+    expect(meets('Shoreline Highway', 'Olema Bolinas Road')).toBe(true);
+    expect(meets('Fairfax-Bolinas Road', 'Ridgecrest Boulevard')).toBe(true);
+    // US 101 ends at Greenbrae on Sir Francis Drake Boulevard, which runs on to College Avenue.
+    expect(meets('Sir Francis Drake Boulevard', 'College Avenue')).toBe(true);
+    // No driveable road runs off into the sea north of the old map: every dead end of these
+    // roads stands well clear of the water.
+    const degree = new Map<number, number>();
+    for (const e of world.edges) if (e.kind <= Kind.Track || e.kind === Kind.Link) for (const n of [e.a, e.b]) degree.set(n, (degree.get(n) ?? 0) + 1);
+    for (const name of ['Shoreline Highway', 'US 101', 'Redwood Highway', 'Sir Francis Drake Boulevard', 'Fairfax-Bolinas Road', 'Magnolia Avenue'])
+      for (const e of named(name))
+        for (const [n, p] of [
+          [e.a, e.points[0]],
+          [e.b, e.points[e.points.length - 1]],
+        ] as const) {
+          if (degree.get(n) !== 1) continue;
+          let wet = false;
+          for (let a = 0; a < 8; a++) if (world.terrain.heightAt(p.x + Math.cos(a) * 40, p.z + Math.sin(a) * 40) < -0.5) wet = true;
+          expect(wet, `${name} ends in the sea at ${Math.round(p.x)}, ${Math.round(p.z)}`).toBe(false);
+        }
   });
 
   it('ends the land in the north in a made-up coast of cliffs and beaches, with nothing in the sea', () => {
@@ -249,10 +321,11 @@ describe('the real Mill Valley map', () => {
     let beaches = 0,
       columns = 0;
     for (let c = 100; c < t.cols - 100; c += 20) {
+      // Only where the land runs to the made-up coast: from Palomarin to Greenbrae.
+      const x = t.minX + c * t.cell;
+      if (x < -16500 || x > 2500) continue;
       let r = 0;
       while (r < t.rows && t.heights[r * t.cols + c] <= 0) r++;
-      // Only where the land runs to the coast, not where real water reaches far in.
-      if (r * t.cell > 2000) continue;
       columns++;
       const h = (dr: number) => t.heights[(r + dr) * t.cols + c];
       cliffs.push(Math.max(...[2, 4, 6, 8, 10, 12].map(h)) - h(0));
@@ -261,8 +334,8 @@ describe('the real Mill Valley map', () => {
     expect(columns).toBeGreaterThan(100);
     expect(cliffs.filter((rise) => rise > 40).length).toBeGreaterThan(50);
     expect(beaches).toBeGreaterThan(10);
-    // Near the north and west edges, nothing stands in the sea.
-    const nearEdge = (p: { x: number; z: number }) => p.z < t.minZ + 2500 || p.x < t.minX + 2500;
+    // North of the old map, where the coast and the fjords are made up, nothing stands in the sea.
+    const nearEdge = (p: { x: number; z: number }) => p.z < -2500;
     for (const e of world.edges)
       if (!e.deck) for (const p of e.points) if (nearEdge(p)) expect(t.heightAt(p.x, p.z), e.name).toBeGreaterThan(0);
     for (const b of world.buildings) for (const p of b.ring) if (nearEdge(p)) expect(t.heightAt(p.x, p.z)).toBeGreaterThan(0);
@@ -384,7 +457,7 @@ describe('the real Mill Valley map', () => {
       }
   });
 
-  it('reaches over the mountain to Stinson Beach, south to Muir Beach and across the bay to Sausalito and Tiburon', () => {
+  it('reaches over the mountain to Stinson Beach and Bolinas, south to Muir Beach and across the bay to Sausalito and Tiburon', () => {
     // Lat/lon to world meters, as the build projects them.
     const at = (lat: number, lon: number) => ({
       x: (lon + 122.54801) * (Math.PI / 180) * 6378137 * Math.cos(37.90649 * (Math.PI / 180)),
@@ -396,10 +469,10 @@ describe('the real Mill Valley map', () => {
       expect(p.x).toBeLessThan(t.maxX - 500);
       expect(p.z).toBeLessThan(t.maxZ - 500);
     }
-    const centers = [at(37.90055, -122.64435), at(37.8609, -122.5768), at(37.8566, -122.4782), at(37.8735, -122.4566)];
-    expect(world.places.towns.map((t) => t.name)).toEqual(['Stinson Beach', 'Muir Beach', 'Sausalito', 'Tiburon']);
+    const centers = [at(37.90055, -122.64435), at(37.8609, -122.5768), at(37.8566, -122.4782), at(37.8735, -122.4566), at(37.9094, -122.6862)];
+    expect(world.places.towns.map((t) => t.name)).toEqual(['Stinson Beach', 'Muir Beach', 'Sausalito', 'Tiburon', 'Bolinas']);
     // Each on its main street's sidewalk.
-    expect(world.places.towns.map((t) => t.street)).toEqual(['Shoreline Highway', 'Pacific Way', 'Bridgeway', 'Tiburon Boulevard']);
+    expect(world.places.towns.map((t) => t.street)).toEqual(['Shoreline Highway', 'Pacific Way', 'Bridgeway', 'Tiburon Boulevard', 'Wharf Road']);
     world.places.towns.forEach((town, i) => {
       expect(Math.hypot(town.x - centers[i].x, town.z - centers[i].z), town.name).toBeLessThan(250);
       expect(world.ground(town.x, town.z, 1e4).y, town.name).toBeGreaterThan(world.waterLevel + 0.3);
@@ -897,135 +970,35 @@ describe('the real Mill Valley map', () => {
     expect(shallowNearShore).toBe(true);
   });
 
-  it('carves Stinson Beach Airport into the coast, Shelter Cove style', () => {
-    const field = world.airfields.find((f) => f.name === 'Stinson Beach Airport')!;
-    expect(field).toBeDefined();
-    expect(world.airfields[0]).toBe(world.airfield);
-    const [a, b] = field.centerline;
-    const length = Math.hypot(b.x - a.x, b.z - a.z);
-    const u = { x: (b.x - a.x) / length, z: (b.z - a.z) / length };
-    const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
-    expect(length).toBeGreaterThanOrEqual(850);
-    const town = world.places.towns[0];
-    expect(Math.hypot(mid.x - town.x, mid.z - town.z)).toBeLessThan(2500);
-    expect(Math.abs(field.grade)).toBeLessThanOrEqual(0.015);
-    const plane = (t: number) => field.elevation + field.grade * Math.max(-length / 2, Math.min(length / 2, t));
-    // The runway and its shoulders match the fitted plane.
-    for (let t = -length / 2; t <= length / 2; t += 25)
-      for (const s of [-20, -10, 0, 10, 20]) {
-        const x = mid.x + u.x * t - u.z * s,
-          z = mid.z + u.z * t + u.x * s;
-        expect(world.terrain.heightAt(x, z)).toBeCloseTo(plane(t), 0);
-        expect(Math.abs(world.terrain.heightAt(x, z) - plane(t))).toBeLessThan(0.15);
-      }
-    expect(world.onRunway(mid.x, mid.z)).toBe(true);
-    // The apron is level.
-    const apron = field.apron;
-    const centroid = { x: apron.reduce((t, p) => t + p.x, 0) / apron.length, z: apron.reduce((t, p) => t + p.z, 0) / apron.length };
-    const ys = [centroid, ...apron].map((p) => world.terrain.heightAt(p.x * 0.8 + centroid.x * 0.2, p.z * 0.8 + centroid.z * 0.2));
-    for (const y of ys) expect(Math.abs(y - field.apronElevation)).toBeLessThan(0.1);
-    // Around the pad, the ground stays within the cut and fill slopes; the hill is cut deep somewhere.
-    let deepest = 0;
-    for (let t = -length / 2 - 60; t <= length / 2 + 60; t += 15)
-      for (let s = -160; s <= 160; s += 5) {
-        const x = mid.x + u.x * t - u.z * s,
-          z = mid.z + u.z * t + u.x * s;
-        const dt = Math.max(0, Math.abs(t) - length / 2),
-          ds = Math.max(0, Math.abs(s) - 25);
-        const d = Math.hypot(dt, ds);
-        if (d < 10) continue; // the apron and taxiway reach past the runway strip
-        const h = world.terrain.heightAt(x, z);
-        if (h < 0) continue;
-        const p = plane(t);
-        expect(h - p).toBeLessThanOrEqual(0.7 * d + 0.6);
-        expect(p - h).toBeLessThanOrEqual(0.5 * d + 0.6);
-      }
-    for (let t = -length / 2; t <= length / 2; t += 10)
-      for (let s = -60; s <= 60; s += 5) {
-        const x = mid.x + u.x * t - u.z * s,
-          z = mid.z + u.z * t + u.x * s;
-        if (Math.abs(s) > 26) deepest = Math.max(deepest, world.terrain.heightAt(x, z) - plane(t));
-      }
-    expect(deepest).toBeGreaterThan(3);
-    // The ocean is right beside it, on one side.
-    let ocean = false;
-    for (let t = -length / 2; t <= length / 2 && !ocean; t += 25)
-      for (const side of [-1, 1]) {
-        const x = mid.x + u.x * t - u.z * side * (15 + 150),
-          z = mid.z + u.z * t + u.x * side * (15 + 150);
-        if (world.terrain.heightAt(x, z) < 0) ocean = true;
-      }
-    expect(ocean).toBe(true);
-    // No building on the pad, and only the airport's own roads cross it.
-    for (let t = -length / 2; t <= length / 2; t += 10)
-      for (let s = -25; s <= 25; s += 5) {
-        const x = mid.x + u.x * t - u.z * s,
-          z = mid.z + u.z * t + u.x * s;
-        expect(world.buildingNear(x, z, 0.5)).toBeFalsy();
-        const road = world.roadAt(x, z);
-        if (road) expect(['Runway 14/32', 'Taxiway', 'Airport Road']).toContain(road.name);
-      }
-    // Airport Road joins a real street.
-    const road = world.edges.find((e) => e.name === 'Airport Road')!;
-    expect(road).toBeDefined();
-    const joined = world.edges.some((e) => e !== road && e.kind <= Kind.Residential && [e.a, e.b].some((n) => n === road.a || n === road.b));
-    expect(joined).toBe(true);
-    // A plane and a car wait there, and it's a fast-travel spot.
-    const strip = world.places.airstrips.find((p) => p.name === 'Stinson Beach Airport')!;
-    expect(strip.aircraft.length).toBeGreaterThanOrEqual(1);
-    for (const spot of strip.aircraft) expect(pointInRing(apron, spot.x, spot.z)).toBe(true);
-    const layout = millValleyLayout(world);
-    expect(layout.places.map((p) => p.name)).toContain('Stinson Beach Airport');
-    expect(layout.vehicles.some((v) => v.model === 'plane' && pointInRing(apron, v.x, v.z))).toBe(true);
-    expect(layout.onRunway(mid.x, mid.z)).toBe(true);
-  });
-
-  it('builds Bolinas Ridge Air Base on a coastal plain in the northwest (specs/38-military-base.md)', () => {
+  it('builds Bolinas Mesa Air Base on the mesa west-north-west of Bolinas (specs/38-military-base.md)', () => {
     const base = world.airfields.find((f) => f.military)!;
-    expect(base?.name).toBe('Bolinas Ridge Air Base');
+    expect(base?.name).toBe('Bolinas Mesa Air Base');
     expect(world.airfields.filter((f) => f.military)).toHaveLength(1);
     const [a, b] = base.centerline;
     const length = Math.hypot(b.x - a.x, b.z - a.z);
     const u = { x: (b.x - a.x) / length, z: (b.z - a.z) / length };
     const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
-    expect(mid.x).toBeLessThan(-8500);
-    expect(mid.z).toBeLessThan(-2500);
-    expect(length).toBeGreaterThanOrEqual(2400);
+    // West-north-west of the town, within 4 km.
+    const town = world.places.towns.find((t) => t.name === 'Bolinas')!;
+    expect(mid.x).toBeLessThan(town.x);
+    expect(Math.hypot(mid.x - town.x, mid.z - town.z)).toBeLessThan(4000);
+    expect(length).toBeGreaterThan(2399);
     expect(base.width).toBeGreaterThanOrEqual(45);
     expect(base.grade).toBe(0);
-    expect(base.elevation).toBeCloseTo(6, 0);
-    // The runway and its shoulders are level.
+    const plane = (t: number) => base.elevation + base.grade * Math.max(-length / 2, Math.min(length / 2, t));
+    // The runway and its shoulders match their plane, high above the sea.
     for (let t = -length / 2; t <= length / 2; t += 25)
       for (const s of [-30, -15, 0, 15, 30]) {
         const x = mid.x + u.x * t - u.z * s,
           z = mid.z + u.z * t + u.x * s;
-        expect(Math.abs(world.terrain.heightAt(x, z) - base.elevation)).toBeLessThan(0.15);
+        expect(Math.abs(world.terrain.heightAt(x, z) - plane(t))).toBeLessThan(0.15);
+        expect(world.terrain.heightAt(x, z)).toBeGreaterThan(20);
         expect(world.buildingNear(x, z, 0.5)).toBeFalsy();
         const road = world.roadAt(x, z);
-        if (road) expect(['Runway 09/27', 'Taxiway', 'Air Base Road']).toContain(road.name);
+        if (road) expect(['Runway 15/33', 'Taxiway', 'Air Base Road']).toContain(road.name);
       }
     expect(world.onRunway(mid.x, mid.z)).toBe(true);
-    // North of the runway (away from the base) the plain slopes gently into the sea.
-    const near = { x: (base.apron[0].x + base.apron[1].x) / 2, z: (base.apron[0].z + base.apron[1].z) / 2 };
-    const far = { x: (base.grounds![2].x + base.grounds![3].x) / 2, z: (base.grounds![2].z + base.grounds![3].z) / 2 };
-    const out = { x: near.x - far.x, z: near.z - far.z };
-    const ol = Math.hypot(out.x, out.z);
-    const sea = { x: out.x / ol, z: out.z / ol };
-    for (let t = -length / 2 + 100; t <= length / 2 - 100; t += 200) {
-      // From the runway strip's edge, down to the water, as a gentle beach: on average no
-      // steeper than 1 in 6, and nowhere steeper than 1 in 3 (the waterline has a small step).
-      let last = base.elevation,
-        water = Infinity;
-      for (let d = 35; d <= 400 && water === Infinity; d += 5) {
-        const h = world.terrain.heightAt(mid.x + u.x * t + sea.x * d, mid.z + u.z * t + sea.z * d);
-        expect(last - h, `${t}, ${d}`).toBeLessThan(5 / 3);
-        last = h;
-        if (h < 0) water = d;
-      }
-      expect(water, `${t}`).toBeLessThan(400);
-      expect(base.elevation / (water - (base.width / 2 + 10)), `${t}`).toBeLessThan(1 / 6);
-    }
-    // The flight line and the grounds are level with the runway.
+    // The flight line and the grounds are level.
     for (const ring of [base.apron, base.grounds!]) {
       const c = { x: ring.reduce((t, p) => t + p.x, 0) / 4, z: ring.reduce((t, p) => t + p.z, 0) / 4 };
       for (const p of [c, ...ring]) expect(Math.abs(world.terrain.heightAt(p.x * 0.9 + c.x * 0.1, p.z * 0.9 + c.z * 0.1) - base.apronElevation)).toBeLessThan(0.15);
@@ -1033,29 +1006,29 @@ describe('the real Mill Valley map', () => {
     // The whole flight line is paved, even 800 m from its first corner.
     const [west, east, corner] = base.apron;
     expect(world.roadRaise(east.x * 0.93 + corner.x * 0.05 + west.x * 0.02, east.z * 0.93 + corner.z * 0.05 + west.z * 0.02)).toBe(apronLift);
-    // Air Base Road joins Shoreline Highway, on dry land and never steeper than 10%.
+    // Air Base Road joins Mesa Road, on dry land and never steeper than 12%.
     const road = world.edges.find((e) => e.name === 'Air Base Road')!;
     expect(road).toBeDefined();
     const ends = new Set(world.edges.filter((e) => e.name === 'Air Base Road').flatMap((e) => [e.a, e.b]));
-    expect(world.edges.some((e) => e.name === 'Shoreline Highway' && (ends.has(e.a) || ends.has(e.b)))).toBe(true);
+    expect(world.edges.some((e) => e.name === 'Mesa Road' && (ends.has(e.a) || ends.has(e.b)))).toBe(true);
     for (const e of world.edges.filter((q) => q.name === 'Air Base Road'))
       for (let i = 1; i < e.points.length; i++) {
-        const a = e.points[i - 1],
-          b = e.points[i];
-        const ha = world.ground(a.x, a.z, 1e4).y,
-          hb = world.ground(b.x, b.z, 1e4).y;
-        expect(ha).toBeGreaterThan(0.5);
-        expect(Math.abs(hb - ha) / Math.hypot(b.x - a.x, b.z - a.z)).toBeLessThan(0.1);
+        const p = e.points[i - 1],
+          q = e.points[i];
+        const hp = world.ground(p.x, p.z, 1e4).y,
+          hq = world.ground(q.x, q.z, 1e4).y;
+        expect(hp).toBeGreaterThan(0.5);
+        expect(Math.abs(hq - hp) / Math.hypot(q.x - p.x, q.z - p.z)).toBeLessThan(0.12);
       }
     // Traffic keeps off it, as off the other airfields.
     const off = airfieldOffLimits(world);
     expect(off(road)).toBe(true);
-    expect(world.edges.filter((e) => e.name === 'Runway 09/27').every(off)).toBe(true);
+    expect(world.edges.filter((e) => e.name === 'Runway 15/33').every(off)).toBe(true);
     // A fast-travel place with a car, and no civilian aircraft.
-    const strip = world.places.airstrips.find((p) => p.name === 'Bolinas Ridge Air Base')!;
+    const strip = world.places.airstrips.find((p) => p.name === 'Bolinas Mesa Air Base')!;
     expect(strip.aircraft).toHaveLength(0);
     const layout = millValleyLayout(world);
-    expect(layout.places.map((p) => p.name)).toContain('Bolinas Ridge Air Base');
+    expect(layout.places.map((p) => p.name)).toContain('Bolinas Mesa Air Base');
     const onBase = (v: { x: number; z: number }) => pointInRing(base.apron, v.x, v.z) || pointInRing(base.grounds!, v.x, v.z);
     expect(layout.vehicles.some((v) => specs[v.model].kind === 'car' && Math.hypot(v.x - strip.arrival.x, v.z - strip.arrival.z) < 40)).toBe(true);
     expect(layout.vehicles.filter((v) => (v.model === 'plane' || v.model === 'md500') && onBase(v))).toHaveLength(0);

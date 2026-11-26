@@ -213,7 +213,10 @@ export function fitPlayground(ring: Point[], kinds: ParkKind[], angle: number, v
 export function layOutParks(world: MillValley): ParkLayout {
   const data = world.parks;
   const pieces: Piece[] = [];
-  const pitches: Pitch[] = data.pitches.map((p) => ({ sport: p.sport, ring: p.ring, rect: minAreaRect(p.ring) }));
+  // A "tennis court" mapped shorter than 12 m (a practice wall's patch) is too small to draw as one.
+  const pitches: Pitch[] = data.pitches
+    .map((p) => ({ sport: p.sport, ring: p.ring, rect: minAreaRect(p.ring) }))
+    .filter((p) => p.sport !== 'tennis' || p.rect.length >= 12);
   pitches.forEach((p, i) => pieces.push(...pitchPieces(p, i)));
   const mapped = data.items.filter((i) => i.kind !== 'bench' && i.kind !== 'picnicTable' && i.kind !== 'fountain');
   const playgrounds: Playground[] = data.playgrounds.map((g, i) => {

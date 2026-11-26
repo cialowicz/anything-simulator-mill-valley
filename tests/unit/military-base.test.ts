@@ -1,4 +1,4 @@
-// Bolinas Ridge Air Base's buildings (specs/38-military-base.md).
+// Bolinas Mesa Air Base's buildings (specs/38-military-base.md).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseMap, pointInRing, type MapJson } from '../../src/world/map';
@@ -14,9 +14,9 @@ const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + b
 const base = world.airfields.find((f) => f.military)!;
 
 describe('the base', () => {
-  it('is Bolinas Ridge Air Base, with a flight line and grounds', () => {
+  it('is Bolinas Mesa Air Base, with a flight line and grounds', () => {
     expect(base).toBeDefined();
-    expect(base.name).toBe('Bolinas Ridge Air Base');
+    expect(base.name).toBe('Bolinas Mesa Air Base');
     expect(base.grounds!.length).toBe(4);
   });
 });

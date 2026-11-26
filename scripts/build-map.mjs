@@ -12,7 +12,7 @@ import { area, project, rawDir } from './map-area.mjs';
 import { decodePng, encodePng } from './png.mjs';
 import { airfield, grading, sites } from './airfield.mjs';
 import { gradeChain, gradeRoads, gradedKinds } from './road-grading.mjs';
-import { shapeCoast } from './coastline.mjs';
+import { carveFjords, fjordLakes, shapeCoast } from './coastline.mjs';
 import { cutThrough } from './cuts.mjs';
 import { shapeShore } from './shoreline.mjs';
 import { cutOutPonds, insideRing as inPond, liftOverWater, pondLevel } from './ponds.mjs';
@@ -109,6 +109,29 @@ function heightAt(x, z, grid = heights) {
 const osm = JSON.parse(await readFile(new URL('osm.json', rawDir)));
 const ways = osm.elements.filter((e) => e.type === 'way' && e.geometry);
 const toPoints = (geometry) => geometry.map(({ lat, lon }) => project(lat, lon));
+
+// The watershed's lakes, open to the sea: drowned into fjords, joined down their chain and out
+// to the sea (see coastline.mjs).
+{
+  const lakeRing = (name) => {
+    const found = ways.filter((w) => w.tags?.name === name && (w.tags.natural === 'water' || w.tags.landuse === 'reservoir'));
+    if (!found.length) throw new Error(`Fjord lake ${name} is missing from OpenStreetMap`);
+    return toPoints(found.sort((a, b) => b.geometry.length - a.geometry.length)[0].geometry);
+  };
+  const rings = new Map([...fjordLakes.chain, ...Object.keys(fjordLakes.outlets)].map((name) => [name, lakeRing(name)]));
+  // Each lake joins the next by the shortest channel between their shores.
+  const channels = [];
+  for (let i = 1; i < fjordLakes.chain.length; i++) {
+    const a = rings.get(fjordLakes.chain[i - 1]),
+      b = rings.get(fjordLakes.chain[i]);
+    let best = null;
+    for (const p of a) for (const q of b) if (!best || Math.hypot(p.x - q.x, p.z - q.z) < best.d) best = { d: Math.hypot(p.x - q.x, p.z - q.z), p, q };
+    channels.push([best.p, best.q]);
+  }
+  for (const line of Object.values(fjordLakes.outlets)) channels.push(line.map(([x, z]) => ({ x, z })));
+  const carved = carveFjords({ heights, cols, rows, minX, minZ, cell: CELL }, coast, { lakes: [...rings.values()], channels });
+  console.log(`Fjords: ${[...rings.keys()].join(', ')} drowned, ${((carved * CELL * CELL) / 1e6).toFixed(2)} km² below the sea`);
+}
 const inGrid = (p) =>
   p.x > minX + 1 && p.z > minZ + 1 && p.x < minX + (cols - 2) * CELL && p.z < minZ + (rows - 2) * CELL;
 // On the island: not within 15 m of the made-up coastline, nor on ground it sank into the sea.
@@ -325,7 +348,13 @@ const byRemovedDeck = (x, z) => {
 if (leaving.size) console.log(`Bridges leaving the map: ${[...new Set([...leaving].map((w) => w.tags.name ?? w.id))].join(', ')} (${leaving.size} ways)`);
 roadWays = roadWays.filter((w) => !leaving.has(w));
 // A bridge the made-up coast cuts would end in mid-air: it goes, and its road stops at the shore.
-roadWays = roadWays.filter((w) => !isBridge(w.tags) || toPoints(w.geometry).every(inside));
+// Its ends are remembered, so the roads that led onto it are trimmed back like any cut road.
+const cutBridgeEnds = new Set();
+roadWays = roadWays.filter((w) => {
+  if (!isBridge(w.tags) || toPoints(w.geometry).every(inside)) return true;
+  cutBridgeEnds.add(w.nodes[0]).add(w.nodes[w.nodes.length - 1]);
+  return false;
+});
 
 // `oneway=-1` ways run against the way they're drawn: turn them around.
 for (const w of roadWays)
@@ -421,6 +450,54 @@ if (removedDecks.length) {
     }
   }
   if (pruned) console.log(`Pruned ${pruned} motorway and ramp stubs that led onto the removed bridge`);
+}
+
+// Roads the made-up coast cuts end at its shore. A driveable one that now leads nowhere goes,
+// back to its last junction, so no road runs into the sea: US 101 ends at its Greenbrae
+// interchange, Shoreline Highway where Bolinas–Fairfax Road turns off. Trails may still end at a beach.
+{
+  const ends = new Set([...nodeIndex].filter(([id]) => (typeof id === 'string' && id.startsWith('coast:')) || cutBridgeEnds.has(id)).map(([, i]) => i));
+  const degree = new Map();
+  const count = (n, by) => degree.set(n, (degree.get(n) ?? 0) + by);
+  for (const e of edges) count(e.a, 1), count(e.b, 1);
+  // A road that stopped where a cut-off bridge began ends beside the made-up sea too.
+  const bySea = (p) => {
+    for (const r of [30, 80, 150])
+      for (let a = 0; a < 8; a++) {
+        const x = p.x + Math.cos((a * Math.PI) / 4) * r,
+          z = p.z + Math.sin((a * Math.PI) / 4) * r;
+        const k = Math.round((z - minZ) / CELL) * cols + Math.round((x - minX) / CELL);
+        if (k >= 0 && k < coast.inland.length && coast.inland[k] < 0) return true;
+      }
+    return false;
+  };
+  for (const e of edges)
+    if (e.kind <= 6 || e.kind === 9)
+      for (const [n, p] of [
+        [e.a, e.points[0]],
+        [e.b, e.points[e.points.length - 1]],
+      ])
+        if (degree.get(n) === 1 && bySea(p)) ends.add(n);
+  let trimmed = 0;
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (let i = edges.length - 1; i >= 0; i--) {
+      const e = edges[i];
+      if (e.kind > 6 && e.kind !== 9) continue;
+      const loose = (n) => ends.has(n) && degree.get(n) === 1;
+      if (!loose(e.a) && !loose(e.b)) continue;
+      edges.splice(i, 1);
+      for (let k = wayEdges.length - 1; k >= 0; k--) {
+        if (wayEdges[k].edge === i) wayEdges.splice(k, 1);
+        else if (wayEdges[k].edge > i) wayEdges[k].edge--;
+      }
+      count(e.a, -1), count(e.b, -1);
+      ends.add(e.a), ends.add(e.b);
+      trimmed++;
+      changed = true;
+    }
+  }
+  if (trimmed) console.log(`Trimmed ${trimmed} road pieces back from the made-up coast`);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -630,11 +707,12 @@ function removeEdges(drop) {
   edges.length = 0;
   edges.push(...kept);
 }
-// A carved airfield: footpaths and trails across its pad go, then its runway and taxiway.
+// A carved airfield: footpaths and trails across its pad go (and on a site that takes over
+// what stands there, its roads too), then its runway and taxiway.
 for (const f of carved) {
   const drop = new Set();
   for (const e of edges) {
-    if (e.kind < 7) continue;
+    if (e.kind < 7 && !f.clears) continue;
     if (resample(e.points, 3).some((p) => f.padAt(p.x, p.z).distance < 3)) drop.add(e);
   }
   removeEdges(drop);
@@ -766,7 +844,7 @@ for (const f of carved) {
     return f.apronElevation + (street - f.apronElevation) * ease;
   });
   addPath(path, 4, 7, f.road, best);
-  f.join = { node: best, distance: Math.round(bestD), street: edges.find((e) => e.a === best || e.b === best)?.name };
+  f.join = { node: best, distance: Math.round(bestD), street: f.street ?? edges.find((e) => e.a === best || e.b === best)?.name };
 }
 for (let k = 0; k < heights.length; k++) {
   if (graded.road[k]) cover[k] |= ROAD_BIT;
@@ -776,6 +854,8 @@ for (let k = 0; k < heights.length; k++) {
 // Carved airfields: the pad on its plane, then cut and fill slopes out to the natural ground.
 // `carvedCells` marks the pad, its edge, and everywhere the ground moved, for clearing trees.
 const carvedCells = new Uint8Array(cols * rows);
+/** Buildings an airfield took over (see a site's `clears`). */
+const cleared = new Set();
 for (const f of carved) {
   const { x: bx, z: bz, reach } = f.box;
   const c0 = Math.max(0, Math.floor((bx - reach - minX) / CELL)),
@@ -800,6 +880,8 @@ for (const f of carved) {
       // Fill that slopes gently into the sea is beach where it meets the water.
       if (f.beach && pad.distance > 0 && diff > 0.5 && want < 2.5) cover[k] = (cover[k] & 0xf0) | COVER.sand;
       else if (pad.distance === 0 || diff > 0.5) cover[k] = (cover[k] & 0xf0) | COVER.grass;
+      // A road the site took over leaves no mark on its pad.
+      if (f.clears && pad.distance === 0) cover[k] &= ~ROAD_BIT;
       else if (diff < -1) cover[k] = (cover[k] & 0xf0) | COVER.rock;
       if (diff > 0) fill += diff * CELL * CELL;
       else cut -= diff * CELL * CELL;
@@ -817,15 +899,25 @@ for (const f of carved) {
   }
   const own = new Set([f.runway, 'Taxiway', f.road]);
   const roads = new Set();
+  const under = new Set();
   for (const e of edges) {
     if (e.kind > 6 || own.has(e.name)) continue;
-    if (resample(e.points, 2).some((p) => near(p) && touches(p.x, p.z))) roads.add(e.name || 'unnamed ' + kinds[e.kind]);
+    // The street its road joins stays, whatever moves beside it.
+    if (f.clears && (e.a === f.join.node || e.b === f.join.node)) continue;
+    if (resample(e.points, 2).some((p) => near(p) && touches(p.x, p.z))) roads.add(e.name || 'unnamed ' + kinds[e.kind]), under.add(e);
   }
-  if (homes || roads.size) throw new Error(`${f.name} would move the ground under ${homes} buildings and roads ${[...roads].join(', ')}`);
-  // Nor may its road run through a building.
+  // Its road may not run through a building either.
   const road = edges.find((e) => e.name === f.road);
-  const blocked = ways.filter((w) => w.tags?.building && toPoints(w.geometry).some((p) => resample(road.points, 2).some((q) => Math.hypot(p.x - q.x, p.z - q.z) < road.width / 2 + 2))).length;
-  if (blocked) throw new Error(`${f.road} runs through ${blocked} buildings`);
+  const blocked = ways.filter((w) => w.tags?.building && toPoints(w.geometry).some((p) => resample(road.points, 2).some((q) => Math.hypot(p.x - q.x, p.z - q.z) < road.width / 2 + 2)));
+  if (f.clears) {
+    // A site that takes over what stands there: those buildings and roads go.
+    for (const w of [...hit, ...blocked]) cleared.add(w.id);
+    removeEdges(under);
+    f.cleared = { buildings: new Set([...hit, ...blocked].map((w) => w.id)).size, roads: [...roads] };
+  } else {
+    if (homes || roads.size) throw new Error(`${f.name} would move the ground under ${homes} buildings and roads ${[...roads].join(', ')}`);
+    if (blocked.length) throw new Error(`${f.road} runs through ${blocked.length} buildings`);
+  }
   f.earthworks = { cut: Math.round(cut), fill: Math.round(fill), deepest: +deepest.toFixed(1) };
 }
 
@@ -974,7 +1066,7 @@ let measuredCount = 0;
 const buildings = [];
 for (const w of ways) {
   const t = w.tags;
-  if (!t?.building || w.geometry.length < 4) continue;
+  if (!t?.building || w.geometry.length < 4 || cleared.has(w.id)) continue;
   let ring = toPoints(w.geometry).slice(0, -1);
   // A removed bridge's towers are mapped as buildings: they go with it.
   if (!ring.every(inside) || ring.some((p) => byRemovedDeck(p.x, p.z))) continue;
@@ -1658,6 +1750,7 @@ const towns = [
   { name: 'Muir Beach', lat: 37.8609, lon: -122.5768, street: 'Pacific Way' },
   { name: 'Sausalito', lat: 37.8566, lon: -122.4782, street: 'Bridgeway' },
   { name: 'Tiburon', lat: 37.8735, lon: -122.4566, street: 'Tiburon Boulevard' },
+  { name: 'Bolinas', lat: 37.9094, lon: -122.6862, street: 'Wharf Road' },
 ].map(({ name, lat, lon, street }) => ({ name, ...curbsideOf(project(lat, lon), street) }));
 
 const places = {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error: a plain JavaScript build script
-import { shapeCoast } from '../../scripts/coastline.mjs';
+import { carveFjords, shapeCoast } from '../../scripts/coastline.mjs';
 
 type Ground = (x: number, z: number) => number;
 
@@ -147,5 +147,96 @@ describe('an edge that is already open water', () => {
     // Deepening fades in with depth, so the waterline doesn't step.
     const shore = (depth - 151) / cell;
     expect(lowered[Math.round(shore) * grid.cols + 10]).toBe(0);
+  });
+});
+
+describe('a coast cut along a line across the land', () => {
+  // The same land, cut along a line running east and bending north-east: land keeps to its
+  // south (the right of the line's direction). North of it is sea, however far away.
+  const line = [
+    [-2000, 1500],
+    [3000, 1500],
+    [6000, 900],
+    [10000, 900],
+  ];
+  const g: Ground = (x, z) => plateau(x, z) + (3000 - z) * 0.002;
+  const grid = gridOf(g);
+  const original = grid.heights.slice();
+  const { inland, face } = shapeCoast(grid, { edges: { cuts: [{ line, wiggle: 250 }] }, seed: 5 });
+  const at = (x: number, z: number) => grid.heights[Math.round(z / cell) * grid.cols + Math.round(x / cell)];
+
+  it('makes everything on the far side of the line sea, the far reaches deep', () => {
+    for (let x = 0; x <= width; x += 200) {
+      expect(at(x, 0), `${x}`).toBeLessThanOrEqual(-20);
+      expect(at(x, 300), `${x}`).toBeLessThan(0);
+    }
+  });
+
+  it('leaves the land well south of the line untouched', () => {
+    for (let r = 2600 / cell; r < grid.rows; r += 9)
+      for (let c = 0; c < grid.cols; c += 9) expect(grid.heights[r * grid.cols + c]).toBe(original[r * grid.cols + c]);
+  });
+
+  it('puts the coastline within the wiggle of the line, following its bend', () => {
+    for (const [x, z] of [
+      [1500, 1500],
+      [7500, 900],
+    ]) {
+      let shore = -1;
+      for (let d = -600; d <= 600; d += cell)
+        if (at(x, z + d) > 0) {
+          shore = z + d;
+          break;
+        }
+      expect(Math.abs(shore - z), `${x}`).toBeLessThan(250 + 60);
+    }
+  });
+
+  it('ends the plateau in a sea cliff and the valley in a beach', () => {
+    // A cliff face on the plateau's stretch, none on the valley's.
+    let west = 0,
+      east = 0;
+    for (let k = 0; k < face.length; k++) {
+      if (!face[k]) continue;
+      const x = (k % grid.cols) * cell;
+      if (x < 2500) west++;
+      if (x > 6000) east++;
+    }
+    expect(west).toBeGreaterThan(100);
+    expect(east).toBe(0);
+    // Inland of the line, how far inland only grows walking south.
+    for (let c = 0; c < grid.cols; c += 37)
+      for (let r = 1500 / cell; r < 2400 / cell; r++) expect(inland[r * grid.cols + c]).toBeGreaterThanOrEqual(inland[(r - 1) * grid.cols + c] - 0.01);
+  });
+});
+
+describe('lakes drowned into fjords', () => {
+  // A lake 200 m up in a high valley, 1 km south of the sea; the hills around it at 300 m.
+  const g: Ground = (x, z) => (z < 600 ? -20 : 300 - 100 * Math.exp(-(((x - 4000) / 600) ** 2)));
+  const grid = gridOf(g);
+  const lake = Array.from({ length: 16 }, (_, i) => ({ x: 4000 + Math.cos((i * Math.PI) / 8) * 250, z: 2000 + Math.sin((i * Math.PI) / 8) * 400 }));
+  const before = grid.heights.slice();
+  const coast = { inland: new Float32Array(grid.cols * grid.rows).fill(1e4), lowered: new Uint8Array(grid.cols * grid.rows), face: new Uint8Array(grid.cols * grid.rows) };
+  carveFjords(grid, coast, { lakes: [lake], channels: [[{ x: 4000, z: 1600 }, { x: 4000, z: 300 }]] });
+  const at = (x: number, z: number) => grid.heights[Math.round(z / cell) * grid.cols + Math.round(x / cell)];
+  const k = (x: number, z: number) => Math.round(z / cell) * grid.cols + Math.round(x / cell);
+
+  it('drowns the lake below the sea, deepest in the middle', () => {
+    expect(at(4000, 2000)).toBeLessThan(-10);
+    expect(at(4000, 2000)).toBeLessThan(at(4000 + 200, 2000));
+    expect(at(4000 + 200, 2000)).toBeLessThan(0);
+    expect(coast.inland[k(4000, 2000)]).toBeLessThan(0);
+  });
+
+  it('joins it to the sea by a channel below the water all the way', () => {
+    for (let z = 300; z <= 1700; z += 25) expect(at(4000, z), `${z}`).toBeLessThan(0);
+  });
+
+  it('rises from the water in steep walls up to the hills, leaving the hills alone', () => {
+    // 60 m from the lake's side, the wall is still well below the old ground.
+    expect(at(4000 + 250 + 60, 2000)).toBeLessThan(before[k(4000 + 250 + 60, 2000)] - 50);
+    expect(at(4000 + 250 + 60, 2000)).toBeGreaterThan(0);
+    expect(coast.face[k(4000 + 250 + 60, 2000)]).toBe(1);
+    expect(at(4000 + 1500, 2000)).toBe(before[k(4000 + 1500, 2000)]);
   });
 });

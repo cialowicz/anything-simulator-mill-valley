@@ -1,19 +1,13 @@
-// The game's three airfields, all fictional.
+// The game's airfields, both fictional.
 //
 // Richardson Bay Airfield: a strip on fill in Richardson Bay, along the Tiburon shore beside
 // McKegney Field, its runway running north-west to south-east with the coast. Mill Valley has
 // no airport, so the game builds one where it collides with no real road or building. A
 // causeway runs along the fill's inner edge and ashore at Blackie's Pasture.
 //
-// Stinson Beach Airport: a coastal strip in the style of Shelter Cove, on the low ground
-// between Stinson Beach's park and the surf, running into the headland where the sand ends.
-// It is carved into the real terrain: the pad follows the ground's own gentle grade, and cut
-// and fill slopes meet the natural ground (see `grading`).
-//
-// Bolinas Ridge Air Base: a military base on a coastal plain built out from the made-up north
-// coast below the north-west headland, where the real land would carry on and there is no
-// flat ground (specs/38-military-base.md). Its pad is level at a set height, its fill slopes
-// into the sea gently as beach and shelf, and behind its flight line lie the base's grounds.
+// Bolinas Mesa Air Base: a military base on the Bolinas mesa (specs/38-military-base.md),
+// carved into the real ground: the pad follows the mesa's own gentle grade, and cut and fill
+// slopes meet the natural ground (see `grading`). Behind its flight line lie the base's grounds.
 export const sites = [
   {
     name: 'Richardson Bay Airfield',
@@ -34,62 +28,34 @@ export const sites = [
     causeway: [{ x: 5090, z: 1404 }],
   },
   {
-    name: 'Stinson Beach Airport',
-    runway: 'Runway 14/32',
-    road: 'Airport Road',
-    kind: 'graded',
-    center: { x: -8000, z: 1300 },
-    // Heading of runway 14; runway 32 is the reciprocal.
-    heading: (135 * Math.PI) / 180,
-    length: 900,
-    width: 30,
-    /** Mown shoulders either side of the runway, and overruns past each end, leveled with it. */
-    shoulder: 10,
-    /**
-     * The apron, on the inland side: along the runway × away from it, centered `at` meters
-     * toward the runway's second end (clear of the beach park's buildings).
-     */
-    apron: { along: 140, depth: 75, at: 150 },
-  },
-  {
-    name: 'Bolinas Ridge Air Base',
-    runway: 'Runway 09/27',
+    name: 'Bolinas Mesa Air Base',
+    runway: 'Runway 15/33',
     road: 'Air Base Road',
     kind: 'graded',
     military: true,
-    center: { x: -10200, z: -3660 },
-    // Runway 09 heads east; 27 is the reciprocal.
-    heading: Math.PI / 2,
+    // On the open western half of the Bolinas mesa, west-north-west of the town, clear of the
+    // Big Mesa's houses; the mesa is about 60 m up and nearly flat.
+    center: { x: -15400, z: -900 },
+    // Heading of runway 15 (south-south-east); 33 is the reciprocal.
+    heading: (150 * Math.PI) / 180,
     length: 2400,
     width: 45,
     shoulder: 10,
-    /** Level at this height, rather than fitted to the ground. */
-    elevation: 6,
-    /** The base lies south of the runway, in the bay east of the headland. */
-    side: 1,
-    /** Fill slopes into the sea at 1 in 8, as beach and a sandy shelf. */
-    fill: 0.125,
+    /** The base lies east-north-east of the runway, inland. */
+    side: -1,
+    /** Level, so the runway and the 800 m flight line beside it meet without a step. */
+    level: true,
     /** The flight line: concrete along the runway. */
-    apron: { along: 800, depth: 120, at: 800 },
+    apron: { along: 800, depth: 120, at: 100 },
     /** The grounds: level lawn behind the flight line, as long as it, for the buildings. */
     grounds: { depth: 260 },
     /**
-     * A level shelf this wide beside the runway on the base's side, from the runway's west end
-     * to the flight line, cut into the headland's foot for the road: the gate is where the shelf
-     * meets the flight line.
+     * The base takes over what stands on its pad: the north-west stretch of Mesa Road, the
+     * sewage ponds and a few scattered buildings go (the user's choice), instead of the build
+     * refusing to move them.
      */
-    shelf: 25,
-    /**
-     * The road from the runway's west end down the west shore, just above the water, to
-     * Shoreline Highway where it ends at the made-up coast.
-     */
-    via: [
-      { x: -11360, z: -3540 },
-      { x: -11385, z: -3200 },
-      { x: -11392, z: -2800 },
-      { x: -11385, z: -2400 },
-    ],
-    street: 'Shoreline Highway',
+    clears: true,
+    street: 'Mesa Road',
   },
 ];
 
@@ -182,9 +148,11 @@ function graded(site, base, along, { fx, fz, rx, rz }, heightAt) {
       ste += t * e;
     }
   const fitted = Math.max(-grading.maxGrade, Math.min(grading.maxGrade, (n * ste - st * se) / (n * stt - st * st)));
-  const level = site.elevation !== undefined;
+  // A level site: at a set height, or at the ground's mean (so the runway and a long flight line
+  // beside it share one plane, with no step between them).
+  const level = site.elevation !== undefined || site.level;
   const grade = level ? 0 : fitted;
-  const elevation = level ? site.elevation : Math.max(se / n - (grade * st) / n, grading.minElevation + (Math.abs(grade) * length) / 2);
+  const elevation = site.elevation ?? Math.max(se / n - (grade * st) / n, grading.minElevation + (Math.abs(grade) * length) / 2);
   const at = size.at ?? 0;
   const apron = [
     along(at - size.along / 2, side * half),
@@ -210,7 +178,7 @@ function graded(site, base, along, { fx, fz, rx, rz }, heightAt) {
   // The road's own path, gate first, before it heads for the nearest street (or `site.street`).
   const route = shelf ? [gate, along(-length / 2 + 20, side * (half + shelf / 2)), ...(site.via ?? [])] : [gate];
   // Where you arrive: inside the gate.
-  const arrival = shelf ? along(shelfEnd + 30, side * (half + 35)) : null;
+  const arrival = shelf ? along(shelfEnd + 30, side * (half + 35)) : back ? along(at + 22, side * (half + size.depth + back - 14)) : null;
   // The apron is level at the runway's height beside it.
   const apronElevation = elevation + grade * at;
   // In the runway's own frame: t along it, s across (positive to the right).
@@ -247,6 +215,7 @@ function graded(site, base, along, { fx, fz, rx, rz }, heightAt) {
     side,
     fill,
     beach: site.fill !== undefined,
+    clears: Boolean(site.clears),
     padAt,
     box: { x: center.x, z: center.z, reach },
   };

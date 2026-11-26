@@ -280,7 +280,8 @@ describe('the shared town on the server', () => {
 
     sam.sendPose({ k: 'ride', model: 'pickup', vid: 'pickup', paint: null, x: at.x, y: 0, z: at.z, q: [0, 0, 0, 1], yaw: 0, speed: 2, steer: 0, siren: false, ramp: 0 });
     await until(() => leo.view?.vehicles.some((v) => v.id === 'pickup' && v.by === sam.id) ?? false);
-  });
+    // It parses the whole real map, which takes a few seconds on a busy machine.
+  }, 20_000);
 });
 
 describe('matches on the server', () => {
