@@ -6,7 +6,7 @@ test.use({ deviceScaleFactor: 0.5 });
 type Sim = {
   game: import('../../src/gameplay/simulation').Simulation;
   world: import('../../src/world/map').MillValley;
-  vehicles: Map<string, { exhaust: 'steam' | 'smoke' | null }>;
+  vehicles: Map<string, { exhaust: 'steam' | 'smoke' | null; panesBroken: number }>;
 };
 
 test('crash the Maluch into a wall: it loses condition and smokes, and R tows it back', async ({ page, browserName }) => {
@@ -57,9 +57,13 @@ test('crash the Maluch into a wall: it loses condition and smokes, and R tows it
   await expect(page.locator('#details')).toContainText(`${Math.round(hurt)}% condition`);
   const exhaust = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.vehicles.get('mine')!.exhaust);
   expect(['steam', 'smoke']).toContain(exhaust);
+  // Hitting a wall that hard breaks glass.
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.vehicles.get('mine')!.panesBroken)).toBeGreaterThan(0);
 
   await page.keyboard.press('Backspace');
   await advanceTime(page, 300);
   await expect(page.locator('#details')).toContainText('100% condition');
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('mine')!.dents.length)).toBe(0);
+  await advanceTime(page, 100);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.vehicles.get('mine')!.panesBroken)).toBe(0);
 });

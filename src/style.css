@@ -1312,9 +1312,14 @@ body.touch-play {
   width: 4.8rem;
   height: 4.8rem;
 }
-#touch .tb-aim {
+#touch .tb-aim,
+#touch .tb-car {
   right: calc(var(--right) + 5.6rem);
   bottom: calc(var(--bottom) + 5.2rem);
+}
+/* Nightcar and Webcar are long words for a round button. */
+#touch .tb-car {
+  font-size: 0.68rem;
 }
 #touch .tb-reload,
 #touch .tb-dive,

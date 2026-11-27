@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { conditionLoss, dent, damageRules, engineAt, enginePower, stage } from '../../src/gameplay/damage';
+import { breakPane, conditionLoss, dent, damageRules, engineAt, enginePower, shattered, stage, type Pane } from '../../src/gameplay/damage';
+import { carModel } from '../../src/world/models';
+import type { CarSpec } from '../../src/gameplay/vehicles';
 import { specs } from '../../src/gameplay/vehicles';
 import type { Simulation } from '../../src/gameplay/simulation';
 import { hold, testGame } from './helpers';
@@ -107,5 +109,66 @@ describe('dents', () => {
   it('smokes from the Maluch’s rear engine and every other car’s front', () => {
     expect(engineAt(specs.maluch)[2]).toBeGreaterThan(0.5);
     expect(engineAt(specs.sedan)[2]).toBeLessThan(-0.5);
+  });
+});
+
+describe('broken glass', () => {
+  const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !s.bike && !['humvee', 'tank', 'webcar'].includes(s.style));
+  const centerOf = (positions: number[], p: Pane) => {
+    let x = 0,
+      y = 0,
+      z = 0;
+    const n = (p.end - p.start) || 1;
+    for (let v = p.start; v < p.end; v++) {
+      x += positions[v * 3];
+      y += positions[v * 3 + 1];
+      z += positions[v * 3 + 2];
+    }
+    return [x / n, y / n, z / n] as [number, number, number];
+  };
+
+  it('knows every car’s window panes: a windshield in front, and the rest', () => {
+    for (const spec of cars) {
+      const m = carModel(spec);
+      expect(m.panes?.length, spec.style).toBeGreaterThanOrEqual(3);
+      const shield = m.panes!.filter((p) => p.kind === 'windshield');
+      expect(shield.length, spec.style).toBe(1);
+      // The windshield is the frontmost pane.
+      const zs = m.panes!.map((p) => centerOf(m.body.positions, p)[2]);
+      expect(centerOf(m.body.positions, shield[0])[2]).toBe(Math.min(...zs));
+    }
+  });
+
+  it('a hard hit beside a pane breaks it, a bump or a far hit doesn’t, and a bullet breaks one it hits', () => {
+    const m = carModel(specs.sedan as CarSpec);
+    const side = m.panes!.find((p) => p.kind === 'window')!;
+    const at = centerOf(m.body.positions, side);
+    const near: [number, number, number] = [at[0], at[1] - 0.5, at[2]];
+    const hard = shattered(m.panes!, m.body.positions, { point: near, normal: [-Math.sign(at[0]), 0, 0], depth: (10 - damageRules.free) * damageRules.dentPerSpeed }, new Set());
+    expect(hard).toContain(m.panes!.indexOf(side));
+    expect(shattered(m.panes!, m.body.positions, { point: near, normal: [-1, 0, 0], depth: 0.02 }, new Set())).toEqual([]);
+    expect(shattered(m.panes!, m.body.positions, { point: [at[0], 0.2, at[2] + 30], normal: [-1, 0, 0], depth: 0.25 }, new Set())).toEqual([]);
+    // A pistol round (a dent of 6 cm) right on the glass.
+    expect(shattered(m.panes!, m.body.positions, { point: at, normal: [-1, 0, 0], depth: 0.06 }, new Set())).toContain(m.panes!.indexOf(side));
+    // Already broken: not again.
+    expect(shattered(m.panes!, m.body.positions, { point: at, normal: [-1, 0, 0], depth: 0.06 }, new Set([m.panes!.indexOf(side)]))).not.toContain(m.panes!.indexOf(side));
+  });
+
+  it('knocks a side window out and crazes the windshield white', () => {
+    const m = carModel(specs.sedan as CarSpec);
+    const positions = Float32Array.from(m.body.positions),
+      colors = Uint8Array.from(m.body.colors);
+    const side = m.panes!.findIndex((p) => p.kind === 'window'),
+      shield = m.panes!.findIndex((p) => p.kind === 'windshield');
+    breakPane(positions, colors, m.panes![side]);
+    breakPane(positions, colors, m.panes![shield]);
+    // The window's triangles collapse to nothing.
+    const p = m.panes![side];
+    for (let v = p.start + 1; v < p.end; v++) for (let k = 0; k < 3; k++) expect(positions[v * 3 + k]).toBeCloseTo(positions[p.start * 3 + k], 6);
+    // The windshield stays, paler.
+    const w = m.panes![shield];
+    const light = (c: ArrayLike<number>, v: number) => c[v * 4] + c[v * 4 + 1] + c[v * 4 + 2];
+    for (let v = w.start; v < w.end; v++) expect(light(colors, v)).toBeGreaterThan(light(m.body.colors, v) + 60);
+    expect(positions[w.start * 3]).toBeCloseTo(m.body.positions[w.start * 3], 5);
   });
 });

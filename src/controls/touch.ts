@@ -2,6 +2,7 @@
 // what shows): the movement stick, look by dragging, the buttons, the ☰ options menu and the
 // ⋯ actions menu. Each finger keeps the control it started on until it lifts, so you can walk,
 // look and jump at once. Shown only while body has `touch-play` (input.ts sets it).
+import { heroCars } from '../gameplay/heroes';
 import type { Simulation } from '../gameplay/simulation';
 import {
   knobOffset,
@@ -51,6 +52,7 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false): To
     ...(spec?.kind === 'boat' ? { boat: spec.drive === 'sail' ? ('sail' as const) : ('power' as const), capsized: (game.boat?.body.up.y ?? 1) < 0.6 } : {}),
     retry: retry && game.mode !== 'passenger',
     lobby,
+    heroCar: game.hero ? heroCars[game.hero] : undefined,
   };
 }
 

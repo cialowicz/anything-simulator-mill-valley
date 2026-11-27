@@ -40,6 +40,7 @@ Laid out like Minecraft on the iPad. The controls show only while playing with t
 | Bottom right | **Reload** | R. Shown with a gun in hand. |
 | Bottom right | **Weapon** | Cycles holstered, bat, pistol, shotgun and rifle. On foot only. |
 | Bottom right | **Dive** | C while held. Shown while swimming. |
+| Bottom right | **Nightcar** / **Webcar** | F: calls the hero's car to his side (specs/37-superheroes.md). Shown on foot as Brooding Benevolent Billionaire or Webshot, not while swimming or falling. It takes Aim's place, which heroes never need. |
 | Bottom right | **Horn** (**Bell** on a bicycle) | H. Shown in a car without a mounted weapon. |
 | Bottom right | **Retry** | R. Shown in a car, truck or bike while a time trial can be raced again (specs/24-activities.md). |
 | Bottom right | **⋯ Actions** | Opens the actions menu. |

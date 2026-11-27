@@ -1,5 +1,6 @@
 // Shapes returned by the low-poly model library. All meshes are in the model frame described
 // in src/gameplay/vehicles.ts: meters, +x right, +y up, -z forward, origin on the ground.
+import type { Pane } from '../../gameplay/damage';
 import type { MeshData, Vec3 } from '../lowpoly';
 import type { NavLight } from '../../gameplay/nav-lights';
 import type { Fold } from '../../gameplay/gear';
@@ -29,6 +30,8 @@ export interface VehicleModel {
   halos?: MeshData;
   /** Brake lamps over the taillights, glowing while the vehicle brakes or stands. */
   brakes?: MeshData;
+  /** The body's panes of glass, by vertex, for breaking (specs/14-car-damage.md#broken-glass). */
+  panes?: Pane[];
   /** The pool of headlight thrown on the road ahead at night, by cars and motorcycles. */
   beam?: MeshData;
   /** Propeller or rotor blades centered on the origin, spinning about the z axis. */

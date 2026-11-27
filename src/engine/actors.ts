@@ -12,7 +12,7 @@ import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
 import { binocularsModel, boatModel, capeWingsModel, carModel, carParts, clawModel, flameModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
 import { beaconColor } from '../gameplay/police';
-import { dent, engineAt, stage } from '../gameplay/damage';
+import { breakPane, dent, engineAt, shattered, stage, type Dent } from '../gameplay/damage';
 import { MeshData, orientToward, type Vec3 as V } from '../world/lowpoly';
 import type { WeaponId } from '../gameplay/weapons';
 import { Animator, groundLift, joints, posePoints, skeleton, type Gesture, type Hold, type Pose, type Punch, type Skeleton, type Slash } from '../gameplay/animation';
@@ -358,6 +358,66 @@ export class VehicleRig {
   }
 }
 
+/**
+ * A car body's own damage (specs/14-car-damage.md): dents pressed in, and the panes they break,
+ * a side window knocked out or the windshield crazed. On its own copy of the body mesh.
+ */
+export class BodyDamage {
+  private readonly original: Float32Array;
+  private readonly positions: Float32Array;
+  private readonly colors: Uint8Array;
+  private readonly broken = new Set<number>();
+  /** How many dents are pressed in. */
+  count = 0;
+
+  constructor(
+    private readonly mesh: Mesh,
+    private readonly model: VehicleModel,
+  ) {
+    this.original = Float32Array.from(model.body.positions);
+    this.positions = this.original.slice();
+    this.colors = Uint8Array.from(model.body.colors);
+  }
+
+  /** Presses in each dent, breaking the glass it reaches. */
+  add(dents: readonly Dent[]) {
+    if (!dents.length) return;
+    let recolor = false;
+    for (const d of dents) {
+      dent(this.positions, this.original, d);
+      for (const i of shattered(this.model.panes ?? [], this.original, d, this.broken)) {
+        this.broken.add(i);
+        const pane = this.model.panes![i];
+        breakPane(this.positions, this.colors, pane);
+        if (pane.kind === 'windshield') recolor = true;
+      }
+      this.count++;
+    }
+    this.mesh.setPositions(this.positions);
+    if (recolor) this.mesh.setColors32(this.colors);
+    this.mesh.update();
+  }
+
+  /** Good as new: repaired, or towed back. */
+  reset() {
+    if (!this.count) return;
+    this.positions.set(this.original);
+    this.mesh.setPositions(this.positions);
+    if (this.broken.size) {
+      this.colors.set(this.model.body.colors);
+      this.mesh.setColors32(this.colors);
+    }
+    this.broken.clear();
+    this.count = 0;
+    this.mesh.update();
+  }
+
+  /** Panes broken, for checking in the browser. */
+  get panesBroken() {
+    return this.broken.size;
+  }
+}
+
 /** Your headlight beam's shadow map size for the graphics level, 0 for none (see `postFor`). */
 export const headlightShadows = { size: 0 };
 
@@ -372,9 +432,7 @@ export class PlayerVehicleActor {
   private rotorTurns = 0;
   private flash = 0;
   private beam?: Entity;
-  private original?: Float32Array;
-  private positions?: Float32Array;
-  private dented = 0;
+  private damage?: BodyDamage;
   private smoke: Smoke;
   private flames: Smoke;
 
@@ -390,10 +448,7 @@ export class PlayerVehicleActor {
     // Cars get their own body mesh so their dents are theirs alone.
     const car = spec.kind === 'car';
     this.rig = new VehicleRig(app, key, model, car);
-    if (car) {
-      this.original = Float32Array.from(model.body.positions);
-      this.positions = this.original.slice();
-    }
+    if (car && this.rig.body) this.damage = new BodyDamage(this.rig.body, model);
     this.smoke = new Smoke(app);
     this.flames = new Smoke(app);
   }
@@ -416,16 +471,16 @@ export class PlayerVehicleActor {
 
   /** Presses in any new dents, or smooths them all out after a repair. */
   private updateDents() {
-    const mesh = this.rig.body,
+    const d = this.damage,
       dents = this.entry.dents;
-    if (!mesh || !this.original || !this.positions || dents.length === this.dented) return;
-    if (dents.length < this.dented) {
-      this.positions.set(this.original);
-      this.dented = 0;
-    }
-    while (this.dented < dents.length) dent(this.positions, this.original, dents[this.dented++]);
-    mesh.setPositions(this.positions);
-    mesh.update();
+    if (!d || dents.length === d.count) return;
+    if (dents.length < d.count) d.reset();
+    d.add(dents.slice(d.count));
+  }
+
+  /** Panes of glass broken, for checking in the browser. */
+  get panesBroken() {
+    return this.damage?.panesBroken ?? 0;
   }
 
   /** Someone at the wheel (set by `lights`), for the brake lamps. */

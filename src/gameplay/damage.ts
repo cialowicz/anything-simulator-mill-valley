@@ -79,3 +79,71 @@ export function dent(positions: number[] | Float32Array, original: ArrayLike<num
     positions[i + 2] = z;
   }
 }
+
+/** A pane of glass in a car's body: its vertices `start` to `end`, and whether it's the windshield. */
+export interface Pane {
+  start: number;
+  end: number;
+  kind: 'windshield' | 'window';
+}
+
+export const glassRules = {
+  /** A dent this deep (a crash at about 7 m/s) breaks panes within `crashReach` of it, m, and a deeper one farther, up to `crashMost`. */
+  crashDepth: 0.12,
+  crashReach: 0.9,
+  crashMost: 1.6,
+  /** A shallower one (a bullet) breaks only a pane it lands on, within `shotReach`. */
+  shotDepth: 0.05,
+  shotReach: 0.45,
+  /** Crazed windshield glass, RGB. */
+  crazed: [205, 214, 218] as const,
+};
+
+/** The panes (by index) dent `d` breaks, leaving those in `broken` alone: within reach of a pane's middle or a corner. */
+export function shattered(panes: readonly Pane[], positions: ArrayLike<number>, d: Dent, broken: ReadonlySet<number>): number[] {
+  const g = glassRules;
+  const reach = d.depth >= g.crashDepth ? Math.min(g.crashMost, g.crashReach + 2 * (d.depth - g.crashDepth)) : d.depth >= g.shotDepth ? g.shotReach : 0;
+  if (reach === 0) return [];
+  const [px, py, pz] = d.point;
+  const out: number[] = [];
+  const near = (x: number, y: number, z: number) => Math.hypot(x - px, y - py, z - pz) < reach;
+  panes.forEach((p, i) => {
+    if (broken.has(i)) return;
+    // Near its middle or any of its corners.
+    let cx = 0,
+      cy = 0,
+      cz = 0;
+    for (let v = p.start; v < p.end; v++) {
+      const x = positions[v * 3],
+        y = positions[v * 3 + 1],
+        z = positions[v * 3 + 2];
+      if (near(x, y, z)) {
+        out.push(i);
+        return;
+      }
+      cx += x;
+      cy += y;
+      cz += z;
+    }
+    const n = p.end - p.start;
+    if (n > 0 && near(cx / n, cy / n, cz / n)) out.push(i);
+  });
+  return out;
+}
+
+/** Breaks a pane in a body's own copy: a side or rear window falls out, the windshield crazes white. */
+export function breakPane(positions: Float32Array | number[], colors: Uint8Array | number[], p: Pane) {
+  if (p.kind === 'windshield') {
+    const [r, g, b] = glassRules.crazed;
+    for (let v = p.start; v < p.end; v++) {
+      // Paler in a rough web, never quite even.
+      const k = 0.85 + 0.15 * Math.abs(Math.sin(v * 12.9898));
+      colors[v * 4] = Math.round(r * k);
+      colors[v * 4 + 1] = Math.round(g * k);
+      colors[v * 4 + 2] = Math.round(b * k);
+    }
+    return;
+  }
+  // Every vertex onto the first: the triangles vanish.
+  for (let v = p.start + 1; v < p.end; v++) for (let k = 0; k < 3; k++) positions[v * 3 + k] = positions[p.start * 3 + k];
+}

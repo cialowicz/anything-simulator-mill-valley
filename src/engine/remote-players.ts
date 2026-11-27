@@ -16,14 +16,14 @@ import { ridesInView, specs, type ModelId } from '../gameplay/vehicles';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import { boatModel, carModel, planeModel, type VehicleModel } from '../world/models';
-import { Smoke, VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, spinRotors, swingSails, type Hold } from './actors';
+import { BodyDamage, Smoke, VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, spinRotors, swingSails, type Hold } from './actors';
 import type { LobbyClient } from '../net/client';
 import { allyOf, playerColor, presenceRules, statusIcons, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, type Ride, type Rides } from '../gameplay/seats';
 import { BrakeLight, drawnSpinStep } from '../gameplay/graphics';
 import { weaponIds, type WeaponId } from '../gameplay/weapons';
 import type { DownedFriend } from '../gameplay/help-up';
-import { dent, engineAt, stage, type Dent } from '../gameplay/damage';
+import { engineAt, stage, type Dent } from '../gameplay/damage';
 import type { SwingMove } from '../net/outbox';
 import { punchTime, slashTime, type Punch, type Slash } from '../gameplay/animation';
 
@@ -235,9 +235,7 @@ export class RemoteVehicle {
   /** Smoke and flames from its engine, and the dents pressed into its own body (cars). */
   private readonly smoke: Smoke;
   private readonly flames: Smoke;
-  private readonly original?: Float32Array;
-  private readonly positions?: Float32Array;
-  private dents = 0;
+  private readonly damage?: BodyDamage;
 
   constructor(
     app: AppBase,
@@ -254,37 +252,22 @@ export class RemoteVehicle {
     // A car gets its own copy of its body, to dent.
     const car = spec.kind === 'car';
     this.rig = new VehicleRig(app, 'remote:' + key, built, car);
-    if (car) {
-      this.original = Float32Array.from(built.body.positions);
-      this.positions = this.original.slice();
-    }
+    if (car && this.rig.body) this.damage = new BodyDamage(this.rig.body, built);
     this.smoke = new Smoke(app);
     this.flames = new Smoke(app);
   }
 
   /** Presses in a dent its driver's vehicle took (model frame). */
   dent(d: Dent) {
-    const mesh = this.rig.body;
-    if (!mesh || !this.positions || !this.original) return;
-    dent(this.positions, this.original, d);
-    this.dents++;
-    mesh.setPositions(this.positions);
-    mesh.update();
+    this.damage?.add([d]);
   }
 
-  /** How many dents it shows. */
+  /** How many dents it shows, and panes of glass broken. */
   get dented() {
-    return this.dents;
+    return this.damage?.count ?? 0;
   }
-
-  /** Smoothed out: repaired, or towed back. */
-  private undent() {
-    const mesh = this.rig.body;
-    if (!mesh || !this.positions || !this.original) return;
-    this.positions.set(this.original);
-    this.dents = 0;
-    mesh.setPositions(this.positions);
-    mesh.update();
+  get panesBroken() {
+    return this.damage?.panesBroken ?? 0;
   }
 
   update(dt: number, p: RidePose, world: PhysicsWorld, eye: { x: number; y: number; z: number }) {
@@ -328,7 +311,7 @@ export class RemoteVehicle {
     const ramp = this.rig.model.ramp;
     if (this.rig.ramp && ramp) this.rig.ramp.setLocalEulerAngles(((ramp.closed + (ramp.open - ramp.closed) * p.ramp) * 180) / Math.PI, 0, 0);
     // Its damage: fewer dents than shown means it was repaired; steam, smoke and fire from its engine; a sooty shell.
-    if ((p.dn ?? 0) < this.dents) this.undent();
+    if (this.damage && (p.dn ?? 0) < this.damage.count) this.damage.reset();
     const s = stage(p.cd ?? 100);
     const [ex, ey, ez] = engineAt(spec);
     const at = new Vec3();
@@ -444,8 +427,8 @@ export class RemotePlayers implements Rides {
 
   /** What others' vehicles show of their damage, for checking it in the browser. */
   damage() {
-    const out: { id: string; dents: number; smoke: string | null }[] = [];
-    for (const [id, r] of this.remotes) if (r.vehicle) out.push({ id, dents: r.vehicle.dented, smoke: r.vehicle.smoking });
+    const out: { id: string; dents: number; panes: number; smoke: string | null }[] = [];
+    for (const [id, r] of this.remotes) if (r.vehicle) out.push({ id, dents: r.vehicle.dented, panes: r.vehicle.panesBroken, smoke: r.vehicle.smoking });
     return out;
   }
 
