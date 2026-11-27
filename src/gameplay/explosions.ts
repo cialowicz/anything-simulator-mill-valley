@@ -55,6 +55,7 @@ export const toughnessOf: Record<CarStyle | PlaneSpec['style'] | BoatStyle, numb
   rs6: 120,
   // Armored.
   nightcar: 250,
+  webcar: 160,
   suv: 130,
   offroad: 140,
   pickup: 140,

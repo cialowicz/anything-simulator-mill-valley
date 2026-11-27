@@ -54,7 +54,7 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 
 ## Webshot (phase 2)
 
-**1** is his webs, ready when you become him. What a click does depends on where you aim.
+**1** is his webs, ready when you become him, and **F** calls the Webcar. What a click does depends on where you aim.
 
 ### Webs
 
@@ -87,6 +87,13 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 
 - Other players see your swing line, and anyone tied up in a cocoon, on their screens too.
 - In a shared town, webs go to the server like any hit. Townspeople, animals, monsters, officers and cars stay tied up for everyone, and their cocoons come with the town's updates.
+
+### The Webcar
+
+- **F**, on foot, calls the Webcar, the way Brooding Benevolent Billionaire calls the Nightcar: it pulls up 3.5 m to his right with its side in reach, facing his way, on the first clear spot it finds (else his left, a little farther out on either side but never with its door more than 3 m from him, or ahead or behind). If it's already out, it comes to him the same way. Nobody else can call it.
+- It looks like a chunky toy car: a rounded red body with black web lines and big fenders over fat blue wheels with webbed hubs, a blue bumper all the way round, Webshot's white mask eyes rimmed in black on the front corners as headlights, a blue hood plate with a black spider and studs round it, a blue webbed grille, a big blue wing on two struts over the tail, and an open blue cockpit.
+- It's open-topped with **one seat, in the middle**, and he's in plain view driving it: seated in the cockpit from the chest up, in his suit, seen from outside by him and other players. In first person you look out from that seat.
+- 260 kW drives all four wheels: quick off the line, 60 m/s flat out, cornering at 1.05 g, and 160 points of toughness. No guns.
 
 ## Steelsuit (phase 3)
 
@@ -225,11 +232,12 @@ These checks are unit tests in `tests/unit/heroes.test.ts`, `tests/unit/characte
 | Wingblades | As Brooding Benevolent Billionaire, a click throws a wingblade that knocks over someone 15 m ahead, then comes back to his hand and is gone. Every 0.5 s. It does 25 to a coyote. In a match it does 15 to another player, named "wingblade"; the server takes one from 40 m. |
 | Gliding | Space in the air opens the cape: he sinks about 2.5 m/s and flies 12 m/s the way he faces; W dives faster and S floats slower. Space folds it and he falls. He lands unhurt from a glide. On the ground Space only jumps, and another hero can't glide. |
 | The grappling gun | Aimed at a 12 m wall 20 m ahead, the grapple pulls him to just above its top, launches him and opens his cape. Aimed at the sky, nothing happens. |
+| The Webcar | As Webshot, F calls it 3.5 m to his right, facing his way, and again after he's walked away. With posts 2.5 m either side of him, it pulls up farther out and he can still get in; Brooding Benevolent Billionaire's F calls the Nightcar instead, and another hero's F calls neither. Its spec is quick, seats 1 in the middle, drives all four wheels, has no guns and 160 toughness. Its model builds with its seat in the middle under the eye, and it's open so the driver is drawn. |
 | The Nightcar | F calls it 3.5 m to his right, facing his way; F again brings it back to him after he's walked away. Another hero's F doesn't. Its spec is fast, tough, seats 2 and has the machine guns; its model builds. A foot pose that's gliding, or grappling with the hook's point, parses. |
 | In the browser (e2e), Brooding Benevolent Billionaire | As Brooding Benevolent Billionaire, F calls the Nightcar and E gets in. On foot, a wingblade knocks over a person ahead. |
 | Mr. Hangreen | He collides 0.6 m around. A tap jumps 4 m; held 1 s, a leap goes 20 m or more high and 60 m or more ahead, and lands unhurt in a shockwave that knocks someone 4 m away over. His smash knocks someone over and does 80 to a monster. A pound throws someone 5 m away and shoves a parked car, and doesn't hurt him; in the air it dives him down. Grabbing a car 3 m in front lifts it over his head; throwing sends it flying along the crosshair, and it lands 20 m or more away. He picks up a parked bike the same way. Someone 1.8 m in front is lifted over his head (above 2.3 m) and thrown, landing knocked over more than 10 m away. A deer is carried above 2 m and lands knocked over more than 10 m away. A thrown zombie flies more than 8 m and is hurt. A car rolling into him at 15 m/s doesn't knock him over: it stops (under 4 m/s) and is damaged, and nothing the town does tumbles him. Running at a tree fells it, and he passes where it stood. A knocked-out Mr. Hangreen's rag doll is 2.6 m tall. A foot pose with a pound count and a held car parses. |
 | In the browser (e2e), Mr. Hangreen | As Mr. Hangreen, a ground pound knocks over a person beside him, and holding Space then letting go leaps him high. |
 | In the browser (e2e), Eyeblast | As Eyeblast, hold the click at a person ahead: the beam shows and they fall over. |
 | In the browser (e2e), Steelsuit | As Steelsuit, jump and press Space: he takes off, climbs on Space, and lands. A blaster bolt knocks over a person ahead. |
-| In the browser (e2e) | As Webshot, click at a person ahead: they're wrapped in a cocoon. Look up and hold: you swing up off the street and forward, then let go and land. |
+| In the browser (e2e) | As Webshot, click at a person ahead: they're wrapped in a cocoon. Look up and hold: you swing up off the street and forward, then let go and land. F calls the Webcar and E gets in. |
 | In the browser (e2e), phase 1 | Pick **Superhero**, then **Wolfclaw**: the suit shows and the choice survives a reload. Press **1** and slash a person beside you: they fall over. Pick **Human**: your own character is back. |

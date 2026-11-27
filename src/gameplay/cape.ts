@@ -13,7 +13,7 @@ export const capeRules = {
   wingblade: { speed: 35, back: 25, catch: 1 },
   /** The grappling gun: pull, m/s; how far above a wall's top it brings him, m; the launch at the top. */
   grapple: { range: 45, pull: 24, over: 1.5, launch: { up: 7, ahead: 6 }, arrive: 1 },
-  /** The Nightcar comes this far to his right, m: its door within reach. */
+  /** The Nightcar (and Webshot's car) comes this far to his right, m: its door within reach. */
   nightcar: { aside: 3.5 },
 };
 

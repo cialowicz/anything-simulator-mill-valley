@@ -31,7 +31,7 @@ import { Simulation } from '../gameplay/simulation';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
 import { carChoices, loadCar, saveCar } from '../gameplay/your-car';
-import { gunOf, specs, type ModelId } from '../gameplay/vehicles';
+import { gunOf, ridesInView, specs, type ModelId } from '../gameplay/vehicles';
 import { townSystems } from '../gameplay/town-setup';
 import { SharedTown } from '../net/shared-town';
 import { MatchPlay } from '../gameplay/match-play';
@@ -836,9 +836,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     audio.honk(bell);
     if (lobby.client?.status === 'open') sentFx.honk(bell);
   };
-  // Brooding Benevolent Billionaire calls the Nightcar (specs/37-superheroes.md).
+  // Brooding Benevolent Billionaire calls the Nightcar, Webshot the Webcar (specs/37-superheroes.md).
   extraKeys.KeyF = () => {
-    if (game.callNightcar()) audio.honk();
+    if (game.callCar()) audio.honk();
   };
   extraKeys.KeyM = () => {
     audio.muted = !audio.muted;
@@ -1366,8 +1366,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       if (pose) lobby.client.sendPose(pose, { fx: sentFx.take(), rockets: game.rockets, escorts: escortPoses(game, drawnVehicle) });
     }
     const tumbling = game.walker.tumble !== null || game.walker.getUp < 1 || game.walker.help !== undefined;
-    // On a bike or at a boat's helm your character rides it, seen from outside.
-    const bike = (game.current?.spec.kind === 'car' && game.current.spec.bike) || game.current?.spec.kind === 'boat' ? game.current : undefined;
+    // On a bike, at a boat's helm or in an open car your character rides it, seen from outside.
+    const bike = game.current && ridesInView(game.current.spec) ? game.current : undefined;
     const saddle = bike && !creator.open && !game.firstPerson ? vehicles.get(bike.id)?.saddle : null;
     // On someone else's motorcycle, you sit on the pillion behind them.
     const pillion = game.passenger && !game.firstPerson ? remotes.pillionOf(game.passenger.driver) : null;
