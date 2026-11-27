@@ -614,6 +614,37 @@ export class Simulation {
     const p = this.current?.physics;
     return p instanceof Plane ? p : undefined;
   }
+
+  /** The airplane you fly, for jobs flown (specs/42-jobs.md): floats, seats, height over the ground, velocity and ramp. */
+  get aircraft() {
+    const p = this.plane,
+      e = this.current;
+    if (!p || !e || e.spec.kind !== 'plane') return undefined;
+    const b = p.body;
+    const ground = this.world.ground(b.position.x, b.position.z, b.position.y).y;
+    return {
+      model: e.model,
+      seaplane: Boolean(e.spec.floats),
+      seats: Math.max(0, e.spec.seats - 1),
+      airborne: p.airborne,
+      afloat: p.afloat,
+      y: b.position.y,
+      agl: Math.max(0, b.position.y - Math.max(ground, this.water ? 0 : -Infinity)),
+      vx: b.velocity.x,
+      vz: b.velocity.z,
+      ramp: e.ramp ?? 0,
+    };
+  }
+
+  /** The wind, for a crate under its parachute. */
+  get wind() {
+    return this.water?.wind?.() ?? { x: 0, z: 0 };
+  }
+
+  /** The ground's height at (x, z): what a falling crate lands on. */
+  groundAt(x: number, z: number) {
+    return this.world.ground(x, z, 1e4).y;
+  }
   /** In the air, low and sinking, with the gear not down. */
   get gearWarning() {
     const p = this.plane;

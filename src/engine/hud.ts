@@ -70,6 +70,8 @@ export function createHud(
   let flightTarget: { x: number; z: number; label: string } | null = null;
   const self = {
     threats: (): { x: number; z: number }[] => [],
+    /** Whether F would drop a crate out of the C-130 now (specs/42-jobs.md#cargo-drops). */
+    dropReady: (): boolean => false,
     /** The story's objective, when there is one. */
     objective: (): { text: string; target: { x: number; z: number; label: string; radius?: number } | null } | null => null,
     /** People in the story, and whether they have news. */
@@ -143,6 +145,12 @@ export function createHud(
       else {
         const [a, b] = world.nearestAirfield(p.x, p.z).centerline;
         target = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, label: 'Runway' };
+      }
+      // A flying job (a seaplane tour, a cargo drop) leads the way instead (specs/42-jobs.md).
+      const job = plane.crashed ? null : self.objective();
+      if (job) {
+        objective = job.text;
+        target = job.target;
       }
     } else if (racing) {
       objective = game.result === null ? 'Drive up through the start gate' : 'Finished · ' + time(game.result);
@@ -305,6 +313,7 @@ export function createHud(
       else if (game.car && c.condition <= 0) prompt = 'Engine wrecked · Delete to tow';
       else if (Math.abs(p.speed) <= 0.5 && !(plane?.airborne ?? false)) prompt = 'E · Exit ' + name;
     }
+    if (self.dropReady()) prompt = 'F · Drop the crate';
     set('prompt', self.touch() ? touchPrompt(prompt) : prompt);
     set(
       'keys',
@@ -985,6 +994,9 @@ export function createHud(
       self.touch = fn;
     },
     /** Set to say when R races a time trial again. */
+    set dropReady(fn: () => boolean) {
+      self.dropReady = fn;
+    },
     set retry(fn: () => boolean) {
       self.retry = fn;
     },

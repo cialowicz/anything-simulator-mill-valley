@@ -76,3 +76,54 @@ test('drive a taxi fare for Lou: pick them up at the curb and drop them off for 
   await advanceTime(page, 100);
   await expect(page.locator('#journal-errands')).toContainText('1 fare driven');
 });
+
+test('drop a crate for Jo: the C-130 over the zone, ramp open, and F pushes it out under its parachute', async ({ page, browserName }) => {
+  test.setTimeout(300_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 300);
+  const jo = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.map.jo);
+  await page.evaluate((jo) => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.travel({ x: jo.x + 1.5, z: jo.z, yaw: Math.PI / 2 });
+  }, jo);
+  await advanceTime(page, 600);
+  await agree(page, 'Jo', 'Load it up!');
+  await advanceTime(page, 200);
+  await expect(page.locator('#objective')).toHaveText(/Drop a crate on .* · 1 \/ 3/);
+  // Aboard the C-130, then high over the zone with the ramp open.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('cargo', -1));
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toContainText('C-130');
+  await page.evaluate(() => {
+    const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const zone = activities.objective(game)!.target!;
+    const e = game.current!;
+    const b = e.physics.body;
+    e.physics.place(game.world, zone.x, zone.z, 0);
+    b.position = b.position.addScaled(b.up, 220);
+    b.velocity = b.forward.scale(1);
+    b.wake();
+  });
+  // B lowers the ramp.
+  await page.keyboard.press('b');
+  for (let i = 0; i < 20 && (await page.locator('#prompt').textContent()) !== 'F · Drop the crate'; i++) await advanceTime(page, 300);
+  await expect(page.locator('#prompt')).toHaveText('F · Drop the crate');
+  await page.keyboard.press('f');
+  await advanceTime(page, 200);
+  expect(await page.evaluate(() => !!(window as unknown as { simulator: Sim }).simulator.activities.crate)).toBe(true);
+  await advanceTime(page, 4000);
+  // Its parachute is open.
+  expect(
+    await page.evaluate(() => {
+      const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+      return app.root.find((n) => n.name === 'Crate parachute' && (n as import('playcanvas').Entity).enabled).length;
+    }),
+  ).toBe(1);
+  for (let i = 0; i < 20 && (await page.evaluate(() => !!(window as unknown as { simulator: Sim }).simulator.activities.crate)); i++) await advanceTime(page, 3000);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.progress.drops.runs)).toBe(1);
+});

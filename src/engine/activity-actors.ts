@@ -17,7 +17,26 @@ const looks: Record<GiverId, PersonLook> = {
   // Lou in a cab-yellow jacket and flat cap; Dana in a paramedic's navy.
   lou: { skin: 0xc68a62, hair: 0xb9b4ac, shirt: 0xf3efe4, pants: 0x3a3a40, shoes: 0x2a2018, height: 1.7, build: 0.8, hairStyle: 'cap', cap: 0x2b2b2b, beard: 'stubble', top: 'jacket', jacket: 0xf2c230, senior: true },
   dana: { skin: 0x6b4630, hair: 0x1b1210, shirt: 0x1f3a5f, pants: 0x1f2a3a, shoes: 0x111111, height: 1.68, build: 0.5, hairStyle: 'ponytail', top: 'long' },
+  // Captain Mara in a brown leather flight jacket and sunglasses; Jo in an olive flight suit.
+  mara: { skin: 0xe8c2a0, hair: 0xc9a36a, shirt: 0xf4f1ea, pants: 0x2c3e55, shoes: 0x3a2618, height: 1.7, build: 0.45, hairStyle: 'long', top: 'jacket', jacket: 0x6b4426, glasses: 'sunglasses' },
+  jo: { skin: 0x8a5a3c, hair: 0x221812, shirt: 0x5c6440, pants: 0x5c6440, shoes: 0x1e1a14, height: 1.78, build: 0.7, hairStyle: 'cap', cap: 0x3d4430, top: 'long' },
 };
+
+/** A supply crate, its bottom at the origin. */
+function crateModel() {
+  const m = new MeshData();
+  m.box(0, 0.4, 0, 0.9, 0.8, 0.9, { bottom: 0x6e5532, top: 0x8f7146 });
+  for (const y of [0.15, 0.65]) m.box(0, y, 0, 0.94, 0.08, 0.94, 0x3a3a3a);
+  return m;
+}
+
+/** Its parachute: lines up from the crate's top corners to a domed canopy, red and white. */
+function canopyModel() {
+  const m = new MeshData();
+  for (const [x, z] of [[-0.42, -0.42], [0.42, -0.42], [0.42, 0.42], [-0.42, 0.42]]) m.cylinder([x, 0.8, z], [x * 4, 5.2, z * 4], 0.015, 0.015, 3, 0xdddddd);
+  m.blob(0, 5.6, 0, 2.6, 0.9, 2.6, { bottom: 0xd8432e, top: 0xf2f2f2 }, 8);
+  return m;
+}
 
 /** The fare waiting at the curb, and the hurt hiker (specs/42-jobs.md). */
 const fareLook: PersonLook = { skin: 0xe0b089, hair: 0x6b3f22, shirt: 0x7a4fa0, pants: 0x2f3e55, shoes: 0x3a2a1a, height: 1.7, build: 0.45, hairStyle: 'short', bag: 'backpack' };
@@ -52,6 +71,9 @@ function cameraModel(done: boolean) {
 
 export class ActivityRenderer {
   private people = new Map<GiverId, { actor: PersonActor; mark: Entity }>();
+  /** A crate falling from the C-130. */
+  private crate: Entity | null = null;
+  private canopy: Entity | null = null;
   /** Whoever a job is picking up: a fare waving at the curb, or a hiker lying hurt. */
   private waiting: { taxi?: PersonActor; ambulance?: PersonActor } = {};
   private dog: AnimalActor;
@@ -107,6 +129,24 @@ export class ActivityRenderer {
       p.mark.enabled = a.hasNews(id);
       p.mark.setLocalEulerAngles(0, this.time * 120, 0);
       p.mark.setLocalPosition(0, looks[id].height + 0.45 + Math.sin(this.time * 3) * 0.08, 0);
+    }
+    // A crate floating down under its parachute.
+    const c = a.crate;
+    if (c && !this.crate) {
+      this.crate = meshEntity(this.app.graphicsDevice, 'Supply crate', this.mesh('crate', crateModel));
+      this.canopy = meshEntity(this.app.graphicsDevice, 'Crate parachute', this.mesh('canopy', canopyModel), { castShadows: false });
+      this.crate.addChild(this.canopy);
+      this.app.root.addChild(this.crate);
+    }
+    if (this.crate) {
+      this.crate.enabled = !!c;
+      if (c) {
+        this.crate.setPosition(c.x, c.y, c.z);
+        // The canopy only once it has opened.
+        const open = c.t >= 2 && !c.low;
+        this.canopy!.enabled = open;
+        this.crate.setEulerAngles(open ? 0 : c.t * 90, 0, open ? Math.sin(this.time * 1.5) * 4 : 0);
+      }
     }
     // The fare or the hiker, waiting to be picked up.
     const r = a.running;

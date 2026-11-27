@@ -2,12 +2,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseMap, type MapJson } from '../../src/world/map';
 import { activityMap, medalRules, referenceTime, trialPlan } from '../../src/gameplay/activity-map';
-import { Activities, loadActivityProgress, type ActivityHost } from '../../src/gameplay/activities';
+import { Activities, activityRules, loadActivityProgress, type ActivityHost } from '../../src/gameplay/activities';
+import { millValleyLayout } from '../../src/gameplay/fleet';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readFileSync('public/data/mill-valley.bin');
 const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
-const map = activityMap(world);
+const layout = millValleyLayout(world);
+const map = activityMap(world, layout);
 
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -34,6 +36,19 @@ class Host implements ActivityHost {
     this.messages.push(text);
   }
   placed: { x: number; z: number; yaw: number }[] = [];
+  aircraft: ActivityHost['aircraft'] = undefined;
+  wind = { x: 0, z: 0 };
+  groundAt() {
+    return 0;
+  }
+  /** Flying `model` at (x, z), `agl` m up, moving at (vx, vz), ramp open 0–1. */
+  fly(model: string, p: { x: number; z: number }, agl: number, o: { vx?: number; vz?: number; ramp?: number; seaplane?: boolean; afloat?: boolean } = {}) {
+    this.mode = model;
+    this.car = undefined;
+    this.plane = {};
+    this.active = { x: p.x, z: p.z, yaw: 0, speed: Math.hypot(o.vx ?? 0, o.vz ?? 0) };
+    this.aircraft = { model, seaplane: o.seaplane ?? false, seats: 3, airborne: agl > 1, afloat: o.afloat ?? false, y: agl, agl, vx: o.vx ?? 0, vz: o.vz ?? 0, ramp: o.ramp ?? 0 };
+  }
   placeVehicle(x: number, z: number, yaw: number) {
     if (!this.car || this.plane) return false;
     this.placed.push({ x, z, yaw });
@@ -465,6 +480,83 @@ describe('ambulance', () => {
     run(a, host, 2000);
     expect(a.running).toBeNull();
     expect(host.messages.some((m) => /helicopter/.test(m))).toBe(true);
+  });
+});
+
+describe('seaplane tours', () => {
+  it('flies tourists low past three sights and back to the dock for stars', () => {
+    const storage = new Memory();
+    const host = new Host();
+    const a = new Activities(map, { storage, route: (from, to) => dist(from, to) * 1.3 });
+    host.at({ x: map.mara.x + 1, z: map.mara.z });
+    expect(a.talkable(host)?.id).toBe('mara');
+    a.finishTalk('mara', host, true);
+    expect(a.objective(host)!.text).toMatch(/floatplane/);
+    // In a car: nothing; aboard a floatplane on the water: the tour begins.
+    host.drive();
+    run(a, host, 1);
+    expect(a.objective(host)!.text).toMatch(/floatplane/);
+    host.fly('beaver', map.mara, 0, { seaplane: true, afloat: true });
+    run(a, host, 0.3);
+    expect(host.messages).toContain('Tourists aboard!');
+    for (let i = 0; i < 3; i++) {
+      const sight = a.objective(host)!.target!;
+      expect(dist(sight, map.mara)).toBeGreaterThan(1000);
+      expect(dist(sight, map.mara)).toBeLessThan(6000);
+      // Too high to see it: no.
+      host.fly('beaver', sight, 900, { seaplane: true, vx: 40 });
+      run(a, host, 0.3);
+      expect(a.objective(host)!.target).toEqual(sight);
+      host.fly('beaver', sight, 300, { seaplane: true, vx: 40 });
+      run(a, host, 0.3);
+    }
+    expect(a.objective(host)!.text).toMatch(/Land back at the dock/);
+    host.fly('beaver', { x: map.mara.x + 100, z: map.mara.z }, 0, { seaplane: true, afloat: true });
+    run(a, host, 0.3);
+    expect(host.messages.some((m) => /3 stars/.test(m))).toBe(true);
+    expect(loadActivityProgress(storage).tours).toMatchObject({ runs: 1, stars: 3 });
+  });
+});
+
+describe('cargo drops', () => {
+  it('drops a crate on a parachute out of the open ramp, scored by how near the zone it lands', () => {
+    const storage = new Memory();
+    const host = new Host();
+    const a = new Activities(map, { storage, route: (from, to) => dist(from, to) });
+    host.at({ x: map.jo.x + 1, z: map.jo.z });
+    expect(a.talkable(host)?.id).toBe('jo');
+    a.finishTalk('jo', host, true);
+    host.fly('cargo', map.jo, 0);
+    run(a, host, 0.2);
+    const zone = a.objective(host)!.target!;
+    expect(dist(zone, map.jo)).toBeGreaterThan(2000);
+    expect(dist(zone, map.jo)).toBeLessThan(8000);
+    // Ramp shut: no drop.
+    host.fly('cargo', zone, 400);
+    expect(a.drop(host)).toBe(false);
+    // Ramp open, right over the middle, slow: on target.
+    host.fly('cargo', zone, 400, { ramp: 1 });
+    expect(a.canDrop(host)).toBe(true);
+    expect(a.drop(host)).toBe(true);
+    expect(a.crate).not.toBeNull();
+    run(a, host, 90);
+    expect(a.crate).toBeNull();
+    expect(host.messages.some((m) => /3 stars/.test(m))).toBe(true);
+    // Too low: it smashes.
+    const second = a.objective(host)!.target!;
+    host.fly('cargo', second, 60, { ramp: 1 });
+    a.drop(host);
+    run(a, host, 30);
+    expect(host.messages.some((m) => /smash/i.test(m))).toBe(true);
+    // Far off: a miss, and the shift is done.
+    const third = a.objective(host)!.target!;
+    host.fly('cargo', { x: third.x + 2000, z: third.z }, 400, { ramp: 1 });
+    a.drop(host);
+    run(a, host, 90);
+    expect(host.messages.some((m) => /miss/i.test(m))).toBe(true);
+    expect(a.running).toBeNull();
+    expect(loadActivityProgress(storage).drops).toMatchObject({ runs: 3, stars: 3, bestShift: 3 });
+    expect(activityRules.drop.chute).toBe(2);
   });
 });
 
