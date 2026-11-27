@@ -1,6 +1,7 @@
-// Draws the water. The bay is a wave grid that follows the camera, plus flat water out to the
-// horizon, colored by the depth of the floor below, with foam on the shore and storm crests,
-// sky reflection and sun glints; ripples spread from anything moving in it. Creeks shimmer
+// Draws the water. The bay is a grid of Gerstner waves that follows the camera, plus flat water
+// out to the horizon, colored by the depth of the floor below, with foam on the shore, on storm
+// crests and on boats' wakes, sky reflection and sun glints; ripples spread from anything
+// moving in it, and wakes from boats. Creeks shimmer
 // downhill. Rain falls as streaks around the camera. All in custom shaders, no textures
 // except a depth map made from the terrain heights.
 import {
@@ -22,6 +23,7 @@ import {
 } from 'playcanvas';
 import type { Terrain } from '../world/map';
 import { swellUniforms, waveShaderSource, waveUniforms, type OceanField, type Ripple, type Wave } from '../gameplay/water';
+import { wakeShaderSource } from '../gameplay/wakes';
 import { depthPull, relativeProjectionVS } from './meshes';
 
 /** Deepest water the depth map records, in meters. */
@@ -35,6 +37,8 @@ export interface WaterLook {
   /** The Pacific swell. */
   swell: Wave[];
   ripples: Ripple[];
+  /** The wakes nearest the camera, packed for the shader (see Wakes.uniforms). */
+  wakes: { rings: Float32Array; shape: Float32Array; wash: Float32Array };
   wind: number;
   rain: number;
   sunDirection: [number, number, number];
@@ -62,7 +66,9 @@ uniform sampler2D uExposure;
 uniform vec4 uOcean;
 uniform float uFlat;
 ${waveShaderSource()}
+${wakeShaderSource()}
 varying vec3 vWorld;
+varying vec2 vBase;
 varying float vDepth;
 varying float vExposure;
 float depthAt(vec2 p) {
@@ -77,12 +83,22 @@ float exposureAt(vec2 p) {
 }
 void main(void) {
   vec4 w = matrix_model * vec4(aPosition, 1.0);
-  float depth = depthAt(w.xz);
-  float exposure = exposureAt(w.xz);
+  vec2 base = w.xz;
+  float depth = depthAt(base);
+  float exposure = exposureAt(base);
   // Waves fade out far away, where the grid gives way to flat water.
-  float fade = (1.0 - uFlat) * (1.0 - smoothstep(350.0, 580.0, distance(w.xz, view_position.xz)));
-  w.y += (waveHeight(w.xz, depth) + swellHeight(w.xz, depth, exposure)) * fade;
+  float fade = (1.0 - uFlat) * (1.0 - smoothstep(350.0, 580.0, distance(base, view_position.xz)));
+  float shallow = clamp(depth / 2.0, 0.0, 1.0);
+  float open = exposure * clamp(depth / 3.0, 0.0, 1.0);
+  // The Gerstner waves move this point of water sideways into crests, and up and down; ripples
+  // and wakes lift it where it ends up (as seaSurface in src/gameplay/water.ts).
+  if (fade > 0.0) {
+    vec3 o = seaOffset(base, shallow, open) * fade;
+    w.xz += o.xz;
+    w.y += o.y + (rippleHeight(w.xz) + wakeHeight(w.xz) * shallow) * fade;
+  }
   vWorld = w.xyz;
+  vBase = base;
   vDepth = depth;
   vExposure = exposure;
   gl_Position = projectRelative(w);
@@ -106,7 +122,9 @@ uniform float uRain;
 uniform float uFlat;
 uniform float uGridHalf;
 ${waveShaderSource()}
+${wakeShaderSource()}
 varying vec3 vWorld;
+varying vec2 vBase;
 varying float vDepth;
 varying float vExposure;
 uniform sampler2D uDepth;
@@ -118,23 +136,9 @@ float floorDepth(vec2 p) {
   return texture2D(uDepth, uv).r * ${maxDepth.toFixed(1)};
 }
 
-vec2 slope(vec2 p, float depth) {
-  vec2 g = vec2(0.0);
-  vec4 ph = uPhases;
-  float s0 = cos(dot(uWaves[0].xy, p) - uWaves[0].z * uTime + ph.x);
-  float s1 = cos(dot(uWaves[1].xy, p) - uWaves[1].z * uTime + ph.y);
-  float s2 = cos(dot(uWaves[2].xy, p) - uWaves[2].z * uTime + ph.z);
-  float s3 = cos(dot(uWaves[3].xy, p) - uWaves[3].z * uTime + ph.w);
-  g += uWaves[0].w * s0 * uWaves[0].xy + uWaves[1].w * s1 * uWaves[1].xy + uWaves[2].w * s2 * uWaves[2].xy + uWaves[3].w * s3 * uWaves[3].xy;
-  g *= clamp(depth / 2.0, 0.0, 1.0);
-  // The Pacific swell's long slopes.
-  vec2 sw = uSwell[0].w * cos(dot(uSwell[0].xy, p) - uSwell[0].z * uTime + uSwellPhases.x) * uSwell[0].xy
-          + uSwell[1].w * cos(dot(uSwell[1].xy, p) - uSwell[1].z * uTime + uSwellPhases.y) * uSwell[1].xy;
-  g += sw * vExposure * clamp(depth / 3.0, 0.0, 1.0);
-  // Small wind ripples on top, for sparkle.
-  float chop = 0.02 + uWind * 0.004;
-  g += chop * vec2(cos(p.x * 2.3 + p.y * 0.7 - uTime * 3.1), cos(p.y * 2.9 - p.x * 0.4 - uTime * 2.7));
-  return g;
+// Small wind ripples, for sparkle.
+vec2 chop(vec2 p) {
+  return (0.02 + uWind * 0.004) * vec2(cos(p.x * 2.3 + p.y * 0.7 - uTime * 3.1), cos(p.y * 2.9 - p.x * 0.4 - uTime * 2.7));
 }
 
 void main(void) {
@@ -142,8 +146,21 @@ void main(void) {
   // The flat water stops where the wave grid takes over, so it can't show in a trough.
   if (uFlat > 0.5 && max(abs(p.x - view_position.x), abs(p.y - view_position.z)) < uGridHalf) discard;
   float near = 1.0 - uFlat;
-  vec2 g = slope(p, vDepth) * mix(0.3, 1.0, near);
-  vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+  float calm = clamp(vDepth / 2.0, 0.0, 1.0);
+  // The waves' and swell's shape at the point of water drawn here.
+  vec4 sea = seaShape(vBase, calm, vExposure * clamp(vDepth / 3.0, 0.0, 1.0));
+  vec2 g = sea.xy + chop(p);
+  float dist = distance(view_position, vWorld);
+  // Wakes close by: their slopes, and foam on their young crests.
+  float wakeFoam = 0.0;
+  if (near > 0.5 && dist < 320.0) {
+    vec3 wake = wakeShape(p) * calm;
+    // Drawn twice as steep as they are, so the ridges catch the light from a chase camera.
+    g += wake.xy * 2.0;
+    wakeFoam = smoothstep(0.1, 0.3, wake.z) * (1.0 - smoothstep(200.0, 320.0, dist));
+  }
+  g *= mix(0.3, 1.0, near);
+  vec3 n = normalize(vec3(-g.x, mix(1.0, sea.w, near), -g.y));
   vec3 v = normalize(view_position - vWorld);
   bool below = view_position.y < vWorld.y;
   if (below) n = -n;
@@ -158,15 +175,14 @@ void main(void) {
   vec3 color = mix(lit, lin(uSky), fresnel * 0.55);
   vec3 h = normalize(uSunDir + v);
   color += sun * pow(max(dot(n, h), 0.0), 140.0) * 1.2 * (1.0 - uRain * 0.7);
-  // Foam along the shore and, in strong wind, on the crests.
-  float height = vWorld.y;
+  // Foam along the shore and, in strong wind, whitecaps where the crests bunch up tightest.
   float shore = 1.0 - smoothstep(0.08, 0.6, vDepth);
   float band = 0.5 + 0.5 * sin(vDepth * 18.0 - uTime * 1.6 + p.x * 0.05);
-  float crest = smoothstep(0.55, 0.95, height / max(0.01, 0.08 + 0.035 * uWind)) * smoothstep(8.0, 14.0, uWind);
+  float crest = (1.0 - smoothstep(0.55, 0.8, sea.z)) * smoothstep(6.0, 12.0, uWind);
   // Surf: swell breaking on open, shallow water, with a little streaky texture.
   float streaks = 0.75 + 0.25 * sin(p.x * 0.9 + p.y * 0.4) * sin(p.y * 1.3 - p.x * 0.3 + uTime * 0.7);
-  float breakers = surf(p, vDepth, vExposure) * streaks;
-  float foam = clamp(shore * (0.5 + 0.5 * band) + crest + breakers, 0.0, 1.0) * near;
+  float breakers = surf(vBase, vDepth, vExposure) * streaks;
+  float foam = clamp(shore * (0.5 + 0.5 * band) + crest + breakers + wakeFoam * (0.7 + 0.3 * streaks), 0.0, 1.0) * near;
   color = mix(color, lin(vec3(0.95, 0.97, 0.98)) * (lin(uAmbient) + sun * 0.6), foam * 0.85);
   float alpha = mix(0.5, 0.94, smoothstep(0.0, 6.0, vDepth));
   if (below) {
@@ -174,7 +190,6 @@ void main(void) {
     alpha = 0.85;
   }
   // Linear fog, as the rest of the scene.
-  float dist = distance(view_position, vWorld);
   float f = clamp((dist - uFog.x) / max(1.0, uFog.y - uFog.x), 0.0, 1.0);
   color = mix(color, lin(uFogColor), f);
   alpha = max(alpha, foam);
@@ -427,9 +442,14 @@ export class WaterRenderer {
     const m = this.material;
     m.setParameter('uWaves[0]', u.waves);
     m.setParameter('uPhases', u.phases);
+    m.setParameter('uChop', u.chop);
     const sw = swellUniforms(look.swell);
     m.setParameter('uSwell[0]', sw.waves);
     m.setParameter('uSwellPhases', [...sw.phases, sw.total]);
+    m.setParameter('uSwellChop', sw.chop);
+    m.setParameter(`uWakes[0]`, look.wakes.rings);
+    m.setParameter(`uWakeShape[0]`, look.wakes.shape);
+    m.setParameter(`uWakeWash[0]`, look.wakes.wash);
     const ripples = new Float32Array(16 * 4);
     look.ripples.slice(-16).forEach((r, i) => ripples.set([r.x, r.z, look.time - r.t0, r.strength], i * 4));
     // Unused slots are far in the past, so they add nothing.

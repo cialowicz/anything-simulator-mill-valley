@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Ripples, pacificEdge, waterName, waveAmplitude, waveHeight, waveSet, waveShaderSource, waveUniforms } from '../../src/gameplay/water';
+import { Ripples, fold, pacificEdge, seaAt, seaSurface, shallows, waterName, waveAmplitude, waveHeight, waveSet, waveShaderSource, waveShift, waveSteepness, waveUniforms, type Sea } from '../../src/gameplay/water';
+import { Wakes, wakeSpread } from '../../src/gameplay/wakes';
 
 describe('waves', () => {
   it('never rise above their summed amplitudes, which grow with the wind', () => {
@@ -7,13 +8,13 @@ describe('waves', () => {
       const set = waveSet(wind, 0);
       const total = set.reduce((s, w) => s + w.amp, 0);
       expect(total).toBeCloseTo(waveAmplitude(wind), 6);
-      expect(waveAmplitude(wind)).toBeCloseTo(0.08 + 0.035 * wind, 6);
+      expect(waveAmplitude(wind)).toBeCloseTo(0.08 + 0.02 * wind + 0.0016 * wind * wind, 6);
       for (let k = 0; k < 400; k++) {
         const h = waveHeight(k * 7.3, k * 3.1, k * 0.37, set, 20);
         expect(Math.abs(h)).toBeLessThanOrEqual(total + 1e-9);
       }
     }
-    expect(waveAmplitude(16)).toBeGreaterThan(waveAmplitude(2) * 3);
+    expect(waveAmplitude(16)).toBeGreaterThan(waveAmplitude(2) * 5);
   });
 
   it('travel at deep-water speed with the wind, and calm down in the shallows', () => {
@@ -38,17 +39,99 @@ describe('waves', () => {
     const set = waveSet(9, 0.3);
     const glsl = waveShaderSource();
     expect(glsl).toContain('uniform vec4 uWaves[4]');
+    expect(glsl).toContain('uniform vec4 uChop;');
     expect(glsl).toContain('uniform vec4 uRipples[16]');
-    // Evaluating the shader's formula on the packed uniforms gives the game's wave height.
+    expect(glsl).toContain('vec3 seaOffset(vec2 p, float shallow, float open)');
+    // Evaluating the shader's formula on the packed uniforms gives the game's wave height and
+    // sideways shift.
     const u = waveUniforms(set);
     const shader = (x: number, z: number, t: number, depth: number) => {
-      let h = 0;
-      for (let i = 0; i < 4; i++) h += u.waves[i * 4 + 3] * Math.sin(u.waves[i * 4] * x + u.waves[i * 4 + 1] * z - u.waves[i * 4 + 2] * t + u.phases[i]);
-      return h * Math.max(0, Math.min(1, depth / 2));
+      let h = 0,
+        dx = 0,
+        dz = 0;
+      for (let i = 0; i < 4; i++) {
+        const [kx, kz, omega, amp] = u.waves.slice(i * 4, i * 4 + 4);
+        const k = Math.hypot(kx, kz);
+        const theta = kx * x + kz * z - omega * t + u.phases[i];
+        h += amp * Math.sin(theta);
+        dx += u.chop[i] * amp * (kx / k) * Math.cos(theta);
+        dz += u.chop[i] * amp * (kz / k) * Math.cos(theta);
+      }
+      const s = Math.max(0, Math.min(1, depth / 2));
+      return { h: h * s, dx: dx * s, dz: dz * s };
     };
-    for (let k = 0; k < 50; k++) expect(shader(k * 3.3, k * 1.9, k * 0.4, 1 + (k % 4))).toBeCloseTo(waveHeight(k * 3.3, k * 1.9, k * 0.4, set, 1 + (k % 4)), 9);
+    for (let k = 0; k < 50; k++) {
+      const [x, z, t, depth] = [k * 3.3, k * 1.9, k * 0.4, 1 + (k % 4)];
+      const drawn = shader(x, z, t, depth);
+      expect(drawn.h).toBeCloseTo(waveHeight(x, z, t, set, depth), 9);
+      const [sx, sz] = waveShift(x, z, t, set, shallows(depth));
+      expect(drawn.dx).toBeCloseTo(sx, 9);
+      expect(drawn.dz).toBeCloseTo(sz, 9);
+    }
   });
 });
+
+describe('sharp crests', () => {
+  it('steepen with the wind, and the sea never folds over itself', () => {
+    for (const wind of [0, 2, 6, 11, 16, 25]) {
+      expect(waveSteepness(wind)).toBeCloseTo(Math.min(1, 0.3 + 0.045 * wind), 9);
+      for (const w of [...waveSet(wind, 0.7), ...swellSet(wind)]) expect(w.q).toBeCloseTo(waveSteepness(wind), 9);
+      expect(fold(waveSet(wind, 0.7)) + fold(swellSet(wind))).toBeLessThan(1);
+    }
+    expect(waveSteepness(16)).toBeGreaterThan(waveSteepness(2));
+  });
+
+  it('are narrower than the troughs in a storm', () => {
+    // The storm's longest wave alone, along its direction: its top half is narrower than its bottom half.
+    const wave = waveSet(16, 0)[0];
+    const sea: Sea = { waves: [wave], swell: [], depth: () => 20, exposure: () => 1 };
+    const lambda = (2 * Math.PI) / wave.k;
+    let top = 0,
+      bottom = 0;
+    const step = 0.01;
+    for (let s = 0; s < lambda * 4; s += step) {
+      const h = seaSurface(sea, wave.dx * s, wave.dz * s, 1.3).height;
+      if (h > wave.amp / 2) top += step;
+      if (h < -wave.amp / 2) bottom += step;
+    }
+    expect(top).toBeLessThan(bottom * 0.9);
+  });
+
+  it("finds the drawn surface's height within 2 cm, in a storm with swell", () => {
+    const sea = openSea(16);
+    for (let k = 0; k < 400; k++) {
+      // A point of water, where the shader draws it, and the game's height there.
+      const x0 = ((k * 37.1) % 300) - 150,
+        z0 = ((k * 53.7) % 300) - 150,
+        t = k * 0.173;
+      const drawn = seaAt(sea, x0, z0, t);
+      expect(Math.abs(seaSurface(sea, drawn.x, drawn.z, t).height - drawn.height)).toBeLessThan(0.02);
+    }
+  });
+
+  it('calm down sideways in the shallows as well', () => {
+    const set = waveSet(16, 0);
+    const [dx, dz] = waveShift(12, 7, 3, set, shallows(0.5));
+    const [fx, fz] = waveShift(12, 7, 3, set, shallows(10));
+    expect(Math.hypot(dx, dz)).toBeCloseTo(Math.hypot(fx, fz) * 0.25, 9);
+  });
+
+  it('carry wakes, which calm in the shallows too', () => {
+    const wakes = new Wakes();
+    wakes.add('boat', 0, 0, 0, 0.3, 12);
+    const deep = { ...openSea(0), wakes },
+      shoal = { ...deep, depth: () => 0.5 };
+    const r = wakeSpread(12) * 2;
+    const still = (s: typeof deep) => seaSurface({ ...s, waves: [], swell: [] }, r, 0, 2).height;
+    expect(still(deep)).toBeCloseTo(wakes.height(r, 0, 2), 9);
+    expect(still(shoal)).toBeCloseTo(wakes.height(r, 0, 2) * shallows(0.5), 9);
+  });
+});
+
+/** Open Pacific water 20 m deep in a wind of `wind` m/s. */
+function openSea(wind: number): Sea {
+  return { waves: waveSet(wind, 0.4), swell: swellSet(wind), depth: () => 20, exposure: () => 1 };
+}
 
 describe('ripples', () => {
   it('keeps the newest 16, each fading out over 3 s', () => {
@@ -218,7 +301,7 @@ describe('the Pacific', () => {
       const set = swellSet(wind);
       expect(set).toHaveLength(2);
       expect(set.reduce((s, w) => s + w.amp, 0)).toBeCloseTo(swellAmplitude(wind), 6);
-      expect(swellAmplitude(wind)).toBeCloseTo(0.35 + 0.035 * wind, 6);
+      expect(swellAmplitude(wind)).toBeCloseTo(0.35 + 0.0055 * wind * wind, 6);
       for (const w of set) {
         expect(w.dz).toBeLessThan(-0.6); // toward the north…
         expect(w.dx).toBeGreaterThan(0.1); // …and east
@@ -272,6 +355,9 @@ describe('the Pacific', () => {
     expect(glsl).toContain('float surf(vec2 p, float depth, float exposure)');
     const set = swellSet(7);
     const u = swellUniforms(set);
+    // The swell's sideways shift, as the wind waves'.
+    expect(glsl).toContain('uniform vec2 uSwellChop;');
+    expect(u.chop).toEqual(set.map((w) => w.q));
     const total = set.reduce((s, w) => s + w.amp, 0);
     const raw = (x: number, z: number, t: number) => {
       let h = 0;

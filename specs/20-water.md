@@ -20,10 +20,12 @@ Richardson Bay comes alive. Waves roll in with the wind, grow white-capped in a 
 
 ## Waves
 
-- The bay's surface is a sum of four waves traveling with the wind. Their total height is 0.08 m plus 0.035 m for each m/s of wind: 0.15 m when clear, and 0.64 m in a storm. Each wave's speed follows deep-water physics, `√(g·λ/2π)`.
-- Waves calm down in the shallows. Within 2 m of depth their height shrinks in proportion to depth.
-- The game computes wave height from the same numbers as the shader that draws it, so swimmers and floating things ride the surface you see.
-- **Ripples** spread from anything moving in the water: a swimmer every 0.4 s, a splash when something enters, a vehicle every 0.25 s, and raindrops. Up to 16 ripples are active at once, the oldest replaced first. Each fades out over 3 s.
+- The bay's surface is a sum of four waves traveling with the wind. Their total height grows with the square of the wind, as real wind waves do: `0.08 + 0.02·w + 0.0016·w²` m for a wind of `w` m/s. That's about 0.13 m when clear, 0.26 m in a breeze, 0.49 m when windy and 0.81 m in a storm. Each wave's speed follows deep-water physics, `√(g·λ/2π)`.
+- **Sharp crests.** The waves are Gerstner waves: the water moves in circles as a wave passes, so it bunches up into sharp crests and spreads out in wide, flat troughs. Each wave's sideways motion is its height times a steepness that grows with the wind, `min(1, 0.3 + 0.045·w)`: gentle swells when clear, and peaked, choppy water in a storm. The steepest the whole sea can fold is kept under 1, so a crest never curls over itself.
+- **Whitecaps** form where the crests bunch up most tightly. That happens in strong wind, and most of all in a storm.
+- Waves calm down in the shallows. Within 2 m of depth their height and sideways motion shrink in proportion to depth.
+- The game computes the surface from the same numbers as the shader that draws it, so swimmers and floating things ride the surface you see. The crests move the water sideways, so to find the height at a spot the game works back to the point of water that has moved there. It does this in a few quick steps, and lands within 2 cm of the drawn surface.
+- **Ripples** spread from anything moving in the water: a swimmer every 0.4 s, a splash when something enters, a vehicle every 0.25 s (boats and floatplanes only below 2 m/s, since faster than that they leave a [wake](#wakes)), and raindrops. Up to 16 ripples are active at once, the oldest replaced first. Each fades out over 3 s.
 
 ## The Pacific
 
@@ -36,11 +38,33 @@ West of Mt. Tamalpais the map reaches the open ocean at Stinson Beach and Muir B
   - Only the map edges facing the open ocean count as the Pacific: the whole west edge, and the south edge out to about Lands End (x < 3500 m). Past that, San Francisco would block the swell, so the Golden Gate gets a little through its mouth and the bay none.
 - **Swell.** Two long waves roll in from the south-south-west, toward the beaches:
   - Wavelengths of 90 m and 140 m, so periods of about 7.6 s and 9.5 s.
-  - Their total height is 0.35 m plus 0.035 m for each m/s of wind: about 0.42 m when calm and 0.9 m in a storm. Peak to trough is double that.
+  - Their total height is `0.35 + 0.0055·w²` m: about 0.37 m when calm, 0.55 m in a breeze, 1.0 m when windy and 1.76 m in a storm. Peak to trough is double that, so a storm rolls in 3.5 m rollers, big enough to launch a jet ski.
   - Each is scaled by how open the water is, and fades to nothing toward the shore over the last 3 m of depth.
+  - They're Gerstner waves too, rounded on top and full height, with the same steepness as the wind waves.
   - The bay's four wind waves ride on top everywhere.
 - **Surf.** Where the water is open and less than 6 m deep, swell crests break into white foam. Within 2.5 m of depth, whitewater rolls on toward the beach behind each breaking wave, thickest on its face, and never quite clears in the last 0.4 m. All of it moves shoreward with the swell.
 - Swimmers, divers and anything floating ride the swell, because the game uses the same numbers as the shader.
+
+## Wakes
+
+Every boat and floatplane moving on the water leaves a V-shaped wake behind it. Boats and swimmers feel it: cross a big wake fast and you jump it. (Floatplanes still float on calm water at sea level, as in [flight](05-flight.md#seaplanes), so they don't ride waves or wakes.)
+
+- **How it's made.** A hull moving faster than 2 m/s drops a wave source at its stern every so often: every 1.5 crest widths it travels, at most 6 m apart, and at least every 0.6 s. Each source sends out a ring that spreads at a third of the speed the hull was going. A third is the sine of 19.5°, so the rings' edges line up into the two arms of a real boat's wake, 19.5° either side of its path, at any speed.
+- **The ring.** Each ring is a crest with a shallower trough just inside it. The crest is wider the faster the hull was going: `0.6 + 0.18·v` m, between 1.2 m and 4 m. A young ring's crest is no wider than 0.4 m plus 0.6 of its radius, so the arms start right at the stern instead of piling into a mound behind it. It rises over the first 0.6 s and fades out over 8 s. It also flattens as it spreads, by `1 / √(1 + r/8)` for a ring `r` m across. Where the rings overlap along the arms, they add up into a long ridge.
+- **How big.** A hull's wake grows with the cube root of its weight, and reaches full size once the hull goes 6 m/s. Behind a boat at speed, the arms stand about:
+
+  | Craft at speed | Wake crest |
+  | --- | --- |
+  | Jet ski, 25 m/s | 0.25 m |
+  | Bowrider, 15 m/s | 0.35 m |
+  | Cruiser, 15 m/s | 0.7 m |
+  | Sailboat, 3 m/s | about 0.1 m |
+
+- **Your own wake.** A hull doesn't feel its own sources for their first 1.5 s, while it's still among them. Rings older than that do reach it: chop the throttle and your stern wave catches up and lifts you, and turn hard and you cross your own wake.
+- **Where it goes.** Wakes calm in the shallows like the waves, and die out on land. Up to 256 sources are alive at once, and the oldest go first.
+- **What you see.** The wake's ridges are drawn into the water, and shaded as if twice as steep, so they catch the light from behind the boat. Where young rings stack up along the arms, their crests are white with foam, so a fast boat draws a white V behind it. Straight behind the stern runs a band of churned white prop wash, 1 m either side plus 0.5 m for each second it has spread, fading out within 2 s. The 48 sources that reach nearest the camera are drawn. Farther ones still lift any boat or swimmer there.
+- **Everyone's wakes.** In multiplayer, the boats and floatplanes other players drive leave wakes on your screen too, made from where you see them.
+- Ripples from swimmers, splashes, rain and slow or sinking vehicles stay as they were.
 
 ## How the water looks
 
@@ -73,12 +97,15 @@ West of Mt. Tamalpais the map reaches the open ocean at Stinson Beach and Muir B
 
 ## Acceptance checks
 
-These checks are unit tests in `tests/unit/water.test.ts`, `tests/unit/weather.test.ts`, `tests/unit/sealife.test.ts`, and `tests/unit/mill-valley.test.ts`, except where marked.
+These checks are unit tests in `tests/unit/water.test.ts`, `tests/unit/wakes.test.ts`, `tests/unit/weather.test.ts`, `tests/unit/sealife.test.ts`, and `tests/unit/mill-valley.test.ts`, except where marked.
 
 | Check | Pass condition |
 | --- | --- |
 | Weather | The schedule repeats for the same seed and changes kind every 2–5 hours. Pinned settings hold. Wind, rain and haze match the table and blend smoothly. |
-| Wave height | Never more than the summed amplitudes, which match the formula for the wind. Taller in a storm than when clear. Shrinks in water under 2 m deep. The shader's coefficients are the ones the game uses. |
+| Wave height | Never more than the summed amplitudes, which match the formula for the wind. A storm's are at least 5 times a clear day's. Shrinks in water under 2 m deep. The shader's coefficients are the ones the game uses. |
+| Sharp crests | Steepness matches the formula and grows with the wind. The whole sea's fold stays under 1 in every weather. In a storm, the longest wave's top half (above half its height) is at least 10% narrower than its bottom half. The game's height at a spot is within 2 cm of the drawn surface there, for 400 points in a storm with swell. The shader displaces the water by the same formula. |
+| Wakes | A source's ring spreads at a third of the hull's speed, rises over 0.6 s and is gone after 8 s. Sources dropped along a straight path form arms 19.5° ± 3° off it. The wake crests match the table within 40%. A hull ignores its own sources under 1.5 s old but feels older ones. The newest 256 are kept. Wakes shrink in the shallows. The shader's wake formula on the packed uniforms gives the game's wake height, and it gets the 48 sources nearest the camera. The prop wash runs from each source to the next one the hull dropped, and from the newest to its stern, and fades within 2 s. |
+| Jumping a wake | A bowrider crossing a cruiser's wake at 15 m/s heaves at least 0.15 m more than on the same run without the wake (`tests/unit/boats.test.ts`). |
 | Open water | On a test coast, water off the Pacific edge is fully open, a lagoon behind a spit and a bay opening off the non-Pacific edge are sheltered, and the shadow behind a headland softens. On the real map, open water off Stinson Beach and Muir Beach is above 0.8, and Bolinas Lagoon and Richardson Bay are below 0.1. |
 | Swell and surf | The swell's height matches the formula and grows with wind. It vanishes on sheltered water and at the waterline. Surf foams only on open water shallower than 6 m, the whitewater stays in the shallows, and the foam moves shoreward over time. The shader evaluates the same swell and surf as the game. |
 | Shoreline | The water shader's final alpha is multiplied by a fade that is 0 at the waterline and 1 at 15 cm deep, after foam. |

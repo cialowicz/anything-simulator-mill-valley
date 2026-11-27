@@ -271,6 +271,24 @@ export class SurfaceEffects {
         });
       });
     }
+    // A hull landing from a jump throws spray out to both sides, more the harder it lands.
+    for (const splash of sim.splashes.splice(0)) {
+      const count = Math.round(Math.min(24, 6 + splash.speed * 4));
+      for (let i = 0; i < count; i++) {
+        const angle = this.random() * Math.PI * 2;
+        const out = 1.5 + this.random() * 2 + splash.speed * 0.6;
+        this.spray.add({
+          x: splash.x + Math.cos(angle) * splash.width * 0.5,
+          y: splash.y + 0.2,
+          z: splash.z + Math.sin(angle) * splash.width * 0.5,
+          vx: Math.cos(angle) * out,
+          vy: 1.5 + this.random() * 1.5 + splash.speed * 0.8,
+          vz: Math.sin(angle) * out,
+          size: 0.35 + this.random() * 0.3 + splash.speed * 0.05,
+          life: 1,
+        });
+      }
+    }
     this.marks.update(time, wheels);
     this.dust.step(dt, weather.wind);
     this.spray.step(dt, weather.wind);

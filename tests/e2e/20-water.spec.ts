@@ -12,6 +12,11 @@ type Sim = {
 
 test('a storm brings rain and bigger waves, and you can dive into the bay and float back up', async ({ page, browserName }) => {
   test.setTimeout(150_000);
+  // The water's shaders compile (a shader that doesn't only logs an error and draws nothing).
+  const shaderErrors: string[] = [];
+  page.on('console', (m) => {
+    if (/failed to (compile|link)/i.test(m.text())) shaderErrors.push(m.text());
+  });
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
@@ -48,6 +53,7 @@ test('a storm brings rain and bigger waves, and you can dive into the bay and fl
   await advanceTime(page, 12000);
   await expect(page.locator('body')).not.toHaveClass(/underwater/);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.walker.swimming)).toBe(true);
+  expect(shaderErrors).toEqual([]);
 });
 
 test('the Pacific swell lifts a swimmer in the surf at Stinson Beach, more than the bay does', async ({ page, browserName }) => {

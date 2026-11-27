@@ -54,6 +54,9 @@ function curve(points: [number, number][], degreesOff: number) {
 }
 
 export const boatRules = {
+  /** Landing back on the water faster than this, m/s down, after a jump of at least `airborne` s, is a splashdown. */
+  splashdown: 1.5,
+  airborne: 0.15,
   /** Propulsive efficiency of each drive: thrust is η·P over the speed. */
   efficiency: { outboard: 0.6, jet: 0.45, shafts: 0.6, sail: 0.3 },
   /** Below this share of top speed (or 1 m/s for a sailboat's outboard), thrust holds at its value there. */
@@ -159,6 +162,13 @@ export class Boat extends Vehicle {
   apparent = new V3();
   /** How fast the hull is slapping up and down over the waves, m/s, for the sound. */
   slap = 0;
+  /**
+   * How fast it was falling, m/s, as it last landed back on the water from a jump (a
+   * splashdown); 0 if it hasn't. Whatever shows the splash sets it back to 0.
+   */
+  splashdown = 0;
+  /** How long the hull has been out of the water, s. */
+  private dryFor = 0;
   private readonly samples: Sample[] = [];
   private readonly stern: number;
   /** The water's surface where it fell asleep. */
@@ -258,6 +268,8 @@ export class Boat extends Vehicle {
     }
     const floating = water - this.spec.draft;
     this.afloat = floating >= floor;
+    this.dryFor = 0;
+    this.splashdown = 0;
     b.position = new V3(x, Math.max(floating, floor) + this.cgHeight, z);
     this.sleptAt = water;
     b.sleeping = false;
@@ -292,6 +304,12 @@ export class Boat extends Vehicle {
     }
     this.afloat = support > 0.05 * weight;
     this.wet = this.afloat;
+    if (!this.afloat) this.dryFor += dt;
+    else {
+      const falling = -b.velocity.y;
+      if (this.dryFor >= boatRules.airborne && falling > boatRules.splashdown) this.splashdown = Math.max(this.splashdown, falling);
+      this.dryFor = 0;
+    }
     this.slap = support > 0 ? heaving / Math.max(support / 0.3, 1) : 0;
     const wet = clamp((2 * support) / weight, 0, 1);
     // Level frame: along the heading and to its right.
