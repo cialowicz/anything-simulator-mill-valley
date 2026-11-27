@@ -1,0 +1,283 @@
+// The pictures under the minimap and the big map (specs/13-navigation.md#map-pictures): tiles
+// at 4 m per pixel made as the minimap needs them, and one small picture of the whole map.
+// A single 4 m picture of the whole map is too big for an iPad's canvas limit.
+import { Kind, type MillValley, type Terrain } from '../world/map';
+import { groundColor } from '../world/terrain-mesh';
+
+/** The minimap's detail; markers and routes are drawn in these pixels. */
+export const MAP_METERS_PER_PIXEL = 4;
+/** A tile's width and height in pixels: 2 km. */
+export const TILE = 512;
+/** How many tiles are kept at once. */
+export const KEPT_TILES = 16;
+/** How many tiles may be made in one frame. */
+export const NEW_TILES_PER_FRAME = 2;
+/** The big map's picture of the whole map. */
+export const OVERVIEW_METERS_PER_PIXEL = 16;
+/** The largest canvas iOS Safari draws, in pixels. */
+export const CANVAS_LIMIT = 16_777_216;
+
+type Grid = Pick<Terrain, 'cols' | 'rows' | 'cell'>;
+type Size = { width: number; height: number };
+
+const sizeAt = (t: Grid, metersPerPixel: number): Size => ({
+  width: Math.ceil(((t.cols - 1) * t.cell) / metersPerPixel),
+  height: Math.ceil(((t.rows - 1) * t.cell) / metersPerPixel),
+});
+/** The whole map's size in minimap pixels. */
+export const mapSize = (t: Grid) => sizeAt(t, MAP_METERS_PER_PIXEL);
+/** The big map picture's size. */
+export const overviewSize = (t: Grid) => sizeAt(t, OVERVIEW_METERS_PER_PIXEL);
+
+export const tileKey = (i: number, j: number) => j * 4096 + i;
+
+/** The tiles a rectangle of minimap pixels overlaps, row by row, only those on the map. */
+export function tilesIn(rect: { x0: number; z0: number; x1: number; z1: number }, size: Size) {
+  const across = Math.ceil(size.width / TILE),
+    down = Math.ceil(size.height / TILE);
+  const i0 = Math.max(0, Math.floor(rect.x0 / TILE)),
+    i1 = Math.min(across - 1, Math.floor(rect.x1 / TILE));
+  const j0 = Math.max(0, Math.floor(rect.z0 / TILE)),
+    j1 = Math.min(down - 1, Math.floor(rect.z1 / TILE));
+  const out: { i: number; j: number }[] = [];
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) out.push({ i, j });
+  return out;
+}
+
+/** Keeps at most `limit` values, letting the one unused longest go first. */
+export class TileCache<T> {
+  private readonly kept = new Map<number, T>();
+  constructor(private readonly limit: number) {}
+  get size() {
+    return this.kept.size;
+  }
+  /** The value, marked as just used. */
+  get(key: number) {
+    const value = this.kept.get(key);
+    if (value === undefined) return undefined;
+    this.kept.delete(key);
+    this.kept.set(key, value);
+    return value;
+  }
+  /** Makes and keeps a value; when full, `make` gets the one unused longest to reuse. */
+  add(key: number, make: (reuse: T | undefined) => T) {
+    let reuse: T | undefined;
+    if (this.kept.size >= this.limit) {
+      const [oldest, value] = this.kept.entries().next().value as [number, T];
+      this.kept.delete(oldest);
+      reuse = value;
+    }
+    const value = make(reuse);
+    this.kept.set(key, value);
+    return value;
+  }
+}
+
+/** Wide enough for the widest line (the runway's 7 px) on either side. */
+const ROAD_MARGIN = 5;
+
+/** For each tile, the roads with a stretch inside it (or within a line's width of it). */
+export function roadTiles(edges: readonly { points: readonly { x: number; z: number }[] }[], px: (x: number) => number, pz: (z: number) => number, size: Size) {
+  const out = new Map<number, number[]>();
+  edges.forEach((e, n) => {
+    for (let k = 1; k < e.points.length; k++) {
+      const a = e.points[k - 1],
+        b = e.points[k];
+      const ax = px(a.x),
+        az = pz(a.z),
+        bx = px(b.x),
+        bz = pz(b.z);
+      const rect = {
+        x0: Math.min(ax, bx) - ROAD_MARGIN,
+        z0: Math.min(az, bz) - ROAD_MARGIN,
+        x1: Math.max(ax, bx) + ROAD_MARGIN,
+        z1: Math.max(az, bz) + ROAD_MARGIN,
+      };
+      for (const { i, j } of tilesIn(rect, size)) {
+        const key = tileKey(i, j);
+        let list = out.get(key);
+        if (!list) out.set(key, (list = []));
+        if (list[list.length - 1] !== n) list.push(n);
+      }
+    }
+  });
+  return out;
+}
+
+const styles: [Kind[], string, number, number[]][] = [
+  [[Kind.Path, Kind.Footway], '#e8dcc0', 1, [2, 2]],
+  [[Kind.Track], '#c58f52', 1.6, [4, 2]],
+  [[Kind.Service], '#d8d6cf', 1.2, []],
+  [[Kind.Residential], '#f4f2ea', 1.8, []],
+  [[Kind.Tertiary, Kind.Link], '#fff8de', 2.6, []],
+  [[Kind.Secondary, Kind.Primary], '#ffe9a6', 3.2, []],
+  [[Kind.Motorway], '#f7c46b', 4, []],
+  [[Kind.Runway], '#5d6264', 7, []],
+];
+
+/** A grid point's color on the map: water blue, or the ground's own color, a little darker. */
+function mapColor(t: Terrain, c: number, r: number) {
+  const color = t.height(r * t.cols + c) < 0 ? 0x3f7a99 : groundColor(t, c, r);
+  return [((color >> 16) & 255) * 0.85, ((color >> 8) & 255) * 0.85, (color & 255) * 0.85] as const;
+}
+
+const canvas = (width: number, height: number) => {
+  const c = document.createElement('canvas');
+  c.width = width;
+  c.height = height;
+  return c;
+};
+
+/**
+ * The map's pictures. Draw with the context in minimap pixels (`px`, `pz`): `drawView` for
+ * the part of the map a view shows, `drawWhole` for all of it.
+ */
+export class MapPictures {
+  readonly size: Size;
+  readonly overview: HTMLCanvasElement;
+  readonly px: (x: number) => number;
+  readonly pz: (z: number) => number;
+  private readonly tiles = new TileCache<HTMLCanvasElement>(KEPT_TILES);
+  private readonly roads: Map<number, number[]>;
+  /** Terrain colors for one tile, before they're scaled onto it. */
+  private scratch: HTMLCanvasElement | null = null;
+  private madeThisFrame = 0;
+
+  constructor(private readonly world: MillValley) {
+    const t = world.terrain;
+    this.size = mapSize(t);
+    this.px = (x: number) => (x - t.minX) / MAP_METERS_PER_PIXEL;
+    this.pz = (z: number) => (z - t.minZ) / MAP_METERS_PER_PIXEL;
+    this.roads = roadTiles(world.edges, this.px, this.pz, this.size);
+    this.overview = this.drawOverview();
+  }
+
+  /** How many tiles are kept now. */
+  get kept() {
+    return this.tiles.size;
+  }
+
+  /** Lets the next frame make new tiles again. */
+  nextFrame() {
+    this.madeThisFrame = 0;
+  }
+
+  /** The whole map, from the big map's picture. */
+  drawWhole(g: CanvasRenderingContext2D) {
+    g.drawImage(this.overview, 0, 0, this.size.width, this.size.height);
+  }
+
+  /** The tiles under a rectangle of minimap pixels; `scale` is device pixels per minimap pixel. */
+  drawView(g: CanvasRenderingContext2D, rect: { x0: number; z0: number; x1: number; z1: number }, scale: number) {
+    // A hair of overlap so neighboring tiles leave no seam between them.
+    const overlap = 1 / scale;
+    for (const { i, j } of tilesIn(rect, this.size)) {
+      const key = tileKey(i, j);
+      let tile = this.tiles.get(key);
+      if (!tile && this.madeThisFrame < NEW_TILES_PER_FRAME) {
+        this.madeThisFrame++;
+        tile = this.tiles.add(key, (reuse) => this.drawTile(i, j, reuse));
+      }
+      const x = i * TILE,
+        z = j * TILE;
+      if (tile) g.drawImage(tile, x, z, TILE + overlap, TILE + overlap);
+      else {
+        // Not made yet: the big map's picture, enlarged, for now.
+        const k = MAP_METERS_PER_PIXEL / OVERVIEW_METERS_PER_PIXEL;
+        g.drawImage(this.overview, x * k, z * k, TILE * k, TILE * k, x, z, TILE + overlap, TILE + overlap);
+      }
+    }
+  }
+
+  /** The whole map at 16 m per pixel, each pixel the nearest grid point's color. */
+  private drawOverview() {
+    const t = this.world.terrain;
+    const { width, height } = overviewSize(t);
+    const picture = canvas(width, height);
+    const g = picture.getContext('2d')!;
+    const image = g.createImageData(width, height);
+    const step = OVERVIEW_METERS_PER_PIXEL / t.cell;
+    for (let y = 0; y < height; y++) {
+      const r = Math.min(t.rows - 1, Math.round((y + 0.5) * step));
+      for (let x = 0; x < width; x++) {
+        const c = Math.min(t.cols - 1, Math.round((x + 0.5) * step));
+        const [red, green, blue] = mapColor(t, c, r);
+        const o = (y * width + x) * 4;
+        image.data[o] = red;
+        image.data[o + 1] = green;
+        image.data[o + 2] = blue;
+        image.data[o + 3] = 255;
+      }
+    }
+    g.putImageData(image, 0, 0);
+    // The roads and the Grade, drawn in minimap pixels shrunk to fit.
+    const k = MAP_METERS_PER_PIXEL / OVERVIEW_METERS_PER_PIXEL;
+    g.scale(k, k);
+    this.drawLines(g, this.world.edges);
+    return picture;
+  }
+
+  /** Tile (i, j): the terrain's colors scaled up smoothly, then its roads and the Grade. */
+  private drawTile(i: number, j: number, reuse: HTMLCanvasElement | undefined) {
+    const t = this.world.terrain;
+    const tile = reuse ?? canvas(TILE, TILE);
+    const g = tile.getContext('2d')!;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, TILE, TILE);
+    // The grid points under the tile, one beyond each edge so the smoothing has neighbors.
+    const perCell = t.cell / MAP_METERS_PER_PIXEL;
+    const c0 = Math.max(0, Math.floor((i * TILE) / perCell) - 1),
+      c1 = Math.min(t.cols - 1, Math.ceil(((i + 1) * TILE) / perCell) + 1);
+    const r0 = Math.max(0, Math.floor((j * TILE) / perCell) - 1),
+      r1 = Math.min(t.rows - 1, Math.ceil(((j + 1) * TILE) / perCell) + 1);
+    if (c1 >= c0 && r1 >= r0) {
+      const w = c1 - c0 + 1,
+        h = r1 - r0 + 1;
+      if (!this.scratch || this.scratch.width < w || this.scratch.height < h) this.scratch = canvas(w, h);
+      const sg = this.scratch.getContext('2d')!;
+      const image = sg.createImageData(w, h);
+      for (let r = r0; r <= r1; r++)
+        for (let c = c0; c <= c1; c++) {
+          const [red, green, blue] = mapColor(t, c, r);
+          const o = ((r - r0) * w + (c - c0)) * 4;
+          image.data[o] = red;
+          image.data[o + 1] = green;
+          image.data[o + 2] = blue;
+          image.data[o + 3] = 255;
+        }
+      sg.putImageData(image, 0, 0);
+      // Each grid point's pixel centered on the point.
+      g.imageSmoothingEnabled = true;
+      g.drawImage(this.scratch, 0, 0, w, h, c0 * perCell - perCell / 2 - i * TILE, r0 * perCell - perCell / 2 - j * TILE, w * perCell, h * perCell);
+    }
+    g.translate(-i * TILE, -j * TILE);
+    const edges = (this.roads.get(tileKey(i, j)) ?? []).map((n) => this.world.edges[n]);
+    this.drawLines(g, edges);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    return tile;
+  }
+
+  /** Roads and trails by kind, then the Old Railroad Grade, in minimap pixels. */
+  private drawLines(g: CanvasRenderingContext2D, edges: readonly MillValley['edges'][number][]) {
+    const { px, pz } = this;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    for (const [kinds, color, width, dash] of styles) {
+      g.strokeStyle = color;
+      g.lineWidth = width;
+      g.setLineDash(dash);
+      g.beginPath();
+      for (const e of edges) {
+        if (!kinds.includes(e.kind)) continue;
+        e.points.forEach((p, n) => (n ? g.lineTo(px(p.x), pz(p.z)) : g.moveTo(px(p.x), pz(p.z))));
+      }
+      g.stroke();
+    }
+    g.setLineDash([]);
+    g.strokeStyle = '#ff7a2f';
+    g.lineWidth = 2.5;
+    g.beginPath();
+    this.world.race.forEach((p, n) => (n ? g.lineTo(px(p.x), pz(p.z)) : g.moveTo(px(p.x), pz(p.z))));
+    g.stroke();
+  }
+}

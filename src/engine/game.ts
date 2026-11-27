@@ -1408,5 +1408,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

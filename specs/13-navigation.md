@@ -39,6 +39,15 @@ Pick a place and the game finds the way. A route along real streets or trails ap
   - The last leg shows **Arrive at the trailhead**.
 - **Tab** toggles a big map overlay of the whole map. It shows the route, the named places, and your position and heading. It stays open until you press **Tab** again.
 
+## Map pictures
+
+The minimap and the big map are drawn over pictures of the land, water, roads and the Old Railroad Grade. Their colors are the terrain's own. One picture of the whole map at the minimap's detail would be 7631 × 4939 pixels, about 150 MB. iOS Safari can't hold a canvas over about 16.7 million pixels, so it would come out blank on an iPad. Instead:
+
+- **The minimap draws tiles.** Each tile is 512 pixels (2 km) across at 4 m per pixel, made the first time the minimap needs it. At most 16 tiles are kept, about 16 MB. When a 17th is needed, the one unused longest is redrawn as the new one.
+- **No more than 2 new tiles a frame.** A tile not made yet shows the big map's picture, enlarged, until its turn comes. Arriving somewhere new, the minimap is blurry for a frame or two rather than the game stalling.
+- **The big map draws one picture of the whole map at 16 m per pixel,** 1908 × 1235 pixels and about 9 MB, made at startup. Each pixel takes the color of the nearest grid point. Road and trail widths shrink to match, so it looks like the old picture shrunk to fit the screen.
+- Neither is ever built from a picture of the whole grid, so startup no longer needs about 190 MB for a moment to draw it.
+
 ## Units on screen
 
 Everything the player reads is in US units. The game itself still measures in meters and m/s.
@@ -65,4 +74,6 @@ These checks are unit tests in `tests/unit/navigation.test.ts`, except where mar
 | Hawk Hill (`start-place.test.ts`) | Hawk Hill is a fast-travel place within 30 m of 37.8836° N, 122.5301° W, on dry ground more than 110 m up, with a car parked within 40 m. |
 | Start choice (`start-place.test.ts`) | A saved start place is found by name; an unknown or unreadable one, or blocked storage, gives downtown. Saving and loading a choice gives it back. |
 | Start at (e2e) | Pick **Hawk Hill** in **Start at**, then press Play: you're on foot within 30 m of the summit, and the browser has remembered Hawk Hill. |
+| Map tiles (`map-tiles.test.ts`) | A view picks exactly the tiles it overlaps, none past the map's edge. The cache keeps at most 16, lets the one unused longest go first, and hands its canvas to the next tile. No tile or overview is over 16.7 million pixels. All 16 tiles and the overview come to under 30 MB, and the whole map at 4 m per pixel would be over 16.7 million pixels. A road is drawn into every tile its line reaches, and into no others. |
+| Minimap picture (e2e, `13-navigation.spec.ts`) | Downtown, the minimap shows the land's colors, not just the water's blue, and no more than 16 tiles are kept. The big map draws the whole map. |
 | In the browser (e2e) | Choose a place in **Directions**, then play: the sign shows a turn instruction with a distance. **Tab** opens the big map, and pressing it again closes it. |

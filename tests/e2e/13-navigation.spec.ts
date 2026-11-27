@@ -47,3 +47,43 @@ test('start at Hawk Hill, picked in the start menu and remembered', async ({ pag
   // Remembered for next time.
   expect(await page.evaluate(() => localStorage.getItem('anything-simulator:start'))).toBe('Hawk Hill');
 });
+
+test('the minimap shows the land around you from a few tiles, and the big map shows the whole map', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName);
+  await advanceTime(page, 500);
+  type Pictures = { kept: number; size: { width: number; height: number } };
+  const kept = () => page.evaluate(() => (window as unknown as { simulator: { mapPictures: Pictures } }).simulator.mapPictures.kept);
+  expect(await kept()).toBeGreaterThan(0);
+  expect(await kept()).toBeLessThanOrEqual(16);
+  // Downtown is land: most of the minimap is the ground's colors, not the water's blue.
+  const land = (id: string) =>
+    page.evaluate((id) => {
+      const canvas = document.getElementById(id) as HTMLCanvasElement;
+      const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+      let ground = 0,
+        all = 0;
+      for (let i = 0; i < data.length; i += 16) {
+        all++;
+        const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+        const water = Math.abs(r - 0x3f) < 12 && Math.abs(g - 0x7a) < 12 && Math.abs(b - 0x99) < 12;
+        const night = r + g + b < 60;
+        if (!water && !night) ground++;
+      }
+      return ground / all;
+    }, id);
+  expect(await land('map')).toBeGreaterThan(0.6);
+  // Fast-travel across the map: the minimap still keeps no more than 16 tiles.
+  for (const place of ['Bolinas', 'Bolinas Mesa Air Base', 'Hawk Hill']) {
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: place, exact: true }).click();
+    await captureMouse(page, 'Resume');
+    await advanceTime(page, 300);
+    expect(await kept()).toBeLessThanOrEqual(16);
+  }
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#bigmap')).toBeVisible();
+  await advanceTime(page, 100);
+  expect(await land('bigmap')).toBeGreaterThan(0.2);
+  await page.screenshot({ path: test.info().outputPath('bigmap.png') });
+});
