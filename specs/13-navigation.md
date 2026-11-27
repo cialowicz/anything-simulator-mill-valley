@@ -43,7 +43,7 @@ Pick a place and the game finds the way. A route along real streets or trails ap
 
 The minimap and the big map are drawn over pictures of the land, water, roads and the Old Railroad Grade. Their colors are the terrain's own. One picture of the whole map at the minimap's detail would be 7631 × 4939 pixels, about 150 MB. iOS Safari can't hold a canvas over about 16.7 million pixels, so it would come out blank on an iPad. Instead:
 
-- **The minimap draws tiles.** Each tile is 512 pixels (2 km) across at 4 m per pixel, made the first time the minimap needs it. At most 16 tiles are kept, about 16 MB. When a 17th is needed, the one unused longest is redrawn as the new one.
+- **The minimap draws tiles.** Each tile is 512 pixels (2 km) across at 4 m per pixel, made the first time the minimap needs it. Each also holds a 2-pixel border of its neighbors, so the enlarged tiles blend into each other with no seam, and only its own square is drawn. At most 16 tiles are kept, about 16 MB. When a 17th is needed, the one unused longest is redrawn as the new one.
 - **No more than 2 new tiles a frame.** A tile not made yet shows the big map's picture, enlarged, until its turn comes. Arriving somewhere new, the minimap is blurry for a frame or two rather than the game stalling.
 - **The big map draws one picture of the whole map at 16 m per pixel,** 1908 × 1235 pixels and about 9 MB, made at startup. Each pixel takes the color of the nearest grid point. Road and trail widths shrink to match, so it looks like the old picture shrunk to fit the screen.
 - Neither is ever built from a picture of the whole grid, so startup no longer needs about 190 MB for a moment to draw it.

@@ -3,6 +3,7 @@ import {
   CANVAS_LIMIT,
   KEPT_TILES,
   TILE,
+  TILE_CANVAS,
   TileCache,
   mapSize,
   overviewSize,
@@ -51,11 +52,12 @@ describe('map tiles', () => {
   it('keeps every picture under the canvas limit and all of them under 30 MB', () => {
     const whole = mapSize(grid);
     expect(whole.width * whole.height).toBeGreaterThan(CANVAS_LIMIT);
-    expect(TILE * TILE).toBeLessThan(CANVAS_LIMIT);
+    expect(TILE_CANVAS).toBe(TILE + 4);
+    expect(TILE_CANVAS * TILE_CANVAS).toBeLessThan(CANVAS_LIMIT);
     const overview = overviewSize(grid);
     expect(overview).toEqual({ width: 1908, height: 1235 });
     expect(overview.width * overview.height).toBeLessThan(CANVAS_LIMIT);
-    const bytes = (KEPT_TILES * TILE * TILE + overview.width * overview.height) * 4;
+    const bytes = (KEPT_TILES * TILE_CANVAS * TILE_CANVAS + overview.width * overview.height) * 4;
     expect(bytes).toBeLessThan(30e6);
   });
 
