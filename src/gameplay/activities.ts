@@ -2,15 +2,16 @@
 // Biscuit, delivering pizzas for Chef Gio, and photographing the views. One runs at a time,
 // and records, rescues, deliveries and photos are saved in the browser.
 import { missionNames, missionOrder, type MissionId } from './missions';
+import type { Fires } from './fires';
 import { distanceText } from './units';
 import type { Line } from './dialogue';
 import type { ActivityMap, Gate, PhotoSpot } from './activity-map';
 
 export type Medal = 'gold' | 'silver' | 'bronze';
-export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo', 'ortiz'] as const;
+export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo', 'ortiz', 'ruiz'] as const;
 export type GiverId = (typeof giverIds)[number];
 
-export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana', mara: 'Captain Mara', jo: 'Jo', ortiz: 'Sergeant Ortiz' };
+export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana', mara: 'Captain Mara', jo: 'Jo', ortiz: 'Sergeant Ortiz', ruiz: 'Chief Ruiz' };
 
 /** Which job each giver hands out, beyond Maya's and Gio's. */
 const jobOf = { lou: 'taxi', dana: 'ambulance', mara: 'tours', jo: 'drops' } as const;
@@ -31,6 +32,8 @@ export const activityRules = {
   ambulance: { shift: 3, near: 300, far: 2000, speed: 11, extra: 20, pick: 15, drop: 15, stopSpeed: 2 },
   /** Seaplane tours: sights per tour, how close (on the map) and how low over the ground to see one, m, and the landing back by the dock. */
   tour: { shift: 3, sights: 3, near: 1000, far: 6000, see: 250, low: 450, home: 250, stopSpeed: 3, speed: 45, extra: 120 },
+  /** Fires: a shift of fires, each of `patches` patches, `near`–`far` m from the station; the clock is the route ÷ `speed` plus `extra` s; out once none burn within `reach` m. */
+  fire: { shift: 3, patches: 3, near: 500, far: 2500, speed: 12, extra: 90, reach: 15 },
   /** Cargo drops: the zone's rings for 3, 2 and 1 stars, m; the chute opens after `chute` s and falls at `fall` m/s; under `low` m it can't open. */
   drop: { shift: 3, near: 2000, far: 8000, rings: [40, 80, 150] as const, chute: 2, fall: 7, low: 120, drag: 3, speed: 80, extra: 120 },
 };
@@ -68,6 +71,7 @@ export interface ActivityProgress {
   ambulance: ShiftTotals;
   tours: ShiftTotals;
   drops: ShiftTotals;
+  fires: ShiftTotals;
   /** The sergeant's missions won, of each kind, and whose turn is next (missions given so far). */
   missions: Record<MissionId, number> & { turn: number };
   photos: string[];
@@ -132,7 +136,8 @@ type Running =
       stars: number;
     }
   | { kind: 'drop'; zone: { x: number; z: number; name: string }; left: number; limit: number; done: number; stars: number; orders: number }
-  | { kind: 'mission'; id: MissionId };
+  | { kind: 'mission'; id: MissionId }
+  | { kind: 'fire'; at: { x: number; z: number; name: string }; left: number; limit: number; done: number; stars: number; orders: number };
 
 const freshProgress = (): ActivityProgress => ({
   trials: {},
@@ -142,6 +147,7 @@ const freshProgress = (): ActivityProgress => ({
   ambulance: { runs: 0, stars: 0, bestShift: 0 },
   tours: { runs: 0, stars: 0, bestShift: 0 },
   drops: { runs: 0, stars: 0, bestShift: 0 },
+  fires: { runs: 0, stars: 0, bestShift: 0 },
   missions: { getaway: 0, escort: 0, roadblock: 0, turn: 0 },
   photos: [],
 });
@@ -179,7 +185,7 @@ export function loadActivityProgress(storage: StorageLike | undefined, map?: Act
   const p = raw.pizzas as Record<string, unknown> | undefined;
   if (p && isCount(p.delivered) && isCount(p.stars) && isCount(p.bestShift))
     out.pizzas = { delivered: p.delivered as number, stars: p.stars as number, bestShift: p.bestShift as number };
-  for (const job of ['taxi', 'ambulance', 'tours', 'drops'] as const) {
+  for (const job of ['taxi', 'ambulance', 'tours', 'drops', 'fires'] as const) {
     const t = raw[job] as Record<string, unknown> | undefined;
     if (t && isCount(t.runs) && isCount(t.stars) && isCount(t.bestShift)) out[job] = { runs: t.runs as number, stars: t.stars as number, bestShift: t.bestShift as number };
   }
@@ -285,6 +291,7 @@ export class Activities {
     if (id === 'mara') return r?.kind !== 'tour';
     if (id === 'jo') return r?.kind !== 'drop';
     if (id === 'ortiz') return r?.kind !== 'mission';
+    if (id === 'ruiz') return r?.kind !== 'fire';
     return !(r?.kind === 'fare' && r.job === (id === 'lou' ? 'taxi' : 'ambulance'));
   }
 
@@ -351,6 +358,21 @@ export class Activities {
         { text: 'Wonderful! Hop into the Beaver or the Cub. The tourists will climb in with you.' },
       ];
     }
+    if (id === 'ruiz') {
+      if (r?.kind === 'fire') return [{ text: "Don't stand there, it's spreading! Take the engine and get water on it!" }];
+      const t = this.progress.fires;
+      return [
+        { text: t.runs ? `${name}! ${t.runs} fire${t.runs > 1 ? 's' : ''} out so far. The town owes you.` : `I'm Chief Ruiz. It's dry out there, and brush fires keep popping up all over the hills.` },
+        {
+          text: `Take the fire engine and put out ${activityRules.fire.shift} fires for me? L for the lights and siren; click to spray, and aim with the mouse.`,
+          choices: [
+            { label: "Let's roll!", next: 2 },
+            { label: 'Not now', next: 3 },
+          ],
+        },
+        { text: "The first one's on the map. Aim high to reach it, and get every patch!" },
+      ];
+    }
     if (id === 'ortiz') {
       if (r?.kind === 'mission') return [{ text: `Get moving, ${name}! That ${missionNames[r.id].toLowerCase()} won't handle itself.` }];
       const next = missionOrder[this.progress.missions.turn % missionOrder.length];
@@ -413,6 +435,7 @@ export class Activities {
     else if (id === 'mara' && this.hasNews(id)) this.begin({ kind: 'tour', phase: 'board', sights: [], next: 0, left: 0, limit: 0, done: 0, stars: 0 }, host);
     else if (id === 'jo' && this.hasNews(id)) this.startDrop(host, 0, { done: 0, stars: 0 });
     else if (id === 'ortiz' && this.hasNews(id)) this.startMission(host);
+    else if (id === 'ruiz' && this.hasNews(id)) this.startFire(host, 0, { done: 0, stars: 0 });
   }
 
   // -------------------------------------------------------------------------------------
@@ -428,6 +451,10 @@ export class Activities {
     if (r.kind === 'tour') this.endTotals('tours', r.done);
     if (r.kind === 'drop') this.endTotals('drops', r.done);
     if (r.kind === 'mission') this.missions?.stop(host);
+    if (r.kind === 'fire') {
+      this.douseAll(r.at);
+      this.endTotals('fires', r.done);
+    }
     if (r.kind === 'trial') this.again = { trial: r.trial, left: activityRules.trial.again };
     host.message(why, 3);
     this.onChange?.();
@@ -453,6 +480,7 @@ export class Activities {
     else if (r.kind === 'tour') this.tour(dt, host, r);
     else if (r.kind === 'drop') this.dropping(dt, host, r);
     else if (r.kind === 'mission') this.mission(dt, host, r);
+    else if (r.kind === 'fire') this.burn(dt, host, r);
     if (this.crate) this.fallCrate(dt, host);
     if (this.dog) this.biscuit(dt, host);
   }
@@ -804,7 +832,7 @@ export class Activities {
   }
 
   /** A shift's best saved. */
-  private endTotals(job: 'tours' | 'drops', done: number) {
+  private endTotals(job: 'tours' | 'drops' | 'fires', done: number) {
     const t = this.progress[job];
     t.bestShift = Math.max(t.bestShift, done);
     this.save();
@@ -981,6 +1009,64 @@ export class Activities {
     this.endTotals('drops', r.done);
   }
 
+  // Fires ------------------------------------------------------------------------------
+
+  /** The fires burning in town, set by the game. */
+  fires?: Fires;
+
+  private startFire(host: ActivityHost, orders: number, so: { done: number; stars: number }) {
+    const F = activityRules.fire;
+    const station = this.map.ruiz;
+    const ok = this.map.hikers.filter((h) => {
+      const d = Math.hypot(h.x - station.x, h.z - station.z);
+      return d >= F.near && d <= F.far;
+    });
+    if (!ok.length || !this.fires) return false;
+    const spot = ok[Math.floor(hashed(this.progress.fires.runs * 53 + orders * 23 + 9) * ok.length)];
+    const at = { x: spot.x, z: spot.z, name: 'the brush fire' };
+    this.fires.ignite(at.x, host.groundAt?.(at.x, at.z) ?? 0, at.z, F.patches);
+    const limit = Math.ceil((this.meters(host.active, spot.curb) / F.speed + F.extra) / 5) * 5;
+    const run = { kind: 'fire' as const, at, left: limit, limit, done: so.done, stars: so.stars, orders: orders + 1 };
+    if (this.running?.kind === 'fire') Object.assign(this.running, run);
+    else this.begin(run, host);
+    host.message('Fire! Get the engine out there!', 3);
+    return true;
+  }
+
+  /** Puts out what's left of a fire (it burned out, or someone else handled it). */
+  private douseAll(at: { x: number; z: number }) {
+    if (!this.fires) return;
+    this.fires.burning = this.fires.burning.filter((p) => Math.hypot(p.x - at.x, p.z - at.z) > activityRules.fire.reach);
+  }
+
+  private burn(dt: number, host: ActivityHost, r: Extract<Running, { kind: 'fire' }>) {
+    const F = activityRules.fire;
+    r.left -= dt;
+    if (this.fires && this.fires.near(r.at.x, r.at.z, F.reach).length === 0) {
+      const stars = this.starsFor(r.left, r.limit);
+      r.done++;
+      r.stars += stars;
+      const totals = this.progress.fires;
+      totals.runs++;
+      totals.stars += stars;
+      if (r.done >= F.shift) {
+        this.running = null;
+        host.message(`Fire's out! ${stars} stars. Shift complete: ${r.stars} stars!`, 4);
+        this.endTotals('fires', r.done);
+        return;
+      }
+      host.message(`Fire's out! ${stars} stars. Next fire: ${r.done + 1} / ${F.shift}`, 3.5);
+      this.save();
+      this.startFire(host, r.orders, r);
+      return;
+    }
+    if (r.left > 0) return;
+    this.running = null;
+    this.douseAll(r.at);
+    host.message(`The fire spread too far, and the forest service took over. Shift over: ${r.done} out.`, 4);
+    this.endTotals('fires', r.done);
+  }
+
   // The sergeant's missions -----------------------------------------------------------
 
   /** Runs the sergeant's missions, set by the game. */
@@ -1061,6 +1147,14 @@ export class Activities {
       return { text: `Fly low past ${s.name} (${r.next + 1} / ${r.sights.length}) · ${clock}`, target: { x: s.x, z: s.z, label: s.name, radius: T.see } };
     }
     if (r.kind === 'mission') return this.missions?.objective() ?? null;
+    if (r.kind === 'fire') {
+      const F = activityRules.fire;
+      const left = this.fires?.near(r.at.x, r.at.z, F.reach).length ?? 0;
+      return {
+        text: `Put out the fire · ${left} patch${left === 1 ? '' : 'es'} burning · ${clockTime(Math.max(0, r.left)).replace(/\.\d$/, '')} left · ${r.done + 1} / ${F.shift}`,
+        target: { x: r.at.x, z: r.at.z, label: 'Fire', radius: F.reach },
+      };
+    }
     if (r.kind === 'drop') {
       const D = activityRules.drop;
       return {
@@ -1105,6 +1199,7 @@ export class Activities {
       pizzas: p.pizzas.delivered ? `${p.pizzas.delivered} pizza${p.pizzas.delivered > 1 ? 's' : ''} delivered · ${p.pizzas.stars} stars · best shift ${p.pizzas.bestShift}` : 'No pizzas delivered yet',
       taxi: p.taxi.runs ? `${p.taxi.runs} fare${p.taxi.runs > 1 ? 's' : ''} driven · ${p.taxi.stars} stars · best shift ${p.taxi.bestShift}` : 'No fares driven yet',
       missions: missionOrder.some((k) => p.missions[k]) ? `Missions for Sergeant Ortiz: ${missionOrder.map((k) => `${missionNames[k]} ${p.missions[k]}`).join(' · ')}` : 'No missions for Sergeant Ortiz yet',
+      fires: p.fires.runs ? `${p.fires.runs} fire${p.fires.runs > 1 ? 's' : ''} put out · ${p.fires.stars} stars · best shift ${p.fires.bestShift}` : 'No fires put out yet',
       tours: p.tours.runs ? `${p.tours.runs} seaplane tour${p.tours.runs > 1 ? 's' : ''} flown · ${p.tours.stars} stars · best shift ${p.tours.bestShift}` : 'No seaplane tours flown yet',
       drops: p.drops.runs ? `${p.drops.runs} crate${p.drops.runs > 1 ? 's' : ''} dropped · ${p.drops.stars} stars · best shift ${p.drops.bestShift}` : 'No cargo dropped yet',
       ambulance: p.ambulance.runs ? `${p.ambulance.runs} hiker${p.ambulance.runs > 1 ? 's' : ''} rescued · ${p.ambulance.stars} stars · best shift ${p.ambulance.bestShift}` : 'No hikers rescued yet',

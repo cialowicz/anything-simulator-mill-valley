@@ -11,6 +11,8 @@ export const turretWeapons = {
   cannon: { name: '120 mm cannon', reload: 4, speed: 300, range: 1500, power: { damage: 400, radius: 9, shove: 14 } satisfies BlastPower },
   chaingun: { name: 'M230 chain gun', damage: 25, rate: 0.1, range: 1200, spread: 0.5 * degree, burst: { damage: 25, radius: 2.5, shove: 3 } satisfies BlastPower },
   hydra: { name: 'Hydra rockets', rate: 0.25, speed: 150, range: 1500 },
+  /** The fire engine's water cannon (specs/42-jobs.md#fires): a burst of water each `rate` s, landing up to `range` m off, wetting `radius` m around. */
+  water: { name: 'Water cannon', rate: 0.05, speed: 22, radius: 4 },
 };
 
 /**

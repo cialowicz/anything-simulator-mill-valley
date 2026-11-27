@@ -160,3 +160,50 @@ test("Sergeant Ortiz's getaway: the robbers' black car speeds off on the roads, 
   expect(await robber()).toBeNull();
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.progress.missions.getaway)).toBe(1);
 });
+
+test("Chief Ruiz's fire: the fire engine's lights and siren, and its water cannon cools the flames", async ({ page, browserName }) => {
+  test.setTimeout(200_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 300);
+  const ruiz = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.map.ruiz);
+  await page.evaluate((r) => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.travel({ x: r.x + 1.5, z: r.z, yaw: Math.PI / 2 });
+  }, ruiz);
+  await advanceTime(page, 600);
+  await agree(page, 'Chief Ruiz', "Let's roll!");
+  await advanceTime(page, 200);
+  await expect(page.locator('#objective')).toHaveText(/Put out the fire · 3 patches burning/);
+  // Into the fire engine, lights and siren on.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('fire-engine', -1));
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('Fire engine');
+  await page.keyboard.press('l');
+  await advanceTime(page, 200);
+  await expect(page.locator('#prompt')).toContainText('Lights and siren on');
+  // Parked short of the fire, facing it, where the cannon's stream comes down on it.
+  const heat = () => page.evaluate(() => (window as unknown as { simulator: { fires: { burning: { heat: number }[] } } }).simulator.fires.burning.reduce((s, p) => s + p.heat, 0));
+  await page.evaluate(() => {
+    const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const fire = activities.objective(game)!.target!;
+    const yaw = 0.7;
+    const car = game.car!;
+    car.place(game.world, fire.x + Math.sin(yaw) * 29, fire.z + Math.cos(yaw) * 29, yaw);
+    game.lookYaw = 0;
+    game.lookPitch = 0.1;
+  });
+  await advanceTime(page, 500);
+  const hot = await heat();
+  expect(hot).toBe(300);
+  await page.mouse.down();
+  await advanceTime(page, 4000);
+  await page.mouse.up();
+  expect(await heat()).toBeLessThan(hot);
+  // The water shows as droplets arcing from the nozzle.
+  expect(await page.evaluate(() => (window as unknown as { simulator: { fireActors: { drawn: number } } }).simulator.fireActors.drawn)).toBeGreaterThan(0);
+});

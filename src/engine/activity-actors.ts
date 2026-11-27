@@ -21,6 +21,8 @@ const looks: Record<GiverId, PersonLook> = {
   mara: { skin: 0xe8c2a0, hair: 0xc9a36a, shirt: 0xf4f1ea, pants: 0x2c3e55, shoes: 0x3a2618, height: 1.7, build: 0.45, hairStyle: 'long', top: 'jacket', jacket: 0x6b4426, glasses: 'sunglasses' },
   // Sergeant Ortiz in police navy with the gold badge, a peaked cap and a mustache.
   ortiz: { skin: 0xb07a55, hair: 0x3a2a20, shirt: 0x1f2c45, pants: 0x1f2c45, shoes: 0x111111, height: 1.8, build: 0.8, hairStyle: 'cap', cap: 0x1a2438, beard: 'mustache', uniform: 'police', top: 'long' },
+  // Chief Ruiz in a white chief's helmet and a turnout coat.
+  ruiz: { skin: 0xc48a66, hair: 0x2a2018, shirt: 0xf1eee6, pants: 0x2a2a2a, shoes: 0x111111, height: 1.76, build: 0.75, hairStyle: 'cap', cap: 0xf4f4f0, beard: 'stubble', top: 'jacket', jacket: 0x2f2a20 },
   jo: { skin: 0x8a5a3c, hair: 0x221812, shirt: 0x5c6440, pants: 0x5c6440, shoes: 0x1e1a14, height: 1.78, build: 0.7, hairStyle: 'cap', cap: 0x3d4430, top: 'long' },
 };
 

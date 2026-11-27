@@ -83,6 +83,8 @@ import { StoryRenderer } from './story-actors';
 import { DialoguePanel, JournalPanel } from './story-ui';
 import { Activities, giverNames, type GiverId } from '../gameplay/activities';
 import { SergeantMissions } from '../gameplay/missions';
+import { Fires } from '../gameplay/fires';
+import { FireRenderer } from './fire-actors';
 import { activityMap } from '../gameplay/activity-map';
 import { findRoute } from '../gameplay/navigation';
 import { ActivityRenderer } from './activity-actors';
@@ -369,6 +371,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   story.heroName = hero.name;
   // Activities: time trials, Biscuit, pizza deliveries and photo spots, alongside the story.
   const activities = new Activities(activityMap(world, layout), { storage, route: (a, b) => findRoute(world, a, b, 'drive')?.length ?? null });
+  // Fires for Chief Ruiz's engine to put out (specs/42-jobs.md#fires).
+  const fires = new Fires();
+  game.fires = fires;
+  activities.fires = fires;
+  const fireActors = new FireRenderer(app, fires);
   // Sergeant Ortiz's missions, driving their cars on the police's roads (specs/42-jobs.md#the-sergeants-missions).
   const sergeant = new SergeantMissions(wanted.roads, monsters);
   activities.missions = {
@@ -959,6 +966,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         effects.shot({ ...shot, from: walker.rightHand() });
         lastWeb = { at: elapsed, pitch: game.lookPitch };
         audio.blaster();
+        continue;
+      }
+      // The fire engine's water: a stream of droplets arcing out, splashing where it lands.
+      if (shot.weapon === 'water') {
+        effects.water(shot.from, shot.to);
         continue;
       }
       // A hand gun's flash starts at its drawn muzzle (in first person the hero isn't drawn).
@@ -1574,6 +1586,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     sea.update(dt, eye, 150);
     storyActors.update(dt, eye, goal()?.target ?? null);
     activityActors.update(dt, eye, game);
+    fireActors.update(dt, eye);
     scenery.update(eye, 2, elapsed);
     signals.update(eye, traffic.time);
     listen(eye, dt);
@@ -1613,5 +1626,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

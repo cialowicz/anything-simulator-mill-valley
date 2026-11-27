@@ -4,6 +4,8 @@ import { parseMap, type MapJson } from '../../src/world/map';
 import { activityMap, medalRules, referenceTime, trialPlan } from '../../src/gameplay/activity-map';
 import { Activities, activityRules, loadActivityProgress, type ActivityHost } from '../../src/gameplay/activities';
 import { millValleyLayout } from '../../src/gameplay/fleet';
+import { Fires } from '../../src/gameplay/fires';
+import { V3 } from '../../src/physics/math';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readFileSync('public/data/mill-valley.bin');
@@ -591,6 +593,32 @@ describe("the sergeant's missions in the activities", () => {
     }
     expect(started).toEqual(['getaway', 'escort', 'roadblock']);
     expect(loadActivityProgress(storage).missions).toMatchObject({ getaway: 1, escort: 0, roadblock: 1, turn: 3 });
+  });
+});
+
+describe('fires', () => {
+  it('Chief Ruiz sends you to a fire, which counts once every patch is out', () => {
+    const storage = new Memory();
+    const host = new Host();
+    const a = new Activities(map, { storage, route: (from, to) => dist(from, to) * 1.3 });
+    const fires = new Fires();
+    a.fires = fires;
+    host.at({ x: map.ruiz.x + 1, z: map.ruiz.z });
+    expect(a.talkable(host)?.id).toBe('ruiz');
+    a.finishTalk('ruiz', host, true);
+    const spot = a.objective(host)!.target!;
+    expect(dist(spot, map.ruiz)).toBeGreaterThan(500);
+    expect(dist(spot, map.ruiz)).toBeLessThan(2500);
+    expect(fires.burning.length).toBe(activityRules.fire.patches);
+    expect(a.objective(host)!.text).toMatch(/Put out the fire/);
+    for (const p of [...fires.burning]) fires.douse(new V3(p.x, 0, p.z), 1, 10);
+    run(a, host, 0.3);
+    expect(host.messages.some((m) => /Fire's out!.*3 stars/.test(m))).toBe(true);
+    // The next one is left to burn: the shift ends, and its flames go.
+    run(a, host, 2000);
+    expect(a.running).toBeNull();
+    expect(fires.burning.length).toBe(0);
+    expect(loadActivityProgress(storage).fires).toMatchObject({ runs: 1, stars: 3, bestShift: 1 });
   });
 });
 

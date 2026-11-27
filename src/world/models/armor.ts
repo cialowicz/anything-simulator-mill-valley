@@ -1,4 +1,4 @@
-// The Humvee and the M1 Abrams tank ([military vehicles](../../../specs/39-military-vehicles.md)):
+// The Humvee and the M1 Abrams tank ([military vehicles](../../../specs/39-military-vehicles.md)), and the fire engine:
 // boxy low-poly hulls in the model frame of src/gameplay/vehicles.ts, each with a turret that
 // turns about its ring and a gun that pivots up and down in it.
 import { MeshData, shade, type Color, type Paint, type Vec3 } from '../lowpoly';
@@ -159,6 +159,98 @@ export function tankModel(spec: CarSpec, paint: Color): VehicleModel {
     brakes,
     halos,
     beam: headlightPool(frontOf(body), 1.6),
+    turret: { mesh: turret, ring: t.ring, gun: { mesh: gun, pivot: t.gun } },
+  };
+}
+
+/**
+ * The fire engine (specs/42-jobs.md#fires): a red cab-over pumper with a white stripe, chrome
+ * lockers down the sides, a ladder along the roof, a red and white light bar on the cab, and a
+ * brass water cannon on the roof that turns like a turret.
+ */
+export function fireEngineModel(spec: CarSpec, paint: Color): VehicleModel {
+  const fa = -spec.wheelbase / 2 - spec.cgBehind,
+    ra = spec.wheelbase / 2 - spec.cgBehind;
+  const nose = fa - spec.frontOverhang,
+    back = nose + spec.length;
+  // A touch inside the spec's width, so the stripe and lockers stay within it.
+  const W = spec.width / 2 - 0.04;
+  // Above the wheels' tops, with room for them to ride up.
+  const deck = 1.45;
+  const white = 0xf2f0ea,
+    chrome = 0xb9bec4,
+    brass = 0xc9a245;
+  const cabBack = nose + 2.5;
+  const shell = new MeshData();
+  // The chassis rails; side skirts ahead of, between and behind the wheels; then the cab and
+  // the body over the wheel wells.
+  const well = spec.wheelRadius + 0.2;
+  block(shell, -0.7, spec.clearance, nose + 0.2, 0.7, deck - 0.1, back - 0.2, dark);
+  for (const s of [-1, 1])
+    for (const [z0, z1] of [
+      [nose + 0.05, fa - well],
+      [fa + well, ra - well],
+      [ra + well, back],
+    ] as const)
+      block(shell, s < 0 ? -W : 0.7, 0.55, z0, s < 0 ? -0.7 : W, deck - 0.1, z1, paint);
+  // The floor over the wheels: what they ride up toward.
+  block(shell, -W, deck - 0.1, nose + 0.05, W, deck, back, shade(paint, -0.15));
+  const body = new MeshData().append(shell);
+  // The cab's face stands a little back from the bumper's middle, the truck's foremost point.
+  const face = nose + 0.12;
+  block(body, -W, deck, face, W, 2.75, cabBack, paint, [0.97, 0.98]);
+  // The body's back corners rounded off a little, inside the truck's length.
+  block(body, -W, deck, cabBack + 0.05, W, 2.6, back - 0.2, paint);
+  // The white stripe along each side and across the front, and chrome lockers along the body.
+  for (const s of [-1, 1]) {
+    body.box(s * (W + 0.005), 1.6, (nose + back) / 2, 0.02, 0.14, spec.length - 0.3, white);
+    for (let i = 0; i < 4; i++) {
+      const z0 = cabBack + 0.25 + i * ((back - cabBack - 0.5) / 4);
+      body.box(s * (W + 0.01), 1.95, z0 + 0.6, 0.02, 0.85, 1.05, chrome);
+    }
+  }
+  body.box(0, 1.6, face - 0.015, 2 * W - 0.1, 0.14, 0.03, white);
+  // The cab's big windshield and side windows; a grille and a chrome bumper.
+  body.box(0, 2.25, face - 0.015, 2 * W - 0.3, 0.75, 0.03, glass);
+  for (const s of [-1, 1]) body.box(s * (W + 0.01), 2.25, nose + 1.2, 0.05, 0.7, 1.6, glass);
+  body.box(0, 1.1, face - 0.015, 1.2, 0.45, 0.03, dark);
+  // A chrome bumper, its middle (the tow eye's mount) standing a little proud.
+  block(body, -W + 0.2, 0.45, nose + 0.06, W - 0.2, 0.75, nose + 0.26, chrome);
+  block(body, -0.4, 0.5, nose, 0.4, 0.7, nose + 0.06, dark);
+  // The ladder on the roof, rails and rungs, on two racks.
+  const roof = 2.6;
+  for (const s of [-1, 1]) body.box(s * 0.45, roof + 0.42, (cabBack + back) / 2 + 0.6, 0.06, 0.08, back - cabBack - 1.4, chrome);
+  for (let z = cabBack + 0.8; z < back - 0.2; z += 0.45) body.box(0, roof + 0.42, z, 0.9, 0.04, 0.05, chrome);
+  for (const z of [cabBack + 1.2, back - 0.6]) for (const s of [-1, 1]) body.box(s * 0.45, roof + 0.2, z, 0.08, 0.4, 0.08, dark);
+  // The light bar: red and white lenses that flash in turn.
+  const red = new MeshData(),
+    blue = new MeshData();
+  body.box(0, 2.8, nose + 0.6, 1.9, 0.08, 0.32, dark);
+  for (let i = 0; i < 4; i++) (i % 2 ? blue : red).box(-0.72 + i * 0.48, 2.92, nose + 0.6, 0.4, 0.16, 0.28, i % 2 ? 0xffffff : 0xff2a1c);
+  const { lamps, halos, brakes } = lights(nose + 0.05, back, 0.95, 0.9, 0.9);
+  const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, chrome);
+  const mount = (x: number, z: number, steer: boolean): WheelMount => {
+    const position: Vec3 = [x, spec.wheelRadius, z];
+    return { position, radius: spec.wheelRadius, steer, bump: wheelRoom(shell, position, spec.wheelRadius, spec.wheelWidth, steer ? spec.steer : 0) };
+  };
+  const wheels = [mount(-spec.track / 2, fa, true), mount(spec.track / 2, fa, true), mount(-spec.track / 2, ra, false), mount(spec.track / 2, ra, false)];
+  // The water cannon: a turntable on the roof and a brass nozzle that pitches up and down.
+  const t = spec.turret!;
+  const turret = new MeshData();
+  turret.cylinder([0, 0, 0], [0, 0.12, 0], 0.32, 0.32, 10, dark);
+  turret.cylinder([0, 0.12, 0], [0, t.gun[1], 0], 0.09, 0.09, 8, chrome);
+  const gun = new MeshData();
+  gun.cylinder([0, 0, 0.15], [0, 0, -0.2], 0.12, 0.12, 8, brass);
+  gun.cylinder([0, 0, -0.2], [0, 0, -t.barrel], 0.08, 0.045, 8, brass);
+  return {
+    body,
+    wheel,
+    wheels,
+    lamps,
+    brakes,
+    halos,
+    beacons: { red, blue },
+    beam: headlightPool(frontOf(body), W * 0.75),
     turret: { mesh: turret, ring: t.ring, gun: { mesh: gun, pivot: t.gun } },
   };
 }

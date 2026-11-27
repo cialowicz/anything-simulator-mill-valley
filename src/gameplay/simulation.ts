@@ -15,6 +15,7 @@ import { boatDeck, doorReach, hullShape, spanOf, specs, type BoatSpec, type CarS
 import type { Spot } from './shops';
 import { homeRules, type CarChoice } from './your-car';
 import type { Furniture } from './furniture';
+import type { Fires } from './fires';
 import type { Leader, PoliceForce } from './police';
 import type { Offense, Wanted } from './wanted';
 import { parkedRules, type ParkedSpot } from './parked';
@@ -421,6 +422,8 @@ export class Simulation {
   };
   /** Seconds of air left, out of 25. */
   breath = breathRules.max;
+  /** Fires burning in town, for the fire engine's water (specs/42-jobs.md#fires). */
+  fires?: Fires;
   /** Fish, sharks, rays, seals and crabs in the bay. */
   sealife?: { step(dt: number, town: Town): void };
   /** The story: missions, people to talk to, pickups and discoveries. */
@@ -927,6 +930,10 @@ export class Simulation {
     const w = this.walker;
     if (target.startsWith('npc:')) return this.npcs?.carAt?.(w.x, w.z, 3)?.distance ?? Infinity;
     if (target.startsWith('ride:')) return this.rideNear()?.distance ?? Infinity;
+    if (target.startsWith('officer:')) {
+      const o = this.police?.officers.find((x) => x.id === Number(target.slice(8)));
+      return o ? Math.hypot(o.x - w.x, o.z - w.z) : Infinity;
+    }
     return Math.min(...[-1, 1].map((side) => {
       const door = this.entryPoint(target, side);
       return Math.hypot(w.x - door.x, w.z - door.z);
@@ -1600,7 +1607,7 @@ export class Simulation {
   /** L in a police cruiser: lights and siren on or off. */
   toggleSiren() {
     const c = this.current;
-    if (this.paused || !c || c.spec.kind !== 'car' || c.spec.style !== 'police') return;
+    if (this.paused || !c || c.spec.kind !== 'car' || (c.spec.style !== 'police' && !c.spec.lightBar)) return;
     c.siren = !c.siren;
     this.message(c.siren ? 'Lights and siren on' : 'Lights and siren off', 1.5);
   }
@@ -3136,6 +3143,36 @@ export class Simulation {
       const g = gunDirection(aim);
       return { from, dir: b.orientation.rotate(new V3(g.x, g.y, g.z)).normalize() };
     };
+    if (t.weapon === 'water') {
+      // The water cannon: a burst of water every so often, wetting where it lands. It puts out
+      // fires and burning vehicles, and hurts nobody.
+      const w = turretWeapons.water;
+      while (c.reload <= 1e-9) {
+        c.reload += w.rate;
+        const { from, dir } = fire();
+        // It arcs down to the ground, so the cannon's pitch sets how far it reaches; anything in
+        // the way on the chord there catches it.
+        let at = from,
+          v = dir.scale(w.speed),
+          land: V3 | null = null;
+        for (let k = 0; k < 60 && !land; k++) {
+          const next = at.addScaled(v, 0.05);
+          v = new V3(v.x, v.y - 9.8 * 0.05, v.z);
+          const ground = this.world.ground(next.x, next.z, next.y + 1).y;
+          if (next.y <= ground) land = new V3(next.x, ground, next.z);
+          at = next;
+        }
+        land ??= at;
+        const chord = land.sub(from);
+        const block = this.raycast(from, chord.normalize(), chord.length());
+        if (block) land = block.point;
+        this.fires?.douse(land, w.radius, w.rate);
+        for (const e of this.vehicles)
+          if (e.burning !== undefined && Math.hypot(e.physics.body.position.x - land.x, e.physics.body.position.z - land.z) < w.radius + 2) e.burning = undefined;
+        this.shots.push({ weapon: 'water', from, to: land, hit: null });
+      }
+      return;
+    }
     if (t.weapon === 'lmg' || t.weapon === 'chaingun') {
       const w = turretWeapons[t.weapon];
       while (c.reload <= 1e-9) {
@@ -3773,6 +3810,7 @@ export class Simulation {
     this.sendHome(dt);
     this.stepParked(dt);
     if (!this.shared) this.police?.step(dt, town, this.recruitLeader(), (x, z, r) => this.monsters?.targets(x, z, r) ?? []);
+    this.fires?.step(dt);
     this.wanted?.step(dt, this);
     this.furniture?.step(dt, (x, z) => this.outOfSight(x, z));
   }
