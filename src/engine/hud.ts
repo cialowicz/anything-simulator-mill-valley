@@ -17,6 +17,7 @@ import { surfaceLabel } from '../physics/world';
 import { waterName } from '../gameplay/water';
 import { gunOf } from '../gameplay/vehicles';
 import type { Boat } from '../physics/boat';
+import { northMarker, turnAround } from './minimap-turn';
 
 const compass = (dx: number, dz: number) =>
   ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8];
@@ -282,6 +283,7 @@ export function createHud(
       else if (sky) prompt = sky.opened ? 'A/D turn · W faster · S slower' : 'E · Open the parachute';
       else if (spot) prompt = (spot.kind === 'barber' ? 'E · Get a haircut at ' : 'E · Try on clothes at ') + shopTitle(spot);
       else if (game.passenger) prompt = 'E · Get out';
+      else if (!c && !nearby && game.canClimb) prompt = 'Space · Climb out';
       else if (!c) prompt = nearby ? (nearby.startsWith('npc:') ? 'E · Take the ' : 'E · Enter ') + game.targetName(nearby) : '';
       else if (c.burning !== undefined) prompt = '🔥 On fire! Get out · E';
       else if (c.burnt) prompt = 'Burnt out · Delete to tow';
@@ -592,11 +594,15 @@ export function createHud(
     ctx.fillStyle = '#3f7a99';
     ctx.fillRect(0, 0, W, H);
     ctx.save();
+    // Heading up: the map turns so the way you head is straight up (see minimap-turn.ts).
     ctx.translate(W / 2, H / 2);
+    ctx.rotate(p.yaw);
     ctx.scale(s, s);
     ctx.translate(-px(p.x), -pz(p.z));
     pictures.nextFrame();
-    const half = { x: W / 2 / s, z: H / 2 / s };
+    // Turned, the minimap shows a circle's worth of the map round you.
+    const reach = Math.hypot(W, H) / 2 / s;
+    const half = { x: reach, z: reach };
     pictures.drawView(ctx, { x0: px(p.x) - half.x, z0: pz(p.z) - half.z, x1: px(p.x) + half.x, z1: pz(p.z) + half.z }, s);
     drawRoute(ctx, s, flying, p);
     drawGarages(ctx, s, 8);
@@ -678,10 +684,10 @@ export function createHud(
     drawArena(ctx, s);
     drawPlayers(ctx, s, 4, false);
     ctx.restore();
-    edgeTags.update(p, self.players().filter((o) => o.ally), metersPerPixel);
+    edgeTags.update(p, turnAround(p, self.players().filter((o) => o.ally), p.yaw), metersPerPixel);
+    // Your arrow, always pointing up.
     ctx.save();
     ctx.translate(W / 2, H / 2);
-    ctx.rotate(-p.yaw);
     ctx.fillStyle = '#fff';
     ctx.strokeStyle = '#1b2b20';
     ctx.lineWidth = 1.5;
@@ -694,9 +700,21 @@ export function createHud(
     ctx.fill();
     ctx.stroke();
     ctx.restore();
+    // The N rides round the rim, where north is.
+    const n = northMarker(p.yaw, W, H, 10);
+    ctx.fillStyle = 'rgba(20, 30, 26, 0.75)';
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, 7.5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.font = 'bold 11px system-ui';
-    ctx.fillText('N', 8, 14);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('N', n.x, n.y + 0.5);
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
+    const at = `${Math.round(n.x)},${Math.round(n.y)}`;
+    if (minimap.dataset.north !== at) minimap.dataset.north = at;
   }
 
   /**
@@ -774,6 +792,8 @@ export function createHud(
     }
     octx.setTransform(dpr, 0, 0, dpr, 0, 0);
     octx.clearRect(0, 0, w, h);
+    // Paused, the big map closes so it never covers the menu (the binoculars go down with the pause).
+    if (game.paused && !bigmap.hidden) bigmap.hidden = true;
     // A red flash around the edges when hurt, and a dim screen while knocked out.
     const since = game.time - game.lastHurt;
     if (since < 0.7 || game.knockedOut > 0) {
@@ -967,6 +987,7 @@ export function createHud(
       self.retry = fn;
     },
     toggleMap() {
+      if (game.paused) return;
       bigmap.hidden = !bigmap.hidden;
       text();
     },

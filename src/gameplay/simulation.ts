@@ -11,7 +11,7 @@ import { gravity } from '../physics/rigid-body';
 import { Vehicle, type KinematicBox } from '../physics/vehicle';
 import type { PhysicsWorld } from '../physics/world';
 import type { Layout, ParkingSpot } from './fleet';
-import { doorReach, spanOf, specs, type BoatSpec, type CarStyle, type ModelId, type PlaneSpec, type TurretSpec, type VehicleSpec } from './vehicles';
+import { boatDeck, doorReach, hullShape, spanOf, specs, type BoatSpec, type CarStyle, type ModelId, type PlaneSpec, type TurretSpec, type VehicleSpec } from './vehicles';
 import type { Spot } from './shops';
 import { homeRules, type CarChoice } from './your-car';
 import type { Furniture } from './furniture';
@@ -30,7 +30,7 @@ import { anchorFor, capSpeed, webRules, type Swing } from './web';
 import { armorRules, flightTarget, type Flight } from './armor';
 import { capeRules, type Wingblade, type Grapple } from './cape';
 import { hangreenRules, type Fellable, type Pound } from './hangreen';
-import { Ragdoll, type DollMover } from './ragdoll';
+import { Ragdoll, type DollMover, type DollWorld } from './ragdoll';
 import type { SharedTownLink, TargetRef, Town, TownPlayer, TownVehicle } from './town';
 import type { FlightMode } from '../settings';
 import type { HelpUp } from './help-up';
@@ -141,7 +141,19 @@ export interface Walker {
   help?: number;
   /** Being pulled up by a friend: the rise reaches up to their hands. */
   helpedUp?: boolean;
+  /**
+   * Standing aboard a boat (specs/40-watercraft.md#riding): its id, where you stand in its
+   * model frame (`x`, `z`, and `h` above the deck), the boat's heading last step, and the
+   * world spot you were put at, so anything else moving you takes you off the deck.
+   */
+  deck?: { id: string; x: number; z: number; h: number; vy: number; yaw: number; wx: number; wz: number } | null;
 }
+
+/** Whether `a` sorts before `b`, comparing in order and treating values within 1e-6 as equal. */
+const lexLess = (a: number[], b: number[]) => {
+  for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 1e-6) return a[i] < b[i];
+  return false;
+};
 
 export const chuteRules = {
   /** Seconds for the canopy to fill. */
@@ -497,6 +509,17 @@ export class Simulation {
   /** Space held last step, and pressed just this step (Steelsuit takes off on a second press in the air). */
   private spaceHeld = false;
   private spacePressed = false;
+  /** Space climbed you out of the water: it doesn't jump as well until it's let go. */
+  private climbed = false;
+  /** The world as someone on foot meets it: the ground, docks and decks, and rooftops too. */
+  private readonly onFoot: DollWorld = {
+    ground: (x, z, fromY) => {
+      const g = this.world.ground(x, z, fromY);
+      const roof = this.world.roof?.(x, z, fromY);
+      return roof !== undefined && roof !== null && roof > g.y ? { y: roof } : g;
+    },
+    solid: (x, z, radius, y0, y1) => this.world.solid(x, z, radius, y0, y1),
+  };
   /** Simulation time of the last damage. */
   lastHurt = -Infinity;
   /** Seconds left until a knocked-out player wakes up. */
@@ -735,6 +758,8 @@ export class Simulation {
   nearby(): string | undefined {
     if (this.mode !== 'foot' || this.helpless) return;
     const w = this.walker;
+    // Aboard a boat: E anywhere on its deck takes the helm.
+    if (w.deck && w.x === w.deck.wx && w.z === w.deck.wz && this.byId.has(w.deck.id)) return w.deck.id;
     let nearest: string | undefined,
       distance = Infinity;
     for (const e of this.vehicles) {
@@ -836,8 +861,10 @@ export class Simulation {
   resume() {
     this.paused = false;
   }
+  /** Pausing lowers the binoculars, so their frame never covers the menu. */
   pause() {
     this.paused = true;
+    this.binoculars = 0;
   }
   toggleView() {
     if (this.paused) return;
@@ -934,6 +961,7 @@ export class Simulation {
       const e = this.byId.get(target)!;
       this.armory.select(null);
       this.binoculars = 0;
+      this.walker.deck = null;
       this.mode = target;
       e.physics.driven = true;
       e.physics.body.wake();
@@ -953,6 +981,16 @@ export class Simulation {
       const door0 = doors.find((door) => !deep(door)) ?? doors[0];
       const wet = this.cabinFlooded() || deep(door0);
       let exit = wet ? undefined : doors.find((door) => this.standable(door.x, door.z, door.y, e.id));
+      // A boat out on the water, upright and slow: stand up on its deck, beside the helm.
+      if (!exit && p instanceof Boat && !this.cabinFlooded() && p.body.up.y > 0.7 && Math.hypot(p.body.velocity.x, p.body.velocity.z) <= 4) {
+        const { stand } = boatDeck(p.spec);
+        this.park(p);
+        this.mode = 'foot';
+        this.boardDeck(e, stand.x, stand.z);
+        this.walker.yaw = p.body.yaw;
+        this.center();
+        return;
+      }
       // Tipped over and stopped: crawl out wherever there's room close by.
       if (!exit && !wet && p.body.up.y < 0.7 && p.body.velocity.length() < 1) exit = this.crawlOut(e);
       // You can always scramble out of a wreck or a burning vehicle, even into the bay.
@@ -1281,30 +1319,23 @@ export class Simulation {
     this.park(e.physics);
   }
 
-  /** Fast travel on foot to a named place. */
+  /**
+   * Fast travel: on foot to `place`. From a vehicle (or a friend's seat) you're popped out
+   * first, leaving it parked where it is; an airplane in flight flies on empty, as after a bail-out.
+   */
   travel(place: { x: number; z: number; yaw: number }) {
     if (this.inMatch) return this.message('Not during a match');
     if (this.wanted?.jailed) return this.message('Not from in here');
     if (this.wanted && this.wanted.state !== 'clear') return this.message('Not with the police after you');
-    if (this.mode !== 'foot') return this.message('Park and step out first');
     if (this.knockedOut > 0) return;
-    Object.assign(this.walker, {
-      x: place.x,
-      z: place.z,
-      yaw: place.yaw,
-      vy: 0,
-      y: this.world.ground(place.x, place.z, 1e4).y,
-      tumble: null,
-      getUp: 1,
-      lying: null,
-      fall: null,
-      swing: null,
-      fling: null,
-      flight: null,
-      glide: null,
-      grapple: null,
-    });
-    this.center();
+    // Mid-way into or out of the C-130's hold: let the car finish rolling first.
+    if (this.transfer) return this.message('Wait a moment');
+    const e = this.current;
+    const p = e?.physics;
+    if (e && p instanceof Plane && p.airborne && !p.crashed)
+      e.autopilot = { yaw: p.body.yaw, throttle: Math.max(0.7, p.controls.throttle), height: p.body.position.y };
+    this.place(place);
+    this.notice = '';
   }
 
   reset() {
@@ -1698,11 +1729,25 @@ export class Simulation {
     w.z += f.vz * dt;
     w.y += w.vy * dt;
     w.speed = Math.hypot(f.vx, f.vz);
-    // Down: on the ground, or into the water.
-    const floor = this.world.ground(w.x, w.z, w.y + 2).y;
+    // Down: on the ground, a roof, or into the water.
+    const floor = this.onFoot.ground(w.x, w.z, w.y + 2).y;
     const surface = this.surfaceAt(w.x, w.z);
     const wet = floor < surface - 1.25;
-    if (w.y > (wet ? surface - 0.5 : floor)) return;
+    if (w.y > (wet ? surface - 0.5 : floor)) {
+      // Still up: a building's walls stop you on the way down, so you never end up inside it.
+      const { radius, tall } = this.girth;
+      const hit = this.world.solid(w.x, w.z, radius, w.y + 0.3, w.y + tall);
+      if (hit) {
+        w.x += hit.nx * hit.depth;
+        w.z += hit.nz * hit.depth;
+        const into = f.vx * hit.nx + f.vz * hit.nz;
+        if (into < 0) {
+          f.vx -= into * hit.nx;
+          f.vz -= into * hit.nz;
+        }
+      }
+      return;
+    }
     const impact = -w.vy;
     w.fall = null;
     w.airborne = false;
@@ -2163,7 +2208,7 @@ export class Simulation {
     const { minX, maxX, minZ, maxZ } = this.layout.bounds;
     x = clamp(x, minX, maxX);
     z = clamp(z, minZ, maxZ);
-    const floor = this.world.ground(x, z, Math.max(y, w.y) + 0.7).y;
+    const floor = this.onFoot.ground(x, z, Math.max(y, w.y) + 0.7).y;
     const surface = this.surfaceAt(x, z);
     if (floor < surface - 1.25 && y <= surface - 1.25) {
       // Down into the water.
@@ -2618,7 +2663,7 @@ export class Simulation {
     const { minX, maxX, minZ, maxZ } = this.layout.bounds;
     x = clamp(x, minX, maxX);
     z = clamp(z, minZ, maxZ);
-    const floor = this.world.ground(x, z, Math.max(y, w.y) + 0.7).y;
+    const floor = this.onFoot.ground(x, z, Math.max(y, w.y) + 0.7).y;
     const surface = this.surfaceAt(x, z);
     if (floor < surface - 1.25 && y <= surface - 1.25) {
       // Into the water.
@@ -2654,7 +2699,7 @@ export class Simulation {
     w.x = p.x;
     w.y = p.y;
     w.z = p.z;
-    const floor = this.world.ground(p.x, p.z, p.y + 0.7).y;
+    const floor = this.onFoot.ground(p.x, p.z, p.y + 0.7).y;
     w.airborne = p.y > floor + 0.05;
     w.swimming = w.underwater = false;
   }
@@ -3453,7 +3498,7 @@ export class Simulation {
     const t = w.tumble;
     if (t) {
       const c = t.center;
-      Object.assign(w, { tumble: null, lying: t.orientation, lyingDoll: t.doll ?? null, x: c.x, z: c.z, y: this.world.ground(c.x, c.z, c.y + 0.5).y, vy: 0 });
+      Object.assign(w, { tumble: null, lying: t.orientation, lyingDoll: t.doll ?? null, x: c.x, z: c.z, y: this.onFoot.ground(c.x, c.z, c.y + 0.5).y, vy: 0 });
     } else if (!w.lying || w.getUp >= 1) return;
     if (this.knockedOut > 0) {
       this.knockedOut = 0;
@@ -3507,7 +3552,7 @@ export class Simulation {
       kind === 'tuck'
         ? new V3(0, 1, 0).cross(new V3(velocity.x, 0, velocity.z)).scale(1 / radius)
         : new V3(Math.sin(seed), Math.cos(seed * 1.7), Math.sin(seed * 2.3)).normalize().scale(2 + horizontal * 0.6);
-    const feet = Math.max(w.y, this.world.ground(w.x, w.z, w.y + 1).y);
+    const feet = Math.max(w.y, this.onFoot.ground(w.x, w.z, w.y + 1).y);
     let doll: Ragdoll | undefined;
     if (kind === 'flop') {
       doll = Ragdoll.standing(this.heroId ? heroStats[this.heroId].height : 1.75, new V3(w.x, feet, w.z), w.yaw);
@@ -3544,6 +3589,7 @@ export class Simulation {
     if (this.nextGate) this.elapsed += dt;
     const space = keys.has('Space');
     this.spacePressed = space && !this.spaceHeld;
+    if (!space) this.climbed = false;
     this.spaceHeld = space;
     if (this.webbed > 0) this.webbed = Math.max(0, this.webbed - dt);
     // Anything that put you back on foot (being busted, say) ends a ride.
@@ -3922,6 +3968,170 @@ export class Simulation {
     return out;
   }
 
+  /** Stands you on boat `e`'s deck at (`x`, `z`) in its model frame. */
+  private boardDeck(e: VehicleEntry, x: number, z: number) {
+    const w = this.walker;
+    w.deck = { id: e.id, x, z, h: 0, vy: 0, yaw: e.physics.body.yaw, wx: NaN, wz: NaN };
+    Object.assign(w, { vy: 0, speed: 0, forward: 0, side: 0, swimming: false, underwater: false, airborne: false, tumble: null, lying: null, getUp: 1, fall: null });
+    this.putOnDeck();
+  }
+
+  /** Puts the walker where its spot on deck is now, as the boat floats. */
+  private putOnDeck() {
+    const w = this.walker,
+      d = w.deck!;
+    const p = this.byId.get(d.id)!.physics as Boat;
+    const at = p.toWorld(new V3(d.x, boatDeck(p.spec).y + d.h, d.z));
+    w.x = d.wx = at.x;
+    w.y = at.y;
+    w.z = d.wz = at.z;
+  }
+
+  /**
+   * On foot aboard a boat: walking and jumping on its deck in its own frame, carried and
+   * turned as it drifts, its sides keeping you aboard. False once you're off it: over the
+   * side in a jump, or the boat gone, capsized, or something else moved you.
+   */
+  private deckStep(dt: number, keys: ReadonlySet<string>) {
+    const w = this.walker,
+      d = w.deck!;
+    const p = this.byId.get(d.id)?.physics;
+    if (!(p instanceof Boat) || p.body.up.y < 0.6 || w.x !== d.wx || w.z !== d.wz) {
+      w.deck = null;
+      return false;
+    }
+    const b = p.body;
+    const deck = boatDeck(p.spec);
+    // Turn with the boat.
+    const turn = Math.atan2(Math.sin(b.yaw - d.yaw), Math.cos(b.yaw - d.yaw));
+    d.yaw = b.yaw;
+    w.yaw += turn;
+    // Walk the way you face on deck, in the boat's frame (its bow toward −z, as the world's north).
+    const forward = axis(keys, 'KeyW', 'KeyS'),
+      right = axis(keys, 'KeyD', 'KeyA');
+    const length = Math.max(1, Math.hypot(forward, right));
+    const shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const pace = (shift ? this.body.run : this.body.walk) / length;
+    const rel = w.yaw - b.yaw;
+    const s = Math.sin(rel),
+      c = Math.cos(rel);
+    let x = d.x + (right * c - forward * s) * pace * dt;
+    let z = d.z + (-right * s - forward * c) * pace * dt;
+    // Jumping: up and back down onto the deck.
+    if (keys.has('Space') && !this.climbed && d.h === 0 && d.vy === 0) d.vy = this.body.jump;
+    if (d.vy !== 0 || d.h > 0) {
+      d.vy -= gravity * dt;
+      d.h += d.vy * dt;
+      if (d.h <= 0) {
+        this.landed(-d.vy);
+        d.h = d.vy = 0;
+      }
+    }
+    const inside = z >= deck.z0 && z <= deck.z1 && Math.abs(x) <= deck.half(clamp(z, deck.z0, deck.z1));
+    if (!inside) {
+      if (d.h > 0.3) {
+        // Over the side in a jump: off the deck, falling toward the water.
+        const at = p.toWorld(new V3(x, deck.y + d.h, z));
+        Object.assign(w, { x: at.x, y: at.y, z: at.z, vy: d.vy, airborne: true, deck: null });
+        return false;
+      }
+      // The boat's sides keep you aboard.
+      z = clamp(z, deck.z0, deck.z1);
+      x = clamp(x, -deck.half(z), deck.half(z));
+    }
+    const mx = (x - d.x) / dt,
+      mz = (z - d.z) / dt;
+    w.speed = Math.hypot(mx, mz);
+    w.forward = -mx * s - mz * c;
+    w.side = mx * c - mz * s;
+    d.x = x;
+    d.z = z;
+    this.putOnDeck();
+    // Swamped under you: the water floats you off.
+    if (w.y < this.surfaceAt(w.x, w.z) - 0.4) {
+      w.deck = null;
+      return false;
+    }
+    w.vy = d.vy;
+    w.airborne = d.h > 0.05;
+    w.swimming = w.underwater = false;
+    return true;
+  }
+
+  /**
+   * Swimming at the surface, where you'd climb out to: onto something to stand on beside you,
+   * no more than 1.6 m above the water and 1.2 m away (a boat's deck, a dock, a bank or a wall),
+   * toward the way you face if it can, else the nearest side. Null if there's nowhere, or you're
+   * under a dock.
+   */
+  private climbSpot(surface: number) {
+    const w = this.walker;
+    const top = surface + 1.6;
+    if (this.onFoot.ground(w.x, w.z, top).y > surface - 1.25 + 0.01) return null;
+    /** How far round from the way you face a spot lies, 0 to π. */
+    const turnTo = (x: number, z: number) => {
+      const a = Math.atan2(-(x - w.x), -(z - w.z)) - w.yaw;
+      return Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+    };
+    // A boat alongside, upright and nearly still: the nearest.
+    let boat: { e: VehicleEntry; x: number; z: number; reach: number; turn: number } | null = null;
+    for (const e of this.vehicles) {
+      const p = e.physics;
+      if (!(p instanceof Boat) || p.body.up.y < 0.7 || Math.hypot(p.body.velocity.x, p.body.velocity.z) > 2 || this.riding(e)) continue;
+      const b = p.body;
+      if (Math.hypot(b.position.x - w.x, b.position.z - w.z) > p.spec.length) continue;
+      const local = b.orientation.unrotate(new V3(w.x, w.y, w.z).sub(b.position));
+      const deck = boatDeck(p.spec);
+      const z = clamp(local.z, deck.z0, deck.z1),
+        x = clamp(local.x, -deck.half(z), deck.half(z));
+      // From you to the hull's side.
+      const reach = Math.hypot(local.x - x, local.z - z) - (hullShape(p.spec).halfBeam(z) - deck.half(z));
+      const at = p.toWorld(new V3(x, deck.y, z));
+      if (reach > 1.2 || at.y > top) continue;
+      if (!boat || reach < boat.reach) boat = { e, x, z, reach, turn: turnTo(at.x, at.z) };
+    }
+    // A ledge: dry footing with room to stand, looked for all round, nearest first each way.
+    // Within 60° of the way you face, the one most that way wins; failing that, the nearest.
+    const { radius, tall } = this.girth;
+    let ledge: { x: number; z: number; y: number; turn: number; key: number[] } | null = null;
+    for (let k = 0; k < 16; k++) {
+      const a = w.yaw + (k * Math.PI) / 8;
+      for (const r of [0.6, 0.9, 1.2]) {
+        const x = w.x - Math.sin(a) * r,
+          z = w.z - Math.cos(a) * r;
+        const y = this.onFoot.ground(x, z, top).y;
+        if (y <= surface - 0.5 || y > top || this.world.solid(x, z, radius, y + 0.2, y + tall)) continue;
+        const turn = turnTo(x, z);
+        const ahead = turn <= Math.PI / 3 + 1e-6;
+        const key = ahead ? [0, turn, r] : [1, r, turn];
+        if (!ledge || lexLess(key, ledge.key)) ledge = { x, z, y, turn, key };
+        break;
+      }
+    }
+    // A boat alongside wins, unless a ledge lies more the way you face.
+    if (boat && (!ledge || boat.turn <= ledge.turn + 1e-6)) return { boat: boat.e, x: boat.x, z: boat.z };
+    return ledge ? { x: ledge.x, z: ledge.z, y: ledge.y } : null;
+  }
+
+  /** Swimming at the surface with somewhere beside you to climb out to (for the HUD's prompt). */
+  get canClimb() {
+    const w = this.walker;
+    if (this.mode !== 'foot' || !w.swimming || w.underwater || this.helpless) return false;
+    return this.climbSpot(this.surfaceAt(w.x, w.z)) !== null;
+  }
+
+  /** Climbs out of the water to the `climbSpot`, if there is one. */
+  private climbOut(surface: number) {
+    const spot = this.climbSpot(surface);
+    if (!spot) return false;
+    const w = this.walker;
+    this.climbed = true;
+    this.water?.ripple?.(w.x, w.z, 0.5);
+    if (spot.boat) this.boardDeck(spot.boat, spot.x, spot.z);
+    else Object.assign(w, { x: spot.x, z: spot.z, y: spot.y, vy: 0, swimming: false, underwater: false, airborne: false });
+    return true;
+  }
+
   private walk(dt: number, keys: ReadonlySet<string>) {
     const w = this.walker;
     if (w.tumble) return this.stepTumble(dt);
@@ -3965,6 +4175,7 @@ export class Simulation {
       w.flight = { velocity: new V3(-sn * w.forward + cs * w.side, w.vy, -cs * w.forward - sn * w.side), boost: false };
     }
     if (w.flight) return this.flyArmor(dt, keys);
+    if (w.deck && this.deckStep(dt, keys)) return;
     const forward = axis(keys, 'KeyW', 'KeyS'),
       right = axis(keys, 'KeyD', 'KeyA');
     const length = Math.max(1, Math.hypot(forward, right));
@@ -4030,7 +4241,7 @@ export class Simulation {
     const { minX, maxX, minZ, maxZ } = this.layout.bounds;
     x = clamp(x, minX, maxX);
     z = clamp(z, minZ, maxZ);
-    const ground = this.world.ground(x, z, w.y + 0.7).y;
+    const ground = this.onFoot.ground(x, z, w.y + 0.7).y;
     // Too tall a step up (a wall or deck edge): stay put.
     if (ground > w.y + 0.9 && w.vy <= 0) {
       x = w.x;
@@ -4043,11 +4254,13 @@ export class Simulation {
     w.side = mx * c - mz * s;
     w.x = x;
     w.z = z;
-    const floor = this.world.ground(x, z, w.y + 0.7).y;
+    const floor = this.onFoot.ground(x, z, w.y + 0.7).y;
     const surface = this.surfaceAt(x, z);
     const swimLine = surface - 1.25;
     if (floor < swimLine) {
       // Swimming: ride the waves at the surface, dive with C, rise with Space, or float up.
+      // A fresh press of Space at the surface climbs out onto a dock, a boat or a bank beside you.
+      if (this.spacePressed && w.swimming && w.y >= swimLine - 0.3 && this.climbOut(surface)) return;
       const wasSwimming = w.swimming;
       w.swimming = true;
       w.vy = 0;
@@ -4070,7 +4283,7 @@ export class Simulation {
     const grounded = w.vy === 0 && w.y <= support + 0.05;
     if (this.heroId === 'hangreen' && grounded) {
       // A tap jumps; held, he crouches, and letting go leaps him the way he faces.
-      if (keys.has('Space')) w.crouch = (w.crouch ?? 0) + dt;
+      if (keys.has('Space') && !this.climbed) w.crouch = (w.crouch ?? 0) + dt;
       else if (w.crouch) {
         const held = w.crouch;
         w.crouch = 0;
@@ -4087,7 +4300,7 @@ export class Simulation {
           return;
         }
       }
-    } else if (keys.has('Space') && w.vy === 0 && w.y <= support + 0.05) w.vy = this.body.jump;
+    } else if (keys.has('Space') && !this.climbed && w.vy === 0 && w.y <= support + 0.05) w.vy = this.body.jump;
     if (w.vy !== 0 || w.y > support + 0.45) {
       w.vy -= gravity * dt;
       w.y += w.vy * dt;
@@ -4112,8 +4325,10 @@ export class Simulation {
     const radius = t.mode === 'tuck' ? 0.42 : 0.3;
     let v = t.velocity.add(new V3(0, -gravity * dt, 0));
     let c = t.center.addScaled(v, dt);
-    // Walls and trees push the body back out.
-    const hit = this.world.solid(c.x, c.z, radius, c.y - radius, c.y + radius);
+    // Walls and trees push the body back out: from what it rolls on up (on a roof, its
+    // building's walls are below that, and don't count).
+    const under = this.onFoot.ground(c.x, c.z, c.y + 0.5).y;
+    const hit = this.world.solid(c.x, c.z, radius, Math.max(c.y - radius, under + 0.05), c.y + radius);
     if (hit) {
       const n = new V3(hit.nx, 0, hit.nz);
       c = c.addScaled(n, hit.depth);
@@ -4123,7 +4338,7 @@ export class Simulation {
         v = v.addScaled(n, -vn * 1.3);
       }
     }
-    const ground = this.world.ground(c.x, c.z, c.y + 0.5).y;
+    const ground = this.onFoot.ground(c.x, c.z, c.y + 0.5).y;
     const surface = this.surfaceAt(c.x, c.z);
     if (ground < surface - 1.25 && c.y < surface) {
       // Splash: tumbling ends in the water.
@@ -4173,11 +4388,11 @@ export class Simulation {
     const movers: DollMover[] = this.movingCircles(c0.x, c0.z)
       .filter((k) => Math.hypot(k.velocity.x, k.velocity.z) > 0.5)
       .map((k) => ({ circles: [k], velocity: k.velocity }));
-    const hit = doll.step(dt, this.world, movers);
+    const hit = doll.step(dt, this.onFoot, movers);
     if (hit.wall > 6) this.hurt(6 * (hit.wall - 6));
     if (hit.ground > 9) this.hurt(6 * (hit.ground - 9));
     const c = doll.center;
-    const ground = this.world.ground(c.x, c.z, c.y + 0.5).y;
+    const ground = this.onFoot.ground(c.x, c.z, c.y + 0.5).y;
     const surface = this.surfaceAt(c.x, c.z);
     if (ground < surface - 1.25 && c.y < surface) {
       // Splash: tumbling ends in the water.

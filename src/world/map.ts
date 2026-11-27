@@ -411,6 +411,24 @@ export function dockGround(docks: readonly Dock[], x: number, z: number, fromY: 
   return best;
 }
 
+/** The building types drawn with a pitched roof unless LiDAR measured it flat (src/world/building-mesh.ts). */
+const pitchedTypes = new Set(['house', 'shed', 'garage', 'houseboat']);
+
+/**
+ * The roof's height at (x, z), inside the footprint: the eaves on a flat roof; on a pitched
+ * one, rising from the eaves at about the drawn pitch (28°, or the measured rise over half
+ * the width) up to the ridge. It follows the drawn roof to within about half a meter.
+ */
+export function roofHeight(b: Building, x: number, z: number) {
+  const pitched = b.roof ? b.roof !== 'flat' : pitchedTypes.has(b.type);
+  if (!pitched) return b.top;
+  let edge = Infinity;
+  for (let i = 0, j = b.ring.length - 1; i < b.ring.length; j = i++) edge = Math.min(edge, closestOnSegment(x, z, b.ring[j], b.ring[i]).distance);
+  const short = Math.min(b.maxX - b.minX, b.maxZ - b.minZ);
+  const slope = b.rise !== undefined ? b.rise / Math.max(1, short / 2) : 0.53;
+  return b.top + Math.min(b.rise ?? 5, edge * slope);
+}
+
 /** Closest point on segment ab to p, with its parameter t and distance. */
 export function closestOnSegment(px: number, pz: number, a: Point, b: Point) {
   const dx = b.x - a.x,
@@ -722,6 +740,21 @@ export class MillValley implements PhysicsWorld {
       if (!d.solid) continue;
       const contact = dockContact(d, x, z, radius, y0, y1);
       if (contact && (!best || contact.depth > best.depth)) best = contact;
+    }
+    return best;
+  }
+
+  /**
+   * The highest roof over (x, z) no higher than `fromY` + 0.5 m, or null: for people on foot,
+   * so a parachute (or a superhero) lands on top of a building rather than inside it.
+   */
+  roof(x: number, z: number, fromY: number): number | null {
+    let best: number | null = null;
+    for (const b of this.blocks.near(x, z, x, z)) {
+      if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ || b.top > fromY + 0.5) continue;
+      if (!pointInRing(b.ring, x, z)) continue;
+      const y = roofHeight(b, x, z);
+      if (y <= fromY + 0.5 && (best === null || y > best)) best = y;
     }
     return best;
   }

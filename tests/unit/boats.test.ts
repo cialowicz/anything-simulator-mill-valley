@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Boat, boatRules, pointOfSail, sailCoefficients } from '../../src/physics/boat';
 import { flatWorld, type PhysicsWorld } from '../../src/physics/world';
 import { Quat, V3 } from '../../src/physics/math';
-import { boatIds, specs, type BoatSpec } from '../../src/gameplay/vehicles';
+import { boatDeck, boatIds, specs, type BoatSpec } from '../../src/gameplay/vehicles';
 import { boatRpm, engineOf, engines, mixFor, silentState } from '../../src/audio/mix';
 import { EngineSynth } from '../../src/audio/engine-dsp';
 import { hold, testGame } from './helpers';
@@ -519,6 +519,111 @@ describe('at the helm', () => {
     expect(game.boat!.controls.sail).toBe(sail);
     hold(game, ['Space'], 10);
     expect(game.boat!.speed).toBeGreaterThan(1.5);
+  });
+
+  /** Where the walker stands in the boat's frame: across, up from the hull's bottom, and along. */
+  const aboard = (game: ReturnType<typeof moored>, id: string) => {
+    const e = game.entry(id)!;
+    const b = e.physics.body;
+    const w = game.walker;
+    return b.orientation.unrotate(new V3(w.x, w.y, w.z).sub(b.position)).add(new V3(0, e.physics.cgHeight, 0));
+  };
+  const swimUp = (game: ReturnType<typeof moored>, id: string) => {
+    const door = game.entryPoint(id, -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: -1.25, swimming: true });
+    hold(game, [], 0.2);
+  };
+
+  it.each(['runabout', 'sloop'] as const)('stands you on the %s’s deck when you get off out on the water, and carries you as it drifts and turns', (model) => {
+    const game = moored(model);
+    swimUp(game, model);
+    game.interact();
+    expect(game.mode).toBe(model);
+    hold(game, [], 2);
+    game.interact();
+    expect(game.mode).toBe('foot');
+    hold(game, [], 0.5);
+    const w = game.walker;
+    expect(w.swimming).toBe(false);
+    expect(w.y).toBeGreaterThan(game.surfaceAt(w.x, w.z));
+    const deck = boatDeck(specs[model] as BoatSpec);
+    const at = aboard(game, model);
+    expect(at.y).toBeCloseTo(deck.y, 1);
+    expect(Math.abs(at.x)).toBeLessThanOrEqual(deck.half(at.z) + 0.01);
+    expect(at.z).toBeGreaterThanOrEqual(deck.z0 - 0.01);
+    expect(at.z).toBeLessThanOrEqual(deck.z1 + 0.01);
+    // It drifts off and swings round: you stay at the same spot on deck, turning with it.
+    const b = game.entry(model)!.physics.body;
+    b.wake();
+    b.velocity = new V3(1.5, 0, 0.5);
+    b.angular = new V3(0, 0.4, 0);
+    const yaw = w.yaw - b.yaw;
+    hold(game, [], 2);
+    expect(Math.hypot(b.position.x - 160, b.position.z)).toBeGreaterThan(1);
+    const now = aboard(game, model);
+    expect(Math.hypot(now.x - at.x, now.z - at.z)).toBeLessThan(0.05);
+    expect(now.y).toBeCloseTo(deck.y, 1);
+    expect(w.yaw - b.yaw).toBeCloseTo(yaw, 2);
+    expect(w.swimming).toBe(false);
+    // E takes the helm again.
+    game.interact();
+    expect(game.mode).toBe(model);
+  });
+
+  it('keeps you aboard as you walk the deck; Space jumps, and over the side is a swim', () => {
+    const game = moored('runabout');
+    swimUp(game, 'runabout');
+    game.interact();
+    hold(game, [], 1);
+    game.interact();
+    const deck = boatDeck(specs.runabout as BoatSpec);
+    // Walk forward, then sideways, into the boat's sides: still on deck.
+    for (const keys of [['KeyW'], ['KeyA'], ['KeyD'], ['KeyS']]) {
+      hold(game, keys, 2);
+      const at = aboard(game, 'runabout');
+      expect(at.y).toBeCloseTo(deck.y, 1);
+      expect(Math.abs(at.x)).toBeLessThanOrEqual(deck.half(at.z) + 0.01);
+      expect(game.walker.swimming).toBe(false);
+    }
+    // A jump in place lands back on deck.
+    hold(game, ['Space'], 0.1);
+    expect(aboard(game, 'runabout').y).toBeGreaterThan(deck.y + 0.2);
+    hold(game, [], 1.5);
+    expect(aboard(game, 'runabout').y).toBeCloseTo(deck.y, 1);
+    // Jump over the side, facing out: into the water.
+    const b = game.entry('runabout')!.physics.body;
+    game.walker.yaw = b.yaw - Math.PI / 2;
+    hold(game, ['Space', 'KeyD', 'KeyW'], 0.3);
+    hold(game, ['KeyW'], 2);
+    expect(game.walker.swimming).toBe(true);
+    expect(game.mode).toBe('foot');
+  });
+
+  it('floats you off the deck if the boat goes under', () => {
+    const game = moored('runabout');
+    swimUp(game, 'runabout');
+    game.interact();
+    hold(game, [], 1);
+    game.interact();
+    expect(game.walker.swimming).toBe(false);
+    const b = game.entry('runabout')!.physics.body;
+    b.position = b.position.add(new V3(0, -2.5, 0));
+    hold(game, [], 0.5);
+    expect(game.walker.deck ?? null).toBeNull();
+    expect(game.walker.swimming).toBe(true);
+  });
+
+  it('climbs aboard from the water with Space', () => {
+    const game = moored('runabout');
+    swimUp(game, 'runabout');
+    expect(game.walker.swimming).toBe(true);
+    hold(game, ['Space'], 0.1);
+    hold(game, [], 0.5);
+    expect(game.walker.swimming).toBe(false);
+    const deck = boatDeck(specs.runabout as BoatSpec);
+    const at = aboard(game, 'runabout');
+    expect(at.y).toBeCloseTo(deck.y, 1);
+    expect(Math.abs(at.x)).toBeLessThanOrEqual(deck.half(at.z) + 0.01);
   });
 
   it('rights a capsized boat on R, where it floats', () => {

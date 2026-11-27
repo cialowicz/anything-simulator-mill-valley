@@ -260,11 +260,13 @@ test('friends off the minimap get a tab outside its frame with how far they are'
     await page.getByRole('button', { name: 'Play' }).click();
     await expect(page.locator('#hud')).toBeVisible();
   }
-  const put = (page: Page, p: { x: number; z: number }) =>
+  const put = (page: Page, p: { x?: number; z?: number; yaw?: number }) =>
     page.evaluate((p) => Object.assign((window as unknown as Sim).simulator.game.walker, p), p);
-  // Ola goes 400 m east of Kim: far off a minimap on foot, about 200 m across.
+  // Ola goes 400 m east of Kim: far off a minimap on foot, about 200 m across. Both face
+  // north, so on the heading-up minimap east is to the right.
   const k = await where(kim);
-  await put(ola, { x: k.x + 400, z: k.z });
+  await put(kim, { yaw: 0 });
+  await put(ola, { x: k.x + 400, z: k.z, yaw: 0 });
   const tag = (page: Page, name: string) => page.locator('.map .map-edge-tag', { hasText: name });
   await expect(tag(kim, 'Ola')).toHaveText(/^Ola\s*0\.[23] mi$/, { timeout: 30_000 });
   await expect(tag(ola, 'Kim')).toHaveText(/^Kim\s*0\.[23] mi$/, { timeout: 30_000 });

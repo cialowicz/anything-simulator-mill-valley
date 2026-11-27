@@ -69,7 +69,7 @@ describe('riding along in another player’s vehicle', () => {
     expect(game.nearby()).toBe('ride:p2');
   });
 
-  it('takes the free seat nearest you and rides along, without driving, shooting, travelling or resetting', () => {
+  it('takes the free seat nearest you and rides along, without driving, shooting or resetting', () => {
     const { game, ride } = setup();
     game.armory.select('pistol');
     stand(game, door(ride, 1));
@@ -87,11 +87,22 @@ describe('riding along in another player’s vehicle', () => {
     expect(Math.hypot(game.walker.x - seat.x, game.walker.z - seat.z)).toBeLessThan(0.5);
     expect(game.passenger!.eye.sub(seat).length()).toBeLessThan(0.01);
     expect(game.shots).toHaveLength(0);
-    game.travel({ x: 400, z: 400, yaw: 0 });
-    expect(game.mode).toBe('passenger');
     game.reset();
     expect(game.mode).toBe('passenger');
     expect(Math.hypot(game.walker.x - seat.x, game.walker.z - seat.z)).toBeLessThan(0.5);
+  });
+
+  it('fast travel takes you out of your seat and away', () => {
+    const { game, ride } = setup();
+    stand(game, door(ride, 1));
+    game.interact();
+    expect(game.mode).toBe('passenger');
+    game.travel({ x: 400, z: 400, yaw: 0 });
+    expect(game.mode).toBe('foot');
+    expect(game.passenger).toBeNull();
+    expect(game.walker).toMatchObject({ x: 400, z: 400 });
+    hold(game, [], 0.5);
+    expect(game.walker.x).toBe(400);
   });
 
   it('gets out beside your seat’s door, on your feet', () => {

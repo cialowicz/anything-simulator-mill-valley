@@ -80,6 +80,7 @@ Every boat and floatplane moving on the water leaves a V-shaped wake behind it. 
 ## Swimming and diving
 
 - In water deeper than 1.25 m you swim at the surface, riding the waves.
+- **Climbing out.** At the surface, a fresh press of **Space** climbs out onto a dock, a boat's deck, or a bank or wall beside you, if its top is no more than 1.6 m above the water and there's room to stand on it within 1.2 m. You climb out toward the way you face if you can, else onto the nearest side. From under a dock you can't climb up through it. The prompt reads **Space · Climb out** wherever you could (**Jump · Climb out** on a touch screen).
 - Hold **C** to dive at 1.5 m/s, and **Space** to swim up. Let go and you float back up at 0.6 m/s. Underwater, you swim where you're looking at 2.5 m/s, or 3.5 m/s with **Shift**.
 - You can hold your breath for 25 s, shown as a breath bar while you're under. At the surface it refills in 5 s. When it runs out you take 8 damage per second, and drowning knocks you out like any knockout.
 
@@ -112,7 +113,8 @@ These checks are unit tests in `tests/unit/water.test.ts`, `tests/unit/wakes.tes
 | Ripples | Entering the water adds one. They fade to nothing after 3 s, and a 17th replaces the oldest. |
 | Bay floor | The middle of the bay is at least 10 m deep. Water within 15 m of the shore is less than 2 m deep. The airfield pad is still level at 2.5 m. |
 | Swimming | A swimmer bobs on the waves. **C** dives to the floor and back up. Breath lasts 25 s and refills at the surface. Out of breath, damage follows, then a knockout. |
+| Climbing out | Swimming beside a ledge 0.45 m above the water, the game offers a climb, and **Space** puts you on your feet on it, facing the same way. A ledge 2.5 m up, or one 3 m away, isn't offered and **Space** doesn't climb it. Under a dock, **Space** doesn't put you on it. Swimming beside a boat, **Space** puts you on its deck (`tests/unit/boats.test.ts`). |
 | Vehicles | A car driven into deep water sinks, no faster than 0.6 m/s, and floods. Its driver's breath runs out after the water rises over the eyes, and **E** gets them out swimming. An airplane hitting the water at 30 m/s crashes. |
 | Sea life | Schools, sharks, rays, seals and crabs spawn only in water at least 2 m deep and never leave it. Fish within 4 m of a diver scatter. |
 | Reefs | Reef and kelp spots are on floor at least 3 m deep and the same each time. |
-| In the browser (e2e) | Pick **Stormy** weather: rain falls and the waves grow. In the bay, hold **C** to dive: the view goes underwater and the breath bar appears. Let go and you float back up. |
+| In the browser (e2e) | Pick **Stormy** weather: rain falls and the waves grow. In the bay, hold **C** to dive: the view goes underwater and the breath bar appears. Let go and you float back up. At a marina, swim beside the dock and press **Space**: you're standing on the dock. |

@@ -116,6 +116,12 @@
 - [Running trim](specs/40-watercraft.md#driving-a-powerboat) — Planing boats tip back and run bow up on the plane (3–5°): the water holds the hull at its trim the way it holds it level at rest. Fixed along the way: hulls had run 1.5–2.5° bow down, boats skipping over chop shed their drag and ran past top speed, and the standstill pivot kept turning boats at speed.
 - [Recorded V8 idle](specs/10-sound.md#engines) — The speedboat idles on a recording of a big-cammed V8 (a Dodge Charger, from Pixabay: the first non-CC0 sound, under the Pixabay Content License), once per engine, handing off to the modeled engine as the revs rise. The modeled V8 gained an exhaust `rasp` matched to a recording revving, and boat engines no longer bounce off the rev limiter at top speed.
 - [Forked seaplane dock](specs/05-flight.md#seaplanes) — The seaplane base's dock now forks at its end into two fingers 30° apart, the Beaver outside one and the Super Cub outside the other, so each taxis straight out clear of the other's wings (the Cub's way out had run into the Beaver's wing).
+- [Jump to from a vehicle](specs/13-navigation.md#where-you-start) — Fast travel (and Go to) now works from a vehicle or a friend's seat: you're popped out and arrive on foot, the vehicle left parked where it was (an airplane in flight flies on empty).
+- [Climbing out of the water](specs/20-water.md#swimming-and-diving) — Swimming at the surface, Space climbs you out onto a dock, a boat's deck, or a bank or wall up to 1.6 m above the water, toward the way you face if it can.
+- [Standing on deck](specs/40-watercraft.md#riding) — Getting off a boat out on the water stands you on its deck instead of dropping you in: you walk around aboard as it drifts and turns, its sides keep you on, a jump over the side is a swim, and E takes the helm again.
+- [Rooftops](specs/27-cargo-plane.md#jumping) — Roofs are ground for anyone on foot: a parachute (or a superhero) lands on top of a building instead of glitching inside it, walls stop you on the way down, and a knockdown up there stays up there.
+- [Nothing covers the pause menu](specs/01-browser-prototype.md) — Pausing lowers the binoculars and closes the big map, which had stayed drawn over the menu and made the game look stuck.
+- [Heading-up minimap](specs/13-navigation.md#on-screen) — The minimap turns so the way you're heading is always up, the N riding round its rim where north is; friends' edge tabs turn with it.
 
 ## In progress
 

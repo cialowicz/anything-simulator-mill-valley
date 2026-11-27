@@ -56,6 +56,50 @@ test('a storm brings rain and bigger waves, and you can dive into the bay and fl
   expect(shaderErrors).toEqual([]);
 });
 
+test('swimming beside a marina dock, Space climbs you out onto it', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Schoonmaker Point Marina' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+  // In deep water off the side of the dock nearest you, facing it, clear of the boats.
+  const dock = await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const w = game.walker;
+    const near = world.docks
+      .filter((d) => d.solid)
+      .sort((a, b) => Math.hypot((a.a.x + a.b.x) / 2 - w.x, (a.a.z + a.b.z) / 2 - w.z) - Math.hypot((b.a.x + b.b.x) / 2 - w.x, (b.a.z + b.b.z) / 2 - w.z))[0];
+    const length = Math.hypot(near.b.x - near.a.x, near.b.z - near.a.z);
+    const ux = (near.b.x - near.a.x) / length,
+      uz = (near.b.z - near.a.z) / length;
+    for (let t = 0.3; t <= 0.95; t += 0.05)
+      for (const side of [-1, 1]) {
+        const x = near.a.x + ux * length * t - uz * side * (near.width / 2 + 0.5),
+          z = near.a.z + uz * length * t + ux * side * (near.width / 2 + 0.5);
+        const deep = world.ground(x, z, -1).y < world.waterLevel - 1.4;
+        const clear = game.vehicles.every((e) => e.physics.footprint().every((c) => Math.hypot(c.x - x, c.z - z) > c.radius + 1.5));
+        if (!deep || !clear) continue;
+        // Facing the dock: forward (−sin yaw, −cos yaw) along (uz, −ux) × side, back toward its middle line.
+        Object.assign(w, { x, z, y: world.waterLevel - 1.25, yaw: Math.atan2(-uz * side, ux * side), swimming: true });
+        return { y: near.y, found: true };
+      }
+    return { y: near.y, found: false };
+  });
+  expect(dock.found).toBe(true);
+  await advanceTime(page, 400);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.walker.swimming)).toBe(true);
+  await page.keyboard.press('Space');
+  await advanceTime(page, 300);
+  const out = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    return { swimming: game.walker.swimming, y: game.walker.y };
+  });
+  expect(out.swimming).toBe(false);
+  expect(out.y).toBeCloseTo(dock.y, 1);
+});
+
 test('the Pacific swell lifts a swimmer in the surf at Stinson Beach, more than the bay does', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear');

@@ -68,6 +68,36 @@ test('take a bowrider out from the marina: W speeds it over the water, and E at 
   expect(after).toEqual({ mode: 'foot', swimming: true });
 });
 
+test('stopped out on the water, E stands you on the bowrider’s deck, and E again takes the helm', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await board(page, 'Schoonmaker Point Marina', 'runabout');
+  // Out from the dock, then let it coast down (about 8 s from full speed).
+  await driveFor(page, ['w'], 2500);
+  await advanceTime(page, 10_000);
+  const coasting = await page.evaluate(() => {
+    const v = (window as unknown as { simulator: Sim }).simulator.game.boat!.body.velocity;
+    return Math.hypot(v.x, v.z);
+  });
+  expect(coasting).toBeLessThan(2);
+  await page.keyboard.press('e');
+  await advanceTime(page, 1000);
+  const aboard = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const w = game.walker;
+    return { mode: game.mode, swimming: w.swimming, above: w.y - game.surfaceAt(w.x, w.z), deck: w.deck?.id ?? null };
+  });
+  expect(aboard.mode).toBe('foot');
+  expect(aboard.swimming).toBe(false);
+  expect(aboard.above).toBeGreaterThan(0);
+  expect(aboard.deck).toMatch(/^marina-/);
+  await page.screenshot({ path: test.info().outputPath('on-deck.png') });
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('Bowrider');
+});
+
 test('the speedboat at Richardson Bay Marina: W takes it past 15 m/s in 6 s, onto the plane and bow up', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

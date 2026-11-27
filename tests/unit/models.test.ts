@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { specs, type BoatSpec, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
+import { boatDeck, hullShape, specs, type BoatSpec, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { boatModel } from '../../src/world/models/boats';
 import { gradient, MeshData, type Vec3 } from '../../src/world/lowpoly';
 import { wheelRoom } from '../../src/world/models/vehicles';
@@ -891,6 +891,28 @@ describe('the boats (specs/40-watercraft.md)', () => {
     expect(spec.eye[1] - seat[1]).toBeGreaterThan(0.5);
     expect(spec.eye[1] - seat[1]).toBeLessThan(0.85);
     expect(seat[1]).toBeGreaterThan(spec.draft);
+  });
+
+  it.each(boats.map((s) => [s.name, s] as const))("%s has a dry deck to stand on, inside its hull, with a spot beside the helm", (_, spec) => {
+    const deck = boatDeck(spec);
+    const shape = hullShape(spec);
+    expect(deck.z0).toBeGreaterThanOrEqual(shape.bow);
+    expect(deck.z1).toBeLessThanOrEqual(shape.stern);
+    expect(deck.z1 - deck.z0).toBeGreaterThan(0.5);
+    // Room to stand across it, inside the hull's sides, all along it.
+    for (let z = deck.z0; z <= deck.z1; z += 0.1) {
+      expect(deck.half(z)).toBeGreaterThan(0.1);
+      expect(deck.half(z) + 0.3).toBeLessThan(shape.halfBeam(z));
+    }
+    // Dry, inside the hull at or above the waterline, and below the boat's top.
+    expect(deck.y).toBeGreaterThanOrEqual(spec.draft);
+    expect(deck.y).toBeLessThan(spec.height);
+    // You stand up beside the helm, on the deck.
+    const { x, z } = deck.stand;
+    expect(z).toBeGreaterThanOrEqual(deck.z0);
+    expect(z).toBeLessThanOrEqual(deck.z1);
+    expect(Math.abs(x)).toBeLessThanOrEqual(deck.half(z));
+    expect(Math.hypot(x - spec.eye[0], z - spec.eye[2])).toBeLessThan(spec.style === 'yacht' ? 3.5 : 1.6);
   });
 
   it('gives the sailboat a mainsail swung about its mast and a jib about its tack, nobody else sails', () => {

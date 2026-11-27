@@ -232,14 +232,51 @@ it('keeps the faster of two successful runs', () => {
   expect(game.best).toBe(11);
 });
 
-it('travels on foot to named places, but not from a vehicle', () => {
+it('travels on foot to named places', () => {
   const game = testGame();
   game.resume();
   game.travel(game.layout.places[0].place);
   expect(game.walker.x).toBe(400);
-  game.travel({ x: 5, z: 0, yaw: 0 });
+  expect(game.mode).toBe('foot');
+});
+
+it('travels from a vehicle too, popping you out and leaving it parked where it was', () => {
+  const game = testGame();
+  game.resume();
   game.interact();
-  game.travel(game.layout.places[0].place);
   expect(game.mode).toBe('maluch');
-  expect(game.notice).toMatch(/step out/i);
+  hold(game, ['KeyW'], 1.5);
+  const car = game.entry('maluch')!;
+  const left = car.physics.body.position.clone();
+  game.travel(game.layout.places[0].place);
+  expect(game.mode).toBe('foot');
+  expect(game.current).toBeUndefined();
+  expect(game.walker).toMatchObject({ x: 400, z: 400 });
+  expect(car.physics.driven).toBe(false);
+  hold(game, [], 3);
+  // Brakes on: it stops near where you left it.
+  expect(car.physics.body.position.sub(left).length()).toBeLessThan(8);
+  expect(Math.abs(car.physics.speed)).toBeLessThan(0.2);
+  expect(game.walker.x).toBeCloseTo(400, 0);
+});
+
+it('travels from an airplane in flight, which flies on empty', () => {
+  const game = testGame();
+  game.resume();
+  game.mode = 'plane';
+  const e = game.entry('plane')!;
+  const p = e.physics as Plane;
+  p.body.position = p.body.position.add(new V3(0, 300, 0));
+  p.body.velocity = new V3(0, 0, -50);
+  p.airborne = true;
+  p.controls = { ...p.controls, throttle: 0.8 };
+  game.travel(game.layout.places[0].place);
+  expect(game.mode).toBe('foot');
+  expect(game.walker.fall ?? null).toBeNull();
+  expect(game.walker.x).toBe(400);
+  expect(e.autopilot).toBeDefined();
+  const height = p.body.position.y;
+  hold(game, [], 5);
+  expect(p.crashed).toBe(false);
+  expect(Math.abs(p.body.position.y - height)).toBeLessThan(30);
 });

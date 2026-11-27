@@ -395,6 +395,64 @@ describe('jumping with the parachute', () => {
     expect(game.knockedOut).toBeGreaterThan(0);
   });
 
+  describe('onto a rooftop', () => {
+    /** A 12 m building, 20 m square around (0, -100), and you under a full canopy over it. */
+    function overRoof(x = 0, z = -92, height = 30) {
+      const game = testGame({ boxes: [[-10, -110, 10, -90, 12]] });
+      game.resume();
+      Object.assign(game.walker, { x, z, y: height, vy: -5, yaw: 0, airborne: true, fall: { vx: 0, vz: 0, opened: true, open: 1 } });
+      return game;
+    }
+    const down = (game: Simulation, keys: string[] = []) => {
+      for (let t = 0; t < 30 && game.walker.fall; t += 1 / 60) hold(game, keys, 1 / 60);
+    };
+
+    it('lands you on its roof, on your feet, and you can walk around up there', () => {
+      const game = overRoof();
+      // S slows the glide to 3 m/s: from 30 m at 5 m/s down, about 10 m north, still over the roof.
+      down(game, ['KeyS']);
+      expect(game.walker.fall).toBeNull();
+      expect(game.walker.y).toBeCloseTo(12, 1);
+      expect(game.walker.tumble).toBeNull();
+      expect(game.knockedOut).toBe(0);
+      const z = game.walker.z;
+      expect(z).toBeGreaterThan(-110);
+      hold(game, ['KeyW'], 1);
+      expect(game.walker.z).toBeLessThan(z - 1);
+      expect(game.walker.y).toBeCloseTo(12, 1);
+    });
+
+    it('drops you to the ground when you walk off its edge', () => {
+      const game = overRoof(0, -95, 20);
+      down(game, ['KeyS']);
+      expect(game.walker.y).toBeCloseTo(12, 1);
+      // Turn round and walk off its south edge, at z = -90.
+      game.walker.yaw = Math.PI;
+      hold(game, ['KeyW'], 4);
+      expect(game.walker.z).toBeGreaterThan(-89);
+      expect(game.walker.y).toBeCloseTo(0, 1);
+    });
+
+    it('pushes you out of its walls as you come down past them, onto the ground outside', () => {
+      // Just outside the east wall, gliding west into it.
+      const game = overRoof(10.5, -100, 10);
+      game.walker.yaw = Math.PI / 2;
+      down(game, ['KeyW']);
+      expect(game.walker.fall).toBeNull();
+      expect(game.walker.x).toBeGreaterThan(10);
+      expect(game.walker.y).toBeCloseTo(0, 1);
+    });
+
+    it('keeps a knockdown on the roof on top of it', () => {
+      const game = overRoof(0, -100, 14);
+      down(game);
+      expect(game.walker.y).toBeCloseTo(12, 1);
+      game.tumble(new V3(3, 2, 0), 'tuck');
+      hold(game, [], 3);
+      expect(game.walker.y).toBeGreaterThan(11.5);
+    });
+  });
+
   it('leaves the empty plane flying level on its heading', () => {
     const { game, p } = inFlight(800);
     const height = p.body.position.y,
