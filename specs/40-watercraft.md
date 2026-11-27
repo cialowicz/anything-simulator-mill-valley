@@ -86,7 +86,7 @@ The sailboat sails on the wind ([weather](20-water.md#weather)). It trims its ow
 
 - **Engines** are made with the [engine model](10-sound.md#engines), not recordings:
   - The bowrider's outboard is a V6 four-stroke.
-  - The speedboat's twin big-block V8s have big, lumpy cams. At idle they play a recording of a big-cammed V8 ([sound](10-sound.md#engines)), once per engine. Off idle the modeled engine takes over: it lopes, every firing a different strength and the revs hunting, and the two engines beat against each other. With the throttle open they swell to a raspy roar, louder with the revs.
+  - The speedboat's twin big-block V8s have big, lumpy cams. At idle they play a recording of a big-cammed V8 ([sound](10-sound.md#engines)), once per engine. Off idle the modeled engine takes over: it lopes, every firing a different strength and the revs hunting, and the two engines beat against each other. With the throttle open they swell to a raspy roar, louder with the revs, though flat out under half the volume.
   - The jet ski's is a high-revving triple.
   - The cruiser's twin diesels thrum low.
   - The sailboat's little outboard is a buzzy single.

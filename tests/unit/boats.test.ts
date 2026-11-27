@@ -415,6 +415,8 @@ describe('boat sounds', () => {
     expect(e.lope).toBeGreaterThan(0.5);
     const at = (revs: number) => mixFor({ ...silentState, mode: 'car' as const, engine: e, rpm: boatRpm(e, revs), throttle: 1, speed: 20, surface: 'water' as const, boat: { slap: 0, luff: 0 } }).engine.gain;
     expect(at(0.95)).toBeGreaterThan(at(0.1) * 1.3);
+    // A roar, not a blare: flat out, under half the volume.
+    expect(at(1)).toBeLessThan(0.5 * silentState.volume);
   });
 
   it("never bounces off the rev limiter flat out: the propeller holds every engine below it", () => {

@@ -8,6 +8,8 @@ import type { LoopName } from './samples';
 
 /** The RPM the recorded big-cam V8 (the speedboat's idle) was loping at: its 166.7 ms cycle is two turns. */
 export const v8IdleRpm = 720;
+/** The recorded idle's loudness, per engine: loud, so the lope carries (twice the level it first had). */
+export const recordedIdleGain = 0.52;
 /** The recorded idle fades out as it's played from this much to this much faster than recorded. */
 export const recordedIdleFade = [1.15, 1.5] as const;
 
@@ -131,13 +133,13 @@ export const engines = {
     rough: 0.15,
     lope: 0.8,
     twin: true,
-    roar: 0.25,
+    roar: 0.18,
     // Matched to recordings of a big-cammed V8 revving: about a sixth of the sound above 1 kHz.
     rasp: 2.5,
     recordedIdle: true,
     crackle: 0.06,
     intake: 0.6,
-    level: 1.15,
+    level: 0.95,
     clatter: 0.12,
     response: 0.05,
   }),
@@ -485,7 +487,7 @@ export function mixFor(s: SoundState): Mix {
         const q = Math.max(0, Math.min(1, (rate - from) / (to - from)));
         const share = 1 - q * q * (3 - 2 * q);
         mix.engine.recorded = share;
-        mix.loops.v8idle = { rate, gain: share > 0 ? v * 0.26 * share : 0 };
+        mix.loops.v8idle = { rate, gain: share > 0 ? v * recordedIdleGain * share : 0 };
       }
       // The Humvee's and the tank's recordings: from as recorded at idle, up to nearly twice as
       // fast at the redline, and louder with the gas down. The turbine's whine climbs less.
