@@ -5,10 +5,12 @@ import { drawnSpinStep, headlightBeam } from '../gameplay/graphics';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
 import { Helicopter } from '../physics/helicopter';
-import { leanAngle, postureOf, specs, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
+import { Boat } from '../physics/boat';
+import { Car } from '../physics/car';
+import { leanAngle, postureOf, specs, type BoatStyle, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
 import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
-import { capeWingsModel, carModel, carParts, clawModel, flameModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
+import { boatModel, capeWingsModel, carModel, carParts, clawModel, flameModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
 import { beaconColor } from '../gameplay/police';
 import { dent, engineAt, stage } from '../gameplay/damage';
 import { MeshData, orientToward, type Vec3 as V } from '../world/lowpoly';
@@ -149,6 +151,17 @@ export function foldGear(rig: VehicleRig, down: number) {
   });
 }
 
+/**
+ * Swings a sailboat's boom out by `boom` radians (positive to the right), the jib following
+ * it; luffing in a `flap` m/s wind, they flutter about it.
+ */
+export function swingSails(rig: VehicleRig, boom: number, flap: number, time: number) {
+  if (!rig.sails) return;
+  const flutter = flap > 0 ? Math.min(0.12, flap * 0.012) * Math.sin(time * 9) + Math.min(0.06, flap * 0.006) * Math.sin(time * 23) : 0;
+  rig.sails.main.setLocalEulerAngles(0, ((boom + flutter) * 180) / Math.PI, 0);
+  rig.sails.jib.setLocalEulerAngles(0, ((boom * 0.7 - flutter * 1.5) * 180) / Math.PI, 0);
+}
+
 /** Turns a rig's turret (yaw from the hull, positive left) and raises its gun (pitch, positive up). */
 export function aimTurret(rig: VehicleRig, yaw: number, pitch: number) {
   if (!rig.turret) return;
@@ -182,6 +195,8 @@ export class VehicleRig {
   readonly legs: Entity[] = [];
   /** A turret, turned about its ring, and its gun, pitched in it. */
   readonly turret?: { yaw: Entity; gun: Entity };
+  /** A sailboat's mainsail and jib, each swung about y. */
+  readonly sails?: { main: Entity; jib: Entity };
 
   /** The body mesh, when this rig has its own copy (to dent). */
   readonly body?: Mesh;
@@ -219,11 +234,11 @@ export class VehicleRig {
       this.pool.enabled = false;
       this.root.addChild(this.pool);
     }
-    const wheel = cached(app, key + ':wheel', () => model.wheel);
-    for (const mount of model.wheels) {
+    const wheel = model.wheels.length ? cached(app, key + ':wheel', () => model.wheel) : null;
+    for (const mount of wheel ? model.wheels : []) {
       const holder = new Entity('Wheel');
       holder.setLocalPosition(...mount.position);
-      holder.addChild(meshEntity(app.graphicsDevice, 'Tire', wheel));
+      holder.addChild(meshEntity(app.graphicsDevice, 'Tire', wheel!));
       this.root.addChild(holder);
       this.wheels.push(holder);
     }
@@ -277,6 +292,15 @@ export class VehicleRig {
       yaw.addChild(gun);
       this.root.addChild(yaw);
       (this as { turret?: { yaw: Entity; gun: Entity } }).turret = { yaw, gun };
+    }
+    if (model.sails) {
+      const part = (name: 'main' | 'jib') => {
+        const e = meshEntity(app.graphicsDevice, name === 'main' ? 'Mainsail' : 'Jib', cached(app, `${key}:${name}`, () => model.sails![name].mesh));
+        e.setLocalPosition(...model.sails![name].pivot);
+        this.root.addChild(e);
+        return e;
+      };
+      (this as { sails?: { main: Entity; jib: Entity } }).sails = { main: part('main'), jib: part('jib') };
     }
     model.gear?.forEach((leg, i) => {
       const e = meshEntity(app.graphicsDevice, 'Gear leg', cached(app, `${key}:leg${i}`, () => leg.mesh));
@@ -343,7 +367,7 @@ export class PlayerVehicleActor {
     this.device = app.graphicsDevice;
     this.paint = entry.paint;
     const key = entry.paint === undefined ? entry.model : `${entry.model}-${entry.paint.toString(16)}`;
-    const model = vehicleModelFor(key, () => (spec.kind === 'car' ? carModel(spec, entry.paint) : planeModel(spec)));
+    const model = vehicleModelFor(key, () => (spec.kind === 'car' ? carModel(spec, entry.paint) : spec.kind === 'boat' ? boatModel(spec) : planeModel(spec)));
     // Cars get their own body mesh so their dents are theirs alone.
     const car = spec.kind === 'car';
     this.rig = new VehicleRig(app, key, model, car);
@@ -425,6 +449,8 @@ export class PlayerVehicleActor {
 
   /** Bikes lean into turns about their tire contact line. */
   lean = 0;
+  /** Seconds of a sailboat's sails flapping, for their flutter. */
+  private sailTime = 0;
   /** How far each drawn wheel has turned (see `drawnSpinStep`). */
   private spins: number[] = [];
 
@@ -439,7 +465,7 @@ export class PlayerVehicleActor {
     if (bike) {
       // Lean by how fast the path turns (the sideways acceleration), not where the nose points,
       // so the bike doesn't rock as its nose lines back up with the road after a turn.
-      const target = leanAngle(p.speed, p instanceof Plane ? b.angular.y : p.pathRate);
+      const target = leanAngle(p.speed, p instanceof Car ? p.pathRate : b.angular.y);
       this.lean += (target - this.lean) * (1 - Math.exp(-dt * 6));
       this.rig.root.setRotation(new Quat().mul2(q, new Quat().setFromEulerAngles(0, 0, (this.lean * 180) / Math.PI)));
       // Two drawn wheels from the physics' front and rear pairs, in the leaned frame.
@@ -471,6 +497,10 @@ export class PlayerVehicleActor {
       });
     }
     if (p instanceof Plane) foldGear(this.rig, p.gear);
+    if (p instanceof Boat) {
+      this.sailTime += dt;
+      swingSails(this.rig, p.boom, p.luffing && p.apparent.length() > 1 ? p.apparent.length() : 0, this.sailTime);
+    }
     if (this.entry.turret) aimTurret(this.rig, this.entry.turret.yaw, this.entry.turret.pitch);
     if (p instanceof Helicopter) {
       this.rotorTurns += dt * p.rotor * drawnRotorRate;
@@ -910,7 +940,7 @@ export class WalkerActor {
   }
 
   /** Rides a bike: seated on its saddle, pedaling or with feet on the pegs. */
-  ride(dt: number, saddle: { point: Vec3; rotation: Quat }, style: CarStyle, speed: number, wheelRadius: number) {
+  ride(dt: number, saddle: { point: Vec3; rotation: Quat }, style: CarStyle | BoatStyle, speed: number, wheelRadius: number) {
     this.person.visible = true;
     this.hold(null);
     this.showClaws(false);

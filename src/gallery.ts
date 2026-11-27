@@ -143,10 +143,10 @@ async function start() {
     const model = vehicleModel(spec);
     const root = new Entity(id);
     root.addChild(meshEntity(device, id + ' body', model.body));
-    const wheelMesh = toMesh(device, model.wheel);
+    const wheelMesh = model.wheels.length ? toMesh(device, model.wheel) : null;
     const down = Math.min(1, Math.max(0, Number(params.get('gear') ?? 1)));
     model.wheels.forEach((w, i) => {
-      const e = meshEntity(device, 'wheel', wheelMesh);
+      const e = meshEntity(device, 'wheel', wheelMesh!);
       const travel = 'travel' in spec ? spec.travel : 0;
       const asked = params.get('rise') === 'full' ? travel : Number(params.get('rise') ?? 0);
       const rise = params.get('bump') === 'off' ? asked : Math.min(asked, w.bump ?? Infinity);
@@ -171,6 +171,14 @@ async function start() {
       p.setLocalEulerAngles(0, 0, 20);
       root.addChild(p);
       tris += model.propeller.mesh.triangleCount;
+    }
+    // A sailboat's sails, swung out a little as on a reach.
+    for (const part of model.sails ? [model.sails.main, model.sails.jib] : []) {
+      const e = meshEntity(device, 'sail', part.mesh);
+      e.setLocalPosition(...part.pivot);
+      e.setLocalEulerAngles(0, 25, 0);
+      root.addChild(e);
+      tris += part.mesh.triangleCount;
     }
     stats[id + ' body'] = model.body.triangleCount;
     stats[id + ' wheel'] = model.wheel.triangleCount;

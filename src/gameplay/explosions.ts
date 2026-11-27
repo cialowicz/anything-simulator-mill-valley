@@ -2,7 +2,7 @@
 // wrecked, and blasts whose damage and shove fall off to nothing at their radius. Shared by
 // the game and the shared town's server. See specs/36-explosions.md.
 import type { V3 } from '../physics/math';
-import type { CarStyle, PlaneSpec, VehicleSpec } from './vehicles';
+import type { BoatStyle, CarStyle, PlaneSpec, VehicleSpec } from './vehicles';
 import type { HitWeapon } from './simulation';
 
 export const blastRules = {
@@ -36,7 +36,7 @@ export interface BlastPower {
 }
 
 /** Damage points each kind of vehicle can take: its condition is the share it has left. */
-export const toughnessOf: Record<CarStyle | PlaneSpec['style'], number> = {
+export const toughnessOf: Record<CarStyle | PlaneSpec['style'] | BoatStyle, number> = {
   bmx: 40,
   roadBike: 40,
   mountainBike: 40,
@@ -70,6 +70,11 @@ export const toughnessOf: Record<CarStyle | PlaneSpec['style'], number> = {
   beaver: 90,
   a37: 120,
   cargo: 300,
+  // Watercraft ([watercraft](../../specs/40-watercraft.md)).
+  jetski: 60,
+  runabout: 90,
+  sloop: 100,
+  yacht: 300,
 };
 
 export const toughness = (spec: VehicleSpec) => toughnessOf[spec.style];

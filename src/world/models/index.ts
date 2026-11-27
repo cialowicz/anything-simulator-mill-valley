@@ -12,3 +12,4 @@ export { capeWingsModel, clawModel, flameModel, suitHeights } from './suits';
 export { monsterLook, nestGlow, nestModel, slimeModel } from './monsters';
 export { seaModel } from './sealife';
 export { carParts } from './parts';
+export { boatModel } from './boats';

@@ -48,6 +48,7 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false): To
     helicopter: spec?.kind === 'plane' && Boolean(spec.rotor),
     armed: spec?.kind === 'plane' ? (spec.fighter ? 'missiles' : spec.rocketPods ? 'rockets' : undefined) : undefined,
     bicycle: spec?.kind === 'car' && spec.bike === 'bicycle',
+    ...(spec?.kind === 'boat' ? { boat: spec.drive === 'sail' ? ('sail' as const) : ('power' as const), capsized: (game.boat?.body.up.y ?? 1) < 0.6 } : {}),
     retry: retry && game.mode !== 'passenger',
     lobby,
   };

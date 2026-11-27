@@ -44,6 +44,8 @@ export function enginePower(condition: number) {
 
 /** Where the engine sits in the model frame: the back of the Maluch, the front of the rest. */
 export function engineAt(spec: VehicleSpec): [number, number, number] {
+  // A boat's engine is at its stern: the outboard on the transom, or inboards under the cockpit.
+  if (spec.kind === 'boat') return [0, spec.depth + 0.2, spec.length * 0.4];
   if (spec.kind !== 'car') return [0, 1.2, -2];
   const { length, height } = spec;
   return spec.style === 'maluch' ? [0, height * 0.55, length / 2 - 0.45] : [0, height * 0.5, -length / 2 + 0.55];

@@ -59,6 +59,10 @@ describe('toughness', () => {
       cargo: 300,
       md500: 70,
       jet: 120,
+      runabout: 90,
+      jetski: 60,
+      sloop: 100,
+      yacht: 300,
     };
     for (const id of modelIds) expect([id, toughness(specs[id])]).toEqual([id, listed[id]]);
     expect(toughnessOf.police).toBe(160);

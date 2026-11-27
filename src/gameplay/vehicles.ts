@@ -190,7 +190,110 @@ export interface PlaneSpec {
   chase?: { range: number; rise: number };
 }
 
-export type VehicleSpec = CarSpec | PlaneSpec;
+/**
+ * A boat ([watercraft](../../specs/40-watercraft.md)). Model frame as for cars, but the origin
+ * is on the bottom of the hull directly below the center of gravity, and the keel, skeg or
+ * outboard leg reach `keel` below it. The hull runs from `bow` to `stern` along z (see
+ * `hullShape`), so its support at rest sits under the center of gravity.
+ */
+export interface BoatSpec {
+  kind: 'boat';
+  style: 'runabout' | 'jetski' | 'sloop' | 'yacht';
+  name: string;
+  paint: Color;
+  trim: Color;
+  /** Overall length and beam, m. */
+  length: number;
+  width: number;
+  /** Hull bottom to the top of the tallest part (windshield, mast or radar arch), m. */
+  height: number;
+  /** Hull bottom to the gunwale, m: the water comes aboard past it. */
+  depth: number;
+  /** Hull bottom to the waterline at rest, m. */
+  draft: number;
+  /** How far the keel, skeg or drive reaches below the hull's bottom, m. */
+  keel: number;
+  mass: number;
+  /** The engine's power, W (the sailboat's outboard's, for a sailboat). */
+  power: number;
+  /** Flat out on calm water, m/s (the hull speed, for a sailboat). */
+  topSpeed: number;
+  /** A planing hull rises onto the water past its hump; a displacement hull stays in it. */
+  planing: boolean;
+  drive: 'outboard' | 'jet' | 'shafts' | 'sail';
+  /** The tightest turn, m, and the hardest it corners at speed, in g. */
+  turnRadius: number;
+  cornering: number;
+  /** The most it banks into a turn, radians (planing hulls). */
+  bank: number;
+  /** How hard the hull resists sliding sideways (1 for a typical hull). */
+  grip: number;
+  cgHeight: number;
+  /** A keel's ballast: the extra righting arm, m, it gives as the boat heels. */
+  ballast?: number;
+  /**
+   * A sloop's rig: the mast's foot along z, its top's height, the boom's length and height,
+   * the sail area (m²), the center of effort's height, and the outboard's power (W).
+   */
+  sail?: { mast: number; top: number; boom: number; boomHeight: number; area: number; effort: number };
+  eye: Vec3;
+  /** Seats, the skipper's included. */
+  seats: number;
+  /** Seats one behind the other on the centerline, astride (a jet ski). */
+  tandem?: boolean;
+  /** The chase camera: meters back, and how high as a share of that. */
+  chase?: { range: number; rise: number };
+}
+
+export type BoatStyle = BoatSpec['style'];
+const boatStyles: readonly BoatStyle[] = ['runabout', 'jetski', 'sloop', 'yacht'];
+
+export type VehicleSpec = CarSpec | PlaneSpec | BoatSpec;
+
+/** The weapon on a turret that swings to where you look: a car's or a gunship's, if it has one. */
+export const gunOf = (spec: VehicleSpec): TurretSpec | undefined => (spec.kind === 'car' ? spec.turret : spec.kind === 'plane' ? spec.gun : undefined);
+
+/** Half the vehicle's widest reach across: half a wingspan or rotor, or half a car's or boat's width. */
+export const spanOf = (spec: VehicleSpec) => (spec.kind === 'plane' ? spec.wingspan : spec.width);
+
+/**
+ * The hull's plan and profile, shared by the physics and the drawing: from `bow` to `stern`
+ * along z, `halfBeam(z)` wide each side, its bottom `bottom(z)` above the model's origin (the
+ * bow sweeps up), and the support at rest centered on z = 0, under the center of gravity.
+ */
+export function hullShape(spec: BoatSpec) {
+  const L = spec.length,
+    b = spec.width / 2;
+  // The bow's taper and rise, as shares of the length, before the shift that centers the support.
+  const taper = spec.style === 'jetski' ? 0.45 : spec.style === 'sloop' ? 0.5 : 0.4;
+  const rise = Math.min(spec.depth * 0.8, spec.draft * 1.8);
+  const raw = (z: number) => {
+    const t = (z + L / 2) / (taper * L);
+    // The beam narrows to a point at the bow (sloops toward the stern a little too).
+    const stern = spec.style === 'sloop' ? 1 - 0.18 * Math.max(0, (z - L * 0.2) / (L * 0.3)) : 1;
+    return {
+      halfBeam: b * Math.min(1, 0.08 + 0.92 * Math.sqrt(Math.max(0, Math.min(1, t)))) * stern,
+      bottom: t < 1 ? rise * (1 - Math.max(0, t)) ** 2 : 0,
+    };
+  };
+  // Center the support at rest under the origin: the immersed area's centroid along z.
+  let sum = 0,
+    moment = 0;
+  for (let k = 0; k <= 60; k++) {
+    const z = -L / 2 + (L * k) / 60;
+    const { halfBeam, bottom } = raw(z);
+    const w = halfBeam * Math.max(0, spec.draft - bottom);
+    sum += w;
+    moment += w * z;
+  }
+  const shift = sum > 0 ? moment / sum : 0;
+  return {
+    bow: -L / 2 - shift,
+    stern: L / 2 - shift,
+    halfBeam: (z: number) => raw(z + shift).halfBeam,
+    bottom: (z: number) => raw(z + shift).bottom,
+  };
+}
 
 type CarNumbers = Omit<CarSpec, 'kind' | 'style' | 'eye' | 'wheelWidth' | 'damping'> & {
   wheelWidth?: number;
@@ -235,12 +338,13 @@ function bike(style: BikeStyle, n: BikeNumbers): CarSpec {
 
 /** How far out from the centerline you stand to get in: beside a car's body, a cockpit, or just past a float. */
 export function doorReach(spec: VehicleSpec) {
-  if (spec.kind === 'car') return spec.width / 2;
+  if (spec.kind !== 'plane') return spec.width / 2;
   return spec.floats ? spec.floats.x + spec.floats.width / 2 + 0.35 : 0.9;
 }
 
 /** How a rider sits on each bike. */
-export function postureOf(style: CarStyle): Posture {
+export function postureOf(style: CarStyle | BoatStyle): Posture {
+  if (boatStyles.includes(style as BoatStyle)) return boatPosture(style as BoatStyle);
   return style === 'scooter' ? 'scooter' : style === 'dirtBike' ? 'dirt' : style === 'sportBike' ? 'sport' : style === 'cruiser' ? 'cruiser' : 'bicycle';
 }
 
@@ -253,6 +357,13 @@ export function leanAngle(speed: number, yawRate: number) {
 function plane(n: Omit<PlaneSpec, 'kind'>): PlaneSpec {
   return { kind: 'plane', ...n };
 }
+
+function boat(n: Omit<BoatSpec, 'kind'>): BoatSpec {
+  return { kind: 'boat', ...n };
+}
+
+/** How each boat's skipper sits: astride a jet ski, or seated at the helm. */
+export const boatPosture = (style: BoatStyle): Posture => (style === 'jetski' ? 'dirt' : 'cruiser');
 
 /** A floatplane: its contact points are pads under the floats' keels, fore and aft on each side. */
 function floatplane(n: Omit<PlaneSpec, 'kind' | 'gear' | 'pads' | 'wheelRadius'> & { floats: NonNullable<PlaneSpec['floats']> }): PlaneSpec {
@@ -1123,7 +1234,118 @@ export const specs = {
     seats: 2,
     nav: { tip: [5.47, 1.0, -0.55], tail: [0, 1.42, 4.82], beacons: [[0, 2.74, 4.42]], strobeBehind: 0.25 },
   }),
+  // Watercraft ([watercraft](../../specs/40-watercraft.md)). The helm is on the right, as on most boats.
+  runabout: boat({
+    style: 'runabout',
+    name: 'Bowrider',
+    paint: 0xf3f2ee,
+    trim: 0x2f6fb5,
+    length: 5.8,
+    width: 2.35,
+    height: 1.55,
+    depth: 1.05,
+    draft: 0.35,
+    keel: 0.45,
+    mass: 1300,
+    // A 150 hp outboard.
+    power: 110000,
+    topSpeed: 20,
+    planing: true,
+    drive: 'outboard',
+    turnRadius: 12,
+    cornering: 0.9,
+    bank: 12 * (Math.PI / 180),
+    grip: 1,
+    cgHeight: 0.55,
+    eye: [0.55, 1.52, 0.58],
+    seats: 5,
+    chase: { range: 11, rise: 0.24 },
+  }),
+  jetski: boat({
+    style: 'jetski',
+    name: 'Jet ski',
+    paint: 0xf2c718,
+    trim: 0x1d1f22,
+    length: 3.3,
+    width: 1.22,
+    // To the rider's head, as for bikes.
+    height: 1.75,
+    depth: 0.75,
+    draft: 0.25,
+    keel: 0.08,
+    mass: 450,
+    // 180 hp through a water jet.
+    power: 130000,
+    topSpeed: 25,
+    planing: true,
+    drive: 'jet',
+    turnRadius: 7,
+    cornering: 1.5,
+    bank: 30 * (Math.PI / 180),
+    grip: 0.4,
+    cgHeight: 0.36,
+    eye: [0, 1.6, 0.2],
+    seats: 3,
+    tandem: true,
+    chase: { range: 7.5, rise: 0.26 },
+  }),
+  sloop: boat({
+    style: 'sloop',
+    name: 'Sailboat',
+    paint: 0xf4f1e8,
+    trim: 0x1f3d6b,
+    length: 7.3,
+    width: 2.6,
+    height: 10.95,
+    depth: 1.15,
+    draft: 0.45,
+    keel: 0.85,
+    mass: 1600,
+    // Its 6 hp outboard; the sails do the rest.
+    power: 4500,
+    topSpeed: 3.4,
+    planing: false,
+    drive: 'sail',
+    turnRadius: 8,
+    cornering: 0.5,
+    bank: 0,
+    grip: 1.6,
+    cgHeight: 0.35,
+    ballast: 0.9,
+    sail: { mast: -0.6, top: 10.95, boom: 3.0, boomHeight: 1.95, area: 25, effort: 4.6 },
+    eye: [0.55, 1.95, 2.5],
+    seats: 4,
+    chase: { range: 17, rise: 0.32 },
+  }),
+  yacht: boat({
+    style: 'yacht',
+    name: 'Flybridge cruiser',
+    paint: 0xf6f6f3,
+    trim: 0x2c3440,
+    length: 12.5,
+    width: 4.2,
+    height: 4.9,
+    depth: 2.0,
+    draft: 0.8,
+    keel: 0.3,
+    mass: 12000,
+    // Twin 500 hp diesels.
+    power: 740000,
+    topSpeed: 15,
+    planing: true,
+    drive: 'shafts',
+    turnRadius: 25,
+    cornering: 0.4,
+    bank: 5 * (Math.PI / 180),
+    grip: 0.9,
+    cgHeight: 1.4,
+    eye: [0.6, 4.25, 0.9],
+    seats: 8,
+    chase: { range: 27, rise: 0.25 },
+  }),
 } satisfies Record<string, VehicleSpec>;
 
 export type ModelId = keyof typeof specs;
 export const modelIds = Object.keys(specs) as ModelId[];
+/** The boats, in the order the spec lists them. */
+export const boatIds = ['runabout', 'jetski', 'sloop', 'yacht'] as const satisfies readonly ModelId[];

@@ -5,6 +5,7 @@ import { bikeModel } from './bikes';
 import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
 import { humveeModel, tankModel } from './armor';
 import { apacheModel } from './apache';
+import { boatModel } from './boats';
 import { lampHalo } from '../building-mesh';
 
 const { head: headHalo, tail: tailHalo } = headTailHalos;
@@ -1879,5 +1880,5 @@ function navLightModel(spec: PlaneSpec): NonNullable<VehicleModel['navLights']> 
 
 /** Any vehicle, cars in their spec paint. */
 export function vehicleModel(spec: VehicleSpec): VehicleModel {
-  return spec.kind === 'car' ? carModel(spec) : planeModel(spec);
+  return spec.kind === 'car' ? carModel(spec) : spec.kind === 'boat' ? boatModel(spec) : planeModel(spec);
 }

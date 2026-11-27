@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
+import { specs, type BoatSpec, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
+import { boatModel } from '../../src/world/models/boats';
 import { gradient, MeshData, type Vec3 } from '../../src/world/lowpoly';
 import { wheelRoom } from '../../src/world/models/vehicles';
 import {
@@ -865,5 +866,48 @@ describe('headlight pools', () => {
 
   it('are left off bicycles', () => {
     for (const spec of bikes.filter((s) => s.bike === 'bicycle')) expect(carModel(spec).beam).toBeUndefined();
+  });
+});
+
+describe('the boats (specs/40-watercraft.md)', () => {
+  const boats = Object.values(specs).filter((s): s is BoatSpec => s.kind === 'boat');
+
+  it.each(boats.map((s) => [s.name, s] as const))('%s is as big as its spec, its keel below the hull, with a seat aboard', (_, spec) => {
+    const model = boatModel(spec);
+    const { min, max } = model.body.bounds();
+    // Within the hull's length, give or take an outboard or a swim platform off the stern.
+    expect(max[2] - min[2]).toBeGreaterThan(spec.length * 0.95);
+    expect(max[2] - min[2]).toBeLessThan(spec.length + 1.1);
+    expect(max[0] - min[0]).toBeLessThan(spec.width + 0.15);
+    expect(max[0] - min[0]).toBeGreaterThan(spec.width * 0.9);
+    expect(max[1]).toBeLessThan(spec.height + 0.25);
+    expect(min[1]).toBeCloseTo(-spec.keel, 0);
+    expect(model.body.triangleCount).toBeLessThan(2500);
+    expect(model.wheels).toEqual([]);
+    // The skipper's seat is aboard, under the eye.
+    const seat = model.seat!;
+    expect(seat).toBeDefined();
+    expect(Math.abs(seat[0] - spec.eye[0])).toBeLessThan(0.05);
+    expect(spec.eye[1] - seat[1]).toBeGreaterThan(0.5);
+    expect(spec.eye[1] - seat[1]).toBeLessThan(0.85);
+    expect(seat[1]).toBeGreaterThan(spec.draft);
+  });
+
+  it('gives the sailboat a mainsail swung about its mast and a jib about its tack, nobody else sails', () => {
+    for (const spec of boats) {
+      const model = boatModel(spec);
+      if (!spec.sail) {
+        expect(model.sails).toBeUndefined();
+        continue;
+      }
+      const sails = model.sails!;
+      expect(sails.main.pivot[2]).toBeCloseTo(spec.sail.mast, 6);
+      expect(sails.jib.pivot[2]).toBeLessThan(spec.sail.mast);
+      const main = sails.main.mesh.bounds();
+      // The boom runs aft from the mast; the sail reaches up the mast.
+      expect(main.max[2]).toBeCloseTo(spec.sail.boom, 0);
+      expect(main.max[1]).toBeGreaterThan(spec.sail.top - 1);
+      expect(sails.main.mesh.triangleCount + sails.jib.mesh.triangleCount).toBeLessThan(200);
+    }
   });
 });

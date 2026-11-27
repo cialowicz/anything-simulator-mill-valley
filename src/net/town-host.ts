@@ -7,7 +7,7 @@ import { parseMap, type MapJson, type MillValley } from '../world/map';
 import { Forest } from '../world/trees';
 import { ParkObstacles, layOutParks } from '../world/parks';
 import { skyAt } from '../gameplay/sky';
-import { specs, type ModelId } from '../gameplay/vehicles';
+import { spanOf, specs, type ModelId } from '../gameplay/vehicles';
 import { townSystems } from '../gameplay/town-setup';
 import { arenaGeometry } from '../gameplay/arena';
 import { StoryWorld } from '../gameplay/story-world';
@@ -161,7 +161,7 @@ export class TownHost {
           velocity: forward.scale(p.speed),
           speed: p.speed,
           sleeping: Math.abs(p.speed) < 0.1,
-          width: specs[model].kind === 'car' ? (specs[model] as { width: number }).width : (specs[model] as { wingspan: number }).wingspan,
+          width: spanOf(specs[model]),
           body: null,
           driver: player,
           reported: true,

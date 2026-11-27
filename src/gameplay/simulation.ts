@@ -6,11 +6,12 @@ import { Car } from '../physics/car';
 import { Quat, V3, clamp, degrees } from '../physics/math';
 import { Plane, mouseAim } from '../physics/plane';
 import { Helicopter, heliRules } from '../physics/helicopter';
+import { Boat } from '../physics/boat';
 import { gravity } from '../physics/rigid-body';
 import { Vehicle, type KinematicBox } from '../physics/vehicle';
 import type { PhysicsWorld } from '../physics/world';
 import type { Layout, ParkingSpot } from './fleet';
-import { doorReach, specs, type CarStyle, type ModelId, type PlaneSpec, type TurretSpec, type VehicleSpec } from './vehicles';
+import { doorReach, spanOf, specs, type BoatSpec, type CarStyle, type ModelId, type PlaneSpec, type TurretSpec, type VehicleSpec } from './vehicles';
 import type { Spot } from './shops';
 import { homeRules, type CarChoice } from './your-car';
 import type { Furniture } from './furniture';
@@ -50,6 +51,8 @@ export const radians = degrees;
 export { clamp };
 
 const physicsStep = 1 / 120;
+/** Boats ride the waves within this many meters of you; farther off, flat water. */
+const boatWaves = 250;
 const lookSpeed = 0.0025;
 /** A helicopter's cyclic follows the look: within `dead` of level it's centered; `full` past that, it's at full tilt. */
 export const heliAim = { dead: 2 * degrees, full: 25 * degrees };
@@ -162,7 +165,7 @@ export interface VehicleEntry {
   model: ModelId;
   spec: VehicleSpec;
   spot: ParkingSpot;
-  physics: Car | Plane;
+  physics: Car | Plane | Boat;
   /** Plane only: landed and stopped on the runway after a flight. */
   complete: boolean;
   /** Paint for cars taken from traffic; parked vehicles use their spec color. */
@@ -388,7 +391,12 @@ export class Simulation {
     carriables?(x: number, z: number, range: number): Carriable[];
   };
   /** The water surface (waves included) at (x, z) and time t; flat sea level by default. */
-  water?: { surface(x: number, z: number, t: number): number; ripple?(x: number, z: number, strength: number): void };
+  water?: {
+    surface(x: number, z: number, t: number): number;
+    ripple?(x: number, z: number, strength: number): void;
+    /** The wind, m/s, as the way it blows (for sailing). */
+    wind?(): { x: number; z: number };
+  };
   /** Seconds of air left, out of 25. */
   breath = breathRules.max;
   /** Fish, sharks, rays, seals and crabs in the bay. */
@@ -539,10 +547,18 @@ export class Simulation {
   /** A new vehicle parked at a spot, not yet on the map. */
   private build(spot: ParkingSpot): VehicleEntry {
     const spec = specs[spot.model];
-    const physics = spec.kind === 'car' ? new Car(spec) : spec.rotor ? new Helicopter(spec) : new Plane(spec);
+    const physics = spec.kind === 'car' ? new Car(spec) : spec.kind === 'boat' ? this.newBoat(spec) : spec.rotor ? new Helicopter(spec) : new Plane(spec);
     physics.place(this.world, spot.x, spot.z, spot.yaw);
     this.park(physics);
     return { id: spot.id, model: spot.model, spec, spot, physics, complete: false, taken: false, condition: 100, dents: [] };
+  }
+
+  /** A boat floating on the waves the game draws, sailing on its wind. */
+  private newBoat(spec: BoatSpec) {
+    const boat = new Boat(spec);
+    boat.waterAt = (x, z) => this.surfaceAt(x, z);
+    boat.windAt = () => this.water?.wind?.() ?? { x: 0, z: 0 };
+    return boat;
   }
 
   // ---------------------------------------------------------------------------------------
@@ -575,6 +591,10 @@ export class Simulation {
     const p = this.current?.physics;
     return p instanceof Car ? p : undefined;
   }
+  get boat() {
+    const p = this.current?.physics;
+    return p instanceof Boat ? p : undefined;
+  }
   /** The strongest impact on the player's vehicle in the last step, m/s. */
   get impact() {
     return this.frameImpact;
@@ -603,7 +623,7 @@ export class Simulation {
         velocity: b.velocity,
         speed: e.physics.speed,
         sleeping: b.sleeping,
-        width: e.spec.kind === 'car' ? e.spec.width : e.spec.wingspan,
+        width: spanOf(e.spec),
         body: b,
         driver,
         ram: e.loadout?.ram ?? false,
@@ -1097,7 +1117,7 @@ export class Simulation {
     if (spec.kind === 'plane' && spec.hold && ride.ramp >= 1) local = new V3(0, spec.hold.floor - 1.5, spec.hold.back + 3);
     else {
       const [x, y, z] = seatPoints(spec)[seat];
-      const half = spec.kind === 'car' ? spec.width / 2 : (spec.fuselageRadius ?? 0.9);
+      const half = spec.kind !== 'plane' ? spec.width / 2 : (spec.fuselageRadius ?? 0.9);
       local = new V3((x < 0 ? -1 : 1) * (half + 1.5), y - 0.5, z);
     }
     this.passenger = null;
@@ -1336,7 +1356,18 @@ export class Simulation {
     e.burning = undefined;
     e.burnt = false;
     e.dents.length = 0;
-    if (p instanceof Car) p.power = 1;
+    if (p instanceof Car || p instanceof Boat) p.power = 1;
+  }
+
+  /** R in a capsized boat: back upright where it floats, facing the way it was heading. */
+  rightBoat() {
+    const p = this.boat;
+    if (this.paused || !p || this.mode === 'passenger' || p.body.up.y > 0.6) return false;
+    const b = p.body;
+    p.place(this.world, b.position.x, b.position.z, b.yaw);
+    p.body.wake();
+    this.message('Back upright', 1.5);
+    return true;
   }
 
   // ---------------------------------------------------------------------------------------
@@ -1390,7 +1421,7 @@ export class Simulation {
     if (Math.hypot(b.position.x - s.x, b.position.z - s.z) > homeRules.moved) return true;
     const turn = Math.atan2(Math.sin(b.yaw - s.yaw), Math.cos(b.yaw - s.yaw));
     if (Math.abs(turn) > homeRules.turned || b.up.y < 0.7 || e.condition < 100) return true;
-    return p instanceof Plane ? p.crashed : p.flooded;
+    return p instanceof Plane ? p.crashed : p instanceof Car && p.flooded;
   }
 
   /** Once a second: vehicles you can't see go home; taken cars go back to traffic. */
@@ -2816,7 +2847,7 @@ export class Simulation {
     e.burning = undefined;
     e.burnt = false;
     e.dents.length = 0;
-    if (e.physics instanceof Car) e.physics.power = enginePower(100);
+    if (e.physics instanceof Car || e.physics instanceof Boat) e.physics.power = enginePower(100);
     const lo = e.loadout;
     if (lo?.weapon) lo.ammo = mountStats[lo.weapon].ammo;
     this.message(`Repaired${lo?.weapon ? ' and reloaded' : ''} at ${g.name || 'the garage'}`, 3);
@@ -2925,7 +2956,7 @@ export class Simulation {
     const spec = c.spec;
     const p = c.physics;
     if (spec.kind === 'plane' && spec.rocketPods) this.firePods(c, spec.rocketPods, dt, keys);
-    const t = spec.kind === 'car' ? spec.turret : spec.gun;
+    const t = spec.kind === 'car' ? spec.turret : spec.kind === 'plane' ? spec.gun : undefined;
     if (!t) return;
     const aim = (c.turret ??= { yaw: 0, pitch: 0 });
     const b = p.body;
@@ -3182,7 +3213,7 @@ export class Simulation {
     const p = e.physics;
     const b = p.body;
     const at = b.position;
-    if (p instanceof Car) p.power = 0;
+    if (p instanceof Car || p instanceof Boat) p.power = 0;
     else {
       p.controls = { ...p.controls, throttle: 0 };
       p.engine = 0;
@@ -3191,7 +3222,7 @@ export class Simulation {
       if (!p.airborne && !p.crashed) p.crash('Blown up');
       e.crashHurt = true;
     }
-    if (!b.sleeping || p instanceof Car) {
+    if (!b.sleeping || !(p instanceof Plane)) {
       b.wake();
       b.velocity = b.velocity.add(new V3(0, blastRules.hop, 0));
       b.angular = b.angular.add(b.forward.scale(0.8));
@@ -3510,6 +3541,12 @@ export class Simulation {
       this.damageVehicle(e, rule.damage);
     });
     const hits = new Map<VehicleEntry, { speed: number; point: V3; normal: V3 }>();
+    // Boats far from you float on calm water, and soon sleep, until you come near.
+    const me = this.active;
+    for (const e of this.vehicles) {
+      const p = e.physics;
+      if (p instanceof Boat) p.calm = !p.driven && Math.hypot(p.body.position.x - me.x, p.body.position.z - me.z) > boatWaves;
+    }
     for (let t = 0; t < dt - 1e-9; t += physicsStep) {
       const h = Math.min(physicsStep, dt - t);
       for (const e of this.vehicles) if (!this.riding(e)) e.physics.step(h, this.world);
@@ -3631,6 +3668,7 @@ export class Simulation {
         this.message(e.burning !== undefined ? 'On fire! Get out · E' : e.burnt ? 'Burnt out · Delete to tow' : 'Engine wrecked · Delete to tow', 2);
       return;
     }
+    if (p instanceof Boat) return this.steerBoat(e, p, keys, dt);
     if (p instanceof Helicopter) return this.flyHelicopter(p, keys, dt);
     // A burning or burnt-out engine gives nothing.
     const throttle = e.condition > 0 ? clamp(p.controls.throttle + axis(keys, 'KeyW', 'KeyS') * 0.5 * dt, 0, 1) : 0;
@@ -3716,10 +3754,29 @@ export class Simulation {
     p.controls = { ...p.controls, throttle: 1 };
   }
 
+  /**
+   * A boat ([watercraft](../../specs/40-watercraft.md)): W and S drive ahead and astern, A and
+   * D steer. A sailboat's W and S haul the sail in and let it out, holding where they leave
+   * it, and Space runs its outboard.
+   */
+  private steerBoat(e: VehicleEntry, p: Boat, keys: ReadonlySet<string>, dt: number) {
+    p.power = enginePower(e.condition);
+    const steer = axis(keys, 'KeyD', 'KeyA');
+    if (p.spec.drive === 'sail') {
+      p.controls = { ...p.controls, steer, sail: clamp(p.controls.sail + axis(keys, 'KeyW', 'KeyS') * 0.5 * dt, 0, 1), motor: keys.has('Space'), throttle: 0 };
+      return;
+    }
+    const throttle = keys.has('KeyW') ? 1 : keys.has('KeyS') ? -1 : 0;
+    p.controls = { ...p.controls, throttle, steer };
+    if (throttle && e.condition <= 0 && !this.notice)
+      this.message(e.burning !== undefined ? 'On fire! Get out · E' : e.burnt ? 'Burnt out · Delete to tow' : 'Engine wrecked · Delete to tow', 2);
+  }
+
   /** Parked vehicles hold their brakes. */
-  private park(p: Car | Plane) {
+  private park(p: Car | Plane | Boat) {
     p.driven = false;
     if (p instanceof Car) p.controls = { throttle: 0, brake: 1, steer: 0, handbrake: true };
+    else if (p instanceof Boat) p.controls = { ...p.controls, throttle: 0, steer: 0, motor: false };
     else p.controls = { throttle: 0, pitch: 0, roll: 0, yaw: 0, steer: 0, brake: 1 };
     // Nobody at a helicopter's controls: the collective goes down and the rotor runs down.
     if (p instanceof Helicopter) p.command = { collective: 0, pitch: 0, side: 0, heading: p.body.yaw };

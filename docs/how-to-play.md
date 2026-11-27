@@ -10,6 +10,7 @@ A player's guide to the game: getting around, the missions, the monsters, and ev
 - [Staying alive](#staying-alive)
 - [Driving and riding](#driving-and-riding)
 - [Flying](#flying)
+- [Boats](#boats)
 - [Weapons](#weapons)
 - [Superheroes](#superheroes)
 - [Monsters](#monsters)
@@ -43,7 +44,7 @@ The box at the top right always tells you what to do next, and the arrow at the 
 
 ## Driving and riding
 
-Walk up to any vehicle and press **E**. There are 30 kinds to try, plus Brooding Benevolent Billionaire's Nightcar.
+Walk up to any vehicle and press **E**. There are 34 kinds to try, plus Brooding Benevolent Billionaire's Nightcar.
 
 | Kind | Vehicles |
 | --- | --- |
@@ -56,6 +57,7 @@ Walk up to any vehicle and press **E**. There are 30 kinds to try, plus Brooding
 | Airplanes | Cessna 172, Cessna A-37B jet, C-130 Hercules, F-16 Fighting Falcon (at the air base and Richardson Bay Airfield) |
 | Seaplanes | Piper Super Cub, de Havilland Beaver |
 | Helicopters | MD 500, AH-64 Apache (at the air base and Richardson Bay Airfield) |
+| Boats | Bowrider, Jet ski, Sailboat, Flybridge cruiser (at the marinas: see [Boats](#boats)) |
 
 - **W** is the gas, **S** brakes and then reverses, **A/D** steer, and **Space** is the handbrake. Pull it in a corner to slide around!
 - Every vehicle has its own grip. The sports car, coupe and police cruiser can power-slide, and anything slides on dirt and grass.
@@ -64,7 +66,7 @@ Walk up to any vehicle and press **E**. There are 30 kinds to try, plus Brooding
 - **Traffic** keeps to its lanes, the speed limit and one-way streets, waits at lights and stop signs, and gives way at junctions. Drivers wait behind your car while you're in it, and steer round it once you've left it.
 - **Taking cars:** walk up to a slow or stopped car in traffic and press **E**. Most drivers stop when you step in front of them. Some steer around you, and a few reckless ones don't stop at all.
 - **Parked cars** on driveways and residential streets become real cars when you get close, so you can take those too.
-- **Riding together:** when you're playing with others, walk up to a car someone else is driving and press **E** to ride along. You can't steer, but you can look around, and **V** shows the view from your seat. SUVs, hatchbacks and sedans seat 5, the minivan 7, the pickup 3, the sports car 2, the Cessna 4, the A-37 2, the C-130 12, the Super Cub 2 (one behind the other), the Beaver 6, and the MD 500 5. Scooters, sport bikes and cruisers have a pillion seat. Jump out of the C-130's open ramp in flight! If the driver's Wi-Fi drops for a moment, you keep your seat; the ride only ends if they're gone for 15 seconds.
+- **Riding together:** when you're playing with others, walk up to a car someone else is driving and press **E** to ride along. You can't steer, but you can look around, and **V** shows the view from your seat. SUVs, hatchbacks and sedans seat 5, the minivan 7, the pickup 3, the sports car 2, the Cessna 4, the A-37 2, the C-130 12, the Super Cub 2 (one behind the other), the Beaver 6, the MD 500 5, the bowrider 5, the jet ski 3 (one behind the other), the sailboat 4 and the cruiser 8. Scooters, sport bikes and cruisers have a pillion seat. Jump out of the C-130's open ramp in flight! If the driver's Wi-Fi drops for a moment, you keep your seat; the ride only ends if they're gone for 15 seconds.
 - **Getting out:** **E** works at any speed. Slow, and you tuck and roll. Fast, and you ragdoll down the road, and it hurts a lot.
 - **Watch out for people:** townspeople jump out of the way of cars they see coming, but a car from behind, or one that follows them, knocks them flying like a rag doll. They get back up and run off, and if a cop sees it, the police come after you.
 - **Damage:** crashes dent the car where you hit. A badly damaged car steams, then smokes and loses power, and finally the engine is wrecked. **Delete** tows it back to its spot, good as new, or a garage fixes it.
@@ -146,6 +148,25 @@ An **MD 500** helicopter waits on the apron at Richardson Bay Airfield, and anot
 **Lights**
 
 Every aircraft has a red light on its left wingtip, green on the right and white on the tail, plus a flashing red beacon whenever someone's aboard. White strobes flash in the air. At night you can spot airplanes from across town by their lights.
+
+## Boats
+
+Boats wait at docks in the real marinas, each one a fast-travel place: **Schoonmaker Point Marina**, **Clipper Yacht Harbor**, **Richardson Bay Marina** and the **Sausalito Yacht Club** in Sausalito, **Travis Marina** in Horseshoe Cove under the Golden Gate Bridge, the **Corinthian Yacht Club** in Tiburon, and **Bolinas Lagoon**. Walk out along the dock, or swim up to a boat, and press **E**.
+
+| Boat | What it's like |
+| --- | --- |
+| Bowrider | A 19 ft open boat with a 150 hp outboard: about 45 mph flat out. |
+| Jet ski | Fast (56 mph), tippy and slidey. It leans hard into turns and skids out in tight ones. |
+| Sailboat | A 24 ft sloop that sails on the wind, with a little outboard for calm days. |
+| Flybridge cruiser | A 41 ft motor yacht for 8, steered from up on its flybridge. Heavy: it takes a while to get going and to stop. |
+
+- **Powerboats:** **W** for ahead, **S** for astern, **A/D** to steer. Let go and it idles and coasts. At speed the hull climbs "on the plane": the bow lifts, then levels out and it really goes. The HUD says **On the plane**.
+- **The sailboat:** **W** hauls the sail in and **S** lets it out; the sail stays where you leave it, and the HUD shows it as **Sail 60%**. The boat trims its own sails, so you just steer. You can't sail straight into the wind: closer than about 35° the sails flap ("in irons") and you stop. Fastest is with the wind coming from the side (a beam reach). The HUD shows your point of sail and where the wind is from. On a calm day, hold **Space** to run the outboard.
+- **Waves:** boats ride the waves and the Pacific swell. Go flat out over the swell off Stinson Beach and you'll catch air!
+- **Running aground:** a boat stops on a beach and can't drive on land. **Delete** tows it back to its dock.
+- **Capsized?** Press **R** to turn it back upright.
+- **Getting off:** at a dock you step out onto it. Out on the water you jump in and swim, and at speed you tumble in.
+- The HUD points to the nearest marina.
 
 ## Weapons
 
@@ -307,7 +328,7 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 ## Getting around
 
 - **Tab** opens the big map. The minimap is at the bottom left.
-- The **pause menu** (Esc) has fast travel to Downtown Mill Valley, the Old Railroad Grade, Richardson Bay Airfield, Tam Valley Elementary, Hawk Hill (a lookout over the valley), Stinson Beach, Muir Beach, Sausalito, Tiburon, Bolinas, the seaplane base and Bolinas Mesa Air Base. Each has a car waiting nearby. The start menu's **Start at** picks one of them to begin from, and remembers it.
+- The **pause menu** (Esc) has fast travel to Downtown Mill Valley, the Old Railroad Grade, Richardson Bay Airfield, Tam Valley Elementary, Hawk Hill (a lookout over the valley), Stinson Beach, Muir Beach, Sausalito, Tiburon, Bolinas, the seaplane base, Bolinas Mesa Air Base, and the seven marinas. Each has a car waiting nearby (a boat, at a marina). The start menu's **Start at** picks one of them to begin from, and remembers it.
 - **Directions** in the pause menu plan a route along the streets or trails to any of those places, or to the nearest ride, with turn-by-turn calls. Without a choice, directions lead to your current goal.
 - You can't fast-travel from inside a vehicle or with the police after you.
 - **Delete** (or Backspace) resets you or your vehicle if you get stuck.
@@ -334,13 +355,13 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 | **W A S D** | Walk | Gas, brake/reverse, steer | Throttle, rudder (helicopter: collective, sidestep) |
 | **Mouse** | Look | Look (aims a turret) | The yoke, or aim where to fly in Mouse aim (helicopter: look down to fly forward, up to slow) |
 | **Shift** | Run | | |
-| **Space** | Jump, or open the parachute | Handbrake | Wheel brakes (helicopter: hover) |
+| **Space** | Jump, or open the parachute | Handbrake (sailboat: run the outboard) | Wheel brakes (helicopter: hover) |
 | **E** | Get in, talk, take a car | Get out | Get out (after landing), or jump from the C-130 |
 | **Click** | Swing or fire (punch with nothing in hand), or use a hero's power | Fire car weapons or the turret's gun | Fire the gun (Apache, F-16) |
 | **Right-click** | Aim | | |
 | **1 2 3 4 5** | Bat, pistol, shotgun, rifle, RPG (a hero's powers) | | |
 | **Q** or **0** | Put the weapon away | | |
-| **R** | Reload | Race the time trial again | |
+| **R** | Reload | Race the time trial again (a boat: turn it upright) | |
 | **C** | Dive (in water) | | |
 | **H** | | Horn (or bell) | |
 | **L** | | Police lights and siren | |

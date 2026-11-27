@@ -375,6 +375,29 @@ export interface Dock {
   b: Point;
   width: number;
   y: number;
+  /**
+   * Its sides stop vehicles: a marina's, which boats come alongside. The seaplane base's isn't,
+   * since the airplanes moored at it reach in over its deck.
+   */
+  solid?: boolean;
+}
+
+/**
+ * Push-out for an upright cylinder against a dock's side: the deck and its pilings, from the
+ * deck down 2.5 m. Null when clear, or when the cylinder is up on the deck.
+ */
+export function dockContact(d: Dock, x: number, z: number, radius: number, y0: number, y1: number) {
+  if (y0 >= d.y - 0.02 || y1 <= d.y - 2.5) return null;
+  const dx = d.b.x - d.a.x,
+    dz = d.b.z - d.a.z;
+  const length = Math.hypot(dx, dz);
+  if (length < 1e-6) return null;
+  return obstacleContact(
+    { x: (d.a.x + d.b.x) / 2, z: (d.a.z + d.b.z) / 2, radius: Math.hypot(d.width, length) / 2, height: d.y, box: { hx: d.width / 2, hz: length / 2, yaw: Math.atan2(dx / length, dz / length) } },
+    x,
+    z,
+    radius,
+  );
 }
 
 /** The highest dock deck at (x, z) no higher than `fromY` + 0.5 m, or null. */
@@ -692,6 +715,12 @@ export class MillValley implements PhysicsWorld {
     for (const o of this.obstacles(x, z, radius)) {
       if (!obstacleSpans(o, y0, y1)) continue;
       const contact = obstacleContact(o, x, z, radius);
+      if (contact && (!best || contact.depth > best.depth)) best = contact;
+    }
+    // Docks: their sides stop a boat alongside; you walk on top of them.
+    for (const d of this.docks) {
+      if (!d.solid) continue;
+      const contact = dockContact(d, x, z, radius, y0, y1);
       if (contact && (!best || contact.depth > best.depth)) best = contact;
     }
     return best;

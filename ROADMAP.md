@@ -109,6 +109,7 @@
 - [Friends on the minimap's edge](specs/31-multiplayer.md#the-map) — In multiplayer, a friend off the minimap gets a tab outside its frame, such as "Mom 0.4 mi", with a stem in their color pointing at the exact spot on the frame in their direction, so you can head their way without opening the big map: everyone in co-op and before a game starts, your own team in capture the flag, no one in deathmatch. Tabs above and below read across, and those on the sides stand on end. Crowded tabs overlap like browser tabs, each tucking its end behind the next so every name shows, or move out a row where there's room. Friends in one spot, like a carful, share a tab ("Arthur +2 9.4 mi").
 - [Helicopters that stop and turn](specs/05-flight.md#the-helicopter) — Pulling back at speed flares the nose up to 35° and the air through the rotor holds it up, so from 150 mph it slows below 85 mph in 4 s (collective down) or slows and climbs (collective up). A slide or backward drift dies quickly, so turned around at speed it sheds its old speed as the nose swings round and flies off the new way in about 9 s instead of 15. The Apache's drag now grows with its size, so it cruises at about 200 mph instead of 320.
 - [One town that stays shared, and gunfire everyone sees](specs/31-multiplayer.md#what-everyone-sees-and-hears) — Holding a gun or firing a turret no longer floods the server and drops your device out of the shared town into traffic of its own: town events go out in one batch with each pose, aims 4 times a second, alarms merged, and a lost snapshot reply never stalls the town for more than a second. Other players now see and hear your shots, tracers, rockets and missiles in flight, explosions and horn, and the police cars chasing you.
+- [Boats](specs/40-watercraft.md) — A bowrider, a jet ski, a sailboat and a flybridge cruiser at docks in seven real marinas (Sausalito's four, Horseshoe Cove, Tiburon and Bolinas Lagoon), each a fast-travel place. Hulls float on the waves and swell they're drawn on, climb onto the plane past their hump, bank into turns (the jet ski hardest, and it skids), run aground on beaches, and right with R. The sailboat sails on the wind with self-trimming sails (W/S set the sail, no sailing into the wind, fastest on a beam reach, Space runs its outboard) and its boom swings out to leeward. Engines are modeled (a V6 outboard, a jet ski triple, twin diesels, a buzzy little outboard), with water hissing past, the hull slapping and sails flapping. Skippers sit at the helm, friends ride along, and docks are solid to boats.
 
 ## In progress
 
@@ -191,7 +192,7 @@ Military base and armed vehicles, in phases with a check-in after each:
 - A radio with code-made music.
 - Collectibles at real landmarks that unlock vehicles and paint colors.
 - More challenges: precision landings and a downhill run.
-- A parachute, mountain bikes for the fire roads, and sailing.
+- A parachute and mountain bikes for the fire roads.
 - Building interiors and shop signs downtown.
 - Gamepad and touch controls.
 

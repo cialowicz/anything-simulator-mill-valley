@@ -31,7 +31,7 @@ import { Simulation } from '../gameplay/simulation';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
 import { carChoices, loadCar, saveCar } from '../gameplay/your-car';
-import { specs, type ModelId } from '../gameplay/vehicles';
+import { gunOf, specs, type ModelId } from '../gameplay/vehicles';
 import { townSystems } from '../gameplay/town-setup';
 import { SharedTown } from '../net/shared-town';
 import { MatchPlay } from '../gameplay/match-play';
@@ -89,10 +89,11 @@ import { presenceRules } from '../net/presence';
 import { punchTime, slashTime, type Punch, type Slash } from '../gameplay/animation';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
 import { nearestEngine, rideSound, type EngineSource } from '../audio/remote-sound';
-import { Gearbox, sirenRange, aircraftRange, engineForStyle, engineOf, engines, silentState, underRoof, type SoundState } from '../audio/mix';
+import { Gearbox, sirenRange, aircraftRange, boatRpm, engineForStyle, engineOf, engines, silentState, underRoof, type SoundState } from '../audio/mix';
 import { rainWind } from '../audio/rain-dsp';
 import { Motion, doppler, echoFor, survey, type AcousticWorld } from '../audio/spatial';
 import { Car } from '../physics/car';
+import { Boat } from '../physics/boat';
 import { flightMode, graphics, loadSettings, type Settings } from '../settings';
 import { bindSettingsPanel, browserStorage } from './settings-panel';
 
@@ -232,6 +233,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       return world.waterLevel + waveHeight(x, z, t, waves, depth) + swellHeight(x, z, t, swell, depth, exposureAt(ocean, x, z)) + ripples.height(x, z, t);
     },
     ripple: (x, z, strength) => ripples.add(x, z, game.time, strength),
+    // The wind the sailboat sails on: the way it blows (specs/40-watercraft.md#sailing).
+    wind: () => ({ x: Math.cos(weather.direction) * weather.wind, z: Math.sin(weather.direction) * weather.wind }),
   };
   const sealife = new SeaLife(world, depthAt, { seed: 12 });
   game.sealife = sealife;
@@ -531,7 +534,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   extraKeys.KeyX = () => activities.quit(game, 'Activity ended');
   // R in a car races the time trial again (on foot it reloads, in input.ts).
   extraKeys.KeyR = () => {
-    if (!game.paused) activities.retry(game);
+    // A capsized boat turns back upright (specs/40-watercraft.md#riding).
+    if (!game.paused && !game.rightBoat()) activities.retry(game);
   };
   hud.retry = () => !activities.running && activities.canRetry(game);
   journal.extras = () => {
@@ -1051,7 +1055,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const state: SoundState = { ...silentState, paused: game.paused, traffic: nearest, aircraft, sirens, siren: !!c?.siren || (ridePose?.k === 'ride' && ridePose.siren) };
     const p = c?.physics;
     // A turret's motor, by how fast it's turning (specs/39-military-vehicles.md#sounds).
-    const gun = c ? (c.spec.kind === 'car' ? c.spec.turret : c.spec.gun) : undefined;
+    const gun = c ? gunOf(c.spec) : undefined;
     const aim = c?.turret;
     if (c && gun?.motor && aim && game.mode === c.id && lastTurret?.entry === c && dt > 0) {
       const turned = Math.hypot(Math.atan2(Math.sin(aim.yaw - lastTurret.yaw), Math.cos(aim.yaw - lastTurret.yaw)), aim.pitch - lastTurret.pitch);
@@ -1079,6 +1083,24 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         skid: p.wheels.filter((w) => w.skidding).length / 2,
         surface: game.surface,
         bike: c.spec.kind === 'car' ? c.spec.bike : undefined,
+      });
+    } else if (c && p instanceof Boat) {
+      // A boat (specs/40-watercraft.md#sounds): its engine's revs follow the throttle, and the
+      // water hisses past, slaps the hull, and flaps luffing sails.
+      const sail = p.spec.drive === 'sail';
+      const running = p.power > 0 && (!sail || p.controls.motor);
+      const engine = running ? engineOf(c.spec) : engines.none;
+      const v = p.body.velocity;
+      Object.assign(state, {
+        mode: 'car',
+        speed: Math.hypot(v.x, v.z),
+        throttle: running ? (sail ? 1 : Math.abs(p.controls.throttle)) : 0,
+        rpm: boatRpm(engineOf(c.spec), p.revs),
+        engine,
+        shift: false,
+        skid: 0,
+        surface: 'water',
+        boat: { slap: p.slap, luff: sail && p.luffing ? Math.min(1, p.apparent.length() / 8) : 0 },
       });
     } else if (c && game.plane) {
       const plane = game.plane;
@@ -1258,7 +1280,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         look = camera.forward;
       // On foot, and at a turret's gun (specs/39-military-vehicles.md).
       const spec = game.current?.spec;
-      const turret = Boolean(spec && (spec.kind === 'car' ? spec.turret : spec.gun)) && game.mode === game.current?.id;
+      const turret = Boolean(spec && gunOf(spec)) && game.mode === game.current?.id;
       game.aimRay = game.mode === 'foot' || turret ? { origin: new V3(eyePos.x, eyePos.y, eyePos.z), dir: new V3(look.x, look.y, look.z) } : null;
       // What you can see decides when left vehicles go home.
       const flat = Math.hypot(look.x, look.z) || 1;
@@ -1328,8 +1350,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       if (pose) lobby.client.sendPose(pose, { fx: sentFx.take(), rockets: game.rockets, escorts: escortPoses(game, drawnVehicle) });
     }
     const tumbling = game.walker.tumble !== null || game.walker.getUp < 1 || game.walker.help !== undefined;
-    // On a bike your character rides it, seen from outside.
-    const bike = game.current?.spec.kind === 'car' && game.current.spec.bike ? game.current : undefined;
+    // On a bike or at a boat's helm your character rides it, seen from outside.
+    const bike = (game.current?.spec.kind === 'car' && game.current.spec.bike) || game.current?.spec.kind === 'boat' ? game.current : undefined;
     const saddle = bike && !creator.open && !game.firstPerson ? vehicles.get(bike.id)?.saddle : null;
     // On someone else's motorcycle, you sit on the pillion behind them.
     const pillion = game.passenger && !game.firstPerson ? remotes.pillionOf(game.passenger.driver) : null;
@@ -1351,7 +1373,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     // The arm out toward a web just shot.
     walker.reach = lastWeb && elapsed - lastWeb.at < 0.3 ? new V3(0, Math.sin(lastWeb.pitch), -Math.cos(lastWeb.pitch)) : null;
-    if (bike && saddle && bike.spec.kind === 'car') walker.ride(dt, saddle, bike.spec.style, bike.physics.speed, bike.spec.wheelRadius);
+    if (bike && saddle && bike.spec.kind !== 'plane') walker.ride(dt, saddle, bike.spec.style, bike.physics.speed, bike.spec.kind === 'car' ? bike.spec.wheelRadius : 1);
     else if (pillion) walker.ride(dt, pillion.seat, pillion.style, pillion.speed, pillion.wheelRadius);
     else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && ((!game.firstPerson && !game.binoculars) || tumbling || !played)), hold(), punch(), slash());
     if (creator.open) rig.showcase(dt, game);

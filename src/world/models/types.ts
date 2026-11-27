@@ -59,6 +59,13 @@ export interface VehicleModel {
    * pivot in the turret's frame (it pitches about x there), the barrel along -z.
    */
   turret?: { mesh: MeshData; ring: Vec3; gun: { mesh: MeshData; pivot: Vec3 } };
+  /**
+   * A sailboat's sails: the mainsail on its boom, modeled about the mast's foot, and the jib
+   * about its tack; each swings about y there by the boom's angle (positive out to the right).
+   */
+  sails?: { main: { mesh: MeshData; pivot: Vec3 }; jib: { mesh: MeshData; pivot: Vec3 } };
+  /** Where a rider sits, on a bike's saddle or a boat's seat: the top of the seat, model frame. */
+  seat?: Vec3;
 }
 
 export type PersonPart =

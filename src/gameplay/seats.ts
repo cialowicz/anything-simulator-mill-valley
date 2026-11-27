@@ -2,7 +2,7 @@
 // a seat two players took at once. Also what the simulation knows about vehicles other
 // players drive (in multiplayer), so it can ride along in them.
 import type { Quat, V3 } from '../physics/math';
-import { specs, type ModelId, type VehicleSpec } from './vehicles';
+import { hullShape, specs, type BoatSpec, type ModelId, type VehicleSpec } from './vehicles';
 
 type Vec3 = [number, number, number];
 
@@ -37,6 +37,7 @@ export function seatPoints(spec: VehicleSpec): Vec3[] {
     const hold = Array.from({ length: Math.max(0, spec.seats - 2) }, (_, i): Vec3 => [i % 2 ? wall : -wall, h.floor + 1.1, h.front + 1 + Math.floor(i / 2) * 1.8]);
     return [...cockpit, ...hold].slice(0, spec.seats);
   }
+  if (spec.kind === 'boat') return boatSeats(spec);
   // One behind the other, along the centerline.
   if (spec.kind === 'plane' && spec.tandem) return Array.from({ length: spec.seats }, (_, i): Vec3 => [ex, ey + 0.03 * i, ez + 0.9 * i]);
   const side = Math.abs(ex) || 0.3;
@@ -51,6 +52,28 @@ export function seatPoints(spec: VehicleSpec): Vec3[] {
     } else for (const x of xs) out.push([x, ey + 0.02, z]);
   });
   return out;
+}
+
+/**
+ * A boat's seats ([watercraft](../../specs/40-watercraft.md#riding)): astride one behind the
+ * other on a jet ski; the skipper at the helm and a mate beside, then the bench behind; on the
+ * cruiser, the flybridge first and then the cockpit below it at the stern.
+ */
+function boatSeats(spec: BoatSpec): Vec3[] {
+  const [ex, ey, ez] = spec.eye;
+  const out: Vec3[] = [];
+  if (spec.tandem) for (let i = 0; i < spec.seats; i++) out.push([0, ey + 0.03 * i, ez + 0.55 * i]);
+  else if (spec.style === 'yacht') {
+    const stern = hullShape(spec).stern;
+    out.push([...spec.eye], [-ex - 0.1, ey, ez], [-0.8, ey - 0.05, 2.3], [0.8, ey - 0.05, 2.3]);
+    for (const z of [stern - 1.9, stern - 1.0]) for (const x of [-1.2, 1.2]) out.push([x, spec.depth + 1.15, z]);
+  } else {
+    out.push([...spec.eye], [-ex, ey, ez]);
+    const back = spec.style === 'runabout' ? hullShape(spec).stern - 0.5 : ez + 0.9;
+    const across = spec.style === 'runabout' ? [-0.65, 0, 0.65] : [-0.55, 0.55];
+    for (const x of across) out.push([x, ey - 0.03, back]);
+  }
+  return out.slice(0, spec.seats);
 }
 
 /** The free seat (not the driver's) nearest `near`, a model-frame point, or the lowest free one; null when full. */
