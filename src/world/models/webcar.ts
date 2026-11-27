@@ -214,7 +214,8 @@ export function webCarModel(spec: CarSpec, paint: Color): VehicleModel {
     line(body, [[0, gy + 0.01, front - 0.012], [Math.cos(a) * 0.24, gy + 0.01 + Math.sin(a) * 0.08, front - 0.012]], 0.015, navy, out, decalLayer(0.012));
   }
   const lamps = new MeshData(),
-    halos = new MeshData();
+    halos = new MeshData(),
+    brakes = new MeshData();
   const eyeX = 0.55,
     eyeY = 0.61,
     size = 0.32;
@@ -227,6 +228,7 @@ export function webCarModel(spec: CarSpec, paint: Color): VehicleModel {
     lampHalo(halos, s * eyeX, eyeY, front - 0.12, headTailHalos.head.radius, headTailHalos.head.color);
     // Small round taillights in the tail.
     lamps.cylinder([s * 0.55, 0.72, back - 0.02], [s * 0.55, 0.72, back + 0.006], 0.07, 0.07, 8, tail);
+    brakes.cylinder([s * 0.55, 0.72, back + 0.006], [s * 0.55, 0.72, back + 0.02], 0.08, 0.08, 8, 0xff3a22);
     lampHalo(halos, s * 0.55, 0.72, back + 0.1, headTailHalos.tail.radius, headTailHalos.tail.color);
   }
 
@@ -351,6 +353,7 @@ export function webCarModel(spec: CarSpec, paint: Color): VehicleModel {
     wheels,
     lamps,
     halos,
+    brakes,
     beam: headlightPool(frontOf(body), eyeX),
     seat: [0, webcarSeat.top, seatZ],
   };

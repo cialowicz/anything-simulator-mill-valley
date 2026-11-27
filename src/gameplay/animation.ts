@@ -34,6 +34,10 @@ export interface Hold {
   swing: number;
   /** 0–1, just after a shot. */
   recoil: number;
+  /** Reloading: progress 0–1 (the gun dips and the left hand goes to the magazine). */
+  reload?: number;
+  /** Aiming down the sights: the gun comes up to the eye. */
+  aim?: boolean;
 }
 
 export interface Motion {
@@ -64,7 +68,7 @@ export interface Motion {
   leash?: V3;
   /** Something to watch, in the body frame: the head (and a little the shoulders) turn to it. */
   lookAt?: V3;
-  /** An arm and body gesture: a wave, hands up or cowering at gunpoint, or talking. */
+  /** An arm and body gesture: a wave, hands up or cowering at gunpoint, talking, or binoculars to the eyes. */
   gesture?: Gesture;
   /** Sitting on a bench: the hips go where the renderer puts them. */
   sitting?: boolean;
@@ -88,7 +92,7 @@ export interface Motion {
   helped?: V3;
 }
 
-export type Gesture = 'wave' | 'handsUp' | 'cower' | 'talk';
+export type Gesture = 'wave' | 'handsUp' | 'cower' | 'talk' | 'binoculars' | 'point' | 'cheer';
 
 export interface Punch {
   hand: 'left' | 'right';
@@ -100,6 +104,17 @@ export interface Slash {
   move: 'swipe' | 'jab';
   hand: 'left' | 'right';
   t: number;
+}
+
+/** How far a reload at progress `r` (0–1) has dipped the gun: 0 at the ends, 1 halfway. */
+export function reloadDip(r: number | undefined) {
+  return r === undefined || r <= 0 || r >= 1 ? 0 : Math.sin(Math.PI * r);
+}
+
+/** How far a reload at progress `r` has taken the left hand to the magazine (0 on its grip, 1 there). */
+export function reloadReach(r: number | undefined) {
+  if (r === undefined || r <= 0.15 || r >= 0.85) return 0;
+  return Math.sin((Math.PI * (r - 0.15)) / 0.7);
 }
 
 /** How long a claw swipe or jab takes, in seconds (one slash's time). */
@@ -445,7 +460,7 @@ export class Animator {
     }
     if (m.monster && m.monster !== 'zombie' && !m.tumble && !m.ragdoll) this.monsterGait(pose, m.monster);
     const hold = m.hold && !m.tumble && !m.ragdoll && !m.riding && !gettingUp && !m.swimming && m.help === undefined ? m.hold : undefined;
-    state += '|' + (hold ? hold.weapon + (hold.weapon === 'bat' && hold.swing >= 0 ? '-swing' : '') : '');
+    state += '|' + (hold ? hold.weapon + (hold.weapon === 'bat' && hold.swing >= 0 ? '-swing' : '') + (hold.aim && reloadDip(hold.reload) === 0 ? '-aim' : '') : '');
     // Joints only bend the way joints bend.
     for (const knee of ['leftShin', 'rightShin'] as const) pose.joints[knee][0] = Math.min(0, pose.joints[knee][0]);
     for (const elbow of ['leftForearm', 'rightForearm'] as const) pose.joints[elbow][0] = Math.max(0, pose.joints[elbow][0]);
@@ -602,6 +617,24 @@ export class Animator {
     } else if (g === 'handsUp') {
       for (const [side, sign] of [['left', -1], ['right', 1]] as const)
         reachTo(side, shoulder(side).add(new V3(sign * 0.06, 0.85 * reach, -0.08)), new V3(sign, -0.2, 0.3));
+    } else if (g === 'binoculars') {
+      // Both hands up at the eyes, the binoculars between them.
+      const head = rig.bones.head.pivot;
+      const eyes = head.add(new V3(0, 0.08, -0.17));
+      for (const [side, sign] of [['left', -1], ['right', 1]] as const) reachTo(side, eyes.add(new V3(sign * 0.05, 0, 0.02)), new V3(sign, -0.6, 0.2));
+      const frames = jointFrames(rig.bones, pose);
+      const at = frames.chest.origin.add(frames.chest.rotation.rotate(eyes));
+      const hand = frames.rightForearm;
+      pose.prop = { position: hand.rotation.unrotate(at.sub(hand.origin)), rotation: hand.rotation.conjugate().multiply(frames.chest.rotation) };
+    } else if (g === 'point') {
+      // The right arm straight out ahead at shoulder height, a little across toward the middle.
+      reachTo('right', shoulder('right').add(new V3(-0.08, 0.04, -0.98 * reach)), new V3(1, -0.5, 0));
+    } else if (g === 'cheer') {
+      // Both fists up overhead, pumping out of step.
+      for (const [side, sign] of [['left', -1], ['right', 1]] as const) {
+        const pump = 0.5 + 0.5 * Math.sin(this.time * 8 + (sign > 0 ? 0 : Math.PI));
+        reachTo(side, shoulder(side).add(new V3(sign * 0.12, (0.72 + 0.22 * pump) * reach, -0.05)), new V3(sign, -0.2, 0.3));
+      }
     } else if (g === 'wave') {
       reachTo('right', shoulder('right').add(new V3(0.18 + 0.1 * Math.sin(this.time * 9), 0.72 * reach, -0.06)), new V3(1, -0.3, 0.2));
     } else {
@@ -795,6 +828,11 @@ export class Animator {
       // The torso leans a little with the aim, square for the pistol, left shoulder forward
       // for the long guns, and kicks back with recoil; the head looks along the aim.
       const kick = h.recoil;
+      // Reloading dips the muzzle toward the ground and brings it back up by the end.
+      const dip = reloadDip(h.reload);
+      const pitch = h.pitch + ((long ? -0.75 : -0.6) - h.pitch) * dip;
+      // Aiming down the sights lifts the gun to the eye (not while reloading).
+      const sights = h.aim ? 1 - dip : 0;
       // The shoulders turn farther than the hips for a long gun, and lean more with the aim.
       j.torso = [j.torso[0] * 0.5 - 1 + aimDeg * 0.05 + 1.5 * kick, (long ? -10 : 0) + j.torso[1] * 0.3, j.torso[2] * 0.5];
       j.chest = [j.chest[0] * 0.5 - 2 + aimDeg * 0.1 + 2.5 * kick, (long ? -15 : 0) + j.chest[1] * 0.3, j.chest[2] * 0.5];
@@ -809,17 +847,22 @@ export class Animator {
       }
       const frames = jointFrames(rig.bones, pose);
       const torso = frames.chest;
-      const rotation = Quat.axisAngle(new V3(1, 0, 0), h.pitch + (long ? 0.12 : 0.15) * kick);
+      const rotation = Quat.axisAngle(new V3(1, 0, 0), pitch + (long ? 0.12 : 0.15) * kick);
       if (long) {
-        // The butt sits in the pocket inside the right shoulder; recoil pushes it back.
+        // The butt sits in the pocket inside the right shoulder; recoil pushes it back. Aiming
+        // brings the stock up and in, to the cheek.
         const pocket = torso.origin
-          .add(torso.rotation.rotate(rig.bones.rightUpperArm.pivot.add(new V3(-0.05, -0.03, -0.02).scale(s))))
+          .add(torso.rotation.rotate(rig.bones.rightUpperArm.pivot.add(new V3(-0.05 - 0.08 * sights, -0.03 + 0.07 * sights, -0.02).scale(s))))
           .add(new V3(0, 0, 0.04 * kick));
         place = { origin: pocket.sub(rotation.rotate(new V3(...grips.butt!))), rotation };
+        // The cheek down onto the stock.
+        j.head[0] -= 6 * sights;
+        j.head[2] -= 6 * sights;
       } else {
-        // Out in front of the chest, swung about it to aim; recoil pushes it back.
+        // Out in front of the chest, swung about it to aim; recoil pushes it back. Aiming
+        // raises it to the eye line, under the right eye.
         const chest = torso.origin.add(torso.rotation.rotate(rig.bones.leftUpperArm.pivot.add(rig.bones.rightUpperArm.pivot).scale(0.5)));
-        const hand = chest.add(rotation.rotate(new V3(0.06 * s, -0.08 * s, -0.78 * reach + 0.05 * kick)));
+        const hand = chest.add(rotation.rotate(new V3((0.06 - 0.03 * sights) * s, (-0.08 + 0.17 * sights) * s, -0.78 * reach + 0.05 * kick)));
         place = { origin: hand.sub(rotation.rotate(new V3(...grips.right))), rotation };
       }
     }
@@ -834,6 +877,13 @@ export class Animator {
     let left = at(grips.left);
     for (let u = 0.05; u <= 1 && left.sub(leftShoulder).length() > reach * 0.97; u += 0.05)
       left = at(grips.left.map((v, k) => v + (grips.right[k] - v) * u));
+    // Reloading, the left hand leaves its grip for the magazine, under the gun, and comes back.
+    const swap = h.weapon === 'bat' ? 0 : reloadReach(h.reload);
+    if (swap > 0) {
+      const g = grips.right;
+      const magazine = h.weapon === 'pistol' ? [g[0], g[1] - 0.1, g[2]] : [g[0], g[1] - 0.1, (g[2] + grips.left[2]) / 2];
+      left = left.add(at(magazine).sub(left).scale(swap));
+    }
     const previous = this.last?.joints;
     const set = (joint: Joint, angles: Angles) => (j[joint] = previous ? nearestAngles(angles, previous[joint]) : angles);
     const r = solveArm(rig.bones.rightUpperArm.pivot, right, poles[style].right, rig.upper, rig.lower);

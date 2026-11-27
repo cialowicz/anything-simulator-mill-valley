@@ -158,6 +158,14 @@ describe('the menus', () => {
     expect(touchActions(onFoot).find((x) => x.id === 'reset')!.key).toBe('Backspace');
   });
 
+  it('playing together, actions on foot offer the emotes', () => {
+    const items = touchActions({ ...onFoot, lobby: true });
+    for (const [id, label] of [['wave', 'Wave'], ['point', 'Point'], ['cheer', 'Cheer'], ['handsUp', 'Hands up']])
+      expect(items.find((x) => x.id === 'emote-' + id)).toMatchObject({ label, key: 'Emote:' + id });
+    expect(ids(touchActions(onFoot)).some((id) => id.startsWith('emote-'))).toBe(false);
+    expect(ids(touchActions({ ...onFoot, mode: 'car', lobby: true })).some((id) => id.startsWith('emote-'))).toBe(false);
+  });
+
   it('actions in vehicles follow the vehicle', () => {
     expect(ids(touchActions({ ...onFoot, mode: 'car', police: true }))).toContain('siren');
     expect(ids(touchActions({ ...onFoot, mode: 'plane', ramp: true }))).toContain('ramp');

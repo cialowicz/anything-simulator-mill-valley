@@ -1,7 +1,7 @@
 // Moving things on screen: the player's vehicles (with suspension travel, steering and
 // spinning wheels), animated people, and the pools of NPC cars, pedestrians and airplanes.
 import { type AppBase, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, Mesh, Quat, type RenderComponent, SHADOW_PCF3_32F, Vec3 } from 'playcanvas';
-import { drawnSpinStep, headlightBeam } from '../gameplay/graphics';
+import { BrakeLight, drawnSpinStep, headlightBeam } from '../gameplay/graphics';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
 import { Helicopter } from '../physics/helicopter';
@@ -10,12 +10,12 @@ import { Car } from '../physics/car';
 import { leanAngle, postureOf, specs, type BoatStyle, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
 import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
-import { boatModel, capeWingsModel, carModel, carParts, clawModel, flameModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
+import { binocularsModel, boatModel, capeWingsModel, carModel, carParts, clawModel, flameModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
 import { beaconColor } from '../gameplay/police';
 import { dent, engineAt, stage } from '../gameplay/damage';
 import { MeshData, orientToward, type Vec3 as V } from '../world/lowpoly';
 import type { WeaponId } from '../gameplay/weapons';
-import { Animator, groundLift, joints, posePoints, skeleton, type Hold, type Pose, type Punch, type Skeleton, type Slash } from '../gameplay/animation';
+import { Animator, groundLift, joints, posePoints, skeleton, type Gesture, type Hold, type Pose, type Punch, type Skeleton, type Slash } from '../gameplay/animation';
 import { bodyRig, type BodyRig } from '../gameplay/ik';
 import { dollPose, type Ragdoll } from '../gameplay/ragdoll';
 import { collarOf, dogKindOf } from './animals';
@@ -184,6 +184,8 @@ export class VehicleRig {
   readonly lamps?: Entity;
   /** Soft halos round the headlights and taillights, at night. */
   readonly halos?: Entity;
+  /** Brake lamps, lit while braking or standing with a driver. */
+  readonly brakes?: Entity;
   /** The drawn pool of headlight on the road ahead, at night while it's moving. */
   readonly pool?: Entity;
   /** An aircraft's position lights, beacon and strobes. */
@@ -215,6 +217,15 @@ export class VehicleRig {
       });
       this.lamps.enabled = false;
       this.root.addChild(this.lamps);
+    }
+    if (model.brakes?.vertexCount) {
+      this.brakes = meshEntity(app.graphicsDevice, 'Brake lamps', cached(app, key + ':brakes', () => model.brakes!), {
+        castShadows: false,
+        receiveShadows: false,
+        material: glowMaterial(),
+      });
+      this.brakes.enabled = false;
+      this.root.addChild(this.brakes);
     }
     if (model.halos?.vertexCount) {
       this.halos = meshEntity(app.graphicsDevice, 'Lamp halos', cached(app, key + ':halos', () => model.halos!), {
@@ -327,6 +338,11 @@ export class VehicleRig {
     if (this.pool) this.pool.enabled = on && pool;
   }
 
+  /** The brake lamps on or off (never on a burnt-out shell). */
+  brakeLights(on: boolean) {
+    if (this.brakes) this.brakes.enabled = on && !this.charred;
+  }
+
   /** Burnt out: drawn in soot, with dead lamps. */
   private charred = false;
   char(on: boolean) {
@@ -335,7 +351,10 @@ export class VehicleRig {
     const from = on ? lowPolyMaterial() : charredMaterial(),
       to = on ? charredMaterial() : lowPolyMaterial();
     for (const r of this.root.findComponents('render') as RenderComponent[]) for (const mi of r.meshInstances) if (mi.material === from) mi.material = to;
-    if (on) this.nightLights(false);
+    if (on) {
+      this.nightLights(false);
+      this.brakeLights(false);
+    }
   }
 }
 
@@ -409,8 +428,13 @@ export class PlayerVehicleActor {
     mesh.update();
   }
 
+  /** Someone at the wheel (set by `lights`), for the brake lamps. */
+  private driving = false;
+  private readonly brakeLight = new BrakeLight();
+
   /** Glowing lamps at night, plus a real headlight beam while you drive. */
   lights(driving: boolean) {
+    this.driving = driving;
     const beam = night.on && driving && this.entry.spec.kind === 'car' && !this.entry.burnt;
     // Without the real beam, a moving car (someone else driving it) throws a drawn pool.
     this.rig.nightLights(!beam && Math.abs(this.entry.physics.speed) > 1);
@@ -523,6 +547,11 @@ export class PlayerVehicleActor {
       const open = this.entry.ramp ?? 0;
       this.rig.ramp.setLocalEulerAngles(((ramp.closed + (ramp.open - ramp.closed) * open) * 180) / Math.PI, 0, 0);
     }
+    // Brake lamps while the driver brakes (or backs off the gas into reverse), or stands.
+    if (p instanceof Car && this.driving) {
+      const c = p.controls;
+      this.rig.brakeLights(this.brakeLight.update(dt, p.speed, c.brake > 0.05 || c.handbrake || (c.throttle < 0 && p.speed > 0.5)));
+    } else this.rig.brakeLights(false);
     this.updateDents();
     this.updateParts();
     // Steam, then smoke, from the engine; flames once it's on fire, and soot from a burnt shell.
@@ -774,8 +803,10 @@ export class WalkerActor {
   private rig: BodyRig;
   private lift = 0;
   private look: PersonLook;
-  private weapon: { id: WeaponId; entity: Entity } | null = null;
+  private weapon: { id: WeaponId | 'binoculars'; entity: Entity } | null = null;
   private canopy: Entity | null = null;
+  /** A gesture standing (binoculars up, or a player's emote), unless something else moves the arms. */
+  gesture: Gesture | null = null;
   /** Wolfclaw's claws are out (specs/37-superheroes.md). */
   claws = false;
   /** Swinging on a web line anchored here, and stuck in a web (specs/37-superheroes.md). */
@@ -867,12 +898,12 @@ export class WalkerActor {
   }
 
   /** Puts a weapon in the right hand, placed there by the pose, or empties the hand. */
-  private hold(id: WeaponId | null, prop?: Pose['prop']) {
+  private hold(id: WeaponId | 'binoculars' | null, prop?: Pose['prop']) {
     if (this.weapon?.id !== id) {
       this.weapon?.entity.destroy();
       this.weapon = null;
       if (id) {
-        const entity = meshEntity(this.app.graphicsDevice, 'Weapon', cached(this.app, 'weapon:' + id, () => weaponModel(id)));
+        const entity = meshEntity(this.app.graphicsDevice, 'Weapon', cached(this.app, 'weapon:' + id, () => (id === 'binoculars' ? binocularsModel() : weaponModel(id))));
         this.person.part('rightForearm').addChild(entity);
         this.weapon = { id, entity };
       }
@@ -887,7 +918,7 @@ export class WalkerActor {
   /** The palms and the held weapon's grips and muzzle, in the world, for checking a hold. */
   held() {
     const w = this.weapon;
-    if (!w || !w.entity.enabled) return null;
+    if (!w || !w.entity.enabled || w.id === 'binoculars') return null;
     const world = (e: Entity, p: V) => {
       const at = new Vec3();
       e.getWorldTransform().transformPoint(new Vec3(...p), at);
@@ -913,7 +944,7 @@ export class WalkerActor {
   /** Where the gun in hand fires from, in the world, while it's drawn on screen. */
   muzzle(): V3 | null {
     const w = this.weapon;
-    if (!w || w.id === 'bat' || !w.entity.enabled || !this.person.root.enabled) return null;
+    if (!w || w.id === 'bat' || w.id === 'binoculars' || !w.entity.enabled || !this.person.root.enabled) return null;
     const at = new Vec3();
     w.entity.getWorldTransform().transformPoint(new Vec3(...weaponGrips[w.id].muzzle), at);
     return new V3(at.x, at.y, at.z);
@@ -1010,11 +1041,11 @@ export class WalkerActor {
       fly: this.flying && !t ? (this.flying.boost ? 'boost' : 'hover') : undefined,
       glide: this.gliding && !t,
       crouch: this.crouch,
-      gesture: this.lifting && !t ? 'handsUp' : undefined,
+      gesture: t ? undefined : this.lifting ? 'handsUp' : (this.gesture ?? undefined),
       visor: this.visor,
       lookAt: this.gaze ?? undefined,
     });
-    this.hold(hold?.weapon ?? null, pose.prop);
+    this.hold(hold ? hold.weapon : this.gesture === 'binoculars' && pose.prop ? 'binoculars' : null, pose.prop);
     this.showClaws(this.claws && !t);
     this.showFlames(Boolean(this.flying) && !t, this.flying?.boost ?? false);
     this.showWings(this.gliding && !t);
@@ -1149,7 +1180,7 @@ function leashTarget(p: { x: number; y: number; z: number; yaw: number }, dog: {
 export class NpcRenderer {
   private cars = new Map<
     number,
-    { rig: VehicleRig; spin: number; style: CarStyle; paint: number; rider?: PersonActor; lean: number; yaw: number; smoke?: Smoke; flames?: Smoke }
+    { rig: VehicleRig; spin: number; style: CarStyle; paint: number; rider?: PersonActor; lean: number; yaw: number; smoke?: Smoke; flames?: Smoke; brake: BrakeLight }
   >();
   private people = new Map<number, PersonActor>();
 
@@ -1262,7 +1293,7 @@ export class NpcRenderer {
         if (far) continue;
         const key = `npc-${car.style}-${car.paint.toString(16)}`;
         const rig = new VehicleRig(this.app, key, vehicleModelFor(key, () => carModel(specs[car.style], car.paint)));
-        actor = { rig, spin: 0, style: car.style, paint: car.paint, lean: 0, yaw: car.yaw };
+        actor = { rig, spin: 0, style: car.style, paint: car.paint, lean: 0, yaw: car.yaw, brake: new BrakeLight() };
         if (specs[car.style].bike) actor.rider = this.person(car.id % lookCount, false);
         this.cars.set(car.id, actor);
       }
@@ -1271,6 +1302,8 @@ export class NpcRenderer {
       actor.rig.root.enabled = !far;
       if (far) continue;
       actor.rig.nightLights(true);
+      // Brake lamps as it slows for a light or a car ahead, and while it waits.
+      actor.rig.brakeLights(actor.brake.update(dt, car.speed) && !car.disabled && !car.burnt);
       flashBeacons(actor.rig, car.siren, this.flash);
       actor.rig.root.setPosition(car.x, car.y, car.z);
       actor.rig.root.setEulerAngles(0, (car.yaw * 180) / Math.PI, 0);

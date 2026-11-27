@@ -519,6 +519,77 @@ test("what one player fires shows on the other's screen, and a gun held up doesn
   for (const page of [ann, cal]) expect(await sim(page, () => !!(window as unknown as { simulator: Fx }).simulator.game.shared)).toBe(true);
 });
 
+test("one player's bat swings, punches, recoil, reloads, aim and binoculars show on the other's screen", async ({ browser, browserName }) => {
+  test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
+  type Moves = { swing: number; recoil: number; reload: number; aim: number; punch: number; binoculars: number };
+  type Sim = {
+    game: { shared?: unknown; walker: { x: number; y: number; z: number; yaw: number }; toggleBinoculars(): void };
+    othersFx: { played: { swings: number } };
+    remotes: { drew: Moves };
+  };
+  const sim = <T,>(page: Page, f: () => T) => page.evaluate(f);
+  const drew = (page: Page) => sim(page, () => ({ ...(window as unknown as { simulator: Sim }).simulator.remotes.drew }));
+  const ann = await joinAs(browser, 'Ann', 'touch');
+  const cal = await joinAs(browser, 'Cal', 'touch');
+  for (const page of [ann, cal]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+  }
+  for (const page of [ann, cal]) await expect.poll(() => sim(page, () => !!(window as unknown as { simulator: Sim }).simulator.game.shared), { timeout: 60_000 }).toBe(true);
+  // Cal stands 6 m in front of Ann, watching.
+  const spot = await sim(ann, () => {
+    const w = (window as unknown as { simulator: Sim }).simulator.game.walker;
+    return { x: w.x - Math.sin(w.yaw) * 6, y: w.y, z: w.z - Math.cos(w.yaw) * 6 };
+  });
+  await cal.evaluate((p) => Object.assign((window as unknown as { simulator: Sim }).simulator.game.walker, p), spot);
+  await ann.bringToFront();
+  const pick = async (weapon: string) => {
+    await ann.getByRole('button', { name: 'Actions' }).click();
+    await ann.getByRole('menu', { name: 'Actions' }).getByRole('menuitem', { name: weapon }).click();
+  };
+  const tap = async (name: string, hold = 300) => {
+    await ann.getByRole('button', { name, exact: true }).hover();
+    await ann.mouse.down();
+    await ann.waitForTimeout(hold);
+    await ann.mouse.up();
+  };
+  // A punch with nothing in hand, then a bat swing.
+  await tap('Punch');
+  await expect.poll(async () => (await drew(cal)).punch, { timeout: 30_000 }).toBeGreaterThan(0);
+  await pick('Bat');
+  await tap('Swing');
+  await expect.poll(async () => (await drew(cal)).swing, { timeout: 30_000 }).toBeGreaterThan(0);
+  expect(await sim(cal, () => (window as unknown as { simulator: Sim }).simulator.othersFx.played.swings)).toBeGreaterThanOrEqual(2);
+  // The pistol: a shot kicks it back, aiming raises it, and a reload dips it.
+  await pick('Pistol');
+  await tap('Fire', 200);
+  await expect.poll(async () => (await drew(cal)).recoil, { timeout: 30_000 }).toBeGreaterThan(0);
+  await tap('Aim', 100);
+  await expect.poll(async () => (await drew(cal)).aim, { timeout: 30_000 }).toBeGreaterThan(0);
+  await tap('Aim', 100);
+  await tap('Reload', 100);
+  await expect.poll(async () => (await drew(cal)).reload, { timeout: 30_000 }).toBeGreaterThan(0);
+  // Binoculars up, both hands at the eyes.
+  await pick('Put away');
+  await ann.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.toggleBinoculars());
+  await expect.poll(async () => (await drew(cal)).binoculars, { timeout: 30_000 }).toBeGreaterThan(0);
+  await ann.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.toggleBinoculars());
+  // She cheers from the actions menu, and Cal sees it.
+  await pick('Cheer');
+  await expect.poll(async () => ((await drew(cal)) as unknown as { emotes: Record<string, number> }).emotes.cheer ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
+  // What she's up to shows before her name: typing in the chat, then knocked out.
+  const tag = cal.locator('.nametag', { hasText: 'Ann' });
+  await expect(tag).toHaveText('Ann');
+  await ann.getByRole('button', { name: 'Menu' }).click();
+  await ann.getByRole('menu', { name: 'Options' }).getByRole('menuitem', { name: 'Chat' }).click();
+  await expect(tag).toHaveText('💬 Ann', { timeout: 30_000 });
+  await ann.keyboard.press('Escape');
+  await ann.evaluate(() => (window as unknown as { simulator: { game: { hurt(n: number, unguarded?: boolean): void } } }).simulator.game.hurt(500, true));
+  await expect(tag).toHaveText('💫 Ann', { timeout: 30_000 });
+});
+
 test('capture the flag: both start at their bases, Red knocks Blue out, and Red captures Blue’s flag', async ({ browser, browserName }) => {
   test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
   type Spot = { x: number; z: number };

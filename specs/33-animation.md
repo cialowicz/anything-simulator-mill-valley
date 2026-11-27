@@ -18,6 +18,9 @@ People in town should move like people: hands that hold what they carry, poses t
 - **Shotgun and rifle:** the butt sits in the right shoulder, and the torso turns about 25° so the left shoulder leads. The right elbow is out to the side, the left hand is on the pump or the fore-end, and the head turns to face forward and tilts onto the stock.
 - **Aiming:** the gun points along your aim. Aiming up or down swings it about the chest (pistol) or the shoulder (long guns). The torso leans a little with the aim and the head follows it.
 - **Recoil** kicks the gun back and up, and the hands go with it.
+- **Down the sights** (right button, or Aim on a touch screen): the pistol comes up to the eye line under the right eye, and a long gun's stock comes up and in to the cheek, the head dropping onto it. It eases in, never snapping.
+- **Reloading** dips the muzzle toward the ground (to about 35–45° down) and brings it back up by the end; meanwhile the left hand leaves its grip for the magazine under the gun (the pistol's grip) and returns. The right hand never lets go.
+- **Binoculars** go up to the eyes in both hands. Others see this (in first person you look through them instead).
 - **Bat:** held in both hands, the right hand above the left, resting up and back over the right shoulder. A swing winds the torso to the right, sweeps the bat from your right side across the front to your left, and wraps it up over the left shoulder.
 - The muzzle flash and tracer start at the gun's real muzzle when you're in third person.
 
@@ -87,6 +90,10 @@ These checks are unit tests in `tests/unit/animation.test.ts`, except where mark
 | Hands on the gun | For the pistol, shotgun and rifle, aiming from −0.6 to 0.6 rad, standing or walking, at heights from 1.30 m to 1.95 m: the right hand is within 1 cm of its grip, the left hand is within 3 cm of the gun between its two grips, and the gun points along the aim within 3°. |
 | Long guns shouldered | The butt is within 8 cm of the right shoulder, and the torso is turned left shoulder forward. |
 | Aim and recoil | Aiming up raises the muzzle. Recoil moves the gun back and up. |
+| Down the sights | For each gun, the eye is at least 4 cm nearer the line along the gun's top than at the hip, with the hands still on their grips. |
+| Reloading | Halfway through, the muzzle is over 10 cm lower than when aiming and the left hand is off its grip, below the right grip; the right hand stays on. At the end, the muzzle is back within 2 cm. |
+| Binoculars | Both hands within 25 cm of the head and in front of the face, with the binoculars there too. |
+| Point and cheer | Pointing puts the right hand over 45 cm ahead of its shoulder, within 20 cm of its height. Cheering holds both hands above 92% of the body's height, pumping more than 6 cm. |
 | Bat | At rest the bat points up and back, with the right hand within 1 cm and the left within 3 cm of their grips. A swing moves the tip from your right, across the front, to your left, while the torso turns the same way. |
 | Smooth changes | Picking up a gun while walking, putting it away, jumping and landing never turn a limb joint more than 15° from one frame to the next at 60 fps. |
 | Idle | Standing still stays within 25° of neutral, but isn't frozen: the head turns more than 4° over 10 s. Two people standing together don't move in step. |

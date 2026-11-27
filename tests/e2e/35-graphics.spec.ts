@@ -89,6 +89,101 @@ test('on Low your headlights light the road without shadows', async ({ page, bro
   expect((await headlights(page)).beams).toEqual([{ shadows: false, size: expect.any(Number) }]);
 });
 
+test('your brake lamps light while you brake and go out as you drive on, and traffic lights theirs', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low');
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  // Lit brake lamps in the town, and whether the car you drive has its own lit.
+  const brakes = () =>
+    page.evaluate(() => {
+      const { app, game } = (window as unknown as { simulator: { app: import('playcanvas').AppBase; game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+      const lit = app.root.find((e) => e.name === 'Brake lamps' && (e as import('playcanvas').Entity).enabled) as import('playcanvas').Entity[];
+      const car = game.car!.body.position;
+      const mine = lit.some((e) => {
+        const p = e.getPosition();
+        return Math.hypot(p.x - car.x, p.z - car.z) < 4;
+      });
+      return { lit: lit.length, mine };
+    });
+  // Standing at the wheel, the driver holds the brake.
+  expect((await brakes()).mine).toBe(true);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const b = game.car!.body;
+    b.wake();
+    b.velocity = b.forward.scale(14);
+  });
+  await page.keyboard.down('w');
+  await advanceTime(page, 600);
+  expect((await brakes()).mine).toBe(false);
+  await page.keyboard.up('w');
+  await page.keyboard.down('s');
+  await advanceTime(page, 200);
+  expect((await brakes()).mine).toBe(true);
+  await page.keyboard.up('s');
+  // A car in traffic that stops lights its lamps too.
+  const stopped = await page.evaluate(() => {
+    const { traffic, game } = (window as unknown as { simulator: { traffic: { cars: { x: number; z: number; speed: number; stunned: number; width: number }[] }; game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const me = game.car!.body.position;
+    const car = [...traffic.cars].filter((c) => c.width > 1.2).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
+    car.stunned = 1e9;
+    car.speed = 0;
+    return { x: car.x, z: car.z };
+  });
+  await advanceTime(page, 300);
+  const near = await page.evaluate((at) => {
+    const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+    const lit = app.root.find((e) => e.name === 'Brake lamps' && (e as import('playcanvas').Entity).enabled) as import('playcanvas').Entity[];
+    return lit.some((e) => Math.hypot(e.getPosition().x - at.x, e.getPosition().z - at.z) < 4);
+  }, stopped);
+  expect(near).toBe(true);
+});
+
+test('flat out, the view widens and speed lines streak past its edges, and both ease away when you slow', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  type Rushing = { cameraRig: { rush: number; camera: { camera: { fov: number } } }; game: import('../../src/gameplay/simulation').Simulation };
+  const view = () =>
+    page.evaluate(() => {
+      const { cameraRig } = (window as unknown as { simulator: Rushing }).simulator;
+      return { rush: cameraRig.rush, fov: cameraRig.camera.camera.fov, lines: Number(getComputedStyle(document.getElementById('speedlines')!).opacity) };
+    });
+  const calm = await view();
+  expect(calm.rush).toBe(0);
+  expect(calm.lines).toBe(0);
+  // Kept at 60 m/s (about 135 mph) for a couple of seconds, down the airfield's runway.
+  const pace = (speed: number) =>
+    page.evaluate((v) => {
+      const { game, world } = (window as unknown as { simulator: Rushing & { world: import('../../src/world/map').MillValley } }).simulator;
+      const [a, b] = world.airfields[0].centerline;
+      const car = game.car!;
+      car.place(game.world, a.x + (b.x - a.x) * 0.2, a.z + (b.z - a.z) * 0.2, Math.atan2(-(b.x - a.x), -(b.z - a.z)));
+      car.body.wake();
+      car.body.velocity = car.body.forward.scale(v);
+    }, speed);
+  for (let i = 0; i < 6; i++) {
+    await pace(60);
+    await advanceTime(page, 400);
+  }
+  const fast = await view();
+  expect(fast.rush).toBeGreaterThan(0.25);
+  expect(fast.fov).toBeGreaterThan(calm.fov + 3);
+  expect(fast.lines).toBeGreaterThan(0);
+  await pace(0);
+  await page.keyboard.down('Space');
+  await advanceTime(page, 3000);
+  await page.keyboard.up('Space');
+  const slow = await view();
+  expect(slow.rush).toBeLessThan(0.05);
+  expect(slow.fov).toBeLessThan(calm.fov + 1);
+  expect(slow.lines).toBe(0);
+});
+
 test('a handbrake turn in the Maluch leaves skid marks on the road', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

@@ -7,7 +7,7 @@ export { propColliders, propModel, propKinds, signalLamp, signalLamps, type Prop
 export { hoopRim, parkColliders, parkKinds, parkModel, type ParkCollider, type ParkKind } from './park';
 export { animalKinds, animalModel, type AnimalKind, type AnimalLeg, type AnimalModel, type AnimalPart } from './animals';
 export { bikeModel, type BikeModel } from './bikes';
-export { weaponGrips, weaponModel } from './weapons';
+export { binocularsModel, weaponGrips, weaponModel } from './weapons';
 export { capeWingsModel, clawModel, flameModel, suitHeights } from './suits';
 export { monsterLook, nestGlow, nestModel, slimeModel } from './monsters';
 export { seaModel } from './sealife';

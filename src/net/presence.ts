@@ -3,6 +3,7 @@
 // player's color. Shared by the browser and the server: no runtime imports and only
 // erasable TypeScript, so Node runs it as is.
 import type { LobbyView } from './lobby.ts';
+import { emotes, type Emote } from '../gameplay/emotes.ts';
 
 export const presenceRules = {
   /** Updates a device sends, and the server passes on, per second. */
@@ -48,6 +49,8 @@ export type Quaternion = [number, number, number, number];
 
 export interface FootPose {
   k: 'foot';
+  /** What they're up to, for their name tag. */
+  st?: PlayerStatus;
   x: number;
   y: number;
   z: number;
@@ -87,6 +90,14 @@ export interface FootPose {
   /** Getting up, 0–1: `tq` is how the body lay, (x, y, z) its pelvis; `hu` when a friend pulls you up. */
   gu?: number;
   hu?: 1;
+  /** Reloading: progress 0–1. */
+  rl?: number;
+  /** Aiming down the sights. */
+  ad?: 1;
+  /** Binoculars up to the eyes. */
+  bn?: 1;
+  /** An emote playing: wave, point, cheer or hands up. */
+  em?: Emote;
 }
 
 /** Numbers in a rag doll's points. */
@@ -94,6 +105,7 @@ export const dollLength = 48;
 
 export interface RidePose {
   k: 'ride';
+  st?: PlayerStatus;
   /** The vehicle model, like 'maluch' or 'roadBike'; unknown models aren't drawn. */
   model: string;
   /** One of the town's own vehicles, shared by everyone: its id (see `Lobby.claim`). */
@@ -122,6 +134,7 @@ export interface RidePose {
 /** Riding as a passenger in the vehicle player `of` drives, in seat `seat` (1 is the front passenger). */
 export interface SeatPose {
   k: 'seat';
+  st?: PlayerStatus;
   of: string;
   seat: number;
   /** Where the seat is, for the map and the name tag. */
@@ -132,6 +145,16 @@ export interface SeatPose {
 }
 
 export type NetPose = FootPose | RidePose | SeatPose;
+
+/** What a player is up to, shown as an icon before their name tag: the one that matters most. */
+export const playerStatuses = ['jail', 'down', 'wanted', 'activity', 'typing'] as const;
+export type PlayerStatus = (typeof playerStatuses)[number];
+export const statusIcons: Record<PlayerStatus, string> = { jail: '🔒', down: '💫', wanted: '🚨', activity: '🏁', typing: '💬' };
+
+/** The status to show for a player: in jail, knocked out, wanted, in an activity, or typing. */
+export function playerStatus(s: { jailed: boolean; down: boolean; wanted: boolean; activity: boolean; typing: boolean }): PlayerStatus | undefined {
+  return s.jailed ? 'jail' : s.down ? 'down' : s.wanted ? 'wanted' : s.activity ? 'activity' : s.typing ? 'typing' : undefined;
+}
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const within = (v: unknown, lo: number, hi: number): v is number => finite(v) && v >= lo && v <= hi;
@@ -156,6 +179,12 @@ function heldCar(v: unknown, extent: number): { hc?: { m: string; p: [number, nu
 
 /** The pose in `v` with only its known fields, or null if it isn't one. */
 export function parsePose(v: unknown): NetPose | null {
+  const p = parseKind(v);
+  const st = p && (v as Record<string, unknown>).st;
+  return p && (playerStatuses as readonly unknown[]).includes(st) ? { ...p, st: st as PlayerStatus } : p;
+}
+
+function parseKind(v: unknown): NetPose | null {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
   const o = v as Record<string, unknown>;
   const e = presenceRules.extent;
@@ -204,6 +233,10 @@ export function parsePose(v: unknown): NetPose | null {
       ...(Array.isArray(o.gp) && o.gp.length === 3 && within(o.gp[0], -e, e) && within(o.gp[1], -1000, 20_000) && within(o.gp[2], -e, e)
         ? { gp: [o.gp[0], o.gp[1], o.gp[2]] as [number, number, number] }
         : {}),
+      ...(within(o.rl, 0, 1) ? { rl: o.rl as number } : {}),
+      ...(o.ad === 1 ? { ad: 1 as const } : {}),
+      ...(o.bn === 1 ? { bn: 1 as const } : {}),
+      ...((emotes as readonly unknown[]).includes(o.em) ? { em: o.em as Emote } : {}),
       ...(Array.isArray(o.bm) && o.bm.length === 3 && within(o.bm[0], -e, e) && within(o.bm[1], -1000, 20_000) && within(o.bm[2], -e, e)
         ? { bm: [o.bm[0], o.bm[1], o.bm[2]] as [number, number, number] }
         : {}),
@@ -304,6 +337,7 @@ export function blendPose(a: NetPose, b: NetPose, t: number): NetPose {
       pitch: lerp(a.pitch, b.pitch, t),
       tq: a.tq && b.tq ? nlerp(a.tq, b.tq, t) : (step as FootPose).tq,
       ...(a.rd && b.rd ? { rd: a.rd.map((v, i) => lerp(v, b.rd![i], t)) } : (step as FootPose).rd ? { rd: (step as FootPose).rd } : {}),
+      ...(a.rl !== undefined && b.rl !== undefined && b.rl >= a.rl ? { rl: lerp(a.rl, b.rl, t) } : {}),
     };
   }
   if (a.k === 'ride' && b.k === 'ride') {
@@ -325,7 +359,7 @@ export function blendPose(a: NetPose, b: NetPose, t: number): NetPose {
   }
   if (a.k === 'seat' && b.k === 'seat') {
     if (a.of !== b.of || a.seat !== b.seat) return a;
-    return { ...a, x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), yaw: lerpAngle(a.yaw, b.yaw, t) };
+    return { ...(t < 0.5 ? a : b), x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), yaw: lerpAngle(a.yaw, b.yaw, t) };
   }
   return a;
 }

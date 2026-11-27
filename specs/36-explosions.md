@@ -100,4 +100,5 @@ These checks are unit tests in `tests/unit/explosions.test.ts`, except where mar
 | Aircraft | A rifle hit costs a parked Cessna condition. At 0% it burns, explodes and is left crashed. |
 | Tow | **Delete** brings an exploded car back to its spot at 100%, not burning and not burnt. |
 | Shared town | The server burns and blows up a shot NPC car, its snapshot marks it burning and then burnt, and the device mirroring it reports one explosion. |
+| Shake (e2e) | A big blast 8 m away shakes the view (trauma over 0.5), settled 2.5 s later; one 200 m away doesn't shake it ([camera shake](35-graphics.md#camera-shake)). |
 | In the browser (e2e) | One pistol shot stalls a nearly dead NPC car, which burns and explodes in a fireball 5 s later. Your car at 0% shows **On fire! Get out · E**, throws you out when it explodes, shows **Burnt out** when you get back in, and **Delete** tows it back at 100%. |

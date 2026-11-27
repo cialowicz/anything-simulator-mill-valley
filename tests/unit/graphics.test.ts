@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Bits, Puffs, SkidMarks, Wetness, bitRules, drawnSpinStep, hazeColor, headlightBeam, postFor, skidRules, sprayRate, wheelDebris, windDrift } from '../../src/gameplay/graphics';
+import { BrakeLight, Bits, Puffs, SkidMarks, Wetness, bitRules, drawnSpinStep, hazeColor, headlightBeam, postFor, skidRules, sprayRate, wheelDebris, windDrift } from '../../src/gameplay/graphics';
 import { skyAt } from '../../src/gameplay/sky';
 
 describe('graphics levels', () => {
@@ -236,5 +236,36 @@ describe('drawn wheel spin', () => {
       }
     // Once fast enough to strobe it turns at that most, every frame alike.
     expect(drawnSpinStep(30 / 0.33, 1 / 60)).toBeCloseTo(facet * 0.4, 9);
+  });
+});
+
+describe('brake lights', () => {
+  const run = (light: BrakeLight, speeds: number[], pedal?: (i: number) => boolean, dt = 1 / 60) => speeds.map((v, i) => light.update(dt, v, pedal?.(i)));
+
+  it('light while the pedal is down, and stay off at a steady speed or speeding up', () => {
+    const light = new BrakeLight();
+    expect(run(light, [10, 10, 10, 10], () => false).every((on) => !on)).toBe(true);
+    expect(run(light, [10, 9.9, 9.8], () => true).every(Boolean)).toBe(true);
+    expect(run(new BrakeLight(), Array.from({ length: 60 }, (_, i) => 5 + i * 0.05)).at(-1)).toBe(false);
+  });
+
+  it('light from slowing alone when nobody says (traffic, other players), and stay lit a moment', () => {
+    const light = new BrakeLight();
+    // Slowing at 4 m/s², as a car stopping for a light does.
+    const slowing = Array.from({ length: 30 }, (_, i) => 12 - (i * 4) / 60);
+    expect(run(light, slowing).slice(5).every(Boolean)).toBe(true);
+    // Coasting at well under 1.5 m/s² doesn't.
+    expect(run(new BrakeLight(), Array.from({ length: 60 }, (_, i) => 12 - (i * 0.5) / 60)).at(-1)).toBe(false);
+    // Speed held again: still lit for under 0.3 s, then off.
+    const after = run(light, Array.from({ length: 30 }, () => 10));
+    expect(after[5]).toBe(true);
+    expect(after.at(-1)).toBe(false);
+  });
+
+  it('stay lit while stopped, as a driver holds the brake, and when reversing slows down too', () => {
+    expect(run(new BrakeLight(), [0, 0, 0, 0.1]).every(Boolean)).toBe(true);
+    // Backing up at a steady speed: off; slowing from reverse: on.
+    expect(run(new BrakeLight(), Array.from({ length: 30 }, () => -3)).at(-1)).toBe(false);
+    expect(run(new BrakeLight(), Array.from({ length: 30 }, (_, i) => -4 + (i * 4) / 60)).slice(5).every(Boolean)).toBe(true);
   });
 });

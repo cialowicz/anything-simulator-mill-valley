@@ -89,3 +89,25 @@ test('your car catches fire, throws you out when it explodes, and Delete tows it
   await advanceTime(page, 300);
   await expect(page.locator('#details')).toContainText('100% condition');
 });
+
+test('a blast nearby shakes the view, a far one barely does, and it settles', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName);
+  await advanceTime(page, 160);
+  type Shaky = Sim & { cameraRig: { shake: { trauma: number } } };
+  const blastAt = (meters: number) =>
+    page.evaluate((d) => {
+      const { game } = (window as unknown as { simulator: Shaky }).simulator;
+      const w = game.walker;
+      game.blasts.push({ at: { x: w.x + d, y: w.y + 1, z: w.z } as never, big: true } as never);
+    }, meters);
+  const trauma = () => page.evaluate(() => (window as unknown as { simulator: Shaky }).simulator.cameraRig.shake.trauma);
+  await blastAt(8);
+  await advanceTime(page, 50);
+  expect(await trauma()).toBeGreaterThan(0.5);
+  await advanceTime(page, 2500);
+  expect(await trauma()).toBe(0);
+  await blastAt(200);
+  await advanceTime(page, 50);
+  expect(await trauma()).toBe(0);
+});

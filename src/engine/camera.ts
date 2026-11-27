@@ -4,6 +4,8 @@ import type { MillValley } from '../world/map';
 import { type Quat as BodyQuat, V3 } from '../physics/math';
 import { specs, type VehicleSpec } from '../gameplay/vehicles';
 import { gunnerChase, gunnerView, planeChase } from './chase';
+import { Shake } from '../gameplay/shake';
+import { rush, rushRules } from '../gameplay/rush';
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** A blend that was `amount` per frame at 60 fps, adjusted for a frame of `dt` seconds. */
@@ -60,7 +62,36 @@ export class CameraRig {
     this.smoothed = null;
   }
 
+  /** Jolts from blasts, hard landings and crashes (specs/35-graphics.md#camera-shake). */
+  readonly shake = new Shake();
+
+  /** The rush of speed now, 0–1, easing toward what you're doing (specs/35-graphics.md#speed). */
+  rush = 0;
+  /** The degrees the view was widened by last frame, taken back off before placing it again. */
+  private widened = 0;
+
   update(dt: number, sim: Simulation, intro: boolean) {
+    const lens = this.camera.camera!;
+    lens.fov -= this.widened;
+    this.place(dt, sim, intro);
+    // Fast enough, the view widens a little.
+    const zoomed = sim.binoculars > 0 || (sim.armory.current === 'rifle' && sim.armory.aiming);
+    const c = sim.mode === 'passenger' ? null : sim.current;
+    const f = sim.walker.flight;
+    const target =
+      intro || zoomed || sim.mode === 'passenger'
+        ? 0
+        : c
+          ? rush({ kind: c.spec.kind, speed: c.physics.speed })
+          : rush({ kind: 'foot', speed: f ? f.velocity.length() : 0, boost: f?.boost });
+    if (!sim.paused) this.rush += (target - this.rush) * (1 - Math.exp(-dt * 3));
+    this.widened = rushRules.fov * this.rush;
+    lens.fov += this.widened;
+    const o = this.shake.update(intro || sim.paused ? 0 : dt);
+    if (!intro && (o.pitch || o.yaw || o.roll)) this.camera.rotateLocal(o.pitch, o.yaw, o.roll);
+  }
+
+  private place(dt: number, sim: Simulation, intro: boolean) {
     const cam = this.camera;
     const w = sim.walker;
     const scoped = !sim.current && ((sim.armory.current === 'rifle' && sim.armory.aiming) || sim.binoculars > 0);

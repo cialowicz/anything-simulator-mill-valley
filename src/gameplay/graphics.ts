@@ -307,3 +307,31 @@ export function drawnSpinStep(rate: number, dt: number, sides = tireSides) {
   const most = ((2 * Math.PI) / sides) * 0.4;
   return Math.max(-most, Math.min(most, rate * dt));
 }
+
+export const brakeLightRules = {
+  /** Slowing at least this hard, m/s², lights them when nobody says whether the pedal is down. */
+  decel: 1.5,
+  /** Under this speed, m/s, a car is stopped: the driver holds the brake. */
+  stopped: 0.5,
+  /** Seconds they stay lit after the last reason, so blended speeds don't flicker them. */
+  hold: 0.3,
+};
+
+/**
+ * A vehicle's brake lights: lit while the pedal is down (`pedal`, when the driver's controls are
+ * known), or, for traffic and other players, while it slows hard; and while it's stopped.
+ */
+export class BrakeLight {
+  private last: number | null = null;
+  private lit = 0;
+
+  /** Steps `dt` seconds at forward speed `speed` (m/s, negative backing up); true while lit. */
+  update(dt: number, speed: number, pedal?: boolean) {
+    const r = brakeLightRules;
+    const slowing = this.last !== null && dt > 0 ? (Math.abs(this.last) - Math.abs(speed)) / dt : 0;
+    this.last = speed;
+    const reason = Math.abs(speed) < r.stopped || (pedal ?? slowing >= r.decel);
+    this.lit = reason ? r.hold : Math.max(0, this.lit - dt);
+    return this.lit > 0;
+  }
+}
