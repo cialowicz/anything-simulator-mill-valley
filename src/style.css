@@ -975,11 +975,15 @@ body.in-lobby #hud {
 .nametag[hidden] {
   display: none;
 }
-/* Friends off the minimap, tagged on its edge (specs/31-multiplayer.md#the-map). */
+/* Friends off the minimap, tabbed outside its frame (specs/31-multiplayer.md#the-map).
+   The layer's origin is the panel's outer corner; edge-tags.ts places each tab and its stem. */
 .map-edge {
   position: absolute;
+  left: -1px;
+  top: -1px;
+  width: 0;
+  height: 0;
   pointer-events: none;
-  overflow: hidden;
 }
 .map-edge-tag {
   position: absolute;
@@ -987,27 +991,123 @@ body.in-lobby #hud {
   top: 0;
   box-sizing: border-box;
   display: flex;
-  gap: 3px;
-  height: 14px;
-  padding: 0 3px;
-  border-radius: 3px;
-  border-bottom: 2px solid #fff;
-  background: rgba(21, 34, 30, 0.78);
+  align-items: center;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(21, 34, 30, 0.94);
+  box-shadow:
+    0 0 0 1px #f9fde333,
+    0 1px 3px #0006;
   color: #fff;
   font: 700 10px/12px system-ui, sans-serif;
   white-space: nowrap;
 }
-/* As specific as .instrument span, and later, so the parts keep the tag's font. */
-.map-edge-tag span {
+/* The left and right sides' tabs stand on end: the right side's read down, the left side's up. */
+.map-edge-tag.left,
+.map-edge-tag.right {
+  writing-mode: vertical-rl;
+  padding: 4px 0;
+}
+.map-edge-tag.left .map-edge-text {
+  transform: rotate(180deg);
+}
+/* The edge facing the map, in the friends' colors. */
+.map-edge-tag::after {
+  content: '';
+  position: absolute;
+  background: var(--band);
+}
+.map-edge-tag.top::after,
+.map-edge-tag.bottom::after {
+  left: 2px;
+  right: 2px;
+  height: 2px;
+}
+.map-edge-tag.top::after {
+  bottom: 0;
+}
+.map-edge-tag.bottom::after {
+  top: 0;
+}
+.map-edge-tag.left::after,
+.map-edge-tag.right::after {
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+}
+.map-edge-tag.left::after {
+  right: 0;
+}
+.map-edge-tag.right::after {
+  left: 0;
+}
+.map-edge-tag.top {
+  padding-bottom: 2px;
+}
+.map-edge-tag.bottom {
+  padding-top: 2px;
+}
+.map-edge-tag.left {
+  padding-right: 2px;
+}
+.map-edge-tag.right {
+  padding-left: 2px;
+}
+/* As specific as .instrument span, and later, so the parts keep the tab's font. */
+.map-edge-tag span,
+.map-edge-tag i {
   font: inherit;
+}
+.map-edge-text {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: 1;
   min-width: 0;
+  min-height: 0;
+}
+.map-edge-name {
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.map-edge-tag b,
 .map-edge-tag i {
   flex: none;
-  font: inherit;
+  color: #c5e78a;
+}
+/* The stem: a line from the tab to the frame, ending in a point at the spot. */
+.map-edge-stem {
+  position: absolute;
+  background: var(--tip);
+}
+.map-edge-tag.top .map-edge-stem,
+.map-edge-tag.bottom .map-edge-stem {
+  left: calc(var(--at) - 4px);
+  width: 8px;
+  height: var(--stem);
+}
+.map-edge-tag.top .map-edge-stem {
+  top: 100%;
+  clip-path: polygon(3px 0, 5px 0, 5px calc(100% - 4px), 8px calc(100% - 4px), 4px 100%, 0 calc(100% - 4px), 3px calc(100% - 4px));
+}
+.map-edge-tag.bottom .map-edge-stem {
+  bottom: 100%;
+  clip-path: polygon(4px 0, 8px 4px, 5px 4px, 5px 100%, 3px 100%, 3px 4px, 0 4px);
+}
+.map-edge-tag.left .map-edge-stem,
+.map-edge-tag.right .map-edge-stem {
+  top: calc(var(--at) - 4px);
+  height: 8px;
+  width: var(--stem);
+}
+.map-edge-tag.left .map-edge-stem {
+  left: 100%;
+  clip-path: polygon(0 3px, calc(100% - 4px) 3px, calc(100% - 4px) 0, 100% 4px, calc(100% - 4px) 8px, calc(100% - 4px) 5px, 0 5px);
+}
+.map-edge-tag.right .map-edge-stem {
+  right: 100%;
+  clip-path: polygon(0 4px, 4px 0, 4px 3px, 100% 3px, 100% 5px, 4px 5px, 4px 8px);
 }
 #chat-feed {
   position: fixed;
