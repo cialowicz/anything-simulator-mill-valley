@@ -38,6 +38,8 @@ export interface TownVehicle {
   driver: TownPlayer | null;
   /** It wears a ram plate. */
   ram?: boolean;
+  /** Its lights and siren are on: traffic pulls over for it (specs/06-living-town.md#pulling-over). */
+  siren?: boolean;
   /** Another device drives it and reports who it runs over, so the town doesn't count it again. */
   reported?: boolean;
 }

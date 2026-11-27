@@ -28,6 +28,15 @@ Mill Valley is busy. Cars drive the real streets and stop for each other and for
 
 About one NPC vehicle in ten is a motorcycle, and one pedestrian in eight rides a bicycle (see [bikes](17-bikes.md)). NPC traffic never uses the airfield's runway, taxiways or access road, and some pedestrians walk dogs (see [animals](15-animals.md)). Drivers also stop for [traffic lights and stop signs](11-traffic-control.md) and honk when you're in their way (see [sound](10-sound.md)).
 
+### Pulling over
+
+- A driver with a siren close behind (within 70 m, going the same way) or just ahead coming the other way (within 45 m) eases 1.6 m over to the right and stops, and stays there until it's gone by (1.5 s after last hearing it close). Any siren counts: a police cruiser or fire engine a player drives with its lights on, a chasing cruiser, or one of the town's own patrol cars running its lights. A driver in the middle of a turn finishes it first, and a car with its own siren on doesn't pull over.
+
+### Emergency stops and crashes
+
+- **Emergency stops.** Drivers brake at up to 8 m/s² as usual, but when stopping in time for something in the lane ahead would take more than 6 m/s², they stamp on the brakes at 11 m/s², and keep at it until it would take less than 2 m/s². Their brake lamps show it ([graphics](35-graphics.md#headlights)).
+- **Crashes.** When a vehicle a player drives hits something at over 8 m/s, drivers within 40 m slow to a crawl (2.5 m/s) for 4 s going past, and honk.
+
 ## People
 
 - About 80 pedestrians walk footways, trails, fire roads, and the sidewalks beside residential and larger streets, 1.2–1.6 m/s. Mill Valley has kids too: one in six is a child.
@@ -47,6 +56,10 @@ These checks are unit tests in `tests/unit/traffic.test.ts`, except where marked
 
 | Check | Pass condition |
 | --- | --- |
+| Pulling over (`traffic.test.ts`) | With a player's cruiser coming up behind at 12 m/s, lights on, a car ahead stops (under 1.5 m/s) over to the right (more than 0.8 m) within 3 s, and once the cruiser has gone 80 m past it, it's driving on (over 5 m/s) back in its lane within 5 s. Lights off, it carries on. A town patrol car with its siren on behind it makes it pull over too. |
+| Emergency stops (`traffic.test.ts`) | Someone stepping into the lane 14 m ahead of a car at 14 m/s: it loses more than 4.5 m/s in half a second, stamping on the brakes, and stops short of them. |
+| Crashes (`traffic.test.ts`) | A crash 8 m off its lane ahead slows a car at 10 m/s to under 3.5 m/s within 2 s, with a honk; 6 s on it's back over 5 m/s. One 300 m away does nothing. |
+| Pulling over (e2e, `06-living-town.spec.ts`) | Driving a police cruiser with lights and siren on up behind a car in town traffic, the car pulls over to the right and stops. |
 | Road graph | Building the graph from a synthetic grid connects every junction. One-way edges are only entered forward. |
 | Lane layout | On a 7 m two-way street the lane is 1.75 m right of center. A three-lane freeway's lanes are at −3.6, 0 and 3.6 m. On a 14.2 m road with two lanes forward, one back and a center lane, forward lanes are at 1.775 and 5.325 m, the backward lane at 5.325 m on its own right, and the center lines at −3.55 and 0 m (right of forward). |
 | Lanes before turns | On a two-lane-each-way street, a car heading for a left turn is in lane 0 before its turn starts, and one heading for a right turn in lane 1. Both enter the nearest lane of the road they turn onto. |

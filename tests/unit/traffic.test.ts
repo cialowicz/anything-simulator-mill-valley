@@ -971,3 +971,103 @@ describe('a town for several players', () => {
     expect(mine).toEqual([]);
   });
 });
+
+describe('pulling over for sirens', () => {
+  /** An NPC car going north at 10 m/s at z = -200, and a police cruiser behind it at z = -150 (lights on or off). */
+  function setup(siren: boolean) {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -900 },
+    ];
+    const network: RoadNetwork = { nodes, edges: [buildEdge(0, 0, 1, nodes, Kind.Residential, 7)] };
+    const game = testGame({}, [{ id: 'cruiser', model: 'police', x: 1.6, z: -150, yaw: 0 }]);
+    game.resume();
+    const t = new Traffic(network, game.world, { cars: 0, people: 0, seed: 3 });
+    game.npcs = t;
+    const car = t.addCar(network.edges[0], true, 200, 'cautious');
+    car.speed = 10;
+    Object.assign(game.walker, game.entryPoint('cruiser', -1));
+    game.interact();
+    if (siren) game.toggleSiren();
+    return { game, t, car };
+  }
+  /** Drives the cruiser at 12 m/s for `seconds`. */
+  const chase = (game: ReturnType<typeof testGame>, seconds: number) => {
+    for (let s = 0; s < seconds; s += dt) {
+      const b = game.car!.body;
+      b.velocity = b.forward.scale(12);
+      game.step(dt, new Set());
+    }
+  };
+
+  it('a car ahead slows to a stop at the right edge while a siren comes up behind, then drives on once it has passed', () => {
+    const { game, car } = setup(true);
+    chase(game, 3);
+    expect(car.speed).toBeLessThan(1.5);
+    expect(car.avoid).toBeGreaterThan(0.8);
+    // The cruiser goes by and on up the road.
+    game.car!.place(game.world, 1.6, car.z - 80, 0);
+    for (let s = 0; s < 5; s += dt) game.step(dt, new Set());
+    expect(car.speed).toBeGreaterThan(5);
+    expect(car.avoid).toBeLessThan(0.4);
+  });
+
+  it('pays no heed to a cruiser without its lights on', () => {
+    const { game, car } = setup(false);
+    chase(game, 3);
+    expect(car.speed).toBeGreaterThan(7);
+    expect(car.avoid).toBeLessThan(0.2);
+  });
+
+  it('pulls over for a police car of the town’s own with its siren on, too', () => {
+    const { game, t, car } = setup(false);
+    game.interact();
+    Object.assign(game.walker, { x: 300, z: 300 });
+    const cop = t.addCar(t.network.edges[0], true, 150, 'cautious');
+    cop.style = 'police';
+    cop.siren = true;
+    cop.speed = 14;
+    for (let s = 0; s < 3; s += dt) game.step(dt, new Set());
+    expect(car.avoid).toBeGreaterThan(0.8);
+  });
+});
+
+describe('emergency stops and crashes', () => {
+  it('stamps on the brakes for someone stepping out close ahead, harder than its usual stop, and stops short', () => {
+    const { game, t } = traffic(street(Kind.Primary), 0);
+    const car = t.addCar(t.network.edges[0], true, 100, 'cautious');
+    car.speed = 14;
+    for (let s = 0; s < 0.2; s += dt) game.step(dt, new Set());
+    car.speed = 14;
+    // You step into the lane 14 m ahead of its nose.
+    const ahead = t.pointAt(t.network.edges[0], true, car.s + car.length / 2 + 14, car.lane);
+    Object.assign(game.walker, { x: ahead.x, z: ahead.z, y: 0 });
+    const before = car.speed;
+    for (let s = 0; s < 0.5; s += dt) game.step(dt, new Set());
+    expect(before - car.speed).toBeGreaterThan(4.5);
+    expect(car.emergency).toBeGreaterThan(0);
+    for (let s = 0; s < 3; s += dt) game.step(dt, new Set());
+    expect(car.speed).toBeLessThan(0.1);
+    expect(Math.hypot(car.x - ahead.x, car.z - ahead.z)).toBeGreaterThan(car.length / 2 + 0.4);
+  });
+
+  it('slows to a crawl past a crash nearby and honks, then carries on', () => {
+    const { game, t } = traffic(street(), 0);
+    const car = t.addCar(t.network.edges[0], true, 100, 'cautious');
+    car.speed = 10;
+    Object.assign(game.walker, { x: 300, z: 300 });
+    const at = t.pointAt(t.network.edges[0], true, 130, car.lane);
+    t.crashed(at.x + 8, at.z, 15);
+    for (let s = 0; s < 2; s += dt) game.step(dt, new Set());
+    expect(car.speed).toBeLessThan(3.5);
+    expect(t.honks.some((h) => h.car === car.id)).toBe(true);
+    for (let s = 0; s < 6; s += dt) game.step(dt, new Set());
+    expect(car.speed).toBeGreaterThan(5);
+    // Far away, nothing changes.
+    const far = t.addCar(t.network.edges[0], true, 400, 'cautious');
+    far.speed = 10;
+    t.crashed(at.x, at.z, 15);
+    for (let s = 0; s < 1; s += dt) game.step(dt, new Set());
+    expect(far.speed).toBeGreaterThan(8);
+  });
+});
