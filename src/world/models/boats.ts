@@ -184,71 +184,80 @@ function deckLid(m: MeshData, spec: BoatSpec, shape: ReturnType<typeof hullShape
 }
 
 /**
- * The speedboat: a long, low deep-V hull, its foredeck closed over to a low wraparound
- * windshield, two bucket seats and a bench in the cockpit, a sun pad over the engine, and the
- * sterndrive's leg under the transom.
+ * The speedboat: a long, low 38 ft offshore deep-V hull, its foredeck closed over most of its
+ * length to a low wraparound windshield, the cockpit well aft with two bolster seats and a
+ * bench, a long louvered hatch over the twin V8s, and the two sterndrives under the transom.
  */
 function speedboat(spec: BoatSpec): VehicleModel {
   const m = new MeshData();
-  const floor = 0.38,
-    rise = 0.1;
+  const floor = 0.5,
+    rise = 0.12;
   const white = spec.trim;
   const shape = hull(m, spec, { rise, dead: 0.3, bottom: white, topsides: spec.paint, deck: 0xe6e1d5, open: { floor, wall: 0.1 } });
   const hb = (z: number) => shape.halfBeam(z) * 0.97 - 0.1;
-  // The foredeck, from the bow back to the windshield, with a white stripe down the middle,
-  // and a white band along each side at the waterline.
-  const wz = -0.45;
-  deckLid(m, spec, shape, rise, shape.bow, wz, 0.07, spec.paint);
-  for (let k = 0; k < 5; k++) {
-    const z0 = shape.bow + 0.7 + ((wz - shape.bow - 0.7) * k) / 5,
-      z1 = shape.bow + 0.7 + ((wz - shape.bow - 0.7) * (k + 1)) / 5;
-    const y = (z: number) => sheerAt(spec, shape, z, rise) + 0.01 + 0.07 * Math.min(1, shape.halfBeam(z) / (spec.width / 2));
-    m.box(0, (y(z0) + y(z1)) / 2, (z0 + z1) / 2, 0.24, 0.02, z1 - z0, white);
+  const deckAt = (z: number) => sheerAt(spec, shape, z, rise);
+  // The cockpit: the skipper's seat under the eye, the windshield ahead of it.
+  const [ex, , ez] = spec.eye;
+  const wz = ez - 0.85;
+  // The long foredeck from the bow back to the windshield, a white stripe down its middle, and
+  // a white band along each side above the waterline.
+  deckLid(m, spec, shape, rise, shape.bow, wz, 0.1, spec.paint);
+  const s0 = shape.bow + 1.2;
+  for (let k = 0; k < 8; k++) {
+    const z0 = s0 + ((wz - 0.3 - s0) * k) / 8,
+      z1 = s0 + ((wz - 0.3 - s0) * (k + 1)) / 8;
+    const y = (z: number) => deckAt(z) + 0.01 + 0.1 * Math.min(1, shape.halfBeam(z) / (spec.width / 2));
+    m.box(0, (y(z0) + y(z1)) / 2 + 0.005, (z0 + z1) / 2, 0.3, 0.02, z1 - z0, white);
   }
-  const zs = stations(shape, 8);
+  const zs = stations(shape, 9);
   for (let i = 1; i < zs.length; i++)
     for (const side of [-1, 1]) {
-      const y = spec.draft + 0.2;
-      const a: Vec3 = [side * (shape.halfBeam(zs[i - 1]) + 0.005), y, zs[i - 1]],
-        b: Vec3 = [side * (shape.halfBeam(zs[i]) + 0.005), y, zs[i]];
-      if (shape.halfBeam(zs[i - 1]) > 0.3) m.cylinder(a, b, 0.035, 0.035, 4, white);
+      if (shape.halfBeam(zs[i - 1]) < 0.35) continue;
+      const y = spec.draft + 0.3;
+      m.cylinder([side * (shape.halfBeam(zs[i - 1]) + 0.005), y, zs[i - 1]], [side * (shape.halfBeam(zs[i]) + 0.005), y, zs[i]], 0.05, 0.05, 4, white);
     }
   // The low wraparound windshield: a middle pane and a pane each side, swept back.
-  const lo = spec.depth + 0.04,
+  const lo = deckAt(wz) + 0.06,
     hi = spec.height;
   const w0 = hb(wz) + 0.06;
-  panel(m, [[-0.55, lo, wz - 0.12], [0.55, lo, wz - 0.12], [0.5, hi, wz + 0.1], [-0.5, hi, wz + 0.1]], glass);
+  panel(m, [[-0.6, lo, wz - 0.15], [0.6, lo, wz - 0.15], [0.55, hi, wz + 0.12], [-0.55, hi, wz + 0.12]], glass);
   for (const side of [-1, 1])
-    panel(m, side > 0 ? [[0.55, lo, wz - 0.12], [w0, lo, wz + 0.35], [w0 - 0.05, hi - 0.06, wz + 0.5], [0.5, hi, wz + 0.1]] : [[-w0, lo, wz + 0.35], [-0.55, lo, wz - 0.12], [-0.5, hi, wz + 0.1], [-(w0 - 0.05), hi - 0.06, wz + 0.5]], glass);
-  // The dash under it, the wheel in front of the skipper on the right, and the throttle.
-  m.box(0, spec.depth - 0.12, wz + 0.15, hb(wz) * 2, 0.3, 0.35, 0x2a2c30, [1, 0.8]);
-  m.cylinder([0.5, 0.95, wz + 0.38], [0.5, 1.02, wz + 0.46], 0.17, 0.17, 8, black);
-  m.cylinder([0.85, 0.82, 0.15], [0.85, 1.0, 0.22], 0.02, 0.018, 4, steel);
-  // Two bucket seats, and the bench behind them across the cockpit.
-  for (const side of [-1, 1]) {
-    m.box(side * 0.5, floor + 0.17, 0.3, 0.48, 0.34, 0.48, cushion, [0.95, 1]);
-    m.box(side * 0.5, floor + 0.55, 0.56, 0.48, 0.5, 0.1, cushion, [0.8, 1]);
+    panel(m, side > 0 ? [[0.6, lo, wz - 0.15], [w0, lo, wz + 0.4], [w0 - 0.05, hi - 0.08, wz + 0.55], [0.55, hi, wz + 0.12]] : [[-w0, lo, wz + 0.4], [-0.6, lo, wz - 0.15], [-0.55, hi, wz + 0.12], [-(w0 - 0.05), hi - 0.08, wz + 0.55]], glass);
+  // The dash under it, the wheel before the skipper on the right, and the two throttles.
+  m.box(0, deckAt(wz) - 0.15, wz + 0.2, hb(wz) * 2, 0.34, 0.4, 0x2a2c30, [1, 0.8]);
+  m.cylinder([ex, 1.18, wz + 0.42], [ex, 1.26, wz + 0.5], 0.18, 0.18, 8, black);
+  for (const dx of [0.3, 0.4]) m.cylinder([ex + dx, 1.08, ez - 0.45], [ex + dx, 1.28, ez - 0.38], 0.02, 0.018, 4, steel);
+  // Two bolster seats, and the bench behind them across the cockpit.
+  for (const x of [ex, -ex]) {
+    m.box(x, floor + 0.2, ez, 0.5, 0.4, 0.5, cushion, [0.95, 1]);
+    m.box(x, floor + 0.62, ez + 0.27, 0.5, 0.56, 0.12, cushion, [0.8, 1]);
   }
-  const bench = 1.25;
-  m.box(0, floor + 0.17, bench, hb(bench) * 2 - 0.05, 0.34, 0.5, cushion);
-  m.box(0, floor + 0.5, bench + 0.27, hb(bench) * 2 - 0.05, 0.36, 0.1, cushion);
-  // The engine hatch over the V8 behind the bench, with a sun pad on it.
-  const h0 = bench + 0.35;
-  m.box(0, (floor + spec.depth + 0.05) / 2, (h0 + shape.stern) / 2, hb(shape.stern) * 2, spec.depth + 0.05 - floor, shape.stern - h0, spec.paint);
-  m.box(0, spec.depth + 0.08, (h0 + shape.stern) / 2 - 0.05, hb(shape.stern) * 2 - 0.3, 0.07, shape.stern - h0 - 0.25, cushion);
-  // The sterndrive: its leg under the transom, the cavitation plate and the propeller's hub,
-  // and two chrome exhaust tips through the transom.
-  const tz = shape.stern + 0.22;
-  m.box(0, (0.3 - spec.keel) / 2, tz, 0.14, 0.3 + spec.keel, 0.34, 0x2a2c2f, [0.9, 0.8]);
-  m.box(0, 0.08, tz + 0.03, 0.4, 0.03, 0.42, 0x2a2c2f);
-  m.cylinder([0, -spec.keel + 0.12, tz - 0.1], [0, -spec.keel + 0.12, tz + 0.28], 0.08, 0.06, 6, steel);
-  for (const side of [-1, 1]) m.cylinder([side * 0.6, spec.draft + 0.12, shape.stern - 0.02], [side * 0.6, spec.draft + 0.12, shape.stern + 0.08], 0.07, 0.07, 6, steel);
+  const bench = ez + 1.15;
+  m.box(0, floor + 0.2, bench, hb(bench) * 2 - 0.05, 0.4, 0.55, cushion);
+  m.box(0, floor + 0.55, bench + 0.3, hb(bench) * 2 - 0.05, 0.4, 0.12, cushion);
+  // The long engine hatch over the twin V8s, a raised spine down its middle and louvers either side.
+  const h0 = bench + 0.4,
+    hatch = shape.stern - h0;
+  const top = deckAt(shape.stern) + 0.04;
+  m.box(0, (floor + top) / 2, h0 + hatch / 2, hb(shape.stern) * 2 + 0.05, top - floor, hatch, spec.paint);
+  m.box(0, top + 0.07, h0 + hatch / 2, 0.9, 0.14, hatch - 0.4, spec.paint, [0.8, 0.9]);
+  for (const side of [-1, 1])
+    for (let k = 0; k < 5; k++) m.box(side * 0.75, top + 0.005, h0 + 0.5 + k * 0.32, 0.4, 0.02, 0.08, 0x1d1f22);
+  // The two sterndrives under the transom, and a pair of chrome exhaust tips each side of it.
+  const tz = shape.stern + 0.24;
+  for (const side of [-1, 1]) {
+    const x = side * 0.5;
+    m.box(x, (0.3 - spec.keel) / 2, tz, 0.15, 0.3 + spec.keel, 0.38, 0x2a2c2f, [0.9, 0.8]);
+    m.box(x, 0.08, tz + 0.03, 0.42, 0.03, 0.45, 0x2a2c2f);
+    m.cylinder([x, -spec.keel + 0.12, tz - 0.12], [x, -spec.keel + 0.12, tz + 0.3], 0.09, 0.06, 6, steel);
+    for (const dx of [0.72, 0.95]) m.cylinder([side * dx, spec.draft + 0.15, shape.stern - 0.02], [side * dx, spec.draft + 0.15, shape.stern + 0.1], 0.08, 0.08, 6, steel);
+  }
   return {
     body: m,
     wheel: new MeshData(),
     wheels: [],
     lamps: navLights(spec, shape, rise),
-    seat: [0.5, floor + 0.34, 0.3],
+    seat: [ex, floor + 0.4, ez],
   };
 }
 

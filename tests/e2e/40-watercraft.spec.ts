@@ -68,7 +68,7 @@ test('take a bowrider out from the marina: W speeds it over the water, and E at 
   expect(after).toEqual({ mode: 'foot', swimming: true });
 });
 
-test('the speedboat at Richardson Bay Marina outruns the bowrider: W takes it past 15 m/s in 6 s', async ({ page, browserName }) => {
+test('the speedboat at Richardson Bay Marina: W takes it past 15 m/s in 6 s, onto the plane and bow up', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
@@ -77,9 +77,11 @@ test('the speedboat at Richardson Bay Marina outruns the bowrider: W takes it pa
   await driveFor(page, ['w'], 6000);
   const boat = await page.evaluate(() => {
     const b = (window as unknown as { simulator: Sim }).simulator.game.boat!;
-    return { speed: b.speed, afloat: b.afloat, planing: b.planing };
+    return { speed: b.speed, afloat: b.afloat, planing: b.planing, pitch: Math.asin(b.body.forward.y) };
   });
   expect(boat.speed).toBeGreaterThan(15);
+  // Tipped back on the plane, bow up (its running trim is 5°).
+  expect(boat.pitch).toBeGreaterThan((2 * Math.PI) / 180);
   expect(boat.afloat).toBe(true);
   expect(boat.planing).toBeGreaterThan(0.5);
   await expect(page.locator('#details')).toContainText('On the plane');

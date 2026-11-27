@@ -226,6 +226,8 @@ export interface BoatSpec {
   cornering: number;
   /** The most it banks into a turn, radians (planing hulls). */
   bank: number;
+  /** A planing hull's running trim on the plane, bow up, radians. */
+  runningTrim?: number;
   /** How hard the hull resists sliding sideways (1 for a typical hull). */
   grip: number;
   cgHeight: number;
@@ -1256,38 +1258,41 @@ export const specs = {
     turnRadius: 12,
     cornering: 0.9,
     bank: 12 * (Math.PI / 180),
+    runningTrim: 4 * (Math.PI / 180),
     grip: 1,
     cgHeight: 0.55,
     eye: [0.55, 1.52, 0.58],
     seats: 5,
     chase: { range: 11, rise: 0.24 },
   }),
-  // A classic 22 ft deep-V speedboat: a big-block V8 on a sterndrive.
+  // A 38 ft offshore go-fast speedboat in the classic style: twin 750 hp big-block V8s on
+  // sterndrives, past 100 mph.
   speedboat: boat({
     style: 'speedboat',
     name: 'Speedboat',
     paint: 0xc4202c,
     trim: 0xf4f1ea,
-    length: 6.7,
-    width: 2.3,
-    height: 1.3,
-    depth: 0.95,
-    draft: 0.38,
-    keel: 0.5,
-    mass: 1700,
-    // 375 hp.
-    power: 280000,
-    topSpeed: 27,
+    length: 11.7,
+    width: 2.6,
+    height: 1.6,
+    depth: 1.2,
+    draft: 0.5,
+    keel: 0.45,
+    mass: 5500,
+    // Twin 750 hp.
+    power: 1120000,
+    topSpeed: 47,
     planing: true,
     drive: 'sterndrive',
-    turnRadius: 14,
+    turnRadius: 30,
     cornering: 1.0,
     bank: 15 * (Math.PI / 180),
+    runningTrim: 5 * (Math.PI / 180),
     grip: 0.9,
-    cgHeight: 0.5,
-    eye: [0.5, 1.28, 0.25],
-    seats: 4,
-    chase: { range: 11.5, rise: 0.22 },
+    cgHeight: 0.6,
+    eye: [0.55, 1.58, 0.9],
+    seats: 5,
+    chase: { range: 18, rise: 0.2 },
   }),
   jetski: boat({
     style: 'jetski',
@@ -1310,6 +1315,7 @@ export const specs = {
     turnRadius: 7,
     cornering: 1.5,
     bank: 30 * (Math.PI / 180),
+    runningTrim: 3 * (Math.PI / 180),
     grip: 0.4,
     cgHeight: 0.36,
     eye: [0, 1.6, 0.2],
@@ -1365,6 +1371,7 @@ export const specs = {
     turnRadius: 25,
     cornering: 0.4,
     bank: 5 * (Math.PI / 180),
+    runningTrim: 3 * (Math.PI / 180),
     grip: 0.9,
     cgHeight: 1.4,
     eye: [0.6, 4.25, 0.9],

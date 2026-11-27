@@ -37,6 +37,12 @@ export interface EngineProfile {
   clatter: number;
   /** How quickly the revs follow, s: light motorcycle engines spin up faster than cars'. */
   response: number;
+  /** A big, lumpy cam, 0–1: at idle the firings vary widely and the revs hunt; it smooths out with the revs. */
+  lope?: number;
+  /** Two engines side by side, the second a touch faster, beating against each other. */
+  twin?: boolean;
+  /** How much louder the revs make it, beyond the gas: an open, roaring exhaust. */
+  roar?: number;
 }
 
 const fourFiring = [0, 180, 360, 540];
@@ -102,22 +108,26 @@ export const engines = {
   // Boats (specs/40-watercraft.md#sounds). The bowrider's 150 hp V6 four-stroke outboard, its
   // exhaust out through the propeller's hub under the water: a muffled, even burble.
   outboard: engine({ name: 'outboard', firing: [0, 120, 240, 360, 480, 600], bank: [0, 1, 0, 1, 0, 1], idle: 700, redline: 5800, pipe: [0.7, 0.7], muffler: 650, rough: 0.12, intake: 0.55, level: 1.0, clatter: 0.12, response: 0.05 }),
-  // The speedboat's big-block V8 on a sterndrive, its exhausts out through the transom: loud,
-  // lumpy and deep.
+  // The speedboat's twin 750 hp big-block V8s on sterndrives, with big cams and short exhausts
+  // out through the transom: a lumpy, loping burble at idle, the two beating against each
+  // other, and a roar flat out.
   marineV8: engine({
     name: 'marineV8',
     firing: [0, 90, 180, 270, 360, 450, 540, 630],
     bank: [0, 1, 1, 0, 1, 0, 0, 1],
-    idle: 650,
-    redline: 5000,
-    pipe: [1.2, 1.35],
-    muffler: 800,
-    rough: 0.22,
-    crackle: 0.05,
-    intake: 0.55,
-    level: 1.25,
-    clatter: 0.15,
-    response: 0.045,
+    idle: 800,
+    redline: 5400,
+    pipe: [1.0, 1.15],
+    muffler: 1300,
+    rough: 0.15,
+    lope: 0.8,
+    twin: true,
+    roar: 0.25,
+    crackle: 0.06,
+    intake: 0.6,
+    level: 1.15,
+    clatter: 0.12,
+    response: 0.05,
   }),
   // The jet ski's high-revving triple, in a hull with a short wet exhaust.
   triple: engine({ name: 'triple', firing: [0, 240, 480], idle: 1600, redline: 8000, pipe: [0.6, 0.6], muffler: 1500, rough: 0.16, crackle: 0.03, intake: 0.75, level: 1.05, clatter: 0.2, response: 0.025 }),
@@ -436,7 +446,8 @@ export function mixFor(s: SoundState): Mix {
         freq: firingRate(s.rpm, e.cylinders),
         rpm: s.rpm,
         load,
-        gain: v * e.level * (0.16 + 0.2 * load),
+        // An open exhaust roars louder with the revs, too.
+        gain: v * e.level * (0.16 + 0.2 * load + (e.roar ?? 0) * Math.max(0, Math.min(1, (s.rpm - e.idle) / (e.redline - e.idle)))),
         brightness: 500 + 2500 * load + (s.rpm / e.redline) * 1200,
       };
       // The Humvee's and the tank's recordings: from as recorded at idle, up to nearly twice as
