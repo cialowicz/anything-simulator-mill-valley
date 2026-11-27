@@ -82,6 +82,7 @@ import { storyMap } from '../gameplay/story-map';
 import { StoryRenderer } from './story-actors';
 import { DialoguePanel, JournalPanel } from './story-ui';
 import { Activities, giverNames, type GiverId } from '../gameplay/activities';
+import { SergeantMissions } from '../gameplay/missions';
 import { activityMap } from '../gameplay/activity-map';
 import { findRoute } from '../gameplay/navigation';
 import { ActivityRenderer } from './activity-actors';
@@ -368,6 +369,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   story.heroName = hero.name;
   // Activities: time trials, Biscuit, pizza deliveries and photo spots, alongside the story.
   const activities = new Activities(activityMap(world, layout), { storage, route: (a, b) => findRoute(world, a, b, 'drive')?.length ?? null });
+  // Sergeant Ortiz's missions, driving their cars on the police's roads (specs/42-jobs.md#the-sergeants-missions).
+  const sergeant = new SergeantMissions(wanted.roads, monsters);
+  activities.missions = {
+    start: (id) => sergeant.start(id, game),
+    step: (dt) => sergeant.step(dt, game),
+    objective: () => sergeant.objective(),
+    stop: () => sergeant.stop(game),
+  };
   // Time trial gates are solid while they stand (specs/24-activities.md).
   const gateSolid = propColliders('raceGate');
   const withGates = world.obstacles;

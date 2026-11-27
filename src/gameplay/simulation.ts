@@ -215,6 +215,8 @@ export interface VehicleEntry {
   aboard?: string;
   /** A cruiser chasing you or blocking the road: officers inside, never yours, never parked home. */
   pursuer?: boolean;
+  /** A car in one of the sergeant's missions (specs/42-jobs.md): driven by the game, never yours. */
+  mission?: boolean;
   /** A turret's aim, relative to the hull ([military vehicles](../../specs/39-military-vehicles.md)). */
   turret?: TurretAim;
   /** Seconds until the turret's weapon fires again (the cannon's reload, the machine gun's next shot). */
@@ -636,6 +638,11 @@ export class Simulation {
     };
   }
 
+  /** How wanted you are, for the sergeant (specs/42-jobs.md). */
+  get wantedStars() {
+    return this.wanted?.stars ?? 0;
+  }
+
   /** The wind, for a crate under its parachute. */
   get wind() {
     return this.water?.wind?.() ?? { x: 0, z: 0 };
@@ -832,7 +839,7 @@ export class Simulation {
       distance = Infinity;
     for (const e of this.vehicles) {
       const p = e.physics;
-      if (this.riding(e) || e.pursuer) continue;
+      if (this.riding(e) || e.pursuer || e.mission) continue;
       if (Math.abs(p.speed) > 0.5 || (p instanceof Plane && p.airborne)) continue;
       for (const side of [-1, 1]) {
         const door = this.entryPoint(e.id, side);
@@ -1395,7 +1402,7 @@ export class Simulation {
 
   /** Sends a vehicle home now, wherever you are: a taken car back to traffic, others to their spot. */
   goHome(e: VehicleEntry) {
-    if (e.taken || e.pursuer) return this.removeVehicle(e);
+    if (e.taken || e.pursuer || e.mission) return this.removeVehicle(e);
     const at = this.resetSpot(e);
     if (!at) return;
     this.restore(e, at);
@@ -1555,7 +1562,7 @@ export class Simulation {
     const me = this.active;
     const far = (x: number, z: number) => Math.hypot(x - me.x, z - me.z) >= homeRules.near;
     for (const e of [...this.vehicles]) {
-      if (e.id === this.mode || this.riding(e) || e.pursuer || (e.id === this.layout.raceVehicle && this.nextGate > 0)) continue;
+      if (e.id === this.mode || this.riding(e) || e.pursuer || e.mission || (e.id === this.layout.raceVehicle && this.nextGate > 0)) continue;
       if (!e.taken && !this.awayFromHome(e)) continue;
       const b = e.physics.body.position;
       if (!far(b.x, b.z) || !this.hidden(eye, b.x, b.y, b.z)) continue;
