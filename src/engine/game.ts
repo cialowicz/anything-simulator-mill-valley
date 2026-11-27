@@ -85,6 +85,7 @@ import { Activities, giverNames, type GiverId } from '../gameplay/activities';
 import { SergeantMissions } from '../gameplay/missions';
 import { Fires } from '../gameplay/fires';
 import { FireRenderer } from './fire-actors';
+import { BusStopRenderer } from './bus-stops';
 import { activityMap } from '../gameplay/activity-map';
 import { findRoute } from '../gameplay/navigation';
 import { ActivityRenderer } from './activity-actors';
@@ -376,6 +377,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   game.fires = fires;
   activities.fires = fires;
   const fireActors = new FireRenderer(app, fires);
+  const busStops = new BusStopRenderer(app, world, traffic.busStops);
   // Sergeant Ortiz's missions, driving their cars on the police's roads (specs/42-jobs.md#the-sergeants-missions).
   const sergeant = new SergeantMissions(wanted.roads, monsters);
   activities.missions = {
@@ -1588,6 +1590,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     storyActors.update(dt, eye, goal()?.target ?? null);
     activityActors.update(dt, eye, game);
     fireActors.update(dt, eye);
+    busStops.update(eye);
     scenery.update(eye, 2, elapsed);
     signals.update(eye, traffic.time);
     listen(eye, dt);

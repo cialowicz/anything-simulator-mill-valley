@@ -37,6 +37,12 @@ About one NPC vehicle in ten is a motorcycle, and one pedestrian in eight rides 
 - **Emergency stops.** Drivers brake at up to 8 m/s² as usual, but when stopping in time for something in the lane ahead would take more than 6 m/s², they stamp on the brakes at 11 m/s², and keep at it until it would take less than 2 m/s². Their brake lamps show it ([graphics](35-graphics.md#headlights)).
 - **Crashes.** When a vehicle a player drives hits something at over 8 m/s, drivers within 40 m slow to a crawl (2.5 m/s) for 4 s going past, and honk.
 
+### Buses
+
+- **City buses.** Three white city buses with a red stripe and a lit route sign (one when traffic is light) run in town traffic on the big roads, choosing big roads at junctions far more often than other drivers do. Along the big roads, each way, there's a bus stop every 400 m on a long stretch, or in the middle of a shorter one (at least 60 m), but never within 300 m of another stop the same way: a pole with a blue sign by the curb. A bus pulls in 1.2 m toward the curb, stops with its front at the stop, waits 6 s, and drives on.
+- **The school bus.** One yellow school bus runs anywhere in traffic, stopping at the schools: each school's stop is on the nearest road within 60 m, both ways, with a yellow sign. There it waits 10 s with its red lights flashing in turn and its stop arm lit, and traffic both ways stops for it as for a siren (see Pulling over).
+- Both are drivable vehicles too (12 seats), and keep their own colors.
+
 ## People
 
 - About 80 pedestrians walk footways, trails, fire roads, and the sidewalks beside residential and larger streets, 1.2–1.6 m/s. Mill Valley has kids too: one in six is a child.
@@ -59,6 +65,9 @@ These checks are unit tests in `tests/unit/traffic.test.ts`, except where marked
 | Pulling over (`traffic.test.ts`) | With a player's cruiser coming up behind at 12 m/s, lights on, a car ahead stops (under 1.5 m/s) over to the right (more than 0.8 m) within 3 s, and once the cruiser has gone 80 m past it, it's driving on (over 5 m/s) back in its lane within 5 s. Lights off, it carries on. A town patrol car with its siren on behind it makes it pull over too. |
 | Emergency stops (`traffic.test.ts`) | Someone stepping into the lane 14 m ahead of a car at 14 m/s: it loses more than 4.5 m/s in half a second, stamping on the brakes, and stops short of them. |
 | Crashes (`traffic.test.ts`) | A crash 8 m off its lane ahead slows a car at 10 m/s to under 3.5 m/s within 2 s, with a honk; 6 s on it's back over 5 m/s. One 300 m away does nothing. |
+| Buses (`traffic.test.ts`) | Buses only come when asked for: on a long tertiary road, of four cars, two are buses and one the school bus; there are at least 8 bus stops along it and 2 school stops by the school. A bus nearing its stop waits there for about 6 s and drives on. The school bus stops at the school with its lights flashing, a car behind it stops, and 15 s later it's off again with its lights off. |
+| Bus models (`models.test.ts`, `colliders.test.ts`) | Both buses pass every car model check: their lamps, brake lamps and halos, their wheels' room, their colliders, and no trim lying flush. |
+| Buses (e2e, `06-living-town.spec.ts`) | Downtown, there are city buses and a school bus in traffic, and bus stop signs by the road. |
 | Pulling over (e2e, `06-living-town.spec.ts`) | Driving a police cruiser with lights and siren on up behind a car in town traffic, the car pulls over to the right and stops. |
 | Road graph | Building the graph from a synthetic grid connects every junction. One-way edges are only entered forward. |
 | Lane layout | On a 7 m two-way street the lane is 1.75 m right of center. A three-lane freeway's lanes are at −3.6, 0 and 3.6 m. On a 14.2 m road with two lanes forward, one back and a center lane, forward lanes are at 1.775 and 5.325 m, the backward lane at 5.325 m on its own right, and the center lines at −3.55 and 0 m (right of forward). |

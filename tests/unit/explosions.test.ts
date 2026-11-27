@@ -37,6 +37,8 @@ describe('toughness', () => {
       pickup: 140,
       humvee: 220,
       fireEngine: 260,
+      bus: 240,
+      schoolBus: 220,
       tank: 900,
       apache: 400,
       f16: 200,

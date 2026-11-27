@@ -254,3 +254,99 @@ export function fireEngineModel(spec: CarSpec, paint: Color): VehicleModel {
     turret: { mesh: turret, ring: t.ring, gun: { mesh: gun, pivot: t.gun } },
   };
 }
+
+/**
+ * A city bus or a school bus (specs/06-living-town.md#buses): a long box on four wheels with a
+ * band of side windows, a big windshield and a door at the front right. The city bus is white
+ * with a red stripe and a lit route sign; the school bus is yellow with a short hood, black
+ * rub rails and red lights at its corners that flash (with the stop arm) while it unloads.
+ */
+export function busModel(spec: CarSpec, paint: Color): VehicleModel {
+  const school = spec.style === 'schoolBus';
+  const fa = -spec.wheelbase / 2 - spec.cgBehind,
+    ra = spec.wheelbase / 2 - spec.cgBehind;
+  const nose = fa - spec.frontOverhang,
+    back = nose + spec.length;
+  const W = spec.width / 2 - 0.05;
+  const deck = 1.2;
+  const black = 0x1d1f21;
+  const shell = new MeshData();
+  const well = spec.wheelRadius + 0.2;
+  block(shell, -0.7, spec.clearance, nose + 0.25, 0.7, deck - 0.1, back - 0.25, dark);
+  for (const s of [-1, 1])
+    for (const [z0, z1] of [
+      [nose + 0.1, fa - well],
+      [fa + well, ra - well],
+      [ra + well, back - 0.1],
+    ] as const)
+      block(shell, s < 0 ? -W : 0.7, 0.45, z0, s < 0 ? -0.7 : W, deck - 0.1, z1, paint);
+  block(shell, -W, deck - 0.1, nose + 0.1, W, deck, back - 0.1, shade(paint, -0.15));
+  const body = new MeshData().append(shell);
+  // The bus's foremost point is its bumper's middle; the body's face stands a little back.
+  const face = nose + 0.12;
+  const hood = school ? face + 1.55 : face;
+  if (school) block(body, -W + 0.15, deck, face, W - 0.15, 1.75, hood, paint, [0.9, 1]);
+  block(body, -W, deck, hood, W, spec.height - 0.05, back - 0.2, paint, [0.97, 0.99]);
+  // The windshield, the rear window, and the band of side windows split by pillars.
+  const winLow = 1.85,
+    winHigh = spec.height - 0.45;
+  body.box(0, (winLow + winHigh) / 2, hood - 0.015, 2 * W - 0.3, winHigh - winLow, 0.03, glass);
+  body.box(0, (winLow + winHigh) / 2 + 0.1, back - 0.2 + 0.015, 2 * W - 0.6, winHigh - winLow - 0.2, 0.03, glass);
+  const first = hood + 1.3,
+    last = back - 0.8;
+  const panes = Math.max(3, Math.round((last - first) / 1.2));
+  const step = (last - first) / panes;
+  for (const s of [-1, 1])
+    for (let i = 0; i < panes; i++) {
+      // The door, at the front on the right, instead of the first window there.
+      if (s > 0 && i === 0) continue;
+      body.box(s * (W + 0.01), (winLow + winHigh) / 2, first + step * (i + 0.5), 0.02, winHigh - winLow, step - 0.16, glass);
+    }
+  body.box(W + 0.01, 1.55 + (winHigh - 1.55) / 2 - 0.05, hood + 0.75, 0.02, winHigh - 1.55, 1.0, glass);
+  // A bumper, its middle (the tow mount) standing a little proud.
+  block(body, -W + 0.2, 0.4, nose + 0.06, W - 0.2, 0.68, nose + 0.24, school ? black : 0x8a8f94);
+  block(body, -0.35, 0.45, nose, 0.35, 0.65, nose + 0.06, dark);
+  const red = new MeshData(),
+    blue = new MeshData();
+  if (school) {
+    // Black rub rails along the sides; red lights at the corners up top that flash in turn.
+    for (const s of [-1, 1]) for (const y of [1.45, 1.7]) body.box(s * (W + 0.01), y, (first + back - 0.5) / 2, 0.02, 0.06, back - 0.5 - first, black);
+    for (const [x, z, part] of [
+      [-W + 0.3, hood + 0.05, red],
+      [W - 0.3, hood + 0.05, blue],
+      [W - 0.3, back - 0.27, red],
+      [-W + 0.3, back - 0.27, blue],
+    ] as const)
+      part.box(x, spec.height - 0.2, z, 0.28, 0.2, 0.06, 0xff2a1c);
+    // The stop arm on the driver's side, lit with the red lights while the bus unloads.
+    red.polygon(
+      Array.from({ length: 8 }, (_, k): Vec3 => {
+        const a = ((k + 0.5) / 8) * Math.PI * 2;
+        return [-W - 0.04, 1.75 + Math.sin(a) * 0.24, hood + 0.9 + Math.cos(a) * 0.24];
+      }).reverse(),
+      0xe0221c,
+    );
+  } else {
+    // A red stripe under the windows, and the lit route sign over the windshield.
+    for (const s of [-1, 1]) body.box(s * (W + 0.01), 1.55, (first + back - 0.5) / 2, 0.02, 0.18, back - 0.5 - first, 0xc8231c);
+    body.box(0, spec.height - 0.25, hood - 0.015, 1.5, 0.24, 0.03, black);
+    body.box(0, spec.height - 0.25, hood - 0.035, 1.2, 0.14, 0.02, 0xffb12a);
+  }
+  const { lamps, halos, brakes } = lights(nose + 0.12, back - 0.2, 0.9, 0.95, 1.0);
+  const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, 0x9aa0a6);
+  const mount = (x: number, z: number, steer: boolean): WheelMount => {
+    const position: Vec3 = [x, spec.wheelRadius, z];
+    return { position, radius: spec.wheelRadius, steer, bump: wheelRoom(shell, position, spec.wheelRadius, spec.wheelWidth, steer ? spec.steer : 0) };
+  };
+  const wheels = [mount(-spec.track / 2, fa, true), mount(spec.track / 2, fa, true), mount(-spec.track / 2, ra, false), mount(spec.track / 2, ra, false)];
+  return {
+    body,
+    wheel,
+    wheels,
+    lamps,
+    brakes,
+    halos,
+    ...(school ? { beacons: { red, blue } } : {}),
+    beam: headlightPool(frontOf(body), W * 0.75),
+  };
+}

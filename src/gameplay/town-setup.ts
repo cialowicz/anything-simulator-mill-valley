@@ -44,6 +44,10 @@ export function townSystems(world: MillValley, options: TownOptions) {
     seed: 2026,
     benches: options.benches,
     offLimits: airfieldOffLimits(world),
+    // A few city buses on the big roads, and a school bus stopping at the schools (specs/06-living-town.md#buses).
+    buses: options.cars >= 20 ? 3 : 1,
+    schoolBus: true,
+    schools: world.pois.filter((p) => p.kind === 'school'),
   });
   traffic.air = new AirTraffic(world.airfield, world);
   const control = new TrafficControl(world, world.controls);

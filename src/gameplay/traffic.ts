@@ -112,7 +112,37 @@ export interface NpcCar {
   emergency: number;
   /** Seconds more creeping past a crash nearby. */
   shaken: number;
+  /** A bus: seconds more waiting at its stop, and the stop it last served (specs/06-living-town.md#buses). */
+  dwell: number;
+  served: BusStop | null;
 }
+
+/** Where a bus stops: at `s` along an edge, the way it's going, by the curb at (x, z); `school` for the school bus. */
+export interface BusStop {
+  edge: Edge;
+  forward: boolean;
+  s: number;
+  x: number;
+  z: number;
+  school: boolean;
+}
+
+/** Buses (specs/06-living-town.md#buses). */
+export const busRules = {
+  /** City bus stops on the big roads, every `every` m, starting `first` m in. */
+  every: 400,
+  first: 150,
+  /** No two stops the same way closer than this, m, and none on an edge shorter than `shortest`. */
+  spacing: 300,
+  shortest: 60,
+  /** A school's stop is on the nearest road within this, m. */
+  school: 60,
+  /** Seconds at a stop: a city bus, and the school bus with its red lights flashing. */
+  dwell: 6,
+  schoolDwell: 10,
+  /** How far over to the curb it pulls, m. */
+  over: 1.2,
+};
 
 /** A siren on the road: where it is, which way it's headed, and how fast. */
 interface Siren {
@@ -321,6 +351,10 @@ export interface TrafficOptions {
   offLimits?: (edge: Edge) => boolean;
   /** Park benches townspeople may sit on: where, and which way they face (yaw). */
   benches?: Bench[];
+  /** City buses among the cars (on the big roads), and a school bus, and the schools it stops at (specs/06-living-town.md#buses). */
+  buses?: number;
+  schoolBus?: boolean;
+  schools?: Point[];
 }
 
 export interface Bench {
@@ -427,6 +461,7 @@ export class Traffic implements Npcs {
       }
       for (const c of cells) this.edgeGrid.set(c, [...(this.edgeGrid.get(c) ?? []), e]);
     }
+    this.buildBusStops();
   }
 
   // ---------------------------------------------------------------------------------------
@@ -481,10 +516,19 @@ export class Traffic implements Npcs {
 
   addCar(edge: Edge, forward: boolean, s: number, temper?: Temper): NpcCar {
     const roll = this.rand();
-    // About one vehicle in ten is a motorcycle, and one car in sixteen a police cruiser.
+    // About one vehicle in ten is a motorcycle, and one car in sixteen a police cruiser; the
+    // town's buses come first, on the big roads, and its school bus anywhere.
     const kinds = this.rand() < 0.1 ? npcMotorcycles : npcStyles;
     const police = kinds === npcStyles && this.rand() < 1 / 16;
-    const style: CarStyle = police ? 'police' : kinds[Math.floor(this.rand() * kinds.length)];
+    const buses = this.cars.filter((c) => c.style === 'bus').length;
+    const style: CarStyle =
+      this.options.schoolBus && !this.cars.some((c) => c.style === 'schoolBus')
+        ? 'schoolBus'
+        : buses < (this.options.buses ?? 0) && edge.kind <= Kind.Tertiary
+          ? 'bus'
+          : police
+            ? 'police'
+            : kinds[Math.floor(this.rand() * kinds.length)];
     const spec = specs[style];
     const laneIndex = Math.floor(this.rand() * laneCount(edge, forward));
     const car: NpcCar = {
@@ -501,7 +545,8 @@ export class Traffic implements Npcs {
       yaw: 0,
       pitch: 0,
       style,
-      paint: police ? spec.paint : npcPaints[Math.floor(this.rand() * npcPaints.length)],
+      // The police, the buses and the school bus keep their own colors.
+      paint: police || style === 'bus' || style === 'schoolBus' ? spec.paint : npcPaints[Math.floor(this.rand() * npcPaints.length)],
       length: spec.length,
       width: spec.width,
       height: spec.height,
@@ -534,6 +579,8 @@ export class Traffic implements Npcs {
       pullOver: 0,
       emergency: 0,
       shaken: 0,
+      dwell: 0,
+      served: null,
     };
     this.place(car);
     this.cars.push(car);
@@ -814,8 +861,9 @@ export class Traffic implements Npcs {
     // Not into a street with your empty vehicles standing in every lane its way, when there's another way.
     const open = options.filter((o) => !this.parkedIn(o.edge, o.forward));
     if (open.length) options = open;
-    // Prefer staying on bigger roads a little.
-    const weights = options.map((o) => (o.edge.kind <= Kind.Tertiary ? 2.5 : 1));
+    // Prefer staying on bigger roads a little, and buses a lot.
+    const bus = car.style === 'bus';
+    const weights = options.map((o) => (o.edge.kind <= Kind.Tertiary ? (bus ? 20 : 2.5) : 1));
     let r = this.rand() * weights.reduce((a, b) => a + b, 0);
     for (let i = 0; i < options.length; i++) if ((r -= weights[i]) <= 0) return options[i];
     return options[options.length - 1];
@@ -1487,6 +1535,89 @@ export class Traffic implements Npcs {
 
   private sirens: Siren[] = [];
 
+  /** Bus stops: every 400 m along the big roads both ways, and by each school. */
+  readonly busStops: BusStop[] = [];
+
+  private buildBusStops() {
+    const R = busRules;
+    // Along the big roads, each way: every `every` m along a long edge, or in the middle of a
+    // shorter one, as long as no stop the same way stands within `spacing` m.
+    const heading: number[][] = [];
+    const taken = (x: number, z: number, fx: number, fz: number) =>
+      this.busStops.some((b, i) => !b.school && Math.hypot(b.x - x, b.z - z) < R.spacing && heading[i][0] * fx + heading[i][1] * fz > 0.3);
+    for (const e of this.carEdges) {
+      if (e.kind > Kind.Tertiary || e.length < R.shortest) continue;
+      for (const forward of e.oneway ? [true] : [true, false]) {
+        const spots: number[] = [];
+        if (e.length < R.first + 60) spots.push(e.length / 2);
+        else for (let s = R.first; s < e.length - 60; s += R.every) spots.push(s);
+        for (const s of spots) {
+          const p = this.pointAt(e, forward, s, laneOffset(e, forward, laneCount(e, forward) - 1) + R.over + 1.4);
+          const q = this.pointAt(e, forward, Math.min(e.length, s + 5), 0),
+            o = this.pointAt(e, forward, Math.max(0, s - 5), 0);
+          const l = Math.hypot(q.x - o.x, q.z - o.z) || 1;
+          const fx = (q.x - o.x) / l,
+            fz = (q.z - o.z) / l;
+          if (taken(p.x, p.z, fx, fz)) continue;
+          heading[this.busStops.length] = [fx, fz];
+          this.busStops.push({ edge: e, forward, s, x: p.x, z: p.z, school: false });
+        }
+      }
+    }
+    for (const school of this.options.schools ?? []) {
+      let best: { edge: Edge; along: number; d: number } | null = null;
+      for (const e of this.carEdges) {
+        let along = 0;
+        for (let k = 1; k < e.points.length; k++) {
+          const a = e.points[k - 1],
+            b = e.points[k];
+          const dx = b.x - a.x,
+            dz = b.z - a.z;
+          const len = Math.hypot(dx, dz) || 1;
+          const t = Math.max(0, Math.min(1, ((school.x - a.x) * dx + (school.z - a.z) * dz) / (len * len)));
+          const d = Math.hypot(a.x + dx * t - school.x, a.z + dz * t - school.z);
+          if (d < (best?.d ?? R.school)) best = { edge: e, along: along + len * t, d };
+          along += len;
+        }
+      }
+      if (!best) continue;
+      for (const forward of best.edge.oneway ? [true] : [true, false]) {
+        const s = Math.max(10, Math.min(best.edge.length - 10, forward ? best.along : best.edge.length - best.along));
+        const p = this.pointAt(best.edge, forward, s, laneOffset(best.edge, forward, 0) + R.over + 1.4);
+        this.busStops.push({ edge: best.edge, forward, s, x: p.x, z: p.z, school: true });
+      }
+    }
+  }
+
+  /**
+   * A bus at or nearing its next stop: the speed it may go, and whether it's pulling in. A city
+   * bus serves the city's stops, the school bus the schools'. Null for anything else.
+   */
+  private busStop(car: NpcCar, dt: number): { target: number; over: boolean } | null {
+    const school = car.style === 'schoolBus';
+    if ((car.style !== 'bus' && !school) || car.turn) return null;
+    const R = busRules;
+    if (car.dwell > 0) {
+      car.dwell = Math.max(0, car.dwell - dt);
+      car.siren = school && car.dwell > 0;
+      return { target: 0, over: true };
+    }
+    const front = car.s + car.length / 2;
+    let next: BusStop | null = null;
+    for (const stop of this.busStops)
+      if (stop.edge === car.edge && stop.forward === car.forward && stop.school === school && stop !== car.served && stop.s > front - 2 && (!next || stop.s < next.s)) next = stop;
+    if (!next) return null;
+    const ahead = next.s - front;
+    if (ahead > 45) return null;
+    if (ahead < 1.5 && car.speed < 0.5) {
+      car.dwell = school ? R.schoolDwell : R.dwell;
+      car.served = next;
+      car.siren = school;
+      return { target: 0, over: true };
+    }
+    return { target: Math.sqrt(2 * 2.5 * Math.max(0, ahead - 0.5)), over: ahead < 25 };
+  }
+
   /** A crash at (x, z): drivers nearby slow to a crawl going past it, and honk. */
   crashed(x: number, z: number, impact: number) {
     if (impact <= 0) return;
@@ -1639,6 +1770,12 @@ export class Traffic implements Npcs {
         if (!b.parked) rude = true;
         else heldByParked = true;
       }
+    }
+    // A bus pulls in at its stop and waits; the school bus with its red lights flashing.
+    const atStop = this.busStop(car, dt);
+    if (atStop !== null) {
+      target = Math.min(target, atStop.target);
+      if (atStop.over) swerve = Math.max(swerve, busRules.over);
     }
     // A siren coming: ease over to the right and stop until it has gone by.
     car.pullOver = this.hearsSiren(car) ? pullOverRules.hold : Math.max(0, car.pullOver - dt);

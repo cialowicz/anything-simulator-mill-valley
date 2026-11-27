@@ -132,3 +132,23 @@ test('a car in traffic pulls over to the right for a police cruiser coming up be
   expect(car.speed).toBeLessThan(1.5);
   expect(car.avoid).toBeGreaterThan(0.8);
 });
+
+test('city buses and a school bus run in traffic, with bus stops by the big roads', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName);
+  await advanceTime(page, 2000);
+  type Sim = { traffic: import('../../src/gameplay/traffic').Traffic; app: import('playcanvas').AppBase };
+  const seen = await page.evaluate(() => {
+    const { traffic, app } = (window as unknown as { simulator: Sim }).simulator;
+    return {
+      buses: traffic.cars.filter((c) => c.style === 'bus').length,
+      school: traffic.cars.filter((c) => c.style === 'schoolBus').length,
+      stops: traffic.busStops.length,
+      signs: app.root.find((e) => e.name === 'Bus stop').length,
+    };
+  });
+  expect(seen.buses).toBeGreaterThanOrEqual(1);
+  expect(seen.school).toBe(1);
+  expect(seen.stops).toBeGreaterThan(20);
+  expect(seen.signs).toBeGreaterThan(0);
+});
