@@ -381,3 +381,15 @@ export function playerColor(view: LobbyView, id: string): string {
   if (view.mode === 'ctf' && team) return presenceRules.teamColors[team];
   return playerColors[Math.max(0, index) % playerColors.length];
 }
+
+/**
+ * Whether `them` is on your side, so the minimap tags them when they're off it: everyone in
+ * co-op and before a game starts, your own team in capture the flag, no one in deathmatch.
+ */
+export function allyOf(view: LobbyView, me: string | null, them: string): boolean {
+  if (!view.playing || view.mode === 'coop') return true;
+  if (view.mode !== 'ctf' || !me) return false;
+  const team = (id: string) => view.players.find((p) => p.id === id)?.team ?? null;
+  const mine = team(me);
+  return mine !== null && mine === team(them);
+}

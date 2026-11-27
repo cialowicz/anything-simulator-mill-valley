@@ -17,7 +17,7 @@ import type { PhysicsWorld } from '../physics/world';
 import { carModel, planeModel, type VehicleModel } from '../world/models';
 import { VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, spinRotors, type Hold } from './actors';
 import type { LobbyClient } from '../net/client';
-import { playerColor, presenceRules, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
+import { allyOf, playerColor, presenceRules, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, type Ride, type Rides } from '../gameplay/seats';
 import { drawnSpinStep } from '../gameplay/graphics';
 import { weaponIds, type WeaponId } from '../gameplay/weapons';
@@ -262,6 +262,8 @@ export interface PlayerMarker {
   y: number;
   z: number;
   yaw: number;
+  /** On your side: everyone in co-op, your team in capture the flag (see allyOf). */
+  ally: boolean;
 }
 
 /** Weapons drawn in hand (a hero's powers aren't). */
@@ -470,7 +472,7 @@ export class RemotePlayers implements Rides {
     const out: PlayerMarker[] = [];
     for (const player of client.view.players) {
       const pose = this.remotes.get(player.id)?.pose;
-      if (pose) out.push({ id: player.id, name: player.name, color: playerColor(client.view, player.id), x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw });
+      if (pose) out.push({ id: player.id, name: player.name, color: playerColor(client.view, player.id), x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw, ally: allyOf(client.view, client.id, player.id) });
     }
     return out;
   }

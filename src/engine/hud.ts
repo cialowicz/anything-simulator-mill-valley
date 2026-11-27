@@ -1,6 +1,7 @@
 import { climbText, distanceText, feetPerMeter, heightText, speedText } from '../gameplay/units';
 import type { Simulation } from '../gameplay/simulation';
 import { closestOnSegment, type MillValley } from '../world/map';
+import { MapEdgeTags } from './edge-tags';
 import { MAP_METERS_PER_PIXEL as METERS_PER_PIXEL, MapPictures } from './map-tiles';
 import { clockText } from '../gameplay/sky';
 import { Navigator } from '../gameplay/navigation';
@@ -32,6 +33,7 @@ export function createHud(
   );
   const minimap = document.getElementById('map') as HTMLCanvasElement;
   const ctx = minimap.getContext('2d')!;
+  const edgeTags = new MapEdgeTags(minimap);
   const overlay = document.getElementById('overlay') as HTMLCanvasElement;
   const octx = overlay.getContext('2d')!;
   // The pictures under both maps: tiles for the minimap, one small picture for the big map.
@@ -54,8 +56,8 @@ export function createHud(
     people: (): { x: number; z: number; news: boolean }[] => [],
     /** Activity markers: time trial starts, photo spots and the people with activities. */
     places: (): { x: number; z: number; kind: 'trial' | 'photo' | 'giver' | 'police'; done: boolean }[] => [],
-    /** Other players in the town, in their colors. */
-    players: (): { x: number; z: number; name: string; color: string }[] => [],
+    /** Other players in the town, in their colors; allies get a tag on the minimap's edge when off it. */
+    players: (): { id: string; x: number; z: number; name: string; color: string; ally: boolean }[] => [],
     /** A match's arena edge and flags, while one is on. */
     arena: (): { x: number; z: number; radius: number; flags: { x: number; z: number; color: string }[] } | null => null,
     /** Playing with touch controls: prompts name buttons, not keys. */
@@ -632,6 +634,7 @@ export function createHud(
     drawArena(ctx, s);
     drawPlayers(ctx, s, 4, false);
     ctx.restore();
+    edgeTags.update(p, self.players().filter((o) => o.ally), metersPerPixel);
     ctx.save();
     ctx.translate(W / 2, H / 2);
     ctx.rotate(-p.yaw);

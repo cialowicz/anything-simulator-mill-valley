@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../../src/gameplay/vehicles';
-import { PoseTrack, ServerClock, blendPose, parseLook, parsePose, playerColor, playerColors, presenceRules, type FootPose, type RidePose, type SeatPose } from '../../src/net/presence';
+import { PoseTrack, ServerClock, allyOf, blendPose, parseLook, parsePose, playerColor, playerColors, presenceRules, type FootPose, type RidePose, type SeatPose } from '../../src/net/presence';
 
 const foot = (x: number, z: number, yaw = 0, extra: Partial<FootPose> = {}): FootPose => ({
   k: 'foot',
@@ -259,6 +259,43 @@ describe('player colors', () => {
     const v = view('ctf', ['red', 'blue']);
     expect(playerColor(v, 'p1')).toBe(presenceRules.teamColors.red);
     expect(playerColor(v, 'p2')).toBe(presenceRules.teamColors.blue);
+  });
+});
+
+describe('friends', () => {
+  // Who gets a tag on the minimap's edge (specs/31-multiplayer.md#the-map).
+  const view = (mode: 'coop' | 'deathmatch' | 'ctf', playing: boolean, teams: ('red' | 'blue' | null)[]) => ({
+    players: teams.map((team, i) => ({ id: 'p' + (i + 1), name: 'P' + i, team, ready: false, away: false, look: null })),
+    host: 'p1',
+    mode,
+    arena: 'downtown' as const,
+    playing,
+    vehicles: [],
+  });
+
+  it('counts everyone in co-op, playing or not', () => {
+    expect(allyOf(view('coop', true, [null, null]), 'p1', 'p2')).toBe(true);
+    expect(allyOf(view('coop', false, [null, null]), 'p1', 'p2')).toBe(true);
+    // Before this device has its seat, co-op still shows everyone.
+    expect(allyOf(view('coop', true, [null, null]), null, 'p2')).toBe(true);
+  });
+
+  it('counts everyone before a game starts, whatever type is picked', () => {
+    expect(allyOf(view('deathmatch', false, [null, null]), 'p1', 'p2')).toBe(true);
+    expect(allyOf(view('ctf', false, ['red', 'blue']), 'p1', 'p2')).toBe(true);
+  });
+
+  it('counts only your own team in capture the flag, and no one without a team', () => {
+    const v = view('ctf', true, ['red', 'blue', 'red', null]);
+    expect(allyOf(v, 'p1', 'p3')).toBe(true);
+    expect(allyOf(v, 'p1', 'p2')).toBe(false);
+    expect(allyOf(v, 'p4', 'p1')).toBe(false);
+    expect(allyOf(v, 'p1', 'p4')).toBe(false);
+    expect(allyOf(v, null, 'p1')).toBe(false);
+  });
+
+  it('counts no one in deathmatch', () => {
+    expect(allyOf(view('deathmatch', true, [null, null]), 'p1', 'p2')).toBe(false);
   });
 });
 

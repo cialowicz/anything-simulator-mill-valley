@@ -249,6 +249,38 @@ test('players see each other in the town, chat in the game, and go to each other
   await expect(ben.locator('.nametag', { hasText: 'Mom' })).toBeVisible();
 });
 
+test('friends off the minimap are tagged on its edge with how far they are', async ({ browser, browserName }) => {
+  test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
+  // Co-op, before a game starts: everyone is a friend. Both play by touch (see above).
+  const kim = await joinAs(browser, 'Kim', 'touch');
+  const ola = await joinAs(browser, 'Ola', 'touch');
+  for (const page of [kim, ola]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+  }
+  const put = (page: Page, p: { x: number; z: number }) =>
+    page.evaluate((p) => Object.assign((window as unknown as Sim).simulator.game.walker, p), p);
+  // Ola goes 400 m east of Kim: far off a minimap on foot, about 200 m across.
+  const k = await where(kim);
+  await put(ola, { x: k.x + 400, z: k.z });
+  const tag = (page: Page, name: string) => page.locator('.map .map-edge-tag', { hasText: name });
+  await expect(tag(kim, 'Ola')).toHaveText(/^→\s*Ola\s*0\.[23] mi$/, { timeout: 30_000 });
+  await expect(tag(ola, 'Kim')).toHaveText(/^←\s*Kim\s*0\.[23] mi$/, { timeout: 30_000 });
+  // The tag sits inside the minimap, on its right edge.
+  const map = (await kim.locator('#map').boundingBox())!,
+    box = (await tag(kim, 'Ola').boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(map.x - 0.5);
+  expect(box.y).toBeGreaterThanOrEqual(map.y - 0.5);
+  expect(box.x + box.width).toBeCloseTo(map.x + map.width, 0);
+  expect(box.y + box.height).toBeLessThanOrEqual(map.y + map.height + 0.5);
+  await kim.screenshot({ path: test.info().outputPath('edge-tag.png') });
+  // Ola comes back beside Kim: her dot is on the minimap, so the tag goes.
+  await put(ola, { x: k.x + 5, z: k.z });
+  await expect(tag(kim, 'Ola')).toHaveCount(0, { timeout: 30_000 });
+});
+
 /** The page's simulation, loosely typed for the riding-together test. */
 type Game = {
   walker: { x: number; y: number; z: number };

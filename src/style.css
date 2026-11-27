@@ -975,6 +975,40 @@ body.in-lobby #hud {
 .nametag[hidden] {
   display: none;
 }
+/* Friends off the minimap, tagged on its edge (specs/31-multiplayer.md#the-map). */
+.map-edge {
+  position: absolute;
+  pointer-events: none;
+  overflow: hidden;
+}
+.map-edge-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  display: flex;
+  gap: 3px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 3px;
+  border-bottom: 2px solid #fff;
+  background: rgba(21, 34, 30, 0.78);
+  color: #fff;
+  font: 700 10px/12px system-ui, sans-serif;
+  white-space: nowrap;
+}
+/* As specific as .instrument span, and later, so the parts keep the tag's font. */
+.map-edge-tag span {
+  font: inherit;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-edge-tag b,
+.map-edge-tag i {
+  flex: none;
+  font: inherit;
+}
 #chat-feed {
   position: fixed;
   left: 1.4rem;
