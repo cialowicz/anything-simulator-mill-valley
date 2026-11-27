@@ -242,7 +242,12 @@ export function createHud(
     let prompt = game.notice;
     if (!prompt) {
       const spot = c ? undefined : game.nearbySpot();
-      if (sky) prompt = sky.opened ? 'A/D turn · W faster · S slower' : 'E · Open the parachute';
+      // Co-op: down and waiting for a friend, helping one up, or one lying within reach.
+      const friend = game.helpUp?.offer();
+      if (game.helpUp?.waiting()) prompt = `Waiting for a friend to help you up · ${Math.ceil(game.helpUp.waitLeft())} s · Space to wake up downtown`;
+      else if (game.helpUp?.helping) prompt = `Helping ${game.helpUp.helping.name} up…`;
+      else if (friend) prompt = `E · Help ${friend.name} up`;
+      else if (sky) prompt = sky.opened ? 'A/D turn · W faster · S slower' : 'E · Open the parachute';
       else if (spot) prompt = (spot.kind === 'barber' ? 'E · Get a haircut at ' : 'E · Try on clothes at ') + shopTitle(spot);
       else if (game.passenger) prompt = 'E · Get out';
       else if (!c) prompt = nearby ? (nearby.startsWith('npc:') ? 'E · Take the ' : 'E · Enter ') + game.targetName(nearby) : '';
@@ -740,7 +745,9 @@ export function createHud(
       octx.fillStyle = glow;
       octx.fillRect(0, 0, w, h);
       if (game.knockedOut > 0) {
-        octx.fillStyle = `rgba(10, 12, 14, ${Math.min(0.6, (3 - game.knockedOut) * 0.4)})`;
+        // Darkening over the first moments; less while waiting for a friend, so you see them come.
+        const down = game.knockedOutFor - game.knockedOut;
+        octx.fillStyle = `rgba(10, 12, 14, ${Math.min(game.helpUp?.waiting() ? 0.4 : 0.6, down * 0.4)})`;
         octx.fillRect(0, 0, w, h);
       }
     }

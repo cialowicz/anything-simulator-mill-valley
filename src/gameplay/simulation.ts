@@ -32,6 +32,7 @@ import { hangreenRules, type Fellable, type Pound } from './hangreen';
 import { Ragdoll, type DollMover } from './ragdoll';
 import type { SharedTownLink, TargetRef, Town, TownPlayer, TownVehicle } from './town';
 import type { FlightMode } from '../settings';
+import type { HelpUp } from './help-up';
 import {
   MountTrigger,
   autoAim,
@@ -133,6 +134,10 @@ export interface Walker {
   grapple?: Grapple | null;
   /** Mr. Hangreen crouching to leap: seconds Space has been held on the ground. */
   crouch?: number;
+  /** Helping a friend up in co-op: 0–1 through bending down and pulling them up (src/gameplay/help-up.ts). */
+  help?: number;
+  /** Being pulled up by a friend: the rise reaches up to their hands. */
+  helpedUp?: boolean;
 }
 
 export const chuteRules = {
@@ -363,6 +368,8 @@ export class Simulation {
   inMatch = false;
   /** Where to come back after a knockout, if not downtown. */
   respawn?: () => { x: number; z: number; yaw: number } | null;
+  /** In co-op: staying down for a friend, and helping friends up (src/gameplay/help-up.ts). */
+  helpUp?: HelpUp;
   /** Other players' vehicles, solid where this device draws them (see src/engine/remote-players.ts). */
   others?: { obstacles(x: number, z: number, radius: number): KinematicBox[] };
   /** Other players as things to hit, in a match (see src/engine/rivals.ts). */
@@ -479,6 +486,8 @@ export class Simulation {
   lastHurt = -Infinity;
   /** Seconds left until a knocked-out player wakes up. */
   knockedOut = 0;
+  /** How long the last knockout was to keep you down, seconds. */
+  knockedOutFor = 0;
   /**
    * Where the player sees the world from: the camera, set by the renderer each frame. Unset,
    * it's the player's own position and heading.
@@ -882,7 +891,9 @@ export class Simulation {
     if (this.mode === 'passenger') return this.getOut();
     if (this.mode === 'foot') {
       if (this.walker.fall) return this.openChute();
-      if (this.helpless) return;
+      if (this.helpless || this.helpUp?.helping) return;
+      // A friend lying within reach comes first.
+      if (this.helpUp?.start()) return;
       // Talk to someone, unless a vehicle's door is closer.
       const who = this.story?.talkable(this);
       const vehicle = who && this.nearby();
@@ -3343,7 +3354,7 @@ export class Simulation {
 
   /** Out cold: you slump out of any vehicle and wake up downtown (or, in a match, at a spawn). */
   private knockOut() {
-    this.knockedOut = healthRules.knockout;
+    this.knockedOut = this.knockedOutFor = this.helpUp?.knockoutTime(healthRules.knockout) ?? healthRules.knockout;
     this.message('Knocked out!', healthRules.knockout);
     if (this.mode === 'passenger') {
       const p = this.passenger,
@@ -3363,8 +3374,40 @@ export class Simulation {
       Object.assign(this.walker, { x: door.x, z: door.z, y: this.world.ground(door.x, door.z, door.y + 1).y, vy: 0 });
       this.mode = 'foot';
       this.tumble(new V3(0, 0, 0), 'flop');
+    } else if (this.mode === 'foot' && !this.walker.tumble && !this.walker.swimming && !this.walker.fall) {
+      // Out cold on your feet: you fall where you stand.
+      this.tumble(new V3(0, 0, 0), 'flop');
     }
   }
+
+  /**
+   * A friend pulls you up where you lie (co-op), facing them at `toward`: out of a knockout
+   * with at least `health`, rising over `rise` seconds.
+   */
+  riseHelped(toward: { x: number; z: number }, by: string, health: number, rise: number) {
+    const w = this.walker;
+    if (this.mode !== 'foot') return;
+    const t = w.tumble;
+    if (t) {
+      const c = t.center;
+      Object.assign(w, { tumble: null, lying: t.orientation, lyingDoll: t.doll ?? null, x: c.x, z: c.z, y: this.world.ground(c.x, c.z, c.y + 0.5).y, vy: 0 });
+    } else if (!w.lying || w.getUp >= 1) return;
+    if (this.knockedOut > 0) {
+      this.knockedOut = 0;
+      this.health = Math.max(this.health, health);
+      this.lastHurt = this.time;
+    }
+    const dx = toward.x - w.x,
+      dz = toward.z - w.z;
+    if (Math.hypot(dx, dz) > 0.1) w.yaw = Math.atan2(-dx, -dz);
+    w.getUp = 0;
+    w.helpedUp = true;
+    this.riseTime = rise;
+    this.message(`${by} helped you up!`, 2.5);
+  }
+
+  /** Seconds the current rise takes. */
+  private riseTime = 1;
 
   private wakeUp() {
     this.knockedOut = 0;
@@ -3444,8 +3487,12 @@ export class Simulation {
     if (this.mode !== 'passenger') this.passenger = null;
     if (this.knockedOut > 0) {
       this.knockedOut -= dt;
+      // Down for a friend in co-op, Space wakes you downtown instead.
+      const waited = this.knockedOutFor - this.knockedOut;
+      if (this.knockedOutFor > healthRules.knockout && this.spacePressed && waited > 1) this.knockedOut = 0;
       if (this.knockedOut <= 0) this.wakeUp();
     } else if (this.time - this.lastHurt > this.body.heal.delay) this.health = Math.min(healthRules.max, this.health + this.body.heal.rate * dt);
+    this.helpUp?.step(dt);
     const c = this.current;
     const before = c ? this.active : undefined;
     if (c) this.control(c, dt, keys);
@@ -3491,7 +3538,7 @@ export class Simulation {
     else if (this.walker.fall) this.skydive(dt, keys);
     else this.walk(dt, keys);
     this.breathe(dt);
-    if (this.mode === 'foot' && !this.helpless) this.useWeapon(dt, keys);
+    if (this.mode === 'foot' && !this.helpless && !this.helpUp?.helping) this.useWeapon(dt, keys);
     if (this.mode !== 'foot' || this.helpless || this.powers.current !== 'beam' || this.binoculars) this.beam = null;
     if (!(this.mode === 'foot' && !this.helpless)) {
       if (this.armory.current) this.armory.select(null);
@@ -3789,15 +3836,21 @@ export class Simulation {
     const w = this.walker;
     if (w.tumble) return this.stepTumble(dt);
     if (w.getUp < 1) {
-      w.getUp = Math.min(1, w.getUp + dt);
+      w.getUp = Math.min(1, w.getUp + dt / (w.helpedUp ? this.riseTime : 1));
       w.speed = w.forward = w.side = 0;
       if (w.getUp >= 1) {
         w.lying = null;
         w.lyingDoll = null;
+        w.helpedUp = false;
       }
       return;
     }
     if (this.knockedOut > 0) return;
+    // Bent down helping a friend up: you stay put until they're up.
+    if (this.helpUp?.helping) {
+      w.speed = w.forward = w.side = 0;
+      return;
+    }
     // Stuck in a web in a match.
     if (this.webbed > 0) {
       w.speed = w.forward = w.side = 0;

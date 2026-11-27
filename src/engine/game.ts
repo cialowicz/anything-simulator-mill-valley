@@ -35,6 +35,7 @@ import { specs, type ModelId } from '../gameplay/vehicles';
 import { townSystems } from '../gameplay/town-setup';
 import { SharedTown } from '../net/shared-town';
 import { MatchPlay } from '../gameplay/match-play';
+import { HelpUp } from '../gameplay/help-up';
 import { arenaGeometry, type ArenaGeometry } from '../gameplay/arena';
 import { FlagMarkers } from './flags';
 import type { ArenaId } from '../net/lobby';
@@ -615,7 +616,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (client) {
       client.onEffects ??= (list) => {
         sharedTown.apply(list);
-        for (const e of list) if (e.k === 'shot') matchPlay.shot(e.by, e.n, e.push, e.w);
+        for (const e of list) {
+          if (e.k === 'shot') matchPlay.shot(e.by, e.n, e.push, e.w);
+          // A friend is helping you up (specs/31-multiplayer.md#helping-each-other-up).
+          if (e.k === 'help') game.helpUp?.helped(client.view?.players.find((p) => p.id === e.by)?.name ?? 'A friend', { x: e.at[0], z: e.at[1] });
+        }
       };
       client.onTook ??= (id, car) => sharedTown.took(id, car);
     }
@@ -652,6 +657,17 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Deathmatch and capture the flag (specs/31-multiplayer.md#matches): the server keeps the
   // score and the flags; this device plays its part.
   const matchPlay = new MatchPlay(game, (m) => lobby.client?.send(m), () => remotes.markers());
+  // Co-op: a knockout waits for a friend, and friends lying down can be helped up (specs/31-multiplayer.md#helping-each-other-up).
+  const inCoop = () => {
+    const v = lobby.client?.status === 'open' ? lobby.client.view : null;
+    return !!v?.playing && v.mode === 'coop';
+  };
+  game.helpUp = new HelpUp(
+    game,
+    (to) => lobby.client?.send({ t: 'help', to }),
+    () => (inCoop() ? remotes.downed() : []),
+    () => inCoop() && remotes.markers().length > 0,
+  );
   const flagMarkers = new FlagMarkers(app);
   const arenas = new Map<ArenaId, ArenaGeometry>();
   const arenaOf = (id: ArenaId) => {
@@ -1311,7 +1327,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       const pose = localPose(game, drawnVehicle, hold());
       if (pose) lobby.client.sendPose(pose, { fx: sentFx.take(), rockets: game.rockets, escorts: escortPoses(game, drawnVehicle) });
     }
-    const tumbling = game.walker.tumble !== null || game.walker.getUp < 1;
+    const tumbling = game.walker.tumble !== null || game.walker.getUp < 1 || game.walker.help !== undefined;
     // On a bike your character rides it, seen from outside.
     const bike = game.current?.spec.kind === 'car' && game.current.spec.bike ? game.current : undefined;
     const saddle = bike && !creator.open && !game.firstPerson ? vehicles.get(bike.id)?.saddle : null;

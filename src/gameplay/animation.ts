@@ -12,6 +12,7 @@ import { weaponGrips } from '../world/models/weapons';
 import { bodyRig, eulerQuat, jointFrames, joints, nearestAngles, solveArm, type Angles, type BodyRig, type Joint, type Skeleton } from './ik';
 import type { WeaponId } from './weapons';
 import clipData from './clips.json';
+import { helpCurve } from './help-up';
 
 export { eulerQuat, joints, skeleton, type Angles, type Bone, type Joint, type Skeleton } from './ik';
 
@@ -81,6 +82,10 @@ export interface Motion {
   glide?: boolean;
   /** Mr. Hangreen crouching to leap, 0 (standing) to 1 (deep). */
   crouch?: number;
+  /** Helping a friend up: 0–1 through bending down, taking their hands and pulling them up. */
+  help?: number;
+  /** Being pulled up by a friend: the way to their hands, in the body frame; the right arm reaches there as you rise. */
+  helped?: V3;
 }
 
 export type Gesture = 'wave' | 'handsUp' | 'cower' | 'talk';
@@ -381,6 +386,17 @@ export class Animator {
       const lying = this.lastDoll ?? (this.lastTumble.mode === 'tuck' ? tuckPose() : flopPose(0, 0, this.lastTumble.seed));
       const t = smooth(m.getUp!);
       pose = mixPose(lying, this.stand(dt, { ...m, forward: 0, side: 0 }), t);
+      if (m.helped) {
+        // Hand up in the helper's hands, let go as you find your feet.
+        const reached = mixPose(pose, pose, 0);
+        const chest = jointFrames(this.rig.bones, reached).chest;
+        const shoulder = chest.origin.add(chest.rotation.rotate(this.rig.bones.rightUpperArm.pivot));
+        const hand = shoulder.add(m.helped.normalize().scale(0.97 * (this.rig.upper + this.rig.lower)));
+        const s = solveArm(this.rig.bones.rightUpperArm.pivot, chest.rotation.unrotate(hand.sub(chest.origin)), new V3(1, -0.4, 0.3), this.rig.upper, this.rig.lower);
+        reached.joints.rightUpperArm = s.upperArm;
+        reached.joints.rightForearm = s.forearm;
+        pose = mixPose(pose, reached, 1 - smooth(clamp((m.getUp! - 0.65) / 0.35, 0, 1)));
+      }
       state = 'getup';
     } else if (m.sitting) {
       pose = { ...clipPose('sit', this.time), bob: 0 };
@@ -403,8 +419,12 @@ export class Animator {
     } else {
       if (this.wasAirborne) this.landing = 0;
       this.wasAirborne = false;
-      pose = this.stand(dt, m);
+      pose = this.stand(dt, m.help !== undefined ? { ...m, forward: 0, side: 0 } : m);
       state = 'stand';
+      if (m.help !== undefined) {
+        this.helpFriend(pose, m.help);
+        state = 'stand-help';
+      }
       if (m.crouch) {
         // Down on bent knees, leaning in, ready to spring.
         const k = Math.min(1, m.crouch);
@@ -424,7 +444,7 @@ export class Animator {
       }
     }
     if (m.monster && m.monster !== 'zombie' && !m.tumble && !m.ragdoll) this.monsterGait(pose, m.monster);
-    const hold = m.hold && !m.tumble && !m.ragdoll && !m.riding && !gettingUp && !m.swimming ? m.hold : undefined;
+    const hold = m.hold && !m.tumble && !m.ragdoll && !m.riding && !gettingUp && !m.swimming && m.help === undefined ? m.hold : undefined;
     state += '|' + (hold ? hold.weapon + (hold.weapon === 'bat' && hold.swing >= 0 ? '-swing' : '') : '');
     // Joints only bend the way joints bend.
     for (const knee of ['leftShin', 'rightShin'] as const) pose.joints[knee][0] = Math.min(0, pose.joints[knee][0]);
@@ -535,6 +555,32 @@ export class Animator {
     const previous = this.last?.joints.rightUpperArm;
     pose.joints.rightUpperArm = previous ? nearestAngles(s.upperArm, previous) : s.upperArm;
     pose.joints.rightForearm = s.forearm;
+  }
+
+  /**
+   * Helping a friend up at progress `t`: squatting and bending over with both hands down to
+   * theirs, then straightening, leaning back a little, as the hands come up with them.
+   */
+  private helpFriend(pose: Pose, t: number) {
+    const { bend, pull } = helpCurve(t);
+    const j = pose.joints;
+    const lean = 10 * Math.sin(Math.PI * pull);
+    j.torso[0] += -45 * bend + lean;
+    j.chest[0] -= 15 * bend;
+    j.head[0] += 30 * bend;
+    for (const k of ['leftThigh', 'rightThigh'] as const) j[k][0] += 70 * bend;
+    for (const k of ['leftShin', 'rightShin'] as const) j[k][0] -= 100 * bend;
+    pose.bob = this.groundBob(pose);
+    // The hands, in the body frame: down to a friend's on the ground, up to the chest standing.
+    const rig = this.rig;
+    const chest = jointFrames(rig.bones, pose).chest;
+    const previous = this.last?.joints;
+    for (const [side, sign] of [['left', -1], ['right', 1]] as const) {
+      const hand = new V3(sign * 0.09, 1.0 - 0.62 * bend, -(0.32 + 0.33 * bend));
+      const s = solveArm(rig.bones[`${side}UpperArm`].pivot, chest.rotation.unrotate(hand.sub(chest.origin)), new V3(sign * 0.5, -0.3, 1), rig.upper, rig.lower);
+      j[`${side}UpperArm`] = previous ? nearestAngles(s.upperArm, previous[`${side}UpperArm`]) : s.upperArm;
+      j[`${side}Forearm`] = s.forearm;
+    }
   }
 
   /** Arms (and for cowering, the whole body) for a gesture. */

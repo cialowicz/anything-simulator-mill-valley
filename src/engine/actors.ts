@@ -929,6 +929,21 @@ export class WalkerActor {
     this.lift = 0;
   }
 
+  /** The rising body's orientation, from lying to standing facing `w.yaw`. */
+  private rising(w: Walker) {
+    const k = w.getUp * w.getUp * (3 - 2 * w.getUp);
+    const upright = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0);
+    return { q: new Quat().slerp(toQuat(w.lying!), upright, k), upright };
+  }
+
+  /** Helped up: the way to the helper's hands, ahead and up, in the rising body's frame. */
+  private towardHelper(w: Walker) {
+    const { q, upright } = this.rising(w);
+    const world = upright.transformVector(new Vec3(0.1, 0.55, -0.83));
+    const local = q.clone().invert().transformVector(world);
+    return new V3(local.x, local.y, local.z);
+  }
+
   /** Raises a tumbling or rising body so no hand, foot or head sinks into the ground. */
   private clearGround(dt: number, pose: Pose) {
     const root = this.person.root;
@@ -944,7 +959,9 @@ export class WalkerActor {
     this.person.visible = visible;
     const t = w.tumble;
     const pose = this.person.animator.update(dt, {
-      hold,
+      hold: w.help === undefined ? hold : undefined,
+      help: w.help,
+      helped: w.helpedUp && !t && w.getUp < 1 && w.lying ? this.towardHelper(w) : undefined,
       punch,
       slash,
       yaw: w.yaw,
@@ -982,8 +999,7 @@ export class WalkerActor {
     if (w.getUp < 1 && w.lying) {
       // Rise from where the tumble left the body to standing, facing the way we were going.
       const k = w.getUp * w.getUp * (3 - 2 * w.getUp);
-      const upright = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0);
-      const q = new Quat().slerp(toQuat(w.lying), upright, k);
+      const { q } = this.rising(w);
       const pelvis = w.lyingDoll?.center;
       const lyingCenter = pelvis ? new Vec3(pelvis.x, pelvis.y, pelvis.z) : new Vec3(w.x, w.y + 0.35, w.z);
       const offset = q.transformVector(new Vec3(0, this.person.hipHeight, 0));

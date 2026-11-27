@@ -68,6 +68,15 @@ People in town should move like people: hands that hold what they carry, poses t
 - **Getting up.** A knocked-over townsperson rises over 0.8 s instead of popping up.
 - **Benches.** A townsperson walking within 12 m of a park bench with a free seat sometimes (one in three, no more than once every 2 minutes) walks over and sits for 15 to 40 s, with the sitting clip, then walks back to the path and carries on. A bench seats two side by side. Anyone held up, scared or hit gets up at once. Townspeople walking dogs, riding bikes or on patrol don't sit.
 
+## Helping a friend up
+
+In co-op, a player can help a friend lying on the ground back up (the rules are in [Helping each other up](31-multiplayer.md#helping-each-other-up)). The move takes 2 s and plays the same on every screen:
+
+- **Bending down** (0–0.6 s). The helper faces the friend, lowers any weapon, squats with the knees bent and leans well forward, reaching both hands down in front of them, about 0.4 m off the ground and 0.65 m ahead.
+- **Taking hold** (0.6–0.75 s). The hands stay down at the friend's.
+- **Pulling up** (0.75–2 s). The helper straightens, leaning back a little through the middle of the pull, the hands coming up and in toward the chest as the friend rises.
+- **The friend** starts rising when the helper's hands reach theirs, over 1.2 s instead of the usual 1, turning from where they lie to face the helper. Their right arm reaches up and ahead to the helper's hands, and lets go over the last third of the rise.
+
 ## Acceptance checks
 
 These checks are unit tests in `tests/unit/animation.test.ts`, except where marked.
@@ -94,4 +103,5 @@ These checks are unit tests in `tests/unit/animation.test.ts`, except where mark
 | Held up (`tests/unit/traffic.test.ts`) | A townsperson 10 m down the line of aim stops, and one 3 m to the side, one 30 m away and an officer don't. After 3 s the held-up person runs away, and a gunshot sends them running at once. |
 | Carjacked (`tests/unit/traffic.test.ts`) | The driver starts on the ground within 2.5 m of the car, then gets up and runs away. |
 | Benches (`tests/unit/traffic.test.ts`) | With a bench beside a busy sidewalk, within 5 minutes someone sits on it, still and within 0.6 m of a seat, facing the bench's way; never more than two at once; later they walk back to their path. Alarmed, a sitter runs at once. |
+| Helping up (`tests/unit/help-up.test.ts`) | At the grasp both of the helper's hands are below 0.6 m and more than 0.4 m ahead, the torso tipped forward more than 25° and the knees bent more than 60°, with the lower sole within 8 cm of the ground. Through the pull the right hand rises over 0.2 m, and at the end the torso is within 10° of upright. A weapon in hand isn't drawn while helping. A friend being helped reaches their right arm within 25° of the way to the helper's hands; a plain rise doesn't. |
 | In the browser (e2e, `tests/e2e/33-animation.spec.ts`) | Take out the shotgun: both of the hero's hands are on it, and its muzzle is in front of the hero and points where you aim. Fire: the muzzle flash starts at that muzzle. Walk with W: the knees swing past each other. Swim forward in the bay: the torso lies flat. Aim the pistol at a townsperson: they stop with both hands above their head. |

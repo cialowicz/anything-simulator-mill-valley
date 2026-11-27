@@ -37,6 +37,8 @@ export type ClientMessage =
   | { t: 'down'; by: string | null }
   /** In co-op, my story's progress changed. */
   | { t: 'story'; p: PartyProgress }
+  /** In co-op, I'm helping player `to` up (src/gameplay/help-up.ts). */
+  | { t: 'help'; to: string }
   /** In co-op, I picked up slime sample `id`. */
   | { t: 'goo'; id: number }
   /** In co-op, the host starts the party's story over. */
@@ -140,6 +142,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (!Array.isArray(push) || push.length !== 2 || !push.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 50)) return null;
       return { t: 'pvp', to: o.to as string, n: o.n, push: [push[0], push[1]], w: o.w as string };
     }
+    case 'help':
+      return text(o.to, 16) ? { t: 'help', to: o.to as string } : null;
     case 'down':
       return o.by === null || text(o.by, 16) ? { t: 'down', by: (o.by as string | null) ?? null } : null;
     case 'story': {

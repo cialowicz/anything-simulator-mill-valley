@@ -614,3 +614,62 @@ test('co-op: two players share the story; one talks to Mayor Rosa and the otherâ
   await lou.bringToFront();
   await expect(lou.locator('#objective')).toContainText('Check the monster sightings', { timeout: 30_000 });
 });
+
+test('co-op: a knocked-out player waits, and a friend bends down and helps them up where they lie', async ({ browser, browserName }) => {
+  test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
+  type Walker = { x: number; y: number; z: number; tumble: { center: { x: number; y: number; z: number } } | null; getUp: number; help?: number; helpedUp?: boolean };
+  type HelpGame = { walker: Walker; knockedOut: number; health: number; hurt(n: number, unguarded?: boolean): void; place(p: { x: number; z: number; yaw: number }): void };
+  const sim = (page: Page) =>
+    page.evaluate(() => {
+      const g = (window as unknown as { simulator: { game: HelpGame } }).simulator.game;
+      const t = g.walker.tumble;
+      return { knockedOut: g.knockedOut, health: g.health, x: t ? t.center.x : g.walker.x, z: t ? t.center.z : g.walker.z, getUp: g.walker.getUp, help: g.walker.help ?? null, helpedUp: !!g.walker.helpedUp };
+    });
+  const ann = await joinAs(browser, 'Ann', 'touch');
+  const ted = await joinAs(browser, 'Ted', 'touch');
+  // As in the co-op test above: whoever is host ends any game still on and starts co-op.
+  const hostPage = async () => {
+    for (const page of [ann, ted])
+      if ((await page.getByRole('button', { name: 'Start' }).isVisible()) || (await page.getByRole('button', { name: 'End game' }).isVisible())) return page;
+    return null;
+  };
+  await expect.poll(hostPage, { timeout: 120_000 }).not.toBeNull();
+  const host = (await hostPage())!;
+  if (await host.getByRole('button', { name: 'End game' }).isVisible()) await host.getByRole('button', { name: 'End game' }).click();
+  await expect(host.getByRole('combobox', { name: 'Game type' })).toBeEnabled();
+  await host.getByRole('combobox', { name: 'Game type' }).selectOption('coop');
+  for (const page of [ann, ted]) await page.getByRole('button', { name: 'Ready' }).click();
+  await host.getByRole('button', { name: 'Start' }).click();
+  for (const page of [ann, ted]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Enter game' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+  }
+  await expect.poll(() => seen(ted, 'Ann'), { timeout: 30_000 }).not.toBeNull();
+
+  // Ann is knocked out: she stays down, waiting for a friend.
+  await ann.bringToFront();
+  await ann.evaluate(() => (window as unknown as { simulator: { game: HelpGame } }).simulator.game.hurt(500, true));
+  await expect(ann.locator('#prompt')).toContainText('Waiting for a friend to help you up', { timeout: 30_000 });
+  await expect(ann.locator('#prompt')).toContainText('Jump to wake up downtown');
+  await ann.waitForTimeout(4000);
+  const down = await sim(ann);
+  expect(down.knockedOut).toBeGreaterThan(0);
+
+  // Ted stands beside her body: he's offered to help, and E bends him down to her.
+  await ted.bringToFront();
+  await ted.evaluate((at) => (window as unknown as { simulator: { game: HelpGame } }).simulator.game.place({ x: at.x + 1.4, z: at.z, yaw: Math.PI / 2 }), down);
+  await expect(ted.locator('#prompt')).toContainText('Help Ann up', { timeout: 30_000 });
+  await ted.keyboard.press('KeyE');
+  await expect.poll(async () => (await sim(ted)).help, { timeout: 10_000 }).not.toBeNull();
+  await expect(ted.locator('#prompt')).toContainText('Helping Ann up');
+
+  // Ann comes to, rising where she lay with health, not downtown.
+  await ann.bringToFront();
+  await expect.poll(async () => (await sim(ann)).knockedOut, { timeout: 30_000 }).toBe(0);
+  await expect.poll(async () => (await sim(ann)).getUp, { timeout: 30_000 }).toBe(1);
+  const up = await sim(ann);
+  expect(up.health).toBeGreaterThanOrEqual(50);
+  expect(Math.hypot(up.x - down.x, up.z - down.z)).toBeLessThan(1);
+  await expect(ann.locator('#prompt')).not.toContainText('Waiting for a friend');
+});
