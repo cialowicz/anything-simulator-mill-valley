@@ -29,6 +29,7 @@ import { RemoteFx } from './remote-fx';
 import { FxOutbox } from '../net/outbox';
 import { weaponStats } from '../gameplay/weapons';
 import { shakeRules } from '../gameplay/shake';
+import { breathe, type LoadingBar } from './startup';
 import { rushRules } from '../gameplay/rush';
 import { Emotes, emoteRules, emotes, type Emote } from '../gameplay/emotes';
 import { Simulation } from '../gameplay/simulation';
@@ -104,7 +105,8 @@ import { bindSettingsPanel, browserStorage } from './settings-panel';
 
 const horizon = new Color(0.83, 0.9, 0.92);
 
-export async function startGame(canvas: HTMLCanvasElement, status?: (text: string) => void) {
+/** Starts the game on `canvas`; `status` and `loading` say how far along it is (specs/41-menus.md#loading). */
+export async function startGame(canvas: HTMLCanvasElement, status?: (text: string) => void, loading?: LoadingBar) {
   const storage = browserStorage();
   // A touch screen means a tablet or phone, which starts on Low (specs/09-settings.md). Touch
   // points count too: an iPad that supports the Apple Pencil can report a fine pointer.
@@ -123,7 +125,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.setCanvasResolution(RESOLUTION_AUTO);
   window.addEventListener('resize', () => app.resizeCanvas());
 
-  const world = await loadMap(import.meta.env.BASE_URL);
+  const world = await loadMap(
+    import.meta.env.BASE_URL,
+    loading ? (received, total) => loading.downloaded(received, total) : undefined,
+    async () => {
+      loading?.stage('read');
+      await breathe();
+    },
+  );
   const forest = new Forest(world);
   world.obstacles = (x, z, r) => forest.trunks(x, z, r);
   // Pitches, playgrounds and park benches; their equipment is solid too.
@@ -280,6 +289,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const wanted = new Wanted(roadsFrom(world), station ? jailCell(station, world, game.layout.vehicles) : null);
   game.wanted = wanted;
   status?.('Building the town…');
+  loading?.stage('town');
+  await breathe();
   // Parked cars at the curbs and in driveways, kept clear of where things happen.
   const trialStarts = activityMap(world).trials.map((t) => t.start);
   game.parked = parkedCars(world, {
@@ -505,6 +516,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     game.pause();
     controls.release();
   };
+  loading?.stage('people');
+  await breathe();
   const npcs = new NpcRenderer(app, traffic, traffic.air);
   animals.hands = (id) => npcs.handOf(id);
   // Townspeople and story characters notice you on foot; story characters gesture as you talk.

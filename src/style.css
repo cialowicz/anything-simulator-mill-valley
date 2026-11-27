@@ -144,11 +144,33 @@ dl.controls dt {
 dl.controls dd {
   margin: 0.1rem 0 0;
 }
+/* The loading bar under the menu while the map downloads and the town is built. */
+#loading {
+  margin-top: 1.25rem;
+  width: min(320px, 100%);
+  height: 6px;
+  border-radius: 3px;
+  background: #ffffff26;
+  overflow: hidden;
+}
+#loading[hidden] {
+  display: none;
+}
+#loading span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #c5e78a;
+  transition: width 0.25s ease-out;
+}
 #startup-status {
   font-size: 0.67rem;
   color: #d0d7c6;
   margin-top: 1.25rem;
   letter-spacing: 0.07em;
+}
+#loading + #startup-status {
+  margin-top: 0.55rem;
 }
 #hud {
   position: fixed;
