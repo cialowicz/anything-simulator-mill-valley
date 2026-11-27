@@ -4,6 +4,7 @@ import { arenaNames, modeNames, teams, type ArenaId, type ChatLine, type GameMod
 import { parseLook, parsePose, type NetPose } from './presence.ts';
 import { timeSettings, weatherSettings, type LocalSky, type SkyState } from './town-clock.ts';
 import { parseParty, type PartyProgress } from './party.ts';
+import { parseEscorts, parseFx, parseRockets, outboxRules, type PoseExtras } from './outbox.ts';
 import { parseTownEvent, type NetTakenCar, type TownEffect, type TownEvent, type TownSnapshot } from './town-net.ts';
 
 export type ClientMessage =
@@ -18,16 +19,16 @@ export type ClientMessage =
   | { t: 'end' }
   | { t: 'leave' }
   | { t: 'chat'; text: string }
-  /** Where I am, 15 times a second. */
-  | { t: 'pose'; p: NetPose }
+  /** Where I am, 15 times a second, with what I fired and set off since, my rockets in flight and the police chasing me. */
+  | ({ t: 'pose'; p: NetPose } & PoseExtras)
   /** My character's look, on joining and when it changes. */
   | { t: 'look'; look: Record<string, string | number | boolean> }
   /** I just went to player `to`. */
   | { t: 'went'; to: string }
   /** The host's Time of day and Weather; on first joining an empty lobby, also my clock. */
   | ({ t: 'sky' } & LocalSky)
-  /** What I did to the shared town. */
-  | { t: 'town'; e: TownEvent }
+  /** What I did to the shared town, in one batch with each pose. */
+  | { t: 'town'; list: TownEvent[] }
   /** I've taken in the last town snapshot: send the next. */
   | { t: 'want' }
   /** In a match, I hit player `to` for `n` with weapon `w`. */
@@ -46,8 +47,8 @@ export type ServerMessage =
   | { t: 'welcome'; id: string; view: LobbyView; chat: ChatLine[]; build?: string | null }
   | { t: 'view'; view: LobbyView }
   | { t: 'chat'; line: ChatLine }
-  /** New poses, each stamped with the server time it arrived. */
-  | { t: 'poses'; time: number; list: { id: string; time: number; p: NetPose }[] }
+  /** New poses, each stamped with the server time it arrived, with what came with them. */
+  | { t: 'poses'; time: number; list: ({ id: string; time: number; p: NetPose } & PoseExtras)[] }
   /** The town clock, on joining, on every change and every 10 s. */
   | { t: 'sky'; sky: SkyState }
   /** The shared town near you, stamped with the server time. */
@@ -92,15 +93,35 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return text(o.text) ? { t: 'chat', text: o.text as string } : null;
     case 'pose': {
       const p = parsePose(o.p);
-      return p ? { t: 'pose', p } : null;
+      if (!p) return null;
+      const m: ClientMessage = { t: 'pose', p };
+      if (o.fx !== undefined) {
+        const fx = parseFx(o.fx);
+        if (!fx) return null;
+        m.fx = fx;
+      }
+      if (o.rk !== undefined) {
+        const rk = parseRockets(o.rk);
+        if (!rk) return null;
+        m.rk = rk;
+      }
+      if (o.es !== undefined) {
+        const es = parseEscorts(o.es);
+        if (!es) return null;
+        m.es = es;
+      }
+      return m;
     }
     case 'look': {
       const look = parseLook(o.look);
       return look ? { t: 'look', look } : null;
     }
     case 'town': {
-      const e = parseTownEvent(o.e);
-      return e ? { t: 'town', e } : null;
+      // A batch; or one event alone, as pages from before batching send it.
+      const raw = o.list ?? (o.e !== undefined ? [o.e] : undefined);
+      if (!Array.isArray(raw) || raw.length > outboxRules.batch) return null;
+      const list = raw.map(parseTownEvent).filter((e): e is TownEvent => e !== null);
+      return list.length ? { t: 'town', list } : null;
     }
     case 'went':
       return text(o.to, 16) ? { t: 'went', to: o.to as string } : null;

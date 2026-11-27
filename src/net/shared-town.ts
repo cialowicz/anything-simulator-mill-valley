@@ -45,7 +45,7 @@ export class SharedTown implements Npcs, SharedTownLink {
   ) {}
 
   private send(e: TownEvent) {
-    this.client()?.send({ t: 'town', e });
+    this.client()?.townEvent(e);
   }
 
   // ---------------------------------------------------------------------------------------

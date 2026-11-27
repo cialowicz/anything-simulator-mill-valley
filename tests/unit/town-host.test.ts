@@ -98,7 +98,7 @@ describe('a device mirroring the shared town', () => {
   const device = townSystems(h.world, { cars: 50, people: 80, benches: [], night: () => false });
   const feed = new TownFeed();
   const sent: unknown[] = [];
-  const client = { town: feed, serverNow: () => now + 1, send: (m: unknown) => sent.push(m) } as unknown as LobbyClient;
+  const client = { town: feed, serverNow: () => now + 1, townEvent: (e: unknown) => sent.push({ t: 'town', e }) } as unknown as LobbyClient;
   const sim = testGame();
   const shared = new SharedTown(device, () => client, sim);
   const snapshot = h.snapshot('sam')!;
@@ -157,7 +157,7 @@ describe('your own car in the shared town', () => {
     const device = townSystems(h.world, { cars: 50, people: 80, benches: [], night: () => false });
     const feed = new TownFeed();
     const sent: { t: string; e: { k: string; id: number } }[] = [];
-    const client = { town: feed, serverNow: () => now + 1, send: (m: (typeof sent)[number]) => sent.push(m) } as unknown as LobbyClient;
+    const client = { town: feed, serverNow: () => now + 1, townEvent: (e: (typeof sent)[number]['e']) => sent.push({ t: 'town', e }) } as unknown as LobbyClient;
     const sim = testGame();
     const shared = new SharedTown(device, () => client, sim);
     feed.add(now, h.snapshot('sam')!);

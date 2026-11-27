@@ -5,7 +5,7 @@
 import { type AppBase, type Entity, Quat, Vec3 } from 'playcanvas';
 import { sanitizeHero } from '../gameplay/character';
 import { beaconColor } from '../gameplay/police';
-import type { Simulation, Target, Tumble, Walker } from '../gameplay/simulation';
+import type { Simulation, Target, Tumble, VehicleEntry, Walker } from '../gameplay/simulation';
 import type { KinematicBox } from '../physics/vehicle';
 import { Car } from '../physics/car';
 import { Plane } from '../physics/plane';
@@ -57,31 +57,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
   const seat = game.mode === 'passenger' ? game.passenger : null;
   if (seat) return { k: 'seat', of: seat.driver, seat: seat.seat, x: seat.eye.x, y: seat.eye.y, z: seat.eye.z, yaw: game.walker.yaw };
   const e = game.current;
-  if (e) {
-    const at = drawn(e.id);
-    if (!at) return null;
-    const r = at.rotation;
-    const physics = e.physics;
-    const steer = 'wheels' in physics && physics.wheels[0] ? physics.wheels[0].steer : 0;
-    return {
-      k: 'ride',
-      model: e.model,
-      ...(game.isTownVehicle(e) ? { vid: e.id } : {}),
-      paint: e.paint ?? null,
-      x: at.position.x,
-      y: at.position.y,
-      z: at.position.z,
-      q: [r.x, r.y, r.z, r.w],
-      yaw: headingOf(r),
-      speed: physics.speed,
-      th: throttleOf(game, e),
-      steer: Math.max(-2, Math.min(2, steer)),
-      siren: Boolean(e.siren),
-      ramp: Math.max(0, Math.min(1, e.ramp ?? 0)),
-      ...(physics instanceof Plane && physics.spec.retract ? { gr: physics.gear } : {}),
-      ...(e.turret ? { tu: [e.turret.yaw, e.turret.pitch] as [number, number] } : {}),
-    };
-  }
+  if (e) return vehiclePose(game, e, drawn);
   const w = game.walker;
   const t = w.tumble;
   return {
@@ -111,6 +87,45 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     ...(w.grapple ? { gp: [r2(w.grapple.hook.x), r2(w.grapple.hook.y), r2(w.grapple.hook.z)] as [number, number, number] } : {}),
     ...(game.beam ? { bm: [r2(game.beam.to.x), r2(game.beam.to.y), r2(game.beam.to.z)] as [number, number, number] } : {}),
   };
+}
+
+/** A vehicle's pose as this screen draws it: yours, or a police car chasing you. */
+export function vehiclePose(game: Simulation, e: VehicleEntry, drawn: (id: string) => { position: Vec3; rotation: Quat } | null): RidePose | null {
+  const at = drawn(e.id);
+  if (!at) return null;
+  const r = at.rotation;
+  const physics = e.physics;
+  const steer = 'wheels' in physics && physics.wheels[0] ? physics.wheels[0].steer : 0;
+  return {
+    k: 'ride',
+    model: e.model,
+    ...(game.isTownVehicle(e) || (e.pursuer && e !== game.current) ? { vid: e.id } : {}),
+    paint: e.paint ?? null,
+    x: at.position.x,
+    y: at.position.y,
+    z: at.position.z,
+    q: [r.x, r.y, r.z, r.w],
+    yaw: headingOf(r),
+    speed: physics.speed,
+    th: throttleOf(game, e),
+    steer: Math.max(-2, Math.min(2, steer)),
+    siren: Boolean(e.siren),
+    ramp: Math.max(0, Math.min(1, e.ramp ?? 0)),
+    ...(physics instanceof Plane && physics.spec.retract ? { gr: physics.gear } : {}),
+    ...(e.turret ? { tu: [e.turret.yaw, e.turret.pitch] as [number, number] } : {}),
+  };
+}
+
+/** The police cars chasing you and your roadblock, as this screen draws them, for others to see. */
+export function escortPoses(game: Simulation, drawn: (id: string) => { position: Vec3; rotation: Quat } | null): RidePose[] {
+  const w = game.wanted;
+  if (!w) return [];
+  const out: RidePose[] = [];
+  for (const e of [...w.pursuers, ...w.roadblock]) {
+    const p = vehiclePose(game, e, drawn);
+    if (p) out.push(p);
+  }
+  return out;
 }
 
 /** A Walker for the character animation, from a pose on foot; `height` sizes a rag doll (Mr. Hangreen's is bigger). */
@@ -169,7 +184,7 @@ export interface OwnVehicle {
 }
 
 /** A vehicle someone else is driving: the model, with turning wheels and propellers. */
-class RemoteVehicle {
+export class RemoteVehicle {
   readonly rig: VehicleRig;
   private spin = 0;
   /** How far the drawn wheels have turned (see `drawnSpinStep`). */

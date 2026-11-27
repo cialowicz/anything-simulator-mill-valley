@@ -284,6 +284,102 @@ describe('the shared town on the server', () => {
   }, 20_000);
 });
 
+describe('staying in the shared town', () => {
+  /** A town with nothing in it: it only answers with snapshots. */
+  const emptyTown = () => {
+    const events: { id: string; e: { k: string } }[] = [];
+    return {
+      events,
+      town: {
+        hour: 14,
+        pose() {},
+        leave() {},
+        step() {},
+        snapshot: () => ({ t: 0, cars: [], people: [], animals: [], monsters: [], officers: [], planes: [] }),
+        effects: () => [],
+        event: (id: string, e: { k: string }) => void events.push({ id, e }),
+      },
+    };
+  };
+  const standing: FootPose = { k: 'foot', x: 5, y: 0, z: 5, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: 'pistol', pitch: 0, tq: null };
+
+  it('keeps sending snapshots to a device aiming and firing every frame', async () => {
+    const { town, events } = emptyTown();
+    const url = await start({ town, townSendMs: 100 });
+    const sam = client(url, 'token-sam-1', 'Sam');
+    await until(() => sam.id !== null);
+    let snapshots = 0;
+    const add = sam.town.add.bind(sam.town);
+    sam.town.add = (t, s) => {
+      snapshots++;
+      add(t, s);
+    };
+    // Three seconds at 60 frames a second: a gun held up and firing, a pose every fourth frame.
+    for (let frame = 0; frame < 180; frame++) {
+      sam.townEvent({ k: 'menace', o: [5, 1.5, 5], d: [0, 0, -1], r: 20 });
+      sam.townEvent({ k: 'alarm', x: 5, z: 5, r: 40 });
+      if (frame % 4 === 0) sam.sendPose(standing);
+      await new Promise((r) => setTimeout(r, 1000 / 60));
+    }
+    expect(sam.sharedTown).toBe(true);
+    // Ten a second asked for; a busy test machine may manage fewer, but never none for long.
+    expect(snapshots).toBeGreaterThan(15);
+    expect(events.some((e) => e.e.k === 'menace')).toBe(true);
+    expect(events.some((e) => e.e.k === 'alarm')).toBe(true);
+  }, 10_000);
+
+  it('keeps sending snapshots to a device far past the message limit', async () => {
+    const { town } = emptyTown();
+    const url = await start({ town, townSendMs: 50 });
+    const leo = client(url, 'token-leo-1', 'Leo');
+    await until(() => leo.id !== null);
+    leo.sendPose(standing);
+    await until(() => leo.sharedTown);
+    let count = 0;
+    const add = leo.town.add.bind(leo.town);
+    leo.town.add = (t, s) => {
+      count++;
+      add(t, s);
+    };
+    // An old page aiming every frame and more: 100 messages a second, single events unbatched.
+    const flood = setInterval(() => leo.send({ t: 'town', e: { k: 'menace', o: [5, 1.5, 5], d: [0, 0, -1], r: 20 } } as never), 10);
+    const poses = setInterval(() => leo.sendPose(standing), 66);
+    await new Promise((r) => setTimeout(r, 3000));
+    clearInterval(flood);
+    clearInterval(poses);
+    expect(leo.sharedTown).toBe(true);
+    expect(count).toBeGreaterThan(15);
+  }, 10_000);
+
+  it("passes one player's shots, blasts, rockets and chase cars to the other, each once", async () => {
+    const url = await start({ poseMs: 20 });
+    const dad = client(url, 'token-dad-1', 'Dad');
+    const sam = client(url, 'token-sam-1', 'Sam');
+    await until(() => dad.view?.players.length === 2 && sam.id !== null);
+    const cruiser = { k: 'ride' as const, model: 'police', vid: 'police-chase-1', paint: null, x: 20, y: 0, z: 5, q: [0, 0, 0, 1] as [number, number, number, number], yaw: 0, speed: 15, steer: 0, siren: true, ramp: 0 };
+    dad.sendPose(standing, {
+      fx: [
+        { k: 'shot', w: 'pistol', f: [5, 1.4, 5], t: [5, 1.4, -20], h: 'world' },
+        { k: 'blast', at: [5, 0, -20] },
+      ],
+    });
+    // The next pose, before the relay, carries more: both reach Sam. Rockets and chase cars are
+    // as the newest pose has them.
+    dad.sendPose(standing, { fx: [{ k: 'honk' }], rockets: [{ position: { x: 5, y: 2, z: 5 }, velocity: { x: 0, y: 0, z: -80 } }], escorts: [cruiser] });
+    await until(() => sam.fx.length >= 3);
+    dad.sendPose(standing);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(sam.fx.map((f) => f.fx.k)).toEqual(['shot', 'blast', 'honk']);
+    expect(sam.fx.every((f) => f.id === dad.id)).toBe(true);
+    expect(sam.rockets.get(dad.id!)?.list).toEqual([[5, 2, 5, 0, 0, -80]]);
+    const chase = [...sam.escorts.values()];
+    expect(chase.length).toBe(1);
+    expect(chase[0].owner).toBe(dad.id);
+    expect(chase[0].track.sample(chase[0].track.latest)).toMatchObject({ model: 'police', siren: true });
+    expect(dad.fx.length).toBe(0);
+  });
+});
+
 describe('matches on the server', () => {
   it("passes one player's hit to the other, and scores their knockout", async () => {
     const url = await start();

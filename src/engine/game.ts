@@ -24,7 +24,9 @@ import { TouchControls } from '../controls/touch';
 import { showFrameStats } from './frame-stats';
 import { LobbyPanel } from './lobby-panel';
 import { ChatBar } from './chat-bar';
-import { RemotePlayers, localPose } from './remote-players';
+import { RemotePlayers, escortPoses, localPose } from './remote-players';
+import { RemoteFx } from './remote-fx';
+import { FxOutbox } from '../net/outbox';
 import { Simulation } from '../gameplay/simulation';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
@@ -641,7 +643,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   });
   hud.players = () => remotes.markers();
   // Other players' vehicles are solid where they're drawn; not the one you ride in.
-  game.others = { obstacles: (x, z, r) => remotes.obstacles(x, z, r, game.mode === 'passenger' ? game.passenger?.driver : undefined) };
+  // Other players' vehicles, and the police cars chasing them, are solid where they're drawn.
+  game.others = { obstacles: (x, z, r) => [...remotes.obstacles(x, z, r, game.mode === 'passenger' ? game.passenger?.driver : undefined), ...othersFx.obstacles(x, z, r)] };
   // A page older than the game the Mac serves says so, with a reload.
   const staleBanner = document.getElementById('stale-build')!;
   staleBanner.querySelector('button')!.addEventListener('click', () => location.reload());
@@ -807,7 +810,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   extraKeys.KeyH = () => {
     const spec = game.current?.spec;
-    if (game.car) audio.honk(spec?.kind === 'car' && spec.bike === 'bicycle');
+    if (!game.car) return;
+    const bell = spec?.kind === 'car' && spec.bike === 'bicycle';
+    audio.honk(bell);
+    if (lobby.client?.status === 'open') sentFx.honk(bell);
   };
   // Brooding Benevolent Billionaire calls the Nightcar (specs/37-superheroes.md).
   extraKeys.KeyF = () => {
@@ -818,6 +824,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   // Weapons: shots and swings become tracers, puffs and sounds; the hero holds the weapon.
   const effects = new Effects(app);
+  // In the lobby, what you fire and set off goes out with your pose, and others' plays here
+  // (specs/31-multiplayer.md#what-everyone-sees-and-hears).
+  const sentFx = new FxOutbox();
+  const othersFx = new RemoteFx(app, world, () => lobby.client, effects, audio, (id) => remotes.poseOf(id));
   let lastShot = -Infinity,
     lastSwing = -Infinity,
     wasReloading = false;
@@ -829,6 +839,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   let lastBeam = -Infinity;
   const fireworks = () => {
     const fired = new Set<string>();
+    const sharing = lobby.client?.status === 'open';
     for (const shot of game.shots) {
       if (shot.weapon === 'web') {
         // A web from Webshot's hand: a strand for a moment, his arm out, and a thwip.
@@ -854,6 +865,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       // A hand gun's flash starts at its drawn muzzle (in first person the hero isn't drawn).
       const muzzle = shot.weapon === 'pistol' || shot.weapon === 'shotgun' || shot.weapon === 'rifle' || shot.weapon === 'rpg' ? walker.muzzle() : null;
       effects.shot(muzzle ? { ...shot, from: muzzle } : shot);
+      if (sharing) sentFx.shot(muzzle ? { ...shot, from: muzzle } : shot);
       if (shot.weapon !== 'bat' && !fired.has(shot.weapon)) {
         fired.add(shot.weapon);
         audio.gunshot(shot.weapon);
@@ -863,8 +875,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     game.shots.length = 0;
     // Rockets in flight, their bursts, and an empty mount's click.
-    effects.rockets(game.rockets, 1 / 60);
+    effects.rockets([...game.rockets, ...othersFx.rockets()], 1 / 60);
     for (const b of game.blasts) {
+      if (sharing) sentFx.blast(b);
       if (b.big || b.shell) effects.explosion(b.at);
       else effects.blast(b.at);
       audio.boom(b.at, b.big, b.shell);
@@ -1017,6 +1030,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       const pose = remotes.poseOf(m.id);
       if (m.id !== riding && pose?.k === 'ride' && pose.siren) wailing(`player siren ${m.id}`, { x: pose.x, y: pose.y + 1, z: pose.z });
     }
+    // The police chasing other players.
+    for (const s of othersFx.sirens()) wailing(s.key, s.at);
     const state: SoundState = { ...silentState, paused: game.paused, traffic: nearest, aircraft, sirens, siren: !!c?.siren || (ridePose?.k === 'ride' && ridePose.siren) };
     const p = c?.physics;
     // A turret's motor, by how fast it's turning (specs/39-military-vehicles.md#sounds).
@@ -1294,7 +1309,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (poseTime >= 1 / 15 && lobby.client?.status === 'open') {
       poseTime = 0;
       const pose = localPose(game, drawnVehicle, hold());
-      if (pose) lobby.client.sendPose(pose);
+      if (pose) lobby.client.sendPose(pose, { fx: sentFx.take(), rockets: game.rockets, escorts: escortPoses(game, drawnVehicle) });
     }
     const tumbling = game.walker.tumble !== null || game.walker.getUp < 1;
     // On a bike your character rides it, seen from outside.
@@ -1373,6 +1388,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     scenery.update(eye, 2, elapsed);
     signals.update(eye, traffic.time);
     listen(eye, dt);
+    othersFx.update(dt, eye);
     fireworks();
     effects.update(dt);
     monsterActors.update(dt, eye, quality.detail > 1000 ? 400 : 250);
@@ -1408,5 +1424,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

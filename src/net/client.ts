@@ -2,10 +2,11 @@
 // lobby and chat, and reconnects after a drop (an iPad going to sleep) until told to stop.
 // Only erasable TypeScript and .ts imports, so Node can run it too.
 import type { ChatLine, LobbyView } from './lobby.ts';
-import { PoseTrack, ServerClock, presenceRules, type NetPose } from './presence.ts';
+import { PoseTrack, ServerClock, presenceRules, type NetPose, type RidePose } from './presence.ts';
+import { TownOutbox, fitPose, type NetFx, type NetRocket } from './outbox.ts';
 import type { ClientMessage, ServerMessage } from './protocol.ts';
 import { skyNow, type LocalSky, type SkyState } from './town-clock.ts';
-import { TownFeed, type NetTakenCar, type TownEffect } from './town-net.ts';
+import { TownFeed, type NetTakenCar, type TownEffect, type TownEvent } from './town-net.ts';
 import { staleBuild } from './build.ts';
 
 export type LobbyStatus = 'connecting' | 'open' | 'closed' | 'refused';
@@ -21,6 +22,10 @@ interface Options {
 }
 
 const chatKept = 50;
+/** Others' effects kept waiting to be played. */
+const fxKept = 200;
+/** Seconds a chase car missing from its owner's updates is kept. */
+const escortKept = 2;
 
 export class LobbyClient {
   id: string | null = null;
@@ -51,6 +56,14 @@ export class LobbyClient {
   onEffects?: (list: TownEffect[]) => void;
   /** The NPC car you asked to take, or null if it was gone. */
   onTook?: (id: number, car: NetTakenCar | null) => void;
+  /** Effects others set off (shots, blasts, horns), stamped with their pose's server time, oldest first; the game plays and removes them. */
+  readonly fx: { id: string; time: number; fx: NetFx }[] = [];
+  /** Others' rockets in flight, by player: the server time of the pose they came with. */
+  readonly rockets = new Map<string, { time: number; list: NetRocket[] }>();
+  /** The police cars chasing others, by `player vehicle-id`. */
+  readonly escorts = new Map<string, { owner: string; track: PoseTrack }>();
+  /** What you did to the town, sent in a batch with each pose. */
+  private readonly outbox = new TownOutbox();
   /** Local seconds, for the server clock. */
   private readonly local = () => performance.now() / 1000;
   private socket: WebSocket | null = null;
@@ -100,9 +113,20 @@ export class LobbyClient {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(m));
   }
 
-  sendPose(p: NetPose) {
+  /** Something you did to the shared town: it goes out with the next pose. */
+  townEvent(e: TownEvent) {
+    this.outbox.push(e);
+  }
+
+  /**
+   * Where you are, with what you fired and set off since the last pose, your rockets in flight
+   * and the police chasing you (cut to fit); then the batch of town events waiting.
+   */
+  sendPose(p: NetPose, extras: { fx?: NetFx[]; rockets?: Parameters<typeof fitPose>[2]; escorts?: RidePose[] } = {}) {
     this.riding = p.k === 'seat' ? p.of : null;
-    this.send({ t: 'pose', p });
+    this.send({ t: 'pose', ...fitPose(p, extras.fx ?? [], extras.rockets ?? [], extras.escorts ?? []) });
+    const list = this.outbox.flush(this.local());
+    if (list.length) this.send({ t: 'town', list });
   }
 
   /** The server's time now, by this device's estimate. */
@@ -147,6 +171,10 @@ export class LobbyClient {
     this.sky = null;
     this.riding = null;
     this.town = new TownFeed();
+    this.outbox.clear();
+    this.fx.length = 0;
+    this.rockets.clear();
+    this.escorts.clear();
     this.changed();
   }
 
@@ -224,12 +252,22 @@ export class LobbyClient {
       case 'poses':
         this.clock.observe(m.time, this.local());
         this.heard = Math.max(this.heard, m.time);
-        for (const { id, time, p } of m.list) {
+        for (const { id, time, p, fx, rk, es } of m.list) {
           if (id === this.id) continue;
           let track = this.tracks.get(id);
           if (!track) this.tracks.set(id, (track = new PoseTrack()));
           track.push(time, p);
+          for (const f of fx ?? []) this.fx.push({ id, time, fx: f });
+          if (rk) this.rockets.set(id, { time, list: rk });
+          for (const pose of es ?? []) {
+            const key = `${id} ${pose.vid}`;
+            let e = this.escorts.get(key);
+            if (!e) this.escorts.set(key, (e = { owner: id, track: new PoseTrack() }));
+            e.track.push(time, pose);
+          }
         }
+        if (this.fx.length > fxKept) this.fx.splice(0, this.fx.length - fxKept);
+        for (const [key, e] of this.escorts) if (e.track.latest < m.time - escortKept) this.escorts.delete(key);
         // Poses come 15 times a second: no change callback, the renderer reads them each frame.
         return;
       case 'town':

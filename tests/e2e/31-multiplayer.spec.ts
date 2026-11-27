@@ -469,6 +469,46 @@ test('one town for everyone: two players see the same townspeople, and one knock
   await expect.poll(async () => (await where(vic, person.id))?.down, { timeout: 30_000 }).toBe(true);
 });
 
+test("what one player fires shows on the other's screen, and a gun held up doesn't cost the shared town", async ({ browser, browserName }) => {
+  test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
+  type Fx = {
+    game: { shared?: unknown; walker: { x: number; y: number; z: number; yaw: number } };
+    othersFx: { played: { shots: number; lastShot: string | null } };
+  };
+  const sim = <T,>(page: Page, f: () => T) => page.evaluate(f);
+  const ann = await joinAs(browser, 'Ann', 'touch');
+  const cal = await joinAs(browser, 'Cal', 'touch');
+  for (const page of [ann, cal]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+  }
+  for (const page of [ann, cal]) await expect.poll(() => sim(page, () => !!(window as unknown as { simulator: Fx }).simulator.game.shared), { timeout: 60_000 }).toBe(true);
+  // Cal stands 8 m in front of Ann.
+  const spot = await sim(ann, () => {
+    const w = (window as unknown as { simulator: Fx }).simulator.game.walker;
+    return { x: w.x - Math.sin(w.yaw) * 8, y: w.y, z: w.z - Math.cos(w.yaw) * 8 };
+  });
+  await cal.evaluate((p) => Object.assign((window as unknown as { simulator: Fx }).simulator.game.walker, p), spot);
+  // Ann draws her pistol and holds it up a while (it used to drop her out of the shared town).
+  await ann.bringToFront();
+  await ann.getByRole('button', { name: 'Actions' }).click();
+  await ann.getByRole('menu', { name: 'Actions' }).getByRole('menuitem', { name: 'Pistol' }).click();
+  const fire = ann.getByRole('button', { name: 'Fire' });
+  await expect(fire).toBeVisible();
+  await ann.waitForTimeout(3000);
+  expect(await sim(ann, () => !!(window as unknown as { simulator: Fx }).simulator.game.shared)).toBe(true);
+  // She fires: Cal's screen shows the shot.
+  await fire.hover();
+  await ann.mouse.down();
+  await ann.waitForTimeout(400);
+  await ann.mouse.up();
+  await expect.poll(() => sim(cal, () => (window as unknown as { simulator: Fx }).simulator.othersFx.played.shots), { timeout: 30_000 }).toBeGreaterThan(0);
+  expect(await sim(cal, () => (window as unknown as { simulator: Fx }).simulator.othersFx.played.lastShot)).toBe('pistol');
+  for (const page of [ann, cal]) expect(await sim(page, () => !!(window as unknown as { simulator: Fx }).simulator.game.shared)).toBe(true);
+});
+
 test('capture the flag: both start at their bases, Red knocks Blue out, and Red captures Blue’s flag', async ({ browser, browserName }) => {
   test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
   type Spot = { x: number; z: number };

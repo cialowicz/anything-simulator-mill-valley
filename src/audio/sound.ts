@@ -6,6 +6,8 @@ import { mixFor, attenuate, turboprops, wailHigh, wailLow, wailPeriod, type Engi
 import { Picker, loops, pitchFor, samples, stepsOn, type LoopName, type SampleName } from './samples';
 import { impulse, toListener, type Vec } from './spatial';
 import { crashLayers, monsterCall, type Voice } from './events';
+import { shotHeard } from './remote-sound';
+import type { FxWeapon } from '../net/outbox';
 import type { Surface } from '../physics/world';
 import type { MonsterKind } from '../gameplay/monsters';
 import engineWorklet from './engine-worklet.ts?worker&url';
@@ -739,6 +741,14 @@ export class SoundSystem {
     this.burst(shape.level, shape.crack, shape.tail, 'bandpass');
     this.burst(shape.level * 0.9, 400, shape.tail * 0.6);
     this.tone(shape.thump, shape.level * 0.6, 0.12);
+  }
+
+  /** Another player's gunshot from where it was fired (see `shotHeard`), or a fading crack if its recording isn't loaded. */
+  shotAt(weapon: FxWeapon, at: Vec) {
+    if (!this.ctx) return;
+    const heard = shotHeard(weapon, this.distanceTo(at));
+    if (!heard) return;
+    if (!this.play(heard.sample, heard.level, at, heard.pitch)) this.burst(heard.level * 0.8, 1800, 0.25, 'bandpass');
   }
 
   /**
