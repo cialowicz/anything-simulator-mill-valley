@@ -379,6 +379,8 @@ describe("the speedboat's recorded idle", () => {
     expect(idle.loops.v8idle.gain).toBeGreaterThan(0);
     expect(idle.loops.v8idle.rate).toBeCloseTo(e.idle / v8IdleRpm, 6);
     expect(idle.engine.recorded).toBe(1);
+    // Loud enough for the lope to carry: well over twice the modeled idle it stands in for.
+    expect(idle.loops.v8idle.gain).toBeGreaterThan(2.5 * idle.engine.gain);
     // Off idle it fades out, played a little faster; flat out it's the modeled engine alone.
     expect(low.loops.v8idle.gain).toBeLessThan(idle.loops.v8idle.gain);
     expect(low.loops.v8idle.rate).toBeGreaterThan(idle.loops.v8idle.rate);
