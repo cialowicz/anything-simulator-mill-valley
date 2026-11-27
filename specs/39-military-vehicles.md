@@ -86,13 +86,13 @@ An F-16 Fighting Falcon: a single-seat fighter with a bubble canopy, a chin inta
 
 ## At Richardson Bay Airfield
 
-A detachment from the base, on the free end of the apron past the A-37B, all facing the runway:
+A detachment from the base, on the free end of the apron past the A-37B, all facing the runway, and all clear of the civilian flight line, where the A-37B taxis along to the end of the apron:
 
-- Two F-16s side by side in the apron's middle row, beside the A-37B.
-- Two Apaches past them, one near the runway side of the apron and one near the back, at the apron's end.
-- Two Humvees in front of the F-16s, by the runway side of the apron.
+- Two F-16s side by side on the runway side of the flight line, beside the A-37B.
+- Two Humvees beside them, toward the apron's end.
+- Two Apaches behind the flight line, near the back of the apron, where they lift off.
 
-Each sits wholly on the apron, at least 1 m beyond every other vehicle's reach and 2 m from every building.
+Each sits wholly on the apron, at least 1 m beyond every other vehicle's reach and 2 m from every building. Every airplane on the apron has a clear way straight ahead to the runway, as wide as its wingspan and 2 m more each side, and the flight line is clear past the A-37B to the end of the apron and on.
 
 ## At the police station
 
@@ -118,7 +118,7 @@ A tank and a Humvee park out front of the Mill Valley Police Department, after i
 | The F-16 (`military-vehicles.test.ts`) | It's a 1-seat jet of 12 t, toughness 200, with retractable gear (4 s). Full throttle down a runway lifts it off within 1200 m, and in level flight it passes 300 m/s. Holding the click fires about 33 rounds a second from the left wing root along the nose; a round bursting beside a person knocks them over. |
 | Sidewinders (`missiles.test.ts`) | The seeker picks the target nearest the nose within 12° and 3 km (not one 15° off, nor one 4 km out or 50 m away). In the game, a car 1 km ahead locks after 1 s, not before; turning 25° away loses the lock. Locked, a missile hits a car driving across its path 1.5 km away and blows it up; fired without a lock it flies straight along the nose. Missiles leave the wingtips in turn, 1.5 s apart. |
 | F-16s at the base (`military-base.test.ts`) | Three F-16s stand inside the three westernmost shelters, noses toward the runway, their wings and tails clear of the shelter walls. |
-| Richardson Bay (`military-base.test.ts`) | Two Humvees, two Apaches and two F-16s stand wholly on the apron, facing the runway, off the runway, clear of its buildings by 2 m and of every other vehicle by 1 m beyond both reaches. |
+| Richardson Bay (`military-base.test.ts`) | Two Humvees, two Apaches and two F-16s stand wholly on the apron, facing the runway, off the runway, clear of its buildings by 2 m and of every other vehicle by 1 m beyond both reaches. Every airplane there has a clear way straight ahead to the runway, its wingspan and 2 m each side wide, and the A-37B's lane along the flight line is clear to the apron's end and 200 m on. |
 | The police station (`police.test.ts`) | A tank and a Humvee park within 60 m of the station's door, off the road, out of buildings, on ground level within 0.6 m, clear of the officers and the other cars. |
 | Apaches at the base (`military-base.test.ts`) | Three Apaches stand on the three helipads, their rotors clear of every building and of each other. |
 | In the browser (e2e) | Fast-travel to the base, get into a tank: its turbine plays, and the line of sight starts more than 1 m over its turret. Look right: the turret turns, its motor whirring. Click: a shell flies, the panel shows **Reloading…** and the cannon (or the shell's burst) is heard. Get into an Apache: the panel shows the chain gun. At Richardson Bay Airfield there are two F-16s, two Apaches and two Humvees, and an F-16 there shows its Vulcan. The police station has its tank and Humvee. |

@@ -265,4 +265,48 @@ describe('military vehicles at Richardson Bay Airfield', () => {
       for (const w of layout.vehicles) if (w !== v) expect(Math.hypot(w.x - v.x, w.z - v.z), `${v.id} and ${w.id}`).toBeGreaterThan(r + reach(w) + 1);
     }
   });
+
+  /** Vehicles whose reach comes within `half` of the stretch from `from` to `to` (each a point in the runway's frame). */
+  const inTheWay = (from: { t: number; s: number }, to: { t: number; s: number }, half: number, except: string) => {
+    const frame = baseFrame(field);
+    const dt = to.t - from.t,
+      ds = to.s - from.s;
+    const l2 = dt * dt + ds * ds;
+    return layout.vehicles.filter((w) => {
+      if (w.id === except) return false;
+      const p = frame.local(w.x, w.z);
+      const k = Math.max(0, Math.min(1, ((p.t - from.t) * dt + (p.s - from.s) * ds) / l2));
+      return Math.hypot(p.t - (from.t + dt * k), p.s - (from.s + ds * k)) < half + reach(w);
+    });
+  };
+  const airplanes = () =>
+    layout.vehicles.filter((v) => {
+      const s = specs[v.model];
+      const p = baseFrame(field).local(v.x, v.z);
+      return s.kind === 'plane' && !s.rotor && Math.abs(p.t) < 200 && p.s > 0 && p.s < 250;
+    });
+
+  it('leaves every airplane a clear way straight ahead to the runway, a wingspan and 2 m wide', () => {
+    const frame = baseFrame(field);
+    expect(airplanes().map((v) => v.id).sort()).toEqual(['cargo', 'jet', 'plane', 'rb-f16-0', 'rb-f16-1']);
+    for (const v of airplanes()) {
+      const spec = specs[v.model] as PlaneSpec;
+      const at = frame.local(v.x, v.z);
+      expect(Math.abs(frame.turn(v.yaw)), v.id).toBeLessThan(1e-3);
+      const half = spec.wingspan / 2 + 2;
+      // From its nose to the runway's edge.
+      const nose = { t: at.t, s: at.s - spec.length / 2 };
+      expect(inTheWay(nose, { t: at.t, s: field.width / 2 }, half, v.id).map((w) => w.id), v.id).toEqual([]);
+    }
+  });
+
+  it("keeps the flight line's lane clear past the A-37B to the end of the apron, where it taxis out", () => {
+    const frame = baseFrame(field);
+    const jet = layout.vehicles.find((v) => v.id === 'jet')!;
+    const at = frame.local(jet.x, jet.z);
+    const end = Math.max(...field.apron.map((p) => frame.local(p.x, p.z).t));
+    const half = (specs.jet as PlaneSpec).wingspan / 2 + 2;
+    // From just right of where it turns (the arrival's SUV waits off its left wingtip).
+    expect(inTheWay({ t: at.t + 4, s: at.s }, { t: end + 200, s: at.s }, half, 'jet').map((w) => w.id)).toEqual([]);
+  });
 });

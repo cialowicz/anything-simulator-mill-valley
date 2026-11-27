@@ -138,13 +138,16 @@ export function airfieldMilitarySpots(af: Airfield) {
   const frame = baseFrame(af);
   const near = { x: (af.apron[0].x + af.apron[1].x) / 2, z: (af.apron[0].z + af.apron[1].z) / 2 };
   const edge = frame.local(near.x, near.z).s;
+  // Clear of the civilian flight line (35 m out), where the A-37B taxis along to the end of
+  // the apron: the F-16s and Humvees in a row on its runway side, each airplane with a clear
+  // way straight ahead to the runway, and the Apaches behind the line, where they lift off.
   const row: { model: 'humvee' | 'apache' | 'f16'; t: number; depth: number }[] = [
-    { model: 'f16', t: 45, depth: 35 },
-    { model: 'f16', t: 62, depth: 35 },
-    { model: 'apache', t: 80, depth: 20 },
-    { model: 'apache', t: 80, depth: 52 },
-    { model: 'humvee', t: 40, depth: 11 },
-    { model: 'humvee', t: 48, depth: 11 },
+    { model: 'f16', t: 45, depth: 12 },
+    { model: 'f16', t: 62, depth: 12 },
+    { model: 'apache', t: 55, depth: 58 },
+    { model: 'apache', t: 75, depth: 58 },
+    { model: 'humvee', t: 75, depth: 12 },
+    { model: 'humvee', t: 82, depth: 12 },
   ];
   return row.map(({ model, t, depth }, i) => ({ id: `rb-${model}-${i % 2}`, model, ...frame.world(t, edge + depth), yaw: frame.facing }));
 }
