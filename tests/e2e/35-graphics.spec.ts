@@ -184,6 +184,70 @@ test('flat out, the view widens and speed lines streak past its edges, and both 
   expect(slow.lines).toBe(0);
 });
 
+test('in a storm, rain beads on the windshield seen from the driver’s seat, the wipers sweep it, and it’s gone outside', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await openSettings(page);
+  await page.getByLabel('Weather').selectOption('stormy');
+  await captureMouse(page, 'Resume');
+  type Wet = { windshield: { glass: { drops: unknown[]; wiper: number } }; game: import('../../src/gameplay/simulation').Simulation };
+  const glass = () =>
+    page.evaluate(() => {
+      const { windshield, game } = (window as unknown as { simulator: Wet }).simulator;
+      return { drops: windshield.glass.drops.length, wiper: windshield.glass.wiper, first: game.firstPerson, shown: !document.getElementById('windshield')!.hidden };
+    });
+  // Into the driver's seat view.
+  for (let i = 0; i < 4 && !(await glass()).first; i++) {
+    await page.keyboard.press('v');
+    await advanceTime(page, 50);
+  }
+  expect((await glass()).first).toBe(true);
+  let seen = { drops: 0, wiper: -1, shown: false };
+  for (let i = 0; i < 20 && !(seen.drops > 0 && seen.wiper >= 0); i++) {
+    await advanceTime(page, 200);
+    const g = await glass();
+    seen = { drops: Math.max(seen.drops, g.drops), wiper: Math.max(seen.wiper, g.wiper), shown: seen.shown || g.shown };
+  }
+  expect(seen.drops).toBeGreaterThan(0);
+  expect(seen.wiper).toBeGreaterThanOrEqual(0);
+  expect(seen.shown).toBe(true);
+  // Back to the chase view: no glass in the way.
+  for (let i = 0; i < 4 && (await glass()).first; i++) {
+    await page.keyboard.press('v');
+    await advanceTime(page, 50);
+  }
+  expect(await glass()).toMatchObject({ drops: 0, shown: false });
+});
+
+test('by day the clouds drift with the wind and shade the ground, with no shader errors; at night there are no shadows', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /compile|shader|link/i.test(m.text())) errors.push(m.text());
+  });
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  type Cloudy = Sim & { clouds: { drift: { x: number; z: number }; shade: number } };
+  const clouds = () => page.evaluate(() => {
+    const c = (window as unknown as { simulator: Cloudy }).simulator.clouds;
+    return { x: c.drift.x, z: c.drift.z, shade: c.shade };
+  });
+  await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.clock.follow(12, 'cycle'));
+  await advanceTime(page, 300);
+  const a = await clouds();
+  await advanceTime(page, 3000);
+  const b = await clouds();
+  expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(0.5);
+  expect(b.shade).toBeGreaterThan(0.1);
+  await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.clock.follow(1, 'cycle'));
+  await advanceTime(page, 300);
+  expect((await clouds()).shade).toBe(0);
+  expect(errors).toEqual([]);
+});
+
 test('a handbrake turn in the Maluch leaves skid marks on the road', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

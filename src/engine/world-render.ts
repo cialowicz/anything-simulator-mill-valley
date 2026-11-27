@@ -1,6 +1,7 @@
 // Draws Mill Valley: terrain chunks with distance-based detail, roads, buildings and creeks
 // built per chunk as the camera approaches, an instanced forest, water, sky, clouds and the
 // airfield, race and harbor props.
+import { cloudLayout, type Cloud } from '../gameplay/cloud-shadows';
 import {
   type AppBase,
   BoundingBox,
@@ -762,14 +763,19 @@ export class WorldRenderer {
     }
   }
 
+  /** The clouds, laid out as their shadows are (specs/35-graphics.md#cloud-shadows), and their drifting mesh. */
+  clouds: Cloud[] = [];
+  private cloudEntity?: Entity;
+
+  /** Moves the clouds with the wind. */
+  driftClouds(x: number, z: number) {
+    this.cloudEntity?.setLocalPosition(x, 0, z);
+  }
+
   private buildClouds() {
     const clouds = new MeshData();
-    const t = this.world.terrain;
-    for (let k = 0; k < 34; k++) {
-      const x = t.minX - 1500 + hash(k, 1, 41) * (t.maxX - t.minX + 3000);
-      const z = t.minZ - 1500 + hash(k, 2, 41) * (t.maxZ - t.minZ + 3000);
-      const y = 1050 + hash(k, 3, 41) * 450;
-      const size = 90 + hash(k, 4, 41) * 140;
+    this.clouds = cloudLayout(this.world.terrain);
+    for (const { x, y, z, size } of this.clouds) {
       const white = { bottom: 0xd9e2e6, top: 0xffffff };
       clouds.blob(x, y, z, size, size * 0.28, size * 0.6, white, 7);
       clouds.blob(x + size * 0.5, y + size * 0.08, z + size * 0.1, size * 0.55, size * 0.25, size * 0.45, white, 6);
@@ -777,6 +783,7 @@ export class WorldRenderer {
     }
     const entity = meshEntity(this.app.graphicsDevice, 'Clouds', clouds, { castShadows: false, receiveShadows: false });
     this.root.addChild(entity);
+    this.cloudEntity = entity;
   }
 }
 

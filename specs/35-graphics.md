@@ -78,6 +78,18 @@ The iPads set the budget. An iPad mini 6 has 4 GB, and Safari closes a tab that 
 - **The view widens with speed.** Going really fast, the view widens by up to 12°, easing in and out over about a second: in an airplane from 90 m/s (full at 230 m/s, an F-16 flat out), in Steelsuit's boost from 12 m/s (full at 50 m/s), and a little in the fastest cars and boats, from 33 m/s (up to half at 60 m/s). Everyday speeds show nothing, and neither does a zoomed scope or binoculars, or riding along as a passenger.
 - **Speed lines.** Past a quarter of the way, thin pale streaks fly out from the middle of the view at its edges, stronger the faster you go, leaving the center clear. With reduced motion they don't spin.
 
+## Rain on the windshield
+
+- From the driver's seat of a closed car, or a cockpit, in the rain, drops land on the glass between you and the view: more the harder it rains, up to 90 at once. Standing still the bigger ones run down; past 9 m/s the airflow blows them up and out across the glass. Each lasts up to 6 s, so the glass dries soon after the rain stops.
+- A car's wipers come on in the rain and sweep the glass every 1.2 s from one side to the other and back, clearing the drops they pass over. Aircraft have none: the airflow does it.
+- Only looking out through glass: not from a chase view, a bike, a boat's helm or an open car. Leaving the seat's view clears it.
+
+## Cloud shadows
+
+- The sky's 60 puffy clouds, 1–1.5 km up, drift with the wind at six tenths of its speed, wrapping round once they've crossed the map.
+- Each throws a soft shadow onto whatever is under it (ground, roads, buildings, cars, people), away from the sun by its height, so the shadows slide over the hills as the clouds go. Shadows darken direct sunlight by up to 30% at noon in fair weather, less as the sun sets, not at all at night or under a storm's overcast. They fade out between 3 and 7 km away, so distant hills don't go blotchy through the haze, and nothing above 950 m (the clouds themselves) is shaded.
+- The shader looks only at the 16 shadows nearest the camera.
+
 ## Acceptance checks
 
 These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
@@ -91,6 +103,8 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 | Brake lamps (`models.test.ts`) | Every car and motorcycle has red brake lamps at its tail, no farther forward than the taillights; a bicycle has none. |
 | Camera shake (`shake.test.ts`) | Still with nothing going on. A big blast 10 m away shakes harder than one 50 m away or a small one at 10 m; past 90 m, not at all; never over 3°. Gone within 2.5 s. A landing at 5 m/s doesn't shake, at 18 m/s it does, and so does a 25 m/s crash. Trauma never passes 1. With reduced motion, never. |
 | Speed (`rush.test.ts`) | Walking, driving at 25 m/s and a light plane at 60 m/s: nothing. A jet at 150 m/s some, at 250 m/s over 0.8, and never over 1. Steelsuit cruising at 40 m/s nothing, boosting at 45 m/s over 0.6. A boat at 47 m/s a little, and on the ground never over 0.5. |
+| Windshield (`windshield.test.ts`) | Dry, no drops; a downpour fills the glass toward 90, light rain less. Standing still drops run down; at 30 m/s up. Once the rain stops they're gone within 7 s. One sweep of the wipers clears more than 70% of the lower glass. |
+| Cloud shadows (`cloud-shadows.test.ts`) | The layout is the same every time, 60 clouds over the map and 1.5 km past it, above 1 km. The drift follows the wind and wraps within the map's span. A shadow falls away from the sun by the cloud's height, and only the nearest few are sent. Shade is over 0.15 at noon, at most 0.3, and none at night or in a storm. |
 | Haze | The haze color is bluer than the horizon at noon and the same as the horizon at night. |
 | Skid marks | A squealing wheel sliding at 4 m/s lays a segment every 0.3 m, darker than one sliding at 2.6 m/s; at 2 m/s, on dirt, or not squealing, none. Marks fade over their last 10 s and are gone after 40 s. Never more than 600 segments. |
 | Dust | In clear weather a car at 10 m/s on dirt puffs dust; on pavement, or at 3 m/s on dirt, it doesn't. Puffs fade out by 1.5 s; never more than 120. |
@@ -99,6 +113,7 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 | Spray | A boat at 6 m/s on the water sprays; one at 2 m/s, or a car on land, doesn't. |
 | Scenery copies (`scenery-memory.test.ts`) | A mesh whose copy is let go has no copy in ordinary memory and is no longer on the engine's restore list. It can still be destroyed, and the memory count goes back to where it was. A graphics reset doesn't touch it. A mesh that keeps its copy is restored as before. |
 | In the browser (e2e, `35-graphics.spec.ts`) | Once the town is built, its scenery keeps less than 10 MB of copies in ordinary memory. After a simulated graphics reset the terrain, roads and buildings around you are rebuilt and drawn, with no errors. |
+| In the browser (e2e, `35-graphics.spec.ts`) | In a storm, from the driver's seat, drops gather on the glass and the wipers sweep; back in the chase view the glass is gone. By day the clouds drift over 3 s and shade the ground, at night not, with no shader errors. |
 | In the browser (e2e, `35-graphics.spec.ts`) | Kept at 60 m/s for a couple of seconds, the view is over 3° wider and speed lines show; braking to a stop, both are gone 3 s later. |
 | In the browser (e2e, `35-graphics.spec.ts`) | At the wheel standing still your brake lamps are lit; driving on with the gas they go out; braking lights them again; and the nearest car in traffic, stopped, lights its own. |
 | In the browser (e2e, `35-graphics.spec.ts`) | High graphics turns on bloom at night, and Low turns it off. Driving at night on High, the beam casts shadows from a 2048 map; on Low it doesn't. Traffic shows its headlight pools at night and not by day. Skidding the Maluch leaves marks on the road. Driving fast on a wet road throws spray, and the physics feels the wet. |
