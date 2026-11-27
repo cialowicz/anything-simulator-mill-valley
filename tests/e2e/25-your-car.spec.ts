@@ -59,6 +59,7 @@ test('make a car yours at a garage, watch it go home, then pick another from the
   // Pick a dirt bike from the pause menu.
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu')).toBeVisible();
+  await page.getByRole('tab', { name: 'You' }).click();
   await page.locator('#your-car').selectOption('dirtBike');
   mine = await yours(page);
   expect(mine).toMatchObject({ model: 'dirtBike', paint: undefined });

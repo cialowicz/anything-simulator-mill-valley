@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openSettings, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -33,4 +34,39 @@ test('the loading bar fills as the map downloads and the town is built, then giv
   expect(seen.value.at(-1)).toBe(100);
   expect(seen.text.some((t) => /^Downloading Mill Valley… \d+ of \d+ MB$/.test(t))).toBe(true);
   for (const stage of ['Reading the map…', 'Building the town…', 'Waking up the townspeople…']) expect(seen.text).toContain(stage);
+});
+
+test('the menu keeps its parts in tabs, and pausing turns it into a pause menu with places to jump to', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  const tab = (name: string) => page.getByRole('tab', { name });
+  await startPlaying(page, browserName, '?quality=low&traffic=off', async () => {
+    // Before playing: the Play tab, with where you start.
+    await expect(tab('Play')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByLabel('Start at')).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Play as' })).toBeVisible();
+    await expect(page.getByLabel('Graphics')).toBeHidden();
+    await openSettings(page);
+    await expect(page.getByLabel('Graphics')).toBeVisible();
+    await expect(page.getByLabel('Start at')).toBeHidden();
+    await tab('Controls').click();
+    await expect(page.getByRole('tabpanel', { name: 'Controls' })).toContainText('Z then 1–4');
+    await expect(page.getByLabel('Graphics')).toBeHidden();
+    // The arrow keys step through the tabs.
+    await tab('Controls').press('ArrowLeft');
+    await expect(tab('Settings')).toBeFocused();
+    await expect(tab('Settings')).toHaveAttribute('aria-selected', 'true');
+    await tab('Settings').press('Home');
+    await expect(tab('Play')).toHaveAttribute('aria-selected', 'true');
+  });
+  await expect(page.locator('#menu')).toBeHidden();
+  // Paused: Paused, Resume, a smaller title and the Travel tab with places to jump to.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#menu')).toBeVisible();
+  await expect(page.locator('#menu-mode')).toHaveText('Paused');
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
+  await expect(tab('Travel')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('navigation', { name: 'Fast travel' }).getByRole('button')).not.toHaveCount(0);
+  await expect(page.getByLabel('Start at')).toBeHidden();
+  await openSettings(page);
+  await expect(page.getByLabel('Graphics')).toBeVisible();
 });

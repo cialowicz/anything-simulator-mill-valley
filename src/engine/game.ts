@@ -1276,7 +1276,6 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   }
   // Where you start, picked in the start menu (and remembered): you go there at once, so the
   // town loads around it while the menu is up.
-  const startLabel = document.getElementById('start-label')!;
   const startAt = document.getElementById('start-at') as HTMLSelectElement;
   layout.places.forEach(({ name }, i) => {
     const option = document.createElement('option');
@@ -1334,8 +1333,6 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     elapsed = 0,
     skyTime = 0;
   function frame(dt: number) {
-    places.hidden = !played;
-    startLabel.hidden = played;
     touchControls.update();
     game.flight = flightMode(flightSetting, controls.touch);
     syncSharedTown();

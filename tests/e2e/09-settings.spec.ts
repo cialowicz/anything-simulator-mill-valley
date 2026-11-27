@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, startPlaying, waitForPlay } from './controls';
+import { advanceTime, startPlaying, waitForPlay, openSettings } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -18,7 +18,7 @@ test('lower the graphics and turn traffic off from the menu, and keep the choice
 
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu')).toBeVisible();
-  await page.locator('#settings-panel summary').click();
+  await openSettings(page);
   await page.getByLabel('Graphics').selectOption('low');
   await page.getByLabel('Traffic').uncheck();
   await expect(page.locator('#settings output').first()).toHaveText('100%');
@@ -27,7 +27,7 @@ test('lower the graphics and turn traffic off from the menu, and keep the choice
 
   await page.reload();
   await waitForPlay(page);
-  await page.locator('#settings-panel summary').click();
+  await openSettings(page);
   await expect(page.getByLabel('Graphics')).toHaveValue('low');
   await expect(page.getByLabel('Traffic')).not.toBeChecked();
 });
@@ -39,12 +39,12 @@ test.describe('on a touch screen', () => {
     test.setTimeout(120_000);
     await page.goto('/');
     await waitForPlay(page);
-    await page.locator('#settings-panel summary').click();
+    await openSettings(page);
     await expect(page.getByLabel('Graphics')).toHaveValue('low');
     await page.getByLabel('Graphics').selectOption('medium');
     await page.reload();
     await waitForPlay(page);
-    await page.locator('#settings-panel summary').click();
+    await openSettings(page);
     await expect(page.getByLabel('Graphics')).toHaveValue('medium');
   });
 });

@@ -1,6 +1,7 @@
 import { Simulation } from '../gameplay/simulation';
 import type { WeaponId } from '../gameplay/weapons';
 import { inputMode, playMode } from './input-mode';
+import { bindMenuTabs } from '../engine/menu-tabs';
 
 /**
  * `extra` maps key codes to actions, like H for the horn or Tab for the map. `intercept` may
@@ -17,6 +18,9 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   const hud = document.getElementById('hud')!;
   const pauseButton = document.getElementById('pause')!;
   const bigmap = document.getElementById('bigmap')!;
+  // The menu's tabs, and its look as a pause menu once you've played (specs/41-menus.md).
+  const relabelTabs = bindMenuTabs(menu);
+  const menuMode = document.getElementById('menu-mode')!;
   // Touch plays without mouse capture, and the Pause button stands in for Esc. How Play is
   // pressed decides (see input-mode.ts); until then, go by the device.
   const matches = (query: string) => matchMedia(query).matches;
@@ -41,6 +45,10 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     }
     menu.hidden = playing;
     hud.hidden = !playing;
+    const paused = started && !playing;
+    menu.classList.toggle('paused', paused);
+    menuMode.textContent = paused ? 'Paused' : 'Free roam';
+    relabelTabs(started);
     // Nothing covers the menu: the big map closes (and the binoculars go down, in game.pause).
     if (!playing) bigmap.hidden = true;
     pauseButton.hidden = !(touch && playing);

@@ -1,6 +1,6 @@
 # Menus
 
-**Status** — In progress: the menu's words and the loading bar are done; tabs and the pause menu are next.
+**Status** — Done: the words, the loading bar, the tabs and the pause menu.
 
 The start menu, the pause menu, and the screen you see while the game loads.
 
@@ -8,6 +8,20 @@ The start menu, the pause menu, and the screen you see while the game loads.
 
 - **The intro** pitches the whole map: driving, flying, sailing and swimming the real Mill Valley and the Marin coast, from Mt. Tam to Bolinas and Sausalito, alone or with friends. Paused, it says so instead (see [the prototype](01-browser-prototype.md)).
 - **Controls** is grouped by what you're doing: On foot, Superheroes, Driving, Flying, Helicopters, Boats, and Everywhere. Every key the game binds is listed: 1–5 (bat, pistol, shotgun, rifle, RPG), Q, R, B (binoculars, or the cargo ramp), C (dive, or center the yoke), E, F (a hero's car, a fighter's missile, the Apache's rockets), G (gear), H, J, L, M, P, T or Enter (chat), V, X, Z (emotes), Tab, Delete and Esc. The in-game key strip under the HUD stays as it is: it already follows what you're doing.
+
+## Tabs
+
+- Under the title, the intro and the **Play** (or **Resume**) button, the rest of the menu sits in four tabs, one shown at a time:
+  - **Play**: where you start, directions, **New story**, and **Join game** when the game is served from the Mac. Paused, it's called **Travel**: the places to jump to replace where you start.
+  - **You**: **Character**, playing as a Human or a Superhero (and which hero), and your car.
+  - **Settings**: graphics, traffic, the mouse, flying, volume, weather and time of day, as before ([settings](09-settings.md)).
+  - **Controls**: the keys, grouped as above, and the map data and credits link.
+- The first tab is open to start with. Clicking a tab, or the arrow keys on a focused tab, switches; the tabs are a real tab list, so screen readers name them. The tab you had open is kept while you play, so pausing comes back to it, except that pausing from the **Play** tab opens **Travel**.
+
+## The pause menu
+
+- Pausing shows the same menu as a pause menu: the eyebrow says **Paused**, the title is smaller, the intro says so, and **Play** becomes **Resume**. Things only for starting (where you start) are gone, and the places to jump to are in **Travel**.
+- On a touch screen the ❚❚ button pauses, as before.
 
 ## Loading
 
@@ -20,6 +34,8 @@ The start menu, the pause menu, and the screen you see while the game loads.
 
 | Check | Expectation |
 | --- | --- |
+| Tabs (`menu-tabs.test.ts`) | Before playing the tabs are Play, You, Settings and Controls; paused, Travel, You, Settings and Controls. Arrow keys step through them and wrap around. |
+| Tabs and pause (e2e, `41-menus.spec.ts`) | The start menu shows the Play tab with where you start; Settings and Controls each show their own panel and hide the rest. Pausing shows Paused, Resume and the Travel tab with places to jump to and no Start at; Settings still opens there. |
 | Loading bar (`startup.test.ts`) | The download fills 0–75% by bytes and says how many of how many MB; without a size it says how many MB and holds. Each stage says its line and moves to its share, and nothing moves it back. Done, it's hidden. |
 | Loading (e2e, `41-menus.spec.ts`) | Loading the game, the bar only moves forward, passes between 10% and 75% during the download, ends at 100%, and the line says how many of how many MB, then each stage, then **Ready to play**, with the bar gone. |
 | Menu text (`tests/unit/menu-text.test.ts`) | Controls has the seven groups and names each bound key next to what it does; the intro mentions Bolinas and no longer offers only the pickup race. |

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, captureMouse, driveFor, startPlaying } from './controls';
+import { advanceTime, captureMouse, driveFor, startPlaying, openSettings } from './controls';
 import { loops, samples } from '../../src/audio/samples';
 
 test.use({ deviceScaleFactor: 0.5 });
@@ -114,7 +114,7 @@ test('a storm rains through the rain model, and drums on the roof from the drive
   await expect.poll(async () => (await sound(page)).rain.model).toBe('modeled');
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
-  await page.locator('#settings-panel summary').click();
+  await openSettings(page);
   await page.getByLabel('Weather').selectOption('stormy');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 400);
