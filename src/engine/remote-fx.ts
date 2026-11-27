@@ -16,6 +16,7 @@ import type { RidePose } from '../net/presence';
 import type { SoundSystem } from '../audio/sound';
 import type { Effects } from './effects';
 import { RemoteVehicle, type RemoteAction } from './remote-players';
+import type { Dent } from '../gameplay/damage';
 
 /** Seconds between two sounds of one player's weapon (a Vulcan fires 100 a second). */
 const soundEvery = 0.06;
@@ -26,6 +27,8 @@ export class RemoteFx {
   private readonly heard = new Map<string, number>();
   private readonly escorts = new Map<string, { vehicle: RemoteVehicle; pose: RidePose }>();
   private elapsed = 0;
+  /** A dent in the vehicle player `id` drives. */
+  dented: (id: string, d: Dent) => void = () => {};
   /** A blast of theirs went off here, for the camera's shake. */
   onBlast: (at: { x: number; y: number; z: number }, big: boolean) => void = () => {};
   /** What has played here so far, and the last shot's weapon: for checking it in the browser. */
@@ -75,6 +78,9 @@ export class RemoteFx {
         this.audio.boom(at, !!f.big, !!f.sh);
         this.onBlast(at, !!(f.big || f.sh));
         this.played.blasts++;
+      } else if (f.k === 'dent') {
+        // A dent in the vehicle they drive.
+        this.dented(id, { point: f.p, normal: f.n, depth: f.d });
       } else if (f.k === 'swing') {
         // Their bat, fist or claws: the move on their body, a whoosh, and a pow where it landed.
         const at = f.at ? { x: f.at[0], y: f.at[1], z: f.at[2] } : this.whereIs(id);

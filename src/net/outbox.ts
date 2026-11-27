@@ -46,7 +46,9 @@ export type NetFx =
   /** The horn, or (`bell`) a bicycle's bell, where the player is. */
   | { k: 'honk'; bell?: 1 }
   /** A swing of the bat, a punch, or a claw's swipe or jab: which hand, and where it landed if it hit. */
-  | { k: 'swing'; m: SwingMove; h?: 'l' | 'r'; at?: Triple };
+  | { k: 'swing'; m: SwingMove; h?: 'l' | 'r'; at?: Triple }
+  /** A new dent in the vehicle you drive: where and which way, in its model frame, and how deep. */
+  | { k: 'dent'; p: Triple; n: Triple; d: number };
 
 export const swingMoves = ['bat', 'punch', 'swipe', 'jab'] as const;
 export type SwingMove = (typeof swingMoves)[number];
@@ -124,6 +126,12 @@ export class FxOutbox {
     this.add(bell ? { k: 'honk', bell: 1 } : { k: 'honk' });
   }
 
+  /** A new dent in the vehicle you drive, in its model frame. */
+  dent(d: { point: Triple; normal: Triple; depth: number }) {
+    const r3 = (v: number) => Math.round(v * 1000) / 1000;
+    this.add({ k: 'dent', p: [r3(d.point[0]), r3(d.point[1]), r3(d.point[2])], n: [r3(d.normal[0]), r3(d.normal[1]), r3(d.normal[2])], d: r3(d.depth) });
+  }
+
   /** A swing of the bat, a punch or a claw, and where it landed if it hit something. */
   swing(s: { move: SwingMove; hand?: 'left' | 'right'; at?: { x: number; y: number; z: number } }) {
     this.add({ k: 'swing', m: s.move, ...(s.hand ? { h: s.hand === 'left' ? ('l' as const) : ('r' as const) } : {}), ...(s.at ? { at: triple(s.at) } : {}) });
@@ -144,7 +152,7 @@ export class FxOutbox {
       if (n > outboxRules.perWeapon) keep[i] = false;
     }
     const kept = list.filter((_, i) => keep[i]);
-    // Over the cap, the oldest shots go first; blasts, horns and swings stay.
+    // Over the cap, the oldest shots go first; blasts, horns, swings and dents stay.
     while (kept.length > outboxRules.fx) {
       const i = kept.findIndex((f) => f.k === 'shot');
       kept.splice(i >= 0 ? i : 0, 1);
@@ -207,6 +215,10 @@ export function parseFx(v: unknown): NetFx[] | null {
     } else if (o.k === 'honk') {
       if (o.bell !== undefined && o.bell !== 1) return null;
       out.push(o.bell ? { k: 'honk', bell: 1 } : { k: 'honk' });
+    } else if (o.k === 'dent') {
+      const local = (a: unknown, lim: number): a is Triple => Array.isArray(a) && a.length === 3 && a.every((n) => within(n, -lim, lim));
+      if (!local(o.p, 30) || !local(o.n, 1.01) || !within(o.d, 0, 0.3)) return null;
+      out.push({ k: 'dent', p: [o.p[0], o.p[1], o.p[2]], n: [o.n[0], o.n[1], o.n[2]], d: o.d as number });
     } else if (o.k === 'swing') {
       if (!(swingMoves as readonly unknown[]).includes(o.m)) return null;
       if (o.h !== undefined && o.h !== 'l' && o.h !== 'r') return null;

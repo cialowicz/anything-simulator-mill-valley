@@ -16,13 +16,14 @@ import { ridesInView, specs, type ModelId } from '../gameplay/vehicles';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import { boatModel, carModel, planeModel, type VehicleModel } from '../world/models';
-import { VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, spinRotors, swingSails, type Hold } from './actors';
+import { Smoke, VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, spinRotors, swingSails, type Hold } from './actors';
 import type { LobbyClient } from '../net/client';
 import { allyOf, playerColor, presenceRules, statusIcons, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, type Ride, type Rides } from '../gameplay/seats';
 import { BrakeLight, drawnSpinStep } from '../gameplay/graphics';
 import { weaponIds, type WeaponId } from '../gameplay/weapons';
 import type { DownedFriend } from '../gameplay/help-up';
+import { dent, engineAt, stage, type Dent } from '../gameplay/damage';
 import type { SwingMove } from '../net/outbox';
 import { punchTime, slashTime, type Punch, type Slash } from '../gameplay/animation';
 
@@ -127,6 +128,11 @@ export function vehiclePose(game: Simulation, e: VehicleEntry, drawn: (id: strin
     ...(physics instanceof Plane && physics.spec.retract ? { gr: physics.gear } : {}),
     ...(e.turret ? { tu: [e.turret.yaw, e.turret.pitch] as [number, number] } : {}),
     ...(physics instanceof Boat && physics.spec.sail ? { sl: [Math.round(physics.boom * 100) / 100, physics.luffing ? 1 : 0] as [number, 0 | 1] } : {}),
+    // Its damage, for others to see it smoke, burn and crumple.
+    ...(e.condition < 100 ? { cd: Math.max(0, Math.round(e.condition)) } : {}),
+    ...(e.burning !== undefined ? { fi: 1 as const } : {}),
+    ...(e.burnt ? { bt: 1 as const } : {}),
+    ...(e.dents.length ? { dn: e.dents.length } : {}),
   };
 }
 
@@ -226,6 +232,12 @@ export class RemoteVehicle {
   private rotorTurns = 0;
   private flash = 0;
   private readonly brake = new BrakeLight();
+  /** Smoke and flames from its engine, and the dents pressed into its own body (cars). */
+  private readonly smoke: Smoke;
+  private readonly flames: Smoke;
+  private readonly original?: Float32Array;
+  private readonly positions?: Float32Array;
+  private dents = 0;
 
   constructor(
     app: AppBase,
@@ -239,7 +251,40 @@ export class RemoteVehicle {
       built = spec.kind === 'car' ? carModel(spec, paint ?? undefined) : spec.kind === 'boat' ? boatModel(spec) : planeModel(spec);
       models.set(key, built);
     }
-    this.rig = new VehicleRig(app, 'remote:' + key, built);
+    // A car gets its own copy of its body, to dent.
+    const car = spec.kind === 'car';
+    this.rig = new VehicleRig(app, 'remote:' + key, built, car);
+    if (car) {
+      this.original = Float32Array.from(built.body.positions);
+      this.positions = this.original.slice();
+    }
+    this.smoke = new Smoke(app);
+    this.flames = new Smoke(app);
+  }
+
+  /** Presses in a dent its driver's vehicle took (model frame). */
+  dent(d: Dent) {
+    const mesh = this.rig.body;
+    if (!mesh || !this.positions || !this.original) return;
+    dent(this.positions, this.original, d);
+    this.dents++;
+    mesh.setPositions(this.positions);
+    mesh.update();
+  }
+
+  /** How many dents it shows. */
+  get dented() {
+    return this.dents;
+  }
+
+  /** Smoothed out: repaired, or towed back. */
+  private undent() {
+    const mesh = this.rig.body;
+    if (!mesh || !this.positions || !this.original) return;
+    this.positions.set(this.original);
+    this.dents = 0;
+    mesh.setPositions(this.positions);
+    mesh.update();
   }
 
   update(dt: number, p: RidePose, world: PhysicsWorld, eye: { x: number; y: number; z: number }) {
@@ -282,6 +327,21 @@ export class RemoteVehicle {
     this.rig.nav?.update(this.flash, true, p.y - world.ground(p.x, p.z, p.y + 1).y > 1.5, new Vec3(eye.x, eye.y, eye.z));
     const ramp = this.rig.model.ramp;
     if (this.rig.ramp && ramp) this.rig.ramp.setLocalEulerAngles(((ramp.closed + (ramp.open - ramp.closed) * p.ramp) * 180) / Math.PI, 0, 0);
+    // Its damage: fewer dents than shown means it was repaired; steam, smoke and fire from its engine; a sooty shell.
+    if ((p.dn ?? 0) < this.dents) this.undent();
+    const s = stage(p.cd ?? 100);
+    const [ex, ey, ez] = engineAt(spec);
+    const at = new Vec3();
+    this.rig.root.getWorldTransform().transformPoint(new Vec3(ex, ey, ez), at);
+    const going = new V3(-Math.sin(p.yaw) * p.speed, 0, -Math.cos(p.yaw) * p.speed);
+    this.smoke.update(dt, p.bt ? 'soot' : s === 'fine' ? null : s === 'steam' ? 'steam' : 'smoke', new V3(at.x, at.y, at.z), going);
+    this.flames.update(dt, p.fi ? 'fire' : null, new V3(at.x, at.y, at.z), going);
+    this.rig.char(Boolean(p.bt));
+  }
+
+  /** Smoke or fire showing now, for checking it in the browser. */
+  get smoking() {
+    return this.flames.active ?? this.smoke.active;
   }
 
   /** For bikes: the saddle in the world, and the bike's rotation. */
@@ -295,6 +355,8 @@ export class RemoteVehicle {
 
   destroy() {
     this.rig.root.destroy();
+    this.smoke.destroy();
+    this.flames.destroy();
   }
 }
 
@@ -372,6 +434,19 @@ export class RemotePlayers implements Rides {
     else if (a.move === 'bat') acts.bat = this.elapsed;
     else if (a.move === 'punch') acts.punch = { hand: a.hand ?? 'right', at: this.elapsed };
     else acts.slash = { move: a.move, hand: a.hand ?? 'right', at: this.elapsed };
+  }
+
+  /** A dent in the vehicle player `id` drives, as it's drawn here. */
+  dent(id: string, d: Dent) {
+    const r = this.remotes.get(id);
+    if (r?.vehicle && r.pose?.k === 'ride') r.vehicle.dent(d);
+  }
+
+  /** What others' vehicles show of their damage, for checking it in the browser. */
+  damage() {
+    const out: { id: string; dents: number; smoke: string | null }[] = [];
+    for (const [id, r] of this.remotes) if (r.vehicle) out.push({ id, dents: r.vehicle.dented, smoke: r.vehicle.smoking });
+    return out;
   }
 
   /** Frames drawn with others' moves, for checking them in the browser. */

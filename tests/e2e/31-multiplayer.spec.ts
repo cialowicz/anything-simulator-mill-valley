@@ -590,6 +590,50 @@ test("one player's bat swings, punches, recoil, reloads, aim and binoculars show
   await expect(tag).toHaveText('💫 Ann', { timeout: 30_000 });
 });
 
+test("a friend's car dents, smokes and burns on your screen as it does on theirs", async ({ browser, browserName }) => {
+  test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
+  type Damage = { id: string; dents: number; smoke: string | null }[];
+  type Sim = {
+    game: { shared?: unknown; current: { condition: number; burning?: number; dents: { point: number[]; normal: number[]; depth: number }[] } | null; walker: { x: number; y: number; z: number; yaw: number } };
+    remotes: { damage(): Damage };
+  };
+  const sim = <T,>(page: Page, f: () => T) => page.evaluate(f);
+  const ann = await joinAs(browser, 'Ann', 'touch');
+  const cal = await joinAs(browser, 'Cal', 'touch');
+  for (const page of [ann, cal]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+  }
+  for (const page of [ann, cal]) await expect.poll(() => sim(page, () => !!(window as unknown as { simulator: Sim }).simulator.game.shared), { timeout: 60_000 }).toBe(true);
+  // Ann gets into her car; Cal stands beside her.
+  await ann.bringToFront();
+  await standBy(ann, 'rs6', -1);
+  await expect.poll(() => sim(ann, () => (window as unknown as { simulator: { game: { nearby(): string | null } } }).simulator.game.nearby()), { timeout: 30_000 }).toBe('rs6');
+  await ann.keyboard.press('KeyE');
+  await expect.poll(() => sim(ann, () => !!(window as unknown as { simulator: Sim }).simulator.game.current), { timeout: 30_000 }).toBe(true);
+  const spot = await sim(ann, () => {
+    const w = (window as unknown as { simulator: Sim }).simulator.game.walker;
+    return { x: w.x + 4, y: w.y, z: w.z };
+  });
+  await cal.evaluate((p) => Object.assign((window as unknown as { simulator: Sim }).simulator.game.walker, p), spot);
+  // Her car takes a dent and smokes.
+  await ann.evaluate(() => {
+    const car = (window as unknown as { simulator: Sim }).simulator.game.current!;
+    car.condition = 20;
+    car.dents.push({ point: [0.6, 0.6, -1.4], normal: [-1, 0, 0], depth: 0.08 });
+  });
+  const theirs = () => sim(cal, () => (window as unknown as { simulator: Sim }).simulator.remotes.damage()[0] ?? null);
+  await expect.poll(async () => (await theirs())?.dents ?? 0, { timeout: 30_000 }).toBe(1);
+  await expect.poll(async () => (await theirs())?.smoke ?? null, { timeout: 30_000 }).toBe('smoke');
+  // It catches fire.
+  await ann.evaluate(() => {
+    (window as unknown as { simulator: Sim }).simulator.game.current!.burning = 60;
+  });
+  await expect.poll(async () => (await theirs())?.smoke ?? null, { timeout: 30_000 }).toBe('fire');
+});
+
 test('capture the flag: both start at their bases, Red knocks Blue out, and Red captures Blue’s flag', async ({ browser, browserName }) => {
   test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
   type Spot = { x: number; z: number };

@@ -619,7 +619,7 @@ const puffKinds: Record<PuffKind, { rate: number; life: number; size: number; ri
 };
 
 /** Low-poly puffs that rise, drift, grow and fade (by shrinking away) over 1.5 s. */
-class Smoke {
+export class Smoke {
   private puffs: Puff[] = [];
   private pending = 0;
   active: PuffKind | null = null;
