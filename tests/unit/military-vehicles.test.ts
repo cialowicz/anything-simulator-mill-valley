@@ -288,6 +288,22 @@ describe('the Apache', () => {
     expect(h.crashed).toBe(false);
   });
 
+  it('flies as fast as an Apache does, not faster: its drag grows with its size', () => {
+    const world = flatWorld();
+    const h = new Helicopter(apache);
+    h.place(world, 0, 0, 0);
+    h.driven = true;
+    h.body.wake();
+    h.controls.throttle = 1;
+    h.rotor = 1;
+    h.body.position.y = 300;
+    h.airborne = true;
+    h.command = { collective: 1, pitch: -heliRules.maxTilt, side: 0, heading: 0 };
+    for (let t = 0; t < 60; t += dt) h.step(dt, world);
+    expect(h.speed).toBeGreaterThan(75);
+    expect(h.speed).toBeLessThan(100);
+  });
+
   it('swings its chin gun to a free look, within its limits, without turning the helicopter', () => {
     const game = inApache();
     const look = new Set(['Mouse2']);

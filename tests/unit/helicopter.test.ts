@@ -158,6 +158,64 @@ describe('the MD 500', () => {
     expect(h.crashed).toBe(false);
   });
 
+  const level = (h: Helicopter) => Math.hypot(h.body.velocity.x, h.body.velocity.z);
+  /** Flying north at about 150 mph (over 65 m/s), nose down at full collective, 300 m up. */
+  function cruising() {
+    const { h, world } = hovering(300);
+    h.command.pitch = -heliRules.maxTilt;
+    h.command.collective = 1;
+    run(h, world, 60, () => level(h) > 65);
+    expect(level(h)).toBeGreaterThan(65);
+    return { h, world };
+  }
+
+  it('pulled all the way back at 150 mph with the collective down, slows hard without falling', () => {
+    const { h, world } = cruising();
+    const y = h.body.position.y;
+    h.command.collective = 0;
+    h.command.pitch = heliRules.backTilt;
+    let low = 0,
+      high = 0;
+    run(h, world, 4, () => {
+      low = Math.min(low, h.body.position.y - y);
+      high = Math.max(high, h.body.position.y - y);
+    });
+    expect(level(h)).toBeLessThan(38);
+    // The flare holds it up: the air rushing up through the tilted-back rotor.
+    expect(low).toBeGreaterThan(-10);
+    expect(high).toBeLessThan(25);
+    // Pitched well past the hover's back tilt.
+    expect(Math.asin(h.body.forward.y)).toBeGreaterThan(heliRules.backTilt + 5 * rad);
+    expect(h.crashed).toBe(false);
+  });
+
+  it('pulled all the way back at 150 mph with the collective up, slows and climbs', () => {
+    const { h, world } = cruising();
+    const y = h.body.position.y;
+    h.command.pitch = heliRules.backTilt;
+    run(h, world, 4);
+    expect(level(h)).toBeLessThan(40);
+    expect(h.body.position.y - y).toBeGreaterThan(35);
+    expect(h.crashed).toBe(false);
+  });
+
+  it('turned around at 150 mph, sheds its old speed and flies off the new way', () => {
+    const { h, world } = cruising();
+    h.command.heading = Math.PI;
+    const ahead = () => new V3(-Math.sin(h.body.yaw), 0, -Math.cos(h.body.yaw));
+    const right = () => new V3(Math.cos(h.body.yaw), 0, -Math.sin(h.body.yaw));
+    run(h, world, 4);
+    expect(Math.abs(angle(h.body.yaw - Math.PI))).toBeLessThan(5 * rad);
+    // Little left of the old speed, and soon no slide sideways.
+    expect(level(h)).toBeLessThan(35);
+    run(h, world, 1);
+    expect(Math.abs(h.body.velocity.dot(right()))).toBeLessThan(3);
+    // Nose down, flying off the new way within a few seconds more.
+    run(h, world, 4);
+    expect(h.body.velocity.dot(ahead())).toBeGreaterThan(2);
+    expect(h.crashed).toBe(false);
+  });
+
   it('with the cyclic centered and slow, settles into a hover by itself', () => {
     const { h, world } = hovering();
     h.body.velocity = new V3(2, 0, -4);
