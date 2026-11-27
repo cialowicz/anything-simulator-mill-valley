@@ -156,8 +156,14 @@ export function engineForBoat(style: BoatStyle): EngineProfile {
   return style === 'runabout' ? engines.outboard : style === 'jetski' ? engines.triple : style === 'yacht' ? engines.marineDiesel : engines.smallOutboard;
 }
 
-/** A boat engine's RPM at `revs` (0 idle, 1 redline): its propeller loads it, so it follows the throttle more than the speed. */
-export const boatRpm = (engine: EngineProfile, revs: number) => engine.idle + (engine.redline - engine.idle) * Math.max(0, Math.min(1, revs));
+/** A propeller is sized to hold its engine flat out at its rated revs, this share of the redline, below the rev limiter. */
+export const boatRated = 0.93;
+
+/**
+ * A boat engine's RPM at `revs` (0 idle, 1 flat out): its propeller loads it, so it follows the
+ * throttle more than the speed, and holds it at its rated revs flat out.
+ */
+export const boatRpm = (engine: EngineProfile, revs: number) => engine.idle + (engine.redline * boatRated - engine.idle) * Math.max(0, Math.min(1, revs));
 
 /** The engine in a car, bike or NPC car of this style. */
 export function engineForStyle(style: CarStyle): EngineProfile {

@@ -91,7 +91,7 @@ The sailboat sails on the wind ([weather](20-water.md#weather)). It trims its ow
   - The cruiser's twin diesels thrum low.
   - The sailboat's little outboard is a buzzy single.
   
-  A boat's revs follow the throttle more than its speed, as a propeller loads the engine. They climb as it comes onto the plane.
+  A boat's revs follow the throttle more than its speed, as a propeller loads the engine. They climb as it comes onto the plane. Flat out, the propeller holds the engine at its rated revs, 93% of the redline, so it never bounces off the rev limiter.
 - **Water** hisses past the hull louder and brighter with speed. The hull slaps as it pitches over the waves.
 - **The sails flap** while they luff: in irons, let out, or in a gust.
 
@@ -135,5 +135,5 @@ These checks are unit tests in `tests/unit/boats.test.ts`, `tests/unit/marinas.t
 | At the helm | Swimming up to a boat, **E** boards it. **W** drives a bowrider past 8 m/s in 6 s, and **E** at speed drops you in the water. A sailboat's sail power holds where **W** leaves it, and **Space** motors it along. **R** rights a capsized boat where it floats. |
 | Models | Each boat's model is as long and wide as its spec, its keel reaching down to the spec's, under 2,500 triangles, with the skipper's seat under the eye. The sailboat's mainsail swings about its mast and its jib about its tack. |
 | Touch | A powerboat has no Brake button; the sailboat's Space button is **Motor**; a capsized boat shows **Upright** (`tests/unit/touch-layout.test.ts`). |
-| Sounds | Each boat's engine is one of the engine model's profiles. The speedboat's is a twin: it fires twice as often as one V8 at the same revs. At idle its firings vary in strength at least three times as much as near its redline, and at full throttle it's louder near the redline than just off idle. Its revs rise with the throttle at a standstill. Water hiss grows with speed. Luffing sails make a flapping sound. |
+| Sounds | Each boat's engine is one of the engine model's profiles. Flat out, none of them reaches the rev limiter. The speedboat's is a twin: it fires twice as often as one V8 at the same revs. At idle its firings vary in strength at least three times as much as near its redline, and at full throttle it's louder near the redline than just off idle. Its revs rise with the throttle at a standstill. Water hiss grows with speed. Luffing sails make a flapping sound. |
 | In the browser (e2e, `tests/e2e/40-watercraft.spec.ts`) | Fast-travel to a marina, walk to the bowrider and get in. **W** speeds it up across the water, and the HUD shows its speed. **E** at speed drops you in the water, swimming. The bowrider leaves a wake: wake sources trail behind it, and the water there is raised. At Richardson Bay Marina, **W** takes the speedboat past 15 m/s and onto the plane in 6 s, running bow up. The sailboat shows its sail power and the wind on the HUD. |

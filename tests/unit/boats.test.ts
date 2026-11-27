@@ -6,6 +6,7 @@ import { flatWorld, type PhysicsWorld } from '../../src/physics/world';
 import { Quat, V3 } from '../../src/physics/math';
 import { boatIds, specs, type BoatSpec } from '../../src/gameplay/vehicles';
 import { boatRpm, engineOf, engines, mixFor, silentState } from '../../src/audio/mix';
+import { EngineSynth } from '../../src/audio/engine-dsp';
 import { hold, testGame } from './helpers';
 import { Wakes } from '../../src/gameplay/wakes';
 
@@ -414,6 +415,18 @@ describe('boat sounds', () => {
     expect(e.lope).toBeGreaterThan(0.5);
     const at = (revs: number) => mixFor({ ...silentState, mode: 'car' as const, engine: e, rpm: boatRpm(e, revs), throttle: 1, speed: 20, surface: 'water' as const, boat: { slap: 0, luff: 0 } }).engine.gain;
     expect(at(0.95)).toBeGreaterThan(at(0.1) * 1.3);
+  });
+
+  it("never bounces off the rev limiter flat out: the propeller holds every engine below it", () => {
+    for (const spec of all) {
+      const e = engineOf(spec);
+      expect(boatRpm(e, 1)).toBeLessThan(e.redline * 0.95);
+      const synth = new EngineSynth(48000, e);
+      const block = new Float32Array(128);
+      for (let i = 0; i < 48000; i += 128) synth.render(block, { rpm: boatRpm(e, 1), load: 1, gain: 0.5 });
+      expect(synth.skipped, spec.name).toBe(0);
+      expect(synth.fired).toBeGreaterThan(0);
+    }
   });
 
   it('revs with the throttle at a standstill', () => {
