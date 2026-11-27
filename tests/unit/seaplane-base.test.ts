@@ -4,7 +4,8 @@ import { parseMap, type MapJson } from '../../src/world/map';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { Plane } from '../../src/physics/plane';
 import { seaplaneAnchor } from '../../src/gameplay/seaplane-base';
-import { flatWorld } from '../../src/physics/world';
+import { flatWorld, type PhysicsWorld } from '../../src/physics/world';
+import type { Place } from '../../src/world/map';
 import { dockGround, mooringRules, seaplaneBase } from '../../src/gameplay/seaplane-base';
 import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
 
@@ -12,6 +13,24 @@ import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
 const shore = (x: number) => (x < 100 ? 1 + (100 - x) * 0.02 : x < 140 ? 1 - ((x - 100) / 40) * 5 : -4);
 const world = flatWorld({ height: (x) => shore(x), waterLevel: 0 });
 const depth = (x: number, z: number) => world.waterLevel - world.ground(x, z, 1e4).y;
+
+/**
+ * True if the airplane moored at `go` can taxi `distance` m straight ahead without its collision
+ * footprint (its fuselage and wings) ever touching that of the airplane moored at `stay`.
+ */
+function clearWayOut(w: PhysicsWorld, go: { spot: Place; spec: PlaneSpec }, stay: { spot: Place; spec: PlaneSpec }, distance: number) {
+  const moving = new Plane(go.spec),
+    parked = new Plane(stay.spec);
+  moving.place(w, go.spot.x, go.spot.z, go.spot.yaw);
+  parked.place(w, stay.spot.x, stay.spot.z, stay.spot.yaw);
+  const them = parked.footprint();
+  const ahead = { x: -Math.sin(go.spot.yaw), z: -Math.cos(go.spot.yaw) };
+  let closest = Infinity;
+  for (let s = 0; s <= distance; s += 0.5)
+    for (const c of moving.footprint())
+      for (const o of them) closest = Math.min(closest, Math.hypot(c.x + ahead.x * s - o.x, c.z + ahead.z * s - o.z) - c.radius - o.radius);
+  return closest;
+}
 
 describe('the seaplane base', () => {
   const base = seaplaneBase(world, { x: 60, z: 0 })!;
@@ -27,6 +46,51 @@ describe('the seaplane base', () => {
     // Pointing out over 300 m of water.
     const l = Math.hypot(b.x - a.x, b.z - a.z);
     for (let s = 5; s <= mooringRules.run; s += 10) expect(depth(b.x + ((b.x - a.x) / l) * s, b.z + ((b.z - a.z) / l) * s)).toBeGreaterThan(mooringRules.floatDepth);
+  });
+
+  it('forks at its end into two 12 m fingers, each 30° off the dock', () => {
+    const { a, b } = base.dock;
+    const line = Math.atan2(b.z - a.z, b.x - a.x);
+    expect(base.fingers).toHaveLength(2);
+    const turns = base.fingers.map((f) => {
+      // Each starts at the dock's end, so the deck is one walk from the shore.
+      expect(Math.hypot(f.a.x - b.x, f.a.z - b.z)).toBeLessThan(1e-6);
+      expect(Math.hypot(f.b.x - f.a.x, f.b.z - f.a.z)).toBeCloseTo(mooringRules.finger, 6);
+      expect(f.y).toBe(base.dock.y);
+      expect(f.width).toBe(base.dock.width);
+      expect(f.solid).toBeFalsy();
+      // Out over the water.
+      expect(depth(f.b.x, f.b.z)).toBeGreaterThan(mooringRules.depth - 0.01);
+      return Math.atan2(Math.sin(Math.atan2(f.b.z - f.a.z, f.b.x - f.a.x) - line), Math.cos(Math.atan2(f.b.z - f.a.z, f.b.x - f.a.x) - line));
+    });
+    expect(Math.abs(turns[0])).toBeCloseTo(mooringRules.fork, 6);
+    expect(turns[1]).toBeCloseTo(-turns[0], 6);
+    // The deck is walkable all the way from the dock to each finger's end.
+    for (const f of base.fingers)
+      for (let t = 0; t <= 1; t += 0.05) expect(dockGround([base.dock, ...base.fingers], b.x + (f.b.x - b.x) * t, b.z + (f.b.z - b.z) * t, 10)).toBeCloseTo(base.dock.y, 6);
+  });
+
+  it('moors each airplane on the outside of its own finger, nose along it', () => {
+    for (const [spot, finger] of [
+      [base.spots.beaver, base.fingers[0]],
+      [base.spots.cub, base.fingers[1]],
+    ] as const) {
+      const d = { x: finger.b.x - finger.a.x, z: finger.b.z - finger.a.z };
+      const l = Math.hypot(d.x, d.z);
+      // Facing along the finger, away from the dock.
+      expect(-Math.sin(spot.yaw) * (d.x / l) - Math.cos(spot.yaw) * (d.z / l)).toBeGreaterThan(Math.cos(1e-3));
+      // Beside it, away from the other finger.
+      const other = finger === base.fingers[0] ? base.fingers[1] : base.fingers[0];
+      const side = (p: { x: number; z: number }) => Math.sign(d.x * (p.z - finger.a.z) - d.z * (p.x - finger.a.x));
+      expect(side(spot)).toBe(-side(other.b));
+    }
+  });
+
+  it('lets each airplane taxi 60 m straight out without touching the other', () => {
+    const beaver = { spot: base.spots.beaver, spec: specs.beaver as PlaneSpec },
+      cub = { spot: base.spots.cub, spec: specs.cub as PlaneSpec };
+    expect(clearWayOut(world, cub, beaver, 60)).toBeGreaterThan(0.5);
+    expect(clearWayOut(world, beaver, cub, 60)).toBeGreaterThan(0.5);
   });
 
   it('moors the Beaver and the Super Cub either side of the dock, noses to open water', () => {
@@ -45,8 +109,11 @@ describe('the seaplane base', () => {
             zz = spot.z - side * f.x * s + z * c;
           expect(depth(x, zz)).toBeGreaterThan(0.8);
         }
-      // Facing away from the shore (east, which is yaw −90°).
-      expect(-Math.sin(spot.yaw)).toBeGreaterThan(0.7);
+      // Facing out along the dock (which points away from the shore, east), turned the fork's 30° off it.
+      const { a, b } = base.dock;
+      const l = Math.hypot(b.x - a.x, b.z - a.z);
+      expect((b.x - a.x) / l).toBeGreaterThan(0.7);
+      expect(-Math.sin(spot.yaw) * ((b.x - a.x) / l) - Math.cos(spot.yaw) * ((b.z - a.z) / l)).toBeCloseTo(Math.cos(mooringRules.fork), 6);
     }
     // On opposite sides of the dock, clear of each other's wings.
     const d = { x: base.dock.b.x - base.dock.a.x, z: base.dock.b.z - base.dock.a.z };
@@ -71,7 +138,7 @@ describe('the seaplane base', () => {
         x: spot.x + side * reach * Math.cos(spot.yaw) + spec.eye[2] * Math.sin(spot.yaw),
         z: spot.z - side * reach * Math.sin(spot.yaw) + spec.eye[2] * Math.cos(spot.yaw),
       }));
-      expect(doors.some((door) => dockGround([base.dock], door.x, door.z, 10) !== null)).toBe(true);
+      expect(doors.some((door) => dockGround([base.dock, ...base.fingers], door.x, door.z, 10) !== null)).toBe(true);
     }
   });
 
@@ -117,6 +184,12 @@ describe('the seaplane base in Mill Valley', () => {
       expect(plane.crashed).toBe(false);
       expect(plane.wet).toBe(false);
     }
+    // Each can taxi straight out past the other.
+    const moored = (model: 'beaver' | 'cub') => ({ spot: layout.vehicles.find((v) => v.model === model)!, spec: specs[model] as PlaneSpec });
+    expect(clearWayOut(mv, moored('cub'), moored('beaver'), 60)).toBeGreaterThan(0.5);
+    expect(clearWayOut(mv, moored('beaver'), moored('cub'), 60)).toBeGreaterThan(0.5);
+    // The dock's fingers follow it in the map's docks.
+    expect(mv.docks.slice(1, 3).every((f) => Math.hypot(f.a.x - mv.docks[0].b.x, f.a.z - mv.docks[0].b.z) < 1e-6)).toBe(true);
     // Straight ahead of the moored airplanes, 300 m of water at least 0.85 m deep: a take-off run.
     const { a, b } = mv.docks[0];
     const l = Math.hypot(b.x - a.x, b.z - a.z);

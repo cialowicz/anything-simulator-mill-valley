@@ -60,6 +60,7 @@ describe('toughness', () => {
       md500: 70,
       jet: 120,
       runabout: 90,
+      speedboat: 90,
       jetski: 60,
       sloop: 100,
       yacht: 300,

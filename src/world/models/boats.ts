@@ -1,5 +1,5 @@
 // The watercraft ([watercraft](../../../specs/40-watercraft.md)): a bowrider with an outboard,
-// a jet ski, a sloop with a mainsail and jib that swing to the wind, and a flybridge cruiser.
+// a classic deep-V speedboat on a sterndrive, a jet ski, a sloop with a mainsail and jib that swing to the wind, and a flybridge cruiser.
 // Model frame as the boats' physics: the origin on the hull's bottom below the center of
 // gravity, the bow toward -z, and each hull drawn from the same `hullShape` the water holds up.
 import { MeshData, shade, type Color, type Vec3 } from '../lowpoly';
@@ -75,7 +75,7 @@ function hull(m: MeshData, spec: BoatSpec, o: HullOptions) {
     const mirrored = Math.min(side, n - 1 - side);
     if (mirrored === 0) return o.bottom;
     // A sporty boat's lower hull in its trim color; a cruising boat's a shade of its topsides.
-    if (mirrored === 1) return spec.style === 'runabout' || spec.style === 'jetski' ? spec.trim : shade(o.topsides, -0.06);
+    if (mirrored === 1) return spec.style === 'speedboat' ? o.topsides : spec.style === 'runabout' || spec.style === 'jetski' ? spec.trim : shade(o.topsides, -0.06);
     if (mirrored === 2) return o.topsides;
     return o.deck;
   };
@@ -164,6 +164,91 @@ function bowrider(spec: BoatSpec): VehicleModel {
     wheels: [],
     lamps: navLights(spec, shape, 0.12),
     seat: [0.55, floor + 0.36, 0.6],
+  };
+}
+
+/** A deck laid over the hull from `z0` to `z1`, gunwale to gunwale, crowned up the middle. */
+function deckLid(m: MeshData, spec: BoatSpec, shape: ReturnType<typeof hullShape>, rise: number, z0: number, z1: number, crown: number, color: Color) {
+  const steps = 6;
+  const zs = Array.from({ length: steps + 1 }, (_, i) => z0 + (z1 - z0) * (i / steps) ** 1.3);
+  const edge = (z: number, side: number): Vec3 => [side * Math.max(0.03, shape.halfBeam(z) * 0.98), sheerAt(spec, shape, z, rise) + 0.01, z];
+  const mid = (z: number): Vec3 => [0, sheerAt(spec, shape, z, rise) + 0.01 + crown * Math.min(1, shape.halfBeam(z) / (spec.width / 2)), z];
+  // Facing up, whichever way round the points come.
+  const up = (pts: Vec3[]) => {
+    const [a, b, c] = pts;
+    const ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+    return ny > 0 ? pts : pts.slice().reverse();
+  };
+  for (let i = 1; i < zs.length; i++)
+    for (const side of [-1, 1]) m.polygon(up([edge(zs[i - 1], side), mid(zs[i - 1]), mid(zs[i]), edge(zs[i], side)]), color);
+}
+
+/**
+ * The speedboat: a long, low deep-V hull, its foredeck closed over to a low wraparound
+ * windshield, two bucket seats and a bench in the cockpit, a sun pad over the engine, and the
+ * sterndrive's leg under the transom.
+ */
+function speedboat(spec: BoatSpec): VehicleModel {
+  const m = new MeshData();
+  const floor = 0.38,
+    rise = 0.1;
+  const white = spec.trim;
+  const shape = hull(m, spec, { rise, dead: 0.3, bottom: white, topsides: spec.paint, deck: 0xe6e1d5, open: { floor, wall: 0.1 } });
+  const hb = (z: number) => shape.halfBeam(z) * 0.97 - 0.1;
+  // The foredeck, from the bow back to the windshield, with a white stripe down the middle,
+  // and a white band along each side at the waterline.
+  const wz = -0.45;
+  deckLid(m, spec, shape, rise, shape.bow, wz, 0.07, spec.paint);
+  for (let k = 0; k < 5; k++) {
+    const z0 = shape.bow + 0.7 + ((wz - shape.bow - 0.7) * k) / 5,
+      z1 = shape.bow + 0.7 + ((wz - shape.bow - 0.7) * (k + 1)) / 5;
+    const y = (z: number) => sheerAt(spec, shape, z, rise) + 0.01 + 0.07 * Math.min(1, shape.halfBeam(z) / (spec.width / 2));
+    m.box(0, (y(z0) + y(z1)) / 2, (z0 + z1) / 2, 0.24, 0.02, z1 - z0, white);
+  }
+  const zs = stations(shape, 8);
+  for (let i = 1; i < zs.length; i++)
+    for (const side of [-1, 1]) {
+      const y = spec.draft + 0.2;
+      const a: Vec3 = [side * (shape.halfBeam(zs[i - 1]) + 0.005), y, zs[i - 1]],
+        b: Vec3 = [side * (shape.halfBeam(zs[i]) + 0.005), y, zs[i]];
+      if (shape.halfBeam(zs[i - 1]) > 0.3) m.cylinder(a, b, 0.035, 0.035, 4, white);
+    }
+  // The low wraparound windshield: a middle pane and a pane each side, swept back.
+  const lo = spec.depth + 0.04,
+    hi = spec.height;
+  const w0 = hb(wz) + 0.06;
+  panel(m, [[-0.55, lo, wz - 0.12], [0.55, lo, wz - 0.12], [0.5, hi, wz + 0.1], [-0.5, hi, wz + 0.1]], glass);
+  for (const side of [-1, 1])
+    panel(m, side > 0 ? [[0.55, lo, wz - 0.12], [w0, lo, wz + 0.35], [w0 - 0.05, hi - 0.06, wz + 0.5], [0.5, hi, wz + 0.1]] : [[-w0, lo, wz + 0.35], [-0.55, lo, wz - 0.12], [-0.5, hi, wz + 0.1], [-(w0 - 0.05), hi - 0.06, wz + 0.5]], glass);
+  // The dash under it, the wheel in front of the skipper on the right, and the throttle.
+  m.box(0, spec.depth - 0.12, wz + 0.15, hb(wz) * 2, 0.3, 0.35, 0x2a2c30, [1, 0.8]);
+  m.cylinder([0.5, 0.95, wz + 0.38], [0.5, 1.02, wz + 0.46], 0.17, 0.17, 8, black);
+  m.cylinder([0.85, 0.82, 0.15], [0.85, 1.0, 0.22], 0.02, 0.018, 4, steel);
+  // Two bucket seats, and the bench behind them across the cockpit.
+  for (const side of [-1, 1]) {
+    m.box(side * 0.5, floor + 0.17, 0.3, 0.48, 0.34, 0.48, cushion, [0.95, 1]);
+    m.box(side * 0.5, floor + 0.55, 0.56, 0.48, 0.5, 0.1, cushion, [0.8, 1]);
+  }
+  const bench = 1.25;
+  m.box(0, floor + 0.17, bench, hb(bench) * 2 - 0.05, 0.34, 0.5, cushion);
+  m.box(0, floor + 0.5, bench + 0.27, hb(bench) * 2 - 0.05, 0.36, 0.1, cushion);
+  // The engine hatch over the V8 behind the bench, with a sun pad on it.
+  const h0 = bench + 0.35;
+  m.box(0, (floor + spec.depth + 0.05) / 2, (h0 + shape.stern) / 2, hb(shape.stern) * 2, spec.depth + 0.05 - floor, shape.stern - h0, spec.paint);
+  m.box(0, spec.depth + 0.08, (h0 + shape.stern) / 2 - 0.05, hb(shape.stern) * 2 - 0.3, 0.07, shape.stern - h0 - 0.25, cushion);
+  // The sterndrive: its leg under the transom, the cavitation plate and the propeller's hub,
+  // and two chrome exhaust tips through the transom.
+  const tz = shape.stern + 0.22;
+  m.box(0, (0.3 - spec.keel) / 2, tz, 0.14, 0.3 + spec.keel, 0.34, 0x2a2c2f, [0.9, 0.8]);
+  m.box(0, 0.08, tz + 0.03, 0.4, 0.03, 0.42, 0x2a2c2f);
+  m.cylinder([0, -spec.keel + 0.12, tz - 0.1], [0, -spec.keel + 0.12, tz + 0.28], 0.08, 0.06, 6, steel);
+  for (const side of [-1, 1]) m.cylinder([side * 0.6, spec.draft + 0.12, shape.stern - 0.02], [side * 0.6, spec.draft + 0.12, shape.stern + 0.08], 0.07, 0.07, 6, steel);
+  return {
+    body: m,
+    wheel: new MeshData(),
+    wheels: [],
+    lamps: navLights(spec, shape, rise),
+    seat: [0.5, floor + 0.34, 0.3],
   };
 }
 
@@ -306,6 +391,8 @@ export function boatModel(spec: BoatSpec): VehicleModel {
   switch (spec.style) {
     case 'runabout':
       return bowrider(spec);
+    case 'speedboat':
+      return speedboat(spec);
     case 'jetski':
       return jetski(spec);
     case 'sloop':

@@ -102,6 +102,23 @@ export const engines = {
   // Boats (specs/40-watercraft.md#sounds). The bowrider's 150 hp V6 four-stroke outboard, its
   // exhaust out through the propeller's hub under the water: a muffled, even burble.
   outboard: engine({ name: 'outboard', firing: [0, 120, 240, 360, 480, 600], bank: [0, 1, 0, 1, 0, 1], idle: 700, redline: 5800, pipe: [0.7, 0.7], muffler: 650, rough: 0.12, intake: 0.55, level: 1.0, clatter: 0.12, response: 0.05 }),
+  // The speedboat's big-block V8 on a sterndrive, its exhausts out through the transom: loud,
+  // lumpy and deep.
+  marineV8: engine({
+    name: 'marineV8',
+    firing: [0, 90, 180, 270, 360, 450, 540, 630],
+    bank: [0, 1, 1, 0, 1, 0, 0, 1],
+    idle: 650,
+    redline: 5000,
+    pipe: [1.2, 1.35],
+    muffler: 800,
+    rough: 0.22,
+    crackle: 0.05,
+    intake: 0.55,
+    level: 1.25,
+    clatter: 0.15,
+    response: 0.045,
+  }),
   // The jet ski's high-revving triple, in a hull with a short wet exhaust.
   triple: engine({ name: 'triple', firing: [0, 240, 480], idle: 1600, redline: 8000, pipe: [0.6, 0.6], muffler: 1500, rough: 0.16, crackle: 0.03, intake: 0.75, level: 1.05, clatter: 0.2, response: 0.025 }),
   // The cruiser's twin diesels, thrumming low through wet exhausts at the transom.
@@ -125,6 +142,7 @@ export const engines = {
 
 /** The engine in each boat. */
 export function engineForBoat(style: BoatStyle): EngineProfile {
+  if (style === 'speedboat') return engines.marineV8;
   return style === 'runabout' ? engines.outboard : style === 'jetski' ? engines.triple : style === 'yacht' ? engines.marineDiesel : engines.smallOutboard;
 }
 

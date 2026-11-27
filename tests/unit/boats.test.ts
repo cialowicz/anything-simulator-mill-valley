@@ -40,8 +40,8 @@ const heelOf = (boat: Boat) => Math.abs(Math.asin(Math.max(-1, Math.min(1, boat.
 const flat = (boat: Boat) => Math.hypot(boat.body.velocity.x, boat.body.velocity.z);
 
 describe('the boats', () => {
-  it('are a bowrider, a jet ski, a sailboat and a cruiser', () => {
-    expect(all.map((s) => s.style).sort()).toEqual(['jetski', 'runabout', 'sloop', 'yacht']);
+  it('are a bowrider, a speedboat, a jet ski, a sailboat and a cruiser', () => {
+    expect(all.map((s) => s.style).sort()).toEqual(['jetski', 'runabout', 'sloop', 'speedboat', 'yacht']);
     for (const s of all) {
       expect(s.kind).toBe('boat');
       expect(s.seats).toBeGreaterThan(0);
@@ -178,6 +178,34 @@ describe('planing', () => {
     expect(boat.speed).toBeGreaterThan(13);
     expect(boat.planing).toBeGreaterThan(0.5);
     expect(boat.body.position.y - rest).toBeGreaterThan(0.08);
+  });
+});
+
+describe('the speedboat', () => {
+  const spec = specs.speedboat as BoatSpec;
+
+  it('is the fastest boat, on a sterndrive', () => {
+    expect(spec.drive).toBe('sterndrive');
+    for (const other of all) if (other !== spec) expect(spec.topSpeed).toBeGreaterThan(other.topSpeed);
+    const { boat, world } = afloat(spec);
+    run(boat, world, 60, { throttle: 1 });
+    for (const other of powerboats.filter((s) => s !== spec)) {
+      const rival = afloat(other);
+      run(rival.boat, rival.world, 60, { throttle: 1 });
+      expect(boat.speed).toBeGreaterThan(rival.boat.speed);
+    }
+  });
+
+  it('banks at least 8° into a full-speed turn, and less than the jet ski', () => {
+    const { boat, world } = afloat(spec);
+    run(boat, world, 30, { throttle: 1 });
+    let most = 0;
+    run(boat, world, 4, { throttle: 1, steer: -1 }, () => {
+      most = Math.max(most, heelOf(boat));
+    });
+    expect(most).toBeGreaterThan(8 * rad);
+    expect(most).toBeLessThan(spec.bank + 5 * rad);
+    expect(boat.body.right.y).toBeGreaterThan(0);
   });
 });
 

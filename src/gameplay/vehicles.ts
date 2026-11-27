@@ -198,7 +198,7 @@ export interface PlaneSpec {
  */
 export interface BoatSpec {
   kind: 'boat';
-  style: 'runabout' | 'jetski' | 'sloop' | 'yacht';
+  style: 'runabout' | 'speedboat' | 'jetski' | 'sloop' | 'yacht';
   name: string;
   paint: Color;
   trim: Color;
@@ -220,7 +220,7 @@ export interface BoatSpec {
   topSpeed: number;
   /** A planing hull rises onto the water past its hump; a displacement hull stays in it. */
   planing: boolean;
-  drive: 'outboard' | 'jet' | 'shafts' | 'sail';
+  drive: 'outboard' | 'sterndrive' | 'jet' | 'shafts' | 'sail';
   /** The tightest turn, m, and the hardest it corners at speed, in g. */
   turnRadius: number;
   cornering: number;
@@ -246,7 +246,7 @@ export interface BoatSpec {
 }
 
 export type BoatStyle = BoatSpec['style'];
-const boatStyles: readonly BoatStyle[] = ['runabout', 'jetski', 'sloop', 'yacht'];
+const boatStyles: readonly BoatStyle[] = ['runabout', 'speedboat', 'jetski', 'sloop', 'yacht'];
 
 export type VehicleSpec = CarSpec | PlaneSpec | BoatSpec;
 
@@ -265,7 +265,8 @@ export function hullShape(spec: BoatSpec) {
   const L = spec.length,
     b = spec.width / 2;
   // The bow's taper and rise, as shares of the length, before the shift that centers the support.
-  const taper = spec.style === 'jetski' ? 0.45 : spec.style === 'sloop' ? 0.5 : 0.4;
+  // A speedboat's long, fine bow.
+  const taper = spec.style === 'jetski' ? 0.45 : spec.style === 'sloop' || spec.style === 'speedboat' ? 0.5 : 0.4;
   const rise = Math.min(spec.depth * 0.8, spec.draft * 1.8);
   const raw = (z: number) => {
     const t = (z + L / 2) / (taper * L);
@@ -1261,6 +1262,33 @@ export const specs = {
     seats: 5,
     chase: { range: 11, rise: 0.24 },
   }),
+  // A classic 22 ft deep-V speedboat: a big-block V8 on a sterndrive.
+  speedboat: boat({
+    style: 'speedboat',
+    name: 'Speedboat',
+    paint: 0xc4202c,
+    trim: 0xf4f1ea,
+    length: 6.7,
+    width: 2.3,
+    height: 1.3,
+    depth: 0.95,
+    draft: 0.38,
+    keel: 0.5,
+    mass: 1700,
+    // 375 hp.
+    power: 280000,
+    topSpeed: 27,
+    planing: true,
+    drive: 'sterndrive',
+    turnRadius: 14,
+    cornering: 1.0,
+    bank: 15 * (Math.PI / 180),
+    grip: 0.9,
+    cgHeight: 0.5,
+    eye: [0.5, 1.28, 0.25],
+    seats: 4,
+    chase: { range: 11.5, rise: 0.22 },
+  }),
   jetski: boat({
     style: 'jetski',
     name: 'Jet ski',
@@ -1348,4 +1376,4 @@ export const specs = {
 export type ModelId = keyof typeof specs;
 export const modelIds = Object.keys(specs) as ModelId[];
 /** The boats, in the order the spec lists them. */
-export const boatIds = ['runabout', 'jetski', 'sloop', 'yacht'] as const satisfies readonly ModelId[];
+export const boatIds = ['runabout', 'speedboat', 'jetski', 'sloop', 'yacht'] as const satisfies readonly ModelId[];

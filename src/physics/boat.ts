@@ -58,13 +58,13 @@ export const boatRules = {
   splashdown: 1.5,
   airborne: 0.15,
   /** Propulsive efficiency of each drive: thrust is η·P over the speed. */
-  efficiency: { outboard: 0.6, jet: 0.45, shafts: 0.6, sail: 0.3 },
+  efficiency: { outboard: 0.6, sterndrive: 0.6, jet: 0.45, shafts: 0.6, sail: 0.3 },
   /** Below this share of top speed (or 1 m/s for a sailboat's outboard), thrust holds at its value there. */
-  knee: { outboard: 0.4, jet: 0.4, shafts: 0.6, sail: 0.3 },
+  knee: { outboard: 0.4, sterndrive: 0.4, jet: 0.4, shafts: 0.6, sail: 0.3 },
   /** Astern, a share of the power ahead. */
   reverse: 0.4,
   /** How hard the engine can pivot the boat at a standstill, rad/s at full throttle. */
-  pivot: { outboard: 0.5, jet: 0.7, shafts: 0.35, sail: 0.3 },
+  pivot: { outboard: 0.5, sterndrive: 0.45, jet: 0.7, shafts: 0.35, sail: 0.3 },
   /** Heave damping, as a share of critical. */
   heave: 0.3,
   /** A planing hull's resistance at its hump, and once on the plane, as shares of its weight. */
@@ -182,7 +182,8 @@ export class Boat extends Vehicle {
     this.stern = shape.stern;
     // The grid: stations along the hull, each with a keel point and a point out toward each chine.
     const stations = 8;
-    const dead = spec.style === 'jetski' ? 0.06 : spec.style === 'sloop' ? 0.1 : 0.14;
+    // How far the chines sit above the keel per meter of half-beam: a speedboat's deep V the most.
+    const dead = spec.style === 'jetski' ? 0.06 : spec.style === 'sloop' ? 0.1 : spec.style === 'speedboat' ? 0.3 : 0.14;
     const raw: { x: number; y: number; z: number; area: number }[] = [];
     const dz = (shape.stern - shape.bow) / stations;
     for (let i = 0; i < stations; i++) {

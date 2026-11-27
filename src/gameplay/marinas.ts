@@ -24,10 +24,10 @@ function at(lat: number, lon: number): Point {
 export const marinas: Marina[] = [
   { name: 'Schoonmaker Point Marina', anchor: at(37.86326, -122.49014), boats: ['runabout', 'jetski', 'sloop'] },
   { name: 'Clipper Yacht Harbor', anchor: at(37.87004, -122.49887), boats: ['yacht', 'sloop'] },
-  { name: 'Richardson Bay Marina', anchor: at(37.8757, -122.50504), boats: ['runabout', 'jetski'] },
+  { name: 'Richardson Bay Marina', anchor: at(37.8757, -122.50504), boats: ['runabout', 'speedboat', 'jetski'] },
   { name: 'Sausalito Yacht Club', anchor: at(37.85663, -122.47825), boats: ['sloop', 'yacht'] },
   { name: 'Travis Marina', anchor: at(37.83314, -122.47426), boats: ['runabout', 'yacht'] },
-  { name: 'Corinthian Yacht Club', anchor: at(37.87154, -122.45725), boats: ['sloop', 'jetski'] },
+  { name: 'Corinthian Yacht Club', anchor: at(37.87154, -122.45725), boats: ['sloop', 'speedboat', 'jetski'] },
   { name: 'Bolinas Lagoon', anchor: at(37.9093, -122.6865), boats: ['runabout', 'jetski'] },
 ];
 
