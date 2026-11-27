@@ -43,6 +43,12 @@ About one NPC vehicle in ten is a motorcycle, and one pedestrian in eight rides 
 - **The school bus.** One yellow school bus runs anywhere in traffic, stopping at the schools: each school's stop is on the nearest road within 60 m, both ways, with a yellow sign. There it waits 10 s with its red lights flashing in turn and its stop arm lit, and traffic both ways stops for it as for a siren (see Pulling over).
 - Both are drivable vehicles too (12 seats), and keep their own colors.
 
+### Parking and pulling out
+
+- **Pulling out.** Playing alone, now and then (a 4% chance each half second) a car parked at a curb 70–160 m from you pulls out into traffic: the parked car comes to life in the street as one of the town's cars (the one farthest from it, which is out of everyone's way), stopped at the curb in its own model and color, and eases over into the lane going the way it faced as it sets off. Its spot stays empty.
+- **Parking.** A car (not a motorcycle, a bus or a cruiser running its lights) coming onto a street with an empty spot more than 30 m ahead its way decides, one time in four, to park there: it slows, pulls 2 m over toward the curb and stops at the spot. Then it's parked: the spot shows it there, in its model and color, and the car goes back to traffic elsewhere.
+- In a shared town the server keeps the parked cars, and none pull out or park.
+
 ## People
 
 - About 80 pedestrians walk footways, trails, fire roads, and the sidewalks beside residential and larger streets, 1.2–1.6 m/s. Mill Valley has kids too: one in six is a child.
@@ -67,6 +73,10 @@ These checks are unit tests in `tests/unit/traffic.test.ts`, except where marked
 | Crashes (`traffic.test.ts`) | A crash 8 m off its lane ahead slows a car at 10 m/s to under 3.5 m/s within 2 s, with a honk; 6 s on it's back over 5 m/s. One 300 m away does nothing. |
 | Buses (`traffic.test.ts`) | Buses only come when asked for: on a long tertiary road, of four cars, two are buses and one the school bus; there are at least 8 bus stops along it and 2 school stops by the school. A bus nearing its stop waits there for about 6 s and drives on. The school bus stops at the school with its lights flashing, a car behind it stops, and 15 s later it's off again with its lights off. |
 | Bus models (`models.test.ts`, `colliders.test.ts`) | Both buses pass every car model check: their lamps, brake lamps and halos, their wheels' room, their colliders, and no trim lying flush. |
+| Pulling out (`traffic.test.ts`) | A wagon parked at the curb pulls out as one of the town's cars (the count doesn't change), in its color, going the way it faced, stopped at first right where it was parked; 6 s later it's driving (over 3 m/s) back in its lane. |
+| Parking (`traffic.test.ts`) | A sedan coming up to an empty spot ahead, sure to park, stops there and is reported parked in its model and color, and goes back to traffic. |
+| Parked spots (`parked-cars.test.ts`) | Alone, with the dice falling right, the curb car pulls out: its spot is empty (and not drawn), and a car in its color is in traffic. A car parking there fills it with that car's model and color, drawn again. |
+| Pulling out (e2e, `06-living-town.spec.ts`) | Downtown, a parked car pulls out into traffic and its spot is left empty. |
 | Buses (e2e, `06-living-town.spec.ts`) | Downtown, there are city buses and a school bus in traffic, and bus stop signs by the road. |
 | Pulling over (e2e, `06-living-town.spec.ts`) | Driving a police cruiser with lights and siren on up behind a car in town traffic, the car pulls over to the right and stops. |
 | Road graph | Building the graph from a synthetic grid connects every junction. One-way edges are only entered forward. |

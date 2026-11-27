@@ -2,6 +2,7 @@
 // junctions, keep their distance, stop for the player and for people in the road, and
 // untangle gridlocks. People stroll sidewalks and trails and hop out of the way of
 // vehicles. Both populations circulate around the player so the town stays busy.
+import { parkedStyles } from './parked';
 import { V3 } from '../physics/math';
 import type { KinematicBox } from '../physics/vehicle';
 import { bodyCircles } from '../physics/car';
@@ -115,7 +116,30 @@ export interface NpcCar {
   /** A bus: seconds more waiting at its stop, and the stop it last served (specs/06-living-town.md#buses). */
   dwell: number;
   served: BusStop | null;
+  /** Pulling in to park at an empty spot ahead on this street, and the street it last looked for one on (specs/06-living-town.md#parking-and-pulling-out). */
+  parkAt: Vacancy | null;
+  lookedFor: Edge | null;
 }
+
+/** An empty parking spot by a street: its id, and where along the street (going `forward`) it is. */
+export interface Vacancy {
+  id: number;
+  edge: Edge;
+  forward: boolean;
+  s: number;
+  x: number;
+  z: number;
+}
+
+/** Parking and pulling out (specs/06-living-town.md#parking-and-pulling-out). */
+export const parkingRules = {
+  /** Chance a car looks to park on a street with an empty spot ahead. */
+  chance: 0.25,
+  /** The spot must be at least this far ahead when it decides, m. */
+  ahead: 30,
+  /** How far over to the curb it pulls into a spot, m (just short of where a parked car sits). */
+  over: 2,
+};
 
 /** Where a bus stops: at `s` along an edge, the way it's going, by the curb at (x, z); `school` for the school bus. */
 export interface BusStop {
@@ -581,6 +605,8 @@ export class Traffic implements Npcs {
       shaken: 0,
       dwell: 0,
       served: null,
+      parkAt: null,
+      lookedFor: null,
     };
     this.place(car);
     this.cars.push(car);
@@ -1505,6 +1531,13 @@ export class Traffic implements Npcs {
       crossWait: 0,
       parkedWait: 0,
       stranded: false,
+      pullOver: 0,
+      emergency: 0,
+      shaken: 0,
+      dwell: 0,
+      served: null,
+      parkAt: null,
+      lookedFor: null,
     });
     car.laneIndex = Math.floor(this.rand() * laneCount(edge, forward));
     car.lane = laneOffset(edge, forward, car.laneIndex);
@@ -1534,6 +1567,88 @@ export class Traffic implements Npcs {
   }
 
   private sirens: Siren[] = [];
+
+  /** Empty parking spots along a street going one way, from the game (single player only). */
+  vacancies?: (edge: Edge, forward: boolean) => Vacancy[];
+  /** Chance a car looks to park on a street with an empty spot (tests set it to 1). */
+  parkingChance = parkingRules.chance;
+  /** Cars that have just parked: which car, which spot, and its model and color, for the game to draw it there. */
+  readonly arrivals: { car: number; id: number; style: CarStyle; paint: number }[] = [];
+
+  /** A car pulling in to park: the speed it may go and whether it's pulling over; null if it isn't parking. */
+  private parking(car: NpcCar): { target: number; over: boolean } | null {
+    if (car.turn || car.disabled || car.stranded || car.siren || !parkedStyles.includes(car.style)) return null;
+    if (!car.parkAt && car.lookedFor !== car.edge) {
+      car.lookedFor = car.edge;
+      const front = car.s + car.length / 2;
+      const ahead = (this.vacancies?.(car.edge, car.forward) ?? []).filter((v) => v.s - front > parkingRules.ahead).sort((a, b) => a.s - b.s)[0];
+      if (ahead && this.rand() < this.parkingChance) car.parkAt = ahead;
+    }
+    const v = car.parkAt;
+    if (!v) return null;
+    if (v.edge !== car.edge || v.forward !== car.forward) {
+      car.parkAt = null;
+      return null;
+    }
+    const left = v.s - car.s;
+    if (left < 1 && car.speed < 0.5) {
+      // Parked: the game draws it there now; this car goes back to traffic elsewhere.
+      this.arrivals.push({ car: car.id, id: v.id, style: car.style, paint: car.paint });
+      car.parkAt = null;
+      car.stranded = true;
+      return { target: 0, over: true };
+    }
+    return { target: Math.sqrt(2 * 2.5 * Math.max(0, left - 0.5)), over: left < 20 };
+  }
+
+  /**
+   * A parked car at `at` pulling out into traffic, as `style` in `paint`: the town's car farthest
+   * from it (out of everyone's way) comes to life there instead, stopped at the curb, and eases
+   * into the lane going the way it faces. Null if no street is near enough.
+   */
+  pullOut(at: { x: number; z: number; yaw: number }, style: CarStyle, paint: number): NpcCar | null {
+    let best: { edge: Edge; along: number; d: number } | null = null;
+    // The streets through its cell and the ones around it.
+    const cx = Math.floor(at.x / 50),
+      cz = Math.floor(at.z / 50);
+    const edges = new Set<Edge>();
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const e of this.edgeGrid.get(`${cx + i},${cz + j}`) ?? []) edges.add(e);
+    for (const e of edges) {
+      let along = 0;
+      for (let k = 1; k < e.points.length; k++) {
+        const a = e.points[k - 1],
+          b = e.points[k];
+        const dx = b.x - a.x,
+          dz = b.z - a.z;
+        const len = Math.hypot(dx, dz) || 1;
+        const t = Math.max(0, Math.min(1, ((at.x - a.x) * dx + (at.z - a.z) * dz) / (len * len)));
+        const d = Math.hypot(a.x + dx * t - at.x, a.z + dz * t - at.z);
+        if (d < (best?.d ?? 12)) best = { edge: e, along: along + len * t, d };
+        along += len;
+      }
+    }
+    const car = [...this.cars].filter((c) => !c.disabled && c.style !== 'bus' && c.style !== 'schoolBus').sort((a, b) => Math.hypot(b.x - at.x, b.z - at.z) - Math.hypot(a.x - at.x, a.z - at.z))[0];
+    if (!best || !car) return null;
+    // The way it faces along the street.
+    const e = best.edge;
+    const ahead = this.pointAt(e, true, Math.min(e.length, best.along + 5), 0),
+      behind = this.pointAt(e, true, Math.max(0, best.along - 5), 0);
+    const along = (ahead.x - behind.x) * -Math.sin(at.yaw) + (ahead.z - behind.z) * -Math.cos(at.yaw);
+    const forward = e.oneway ? true : along >= 0;
+    const spec = specs[style];
+    if (spec.kind !== 'car') return null;
+    Object.assign(car, { style, paint, length: spec.length, width: spec.width, height: spec.height, health: toughnessOf[style], siren: false });
+    this.reset(car, e, forward, forward ? best.along : e.length - best.along);
+    car.laneIndex = laneCount(e, forward) - 1;
+    car.lane = laneOffset(e, forward, car.laneIndex);
+    // From the curb: it eases over into its lane as it sets off.
+    const p = this.pointAt(e, forward, car.s, car.lane);
+    const right = { x: Math.cos(at.yaw), z: -Math.sin(at.yaw) };
+    car.avoid = Math.max(0, Math.min(2, (at.x - p.x) * right.x + (at.z - p.z) * right.z));
+    car.speed = 0;
+    this.place(car);
+    return car;
+  }
 
   /** Bus stops: every 400 m along the big roads both ways, and by each school. */
   readonly busStops: BusStop[] = [];
@@ -1770,6 +1885,12 @@ export class Traffic implements Npcs {
         if (!b.parked) rude = true;
         else heldByParked = true;
       }
+    }
+    // Parking: pulling in to an empty spot ahead, and gone once stopped in it.
+    const parking = this.parking(car);
+    if (parking !== null) {
+      target = Math.min(target, parking.target);
+      if (parking.over) swerve = Math.max(swerve, parkingRules.over);
     }
     // A bus pulls in at its stop and waits; the school bus with its red lights flashing.
     const atStop = this.busStop(car, dt);
