@@ -100,14 +100,27 @@ test.describe('the touch controls', () => {
     await expect(page.getByRole('button', { name: 'Jump' })).toBeHidden();
   });
 
-  test('as Brooding Benevolent Billionaire, a Nightcar button calls his car', async ({ page }) => {
+  test('as Brooding Benevolent Billionaire, the buttons name his powers, and a Nightcar button calls his car', async ({ page }) => {
     await page.goto('/?quality=low&input=touch');
     await waitForPlay(page);
     await page.locator('#play-as [data-mode="hero"]').tap();
     await page.getByRole('button', { name: /Brooding Benevolent Billionaire/ }).tap();
     await page.getByRole('button', { name: 'Play' }).tap();
     await expect(page.locator('#hud')).toBeVisible();
+    // Wingblades are ready: Throw, not Punch; Power, not Weapon; no gun buttons.
+    await expect(page.getByRole('button', { name: 'Throw' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Punch' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Weapon' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Aim' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Power' }).tap();
+    await expect(page.getByRole('button', { name: 'Grapple' })).toBeVisible();
+    // The actions menu lists his powers, not the guns.
+    await page.getByRole('button', { name: 'Actions' }).tap();
+    const actions = page.getByRole('menu', { name: 'Actions' });
+    await expect(actions.getByRole('menuitem', { name: 'Wingblades' })).toBeVisible();
+    await expect(actions.getByRole('menuitem', { name: 'Pistol' })).toHaveCount(0);
+    await actions.getByRole('menuitem', { name: 'Wingblades' }).tap();
+    await expect(page.getByRole('button', { name: 'Throw' })).toBeVisible();
     await page.getByRole('button', { name: 'Nightcar' }).tap();
     await expect(page.locator('#prompt')).toContainText('Here comes the Nightcar');
     await expect(page.getByRole('button', { name: 'Webcar' })).toHaveCount(0);

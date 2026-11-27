@@ -41,6 +41,7 @@ Laid out like Minecraft on the iPad. The controls show only while playing with t
 | Bottom right | **Weapon** | Cycles holstered, bat, pistol, shotgun and rifle. On foot only. |
 | Bottom right | **Dive** | C while held. Shown while swimming. |
 | Bottom right | **Nightcar** / **Webcar** | F: calls the hero's car to his side (specs/37-superheroes.md). Shown on foot as Brooding Benevolent Billionaire or Webshot, not while swimming or falling. It takes Aim's place, which heroes never need. |
+| Bottom right | **Down** | C while held: Steelsuit descends. Shown while he flies. |
 | Bottom right | **Horn** (**Bell** on a bicycle) | H. Shown in a car without a mounted weapon. |
 | Bottom right | **Retry** | R. Shown in a car, truck or bike while a time trial can be raced again (specs/24-activities.md). |
 | Bottom right | **⋯ Actions** | Opens the actions menu. |
@@ -48,9 +49,19 @@ Laid out like Minecraft on the iPad. The controls show only while playing with t
 | Left of Pause | **☰ Menu** | Opens the options menu. |
 | Right of Pause | **Chat** | Opens the chat line. Shown only while in the lobby. |
 
+### As a superhero
+
+A hero has powers in place of weapons (specs/37-superheroes.md), and the buttons name them:
+
+| Button | As a hero |
+| --- | --- |
+| **Fire** | Named for the power picked: **Web**, **Slash** (claws), **Fire** (blasters), **Missile**, **Blast** (eye beam), **Throw** (wingblades), **Grapple**, **Smash**, **Pound**, and **Grab** for Mr. Hangreen's throw until he holds something, then **Throw**. **Punch** with the power put away. |
+| **Weapon** | **Power**: cycles his powers and putting them away. |
+| **Jump** | Steelsuit: **Jump** on the ground, **Fly** in the air, **Up** while flying. Brooding Benevolent Billionaire: **Jump** on the ground, **Glide** in the air, **Fold** while gliding. Mr. Hangreen: **Leap** (tap to jump, hold to leap). |
+
 Several fingers work at once. You can walk, look and jump together.
 
-A control holds its finger until it lifts. Dragging off a button doesn't let go of it, and a look drag that crosses a button still looks. Buttons appear and disappear only as the situation changes, never under a finger that's pressing one.
+A control holds its finger until it lifts. Dragging off a button doesn't let go of it, and a look drag that crosses a button still looks. Buttons appear and disappear only as the situation changes, never under a finger that's pressing one. A tap presses a button once, even when the press changes the buttons: tapping Weapon or Power steps one weapon or power, though it relabels Fire.
 
 ## Menus
 
@@ -71,7 +82,8 @@ Tapping a menu item does the action and closes the menu. Tapping anywhere outsid
 | Photo | P | On foot |
 | Binoculars | B | On foot |
 | End activity | X | Always |
-| Put away, Bat, Pistol, Shotgun, Rifle | 0–4 | On foot |
+| Put away, Bat, Pistol, Shotgun, Rifle, RPG | 0–5 | On foot |
+| Put away, then each of his powers by name | 0, then 1 on | On foot as a hero, in place of the weapons |
 
 ## Prompts
 

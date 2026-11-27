@@ -1,6 +1,7 @@
 // What the touch controls show and which keys they press, laid out like Minecraft on the iPad:
 // a movement stick bottom left, drag anywhere else to look, buttons bottom right, and two small
 // menus. Pure, so it's tested without a page; touch.ts draws it. See specs/30-touch-controls.md.
+import type { HeroId, PowerId } from '../gameplay/heroes';
 import type { WeaponId } from '../gameplay/weapons';
 import { emoteRules, emotes } from '../gameplay/emotes';
 
@@ -37,6 +38,45 @@ export function knobOffset(dx: number, dy: number, radius = touchRules.radius) {
   return { x: (dx / length) * radius, y: (dy / length) * radius };
 }
 
+/** A superhero's powers and what Space does for him (specs/37-superheroes.md). */
+export interface TouchHero {
+  id: HeroId;
+  /** The power picked, or null with it put away (a click punches). */
+  power: PowerId | null;
+  /** His powers' names, in number-key order. */
+  powers: string[];
+  /** Off the ground (jumping, falling or flying). */
+  airborne: boolean;
+  /** Steelsuit in flight. */
+  flying: boolean;
+  /** Brooding Benevolent Billionaire gliding on his cape. */
+  gliding: boolean;
+  /** Mr. Hangreen holding a car, person or animal to throw. */
+  carrying: boolean;
+}
+
+/** What a click does with each power, for the Fire button. */
+const powerVerbs: Record<PowerId, string> = {
+  web: 'Web',
+  claws: 'Slash',
+  beam: 'Blast',
+  blaster: 'Fire',
+  missiles: 'Missile',
+  wingblade: 'Throw',
+  grapple: 'Grapple',
+  smash: 'Smash',
+  pound: 'Pound',
+  throw: 'Grab',
+};
+
+/** What Space does on foot, out of the water and not skydiving. */
+function jumpLabel(hero: TouchHero | undefined) {
+  if (hero?.id === 'steelsuit') return hero.flying ? 'Up' : hero.airborne ? 'Fly' : 'Jump';
+  if (hero?.id === 'billionaire') return hero.gliding ? 'Fold' : hero.airborne ? 'Glide' : 'Jump';
+  if (hero?.id === 'hangreen') return 'Leap';
+  return 'Jump';
+}
+
 /** What the player is doing, as far as the buttons care. */
 export interface TouchSituation {
   /** On foot, driving, flying, or riding along in another player's vehicle. */
@@ -67,6 +107,8 @@ export interface TouchSituation {
   lobby: boolean;
   /** Brooding Benevolent Billionaire or Webshot, whose F calls his car (specs/37-superheroes.md). */
   heroCar?: 'nightcar' | 'webcar';
+  /** Playing as a superhero. */
+  hero?: TouchHero;
 }
 
 /** `hold` presses the key while a finger is on the button, `tap` presses it once, `toggle`
@@ -88,13 +130,25 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
       { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },
       { id: 'actions', label: '⋯' },
     ];
-  const jump = s.mode !== 'foot' ? (s.helicopter ? 'Hover' : s.boat === 'sail' ? 'Motor' : 'Brake') : s.freeFall ? 'Chute' : s.swimming ? 'Up' : 'Jump';
+  const jump = s.mode !== 'foot' ? (s.helicopter ? 'Hover' : s.boat === 'sail' ? 'Motor' : 'Brake') : s.freeFall ? 'Chute' : s.swimming ? 'Up' : jumpLabel(s.hero);
   const list: TouchButton[] = [
     // A powerboat has no brake: it slows on the throttle.
     ...(s.boat === 'power' ? [] : [{ id: 'jump', label: jump, key: 'Space', press: 'hold' } as TouchButton]),
     { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },
   ];
-  if (s.mode === 'foot') {
+  if (s.mode === 'foot' && s.hero) {
+    const { power, carrying, flying } = s.hero;
+    if (!s.swimming && !s.freeFall) {
+      const verb = !power ? 'Punch' : power === 'throw' && carrying ? 'Throw' : powerVerbs[power];
+      list.push({ id: 'fire', label: verb, key: 'Mouse0', press: 'hold' });
+    }
+    if (s.swimming) list.push({ id: 'dive', label: 'Dive', key: 'KeyC', press: 'hold' });
+    else if (flying) list.push({ id: 'dive', label: 'Down', key: 'KeyC', press: 'hold' });
+    // A hero never holds a gun, so his car's button takes Aim's place.
+    if (s.heroCar && !s.swimming && !s.freeFall)
+      list.push({ id: 'car', label: s.heroCar === 'nightcar' ? 'Nightcar' : 'Webcar', key: 'KeyF', press: 'tap' });
+    list.push({ id: 'weapon', label: 'Power' });
+  } else if (s.mode === 'foot') {
     if (s.weapon) list.push({ id: 'fire', label: s.weapon === 'bat' ? 'Swing' : 'Fire', key: 'Mouse0', press: 'hold' });
     else if (!s.swimming && !s.freeFall) list.push({ id: 'fire', label: 'Punch', key: 'Mouse0', press: 'hold' });
     if (s.weapon && s.weapon !== 'bat') {
@@ -102,9 +156,6 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
       list.push({ id: 'reload', label: 'Reload', key: 'KeyR', press: 'tap' });
     }
     if (s.swimming) list.push({ id: 'dive', label: 'Dive', key: 'KeyC', press: 'hold' });
-    // A hero never holds a gun, so his car's button takes Aim's place.
-    if (s.heroCar && !s.swimming && !s.freeFall)
-      list.push({ id: 'car', label: s.heroCar === 'nightcar' ? 'Nightcar' : 'Webcar', key: 'KeyF', press: 'tap' });
     list.push({ id: 'weapon', label: 'Weapon' });
   } else if (s.mode === 'car' && s.boat) {
     if (s.capsized) list.push({ id: 'retry', label: 'Upright', key: 'KeyR', press: 'tap' });
@@ -142,7 +193,10 @@ export function touchActions(s: TouchSituation): MenuItem[] {
   // Playing together: wave, point, cheer or put your hands up (specs/31-multiplayer.md#emotes).
   if (s.mode === 'foot' && s.lobby) for (const e of emotes) list.push({ id: 'emote-' + e, label: emoteRules.names[e], key: 'Emote:' + e });
   list.push({ id: 'quit', label: 'End activity', key: 'KeyX' });
-  if (s.mode === 'foot')
+  // A hero's number keys pick his powers (specs/37-superheroes.md).
+  if (s.mode === 'foot' && s.hero)
+    list.push({ id: 'holster', label: 'Put away', key: 'Digit0' }, ...s.hero.powers.map((label, i) => ({ id: 'power-' + (i + 1), label, key: 'Digit' + (i + 1) })));
+  else if (s.mode === 'foot')
     list.push(
       { id: 'holster', label: 'Put away', key: 'Digit0' },
       { id: 'bat', label: 'Bat', key: 'Digit1' },

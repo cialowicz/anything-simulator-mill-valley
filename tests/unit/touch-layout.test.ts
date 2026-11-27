@@ -7,11 +7,17 @@ import {
   touchButtons,
   touchPrompt,
   touchRules,
+  type TouchHero,
   type TouchSituation,
 } from '../../src/controls/touch-layout';
+import { heroStats, powerStats, type HeroId, type PowerId } from '../../src/gameplay/heroes';
 
 const r = touchRules.radius;
 const onFoot: TouchSituation = { mode: 'foot', swimming: false, freeFall: false, weapon: null, mounted: false, police: false, ramp: false, bicycle: false, lobby: false };
+const hero = (id: HeroId, power: PowerId | null, more: Partial<TouchHero> = {}): TouchSituation => ({
+  ...onFoot,
+  hero: { id, power, powers: heroStats[id].powers.map((p) => powerStats[p].name), airborne: false, flying: false, gliding: false, carrying: false, ...more },
+});
 const ids = (list: { id: string }[]) => list.map((b) => b.id);
 const label = (list: { id: string; label: string }[], id: string) => list.find((b) => b.id === id)?.label;
 
@@ -77,15 +83,60 @@ describe('the buttons', () => {
   });
 
   it('as Brooding Benevolent Billionaire or Webshot on foot: a button taps F to call his car', () => {
-    const bat = touchButtons({ ...onFoot, heroCar: 'nightcar' });
+    const bat = touchButtons({ ...hero('billionaire', 'wingblade'), heroCar: 'nightcar' });
     expect(bat.find((x) => x.id === 'car')).toMatchObject({ label: 'Nightcar', key: 'KeyF', press: 'tap' });
-    expect(label(touchButtons({ ...onFoot, heroCar: 'webcar' }), 'car')).toBe('Webcar');
+    expect(label(touchButtons({ ...hero('webshot', 'web'), heroCar: 'webcar' }), 'car')).toBe('Webcar');
     // Not without a hero's car, nor swimming, falling or already in a vehicle.
     expect(ids(touchButtons(onFoot))).not.toContain('car');
-    expect(ids(touchButtons({ ...onFoot, heroCar: 'nightcar', swimming: true }))).not.toContain('car');
-    expect(ids(touchButtons({ ...onFoot, heroCar: 'nightcar', freeFall: true }))).not.toContain('car');
-    expect(ids(touchButtons({ ...onFoot, heroCar: 'nightcar', mode: 'car' }))).not.toContain('car');
-    expect(ids(touchButtons({ ...onFoot, heroCar: 'webcar', mode: 'passenger' }))).not.toContain('car');
+    expect(ids(touchButtons(hero('hangreen', 'smash')))).not.toContain('car');
+    expect(ids(touchButtons({ ...hero('billionaire', 'wingblade'), heroCar: 'nightcar', swimming: true }))).not.toContain('car');
+    expect(ids(touchButtons({ ...hero('billionaire', 'wingblade'), heroCar: 'nightcar', freeFall: true }))).not.toContain('car');
+    expect(ids(touchButtons({ ...hero('billionaire', 'wingblade'), heroCar: 'nightcar', mode: 'car' }))).not.toContain('car');
+    expect(ids(touchButtons({ ...hero('webshot', 'web'), heroCar: 'webcar', mode: 'passenger' }))).not.toContain('car');
+  });
+
+  it('as a hero, Fire is named for the power picked, and Punch with it put away', () => {
+    for (const [id, power, name] of [
+      ['webshot', 'web', 'Web'],
+      ['wolfclaw', 'claws', 'Slash'],
+      ['eyeblast', 'beam', 'Blast'],
+      ['steelsuit', 'blaster', 'Fire'],
+      ['steelsuit', 'missiles', 'Missile'],
+      ['billionaire', 'wingblade', 'Throw'],
+      ['billionaire', 'grapple', 'Grapple'],
+      ['hangreen', 'smash', 'Smash'],
+      ['hangreen', 'pound', 'Pound'],
+      ['hangreen', 'throw', 'Grab'],
+    ] as const) {
+      const b = touchButtons(hero(id, power));
+      expect(b.find((x) => x.id === 'fire')).toMatchObject({ label: name, key: 'Mouse0', press: 'hold' });
+      expect(label(b, 'weapon')).toBe('Power');
+      expect(ids(b)).not.toContain('aim');
+      expect(ids(b)).not.toContain('reload');
+    }
+    expect(label(touchButtons(hero('hangreen', 'throw', { carrying: true })), 'fire')).toBe('Throw');
+    expect(label(touchButtons(hero('webshot', null)), 'fire')).toBe('Punch');
+    expect(label(touchButtons(onFoot), 'weapon')).toBe('Weapon');
+  });
+
+  it('as a hero, Jump says what Space does: fly, glide or leap', () => {
+    expect(label(touchButtons(hero('steelsuit', 'blaster')), 'jump')).toBe('Jump');
+    expect(label(touchButtons(hero('steelsuit', 'blaster', { airborne: true })), 'jump')).toBe('Fly');
+    const flying = touchButtons(hero('steelsuit', 'blaster', { airborne: true, flying: true }));
+    expect(label(flying, 'jump')).toBe('Up');
+    expect(flying.find((x) => x.id === 'dive')).toMatchObject({ label: 'Down', key: 'KeyC', press: 'hold' });
+    expect(ids(touchButtons(hero('steelsuit', 'blaster')))).not.toContain('dive');
+    expect(label(touchButtons(hero('billionaire', 'wingblade')), 'jump')).toBe('Jump');
+    expect(label(touchButtons(hero('billionaire', 'wingblade', { airborne: true })), 'jump')).toBe('Glide');
+    expect(label(touchButtons(hero('billionaire', 'wingblade', { airborne: true, gliding: true })), 'jump')).toBe('Fold');
+    expect(label(touchButtons(hero('hangreen', 'smash')), 'jump')).toBe('Leap');
+    for (const id of ['webshot', 'wolfclaw', 'eyeblast'] as const) {
+      expect(label(touchButtons(hero(id, heroStats[id].powers[0])), 'jump')).toBe('Jump');
+      expect(label(touchButtons(hero(id, heroStats[id].powers[0], { airborne: true })), 'jump')).toBe('Jump');
+    }
+    // Swimming is swimming, whoever you are.
+    expect(label(touchButtons({ ...hero('steelsuit', 'blaster'), swimming: true }), 'jump')).toBe('Up');
+    expect(label(touchButtons({ ...hero('steelsuit', 'blaster'), swimming: true }), 'dive')).toBe('Dive');
   });
 
   it('in free fall: Chute', () => {
@@ -170,6 +221,20 @@ describe('the menus', () => {
     expect(touchActions(onFoot).find((x) => x.id === 'reset')!.key).toBe('Backspace');
   });
 
+  it('as a hero, actions offer his powers by name in place of the weapons', () => {
+    const items = touchActions(hero('hangreen', 'smash'));
+    const a = ids(items);
+    for (const gun of ['bat', 'pistol', 'shotgun', 'rifle', 'rpg']) expect(a).not.toContain(gun);
+    expect(items.find((x) => x.id === 'holster')).toMatchObject({ label: 'Put away', key: 'Digit0' });
+    expect(items.filter((x) => x.id.startsWith('power-'))).toEqual([
+      { id: 'power-1', label: 'Smash', key: 'Digit1' },
+      { id: 'power-2', label: 'Ground pound', key: 'Digit2' },
+      { id: 'power-3', label: 'Throw', key: 'Digit3' },
+    ]);
+    expect(a).toEqual(expect.arrayContaining(['view', 'reset', 'photo', 'binoculars', 'quit']));
+    expect(ids(touchActions({ ...hero('hangreen', 'smash'), mode: 'car' })).some((id) => id.startsWith('power-'))).toBe(false);
+  });
+
   it('playing together, actions on foot offer the emotes', () => {
     const items = touchActions({ ...onFoot, lobby: true });
     for (const [id, label] of [['wave', 'Wave'], ['point', 'Point'], ['cheer', 'Cheer'], ['handsUp', 'Hands up']])
@@ -194,7 +259,7 @@ describe('the menus', () => {
   });
 
   it('every action and item presses a key', () => {
-    for (const s of [onFoot, { ...onFoot, mode: 'car' as const, police: true, mounted: true }, { ...onFoot, mode: 'plane' as const, ramp: true, gear: true, lobby: true }])
+    for (const s of [onFoot, hero('billionaire', 'grapple'), { ...onFoot, mode: 'car' as const, police: true, mounted: true }, { ...onFoot, mode: 'plane' as const, ramp: true, gear: true, lobby: true }])
       for (const item of [...touchActions(s), ...menuItems(s)]) expect(item.key).toMatch(/^(Key[A-Z]|Digit\d|Tab|Backspace)$|^pause$/);
   });
 });
