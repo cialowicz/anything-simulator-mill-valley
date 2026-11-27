@@ -33,7 +33,7 @@ The prototype supports one player on a desktop browser with a keyboard and mouse
 | Any mode | `V` | Switch between first-person and third-person once per press. |
 | Any mode | `E` | On foot, enter the closest grounded vehicle within 3 meters if it is moving at 0.5 m/s or less and the prompt appears. In a vehicle, exit beside it under the same ground and speed conditions if there is room to stand. |
 | Any mode | `Delete` / `Backspace` | Return to the starting sidewalk on foot or to the active vehicle's original parking spot. Clear motion and throttle. Pickup reset cancels the current race and preserves the session best. Plane reset clears flight and landing messages. |
-| Any mode | `Esc` | Release the cursor and pause. Losing browser focus or mouse capture also pauses and clears held controls. The simulation and race timer stay frozen during pause. |
+| Any mode | `Esc` | Release the cursor and pause. Losing browser focus or mouse capture also pauses and clears held controls. The simulation and race timer stay frozen during pause. Pausing lowers the binoculars and closes the big map, so neither covers the menu, however the pause comes. |
 
 ### Camera and mouse
 

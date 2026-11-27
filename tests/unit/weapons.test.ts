@@ -263,6 +263,16 @@ describe('binoculars', () => {
     expect(game.shots.length).toBeGreaterThan(0);
   });
 
+  it('go down when the game pauses', () => {
+    const { game } = town();
+    game.toggleBinoculars();
+    expect(game.binoculars).toBe(6);
+    game.pause();
+    expect(game.binoculars).toBe(0);
+    game.resume();
+    expect(game.binoculars).toBe(0);
+  });
+
   it('look more slowly the closer they zoom', () => {
     const { game } = town();
     game.look(100, 0);

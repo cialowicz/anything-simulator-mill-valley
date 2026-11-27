@@ -122,7 +122,7 @@ Several players can ride in one vehicle. Whoever gets in first drives it, and th
 Every vehicle's count is `seats` in `src/gameplay/vehicles.ts`. The driver's seat is seat 0. The front passenger seat is seat 1, then the back rows from left to right.
 
 - **Getting in.** Walk up to a vehicle another player is driving and the prompt reads, for example, "E · Enter SUV with Sam". It's offered within 3 m of a door, while the vehicle is going under 1.5 m/s, and on the ground. Pressing E takes the free seat nearest to you. Their vehicle wins over the parked copy of it on your device. A full vehicle offers nothing.
-- **Riding.** You can't drive, shoot, or fast travel. The chase camera follows the vehicle as your screen draws it, and `V` switches to the view from your seat. The touch screen shows only Use (to get out) and the actions menu. The message line says "Riding with Sam · E to get out".
+- **Riding.** You can't drive or shoot. Fast travel (or **Go to**) takes you out of your seat and away. The chase camera follows the vehicle as your screen draws it, and `V` switches to the view from your seat. The touch screen shows only Use (to get out) and the actions menu. The message line says "Riding with Sam · E to get out".
 - **What you send.** A seat pose names the driver and your seat number, along with where your seat is, for the map and your name tag. The server checks it like any other pose: the driver's id is a short word and the seat is a whole number from 1 to 15.
 - **Two players, one seat.** If two passengers take the same seat at once, whoever joined the lobby first keeps it. The other moves to the next free seat, or is put out beside the vehicle if there's none ("No seat left").
 - **Getting out.** E puts you out beside your seat's door, on your own feet. Out of a car moving faster than 4 m/s you tumble, as a driver does. In an airplane in the air, you bail out beside your seat's door in free fall, and from the C-130's hold with its ramp down, out the back, as the pilot can. In any other vehicle in the air, you're told "Land before exiting".
@@ -149,7 +149,7 @@ Every vehicle's count is `seats` in `src/gameplay/vehicles.ts`. The driver's sea
 
 Other players show on the minimap and the big map (Tab) as dots in their color, with their names on the big map.
 
-**Tabs on the minimap's edge.** A friend who is off the minimap gets a tab on the outside of the minimap's frame, like a folder's tab, in the direction they are, so you can head their way without opening the big map. A tab reads, for example, **Mom 0.4 mi**: their name and how far they are across the ground, in the same units as Directions. A short stem in their color runs from the tab to the frame and points at the exact spot where the line from you toward them leaves the minimap (north up, as the minimap is). The tab's edge facing the map is in their color, like their name tag.
+**Tabs on the minimap's edge.** A friend who is off the minimap gets a tab on the outside of the minimap's frame, like a folder's tab, in the direction they are, so you can head their way without opening the big map. A tab reads, for example, **Mom 0.4 mi**: their name and how far they are across the ground, in the same units as Directions. A short stem in their color runs from the tab to the frame and points at the exact spot where the line from you toward them leaves the minimap (heading up, as the minimap is: the minimap turns with you). The tab's edge facing the map is in their color, like their name tag.
 
 - **Who's a friend.** Everyone in co-op, and everyone before a game starts, whatever type is picked. In capture the flag, only your own team. In deathmatch, no one: a match doesn't tell you where your rivals are.
 - **Only off the map.** A friend whose dot shows on the minimap, more than 4 pixels inside its edge, has no tab. Zoom changes with what you're in (on foot, driving or flying), so a tab comes and goes with it.
@@ -173,7 +173,7 @@ Other players show on the minimap and the big map (Tab) as dots in their color, 
 The lobby lists a **Go to** button beside each other player who is in the town.
 
 - **Go to** takes you there on foot and back into the game. You land 3 m behind them, facing the same way, on the ground under them, or on the water's surface where that's higher. If they're flying, you land below them.
-- **You must be on foot,** as with fast travel. Otherwise the game says "Park and step out first" and you stay put.
+- **From a vehicle,** as with fast travel, you're popped out of it and go.
 - The chat tells everyone, for example "Leo went to Sam."
 - **No Go to in a match:** during deathmatch or capture the flag, the Go to buttons are hidden.
 

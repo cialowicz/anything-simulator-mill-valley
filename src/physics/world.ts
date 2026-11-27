@@ -82,6 +82,11 @@ export interface PhysicsWorld {
   ground(x: number, z: number, fromY: number): GroundHit;
   /** Push-out for a vertical cylinder against buildings, or null when clear. */
   solid(x: number, z: number, radius: number, y0: number, y1: number): Contact | null;
+  /**
+   * The highest building roof over (x, z) no higher than `fromY` + 0.5 m, or null. Only
+   * people on foot stand on roofs (see Simulation's `onFoot`); vehicles keep to `ground`.
+   */
+  roof?(x: number, z: number, fromY: number): number | null;
   readonly waterLevel: number;
   /** How wet the ground is from rain, 0 (dry) to 1 (soaked). Dry when left out. */
   readonly wetness?: number;
@@ -203,9 +208,17 @@ export function flatWorld(options: FlatWorldOptions = {}): PhysicsWorld {
         : normal;
       return { y, normal: n, surface: typeof surface === 'function' ? surface(x, z) : surface };
     },
+    roof(x, z, fromY) {
+      let best: number | null = null;
+      for (const [x0, z0, x1, z1, h] of options.boxes ?? []) {
+        if (x < x0 || x > x1 || z < z0 || z > z1 || h > fromY + 0.5) continue;
+        if (best === null || h > best) best = h;
+      }
+      return best;
+    },
     solid(x, z, radius, y0, y1) {
       for (const [x0, z0, x1, z1, h] of options.boxes ?? []) {
-        if (y0 > h) continue;
+        if (y0 >= h) continue;
         const cx = Math.max(x0, Math.min(x1, x)),
           cz = Math.max(z0, Math.min(z1, z));
         const dx = x - cx,

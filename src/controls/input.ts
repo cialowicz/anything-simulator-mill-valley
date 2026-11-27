@@ -13,6 +13,7 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   const menu = document.getElementById('menu')!;
   const hud = document.getElementById('hud')!;
   const pauseButton = document.getElementById('pause')!;
+  const bigmap = document.getElementById('bigmap')!;
   // Touch plays without mouse capture, and the Pause button stands in for Esc. How Play is
   // pressed decides (see input-mode.ts); until then, go by the device.
   const matches = (query: string) => matchMedia(query).matches;
@@ -32,11 +33,13 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
       if (started) {
         button.firstChild!.textContent = 'Resume ';
         document.getElementById('intro')!.textContent =
-          'Paused. Resume where you left off, or step out of your vehicle and jump to another part of Mill Valley.';
+          'Paused. Resume where you left off, or jump to another part of Mill Valley.';
       }
     }
     menu.hidden = playing;
     hud.hidden = !playing;
+    // Nothing covers the menu: the big map closes (and the binoculars go down, in game.pause).
+    if (!playing) bigmap.hidden = true;
     pauseButton.hidden = !(touch && playing);
     // The touch controls show, and the HUD makes room for them (style.css).
     document.body.classList.toggle('touch-play', touch && playing);

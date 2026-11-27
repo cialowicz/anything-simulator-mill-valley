@@ -190,6 +190,7 @@ describe('prompts name buttons, not keys', () => {
     ['⚠ Gear up! · G', '⚠ Gear up! · Gear in ⋯'],
     ['A/D turn · W faster · S slower', 'Stick: turn, faster, slower'],
     ['R · Race again', 'Retry · Race again'],
+    ['Space · Climb out', 'Jump · Climb out'],
     ['Miller Avenue Sprint: 1:42.3 · Gold medal! · R to race again', 'Miller Avenue Sprint: 1:42.3 · Gold medal! · Retry to race again'],
     ['⚠ Stall! Lower the nose and add throttle', '⚠ Stall! Lower the nose and add throttle'],
     ['', ''],

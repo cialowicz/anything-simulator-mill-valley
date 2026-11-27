@@ -117,3 +117,36 @@ test('drive the Maluch into the Hercules, fly it, drive out, then jump with the 
   expect(landed.knocked).toBe(0);
   expect(landed.health).toBeGreaterThan(90);
 });
+
+test('parachute onto a downtown roof: you land on top of the building, not inside it', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  // The biggest flat roof near you, under a full canopy 8 m above its middle, gliding slowly.
+  const roof = await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const w = game.walker;
+    const flat = world.buildings
+      .filter((b) => (b.roof ? b.roof === 'flat' : !['house', 'shed', 'garage', 'houseboat'].includes(b.type)))
+      .filter((b) => Math.hypot((b.minX + b.maxX) / 2 - w.x, (b.minZ + b.maxZ) / 2 - w.z) < 400 && b.maxX - b.minX > 30 && b.maxZ - b.minZ > 30)
+      .sort((a, b) => (b.maxX - b.minX) * (b.maxZ - b.minZ) - (a.maxX - a.minX) * (a.maxZ - a.minZ))[0];
+    const n = flat.ring.length;
+    const x = flat.ring.reduce((s, p) => s + p.x, 0) / n,
+      z = flat.ring.reduce((s, p) => s + p.z, 0) / n;
+    Object.assign(w, { x, z, y: flat.top + 8, vy: -5, airborne: true, fall: { vx: 0, vz: 0, opened: true, open: 1 } });
+    return { top: flat.top, x, z };
+  });
+  await page.keyboard.down('s');
+  await advanceTime(page, 3000);
+  await page.keyboard.up('s');
+  const landed = await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const w = game.walker;
+    return { fall: w.fall ?? null, y: w.y, ground: world.ground(w.x, w.z, 1e4).y, tumble: !!w.tumble };
+  });
+  expect(landed.fall).toBeNull();
+  expect(landed.tumble).toBe(false);
+  expect(landed.y).toBeCloseTo(roof.top, 1);
+  expect(landed.y).toBeGreaterThan(landed.ground + 3);
+  await page.screenshot({ path: test.info().outputPath('rooftop.png') });
+});

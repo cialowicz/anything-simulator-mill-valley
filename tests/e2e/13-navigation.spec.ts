@@ -3,6 +3,8 @@ import { advanceTime, captureMouse, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
+type Sim = { simulator: { game: import('../../src/gameplay/simulation').Simulation } };
+
 test('choose a place for directions, follow the turn sign, and open the big map', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
@@ -23,6 +25,57 @@ test('choose a place for directions, follow the turn sign, and open the big map'
   await expect(page.locator('#bigmap')).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.locator('#bigmap')).toBeHidden();
+  // Pausing with the big map open closes it, so it never covers the menu.
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#bigmap')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#menu')).toBeVisible();
+  await expect(page.locator('#bigmap')).toBeHidden();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 100);
+  await expect(page.locator('#bigmap')).toBeHidden();
+
+  // The minimap turns with you: facing north the N is at the top; facing east, on the left.
+  const north = async (yaw: number) => {
+    await page.evaluate((yaw) => ((window as unknown as Sim).simulator.game.walker.yaw = yaw), yaw);
+    await advanceTime(page, 200);
+    const [x, y] = (await page.locator('#map').getAttribute('data-north'))!.split(',').map(Number);
+    const { width, height } = await page.locator('#map').evaluate((c: HTMLCanvasElement) => ({ width: c.width, height: c.height }));
+    return { x: x / width, y: y / height };
+  };
+  const up = await north(0);
+  expect(up.x).toBeCloseTo(0.5, 1);
+  expect(up.y).toBeLessThan(0.2);
+  const east = await north(-Math.PI / 2);
+  expect(east.x).toBeLessThan(0.2);
+  expect(east.y).toBeCloseTo(0.5, 1);
+});
+
+test('jump to another place from the driver’s seat: you arrive on foot, the car stays behind', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 200);
+  const car = await page.evaluate(() => {
+    const { game } = (window as unknown as Sim).simulator;
+    const b = game.current!.physics.body.position;
+    return { mode: game.mode, x: b.x, z: b.z };
+  });
+  expect(car.mode).not.toBe('foot');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Tiburon' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+  const after = await page.evaluate((car) => {
+    const { game } = (window as unknown as Sim).simulator;
+    const b = game.entry(car.mode)!.physics.body.position;
+    const tiburon = game.layout.places.find((p) => p.name === 'Tiburon')!.place;
+    return { mode: game.mode, fromPlace: Math.hypot(game.walker.x - tiburon.x, game.walker.z - tiburon.z), carMoved: Math.hypot(b.x - car.x, b.z - car.z) };
+  }, car);
+  expect(after.mode).toBe('foot');
+  expect(after.fromPlace).toBeLessThan(5);
+  expect(after.carMoved).toBeLessThan(3);
 });
 
 test('start at Hawk Hill, picked in the start menu and remembered', async ({ page, browserName }) => {

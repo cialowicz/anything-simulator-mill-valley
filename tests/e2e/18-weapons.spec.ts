@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, captureMouse, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -119,5 +119,17 @@ test('punch someone with no weapon, and look through the binoculars', async ({ p
   await page.keyboard.press('b');
   await advanceTime(page, 100);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.binoculars)).toBe(0);
+  expect(await fov()).toBeCloseTo(60, 0);
+  // Pausing with them up lowers them, so their frame never covers the menu.
+  await page.keyboard.press('b');
+  await advanceTime(page, 100);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.binoculars)).toBe(6);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#menu')).toBeVisible();
+  await advanceTime(page, 100);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.binoculars)).toBe(0);
+  expect(await fov()).toBeCloseTo(60, 0);
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 100);
   expect(await fov()).toBeCloseTo(60, 0);
 });

@@ -19,6 +19,7 @@ Pick a place and the game finds the way. A route along real streets or trails ap
 - The start menu has a **Start at** list of every fast-travel place, beside Play. It starts at **Downtown Mill Valley**. Picking another place takes you there at once, so the town around it loads while you're still in the menu, and Play starts you there.
 - The browser remembers the choice for next time. A saved place the map no longer has falls back to downtown.
 - Once you've played, the list is replaced by the pause menu's fast-travel buttons.
+- **Jump to from a vehicle.** Fast travel works from a vehicle or a friend's passenger seat too: you're popped out and land on foot at the place. The vehicle stays where you left it, parked (an aircraft in flight flies on empty, as after a [bail-out](05-flight.md)), and goes home once it's out of sight, like any vehicle left away from home. Fast travel still isn't allowed in a match, in jail or with the police after you.
 - The places: Downtown Mill Valley, the Old Railroad Grade, Richardson Bay Airfield, Tam Valley Elementary, **Hawk Hill** (the grassy summit north of Joyce Way, 37.8836° N, 122.5301° W, about 400 ft up, facing downtown and Mt. Tamalpais), Stinson Beach, Muir Beach, Sausalito, Tiburon, the other airfields and the seaplane base. Each has a car parked within 40 m.
 
 ## The route
@@ -33,11 +34,12 @@ Pick a place and the game finds the way. A route along real streets or trails ap
 ## On screen
 
 - The minimap draws the route as a bright line over the streets.
+- **The minimap turns with you.** The way you're heading is always up: your vehicle's nose, or the way you face on foot. Your arrow points straight up. A white **N** in a dark circle rides the minimap's rim, inside its edge, where north is. The big map stays north up.
 - A sign at the top center of the screen shows the next maneuver and how far away it is, for example **↰ Turn left onto Miller Avenue · 120 m**.
   - A bend of 30° or more counts as a turn. Gentler bends count as continuing along the road.
   - The sign shows **↑ Continue on …** when there's nothing to do but follow the road.
   - The last leg shows **Arrive at the trailhead**.
-- **Tab** toggles a big map overlay of the whole map. It shows the route, the named places, and your position and heading. It stays open until you press **Tab** again.
+- **Tab** toggles a big map overlay of the whole map. It shows the route, the named places, and your position and heading. It stays open until you press **Tab** again, or pause: pausing closes it, so it never covers the menu.
 
 ## Map pictures
 
@@ -76,4 +78,6 @@ These checks are unit tests in `tests/unit/navigation.test.ts`, except where mar
 | Start at (e2e) | Pick **Hawk Hill** in **Start at**, then press Play: you're on foot within 30 m of the summit, and the browser has remembered Hawk Hill. |
 | Map tiles (`map-tiles.test.ts`) | A view picks exactly the tiles it overlaps, none past the map's edge. The cache keeps at most 16, lets the one unused longest go first, and hands its canvas to the next tile. No tile or overview is over 16.7 million pixels. All 16 tiles and the overview come to under 30 MB, and the whole map at 4 m per pixel would be over 16.7 million pixels. A road is drawn into every tile its line reaches, and into no others. |
 | Minimap picture (e2e, `13-navigation.spec.ts`) | Downtown, the minimap shows the land's colors, not just the water's blue, and no more than 16 tiles are kept. The big map draws the whole map. |
-| In the browser (e2e) | Choose a place in **Directions**, then play: the sign shows a turn instruction with a distance. **Tab** opens the big map, and pressing it again closes it. |
+| Heading up (`minimap-turn.test.ts`) | Heading north, east, south or west, the map turns so that way is up, and the **N** sits at the top, left, bottom or right of the rim, inside the edge. A friend straight ahead is ahead on the turned map, whichever way you face. |
+| Jump to from a vehicle (`simulation.test.ts`) | Driving, fast travel puts you on foot at the place and leaves the car parked where it was, brakes on. From a plane in flight, the plane flies on empty. In a match, jail or a chase you stay put. |
+| In the browser (e2e) | Choose a place in **Directions**, then play: the sign shows a turn instruction with a distance. **Tab** opens the big map, and pressing it again closes it. Open it and pause: the big map is gone. Facing east, the minimap's **N** is on its left. In the Maluch, **Jump to** another place: you arrive there on foot, and the Maluch stays behind. |

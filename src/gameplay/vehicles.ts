@@ -298,6 +298,44 @@ export function hullShape(spec: BoatSpec) {
   };
 }
 
+/**
+ * Where you stand aboard a boat, in its model frame (as `hullShape`): a flat floor `y` above the
+ * hull's bottom from `z0` to `z1`, `half(z)` either side of the centerline (room for your
+ * body included), and the spot beside the helm you stand up at when you leave it. Each
+ * matches its model (src/world/models/boats.ts): the bowrider's cockpit floor, the
+ * speedboat's cockpit between its windshield and engine hatch, the jet ski's rear deck, the
+ * sailboat's cockpit well, and the cruiser's aft deck.
+ */
+export function boatDeck(spec: BoatSpec) {
+  const shape = hullShape(spec);
+  const body = 0.3;
+  // The sheer as the models draw it, rising `rise` toward the bow.
+  const sheer = (z: number, rise: number) => spec.depth + rise * (1 - (z - shape.bow) / (shape.stern - shape.bow)) ** 2;
+  const [ex, , ez] = spec.eye;
+  let y: number, z0: number, z1: number, wall: number;
+  switch (spec.style) {
+    case 'runabout':
+      [y, z0, z1, wall] = [0.45, shape.bow + 1.0, shape.stern - 0.35, 0.09];
+      break;
+    case 'speedboat':
+      [y, z0, z1, wall] = [0.5, ez - 0.6, ez + 1.5, 0.1];
+      break;
+    case 'jetski':
+      // Up on the saddle: behind it there's only a hand's width of deck.
+      [y, z0, z1, wall] = [spec.depth + 0.2, 0.1, shape.stern - 0.1, 0.05];
+      break;
+    case 'sloop':
+      [y, z0, z1, wall] = [sheer(0.9, 0.18) + 0.05, 0.95, shape.stern - 0.4, 0.05];
+      break;
+    case 'yacht':
+      [y, z0, z1, wall] = [spec.depth + 0.04, 3.45, shape.stern - 0.15, 0.1];
+      break;
+  }
+  const half = (z: number) => Math.max(0.15, Math.min(shape.halfBeam(z) * 0.97 - wall - body, spec.style === 'sloop' ? 0.45 : Infinity));
+  const sz = Math.max(z0, Math.min(z1, ez + 0.5));
+  return { y, z0, z1, half, stand: { x: Math.sign(ex) * Math.min(Math.abs(ex), half(sz)), z: sz } };
+}
+
 type CarNumbers = Omit<CarSpec, 'kind' | 'style' | 'eye' | 'wheelWidth' | 'damping'> & {
   wheelWidth?: number;
   damping?: number;

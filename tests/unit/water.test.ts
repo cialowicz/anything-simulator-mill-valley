@@ -146,8 +146,9 @@ describe('ripples', () => {
 });
 
 import { V3 } from '../../src/physics/math';
-import { dt, testGame } from './helpers';
-import type { Simulation } from '../../src/gameplay/simulation';
+import { dt, testGame, testLayout } from './helpers';
+import { Simulation } from '../../src/gameplay/simulation';
+import { flatWorld } from '../../src/physics/world';
 
 /** Land west of x = 20, a beach down to x = 30, then 12 m of water. */
 const bay = (x: number) => (x < 20 ? 0.5 : x < 30 ? 0.5 - (x - 20) * 1.25 : -12);
@@ -207,6 +208,71 @@ describe('swimming and diving', () => {
     expect(game.health).toBeLessThan(health - 10);
     hold(game, ['KeyC'], 20);
     expect(game.knockedOut > 0 || game.health === 100).toBe(true);
+  });
+});
+
+describe('climbing out', () => {
+  /** A quay `top` m above the water west of x = 50, 5 m of water east of it; a dock 0.45 m up over the water along z = 0 from x = 60 to 80. */
+  function quay(top = 0.45) {
+    const world = flatWorld({ height: (x) => (x < 50 ? top : -5), waterLevel: 0 });
+    const ground = world.ground;
+    world.ground = (x, z, fromY) => (x > 60 && x < 80 && Math.abs(z) < 1.2 && fromY >= -0.05 ? { ...ground(x, z, fromY), y: 0.45 } : ground(x, z, fromY));
+    const game = new Simulation(world, testLayout([{ id: 'maluch', model: 'maluch', x: 12, z: 0, yaw: 0 }]));
+    game.resume();
+    return game;
+  }
+  const swimAt = (game: Simulation, x: number, z: number, yaw: number) => {
+    Object.assign(game.walker, { x, z, yaw, y: -1.25, swimming: true });
+    hold(game, [], 0.5);
+    expect(game.walker.swimming).toBe(true);
+  };
+
+  it('climbs out onto a low quay with Space, on your feet, facing the same way', () => {
+    const game = quay();
+    swimAt(game, 50.6, 0, Math.PI / 2);
+    expect(game.canClimb).toBe(true);
+    hold(game, ['Space'], 0.1);
+    hold(game, [], 0.5);
+    expect(game.walker.swimming).toBe(false);
+    expect(game.walker.x).toBeLessThan(50);
+    expect(game.walker.y).toBeCloseTo(0.45, 2);
+    expect(game.walker.yaw).toBeCloseTo(Math.PI / 2, 5);
+    // And walks on from there.
+    hold(game, ['KeyW'], 1);
+    expect(game.walker.x).toBeLessThan(47);
+  });
+
+  it('climbs out even facing away from the quay', () => {
+    const game = quay();
+    swimAt(game, 50.6, 0, -Math.PI / 2);
+    hold(game, ['Space'], 0.1);
+    expect(game.walker.swimming).toBe(false);
+    expect(game.walker.x).toBeLessThan(50);
+  });
+
+  it("can't climb a wall 2.5 m high, or a quay 3 m away", () => {
+    const high = quay(2.5);
+    swimAt(high, 50.6, 0, Math.PI / 2);
+    hold(high, ['Space'], 0.5);
+    expect(high.walker.swimming).toBe(true);
+    const far = quay();
+    swimAt(far, 53, 0, Math.PI / 2);
+    expect(far.canClimb).toBe(false);
+    hold(far, ['Space'], 0.1);
+    expect(far.walker.swimming).toBe(true);
+    expect(far.walker.x).toBeGreaterThan(52);
+  });
+
+  it('climbs onto a dock from beside it, but not up through it from underneath', () => {
+    const game = quay();
+    swimAt(game, 70, 0, 0);
+    hold(game, ['Space'], 0.3);
+    expect(game.walker.swimming).toBe(true);
+    swimAt(game, 70, 1.6, 0);
+    hold(game, ['Space'], 0.1);
+    expect(game.walker.swimming).toBe(false);
+    expect(Math.abs(game.walker.z)).toBeLessThan(1.2);
+    expect(game.walker.y).toBeCloseTo(0.45, 2);
   });
 });
 
