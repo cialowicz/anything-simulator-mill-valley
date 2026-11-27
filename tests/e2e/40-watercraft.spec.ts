@@ -3,7 +3,7 @@ import { advanceTime, captureMouse, driveFor, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
-type Sim = { game: import('../../src/gameplay/simulation').Simulation; wakes: import('../../src/gameplay/wakes').Wakes };
+type Sim = { game: import('../../src/gameplay/simulation').Simulation; wakes: import('../../src/gameplay/wakes').Wakes; audio: { state: { planeLoop: string | null; loops: number } } };
 
 /** Fast-travels to a marina and climbs aboard one of its boats from the dock. */
 async function board(page: import('@playwright/test').Page, marina: string, model: string) {
@@ -74,7 +74,11 @@ test('the speedboat at Richardson Bay Marina: W takes it past 15 m/s in 6 s, ont
   await advanceTime(page, 160);
   await board(page, 'Richardson Bay Marina', 'speedboat');
   await expect(page.locator('#mode')).toHaveText('Speedboat');
+  // Idling at the dock, its twin V8s play the recorded big-cam idle; under way, the modeled engine.
+  const playing = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.planeLoop);
+  await expect.poll(playing).toBe('v8idle');
   await driveFor(page, ['w'], 6000);
+  expect(await playing()).toBeNull();
   const boat = await page.evaluate(() => {
     const b = (window as unknown as { simulator: Sim }).simulator.game.boat!;
     return { speed: b.speed, afloat: b.afloat, planing: b.planing, pitch: Math.asin(b.body.forward.y) };

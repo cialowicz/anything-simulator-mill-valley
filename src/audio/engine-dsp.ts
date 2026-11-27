@@ -98,6 +98,7 @@ export class EngineSynth {
   private readonly muffler = new Biquad();
   private readonly intake = new Biquad();
   private readonly clatterTone = new Biquad();
+  private readonly raspTone = new Biquad();
   /** The clatter's envelope: a tick at each firing that dies away quickly. */
   private tick = 0;
   private dcIn = 0;
@@ -161,6 +162,7 @@ export class EngineSynth {
     this.muffler.set('lowpass', p.muffler * (0.45 + 0.55 * this.load) * (0.75 + 0.5 * revs), 0.8, rate);
     this.intake.set('bandpass', 300 + 1400 * revs, 2, rate);
     this.clatterTone.set('bandpass', 4200 + 1800 * revs, 1.4, rate);
+    if (p.rasp) this.raspTone.set('bandpass', 650 + 1100 * revs, 0.7, rate);
 
     for (let i = 0; i < out.length; i++) {
       this.rpm += (input.rpm - this.rpm) * kRpm;
@@ -218,6 +220,8 @@ export class EngineSynth {
 
       let s = this.muffler.run(sum);
       s += this.intake.run(this.random() * 2 - 1) * envelope * p.intake * (0.15 + 0.85 * this.load) * 0.8;
+      // An open exhaust's rasp: turbulence riding on each pulse, louder with the gas and the revs.
+      if (p.rasp) s += this.raspTone.run(white) * envelope * p.rasp * (0.2 + 0.8 * this.load) * (0.4 + 0.6 * revs);
       // Valves, cam chain and drive chain: a bright tick with each firing.
       if (p.clatter) {
         s += this.clatterTone.run(white) * this.tick * p.clatter * 0.6;

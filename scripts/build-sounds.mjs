@@ -24,6 +24,7 @@
 //   helicopter/                    also the Huey's rotor, the Apache's loop
 //   crash/ glass/ debris/          crashes
 //   bicycle/                       bike bells
+//   v8/                            a big-cammed V8 idling, from Pixabay (karlosdearma-…), as downloaded
 //   human-voice/ dog/ deer/ coyote/ cougar/ zombie/ monster-roar/ slime/   voices
 //
 // Name some sounds after <sources> to rebuild only the ones that start with those names.
@@ -108,6 +109,9 @@ const sounds = [
   // A dually pickup's V8 diesel idling at 640 RPM, the Humvee's 6.5 L V8 diesel: 1.876 s is
   // ten turns of its 187.6 ms cycle, so its clatter meets itself.
   { out: 'loop-diesel', src: 'military/fs565598_dually_diesel_idle.mp3', at: 20, length: 1.876, rate: other, loop: true },
+  // A big-cammed V8 (a Dodge Charger's, karlosdearma on Pixabay) loping at a 720 RPM idle, the
+  // speedboat's at idle: 2.0 s is twelve turns of its 166.7 ms cycle.
+  { out: 'loop-v8-idle', src: 'v8/karlosdearma-motor-v8-dodge-charger-243223.mp3', at: 6.5, length: 2.0, rate: other, loop: true },
   // An M1 Abrams idling, from a US Army video: the gas turbine's whine.
   { out: 'loop-turbine', src: 'military/fs169743_m1_abrams_engine_and_shot.mp3', at: 0.05, length: 1.8, rate: other, loop: true },
   // Townspeople: hit, and startled by a vehicle.

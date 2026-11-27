@@ -89,6 +89,34 @@ describe('engine model', () => {
     expect(two.fired / one.fired).toBeLessThan(2.03);
   });
 
+  it("rasps above 1 kHz flat out, the way a recorded big-cam V8 does, and barely at idle", () => {
+    /** Share of the sound above 1 kHz, from a plain DFT over 0.25 s. */
+    const bright = (profile: EngineProfile, rpm: number, load: number) => {
+      const x = run(make(profile, 3), 1.25, { rpm, load, gain: 0.4 }).subarray(rate, rate + rate / 4);
+      let high = 0,
+        all = 0;
+      for (let k = 1; k < 1200; k += 2) {
+        const f = (k * rate) / x.length;
+        let re = 0,
+          im = 0;
+        for (let i = 0; i < x.length; i += 2) {
+          re += x[i] * Math.cos((2 * Math.PI * k * i) / x.length);
+          im -= x[i] * Math.sin((2 * Math.PI * k * i) / x.length);
+        }
+        const p = re * re + im * im;
+        all += p;
+        if (f > 1000) high += p;
+      }
+      return high / all;
+    };
+    const e = engines.marineV8;
+    expect(e.rasp).toBeGreaterThan(0);
+    const raspy = bright(e, 2500, 1);
+    expect(raspy).toBeGreaterThan(0.1);
+    expect(raspy).toBeGreaterThan(2 * bright({ ...e, rasp: 0 }, 2500, 1));
+    expect(bright(e, e.idle, 0)).toBeLessThan(0.01);
+  });
+
   it('is louder under load than coasting', () => {
     const coast = rms(run(make(engines.four), 1, { rpm: 3000, load: 0, gain: 0.5 }).subarray(rate / 2));
     const full = rms(run(make(engines.four), 1, { rpm: 3000, load: 1, gain: 0.5 }).subarray(rate / 2));

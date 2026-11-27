@@ -2,7 +2,7 @@
 // traffic are synthesized live, following the targets from mix.ts so the logic stays testable.
 // Gunshots, bursts, bat hits, crashes and footsteps are CC0 recordings (samples.ts), with
 // synthesized stand-ins until they load.
-import { mixFor, attenuate, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
+import { mixFor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
 import { Picker, loops, pitchFor, samples, stepsOn, type LoopName, type SampleName } from './samples';
 import { impulse, toListener, type Vec } from './spatial';
 import { crashLayers, monsterCall, type Voice } from './events';
@@ -442,7 +442,8 @@ export class SoundSystem {
           gain.gain.value = 0;
           gain.connect(this.master);
           // The C-130 runs four of them, each from its own point in the loop, a touch apart, across the wings.
-          const engines = name === 'turboprop' ? turboprops : [{ detune: 1, offset: 0, pan: 0 }];
+          // The speedboat's twin V8s play their recorded idle once per engine, likewise.
+          const engines = name === 'turboprop' ? turboprops : name === 'v8idle' ? recordedTwins : [{ detune: 1, offset: 0, pan: 0 }];
           const sources = engines.map((e) => {
             const src = ctx.createBufferSource();
             src.buffer = buffer;
@@ -512,7 +513,9 @@ export class SoundSystem {
     const m = mixFor({ ...state, volume: 1 });
     this.last = mixFor({ ...state, volume: this.muted ? 0 : this.volume });
     const set = (p: AudioParam, v: number) => p.setTargetAtTime(v, t, smooth);
-    this.engine.set(m.engine, t);
+    // A recording that's loaded stands in for its share of the modeled engine.
+    const stood = (m.engine.recorded ?? 0) > 0 && this.engineLoops.v8idle ? m.engine.recorded! : 0;
+    this.engine.set(stood ? { ...m.engine, gain: m.engine.gain * (1 - stood) } : m.engine, t);
     set(this.squeal.gain, m.squeal);
     set(this.turretMotor.osc.frequency, m.turret.freq);
     set(this.turretMotor.gain.gain, m.turret.gain);

@@ -6,6 +6,11 @@ import type { BoatStyle, CarStyle, PlaneSpec, VehicleSpec } from '../gameplay/ve
 import type { Vec } from './spatial';
 import type { LoopName } from './samples';
 
+/** The RPM the recorded big-cam V8 (the speedboat's idle) was loping at: its 166.7 ms cycle is two turns. */
+export const v8IdleRpm = 720;
+/** The recorded idle fades out as it's played from this much to this much faster than recorded. */
+export const recordedIdleFade = [1.15, 1.5] as const;
+
 /** The RPM the recorded diesel (the Humvee's) was idling at: its 187.6 ms cycle is two turns. */
 export const dieselLoopRpm = 640;
 
@@ -43,6 +48,10 @@ export interface EngineProfile {
   twin?: boolean;
   /** How much louder the revs make it, beyond the gas: an open, roaring exhaust. */
   roar?: number;
+  /** Exhaust rasp, 0–: broadband turbulence riding on each pulse, rising with the gas and the revs. */
+  rasp?: number;
+  /** Idles on the recorded big-cam V8, fading into the model as the revs rise. */
+  recordedIdle?: boolean;
 }
 
 const fourFiring = [0, 180, 360, 540];
@@ -123,6 +132,9 @@ export const engines = {
     lope: 0.8,
     twin: true,
     roar: 0.25,
+    // Matched to recordings of a big-cammed V8 revving: about a sixth of the sound above 1 kHz.
+    rasp: 2.5,
+    recordedIdle: true,
     crackle: 0.06,
     intake: 0.6,
     level: 1.15,
@@ -321,6 +333,8 @@ export interface EngineVoice {
   load: number;
   gain: number;
   brightness: number;
+  /** How much of it a recording stands in for, 0–1: the modeled engine plays the rest, if that recording loaded. */
+  recorded?: number;
 }
 
 /** A recorded loop: its playback rate (1 = as recorded) and loudness. */
@@ -383,6 +397,12 @@ export const turboprops = [
   { detune: 1.012, offset: 0.83, pan: 0.8 },
 ] as const;
 
+/** The speedboat's twin V8s' recorded idle: each engine from its own point in the loop, 0.6% apart, a little left and right. */
+export const recordedTwins = [
+  { detune: 1, offset: 0, pan: -0.3 },
+  { detune: 1.006, offset: 0.43, pan: 0.3 },
+] as const;
+
 /** A siren carries this far, m. */
 export const sirenRange = 400;
 /** A siren's wail sweeps between these, Hz, up and back down every `wailPeriod` s. */
@@ -403,14 +423,14 @@ const paved = (s: Surface) => s === 'pavement';
 export function mixFor(s: SoundState): Mix {
   const v = s.paused ? 0 : s.volume;
   const mix: Mix = {
-    engine: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 400 },
+    engine: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 400, recorded: 0 },
     squeal: 0,
     crunch: 0,
     wind: 0,
     rustle: 0,
     prop: { freq: 30, gain: 0 },
     jet: { freq: 2000, gain: 0 },
-    loops: { piston: { rate: 1, gain: 0 }, turboprop: { rate: 1, gain: 0 }, jet: { rate: 1, gain: 0 }, heli: { rate: 1, gain: 0 }, rotor: { rate: 1, gain: 0 }, vulcan: { rate: 1, gain: 0 }, diesel: { rate: 1, gain: 0 }, turbine: { rate: 1, gain: 0 } },
+    loops: { piston: { rate: 1, gain: 0 }, turboprop: { rate: 1, gain: 0 }, jet: { rate: 1, gain: 0 }, heli: { rate: 1, gain: 0 }, rotor: { rate: 1, gain: 0 }, vulcan: { rate: 1, gain: 0 }, diesel: { rate: 1, gain: 0 }, turbine: { rate: 1, gain: 0 }, v8idle: { rate: 1, gain: 0 } },
     freewheel: { rate: 0, gain: 0 },
     chain: 0,
     traffic: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 260, at: { x: 0, y: 0, z: 0 } },
@@ -455,7 +475,18 @@ export function mixFor(s: SoundState): Mix {
         // An open exhaust roars louder with the revs, too.
         gain: v * e.level * (0.16 + 0.2 * load + (e.roar ?? 0) * Math.max(0, Math.min(1, (s.rpm - e.idle) / (e.redline - e.idle)))),
         brightness: 500 + 2500 * load + (s.rpm / e.redline) * 1200,
+        recorded: 0,
       };
+      // A big-cam V8's recorded idle stands in for the model at idle, fading out as the revs rise
+      // before it's sped up enough to turn muddy. A twin plays it once per engine.
+      if (e.recordedIdle) {
+        const rate = s.rpm / v8IdleRpm;
+        const [from, to] = recordedIdleFade;
+        const q = Math.max(0, Math.min(1, (rate - from) / (to - from)));
+        const share = 1 - q * q * (3 - 2 * q);
+        mix.engine.recorded = share;
+        mix.loops.v8idle = { rate, gain: share > 0 ? v * 0.26 * share : 0 };
+      }
       // The Humvee's and the tank's recordings: from as recorded at idle, up to nearly twice as
       // fast at the redline, and louder with the gas down. The turbine's whine climbs less.
       const loop = e.name === 'diesel' || e.name === 'turbine' ? e.name : null;

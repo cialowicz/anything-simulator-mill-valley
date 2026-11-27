@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Gearbox, attenuate, cylindersOf, engineForStyle, engineOf, engines, firingRate, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
+import { Gearbox, attenuate, boatRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 
 const car: SoundState = { ...silentState, mode: 'car', speed: 10, throttle: 1, rpm: 3000, engine: engines.four };
@@ -365,6 +365,35 @@ describe('military vehicles', () => {
     }
     // Other cars play no recording.
     expect(Object.values(mixFor(car).loops).every((l) => l.gain === 0)).toBe(true);
+  });
+});
+
+describe("the speedboat's recorded idle", () => {
+  it('plays a recorded big-cam V8 idle at idle, fading into the modeled engine as the revs rise', () => {
+    const e = engineOf(specs.speedboat);
+    const boat = { ...car, engine: e, surface: 'water' as const, boat: { slap: 0, luff: 0 } };
+    const idle = mixFor({ ...boat, rpm: boatRpm(e, 0), throttle: 0, speed: 0 });
+    const low = mixFor({ ...boat, rpm: boatRpm(e, 0.03), throttle: 0.3, speed: 2 });
+    const flat = mixFor({ ...boat, rpm: boatRpm(e, 1), throttle: 1, speed: 40 });
+    // At idle the recording stands in for the modeled engine, played near as recorded.
+    expect(idle.loops.v8idle.gain).toBeGreaterThan(0);
+    expect(idle.loops.v8idle.rate).toBeCloseTo(e.idle / v8IdleRpm, 6);
+    expect(idle.engine.recorded).toBe(1);
+    // Off idle it fades out, played a little faster; flat out it's the modeled engine alone.
+    expect(low.loops.v8idle.gain).toBeLessThan(idle.loops.v8idle.gain);
+    expect(low.loops.v8idle.rate).toBeGreaterThan(idle.loops.v8idle.rate);
+    expect(low.engine.recorded).toBeGreaterThan(0);
+    expect(low.engine.recorded).toBeLessThan(1);
+    expect(flat.loops.v8idle.gain).toBe(0);
+    expect(flat.engine.recorded).toBe(0);
+    // While it plays, it's never sped past 1.6 times as recorded.
+    for (let r = 0; r <= 1; r += 0.01) {
+      const m = mixFor({ ...boat, rpm: boatRpm(e, r), throttle: r, speed: 10 });
+      if (m.loops.v8idle.gain > 0) expect(m.loops.v8idle.rate).toBeLessThan(1.6);
+    }
+    // No other engine plays it.
+    expect(mixFor({ ...car, engine: engines.v8, rpm: engines.v8.idle }).loops.v8idle.gain).toBe(0);
+    expect(mixFor({ ...car, engine: engines.v8, rpm: engines.v8.idle }).engine.recorded).toBe(0);
   });
 });
 
