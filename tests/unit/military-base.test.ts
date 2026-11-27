@@ -195,6 +195,27 @@ describe('its Apaches', () => {
   });
 });
 
+describe('its AC-130', () => {
+  it('stands on the apron in front of the big hangars, nose to the runway, wings clear of every building and vehicle', () => {
+    const [gunship] = militaryVehicleSpots(base).filter((v) => v.model === 'spooky');
+    expect(gunship.id).toBe('base-spooky');
+    const frame = baseFrame(base);
+    expect(Math.abs(frame.turn(gunship.yaw))).toBeLessThan(1e-9);
+    const spec = specs.spooky as PlaneSpec;
+    const { t, s } = frame.local(gunship.x, gunship.z);
+    for (const p of militaryBaseProps(base)) {
+      if (p.kind === 'windsock') continue;
+      const q = frame.local(p.x, p.z);
+      const f = militaryFootprint(p.kind, frame.turn(p.yaw));
+      const clear = Math.abs(q.t - t) > f.ht + spec.wingspan / 2 + 3 || Math.abs(q.s - s) > f.hs + spec.length / 2 + 3;
+      expect(clear, p.kind).toBe(true);
+    }
+    for (const v of militaryVehicleSpots(base)) if (v.id !== gunship.id) expect(Math.hypot(v.x - gunship.x, v.z - gunship.z), v.id).toBeGreaterThan(spec.wingspan / 2 + 8);
+    // Clear of the runway, on the apron's level ground.
+    expect(s - spec.length / 2).toBeGreaterThan(30);
+  });
+});
+
 describe('solid buildings', () => {
   it('stops you walking into a barracks wall', () => {
     const props = militaryBaseProps(base);

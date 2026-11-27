@@ -78,6 +78,13 @@ An F-16 Fighting Falcon: a single-seat fighter with a bubble canopy, a chin inta
 - **F** fires a Sidewinder from the wingtips, left and right in turn, one every 1.5 s. It leaves at the airplane's speed plus 20 m/s and speeds up at 400 m/s² to 550 m/s. Locked, it steers to intercept by proportional navigation (navigation constant 4), turning at up to 30 g. It bursts when it passes within 6 m of its target, hits anything, or has flown 5 km (9 m blast, 350 at the center, a 12 m/s shove: a car or a Humvee is gone, a tank badly hurt). Fired without a lock, it flies straight. If its target vanishes, it flies on straight.
 - Ammunition never runs out. Toughness 200 points. The weapon panel reads **M61 Vulcan · F Sidewinder**, with **· Locking…** or **· LOCK** after it.
 
+## The AC-130
+
+- **Spooky** is the C-130 Hercules as a gunship: the same airplane and flying ([cargo plane](27-cargo-plane.md)), in dark gray, with a **105 mm howitzer** firing out its left side from a mount bulging from the fuselage. It parks on the air base's apron between the big hangars and the runway. The cargo C-130 at Richardson Bay stays as it was.
+- **The gunner's seat.** In the air, **K** takes you to the gun, and the airplane flies itself: a gentle left-hand circle (a pylon turn) around a point off the left wing, at the height and speed it had (at least 75 m/s), banked about 32°, the throttle holding the speed; the circle is that speed's turning circle, 0.7–1.6 km across. The view is from beside the gun, zoomed to 30°, looking out the left side and down; the mouse turns it up to 50° either way of straight out and from 80° down to 5° down, and the gun follows the crosshair at 0.9 rad/s. **K** again takes you back to flying; landing or crashing ends the circle too. On the ground, K says "Take off first".
+- **The howitzer** fires one shell per click, only from the gunner's seat, every 3 s: it leaves at 470 m/s, flies up to 5 km and bursts where it lands, as the tank's shell does but bigger (450 damage, 12 m, 15 m/s shove). It sounds like the tank's cannon. Other players see the gun turn, the shell fly and burst.
+- On a touch screen, ⋯ has **Gunner** (and **Fly** once there), and a **Fire** button shows at the gun.
+
 ## At the base
 
 - Three Humvees and three tanks stand in a row on the grounds in front of the motor pool, noses toward the runway. Each goes home there like any parked vehicle.
@@ -102,6 +109,8 @@ A tank and a Humvee park out front of the Mill Valley Police Department, after i
 
 | Check | Pass condition |
 | --- | --- |
+| The AC-130 (`military-vehicles.test.ts`) | It's the C-130 as a gunship with the howitzer's numbers, a gun aimed out the left side and a gun model. Its gun keeps to 50° either way of the left side. K on the ground does nothing; in the air it takes the gunner's seat, with the circle's middle off the left wing, and after 20 s it holds within 80 m of its height and 250 m of its circle; K again ends it. At the gun one click fires one shell out the left and downward, the next not before 3 s, and the shell bursts on the ground. |
+| The AC-130 at the base (`military-base.test.ts`) | It stands on the apron facing the runway, its wings and nose clear of every building, vehicle and the runway. |
 | Specs (`tests/unit/military-vehicles.test.ts`) | Each has the sizes, weights, powers, top speeds, seats and toughness above, and its weapon's numbers. |
 | The Humvee drives (`car-physics.test.ts`) | It passes every car test: settling level, reaching its top speed, cornering at its rating, backing up, climbing a 25% grade, keeping its wheels down on a rutted fire road. |
 | The tank turns on its tracks | Standing still, holding **A** turns it more than 70° left in 2 s while it moves less than 1.5 m; **D** turns it right. At full throttle it reaches 17–20 m/s on level pavement and climbs a 25% dirt grade from a stop. Holding **A** at speed swings its heading left. It settles level on its tracks. |

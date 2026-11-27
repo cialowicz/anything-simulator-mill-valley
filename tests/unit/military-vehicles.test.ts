@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { Helicopter, heliRules } from '../../src/physics/helicopter';
-import { turretWeapons, trackRules } from '../../src/gameplay/turrets';
+import { slewTurret, turretWeapons, trackRules } from '../../src/gameplay/turrets';
 import { fighterWeapons } from '../../src/gameplay/missiles';
 import { toughnessOf } from '../../src/gameplay/explosions';
 import { Car } from '../../src/physics/car';
@@ -413,5 +413,97 @@ describe('the F-16', () => {
     const model = planeModel(f16);
     expect(model.gear).toHaveLength(3);
     expect(model.propeller).toBeUndefined();
+  });
+});
+
+describe('the AC-130', () => {
+  const spooky = specs.spooky as PlaneSpec;
+
+  it("is the C-130 as a gunship, with a 105 mm howitzer firing out its left side", () => {
+    expect(spooky.name).toBe('AC-130 Spooky');
+    expect(spooky.style).toBe('cargo');
+    expect(spooky.mass).toBe((specs.cargo as PlaneSpec).mass);
+    expect(spooky.gun?.weapon).toBe('howitzer');
+    expect(spooky.gun?.yawCenter).toBeCloseTo(Math.PI / 2, 6);
+    expect(spooky.gun!.ring[0]).toBeLessThan(-1.5);
+    expect(turretWeapons.howitzer).toMatchObject({ name: '105 mm howitzer', reload: 3, speed: 470, range: 5000, power: { damage: 450, radius: 12, shove: 15 } });
+    const m = planeModel(spooky);
+    expect(m.turret?.gun.mesh.vertexCount).toBeGreaterThan(0);
+  });
+
+  it('keeps its howitzer to the left side, however far round you look', () => {
+    const aim = { yaw: Math.PI / 2, pitch: -0.5 };
+    slewTurret(aim, { yaw: 0, pitch: -0.5 }, spooky.gun!, 10);
+    expect(aim.yaw).toBeCloseTo(Math.PI / 2 - spooky.gun!.yawLimit!, 6);
+    slewTurret(aim, { yaw: Math.PI, pitch: 0.4 }, spooky.gun!, 10);
+    expect(aim.yaw).toBeCloseTo(Math.PI / 2 + spooky.gun!.yawLimit!, 6);
+    expect(aim.pitch).toBeCloseTo(spooky.gun!.elevation[1], 6);
+  });
+
+  /** The AC-130 at 1200 m, flying north at 90 m/s, with you aboard. */
+  function aloft() {
+    const game = testGame({}, [{ id: 'spooky', model: 'spooky', x: 0, z: 0, yaw: 0 }]);
+    game.resume();
+    Object.assign(game.walker, game.entryPoint('spooky', -1));
+    game.interact();
+    expect(game.mode).toBe('spooky');
+    const b = game.plane!.body;
+    b.position = new (b.position.constructor as new (x: number, y: number, z: number) => typeof b.position)(0, 1200, 0);
+    b.velocity = b.forward.scale(90);
+    run(game, 0.5);
+    return game;
+  }
+
+  it('K takes the gunner’s seat only in the air, and circles left around a point while you aim', () => {
+    const ground = testGame({}, [{ id: 'spooky', model: 'spooky', x: 0, z: 0, yaw: 0 }]);
+    ground.resume();
+    Object.assign(ground.walker, ground.entryPoint('spooky', -1));
+    ground.interact();
+    ground.toggleGunner();
+    expect(ground.gunner).toBe(false);
+    const game = aloft();
+    game.toggleGunner();
+    expect(game.gunner).toBe(true);
+    const orbit = game.current!.orbit!;
+    // The middle of the circle lies off the left wing.
+    const b = game.plane!.body;
+    const left = new (b.position.constructor as new (x: number, y: number, z: number) => typeof b.position)(-1, 0, 0);
+    const toCenter = { x: orbit.x - b.position.x, z: orbit.z - b.position.z };
+    const leftWorld = b.orientation.rotate(left);
+    expect(toCenter.x * leftWorld.x + toCenter.z * leftWorld.z).toBeGreaterThan(0.9 * orbit.radius);
+    const heights: number[] = [],
+      ranges: number[] = [];
+    for (let t = 0; t < 60; t += 1) {
+      run(game, 1);
+      const p = game.plane!.body.position;
+      heights.push(p.y);
+      ranges.push(Math.hypot(p.x - orbit.x, p.z - orbit.z));
+    }
+    // Round and round at about the same height and distance.
+    for (const h of heights.slice(20)) expect(Math.abs(h - 1200)).toBeLessThan(80);
+    for (const r of ranges.slice(20)) expect(Math.abs(r - orbit.radius)).toBeLessThan(250);
+    game.toggleGunner();
+    expect(game.gunner).toBe(false);
+    expect(game.current!.orbit).toBeUndefined();
+  });
+
+  it('fires a shell out the left that bursts on the ground below, then reloads for 3 s', () => {
+    const game = aloft();
+    game.toggleGunner();
+    run(game, 2);
+    game.rockets.length = 0;
+    game.shots.length = 0;
+    run(game, 0.2, new Set(['Mouse0']));
+    expect(game.rockets.filter((r) => r.shell).length).toBe(1);
+    const shell = game.rockets.find((r) => r.shell)!;
+    const b = game.plane!.body;
+    const leftWorld = b.orientation.rotate(new (b.position.constructor as new (x: number, y: number, z: number) => typeof b.position)(-1, 0, 0));
+    expect(shell.velocity.normalize().dot(leftWorld)).toBeGreaterThan(0.2);
+    expect(shell.velocity.y).toBeLessThan(0);
+    run(game, 2.5, new Set(['Mouse0']));
+    expect(game.shots.filter((s) => s.weapon === 'cannon').length).toBe(1);
+    game.blasts.length = 0;
+    run(game, 6);
+    expect(game.blasts.some((x) => x.at.y < 50)).toBe(true);
   });
 });

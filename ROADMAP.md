@@ -142,6 +142,7 @@
 - [Seaplane tours and cargo drops](specs/42-jobs.md#seaplane-tours) — Captain Mara on the seaplane dock sends you on low sightseeing loops past three landmarks and back to land by the dock; Jo the loadmaster has you fly the C-130 to drop zones and push crates out the open ramp on parachutes (F, or Drop on a touch screen).
 - [The sergeant's missions](specs/42-jobs.md#the-sergeants-missions) — Sergeant Ortiz at the station gives Getaway (stop the robbers' car), Escort (keep the armored van moving to the bank through a zombie ambush) and Roadblock (park across the road before the speeder arrives), in turn.
 - [Fires and the fire engine](specs/42-jobs.md#fires) — A red fire engine at the fire station with lights, a siren and a roof water cannon whose stream arcs to where you aim; Chief Ruiz sends you to brush fires to put out, and the water douses burning cars too.
+- [The AC-130](specs/39-military-vehicles.md#the-ac-130) — Spooky, a gunship C-130 on the air base's apron: K takes the gunner's seat, where it circles left on its own while you aim its 105 mm howitzer out the left side.
 
 ## In progress
 
@@ -209,7 +210,7 @@ Military base and armed vehicles, in phases with a check-in after each:
 4. ~~A Humvee with a light machine gun and a tank with a turret and exploding shells, both aimed where you look ([military vehicles](specs/39-military-vehicles.md)).~~ Done: three of each at the base; the tank skid-steers on its tracks and pivots in place. Then tuned from play: a gunner's chase view that aims over the vehicle, a cannon that blows up a Humvee in one shot with a heavy burst, and recorded sounds (a diesel, the Abrams's turbine, a cannon, shell bursts, a heavier machine gun, and a chain gun for the Apache).
 5. ~~An Apache with a 30 mm chain gun and rocket pods ([military vehicles](specs/39-military-vehicles.md#the-apache)).~~ Done: three on helipads at the base; the chin gun follows the crosshair, and holding the right button looks around without steering.
 6. ~~An F-16 with a 20 mm Vulcan and heat-seeking missiles ([military vehicles](specs/39-military-vehicles.md#the-f-16)).~~ Done: three in the base's shelters, with retractable gear, a Vulcan along the nose, and Sidewinders that lock onto vehicles ahead and steer to them. Armed aircraft now get Fire and Rockets/Missile buttons on touch screens.
-7. An AC-130 "Spooky" gunship at the base, with a 105 mm howitzer out its left side.
+7. ~~An AC-130 "Spooky" gunship at the base, with a 105 mm howitzer out its left side.~~ Done.
 
 [Superheroes](specs/37-superheroes.md), in phases with a check-in after each:
 

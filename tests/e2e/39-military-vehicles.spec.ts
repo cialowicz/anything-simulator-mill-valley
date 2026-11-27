@@ -125,3 +125,54 @@ test('Richardson Bay Airfield has two F-16s, two Apaches and two Humvees: climb 
   await advanceTime(page, 300);
   await expect(page.locator('#ammo')).toContainText('M61 Vulcan');
 });
+
+test('board the AC-130 on the base apron, take it up, and from the gunner’s seat fire the howitzer out the left side', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Bolinas Mesa Air Base' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('base-spooky', -1));
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('AC-130 Spooky');
+  await expect(page.locator('#ammo')).toHaveText('105 mm howitzer');
+  // On the ground, K does nothing.
+  await page.keyboard.press('k');
+  await advanceTime(page, 100);
+  await expect(page.locator('#prompt')).toHaveText('Take off first');
+  // Up at 1200 m, flying at 90 m/s.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const b = game.plane!.body;
+    b.position = b.position.addScaled(b.up, 1200);
+    b.velocity = b.forward.scale(90);
+    b.wake();
+  });
+  await advanceTime(page, 500);
+  await page.keyboard.press('k');
+  await advanceTime(page, 300);
+  await expect(page.locator('#keys')).toContainText('Mouse aims the howitzer');
+  const gunner = () =>
+    page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      return { gunner: game.gunner, shells: game.rockets.filter((r) => r.shell).length };
+    });
+  expect((await gunner()).gunner).toBe(true);
+  // Let the gun swing round to the crosshair, then fire.
+  await advanceTime(page, 2500);
+  await page.mouse.down();
+  await advanceTime(page, 150);
+  await page.mouse.up();
+  expect((await gunner()).shells).toBe(1);
+  await page.screenshot({ path: test.info().outputPath('gunner.png') });
+  await page.keyboard.press('k');
+  await advanceTime(page, 200);
+  expect((await gunner()).gunner).toBe(false);
+});

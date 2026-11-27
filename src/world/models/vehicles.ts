@@ -1592,7 +1592,23 @@ function hercules(spec: PlaneSpec): VehicleModel {
     propellers: { mesh: props, hubs: spec.propellers! },
     ramp: { mesh: ramp, hinge: [0, hold.floor, hold.back], closed, open },
     gear,
+    ...(spec.gun ? { turret: gunshipGun(spec.gun) } : {}),
   };
+}
+
+/**
+ * The AC-130's 105 mm howitzer (specs/39-military-vehicles.md#the-ac-130): a mount bulging from
+ * the left side of the fuselage, and the gun, its long barrel along -z (turned out left).
+ */
+function gunshipGun(t: NonNullable<PlaneSpec['gun']>) {
+  const steel = 0x3e4246;
+  const turret = new MeshData();
+  turret.cylinder([0, -0.35, 0], [0, 0.35, 0], 0.55, 0.55, 10, 0x50565c);
+  const gun = new MeshData();
+  gun.box(0, 0, 0.25, 0.5, 0.5, 0.9, steel);
+  gun.cylinder([0, 0, -0.2], [0, 0, -t.barrel], 0.13, 0.11, 8, steel);
+  gun.cylinder([0, 0, -t.barrel + 0.35], [0, 0, -t.barrel], 0.17, 0.17, 8, 0x2a2d30);
+  return { mesh: turret, ring: t.ring, gun: { mesh: gun, pivot: t.gun } };
 }
 
 /** Where a floatplane's shape differs: the Super Cub's slim taildragger body, the Beaver's radial cowl. */

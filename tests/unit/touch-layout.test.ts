@@ -219,6 +219,17 @@ describe('a cargo drop', () => {
   });
 });
 
+describe('the AC-130', () => {
+  it('offers the gunner’s seat in ⋯, and a Fire button once there', () => {
+    const plane: Parameters<typeof touchButtons>[0] = { ...onFoot, mode: 'plane', gunship: true };
+    expect(touchActions(plane).find((x) => x.id === 'gunner')).toMatchObject({ label: 'Gunner', key: 'KeyK' });
+    expect(touchButtons(plane).find((x) => x.id === 'fire')).toBeUndefined();
+    const seated = { ...plane, gunner: true };
+    expect(touchActions(seated).find((x) => x.id === 'gunner')).toMatchObject({ label: 'Fly', key: 'KeyK' });
+    expect(touchButtons(seated).find((x) => x.id === 'fire')).toMatchObject({ key: 'Mouse0', press: 'hold' });
+  });
+});
+
 describe('the menus', () => {
   it('actions on foot: view, reset, photo, end activity and the weapons', () => {
     const a = ids(touchActions(onFoot));

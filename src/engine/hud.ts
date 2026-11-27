@@ -112,7 +112,7 @@ export function createHud(
     const plane = game.plane;
     const sky = game.walker.fall;
     const name = game.vehicle?.name ?? (sky ? (sky.opened ? 'Parachute' : 'Free fall') : 'On foot');
-    set('view', game.firstPerson ? 'First person' : 'Third person');
+    set('view', game.gunner ? 'Gunner' : game.firstPerson ? 'First person' : 'Third person');
     set('mode', name);
     const racing = game.mode === game.layout.raceVehicle;
     const boat = game.boat;
@@ -317,10 +317,12 @@ export function createHud(
     set('prompt', self.touch() ? touchPrompt(prompt) : prompt);
     set(
       'keys',
-      plane instanceof Helicopter
+      game.gunner
+        ? 'Mouse aims the howitzer · Click fire · K back to flying · Tab map · Esc pause'
+        : plane instanceof Helicopter
         ? `Look down to fly forward, up to slow · Mouse turns · W/S collective · A/D sidestep · Space hover · ${c?.spec.kind === 'plane' && c.spec.gun ? 'Click gun · F rockets · Right button look · ' : ''}Tab map · V view · Delete reset · Esc pause`
         : plane
-        ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or [ ] trim · C center · Right button look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.retract ? 'G gear · ' : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}${c?.spec.kind === 'plane' && c.spec.fighter ? 'Click gun · F missile · ' : ''}Tab map · V view · Delete reset · Esc pause`
+        ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or [ ] trim · C center · Right button look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.retract ? 'G gear · ' : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}${c?.spec.kind === 'plane' && c.spec.fighter ? 'Click gun · F missile · ' : ''}${c?.spec.kind === 'plane' && c.spec.gun?.weapon === 'howitzer' ? 'K gunner · ' : ''}Tab map · V view · Delete reset · Esc pause`
         : boat
           ? boat.spec.drive === 'sail'
             ? 'W haul in the sail · S let it out · A/D steer · Space outboard · Tab map · V view · Delete tow to the dock · Esc pause'
