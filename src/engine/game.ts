@@ -408,7 +408,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   game.onTalk = (id) =>
     pauseFor(() => {
-      if (id === 'maya' || id === 'gio') {
+      if (id in giverNames) {
         const giver = id as GiverId;
         dialogue.showLines(giverNames[giver], activities.conversation(giver, hero.name), (agreed) => activities.finishTalk(giver, game, agreed));
       } else dialogue.show(id as Parameters<DialoguePanel['show']>[0]);

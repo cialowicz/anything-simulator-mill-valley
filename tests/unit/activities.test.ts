@@ -387,6 +387,87 @@ describe('pizza deliveries', () => {
   });
 });
 
+describe('givers of jobs', () => {
+  it('puts Lou by a gas station and Dana by a fire station, each with work to give', () => {
+    const fuel = world.pois.filter((p) => p.kind === 'fuel');
+    const fire = world.pois.filter((p) => p.kind === 'fire_station');
+    expect(Math.min(...fuel.map((p) => dist(p, map.lou)))).toBeLessThan(40);
+    expect(Math.min(...fire.map((p) => dist(p, map.dana)))).toBeLessThan(40);
+    const host = new Host();
+    const a = new Activities(map);
+    for (const id of ['lou', 'dana'] as const) {
+      host.at({ x: map[id].x + 1, z: map[id].z });
+      expect(a.talkable(host)?.id).toBe(id);
+      expect(a.hasNews(id)).toBe(true);
+    }
+  });
+});
+
+describe('taxi', () => {
+  it('picks up a fare in a car, not on foot, drives them to a place for stars, and ends when they give up', () => {
+    const storage = new Memory();
+    const host = new Host();
+    const a = new Activities(map, { storage, route: (from, to) => dist(from, to) * 1.3 });
+    host.at({ x: map.lou.x + 1, z: map.lou.z });
+    a.finishTalk('lou', host, true);
+    expect(a.hasNews('lou')).toBe(false);
+    const fare = a.objective(host)!.target!;
+    expect(dist(fare, host.active)).toBeGreaterThan(300);
+    expect(dist(fare, host.active)).toBeLessThan(1200);
+    expect(a.objective(host)!.text).toMatch(/^Pick up your fare/);
+    // On foot beside them: no ride.
+    host.at(fare);
+    run(a, host, 1);
+    expect(host.messages).toContain("You'll need a car with room for me!");
+    // In a car, stopped beside them: in they get.
+    host.drive();
+    host.at(fare, 1);
+    run(a, host, 0.3);
+    const ride = a.objective(host)!;
+    expect(ride.text).toMatch(/^Drive your fare to /);
+    expect(dist(ride.target!, fare)).toBeGreaterThan(500);
+    expect(dist(ride.target!, fare)).toBeLessThan(2500);
+    host.at(ride.target!, 1);
+    run(a, host, 0.3);
+    expect(host.messages.some((m) => /3 stars/.test(m))).toBe(true);
+    expect(a.objective(host)!.text).toMatch(/^Pick up your fare/);
+    // The next one waits too long.
+    run(a, host, 2000);
+    expect(a.running).toBeNull();
+    expect(host.messages.some((m) => /walk/.test(m))).toBe(true);
+    expect(loadActivityProgress(storage).taxi).toMatchObject({ runs: 1, stars: 3, bestShift: 1 });
+  });
+});
+
+describe('ambulance', () => {
+  it('takes a hurt hiker aboard and back to the paramedics, three calls a shift', () => {
+    const storage = new Memory();
+    const host = new Host();
+    const a = new Activities(map, { storage, route: (from, to) => dist(from, to) * 1.3 });
+    host.at({ x: map.dana.x + 1, z: map.dana.z });
+    a.finishTalk('dana', host, true);
+    host.drive();
+    for (let call = 0; call < 3; call++) {
+      const hiker = a.objective(host)!.target!;
+      expect(dist(hiker, map.dana)).toBeGreaterThan(300);
+      expect(dist(hiker, map.dana)).toBeLessThan(2000);
+      host.at(hiker, 1);
+      run(a, host, 0.3);
+      expect(a.objective(host)!.text).toMatch(/Dana/);
+      host.at(map.dana, 1);
+      run(a, host, 0.3);
+    }
+    expect(a.running).toBeNull();
+    expect(host.messages.some((m) => /Shift complete/.test(m))).toBe(true);
+    expect(loadActivityProgress(storage).ambulance).toMatchObject({ runs: 3, bestShift: 3 });
+    // Too slow: the shift ends.
+    a.finishTalk('dana', host, true);
+    run(a, host, 2000);
+    expect(a.running).toBeNull();
+    expect(host.messages.some((m) => /helicopter/.test(m))).toBe(true);
+  });
+});
+
 describe('photo spots', () => {
   it('has spots at the peaks and viewpoints, each with a subject in view', () => {
     expect(map.photos.length).toBeGreaterThan(5);
@@ -418,10 +499,14 @@ describe('saved activities', () => {
         trials: { miller: { best: 101.5, medal: 'gold' }, nowhere: { best: 50, medal: 'gold' }, panoramic: { best: -3, medal: 'silver' } },
         rescues: 2.5,
         pizzas: { delivered: 4, stars: 9, bestShift: 3 },
+        taxi: { runs: 2, stars: 5, bestShift: 2 },
+        ambulance: { runs: 'many', stars: 1, bestShift: 1 },
         photos: [map.photos[0].id, 'the-moon'],
       }),
     );
     const p = new Activities(map, { storage }).progress;
+    expect(p.taxi).toEqual({ runs: 2, stars: 5, bestShift: 2 });
+    expect(p.ambulance).toEqual({ runs: 0, stars: 0, bestShift: 0 });
     expect(p.trials).toEqual({ miller: { best: 101.5, medal: 'gold' } });
     expect(p.rescues).toBe(0);
     expect(p.pizzas).toEqual({ delivered: 4, stars: 9, bestShift: 3 });

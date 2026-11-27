@@ -2,8 +2,8 @@
 // something for you, Biscuit (sitting where he's hiding, or trotting after you), the time
 // trial gates (start gates when you're free, the next checkpoint while racing), and a camera
 // on a tripod at every photo spot.
-import { type AppBase, Entity, type Mesh } from 'playcanvas';
-import type { Activities, ActivityHost, GiverId } from '../gameplay/activities';
+import { type AppBase, Entity, type Mesh, Quat, Vec3 } from 'playcanvas';
+import { giverIds, type Activities, type ActivityHost, type GiverId } from '../gameplay/activities';
 import type { PhysicsWorld } from '../physics/world';
 import { MeshData } from '../world/lowpoly';
 import { personModel, propModel, type PersonLook } from '../world/models';
@@ -14,7 +14,14 @@ import { glowMaterial, meshEntity, toMesh } from './meshes';
 const looks: Record<GiverId, PersonLook> = {
   maya: { skin: 0x8d5a3b, hair: 0x1f1410, shirt: 0xf08a2a, pants: 0x3a5a8a, shoes: 0xe8e8e8, height: 1.32, build: 0.3, hairStyle: 'ponytail' },
   gio: { skin: 0xd9a77e, hair: 0x2a2018, shirt: 0xf6f4ee, pants: 0x2b2b2b, shoes: 0x1b1b1b, height: 1.74, build: 0.75, hairStyle: 'cap', cap: 0xf6f4ee, beard: 'mustache' },
+  // Lou in a cab-yellow jacket and flat cap; Dana in a paramedic's navy.
+  lou: { skin: 0xc68a62, hair: 0xb9b4ac, shirt: 0xf3efe4, pants: 0x3a3a40, shoes: 0x2a2018, height: 1.7, build: 0.8, hairStyle: 'cap', cap: 0x2b2b2b, beard: 'stubble', top: 'jacket', jacket: 0xf2c230, senior: true },
+  dana: { skin: 0x6b4630, hair: 0x1b1210, shirt: 0x1f3a5f, pants: 0x1f2a3a, shoes: 0x111111, height: 1.68, build: 0.5, hairStyle: 'ponytail', top: 'long' },
 };
+
+/** The fare waiting at the curb, and the hurt hiker (specs/42-jobs.md). */
+const fareLook: PersonLook = { skin: 0xe0b089, hair: 0x6b3f22, shirt: 0x7a4fa0, pants: 0x2f3e55, shoes: 0x3a2a1a, height: 1.7, build: 0.45, hairStyle: 'short', bag: 'backpack' };
+const hikerLook: PersonLook = { skin: 0xa8714a, hair: 0x2a1a10, shirt: 0xd9532f, pants: 0x5a5a40, shoes: 0x5a3a1a, height: 1.72, build: 0.5, hairStyle: 'beanie', cap: 0x2d6b4f, bag: 'backpack' };
 
 /** A chunky question mark, 0.7 m tall, standing on y = 0. */
 function questionModel() {
@@ -45,6 +52,8 @@ function cameraModel(done: boolean) {
 
 export class ActivityRenderer {
   private people = new Map<GiverId, { actor: PersonActor; mark: Entity }>();
+  /** Whoever a job is picking up: a fare waving at the curb, or a hiker lying hurt. */
+  private waiting: { taxi?: PersonActor; ambulance?: PersonActor } = {};
   private dog: AnimalActor;
   private gates = new Map<string, Entity>();
   private cameras = new Map<string, Entity>();
@@ -79,7 +88,7 @@ export class ActivityRenderer {
     const a = this.activities;
     const near = (q: { x: number; z: number }, range: number) => Math.hypot(q.x - camera.x, q.z - camera.z) < range;
     // Maya and Chef Gio.
-    for (const id of ['maya', 'gio'] as const) {
+    for (const id of giverIds) {
       const spot = a.map[id];
       let p = this.people.get(id);
       if (!near(spot, 300)) {
@@ -98,6 +107,28 @@ export class ActivityRenderer {
       p.mark.enabled = a.hasNews(id);
       p.mark.setLocalEulerAngles(0, this.time * 120, 0);
       p.mark.setLocalPosition(0, looks[id].height + 0.45 + Math.sin(this.time * 3) * 0.08, 0);
+    }
+    // The fare or the hiker, waiting to be picked up.
+    const r = a.running;
+    for (const job of ['taxi', 'ambulance'] as const) {
+      const here = r?.kind === 'fare' && r.job === job && r.phase === 'pickup' && near(r.pick, 250) ? r.pick : null;
+      let actor = this.waiting[job];
+      if (!here) {
+        if (actor) actor.visible = false;
+        continue;
+      }
+      actor ??= this.waiting[job] = new PersonActor(this.app, `job-${job}`, personModel(job === 'taxi' ? fareLook : hikerLook));
+      actor.visible = true;
+      const y = this.ground(here.x, here.z);
+      if (job === 'taxi') {
+        // Waving you down, facing you.
+        actor.apply(actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: fareLook.height, gesture: 'wave' }));
+        actor.stand(here.x, y, here.z, Math.atan2(-(camera.x - here.x), -(camera.z - here.z)));
+      } else {
+        // Lying hurt on the ground.
+        actor.apply(actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: hikerLook.height, tumble: { mode: 'flop', energy: 0, seed: 3 } }));
+        actor.tumble(new Vec3(here.x, y + 0.15, here.z), new Quat().setFromEulerAngles(-90, 30, 0));
+      }
     }
     // Biscuit: sitting and wagging while lost, trotting after you once found, hidden in a car.
     const dog = a.dog;
