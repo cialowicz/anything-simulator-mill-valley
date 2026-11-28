@@ -7,11 +7,11 @@ import type { Lookout } from '../world/lookout';
 import type { AirSpec } from './air';
 import type { Medal } from './activities';
 
-export type ChallengeId = 'lookoutGlide' | 'thermalClimb' | 'coastRun' | 'bayCircuit' | 'marshSweep' | 'fortBakerRun';
-export const challengeIds: readonly ChallengeId[] = ['lookoutGlide', 'thermalClimb', 'coastRun', 'bayCircuit', 'marshSweep', 'fortBakerRun'];
+export type ChallengeId = 'lookoutGlide' | 'thermalClimb' | 'coastRun' | 'bayCircuit' | 'marshSweep' | 'fortBakerRun' | 'runwayRings' | 'bayBalloons' | 'ridgeHop';
+export const challengeIds: readonly ChallengeId[] = ['lookoutGlide', 'thermalClimb', 'coastRun', 'bayCircuit', 'marshSweep', 'fortBakerRun', 'runwayRings', 'bayBalloons', 'ridgeHop'];
 
-/** The aircraft a challenge is flown in, by its vehicle id. */
-export type ChallengeCraft = 'glider' | 'gyro';
+/** The aircraft a challenge is flown in, by its vehicle id (the jet pack's is 'jetpack'). */
+export type ChallengeCraft = 'glider' | 'gyro' | 'jetpack';
 
 /** A hoop standing across the route: its middle, the way through it (a level unit vector) and its radius inside. */
 export interface Ring {
@@ -63,6 +63,10 @@ export const challengeRules = {
   /** The gyrocopter's par speed, m/s, and the time allowed to take off and land, s. */
   gyroPar: 30,
   gyroGround: 40,
+  /** The jet pack's pads' radius, its par speed, m/s, and the time allowed to lift off and land, s. */
+  jetTarget: 10,
+  jetPar: 15,
+  jetGround: 20,
   /** A touchdown under this sink is soft; firmer ones get `firm` of the landing points. */
   soft: 1.5,
   firm: 0.7,
@@ -272,7 +276,7 @@ const groundOf = (world: MillValley) => (x: number, z: number) => world.terrain.
 
 /** Every flight challenge: the hang glider's from Gardner Lookout, then the gyrocopter's from Richardson Bay Airfield. */
 export function flightCourses(world: MillValley, lookout: Lookout | null): Course[] {
-  return [...gliderCourses(world, lookout), ...gyroCourses(world)];
+  return [...gliderCourses(world, lookout), ...gyroCourses(world), ...jetpackCourses(world)];
 }
 
 /** The hang glider's three challenges, from Gardner Lookout. */
@@ -448,6 +452,93 @@ function gyroCourses(world: MillValley): Course[] {
     par: par([start, ...waterfront, fort], 26),
   };
   return [bayCircuit, marshSweep, fortBakerRun];
+}
+
+/**
+ * The jet pack's three challenges (specs/43-flight-challenges.md#the-jet-packs-challenges), from
+ * Richardson Bay Airfield's runway: rings along it and out over the water, balloons over the
+ * bay, and a hop up onto the Tiburon ridge.
+ */
+function jetpackCourses(world: MillValley): Course[] {
+  const field = world.airfields.find((f) => f.name === 'Richardson Bay Airfield' && !f.military);
+  if (!field) return [];
+  const ground = groundOf(world);
+  const r = challengeRules;
+  const [a, b] = field.centerline;
+  const length = Math.hypot(b.x - a.x, b.z - a.z);
+  const up = { x: (b.x - a.x) / length, z: (b.z - a.z) / length };
+  // Left of the way up the runway: out over the bay.
+  const left = { x: up.z, z: -up.x };
+  const start = { x: a.x + up.x * 40, z: a.z + up.z * 40, yaw: Math.atan2(-up.x, -up.z) };
+  const pad = { x: a.x + (b.x - a.x) / 3, y: field.elevation, z: a.z + (b.z - a.z) / 3, radius: r.jetTarget };
+  /** `along` m up the runway from its south-east end and `out` m to its left, `height` m over the ground or the water. */
+  const by = (along: number, out: number, height: number): Point3 => {
+    const x = a.x + up.x * along + left.x * out,
+      z = a.z + up.z * along + left.z * out;
+    return { x, y: Math.max(ground(x, z), world.waterLevel) + height, z };
+  };
+  const over = (x: number, z: number, height: number): Point3 => ({ x, y: Math.max(ground(x, z), world.waterLevel) + height, z });
+  const par = (points: { x: number; z: number }[]) => Math.round(lengthOf(points) / r.jetPar + r.jetGround);
+
+  // Runway Rings: up the runway, out over the water and back to the pad.
+  const loop = [by(150, 0, 25), by(400, 0, 35), by(650, 60, 30), by(550, 220, 30), by(300, 200, 25), by(150, 80, 25)];
+  const runwayRings: Course = {
+    id: 'runwayRings',
+    name: 'Runway Rings',
+    craft: 'jetpack',
+    level: 1,
+    briefing: 'Space burns full, Shift holds your height, and W, A, S and D lean you. Fly the 6 rings up the runway and out over the water, then land on the pad. Mind your fuel! Still air.',
+    start,
+    rings: ringsThrough(loop, start, pad),
+    balloons: [],
+    air: { thermals: [] },
+    target: pad,
+    parts: { rings: 40, balloons: 0, climb: 0, time: 20, landing: 40 },
+    par: par([start, ...loop, pad]),
+  };
+
+  // Bay Balloons: eight over the water south of the runway, in any order, and back to the pad.
+  const floating = [by(200, 120, 20), by(350, 250, 25), by(500, 150, 18), by(650, 300, 28), by(800, 200, 22), by(600, 450, 25), by(400, 420, 20), by(250, 320, 30)];
+  const route: { x: number; z: number }[] = [start];
+  const left8 = [...floating];
+  while (left8.length) {
+    const q = route[route.length - 1];
+    left8.sort((m, n) => Math.hypot(m.x - q.x, m.z - q.z) - Math.hypot(n.x - q.x, n.z - q.z));
+    route.push(left8.shift()!);
+  }
+  const bayBalloons: Course = {
+    id: 'bayBalloons',
+    name: 'Bay Balloons',
+    craft: 'jetpack',
+    level: 2,
+    briefing: "Pop the 8 balloons floating over the water south of the runway, in any order, and land back on the pad. Lean into the breeze, and don't run dry over the bay!",
+    start,
+    rings: [],
+    balloons: floating,
+    air: { wind: windFrom(270, 3), thermals: [] },
+    target: pad,
+    parts: { rings: 0, balloons: 50, climb: 0, time: 20, landing: 30 },
+    par: par([...route, pad]),
+  };
+
+  // Ridge Hop: east across the water and up the Tiburon ridge to a pad on its top.
+  const ridge = { ...ground3(world, { x: 6790, z: 1600 }), radius: r.jetTarget };
+  const hop = [over(6050, 2150, 30), over(6300, 2000, 30), over(6500, 1780, 30), over(6680, 1650, 25)];
+  const ridgeHop: Course = {
+    id: 'ridgeHop',
+    name: 'Ridge Hop',
+    craft: 'jetpack',
+    level: 3,
+    briefing: 'A stiff wind off the ocean today. Hop east across the water and up the Tiburon ridge through the 4 rings, pop the 2 balloons, and land on the pad on the ridge top. It\'s a long climb, so save fuel where you can.',
+    start,
+    rings: ringsThrough(hop, start, ridge),
+    balloons: [over(6180, 2080, 30), over(6600, 1700, 30)],
+    air: { wind: windFrom(247.5, 5), thermals: [] },
+    target: ridge,
+    parts: { rings: 30, balloons: 10, climb: 0, time: 20, landing: 40 },
+    par: par([start, ...hop, ridge]),
+  };
+  return [runwayRings, bayBalloons, ridgeHop];
 }
 
 /** A point on the ground. */

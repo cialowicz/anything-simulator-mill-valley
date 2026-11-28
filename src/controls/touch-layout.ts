@@ -114,6 +114,8 @@ export interface TouchSituation {
   heroCar?: 'nightcar' | 'webcar';
   /** Playing as a superhero. */
   hero?: TouchHero;
+  /** Wearing the jet pack, and up on it (specs/43-flight-challenges.md#the-jet-pack). */
+  jetpack?: { flying: boolean };
 }
 
 /** `hold` presses the key while a finger is on the button, `tap` presses it once, `toggle`
@@ -135,13 +137,18 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
       { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },
       { id: 'actions', label: '⋯' },
     ];
-  const jump = s.mode !== 'foot' ? (s.helicopter ? 'Hover' : s.boat === 'sail' ? 'Motor' : 'Brake') : s.freeFall ? 'Chute' : s.swimming ? 'Up' : jumpLabel(s.hero);
+  const jump = s.mode !== 'foot' ? (s.helicopter ? 'Hover' : s.boat === 'sail' ? 'Motor' : 'Brake') : s.freeFall ? 'Chute' : s.swimming ? 'Up' : s.jetpack ? 'Thrust' : jumpLabel(s.hero);
   const list: TouchButton[] = [
     // A powerboat has no brake: it slows on the throttle.
     ...(s.boat === 'power' ? [] : [{ id: 'jump', label: jump, key: 'Space', press: 'hold' } as TouchButton]),
     { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },
   ];
-  if (s.mode === 'foot' && s.hero) {
+  if (s.mode === 'foot' && s.jetpack) {
+    // The jet pack: Jump burns full, Hover holds your height, and the stick leans you.
+    if (s.swimming) list.push({ id: 'dive', label: 'Dive', key: 'KeyC', press: 'hold' });
+    else list.push({ id: 'dive', label: 'Hover', key: 'ShiftLeft', press: 'hold' });
+    if (s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
+  } else if (s.mode === 'foot' && s.hero) {
     const { power, carrying, flying } = s.hero;
     if (!s.swimming && !s.freeFall) {
       const verb = !power ? 'Punch' : power === 'throw' && carrying ? 'Throw' : powerVerbs[power];
@@ -196,6 +203,7 @@ export function touchActions(s: TouchSituation): MenuItem[] {
   if (s.mode === 'car' && s.mounted) list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH' });
   if (s.mode === 'car' && s.police) list.push({ id: 'siren', label: 'Lights & siren', key: 'KeyL' });
   if (s.mode === 'plane' && s.gear) list.push({ id: 'gear', label: 'Gear', key: 'KeyG' });
+  if (s.mode === 'foot' && s.jetpack && !s.jetpack.flying) list.push({ id: 'pack', label: 'Take off the jet pack', key: 'KeyG' });
   if (s.mode === 'plane' && s.ramp) list.push({ id: 'ramp', label: 'Ramp', key: 'KeyB' });
   if (s.mode === 'plane' && s.gunship) list.push({ id: 'gunner', label: s.gunner ? 'Fly' : 'Gunner', key: 'KeyK' });
   if (s.mode === 'foot') list.push({ id: 'photo', label: 'Photo', key: 'KeyP' }, { id: 'binoculars', label: 'Binoculars', key: 'KeyB' });

@@ -812,7 +812,26 @@ describe('flight challenges with Wren (specs/43-flight-challenges.md)', () => {
     // And R flies it again, in the gyrocopter.
     expect(a.retry(host)).toBe(true);
     expect(host.starts.at(-1)!.id).toBe('gyro');
-    expect(a.journal().challenges).toHaveLength(6);
+    expect(a.journal().challenges).toHaveLength(9);
+  });
+
+  it('puts Swift by the jet pack rack with only its three challenges, and starts one wearing it on the runway', () => {
+    const a = new Activities(map, { storage: new Memory() });
+    expect(dist(map.swift, layout.jetpackRack!)).toBeLessThan(6);
+    expect(dist(map.swift, map.kestrel)).toBeGreaterThan(3);
+    const host = new Pilot();
+    host.at(map.swift);
+    expect(a.talkable(host)?.id).toBe('swift');
+    expect(a.conversation('swift', 'Sam')[0].choices!.map((c) => c.label)).toEqual(['1. Runway Rings', '2. Bay Balloons', '3. Ridge Hop', 'Maybe later']);
+    a.finishTalk('swift', host, false, 1);
+    const i = map.courses.findIndex((c) => c.id === 'runwayRings');
+    expect(host.starts).toEqual([{ id: 'jetpack', start: map.courses[i].start }]);
+    expect((a.running as { course: number }).course).toBe(i);
+    // Worn on foot: the run goes on with you on foot.
+    host.mode = 'foot';
+    run(a, host, 0.5);
+    expect(a.running?.kind).toBe('challenge');
+    expect(a.journal().challenges).toHaveLength(9);
   });
 
   it('abandons the run when you leave the glider', () => {

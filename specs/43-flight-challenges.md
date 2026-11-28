@@ -1,6 +1,6 @@
 # Flight challenges
 
-**Status** — Phase 1 (the hang glider, Gardner Lookout and the challenge framework) implemented. Phase 2 (the gyrocopter and Kestrel's challenges at Richardson Bay Airfield) implemented, awaiting the check-in. Phase 3 (the jet pack) follows, with a check-in after it.
+**Status** — Phase 1 (the hang glider, Gardner Lookout and the challenge framework) implemented. Phase 2 (the gyrocopter and Kestrel's challenges at Richardson Bay Airfield) implemented. Phase 3 (the jet pack and Swift's challenges) implemented, awaiting the check-in.
 
 Short flying tests, each set for one small aircraft. You fly rings, pop balloons, ride thermals and land on targets for points, and earn bronze, silver and gold medals. The courses, people and names are made for Mill Valley; only the kinds of tests are familiar ones.
 
@@ -10,7 +10,7 @@ Short flying tests, each set for one small aircraft. You fly rings, pop balloons
 | --- | --- | --- | --- |
 | 1 | Hang glider | Gardner Lookout, on Mt. Tamalpais's East Peak | Lookout Glide, Thermal Climb, Coast Run |
 | 2 | Gyrocopter | Richardson Bay Airfield's runway | Bay Circuit, Marsh Sweep, Fort Baker Run |
-| 3 | Jet pack, worn on your back | Richardson Bay Airfield | To be written with phase 3 |
+| 3 | Jet pack, worn on your back | Richardson Bay Airfield's runway | Runway Rings, Bay Balloons, Ridge Hop |
 
 ## Gardner Lookout
 
@@ -67,6 +67,26 @@ An open, two-seat gyrocopter (an autogyro) at Richardson Bay Airfield. Its long 
 - **Seen by you and others.** You're drawn sitting in the front seat, behind the windscreen, from outside. The rotor turns as fast as it spins and the propeller with the engine. Other players see both turning while someone flies it.
 - **Sound.** A small four-cylinder engine through the pusher propeller, a little higher and quicker than the Super Cub's, and the wind.
 
+## The jet pack
+
+A jet pack you wear on your back: two silver fuel tanks on a frame with shoulder straps, a nozzle under each tank pointing down, and a grip in each hand. You stay on foot while you wear it, so you walk, look and turn as usual, and fly by burning it.
+
+- **Where it is.** On a rack on Richardson Bay Airfield's apron, a frame on legs with the jet pack hanging on it, near where you arrive. **Swift**, the jet pack instructor, stands beside it with a blue **?** over her while she has challenges for you.
+- **Putting it on.** Walk up to the rack (or to a jet pack you set down) and press **E**: "E · Strap on the jet pack". From the rack it comes full of fuel. Any weapon is put away, and while you wear it your hands are on the grips: **1**–**5** don't draw a weapon, and a superhero's movement powers (Steelsuit's flight, the cape glide, web swinging, Mr. Hangreen's leap) give way to the pack. Space burns it instead.
+- **Taking it off.** Standing on the ground, **G** unstraps it and sets it down upright where you stand. Getting into a vehicle or fast-traveling sets it down where you were. A jet pack set down goes back to its rack, refueled, once you're more than 400 m from it or when a challenge needs it. The rack stands empty while it's out.
+- **Flying.**
+  - **Space** burns it at full thrust, 1.5 times your weight: you climb. **Shift** hovers: it burns as hard as it takes (up to full) to stop you climbing or sinking, settling you at your height while you drift on across. Let go of both and it stops: you fall. With both held, it burns full. The thrust builds up and dies away over a quarter of a second.
+  - **W**, **A**, **S** and **D** lean you (and the thrust) forward, left, back and right, up to 25°, at 100° a second. Let go and you straighten up at 60° a second. Leaning, the thrust pushes you that way. The mouse turns you, as on foot.
+  - The air drags on you: you fall no faster than about 40 m/s (90 mph), and full thrust leaning full forward tops out near 30 m/s. During a challenge the drag is against the moving air, so a wind pushes you along.
+  - On the ground you walk and run as usual; Space lifts you off.
+  - **Fuel.** A full tank lasts 150 s at full thrust and 225 s hovering still, plenty for any challenge flown near par. With none left it won't burn. Strapping it on at the rack fills it.
+  - **Landing** is coming down onto the ground, a roof or a deck. Touch down faster than a jump lands and it hurts as a fall does. Over 12 m/s you're knocked flat (out of the pack's control until you get up, still wearing it).
+  - **Water.** Down into the water, you swim. The pack won't burn in the water, and starts again once you're out.
+  - Buildings stop you and you slide along them, as when walking. You fly no higher than 1,500 m above the sea.
+- **Seen by you and others.** The pack is drawn on your back. While it burns, a flickering flame comes from each nozzle, longer the harder it burns, and you lean into the way the thrust tilts, legs hanging. Other players see your pack, its flames and your lean.
+- **Sound.** A rushing roar that rises with the thrust, and silence when it doesn't burn.
+- **The HUD** shows "Jet pack" as the mode, with the height, the climb rate, the thrust, and the fuel left. Under 15% fuel it warns "⚠ Fuel low". The keys line reads "Space full thrust · Shift hover · WASD lean · G take it off". On a touch screen the **Jump** button burns full, a **Hover** button burns hover, and the movement stick leans you.
+
 ## Air that moves
 
 **During a challenge only**, the air can move. Free flights have still air, as before. The airplanes' physics fly through the air rather than over the ground: a headwind slows your progress over the ground, and rising air lifts you.
@@ -80,7 +100,7 @@ An open, two-seat gyrocopter (an autogyro) at Richardson Bay Airfield. Its long 
 
 ### Starting
 
-- Talk to the aircraft's instructor (**E**): Wren for the hang glider, Kestrel for the gyrocopter. Each lists their own challenges, each with your best medal and score, and gives a short briefing for the one you pick. Every challenge is open from the start.
+- Talk to the aircraft's instructor (**E**): Wren for the hang glider, Kestrel for the gyrocopter, Swift for the jet pack. Each lists their own challenges, each with your best medal and score, and gives a short briefing for the one you pick. Every challenge is open from the start.
 - Picking one starts it. You're put in its aircraft at its start: on a launch or a runway, stopped, or for some challenges already in the air, flying level at the given speed with the yoke trimmed to hold it, and an engine at 70% power. Any other activity running ends.
 - A challenge is an [activity](24-activities.md). Only one runs at a time, its objective takes the HUD, the beacon and the minimap star, and **X** quits it.
 - **R** starts the challenge again from its start, during a run and for 30 s after one ends. The prompt reads "R · Fly again", and touch screens get a **Retry** button.
@@ -91,7 +111,7 @@ An open, two-seat gyrocopter (an autogyro) at Richardson Bay Airfield. Its long 
 - **Rings.** Hoops standing across the route, 14 m across inside for the glider, drawn in gold. Fly through them in order. Only the next ring and the one after are drawn bright; later ones are faint. Passing a later ring first loses the ones skipped. A ring counts when the aircraft's center crosses its plane within its radius.
 - **Balloons.** Red balloons, 3 m across, floating at set points. Fly into one (within 5 m of the aircraft's center, about the glider's half-span) to pop it. Any order.
 - **Thermals and wind**, as above.
-- **A landing target.** A bullseye of red and white rings draped on open, level ground over any ball field's or runway's paint, with a windsock beside it streaming downwind. The glider's targets are 50 m across; the gyrocopter's, for a craft that lands short, are 30 m across.
+- **A landing target.** A bullseye of red and white rings draped on open, level ground over any ball field's or runway's paint, with a windsock beside it streaming downwind. The glider's targets are 50 m across; the gyrocopter's, for a craft that lands short, are 30 m across; the jet pack's pads, 20 m across.
 - **The HUD** shows the challenge's name, its clock, the next ring ("ring 3 / 8"), the balloons popped, and how many feet of the climb are left. The beacon and the minimap star point at the next ring, else the target, else the next balloon. Each ring and balloon flashes a message as it counts.
 - **A climb goal.** A height to reach, shown on the HUD with how far there is to go.
 
@@ -103,7 +123,7 @@ Each challenge scores up to 100 points, from parts set per challenge:
 - **Balloons:** the balloons part ÷ the number of balloons, for each one popped.
 - **Climb:** the whole climb part once you reach the climb goal's height.
 - **Time:** the whole time part at or under par, falling evenly to none at twice par. The clock runs from the start until you stop after landing, or reach the climb goal that ends the challenge.
-- **Landing:** the landing part × (1 − distance from the target's center ÷ its radius), none beyond its edge (25 m for the glider, 15 m for the gyrocopter). A touchdown under 1.5 m/s of sink earns all of it, and a firmer one 70%. Landing means coming to a stop on the ground, upright, uncrashed. The distance is where you first touched down.
+- **Landing:** the landing part × (1 − distance from the target's center ÷ its radius), none beyond its edge (25 m for the glider, 15 m for the gyrocopter, 10 m for the jet pack). A touchdown under 1.5 m/s of sink earns all of it, and a firmer one 70%. Landing means coming to a stop on the ground, upright, uncrashed. The distance is where you first touched down.
 
 A crash ends the run. It keeps the points for rings, balloons and the climb, but gets no time or landing points. So does landing off the target. Running out of time (twice par, plus 60 s) ends the run the same way.
 
@@ -132,6 +152,18 @@ The gyrocopter's challenges start on Richardson Bay Airfield's runway, stopped a
 | **Fort Baker Run** (3) | The runway, stopped | In a 6 m/s wind from the west-south-west (across the runway), fly 8 rings down the bay, along Sausalito's waterfront at low level and round Cavallo Point. Pop 3 balloons on the way. Then land short on a target on Fort Baker's parade ground, into the wind, with the hills upwind throwing sinking air over it. | Rings 40, balloons 10, time 20, landing 30 |
 
 Each par is its route's length along its rings (the Marsh Sweep along a sensible order of balloons) ÷ 30 m/s, plus 40 s to take off and land (the Fort Baker Run, into its wind, ÷ 26 m/s).
+
+### The jet pack's challenges
+
+Swift's challenges start on Richardson Bay Airfield's runway, standing at its south-east end facing up it, wearing the jet pack with a full tank. Each ends with a landing on a pad: the runway's, 20 m across at the same place as the gyrocopter's target, or the Ridge Hop's on the Tiburon ridge. Running out of fuel isn't the end: you fall, and a landing still counts if you walk away from it.
+
+| Challenge | Start | What to do | Parts |
+| --- | --- | --- | --- |
+| **Runway Rings** (1) | The runway | Fly 6 rings low along the runway and out over the water beside it, then land on the runway pad. Still air. | Rings 40, time 20, landing 40 |
+| **Bay Balloons** (2) | The runway | Pop 8 balloons floating low over the water south of the runway, in any order, and land back on the runway pad. A 3 m/s breeze from the west. | Balloons 50, time 20, landing 30 |
+| **Ridge Hop** (3) | The runway | Fly 4 rings east across the water and up the slope of the Tiburon ridge, pop 2 balloons on the way, and land on a pad on the ridge top, 136 m up. A 5 m/s wind from the west-south-west. | Rings 30, balloons 10, time 20, landing 40 |
+
+Each par is its route's length along its rings (the Bay Balloons along the nearest balloon each time) ÷ 15 m/s, plus 20 s to lift off and land.
 
 ## Saving
 
@@ -164,4 +196,8 @@ A **Flight challenges** section lists each challenge with its best score and med
 | Landing short | Touched down at 15 m/s, it stops within 60 m on its brakes. At 5 m/s of sink it crashes ("Landed too hard"). |
 | Gyro courses are flyable (`challenges.test.ts`) | Every ring and balloon stands at least 15 m above the ground, in open air; the runway targets lie on the runway, and the Fort Baker target on level, open ground (no more than 1.5 m of rise across it). A scripted pilot flies every ring of the Bay Circuit and the Fort Baker Run and pops every balloon of the Marsh Sweep without a crash. |
 | Talking to Kestrel (`activities.test.ts`) | He lists only the gyrocopter's three challenges (Wren only the glider's), and picking one puts you in the gyrocopter at its start with the challenge running; for the Marsh Sweep in the air, the rotor at full speed and the engine at cruise power. |
-| In the browser (`43-flight-challenges.spec.ts`) | Fast travel to Gardner Lookout, talk to Wren, start Lookout Glide, fly through the first ring and see the ring count go up, quit with X, then start Thermal Climb in the air and see the thermal drawn and the variometer climbing in it. Then fast travel to Richardson Bay Airfield, talk to Kestrel, start the Bay Circuit on the runway, see the rotor spin up on the HUD, take off, and fly through the first ring. |
+| Jet pack physics (`jetpack.test.ts`) | Full thrust from a standstill climbs; after 5 s it climbs faster than 8 m/s. Hovering from a 10 m/s fall slows it below 2 m/s within 8 s, and from a standstill keeps you within 1 m. No thrust falls, no faster than 42 m/s. Leaning full forward at full thrust it reaches 25–35 m/s across. The thrust builds to full within 0.3 s. Leaning reaches 25° in 0.3 s, and lets go back upright within 0.5 s. A full tank empties in 150 s at full thrust and 225 s hovering still; empty, it gives no thrust. Moving air drags you with it. |
+| Wearing it (`jetpack.test.ts`) | E at the rack straps it on full; the rack is then empty. Weapons are put away and can't be drawn while it's on, and Steelsuit's Space burns the pack instead of flying. G on the ground sets it down there; E beside it straps it on again. Walking 400 m away sends it back to the rack, refueled. Getting into a car sets it down. Space lifts you off and holding it climbs; landing at 15 m/s knocks you flat; at 3 m/s you walk away. In the water it won't burn. |
+| Jet pack courses (`challenges.test.ts`) | Every ring and balloon is in open air at least 15 m above the ground, the runway pad is on the runway, and the ridge pad on level, open ground (no more than 1.5 m of rise across it). A scripted pilot flies every ring and pops every balloon of all three without running dry or being knocked flat, and lands on the runway pad. |
+| Talking to Swift (`activities.test.ts`) | She stands within 6 m of the rack and lists only the jet pack's three challenges; picking one puts you on the runway wearing a full jet pack with the challenge running. |
+| In the browser (`43-flight-challenges.spec.ts`) | Fast travel to Gardner Lookout, talk to Wren, start Lookout Glide, fly through the first ring and see the ring count go up, quit with X, then start Thermal Climb in the air and see the thermal drawn and the variometer climbing in it. Then fast travel to Richardson Bay Airfield, talk to Kestrel, start the Bay Circuit on the runway, see the rotor spin up on the HUD, take off, and fly through the first ring. Then talk to Swift, start the Runway Rings, lift off with Space, see the fuel fall on the HUD, fly through the first ring, and set the pack down with G after landing. |

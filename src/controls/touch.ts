@@ -58,6 +58,7 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false, dro
     drop,
     lobby,
     heroCar: game.hero ? heroCars[game.hero] : undefined,
+    jetpack: game.mode === 'foot' && game.jetpack?.worn ? { flying: Boolean(game.walker.jet) } : undefined,
     hero: game.hero
       ? {
           id: game.hero,

@@ -4,7 +4,7 @@
 import { flightCourses, type Course } from './challenges';
 import { Kind, type Edge, type MillValley, type Point } from '../world/map';
 import { clearSpot } from './story-map';
-import type { Layout } from './fleet';
+import { jetpackRackRules, type Layout } from './fleet';
 import { seaplaneAnchor } from './seaplane-base';
 import { policeStation } from './police';
 
@@ -68,6 +68,8 @@ export interface ActivityMap {
   wren: Point & { yaw: number; shop: string };
   /** Kestrel the gyro instructor beside the gyrocopter on Richardson Bay Airfield's apron; far away without it. */
   kestrel: Point & { yaw: number; shop: string };
+  /** Swift the jet pack instructor beside its rack at Richardson Bay Airfield; far away without it. */
+  swift: Point & { yaw: number; shop: string };
   /** Every flight challenge, the glider's first; each instructor gives those for their aircraft. */
   courses: Course[];
 }
@@ -301,7 +303,7 @@ export function photoSpots(world: MillValley): PhotoSpot[] {
  * Everything the activities need from the map; `layout` places the jobs at the seaplane dock and
  * by the C-130 (without it, at the seaplane base's anchor and the airfield's apron).
  */
-export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' | 'seaplaneBase'> & Partial<Pick<Layout, 'places'>>): ActivityMap {
+export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' | 'seaplaneBase'> & Partial<Pick<Layout, 'places' | 'jetpackRack'>>): ActivityMap {
   const trials = trialPlan.map((p) => buildTrial(world, p)).filter((t): t is Trial => t !== null);
   const centroid = (ring: Point[]) => ({ x: ring.reduce((s, p) => s + p.x, 0) / ring.length, z: ring.reduce((s, p) => s + p.z, 0) / ring.length });
   // Maya: by the playground nearest downtown (but not right where you start).
@@ -393,5 +395,14 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
       z = gyro.z + ((arrival.z - gyro.z) / d) * 6.5;
     kestrel = { x, z, yaw: Math.atan2(-(arrival.x - x), -(arrival.z - z)), shop: 'Richardson Bay Airfield' };
   }
-  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz, ruiz, wren, kestrel, courses };
+  // Swift beside the jet pack's rack, toward where you arrive, facing you.
+  const rack = layout?.jetpackRack;
+  let swift = { x: 1e7, z: 1e7, yaw: 0, shop: '' };
+  if (rack && arrival) {
+    const d = Math.max(1, dist(rack, arrival));
+    const x = rack.x + ((arrival.x - rack.x) / d) * jetpackRackRules.swift + ((arrival.z - rack.z) / d) * 1.5,
+      z = rack.z + ((arrival.z - rack.z) / d) * jetpackRackRules.swift - ((arrival.x - rack.x) / d) * 1.5;
+    swift = { x, z, yaw: Math.atan2(-(arrival.x - x), -(arrival.z - z)), shop: 'Richardson Bay Airfield' };
+  }
+  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz, ruiz, wren, kestrel, swift, courses };
 }

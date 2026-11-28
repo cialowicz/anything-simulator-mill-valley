@@ -7,6 +7,7 @@ import { Quat, V3, clamp, degrees } from '../physics/math';
 import { Plane, mouseAim } from '../physics/plane';
 import { Helicopter, heliRules } from '../physics/helicopter';
 import { Gyro } from '../physics/gyro';
+import { jetpackRules, jetpackStep, newPack, type JetPack } from './jetpack';
 import { Boat } from '../physics/boat';
 import { gravity } from '../physics/rigid-body';
 import { Vehicle, type KinematicBox } from '../physics/vehicle';
@@ -151,6 +152,8 @@ export interface Walker {
   fling?: { vx: number; vz: number } | null;
   /** Flying in Steelsuit's armor (specs/37-superheroes.md). */
   flight?: Flight | null;
+  /** Flying on the jet pack you wear (specs/43-flight-challenges.md#the-jet-pack): your velocity, m/s. */
+  jet?: { velocity: V3 } | null;
   /** Gliding on Brooding Benevolent Billionaire's cape: horizontal velocity, m/s, and seconds open. */
   glide?: { vx: number; vz: number; time: number } | null;
   /** Pulled along Brooding Benevolent Billionaire's grappling line. */
@@ -463,6 +466,12 @@ export class Simulation {
    * lift move the air your aircraft flies through (specs/43-flight-challenges.md#air-that-moves).
    */
   air: MovingAir | null = null;
+  /**
+   * The jet pack at Richardson Bay Airfield (specs/43-flight-challenges.md#the-jet-pack):
+   * whether you wear it, whether it hangs on its rack (`home`), where it stands when set down
+   * (`at`), and its thrust, lean and fuel. Null without a rack.
+   */
+  readonly jetpack: { worn: boolean; home: boolean; at: { x: number; y: number; z: number; yaw: number } | null; pack: JetPack } | null;
   /** The officers on duty at the police station. */
   police?: PoliceForce;
   /** Pull-overs, chases and jail. */
@@ -608,6 +617,7 @@ export class Simulation {
       glide: null,
       grapple: null,
     };
+    this.jetpack = layout.jetpackRack ? { worn: false, home: true, at: null, pack: newPack() } : null;
     this.vehicles = layout.vehicles.map((spot) => {
       const entry = this.build(spot);
       this.byId.set(spot.id, entry);
@@ -1087,11 +1097,16 @@ export class Simulation {
       // Talk to someone, unless a vehicle's door is closer.
       const who = this.story?.talkable(this);
       const vehicle = who && this.nearby();
-      if (who && !(vehicle && this.distanceTo(vehicle) < who.distance)) return this.onTalk?.(who.id);
+      // A jet pack within reach (specs/43-flight-challenges.md#the-jet-pack), unless someone to talk to is closer.
+      const pack = this.packNear();
+      if (who && !(vehicle && this.distanceTo(vehicle) < who.distance) && !(pack !== null && pack < who.distance)) return this.onTalk?.(who.id);
+      if (pack !== null) return this.strapOn();
       const spot = this.nearbySpot();
       if (spot) return this.onVisit?.(spot);
       const target = this.nearby();
       if (!target) return;
+      // Into a vehicle, the jet pack comes off and stays here.
+      if (this.jetpack?.worn) this.setPackDown();
       if (target.startsWith('npc:')) return this.takeCar(Number(target.slice(4)));
       if (target.startsWith('officer:')) return this.askOfficer(Number(target.slice(8)));
       if (target.startsWith('ride:')) return this.board(target.slice(5));
@@ -1464,6 +1479,12 @@ export class Simulation {
    */
   /** The aircraft you fly, for a flight challenge: its center, on the ground or crashed, its sink and ground speed (m/s). */
   get craft() {
+    const j = this.jetpack;
+    if (j?.worn && this.mode === 'foot') {
+      const w = this.walker;
+      const v = w.jet?.velocity;
+      return { id: 'jetpack', x: w.x, y: w.y, z: w.z, onGround: !w.jet && !w.airborne, crashed: w.tumble !== null || w.getUp < 1 || this.knockedOut > 0, sink: this.sinkBefore, speed: v ? Math.hypot(v.x, v.z) : w.speed };
+    }
     const e = this.current;
     const p = e?.physics;
     if (!e || !(p instanceof Plane) || this.mode !== e.id) return null;
@@ -1475,6 +1496,7 @@ export class Simulation {
   private sinkBefore = 0;
 
   startFlight(id: string, start: { x: number; z: number; yaw: number; y?: number; speed?: number }) {
+    if (id === 'jetpack') return this.startJetpack(start);
     const e = this.byId.get(id);
     if (!e || !(e.physics instanceof Plane)) return false;
     if (this.inMatch) return this.message('Not during a match'), false;
@@ -1530,6 +1552,8 @@ export class Simulation {
     const p = e?.physics;
     if (e && p instanceof Plane && p.airborne && !p.crashed)
       e.autopilot = { yaw: p.body.yaw, throttle: Math.max(0.7, p.controls.throttle), height: p.body.position.y };
+    // The jet pack stays where you were.
+    if (this.mode === 'foot' && this.jetpack?.worn) this.setPackDown();
     this.place(place);
     this.notice = '';
   }
@@ -1772,6 +1796,12 @@ export class Simulation {
 
   /** G in an airplane: raise or lower retractable gear (specs/05-flight.md#retractable-gear). */
   toggleGear() {
+    // On foot on the ground, G takes the jet pack off (specs/43-flight-challenges.md#the-jet-pack).
+    if (this.mode === 'foot' && this.jetpack?.worn && !this.paused) {
+      const w = this.walker;
+      if (w.jet || w.airborne || w.tumble || w.getUp < 1) return this.message('Land first to take off the jet pack', 1.5);
+      return this.setPackDown();
+    }
     const p = this.plane;
     if (this.paused || !p || this.mode === 'passenger' || p.crashed) return;
     const result = p.toggleGear();
@@ -2091,7 +2121,7 @@ export class Simulation {
           z = s.z + r * dz;
         const y = this.world.ground(x, z, 1e4).y;
         if (!this.standable(x, z, y, '')) continue;
-        Object.assign(this.walker, { x, z, y, yaw: s.yaw, vy: 0, tumble: null, getUp: 1, lying: null, swing: null, fling: null, flight: null, glide: null, grapple: null });
+        Object.assign(this.walker, { x, z, y, yaw: s.yaw, vy: 0, tumble: null, getUp: 1, lying: null, swing: null, fling: null, flight: null, jet: null, glide: null, grapple: null });
         this.notice = '';
         this.center();
         return true;
@@ -2144,6 +2174,8 @@ export class Simulation {
   /** A weapon key: a weapon, or for a hero the power on that key. */
   selectWeapon(id: WeaponId | null) {
     if (this.mode !== 'foot' || this.paused || this.wanted?.jailed) return;
+    // Your hands are on the jet pack's grips.
+    if (id && this.jetpack?.worn) return this.message('Hands on the jet pack · G takes it off', 1.5);
     this.binoculars = 0;
     if (this.heroId) return this.powers.choose(id ? weaponIds.indexOf(id) + 1 : null);
     this.armory.select(id);
@@ -2431,6 +2463,145 @@ export class Simulation {
     // The velocity is what the line, the walls and the ground let you move.
     s.velocity = capSpeed(p.sub(from).scale(1 / dt));
     this.moveTo(p, dt);
+  }
+
+  /** How far the jet pack within reach is (on its rack, or set down), or null when none is or you wear it. */
+  packNear(): number | null {
+    const j = this.jetpack,
+      rack = this.layout.jetpackRack;
+    if (!j || j.worn || this.mode !== 'foot' || !rack) return null;
+    const w = this.walker;
+    const at = j.at ?? (j.home ? rack : null);
+    if (!at) return null;
+    const d = Math.hypot(at.x - w.x, at.z - w.z);
+    return d <= jetpackRules.reach ? d : null;
+  }
+
+  /** Straps on the jet pack within reach: from its rack, full of fuel. */
+  private strapOn() {
+    const j = this.jetpack!;
+    if (j.home) j.pack = newPack();
+    j.worn = true;
+    j.home = false;
+    j.at = null;
+    this.armory.select(null);
+    this.binoculars = 0;
+    const w = this.walker;
+    w.swing = w.fling = w.flight = w.glide = w.grapple = w.jet = null;
+    this.message('Space full thrust · Shift hover · WASD lean · G takes it off', 3);
+  }
+
+  /** Takes off the jet pack and stands it where you are. */
+  setPackDown() {
+    const j = this.jetpack;
+    if (!j?.worn) return;
+    const w = this.walker;
+    j.worn = false;
+    j.at = { x: w.x, y: this.world.ground(w.x, w.z, w.y + 1).y, z: w.z, yaw: w.yaw };
+    j.pack.thrust = j.pack.pitch = j.pack.roll = 0;
+    w.jet = null;
+  }
+
+  /** A jet pack set down far from you goes back to its rack, refueled. */
+  private packHome() {
+    const j = this.jetpack;
+    if (!j?.at) return;
+    const me = this.active;
+    if (Math.hypot(j.at.x - me.x, j.at.z - me.z) <= jetpackRules.home) return;
+    j.at = null;
+    j.home = true;
+    j.pack = newPack();
+  }
+
+  /**
+   * A flight challenge's start for the jet pack: on foot at the start wearing it, full of fuel,
+   * standing, or with `y` given, in the air moving at `speed` toward `yaw`.
+   */
+  private startJetpack(start: { x: number; z: number; yaw: number; y?: number; speed?: number }) {
+    const j = this.jetpack;
+    if (!j) return false;
+    if (this.inMatch) return this.message('Not during a match'), false;
+    if (this.wanted?.jailed) return this.message('Not from in here'), false;
+    if (this.wanted && this.wanted.state !== 'clear') return this.message('Not with the police after you'), false;
+    if (this.knockedOut > 0 || this.transfer) return false;
+    if (this.mode !== 'foot') this.travel(start);
+    j.worn = false;
+    this.place(start);
+    j.at = null;
+    j.home = true;
+    this.strapOn();
+    const w = this.walker;
+    if (start.y !== undefined) {
+      w.y = start.y;
+      w.jet = { velocity: new V3(-Math.sin(start.yaw), 0, -Math.cos(start.yaw)).scale(start.speed ?? 0) };
+      w.airborne = true;
+    }
+    this.notice = '';
+    return true;
+  }
+
+  /**
+   * Flying on the jet pack (specs/43-flight-challenges.md#the-jet-pack): Space burns full, Shift
+   * hovers, WASD lean; the thrust, gravity and the air's drag move you. Buildings stop you, and
+   * coming down onto the ground you land (hurt, or knocked flat, if it's too hard).
+   */
+  private jetStep(dt: number, keys: ReadonlySet<string>) {
+    const w = this.walker;
+    const pack = this.jetpack!.pack;
+    const sn = Math.sin(w.yaw),
+      cs = Math.cos(w.yaw);
+    const j = (w.jet ??= { velocity: new V3(-sn * w.forward + cs * w.side, w.vy, -cs * w.forward - sn * w.side) });
+    const full = keys.has('Space');
+    const controls = { full, hover: keys.has('ShiftLeft') || keys.has('ShiftRight'), ahead: axis(keys, 'KeyW', 'KeyS'), side: axis(keys, 'KeyD', 'KeyA') };
+    const air = this.air ? this.air.at(w.x, w.y + 1, w.z) : new V3();
+    this.sinkBefore = -j.velocity.y;
+    const v = jetpackStep(pack, j.velocity, w.yaw, controls, air, dt, false);
+    const from = new V3(w.x, w.y, w.z);
+    let { x, y, z } = from.add(v.scale(dt));
+    y = Math.min(y, jetpackRules.ceiling);
+    const { radius, tall } = this.girth;
+    for (let pass = 0; pass < 3; pass++) {
+      const hit = this.world.solid(x, z, radius, y + 0.3, y + tall);
+      if (!hit) break;
+      x += hit.nx * hit.depth;
+      z += hit.nz * hit.depth;
+    }
+    const { minX, maxX, minZ, maxZ } = this.layout.bounds;
+    x = clamp(x, minX, maxX);
+    z = clamp(z, minZ, maxZ);
+    const floor = this.onFoot.ground(x, z, Math.max(y, w.y) + 0.7).y;
+    const surface = this.surfaceAt(x, z);
+    if (floor < surface - 1.25 && y <= surface - 1.25) {
+      // Down into the water: you swim, and it won't burn until you're out.
+      pack.thrust = 0;
+      Object.assign(w, { x, z, y: surface - 1.25, vy: 0, jet: null, swimming: true, airborne: false });
+      this.water?.ripple?.(x, z, 1.5);
+      return;
+    }
+    if (y <= floor) {
+      if (full && v.y >= -1) {
+        // Still building thrust on the ground.
+        y = floor;
+        j.velocity = new V3(v.x * 0.5, Math.max(0, v.y), v.z * 0.5);
+        Object.assign(w, { x, z, y, vy: 0, airborne: false });
+        return;
+      }
+      // Down: walk away from a soft landing; too hard hurts, and harder still knocks you flat.
+      const down = -v.y;
+      Object.assign(w, { x, z, y: floor, vy: 0, jet: null, airborne: false, speed: 0, forward: 0, side: 0 });
+      if (down > jetpackRules.knock) {
+        this.tumble(new V3(v.x, 2, v.z), 'flop');
+        this.hurt(6 * (down - this.body.landing));
+        return;
+      }
+      if (down > this.body.landing) this.hurt(6 * (down - this.body.landing));
+      this.landed(down);
+      return;
+    }
+    const p = new V3(x, y, z);
+    j.velocity = p.sub(from).scale(1 / dt);
+    this.moveTo(p, dt);
+    w.airborne = true;
   }
 
   /**
@@ -3745,7 +3916,7 @@ export class Simulation {
       } else this.park(physics);
       this.mode = 'foot';
     }
-    Object.assign(this.walker, { x: p.x, z: p.z, yaw: p.yaw, vy: 0, y: this.world.ground(p.x, p.z, 1e4).y, tumble: null, getUp: 1, lying: null, fall: null, swing: null, fling: null, flight: null, glide: null, grapple: null });
+    Object.assign(this.walker, { x: p.x, z: p.z, yaw: p.yaw, vy: 0, y: this.world.ground(p.x, p.z, 1e4).y, tumble: null, getUp: 1, lying: null, fall: null, swing: null, fling: null, flight: null, jet: null, glide: null, grapple: null });
     this.center();
   }
 
@@ -3835,7 +4006,7 @@ export class Simulation {
    */
   tumble(velocity: V3, mode?: 'tuck' | 'flop', struck?: { velocity: V3; away: V3 }) {
     const w = this.walker;
-    w.swing = w.fling = w.flight = w.glide = w.grapple = null;
+    w.swing = w.fling = w.flight = w.glide = w.grapple = w.jet = null;
     this.dropHeld();
     this.diving = false;
     const horizontal = Math.hypot(velocity.x, velocity.z);
@@ -3877,6 +4048,7 @@ export class Simulation {
   step(dt: number, keys: ReadonlySet<string>) {
     if (this.paused) return;
     this.time += dt;
+    this.packHome();
     if (this.noticeTime > 0) {
       this.noticeTime -= dt;
       if (this.noticeTime <= 0) this.notice = '';
@@ -4563,6 +4735,13 @@ export class Simulation {
       w.speed = w.forward = w.side = 0;
       w.swing = w.fling = null;
       return;
+    }
+    // Wearing the jet pack, Space burns it, in place of a hero's moves.
+    if (this.jetpack?.worn) {
+      w.swing = w.fling = w.flight = w.glide = w.grapple = null;
+      if (w.jet || (keys.has('Space') && !w.swimming) || (w.airborne && (keys.has('ShiftLeft') || keys.has('ShiftRight')))) return this.jetStep(dt, keys);
+      const pk = this.jetpack.pack;
+      pk.thrust = pk.pitch = pk.roll = 0;
     }
     if (w.swing) return this.swingStep(dt, keys);
     if (w.grapple) return this.grappleStep(dt);

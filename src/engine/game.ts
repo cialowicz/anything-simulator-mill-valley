@@ -90,6 +90,8 @@ import { activityMap } from '../gameplay/activity-map';
 import { findRoute } from '../gameplay/navigation';
 import { ActivityRenderer } from './activity-actors';
 import { ChallengeRenderer } from './challenge-actors';
+import { JetpackRenderer } from './jetpack-actors';
+import { jetpackRules } from '../gameplay/jetpack';
 import { Weather } from '../gameplay/weather';
 import { Ripples, exposureAt, oceanField, pacificEdge, seaSurface, swellSet, waveSet, type Sea } from '../gameplay/water';
 import { Wakes, wakeRules } from '../gameplay/wakes';
@@ -402,6 +404,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const activityActors = new ActivityRenderer(app, world, activities);
   // A flight challenge's rings, balloons, target and thermals (specs/43-flight-challenges.md).
   const challengeActors = new ChallengeRenderer(app, world, activities);
+  // The jet pack's rack, and the pack on it or set down (specs/43-flight-challenges.md#the-jet-pack).
+  const jetpackActors = new JetpackRenderer(app, game);
   wanted.onBusted = () => {
     activities.quit(game, 'Busted!');
     // Officers who were with you go back to the station.
@@ -1285,6 +1289,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       const w = game.walker;
       state.speed = w.swimming || w.airborne ? 0 : w.speed;
       state.fall = w.tumble ? w.tumble.velocity.length() : Math.max(0, -w.vy);
+      state.jetpack = game.jetpack?.worn ? game.jetpack.pack.thrust / jetpackRules.full : 0;
       // A tap per step.
       if (!game.paused && !w.airborne && !w.tumble && !w.swimming && w.speed > 0.5) {
         stepDistance += w.speed * dt;
@@ -1550,6 +1555,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     walker.web = game.mode === 'foot' ? (game.walker.swing?.anchor ?? null) : null;
     walker.webbed = game.webbed > 0;
     walker.flying = game.mode === 'foot' && game.walker.flight ? game.walker.flight : null;
+    const pack = game.mode === 'foot' && game.jetpack?.worn ? game.jetpack.pack : null;
+    walker.jetpack = pack ? { thrust: pack.thrust / jetpackRules.full, pitch: pack.pitch, roll: pack.roll, flying: Boolean(game.walker.jet) } : null;
     walker.gliding = game.mode === 'foot' && Boolean(game.walker.glide);
     walker.crouch = game.mode === 'foot' ? Math.min(1, game.walker.crouch ?? 0) : 0;
     walker.lifting = game.held !== null || game.carrying !== null;
@@ -1645,6 +1652,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     storyActors.update(dt, eye, goal()?.target ?? null);
     activityActors.update(dt, eye, game);
     challengeActors.update(dt, eye);
+    jetpackActors.update();
     showCard();
     fireActors.update(dt, eye);
     busStops.update(eye);

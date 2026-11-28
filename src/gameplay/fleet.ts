@@ -49,6 +49,8 @@ export interface Layout {
   seaplaneBase?: { x: number; z: number };
   /** The marinas with docks, for boats to head to ([watercraft](../../specs/40-watercraft.md)). */
   marinas?: { name: string; x: number; z: number }[];
+  /** The jet pack's rack at Richardson Bay Airfield ([flight challenges](../../specs/43-flight-challenges.md#the-jet-pack)). */
+  jetpackRack?: Place;
 }
 
 export const passengerCars: ModelId[] = ['compact', 'coupe', 'hatchback', 'minivan', 'offroad', 'sedan', 'sport', 'suv', 'wagon'];
@@ -286,6 +288,9 @@ export const townAircraft: { place: string; near: { x: number; z: number }; with
   { place: 'Old Mill Elementary', near: projected(37.906137, -122.552533), within: 60, aircraft: [['oldmill-heli', 'md500']] },
 ];
 
+/** The jet pack's rack: the room it takes, m, and Swift stands this far from it toward where you arrive. */
+export const jetpackRackRules = { room: 2.5, swift: 3 };
+
 /** A gyrocopter's takeoff lane: this long, and level within `rise` of its start. */
 const laneRules = { length: 120, rise: 1.5, step: 5 };
 
@@ -298,7 +303,7 @@ const laneRules = { length: 120, rise: 1.5, step: 5 };
  */
 export function aircraftSpot(
   world: MillValley,
-  model: ModelId,
+  model: ModelId | number,
   near: { x: number; z: number },
   within: number,
   taken: { x: number; z: number; model: ModelId }[],
@@ -307,7 +312,7 @@ export function aircraftSpot(
   plants?: Clutter,
   lane = false,
 ): Place | null {
-  const R = reach(model);
+  const R = typeof model === 'number' ? model : reach(model);
   const clear = (x: number, z: number, y: number, r: number) => !world.solid(x, z, r, y + 0.2, y + 3) && !plants?.clutter(x, z, r);
   /** A heading along which the lane from (x, z) is level and open, or null. */
   const laneFrom = (x: number, z: number, y: number) => {
@@ -522,6 +527,9 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
         if (spot) vehicles.push({ id, model, ...spot });
       }
   }
+  // The jet pack's rack on Richardson Bay Airfield's apron, near where you arrive (specs/43-flight-challenges.md#the-jet-pack).
+  const arrival = offset(p.aircraft[1], -2.6);
+  const rack = richardson ? aircraftSpot(world, jetpackRackRules.room, { x: arrival.x, z: arrival.z }, 60, vehicles, [{ x: arrival.x, z: arrival.z, radius: 4 }], pieces, plants) : null;
   return {
     start: p.start,
     vehicles,
@@ -547,6 +555,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       ...harbors.map((h) => ({ name: h.name, place: h.arrival })),
     ],
     seaplaneBase: sea ? sea.dock.b : undefined,
+    ...(rack ? { jetpackRack: rack } : {}),
     marinas: harbors.map((h) => ({ name: h.name, x: h.dock.b.x, z: h.dock.b.z })),
   };
 }

@@ -12,6 +12,7 @@ import { leanAngle, postureOf, specs, type BoatStyle, type CarStyle, type PlaneS
 import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
 import { binocularsModel, boatModel, capeWingsModel, carModel, carParts, clawModel, flameModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
+import { jetpackModel, jetpackNozzles } from '../world/models/jetpack';
 import { beaconColor } from '../gameplay/police';
 import { breakPane, dent, engineAt, shattered, stage, type Dent } from '../gameplay/damage';
 import { MeshData, orientToward, type Vec3 as V } from '../world/lowpoly';
@@ -908,6 +909,12 @@ export class WalkerActor {
   /** Flying in Steelsuit's armor: his velocity, and boosting. */
   flying: { velocity: V3; boost: boolean } | null = null;
   private flames: Entity[] = [];
+  /**
+   * Wearing the jet pack (specs/43-flight-challenges.md#the-jet-pack): its thrust (share of the
+   * weight), the lean forward and right (rad), and whether you're up on it.
+   */
+  jetpack: { thrust: number; pitch: number; roll: number; flying: boolean } | null = null;
+  private pack: { entity: Entity; flames: Entity[] } | null = null;
   private clawBlades: Entity[] = [];
   /** The body's height (a hero stands his own), and how far below the knee the soles are. */
   private height: number;
@@ -959,6 +966,29 @@ export class WalkerActor {
       const length = (boost ? 0.7 : hand ? 0.22 : 0.4) * flicker;
       e.setLocalScale(1, length, 1);
     });
+  }
+
+  /** The jet pack on your back, its nozzles flaming as it burns, longer the harder. */
+  private showPack(on: boolean, thrust: number) {
+    if (on && !this.pack) {
+      const entity = meshEntity(this.app.graphicsDevice, 'Jet pack', cached(this.app, 'jetpack', jetpackModel));
+      this.person.part('chest').addChild(entity);
+      const flames = jetpackNozzles.map((at) => {
+        const e = meshEntity(this.app.graphicsDevice, 'Jet pack flame', cached(this.app, 'flame', flameModel), { castShadows: false });
+        e.setLocalPosition(...at);
+        entity.addChild(e);
+        return e;
+      });
+      this.pack = { entity, flames };
+    }
+    if (!this.pack) return;
+    this.pack.entity.enabled = on;
+    for (const e of this.pack.flames) {
+      e.enabled = on && thrust > 0.05;
+      if (!e.enabled) continue;
+      const length = (0.35 + 0.5 * thrust) * (0.8 + Math.random() * 0.4);
+      e.setLocalScale(1.3, length, 1.3);
+    }
   }
 
   /** How tall the body is (a hero stands his own height). */
@@ -1143,7 +1173,7 @@ export class WalkerActor {
       getUp: w.getUp < 1 ? w.getUp : undefined,
       // Up the web line, along the grappling line, or out toward a web just shot.
       reach: this.web && !t ? new V3(0.1, 1, -0.12) : this.grapple && !t ? toBody(w.yaw, this.grapple.sub(new V3(w.x, w.y + 1.4, w.z))) : (this.reach ?? undefined),
-      fly: this.flying && !t ? (this.flying.boost ? 'boost' : 'hover') : undefined,
+      fly: this.flying && !t ? (this.flying.boost ? 'boost' : 'hover') : this.jetpack?.flying && !t ? 'hover' : undefined,
       glide: this.gliding && !t,
       crouch: this.crouch,
       gesture: t ? undefined : this.lifting ? 'handsUp' : (this.gesture ?? undefined),
@@ -1154,6 +1184,7 @@ export class WalkerActor {
     this.showClaws(this.claws && !t);
     this.showFlames(Boolean(this.flying) && !t, this.flying?.boost ?? false);
     this.showWings(this.gliding && !t);
+    this.showPack(Boolean(this.jetpack), this.jetpack && !t ? this.jetpack.thrust : 0);
     if (!visible) return;
     this.person.apply(pose);
     if (t) {
@@ -1200,6 +1231,16 @@ export class WalkerActor {
       const axis = new Vec3().cross(Vec3.UP, up);
       const lean = axis.length() > 1e-4 ? new Quat().setFromAxisAngle(axis.normalize(), (Math.acos(Math.min(1, up.y)) * 180) / Math.PI) : new Quat();
       this.person.tumble(new Vec3(w.x + up.x * 0.95, w.y + up.y * 0.95, w.z + up.z * 0.95), new Quat().mul2(lean, turn));
+      return;
+    }
+    const jet = this.jetpack;
+    if (jet?.flying) {
+      // Up on the jet pack: leaning with the thrust, the way you face.
+      const turn = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0);
+      const lean = new Quat().setFromEulerAngles((-jet.pitch * 180) / Math.PI, 0, (-jet.roll * 180) / Math.PI);
+      const q = new Quat().mul2(turn, lean);
+      const up = q.transformVector(new Vec3(0, 1, 0));
+      this.person.tumble(new Vec3(w.x + up.x * 0.95, w.y + up.y * 0.95, w.z + up.z * 0.95), q);
       return;
     }
     if (this.web) {

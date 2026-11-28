@@ -17,6 +17,7 @@ import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import { boatModel, carModel, planeModel, type VehicleModel } from '../world/models';
 import { BodyDamage, Smoke, VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, harnessIn, spinRotors, swingSails, type Hold } from './actors';
+import { jetpackRules } from '../gameplay/jetpack';
 import type { LobbyClient } from '../net/client';
 import { allyOf, playerColor, presenceRules, statusIcons, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, type Ride, type Rides } from '../gameplay/seats';
@@ -96,6 +97,9 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     ...(game.webbed > 0 ? { wb: 1 as const } : {}),
     ...(w.flight ? { fl: w.flight.boost ? (2 as const) : (1 as const) } : {}),
     ...(w.glide ? { gl: 1 as const } : {}),
+    ...(game.mode === 'foot' && game.jetpack?.worn
+      ? { jp: [r2(game.jetpack.pack.thrust / jetpackRules.full), r2(game.jetpack.pack.pitch), r2(game.jetpack.pack.roll), w.jet ? 1 : 0] as [number, number, number, 0 | 1] }
+      : {}),
     ...(game.hero === 'hangreen' ? { pd: game.poundCount } : {}),
     ...heldCarPose(game),
     ...(w.grapple ? { gp: [r2(w.grapple.hook.x), r2(w.grapple.hook.y), r2(w.grapple.hook.z)] as [number, number, number] } : {}),
@@ -534,6 +538,7 @@ export class RemotePlayers implements Rides {
       const s = Math.sin(p.yaw),
         c = Math.cos(p.yaw);
       r.walker.flying = p.fl ? { velocity: new V3(-s * p.fw + c * p.sd, p.vy, -c * p.fw - s * p.sd), boost: p.fl === 2 } : null;
+      r.walker.jetpack = p.jp ? { thrust: p.jp[0], pitch: p.jp[1], roll: p.jp[2], flying: p.jp[3] === 1 } : null;
       // Mr. Hangreen: a new pound rings out dust; a car over his head or flying from his hands.
       if (p.pd !== undefined) {
         if (r.pounds !== undefined && p.pd > r.pounds) this.pounds.push({ x: p.x, y: p.y, z: p.z });
