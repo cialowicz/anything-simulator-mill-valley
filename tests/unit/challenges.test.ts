@@ -1,0 +1,471 @@
+import { readFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { parseMap, type MapJson, type MillValley } from '../../src/world/map';
+import { millValleyLayout, type Layout } from '../../src/gameplay/fleet';
+import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
+import { ChallengeRun, challengeRules, flightCourses, loadChallenges, medalFor, scoreParts, type Course } from '../../src/gameplay/challenges';
+import { type Lookout } from '../../src/world/lookout';
+import { MovingAir } from '../../src/gameplay/air';
+import { Plane, mouseAim } from '../../src/physics/plane';
+import { ObstacleGrid, lookoutProps } from '../../src/world/solids';
+import { V3 } from '../../src/physics/math';
+
+// Flight challenges (specs/43-flight-challenges.md).
+
+/** A made-up course on flat ground for the scoring rules. */
+function course(over: Partial<Course> = {}): Course {
+  return {
+    id: 'lookoutGlide',
+    name: 'Test',
+    craft: 'glider',
+    level: 1,
+    briefing: '',
+    start: { x: 0, z: 0, yaw: 0 },
+    rings: [0, 1, 2, 3].map((i) => ({ x: 0, y: 100, z: -100 - 100 * i, dx: 0, dz: -1, radius: challengeRules.ring })),
+    balloons: [],
+    air: { thermals: [] },
+    target: { x: 0, y: 0, z: -800 },
+    parts: { rings: 40, balloons: 0, climb: 0, time: 20, landing: 40 },
+    par: 60,
+    ...over,
+  };
+}
+
+/** Drives a run with straight-line moves, one step per call. */
+function mover(run: ChallengeRun, start: { x: number; y: number; z: number }) {
+  let at = { ...start };
+  return (to: { x: number; y: number; z: number }, state: { onGround?: boolean; speed?: number; crashed?: boolean; sink?: number; dt?: number } = {}) => {
+    run.step(state.dt ?? 1, { from: at, to, onGround: state.onGround ?? false, speed: state.speed ?? 14, crashed: state.crashed ?? false, sink: state.sink ?? 1 });
+    at = { ...to };
+  };
+}
+
+describe('scoring', () => {
+  it('counts rings flown in order, and loses the ones skipped', () => {
+    const run = new ChallengeRun(course());
+    const move = mover(run, { x: 0, y: 100, z: -50 });
+    move({ x: 0, y: 100, z: -150 });
+    expect(run.ringsFlown).toBe(1);
+    // Around ring 2, then through ring 3: ring 2 is lost.
+    move({ x: 30, y: 100, z: -250 });
+    move({ x: 0, y: 100, z: -280 });
+    move({ x: 0, y: 100, z: -350 });
+    expect(run.ringsFlown).toBe(2);
+    expect(run.next).toBe(3);
+    // A ring passed outside its radius doesn't count.
+    move({ x: 0, y: 100 + challengeRules.ring + 1, z: -360 });
+    move({ x: 0, y: 100 + challengeRules.ring + 1, z: -450 });
+    expect(run.ringsFlown).toBe(2);
+  });
+
+  it("pops balloons within 5 m, about the glider's half-span, in any order", () => {
+    expect(challengeRules.balloon).toBe(5);
+    const run = new ChallengeRun(course({ balloons: [{ x: 0, y: 100, z: -60 }, { x: 0, y: 100, z: -40 }, { x: 50, y: 100, z: -50 }] }));
+    const move = mover(run, { x: 4.5, y: 100, z: -30 });
+    move({ x: 4.5, y: 100, z: -70 });
+    expect(run.popped.size).toBe(2);
+    move({ x: 44, y: 100, z: -50 });
+    expect(run.popped.size).toBe(2);
+  });
+
+  it('gives full time points at par, none at twice par', () => {
+    const c = course();
+    const parts = (time: number) => scoreParts(c, { rings: 4, balloons: 0, climbed: false, time, landing: { distance: 0, sink: 1 } }).time;
+    expect(parts(30)).toBe(20);
+    expect(parts(60)).toBe(20);
+    expect(parts(90)).toBe(10);
+    expect(parts(120)).toBe(0);
+    expect(parts(500)).toBe(0);
+  });
+
+  it('gives landing points from full at the center to none at 25 m, and 70% for a firm touchdown', () => {
+    const c = course();
+    const landing = (distance: number, sink: number) => scoreParts(c, { rings: 4, balloons: 0, climbed: false, time: 60, landing: { distance, sink } }).landing;
+    expect(landing(0, 1)).toBe(40);
+    expect(landing(12.5, 1)).toBe(20);
+    expect(landing(25, 1)).toBe(0);
+    expect(landing(40, 1)).toBe(0);
+    expect(landing(0, 2.5)).toBe(28);
+  });
+
+  it('rounds the total, and gives medals from 50, 70 and 90', () => {
+    expect(scoreParts(course(), { rings: 4, balloons: 0, climbed: false, time: 60, landing: { distance: 0, sink: 1 } }).total).toBe(100);
+    expect(scoreParts(course(), { rings: 3, balloons: 0, climbed: false, time: 60, landing: { distance: 1, sink: 1 } }).total).toBe(Math.round(30 + 20 + 40 * (1 - 1 / 25)));
+    expect(medalFor(49)).toBeNull();
+    expect(medalFor(50)).toBe('bronze');
+    expect(medalFor(70)).toBe('silver');
+    expect(medalFor(89)).toBe('silver');
+    expect(medalFor(90)).toBe('gold');
+  });
+
+  it('ends with the landing: first touchdown point and sink, scored once stopped', () => {
+    const run = new ChallengeRun(course({ rings: [] }));
+    const move = mover(run, { x: 0, y: 20, z: -700 });
+    move({ x: 0, y: 5, z: -790 }, { dt: 3 });
+    move({ x: 0, y: 0, z: -805 }, { onGround: true, sink: 1, speed: 8 });
+    expect(run.ended).toBeNull();
+    move({ x: 0, y: 0, z: -810 }, { onGround: true, sink: 0, speed: 2 });
+    move({ x: 0, y: 0, z: -811 }, { onGround: true, sink: 0, speed: 0.2 });
+    expect(run.ended).not.toBeNull();
+    expect(run.ended!.parts.landing).toBe(Math.round(40 * (1 - 5 / 25) * 10) / 10);
+    expect(run.ended!.reason).toBe('landed');
+  });
+
+  it("ignores the ground before it's first airborne: the launch", () => {
+    const run = new ChallengeRun(course({ rings: [] }));
+    const move = mover(run, { x: 0, y: 0, z: 0 });
+    move({ x: 0, y: 0, z: -1 }, { onGround: true, speed: 0.1 });
+    move({ x: 0, y: 0, z: -2 }, { onGround: true, speed: 0.1 });
+    expect(run.ended).toBeNull();
+  });
+
+  it('keeps ring, balloon and climb points after a crash, but no time or landing points', () => {
+    const run = new ChallengeRun(course());
+    const move = mover(run, { x: 0, y: 100, z: -50 });
+    move({ x: 0, y: 100, z: -150 });
+    move({ x: 0, y: 100, z: -250 });
+    move({ x: 0, y: 0, z: -260 }, { crashed: true });
+    expect(run.ended!.reason).toBe('crashed');
+    expect(run.ended!.parts).toMatchObject({ rings: 20, time: 0, landing: 0 });
+    expect(run.ended!.total).toBe(20);
+    expect(run.ended!.medal).toBeNull();
+  });
+
+  it('ends a climb challenge at its height, timed to then', () => {
+    const c = course({ rings: [], target: undefined, climb: 500, parts: { rings: 0, balloons: 15, climb: 40, time: 45, landing: 0 }, balloons: [{ x: 0, y: 300, z: 0 }], par: 100 });
+    const run = new ChallengeRun(c);
+    const move = mover(run, { x: 0, y: 290, z: 0 });
+    move({ x: 0, y: 310, z: 0 }, { dt: 50 });
+    move({ x: 0, y: 499, z: 0 }, { dt: 10 });
+    expect(run.ended).toBeNull();
+    move({ x: 0, y: 501, z: 0 }, { dt: 10 });
+    expect(run.ended!.reason).toBe('climbed');
+    expect(run.ended!.parts).toMatchObject({ climb: 40, balloons: 15, time: 45 });
+    expect(run.ended!.total).toBe(100);
+  });
+
+  it('runs out of time at twice par plus 60 s', () => {
+    const run = new ChallengeRun(course());
+    const move = mover(run, { x: 500, y: 100, z: 0 });
+    for (let t = 0; t < 2 * 60 + 59; t++) move({ x: 500, y: 100, z: 0 });
+    expect(run.ended).toBeNull();
+    move({ x: 500, y: 100, z: 0 }, { dt: 2 });
+    expect(run.ended!.reason).toBe('time');
+  });
+});
+
+describe('saving', () => {
+  const ids = ['lookoutGlide', 'thermalClimb', 'coastRun'];
+  it('loads best scores back, dropping unknown challenges, bad scores and medals that do not match', () => {
+    const saved = loadChallenges(
+      {
+        lookoutGlide: { best: 93, medal: 'gold' },
+        thermalClimb: { best: 71.5, medal: 'silver' },
+        coastRun: { best: 55, medal: 'gold' },
+        atlantis: { best: 80, medal: 'silver' },
+      },
+      ids,
+    );
+    expect(saved).toEqual({ lookoutGlide: { best: 93, medal: 'gold' } });
+    expect(loadChallenges('nonsense', ids)).toEqual({});
+    expect(loadChallenges({ coastRun: { best: 40, medal: null } }, ids)).toEqual({ coastRun: { best: 40, medal: null } });
+    expect(loadChallenges({ coastRun: { best: 140, medal: 'gold' } }, ids)).toEqual({});
+  });
+});
+
+describe('on the real map', () => {
+  let world: MillValley;
+  let layout: Layout;
+  let lookout: Lookout;
+  let courses: Course[];
+  const project = (lat: number, lon: number) => ({
+    x: (lon + 122.54801) * (Math.PI / 180) * 6378137 * Math.cos(37.90649 * (Math.PI / 180)),
+    z: -(lat - 37.90649) * (Math.PI / 180) * 6378137,
+  });
+
+  beforeAll(() => {
+    const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
+    const bin = readFileSync('public/data/mill-valley.bin');
+    world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
+    layout = millValleyLayout(world);
+    lookout = world.lookout!;
+    courses = flightCourses(world, lookout);
+  });
+
+  it('puts Gardner Lookout on the East Peak, as a fast-travel place clear to stand on', () => {
+    const peak = world.pois.find((p) => p.kind === 'peak' && p.name === 'Mount Tamalpais East Peak')!;
+    expect(Math.hypot(lookout.cabin.x - peak.x, lookout.cabin.z - peak.z)).toBeLessThan(25);
+    const place = layout.places.find((p) => p.name === 'Gardner Lookout')!.place;
+    expect(Math.hypot(place.x - peak.x, place.z - peak.z)).toBeLessThan(25);
+    const y = world.ground(place.x, place.z, 1e4).y;
+    expect(y).toBeGreaterThan(700);
+    expect(world.solid(place.x, place.z, 0.4, y + 0.2, y + 1.8)).toBeNull();
+    // The cabin is solid, and you arrive clear of it.
+    const solid = ObstacleGrid.ofProps(lookoutProps(lookout, (x, z) => world.terrain.heightAt(x, z)));
+    expect(solid.near(lookout.cabin.x, lookout.cabin.z, 0.5).some((o) => o.radius > 2)).toBe(true);
+    expect(solid.near(place.x, place.z, 0.5)).toEqual([]);
+  });
+
+  it('parks the hang glider at the top of the east launch, nose downhill', () => {
+    const glider = layout.vehicles.find((v) => v.model === 'glider')!;
+    expect(glider).toBeTruthy();
+    const place = layout.places.find((p) => p.name === 'Gardner Lookout')!.place;
+    expect(Math.hypot(glider.x - place.x, glider.z - place.z)).toBeLessThan(40);
+    expect(Math.hypot(glider.x - lookout.east.x, glider.z - lookout.east.z)).toBeLessThan(3);
+    const ahead = (d: number) => world.ground(glider.x - Math.sin(glider.yaw) * d, glider.z - Math.cos(glider.yaw) * d, 1e4).y;
+    expect(ahead(0) - ahead(40)).toBeGreaterThan(8);
+  });
+
+  it.each(['east', 'west'] as const)('clears the %s launch: it falls away, with no trees along it', (side) => {
+    const l = lookout[side];
+    const fx = -Math.sin(l.yaw),
+      fz = -Math.cos(l.yaw);
+    const at = (d: number) => world.ground(l.x + fx * d, l.z + fz * d, 1e4).y;
+    expect(at(0) - at(60)).toBeGreaterThan(15);
+    for (let d = 0; d <= 150; d += 10) expect(at(d + 10), `${d} m`).toBeLessThan(at(d) + 0.5);
+    const trees = world.trees!;
+    for (let i = 0; i < trees.count; i++) {
+      const dx = trees.x[i] - l.x,
+        dz = trees.z[i] - l.z;
+      const along = dx * fx + dz * fz;
+      if (along < -10 || along > 150) continue;
+      if (Math.abs(dx * fz - dz * fx) <= 30) expect.fail(`tree ${i} at ${along.toFixed(0)} m`);
+    }
+  });
+
+  it('builds the three glider challenges, numbered by level', () => {
+    expect(courses.map((c) => [c.id, c.level, c.craft])).toEqual([
+      ['lookoutGlide', 1, 'glider'],
+      ['thermalClimb', 2, 'glider'],
+      ['coastRun', 3, 'glider'],
+    ]);
+    for (const c of courses) {
+      const p = c.parts;
+      expect(p.rings + p.balloons + p.climb + p.time + p.landing, c.id).toBe(100);
+    }
+    const coast = courses[2];
+    expect(Math.hypot(coast.target!.x - project(37.8935, -122.6435).x, coast.target!.z - project(37.8935, -122.6435).z)).toBeLessThan(1500);
+  });
+
+  it('stands every ring and balloon in open air, and lays each target on open, level ground', () => {
+    for (const c of courses) {
+      for (const [i, r] of c.rings.entries()) {
+        let low = Infinity;
+        for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
+          const x = r.x + Math.cos(a) * r.dz * r.radius,
+            z = r.z - Math.cos(a) * r.dx * r.radius;
+          low = Math.min(low, r.y + Math.sin(a) * r.radius - world.ground(x, z, 1e4).y);
+        }
+        expect(low, `${c.id} ring ${i}`).toBeGreaterThan(15);
+      }
+      for (const [i, b] of c.balloons.entries()) expect(b.y - world.ground(b.x, b.z, 1e4).y, `${c.id} balloon ${i}`).toBeGreaterThan(15);
+      if (!c.target) continue;
+      const t = c.target;
+      let lo = Infinity,
+        hi = -Infinity;
+      for (let dx = -25; dx <= 25; dx += 5)
+        for (let dz = -25; dz <= 25; dz += 5) {
+          if (dx * dx + dz * dz > 625) continue;
+          const y = world.ground(t.x + dx, t.z + dz, 1e4).y;
+          lo = Math.min(lo, y);
+          hi = Math.max(hi, y);
+        }
+      expect(hi - lo, c.id).toBeLessThanOrEqual(1.5);
+      expect(lo, c.id).toBeGreaterThan(world.waterLevel + 0.5);
+      expect(world.buildingNear(t.x, t.z, 25), c.id).toBeFalsy();
+      const trees = world.trees!;
+      let nearest = Infinity;
+      for (let i = 0; i < trees.count; i++) if (trees.h[i] > 2) nearest = Math.min(nearest, Math.hypot(trees.x[i] - t.x, trees.z[i] - t.z));
+      expect(nearest, c.id).toBeGreaterThan(25);
+    }
+  });
+
+  it.each([0, 1, 2])('lets a scripted pilot fly course %i through every ring, and on to land or reach the climb', (index) => {
+    const c = courses[index];
+    const { result, log } = flyCourse(world, c);
+    if (process.env.PILOT_LOG) console.log(log.join('\n'));
+    expect(result, log.join('\n')).not.toBeNull();
+    expect(result!.reason, log.join('\n')).toBe(c.target ? 'landed' : 'climbed');
+    expect(result!.parts.rings, log.join('\n')).toBe(c.parts.rings);
+    if (c.climb !== undefined) expect(result!.medal, log.join('\n')).not.toBeNull();
+  }, 60000);
+
+  it('leaves each target within a glide of the last ring, with height to spare but not too much', () => {
+    for (const c of courses) {
+      if (!c.target || !c.rings.length) continue;
+      const r = c.rings[c.rings.length - 1];
+      const d = Math.hypot(c.target.x - r.x, c.target.z - r.z);
+      expect(r.y - c.target.y, c.id).toBeGreaterThan(d / 8 + 20);
+      expect(r.y - c.target.y, c.id).toBeLessThan(d / 2 + 150);
+    }
+  });
+});
+
+/**
+ * A scripted pilot for the glider: on to the next ring or balloon, circling in a thermal
+ * whenever it's too low to glide there, then down to the target in circles and a flare.
+ */
+/**
+ * The way to land on a course's target: of the eight compass directions, the one whose final
+ * approach (300 m in, and the circle over its start) passes lowest over the ground, a little
+ * in favor of landing into the wind.
+ */
+function approachFor(world: MillValley, c: Course) {
+  const tg = c.target!;
+  const w = c.air.wind;
+  let best = { cost: Infinity, f: new V3(1, 0, 0) };
+  for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI) / 4;
+    const f = new V3(Math.cos(a), 0, Math.sin(a));
+    let high = -Infinity;
+    for (let d = 0; d <= 300; d += 15) high = Math.max(high, world.ground(tg.x - f.x * d, tg.z - f.z * d, 1e4).y);
+    for (let b = 0; b < 12; b++) {
+      const x = tg.x - f.x * 300 + Math.cos((b * Math.PI) / 6) * 110,
+        z = tg.z - f.z * 300 + Math.sin((b * Math.PI) / 6) * 110;
+      high = Math.max(high, world.ground(x, z, 1e4).y);
+    }
+    const tail = w ? (f.x * w.x + f.z * w.z) * 3 : 0;
+    const cost = high - tg.y + tail;
+    if (cost < best.cost) best = { cost, f };
+  }
+  return best.f;
+}
+
+function flyCourse(world: MillValley, c: Course) {
+  const dt = 1 / 60;
+  const spec = specs.glider as PlaneSpec;
+  const plane = new Plane(spec);
+  const air = new MovingAir(c.air, (x, z) => world.ground(x, z, 1e4).y);
+  plane.place(world, c.start.x, c.start.z, c.start.yaw);
+  plane.body.wake();
+  if (c.start.y !== undefined) {
+    plane.body.position = new V3(c.start.x, c.start.y, c.start.z);
+    plane.body.velocity = new V3(-Math.sin(c.start.yaw), 0, -Math.cos(c.start.yaw)).scale(c.start.speed ?? 14);
+    plane.airborne = true;
+  }
+  const run = new ChallengeRun(c);
+  const log: string[] = [];
+  const recent: string[] = [];
+  let prev = { x: plane.body.position.x, y: plane.body.position.y, z: plane.body.position.z };
+  let sink = 0;
+  let mode: 'cruise' | 'thermal' = 'cruise';
+  let final = false;
+  let approach: V3 | undefined;
+  let extending = false;
+  const skipped = new Set<number>();
+  for (let t = 0; t < 2 * c.par + 120 && !run.ended; t += dt) {
+    const p = plane.body.position;
+    plane.air = air.at(p.x, p.y, p.z);
+    const ground = world.ground(p.x, p.z, p.y).y;
+    const ring = c.rings[run.next];
+    // The next thing to reach: the next ring, else the next balloon left (they're listed along the route), else the climb or the target.
+    // Along the course from its start toward its end, to skip balloons already passed.
+    const end = c.target ?? c.rings[c.rings.length - 1] ?? c.start;
+    const ex = end.x - c.start.x,
+      ez = end.z - c.start.z;
+    const along = (q: { x: number; z: number }) => ((q.x - c.start.x) * ex + (q.z - c.start.z) * ez) / (Math.hypot(ex, ez) || 1);
+    // A balloon too far below to dive to is given up.
+    const balloons = c.balloons.filter((b, i) => !run.popped.has(i) && !skipped.has(i) && (!c.rings.length || along(b) > along(p) - 60));
+    c.balloons.forEach((b, i) => {
+      if (!run.popped.has(i) && p.y - b.y > Math.hypot(b.x - p.x, b.z - p.z) / 3 + 10) skipped.add(i);
+    });
+    const near = (q?: { x: number; z: number }) => (q ? Math.hypot(q.x - p.x, q.z - p.z) : Infinity);
+    const goal = balloons[0] && near(balloons[0]) < near(ring) ? balloons[0] : (ring ?? balloons[0]);
+    const thermal = c.air.thermals.map((th) => ({ th, d: Math.hypot(th.x - p.x, th.z - p.z) })).sort((a, b) => a.d - b.d)[0];
+    const need = goal ? goal.y + Math.hypot(goal.x - p.x, goal.z - p.z) / 7 + 10 : c.climb !== undefined ? c.climb + 30 : c.target ? c.target.y + Math.hypot(c.target.x - p.x, c.target.z - p.z) / 6 + 60 : 0;
+    // A goal short of the thermal, still within a glide: get it first.
+    const gd = goal ? Math.hypot(goal.x - p.x, goal.z - p.z) : Infinity;
+    const first = goal !== undefined && thermal !== undefined && gd < thermal.d && p.y >= goal.y + gd / 9;
+    if (mode === 'cruise' && !first && thermal && thermal.d < 900 && p.y < need && p.y < thermal.th.top - 80) mode = 'thermal';
+    if (mode === 'thermal' && (p.y > Math.min(need + 30, thermal.th.top - 60) || !thermal || thermal.d > 1000)) {
+      mode = 'cruise';
+      extending = false;
+    }
+    let aim: V3;
+    if (mode === 'thermal') {
+      const th = thermal.th;
+      const lean = c.air.wind ? (0.5 * (p.y - world.ground(th.x, th.z, 1e4).y)) / th.lift : 0;
+      const cx = th.x + (c.air.wind?.x ?? 0) * lean,
+        cz = th.z + (c.air.wind?.z ?? 0) * lean;
+      const d = Math.hypot(p.x - cx, p.z - cz);
+      if (d > th.radius * 0.8) aim = new V3(cx - p.x, 0, cz - p.z).normalize();
+      else {
+        const out = new V3(p.x - cx, 0, p.z - cz).normalize();
+        aim = new V3(-out.z, 0, out.x).addScaled(out, -0.32 - 0.02 * (d - th.radius * 0.4));
+      }
+    } else if (goal) aim = chase(goal);
+    else if (c.target) {
+      const tg = c.target;
+      const to = new V3(tg.x - p.x, 0, tg.z - p.z);
+      const flat = Math.hypot(to.x, to.z);
+      const high = p.y - tg.y;
+      // The final approach runs along `f`: into the wind, or on along the course. It starts at
+      // `F`, 250 m short of the target; circle down over F, then glide in and flare.
+      const f = (approach ??= approachFor(world, c));
+      const F = { x: tg.x - f.x * 300, z: tg.z - f.z * 300 };
+      const toF = Math.hypot(F.x - p.x, F.z - p.z);
+      if (!final && toF < 150 && high <= 300 / 7 + 15) final = true;
+      if (final && high < 6) {
+        // Wings level, and the bar worked to sink ever more gently as the ground comes up.
+        const b = plane.body;
+        const rollRate = -b.orientation.unrotate(b.angular).z;
+        const want = -Math.max(0.4, (high - plane.cgHeight) * 0.35);
+        plane.controls = { ...plane.controls, pitch: Math.max(-0.6, Math.min(0.8, 0.05 + 0.2 * (want - b.velocity.y))), roll: Math.max(-1, Math.min(1, b.right.y * 3 - rollRate * 0.5)), yaw: 0, throttle: 0, brake: 1 };
+        sink = -plane.body.velocity.y;
+        plane.step(dt, world);
+        stepRun();
+        continue;
+      }
+      if (final) {
+        // Down a 1:7 glide path to 40 m short of the target, where the flare floats it on;
+        // below it, stretch the glide.
+        const path = 5 + Math.max(0, flat - 40) / 7;
+        aim = high < path - 3 ? new V3(to.x, 0, to.z) : new V3(to.x, -Math.max(high - 5, 0), Math.max(flat - 40, 1) * 0 + to.z).add(new V3(0, 0, 0));
+        if (high >= path - 3 && plane.airspeed < 15) aim = new V3(to.x, (-(high - 5) * flat) / Math.max(flat - 40, 1), to.z);
+      } else if (toF < 220) {
+        // Circle down over F, 90 m out.
+        const d = toF || 1;
+        const out = new V3((p.x - F.x) / d, 0, (p.z - F.z) / d);
+        aim = new V3(-out.z, high > 120 ? -0.3 : -0.12, out.x).addScaled(out, -0.25 - 0.01 * (d - 90));
+      } else aim = new V3(F.x - p.x, -Math.max(0, high - toF / 8 - 40), F.z - p.z);
+    } else aim = plane.body.forward;
+    const cmd = mouseAim(plane, aim);
+    plane.controls = { ...plane.controls, ...cmd, throttle: 1, brake: 0 };
+    sink = -plane.body.velocity.y;
+    plane.step(dt, world);
+    stepRun();
+
+
+    /** Toward a point, unless it's too close to turn onto: then out and back. */
+    function chase(goal: { x: number; y: number; z: number }) {
+      const to = new V3(goal.x - p.x, goal.y - p.y, goal.z - p.z);
+      const flat = Math.hypot(to.x, to.z);
+      const v = plane.body.velocity;
+      const off = Math.acos(Math.max(-1, Math.min(1, (v.x * to.x + v.z * to.z) / (Math.hypot(v.x, v.z) * flat || 1))));
+      if (!extending && flat < 45 && off > Math.PI / 4) extending = true;
+      if (extending && flat > 110) extending = false;
+      if (extending) return new V3(v.x, 0, v.z).normalize().add(new V3(0, Math.max(-0.25, Math.min(0.25, to.y / 100)), 0));
+      // Too high to dive to it: spiral down 120 m out.
+      if (to.y < -flat / 3 - 15 && flat < 400) {
+        const out = new V3(-to.x / flat, 0, -to.z / flat);
+        return new V3(-out.z, -0.35, out.x).addScaled(out, -0.25 - 0.01 * (flat - 120));
+      }
+      // Never dive at the ground.
+      const agl = p.y - world.ground(p.x, p.z, p.y).y;
+      return new V3(to.x, agl < 40 ? Math.max(0, to.y) : Math.max(to.y, -flat / 3), to.z);
+    }
+
+    function stepRun() {
+      const line = `${t.toFixed(1)} s ${mode} at ${p.x.toFixed(0)},${p.y.toFixed(0)},${p.z.toFixed(0)} agl ${(p.y - ground).toFixed(1)} v ${plane.airspeed.toFixed(1)} vy ${plane.body.velocity.y.toFixed(1)} bank ${((Math.asin(plane.body.right.y) * 180) / Math.PI).toFixed(0)} rings ${run.ringsFlown}/${c.rings.length} next ${run.next} popped ${run.popped.size} ${final ? 'FINAL' : ''} tgt ${c.target ? Math.hypot(c.target.x - p.x, c.target.z - p.z).toFixed(0) : '-'} balloon ${balloons.length ? Math.hypot(balloons[0].x - p.x, balloons[0].y - p.y, balloons[0].z - p.z).toFixed(0) : '-'} ${extending ? 'ext' : ''}${plane.crashed ? ' ' + plane.crashReason : ''}`;
+      if (Math.round(t / dt) % (60 * Number(process.env.EVERY ?? 20)) === 0) log.push(line);
+      recent.push(line);
+      if (recent.length > 8 * 60) recent.shift();
+      const q = plane.body.position;
+      run.step(dt, { from: prev, to: { x: q.x, y: q.y, z: q.z }, onGround: plane.onGround, speed: Math.hypot(plane.body.velocity.x, plane.body.velocity.z), crashed: plane.crashed, sink });
+      prev = { x: q.x, y: q.y, z: q.z };
+    }
+  }
+  log.push('…', ...recent.filter((_, i) => i % 15 === 0), recent[recent.length - 1]);
+  log.push(`ended ${JSON.stringify(run.ended)}`);
+  return { result: run.ended, log };
+}

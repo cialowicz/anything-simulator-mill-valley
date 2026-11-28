@@ -119,7 +119,7 @@ export interface TurretSpec {
 
 export interface PlaneSpec {
   kind: 'plane';
-  style: 'cessna' | 'a37' | 'cargo' | 'cub' | 'beaver' | 'md500' | 'apache' | 'f16';
+  style: 'cessna' | 'a37' | 'cargo' | 'cub' | 'beaver' | 'md500' | 'apache' | 'f16' | 'glider';
   name: string;
   paint: Color;
   trim: Color;
@@ -145,6 +145,12 @@ export interface PlaneSpec {
    */
   gear: Vec3[];
   pads?: boolean;
+  /**
+   * Launched and landed on foot (the hang glider): the contact points are the pilot's feet,
+   * the front one first, and on the ground W runs, up to `run` m/s
+   * ([flight challenges](../../specs/43-flight-challenges.md#the-hang-glider)).
+   */
+  feet?: { run: number };
   /**
    * Floats for landing on water: one each side at ±x, from `front` to `back` along z, `width`
    * wide and `depth` deep, their keels at the model's ground (y = 0).
@@ -197,7 +203,7 @@ export interface PlaneSpec {
    * `reach` is how far out the tip lights are when they aren't at the wingtips (a helicopter's
    * stabilizer); otherwise they're at half the wingspan.
    */
-  nav: { tip: Vec3; tail: Vec3; beacons: Vec3[]; strobeBehind: number; reach?: number };
+  nav?: { tip: Vec3; tail: Vec3; beacons: Vec3[]; strobeBehind: number; reach?: number };
   /** The chase camera: meters back from the center of gravity, and how high as a share of that (14.5 m and 0.2 unless set). */
   chase?: { range: number; rise: number };
 }
@@ -1286,6 +1292,42 @@ export const specs = {
     trim: 0x3d4349,
     gun: { weapon: 'howitzer', ring: [-2.05, 3.2, 3.5], gun: [-0.25, 0, 0], barrel: 3.4, slew: 0.9, elevation: [(-80 * Math.PI) / 180, (-5 * Math.PI) / 180], yawCenter: Math.PI / 2, yawLimit: (50 * Math.PI) / 180, motor: 'hydraulic' },
   } as PlaneSpec,
+  // The hang glider at Gardner Lookout (specs/43-flight-challenges.md#the-hang-glider): a
+  // flex-wing delta with you in the harness. No engine and no lights; you run it off the launch.
+  glider: plane({
+    style: 'glider',
+    handling: { adverseYaw: 0.15, dihedral: 0.8, overbank: 0.6, spiral: 0.9 },
+    name: 'Hang glider',
+    paint: 0xf2f0e8,
+    trim: 0xe0503a,
+    length: 4.5,
+    wingspan: 10,
+    height: 2.6,
+    // You and the glider together.
+    mass: 105,
+    wingArea: 15,
+    thrust: 0,
+    thrustFade: 100,
+    liftSlope: 4.5,
+    liftZero: 0.25,
+    maxLift: 1.25,
+    dragZero: 0.035,
+    induced: 0.06,
+    wingHeight: 2.15,
+    // Your feet: one a little ahead, and the two you stand on.
+    gear: [
+      [0, 0, -0.45],
+      [-0.4, 0, 0.35],
+      [0.4, 0, 0.35],
+    ],
+    feet: { run: 6.5 },
+    wheelRadius: 0.1,
+    cgHeight: 1.1,
+    rollRate: 0.7,
+    eye: [0, 1.65, -0.15],
+    seats: 1,
+    chase: { range: 9, rise: 0.25 },
+  }),
   md500: plane({
     style: 'md500',
     name: 'MD 500 helicopter',

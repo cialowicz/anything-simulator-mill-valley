@@ -683,3 +683,108 @@ describe('saved activities', () => {
     expect(check('fast')).toEqual({ best: n * 10, medal: null });
   });
 });
+
+describe('flight challenges with Wren (specs/43-flight-challenges.md)', () => {
+  /** The game, as a flight challenge sees it: you in the glider where it was put. */
+  class Pilot extends Host {
+    starts: { id: string; start: { x: number; z: number; yaw: number; y?: number; speed?: number } }[] = [];
+    air: ActivityHost['air'] = null;
+    craft: ActivityHost['craft'] = null;
+    startFlight(id: string, start: { x: number; z: number; yaw: number; y?: number; speed?: number }) {
+      this.starts.push({ id, start });
+      this.mode = id;
+      this.plane = {};
+      this.craft = { id, x: start.x, y: start.y ?? 0, z: start.z, onGround: start.y === undefined, crashed: false, sink: 0, speed: 0 };
+      return true;
+    }
+    /** Moves the glider to `to`. */
+    glide(to: { x: number; y: number; z: number }, o: { onGround?: boolean; crashed?: boolean; sink?: number; speed?: number } = {}) {
+      this.craft = { ...this.craft!, ...to, onGround: o.onGround ?? false, crashed: o.crashed ?? false, sink: o.sink ?? 1, speed: o.speed ?? 14 };
+    }
+  }
+  const wrenAt = () => {
+    const host = new Pilot();
+    host.at(map.wren);
+    return host;
+  };
+
+  it('puts Wren at Gardner Lookout with a blue ? and her three challenges', () => {
+    const a = new Activities(map, { storage: new Memory() });
+    const host = wrenAt();
+    expect(a.talkable(host)?.id).toBe('wren');
+    expect(a.hasNews('wren')).toBe(true);
+    const lines = a.conversation('wren', 'Sam');
+    expect(lines[0].choices!.map((c) => c.label)).toEqual(['1. Lookout Glide', '2. Thermal Climb', '3. Coast Run', 'Maybe later']);
+    expect(lines).toHaveLength(4);
+  });
+
+  it('starts the one you pick: you in the glider at its start, the air moving, and the HUD on the first ring', () => {
+    const a = new Activities(map, { storage: new Memory() });
+    const host = wrenAt();
+    // Closing early, or "Maybe later", starts nothing.
+    a.finishTalk('wren', host, false, -1);
+    a.finishTalk('wren', host, false, 0);
+    expect(a.running).toBeNull();
+    a.finishTalk('wren', host, false, 1);
+    expect(a.running?.kind).toBe('challenge');
+    expect(host.starts).toEqual([{ id: 'glider', start: map.courses[0].start }]);
+    expect(host.air).not.toBeNull();
+    expect(a.objective(host)!.text).toContain('ring 1 / 8');
+    expect(a.objective(host)!.target!.label).toBe('Ring 1');
+    // The Thermal Climb starts in the air and counts down the climb.
+    a.finishTalk('wren', host, false, 2);
+    expect(host.starts[1].start.y).toBe(650);
+    expect(a.objective(host)!.text).toMatch(/climb [\d,]+ ft more/);
+  });
+
+  it('counts rings as you fly them, and saves the score and medal once you land', () => {
+    const storage = new Memory();
+    const a = new Activities(map, { storage });
+    const host = wrenAt();
+    a.finishTalk('wren', host, false, 1);
+    const c = map.courses[0];
+    // Through every ring, then down onto the middle of the target, softly.
+    for (const r of c.rings) {
+      host.glide({ x: r.x - r.dx * 20, y: r.y, z: r.z - r.dz * 20 });
+      run(a, host, 0.1);
+      host.glide({ x: r.x + r.dx * 20, y: r.y, z: r.z + r.dz * 20 });
+      run(a, host, 3);
+    }
+    expect((a.running as { run: { ringsFlown: number } }).run.ringsFlown).toBe(8);
+    host.glide({ ...c.target!, y: c.target!.y }, { onGround: true, sink: 1, speed: 6 });
+    run(a, host, 0.1);
+    host.glide({ ...c.target!, y: c.target!.y }, { onGround: true, sink: 0, speed: 0.1 });
+    run(a, host, 0.1);
+    expect(a.running).toBeNull();
+    expect(host.air).toBeNull();
+    expect(a.result!.ended.parts).toMatchObject({ rings: 40, landing: 40 });
+    const saved = new Activities(map, { storage }).progress.challenges.lookoutGlide;
+    expect(saved.best).toBe(a.result!.ended.total);
+    expect(saved.medal).toBe(a.result!.ended.medal);
+    expect(a.journal().challenges[0]).toMatch(/^Lookout Glide: (Gold|Silver|Bronze) · best \d+ points$/);
+  });
+
+  it('flies it again with R, during a run and for 30 s after, from its start', () => {
+    const a = new Activities(map, { storage: new Memory() });
+    const host = wrenAt();
+    a.finishTalk('wren', host, false, 3);
+    expect(a.canRetry(host)).toBe(true);
+    expect(a.retry(host)).toBe(true);
+    expect(host.starts).toHaveLength(2);
+    expect(host.starts[1].start).toEqual(map.courses[2].start);
+    a.quit(host, 'Coast Run abandoned');
+    expect(a.canRetry(host)).toBe(true);
+    run(a, host, 31);
+    expect(a.canRetry(host)).toBe(false);
+  });
+
+  it('abandons the run when you leave the glider', () => {
+    const a = new Activities(map, { storage: new Memory() });
+    const host = wrenAt();
+    a.finishTalk('wren', host, false, 1);
+    host.walk();
+    run(a, host, 0.1);
+    expect(a.running).toBeNull();
+    expect(host.messages.at(-1)).toBe('Lookout Glide abandoned');
+  });
+});

@@ -28,15 +28,18 @@ export interface NavLight {
 
 /** Every light on an aircraft, in its model frame: red on the left (−x), green on the right. */
 export function navLights(spec: PlaneSpec): NavLight[] {
-  const [x, y, z] = spec.nav.tip;
+  // The hang glider has none.
+  const nav = spec.nav;
+  if (!nav) return [];
+  const [x, y, z] = nav.tip;
   const out: NavLight[] = [
     { at: [-x, y, z], color: 'red', kind: 'position' },
     { at: [x, y, z], color: 'green', kind: 'position' },
-    { at: spec.nav.tail, color: 'white', kind: 'position' },
-    ...spec.nav.beacons.map((at): NavLight => ({ at, color: 'red', kind: 'beacon' })),
+    { at: nav.tail, color: 'white', kind: 'position' },
+    ...nav.beacons.map((at): NavLight => ({ at, color: 'red', kind: 'beacon' })),
   ];
   // Strobes sit just behind the position lights on each tip.
-  for (const side of [-1, 1]) out.push({ at: [side * x, y, z + spec.nav.strobeBehind], color: 'white', kind: 'strobe' });
+  for (const side of [-1, 1]) out.push({ at: [side * x, y, z + nav.strobeBehind], color: 'white', kind: 'strobe' });
   return out;
 }
 

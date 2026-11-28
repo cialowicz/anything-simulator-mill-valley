@@ -294,7 +294,8 @@ describe('plane models', () => {
     }
 
     // Skids and floats have no wheels to draw.
-    expect(model.wheels).toHaveLength(spec.pads ? 0 : 3);
+    // So has the hang glider: you stand on your own feet.
+    expect(model.wheels).toHaveLength(spec.pads || spec.feet ? 0 : 3);
     model.wheels.forEach((mount, i) => {
       expect(mount.steer).toBe(i === 0);
       expect(mount.radius).toBeCloseTo(spec.wheelRadius, 6);

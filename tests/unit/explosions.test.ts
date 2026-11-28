@@ -59,6 +59,7 @@ describe('toughness', () => {
       cruiser: 60,
       plane: 70,
       cub: 50,
+      glider: 30,
       beaver: 90,
       cargo: 300,
       spooky: 300,

@@ -24,6 +24,9 @@ export const propKinds = [
   'raceGate',
   'fuelPump',
   'picnicTable',
+  // Gardner Lookout on the East Peak and the planks of its hang-glider launches.
+  'lookout',
+  'launchPlank',
   // Bolinas Mesa Air Base's buildings (./military.ts).
   ...militaryKinds,
 ] as const;
@@ -439,6 +442,51 @@ function controlTower() {
   return m;
 }
 
+/**
+ * Gardner Lookout: a fire lookout's square cabin on a stone base, its glassed-in room ringed by
+ * a catwalk, under a low hipped roof. Front (the door) toward -z.
+ */
+function lookoutCabin() {
+  const m = new MeshData();
+  const stone: Paint = { bottom: 0x6e6a62, top: 0x8f897e };
+  const wall = 0xe4dcc8;
+  const roof = 0x5a3f2c;
+  // The stone base, a little wider at the foot, with its door.
+  m.box(0, 1.3, 0, 5, 2.6, 5, stone, [0.96, 0.96]);
+  m.box(1.2, 1.05, -2.48, 0.9, 2.1, 0.08, 0x4b3524);
+  // The catwalk deck, its posts and rail.
+  m.box(0, 2.7, 0, 6.4, 0.18, 6.4, 0x7a5638);
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) m.cylinder([sx * 3.1, 2.8, sz * 3.1], [sx * 3.1, 3.75, sz * 3.1], 0.05, 0.05, 4, 0x6b4a30);
+  for (const s of [-1, 1]) {
+    m.box(0, 3.75, s * 3.12, 6.3, 0.07, 0.07, 0x6b4a30);
+    m.box(s * 3.12, 3.75, 0, 0.07, 0.07, 6.3, 0x6b4a30);
+  }
+  // The room: a band of windows all round between corner posts, under the eaves.
+  m.box(0, 3.15, 0, 4.8, 0.7, 4.8, wall);
+  m.box(0, 4.15, 0, 4.7, 1.3, 4.7, glass);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * 2.33, 4.15, sz * 2.33, 0.16, 1.3, 0.16, wall);
+  for (const k of [-1, 0, 1]) {
+    m.box(k * 0.78, 4.15, -2.36, 0.08, 1.3, 0.05, wall);
+    m.box(k * 0.78, 4.15, 2.36, 0.08, 1.3, 0.05, wall);
+    m.box(-2.36, 4.15, k * 0.78, 0.05, 1.3, 0.08, wall);
+    m.box(2.36, 4.15, k * 0.78, 0.05, 1.3, 0.08, wall);
+  }
+  m.box(0, 4.88, 0, 4.9, 0.16, 4.9, wall);
+  // The low hipped roof with its overhang, and the lightning rod on top.
+  m.box(0, 5.3, 0, 5.9, 0.7, 5.9, roof, [0.18, 0.18]);
+  m.cylinder([0, 5.6, 0], [0, 6.6, 0], 0.03, 0.02, 4, dark);
+  return m;
+}
+
+/** One plank of a launch ramp: 3.2 m wide, 1 m deep, with a strip of turf-colored grip. */
+function launchPlank() {
+  const m = new MeshData();
+  m.box(0, 0.07, 0, 3.2, 0.14, 1.0, wood);
+  m.box(0, 0.145, 0, 2.6, 0.01, 0.8, 0x5d7a3f);
+  return m;
+}
+
 function windsock() {
   const m = new MeshData();
   m.cylinder([0, 0, 0], [0, 0.3, 0], 0.25, 0.2, 6, 0xd8d4cc);
@@ -590,6 +638,10 @@ export function propModel(kind: PropKind, variant = 0, paint?: Color): MeshData 
       return fuelPump(variant);
     case 'picnicTable':
       return picnicTable();
+    case 'lookout':
+      return lookoutCabin();
+    case 'launchPlank':
+      return launchPlank();
   }
 }
 
@@ -636,6 +688,11 @@ export function propColliders(kind: PropKind): Collider[] {
     case 'windsock':
       // The pole, and the sock streaming out at the top.
       return [{ x: 0, z: 0, radius: 0.25, height: 5.3 }, boxCollider(0, 1.67, 0.86, 2.54, 5.4, 0, 4.2)];
+    case 'lookout':
+      // The stone base and the room above; the catwalk's overhang is out of reach overhead.
+      return [boxCollider(0, 0, 5, 5, 6)];
+    case 'launchPlank':
+      return [];
     case 'controlTower':
       return [
         boxCollider(0, 0, 6.2, 5.2, 3.35),

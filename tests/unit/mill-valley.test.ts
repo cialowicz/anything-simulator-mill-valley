@@ -593,12 +593,13 @@ describe('the real Mill Valley map', () => {
     expect(forest.trunks(tree.x, tree.z, 0).length).toBeGreaterThan(0);
   }, 60_000);
 
-  it('parks a car within 40 m of every fast-travel place, or at a marina a boat', () => {
+  it('parks a car within 40 m of every fast-travel place, at a marina a boat, and at Gardner Lookout the hang glider', () => {
     const layout = millValleyLayout(world);
     const marinas = new Set((layout.marinas ?? []).map((m) => m.name));
     for (const { name, place } of layout.places) {
       const cars = layout.vehicles.filter((v) => {
         const spec = specs[v.model];
+        if (name === 'Gardner Lookout') return v.model === 'glider';
         return marinas.has(name) ? spec.kind === 'boat' : spec.kind === 'car' && !spec.bike;
       });
       const near = cars.filter((c) => Math.hypot(c.x - place.x, c.z - place.z) < 40);
