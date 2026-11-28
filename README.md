@@ -114,6 +114,8 @@ Open the URL Vite prints and click **Play**. The game runs in a desktop browser 
 
 To build, test, retake the screenshots or rebuild the map, see [Developing Anything Simulator](docs/development.md).
 
-## Credits
+## License and credits
 
-The game is TypeScript on [PlayCanvas](https://playcanvas.com/), built with Vite. Map data is © OpenStreetMap contributors (ODbL). Sounds, motion clips and other assets are CC0 or public domain; see the [credits](public/ASSET_CREDITS.md).
+The game's code, docs and screenshots are under the [MIT License](LICENSE). The map data in `public/data/` is © OpenStreetMap contributors and © Microsoft, under the [ODbL](https://opendatacommons.org/licenses/odbl/). The recordings and motion clips are CC0 or public domain, except one sound under the Pixabay Content License. See the [credits](public/ASSET_CREDITS.md) for each source.
+
+The game is TypeScript on [PlayCanvas](https://playcanvas.com/), built with Vite.
