@@ -2,7 +2,7 @@
 // renderer, bumped into by the physics), and a grid to find any placed colliders quickly.
 import { placeColliders, type Obstacle } from '../physics/world';
 import { apronLift, type Airfield, type MillValley } from './map';
-import type { Lookout } from './lookout';
+import type { Launch, Lookout } from './lookout';
 import { propColliders, type PropKind } from './models';
 import { militaryBaseProps } from './military-base';
 
@@ -60,18 +60,21 @@ export function airfieldProps(af: Airfield, main: boolean, groundAt: (x: number,
  */
 export function lookoutProps(lookout: Lookout, groundAt: (x: number, z: number) => number): PlacedProp[] {
   const { cabin } = lookout;
-  const props: PlacedProp[] = [{ kind: 'lookout', x: cabin.x, y: groundAt(cabin.x, cabin.z) - 0.3, z: cabin.z, yaw: cabin.yaw }];
-  for (const l of [lookout.east, lookout.west]) {
-    const fx = -Math.sin(l.yaw),
-      fz = -Math.cos(l.yaw);
-    for (let k = 0; k < 9; k++) {
-      const x = l.x + fx * (k + 0.5),
-        z = l.z + fz * (k + 0.5);
-      props.push({ kind: 'launchPlank', x, y: groundAt(x, z) - 0.06, z, yaw: l.yaw });
-    }
-    const sock = { x: l.x + fz * 5, z: l.z - fx * 5 };
-    props.push({ kind: 'windsock', ...sock, y: groundAt(sock.x, sock.z), yaw: l.yaw });
+  return [{ kind: 'lookout', x: cabin.x, y: groundAt(cabin.x, cabin.z) - 0.3, z: cabin.z, yaw: cabin.yaw }, ...launchProps(lookout.east, groundAt), ...launchProps(lookout.west, groundAt)];
+}
+
+/** A hang-glider launch's ramp of planks laid down the top of its slope, and its windsock beside it. */
+export function launchProps(l: Launch, groundAt: (x: number, z: number) => number): PlacedProp[] {
+  const props: PlacedProp[] = [];
+  const fx = -Math.sin(l.yaw),
+    fz = -Math.cos(l.yaw);
+  for (let k = 0; k < 9; k++) {
+    const x = l.x + fx * (k + 0.5),
+      z = l.z + fz * (k + 0.5);
+    props.push({ kind: 'launchPlank', x, y: groundAt(x, z) - 0.06, z, yaw: l.yaw });
   }
+  const sock = { x: l.x + fz * 5, z: l.z - fx * 5 };
+  props.push({ kind: 'windsock', ...sock, y: groundAt(sock.x, sock.z), yaw: l.yaw });
   return props;
 }
 

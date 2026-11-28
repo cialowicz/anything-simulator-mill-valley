@@ -49,7 +49,7 @@ import type { LobbyClient } from '../net/client';
 import { loadMap, type Place } from '../world/map';
 import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
 import { Forest } from '../world/trees';
-import { ObstacleGrid, allAirfieldProps, lookoutProps } from '../world/solids';
+import { ObstacleGrid, allAirfieldProps, launchProps, lookoutProps } from '../world/solids';
 import { propColliders } from '../world/models';
 import { placeColliders } from '../physics/world';
 import { ParkObstacles, layOutParks } from '../world/parks';
@@ -184,6 +184,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const fixedSolid = ObstacleGrid.ofProps([
     ...allAirfieldProps(world),
     ...(world.lookout ? lookoutProps(world.lookout, (x, z) => world.terrain.heightAt(x, z)) : []),
+    ...(world.mayorsLaunch ? launchProps(world.mayorsLaunch, (x, z) => world.terrain.heightAt(x, z)) : []),
     ...layout.gates.map((g) => ({ kind: 'raceGate' as const, x: g.x, y: world.terrain.heightAt(g.x, g.z), z: g.z, yaw: Math.atan2(-g.dx, -g.dz) })),
   ]);
   world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r), ...furniture.near(x, z, r), ...fixedSolid.near(x, z, r)];

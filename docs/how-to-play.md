@@ -63,7 +63,7 @@ Walk up to any vehicle and press **E**. There are more than 30 kinds to try, plu
 | Military | Humvee, M1 Abrams tank (at Bolinas Mesa Air Base; Humvees at Richardson Bay Airfield, and a tank and a Humvee at the police station) |
 | Airplanes | Cessna 172, Cessna A-37B jet, C-130 Hercules, F-16 Fighting Falcon (at the air base and Richardson Bay Airfield), AC-130 Spooky gunship (at the air base) |
 | Seaplanes | Piper Super Cub, de Havilland Beaver |
-| Helicopters | MD 500, AH-64 Apache (at the air base and Richardson Bay Airfield) |
+| Helicopters | MD 500, AH-64 Apache (at the air base, Richardson Bay Airfield, the community center and Fort Baker) |
 | Boats | Bowrider, Speedboat, Jet ski, Sailboat, Flybridge cruiser (at the marinas: see [Boats](#boats)) |
 
 - **W** is the gas, **S** brakes and then reverses, **A/D** steer, and **Space** is the handbrake. Pull it in a corner to slide around!
@@ -153,7 +153,7 @@ A wooden dock at the **seaplane base** (in the fast-travel list), on the bay's c
 
 **The helicopter**
 
-An **MD 500** helicopter waits on the apron at Richardson Bay Airfield, and another on Tam Valley Elementary's ball field. Climb in and wait a few seconds while the rotor spools up.
+An **MD 500** helicopter waits on the apron at Richardson Bay Airfield, and others on Tam Valley Elementary's ball field, in Boyle Park, tucked into Old Mill Elementary's schoolyard, on the lawn by the community center and on Fort Baker's parade ground. The last two each have an Apache and a gyrocopter beside them too. Climb in and wait a few seconds while the rotor spools up.
 
 - **W/S** raise and lower the collective, and it stays where you leave it. Raise it past about 60% to lift off and climb. Lower it to come down.
 - **Look down to fly forward.** The nose tips down with your look and the helicopter goes. Tipping the nose spends some lift, so it sinks unless you raise the collective a little. **Look up to slow down**: the nose comes back, and at speed it climbs as it slows. Look level and slow, and it settles into a hover.
@@ -331,6 +331,8 @@ People around town have work for you, any time and as often as you like. Someone
 ## Flight challenges
 
 Up on the summit of Mt. Tamalpais's East Peak, at about 2,570 ft, stands **Gardner Lookout**, the old fire lookout. Fast-travel there, and you'll find a **hang glider** on a wooden launch ramp facing down the mountain toward Mill Valley, and **Wren**, the flight instructor, beside the cabin with a blue **?** over her.
+
+A second hang glider waits on its own launch at **Mayor's Lookout**, on the ridge above downtown, for flying free.
 
 **Flying the hang glider.** Walk up to it and press **E** to clip in. Hold **W** to run down the launch: you hold the wing's nose up, and it lifts you off. In the air you fly it with the mouse like the airplanes, but you're shifting your weight under the bar, so it rolls slowly, and there's no engine and no rudder. It glides about 10 m forward for every 1 m it sinks. To land, come in low and slow over open ground and pull back gently just above it, so you touch down on your feet. Too hard or with the wings tilted is a crash.
 

@@ -6,6 +6,7 @@ import { mooringRules, seaplaneAnchor, seaplaneBase } from './seaplane-base';
 import { marinaDock, marinas } from './marinas';
 import { layOutParks } from '../world/parks';
 import { airfieldMilitarySpots, baseArrival, militaryVehicleSpots } from '../world/military-base';
+import { flightCourses } from './challenges';
 
 /** Bushes and trunks, so nothing is parked in them. */
 export interface Clutter {
@@ -200,7 +201,7 @@ const schoolName = 'Tamalpais Valley Elementary School';
  * parked vehicle's reach by 2 m. Facing the school; the one nearest the field's middle, which
  * leans out into the outfield. Null if there's no field or no room on it.
  */
-export function schoolHeliSpot(world: MillValley, taken: { x: number; z: number; model: ModelId }[], plants?: Clutter): Place | null {
+export function schoolHeliSpot(world: MillValley, taken: { x: number; z: number; model: ModelId }[], plants?: Clutter, parkPieces = layOutParks(world).pieces): Place | null {
   const school = world.pois.find((p) => p.kind === 'school' && p.name === schoolName);
   if (!school) return null;
   const middle = (ring: { x: number; z: number }[]) => ({
@@ -216,7 +217,7 @@ export function schoolHeliSpot(world: MillValley, taken: { x: number; z: number;
   const ring = field.ring;
   const rotor = specs.md500.wingspan / 2;
   // The field's own equipment, and anything else of the parks' standing on it.
-  const pieces = layOutParks(world).pieces.filter((q) => Math.hypot(q.x - field.mid.x, q.z - field.mid.z) < 80);
+  const pieces = parkPieces.filter((q) => Math.hypot(q.x - field.mid.x, q.z - field.mid.z) < 80);
   const minX = Math.min(...ring.map((p) => p.x)),
     maxX = Math.max(...ring.map((p) => p.x)),
     minZ = Math.min(...ring.map((p) => p.z)),
@@ -248,6 +249,118 @@ export function schoolHeliSpot(world: MillValley, taken: { x: number; z: number;
       nearest = d;
     }
   return best;
+}
+
+/** Lat/lon to world meters, as the map build projects them. */
+const projected = (lat: number, lon: number) => ({
+  x: (lon + 122.54801) * (Math.PI / 180) * 6378137 * Math.cos(37.90649 * (Math.PI / 180)),
+  z: -(lat - 37.90649) * (Math.PI / 180) * 6378137,
+});
+
+/**
+ * Aircraft around town (specs/05-flight.md#aircraft-around-town): where each stands ready,
+ * the place's coordinates, and how far from them it may be.
+ */
+export const townAircraft: { place: string; near: { x: number; z: number }; within: number; aircraft: [string, ModelId][] }[] = [
+  { place: 'Boyle Park', near: projected(37.905204, -122.53819), within: 150, aircraft: [['boyle-heli', 'md500']] },
+  {
+    place: 'the community center',
+    near: projected(37.8987822, -122.527883),
+    within: 400,
+    aircraft: [
+      ['community-gyro', 'gyro'],
+      ['community-apache', 'apache'],
+      ['community-heli', 'md500'],
+    ],
+  },
+  {
+    place: 'Fort Baker',
+    near: projected(37.837055, -122.479662),
+    within: 400,
+    aircraft: [
+      ['fort-gyro', 'gyro'],
+      ['fort-apache', 'apache'],
+      ['fort-heli', 'md500'],
+    ],
+  },
+  { place: 'Old Mill Elementary', near: projected(37.906137, -122.552533), within: 60, aircraft: [['oldmill-heli', 'md500']] },
+];
+
+/** A gyrocopter's takeoff lane: this long, and level within `rise` of its start. */
+const laneRules = { length: 120, rise: 1.5, step: 5 };
+
+/**
+ * Open, level ground for an aircraft near `near`, within `within` m: its whole reach over
+ * ground level within 0.4 m and above the water, off the roads and runways, clear of
+ * buildings, trees, park equipment, the `keepOut` circles (landing targets) and every `taken`
+ * vehicle's reach by 2 m. The nearest such spot, facing `near`; with `lane`, facing along a
+ * level, open lane that long (for a gyrocopter's takeoff run). Null if there's none.
+ */
+export function aircraftSpot(
+  world: MillValley,
+  model: ModelId,
+  near: { x: number; z: number },
+  within: number,
+  taken: { x: number; z: number; model: ModelId }[],
+  keepOut: { x: number; z: number; radius: number }[],
+  pieces: { x: number; z: number }[],
+  plants?: Clutter,
+  lane = false,
+): Place | null {
+  const R = reach(model);
+  const clear = (x: number, z: number, y: number, r: number) => !world.solid(x, z, r, y + 0.2, y + 3) && !plants?.clutter(x, z, r);
+  /** A heading along which the lane from (x, z) is level and open, or null. */
+  const laneFrom = (x: number, z: number, y: number) => {
+    for (let k = 0; k < 24; k++) {
+      const yaw = (k / 24) * Math.PI * 2;
+      const fx = -Math.sin(yaw),
+        fz = -Math.cos(yaw);
+      const points: { x: number; z: number; g: number }[] = [];
+      // Level and dry first (cheap), then open.
+      let ok = true;
+      for (let d = laneRules.step; d <= laneRules.length && ok; d += laneRules.step)
+        for (const side of [-R, 0, R]) {
+          const px = x + fx * d + fz * side,
+            pz = z + fz * d - fx * side;
+          const g = world.ground(px, pz, 1e4).y;
+          if (Math.abs(g - y) > laneRules.rise || g < world.waterLevel + 0.3) {
+            ok = false;
+            break;
+          }
+          points.push({ x: px, z: pz, g });
+        }
+      if (!ok) continue;
+      if (points.every((q) => clear(q.x, q.z, q.g, 1.5) && !world.onRunway(q.x, q.z) && !taken.some((t) => Math.hypot(t.x - q.x, t.z - q.z) < reach(t.model) + 1))) return yaw;
+    }
+    return null;
+  };
+  for (let r = 0; r <= within; r += 2) {
+    const count = Math.max(1, Math.ceil((2 * Math.PI * r) / 2));
+    for (let k = 0; k < count; k++) {
+      const a = (k / count) * Math.PI * 2;
+      const x = near.x + Math.cos(a) * r,
+        z = near.z + Math.sin(a) * r;
+      const y = world.ground(x, z, 1e4).y;
+      if (y < world.waterLevel + 0.5 || world.roadAt(x, z) || world.onRunway(x, z)) continue;
+      if (taken.some((t) => Math.hypot(t.x - x, t.z - z) < reach(t.model) + R + 2.5)) continue;
+      if (keepOut.some((o) => Math.hypot(o.x - x, o.z - z) < o.radius + R + 1)) continue;
+      if (pieces.some((q) => Math.hypot(q.x - x, q.z - z) < R + 1.5)) continue;
+      let ok = true;
+      for (let s = 0; s < 16 && ok; s++) {
+        const px = x + Math.cos((s * Math.PI) / 8) * R,
+          pz = z + Math.sin((s * Math.PI) / 8) * R;
+        if (Math.abs(world.ground(px, pz, 1e4).y - y) > 0.2 || world.roadAt(px, pz)) ok = false;
+      }
+      if (!ok || !clear(x, z, y, R + 0.5)) continue;
+      if (lane) {
+        const yaw = laneFrom(x, z, y);
+        if (yaw !== null) return { x, z, yaw };
+        continue;
+      }
+      return { x, z, yaw: Math.atan2(x - near.x, z - near.z) };
+    }
+  }
+  return null;
 }
 
 export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
@@ -309,6 +422,9 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   // Gardner Lookout on the East Peak: the hang glider waits at the top of its east launch.
   const lookout = world.lookout;
   if (lookout) vehicles.push({ id: 'glider', model: 'glider', x: lookout.east.x, z: lookout.east.z, yaw: lookout.east.yaw });
+  // And another at the top of Mayor's Lookout's launch (specs/43-flight-challenges.md#more-launches).
+  const mayors = world.mayorsLaunch;
+  if (mayors) vehicles.push({ id: 'mayor-glider', model: 'glider', x: mayors.x, z: mayors.z, yaw: mayors.yaw });
   const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school, hawkHill, ...(lookout ? [lookout.arrival] : []), ...p.towns, ...p.airstrips.map((s) => s.arrival), ...(sea ? [sea.arrival] : []), ...harbors.map((h) => h.arrival)];
   // One more car in each town, and at each of the other airfields.
   for (const [i, town] of p.towns.entries()) {
@@ -372,9 +488,11 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     const v = vehicles.find((v) => v.id === id);
     if (spot && v) Object.assign(v, spot, { y: undefined });
   }
+  // The parks' equipment, which parked aircraft keep clear of.
+  const pieces = layOutParks(world).pieces;
   // And an MD 500 out on the school's ball field.
   {
-    const spot = schoolHeliSpot(world, vehicles, plants);
+    const spot = schoolHeliSpot(world, vehicles, plants, pieces);
     if (spot) vehicles.push({ id: 'school-heli', model: 'md500', ...spot });
   }
   for (const [models, near] of [
@@ -391,6 +509,18 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     if (!spot) continue;
     vehicles.push({ id: 'rs6', model: 'rs6', ...spot });
     break;
+  }
+  // Aircraft around town, clear of the challenges' landing targets and where you arrive.
+  {
+    const keepOut = [
+      ...flightCourses(world, lookout).flatMap((c) => (c.target ? [{ x: c.target.x, z: c.target.z, radius: c.target.radius + 10 }] : [])),
+      ...arrivals.map((a) => ({ x: a.x, z: a.z, radius: 4 })),
+    ];
+    for (const town of townAircraft)
+      for (const [id, model] of town.aircraft) {
+        const spot = aircraftSpot(world, model, town.near, town.within, vehicles, keepOut, pieces, plants, model === 'gyro');
+        if (spot) vehicles.push({ id, model, ...spot });
+      }
   }
   return {
     start: p.start,
