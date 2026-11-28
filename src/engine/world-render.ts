@@ -32,6 +32,7 @@ import { hash } from '../world/trees';
 import { carModel, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
 import { glowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, night, poolMaterial, toMesh, windowMaterial } from './meshes';
 import { SwitchedLights } from './night-lights';
+import { FarView } from './far-view';
 import { LitWindows } from '../world/lit-windows';
 import type { Sky } from '../gameplay/sky';
 import type { Furniture, Pole } from '../gameplay/furniture';
@@ -128,6 +129,8 @@ export class WorldRenderer {
   creekMaterial: Material | null = null;
   /** Windows and porch lights that switch through the night. */
   readonly lights: SwitchedLights;
+  /** Ultra's view of the whole map past the radii (specs/35-graphics.md#ultra-everything-in-view). */
+  readonly far: FarView;
   /** Streetlight glow per chunk, shown only at night. */
   private glows = new Set<Entity>();
   private boats: { entity: Entity; phase: number; x: number; z: number; yaw: number }[] = [];
@@ -152,6 +155,7 @@ export class WorldRenderer {
   ) {
     app.root.addChild(this.root);
     this.lights = new SwitchedLights(app);
+    this.far = new FarView(app, world, forest, this.lights);
     this.instanceFormat = VertexFormat.getDefaultInstancingFormat(app.graphicsDevice);
     this.junctions = this.nodeEdges();
     this.bucket();
@@ -161,6 +165,7 @@ export class WorldRenderer {
     this.buildGates(gates);
     this.buildBoats();
     this.buildClouds();
+    this.setQuality(quality);
     const props = meshEntity(app.graphicsDevice, 'Airfield and race props', this.props);
     this.root.addChild(props);
     // The chunks keep no copy of their geometry, so a graphics reset rebuilds them.
@@ -173,6 +178,7 @@ export class WorldRenderer {
    * and the rest over the following frames, as on arrival.
    */
   rebuildChunks() {
+    this.far.drop();
     for (const c of this.chunks) {
       this.dropTrees(c);
       c.terrain?.destroy();
@@ -290,6 +296,13 @@ export class WorldRenderer {
       .map((c) => ({ c, d: Math.max(0, Math.hypot(c.center.x - camera.x, c.center.z - camera.z) - half) }))
       .sort((a, b) => a.d - b.d);
     let work = 0;
+    // Past the roads built around you, the far view's ground has them painted on.
+    for (const c of this.chunks) {
+      const instance = c.terrain?.render?.meshInstances[0];
+      if (!instance) continue;
+      const want = (!c.detail && this.far.groundFor(c.center)) || lowPolyMaterial();
+      if (instance.material !== want) instance.material = want;
+    }
     for (const { c, d } of ranked) {
       // Full 5 m detail close by, 10 m to the edge of the detail radius, 40 m beyond.
       c.wanted = d < q.fineTerrain ? 1 : d < q.detail ? 2 : 8;
@@ -364,10 +377,21 @@ export class WorldRenderer {
     m.update();
   }
 
-  /** Switches the detail radii and tree shadows; chunks follow as the camera moves. */
+  /**
+   * Switches the detail radii and tree shadows, and Ultra's far view; chunks follow as the
+   * camera moves. The sky moves out to the edge of what's drawn.
+   */
   setQuality(quality: Graphics) {
     this.quality = quality;
     for (const c of this.chunks) if (c.trees?.render) c.trees.render.castShadows = quality.shadows > 0;
+    this.far.setEnabled(quality.far, { buildings: quality.detail, trees: quality.trees });
+    const k = quality.view / 9500;
+    this.sky.setLocalScale(k, k, k);
+  }
+
+  /** Builds the far view for at most `budget` milliseconds and `steps` steps; call every frame after `update`. */
+  updateFar(camera: { x: number; y: number; z: number }, budget = 4, steps = 8) {
+    this.far.update(camera, budget, steps);
   }
 
   /** Builds everything near a point synchronously (used at startup). */
@@ -595,6 +619,7 @@ export class WorldRenderer {
   private refellTrees() {
     const changed = this.forest.changed;
     if (!changed.length) return;
+    this.far.treesChanged(changed);
     const size = CHUNK_CELLS * this.world.terrain.cell;
     for (const c of this.chunks) {
       if (!c.trees) continue;

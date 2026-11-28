@@ -252,6 +252,31 @@ const farLook: Record<TreeKind, { bark: Color; green: Color; crownBottom: number
   bush: { bark: 0x4f7a32, green: 0x5d8536, crownBottom: 0 },
 };
 
+/** The color of a kind's far crown (`treeFarModel`'s, before its shading). */
+export function farGreen(kind: TreeKind): Color {
+  return farLook[kind].green;
+}
+
+/**
+ * The far view's tree (specs/35-graphics.md#ultra-everything-in-view): a three-sided pyramid as
+ * tall and wide as `treeFarModel(kind, 0)`'s crown, its base halfway down the trunk, in the
+ * crown's color. Three triangles, all facing up and out, so it looks solid from the ground or
+ * the air. Bushes have none.
+ */
+export function treePyramidModel(kind: TreeKind): MeshData | null {
+  if (kind === 'bush') return null;
+  const { min, max } = treeFarModel(kind, 0).bounds();
+  const H = max[1];
+  const R = (max[0] - min[0] + max[2] - min[2]) / 4;
+  const base = (H * farLook[kind].crownBottom) / 2;
+  const m = new MeshData();
+  const corner = (k: number): Vec3 => [Math.cos((k * 2 * Math.PI) / 3) * R, base, Math.sin((k * 2 * Math.PI) / 3) * R];
+  const apex: Vec3 = [0, H, 0];
+  // Counter-clockwise from outside: each face's normal points out and up.
+  for (let k = 0; k < 3; k++) m.polygon([corner(k), apex, corner(k + 1)], farLook[kind].green);
+  return m;
+}
+
 /**
  * A far-away stand-in for `treeModel(kind, variant)`: the same height and crown spread in a
  * single cone or lump over a stub of trunk, about a fifth of the triangles.

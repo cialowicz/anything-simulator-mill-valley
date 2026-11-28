@@ -1,7 +1,7 @@
 // Player settings: graphics level, traffic, mouse, flying mode and style, volume and time of day.
 // Saved in local storage; URL options override graphics and traffic for one visit.
 
-export type QualityLevel = 'low' | 'medium' | 'high';
+export type QualityLevel = 'low' | 'medium' | 'high' | 'ultra';
 // The time of day and weather settings are the town clock's, which the lobby shares too.
 import { timeSettings, weatherSettings, type TimeSetting, type WeatherSetting } from './net/town-clock';
 export { timeSettings, weatherSettings, type TimeSetting, type WeatherSetting };
@@ -38,18 +38,26 @@ export interface Graphics {
   haze: number;
   /** The most pixels drawn per screen point (a Retina screen has 2). */
   pixelRatio: number;
+  /** How far the camera draws anything, in meters. */
+  view: number;
+  /** Where the haze hides everything from 600 m up. */
+  airHaze: number;
+  /** Whether the far view (specs/35-graphics.md#ultra-everything-in-view) draws the whole map past the radii. */
+  far: boolean;
 }
 
 export const graphics: Record<QualityLevel, Graphics> = {
-  low: { detail: 700, close: 250, trees: 350, fineTerrain: 200, shadows: 0, cars: 30, haze: 900, pixelRatio: 1.25 },
-  medium: { detail: 1500, close: 450, trees: 800, fineTerrain: 350, shadows: 1024, cars: 50, haze: 2400, pixelRatio: 1.5 },
-  high: { detail: 3600, close: 900, trees: 1900, fineTerrain: 650, shadows: 2048, cars: 70, haze: 3400, pixelRatio: 1.5 },
+  low: { detail: 700, close: 250, trees: 350, fineTerrain: 200, shadows: 0, cars: 30, haze: 900, pixelRatio: 1.25, view: 9500, airHaze: 6400, far: false },
+  medium: { detail: 1500, close: 450, trees: 800, fineTerrain: 350, shadows: 1024, cars: 50, haze: 2400, pixelRatio: 1.5, view: 9500, airHaze: 7900, far: false },
+  high: { detail: 3600, close: 900, trees: 1900, fineTerrain: 650, shadows: 2048, cars: 70, haze: 3400, pixelRatio: 1.5, view: 9500, airHaze: 8900, far: false },
+  // High near you, then the whole map out to the horizon (computers only).
+  ultra: { detail: 3600, close: 900, trees: 1900, fineTerrain: 650, shadows: 2048, cars: 70, haze: 16_000, pixelRatio: 1.5, view: 40_000, airHaze: 38_000, far: true },
 };
 
 /** How far past the detail radius roads and buildings are kept before they're let go. */
 export const detailMargin = 300;
 
-export const qualityLevels: QualityLevel[] = ['low', 'medium', 'high'];
+export const qualityLevels: QualityLevel[] = ['low', 'medium', 'high', 'ultra'];
 
 export type FlightMode = 'yoke' | 'aim';
 export const flightModes: readonly FlightMode[] = ['yoke', 'aim'];
@@ -105,7 +113,7 @@ export function sanitize(raw: unknown): Settings {
 /**
  * Saved settings, with `?quality=` and `?traffic=off` from the URL on top (not saved). A touch
  * screen plays on Low until a level is picked in Settings, since High can use more memory than
- * an iPad lets a tab have.
+ * an iPad lets a tab have, and never on Ultra unless the URL asks for it.
  */
 export function loadSettings(storage: SettingsStorage | undefined, search: string, device: { touch: boolean } = { touch: false }): Settings {
   let saved: unknown = {};
@@ -119,6 +127,8 @@ export function loadSettings(storage: SettingsStorage | undefined, search: strin
   }
   const settings = sanitize(saved);
   if (device.touch && !picked) settings.quality = 'low';
+  // Ultra is for computers: a touch screen plays a saved Ultra on High.
+  if (device.touch && settings.quality === 'ultra') settings.quality = 'high';
   const params = new URLSearchParams(search);
   const quality = params.get('quality');
   if (qualityLevels.includes(quality as QualityLevel)) settings.quality = quality as QualityLevel;

@@ -15,7 +15,8 @@ export interface Post {
 
 /** The finish for a graphics level, `night` 0 (day) to 1 (night): bloom is stronger at night. */
 export function postFor(level: QualityLevel, night: number): Post {
-  if (level !== 'high')
+  // Ultra is High near you.
+  if (level !== 'high' && level !== 'ultra')
     return { bloom: 0, ssao: false, grading: null, shadows: { distance: 75, cascades: 2 }, headlightShadows: level === 'medium' ? 512 : 0 };
   return {
     bloom: 0.012 + 0.028 * night,

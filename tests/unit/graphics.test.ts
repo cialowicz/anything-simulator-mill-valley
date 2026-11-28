@@ -14,6 +14,10 @@ describe('graphics levels', () => {
     expect(postFor('high', 0).bloom).toBeGreaterThan(0);
   });
 
+  it('finishes Ultra as High', () => {
+    for (const night of [0, 1]) expect(postFor('ultra', night)).toEqual(postFor('high', night));
+  });
+
   it('casts longer shadows on High', () => {
     expect(postFor('high', 0).shadows).toEqual({ distance: 200, cascades: 3 });
     expect(postFor('medium', 0).shadows).toEqual({ distance: 75, cascades: 2 });

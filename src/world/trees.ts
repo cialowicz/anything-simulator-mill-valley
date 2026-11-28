@@ -11,6 +11,19 @@ export type TreeKind = 'redwood' | 'oak' | 'bay' | 'eucalyptus' | 'bush';
 export const treeKinds: TreeKind[] = ['redwood', 'oak', 'bay', 'eucalyptus', 'bush'];
 export const TREE_CELL = 12;
 
+/** A tree as the far view draws it: where it stands, its height and its crown's radius. */
+export interface FarTree {
+  x: number;
+  y: number;
+  z: number;
+  kind: Exclude<TreeKind, 'bush'>;
+  height: number;
+  radius: number;
+  yaw: number;
+  /** From the scan, rather than grown from the land cover. */
+  scanned: boolean;
+}
+
 export interface Tree {
   x: number;
   z: number;
@@ -177,7 +190,8 @@ export class Forest {
     return tree;
   }
 
-  private place(cx: number, cz: number): Tree | null {
+  /** The tree grown in a 12 m cell, if any; `clearRoads` keeps its trunk off the roads. */
+  private place(cx: number, cz: number, clearRoads = true): Tree | null {
     const { world } = this;
     const t = world.terrain;
     const x = (cx + 0.15 + 0.7 * hash(cx, cz, 1)) * TREE_CELL;
@@ -243,7 +257,7 @@ export class Forest {
     const scale = 0.75 + 0.5 * hash(cx, cz, 5);
     // The renderer draws two variants of each kind.
     const variant = Math.floor(hash(cx, cz, 6) * 4) % 2;
-    const spread = this.offRoad(x, z, kind, variant, scale, 0.4 * scale);
+    const spread = clearRoads ? this.offRoad(x, z, kind, variant, scale, 0.4 * scale) : scale;
     return {
       x,
       z,
@@ -280,6 +294,56 @@ export class Forest {
         for (let k = scan.start[cell]; k < scan.start[cell + 1]; k++) {
           const i = scan.order[k];
           if (s.x[i] >= minX && s.x[i] <= maxX && s.z[i] >= minZ && s.z[i] <= maxZ) yield this.scanned(i);
+        }
+      }
+  }
+
+  /** How many 12 m cells have had their tree looked up and kept. */
+  get cachedCells() {
+    return this.cache.size;
+  }
+
+  /**
+   * Every standing tree (not bushes) from `minX` up to `maxX` and `minZ` up to `maxZ`, roughly,
+   * for the far view (specs/35-graphics.md#ultra-everything-in-view): where it stands, how tall
+   * and how wide its crown is. Unlike `within` it keeps nothing, so it can sweep the whole map,
+   * and skips the work of keeping trunks off the roads, which can't be seen from afar.
+   */
+  sketch(minX: number, minZ: number, maxX: number, maxZ: number, visit: (tree: FarTree) => void) {
+    const t = this.world.terrain;
+    const standing = (x: number, z: number) => !this.felled.size || !this.felled.has(treeKey({ x, z }));
+    for (let cx = Math.floor(minX / TREE_CELL); cx <= Math.floor(maxX / TREE_CELL); cx++)
+      for (let cz = Math.floor(minZ / TREE_CELL); cz <= Math.floor(maxZ / TREE_CELL); cz++) {
+        const key = (cx + 32768) * 65536 + (cz + 32768);
+        const tree = this.cache.has(key) ? this.cache.get(key)! : this.place(cx, cz, false);
+        if (!tree || tree.kind === 'bush' || tree.x < minX || tree.x >= maxX || tree.z < minZ || tree.z >= maxZ || !standing(tree.x, tree.z)) continue;
+        const radius = tree.spread * modelSize(tree.kind, tree.variant).crown;
+        visit({ x: tree.x, y: tree.y, z: tree.z, kind: tree.kind, height: tree.height, radius, yaw: tree.yaw, scanned: false });
+      }
+    const scan = this.scan;
+    if (!scan) return;
+    const c0 = Math.max(0, Math.floor((minX - t.minX) / TREE_CELL)),
+      c1 = Math.min(scan.cols - 1, Math.floor((maxX - t.minX) / TREE_CELL));
+    const r0 = Math.max(0, Math.floor((minZ - t.minZ) / TREE_CELL)),
+      r1 = Math.min(scan.rows - 1, Math.floor((maxZ - t.minZ) / TREE_CELL));
+    const s = this.world.trees!;
+    for (let r = r0; r <= r1; r++)
+      for (let c = c0; c <= c1; c++) {
+        const cell = r * scan.cols + c;
+        for (let k = scan.start[cell]; k < scan.start[cell + 1]; k++) {
+          const i = scan.order[k];
+          const x = s.x[i],
+            z = s.z[i];
+          if (x < minX || x >= maxX || z < minZ || z >= maxZ || !standing(x, z)) continue;
+          const kind = (s.kinds[s.kind[i]] ?? 'oak') as TreeKind;
+          if (kind === 'bush') continue;
+          // The crown as `scanned` draws it, before keeping its trunk off the roads.
+          const cx = Math.floor(x * 8),
+            cz = Math.floor(z * 8);
+          const size = modelSize(kind, Math.floor(hash(cx, cz, 6) * 2));
+          const scale = s.h[i] / size.height;
+          const radius = Math.min(1.6 * scale, Math.max(0.6 * scale, s.crown[i] / size.crown)) * size.crown;
+          visit({ x, y: t.heightAt(x, z), z, kind, height: s.h[i], radius, yaw: hash(cx, cz, 7) * Math.PI * 2, scanned: true });
         }
       }
   }

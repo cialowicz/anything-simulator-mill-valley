@@ -378,3 +378,76 @@ test('the town keeps no copy of its scenery in memory, and rebuilds it after a g
   expect(errors).toEqual([]);
   await page.screenshot({ path: test.info().outputPath('after-reset.png') });
 });
+
+test('Ultra draws the whole map from Mt. Tam, with no shader errors, and High lets the far view go', async ({ page, browserName }, info) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /compile|shader|link/i.test(m.text())) errors.push(m.text());
+  });
+  // Start on High: drawing the whole map is slow in the browser's software renderer, so the
+  // test draws only a few frames on Ultra.
+  await startPlaying(page, browserName, '?quality=high&traffic=off');
+  type Far = { progress: Record<'roads' | 'buildings' | 'trees', { done: number; of: number }>; enabled: boolean };
+  type Ultra = {
+    world: import('../../src/world/map').MillValley;
+    game: import('../../src/gameplay/simulation').Simulation;
+    app: import('playcanvas').AppBase;
+    scenery: { far: Far; updateFar: (eye: { x: number; y: number; z: number }, budget: number, steps: number) => void };
+  };
+  const farParts = () =>
+    page.evaluate(() => {
+      const { app, scenery } = (window as unknown as { simulator: Ultra }).simulator;
+      const camera = app.root.findComponents('camera')[0] as import('playcanvas').CameraComponent;
+      // Terrain chunks past the town wear the road pictures.
+      const painted = app.root.find((e) => e.name.startsWith('Terrain ')).filter((e) => {
+        const m = (e as import('playcanvas').Entity).render?.meshInstances[0]?.material as import('playcanvas').StandardMaterial | undefined;
+        return !!m?.getParameter('uFarRoads');
+      }).length;
+      const blocks = app.root.find((e) => /^Far (buildings|trees) /.test(e.name)).length;
+      return { far: camera.farClip, enabled: scenery.far.enabled, painted, blocks, progress: scenery.far.progress };
+    });
+  // Stand on the summit, the highest ground on the map, looking south-east over the town.
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Ultra }).simulator;
+    const t = world.terrain;
+    let best = { x: 0, z: 0, y: -Infinity };
+    for (let z = t.minZ; z < t.maxZ; z += 25)
+      for (let x = t.minX; x < t.maxX; x += 25) {
+        const y = t.heightAt(x, z);
+        if (y > best.y) best = { x, z, y };
+      }
+    Object.assign(game.walker, { x: best.x, z: best.z, y: world.ground(best.x, best.z, 1e4).y, yaw: (-3 * Math.PI) / 4 });
+  });
+  await advanceTime(page, 1500);
+  expect((await farParts()).blocks).toBe(0);
+
+  await page.keyboard.press('Escape');
+  await openSettings(page);
+  await page.getByLabel('Graphics').selectOption('ultra');
+  // Build the whole far view at once (in play it's built a few milliseconds a frame), then draw it.
+  await page.evaluate(() => {
+    const { scenery, game } = (window as unknown as { simulator: Ultra }).simulator;
+    scenery.updateFar({ x: game.walker.x, y: game.walker.y, z: game.walker.z }, 1e9, 1e6);
+  });
+  await page.keyboard.press('Escape');
+  await advanceTime(page, 50);
+  const ultra = await farParts();
+  for (const part of ['roads', 'buildings', 'trees'] as const) {
+    expect(ultra.progress[part].of, part).toBeGreaterThan(0);
+    expect(ultra.progress[part].done, part).toBe(ultra.progress[part].of);
+  }
+  expect(ultra.far).toBe(40_000);
+  expect(ultra.painted).toBeGreaterThan(100);
+  expect(ultra.blocks).toBeGreaterThan(40);
+  await page.screenshot({ path: info.outputPath('ultra-from-mt-tam.png') });
+  expect(errors).toEqual([]);
+
+  // High lets the far view go.
+  await page.keyboard.press('Escape');
+  await openSettings(page);
+  await page.getByLabel('Graphics').selectOption('high');
+  await advanceTime(page, 50);
+  const high = await farParts();
+  expect({ far: high.far, enabled: high.enabled, blocks: high.blocks, painted: high.painted }).toEqual({ far: 9500, enabled: false, blocks: 0, painted: 0 });
+});

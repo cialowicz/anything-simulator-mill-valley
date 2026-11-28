@@ -455,3 +455,12 @@ export function waterName(x: number, z: number) {
   if (x < 8000 && z > 8000) return 'Golden Gate';
   return 'San Francisco Bay';
 }
+
+/**
+ * The flat water out past the waves: a square of `cells` × `cells` centered on the map, wide
+ * enough to cover it and run on `margin` meters past every edge, out to the horizon.
+ */
+export function flatSea(map: { minX: number; minZ: number; maxX: number; maxZ: number }, margin = 40_000, cells = 36) {
+  const span = Math.max(map.maxX - map.minX, map.maxZ - map.minZ) + 2 * margin;
+  return { x: (map.minX + map.maxX) / 2, z: (map.minZ + map.maxZ) / 2, cells, spacing: Math.ceil(span / cells) };
+}
