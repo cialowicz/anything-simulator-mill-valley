@@ -74,13 +74,15 @@ test('put on army gear, and see the night through the goggles', async ({ page, b
   await expect(page.getByRole('button', { name: 'Next shoes' })).toBeDisabled();
   await page.getByRole('button', { name: 'Done' }).click();
   await captureMouse(page, 'Resume');
-  await advanceTime(page, 200);
+  // Long enough for the sky to be redrawn (every quarter second of play) as night.
+  await advanceTime(page, 1000);
   await expect(page.locator('#prompt')).toContainText('Press N for night vision');
   await expect(page.locator('#keys')).toContainText('N night vision');
   const filter = () => page.locator('#game').evaluate((canvas) => getComputedStyle(canvas).filter);
   const ambient = () => page.evaluate(() => (window as unknown as { simulator: { app: { scene: { ambientLight: { r: number } } } } }).simulator.app.scene.ambientLight.r);
   expect(await filter()).toBe('none');
   const dim = await ambient();
+  expect(dim).toBeLessThan(0.3);
   await page.keyboard.press('n');
   expect(await filter()).toContain('hue-rotate');
   expect(await ambient()).toBeGreaterThanOrEqual(Math.max(dim, 0.9));
