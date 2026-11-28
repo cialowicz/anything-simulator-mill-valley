@@ -3689,7 +3689,8 @@ export class Simulation {
   /** Out cold: you slump out of any vehicle and wake up downtown (or, in a match, at a spawn). */
   private knockOut() {
     this.knockedOut = this.knockedOutFor = this.helpUp?.knockoutTime(healthRules.knockout) ?? healthRules.knockout;
-    this.message('Knocked out!', healthRules.knockout);
+    // Down for a friend in co-op, the waiting prompt says so at once instead.
+    if (!this.helpUp?.waiting()) this.message('Knocked out!', healthRules.knockout);
     if (this.mode === 'passenger') {
       const p = this.passenger,
         ride = p && this.rides?.get(p.driver);
