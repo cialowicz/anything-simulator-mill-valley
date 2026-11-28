@@ -81,12 +81,6 @@
               <select id="start-at"></select>
             </label>
             <nav id="places" aria-label="Fast travel"></nav>
-            <div id="play-as" role="group" aria-label="Play as">
-              <span class="play-as-label">Play as</span>
-              <button type="button" class="secondary" data-mode="human" aria-pressed="true">Human</button>
-              <button type="button" class="secondary" data-mode="hero" aria-pressed="false">Superhero</button>
-            </div>
-            <div id="hero-list" role="group" aria-label="Pick a superhero" hidden></div>
             <label id="directions-label" class="directions">Directions
               <select id="directions">
                 <option value="auto">Follow the current goal</option>
@@ -99,6 +93,12 @@
             </div>
           </section>
           <section class="menu-panel" role="tabpanel" id="panel-you" data-tab="you" aria-labelledby="tab-you" hidden>
+            <div id="play-as" role="group" aria-label="Play as">
+              <span class="play-as-label">Play as</span>
+              <button type="button" class="secondary" data-mode="human" aria-pressed="true">Human</button>
+              <button type="button" class="secondary" data-mode="hero" aria-pressed="false">Superhero</button>
+            </div>
+            <div id="hero-list" role="group" aria-label="Pick a superhero" hidden></div>
             <div class="menu-row">
               <button id="character" type="button" class="secondary">Character</button>
             </div>

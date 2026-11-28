@@ -8,7 +8,7 @@ Hits stay cartoon knockouts, as with [weapons](18-weapons.md): people fall over 
 
 ## Picking a hero
 
-- The menu has a **Play as** row with **Human** and **Superhero**. Human is the default. Picking **Superhero** shows the six heroes, each with his name and one line on his powers, and picking one makes you that hero at once.
+- The menu's **You** tab has a **Play as** row with **Human** and **Superhero**. Human is the default. Picking **Superhero** shows the six heroes, each with his name and one line on his powers, and picking one makes you that hero at once.
 - The choice works from the start menu and from the pause menu, which is the same menu. **Human** turns you back into your own character.
 - The choice is saved in the browser with your character and loads at startup. An unknown hero falls back to Human.
 - The **Character** creator still edits your own human look. While it's open you see yourself out of costume.

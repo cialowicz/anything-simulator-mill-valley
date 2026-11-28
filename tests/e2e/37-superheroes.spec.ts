@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, startPlaying, waitForPlay } from './controls';
+import { advanceTime, openYou, standBehind, startPlaying, waitForPlay } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -16,7 +16,8 @@ test('play as Wolfclaw: pick him in the menu, keep him after a reload, slash som
   await startPlaying(page, browserName);
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu')).toBeVisible();
-  // Human is the default; Superhero shows the heroes.
+  // Human is the default, on the You tab; Superhero shows the heroes.
+  await openYou(page);
   await expect(page.locator('#play-as [data-mode="human"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#hero-list')).toBeHidden();
   await page.locator('#play-as [data-mode="hero"]').click();
@@ -31,6 +32,7 @@ test('play as Wolfclaw: pick him in the menu, keep him after a reload, slash som
   await page.reload();
   await waitForPlay(page);
   expect(await playingAs(page)).toBe('wolfclaw');
+  await openYou(page);
   await expect(page.getByRole('button', { name: /Wolfclaw/ })).toHaveAttribute('aria-pressed', 'true');
 
   // Claws out on 1, and a slash knocks over someone beside you.
@@ -45,6 +47,10 @@ test('play as Wolfclaw: pick him in the menu, keep him after a reload, slash som
     const w = game.walker;
     const p = [...traffic.people].filter((q) => !q.cycle).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
     p.pace = 0.0001;
+    // Going nowhere: not off somewhere, nor across the street.
+    Object.assign(p, { dest: null, crossing: false, baseSide: p.side });
+    // The cars around go elsewhere in town, so nothing drives through or stands in the scene (a long bus would).
+    for (const c of (traffic as unknown as { cars: { x: number; z: number; stranded: boolean }[] }).cars) if (Math.hypot(c.x - p.x, c.z - p.z) < 40) c.stranded = true;
     const yaw = p.yaw;
     Object.assign(w, { x: p.x + Math.sin(yaw) * 1.2, z: p.z + Math.cos(yaw) * 1.2, y: p.y, yaw });
     return p.id;
@@ -58,6 +64,7 @@ test('play as Wolfclaw: pick him in the menu, keep him after a reload, slash som
 
   // Back to Human: your own character, and the guns again.
   await page.keyboard.press('Escape');
+  await openYou(page);
   await page.locator('#play-as [data-mode="human"]').click();
   await expect(page.locator('#hero-list')).toBeHidden();
   expect(await playingAs(page)).toBeNull();
@@ -67,6 +74,7 @@ test('play as Wolfclaw: pick him in the menu, keep him after a reload, slash som
 test('play as Webshot: web someone into a cocoon, swing up off the street and land, then call the Webcar and drive it', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low', async () => {
+    await openYou(page);
     await page.locator('#play-as [data-mode="hero"]').click();
     await page.getByRole('button', { name: /Webshot/ }).click();
   });
@@ -75,15 +83,9 @@ test('play as Webshot: web someone into a cocoon, swing up off the street and la
   await expect(page.locator('#ammo')).toHaveText('Web');
   await expect(page.locator('#keys')).toContainText('Look up and hold to swing');
   // Someone 5 m ahead, in line with the over-the-shoulder crosshair.
-  const personId = await page.evaluate(() => {
-    const { game, traffic } = (window as unknown as { simulator: Sim }).simulator;
-    const w = game.walker;
-    const p = [...traffic.people].filter((q) => !q.cycle && !q.dog).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
-    p.pace = 0.0001;
-    const yaw = p.yaw;
-    Object.assign(w, { x: p.x + Math.sin(yaw) * 5 - Math.cos(yaw) * 0.6, z: p.z + Math.cos(yaw) * 5 + Math.sin(yaw) * 0.6, y: p.y, yaw });
-    game.lookPitch = -0.1;
-    return p.id;
+  const personId = await standBehind(page, 5, 0.6);
+  await page.evaluate(() => {
+    (window as unknown as { simulator: Sim }).simulator.game.lookPitch = -0.1;
   });
   await advanceTime(page, 200);
   await page.mouse.down();
@@ -150,6 +152,7 @@ test('play as Webshot: web someone into a cocoon, swing up off the street and la
 test('play as Steelsuit: take off from a jump, climb, land, and knock someone over with a blaster', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low', async () => {
+    await openYou(page);
     await page.locator('#play-as [data-mode="hero"]').click();
     await page.getByRole('button', { name: /Steelsuit/ }).click();
   });
@@ -184,15 +187,9 @@ test('play as Steelsuit: take off from a jump, climb, land, and knock someone ov
   expect(down.air).toBe(false);
 
   // A blaster bolt at someone ahead, in line with the over-the-shoulder crosshair.
-  const personId = await page.evaluate(() => {
-    const { game, traffic } = (window as unknown as { simulator: Sim }).simulator;
-    const w = game.walker;
-    const p = [...traffic.people].filter((q) => !q.cycle && !q.dog).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
-    p.pace = 0.0001;
-    const yaw = p.yaw;
-    Object.assign(w, { x: p.x + Math.sin(yaw) * 6 - Math.cos(yaw) * 0.6, z: p.z + Math.cos(yaw) * 6 + Math.sin(yaw) * 0.6, y: p.y, yaw });
-    game.lookPitch = -0.1;
-    return p.id;
+  const personId = await standBehind(page, 6, 0.6);
+  await page.evaluate(() => {
+    (window as unknown as { simulator: Sim }).simulator.game.lookPitch = -0.1;
   });
   await advanceTime(page, 200);
   await page.mouse.down();
@@ -206,6 +203,7 @@ test('play as Steelsuit: take off from a jump, climb, land, and knock someone ov
 test('play as Eyeblast: hold the eye beam on someone ahead, and they fall over', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low', async () => {
+    await openYou(page);
     await page.locator('#play-as [data-mode="hero"]').click();
     await page.getByRole('button', { name: /Eyeblast/ }).click();
   });
@@ -218,6 +216,10 @@ test('play as Eyeblast: hold the eye beam on someone ahead, and they fall over',
     const w = game.walker;
     const p = [...traffic.people].filter((q) => !q.cycle && !q.dog).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
     p.pace = 0.0001;
+    // Going nowhere: not off somewhere, nor across the street.
+    Object.assign(p, { dest: null, crossing: false, baseSide: p.side });
+    // The cars around go elsewhere in town, so nothing drives through or stands in the scene (a long bus would).
+    for (const c of (traffic as unknown as { cars: { x: number; z: number; stranded: boolean }[] }).cars) if (Math.hypot(c.x - p.x, c.z - p.z) < 40) c.stranded = true;
     const yaw = p.yaw;
     Object.assign(w, { x: p.x + Math.sin(yaw) * 6 - Math.cos(yaw) * 0.6, z: p.z + Math.cos(yaw) * 6 + Math.sin(yaw) * 0.6, y: p.y, yaw });
     game.lookPitch = -0.1;
@@ -242,6 +244,7 @@ test('play as Eyeblast: hold the eye beam on someone ahead, and they fall over',
 test('play as Brooding Benevolent Billionaire: throw a wingblade at someone ahead, then call the Nightcar and get in', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low', async () => {
+    await openYou(page);
     await page.locator('#play-as [data-mode="hero"]').click();
     await page.getByRole('button', { name: /Brooding Benevolent Billionaire/ }).click();
   });
@@ -254,6 +257,10 @@ test('play as Brooding Benevolent Billionaire: throw a wingblade at someone ahea
     const w = game.walker;
     const p = [...traffic.people].filter((q) => !q.cycle && !q.dog).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
     p.pace = 0.0001;
+    // Going nowhere: not off somewhere, nor across the street.
+    Object.assign(p, { dest: null, crossing: false, baseSide: p.side });
+    // The cars around go elsewhere in town, so nothing drives through or stands in the scene (a long bus would).
+    for (const c of (traffic as unknown as { cars: { x: number; z: number; stranded: boolean }[] }).cars) if (Math.hypot(c.x - p.x, c.z - p.z) < 40) c.stranded = true;
     const yaw = p.yaw;
     Object.assign(w, { x: p.x + Math.sin(yaw) * 8 - Math.cos(yaw) * 0.6, z: p.z + Math.cos(yaw) * 8 + Math.sin(yaw) * 0.6, y: p.y, yaw });
     game.lookPitch = -0.1;
@@ -281,6 +288,7 @@ test('play as Brooding Benevolent Billionaire: throw a wingblade at someone ahea
 test('play as Mr. Hangreen: a ground pound knocks over someone beside him, and a held Space leaps him high', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low', async () => {
+    await openYou(page);
     await page.locator('#play-as [data-mode="hero"]').click();
     await page.getByRole('button', { name: /Mr. Hangreen/ }).click();
   });
@@ -293,6 +301,10 @@ test('play as Mr. Hangreen: a ground pound knocks over someone beside him, and a
     const w = game.walker;
     const p = [...traffic.people].filter((q) => !q.cycle && !q.dog).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
     p.pace = 0.0001;
+    // Going nowhere: not off somewhere, nor across the street.
+    Object.assign(p, { dest: null, crossing: false, baseSide: p.side });
+    // The cars around go elsewhere in town, so nothing drives through or stands in the scene (a long bus would).
+    for (const c of (traffic as unknown as { cars: { x: number; z: number; stranded: boolean }[] }).cars) if (Math.hypot(c.x - p.x, c.z - p.z) < 40) c.stranded = true;
     Object.assign(w, { x: p.x + 3, z: p.z, y: p.y });
     return p.id;
   });
