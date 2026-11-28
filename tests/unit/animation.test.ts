@@ -360,6 +360,48 @@ describe('holding weapons', () => {
     const legs = cycle({ ...walking, hold: aim('shotgun') }).map((p) => x(p, 'leftThigh'));
     expect(Math.max(...legs) - Math.min(...legs)).toBeGreaterThan(20);
   });
+
+  it('dips the gun and brings the left hand down to the magazine to reload, then back', () => {
+    const rig = rigFor(heroLook.height);
+    for (const weapon of ['pistol', 'shotgun', 'rifle'] as const) {
+      const g = weaponGrips[weapon];
+      const ready = held(rig, aim(weapon));
+      const mid = held(rig, { ...aim(weapon), reload: 0.5 });
+      const done = held(rig, { ...aim(weapon), reload: 0.999 });
+      const muzzleY = (pose: Pose) => on(rig, pose)(g.muzzle).y;
+      // The muzzle drops well below where it aims, and comes back up by the end.
+      expect(muzzleY(mid)).toBeLessThan(muzzleY(ready) - 0.1);
+      expect(Math.abs(muzzleY(done) - muzzleY(ready))).toBeLessThan(0.02);
+      // The right hand keeps the grip; the left leaves its grip for the magazine, under the gun.
+      expect(handPoint(rig, mid, 'right').sub(on(rig, mid)(g.right)).length()).toBeLessThan(0.01);
+      const left = handPoint(rig, mid, 'left');
+      expect(left.sub(on(rig, mid)(g.left)).length()).toBeGreaterThan(0.05);
+      expect(left.y).toBeLessThan(on(rig, mid)(g.right).y);
+    }
+  });
+
+  it('raises the gun toward the eye to aim down the sights', () => {
+    const rig = rigFor(heroLook.height);
+    for (const weapon of ['pistol', 'shotgun', 'rifle'] as const) {
+      const g = weaponGrips[weapon];
+      const hip = held(rig, aim(weapon));
+      const sights = held(rig, { ...aim(weapon), aim: true });
+      const eye = (pose: Pose) => jointFrames(rig.bones, pose).head.origin.add(new V3(0, 0.08, 0));
+      const gap = (pose: Pose) => {
+        const at = on(rig, pose);
+        // How far the eye is from the line along the gun's top, back from the muzzle.
+        const a = at(g.muzzle),
+          d = at([g.right[0], g.muzzle[1], g.right[2]]).sub(a).normalize();
+        const v = eye(pose).sub(a);
+        return v.sub(d.scale(v.dot(d))).length();
+      };
+      expect(gap(sights)).toBeLessThan(gap(hip) - 0.04);
+      // Still pointing along the aim, with both hands on.
+      const at = on(rig, sights);
+      expect(handPoint(rig, sights, 'right').sub(at(g.right)).length()).toBeLessThan(0.01);
+      expect(toSegment(handPoint(rig, sights, 'left'), at(g.right), at(g.left))).toBeLessThan(0.03);
+    }
+  });
 });
 
 describe('smooth changes', () => {
@@ -423,6 +465,33 @@ describe('gestures', () => {
     const head = jointFrames(rig.bones, cower).head.origin;
     expect(head.y).toBeLessThan(standing * 0.75);
     for (const side of ['left', 'right'] as const) expect(handPoint(rig, cower, side).sub(head).length()).toBeLessThan(0.3);
+  });
+
+  it('points the right arm out straight ahead, and cheers with both fists pumping overhead', () => {
+    const point = run({ gesture: 'point' }).at(-1)!;
+    const shoulder = jointFrames(rig.bones, point).rightUpperArm.origin;
+    const hand = handPoint(rig, point, 'right');
+    // Out in front at about shoulder height, the arm nearly straight.
+    expect(hand.z).toBeLessThan(shoulder.z - 0.45);
+    expect(Math.abs(hand.y - shoulder.y)).toBeLessThan(0.2);
+    const cheer = run({ gesture: 'cheer' }, 1.5).slice(30);
+    for (const p of cheer) for (const side of ['left', 'right'] as const) expect(handPoint(rig, p, side).y).toBeGreaterThan(heroLook.height * 0.92);
+    const ys = cheer.map((p) => handPoint(rig, p, 'right').y);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.06);
+  });
+
+  it('holds binoculars up to the eyes in both hands', () => {
+    const pose = run({ gesture: 'binoculars' }).at(-1)!;
+    const head = jointFrames(rig.bones, pose).head.origin;
+    for (const side of ['left', 'right'] as const) {
+      const hand = handPoint(rig, pose, side);
+      expect(hand.sub(head).length()).toBeLessThan(0.25);
+      // In front of the face.
+      expect(hand.z).toBeLessThan(head.z - 0.05);
+    }
+    // The binoculars ride in the right hand, in front of the eyes.
+    const prop = propFrame(rig, pose)!;
+    expect(prop.origin.sub(head).length()).toBeLessThan(0.25);
   });
 
   it('talks with the arms while the legs stand as at rest', () => {

@@ -27,6 +27,10 @@ import { ChatBar } from './chat-bar';
 import { RemotePlayers, escortPoses, localPose } from './remote-players';
 import { RemoteFx } from './remote-fx';
 import { FxOutbox } from '../net/outbox';
+import { weaponStats } from '../gameplay/weapons';
+import { shakeRules } from '../gameplay/shake';
+import { rushRules } from '../gameplay/rush';
+import { Emotes, emoteRules, emotes, type Emote } from '../gameplay/emotes';
 import { Simulation } from '../gameplay/simulation';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
@@ -86,7 +90,7 @@ import { WaterRenderer } from './water';
 import { SeaLifeRenderer } from './sealife';
 import { Effects } from './effects';
 import { V3, clamp } from '../physics/math';
-import { presenceRules } from '../net/presence';
+import { playerStatus, presenceRules } from '../net/presence';
 import { punchTime, slashTime, type Punch, type Slash } from '../gameplay/animation';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
 import { nearestEngine, rideSound, type EngineSource } from '../audio/remote-sound';
@@ -511,8 +515,36 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const officers = new OfficerRenderer(app, police);
   const jail = wanted.cell ? new JailRenderer(app, wanted.cell, world.ground(wanted.cell.x, wanted.cell.z, 1e4).y, wanted) : null;
   const rig = new CameraRig(camera, world);
+  const speedLines = document.getElementById('speedlines')!;
+  let shownLines = 0;
+  // Less motion asked for in the browser or system settings: no camera shake.
+  rig.shake.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** How far `at` is from the camera, for how hard a blast shakes it. */
+  const fromEye = (at: { x: number; y: number; z: number }) => {
+    const e = camera.getPosition();
+    return Math.hypot(at.x - e.x, at.y - e.y, at.z - e.z);
+  };
   const extraKeys: Record<string, () => void> = {};
-  const controls = bindControls(canvas, game, extraKeys);
+  // Emotes (specs/31-multiplayer.md#emotes): Z opens the picker and 1–4 picks; touch menus send Emote:<name>.
+  const emoting = new Emotes();
+  const emote = (kind: Emote) => {
+    if (game.mode !== 'foot' || game.helpless) return;
+    game.selectWeapon(null);
+    emoting.play(kind);
+    game.message('', 0);
+  };
+  extraKeys.KeyZ = () => {
+    if (game.mode !== 'foot' || game.helpless) return;
+    emoting.open();
+    game.message(Emotes.menuText(), emoteRules.menu);
+  };
+  for (const e of emotes) extraKeys['Emote:' + e] = () => emote(e);
+  const controls = bindControls(canvas, game, extraKeys, (code) => {
+    const n = /^Digit([1-4])$/.exec(code);
+    if (!n || !emoting.picking) return false;
+    emote(emotes[Number(n[1]) - 1]);
+    return true;
+  });
   const { keys, stepped } = controls;
   const projected = new Vec3();
   const hud = createHud(game, world, () => clock.hour, (x, y, z) => {
@@ -848,7 +880,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // In the lobby, what you fire and set off goes out with your pose, and others' plays here
   // (specs/31-multiplayer.md#what-everyone-sees-and-hears).
   const sentFx = new FxOutbox();
-  const othersFx = new RemoteFx(app, world, () => lobby.client, effects, audio, (id) => remotes.poseOf(id));
+  const othersFx = new RemoteFx(app, world, () => lobby.client, effects, audio, (id) => remotes.poseOf(id), (id, a) => remotes.act(id, a));
+  othersFx.onBlast = (at, big) => rig.shake.blast(fromEye(at), big);
+  let wasAirborne = false,
+    lastVy = 0;
   let lastShot = -Infinity,
     lastSwing = -Infinity,
     wasReloading = false;
@@ -889,6 +924,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       if (sharing) sentFx.shot(muzzle ? { ...shot, from: muzzle } : shot);
       if (shot.weapon !== 'bat' && !fired.has(shot.weapon)) {
         fired.add(shot.weapon);
+        // The tank's cannon jolts the view as it fires.
+        if (shot.weapon === 'cannon') rig.shake.blast(shakeRules.smallReach * 0.4, false);
         audio.gunshot(shot.weapon);
         if (shot.weapon === 'vulcan') lastVulcan = elapsed;
         lastShot = elapsed;
@@ -899,6 +936,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     effects.rockets([...game.rockets, ...othersFx.rockets()], 1 / 60);
     for (const b of game.blasts) {
       if (sharing) sentFx.blast(b);
+      rig.shake.blast(fromEye(b.at), Boolean(b.big || b.shell));
       if (b.big || b.shell) effects.explosion(b.at);
       else effects.blast(b.at);
       audio.boom(b.at, b.big, b.shell);
@@ -908,6 +946,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     for (const p of [...game.pounds, ...remotes.pounds.map((q) => ({ ...q, radius: hangreenRules.pound.radius }))]) {
       effects.pound(p, p.radius);
       audio.boom(p, false);
+      rig.shake.blast(fromEye(p), false);
     }
     game.pounds.length = 0;
     remotes.pounds.length = 0;
@@ -921,6 +960,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     for (const swing of game.swings) {
       audio.swing(swing.hit);
       if (swing.hit) effects.thwack(swing.at);
+      // Others see each swing of a bat, punch and claw (a wingblade's or a smash's thwack is theirs to see in the town).
+      const move = swing.move ?? (swing.hand ? 'punch' : game.armory.current === 'bat' ? 'bat' : null);
+      if (sharing && move) sentFx.swing({ move, hand: swing.hand, at: swing.hit ? swing.at : undefined });
       if (swing.move && swing.hand) lastSlash = { move: swing.move, hand: swing.hand, at: elapsed };
       else if (swing.hand) lastPunch = { hand: swing.hand, at: elapsed };
       else lastSwing = elapsed;
@@ -934,7 +976,15 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const weapon = game.armory.current;
     if (!weapon) return undefined;
     const swing = elapsed - lastSwing;
-    return { weapon, pitch: game.lookPitch, swing: swing < 0.45 ? swing / 0.45 : -1, recoil: Math.max(0, 1 - (elapsed - lastShot) / 0.15) };
+    const reload = weaponStats[weapon].reload;
+    return {
+      weapon,
+      pitch: game.lookPitch,
+      swing: swing < 0.45 ? swing / 0.45 : -1,
+      recoil: Math.max(0, 1 - (elapsed - lastShot) / 0.15),
+      ...(game.armory.reloading > 0 && reload ? { reload: Math.min(0.999, Math.max(0.001, 1 - game.armory.reloading / reload)) } : {}),
+      ...(game.armory.aiming ? { aim: true } : {}),
+    };
   };
   /** Wolfclaw's swipe or jab under way, for his arms and legs. */
   const slash = (): Slash | undefined => {
@@ -1154,6 +1204,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (game.impact > 5 && game.time - lastThump > 0.3) {
       lastThump = game.time;
       audio.thump(game.impact);
+      rig.shake.crash(game.impact);
     }
     audio.update(state);
   };
@@ -1362,8 +1413,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     poseTime += dt;
     if (poseTime >= 1 / 15 && lobby.client?.status === 'open') {
       poseTime = 0;
-      const pose = localPose(game, drawnVehicle, hold());
-      if (pose) lobby.client.sendPose(pose, { fx: sentFx.take(), rockets: game.rockets, escorts: escortPoses(game, drawnVehicle) });
+      const sent = localPose(game, drawnVehicle, hold());
+      const pose = sent?.k === 'foot' && emoting.shown ? { ...sent, em: emoting.shown } : sent;
+      // What you're up to, shown before your name on others' screens.
+      const st = playerStatus({ jailed: wanted.jailed, down: game.knockedOut > 0, wanted: wanted.stars > 0, activity: activities.running !== null, typing: chatBar.open });
+      if (pose) lobby.client.sendPose(st ? { ...pose, st } : pose, { fx: sentFx.take(), rockets: game.rockets, escorts: escortPoses(game, drawnVehicle) });
     }
     const tumbling = game.walker.tumble !== null || game.walker.getUp < 1 || game.walker.help !== undefined;
     // On a bike, at a boat's helm or in an open car your character rides it, seen from outside.
@@ -1392,8 +1446,19 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (bike && saddle && bike.spec.kind !== 'plane') walker.ride(dt, saddle, bike.spec.style, bike.physics.speed, bike.spec.kind === 'car' ? bike.spec.wheelRadius : 1);
     else if (pillion) walker.ride(dt, pillion.seat, pillion.style, pillion.speed, pillion.wheelRadius);
     else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && ((!game.firstPerson && !game.binoculars) || tumbling || !played)), hold(), punch(), slash());
+    // An emote plays while you stand there, hands free.
+    const w0 = game.walker;
+    emoting.update(dt, { free: game.mode === 'foot' && !game.helpless && !w0.swimming && !w0.airborne && !game.binoculars && !game.armory.current, moving: Math.hypot(w0.forward, w0.side) > 0.6 });
+    walker.gesture = emoting.shown;
+    // Landing hard on foot jolts the view.
+    if (game.mode === 'foot' && wasAirborne && !game.walker.airborne && !game.walker.swimming) rig.shake.landing(-lastVy);
+    wasAirborne = game.walker.airborne;
+    lastVy = game.walker.vy;
     if (creator.open) rig.showcase(dt, game);
     else rig.update(dt, game, !played);
+    // Speed lines at the edges, flying fast.
+    const lines = creator.open ? 0 : Math.round(Math.max(0, (rig.rush - rushRules.lines) / (1 - rushRules.lines)) * 50) / 50;
+    if (lines !== shownLines) speedLines.style.opacity = String((shownLines = lines));
     const eye = camera.getPosition();
     // See farther from the air, keep the haze close on the ground.
     const altitude = Math.max(0, eye.y - world.terrain.heightAt(eye.x, eye.z));
@@ -1479,5 +1544,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

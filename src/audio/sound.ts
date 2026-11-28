@@ -844,6 +844,15 @@ export class SoundSystem {
     }
   }
 
+  /** Another player's swing at a point in town: a whoosh, and a crack and a thud if it landed. */
+  swingAt(hit: boolean, at: Vec) {
+    if (!this.ctx) return;
+    const level = attenuate(this.distanceTo(at));
+    if (level <= 0) return;
+    this.burst(0.12 * level, 700, 0.25, 'bandpass');
+    if (hit && this.play('batHit', 0.45 * level, at)) this.play('thud', 0.35 * level, at);
+  }
+
   /** A monster's sound at a point in town: a zombie groan, a brute's roar or a slime's squelch. */
   monster(kind: MonsterKind, at: Vec) {
     const ctx = this.ctx;

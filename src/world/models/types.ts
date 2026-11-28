@@ -27,6 +27,8 @@ export interface VehicleModel {
   lamps?: MeshData;
   /** Soft halos round the headlights and taillights, glowing at night (additive). */
   halos?: MeshData;
+  /** Brake lamps over the taillights, glowing while the vehicle brakes or stands. */
+  brakes?: MeshData;
   /** The pool of headlight thrown on the road ahead at night, by cars and motorcycles. */
   beam?: MeshData;
   /** Propeller or rotor blades centered on the origin, spinning about the z axis. */

@@ -20,17 +20,19 @@ function block(m: MeshData, x0: number, y0: number, z0: number, x1: number, y1: 
   return m.box((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, paint, top);
 }
 
-/** Head- and taillights as lamps that glow at night, with halos around them. */
+/** Head- and taillights as lamps that glow at night, with halos around them, and brake lamps. */
 function lights(nose: number, tailZ: number, x: number, y: number, ty: number) {
   const lamps = new MeshData(),
-    halos = new MeshData();
+    halos = new MeshData(),
+    brakes = new MeshData();
   for (const s of [-1, 1]) {
     lamps.box(s * x, y, nose - 0.02, 0.22, 0.16, 0.04, head);
     lamps.box(s * x, ty, tailZ + 0.02, 0.16, 0.12, 0.04, tail);
+    brakes.box(s * x, ty, tailZ + 0.045, 0.18, 0.14, 0.02, 0xff3a22);
     lampHalo(halos, s * x, y, nose - 0.12, headTailHalos.head.radius, headTailHalos.head.color);
     lampHalo(halos, s * x, ty, tailZ + 0.12, headTailHalos.tail.radius, headTailHalos.tail.color);
   }
-  return { lamps, halos };
+  return { lamps, halos, brakes };
 }
 
 /** The Humvee: a wide, low cab and hood over big wheels, a cargo deck behind, and a gun ring on the roof. */
@@ -64,7 +66,7 @@ export function humveeModel(spec: CarSpec, paint: Color): VehicleModel {
   block(body, -1.05, 0.5, nose, 1.05, 0.72, nose + 0.16, steel);
   block(body, -1.05, 0.5, back - 0.14, 1.05, 0.7, back, steel);
   for (const s of [-1, 1]) body.box(s * 1.1, 1.55, -0.85, 0.04, 0.18, 0.12, dark);
-  const { lamps, halos } = lights(nose + 0.08, back, 0.8, 1.05, 1.0);
+  const { lamps, halos, brakes } = lights(nose + 0.08, back, 0.8, 1.05, 1.0);
   const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, 0x4f5636);
   const mount = (x: number, z: number, steer: boolean): WheelMount => {
     const position: Vec3 = [x, spec.wheelRadius, z];
@@ -89,6 +91,7 @@ export function humveeModel(spec: CarSpec, paint: Color): VehicleModel {
     wheel,
     wheels,
     lamps,
+    brakes,
     halos,
     beam: headlightPool(frontOf(body), W * 0.7),
     turret: { mesh: turret, ring: t.ring, gun: { mesh: gun, pivot: t.gun } },
@@ -128,7 +131,7 @@ export function tankModel(spec: CarSpec, paint: Color): VehicleModel {
   // Engine deck grilles and the exhaust at the back.
   for (let i = 0; i < 4; i++) body.box(0, hull + 0.01, back - 0.6 - i * 0.45, 1.8, 0.02, 0.3, dark);
   body.box(0, 1.15, back + 0.01, 1.0, 0.3, 0.02, dark);
-  const { lamps, halos } = lights(nose + 0.55, back, 1.45, 1.3, 1.3);
+  const { lamps, halos, brakes } = lights(nose + 0.55, back, 1.45, 1.3, 1.3);
   // The turret, sloped at the front and sides, a bustle rack behind, hatches and a sight.
   const t = spec.turret!;
   const turret = new MeshData();
@@ -153,6 +156,7 @@ export function tankModel(spec: CarSpec, paint: Color): VehicleModel {
     // Its road wheels are part of the hull's tracks.
     wheels: [],
     lamps,
+    brakes,
     halos,
     beam: headlightPool(frontOf(body), 1.6),
     turret: { mesh: turret, ring: t.ring, gun: { mesh: gun, pivot: t.gun } },

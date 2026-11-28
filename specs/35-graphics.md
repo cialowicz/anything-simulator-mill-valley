@@ -29,6 +29,7 @@ The low-poly town gets a finish: richer color and glowing lights at night on Hig
 - **Everyone else's headlights light the road (all levels).** Every other car and motorcycle with its lights on at night (traffic, police, other players, and cars being driven) throws a soft, warm pool of light on the road ahead of it, brightest a few meters out and fading to nothing about 18 m ahead and at the sides. These pools are drawn, not lit, so they cast no shadows and cost almost nothing. Parked cars throw none.
 - **Lamps glow from afar (all levels).** At night every car's and motorcycle's headlights wear a soft white halo and its taillights a red one, like the aircraft lights, and they aren't faded by the haze, so traffic shows as moving lights across town.
 - Only one shadowed light exists at a time, so the cost stays the same however much traffic there is.
+- **Brake lamps (all levels, day and night).** Every car, motorcycle and military vehicle has brake lamps over its taillights, a little bigger and brighter. They light while its driver brakes (S or Space, or easing into reverse while still rolling forward), and while it stands with someone at the wheel, as a driver holds the brake. For traffic and other players, whose pedals this screen can't see, they light while the vehicle slows at 1.5 m/s² or more, and while it waits. They stay lit 0.3 s after the last reason, so they don't flicker between updates. Parked cars, burnt-out shells and bicycles have none lit.
 
 ## Skid marks
 
@@ -66,6 +67,17 @@ The iPads set the budget. An iPad mini 6 has 4 GB, and Safari closes a tab that 
 - **A graphics reset rebuilds the scenery.** Safari can reset the graphics while the iPad is asleep or the game is in the background. The engine restores what it kept a copy of, and the town then rebuilds every chunk around you from the map, as it does when you arrive somewhere new. The water's depth map is rebuilt from the terrain the same way, so it too keeps no copy.
 - **Terrain stays as stored.** Heights stay in the map file's 16-bit steps (1.25 cm), half the memory of 32-bit floats, and are read as `base + step × value`. See [the map](03-mill-valley-map.md).
 
+## Camera shake
+
+- **What shakes the view.** A blast nearby: a vehicle blowing up or a tank shell reaches 90 m, a rocket's burst or Mr. Hangreen's pound 40 m, harder the nearer it is. Firing the tank's cannon. Landing on foot after a fall faster than 8 m/s (full at 20 m/s). The vehicle you're in hitting something at over 5 m/s (full at 30 m/s). Other players' blasts shake it too.
+- **How it looks.** Each jolt adds to a "trauma" from 0 to 1, which drains away in under a second at full. The view turns by trauma squared, up to 3° of pitch and yaw and 1.8° of roll, in an irregular 17 Hz jitter, so small jolts barely show and big ones really rattle. Only the view moves: your aim stays where the crosshair points.
+- **Reduced motion.** With the browser's or the system's reduced-motion setting on, the view never shakes. Paused, it holds still.
+
+## Speed
+
+- **The view widens with speed.** Going really fast, the view widens by up to 12°, easing in and out over about a second: in an airplane from 90 m/s (full at 230 m/s, an F-16 flat out), in Steelsuit's boost from 12 m/s (full at 50 m/s), and a little in the fastest cars and boats, from 33 m/s (up to half at 60 m/s). Everyday speeds show nothing, and neither does a zoomed scope or binoculars, or riding along as a passenger.
+- **Speed lines.** Past a quarter of the way, thin pale streaks fly out from the middle of the view at its edges, stronger the faster you go, leaving the center clear. With reduced motion they don't spin.
+
 ## Acceptance checks
 
 These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
@@ -75,6 +87,10 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 | Levels | Low and Medium use no bloom, ambient occlusion or grading; High uses all three and 3 shadow cascades to 200 m. Bloom is stronger at night than at noon. Headlight shadows are off on Low, 512 on Medium and 2048 on High. Your beam reaches at least 80 m and falls off with the square of the distance. |
 | Headlight pools (`models.test.ts`) | A car's and a motorcycle's pool lies on the ground ahead of the bumper, reaches 16–20 m ahead, is widest away from the car, and is black (adds no light) along its far edge and sides. A bicycle has none. |
 | Lamp halos (`models.test.ts`) | Every car and motorcycle has a halo round each headlight (white) and taillight (red), centered on the lamp, bright in the middle and black at the rim. A bicycle has none. |
+| Brake lamps | Lit while the pedal is down, and not at a steady speed or speeding up. With no pedal known, lit while slowing at 4 m/s² but not coasting at 0.5 m/s², and still lit just after, then out within 0.3 s. Lit while stopped; backing up steadily, not; slowing from reverse, lit. |
+| Brake lamps (`models.test.ts`) | Every car and motorcycle has red brake lamps at its tail, no farther forward than the taillights; a bicycle has none. |
+| Camera shake (`shake.test.ts`) | Still with nothing going on. A big blast 10 m away shakes harder than one 50 m away or a small one at 10 m; past 90 m, not at all; never over 3°. Gone within 2.5 s. A landing at 5 m/s doesn't shake, at 18 m/s it does, and so does a 25 m/s crash. Trauma never passes 1. With reduced motion, never. |
+| Speed (`rush.test.ts`) | Walking, driving at 25 m/s and a light plane at 60 m/s: nothing. A jet at 150 m/s some, at 250 m/s over 0.8, and never over 1. Steelsuit cruising at 40 m/s nothing, boosting at 45 m/s over 0.6. A boat at 47 m/s a little, and on the ground never over 0.5. |
 | Haze | The haze color is bluer than the horizon at noon and the same as the horizon at night. |
 | Skid marks | A squealing wheel sliding at 4 m/s lays a segment every 0.3 m, darker than one sliding at 2.6 m/s; at 2 m/s, on dirt, or not squealing, none. Marks fade over their last 10 s and are gone after 40 s. Never more than 600 segments. |
 | Dust | In clear weather a car at 10 m/s on dirt puffs dust; on pavement, or at 3 m/s on dirt, it doesn't. Puffs fade out by 1.5 s; never more than 120. |
@@ -83,4 +99,6 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 | Spray | A boat at 6 m/s on the water sprays; one at 2 m/s, or a car on land, doesn't. |
 | Scenery copies (`scenery-memory.test.ts`) | A mesh whose copy is let go has no copy in ordinary memory and is no longer on the engine's restore list. It can still be destroyed, and the memory count goes back to where it was. A graphics reset doesn't touch it. A mesh that keeps its copy is restored as before. |
 | In the browser (e2e, `35-graphics.spec.ts`) | Once the town is built, its scenery keeps less than 10 MB of copies in ordinary memory. After a simulated graphics reset the terrain, roads and buildings around you are rebuilt and drawn, with no errors. |
+| In the browser (e2e, `35-graphics.spec.ts`) | Kept at 60 m/s for a couple of seconds, the view is over 3° wider and speed lines show; braking to a stop, both are gone 3 s later. |
+| In the browser (e2e, `35-graphics.spec.ts`) | At the wheel standing still your brake lamps are lit; driving on with the gas they go out; braking lights them again; and the nearest car in traffic, stopped, lights its own. |
 | In the browser (e2e, `35-graphics.spec.ts`) | High graphics turns on bloom at night, and Low turns it off. Driving at night on High, the beam casts shadows from a 2048 map; on Low it doesn't. Traffic shows its headlight pools at night and not by day. Skidding the Maluch leaves marks on the road. Driving fast on a wet road throws spray, and the physics feels the wet. |

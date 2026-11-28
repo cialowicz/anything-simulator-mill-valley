@@ -18,11 +18,13 @@ import type { PhysicsWorld } from '../physics/world';
 import { boatModel, carModel, planeModel, type VehicleModel } from '../world/models';
 import { VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, spinRotors, swingSails, type Hold } from './actors';
 import type { LobbyClient } from '../net/client';
-import { allyOf, playerColor, presenceRules, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
+import { allyOf, playerColor, presenceRules, statusIcons, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, type Ride, type Rides } from '../gameplay/seats';
-import { drawnSpinStep } from '../gameplay/graphics';
+import { BrakeLight, drawnSpinStep } from '../gameplay/graphics';
 import { weaponIds, type WeaponId } from '../gameplay/weapons';
 import type { DownedFriend } from '../gameplay/help-up';
+import type { SwingMove } from '../net/outbox';
+import { punchTime, slashTime, type Punch, type Slash } from '../gameplay/animation';
 
 /** Heading from a rotation: 0 faces north (-z), positive turns left. */
 function headingOf(q: Quat) {
@@ -82,6 +84,9 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     open: w.fall?.open ?? 0,
     w: hold?.weapon ?? game.powers.current,
     pitch: hold ? Math.max(-4, Math.min(4, hold.pitch)) : 0,
+    ...(hold?.reload !== undefined ? { rl: Math.round(hold.reload * 100) / 100 } : {}),
+    ...(hold?.aim ? { ad: 1 as const } : {}),
+    ...(game.binoculars ? { bn: 1 as const } : {}),
     tq: t ? [t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w] : rising ? [rising.x, rising.y, rising.z, rising.w] : null,
     ...(t?.doll ? { rd: t.doll.relative() } : rising && w.lyingDoll ? { rd: w.lyingDoll.relative() } : {}),
     ...(rising ? { gu: w.getUp, ...(w.helpedUp ? { hu: 1 as const } : {}) } : {}),
@@ -220,6 +225,7 @@ export class RemoteVehicle {
   private sailTime = 0;
   private rotorTurns = 0;
   private flash = 0;
+  private readonly brake = new BrakeLight();
 
   constructor(
     app: AppBase,
@@ -264,6 +270,8 @@ export class RemoteVehicle {
     // A helicopter someone's flying has its rotors turning.
     if (this.rig.rotor) spinRotors(this.rig, (this.rotorTurns += dt * drawnRotorRate));
     this.rig.nightLights(true);
+    // Brake lamps as they slow down, and while they stand at the wheel.
+    this.rig.brakeLights(spec.kind === 'car' && this.brake.update(dt, p.speed));
     this.flash += dt;
     if (this.rig.beacons) {
       const lit = p.siren ? beaconColor(this.flash) : null;
@@ -290,7 +298,22 @@ export class RemoteVehicle {
   }
 }
 
+/** Something another player did with their hands: fired, or swung a bat, a fist or claws. */
+export interface RemoteAction {
+  move: 'shot' | SwingMove;
+  hand?: 'left' | 'right';
+}
+
+/** When a player last fired and swung, on this device's clock, for their body's moves. */
+interface Acts {
+  shot: number;
+  bat: number;
+  punch: { hand: 'left' | 'right'; at: number } | null;
+  slash: { move: 'swipe' | 'jab'; hand: 'left' | 'right'; at: number } | null;
+}
+
 interface Remote {
+  acts: Acts;
   walker: WalkerActor;
   look: string;
   vehicle: RemoteVehicle | null;
@@ -341,8 +364,25 @@ export class RemotePlayers implements Rides {
     document.getElementById('hud')!.prepend(this.tags);
   }
 
+  /** Player `id` fired or swung just now (as drawn): their body recoils, swings, punches or slashes. */
+  act(id: string, a: RemoteAction) {
+    const acts = this.remotes.get(id)?.acts;
+    if (!acts) return;
+    if (a.move === 'shot') acts.shot = this.elapsed;
+    else if (a.move === 'bat') acts.bat = this.elapsed;
+    else if (a.move === 'punch') acts.punch = { hand: a.hand ?? 'right', at: this.elapsed };
+    else acts.slash = { move: a.move, hand: a.hand ?? 'right', at: this.elapsed };
+  }
+
+  /** Frames drawn with others' moves, for checking them in the browser. */
+  readonly drew = { swing: 0, recoil: 0, reload: 0, aim: 0, punch: 0, slash: 0, binoculars: 0, emotes: {} as Record<string, number> };
+
+  /** Seconds this has run, for timing others' moves. */
+  private elapsed = 0;
+
   /** Draws everyone present where they were a moment ago; `eye` is the camera. */
   update(dt: number, eye: { x: number; y: number; z: number }) {
+    this.elapsed += dt;
     const client = this.client();
     const present = client?.present() ?? [];
     const here = new Set(present.map((p) => p.id));
@@ -366,7 +406,7 @@ export class RemotePlayers implements Rides {
         const tag = document.createElement('div');
         tag.className = 'nametag';
         this.tags.append(tag);
-        r = { walker: new WalkerActor(this.app, this.world, sanitizeHero({ look: player.look ?? {} }).look), look, vehicle: null, tag, pose };
+        r = { acts: { shot: -Infinity, bat: -Infinity, punch: null, slash: null }, walker: new WalkerActor(this.app, this.world, sanitizeHero({ look: player.look ?? {} }).look), look, vehicle: null, tag, pose };
         this.remotes.set(player.id, r);
       }
       if (r.look !== look) {
@@ -382,8 +422,10 @@ export class RemotePlayers implements Rides {
       const near = Math.hypot(pose.x - eye.x, pose.y - eye.y, pose.z - eye.z) < presenceRules.tagRange;
       const screen = near ? this.project(pose.x, head, pose.z) : null;
       r.tag.hidden = !screen;
+      // The name, after an icon for what they're up to, kept current even off screen.
+      const label = pose.st ? `${statusIcons[pose.st]} ${player.name}` : player.name;
+      if (r.tag.textContent !== label) r.tag.textContent = label;
       if (screen) {
-        if (r.tag.textContent !== player.name) r.tag.textContent = player.name;
         r.tag.style.borderColor = color;
         r.tag.style.transform = `translate(${Math.round(screen.x)}px, ${Math.round(screen.y)}px) translate(-50%, -100%)`;
       }
@@ -393,7 +435,31 @@ export class RemotePlayers implements Rides {
   private place(dt: number, r: Remote, p: NetPose, eye: { x: number; y: number; z: number }) {
     if (p.k === 'foot') {
       this.dropVehicle(r);
-      const hold: Hold | undefined = p.w && (gunsInHand as readonly string[]).includes(p.w) ? { weapon: p.w as WeaponId, pitch: p.pitch, swing: -1, recoil: 0 } : undefined;
+      const a = r.acts;
+      const since = (t: number) => this.elapsed - t;
+      const hold: Hold | undefined =
+        p.w && (gunsInHand as readonly string[]).includes(p.w)
+          ? {
+              weapon: p.w as WeaponId,
+              pitch: p.pitch,
+              swing: p.w === 'bat' && since(a.bat) < 0.45 ? since(a.bat) / 0.45 : -1,
+              recoil: Math.max(0, 1 - since(a.shot) / 0.15),
+              ...(p.rl !== undefined ? { reload: p.rl } : {}),
+              ...(p.ad ? { aim: true } : {}),
+            }
+          : undefined;
+      const punch: Punch | undefined = !hold && a.punch && since(a.punch.at) < punchTime ? { hand: a.punch.hand, t: since(a.punch.at) / punchTime } : undefined;
+      const slash: Slash | undefined = p.w === 'claws' && a.slash && since(a.slash.at) < slashTime ? { move: a.slash.move, hand: a.slash.hand, t: since(a.slash.at) / slashTime } : undefined;
+      r.walker.gesture = p.em ?? (p.bn ? 'binoculars' : null);
+      const d = this.drew;
+      if (hold && hold.swing >= 0) d.swing++;
+      if (hold && hold.recoil > 0) d.recoil++;
+      if (hold?.reload !== undefined) d.reload++;
+      if (hold?.aim) d.aim++;
+      if (punch) d.punch++;
+      if (slash) d.slash++;
+      if (p.bn) d.binoculars++;
+      if (p.em) d.emotes[p.em] = (d.emotes[p.em] ?? 0) + 1;
       r.walker.claws = p.w === 'claws';
       r.walker.web = p.sw ? new V3(...p.sw) : null;
       r.walker.webbed = p.wb === 1;
@@ -420,7 +486,7 @@ export class RemotePlayers implements Rides {
         r.heldCar.rig.root.setPosition(held.p[0], held.p[1], held.p[2]);
         r.heldCar.rig.root.setRotation(new Quat(held.q[0], held.q[1], held.q[2], held.q[3]));
       }
-      r.walker.update(dt, walkerOf(p, r.walker.bodyHeight, (x, z, y) => this.world.ground(x, z, y).y), true, hold);
+      r.walker.update(dt, walkerOf(p, r.walker.bodyHeight, (x, z, y) => this.world.ground(x, z, y).y), true, hold, punch, slash);
       return;
     }
     if (p.k === 'seat') {

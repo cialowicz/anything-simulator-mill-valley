@@ -15,7 +15,7 @@ import { outboxRules } from '../net/outbox';
 import type { RidePose } from '../net/presence';
 import type { SoundSystem } from '../audio/sound';
 import type { Effects } from './effects';
-import { RemoteVehicle } from './remote-players';
+import { RemoteVehicle, type RemoteAction } from './remote-players';
 
 /** Seconds between two sounds of one player's weapon (a Vulcan fires 100 a second). */
 const soundEvery = 0.06;
@@ -26,8 +26,10 @@ export class RemoteFx {
   private readonly heard = new Map<string, number>();
   private readonly escorts = new Map<string, { vehicle: RemoteVehicle; pose: RidePose }>();
   private elapsed = 0;
+  /** A blast of theirs went off here, for the camera's shake. */
+  onBlast: (at: { x: number; y: number; z: number }, big: boolean) => void = () => {};
   /** What has played here so far, and the last shot's weapon: for checking it in the browser. */
-  readonly played = { shots: 0, blasts: 0, honks: 0, lastShot: null as string | null };
+  readonly played = { shots: 0, blasts: 0, honks: 0, swings: 0, lastShot: null as string | null };
 
   constructor(
     private readonly app: AppBase,
@@ -37,6 +39,8 @@ export class RemoteFx {
     private readonly audio: SoundSystem,
     /** Where a player is drawn now, for their horn. */
     private readonly whereIs: (id: string) => { x: number; y: number; z: number } | null,
+    /** A player fired or swung: for their body's recoil, swing, punch or slash. */
+    private readonly acted: (id: string, a: RemoteAction) => void = () => {},
   ) {}
 
   /** Plays what's due and draws the chase cars; `eye` is the camera. */
@@ -58,6 +62,7 @@ export class RemoteFx {
         this.effects.shot(shot);
         this.played.shots++;
         this.played.lastShot = f.w;
+        this.acted(id, { move: 'shot' });
         const key = `${id} ${f.w}`;
         if (this.elapsed - (this.heard.get(key) ?? -Infinity) >= soundEvery) {
           this.heard.set(key, this.elapsed);
@@ -68,7 +73,15 @@ export class RemoteFx {
         if (f.big || f.sh) this.effects.explosion(at);
         else this.effects.blast(at);
         this.audio.boom(at, !!f.big, !!f.sh);
+        this.onBlast(at, !!(f.big || f.sh));
         this.played.blasts++;
+      } else if (f.k === 'swing') {
+        // Their bat, fist or claws: the move on their body, a whoosh, and a pow where it landed.
+        const at = f.at ? { x: f.at[0], y: f.at[1], z: f.at[2] } : this.whereIs(id);
+        if (f.at && at) this.effects.thwack(at);
+        if (at) this.audio.swingAt(!!f.at, at);
+        this.acted(id, f.h ? { move: f.m, hand: f.h === 'l' ? 'left' : 'right' } : { move: f.m });
+        this.played.swings++;
       } else {
         const at = this.whereIs(id);
         if (at) this.audio.honkAt(at, f.bell ? 0.3 : 0.5);

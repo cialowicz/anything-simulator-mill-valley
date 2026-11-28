@@ -76,3 +76,14 @@ export function weaponModel(id: WeaponId): MeshData {
   m.box(0.03, 0.04, 0.05, 0.03, 0.012, 0.012, steel);
   return m;
 }
+
+/** Binoculars, held up to the eyes: two barrels side by side along -z, the eyepieces at the origin. */
+export function binocularsModel(): MeshData {
+  const m = new MeshData();
+  for (const x of [-0.035, 0.035]) {
+    m.cylinder([x, 0, 0.01], [x, 0, -0.03], 0.018, 0.018, 8, black);
+    m.cylinder([x, 0, -0.03], [x, 0, -0.12], 0.024, 0.027, 8, 0x2f3a2c);
+  }
+  m.box(0, 0, -0.06, 0.05, 0.02, 0.05, black);
+  return m;
+}

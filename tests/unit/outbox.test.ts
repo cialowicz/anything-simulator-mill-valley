@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FxOutbox, TownOutbox, fitPose, outboxRules } from '../../src/net/outbox';
+import { FxOutbox, TownOutbox, fitPose, outboxRules, parseFx } from '../../src/net/outbox';
 import type { TownEvent } from '../../src/net/town-net';
 import type { RidePose } from '../../src/net/presence';
 
@@ -66,6 +66,27 @@ describe('sending effects', () => {
     expect(out).toContainEqual({ k: 'blast', at: [5, 0, 0], big: 1 });
     expect(out).toContainEqual({ k: 'honk' });
     expect(box.take()).toEqual([]);
+  });
+
+  it('sends each swing of a bat, fist or claw, with where it landed, and keeps them over shots', () => {
+    const box = new FxOutbox();
+    box.swing({ move: 'bat' });
+    box.swing({ move: 'punch', hand: 'left', at: v(1, 1, -1) });
+    box.swing({ move: 'swipe', hand: 'right' });
+    for (let i = 0; i < 40; i++) box.shot({ weapon: ['pistol', 'rifle', 'shotgun', 'vulcan', 'lmg', 'chaingun', 'cannon'][i % 7], from: v(i), to: v(i, 0, -10), hit: null });
+    const out = box.take();
+    expect(out).toContainEqual({ k: 'swing', m: 'bat' });
+    expect(out).toContainEqual({ k: 'swing', m: 'punch', h: 'l', at: [1, 1, -1] });
+    expect(out).toContainEqual({ k: 'swing', m: 'swipe', h: 'r' });
+    expect(out.length).toBeLessThanOrEqual(outboxRules.fx);
+  });
+
+  it('checks swings from others, refusing unknown moves and hands', () => {
+    expect(parseFx([{ k: 'swing', m: 'jab', h: 'r' }])).toEqual([{ k: 'swing', m: 'jab', h: 'r' }]);
+    expect(parseFx([{ k: 'swing', m: 'bat', at: [1, 2, 3], extra: 1 }])).toEqual([{ k: 'swing', m: 'bat', at: [1, 2, 3] }]);
+    expect(parseFx([{ k: 'swing', m: 'kick' }])).toBeNull();
+    expect(parseFx([{ k: 'swing', m: 'punch', h: 'x' }])).toBeNull();
+    expect(parseFx([{ k: 'swing', m: 'punch', at: [1e9, 0, 0] }])).toBeNull();
   });
 
   it('leaves out effects not worth sending', () => {

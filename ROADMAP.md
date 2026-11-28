@@ -123,6 +123,13 @@
 - [Nothing covers the pause menu](specs/01-browser-prototype.md) — Pausing lowers the binoculars and closes the big map, which had stayed drawn over the menu and made the game look stuck.
 - [Heading-up minimap](specs/13-navigation.md#on-screen) — The minimap turns so the way you're heading is always up, the N riding round its rim where north is; friends' edge tabs turn with it.
 - [The Webcar](specs/37-superheroes.md#the-webcar) — F calls Webshot's own car, modeled on a chunky toy: a rounded red body with black web lines over fat blue webbed wheels, his white mask eyes as headlights, a black spider on the blue hood and a big blue wing. It's open with one seat in the middle, and he's drawn in it driving, for him and other players. A hero's car called next to an obstacle now pulls up no farther than its door can be reached.
+- [Menu words](specs/41-menus.md#the-words) — The menu's intro pitches the whole map, and Controls is grouped by what you're doing (on foot, superheroes, driving, flying, helicopters, boats, everywhere) and lists every key the game binds.
+- [Others' hands](specs/31-multiplayer.md#what-everyone-sees-and-hears) — Other players' bat swings, punches and claw slashes, their guns' recoil, aiming down the sights, reloads, and binoculars now show on your screen. You see them locally too: guns come up to the eye to aim and dip as the left hand goes to the magazine to reload ([animation](specs/33-animation.md#holding-weapons-phase-1)).
+- [Brake lamps](specs/35-graphics.md#headlights) — Every car, motorcycle and military vehicle has brake lamps that light while braking and while standing with a driver, day and night: yours from the pedal, traffic's and other players' from how hard they slow.
+- [Camera shake](specs/35-graphics.md#camera-shake) — Blasts nearby (yours, traffic's and other players'), the tank's cannon, hard landings and crashes jolt the view, harder the closer and bigger, and settle in under a second; off with reduced motion.
+- [Status on name tags](specs/31-multiplayer.md#how-others-are-drawn) — Other players' name tags show what they're up to: 🔒 jail, 💫 knocked out, 🚨 wanted, 🏁 in an activity, 💬 typing.
+- [Speed](specs/35-graphics.md#speed) — Going really fast (a jet, Steelsuit's boost, the fastest cars and boats), the view widens a little and speed lines streak past its edges.
+- [Emotes](specs/31-multiplayer.md#emotes) — Z then 1–4 (or the ⋯ menu on a touch screen) waves, points, cheers or puts your hands up, and other players see it.
 
 ## In progress
 

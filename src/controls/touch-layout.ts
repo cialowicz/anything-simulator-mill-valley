@@ -2,6 +2,7 @@
 // a movement stick bottom left, drag anywhere else to look, buttons bottom right, and two small
 // menus. Pure, so it's tested without a page; touch.ts draws it. See specs/30-touch-controls.md.
 import type { WeaponId } from '../gameplay/weapons';
+import { emoteRules, emotes } from '../gameplay/emotes';
 
 export const touchRules = {
   /** The stick's reach from its center, px. */
@@ -133,6 +134,8 @@ export function touchActions(s: TouchSituation): MenuItem[] {
   if (s.mode === 'plane' && s.gear) list.push({ id: 'gear', label: 'Gear', key: 'KeyG' });
   if (s.mode === 'plane' && s.ramp) list.push({ id: 'ramp', label: 'Ramp', key: 'KeyB' });
   if (s.mode === 'foot') list.push({ id: 'photo', label: 'Photo', key: 'KeyP' }, { id: 'binoculars', label: 'Binoculars', key: 'KeyB' });
+  // Playing together: wave, point, cheer or put your hands up (specs/31-multiplayer.md#emotes).
+  if (s.mode === 'foot' && s.lobby) for (const e of emotes) list.push({ id: 'emote-' + e, label: emoteRules.names[e], key: 'Emote:' + e });
   list.push({ id: 'quit', label: 'End activity', key: 'KeyX' });
   if (s.mode === 'foot')
     list.push(

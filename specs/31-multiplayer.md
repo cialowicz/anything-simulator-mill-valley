@@ -85,7 +85,7 @@ Once you've joined the lobby, everyone else who has joined appears in your town,
 
 Your device sends where you are 15 times a second, even while paused. Each update has your position and heading, plus one of these:
 
-- **On foot:** your walking speeds, jumping, swimming, diving, parachute, the weapon in your hand and its aim, and a tumble or knockout as your body's center and orientation, with a [rag doll](34-ragdolls.md)'s 16 points relative to its pelvis.
+- **On foot:** your walking speeds, jumping, swimming, diving, parachute, the weapon in your hand and its aim, a reload under way (its progress), aiming down the sights, binoculars up, and a tumble or knockout as your body's center and orientation, with a [rag doll](34-ragdolls.md)'s 16 points relative to its pelvis.
 - **In a vehicle:** its model and paint, its position and rotation exactly as your screen draws it (a bike's lean included), its speed and steering, and its siren and cargo ramp.
 
 The server checks every update: numbers must be finite and inside the map, and names come from fixed lists. Each update is stamped with the server's clock when it arrives. Fifteen times a second, the server passes the new updates on to everyone else. Each update can carry what you fired and set off since the last, your rockets in flight and the police cars chasing you (see [What everyone sees and hears](#what-everyone-sees-and-hears)).
@@ -95,9 +95,10 @@ The server checks every update: numbers must be finite and inside the map, and n
 - **Smooth motion:** others are drawn 150 ms behind the newest update, blended between the two updates on either side. Headings take the short way around, and a vehicle's rotation is blended along the shortest arc.
 - **Big moves:** a move of more than 50 m between two updates, such as a teleport, jumps straight there instead of sliding.
 - **Characters:** each player looks like their own character from the creator. A player's look goes to the server on joining and whenever it changes.
-- **On foot** they walk, run, jump, swim, dive, hang under a parachute, carry their weapon and tumble as they do on their own screen.
+- **On foot** they walk, run, jump, swim, dive, hang under a parachute, carry their weapon and tumble as they do on their own screen. Their hands move as on their own screen too: a bat swings, fists punch, claws swipe and jab, a gun kicks back with each shot, comes up to the eye to aim down the sights and dips to reload, and binoculars go up to the eyes ([animation](33-animation.md)).
 - **In a car or plane** you see the vehicle, with spinning wheels or propellers, steered front wheels, the siren's lights and the ramp. **On a bike or motorcycle** their character rides it. **In a boat** their character sits at the helm, and a sailboat's boom swings out (and its sails flap) as on their screen ([watercraft](40-watercraft.md)).
 - **Name tags** hang just above heads, or a vehicle's roof, within 150 m, underlined in the player's color. The big map covers them.
+- **What they're up to** shows as an icon before the name: 🔒 in jail, 💫 knocked out, 🚨 wanted by the police, 🏁 in an activity (a time trial, a delivery, a photo hunt), or 💬 typing in the chat; only the one that matters most, in that order. Each update carries it.
 - **Leaving:** a player who stops sending for 3 seconds, or whose seat is away, disappears until they send again. The 3 seconds count against the newest news from the server, not the device's clock, so a device that stalled for a moment (its messages still waiting) doesn't lose everyone, or the ride it's in.
 
 Each player has a color, from a palette of 12 in seating order. In capture the flag, players take their team's color instead.
@@ -105,6 +106,12 @@ Each player has a color, from a palette of 12 in seating order. In capture the f
 - **Solid vehicles.** Other players' vehicles are solid, where your screen draws them: your vehicle bounces off theirs as off a car in traffic (their device does the same with yours), and on foot they shove you aside, or knock you down if they're moving fast. Other players on foot aren't solid. Shots hit other players only in a match (see [Matches](#matches)).
 - **Heard.** Other players' vehicles sound like yours. The nearest one within 30 m, or the nearest car in traffic if that's nearer, plays its engine at its driver's throttle (each update carries it); their airplanes drone overhead like the town's, and their sirens wail.
 - One of the town's vehicles someone else drives leaves your town while they drive it (see [Vehicles everyone shares](#vehicles-everyone-shares)).
+
+### Emotes
+
+- **Z** opens a picker for 3 seconds, shown in the prompt: **1 Wave · 2 Point · 3 Cheer · 4 Hands up**. While it's open, 1–4 pick an emote instead of a weapon. On a touch screen, the ⋯ actions menu has each of them while you play together.
+- Picking one puts away what's in your hand and plays it: a wave (2.5 s), pointing straight ahead (2 s), both fists pumping overhead (3 s) or hands up (4 s). It stops early if you walk off, get in something, jump, swim or are knocked down, and can't start then.
+- Each update on foot carries the emote playing, and others see your character do it ([animation](33-animation.md)). You see it too, in third person.
 
 ### Riding together
 
@@ -264,6 +271,7 @@ Each update a device sends carries what its player did since the last one. The s
 - **Rockets in flight.** Every rocket, missile and shell of yours in flight: where it is and how fast it's going. Others see it fly, with its smoke trail, carried on along its velocity between updates. One missing from updates for 0.3 s is gone.
 - **Explosions.** Every blast your weapons or your vehicles set off: others see its fire and smoke and hear its boom. A car in traffic that blows up is the server's, and each device sees that one from the snapshots, so it isn't sent twice.
 - **Horns.** Your horn or bicycle bell, heard where you are.
+- **Swings.** Each swing of your bat, punch, or Wolfclaw's swipe or jab: which hand, and where it landed if it hit something. Others see your body swing it, hear the whoosh (and the crack where it landed), and see the "pow" there. Swings are kept when an update has too many shots.
 - **Police chasing you.** The cruisers in your chase and your roadblock, up to 4, with their models, positions, rotations, speeds and lights. Others see them drive, solid like other players' vehicles, with lights flashing and sirens wailing.
 - **Only seen and heard.** None of this hurts anyone on another device. What your shots and blasts do to the town goes to the server as events (above), and in a match, hits on players go as before.
 - **The weather and the time of day** are already everyone's (see [One time of day](#one-time-of-day)).
@@ -272,11 +280,14 @@ Each update a device sends carries what its player did since the last one. The s
 | Check | Pass condition |
 | --- | --- |
 | Batching town events (`outbox.test.ts`) | A gun held up for a second at 60 frames a second sends at most 4 aims, the newest. Alarms within 30 m merge, keeping the biggest radius; far apart they don't; a batch has at most 4. Other events keep their order. A batch has at most 20 events, and the rest wait. |
-| Sending effects (`outbox.test.ts`) | At most 4 shots per weapon in an update, the newest. Blasts and horns are kept. An update with many shots and rockets stays under 4 KB. |
+| Sending effects (`outbox.test.ts`) | At most 4 shots per weapon in an update, the newest. Blasts, horns and swings are kept. An update with many shots and rockets stays under 4 KB. A swing's move, hand and landing point are checked; an unknown move or hand, or a point off the map, is refused. |
+| Emotes (`emotes.test.ts`, `touch-layout.test.ts`, `presence.test.ts`) | Z opens the picker, and only then does 1–4 pick (5 doesn't); it closes after 3 s. Each emote plays for its time; walking, or no longer being free on foot, stops it, and it can't open then. Playing together, the touch actions on foot list each emote; alone, or in a car, they don't. An update carries an emote, and an unknown one is left out. |
+| Status (`presence.test.ts`) | Jail shows over knocked out, over wanted, over an activity, over typing; each has an icon. Any kind of update carries it, an unknown one is left out (not the whole update), and a blend keeps the nearer update's. |
+| Hands (`presence.test.ts`) | A reload's progress, aiming down the sights and binoculars are carried; out of range or the wrong type they're left out, not the whole update. A reload blends along; aiming and binoculars switch halfway. |
 | Messages (`lobby-protocol.test.ts`) | A batch of up to 20 valid town events is accepted and a bad one is dropped from it. An update with shots, blasts, a horn, rockets and chase cars is accepted with only their known fields. Unknown weapons, bad numbers, over 4 chase cars or a chase car that isn't a vehicle pose are refused. |
 | Staying in the town (`lobby-server.test.ts`) | A device aiming and firing every frame for 3 s still gets its snapshots, and its shared town stays on. A device sending 100 messages a second, far past the limit, still gets its snapshots, and its shared town stays on. |
 | Passed on (`lobby-server.test.ts`) | One player's shot, blast, rocket and chase car reach the other with their update, and no effect is passed on twice. |
-| In the browser (e2e) | Two players near each other. One fires a pistol, and the other's screen shows that shot. |
+| In the browser (e2e) | Two players near each other. One fires a pistol, and the other's screen shows that shot. One punches, swings a bat, fires, aims, reloads and raises binoculars, and the other's screen draws each on their body. They cheer, and the other's screen draws it. Opening the chat puts 💬 before their name on the other's screen, and being knocked out 💫. |
 
 ### Checks
 

@@ -147,9 +147,11 @@ export function bikeModel(spec: CarSpec, paint: Color = spec.paint): BikeModel {
   const tire = wheel(r, spec.wheelWidth, spoked, rim);
   const lamps = new MeshData();
   const halos = new MeshData();
+  const brakes = new MeshData();
   if (motorcycle) {
     lamps.box(0, bars[1] - 0.2, zf + 0.1, 0.12, 0.08, 0.02, 0xfffbe8);
     lamps.box(0, r + 0.3, zr + 0.18, 0.12, 0.05, 0.02, 0xff2a18);
+    brakes.box(0, r + 0.3, zr + 0.195, 0.14, 0.065, 0.02, 0xff3a22);
     lampHalo(halos, 0, bars[1] - 0.2, zf + 0.02, headTailHalos.head.radius * 0.8, headTailHalos.head.color);
     lampHalo(halos, 0, r + 0.3, zr + 0.26, headTailHalos.tail.radius * 0.8, headTailHalos.tail.color);
   }
@@ -162,6 +164,7 @@ export function bikeModel(spec: CarSpec, paint: Color = spec.paint): BikeModel {
     ],
     lamps,
     halos,
+    brakes,
     beam: motorcycle ? headlightPool(frontOf(body), 0.15) : undefined,
     seat,
     bars,

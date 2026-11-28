@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../../src/gameplay/vehicles';
-import { PoseTrack, ServerClock, allyOf, blendPose, parseLook, parsePose, playerColor, playerColors, presenceRules, type FootPose, type RidePose, type SeatPose } from '../../src/net/presence';
+import { PoseTrack, ServerClock, allyOf, blendPose, parseLook, parsePose, playerColor, playerColors, playerStatus, presenceRules, statusIcons, type FootPose, type RidePose, type SeatPose } from '../../src/net/presence';
 
 const foot = (x: number, z: number, yaw = 0, extra: Partial<FootPose> = {}): FootPose => ({
   k: 'foot',
@@ -83,6 +83,26 @@ describe('checking an update', () => {
     expect(parsePose(ride(5, [0, 0, 0, 1], { paint: 0xff0000, siren: true }))).toEqual(ride(5, [0, 0, 0, 1], { paint: 0xff0000, siren: true }));
   });
 
+  it("carries an emote, leaving out one it doesn't know", () => {
+    expect(parsePose(foot(1, 2, 0, { em: 'cheer' }))).toMatchObject({ em: 'cheer' });
+    expect('em' in parsePose({ ...foot(1, 2), em: 'moonwalk' })!).toBe(false);
+  });
+
+  it('carries a reload under way, aiming down the sights and binoculars up, refusing anything else', () => {
+    expect(parsePose(foot(1, 2, 0, { w: 'rifle', rl: 0.4, ad: 1 }))).toMatchObject({ rl: 0.4, ad: 1 });
+    expect(parsePose(foot(1, 2, 0, { bn: 1 }))).toMatchObject({ bn: 1 });
+    // Out of range or the wrong type: left out, not the whole pose.
+    const bad = parsePose({ ...foot(1, 2), rl: 3, ad: true, bn: 'yes' }) as FootPose;
+    expect(bad).not.toBeNull();
+    expect('rl' in bad || 'ad' in bad || 'bn' in bad).toBe(false);
+    // A reload blends along; aiming and binoculars switch at halfway.
+    const a = foot(0, 0, 0, { w: 'rifle', rl: 0.2 }),
+      b = foot(1, 0, 0, { w: 'rifle', rl: 0.6, ad: 1 });
+    expect((blendPose(a, b, 0.5) as FootPose).rl).toBeCloseTo(0.4);
+    expect((blendPose(a, b, 0.25) as FootPose).ad).toBeUndefined();
+    expect((blendPose(a, b, 0.75) as FootPose).ad).toBe(1);
+  });
+
   it("carries the driver's throttle, kept between 0 and 1", () => {
     expect(parsePose(ride(5, [0, 0, 0, 1], { th: 0.6 }))).toMatchObject({ th: 0.6 });
     expect((parsePose(ride(5, [0, 0, 0, 1], { th: 3 })) as RidePose).th).toBe(1);
@@ -128,6 +148,32 @@ describe('checking an update', () => {
       { ...foot(0, 0), k: 'fly' },
     ];
     for (const b of bad) expect(parsePose(b), JSON.stringify(b)).toBeNull();
+  });
+});
+
+describe("a player's status over their name", () => {
+  const none = { jailed: false, down: false, wanted: false, activity: false, typing: false };
+
+  it('shows the one that matters most: jail, then knocked out, wanted, an activity, typing', () => {
+    expect(playerStatus(none)).toBeUndefined();
+    expect(playerStatus({ ...none, typing: true })).toBe('typing');
+    expect(playerStatus({ ...none, typing: true, activity: true })).toBe('activity');
+    expect(playerStatus({ ...none, activity: true, wanted: true })).toBe('wanted');
+    expect(playerStatus({ ...none, wanted: true, down: true })).toBe('down');
+    expect(playerStatus({ ...none, down: true, jailed: true })).toBe('jail');
+    for (const s of ['jail', 'down', 'wanted', 'activity', 'typing'] as const) expect(statusIcons[s].length).toBeGreaterThan(0);
+  });
+
+  it('rides along with any kind of update, and an unknown one is left out', () => {
+    expect(parsePose(foot(1, 2, 0, { st: 'wanted' }))).toMatchObject({ st: 'wanted' });
+    expect(parsePose(ride(5, [0, 0, 0, 1], { st: 'activity' }))).toMatchObject({ st: 'activity' });
+    expect(parsePose(seat(5, { st: 'typing' }))).toMatchObject({ st: 'typing' });
+    const odd = parsePose({ ...foot(1, 2), st: '<b>boss</b>' })!;
+    expect(odd).not.toBeNull();
+    expect('st' in odd).toBe(false);
+    // Blending keeps the nearer update's status.
+    expect(blendPose(foot(0, 0, 0, { st: 'down' }), foot(1, 0), 0.25).st).toBe('down');
+    expect(blendPose(seat(0, { st: 'typing' }), seat(1), 0.75).st).toBeUndefined();
   });
 });
 

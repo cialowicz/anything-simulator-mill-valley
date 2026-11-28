@@ -44,7 +44,12 @@ export type NetFx =
   /** A blast; `big`, a vehicle blowing up; `sh`, a tank shell. */
   | { k: 'blast'; at: Triple; big?: 1; sh?: 1 }
   /** The horn, or (`bell`) a bicycle's bell, where the player is. */
-  | { k: 'honk'; bell?: 1 };
+  | { k: 'honk'; bell?: 1 }
+  /** A swing of the bat, a punch, or a claw's swipe or jab: which hand, and where it landed if it hit. */
+  | { k: 'swing'; m: SwingMove; h?: 'l' | 'r'; at?: Triple };
+
+export const swingMoves = ['bat', 'punch', 'swipe', 'jab'] as const;
+export type SwingMove = (typeof swingMoves)[number];
 
 /** A rocket in flight: where it is and its velocity. */
 export type NetRocket = [number, number, number, number, number, number];
@@ -119,6 +124,11 @@ export class FxOutbox {
     this.add(bell ? { k: 'honk', bell: 1 } : { k: 'honk' });
   }
 
+  /** A swing of the bat, a punch or a claw, and where it landed if it hit something. */
+  swing(s: { move: SwingMove; hand?: 'left' | 'right'; at?: { x: number; y: number; z: number } }) {
+    this.add({ k: 'swing', m: s.move, ...(s.hand ? { h: s.hand === 'left' ? ('l' as const) : ('r' as const) } : {}), ...(s.at ? { at: triple(s.at) } : {}) });
+  }
+
   /** What to send with this pose, and the outbox empties. */
   take(): NetFx[] {
     const list = this.list;
@@ -134,7 +144,7 @@ export class FxOutbox {
       if (n > outboxRules.perWeapon) keep[i] = false;
     }
     const kept = list.filter((_, i) => keep[i]);
-    // Over the cap, the oldest shots go first; blasts and horns stay.
+    // Over the cap, the oldest shots go first; blasts, horns and swings stay.
     while (kept.length > outboxRules.fx) {
       const i = kept.findIndex((f) => f.k === 'shot');
       kept.splice(i >= 0 ? i : 0, 1);
@@ -197,6 +207,11 @@ export function parseFx(v: unknown): NetFx[] | null {
     } else if (o.k === 'honk') {
       if (o.bell !== undefined && o.bell !== 1) return null;
       out.push(o.bell ? { k: 'honk', bell: 1 } : { k: 'honk' });
+    } else if (o.k === 'swing') {
+      if (!(swingMoves as readonly unknown[]).includes(o.m)) return null;
+      if (o.h !== undefined && o.h !== 'l' && o.h !== 'r') return null;
+      if (o.at !== undefined && !point(o.at)) return null;
+      out.push({ k: 'swing', m: o.m as SwingMove, ...(o.h !== undefined ? { h: o.h as 'l' | 'r' } : {}), ...(o.at !== undefined ? { at: [o.at[0], o.at[1], o.at[2]] as Triple } : {}) });
     } else return null;
   }
   return out;

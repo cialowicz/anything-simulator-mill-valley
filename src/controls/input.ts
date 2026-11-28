@@ -2,8 +2,11 @@ import { Simulation } from '../gameplay/simulation';
 import type { WeaponId } from '../gameplay/weapons';
 import { inputMode, playMode } from './input-mode';
 
-/** `extra` maps key codes to actions, like H for the horn or Tab for the map. */
-export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra: Record<string, () => void> = {}) {
+/**
+ * `extra` maps key codes to actions, like H for the horn or Tab for the map. `intercept` may
+ * take a key first (as the emote picker takes 1–4), returning true when it did.
+ */
+export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra: Record<string, () => void> = {}, intercept?: (code: string) => boolean) {
   const keys = new Set<string>();
   // A quick tap can go down and up between two simulation steps. Hold released keys
   // until a step has seen them, so taps (like a jump) are never lost.
@@ -93,6 +96,7 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     released.delete(code);
     seen.delete(code);
     if (repeat) return;
+    if (intercept?.(code)) return;
     if (code === 'KeyE') game.interact();
     if (code === 'KeyV') game.toggleView();
     // Delete (labelled delete on a Mac, which sends Backspace) resets.

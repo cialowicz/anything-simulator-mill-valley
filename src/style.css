@@ -156,6 +156,27 @@ dl.controls dd {
   pointer-events: none;
   text-shadow: 0 1px 3px #0005;
 }
+/* Speed lines at the edges of the view, flying fast (specs/35-graphics.md#speed). Thin pale
+   streaks from the middle out, clear in the center, spinning slowly so they flicker past. */
+#speedlines {
+  position: absolute;
+  inset: -25%;
+  opacity: 0;
+  background: repeating-conic-gradient(from 0deg, #fff0 0deg 2.2deg, #ffffff38 2.6deg, #fff0 3deg 7.5deg);
+  mask-image: radial-gradient(closest-side, #0000 48%, #000a 78%, #000 100%);
+  -webkit-mask-image: radial-gradient(closest-side, #0000 48%, #000a 78%, #000 100%);
+  animation: speedlines 0.6s steps(6) infinite;
+}
+@keyframes speedlines {
+  to {
+    transform: rotate(7.5deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #speedlines {
+    animation: none;
+  }
+}
 .instrument,
 #keys,
 #prompt {

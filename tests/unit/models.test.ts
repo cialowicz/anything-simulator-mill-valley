@@ -818,6 +818,25 @@ describe('headlight pools', () => {
     expect(carModel(bicycle).halos?.vertexCount ?? 0).toBe(0);
   });
 
+  it('give every car and motorcycle red brake lamps on its tail, over the taillights, and a bicycle none', () => {
+    for (const spec of lit) {
+      const model = carModel(spec);
+      const b = model.brakes!;
+      expect(b?.vertexCount, spec.style).toBeGreaterThan(0);
+      const lamps = model.lamps!;
+      let tail = -Infinity;
+      for (let v = 0; v < lamps.vertexCount; v++) if (lamps.colors[v * 4] > 200 && lamps.colors[v * 4 + 1] < 100) tail = Math.max(tail, lamps.positions[v * 3 + 2]);
+      for (let v = 0; v < b.vertexCount; v++) {
+        // Red, and at the very back, just behind the taillights so it shows over them.
+        expect(b.colors[v * 4], spec.style).toBeGreaterThan(200);
+        expect(b.colors[v * 4 + 1], spec.style).toBeLessThan(100);
+        expect(b.positions[v * 3 + 2], spec.style).toBeGreaterThan(tail - 0.08);
+      }
+    }
+    const bicycle = bikes.find((s) => s.bike === 'bicycle')!;
+    expect(carModel(bicycle).brakes?.vertexCount ?? 0).toBe(0);
+  });
+
   it('lie on the road ahead of every car and motorcycle, and fade out at their edges', () => {
     for (const spec of lit) {
       const model = carModel(spec);
