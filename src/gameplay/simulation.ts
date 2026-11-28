@@ -620,6 +620,14 @@ export class Simulation {
     if (!p || !p.spec.retract || p.gear >= 1 || !p.airborne || p.crashed) return false;
     return p.clearance < gearRules.warnHeight && p.body.velocity.y < -gearRules.warnSink;
   }
+  /** Passenger seats free in the car you drive, for a fare or a hiker (specs/42-jobs.md): not on a bike, and not ones your recruits sit in. */
+  get seats() {
+    const c = this.current;
+    if (!c || c.spec.kind !== 'car' || c.spec.bike) return 0;
+    const recruits = this.police?.recruits().filter((o) => o.riding).length ?? 0;
+    return Math.max(0, c.spec.seats - 1 - recruits);
+  }
+
   get car() {
     const p = this.current?.physics;
     return p instanceof Car ? p : undefined;

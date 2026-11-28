@@ -6,9 +6,13 @@ import type { Line } from './dialogue';
 import type { ActivityMap, Gate, PhotoSpot } from './activity-map';
 
 export type Medal = 'gold' | 'silver' | 'bronze';
-export type GiverId = 'maya' | 'gio';
+export const giverIds = ['maya', 'gio', 'lou', 'dana'] as const;
+export type GiverId = (typeof giverIds)[number];
 
-export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio' };
+export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana' };
+
+/** Jobs that carry someone: a taxi fare, or a hurt hiker in the ambulance (specs/42-jobs.md). */
+export type FareJob = 'taxi' | 'ambulance';
 
 export const activityRules = {
   storageKey: 'anything-simulator.activities.v1',
@@ -18,6 +22,9 @@ export const activityRules = {
   dog: { circle: 90, offset: 45, bark: 8, find: 3, follow: 8, behind: 2, home: 6 },
   pizza: { shift: 5, near: 400, far: 1800, speed: 9, extra: 25, reach: 10, stopSpeed: 2 },
   photo: { reach: 25, aim: (30 * Math.PI) / 180 },
+  /** Fares: shift length, how far the pick-up is, m, the ride's length, m (taxi), the route speed and extra seconds of the limits, and how close and slow to stop, m and m/s. */
+  taxi: { shift: 5, near: 300, far: 1200, trip: [500, 2500] as const, speed: 10, extra: 30, patience: 60, pick: 10, drop: 12, stopSpeed: 2 },
+  ambulance: { shift: 3, near: 300, far: 2000, speed: 11, extra: 20, pick: 15, drop: 15, stopSpeed: 2 },
 };
 
 export interface ActivityHost {
@@ -29,6 +36,8 @@ export interface ActivityHost {
   plane: unknown;
   active: { x: number; z: number; yaw: number; speed: number };
   message(text: string, seconds?: number): void;
+  /** Passenger seats free in the car you drive (not a bike, boat or airplane); 1 with any car when not told. */
+  seats?: number;
   /** Sets the vehicle you're driving down at rest at (x, z) facing `yaw`; false if it can't be. */
   placeVehicle(x: number, z: number, yaw: number): boolean;
 }
@@ -38,7 +47,16 @@ export interface ActivityProgress {
   trials: Record<string, { best: number; medal: Medal | null; splits?: number[] }>;
   rescues: number;
   pizzas: { delivered: number; stars: number; bestShift: number };
+  /** Fares and calls taken in all, their stars, and the most in one shift. */
+  taxi: ShiftTotals;
+  ambulance: ShiftTotals;
   photos: string[];
+}
+
+export interface ShiftTotals {
+  runs: number;
+  stars: number;
+  bestShift: number;
 }
 
 interface StorageLike {
@@ -59,9 +77,29 @@ type Running =
       split: number | null;
     }
   | { kind: 'dog'; found: boolean; circle: { x: number; z: number }; bark: number }
-  | { kind: 'pizza'; target: { x: number; z: number }; left: number; limit: number; done: number; stars: number; orders: number };
+  | { kind: 'pizza'; target: { x: number; z: number }; left: number; limit: number; done: number; stars: number; orders: number }
+  | {
+      kind: 'fare';
+      job: FareJob;
+      /** Going to pick them up, or carrying them. */
+      phase: 'pickup' | 'ride';
+      pick: { x: number; z: number };
+      drop: { x: number; z: number; name: string };
+      left: number;
+      limit: number;
+      done: number;
+      stars: number;
+      orders: number;
+    };
 
-const freshProgress = (): ActivityProgress => ({ trials: {}, rescues: 0, pizzas: { delivered: 0, stars: 0, bestShift: 0 }, photos: [] });
+const freshProgress = (): ActivityProgress => ({
+  trials: {},
+  rescues: 0,
+  pizzas: { delivered: 0, stars: 0, bestShift: 0 },
+  taxi: { runs: 0, stars: 0, bestShift: 0 },
+  ambulance: { runs: 0, stars: 0, bestShift: 0 },
+  photos: [],
+});
 const isCount = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1e6;
 
 /** Saved progress; anything unreadable or out of range is dropped, the rest kept. */
@@ -96,6 +134,10 @@ export function loadActivityProgress(storage: StorageLike | undefined, map?: Act
   const p = raw.pizzas as Record<string, unknown> | undefined;
   if (p && isCount(p.delivered) && isCount(p.stars) && isCount(p.bestShift))
     out.pizzas = { delivered: p.delivered as number, stars: p.stars as number, bestShift: p.bestShift as number };
+  for (const job of ['taxi', 'ambulance'] as const) {
+    const t = raw[job] as Record<string, unknown> | undefined;
+    if (t && isCount(t.runs) && isCount(t.stars) && isCount(t.bestShift)) out[job] = { runs: t.runs as number, stars: t.stars as number, bestShift: t.bestShift as number };
+  }
   if (Array.isArray(raw.photos))
     out.photos = [...new Set(raw.photos.filter((id): id is string => typeof id === 'string' && (!map || map.photos.some((s) => s.id === id))))];
   return out;
@@ -179,7 +221,7 @@ export class Activities {
   talkable(host: ActivityHost): { id: GiverId; distance: number } | undefined {
     if (host.mode !== 'foot' || host.helpless) return;
     let best: { id: GiverId; distance: number } | undefined;
-    for (const id of ['maya', 'gio'] as const) {
+    for (const id of giverIds) {
       const p = this.map[id];
       const d = Math.hypot(p.x - host.active.x, p.z - host.active.z);
       if (d <= (best?.distance ?? activityRules.talk)) best = { id, distance: d };
@@ -189,8 +231,10 @@ export class Activities {
 
   /** Whether someone has something for you (a blue "?"). */
   hasNews(id: GiverId) {
-    if (id === 'maya') return this.running?.kind !== 'dog';
-    return this.running?.kind !== 'pizza';
+    const r = this.running;
+    if (id === 'maya') return r?.kind !== 'dog';
+    if (id === 'gio') return r?.kind !== 'pizza';
+    return !(r?.kind === 'fare' && r.job === (id === 'lou' ? 'taxi' : 'ambulance'));
   }
 
   conversation(id: GiverId, name: string): Line[] {
@@ -209,6 +253,36 @@ export class Activities {
           ],
         },
         { text: "Thank you! I'll mark where people saw him. When you get close, listen for barking!" },
+      ];
+    }
+    if (id === 'lou') {
+      if (r?.kind === 'fare' && r.job === 'taxi') return [{ text: 'The meter is running, kid! Go, go!' }];
+      const t = this.progress.taxi;
+      return [
+        { text: t.runs ? `${name}! My favorite driver. ${t.runs} fares so far!` : `Hey there, I'm Lou. I run the cabs in this town, and every one of my drivers is out sick.` },
+        {
+          text: `I've got ${activityRules.taxi.shift} fares waiting. Pick them up anywhere you like, as long as there's a seat for them. Can you drive?`,
+          choices: [
+            { label: "Let's roll!", next: 2 },
+            { label: 'Not now', next: 3 },
+          ],
+        },
+        { text: "Great! First fare is waiting at the curb. Pick them up, then take them where they say. Don't dawdle, they tip by the minute!" },
+      ];
+    }
+    if (id === 'dana') {
+      if (r?.kind === 'fare' && r.job === 'ambulance') return [{ text: 'Hurry, someone needs help out there!' }];
+      const t = this.progress.ambulance;
+      return [
+        { text: t.runs ? `${name}, good to see you. ${t.runs} hikers rescued so far!` : `Hi, I'm Dana, a paramedic. Our ambulance is in the shop, and hikers keep twisting their ankles on the trails.` },
+        {
+          text: `I've got ${activityRules.ambulance.shift} calls. Find each hiker, get them in your car, and bring them back here to me. Will you help?`,
+          choices: [
+            { label: "I'm on it!", next: 2 },
+            { label: 'Maybe later', next: 3 },
+          ],
+        },
+        { text: "Thank you! The first one is on the map. Stop right beside them and they'll climb in." },
       ];
     }
     if (r?.kind === 'pizza') return [{ text: 'Go, go, go! The pizza is getting cold!' }];
@@ -233,6 +307,7 @@ export class Activities {
     if (!agreed) return;
     if (id === 'maya' && this.running?.kind !== 'dog') this.startDog(host);
     else if (id === 'gio' && this.running?.kind !== 'pizza') this.startPizza(host);
+    else if ((id === 'lou' || id === 'dana') && this.hasNews(id)) this.startFares(id === 'lou' ? 'taxi' : 'ambulance', host);
   }
 
   // -------------------------------------------------------------------------------------
@@ -244,6 +319,7 @@ export class Activities {
     const r = this.running;
     this.running = null;
     if (r.kind === 'pizza') this.endShift(r);
+    if (r.kind === 'fare') this.endFares(r);
     if (r.kind === 'trial') this.again = { trial: r.trial, left: activityRules.trial.again };
     host.message(why, 3);
     this.onChange?.();
@@ -265,6 +341,7 @@ export class Activities {
     if (!r) this.armTrials(dt, host);
     else if (r.kind === 'trial') this.trial(dt, host, r);
     else if (r.kind === 'pizza') this.pizza(dt, host, r);
+    else if (r.kind === 'fare') this.fare(dt, host, r);
     if (this.dog) this.biscuit(dt, host);
   }
 
@@ -496,6 +573,119 @@ export class Activities {
     this.save();
   }
 
+  // Taxi and ambulance -----------------------------------------------------------------
+
+  /** The time limit for a leg of `meters` by road. */
+  private limit(meters: number, job: FareJob) {
+    const R = activityRules[job];
+    return Math.ceil((meters / R.speed + R.extra) / 5) * 5;
+  }
+
+  private meters(a: { x: number; z: number }, b: { x: number; z: number }) {
+    return this.route(a, b) ?? Math.hypot(a.x - b.x, a.z - b.z) * 1.4;
+  }
+
+  /** The next fare or call from where you are: where to pick them up, and where they're going. */
+  private nextFare(job: FareJob, host: ActivityHost, orders: number) {
+    const a = host.active;
+    const pick = (list: { x: number; z: number }[], from: { x: number; z: number }, near: number, far: number, seed: number) => {
+      const ok = list.filter((q) => {
+        const d = Math.hypot(q.x - from.x, q.z - from.z);
+        return d >= near && d <= far;
+      });
+      return ok.length ? ok[Math.floor(hashed(seed) * ok.length)] : null;
+    };
+    const p = this.progress[job];
+    if (job === 'taxi') {
+      const T = activityRules.taxi;
+      const at = pick(this.map.houses, a, T.near, T.far, p.runs * 31 + orders * 7);
+      if (!at) return null;
+      const to = pick(this.map.places, at, T.trip[0], T.trip[1], p.runs * 17 + orders * 13 + 5) as { x: number; z: number; name: string } | null;
+      if (!to) return null;
+      return { pick: { x: at.x, z: at.z }, drop: to, limit: this.limit(this.meters(a, at), 'taxi') + T.patience };
+    }
+    const A = activityRules.ambulance;
+    const d = this.map.dana;
+    const hiker = pick(this.map.hikers, d, A.near, A.far, p.runs * 29 + orders * 11 + 3) as (typeof this.map.hikers)[number] | null;
+    if (!hiker) return null;
+    return { pick: { x: hiker.x, z: hiker.z }, drop: { x: d.x, z: d.z, name: 'Dana' }, limit: this.limit(this.meters(a, hiker.curb), 'ambulance') };
+  }
+
+  private startFares(job: FareJob, host: ActivityHost) {
+    const f = this.nextFare(job, host, 0);
+    if (!f) return;
+    this.begin({ kind: 'fare', job, phase: 'pickup', pick: f.pick, drop: f.drop, left: f.limit, limit: f.limit, done: 0, stars: 0, orders: 1 }, host);
+    host.message(job === 'taxi' ? 'A fare is waiting at the curb!' : 'A hiker needs help! Find them on the map.', 3);
+  }
+
+  private fare(dt: number, host: ActivityHost, r: Extract<Running, { kind: 'fare' }>) {
+    const R = activityRules[r.job];
+    r.left -= dt;
+    if (r.left <= 0) {
+      this.running = null;
+      host.message(
+        r.job === 'taxi'
+          ? `Too slow! Your fare got out and walked. Shift over: ${r.done} fare${r.done === 1 ? '' : 's'}.`
+          : `Too late: the hiker was picked up by a helicopter instead. Shift over: ${r.done} rescued.`,
+        4,
+      );
+      this.endFares(r);
+      return;
+    }
+    if (host.plane) return;
+    const a = host.active;
+    const slow = Math.abs(a.speed) <= R.stopSpeed;
+    if (r.phase === 'pickup') {
+      if (Math.hypot(r.pick.x - a.x, r.pick.z - a.z) > R.pick || !slow) return;
+      const seats = host.car ? (host.seats ?? 1) : 0;
+      if (seats < 1) {
+        if (host.time - this.askedSeat > 5) {
+          this.askedSeat = host.time;
+          host.message(r.job === 'taxi' ? "You'll need a car with room for me!" : 'They need a car with a seat to lie back in!', 3);
+        }
+        return;
+      }
+      // Aboard: now to the drop-off, against a new clock.
+      const limit = this.limit(this.meters(r.pick, r.drop), r.job);
+      Object.assign(r, { phase: 'ride', left: limit, limit });
+      host.message(r.job === 'taxi' ? `Hop in! To ${r.drop.name}, please.` : 'The hiker is aboard. Get them to Dana!', 3);
+      this.onChange?.();
+      return;
+    }
+    if (Math.hypot(r.drop.x - a.x, r.drop.z - a.z) > R.drop || !slow) return;
+    const stars = r.left >= r.limit / 2 ? 3 : r.left >= r.limit / 4 ? 2 : 1;
+    r.done++;
+    r.stars += stars;
+    const totals = this.progress[r.job];
+    totals.runs++;
+    totals.stars += stars;
+    const thanks = r.job === 'taxi' ? (stars === 3 ? 'Great ride!' : stars === 2 ? 'Thanks!' : 'Finally…') : stars === 3 ? 'Just in time!' : stars === 2 ? 'Well done.' : 'Phew, made it.';
+    if (r.done >= R.shift) {
+      this.running = null;
+      host.message(`${thanks} ${stars} stars. Shift complete: ${r.stars} stars!`, 4);
+      this.endFares(r);
+      return;
+    }
+    const next = this.nextFare(r.job, host, r.orders);
+    if (!next) {
+      this.running = null;
+      host.message(`${thanks} ${stars} stars. That's all for today.`, 4);
+      this.endFares(r);
+      return;
+    }
+    Object.assign(r, { phase: 'pickup', pick: next.pick, drop: next.drop, left: next.limit, limit: next.limit, orders: r.orders + 1 });
+    host.message(`${thanks} ${stars} stars. ${r.job === 'taxi' ? 'Next fare' : 'Next call'}: ${r.done + 1} / ${R.shift}`, 3.5);
+    this.save();
+  }
+
+  private askedSeat = -Infinity;
+
+  private endFares(r: Extract<Running, { kind: 'fare' }>) {
+    const t = this.progress[r.job];
+    t.bestShift = Math.max(t.bestShift, r.done);
+    this.save();
+  }
+
   // Photos ----------------------------------------------------------------------------
 
   /** P: a photo if you're at a spot facing its subject; otherwise a hint. */
@@ -544,6 +734,17 @@ export class Activities {
       return { text: 'Find Biscuit · listen for barking', target: { ...r.circle, label: 'Search here', radius: activityRules.dog.circle } };
     }
     void host;
+    if (r.kind === 'fare') {
+      const R = activityRules[r.job];
+      const clock = `${clockTime(Math.max(0, r.left)).replace(/\.\d$/, '')} left · ${r.done + 1} / ${R.shift}`;
+      if (r.phase === 'pickup')
+        return r.job === 'taxi'
+          ? { text: `Pick up your fare · ${clock}`, target: { ...r.pick, label: 'Fare' } }
+          : { text: `Reach the hurt hiker · ${clock}`, target: { ...r.pick, label: 'Hiker' } };
+      return r.job === 'taxi'
+        ? { text: `Drive your fare to ${r.drop.name} · ${clock}`, target: { x: r.drop.x, z: r.drop.z, label: r.drop.name } }
+        : { text: `Bring the hiker to Dana · ${clock}`, target: { x: r.drop.x, z: r.drop.z, label: 'Dana' } };
+    }
     return {
       text: `Deliver the pizza · ${clockTime(Math.max(0, r.left)).replace(/\.\d$/, '')} left · ${r.done + 1} / ${activityRules.pizza.shift}`,
       target: { ...r.target, label: 'Delivery' },
@@ -555,7 +756,7 @@ export class Activities {
     return [
       ...this.map.trials.map((t) => ({ x: t.start.x, z: t.start.z, kind: 'trial' as const, done: Boolean(this.progress.trials[t.id]?.medal) })),
       ...this.map.photos.map((p) => ({ x: p.x, z: p.z, kind: 'photo' as const, done: this.progress.photos.includes(p.id) })),
-      ...(['maya', 'gio'] as const).map((id) => ({ x: this.map[id].x, z: this.map[id].z, kind: 'giver' as const, done: !this.hasNews(id) })),
+      ...giverIds.map((id) => ({ x: this.map[id].x, z: this.map[id].z, kind: 'giver' as const, done: !this.hasNews(id) })),
     ];
   }
 
@@ -568,6 +769,8 @@ export class Activities {
       }),
       rescues: p.rescues ? `Biscuit found ${p.rescues} time${p.rescues > 1 ? 's' : ''}` : 'Biscuit is safe at home (for now)',
       pizzas: p.pizzas.delivered ? `${p.pizzas.delivered} pizza${p.pizzas.delivered > 1 ? 's' : ''} delivered · ${p.pizzas.stars} stars · best shift ${p.pizzas.bestShift}` : 'No pizzas delivered yet',
+      taxi: p.taxi.runs ? `${p.taxi.runs} fare${p.taxi.runs > 1 ? 's' : ''} driven · ${p.taxi.stars} stars · best shift ${p.taxi.bestShift}` : 'No fares driven yet',
+      ambulance: p.ambulance.runs ? `${p.ambulance.runs} hiker${p.ambulance.runs > 1 ? 's' : ''} rescued · ${p.ambulance.stars} stars · best shift ${p.ambulance.bestShift}` : 'No hikers rescued yet',
       photos: `${p.photos.length} / ${this.map.photos.length}`,
     };
   }

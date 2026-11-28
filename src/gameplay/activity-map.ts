@@ -41,6 +41,13 @@ export interface ActivityMap {
   gio: Point & { yaw: number; shop: string };
   /** Curbside delivery points in front of houses. */
   houses: Point[];
+  /** Lou the cab dispatcher at a gas station, and Dana the paramedic at a fire station (specs/42-jobs.md). */
+  lou: Point & { yaw: number; shop: string };
+  dana: Point & { yaw: number; shop: string };
+  /** Named places in town a taxi fare goes to, at the curb in front. */
+  places: (Point & { name: string })[];
+  /** Where a hiker may be hurt: parks, playgrounds and trails a few meters off a street (`curb`). */
+  hikers: (Point & { curb: Point })[];
   photos: PhotoSpot[];
 }
 
@@ -303,5 +310,29 @@ export function activityMap(world: MillValley): ActivityMap {
     const curb = world.streetNear(c.x, c.z, 35);
     if (curb && world.terrain.heightAt(curb.x, curb.z) > 0.5) houses.push(curb);
   });
-  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world) };
+  // Job givers by the real places nearest downtown, facing the street.
+  const giver = (kind: string, fallback: string) => {
+    const poi = world.pois.filter((p) => p.kind === kind).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0] ?? { x: -60, z: 60, name: fallback };
+    const spot = clearSpot(world, poi, [], { min: 2, max: 30 }) ?? poi;
+    const curb = world.streetNear(spot.x, spot.z, 40);
+    return { ...spot, yaw: curb ? Math.atan2(spot.x - curb.x, spot.z - curb.z) : 0, shop: poi.name || fallback };
+  };
+  const lou = giver('fuel', 'the gas station');
+  const dana = giver('fire_station', 'the fire station');
+  // Where fares go: named places, at the curb in front.
+  const destinations = new Set(['cafe', 'restaurant', 'school', 'library', 'park', 'post_office', 'museum', 'townhall']);
+  const places: (Point & { name: string })[] = [];
+  for (const poi of world.pois) {
+    if (!destinations.has(poi.kind) || !poi.name) continue;
+    const curb = world.streetNear(poi.x, poi.z, 60);
+    if (curb && world.terrain.heightAt(curb.x, curb.z) > 0.5 && !places.some((q) => q.name === poi.name)) places.push({ x: curb.x, z: curb.z, name: poi.name });
+  }
+  // Hurt hikers: off the road but within a few meters of a street a car can stop on.
+  const hikers: (Point & { curb: Point })[] = [];
+  for (const q of raw) {
+    const curb = world.streetNear(q.x, q.z, 12);
+    if (!curb || hikers.some((h) => dist(h, q) < 60) || world.roadAt(q.x, q.z) || world.terrain.heightAt(q.x, q.z) < 0.5) continue;
+    hikers.push({ x: q.x, z: q.z, curb: { x: curb.x, z: curb.z } });
+  }
+  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers };
 }

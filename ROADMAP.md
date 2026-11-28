@@ -138,6 +138,7 @@
 - [Rain on the windshield](specs/35-graphics.md#rain-on-the-windshield) — From the seat of a closed car or a cockpit in the rain, drops bead on the glass, run down it or blow up it at speed, and a car's wipers sweep them away.
 - [Cloud shadows](specs/35-graphics.md#cloud-shadows) — The sky's clouds drift with the wind, and their soft shadows slide over the hills, streets and roofs by day.
 - [Recruits](specs/29-police.md#recruits) — Ask up to two officers at the station along: they follow you with pistols drawn, ride in your car, shoot monsters, and go back when you send them or get busted.
+- [Taxi and ambulance jobs](specs/42-jobs.md) — Lou at the gas station hands out taxi shifts (pick up fares at the curb, drive them to real places for stars) and Dana the paramedic sends you after hurt hikers to bring back to the fire station.
 
 ## In progress
 
