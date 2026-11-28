@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { boatDeck, hullShape, specs, type BoatSpec, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { boatModel } from '../../src/world/models/boats';
 import { gradient, MeshData, type Vec3 } from '../../src/world/lowpoly';
-import { wheelRoom } from '../../src/world/models/vehicles';
+import { vehicleModel, wheelRoom } from '../../src/world/models/vehicles';
 import {
   eyePupil,
   eyeWhite,
@@ -262,6 +262,21 @@ describe('no flickering faces', () => {
       expect([...new Set(zFighting(carModel(spec).body))]).toEqual([]);
     },
   );
+});
+
+describe('every vehicle model', () => {
+  // An aircraft's lights are uploaded whenever it has them, and an empty mesh can't be: the game
+  // failed to start when the hang glider, which has none, got empty ones.
+  it.each(Object.entries(specs))('%s has no empty light meshes', (_, spec) => {
+    const empty: string[] = [];
+    const visit = (value: unknown, path: string) => {
+      if (value instanceof MeshData) {
+        if (value.vertexCount === 0 && path.startsWith('navLights')) empty.push(path);
+      } else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) visit(v, path ? `${path}.${k}` : k);
+    };
+    visit(vehicleModel(spec), '');
+    expect(empty).toEqual([]);
+  });
 });
 
 describe('plane models', () => {

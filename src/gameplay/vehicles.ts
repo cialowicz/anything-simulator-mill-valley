@@ -420,10 +420,10 @@ export function postureOf(style: CarStyle | BoatStyle): Posture {
 
 /**
  * Whether the driver is drawn riding it, seen from outside: astride a bike, at a boat's helm,
- * or in an open car's seat. Inside a closed car or an airplane, they're out of sight.
+ * in an open car's seat, or under a hang glider. Inside a closed car or an airplane, they're out of sight.
  */
 export function ridesInView(spec: VehicleSpec) {
-  return spec.kind === 'boat' || (spec.kind === 'car' && (Boolean(spec.bike) || Boolean(spec.open)));
+  return spec.kind === 'boat' || (spec.kind === 'car' && (Boolean(spec.bike) || Boolean(spec.open))) || (spec.kind === 'plane' && Boolean(spec.feet));
 }
 
 /** Balance lean for a speed (m/s) and turning rate (rad/s, positive left), clamped to 45°. */

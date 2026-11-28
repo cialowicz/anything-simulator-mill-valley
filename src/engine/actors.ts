@@ -171,6 +171,18 @@ export function aimTurret(rig: VehicleRig, yaw: number, pitch: number) {
 }
 
 /** A vehicle entity tree: body plus separately animated wheels and propeller. */
+/** A hang glider's harness points in the world (see `VehicleActor.harness`), or null for anything else. */
+export function harnessIn(rig: VehicleRig) {
+  const h = (rig.model as Partial<{ harness: { stand: [number, number, number]; prone: [number, number, number] } }>).harness;
+  if (!h) return null;
+  const m = rig.root.getWorldTransform();
+  const stand = new Vec3(),
+    prone = new Vec3();
+  m.transformPoint(new Vec3(...h.stand), stand);
+  m.transformPoint(new Vec3(...h.prone), prone);
+  return { stand, prone, rotation: rig.root.getRotation().clone() };
+}
+
 export class VehicleRig {
   readonly root: Entity;
   readonly wheels: Entity[] = [];
@@ -632,6 +644,14 @@ export class PlayerVehicleActor {
     return { point, rotation: this.rig.root.getRotation().clone() };
   }
 
+  /**
+   * Under a hang glider: where your hips go standing on the ground and lying in the harness in
+   * the air, in the world, and the glider's rotation.
+   */
+  get harness() {
+    return harnessIn(this.rig);
+  }
+
   /** An aircraft's lights that are lit right now (for tests), or null without any. */
   get navLit() {
     return this.rig.nav?.lit ?? null;
@@ -1046,6 +1066,30 @@ export class WalkerActor {
     });
     this.person.apply(pose);
     this.person.sit(saddle.point, saddle.rotation);
+    this.lift = 0;
+  }
+
+  /**
+   * Under a hang glider (specs/43-flight-challenges.md#the-hang-glider): standing and running
+   * on the ground holding the frame, or lying face down in the harness in the air.
+   */
+  hang(dt: number, harness: { stand: Vec3; prone: Vec3; rotation: Quat }, airborne: boolean, speed: number) {
+    this.person.visible = true;
+    this.hold(null);
+    this.showClaws(false);
+    const pose = this.person.animator.update(dt, {
+      forward: 0,
+      side: 0,
+      airborne: false,
+      vy: 0,
+      swimming: false,
+      height: this.height,
+      riding: { posture: airborne ? 'harness' : 'launch', pedal: airborne ? 0 : Math.abs(speed) * 1.6 },
+    });
+    this.person.apply(pose);
+    // Face down: the body's up turned along the glider's nose.
+    const prone = new Quat().mul2(harness.rotation, new Quat().setFromEulerAngles(-90, 0, 0));
+    this.person.sit(airborne ? harness.prone : harness.stand, airborne ? prone : harness.rotation);
     this.lift = 0;
   }
 

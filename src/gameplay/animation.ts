@@ -129,7 +129,7 @@ export function punchReach(t: number) {
   return t < 0.3 ? smooth(t / 0.3) : 1 - smooth((t - 0.3) / 0.7);
 }
 
-export type Posture = 'bicycle' | 'scooter' | 'dirt' | 'sport' | 'cruiser';
+export type Posture = 'bicycle' | 'scooter' | 'dirt' | 'sport' | 'cruiser' | 'launch' | 'harness';
 
 /** Seated poses: torso lean, hip and knee angles, and arms reaching for the bars. */
 const postures: Record<Posture, { torso: number; head: number; thigh: number; shin: number; arm: number; elbow: number }> = {
@@ -138,6 +138,11 @@ const postures: Record<Posture, { torso: number; head: number; thigh: number; sh
   dirt: { torso: -15, head: 10, thigh: 65, shin: -95, arm: 60, elbow: 40 },
   sport: { torso: -40, head: 28, thigh: 75, shin: -120, arm: 70, elbow: 30 },
   cruiser: { torso: 5, head: -4, thigh: 75, shin: -20, arm: 45, elbow: 10 },
+  // Under a hang glider (specs/43-flight-challenges.md): standing up holding the control frame's
+  // uprights at your shoulders, running as you go; and lying face down in the harness, the
+  // body turned flat by the actor, hands forward on the base bar and the head up to look ahead.
+  launch: { torso: -8, head: 6, thigh: 0, shin: 0, arm: 45, elbow: 95 },
+  harness: { torso: 0, head: 70, thigh: 0, shin: -8, arm: 150, elbow: 25 },
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -993,8 +998,10 @@ export class Animator {
     const p = postures[r.posture];
     this.phase += r.pedal * dt;
     const pedaling = r.posture === 'bicycle';
-    const swing = pedaling ? Math.sin(this.phase) * 22 : 0;
-    const knee = pedaling ? Math.cos(this.phase) * 25 : 0;
+    // Running off a launch: long strides.
+    const running = r.posture === 'launch' && r.pedal > 0;
+    const swing = pedaling ? Math.sin(this.phase) * 22 : running ? Math.sin(this.phase) * 38 : 0;
+    const knee = pedaling ? Math.cos(this.phase) * 25 : running ? -Math.max(0, Math.cos(this.phase)) * 60 : 0;
     const j = blank();
     j.torso = [p.torso, 0, 0];
     j.head = [p.head, 0, 0];

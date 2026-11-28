@@ -173,6 +173,8 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     list.push({ id: 'aim', label: s.armed === 'rockets' ? 'Rockets' : 'Missile', key: 'KeyF', press: 'hold' });
   } else if (s.mode === 'plane' && s.gunner) list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
   else if (s.mode === 'plane' && s.drop) list.push({ id: 'drop', label: 'Drop', key: 'KeyF', press: 'tap' });
+  // A flight challenge R would fly again (specs/43-flight-challenges.md#starting).
+  if (s.mode === 'plane' && s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
   list.push({ id: 'actions', label: '⋯' });
   return list;
 }

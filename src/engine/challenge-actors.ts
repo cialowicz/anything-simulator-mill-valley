@@ -1,0 +1,211 @@
+// What a flight challenge draws (specs/43-flight-challenges.md#whats-in-a-course): its gold
+// rings (the next two bright), red balloons, the bullseye target with a windsock, and each
+// thermal as a tall column of pale motes spiraling up.
+import { Entity, type AppBase, type Mesh } from 'playcanvas';
+import { MeshData, type Vec3 } from '../world/lowpoly';
+import { drapePolygon, type DrapePoint } from '../world/drape';
+import type { MillValley, Terrain } from '../world/map';
+import { propModel } from '../world/models';
+import type { Activities } from '../gameplay/activities';
+import { airRules } from '../gameplay/air';
+import { challengeRules, type Course } from '../gameplay/challenges';
+import { glowMaterial, haloMaterial, meshEntity, toMesh } from './meshes';
+import { roadSurfaceMaterial } from './world-render';
+
+/** A hoop standing up, its hole `radius` across, facing along -z. */
+function ringModel(radius: number, color: number) {
+  const m = new MeshData();
+  const thick = 0.35;
+  const around = 28,
+    sides = 6;
+  const rings: Vec3[][] = [];
+  for (let k = 0; k <= around; k++) {
+    const a = (k / around) * Math.PI * 2;
+    const cx = Math.cos(a) * (radius + thick),
+      cy = Math.sin(a) * (radius + thick);
+    rings.push(
+      Array.from({ length: sides }, (_, s): Vec3 => {
+        const b = (s / sides) * Math.PI * 2;
+        const out = Math.cos(b) * thick;
+        return [cx + Math.cos(a) * out, cy + Math.sin(a) * out, Math.sin(b) * thick];
+      }),
+    );
+  }
+  m.tube(rings, color, { caps: false });
+  return m;
+}
+
+/** A red balloon, 3 m across, its middle at the origin, with its knot and a short string. */
+function balloonModel() {
+  const m = new MeshData();
+  m.blob(0, 0, 0, 1.5, 1.7, 1.5, { bottom: 0xb3261e, top: 0xf0473a }, 7);
+  m.cone([0, -1.62, 0], [0, -1.9, 0], 0.14, 5, 0xb3261e);
+  m.cylinder([0, -1.9, 0], [0, -4.2, 0], 0.02, 0.02, 3, 0xe8e2d4);
+  return m;
+}
+
+/** A small pale mote of rising air. */
+function moteModel() {
+  const m = new MeshData();
+  m.blob(0, 0, 0, 0.45, 0.45, 0.45, 0xd8e4ec, 3);
+  return m;
+}
+
+/**
+ * The bullseye laid on the ground at `t`, its rings red and white out to the target's radius,
+ * draped exactly over the terrain (and over a ball field's paint), in world coordinates.
+ */
+function targetModel(t: { x: number; z: number }, terrain: Terrain) {
+  const m = new MeshData();
+  const R = challengeRules.target;
+  const radii = [R, R * 0.8, R * 0.6, R * 0.4, R * 0.2, R * 0.06, 0];
+  const segments = 36;
+  const at = (r: number, a: number): DrapePoint => ({ x: t.x + Math.cos(a) * r, z: t.z + Math.sin(a) * r, t: 0 });
+  for (let i = 0; i < radii.length - 1; i++) {
+    const color = i % 2 ? 0xf4f1ea : 0xd23a2c;
+    for (let k = 0; k < segments; k++) {
+      const a0 = (k / segments) * Math.PI * 2,
+        a1 = ((k + 1) / segments) * Math.PI * 2;
+      const piece = radii[i + 1] > 0 ? [at(radii[i], a0), at(radii[i], a1), at(radii[i + 1], a1), at(radii[i + 1], a0)] : [at(radii[i], a0), at(radii[i], a1), at(0, 0)];
+      // Counter-clockwise seen from above, as the drape wants.
+      const p = piece;
+      const up = (p[1].z - p[0].z) * (p[2].x - p[0].x) - (p[1].x - p[0].x) * (p[2].z - p[0].z);
+      drapePolygon(m, terrain, 0.1, up < 0 ? p.reverse() : p, color, color, [8, 8]);
+    }
+  }
+  return m;
+}
+
+export class ChallengeRenderer {
+  private meshes = new Map<string, Mesh>();
+  /** What's drawn for the course flying now, built when it starts. */
+  private shown: {
+    course: Course;
+    rings: Entity[];
+    balloons: Entity[];
+    target: Entity | null;
+    sock: Entity | null;
+    motes: { e: Entity; thermal: number; u: number; a: number; r: number }[];
+  } | null = null;
+  private time = 0;
+
+  constructor(
+    private readonly app: AppBase,
+    private readonly world: MillValley,
+    private readonly activities: Activities,
+  ) {}
+
+  private mesh(key: string, build: () => MeshData) {
+    let m = this.meshes.get(key);
+    if (!m) {
+      m = toMesh(this.app.graphicsDevice, build());
+      m.incRefCount();
+      this.meshes.set(key, m);
+    }
+    return m;
+  }
+
+  private groundAt = (x: number, z: number) => this.world.ground(x, z, 1e4).y;
+
+  /** Entities on the root, for each part of the course. */
+  private build(course: Course) {
+    const device = this.app.graphicsDevice;
+    const add = (e: Entity) => (this.app.root.addChild(e), e);
+    const rings = course.rings.map((r) => {
+      const e = add(new Entity('Challenge ring'));
+      e.setPosition(r.x, r.y, r.z);
+      e.setEulerAngles(0, (Math.atan2(-r.dx, -r.dz) * 180) / Math.PI, 0);
+      for (const [key, color, glow] of [
+        ['ring-next', 0xffc93a, true],
+        ['ring-soon', 0xe8a823, false],
+        ['ring-later', 0xb9ad8c, false],
+      ] as const) {
+        const part = meshEntity(device, key, this.mesh(key, () => ringModel(r.radius, color)), { castShadows: false, material: glow ? glowMaterial() : undefined });
+        part.name = key;
+        e.addChild(part);
+      }
+      return e;
+    });
+    const balloons = course.balloons.map((b) => {
+      const e = add(meshEntity(device, 'Challenge balloon', this.mesh('balloon', balloonModel), { castShadows: false }));
+      e.setPosition(b.x, b.y, b.z);
+      return e;
+    });
+    let target: Entity | null = null,
+      sock: Entity | null = null;
+    if (course.target) {
+      // Drawn like the roads and a ball field's paint, so it lies on top of them.
+      target = add(meshEntity(device, 'Landing target', targetModel(course.target, this.world.terrain), { castShadows: false, letGo: true, material: roadSurfaceMaterial() }));
+      const t = course.target;
+      const sx = t.x + challengeRules.target + 6,
+        sz = t.z;
+      sock = add(meshEntity(device, 'Target windsock', this.mesh('sock', () => propModel('windsock')), { castShadows: false }));
+      sock.setPosition(sx, this.groundAt(sx, sz), sz);
+      // The sock streams out downwind (its sock points along +z in the model).
+      const w = course.air.wind;
+      sock.setEulerAngles(0, w ? (Math.atan2(w.x, w.z) * 180) / Math.PI : 90, 0);
+    }
+    const motes: NonNullable<typeof this.shown>['motes'] = [];
+    course.air.thermals.forEach((_, thermal) => {
+      for (let k = 0; k < 90; k++) {
+        const e = add(meshEntity(device, 'Thermal mote', this.mesh('mote', moteModel), { castShadows: false, receiveShadows: false, material: haloMaterial() }));
+        motes.push({ e, thermal, u: (k * 0.618) % 1, a: k * 2.4, r: 0.15 + 0.6 * ((k * 0.377) % 1) });
+      }
+    });
+    this.shown = { course, rings, balloons, target, sock, motes };
+  }
+
+  private clear() {
+    const s = this.shown;
+    if (!s) return;
+    for (const e of [...s.rings, ...s.balloons, ...s.motes.map((m) => m.e), s.target, s.sock]) e?.destroy();
+    this.shown = null;
+  }
+
+  update(dt: number, camera: { x: number; z: number }) {
+    this.time += dt;
+    const r = this.activities.running;
+    const course = r?.kind === 'challenge' ? this.activities.map.courses[r.course] : null;
+    if (!course || !r || r.kind !== 'challenge') return this.clear();
+    if (this.shown?.course !== course) {
+      this.clear();
+      this.build(course);
+    }
+    const s = this.shown!;
+    const run = r.run;
+    // Rings: those flown or skipped are gone; the next one glows, the one after is gold, the rest faint.
+    s.rings.forEach((e, i) => {
+      e.enabled = i >= run.next;
+      if (!e.enabled) return;
+      const look = i === run.next ? 'ring-next' : i === run.next + 1 ? 'ring-soon' : 'ring-later';
+      for (const part of e.children as Entity[]) part.enabled = part.name === look;
+    });
+    s.balloons.forEach((e, i) => {
+      e.enabled = !run.popped.has(i);
+      if (!e.enabled) return;
+      const b = course.balloons[i];
+      e.setPosition(b.x, b.y + Math.sin(this.time * 1.3 + i) * 0.25, b.z);
+    });
+    // Thermals: motes rise at the thermal's lift, spiraling, leaning downwind, near you only.
+    const wind = course.air.wind;
+    for (const m of s.motes) {
+      const t = course.air.thermals[m.thermal];
+      const show = Math.hypot(t.x - camera.x, t.z - camera.z) < 2500;
+      m.e.enabled = show;
+      if (!show) continue;
+      const base = this.groundAt(t.x, t.z);
+      const span = Math.max(50, t.top - base);
+      m.u = (m.u + (t.lift * dt) / span) % 1;
+      const y = base + m.u * span;
+      const lean = wind ? (airRules.lean * (y - base)) / t.lift : 0;
+      const a = m.a + this.time * 0.35 + y * 0.01;
+      const radius = t.radius * m.r;
+      m.e.setPosition(t.x + (wind?.x ?? 0) * lean + Math.cos(a) * radius, y, t.z + (wind?.z ?? 0) * lean + Math.sin(a) * radius);
+      // Fading in at the bottom and out at the top, and growing with distance so the column
+      // stays easy to spot from afar.
+      const fade = Math.min(1, m.u * 6, (1 - m.u) * 6);
+      const size = fade * Math.max(2.5, Math.hypot(m.e.getPosition().x - camera.x, m.e.getPosition().z - camera.z) / 55);
+      m.e.setLocalScale(size, size, size);
+    }
+  }
+}

@@ -299,6 +299,8 @@ export interface SoundState {
   siren?: boolean;
   /** Your turret's motor, and how fast it's slewing as a share of its full rate (specs/39-military-vehicles.md#sounds). */
   turret?: { motor: 'hydraulic' | 'electric'; speed: number };
+  /** Flying the hang glider: how fast it climbs, m/s, for the variometer (specs/43-flight-challenges.md). */
+  vario?: number;
   /** Your F-16's Vulcan is firing, and what its Sidewinders' seeker is doing. */
   vulcan?: boolean;
   seeker?: 'off' | 'search' | 'locking' | 'locked';
@@ -371,6 +373,8 @@ export interface Mix {
   /** The Vulcan's buzz, and the seeker's growl or tone. */
   vulcan: { freq: number; gain: number };
   seeker: { freq: number; gain: number };
+  /** The hang glider's variometer: its beep's pitch (Hz), beeps per second, and loudness. */
+  vario: { freq: number; rate: number; gain: number };
   /** The two nearest NPC sirens, nearest first: loudness, Doppler factor and position. */
   sirens: { gain: number; rate: number; at: Vec }[];
   /** A boat: water hissing past the hull (its band's center, Hz), the hull slapping, and the sails flapping. */
@@ -442,6 +446,7 @@ export function mixFor(s: SoundState): Mix {
     turret: { freq: 100, gain: 0 },
     vulcan: { freq: 100, gain: 0 },
     seeker: { freq: 400, gain: 0 },
+    vario: { freq: 700, rate: 2, gain: 0 },
     sirens: [0, 1].map(() => ({ gain: 0, rate: 1, at: { x: 0, y: 0, z: 0 } })),
     wash: { freq: 400, gain: 0 },
     slap: 0,
@@ -518,6 +523,12 @@ export function mixFor(s: SoundState): Mix {
       if (s.throttle > 0.05) mix.chain = v * 0.06 * pace;
       else if (s.speed > 0.5) mix.freewheel = { rate: (s.speed / wheelCircumference) * pawls, gain: v * (0.05 + 0.07 * pace) };
     }
+  } else if (s.mode === 'plane' && s.plane === 'glider') {
+    // No engine: wind in the wires, rising with airspeed, and the variometer beeping in lift,
+    // faster and higher the faster it climbs.
+    mix.wind = v * Math.min(0.6, 1.2 * (s.speed / 24) ** 2);
+    const climb = s.vario ?? 0;
+    if (climb > 0.25) mix.vario = { freq: 650 + 150 * Math.min(5, climb), rate: 2 + 1.4 * Math.min(5, climb), gain: v * 0.07 };
   } else if (s.mode === 'plane') {
     if (s.plane === 'cessna' || s.plane === 'cub') {
       // The Super Cub's four turns a little faster and sounds a little lighter than the Cessna's.

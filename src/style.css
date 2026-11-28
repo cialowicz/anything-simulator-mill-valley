@@ -1545,6 +1545,54 @@ body.touch-play #chat-feed {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* A flight challenge's results (specs/43-flight-challenges.md#scoring). */
+#challenge-card {
+  position: absolute;
+  top: 6.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+  min-width: 15rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.8rem 1.2rem;
+  background: rgba(21, 34, 30, 0.92);
+  border: 1px solid #f9fde333;
+  border-radius: 9px;
+  font-variant-numeric: tabular-nums;
+}
+#challenge-card .parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.1rem 1.2rem;
+}
+#challenge-card .parts li {
+  display: contents;
+}
+#challenge-card .parts span:last-child {
+  text-align: right;
+  color: #c5e78a;
+}
+#challenge-card .total {
+  font-size: 1.5rem;
+}
+#challenge-card .total.gold {
+  color: #ffd24a;
+}
+#challenge-card .total.silver {
+  color: #dfe6ea;
+}
+#challenge-card .total.bronze {
+  color: #e0a06a;
+}
+#challenge-card .compare {
+  color: #f9fde3bb;
+  font-size: 0.85em;
+}
 #scoreboard .clock {
   color: #c5e78a;
 }

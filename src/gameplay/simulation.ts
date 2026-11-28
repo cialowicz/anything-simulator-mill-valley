@@ -4105,7 +4105,9 @@ export class Simulation {
       const nose = axis(keys, 'ArrowDown', 'ArrowUp') * (this.yoke ? 1 : -1);
       p.controls = { ...aim, ...(nose ? { pitch: nose } : {}), throttle: 0, brake: 0 };
     }
-    p.controls = { ...p.controls, throttle: keys.has('KeyW') ? 1 : 0, yaw: 0, steer: p.onGround ? side : 0, brake: keys.has('KeyS') || keys.has('Space') ? 1 : 0 };
+    // Standing on your feet you hold your ground, unless you're running or already moving off.
+    const standing = p.onGround && !keys.has('KeyW') && Math.abs(p.speed) < 3;
+    p.controls = { ...p.controls, throttle: keys.has('KeyW') ? 1 : 0, yaw: 0, steer: p.onGround ? side : 0, brake: keys.has('KeyS') || keys.has('Space') || standing ? 1 : 0 };
   }
 
   /**

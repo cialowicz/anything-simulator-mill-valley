@@ -31,7 +31,7 @@ describe('the menu text', () => {
   });
 
   it('groups the controls by what you are doing', () => {
-    for (const group of ['On foot', 'Superheroes', 'Driving', 'Flying', 'Helicopters', 'Boats', 'Everywhere']) expect(controls).toContain(`<dt>${group}</dt>`);
+    for (const group of ['On foot', 'Superheroes', 'Driving', 'Flying', 'Hang glider', 'Helicopters', 'Boats', 'Everywhere']) expect(controls).toContain(`<dt>${group}</dt>`);
   });
 
   it('pitches the whole map', () => {
