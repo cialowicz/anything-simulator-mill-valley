@@ -108,6 +108,15 @@ test("L wails a police cruiser's siren, and its V8 burbles", async ({ page, brow
   expect((await sound(page)).siren).toBe(false);
 });
 
+test("the fire engine plays the Humvee's recorded diesel", async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await expect.poll(async () => (await sound(page)).loops).toBe(Object.keys(loops).length);
+  await board(page, 'fire-engine');
+  await expect(page.locator('#mode')).toHaveText('Fire engine');
+  await expect.poll(async () => (await sound(page)).planeLoop).toBe('diesel');
+});
+
 test('a storm rains through the rain model, and drums on the roof from the driver\'s seat but not behind the chase camera', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

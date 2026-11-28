@@ -154,6 +154,7 @@
 - [Long roads drawn piece by piece](specs/09-settings.md#graphics-levels) — Each road is cut where it crosses into the next chunk, so the 2.4 km air base runway (and long highways and trails) shows wherever it's within your radius, instead of only once you're near the chunk at one end or its middle. Lane dashes, runway markings and bridge piers carry on across the cuts.
 - [Ultra graphics](specs/35-graphics.md#ultra-everything-in-view) — A fourth graphics level for computers: High near you, then the whole map out to 40 km, with the roads painted on the far ground, every building in big merged blocks (lit at night) and every tree as a three-sided pyramid, built a few milliseconds a frame. About 67 fps against High's 116 on an M1 over Mt. Tam, and 330 MB more graphics memory.
 - [The sea reaches across the map](specs/35-graphics.md#ultra-everything-in-view) — The flat water past the waves covered only the middle 18 km, from before the map grew, so the sea off Bolinas, the air base and east Richardson Bay showed bare seabed; it now covers the whole map with 40 km to spare.
+- [Diesel trucks](specs/10-sound.md#your-vehicle) — The fire engine, city bus and school bus play the Humvee's recorded V8 diesel instead of the hatchback's inline four.
 
 ## In progress
 

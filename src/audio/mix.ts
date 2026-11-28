@@ -184,7 +184,11 @@ export function engineForStyle(style: CarStyle): EngineProfile {
   switch (style) {
     case 'maluch':
       return engines.twin;
+    // The big trucks all run diesels, and share the Humvee's recording.
     case 'humvee':
+    case 'fireEngine':
+    case 'bus':
+    case 'schoolBus':
       return engines.diesel;
     case 'tank':
       return engines.turbine;
