@@ -219,6 +219,19 @@ describe('a cargo drop', () => {
   });
 });
 
+describe('the jet pack', () => {
+  it('burns full on Thrust, hovers on Hover, flies a challenge again on Retry, and comes off from ⋯ on the ground', () => {
+    const worn: Parameters<typeof touchButtons>[0] = { ...onFoot, jetpack: { flying: false } };
+    const buttons = touchButtons(worn);
+    expect(buttons.find((x) => x.id === 'jump')).toMatchObject({ label: 'Thrust', key: 'Space', press: 'hold' });
+    expect(buttons.find((x) => x.id === 'dive')).toMatchObject({ label: 'Hover', key: 'ShiftLeft', press: 'hold' });
+    expect(buttons.find((x) => x.id === 'fire')).toBeUndefined();
+    expect(touchButtons({ ...worn, retry: true }).find((x) => x.id === 'retry')).toMatchObject({ key: 'KeyR' });
+    expect(touchActions(worn).find((x) => x.id === 'pack')).toMatchObject({ key: 'KeyG' });
+    expect(touchActions({ ...worn, jetpack: { flying: true } }).find((x) => x.id === 'pack')).toBeUndefined();
+  });
+});
+
 describe('the AC-130', () => {
   it('offers the gunner’s seat in ⋯, and a Fire button once there', () => {
     const plane: Parameters<typeof touchButtons>[0] = { ...onFoot, mode: 'plane', gunship: true };

@@ -81,6 +81,8 @@ export interface FootPose {
   bm?: [number, number, number];
   /** Brooding Benevolent Billionaire gliding on his cape, and where his grappling line is hooked. */
   gl?: 1;
+  /** Wearing the jet pack: its thrust (share of full), lean forward and right (rad), and 1 when up on it (specs/43-flight-challenges.md#the-jet-pack). */
+  jp?: [number, number, number, 0 | 1];
   gp?: [number, number, number];
   /** Mr. Hangreen's pounds so far (each new one shows its dust), and a car he holds or has just thrown: model, position, rotation. */
   pd?: number;
@@ -231,6 +233,9 @@ function parseKind(v: unknown): NetPose | null {
       ...(o.wb === 1 ? { wb: 1 as const } : {}),
       ...(o.fl === 1 || o.fl === 2 ? { fl: o.fl } : {}),
       ...(o.gl === 1 ? { gl: 1 as const } : {}),
+      ...(Array.isArray(o.jp) && o.jp.length === 4 && within(o.jp[0], 0, 1) && within(o.jp[1], -1, 1) && within(o.jp[2], -1, 1) && (o.jp[3] === 0 || o.jp[3] === 1)
+        ? { jp: [o.jp[0], o.jp[1], o.jp[2], o.jp[3]] as [number, number, number, 0 | 1] }
+        : {}),
       ...(Number.isInteger(o.pd) && within(o.pd, 0, 1e9) ? { pd: o.pd as number } : {}),
       ...heldCar(o.hc, e),
       ...(within(o.hp, 0, 1) ? { hp: o.hp as number } : {}),

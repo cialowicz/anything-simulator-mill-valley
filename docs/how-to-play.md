@@ -354,6 +354,16 @@ A second hang glider waits on its own launch at **Mayor's Lookout**, on the ridg
 | **Marsh Sweep** | Pop 10 balloons floating low over Bothin Marsh and the shore, in any order, flying slowly to turn tight, then land back on the runway. |
 | **Fort Baker Run** | In a strong wind across the runway, fly 8 rings down the bay and along Sausalito's waterfront, round Cavallo Point, and land short on Fort Baker's parade ground. |
 
+**The jet pack.** Beside the gyrocopter's apron at Richardson Bay Airfield, a **jet pack** hangs on a rack, with **Swift**, the jet pack instructor, next to it. Walk up and press **E** to strap it on. You stay on your feet: hold **Space** to burn it at full thrust and climb, hold **Shift** to hover at your height, and lean with **W**, **A**, **S** and **D** to move off that way; the mouse turns you. Let go of both and you fall, so ease down onto the ground with Shift and short bursts. Coming down too hard hurts, and much too hard knocks you flat. A full tank lasts about two and a half minutes at full thrust, and the HUD shows what's left. Standing on the ground, **G** takes it off and sets it down; it goes back to its rack, refueled, once you're far away.
+
+**Swift's challenges** start on the runway with a full tank, and end with a landing on a pad 20 m across.
+
+| Challenge | What to do |
+| --- | --- |
+| **Runway Rings** | Fly 6 rings up the runway and out over the water, then land on the runway pad. |
+| **Bay Balloons** | Pop 8 balloons floating over the water south of the runway, in any order, and land back on the pad. |
+| **Ridge Hop** | Into the wind, east across the water and up the Tiburon ridge through 4 rings, popping 2 balloons, to land on a pad on the ridge top. |
+
 Thermals and wind only blow during a challenge; free flights have still air.
 
 ## The police
@@ -441,6 +451,7 @@ The menu's **Controls** tab lists these too.
 | Flying | The mouse is the yoke: sideways rolls into a bank that stays, back (down) raises the nose. The wheel or **[ ]** trims, **C** centers the yoke, and the right button looks around. **W/S** set the throttle, **A/D** the rudder, **↓/↑** full nose up or down, **Space** brakes the wheels. **G** raises the gear (A-37B, C-130, F-16). In the C-130, **B** opens the ramp; in the AC-130, **K** takes the gunner's seat. In the air, **E** bails out and **E** again opens the parachute. |
 | Hang glider | The mouse as for flying (no rudder). On the ground **W** runs, **A/D** turn you and **S** or **Space** stops you. **R** flies a challenge again. |
 | Gyrocopter | As for flying. Wait for the rotor to spin up before the takeoff run. **R** flies a challenge again. |
+| Jet pack | **E** straps it on at its rack. **Space** full thrust, **Shift** hover, **WASD** lean, mouse turns. **G** on the ground takes it off. **R** flies a challenge again. |
 | Helicopter | **W/S** raise and lower the collective, which holds its setting. Look down to fly forward and up to slow down. The mouse turns it, **A/D** sidestep, and holding **Space** hovers. |
 | Boats | **W** ahead, **S** astern, **A/D** steer. In the sailboat, **W/S** haul the sail in and let it out, and **Space** runs the outboard. **R** turns a capsized boat upright. |
 | Armed vehicles | In a Humvee, tank, Apache or the fire engine, the gun follows your look: click to fire. In the F-16, click fires the Vulcan. **F** fires the Apache's rockets or the F-16's Sidewinder. |

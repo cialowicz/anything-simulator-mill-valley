@@ -144,6 +144,16 @@ describe('voices', () => {
     expect(fast.freq).toBeGreaterThan(slow.freq);
   });
 
+  it('roars with the jet pack, rising with its thrust, and is silent when it does not burn', () => {
+    const foot: SoundState = { ...silentState, mode: 'foot' };
+    const off = mixFor({ ...foot, jetpack: 0 }),
+      half = mixFor({ ...foot, jetpack: 0.5 }),
+      full = mixFor({ ...foot, jetpack: 1 });
+    expect(off.loops.jet.gain + off.jet.gain).toBe(0);
+    expect(full.loops.jet.gain).toBeGreaterThan(half.loops.jet.gain);
+    expect(full.jet.freq).toBeGreaterThan(half.jet.freq);
+  });
+
   it('gives each new aircraft its own engine', () => {
     const plane: SoundState = { ...silentState, mode: 'plane', plane: 'cessna', throttle: 1, speed: 30 };
     // The Beaver's big radial turns slower and deeper than the Cessna; the Cub's four a little quicker.

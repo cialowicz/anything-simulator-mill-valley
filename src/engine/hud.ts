@@ -1,4 +1,5 @@
 import { climbText, distanceText, feetPerMeter, heightText, speedText } from '../gameplay/units';
+import { jetpackRules } from '../gameplay/jetpack';
 import type { Simulation } from '../gameplay/simulation';
 import { closestOnSegment, type MillValley } from '../world/map';
 import { MapEdgeTags } from './edge-tags';
@@ -112,12 +113,14 @@ export function createHud(
     const c = game.current;
     const plane = game.plane;
     const sky = game.walker.fall;
-    const name = game.vehicle?.name ?? (sky ? (sky.opened ? 'Parachute' : 'Free fall') : 'On foot');
+    // Wearing the jet pack (specs/43-flight-challenges.md#the-jet-pack).
+    const jet = !c && game.jetpack?.worn ? game.jetpack : null;
+    const name = game.vehicle?.name ?? (sky ? (sky.opened ? 'Parachute' : 'Free fall') : jet ? 'Jet pack' : 'On foot');
     set('view', game.gunner ? 'Gunner' : game.firstPerson ? 'First person' : 'Third person');
     set('mode', name);
     const racing = game.mode === game.layout.raceVehicle;
     const boat = game.boat;
-    set('activity', plane ? (plane.airborne ? 'Flying' : plane.spec.feet ? 'Hang gliding' : 'Airfield') : racing ? 'Muddy time trial' : boat ? (boat.spec.drive === 'sail' ? 'Sailing' : 'Boating') : c ? 'Driving' : 'Free roam');
+    set('activity', jet ? 'Jet pack' : plane ? (plane.airborne ? 'Flying' : plane.spec.feet ? 'Hang gliding' : 'Airfield') : racing ? 'Muddy time trial' : boat ? (boat.spec.drive === 'sail' ? 'Sailing' : 'Boating') : c ? 'Driving' : 'Free roam');
     // Objective and a pointer to the next thing worth doing.
     let objective: string;
     let target: { x: number; z: number; label: string } | null = null;
@@ -270,8 +273,13 @@ export function createHud(
       );
       set(
         'details',
-        w.underwater ? `${heightText(Math.max(0, game.surfaceAt(w.x, w.z) - w.y - 1.6))} under water` : `${heightText(p.y)} above the sea`,
+        w.underwater
+          ? `${heightText(Math.max(0, game.surfaceAt(w.x, w.z) - w.y - 1.6))} under water`
+          : jet
+            ? `${heightText(p.y)} up · ${climbText(w.jet ? w.jet.velocity.y : 0)} · ${Math.round((jet.pack.thrust / jetpackRules.full) * 100)}% thrust · fuel ${Math.round(jet.pack.fuel * 100)}%`
+            : `${heightText(p.y)} above the sea`,
       );
+      if (jet && w.jet) set('speed', speedText(Math.hypot(w.jet.velocity.x, w.jet.velocity.z)));
     }
     const health = document.getElementById('health')!;
     const span = health.firstElementChild as HTMLElement;
@@ -303,6 +311,9 @@ export function createHud(
       else if (!c && !nearby && game.canClimb) prompt = 'Space · Climb out';
       else if (!c && nearby?.startsWith('officer:'))
         prompt = game.police?.officers.find((o) => 'officer:' + o.id === nearby)?.recruit != null ? `E · Send ${game.targetName(nearby)} back to the station` : `E · Ask ${game.targetName(nearby)} to come along`;
+      else if (jet && !game.walker.jet && self.retry()) prompt = 'R · Fly again';
+      else if (jet && jet.pack.fuel < jetpackRules.low) prompt = jet.pack.fuel > 0 ? '⚠ Fuel low' : '⚠ Out of fuel';
+      else if (!c && game.packNear() !== null) prompt = 'E · Strap on the jet pack';
       else if (!c) prompt = nearby ? (nearby.startsWith('npc:') ? 'E · Take the ' : 'E · Enter ') + game.targetName(nearby) : '';
       else if (c.burning !== undefined) prompt = '🔥 On fire! Get out · E';
       else if (c.burnt) prompt = 'Burnt out · Delete to tow';
@@ -342,6 +353,8 @@ export function createHud(
             : 'W ahead · S slow/astern · A/D steer · Tab map · V view · Delete tow to the dock · Esc pause'
         : c
           ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · ${c?.spec.kind === 'car' && (c.spec.style === 'police' || c.spec.lightBar) ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`
+          : jet
+            ? 'Space full thrust · Shift hover · WASD lean · Mouse turns · G take it off · X quit a challenge · Tab map · V view · Esc pause'
           : game.binoculars
             ? 'Mouse look · Wheel zoom · B lower binoculars · WASD walk · Esc pause'
             : game.hero

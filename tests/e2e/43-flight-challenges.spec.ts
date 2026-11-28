@@ -12,7 +12,7 @@ type Sim = {
 };
 
 /** Walks up beside the instructor (Wren unless named), talks to them, and picks `challenge`, then "Let's fly!". */
-async function pick(page: Page, challenge: string, who: 'wren' | 'kestrel' = 'wren') {
+async function pick(page: Page, challenge: string, who: 'wren' | 'kestrel' | 'swift' = 'wren') {
   await page.evaluate((who) => {
     const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
     const w = activities.map[who];
@@ -21,7 +21,7 @@ async function pick(page: Page, challenge: string, who: 'wren' | 'kestrel' = 'wr
   await advanceTime(page, 400);
   await page.keyboard.press('e');
   await advanceTime(page, 100);
-  await expect(page.locator('#dialogue-speaker')).toHaveText(who === 'wren' ? 'Wren' : 'Kestrel');
+  await expect(page.locator('#dialogue-speaker')).toHaveText({ wren: 'Wren', kestrel: 'Kestrel', swift: 'Swift' }[who]);
   await page.locator('#dialogue-choices button', { hasText: challenge }).click();
   await page.locator('#dialogue-choices button', { hasText: "Let's fly!" }).click();
   await expect(page.locator('#dialogue')).toBeHidden();
@@ -140,4 +140,56 @@ test('fly from Richardson Bay Airfield: Kestrel starts the Bay Circuit, the roto
   await page.keyboard.press('x');
   await advanceTime(page, 200);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.running)).toBeNull();
+});
+
+test('fly the jet pack: Swift starts the Runway Rings, Space lifts off and burns fuel, a ring counts, and G takes it off after landing', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.travel(game.layout.places.find((p) => p.name === 'Richardson Bay Airfield')!.place);
+  });
+  await advanceTime(page, 600);
+  // The jet pack hangs on its rack.
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.jetpack!.home)).toBe(true);
+  await pick(page, 'Runway Rings', 'swift');
+  await expect(page.locator('#mode')).toHaveText(/Jet pack/);
+  await expect(page.locator('#objective')).toHaveText(/Runway Rings · .* · ring 1 \/ 6/);
+  // Full thrust: up off the runway, burning fuel.
+  await page.keyboard.down('Space');
+  await advanceTime(page, 2000);
+  await page.keyboard.up('Space');
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.walker.airborne)).toBe(true);
+  await expect(page.locator('#details')).toHaveText(/fuel 9\d%/);
+  // Set flying straight at the first ring, just short of it, hovering at its height.
+  await page.evaluate(() => {
+    const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const r = activities.map.courses.find((c) => c.id === 'runwayRings')!.rings[0];
+    const w = game.walker;
+    Object.assign(w, { x: r.x - r.dx * 20, y: r.y, z: r.z - r.dz * 20, yaw: Math.atan2(-r.dx, -r.dz) });
+    const V3 = game.walker.jet!.velocity.constructor as typeof import('../../src/physics/math').V3;
+    w.jet = { velocity: new V3(r.dx * 15, 0, r.dz * 15) };
+  });
+  await page.keyboard.down('Shift');
+  await advanceTime(page, 2500);
+  await expect(page.locator('#objective')).toHaveText(/ring 2 \/ 6/);
+  await page.keyboard.press('x');
+  await advanceTime(page, 200);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.running)).toBeNull();
+  // Down onto the ground from just above it, still wearing it, then G sets it down.
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const w = game.walker;
+    w.y = world.ground(w.x, w.z, 1e4).y + 1;
+    const V3 = game.walker.jet!.velocity.constructor as typeof import('../../src/physics/math').V3;
+    w.jet = { velocity: new V3(0, 0, 0) };
+  });
+  await page.keyboard.up('Shift');
+  await advanceTime(page, 1500);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.walker.airborne)).toBe(false);
+  await page.keyboard.press('g');
+  await advanceTime(page, 200);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.jetpack!.worn)).toBe(false);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.jetpack!.at)).not.toBeNull();
 });

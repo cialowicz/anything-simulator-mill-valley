@@ -305,6 +305,8 @@ export interface SoundState {
   turret?: { motor: 'hydraulic' | 'electric'; speed: number };
   /** Flying the hang glider: how fast it climbs, m/s, for the variometer (specs/43-flight-challenges.md). */
   vario?: number;
+  /** On foot wearing the jet pack: how hard it burns, 0–1 of full thrust (specs/43-flight-challenges.md#the-jet-pack). */
+  jetpack?: number;
   /** Your F-16's Vulcan is firing, and what its Sidewinders' seeker is doing. */
   vulcan?: boolean;
   seeker?: 'off' | 'search' | 'locking' | 'locked';
@@ -579,6 +581,12 @@ export function mixFor(s: SoundState): Mix {
     }
     mix.wind = v * wind;
   } else if (s.fall > 3) mix.wind = v * wind;
+  // The jet pack: a rushing roar rising with its thrust, silent when it doesn't burn.
+  if (s.mode === 'foot' && s.jetpack && s.jetpack > 0.02) {
+    const burn = Math.min(1, s.jetpack);
+    mix.jet = { freq: 900 + 1600 * burn, gain: v * 0.1 * burn };
+    mix.loops.jet = { rate: 0.75 + 0.35 * burn, gain: v * 0.45 * burn };
+  }
   // Pushing through a bush: silent below 0.5 m/s, loudest by 10 m/s, a third as loud on foot.
   if (s.mode !== 'plane' && s.brush) {
     const pace = Math.max(0, Math.min(1, (s.speed - 0.5) / 9.5));
