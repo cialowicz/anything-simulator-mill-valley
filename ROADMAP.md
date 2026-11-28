@@ -149,6 +149,7 @@
 - [Townspeople going places](specs/06-living-town.md#people) — People on foot head for shops, cafés, parks and schools nearby, look around when they get there, and cross streets at corners once the cars have passed.
 - [RPG power and heavy armor](specs/39-military-vehicles.md#crushing-things) — The RPG's rocket blows up any car, bus or fire engine in one shot; the Humvee is much tougher and the tank near indestructible, driving over smaller vehicles (flattening them) and knocking trees down.
 - [Original heroes](specs/37-superheroes.md) — The six superheroes are now original characters: Webshot, Wolfclaw, Eyeblast, Steelsuit, Brooding Benevolent Billionaire and Mr. Hangreen, with the Webcar, the Nightcar, wingblades, blasters and the eye beam.
+- [Docs for going public](docs/development.md) — A picture-led README, a player's guide brought up to date (jobs, the AC-130, the speedboat, buses, the tabbed menu, every key), a new developer's page, and 16 new screenshots at High graphics, including iPad, lobby and multiplayer shots the screenshot script now stages itself.
 
 ## In progress
 

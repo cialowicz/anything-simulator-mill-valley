@@ -14,7 +14,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -168,6 +168,99 @@ async function launch(page, id, up, speed) {
     [id, up, speed, top],
   );
 }
+
+/**
+ * Moves the camera every frame to where `follow` (the source of a function run in the page,
+ * returning `{ eye, at }`) says, for a shot of something on the move.
+ */
+async function followCam(page, follow) {
+  await page.evaluate(`window.shotFollow = ${follow}`);
+  await sim(page, () => {
+    const { app } = window.simulator;
+    const cam = app.root.findByName('Camera');
+    app.on('update', () => {
+      const v = window.shotFollow();
+      if (!v) return;
+      cam.setPosition(v.eye[0], v.eye[1], v.eye[2]);
+      cam.lookAt(v.at[0], v.at[1], v.at[2]);
+    });
+  });
+}
+
+/** Hides the story's yellow objective beacon, which would stand in the middle of a view. */
+async function hideBeacon(page) {
+  await sim(page, () => {
+    const { app } = window.simulator;
+    app.on('update', () => {
+      const beacon = app.root.findByName('Objective beacon');
+      if (beacon) beacon.enabled = false;
+    });
+  });
+}
+
+/** Walks up to someone in `activities.map` (Lou, Chief Ruiz…), talks, and says `yes`. */
+async function agree(page, who, yes) {
+  const at = await sim(page, (who) => window.simulator.activities.map[who], who);
+  await sim(page, (at) => window.simulator.game.travel({ x: at.x + 1.5, z: at.z, yaw: Math.PI / 2 }), at);
+  await wait(page, 1500);
+  await page.keyboard.press('e');
+  await page.locator('#dialogue').waitFor({ state: 'visible' });
+  for (let i = 0; i < 6 && (await page.locator('#dialogue').isVisible()); i++) {
+    const answer = page.locator('#dialogue-choices button', { hasText: yes });
+    await ((await answer.count()) ? answer : page.locator('#dialogue-choices button').first()).click();
+    await wait(page, 300);
+  }
+  await page.getByRole('button', { name: 'Resume' }).click().catch(() => {});
+  await wait(page, 500);
+}
+
+/** Gets into a vehicle by its id from where you stand: its door, then E. */
+async function getIn(page, id) {
+  await sim(page, (id) => Object.assign(window.simulator.game.walker, window.simulator.game.entryPoint(id, -1)), id);
+  await wait(page, 300);
+  await page.keyboard.press('e');
+  await wait(page, 600);
+}
+
+/** The game's own LAN server (`npm run lan`), started for the multiplayer shots. */
+let lan;
+async function lanServer(dist) {
+  if (lan) return lan.base;
+  const port = await freePort(),
+    setupPort = await freePort();
+  const proc = spawn('node', ['scripts/lan.mjs'], {
+    cwd: root,
+    // LAN_OUT_DIR is taken from the repo root; a party save of the shots' own.
+    env: { ...process.env, LAN_PORT: String(port), LAN_SETUP_PORT: String(setupPort), LAN_OUT_DIR: relative(root, dist), LAN_PARTY_FILE: join(dist, 'party.json') },
+    stdio: 'pipe',
+  });
+  let log = '';
+  proc.stdout.on('data', (d) => (log += d));
+  proc.stderr.on('data', (d) => (log += d));
+  for (let i = 0; !log.includes('Ctrl+C to stop'); i++) {
+    if (proc.exitCode !== null || i > 150) throw new Error('The LAN server did not start:\n' + log);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  lan = { proc, base: `https://localhost:${port}/`, kill: () => proc.kill() };
+  return lan.base;
+}
+
+/** A player joining the lobby from a page of their own, as from an iPad. */
+async function joinAs(ctx, name) {
+  const base = await lanServer(ctx.dist);
+  const page = await open(ctx.browser, base, { context: { ignoreHTTPSErrors: true } });
+  await page.getByRole('button', { name: 'Join game' }).click();
+  const lobby = page.locator('#lobby');
+  await lobby.waitFor({ state: 'visible' });
+  const field = lobby.getByRole('textbox', { name: 'Your name' });
+  await field.fill(name);
+  await field.press('Enter');
+  await lobby.getByRole('list', { name: 'Players' }).getByText(name).waitFor();
+  return page;
+}
+
+/** Shots that open their own pages. */
+const ownPages = new Set(['ipad', 'lobby', 'friends']);
 
 /** Each shot: a fresh page with the menu loaded, and the file it saves. */
 const shots = {
@@ -599,9 +692,327 @@ const shots = {
     await snap(page, 'f-16-over-bolinas');
   },
   async creator(page) {
+    await page.getByRole('tab', { name: 'You' }).click();
     await page.getByRole('button', { name: 'Character' }).click();
     await wait(page, 1500);
     await snap(page, 'character-creator');
+  },
+  async menu(page) {
+    await wait(page, 1500);
+    await snap(page, 'start-menu');
+  },
+  async heroes(page) {
+    await page.getByRole('tab', { name: 'You' }).click();
+    await page.locator('#play-as [data-mode="hero"]').click();
+    await page.addStyleTag({ content: '::-webkit-scrollbar { display: none }' });
+    await wait(page, 1200);
+    await snap(page, 'hero-picker');
+  },
+  async fire(page) {
+    await play(page);
+    await setSky(page, 18.4);
+    await agree(page, 'ruiz', "Let's roll!");
+    await getIn(page, 'fire-engine');
+    await tap(page, 'l');
+    await hideBeacon(page);
+    // Parked short of the fire, facing it, from the side with the fewest redwood trunks in the
+    // way of the water and of the camera (behind the truck and off to one side).
+    const shot = await sim(page, () => {
+      const { game, activities, forest } = window.simulator;
+      const fire = activities.objective(game).target;
+      const trunks = forest.trunks(fire.x, fire.z, 50);
+      const near = (a, b) =>
+        trunks.filter((t) => {
+          const dx = b.x - a.x,
+            dz = b.z - a.z;
+          const k = Math.max(0, Math.min(1, ((t.x - a.x) * dx + (t.z - a.z) * dz) / (dx * dx + dz * dz)));
+          return Math.hypot(a.x + dx * k - t.x, a.z + dz * k - t.z) < t.radius + 2;
+        }).length;
+      let best = null;
+      for (let i = 0; i < 16; i++) {
+        const yaw = (i / 16) * Math.PI * 2;
+        const dx = Math.sin(yaw),
+          dz = Math.cos(yaw);
+        const truck = { x: fire.x + dx * 26, z: fire.z + dz * 26 };
+        const eye = { x: fire.x + dx * 38 + dz * 8, z: fire.z + dz * 38 - dx * 8 };
+        const score = near(truck, fire) * 3 + near(eye, truck) + near(eye, fire);
+        if (!best || score < best.score) best = { score, yaw, truck, eye };
+      }
+      game.car.place(game.world, best.truck.x, best.truck.z, best.yaw);
+      game.lookYaw = 0;
+      game.lookPitch = 0.08;
+      return { fire, ...best };
+    });
+    await wait(page, 2500);
+    await page.mouse.down();
+    await wait(page, 3000);
+    await hideHud(page);
+    // Behind the truck and off to one side, the stream arcing over to the flames.
+    const view = await sim(
+      page,
+      (s) => {
+        const { world } = window.simulator;
+        const g = (p) => world.ground(p.x, p.z, 200).y;
+        const mx = (s.truck.x + s.fire.x) / 2,
+          mz = (s.truck.z + s.fire.z) / 2;
+        return { eye: [s.eye.x, g(s.eye) + 5.5, s.eye.z], at: [mx, g({ x: mx, z: mz }) + 1.5, mz] };
+      },
+      shot,
+    );
+    await freeCam(page, view.eye, view.at);
+    await wait(page, 800);
+    await snap(page, 'fire-engine-at-a-brush-fire');
+    await page.mouse.up();
+  },
+  async taxi(page) {
+    await play(page);
+    await setSky(page, 10.5);
+    await agree(page, 'lou', "Let's roll!");
+    // Into the sedan, pulled up at the fare's curb, and off toward the drop-off.
+    await sim(page, () => {
+      const { game } = window.simulator;
+      const w = game.walker;
+      const car = game.vehicles
+        .filter((v) => v.spec.kind === 'car' && !v.spec.bike && v.spec.seats > 1 && !v.spec.armed)
+        .sort((a, b) => Math.hypot(a.physics.body.position.x - w.x, a.physics.body.position.z - w.z) - Math.hypot(b.physics.body.position.x - w.x, b.physics.body.position.z - w.z))[0];
+      Object.assign(w, game.entryPoint(car.id, -1));
+    });
+    await wait(page, 300);
+    await page.keyboard.press('e');
+    await wait(page, 600);
+    await sim(page, () => {
+      const { game, activities } = window.simulator;
+      const fare = activities.objective(game).target;
+      game.car.place(game.world, fare.x, fare.z, 0);
+    });
+    await wait(page, 1500);
+    await sim(page, () => {
+      const { game, activities } = window.simulator;
+      const to = activities.objective(game).target;
+      const at = game.car.body.position;
+      game.car.place(game.world, at.x, at.z, Math.atan2(-(to.x - at.x), -(to.z - at.z)));
+    });
+    await wait(page, 1500);
+    await snap(page, 'taxi-fare');
+  },
+  async bus(page) {
+    await play(page);
+    await setSky(page, 8.2);
+    // Beside the school bus, wherever it is in traffic, then follow it from the curb ahead.
+    await sim(page, () => {
+      const { game, traffic } = window.simulator;
+      const bus = traffic.cars.find((c) => c.style === 'schoolBus');
+      game.travel({ x: bus.x + 20, z: bus.z + 20, yaw: 0 });
+      window.shotBus = bus;
+    });
+    await wait(page, 2500);
+    await hideHud(page);
+    await hideBeacon(page);
+    await followCam(
+      page,
+      `() => {
+        const b = window.shotBus, { world } = window.simulator;
+        const fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw);
+        const ex = b.x + fx * 13 + fz * 6, ez = b.z + fz * 13 - fx * 6;
+        return { eye: [ex, Math.max(world.ground(ex, ez, 200).y, b.y) + 2.2, ez], at: [b.x + fx * 2, b.y + 1.6, b.z + fz * 2] };
+      }`,
+    );
+    await wait(page, 1200);
+    await snap(page, 'school-bus');
+  },
+  async ac130(page) {
+    await play(page);
+    await setSky(page, 17.8);
+    await travel(page, 'Bolinas Mesa Air Base');
+    const base = await sim(page, () => ({ x: window.simulator.game.walker.x, z: window.simulator.game.walker.z }));
+    await getIn(page, 'base-spooky');
+    // 900 m up at 90 m/s, 1.3 km off the base with it to the left.
+    await sim(
+      page,
+      (base) => {
+        const { game, world } = window.simulator;
+        const b = game.plane.body;
+        const f = b.forward;
+        const r = 1320;
+        const x = base.x - f.z * r,
+          z = base.z + f.x * r;
+        b.position = new b.position.constructor(x, world.ground(base.x, base.z, 500).y + 900, z);
+        b.velocity = f.scale(90);
+        b.wake();
+      },
+      base,
+    );
+    // From the chase camera as it flies on.
+    await wait(page, 2500);
+    await snap(page, 'ac-130-spooky');
+  },
+  async speedboat(page) {
+    await play(page);
+    await setSky(page, 16.8);
+    await travel(page, 'Richardson Bay Marina');
+    const id = await sim(page, () => {
+      const { game } = window.simulator;
+      const w = game.walker;
+      return game.vehicles
+        .filter((v) => v.spec.name === 'Speedboat')
+        .sort((a, b) => Math.hypot(a.physics.body.position.x - w.x, a.physics.body.position.z - w.z) - Math.hypot(b.physics.body.position.x - w.x, b.physics.body.position.z - w.z))[0].id;
+    });
+    await getIn(page, id);
+    await page.keyboard.down('w');
+    await wait(page, 7000);
+    await snap(page, 'speedboat');
+    await page.keyboard.up('w');
+  },
+  async apache(page) {
+    await play(page);
+    await setSky(page, 17.5);
+    await boardAtBase(page, 'base-apache-0');
+    await launch(page, 'base-apache-0', 90, 35);
+    await wait(page, 1500);
+    await snap(page, 'apache-over-the-mesa');
+  },
+  async seaplane(page) {
+    await play(page);
+    await setSky(page, 9.5);
+    await travel(page, 'Seaplane base');
+    await getIn(page, 'beaver');
+    // Full throttle across the water, up on the floats.
+    await page.keyboard.down('w');
+    await wait(page, 2000);
+    await page.keyboard.up('w');
+    await wait(page, 10000);
+    await hideHud(page);
+    await wait(page, 300);
+    await snap(page, 'seaplane-taking-off');
+  },
+  async wolfclaw(page) {
+    await playAs(page, /Wolfclaw/);
+    await setSky(page, 17);
+    await wait(page, 1500);
+    // Someone 1.6 m ahead on the sidewalk, held still.
+    await sim(page, () => {
+      const { game, traffic } = window.simulator;
+      const w = game.walker;
+      const p = [...traffic.people].filter((q) => !q.cycle && !q.dog).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
+      p.pace = 0.0001;
+      const yaw = p.yaw;
+      Object.assign(w, { x: p.x + Math.sin(yaw) * 1.6, z: p.z + Math.cos(yaw) * 1.6, y: p.y, yaw });
+      game.lookPitch = 0;
+    });
+    await page.keyboard.press('1');
+    await wait(page, 600);
+    await hideHud(page);
+    const view = await sim(page, () => {
+      const { game, app } = window.simulator;
+      app.on('update', () => {
+        const beacon = app.root.findByName('Objective beacon');
+        if (beacon) beacon.enabled = false;
+      });
+      const w = game.walker;
+      const fx = -Math.sin(w.yaw),
+        fz = -Math.cos(w.yaw);
+      return { eye: [w.x + fx * 1.2 - fz * 3.6, w.y + 1.5, w.z + fz * 1.2 + fx * 3.6], at: [w.x + fx * 0.9, w.y + 1.1, w.z + fz * 0.9] };
+    });
+    await freeCam(page, view.eye, view.at);
+    await page.mouse.down();
+    await wait(page, 130);
+    await snap(page, 'wolfclaw-claws');
+    await page.mouse.up();
+  },
+  async billionaire(page) {
+    await playAs(page, /Brooding Benevolent Billionaire/);
+    await setSky(page, 19.2);
+    await wait(page, 1500);
+    // 60 m up over downtown, cape open, gliding down Miller Avenue.
+    await sim(page, () => {
+      const { game } = window.simulator;
+      const w = game.walker;
+      const { forward: f } = game.entry('mine').physics.body;
+      const yaw = Math.atan2(-f.x, -f.z);
+      Object.assign(w, { y: w.y + 60, yaw, vy: 0, airborne: true, glide: { vx: -Math.sin(yaw) * 12, vz: -Math.cos(yaw) * 12, time: 0 } });
+      game.lookPitch = -0.3;
+    });
+    await wait(page, 1500);
+    await snap(page, 'billionaire-gliding');
+  },
+  async trial(page) {
+    await play(page);
+    await setSky(page, 15);
+    // The Maluch stopped in the Miller Avenue Sprint's start arch: the countdown begins.
+    await board(page, 'mine');
+    await sim(page, () => {
+      const { game, activities } = window.simulator;
+      const s = activities.map.trials[0].start;
+      game.car.place(game.world, s.x - s.dx * 6, s.z - s.dz * 6, Math.atan2(-s.dx, -s.dz));
+    });
+    await wait(page, 2200);
+    await snap(page, 'time-trial');
+  },
+  async journal(page) {
+    await play(page);
+    await setSky(page, 13);
+    // A few evenings' play: partway through the story, some medals, errands and photos.
+    await sim(page, () => {
+      const { story, activities } = window.simulator;
+      const { map } = activities;
+      Object.assign(story.progress, {
+        step: 'defend',
+        sightings: [0, 1, 2],
+        items: { goo: 0, firstAid: 2 },
+        acorns: [0, 2, 3, 5, 8, 11, 14],
+        found: story.map.discoveries.slice(0, 23).map((d) => d.id),
+      });
+      const p = activities.progress;
+      p.trials[map.trials[0].id] = { best: 38.4, medal: 'gold' };
+      p.trials[map.trials[1].id] = { best: 96.1, medal: 'silver' };
+      p.trials[map.trials[3].id] = { best: 141.7, medal: 'bronze' };
+      p.rescues = 3;
+      Object.assign(p.pizzas, { delivered: 9, stars: 22, bestShift: 5 });
+      Object.assign(p.taxi, { runs: 6, stars: 14, bestShift: 5 });
+      Object.assign(p.fires, { runs: 2, stars: 5, bestShift: 2 });
+      Object.assign(p.tours, { runs: 1, stars: 3, bestShift: 1 });
+      p.missions.getaway = 2;
+      p.photos.push(...map.photos.slice(0, 7).map((s) => s.id));
+    });
+    await wait(page, 800);
+    await page.keyboard.press('j');
+    await wait(page, 800);
+    await snap(page, 'journal');
+  },
+  async ipad(_, ctx) {
+    // An iPad Air in landscape: touch controls laid out for thumbs.
+    const page = await open(ctx.browser, ctx.url, { context: { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 1, hasTouch: true }, query: '&input=touch' });
+    await page.getByRole('button', { name: 'Play' }).tap();
+    await page.locator('#hud').waitFor({ state: 'visible' });
+    await setSky(page, 16);
+    await wait(page, 2500);
+    await snap(page, 'ipad-touch-controls');
+  },
+  async lobby(_, ctx) {
+    const dad = await joinAs(ctx, 'Dad');
+    const sam = await joinAs(ctx, 'Sam');
+    await dad.getByRole('combobox', { name: 'Game type' }).selectOption('ctf');
+    await sam.getByRole('textbox', { name: 'Message' }).fill('ready when you are');
+    await sam.getByRole('textbox', { name: 'Message' }).press('Enter');
+    await sam.getByRole('button', { name: 'Ready' }).click();
+    await dad.bringToFront();
+    await wait(dad, 1000);
+    await snap(dad, 'lobby');
+  },
+  async friends(_, ctx) {
+    // Mom plays as Webshot; Ben goes to her from the lobby and lands just behind her.
+    const mom = await joinAs(ctx, 'Mom');
+    const ben = await joinAs(ctx, 'Ben');
+    await mom.bringToFront();
+    await mom.getByRole('button', { name: 'Back' }).click();
+    await playAs(mom, /Webshot/);
+    await setSky(mom, 17);
+    await wait(mom, 2000);
+    await ben.bringToFront();
+    await ben.getByRole('button', { name: 'Go to Mom' }).click();
+    await ben.locator('#hud').waitFor({ state: 'visible' });
+    await wait(ben, 3000);
+    await snap(ben, 'playing-together');
   },
 };
 
@@ -640,8 +1051,12 @@ async function preview(dist, port) {
   throw new Error('vite preview did not start');
 }
 
-async function open(browser, url) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor: scale });
+/**
+ * A fresh page on the game at high quality, with the menu loaded. `context` adds browser
+ * context options (a touch screen's size), and `query` more URL options.
+ */
+async function open(browser, url, { context: options = {}, query = '' } = {}) {
+  const context = await browser.newContext({ viewport, deviceScaleFactor: scale, ...options });
   const page = await context.newPage();
   page.on('pageerror', (e) => console.log(`  page error: ${e.message}`));
   page.on('crash', () => console.log('  the page crashed'));
@@ -658,7 +1073,7 @@ async function open(browser, url) {
       document.dispatchEvent(new Event('pointerlockchange'));
     };
   });
-  await page.goto(`${url}?quality=high`);
+  await page.goto(`${url}?quality=high${query}`);
   await page.waitForFunction(() => document.querySelector('#play') && !document.querySelector('#play').disabled, null, { timeout: 120_000 });
   return page;
 }
@@ -676,21 +1091,25 @@ try {
   const { url } = started;
   mkdirSync(out, { recursive: true });
   browser = await chromium.launch({ headless: false, args: process.platform === 'darwin' ? ['--use-angle=metal', '--ignore-gpu-blocklist'] : ['--ignore-gpu-blocklist'] });
+  const ctx = { browser, url, dist };
   for (const [name, run] of Object.entries(shots)) {
     if (only.length && !only.includes(name)) continue;
     console.log(name);
-    const page = await open(browser, url);
+    // A shot that opens its own pages (a touch screen, players over the LAN) gets none.
+    const page = ownPages.has(name) ? null : await open(browser, url);
     try {
-      await run(page);
+      await run(page, ctx);
     } catch (e) {
       failed++;
       console.log(`  failed: ${e.message}`);
     }
-    await page.context().close();
+    await page?.context().close();
+    for (const context of browser.contexts()) await context.close();
   }
 } finally {
   await browser?.close();
   server?.kill();
+  lan?.kill();
   rmSync(dist, { recursive: true, force: true });
 }
 if (failed) {

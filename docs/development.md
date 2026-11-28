@@ -1,0 +1,86 @@
+# Developing Anything Simulator
+
+How to run, test and change the game. For what's in it, see the [README](../README.md). For how to play, see the [player's guide](how-to-play.md).
+
+## Run it locally
+
+Install [Node.js 24](https://nodejs.org/) with npm. If you use `nvm`, run `nvm use` in this folder.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local URL that Vite prints and click **Play** to capture the mouse. The game runs in a desktop browser with WebGL 2, a keyboard and a mouse, or on an iPad with touch.
+
+These URL options apply to one visit:
+
+| Option | Effect |
+| --- | --- |
+| `?quality=low`, `medium` or `high` | Graphics quality. |
+| `?traffic=off` | No traffic or townspeople. |
+| `?input=touch` or `mouse` | Touch controls, or mouse and keyboard, whatever the device. |
+| `?stats` | Show the frame rate. |
+
+In development, open `/gallery.html` to see every vehicle, person, tree and prop on a turntable.
+
+## Play on iPads and with friends
+
+`npm run lan` builds the game and serves it over HTTPS to phones and tablets on your home Wi-Fi, along with the multiplayer lobby. It prints a setup page. Open it once on each device to download and trust the game's certificate, then open the game's address. One computer runs the shared town for everyone. See [Playing together](../specs/31-multiplayer.md) for how it works.
+
+## Build and test
+
+| Command | Result |
+| --- | --- |
+| `npm test` | Run the Vitest unit tests. |
+| `npm run typecheck` | Check TypeScript across source, tests, and configuration. |
+| `npm run lint` | Run ESLint for likely bugs, with no style rules. |
+| `npm run build` | Check TypeScript and create the static site in `dist/`. |
+| `npm run preview` | Serve an existing `dist/` build locally. |
+| `npm run lan` | Build, then serve the game over HTTPS on the home network, with the multiplayer lobby. |
+| `npx playwright install chromium firefox` | Install Chromium and Firefox for browser tests. Run this once, and again after upgrading Playwright. |
+| `npm run test:e2e` | Build and test the static site in Playwright Chromium and Firefox. The tests manage their own preview server on port 4175. |
+| `npm run screenshots` | Retake every screenshot in `docs/screenshots/` in a headed Chromium at High graphics. Add shot names, like `npm run screenshots -- fly dive`, to retake just those. |
+| `npm run map:fetch` | Download OpenStreetMap, elevation and LiDAR data into `.cache/map/`. |
+| `npm run map:build` | Regenerate `public/data/` from the cached sources. |
+
+`npm install` also turns on a pre-commit hook. It typechecks, lints and unit-tests the staged files in a temporary copy, so half-finished edits elsewhere in the tree don't get in the way.
+
+The GitHub Actions workflow lints and runs the unit and browser tests on pushes to `main`, with the browser tests split across shards. Passing runs attach a downloadable `anything-simulator` build artifact. To serve it on a static host, use the contents of `dist/`.
+
+## How we work
+
+Every feature starts as a spec in [`specs/`](../specs/): what it does and the acceptance checks that prove it. Then come unit tests, then the code, and then a browser test that plays it through the UI. There's one `tests/e2e/NN-<area>.spec.ts` for each `specs/NN-<area>.md`. Finished work moves to Completed in the [roadmap](../ROADMAP.md).
+
+The browser tests run the game on a fake clock: no frames run until a test advances time, so the same steps give the same result on a fast laptop and in software-drawn CI.
+
+## How it's built
+
+The game is TypeScript on [PlayCanvas](https://playcanvas.com/), built with Vite. Everything you see is made in code: every car, person, tree and building is a low-poly mesh colored with gradients, without textures.
+
+| Folder | Purpose |
+| --- | --- |
+| `src/engine/` | PlayCanvas startup, world and actor rendering, the camera, the HUD and panels. |
+| `src/controls/` | Keyboard, mouse, touch, and pause handling. |
+| `src/physics/` | Rigid bodies, sprung wheels and tires, cars, aircraft and boats. |
+| `src/gameplay/` | Vehicles, the rules of the game, traffic and signals, police, monsters, animals, superheroes, the story, activities and jobs, weapons, water and weather, and the time of day. |
+| `src/audio/` | The modeled engines, the synthesized sounds, playback of the recordings, and 3D placement, Doppler and echo. |
+| `src/world/` | The Mill Valley map, trees, parks, and the low-poly mesh builder and models. |
+| `src/net/` and `server/` | The home-network server, the lobby, the shared town, and other players. |
+| `scripts/` | The map download and build pipeline, `screenshots.mjs` (stages and retakes the screenshots), `build-sounds.mjs` (trims the CC0 recordings into `public/audio/`), `bake-clips.mjs` (retargets the CC0 animation clips onto our people), and `lan.mjs` (the home-network server). |
+| `public/data/` | The generated Mill Valley map. |
+| `tests/unit/` and `tests/e2e/` | Unit tests, and one browser test per spec. |
+| `specs/` | What each feature does, and how we check it. |
+| `docs/` | The [player's guide](how-to-play.md), this page, and the screenshots. |
+
+### The map
+
+The town is real. Streets, trails, buildings, parks and traffic signals come from OpenStreetMap. The terrain is a 5 m grid from USGS elevation data. About 90% of buildings take their height from Microsoft's building footprints, and roofs and the 1.4 million trees come from a USGS LiDAR scan. `npm run map:fetch` downloads the sources into `.cache/map/`, and `npm run map:build` turns them into the compact tiles in `public/data/`. See [the map spec](../specs/03-mill-valley-map.md).
+
+### Screenshots
+
+`scripts/screenshots.mjs` builds the game, serves it, and stages each scene in a headed Chromium through the page's `window.simulator` debug hook. It moves the player, sets the time and weather, boards vehicles, starts jobs, and for some shots holds the camera still with the HUD hidden. The multiplayer shots start the real LAN server and join from separate pages, the way separate iPads would. Every shot uses High graphics and is saved as a 1280-wide JPEG.
+
+## Credits
+
+Map data is © OpenStreetMap contributors (ODbL). Sounds, motion clips and other assets are CC0 or public domain; see the [credits](../public/ASSET_CREDITS.md).
