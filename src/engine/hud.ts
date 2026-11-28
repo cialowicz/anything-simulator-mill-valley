@@ -316,8 +316,8 @@ export function createHud(
       else if (!c && !nearby && game.canClimb) prompt = 'Space · Climb out';
       else if (!c && nearby?.startsWith('officer:'))
         prompt = game.police?.officers.find((o) => 'officer:' + o.id === nearby)?.recruit != null ? `E · Send ${game.targetName(nearby)} back to the station` : `E · Ask ${game.targetName(nearby)} to come along`;
-      else if (jet && !game.walker.jet && self.retry()) prompt = 'R · Fly again';
       else if (jet && jet.pack.fuel < 0.999 && !nearby && game.rackNear() !== null) prompt = 'G · Hang it on the rack';
+      else if (jet && !game.walker.jet && self.retry()) prompt = 'R · Fly again';
       else if (jet && jet.pack.fuel < jetpackRules.low) prompt = jet.pack.fuel > 0 ? '⚠ Fuel low' : '⚠ Out of fuel';
       else if (!c && game.packNear() !== null) prompt = 'E · Strap on the jet pack';
       else if (!c) prompt = nearby ? (nearby.startsWith('npc:') ? 'E · Take the ' : 'E · Enter ') + game.targetName(nearby) : '';
