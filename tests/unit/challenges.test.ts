@@ -249,6 +249,30 @@ describe('on the real map', () => {
     }
   });
 
+  it("clears a launch at Mayor's Lookout, with a hang glider at its top, nose downhill", () => {
+    const view = world.pois.find((p) => p.kind === 'viewpoint' && p.name === "Mayor's Lookout")!;
+    const l = world.mayorsLaunch!;
+    expect(l).toBeTruthy();
+    expect(Math.hypot(l.x - view.x, l.z - view.z)).toBeLessThan(20);
+    const fx = -Math.sin(l.yaw),
+      fz = -Math.cos(l.yaw);
+    const at = (d: number) => world.ground(l.x + fx * d, l.z + fz * d, 1e4).y;
+    expect(at(0) - at(60)).toBeGreaterThan(15);
+    for (let d = 0; d < 150; d += 10) expect(at(d + 10), `${d} m`).toBeLessThan(at(d) + 0.5);
+    const trees = world.trees!;
+    for (let i = 0; i < trees.count; i++) {
+      const dx = trees.x[i] - l.x,
+        dz = trees.z[i] - l.z;
+      const along = dx * fx + dz * fz;
+      if (along < -10 || along > 150) continue;
+      if (Math.abs(dx * fz - dz * fx) <= 30) expect.fail(`tree ${i} at ${along.toFixed(0)} m`);
+    }
+    const glider = layout.vehicles.find((v) => v.id === 'mayor-glider')!;
+    expect(glider.model).toBe('glider');
+    expect(Math.hypot(glider.x - l.x, glider.z - l.z)).toBeLessThan(3);
+    expect(Math.abs(Math.atan2(Math.sin(glider.yaw - l.yaw), Math.cos(glider.yaw - l.yaw)))).toBeLessThan(0.01);
+  });
+
   it("builds the glider's and the gyrocopter's challenges, each numbered by level", () => {
     expect(courses.map((c) => [c.id, c.level, c.craft])).toEqual([
       ['lookoutGlide', 1, 'glider'],

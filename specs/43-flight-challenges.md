@@ -25,6 +25,10 @@ Short flying tests, each set for one small aircraft. You fly rings, pop balloons
 - Each launch has a ramp of wooden planks laid down its first 9 m and a windsock beside it.
 - **Wren**, the flight instructor, stands beside the lookout's cabin with a blue **?** over her while she has challenges for you. She gives the hang glider's challenges.
 
+## More launches
+
+**Mayor's Lookout**, the viewpoint on the ridge above downtown Mill Valley, has a launch of its own with a second hang glider at its top. Its launch faces down the steepest open slope from the lookout's high point, and it is cleared and fitted like Gardner Lookout's: no trees within 32 m of its line, from 10 m above its top to 160 m down it, a ramp of planks and a windsock. It's for flying free; Wren's challenges start from Gardner Lookout.
+
 ## The hang glider
 
 A flex-wing hang glider with an open frame: a swept delta wing, a triangular control frame under it, and you hanging under the wing in a harness. It has no engine and seats one.
@@ -142,6 +146,7 @@ A **Flight challenges** section lists each challenge with its best score and med
 | Check | Pass condition |
 | --- | --- |
 | The lookout (`challenges.test.ts`) | Gardner Lookout is a fast-travel place within 25 m of the East Peak, on dry ground over 700 m up, clear to stand on. The hang glider is parked within 40 m of it on the east launch, nose downhill. Both launches drop at least 15 m over their first 60 m, and no tree stands within 30 m of their lines. |
+| Mayor's Lookout (`challenges.test.ts`) | Its launch starts within 20 m of the viewpoint, drops at least 15 m over its first 60 m and never rises along its first 150 m, and no tree stands within 30 m of its line. A hang glider is parked within 3 m of its top, nose downhill. |
 | Glider numbers (`hang-glider.test.ts`) | In still air the glider stalls between 9 and 10 m/s, trims to 13–15 m/s, and glides between 9:1 and 12:1 trimmed. It rolls at most 0.75 rad/s. It has no thrust: W does nothing in the air. |
 | Running off the launch | From the east launch, holding W with the yoke neutral, the glider runs, lifts off within 80 m, and flies away from the slope without a crash. |
 | Landing | Touching down at 1 m/s of sink lands; at 5 m/s it crashes ("Landed too hard"), and the crash doesn't burn. |

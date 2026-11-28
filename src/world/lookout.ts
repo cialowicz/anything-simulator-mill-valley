@@ -68,9 +68,46 @@ export function gardnerLookout(world: MillValley): Lookout | null {
   return { summit, cabin: { x: summit.x, z: summit.z, yaw: east.yaw }, arrival, wren, east, west };
 }
 
-/** Whether (x, z) lies on one of the lookout's cleared launches, where no tree grows. */
-export function onLaunch(lookout: Lookout, x: number, z: number) {
-  for (const l of [lookout.east, lookout.west]) {
+/**
+ * Mayor's Lookout's launch (specs/43-flight-challenges.md#more-launches): from the highest
+ * ground within 20 m of the viewpoint, 6 m out down the steepest slope that falls the whole
+ * way for 150 m. Null on a map without the viewpoint or such a slope.
+ */
+export function mayorsLaunch(world: MillValley): Launch | null {
+  const view = world.pois.find((p) => p.kind === 'viewpoint' && p.name === "Mayor's Lookout");
+  if (!view) return null;
+  const h = (x: number, z: number) => world.terrain.heightAt(x, z);
+  let top = { x: view.x, y: h(view.x, view.z), z: view.z };
+  for (let dx = -12; dx <= 12; dx += 2)
+    for (let dz = -12; dz <= 12; dz += 2) {
+      if (dx * dx + dz * dz > 144) continue;
+      const y = h(view.x + dx, view.z + dz);
+      if (y > top.y) top = { x: view.x + dx, y, z: view.z + dz };
+    }
+  let best: Launch | null = null,
+    drop = 15;
+  for (let bearing = 0; bearing < 360; bearing += 5) {
+    const yaw = yawOf(bearing);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
+    const x = top.x + fx * 6,
+      z = top.z + fz * 6;
+    const at = (d: number) => h(x + fx * d, z + fz * d);
+    let falls = true;
+    for (let d = 0; d < 150 && falls; d += 10) if (at(d + 10) > at(d) + 0.3) falls = false;
+    // No road down the first stretch.
+    for (let d = 0; d <= 40 && falls; d += 4) if (world.roadAt(x + fx * d, z + fz * d)) falls = false;
+    if (falls && at(0) - at(60) > drop) {
+      drop = at(0) - at(60);
+      best = { x, z, yaw };
+    }
+  }
+  return best;
+}
+
+/** Whether (x, z) lies on one of the cleared `launches`, where no tree grows. */
+export function onLaunch(launches: readonly Launch[], x: number, z: number) {
+  for (const l of launches) {
     const fx = -Math.sin(l.yaw),
       fz = -Math.cos(l.yaw);
     const dx = x - l.x,
