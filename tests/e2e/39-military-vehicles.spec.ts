@@ -176,3 +176,59 @@ test('board the AC-130 on the base apron, take it up, and from the gunner’s se
   await advanceTime(page, 200);
   expect((await gunner()).gunner).toBe(false);
 });
+
+test('drive a tank over a Humvee at the base: it goes flat, and the tank keeps going', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Bolinas Mesa Air Base' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('base-tank-0', -1));
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('M1 Abrams tank');
+  // A Humvee 12 m in front of it, crosswise.
+  const start = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const tb = game.current!.physics.body;
+    const hb = game.entry('base-humvee-0')!.physics.body;
+    const at = tb.position.addScaled(tb.forward, 12);
+    hb.position = hb.position.addScaled(hb.position.sub(at), -1);
+    hb.wake();
+    return { x: tb.position.x, z: tb.position.z };
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.down('w');
+  await advanceTime(page, 5000);
+  await page.keyboard.up('w');
+  const after = await page.evaluate((start) => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const tb = game.current!.physics.body;
+    const h = game.entry('base-humvee-0')!;
+    return { moved: Math.hypot(tb.position.x - start.x, tb.position.z - start.z), crushed: h.crushed, condition: h.condition, burning: h.burning };
+  }, start);
+  expect(after.crushed).toBe(true);
+  expect(after.condition).toBe(0);
+  expect(after.burning).toBeUndefined();
+  // On past where the Humvee stood.
+  expect(after.moved).toBeGreaterThan(16);
+  // Out of the tank, looking back at what's left of it.
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const h = game.entry('base-humvee-0')!.physics.body.position;
+    const w = game.walker;
+    Object.assign(w, { x: h.x + 7, z: h.z + 7, yaw: Math.atan2(7, 7) });
+    game.lookYaw = 0;
+    game.lookPitch = -0.15;
+  });
+  await advanceTime(page, 500);
+  await page.screenshot({ path: test.info().outputPath('crushed-humvee.png') });
+});

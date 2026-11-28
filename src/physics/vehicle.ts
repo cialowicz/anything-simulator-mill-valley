@@ -474,6 +474,17 @@ export abstract class Vehicle {
    * Collides two vehicles' footprints. Pass `kinematic` for vehicles the physics does not
    * move (NPC traffic): they act as immovable obstacles with the given velocity.
    */
+  /** Whether `a`'s footprint overlaps `other`'s at all. */
+  static touches(a: Vehicle, other: Vehicle | KinematicBox): boolean {
+    const others = other instanceof Vehicle ? other.footprint() : other.circles;
+    for (const ca of a.footprint())
+      for (const cb of others) {
+        if (ca.y1 < cb.y0 || cb.y1 < ca.y0) continue;
+        if (Math.hypot(ca.x - cb.x, ca.z - cb.z) < ca.radius + cb.radius) return true;
+      }
+    return false;
+  }
+
   static collide(a: Vehicle, other: Vehicle | KinematicBox): number {
     let strongest = 0;
     const others = other instanceof Vehicle ? other.footprint() : other.circles;

@@ -66,6 +66,16 @@ describe('the shared town on the server', () => {
     expect(sent.dc![0]).toBeCloseTo(person.doll!.center.x, 1);
   });
 
+  it('flattens an NPC car a player’s tank drives over nearby, and sends it flat', () => {
+    const car = h.systems.traffic.cars.find((c) => dist(c, poses.sam) < 900 && !c.disabled && c.style !== 'bus' && c.style !== 'schoolBus')!;
+    h.pose('sam', { ...poses.sam, x: car.x + 3, z: car.z }, now);
+    h.event('sam', { k: 'crush', id: car.id });
+    expect(car.crushed).toBe(true);
+    expect(car.disabled).toBe(true);
+    expect(car.fire).toBe(0);
+    expect(h.snapshot('sam')!.cars.find((c) => c.i === car.id)?.cr).toBe(1);
+  });
+
   it('gives an NPC car to the first player who takes it, and nothing to the second', () => {
     const car = h.systems.traffic.cars.find((c) => dist(c, poses.leo) < 900)!;
     h.pose('leo', { ...poses.leo, x: car.x + 2, z: car.z }, now);
@@ -145,6 +155,13 @@ describe('a device mirroring the shared town', () => {
     const box = shared.obstacles(car.x, car.z, 5).find((b) => (b as { car?: { id: number } }).car?.id === car.id)!;
     box.onHit!();
     expect(sent).toContainEqual({ t: 'town', e: { k: 'bump', id: car.id } });
+  });
+
+  it('tells the server when your tank drives over an NPC car, and draws it flat from the snapshot', () => {
+    const car = device.traffic.cars.find((c) => c.style !== 'bus' && c.style !== 'schoolBus')!;
+    const box = shared.obstacles(car.x, car.z, 5).find((b) => (b as { car?: { id: number } }).car?.id === car.id)!;
+    box.crush!();
+    expect(sent).toContainEqual({ t: 'town', e: { k: 'crush', id: car.id } });
   });
 });
 

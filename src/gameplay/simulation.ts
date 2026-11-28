@@ -16,6 +16,7 @@ import type { Spot } from './shops';
 import { homeRules, type CarChoice } from './your-car';
 import type { Furniture } from './furniture';
 import type { Fires } from './fires';
+import { crushable, crushes, crushRules } from './crush';
 import type { Vacancy } from './traffic';
 import type { Edge } from '../world/map';
 import type { Leader, PoliceForce } from './police';
@@ -207,6 +208,8 @@ export interface VehicleEntry {
   burning?: number;
   /** Blown up: a charred shell until it's towed. */
   burnt?: boolean;
+  /** Driven over by a tank: flattened and wrecked until it's towed or repaired (specs/39-military-vehicles.md#crushing-things). */
+  crushed?: boolean;
   /** Dents in the model frame, oldest first; cleared by a reset. */
   dents: Dent[];
   /** Weapons, ram plate and armor fitted at a garage. */
@@ -320,7 +323,7 @@ export interface Shot {
 export interface Npcs {
   step(dt: number, town: Town): void;
   /** Obstacles near (x, z) that player vehicles and the walker collide with. */
-  obstacles(x: number, z: number, radius: number): (KinematicBox & { onHit?: () => void; police?: boolean })[];
+  obstacles(x: number, z: number, radius: number): (KinematicBox & { onHit?: () => void; police?: boolean; crushed?: boolean; crush?: () => void })[];
   /** The NPC car whose driver's door is within reach and that is slow enough to take. */
   carAt?(x: number, z: number, reach: number): { id: number; name: string; distance: number } | undefined;
   /** Takes an NPC car out of traffic, puts its driver on the sidewalk and returns its pose. */
@@ -1518,6 +1521,7 @@ export class Simulation {
     e.condition = 100;
     e.burning = undefined;
     e.burnt = false;
+    e.crushed = false;
     e.dents.length = 0;
     if (p instanceof Car || p instanceof Boat) p.power = 1;
   }
@@ -2183,7 +2187,7 @@ export class Simulation {
     const toward = aimed.sub(from);
     // Something closer than the muzzle is: straight along the aim.
     const d = toward.length() > 1 && toward.dot(dir) > 0 ? toward.normalize() : dir;
-    this.rockets.push({ position: from, velocity: d.scale(stats.speed!), travelled: 0 });
+    this.rockets.push({ position: from, velocity: d.scale(stats.speed!), travelled: 0, power: stats.power });
     this.shots.push({ weapon: 'rpg', from, to: from.addScaled(d, 1.5), hit: null });
     this.npcs?.alarm?.(this.walker.x, this.walker.z, 40);
   }
@@ -2244,7 +2248,8 @@ export class Simulation {
       const s = Math.sin(w.yaw),
         c = Math.cos(w.yaw);
       const from = new V3(w.x + c * 0.3 * side - s * 0.2, w.y + 1.65, w.z - s * 0.3 * side - c * 0.2);
-      return this.launch(from, origin, dir, { ...weaponStats.rpg, range: powerStats.missiles.range });
+      // Steelsuit's mini-missiles burst as the car's rockets do, not as big as the RPG's.
+      return this.launch(from, origin, dir, { ...weaponStats.rpg, power: undefined, range: powerStats.missiles.range });
     }
     const stats = powerStats.blaster;
     const hit = this.raycast(origin, dir, stats.range);
@@ -3079,6 +3084,7 @@ export class Simulation {
     e.condition = 100;
     e.burning = undefined;
     e.burnt = false;
+    e.crushed = false;
     e.dents.length = 0;
     if (e.physics instanceof Car || e.physics instanceof Boat) e.physics.power = enginePower(100);
     const lo = e.loadout;
@@ -3838,6 +3844,8 @@ export class Simulation {
       e.physics.body.velocity = e.physics.body.velocity.scale(rule.keep);
       this.damageVehicle(e, rule.damage);
     });
+    // A tank on the move knocks down the trees in front of it.
+    if (c) this.fellAhead(c);
     const hits = new Map<VehicleEntry, { speed: number; point: V3; normal: V3 }>();
     // Boats far from you float on calm water, and soon sleep, until you come near.
     const me = this.active;
@@ -4126,6 +4134,8 @@ export class Simulation {
         const b = list[j].physics;
         if (a.body.sleeping && b.body.sleeping) continue;
         if (a.body.position.sub(b.body.position).length() > 14) continue;
+        // A tank drives over a smaller vehicle rather than into it.
+        if (this.crush(list[i], list[j]) || this.crush(list[j], list[i])) continue;
         const [mover, other] = a.body.sleeping ? [b, a] : [a, b];
         const impact = Vehicle.collide(mover, other);
         if (c && (c.physics === a || c.physics === b)) this.frameImpact = Math.max(this.frameImpact, impact);
@@ -4138,7 +4148,16 @@ export class Simulation {
         ...(this.monsters?.obstacles(b.position.x, b.position.z, 12) ?? []),
         ...(this.others?.obstacles(b.position.x, b.position.z, 12) ?? []),
       ];
-      for (const box of boxes as (KinematicBox & { onHit?: () => void; police?: boolean })[]) {
+      const tank = crushes(c.spec) && this.moving(c);
+      for (const box of boxes as (KinematicBox & { onHit?: () => void; police?: boolean; crushed?: boolean; crush?: () => void })[]) {
+        // A tank on the move drives over the town's smaller cars, and through what's left of them.
+        if (tank && box.crush) {
+          if (box.crushed) continue;
+          if (Vehicle.touches(c.physics, box)) {
+            box.crush();
+            continue;
+          }
+        }
         const impact = Vehicle.collide(c.physics, box);
         if (impact > 0.5) box.onHit?.();
         if (impact > 2 && box.police) this.offense('police');
@@ -4151,6 +4170,37 @@ export class Simulation {
       if (b.sleeping) continue;
       for (const box of this.npcs?.obstacles(b.position.x, b.position.z, 12) ?? []) if (Vehicle.collide(e.physics, box) > 0.5) box.onHit?.();
     }
+  }
+
+  /** Moving faster than a tank needs to crush things. */
+  private moving(e: VehicleEntry) {
+    const v = e.physics.body.velocity;
+    return Math.hypot(v.x, v.z) > crushRules.speed;
+  }
+
+  /**
+   * `crusher` (a tank) driving over `victim`: true if it passes over it instead of colliding.
+   * Touching it on the move flattens and wrecks it (no fire); once flat, it drives over what's left.
+   */
+  private crush(crusher: VehicleEntry, victim: VehicleEntry) {
+    if (!crushes(crusher.spec) || !crushable(victim.spec)) return false;
+    if (victim.crushed) return true;
+    if (!this.moving(crusher) || !Vehicle.touches(crusher.physics, victim.physics)) return false;
+    victim.crushed = true;
+    victim.condition = 0;
+    if (victim.physics instanceof Car) victim.physics.power = enginePower(0);
+    return true;
+  }
+
+  /** A tank on the move knocks down the trees just ahead of it (or behind, backing up), falling the way it goes. */
+  private fellAhead(e: VehicleEntry) {
+    const spec = e.spec;
+    if (!this.trees || spec.kind !== 'car' || !crushes(spec) || !this.moving(e)) return;
+    const b = e.physics.body;
+    const along = b.velocity.dot(b.forward);
+    const dir = along >= 0 ? b.forward : b.forward.scale(-1);
+    const reach = spec.length / 2 + crushRules.ahead;
+    this.trees.fell(b.position.x + dir.x * reach, b.position.z + dir.z * reach, spec.width / 2, dir.x, dir.z);
   }
 
   private keepInBounds(e: VehicleEntry) {

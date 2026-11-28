@@ -27,8 +27,8 @@ describe('the specs', () => {
       t = specs.tank as CarSpec;
     expect(h).toMatchObject({ length: 4.84, width: 2.3, height: 1.9, mass: 2600, power: 140000, topSpeed: 31, seats: 4, drive: 'all', offroadGrip: 1.35 });
     expect(t).toMatchObject({ length: 7.9, width: 3.66, height: 2.44, mass: 40000, power: 1100000, topSpeed: 19, seats: 4, tracks: true, offroadGrip: 1.5 });
-    expect(toughnessOf.humvee).toBe(220);
-    expect(toughnessOf.tank).toBe(900);
+    expect(toughnessOf.humvee).toBe(700);
+    expect(toughnessOf.tank).toBe(6000);
     expect(h.turret?.weapon).toBe('lmg');
     expect(t.turret?.weapon).toBe('cannon');
     expect(h.turret?.slew).toBe(3);
@@ -191,15 +191,24 @@ describe('the cannon', () => {
     expect(sedan.burnt || sedan.burning !== undefined).toBe(true);
   });
 
-  it('blows up a Humvee 80 m away with one shell, in a heavy blast of its own', () => {
+  it('takes three shells to blow up a Humvee 80 m away, the last in a heavy blast of its own', () => {
     const game = driving('tank', [{ id: 'target', model: 'humvee', x: 0, z: -80, yaw: Math.PI / 2 }]);
     // At its middle, about 1.2 m up.
     game.lookPitch = -0.55 * rad;
     run(game, 1);
-    game.blasts.length = 0;
     run(game, dt, new Set(['Mouse0']));
     run(game, 1);
-    expect(game.entry('target')!.burnt).toBe(true);
+    // One shell badly hurts it.
+    const target = game.entry('target')!;
+    expect(target.condition).toBeLessThan(60);
+    expect(target.burning).toBeUndefined();
+    for (let i = 0; i < 2; i++) {
+      run(game, 3.2);
+      if (i === 1) game.blasts.length = 0;
+      run(game, dt, new Set(['Mouse0']));
+      run(game, 1);
+    }
+    expect(target.burnt).toBe(true);
     // The shell's own burst is a heavy one, before the Humvee's.
     expect(game.blasts[0].shell).toBe(true);
   });
@@ -387,10 +396,10 @@ describe('the F-16', () => {
     expect(fighterWeapons.sidewinder).toMatchObject({ reload: 1.5, launch: 20, accel: 400, speed: 550, range: 5000, fuse: 6, power: { damage: 350, radius: 9, shove: 12 } });
   });
 
-  it('fires the Vulcan from its left wing root along the nose, about 33 rounds a second, chewing up a tank', () => {
+  it('fires the Vulcan from its left wing root along the nose, about 33 rounds a second, wearing a Humvee down', () => {
     const game = testGame({}, [
       { id: 'viper', model: 'f16', x: 0, z: 0, yaw: 0 },
-      { id: 'tank', model: 'tank', x: 0, z: -200, yaw: Math.PI / 2 },
+      { id: 'tank', model: 'humvee', x: 0, z: -200, yaw: Math.PI / 2 },
     ]);
     game.resume();
     Object.assign(game.walker, game.entryPoint('viper', -1));
@@ -406,7 +415,8 @@ describe('the F-16', () => {
     expect(fired[0].from.x).toBeLessThan(b.position.x - 0.4);
     const d = fired[0].to.sub(fired[0].from).normalize();
     expect(d.dot(b.forward)).toBeGreaterThan(Math.cos(1 * rad));
-    expect(game.entry('tank')!.condition).toBeLessThan(50);
+    // A second's burst takes a good fifth off even a Humvee.
+    expect(game.entry('tank')!.condition).toBeLessThan(85);
   });
 
   it('is well formed, with gear legs that fold away', () => {
@@ -505,5 +515,67 @@ describe('the AC-130', () => {
     game.blasts.length = 0;
     run(game, 6);
     expect(game.blasts.some((x) => x.at.y < 50)).toBe(true);
+  });
+});
+
+describe('the tank crushing things', () => {
+  /** You in the tank at the origin facing north, and a street north through it with one car stopped on it 20 m ahead. */
+  function road(style: 'sedan' | 'bus') {
+    const game = driving('tank');
+    const nodes = [
+      { x: 0, z: 50 },
+      { x: 0, z: -400 },
+    ];
+    const network: RoadNetwork = { nodes, edges: [buildEdge(0, 0, 1, nodes, Kind.Residential, 8)] };
+    const t = new Traffic(network, game.world, { cars: 0, people: 0, seed: 4 });
+    game.npcs = t;
+    const car = t.addCar(network.edges[0], true, 70);
+    Object.assign(car, { style, length: (specs[style] as CarSpec).length, width: (specs[style] as CarSpec).width, height: (specs[style] as CarSpec).height, lane: 0, stunned: 1e9, speed: 0 });
+    return { game, t, car };
+  }
+
+  it('drives over a car in its way, flattening it without setting it alight, and keeps going', () => {
+    const { game, car } = road('sedan');
+    run(game, 6, new Set(['KeyW']));
+    const b = game.current!.physics.body;
+    expect(b.position.z).toBeLessThan(-30);
+    expect(Math.hypot(b.velocity.x, b.velocity.z)).toBeGreaterThan(4);
+    expect(car.crushed).toBe(true);
+    expect(car.disabled).toBe(true);
+    expect(car.fire).toBe(0);
+  });
+
+  it('but not a bus: that stops it', () => {
+    const { game, car } = road('bus');
+    run(game, 6, new Set(['KeyW']));
+    expect(game.current!.physics.body.position.z).toBeGreaterThan(-20 + 6);
+    expect(car.crushed).toBe(false);
+  });
+
+  it('drives over a parked car of yours too, wrecking it', () => {
+    const game = driving('tank', [{ id: 'sedan', model: 'sedan', x: 0, z: -20, yaw: Math.PI / 2 }]);
+    run(game, 6, new Set(['KeyW']));
+    expect(game.current!.physics.body.position.z).toBeLessThan(-30);
+    const sedan = game.entry('sedan')!;
+    expect(sedan.crushed).toBe(true);
+    expect(sedan.condition).toBe(0);
+    expect(sedan.burning).toBeUndefined();
+  });
+
+  it('knocks trees over in front of it while it moves; a Humvee doesn’t', () => {
+    const felled = (model: 'tank' | 'humvee') => {
+      const game = driving(model);
+      const calls: { x: number; z: number; dz: number }[] = [];
+      game.trees = { fell: (x, z, _r, _dx, dz) => (calls.push({ x, z, dz }), 0) };
+      run(game, 3, new Set(['KeyW']));
+      return { calls, z: game.current!.physics.body.position.z };
+    };
+    const tank = felled('tank');
+    expect(tank.calls.length).toBeGreaterThan(0);
+    // Ahead of it, falling the way it drives (north).
+    const last = tank.calls.at(-1)!;
+    expect(last.z).toBeLessThan(tank.z);
+    expect(last.dz).toBeLessThan(0);
+    expect(felled('humvee').calls).toHaveLength(0);
   });
 });

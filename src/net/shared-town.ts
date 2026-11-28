@@ -80,7 +80,7 @@ export class SharedTown implements Npcs, SharedTownLink {
       if (this.taken.has(n.i)) continue;
       let car = cars.get(n.i);
       if (!car || car.style !== n.s) car = blankCar(traffic, n.i, n.s as CarStyle);
-      Object.assign(car, { paint: n.p, x: n.x, y: n.y, z: n.z, yaw: n.h, pitch: n.pi, speed: n.v, siren: !!n.sr, disabled: !!n.ds, fire: n.fi ? 1 : 0, burnt: !!n.bu, webbed: n.wb ?? 0 });
+      Object.assign(car, { paint: n.p, x: n.x, y: n.y, z: n.z, yaw: n.h, pitch: n.pi, speed: n.v, siren: !!n.sr, disabled: !!n.ds, fire: n.fi ? 1 : 0, burnt: !!n.bu, crushed: !!n.cr, webbed: n.wb ?? 0 });
       traffic.cars.push(car);
       // Seen whole and now blown up: the server set it off, so this device sees the fireball
       // and hurts its own player. One already burnt when it came in sight just lies there.
@@ -217,6 +217,13 @@ export class SharedTown implements Npcs, SharedTownLink {
           b.onHit?.();
           if (car) this.send({ k: 'bump', id: car.id });
         },
+        // Flattened here at once, and on the server for everyone.
+        crush: b.crush
+          ? () => {
+              b.crush?.();
+              if (car) this.send({ k: 'crush', id: car.id });
+            }
+          : undefined,
       };
     });
   }
@@ -362,6 +369,7 @@ function blankCar(traffic: Traffic, id: number, style: CarStyle): NpcCar {
     served: null,
     parkAt: null,
     lookedFor: null,
+    crushed: false,
   };
 }
 

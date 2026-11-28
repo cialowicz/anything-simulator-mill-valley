@@ -241,6 +241,7 @@ export class TownHost {
           ...(c.disabled ? { ds: 1 as const } : {}),
           ...(c.fire > 0 ? { fi: 1 as const } : {}),
           ...(c.burnt ? { bu: 1 as const } : {}),
+          ...(c.crushed ? { cr: 1 as const } : {}),
           ...(c.webbed > 0 ? { wb: r2(c.webbed) } : {}),
         })),
       people: s.traffic.people.filter((p) => near(p, r.people)).map(personNet),
@@ -289,6 +290,12 @@ export class TownHost {
           if (!car.disabled) car.stunned = 3;
           car.speed = 0;
         }
+        return;
+      }
+      case 'crush': {
+        // A player's tank drove over it.
+        const car = s.traffic.cars.find((c) => c.id === e.id);
+        if (car && close(car)) s.traffic.crushCar(car);
         return;
       }
       case 'alarm':

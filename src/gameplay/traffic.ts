@@ -3,6 +3,7 @@
 // untangle gridlocks. People stroll sidewalks and trails and hop out of the way of
 // vehicles. Both populations circulate around the player so the town stays busy.
 import { parkedStyles } from './parked';
+import { crushable } from './crush';
 import { V3 } from '../physics/math';
 import type { KinematicBox } from '../physics/vehicle';
 import { bodyCircles } from '../physics/car';
@@ -116,6 +117,8 @@ export interface NpcCar {
   /** A bus: seconds more waiting at its stop, and the stop it last served (specs/06-living-town.md#buses). */
   dwell: number;
   served: BusStop | null;
+  /** Driven over by a tank: flattened and wrecked (specs/39-military-vehicles.md#crushing-things). */
+  crushed: boolean;
   /** Pulling in to park at an empty spot ahead on this street, and the street it last looked for one on (specs/06-living-town.md#parking-and-pulling-out). */
   parkAt: Vacancy | null;
   lookedFor: Edge | null;
@@ -477,7 +480,7 @@ export class Traffic implements Npcs {
   /** Car edges by 50 m grid cell. */
   private readonly edgeGrid = new Map<string, Edge[]>();
   private readonly headings = new Map<Edge, { first: { dx: number; dz: number }; last: { dx: number; dz: number } }>();
-  private boxes: (KinematicBox & { onHit?: () => void; car: NpcCar; police?: boolean })[] = [];
+  private boxes: (KinematicBox & { onHit?: () => void; car: NpcCar; police?: boolean; crushed?: boolean; crush?: () => void })[] = [];
   readonly despawn = { cars: 900, people: 420 };
   readonly respawn = { cars: [250, 800] as [number, number], people: [110, 340] as [number, number] };
 
@@ -636,6 +639,7 @@ export class Traffic implements Npcs {
       served: null,
       parkAt: null,
       lookedFor: null,
+      crushed: false,
     };
     this.place(car);
     this.cars.push(car);
@@ -1350,6 +1354,19 @@ export class Traffic implements Npcs {
       else if (next === 'fire' && car.fire <= 0) car.fire = blastRules.fuse;
     }
     if (car.disabled || left > 0) return;
+    this.abandon(car);
+  }
+
+  /** Driven over by a tank: flattened and wrecked, not set alight; its driver runs off. */
+  crushCar(car: NpcCar) {
+    if (car.crushed || car.burnt) return;
+    car.crushed = true;
+    car.health = Math.min(car.health, 0);
+    if (!car.disabled) this.abandon(car);
+  }
+
+  /** A car that stops for good: its driver gets out and runs from it. */
+  private abandon(car: NpcCar) {
     car.disabled = true;
     car.stunned = Infinity;
     car.speed = 0;
@@ -1497,6 +1514,9 @@ export class Traffic implements Npcs {
         circles,
         police: car.style === 'police',
         velocity: new V3(fx * car.speed, 0, fz * car.speed),
+        // A tank drives over it (or through what's left).
+        crushed: car.crushed,
+        crush: crushable(specs[car.style]) ? () => this.crushCar(car) : undefined,
         onHit: () => {
           if (!car.disabled) car.stunned = 3;
           car.speed = 0;
@@ -1562,6 +1582,7 @@ export class Traffic implements Npcs {
       disabled: false,
       fire: 0,
       burnt: false,
+      crushed: false,
       yieldWait: 0,
       crossWait: 0,
       parkedWait: 0,
