@@ -5,7 +5,8 @@ import { Forest } from '../../src/world/trees';
 import { carModel } from '../../src/world/models';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { Traffic } from '../../src/gameplay/traffic';
-import { beaconColor, PoliceForce, policeStation } from '../../src/gameplay/police';
+import { beaconColor, PoliceForce, policeRules, policeStation } from '../../src/gameplay/police';
+import { Monsters } from '../../src/gameplay/monsters';
 import { specs } from '../../src/gameplay/vehicles';
 import { carChoices } from '../../src/gameplay/your-car';
 import { V3 } from '../../src/physics/math';
@@ -205,5 +206,113 @@ describe('the station’s armor', () => {
       for (const p of station.posts) expect(Math.hypot(p.x - v.x, p.z - v.z)).toBeGreaterThan(r + 1);
       for (const w of layout.vehicles) if (w !== v && specs[w.model].kind === 'car') expect(Math.hypot(w.x - v.x, w.z - v.z), `${id} and ${w.id}`).toBeGreaterThan(r + reach(w.model) + 0.5);
     }
+  });
+});
+
+describe('recruits', () => {
+  function station(posts = 2, vehicles: Parameters<typeof testGame>[1] = []) {
+    const game = testGame({}, vehicles);
+    game.resume();
+    const police = new PoliceForce(Array.from({ length: posts }, (_, i) => ({ x: i * 3, z: -10, yaw: 0 })));
+    game.police = police;
+    return { game, police };
+  }
+  const near = (game: ReturnType<typeof testGame>, o: { x: number; z: number }) => Math.hypot(o.x - game.walker.x, o.z - game.walker.z);
+
+  it('asks an officer on duty along with E, up to two at once, each with a name', () => {
+    const { game, police } = station(3);
+    for (const i of [0, 1, 2]) {
+      Object.assign(game.walker, { x: police.officers[i].x + 1, z: -10 });
+      hold(game, [], 0.1);
+      expect(game.nearby()).toBe('officer:' + i);
+      expect(police.officers[i].name).toMatch(/^Officer [A-Z][a-z]+$/);
+      game.interact();
+    }
+    expect(police.recruits().map((o) => o.id)).toEqual([0, 1]);
+    expect(game.notice).toBe('Two officers is all the station can spare');
+  });
+
+  it('follow you on foot, and catch up when left far behind', () => {
+    const { game, police } = station();
+    Object.assign(game.walker, { x: 1, z: -10 });
+    hold(game, [], 0.1);
+    game.interact();
+    const o = police.officers[0];
+    Object.assign(game.walker, { x: 1, z: -40 });
+    hold(game, [], 8);
+    expect(near(game, o)).toBeLessThan(4);
+    expect(near(game, o)).toBeGreaterThan(1);
+    // Far off (a jump across town): there within a few seconds.
+    Object.assign(game.walker, { x: 600, z: 400 });
+    hold(game, [], policeRules.catchUp + 1);
+    expect(near(game, o)).toBeLessThan(6);
+  });
+
+  it('ride along in a car with a free seat and get out beside you; with no seat they wait', () => {
+    const { game, police } = station(2, [{ id: 'sedan', model: 'sedan', x: 6, z: -20, yaw: 0 }]);
+    for (const i of [0, 1]) {
+      Object.assign(game.walker, { x: police.officers[i].x + 1, z: -10 });
+      hold(game, [], 0.1);
+      game.interact();
+    }
+    Object.assign(game.walker, game.entryPoint('sedan', -1));
+    hold(game, [], 2);
+    game.interact();
+    expect(game.mode).toBe('sedan');
+    hold(game, [], 0.5);
+    expect(police.recruits().every((o) => o.riding)).toBe(true);
+    // Drive off 200 m and get out: they're right there.
+    game.car!.place(game.world, 6, -220, 0);
+    hold(game, [], 0.5);
+    game.interact();
+    hold(game, [], 0.5);
+    for (const o of police.recruits()) {
+      expect(o.riding).toBe(false);
+      expect(near(game, o)).toBeLessThan(5);
+    }
+  });
+
+  it('shoot monsters near you, and never anyone else', () => {
+    const { game, police } = station(1);
+    const monsters = new Monsters(game.world, () => 'open', { seed: 5, night: () => false, safe: [], groupsDay: 0, groupsNight: 0 });
+    game.monsters = monsters;
+    Object.assign(game.walker, { x: 1, z: -10 });
+    hold(game, [], 0.1);
+    game.interact();
+    const [z] = monsters.addGroup('zombie', 1, -32, 1);
+    hold(game, [], 8);
+    expect(police.shots.length + police.fired).toBeGreaterThan(0);
+    expect(z.state).toBe('defeated');
+  });
+
+  it('go back to the station with E beside them, or when you’re busted', () => {
+    const { game, police } = station();
+    for (const i of [0, 1]) {
+      Object.assign(game.walker, { x: police.officers[i].x + 1, z: -10 });
+      hold(game, [], 0.1);
+      game.interact();
+    }
+    Object.assign(game.walker, { x: 20, z: -40 });
+    hold(game, [], 8);
+    const first = police.recruits()[0];
+    Object.assign(game.walker, { x: first.x + 1, z: first.z });
+    hold(game, [], 0.1);
+    expect(game.nearby()).toBe('officer:' + first.id);
+    game.interact();
+    expect(police.recruits().length).toBe(1);
+    hold(game, [], 40);
+    expect(Math.hypot(first.x - first.post.x, first.z - first.post.z)).toBeLessThan(0.2);
+    police.dismissAll();
+    expect(police.recruits().length).toBe(0);
+  });
+
+  it('can’t be asked along while you’re wanted', () => {
+    const { game, police } = station();
+    game.wanted = { stars: 1, jailed: false, step() {} } as never;
+    Object.assign(game.walker, { x: 1, z: -10 });
+    hold(game, [], 0.1);
+    game.interact();
+    expect(police.recruits().length).toBe(0);
+    expect(game.notice).toBe('Not while the police are after you');
   });
 });

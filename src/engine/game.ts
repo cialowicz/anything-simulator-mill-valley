@@ -31,6 +31,7 @@ import { weaponStats } from '../gameplay/weapons';
 import { shakeRules } from '../gameplay/shake';
 import { breathe, type LoadingBar } from './startup';
 import { rushRules } from '../gameplay/rush';
+import { WindshieldView } from './windshield-view';
 import { Emotes, emoteRules, emotes, type Emote } from '../gameplay/emotes';
 import { Simulation } from '../gameplay/simulation';
 import { frameSteps } from '../gameplay/timing';
@@ -62,7 +63,8 @@ import { NightSkyRenderer } from './night-sky';
 import { PostEffects } from './post';
 import { Wetness, hazeColor, postFor, windDrift } from '../gameplay/graphics';
 import { SurfaceEffects } from './surface-effects';
-import { setNightGlow, useCameraRelativeProjection } from './meshes';
+import { setNightGlow, useCameraRelativeProjection, useCloudShadows } from './meshes';
+import { CloudDrift, cloudRules, cloudShade, cloudShadows } from '../gameplay/cloud-shadows';
 import { AnimalRenderer } from './animals';
 import { MonsterRenderer } from './monsters';
 import { SignalRenderer } from './signals';
@@ -201,6 +203,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   camera.addComponent('camera', { clearColor: horizon, nearClip: nearClip.thirdPerson, farClip: 9500, fov: 60 });
   app.root.addChild(camera);
   useCameraRelativeProjection(app, camera);
+  const shadeClouds = useCloudShadows(app);
+  const cloudDrift = new CloudDrift(world.terrain);
+  /** The cloud shadows' darkness now, for checking it in the browser. */
+  const cloudsNow = { drift: cloudDrift, shade: 0 };
   const sun = new Entity('Sun');
   sun.addComponent('light', {
     type: 'directional',
@@ -372,7 +378,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     return out;
   };
   const activityActors = new ActivityRenderer(app, world, activities);
-  wanted.onBusted = () => activities.quit(game, 'Busted!');
+  wanted.onBusted = () => {
+    activities.quit(game, 'Busted!');
+    // Officers who were with you go back to the station.
+    police.dismissAll();
+  };
   game.story = {
     step: (dt, sim) => {
       story.step(dt, sim);
@@ -529,6 +539,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const jail = wanted.cell ? new JailRenderer(app, wanted.cell, world.ground(wanted.cell.x, wanted.cell.z, 1e4).y, wanted) : null;
   const rig = new CameraRig(camera, world);
   const speedLines = document.getElementById('speedlines')!;
+  // Rain on the glass, looking out of a closed car or a cockpit.
+  const windshield = new WindshieldView(document.getElementById('hud')!);
   let shownLines = 0;
   // Less motion asked for in the browser or system settings: no camera shake.
   rig.shake.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -948,6 +960,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       }
     }
     game.shots.length = 0;
+    // Your recruits' pistols at monsters (specs/29-police.md#recruits).
+    for (const s of police.shots) {
+      effects.shot({ weapon: 'pistol', from: s.from, to: s.to, hit: s.hit });
+      audio.shotAt('pistol', s.from);
+      officers.fired(s.by);
+    }
+    police.shots.length = 0;
     // Rockets in flight, their bursts, and an empty mount's click.
     effects.rockets([...game.rockets, ...othersFx.rockets()], 1 / 60);
     for (const b of game.blasts) {
@@ -1478,10 +1497,23 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     lastVy = game.walker.vy;
     if (creator.open) rig.showcase(dt, game);
     else rig.update(dt, game, !played);
+    // Rain on the windshield from the seat of a closed car or a cockpit; a car's wipers sweep it.
+    const seat = game.current;
+    windshield.update(game.paused ? 0 : dt, {
+      inside: !creator.open && game.firstPerson && !!seat && seat.spec.kind !== 'boat' && !ridesInView(seat.spec),
+      rain: weather.rain,
+      speed: seat?.physics.speed ?? 0,
+      wipers: seat?.spec.kind === 'car',
+    });
     // Speed lines at the edges, flying fast.
     const lines = creator.open ? 0 : Math.round(Math.max(0, (rig.rush - rushRules.lines) / (1 - rushRules.lines)) * 50) / 50;
     if (lines !== shownLines) speedLines.style.opacity = String((shownLines = lines));
     const eye = camera.getPosition();
+    // The clouds drift with the wind, and their shadows slide over the town below.
+    cloudDrift.step(game.paused ? 0 : dt, weather.wind, weather.direction);
+    scenery.driftClouds(cloudDrift.x, cloudDrift.z);
+    cloudsNow.shade = cloudShade(sky, weather.rain);
+    shadeClouds(cloudsNow.shade, cloudShadows(scenery.clouds, cloudDrift, sky.sunDirection, eye, cloudRules.nearest));
     // See farther from the air, keep the haze close on the ground.
     const altitude = Math.max(0, eye.y - world.terrain.heightAt(eye.x, eye.z));
     const reach = played ? Math.min(1, altitude / 600) : 0;
@@ -1566,5 +1598,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

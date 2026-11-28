@@ -17,7 +17,33 @@ export const policeRules = {
   walk: 1.4,
   /** Light bar: seconds for one red-then-blue cycle. */
   flash: 0.5,
+  /** Recruits (specs/29-police.md#recruits): how many at once, how far behind they walk, m, and how fast they keep up, m/s. */
+  recruits: 2,
+  behind: 2.6,
+  beside: 1.4,
+  run: 6,
+  /** Farther than this behind, m, for `catchUp` seconds, and a recruit catches up to you. */
+  far: 80,
+  catchUp: 3,
+  /** A recruit's pistol at monsters: reach, m, seconds between shots, damage and the chance to hit. */
+  reach: 30,
+  every: 0.8,
+  damage: 20,
+  aim: 0.85,
 };
+
+/** The names of the officers on duty, by post. */
+const officerNames = ['Officer Reyes', 'Officer Chen', 'Officer Walsh', 'Officer Okafor'];
+
+/** Where you are, for your recruits: on foot, or in a vehicle with seats to spare. */
+export interface Leader {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  /** In a vehicle: how many seats are free beside you; null on foot. */
+  seats: number | null;
+}
 
 /** Which half of the light bar is lit at a time (seconds). */
 export const beaconColor = (time: number): 'red' | 'blue' => ((time / policeRules.flash) % 1 < 0.5 ? 'red' : 'blue');
@@ -88,6 +114,11 @@ export function policeStation(world: MillValley): Station | null {
 
 export interface Officer {
   id: number;
+  name: string;
+  /** Following you, in this slot (0 on your left, 1 on your right), or null at their post. */
+  recruit: number | null;
+  /** In your vehicle with you, out of sight. */
+  riding: boolean;
   x: number;
   /** Ground height at the post. */
   y: number;
@@ -113,14 +144,140 @@ export class PoliceForce {
   readonly officers: Officer[];
 
   constructor(posts: Place[], ground: (x: number, z: number) => number = () => 0) {
-    this.officers = posts.map((post, id) => ({ id, x: post.x, y: ground(post.x, post.z), z: post.z, yaw: post.yaw, post, down: 0, speed: 0, push: { x: 0, z: 0 } }));
+    this.officers = posts.map((post, id) => ({
+      id,
+      name: officerNames[id % officerNames.length],
+      recruit: null,
+      riding: false,
+      x: post.x,
+      y: ground(post.x, post.z),
+      z: post.z,
+      yaw: post.yaw,
+      post,
+      down: 0,
+      speed: 0,
+      push: { x: 0, z: 0 },
+    }));
+  }
+
+  /** Shots your recruits fired since the renderer last took them. */
+  readonly shots: { by: number; from: V3; to: V3; hit: Target['kind'] | 'world' }[] = [];
+  /** Shots fired in all, for checking. */
+  fired = 0;
+  private far = new Map<number, number>();
+  private cooldown = new Map<number, number>();
+  private seed = 7;
+
+  /** The officers following you, in slot order. */
+  recruits() {
+    return this.officers.filter((o) => o.recruit !== null).sort((a, b) => a.recruit! - b.recruit!);
+  }
+
+  /** Asks officer `id` along: false if they can't come (already with you, or two are). */
+  recruit(id: number) {
+    const o = this.officers.find((x) => x.id === id);
+    const taken = this.recruits().map((r) => r.recruit);
+    if (!o || o.recruit !== null || taken.length >= policeRules.recruits) return false;
+    o.recruit = taken.includes(0) ? 1 : 0;
+    return true;
+  }
+
+  /** Sends officer `id` back to the station. */
+  dismiss(id: number) {
+    const o = this.officers.find((x) => x.id === id);
+    if (!o) return;
+    if (o.riding) {
+      // Out of your vehicle and straight back at their post.
+      Object.assign(o, { x: o.post.x, z: o.post.z });
+    }
+    o.recruit = null;
+    o.riding = false;
+  }
+
+  dismissAll() {
+    for (const o of this.recruits()) this.dismiss(o.id);
+  }
+
+  private random() {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
+    return this.seed / 4294967296;
+  }
+
+  /** Where recruit `o` wants to stand: behind you, to your left or right. */
+  private spot(o: Officer, l: Leader) {
+    const side = o.recruit === 0 ? -1 : 1;
+    const fx = -Math.sin(l.yaw),
+      fz = -Math.cos(l.yaw);
+    return { x: l.x - fx * policeRules.behind + fz * -side * policeRules.beside, z: l.z - fz * policeRules.behind + fx * side * policeRules.beside };
+  }
+
+  /** A recruit's step: riding with you, keeping up on foot, catching up, or shooting a monster. */
+  private follow(dt: number, o: Officer, l: Leader, town: Town, foes?: (x: number, z: number, range: number) => Target[]) {
+    if (l.seats !== null) {
+      // You're in a vehicle: aboard if there's a seat for them and they're near; else they wait.
+      if (!o.riding && o.recruit! < l.seats && Math.hypot(o.x - l.x, o.z - l.z) < 30) o.riding = true;
+      if (o.riding) {
+        Object.assign(o, { x: l.x, y: l.y, z: l.z, yaw: l.yaw });
+        return;
+      }
+    } else if (o.riding) {
+      // Out beside you as you get out.
+      const at = this.spot(o, l);
+      Object.assign(o, { riding: false, x: at.x, z: at.z, y: town.world.ground(at.x, at.z, l.y + 2).y, yaw: l.yaw });
+      return;
+    }
+    // Left behind without a seat: they wait where they are (and still look out for monsters).
+    const waiting = l.seats !== null;
+    const at = this.spot(o, l);
+    const away = Math.hypot(at.x - o.x, at.z - o.z);
+    // Left far behind on foot for a few seconds: they catch up.
+    const behind = l.seats === null && Math.hypot(l.x - o.x, l.z - o.z) > policeRules.far ? (this.far.get(o.id) ?? 0) + dt : 0;
+    this.far.set(o.id, behind);
+    if (behind >= policeRules.catchUp) {
+      Object.assign(o, { x: at.x, z: at.z, y: town.world.ground(at.x, at.z, l.y + 2).y, yaw: l.yaw });
+      this.far.set(o.id, 0);
+      return;
+    }
+    // A monster within reach: turn and fire.
+    const cool = Math.max(0, (this.cooldown.get(o.id) ?? 0) - dt);
+    this.cooldown.set(o.id, cool);
+    const foe = foes
+      ?.(o.x, o.z, policeRules.reach)
+      .filter((t) => t.kind === 'monster' && Math.hypot(t.x - o.x, t.z - o.z) <= policeRules.reach)
+      .sort((a, b) => Math.hypot(a.x - o.x, a.z - o.z) - Math.hypot(b.x - o.x, b.z - o.z))[0];
+    if (foe) {
+      o.yaw = Math.atan2(-(foe.x - o.x), -(foe.z - o.z));
+      if (cool <= 0) {
+        this.cooldown.set(o.id, policeRules.every);
+        const from = new V3(o.x, o.y + 1.4, o.z);
+        const d = Math.hypot(foe.x - o.x, foe.z - o.z) || 1;
+        const hit = this.random() < policeRules.aim;
+        const to = hit ? new V3(foe.x, (foe.y0 + foe.y1) / 2, foe.z) : new V3(foe.x + (this.random() - 0.5) * 3, foe.y0, foe.z + (this.random() - 0.5) * 3);
+        if (hit) foe.hit(policeRules.damage, { x: ((foe.x - o.x) / d) * 1.5, z: ((foe.z - o.z) / d) * 1.5 }, to, false, 'pistol');
+        this.shots.push({ by: o.id, from, to, hit: hit ? 'monster' : 'world' });
+        this.fired++;
+      }
+      return;
+    }
+    if (waiting) return;
+    if (away < 0.3) {
+      o.yaw += Math.atan2(Math.sin(l.yaw - o.yaw), Math.cos(l.yaw - o.yaw)) * Math.min(1, dt * 4);
+      return;
+    }
+    const speed = Math.min(policeRules.run, Math.max(policeRules.walk, away * 1.5));
+    const step = Math.min(away, speed * dt);
+    o.x += ((at.x - o.x) / away) * step;
+    o.z += ((at.z - o.z) / away) * step;
+    o.yaw = Math.atan2(-(at.x - o.x), -(at.z - o.z));
+    o.speed = speed;
+    o.y = town.world.ground(o.x, o.z, o.y + 1).y;
   }
 
   /** Knocks an officer over as a rag doll: by a hit, or swept off their feet by a vehicle. */
   /** Officers Mr. Hangreen could pick up near (x, z): across his shoulders, and thrown as rag dolls (specs/37-superheroes.md). */
   carriables(x: number, z: number, range: number): Carriable[] {
     return this.officers
-      .filter((o) => !o.carried && Math.hypot(o.x - x, o.z - z) <= range + 1)
+      .filter((o) => !o.carried && !o.riding && Math.hypot(o.x - x, o.z - z) <= range + 1)
       .map((o) => ({
         kind: 'person' as const,
         x: o.x,
@@ -149,7 +306,8 @@ export class PoliceForce {
     o.push = { x: 0, z: 0 };
   }
 
-  step(dt: number, town: Town) {
+  /** `leader` is you, for recruits to follow; `foes` finds what they may shoot near a point. */
+  step(dt: number, town: Town, leader?: Leader | null, foes?: (x: number, z: number, range: number) => Target[]) {
     // Vehicles running into officers: knocked flying (always seen: it's an offense), or shoved.
     const movers: (DollMover & { driver: TownPlayer | null })[] = [];
     for (const v of town.vehicles) {
@@ -157,7 +315,7 @@ export class PoliceForce {
       movers.push({ circles: v.circles, velocity: v.velocity, driver: v.driver });
     }
     for (const o of this.officers) {
-      if (o.down > 0) continue;
+      if (o.down > 0 || o.riding) continue;
       for (const m of movers)
         for (const c of m.circles) {
           if (o.y + 1.75 < c.y0 || o.y > c.y1) continue;
@@ -198,6 +356,11 @@ export class PoliceForce {
         o.webbed = Math.max(0, o.webbed - dt);
         continue;
       }
+      if (o.recruit !== null && leader && o.down <= 0) {
+        this.follow(dt, o, leader, town, foes);
+        continue;
+      }
+      if (o.recruit !== null && !leader) o.recruit = null;
       if (o.down > 0) {
         // Sliding to a stop where they fell.
         o.x += o.push.x * dt;
@@ -231,7 +394,7 @@ export class PoliceForce {
   targets(x: number, z: number, range: number): Target[] {
     const out: Target[] = [];
     for (const o of this.officers) {
-      if (o.carried || Math.hypot(o.x - x, o.z - z) > range + 1) continue;
+      if (o.carried || o.riding || Math.hypot(o.x - x, o.z - z) > range + 1) continue;
       out.push({
         kind: 'person',
         x: o.x,

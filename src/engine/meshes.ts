@@ -1,3 +1,4 @@
+import { cloudRules } from '../gameplay/cloud-shadows';
 import {
   type AppBase,
   BLEND_ADDITIVE,
@@ -87,6 +88,49 @@ export function useCameraRelativeProjection(app: AppBase, camera: Entity) {
   });
 }
 
+/**
+ * Cloud shadows (specs/35-graphics.md#cloud-shadows): the nearest few clouds' shadows on the
+ * ground, as soft ellipses (center x, z and half-widths), darken whatever's under them, fading
+ * out with distance so far hills don't go blotchy through the haze.
+ */
+export const cloudShadowPS = `
+#ifdef FORWARD_PASS
+uniform float uCloudShade;
+uniform vec4 uCloudShadow[${cloudRules.nearest}];
+float cloudShadowAt(vec3 p) {
+  float s = 0.0;
+  for (int i = 0; i < ${cloudRules.nearest}; i++) {
+    vec4 c = uCloudShadow[i];
+    vec2 d = (p.xz - c.xy) / max(c.zw, vec2(1.0));
+    s = max(s, 1.0 - smoothstep(0.35, 1.0, dot(d, d)));
+  }
+  // Only below the clouds (not the clouds themselves), fading out far away.
+  return s * (1.0 - smoothstep(3000.0, 7000.0, length(p - view_position))) * (1.0 - step(950.0, p.y));
+}
+#endif
+`;
+export const cloudShadowEndPS = `
+#ifdef FORWARD_PASS
+  if (uCloudShade > 0.0) gl_FragColor.rgb *= 1.0 - uCloudShade * cloudShadowAt(vPositionW);
+#endif
+`;
+
+/** Feeds the cloud shadows to the shaders: how dark, and the nearest shadows' ellipses. */
+export function useCloudShadows(app: AppBase) {
+  const scope = app.graphicsDevice.scope;
+  const shade = scope.resolve('uCloudShade'),
+    shadows = scope.resolve('uCloudShadow[0]');
+  const values = new Float32Array(cloudRules.nearest * 4);
+  shade.setValue(0);
+  shadows.setValue(values);
+  return (darkness: number, ellipses: readonly number[]) => {
+    values.fill(0);
+    values.set(ellipses.slice(0, values.length));
+    shade.setValue(darkness);
+    shadows.setValue(values);
+  };
+}
+
 /** One material for the whole game: vertex colors only, matte, no textures. */
 export function lowPolyMaterial() {
   if (!shared) {
@@ -100,6 +144,8 @@ export function lowPolyMaterial() {
     // Clones (roads, windows) copy this too.
     shared.getShaderChunks('glsl').set('litUserCodeVS', relativeProjectionVS);
     shared.getShaderChunks('glsl').set('litUserMainEndVS', depthLayerVS);
+    shared.getShaderChunks('glsl').set('litUserCodePS', cloudShadowPS);
+    shared.getShaderChunks('glsl').set('litUserMainEndPS', cloudShadowEndPS);
     shared.update();
   }
   return shared;

@@ -178,6 +178,16 @@ dl.controls dd {
   pointer-events: none;
   text-shadow: 0 1px 3px #0005;
 }
+/* Rain on the windshield (specs/35-graphics.md#rain-on-the-windshield), under the instruments. */
+#windshield {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#windshield[hidden] {
+  display: none;
+}
 /* Speed lines at the edges of the view, flying fast (specs/35-graphics.md#speed). Thin pale
    streaks from the middle out, clear in the center, spinning slowly so they flicker past. */
 #speedlines {

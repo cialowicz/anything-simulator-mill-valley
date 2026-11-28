@@ -29,7 +29,7 @@ import { armorRules } from '../gameplay/armor';
 import { navColors } from '../world/models/vehicles';
 
 const meshes = new Map<string, Mesh>();
-function cached(app: AppBase, key: string, build: () => Parameters<typeof toMesh>[1]) {
+export function cached(app: AppBase, key: string, build: () => Parameters<typeof toMesh>[1]) {
   let mesh = meshes.get(key);
   if (!mesh) {
     mesh = toMesh(app.graphicsDevice, build());

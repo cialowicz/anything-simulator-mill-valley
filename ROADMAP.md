@@ -135,6 +135,9 @@
 - [Loading bar](specs/41-menus.md#loading) — The menu shows a bar while the game loads: the map's download by megabytes, then each stage of building the town, ending in **Ready to play**.
 - [Superhero touch buttons](specs/30-touch-controls.md#as-a-superhero) — On a touch screen, Brooding Benevolent Billionaire and Webshot get a Nightcar / Webcar button, Fire is named for the power picked (Web, Slash, Blast, Throw, Grapple, Smash…), Weapon becomes Power, Jump says Fly, Up, Glide, Fold or Leap, Steelsuit gets Down, and ⋯ lists the hero's powers instead of guns. A tap on Weapon or Power no longer steps twice.
 - [Menu tabs and pause menu](specs/41-menus.md#tabs) — The menu sits in tabs (Play, You, Settings, Controls), and pausing turns it into a pause menu: Paused, Resume, a smaller title, and a Travel tab with the places to jump to.
+- [Rain on the windshield](specs/35-graphics.md#rain-on-the-windshield) — From the seat of a closed car or a cockpit in the rain, drops bead on the glass, run down it or blow up it at speed, and a car's wipers sweep them away.
+- [Cloud shadows](specs/35-graphics.md#cloud-shadows) — The sky's clouds drift with the wind, and their soft shadows slide over the hills, streets and roofs by day.
+- [Recruits](specs/29-police.md#recruits) — Ask up to two officers at the station along: they follow you with pistols drawn, ride in your car, shoot monsters, and go back when you send them or get busted.
 
 ## In progress
 
@@ -163,7 +166,7 @@ Vehicles, the coast and the police, in phases with a check-in after each:
 4. ~~A four-propeller cargo plane: a rear ramp to drive a car or bike in and out, and a parachute to jump out the open ramp.~~ Done, with solid, knockable street furniture, rustling bushes, the rudder on A/D, no cars spawning in bushes, and parked cars around town.
 5. ~~Police cars in traffic and at the Mill Valley Police Department, drivable with lights and siren, and officers on foot.~~ Done.
 6. ~~Wanted and jail. A cop who sees you going 75% over the limit says "Pull over!": stop within 5 s for a warning, or it's a chase. Carjacking, attacking police or hitting townspeople in a cop's sight start a chase at once. Chases escalate (more cars at 30 s, roadblocks at 60 s, ramming at 90 s); nobody shoots. Caught = kept stopped beside a cop for 3 s; escape = out of sight for 20 s. Jail is a cell at the station with a 1-minute countdown; your car goes home, an activity in progress ends. No chases in the air.~~ Done.
-7. Recruit up to 2 officers at the station who follow you, ride along and fight monsters (they leave if you're busted), and a sergeant's missions: Getaway, Escort and Roadblock.
+7. ~~Recruit up to 2 officers at the station who follow you, ride along and fight monsters (they leave if you're busted)~~ Done; next, a sergeant's missions: Getaway, Escort and Roadblock.
 
 Playing together on the home network, in phases with a check-in after each:
 

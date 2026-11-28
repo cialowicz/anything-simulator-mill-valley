@@ -1,17 +1,24 @@
 // Draws the officers on duty at the police station: standing, walking back to their posts,
-// or flat on their backs for a moment after being knocked over.
+// or flat on their backs for a moment after being knocked over; and those with you as
+// recruits, pistol in hand, out of sight while they ride in your vehicle.
 import { type AppBase, Entity, Quat, Vec3 } from 'playcanvas';
 import type { PoliceForce } from '../gameplay/police';
 import type { Cell, Wanted } from '../gameplay/wanted';
 import { MeshData, type Color, type Vec3 as V } from '../world/lowpoly';
 import { officerLook, personModel } from '../world/models';
-import { PersonActor } from './actors';
+import { PersonActor, cached } from './actors';
 import { dollPose } from '../gameplay/ragdoll';
 import { meshEntity } from './meshes';
+import { weaponModel } from '../world/models';
+import type { Hold, Pose } from '../gameplay/animation';
 
 export class OfficerRenderer {
   private actors: PersonActor[];
   private heights: number[];
+  private pistols: (Entity | null)[];
+  /** When each officer last fired, for the pistol's kick. */
+  private lastShot = new Map<number, number>();
+  private time = 0;
 
   constructor(
     app: AppBase,
@@ -25,14 +32,39 @@ export class OfficerRenderer {
     const looks = police.officers.map(() => officerLook(random));
     this.heights = looks.map((l) => l.height);
     this.actors = looks.map((look, i) => new PersonActor(app, 'duty-officer-' + i, personModel(look)));
+    this.pistols = this.actors.map(() => null);
+    this.app = app;
+  }
+
+  private readonly app: AppBase;
+
+  /** Their shots just fired, for the pistol's kick. */
+  fired(by: number) {
+    this.lastShot.set(by, this.time);
+  }
+
+  /** A recruit's pistol in the right hand, placed by the pose's prop. */
+  private pistol(i: number, actor: PersonActor, prop: Pose['prop'] | undefined) {
+    let e = this.pistols[i];
+    if (prop && !e) {
+      e = meshEntity(this.app.graphicsDevice, 'Officer pistol', cached(this.app, 'weapon:pistol', () => weaponModel('pistol')));
+      actor.part('rightForearm').addChild(e);
+      this.pistols[i] = e;
+    }
+    if (!e) return;
+    e.enabled = !!prop;
+    if (!prop) return;
+    e.setLocalPosition(prop.position.x, prop.position.y, prop.position.z);
+    e.setLocalRotation(new Quat(prop.rotation.x, prop.rotation.y, prop.rotation.z, prop.rotation.w));
   }
 
   update(dt: number, camera: Vec3, range: number) {
+    this.time += dt;
     this.police.officers.forEach((o, i) => {
       const actor = this.actors[i];
       const far = Math.hypot(o.x - camera.x, o.z - camera.z) > range;
-      actor.visible = !far;
-      if (far) return;
+      actor.visible = !far && !o.riding;
+      if (far || o.riding) return;
       if (o.doll) {
         actor.apply(actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: this.heights[i], ragdoll: dollPose(o.doll) }));
         actor.doll(o.doll);
@@ -46,7 +78,12 @@ export class OfficerRenderer {
         actor.tumble(new Vec3(o.x, o.y + 0.15, o.z), lying);
         return;
       }
-      actor.apply(actor.animator.update(dt, { forward: o.speed, side: 0, airborne: false, vy: 0, swimming: false, height: this.heights[i] }));
+      // A recruit carries a pistol, kicking with each shot.
+      const recoil = Math.max(0, 1 - (this.time - (this.lastShot.get(o.id) ?? -Infinity)) / 0.15);
+      const hold: Hold | undefined = o.recruit !== null ? { weapon: 'pistol', pitch: 0, swing: -1, recoil } : undefined;
+      const pose = actor.animator.update(dt, { forward: o.speed, side: 0, airborne: false, vy: 0, swimming: false, height: this.heights[i], hold });
+      this.pistol(i, actor, hold ? pose.prop : undefined);
+      actor.apply(pose);
       actor.stand(o.x, o.y, o.z, o.yaw);
     });
   }

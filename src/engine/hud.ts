@@ -284,6 +284,8 @@ export function createHud(
       else if (spot) prompt = (spot.kind === 'barber' ? 'E · Get a haircut at ' : 'E · Try on clothes at ') + shopTitle(spot);
       else if (game.passenger) prompt = 'E · Get out';
       else if (!c && !nearby && game.canClimb) prompt = 'Space · Climb out';
+      else if (!c && nearby?.startsWith('officer:'))
+        prompt = game.police?.officers.find((o) => 'officer:' + o.id === nearby)?.recruit != null ? `E · Send ${game.targetName(nearby)} back to the station` : `E · Ask ${game.targetName(nearby)} to come along`;
       else if (!c) prompt = nearby ? (nearby.startsWith('npc:') ? 'E · Take the ' : 'E · Enter ') + game.targetName(nearby) : '';
       else if (c.burning !== undefined) prompt = '🔥 On fire! Get out · E';
       else if (c.burnt) prompt = 'Burnt out · Delete to tow';

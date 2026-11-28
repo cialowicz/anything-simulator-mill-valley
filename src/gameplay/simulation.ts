@@ -15,7 +15,7 @@ import { boatDeck, doorReach, hullShape, spanOf, specs, type BoatSpec, type CarS
 import type { Spot } from './shops';
 import { homeRules, type CarChoice } from './your-car';
 import type { Furniture } from './furniture';
-import type { PoliceForce } from './police';
+import type { Leader, PoliceForce } from './police';
 import type { Offense, Wanted } from './wanted';
 import { parkedRules, type ParkedSpot } from './parked';
 import { freeSeat, rideSpec, seatPoints, settleSeat, type Ride, type Rides } from './seats';
@@ -46,6 +46,9 @@ import {
   type Loadout,
   type MountId,
 } from './garage';
+
+/** How close you walk up to an officer to ask them along, m. */
+const recruitReach = 1.8;
 
 export const radians = degrees;
 export { clamp };
@@ -754,6 +757,32 @@ export class Simulation {
     return { x, z, y: this.world.ground(x, z, b.position.y + 1).y };
   }
 
+  /** You, for your recruits to follow: on foot, or in a vehicle with its free seats. */
+  private recruitLeader(): Leader | null {
+    if (this.mode === 'passenger') return null;
+    const c = this.current;
+    if (c) {
+      const b = c.physics.body;
+      return { x: b.position.x, y: b.position.y, z: b.position.z, yaw: b.yaw, seats: Math.max(0, c.spec.seats - 1) };
+    }
+    const w = this.walker;
+    return { x: w.x, y: w.y, z: w.z, yaw: w.yaw, seats: null };
+  }
+
+  /** Asks an officer along, or sends one who's with you back to the station (specs/29-police.md#recruits). */
+  private askOfficer(id: number) {
+    const police = this.police;
+    const o = police?.officers.find((x) => x.id === id);
+    if (!police || !o) return;
+    if (o.recruit !== null) {
+      police.dismiss(id);
+      return this.message(`${o.name} heads back to the station`);
+    }
+    if ((this.wanted?.stars ?? 0) > 0) return this.message('Not while the police are after you');
+    if (!police.recruit(id)) return this.message('Two officers is all the station can spare');
+    this.message(`${o.name} is with you`);
+  }
+
   /** The vehicle the player could get into right now: an id, or `npc:<id>` for traffic. */
   nearby(): string | undefined {
     if (this.mode !== 'foot' || this.helpless) return;
@@ -784,7 +813,20 @@ export class Simulation {
     }
     // Another player's vehicle, ahead of the parked copy of it that sits at the same spot here.
     const ride = this.rideNear();
-    if (ride && ride.distance < distance + 1) nearest = 'ride:' + ride.ride.driver;
+    if (ride && ride.distance < distance + 1) {
+      nearest = 'ride:' + ride.ride.driver;
+      distance = ride.distance;
+    }
+    // An officer to ask along, or one with you to send back (specs/29-police.md#recruits); not in a shared town.
+    if (!this.shared)
+      for (const o of this.police?.officers ?? []) {
+        if (o.down > 0 || o.riding || o.carried) continue;
+        const d = Math.hypot(o.x - w.x, o.z - w.z);
+        if (d <= recruitReach && d < distance) {
+          nearest = 'officer:' + o.id;
+          distance = d;
+        }
+      }
     return nearest;
   }
 
@@ -848,6 +890,7 @@ export class Simulation {
   /** Display name for a `nearby()` target. */
   targetName(target: string) {
     if (target.startsWith('npc:')) return this.npcNames.get(Number(target.slice(4))) ?? 'car';
+    if (target.startsWith('officer:')) return this.police?.officers.find((o) => o.id === Number(target.slice(8)))?.name ?? '';
     if (target.startsWith('ride:')) {
       const ride = this.rides?.get(target.slice(5));
       return ride ? `${rideSpec(ride).name} with ${ride.name}` : '';
@@ -957,6 +1000,7 @@ export class Simulation {
       const target = this.nearby();
       if (!target) return;
       if (target.startsWith('npc:')) return this.takeCar(Number(target.slice(4)));
+      if (target.startsWith('officer:')) return this.askOfficer(Number(target.slice(8)));
       if (target.startsWith('ride:')) return this.board(target.slice(5));
       const e = this.byId.get(target)!;
       this.armory.select(null);
@@ -3682,7 +3726,7 @@ export class Simulation {
     this.story?.step(dt, this);
     this.sendHome(dt);
     this.stepParked(dt);
-    if (!this.shared) this.police?.step(dt, town);
+    if (!this.shared) this.police?.step(dt, town, this.recruitLeader(), (x, z, r) => this.monsters?.targets(x, z, r) ?? []);
     this.wanted?.step(dt, this);
     this.furniture?.step(dt, (x, z) => this.outOfSight(x, z));
   }
