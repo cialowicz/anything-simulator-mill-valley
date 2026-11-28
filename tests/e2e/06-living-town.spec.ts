@@ -96,3 +96,39 @@ test('downtown traffic keeps to one-way streets and to its lanes', async ({ page
   }
   expect(checked).toBeGreaterThan(100);
 });
+
+test('a car in traffic pulls over to the right for a police cruiser coming up behind with its lights and siren on', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName);
+  await advanceTime(page, 300);
+  type Sim = { traffic: import('../../src/gameplay/traffic').Traffic; game: import('../../src/gameplay/simulation').Simulation };
+  // Into a cruiser at the station.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('police-0', -1));
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await page.keyboard.press('l');
+  await advanceTime(page, 100);
+  // Behind the nearest car in traffic that's driving along a straight stretch, 30 m back in its lane.
+  const id = await page.evaluate(() => {
+    const { traffic, game } = (window as unknown as { simulator: Sim }).simulator;
+    const me = game.car!.body.position;
+    const cars = traffic.cars
+      .filter((c) => !c.turn && !c.siren && c.s > 40 && c.edge.length - c.s > 60 && c.speed > 3)
+      .sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
+    const car = cars[0];
+    const at = traffic.pointAt(car.edge, car.forward, car.s - 30, car.lane);
+    game.car!.place(game.world, at.x, at.z, car.yaw);
+    return car.id;
+  });
+  await advanceTime(page, 3000);
+  const car = await page.evaluate((id) => {
+    const c = (window as unknown as { simulator: Sim }).simulator.traffic.cars.find((x) => x.id === id)!;
+    return { speed: c.speed, avoid: c.avoid };
+  }, id);
+  expect(car.speed).toBeLessThan(1.5);
+  expect(car.avoid).toBeGreaterThan(0.8);
+});

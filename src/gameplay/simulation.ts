@@ -51,6 +51,9 @@ import {
 /** The AC-130's pylon turn: its radius, m, the least throttle it holds, and how far the gunner first looks down, rad. */
 export const gunshipRules = { bank: (32 * Math.PI) / 180, radius: [700, 1600] as const, speed: 75, lookDown: -0.45 };
 
+/** A hit this hard, m/s, is a crash traffic nearby notices. */
+const crashNotice = 8;
+
 /** How close you walk up to an officer to ask them along, m. */
 const recruitReach = 1.8;
 
@@ -323,6 +326,8 @@ export interface Npcs {
   carriables?(x: number, z: number, range: number): Carriable[];
   /** A gunshot at (x, z): people nearby run away. */
   alarm?(x: number, z: number, radius: number): void;
+  /** A crash at (x, z): drivers nearby slow down past it (specs/06-living-town.md#emergency-stops-and-crashes). */
+  crashed?(x: number, z: number, impact: number): void;
   /** A gun aimed along a line: townspeople in front of it are held up. */
   menace?(origin: V3, dir: V3, range: number): void;
   /** Patrol cars (with their traffic id) and officers on foot. */
@@ -714,6 +719,7 @@ export class Simulation {
         body: b,
         driver,
         ram: e.loadout?.ram ?? false,
+        siren: Boolean(e.siren),
       };
     };
     const a = this.active;
@@ -3548,6 +3554,8 @@ export class Simulation {
 
   private damage(e: VehicleEntry, hit: { speed: number; point: V3; normal: V3 }) {
     const p = e.physics as Car;
+    // A real crash: traffic nearby slows down past it.
+    if (hit.speed > crashNotice) this.npcs?.crashed?.(hit.point.x, hit.point.z, hit.speed);
     // A ram plate takes front hits (the contact pushes the car backward); armor halves all.
     const front = hit.normal.dot(p.body.forward) < -0.5;
     this.wear(e, conditionLoss(hit.speed), front);

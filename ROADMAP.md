@@ -143,6 +143,7 @@
 - [The sergeant's missions](specs/42-jobs.md#the-sergeants-missions) — Sergeant Ortiz at the station gives Getaway (stop the robbers' car), Escort (keep the armored van moving to the bank through a zombie ambush) and Roadblock (park across the road before the speeder arrives), in turn.
 - [Fires and the fire engine](specs/42-jobs.md#fires) — A red fire engine at the fire station with lights, a siren and a roof water cannon whose stream arcs to where you aim; Chief Ruiz sends you to brush fires to put out, and the water douses burning cars too.
 - [The AC-130](specs/39-military-vehicles.md#the-ac-130) — Spooky, a gunship C-130 on the air base's apron: K takes the gunner's seat, where it circles left on its own while you aim its 105 mm howitzer out the left side.
+- [Pulling over, emergency stops and crashes](specs/06-living-town.md#pulling-over) — Traffic pulls over to the right and stops for any siren behind it, stamps on the brakes for something suddenly close ahead, and slows to a crawl past a crash with a honk.
 
 ## In progress
 

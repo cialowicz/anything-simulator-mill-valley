@@ -165,6 +165,7 @@ export class TownHost {
           body: null,
           driver: player,
           reported: true,
+          siren: p.siren,
         };
         player.vehicle = v;
         vehicles.push(v);

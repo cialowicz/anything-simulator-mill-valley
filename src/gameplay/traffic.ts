@@ -106,7 +106,45 @@ export interface NpcCar {
   parkedWait: number;
   /** At the end of a one-way street with no way on: it goes back to traffic somewhere else. */
   stranded: boolean;
+  /** Seconds more pulled over to the right for a siren (specs/06-living-town.md#pulling-over). */
+  pullOver: number;
+  /** Seconds since stamping on the brakes for something close ahead (0 when not). */
+  emergency: number;
+  /** Seconds more creeping past a crash nearby. */
+  shaken: number;
 }
+
+/** A siren on the road: where it is, which way it's headed, and how fast. */
+interface Siren {
+  x: number;
+  z: number;
+  fx: number;
+  fz: number;
+}
+
+/** Emergency stops and crashes (specs/06-living-town.md#emergency-stops-and-crashes). */
+export const reactionRules = {
+  /** Braking, m/s²: as usual, and stamping on it when stopping in time needs more than `emergency`. */
+  brake: 8,
+  hard: 11,
+  emergency: 6,
+  calm: 2,
+  /** A crash within `reach` m: creep past at `crawl` m/s for `shaken` s. */
+  reach: 40,
+  crawl: 2.5,
+  shaken: 4,
+};
+
+export const pullOverRules = {
+  /** A siren behind, going the same way, within this, m. */
+  behind: 70,
+  /** A siren ahead coming the other way, within this, m. */
+  ahead: 45,
+  /** Seconds a driver stays pulled over after the last time they heard it close. */
+  hold: 1.5,
+  /** How far over to the right they pull, m. */
+  over: 1.6,
+};
 
 /** A horn sounding somewhere in town. */
 export interface Honk {
@@ -493,6 +531,9 @@ export class Traffic implements Npcs {
       crossWait: 0,
       parkedWait: 0,
       stranded: false,
+      pullOver: 0,
+      emergency: 0,
+      shaken: 0,
     };
     this.place(car);
     this.cars.push(car);
@@ -1312,6 +1353,10 @@ export class Traffic implements Npcs {
     }
     for (const pl of players) if (pl.foot) blockers.push({ x: pl.foot.x, z: pl.foot.z, radius: 0.4, kind: 'walker', down: pl.helpless });
     for (const p of this.people) blockers.push({ x: p.x, z: p.z, radius: 0.35, kind: 'person' });
+    // Sirens on the road: the players' and the town's own cruisers with their lights on.
+    this.sirens = [];
+    for (const v of town.vehicles) if (v.siren) this.sirens.push({ x: v.position.x, z: v.position.z, fx: v.forward.x, fz: v.forward.z });
+    for (const c of this.cars) if (c.siren && !c.disabled) this.sirens.push({ x: c.x, z: c.z, fx: -Math.sin(c.yaw), fz: -Math.cos(c.yaw) });
     this.rebuildHash();
     for (const car of this.cars) this.drive(car, dt, blockers, town);
     this.rebuildBoxes();
@@ -1440,6 +1485,38 @@ export class Traffic implements Npcs {
     return out;
   }
 
+  private sirens: Siren[] = [];
+
+  /** A crash at (x, z): drivers nearby slow to a crawl going past it, and honk. */
+  crashed(x: number, z: number, impact: number) {
+    if (impact <= 0) return;
+    for (const c of this.cars) {
+      if (c.disabled || Math.hypot(c.x - x, c.z - z) > reactionRules.reach) continue;
+      c.shaken = reactionRules.shaken;
+      if (this.time - c.lastHonk >= 1) {
+        c.lastHonk = this.time;
+        this.honks.push({ car: c.id, x: c.x, z: c.z, duration: 0.6 });
+      }
+    }
+  }
+
+  /** A siren close behind going the same way, or just ahead coming the other way: time to pull over. */
+  private hearsSiren(car: NpcCar) {
+    if (car.siren || car.turn) return false;
+    const fx = -Math.sin(car.yaw),
+      fz = -Math.cos(car.yaw);
+    const R = pullOverRules;
+    return this.sirens.some((s) => {
+      const rx = s.x - car.x,
+        rz = s.z - car.z;
+      const d = Math.hypot(rx, rz);
+      if (d < 1) return false;
+      const along = rx * fx + rz * fz;
+      const same = s.fx * fx + s.fz * fz;
+      return (along < 0 && d < R.behind && same > 0.3) || (along > 0 && d < R.ahead && same < -0.5);
+    });
+  }
+
   private drive(car: NpcCar, dt: number, blockers: Blocker[], town: Town) {
     if (car.calm > 0) car.calm -= dt;
     if (car.webbed > 0) car.webbed = Math.max(0, car.webbed - dt);
@@ -1477,6 +1554,8 @@ export class Traffic implements Npcs {
       fz = -Math.cos(car.yaw);
     const look = 12 + car.speed * 2.5;
     let blocker: NpcCar | null = null;
+    // The nearest thing in the lane ahead, for deciding whether to stamp on the brakes.
+    let nearest = Infinity;
     const consider = (x: number, z: number, radius: number, other: NpcCar | null, across = radius) => {
       const rx = x - car.x,
         rz = z - car.z;
@@ -1485,6 +1564,7 @@ export class Traffic implements Npcs {
       const lateral = Math.abs(-rx * fz + rz * fx);
       if (lateral > car.width / 2 + across + 0.35) return;
       const gap = along - car.length / 2 - radius;
+      nearest = Math.min(nearest, gap);
       const allowed = Math.max(0, (gap - 5) / 1.2);
       if (allowed < target) {
         target = allowed;
@@ -1560,6 +1640,15 @@ export class Traffic implements Npcs {
         else heldByParked = true;
       }
     }
+    // A siren coming: ease over to the right and stop until it has gone by.
+    car.pullOver = this.hearsSiren(car) ? pullOverRules.hold : Math.max(0, car.pullOver - dt);
+    if (car.pullOver > 0) {
+      target = 0;
+      swerve = pullOverRules.over;
+      charging = false;
+      annoyed = false;
+      rude = false;
+    }
     // Drivers honk at the player in their way (not at an empty car): bold ones sooner, reckless ones as they charge.
     car.annoyed = annoyed ? car.annoyed + dt : 0;
     const patience = car.temper === 'bold' ? 1 : 2;
@@ -1571,8 +1660,18 @@ export class Traffic implements Npcs {
     // Ease toward the swerve, and back into the lane once clear; never more than a lane and a half over.
     car.avoid = clamp(car.avoid + clamp(swerve - car.avoid, -1.6 * dt, 1.6 * dt), -5.4, 2);
     car.blockedBy = target < 0.3 ? blocker : null;
-    // Accelerate gently, brake firmly.
-    car.speed += Math.max(-8 * dt, Math.min(2.5 * dt, target - car.speed));
+    // Creeping past a crash.
+    if (car.shaken > 0) {
+      car.shaken = Math.max(0, car.shaken - dt);
+      target = Math.min(target, reactionRules.crawl);
+    }
+    // Accelerate gently, brake firmly; stamp on it for something suddenly close ahead.
+    const R = reactionRules;
+    const need = (car.speed * car.speed) / (2 * Math.max(0.5, nearest - 1));
+    // Once it's stamping, it keeps at it until the danger has clearly passed.
+    const panic = car.emergency > 0 ? need > R.calm && car.speed > 1 : need > R.emergency && car.speed > 3;
+    car.emergency = panic ? car.emergency + dt : 0;
+    car.speed += Math.max(-(panic ? R.hard : R.brake) * dt, Math.min(2.5 * dt, target - car.speed));
     car.speed = Math.max(0, car.speed);
     if (car.speed < 0.1 && car.blockedBy) car.waiting += dt;
     else car.waiting = 0;
