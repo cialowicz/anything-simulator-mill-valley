@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { bags, beards, bottoms, defaultHero, glassesKinds, hairStyles, loadHero, palettes, randomHero, saveHero, tops, type Hero } from '../../src/gameplay/character';
-import { personModel } from '../../src/world/models';
+import { bags, beards, bottoms, camos, defaultHero, glassesKinds, hairStyles, loadHero, palettes, randomHero, sanitizeHero, saveHero, tops, type Hero } from '../../src/gameplay/character';
+import { camoColors, personModel } from '../../src/world/models';
+import { shade } from '../../src/world/lowpoly';
+import { nightVisionBrightness, nightVisionSky, skyAt } from '../../src/gameplay/sky';
+import { parseLook } from '../../src/net/presence';
+import { touchActions, touchPrompt, type TouchSituation } from '../../src/controls/touch-layout';
 import { testGame } from './helpers';
 
 function memory(initial: Record<string, string> = {}) {
@@ -164,5 +168,164 @@ describe('visiting shops', () => {
     Object.assign(game.walker, { x: 7.9, z: 0 });
     game.interact();
     expect(visits).toEqual([]);
+  });
+});
+
+describe('army gear', () => {
+  const geared = { ...defaultHero.look, camo: 'woodland', boots: 'army', belt: 'army', helmet: 'army', nvg: 'goggles' } as const;
+  const lowest = (positions: number[]) => Math.min(...positions.filter((_, i) => i % 3 === 1));
+  const highest = (positions: number[]) => Math.max(...positions.filter((_, i) => i % 3 === 1));
+  const colorsOf = (mesh: { colors: number[] }) => {
+    const out = new Set<number>();
+    for (let i = 0; i < mesh.colors.length; i += 4) out.add((mesh.colors[i] << 16) | (mesh.colors[i + 1] << 8) | mesh.colors[i + 2]);
+    return out;
+  };
+
+  it('starts with none, saves each piece and falls back from unknown ones', () => {
+    for (const key of ['camo', 'boots', 'belt', 'helmet', 'nvg'] as const) expect(defaultHero.look[key]).toBe('none');
+    const store = memory();
+    saveHero(store, { name: 'Max', look: geared });
+    expect(loadHero(store).look).toEqual(geared);
+    const odd = sanitizeHero({ look: { ...defaultHero.look, camo: 'pink', boots: 'moon', belt: 3, helmet: 'viking', nvg: true } });
+    expect(odd.look).toEqual(defaultHero.look);
+  });
+
+  it('passes the lobby check with everything on, suit too', () => {
+    const look = { ...geared, suit: 'webshot' };
+    expect(Object.keys(look).length).toBeGreaterThan(20);
+    expect(parseLook(look)).toEqual(look);
+  });
+
+  it('now and then turns up in a surprise look', () => {
+    let seed = 11;
+    const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const seen = new Set<string>();
+    for (let i = 0; i < 200; i++) {
+      const { look } = randomHero(random, 'Max');
+      for (const key of ['camo', 'boots', 'belt', 'helmet', 'nvg'] as const) seen.add(`${key}:${look[key]}`);
+    }
+    for (const want of ['camo:none', 'camo:woodland', 'camo:desert', 'boots:army', 'belt:army', 'helmet:army', 'nvg:goggles']) expect(seen).toContain(want);
+  });
+
+  it('builds every piece at every size, standing on its soles', () => {
+    for (const camo of camos)
+      for (const hairStyle of hairStyles)
+        for (const [height, build] of [
+          [1.3, 0],
+          [1.95, 1],
+        ]) {
+          const look = { ...geared, camo, hairStyle, height, build };
+          const m = personModel(look);
+          const head = m.parts.head;
+          const top = m.parts.torso.pivot[1] + m.parts.chest.pivot[1] + head.pivot[1] + highest(head.mesh.positions);
+          expect(top).toBeGreaterThan(height - 0.08);
+          expect(top).toBeLessThan(height + 0.08);
+          const shin = m.parts.leftShin;
+          expect(m.parts.leftThigh.pivot[1] + shin.pivot[1] + lowest(shin.mesh.positions)).toBeCloseTo(0, 3);
+          for (const part of Object.values(m.parts)) {
+            expect(part.mesh.positions.every(Number.isFinite)).toBe(true);
+            expect(part.mesh.colors.length).toBe(part.mesh.vertexCount * 4);
+          }
+          expect(Object.values(m.parts).reduce((n, p) => n + p.mesh.triangleCount, 0)).toBeLessThan(8000);
+          expect(personModel(look).parts.chest.mesh.colors).toEqual(m.parts.chest.mesh.colors);
+        }
+  });
+
+  it('paints camouflage over the clothes, not the skin', () => {
+    for (const camo of ['woodland', 'desert'] as const) {
+      const m = personModel({ ...defaultHero.look, camo, top: 'long' });
+      for (const part of ['chest', 'leftUpperArm', 'leftThigh', 'leftShin'] as const) {
+        const colors = colorsOf(m.parts[part].mesh);
+        expect(camoColors[camo].filter((c) => colors.has(c)).length).toBeGreaterThanOrEqual(3);
+      }
+      const head = colorsOf(m.parts.head.mesh);
+      expect(camoColors[camo].some((c) => head.has(c))).toBe(false);
+    }
+    const bare = personModel({ ...defaultHero.look, camo: 'woodland', top: 'tank', bottom: 'shorts' });
+    for (const part of ['leftUpperArm', 'leftForearm', 'leftShin'] as const) {
+      const colors = colorsOf(bare.parts[part].mesh);
+      expect(camoColors.woodland.some((c) => colors.has(c))).toBe(false);
+    }
+  });
+
+  it('wears tall boots, a belt, a helmet and goggles that flip down', () => {
+    const plain = personModel(defaultHero.look).parts;
+    const one = (o: object) => personModel({ ...defaultHero.look, ...o }).parts;
+    /** The highest point of the shin's geometry that's wider than the leg itself. */
+    const ankle = (parts: typeof plain) => {
+      const p = parts.leftShin.mesh.positions;
+      const leg = Math.max(...p.filter((_, i) => i % 3 === 0 && p[i + 1] > -0.1).map(Math.abs));
+      let top = -Infinity;
+      for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i]) > leg + 0.002) top = Math.max(top, p[i + 1]);
+      return top;
+    };
+    expect(ankle(one({ boots: 'army' }))).toBeGreaterThan(ankle(plain) + 0.08);
+    expect(one({ belt: 'army' }).torso.mesh.positions.length).toBeGreaterThan(plain.torso.mesh.positions.length);
+    expect(one({ helmet: 'army' }).head.mesh.positions).not.toEqual(plain.head.mesh.positions);
+    // The helmet takes a hat's place: the cap's color is gone.
+    const hat = palettes.cap[1];
+    const capped = personModel({ ...defaultHero.look, hairStyle: 'cap', cap: hat }).parts.head.mesh;
+    const helmeted = personModel({ ...defaultHero.look, hairStyle: 'cap', cap: hat, helmet: 'army' }).parts.head.mesh;
+    // A cap's lowest points are painted the gradient's darker end.
+    const brim = shade(hat, -0.2);
+    expect(colorsOf(capped)).toContain(brim);
+    expect(colorsOf(helmeted)).not.toContain(brim);
+    const up = one({ nvg: 'goggles' }).head.mesh.positions;
+    const down = one({ nvg: 'goggles', nvgDown: true }).head.mesh.positions;
+    expect(up.length).toBeGreaterThan(plain.head.mesh.positions.length);
+    expect(down).not.toEqual(up);
+  });
+});
+
+describe('night vision', () => {
+  it('works only with goggles on, and goes off with them', () => {
+    const game = testGame();
+    game.resume();
+    game.toggleNightVision();
+    expect(game.nightVision).toBe(false);
+    game.wearGoggles(true);
+    game.toggleNightVision();
+    expect(game.nightVision).toBe(true);
+    game.pause();
+    game.toggleNightVision();
+    expect(game.nightVision).toBe(true);
+    game.resume();
+    game.toggleNightVision();
+    expect(game.nightVision).toBe(false);
+    game.toggleNightVision();
+    game.wearGoggles(false);
+    expect(game.nightVision).toBe(false);
+  });
+
+  it('glares by day', () => {
+    expect(nightVisionBrightness(0)).toBeCloseTo(1.1);
+    expect(nightVisionBrightness(1)).toBeGreaterThanOrEqual(nightVisionBrightness(0) * 2);
+    expect(nightVisionBrightness(0.5)).toBeGreaterThan(nightVisionBrightness(0));
+    expect(nightVisionBrightness(0.5)).toBeLessThan(nightVisionBrightness(1));
+  });
+
+  it('lights up the night, and adds no light by day', () => {
+    for (const hour of [0, 5.8, 12, 20.2]) {
+      const sky = skyAt(hour),
+        seen = nightVisionSky(sky);
+      for (const key of ['ambient', 'horizon', 'skyTint'] as const) for (let i = 0; i < 3; i++) expect(seen[key][i]).toBeGreaterThanOrEqual(sky[key][i]);
+      expect(seen.daylight).toBe(sky.daylight);
+      expect(seen.lightsOn).toBe(sky.lightsOn);
+    }
+    expect(nightVisionSky(skyAt(12))).toEqual(skyAt(12));
+    const night = skyAt(0),
+      seen = nightVisionSky(night);
+    expect(Math.min(...seen.ambient)).toBeGreaterThan(0.8);
+    expect(seen.lightsOn).toBe(true);
+    expect(Math.max(...seen.horizon)).toBeGreaterThan(Math.max(...night.horizon) * 1.5);
+  });
+
+  it('is in the touch actions menu only with goggles on', () => {
+    const s: TouchSituation = { mode: 'foot', swimming: false, freeFall: false, weapon: null, mounted: false, police: false, ramp: false, bicycle: false, lobby: false };
+    for (const mode of ['foot', 'car', 'plane', 'passenger'] as const) {
+      expect(touchActions({ ...s, mode }).map((i) => i.id)).not.toContain('nightvision');
+      expect(touchActions({ ...s, mode, goggles: true })).toContainEqual({ id: 'nightvision', label: 'Night vision', key: 'KeyN' });
+    }
+    expect(touchPrompt('Press N for night vision')).toBe('Night vision is in ⋯');
   });
 });

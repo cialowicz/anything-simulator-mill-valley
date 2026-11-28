@@ -7,6 +7,10 @@ export const hairStyles = ['short', 'long', 'buzz', 'curly', 'ponytail', 'mohawk
 export const tops = ['tee', 'long', 'tank', 'hoodie', 'jacket'] as const satisfies readonly NonNullable<PersonLook['top']>[];
 export const bottoms = ['pants', 'shorts', 'skirt'] as const satisfies readonly NonNullable<PersonLook['bottom']>[];
 export const bags = ['none', 'backpack'] as const satisfies readonly NonNullable<PersonLook['bag']>[];
+export const camos = ['none', 'woodland', 'desert'] as const satisfies readonly NonNullable<PersonLook['camo']>[];
+/** Army boots, belt and helmet: each worn or not (specs/16-character.md#army-gear). */
+export const armyKinds = ['none', 'army'] as const;
+export const nvgKinds = ['none', 'goggles'] as const satisfies readonly NonNullable<PersonLook['nvg']>[];
 export const beards = ['none', 'stubble', 'mustache', 'full'] as const;
 export const glassesKinds = ['none', 'round', 'square', 'sunglasses'] as const;
 
@@ -23,12 +27,12 @@ export const palettes = {
 
 export interface Hero {
   name: string;
-  look: PersonLook & Required<Pick<PersonLook, 'beard' | 'glasses' | 'cap' | 'top' | 'bottom' | 'bag' | 'jacket'>>;
+  look: PersonLook & Required<Pick<PersonLook, 'beard' | 'glasses' | 'cap' | 'top' | 'bottom' | 'bag' | 'jacket' | 'camo' | 'boots' | 'belt' | 'helmet' | 'nvg'>>;
 }
 
 export const defaultHero: Hero = Object.freeze({
   name: 'Hero',
-  look: Object.freeze({ ...heroLook, beard: 'none', glasses: 'none', cap: 0x5d8f37, top: 'tee', bottom: 'pants', bag: 'none', jacket: 0x3e5f8a }),
+  look: Object.freeze({ ...heroLook, beard: 'none', glasses: 'none', cap: 0x5d8f37, top: 'tee', bottom: 'pants', bag: 'none', jacket: 0x3e5f8a, camo: 'none', boots: 'none', belt: 'none', helmet: 'none', nvg: 'none' }),
 }) as Hero;
 
 const key = 'anything-simulator:hero';
@@ -76,6 +80,11 @@ export function sanitizeHero(raw: unknown): Hero {
       bottom: choice(l.bottom, bottoms, d.bottom),
       bag: choice(l.bag, bags, d.bag),
       jacket: choice(l.jacket, palettes.jacket, d.jacket),
+      camo: choice(l.camo, camos, d.camo),
+      boots: choice(l.boots, armyKinds, d.boots),
+      belt: choice(l.belt, armyKinds, d.belt),
+      helmet: choice(l.helmet, armyKinds, d.helmet),
+      nvg: choice(l.nvg, nvgKinds, d.nvg),
       // Playing as a superhero (specs/37-superheroes.md); anything else is Human.
       ...(isHero(l.suit) ? { suit: l.suit } : {}),
     },
@@ -119,6 +128,11 @@ export function randomHero(random: () => number, name: string): Hero {
       bottom: pick(bottoms),
       bag: random() < 0.7 ? 'none' : 'backpack',
       jacket: pick(palettes.jacket),
+      camo: random() < 0.85 ? 'none' : random() < 0.5 ? 'woodland' : 'desert',
+      boots: random() < 0.85 ? 'none' : 'army',
+      belt: random() < 0.85 ? 'none' : 'army',
+      helmet: random() < 0.9 ? 'none' : 'army',
+      nvg: random() < 0.92 ? 'none' : 'goggles',
     },
   };
 }

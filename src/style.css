@@ -748,6 +748,22 @@ body.underwater #underwater {
   display: block;
 }
 
+/* Through night vision goggles (specs/16-character.md#night-vision): the world in green, glaring
+   by day, and darkened toward the edges. The HUD and maps keep their colors. */
+body.nightvision #game {
+  filter: grayscale(1) brightness(var(--nightvision-brightness, 1.1)) sepia(1) hue-rotate(60deg) saturate(2.4);
+}
+#nightvision {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 12, 0, 0.75));
+}
+body.nightvision #nightvision {
+  display: block;
+}
+
 #garage p {
   margin: 0;
   font-size: 0.9rem;

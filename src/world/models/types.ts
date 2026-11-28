@@ -124,6 +124,14 @@ export interface PersonLook {
   /** Bottoms in the pants color: pants (the default), shorts or a skirt. */
   bottom?: 'pants' | 'shorts' | 'skirt';
   bag?: 'none' | 'backpack';
+  /** Army gear (specs/16-character.md#army-gear). Camouflage replaces the clothes' colors. */
+  camo?: 'none' | 'woodland' | 'desert';
+  boots?: 'none' | 'army';
+  belt?: 'none' | 'army';
+  helmet?: 'none' | 'army';
+  /** Night vision goggles; `nvgDown` while they're over the eyes (set as you play, not saved). */
+  nvg?: 'none' | 'goggles';
+  nvgDown?: boolean;
   /** Older: gray or white hair and a slight stoop. */
   senior?: boolean;
   /** A uniform's extras: a police officer's gold badge and belt. */

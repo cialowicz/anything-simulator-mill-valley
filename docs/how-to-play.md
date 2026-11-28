@@ -30,7 +30,7 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 
 The start menu has four tabs: **Play**, **You**, **Settings** and **Controls**.
 
-1. In the **You** tab, click **Character** to make your character: name, skin, height, build, hair, facial hair, glasses and clothes. **Surprise me** picks something random. Under **Play as**, choose to play as yourself or a [superhero](#superheroes).
+1. In the **You** tab, click **Character** to make your character: name, skin, height, build, hair, facial hair, glasses, clothes and [army gear](#army-gear). **Surprise me** picks something random. Under **Play as**, choose to play as yourself or a [superhero](#superheroes).
 2. In the **Play** tab, pick where to start in **Start at** (downtown, the trailhead, the airfield, the air base, Hawk Hill, the beach towns…). Then click **Play**. The mouse is captured so you can look around. **Esc** lets it go and pauses.
 3. Downtown, you're standing on Lytton Square, next to a green Fiat 126p "Maluch". Walk up to it and press **E** to get in. Every other start has a car waiting nearby too.
 4. Mayor Rosa is just down the sidewalk with a yellow **!** over her head. Talk to her to start the story, or just go explore.
@@ -41,6 +41,12 @@ The box at the top right always tells you what to do next, and the arrow at the 
 | --- | --- |
 | ![The start menu over the town: Play, and the Play, You, Settings and Controls tabs](screenshots/start-menu.jpg) | ![The character creator, with rows for skin, height, build, hair, glasses and clothes](screenshots/character-creator.jpg) |
 | The start menu. | The character creator. |
+
+### Army gear
+
+At the bottom of the **Character** screen (and in any clothes shop) you can suit up like a soldier: **camouflage** (woodland or desert), **army boots**, an **army belt**, an **army helmet** and **night vision goggles**. Mix and match them however you like.
+
+With the goggles on, press **N** to flip them down and see in the dark, in bright green. They're only for the night: by day they're so bright that everything glares. Press **N** again to push them up. On the iPad, it's **Night vision** in the **⋯** menu. Superheroes wear their suits instead.
 
 ## Staying alive
 
@@ -453,7 +459,7 @@ The menu's **Controls** tab lists these too.
 
 | Where | Controls |
 | --- | --- |
-| On foot | **WASD** walk, **Shift** run, **Space** jump, mouse to look. **E** gets in a vehicle, talks to people, or takes a slow car from traffic. **1** bat, **2** pistol, **3** shotgun, **4** rifle, **5** RPG, **Q** put it away. Click to swing or fire (or punch, with nothing in hand), right-click to aim (the rifle zooms), **R** to reload. **B** binoculars, and the wheel zooms them. **C** dives in water. |
+| On foot | **WASD** walk, **Shift** run, **Space** jump, mouse to look. **E** gets in a vehicle, talks to people, or takes a slow car from traffic. **1** bat, **2** pistol, **3** shotgun, **4** rifle, **5** RPG, **Q** put it away. Click to swing or fire (or punch, with nothing in hand), right-click to aim (the rifle zooms), **R** to reload. **B** binoculars, and the wheel zooms them. **N** flips your night vision goggles down. **C** dives in water. |
 | Driving | **W** gas, **S** brake then reverse, **A/D** steer, **Space** handbrake, **H** horn, click to fire car weapons. **L** runs a police cruiser's or fire engine's lights and siren. **E** gets out at any speed. **Delete** tows the car back, good as new. |
 | Flying | The mouse is the yoke: sideways rolls into a bank that stays, back (down) raises the nose. The wheel or **[ ]** trims, **C** centers the yoke, and the right button looks around. **W/S** set the throttle, **A/D** the rudder, **↓/↑** full nose up or down, **Space** brakes the wheels. **G** raises the gear (A-37B, C-130, F-16). In the C-130, **B** opens the ramp; in the AC-130, **K** takes the gunner's seat. In the air, **E** bails out and **E** again opens the parachute. |
 | Hang glider | The mouse as for flying (no rudder). On the ground **W** runs, **A/D** turn you and **S** or **Space** stops you. **R** flies a challenge again. |
@@ -463,7 +469,7 @@ The menu's **Controls** tab lists these too.
 | Boats | **W** ahead, **S** astern, **A/D** steer. In the sailboat, **W/S** haul the sail in and let it out, and **Space** runs the outboard. **R** turns a capsized boat upright. |
 | Armed vehicles | In a Humvee, tank, Apache or the fire engine, the gun follows your look: click to fire. In the F-16, click fires the Vulcan. **F** fires the Apache's rockets or the F-16's Sidewinder. |
 | Superheroes | **1**, **2**, **3** pick the hero's powers and click uses them; with none picked, click punches. Webshot swings when you look up and hold, Steelsuit flies on a second **Space** in the air, Brooding Benevolent Billionaire glides on **Space** in the air, and Mr. Hangreen leaps when you hold **Space**. **F** calls the Nightcar or the Webcar. |
-| Anywhere | **V** first or third person, **Tab** big map, **J** journal, **P** take a photo, **X** quit an activity or job, **Delete** (Backspace) reset, **M** mute, **Enter** or **T** chat with friends, **Esc** pause. |
+| Anywhere | **V** first or third person, **Tab** big map, **J** journal, **P** take a photo, **X** quit an activity or job, **Delete** (Backspace) reset, **M** mute, **N** night vision goggles (if you're wearing them), **Enter** or **T** chat with friends, **Esc** pause. |
 
 Key by key:
 
@@ -494,5 +500,6 @@ Key by key:
 | **Tab** | Big map | Big map | Big map |
 | **J** | Journal | Journal | Journal |
 | **M** | Mute | Mute | Mute |
+| **N** | Night vision goggles | Night vision goggles | Night vision goggles |
 | **Enter** or **T** | Chat (with friends) | Chat | Chat |
 | **Esc** | Pause | Pause | Pause |

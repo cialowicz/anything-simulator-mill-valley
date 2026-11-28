@@ -58,7 +58,7 @@ import { createHud } from './hud';
 import { CameraRig, nearClip } from './camera';
 import { NpcRenderer, PlayerVehicleActor, WalkerActor, headlightShadows } from './actors';
 import { WorldRenderer } from './world-render';
-import { GameClock, fogDistance, skyAt } from '../gameplay/sky';
+import { GameClock, fogDistance, skyAt, nightVisionBrightness, nightVisionSky } from '../gameplay/sky';
 import { moonlightDirection } from '../gameplay/night-sky';
 import { NightSkyRenderer } from './night-sky';
 import { PostEffects } from './post';
@@ -269,6 +269,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const sealife = new SeaLife(world, depthAt, { seed: 12 });
   game.sealife = sealife;
   let sky = skyAt(clock.hour);
+  /** Looking through night vision goggles now (specs/16-character.md#night-vision). */
+  let seeingNight = false;
   const applySky = () => {
     sky = skyAt(clock.hour);
     // Haze and rain gray the sky and dim the sun.
@@ -283,6 +285,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       sunIntensity: sky.sunIntensity * (1 - weather.haze * 0.6),
       skyTint: gray(sky.skyTint, weather.haze * 0.75).map((v) => v * (1 - weather.rain * 0.3)) as [number, number, number],
     };
+    if (seeingNight) sky = nightVisionSky(sky);
+    document.body.style.setProperty('--nightvision-brightness', nightVisionBrightness(sky.daylight).toFixed(2));
     const d = sky.sunDirection;
     aim(sun, d);
     aim(moon, moonlightDirection(clock.hour));
@@ -375,6 +379,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const walker = new WalkerActor(app, world, hero.look);
   // Playing as a superhero, picked in the menu (specs/37-superheroes.md).
   game.hero = hero.look.suit ?? null;
+  /** Goggles come with your clothes, which a superhero's suit replaces. */
+  const goggled = () => hero.look.nvg === 'goggles' && !hero.look.suit;
+  game.wearGoggles(goggled());
   // The story: missions from the town's people, pickups and discoveries, saved as you go.
   const story = new Story(storyMap(world, layout, game.garages, monsters.options.safe), { storage, monsters });
   story.heroName = hero.name;
@@ -485,26 +492,40 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     if (confirm('Start the story over? Your missions, discoveries, acorns and items will be reset.')) story.reset();
   });
-  /** In the creator you see yourself out of costume; otherwise in your hero's suit. */
+  /**
+   * In the creator you see yourself out of costume; otherwise in your hero's suit, or with your
+   * night vision goggles where they are. Their view is off while the creator shows you.
+   */
   const dress = () => {
     const { suit: _suit, ...plain } = hero.look;
-    walker.setLook(creator.open ? plain : hero.look);
+    walker.setLook(creator.open ? plain : game.nightVision ? { ...hero.look, nvgDown: true } : hero.look);
+    const seeing = game.nightVision && !creator.open;
+    if (seeing === seeingNight) return;
+    seeingNight = seeing;
+    document.body.classList.toggle('nightvision', seeing);
+    applySky();
+    scenery.setSky(sky);
   };
   /** Your character changed: kept, shown, saved and shared. */
   const heroChanged = (changed: Hero) => {
     hero = changed;
     story.heroName = hero.name;
     game.hero = hero.look.suit ?? null;
+    game.wearGoggles(goggled());
     dress();
     saveHero(storage, hero);
     lobby.lookChanged();
   };
+  // Say how to use goggles once you've put them on.
+  let hadGoggles = game.goggles;
   const creator = new Creator(
     hero,
     // The creator edits your own look; your hero choice stays.
     (changed) => heroChanged({ ...changed, look: { ...changed.look, ...(game.hero ? { suit: game.hero } : {}) } }),
     (resume) => {
       dress();
+      if (game.goggles && !hadGoggles) game.message('Press N for night vision', 6);
+      hadGoggles = game.goggles;
       if (resume) controls.capture();
     },
   );
@@ -674,6 +695,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // B: a pilot's ramp, or on foot the binoculars.
   extraKeys.KeyB = () => (game.current ? game.toggleRamp() : game.toggleBinoculars());
   extraKeys.KeyL = () => game.toggleSiren();
+  extraKeys.KeyN = () => {
+    game.toggleNightVision();
+    dress();
+  };
   extraKeys.KeyG = () => game.toggleGear();
   extraKeys.KeyK = () => game.toggleGunner();
   extraKeys.KeyJ = () => {

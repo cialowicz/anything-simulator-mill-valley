@@ -343,9 +343,11 @@ export function createHud(
     }
     if (self.dropReady()) prompt = 'F · Drop the crate';
     set('prompt', self.touch() ? touchPrompt(prompt) : prompt);
+    // Wearing night vision goggles, every set of keys names theirs.
+    const goggleKey = (keys: string) => (game.goggles ? keys.replace('Esc pause', 'N night vision · Esc pause') : keys);
     set(
       'keys',
-      game.gunner
+      goggleKey(game.gunner
         ? 'Mouse aims the howitzer · Click fire · K back to flying · Tab map · Esc pause'
         : plane instanceof Helicopter
         ? `Look down to fly forward, up to slow · Mouse turns · W/S collective · A/D sidestep · Space hover · ${c?.spec.kind === 'plane' && c.spec.gun ? 'Click gun · F rockets · Right button look · ' : ''}Tab map · V view · Delete reset · Esc pause`
@@ -365,7 +367,7 @@ export function createHud(
             ? 'Mouse look · Wheel zoom · B lower binoculars · WASD walk · Esc pause'
             : game.hero
               ? `WASD walk · Shift run · Space jump · E enter or take a car · ${heroKeys(game)}B binoculars · Tab map · Esc pause`
-              : `WASD walk · Shift run · Space jump · E enter or take a car · 1–5 weapons · ${game.armory.current ? 'Click fire · R reload' : 'Click punch'} · B binoculars · Tab map · Esc pause`,
+              : `WASD walk · Shift run · Space jump · E enter or take a car · 1–5 weapons · ${game.armory.current ? 'Click fire · R reload' : 'Click punch'} · B binoculars · Tab map · Esc pause`),
     );
     set('location', place(p.x, p.z) + ' · ' + clockText(hour()));
     // The weapon in hand and its magazine.
