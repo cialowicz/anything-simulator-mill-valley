@@ -6,12 +6,14 @@ import type { Fires } from './fires';
 import { distanceText } from './units';
 import type { Line } from './dialogue';
 import type { ActivityMap, Gate, PhotoSpot } from './activity-map';
+import { ChallengeRun, challengeRules, loadChallenges, type Course, type Ended } from './challenges';
+import { MovingAir } from './air';
 
 export type Medal = 'gold' | 'silver' | 'bronze';
-export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo', 'ortiz', 'ruiz'] as const;
+export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo', 'ortiz', 'ruiz', 'wren'] as const;
 export type GiverId = (typeof giverIds)[number];
 
-export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana', mara: 'Captain Mara', jo: 'Jo', ortiz: 'Sergeant Ortiz', ruiz: 'Chief Ruiz' };
+export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana', mara: 'Captain Mara', jo: 'Jo', ortiz: 'Sergeant Ortiz', ruiz: 'Chief Ruiz', wren: 'Wren' };
 
 /** Which job each giver hands out, beyond Maya's and Gio's. */
 const jobOf = { lou: 'taxi', dana: 'ambulance', mara: 'tours', jo: 'drops' } as const;
@@ -59,6 +61,12 @@ export interface ActivityHost {
   wantedStars?: number;
   /** Sets the vehicle you're driving down at rest at (x, z) facing `yaw`; false if it can't be. */
   placeVehicle(x: number, z: number, yaw: number): boolean;
+  /** A flight challenge's start: you in the aircraft `id` there; false if it can't be (specs/43-flight-challenges.md). */
+  startFlight?(id: string, start: Course['start']): boolean;
+  /** The moving air your aircraft flies through, while a flight challenge runs. */
+  air?: MovingAir | null;
+  /** The aircraft you fly: its id, center, whether it's on the ground or crashed, its sink and ground speed, m/s. */
+  craft?: { id: string; x: number; y: number; z: number; onGround: boolean; crashed: boolean; sink: number; speed: number } | null;
 }
 
 export interface ActivityProgress {
@@ -75,6 +83,8 @@ export interface ActivityProgress {
   /** The sergeant's missions won, of each kind, and whose turn is next (missions given so far). */
   missions: Record<MissionId, number> & { turn: number };
   photos: string[];
+  /** Flight challenges: the best score (0–100) and its medal, per challenge. */
+  challenges: Record<string, { best: number; medal: Medal | null }>;
 }
 
 /** The sergeant's missions, run against the game itself (specs/42-jobs.md#the-sergeants-missions). */
@@ -137,6 +147,8 @@ type Running =
     }
   | { kind: 'drop'; zone: { x: number; z: number; name: string }; left: number; limit: number; done: number; stars: number; orders: number }
   | { kind: 'mission'; id: MissionId }
+  /** A flight challenge, the course's index in the map, and where the aircraft was last step. */
+  | { kind: 'challenge'; course: number; run: ChallengeRun; last: { x: number; y: number; z: number } | null }
   | { kind: 'fire'; at: { x: number; z: number; name: string }; left: number; limit: number; done: number; stars: number; orders: number };
 
 const freshProgress = (): ActivityProgress => ({
@@ -150,6 +162,7 @@ const freshProgress = (): ActivityProgress => ({
   fires: { runs: 0, stars: 0, bestShift: 0 },
   missions: { getaway: 0, escort: 0, roadblock: 0, turn: 0 },
   photos: [],
+  challenges: {},
 });
 const isCount = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1e6;
 
@@ -192,6 +205,7 @@ export function loadActivityProgress(storage: StorageLike | undefined, map?: Act
   const m = raw.missions as Record<string, unknown> | undefined;
   if (m && [...missionOrder, 'turn'].every((k) => isCount(m[k])))
     out.missions = { getaway: m.getaway as number, escort: m.escort as number, roadblock: m.roadblock as number, turn: m.turn as number };
+  out.challenges = loadChallenges(raw.challenges, map ? map.courses.map((c) => c.id) : undefined);
   if (Array.isArray(raw.photos))
     out.photos = [...new Set(raw.photos.filter((id): id is string => typeof id === 'string' && (!map || map.photos.some((s) => s.id === id))))];
   return out;
@@ -292,11 +306,13 @@ export class Activities {
     if (id === 'jo') return r?.kind !== 'drop';
     if (id === 'ortiz') return r?.kind !== 'mission';
     if (id === 'ruiz') return r?.kind !== 'fire';
+    if (id === 'wren') return this.map.courses.length > 0 && r?.kind !== 'challenge';
     return !(r?.kind === 'fare' && r.job === (id === 'lou' ? 'taxi' : 'ambulance'));
   }
 
   conversation(id: GiverId, name: string): Line[] {
     const r = this.running;
+    if (id === 'wren') return this.wrenLines(name);
     if (id === 'maya') {
       if (r?.kind === 'dog')
         return [{ text: r.found ? 'Biscuit! Come here, boy!' : `Biscuit is out there somewhere, ${name}. Listen for him barking!` }];
@@ -426,8 +442,43 @@ export class Activities {
     ];
   }
 
-  /** A conversation ended; `agreed` if it went to its last line. */
-  finishTalk(id: GiverId, host: ActivityHost, agreed: boolean) {
+  /**
+   * Wren's lines: her challenges, each with your best, and a briefing for the one you pick,
+   * ending with "Let's fly!" on the briefing's line (line 1 + the course's index).
+   */
+  private wrenLines(name: string): Line[] {
+    const courses = this.map.courses;
+    const flying = this.running?.kind === 'challenge';
+    const best = (c: Course) => {
+      const rec = this.progress.challenges[c.id];
+      return rec ? ` · ${rec.medal ? rec.medal[0].toUpperCase() + rec.medal.slice(1) : 'no medal'}, ${rec.best}` : '';
+    };
+    const done = courses.filter((c) => this.progress.challenges[c.id]?.medal).length;
+    return [
+      {
+        text: flying
+          ? "You're in the middle of a challenge! Want to try another?"
+          : done
+            ? `${name}! ${done} of my ${courses.length} glider challenges flown for a medal. Up for another?`
+            : "Hi, I'm Wren, the flight instructor. The glider's on the launch, and the air's perfect. Pick a challenge!",
+        choices: [...courses.map((c, i) => ({ label: `${c.level}. ${c.name}${best(c)}`, next: i + 1 })), { label: 'Maybe later', next: courses.length + 1 }],
+      },
+      ...courses.map((c) => ({
+        text: `${c.name}: ${c.briefing} Rings and balloons score points, and so do a quick time and a soft landing on the bullseye.`,
+        choices: [
+          { label: "Let's fly!", next: courses.length + 1 },
+          { label: 'Something else', next: 0 },
+        ],
+      })),
+    ];
+  }
+
+  /** A conversation ended; `agreed` if it went to its last line, `from` the line it ended from (-1 if closed early). */
+  finishTalk(id: GiverId, host: ActivityHost, agreed: boolean, from = -1) {
+    if (id === 'wren') {
+      if (from >= 1 && from <= this.map.courses.length) this.startChallenge(from - 1, host);
+      return;
+    }
     if (!agreed) return;
     if (id === 'maya' && this.running?.kind !== 'dog') this.startDog(host);
     else if (id === 'gio' && this.running?.kind !== 'pizza') this.startPizza(host);
@@ -456,6 +507,7 @@ export class Activities {
       this.endTotals('fires', r.done);
     }
     if (r.kind === 'trial') this.again = { trial: r.trial, left: activityRules.trial.again };
+    if (r.kind === 'challenge') this.endChallenge(r, host);
     host.message(why, 3);
     this.onChange?.();
   }
@@ -472,6 +524,8 @@ export class Activities {
 
   step(dt: number, host: ActivityHost) {
     if (this.again && (this.again.left -= dt) <= 0) this.again = null;
+    if (this.flightAgain && (this.flightAgain.left -= dt) <= 0) this.flightAgain = null;
+    if (this.result && (this.result.shown -= dt) <= 0) this.result = null;
     const r = this.running;
     if (!r) this.armTrials(dt, host);
     else if (r.kind === 'trial') this.trial(dt, host, r);
@@ -481,6 +535,7 @@ export class Activities {
     else if (r.kind === 'drop') this.dropping(dt, host, r);
     else if (r.kind === 'mission') this.mission(dt, host, r);
     else if (r.kind === 'fire') this.burn(dt, host, r);
+    else if (r.kind === 'challenge') this.challenge(dt, host, r);
     if (this.crate) this.fallCrate(dt, host);
     if (this.dog) this.biscuit(dt, host);
   }
@@ -516,6 +571,58 @@ export class Activities {
     host.message(`${this.map.trials[i].name}! Get ready…`, 1);
   }
 
+  // Flight challenges ----------------------------------------------------------------------
+
+  /** Starts course `i`: you in its aircraft at its start, the air moving as it says. */
+  private startChallenge(i: number, host: ActivityHost) {
+    const c = this.map.courses[i];
+    if (!c || !host.startFlight?.(c.craft, c.start)) return false;
+    // A restart, not an ending: the run before just stops.
+    if (this.running?.kind === 'challenge') this.running = null;
+    this.begin({ kind: 'challenge', course: i, run: new ChallengeRun(c), last: null }, host);
+    this.flightAgain = null;
+    this.result = null;
+    host.air = new MovingAir(c.air, (x, z) => host.groundAt?.(x, z) ?? 0);
+    host.message(`${c.name}! ${c.rings.length ? `Fly the ${c.rings.length} rings` : c.climb !== undefined ? `Climb to ${Math.round(c.climb * 3.28084).toLocaleString('en-US')} ft` : 'Go'}`, 3);
+    return true;
+  }
+
+  private challenge(dt: number, host: ActivityHost, r: Extract<Running, { kind: 'challenge' }>) {
+    const f = host.craft;
+    const c = this.map.courses[r.course];
+    if (!f || f.id !== c.craft || host.mode !== c.craft) return this.quit(host, `${c.name} abandoned`);
+    const at = { x: f.x, y: f.y, z: f.z };
+    const rings = r.run.ringsFlown,
+      popped = r.run.popped.size;
+    r.run.step(dt, { from: r.last ?? at, to: at, onGround: f.onGround, speed: f.speed, crashed: f.crashed, sink: f.sink });
+    r.last = at;
+    if (r.run.ringsFlown > rings) host.message(`Ring ${r.run.ringsFlown} / ${c.rings.length}`, 1.5);
+    if (r.run.popped.size > popped) host.message(`Pop! ${r.run.popped.size} / ${c.balloons.length} balloons`, 1.5);
+    const ended = r.run.ended;
+    if (!ended) return;
+    this.running = null;
+    this.endChallenge(r, host);
+    const rec = this.progress.challenges[c.id];
+    const better = !rec || ended.total > rec.best;
+    const compare = !rec ? '' : better ? ` · New best, ${ended.total - rec.best} points better!` : ended.total === rec.best ? ' · level with your best' : ` · ${rec.best - ended.total} points off your best`;
+    if (better) this.progress.challenges[c.id] = { best: ended.total, medal: ended.medal };
+    this.result = { course: c, ended, compare, shown: 12 };
+    const why = { landed: 'Landed', crashed: 'Crashed!', climbed: 'Climbed!', time: 'Out of time' }[ended.reason];
+    host.message(`${why} ${c.name}: ${ended.total} points${ended.medal ? ` · ${ended.medal[0].toUpperCase() + ended.medal.slice(1)}` : ''}${compare} · R to fly again`, 6);
+    this.save();
+  }
+
+  /** A challenge stops: the air is still again, and R flies it again for a while. */
+  private endChallenge(r: Extract<Running, { kind: 'challenge' }>, host: ActivityHost) {
+    host.air = null;
+    this.flightAgain = { course: r.course, left: challengeRules.again };
+  }
+
+  /** The challenge R would fly again, and for how much longer once it's over. */
+  private flightAgain: { course: number; left: number } | null = null;
+  /** The last challenge's results, for the HUD's card, and how long it shows, s. */
+  result: { course: Course; ended: Ended; compare: string; shown: number } | null = null;
+
   /** The trial R would race again: the one running, or the last one for a while after it ends. */
   private retryable(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless'>): number | null {
     if (!host.car || host.plane || host.helpless) return null;
@@ -524,13 +631,23 @@ export class Activities {
     return this.again?.trial ?? null;
   }
 
-  /** Whether R would race a time trial again now. */
-  canRetry(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless'>) {
-    return this.retryable(host) !== null;
+  /** The challenge R would fly again: the one running, or the last one for a while after it ends. */
+  private retryableFlight(host: Pick<ActivityHost, 'helpless'>): number | null {
+    if (host.helpless) return null;
+    const r = this.running;
+    if (r) return r.kind === 'challenge' ? r.course : null;
+    return this.flightAgain?.course ?? null;
   }
 
-  /** R: back to the start gate, stopped and facing the route, and into the countdown. */
+  /** Whether R would race a time trial or fly a challenge again now. */
+  canRetry(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless'>) {
+    return this.retryable(host) !== null || this.retryableFlight(host) !== null;
+  }
+
+  /** R: back to the start gate, stopped and facing the route, and into the countdown; or a challenge from its start. */
   retry(host: ActivityHost) {
+    const flight = this.retryableFlight(host);
+    if (flight !== null) return this.startChallenge(flight, host);
     const i = this.retryable(host);
     if (i === null) return false;
     const s = this.map.trials[i].start;
@@ -1147,6 +1264,7 @@ export class Activities {
       return { text: `Fly low past ${s.name} (${r.next + 1} / ${r.sights.length}) · ${clock}`, target: { x: s.x, z: s.z, label: s.name, radius: T.see } };
     }
     if (r.kind === 'mission') return this.missions?.objective() ?? null;
+    if (r.kind === 'challenge') return this.challengeObjective(r, host);
     if (r.kind === 'fire') {
       const F = activityRules.fire;
       const left = this.fires?.near(r.at.x, r.at.z, F.reach).length ?? 0;
@@ -1179,12 +1297,33 @@ export class Activities {
     };
   }
 
+  /** A challenge's HUD line and beacon: the next ring, else the next balloon, the climb or the target. */
+  private challengeObjective(r: Extract<Running, { kind: 'challenge' }>, host: ActivityHost) {
+    const c = this.map.courses[r.course];
+    const run = r.run;
+    const parts = [c.name, clockTime(run.clock)];
+    if (c.rings.length) parts.push(`ring ${Math.min(run.next + 1, c.rings.length)} / ${c.rings.length}`);
+    if (c.balloons.length) parts.push(`${run.popped.size} / ${c.balloons.length} balloons`);
+    const f = host.craft;
+    if (c.climb !== undefined && f) parts.push(`climb ${Math.max(0, Math.round((c.climb - f.y) * 3.28084)).toLocaleString('en-US')} ft more`);
+    const ring = c.rings[run.next];
+    const balloon = c.balloons.find((_, i) => !run.popped.has(i));
+    const target = ring
+      ? { x: ring.x, z: ring.z, label: `Ring ${run.next + 1}` }
+      : c.target
+        ? { x: c.target.x, z: c.target.z, label: 'Landing target', radius: challengeRules.target }
+        : balloon
+          ? { x: balloon.x, z: balloon.z, label: 'Balloon' }
+          : null;
+    return { text: parts.join(' · '), target };
+  }
+
   /** Map markers: trial starts, photo spots and the people with activities. */
   places() {
     return [
       ...this.map.trials.map((t) => ({ x: t.start.x, z: t.start.z, kind: 'trial' as const, done: Boolean(this.progress.trials[t.id]?.medal) })),
       ...this.map.photos.map((p) => ({ x: p.x, z: p.z, kind: 'photo' as const, done: this.progress.photos.includes(p.id) })),
-      ...giverIds.map((id) => ({ x: this.map[id].x, z: this.map[id].z, kind: 'giver' as const, done: !this.hasNews(id) })),
+      ...giverIds.filter((id) => id !== 'wren' || this.map.courses.length).map((id) => ({ x: this.map[id].x, z: this.map[id].z, kind: 'giver' as const, done: !this.hasNews(id) })),
     ];
   }
 
@@ -1204,6 +1343,10 @@ export class Activities {
       drops: p.drops.runs ? `${p.drops.runs} crate${p.drops.runs > 1 ? 's' : ''} dropped · ${p.drops.stars} stars · best shift ${p.drops.bestShift}` : 'No cargo dropped yet',
       ambulance: p.ambulance.runs ? `${p.ambulance.runs} hiker${p.ambulance.runs > 1 ? 's' : ''} rescued · ${p.ambulance.stars} stars · best shift ${p.ambulance.bestShift}` : 'No hikers rescued yet',
       photos: `${p.photos.length} / ${this.map.photos.length}`,
+      challenges: this.map.courses.map((c) => {
+        const rec = p.challenges[c.id];
+        return rec ? `${c.name}: ${rec.medal ? rec.medal[0].toUpperCase() + rec.medal.slice(1) : 'no medal'} · best ${rec.best} points` : `${c.name}: not flown yet`;
+      }),
     };
   }
 }

@@ -3,7 +3,7 @@ import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { haloRadius, navLights, navRules, navState } from '../../src/gameplay/nav-lights';
 import { planeModel } from '../../src/world/models';
 
-const planes = Object.values(specs).filter((s): s is PlaneSpec => s.kind === 'plane');
+const planes = Object.values(specs).filter((s): s is PlaneSpec & { nav: NonNullable<PlaneSpec['nav']> } => s.kind === 'plane' && Boolean(s.nav));
 
 describe('where the lights are', () => {
   it.each(planes.map((s) => [s.name, s] as const))('%s: red left tip, green right, white tail, a red beacon', (_, spec) => {

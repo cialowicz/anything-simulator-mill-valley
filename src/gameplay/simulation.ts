@@ -38,6 +38,7 @@ import { Ragdoll, type DollMover, type DollWorld } from './ragdoll';
 import type { SharedTownLink, TargetRef, Town, TownPlayer, TownVehicle } from './town';
 import type { FlightMode } from '../settings';
 import type { HelpUp } from './help-up';
+import type { MovingAir } from './air';
 import {
   MountTrigger,
   autoAim,
@@ -454,6 +455,11 @@ export class Simulation {
   onTalk?: (id: string) => void;
   /** Streetlights, signs and signal poles: solid, and knocked flat by fast vehicles. */
   furniture?: Furniture;
+  /**
+   * The moving air of the flight challenge you're flying, if any: its wind, thermals and ridge
+   * lift move the air your aircraft flies through (specs/43-flight-challenges.md#air-that-moves).
+   */
+  air: MovingAir | null = null;
   /** The officers on duty at the police station. */
   police?: PoliceForce;
   /** Pull-overs, chases and jail. */
@@ -1445,6 +1451,56 @@ export class Simulation {
     if (!at) return;
     this.restore(e, at);
     this.park(e.physics);
+  }
+
+  /**
+   * A flight challenge's start (specs/43-flight-challenges.md#starting): you in the aircraft
+   * `id`, repaired, set down at the start at rest, or with `y` given, flying level at `speed`
+   * toward `yaw`. From another vehicle you're popped out first, as for fast travel. False, with
+   * a message, wherever fast travel isn't allowed.
+   */
+  /** The aircraft you fly, for a flight challenge: its center, on the ground or crashed, its sink and ground speed (m/s). */
+  get craft() {
+    const e = this.current;
+    const p = e?.physics;
+    if (!e || !(p instanceof Plane) || this.mode !== e.id) return null;
+    const b = p.body;
+    return { id: e.id, x: b.position.x, y: b.position.y, z: b.position.z, onGround: p.onGround, crashed: p.crashed, sink: this.sinkBefore, speed: Math.hypot(b.velocity.x, b.velocity.z) };
+  }
+
+  /** How fast your aircraft was sinking before this frame's physics, m/s (what a touchdown is judged by). */
+  private sinkBefore = 0;
+
+  startFlight(id: string, start: { x: number; z: number; yaw: number; y?: number; speed?: number }) {
+    const e = this.byId.get(id);
+    if (!e || !(e.physics instanceof Plane)) return false;
+    if (this.inMatch) return this.message('Not during a match'), false;
+    if (this.wanted?.jailed) return this.message('Not from in here'), false;
+    if (this.wanted && this.wanted.state !== 'clear') return this.message('Not with the police after you'), false;
+    if (this.knockedOut > 0 || this.transfer) return false;
+    if (this.mode !== 'foot' && this.current !== e) this.travel(start);
+    const p = e.physics;
+    this.restore(e, start);
+    p.place(this.world, start.x, start.z, start.yaw);
+    if (start.y !== undefined) {
+      const b = p.body;
+      b.position = new V3(start.x, start.y, start.z);
+      b.velocity = new V3(-Math.sin(start.yaw), 0, -Math.cos(start.yaw)).scale(start.speed ?? 0);
+      b.angular = new V3();
+      p.airborne = true;
+      p.landed = false;
+    }
+    e.autopilot = undefined;
+    e.orbit = undefined;
+    this.armory.select(null);
+    this.binoculars = 0;
+    this.walker.deck = null;
+    this.mode = id;
+    p.driven = true;
+    p.body.wake();
+    this.center();
+    this.notice = '';
+    return true;
   }
 
   /**
@@ -3856,6 +3912,8 @@ export class Simulation {
     }
     for (let t = 0; t < dt - 1e-9; t += physicsStep) {
       const h = Math.min(physicsStep, dt - t);
+      this.moveAir();
+      if (c?.physics instanceof Plane && !c.physics.onGround) this.sinkBefore = -c.physics.body.velocity.y;
       for (const e of this.vehicles) if (!this.riding(e)) e.physics.step(h, this.world);
       if (c?.physics instanceof Car) this.frameImpact = Math.max(this.frameImpact, c.physics.impact);
       this.collideVehicles();
@@ -4012,6 +4070,7 @@ export class Simulation {
     if (p instanceof Boat) return this.steerBoat(e, p, keys, dt);
     if (p instanceof Helicopter) return this.flyHelicopter(p, keys, dt);
     if (e.orbit) return this.flyOrbit(e, p);
+    if (p.spec.feet) return this.flyGlider(e, p, keys);
     // A burning or burnt-out engine gives nothing.
     const throttle = e.condition > 0 ? clamp(p.controls.throttle + axis(keys, 'KeyW', 'KeyS') * 0.5 * dt, 0, 1) : 0;
     if (this.flight === 'yoke') return this.flyYoke(e, p, keys, throttle);
@@ -4031,6 +4090,22 @@ export class Simulation {
     }
     if (nose) aim.pitch = nose;
     p.controls = { ...aim, throttle, brake: keys.has('Space') ? 1 : 0 };
+  }
+
+  /**
+   * The hang glider (specs/43-flight-challenges.md#the-hang-glider): the yoke or the aim as in
+   * the airplanes, but no engine and no rudder. On your feet, W runs while it's held, A and D
+   * turn you, and S or Space stops you.
+   */
+  private flyGlider(e: VehicleEntry, p: Plane, keys: ReadonlySet<string>) {
+    const side = axis(keys, 'KeyD', 'KeyA');
+    if (this.flight === 'yoke') this.flyYoke(e, p, keys, 0);
+    else {
+      const aim = mouseAim(p, this.aim);
+      const nose = axis(keys, 'ArrowDown', 'ArrowUp') * (this.yoke ? 1 : -1);
+      p.controls = { ...aim, ...(nose ? { pitch: nose } : {}), throttle: 0, brake: 0 };
+    }
+    p.controls = { ...p.controls, throttle: keys.has('KeyW') ? 1 : 0, yaw: 0, steer: p.onGround ? side : 0, brake: keys.has('KeyS') || keys.has('Space') ? 1 : 0 };
   }
 
   /**
@@ -4202,6 +4277,19 @@ export class Simulation {
     const dir = along >= 0 ? b.forward : b.forward.scale(-1);
     const reach = spec.length / 2 + crushRules.ahead;
     this.trees.fell(b.position.x + dir.x * reach, b.position.z + dir.z * reach, spec.width / 2, dir.x, dir.z);
+  }
+
+  /** The air your aircraft flies through: a challenge's moving air, else still; every other aircraft's is still. */
+  private moveAir() {
+    const c = this.current;
+    for (const e of this.vehicles) {
+      const p = e.physics;
+      if (!(p instanceof Plane)) continue;
+      if (e === c && this.air) {
+        const at = p.body.position;
+        p.air = this.air.at(at.x, at.y, at.z);
+      } else if (p.air.x || p.air.y || p.air.z) p.air = new V3();
+    }
   }
 
   private keepInBounds(e: VehicleEntry) {

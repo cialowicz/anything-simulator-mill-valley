@@ -71,6 +71,7 @@ export const toughnessOf: Record<CarStyle | PlaneSpec['style'] | BoatStyle, numb
   f16: 200,
   police: 160,
   cub: 50,
+  glider: 30,
   cessna: 70,
   md500: 70,
   beaver: 90,

@@ -38,6 +38,9 @@ export const floatRules = {
   noseDown: 5 * (Math.PI / 180),
 };
 
+/** Launching on foot: the angle you hold the wing at above your path, how much the bar changes it, and how firmly. */
+export const feetRules = { launch: 9 * degrees, bar: 4 * degrees, stiffness: 40, damping: 12 };
+
 /** Near the ground, the elevator never raises the nose more than this above the horizon. */
 const maxGroundAttitude = 10 * degrees;
 
@@ -100,6 +103,12 @@ export class Plane extends Vehicle {
   crashReason = '';
   stalled = false;
   angleOfAttack = 0;
+  /**
+   * How fast the air moves where the aircraft is, m/s: still unless a flight challenge sets
+   * a wind, thermals or ridge lift (specs/43-flight-challenges.md#air-that-moves). The wing
+   * flies through the air, not over the ground.
+   */
+  air = new V3();
   /** Height of the wheels above the ground under the aircraft. */
   clearance = 0;
   /** Seconds without wheel contact while above the ground. */
@@ -217,7 +226,7 @@ export class Plane extends Vehicle {
   }
 
   get airspeed() {
-    return this.body.velocity.length();
+    return this.body.velocity.sub(this.air).length();
   }
 
   /** On its wheels, skids or floats, on the ground or the water. */
@@ -315,6 +324,13 @@ export class Plane extends Vehicle {
 
   protected wheelInput(wheel: Wheel, index: number) {
     const speed = Math.abs(this.speed);
+    // On foot (the hang glider): W runs, up to a run, A and D turn you, and S stops you.
+    const feet = this.spec.feet;
+    if (feet) {
+      const share = (this.spec.mass * gravity) / this.wheels.length;
+      wheel.steer = index === 0 ? this.controls.steer * 0.5 : 0;
+      return { drive: 0, brake: this.controls.brake * share * 0.6, locked: false, grip: 1 };
+    }
     // Skids and floats slide on the ground, and hold still when stopped.
     if (this.spec.pads)
       return { drive: 0, brake: (this.spec.mass * gravity * 0.5) / this.wheels.length, locked: speed > 0.3, grip: 0.5 };
@@ -331,10 +347,16 @@ export class Plane extends Vehicle {
     const { spec, body, controls } = this;
     if (spec.floats) this.floatForces(world);
     this.engine = approach(this.engine, controls.throttle, (spec.style === 'a37' || spec.style === 'f16' ? 0.4 : 1.5) * dt);
-    const v = body.velocity;
+    // The airflow: the aircraft's velocity through the moving air.
+    const v = body.velocity.sub(this.air);
     const speed = v.length();
     const local = body.orientation.unrotate(v);
     const forwardSpeed = -local.z;
+    // Running on foot: your legs push you (and the glider) along, up to a run.
+    if (spec.feet && this.onGround && controls.throttle > 0 && this.speed < spec.feet.run) {
+      const along = body.forward;
+      body.applyForce(new V3(along.x, 0, along.z).normalize().scale(spec.mass * 3.5 * controls.throttle));
+    }
     // Thrust along the nose.
     const thrust = this.engine * spec.thrust * Math.max(0, 1 - forwardSpeed / spec.thrustFade);
     body.applyForce(body.forward.scale(thrust));
@@ -374,10 +396,20 @@ export class Plane extends Vehicle {
     // Tail-strike protection: near the ground the wing never trims to an angle of attack that
     // would raise the nose more than 10° above the horizon, however hard the pull.
     if (this.onGround || this.clearance < 3) target = Math.min(target, maxGroundAttitude - (speed > 3 ? Math.asin(clamp(v.y / speed, -1, 1)) : 0));
-    const pitchAccel =
+    let pitchAccel =
       authority * pitchRules.stiffness * (target - alpha) -
       Math.sqrt(authority) * (pitchRules.damping * alphaRate + pitchRules.rateDamping * rates.x) -
       (this.stalled ? authority * pitchRules.stiffness * ((alpha - this.stallAngle) * 0.5 + pitchRules.stallBreak) : 0);
+    // Running on your feet you hold the wing's nose up at the launch angle above the way you're
+    // going (more or less with the bar), so it lifts you once you're fast enough.
+    if (spec.feet && this.onGround) {
+      const ground = body.velocity;
+      const pace = ground.length();
+      const attitude = Math.asin(clamp(body.forward.y, -1, 1));
+      const path = pace > 1.5 ? Math.asin(clamp(ground.y / pace, -1, 1)) : attitude - feetRules.launch;
+      const want = path + feetRules.launch + clamp(controls.pitch, -1, 1) * feetRules.bar;
+      pitchAccel = feetRules.stiffness * (want - attitude) - feetRules.damping * rates.x;
+    }
     const share = cl / spec.maxLift;
     // A banked wing slips toward its low side, and the dihedral rolls it back: scaled by the
     // turn rate and wing loading of a level turn at this speed, so the bank where the
@@ -408,6 +440,8 @@ export class Plane extends Vehicle {
         inertia.z * (desired.z - rates.z) * gain,
       ),
     );
+    // Standing on your feet, you hold the wings level.
+    if (spec.feet && this.onGround) body.applyLocalTorque(new V3(0, 0, inertia.z * (-4 * body.right.y - rates.z) * 6));
   }
 
   /** The angle of attack the elevator trims the wing to, for a pitch input from -1 to 1. */
@@ -533,7 +567,8 @@ export function mouseAim(plane: Plane, aim: V3) {
   if (plane.onGround)
     return { pitch: plane.pitchFor(Math.asin(clamp(dir.y, -1, 1))), roll: level, yaw: clamp(sideways * 2, -1, 1) * 0.4, steer: clamp(sideways * 2.5, -1, 1) };
   const spec = plane.spec;
-  const v = b.velocity;
+  // Through the air, which a flight challenge's wind and thermals can move.
+  const v = b.velocity.sub(plane.air);
   const speed = Math.max(v.length(), 1);
   const path = v.scale(1 / speed);
   // Pitch: the lift that turns the flight path toward the aim's height in a couple of

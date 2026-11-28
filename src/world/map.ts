@@ -1,6 +1,7 @@
 // Runtime Mill Valley: terrain, road graph, bridge decks, buildings and land cover, parsed
 // from the files that scripts/build-map.mjs writes. Implements the physics world queries.
 import { V3 } from '../physics/math';
+import { gardnerLookout, onLaunch, type Lookout } from './lookout';
 import { obstacleContact, obstacleSpans, type Contact, type GroundHit, type Obstacle, type PhysicsWorld, type Surface } from '../physics/world';
 
 export interface Airfield {
@@ -476,6 +477,8 @@ export class MillValley implements PhysicsWorld {
   readonly parks: ParkData;
   /** Trees measured in the LiDAR scan, if the map has them. */
   trees: ScannedTrees | null = null;
+  /** Gardner Lookout on the East Peak and its hang-glider launches, if the map has the peak. */
+  lookout: Lookout | null = null;
   /** Docks out over the water (the seaplane base's), walkable at their deck height. */
   docks: Dock[] = [];
   /** Extra obstacles such as tree trunks, provided by the scenery. */
@@ -855,7 +858,30 @@ export function parseMap(json: MapJson, binary: ArrayBuffer) {
     }
     world.trees = trees;
   }
+  world.lookout = gardnerLookout(world);
+  if (world.lookout && world.trees) world.trees = withoutTrees(world.trees, (x, z) => onLaunch(world.lookout!, x, z));
   return world;
+}
+
+/** The scanned trees, less those where `cleared` says none grow (the lookout's launches). */
+function withoutTrees(trees: ScannedTrees, cleared: (x: number, z: number) => boolean): ScannedTrees {
+  const keep: number[] = [];
+  for (let i = 0; i < trees.count; i++) if (!cleared(trees.x[i], trees.z[i])) keep.push(i);
+  if (keep.length === trees.count) return trees;
+  const pick = <T extends Float32Array | Uint8Array>(from: T, make: (n: number) => T) => {
+    const out = make(keep.length);
+    keep.forEach((i, k) => (out[k] = from[i]));
+    return out;
+  };
+  return {
+    count: keep.length,
+    kinds: trees.kinds,
+    x: pick(trees.x, (n) => new Float32Array(n)),
+    z: pick(trees.z, (n) => new Float32Array(n)),
+    h: pick(trees.h, (n) => new Float32Array(n)),
+    crown: pick(trees.crown, (n) => new Float32Array(n)),
+    kind: pick(trees.kind, (n) => new Uint8Array(n)),
+  };
 }
 
 /**

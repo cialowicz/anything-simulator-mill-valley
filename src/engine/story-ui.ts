@@ -13,8 +13,10 @@ export class DialoguePanel {
   private index = 0;
   private who: CharacterId | null = null;
   /** For people outside the story: called when the talk ends, true if it reached its last line. */
-  private done: ((completed: boolean) => void) | null = null;
+  private done: ((completed: boolean, from: number) => void) | null = null;
   private completed = false;
+  /** The line the conversation ended from by a choice or Next/Bye; -1 when closed early. */
+  private endedAt = -1;
   open = false;
 
   constructor(
@@ -47,7 +49,7 @@ export class DialoguePanel {
   }
 
   /** A conversation with someone outside the story. */
-  showLines(speaker: string, lines: Line[], done: (completed: boolean) => void) {
+  showLines(speaker: string, lines: Line[], done: (completed: boolean, from: number) => void) {
     this.who = null;
     this.done = done;
     this.begin(speaker, lines);
@@ -56,6 +58,7 @@ export class DialoguePanel {
   private begin(speaker: string, lines: Line[]) {
     this.lines = lines;
     this.completed = false;
+    this.endedAt = -1;
     this.speaker.textContent = speaker;
     this.open = true;
     this.panel.hidden = false;
@@ -66,6 +69,7 @@ export class DialoguePanel {
   private go(index: number) {
     if (index >= this.lines.length) {
       this.completed = this.index === this.lines.length - 1;
+      this.endedAt = this.index;
       return this.close();
     }
     this.index = index;
@@ -93,7 +97,7 @@ export class DialoguePanel {
     this.who = null;
     this.done = null;
     if (who) this.story.finishTalk(who, this.game);
-    done?.(this.completed);
+    done?.(this.completed, this.endedAt);
     this.closed();
   }
 }

@@ -285,7 +285,10 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   if (sea) vehicles.push({ id: 'beaver', model: 'beaver', ...sea.spots.beaver }, { id: 'cub', model: 'cub', ...sea.spots.cub });
   harbors.forEach((h, i) => h.spots.forEach((spot) => vehicles.push({ id: `marina-${i}-${spot.model}`, model: spot.model, x: spot.x, z: spot.z, yaw: spot.yaw })));
   const hawkHill = hilltop(37.88359183428171, -122.53014940189036);
-  const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school, hawkHill, ...p.towns, ...p.airstrips.map((s) => s.arrival), ...(sea ? [sea.arrival] : []), ...harbors.map((h) => h.arrival)];
+  // Gardner Lookout on the East Peak: the hang glider waits at the top of its east launch.
+  const lookout = world.lookout;
+  if (lookout) vehicles.push({ id: 'glider', model: 'glider', x: lookout.east.x, z: lookout.east.z, yaw: lookout.east.yaw });
+  const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school, hawkHill, ...(lookout ? [lookout.arrival] : []), ...p.towns, ...p.airstrips.map((s) => s.arrival), ...(sea ? [sea.arrival] : []), ...harbors.map((h) => h.arrival)];
   // One more car in each town, and at each of the other airfields.
   for (const [i, town] of p.towns.entries()) {
     const id = `town-${i}`;
@@ -386,6 +389,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       { name: 'Richardson Bay Airfield', place: offset(p.aircraft[1], -2.6) },
       { name: 'Tam Valley Elementary', place: p.school },
       { name: 'Hawk Hill', place: hawkHill },
+      ...(lookout ? [{ name: 'Gardner Lookout', place: lookout.arrival }] : []),
       ...p.towns.map((t) => ({ name: t.name, place: t })),
       ...p.airstrips.map((s) => ({ name: s.name, place: s.arrival })),
       ...(sea ? [{ name: 'Seaplane base', place: sea.arrival }] : []),

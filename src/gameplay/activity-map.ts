@@ -1,6 +1,7 @@
 // Where the activities happen: time-trial routes along real roads with their checkpoints and
 // medal times, Maya's park and Biscuit's hiding spots, Chef Gio's pizza place and the houses
 // that order from it, and the photo spots with what to photograph from each.
+import { flightCourses, type Course } from './challenges';
 import { Kind, type Edge, type MillValley, type Point } from '../world/map';
 import { clearSpot } from './story-map';
 import type { Layout } from './fleet';
@@ -63,6 +64,9 @@ export interface ActivityMap {
   /** Cargo drop zones: parks, playgrounds and meadows on dry land, with names. */
   zones: (Point & { name: string })[];
   photos: PhotoSpot[];
+  /** Wren the flight instructor at Gardner Lookout, and her challenges (specs/43-flight-challenges.md); far away and none without the lookout. */
+  wren: Point & { yaw: number; shop: string };
+  courses: Course[];
 }
 
 export const trialPlan = [
@@ -373,5 +377,8 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   const door = station?.door ?? { x: 40, z: -40, yaw: 0 };
   const ortiz = { x: door.x - Math.sin(door.yaw) * 3, z: door.z - Math.cos(door.yaw) * 3, yaw: door.yaw, shop: station?.name ?? 'the police station' };
   const ruiz = { ...dana, x: dana.x + Math.cos(dana.yaw) * 3, z: dana.z - Math.sin(dana.yaw) * 3 };
-  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz, ruiz };
+  const lookout = world.lookout;
+  const wren = lookout ? { ...lookout.wren, shop: 'Gardner Lookout' } : { x: 1e7, z: 1e7, yaw: 0, shop: '' };
+  const courses = flightCourses(world, lookout);
+  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz, ruiz, wren, courses };
 }

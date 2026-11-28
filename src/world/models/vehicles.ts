@@ -7,6 +7,7 @@ import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
 import { busModel, fireEngineModel, humveeModel, tankModel } from './armor';
 import { webCarModel } from './webcar';
 import { apacheModel } from './apache';
+import { hangGliderModel } from './glider';
 import { boatModel } from './boats';
 import { lampHalo } from '../building-mesh';
 
@@ -1831,7 +1832,7 @@ function md500(spec: PlaneSpec): VehicleModel {
   m.cylinder([0, 1.42, 1.3], [0, 1.5, tailZ + 0.15], 0.2, 0.1, 8, paint);
   m.cylinder([0, 1.5, tailZ - 0.6], [0, 1.5, tailZ - 0.2], 0.105, 0.105, 8, trimColor);
   // The stabilizer and its end fins, where the position lights sit.
-  const [tipX, tipY, tipZ] = spec.nav.tip;
+  const [tipX, tipY, tipZ] = spec.nav!.tip;
   m.box(0, tipY, tipZ, tipX * 2, 0.05, 0.38, paint);
   for (const side of [-1, 1]) m.box(side * tipX, tipY, tipZ, 0.04, 0.32, 0.36, trimColor);
   // The fin above, with the beacon on top, and the small fin below.
@@ -1876,7 +1877,9 @@ function md500(spec: PlaneSpec): VehicleModel {
 
 export function planeModel(spec: PlaneSpec): VehicleModel {
   const model =
-    spec.style === 'apache'
+    spec.style === 'glider'
+      ? hangGliderModel(spec)
+      : spec.style === 'apache'
       ? apacheModel(spec)
       : spec.style === 'f16'
       ? f16(spec)

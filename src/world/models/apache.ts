@@ -57,7 +57,7 @@ export function apacheModel(spec: PlaneSpec): VehicleModel {
   m.cylinder([hub[0], 2.7, hub[2]], [hub[0], hub[1] - 0.05, hub[2]], 0.2, 0.17, 8, steel);
   // Stub wings, rocket pods under them, and their pylons.
   const pods = spec.rocketPods ?? [];
-  const wingY = spec.nav.tip[1];
+  const wingY = spec.nav!.tip[1];
   for (const s of [-1, 1]) m.box(s * 1.6, wingY, -0.6, 1.8, 0.12, 1.15, paint, [1, 0.85]);
   for (const [x, y, z] of pods) {
     m.box(x, (y + wingY) / 2, z, 0.12, wingY - y, 0.5, trim);

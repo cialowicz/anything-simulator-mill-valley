@@ -231,6 +231,12 @@ Military base and armed vehicles, in phases with a check-in after each:
 4. ~~Brooding Benevolent Billionaire: wingblades, jumping and gliding on his cape, and his own car that comes when he calls.~~ Done, with a grappling gun that pulls him up over walls into a glide.
 5. ~~Mr. Hangreen: huge leaps, a ground pound, throwing cars, and smashing through trees, poles, fences and parked cars.~~ Done; buildings (and fences, which are part of the scenery) still stop him.
 
+[Flight challenges](specs/43-flight-challenges.md), in phases with a check-in after each:
+
+1. A hang glider launched from Gardner Lookout on Mt. Tamalpais's East Peak (a new fast-travel place), with thermals and ridge lift during challenges, and the challenge framework: rings, balloons, landing targets and climb goals scored to medals. Wren's three glider challenges: Lookout Glide, Thermal Climb and Coast Run.
+2. A gyrocopter at Richardson Bay Airfield, taking off from the runway, with its own challenges.
+3. A jet pack worn on your back, with its own challenges.
+
 ## Ideas for next time
 
 - A radio with code-made music.

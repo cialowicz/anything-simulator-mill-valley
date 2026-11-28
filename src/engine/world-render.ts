@@ -25,7 +25,7 @@ import { addBuilding, addDetailedBuilding, lampHalo, lightPool, streetlightPool 
 import { addJunction, addRoad, addStream, edgePieces } from '../world/road-mesh';
 import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
 import { triangulate } from '../world/triangulate';
-import { airfieldProps } from '../world/solids';
+import { airfieldProps, lookoutProps } from '../world/solids';
 import { dockModel } from '../world/dock';
 import { Forest, treeKinds, type TreeKind } from '../world/trees';
 import { hash } from '../world/trees';
@@ -163,6 +163,9 @@ export class WorldRenderer {
     this.props = new MeshData();
     this.buildAirfield();
     this.buildGates(gates);
+    // Gardner Lookout's cabin and launches, the same spots the physics makes solid.
+    if (this.world.lookout)
+      for (const p of lookoutProps(this.world.lookout, (x, z) => this.world.terrain.heightAt(x, z))) this.props.append(placed(propModel(p.kind, p.variant), p.x, p.y, p.z, p.yaw));
     this.buildBoats();
     this.buildClouds();
     this.setQuality(quality);

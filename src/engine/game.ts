@@ -49,7 +49,7 @@ import type { LobbyClient } from '../net/client';
 import { loadMap, type Place } from '../world/map';
 import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
 import { Forest } from '../world/trees';
-import { ObstacleGrid, allAirfieldProps } from '../world/solids';
+import { ObstacleGrid, allAirfieldProps, lookoutProps } from '../world/solids';
 import { propColliders } from '../world/models';
 import { placeColliders } from '../physics/world';
 import { ParkObstacles, layOutParks } from '../world/parks';
@@ -182,6 +182,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The airfields' buildings and the air race's gates are solid too.
   const fixedSolid = ObstacleGrid.ofProps([
     ...allAirfieldProps(world),
+    ...(world.lookout ? lookoutProps(world.lookout, (x, z) => world.terrain.heightAt(x, z)) : []),
     ...layout.gates.map((g) => ({ kind: 'raceGate' as const, x: g.x, y: world.terrain.heightAt(g.x, g.z), z: g.z, yaw: Math.atan2(-g.dx, -g.dz) })),
   ]);
   world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r), ...furniture.near(x, z, r), ...fixedSolid.near(x, z, r)];
@@ -429,7 +430,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     pauseFor(() => {
       if (id in giverNames) {
         const giver = id as GiverId;
-        dialogue.showLines(giverNames[giver], activities.conversation(giver, hero.name), (agreed) => activities.finishTalk(giver, game, agreed));
+        dialogue.showLines(giverNames[giver], activities.conversation(giver, hero.name), (agreed, from) => activities.finishTalk(giver, game, agreed, from));
       } else dialogue.show(id as Parameters<DialoguePanel['show']>[0]);
     });
   // Photos: a small picture of the view, saved in the browser.
