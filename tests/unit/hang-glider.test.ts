@@ -188,6 +188,20 @@ describe('flying the glider in the game', () => {
     return game;
   };
 
+  it('stands still on a launch slope until you run, and once running keeps going with W let go', () => {
+    const game = testGame({ surface: 'grass', slope: -0.35 }, [spot]);
+    game.resume();
+    game.walker.x = game.entryPoint('glider', -1).x;
+    game.walker.z = game.entryPoint('glider', -1).z;
+    game.interact();
+    hold(game, [], 3);
+    const p = game.plane!;
+    expect(Math.abs(p.speed)).toBeLessThan(0.3);
+    hold(game, ['KeyW'], 1.5);
+    hold(game, [], 1);
+    expect(p.speed + (p.airborne ? 10 : 0)).toBeGreaterThan(5);
+  });
+
   it('runs while W is held and stops with S; the throttle never sticks', () => {
     const game = inGlider();
     hold(game, ['KeyW'], 4);
@@ -226,6 +240,18 @@ describe('flying the glider in the game', () => {
     expect(game.startFlight('glider', { x: 10, z: 10, yaw: 0 })).toBe(true);
     expect(game.plane!.onGround || game.plane!.body.position.y < 2).toBe(true);
     expect(game.plane!.airspeed).toBeLessThan(0.5);
+  });
+
+  it('crashes without burning when it hits the ground too hard, and hurts you as any airplane does', () => {
+    const game = inGlider();
+    game.startFlight('glider', { x: 0, z: 0, yaw: 0, y: 3, speed: 12 });
+    game.plane!.body.velocity = new V3(0, -7, -12);
+    hold(game, [], 2);
+    const e = game.entry('glider')!;
+    expect(game.plane!.crashed).toBe(true);
+    expect(e.burning).toBeUndefined();
+    expect(e.burnt).toBeFalsy();
+    expect(game.health).toBeLessThan(100);
   });
 
   it('flies through the air a challenge moves, and still air otherwise', () => {

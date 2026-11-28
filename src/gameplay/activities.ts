@@ -1054,7 +1054,7 @@ export class Activities {
   /** A job flown in an airplane is under way: its objective leads, not the airfield's. */
   flying() {
     const k = this.running?.kind;
-    return k === 'tour' || k === 'drop';
+    return k === 'tour' || k === 'drop' || k === 'challenge';
   }
 
   /** Whether F would push a crate out now: on a drop, in the air with the ramp open, none falling. */

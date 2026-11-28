@@ -233,7 +233,7 @@ Military base and armed vehicles, in phases with a check-in after each:
 
 [Flight challenges](specs/43-flight-challenges.md), in phases with a check-in after each:
 
-1. A hang glider launched from Gardner Lookout on Mt. Tamalpais's East Peak (a new fast-travel place), with thermals and ridge lift during challenges, and the challenge framework: rings, balloons, landing targets and climb goals scored to medals. Wren's three glider challenges: Lookout Glide, Thermal Climb and Coast Run.
+1. ~~A hang glider launched from Gardner Lookout on Mt. Tamalpais's East Peak (a new fast-travel place), with thermals and ridge lift during challenges, and the challenge framework: rings, balloons, landing targets and climb goals scored to medals. Wren's three glider challenges: Lookout Glide, Thermal Climb and Coast Run.~~ Done: you run it off the launch on your feet, fly it by weight shift with no rudder, and hear a variometer in lift; results show on a card and in the journal.
 2. A gyrocopter at Richardson Bay Airfield, taking off from the runway, with its own challenges.
 3. A jet pack worn on your back, with its own challenges.
 

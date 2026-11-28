@@ -329,7 +329,8 @@ export class Plane extends Vehicle {
     if (feet) {
       const share = (this.spec.mass * gravity) / this.wheels.length;
       wheel.steer = index === 0 ? this.controls.steer * 0.5 : 0;
-      return { drive: 0, brake: this.controls.brake * share * 0.6, locked: false, grip: 1 };
+      // Standing (braking, slow) you dig your heels in hard enough not to creep down a slope.
+      return { drive: 0, brake: this.controls.brake * share * (speed < 3 ? 3 : 0.6), locked: false, grip: 1 };
     }
     // Skids and floats slide on the ground, and hold still when stopped.
     if (this.spec.pads)

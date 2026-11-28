@@ -145,6 +145,8 @@ export class SoundSystem {
   /** The Vulcan was firing last update, so letting go plays the end of its burst. */
   private vulcanFiring = false;
   private seekerTone!: { osc: OscillatorNode; gain: GainNode };
+  /** The hang glider's variometer: a sine tone, gated on and off by a square wave at the beep rate. */
+  private varioTone!: { osc: OscillatorNode; gate: OscillatorNode; gain: GainNode };
   private traffic!: { engine: EngineSound; panner: PannerNode };
   private aircraft!: { osc: OscillatorNode; gain: GainNode; panner: PannerNode };
   /** Recorded airplane engines once they load: each loop's sources and loudness. */
@@ -344,6 +346,19 @@ export class SoundSystem {
     tone.type = 'square';
     this.seekerTone = { osc: tone, gain: voice(tone, filter('lowpass', 2500, 0.7)) };
     tone.start();
+    // The variometer: a sine through a gate swung between 0 and 1 by a square wave.
+    const beep = ctx.createOscillator();
+    beep.type = 'sine';
+    const gate = ctx.createGain();
+    gate.gain.value = 0.5;
+    const pulse = ctx.createOscillator();
+    pulse.type = 'square';
+    const half = ctx.createGain();
+    half.gain.value = 0.5;
+    pulse.connect(half).connect(gate.gain);
+    this.varioTone = { osc: beep, gate: pulse, gain: voice(beep, gate) };
+    beep.start();
+    pulse.start();
 
     // NPC airplanes in the pattern: a propeller drone, placed where the airplane is.
     const drone = ctx.createOscillator();
@@ -529,6 +544,9 @@ export class SoundSystem {
     this.vulcanFiring = firing;
     set(this.seekerTone.osc.frequency, m.seeker.freq);
     set(this.seekerTone.gain.gain, m.seeker.gain);
+    set(this.varioTone.osc.frequency, m.vario.freq);
+    set(this.varioTone.gate.frequency, m.vario.rate);
+    set(this.varioTone.gain.gain, m.vario.gain);
     set(this.crunch.gain, m.crunch);
     set(this.wind.gain, m.wind);
     set(this.rustle.gain, m.rustle);

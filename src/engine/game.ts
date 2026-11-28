@@ -89,6 +89,7 @@ import { BusStopRenderer } from './bus-stops';
 import { activityMap } from '../gameplay/activity-map';
 import { findRoute } from '../gameplay/navigation';
 import { ActivityRenderer } from './activity-actors';
+import { ChallengeRenderer } from './challenge-actors';
 import { Weather } from '../gameplay/weather';
 import { Ripples, exposureAt, oceanField, pacificEdge, seaSurface, swellSet, waveSet, type Sea } from '../gameplay/water';
 import { Wakes, wakeRules } from '../gameplay/wakes';
@@ -398,6 +399,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     return out;
   };
   const activityActors = new ActivityRenderer(app, world, activities);
+  // A flight challenge's rings, balloons, target and thermals (specs/43-flight-challenges.md).
+  const challengeActors = new ChallengeRenderer(app, world, activities);
   wanted.onBusted = () => {
     activities.quit(game, 'Busted!');
     // Officers who were with you go back to the station.
@@ -616,6 +619,44 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (!game.paused && !game.rightBoat()) activities.retry(game);
   };
   hud.retry = () => !activities.running && activities.canRetry(game);
+  // A flight challenge's results card, while it shows (specs/43-flight-challenges.md#scoring).
+  const card = document.getElementById('challenge-card')!;
+  let cardFor: object | null = null;
+  const showCard = () => {
+    const r = activities.result;
+    card.hidden = !r;
+    if (!r || cardFor === r) return;
+    cardFor = r;
+    const { ended, course } = r;
+    const medal = ended.medal ? ended.medal[0].toUpperCase() + ended.medal.slice(1) : 'No medal';
+    const reason = { landed: 'Landed', crashed: 'Crashed', climbed: 'Climbed', time: 'Out of time' }[ended.reason];
+    card.querySelector('.title')!.textContent = `${course.name} · ${reason}`;
+    const parts = card.querySelector('.parts')!;
+    const rows: [string, number, number][] = [
+      ['Rings', ended.parts.rings, course.parts.rings],
+      ['Balloons', ended.parts.balloons, course.parts.balloons],
+      ['Climb', ended.parts.climb, course.parts.climb],
+      ['Time', ended.parts.time, course.parts.time],
+      ['Landing', ended.parts.landing, course.parts.landing],
+    ];
+    parts.replaceChildren(
+      ...rows
+        .filter(([, , of]) => of > 0)
+        .map(([name, got, of]) => {
+          const li = document.createElement('li');
+          const a = document.createElement('span'),
+            b = document.createElement('span');
+          a.textContent = name;
+          b.textContent = `${got} / ${of}`;
+          li.append(a, b);
+          return li;
+        }),
+    );
+    const total = card.querySelector('.total')!;
+    total.textContent = `${ended.total} points · ${medal}`;
+    total.className = `total ${ended.medal ?? ''}`;
+    card.querySelector('.compare')!.textContent = `${r.compare.replace(/^ · /, '')}${r.compare ? ' · ' : ''}R to fly again`;
+  };
   journal.extras = () => {
     const photos = loadPhotos();
     return {
@@ -1141,7 +1182,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // Other players' airplanes too.
     for (const m of remotes.markers()) {
       const pose = remotes.poseOf(m.id);
-      if (m.id !== riding && pose?.k === 'ride' && rideSound(pose.model, pose.speed, pose.th)?.mode === 'plane')
+      // A hang glider has no engine to hear.
+      if (m.id !== riding && pose?.k === 'ride' && rideSound(pose.model, pose.speed, pose.th)?.mode === 'plane' && pose.model !== 'glider')
         planes.push({ key: `player plane ${m.id}`, x: pose.x, y: pose.y, z: pose.z });
     }
     for (const plane of planes) {
@@ -1222,7 +1264,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       });
     } else if (c && game.plane) {
       const plane = game.plane;
-      Object.assign(state, { mode: 'plane', speed: plane.airspeed, throttle: plane.engine, plane: c.spec.style });
+      // The hang glider's variometer hears how fast it climbs (specs/43-flight-challenges.md).
+      Object.assign(state, { mode: 'plane', speed: plane.airspeed, throttle: plane.engine, plane: c.spec.style, vario: plane.airborne ? plane.body.velocity.y : 0 });
     } else if (ride && riding) {
       if (ride.mode === 'car') {
         if (passengerBox?.key !== riding) passengerBox = { key: riding, box: new Gearbox(45, ride.engine) };
@@ -1520,7 +1563,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     // The arm out toward a web just shot.
     walker.reach = lastWeb && elapsed - lastWeb.at < 0.3 ? new V3(0, Math.sin(lastWeb.pitch), -Math.cos(lastWeb.pitch)) : null;
-    if (bike && saddle && bike.spec.kind !== 'plane') walker.ride(dt, saddle, bike.spec.style, bike.physics.speed, bike.spec.kind === 'car' ? bike.spec.wheelRadius : 1);
+    const harness = bike?.spec.kind === 'plane' && saddle ? vehicles.get(bike.id)?.harness : null;
+    const glider = bike && harness ? game.plane : undefined;
+    if (glider && harness) walker.hang(dt, harness, glider.airborne || !glider.onGround, glider.speed);
+    else if (bike && saddle && bike.spec.kind !== 'plane') walker.ride(dt, saddle, bike.spec.style, bike.physics.speed, bike.spec.kind === 'car' ? bike.spec.wheelRadius : 1);
     else if (pillion) walker.ride(dt, pillion.seat, pillion.style, pillion.speed, pillion.wheelRadius);
     else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && ((!game.firstPerson && !game.binoculars) || tumbling || !played)), hold(), punch(), slash());
     // An emote plays while you stand there, hands free.
@@ -1595,6 +1641,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     sea.update(dt, eye, 150);
     storyActors.update(dt, eye, goal()?.target ?? null);
     activityActors.update(dt, eye, game);
+    challengeActors.update(dt, eye);
+    showCard();
     fireActors.update(dt, eye);
     busStops.update(eye);
     scenery.update(eye, 2, elapsed);

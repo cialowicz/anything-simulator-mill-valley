@@ -1892,7 +1892,8 @@ export function planeModel(spec: PlaneSpec): VehicleModel {
           : spec.style === 'cub' || spec.style === 'beaver'
             ? floatplane(spec)
             : a37(spec);
-  return { ...model, navLights: navLightModel(spec) };
+  // The hang glider has no lights to draw.
+  return spec.nav ? { ...model, navLights: navLightModel(spec) } : model;
 }
 
 /** Lit lens colors: brighter than paint, since they glow. */

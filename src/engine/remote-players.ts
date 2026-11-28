@@ -16,7 +16,7 @@ import { ridesInView, specs, type ModelId } from '../gameplay/vehicles';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import { boatModel, carModel, planeModel, type VehicleModel } from '../world/models';
-import { BodyDamage, Smoke, VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, spinRotors, swingSails, type Hold } from './actors';
+import { BodyDamage, Smoke, VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, harnessIn, spinRotors, swingSails, type Hold } from './actors';
 import type { LobbyClient } from '../net/client';
 import { allyOf, playerColor, presenceRules, statusIcons, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, type Ride, type Rides } from '../gameplay/seats';
@@ -327,6 +327,11 @@ export class RemoteVehicle {
     return this.flames.active ?? this.smoke.active;
   }
 
+  /** Under a hang glider: where the pilot's hips go, standing and in the harness. */
+  get harness() {
+    return harnessIn(this.rig);
+  }
+
   /** For bikes: the saddle in the world, and the bike's rotation. */
   get saddle() {
     const seat = (this.rig.model as Partial<{ seat: [number, number, number] }>).seat;
@@ -571,7 +576,12 @@ export class RemotePlayers implements Rides {
     r.vehicle.update(dt, p, this.world, eye);
     const spec = specs[model];
     const saddle = ridesInView(spec) ? r.vehicle.saddle : null;
-    if (saddle && spec.kind !== 'plane') r.walker.ride(dt, saddle, spec.style, p.speed, spec.kind === 'car' ? spec.wheelRadius : 1);
+    const harness = saddle && spec.kind === 'plane' ? r.vehicle.harness : null;
+    if (harness) {
+      // In the air once well clear of the ground under it.
+      const at = harness.stand;
+      r.walker.hang(dt, harness, at.y - this.world.ground(at.x, at.z, at.y + 1).y > 1.2, p.speed);
+    } else if (saddle && spec.kind !== 'plane') r.walker.ride(dt, saddle, spec.style, p.speed, spec.kind === 'car' ? spec.wheelRadius : 1);
     else r.walker.person.visible = false;
   }
 

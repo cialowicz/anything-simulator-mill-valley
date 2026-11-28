@@ -116,7 +116,7 @@ export function createHud(
     set('mode', name);
     const racing = game.mode === game.layout.raceVehicle;
     const boat = game.boat;
-    set('activity', plane ? (plane.airborne ? 'Flying' : 'Airfield') : racing ? 'Muddy time trial' : boat ? (boat.spec.drive === 'sail' ? 'Sailing' : 'Boating') : c ? 'Driving' : 'Free roam');
+    set('activity', plane ? (plane.airborne ? 'Flying' : plane.spec.feet ? 'Hang gliding' : 'Airfield') : racing ? 'Muddy time trial' : boat ? (boat.spec.drive === 'sail' ? 'Sailing' : 'Boating') : c ? 'Driving' : 'Free roam');
     // Objective and a pointer to the next thing worth doing.
     let objective: string;
     let target: { x: number; z: number; label: string } | null = null;
@@ -136,12 +136,15 @@ export function createHud(
           : `${lift} to take off · W throttle`;
       if (plane.airborne) objective = heli ? 'Fly anywhere · land anywhere' : floats ? 'Fly anywhere · land on the water' : 'Fly anywhere · land on a runway';
       if (plane.landed && !plane.airborne) objective = floats ? 'Throttle back and settle to a stop · S' : 'Brake to a stop · Space';
+      // The hang glider: run off a launch, glide, and land on your feet (specs/43-flight-challenges.md).
+      const glider = Boolean(plane.spec.feet);
+      if (glider) objective = plane.airborne ? 'Glide anywhere · land on your feet' : plane.landed ? 'Landed! · S to stop · E to unclip' : 'Run off the launch · hold W';
       if (entry.complete) objective = 'Landing complete';
       if (plane.crashed) objective = plane.crashReason + ' · Press Delete';
       const p = game.active;
       const base = game.layout.seaplaneBase;
       if (floats && base) target = { x: base.x, z: base.z, label: 'Seaplane base' };
-      else if (heli) target = null;
+      else if (heli || plane.spec.feet) target = null;
       else {
         const [a, b] = world.nearestAirfield(p.x, p.z).centerline;
         target = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, label: 'Runway' };
@@ -209,7 +212,8 @@ export function createHud(
     if (plane) {
       const climb = plane.body.velocity.y;
       set('speed', speedText(plane.airspeed));
-      const power = plane instanceof Helicopter ? `${Math.round(plane.command.collective * 100)}% collective` : `${Math.round(plane.controls.throttle * 100)}% throttle`;
+      const power =
+        plane instanceof Helicopter ? `${Math.round(plane.command.collective * 100)}% collective` : plane.spec.feet ? (plane.airborne ? 'no engine' : 'on your feet') : `${Math.round(plane.controls.throttle * 100)}% throttle`;
       // Condition only once it's been hit (specs/36-explosions.md).
       const condition = c && c.condition < 100 ? ` · ${Math.round(c.condition)}% condition` : '';
       // Retractable gear (specs/05-flight.md#retractable-gear).
@@ -301,7 +305,9 @@ export function createHud(
       else if (game.boat && game.boat.body.up.y < 0.6) prompt = 'R · Turn the boat upright';
       else if (game.boat && Math.abs(p.speed) > 4) prompt = 'E · Jump in the water';
       else if (game.car && Math.abs(p.speed) > 4) prompt = 'E · Jump out (ouch!)';
+      else if (plane && self.retry()) prompt = 'R · Fly again';
       else if (plane?.crashed) prompt = 'Delete · Reset aircraft';
+      else if (plane?.stalled && plane.spec.feet) prompt = '⚠ Too slow! Pull the bar in to lower the nose';
       else if (plane?.stalled) prompt = '⚠ Stall! Lower the nose and add throttle';
       else if (game.gearWarning) prompt = '⚠ Gear up! · G';
       else if (plane && c.ramp !== undefined && c.ramp >= 1 && plane.airborne) prompt = 'E · Jump out the back · Ramp open';
@@ -321,6 +327,8 @@ export function createHud(
         ? 'Mouse aims the howitzer · Click fire · K back to flying · Tab map · Esc pause'
         : plane instanceof Helicopter
         ? `Look down to fly forward, up to slow · Mouse turns · W/S collective · A/D sidestep · Space hover · ${c?.spec.kind === 'plane' && c.spec.gun ? 'Click gun · F rockets · Right button look · ' : ''}Tab map · V view · Delete reset · Esc pause`
+        : plane?.spec.feet
+        ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to raise the nose) · Wheel or [ ] trim · C center` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W run · A/D turn on the ground · S stop · E unclip or bail out · X quit a challenge · Tab map · V view · Delete reset · Esc pause`
         : plane
         ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or [ ] trim · C center · Right button look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.retract ? 'G gear · ' : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}${c?.spec.kind === 'plane' && c.spec.fighter ? 'Click gun · F missile · ' : ''}${c?.spec.kind === 'plane' && c.spec.gun?.weapon === 'howitzer' ? 'K gunner · ' : ''}Tab map · V view · Delete reset · Esc pause`
         : boat

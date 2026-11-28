@@ -85,7 +85,8 @@ interface Chunk {
 const poleModel = (kind: Pole['kind']) => propModel(kind === 'signal' ? 'trafficSignal' : kind);
 
 let roadMaterial: StandardMaterial | undefined;
-function roadSurfaceMaterial() {
+/** Roads and paint draped on the ground, pulled toward the camera so the ground never shows through. */
+export function roadSurfaceMaterial() {
   if (!roadMaterial) {
     roadMaterial = (lowPolyMaterial().clone() as StandardMaterial);
     roadMaterial.depthBias = -2;

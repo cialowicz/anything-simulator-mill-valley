@@ -128,6 +128,22 @@ describe('voices', () => {
     expect(mixFor(jet).prop.gain).toBe(0);
   });
 
+  it('gives the hang glider no engine, wind in the wires, and a variometer that beeps faster as it climbs', () => {
+    const glider: SoundState = { ...silentState, mode: 'plane', plane: 'glider', throttle: 1, speed: 14 };
+    const m = mixFor(glider);
+    expect(m.prop.gain + m.jet.gain + Object.values(m.loops).reduce((s, l) => s + l.gain, 0)).toBe(0);
+    expect(m.wind).toBeGreaterThan(0);
+    expect(mixFor({ ...glider, speed: 20 }).wind).toBeGreaterThan(m.wind);
+    // Silent sinking or barely climbing; beeping from 0.25 m/s, faster and higher the faster it climbs.
+    expect(mixFor({ ...glider, vario: -1 }).vario.gain).toBe(0);
+    expect(mixFor({ ...glider, vario: 0.2 }).vario.gain).toBe(0);
+    const slow = mixFor({ ...glider, vario: 0.5 }).vario,
+      fast = mixFor({ ...glider, vario: 3 }).vario;
+    expect(slow.gain).toBeGreaterThan(0);
+    expect(fast.rate).toBeGreaterThan(slow.rate);
+    expect(fast.freq).toBeGreaterThan(slow.freq);
+  });
+
   it('gives each new aircraft its own engine', () => {
     const plane: SoundState = { ...silentState, mode: 'plane', plane: 'cessna', throttle: 1, speed: 30 };
     // The Beaver's big radial turns slower and deeper than the Cessna; the Cub's four a little quicker.

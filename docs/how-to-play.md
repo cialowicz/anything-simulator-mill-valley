@@ -18,6 +18,7 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 - [Garages](#garages)
 - [Activities](#activities)
 - [Jobs](#jobs)
+- [Flight challenges](#flight-challenges)
 - [The police](#the-police)
 - [Water and diving](#water-and-diving)
 - [Day, night and weather](#day-night-and-weather)
@@ -327,6 +328,22 @@ People around town have work for you, any time and as often as you like. Someone
 | --- | --- |
 | ![The fire engine's water cannon arcing a stream onto a burning patch of brush](screenshots/fire-engine-at-a-brush-fire.jpg) | ![Driving a taxi fare across town, with the destination and the time left on the HUD](screenshots/taxi-fare.jpg) |
 
+## Flight challenges
+
+Up on the summit of Mt. Tamalpais's East Peak, at about 2,570 ft, stands **Gardner Lookout**, the old fire lookout. Fast-travel there, and you'll find a **hang glider** on a wooden launch ramp facing down the mountain toward Mill Valley, and **Wren**, the flight instructor, beside the cabin with a blue **?** over her.
+
+**Flying the hang glider.** Walk up to it and press **E** to clip in. Hold **W** to run down the launch: you hold the wing's nose up, and it lifts you off. In the air you fly it with the mouse like the airplanes, but you're shifting your weight under the bar, so it rolls slowly, and there's no engine and no rudder. It glides about 10 m forward for every 1 m it sinks. To land, come in low and slow over open ground and pull back gently just above it, so you touch down on your feet. Too hard or with the wings tilted is a crash.
+
+**Wren's challenges.** Talk to Wren and pick one; she puts you in the glider at its start. Fly through the **gold rings** in order (the next one glows), pop the **red balloons**, and land on the red-and-white **bullseye** for up to 100 points: bronze from 50, silver from 70, gold from 90. Quick times and soft landings near the middle score the most. **R** (or **Retry** on a touch screen) starts it again, and **X** quits.
+
+| Challenge | What to do |
+| --- | --- |
+| **Lookout Glide** | Run off the east launch and fly 8 rings down the mountain to land at Bayfront Park. |
+| **Thermal Climb** | Start in the air below the peak. Find the **thermals**, columns of rising air drawn as pale specks spiraling up, and circle in them to climb to 3,600 ft. A beep that speeds up tells you you're climbing. |
+| **Coast Run** | Off the west launch into a sea breeze: ride the thermals and the wind blowing up the slopes over the ridge to Stinson Beach, and land on the lawn behind the beach. |
+
+Thermals and wind only blow during a challenge; free flights have still air.
+
 ## The police
 
 Police cruisers patrol in traffic, two officers guard the **Mill Valley Police Department**, and officers walk the beat downtown. You can take one of the two cruisers parked at the station and run its lights and siren with **L**. A tank and a Humvee from the air base are parked out front too.
@@ -372,7 +389,7 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 ## Getting around
 
 - **Tab** opens the big map. The minimap is at the bottom left.
-- The **pause menu** (Esc) has fast travel in its **Travel** tab to Downtown Mill Valley, the Old Railroad Grade, Richardson Bay Airfield, Tam Valley Elementary, Hawk Hill (a lookout over the valley), Stinson Beach, Muir Beach, Sausalito, Tiburon, Bolinas, the seaplane base, Bolinas Mesa Air Base, and the seven marinas. Each has a car waiting nearby (a boat, at a marina). The start menu's **Start at** picks one of them to begin from, and remembers it.
+- The **pause menu** (Esc) has fast travel in its **Travel** tab to Downtown Mill Valley, the Old Railroad Grade, Richardson Bay Airfield, Tam Valley Elementary, Hawk Hill (a lookout over the valley), Gardner Lookout (on Mt. Tam's East Peak, with the hang glider instead of a car), Stinson Beach, Muir Beach, Sausalito, Tiburon, Bolinas, the seaplane base, Bolinas Mesa Air Base, and the seven marinas. Each has a car waiting nearby (a boat, at a marina). The start menu's **Start at** picks one of them to begin from, and remembers it.
 - **Directions** in the pause menu plan a route along the streets or trails to any of those places, or to the nearest ride, with turn-by-turn calls. Without a choice, directions lead to your current goal.
 - You can't fast-travel from inside a vehicle or with the police after you.
 - **Delete** (or Backspace) resets you or your vehicle if you get stuck.
@@ -410,6 +427,7 @@ The menu's **Controls** tab lists these too.
 | On foot | **WASD** walk, **Shift** run, **Space** jump, mouse to look. **E** gets in a vehicle, talks to people, or takes a slow car from traffic. **1** bat, **2** pistol, **3** shotgun, **4** rifle, **5** RPG, **Q** put it away. Click to swing or fire (or punch, with nothing in hand), right-click to aim (the rifle zooms), **R** to reload. **B** binoculars, and the wheel zooms them. **C** dives in water. |
 | Driving | **W** gas, **S** brake then reverse, **A/D** steer, **Space** handbrake, **H** horn, click to fire car weapons. **L** runs a police cruiser's or fire engine's lights and siren. **E** gets out at any speed. **Delete** tows the car back, good as new. |
 | Flying | The mouse is the yoke: sideways rolls into a bank that stays, back (down) raises the nose. The wheel or **[ ]** trims, **C** centers the yoke, and the right button looks around. **W/S** set the throttle, **A/D** the rudder, **↓/↑** full nose up or down, **Space** brakes the wheels. **G** raises the gear (A-37B, C-130, F-16). In the C-130, **B** opens the ramp; in the AC-130, **K** takes the gunner's seat. In the air, **E** bails out and **E** again opens the parachute. |
+| Hang glider | The mouse as for flying (no rudder). On the ground **W** runs, **A/D** turn you and **S** or **Space** stops you. **R** flies a challenge again. |
 | Helicopter | **W/S** raise and lower the collective, which holds its setting. Look down to fly forward and up to slow down. The mouse turns it, **A/D** sidestep, and holding **Space** hovers. |
 | Boats | **W** ahead, **S** astern, **A/D** steer. In the sailboat, **W/S** haul the sail in and let it out, and **Space** runs the outboard. **R** turns a capsized boat upright. |
 | Armed vehicles | In a Humvee, tank, Apache or the fire engine, the gun follows your look: click to fire. In the F-16, click fires the Vulcan. **F** fires the Apache's rockets or the F-16's Sidewinder. |
@@ -429,7 +447,7 @@ Key by key:
 | **Right-click** | Aim | | |
 | **1 2 3 4 5** | Bat, pistol, shotgun, rifle, RPG (a hero's powers) | | |
 | **Q** or **0** | Put the weapon away | | |
-| **R** | Reload | Race the time trial again (a boat: turn it upright) | |
+| **R** | Reload | Race the time trial again (a boat: turn it upright) | Fly a flight challenge again |
 | **C** | Dive (in water) | | |
 | **H** | | Horn (or bell) | |
 | **L** | | Lights and siren (police cruiser, fire engine) | |
