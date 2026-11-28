@@ -512,6 +512,9 @@ export class Simulation {
   readonly swings: { at: V3; time: number; hit: boolean; hand?: 'left' | 'right'; move?: ClawMove }[] = [];
   /** The binoculars' zoom while they're up, 0 while they're down. */
   binoculars = 0;
+  /** Wearing night vision goggles, and having them down (specs/16-character.md#night-vision). */
+  goggles = false;
+  nightVision = false;
   /** Where the crosshair points (the camera's line of sight), or null to aim from the eyes. */
   aimRay: { origin: V3; dir: V3 } | null = null;
   /** Mouse sensitivity multiplier from the settings. */
@@ -1005,6 +1008,16 @@ export class Simulation {
   pause() {
     this.paused = true;
     this.binoculars = 0;
+  }
+  /** Puts the night vision goggles on or takes them off, which pushes them up. */
+  wearGoggles(worn: boolean) {
+    this.goggles = worn;
+    if (!worn) this.nightVision = false;
+  }
+  /** N: the night vision goggles down or up. */
+  toggleNightVision() {
+    if (this.paused || !this.goggles) return;
+    this.nightVision = !this.nightVision;
   }
   toggleView() {
     if (this.paused) return;

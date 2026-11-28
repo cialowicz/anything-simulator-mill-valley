@@ -295,13 +295,13 @@ function parseKind(v: unknown): NetPose | null {
 }
 
 /**
- * A character's look as sent: a flat object of at most 20 strings (32 characters at most),
+ * A character's look as sent: a flat object of at most 32 strings (32 characters at most),
  * numbers and booleans. The game cleans it further (sanitizeHero) before drawing it.
  */
 export function parseLook(v: unknown): Record<string, string | number | boolean> | null {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
   const entries = Object.entries(v);
-  if (entries.length > 20) return null;
+  if (entries.length > 32) return null;
   const look: Record<string, string | number | boolean> = {};
   for (const [key, value] of entries) {
     if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;

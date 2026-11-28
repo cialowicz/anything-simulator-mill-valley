@@ -3,6 +3,7 @@
 import { MeshData, shade } from '../lowpoly';
 import type { PersonLook, PersonModel } from './types';
 import { suitModel } from './suits';
+import { camouflage, headGear } from './army';
 
 const skins = [0xf6d5b8, 0xefc39c, 0xdfa97c, 0xc68a5c, 0xa66c43, 0x7d4e2f, 0x5c3a24];
 const hairs = [0x2a1d15, 0x46301f, 0x6e4526, 0xa8743d, 0xd9b56c, 0x9b3d1f, 0x8e8e8c, 0x1b1b1d];
@@ -106,36 +107,59 @@ function bodyModel(look: PersonLook): PersonModel {
   // Sleeves: the jacket's color over the shirt, bare arms in a tank top.
   const sleeve = top === 'jacket' ? jacket : look.shirt;
   const hipW = hipHalf * 2 + 0.1 * s;
+  // Clothes drawn through `cloth` come out in camouflage when you wear it.
+  const camo = look.camo && look.camo !== 'none' ? look.camo : null;
+  const cloth = (mesh: MeshData, draw: (m: MeshData) => void) => {
+    if (!camo) return draw(mesh);
+    const plain = new MeshData();
+    draw(plain);
+    mesh.append(camouflage(plain, camo));
+  };
 
   // The hips: trousers (or a skirt), and the shirt's hem down to them.
   const torso = new MeshData();
   const torsoH = shoulderY - hipY;
   const waist = torsoH * 0.38;
-  torso.box(0, 0.06 * s, 0, hipW, 0.14 * s, depth * 0.95, look.pants);
   const hemTop = waist + 0.02;
-  torso.box(0, (0.12 * s + hemTop) / 2, 0, hipW * 1.02, hemTop - 0.12 * s, depth, top === 'jacket' ? jacket : look.shirt, [1.04, 1.02]);
-  if (top === 'jacket') torso.box(0, (0.12 * s + hemTop) / 2, -depth * 0.51, hipW * 0.32, hemTop - 0.12 * s, 0.012, look.shirt);
-  if (bottom === 'skirt') torso.box(0, -0.06 * s, 0, hipW * 1.18, 0.3 * s, depth * 1.15, look.pants, [0.82, 0.85]);
-  if (look.build > 0.75) torso.blob(0, waist * 0.75, -depth * 0.32, hipW * 0.42, waist * 0.45, depth * 0.35, top === 'jacket' ? look.shirt : look.shirt, 5);
+  cloth(torso, (m) => {
+    m.box(0, 0.06 * s, 0, hipW, 0.14 * s, depth * 0.95, look.pants);
+    m.box(0, (0.12 * s + hemTop) / 2, 0, hipW * 1.02, hemTop - 0.12 * s, depth, top === 'jacket' ? jacket : look.shirt, [1.04, 1.02]);
+    if (top === 'jacket') m.box(0, (0.12 * s + hemTop) / 2, -depth * 0.51, hipW * 0.32, hemTop - 0.12 * s, 0.012, look.shirt);
+    if (bottom === 'skirt') m.box(0, -0.06 * s, 0, hipW * 1.18, 0.3 * s, depth * 1.15, look.pants, [0.82, 0.85]);
+    if (look.build > 0.75) m.blob(0, waist * 0.75, -depth * 0.32, hipW * 0.42, waist * 0.45, depth * 0.35, look.shirt, 5);
+  });
   if (look.uniform === 'police') torso.box(0, 0.14 * s, 0, hipW + 0.02 * s, 0.05 * s, depth * 1.02, 0x16181a);
+  if (look.belt === 'army') {
+    // A web belt with a buckle in front and pouches at the hips and back.
+    const web = camo === 'desert' ? 0x6b5636 : 0x2b2e20;
+    torso.box(0, 0.14 * s, 0, hipW * 1.07, 0.055 * s, depth * 1.12, web);
+    torso.box(0, 0.14 * s, -depth * 0.575, 0.055 * s, 0.045 * s, 0.014, 0x8f8a72);
+    for (const side of [-1, 1]) {
+      torso.box(side * hipW * 0.31, 0.115 * s, -depth * 0.62, 0.07 * s, 0.085 * s, 0.035 * s, shade(web, 0.12));
+      torso.box(side * hipW * 0.555, 0.11 * s, 0, 0.035 * s, 0.09 * s, 0.075 * s, shade(web, -0.08));
+    }
+    torso.box(0, 0.12 * s, depth * 0.62, hipW * 0.42, 0.08 * s, 0.04 * s, shade(web, 0.12));
+  }
 
   // The chest, from the waist up to the shoulders.
   const chest = new MeshData();
   const chestH = torsoH - waist;
   const body = top === 'jacket' ? jacket : look.shirt;
-  chest.box(0, (chestH - 0.04 * s) / 2 - 0.02, 0, hipW * 1.02, chestH - 0.04 * s + 0.04, depth, body, [(shoulderHalf * 2) / (hipW * 1.02), 1.05]);
-  if (top === 'tank') chest.box(0, chestH - 0.02 * s, 0, shoulderHalf * 1.3, 0.06 * s, depth * 1.02, look.shirt, [0.8, 0.85]);
-  else chest.box(0, chestH - 0.02 * s, 0, shoulderHalf * 2, 0.08 * s, depth * 1.05, body, [0.7, 0.8]);
-  if (top === 'jacket') {
-    // The shirt shows down the open front, with a collar either side.
-    chest.box(0, chestH * 0.48, -depth * 0.51, shoulderHalf * 0.55, chestH * 0.96, 0.014, look.shirt, [1.15, 1]);
-    for (const side of [-1, 1]) chest.box(side * shoulderHalf * 0.34, chestH * 0.86, -depth * 0.53, 0.05 * s, chestH * 0.22, 0.016, shade(jacket, -0.12));
-  }
-  if (top === 'hoodie') {
-    chest.blob(0, chestH + 0.01 * s, depth * 0.5, shoulderHalf * 0.62, 0.07 * s, depth * 0.32, shade(look.shirt, -0.06), 5);
-    chest.box(0, chestH * 0.18, -depth * 0.52, hipW * 0.62, chestH * 0.26, 0.014, shade(look.shirt, -0.1));
-    for (const side of [-1, 1]) chest.box(side * 0.025 * s, chestH * 0.72, -depth * 0.53, 0.008, chestH * 0.24, 0.008, 0xebe6da);
-  }
+  cloth(chest, (m) => {
+    m.box(0, (chestH - 0.04 * s) / 2 - 0.02, 0, hipW * 1.02, chestH - 0.04 * s + 0.04, depth, body, [(shoulderHalf * 2) / (hipW * 1.02), 1.05]);
+    if (top === 'tank') m.box(0, chestH - 0.02 * s, 0, shoulderHalf * 1.3, 0.06 * s, depth * 1.02, look.shirt, [0.8, 0.85]);
+    else m.box(0, chestH - 0.02 * s, 0, shoulderHalf * 2, 0.08 * s, depth * 1.05, body, [0.7, 0.8]);
+    if (top === 'jacket') {
+      // The shirt shows down the open front, with a collar either side.
+      m.box(0, chestH * 0.48, -depth * 0.51, shoulderHalf * 0.55, chestH * 0.96, 0.014, look.shirt, [1.15, 1]);
+      for (const side of [-1, 1]) m.box(side * shoulderHalf * 0.34, chestH * 0.86, -depth * 0.53, 0.05 * s, chestH * 0.22, 0.016, shade(jacket, -0.12));
+    }
+    if (top === 'hoodie') {
+      m.blob(0, chestH + 0.01 * s, depth * 0.5, shoulderHalf * 0.62, 0.07 * s, depth * 0.32, shade(look.shirt, -0.06), 5);
+      m.box(0, chestH * 0.18, -depth * 0.52, hipW * 0.62, chestH * 0.26, 0.014, shade(look.shirt, -0.1));
+    }
+  });
+  if (top === 'hoodie') for (const side of [-1, 1]) chest.box(side * 0.025 * s, chestH * 0.72, -depth * 0.53, 0.008, chestH * 0.24, 0.008, 0xebe6da);
   if (look.uniform === 'police') chest.box(-shoulderHalf * 0.45, chestH * 0.62, -depth * 0.53, 0.06 * s, 0.07 * s, 0.015, 0xd9b44a);
   if ((look.bag ?? 'none') === 'backpack') {
     const color = [0xc0392b, 0x2f5f9e, 0x5b6b3a, 0xe6b532, 0x2b2f36][Math.round(look.shirt / 997) % 5];
@@ -170,7 +194,8 @@ function bodyModel(look: PersonLook): PersonModel {
   head.box(0, cy - ry * 0.12, -rz * 0.97, 0.03 * s, 0.04 * s, 0.03, shade(look.skin, -0.08));
   head.box(0, cy - ry * 0.45, -rz * 0.86, 0.06 * s, 0.014 * s, 0.03, shade(look.skin, -0.3));
   const hair = look.hair;
-  const style = look.hairStyle;
+  // A helmet takes a hat's place, and flattens all but long hair.
+  const style = look.helmet === 'army' && !['long', 'ponytail', 'bald'].includes(look.hairStyle) ? 'buzz' : look.hairStyle;
   const hat = look.cap ?? shade(look.shirt, -0.25);
   if (style === 'short' || style === 'long' || style === 'ponytail' || style === 'mohawk') {
     // Hair sits up and back on the head so the face stays clear.
@@ -232,6 +257,7 @@ function bodyModel(look: PersonLook): PersonModel {
     }
     head.box(0, ey + 0.005, ez, rx * 0.28, 0.012, 0.015, frame);
   }
+  headGear(head, look, { s, cy, rx, ry, rz, hairCap });
 
   // Arms: an upper arm (sleeved, or bare in a tank top), then a forearm (bare under a T-shirt,
   // sleeved otherwise) ending in a mitten hand with its thumb forward.
@@ -239,13 +265,17 @@ function bodyModel(look: PersonLook): PersonModel {
   const armR = 0.05 * s * (1 + look.build * 0.2);
   const upperArmL = armL * 0.48;
   const upperArm = new MeshData();
-  upperArm.cylinder([0, 0.045, 0], [0, -upperArmL - 0.02, 0], armR * 1.12, armR, 6, top === 'tank' ? look.skin : sleeve);
-  if (top === 'tee') upperArm.cylinder([0, -upperArmL * 0.45, 0], [0, -upperArmL * 0.55, 0], armR * 1.16, armR * 1.12, 6, shade(look.shirt, -0.06));
+  const drawUpperArm = (m: MeshData) => m.cylinder([0, 0.045, 0], [0, -upperArmL - 0.02, 0], armR * 1.12, armR, 6, top === 'tank' ? look.skin : sleeve);
+  if (top === 'tank') drawUpperArm(upperArm);
+  else cloth(upperArm, drawUpperArm);
+  if (top === 'tee') cloth(upperArm, (m) => m.cylinder([0, -upperArmL * 0.45, 0], [0, -upperArmL * 0.55, 0], armR * 1.16, armR * 1.12, 6, shade(look.shirt, -0.06)));
   const forearm = new MeshData();
   const longSleeve = top === 'long' || top === 'hoodie' || top === 'jacket';
   if (longSleeve) {
-    forearm.cylinder([0, 0.02, 0], [0, -armL * 0.34, 0], armR * 0.92, armR * 0.85, 6, sleeve);
-    forearm.cylinder([0, -armL * 0.33, 0], [0, -armL * 0.37, 0], armR * 0.9, armR * 0.9, 6, shade(sleeve, -0.1));
+    cloth(forearm, (m) => {
+      m.cylinder([0, 0.02, 0], [0, -armL * 0.34, 0], armR * 0.92, armR * 0.85, 6, sleeve);
+      m.cylinder([0, -armL * 0.33, 0], [0, -armL * 0.37, 0], armR * 0.9, armR * 0.9, 6, shade(sleeve, -0.1));
+    });
     forearm.cylinder([0, -armL * 0.37, 0], [0, -armL * 0.41, 0], armR * 0.72, armR * 0.72, 6, look.skin);
   } else forearm.cylinder([0, 0.02, 0], [0, -armL * 0.4, 0], armR * 0.85, armR * 0.75, 6, look.skin);
   const palmY = -armL * 0.44;
@@ -260,15 +290,29 @@ function bodyModel(look: PersonLook): PersonModel {
   const thighL = (hipY - shoeH) * 0.5;
   const shinL = hipY - thighL;
   const thigh = new MeshData();
-  thigh.box(0, (0.03 - thighL - 0.02) / 2, 0, legW, thighL + 0.05, legW * 1.05, bottom === 'skirt' ? look.skin : look.pants);
-  if (bottom === 'shorts') thigh.box(0, -thighL + 0.02, 0, legW * 1.06, 0.05 * s, legW * 1.1, shade(look.pants, -0.08));
+  const drawThigh = (m: MeshData) => m.box(0, (0.03 - thighL - 0.02) / 2, 0, legW, thighL + 0.05, legW * 1.05, bottom === 'skirt' ? look.skin : look.pants);
+  if (bottom === 'skirt') drawThigh(thigh);
+  else cloth(thigh, drawThigh);
+  if (bottom === 'shorts') cloth(thigh, (m) => m.box(0, -thighL + 0.02, 0, legW * 1.06, 0.05 * s, legW * 1.1, shade(look.pants, -0.08)));
   const shin = new MeshData();
-  shin.box(0, (0.02 - (shinL - shoeH)) / 2, 0, legW * 0.92, shinL - shoeH + 0.02, legW * 0.98, bottom === 'pants' ? look.pants : look.skin);
+  const drawShin = (m: MeshData) => m.box(0, (0.02 - (shinL - shoeH)) / 2, 0, legW * 0.92, shinL - shoeH + 0.02, legW * 0.98, bottom === 'pants' ? look.pants : look.skin);
+  if (bottom === 'pants') cloth(shin, drawShin);
+  else drawShin(shin);
+  // Army boots: black, or tan with desert camouflage, in place of the shoes.
+  const boots = look.boots === 'army';
+  const shoes = !boots ? look.shoes : camo === 'desert' ? 0x9c7a4f : 0x25221e;
   // The shoe: a darker sole, the upper, and a rounded toe cap.
   const soleH = shoeH * 0.3;
-  shin.box(0, -shinL + soleH / 2, -0.035 * s, legW * 1.06, soleH, legW * 1.7, soleOf(look.shoes));
-  shin.box(0, -shinL + soleH + (shoeH - soleH) / 2, -0.03 * s, legW * 1.02, shoeH - soleH, legW * 1.55, look.shoes, [0.95, 0.8]);
-  shin.blob(0, -shinL + soleH + (shoeH - soleH) * 0.7, -0.035 * s - legW * 0.62, legW * 0.5, (shoeH - soleH) * 0.7, legW * 0.3, look.shoes, 5);
+  shin.box(0, -shinL + soleH / 2, -0.035 * s, legW * (boots ? 1.14 : 1.06), soleH, legW * 1.7, soleOf(shoes));
+  shin.box(0, -shinL + soleH + (shoeH - soleH) / 2, -0.03 * s, legW * 1.02, shoeH - soleH, legW * 1.55, shoes, [0.95, 0.8]);
+  shin.blob(0, -shinL + soleH + (shoeH - soleH) * 0.7, -0.035 * s - legW * 0.62, legW * 0.5, (shoeH - soleH) * 0.7, legW * 0.3, shoes, 5);
+  if (boots) {
+    // The boot's top up the calf, with a padded collar and laces up the front.
+    const bootTop = shoeH + shinL * 0.34;
+    shin.box(0, -shinL + (shoeH * 0.7 + bootTop) / 2, 0, legW * 1.08, bootTop - shoeH * 0.7, legW * 1.14, shoes);
+    shin.box(0, -shinL + bootTop, 0, legW * 1.15, 0.03 * s, legW * 1.21, shade(shoes, 0.18));
+    for (let i = 0; i < 3; i++) shin.box(0, -shinL + shoeH + ((bootTop - shoeH) * (i + 0.5)) / 3, -legW * 0.585, legW * 0.5, 0.012 * s, 0.01, shade(shoes, 0.45));
+  }
 
   const armX = shoulderHalf + armR * 0.9;
   const shoulder = shoulderY - 0.05 * s - hipY - waist;

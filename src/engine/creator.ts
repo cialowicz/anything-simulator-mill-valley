@@ -1,6 +1,6 @@
 // The character creator: pickers for each part of your look beside a turning view of your
 // character. Opened from the menu (everything) or at a shop (just that shop's section).
-import { bags, beards, bottoms, glassesKinds, hairStyles, palettes, randomHero, sanitizeHero, tops, type Hero } from '../gameplay/character';
+import { armyKinds, bags, beards, bottoms, camos, glassesKinds, hairStyles, nvgKinds, palettes, randomHero, sanitizeHero, tops, type Hero } from '../gameplay/character';
 
 export type CreatorSection = 'all' | 'hair' | 'clothes';
 type Group = 'body' | 'hair' | 'clothes';
@@ -32,6 +32,9 @@ const words: Record<string, string> = {
   shorts: 'Shorts',
   skirt: 'Skirt',
   backpack: 'Backpack',
+  woodland: 'Woodland',
+  desert: 'Desert',
+  goggles: 'Goggles',
 };
 
 interface Row {
@@ -42,7 +45,11 @@ interface Row {
   range?: [number, number, number];
   /** Names for this row's choices where they differ from the shared ones. */
   names?: Record<string, string>;
+  /** Why this row does nothing for the look now, shown in place of its choice. */
+  covered?: (look: Hero['look']) => string | false;
 }
+
+const inCamo = (look: Hero['look']) => look.camo !== 'none' && 'Camo';
 
 const rows: Row[] = [
   { group: 'body', label: 'Skin', key: 'skin', options: palettes.skin },
@@ -53,13 +60,19 @@ const rows: Row[] = [
   { group: 'hair', label: 'Facial hair', key: 'beard', options: beards },
   { group: 'clothes', label: 'Glasses', key: 'glasses', options: glassesKinds },
   { group: 'clothes', label: 'Top', key: 'top', options: tops, names: { long: 'Long sleeves' } },
-  { group: 'clothes', label: 'Shirt', key: 'shirt', options: palettes.shirt },
-  { group: 'clothes', label: 'Jacket', key: 'jacket', options: palettes.jacket },
+  { group: 'clothes', label: 'Shirt', key: 'shirt', options: palettes.shirt, covered: inCamo },
+  { group: 'clothes', label: 'Jacket', key: 'jacket', options: palettes.jacket, covered: inCamo },
   { group: 'clothes', label: 'Bottoms', key: 'bottom', options: bottoms },
-  { group: 'clothes', label: 'Pants', key: 'pants', options: palettes.pants },
-  { group: 'clothes', label: 'Shoes', key: 'shoes', options: palettes.shoes },
+  { group: 'clothes', label: 'Pants', key: 'pants', options: palettes.pants, covered: inCamo },
+  { group: 'clothes', label: 'Shoes', key: 'shoes', options: palettes.shoes, covered: (look) => look.boots === 'army' && 'Boots on' },
   { group: 'clothes', label: 'Hat color', key: 'cap', options: palettes.cap },
   { group: 'clothes', label: 'Backpack', key: 'bag', options: bags },
+  // Army gear (specs/16-character.md#army-gear).
+  { group: 'clothes', label: 'Camouflage', key: 'camo', options: camos },
+  { group: 'clothes', label: 'Boots', key: 'boots', options: armyKinds, names: { none: 'Shoes', army: 'Army boots' } },
+  { group: 'clothes', label: 'Belt', key: 'belt', options: armyKinds, names: { army: 'Army belt' } },
+  { group: 'clothes', label: 'Helmet', key: 'helmet', options: armyKinds, names: { army: 'Army helmet' } },
+  { group: 'clothes', label: 'Night vision', key: 'nvg', options: nvgKinds },
 ];
 
 export class Creator {
@@ -116,8 +129,11 @@ export class Creator {
         element.appendChild(picker);
         refresh = () => {
           const v = this.hero.look[row.key];
+          const covered = row.covered?.(this.hero.look);
+          back.disabled = next.disabled = Boolean(covered);
           value.replaceChildren();
-          if (typeof v === 'number') {
+          if (covered) value.textContent = covered;
+          else if (typeof v === 'number') {
             const swatch = document.createElement('span');
             swatch.className = 'swatch';
             swatch.style.background = hex(v);

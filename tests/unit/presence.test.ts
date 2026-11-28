@@ -216,7 +216,7 @@ describe('checking a look', () => {
 
   it('refuses nesting, too many keys and long text', () => {
     expect(parseLook({ a: { b: 1 } })).toBeNull();
-    expect(parseLook(Object.fromEntries(Array.from({ length: 30 }, (_, i) => ['k' + i, i])))).toBeNull();
+    expect(parseLook(Object.fromEntries(Array.from({ length: 33 }, (_, i) => ['k' + i, i])))).toBeNull();
     expect(parseLook({ hair: 'x'.repeat(100) })).toBeNull();
     expect(parseLook([1, 2])).toBeNull();
     const sneaky = parseLook(JSON.parse('{"__proto__": "x", "constructor": "y", "ok": 1}'))!;

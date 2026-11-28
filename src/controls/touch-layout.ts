@@ -116,6 +116,8 @@ export interface TouchSituation {
   hero?: TouchHero;
   /** Wearing the jet pack, and up on it (specs/43-flight-challenges.md#the-jet-pack). */
   jetpack?: { flying: boolean };
+  /** Wearing night vision goggles (specs/16-character.md#night-vision). */
+  goggles?: boolean;
 }
 
 /** `hold` presses the key while a finger is on the button, `tap` presses it once, `toggle`
@@ -195,9 +197,11 @@ export interface MenuItem {
 
 /** The ⋯ actions menu. */
 export function touchActions(s: TouchSituation): MenuItem[] {
-  if (s.mode === 'passenger') return [{ id: 'view', label: 'View', key: 'KeyV' }];
+  const goggles: MenuItem[] = s.goggles ? [{ id: 'nightvision', label: 'Night vision', key: 'KeyN' }] : [];
+  if (s.mode === 'passenger') return [{ id: 'view', label: 'View', key: 'KeyV' }, ...goggles];
   const list: MenuItem[] = [
     { id: 'view', label: 'View', key: 'KeyV' },
+    ...goggles,
     { id: 'reset', label: 'Reset', key: 'Backspace' },
   ];
   if (s.mode === 'car' && s.mounted) list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH' });
@@ -248,6 +252,7 @@ const promptWords: [RegExp, string][] = [
   [/ · Space to wake up downtown$/, ' · Jump to wake up downtown'],
   [/^Space · Climb out$/, 'Jump · Climb out'],
   [/^F · Drop the crate$/, 'Drop · Drop the crate'],
+  [/^Press N for night vision$/, 'Night vision is in ⋯'],
 ];
 
 /** The HUD's prompt with buttons named in place of keys. */

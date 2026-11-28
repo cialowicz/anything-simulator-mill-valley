@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, startPlaying, waitForPlay } from './controls';
+import { advanceTime, captureMouse, startPlaying, waitForPlay } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -57,4 +57,44 @@ test('make a character in the creator, keep it after a reload, and get a haircut
   expect((await hero(page)).look.beard).toBe('stubble');
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.locator('#hud')).toBeVisible();
+});
+
+test('put on army gear, and see the night through the goggles', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  await page.getByLabel('Time of day').selectOption('night');
+  await page.getByRole('tab', { name: 'You' }).click();
+  await page.getByRole('button', { name: 'Character' }).click();
+  for (const row of ['camouflage', 'boots', 'belt', 'helmet', 'night vision']) await page.getByRole('button', { name: `Next ${row}` }).click();
+  expect((await hero(page)).look).toMatchObject({ camo: 'woodland', boots: 'army', belt: 'army', helmet: 'army', nvg: 'goggles' });
+  // Camouflage and boots cover the color rows.
+  await expect(page.getByRole('button', { name: 'Next shirt' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Next shoes' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 200);
+  await expect(page.locator('#prompt')).toContainText('Press N for night vision');
+  await expect(page.locator('#keys')).toContainText('N night vision');
+  const filter = () => page.locator('#game').evaluate((canvas) => getComputedStyle(canvas).filter);
+  const ambient = () => page.evaluate(() => (window as unknown as { simulator: { app: { scene: { ambientLight: { r: number } } } } }).simulator.app.scene.ambientLight.r);
+  expect(await filter()).toBe('none');
+  const dim = await ambient();
+  await page.keyboard.press('n');
+  expect(await filter()).toContain('hue-rotate');
+  expect(await ambient()).toBeGreaterThanOrEqual(Math.max(dim, 0.9));
+  await page.keyboard.press('n');
+  expect(await filter()).toBe('none');
+  expect(await ambient()).toBeCloseTo(dim, 1);
+  // By day they're far too bright.
+  await page.keyboard.press('n');
+  const brightness = async () => Number(/brightness\(([\d.]+)\)/.exec(await filter())![1]);
+  const atNight = await brightness();
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  await page.getByLabel('Time of day').selectOption('noon');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 400);
+  expect(await brightness()).toBeGreaterThanOrEqual(atNight * 2);
 });

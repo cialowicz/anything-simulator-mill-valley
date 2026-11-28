@@ -99,6 +99,28 @@ export function skyAt(hour: number): Sky {
   };
 }
 
+/**
+ * The sky as night vision goggles show it (specs/16-character.md#night-vision): the ambient
+ * light, the sky dome and the horizon and fog raised enough to see by. Only as it gets dark,
+ * fading out through dusk and dawn; never darker.
+ */
+export function nightVisionSky(sky: Sky): Sky {
+  const dark = 1 - sky.daylight;
+  const floor = (c: Rgb, low: Rgb): Rgb => [Math.max(c[0], low[0] * dark), Math.max(c[1], low[1] * dark), Math.max(c[2], low[2] * dark)];
+  return {
+    ...sky,
+    ambient: floor(sky.ambient, [0.95, 0.95, 0.95]),
+    horizon: floor(sky.horizon, [0.36, 0.4, 0.44]),
+    skyTint: floor(sky.skyTint, [0.45, 0.5, 0.55]),
+  };
+}
+
+/**
+ * How much the goggles brighten the picture, from 0 daylight (night) to 1 (full day). Made for
+ * the dark, they're far too bright by day.
+ */
+export const nightVisionBrightness = (daylight: number) => 1.1 + 1.5 * daylight;
+
 /** Marine layer thickness through the day: clear until 1 am, thick 3–8:30 am, burned off by 10 am. */
 const fogSchedule: [number, number][] = [
   [0, 0],
