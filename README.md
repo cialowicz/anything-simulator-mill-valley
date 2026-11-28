@@ -20,7 +20,7 @@ The whole town is real. Every street, fire road and building comes from OpenStre
 
 ## Take anything
 
-Walk up to any vehicle and press **E**: the Maluch you start beside, any car in traffic, a parked car on a driveway, a bike, a boat at the marina, or anything at the airfield and the air base. Everything runs on real physics, with sprung wheels, weight transfer, tire grip, lift, drag and stalls.
+Walk up to any vehicle and press **E**: the Maluch you start beside, any car in traffic, a parked car on a driveway, a bike, a boat at the marina, or anything at the airfield and the air base. Or saddle up at **Horse Hill Stables**, and creep up on the wild horses on the hill to tame them. Everything runs on real physics, with sprung wheels, weight transfer, tire grip, lift, drag and stalls.
 
 | | |
 | --- | --- |

@@ -417,6 +417,8 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     { id: 'cargo', model: 'cargo', ...beyond(p.aircraft[0], p.aircraft[1], -37) },
     ...passengerCars.map((model, i) => ({ id: model, model, ...p.parking[i % p.parking.length] })),
   ];
+  // An off-roader beside Horse Hill's stable (specs/44-horses.md#the-stable).
+  if (world.stable) vehicles.push({ id: 'stable-car', model: 'offroad', ...world.stable.parking });
   // Bikes: downtown by the start, at the trailhead, and outside the motorcycle shop.
   const shop = world.pois.find((poi) => poi.kind === 'motorcycle') ?? p.start;
   // A Cessna on each of the other airfields' aprons.
@@ -599,6 +601,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       ...(sea ? [{ name: 'Seaplane base', place: sea.arrival }] : []),
       ...harbors.map((h) => ({ name: h.name, place: h.arrival })),
       ...destinations,
+      ...(world.stable ? [{ name: 'Horse Hill Stables', place: world.stable.arrival }] : []),
     ],
     seaplaneBase: sea ? sea.dock.b : undefined,
     ...(racks.length ? { jetpackRacks: racks } : {}),

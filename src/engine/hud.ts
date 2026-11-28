@@ -1,3 +1,4 @@
+import { horseRules } from '../gameplay/horses';
 import { climbText, distanceText, feetPerMeter, heightText, speedText } from '../gameplay/units';
 import { jetpackRules } from '../gameplay/jetpack';
 import type { Simulation } from '../gameplay/simulation';
@@ -113,6 +114,18 @@ export function createHud(
     return town?.name ?? 'Mill Valley';
   }
 
+  /** What the herd invites: climbing on, or minding your step round a wild one. */
+  function horseHint() {
+    const horses = game.horses;
+    const w = game.walker;
+    if (!horses || game.mode !== 'foot' || w.swimming) return '';
+    const mount = game.horseToMount();
+    if (mount) return horses.wild(mount) ? `E · Swing up onto ${mount.name}` : `E · Ride ${mount.name}`;
+    const wild = horses.wildNear(w.x, w.z, 20);
+    if (wild?.state === 'wary') return `${wild.name} is nervous · stand still or hold C`;
+    return wild && wild.state !== 'bolt' && !w.sneaking && !game.nearby() ? `${wild.name} is wild · hold C to creep up` : '';
+  }
+
   function text() {
     const p = game.active;
     const c = game.current;
@@ -120,12 +133,14 @@ export function createHud(
     const sky = game.walker.fall;
     // Wearing the jet pack (specs/43-flight-challenges.md#the-jet-pack).
     const jet = !c && game.jetpack?.worn ? game.jetpack : null;
-    const name = game.vehicle?.name ?? (sky ? (sky.opened ? 'Parachute' : 'Free fall') : jet ? 'Jet pack' : 'On foot');
+    // On horseback (specs/44-horses.md#riding).
+    const ride = !c && !game.walker.tumble ? (game.horses?.riding ?? null) : null;
+    const name = game.vehicle?.name ?? (sky ? (sky.opened ? 'Parachute' : 'Free fall') : jet ? 'Jet pack' : ride ? 'On horseback' : 'On foot');
     set('view', game.gunner ? 'Gunner' : game.firstPerson ? 'First person' : 'Third person');
     set('mode', name);
     const racing = game.mode === game.layout.raceVehicle;
     const boat = game.boat;
-    set('activity', jet ? 'Jet pack' : plane ? (plane.airborne ? 'Flying' : plane.spec.feet ? 'Hang gliding' : 'Airfield') : racing ? 'Muddy time trial' : boat ? (boat.spec.drive === 'sail' ? 'Sailing' : 'Boating') : c ? 'Driving' : 'Free roam');
+    set('activity', ride ? 'Riding' : jet ? 'Jet pack' : plane ? (plane.airborne ? 'Flying' : plane.spec.feet ? 'Hang gliding' : 'Airfield') : racing ? 'Muddy time trial' : boat ? (boat.spec.drive === 'sail' ? 'Sailing' : 'Boating') : c ? 'Driving' : 'Free roam');
     // Objective and a pointer to the next thing worth doing.
     let objective: string;
     let target: { x: number; z: number; label: string } | null = null;
@@ -197,6 +212,8 @@ export function createHud(
         const d = Math.hypot(m.x - p.x, m.z - p.z);
         if (d < best) (best = d), (target = { x: m.x, z: m.z, label: m.name });
       }
+    } else if (ride) {
+      objective = game.horses!.struggle ? `Calm ${ride.name} before you fall off` : 'Ride anywhere';
     } else if (c) {
       objective = 'Drive anywhere in Mill Valley';
       const t = world.places.trailhead;
@@ -285,6 +302,10 @@ export function createHud(
             : `${heightText(p.y)} above the sea`,
       );
       if (jet && w.jet) set('speed', speedText(Math.hypot(w.jet.velocity.x, w.jet.velocity.z)));
+      if (ride) {
+        set('speed', speedText(Math.abs(ride.speed)));
+        set('details', `${ride.name} · ${heightText(p.y)} above the sea`);
+      }
     }
     const health = document.getElementById('health')!;
     const span = health.firstElementChild as HTMLElement;
@@ -293,6 +314,13 @@ export function createHud(
     health.setAttribute('aria-valuenow', String(Math.round(game.health)));
     health.classList.toggle('hurt', game.health < 60 && game.health >= 30);
     health.classList.toggle('low', game.health < 30);
+    // Calm and Hold on, while taming a wild horse.
+    const taming = document.getElementById('taming')!;
+    const struggle = game.horses?.struggle;
+    taming.hidden = !struggle;
+    if (struggle)
+      for (const [name, value] of [['calm', struggle.calm], ['grip', struggle.grip]] as const)
+        (taming.querySelector(`.${name} span`) as HTMLElement).style.width = Math.round(Math.max(0, value) * 100) + '%';
     // Breath shows while you hold it.
     const breath = document.getElementById('breath')!;
     const holding = game.breath < 24.95 || game.walker.underwater || game.cabinFlooded();
@@ -313,6 +341,8 @@ export function createHud(
       else if (sky) prompt = sky.opened ? 'A/D turn · W faster · S slower' : 'E · Open the parachute';
       else if (spot) prompt = (spot.kind === 'barber' ? 'E · Get a haircut at ' : 'E · Try on clothes at ') + shopTitle(spot);
       else if (game.passenger) prompt = 'E · Get out';
+      else if (ride) prompt = game.horses!.struggle ? `Space · Soothe ${ride.name}! · E jump off` : Math.abs(ride.speed) <= horseRules.getOff ? 'E · Get off' : '';
+      else if (!c && horseHint()) prompt = horseHint();
       else if (!c && !nearby && game.canClimb) prompt = 'Space · Climb out';
       else if (!c && nearby?.startsWith('officer:'))
         prompt = game.police?.officers.find((o) => 'officer:' + o.id === nearby)?.recruit != null ? `E · Send ${game.targetName(nearby)} back to the station` : `E · Ask ${game.targetName(nearby)} to come along`;
@@ -359,6 +389,10 @@ export function createHud(
           ? boat.spec.drive === 'sail'
             ? 'W haul in the sail · S let it out · A/D steer · Space outboard · Tab map · V view · Delete tow to the dock · Esc pause'
             : 'W ahead · S slow/astern · A/D steer · Tab map · V view · Delete tow to the dock · Esc pause'
+        : ride
+          ? game.horses!.struggle
+            ? 'Space again and again to calm · E jump off · Esc pause'
+            : 'W trot · Shift+W gallop · S slow and back · A/D or mouse steer · Space jump · E get off · V view · Tab map · Esc pause'
         : c
           ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · ${c?.spec.kind === 'car' && (c.spec.style === 'police' || c.spec.lightBar) ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`
           : jet

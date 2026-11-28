@@ -1081,6 +1081,17 @@ export class WalkerActor {
     this.person.visible = visible;
   }
 
+  /** On horseback (specs/44-horses.md#riding): astride the saddle, moving with the horse. */
+  astride(dt: number, seat: Vec3, rotation: Quat) {
+    this.person.visible = true;
+    this.hold(null);
+    this.showClaws(false);
+    const pose = this.person.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: this.height, riding: { posture: 'astride', pedal: 0 } });
+    this.person.apply(pose);
+    this.person.sit(seat, rotation);
+    this.lift = 0;
+  }
+
   /** Rides a bike: seated on its saddle, pedaling or with feet on the pegs. */
   ride(dt: number, saddle: { point: Vec3; rotation: Quat }, style: CarStyle | BoatStyle | 'gyro', speed: number, wheelRadius: number) {
     this.person.visible = true;

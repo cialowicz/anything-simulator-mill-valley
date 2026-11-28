@@ -2,6 +2,8 @@
 import { MeshData, mix, orientToward, shade, turn, type Color, type Paint, type Vec3 } from '../lowpoly';
 import { boxCollider, type Collider } from '../../physics/world';
 import { militaryColliders, militaryKinds, militaryModel, type MilitaryKind } from './military';
+import { stableColliders, stableKinds, stableModel } from './stable';
+import type { StableKind } from '../stable';
 
 export const propKinds = [
   'streetlight',
@@ -29,6 +31,8 @@ export const propKinds = [
   'launchPlank',
   // Bolinas Mesa Air Base's buildings (./military.ts).
   ...militaryKinds,
+  // The stable at Horse Hill (./stable.ts).
+  ...stableKinds,
 ] as const;
 export type PropKind = (typeof propKinds)[number];
 
@@ -597,6 +601,7 @@ function picnicTable() {
  */
 export function propModel(kind: PropKind, variant = 0, paint?: Color): MeshData {
   if (isMilitary(kind)) return militaryModel(kind);
+  if (isStable(kind)) return stableModel(kind);
   switch (kind) {
     case 'streetlight':
       return streetlight();
@@ -646,6 +651,7 @@ export function propModel(kind: PropKind, variant = 0, paint?: Color): MeshData 
 }
 
 const isMilitary = (kind: PropKind): kind is MilitaryKind => (militaryKinds as readonly string[]).includes(kind);
+const isStable = (kind: PropKind): kind is StableKind => (stableKinds as readonly string[]).includes(kind);
 
 const hangarSize = { W: 17.2, D: 12, eave: 4.5, ridge: 9, door: 15, lintel: 5.2 };
 
@@ -660,6 +666,7 @@ const gateArch = { span: 6, rise: 5.6, r: 0.5 };
  */
 export function propColliders(kind: PropKind): Collider[] {
   if (isMilitary(kind)) return militaryColliders(kind);
+  if (isStable(kind)) return stableColliders(kind);
   switch (kind) {
     case 'streetlight':
       return [{ x: 0, z: 0, radius: 0.2, height: 6 }];

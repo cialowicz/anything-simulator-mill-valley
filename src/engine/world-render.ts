@@ -25,7 +25,7 @@ import { addBuilding, addDetailedBuilding, lampHalo, lightPool, streetlightPool 
 import { addJunction, addRoad, addStream, edgePieces } from '../world/road-mesh';
 import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
 import { triangulate } from '../world/triangulate';
-import { airfieldProps, launchProps, lookoutProps } from '../world/solids';
+import { airfieldProps, launchProps, lookoutProps, stableProps } from '../world/solids';
 import { dockModel } from '../world/dock';
 import { Forest, treeKinds, type TreeKind } from '../world/trees';
 import { hash } from '../world/trees';
@@ -170,6 +170,9 @@ export class WorldRenderer {
     // Mayor's Lookout's launch (specs/43-flight-challenges.md#more-launches).
     if (this.world.mayorsLaunch)
       for (const p of launchProps(this.world.mayorsLaunch, (x, z) => this.world.terrain.heightAt(x, z))) this.props.append(placed(propModel(p.kind, p.variant), p.x, p.y, p.z, p.yaw));
+    // Horse Hill's stable (specs/44-horses.md#the-stable).
+    if (this.world.stable)
+      for (const p of stableProps(this.world.stable, (x, z) => this.world.terrain.heightAt(x, z))) this.props.append(placed(propModel(p.kind), p.x, p.y, p.z, p.yaw));
     this.buildBoats();
     this.buildClouds();
     this.setQuality(quality);

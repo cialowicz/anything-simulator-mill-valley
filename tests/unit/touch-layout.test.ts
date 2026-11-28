@@ -315,3 +315,23 @@ describe('prompts name buttons, not keys', () => {
     expect(touchPrompt(text)).toBe(shown);
   });
 });
+
+describe('horses', () => {
+  it('rides with Jump and Use, soothes while taming, and offers Sneak near a wild horse', () => {
+    const riding = touchButtons({ ...onFoot, horse: 'riding' });
+    expect(ids(riding).sort()).toEqual(['actions', 'jump', 'use']);
+    expect(label(riding, 'jump')).toBe('Jump');
+    expect(label(touchButtons({ ...onFoot, horse: 'taming' }), 'jump')).toBe('Soothe');
+    const near = touchButtons({ ...onFoot, sneak: true });
+    expect(near.find((b) => b.label === 'Sneak')).toMatchObject({ key: 'KeyC', press: 'hold' });
+    expect(touchButtons(onFoot).map((b) => b.label)).not.toContain('Sneak');
+    expect(touchButtons({ ...onFoot, swimming: true, sneak: true }).map((b) => b.label)).not.toContain('Sneak');
+  });
+
+  it('names its buttons in the prompts', () => {
+    expect(touchPrompt('Space · Soothe Comet! · E jump off')).toBe('Soothe · tap again and again to calm Comet');
+    expect(touchPrompt('Comet is wild · hold C to creep up')).toBe('Comet is wild · hold Sneak to creep up');
+    expect(touchPrompt('Comet is nervous · stand still or hold C')).toBe('Comet is nervous · stand still or hold Sneak');
+    expect(touchPrompt('E · Ride Clover')).not.toContain('E ·');
+  });
+});

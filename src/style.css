@@ -1676,3 +1676,33 @@ body.touch-play #scoreboard {
   font-weight: 700;
   cursor: pointer;
 }
+
+/* Taming a wild horse (specs/44-horses.md#taming). */
+#taming {
+  display: grid;
+  grid-template-columns: auto 150px;
+  gap: 0.25rem 0.5rem;
+  align-items: center;
+  margin-top: 0.4rem;
+  font-size: 0.75rem;
+}
+#taming[hidden] {
+  display: none;
+}
+#taming div {
+  height: 9px;
+  border-radius: 5px;
+  background: #ffffff26;
+  overflow: hidden;
+}
+#taming div span {
+  display: block;
+  height: 100%;
+  width: 0;
+}
+#taming .calm span {
+  background: linear-gradient(90deg, #8fd162, #d9f29a);
+}
+#taming .grip span {
+  background: linear-gradient(90deg, #e0a73a, #f2d36b);
+}

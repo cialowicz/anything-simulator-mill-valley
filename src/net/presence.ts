@@ -100,6 +100,8 @@ export interface FootPose {
   bn?: 1;
   /** An emote playing: wave, point, cheer or hands up. */
   em?: Emote;
+  /** On horseback: the horse's place in the herd's roster and its speed (specs/44-horses.md#on-the-home-network); `yaw` is the horse's. */
+  hr?: [number, number];
 }
 
 /** Numbers in a rag doll's points. */
@@ -246,6 +248,9 @@ function parseKind(v: unknown): NetPose | null {
       ...(within(o.rl, 0, 1) ? { rl: o.rl as number } : {}),
       ...(o.ad === 1 ? { ad: 1 as const } : {}),
       ...(o.bn === 1 ? { bn: 1 as const } : {}),
+      ...(Array.isArray(o.hr) && o.hr.length === 2 && Number.isInteger(o.hr[0]) && within(o.hr[0], 0, 31) && within(o.hr[1], -10, 30)
+        ? { hr: [o.hr[0] as number, o.hr[1] as number] as [number, number] }
+        : {}),
       ...((emotes as readonly unknown[]).includes(o.em) ? { em: o.em as Emote } : {}),
       ...(Array.isArray(o.bm) && o.bm.length === 3 && within(o.bm[0], -e, e) && within(o.bm[1], -1000, 20_000) && within(o.bm[2], -e, e)
         ? { bm: [o.bm[0], o.bm[1], o.bm[2]] as [number, number, number] }

@@ -10,7 +10,7 @@
 // degrees are in its parent's frame, as in ik.ts.
 
 import { Quat, V3 } from '../physics/math';
-import type { AnimalKind, AnimalModel } from '../world/models/animals';
+import { horseKinds, type AnimalKind, type AnimalModel } from '../world/models/animals';
 import { eulerQuat, solveArm, type Angles, type Frame } from './ik';
 
 export const legs = ['frontLeft', 'frontRight', 'backLeft', 'backRight'] as const;
@@ -18,9 +18,17 @@ export type Leg = (typeof legs)[number];
 export type AnimalJoint = 'neck' | 'head' | 'tail' | `${Leg}Upper` | `${Leg}Lower`;
 const animalJoints: AnimalJoint[] = ['neck', 'head', 'tail', ...legs.flatMap((l) => [`${l}Upper` as const, `${l}Lower` as const])];
 
-export type AnimalStyle = 'dog' | 'deer' | 'coyote' | 'lion';
+export type AnimalStyle = 'dog' | 'deer' | 'coyote' | 'lion' | 'horse';
 export const styleOf = (kind: AnimalKind): AnimalStyle =>
-  kind === 'doe' || kind === 'buck' || kind === 'fawn' ? 'deer' : kind === 'coyote' ? 'coyote' : kind === 'lion' ? 'lion' : 'dog';
+  (horseKinds as readonly string[]).includes(kind)
+    ? 'horse'
+    : kind === 'doe' || kind === 'buck' || kind === 'fawn'
+      ? 'deer'
+      : kind === 'coyote'
+        ? 'coyote'
+        : kind === 'lion'
+          ? 'lion'
+          : 'dog';
 
 export interface AnimalRig {
   hip: number;
@@ -35,6 +43,10 @@ export interface AnimalRig {
   /** Neck and head angles that bring the muzzle to the grass. */
   grazeNeck: number;
   grazeHead: number;
+  /** Standing height, and the crouch and chest dip (degrees) to graze. */
+  stand: number;
+  crouch: number;
+  dip: number;
 }
 
 export function animalRig(model: AnimalModel): AnimalRig {
@@ -58,6 +70,9 @@ export function animalRig(model: AnimalModel): AnimalRig {
     muzzle: new V3(...model.muzzle),
     grazeNeck: 0,
     grazeHead: 0,
+    stand: model.stance?.stand ?? 0.92,
+    crouch: model.stance?.crouch ?? graze.crouch,
+    dip: model.stance?.dip ?? graze.dip,
   };
   // The least neck bend that brings the muzzle to the grass in the grazing stance (or the
   // lowest it gets), with the head tipped to point the muzzle at the ground.
@@ -82,6 +97,8 @@ export interface AnimalMotion {
   graze?: boolean;
   /** Head up, watching. */
   alert?: boolean;
+  /** A horse being tamed: rearing and kicking out (specs/44-horses.md#taming). */
+  buck?: boolean;
   /** Running away: deer bound and raise their tails. */
   flee?: boolean;
   stalk?: boolean;
@@ -103,7 +120,7 @@ export interface AnimalPose {
 const graze = { crouch: 0.86, dip: -12 };
 function grazeStance(rig: AnimalRig): AnimalPose {
   const pose = restPose(rig);
-  pose.body = { height: rig.hip * 0.92 * graze.crouch, pitch: graze.dip, roll: 0 };
+  pose.body = { height: rig.hip * rig.stand * rig.crouch, pitch: rig.dip, roll: 0 };
   return pose;
 }
 
@@ -204,6 +221,8 @@ export class AnimalAnimator {
   private toFast = 0;
   private sitBlend = 0;
   private pounceBlend = 0;
+  private buckBlend = 0;
+  private buckTime = 0;
 
   constructor(
     private readonly rig: AnimalRig,
@@ -237,6 +256,10 @@ export class AnimalAnimator {
     this.downBlend = m.down ? Math.min(1, this.downBlend + dt / 0.15) : Math.max(0, this.downBlend - dt / 0.5);
     this.sitBlend = clamp(this.sitBlend + (m.sit && m.speed < 0.2 ? dt : -dt) / 0.4, 0, 1);
     this.pounceBlend = clamp(this.pounceBlend + (m.pounce ? dt : -dt) / 0.12, 0, 1);
+    this.buckBlend = clamp(this.buckBlend + (m.buck ? dt : -dt) / 0.2, 0, 1);
+    this.buckTime = this.buckBlend > 0 ? this.buckTime + dt : 0;
+    // Up at the front, then up behind, about once a second each.
+    const buck = Math.sin(this.buckTime * 6.5) * smooth(this.buckBlend);
 
     // The gait for this speed, blended with its neighbors.
     const speed = Math.max(0, m.speed);
@@ -258,7 +281,21 @@ export class AnimalAnimator {
       tail = 0,
       crouch = 1,
       dip = 0;
-    if (this.style === 'deer') {
+    if (this.style === 'horse') {
+      // A horse holds its head high with its nose down, grazes like a deer, and stretches out galloping.
+      if (m.graze && speed < 1) {
+        if (this.time >= this.grazing.next) {
+          this.grazing.down = !this.grazing.down;
+          this.grazing.look = this.grazing.down ? 0 : (this.rand() * 2 - 1) * 25;
+          this.grazing.next = this.time + (this.grazing.down ? 5 + this.rand() * 6 : 1.5 + this.rand() * 2);
+        }
+        if (this.grazing.down) [neck, head, dip, crouch] = [rig.grazeNeck, rig.grazeHead, rig.dip, rig.crouch];
+        else [neck, head] = [2, -42];
+      } else if (m.alert) [neck, head] = [12, -28];
+      else [neck, head] = [-24 * toFast, -46 + 28 * toFast];
+      if (buck !== 0) [neck, head] = [neck - 22 * buck, head - 8 * Math.abs(buck)];
+      tail = m.flee || toFast > 0.5 ? -28 : 0;
+    } else if (this.style === 'deer') {
       // Grazing deer drift along slowly, heads down.
       if (m.graze && speed < 1) {
         if (this.time >= this.grazing.next) {
@@ -267,7 +304,7 @@ export class AnimalAnimator {
           this.grazing.next = this.time + (this.grazing.down ? 3.5 + this.rand() * 3 : 1.2 + this.rand() * 1.5);
         }
         // Head down to the grass, the chest dipping a little.
-        if (this.grazing.down) [neck, head, dip, crouch] = [rig.grazeNeck, rig.grazeHead, graze.dip, graze.crouch];
+        if (this.grazing.down) [neck, head, dip, crouch] = [rig.grazeNeck, rig.grazeHead, rig.dip, rig.crouch];
         else [neck, head] = [8, 4];
       } else if (m.alert) [neck, head] = [14, 10];
       tail = m.flee ? -75 : 0;
@@ -278,7 +315,7 @@ export class AnimalAnimator {
       if (m.stalk) [neck, head, crouch] = [-14, 12, 0.72];
       tail = -10 * toFast;
     } else {
-      if (m.sniff && speed < 0.4) [neck, head, dip, crouch] = [rig.grazeNeck, rig.grazeHead, graze.dip, graze.crouch];
+      if (m.sniff && speed < 0.4) [neck, head, dip, crouch] = [rig.grazeNeck, rig.grazeHead, rig.dip, rig.crouch];
       tail = -15;
     }
     if (this.pounceBlend > 0) [neck, head] = [lerp(neck, 25, this.pounceBlend), lerp(head, -10, this.pounceBlend)];
@@ -289,13 +326,13 @@ export class AnimalAnimator {
     c.tail += (tail - c.tail) * k;
     c.crouch += (crouch - c.crouch) * k;
     c.pitch += (dip - c.pitch) * k;
-    c.look += ((this.style === 'deer' && m.graze ? this.grazing.look : 0) - c.look) * ease(3);
+    c.look += (((this.style === 'deer' || this.style === 'horse') && m.graze ? this.grazing.look : 0) - c.look) * ease(3);
 
     // The body: standing height (lower in a crouch), bobbing twice a stride at a walk or trot
     // and rocking through a gallop or bound.
     const p2 = this.phase * Math.PI * 2;
     const rock = toFast * moving;
-    let height = rig.hip * 0.92 * c.crouch - (1 - rock) * moving * 0.015 * rig.hip * (1 - Math.cos(2 * p2)) + rock * 0.06 * rig.hip * Math.sin(p2);
+    let height = rig.hip * rig.stand * c.crouch - (1 - rock) * moving * 0.015 * rig.hip * (1 - Math.cos(2 * p2)) + rock * 0.06 * rig.hip * Math.sin(p2);
     let pitch = c.pitch + rock * (fast === bound ? 10 : 6) * Math.sin(p2 + Math.PI / 2);
     const lead = clamp(((this.turn * 180) / Math.PI) * 0.15, -25, 25);
 
@@ -335,6 +372,17 @@ export class AnimalAnimator {
       height = lerp(height, (rig.upper + rig.lower) * 0.95 - front, t);
     }
 
+    // Bucking: the forelegs paw the air as it rears, the hind legs kick out behind.
+    if (this.buckBlend > 0) {
+      pitch += 22 * buck;
+      height += 0.12 * rig.hip * Math.abs(buck);
+      for (const leg of legs) {
+        const front = leg.startsWith('front');
+        const up = Math.max(0, front ? buck : -buck);
+        targets[leg] = new V3(targets[leg].x, targets[leg].y + up * (front ? 0.5 : 0.4) * rig.hip, targets[leg].z + up * (front ? -0.12 : 0.3) * rig.hip);
+      }
+    }
+
     const pose: AnimalPose = { body: { height, pitch, roll: 0 }, joints: restPose(rig).joints, targets };
     // Lower the body if any foot would be out of reach, keeping every leg a little bent: near
     // full stretch a tiny move of the foot would swing the knee a long way.
@@ -364,7 +412,8 @@ export class AnimalAnimator {
     // Neck, head and tail: the walk's nod, the head leading turns, the tail's wag or swish.
     pose.joints.neck = [c.neck + 3 * walkNod * Math.sin(2 * p2), lead * 0.4, 0];
     pose.joints.head = [c.head - 2 * walkNod * Math.sin(2 * p2), lead * 0.6 + c.look, 0];
-    const swish = this.style === 'lion' ? 18 * Math.sin(this.time * (m.stalk ? 3 : 1.2)) : this.style === 'deer' ? 0 : 6 * Math.sin(this.time * 2);
+    const swish =
+      this.style === 'lion' ? 18 * Math.sin(this.time * (m.stalk ? 3 : 1.2)) : this.style === 'deer' ? 0 : this.style === 'horse' ? 14 * Math.sin(this.time * 1.7) * Math.max(0, Math.sin(this.time * 0.43)) : 6 * Math.sin(this.time * 2);
     pose.joints.tail = [c.tail + 8 * rock * Math.sin(p2), m.wag && !m.down ? 35 * Math.sin(this.time * 12) : swish, 0];
 
     if (this.downBlend <= 0) return pose;

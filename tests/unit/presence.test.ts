@@ -40,6 +40,14 @@ const ride = (x: number, q: [number, number, number, number], extra: Partial<Rid
 
 const seat = (x: number, extra: Partial<SeatPose> = {}): SeatPose => ({ k: 'seat', of: 'p2', seat: 1, x, y: 10, z: 0, yaw: 0, ...extra });
 
+describe('riding a horse', () => {
+  it('passes the network check, and drops a horse that does not look like one', () => {
+    expect((parsePose(foot(1, 2, 0, { hr: [7, 12.5] })) as FootPose).hr).toEqual([7, 12.5]);
+    for (const hr of [[1.5, 0], [-1, 0], [99, 0], [2, 400], [2], 'comet'])
+      expect((parsePose(foot(1, 2, 0, { hr: hr as [number, number] })) as FootPose).hr).toBeUndefined();
+  });
+});
+
 describe('a passenger’s update', () => {
   it('names the driver and the seat, and where the seat is', () => {
     expect(parsePose(seat(3, { seat: 4 }))).toEqual(seat(3, { seat: 4 }));

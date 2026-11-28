@@ -9,6 +9,7 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 - [Getting started](#getting-started)
 - [Staying alive](#staying-alive)
 - [Driving and riding](#driving-and-riding)
+- [Horses](#horses)
 - [Flying](#flying)
 - [Boats](#boats)
 - [Weapons](#weapons)
@@ -87,6 +88,16 @@ Walk up to any vehicle and press **E**. There are more than 30 kinds to try, plu
 - **Your car:** a car you leave behind drives itself home once you can't see it. You can make any car or bike *yours* at a garage or in the pause menu's **You** tab, and it will wait for you at the start.
 
 ![The yellow school bus driving down a street in the morning](screenshots/school-bus.jpg)
+
+## Horses
+
+**Horse Hill Stables** is at the foot of Horse Hill, by the path beside US 101: four open run-in barns round the yard and a red long barn. Fast travel there from the **Travel** tab. Ten horses wander the hill above in small groups, grazing as they go.
+
+- **Riding.** Walk up to a horse and press **E**. **W** trots, **Shift + W** gallops, **S** slows and backs up, **A/D** or the mouse steer, and **Space** jumps fences. **E** gets off once you slow down. Horses go up the hill, along the trails and through shallow water.
+- **The gentle ones** (Clover, Maple, Oatmeal, Juniper, Pepper, Domino and Sage) let you walk right up. They gallop at 21 to 25 mph.
+- **The wild ones** are much faster: **Comet** (black with a white blaze, 35 mph), **Ember** (copper, 33 mph) and **Storm** (blue roan, 31 mph). Walk or run near one and it lifts its head, then bolts. Hold **C** to **creep** up quietly, or stand still.
+- **Taming.** Swing up with **E** and the wild one bucks. Press **Space** again and again to fill the **Calm** bar before **Hold on** runs out. If you're thrown, you just tumble; creep back and try again, and the horse remembers some of your calming. Once tamed, it lives at the stable and stays yours.
+- On a touch screen, a **Sneak** button appears near wild horses, and **Jump** becomes **Soothe** while taming.
 
 ## Flying
 
@@ -418,7 +429,7 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 
 - **Tab** opens the big map. The minimap is at the bottom left.
 - The **pause menu** (Esc) has fast travel in its **Travel** tab, in five groups:
-  - **Mill Valley:** downtown, the Old Railroad Grade, the Community Center, Hawk Hill (a lookout over the valley), Mayor's Lookout and the schools.
+  - **Mill Valley:** downtown, the Old Railroad Grade, the Community Center, Hawk Hill (a lookout over the valley), Mayor's Lookout, Horse Hill Stables and the schools.
   - **Around Marin:** Sausalito, Tiburon, Bolinas, Stinson Beach, Muir Beach and Mt. Tam Peak.
   - **Airports:** Richardson Bay Airfield and the seaplane base.
   - **Marinas:** all seven.
@@ -464,6 +475,7 @@ The menu's **Controls** tab lists these too.
 | Flying | The mouse is the yoke: sideways rolls into a bank that stays, back (down) raises the nose. The wheel or **[ ]** trims, **C** centers the yoke, and the right button looks around. **W/S** set the throttle, **A/D** the rudder, **↓/↑** full nose up or down, **Space** brakes the wheels. **G** raises the gear (A-37B, C-130, F-16). In the C-130, **B** opens the ramp; in the AC-130, **K** takes the gunner's seat. In the air, **E** bails out and **E** again opens the parachute. |
 | Hang glider | The mouse as for flying (no rudder). On the ground **W** runs, **A/D** turn you and **S** or **Space** stops you. **R** flies a challenge again. |
 | Gyrocopter | As for flying. Wait for the rotor to spin up before the takeoff run. **R** flies a challenge again. |
+| Horses | **E** gets on and off. **W** trot, **Shift + W** gallop, **S** slow and back, **A/D** or mouse steer, **Space** jump. **C** on foot creeps up quietly. Taming: **Space** again and again. |
 | Jet pack | **E** straps it on at its rack. **Space** full thrust, **Shift** hover, **WASD** lean, mouse turns. **G** on the ground takes it off. **R** flies a challenge again. |
 | Helicopter | **W/S** raise and lower the collective, which holds its setting. Look down to fly forward and up to slow down. The mouse turns it, **A/D** sidestep, and holding **Space** hovers. |
 | Boats | **W** ahead, **S** astern, **A/D** steer. In the sailboat, **W/S** haul the sail in and let it out, and **Space** runs the outboard. **R** turns a capsized boat upright. |

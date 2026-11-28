@@ -2,6 +2,7 @@
 // from the files that scripts/build-map.mjs writes. Implements the physics world queries.
 import { V3 } from '../physics/math';
 import { gardnerLookout, mayorsLaunch, onLaunch, type Launch, type Lookout } from './lookout';
+import { horseHillStable, inStableYard, type Stable } from './stable';
 import { obstacleContact, obstacleSpans, type Contact, type GroundHit, type Obstacle, type PhysicsWorld, type Surface } from '../physics/world';
 
 export interface Airfield {
@@ -483,6 +484,8 @@ export class MillValley implements PhysicsWorld {
   mayorsLaunch: Launch | null = null;
   /** Every cleared hang-glider launch: Gardner Lookout's two and Mayor's Lookout's. */
   launches: Launch[] = [];
+  /** The stable at the foot of Horse Hill (specs/44-horses.md), if the map reaches it. */
+  stable: Stable | null = null;
   /** Docks out over the water (the seaplane base's), walkable at their deck height. */
   docks: Dock[] = [];
   /** Extra obstacles such as tree trunks, provided by the scenery. */
@@ -866,10 +869,13 @@ export function parseMap(json: MapJson, binary: ArrayBuffer) {
   world.mayorsLaunch = mayorsLaunch(world);
   const launches = (world.launches = [...(world.lookout ? [world.lookout.east, world.lookout.west] : []), ...(world.mayorsLaunch ? [world.mayorsLaunch] : [])]);
   if (launches.length && world.trees) world.trees = withoutTrees(world.trees, (x, z) => onLaunch(launches, x, z));
+  // The scan took the stable's barns for trees: none grow in its yard.
+  const stable = (world.stable = horseHillStable(world));
+  if (stable && world.trees) world.trees = withoutTrees(world.trees, (x, z) => inStableYard(stable, x, z));
   return world;
 }
 
-/** The scanned trees, less those where `cleared` says none grow (the hang-glider launches). */
+/** The scanned trees, less those where `cleared` says none grow (the hang-glider launches, the stable yard). */
 function withoutTrees(trees: ScannedTrees, cleared: (x: number, z: number) => boolean): ScannedTrees {
   const keep: number[] = [];
   for (let i = 0; i < trees.count; i++) if (!cleared(trees.x[i], trees.z[i])) keep.push(i);

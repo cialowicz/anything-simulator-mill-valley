@@ -959,6 +959,13 @@ export class SoundSystem {
     if (!this.play(steps, running ? 0.28 : 0.18)) this.burst(running ? 0.12 : 0.07, 1400, 0.06, 'bandpass');
   }
 
+  /** A hoofbeat: a heavy, low step on whatever's underfoot (specs/44-horses.md#riding). */
+  hoof(surface: Surface = 'pavement', fast = false) {
+    if (!this.ctx) return;
+    const steps = stepsOn(surface);
+    if (steps && !this.play(steps, fast ? 0.36 : 0.24, null, 0.68)) this.burst(fast ? 0.14 : 0.09, 900, 0.07, 'bandpass');
+  }
+
   private burst(level: number, frequency: number, duration: number, type: BiquadFilterType = 'lowpass') {
     const ctx = this.ctx!;
     const t = ctx.currentTime;

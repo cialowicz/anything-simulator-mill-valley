@@ -129,10 +129,10 @@ export function punchReach(t: number) {
   return t < 0.3 ? smooth(t / 0.3) : 1 - smooth((t - 0.3) / 0.7);
 }
 
-export type Posture = 'bicycle' | 'scooter' | 'dirt' | 'sport' | 'cruiser' | 'launch' | 'harness';
+export type Posture = 'bicycle' | 'scooter' | 'dirt' | 'sport' | 'cruiser' | 'launch' | 'harness' | 'astride';
 
 /** Seated poses: torso lean, hip and knee angles, and arms reaching for the bars. */
-const postures: Record<Posture, { torso: number; head: number; thigh: number; shin: number; arm: number; elbow: number }> = {
+const postures: Record<Posture, { torso: number; head: number; thigh: number; shin: number; arm: number; elbow: number; spread?: number }> = {
   bicycle: { torso: -20, head: 12, thigh: 70, shin: -70, arm: 55, elbow: 20 },
   scooter: { torso: -5, head: 4, thigh: 80, shin: -85, arm: 50, elbow: 25 },
   dirt: { torso: -15, head: 10, thigh: 65, shin: -95, arm: 60, elbow: 40 },
@@ -143,6 +143,8 @@ const postures: Record<Posture, { torso: number; head: number; thigh: number; sh
   // body turned flat by the actor, hands forward on the base bar and the head up to look ahead.
   launch: { torso: -8, head: 6, thigh: 0, shin: 0, arm: 45, elbow: 95 },
   harness: { torso: 0, head: 70, thigh: 0, shin: -8, arm: 150, elbow: 25 },
+  // On horseback (specs/44-horses.md#riding): legs round its barrel, hands low on the reins.
+  astride: { torso: -6, head: 4, thigh: 62, shin: -72, arm: 30, elbow: 60, spread: 26 },
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -1005,10 +1007,13 @@ export class Animator {
     const j = blank();
     j.torso = [p.torso, 0, 0];
     j.head = [p.head, 0, 0];
-    j.leftThigh = [p.thigh + swing, 0, -4];
-    j.rightThigh = [p.thigh - swing, 0, 4];
-    j.leftShin = [p.shin - knee, 0, 0];
-    j.rightShin = [p.shin + knee, 0, 0];
+    // Astride, the thighs part round the horse and the shins hang back in against its sides.
+    const spread = p.spread ?? 4,
+      tuck = p.spread ? p.spread * 0.7 : 0;
+    j.leftThigh = [p.thigh + swing, 0, -spread];
+    j.rightThigh = [p.thigh - swing, 0, spread];
+    j.leftShin = [p.shin - knee, 0, tuck];
+    j.rightShin = [p.shin + knee, 0, -tuck];
     // The arms reach forward for the bars, a little outward.
     j.leftUpperArm = [p.arm - p.torso, 0, -10];
     j.rightUpperArm = [p.arm - p.torso, 0, 10];

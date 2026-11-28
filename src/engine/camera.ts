@@ -124,7 +124,9 @@ export class CameraRig {
     const ride = sim.mode === 'passenger' ? sim.passenger : null;
     if (ride) return this.vehicleView(dt, sim, specs[ride.model], { base: ride.position, orientation: ride.orientation, eye: ride.eye, aim: null });
     if (!c) {
-      const eye = new Vec3(w.x, w.y + 1.55, w.z);
+      // On horseback you see from higher up, and from farther back (specs/44-horses.md#riding).
+      const mounted = sim.horses?.riding ? 0.95 : 0;
+      const eye = new Vec3(w.x, w.y + 1.55 + mounted, w.z);
       const tumbling = w.tumble !== null || w.getUp < 1;
       if (tumbling) {
         // Follow the tumble from behind its direction of travel, in third person.
@@ -181,9 +183,9 @@ export class CameraRig {
         return;
       }
       this.smoothed = null;
-      const focus = new Vec3(w.x, w.y + 1.45, w.z);
+      const focus = new Vec3(w.x, w.y + 1.45 + mounted, w.z);
       const e = 0.25 - pitch * 0.65,
-        range = 4.4;
+        range = mounted ? 6.2 : 4.4;
       const desired = new Vec3(
         w.x + Math.sin(w.yaw) * range * Math.cos(e),
         focus.y + range * Math.sin(e),

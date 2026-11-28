@@ -1,6 +1,6 @@
 // Draws dogs (on leashes held in their owners' hands) and wild animals, posed by the
 // procedural gait and behaviors in src/gameplay/animal-motion.ts.
-import { type AppBase, Entity, type Mesh, Vec3 } from 'playcanvas';
+import { type AppBase, Entity, type Mesh, Quat, Vec3 } from 'playcanvas';
 import type { Traffic } from '../gameplay/traffic';
 import type { Animal, Wildlife } from '../gameplay/animals';
 import { AnimalAnimator, animalRig, leashPoints, styleOf, type AnimalMotion, type AnimalRig } from '../gameplay/animal-motion';
@@ -33,12 +33,13 @@ export function collarOf(kind: AnimalKind, dog: { x: number; y: number; z: numbe
 export const dogKindOf = (look: number) => dogKinds[look % dogKinds.length];
 
 export class AnimalActor {
-  readonly root = new Entity('Animal');
+  readonly root: Entity;
   private parts = new Map<AnimalPart, Entity>();
   private readonly animator: AnimalAnimator;
   readonly model: AnimalModel;
 
-  constructor(app: AppBase, readonly kind: AnimalKind) {
+  constructor(app: AppBase, readonly kind: AnimalKind, name = 'Animal') {
+    this.root = new Entity(name);
     const { model: built, rig } = model(kind);
     this.model = built;
     this.animator = new AnimalAnimator(rig, animalsMade++ % 89, styleOf(kind));
@@ -71,6 +72,18 @@ export class AnimalActor {
     this.root.setEulerAngles(0, (yaw * 180) / Math.PI, 0);
     const f = motion.fade ?? 1;
     this.root.setLocalScale(f, f, f);
+  }
+
+  /** Carries `child` on the body, as a saddle rides a horse's back. */
+  attach(child: Entity) {
+    this.parts.get('body')!.addChild(child);
+  }
+
+  /** A point in the body's frame as drawn now, in the world, and the body's turn there. */
+  bodyPoint(local: Vec3): { point: Vec3; rotation: Quat } {
+    const body = this.parts.get('body')!;
+    const point = body.getWorldTransform().transformPoint(local, new Vec3());
+    return { point, rotation: body.getRotation().clone() };
   }
 
   /** Where each sole is drawn, in the world. */

@@ -118,6 +118,10 @@ export interface TouchSituation {
   jetpack?: { flying: boolean };
   /** Wearing night vision goggles (specs/16-character.md#night-vision). */
   goggles?: boolean;
+  /** On horseback, or holding on while taming (specs/44-horses.md). */
+  horse?: 'riding' | 'taming';
+  /** A wild horse is near: offer Sneak to creep up on it. */
+  sneak?: boolean;
 }
 
 /** `hold` presses the key while a finger is on the button, `tap` presses it once, `toggle`
@@ -136,6 +140,13 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
   // A passenger can only get out (Use), or change the view from the actions menu.
   if (s.mode === 'passenger')
     return [
+      { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },
+      { id: 'actions', label: '⋯' },
+    ];
+  // On horseback (specs/44-horses.md#riding): Jump (Soothe while taming) and Use to get off; the stick rides.
+  if (s.horse)
+    return [
+      { id: 'jump', label: s.horse === 'taming' ? 'Soothe' : 'Jump', key: 'Space', press: 'hold' },
       { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },
       { id: 'actions', label: '⋯' },
     ];
@@ -184,6 +195,7 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
   else if (s.mode === 'plane' && s.drop) list.push({ id: 'drop', label: 'Drop', key: 'KeyF', press: 'tap' });
   // A flight challenge R would fly again (specs/43-flight-challenges.md#starting).
   if (s.mode === 'plane' && s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
+  if (s.mode === 'foot' && s.sneak && !s.swimming && !list.some((b) => b.id === 'dive')) list.push({ id: 'dive', label: 'Sneak', key: 'KeyC', press: 'hold' });
   list.push({ id: 'actions', label: '⋯' });
   return list;
 }
@@ -251,6 +263,10 @@ const promptWords: [RegExp, string][] = [
   [/ R to race again$/, ' Retry to race again'],
   [/ · Space to wake up downtown$/, ' · Jump to wake up downtown'],
   [/^Space · Climb out$/, 'Jump · Climb out'],
+  [/^Space · Soothe (.+)! · E jump off$/, 'Soothe · tap again and again to calm $1'],
+  [/Press Space again and again/, 'Tap Soothe again and again'],
+  [/hold C to creep up$/, 'hold Sneak to creep up'],
+  [/stand still or hold C$/, 'stand still or hold Sneak'],
   [/^F · Drop the crate$/, 'Drop · Drop the crate'],
   [/^Press N for night vision$/, 'Night vision is in ⋯'],
 ];
