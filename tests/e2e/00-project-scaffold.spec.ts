@@ -22,7 +22,7 @@ test('the static build starts PlayCanvas and loads the Mill Valley map', async (
   });
   await page.goto('/?quality=low');
   await expect(page).toHaveTitle('Anything Simulator');
-  await expect(page.getByRole('status')).toHaveText('PlayCanvas ready', { timeout: 30_000 });
+  await expect(page.getByRole('status')).toHaveText('Ready to play', { timeout: 30_000 });
   await expect(page.locator('#game')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
   await page.waitForLoadState('networkidle');

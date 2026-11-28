@@ -3,7 +3,7 @@ import { advanceTime, startPlaying } from './controls';
 
 test('the game ships no image textures or model files', async ({ page }) => {
   await page.goto('/?quality=low');
-  await expect(page.getByRole('status')).toHaveText('PlayCanvas ready', { timeout: 30_000 });
+  await expect(page.getByRole('status')).toHaveText('Ready to play', { timeout: 30_000 });
   await page.waitForLoadState('networkidle');
   const resources = await page.evaluate(() => performance.getEntriesByType('resource').map((entry) => entry.name));
   expect(resources.filter((url) => /\.(jpe?g|png|webp|ktx2|glb|gltf|wasm)(\?|$)/.test(url))).toEqual([]);
@@ -11,7 +11,7 @@ test('the game ships no image textures or model files', async ({ page }) => {
 
 test('buildings near you are drawn in full detail, and simple ones farther away', async ({ page }) => {
   await page.goto('/?quality=low&traffic=off');
-  await expect(page.getByRole('status')).toHaveText('PlayCanvas ready', { timeout: 30_000 });
+  await expect(page.getByRole('status')).toHaveText('Ready to play', { timeout: 30_000 });
   const counts = await page.evaluate(() => {
     const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
     const named = (name: string) => app.root.find((e) => e.name === name) as import('playcanvas').Entity[];
@@ -31,7 +31,7 @@ test('road surfaces hold still as the camera creeps over a junction', async ({ p
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/?quality=low&traffic=off');
-  await expect(page.getByRole('status')).toHaveText('PlayCanvas ready', { timeout: 30_000 });
+  await expect(page.getByRole('status')).toHaveText('Ready to play', { timeout: 30_000 });
   const flicker = await page.evaluate(async () => {
     type Sim = { app: import('playcanvas').AppBase; world: import('../../src/world/map').MillValley };
     const { app, world } = (window as unknown as { simulator: Sim }).simulator;

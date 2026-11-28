@@ -858,16 +858,51 @@ export function parseMap(json: MapJson, binary: ArrayBuffer) {
   return world;
 }
 
-export async function loadMap(base: string) {
-  const [json, binary] = await Promise.all([
-    fetch(base + 'data/mill-valley.json').then((r) => {
-      if (!r.ok) throw new Error('Map data: ' + r.status);
-      return r.json() as Promise<MapJson>;
-    }),
-    fetch(base + 'data/mill-valley.bin').then((r) => {
-      if (!r.ok) throw new Error('Map terrain: ' + r.status);
-      return r.arrayBuffer();
-    }),
-  ]);
-  return parseMap(json, binary);
+/**
+ * Downloads the map and reads it. `progress` hears the bytes received so far of both files, and
+ * their total (0 while neither's size is known); `read` is called between the download and
+ * reading it, so the page can say so.
+ */
+export async function loadMap(base: string, progress?: (received: number, total: number) => void, read?: () => Promise<void>) {
+  const received = [0, 0],
+    sizes = [0, 0];
+  // A file sent compressed comes without its size; it counts by what's come so far (the terrain,
+  // nine tenths of the bytes, comes as it is).
+  const report = () => progress?.(received[0] + received[1], sizes[0] || sizes[1] ? (sizes[0] || received[0]) + (sizes[1] || received[1]) : 0);
+  /** A file's bytes, read as they come so progress can be told. */
+  const download = async (url: string, i: number, what: string) => {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(what + ': ' + r.status);
+    sizes[i] = Number(r.headers.get('content-length')) || 0;
+    if (!r.body || !progress) return new Uint8Array(await r.arrayBuffer());
+    const reader = r.body.getReader();
+    // Straight into one buffer of the size the server gave, so the map isn't held twice (the
+    // iPads are short of memory); in pieces if the size isn't known or turns out wrong.
+    let into: Uint8Array | null = sizes[i] ? new Uint8Array(sizes[i]) : null;
+    const chunks: Uint8Array[] = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (into && received[i] + value.byteLength <= into.byteLength) into.set(value, received[i]);
+      else {
+        if (into) chunks.push(into.subarray(0, received[i]));
+        into = null;
+        sizes[i] = 0;
+        chunks.push(value);
+      }
+      received[i] += value.byteLength;
+      report();
+    }
+    if (into) return received[i] === into.byteLength ? into : into.slice(0, received[i]);
+    const all = new Uint8Array(received[i]);
+    let at = 0;
+    for (const c of chunks) {
+      all.set(c, at);
+      at += c.byteLength;
+    }
+    return all;
+  };
+  const [json, binary] = await Promise.all([download(base + 'data/mill-valley.json', 0, 'Map data'), download(base + 'data/mill-valley.bin', 1, 'Map terrain')]);
+  await read?.();
+  return parseMap(JSON.parse(new TextDecoder().decode(json)) as MapJson, binary.buffer as ArrayBuffer);
 }

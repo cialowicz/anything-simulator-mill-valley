@@ -132,6 +132,7 @@
 - [Emotes](specs/31-multiplayer.md#emotes) — Z then 1–4 (or the ⋯ menu on a touch screen) waves, points, cheers or puts your hands up, and other players see it.
 - [Others' damage](specs/31-multiplayer.md#how-others-are-drawn) — Other players' vehicles steam, smoke, burn, char and dent on your screen as they do on theirs.
 - [Broken glass](specs/14-car-damage.md#broken-glass) — Hard crashes and bullets break car windows: side and rear windows fall out, the windshield crazes white, and other players see it too.
+- [Loading bar](specs/41-menus.md#loading) — The menu shows a bar while the game loads: the map's download by megabytes, then each stage of building the town, ending in **Ready to play**.
 
 ## In progress
 
