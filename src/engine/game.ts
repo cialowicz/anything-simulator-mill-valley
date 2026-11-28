@@ -50,7 +50,7 @@ import { loadMap, type Place } from '../world/map';
 import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
 import { fillTravelMenus } from './travel-menu';
 import { Forest } from '../world/trees';
-import { ObstacleGrid, allAirfieldProps, launchProps, lookoutProps } from '../world/solids';
+import { ObstacleGrid, allAirfieldProps, launchProps, lookoutProps, stableProps } from '../world/solids';
 import { propColliders } from '../world/models';
 import { placeColliders } from '../physics/world';
 import { ParkObstacles, layOutParks } from '../world/parks';
@@ -67,6 +67,8 @@ import { SurfaceEffects } from './surface-effects';
 import { setNightGlow, useCameraRelativeProjection, useCloudShadows } from './meshes';
 import { CloudDrift, cloudRules, cloudShade, cloudShadows } from '../gameplay/cloud-shadows';
 import { AnimalRenderer } from './animals';
+import { HorseRenderer } from './horse-actors';
+import { horseHerd } from '../gameplay/town-setup';
 import { MonsterRenderer } from './monsters';
 import { SignalRenderer } from './signals';
 import { SoundSystem } from '../audio/sound';
@@ -188,6 +190,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     ...allAirfieldProps(world),
     ...(world.lookout ? lookoutProps(world.lookout, (x, z) => world.terrain.heightAt(x, z)) : []),
     ...(world.mayorsLaunch ? launchProps(world.mayorsLaunch, (x, z) => world.terrain.heightAt(x, z)) : []),
+    ...(world.stable ? stableProps(world.stable, (x, z) => world.terrain.heightAt(x, z)) : []),
     ...layout.gates.map((g) => ({ kind: 'raceGate' as const, x: g.x, y: world.terrain.heightAt(g.x, g.z), z: g.z, yaw: Math.atan2(-g.dx, -g.dz) })),
   ]);
   world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r), ...furniture.near(x, z, r), ...fixedSolid.near(x, z, r)];
@@ -199,6 +202,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     traffic.spawnAll(game.active, 25, 700);
   }
   game.wildlife = wildlife;
+  // Horse Hill's herd, each browser's own, with the horses it has tamed (specs/44-horses.md).
+  const horses = horseHerd(world, storage);
+  if (horses) game.horses = horses;
   game.monsters = monsters;
   game.sensitivity = settings.mouse;
   game.yoke = settings.yoke;
@@ -344,6 +350,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   scenery.addProp('wreck', wreck.x, wreck.z, 0.7);
   const signals = new SignalRenderer(app, world, control);
   const animals = new AnimalRenderer(app, wildlife, traffic);
+  const horseActors = horses ? new HorseRenderer(app, horses) : null;
+  let hoofDistance = 0;
   const monsterActors = new MonsterRenderer(app, monsters);
   wildlife.spawnAll(game.active);
   monsters.spawnAll(game.active);
@@ -806,6 +814,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     return { x: screen.x, y: screen.y };
   });
   hud.players = () => remotes.markers();
+  remotes.horses = horses;
+  remotes.saddle = (id) => horseActors?.saddle(id) ?? null;
   // Other players' vehicles are solid where they're drawn; not the one you ride in.
   // Other players' vehicles, and the police cars chasing them, are solid where they're drawn.
   game.others = { obstacles: (x, z, r) => [...remotes.obstacles(x, z, r, game.mode === 'passenger' ? game.passenger?.driver : undefined), ...othersFx.obstacles(x, z, r)] };
@@ -1317,8 +1327,17 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       state.speed = w.swimming || w.airborne ? 0 : w.speed;
       state.fall = w.tumble ? w.tumble.velocity.length() : Math.max(0, -w.vy);
       state.jetpack = game.jetpack?.worn ? game.jetpack.pack.thrust / jetpackRules.full : 0;
+      // On horseback, hoofbeats instead of footsteps, quicker as it gallops.
+      const ridden = game.horses?.riding;
+      if (ridden && !game.paused && !w.airborne && Math.abs(ridden.speed) > 0.5) {
+        hoofDistance += Math.abs(ridden.speed) * dt;
+        if (hoofDistance >= 0.55 + Math.abs(ridden.speed) * 0.08) {
+          hoofDistance = 0;
+          audio.hoof(game.surface, Math.abs(ridden.speed) > 7);
+        }
+      }
       // A tap per step.
-      if (!game.paused && !w.airborne && !w.tumble && !w.swimming && w.speed > 0.5) {
+      if (!ridden && !game.paused && !w.airborne && !w.tumble && !w.swimming && w.speed > 0.5) {
         stepDistance += w.speed * dt;
         const stride = w.speed > 5 ? 1.15 : 0.75;
         if (stepDistance >= stride) {
@@ -1535,6 +1554,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       v.update(dt, viewer);
       v.lights(v.entry.id === game.mode);
     }
+    // The herd first, so riders (you and others) sit on it as drawn.
+    horseActors?.update(dt, camera.getPosition(), quality.detail > 1000 ? 500 : 280);
     // Others in the town, and where you are for them, 15 times a second.
     remotes.update(dt, camera.getPosition());
     game.refreshRide();
@@ -1569,7 +1590,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const pack = game.mode === 'foot' && game.jetpack?.worn ? game.jetpack.pack : null;
     walker.jetpack = pack ? { thrust: pack.thrust / jetpackRules.full, pitch: pack.pitch, roll: pack.roll, flying: Boolean(game.walker.jet) } : null;
     walker.gliding = game.mode === 'foot' && Boolean(game.walker.glide);
-    walker.crouch = game.mode === 'foot' ? Math.min(1, game.walker.crouch ?? 0) : 0;
+    walker.crouch = game.mode === 'foot' ? (game.walker.sneaking ? 0.6 : Math.min(1, game.walker.crouch ?? 0)) : 0;
+    const mount = game.mode === 'foot' && game.horses?.riding ? (horseActors?.saddle(game.horses.riding.id) ?? null) : null;
     walker.lifting = game.held !== null || game.carrying !== null;
     walker.grapple = game.mode === 'foot' ? (game.walker.grapple?.hook ?? null) : null;
     // Eyeblast's eye beam: fingers to his visor, head turned along the beam, a crackle and sparks.
@@ -1589,6 +1611,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // In a gyrocopter's open front seat (specs/43-flight-challenges.md#the-gyrocopter).
     else if (bike && saddle && bike.spec.kind === 'plane' && bike.spec.gyro) walker.ride(dt, saddle, 'gyro', 0, 1);
     else if (pillion) walker.ride(dt, pillion.seat, pillion.style, pillion.speed, pillion.wheelRadius);
+    // On horseback, seen from outside.
+    else if (mount && !creator.open && !game.firstPerson && !game.binoculars) walker.astride(dt, mount.point, mount.rotation);
     else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && ((!game.firstPerson && !game.binoculars) || tumbling || !played)), hold(), punch(), slash());
     // An emote plays while you stand there, hands free.
     const w0 = game.walker;
@@ -1707,5 +1731,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { horseActors, fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

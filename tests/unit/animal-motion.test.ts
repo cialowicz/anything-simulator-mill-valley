@@ -46,6 +46,9 @@ describe('planted feet', () => {
     ['doe', 1],
     ['doe', 11],
     ['lion', 2],
+    ['chestnut', 1.6],
+    ['chestnut', 5],
+    ['blaze', 15],
   ] as const)
     it(`${kind} at ${speed} m/s keeps each foot still on the ground, reached by its leg`, () => {
       const { rig, frames } = run(kind, { speed }, 4);
@@ -137,6 +140,27 @@ describe('behaviors', () => {
     const alert = last('doe', { speed: 0, alert: true });
     const walking = last('doe', { speed: 1 });
     expect(muzzleOf(alert.rig, alert.pose).y).toBeGreaterThan(muzzleOf(walking.rig, walking.pose).y + 0.05);
+  });
+
+  it('grazes a horse with its muzzle at the grass, its head high when watching', () => {
+    const graze = run('palomino', { speed: 0, graze: true }, 15);
+    expect(Math.min(...graze.frames.map((f) => muzzleOf(graze.rig, f.pose).y))).toBeLessThan(0.1);
+    const alert = last('palomino', { speed: 0, alert: true });
+    const standing = last('palomino', { speed: 0 });
+    expect(muzzleOf(alert.rig, alert.pose).y).toBeGreaterThan(muzzleOf(standing.rig, standing.pose).y + 0.1);
+  });
+
+  it('bucks a horse up at the front and then behind, without snapping a joint', () => {
+    const { frames, rig } = run('blaze', { speed: 0, buck: true }, 3);
+    const pitches = frames.map((f) => f.pose.body.pitch);
+    expect(Math.max(...pitches)).toBeGreaterThan(15);
+    expect(Math.min(...pitches)).toBeLessThan(-15);
+    // Rearing lifts the forefeet well off the ground; kicking lifts the hind feet.
+    expect(Math.max(...frames.map((f) => Math.min(f.feet.frontLeft.y, f.feet.frontRight.y)))).toBeGreaterThan(rig.hip * 0.2);
+    expect(Math.max(...frames.map((f) => Math.min(f.feet.backLeft.y, f.feet.backRight.y)))).toBeGreaterThan(rig.hip * 0.15);
+    for (let i = 1; i < frames.length; i++)
+      for (const [j, angles] of Object.entries(frames[i].pose.joints))
+        for (let k = 0; k < 3; k++) expect(Math.abs(angles[k] - frames[i - 1].pose.joints[j as keyof AnimalPose['joints']][k])).toBeLessThan(40);
   });
 
   it('raises a fleeing deer tail', () => {

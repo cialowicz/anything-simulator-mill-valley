@@ -3,6 +3,7 @@
 import { placeColliders, type Obstacle } from '../physics/world';
 import { apronLift, type Airfield, type MillValley } from './map';
 import type { Launch, Lookout } from './lookout';
+import type { Stable } from './stable';
 import { propColliders, type PropKind } from './models';
 import { militaryBaseProps } from './military-base';
 
@@ -78,6 +79,15 @@ export function launchProps(l: Launch, groundAt: (x: number, z: number) => numbe
   const sock = { x: l.x + fz * 5, z: l.z - fx * 5 };
   props.push({ kind: 'windsock', ...sock, y: groundAt(sock.x, sock.z), yaw: l.yaw });
   return props;
+}
+
+/** The Horse Hill stable's barns and yard pieces, each sunk to the lowest ground under it. */
+export function stableProps(stable: Stable, groundAt: (x: number, z: number) => number): PlacedProp[] {
+  return stable.pieces.map(({ kind, x, z, yaw }) => {
+    const half = kind === 'stallBarn' || kind === 'runInBarn' ? 3 : 0.5;
+    const y = Math.min(groundAt(x, z), groundAt(x - half, z), groundAt(x + half, z), groundAt(x, z - half), groundAt(x, z + half));
+    return { kind, x, y: y - 0.02, z, yaw };
+  });
 }
 
 /** Every airfield's props, the main field first. */

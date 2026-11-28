@@ -17,6 +17,8 @@ import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import { boatModel, carModel, planeModel, type VehicleModel } from '../world/models';
 import { BodyDamage, Smoke, VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, harnessIn, spinRotors, swingSails, type Hold } from './actors';
+import type { Horses } from '../gameplay/horses';
+import type { Saddle } from './horse-actors';
 import { jetpackRules } from '../gameplay/jetpack';
 import type { LobbyClient } from '../net/client';
 import { allyOf, playerColor, presenceRules, statusIcons, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
@@ -53,6 +55,12 @@ function heldCarPose(game: Simulation): { hc?: { m: string; p: [number, number, 
   const base = b.position.add(b.up.scale(-e.physics.cgHeight));
   const q = b.orientation;
   return { hc: { m: e.model, p: [r2(base.x), r2(base.y), r2(base.z)], q: [q.x, q.y, q.z, q.w] } };
+}
+
+/** On horseback: which horse, how fast, and facing its way. */
+function horsePose(game: Simulation): { yaw?: number; hr?: [number, number] } {
+  const h = game.horses?.riding;
+  return h && !game.walker.tumble ? { yaw: h.yaw, hr: [game.horses!.horses.indexOf(h), r2(Math.max(-10, Math.min(30, h.speed)))] } : {};
 }
 
 /** Centimeters are plenty over the network. */
@@ -101,6 +109,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
       ? { jp: [r2(game.jetpack.pack.thrust / jetpackRules.full), r2(game.jetpack.pack.pitch), r2(game.jetpack.pack.roll), w.jet ? 1 : 0] as [number, number, number, 0 | 1] }
       : {}),
     ...(game.hero === 'hangreen' ? { pd: game.poundCount } : {}),
+    ...horsePose(game),
     ...heldCarPose(game),
     ...(w.grapple ? { gp: [r2(w.grapple.hook.x), r2(w.grapple.hook.y), r2(w.grapple.hook.z)] as [number, number, number] } : {}),
     ...(game.beam ? { bm: [r2(game.beam.to.x), r2(game.beam.to.y), r2(game.beam.to.z)] as [number, number, number] } : {}),
@@ -398,6 +407,9 @@ const gunsInHand = weaponIds;
 const handWeapons: string[] = ['bat', 'pistol', 'shotgun', 'rifle', 'rpg', 'claws', 'web', 'blaster', 'beam', 'wingblade'];
 
 export class RemotePlayers implements Rides {
+  /** The herd here, and where its saddles are drawn, for others on horseback (specs/44-horses.md). */
+  horses: Horses | null = null;
+  saddle: (id: string) => Saddle | null = () => null;
   private readonly remotes = new Map<string, Remote>();
   private readonly tags: HTMLElement;
   /** The vehicle you're driving (for drawing your passengers), set by the game. */
@@ -502,6 +514,13 @@ export class RemotePlayers implements Rides {
   private place(dt: number, r: Remote, p: NetPose, eye: { x: number; y: number; z: number }) {
     if (p.k === 'foot') {
       this.dropVehicle(r);
+      // On horseback: your copy of their horse goes where they have it, them in its saddle.
+      const horse = p.hr && !p.tq ? this.horses?.horses[p.hr[0]] : undefined;
+      if (horse && p.hr && horse !== this.horses!.riding) {
+        this.horses!.remote(horse.id, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, speed: p.hr[1] });
+        const seat = this.saddle(horse.id);
+        if (seat) return r.walker.astride(dt, seat.point, seat.rotation);
+      }
       const a = r.acts;
       const since = (t: number) => this.elapsed - t;
       const hold: Hold | undefined =

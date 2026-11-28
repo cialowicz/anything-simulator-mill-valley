@@ -38,6 +38,7 @@ import { capeRules, type Wingblade, type Grapple } from './cape';
 import { hangreenRules, type Fellable, type Pound } from './hangreen';
 import { Ragdoll, type DollMover, type DollWorld } from './ragdoll';
 import type { SharedTownLink, TargetRef, Town, TownPlayer, TownVehicle } from './town';
+import { horseRules, type Horse, type Horses, type RideEnv } from './horses';
 import type { FlightMode } from '../settings';
 import type { HelpUp } from './help-up';
 import type { MovingAir } from './air';
@@ -84,6 +85,8 @@ export const flightStartRules = { cruise: 0.7 };
 /** How far beyond the map edge an aircraft may stray before warnings and then a crash. */
 const flightMargin = { warn: 2000, crash: 3000 };
 export const healthRules = { max: 100, regenDelay: 5, regenRate: 1.5, grace: 1.5, knockout: 3 };
+/** Creeping's speed, m/s. */
+export const creepSpeed = 1.5;
 export const breathRules = { max: 25, refill: 5, drown: 8, dive: 1.5, rise: 0.6, swim: 2.5, sprint: 3.5 };
 /** Most taken cars kept around at once. */
 const takenLimit = 6;
@@ -160,6 +163,8 @@ export interface Walker {
   grapple?: Grapple | null;
   /** Mr. Hangreen crouching to leap: seconds Space has been held on the ground. */
   crouch?: number;
+  /** Creeping with C held: a slow crouched walk that doesn't bother wild horses (specs/44-horses.md#creeping-up). */
+  sneaking?: boolean;
   /** Helping a friend up in co-op: 0–1 through bending down and pulling them up (src/gameplay/help-up.ts). */
   help?: number;
   /** Being pulled up by a friend: the rise reaches up to their hands. */
@@ -429,6 +434,8 @@ export class Simulation {
   onVisit?: (spot: Spot) => void;
   /** Animals and anything else that lives around the player. */
   wildlife?: { step(dt: number, town: Town): void; targets?(x: number, z: number, range: number): Target[]; carriables?(x: number, z: number, range: number): Carriable[] };
+  /** Horse Hill's herd (specs/44-horses.md), and the horse you're on. */
+  horses?: Horses;
   /** Monsters out past the edges of town. */
   monsters?: {
     step(dt: number, town: Town): void;
@@ -1105,6 +1112,7 @@ export class Simulation {
     if (this.mode === 'foot') {
       if (this.walker.fall) return this.openChute();
       if (this.helpless || this.helpUp?.helping) return;
+      if (this.horses?.riding) return this.getOffHorse();
       // A friend lying within reach comes first.
       if (this.helpUp?.start()) return;
       // Talk to someone, unless a vehicle's door is closer.
@@ -1116,6 +1124,8 @@ export class Simulation {
       if (pack) return this.strapOn(pack.rack);
       const spot = this.nearbySpot();
       if (spot) return this.onVisit?.(spot);
+      const horse = this.horseToMount();
+      if (horse) return this.mountHorse(horse);
       const target = this.nearby();
       if (!target) return;
       // Into a vehicle, the jet pack comes off and stays here.
@@ -1193,6 +1203,51 @@ export class Simulation {
     }
     this.notice = '';
     this.center();
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Horses (specs/44-horses.md#riding)
+
+  /** The horse E would put you on: the one within reach, unless a vehicle's door is closer. */
+  horseToMount(): Horse | null {
+    const w = this.walker;
+    if (this.mode !== 'foot' || w.swimming || w.airborne || this.helpless || this.horses?.riding) return null;
+    const near = this.horses?.near(w.x, w.y, w.z);
+    if (!near) return null;
+    const door = this.nearby();
+    return door && this.distanceTo(door) < near.distance ? null : near.horse;
+  }
+
+  /** Swings up onto a horse: weapons go away, and a wild one starts bucking. */
+  private mountHorse(horse: Horse) {
+    const w = this.walker;
+    if (this.jetpack?.worn) this.setPackDown();
+    if (w.swing) this.letGo();
+    this.dropHeld();
+    this.armory.select(null);
+    this.binoculars = 0;
+    if (this.horses!.mount(horse, w)) this.message(`${horse.name} is wild! Press Space again and again to calm ${horse.name}`, 3);
+    this.center();
+  }
+
+  private getOffHorse() {
+    const horses = this.horses!;
+    if (!horses.struggle && Math.abs(horses.riding!.speed) > horseRules.getOff) return this.message('Slow down to get off', 1.5);
+    horses.dismount(this.walker);
+    this.center();
+  }
+
+  private rideEnv(): RideEnv {
+    return {
+      walker: this.walker,
+      spacePressed: this.spacePressed,
+      bounds: this.layout.bounds,
+      surfaceAt: (x, z) => this.surfaceAt(x, z),
+      circles: (x, z) => this.movingCircles(x, z),
+      hurt: (n) => this.hurt(n),
+      thrown: (v) => this.tumble(v, 'tuck'),
+      message: (text, seconds) => this.message(text, seconds),
+    };
   }
 
   // ---------------------------------------------------------------------------------------
@@ -1555,6 +1610,7 @@ export class Simulation {
    * first, leaving it parked where it is; an airplane in flight flies on empty, as after a bail-out.
    */
   travel(place: { x: number; z: number; yaw: number }) {
+    this.horses?.release();
     if (this.inMatch) return this.message('Not during a match');
     if (this.wanted?.jailed) return this.message('Not from in here');
     if (this.wanted && this.wanted.state !== 'clear') return this.message('Not with the police after you');
@@ -2188,6 +2244,7 @@ export class Simulation {
 
   /** A weapon key: a weapon, or for a hero the power on that key. */
   selectWeapon(id: WeaponId | null) {
+    if (id && this.horses?.riding) return this.message('Hands on the reins', 1.5);
     if (this.mode !== 'foot' || this.paused || this.wanted?.jailed) return;
     // Your hands are on the jet pack's grips.
     if (id && this.jetpack?.worn) return this.message('Hands on the jet pack · G takes it off', 1.5);
@@ -3213,6 +3270,7 @@ export class Simulation {
     const out = [
       ...(this.npcs?.targets?.(x, z, range) ?? []),
       ...(this.wildlife?.targets?.(x, z, range) ?? []),
+      ...(this.horses?.targets(x, z, range) ?? []),
       ...(this.monsters?.targets(x, z, range) ?? []),
       ...(this.police?.targets(x, z, range) ?? []),
       ...(this.rivals?.targets(x, z, range).map((t) => (this.heroId ? { ...t, hit: this.evenedOut(t.hit) } : t)) ?? []),
@@ -3854,6 +3912,7 @@ export class Simulation {
     // A shockwave is dust, not fire.
     if (!o.dust) this.blasts.push({ at: point, time: this.time, big: power === blastRules.vehicle || undefined, shell: o.shell || undefined, remote: o.remote || undefined });
     if (!o.remote) this.npcs?.alarm?.(point.x, point.z, blastRules.alarm);
+    this.horses?.alarm(point.x, point.z);
   }
 
   // ---------------------------------------------------------------------------------------
@@ -3957,6 +4016,7 @@ export class Simulation {
 
   /** On foot at `p` at once, out of whatever you were in (a match starting). */
   place(p: { x: number; z: number; yaw: number }) {
+    this.horses?.release();
     if (this.mode === 'passenger') this.leaveRide('');
     const e = this.current;
     if (e) {
@@ -4112,6 +4172,9 @@ export class Simulation {
     if (this.webbed > 0) this.webbed = Math.max(0, this.webbed - dt);
     // Anything that put you back on foot (being busted, say) ends a ride.
     if (this.mode !== 'passenger') this.passenger = null;
+    // A teleport, a tumble or anything else that moved you takes you off your horse.
+    this.horses?.check(this.mode === 'foot' ? this.walker : null);
+    const shotsBefore = this.shots.length;
     if (this.knockedOut > 0) {
       this.knockedOut -= dt;
       // Down for a friend in co-op, Space wakes you downtown instead.
@@ -4176,8 +4239,8 @@ export class Simulation {
     else if (this.walker.fall) this.skydive(dt, keys);
     else this.walk(dt, keys);
     this.breathe(dt);
-    if (this.mode === 'foot' && !this.helpless && !this.helpUp?.helping) this.useWeapon(dt, keys);
-    if (this.mode !== 'foot' || this.helpless || this.powers.current !== 'beam' || this.binoculars) this.beam = null;
+    if (this.mode === 'foot' && !this.helpless && !this.helpUp?.helping && !this.horses?.riding) this.useWeapon(dt, keys);
+    if (this.mode !== 'foot' || this.helpless || this.powers.current !== 'beam' || this.binoculars || this.horses?.riding) this.beam = null;
     if (!(this.mode === 'foot' && !this.helpless)) {
       if (this.armory.current) this.armory.select(null);
       this.binoculars = 0;
@@ -4194,6 +4257,8 @@ export class Simulation {
       this.wildlife?.step(dt, town);
       this.monsters?.step(dt, town);
     }
+    for (const shot of this.shots.slice(shotsBefore)) this.horses?.alarm(shot.from.x, shot.from.z);
+    this.horses?.step(dt, town);
     this.sealife?.step(dt, town);
     this.story?.step(dt, this);
     this.sendHome(dt);
@@ -4593,6 +4658,7 @@ export class Simulation {
       for (const c of e.physics.footprint()) out.push({ ...c, velocity: b.pointVelocity(new V3(c.x, b.position.y, c.z)), entry: e });
     }
     if (this.npcs) for (const o of this.npcs.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity, bump: o.onHit });
+    if (this.horses) out.push(...this.horses.bodies(x, z));
     if (this.monsters) for (const o of this.monsters.bodies(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
     if (this.others) for (const o of this.others.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
     return out;
@@ -4787,6 +4853,9 @@ export class Simulation {
       w.swing = w.fling = null;
       return;
     }
+    w.sneaking = false;
+    // On horseback, the horse does the walking.
+    if (this.horses?.riding) return this.horses.ride(dt, keys, this.rideEnv());
     // Wearing the jet pack, Space burns it, in place of a hero's moves.
     if (this.jetpack?.worn) {
       w.swing = w.fling = w.flight = w.glide = w.grapple = null;
@@ -4817,8 +4886,9 @@ export class Simulation {
       right = axis(keys, 'KeyD', 'KeyA');
     const length = Math.max(1, Math.hypot(forward, right));
     const shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    w.sneaking = keys.has('KeyC') && !w.swimming && !w.airborne;
     const pace =
-      (w.underwater ? (shift ? breathRules.sprint : breathRules.swim) : w.swimming ? 2 : shift ? this.body.run : this.body.walk) / length;
+      (w.underwater ? (shift ? breathRules.sprint : breathRules.swim) : w.swimming ? 2 : w.sneaking ? creepSpeed : shift ? this.body.run : this.body.walk) / length;
     const s = Math.sin(w.yaw),
       c = Math.cos(w.yaw);
     let x = w.x + (right * c - forward * s) * pace * dt;

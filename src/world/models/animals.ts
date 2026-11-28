@@ -1,11 +1,14 @@
 // Low-poly four-legged animals: dogs, deer (does, bucks with antlers, spotted fawns),
-// coyotes and mountain lions. Each has a body, a neck carrying the head, a tail, and four legs
+// coyotes, mountain lions and horses (specs/44-horses.md). Each has a body, a neck carrying the head, a tail, and four legs
 // in two parts (the front legs bend at the knee, the back legs at the hock), each part hanging
 // straight down from its joint so src/gameplay/animal-motion.ts can pose them. Facing -z,
 // feet at y = 0 with the legs straight.
 import { MeshData, shade, type Color, type Vec3 } from '../lowpoly';
 
-export const animalKinds = ['golden', 'blackLab', 'terrier', 'spotted', 'doe', 'buck', 'fawn', 'coyote', 'lion'] as const;
+/** The horses' coats (specs/44-horses.md#the-horses). */
+export const horseKinds = ['chestnut', 'palomino', 'buckskin', 'bay', 'dappleGray', 'pinto', 'darkBay', 'blaze', 'copper', 'blueRoan'] as const;
+export type HorseKind = (typeof horseKinds)[number];
+export const animalKinds = ['golden', 'blackLab', 'terrier', 'spotted', 'doe', 'buck', 'fawn', 'coyote', 'lion', ...horseKinds] as const;
 export type AnimalKind = (typeof animalKinds)[number];
 export type AnimalLeg = 'frontLeft' | 'frontRight' | 'backLeft' | 'backRight';
 export type AnimalPart = 'body' | 'neck' | 'head' | 'tail' | `${AnimalLeg}Upper` | `${AnimalLeg}Lower`;
@@ -24,6 +27,8 @@ export interface AnimalModel {
   depth: number;
   /** The tip of the nose, in the head's frame. */
   muzzle: Vec3;
+  /** Standing height and the grazing crouch (shares of hip height) and dip (degrees), where they differ from the rest: a horse's straighter legs. */
+  stance?: { stand: number; crouch: number; dip: number };
 }
 
 interface Build {
@@ -40,7 +45,21 @@ interface Build {
   antlers?: boolean;
   spots?: Color;
   patches?: Color;
+  /** Horses: the mane, forelock and tail's color, a heavier neck, a white blaze and socks. */
+  mane?: Color;
+  blaze?: boolean;
+  socks?: boolean;
 }
+
+/** A horse's build in its own coat. */
+const horse = (coat: Color, belly: Color, mane: Color, snout: Color, extra: Partial<Build> = {}): Build => ({
+  length: 1.75, hip: 1.18, depth: 0.66, width: 0.52, leg: 0.085, coat, belly,
+  head: { length: 0.52, size: 0.22, rise: 0.66, snout, ears: 'pointy' },
+  tail: { length: 0.95, up: -1.12, color: mane, thick: 0.11 },
+  hooves: 0x2b2420,
+  mane,
+  ...extra,
+});
 
 const looks: Record<AnimalKind, Build> = {
   golden: {
@@ -95,6 +114,16 @@ const looks: Record<AnimalKind, Build> = {
     head: { length: 0.3, size: 0.2, rise: 0.12, snout: 0xe8d8c0, ears: 'round' },
     tail: { length: 0.8, up: -0.3, color: 0xa87b4e, thick: 0.07 },
   },
+  chestnut: horse(0x8e4a25, 0xa35c32, 0x6e3418, 0x5a3420),
+  palomino: horse(0xd3a24e, 0xe0b768, 0xf3ead2, 0x9a7040),
+  buckskin: horse(0xc09a62, 0xd2b180, 0x2a211c, 0x3b2c22),
+  bay: horse(0x6f3c22, 0x84492a, 0x1e1815, 0x2a1d17),
+  dappleGray: horse(0xa8a9ab, 0xc6c6c4, 0x5c5e63, 0x55565a, { spots: 0xdedfdd }),
+  pinto: horse(0xece7dd, 0xf3efe8, 0x1f1b19, 0x8a7a70, { patches: 0x231f1d }),
+  darkBay: horse(0x43281c, 0x543326, 0x15100e, 0x1d1411),
+  blaze: horse(0x201c1b, 0x2b2625, 0x121010, 0x2a2422, { blaze: true, socks: true }),
+  copper: horse(0xb1531f, 0xc4662c, 0xf0dcb0, 0x6b3a22),
+  blueRoan: horse(0x66727f, 0x8893a0, 0x22262c, 0x2c3138, { spots: 0x8d98a6 }),
 };
 
 export function animalModel(kind: AnimalKind): AnimalModel {
@@ -111,6 +140,11 @@ export function animalModel(kind: AnimalKind): AnimalModel {
     body.blob(b.width * 0.12, b.depth * 0.3, L * 0.12, b.width * 0.36, b.depth * 0.24, L * 0.16, b.patches, 5);
     body.blob(-b.width * 0.1, b.depth * 0.28, -L * 0.15, b.width * 0.32, b.depth * 0.22, L * 0.12, b.patches, 5);
   }
+  // A horse's rounded hindquarters and withers.
+  if (b.mane !== undefined) {
+    body.blob(0, b.depth * 0.06, L * 0.27, b.width * 0.54, b.depth * 0.54, L * 0.23, paint, 7);
+    body.blob(0, b.depth * 0.3, -L * 0.24, b.width * 0.24, b.depth * 0.26, L * 0.14, b.coat, 5);
+  }
   if (b.spots)
     for (let i = 0; i < 6; i++) {
       const z = -L * 0.3 + (i % 3) * L * 0.25,
@@ -121,11 +155,21 @@ export function animalModel(kind: AnimalKind): AnimalModel {
   // Head on a neck: the neck rises from the chest to the head's pivot.
   const head = new MeshData();
   const h = b.head;
-  head.blob(0, 0, 0, h.size * 0.75, h.size * 0.8, h.size * 0.9, b.coat, 6);
-  head.box(0, -h.size * 0.15, -h.length * 0.75, h.size * 0.7, h.size * 0.75, h.length * 0.75, h.snout, [0.8, 0.85]);
+  if (b.mane === undefined) {
+    head.blob(0, 0, 0, h.size * 0.75, h.size * 0.8, h.size * 0.9, b.coat, 6);
+    head.box(0, -h.size * 0.15, -h.length * 0.75, h.size * 0.7, h.size * 0.75, h.length * 0.75, h.snout, [0.8, 0.85]);
+  } else {
+    // A horse's long wedge of a head: deep at the jaw, tapering to a soft muzzle.
+    head.blob(0, 0, -h.size * 0.1, h.size * 0.62, h.size * 0.82, h.size * 0.9, b.coat, 6);
+    head.cylinder([0, -h.size * 0.02, -h.size * 0.4], [0, -h.size * 0.14, -h.length * 0.9], h.size * 0.62, h.size * 0.36, 6, b.coat);
+    head.cylinder([0, -h.size * 0.14, -h.length * 0.88], [0, -h.size * 0.16, -h.length * 1.12], h.size * 0.38, h.size * 0.3, 6, h.snout);
+  }
   head.box(0, -h.size * 0.12, -h.length * 1.12, h.size * 0.3, h.size * 0.22, 0.03, 0x1b1a19);
+  // A blaze down the face, and the forelock between the ears.
+  if (b.blaze) head.cylinder([0, h.size * 0.58, -h.size * 0.45], [0, h.size * 0.24, -h.length * 0.95], h.size * 0.13, h.size * 0.1, 4, 0xf4f1ea);
+  if (b.mane !== undefined) head.box(0, h.size * 0.74, -h.size * 0.35, h.size * 0.4, h.size * 0.22, h.size * 0.7, b.mane);
   for (const s of [-1, 1]) {
-    head.box(s * h.size * 0.42, h.size * 0.25, -h.size * 0.62, 0.025, 0.03, 0.02, 0x141312);
+    head.box(s * h.size * (b.mane === undefined ? 0.42 : 0.56), h.size * 0.25, -h.size * 0.62, 0.025, 0.035, 0.03, 0x141312);
     if (h.ears === 'pointy') head.cone([s * h.size * 0.45, h.size * 0.55, 0], [s * h.size * 0.55, h.size * 1.35, 0.02], h.size * 0.28, 4, b.coat);
     else if (h.ears === 'round') head.blob(s * h.size * 0.6, h.size * 0.65, 0.02, h.size * 0.22, h.size * 0.22, h.size * 0.1, b.coat, 4);
     else if (h.ears === 'deer')
@@ -145,12 +189,24 @@ export function animalModel(kind: AnimalKind): AnimalModel {
   const neckBase: Vec3 = [0, b.depth * 0.15, -L * 0.36];
   const neckTip: Vec3 = [neckTop[0] - neckBase[0], neckTop[1] - neckBase[1], neckTop[2] - neckBase[2]];
   const neck = new MeshData();
-  neck.cylinder([0, 0, 0.02], [neckTip[0], neckTip[1] - h.size * 0.4, neckTip[2] + h.size * 0.2], b.width * 0.3, h.size * 0.55, 6, paint);
+  const heavy = b.mane !== undefined;
+  neck.cylinder([0, 0, 0.02], [neckTip[0], neckTip[1] - h.size * 0.4, neckTip[2] + h.size * 0.2], b.width * (heavy ? 0.4 : 0.3), h.size * (heavy ? 0.7 : 0.55), 6, paint);
+  // The mane lies along the back of a horse's neck.
+  if (b.mane !== undefined) {
+    const lift = b.width * 0.34;
+    neck.cylinder([0, 0.04, lift], [neckTip[0], neckTip[1] - h.size * 0.1, neckTip[2] + h.size * 0.75], 0.07, 0.055, 4, b.mane);
+  }
 
   // Tail, hanging from the rump.
   const tail = new MeshData();
   const t = b.tail;
-  tail.cylinder([0, 0, 0], [0, Math.sin(t.up) * t.length, Math.cos(t.up) * t.length], t.thick, t.thick * 0.5, 5, t.color);
+  const tip: Vec3 = [0, Math.sin(t.up) * t.length, Math.cos(t.up) * t.length];
+  if (b.mane !== undefined) {
+    // Long hair, fuller below the dock.
+    const mid: Vec3 = [0, tip[1] * 0.45, tip[2] * 0.6];
+    tail.cylinder([0, 0, 0], mid, t.thick * 0.6, t.thick, 5, t.color);
+    tail.cylinder(mid, tip, t.thick, t.thick * 0.35, 5, t.color);
+  } else tail.cylinder([0, 0, 0], tip, t.thick, t.thick * 0.5, 5, t.color);
 
   // Legs from the hips to the ground in two parts: an upper leg to the knee (front) or hock
   // (back), and a lower leg ending in a hoof or paw at the ground.
@@ -165,6 +221,7 @@ export function animalModel(kind: AnimalKind): AnimalModel {
   const lower = () => {
     const m = new MeshData();
     m.cylinder([0, 0.01, 0], [0, -lowerLength + 0.04, 0], r, r * 0.8, 5, shade(b.coat, -0.08));
+    if (b.socks) m.cylinder([0, -lowerLength * 0.6, 0], [0, -lowerLength + 0.05, 0], r * 0.95, r * 0.86, 5, 0xf4f1ea);
     m.box(0, -lowerLength + 0.025, -r * 0.4, r * 2, 0.05, r * 2.6, b.hooves ?? shade(b.coat, -0.15));
     return m;
   };
@@ -188,6 +245,7 @@ export function animalModel(kind: AnimalKind): AnimalModel {
     width: b.width,
     depth: b.depth,
     muzzle: [0, -h.size * 0.15, -h.length * 1.12],
+    ...(b.mane === undefined ? {} : { stance: { stand: 0.96, crouch: 0.97, dip: -9 } }),
     parts: {
       body: { mesh: body, pivot: [0, hip, 0], parent: null },
       neck: { mesh: neck, pivot: neckBase, parent: 'body' },
@@ -197,3 +255,22 @@ export function animalModel(kind: AnimalKind): AnimalModel {
     },
   };
 }
+
+/**
+ * A saddle and blanket on a horse's back, in its body's frame (specs/44-horses.md#riding);
+ * `horseSeat` is where its rider sits.
+ */
+export function saddleModel(): MeshData {
+  const m = new MeshData();
+  m.box(0, 0.335, -0.08, 0.58, 0.05, 0.72, 0xa8402f);
+  m.box(0, 0.385, -0.08, 0.42, 0.07, 0.52, 0x5a3a24);
+  m.box(0, 0.45, -0.34, 0.12, 0.12, 0.08, 0x4a2f1d);
+  m.box(0, 0.44, 0.17, 0.34, 0.1, 0.08, 0x4a2f1d);
+  // Stirrups hanging either side.
+  for (const s of [-1, 1]) {
+    m.box(s * 0.3, 0.12, -0.12, 0.03, 0.46, 0.05, 0x3a2619);
+    m.box(s * 0.32, -0.12, -0.12, 0.09, 0.03, 0.12, 0x8a9095);
+  }
+  return m;
+}
+export const horseSeat: Vec3 = [0, 0.4, -0.05];

@@ -27,7 +27,7 @@ The fast-travel buttons, **Start at** and **Directions** list the places in five
 
 | Group | Places |
 | --- | --- |
-| Mill Valley | Downtown Mill Valley, Old Railroad Grade, Community Center, Hawk Hill, Mayor's Lookout, and every Mill Valley school: Old Mill Elementary, Park Elementary, Edna Maguire Elementary, Tam Valley Elementary, Strawberry Point School, Mill Valley Middle School, Tamalpais High School, Marin Horizon School, Mt. Tam School, Terra Marin School |
+| Mill Valley | Downtown Mill Valley, Old Railroad Grade, Community Center, Hawk Hill, Mayor's Lookout, Horse Hill Stables ([horses](44-horses.md)), and every Mill Valley school: Old Mill Elementary, Park Elementary, Edna Maguire Elementary, Tam Valley Elementary, Strawberry Point School, Mill Valley Middle School, Tamalpais High School, Marin Horizon School, Mt. Tam School, Terra Marin School |
 | Around Marin | Sausalito, Tiburon, Bolinas, Stinson Beach, Muir Beach, Mt. Tam Peak ([Gardner Lookout](43-flight-challenges.md#gardner-lookout)) |
 | Airports | Richardson Bay Airfield, Seaplane base |
 | Marinas | Every [marina](40-watercraft.md#where-they-are) with a dock |

@@ -9,6 +9,8 @@ import { Wildlife, type Habitat } from './animals';
 import { Monsters } from './monsters';
 import { PoliceForce, policeStation } from './police';
 import { townSafeAreas } from './story-map';
+import { Horses, type HorseStorage } from './horses';
+import { grazingGround } from '../world/stable';
 
 /** What the ground is at (x, z), for animals and monsters. */
 export function habitatOf(world: MillValley) {
@@ -19,6 +21,18 @@ export function habitatOf(world: MillValley) {
     const kind = c & 15;
     return kind === Cover.water ? 'water' : kind === Cover.developed ? 'town' : kind === Cover.wood ? 'wood' : 'open';
   };
+}
+
+/** Horse Hill's herd on its grazing ground (specs/44-horses.md), or null on a map without the stable. */
+export function horseHerd(world: MillValley, storage?: HorseStorage | null) {
+  const stable = world.stable;
+  if (!stable) return null;
+  const habitat = habitatOf(world);
+  return new Horses(
+    world,
+    { paddocks: stable.paddocks, stalls: stable.stalls, ok: grazingGround(world, stable), water: (x, z) => habitat(x, z) === 'water' },
+    { seed: 44, storage },
+  );
 }
 
 export interface TownOptions {
