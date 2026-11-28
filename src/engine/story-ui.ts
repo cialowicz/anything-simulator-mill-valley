@@ -102,7 +102,7 @@ export class JournalPanel {
   private panel = document.getElementById('journal')!;
   open = false;
   /** The activities' records and the photo album, when the game has them. */
-  extras?: () => { trials: string[]; rescues: string; pizzas: string; taxi: string; ambulance: string; photos: string; album: { name: string; image: string | null }[] };
+  extras?: () => { trials: string[]; rescues: string; pizzas: string; taxi: string; ambulance: string; tours: string; drops: string; photos: string; album: { name: string; image: string | null }[] };
 
   constructor(
     private readonly story: Story,
@@ -141,7 +141,7 @@ export class JournalPanel {
     const x = this.extras?.();
     if (x) {
       list('journal-trials', x.trials, 'No time trials yet');
-      list('journal-errands', [x.rescues, x.pizzas, x.taxi, x.ambulance], '');
+      list('journal-errands', [x.rescues, x.pizzas, x.taxi, x.ambulance, x.tours, x.drops], '');
       set('journal-photos', x.photos);
       const album = document.getElementById('journal-album')!;
       album.replaceChildren(

@@ -6,10 +6,13 @@ import type { Line } from './dialogue';
 import type { ActivityMap, Gate, PhotoSpot } from './activity-map';
 
 export type Medal = 'gold' | 'silver' | 'bronze';
-export const giverIds = ['maya', 'gio', 'lou', 'dana'] as const;
+export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo'] as const;
 export type GiverId = (typeof giverIds)[number];
 
-export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana' };
+export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana', mara: 'Captain Mara', jo: 'Jo' };
+
+/** Which job each giver hands out, beyond Maya's and Gio's. */
+const jobOf = { lou: 'taxi', dana: 'ambulance', mara: 'tours', jo: 'drops' } as const;
 
 /** Jobs that carry someone: a taxi fare, or a hurt hiker in the ambulance (specs/42-jobs.md). */
 export type FareJob = 'taxi' | 'ambulance';
@@ -25,6 +28,10 @@ export const activityRules = {
   /** Fares: shift length, how far the pick-up is, m, the ride's length, m (taxi), the route speed and extra seconds of the limits, and how close and slow to stop, m and m/s. */
   taxi: { shift: 5, near: 300, far: 1200, trip: [500, 2500] as const, speed: 10, extra: 30, patience: 60, pick: 10, drop: 12, stopSpeed: 2 },
   ambulance: { shift: 3, near: 300, far: 2000, speed: 11, extra: 20, pick: 15, drop: 15, stopSpeed: 2 },
+  /** Seaplane tours: sights per tour, how close (on the map) and how low over the ground to see one, m, and the landing back by the dock. */
+  tour: { shift: 3, sights: 3, near: 1000, far: 6000, see: 250, low: 450, home: 250, stopSpeed: 3, speed: 45, extra: 120 },
+  /** Cargo drops: the zone's rings for 3, 2 and 1 stars, m; the chute opens after `chute` s and falls at `fall` m/s; under `low` m it can't open. */
+  drop: { shift: 3, near: 2000, far: 8000, rings: [40, 80, 150] as const, chute: 2, fall: 7, low: 120, drag: 3, speed: 80, extra: 120 },
 };
 
 export interface ActivityHost {
@@ -38,6 +45,12 @@ export interface ActivityHost {
   message(text: string, seconds?: number): void;
   /** Passenger seats free in the car you drive (not a bike, boat or airplane); 1 with any car when not told. */
   seats?: number;
+  /** The airplane you fly, if any: its model, whether it's a floatplane, seats free, in the air or afloat, height above the sea and the ground, velocity and how open its ramp is. */
+  aircraft?: { model: string; seaplane: boolean; seats: number; airborne: boolean; afloat: boolean; y: number; agl: number; vx: number; vz: number; ramp: number };
+  /** The wind, m/s, for a crate under its parachute. */
+  wind?: { x: number; z: number };
+  /** The ground's height at (x, z). */
+  groundAt?(x: number, z: number): number;
   /** Sets the vehicle you're driving down at rest at (x, z) facing `yaw`; false if it can't be. */
   placeVehicle(x: number, z: number, yaw: number): boolean;
 }
@@ -50,6 +63,8 @@ export interface ActivityProgress {
   /** Fares and calls taken in all, their stars, and the most in one shift. */
   taxi: ShiftTotals;
   ambulance: ShiftTotals;
+  tours: ShiftTotals;
+  drops: ShiftTotals;
   photos: string[];
 }
 
@@ -90,7 +105,19 @@ type Running =
       done: number;
       stars: number;
       orders: number;
-    };
+    }
+  | {
+      kind: 'tour';
+      /** Waiting for you to board a floatplane, past the sights, or heading home to land. */
+      phase: 'board' | 'sights' | 'home';
+      sights: { x: number; z: number; name: string }[];
+      next: number;
+      left: number;
+      limit: number;
+      done: number;
+      stars: number;
+    }
+  | { kind: 'drop'; zone: { x: number; z: number; name: string }; left: number; limit: number; done: number; stars: number; orders: number };
 
 const freshProgress = (): ActivityProgress => ({
   trials: {},
@@ -98,6 +125,8 @@ const freshProgress = (): ActivityProgress => ({
   pizzas: { delivered: 0, stars: 0, bestShift: 0 },
   taxi: { runs: 0, stars: 0, bestShift: 0 },
   ambulance: { runs: 0, stars: 0, bestShift: 0 },
+  tours: { runs: 0, stars: 0, bestShift: 0 },
+  drops: { runs: 0, stars: 0, bestShift: 0 },
   photos: [],
 });
 const isCount = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1e6;
@@ -134,7 +163,7 @@ export function loadActivityProgress(storage: StorageLike | undefined, map?: Act
   const p = raw.pizzas as Record<string, unknown> | undefined;
   if (p && isCount(p.delivered) && isCount(p.stars) && isCount(p.bestShift))
     out.pizzas = { delivered: p.delivered as number, stars: p.stars as number, bestShift: p.bestShift as number };
-  for (const job of ['taxi', 'ambulance'] as const) {
+  for (const job of ['taxi', 'ambulance', 'tours', 'drops'] as const) {
     const t = raw[job] as Record<string, unknown> | undefined;
     if (t && isCount(t.runs) && isCount(t.stars) && isCount(t.bestShift)) out[job] = { runs: t.runs as number, stars: t.stars as number, bestShift: t.bestShift as number };
   }
@@ -234,6 +263,8 @@ export class Activities {
     const r = this.running;
     if (id === 'maya') return r?.kind !== 'dog';
     if (id === 'gio') return r?.kind !== 'pizza';
+    if (id === 'mara') return r?.kind !== 'tour';
+    if (id === 'jo') return r?.kind !== 'drop';
     return !(r?.kind === 'fare' && r.job === (id === 'lou' ? 'taxi' : 'ambulance'));
   }
 
@@ -285,6 +316,36 @@ export class Activities {
         { text: "Thank you! The first one is on the map. Stop right beside them and they'll climb in." },
       ];
     }
+    if (id === 'mara') {
+      if (r?.kind === 'tour') return [{ text: 'The tourists are waiting! Fly low past the sights so they can see.' }];
+      const t = this.progress.tours;
+      return [
+        { text: t.runs ? `Ahoy, ${name}! ${t.runs} tours flown. The tourists ask for you by name!` : `Ahoy! I'm Captain Mara. I fly sightseeing tours, but I've sprained my wrist.` },
+        {
+          text: `Take ${activityRules.tour.shift} tours for me? Fly a floatplane low past each sight, then land back here by the dock.`,
+          choices: [
+            { label: "I'll fly!", next: 2 },
+            { label: 'Not today', next: 3 },
+          ],
+        },
+        { text: 'Wonderful! Hop into the Beaver or the Cub. The tourists will climb in with you.' },
+      ];
+    }
+    if (id === 'jo') {
+      if (r?.kind === 'drop') return [{ text: 'Ramp open with B, then F to push the crate out. Aim for the middle of the zone!' }];
+      const t = this.progress.drops;
+      return [
+        { text: t.runs ? `${name}! ${t.runs} crates delivered by air. Nice flying.` : `Hey, I'm Jo, the loadmaster. The rangers need supplies at camps all over the hills.` },
+        {
+          text: `Fly the C-130 to ${activityRules.drop.shift} drop zones. Open the ramp with B, and F pushes a crate out on its parachute. Ready?`,
+          choices: [
+            { label: 'Load it up!', next: 2 },
+            { label: 'Maybe later', next: 3 },
+          ],
+        },
+        { text: "The crates are aboard. Drop high enough for the chute to open, and remember it drifts with the wind!" },
+      ];
+    }
     if (r?.kind === 'pizza') return [{ text: 'Go, go, go! The pizza is getting cold!' }];
     const p = this.progress.pizzas;
     return [
@@ -307,7 +368,9 @@ export class Activities {
     if (!agreed) return;
     if (id === 'maya' && this.running?.kind !== 'dog') this.startDog(host);
     else if (id === 'gio' && this.running?.kind !== 'pizza') this.startPizza(host);
-    else if ((id === 'lou' || id === 'dana') && this.hasNews(id)) this.startFares(id === 'lou' ? 'taxi' : 'ambulance', host);
+    else if ((id === 'lou' || id === 'dana') && this.hasNews(id)) this.startFares(jobOf[id], host);
+    else if (id === 'mara' && this.hasNews(id)) this.begin({ kind: 'tour', phase: 'board', sights: [], next: 0, left: 0, limit: 0, done: 0, stars: 0 }, host);
+    else if (id === 'jo' && this.hasNews(id)) this.startDrop(host, 0, { done: 0, stars: 0 });
   }
 
   // -------------------------------------------------------------------------------------
@@ -320,6 +383,8 @@ export class Activities {
     this.running = null;
     if (r.kind === 'pizza') this.endShift(r);
     if (r.kind === 'fare') this.endFares(r);
+    if (r.kind === 'tour') this.endTotals('tours', r.done);
+    if (r.kind === 'drop') this.endTotals('drops', r.done);
     if (r.kind === 'trial') this.again = { trial: r.trial, left: activityRules.trial.again };
     host.message(why, 3);
     this.onChange?.();
@@ -342,6 +407,9 @@ export class Activities {
     else if (r.kind === 'trial') this.trial(dt, host, r);
     else if (r.kind === 'pizza') this.pizza(dt, host, r);
     else if (r.kind === 'fare') this.fare(dt, host, r);
+    else if (r.kind === 'tour') this.tour(dt, host, r);
+    else if (r.kind === 'drop') this.dropping(dt, host, r);
+    if (this.crate) this.fallCrate(dt, host);
     if (this.dog) this.biscuit(dt, host);
   }
 
@@ -686,6 +754,189 @@ export class Activities {
     this.save();
   }
 
+  /** Stars for a run with `left` of `limit` seconds to spare. */
+  private starsFor(left: number, limit: number) {
+    return left >= limit / 2 ? 3 : left >= limit / 4 ? 2 : 1;
+  }
+
+  /** A shift's best saved. */
+  private endTotals(job: 'tours' | 'drops', done: number) {
+    const t = this.progress[job];
+    t.bestShift = Math.max(t.bestShift, done);
+    this.save();
+  }
+
+  // Seaplane tours --------------------------------------------------------------------
+
+  /** Three sights for tour `n`, in a loop around the base. */
+  private sightsFor(n: number) {
+    const T = activityRules.tour;
+    const m = this.map.mara;
+    const ok = this.map.sights.filter((s) => {
+      const d = Math.hypot(s.x - m.x, s.z - m.z);
+      return d >= T.near && d <= T.far;
+    });
+    const out: typeof ok = [];
+    for (let k = 0; out.length < Math.min(T.sights, ok.length) && k < 50; k++) {
+      const s = ok[Math.floor(hashed(this.progress.tours.runs * 37 + n * 101 + k * 7) * ok.length)];
+      if (!out.includes(s)) out.push(s);
+    }
+    return out.sort((a, b) => Math.atan2(a.z - m.z, a.x - m.x) - Math.atan2(b.z - m.z, b.x - m.x));
+  }
+
+  private tour(dt: number, host: ActivityHost, r: Extract<Running, { kind: 'tour' }>) {
+    const T = activityRules.tour;
+    const air = host.aircraft;
+    const m = this.map.mara;
+    if (r.phase === 'board') {
+      if (!air?.seaplane || air.seats < 1) return;
+      const sights = this.sightsFor(r.done);
+      if (!sights.length) return;
+      let meters = 0,
+        at: { x: number; z: number } = m;
+      for (const s of [...sights, m]) {
+        meters += Math.hypot(s.x - at.x, s.z - at.z);
+        at = s;
+      }
+      const limit = Math.ceil((meters / T.speed + T.extra) / 5) * 5;
+      Object.assign(r, { phase: 'sights', sights, next: 0, left: limit, limit });
+      host.message('Tourists aboard!', 3);
+      this.onChange?.();
+      return;
+    }
+    r.left -= dt;
+    if (r.left <= 0 || !air) {
+      this.running = null;
+      host.message(r.left <= 0 ? `The tourists missed their dinner reservation. Shift over: ${r.done} tour${r.done === 1 ? '' : 's'}.` : `You left the tourists behind! Shift over: ${r.done} tour${r.done === 1 ? '' : 's'}.`, 4);
+      this.endTotals('tours', r.done);
+      return;
+    }
+    const a = host.active;
+    if (r.phase === 'sights') {
+      const s = r.sights[r.next];
+      if (Math.hypot(s.x - a.x, s.z - a.z) > T.see || air.agl > T.low) return;
+      r.next++;
+      host.message(`Ooh, ${s.name}!`, 2.5);
+      if (r.next >= r.sights.length) r.phase = 'home';
+      this.onChange?.();
+      return;
+    }
+    if (!air.afloat || Math.abs(a.speed) > T.stopSpeed || Math.hypot(m.x - a.x, m.z - a.z) > T.home) return;
+    const stars = this.starsFor(r.left, r.limit);
+    r.done++;
+    r.stars += stars;
+    const totals = this.progress.tours;
+    totals.runs++;
+    totals.stars += stars;
+    if (r.done >= T.shift) {
+      this.running = null;
+      host.message(`What a view! ${stars} stars. Shift complete: ${r.stars} stars!`, 4);
+      this.endTotals('tours', r.done);
+      return;
+    }
+    // The next tourists climb aboard right away.
+    Object.assign(r, { phase: 'board' });
+    host.message(`What a view! ${stars} stars. Next tour: ${r.done + 1} / ${T.shift}`, 3.5);
+    this.save();
+  }
+
+  // Cargo drops -----------------------------------------------------------------------
+
+  /** A crate falling from the C-130: where it is, how fast it goes, and how long since it left. */
+  crate: { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; zone: { x: number; z: number }; low: boolean } | null = null;
+
+  private startDrop(host: ActivityHost, orders: number, so: { done: number; stars: number }) {
+    const D = activityRules.drop;
+    const j = this.map.jo;
+    const ok = this.map.zones.filter((z) => {
+      const d = Math.hypot(z.x - j.x, z.z - j.z);
+      return d >= D.near && d <= D.far;
+    });
+    if (!ok.length) return false;
+    const zone = ok[Math.floor(hashed(this.progress.drops.runs * 43 + orders * 19 + 1) * ok.length)];
+    const a = host.active;
+    const limit = Math.ceil((this.meters(a, zone) / D.speed + D.extra) / 5) * 5;
+    if (!this.running || this.running.kind !== 'drop') this.begin({ kind: 'drop', zone, left: limit, limit, done: so.done, stars: so.stars, orders: orders + 1 }, host);
+    else Object.assign(this.running, { zone, left: limit, limit, orders: orders + 1 });
+    host.message(`Drop zone: ${zone.name}. Fly the C-130 there!`, 3);
+    return true;
+  }
+
+  /** A job flown in an airplane is under way: its objective leads, not the airfield's. */
+  flying() {
+    const k = this.running?.kind;
+    return k === 'tour' || k === 'drop';
+  }
+
+  /** Whether F would push a crate out now: on a drop, in the air with the ramp open, none falling. */
+  canDrop(host: ActivityHost) {
+    const air = host.aircraft;
+    return this.running?.kind === 'drop' && !this.crate && !!air && air.airborne && air.ramp >= 1;
+  }
+
+  /** F: a crate out the back. */
+  drop(host: ActivityHost) {
+    if (!this.canDrop(host)) return false;
+    const air = host.aircraft!;
+    const a = host.active;
+    const r = this.running as Extract<Running, { kind: 'drop' }>;
+    const ground = host.groundAt?.(a.x, a.z) ?? air.y - air.agl;
+    this.crate = { x: a.x, y: ground + air.agl, z: a.z, vx: air.vx, vy: 0, vz: air.vz, t: 0, zone: { x: r.zone.x, z: r.zone.z }, low: air.agl < activityRules.drop.low };
+    host.message('Crate away!', 2);
+    return true;
+  }
+
+  private fallCrate(dt: number, host: ActivityHost) {
+    const D = activityRules.drop;
+    const c = this.crate!;
+    const wind = host.wind ?? { x: 0, z: 0 };
+    c.t += dt;
+    const chute = c.t >= D.chute && !c.low;
+    if (chute) {
+      // Under the canopy: slowing to the wind's drift and a steady descent.
+      const k = 1 - Math.exp(-dt / D.drag);
+      c.vx += (wind.x - c.vx) * k;
+      c.vz += (wind.z - c.vz) * k;
+      c.vy += (-D.fall - c.vy) * Math.min(1, dt * 2);
+    } else c.vy -= 9.8 * dt;
+    c.x += c.vx * dt;
+    c.y += c.vy * dt;
+    c.z += c.vz * dt;
+    const ground = host.groundAt?.(c.x, c.z) ?? 0;
+    if (c.y > ground) return;
+    this.crate = null;
+    const r = this.running;
+    if (r?.kind !== 'drop') return;
+    // Smashed if it was still falling free; else scored by where it landed.
+    const off = Math.hypot(c.x - c.zone.x, c.z - c.zone.z);
+    const smashed = c.low;
+    const stars = smashed ? 0 : off <= D.rings[0] ? 3 : off <= D.rings[1] ? 2 : off <= D.rings[2] ? 1 : 0;
+    r.done++;
+    r.stars += stars;
+    const totals = this.progress.drops;
+    totals.runs++;
+    totals.stars += stars;
+    const what = smashed ? 'Smash! Too low for the parachute.' : stars ? `On target! ${stars} star${stars > 1 ? 's' : ''}.` : `A miss: ${Math.round(off)} m off.`;
+    if (r.done >= D.shift) {
+      this.running = null;
+      host.message(`${what} Shift complete: ${r.stars} stars!`, 4);
+      this.endTotals('drops', r.done);
+      return;
+    }
+    this.save();
+    host.message(`${what} Next drop: ${r.done + 1} / ${D.shift}`, 3.5);
+    this.startDrop(host, r.orders, r);
+  }
+
+  private dropping(dt: number, host: ActivityHost, r: Extract<Running, { kind: 'drop' }>) {
+    if (this.crate) return;
+    r.left -= dt;
+    if (r.left > 0) return;
+    this.running = null;
+    host.message(`The rangers couldn't wait any longer. Shift over: ${r.done} drop${r.done === 1 ? '' : 's'}.`, 4);
+    this.endTotals('drops', r.done);
+  }
+
   // Photos ----------------------------------------------------------------------------
 
   /** P: a photo if you're at a spot facing its subject; otherwise a hint. */
@@ -734,6 +985,21 @@ export class Activities {
       return { text: 'Find Biscuit · listen for barking', target: { ...r.circle, label: 'Search here', radius: activityRules.dog.circle } };
     }
     void host;
+    if (r.kind === 'tour') {
+      const T = activityRules.tour;
+      if (r.phase === 'board') return { text: `Board a floatplane with the tourists · ${r.done + 1} / ${T.shift}`, target: { x: this.map.mara.x, z: this.map.mara.z, label: 'Seaplane base' } };
+      const clock = `${clockTime(Math.max(0, r.left)).replace(/\.\d$/, '')} left · ${r.done + 1} / ${T.shift}`;
+      if (r.phase === 'home') return { text: `Land back at the dock · ${clock}`, target: { x: this.map.mara.x, z: this.map.mara.z, label: 'Dock', radius: T.home } };
+      const s = r.sights[r.next];
+      return { text: `Fly low past ${s.name} (${r.next + 1} / ${r.sights.length}) · ${clock}`, target: { x: s.x, z: s.z, label: s.name, radius: T.see } };
+    }
+    if (r.kind === 'drop') {
+      const D = activityRules.drop;
+      return {
+        text: `Drop a crate on ${r.zone.name} · ${clockTime(Math.max(0, r.left)).replace(/\.\d$/, '')} left · ${r.done + 1} / ${D.shift}`,
+        target: { x: r.zone.x, z: r.zone.z, label: 'Drop zone', radius: D.rings[2] },
+      };
+    }
     if (r.kind === 'fare') {
       const R = activityRules[r.job];
       const clock = `${clockTime(Math.max(0, r.left)).replace(/\.\d$/, '')} left · ${r.done + 1} / ${R.shift}`;
@@ -770,6 +1036,8 @@ export class Activities {
       rescues: p.rescues ? `Biscuit found ${p.rescues} time${p.rescues > 1 ? 's' : ''}` : 'Biscuit is safe at home (for now)',
       pizzas: p.pizzas.delivered ? `${p.pizzas.delivered} pizza${p.pizzas.delivered > 1 ? 's' : ''} delivered · ${p.pizzas.stars} stars · best shift ${p.pizzas.bestShift}` : 'No pizzas delivered yet',
       taxi: p.taxi.runs ? `${p.taxi.runs} fare${p.taxi.runs > 1 ? 's' : ''} driven · ${p.taxi.stars} stars · best shift ${p.taxi.bestShift}` : 'No fares driven yet',
+      tours: p.tours.runs ? `${p.tours.runs} seaplane tour${p.tours.runs > 1 ? 's' : ''} flown · ${p.tours.stars} stars · best shift ${p.tours.bestShift}` : 'No seaplane tours flown yet',
+      drops: p.drops.runs ? `${p.drops.runs} crate${p.drops.runs > 1 ? 's' : ''} dropped · ${p.drops.stars} stars · best shift ${p.drops.bestShift}` : 'No cargo dropped yet',
       ambulance: p.ambulance.runs ? `${p.ambulance.runs} hiker${p.ambulance.runs > 1 ? 's' : ''} rescued · ${p.ambulance.stars} stars · best shift ${p.ambulance.bestShift}` : 'No hikers rescued yet',
       photos: `${p.photos.length} / ${this.map.photos.length}`,
     };

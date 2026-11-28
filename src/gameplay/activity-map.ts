@@ -3,6 +3,8 @@
 // that order from it, and the photo spots with what to photograph from each.
 import { Kind, type Edge, type MillValley, type Point } from '../world/map';
 import { clearSpot } from './story-map';
+import type { Layout } from './fleet';
+import { seaplaneAnchor } from './seaplane-base';
 
 export interface Gate extends Point {
   /** Pass within this distance of the gate's center. */
@@ -48,6 +50,13 @@ export interface ActivityMap {
   places: (Point & { name: string })[];
   /** Where a hiker may be hurt: parks, playgrounds and trails a few meters off a street (`curb`). */
   hikers: (Point & { curb: Point })[];
+  /** Captain Mara on the seaplane dock, and Jo beside the C-130 (specs/42-jobs.md). */
+  mara: Point & { yaw: number; shop: string };
+  jo: Point & { yaw: number; shop: string };
+  /** Named sights a seaplane tour flies past: peaks, viewpoints and attractions. */
+  sights: (Point & { name: string })[];
+  /** Cargo drop zones: parks, playgrounds and meadows on dry land, with names. */
+  zones: (Point & { name: string })[];
   photos: PhotoSpot[];
 }
 
@@ -276,7 +285,11 @@ export function photoSpots(world: MillValley): PhotoSpot[] {
   return out;
 }
 
-export function activityMap(world: MillValley): ActivityMap {
+/**
+ * Everything the activities need from the map; `layout` places the jobs at the seaplane dock and
+ * by the C-130 (without it, at the seaplane base's anchor and the airfield's apron).
+ */
+export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' | 'seaplaneBase'>): ActivityMap {
   const trials = trialPlan.map((p) => buildTrial(world, p)).filter((t): t is Trial => t !== null);
   const centroid = (ring: Point[]) => ({ x: ring.reduce((s, p) => s + p.x, 0) / ring.length, z: ring.reduce((s, p) => s + p.z, 0) / ring.length });
   // Maya: by the playground nearest downtown (but not right where you start).
@@ -334,5 +347,21 @@ export function activityMap(world: MillValley): ActivityMap {
     if (!curb || hikers.some((h) => dist(h, q) < 60) || world.roadAt(q.x, q.z) || world.terrain.heightAt(q.x, q.z) < 0.5) continue;
     hikers.push({ x: q.x, z: q.z, curb: { x: curb.x, z: curb.z } });
   }
-  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers };
+  // Captain Mara on the seaplane dock; Jo beside the C-130.
+  const dock = layout?.seaplaneBase ?? seaplaneAnchor;
+  const mara = { x: dock.x, z: dock.z, yaw: 0, shop: 'the seaplane base' };
+  const herc = layout?.vehicles.find((v) => v.id === 'cargo') ?? world.places.aircraft[0];
+  const jo = { x: herc.x + Math.cos(herc.yaw) * 22, z: herc.z - Math.sin(herc.yaw) * 22, yaw: herc.yaw, shop: 'the C-130' };
+  const sights: (Point & { name: string })[] = [];
+  for (const poi of world.pois)
+    if ((poi.kind === 'peak' || poi.kind === 'viewpoint' || poi.kind === 'attraction') && poi.name && !sights.some((q) => q.name === poi.name)) sights.push({ x: poi.x, z: poi.z, name: poi.name });
+  // Drop zones: named parks first, then playgrounds, on dry, open land.
+  const zones: (Point & { name: string })[] = [];
+  for (const a of world.parks.areas) {
+    const c = centroid(a.ring);
+    if (!a.name || world.terrain.heightAt(c.x, c.z) < 1 || zones.some((z) => dist(z, c) < 300)) continue;
+    zones.push({ ...c, name: a.name });
+  }
+  for (const g of playgrounds) if (g.name && world.terrain.heightAt(g.x, g.z) > 1 && !zones.some((z) => dist(z, g) < 300)) zones.push({ x: g.x, z: g.z, name: g.name });
+  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones };
 }

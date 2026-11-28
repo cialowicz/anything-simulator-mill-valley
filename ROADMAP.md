@@ -139,6 +139,7 @@
 - [Cloud shadows](specs/35-graphics.md#cloud-shadows) — The sky's clouds drift with the wind, and their soft shadows slide over the hills, streets and roofs by day.
 - [Recruits](specs/29-police.md#recruits) — Ask up to two officers at the station along: they follow you with pistols drawn, ride in your car, shoot monsters, and go back when you send them or get busted.
 - [Taxi and ambulance jobs](specs/42-jobs.md) — Lou at the gas station hands out taxi shifts (pick up fares at the curb, drive them to real places for stars) and Dana the paramedic sends you after hurt hikers to bring back to the fire station.
+- [Seaplane tours and cargo drops](specs/42-jobs.md#seaplane-tours) — Captain Mara on the seaplane dock sends you on low sightseeing loops past three landmarks and back to land by the dock; Jo the loadmaster has you fly the C-130 to drop zones and push crates out the open ramp on parachutes (F, or Drop on a touch screen).
 
 ## In progress
 

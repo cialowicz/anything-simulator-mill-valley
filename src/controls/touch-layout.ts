@@ -103,6 +103,8 @@ export interface TouchSituation {
   capsized?: boolean;
   /** A time trial R would race again (specs/24-activities.md). */
   retry?: boolean;
+  /** A crate can go out the C-130's open ramp now (specs/42-jobs.md#cargo-drops). */
+  drop?: boolean;
   /** Seated in the multiplayer lobby. */
   lobby: boolean;
   /** Brooding Benevolent Billionaire or Webshot, whose F calls his car (specs/37-superheroes.md). */
@@ -117,7 +119,7 @@ export interface TouchSituation {
 export type Press = 'hold' | 'tap' | 'toggle';
 
 export interface TouchButton {
-  id: 'jump' | 'use' | 'fire' | 'aim' | 'reload' | 'weapon' | 'dive' | 'horn' | 'retry' | 'car' | 'actions';
+  id: 'jump' | 'use' | 'fire' | 'aim' | 'reload' | 'weapon' | 'dive' | 'horn' | 'retry' | 'car' | 'drop' | 'actions';
   label: string;
   key?: string;
   press?: Press;
@@ -166,7 +168,7 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
   } else if (s.mode === 'plane' && s.armed) {
     list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
     list.push({ id: 'aim', label: s.armed === 'rockets' ? 'Rockets' : 'Missile', key: 'KeyF', press: 'hold' });
-  }
+  } else if (s.mode === 'plane' && s.drop) list.push({ id: 'drop', label: 'Drop', key: 'KeyF', press: 'tap' });
   list.push({ id: 'actions', label: '⋯' });
   return list;
 }
@@ -230,6 +232,7 @@ const promptWords: [RegExp, string][] = [
   [/ R to race again$/, ' Retry to race again'],
   [/ · Space to wake up downtown$/, ' · Jump to wake up downtown'],
   [/^Space · Climb out$/, 'Jump · Climb out'],
+  [/^F · Drop the crate$/, 'Drop · Drop the crate'],
 ];
 
 /** The HUD's prompt with buttons named in place of keys. */

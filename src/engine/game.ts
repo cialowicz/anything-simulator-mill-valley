@@ -367,7 +367,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const story = new Story(storyMap(world, layout, game.garages, monsters.options.safe), { storage, monsters });
   story.heroName = hero.name;
   // Activities: time trials, Biscuit, pizza deliveries and photo spots, alongside the story.
-  const activities = new Activities(activityMap(world), { storage, route: (a, b) => findRoute(world, a, b, 'drive')?.length ?? null });
+  const activities = new Activities(activityMap(world, layout), { storage, route: (a, b) => findRoute(world, a, b, 'drive')?.length ?? null });
   // Time trial gates are solid while they stand (specs/24-activities.md).
   const gateSolid = propColliders('raceGate');
   const withGates = world.obstacles;
@@ -610,8 +610,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   extraKeys.KeyJ = () => {
     if (!game.paused) pauseFor(() => journal.show());
   };
-  const goal = () => wanted.objective() ?? (game.plane || game.mode === game.layout.raceVehicle ? null : (activities.objective(game) ?? story.objective(game)));
+  const goal = () =>
+    wanted.objective() ??
+    ((game.plane && !activities.flying()) || game.mode === game.layout.raceVehicle ? null : (activities.objective(game) ?? story.objective(game)));
   hud.objective = goal;
+  hud.dropReady = () => activities.canDrop(game);
   // The police station on the maps, beside the activities.
   const stationMark = station ? [{ x: station.x, z: station.z, kind: 'police' as const, done: false }] : [];
   hud.places = () => [...activities.places(), ...stationMark];
@@ -871,6 +874,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     lobby: () => lobby.client?.status === 'open',
     usable: () => document.getElementById('prompt')!.textContent!.startsWith('Use ·'),
     retry: () => activities.canRetry(game),
+    drop: () => activities.canDrop(game),
   });
   hud.touch = () => document.body.classList.contains('touch-play');
   const openChat = () => {
@@ -895,6 +899,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   // Brooding Benevolent Billionaire calls the Nightcar, Webshot the Webcar (specs/37-superheroes.md).
   extraKeys.KeyF = () => {
+    // A crate out of the C-130's open ramp on a cargo drop (specs/42-jobs.md#cargo-drops).
+    if (activities.drop(game)) return;
     if (game.callCar()) audio.honk();
   };
   extraKeys.KeyM = () => {

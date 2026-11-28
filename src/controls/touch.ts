@@ -30,10 +30,12 @@ export interface TouchHooks {
   usable: () => boolean;
   /** A time trial R would race again. */
   retry?: () => boolean;
+  /** A crate can go out the C-130's open ramp. */
+  drop?: () => boolean;
 }
 
 /** What the player is doing, for the buttons. */
-export function situationOf(game: Simulation, lobby: boolean, retry = false): TouchSituation {
+export function situationOf(game: Simulation, lobby: boolean, retry = false, drop = false): TouchSituation {
   const c = game.current;
   const spec = c?.spec;
   const fall = game.walker.fall;
@@ -51,6 +53,7 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false): To
     bicycle: spec?.kind === 'car' && spec.bike === 'bicycle',
     ...(spec?.kind === 'boat' ? { boat: spec.drive === 'sail' ? ('sail' as const) : ('power' as const), capsized: (game.boat?.body.up.y ?? 1) < 0.6 } : {}),
     retry: retry && game.mode !== 'passenger',
+    drop,
     lobby,
     heroCar: game.hero ? heroCars[game.hero] : undefined,
     hero: game.hero
@@ -153,7 +156,7 @@ export class TouchControls {
       this.reset();
       return;
     }
-    const s = situationOf(this.game, this.hooks.lobby(), this.hooks.retry?.() ?? false);
+    const s = situationOf(this.game, this.hooks.lobby(), this.hooks.retry?.() ?? false, this.hooks.drop?.() ?? false);
     this.situation = s;
     this.chat.hidden = !s.lobby;
     // A button is never swapped out from under a finger.

@@ -211,6 +211,14 @@ describe('the buttons', () => {
   });
 });
 
+describe('a cargo drop', () => {
+  it('gives the C-130 a Drop button while a crate can go out the open ramp', () => {
+    const plane: Parameters<typeof touchButtons>[0] = { ...onFoot, mode: 'plane', ramp: true };
+    expect(touchButtons(plane).find((x) => x.id === 'drop')).toBeUndefined();
+    expect(touchButtons({ ...plane, drop: true }).find((x) => x.id === 'drop')).toMatchObject({ label: 'Drop', key: 'KeyF', press: 'tap' });
+  });
+});
+
 describe('the menus', () => {
   it('actions on foot: view, reset, photo, end activity and the weapons', () => {
     const a = ids(touchActions(onFoot));
