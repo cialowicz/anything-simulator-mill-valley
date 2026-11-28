@@ -404,6 +404,10 @@ function blankPerson(traffic: Traffic, id: number): Person {
     react: 0.5,
     alarm: 0,
     fallen: null,
+    dest: null,
+    crossing: false,
+    curb: 0,
+    linger: 0,
   };
 }
 

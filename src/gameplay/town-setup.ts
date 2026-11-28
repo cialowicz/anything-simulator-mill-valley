@@ -36,6 +36,9 @@ export function airfieldOffLimits(world: MillValley) {
   return (e: Edge) => e.kind === Kind.Runway || roads.has(e.name) || e.points.some((p) => world.onRunway(p.x, p.z));
 }
 
+/** The kinds of place townspeople walk to. */
+const townPlaces = new Set(['park', 'school', 'library', 'post_office', 'townhall', 'museum', 'pizza', 'restaurant', 'cafe', 'clothes', 'bicycle', 'hardware', 'hairdresser', 'playground', 'shoes', 'attraction']);
+
 export function townSystems(world: MillValley, options: TownOptions) {
   // NPCs keep off the airfields: the runways, the taxiways and the roads out to the aprons.
   const traffic = new Traffic(world, world, {
@@ -48,6 +51,8 @@ export function townSystems(world: MillValley, options: TownOptions) {
     buses: options.cars >= 20 ? 3 : 1,
     schoolBus: true,
     schools: world.pois.filter((p) => p.kind === 'school'),
+    // Townspeople head for shops, cafés, parks and the like (specs/06-living-town.md#people).
+    destinations: world.pois.filter((p) => townPlaces.has(p.kind)),
   });
   traffic.air = new AirTraffic(world.airfield, world);
   const control = new TrafficControl(world, world.controls);
