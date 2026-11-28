@@ -57,7 +57,7 @@ The recordings in `audio/` are trimmed from these sources, all released under [C
 - **GaryQ**: a tank firing, the tank's cannon. [Tank fire mixed](https://freesound.org/people/GaryQ/sounds/127845/)
 - **unfa**: a tank exploding, a shell bursting. [Tank explosion](https://freesound.org/people/unfa/sounds/231765/)
 - The Humvee's machine gun is the Free Firearm Sound Library's Mosin–Nagant, pitched down.
-- **karlosdearma** on Pixabay: a Dodge Charger's big-cammed V8 idling, the speedboat's idle. [Motor V8 Dodge Charger](https://pixabay.com/sound-effects/film-special-effects-motor-v8-dodge-charger-243223/). Unlike the rest, it's under the [Pixabay Content License](https://pixabay.com/service/license-summary/), not CC0: free to use in this game, not to be redistributed on its own.
+- **karlosdearma** on Pixabay: a Dodge Charger's big-cammed V8 idling, the speedboat's idle. [Motor V8 Dodge Charger](https://pixabay.com/sound-effects/film-special-effects-motor-v8-dodge-charger-243223/). Unlike the rest, it's under the [Pixabay Content License](https://pixabay.com/service/license-summary/), not CC0: free to use and adapt, as it is here inside the game, but not to be sold or distributed on a standalone basis (as a sound file by itself). It isn't covered by the project's MIT License.
 - BigSoundBank's bike bells ([2](https://bigsoundbank.com/detail-0275.html), [5](https://bigsoundbank.com/detail-1102.html)) ring on the bicycle.
 
 ## Models and textures

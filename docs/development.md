@@ -83,4 +83,4 @@ The town is real. Streets, trails, buildings, parks and traffic signals come fro
 
 ## Credits
 
-Map data is © OpenStreetMap contributors (ODbL). Sounds, motion clips and other assets are CC0 or public domain; see the [credits](../public/ASSET_CREDITS.md).
+The project's own work is under the [MIT License](../LICENSE). Map data is © OpenStreetMap contributors and © Microsoft (ODbL). Sounds and motion clips are CC0 or public domain, except one sound under the Pixabay Content License; see the [credits](../public/ASSET_CREDITS.md).
