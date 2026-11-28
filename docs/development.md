@@ -46,7 +46,7 @@ In development, open `/gallery.html` to see every vehicle, person, tree and prop
 
 `npm install` also turns on a pre-commit hook. It typechecks, lints and unit-tests the staged files in a temporary copy, so half-finished edits elsewhere in the tree don't get in the way.
 
-The GitHub Actions workflow lints and runs the unit and browser tests on pushes to `main`, with the browser tests split across shards. Passing runs attach a downloadable `anything-simulator` build artifact. To serve it on a static host, use the contents of `dist/`.
+The GitHub Actions workflow lints and runs the unit and browser tests on pushes to `main`, with the browser tests split across shards. Passing runs attach a downloadable `anything-simulator` build artifact and publish the same build to [GitHub Pages](https://cialowicz.github.io/anything-simulator-mill-valley/) (see [Playing on the web](../specs/00-project-scaffold.md#playing-on-the-web)). To serve it on another static host, use the contents of `dist/`.
 
 ## How we work
 
@@ -75,7 +75,7 @@ The game is TypeScript on [PlayCanvas](https://playcanvas.com/), built with Vite
 
 ### The map
 
-The town is real. Streets, trails, buildings, parks and traffic signals come from OpenStreetMap. The terrain is a 5 m grid from USGS elevation data. About 90% of buildings take their height from Microsoft's building footprints, and roofs and the 1.4 million trees come from a USGS LiDAR scan. `npm run map:fetch` downloads the sources into `.cache/map/`, and `npm run map:build` turns them into the compact tiles in `public/data/`. See [the map spec](../specs/03-mill-valley-map.md).
+The town is real. Streets, trails, buildings, parks and traffic signals come from OpenStreetMap. The terrain is a 5 m grid from USGS elevation data. About 90% of buildings take their height from Microsoft's building footprints, and roofs and the 1.4 million trees come from a USGS LiDAR scan. `npm run map:fetch` downloads the sources into `.cache/map/`, and `npm run map:build` turns them into the compact files in `public/data/`: roads and buildings as JSON, and the terrain and trees packed and gzipped. See [the map spec](../specs/03-mill-valley-map.md).
 
 ### Screenshots
 

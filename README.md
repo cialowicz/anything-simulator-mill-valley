@@ -4,6 +4,8 @@
 
 **Drive, fly, sail, dive, fight monsters and play as a superhero in the real Mill Valley, California, in your browser.**
 
+**[▶ Play it now](https://cialowicz.github.io/anything-simulator-mill-valley/)** on a computer with a keyboard and mouse, or on an iPad. Nothing to install. The first visit downloads about 20 MB.
+
 "Anything Simulator" is a computer/video game that I am building together with my 10-year-old son. He's just getting started coding and using AI. Most of the interactions and prompts here are written by him.
 
 The whole town is real. Every street, fire road and building comes from OpenStreetMap, the hills from real elevation data, and the roofs and 1.4 million trees from a LiDAR scan. The traffic lights are where the real ones are. Then we filled it with things to do:

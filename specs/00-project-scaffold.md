@@ -15,7 +15,7 @@ The scaffold establishes the local development and test workflow for Anything Si
 | `git commit` after `npm install` | `npm install` points Git at `.githooks/`, whose pre-commit hook copies the staged files (not the working tree, which may hold another session's unfinished work) to a temporary folder and runs the typecheck, lint and unit tests there. Any failure stops the commit. `git commit --no-verify` skips it. |
 | `npm run test:e2e` with Playwright Chromium and Firefox installed | Build the app, start a local preview server, and run the startup and gameplay tests against the static build. |
 | `npm run screenshots` with Playwright Chromium installed | Build the game into a temporary folder, serve it, and stage each scene in a headed Chromium on the real GPU, saving the README and player's guide screenshots as 1280×720 JPEGs in `docs/screenshots/`. `npm run screenshots -- fly dive` retakes just those shots, and an unknown name lists the shots. |
-| Push to `main` on GitHub or manually run **Build and test** | Install from the lockfile, lint, run the unit tests, and build `dist/` once. Eight parallel jobs then run the browser tests against that build, four shards per browser, each printing one line per test. A failing shard keeps its `test-results/` traces for 7 days. When every shard passes, `dist/` is retained as the `anything-simulator` workflow artifact. |
+| Push to `main` on GitHub or manually run **Build and test** | Install from the lockfile, lint, run the unit tests, and build `dist/` once. Eight parallel jobs then run the browser tests against that build, four shards per browser, each printing one line per test. A failing shard keeps its `test-results/` traces for 7 days. When every shard passes, `dist/` is retained as the `anything-simulator` workflow artifact, and on `main` it is also published to GitHub Pages (see [Playing on the web](#playing-on-the-web)). |
 
 The scaffold keeps engine startup, future controls and gameplay, world files, and static assets in separate folders. The initial build replaced the placeholder cube with the playable world. Walking, camera controls, terrain, racing, and flight are tracked in the gameplay spec.
 
@@ -28,6 +28,17 @@ Chromium reaches llvmpipe through ANGLE on EGL, which needs the `libegl1` loader
 On Linux, Chromium runs as the full browser in its new headless mode (`channel: 'chromium'`), not Playwright's default headless shell. With the shell, each 80 ms test step took about 370 ms on llvmpipe. With the full browser it takes about 200 ms, against about 120 ms in Firefox. Before the switch, the longest Chromium cases ran into their 3-minute limits.
 
 On these software renderers, the map takes several seconds to load before Play is enabled. Tests wait for Play through the shared `waitForPlay` helper, which allows 30 s rather than Playwright's 5 s default.
+
+## Playing on the web
+
+The game is at <https://cialowicz.github.io/anything-simulator-mill-valley/>, linked from the top of the README. GitHub Pages serves the built `dist/` as static files, so there is no server of our own.
+
+- **Publishing.** The **Build and test** workflow's `deploy` job publishes the same build the browser tests ran against, only from `main` and only after every shard passes. A failing run leaves the last published game up. Deploys take turns rather than overlap.
+- **Settings.** In the repository's **Settings › Pages**, the source is **GitHub Actions**. Nothing else is configured, and no branch holds built files.
+- **A subfolder.** The game is served from `/anything-simulator-mill-valley/`, so every file it asks for is relative to the page (Vite's `base: './'`). A browser test serves the build from that subfolder the way Pages does, and finds nothing asked for outside it.
+- **No multiplayer.** Pages can't run the lobby server, so the page's `net` check gets a 404 and **Join game** stays hidden. Multiplayer stays on the home network.
+- **Saves** are in each player's own browser.
+- **Size.** A first visit downloads about 20 MB, mostly [the terrain file](03-mill-valley-map.md#the-terrain-file). Pages has a soft limit of 100 GB a month, around 5,000 first visits.
 
 ## Playing on the home network
 

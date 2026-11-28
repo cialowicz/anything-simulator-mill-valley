@@ -159,6 +159,7 @@
 - [Grouped fast travel](specs/13-navigation.md#places) — The places listed in five groups in the Travel tab, Start at and Directions, with every Mill Valley school, the Community Center, Mayor's Lookout, the police station, Fort Baker and Angel Island Barracks (two Apaches, two Humvees) added.
 - [Army gear](specs/16-character.md#army-gear) — In the character creator: woodland or desert camouflage, boots, a belt, a helmet, and night vision goggles (**N**) that light up the night in green and glare by day.
 - [Horses at Horse Hill](specs/44-horses.md) — A stable at the foot of Horse Hill, measured from the LiDAR scan (four run-in barns and a long barn), and ten horses wandering the hill in grazing groups that you can ride; the three fastest are wild, and have to be crept up on and calmed by tapping Space before they're yours.
+- [Play it from a link](specs/00-project-scaffold.md#playing-on-the-web) — The README links to the game on GitHub Pages, published from `main` once the tests pass, and the [packed terrain file](specs/03-mill-valley-map.md#the-terrain-file) cuts the first download from 95 MB to 20 MB.
 
 ## In progress
 
