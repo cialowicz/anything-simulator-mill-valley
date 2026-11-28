@@ -7,6 +7,9 @@ import { webRules } from './web';
 export type HeroId = SuitId;
 export const heroIds: HeroId[] = ['webshot', 'wolfclaw', 'eyeblast', 'steelsuit', 'billionaire', 'hangreen'];
 
+/** The car each hero calls with F, if he has one (specs/37-superheroes.md). */
+export const heroCars: Partial<Record<HeroId, 'nightcar' | 'webcar'>> = { webshot: 'webcar', billionaire: 'nightcar' };
+
 /** A power picked with the number keys (more come with each phase). */
 export type PowerId = 'claws' | 'web' | 'blaster' | 'missiles' | 'beam' | 'wingblade' | 'grapple' | 'smash' | 'pound' | 'throw';
 

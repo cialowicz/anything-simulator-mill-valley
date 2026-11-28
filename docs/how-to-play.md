@@ -44,7 +44,7 @@ The box at the top right always tells you what to do next, and the arrow at the 
 
 ## Driving and riding
 
-Walk up to any vehicle and press **E**. There are 34 kinds to try, plus Brooding Benevolent Billionaire's Nightcar.
+Walk up to any vehicle and press **E**. There are 34 kinds to try, plus Brooding Benevolent Billionaire's Nightcar and Webshot's Webcar.
 
 | Kind | Vehicles |
 | --- | --- |
@@ -194,7 +194,7 @@ In the menu, **Play as** picks **Human** (yourself, the default) or **Superhero*
 
 | Hero | Powers |
 | --- | --- |
-| Webshot | **1** webs (ready from the start). Put the crosshair on someone and click: they're wrapped in a cocoon for 8 seconds. Webs stop cars dead, hold monsters and keep coyotes and mountain lions from biting. **Look up and hold** the mouse to swing on a web line from the sky, **W** to swing harder, and let go to fly. Look up and hold again in the air to keep swinging. |
+| Webshot | **1** webs (ready from the start). Put the crosshair on someone and click: they're wrapped in a cocoon for 8 seconds. Webs stop cars dead, hold monsters and keep coyotes and mountain lions from biting. **Look up and hold** the mouse to swing on a web line from the sky, **W** to swing harder, and let go to fly. Look up and hold again in the air to keep swinging. **F** calls the **Webcar**, a red-and-blue toy-style car he drives sitting in the middle, in plain view. |
 | Wolfclaw | **1** claws (out from the start): click to slash, a lunging swipe and then a jab, again and again. Two slashes wreck a car. Heals in a few seconds, and punches hard. |
 | Eyeblast | **1** eye beam (ready from the start): **hold** the mouse to fire a red beam from his visor at whatever is under the crosshair. It knocks people over, wears down monsters and stalls cars. |
 | Steelsuit | **1** blasters (ready from the start): click to fire a bolt from his palm that knocks things flying. **2** missiles that burst like an RPG. **Jump, then press Space again** to fly: WASD to fly around, Space up, C down, and **Shift+W** to boost the way you look. Come down onto the ground to land. Very tough armor. |
@@ -367,7 +367,7 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 | **L** | | Police lights and siren | |
 | **B** | Binoculars (wheel zooms) | | C-130 ramp |
 | **G** | | | Raise or lower the gear (A-37B, C-130, F-16) |
-| **F** | Call the Nightcar (Brooding Benevolent Billionaire) | | Apache rockets, F-16 Sidewinder |
+| **F** | Call the Nightcar (Brooding Benevolent Billionaire) or the Webcar (Webshot) | | Apache rockets, F-16 Sidewinder |
 | **↓ ↑** | | | Pitch (helicopter: climb, descend) |
 | **V** | First or third person | First or third person | First or third person |
 | **Delete** | Reset | Tow the car back | Reset the plane |

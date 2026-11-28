@@ -23,6 +23,7 @@ export type CarStyle =
   | 'police'
   | 'rs6'
   | 'nightcar'
+  | 'webcar'
   | 'humvee'
   | 'tank'
   | BikeStyle;
@@ -77,6 +78,8 @@ export interface CarSpec {
   offroadGrip?: number;
   /** Seats, the driver's included: how many players can ride in it together. */
   seats: number;
+  /** Open-topped, the driver seated in plain view at its model's `seat` (the Webcar). */
+  open?: boolean;
   /**
    * Steers its tracks instead of its wheels: A and D turn the hull, pivoting in place when
    * stopped ([military vehicles](../../specs/39-military-vehicles.md)).
@@ -356,6 +359,15 @@ function car(style: CarStyle, n: CarNumbers): CarSpec {
   };
 }
 
+/** The Webcar's seat: the top of its cushion, and how far behind the car's middle, m. */
+export const webcarSeat = { top: 0.74, behind: 0.22 };
+
+/** An open car with one seat in the middle: the eye over the seat, its driver in view. */
+function openCar(style: CarStyle, n: CarNumbers): CarSpec {
+  const spec = car(style, n);
+  return { ...spec, open: true, eye: [0, webcarSeat.top + 0.72, webcarSeat.behind - 0.05] };
+}
+
 type BikeNumbers = Omit<CarNumbers, 'track' | 'frontOverhang' | 'drive' | 'width' | 'cgBehind' | 'steer'> & {
   bike: 'bicycle' | 'motorcycle';
   width?: number;
@@ -386,7 +398,17 @@ export function doorReach(spec: VehicleSpec) {
 /** How a rider sits on each bike. */
 export function postureOf(style: CarStyle | BoatStyle): Posture {
   if (boatStyles.includes(style as BoatStyle)) return boatPosture(style as BoatStyle);
+  // Seated upright at the wheel, as at a boat's helm.
+  if (style === 'webcar') return 'cruiser';
   return style === 'scooter' ? 'scooter' : style === 'dirtBike' ? 'dirt' : style === 'sportBike' ? 'sport' : style === 'cruiser' ? 'cruiser' : 'bicycle';
+}
+
+/**
+ * Whether the driver is drawn riding it, seen from outside: astride a bike, at a boat's helm,
+ * or in an open car's seat. Inside a closed car or an airplane, they're out of sight.
+ */
+export function ridesInView(spec: VehicleSpec) {
+  return spec.kind === 'boat' || (spec.kind === 'car' && (Boolean(spec.bike) || Boolean(spec.open)));
 }
 
 /** Balance lean for a speed (m/s) and turning rate (rad/s, positive left), clamped to 45°. */
@@ -772,6 +794,37 @@ export const specs = {
     steer: 0.5,
     seat: 0.85,
     seats: 2,
+  }),
+  // Webshot's car (specs/37-superheroes.md#the-webcar), after a chunky toy: short, wide
+  // and open, on fat wheels, with one seat in the middle. Zippy rather than fast, with all four
+  // wheels driven so it never spins out. It only comes when Webshot calls it.
+  webcar: openCar('webcar', {
+    name: 'Webcar',
+    paint: 0xd42b2b,
+    length: 3.8,
+    width: 2.0,
+    // To the top of its rear wing.
+    height: 1.6,
+    wheelbase: 2.3,
+    track: 1.62,
+    wheelRadius: 0.39,
+    wheelWidth: 0.34,
+    frontOverhang: 0.75,
+    clearance: 0.18,
+    mass: 1150,
+    power: 260000,
+    drive: 'all',
+    cgHeight: 0.5,
+    cgBehind: 0.05,
+    springHz: 1.8,
+    travel: 0.16,
+    damping: 0.4,
+    grip: 1.5,
+    cornering: 1.05,
+    topSpeed: 60,
+    steer: 0.55,
+    seat: webcarSeat.top,
+    seats: 1,
   }),
   bmx: bike('bmx', {
     bike: 'bicycle',

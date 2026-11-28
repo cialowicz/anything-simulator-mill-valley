@@ -122,6 +122,7 @@
 - [Rooftops](specs/27-cargo-plane.md#jumping) — Roofs are ground for anyone on foot: a parachute (or a superhero) lands on top of a building instead of glitching inside it, walls stop you on the way down, and a knockdown up there stays up there.
 - [Nothing covers the pause menu](specs/01-browser-prototype.md) — Pausing lowers the binoculars and closes the big map, which had stayed drawn over the menu and made the game look stuck.
 - [Heading-up minimap](specs/13-navigation.md#on-screen) — The minimap turns so the way you're heading is always up, the N riding round its rim where north is; friends' edge tabs turn with it.
+- [The Webcar](specs/37-superheroes.md#the-webcar) — F calls Webshot's own car, modeled on a chunky toy: a rounded red body with black web lines over fat blue webbed wheels, his white mask eyes as headlights, a black spider on the blue hood and a big blue wing. It's open with one seat in the middle, and he's drawn in it driving, for him and other players. A hero's car called next to an obstacle now pulls up no farther than its door can be reached.
 
 ## In progress
 

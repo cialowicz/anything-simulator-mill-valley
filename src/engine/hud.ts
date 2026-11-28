@@ -1023,5 +1023,6 @@ function heroKeys(game: Simulation) {
   if (game.hero === 'hangreen') return (powers ? powers + ' · ' : '') + click + ' · Hold Space to leap · ';
   if (game.hero === 'billionaire') return (powers ? powers + ' · ' : '') + click + ' · ' + (game.walker.glide ? 'Space fold the cape · W dive · S slow · ' : 'Jump, then Space to glide · F Nightcar · ');
   const fly = game.hero !== 'steelsuit' ? '' : game.walker.flight ? 'Space up · C down · Shift+W boost · Come down to land · ' : 'Jump, then Space again to fly · ';
+  if (game.hero === 'webshot') return (powers ? powers + ' · ' : '') + click + ' · F Webcar · ';
   return (powers ? powers + ' · ' : '') + click + ' · ' + fly;
 }

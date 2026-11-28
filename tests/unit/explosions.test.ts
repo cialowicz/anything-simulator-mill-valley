@@ -46,6 +46,7 @@ describe('toughness', () => {
       wagon: 100,
       rs6: 120,
       nightcar: 250,
+      webcar: 160,
       bmx: 40,
       roadBike: 40,
       mountainBike: 40,

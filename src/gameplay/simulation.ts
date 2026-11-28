@@ -25,7 +25,7 @@ import { blastDistance, blastRules, blastTargets, burns, falloff, fate, toughnes
 import { gearRules } from './gear';
 import { aimOf, gunDirection, gunnerPitch, muzzleOf, slewTurret, turretWeapons, type TurretAim } from './turrets';
 import { fighterWeapons, seekerPick, seekerRules, steerMissile, type SeekerState } from './missiles';
-import { bodyOf, clawMoves, heroMatch, heroStats, powerStats, Powers, type ClawMove, type HeroId, type MeleeStats, type PowerId } from './heroes';
+import { bodyOf, clawMoves, heroCars, heroMatch, heroStats, powerStats, Powers, type ClawMove, type HeroId, type MeleeStats, type PowerId } from './heroes';
 import { anchorFor, capSpeed, webRules, type Swing } from './web';
 import { armorRules, flightTarget, type Flight } from './armor';
 import { capeRules, type Wingblade, type Grapple } from './cape';
@@ -2577,18 +2577,24 @@ export class Simulation {
     }
   }
 
-  /** F as Brooding Benevolent Billionaire: the Nightcar rolls up beside him, on the first clear spot (specs/37-superheroes.md). */
-  callNightcar(): boolean {
+  /**
+   * F as a hero with a car: Brooding Benevolent Billionaire's Nightcar or Webshot's Webcar rolls up beside him,
+   * on the first clear spot (specs/37-superheroes.md).
+   */
+  callCar(): boolean {
     const w = this.walker;
-    if (this.heroId !== 'billionaire' || this.mode !== 'foot' || this.paused || w.tumble || this.helpless || this.wanted?.jailed) return false;
+    const model = this.heroId ? heroCars[this.heroId] : undefined;
+    if (!model || this.mode !== 'foot' || this.paused || w.tumble || this.helpless || this.wanted?.jailed) return false;
     const a = capeRules.nightcar.aside;
+    // Farther out when there's no room, but never so far its door is out of reach (3 m).
+    const far = Math.min(a + 1.2, doorReach(specs[model]) + 0.65 + 2.9);
     // Beside him on his right or left (a little farther out if there's no room), else ahead or
     // behind him turned side-on: always with a door facing him.
     const tries: [number, number][] = [
       [-Math.PI / 2, a],
       [Math.PI / 2, a],
-      [-Math.PI / 2, a + 1.2],
-      [Math.PI / 2, a + 1.2],
+      [-Math.PI / 2, far],
+      [Math.PI / 2, far],
       [0, a + 0.6],
       [Math.PI, a + 0.6],
     ];
@@ -2604,11 +2610,11 @@ export class Simulation {
       const fx = -Math.sin(yaw),
         fz = -Math.cos(yaw);
       if ([-1.9, 0, 1.9].some((k) => this.world.solid(x + fx * k, z + fz * k, 1.15, y + 0.3, y + 1.4))) continue;
-      let e = this.byId.get('nightcar');
+      let e = this.byId.get(model);
       if (e && (this.riding(e) || this.mode === e.id)) return false;
       if (!e) {
-        e = this.build({ id: 'nightcar', model: 'nightcar', x, z, yaw });
-        e.loadout = { weapon: 'guns', ram: false, armor: true, ammo: mountStats.guns.ammo };
+        e = this.build({ id: model, model, x, z, yaw });
+        if (model === 'nightcar') e.loadout = { weapon: 'guns', ram: false, armor: true, ammo: mountStats.guns.ammo };
         this.addVehicle(e);
       } else {
         e.physics.resetState();
@@ -2616,10 +2622,10 @@ export class Simulation {
         this.park(e.physics);
         e.spot = { ...e.spot, x, z, yaw };
       }
-      this.message('Here comes the Nightcar!', 2);
+      this.message(`Here comes the ${e.spec.name}!`, 2);
       return true;
     }
-    this.message('No room for the Nightcar here', 2);
+    this.message(`No room for the ${specs[model].name} here`, 2);
     return false;
   }
 

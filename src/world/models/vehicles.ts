@@ -4,6 +4,7 @@ import type { BikeStyle, CarSpec, CarStyle, PlaneSpec, VehicleSpec } from '../..
 import { bikeModel } from './bikes';
 import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
 import { humveeModel, tankModel } from './armor';
+import { webCarModel } from './webcar';
 import { apacheModel } from './apache';
 import { boatModel } from './boats';
 import { lampHalo } from '../building-mesh';
@@ -72,7 +73,7 @@ function clipZ(points: ZY[], a: number, b: number): ZY[] {
 }
 
 /** A small tire with a beveled tread, a painted rim and a hub nut on both faces. */
-export function wheelMesh(radius: number, width: number, rim: Color) {
+export function wheelMesh(radius: number, width: number, rim: Color, tire: Color = rubber) {
   const m = new MeshData();
   const w = width / 2;
   // 16 sides, with a vertex straight down so the tire sits on the ground at one radius.
@@ -84,7 +85,7 @@ export function wheelMesh(radius: number, width: number, rim: Color) {
     });
   m.tube(
     [ring(-w, radius * 0.84), ring(-w * 0.55, radius), ring(w * 0.55, radius), ring(w, radius * 0.84)],
-    rubber,
+    tire,
   );
   m.cylinder([-w - 0.006, 0, 0], [w + 0.006, 0, 0], radius * 0.56, radius * 0.56, 12, rim);
   m.cylinder([-w - 0.02, 0, 0], [w + 0.02, 0, 0], radius * 0.17, radius * 0.17, 8, shade(rim, -0.3));
@@ -193,7 +194,7 @@ interface CarShape {
   roofPaint?: Color;
 }
 
-const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank'>, (f: Frame) => CarShape> = {
+const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar'>, (f: Frame) => CarShape> = {
   maluch: (f) => ({
     front: f.zF + 0.07,
     back: f.zR - 0.07,
@@ -955,8 +956,9 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   if (spec.bike) return bikeModel(spec, paint);
   if (spec.style === 'humvee') return humveeModel(spec, paint);
   if (spec.style === 'tank') return tankModel(spec, paint);
+  if (spec.style === 'webcar') return webCarModel(spec, paint);
   const f = frameOf(spec);
-  const s = shapes[spec.style as Exclude<CarStyle, BikeStyle | 'humvee' | 'tank'>](f);
+  const s = shapes[spec.style as Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar'>](f);
   // The lower body is one closed shell; the wheels' room to rise is measured against it.
   const shell = new MeshData();
   lowerBody(shell, f, s, spec.style, paint);

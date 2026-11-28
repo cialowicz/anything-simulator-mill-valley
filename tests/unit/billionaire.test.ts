@@ -195,7 +195,7 @@ describe('the grappling gun', () => {
 describe('the Nightcar', () => {
   it('comes when Brooding Benevolent Billionaire calls, beside him, and comes again after he walks away', () => {
     const { game } = town();
-    expect(game.callNightcar()).toBe(true);
+    expect(game.callCar()).toBe(true);
     const car = game.entry('nightcar')!;
     expect(car.model).toBe('nightcar');
     const at = car.physics.body.position;
@@ -205,13 +205,13 @@ describe('the Nightcar', () => {
     expect(car.loadout?.weapon).toBe('guns');
     run(game, 0.5);
     Object.assign(game.walker, { x: -40, z: -60 });
-    expect(game.callNightcar()).toBe(true);
+    expect(game.callCar()).toBe(true);
     const back = game.entry('nightcar')!.physics.body.position;
     expect(Math.hypot(back.x - -40, back.z - -60)).toBeLessThan(8);
     // Nobody else can.
     const other = town().game;
     other.hero = 'steelsuit';
-    expect(other.callNightcar()).toBe(false);
+    expect(other.callCar()).toBe(false);
     expect(other.entry('nightcar')).toBeUndefined();
   });
 

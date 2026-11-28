@@ -12,7 +12,7 @@ import { Plane } from '../physics/plane';
 import { Boat } from '../physics/boat';
 import { poseFootprint } from '../gameplay/town';
 import { Ragdoll } from '../gameplay/ragdoll';
-import { specs, type ModelId } from '../gameplay/vehicles';
+import { ridesInView, specs, type ModelId } from '../gameplay/vehicles';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import { boatModel, carModel, planeModel, type VehicleModel } from '../world/models';
@@ -446,7 +446,7 @@ export class RemotePlayers implements Rides {
     }
     r.vehicle.update(dt, p, this.world, eye);
     const spec = specs[model];
-    const saddle = (spec.kind === 'car' && spec.bike) || spec.kind === 'boat' ? r.vehicle.saddle : null;
+    const saddle = ridesInView(spec) ? r.vehicle.saddle : null;
     if (saddle && spec.kind !== 'plane') r.walker.ride(dt, saddle, spec.style, p.speed, spec.kind === 'car' ? spec.wheelRadius : 1);
     else r.walker.person.visible = false;
   }

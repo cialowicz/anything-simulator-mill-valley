@@ -64,7 +64,7 @@ test('play as Wolfclaw: pick him in the menu, keep him after a reload, slash som
   expect((await heroOf(page)).look.suit).toBeUndefined();
 });
 
-test('play as Webshot: web someone into a cocoon, then swing up off the street and land', async ({ page, browserName }) => {
+test('play as Webshot: web someone into a cocoon, swing up off the street and land, then call the Webcar and drive it', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low', async () => {
     await page.locator('#play-as [data-mode="hero"]').click();
@@ -124,6 +124,27 @@ test('play as Webshot: web someone into a cocoon, then swing up off the street a
   expect(Math.hypot(end.x - start.x, end.z - start.z)).toBeGreaterThan(10);
   expect(end.air).toBe(false);
   expect(end.fling).toBeNull();
+
+  // Back on the street, F calls the Webcar beside him; E gets in, and he sits in the middle
+  // of it in plain view.
+  await page.evaluate((at) => Object.assign((window as unknown as { simulator: Sim }).simulator.game.walker, at), start);
+  await advanceTime(page, 200);
+  await page.keyboard.press('KeyF');
+  await advanceTime(page, 300);
+  await expect(page.locator('#prompt')).toContainText('Here comes the Webcar');
+  await advanceTime(page, 2300);
+  await expect(page.locator('#prompt')).toContainText('Enter Webcar');
+  await page.keyboard.press('KeyE');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.mode)).toBe('webcar');
+  await advanceTime(page, 500);
+  const seated = await page.evaluate(() => {
+    const { walker, vehicles } = (window as unknown as { simulator: { walker: import('../../src/engine/actors').WalkerActor; vehicles: Map<string, import('../../src/engine/actors').PlayerVehicleActor> } }).simulator;
+    const car = vehicles.get('webcar')!.entity.getPosition();
+    const body = walker.person.root;
+    return { shown: body.enabled, off: Math.hypot(body.getPosition().x - car.x, body.getPosition().z - car.z) };
+  });
+  expect(seated.shown).toBe(true);
+  expect(seated.off).toBeLessThan(1);
 });
 
 test('play as Steelsuit: take off from a jump, climb, land, and knock someone over with a blaster', async ({ page, browserName }) => {
