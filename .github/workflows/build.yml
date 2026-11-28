@@ -104,3 +104,30 @@ jobs:
           name: anything-simulator
           path: dist/
           if-no-files-found: error
+
+  # The game at https://<owner>.github.io/<repo>/, from the build the browser tests passed.
+  deploy:
+    needs: e2e
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    # Deploys take turns rather than overlap.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/
+      - id: deployment
+        uses: actions/deploy-pages@v5
