@@ -204,7 +204,8 @@ test('fly the jet pack: Swift starts the Runway Rings, Space lifts off and burns
   await advanceTime(page, 200);
   await expect(page.locator('#mode')).toHaveText(/Jet pack/);
   await page.evaluate(() => ((window as unknown as { simulator: Sim }).simulator.game.jetpack!.pack.fuel = 0.5));
-  await advanceTime(page, 200);
+  // Once the strap-on hint has gone (3 s).
+  await advanceTime(page, 3200);
   await expect(page.locator('#prompt')).toHaveText('G · Hang it on the rack');
   await page.keyboard.press('g');
   await advanceTime(page, 200);
