@@ -140,6 +140,7 @@
 - [Recruits](specs/29-police.md#recruits) — Ask up to two officers at the station along: they follow you with pistols drawn, ride in your car, shoot monsters, and go back when you send them or get busted.
 - [Taxi and ambulance jobs](specs/42-jobs.md) — Lou at the gas station hands out taxi shifts (pick up fares at the curb, drive them to real places for stars) and Dana the paramedic sends you after hurt hikers to bring back to the fire station.
 - [Seaplane tours and cargo drops](specs/42-jobs.md#seaplane-tours) — Captain Mara on the seaplane dock sends you on low sightseeing loops past three landmarks and back to land by the dock; Jo the loadmaster has you fly the C-130 to drop zones and push crates out the open ramp on parachutes (F, or Drop on a touch screen).
+- [The sergeant's missions](specs/42-jobs.md#the-sergeants-missions) — Sergeant Ortiz at the station gives Getaway (stop the robbers' car), Escort (keep the armored van moving to the bank through a zombie ambush) and Roadblock (park across the road before the speeder arrives), in turn.
 
 ## In progress
 
@@ -168,7 +169,7 @@ Vehicles, the coast and the police, in phases with a check-in after each:
 4. ~~A four-propeller cargo plane: a rear ramp to drive a car or bike in and out, and a parachute to jump out the open ramp.~~ Done, with solid, knockable street furniture, rustling bushes, the rudder on A/D, no cars spawning in bushes, and parked cars around town.
 5. ~~Police cars in traffic and at the Mill Valley Police Department, drivable with lights and siren, and officers on foot.~~ Done.
 6. ~~Wanted and jail. A cop who sees you going 75% over the limit says "Pull over!": stop within 5 s for a warning, or it's a chase. Carjacking, attacking police or hitting townspeople in a cop's sight start a chase at once. Chases escalate (more cars at 30 s, roadblocks at 60 s, ramming at 90 s); nobody shoots. Caught = kept stopped beside a cop for 3 s; escape = out of sight for 20 s. Jail is a cell at the station with a 1-minute countdown; your car goes home, an activity in progress ends. No chases in the air.~~ Done.
-7. ~~Recruit up to 2 officers at the station who follow you, ride along and fight monsters (they leave if you're busted)~~ Done; next, a sergeant's missions: Getaway, Escort and Roadblock.
+7. ~~Recruit up to 2 officers at the station who follow you, ride along and fight monsters (they leave if you're busted), and a sergeant's missions: Getaway, Escort and Roadblock.~~ Done.
 
 Playing together on the home network, in phases with a check-in after each:
 

@@ -1,15 +1,16 @@
 // Things to do besides the story: time trials on real roads for medals, finding Maya's dog
 // Biscuit, delivering pizzas for Chef Gio, and photographing the views. One runs at a time,
 // and records, rescues, deliveries and photos are saved in the browser.
+import { missionNames, missionOrder, type MissionId } from './missions';
 import { distanceText } from './units';
 import type { Line } from './dialogue';
 import type { ActivityMap, Gate, PhotoSpot } from './activity-map';
 
 export type Medal = 'gold' | 'silver' | 'bronze';
-export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo'] as const;
+export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo', 'ortiz'] as const;
 export type GiverId = (typeof giverIds)[number];
 
-export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana', mara: 'Captain Mara', jo: 'Jo' };
+export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana', mara: 'Captain Mara', jo: 'Jo', ortiz: 'Sergeant Ortiz' };
 
 /** Which job each giver hands out, beyond Maya's and Gio's. */
 const jobOf = { lou: 'taxi', dana: 'ambulance', mara: 'tours', jo: 'drops' } as const;
@@ -51,6 +52,8 @@ export interface ActivityHost {
   wind?: { x: number; z: number };
   /** The ground's height at (x, z). */
   groundAt?(x: number, z: number): number;
+  /** How wanted you are: the sergeant has no mission for you while it's more than 0. */
+  wantedStars?: number;
   /** Sets the vehicle you're driving down at rest at (x, z) facing `yaw`; false if it can't be. */
   placeVehicle(x: number, z: number, yaw: number): boolean;
 }
@@ -65,7 +68,18 @@ export interface ActivityProgress {
   ambulance: ShiftTotals;
   tours: ShiftTotals;
   drops: ShiftTotals;
+  /** The sergeant's missions won, of each kind, and whose turn is next (missions given so far). */
+  missions: Record<MissionId, number> & { turn: number };
   photos: string[];
+}
+
+/** The sergeant's missions, run against the game itself (specs/42-jobs.md#the-sergeants-missions). */
+export interface MissionRunner {
+  start(id: MissionId, host: ActivityHost): boolean;
+  /** Its outcome once it's over, else null. */
+  step(dt: number, host: ActivityHost): { won: boolean; message: string } | null;
+  objective(): { text: string; target: { x: number; z: number; label: string; radius?: number } } | null;
+  stop(host: ActivityHost): void;
 }
 
 export interface ShiftTotals {
@@ -117,7 +131,8 @@ type Running =
       done: number;
       stars: number;
     }
-  | { kind: 'drop'; zone: { x: number; z: number; name: string }; left: number; limit: number; done: number; stars: number; orders: number };
+  | { kind: 'drop'; zone: { x: number; z: number; name: string }; left: number; limit: number; done: number; stars: number; orders: number }
+  | { kind: 'mission'; id: MissionId };
 
 const freshProgress = (): ActivityProgress => ({
   trials: {},
@@ -127,6 +142,7 @@ const freshProgress = (): ActivityProgress => ({
   ambulance: { runs: 0, stars: 0, bestShift: 0 },
   tours: { runs: 0, stars: 0, bestShift: 0 },
   drops: { runs: 0, stars: 0, bestShift: 0 },
+  missions: { getaway: 0, escort: 0, roadblock: 0, turn: 0 },
   photos: [],
 });
 const isCount = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1e6;
@@ -167,6 +183,9 @@ export function loadActivityProgress(storage: StorageLike | undefined, map?: Act
     const t = raw[job] as Record<string, unknown> | undefined;
     if (t && isCount(t.runs) && isCount(t.stars) && isCount(t.bestShift)) out[job] = { runs: t.runs as number, stars: t.stars as number, bestShift: t.bestShift as number };
   }
+  const m = raw.missions as Record<string, unknown> | undefined;
+  if (m && [...missionOrder, 'turn'].every((k) => isCount(m[k])))
+    out.missions = { getaway: m.getaway as number, escort: m.escort as number, roadblock: m.roadblock as number, turn: m.turn as number };
   if (Array.isArray(raw.photos))
     out.photos = [...new Set(raw.photos.filter((id): id is string => typeof id === 'string' && (!map || map.photos.some((s) => s.id === id))))];
   return out;
@@ -265,6 +284,7 @@ export class Activities {
     if (id === 'gio') return r?.kind !== 'pizza';
     if (id === 'mara') return r?.kind !== 'tour';
     if (id === 'jo') return r?.kind !== 'drop';
+    if (id === 'ortiz') return r?.kind !== 'mission';
     return !(r?.kind === 'fare' && r.job === (id === 'lou' ? 'taxi' : 'ambulance'));
   }
 
@@ -331,6 +351,27 @@ export class Activities {
         { text: 'Wonderful! Hop into the Beaver or the Cub. The tourists will climb in with you.' },
       ];
     }
+    if (id === 'ortiz') {
+      if (r?.kind === 'mission') return [{ text: `Get moving, ${name}! That ${missionNames[r.id].toLowerCase()} won't handle itself.` }];
+      const next = missionOrder[this.progress.missions.turn % missionOrder.length];
+      const brief: Record<MissionId, string> = {
+        getaway: 'Robbers just hit the jewelry store and they are speeding off in a black sports car. Stop that car: wreck it or box it in!',
+        escort: "The armored van is taking the town's money to the bank, and there are zombies about. Keep it moving, and clear anything in its way.",
+        roadblock: 'A speeder is tearing down the road toward town. Park something across the road at the marked spot before they get there.',
+      };
+      const won = missionOrder.reduce((n, k) => n + this.progress.missions[k], 0);
+      return [
+        { text: won ? `${name}! The town's best deputy. ${won} mission${won > 1 ? 's' : ''} done.` : `I'm Sergeant Ortiz. We're short-handed today, and I could use a deputy.` },
+        {
+          text: brief[next],
+          choices: [
+            { label: "I'm on it!", next: 2 },
+            { label: 'Not now', next: 3 },
+          ],
+        },
+        { text: 'Good luck, deputy. Go!' },
+      ];
+    }
     if (id === 'jo') {
       if (r?.kind === 'drop') return [{ text: 'Ramp open with B, then F to push the crate out. Aim for the middle of the zone!' }];
       const t = this.progress.drops;
@@ -371,6 +412,7 @@ export class Activities {
     else if ((id === 'lou' || id === 'dana') && this.hasNews(id)) this.startFares(jobOf[id], host);
     else if (id === 'mara' && this.hasNews(id)) this.begin({ kind: 'tour', phase: 'board', sights: [], next: 0, left: 0, limit: 0, done: 0, stars: 0 }, host);
     else if (id === 'jo' && this.hasNews(id)) this.startDrop(host, 0, { done: 0, stars: 0 });
+    else if (id === 'ortiz' && this.hasNews(id)) this.startMission(host);
   }
 
   // -------------------------------------------------------------------------------------
@@ -385,6 +427,7 @@ export class Activities {
     if (r.kind === 'fare') this.endFares(r);
     if (r.kind === 'tour') this.endTotals('tours', r.done);
     if (r.kind === 'drop') this.endTotals('drops', r.done);
+    if (r.kind === 'mission') this.missions?.stop(host);
     if (r.kind === 'trial') this.again = { trial: r.trial, left: activityRules.trial.again };
     host.message(why, 3);
     this.onChange?.();
@@ -409,6 +452,7 @@ export class Activities {
     else if (r.kind === 'fare') this.fare(dt, host, r);
     else if (r.kind === 'tour') this.tour(dt, host, r);
     else if (r.kind === 'drop') this.dropping(dt, host, r);
+    else if (r.kind === 'mission') this.mission(dt, host, r);
     if (this.crate) this.fallCrate(dt, host);
     if (this.dog) this.biscuit(dt, host);
   }
@@ -937,6 +981,29 @@ export class Activities {
     this.endTotals('drops', r.done);
   }
 
+  // The sergeant's missions -----------------------------------------------------------
+
+  /** Runs the sergeant's missions, set by the game. */
+  missions?: MissionRunner;
+
+  private startMission(host: ActivityHost) {
+    if ((host.wantedStars ?? 0) > 0) return host.message("Come back when you're not on our list", 3);
+    const id = missionOrder[this.progress.missions.turn % missionOrder.length];
+    if (!this.missions?.start(id, host)) return host.message('No mission around here right now', 3);
+    this.begin({ kind: 'mission', id }, host);
+    host.message(`${missionNames[id]}!`, 2.5);
+  }
+
+  private mission(dt: number, host: ActivityHost, r: Extract<Running, { kind: 'mission' }>) {
+    const out = this.missions?.step(dt, host);
+    if (!out) return;
+    this.running = null;
+    if (out.won) this.progress.missions[r.id]++;
+    this.progress.missions.turn++;
+    host.message(out.message, 4);
+    this.save();
+  }
+
   // Photos ----------------------------------------------------------------------------
 
   /** P: a photo if you're at a spot facing its subject; otherwise a hint. */
@@ -993,6 +1060,7 @@ export class Activities {
       const s = r.sights[r.next];
       return { text: `Fly low past ${s.name} (${r.next + 1} / ${r.sights.length}) · ${clock}`, target: { x: s.x, z: s.z, label: s.name, radius: T.see } };
     }
+    if (r.kind === 'mission') return this.missions?.objective() ?? null;
     if (r.kind === 'drop') {
       const D = activityRules.drop;
       return {
@@ -1036,6 +1104,7 @@ export class Activities {
       rescues: p.rescues ? `Biscuit found ${p.rescues} time${p.rescues > 1 ? 's' : ''}` : 'Biscuit is safe at home (for now)',
       pizzas: p.pizzas.delivered ? `${p.pizzas.delivered} pizza${p.pizzas.delivered > 1 ? 's' : ''} delivered · ${p.pizzas.stars} stars · best shift ${p.pizzas.bestShift}` : 'No pizzas delivered yet',
       taxi: p.taxi.runs ? `${p.taxi.runs} fare${p.taxi.runs > 1 ? 's' : ''} driven · ${p.taxi.stars} stars · best shift ${p.taxi.bestShift}` : 'No fares driven yet',
+      missions: missionOrder.some((k) => p.missions[k]) ? `Missions for Sergeant Ortiz: ${missionOrder.map((k) => `${missionNames[k]} ${p.missions[k]}`).join(' · ')}` : 'No missions for Sergeant Ortiz yet',
       tours: p.tours.runs ? `${p.tours.runs} seaplane tour${p.tours.runs > 1 ? 's' : ''} flown · ${p.tours.stars} stars · best shift ${p.tours.bestShift}` : 'No seaplane tours flown yet',
       drops: p.drops.runs ? `${p.drops.runs} crate${p.drops.runs > 1 ? 's' : ''} dropped · ${p.drops.stars} stars · best shift ${p.drops.bestShift}` : 'No cargo dropped yet',
       ambulance: p.ambulance.runs ? `${p.ambulance.runs} hiker${p.ambulance.runs > 1 ? 's' : ''} rescued · ${p.ambulance.stars} stars · best shift ${p.ambulance.bestShift}` : 'No hikers rescued yet',

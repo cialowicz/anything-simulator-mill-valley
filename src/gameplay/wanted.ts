@@ -286,8 +286,8 @@ export function jailCell(station: Station, world: CellGround, avoid: { x: number
   return null;
 }
 
-/** How a chasing cruiser is doing: its route, and backing out after getting stuck. */
-interface Driver {
+/** How a car driven by the game is doing: its route, and backing out after getting stuck (chasing cruisers, and the sergeant's missions' cars). */
+export interface Driver {
   stuck: number;
   reverse: number;
   lost: number;
@@ -331,6 +331,72 @@ export function pursue(car: Car, goal: { x: number; z: number }, goalSpeed: numb
   want = Math.min(want, most, car.spec.topSpeed);
   const e = want - speed;
   return e >= 0 ? { throttle: clamp(e * 0.4, 0, 1), brake: 0, steer, handbrake: false } : { throttle: 0, brake: clamp(-e * 0.4, 0, 1), steer, handbrake: false };
+}
+
+/**
+ * Far from where it's headed, a car the game drives follows the roads: toward a point a little
+ * way along its route, slowing for the bends ahead. Null when it should drive straight at the
+ * target (within `direct` m, or without a route). `mayPlan` says whether it may plan a route now.
+ */
+export function followRoute(
+  car: Car,
+  d: Driver,
+  target: Point,
+  dt: number,
+  o: { route?: (from: Point, to: Point) => Point[] | null; direct: number; replan: number; mayPlan: () => boolean },
+): CarControls | null {
+  const pos = car.body.position;
+  if (!o.route || Math.hypot(target.x - pos.x, target.z - pos.z) <= o.direct) return null;
+  d.replan -= dt;
+  const moved = !d.routeTo || Math.hypot(d.routeTo.x - target.x, d.routeTo.z - target.z) > 40;
+  if ((!d.route || d.replan <= 0 || moved) && o.mayPlan()) {
+    d.route = o.route({ x: pos.x, z: pos.z }, { x: target.x, z: target.z });
+    d.routeTo = { x: target.x, z: target.z };
+    d.along = 0;
+    d.replan = o.replan;
+  }
+  const route = d.route;
+  if (!route || route.length < 2) return null;
+  // Where it is along the route: the nearest point on the next few segments.
+  let seg = Math.max(1, d.along),
+    bestD = Infinity,
+    from: Point = route[0];
+  for (let i = Math.max(1, d.along); i < Math.min(route.length, d.along + 40); i++) {
+    const a = route[i - 1],
+      b = route[i];
+    const dx = b.x - a.x,
+      dz = b.z - a.z;
+    const t = clamp(((pos.x - a.x) * dx + (pos.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+    const px = a.x + dx * t,
+      pz = a.z + dz * t;
+    const dd = Math.hypot(pos.x - px, pos.z - pz);
+    if (dd < bestD) {
+      bestD = dd;
+      seg = i;
+      from = { x: px, z: pz };
+    }
+  }
+  d.along = seg;
+  // Aim a little way on along the route from there, farther at speed.
+  let left = 8 + Math.abs(car.speed) * 0.6;
+  let aim = from;
+  for (let i = seg; i < route.length && left > 0; i++) {
+    const a = i === seg ? from : route[i - 1],
+      b = route[i];
+    const step = Math.hypot(b.x - a.x, b.z - a.z);
+    if (step >= left) {
+      const t = left / (step || 1);
+      aim = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+      left = 0;
+    } else {
+      left -= step;
+      aim = b;
+    }
+  }
+  // Slow for the bends coming up.
+  const bend = bendAhead(route, seg, from, 25 + Math.abs(car.speed) * 1.5);
+  const most = bend > 1.2 ? 9 : bend > 0.6 ? 14 : bend > 0.3 ? 22 : car.spec.topSpeed;
+  return pursue(car, aim, most, 0, most);
 }
 
 export class Wanted {
@@ -686,64 +752,19 @@ export class Wanted {
     car.controls = controls;
   }
 
-  /**
-   * Far from where it's headed, a cruiser follows the roads: toward a point a little way along
-   * its route, slowing for the bends ahead. Null when it should drive straight at the target.
-   */
+  /** A chasing cruiser follows the roads when it's far from where it's headed. */
   private followRoute(car: Car, d: Driver, target: Point, dt: number): CarControls | null {
-    const pos = car.body.position;
-    if (!this.roads.route || Math.hypot(target.x - pos.x, target.z - pos.z) <= wantedRules.direct) return null;
-    d.replan -= dt;
-    const moved = !d.routeTo || Math.hypot(d.routeTo.x - target.x, d.routeTo.z - target.z) > 40;
-    if ((!d.route || d.replan <= 0 || moved) && !this.planned) {
-      this.planned = true;
-      d.route = this.roads.route({ x: pos.x, z: pos.z }, { x: target.x, z: target.z });
-      d.routeTo = { x: target.x, z: target.z };
-      d.along = 0;
-      d.replan = wantedRules.replan;
-    }
-    const route = d.route;
-    if (!route || route.length < 2) return null;
-    // Where it is along the route: the nearest point on the next few segments.
-    let seg = Math.max(1, d.along),
-      bestD = Infinity,
-      from: Point = route[0];
-    for (let i = Math.max(1, d.along); i < Math.min(route.length, d.along + 40); i++) {
-      const a = route[i - 1],
-        b = route[i];
-      const dx = b.x - a.x,
-        dz = b.z - a.z;
-      const t = clamp(((pos.x - a.x) * dx + (pos.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
-      const px = a.x + dx * t,
-        pz = a.z + dz * t;
-      const dd = Math.hypot(pos.x - px, pos.z - pz);
-      if (dd < bestD) {
-        bestD = dd;
-        seg = i;
-        from = { x: px, z: pz };
-      }
-    }
-    d.along = seg;
-    // Aim a little way on along the route from there, farther at speed.
-    let left = 8 + Math.abs(car.speed) * 0.6;
-    let aim = from;
-    for (let i = seg; i < route.length && left > 0; i++) {
-      const a = i === seg ? from : route[i - 1],
-        b = route[i];
-      const step = Math.hypot(b.x - a.x, b.z - a.z);
-      if (step >= left) {
-        const t = left / (step || 1);
-        aim = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
-        left = 0;
-      } else {
-        left -= step;
-        aim = b;
-      }
-    }
-    // Slow for the bends coming up.
-    const bend = bendAhead(route, seg, from, 25 + Math.abs(car.speed) * 1.5);
-    const most = bend > 1.2 ? 9 : bend > 0.6 ? 14 : bend > 0.3 ? 22 : car.spec.topSpeed;
-    return pursue(car, aim, most, 0, most);
+    return followRoute(car, d, target, dt, {
+      route: this.roads.route,
+      direct: wantedRules.direct,
+      replan: wantedRules.replan,
+      // One new route a step between all the cruisers.
+      mayPlan: () => {
+        if (this.planned) return false;
+        this.planned = true;
+        return true;
+      },
+    });
   }
 
   /** Caught: off to the cell, your vehicle home, the chase over. */

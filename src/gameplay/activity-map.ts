@@ -5,6 +5,7 @@ import { Kind, type Edge, type MillValley, type Point } from '../world/map';
 import { clearSpot } from './story-map';
 import type { Layout } from './fleet';
 import { seaplaneAnchor } from './seaplane-base';
+import { policeStation } from './police';
 
 export interface Gate extends Point {
   /** Pass within this distance of the gate's center. */
@@ -53,6 +54,8 @@ export interface ActivityMap {
   /** Captain Mara on the seaplane dock, and Jo beside the C-130 (specs/42-jobs.md). */
   mara: Point & { yaw: number; shop: string };
   jo: Point & { yaw: number; shop: string };
+  /** Sergeant Ortiz just out from the police station's door (specs/42-jobs.md#the-sergeants-missions). */
+  ortiz: Point & { yaw: number; shop: string };
   /** Named sights a seaplane tour flies past: peaks, viewpoints and attractions. */
   sights: (Point & { name: string })[];
   /** Cargo drop zones: parks, playgrounds and meadows on dry land, with names. */
@@ -363,5 +366,9 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
     zones.push({ ...c, name: a.name });
   }
   for (const g of playgrounds) if (g.name && world.terrain.heightAt(g.x, g.z) > 1 && !zones.some((z) => dist(z, g) < 300)) zones.push({ x: g.x, z: g.z, name: g.name });
-  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones };
+  // Sergeant Ortiz a few steps out from the station's door, facing the street.
+  const station = policeStation(world);
+  const door = station?.door ?? { x: 40, z: -40, yaw: 0 };
+  const ortiz = { x: door.x - Math.sin(door.yaw) * 3, z: door.z - Math.cos(door.yaw) * 3, yaw: door.yaw, shop: station?.name ?? 'the police station' };
+  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz };
 }

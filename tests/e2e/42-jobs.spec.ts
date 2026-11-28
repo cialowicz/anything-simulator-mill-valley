@@ -127,3 +127,36 @@ test('drop a crate for Jo: the C-130 over the zone, ramp open, and F pushes it o
   for (let i = 0; i < 20 && (await page.evaluate(() => !!(window as unknown as { simulator: Sim }).simulator.activities.crate)); i++) await advanceTime(page, 3000);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.progress.drops.runs)).toBe(1);
 });
+
+test("Sergeant Ortiz's getaway: the robbers' black car speeds off on the roads, and pulls over once wrecked", async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 300);
+  const ortiz = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.map.ortiz);
+  await page.evaluate((o) => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.travel({ x: o.x + 1.5, z: o.z, yaw: Math.PI / 2 });
+  }, ortiz);
+  await advanceTime(page, 600);
+  await agree(page, 'Sergeant Ortiz', "I'm on it!");
+  await advanceTime(page, 200);
+  await expect(page.locator('#objective')).toHaveText(/Getaway · stop the black sports car/);
+  const robber = () =>
+    page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      const e = game.vehicles.find((v) => v.mission);
+      return e ? { x: e.physics.body.position.x, z: e.physics.body.position.z, speed: e.physics.speed } : null;
+    });
+  const start = (await robber())!;
+  await advanceTime(page, 3000);
+  const later = (await robber())!;
+  expect(Math.hypot(later.x - start.x, later.z - start.z)).toBeGreaterThan(15);
+  // Wrecked: it pulls over and the robbers are caught.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.vehicles.find((v) => v.mission)!.condition = 20;
+  });
+  for (let i = 0; i < 20 && (await robber()); i++) await advanceTime(page, 500);
+  expect(await robber()).toBeNull();
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.progress.missions.getaway)).toBe(1);
+});

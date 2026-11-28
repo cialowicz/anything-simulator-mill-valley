@@ -37,6 +37,7 @@ class Host implements ActivityHost {
   }
   placed: { x: number; z: number; yaw: number }[] = [];
   aircraft: ActivityHost['aircraft'] = undefined;
+  wantedStars = 0;
   wind = { x: 0, z: 0 };
   groundAt() {
     return 0;
@@ -557,6 +558,39 @@ describe('cargo drops', () => {
     expect(a.running).toBeNull();
     expect(loadActivityProgress(storage).drops).toMatchObject({ runs: 3, stars: 3, bestShift: 3 });
     expect(activityRules.drop.chute).toBe(2);
+  });
+});
+
+describe("the sergeant's missions in the activities", () => {
+  it('Sergeant Ortiz at the station gives Getaway, Escort and Roadblock in turn, and not while you are wanted', () => {
+    const storage = new Memory();
+    const host = new Host();
+    const a = new Activities(map, { storage });
+    const started: string[] = [];
+    let outcome: { won: boolean; message: string } | null = null;
+    a.missions = {
+      start: (id) => (started.push(id), true),
+      step: () => outcome,
+      objective: () => ({ text: 'Mission', target: { x: 0, z: 0, label: 'Here' } }),
+      stop: () => {},
+    };
+    host.at({ x: map.ortiz.x + 1, z: map.ortiz.z });
+    expect(a.talkable(host)?.id).toBe('ortiz');
+    host.wantedStars = 2;
+    a.finishTalk('ortiz', host, true);
+    expect(a.running).toBeNull();
+    expect(host.messages).toContain("Come back when you're not on our list");
+    host.wantedStars = 0;
+    for (const won of [true, false, true]) {
+      a.finishTalk('ortiz', host, true);
+      expect(a.objective(host)?.text).toBe('Mission');
+      outcome = { won, message: won ? 'Won!' : 'Lost!' };
+      run(a, host, 0.2);
+      outcome = null;
+      expect(a.running).toBeNull();
+    }
+    expect(started).toEqual(['getaway', 'escort', 'roadblock']);
+    expect(loadActivityProgress(storage).missions).toMatchObject({ getaway: 1, escort: 0, roadblock: 1, turn: 3 });
   });
 });
 
