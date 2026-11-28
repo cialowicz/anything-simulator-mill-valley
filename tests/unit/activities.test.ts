@@ -778,6 +778,43 @@ describe('flight challenges with Wren (specs/43-flight-challenges.md)', () => {
     expect(a.canRetry(host)).toBe(false);
   });
 
+  it('puts Kestrel on Richardson Bay Airfield\'s apron by the gyrocopter, with only its three challenges', () => {
+    const a = new Activities(map, { storage: new Memory() });
+    const gyro = layout.vehicles.find((v) => v.model === 'gyro')!;
+    expect(dist(map.kestrel, gyro)).toBeLessThan(15);
+    const arrival = layout.places.find((p) => p.name === 'Richardson Bay Airfield')!.place;
+    expect(dist(map.kestrel, arrival)).toBeLessThan(60);
+    const host = new Pilot();
+    host.at(map.kestrel);
+    expect(a.talkable(host)?.id).toBe('kestrel');
+    expect(a.hasNews('kestrel')).toBe(true);
+    const lines = a.conversation('kestrel', 'Sam');
+    expect(lines[0].choices!.map((c) => c.label)).toEqual(['1. Bay Circuit', '2. Marsh Sweep', '3. Fort Baker Run', 'Maybe later']);
+    expect(lines).toHaveLength(4);
+    // Wren still lists only the glider's.
+    expect(a.conversation('wren', 'Sam')[0].choices!.map((c) => c.label)).toEqual(['1. Lookout Glide', '2. Thermal Climb', '3. Coast Run', 'Maybe later']);
+  });
+
+  it("starts Kestrel's challenge you pick in the gyrocopter: on the runway, or for the Marsh Sweep in the air", () => {
+    const a = new Activities(map, { storage: new Memory() });
+    const host = new Pilot();
+    host.at(map.kestrel);
+    const index = (id: string) => map.courses.findIndex((c) => c.id === id);
+    a.finishTalk('kestrel', host, false, 1);
+    expect(host.starts).toEqual([{ id: 'gyro', start: map.courses[index('bayCircuit')].start }]);
+    expect((a.running as { course: number }).course).toBe(index('bayCircuit'));
+    expect(a.objective(host)!.text).toContain('Bay Circuit');
+    a.finishTalk('kestrel', host, false, 2);
+    expect(host.starts[1].start.y).toBe(150);
+    expect(a.objective(host)!.text).toContain('0 / 10 balloons');
+    a.finishTalk('kestrel', host, false, 3);
+    expect((a.running as { course: number }).course).toBe(index('fortBakerRun'));
+    // And R flies it again, in the gyrocopter.
+    expect(a.retry(host)).toBe(true);
+    expect(host.starts.at(-1)!.id).toBe('gyro');
+    expect(a.journal().challenges).toHaveLength(6);
+  });
+
   it('abandons the run when you leave the glider', () => {
     const a = new Activities(map, { storage: new Memory() });
     const host = wrenAt();

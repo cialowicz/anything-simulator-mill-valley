@@ -7,8 +7,11 @@ import type { Lookout } from '../world/lookout';
 import type { AirSpec } from './air';
 import type { Medal } from './activities';
 
-export type ChallengeId = 'lookoutGlide' | 'thermalClimb' | 'coastRun';
-export const challengeIds: readonly ChallengeId[] = ['lookoutGlide', 'thermalClimb', 'coastRun'];
+export type ChallengeId = 'lookoutGlide' | 'thermalClimb' | 'coastRun' | 'bayCircuit' | 'marshSweep' | 'fortBakerRun';
+export const challengeIds: readonly ChallengeId[] = ['lookoutGlide', 'thermalClimb', 'coastRun', 'bayCircuit', 'marshSweep', 'fortBakerRun'];
+
+/** The aircraft a challenge is flown in, by its vehicle id. */
+export type ChallengeCraft = 'glider' | 'gyro';
 
 /** A hoop standing across the route: its middle, the way through it (a level unit vector) and its radius inside. */
 export interface Ring {
@@ -29,7 +32,7 @@ export interface Point3 {
 export interface Course {
   id: ChallengeId;
   name: string;
-  craft: 'glider';
+  craft: ChallengeCraft;
   level: 1 | 2 | 3;
   /** What the instructor says about it. */
   briefing: string;
@@ -38,8 +41,8 @@ export interface Course {
   rings: Ring[];
   balloons: Point3[];
   air: AirSpec;
-  /** The bullseye to land on, its middle on the ground. */
-  target?: Point3;
+  /** The bullseye to land on, its middle on the ground, and its radius: landing points fall to none at its edge. */
+  target?: Point3 & { radius: number };
   /** A height to reach, m above the sea. */
   climb?: number;
   /** Points for each part; they add up to 100. */
@@ -53,8 +56,13 @@ export const challengeRules = {
   ring: 7,
   /** Fly within this many meters of a balloon to pop it: about the glider's half-span. */
   balloon: 5,
-  /** The target's radius: landing points fall to none here. */
+  /** The glider's targets' radius: landing points fall to none here. */
   target: 25,
+  /** The gyrocopter's targets' radius: it lands short. */
+  gyroTarget: 15,
+  /** The gyrocopter's par speed, m/s, and the time allowed to take off and land, s. */
+  gyroPar: 30,
+  gyroGround: 40,
   /** A touchdown under this sink is soft; firmer ones get `firm` of the landing points. */
   soft: 1.5,
   firm: 0.7,
@@ -106,7 +114,8 @@ export function scoreParts(course: Course, o: Outcome): Parts {
   const balloons = course.balloons.length ? (p.balloons * o.balloons) / course.balloons.length : 0;
   const climb = o.climbed ? p.climb : 0;
   const time = o.time === null ? 0 : p.time * Math.min(1, Math.max(0, 2 - o.time / course.par));
-  const landing = o.landing ? p.landing * Math.max(0, 1 - o.landing.distance / r.target) * (o.landing.sink < r.soft ? 1 : r.firm) : 0;
+  const radius = course.target?.radius ?? r.target;
+  const landing = o.landing ? p.landing * Math.max(0, 1 - o.landing.distance / radius) * (o.landing.sink < r.soft ? 1 : r.firm) : 0;
   const parts = { rings: tenth(rings), balloons: tenth(balloons), climb: tenth(climb), time: tenth(time), landing: tenth(landing) };
   return { ...parts, total: Math.round(rings + balloons + climb + time + landing) };
 }
@@ -189,7 +198,7 @@ export class ChallengeRun {
 
   private end(reason: Ended['reason']) {
     const landing = reason === 'landed' ? this.landing() : null;
-    const onTarget = landing !== null && landing.distance < challengeRules.target;
+    const onTarget = landing !== null && landing.distance < (this.course.target?.radius ?? challengeRules.target);
     const timed = reason === 'climbed' || (reason === 'landed' && onTarget);
     const parts = scoreParts(this.course, {
       rings: this.ringsFlown,
@@ -261,8 +270,13 @@ function project(world: MillValley, lat: number, lon: number) {
 /** The ground's height under (x, z). */
 const groundOf = (world: MillValley) => (x: number, z: number) => world.terrain.heightAt(x, z);
 
-/** The hang glider's three challenges, from Gardner Lookout. */
+/** Every flight challenge: the hang glider's from Gardner Lookout, then the gyrocopter's from Richardson Bay Airfield. */
 export function flightCourses(world: MillValley, lookout: Lookout | null): Course[] {
+  return [...gliderCourses(world, lookout), ...gyroCourses(world)];
+}
+
+/** The hang glider's three challenges, from Gardner Lookout. */
+function gliderCourses(world: MillValley, lookout: Lookout | null): Course[] {
   if (!lookout) return [];
   const ground = groundOf(world);
   const top = lookout.summit;
@@ -270,7 +284,7 @@ export function flightCourses(world: MillValley, lookout: Lookout | null): Cours
   const onGround = (p: { x: number; z: number }): Point3 => ({ x: p.x, y: ground(p.x, p.z), z: p.z });
 
   // Lookout Glide: down the south-east face and over the valley to Bayfront Park's ball field.
-  const bayfront = onGround(project(world, 37.89878, -122.52734));
+  const bayfront = { ...onGround(project(world, 37.89878, -122.52734)), radius: challengeRules.target };
   const east = lookout.east;
   const glideRings = [300, 900, 1500, 2100, 2700, 3300, 3900, 4500].map((d, i) => {
     const along = toward(east, 127, d);
@@ -323,7 +337,7 @@ export function flightCourses(world: MillValley, lookout: Lookout | null): Cours
 
   // Coast Run: off the west launch to Stinson Beach into a sea breeze, with ridge lift and two thermals.
   const west = lookout.west;
-  const stinson = onGround(project(world, 37.89459, -122.63725));
+  const stinson = { ...onGround(project(world, 37.89459, -122.63725)), radius: challengeRules.target };
   const coastWind = windFrom(247.5, 3);
   const line = (d: number) => {
     const l = Math.hypot(stinson.x - west.x, stinson.z - west.z);
@@ -351,6 +365,93 @@ export function flightCourses(world: MillValley, lookout: Lookout | null): Cours
   void yawFor;
   return [lookoutGlide, thermalClimb, coastRun];
 }
+
+/**
+ * The gyrocopter's three challenges (specs/43-flight-challenges.md#the-gyrocopters-challenges),
+ * from Richardson Bay Airfield's runway: a lap of the bay, balloons over Bothin Marsh, and a run
+ * down the Sausalito waterfront to Fort Baker's parade ground.
+ */
+function gyroCourses(world: MillValley): Course[] {
+  const field = world.airfields.find((f) => f.name === 'Richardson Bay Airfield' && !f.military);
+  if (!field) return [];
+  const ground = groundOf(world);
+  const r = challengeRules;
+  // The runway's south-east end, and the way up it toward the north-west.
+  const [a, b] = field.centerline;
+  const length = Math.hypot(b.x - a.x, b.z - a.z);
+  const up = { x: (b.x - a.x) / length, z: (b.z - a.z) / length };
+  const yaw = Math.atan2(-up.x, -up.z);
+  const start = { x: a.x + up.x * 40, z: a.z + up.z * 40, yaw };
+  const runwayTarget = { x: a.x + (b.x - a.x) / 3, y: field.elevation, z: a.z + (b.z - a.z) / 3, radius: r.gyroTarget };
+  const over = (x: number, z: number, height: number): Point3 => ({ x, y: Math.max(ground(x, z), world.waterLevel) + height, z });
+  const par = (points: { x: number; z: number }[], speed = r.gyroPar) => Math.round(lengthOf(points) / speed + r.gyroGround);
+
+  // Bay Circuit: a lap of Richardson Bay, low over the water, and in on the final approach.
+  const final = { x: a.x - up.x * 600, z: a.z - up.z * 600 };
+  const lap = [over(4600, 1450, 45), over(4450, 2450, 50), over(5500, 4000, 40), over(6600, 4300, 40), over(6400, 3000, 45), over(final.x, final.z, 35)];
+  const bayCircuit: Course = {
+    id: 'bayCircuit',
+    name: 'Bay Circuit',
+    craft: 'gyro',
+    level: 1,
+    briefing: "Let the rotor spin up, take off up the runway, and fly a lap of the bay through the 6 rings, low over the water. Then put her down on the target painted on the runway. Still air today.",
+    start,
+    rings: ringsThrough(lap, start, runwayTarget),
+    balloons: [],
+    air: { thermals: [] },
+    target: runwayTarget,
+    parts: { rings: 40, balloons: 0, climb: 0, time: 20, landing: 40 },
+    par: par([start, ...lap, runwayTarget]),
+  };
+
+  // Marsh Sweep: ten balloons over Bothin Marsh and the shore, in any order, then back to the runway.
+  const sweepStart = { x: 4600, z: 2100, y: 150, speed: 30, yaw: yawFor(270) };
+  const marsh = [over(4150, 1750, 45), over(3300, 2150, 40), over(2700, 2400, 35), over(2300, 1900, 40), over(2000, 1450, 40), over(1750, 1050, 45), over(2250, 2700, 40), over(2900, 2900, 45), over(3500, 2700, 40), over(4050, 3100, 50)];
+  // Par along the nearest balloon each time.
+  const route: { x: number; z: number }[] = [sweepStart];
+  const left = [...marsh];
+  while (left.length) {
+    const q = route[route.length - 1];
+    left.sort((m, n) => Math.hypot(m.x - q.x, m.z - q.z) - Math.hypot(n.x - q.x, n.z - q.z));
+    route.push(left.shift()!);
+  }
+  const marshSweep: Course = {
+    id: 'marshSweep',
+    name: 'Marsh Sweep',
+    craft: 'gyro',
+    level: 2,
+    briefing: 'You start in the air over the bay. Pop the 10 balloons over Bothin Marsh and the shore, in any order. Slow right down to turn tight; she won\'t stall. Then land on the runway target. A light breeze from the west.',
+    start: sweepStart,
+    rings: [],
+    balloons: marsh,
+    air: { wind: windFrom(270, 4), thermals: [] },
+    target: runwayTarget,
+    parts: { rings: 0, balloons: 50, climb: 0, time: 20, landing: 30 },
+    par: par([...route, final, runwayTarget]),
+  };
+
+  // Fort Baker Run: down the bay and the Sausalito waterfront, round Cavallo Point, and in to Fort Baker.
+  const fort = { ...ground3(world, project(world, 37.834, -122.477)), radius: r.gyroTarget };
+  const waterfront = [over(4700, 1500, 50), over(4600, 2700, 45), over(5300, 3900, 40), over(5850, 4900, 30), over(6300, 5800, 30), over(6550, 6800, 35), over(6900, 7700, 35), over(6700, 8350, 40)];
+  const fortBakerRun: Course = {
+    id: 'fortBakerRun',
+    name: 'Fort Baker Run',
+    craft: 'gyro',
+    level: 3,
+    briefing: "A stiff wind off the ocean, right across the runway. Fly the 8 rings down the bay and along Sausalito's waterfront, round Cavallo Point, pop the balloons on the way, and land short on the target on Fort Baker's parade ground. Watch for sinking air off the hills.",
+    start,
+    rings: ringsThrough(waterfront, start, fort),
+    balloons: [over(5600, 4400, 35), over(6420, 6300, 40), over(6820, 8020, 45)],
+    air: { wind: windFrom(247.5, 6), thermals: [] },
+    target: fort,
+    parts: { rings: 40, balloons: 10, climb: 0, time: 20, landing: 30 },
+    par: par([start, ...waterfront, fort], 26),
+  };
+  return [bayCircuit, marshSweep, fortBakerRun];
+}
+
+/** A point on the ground. */
+const ground3 = (world: MillValley, p: { x: number; z: number }): Point3 => ({ x: p.x, y: world.terrain.heightAt(p.x, p.z), z: p.z });
 
 /** Saved bests, keeping only known challenges with whole scores 0–100 and the medal each earns. */
 export function loadChallenges(raw: unknown, ids: readonly string[] = challengeIds): Record<string, { best: number; medal: Medal | null }> {

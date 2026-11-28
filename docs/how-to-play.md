@@ -342,6 +342,16 @@ Up on the summit of Mt. Tamalpais's East Peak, at about 2,570 ft, stands **Gardn
 | **Thermal Climb** | Start in the air below the peak. Find the **thermals**, columns of rising air drawn as pale specks spiraling up, and circle in them to climb to 3,600 ft. A beep that speeds up tells you you're climbing. |
 | **Coast Run** | Off the west launch into a sea breeze: ride the thermals and the wind blowing up the slopes over the ridge to Stinson Beach, and land on the lawn behind the beach. |
 
+**The gyrocopter.** On Richardson Bay Airfield's apron, next to the helicopter, is an orange **gyrocopter**: an open two-seater with a long rotor on a mast overhead and a propeller pushing from behind. **Kestrel**, the gyro instructor, stands beside it with a blue **?** over him. The rotor isn't driven by the engine. Air flowing up through it keeps it turning, and it lifts only once it's turning fast. Climb in and wait a few seconds while the HUD's **rotor** reading climbs to 60%, then give it full throttle (**W**) and pull back: the airflow spins the rotor the rest of the way and it lifts off at about 45 mph. It flies like the airplanes, but it **can't stall**. Slow right down and it just sinks steeply, nose up, which makes for tight turns and very short landings.
+
+**Kestrel's challenges** start on the runway, except the Marsh Sweep, which starts in the air. Their bullseyes are smaller, 30 m across, because the gyrocopter lands so short.
+
+| Challenge | What to do |
+| --- | --- |
+| **Bay Circuit** | Take off and fly a lap of Richardson Bay through 6 rings, low over the water, then land on the target painted on the runway. |
+| **Marsh Sweep** | Pop 10 balloons floating low over Bothin Marsh and the shore, in any order, flying slowly to turn tight, then land back on the runway. |
+| **Fort Baker Run** | In a strong wind across the runway, fly 8 rings down the bay and along Sausalito's waterfront, round Cavallo Point, and land short on Fort Baker's parade ground. |
+
 Thermals and wind only blow during a challenge; free flights have still air.
 
 ## The police
@@ -428,6 +438,7 @@ The menu's **Controls** tab lists these too.
 | Driving | **W** gas, **S** brake then reverse, **A/D** steer, **Space** handbrake, **H** horn, click to fire car weapons. **L** runs a police cruiser's or fire engine's lights and siren. **E** gets out at any speed. **Delete** tows the car back, good as new. |
 | Flying | The mouse is the yoke: sideways rolls into a bank that stays, back (down) raises the nose. The wheel or **[ ]** trims, **C** centers the yoke, and the right button looks around. **W/S** set the throttle, **A/D** the rudder, **↓/↑** full nose up or down, **Space** brakes the wheels. **G** raises the gear (A-37B, C-130, F-16). In the C-130, **B** opens the ramp; in the AC-130, **K** takes the gunner's seat. In the air, **E** bails out and **E** again opens the parachute. |
 | Hang glider | The mouse as for flying (no rudder). On the ground **W** runs, **A/D** turn you and **S** or **Space** stops you. **R** flies a challenge again. |
+| Gyrocopter | As for flying. Wait for the rotor to spin up before the takeoff run. **R** flies a challenge again. |
 | Helicopter | **W/S** raise and lower the collective, which holds its setting. Look down to fly forward and up to slow down. The mouse turns it, **A/D** sidestep, and holding **Space** hovers. |
 | Boats | **W** ahead, **S** astern, **A/D** steer. In the sailboat, **W/S** haul the sail in and let it out, and **Space** runs the outboard. **R** turns a capsized boat upright. |
 | Armed vehicles | In a Humvee, tank, Apache or the fire engine, the gun follows your look: click to fire. In the F-16, click fires the Vulcan. **F** fires the Apache's rockets or the F-16's Sidewinder. |

@@ -149,6 +149,11 @@ describe('voices', () => {
     // The Beaver's big radial turns slower and deeper than the Cessna; the Cub's four a little quicker.
     expect(mixFor({ ...plane, plane: 'beaver' }).loops.piston.rate).toBeLessThan(mixFor(plane).loops.piston.rate);
     expect(mixFor({ ...plane, plane: 'cub' }).loops.piston.rate).toBeGreaterThan(mixFor(plane).loops.piston.rate);
+    // The gyrocopter's four turns quicker still, through a three-bladed pusher, and no jet.
+    const gyro = mixFor({ ...plane, plane: 'gyro' });
+    expect(gyro.loops.piston.rate).toBeGreaterThan(mixFor({ ...plane, plane: 'cub' }).loops.piston.rate);
+    expect(gyro.loops.jet.gain).toBe(0);
+    expect(gyro.prop.gain).toBeGreaterThan(0);
     // The helicopter: no sound with the rotor still, then a blade buzz near 41 Hz and a turbine whine at speed.
     const heli: SoundState = { ...plane, plane: 'md500' };
     const still = mixFor({ ...heli, throttle: 0, speed: 0 });

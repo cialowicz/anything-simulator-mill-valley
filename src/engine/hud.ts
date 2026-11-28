@@ -13,6 +13,7 @@ import { weaponStats } from '../gameplay/weapons';
 import { heroStats, powerStats } from '../gameplay/heroes';
 import { touchPrompt } from '../controls/touch-layout';
 import { Helicopter } from '../physics/helicopter';
+import { Gyro } from '../physics/gyro';
 import { surfaceLabel } from '../physics/world';
 import { waterName } from '../gameplay/water';
 import { gunOf } from '../gameplay/vehicles';
@@ -139,6 +140,8 @@ export function createHud(
       // The hang glider: run off a launch, glide, and land on your feet (specs/43-flight-challenges.md).
       const glider = Boolean(plane.spec.feet);
       if (glider) objective = plane.airborne ? 'Glide anywhere · land on your feet' : plane.landed ? 'Landed! · S to stop · E to unclip' : 'Run off the launch · hold W';
+      // The gyrocopter: let its rotor spin up before the takeoff run (specs/43-flight-challenges.md#the-gyrocopter).
+      if (plane instanceof Gyro && !plane.airborne && !plane.landed && plane.rotor < 0.95) objective = `Rotor ${Math.round(plane.rotor * 100)}% · let it spin up, then W throttle`;
       if (entry.complete) objective = 'Landing complete';
       if (plane.crashed) objective = plane.crashReason + ' · Press Delete';
       const p = game.active;
@@ -218,7 +221,9 @@ export function createHud(
       const condition = c && c.condition < 100 ? ` · ${Math.round(c.condition)}% condition` : '';
       // Retractable gear (specs/05-flight.md#retractable-gear).
       const gear = plane.spec.retract ? ` · ${plane.gear >= 1 ? 'Gear down' : plane.gear <= 0 ? 'Gear up' : 'Gear moving'}` : '';
-      set('details', `${heightText(p.y)} up · ${climbText(climb)} · ${power}${gear}${condition}`);
+      // A gyrocopter's rotor, while it isn't up to speed on the ground.
+      const rotor = plane instanceof Gyro && plane.onGround && plane.rotor < 0.95 ? ` · rotor ${Math.round(plane.rotor * 100)}%` : '';
+      set('details', `${heightText(p.y)} up · ${climbText(climb)} · ${power}${rotor}${gear}${condition}`);
     } else if (boat && c) {
       set('speed', speedText(p.speed));
       set('details', boatDetails(boat, game.water?.wind?.() ?? { x: 0, z: 0 }) + ` · ${Math.round(c.condition)}% condition`);

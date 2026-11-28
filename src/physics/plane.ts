@@ -123,7 +123,12 @@ export class Plane extends Vehicle {
   protected strikeReason = 'Hit the ground with a wing or the tail';
   /** Where a floatplane floats at rest: how deep its keels sit. */
   readonly draft: number;
-  private readonly stallAngle: number;
+  protected readonly stallAngle: number;
+  /**
+   * How much of its lift the wing gives: 1, except a gyrocopter's rotor, which lifts with the
+   * square of how fast it's turning (src/physics/gyro.ts).
+   */
+  protected liftShare = 1;
   /** Speed where the wing at maximum lift carries the weight. */
   readonly stallSpeed: number;
   private readonly rollRate: number;
@@ -368,9 +373,11 @@ export class Plane extends Vehicle {
       alpha = Math.atan2(-local.y, -local.z);
       beta = Math.atan2(local.x, -local.z);
       const flow = v.scale(1 / speed);
-      const lift = this.liftCoefficient(alpha);
+      const lift = this.liftCoefficient(alpha) * this.liftShare;
       const liftDir = body.right.cross(flow).normalize();
-      const drag = spec.dragZero * (1 - gearRules.dragCut * (1 - this.gear)) + spec.induced * lift * lift + (alpha > this.stallAngle ? 0.15 : 0);
+      // Past the critical angle a wing's drag jumps as it stalls; a rotor's grows steadily instead.
+      const past = alpha > this.stallAngle ? (spec.gyro ? 0.8 * (alpha - this.stallAngle) : 0.15) : 0;
+      const drag = spec.dragZero * (1 - gearRules.dragCut * (1 - this.gear)) + spec.induced * lift * lift + past;
       body.applyForce(
         liftDir
           .scale(q * spec.wingArea * lift)
@@ -379,8 +386,9 @@ export class Plane extends Vehicle {
       );
     }
     this.angleOfAttack = alpha;
-    this.stalled = speed > 3 && !this.onGround && alpha > this.stallAngle;
-    const cl = speed > 1 ? this.liftCoefficient(alpha) : 0;
+    // A gyrocopter's rotor never stalls.
+    this.stalled = !spec.gyro && speed > 3 && !this.onGround && alpha > this.stallAngle;
+    const cl = speed > 1 ? this.liftCoefficient(alpha) * this.liftShare : 0;
     // Control and stability moments, written as the rotation rates they settle toward. Their
     // authority grows with dynamic pressure, so the controls are soft slow and crisp at cruise.
     const reference = 0.5 * air * (this.stallSpeed * 1.2) ** 2;

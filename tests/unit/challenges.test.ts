@@ -7,6 +7,8 @@ import { ChallengeRun, challengeRules, flightCourses, loadChallenges, medalFor, 
 import { type Lookout } from '../../src/world/lookout';
 import { MovingAir } from '../../src/gameplay/air';
 import { Plane, mouseAim } from '../../src/physics/plane';
+import { Gyro } from '../../src/physics/gyro';
+import { clamp } from '../../src/physics/math';
 import { ObstacleGrid, lookoutProps } from '../../src/world/solids';
 import { V3 } from '../../src/physics/math';
 
@@ -24,7 +26,7 @@ function course(over: Partial<Course> = {}): Course {
     rings: [0, 1, 2, 3].map((i) => ({ x: 0, y: 100, z: -100 - 100 * i, dx: 0, dz: -1, radius: challengeRules.ring })),
     balloons: [],
     air: { thermals: [] },
-    target: { x: 0, y: 0, z: -800 },
+    target: { x: 0, y: 0, z: -800, radius: challengeRules.target },
     parts: { rings: 40, balloons: 0, climb: 0, time: 20, landing: 40 },
     par: 60,
     ...over,
@@ -86,6 +88,20 @@ describe('scoring', () => {
     expect(landing(25, 1)).toBe(0);
     expect(landing(40, 1)).toBe(0);
     expect(landing(0, 2.5)).toBe(28);
+  });
+
+  it("measures the landing against each target's own radius: the gyrocopter's 15 m", () => {
+    const c = course({ target: { x: 0, y: 0, z: -800, radius: 15 } });
+    const landing = (distance: number) => scoreParts(c, { rings: 4, balloons: 0, climbed: false, time: 60, landing: { distance, sink: 1 } }).landing;
+    expect(landing(7.5)).toBe(20);
+    expect(landing(15)).toBe(0);
+    // Off the target, the time doesn't count either.
+    const run = new ChallengeRun(course({ rings: [], target: { x: 0, y: 0, z: -800, radius: 15 } }));
+    const move = mover(run, { x: 0, y: 20, z: -700 });
+    move({ x: 0, y: 5, z: -770 }, { dt: 3 });
+    move({ x: 0, y: 0, z: -780 }, { onGround: true, sink: 1, speed: 0.2 });
+    expect(run.ended!.reason).toBe('landed');
+    expect(run.ended!.parts).toMatchObject({ landing: 0, time: 0 });
   });
 
   it('rounds the total, and gives medals from 50, 70 and 90', () => {
@@ -233,12 +249,16 @@ describe('on the real map', () => {
     }
   });
 
-  it('builds the three glider challenges, numbered by level', () => {
+  it("builds the glider's and the gyrocopter's challenges, each numbered by level", () => {
     expect(courses.map((c) => [c.id, c.level, c.craft])).toEqual([
       ['lookoutGlide', 1, 'glider'],
       ['thermalClimb', 2, 'glider'],
       ['coastRun', 3, 'glider'],
+      ['bayCircuit', 1, 'gyro'],
+      ['marshSweep', 2, 'gyro'],
+      ['fortBakerRun', 3, 'gyro'],
     ]);
+    for (const c of courses) if (c.target) expect(c.target.radius, c.id).toBe(c.craft === 'gyro' ? 15 : 25);
     for (const c of courses) {
       const p = c.parts;
       expect(p.rings + p.balloons + p.climb + p.time + p.landing, c.id).toBe(100);
@@ -261,22 +281,82 @@ describe('on the real map', () => {
       for (const [i, b] of c.balloons.entries()) expect(b.y - world.ground(b.x, b.z, 1e4).y, `${c.id} balloon ${i}`).toBeGreaterThan(15);
       if (!c.target) continue;
       const t = c.target;
+      const R = t.radius;
       let lo = Infinity,
         hi = -Infinity;
-      for (let dx = -25; dx <= 25; dx += 5)
-        for (let dz = -25; dz <= 25; dz += 5) {
-          if (dx * dx + dz * dz > 625) continue;
+      for (let dx = -R; dx <= R; dx += 5)
+        for (let dz = -R; dz <= R; dz += 5) {
+          if (dx * dx + dz * dz > R * R) continue;
           const y = world.ground(t.x + dx, t.z + dz, 1e4).y;
           lo = Math.min(lo, y);
           hi = Math.max(hi, y);
         }
       expect(hi - lo, c.id).toBeLessThanOrEqual(1.5);
       expect(lo, c.id).toBeGreaterThan(world.waterLevel + 0.5);
-      expect(world.buildingNear(t.x, t.z, 25), c.id).toBeFalsy();
+      expect(world.buildingNear(t.x, t.z, R), c.id).toBeFalsy();
       const trees = world.trees!;
       let nearest = Infinity;
       for (let i = 0; i < trees.count; i++) if (trees.h[i] > 2) nearest = Math.min(nearest, Math.hypot(trees.x[i] - t.x, trees.z[i] - t.z));
-      expect(nearest, c.id).toBeGreaterThan(25);
+      expect(nearest, c.id).toBeGreaterThan(R);
+    }
+  });
+
+  it("paints the gyrocopter's runway targets on Richardson Bay Airfield's runway, a third of the way up it", () => {
+    const field = world.airfields[0];
+    const [a, b] = field.centerline;
+    const third = { x: a.x + (b.x - a.x) / 3, z: a.z + (b.z - a.z) / 3 };
+    for (const id of ['bayCircuit', 'marshSweep']) {
+      const t = courses.find((c) => c.id === id)!.target!;
+      expect(Math.hypot(t.x - third.x, t.z - third.z), id).toBeLessThan(5);
+      for (let k = 0; k < 8; k++) expect(world.onRunway(t.x + Math.cos((k * Math.PI) / 4) * 12, t.z + Math.sin((k * Math.PI) / 4) * 12), id).toBe(true);
+    }
+    // Fort Baker's parade ground, inside the Golden Gate.
+    const fort = courses.find((c) => c.id === 'fortBakerRun')!.target!;
+    expect(Math.hypot(fort.x - project(37.834, -122.477).x, fort.z - project(37.834, -122.477).z)).toBeLessThan(150);
+  });
+
+  it("starts the gyrocopter's runway challenges at the runway's south-east end, facing up it", () => {
+    const [a, b] = world.airfields[0].centerline;
+    const up = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+    for (const c of courses.filter((c) => c.craft === 'gyro' && c.start.y === undefined)) {
+      expect(world.onRunway(c.start.x, c.start.z), c.id).toBe(true);
+      expect(Math.hypot(c.start.x - a.x, c.start.z - a.z), c.id).toBeLessThan(80);
+      expect(Math.abs(Math.atan2(Math.sin(c.start.yaw - up), Math.cos(c.start.yaw - up))), c.id).toBeLessThan(0.01);
+    }
+  });
+
+  it('keeps the straight line between one gyrocopter ring and the next clear of the ground', () => {
+    for (const c of courses.filter((c) => c.craft === 'gyro'))
+      for (let i = 1; i < c.rings.length; i++) {
+        const r0 = c.rings[i - 1],
+          r1 = c.rings[i];
+        let low = Infinity;
+        for (let u = 0; u <= 1; u += 0.02) {
+          const x = r0.x + (r1.x - r0.x) * u,
+            y = r0.y + (r1.y - r0.y) * u,
+            z = r0.z + (r1.z - r0.z) * u;
+          low = Math.min(low, y - world.ground(x, z, 1e4).y);
+        }
+        expect(low, `${c.id} ring ${i - 1} to ${i}`).toBeGreaterThan(12);
+      }
+  });
+
+  it('parks the gyrocopter on the apron, off the runway, its rotor clear of the other aircraft', () => {
+    const field = world.airfields[0];
+    const g = layout.vehicles.find((v) => v.model === 'gyro')!;
+    expect(g).toBeTruthy();
+    const R = (specs.gyro as PlaneSpec).gyro!.radius;
+    for (let k = 0; k < 8; k++) {
+      const x = g.x + Math.cos((k * Math.PI) / 4) * R,
+        z = g.z + Math.sin((k * Math.PI) / 4) * R;
+      expect(world.onRunway(x, z)).toBe(false);
+    }
+    expect(Math.abs(world.ground(g.x, g.z, 1e4).y - field.apronElevation)).toBeLessThan(0.5);
+    for (const v of layout.vehicles) {
+      if (v === g) continue;
+      const s = specs[v.model];
+      const reach = s.kind === 'plane' ? Math.max(s.wingspan, s.length) / 2 : Math.max(s.length, s.kind === 'car' ? s.width : s.width) / 2;
+      expect(Math.hypot(v.x - g.x, v.z - g.z), v.id).toBeGreaterThan(reach + R);
     }
   });
 
@@ -290,9 +370,17 @@ describe('on the real map', () => {
     if (c.climb !== undefined) expect(result!.medal, log.join('\n')).not.toBeNull();
   }, 60000);
 
+  it.each([3, 4, 5])('lets a scripted pilot fly gyrocopter course %i through every ring and balloon without a crash', (index) => {
+    const c = courses[index];
+    const { done, crashed, log } = flyGyro(world, c);
+    if (process.env.PILOT_LOG) console.log(log.join('\n'));
+    expect(crashed, log.join('\n')).toBe(false);
+    expect(done, log.join('\n')).toBe(true);
+  }, 60000);
+
   it('leaves each target within a glide of the last ring, with height to spare but not too much', () => {
     for (const c of courses) {
-      if (!c.target || !c.rings.length) continue;
+      if (c.craft !== 'glider' || !c.target || !c.rings.length) continue;
       const r = c.rings[c.rings.length - 1];
       const d = Math.hypot(c.target.x - r.x, c.target.z - r.z);
       expect(r.y - c.target.y, c.id).toBeGreaterThan(d / 8 + 20);
@@ -468,4 +556,88 @@ function flyCourse(world: MillValley, c: Course) {
   log.push('…', ...recent.filter((_, i) => i % 15 === 0), recent[recent.length - 1]);
   log.push(`ended ${JSON.stringify(run.ended)}`);
   return { result: run.ended, log };
+}
+
+/**
+ * A scripted pilot for the gyrocopter: full throttle and back off the runway, then on to the
+ * next ring (lined up along its axis) or the nearest balloon left, at about 30 m/s (slower
+ * near a balloon), climbing over any ground in the way. Done once every ring and balloon is.
+ */
+function flyGyro(world: MillValley, c: Course) {
+  const dt = 1 / 60;
+  const plane = new Gyro(specs.gyro as PlaneSpec);
+  const air = new MovingAir(c.air, (x, z) => world.ground(x, z, 1e4).y);
+  plane.place(world, c.start.x, c.start.z, c.start.yaw);
+  plane.driven = true;
+  plane.body.wake();
+  if (c.start.y !== undefined) {
+    plane.body.position = new V3(c.start.x, c.start.y, c.start.z);
+    plane.body.velocity = new V3(-Math.sin(c.start.yaw), 0, -Math.cos(c.start.yaw)).scale(c.start.speed ?? 30);
+    plane.airborne = true;
+    plane.rotor = 1;
+  }
+  const run = new ChallengeRun(c);
+  const log: string[] = [];
+  let prev = { x: plane.body.position.x, y: plane.body.position.y, z: plane.body.position.z };
+  let flown = c.start.y !== undefined;
+  let committed = -1;
+  const done = () => run.ringsFlown === c.rings.length && run.popped.size === c.balloons.length;
+  for (let t = 0; t < 2 * c.par + 60 && !done() && !plane.crashed && !run.ended; t += dt) {
+    const p = plane.body.position;
+    plane.air = air.at(p.x, p.y, p.z);
+    const agl = p.y - world.ground(p.x, p.z, p.y).y;
+    if (plane.airborne && agl > 20) flown = true;
+    const ring = c.rings[run.next];
+    const balloon = c.balloons
+      .map((b, i) => ({ b, i, d: Math.hypot(b.x - p.x, b.z - p.z) }))
+      .filter((q) => !run.popped.has(q.i))
+      .sort((a, b) => a.d - b.d)[0]?.b;
+    let aim: V3;
+    let speed = 30;
+    if (!flown) aim = new V3(plane.body.forward.x, 0.35, plane.body.forward.z);
+    else if (ring) {
+      // Lined up on the ring, or once past a point 250 m before it along its axis: straight at
+      // it; otherwise to that point. Past the ring without counting it: round again.
+      const s = (p.x - ring.x) * ring.dx + (p.z - ring.z) * ring.dz;
+      const lateral = Math.abs((p.x - ring.x) * ring.dz - (p.z - ring.z) * ring.dx);
+      const lead = { x: ring.x - ring.dx * 250, y: ring.y, z: ring.z - ring.dz * 250 };
+      if (s > 0) committed = -1;
+      else if ((s < -20 && lateral < Math.max(8, -s * 0.3)) || Math.hypot(lead.x - p.x, lead.z - p.z) < 90) committed = run.next;
+      const at = committed === run.next ? ring : lead;
+      aim = new V3(at.x - p.x, at.y - p.y, at.z - p.z);
+    } else if (balloon) {
+      aim = new V3(balloon.x - p.x, balloon.y - p.y, balloon.z - p.z);
+      const flat = Math.hypot(aim.x, aim.z);
+      // Too close to turn onto it: fly on and come back round.
+      const v = plane.body.velocity;
+      const off = Math.acos(clamp((v.x * aim.x + v.z * aim.z) / (Math.hypot(v.x, v.z) * flat || 1), -1, 1));
+      if (flat < 70 && off > Math.PI / 3) aim = new V3(v.x, 0, v.z);
+      speed = flat < 300 ? 20 : 28;
+    } else break;
+    // Crabbed into the wind, so the track over the ground runs at the aim.
+    const w = c.air.wind;
+    if (w && flown) {
+      const flat = Math.hypot(aim.x, aim.z) || 1;
+      const V = plane.airspeed;
+      aim = new V3((aim.x / flat) * V - w.x, (aim.y / flat) * V, (aim.z / flat) * V - w.z);
+    }
+    // Never toward the ground: hold at least 25 m over whatever is ahead.
+    const fwd = new V3(aim.x, 0, aim.z).normalize();
+    let ahead = -Infinity;
+    for (let d = 0; d <= 300; d += 25) ahead = Math.max(ahead, world.ground(p.x + fwd.x * d, p.z + fwd.z * d, 1e4).y);
+    if (flown && p.y < ahead + 25) aim = new V3(fwd.x, Math.max(0.15, aim.normalize().y), fwd.z);
+    const cmd = mouseAim(plane, aim);
+    const throttle = flown ? clamp(0.55 + (speed - plane.airspeed) * 0.15, 0, 1) : 1;
+    plane.controls = { ...plane.controls, ...cmd, throttle, brake: 0 };
+    plane.engine = throttle;
+    const sink = -plane.body.velocity.y;
+    plane.step(dt, world);
+    const q = plane.body.position;
+    run.step(dt, { from: prev, to: { x: q.x, y: q.y, z: q.z }, onGround: plane.onGround, speed: Math.hypot(plane.body.velocity.x, plane.body.velocity.z), crashed: plane.crashed, sink });
+    prev = { x: q.x, y: q.y, z: q.z };
+    if (Math.round(t / dt) % (60 * Number(process.env.EVERY ?? 10)) === 0)
+      log.push(`${t.toFixed(1)} s at ${q.x.toFixed(0)},${q.y.toFixed(0)},${q.z.toFixed(0)} agl ${agl.toFixed(0)} v ${plane.airspeed.toFixed(1)} rotor ${plane.rotor.toFixed(2)} rings ${run.ringsFlown}/${c.rings.length} next ${run.next} popped ${run.popped.size}/${c.balloons.length}`);
+  }
+  log.push(`end at ${run.clock.toFixed(0)} s, par ${c.par} s, rings ${run.ringsFlown}/${c.rings.length} popped ${run.popped.size}/${c.balloons.length} ${plane.crashed ? plane.crashReason : ''}`);
+  return { done: done(), crashed: plane.crashed, log };
 }

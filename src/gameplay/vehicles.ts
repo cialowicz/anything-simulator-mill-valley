@@ -119,7 +119,7 @@ export interface TurretSpec {
 
 export interface PlaneSpec {
   kind: 'plane';
-  style: 'cessna' | 'a37' | 'cargo' | 'cub' | 'beaver' | 'md500' | 'apache' | 'f16' | 'glider';
+  style: 'cessna' | 'a37' | 'cargo' | 'cub' | 'beaver' | 'md500' | 'apache' | 'f16' | 'glider' | 'gyro';
   name: string;
   paint: Color;
   trim: Color;
@@ -164,6 +164,13 @@ export interface PlaneSpec {
    * its `wingHeight` the rotor's height.
    */
   rotor?: { hub: Vec3; radius: number; blades: number; tail: { hub: Vec3; radius: number; blades: number } };
+  /**
+   * A gyrocopter's free rotor (src/physics/gyro.ts): its hub, radius and blades. It turns about
+   * y, spun by the airflow rather than the engine, and is the wing: `wingArea` is its disc
+   * ([flight challenges](../../specs/43-flight-challenges.md#the-gyrocopter)). `tail` is where
+   * its keel tube ends, at the fin, along z.
+   */
+  gyro?: { hub: Vec3; radius: number; blades: number; tail: number };
   wheelRadius: number;
   cgHeight: number;
   /** Propeller hub for single-engine propeller aircraft. */
@@ -411,19 +418,19 @@ export function doorReach(spec: VehicleSpec) {
 }
 
 /** How a rider sits on each bike. */
-export function postureOf(style: CarStyle | BoatStyle): Posture {
+export function postureOf(style: CarStyle | BoatStyle | 'gyro'): Posture {
   if (boatStyles.includes(style as BoatStyle)) return boatPosture(style as BoatStyle);
-  // Seated upright at the wheel, as at a boat's helm.
-  if (style === 'webcar') return 'cruiser';
+  // Seated upright at the wheel, as at a boat's helm, or in a gyrocopter's open seat.
+  if (style === 'webcar' || style === 'gyro') return 'cruiser';
   return style === 'scooter' ? 'scooter' : style === 'dirtBike' ? 'dirt' : style === 'sportBike' ? 'sport' : style === 'cruiser' ? 'cruiser' : 'bicycle';
 }
 
 /**
  * Whether the driver is drawn riding it, seen from outside: astride a bike, at a boat's helm,
- * in an open car's seat, or under a hang glider. Inside a closed car or an airplane, they're out of sight.
+ * in an open car's seat, under a hang glider, or in a gyrocopter's open seat. Inside a closed car or an airplane, they're out of sight.
  */
 export function ridesInView(spec: VehicleSpec) {
-  return spec.kind === 'boat' || (spec.kind === 'car' && (Boolean(spec.bike) || Boolean(spec.open))) || (spec.kind === 'plane' && Boolean(spec.feet));
+  return spec.kind === 'boat' || (spec.kind === 'car' && (Boolean(spec.bike) || Boolean(spec.open))) || (spec.kind === 'plane' && (Boolean(spec.feet) || Boolean(spec.gyro)));
 }
 
 /** Balance lean for a speed (m/s) and turning rate (rad/s, positive left), clamped to 45°. */
@@ -1327,6 +1334,45 @@ export const specs = {
     eye: [0, 1.65, -0.15],
     seats: 1,
     chase: { range: 9, rise: 0.25 },
+  }),
+  // The gyrocopter at Richardson Bay Airfield (specs/43-flight-challenges.md#the-gyrocopter): an
+  // open two-seater with a free rotor overhead and a pusher propeller behind the seats.
+  gyro: plane({
+    style: 'gyro',
+    handling: { adverseYaw: 0.2, dihedral: 0.6, overbank: 0.6, spiral: 0.8 },
+    name: 'Gyrocopter',
+    paint: 0xe8742a,
+    trim: 0x2a2d31,
+    length: 5.4,
+    // The rotor's diameter.
+    wingspan: 8.4,
+    height: 2.8,
+    mass: 450,
+    // The rotor's disc: 8.4 m across.
+    wingArea: 55,
+    thrust: 2400,
+    thrustFade: 75,
+    liftSlope: 3.0,
+    liftZero: 0.1,
+    maxLift: 0.75,
+    dragZero: 0.018,
+    induced: 0.32,
+    wingHeight: 2.62,
+    gear: [
+      [0, 0, -1.55],
+      [-0.85, 0, 0.3],
+      [0.85, 0, 0.3],
+    ],
+    wheelRadius: 0.2,
+    cgHeight: 1.0,
+    // Behind the engine, pushing.
+    propeller: [0, 1.5, 1.2],
+    gyro: { hub: [0, 2.72, 0.05], radius: 4.2, blades: 2, tail: 3.0 },
+    rollRate: 1.2,
+    eye: [0, 1.62, -0.75],
+    tandem: true,
+    seats: 2,
+    chase: { range: 11, rise: 0.22 },
   }),
   md500: plane({
     style: 'md500',

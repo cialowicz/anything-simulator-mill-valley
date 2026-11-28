@@ -11,17 +11,17 @@ type Sim = {
   app: import('playcanvas').AppBase;
 };
 
-/** Walks up beside Wren, talks to her, and picks `challenge`, then "Let's fly!". */
-async function pick(page: Page, challenge: string) {
-  await page.evaluate(() => {
+/** Walks up beside the instructor (Wren unless named), talks to them, and picks `challenge`, then "Let's fly!". */
+async function pick(page: Page, challenge: string, who: 'wren' | 'kestrel' = 'wren') {
+  await page.evaluate((who) => {
     const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
-    const w = activities.map.wren;
+    const w = activities.map[who];
     game.travel({ x: w.x + 1.6, z: w.z, yaw: Math.PI / 2 });
-  });
+  }, who);
   await advanceTime(page, 400);
   await page.keyboard.press('e');
   await advanceTime(page, 100);
-  await expect(page.locator('#dialogue-speaker')).toHaveText('Wren');
+  await expect(page.locator('#dialogue-speaker')).toHaveText(who === 'wren' ? 'Wren' : 'Kestrel');
   await page.locator('#dialogue-choices button', { hasText: challenge }).click();
   await page.locator('#dialogue-choices button', { hasText: "Let's fly!" }).click();
   await expect(page.locator('#dialogue')).toBeHidden();
@@ -93,4 +93,51 @@ test('fly from Gardner Lookout: Wren starts Lookout Glide, a ring counts, X quit
   await advanceTime(page, 3000);
   await expect(page.locator('#details')).toHaveText(/↑ \d+ ft\/min/);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.plane!.air.y)).toBeGreaterThan(1);
+});
+
+test('fly from Richardson Bay Airfield: Kestrel starts the Bay Circuit, the rotor spins up, the gyrocopter takes off and flies a ring', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 300);
+  // The gyrocopter waits on the apron, Kestrel beside it.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.travel(game.layout.places.find((p) => p.name === 'Richardson Bay Airfield')!.place);
+  });
+  await advanceTime(page, 600);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('gyro') !== undefined)).toBe(true);
+  await pick(page, 'Bay Circuit', 'kestrel');
+  await expect(page.locator('#mode')).toHaveText(/Gyrocopter/);
+  await expect(page.locator('#objective')).toHaveText(/Bay Circuit · .* · ring 1 \/ 6/);
+  // On the runway, the rotor spinning up.
+  await advanceTime(page, 2000);
+  await expect(page.locator('#details')).toHaveText(/rotor \d+%/);
+  await advanceTime(page, 4000);
+  // Full throttle and the nose up: off the runway.
+  await page.keyboard.down('w');
+  await page.keyboard.down('ArrowDown');
+  for (let i = 0; i < 20; i++) {
+    await advanceTime(page, 500);
+    if (await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.plane!.airborne)) break;
+  }
+  await page.keyboard.up('ArrowDown');
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.plane!.airborne)).toBe(true);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.plane!.crashed)).toBe(false);
+  // Set it flying straight at the first ring, just short of it.
+  await page.evaluate(() => {
+    const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const r = activities.map.courses.find((c) => c.id === 'bayCircuit')!.rings[0];
+    const p = game.plane!;
+    const V3 = p.body.position.constructor as typeof import('../../src/physics/math').V3;
+    p.body.position = new V3(r.x - r.dx * 25, r.y, r.z - r.dz * 25);
+    p.body.orientation = (p.body.orientation.constructor as typeof import('../../src/physics/math').Quat).fromYawPitchRoll(Math.atan2(-r.dx, -r.dz));
+    p.body.angular = new V3();
+    p.body.velocity = new V3(r.dx * 28, 0, r.dz * 28);
+  });
+  await advanceTime(page, 2000);
+  await page.keyboard.up('w');
+  await expect(page.locator('#objective')).toHaveText(/ring 2 \/ 6/);
+  await page.keyboard.press('x');
+  await advanceTime(page, 200);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.running)).toBeNull();
 });

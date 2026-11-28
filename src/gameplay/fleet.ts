@@ -1,6 +1,6 @@
 // Where everything starts: the player, the parked vehicles, the race gates and the airfield.
 import { Kind, pointInRing, type Airfield, type MillValley, type Place } from '../world/map';
-import { specs, type ModelId } from './vehicles';
+import { specs, type ModelId, type PlaneSpec } from './vehicles';
 import { policeStation } from './police';
 import { mooringRules, seaplaneAnchor, seaplaneBase } from './seaplane-base';
 import { marinaDock, marinas } from './marinas';
@@ -141,14 +141,15 @@ function reach(model: ModelId) {
 }
 
 /**
- * A spot on an airfield's apron for a helicopter: inside the apron, off the runway, level, and
- * with its rotor at least 4 m clear of every other parked vehicle's reach. The one nearest the
+ * A spot on an airfield's apron for a helicopter (or the gyrocopter, with its `rotor` radius):
+ * inside the apron, off the runway, level, and with its rotor at least 4 m clear of every
+ * other parked vehicle's reach. With `taxi`, also with a way straight across to the runway
+ * clear of them by 2 m (the gyrocopter taxis out). The one nearest the
  * apron's middle; null if there's no room.
  */
-export function heliSpot(world: MillValley, field: Airfield, taken: { x: number; z: number; model: ModelId }[]): Place | null {
+export function heliSpot(world: MillValley, field: Airfield, taken: { x: number; z: number; model: ModelId }[], rotor = specs.md500.wingspan / 2, taxi = false): Place | null {
   const ring = field.apron;
   if (ring.length < 3) return null;
-  const rotor = specs.md500.wingspan / 2;
   const cx = ring.reduce((t, p) => t + p.x, 0) / ring.length,
     cz = ring.reduce((t, p) => t + p.z, 0) / ring.length;
   const [a, b] = field.centerline;
@@ -168,6 +169,21 @@ export function heliSpot(world: MillValley, field: Airfield, taken: { x: number;
       if (![0, 1, 2, 3, 4, 5, 6, 7].every((k) => pointInRing(ring, x + Math.cos((k * Math.PI) / 4) * rotor, z + Math.sin((k * Math.PI) / 4) * rotor))) continue;
       if (world.onRunway(x, z) || taken.some((t) => Math.hypot(t.x - x, t.z - z) < reach(t.model) + rotor + 4)) continue;
       if (world.solid(x, z, rotor, field.apronElevation, field.apronElevation + 3)) continue;
+      if (taxi) {
+        // The foot of the way across, on the runway's centerline.
+        const lx = b.x - a.x,
+          lz = b.z - a.z;
+        const u = ((x - a.x) * lx + (z - a.z) * lz) / (lx * lx + lz * lz);
+        const fx = a.x + lx * u,
+          fz = a.z + lz * u;
+        const blocked = taken.some((t) => {
+          const dx = fx - x,
+            dz = fz - z;
+          const k = Math.max(0, Math.min(1, ((t.x - x) * dx + (t.z - z) * dz) / (dx * dx + dz * dz || 1)));
+          return Math.hypot(t.x - (x + dx * k), t.z - (z + dz * k)) < reach(t.model) + rotor + 2;
+        });
+        if (blocked) continue;
+      }
       best = { x, z, yaw };
       nearest = d;
     }
@@ -265,6 +281,11 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     const spot = heliSpot(world, field, vehicles);
     if (spot) vehicles.push({ id: i ? `strip-${i - 1}-heli` : 'heli', model: 'md500', ...spot });
   });
+  // The gyrocopter on Richardson Bay's apron, beside the helicopter (specs/43-flight-challenges.md#the-gyrocopter).
+  if (richardson) {
+    const spot = heliSpot(world, richardson, vehicles, (specs.gyro as PlaneSpec).gyro!.radius, true);
+    if (spot) vehicles.push({ id: 'gyro', model: 'gyro', ...spot });
+  }
   // The seaplane base: a dock out into the bay's channel, the Beaver and Super Cub moored at it.
   const sea = seaplaneBase(world, seaplaneAnchor, (x, z) => {
     for (let r = 0; r <= mooringRules.roadReach; r += 8)

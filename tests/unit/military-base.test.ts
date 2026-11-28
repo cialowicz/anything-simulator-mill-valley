@@ -304,8 +304,17 @@ describe('military vehicles at Richardson Bay Airfield', () => {
     layout.vehicles.filter((v) => {
       const s = specs[v.model];
       const p = baseFrame(field).local(v.x, v.z);
-      return s.kind === 'plane' && !s.rotor && Math.abs(p.t) < 200 && p.s > 0 && p.s < 250;
+      // Not the helicopter, nor the gyrocopter: they turn on the spot and taxi any way out.
+      return s.kind === 'plane' && !s.rotor && !s.gyro && Math.abs(p.t) < 200 && p.s > 0 && p.s < 250;
     });
+
+  it('leaves the gyrocopter a clear way across to the runway, its rotor and 2 m wide', () => {
+    const frame = baseFrame(field);
+    const g = layout.vehicles.find((v) => v.id === 'gyro')!;
+    const at = frame.local(g.x, g.z);
+    const half = (specs.gyro as PlaneSpec).gyro!.radius + 2;
+    expect(inTheWay(at, { t: at.t, s: field.width / 2 }, half, 'gyro').map((w) => w.id)).toEqual([]);
+  });
 
   it('leaves every airplane a clear way straight ahead to the runway, a wingspan and 2 m wide', () => {
     const frame = baseFrame(field);

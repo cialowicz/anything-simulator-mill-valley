@@ -6,6 +6,7 @@ import { Car } from '../physics/car';
 import { Quat, V3, clamp, degrees } from '../physics/math';
 import { Plane, mouseAim } from '../physics/plane';
 import { Helicopter, heliRules } from '../physics/helicopter';
+import { Gyro } from '../physics/gyro';
 import { Boat } from '../physics/boat';
 import { gravity } from '../physics/rigid-body';
 import { Vehicle, type KinematicBox } from '../physics/vehicle';
@@ -77,6 +78,8 @@ export const heliAim = { dead: 2 * degrees, full: 25 * degrees };
 export const aimSpeed = 0.0016;
 /** The yoke: pixels of mouse from center to full deflection, and the trim's steps and range. */
 export const yokeRules = { travel: 350, trimStep: 0.02, maxTrim: 0.6 };
+/** A flight challenge started in the air with an engine flies on at this throttle (specs/43-flight-challenges.md#starting). */
+export const flightStartRules = { cruise: 0.7 };
 /** How far beyond the map edge an aircraft may stray before warnings and then a crash. */
 const flightMargin = { warn: 2000, crash: 3000 };
 export const healthRules = { max: 100, regenDelay: 5, regenRate: 1.5, grace: 1.5, knockout: 3 };
@@ -615,7 +618,7 @@ export class Simulation {
   /** A new vehicle parked at a spot, not yet on the map. */
   private build(spot: ParkingSpot): VehicleEntry {
     const spec = specs[spot.model];
-    const physics = spec.kind === 'car' ? new Car(spec) : spec.kind === 'boat' ? this.newBoat(spec, spot.id) : spec.rotor ? new Helicopter(spec) : new Plane(spec);
+    const physics = spec.kind === 'car' ? new Car(spec) : spec.kind === 'boat' ? this.newBoat(spec, spot.id) : spec.rotor ? new Helicopter(spec) : spec.gyro ? new Gyro(spec) : new Plane(spec);
     physics.place(this.world, spot.x, spot.z, spot.yaw);
     this.park(physics);
     return { id: spot.id, model: spot.model, spec, spot, physics, complete: false, taken: false, condition: 100, dents: [] };
@@ -1489,6 +1492,15 @@ export class Simulation {
       b.angular = new V3();
       p.airborne = true;
       p.landed = false;
+      // A powered aircraft flies on at cruise power, a gyrocopter's rotor already turning.
+      if (p.spec.thrust > 0) p.engine = p.controls.throttle = flightStartRules.cruise;
+      if (p instanceof Gyro) p.rotor = 1;
+      // The yoke centered and trimmed to hold the start's speed in level flight.
+      const speed = Math.max(start.speed ?? 0, p.stallSpeed);
+      const lift = (p.spec.mass * gravity) / (0.5 * 1.225 * speed * speed * p.spec.wingArea);
+      this.yokeFor = e;
+      this.centerYoke();
+      this.trim = clamp(p.pitchFor((lift - p.spec.liftZero) / p.spec.liftSlope), -yokeRules.maxTrim, yokeRules.maxTrim);
     }
     e.autopilot = undefined;
     e.orbit = undefined;
