@@ -11,6 +11,7 @@ The low-poly town gets a finish: richer color and glowing lights at night on Hig
 | Low | As painted | Off | Off | Off | Off |
 | Medium | As painted | Off | Off | 1024, 75 m, 2 cascades (as before) | 512 |
 | High | Graded | On | On | 2048, 200 m, 3 cascades | 2048 |
+| Ultra | As High | As High | As High | As High | As High |
 
 - **No film curve.** Colors go to the screen as painted. A tone-mapping curve was tried, but its toe crushed the dark night scene to black.
 - **Grading (High).** 10% more color. Contrast stays as it is: raising it pivots on mid-gray and crushed the dark night to black.
@@ -21,6 +22,17 @@ The low-poly town gets a finish: richer color and glowing lights at night on Hig
 ## Distance haze
 
 - Far terrain and buildings fade toward a hazy sky blue, more the farther away, so ridges stand in layers. By day the haze is bluer than the horizon color; at dusk and night it matches the sky. The marine layer and storms still close in as before.
+
+## Ultra: everything in view
+
+Ultra draws the whole map out to the horizon, for computers with a graphics card to spare. Near you it is High. Past High's radii a far view takes over, drawn cheaply enough to cover the whole map:
+
+- **Out to 40 km.** The camera draws to 40 km; the map's diagonal is 36 km, so from Mt. Tam or the air you see all of it. On the ground the haze fades everything out by 16 km, and from 600 m up by 38 km. The sky, the stars, the moon and the ring below the horizon move out with it, so nothing on the map hides behind them.
+- **Roads painted on the far ground.** Beyond the roads built around you, the ground has the roads painted on it, 5 m to a texel, in their own colors: asphalt, dirt and trails, and the runways. Bridges aren't painted on the ground under them. The ground keeps its own colors everywhere else.
+- **Every building.** Every building on the map is drawn in its simple shape, merged into blocks 2.56 km across, with its windows lit at night as in town. Within the town's 3.6 km, where the town's own buildings stand, the far blocks don't draw.
+- **Every tree.** Every tree is drawn as a three-sided pyramid the height, width and color of its kind's far crown, many to a draw in blocks 5.12 km across. Bushes are left out. Within the 1.9 km where the town's own trees stand, the pyramids don't draw. A block is redrawn when a tree in it falls or stands again.
+- **Built as you play.** The far view is built after the town around you, nearest block first and one block a frame, so arriving is no slower. Leaving Ultra lets it all go.
+- **The sea reaches across the map.** On every level, the flat water out past the waves covers the whole map and runs on past its edges, so the sea off Bolinas, the air base and the east side of Richardson Bay is water, not bare seabed. (It used to cover only the middle 18 km, from before the map grew.)
 
 ## Headlights
 
@@ -106,6 +118,13 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 | Windshield (`windshield.test.ts`) | Dry, no drops; a downpour fills the glass toward 90, light rain less. Standing still drops run down; at 30 m/s up. Once the rain stops they're gone within 7 s. One sweep of the wipers clears more than 70% of the lower glass. |
 | Cloud shadows (`cloud-shadows.test.ts`) | The layout is the same every time, 60 clouds over the map and 1.5 km past it, above 1 km. The drift follows the wind and wraps within the map's span. A shadow falls away from the sun by the cloud's height, and only the nearest few are sent. Shade is over 0.15 at noon, at most 0.3, and none at night or in a storm. |
 | Haze | The haze color is bluer than the horizon at noon and the same as the horizon at night. |
+| Ultra levels (`graphics.test.ts`) | Ultra keeps High's radii, shadows, bloom, ambient occlusion and grading, draws to 40 km, and its haze ends at 16 km on the ground and 38 km from 600 m up. Low, Medium and High still draw to 9.5 km with their haze as before. |
+| Far roads (`far-view.test.ts`) | The far ground's road pictures cover the whole map in tiles of at most 2048 texels, 5 m each. The middle of the Bolinas Mesa runway is runway gray and opaque; a residential street's middle is asphalt and mostly opaque; ground 100 m from any road is clear; a bridge's middle over water is clear. |
+| Far buildings (`far-view.test.ts`) | Every building is in exactly one far block, and a block's mesh is exactly its buildings' simple shapes. |
+| Far trees (`far-view.test.ts`) | Each kind's far tree is three upward-facing triangles as tall and wide as its far crown, in the crown's average color; bushes have none. Sketching a block yields every scanned tree in it, the same count as the scan, and leaves the forest's cache as it was. |
+| Far blocks (`far-view.test.ts`) | The far blocks cover the whole map, and are built nearest the camera first. |
+| The sea (`water.test.ts`) | The flat water covers the whole map with at least 40 km to spare on every side. |
+| In the browser (e2e, `35-graphics.spec.ts`) | On Ultra, on Mt. Tam's summit, once the far view is built: the camera draws to 40 km, every far block of buildings and trees is built, the far ground carries the road pictures, and no shader fails to compile. Switching to High lets the far view go. |
 | Skid marks | A squealing wheel sliding at 4 m/s lays a segment every 0.3 m, darker than one sliding at 2.6 m/s; at 2 m/s, on dirt, or not squealing, none. Marks fade over their last 10 s and are gone after 40 s. Never more than 600 segments. |
 | Dust | In clear weather a car at 10 m/s on dirt puffs dust; on pavement, or at 3 m/s on dirt, it doesn't. Puffs fade out by 1.5 s; never more than 120. |
 | Wheel debris | Clear, a car at 12 m/s on dirt throws dust and pebbles, on grass clippings, on pavement nothing. Wet, on pavement it throws spray, on dirt clods and no dust, on mud more clods than on dirt. Under 4 m/s nothing. Wind carries dust downwind; with no wind it doesn't drift sideways. Bits fall under gravity, stop at the ground and are gone 0.4 s after landing; never more than 160. |

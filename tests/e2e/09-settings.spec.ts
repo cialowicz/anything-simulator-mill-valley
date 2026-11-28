@@ -19,6 +19,7 @@ test('lower the graphics and turn traffic off from the menu, and keep the choice
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu')).toBeVisible();
   await openSettings(page);
+  await expect(page.locator('#settings option[value="ultra"]')).toHaveCount(1);
   await page.getByLabel('Graphics').selectOption('low');
   await page.getByLabel('Traffic').uncheck();
   await expect(page.locator('#settings output').first()).toHaveText('100%');
@@ -41,6 +42,8 @@ test.describe('on a touch screen', () => {
     await waitForPlay(page);
     await openSettings(page);
     await expect(page.getByLabel('Graphics')).toHaveValue('low');
+    // Ultra is for computers.
+    await expect(page.locator('#settings option[value="ultra"]')).toHaveCount(0);
     await page.getByLabel('Graphics').selectOption('medium');
     await page.reload();
     await waitForPlay(page);

@@ -139,6 +139,12 @@ export class NightSkyRenderer {
     app.root.addChild(this.root);
   }
 
+  /** Moves the sky out with how far the camera draws (`view`, meters), so nothing hides behind it. */
+  setReach(view: number) {
+    const k = view / 9500;
+    this.root.setLocalScale(k, k, k);
+  }
+
   /**
    * Follows the camera, turns the sky to the hour and fades it all with `stars` (0–1 night,
    * already dimmed for haze and rain), and colors the ring below the horizon like the fog.

@@ -22,7 +22,7 @@ import {
   Texture,
 } from 'playcanvas';
 import type { Terrain } from '../world/map';
-import { swellUniforms, waveShaderSource, waveUniforms, type OceanField, type Ripple, type Wave } from '../gameplay/water';
+import { flatSea, swellUniforms, waveShaderSource, waveUniforms, type OceanField, type Ripple, type Wave } from '../gameplay/water';
 import { wakeShaderSource } from '../gameplay/wakes';
 import { depthPull, relativeProjectionVS } from './meshes';
 
@@ -364,8 +364,9 @@ export class WaterRenderer {
     // The grid sits within half a spacing of the camera; the flat water starts just inside its edge.
     this.material.setParameter('uGridHalf', 600 - this.spacing);
     // Flat water out to the horizon, a little below the calm grid at its edge.
-    const far = this.mesh('Bay', 36, 500, -0.06, true);
-    far.setPosition((terrain.minX + terrain.maxX) / 2, 0, (terrain.minZ + terrain.maxZ) / 2);
+    const sea = flatSea(terrain);
+    const far = this.mesh('Bay', sea.cells, sea.spacing, -0.06, true);
+    far.setPosition(sea.x, 0, sea.z);
 
     this.creeks = new ShaderMaterial({
       uniqueName: 'CreekWater',

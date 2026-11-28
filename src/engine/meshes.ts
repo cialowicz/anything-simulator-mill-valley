@@ -151,6 +151,58 @@ export function lowPolyMaterial() {
   return shared;
 }
 
+/**
+ * The far view's near cut (specs/35-graphics.md#ultra-everything-in-view): its buildings don't
+ * draw within `uFarNear` meters of the camera (`uFarEye`), where the town's own stand.
+ */
+const nearCutPS = `
+uniform float uFarNear;
+uniform vec3 uFarEye;
+`;
+const nearCutStartPS = `
+  if (distance(vPositionW, uFarEye) < uFarNear) discard;
+`;
+/** Its trees vanish whole, by where each stands, within `uFarNear` (`uRelOrigin` is the camera). */
+const nearCutVS = `
+  if (distance(dModelMatrix[3].xyz, uRelOrigin) < uFarNear) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+`;
+
+/** A copy of `base` for the far view, cut away within `near` meters of the camera. */
+export function farMaterial(base: StandardMaterial, near: number, by: 'pixel' | 'instance') {
+  const m = base.clone() as StandardMaterial;
+  const chunks = m.getShaderChunks('glsl');
+  if (by === 'pixel') {
+    chunks.set('litUserCodePS', cloudShadowPS + nearCutPS);
+    chunks.set('litUserMainStartPS', nearCutStartPS);
+  } else {
+    chunks.set('litUserCodeVS', relativeProjectionVS + 'uniform float uFarNear;\n');
+    chunks.set('litUserMainEndVS', depthLayerVS + nearCutVS);
+  }
+  m.setParameter('uFarNear', near);
+  m.update();
+  return m;
+}
+
+/** Tells the far view's materials where the camera is, each frame. */
+export function setFarEye(device: GraphicsDevice, eye: { x: number; y: number; z: number }) {
+  farEye[0] = eye.x;
+  farEye[1] = eye.y;
+  farEye[2] = eye.z;
+  device.scope.resolve('uFarEye').setValue(farEye);
+}
+const farEye = new Float32Array(3);
+
+/** The far view's lit windows, cut away near the camera, glowing with the town's. */
+const farWindowMaterials = new Set<StandardMaterial>();
+export function farWindowMaterial(near: number) {
+  const m = farMaterial(windowMaterial(), near, 'pixel');
+  farWindowMaterials.add(m);
+  return m;
+}
+export function dropFarWindowMaterial(m: StandardMaterial) {
+  farWindowMaterials.delete(m);
+}
+
 let charred: StandardMaterial | undefined;
 /** A burnt-out vehicle: its own colors darkened to soot. */
 export function charredMaterial() {
@@ -246,11 +298,12 @@ export function setNightGlow(lightsOn: boolean, amount: number) {
   const pane = amount * windowGlow;
   // At night lights shine through the haze: what glows isn't faded out by distance.
   const fog = !lightsOn;
-  if (Math.abs(w.emissiveIntensity - pane) > 0.01 || w.useFog !== fog) {
-    w.emissiveIntensity = pane;
-    w.useFog = fog;
-    w.update();
-  }
+  for (const m of [w, ...farWindowMaterials])
+    if (Math.abs(m.emissiveIntensity - pane) > 0.01 || m.useFog !== fog) {
+      m.emissiveIntensity = pane;
+      m.useFog = fog;
+      m.update();
+    }
   // Lamps burn brighter than daylight at night, so bloom catches them.
   const g = glowMaterial();
   const lamp = lightsOn ? 1 + 1.5 * amount : 1;

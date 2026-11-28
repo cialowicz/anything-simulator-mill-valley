@@ -31,7 +31,7 @@ describe('settings', () => {
 
   it('clamps numbers, rejects unknown choices and round-trips', () => {
     const store = memory({
-      'anything-simulator:settings': JSON.stringify({ quality: 'ultra', traffic: 'yes', mouse: 9, volume: -1, time: 'night', yoke: false, weather: 'stormy' }),
+      'anything-simulator:settings': JSON.stringify({ quality: 'extreme', traffic: 'yes', mouse: 9, volume: -1, time: 'night', yoke: false, weather: 'stormy' }),
     });
     const s = loadSettings(store, '');
     expect(s).toEqual({ ...defaultSettings, mouse: 2.5, volume: 0, time: 'night', yoke: false, weather: 'stormy' });
@@ -69,6 +69,28 @@ describe('settings', () => {
     expect(graphics.high).toMatchObject({ detail: 3600, close: 900, trees: 1900, fineTerrain: 650, shadows: 2048, cars: 70, haze: 3400 });
     // On High the haze ends just inside what's built, so the far edge of town doesn't show.
     expect(graphics.high.haze).toBeLessThan(graphics.high.detail);
+  });
+
+  it('adds Ultra: High near you, then the whole map out to 40 km', () => {
+    const { view, airHaze, haze, far } = graphics.ultra;
+    for (const k of ['detail', 'close', 'trees', 'fineTerrain', 'shadows', 'cars', 'pixelRatio'] as const) expect(graphics.ultra[k]).toBe(graphics.high[k]);
+    expect({ view, haze, airHaze, far }).toEqual({ view: 40_000, haze: 16_000, airHaze: 38_000, far: true });
+    // The other levels draw to 9.5 km, their haze 5.5 km farther from the air, as before.
+    for (const level of ['low', 'medium', 'high'] as const) {
+      expect(graphics[level].view).toBe(9500);
+      expect(graphics[level].airHaze).toBe(graphics[level].haze + 5500);
+      expect(graphics[level].far).toBe(false);
+    }
+  });
+
+  it('keeps Ultra to computers: saved Ultra loads as High on a touch screen, but the URL may ask for it', () => {
+    const store = memory();
+    saveSettings(store, { ...defaultSettings, quality: 'ultra' });
+    markQualityPicked(store);
+    expect(loadSettings(store, '').quality).toBe('ultra');
+    expect(loadSettings(store, '', { touch: true }).quality).toBe('high');
+    expect(loadSettings(memory(), '?quality=ultra', { touch: true }).quality).toBe('ultra');
+    expect(loadSettings(memory(), '?quality=ultra').quality).toBe('ultra');
   });
 
   it('starts touch screens on Low until a level is picked, and computers on High', () => {

@@ -204,7 +204,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Warm, bright fill so walls in shade keep their paint colors.
   app.scene.ambientLight = new Color(0.6, 0.6, 0.58);
   const camera = new Entity('Camera');
-  camera.addComponent('camera', { clearColor: horizon, nearClip: nearClip.thirdPerson, farClip: 9500, fov: 60 });
+  camera.addComponent('camera', { clearColor: horizon, nearClip: nearClip.thirdPerson, farClip: quality.view, fov: 60 });
   app.root.addChild(camera);
   useCameraRelativeProjection(app, camera);
   const shadeClouds = useCloudShadows(app);
@@ -319,6 +319,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   });
   const water = new WaterRenderer(app, world.terrain, quality.detail, ocean);
   const nightSky = new NightSkyRenderer(app);
+  nightSky.setReach(quality.view);
   const surfaceEffects = new SurfaceEffects(app);
   const wetness = new Wetness();
   scenery.creekMaterial = water.creeks;
@@ -1349,6 +1350,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       device.maxPixelRatio = Math.min(window.devicePixelRatio, quality.pixelRatio);
       app.resizeCanvas();
       scenery.setQuality(quality);
+      camera.camera!.farClip = quality.view;
+      nightSky.setReach(quality.view);
       sun.light!.castShadows = quality.shadows > 0;
       if (quality.shadows) sun.light!.shadowResolution = quality.shadows;
       post.setQuality(s.quality);
@@ -1375,6 +1378,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     else if (changed === 'volume') audio.volume = s.volume;
   };
+  // Ultra is for computers: a touch screen doesn't list it, unless the URL asked for it (specs/09-settings.md).
+  if (touch && settings.quality !== 'ultra') document.querySelector('#settings option[value="ultra"]')?.remove();
   bindSettingsPanel(document.getElementById('settings') as HTMLFormElement, settings, storage, applySetting);
 
   let played = false,
@@ -1549,7 +1554,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const reach = played ? Math.min(1, altitude / 600) : 0;
     const fog = fogDistance(played ? sky.fog : 0, altitude, {
       start: 700 + reach * 2200,
-      end: Math.min(9000, quality.haze + reach * 5500),
+      end: Math.min(quality.view - 500, quality.haze + reach * (quality.airHaze - quality.haze)),
     });
     // Storms close the fog in; under water it closes in to about 25 m, blue-green.
     const under = eye.y < game.surfaceAt(eye.x, eye.z) - 0.02;
@@ -1592,6 +1597,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     fireActors.update(dt, eye);
     busStops.update(eye);
     scenery.update(eye, 2, elapsed);
+    scenery.updateFar(eye);
     signals.update(eye, traffic.time);
     listen(eye, dt);
     othersFx.update(dt, eye);

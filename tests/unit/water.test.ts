@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Ripples, fold, pacificEdge, seaAt, seaSurface, shallows, waterName, waveAmplitude, waveHeight, waveSet, waveShaderSource, waveShift, waveSteepness, waveUniforms, type Sea } from '../../src/gameplay/water';
+import { Ripples, flatSea, fold, pacificEdge, seaAt, seaSurface, shallows, waterName, waveAmplitude, waveHeight, waveSet, waveShaderSource, waveShift, waveSteepness, waveUniforms, type Sea } from '../../src/gameplay/water';
 import { Wakes, wakeSpread } from '../../src/gameplay/wakes';
 
 describe('waves', () => {
@@ -485,5 +485,17 @@ describe('naming the water', () => {
     expect(pacificEdge(at(37.81435, -122.53).x)).toBe(true); // south of Point Bonita
     expect(pacificEdge(at(37.81435, -122.48).x)).toBe(false); // behind San Francisco
     expect(pacificEdge(at(37.85, -122.41679).x)).toBe(false);
+  });
+});
+
+describe('the flat sea', () => {
+  it('covers the whole map with at least 40 km to spare on every side', () => {
+    const map = { minX: -18995, minZ: -9500, maxX: 11525, maxZ: 10255 };
+    const sea = flatSea(map);
+    const half = (sea.cells * sea.spacing) / 2;
+    expect(sea.x - half).toBeLessThanOrEqual(map.minX - 40_000);
+    expect(sea.x + half).toBeGreaterThanOrEqual(map.maxX + 40_000);
+    expect(sea.z - half).toBeLessThanOrEqual(map.minZ - 40_000);
+    expect(sea.z + half).toBeGreaterThanOrEqual(map.maxZ + 40_000);
   });
 });
