@@ -132,6 +132,18 @@ details p {
   line-height: 1.55;
   margin: 0.45rem 0;
 }
+dl.controls {
+  font-size: 0.92rem;
+  line-height: 1.5;
+  margin: 0.45rem 0;
+}
+dl.controls dt {
+  font-weight: 750;
+  margin-top: 0.45rem;
+}
+dl.controls dd {
+  margin: 0.1rem 0 0;
+}
 #startup-status {
   font-size: 0.67rem;
   color: #d0d7c6;
