@@ -3,6 +3,7 @@
 import { V3 } from '../physics/math';
 import { gardnerLookout, mayorsLaunch, onLaunch, type Launch, type Lookout } from './lookout';
 import { horseHillStable, inStableYard, type Stable } from './stable';
+import { inflate, terrainLayout, unpackTerrain } from './map-pack';
 import { obstacleContact, obstacleSpans, type Contact, type GroundHit, type Obstacle, type PhysicsWorld, type Surface } from '../physics/world';
 
 export interface Airfield {
@@ -904,14 +905,15 @@ function withoutTrees(trees: ScannedTrees, cleared: (x: number, z: number) => bo
 export async function loadMap(base: string, progress?: (received: number, total: number) => void, read?: () => Promise<void>) {
   const received = [0, 0],
     sizes = [0, 0];
-  // A file sent compressed comes without its size; it counts by what's come so far (the terrain,
-  // nine tenths of the bytes, comes as it is).
+  // A file the server compresses on the way has no size we can count by; it counts by what's come
+  // so far (the packed terrain, most of the bytes, comes as it is).
   const report = () => progress?.(received[0] + received[1], sizes[0] || sizes[1] ? (sizes[0] || received[0]) + (sizes[1] || received[1]) : 0);
   /** A file's bytes, read as they come so progress can be told. */
   const download = async (url: string, i: number, what: string) => {
     const r = await fetch(url);
     if (!r.ok) throw new Error(what + ': ' + r.status);
-    sizes[i] = Number(r.headers.get('content-length')) || 0;
+    // Compressed in transit (GitHub Pages does the JSON), the length is of the compressed bytes.
+    sizes[i] = r.headers.get('content-encoding') ? 0 : Number(r.headers.get('content-length')) || 0;
     if (!r.body || !progress) return new Uint8Array(await r.arrayBuffer());
     const reader = r.body.getReader();
     // Straight into one buffer of the size the server gave, so the map isn't held twice (the
@@ -940,7 +942,10 @@ export async function loadMap(base: string, progress?: (received: number, total:
     }
     return all;
   };
-  const [json, binary] = await Promise.all([download(base + 'data/mill-valley.json', 0, 'Map data'), download(base + 'data/mill-valley.bin', 1, 'Map terrain')]);
+  const [json, packed] = await Promise.all([download(base + 'data/mill-valley.json', 0, 'Map data'), download(base + 'data/mill-valley.pack.bin', 1, 'Map terrain')]);
   await read?.();
-  return parseMap(JSON.parse(new TextDecoder().decode(json)) as MapJson, binary.buffer as ArrayBuffer);
+  const map = JSON.parse(new TextDecoder().decode(json)) as MapJson;
+  const layout = terrainLayout(map);
+  const terrain = unpackTerrain(await inflate(packed as Uint8Array<ArrayBuffer>, layout.treeOffset + layout.treeCount * 8), layout);
+  return parseMap(map, terrain.buffer);
 }

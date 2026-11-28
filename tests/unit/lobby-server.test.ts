@@ -5,6 +5,7 @@ import { attachLobby } from '../../server/lobby-server';
 import { LobbyClient } from '../../src/net/client';
 import type { FootPose } from '../../src/net/presence';
 import type { LocalSky } from '../../src/net/town-clock';
+import { readTerrain } from './map-files';
 
 // A real HTTP server with the lobby attached, and real WebSocket clients (Node's own).
 let server: Server;
@@ -250,7 +251,7 @@ describe('the shared town on the server', () => {
     const { readFileSync } = await import('node:fs');
     const { TownHost } = await import('../../src/net/town-host');
     const { Kind } = await import('../../src/world/map');
-    const bin = readFileSync('public/data/mill-valley.bin');
+    const bin = readTerrain();
     const town = TownHost.fromMap(JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')), bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
     const url = await start({ town, townStepMs: 10, townSendMs: 30 });
     const at = town.world.edges.find((e) => e.kind === Kind.Residential)!.points[0];

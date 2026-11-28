@@ -9,9 +9,10 @@ import type { LobbyClient } from '../../src/net/client';
 import { testGame } from './helpers';
 import { V3 } from '../../src/physics/math';
 import type { FootPose } from '../../src/net/presence';
+import { readTerrain } from './map-files';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-const bin = readFileSync('public/data/mill-valley.bin');
+const bin = readTerrain();
 const host = () => TownHost.fromMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
 
 const foot = (x: number, z: number, y = 0): FootPose => ({ k: 'foot', x, y, z, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null });

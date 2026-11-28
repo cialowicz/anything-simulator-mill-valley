@@ -4,6 +4,7 @@ import { parseMap, type MapJson } from '../../src/world/map';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { specs } from '../../src/gameplay/vehicles';
 import { loadStartPlace, saveStartPlace } from '../../src/gameplay/start-place';
+import { readTerrain } from './map-files';
 
 const names = ['Downtown Mill Valley', 'Old Railroad Grade', 'Hawk Hill'];
 
@@ -38,7 +39,7 @@ describe('the start place', () => {
 
 describe('Hawk Hill', () => {
   const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-  const bin = readFileSync('public/data/mill-valley.bin');
+  const bin = readTerrain();
   const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
   const layout = millValleyLayout(world);
   const project = (lat: number, lon: number) => ({

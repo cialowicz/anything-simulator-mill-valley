@@ -8,9 +8,10 @@ import { roadColor } from '../../src/world/road-mesh';
 import { Forest, treeKinds } from '../../src/world/trees';
 import { farGreen, treeFarModel, treePyramidModel } from '../../src/world/models/nature';
 import { FAR, farBlocks, farBuildingMesh, nearestFirst, paintRoadTile, roadTileGrid } from '../../src/world/far-view';
+import { readTerrain } from './map-files';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-const bin = readFileSync('public/data/mill-valley.bin');
+const bin = readTerrain();
 const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
 const t = world.terrain;
 

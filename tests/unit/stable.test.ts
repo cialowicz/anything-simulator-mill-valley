@@ -7,13 +7,14 @@ import { Kind, parseMap, type MapJson, type MillValley } from '../../src/world/m
 import { grazingGround, stableRules, type StablePiece } from '../../src/world/stable';
 import { ObstacleGrid, stableProps } from '../../src/world/solids';
 import { Forest } from '../../src/world/trees';
+import { readTerrain } from './map-files';
 
 let world: MillValley;
 let forest: Forest;
 
 beforeAll(() => {
   const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-  const bin = readFileSync('public/data/mill-valley.bin');
+  const bin = readTerrain();
   world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
   forest = new Forest(world);
   const solid = ObstacleGrid.ofProps(stableProps(world.stable!, (x, z) => world.terrain.heightAt(x, z)));

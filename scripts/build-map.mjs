@@ -1,10 +1,11 @@
 // Converts the cached OpenStreetMap extract and elevation tiles into the compact map the
 // game loads: public/data/mill-valley.json (roads, buildings, water, places) and
-// public/data/mill-valley.bin (terrain heights and land cover).
+// public/data/mill-valley.pack.bin (terrain heights, land cover and trees, packed and gzipped).
 //
 // Usage: node scripts/build-map.mjs [--preview path.png]
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { packTerrain } from '../src/world/map-pack.ts';
 import { decodeLaz } from './lidar.mjs';
 import { fitRoof } from './roofs.mjs';
 import { findTrees, thinTrees, treeKind, vegetationRules } from './vegetation.mjs';
@@ -2011,7 +2012,9 @@ placedTrees.forEach((t, i) => {
 });
 await mkdir(new URL('../public/data/', import.meta.url), { recursive: true });
 await writeFile(new URL('../public/data/mill-valley.json', import.meta.url), JSON.stringify(json));
-await writeFile(new URL('../public/data/mill-valley.bin', import.meta.url), binary);
+// Rearranged and gzipped (specs/03-mill-valley-map.md#the-terrain-file): a fifth of the size.
+const layout = { cols, rows, treeOffset, treeCount: placedTrees.length };
+await writeFile(new URL('../public/data/mill-valley.pack.bin', import.meta.url), gzipSync(packTerrain(binary, layout), { level: 9 }));
 console.log(
   `Terrain ${cols}×${rows} @ ${CELL} m (x ${minX}…${minX + (cols - 1) * CELL}, z ${minZ}…${minZ + (rows - 1) * CELL}), ` +
     `heights ${heights.reduce((a, b) => Math.min(a, b)).toFixed(1)}…${heights.reduce((a, b) => Math.max(a, b)).toFixed(1)} m`,

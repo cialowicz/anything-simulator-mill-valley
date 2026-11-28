@@ -5,9 +5,11 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 import { createServer as createVite, preview } from 'vite';
 import { attachLobby } from '../server/lobby-server.ts';
 import { servedBuild } from '../src/net/build.ts';
+import { terrainLayout, unpackTerrain } from '../src/world/map-pack.ts';
 import { altNames, bonjourName, ensureCert, lanAddresses } from './lan-cert.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -80,8 +82,9 @@ const loader = await createVite({ root, configFile: root + 'vite.config.ts', ser
 const { TownHost, arenaBases, mapFrom } = await loader.ssrLoadModule('/src/net/town-host.ts');
 await loader.close();
 const data = root + outDir + '/data/mill-valley';
-const binary = readFileSync(data + '.bin');
-const world = mapFrom(JSON.parse(readFileSync(data + '.json', 'utf8')), binary.buffer.slice(binary.byteOffset, binary.byteOffset + binary.byteLength));
+const json = JSON.parse(readFileSync(data + '.json', 'utf8'));
+const binary = unpackTerrain(gunzipSync(readFileSync(data + '.pack.bin')), terrainLayout(json));
+const world = mapFrom(json, binary.buffer.slice(binary.byteOffset, binary.byteOffset + binary.byteLength));
 const town = process.env.LAN_TOWN !== 'off' ? new TownHost(world) : undefined;
 // The build served, so a page left open from before an update knows to reload.
 const build = servedBuild(readFileSync(root + outDir + '/index.html', 'utf8'));

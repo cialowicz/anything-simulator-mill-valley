@@ -4,7 +4,7 @@
 
 Streets, fire roads, trails, footways, traffic signals, stop signs, building footprints, land cover, creeks, ponds, pools, sports pitches, playgrounds, benches, picnic tables, peaks and pizza places come from **OpenStreetMap**. © OpenStreetMap contributors. The data is available under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/). [Copyright and license](https://www.openstreetmap.org/copyright)
 
-`data/mill-valley.json` and `data/mill-valley.bin` are derived from that data. The derived database is also available under the ODbL. To regenerate it, run `npm run map:fetch` and then `npm run map:build`. The build simplifies the data, rasterizes land cover, and grades roads into the hillsides. It also adds a fictional airfield, Richardson Bay Airfield, which does not exist in the real world.
+`data/mill-valley.json` and `data/mill-valley.pack.bin` (terrain, land cover and trees, rearranged and gzipped by `src/world/map-pack.ts` in the game's repository) are derived from that data. The derived database is also available under the ODbL. To regenerate it, run `npm run map:fetch` and then `npm run map:build`. The build simplifies the data, rasterizes land cover, and grades roads into the hillsides. It also adds a fictional airfield, Richardson Bay Airfield, which does not exist in the real world.
 
 ## Building heights
 

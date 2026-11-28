@@ -6,6 +6,7 @@ import { Monsters, monsterRules } from '../../src/gameplay/monsters';
 import { Car } from '../../src/physics/car';
 import type { Simulation } from '../../src/gameplay/simulation';
 import { dt, testGame } from './helpers';
+import { readTerrain } from './map-files';
 
 const run = (game: Simulation, seconds: number, keys: Set<string> = new Set(), each?: () => void) => {
   for (let t = 0; t < seconds; t += dt) {
@@ -18,7 +19,7 @@ const trigger = new Set(['Mouse0']);
 describe('garages on the map', () => {
   it('puts a pad on the street in front of every repair shop, tire shop and car dealer', () => {
     const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-    const bin = readFileSync('public/data/mill-valley.bin');
+    const bin = readTerrain();
     const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
     const shops = world.pois.filter((p) => ['car_repair', 'tyres', 'car'].includes(p.kind));
     const garages = garageSpots(world);

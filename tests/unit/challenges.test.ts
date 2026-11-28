@@ -12,6 +12,7 @@ import { jetpackRules, jetpackStep, newPack } from '../../src/gameplay/jetpack';
 import { clamp } from '../../src/physics/math';
 import { ObstacleGrid, lookoutProps } from '../../src/world/solids';
 import { V3 } from '../../src/physics/math';
+import { readTerrain } from './map-files';
 
 // Flight challenges (specs/43-flight-challenges.md).
 
@@ -202,7 +203,7 @@ describe('on the real map', () => {
 
   beforeAll(() => {
     const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-    const bin = readFileSync('public/data/mill-valley.bin');
+    const bin = readTerrain();
     world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
     layout = millValleyLayout(world);
     lookout = world.lookout!;

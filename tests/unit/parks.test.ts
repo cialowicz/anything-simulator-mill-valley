@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { parseMap, pointInRing, type MapJson } from '../../src/world/map';
 import { obstacleContact, obstacleSpans } from '../../src/physics/world';
 import { ParkObstacles, fitPlayground, layOutParks, minAreaRect, pieceObstacles, pieceRadius, pitchPaint, parkGround, type Piece } from '../../src/world/parks';
+import { readTerrain } from './map-files';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-const bin = readFileSync('public/data/mill-valley.bin');
+const bin = readTerrain();
 const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
 const layout = layOutParks(world);
 
