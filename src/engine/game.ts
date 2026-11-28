@@ -882,6 +882,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const sentFx = new FxOutbox();
   const othersFx = new RemoteFx(app, world, () => lobby.client, effects, audio, (id) => remotes.poseOf(id), (id, a) => remotes.act(id, a));
   othersFx.onBlast = (at, big) => rig.shake.blast(fromEye(at), big);
+  othersFx.dented = (id, d) => remotes.dent(id, d);
+  /** The dents of the vehicle you drive that others have been sent. */
+  let sentDents: { entry: object; count: number } | null = null;
   let wasAirborne = false,
     lastVy = 0;
   let lastShot = -Infinity,
@@ -1413,6 +1416,15 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     poseTime += dt;
     if (poseTime >= 1 / 15 && lobby.client?.status === 'open') {
       poseTime = 0;
+      // New dents in what you drive go to the others, who press them into their copy of it.
+      // Getting into one already dented sends its last dozen.
+      const driven = game.current;
+      if (!driven) sentDents = null;
+      else {
+        if (sentDents?.entry !== driven) sentDents = { entry: driven, count: Math.max(0, driven.dents.length - 12) };
+        for (let i = sentDents.count; i < driven.dents.length; i++) sentFx.dent(driven.dents[i]);
+        sentDents.count = driven.dents.length;
+      }
       const sent = localPose(game, drawnVehicle, hold());
       const pose = sent?.k === 'foot' && emoting.shown ? { ...sent, em: emoting.shown } : sent;
       // What you're up to, shown before your name on others' screens.

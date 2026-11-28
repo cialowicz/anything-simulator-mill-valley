@@ -103,6 +103,14 @@ describe('checking an update', () => {
     expect((blendPose(a, b, 0.75) as FootPose).ad).toBe(1);
   });
 
+  it("carries a vehicle's damage: its condition, fire, a burnt shell and how many dents, refusing anything else", () => {
+    expect(parsePose(ride(5, [0, 0, 0, 1], { cd: 25, fi: 1, dn: 3 }))).toMatchObject({ cd: 25, fi: 1, dn: 3 });
+    expect(parsePose(ride(5, [0, 0, 0, 1], { cd: 0, bt: 1 }))).toMatchObject({ cd: 0, bt: 1 });
+    const odd = parsePose({ ...ride(5, [0, 0, 0, 1]), cd: 150, fi: true, bt: 2, dn: -1 }) as RidePose;
+    expect(odd).not.toBeNull();
+    for (const k of ['cd', 'fi', 'bt', 'dn']) expect(k in odd, k).toBe(false);
+  });
+
   it("carries the driver's throttle, kept between 0 and 1", () => {
     expect(parsePose(ride(5, [0, 0, 0, 1], { th: 0.6 }))).toMatchObject({ th: 0.6 });
     expect((parsePose(ride(5, [0, 0, 0, 1], { th: 3 })) as RidePose).th).toBe(1);

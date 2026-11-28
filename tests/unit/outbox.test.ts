@@ -89,6 +89,18 @@ describe('sending effects', () => {
     expect(parseFx([{ k: 'swing', m: 'punch', at: [1e9, 0, 0] }])).toBeNull();
   });
 
+  it("sends each new dent in the vehicle you drive, in its own frame, kept over shots", () => {
+    const box = new FxOutbox();
+    box.dent({ point: [0.5, 0.6, -1.9], normal: [0, 0, 1], depth: 0.06 });
+    for (let i = 0; i < 40; i++) box.shot({ weapon: ['pistol', 'rifle', 'shotgun', 'vulcan', 'lmg', 'chaingun', 'cannon'][i % 7], from: v(i), to: v(i, 0, -10), hit: null });
+    expect(box.take()).toContainEqual({ k: 'dent', p: [0.5, 0.6, -1.9], n: [0, 0, 1], d: 0.06 });
+    expect(parseFx([{ k: 'dent', p: [0, 1, 2], n: [0, 1, 0], d: 0.1 }])).toEqual([{ k: 'dent', p: [0, 1, 2], n: [0, 1, 0], d: 0.1 }]);
+    // Off the car, not a direction, or too deep: refused.
+    expect(parseFx([{ k: 'dent', p: [0, 40, 0], n: [0, 1, 0], d: 0.1 }])).toBeNull();
+    expect(parseFx([{ k: 'dent', p: [0, 1, 0], n: [0, 9, 0], d: 0.1 }])).toBeNull();
+    expect(parseFx([{ k: 'dent', p: [0, 1, 0], n: [0, 1, 0], d: 2 }])).toBeNull();
+  });
+
   it('leaves out effects not worth sending', () => {
     const box = new FxOutbox();
     // A bat's swing, Webshot's web and Brooding Benevolent Billionaire's lines are drawn from the pose already.

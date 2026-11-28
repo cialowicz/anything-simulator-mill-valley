@@ -129,6 +129,11 @@ export interface RidePose {
   tu?: [number, number];
   /** A sailboat's boom, radians out to the right, and 1 while its sails luff (specs/40-watercraft.md). */
   sl?: [number, 0 | 1];
+  /** Damage (specs/14-car-damage.md): its condition 0–100 when under 100, on fire, burnt out, and how many dents it has. */
+  cd?: number;
+  fi?: 1;
+  bt?: 1;
+  dn?: number;
 }
 
 /** Riding as a passenger in the vehicle player `of` drives, in seat `seat` (1 is the front passenger). */
@@ -270,6 +275,10 @@ function parseKind(v: unknown): NetPose | null {
       ...(o.gr !== undefined ? { gr: o.gr as number } : {}),
       ...(o.tu !== undefined ? { tu: [o.tu[0], o.tu[1]] as [number, number] } : {}),
       ...(o.sl !== undefined ? { sl: [o.sl[0], o.sl[1]] as [number, 0 | 1] } : {}),
+      ...(within(o.cd, 0, 100) ? { cd: o.cd as number } : {}),
+      ...(o.fi === 1 ? { fi: 1 as const } : {}),
+      ...(o.bt === 1 ? { bt: 1 as const } : {}),
+      ...(Number.isInteger(o.dn) && within(o.dn, 0, 10_000) ? { dn: o.dn as number } : {}),
     };
   }
   if (o.k === 'seat') {

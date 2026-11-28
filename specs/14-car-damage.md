@@ -30,6 +30,10 @@ Crashes leave their mark. Cars dent where they're hit, start to steam and then s
 
 - Steam and smoke are puffs of low-poly smoke. They rise, drift with the car's motion, grow, and fade over 1.5 s. Steam is pale and sparse. Smoke is dark and thick.
 
+## Playing together
+
+Other players see your vehicle's damage as you do: its smoke, its flames and each dent ([multiplayer](31-multiplayer.md#how-others-are-drawn)).
+
 ## Acceptance checks
 
 These checks are unit tests in `tests/unit/damage.test.ts` and `tests/unit/car-physics.test.ts`, except where marked.
