@@ -43,8 +43,13 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
     // Before playing: the Play tab, with where you start.
     await expect(tab('Play')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByLabel('Start at')).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Play as' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Play as' })).toBeHidden();
     await expect(page.getByLabel('Graphics')).toBeHidden();
+    // You: your character, Human or Superhero, and your car.
+    await tab('You').click();
+    await expect(page.getByRole('group', { name: 'Play as' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Character' })).toBeVisible();
+    await expect(page.getByLabel('Start at')).toBeHidden();
     await openSettings(page);
     await expect(page.getByLabel('Graphics')).toBeVisible();
     await expect(page.getByLabel('Start at')).toBeHidden();

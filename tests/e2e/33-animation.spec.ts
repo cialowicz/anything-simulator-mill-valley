@@ -137,6 +137,10 @@ test('a townsperson in your sights puts their hands up', async ({ page, browserN
       .filter((q) => !q.cycle && !q.officer && !q.child && !q.dog && q.down <= 0)
       .sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
     p.pace = 0.0001;
+    // Going nowhere: not off somewhere, nor across the street.
+    Object.assign(p, { dest: null, crossing: false, baseSide: (p as unknown as { side: number }).side });
+    // The cars around go elsewhere in town, so nothing drives through or stands in the scene (a long bus would).
+    for (const c of (traffic as unknown as { cars: { x: number; z: number; stranded: boolean }[] }).cars) if (Math.hypot(c.x - p.x, c.z - p.z) < 40) c.stranded = true;
     // Stand 8 m in front of them, facing them.
     const fx = -Math.sin(p.yaw),
       fz = -Math.cos(p.yaw);

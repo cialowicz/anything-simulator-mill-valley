@@ -16,20 +16,55 @@ test('fire the pistol at a car, then knock someone over with the bat', async ({ 
   await advanceTime(page, 160);
   await expect(page.locator('#ammo')).toHaveText('Pistol · 12 / 12');
 
-  // Stand 10 m down the road from the nearest NPC car, facing it.
-  const carId = await page.evaluate(() => {
-    const { game, traffic, world } = (window as unknown as { simulator: Sim }).simulator;
+  // Stand 10 m down the road from one of the nearest NPC cars, facing it: the first one with
+  // 10 m of its street ahead of it, where you can stand (not pushed out of a wall or a tree).
+  const candidates = await page.evaluate(() => {
+    const { game, traffic } = (window as unknown as { simulator: Sim }).simulator;
     const w = game.walker;
-    // The nearest car (not a motorcycle: its rider would take the shot).
-    const car = [...traffic.cars].filter((c) => c.width > 1.2).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
-    car.stunned = 1e9;
-    car.speed = 0;
-    const p = traffic.pointAt(car.edge, car.forward, car.s + 10, car.lane);
-    const y = world.ground(p.x, p.z, car.y + 3).y;
-    Object.assign(w, { x: p.x, z: p.z, y, yaw: Math.atan2(-(car.x - p.x), -(car.z - p.z)) });
-    game.lookPitch = Math.atan2(car.y + 0.7 - (y + 1.5), Math.hypot(car.x - p.x, car.z - p.z));
-    return car.id;
+    // Not a motorcycle (its rider would take the shot), nor a long bus.
+    return [...traffic.cars]
+      .filter((c) => c.width > 1.2 && c.length < 6 && !c.turn && c.s + 12 < c.edge.length)
+      .sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))
+      .slice(0, 10)
+      .map((c) => c.id);
   });
+  const face = (id: number) =>
+    page.evaluate((id) => {
+      const { game, traffic, world } = (window as unknown as { simulator: Sim }).simulator;
+      const w = game.walker;
+      const car = traffic.cars.find((c) => c.id === id)!;
+      const p = traffic.pointAt(car.edge, car.forward, car.s + 10, car.lane);
+      const y = world.ground(p.x, p.z, car.y + 3).y;
+      Object.assign(w, { x: p.x, z: p.z, y, yaw: Math.atan2(-(car.x - p.x), -(car.z - p.z)), vy: 0, speed: 0, tumble: null, getUp: 1 });
+      game.lookPitch = Math.atan2(car.y + 0.7 - (y + 1.5), Math.hypot(car.x - p.x, car.z - p.z));
+      return { x: p.x, z: p.z };
+    }, id);
+  let carId = -1;
+  for (const id of candidates) {
+    // It stops, and the other cars around go elsewhere in town (on the next step), so none
+    // drives into you standing in the road or stands in the way.
+    await page.evaluate((id) => {
+      const { traffic } = (window as unknown as { simulator: Sim }).simulator;
+      const car = traffic.cars.find((c) => c.id === id)!;
+      Object.assign(car, { stunned: 1e9, speed: 0 });
+      for (const c of traffic.cars) if (c !== car && Math.hypot(c.x - car.x, c.z - car.z) < 50) c.stranded = true;
+    }, id);
+    await advanceTime(page, 50);
+    const at = await face(id);
+    await advanceTime(page, 150);
+    const moved = await page.evaluate((at) => {
+      const w = (window as unknown as { simulator: Sim }).simulator.game.walker;
+      return Math.hypot(w.x - at.x, w.z - at.z);
+    }, at);
+    if (moved < 0.3) {
+      await face(id);
+      carId = id;
+      break;
+    }
+  }
+  expect(carId).toBeGreaterThanOrEqual(0);
+  // Tougher cars (an SUV, say) start with more than 100.
+  const before = await page.evaluate((id) => (window as unknown as { simulator: Sim }).simulator.traffic.cars.find((c) => c.id === id)!.health, carId);
   await advanceTime(page, 300);
   await page.mouse.down();
   await advanceTime(page, 100);
@@ -37,7 +72,7 @@ test('fire the pistol at a car, then knock someone over with the bat', async ({ 
   await advanceTime(page, 200);
   await expect(page.locator('#ammo')).toHaveText('Pistol · 11 / 12');
   const health = await page.evaluate((id) => (window as unknown as { simulator: Sim }).simulator.traffic.cars.find((c) => c.id === id)!.health, carId);
-  expect(health).toBeLessThan(100);
+  expect(health).toBeLessThan(before);
 
   // Bat: someone right in front of you goes down.
   await page.keyboard.press('1');
@@ -48,6 +83,10 @@ test('fire the pistol at a car, then knock someone over with the bat', async ({ 
     const w = game.walker;
     const p = [...traffic.people].filter((q) => !q.cycle).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
     p.pace = 0.0001;
+    // Going nowhere: not off somewhere, nor across the street.
+    Object.assign(p, { dest: null, crossing: false, baseSide: p.side });
+    // The cars around go elsewhere in town, so nothing drives through or stands in the scene (a long bus would).
+    for (const c of (traffic as unknown as { cars: { x: number; z: number; stranded: boolean }[] }).cars) if (Math.hypot(c.x - p.x, c.z - p.z) < 40) c.stranded = true;
     const yaw = p.yaw;
     Object.assign(w, { x: p.x + Math.sin(yaw) * 1.3, z: p.z + Math.cos(yaw) * 1.3, y: p.y, yaw });
     return p.id;
@@ -94,6 +133,10 @@ test('punch someone with no weapon, and look through the binoculars', async ({ p
     const w = game.walker;
     const p = [...traffic.people].filter((q) => !q.cycle).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
     p.pace = 0.0001;
+    // Going nowhere: not off somewhere, nor across the street.
+    Object.assign(p, { dest: null, crossing: false, baseSide: p.side });
+    // The cars around go elsewhere in town, so nothing drives through or stands in the scene (a long bus would).
+    for (const c of (traffic as unknown as { cars: { x: number; z: number; stranded: boolean }[] }).cars) if (Math.hypot(c.x - p.x, c.z - p.z) < 40) c.stranded = true;
     const yaw = p.yaw;
     Object.assign(w, { x: p.x + Math.sin(yaw) * 0.9, z: p.z + Math.cos(yaw) * 0.9, y: p.y, yaw });
     return p.id;

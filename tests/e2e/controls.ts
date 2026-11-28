@@ -102,8 +102,75 @@ export async function openSettings(page: Page) {
   await page.getByRole('tab', { name: 'Settings' }).click();
 }
 
+/** Opens the menu's You tab: your character, Human or Superhero, and your car (specs/41-menus.md). */
+export async function openYou(page: Page, tap = false) {
+  const tab = page.getByRole('tab', { name: 'You' });
+  await (tap ? tab.tap() : tab.click());
+}
+
 /** Jumps to a place from the pause menu's Travel tab (specs/41-menus.md#the-pause-menu). */
 export async function jumpTo(page: Page, place: string) {
   await page.getByRole('tab', { name: 'Travel' }).click();
   await page.getByRole('button', { name: place }).click();
+}
+
+type Staging = {
+  game: import('../../src/gameplay/simulation').Simulation;
+  traffic: import('../../src/gameplay/traffic').Traffic;
+};
+
+/**
+ * Stands you `ahead` m behind one of the nearest townspeople on foot (no bike, no dog unless
+ * `dog`), facing their back and `left` m to their left (in line with the over-the-shoulder
+ * crosshair). They stand still, going nowhere, and the cars around go elsewhere in town. The
+ * first person tried where you can actually stand (not pushed out of a wall, a bench or a
+ * tree) is the one: their id.
+ */
+/** Sends the cars within 40 m of person `id` elsewhere in town, and lets them go (they leave on the next step). */
+async function clearCars(page: Page, id: number) {
+  await page.evaluate((id) => {
+    const { traffic } = (window as unknown as { simulator: Staging }).simulator;
+    const p = traffic.people.find((q) => q.id === id)!;
+    for (const c of traffic.cars) if (Math.hypot(c.x - p.x, c.z - p.z) < 40) c.stranded = true;
+  }, id);
+  await advanceTime(page, 50);
+}
+
+export async function standBehind(page: Page, ahead: number, left = 0, dog = false): Promise<number> {
+  const ids = await page.evaluate((dog) => {
+    const { game, traffic } = (window as unknown as { simulator: Staging }).simulator;
+    const w = game.walker;
+    return [...traffic.people]
+      .filter((q) => !q.cycle && (dog || !q.dog) && !q.bench && q.down <= 0)
+      .sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))
+      .slice(0, 10)
+      .map((q) => q.id);
+  }, dog);
+  const place = (id: number) =>
+    page.evaluate(
+      ({ id, ahead, left }) => {
+        const { game, traffic } = (window as unknown as { simulator: Staging }).simulator;
+        const p = traffic.people.find((q) => q.id === id)!;
+        Object.assign(p, { pace: 0.0001, dest: null, crossing: false, baseSide: p.side });
+        const yaw = p.yaw;
+        const at = { x: p.x + Math.sin(yaw) * ahead - Math.cos(yaw) * left, z: p.z + Math.cos(yaw) * ahead + Math.sin(yaw) * left };
+        Object.assign(game.walker, { ...at, y: p.y, yaw, vy: 0, speed: 0, tumble: null, getUp: 1 });
+        return at;
+      },
+      { id, ahead, left },
+    );
+  for (const id of ids) {
+    await clearCars(page, id);
+    const at = await place(id);
+    await advanceTime(page, 150);
+    const moved = await page.evaluate((at) => {
+      const w = (window as unknown as { simulator: Staging }).simulator.game.walker;
+      return Math.hypot(w.x - at.x, w.z - at.z);
+    }, at);
+    if (moved < 0.3) {
+      await place(id);
+      return id;
+    }
+  }
+  throw new Error('Nowhere clear to stand behind anyone nearby');
 }

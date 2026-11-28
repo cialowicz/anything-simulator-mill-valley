@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openYou } from './controls';
 
 // Chromium on macOS draws in software (SwiftShader), so a start and a pause can take 30 s.
 test.describe.configure({ timeout: 120_000 });
@@ -103,6 +104,7 @@ test.describe('the touch controls', () => {
   test('as Brooding Benevolent Billionaire, the buttons name his powers, and a Nightcar button calls his car', async ({ page }) => {
     await page.goto('/?quality=low&input=touch');
     await waitForPlay(page);
+    await openYou(page, true);
     await page.locator('#play-as [data-mode="hero"]').tap();
     await page.getByRole('button', { name: /Brooding Benevolent Billionaire/ }).tap();
     await page.getByRole('button', { name: 'Play' }).tap();
