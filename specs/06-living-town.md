@@ -41,7 +41,7 @@ About one NPC vehicle in ten is a motorcycle, and one pedestrian in eight rides 
 
 - **City buses.** Three white city buses with a red stripe and a lit route sign (one when traffic is light) run in town traffic on the big roads, choosing big roads at junctions far more often than other drivers do. Along the big roads, each way, there's a bus stop every 400 m on a long stretch, or in the middle of a shorter one (at least 60 m), but never within 300 m of another stop the same way: a pole with a blue sign by the curb. A bus pulls in 1.2 m toward the curb, stops with its front at the stop, waits 6 s, and drives on.
 - **The school bus.** One yellow school bus runs anywhere in traffic, stopping at the schools: each school's stop is on the nearest road within 60 m, both ways, with a yellow sign. There it waits 10 s with its red lights flashing in turn and its stop arm lit, and traffic both ways stops for it as for a siren (see Pulling over).
-- Both are drivable vehicles too (12 seats), and keep their own colors.
+- Both are drivable vehicles too (12 seats), and keep their own colors. Their drivers are always cautious: they never swerve round people or charge at you.
 
 ### Parking and pulling out
 
@@ -52,7 +52,9 @@ About one NPC vehicle in ten is a motorcycle, and one pedestrian in eight rides 
 ## People
 
 - About 80 pedestrians walk footways, trails, fire roads, and the sidewalks beside residential and larger streets, 1.2–1.6 m/s. Mill Valley has kids too: one in six is a child.
-- They turn at path junctions at random. They stop rather than walk into you. If a vehicle comes at them faster than 3 m/s, they hop out of its way, once they see it in front of them or hear it close behind and have had time to react. Too late, and it knocks them flying as a [rag doll](34-ragdolls.md#cars-hitting-people).
+- **Going places.** Most head somewhere: a shop, café, restaurant, park, playground, school, library or the like within 500 m. At each junction they take the way that brings them closest to it, 85% of the time (otherwise any way, so they don't all march in lines). Within 30 m of it they've got there: they stop and look around for 4 s, then head for somewhere else nearby. With nowhere near, they wander, turning at junctions at random.
+- **Crossing the street.** One time in five, turning onto a street, they cross to its other side at the corner. First they wait at the curb until no car moving faster than 1 m/s is within 18 m, then step briskly across (1.6 m/s sideways). If the street stays busy for 12 s, they give up and stay on their side.
+- They stop rather than walk into you. If a vehicle comes at them faster than 3 m/s, they hop out of its way, once they see it in front of them or hear it close behind and have had time to react. Too late, and it knocks them flying as a [rag doll](34-ragdolls.md#cars-hitting-people).
 - Limbs swing in step with walking speed.
 
 ## Aircraft and boats
@@ -71,7 +73,11 @@ These checks are unit tests in `tests/unit/traffic.test.ts`, except where marked
 | Pulling over (`traffic.test.ts`) | With a player's cruiser coming up behind at 12 m/s, lights on, a car ahead stops (under 1.5 m/s) over to the right (more than 0.8 m) within 3 s, and once the cruiser has gone 80 m past it, it's driving on (over 5 m/s) back in its lane within 5 s. Lights off, it carries on. A town patrol car with its siren on behind it makes it pull over too. |
 | Emergency stops (`traffic.test.ts`) | Someone stepping into the lane 14 m ahead of a car at 14 m/s: it loses more than 4.5 m/s in half a second, stamping on the brakes, and stops short of them. |
 | Crashes (`traffic.test.ts`) | A crash 8 m off its lane ahead slows a car at 10 m/s to under 3.5 m/s within 2 s, with a honk; 6 s on it's back over 5 m/s. One 300 m away does nothing. |
+| Going places (`traffic.test.ts`) | On a grid of streets, someone headed for a place two blocks over gets within 35 m of it, then picks the next place. |
+| Crossing (`traffic.test.ts`) | Someone about to cross at a corner waits while a car is just setting off by them, then crosses once it's gone. With cars passing right by them for 12 s, they give up and stay on their side. |
+| Going places (e2e, `06-living-town.spec.ts`) | Downtown, most townspeople on foot are headed for a place within 500 m. |
 | Buses (`traffic.test.ts`) | Buses only come when asked for: on a long tertiary road, of four cars, two are buses and one the school bus; there are at least 8 bus stops along it and 2 school stops by the school. A bus nearing its stop waits there for about 6 s and drives on. The school bus stops at the school with its lights flashing, a car behind it stops, and 15 s later it's off again with its lights off. |
+| Careful bus drivers (`traffic.test.ts`) | Asked for reckless drivers, the buses and the school bus still get cautious ones; the other car gets its reckless one. |
 | Bus models (`models.test.ts`, `colliders.test.ts`) | Both buses pass every car model check: their lamps, brake lamps and halos, their wheels' room, their colliders, and no trim lying flush. |
 | Pulling out (`traffic.test.ts`) | A wagon parked at the curb pulls out as one of the town's cars (the count doesn't change), in its color, going the way it faced, stopped at first right where it was parked; 6 s later it's driving (over 3 m/s) back in its lane. |
 | Parking (`traffic.test.ts`) | A sedan coming up to an empty spot ahead, sure to park, stops there and is reported parked in its model and color, and goes back to traffic. |

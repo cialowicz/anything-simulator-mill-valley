@@ -151,6 +151,25 @@ export interface BusStop {
   school: boolean;
 }
 
+/** Townspeople going places (specs/06-living-town.md#people). */
+export const pedestrianRules = {
+  /** Within this of where they're headed, m, they've got there; they pick places within `range` m. */
+  arrive: 30,
+  range: 500,
+  /** Seconds they look around there before heading on. */
+  linger: 4,
+  /** Chance at a corner they take the way toward where they're headed (else any way), and that they cross the street. */
+  aim: 0.85,
+  cross: 0.2,
+  /** Waiting to cross: a car within this, m, going faster than `moving` m/s. */
+  clear: 18,
+  moving: 1,
+  /** Seconds they'll wait at a busy curb before staying on their side instead. */
+  patience: 12,
+  /** How fast they step across the street, m/s sideways. */
+  crossSpeed: 1.6,
+};
+
 /** Buses (specs/06-living-town.md#buses). */
 export const busRules = {
   /** City bus stops on the big roads, every `every` m, starting `first` m in. */
@@ -259,6 +278,13 @@ export interface Person {
   threat: Point;
   /** Knocked over: the rag doll they lie as until they get up (see specs/34-ragdolls.md). */
   doll: Ragdoll | null;
+  /** Where they're headed (a shop, a café, a park, a school), or null to wander (specs/06-living-town.md#people). */
+  dest: Point | null;
+  /** About to cross the street at a corner: waiting at the curb for cars to pass, and for how long, s. */
+  crossing: boolean;
+  curb: number;
+  /** Seconds more looking around where they got to, before heading on. */
+  linger: number;
   /** Seconds this person takes to react to a vehicle coming at them. */
   react: number;
   /** Seconds they've seen or heard a vehicle coming. */
@@ -375,6 +401,8 @@ export interface TrafficOptions {
   offLimits?: (edge: Edge) => boolean;
   /** Park benches townspeople may sit on: where, and which way they face (yaw). */
   benches?: Bench[];
+  /** Places townspeople walk to: shops, cafés, restaurants, parks, schools (specs/06-living-town.md#people). */
+  destinations?: Point[];
   /** City buses among the cars (on the big roads), and a school bus, and the schools it stops at (specs/06-living-town.md#buses). */
   buses?: number;
   schoolBus?: boolean;
@@ -583,7 +611,8 @@ export class Traffic implements Npcs {
       turning: false,
       turn: null,
       travelled: 0,
-      temper: temper ?? (roll < 0.6 ? 'cautious' : roll < 0.9 ? 'bold' : 'reckless'),
+      // Bus drivers are professionals: always cautious, never swerving round or charging anyone.
+      temper: style === 'bus' || style === 'schoolBus' ? 'cautious' : (temper ?? (roll < 0.6 ? 'cautious' : roll < 0.9 ? 'bold' : 'reckless')),
       avoid: 0,
       calm: 0,
       stopWait: 0,
@@ -655,6 +684,10 @@ export class Traffic implements Npcs {
       bench: null,
       rest: 5 + (id % 7) * 3,
       threat: { x: 0, z: 0 },
+      dest: null,
+      crossing: false,
+      curb: 0,
+      linger: 0,
       doll: null,
       // Spread by id rather than drawn, so the random sequence everything else uses is unchanged.
       react: hitRules.react[0] + ((id * 0.618034) % 1) * (hitRules.react[1] - hitRules.react[0]),
@@ -666,6 +699,7 @@ export class Traffic implements Npcs {
       person.dog = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, look: Math.floor(this.rand() * 4), sniff: { side: 0.8, back: 0.5, time: 0 }, down: 0 };
     person.baseSide = person.side = this.sidewalk(edge);
     this.placePerson(person);
+    person.dest = this.destination(person);
     this.people.push(person);
     return person;
   }
@@ -1400,6 +1434,7 @@ export class Traffic implements Npcs {
           Object.assign(p, { edge: spot.edge, forward: spot.forward, s: spot.s, push: { x: 0, z: 0 }, hop: 0, lift: 0, doll: null, fallen: null, down: 0 });
           p.baseSide = p.side = this.sidewalk(spot.edge);
           this.placePerson(p);
+          p.dest = this.destination(p);
         }
       }
     // Fill up to the town's numbers (cars the players have taken, or players joining), one per step.
@@ -1648,6 +1683,13 @@ export class Traffic implements Npcs {
     car.speed = 0;
     this.place(car);
     return car;
+  }
+
+  /** Somewhere within walking distance of `from` for a townsperson to head for, other than `not`; null with nowhere to go. */
+  private destination(from: Point, not?: Point | null): Point | null {
+    const R = pedestrianRules;
+    const list = (this.options.destinations ?? []).filter((d) => d !== not && Math.hypot(d.x - from.x, d.z - from.z) <= R.range);
+    return list.length ? list[Math.floor(this.rand() * list.length)] : null;
   }
 
   /** Bus stops: every 400 m along the big roads both ways, and by each school. */
@@ -2404,6 +2446,25 @@ export class Traffic implements Npcs {
         }
       }
     }
+    // Got where they were going: a look around, then on to somewhere else.
+    if (p.dest && p.panic <= 0 && Math.hypot(p.dest.x - p.x, p.dest.z - p.z) < pedestrianRules.arrive) {
+      p.dest = this.destination(p, p.dest);
+      p.linger = pedestrianRules.linger;
+    }
+    // At the curb about to cross: wait for the cars close by to pass.
+    if (p.crossing && p.panic <= 0) {
+      const R = pedestrianRules;
+      const near = this.cars.some((c) => !c.disabled && Math.abs(c.speed) > R.moving && Math.hypot(c.x - p.x, c.z - p.z) < R.clear);
+      p.curb = near ? p.curb + dt : 0;
+      if (!near) p.crossing = false;
+      else if (p.curb > R.patience) {
+        // Too busy: they stay on this side after all.
+        p.crossing = false;
+        p.curb = 0;
+        p.baseSide = -p.baseSide;
+      }
+    }
+    if (p.linger > 0) p.linger = Math.max(0, p.linger - dt);
     // Wait for a player on foot rather than walk into them.
     let blocked = false;
     for (const pl of town.players) {
@@ -2416,7 +2477,7 @@ export class Traffic implements Npcs {
       const along = rx * fx + rz * fz;
       blocked = p.panic <= 0 && along > 0 && along < 1.4 && Math.abs(-rx * fz + rz * fx) < 0.7;
     }
-    if (blocked || p.hop > 0) {
+    if (blocked || p.hop > 0 || (p.panic <= 0 && (p.crossing || p.linger > 0))) {
       p.speed = 0;
       p.waiting += blocked ? dt : 0;
       if (p.waiting > 3) {
@@ -2433,19 +2494,30 @@ export class Traffic implements Npcs {
       p.s += pace * dt;
       p.phase += pace * dt * (p.child ? 7.5 : 6);
     }
-    // Drift toward this path's walking line (crossing streets at junctions).
-    p.side += Math.max(-1.2 * dt, Math.min(1.2 * dt, p.baseSide - p.side));
+    // Drift toward this path's walking line (crossing streets at junctions, briskly).
+    // Waiting at the curb to cross, they hold there.
+    const across = Math.sign(p.side) !== Math.sign(p.baseSide) ? pedestrianRules.crossSpeed : 1.2;
+    if (!p.crossing || p.panic > 0) p.side += Math.max(-across * dt, Math.min(across * dt, p.baseSide - p.side));
     if (p.s >= p.edge.length) {
       const node = p.forward ? p.edge.b : p.edge.a;
       const options = this.exits(node, p.edge, walkKinds, false);
       if (options.length) {
-        const next = options[Math.floor(this.rand() * options.length)];
+        // The way toward where they're headed, mostly; otherwise any way.
+        const R = pedestrianRules;
+        const far = (o: { edge: Edge; forward: boolean }) => this.network.nodes[o.forward ? o.edge.b : o.edge.a];
+        const dest = p.dest;
+        const next =
+          dest && this.rand() < R.aim
+            ? options.reduce((a, b) => (Math.hypot(far(a).x - dest.x, far(a).z - dest.z) <= Math.hypot(far(b).x - dest.x, far(b).z - dest.z) ? a : b))
+            : options[Math.floor(this.rand() * options.length)];
         p.edge = next.edge;
         p.forward = next.forward;
         p.s = 0;
         const base = this.sidewalk(next.edge);
-        // Keep to the same side of the street when we can.
-        p.baseSide = Math.sign(p.side) * Math.abs(base) || base;
+        // Keep to the same side of the street mostly; now and then cross it, at the corner, once the cars have passed.
+        const cross = carKinds.has(next.edge.kind) && this.rand() < R.cross;
+        p.baseSide = (cross ? -1 : 1) * (Math.sign(p.side) * Math.abs(base) || base);
+        if (cross) p.crossing = true;
       } else {
         p.forward = !p.forward;
         p.s = 0;

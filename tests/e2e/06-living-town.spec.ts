@@ -179,3 +179,17 @@ test('now and then a parked car pulls out into traffic, leaving its spot empty',
   expect(away.inTraffic).toBe(true);
   await advanceTime(page, 3000);
 });
+
+test('downtown, townspeople are headed places: shops, cafés and parks nearby', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName);
+  await advanceTime(page, 3000);
+  type Sim = { traffic: import('../../src/gameplay/traffic').Traffic };
+  const seen = await page.evaluate(() => {
+    const { traffic } = (window as unknown as { simulator: Sim }).simulator;
+    const headed = traffic.people.filter((p) => p.dest && Math.hypot(p.dest.x - p.x, p.dest.z - p.z) < 600);
+    return { people: traffic.people.length, headed: headed.length };
+  });
+  expect(seen.people).toBeGreaterThan(20);
+  expect(seen.headed / seen.people).toBeGreaterThan(0.5);
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildEdge, Kind, type Edge, type Point } from '../../src/world/map';
-import { Traffic, busRules, edgeLimit, laneCount, laneOffset, speedLimit, type RoadNetwork } from '../../src/gameplay/traffic';
+import { Traffic, busRules, pedestrianRules, edgeLimit, laneCount, laneOffset, speedLimit, type RoadNetwork } from '../../src/gameplay/traffic';
 import { laneLines } from '../../src/world/lanes';
 import { airfieldCircuit, sampleLoop } from '../../src/gameplay/air-traffic';
 import { V3 } from '../../src/physics/math';
@@ -1088,6 +1088,21 @@ describe('buses', () => {
     return { game, t, edge: network.edges[0] };
   }
 
+  it('are driven carefully: a bus driver is never reckless or bold, whatever was asked for', () => {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -2000 },
+    ];
+    const network: RoadNetwork = { nodes, edges: [buildEdge(0, 0, 1, nodes, Kind.Tertiary, 10)] };
+    const game = testGame({}, []);
+    const t = new Traffic(network, game.world, { cars: 0, people: 0, seed: 3, buses: 2, schoolBus: true });
+    const cars = [100, 400, 700, 1000].map((s) => t.addCar(network.edges[0], true, s, 'reckless'));
+    const buses = cars.filter((c) => c.style === 'bus' || c.style === 'schoolBus');
+    expect(buses.length).toBe(3);
+    for (const b of buses) expect(b.temper).toBe('cautious');
+    expect(cars.find((c) => !buses.includes(c))!.temper).toBe('reckless');
+  });
+
   it('are drawn from the town’s traffic only when asked for: up to the number of buses on the big roads, and one school bus', () => {
     const plain = route();
     expect(plain.t.addCar(plain.edge, true, 100).style).not.toBe('bus');
@@ -1191,5 +1206,85 @@ describe('parking and pulling out', () => {
     }
     expect(arrived).toEqual({ car: car.id, id: 77, style: car.style, paint: car.paint });
     expect(car.stranded).toBe(true);
+  });
+});
+
+describe('townspeople going places', () => {
+  /** A 6 × 6 grid of streets 100 m apart, with one person on foot. */
+  function town(destinations?: Point[]) {
+    const network = grid(6, 100);
+    const game = testGame({}, []);
+    game.resume();
+    Object.assign(game.walker, { x: 0, z: 0 });
+    const t = new Traffic(network, game.world, { cars: 0, people: 0, seed: 11, destinations });
+    game.npcs = t;
+    const p = t.addPerson(network.edges[0], true, 10);
+    p.cycle = null;
+    return { game, t, p };
+  }
+
+  it('head for somewhere in town, getting there, then on to the next place after a look around', () => {
+    // Two blocks over and two up from where they start, at the grid's corner.
+    const goal = { x: -50, z: -50 };
+    const { game, t, p } = town([goal, { x: 250, z: 250 }]);
+    p.dest = goal;
+    const start = Math.hypot(p.x - goal.x, p.z - goal.z);
+    let closest = start,
+      arrived = false;
+    for (let s = 0; s < 500 && !arrived; s += 0.05) {
+      hold(game, [], 0.05);
+      closest = Math.min(closest, Math.hypot(p.x - goal.x, p.z - goal.z));
+      if (p.dest !== goal) arrived = true;
+    }
+    expect(closest).toBeLessThan(pedestrianRules.arrive + 5);
+    expect(arrived).toBe(true);
+    expect(t.people[0].dest).not.toBeNull();
+  });
+
+  it('wait at the curb for a car coming before crossing the street, then cross', () => {
+    const { game, t, p } = town();
+    // At a corner, about to cross the street to the other side.
+    // A car just setting off up the cross street from this corner.
+    const crossing = t.addCar(t.network.edges[1], true, 6, 'cautious');
+    crossing.speed = 8;
+    p.crossing = true;
+    p.baseSide = -p.side;
+    p.s = 0.2;
+    const side = p.side;
+    hold(game, [], 0.5);
+    // Held at the curb, not stepping out.
+    expect(p.speed).toBe(0);
+    expect(p.side).toBe(side);
+    // Away down the road: they go.
+    crossing.stunned = 1e9;
+    Object.assign(crossing, { x: p.x + 300, z: p.z + 300 });
+    t.rebuildBoxes();
+    hold(game, [], 1);
+    expect(p.speed).toBeGreaterThan(0.8);
+    expect(p.crossing).toBe(false);
+  });
+});
+
+describe('townspeople at a busy curb', () => {
+  it('give up crossing after a while and stay on their side', () => {
+    const network = grid(3, 100);
+    const game = testGame({}, []);
+    game.resume();
+    Object.assign(game.walker, { x: 0, z: 0 });
+    const t = new Traffic(network, game.world, { cars: 0, people: 0, seed: 11 });
+    game.npcs = t;
+    const p = t.addPerson(network.edges[0], true, 10);
+    p.cycle = null;
+    const side = p.baseSide;
+    p.baseSide = -side;
+    p.crossing = true;
+    // Cars that keep passing right by them, along their street.
+    const car = t.addCar(network.edges[0], true, 2, 'cautious');
+    for (let s = 0; s < pedestrianRules.patience + 2; s += dt) {
+      Object.assign(car, { s: 4, speed: 8 });
+      game.step(dt, new Set());
+    }
+    expect(p.crossing).toBe(false);
+    expect(p.baseSide).toBe(side);
   });
 });

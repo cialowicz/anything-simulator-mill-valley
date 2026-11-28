@@ -146,6 +146,7 @@
 - [Pulling over, emergency stops and crashes](specs/06-living-town.md#pulling-over) — Traffic pulls over to the right and stops for any siren behind it, stamps on the brakes for something suddenly close ahead, and slows to a crawl past a crash with a honk.
 - [Buses](specs/06-living-town.md#buses) — City buses run the big roads and pull in at bus stops, and a yellow school bus stops at the schools with its red lights flashing while traffic both ways waits.
 - [Parking and pulling out](specs/06-living-town.md#parking-and-pulling-out) — Parked cars now and then pull out from the curb into traffic, leaving their spots empty, and passing cars pull into empty spots and stay parked there.
+- [Townspeople going places](specs/06-living-town.md#people) — People on foot head for shops, cafés, parks and schools nearby, look around when they get there, and cross streets at corners once the cars have passed.
 
 ## In progress
 
@@ -201,7 +202,7 @@ Making the game more complete, in phases with a check-in after each:
 1. ~~Rag dolls for everyone knocked over, and cars that hit people: dodges that can come too late, cyclists thrown off, NPC cars too.~~ Done.
 2. ~~Graphics: distance haze, color grading, night bloom, skid marks, dust on dirt roads, wet roads in rain, spray from boats and floats; longer-range shadows and ambient occlusion on High. Night lights: streetlights in dense areas, glowing signals, windows by bedtime, porch lights, the Milky Way and the moon. Headlight shadows from your car, and headlight pools from traffic.~~ Done.
 3. ~~Finish multiplayer (the phases above): one shared town on the server, deathmatch and capture the flag, co-op missions.~~ Done.
-4. Traffic and townspeople: ~~pulling over for sirens, reacting to crashes, swerving and emergency stops, buses and a school bus, parking and pulling out~~ (done), and more natural pedestrian traffic.
+4. ~~Traffic and townspeople: pulling over for sirens, reacting to crashes, swerving and emergency stops, buses and a school bus, parking and pulling out, and more natural pedestrian traffic.~~ (done)
 5. More story: ~~repeatable jobs (taxi, ambulance, fire, pizza, seaplane tours, cargo drops), the sergeant's missions~~ (done, [jobs](specs/42-jobs.md)), and a second act written for co-op.
 
 Military base and armed vehicles, in phases with a check-in after each:
