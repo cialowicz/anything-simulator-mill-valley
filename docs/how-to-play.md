@@ -330,7 +330,7 @@ People around town have work for you, any time and as often as you like. Someone
 
 ## Flight challenges
 
-Up on the summit of Mt. Tamalpais's East Peak, at about 2,570 ft, stands **Gardner Lookout**, the old fire lookout. Fast-travel there, and you'll find a **hang glider** on a wooden launch ramp facing down the mountain toward Mill Valley, and **Wren**, the flight instructor, beside the cabin with a blue **?** over her.
+Up on the summit of Mt. Tamalpais's East Peak, at about 2,570 ft, stands **Gardner Lookout**, the old fire lookout. Fast-travel to **Mt. Tam Peak**, and you'll find a **hang glider** on a wooden launch ramp facing down the mountain toward Mill Valley, and **Wren**, the flight instructor, beside the cabin with a blue **?** over her.
 
 A second hang glider waits on its own launch at **Mayor's Lookout**, on the ridge above downtown, for flying free.
 
@@ -411,7 +411,14 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 ## Getting around
 
 - **Tab** opens the big map. The minimap is at the bottom left.
-- The **pause menu** (Esc) has fast travel in its **Travel** tab to Downtown Mill Valley, the Old Railroad Grade, Richardson Bay Airfield, Tam Valley Elementary, Hawk Hill (a lookout over the valley), Gardner Lookout (on Mt. Tam's East Peak, with the hang glider instead of a car), Stinson Beach, Muir Beach, Sausalito, Tiburon, Bolinas, the seaplane base, Bolinas Mesa Air Base, and the seven marinas. Each has a car waiting nearby (a boat, at a marina). The start menu's **Start at** picks one of them to begin from, and remembers it.
+- The **pause menu** (Esc) has fast travel in its **Travel** tab, in five groups:
+  - **Mill Valley:** downtown, the Old Railroad Grade, the Community Center, Hawk Hill (a lookout over the valley), Mayor's Lookout and the schools.
+  - **Around Marin:** Sausalito, Tiburon, Bolinas, Stinson Beach, Muir Beach and Mt. Tam Peak.
+  - **Airports:** Richardson Bay Airfield and the seaplane base.
+  - **Marinas:** all seven.
+  - **Police & Military:** the Mill Valley Police Station, Bolinas Mesa Air Base, the Angel Island Barracks (two Apaches and two Humvees) and Fort Baker.
+
+  Each has a car waiting nearby (a boat at a marina, a hang glider at the lookouts). The start menu's **Start at** picks one of them to begin from, and remembers it. **Directions** lists them the same way.
 - **Directions** in the pause menu plan a route along the streets or trails to any of those places, or to the nearest ride, with turn-by-turn calls. Without a choice, directions lead to your current goal.
 - You can't fast-travel from inside a vehicle or with the police after you.
 - **Delete** (or Backspace) resets you or your vehicle if you get stuck.

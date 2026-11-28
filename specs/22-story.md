@@ -45,7 +45,7 @@ The HUD shows the current objective, with directions and a gold beacon over wher
 
 - **First-aid kits** sit outside the fire stations, schools, library and town hall. Each heals 50 at once if you're hurt, or goes in your pocket if you aren't (up to 3). A kit in your pocket is used by itself when your health drops below 30. A kit that's been taken comes back after 2 minutes.
 - **Golden acorns:** 20 are hidden, 12 in parks and 8 along the fire roads. Each one counts once, forever.
-- **Discoveries:** every named park, playground, viewpoint, attraction, museum, library and town hall on the map, except any within 60 m of a fast-travel arrival, so arriving shows the prompt to hop in rather than a message. Come within 30 m on foot or in a car and you discover it, with a message. Every 10 discoveries unlock a reward message. Ten unlock gold paint at the garages.
+- **Discoveries:** every named park, playground, viewpoint, attraction, museum, library and town hall on the map, except any within 60 m of a fast-travel arrival, so arriving shows the prompt to hop in rather than a message (Mayor's Lookout, itself a viewpoint, is still one). Come within 30 m on foot or in a car and you discover it, with a message. Every 10 discoveries unlock a reward message. Ten unlock gold paint at the garages.
 - You pick things up by walking within 1.5 m or driving within 3 m.
 
 ## The journal

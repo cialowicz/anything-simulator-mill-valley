@@ -43,6 +43,11 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
     // Before playing: the Play tab, with where you start.
     await expect(tab('Play')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByLabel('Start at')).toBeVisible();
+    // Start at and Directions list the places in their groups.
+    const groups = ['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police & Military'];
+    for (const list of ['Start at', 'Directions'])
+      expect(await page.getByLabel(list).locator('optgroup').evaluateAll((all) => all.map((g) => (g as HTMLOptGroupElement).label))).toEqual(groups);
+    expect((await page.getByLabel('Directions').locator('option').allTextContents()).slice(0, 3)).toEqual(['Follow the current goal', 'Nearest ride', 'No directions']);
     await expect(page.getByRole('group', { name: 'Play as' })).toBeHidden();
     await expect(page.getByLabel('Graphics')).toBeHidden();
     // You: your character, Human or Superhero, and your car.
@@ -70,7 +75,9 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
   await expect(page.locator('#menu-mode')).toHaveText('Paused');
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
   await expect(tab('Travel')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('navigation', { name: 'Fast travel' }).getByRole('button')).not.toHaveCount(0);
+  const travel = page.getByRole('navigation', { name: 'Fast travel' });
+  await expect(travel.getByRole('heading')).toHaveText(['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police & Military']);
+  await expect(travel.getByRole('group', { name: 'Police & Military' }).getByRole('button', { name: 'Angel Island Barracks' })).toBeVisible();
   await expect(page.getByLabel('Start at')).toBeHidden();
   await openSettings(page);
   await expect(page.getByLabel('Graphics')).toBeVisible();

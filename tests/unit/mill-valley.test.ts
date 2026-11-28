@@ -209,8 +209,10 @@ describe('the real Mill Valley map', () => {
     expect(new Set(m.discoveries.map((d) => d.name)).size).toBe(m.discoveries.length);
     // None waits where you arrive, so the prompt to hop in isn't hidden by a message, and
     // nobody stands close enough there to answer E instead of the car.
-    for (const { place } of layout.places) {
-      for (const d of m.discoveries) expect(Math.hypot(d.x - place.x, d.z - place.z)).toBeGreaterThan(60);
+    for (const { name, place } of layout.places) {
+      // Mayor's Lookout is itself a viewpoint to discover.
+      if (name !== "Mayor's Lookout")
+        for (const d of m.discoveries) expect(Math.hypot(d.x - place.x, d.z - place.z)).toBeGreaterThan(60);
       for (const id of characterIds) expect(Math.hypot(m.characters[id].x - place.x, m.characters[id].z - place.z)).toBeGreaterThan(4.9);
     }
     expect(m.acorns).toHaveLength(20);
@@ -593,13 +595,13 @@ describe('the real Mill Valley map', () => {
     expect(forest.trunks(tree.x, tree.z, 0).length).toBeGreaterThan(0);
   }, 60_000);
 
-  it('parks a car within 40 m of every fast-travel place, at a marina a boat, and at Gardner Lookout the hang glider', () => {
+  it('parks a car within 40 m of every fast-travel place, at a marina a boat, and at the lookouts a hang glider', () => {
     const layout = millValleyLayout(world);
     const marinas = new Set((layout.marinas ?? []).map((m) => m.name));
     for (const { name, place } of layout.places) {
       const cars = layout.vehicles.filter((v) => {
         const spec = specs[v.model];
-        if (name === 'Gardner Lookout') return v.model === 'glider';
+        if (name === 'Mt. Tam Peak' || name === "Mayor's Lookout") return v.model === 'glider';
         return marinas.has(name) ? spec.kind === 'boat' : spec.kind === 'car' && !spec.bike;
       });
       const near = cars.filter((c) => Math.hypot(c.x - place.x, c.z - place.z) < 40);

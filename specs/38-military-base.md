@@ -33,6 +33,10 @@ All buildings are low-poly, solid to walk and drive into, and face the runway or
 - **Bolinas Mesa Air Base** is a fast-travel place. You arrive on the grounds just behind the row of Humvees and tanks, in the gap between them, facing the runway; the Humvees are the car waiting there. Civilian aircraft (the Cessna and the MD 500) are not parked at the base.
 - In the air, the HUD points to the nearest runway as usual, and a landing on Runway 15/33 completes.
 
+## Angel Island Barracks
+
+A [fast-travel place](13-navigation.md#places) on Angel Island: the East Garrison's grounds, below its old barracks (37.8618° N, 122.4202° W). Two Apaches and two Humvees are parked there, on level, clear ground, and work like any other [military vehicle](39-military-vehicles.md). You arrive beside the Humvees.
+
 ## Acceptance checks
 
 | Check | Pass condition |

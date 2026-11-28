@@ -156,6 +156,7 @@
 - [The sea reaches across the map](specs/35-graphics.md#ultra-everything-in-view) — The flat water past the waves covered only the middle 18 km, from before the map grew, so the sea off Bolinas, the air base and east Richardson Bay showed bare seabed; it now covers the whole map with 40 km to spare.
 - [Diesel trucks](specs/10-sound.md#your-vehicle) — The fire engine, city bus and school bus play the Humvee's recorded V8 diesel instead of the hatchback's inline four.
 - [Aircraft around town](specs/05-flight.md#aircraft-around-town) — A second hang glider on a cleared launch at Mayor's Lookout; MD 500s in Boyle Park and Old Mill Elementary's schoolyard; and an MD 500, a gyrocopter (with a clear takeoff lane) and an Apache each by the community center and on Fort Baker's parade ground.
+- [Grouped fast travel](specs/13-navigation.md#places) — The places listed in five groups in the Travel tab, Start at and Directions, with every Mill Valley school, the Community Center, Mayor's Lookout, the police station, Fort Baker and Angel Island Barracks (two Apaches, two Humvees) added.
 
 ## In progress
 

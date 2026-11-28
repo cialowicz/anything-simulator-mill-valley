@@ -212,7 +212,7 @@ describe('on the real map', () => {
   it('puts Gardner Lookout on the East Peak, as a fast-travel place clear to stand on', () => {
     const peak = world.pois.find((p) => p.kind === 'peak' && p.name === 'Mount Tamalpais East Peak')!;
     expect(Math.hypot(lookout.cabin.x - peak.x, lookout.cabin.z - peak.z)).toBeLessThan(25);
-    const place = layout.places.find((p) => p.name === 'Gardner Lookout')!.place;
+    const place = layout.places.find((p) => p.name === 'Mt. Tam Peak')!.place;
     expect(Math.hypot(place.x - peak.x, place.z - peak.z)).toBeLessThan(25);
     const y = world.ground(place.x, place.z, 1e4).y;
     expect(y).toBeGreaterThan(700);
@@ -226,7 +226,7 @@ describe('on the real map', () => {
   it('parks the hang glider at the top of the east launch, nose downhill', () => {
     const glider = layout.vehicles.find((v) => v.model === 'glider')!;
     expect(glider).toBeTruthy();
-    const place = layout.places.find((p) => p.name === 'Gardner Lookout')!.place;
+    const place = layout.places.find((p) => p.name === 'Mt. Tam Peak')!.place;
     expect(Math.hypot(glider.x - place.x, glider.z - place.z)).toBeLessThan(40);
     expect(Math.hypot(glider.x - lookout.east.x, glider.z - lookout.east.z)).toBeLessThan(3);
     const ahead = (d: number) => world.ground(glider.x - Math.sin(glider.yaw) * d, glider.z - Math.cos(glider.yaw) * d, 1e4).y;

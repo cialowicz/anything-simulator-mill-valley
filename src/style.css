@@ -385,6 +385,20 @@ dl.controls dd {
   gap: 0.5rem;
   max-width: 460px;
 }
+/* Each group of places under its name (specs/13-navigation.md#places). */
+#places [role='group'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  width: 100%;
+}
+#places h3 {
+  width: 100%;
+  margin: 0.5rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #c5e78a;
+}
 #places button {
   min-width: 0;
   font-size: 0.85rem;

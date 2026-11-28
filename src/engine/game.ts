@@ -48,6 +48,7 @@ import type { ArenaId } from '../net/lobby';
 import type { LobbyClient } from '../net/client';
 import { loadMap, type Place } from '../world/map';
 import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
+import { fillTravelMenus } from './travel-menu';
 import { Forest } from '../world/trees';
 import { ObstacleGrid, allAirfieldProps, launchProps, lookoutProps } from '../world/solids';
 import { propColliders } from '../world/models';
@@ -1327,13 +1328,6 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   // Directions to a chosen place, picked in the pause menu.
   const directions = document.getElementById('directions') as HTMLSelectElement;
-  const ride = directions.options[1];
-  layout.places.forEach(({ name }, i) => {
-    const option = document.createElement('option');
-    option.value = String(i);
-    option.textContent = name;
-    directions.insertBefore(option, ride);
-  });
   directions.addEventListener('input', () => hud.setDirections(directions.value, () => (directions.value = 'auto')));
   directions.addEventListener('keydown', (e) => e.stopPropagation());
   // Your car, picked from the pause menu.
@@ -1363,27 +1357,18 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     wildlife.spawnAll(game.active);
     monsters.spawnAll(game.active);
   };
-  // Fast travel from the pause menu.
-  const places = document.getElementById('places')!;
-  for (const { name, place } of layout.places) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = name;
-    button.addEventListener('click', () => {
-      goTo(place);
+  // Fast travel from the pause menu, and the places in Start at and Directions, all grouped.
+  fillTravelMenus(
+    layout.places,
+    (layout.marinas ?? []).map((m) => m.name),
+    (i) => {
+      goTo(layout.places[i].place);
       document.getElementById('play')!.click();
-    });
-    places.appendChild(button);
-  }
+    },
+  );
   // Where you start, picked in the start menu (and remembered): you go there at once, so the
   // town loads around it while the menu is up.
   const startAt = document.getElementById('start-at') as HTMLSelectElement;
-  layout.places.forEach(({ name }, i) => {
-    const option = document.createElement('option');
-    option.value = String(i);
-    option.textContent = name;
-    startAt.appendChild(option);
-  });
   const startIndex = loadStartPlace(storage, layout.places.map((p) => p.name));
   startAt.value = String(startIndex);
   if (startIndex > 0) goTo(layout.places[startIndex].place);

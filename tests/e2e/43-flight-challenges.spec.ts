@@ -36,7 +36,7 @@ test('fly from Gardner Lookout: Wren starts Lookout Glide, a ring counts, X quit
   // Gardner Lookout is a fast-travel place on the East Peak, the glider waiting on its launch.
   const lookout = await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
-    const place = game.layout.places.find((p) => p.name === 'Gardner Lookout')!.place;
+    const place = game.layout.places.find((p) => p.name === 'Mt. Tam Peak')!.place;
     game.travel(place);
     return place;
   });

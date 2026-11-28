@@ -152,7 +152,8 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
     discoveries.push({ id, name, x: q.x, z: q.z });
   };
   // Nothing where you arrive by fast travel: its message would hide the prompt to hop in.
-  const arrivals = layout.places.map((pl) => pl.place);
+  // Except at Mayor's Lookout: the viewpoint itself is the place to discover.
+  const arrivals = layout.places.filter((pl) => pl.name !== "Mayor's Lookout").map((pl) => pl.place);
   for (const poi of world.pois)
     if (discoveryKinds.has(poi.kind) && poi.name && arrivals.every((a) => dist(poi, a) > 60)) add(poi.name, poi);
 

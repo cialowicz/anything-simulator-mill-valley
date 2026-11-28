@@ -17,9 +17,13 @@ import { Helicopter } from '../physics/helicopter';
 import { Gyro } from '../physics/gyro';
 import { surfaceLabel } from '../physics/world';
 import { waterName } from '../gameplay/water';
+import { labelsThatFit } from '../gameplay/travel';
 import { gunOf } from '../gameplay/vehicles';
 import type { Boat } from '../physics/boat';
 import { northMarker, turnAround } from './minimap-turn';
+
+/** Angel Island, for the location panel: its middle and how far it reaches, m. */
+const angelIsland = { x: 10250, z: 4900, radius: 1500 };
 
 const compass = (dx: number, dz: number) =>
   ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8];
@@ -102,6 +106,7 @@ export function createHud(
     const road = world.roadAt(x, z);
     if (road?.name) return road.name;
     if (world.terrain.heightAt(x, z) < 0) return waterName(x, z);
+    if (Math.hypot(x - angelIsland.x, z - angelIsland.z) < angelIsland.radius) return 'Angel Island';
     if (Math.hypot(x, z) < 400) return 'Downtown Mill Valley';
     if (world.terrain.heightAt(x, z) > 350) return 'Mt. Tamalpais';
     const town = world.places.towns.find((t) => Math.hypot(x - t.x, z - t.z) < 1200);
@@ -576,17 +581,28 @@ export function createHud(
     if (goal) star(g, px(goal.x), pz(goal.z), 9 / scale);
     g.font = `bold ${12 / scale}px system-ui`;
     g.textAlign = 'center';
-    for (const { name, place } of game.layout.places) {
-      g.fillStyle = '#ffe68e';
+    const places = game.layout.places;
+    g.fillStyle = '#ffe68e';
+    for (const { place } of places) {
       g.beginPath();
       g.arc(px(place.x), pz(place.z), 4 / scale, 0, Math.PI * 2);
       g.fill();
-      g.fillStyle = '#fff';
-      g.strokeStyle = 'rgba(0,0,0,0.6)';
-      g.lineWidth = 3 / scale;
+    }
+    // Their names, in the list's order: one that would cover another is left off.
+    const fits = labelsThatFit(
+      places.map(({ name, place }) => {
+        const width = g.measureText(name).width;
+        return { x: px(place.x) - width / 2, y: pz(place.z) - 20 / scale, w: width, h: 14 / scale };
+      }),
+    );
+    g.fillStyle = '#fff';
+    g.strokeStyle = 'rgba(0,0,0,0.6)';
+    g.lineWidth = 3 / scale;
+    places.forEach(({ name, place }, i) => {
+      if (!fits[i]) return;
       g.strokeText(name, px(place.x), pz(place.z) - 8 / scale);
       g.fillText(name, px(place.x), pz(place.z) - 8 / scale);
-    }
+    });
     drawArena(g, scale);
     drawPlayers(g, scale, 6, true);
     g.translate(px(p.x), pz(p.z));
