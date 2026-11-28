@@ -26,6 +26,7 @@ export type CarStyle =
   | 'webcar'
   | 'humvee'
   | 'tank'
+  | 'fireEngine'
   | BikeStyle;
 
 /** Two-wheelers: bicycles, then motorcycles. */
@@ -87,11 +88,13 @@ export interface CarSpec {
   tracks?: boolean;
   /** A weapon on a turret that swings to where you look. */
   turret?: TurretSpec;
+  /** Flashing lights and a siren on L, like the police cruiser's (the fire engine's). */
+  lightBar?: boolean;
 }
 
 /** A turret and its gun ([military vehicles](../../specs/39-military-vehicles.md#the-turret)). */
 export interface TurretSpec {
-  weapon: 'lmg' | 'cannon' | 'chaingun';
+  weapon: 'lmg' | 'cannon' | 'chaingun' | 'water';
   /** Where the turret turns about the hull's up axis, model frame. */
   ring: Vec3;
   /** Where the gun pivots up and down, in the turret's frame (from the ring). */
@@ -1035,6 +1038,39 @@ export const specs = {
     tracks: true,
     turret: { weapon: 'cannon', ring: [0, 1.55, 0.6], gun: [0, 0.45, -1.4], barrel: 5.3, slew: 0.7, elevation: [(-8 * Math.PI) / 180, (20 * Math.PI) / 180], motor: 'hydraulic' },
   }),
+  // A pumper fire engine with a water cannon on the roof (specs/42-jobs.md#fires).
+  fireEngine: {
+    ...car('fireEngine', {
+      name: 'Fire engine',
+      paint: 0xc8231c,
+      length: 9.4,
+      width: 2.5,
+      height: 3.15,
+      wheelbase: 5.1,
+      track: 2.04,
+      wheelRadius: 0.55,
+      frontOverhang: 1.25,
+      clearance: 0.36,
+      mass: 15000,
+      power: 300000,
+      drive: 'rear',
+      cgHeight: 1.25,
+      cgBehind: 0.35,
+      springHz: 1.3,
+      travel: 0.24,
+      damping: 0.55,
+      grip: 1.0,
+      cornering: 0.55,
+      topSpeed: 30,
+      steer: 0.55,
+      seat: 2.0,
+      seats: 4,
+      lightBar: true,
+      turret: { weapon: 'water', ring: [0, 3.0, 0.9], gun: [0, 0.35, -0.1], barrel: 1.2, slew: 1.6, elevation: [(-15 * Math.PI) / 180, (40 * Math.PI) / 180], motor: 'electric' },
+    }),
+    // Up in the cab, ahead of the front axle.
+    eye: [-0.55, 2.55, -3.6],
+  },
   plane: plane({
     style: 'cessna',
     handling: { adverseYaw: 0.6, dihedral: 0.5, overbank: 1.2, spiral: 0.8 },

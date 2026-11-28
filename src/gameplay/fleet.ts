@@ -315,6 +315,12 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       const spot = carSpot(world, station.door, vehicles, [...arrivals, ...station.posts], plants);
       if (spot) vehicles.push({ id: `police-${i}`, model: 'police', ...spot });
     }
+  // The fire engine at the fire station nearest downtown (specs/42-jobs.md#fires).
+  const fireStation = world.pois.filter((q) => q.kind === 'fire_station').sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
+  if (fireStation) {
+    const spot = carSpot(world, { x: fireStation.x, z: fireStation.z, yaw: 0 }, vehicles, arrivals, plants, 'fireEngine');
+    if (spot) vehicles.push({ id: 'fire-engine', model: 'fireEngine', ...spot });
+  }
   // And the station's armor: a Humvee and a tank.
   if (station)
     for (const model of ['humvee', 'tank'] as const) {

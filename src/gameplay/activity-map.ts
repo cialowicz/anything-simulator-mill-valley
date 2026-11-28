@@ -54,6 +54,8 @@ export interface ActivityMap {
   /** Captain Mara on the seaplane dock, and Jo beside the C-130 (specs/42-jobs.md). */
   mara: Point & { yaw: number; shop: string };
   jo: Point & { yaw: number; shop: string };
+  /** Chief Ruiz beside Dana at the fire station (specs/42-jobs.md#fires). */
+  ruiz: Point & { yaw: number; shop: string };
   /** Sergeant Ortiz just out from the police station's door (specs/42-jobs.md#the-sergeants-missions). */
   ortiz: Point & { yaw: number; shop: string };
   /** Named sights a seaplane tour flies past: peaks, viewpoints and attractions. */
@@ -370,5 +372,6 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   const station = policeStation(world);
   const door = station?.door ?? { x: 40, z: -40, yaw: 0 };
   const ortiz = { x: door.x - Math.sin(door.yaw) * 3, z: door.z - Math.cos(door.yaw) * 3, yaw: door.yaw, shop: station?.name ?? 'the police station' };
-  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz };
+  const ruiz = { ...dana, x: dana.x + Math.cos(dana.yaw) * 3, z: dana.z - Math.sin(dana.yaw) * 3 };
+  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz, ruiz };
 }

@@ -4,7 +4,7 @@ import type { Pane } from '../../gameplay/damage';
 import type { BikeStyle, CarSpec, CarStyle, PlaneSpec, VehicleSpec } from '../../gameplay/vehicles';
 import { bikeModel } from './bikes';
 import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
-import { humveeModel, tankModel } from './armor';
+import { fireEngineModel, humveeModel, tankModel } from './armor';
 import { webCarModel } from './webcar';
 import { apacheModel } from './apache';
 import { boatModel } from './boats';
@@ -195,7 +195,7 @@ interface CarShape {
   roofPaint?: Color;
 }
 
-const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar'>, (f: Frame) => CarShape> = {
+const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'fireEngine'>, (f: Frame) => CarShape> = {
   maluch: (f) => ({
     front: f.zF + 0.07,
     back: f.zR - 0.07,
@@ -965,9 +965,10 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   if (spec.bike) return bikeModel(spec, paint);
   if (spec.style === 'humvee') return humveeModel(spec, paint);
   if (spec.style === 'tank') return tankModel(spec, paint);
+  if (spec.style === 'fireEngine') return fireEngineModel(spec, paint);
   if (spec.style === 'webcar') return webCarModel(spec, paint);
   const f = frameOf(spec);
-  const s = shapes[spec.style as Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar'>](f);
+  const s = shapes[spec.style as Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'fireEngine'>](f);
   // The lower body is one closed shell; the wheels' room to rise is measured against it.
   const shell = new MeshData();
   lowerBody(shell, f, s, spec.style, paint);

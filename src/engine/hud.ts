@@ -326,7 +326,7 @@ export function createHud(
             ? 'W haul in the sail · S let it out · A/D steer · Space outboard · Tab map · V view · Delete tow to the dock · Esc pause'
             : 'W ahead · S slow/astern · A/D steer · Tab map · V view · Delete tow to the dock · Esc pause'
         : c
-          ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · ${c?.spec.kind === 'car' && c.spec.style === 'police' ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`
+          ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · ${c?.spec.kind === 'car' && (c.spec.style === 'police' || c.spec.lightBar) ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`
           : game.binoculars
             ? 'Mouse look · Wheel zoom · B lower binoculars · WASD walk · Esc pause'
             : game.hero

@@ -306,6 +306,18 @@ describe('recruits', () => {
     expect(police.recruits().length).toBe(0);
   });
 
+  it('come before someone to talk to who stands farther off', () => {
+    const { game, police } = station(1);
+    let talked = false;
+    game.story = { step() {}, talkable: () => ({ id: 'ortiz', distance: 2.5 }) };
+    game.onTalk = () => (talked = true);
+    Object.assign(game.walker, { x: police.officers[0].x + 1, z: -10 });
+    hold(game, [], 0.1);
+    game.interact();
+    expect(talked).toBe(false);
+    expect(police.recruits().length).toBe(1);
+  });
+
   it('can’t be asked along while you’re wanted', () => {
     const { game, police } = station();
     game.wanted = { stars: 1, jailed: false, step() {} } as never;

@@ -25,6 +25,7 @@ Every vehicle has a number of damage points it can take. Its condition is the sh
 | Off-roader, trail pickup | 140 |
 | Police cruiser | 160 |
 | Humvee ([military vehicles](39-military-vehicles.md)) | 220 |
+| Fire engine ([jobs](42-jobs.md#fires)) | 260 |
 | M1 Abrams tank | 900 |
 | AH-64 Apache | 400 |
 | F-16 Fighting Falcon | 200 |

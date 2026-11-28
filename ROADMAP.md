@@ -141,6 +141,7 @@
 - [Taxi and ambulance jobs](specs/42-jobs.md) — Lou at the gas station hands out taxi shifts (pick up fares at the curb, drive them to real places for stars) and Dana the paramedic sends you after hurt hikers to bring back to the fire station.
 - [Seaplane tours and cargo drops](specs/42-jobs.md#seaplane-tours) — Captain Mara on the seaplane dock sends you on low sightseeing loops past three landmarks and back to land by the dock; Jo the loadmaster has you fly the C-130 to drop zones and push crates out the open ramp on parachutes (F, or Drop on a touch screen).
 - [The sergeant's missions](specs/42-jobs.md#the-sergeants-missions) — Sergeant Ortiz at the station gives Getaway (stop the robbers' car), Escort (keep the armored van moving to the bank through a zombie ambush) and Roadblock (park across the road before the speeder arrives), in turn.
+- [Fires and the fire engine](specs/42-jobs.md#fires) — A red fire engine at the fire station with lights, a siren and a roof water cannon whose stream arcs to where you aim; Chief Ruiz sends you to brush fires to put out, and the water douses burning cars too.
 
 ## In progress
 
@@ -197,7 +198,7 @@ Making the game more complete, in phases with a check-in after each:
 2. ~~Graphics: distance haze, color grading, night bloom, skid marks, dust on dirt roads, wet roads in rain, spray from boats and floats; longer-range shadows and ambient occlusion on High. Night lights: streetlights in dense areas, glowing signals, windows by bedtime, porch lights, the Milky Way and the moon. Headlight shadows from your car, and headlight pools from traffic.~~ Done.
 3. ~~Finish multiplayer (the phases above): one shared town on the server, deathmatch and capture the flag, co-op missions.~~ Done.
 4. Traffic and townspeople: pulling over for sirens, reacting to crashes, swerving and emergency stops, trips to destinations with parking and pulling out, buses and a school bus, and more natural pedestrian traffic.
-5. More story: repeatable jobs (taxi, ambulance, fire, pizza, seaplane tours, cargo drops), the sergeant's missions, and a second act written for co-op.
+5. More story: ~~repeatable jobs (taxi, ambulance, fire, pizza, seaplane tours, cargo drops), the sergeant's missions~~ (done, [jobs](specs/42-jobs.md)), and a second act written for co-op.
 
 Military base and armed vehicles, in phases with a check-in after each:
 

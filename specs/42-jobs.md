@@ -1,6 +1,6 @@
 # Jobs
 
-**Status** — In progress: taxi, ambulance, seaplane tours, cargo drops and the sergeant's missions are done; fires are next.
+**Status** — Done: taxi, ambulance, seaplane tours, cargo drops, the sergeant's missions and fires.
 
 Repeatable work around town, alongside Chef Gio's pizzas ([activities](24-activities.md)): each job has a person who gives it, a blue **?** over them while they have work, a shift of a few runs against the clock, stars for each, and totals in the journal. Like the other activities, only one runs at a time, its objective takes the HUD, the beacon and the minimap star, **X** quits it, and its progress is saved in the browser with the rest.
 
@@ -13,6 +13,7 @@ Repeatable work around town, alongside Chef Gio's pizzas ([activities](24-activi
 | Seaplane tours | Captain Mara | On the seaplane base's dock |
 | Cargo drops | Jo, the loadmaster | Beside the C-130 at Richardson Bay Airfield |
 | The sergeant's missions | Sergeant Ortiz | At the police station's door |
+| Fires | Chief Ruiz | Beside Dana at the fire station, where the fire engine is parked |
 
 ## Taxi
 
@@ -52,9 +53,16 @@ Repeatable work around town, alongside Chef Gio's pizzas ([activities](24-activi
 - **Roadblock.** A speeder is coming down a road toward a marked spot 150–300 m from you, from 900–1200 m beyond it, at 28 m/s. Get any vehicle stopped within 12 m of the spot before it arrives: the speeder brakes hard and stops at your block, and that's it. If nothing blocks it, it races 30 m past the spot and the mission fails.
 - The missions' cars drive the roads as the police do in a chase ([wanted](32-wanted.md)): following the route, slowing for bends, and backing up when stuck. They go away when the mission ends.
 
+## Fires
+
+- **The fire engine.** A red pumper parked at the fire station nearest downtown: a cab-over truck 9.4 m long with a white stripe, chrome lockers down its sides, a ladder on the roof and a red and white light bar. It drives like a heavy truck (15 t, 300 kW, 30 m/s), and **L** runs its lights and siren as on a police cruiser. On its roof a brass **water cannon** turns like a turret to where you look ([military vehicles](39-military-vehicles.md#the-turret)); holding the click (or Fire on a touch screen) sprays it.
+- **The water** goes out at 22 m/s in bursts 20 times a second and arcs down to the ground, so the cannon's pitch sets how far it reaches; a wall or a car in the way catches it. Where it lands it wets 4 m around: fires there cool, and a burning vehicle there stops burning. It hurts nobody.
+- **Fires.** Each fire is three patches of burning brush 6 m apart, each with a heat from 0 to 100. Water takes up to 45 heat a second off a patch (less toward the edge of the wet circle); a patch left dry creeps back up 3 a second; at 0 it's out. Flames lick up from a burning patch, flickering as it cools, under a column of smoke that turns to steam.
+- **The job.** Talking to Chief Ruiz starts a shift of **3 fires**, each at a park, playground or trail spot near a street, 500–2500 m from the station. The clock is the route ÷ 12 m/s plus 90 s. Once no patch burns within 15 m, it's out: stars as for the taxi, and the next fire starts. Out of time, the fire is handed to the forest service and the shift is over; quitting puts it out too.
+
 ## Saving
 
-The taxi's, ambulance's, tours' and drops' totals (runs, stars and best shift) are saved with the other activities, under `taxi`, `ambulance`, `tours` and `drops`; unreadable ones start again at zero.
+The taxi's, ambulance's, tours', drops' and fires' totals (runs, stars and best shift) are saved with the other activities, under `taxi`, `ambulance`, `tours`, `drops` and `fires`, with the sergeant's missions (wins of each, and whose turn is next) under `missions`; unreadable ones start again at zero.
 
 ## Acceptance checks
 
@@ -68,7 +76,10 @@ These are unit tests in `tests/unit/activities.test.ts`, except where marked.
 | Seaplane tours | Mara stands on the dock. Not in a floatplane, nothing starts; aboard one, three sights come up 1–6 km from the base. Passing one too high doesn't count; low and near, it does. After the third, a landing back by the dock counts the tour with its stars. |
 | Cargo drops | Jo stands beside the C-130. A zone comes up 2–8 km away. F with the ramp shut does nothing; with it open, high over the zone's middle, the crate lands within 40 m for 3 stars. Dropped from 60 m it smashes; dropped 2 km off, it's a miss. Three drops finish the shift. |
 | The sergeant's missions (`missions.test.ts`) | On a straight test street: a getaway car drives off toward its hideout; at 20% condition it pulls over and the mission is won, and reaching its hideout loses it. The escort's van waits while you're far and drives while you're near; within 25 m of the bank it's won. A block parked at the roadblock's spot stops the speeder and wins; with none, it passes and loses. The sergeant takes turns and won't give one while you're wanted. |
+| Fires (`fires.test.ts`) | A fire of 3 patches burns at 100; a second of water on one takes it down but not out; left dry it creeps back; enough water puts all three out. Water 40 m away does nothing. |
+| The fire engine (`fires.test.ts`) | It has a water cannon on its roof, a light bar and red lenses. In it, holding the click with the cannon pitched a little up puts out a fire 20 m ahead within 6 s, and swung onto a burning sedan, puts that out too. L turns its lights and siren on. |
+| The fire job (`activities.test.ts`) | Chief Ruiz starts a fire 500–2500 m from the station with 3 patches; with every patch out it counts with 3 stars; left to burn, the shift ends and its flames go; the totals are saved. |
 | Touch (`touch-layout.test.ts`) | The C-130 shows a Drop button (F) only while a crate can go out. |
 | Saving | Bad taxi or ambulance totals load as zero, and the other progress is kept. |
 | The sergeant in the activities (`activities.test.ts`) | Ortiz stands by the station; wanted, he has nothing for you; then he gives Getaway, Escort and Roadblock in turn, and the wins and the turn are saved. |
-| In the browser (e2e, `42-jobs.spec.ts`) | Talk to Lou, drive to the fare and pick them up, then drop them off at the destination for stars. Talk to Jo, take the C-130 up over the zone with the ramp open, and F drops a crate that floats down under its parachute. Take Sergeant Ortiz's getaway: the robbers' car drives off, and once wrecked it pulls over and the mission counts. |
+| In the browser (e2e, `42-jobs.spec.ts`) | Talk to Lou, drive to the fare and pick them up, then drop them off at the destination for stars. Talk to Jo, take the C-130 up over the zone with the ramp open, and F drops a crate that floats down under its parachute. Take Sergeant Ortiz's getaway: the robbers' car drives off, and once wrecked it pulls over and the mission counts. Take Chief Ruiz's fire: in the fire engine L turns on the lights and siren, and spraying from where the stream lands on the fire cools it. |

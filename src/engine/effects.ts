@@ -23,7 +23,7 @@ interface Effect {
 
 export class Effects {
   private live: Effect[] = [];
-  private meshes: Record<'tracer' | 'bolt' | 'flash' | 'dust' | 'spark' | 'pow' | 'rocket' | 'smoke' | 'fire' | 'core' | 'flame' | 'soot' | 'debris', Mesh>;
+  private meshes: Record<'tracer' | 'bolt' | 'flash' | 'dust' | 'spark' | 'pow' | 'rocket' | 'smoke' | 'fire' | 'core' | 'flame' | 'soot' | 'debris' | 'drop' | 'splash', Mesh>;
   private seed = 7;
   /** Vehicle explosions drawn so far (for tests). */
   explosions = 0;
@@ -52,6 +52,8 @@ export class Effects {
         m.box(0, 0, -0.1, 0.03, 0.22, 0.03, 0xffe9a0);
       }),
       dust: make((m) => m.blob(0, 0, 0, 0.5, 0.42, 0.5, 0xb9ab8e, 4)),
+      drop: make((m) => m.blob(0, 0, 0, 0.5, 0.5, 0.5, 0xa8d8ff, 4)),
+      splash: make((m) => m.blob(0, 0, 0, 0.5, 0.35, 0.5, 0xeaf6ff, 4)),
       spark: make((m) => {
         for (const [x, y, z] of [
           [1, 0, 0],
@@ -112,6 +114,17 @@ export class Effects {
       const kind = s.hit === 'world' ? 'dust' : s.hit === 'car' || s.hit === 'vehicle' ? 'spark' : 'pow';
       this.add(this.meshes[kind], to, kind === 'spark' ? 0.15 : 0.45, kind === 'pow' ? 0.35 : 0.25, kind === 'spark' ? 0 : 1.6, kind === 'spark');
     }
+  }
+
+  /** A burst of the fire engine's water: droplets arcing from the nozzle to where it lands, and a splash. */
+  water(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }) {
+    const flight = 0.7;
+    for (let i = 0; i < 3; i++) {
+      const r = () => (this.random() - 0.5) * 0.8;
+      const velocity = new Vec3((to.x - from.x) / flight + r(), (to.y - from.y) / flight + 0.5 * 9.8 * flight + r(), (to.z - from.z) / flight + r());
+      this.add(this.meshes.drop, new Vec3(from.x, from.y, from.z), flight, 0.16 + this.random() * 0.1, 0.4, false, { velocity, gravity: 9.8 });
+    }
+    if (this.random() < 0.4) this.add(this.meshes.splash, new Vec3(to.x, to.y + 0.2, to.z), 0.45, 0.6, 2.2, false);
   }
 
   /** Keeps one rocket entity per rocket in flight, with a puff of smoke trailing each. */
