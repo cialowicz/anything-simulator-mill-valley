@@ -78,7 +78,9 @@ async function joinAs(browser: Browser, name: string, input: 'mouse' | 'touch' =
   const context = await newContext(browser);
   const page = await context.newPage();
   await page.goto(base + '/?quality=low&input=' + input);
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  // The second player's page loads the map while the first's already runs the game, both drawn
+  // in software on CI's few cores: give it time.
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 90_000 });
   await page.getByRole('button', { name: 'Join game' }).click();
   const lobby = page.locator('#lobby');
   await expect(lobby).toBeVisible();

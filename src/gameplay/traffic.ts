@@ -1720,9 +1720,17 @@ export class Traffic implements Npcs {
     const R = busRules;
     // Along the big roads, each way: every `every` m along a long edge, or in the middle of a
     // shorter one, as long as no stop the same way stands within `spacing` m.
-    const heading: number[][] = [];
-    const taken = (x: number, z: number, fx: number, fz: number) =>
-      this.busStops.some((b, i) => !b.school && Math.hypot(b.x - x, b.z - z) < R.spacing && heading[i][0] * fx + heading[i][1] * fz > 0.3);
+    // Placed stops on a grid of `spacing`-sized cells, with the way each faces, to check nearby ones only.
+    const grid = new Map<string, { x: number; z: number; fx: number; fz: number }[]>();
+    const cell = (x: number, z: number) => `${Math.floor(x / R.spacing)},${Math.floor(z / R.spacing)}`;
+    const taken = (x: number, z: number, fx: number, fz: number) => {
+      const cx = Math.floor(x / R.spacing),
+        cz = Math.floor(z / R.spacing);
+      for (let i = -1; i <= 1; i++)
+        for (let j = -1; j <= 1; j++)
+          for (const b of grid.get(`${cx + i},${cz + j}`) ?? []) if (Math.hypot(b.x - x, b.z - z) < R.spacing && b.fx * fx + b.fz * fz > 0.3) return true;
+      return false;
+    };
     for (const e of this.carEdges) {
       if (e.kind > Kind.Tertiary || e.length < R.shortest) continue;
       for (const forward of e.oneway ? [true] : [true, false]) {
@@ -1737,14 +1745,21 @@ export class Traffic implements Npcs {
           const fx = (q.x - o.x) / l,
             fz = (q.z - o.z) / l;
           if (taken(p.x, p.z, fx, fz)) continue;
-          heading[this.busStops.length] = [fx, fz];
+          const k = cell(p.x, p.z);
+          grid.set(k, [...(grid.get(k) ?? []), { x: p.x, z: p.z, fx, fz }]);
           this.busStops.push({ edge: e, forward, s, x: p.x, z: p.z, school: false });
         }
       }
     }
     for (const school of this.options.schools ?? []) {
       let best: { edge: Edge; along: number; d: number } | null = null;
-      for (const e of this.carEdges) {
+      // The streets through the 50 m cells within reach of it.
+      const cx = Math.floor(school.x / 50),
+        cz = Math.floor(school.z / 50),
+        reach = Math.ceil(R.school / 50);
+      const near = new Set<Edge>();
+      for (let i = -reach; i <= reach; i++) for (let j = -reach; j <= reach; j++) for (const e of this.edgeGrid.get(`${cx + i},${cz + j}`) ?? []) near.add(e);
+      for (const e of near) {
         let along = 0;
         for (let k = 1; k < e.points.length; k++) {
           const a = e.points[k - 1],
