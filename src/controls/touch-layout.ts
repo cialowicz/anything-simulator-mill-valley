@@ -65,6 +65,8 @@ export interface TouchSituation {
   retry?: boolean;
   /** Seated in the multiplayer lobby. */
   lobby: boolean;
+  /** Brooding Benevolent Billionaire or Webshot, whose F calls his car (specs/37-superheroes.md). */
+  heroCar?: 'nightcar' | 'webcar';
 }
 
 /** `hold` presses the key while a finger is on the button, `tap` presses it once, `toggle`
@@ -73,7 +75,7 @@ export interface TouchSituation {
 export type Press = 'hold' | 'tap' | 'toggle';
 
 export interface TouchButton {
-  id: 'jump' | 'use' | 'fire' | 'aim' | 'reload' | 'weapon' | 'dive' | 'horn' | 'retry' | 'actions';
+  id: 'jump' | 'use' | 'fire' | 'aim' | 'reload' | 'weapon' | 'dive' | 'horn' | 'retry' | 'car' | 'actions';
   label: string;
   key?: string;
   press?: Press;
@@ -100,6 +102,9 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
       list.push({ id: 'reload', label: 'Reload', key: 'KeyR', press: 'tap' });
     }
     if (s.swimming) list.push({ id: 'dive', label: 'Dive', key: 'KeyC', press: 'hold' });
+    // A hero never holds a gun, so his car's button takes Aim's place.
+    if (s.heroCar && !s.swimming && !s.freeFall)
+      list.push({ id: 'car', label: s.heroCar === 'nightcar' ? 'Nightcar' : 'Webcar', key: 'KeyF', press: 'tap' });
     list.push({ id: 'weapon', label: 'Weapon' });
   } else if (s.mode === 'car' && s.boat) {
     if (s.capsized) list.push({ id: 'retry', label: 'Upright', key: 'KeyR', press: 'tap' });

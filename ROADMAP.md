@@ -131,6 +131,7 @@
 - [Speed](specs/35-graphics.md#speed) — Going really fast (a jet, Steelsuit's boost, the fastest cars and boats), the view widens a little and speed lines streak past its edges.
 - [Emotes](specs/31-multiplayer.md#emotes) — Z then 1–4 (or the ⋯ menu on a touch screen) waves, points, cheers or puts your hands up, and other players see it.
 - [Others' damage](specs/31-multiplayer.md#how-others-are-drawn) — Other players' vehicles steam, smoke, burn, char and dent on your screen as they do on theirs.
+- [Broken glass](specs/14-car-damage.md#broken-glass) — Hard crashes and bullets break car windows: side and rear windows fall out, the windshield crazes white, and other players see it too.
 
 ## In progress
 

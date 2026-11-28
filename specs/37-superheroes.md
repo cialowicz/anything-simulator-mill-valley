@@ -160,6 +160,7 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 ### The Nightcar
 
 - **F**, on foot, calls the Nightcar: a long, low, black armored car with bat-wing fins, big rear tires and a jet exhaust. It pulls up beside him, 3.5 m to his right with its door in reach, facing his way, on the first clear spot it finds (else his left, ahead or behind). If it's already out, it comes to him the same way. Nobody else can call it.
+- On a touch screen, the **Nightcar** button calls it, as **Webcar** does for Webshot (specs/30-touch-controls.md).
 - It seats 2, with 520 kW driving the rear wheels, 1.15 g cornering, a 90 m/s top speed, and 250 points of toughness. It comes with twin machine guns fitted.
 
 ### Seen by others

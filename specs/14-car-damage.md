@@ -26,6 +26,13 @@ Crashes leave their mark. Cars dent where they're hit, start to steam and then s
 - Dents add up across crashes, to at most 25 cm deep anywhere.
 - Each of your cars dents its own copy of its model, so dents on one car don't appear on another car of the same kind. NPC cars don't dent.
 
+## Broken glass
+
+- Every car knows its panes of glass: the windshield, the rear window and each side window.
+- A dent breaks the panes it reaches. A crash at about 7 m/s or more (a dent 12 cm deep) reaches 0.9 m from where it hit, and a harder one farther, up to 1.6 m. A bullet (a dent of 5 cm or more) breaks only a pane within 45 cm of where it hit. A pane counts as reached if its middle or any corner is in reach.
+- A broken side or rear window falls out, leaving the opening. A broken windshield stays in, crazed a pale white.
+- Repairs and towing put the glass back with the dents. Other players see the same broken glass, since it follows from the dents they're sent.
+
 ## Smoke
 
 - Steam and smoke are puffs of low-poly smoke. They rise, drift with the car's motion, grow, and fade over 1.5 s. Steam is pale and sparse. Smoke is dark and thick.
@@ -40,6 +47,8 @@ These checks are unit tests in `tests/unit/damage.test.ts` and `tests/unit/car-p
 
 | Check | Pass condition |
 | --- | --- |
+| Broken glass (`damage.test.ts`) | Every car has at least three panes, one of them the windshield, which is frontmost. A 10 m/s crash 50 cm from a side window breaks it; a 2 cm dent there, or a hard one 30 m away, doesn't; a pistol's 6 cm dent on the glass does; a pane already broken isn't broken again. A broken side window's triangles collapse to nothing; a broken windshield stays where it was, at least 60 levels paler. |
+| Broken glass (e2e) | Crashing the Maluch into a wall until it smokes breaks glass, and Delete puts it back. |
 | Condition | A 10 m/s impact costs 18 points. Impacts of 4 m/s or less cost nothing. Condition never drops below 0. |
 | Stages | The car steams below 60%, smokes below 30%, and has 60% power below 30%. At 0% the throttle does nothing and the HUD shows **Engine wrecked · Delete to tow**. |
 | Repair | **Delete** restores 100% condition and clears every dent. |

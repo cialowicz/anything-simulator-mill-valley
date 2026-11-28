@@ -100,6 +100,19 @@ test.describe('the touch controls', () => {
     await expect(page.getByRole('button', { name: 'Jump' })).toBeHidden();
   });
 
+  test('as Brooding Benevolent Billionaire, a Nightcar button calls his car', async ({ page }) => {
+    await page.goto('/?quality=low&input=touch');
+    await waitForPlay(page);
+    await page.locator('#play-as [data-mode="hero"]').tap();
+    await page.getByRole('button', { name: /Brooding Benevolent Billionaire/ }).tap();
+    await page.getByRole('button', { name: 'Play' }).tap();
+    await expect(page.locator('#hud')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Aim' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Nightcar' }).tap();
+    await expect(page.locator('#prompt')).toContainText('Here comes the Nightcar');
+    await expect(page.getByRole('button', { name: 'Webcar' })).toHaveCount(0);
+  });
+
   test('the actions menu changes the view, and the options menu opens the map', async ({ page }) => {
     await playWithTouch(page);
     const view = await firstPerson(page);

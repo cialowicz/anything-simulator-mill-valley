@@ -1,5 +1,6 @@
 // Code-built, low-poly cars and planes. Every model is fitted to the numbers in
 // src/gameplay/vehicles.ts, so the visible body always matches the simulated one.
+import type { Pane } from '../../gameplay/damage';
 import type { BikeStyle, CarSpec, CarStyle, PlaneSpec, VehicleSpec } from '../../gameplay/vehicles';
 import { bikeModel } from './bikes';
 import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
@@ -634,6 +635,13 @@ function greenhouse(m: MeshData, f: Frame, s: CarShape, paint: Color) {
     hr = hb * s.tumble;
   const xAt = (y: number) => hb + ((hr - hb) * (y - belt)) / (roof - belt);
   const sides = s.cabinPaint ?? paint;
+  // Each pane of glass, by its vertices, for breaking (the first, frontmost, is the windshield).
+  const panes: Pane[] = [];
+  const pane = (kind: Pane['kind'], add: () => void) => {
+    const start = m.vertexCount;
+    add();
+    if (m.vertexCount > start) panes.push({ start, end: m.vertexCount, kind });
+  };
   for (let i = 0; i < P.length - 1; i++) {
     const [za, ya] = P[i],
       [zb, yb] = P[i + 1];
@@ -645,8 +653,7 @@ function greenhouse(m: MeshData, f: Frame, s: CarShape, paint: Color) {
     ];
     const isGlass = s.glassEdges[i];
     m.paintedPolygon(quad, isGlass ? sides : (s.roofPaint ?? sides), f.clr, f.H);
-    if (isGlass)
-      m.paintedPolygon(insetPolygon(quad, 0.05, 0.006), glass, Math.min(ya, yb), Math.max(ya, yb));
+    if (isGlass) pane(i === 0 ? 'windshield' : 'window', () => m.paintedPolygon(insetPolygon(quad, 0.05, 0.006), glass, Math.min(ya, yb), Math.max(ya, yb)));
   }
   const mid = (P[0][0] + P[P.length - 1][0]) / 2;
   for (const sign of [-1, 1]) {
@@ -662,7 +669,7 @@ function greenhouse(m: MeshData, f: Frame, s: CarShape, paint: Color) {
       const window = clipZ(inner, cuts[k] + 0.05, cuts[k + 1] - 0.05);
       if (window.length < 3) continue;
       const pts = window.map(([z, y]): Vec3 => [sign * (xAt(y) + 0.006), y, z]);
-      m.paintedPolygon(orientToward(pts, [sign * 10, belt, mid]), glass, belt, roof);
+      pane('window', () => m.paintedPolygon(orientToward(pts, [sign * 10, belt, mid]), glass, belt, roof));
     }
   }
   // Inward-facing A-pillars and roof header, so the windshield has a frame from the seat.
@@ -682,7 +689,7 @@ function greenhouse(m: MeshData, f: Frame, s: CarShape, paint: Color) {
     [-xAt(y1), y1 - 0.075, z1 - 0.05],
   ];
   m.paintedPolygon(orientToward(header, inside), interior, f.clr, f.H);
-  return { xAt, belt, roof };
+  return { xAt, belt, roof, panes };
 }
 
 /** Dashboard, gauges and a tilted steering wheel in front of the driver's eye. */
@@ -965,7 +972,7 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   const shell = new MeshData();
   lowerBody(shell, f, s, spec.style, paint);
   const body = new MeshData().append(shell);
-  const { xAt } = greenhouse(body, f, s, paint);
+  const { xAt, panes } = greenhouse(body, f, s, paint);
   cockpit(body, f, s, xAt);
   const lamps = new MeshData(),
     halos = new MeshData(),
@@ -985,7 +992,7 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
     mount(-spec.track / 2, f.ra, false),
     mount(spec.track / 2, f.ra, false),
   ];
-  return { body, wheel, wheels, lamps, halos, brakes, beacons, beam: headlightPool(frontOf(body), (f.W / 2) * s.ends * 0.66) };
+  return { body, wheel, wheels, lamps, halos, brakes, panes, beacons, beam: headlightPool(frontOf(body), (f.W / 2) * s.ends * 0.66) };
 }
 
 /** A cruiser's white front doors, push bar and roof light bar; returns the bar's two lenses. */

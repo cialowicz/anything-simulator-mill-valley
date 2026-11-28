@@ -76,6 +76,18 @@ describe('the buttons', () => {
     expect(ids(b)).toContain('dive');
   });
 
+  it('as Brooding Benevolent Billionaire or Webshot on foot: a button taps F to call his car', () => {
+    const bat = touchButtons({ ...onFoot, heroCar: 'nightcar' });
+    expect(bat.find((x) => x.id === 'car')).toMatchObject({ label: 'Nightcar', key: 'KeyF', press: 'tap' });
+    expect(label(touchButtons({ ...onFoot, heroCar: 'webcar' }), 'car')).toBe('Webcar');
+    // Not without a hero's car, nor swimming, falling or already in a vehicle.
+    expect(ids(touchButtons(onFoot))).not.toContain('car');
+    expect(ids(touchButtons({ ...onFoot, heroCar: 'nightcar', swimming: true }))).not.toContain('car');
+    expect(ids(touchButtons({ ...onFoot, heroCar: 'nightcar', freeFall: true }))).not.toContain('car');
+    expect(ids(touchButtons({ ...onFoot, heroCar: 'nightcar', mode: 'car' }))).not.toContain('car');
+    expect(ids(touchButtons({ ...onFoot, heroCar: 'webcar', mode: 'passenger' }))).not.toContain('car');
+  });
+
   it('in free fall: Chute', () => {
     expect(label(touchButtons({ ...onFoot, freeFall: true }), 'jump')).toBe('Chute');
   });
