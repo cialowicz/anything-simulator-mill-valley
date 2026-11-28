@@ -56,6 +56,17 @@ describe('staying down for a friend in co-op', () => {
     expect(Math.hypot(game.walker.x - game.layout.start.x, game.walker.z - game.layout.start.z)).toBeLessThan(13);
   });
 
+  it('says so at once while waiting, with no "Knocked out!" notice over it; a plain knockout still has one', () => {
+    const { game, help } = setup();
+    knockOut(game);
+    expect(help.waiting()).toBe(true);
+    // The HUD shows the waiting prompt whenever there's no notice.
+    expect(game.notice).toBe('');
+    const alone = setup([], false).game;
+    knockOut(alone);
+    expect(alone.notice).toBe('Knocked out!');
+  });
+
   it('says how long is left and how to give up while waiting', () => {
     const { game, help } = setup();
     knockOut(game);
