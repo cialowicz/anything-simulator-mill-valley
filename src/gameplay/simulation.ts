@@ -16,6 +16,8 @@ import type { Spot } from './shops';
 import { homeRules, type CarChoice } from './your-car';
 import type { Furniture } from './furniture';
 import type { Fires } from './fires';
+import type { Vacancy } from './traffic';
+import type { Edge } from '../world/map';
 import type { Leader, PoliceForce } from './police';
 import type { Offense, Wanted } from './wanted';
 import { parkedRules, type ParkedSpot } from './parked';
@@ -50,6 +52,9 @@ import {
 
 /** The AC-130's pylon turn: its radius, m, the least throttle it holds, and how far the gunner first looks down, rad. */
 export const gunshipRules = { bank: (32 * Math.PI) / 180, radius: [700, 1600] as const, speed: 75, lookDown: -0.45 };
+
+/** A parked car pulling out: the chance each half second, and how far from you, m (past where parked cars come alive). */
+const pullOutRules = { chance: 0.04, near: 70, far: 160 };
 
 /** A hit this hard, m/s, is a crash traffic nearby notices. */
 const crashNotice = 8;
@@ -328,6 +333,10 @@ export interface Npcs {
   alarm?(x: number, z: number, radius: number): void;
   /** A crash at (x, z): drivers nearby slow down past it (specs/06-living-town.md#emergency-stops-and-crashes). */
   crashed?(x: number, z: number, impact: number): void;
+  /** Parking and pulling out (specs/06-living-town.md#parking-and-pulling-out): a parked car coming to life in traffic, the empty spots, and cars that have just parked. */
+  pullOut?(at: { x: number; z: number; yaw: number }, style: CarStyle, paint: number): { edge: Edge; forward: boolean; s: number } | null;
+  vacancies?: (edge: Edge, forward: boolean) => Vacancy[];
+  arrivals?: { car: number; id: number; style: CarStyle; paint: number }[];
   /** A gun aimed along a line: townspeople in front of it are held up. */
   menace?(origin: V3, dir: V3, range: number): void;
   /** Patrol cars (with their traffic id) and officers on foot. */
@@ -452,6 +461,8 @@ export class Simulation {
   readonly parkedLive = new Set<number>();
   /** Parked spots that became real or went back to scenery since the renderer last asked. */
   readonly parkedChanged = new Set<number>();
+  /** Parked cars' spots left empty by cars that pulled out into traffic, until one parks there. */
+  readonly parkedAway = new Map<number, Vacancy>();
   private parkedTimer = 0;
   private parkedGrid: { of: ParkedSpot[]; cells: Map<number, ParkedSpot[]> } | null = null;
   /** Garages, and what happens when you stop at one. */
@@ -3898,6 +3909,7 @@ export class Simulation {
     if (this.parkedTimer > 0) return;
     this.parkedTimer = 0.5;
     const me = this.active;
+    this.parkAndPullOut(me);
     const G = 64;
     if (this.parkedGrid?.of !== this.parked) {
       const cells = new Map<number, ParkedSpot[]>();
@@ -3927,6 +3939,37 @@ export class Simulation {
       this.parkedLive.delete(e.parked);
       this.parkedChanged.add(e.parked);
     }
+  }
+
+  /**
+   * Now and then a car parked at a curb a little way off pulls out into traffic, leaving its
+   * spot empty; cars passing may park in empty spots, which then show them parked there.
+   * Alone only: in a shared town the server keeps the parked cars.
+   */
+  private parkAndPullOut(me: { x: number; z: number }) {
+    const traffic = this.npcs;
+    if (this.shared || !traffic?.pullOut) return;
+    traffic.vacancies ??= (edge, forward) => [...this.parkedAway.values()].filter((v) => v.edge === edge && v.forward === forward);
+    for (const a of traffic.arrivals?.splice(0) ?? []) {
+      const spot = this.parked.find((p) => p.id === a.id);
+      if (!spot || !this.parkedAway.has(a.id)) continue;
+      Object.assign(spot, { style: a.style, paint: a.paint });
+      this.parkedAway.delete(a.id);
+      this.parkedLive.delete(a.id);
+      this.parkedChanged.add(a.id);
+    }
+    if (Math.random() > pullOutRules.chance) return;
+    const near = this.parked.filter((p) => {
+      const d = Math.hypot(p.x - me.x, p.z - me.z);
+      return p.where === 'curb' && d >= pullOutRules.near && d <= pullOutRules.far && !this.parkedLive.has(p.id);
+    });
+    const spot = near[Math.floor(Math.random() * near.length)];
+    if (!spot) return;
+    const car = traffic.pullOut(spot, spot.style, spot.paint);
+    if (!car) return;
+    this.parkedAway.set(spot.id, { id: spot.id, edge: car.edge, forward: car.forward, s: car.s, x: spot.x, z: spot.z });
+    this.parkedLive.add(spot.id);
+    this.parkedChanged.add(spot.id);
   }
 
   /** True when the player is 150 m or more from (x, z) and can't see it. */

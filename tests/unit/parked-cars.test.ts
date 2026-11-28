@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { Kind, closestOnSegment, parseMap, type MapJson } from '../../src/world/map';
+import { describe, expect, it, vi } from 'vitest';
+import { Kind, buildEdge, closestOnSegment, parseMap, type MapJson } from '../../src/world/map';
+import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
 import { Forest } from '../../src/world/trees';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { garageSpots } from '../../src/gameplay/garage';
@@ -149,5 +150,41 @@ describe('parked cars near you', () => {
     Object.assign(game.walker, { x: 40, z: 130 });
     hold(game, [], 1);
     expect(game.entry('parked-0')).toBeUndefined();
+  });
+});
+
+describe('pulling out and parking', () => {
+  it('alone, a curb car a little way off pulls out into traffic, its spot stays empty until a car parks there and shows as parked', () => {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -1500 },
+    ];
+    const network: RoadNetwork = { nodes, edges: [buildEdge(0, 0, 1, nodes, Kind.Residential, 8)] };
+    const game = testGame({}, []);
+    game.resume();
+    Object.assign(game.walker, { x: 15, z: -300 });
+    const t = new Traffic(network, game.world, { cars: 0, people: 0, seed: 9 });
+    game.npcs = t;
+    for (const s of [100, 1300]) t.addCar(network.edges[0], true, s, 'cautious');
+    const spot: ParkedSpot = { id: 5, style: 'wagon', paint: 0x2f5f9e, x: 4.8, z: -400, yaw: 0, where: 'curb' };
+    game.parked = [spot];
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      hold(game, [], 1);
+      expect(game.parkedAway.has(5)).toBe(true);
+      expect(game.parkedLive.has(5)).toBe(true);
+      const out = t.cars.find((c) => c.style === 'wagon' && c.paint === 0x2f5f9e)!;
+      expect(out).toBeDefined();
+      // Another car parks in it.
+      random.mockReturnValue(0.99);
+      t.parkingChance = 1;
+      t.arrivals.push({ car: 1, id: 5, style: 'sedan', paint: 0xb33a35 });
+      hold(game, [], 1);
+      expect(game.parkedAway.has(5)).toBe(false);
+      expect(game.parkedLive.has(5)).toBe(false);
+      expect(spot).toMatchObject({ style: 'sedan', paint: 0xb33a35 });
+    } finally {
+      random.mockRestore();
+    }
   });
 });

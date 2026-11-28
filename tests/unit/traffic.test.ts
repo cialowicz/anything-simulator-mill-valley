@@ -1140,3 +1140,56 @@ describe('buses', () => {
     expect(bus.speed).toBeGreaterThan(2);
   });
 });
+
+describe('parking and pulling out', () => {
+  /** A long street north with three cars on it, and you standing by it. */
+  function town() {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -1500 },
+    ];
+    const network: RoadNetwork = { nodes, edges: [buildEdge(0, 0, 1, nodes, Kind.Residential, 8)] };
+    const game = testGame({}, []);
+    game.resume();
+    Object.assign(game.walker, { x: 15, z: -300 });
+    const t = new Traffic(network, game.world, { cars: 0, people: 0, seed: 9 });
+    game.npcs = t;
+    for (const s of [100, 900, 1300]) t.addCar(network.edges[0], true, s, 'cautious');
+    return { game, t, edge: network.edges[0] };
+  }
+
+  it('a parked car pulls out from the curb into its lane and drives off, one of the town’s cars come to life', () => {
+    const { game, t } = town();
+    const count = t.cars.length;
+    // Parked at the curb on the right going north, at z = -400.
+    const car = t.pullOut({ x: 4.8, z: -400, yaw: 0 }, 'wagon', 0x2f5f9e)!;
+    expect(car).not.toBeNull();
+    expect(t.cars.length).toBe(count);
+    expect(car.style).toBe('wagon');
+    expect(car.paint).toBe(0x2f5f9e);
+    expect(car.forward).toBe(true);
+    expect(car.speed).toBe(0);
+    expect(Math.hypot(car.x - 4.8, car.z + 400)).toBeLessThan(1.5);
+    for (let s = 0; s < 6; s += dt) game.step(dt, new Set());
+    expect(car.speed).toBeGreaterThan(3);
+    expect(Math.abs(car.avoid)).toBeLessThan(0.5);
+  });
+
+  it('a passing car pulls into an empty spot ahead, stops there, and is gone to park', () => {
+    const { game, t, edge } = town();
+    const spot = { id: 77, edge, forward: true, s: 300, x: 4.8, z: -300 };
+    t.vacancies = (e, forward) => (e === edge && forward ? [spot] : []);
+    t.parkingChance = 1;
+    const car = t.cars[0];
+    // A car (motorcycles don't take these spots).
+    car.style = 'sedan';
+    car.speed = 9;
+    let arrived: { car: number; id: number; style: string; paint: number } | null = null;
+    for (let s = 0; s < 40 && !arrived; s += dt) {
+      game.step(dt, new Set());
+      arrived = t.arrivals.shift() ?? null;
+    }
+    expect(arrived).toEqual({ car: car.id, id: 77, style: car.style, paint: car.paint });
+    expect(car.stranded).toBe(true);
+  });
+});

@@ -360,6 +360,8 @@ function blankCar(traffic: Traffic, id: number, style: CarStyle): NpcCar {
     shaken: 0,
     dwell: 0,
     served: null,
+    parkAt: null,
+    lookedFor: null,
   };
 }
 

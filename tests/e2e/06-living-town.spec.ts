@@ -152,3 +152,30 @@ test('city buses and a school bus run in traffic, with bus stops by the big road
   expect(seen.stops).toBeGreaterThan(20);
   expect(seen.signs).toBeGreaterThan(0);
 });
+
+test('now and then a parked car pulls out into traffic, leaving its spot empty', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName);
+  await advanceTime(page, 1000);
+  type Sim = { game: import('../../src/gameplay/simulation').Simulation; traffic: import('../../src/gameplay/traffic').Traffic };
+  // The dice fall right for one moment.
+  await page.evaluate(() => {
+    const random = Math.random;
+    (window as unknown as { realRandom: () => number }).realRandom = random;
+    Math.random = () => 0;
+  });
+  await advanceTime(page, 700);
+  await page.evaluate(() => {
+    Math.random = (window as unknown as { realRandom: () => number }).realRandom;
+  });
+  const away = await page.evaluate(() => {
+    const { game, traffic } = (window as unknown as { simulator: Sim }).simulator;
+    const [id] = [...game.parkedAway.keys()];
+    const spot = game.parked.find((p) => p.id === id)!;
+    return { count: game.parkedAway.size, drawn: !game.parkedLive.has(id), inTraffic: traffic.cars.some((c) => c.style === spot.style && c.paint === spot.paint) };
+  });
+  expect(away.count).toBeGreaterThan(0);
+  expect(away.drawn).toBe(false);
+  expect(away.inTraffic).toBe(true);
+  await advanceTime(page, 3000);
+});
