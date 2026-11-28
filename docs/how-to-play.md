@@ -1,6 +1,6 @@
 # How to play Anything Simulator
 
-A player's guide to the game: getting around, the missions, the monsters, and everything else there is to do in Mill Valley. For how to install and run the game, see the [README](../README.md#run-it-locally). For exactly how each feature works, see the [specs](../specs/).
+A player's guide to the game: getting around, the missions, the jobs, the monsters, and everything else there is to do in Mill Valley. For how to install and run the game, see the [README](../README.md#quick-start). For exactly how each feature works, see the [specs](../specs/).
 
 ![Standing downtown beside the green Maluch, with bikes and a scooter parked on the sidewalk](screenshots/downtown.jpg)
 
@@ -17,6 +17,7 @@ A player's guide to the game: getting around, the missions, the monsters, and ev
 - [The story: The Night Things](#the-story-the-night-things)
 - [Garages](#garages)
 - [Activities](#activities)
+- [Jobs](#jobs)
 - [The police](#the-police)
 - [Water and diving](#water-and-diving)
 - [Day, night and weather](#day-night-and-weather)
@@ -26,14 +27,19 @@ A player's guide to the game: getting around, the missions, the monsters, and ev
 
 ## Getting started
 
-1. Click **Character** on the start menu to make your character: name, skin, height, build, hair, facial hair, glasses and clothes. **Surprise me** picks something random.
-2. Pick where to start in **Start at** (downtown, the trailhead, the airfield, the air base, Hawk Hill, the beach towns…), and under **Play as** whether to play as yourself or a [superhero](#superheroes). Then click **Play**. The mouse is captured so you can look around. **Esc** lets it go and pauses.
+The start menu has four tabs: **Play**, **You**, **Settings** and **Controls**.
+
+1. In the **You** tab, click **Character** to make your character: name, skin, height, build, hair, facial hair, glasses and clothes. **Surprise me** picks something random. Under **Play as**, choose to play as yourself or a [superhero](#superheroes).
+2. In the **Play** tab, pick where to start in **Start at** (downtown, the trailhead, the airfield, the air base, Hawk Hill, the beach towns…). Then click **Play**. The mouse is captured so you can look around. **Esc** lets it go and pauses.
 3. Downtown, you're standing on Lytton Square, next to a green Fiat 126p "Maluch". Walk up to it and press **E** to get in. Every other start has a car waiting nearby too.
 4. Mayor Rosa is just down the sidewalk with a yellow **!** over her head. Talk to her to start the story, or just go explore.
 
 The box at the top right always tells you what to do next, and the arrow at the top center gives turn-by-turn directions. A gold beacon in the world and a gold star on the minimap mark where to go.
 
-![The character creator, with rows for skin, height, build, hair, glasses and clothes](screenshots/character-creator.jpg)
+| | |
+| --- | --- |
+| ![The start menu over the town: Play, and the Play, You, Settings and Controls tabs](screenshots/start-menu.jpg) | ![The character creator, with rows for skin, height, build, hair, glasses and clothes](screenshots/character-creator.jpg) |
+| The start menu. | The character creator. |
 
 ## Staying alive
 
@@ -44,26 +50,26 @@ The box at the top right always tells you what to do next, and the arrow at the 
 
 ## Driving and riding
 
-Walk up to any vehicle and press **E**. There are 34 kinds to try, plus Brooding Benevolent Billionaire's Nightcar and Webshot's Webcar.
+Walk up to any vehicle and press **E**. There are more than 30 kinds to try, plus Brooding Benevolent Billionaire's Nightcar and Webshot's Webcar.
 
 | Kind | Vehicles |
 | --- | --- |
 | Cars | Fiat 126p Maluch, Compact, Coupe, Hatchback, Sedan, Wagon, Audi RS 6 Avant (downtown, a 600 hp V8 wagon), Minivan, SUV, Sports car |
 | Trucks | Off-roader, Trail pickup |
-| Police | Police cruiser (press **L** for lights and siren) |
+| Police and fire | Police cruiser and fire engine (press **L** for lights and siren; see [Jobs](#jobs) for the fire engine's water cannon) |
 | Bicycles | BMX, Road bike, Mountain bike |
 | Motorcycles | Scooter, Dirt bike, Sport bike, Cruiser |
 | Military | Humvee, M1 Abrams tank (at Bolinas Mesa Air Base; Humvees at Richardson Bay Airfield, and a tank and a Humvee at the police station) |
-| Airplanes | Cessna 172, Cessna A-37B jet, C-130 Hercules, F-16 Fighting Falcon (at the air base and Richardson Bay Airfield) |
+| Airplanes | Cessna 172, Cessna A-37B jet, C-130 Hercules, F-16 Fighting Falcon (at the air base and Richardson Bay Airfield), AC-130 Spooky gunship (at the air base) |
 | Seaplanes | Piper Super Cub, de Havilland Beaver |
 | Helicopters | MD 500, AH-64 Apache (at the air base and Richardson Bay Airfield) |
-| Boats | Bowrider, Jet ski, Sailboat, Flybridge cruiser (at the marinas: see [Boats](#boats)) |
+| Boats | Bowrider, Speedboat, Jet ski, Sailboat, Flybridge cruiser (at the marinas: see [Boats](#boats)) |
 
 - **W** is the gas, **S** brakes and then reverses, **A/D** steer, and **Space** is the handbrake. Pull it in a corner to slide around!
 - Every vehicle has its own grip. The sports car, coupe and police cruiser can power-slide, and anything slides on dirt and grass.
 - **Drivetrains feel different.** Front-wheel-drive cars (compact, hatchback, sedan, wagon, minivan) push wide a little when you floor it in a turn. Rear-wheel-drive cars (Maluch, coupe, sports car, police cruiser) tuck their nose in a little. All-wheel drive (Audi, SUV, off-roader, pickup) stays neutral and grips far better on dirt, grass and steep hills.
 - **Reverse** tops out at about 20 mph.
-- **Traffic** keeps to its lanes, the speed limit and one-way streets, waits at lights and stop signs, and gives way at junctions. Drivers wait behind your car while you're in it, and steer round it once you've left it.
+- **Traffic** keeps to its lanes, the speed limit and one-way streets, waits at lights and stop signs, and gives way at junctions. Drivers wait behind your car while you're in it, and steer round it once you've left it. They pull over to the right for a siren behind them, and now and then a parked car pulls out from the curb or a passing car parks. City buses run the big roads and pull in at bus stops, and a yellow school bus stops at the schools with its red lights flashing.
 - **Taking cars:** walk up to a slow or stopped car in traffic and press **E**. Most drivers stop when you step in front of them. Some steer around you, and a few reckless ones don't stop at all.
 - **Parked cars** on driveways and residential streets become real cars when you get close, so you can take those too.
 - **Riding together:** when you're playing with others, walk up to a car someone else is driving and press **E** to ride along. You can't steer, but you can look around, and **V** shows the view from your seat. SUVs, hatchbacks and sedans seat 5, the minivan 7, the pickup 3, the sports car 2, the Cessna 4, the A-37 2, the C-130 12, the Super Cub 2 (one behind the other), the Beaver 6, the MD 500 5, the bowrider 5, the jet ski 3 (one behind the other), the sailboat 4 and the cruiser 8. Scooters, sport bikes and cruisers have a pillion seat. Jump out of the C-130's open ramp in flight! If the driver's Wi-Fi drops for a moment, you keep your seat; the ride only ends if they're gone for 15 seconds.
@@ -71,7 +77,9 @@ Walk up to any vehicle and press **E**. There are 34 kinds to try, plus Brooding
 - **Watch out for people:** townspeople jump out of the way of cars they see coming, but a car from behind, or one that follows them, knocks them flying like a rag doll. They get back up and run off, and if a cop sees it, the police come after you.
 - **Damage:** crashes dent the car where you hit. A badly damaged car steams, then smokes and loses power, and finally the engine is wrecked. **Delete** tows it back to its spot, good as new, or a garage fixes it.
 - **Explosions:** at 0% a vehicle catches fire (**On fire! Get out · E**) and blows up 5 seconds later, or at once from a big enough hit like a rocket. The fireball knocks people over, hurts you, shoves cars away and can set them off too. Big vehicles take much more: a bike or a Maluch goes up quickly, and a tank takes a beating. What's left is a charred shell; get in and press **Delete** to tow it back.
-- **Your car:** a car you leave behind drives itself home once you can't see it. You can make any car or bike *yours* at a garage or in the pause menu, and it will wait for you at the start.
+- **Your car:** a car you leave behind drives itself home once you can't see it. You can make any car or bike *yours* at a garage or in the pause menu's **You** tab, and it will wait for you at the start.
+
+![The yellow school bus driving down a street in the morning](screenshots/school-bus.jpg)
 
 ## Flying
 
@@ -90,9 +98,15 @@ Out on the Bolinas mesa, west of the little town of Bolinas, is **Bolinas Mesa A
 
 Three **AH-64 Apache** helicopters stand on the helipads at the east end of the flight line. Fly one like the MD 500. Its 30 mm chain gun under the chin swings to the crosshair: click (or hold) to fire rounds that burst where they land. **F** fires Hydra rockets straight ahead from the pods on its stub wings. Hold the **right mouse button** to look around without steering, and the gun follows your look.
 
+![An AH-64 Apache flying low over the air base and the mesa](screenshots/apache-over-the-mesa.jpg)
+
 Three **F-16 Fighting Falcons** wait in the aircraft shelters at the west end of the flight line. Taxi out, take off at full throttle, and press **G** to raise the gear. Click (or hold) to fire the 20 mm Vulcan straight ahead, where the green cross on the flight display points. Point the nose at a vehicle and hold it there: a dashed box appears around it, and after a second it turns solid red with **LOCK** on the weapon panel and a high tone. Then press **F** to fire a Sidewinder, which steers itself to the target. Without a lock, a missile flies straight ahead. On a touch screen, use the **Fire** and **Missile** buttons.
 
 ![An F-16 with its gear up, low over the golden hills of the Bolinas mesa](screenshots/f-16-over-bolinas.jpg)
+
+The **AC-130 Spooky**, a dark gray gunship version of the C-130, is parked on the apron between the big hangars and the runway. Fly it like the C-130. In the air, **K** takes you to the gunner's seat: the airplane flies itself in a slow left-hand circle while you aim its **105 mm howitzer** out the left side with the mouse. Click to fire a shell every 3 seconds. **K** again takes you back to the controls. On a touch screen, **⋯** has **Gunner** and **Fly**.
+
+![The dark gray AC-130 Spooky gunship in flight high over the Pacific, its howitzer on the left side](screenshots/ac-130-spooky.jpg)
 
 **Taking off**
 
@@ -134,6 +148,8 @@ A wooden dock at the **seaplane base** (in the fast-travel list), on the bay's c
 - Don't come in too fast or nose-down, or you'll dig the floats in!
 - In the air, the HUD points back to the seaplane base.
 
+![The de Havilland Beaver seaplane skimming across the bay on its floats](screenshots/seaplane-taking-off.jpg)
+
 **The helicopter**
 
 An **MD 500** helicopter waits on the apron at Richardson Bay Airfield, and another on Tam Valley Elementary's ball field. Climb in and wait a few seconds while the rotor spools up.
@@ -156,6 +172,7 @@ Boats wait at docks in the real marinas, each one a fast-travel place: **Schoonm
 | Boat | What it's like |
 | --- | --- |
 | Bowrider | A 19 ft open boat with a 150 hp outboard: about 45 mph flat out. |
+| Speedboat | A 38 ft offshore go-fast boat with twin V8s, at Richardson Bay Marina and the Corinthian Yacht Club: past 100 mph, bow up on the plane. |
 | Jet ski | Fast (56 mph), tippy and slidey. It leans hard into turns and skids out in tight ones. |
 | Sailboat | A 24 ft sloop that sails on the wind, with a little outboard for calm days. |
 | Flybridge cruiser | A 41 ft motor yacht for 8, steered from up on its flybridge. Heavy: it takes a while to get going and to stop. |
@@ -167,6 +184,8 @@ Boats wait at docks in the real marinas, each one a fast-travel place: **Schoonm
 - **Capsized?** Press **R** to turn it back upright.
 - **Getting off:** at a dock you step out onto it. Out on the water you jump in and swim, and at speed you tumble in.
 - The HUD points to the nearest marina.
+
+![A speedboat up on the plane across Richardson Bay, throwing a white wake](screenshots/speedboat.jpg)
 
 ## Weapons
 
@@ -190,7 +209,7 @@ Cars can carry weapons too. See [Garages](#garages).
 
 ## Superheroes
 
-In the menu, **Play as** picks **Human** (yourself, the default) or **Superhero**. Pick Superhero, then one of six heroes. The game remembers your choice, and you can change it any time from the pause menu. Heroes don't carry guns. Each starts with his first power ready; **1**, **2**… pick his powers, **Q** puts them away, and with nothing picked a click throws a hero's punch. Every hero is tougher, faster and jumps higher than a regular person, and lands safely from his own jumps.
+In the menu's **You** tab, **Play as** picks **Human** (yourself, the default) or **Superhero**. Pick Superhero, then one of six heroes. The game remembers your choice, and you can change it any time from the pause menu. Heroes don't carry guns. Each starts with his first power ready; **1**, **2**… pick his powers, **Q** puts them away, and with nothing picked a click throws a hero's punch. Every hero is tougher, faster and jumps higher than a regular person, and lands safely from his own jumps.
 
 | Hero | Powers |
 | --- | --- |
@@ -201,9 +220,13 @@ In the menu, **Play as** picks **Human** (yourself, the default) or **Superhero*
 | Brooding Benevolent Billionaire | **1** wingblades (ready from the start): click to throw one; it knocks people over and flies back to his hand. **2** grappling gun: aim at a wall and click to be pulled up over its top and launched into a glide. **Space in the air** opens his cape to glide (W dives, S floats, Space again folds it). **F** calls the **Nightcar**, a fast armored car with machine guns, to pull up beside him. |
 | Mr. Hangreen | 2.6 m tall and the toughest of all. **1** smash (ready from the start): huge punches. **2** ground pound: a shockwave that throws everything around him (in the air he dives down for a bigger one). **3** throw: click by a car, a bike, a person, an animal or a monster to lift it over his head, and click again to throw it. Cars that run into him stop dead; he stays on his feet. **Hold Space** to crouch, then let go to leap the length of a football field. Running, he bowls over people and cars and knocks down trees and poles. |
 
-![Webshot swinging down Miller Avenue on a web line](screenshots/webshot-swinging.jpg)
+| | |
+| --- | --- |
+| ![The You tab with Superhero picked: six heroes, each with one line on his powers](screenshots/hero-picker.jpg) | ![Webshot swinging down Miller Avenue past the traffic](screenshots/webshot-swinging.jpg) |
+| ![Wolfclaw slashing at a man on the street, who flies backward](screenshots/wolfclaw-claws.jpg) | ![Eyeblast firing a red eye beam from his visor down a street downtown](screenshots/eyeblast-eye-beam.jpg) |
+| ![Steelsuit flying over downtown Mill Valley with flames under his boots](screenshots/steelsuit-flying.jpg) | ![Brooding Benevolent Billionaire gliding on his cape high over Mill Valley at dusk](screenshots/billionaire-gliding.jpg) |
 
-![Mr. Hangreen on Miller Avenue holding the green Maluch over his head](screenshots/hangreen-lifting-a-car.jpg)
+![Mr. Hangreen on a street downtown holding the green Maluch over his head](screenshots/hangreen-lifting-a-car.jpg)
 
 The **Character** button still changes your own look, and you see yourself out of costume while it's open. In multiplayer everyone sees your suit. In a match, heroes are evened out so nobody is unbeatable.
 
@@ -245,7 +268,9 @@ Monsters have been creeping out of the hills, and Mill Valley needs help. People
 - **20 golden acorns**, 12 in the parks and 8 along the fire roads.
 - **Discoveries:** every named park, playground, viewpoint, museum and landmark counts when you get within 30 m. Ten discoveries unlock gold paint at the garages.
 
-**J** opens your journal with the current mission, finished missions, your items, acorns and discoveries, medals, and your photo album. The game saves your progress as you go. **New story** on the pause menu starts over.
+**J** opens your journal with the current mission, finished missions, your items, acorns and discoveries, medals, jobs and errands, and your photo album. The game saves your progress as you go. **New story** on the pause menu starts over.
+
+![The journal: the current mission, medals, errands, acorns, discoveries and photos](screenshots/journal.jpg)
 
 ## Garages
 
@@ -275,6 +300,8 @@ You can do these any time, as often as you like. Only one runs at a time, and **
 | Camino Alto Hill | Camino Alto |
 | Blithedale Ridge Run | Blithedale Ridge Fire Road (dirt!) |
 
+![The Maluch stopped under the green-and-white start arch of the Miller Avenue Sprint, the countdown on screen](screenshots/time-trial.jpg)
+
 The original race is still at the **Old Railroad Grade**. Take the Trail pickup through the start gate and race three checkpoints to the finish. There's a muddy stretch on the way.
 
 **Find Biscuit.** Maya is in the park near downtown with a blue **?** over her. Her dog Biscuit has run off again. A circle on the map shows where to search, and every few seconds you hear him bark and which way he is. Walk up to him, and he follows you home.
@@ -282,6 +309,23 @@ The original race is still at the **Old Railroad Grade**. Take the Trail pickup 
 **Pizza delivery.** Chef Gio at the pizza place downtown has a shift of 5 deliveries to real houses around town. Stop at the curb before the timer runs out. Faster deliveries earn more stars. If the time runs out, the pizza gets cold and the shift ends.
 
 **Photos.** Camera tripods stand on the town's peaks and lookouts. Walk up, face Mt. Tamalpais, Richardson Bay or downtown (the game tells you which), and press **P**. The photo goes in your journal's album. Away from a tripod, **P** tells you where the nearest one is.
+
+## Jobs
+
+People around town have work for you, any time and as often as you like. Someone with a job has a blue **?** over them: walk up and press **E**. A job is a shift of a few runs against the clock, with up to 3 stars for each, and the journal keeps your totals. Like the activities, only one runs at a time, and **X** quits it.
+
+| Job | Who and where | What to do |
+| --- | --- | --- |
+| **Taxi** | Lou, at the gas station nearest downtown | Five fares. Pick each one up at the curb in a car with a passenger seat, and drop them at a café, school, park or other place in town before the time runs out. |
+| **Ambulance** | Dana, at the fire station downtown | Three calls. Reach a hurt hiker at a park or trail, stop beside them, and drive them back to Dana. |
+| **Fires** | Chief Ruiz, beside Dana | Take the fire engine to a brush fire. Its water cannon on the roof turns to where you look: hold the click to spray, and arc the water onto every burning patch until it's out. |
+| **Seaplane tours** | Captain Mara, on the seaplane base's dock | Three tours. Board a floatplane with room for the tourists, fly low past three sights, and land back at the dock. |
+| **Cargo drops** | Jo, beside the C-130 at Richardson Bay Airfield | Three drops. Fly over the drop zone with the ramp open (**B**) and press **F** to push a crate out. Drop from at least 120 m up, or the parachute can't open in time. The closer it lands, the more stars. |
+| **The sergeant's missions** | Sergeant Ortiz, at the police station's door | One at a time, in turn. **Getaway:** wreck or box in a robber's car before it reaches its hideout. **Escort:** guard an armored van to the bank, past a pack of zombies. **Roadblock:** park across a speeder's road before it gets there. |
+
+| | |
+| --- | --- |
+| ![The fire engine's water cannon arcing a stream onto a burning patch of brush](screenshots/fire-engine-at-a-brush-fire.jpg) | ![Driving a taxi fare across town, with the destination and the time left on the HUD](screenshots/taxi-fare.jpg) |
 
 ## The police
 
@@ -328,18 +372,22 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 ## Getting around
 
 - **Tab** opens the big map. The minimap is at the bottom left.
-- The **pause menu** (Esc) has fast travel to Downtown Mill Valley, the Old Railroad Grade, Richardson Bay Airfield, Tam Valley Elementary, Hawk Hill (a lookout over the valley), Stinson Beach, Muir Beach, Sausalito, Tiburon, Bolinas, the seaplane base, Bolinas Mesa Air Base, and the seven marinas. Each has a car waiting nearby (a boat, at a marina). The start menu's **Start at** picks one of them to begin from, and remembers it.
+- The **pause menu** (Esc) has fast travel in its **Travel** tab to Downtown Mill Valley, the Old Railroad Grade, Richardson Bay Airfield, Tam Valley Elementary, Hawk Hill (a lookout over the valley), Stinson Beach, Muir Beach, Sausalito, Tiburon, Bolinas, the seaplane base, Bolinas Mesa Air Base, and the seven marinas. Each has a car waiting nearby (a boat, at a marina). The start menu's **Start at** picks one of them to begin from, and remembers it.
 - **Directions** in the pause menu plan a route along the streets or trails to any of those places, or to the nearest ride, with turn-by-turn calls. Without a choice, directions lead to your current goal.
 - You can't fast-travel from inside a vehicle or with the police after you.
 - **Delete** (or Backspace) resets you or your vehicle if you get stuck.
 
-![The big map, with Mill Valley, Mt. Tamalpais, the coast and Sausalito](screenshots/big-map.jpg)
+| | |
+| --- | --- |
+| ![The big map, with Mill Valley, Mt. Tamalpais, the coast and Sausalito](screenshots/big-map.jpg) | ![Mill Valley from above: houses, redwoods and oaks climbing toward Mt. Tamalpais](screenshots/mill-valley-from-above.jpg) |
 
 ## Playing on an iPad, and with friends
 
 Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. Open the setup page it prints on each iPad or phone once to trust it.
 
 - **Touch controls** work like Minecraft on the iPad. A stick at the bottom left moves you, dragging anywhere else looks around, and the buttons at the bottom right change with what you're doing. **☰** opens the options (map, journal, chat, sound, pause) and **⋯** the actions (view, reset, horn, siren, ramp, photo, weapons).
+![The game on an iPad, with a move stick at the bottom left and Jump, Punch and Use buttons at the bottom right](screenshots/ipad-touch-controls.jpg)
+
 - **Graphics on an iPad** start on **Low**, since High can use more memory than Safari gives one page and closes the game. A newer iPad can pick Medium or High in Settings, and it keeps that pick.
 - **Join game** opens the lobby for up to 12 players. Pick a name and a team, chat, and start. Everyone in the lobby sees each other in town, with name tags and dots on the map. **Enter** or **T** chats during the game, and **Go to** in the lobby takes you to a friend. Everyone shares one time of day and weather, and the host picks them in the settings.
 - **Hearing and bumping into each other:** you hear other players' cars, planes and sirens, and riding along you hear the engine as the driver does. Their vehicles are solid: you can bump cars, and a fast one will knock you over on foot.
@@ -348,7 +396,27 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 - **Co-op:** the story together. Everyone in the lobby shares one story, saved on the Mac for next time: when anyone finishes a mission, finds an acorn or discovers a place, it counts for everyone, and you all fight the same slimes, wave and nest. Your own single-player story is kept as it was. First-aid kits are each your own. Only the host can start the party's story over (in the journal).
 - **Deathmatch and capture the flag:** the host picks one and an arena (Downtown Mill Valley, Richardson Bay Airfield or Tam Valley Elementary) and starts it. Everyone starts in the arena (in capture the flag, at their team's base) with every weapon loaded. Knock each other out with weapons, fists or your car; you're back in 3 seconds. Stay inside the dashed circle on the map, or you're out after 5 seconds. In deathmatch the first to 15 knockouts wins; in capture the flag, walk or drive to the other team's flag to take it, and bring it home while your own flag is there to score. First team to 3 wins. Matches last 10 minutes, and the scoreboard at the top shows the time and the score.
 
+| | |
+| --- | --- |
+| ![The lobby: players, the game type set to capture the flag, and the chat](screenshots/lobby.jpg) | ![Seen by a friend: Webshot standing in the street with the name tag Mom over his head](screenshots/playing-together.jpg) |
+| The lobby. | A friend in the town, with her name tag. |
+
 ## All the keys
+
+The menu's **Controls** tab lists these too.
+
+| Where | Controls |
+| --- | --- |
+| On foot | **WASD** walk, **Shift** run, **Space** jump, mouse to look. **E** gets in a vehicle, talks to people, or takes a slow car from traffic. **1** bat, **2** pistol, **3** shotgun, **4** rifle, **5** RPG, **Q** put it away. Click to swing or fire (or punch, with nothing in hand), right-click to aim (the rifle zooms), **R** to reload. **B** binoculars, and the wheel zooms them. **C** dives in water. |
+| Driving | **W** gas, **S** brake then reverse, **A/D** steer, **Space** handbrake, **H** horn, click to fire car weapons. **L** runs a police cruiser's or fire engine's lights and siren. **E** gets out at any speed. **Delete** tows the car back, good as new. |
+| Flying | The mouse is the yoke: sideways rolls into a bank that stays, back (down) raises the nose. The wheel or **[ ]** trims, **C** centers the yoke, and the right button looks around. **W/S** set the throttle, **A/D** the rudder, **↓/↑** full nose up or down, **Space** brakes the wheels. **G** raises the gear (A-37B, C-130, F-16). In the C-130, **B** opens the ramp; in the AC-130, **K** takes the gunner's seat. In the air, **E** bails out and **E** again opens the parachute. |
+| Helicopter | **W/S** raise and lower the collective, which holds its setting. Look down to fly forward and up to slow down. The mouse turns it, **A/D** sidestep, and holding **Space** hovers. |
+| Boats | **W** ahead, **S** astern, **A/D** steer. In the sailboat, **W/S** haul the sail in and let it out, and **Space** runs the outboard. **R** turns a capsized boat upright. |
+| Armed vehicles | In a Humvee, tank, Apache or the fire engine, the gun follows your look: click to fire. In the F-16, click fires the Vulcan. **F** fires the Apache's rockets or the F-16's Sidewinder. |
+| Superheroes | **1**, **2**, **3** pick the hero's powers and click uses them; with none picked, click punches. Webshot swings when you look up and hold, Steelsuit flies on a second **Space** in the air, Brooding Benevolent Billionaire glides on **Space** in the air, and Mr. Hangreen leaps when you hold **Space**. **F** calls the Nightcar or the Webcar. |
+| Anywhere | **V** first or third person, **Tab** big map, **J** journal, **P** take a photo, **X** quit an activity or job, **Delete** (Backspace) reset, **M** mute, **Enter** or **T** chat with friends, **Esc** pause. |
+
+Key by key:
 
 | Key | On foot | Driving | Flying |
 | --- | --- | --- | --- |
@@ -364,10 +432,11 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 | **R** | Reload | Race the time trial again (a boat: turn it upright) | |
 | **C** | Dive (in water) | | |
 | **H** | | Horn (or bell) | |
-| **L** | | Police lights and siren | |
+| **L** | | Lights and siren (police cruiser, fire engine) | |
 | **B** | Binoculars (wheel zooms) | | C-130 ramp |
 | **G** | | | Raise or lower the gear (A-37B, C-130, F-16) |
-| **F** | Call the Nightcar (Brooding Benevolent Billionaire) or the Webcar (Webshot) | | Apache rockets, F-16 Sidewinder |
+| **F** | Call the Nightcar (Brooding Benevolent Billionaire) or the Webcar (Webshot) | | Apache rockets, F-16 Sidewinder, drop a crate from the C-130 |
+| **K** | | | The AC-130's gunner's seat, and back |
 | **↓ ↑** | | | Pitch (helicopter: climb, descend) |
 | **V** | First or third person | First or third person | First or third person |
 | **Delete** | Reset | Tow the car back | Reset the plane |
