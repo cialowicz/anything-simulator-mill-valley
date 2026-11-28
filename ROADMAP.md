@@ -133,6 +133,8 @@
 - [Others' damage](specs/31-multiplayer.md#how-others-are-drawn) — Other players' vehicles steam, smoke, burn, char and dent on your screen as they do on theirs.
 - [Broken glass](specs/14-car-damage.md#broken-glass) — Hard crashes and bullets break car windows: side and rear windows fall out, the windshield crazes white, and other players see it too.
 - [Loading bar](specs/41-menus.md#loading) — The menu shows a bar while the game loads: the map's download by megabytes, then each stage of building the town, ending in **Ready to play**.
+- [Superhero touch buttons](specs/30-touch-controls.md#as-a-superhero) — On a touch screen, Brooding Benevolent Billionaire and Webshot get a Nightcar / Webcar button, Fire is named for the power picked (Web, Slash, Blast, Throw, Grapple, Smash…), Weapon becomes Power, Jump says Fly, Up, Glide, Fold or Leap, Steelsuit gets Down, and ⋯ lists the hero's powers instead of guns. A tap on Weapon or Power no longer steps twice.
+- [Menu tabs and pause menu](specs/41-menus.md#tabs) — The menu sits in tabs (Play, You, Settings, Controls), and pausing turns it into a pause menu: Paused, Resume, a smaller title, and a Travel tab with the places to jump to.
 
 ## In progress
 

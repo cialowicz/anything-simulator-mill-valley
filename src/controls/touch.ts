@@ -2,7 +2,7 @@
 // what shows): the movement stick, look by dragging, the buttons, the ☰ options menu and the
 // ⋯ actions menu. Each finger keeps the control it started on until it lifts, so you can walk,
 // look and jump at once. Shown only while body has `touch-play` (input.ts sets it).
-import { heroCars } from '../gameplay/heroes';
+import { heroCars, powerStats } from '../gameplay/heroes';
 import type { Simulation } from '../gameplay/simulation';
 import {
   knobOffset,
@@ -53,6 +53,17 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false): To
     retry: retry && game.mode !== 'passenger',
     lobby,
     heroCar: game.hero ? heroCars[game.hero] : undefined,
+    hero: game.hero
+      ? {
+          id: game.hero,
+          power: game.powers.current,
+          powers: game.powers.list.map((p) => powerStats[p].name),
+          airborne: Boolean(game.walker.airborne),
+          flying: Boolean(game.walker.flight),
+          gliding: Boolean(game.walker.glide),
+          carrying: Boolean(game.held || game.carrying),
+        }
+      : undefined,
   };
 }
 
@@ -79,8 +90,12 @@ export class TouchControls {
   /** Buttons under a finger, and the keys they hold. */
   private readonly held = new Map<HTMLElement, string | null>();
   private readonly toggled = new Set<string>();
-  /** Buttons pressed by a pointer, whose click is still to come. */
-  private readonly pressed = new WeakSet<HTMLElement>();
+  /**
+   * Buttons pressed by a pointer whose click is still to come, by id: a press that changes the
+   * buttons (Weapon relabelling Fire) rebuilds them before the tap's click, which then lands
+   * on the new button in the same place and must not press it again.
+   */
+  private readonly pressed = new Set<string>();
   private shown = '';
   private shownActions = '';
   private shownOptions = '';
@@ -157,6 +172,7 @@ export class TouchControls {
       if (key) this.keys.lift(key);
     }
     this.held.clear();
+    this.pressed.clear();
     for (const key of this.toggled) this.keys.lift(key);
     this.toggled.clear();
     this.buttons.querySelectorAll('.on').forEach((b) => b.classList.remove('on'));
@@ -191,7 +207,7 @@ export class TouchControls {
         // Presses act on pointerdown. The click that follows a tap does nothing more; a click
         // with no press before it (Enter on a focused button) acts.
         button.addEventListener('click', () => {
-          if (this.pressed.delete(button)) return;
+          if (this.pressed.delete(b.id)) return;
           this.run(b);
         });
         return button;
@@ -208,7 +224,7 @@ export class TouchControls {
     // The actions menu opens on the click, once the finger is up: opened on the press, the
     // tap's click would land on whichever menu item appeared under the finger.
     if (b.id === 'actions') return;
-    this.pressed.add(button);
+    this.pressed.add(b.id);
     this.run(b);
   }
 
