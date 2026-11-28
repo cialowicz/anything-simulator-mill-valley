@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildEdge, Kind, type Edge, type Point } from '../../src/world/map';
-import { Traffic, edgeLimit, laneCount, laneOffset, speedLimit, type RoadNetwork } from '../../src/gameplay/traffic';
+import { Traffic, busRules, edgeLimit, laneCount, laneOffset, speedLimit, type RoadNetwork } from '../../src/gameplay/traffic';
 import { laneLines } from '../../src/world/lanes';
 import { airfieldCircuit, sampleLoop } from '../../src/gameplay/air-traffic';
 import { V3 } from '../../src/physics/math';
@@ -1069,5 +1069,74 @@ describe('emergency stops and crashes', () => {
     t.crashed(at.x, at.z, 15);
     for (let s = 0; s < 1; s += dt) game.step(dt, new Set());
     expect(far.speed).toBeGreaterThan(8);
+  });
+});
+
+describe('buses', () => {
+  /** A long tertiary road north from z = 0 to z = -2000, with a school beside it at z = -900. */
+  function route(options: { buses?: number; schoolBus?: boolean } = {}) {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -2000 },
+    ];
+    const network: RoadNetwork = { nodes, edges: [buildEdge(0, 0, 1, nodes, Kind.Tertiary, 8)] };
+    const game = testGame({}, []);
+    game.resume();
+    Object.assign(game.walker, { x: 300, z: 300 });
+    const t = new Traffic(network, game.world, { cars: 0, people: 0, seed: 5, schools: [{ x: 25, z: -900 }], ...options });
+    game.npcs = t;
+    return { game, t, edge: network.edges[0] };
+  }
+
+  it('are drawn from the town’s traffic only when asked for: up to the number of buses on the big roads, and one school bus', () => {
+    const plain = route();
+    expect(plain.t.addCar(plain.edge, true, 100).style).not.toBe('bus');
+    const { t, edge } = route({ buses: 2, schoolBus: true });
+    const styles = [100, 300, 500, 700].map((s) => t.addCar(edge, true, s).style);
+    expect(styles.filter((s) => s === 'bus').length).toBe(2);
+    expect(styles.filter((s) => s === 'schoolBus').length).toBe(1);
+    // Bus stops along the big road every 400 m or so, on both sides; a school stop by the school.
+    expect(t.busStops.filter((s) => !s.school).length).toBeGreaterThanOrEqual(8);
+    expect(t.busStops.filter((s) => s.school).length).toBe(2);
+  });
+
+  it('a bus pulls in and waits at its stop, then drives on', () => {
+    const { game, t, edge } = route({ buses: 1 });
+    const bus = t.addCar(edge, true, 20);
+    expect(bus.style).toBe('bus');
+    const stop = t.busStops.filter((s) => !s.school && s.forward).sort((a, b) => a.s - b.s)[0];
+    bus.s = stop.s - 60;
+    bus.speed = 10;
+    let waited = 0;
+    for (let s = 0; s < 30 && bus.s < stop.s + 20; s += dt) {
+      game.step(dt, new Set());
+      if (bus.speed < 0.1) waited += dt;
+    }
+    expect(waited).toBeGreaterThan(busRules.dwell - 0.5);
+    expect(Math.abs(bus.s + bus.length / 2 - stop.s) < 6 || bus.s > stop.s).toBe(true);
+    expect(bus.speed).toBeGreaterThan(2);
+  });
+
+  it('the school bus stops at the school with its red lights flashing, and traffic both ways stops for it', () => {
+    const { game, t, edge } = route({ schoolBus: true });
+    const bus = t.addCar(edge, true, 20);
+    expect(bus.style).toBe('schoolBus');
+    const stop = t.busStops.find((s) => s.school && s.forward)!;
+    // You're by the school, watching.
+    Object.assign(game.walker, { x: 40, z: -880 });
+    bus.s = stop.s - 40;
+    bus.speed = 8;
+    const behind = t.addCar(edge, true, stop.s - 90);
+    behind.speed = 10;
+    let flashing = false;
+    for (let s = 0; s < 12; s += dt) {
+      game.step(dt, new Set());
+      if (bus.siren && bus.speed < 0.1) flashing = true;
+    }
+    expect(flashing).toBe(true);
+    expect(behind.speed).toBeLessThan(1);
+    for (let s = 0; s < 15; s += dt) game.step(dt, new Set());
+    expect(bus.siren).toBe(false);
+    expect(bus.speed).toBeGreaterThan(2);
   });
 });

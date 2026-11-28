@@ -358,6 +358,8 @@ function blankCar(traffic: Traffic, id: number, style: CarStyle): NpcCar {
     pullOver: 0,
     emergency: 0,
     shaken: 0,
+    dwell: 0,
+    served: null,
   };
 }
 

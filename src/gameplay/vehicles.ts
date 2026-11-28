@@ -27,6 +27,8 @@ export type CarStyle =
   | 'humvee'
   | 'tank'
   | 'fireEngine'
+  | 'bus'
+  | 'schoolBus'
   | BikeStyle;
 
 /** Two-wheelers: bicycles, then motorcycles. */
@@ -1125,6 +1127,67 @@ export const specs = {
     }),
     // Up in the cab, ahead of the front axle.
     eye: [-0.55, 2.55, -3.6],
+  },
+  // A city bus and a school bus that run in traffic (specs/06-living-town.md#buses).
+  bus: {
+    ...car('bus', {
+      name: 'City bus',
+      paint: 0xf2f0ea,
+      length: 12.2,
+      width: 2.55,
+      height: 3.15,
+      wheelbase: 6.4,
+      track: 2.1,
+      wheelRadius: 0.5,
+      frontOverhang: 2.55,
+      clearance: 0.3,
+      mass: 13000,
+      power: 220000,
+      drive: 'rear',
+      cgHeight: 1.2,
+      cgBehind: 0.6,
+      springHz: 1.3,
+      travel: 0.2,
+      damping: 0.55,
+      grip: 1.0,
+      cornering: 0.5,
+      topSpeed: 26,
+      steer: 0.6,
+      seat: 1.9,
+      seats: 12,
+    }),
+    // Up front over the front overhang, beside the door.
+    eye: [-0.75, 2.35, -4.9],
+  },
+  schoolBus: {
+    ...car('schoolBus', {
+      name: 'School bus',
+      paint: 0xf2b705,
+      length: 10.8,
+      width: 2.45,
+      height: 3.2,
+      wheelbase: 6.0,
+      track: 2.0,
+      wheelRadius: 0.5,
+      frontOverhang: 1.75,
+      clearance: 0.32,
+      mass: 11500,
+      power: 190000,
+      drive: 'rear',
+      cgHeight: 1.2,
+      cgBehind: 0.6,
+      springHz: 1.3,
+      travel: 0.2,
+      damping: 0.55,
+      grip: 1.0,
+      cornering: 0.5,
+      topSpeed: 25,
+      steer: 0.6,
+      seat: 1.85,
+      seats: 12,
+      lightBar: true,
+    }),
+    eye: [-0.65, 2.3, -3.2],
   },
   plane: plane({
     style: 'cessna',
