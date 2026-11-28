@@ -5,6 +5,7 @@ import { BrakeLight, drawnSpinStep, headlightBeam } from '../gameplay/graphics';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
 import { Helicopter } from '../physics/helicopter';
+import { Gyro } from '../physics/gyro';
 import { Boat } from '../physics/boat';
 import { Car } from '../physics/car';
 import { leanAngle, postureOf, specs, type BoatStyle, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
@@ -597,7 +598,8 @@ export class PlayerVehicleActor {
       swingSails(this.rig, p.boom, p.luffing && p.apparent.length() > 1 ? p.apparent.length() : 0, this.sailTime);
     }
     if (this.entry.turret) aimTurret(this.rig, this.entry.turret.yaw, this.entry.turret.pitch);
-    if (p instanceof Helicopter) {
+    // A helicopter's rotors, or a gyrocopter's free rotor, as fast as they turn.
+    if (p instanceof Helicopter || p instanceof Gyro) {
       this.rotorTurns += dt * p.rotor * drawnRotorRate;
       spinRotors(this.rig, this.rotorTurns);
     }
@@ -1050,7 +1052,7 @@ export class WalkerActor {
   }
 
   /** Rides a bike: seated on its saddle, pedaling or with feet on the pegs. */
-  ride(dt: number, saddle: { point: Vec3; rotation: Quat }, style: CarStyle | BoatStyle, speed: number, wheelRadius: number) {
+  ride(dt: number, saddle: { point: Vec3; rotation: Quat }, style: CarStyle | BoatStyle | 'gyro', speed: number, wheelRadius: number) {
     this.person.visible = true;
     this.hold(null);
     this.showClaws(false);

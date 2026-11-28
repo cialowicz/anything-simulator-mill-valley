@@ -1567,6 +1567,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const glider = bike && harness ? game.plane : undefined;
     if (glider && harness) walker.hang(dt, harness, glider.airborne || !glider.onGround, glider.speed);
     else if (bike && saddle && bike.spec.kind !== 'plane') walker.ride(dt, saddle, bike.spec.style, bike.physics.speed, bike.spec.kind === 'car' ? bike.spec.wheelRadius : 1);
+    // In a gyrocopter's open front seat (specs/43-flight-challenges.md#the-gyrocopter).
+    else if (bike && saddle && bike.spec.kind === 'plane' && bike.spec.gyro) walker.ride(dt, saddle, 'gyro', 0, 1);
     else if (pillion) walker.ride(dt, pillion.seat, pillion.style, pillion.speed, pillion.wheelRadius);
     else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && ((!game.firstPerson && !game.binoculars) || tumbling || !played)), hold(), punch(), slash());
     // An emote plays while you stand there, hands free.

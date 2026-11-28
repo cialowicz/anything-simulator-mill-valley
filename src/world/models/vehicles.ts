@@ -8,6 +8,7 @@ import { busModel, fireEngineModel, humveeModel, tankModel } from './armor';
 import { webCarModel } from './webcar';
 import { apacheModel } from './apache';
 import { hangGliderModel } from './glider';
+import { gyroModel } from './gyro';
 import { boatModel } from './boats';
 import { lampHalo } from '../building-mesh';
 
@@ -1879,6 +1880,8 @@ export function planeModel(spec: PlaneSpec): VehicleModel {
   const model =
     spec.style === 'glider'
       ? hangGliderModel(spec)
+      : spec.style === 'gyro'
+      ? gyroModel(spec)
       : spec.style === 'apache'
       ? apacheModel(spec)
       : spec.style === 'f16'

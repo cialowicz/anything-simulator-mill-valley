@@ -26,6 +26,8 @@ const looks: Record<GiverId, PersonLook> = {
   jo: { skin: 0x8a5a3c, hair: 0x221812, shirt: 0x5c6440, pants: 0x5c6440, shoes: 0x1e1a14, height: 1.78, build: 0.7, hairStyle: 'cap', cap: 0x3d4430, top: 'long' },
   // Wren the flight instructor in a sky-blue windbreaker and sunglasses.
   wren: { skin: 0xd7a27a, hair: 0x6a3b22, shirt: 0xf4f1ea, pants: 0x3b4048, shoes: 0x5a3a24, height: 1.66, build: 0.45, hairStyle: 'ponytail', top: 'jacket', jacket: 0x3f8fd0, glasses: 'sunglasses' },
+  // Kestrel the gyro instructor in an orange flight jacket to match the gyrocopter, a cap and a beard.
+  kestrel: { skin: 0x9a6644, hair: 0x2a2018, shirt: 0x2a2d31, pants: 0x4a4f55, shoes: 0x1e1a14, height: 1.8, build: 0.6, hairStyle: 'cap', cap: 0x2a2d31, beard: 'stubble', top: 'jacket', jacket: 0xe8742a, glasses: 'sunglasses' },
 };
 
 /** A supply crate, its bottom at the origin. */

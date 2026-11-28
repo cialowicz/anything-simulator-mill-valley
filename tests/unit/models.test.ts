@@ -35,7 +35,8 @@ import {
 
 const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !s.bike);
 // Airplanes; the helicopter's model has its own checks in helicopter.test.ts.
-const planes = Object.values(specs).filter((s): s is PlaneSpec => s.kind === 'plane' && !s.rotor);
+// The gyrocopter's has its own in gyrocopter.test.ts: its rotor, not its body, spans it.
+const planes = Object.values(specs).filter((s): s is PlaneSpec => s.kind === 'plane' && !s.rotor && !s.gyro);
 
 /** A small deterministic random source so tests are repeatable. */
 function seeded(seed: number) {

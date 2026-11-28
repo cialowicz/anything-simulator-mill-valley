@@ -1,6 +1,6 @@
 # Flight challenges
 
-**Status** — Phase 1 (the hang glider, Gardner Lookout and the challenge framework) implemented, awaiting the check-in. Phase 2 (the gyrocopter) and phase 3 (the jet pack) follow, with a check-in after each.
+**Status** — Phase 1 (the hang glider, Gardner Lookout and the challenge framework) implemented. Phase 2 (the gyrocopter and Kestrel's challenges at Richardson Bay Airfield) implemented, awaiting the check-in. Phase 3 (the jet pack) follows, with a check-in after it.
 
 Short flying tests, each set for one small aircraft. You fly rings, pop balloons, ride thermals and land on targets for points, and earn bronze, silver and gold medals. The courses, people and names are made for Mill Valley; only the kinds of tests are familiar ones.
 
@@ -9,7 +9,7 @@ Short flying tests, each set for one small aircraft. You fly rings, pop balloons
 | Phase | Aircraft | Where it starts | Challenges |
 | --- | --- | --- | --- |
 | 1 | Hang glider | Gardner Lookout, on Mt. Tamalpais's East Peak | Lookout Glide, Thermal Climb, Coast Run |
-| 2 | Gyrocopter | Richardson Bay Airfield's runway | To be written with phase 2 |
+| 2 | Gyrocopter | Richardson Bay Airfield's runway | Bay Circuit, Marsh Sweep, Fort Baker Run |
 | 3 | Jet pack, worn on your back | Richardson Bay Airfield | To be written with phase 3 |
 
 ## Gardner Lookout
@@ -39,6 +39,30 @@ A flex-wing hang glider with an open frame: a swept delta wing, a triangular con
 - **Sound.** Wind in the wires, rising with airspeed. No engine.
 - **Seen by you and others.** You're drawn under the wing, standing and running with your hands on the uprights on the ground, and lying face down in the harness with your hands on the base bar in the air. In multiplayer other players see the glider and you in it the same way (in the air once it's over 1.2 m above the ground), and hear no engine.
 
+## The gyrocopter
+
+An open, two-seat gyrocopter (an autogyro) at Richardson Bay Airfield. Its long two-bladed rotor on a mast overhead isn't driven by the engine: air flowing up through it keeps it turning, and the turning rotor carries the weight. An engine behind the seats drives a three-bladed pusher propeller. There's a slim, open pod with a windscreen, tandem seats, a tail boom to a fin with a rudder, and three wheels.
+
+- **Where it is.** Parked on Richardson Bay Airfield's apron, its rotor still, beside the other aircraft, clear of them and off the runway. Like any vehicle, it goes home once it's out of sight.
+- **Kestrel**, the gyro instructor, stands on the apron beside it with a blue **?** over him while he has challenges for you. You arrive at Richardson Bay Airfield within sight of him.
+- **Flying it.** It flies like the airplanes: the yoke or mouse aim, **W**/**S** throttle, **A**/**D** the rudder in the air and the nose wheel on the ground, **Space** the brakes, **E** to get out or bail out.
+- **The rotor.**
+  - Parked, it's still. Once you're aboard on the ground, the pre-rotator spins it up to 60% of its flying speed in about 5 s.
+  - Air flowing through it as you roll spins it the rest of the way, reaching full speed by about 14 m/s (31 mph). In the air it stays at full speed.
+  - It lifts with the square of its speed, so a rotor that isn't up to speed yet lifts little.
+  - The HUD shows the rotor's speed while it's below full on the ground ("Rotor 60% · let it spin up").
+- **Taking off.** Let the rotor spin up, then full throttle and pull back. The nose comes up as it gathers speed and it lifts off at about 20 m/s (45 mph), within 250 m of a standing start with the rotor at rest, and within 150 m with it already spun up.
+- **It doesn't stall.** Slow down and the rotor keeps carrying the weight. Pull all the way back with the power off and it settles into a steady, steep descent of 2 to 5 m/s at under 18 m/s, its nose up, never dropping into a stall. There's no stall warning.
+- **Numbers.**
+  - 450 kg with you aboard, an 8.4 m rotor (55 m² of disc) and a 100 hp engine with 2,400 N of static thrust.
+  - Its top speed in level flight is 38 to 45 m/s (85 to 100 mph), and it flies level as slowly as 12 to 16 m/s with full power. It climbs 3 to 6 m/s at full power and about 22 m/s.
+  - Power off, it glides 4:1 to 7:1 at its best.
+  - It rolls at 1.2 rad/s.
+- **Landing.** As for the airplanes: under 4 m/s of sink with the wings level, or it's a crash. Flared in slowly, it stops within 60 m of touching down on its brakes. It lands anywhere flat enough.
+- **Crashes.** A rotor tip or the tail touching the ground in the air is a "Rotor strike".
+- **Seen by you and others.** You're drawn sitting in the front seat, behind the windscreen, from outside. The rotor turns as fast as it spins and the propeller with the engine. Other players see both turning while someone flies it.
+- **Sound.** A small four-cylinder engine through the pusher propeller, a little higher and quicker than the Super Cub's, and the wind.
+
 ## Air that moves
 
 **During a challenge only**, the air can move. Free flights have still air, as before. The airplanes' physics fly through the air rather than over the ground: a headwind slows your progress over the ground, and rising air lifts you.
@@ -52,8 +76,8 @@ A flex-wing hang glider with an open frame: a swept delta wing, a triangular con
 
 ### Starting
 
-- Talk to the challenge's instructor (**E**). She lists her challenges, each with your best medal and score, and a short briefing for the one you pick. Every challenge is open from the start.
-- Picking one starts it. You're put in its aircraft at its start: on a launch, stopped, or for some challenges already in the air, flying level at the given speed. Any other activity running ends.
+- Talk to the aircraft's instructor (**E**): Wren for the hang glider, Kestrel for the gyrocopter. Each lists their own challenges, each with your best medal and score, and gives a short briefing for the one you pick. Every challenge is open from the start.
+- Picking one starts it. You're put in its aircraft at its start: on a launch or a runway, stopped, or for some challenges already in the air, flying level at the given speed with the yoke trimmed to hold it, and an engine at 70% power. Any other activity running ends.
 - A challenge is an [activity](24-activities.md). Only one runs at a time, its objective takes the HUD, the beacon and the minimap star, and **X** quits it.
 - **R** starts the challenge again from its start, during a run and for 30 s after one ends. The prompt reads "R · Fly again", and touch screens get a **Retry** button.
 - Leaving the aircraft (bailing out, or fast travel) abandons the run.
@@ -63,7 +87,7 @@ A flex-wing hang glider with an open frame: a swept delta wing, a triangular con
 - **Rings.** Hoops standing across the route, 14 m across inside for the glider, drawn in gold. Fly through them in order. Only the next ring and the one after are drawn bright; later ones are faint. Passing a later ring first loses the ones skipped. A ring counts when the aircraft's center crosses its plane within its radius.
 - **Balloons.** Red balloons, 3 m across, floating at set points. Fly into one (within 5 m of the aircraft's center, about the glider's half-span) to pop it. Any order.
 - **Thermals and wind**, as above.
-- **A landing target.** A bullseye of red and white rings, 50 m across, draped on open, level ground over any ball field's paint, with a windsock beside it streaming downwind.
+- **A landing target.** A bullseye of red and white rings draped on open, level ground over any ball field's or runway's paint, with a windsock beside it streaming downwind. The glider's targets are 50 m across; the gyrocopter's, for a craft that lands short, are 30 m across.
 - **The HUD** shows the challenge's name, its clock, the next ring ("ring 3 / 8"), the balloons popped, and how many feet of the climb are left. The beacon and the minimap star point at the next ring, else the target, else the next balloon. Each ring and balloon flashes a message as it counts.
 - **A climb goal.** A height to reach, shown on the HUD with how far there is to go.
 
@@ -75,9 +99,9 @@ Each challenge scores up to 100 points, from parts set per challenge:
 - **Balloons:** the balloons part ÷ the number of balloons, for each one popped.
 - **Climb:** the whole climb part once you reach the climb goal's height.
 - **Time:** the whole time part at or under par, falling evenly to none at twice par. The clock runs from the start until you stop after landing, or reach the climb goal that ends the challenge.
-- **Landing:** the landing part × (1 − distance from the target's center ÷ 25 m), none beyond 25 m. A touchdown under 1.5 m/s of sink earns all of it, and a firmer one 70%. Landing means coming to a stop on the ground, upright, uncrashed. The distance is where you first touched down.
+- **Landing:** the landing part × (1 − distance from the target's center ÷ its radius), none beyond its edge (25 m for the glider, 15 m for the gyrocopter). A touchdown under 1.5 m/s of sink earns all of it, and a firmer one 70%. Landing means coming to a stop on the ground, upright, uncrashed. The distance is where you first touched down.
 
-A crash ends the run. It keeps the points for rings, balloons and the climb, but gets no time or landing points. So does landing more than 25 m from the target. Running out of time (twice par, plus 60 s) ends the run the same way.
+A crash ends the run. It keeps the points for rings, balloons and the climb, but gets no time or landing points. So does landing off the target. Running out of time (twice par, plus 60 s) ends the run the same way.
 
 **Medals:** bronze from 50 points, silver from 70, gold from 90. Your best score and medal per challenge are saved.
 
@@ -92,6 +116,18 @@ When a run ends, a results card shows each part's points, the total, the medal, 
 | **Coast Run** (3) | The west launch, stopped | Fly to Stinson Beach into a 3 m/s sea breeze from the west-south-west: 6 rings along the ridge and down to the beach, 5 balloons along the way, ridge lift on the west-facing slopes and two strong thermals over the ridge (4 m/s, up to 1,100 m). The ridge stays near 2,000 ft for 4.5 km, too high to clear without climbing. Land on the target on the lawn behind the south end of the beach. | Rings 30, balloons 10, time 20, landing 40 |
 
 The Lookout Glide's par is its length along its rings ÷ 13 m/s; the Coast Run's is its length ÷ 10 m/s (into the breeze) plus 120 s for climbing in the thermals; the Thermal Climb's is 330 s. For a climb, the time part is timed to reaching the height.
+
+### The gyrocopter's challenges
+
+The gyrocopter's challenges start on Richardson Bay Airfield's runway, stopped at its south-east end and facing up it toward the north-west, with the rotor at rest; or, for the Marsh Sweep, already in the air at cruise power. Their targets are painted on the runway, 30 m across, a third of the way up it from the south-east end, except for the Fort Baker Run's. Rings are 14 m across, as for the glider.
+
+| Challenge | Start | What to do | Parts |
+| --- | --- | --- | --- |
+| **Bay Circuit** (1) | The runway, stopped | Take off and fly a lap of Richardson Bay at low level through 6 rings: out over the water off Strawberry, south toward Sausalito's houseboats, east across the bay to Belvedere, north up its shore, and in on the final approach. Land on the runway target. Still air. | Rings 40, time 20, landing 40 |
+| **Marsh Sweep** (2) | In the air over Richardson Bay, 150 m up, at 30 m/s, heading west toward Bothin Marsh | Pop 10 balloons floating 35 to 60 m up over Bothin Marsh, the shore by Bayfront Park and the Strawberry shoreline, in any order, flying slowly to turn tightly. Then land on the runway target. A 4 m/s breeze from the west. | Balloons 50, time 20, landing 30 |
+| **Fort Baker Run** (3) | The runway, stopped | In a 6 m/s wind from the west-south-west (across the runway), fly 8 rings down the bay, along Sausalito's waterfront at low level and round Cavallo Point. Pop 3 balloons on the way. Then land short on a target on Fort Baker's parade ground, into the wind, with the hills upwind throwing sinking air over it. | Rings 40, balloons 10, time 20, landing 30 |
+
+Each par is its route's length along its rings (the Marsh Sweep along a sensible order of balloons) ÷ 30 m/s, plus 40 s to take off and land (the Fort Baker Run, into its wind, ÷ 26 m/s).
 
 ## Saving
 
@@ -115,4 +151,12 @@ A **Flight challenges** section lists each challenge with its best score and med
 | Courses are flyable | For each glider challenge, every ring and balloon stands in open air clear of the terrain (at least 15 m above the ground), and the target lies on level, open ground (no more than 1.5 m of rise across it, with no trees or buildings), within a glide of the last ring. A scripted pilot, riding the thermals when it's too low, flies every ring and lands without a crash (the Thermal Climb: reaches the height with a medal). |
 | Saving | Best scores load back. Unknown challenges, fractional or out-of-range scores, and medals that don't match the score are dropped. |
 | Talking to Wren | She lists the three challenges, and picking one puts you in the glider at its start with the challenge running. |
-| In the browser (`43-flight-challenges.spec.ts`) | Fast travel to Gardner Lookout, talk to Wren, start Lookout Glide, fly through the first ring and see the ring count go up, quit with X, then start Thermal Climb in the air and see the thermal drawn and the variometer climbing in it. |
+| Gyro on the apron (`gyrocopter.test.ts`) | The gyrocopter is parked on Richardson Bay Airfield's apron, off the runway, its rotor disc clear of every other parked vehicle. Kestrel stands within 15 m of it and within 60 m of the airfield's arrival. |
+| Gyro numbers | Top speed in level flight 38–45 m/s; flies level as slowly as 12–16 m/s at full power; climbs 3–6 m/s at full power near 22 m/s; glides between 4:1 and 7:1 power off at its best; rolls at 1.2 rad/s. |
+| It doesn't stall | Full back, power off, it settles to a steady 2–5 m/s descent at under 18 m/s airspeed, nose up, and is never "stalled". |
+| The rotor | Parked, it's still. Aboard on the ground the pre-rotator spins it to 60% and no further while standing. Rolling, it reaches full speed by about 14 m/s. A rotor at 60% can't lift the gyrocopter off at 15 m/s; at full speed it can. |
+| Taking off | From a standing start on the runway with the rotor at rest, full throttle and the yoke back, it lifts off within 250 m and climbs away without a crash. |
+| Landing short | Touched down at 15 m/s, it stops within 60 m on its brakes. At 5 m/s of sink it crashes ("Landed too hard"). |
+| Gyro courses are flyable (`challenges.test.ts`) | Every ring and balloon stands at least 15 m above the ground, in open air; the runway targets lie on the runway, and the Fort Baker target on level, open ground (no more than 1.5 m of rise across it). A scripted pilot flies every ring of the Bay Circuit and the Fort Baker Run and pops every balloon of the Marsh Sweep without a crash. |
+| Talking to Kestrel (`activities.test.ts`) | He lists only the gyrocopter's three challenges (Wren only the glider's), and picking one puts you in the gyrocopter at its start with the challenge running; for the Marsh Sweep in the air, the rotor at full speed and the engine at cruise power. |
+| In the browser (`43-flight-challenges.spec.ts`) | Fast travel to Gardner Lookout, talk to Wren, start Lookout Glide, fly through the first ring and see the ring count go up, quit with X, then start Thermal Climb in the air and see the thermal drawn and the variometer climbing in it. Then fast travel to Richardson Bay Airfield, talk to Kestrel, start the Bay Circuit on the runway, see the rotor spin up on the HUD, take off, and fly through the first ring. |

@@ -6,17 +6,19 @@ import type { Fires } from './fires';
 import { distanceText } from './units';
 import type { Line } from './dialogue';
 import type { ActivityMap, Gate, PhotoSpot } from './activity-map';
-import { ChallengeRun, challengeRules, loadChallenges, type Course, type Ended } from './challenges';
+import { ChallengeRun, challengeRules, loadChallenges, type ChallengeCraft, type Course, type Ended } from './challenges';
 import { MovingAir } from './air';
 
 export type Medal = 'gold' | 'silver' | 'bronze';
-export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo', 'ortiz', 'ruiz', 'wren'] as const;
+export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo', 'ortiz', 'ruiz', 'wren', 'kestrel'] as const;
 export type GiverId = (typeof giverIds)[number];
 
-export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana', mara: 'Captain Mara', jo: 'Jo', ortiz: 'Sergeant Ortiz', ruiz: 'Chief Ruiz', wren: 'Wren' };
+export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana', mara: 'Captain Mara', jo: 'Jo', ortiz: 'Sergeant Ortiz', ruiz: 'Chief Ruiz', wren: 'Wren', kestrel: 'Kestrel' };
 
 /** Which job each giver hands out, beyond Maya's and Gio's. */
 const jobOf = { lou: 'taxi', dana: 'ambulance', mara: 'tours', jo: 'drops' } as const;
+/** Which aircraft each flight instructor's challenges are flown in (specs/43-flight-challenges.md). */
+const instructorCraft: Record<'wren' | 'kestrel', ChallengeCraft> = { wren: 'glider', kestrel: 'gyro' };
 
 /** Jobs that carry someone: a taxi fare, or a hurt hiker in the ambulance (specs/42-jobs.md). */
 export type FareJob = 'taxi' | 'ambulance';
@@ -306,13 +308,13 @@ export class Activities {
     if (id === 'jo') return r?.kind !== 'drop';
     if (id === 'ortiz') return r?.kind !== 'mission';
     if (id === 'ruiz') return r?.kind !== 'fire';
-    if (id === 'wren') return this.map.courses.length > 0 && r?.kind !== 'challenge';
+    if (id === 'wren' || id === 'kestrel') return this.coursesOf(id).length > 0 && r?.kind !== 'challenge';
     return !(r?.kind === 'fare' && r.job === (id === 'lou' ? 'taxi' : 'ambulance'));
   }
 
   conversation(id: GiverId, name: string): Line[] {
     const r = this.running;
-    if (id === 'wren') return this.wrenLines(name);
+    if (id === 'wren' || id === 'kestrel') return this.instructorLines(id, name);
     if (id === 'maya') {
       if (r?.kind === 'dog')
         return [{ text: r.found ? 'Biscuit! Come here, boy!' : `Biscuit is out there somewhere, ${name}. Listen for him barking!` }];
@@ -442,12 +444,19 @@ export class Activities {
     ];
   }
 
+  /** An instructor's challenges, in the order they list them: the indexes into the map's courses. */
+  private coursesOf(id: 'wren' | 'kestrel') {
+    const craft = instructorCraft[id];
+    return this.map.courses.flatMap((c, i) => (c.craft === craft ? [i] : []));
+  }
+
   /**
-   * Wren's lines: her challenges, each with your best, and a briefing for the one you pick,
-   * ending with "Let's fly!" on the briefing's line (line 1 + the course's index).
+   * An instructor's lines (Wren's glider challenges, Kestrel's gyrocopter ones): their
+   * challenges, each with your best, and a briefing for the one you pick, ending with "Let's
+   * fly!" on the briefing's line (line 1 + the challenge's place in their list).
    */
-  private wrenLines(name: string): Line[] {
-    const courses = this.map.courses;
+  private instructorLines(id: 'wren' | 'kestrel', name: string): Line[] {
+    const courses = this.coursesOf(id).map((i) => this.map.courses[i]);
     const flying = this.running?.kind === 'challenge';
     const best = (c: Course) => {
       const rec = this.progress.challenges[c.id];
@@ -459,8 +468,10 @@ export class Activities {
         text: flying
           ? "You're in the middle of a challenge! Want to try another?"
           : done
-            ? `${name}! ${done} of my ${courses.length} glider challenges flown for a medal. Up for another?`
-            : "Hi, I'm Wren, the flight instructor. The glider's on the launch, and the air's perfect. Pick a challenge!",
+            ? `${name}! ${done} of my ${courses.length} ${id === 'wren' ? 'glider' : 'gyro'} challenges flown for a medal. Up for another?`
+            : id === 'wren'
+              ? "Hi, I'm Wren, the flight instructor. The glider's on the launch, and the air's perfect. Pick a challenge!"
+              : "Kestrel, gyro instructor. That's her on the apron: no stall, lands on a dime. Pick a challenge!",
         choices: [...courses.map((c, i) => ({ label: `${c.level}. ${c.name}${best(c)}`, next: i + 1 })), { label: 'Maybe later', next: courses.length + 1 }],
       },
       ...courses.map((c) => ({
@@ -475,8 +486,9 @@ export class Activities {
 
   /** A conversation ended; `agreed` if it went to its last line, `from` the line it ended from (-1 if closed early). */
   finishTalk(id: GiverId, host: ActivityHost, agreed: boolean, from = -1) {
-    if (id === 'wren') {
-      if (from >= 1 && from <= this.map.courses.length) this.startChallenge(from - 1, host);
+    if (id === 'wren' || id === 'kestrel') {
+      const mine = this.coursesOf(id);
+      if (from >= 1 && from <= mine.length) this.startChallenge(mine[from - 1], host);
       return;
     }
     if (!agreed) return;
@@ -1311,7 +1323,7 @@ export class Activities {
     const target = ring
       ? { x: ring.x, z: ring.z, label: `Ring ${run.next + 1}` }
       : c.target
-        ? { x: c.target.x, z: c.target.z, label: 'Landing target', radius: challengeRules.target }
+        ? { x: c.target.x, z: c.target.z, label: 'Landing target', radius: c.target.radius }
         : balloon
           ? { x: balloon.x, z: balloon.z, label: 'Balloon' }
           : null;
@@ -1323,7 +1335,7 @@ export class Activities {
     return [
       ...this.map.trials.map((t) => ({ x: t.start.x, z: t.start.z, kind: 'trial' as const, done: Boolean(this.progress.trials[t.id]?.medal) })),
       ...this.map.photos.map((p) => ({ x: p.x, z: p.z, kind: 'photo' as const, done: this.progress.photos.includes(p.id) })),
-      ...giverIds.filter((id) => id !== 'wren' || this.map.courses.length).map((id) => ({ x: this.map[id].x, z: this.map[id].z, kind: 'giver' as const, done: !this.hasNews(id) })),
+      ...giverIds.filter((id) => (id !== 'wren' && id !== 'kestrel') || this.coursesOf(id).length).map((id) => ({ x: this.map[id].x, z: this.map[id].z, kind: 'giver' as const, done: !this.hasNews(id) })),
     ];
   }
 

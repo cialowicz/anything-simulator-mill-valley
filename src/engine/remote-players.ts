@@ -582,6 +582,7 @@ export class RemotePlayers implements Rides {
       const at = harness.stand;
       r.walker.hang(dt, harness, at.y - this.world.ground(at.x, at.z, at.y + 1).y > 1.2, p.speed);
     } else if (saddle && spec.kind !== 'plane') r.walker.ride(dt, saddle, spec.style, p.speed, spec.kind === 'car' ? spec.wheelRadius : 1);
+    else if (saddle && spec.kind === 'plane' && spec.gyro) r.walker.ride(dt, saddle, 'gyro', 0, 1);
     else r.walker.person.visible = false;
   }
 

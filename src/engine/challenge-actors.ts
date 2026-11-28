@@ -8,7 +8,7 @@ import type { MillValley, Terrain } from '../world/map';
 import { propModel } from '../world/models';
 import type { Activities } from '../gameplay/activities';
 import { airRules } from '../gameplay/air';
-import { challengeRules, type Course } from '../gameplay/challenges';
+import type { Course } from '../gameplay/challenges';
 import { glowMaterial, haloMaterial, meshEntity, toMesh } from './meshes';
 import { roadSurfaceMaterial } from './world-render';
 
@@ -53,11 +53,12 @@ function moteModel() {
 
 /**
  * The bullseye laid on the ground at `t`, its rings red and white out to the target's radius,
- * draped exactly over the terrain (and over a ball field's paint), in world coordinates.
+ * draped exactly over the terrain `raise` above it (over a ball field's paint, or a runway
+ * drawn above the terrain), in world coordinates.
  */
-function targetModel(t: { x: number; z: number }, terrain: Terrain) {
+function targetModel(t: { x: number; z: number; radius: number }, terrain: Terrain, raise: number) {
   const m = new MeshData();
-  const R = challengeRules.target;
+  const R = t.radius;
   const radii = [R, R * 0.8, R * 0.6, R * 0.4, R * 0.2, R * 0.06, 0];
   const segments = 36;
   const at = (r: number, a: number): DrapePoint => ({ x: t.x + Math.cos(a) * r, z: t.z + Math.sin(a) * r, t: 0 });
@@ -70,7 +71,7 @@ function targetModel(t: { x: number; z: number }, terrain: Terrain) {
       // Counter-clockwise seen from above, as the drape wants.
       const p = piece;
       const up = (p[1].z - p[0].z) * (p[2].x - p[0].x) - (p[1].x - p[0].x) * (p[2].z - p[0].z);
-      drapePolygon(m, terrain, 0.1, up < 0 ? p.reverse() : p, color, color, [8, 8]);
+      drapePolygon(m, terrain, raise, up < 0 ? p.reverse() : p, color, color, [8, 8]);
     }
   }
   return m;
@@ -135,9 +136,12 @@ export class ChallengeRenderer {
       sock: Entity | null = null;
     if (course.target) {
       // Drawn like the roads and a ball field's paint, so it lies on top of them.
-      target = add(meshEntity(device, 'Landing target', targetModel(course.target, this.world.terrain), { castShadows: false, letGo: true, material: roadSurfaceMaterial() }));
+      // Just above whatever is drawn there: the grass, or a runway's surface.
+      const t0 = course.target;
+      const raise = Math.max(0.1, this.world.ground(t0.x, t0.z, 1e4).y - this.world.terrain.heightAt(t0.x, t0.z) + 0.04);
+      target = add(meshEntity(device, 'Landing target', targetModel(t0, this.world.terrain, raise), { castShadows: false, letGo: true, material: roadSurfaceMaterial() }));
       const t = course.target;
-      const sx = t.x + challengeRules.target + 6,
+      const sx = t.x + t.radius + 6,
         sz = t.z;
       sock = add(meshEntity(device, 'Target windsock', this.mesh('sock', () => propModel('windsock')), { castShadows: false }));
       sock.setPosition(sx, this.groundAt(sx, sz), sz);

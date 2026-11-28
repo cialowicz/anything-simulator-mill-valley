@@ -537,6 +537,12 @@ export function mixFor(s: SoundState): Mix {
       mix.prop = { freq: (rpm / 60) * 2, gain: v * (0.12 + 0.22 * s.throttle) };
       // Slowed much below half speed a recording turns to mud, so idle holds there.
       mix.loops.piston = { rate: Math.max(0.5, rpm / pistonLoopRpm) * (s.plane === 'cub' ? 1.06 : 1), gain: v * (0.22 + 0.3 * s.throttle) * (s.plane === 'cub' ? 0.9 : 1) };
+    } else if (s.plane === 'gyro') {
+      // The gyrocopter's small four, higher and quicker than the Super Cub's, through a
+      // three-bladed pusher propeller (specs/43-flight-challenges.md#the-gyrocopter).
+      const rpm = 900 + 2300 * s.throttle;
+      mix.prop = { freq: (rpm / 60) * 3, gain: v * (0.1 + 0.2 * s.throttle) };
+      mix.loops.piston = { rate: Math.max(0.5, (rpm / pistonLoopRpm) * 1.12), gain: v * (0.2 + 0.28 * s.throttle) };
     } else if (s.plane === 'beaver') {
       // A big nine-cylinder radial: slower and deeper, with a three-bladed propeller.
       const rpm = 650 + 1550 * s.throttle;
