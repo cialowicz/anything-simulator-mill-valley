@@ -20,6 +20,9 @@ const angleLerp = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b
  */
 export const nearClip = { firstPerson: 0.12, thirdPerson: 0.3 };
 
+/** The AC-130 gunner's zoomed view, degrees. */
+export const gunnerFov = 30;
+
 export class CameraRig {
   private chaseYaw = 0;
   private smoothed: Vec3 | null = null;
@@ -212,6 +215,20 @@ export class CameraRig {
     const pitch = sim.lookPitch;
     const { base, orientation, eye } = at;
     const up = orientation.rotate(new V3(0, 1, 0));
+    if (sim.gunner && spec.kind === 'plane' && spec.gun) {
+      // The AC-130's gunner (specs/39-military-vehicles.md#the-ac-130): out the left side by
+      // the gun, zoomed, looking where you aim as the airplane circles.
+      const g = spec.gun;
+      const seat = orientation.rotate(new V3(g.ring[0] - 1.6, g.ring[1] + 0.6, g.ring[2]));
+      const eye = base.add(seat);
+      const yaw = Math.PI / 2 + sim.lookYaw,
+        pitch = sim.lookPitch;
+      const dir = orientation.rotate(new V3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)));
+      cam.camera!.fov = gunnerFov;
+      cam.setPosition(eye.x, eye.y, eye.z);
+      cam.lookAt(new Vec3(eye.x + dir.x, eye.y + dir.y, eye.z + dir.z), new Vec3(up.x, up.y, up.z));
+      return;
+    }
     if (sim.firstPerson) {
       cam.setPosition(eye.x, eye.y, eye.z);
       let dir: V3;

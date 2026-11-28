@@ -94,7 +94,7 @@ export interface CarSpec {
 
 /** A turret and its gun ([military vehicles](../../specs/39-military-vehicles.md#the-turret)). */
 export interface TurretSpec {
-  weapon: 'lmg' | 'cannon' | 'chaingun' | 'water';
+  weapon: 'lmg' | 'cannon' | 'chaingun' | 'water' | 'howitzer';
   /** Where the turret turns about the hull's up axis, model frame. */
   ring: Vec3;
   /** Where the gun pivots up and down, in the turret's frame (from the ring). */
@@ -105,8 +105,10 @@ export interface TurretSpec {
   slew: number;
   /** The gun's lowest and highest angle from the hull, radians. */
   elevation: [number, number];
-  /** How far either side of the nose the turret can turn, radians (all the way round unless set). */
+  /** How far either side of its middle the turret can turn, radians (all the way round unless set). */
   yawLimit?: number;
+  /** Where that middle is, radians to the left of the nose (straight ahead unless set): the AC-130's gun points out its left side. */
+  yawCenter?: number;
   /** What turns it, heard as it slews: hydraulics or an electric drive (turned by hand unless set). */
   motor?: 'hydraulic' | 'electric';
 }
@@ -438,6 +440,59 @@ function floatplane(n: Omit<PlaneSpec, 'kind' | 'gear' | 'pads' | 'wheelRadius'>
   for (const z of [f.front + 0.7, f.back - 0.5]) for (const side of [-1, 1]) gear.push([side * f.x, 0, z]);
   return plane({ ...n, gear, pads: true, wheelRadius: 0.08 });
 }
+
+/** The C-130 Hercules, the cargo plane at Richardson Bay ([cargo plane](../../specs/27-cargo-plane.md)). */
+const hercules = plane({
+  style: 'cargo',
+  handling: { adverseYaw: 0.3, dihedral: 0.6, overbank: 1.0, spiral: 0.8 },
+  name: 'C-130 Hercules',
+  paint: 0x8a939a,
+  trim: 0x5b646b,
+  length: 29.8,
+  wingspan: 40.4,
+  height: 11.6,
+  mass: 40000,
+  wingArea: 162,
+  thrust: 135000,
+  thrustFade: 220,
+  liftSlope: 5.2,
+  liftZero: 0.35,
+  maxLift: 1.8,
+  dragZero: 0.03,
+  induced: 0.045,
+  wingHeight: 5.6,
+  gear: [
+    [0, 0, -9.8],
+    [-2.3, 0, 1.4],
+    [2.3, 0, 1.4],
+  ],
+  wheelRadius: 0.6,
+  retract: 8,
+  cgHeight: 2.6,
+  propellers: [
+    [-10.8, 5.1, -5.9],
+    [-5.4, 5.1, -6.3],
+    [5.4, 5.1, -6.3],
+    [10.8, 5.1, -5.9],
+  ],
+  fuselageRadius: 2.1,
+  rollRate: 0.7,
+  hold: { floor: 1.05, front: -6.5, back: 6.4, width: 3.1 },
+  ramp: { length: 4.2 },
+  eye: [-0.6, 4.1, -12.2],
+  // Far enough back to see all 40 m of wing, and high enough to look over the 11.6 m tail fin.
+  chase: { range: 40, rise: 0.36 },
+  seats: 12,
+  nav: {
+    tip: [20.2, 5.75, -1.0],
+    tail: [0, 5.22, 15.0],
+    beacons: [
+      [0, 11.66, 13.6],
+      [0, 0.66, -3],
+    ],
+    strobeBehind: 0.4,
+  },
+});
 
 export const specs = {
   maluch: car('maluch', {
@@ -1155,57 +1210,16 @@ export const specs = {
     seats: 6,
     nav: { tip: [7.3, 3.5, -0.9], tail: [0, 2.85, 6.4], beacons: [[0, 4.3, 6.0]], strobeBehind: 0.2 },
   }),
-  cargo: plane({
-    style: 'cargo',
-    handling: { adverseYaw: 0.3, dihedral: 0.6, overbank: 1.0, spiral: 0.8 },
-    name: 'C-130 Hercules',
-    paint: 0x8a939a,
-    trim: 0x5b646b,
-    length: 29.8,
-    wingspan: 40.4,
-    height: 11.6,
-    mass: 40000,
-    wingArea: 162,
-    thrust: 135000,
-    thrustFade: 220,
-    liftSlope: 5.2,
-    liftZero: 0.35,
-    maxLift: 1.8,
-    dragZero: 0.03,
-    induced: 0.045,
-    wingHeight: 5.6,
-    gear: [
-      [0, 0, -9.8],
-      [-2.3, 0, 1.4],
-      [2.3, 0, 1.4],
-    ],
-    wheelRadius: 0.6,
-    retract: 8,
-    cgHeight: 2.6,
-    propellers: [
-      [-10.8, 5.1, -5.9],
-      [-5.4, 5.1, -6.3],
-      [5.4, 5.1, -6.3],
-      [10.8, 5.1, -5.9],
-    ],
-    fuselageRadius: 2.1,
-    rollRate: 0.7,
-    hold: { floor: 1.05, front: -6.5, back: 6.4, width: 3.1 },
-    ramp: { length: 4.2 },
-    eye: [-0.6, 4.1, -12.2],
-    // Far enough back to see all 40 m of wing, and high enough to look over the 11.6 m tail fin.
-    chase: { range: 40, rise: 0.36 },
-    seats: 12,
-    nav: {
-      tip: [20.2, 5.75, -1.0],
-      tail: [0, 5.22, 15.0],
-      beacons: [
-        [0, 11.66, 13.6],
-        [0, 0.66, -3],
-      ],
-      strobeBehind: 0.4,
-    },
-  }),
+  cargo: hercules,
+  // The AC-130 gunship (specs/39-military-vehicles.md#the-ac-130): the Hercules with a 105 mm
+  // howitzer firing out its left side, at the air base.
+  spooky: {
+    ...hercules,
+    name: 'AC-130 Spooky',
+    paint: 0x5c636a,
+    trim: 0x3d4349,
+    gun: { weapon: 'howitzer', ring: [-2.05, 3.2, 3.5], gun: [-0.25, 0, 0], barrel: 3.4, slew: 0.9, elevation: [(-80 * Math.PI) / 180, (-5 * Math.PI) / 180], yawCenter: Math.PI / 2, yawLimit: (50 * Math.PI) / 180, motor: 'hydraulic' },
+  } as PlaneSpec,
   md500: plane({
     style: 'md500',
     name: 'MD 500 helicopter',

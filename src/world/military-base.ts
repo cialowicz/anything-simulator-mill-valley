@@ -102,8 +102,8 @@ function fence() {
 
 /**
  * Where the base's vehicles park (specs/39-military-vehicles.md): a row on the grounds in front
- * of the motor pool, three Humvees then three tanks, an Apache on each helipad, and an F-16 in
- * each of the three westernmost shelters, all facing the runway.
+ * of the motor pool, three Humvees then three tanks, an Apache on each helipad, an F-16 in
+ * each of the three westernmost shelters, and the AC-130 on the apron, all facing the runway.
  */
 export function militaryVehicleSpots(af: Airfield) {
   const frame = baseFrame(af);
@@ -117,7 +117,15 @@ export function militaryVehicleSpots(af: Airfield) {
       .slice(0, 3)
       .map((p) => ({ model: 'f16' as const, t: p.t, s: p.s + 2 })),
   ];
-  return row.map(({ model, t, s }, i) => ({ id: `base-${model}-${i % 3}`, model, ...frame.world(t, s), yaw: frame.facing }));
+  const spots: { id: string; model: 'humvee' | 'tank' | 'apache' | 'f16' | 'spooky'; x: number; z: number; yaw: number }[] = row.map(({ model, t, s }, i) => ({
+    id: `base-${model}-${i % 3}`,
+    model,
+    ...frame.world(t, s),
+    yaw: frame.facing,
+  }));
+  // The AC-130 gunship on the apron between the big hangars and the runway (specs/39-military-vehicles.md#the-ac-130).
+  spots.push({ id: 'base-spooky', model: 'spooky', ...frame.world(50, 62), yaw: frame.facing });
+  return spots;
 }
 
 /**

@@ -105,6 +105,9 @@ export interface TouchSituation {
   retry?: boolean;
   /** A crate can go out the C-130's open ramp now (specs/42-jobs.md#cargo-drops). */
   drop?: boolean;
+  /** Flying the AC-130, and at its gun (specs/39-military-vehicles.md#the-ac-130). */
+  gunship?: boolean;
+  gunner?: boolean;
   /** Seated in the multiplayer lobby. */
   lobby: boolean;
   /** Brooding Benevolent Billionaire or Webshot, whose F calls his car (specs/37-superheroes.md). */
@@ -168,7 +171,8 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
   } else if (s.mode === 'plane' && s.armed) {
     list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
     list.push({ id: 'aim', label: s.armed === 'rockets' ? 'Rockets' : 'Missile', key: 'KeyF', press: 'hold' });
-  } else if (s.mode === 'plane' && s.drop) list.push({ id: 'drop', label: 'Drop', key: 'KeyF', press: 'tap' });
+  } else if (s.mode === 'plane' && s.gunner) list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
+  else if (s.mode === 'plane' && s.drop) list.push({ id: 'drop', label: 'Drop', key: 'KeyF', press: 'tap' });
   list.push({ id: 'actions', label: '⋯' });
   return list;
 }
@@ -191,6 +195,7 @@ export function touchActions(s: TouchSituation): MenuItem[] {
   if (s.mode === 'car' && s.police) list.push({ id: 'siren', label: 'Lights & siren', key: 'KeyL' });
   if (s.mode === 'plane' && s.gear) list.push({ id: 'gear', label: 'Gear', key: 'KeyG' });
   if (s.mode === 'plane' && s.ramp) list.push({ id: 'ramp', label: 'Ramp', key: 'KeyB' });
+  if (s.mode === 'plane' && s.gunship) list.push({ id: 'gunner', label: s.gunner ? 'Fly' : 'Gunner', key: 'KeyK' });
   if (s.mode === 'foot') list.push({ id: 'photo', label: 'Photo', key: 'KeyP' }, { id: 'binoculars', label: 'Binoculars', key: 'KeyB' });
   // Playing together: wave, point, cheer or put your hands up (specs/31-multiplayer.md#emotes).
   if (s.mode === 'foot' && s.lobby) for (const e of emotes) list.push({ id: 'emote-' + e, label: emoteRules.names[e], key: 'Emote:' + e });

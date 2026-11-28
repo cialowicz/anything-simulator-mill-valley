@@ -59,6 +59,7 @@ describe('toughness', () => {
       cub: 50,
       beaver: 90,
       cargo: 300,
+      spooky: 300,
       md500: 70,
       jet: 120,
       runabout: 90,

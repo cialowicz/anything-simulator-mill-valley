@@ -623,6 +623,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   extraKeys.KeyB = () => (game.current ? game.toggleRamp() : game.toggleBinoculars());
   extraKeys.KeyL = () => game.toggleSiren();
   extraKeys.KeyG = () => game.toggleGear();
+  extraKeys.KeyK = () => game.toggleGunner();
   extraKeys.KeyJ = () => {
     if (!game.paused) pauseFor(() => journal.show());
   };
@@ -981,7 +982,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         fired.add(shot.weapon);
         // The tank's cannon jolts the view as it fires.
         if (shot.weapon === 'cannon') rig.shake.blast(shakeRules.smallReach * 0.4, false);
-        audio.gunshot(shot.weapon);
+        audio.gunshot(shot.weapon === 'howitzer' ? 'cannon' : shot.weapon);
         if (shot.weapon === 'vulcan') lastVulcan = elapsed;
         lastShot = elapsed;
       }

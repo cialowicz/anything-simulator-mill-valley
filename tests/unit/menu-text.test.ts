@@ -24,6 +24,7 @@ describe('the menu text', () => {
       ['C dive', /hold C to dive/],
       ['M mute', /M mutes/],
       ['Z emotes', /Z then 1–4 waves/],
+      ['K gunner', /K takes the gunner's seat/],
       ['H horn', /H horn/],
     ];
     for (const [name, pattern] of keys) expect(text, name).toMatch(pattern);

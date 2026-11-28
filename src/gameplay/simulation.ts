@@ -48,6 +48,9 @@ import {
   type MountId,
 } from './garage';
 
+/** The AC-130's pylon turn: its radius, m, the least throttle it holds, and how far the gunner first looks down, rad. */
+export const gunshipRules = { bank: (32 * Math.PI) / 180, radius: [700, 1600] as const, speed: 75, lookDown: -0.45 };
+
 /** How close you walk up to an officer to ask them along, m. */
 const recruitReach = 1.8;
 
@@ -218,6 +221,8 @@ export interface VehicleEntry {
   pursuer?: boolean;
   /** A car in one of the sergeant's missions (specs/42-jobs.md): driven by the game, never yours. */
   mission?: boolean;
+  /** The AC-130 circling left around (x, z), `radius` m out, at `height`, while its gunner aims (specs/39-military-vehicles.md#the-ac-130). */
+  orbit?: { x: number; z: number; radius: number; height: number; speed: number; throttle: number };
   /** A turret's aim, relative to the hull ([military vehicles](../../specs/39-military-vehicles.md)). */
   turret?: TurretAim;
   /** Seconds until the turret's weapon fires again (the cannon's reload, the machine gun's next shot). */
@@ -1000,6 +1005,12 @@ export class Simulation {
     if (this.paused) return;
     dx *= this.sensitivity;
     dy *= this.sensitivity;
+    // At the AC-130's gun: the view turns out the left side, the airplane circles on.
+    if (this.gunner) {
+      this.lookYaw = clamp(this.lookYaw - dx * lookSpeed * 0.5, -0.9, 0.9);
+      this.lookPitch = clamp(this.lookPitch - dy * lookSpeed * 0.5, -0.9, 0.5);
+      return;
+    }
     if (this.yoking && !this.freeLook) {
       // Like a yoke: pull back (move the mouse down) to raise the nose, unless turned off.
       this.yokeRoll = clamp(this.yokeRoll + dx / yokeRules.travel, -1, 1);
@@ -1610,6 +1621,56 @@ export class Simulation {
     if (this.paused || !c || c.spec.kind !== 'car' || (c.spec.style !== 'police' && !c.spec.lightBar)) return;
     c.siren = !c.siren;
     this.message(c.siren ? 'Lights and siren on' : 'Lights and siren off', 1.5);
+  }
+
+  /** At the AC-130's gun, the airplane circling on its own (specs/39-military-vehicles.md#the-ac-130). */
+  get gunner() {
+    return Boolean(this.current?.orbit && this.mode === this.current.id);
+  }
+
+  /** K in the AC-130 in flight: to the gunner's seat (it circles left around a point off the left wing), or back to flying. */
+  toggleGunner() {
+    const c = this.current;
+    const p = this.plane;
+    if (this.paused || !c || !p || c.spec.kind !== 'plane' || c.spec.gun?.weapon !== 'howitzer') return;
+    if (c.orbit) {
+      c.orbit = undefined;
+      this.lookYaw = 0;
+      this.lookPitch = 0;
+      return this.message('Flying', 1.5);
+    }
+    if (!p.airborne || p.crashed) return this.message('Take off first', 2);
+    const b = p.body;
+    const left = b.orientation.rotate(new V3(-1, 0, 0));
+    const flat = Math.hypot(left.x, left.z) || 1;
+    // A circle it can hold banked gently at the speed it's going (at least 75 m/s).
+    const speed = Math.max(gunshipRules.speed, Math.hypot(b.velocity.x, b.velocity.z));
+    const radius = clamp((speed * speed) / (gravity * Math.tan(gunshipRules.bank)), gunshipRules.radius[0], gunshipRules.radius[1]);
+    c.orbit = { x: b.position.x + (left.x / flat) * radius, z: b.position.z + (left.z / flat) * radius, radius, height: b.position.y, speed, throttle: p.controls.throttle };
+    this.lookYaw = 0;
+    this.lookPitch = gunshipRules.lookDown;
+    this.message('Gunner · K to fly', 2);
+  }
+
+  /** The circle around the orbit's middle, left wing in, at its height: the gunship's pylon turn. */
+  private flyOrbit(e: VehicleEntry, p: Plane) {
+    const o = e.orbit!;
+    const b = p.body;
+    const rx = b.position.x - o.x,
+      rz = b.position.z - o.z;
+    const r = Math.hypot(rx, rz) || 1;
+    // Along the circle (the middle to the left), drawn back in toward it when off it.
+    const out = clamp(((r - o.radius) / o.radius) * 3, -0.6, 0.6);
+    const dx = rz / r - (rx / r) * out,
+      dz = -rx / r - (rz / r) * out;
+    const pitch = clamp(0.05 + (o.height - b.position.y) * 0.01 - b.velocity.y * 0.03, -0.2, 0.25);
+    const l = Math.hypot(dx, dz) || 1;
+    const aim = new V3((dx / l) * Math.cos(pitch), Math.sin(pitch), (dz / l) * Math.cos(pitch));
+    // The throttle holds the speed it came in at.
+    o.throttle = clamp(o.throttle + (o.speed - Math.hypot(b.velocity.x, b.velocity.z)) * 0.002, 0.2, 1);
+    p.controls = { ...mouseAim(p, aim), throttle: o.throttle, brake: 0 };
+    // Down, or out of it: back to flying.
+    if (!p.airborne || p.crashed) e.orbit = undefined;
   }
 
   /** B in a cargo plane: lower or raise the ramp. */
@@ -3113,7 +3174,7 @@ export class Simulation {
     if (spec.kind === 'plane' && spec.rocketPods) this.firePods(c, spec.rocketPods, dt, keys);
     const t = spec.kind === 'car' ? spec.turret : spec.kind === 'plane' ? spec.gun : undefined;
     if (!t) return;
-    const aim = (c.turret ??= { yaw: 0, pitch: 0 });
+    const aim = (c.turret ??= { yaw: t.yawCenter ?? 0, pitch: t.yawCenter ? t.elevation[0] / 2 : 0 });
     const b = p.body;
     let local: V3;
     if (this.aimRay) {
@@ -3123,6 +3184,11 @@ export class Simulation {
       const target = hit ? hit.point : this.aimRay.origin.addScaled(dir, 500 + spec.length);
       const pivot = p.toWorld(new V3(t.ring[0], t.ring[1] + t.gun[1], t.ring[2]));
       local = b.orientation.unrotate(target.sub(pivot));
+    } else if (c.orbit) {
+      // The AC-130's gunner: out the left side, turned and tipped by the look.
+      const yaw = Math.PI / 2 + this.lookYaw,
+        pitch = this.lookPitch;
+      local = new V3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
     } else if (spec.kind === 'plane') {
       // A gunship's gun: along the view.
       local = b.orientation.unrotate(this.viewAim);
@@ -3188,7 +3254,9 @@ export class Simulation {
       }
     } else {
       if (c.reload > 1e-9) return;
-      const w = turretWeapons.cannon;
+      // The tank's cannon, or the AC-130's howitzer (only from the gunner's seat).
+      if (t.weapon === 'howitzer' && !c.orbit) return;
+      const w = t.weapon === 'howitzer' ? turretWeapons.howitzer : turretWeapons.cannon;
       c.reload = w.reload;
       const { from, dir } = fire();
       this.rockets.push({ position: from, velocity: dir.scale(w.speed), travelled: 0, range: w.range, power: w.power, shell: true });
@@ -3883,6 +3951,7 @@ export class Simulation {
     }
     if (p instanceof Boat) return this.steerBoat(e, p, keys, dt);
     if (p instanceof Helicopter) return this.flyHelicopter(p, keys, dt);
+    if (e.orbit) return this.flyOrbit(e, p);
     // A burning or burnt-out engine gives nothing.
     const throttle = e.condition > 0 ? clamp(p.controls.throttle + axis(keys, 'KeyW', 'KeyS') * 0.5 * dt, 0, 1) : 0;
     if (this.flight === 'yoke') return this.flyYoke(e, p, keys, throttle);
