@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { MeshData, decalLayer } from '../../src/world/lowpoly';
-import { Kind, parseMap, type Building, type MapJson } from '../../src/world/map';
+import { Kind, parseMap, type Building, type Edge, type MapJson } from '../../src/world/map';
 import { addBuilding, addDetailedBuilding, lightPool, roofRectangles, streetlightPool } from '../../src/world/building-mesh';
 import { LitWindows } from '../../src/world/lit-windows';
-import { addJunction, addRoad, lift } from '../../src/world/road-mesh';
-import { terrainChunk } from '../../src/world/terrain-mesh';
+import { addJunction, addRoad, edgePieces, lift } from '../../src/world/road-mesh';
+import { CHUNK_CELLS, terrainChunk } from '../../src/world/terrain-mesh';
 import { triangulate, signedArea } from '../../src/world/triangulate';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
@@ -402,6 +402,112 @@ describe('roads and terrain', () => {
         vx = p[c * 3] - p[a * 3],
         vz = p[c * 3 + 2] - p[a * 3 + 2];
       expect(uz * vx - ux * vz).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('roads in pieces, one per chunk', () => {
+  const t = world.terrain;
+  const size = CHUNK_CELLS * t.cell;
+  const origin = { x: t.minX, z: t.minZ };
+  const cellOf = (x: number, z: number) => [Math.floor((x - origin.x) / size), Math.floor((z - origin.z) / size)];
+  /** The point `along` meters down an edge. */
+  const pointAt = (e: Edge, along: number) => {
+    let i = 1;
+    while (i < e.lengths.length - 1 && e.lengths[i] < along) i++;
+    const span = e.lengths[i] - e.lengths[i - 1] || 1;
+    const k = Math.max(0, Math.min(1, (along - e.lengths[i - 1]) / span));
+    const a = e.points[i - 1],
+      b = e.points[i];
+    return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k };
+  };
+  /** Surface area by color class: white paint, yellow paint and everything else. */
+  const areas = (mesh: MeshData) => {
+    const out = { white: 0, yellow: 0, other: 0 };
+    const p = mesh.positions;
+    for (let v = 0; v < mesh.vertexCount; v += 3) {
+      const [r, g, b] = mesh.colors.slice(v * 4, v * 4 + 3);
+      const u = [p[v * 3 + 3] - p[v * 3], p[v * 3 + 4] - p[v * 3 + 1], p[v * 3 + 5] - p[v * 3 + 2]];
+      const w = [p[v * 3 + 6] - p[v * 3], p[v * 3 + 7] - p[v * 3 + 1], p[v * 3 + 8] - p[v * 3 + 2]];
+      const area = Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2;
+      out[r > 200 && g > 200 && b > 190 ? 'white' : r > 150 && g > 120 && b < 100 ? 'yellow' : 'other'] += area;
+    }
+    return out;
+  };
+  const bounds = (mesh: MeshData) => {
+    const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < mesh.positions.length; i += 3)
+      for (let k = 0; k < 3; k++) {
+        b[k] = Math.min(b[k], mesh.positions[i + k]);
+        b[k + 3] = Math.max(b[k + 3], mesh.positions[i + k]);
+      }
+    return b;
+  };
+
+  it("runs every road's pieces end to end over its whole length, each inside one chunk", () => {
+    let cut = 0;
+    for (const e of world.edges) {
+      const pieces = edgePieces(e, size, origin);
+      expect(pieces[0].from).toBe(0);
+      expect(pieces[pieces.length - 1].to).toBeCloseTo(e.length, 6);
+      for (let k = 0; k < pieces.length; k++) {
+        const piece = pieces[k];
+        if (k) expect(piece.from).toBe(pieces[k - 1].to);
+        expect(piece.to).toBeGreaterThanOrEqual(piece.from);
+        // Its middle is in its chunk, and so are its ends, give or take rounding at the cut.
+        expect(cellOf(...(Object.values(pointAt(e, (piece.from + piece.to) / 2)) as [number, number]))).toEqual([piece.ci, piece.cj]);
+        for (const end of [piece.from, piece.to]) {
+          const p = pointAt(e, end);
+          expect(p.x - origin.x).toBeGreaterThanOrEqual(piece.ci * size - 1e-6);
+          expect(p.x - origin.x).toBeLessThanOrEqual((piece.ci + 1) * size + 1e-6);
+          expect(p.z - origin.z).toBeGreaterThanOrEqual(piece.cj * size - 1e-6);
+          expect(p.z - origin.z).toBeLessThanOrEqual((piece.cj + 1) * size + 1e-6);
+        }
+      }
+      if (pieces.length > 1) cut++;
+    }
+    expect(cut).toBeGreaterThan(1000);
+    // The 2.4 km runway is two points, but crosses many chunks.
+    const runway = world.edges.find((e) => e.name === 'Runway 15/33')!;
+    expect(runway.points).toHaveLength(2);
+    expect(edgePieces(runway, size, origin).length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('draws a runway, a highway and a bridge in pieces just as they are whole, each piece in its chunk', () => {
+    const longest = (list: Edge[]) => list.reduce((a, b) => (b.length > a.length ? b : a));
+    const edges = [
+      world.edges.find((e) => e.name === 'Runway 15/33')!,
+      longest(world.edges.filter((e) => !e.deck && e.kind <= Kind.Tertiary && !e.unpaved)),
+      longest(world.edges.filter((e) => e.deck && !e.unpaved && (e.lanes[0] > 1 || e.lanes[1] > 1))),
+    ];
+    for (const edge of edges) {
+      const pieces = edgePieces(edge, size, origin);
+      expect(pieces.length, edge.name).toBeGreaterThan(1);
+      const whole = new MeshData();
+      addRoad(whole, world, edge);
+      const joined = new MeshData();
+      for (const piece of pieces) {
+        const mesh = new MeshData();
+        addRoad(mesh, world, edge, piece);
+        // Within its chunk, widened by the road's half-width and a runway's threshold markings.
+        const margin = edge.width / 2 + 1 + (edge.kind === Kind.Runway ? 40 : 0);
+        const [x0, , z0, x1, , z1] = bounds(mesh);
+        expect(x0 - origin.x, edge.name).toBeGreaterThan(piece.ci * size - margin);
+        expect(x1 - origin.x, edge.name).toBeLessThan((piece.ci + 1) * size + margin);
+        expect(z0 - origin.z, edge.name).toBeGreaterThan(piece.cj * size - margin);
+        expect(z1 - origin.z, edge.name).toBeLessThan((piece.cj + 1) * size + margin);
+        joined.append(mesh);
+      }
+      for (let i = 0; i < joined.positions.length; i++) expect(Number.isFinite(joined.positions[i])).toBe(true);
+      const [a, b] = [areas(whole), areas(joined)];
+      // The same surface, railings and piers, and the same paint: dashes keep their rhythm across
+      // the cuts and the runway's threshold markings are drawn once at each end. A cut on a bend
+      // squares the ribbon's edge there instead of following its miters, a few square meters over
+      // kilometers; one pier or threshold marking too many or too few is far more.
+      expect(b.white + b.yellow, `${edge.name} paint`).toBeGreaterThan(0);
+      for (const k of ['white', 'yellow', 'other'] as const)
+        expect(Math.abs(b[k] - a[k]), `${edge.name} ${k}: ${b[k]} drawn in pieces, ${a[k]} whole`).toBeLessThan(Math.max(0.5, a[k] * 2e-4));
+      bounds(joined).forEach((v, k) => expect(v, edge.name).toBeCloseTo(bounds(whole)[k], 2));
     }
   });
 });

@@ -22,7 +22,7 @@ import {
 import { MeshData, mix, type Vec3 as V } from '../world/lowpoly';
 import { Kind, apronLift, type Airfield, type Edge, type MillValley, type Point } from '../world/map';
 import { addBuilding, addDetailedBuilding, lampHalo, lightPool, streetlightPool } from '../world/building-mesh';
-import { addJunction, addRoad, addStream } from '../world/road-mesh';
+import { addJunction, addRoad, addStream, edgePieces } from '../world/road-mesh';
 import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
 import { triangulate } from '../world/triangulate';
 import { airfieldProps } from '../world/solids';
@@ -51,7 +51,8 @@ interface Chunk {
   terrain: Entity | null;
   lod: number;
   wanted: number;
-  edges: Edge[];
+  /** The stretches of road in the chunk: a long road is cut where it crosses into the next. */
+  edges: { edge: Edge; range?: { from: number; to: number } }[];
   nodes: number[];
   buildings: number[];
   pools: number[];
@@ -228,7 +229,18 @@ export class WorldRenderer {
       return this.chunks[cj * across + ci];
     };
     const w = this.world;
-    for (const e of w.edges) at(e.points[e.points.length >> 1]).edges.push(e);
+    // Each chunk draws its own stretch of every road through it, so a long road (or a runway,
+    // just its two ends) shows wherever it's in range, not only near its middle.
+    const origin = { x: t.minX, z: t.minZ };
+    for (const edge of w.edges) {
+      const pieces = edgePieces(edge, size, origin);
+      if (pieces.length === 1) {
+        at(edge.points[0]).edges.push({ edge });
+        continue;
+      }
+      for (const { from, to, ci, cj } of pieces)
+        this.chunks[Math.min(down - 1, Math.max(0, cj)) * across + Math.min(across - 1, Math.max(0, ci))].edges.push({ edge, range: { from, to } });
+    }
     w.nodes.forEach((n, i) => at(n).nodes.push(i));
     w.buildings.forEach((b, i) => at(b.ring[0]).buildings.push(i));
     w.pools.forEach((p, i) => at(p[0]).pools.push(i));
@@ -378,7 +390,7 @@ export class WorldRenderer {
   private buildDetail(c: Chunk) {
     const w = this.world;
     const roads = new MeshData();
-    for (const e of c.edges) addRoad(roads, w, e);
+    for (const { edge, range } of c.edges) addRoad(roads, w, edge, range);
     for (const n of c.nodes) {
       const edges = (this.junctions.get(n) ?? []).filter((e) => e.kind <= Kind.Service || e.kind === Kind.Link);
       if (edges.length >= 2) addJunction(roads, w, w.nodes[n], edges);
