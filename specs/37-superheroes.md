@@ -113,7 +113,7 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 
 - While he has a power picked, on the ground or hovering, the camera looks over his shoulder with a crosshair, like a gun; boosting, it follows behind.
 - **Blasters** (**1**): a click fires a bright bolt from his palm along the crosshair, up to 80 m, every 0.3 s, his arm thrown out after it. It does 30 damage and shoves what it hits 8 m/s. People within 40 m run, as from a gunshot.
-- **Missiles** (**2**): a click fires a missile from alternate shoulders toward whatever is under the crosshair, every 1 s. It flies and bursts like an RPG rocket (and can hurt him close up).
+- **Missiles** (**2**): a click fires a missile from alternate shoulders toward whatever is under the crosshair, every 1 s. It flies like an RPG rocket and bursts like the car's rocket pod's (5 m, 90 at the center; smaller than the RPG's), and can hurt him close up.
 - In a match, a blaster bolt does 18 to another player; missiles count as RPG rockets.
 
 ### Seen by others

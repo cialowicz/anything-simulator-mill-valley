@@ -7,7 +7,8 @@ import { Wildlife } from '../../src/gameplay/animals';
 import { buildEdge, Kind } from '../../src/world/map';
 import { V3 } from '../../src/physics/math';
 import type { Simulation } from '../../src/gameplay/simulation';
-import { toughnessOf } from '../../src/gameplay/explosions';
+import { blastRules, toughnessOf } from '../../src/gameplay/explosions';
+import { specs } from '../../src/gameplay/vehicles';
 import { dt, testGame } from './helpers';
 
 const trigger = new Set(['Mouse0']);
@@ -353,6 +354,30 @@ describe('the RPG', () => {
     const m = game.entry('maluch')!;
     expect(m.burnt || m.burning !== undefined).toBe(true);
     expect(game.blasts.length).toBeGreaterThan(0);
+  });
+
+  it('blows up a city bus, a school bus, a fire engine or an SUV in one shot, but only hurts a Humvee and barely scratches a tank', () => {
+    const shoot = (model: 'bus' | 'schoolBus' | 'fireEngine' | 'suv' | 'humvee' | 'tank') => {
+      const game = testGame({}, [{ id: 'target', model, x: 30, z: 0, yaw: 0 }]);
+      game.resume();
+      // Face east, at its middle.
+      Object.assign(game.walker, { x: 0, z: 0, yaw: -Math.PI / 2 });
+      game.lookPitch = Math.atan2(specs[model].height / 2 - 1.6, 30);
+      game.selectWeapon('rpg');
+      run(game, dt, trigger);
+      run(game, 1);
+      return game.entry('target')!;
+    };
+    for (const model of ['bus', 'schoolBus', 'fireEngine', 'suv'] as const) {
+      const e = shoot(model);
+      // Going up at once, not burning on a fuse first.
+      expect(e.burnt || (e.burning !== undefined && e.burning <= blastRules.chain), model).toBe(true);
+    }
+    const humvee = shoot('humvee');
+    expect(humvee.burning).toBeUndefined();
+    expect(humvee.condition).toBeLessThan(60);
+    expect(shoot('tank').condition).toBeGreaterThan(90);
+    expect(weaponStats.rpg.power).toEqual({ damage: 450, radius: 6, shove: 10 });
   });
 
   it('knocks a person over and sends people within 40 m running', () => {

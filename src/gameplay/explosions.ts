@@ -60,11 +60,13 @@ export const toughnessOf: Record<CarStyle | PlaneSpec['style'] | BoatStyle, numb
   offroad: 140,
   pickup: 140,
   // Military: armored ([military vehicles](../../specs/39-military-vehicles.md)).
-  humvee: 220,
+  // The Humvee takes two RPG rockets or tank shells before it burns; the tank is near
+  // indestructible (about 13 rockets) and drives over smaller vehicles (specs/39-military-vehicles.md).
+  humvee: 700,
   fireEngine: 260,
   bus: 240,
   schoolBus: 220,
-  tank: 900,
+  tank: 6000,
   apache: 400,
   f16: 200,
   police: 160,

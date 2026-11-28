@@ -147,6 +147,7 @@
 - [Buses](specs/06-living-town.md#buses) — City buses run the big roads and pull in at bus stops, and a yellow school bus stops at the schools with its red lights flashing while traffic both ways waits.
 - [Parking and pulling out](specs/06-living-town.md#parking-and-pulling-out) — Parked cars now and then pull out from the curb into traffic, leaving their spots empty, and passing cars pull into empty spots and stay parked there.
 - [Townspeople going places](specs/06-living-town.md#people) — People on foot head for shops, cafés, parks and schools nearby, look around when they get there, and cross streets at corners once the cars have passed.
+- [RPG power and heavy armor](specs/39-military-vehicles.md#crushing-things) — The RPG's rocket blows up any car, bus or fire engine in one shot; the Humvee is much tougher and the tank near indestructible, driving over smaller vehicles (flattening them) and knocking trees down.
 
 ## In progress
 

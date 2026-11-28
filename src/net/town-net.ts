@@ -42,6 +42,8 @@ export interface CarNet {
   ds?: 1;
   fi?: 1;
   bu?: 1;
+  /** Driven over by a tank: flattened (specs/39-military-vehicles.md#crushing-things). */
+  cr?: 1;
   /** Seconds left webbed over (specs/37-superheroes.md). */
   wb?: number;
 }
@@ -156,6 +158,7 @@ export type TownEvent =
   | { k: 'struck'; on: 'person' | 'officer'; id: number; v: [number, number, number] }
   /** My vehicle ran into an NPC car. */
   | { k: 'bump'; id: number }
+  | { k: 'crush'; id: number }
   /** A gunshot: people within `r` run. */
   | { k: 'alarm'; x: number; z: number; r: number }
   /** A gun aimed from `o` along `d`: people in front put their hands up. */
@@ -216,6 +219,8 @@ export function parseTownEvent(v: unknown): TownEvent | null {
       return (o.on === 'person' || o.on === 'officer') && id(o.id) && triple(o.v, -top, top) ? { k: 'struck', on: o.on, id: o.id, v: [o.v[0], o.v[1], o.v[2]] } : null;
     case 'bump':
       return id(o.id) ? { k: 'bump', id: o.id } : null;
+    case 'crush':
+      return id(o.id) ? { k: 'crush', id: o.id } : null;
     case 'alarm':
       return within(o.x, -extent, extent) && within(o.z, -extent, extent) && within(o.r, 0, 200) ? { k: 'alarm', x: o.x, z: o.z, r: o.r } : null;
     case 'menace':

@@ -26,6 +26,7 @@ import { haloRadius, navState, type NavColor } from '../gameplay/nav-lights';
 import { frontOf } from '../world/models/headlight-pool';
 import { foldPoint } from '../gameplay/gear';
 import { armorRules } from '../gameplay/armor';
+import { crushRules } from '../gameplay/crush';
 import { navColors } from '../world/models/vehicles';
 
 const meshes = new Map<string, Mesh>();
@@ -539,6 +540,9 @@ export class PlayerVehicleActor {
     const b = p.body;
     const base = b.position.add(b.up.scale(-p.cgHeight));
     this.rig.root.setPosition(base.x, base.y, base.z);
+    // Driven over by a tank: flattened.
+    const flat = this.entry.crushed ? crushRules.flat : 1;
+    this.rig.root.setLocalScale(1, flat, 1);
     const q = new Quat(b.orientation.x, b.orientation.y, b.orientation.z, b.orientation.w);
     const bike = this.entry.spec.kind === 'car' && this.entry.spec.bike;
     if (bike) {
@@ -1361,6 +1365,8 @@ export class NpcRenderer {
       actor.rig.brakeLights(actor.brake.update(dt, car.speed) && !car.disabled && !car.burnt);
       flashBeacons(actor.rig, car.siren, this.flash);
       actor.rig.root.setPosition(car.x, car.y, car.z);
+      // Driven over by a tank: flattened.
+      actor.rig.root.setLocalScale(1, car.crushed ? crushRules.flat : 1, 1);
       actor.rig.root.setEulerAngles(0, (car.yaw * 180) / Math.PI, 0);
       // Pitch about the car's own right axis.
       actor.rig.root.rotateLocal((car.pitch * 180) / Math.PI, 0, 0);

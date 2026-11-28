@@ -88,6 +88,8 @@ export interface CarSpec {
    * stopped ([military vehicles](../../specs/39-military-vehicles.md)).
    */
   tracks?: boolean;
+  /** Drives over smaller vehicles and knocks trees down (the tank; specs/39-military-vehicles.md#crushing-things). */
+  crushes?: boolean;
   /** A weapon on a turret that swings to where you look. */
   turret?: TurretSpec;
   /** Flashing lights and a siren on L, like the police cruiser's (the fire engine's). */
@@ -1093,6 +1095,7 @@ export const specs = {
     seat: 1.7,
     seats: 4,
     tracks: true,
+    crushes: true,
     turret: { weapon: 'cannon', ring: [0, 1.55, 0.6], gun: [0, 0.45, -1.4], barrel: 5.3, slew: 0.7, elevation: [(-8 * Math.PI) / 180, (20 * Math.PI) / 180], motor: 'hydraulic' },
   }),
   // A pumper fire engine with a water cannon on the roof (specs/42-jobs.md#fires).
