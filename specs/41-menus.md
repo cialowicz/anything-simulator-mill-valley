@@ -12,7 +12,7 @@ The start menu, the pause menu, and the screen you see while the game loads.
 ## Tabs
 
 - Under the title, the intro and the **Play** (or **Resume**) button, the rest of the menu sits in four tabs, one shown at a time:
-  - **Play**: where you start, directions, **New story**, and **Join game** when the game is served from the Mac. Paused, it's called **Travel**: the places to jump to replace where you start.
+  - **Play**: where you start, directions, **New story**, and **Join game** when the game is served from the Mac. Paused, it's called **Travel**: the places to jump to, [in their groups](13-navigation.md#places), each under its name, replace where you start.
   - **You**: **Character**, playing as a Human or a Superhero (and which hero), and your car.
   - **Settings**: graphics, traffic, the mouse, flying, volume, weather and time of day, as before ([settings](09-settings.md)).
   - **Controls**: the keys, grouped as above, and the map data and credits link.

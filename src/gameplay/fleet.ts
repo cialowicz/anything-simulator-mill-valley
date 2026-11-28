@@ -9,6 +9,7 @@ import { airfieldMilitarySpots, baseArrival, baseFrame, militaryVehicleSpots } f
 import { streetlightSpots } from '../world/street';
 import { shopSpots } from './shops';
 import { garageSpots } from './garage';
+import { addDestinations } from './destinations';
 import { flightCourses } from './challenges';
 
 /** Bushes and trunks, so nothing is parked in them. */
@@ -554,6 +555,9 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       const spot = aircraftSpot(world, model, town.near, town.within, vehicles, keepOut, pieces, plants, model === 'gyro');
       if (spot) vehicles.push({ id, model, ...spot });
     }
+  // More places to jump to, with what's parked at them (specs/13-navigation.md#places).
+  const destinations = addDestinations(world, vehicles, arrivals, pieces, plants, { carSpot, aircraftSpot });
+  keepOut.push(...destinations.map((d) => ({ x: d.place.x, z: d.place.z, radius: 4 })));
   // The jet pack racks (specs/43-flight-challenges.md#the-jet-pack): Richardson Bay's on the
   // apron, then one near each place, clear of the street furniture too.
   const racks: JetpackRack[] = [];
@@ -588,11 +592,13 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       { name: 'Richardson Bay Airfield', place: offset(p.aircraft[1], -2.6) },
       { name: 'Tam Valley Elementary', place: p.school },
       { name: 'Hawk Hill', place: hawkHill },
-      ...(lookout ? [{ name: 'Gardner Lookout', place: lookout.arrival }] : []),
+      // Gardner Lookout, on Mt. Tam's East Peak.
+      ...(lookout ? [{ name: 'Mt. Tam Peak', place: lookout.arrival }] : []),
       ...p.towns.map((t) => ({ name: t.name, place: t })),
       ...p.airstrips.map((s) => ({ name: s.name, place: s.arrival })),
       ...(sea ? [{ name: 'Seaplane base', place: sea.arrival }] : []),
       ...harbors.map((h) => ({ name: h.name, place: h.arrival })),
+      ...destinations,
     ],
     seaplaneBase: sea ? sea.dock.b : undefined,
     ...(racks.length ? { jetpackRacks: racks } : {}),

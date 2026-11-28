@@ -1,0 +1,208 @@
+// More fast-travel places (specs/13-navigation.md#places): the Mill Valley schools, the
+// Community Center, Mayor's Lookout, the police station, the Angel Island Barracks and Fort
+// Baker, where you arrive at each, and what's parked there.
+import type { MillValley, Place } from '../world/map';
+import { specs, type ModelId } from './vehicles';
+import { policeStation } from './police';
+
+type Point = { x: number; z: number };
+type Parked = Point & { id: string; model: ModelId; yaw: number };
+type Clutter = { clutter(x: number, z: number, radius: number): boolean };
+
+/** How the layout finds room for things (fleet.ts). */
+export interface Placers {
+  carSpot(world: MillValley, near: Place, taken: Parked[], arrivals: Point[], plants?: Clutter, model?: ModelId): Place | null;
+  aircraftSpot(
+    world: MillValley,
+    model: ModelId,
+    near: Point,
+    within: number,
+    taken: Parked[],
+    keepOut: (Point & { radius: number })[],
+    pieces: Point[],
+    plants?: Clutter,
+  ): Place | null;
+}
+
+/** Each Mill Valley school without a place of its own already: its fast-travel name and its name on the map. */
+const schools: [name: string, mapped: string, id: string][] = [
+  ['Old Mill Elementary', 'Old Mill Elementary School', 'old-mill'],
+  ['Park Elementary', 'Park Elementary School', 'park-school'],
+  ['Edna Maguire Elementary', 'Edna Maguire Elementary School', 'edna-maguire'],
+  ['Strawberry Point School', 'Strawberry Point School', 'strawberry'],
+  ['Mill Valley Middle School', 'Mill Valley Middle School', 'middle-school'],
+  ['Tamalpais High School', 'Tamalpais High School', 'tam-high'],
+  ['Marin Horizon School', 'Marin Horizon School', 'marin-horizon'],
+  ['Mt. Tam School', 'Mt. Tam School', 'mt-tam-school'],
+  ['Terra Marin School', 'Terra Marin School', 'terra-marin'],
+];
+
+/** The cars waiting at the places, in turn. */
+const cars: ModelId[] = ['hatchback', 'wagon', 'minivan', 'compact', 'suv', 'sedan', 'coupe', 'offroad'];
+
+/** Lat/lon to world meters, as the map build projects them. */
+const projected = (lat: number, lon: number): Point => ({
+  x: (lon + 122.54801) * (Math.PI / 180) * 6378137 * Math.cos(37.90649 * (Math.PI / 180)),
+  z: -(lat - 37.90649) * (Math.PI / 180) * 6378137,
+});
+
+const communityCenter = projected(37.8987822, -122.527883);
+const fortBaker = projected(37.837055, -122.479662);
+/** The East Garrison's parade ground, below its barracks (Fort McDowell). */
+const eastGarrison = projected(37.8618, -122.4202);
+
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+/** The yaw at `from` that faces `to`: forward is (−sin yaw, −cos yaw). */
+const toward = (from: Point, to: Point) => Math.atan2(from.x - to.x, from.z - to.z);
+
+function reach(model: ModelId) {
+  const s = specs[model];
+  return s.kind === 'plane' ? s.wingspan / 2 : Math.max(s.length, s.width) / 2;
+}
+
+/**
+ * The nearest spot to stand within `within` m of `near`: dry, level, off the road and runway,
+ * clear of buildings, plants, park pieces and parked vehicles, 4 m from `avoid`, and, with
+ * `street`, within 8 m of a road. `ok` can turn a spot down.
+ */
+function standSpot(
+  world: MillValley,
+  near: Point,
+  within: number,
+  taken: Parked[],
+  pieces: Point[],
+  plants: Clutter | undefined,
+  { avoid = [] as Point[], street = false, ok = (_: Point) => true },
+): Point | null {
+  const beside = (x: number, z: number) =>
+    [4, 8].some((r) => [0, 1, 2, 3, 4, 5, 6, 7].some((k) => world.roadAt(x + Math.cos((k * Math.PI) / 4) * r, z + Math.sin((k * Math.PI) / 4) * r)));
+  for (let r = 0; r <= within; r += 2) {
+    const count = Math.max(1, Math.ceil(Math.PI * r));
+    for (let k = 0; k < count; k++) {
+      const a = (k / count) * Math.PI * 2;
+      const x = near.x + Math.cos(a) * r,
+        z = near.z + Math.sin(a) * r;
+      const y = world.ground(x, z, 1e4).y;
+      if (y < world.waterLevel + 0.5 || world.roadAt(x, z) || world.onRunway(x, z)) continue;
+      if (world.solid(x, z, 0.8, y + 0.2, y + 1.8) || plants?.clutter(x, z, 0.8)) continue;
+      if ([-1.5, 1.5].some((d) => Math.abs(world.ground(x + d, z, 1e4).y - y) > 0.4 || Math.abs(world.ground(x, z + d, 1e4).y - y) > 0.4)) continue;
+      // Room past each vehicle for what sticks out of it, like a tank's gun.
+      if (taken.some((t) => Math.hypot(t.x - x, t.z - z) < reach(t.model) + 3)) continue;
+      if (pieces.some((p) => Math.hypot(p.x - x, p.z - z) < 1.5) || avoid.some((p) => Math.hypot(p.x - x, p.z - z) < 4)) continue;
+      if (street && !beside(x, z)) continue;
+      if (ok({ x, z })) return { x, z };
+    }
+  }
+  return null;
+}
+
+/** Ahead of an arrival this far is open, and this far behind it, where the camera follows, m. */
+const view = { ahead: 14, behind: 7 };
+
+/**
+ * The yaw nearest `wanted` with an open view from (x, z): nothing solid or growing from the
+ * camera's place behind to `view.ahead` in front. Null if it's walled in every way.
+ */
+function openYaw(world: MillValley, { x, z }: Point, wanted: number, plants?: Clutter) {
+  const y = world.ground(x, z, 1e4).y;
+  const open = (yaw: number) => {
+    for (let d = -view.behind; d <= view.ahead; d++) {
+      const px = x - Math.sin(yaw) * d,
+        pz = z - Math.cos(yaw) * d;
+      if (world.solid(px, pz, 0.8, y + 1, y + 2.5) || plants?.clutter(px, pz, 0.6)) return false;
+    }
+    return true;
+  };
+  // Straight at it, then turning a little more each way.
+  for (let k = 0; k <= 16; k++) {
+    const turn = (Math.ceil(k / 2) * (k % 2 ? 1 : -1) * Math.PI) / 8;
+    if (open(wanted + turn)) return wanted + turn;
+  }
+  return null;
+}
+
+/**
+ * The places, in the order the layout lists them. What each needs parked is added to
+ * `vehicles`, and where you arrive to `arrivals`, which everything placed later keeps clear of.
+ */
+export function addDestinations(
+  world: MillValley,
+  vehicles: Parked[],
+  arrivals: Point[],
+  pieces: Point[],
+  plants: Clutter | undefined,
+  { carSpot, aircraftSpot }: Placers,
+) {
+  const places: { name: string; place: Place }[] = [];
+  let next = 0;
+  const carNear = (q: Point) => vehicles.some((v) => specs[v.model].kind === 'car' && !(specs[v.model] as { bike?: string }).bike && dist(v, q) < 38);
+  /**
+   * A place near `near`, facing `face` as nearly as an open view allows, with a car within
+   * reach: one already there, or one parked for it as `${id}-car`. Spots that are walled in
+   * or have no room for the car are passed over.
+   */
+  const add = (name: string, id: string, near: Point, within: number, face: Point, options: { avoid?: Point[]; street?: boolean } = {}) => {
+    let car: Place | null = null;
+    let yaw = 0;
+    const find = (street: boolean) =>
+      standSpot(world, near, within, vehicles, pieces, plants, {
+        ...options,
+        street,
+        ok: (q) => {
+          const open = openYaw(world, q, toward(q, face), plants);
+          if (open === null) return false;
+          yaw = open;
+          if (carNear(q)) return true;
+          car = carSpot(world, { ...q, yaw: 0 }, vehicles, [...arrivals, q], plants);
+          return car !== null;
+        },
+      });
+    // Out front by the street if there's room, or anywhere near.
+    const spot = (options.street ? find(true) : null) ?? find(false);
+    if (!spot) return;
+    if (car) vehicles.push({ ...(car as Place), id: `${id}-car`, model: cars[next++ % cars.length] });
+    arrivals.push(spot);
+    places.push({ name, place: { ...spot, yaw } });
+  };
+
+  // The Angel Island Barracks: two Apaches and two Humvees on the East Garrison's grounds.
+  {
+    const keepOut = arrivals.map((a) => ({ ...a, radius: 4 }));
+    for (let i = 0; i < 2; i++) {
+      const spot = aircraftSpot(world, 'apache', eastGarrison, 150, vehicles, keepOut, pieces, plants);
+      if (spot) vehicles.push({ id: `island-apache-${i}`, model: 'apache', ...spot });
+    }
+    for (let i = 0; i < 2; i++) {
+      const spot = carSpot(world, { ...eastGarrison, yaw: 0 }, vehicles, arrivals, plants, 'humvee');
+      if (spot) vehicles.push({ id: `island-humvee-${i}`, model: 'humvee', ...spot });
+    }
+    const humvee = vehicles.find((v) => v.id === 'island-humvee-0');
+    if (humvee) add('Angel Island Barracks', 'island', humvee, 30, humvee);
+  }
+
+  const station = policeStation(world);
+  // Facing the cruisers, if the view's open that way.
+  const cruiser = vehicles.find((v) => v.id === 'police-0');
+  if (station) add('Mill Valley Police Station', 'station', station.door, 40, cruiser ?? station, { avoid: station.posts });
+
+  for (const [name, mapped, id] of schools) {
+    const school = world.pois.find((p) => p.kind === 'school' && p.name === mapped);
+    if (school) add(name, id, school, 150, school, { street: true });
+  }
+
+  add('Community Center', 'community', communityCenter, 120, vehicles.find((v) => v.id === 'community-apache') ?? communityCenter, { street: true });
+
+  const fort = vehicles.find((v) => v.id === 'fort-apache');
+  add('Fort Baker', 'fort-baker', fort ?? fortBaker, 120, fort ?? fortBaker);
+
+  // Mayor's Lookout: beside its glider, looking down the launch. The glider is the ride.
+  const launch = world.mayorsLaunch;
+  if (launch) {
+    const spot = standSpot(world, launch, 30, vehicles, pieces, plants, {});
+    if (spot) {
+      arrivals.push(spot);
+      places.push({ name: "Mayor's Lookout", place: { ...spot, yaw: launch.yaw } });
+    }
+  }
+  return places;
+}
