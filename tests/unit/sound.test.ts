@@ -387,6 +387,15 @@ describe('military vehicles', () => {
     // Other cars play no recording.
     expect(Object.values(mixFor(car).loops).every((l) => l.gain === 0)).toBe(true);
   });
+
+  it('gives the fire engine and the buses the Humvee’s recorded diesel', () => {
+    for (const spec of [specs.fireEngine, specs.bus, specs.schoolBus]) {
+      const e = engineOf(spec);
+      expect(e.name, spec.name).toBe('diesel');
+      const flat = mixFor({ ...car, engine: e, rpm: e.redline, throttle: 1 });
+      expect(flat.loops.diesel.gain, spec.name).toBeGreaterThan(0);
+    }
+  });
 });
 
 describe("the speedboat's recorded idle", () => {
