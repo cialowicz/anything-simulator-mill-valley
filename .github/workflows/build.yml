@@ -37,7 +37,9 @@ jobs:
     name: e2e (${{ matrix.browser }} ${{ matrix.shard }}/4)
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Shards split by file, and the multiplayer file runs as one serial group (one shared LAN
+    # server) of about 30 minutes on its own, so its shard needs the room.
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
