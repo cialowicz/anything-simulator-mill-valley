@@ -46,8 +46,9 @@ async function play(page) {
   await page.locator('#hud').waitFor({ state: 'visible' });
 }
 
-/** Picks Superhero and a hero in the start menu's Play as row, then plays as him. */
+/** Picks Superhero and a hero in the menu's You tab, then plays as him. */
 async function playAs(page, hero) {
+  await page.getByRole('tab', { name: 'You' }).click();
   await page.locator('#play-as [data-mode="hero"]').click();
   await page.getByRole('button', { name: hero }).click();
   await play(page);
