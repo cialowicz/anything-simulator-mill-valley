@@ -39,9 +39,11 @@ export function airfieldProps(af: Airfield, main: boolean, groundAt: (x: number,
   props.push({ kind: 'hangar', x: far.x + out.x * back - u.x * 45, y: y + (main ? 0 : apronLift), z: far.z + out.z * back - u.z * 45, yaw: facing });
   if (main) props.push({ kind: 'controlTower', x: far.x + out.x * 10 + u.x * 70, y, z: far.z + out.z * 10 + u.z * 70, yaw: facing });
   props.push({ kind: 'fuelPump', x: far.x - out.x * 6 + u.x * 40, y: y + apronLift, z: far.z - out.z * 6 + u.z * 40, yaw: facing });
-  // Beside the runway: across from the apron on the main field, on the near shoulder elsewhere.
+  // Beside the runway: on the main field, in the middle of the grass between it and the
+  // parallel taxiway, clear of the cross taxiways and the airplanes' ways out from the apron
+  // (specs/43-flight-challenges.md#the-airfields-apron); on the near shoulder elsewhere.
   const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
-  const sock = main ? { x: mid.x + out.x * 60, z: mid.z + out.z * 60 } : { x: a.x + u.x * 80 + out.x * 20, z: a.z + u.z * 80 + out.z * 20 };
+  const sock = main ? { x: mid.x + out.x * 42 + u.x * 120, z: mid.z + out.z * 42 + u.z * 120 } : { x: a.x + u.x * 80 + out.x * 20, z: a.z + u.z * 80 + out.z * 20 };
   props.push({ kind: 'windsock', ...sock, y: groundAt(sock.x, sock.z), yaw: Math.atan2(-u.x, -u.z) });
   for (let k = 0; k < 3; k++)
     props.push({

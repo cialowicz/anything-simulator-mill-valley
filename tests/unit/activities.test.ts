@@ -817,7 +817,7 @@ describe('flight challenges with Wren (specs/43-flight-challenges.md)', () => {
 
   it('puts Swift by the jet pack rack with only its three challenges, and starts one wearing it on the runway', () => {
     const a = new Activities(map, { storage: new Memory() });
-    expect(dist(map.swift, layout.jetpackRack!)).toBeLessThan(6);
+    expect(dist(map.swift, layout.jetpackRacks![0])).toBeLessThan(6);
     expect(dist(map.swift, map.kestrel)).toBeGreaterThan(3);
     const host = new Pilot();
     host.at(map.swift);

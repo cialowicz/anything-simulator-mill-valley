@@ -1,11 +1,14 @@
 // Where everything starts: the player, the parked vehicles, the race gates and the airfield.
 import { Kind, pointInRing, type Airfield, type MillValley, type Place } from '../world/map';
-import { specs, type ModelId, type PlaneSpec } from './vehicles';
+import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
 import { mooringRules, seaplaneAnchor, seaplaneBase } from './seaplane-base';
 import { marinaDock, marinas } from './marinas';
 import { layOutParks } from '../world/parks';
-import { airfieldMilitarySpots, baseArrival, militaryVehicleSpots } from '../world/military-base';
+import { airfieldMilitarySpots, baseArrival, baseFrame, militaryVehicleSpots } from '../world/military-base';
+import { streetlightSpots } from '../world/street';
+import { shopSpots } from './shops';
+import { garageSpots } from './garage';
 import { flightCourses } from './challenges';
 
 /** Bushes and trunks, so nothing is parked in them. */
@@ -21,6 +24,10 @@ export interface ParkingSpot {
   yaw: number;
   /** Road height, when the spot might be under a bridge. */
   y?: number;
+}
+
+export interface JetpackRack extends Place {
+  name: string;
 }
 
 export interface Gate {
@@ -49,8 +56,8 @@ export interface Layout {
   seaplaneBase?: { x: number; z: number };
   /** The marinas with docks, for boats to head to ([watercraft](../../specs/40-watercraft.md)). */
   marinas?: { name: string; x: number; z: number }[];
-  /** The jet pack's rack at Richardson Bay Airfield ([flight challenges](../../specs/43-flight-challenges.md#the-jet-pack)). */
-  jetpackRack?: Place;
+  /** The jet pack racks around town, Richardson Bay Airfield's (Swift's) first ([flight challenges](../../specs/43-flight-challenges.md#the-jet-pack)). */
+  jetpackRacks?: JetpackRack[];
 }
 
 export const passengerCars: ModelId[] = ['compact', 'coupe', 'hatchback', 'minivan', 'offroad', 'sedan', 'sport', 'suv', 'wagon'];
@@ -144,13 +151,12 @@ function reach(model: ModelId) {
 }
 
 /**
- * A spot on an airfield's apron for a helicopter (or the gyrocopter, with its `rotor` radius):
- * inside the apron, off the runway, level, and with its rotor at least 4 m clear of every
- * other parked vehicle's reach. With `taxi`, also with a way straight across to the runway
- * clear of them by 2 m (the gyrocopter taxis out). The one nearest the
+ * A spot on an airfield's apron for a helicopter: inside the apron, off the runway, level, and
+ * with its rotor at least 4 m clear of every other parked vehicle's reach. The one nearest the
  * apron's middle; null if there's no room.
  */
-export function heliSpot(world: MillValley, field: Airfield, taken: { x: number; z: number; model: ModelId }[], rotor = specs.md500.wingspan / 2, taxi = false): Place | null {
+export function heliSpot(world: MillValley, field: Airfield, taken: { x: number; z: number; model: ModelId }[]): Place | null {
+  const rotor = specs.md500.wingspan / 2;
   const ring = field.apron;
   if (ring.length < 3) return null;
   const cx = ring.reduce((t, p) => t + p.x, 0) / ring.length,
@@ -172,21 +178,6 @@ export function heliSpot(world: MillValley, field: Airfield, taken: { x: number;
       if (![0, 1, 2, 3, 4, 5, 6, 7].every((k) => pointInRing(ring, x + Math.cos((k * Math.PI) / 4) * rotor, z + Math.sin((k * Math.PI) / 4) * rotor))) continue;
       if (world.onRunway(x, z) || taken.some((t) => Math.hypot(t.x - x, t.z - z) < reach(t.model) + rotor + 4)) continue;
       if (world.solid(x, z, rotor, field.apronElevation, field.apronElevation + 3)) continue;
-      if (taxi) {
-        // The foot of the way across, on the runway's centerline.
-        const lx = b.x - a.x,
-          lz = b.z - a.z;
-        const u = ((x - a.x) * lx + (z - a.z) * lz) / (lx * lx + lz * lz);
-        const fx = a.x + lx * u,
-          fz = a.z + lz * u;
-        const blocked = taken.some((t) => {
-          const dx = fx - x,
-            dz = fz - z;
-          const k = Math.max(0, Math.min(1, ((t.x - x) * dx + (t.z - z) * dz) / (dx * dx + dz * dz || 1)));
-          return Math.hypot(t.x - (x + dx * k), t.z - (z + dz * k)) < reach(t.model) + rotor + 2;
-        });
-        if (blocked) continue;
-      }
       best = { x, z, yaw };
       nearest = d;
     }
@@ -288,8 +279,49 @@ export const townAircraft: { place: string; near: { x: number; z: number }; with
   { place: 'Old Mill Elementary', near: projected(37.906137, -122.552533), within: 60, aircraft: [['oldmill-heli', 'md500']] },
 ];
 
-/** The jet pack's rack: the room it takes, m, and Swift stands this far from it toward where you arrive. */
-export const jetpackRackRules = { room: 2.5, swift: 3 };
+/** A jet pack rack: the room it takes, m, and Swift stands this far from the airfield's toward where you arrive. */
+export const jetpackRackRules = { room: 1.5, swift: 3 };
+
+/**
+ * The jet pack racks around town (specs/43-flight-challenges.md#the-jet-pack), besides the
+ * airfield's: each stands on open ground within `within` m of its place.
+ */
+export const jetpackPlaces: { name: string; near: { x: number; z: number }; within: number }[] = (
+  [
+    ['Downtown', 37.90649, -122.54801, 100],
+    ['Old Mill Elementary', 37.90612, -122.55294, 100],
+    ['Edna Maguire Elementary', 37.90836, -122.52449, 100],
+    ['Tam Valley Elementary', 37.87425, -122.5276, 100],
+    ['Strawberry Point School', 37.89634, -122.50396, 100],
+    ['Mill Valley Middle School', 37.89723, -122.5282, 100],
+    ['Tamalpais High School', 37.89207, -122.53035, 100],
+    ['Sycamore Park', 37.8971, -122.53392, 100],
+    ['Boyle Park', 37.90529, -122.53886, 150],
+    ['Horse Hill', 37.91405, -122.5167, 80],
+    ['Angel Island', 37.86153, -122.43095, 80],
+    ['Hawk Hill', 37.88359, -122.53015, 80],
+    ['Gardner Lookout', 37.92904, -122.57772, 80],
+  ] as const
+).map(([name, lat, lon, within]) => ({ name, near: projected(lat, lon), within }));
+
+/**
+ * Where things stand around the arrival at Richardson Bay Airfield's apron, spread out so
+ * there's room where you arrive (specs/43-flight-challenges.md#the-airfields-apron): `t`
+ * meters along the apron from its middle and `depth` in from its runway-side edge.
+ */
+const apronPlan = {
+  gyro: { t: -12, depth: 15 },
+  rack: { t: 4, depth: 15 },
+  heli: { t: -12, depth: 55 },
+  suv: { t: 20, depth: 57 },
+};
+
+/** A spot in Richardson Bay Airfield's apron plan, facing along the runway. */
+function apronSpot(field: Airfield, { t, depth }: { t: number; depth: number }): Place {
+  const frame = baseFrame(field);
+  const edge = frame.local((field.apron[0].x + field.apron[1].x) / 2, (field.apron[0].z + field.apron[1].z) / 2).s;
+  return { ...frame.world(t, edge + depth), yaw: Math.atan2(-frame.u.x, -frame.u.z) };
+}
 
 /** A gyrocopter's takeoff lane: this long, and level within `rise` of its start. */
 const laneRules = { length: 120, rise: 1.5, step: 5 };
@@ -396,14 +428,11 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   // An MD 500 helicopter on each civilian airfield's apron.
   world.airfields.forEach((field, i) => {
     if (field.military) return;
-    const spot = heliSpot(world, field, vehicles);
+    const spot = field === richardson ? apronSpot(field, apronPlan.heli) : heliSpot(world, field, vehicles);
     if (spot) vehicles.push({ id: i ? `strip-${i - 1}-heli` : 'heli', model: 'md500', ...spot });
   });
-  // The gyrocopter on Richardson Bay's apron, beside the helicopter (specs/43-flight-challenges.md#the-gyrocopter).
-  if (richardson) {
-    const spot = heliSpot(world, richardson, vehicles, (specs.gyro as PlaneSpec).gyro!.radius, true);
-    if (spot) vehicles.push({ id: 'gyro', model: 'gyro', ...spot });
-  }
+  // The gyrocopter on Richardson Bay's apron, its way across to the runway clear (specs/43-flight-challenges.md#the-gyrocopter).
+  if (richardson) vehicles.push({ id: 'gyro', model: 'gyro', ...apronSpot(richardson, apronPlan.gyro) });
   // The seaplane base: a dock out into the bay's channel, the Beaver and Super Cub moored at it.
   const sea = seaplaneBase(world, seaplaneAnchor, (x, z) => {
     for (let r = 0; r <= mooringRules.roadReach; r += 8)
@@ -484,12 +513,12 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     const spot = carSpot(world, sea.arrival, vehicles, arrivals, plants) ?? carSpot(world, near, vehicles, arrivals, plants);
     if (spot) vehicles.push({ id: 'seaplane-car', model: 'hatchback', ...spot });
   }
-  // A car waits at the airfield and at the school too, so every start has one.
-  for (const [id, near] of [
-    ['suv', arrivals[2]],
-    ['compact', p.school],
-  ] as [ModelId, Place][]) {
-    const spot = carSpot(world, near, vehicles.filter((v) => v.id !== id), arrivals, plants);
+  // A car waits at the airfield and at the school too, so every start has one. The airfield's
+  // waits at the back of the apron, out of the way.
+  for (const [id, spot] of [
+    ['suv', richardson ? apronSpot(richardson, apronPlan.suv) : carSpot(world, arrivals[2], vehicles.filter((v) => v.id !== 'suv'), arrivals, plants)],
+    ['compact', carSpot(world, p.school, vehicles.filter((v) => v.id !== 'compact'), arrivals, plants)],
+  ] as [ModelId, Place | null][]) {
     const v = vehicles.find((v) => v.id === id);
     if (spot && v) Object.assign(v, spot, { y: undefined });
   }
@@ -515,21 +544,32 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     vehicles.push({ id: 'rs6', model: 'rs6', ...spot });
     break;
   }
-  // Aircraft around town, clear of the challenges' landing targets and where you arrive.
-  {
-    const keepOut = [
-      ...flightCourses(world, lookout).flatMap((c) => (c.target ? [{ x: c.target.x, z: c.target.z, radius: c.target.radius + 10 }] : [])),
-      ...arrivals.map((a) => ({ x: a.x, z: a.z, radius: 4 })),
-    ];
-    for (const town of townAircraft)
-      for (const [id, model] of town.aircraft) {
-        const spot = aircraftSpot(world, model, town.near, town.within, vehicles, keepOut, pieces, plants, model === 'gyro');
-        if (spot) vehicles.push({ id, model, ...spot });
-      }
+  // Aircraft around town and the jet pack racks, clear of the challenges' landing targets and where you arrive.
+  const keepOut = [
+    ...flightCourses(world, lookout).flatMap((c) => (c.target ? [{ x: c.target.x, z: c.target.z, radius: c.target.radius + 10 }] : [])),
+    ...arrivals.map((a) => ({ x: a.x, z: a.z, radius: 4 })),
+  ];
+  for (const town of townAircraft)
+    for (const [id, model] of town.aircraft) {
+      const spot = aircraftSpot(world, model, town.near, town.within, vehicles, keepOut, pieces, plants, model === 'gyro');
+      if (spot) vehicles.push({ id, model, ...spot });
+    }
+  // The jet pack racks (specs/43-flight-challenges.md#the-jet-pack): Richardson Bay's on the
+  // apron, then one near each place, clear of the street furniture too.
+  const racks: JetpackRack[] = [];
+  if (richardson) {
+    // Facing where you arrive.
+    const at = apronSpot(richardson, apronPlan.rack),
+      arrival = offset(p.aircraft[1], -2.6);
+    racks.push({ name: 'Richardson Bay Airfield', ...at, yaw: Math.atan2(at.x - arrival.x, at.z - arrival.z) });
   }
-  // The jet pack's rack on Richardson Bay Airfield's apron, near where you arrive (specs/43-flight-challenges.md#the-jet-pack).
-  const arrival = offset(p.aircraft[1], -2.6);
-  const rack = richardson ? aircraftSpot(world, jetpackRackRules.room, { x: arrival.x, z: arrival.z }, 60, vehicles, [{ x: arrival.x, z: arrival.z, radius: 4 }], pieces, plants) : null;
+  const furniture = [...streetlightSpots(world), ...shopSpots(world), ...garageSpots(world).map((g) => g.sign)];
+  for (const place of jetpackPlaces) {
+    // Only what's near enough to be in the way, so the search stays quick.
+    const near = [...pieces, ...furniture].filter((q) => Math.hypot(q.x - place.near.x, q.z - place.near.z) < place.within + 10);
+    const spot = aircraftSpot(world, jetpackRackRules.room, place.near, place.within, vehicles, keepOut, near, plants);
+    if (spot) racks.push({ name: place.name, ...spot });
+  }
   return {
     start: p.start,
     vehicles,
@@ -555,7 +595,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       ...harbors.map((h) => ({ name: h.name, place: h.arrival })),
     ],
     seaplaneBase: sea ? sea.dock.b : undefined,
-    ...(rack ? { jetpackRack: rack } : {}),
+    ...(racks.length ? { jetpackRacks: racks } : {}),
     marinas: harbors.map((h) => ({ name: h.name, x: h.dock.b.x, z: h.dock.b.z })),
   };
 }

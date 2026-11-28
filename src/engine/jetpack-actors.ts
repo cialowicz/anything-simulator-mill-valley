@@ -1,6 +1,6 @@
-// The jet pack where it isn't worn (specs/43-flight-challenges.md#the-jet-pack): its rack on
-// Richardson Bay Airfield's apron, the pack hanging on it while it's home, or standing on its
-// nozzles where you set it down.
+// The jet pack where it isn't worn (specs/43-flight-challenges.md#the-jet-pack): the racks
+// around town, each with a pack hanging on it unless its own is out, and the pack standing on
+// its nozzles where you set it down.
 import { Entity, type AppBase } from 'playcanvas';
 import type { Simulation } from '../gameplay/simulation';
 import { jetpackModel, jetpackRackModel, jetpackStand } from '../world/models/jetpack';
@@ -11,8 +11,8 @@ import { meshEntity } from './meshes';
 const hanging = { y: 0.8, z: -0.18 };
 
 export class JetpackRenderer {
-  private rack: Entity | null = null;
-  private onRack: Entity | null = null;
+  /** The packs hanging on the racks, in the racks' order; null until they're built. */
+  private hung: Entity[] | null = null;
   private standing: Entity | null = null;
 
   constructor(
@@ -21,24 +21,27 @@ export class JetpackRenderer {
   ) {}
 
   update() {
-    const rack = this.game.layout.jetpackRack;
+    const racks = this.game.layout.jetpackRacks;
     const j = this.game.jetpack;
-    if (!rack || !j) return;
+    if (!racks || !j) return;
     const device = this.app.graphicsDevice;
-    if (!this.rack) {
-      this.rack = meshEntity(device, 'Jet pack rack', cached(this.app, 'jetpack-rack', jetpackRackModel));
-      this.rack.setPosition(rack.x, this.game.world.ground(rack.x, rack.z, 1e4).y, rack.z);
-      this.rack.setEulerAngles(0, (rack.yaw * 180) / Math.PI, 0);
-      this.onRack = meshEntity(device, 'Jet pack', cached(this.app, 'jetpack', jetpackModel));
-      this.onRack.setLocalPosition(0, hanging.y, hanging.z);
-      // Turned round, so its tanks face out the front of the rack.
-      this.onRack.setLocalEulerAngles(0, 180, 0);
-      this.rack.addChild(this.onRack);
-      this.app.root.addChild(this.rack);
+    if (!this.hung) {
+      this.hung = racks.map((rack) => {
+        const frame = meshEntity(device, 'Jet pack rack', cached(this.app, 'jetpack-rack', jetpackRackModel));
+        frame.setPosition(rack.x, this.game.world.ground(rack.x, rack.z, 1e4).y, rack.z);
+        frame.setEulerAngles(0, (rack.yaw * 180) / Math.PI, 0);
+        const pack = meshEntity(device, 'Jet pack', cached(this.app, 'jetpack', jetpackModel));
+        pack.setLocalPosition(0, hanging.y, hanging.z);
+        // Turned round, so its tanks face out the front of the rack.
+        pack.setLocalEulerAngles(0, 180, 0);
+        frame.addChild(pack);
+        this.app.root.addChild(frame);
+        return pack;
+      });
       this.standing = meshEntity(device, 'Jet pack', cached(this.app, 'jetpack', jetpackModel));
       this.app.root.addChild(this.standing);
     }
-    this.onRack!.enabled = j.home && !j.worn;
+    this.hung.forEach((pack, i) => (pack.enabled = this.game.rackHolds(i)));
     const at = j.worn ? null : j.at;
     this.standing!.enabled = Boolean(at);
     if (at) {
