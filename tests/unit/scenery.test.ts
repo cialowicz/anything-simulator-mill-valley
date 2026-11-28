@@ -7,9 +7,10 @@ import { LitWindows } from '../../src/world/lit-windows';
 import { addJunction, addRoad, edgePieces, lift } from '../../src/world/road-mesh';
 import { CHUNK_CELLS, terrainChunk } from '../../src/world/terrain-mesh';
 import { triangulate, signedArea } from '../../src/world/triangulate';
+import { readTerrain } from './map-files';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-const bin = readFileSync('public/data/mill-valley.bin');
+const bin = readTerrain();
 const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
 
 function normalsY(mesh: MeshData) {

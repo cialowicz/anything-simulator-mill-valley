@@ -26,9 +26,9 @@ The start menu, the pause menu, and the screen you see while the game loads.
 ## Loading
 
 - While the game loads, a bar under the menu fills, and the line under it says what's happening. Play stays disabled until it's done, then the bar goes and the line says **Ready to play**.
-- **Downloading** takes the bar's first three quarters, by bytes: "Downloading Mill Valley… 45 of 92 MB". A file sent compressed comes without its size, so it counts by what's come so far; with no size known at all, the line counts megabytes and the bar holds.
+- **Downloading** takes the bar's first three quarters, by bytes: "Downloading Mill Valley… 12 of 24 MB". A server that compresses a file on the way (GitHub Pages does the map's JSON) doesn't give its size as it arrives, so that file counts by what's come so far; with no size known at all, the line counts megabytes and the bar holds.
 - Then a step for each stage: **Reading the map…** (78%), **Building the town…** (86%) and **Waking up the townspeople…** (95%). The page gets to draw between stages, so the bar moves while the town is built. The bar never goes backwards.
-- The map is read into one buffer of the size the server gives, so it isn't held twice while loading (the iPads are short of memory).
+- Each file is read into one buffer of the size the server gives, and [the terrain file](03-mill-valley-map.md#the-terrain-file) is unzipped into one buffer of the map's size during **Reading the map…**, so the map isn't held twice while loading (the iPads are short of memory).
 
 ## Acceptance checks
 

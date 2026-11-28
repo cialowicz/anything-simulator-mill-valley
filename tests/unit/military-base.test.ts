@@ -8,9 +8,10 @@ import { millValleyLayout } from '../../src/gameplay/fleet';
 import { propModel, type PropKind } from '../../src/world/models';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { testGame, hold } from './helpers';
+import { readTerrain } from './map-files';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-const bin = readFileSync('public/data/mill-valley.bin');
+const bin = readTerrain();
 const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
 const base = world.airfields.find((f) => f.military)!;
 

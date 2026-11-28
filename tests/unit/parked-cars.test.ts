@@ -8,9 +8,10 @@ import { garageSpots } from '../../src/gameplay/garage';
 import { parkedCars, parkedRules, type ParkedSpot } from '../../src/gameplay/parked';
 import { specs } from '../../src/gameplay/vehicles';
 import { hold, testGame } from './helpers';
+import { readTerrain } from './map-files';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-const bin = readFileSync('public/data/mill-valley.bin');
+const bin = readTerrain();
 const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
 const forest = new Forest(world);
 const layout = millValleyLayout(world, forest);

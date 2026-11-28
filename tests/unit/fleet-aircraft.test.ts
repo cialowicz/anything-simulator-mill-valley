@@ -16,11 +16,12 @@ import { flightCourses } from '../../src/gameplay/challenges';
 import { Helicopter } from '../../src/physics/helicopter';
 import { Gyro } from '../../src/physics/gyro';
 import { Plane } from '../../src/physics/plane';
+import { readTerrain } from './map-files';
 
 // Aircraft around town (specs/05-flight.md#aircraft-around-town), laid out as the game does:
 // with the forest and the parks' equipment in the way.
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-const bin = readFileSync('public/data/mill-valley.bin');
+const bin = readTerrain();
 const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
 const forest = new Forest(world);
 const parks = layOutParks(world);

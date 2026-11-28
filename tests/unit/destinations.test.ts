@@ -6,9 +6,10 @@ import { millValleyLayout } from '../../src/gameplay/fleet';
 import { groupPlaces } from '../../src/gameplay/travel';
 import { policeStation } from '../../src/gameplay/police';
 import { specs } from '../../src/gameplay/vehicles';
+import { readTerrain } from './map-files';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-const bin = readFileSync('public/data/mill-valley.bin');
+const bin = readTerrain();
 const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
 const forest = new Forest(world);
 const layout = millValleyLayout(world, forest);

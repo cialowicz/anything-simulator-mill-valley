@@ -11,6 +11,7 @@ import { specs } from '../../src/gameplay/vehicles';
 import { carChoices } from '../../src/gameplay/your-car';
 import { V3 } from '../../src/physics/math';
 import { hold, testGame } from './helpers';
+import { readTerrain } from './map-files';
 
 describe('the police cruiser', () => {
   it('is a car on the list, with red and blue light-bar parts', () => {
@@ -154,7 +155,7 @@ describe('officers on duty', () => {
 
 describe('the station', () => {
   const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-  const bin = readFileSync('public/data/mill-valley.bin');
+  const bin = readTerrain();
   const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
   const forest = new Forest(world);
 
@@ -179,7 +180,7 @@ describe('the station', () => {
 
 describe('the station’s armor', () => {
   const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-  const bin = readFileSync('public/data/mill-valley.bin');
+  const bin = readTerrain();
   const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
   const forest = new Forest(world);
 

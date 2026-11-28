@@ -18,6 +18,7 @@ import type { LobbyClient } from '../../src/net/client';
 import { V3 } from '../../src/physics/math';
 import { buildEdge, Kind, type MapJson } from '../../src/world/map';
 import { dt, testGame } from './helpers';
+import { readTerrain } from './map-files';
 
 const trigger = new Set(['Mouse0']);
 const run = (game: Simulation, seconds: number, keys: Set<string> = new Set()) => {
@@ -278,7 +279,7 @@ describe('webs over the network', () => {
 
   it('keep the town’s webbed people, cars, animals and monsters tied up on every device', () => {
     const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-    const bin = readFileSync('public/data/mill-valley.bin');
+    const bin = readTerrain();
     const h = TownHost.fromMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
     const street = h.world.edges.find((e) => e.kind === Kind.Residential)!.points[0];
     const foot: FootPose = { k: 'foot', x: street.x, y: h.world.ground(street.x, street.z, 500).y, z: street.z, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null };

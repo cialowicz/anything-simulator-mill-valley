@@ -12,6 +12,7 @@ import { navLights } from '../../src/gameplay/nav-lights';
 import { planeModel } from '../../src/world/models';
 import { Forest } from '../../src/world/trees';
 import { layOutParks } from '../../src/world/parks';
+import { readTerrain } from './map-files';
 
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 const centroid = (ring: { x: number; z: number }[]) => ({
@@ -343,7 +344,7 @@ describe('its model', () => {
 
 describe('at the airfields', () => {
   const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-  const bin = readFileSync('public/data/mill-valley.bin');
+  const bin = readTerrain();
   const mv = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
   const layout = millValleyLayout(mv);
   const helis = layout.vehicles.filter((v) => v.model === 'md500');
@@ -382,7 +383,7 @@ describe('at the airfields', () => {
 
 describe('at Tam Valley Elementary', () => {
   const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-  const bin = readFileSync('public/data/mill-valley.bin');
+  const bin = readTerrain();
   const mv = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
   const forest = new Forest(mv);
   mv.obstacles = (x, z, r) => forest.trunks(x, z, r);

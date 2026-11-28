@@ -16,6 +16,7 @@ import { townSystems } from '../../src/gameplay/town-setup';
 import type { LobbyClient } from '../../src/net/client';
 import type { FootPose } from '../../src/net/presence';
 import { dt, hold, testGame } from './helpers';
+import { readTerrain } from './map-files';
 
 const trigger = new Set(['Mouse0']);
 const run = (game: Simulation, seconds: number, keys: Set<string> = new Set()) => {
@@ -334,7 +335,7 @@ describe('towing a wreck', () => {
 
 describe('explosions in a shared town', () => {
   const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-  const bin = readFileSync('public/data/mill-valley.bin');
+  const bin = readTerrain();
   const foot = (x: number, z: number, y = 0): FootPose => ({
     k: 'foot',
     x,

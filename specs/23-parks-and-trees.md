@@ -28,7 +28,7 @@ The map build reads every LiDAR point once. Roofs come from the points inside bu
   - On the low flats by the bay, below 25 m elevation, tall narrow-crowned trees are eucalyptus.
 - **Clearances.** A trunk that lands on a road (within 2.5 m) or within 2 m of a building moves to the nearest clear spot within 4 m, else it is dropped. Its crown can still hang over the street. Nothing grows within 220 m of the runway.
 - **Street trees.** OpenStreetMap `natural=tree` nodes with no scanned tree within 3 m are added as 8 m trees, since the scan is from 2010.
-- **Storage.** Trees are packed into `mill-valley.bin` after the terrain: x and z in 1/8 m steps, height in 1/3 m steps (up to 85 m), crown radius in decimeters, and kind (8 bytes per tree). `mill-valley.json` records the offset and count. Grid points the scan covered carry a `LIDAR_BIT` (64) in the land-cover byte.
+- **Storage.** Trees are packed into [the terrain file](03-mill-valley-map.md#the-terrain-file), `mill-valley.pack.bin`, after the terrain: x and z in 1/8 m steps, height in 1/3 m steps (up to 85 m), crown radius in decimeters, and kind (8 bytes per tree). `mill-valley.json` records the offset and count. Grid points the scan covered carry a `LIDAR_BIT` (64) in the land-cover byte.
 - **Fallback.** Outside the scan's coverage the old land-cover forest still grows: redwoods in shady canyons, oaks on sunny slopes, and so on.
 
 In the game each tree model is scaled so its top is the measured height and its crown the measured spread. The crown's scale stays within 0.6–1.6 times the height's scale, so shapes stay natural.

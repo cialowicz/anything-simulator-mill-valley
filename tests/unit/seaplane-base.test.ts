@@ -8,6 +8,7 @@ import { flatWorld, type PhysicsWorld } from '../../src/physics/world';
 import type { Place } from '../../src/world/map';
 import { dockGround, mooringRules, seaplaneBase } from '../../src/gameplay/seaplane-base';
 import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
+import { readTerrain } from './map-files';
 
 /** Land west of x = 100 rising gently, a beach, then a bay 4 m deep from x = 140 east. */
 const shore = (x: number) => (x < 100 ? 1 + (100 - x) * 0.02 : x < 140 ? 1 - ((x - 100) / 40) * 5 : -4);
@@ -153,7 +154,7 @@ describe('the seaplane base', () => {
 
 describe('the seaplane base in Mill Valley', () => {
   const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-  const bin = readFileSync('public/data/mill-valley.bin');
+  const bin = readTerrain();
   const mv = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
   const layout = millValleyLayout(mv);
 

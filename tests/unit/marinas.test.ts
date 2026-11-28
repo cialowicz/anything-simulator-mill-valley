@@ -9,6 +9,7 @@ import { marinaDock, marinaRules, marinas, mooredDepth, type MarinaDock } from '
 import { boatIds, specs, type BoatSpec } from '../../src/gameplay/vehicles';
 import { Boat } from '../../src/physics/boat';
 import { Plane } from '../../src/physics/plane';
+import { readTerrain } from './map-files';
 
 /** Water depth under any dock. */
 const depthIn = (world: PhysicsWorld) => (x: number, z: number) => world.waterLevel - world.ground(x, z, world.waterLevel - 1).y;
@@ -90,7 +91,7 @@ describe('a marina dock', () => {
 
 describe('the marinas on the map', () => {
   const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-  const bin = readFileSync('public/data/mill-valley.bin');
+  const bin = readTerrain();
   const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
   // Before the layout puts the docks into the world, where they'd stand in their own way.
   const found = marinas.map((m) => ({ marina: m, dock: marinaDock(world, m) }));
