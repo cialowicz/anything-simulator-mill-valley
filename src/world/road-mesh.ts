@@ -113,12 +113,52 @@ export function ribbon(
   }
 }
 
-/** Dashed ribbon: `on` meters painted, `off` meters gap. */
+/** Cumulative distance along a polyline at each of its points. */
+function runsOf(points: Point[], start = 0) {
+  let run = start;
+  return points.map((p, i) => (i ? (run += Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z)) : start));
+}
+
+/** The point `along` meters down a polyline whose points are `runs` meters along. */
+function pointAlong(points: Point[], runs: number[], along: number): Point {
+  let i = 1;
+  while (i < runs.length - 1 && runs[i] < along) i++;
+  const span = runs[i] - runs[i - 1];
+  const k = span > 0 ? Math.max(0, Math.min(1, (along - runs[i - 1]) / span)) : 1;
+  const a = points[i - 1],
+    b = points[i];
+  return k >= 1 ? b : { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k };
+}
+
+/**
+ * The stretch of a polyline from `from` to `to` meters along, cut exactly at both ends. A point
+ * of its own within a micrometer of a cut gives way to the cut, since a segment that short has
+ * no direction to speak of.
+ */
+function slice(points: Point[], runs: number[], from: number, to: number) {
+  const out = [pointAlong(points, runs, from)],
+    outRuns = [from];
+  for (let i = 0; i < points.length; i++)
+    if (runs[i] > from + 1e-6 && runs[i] < to - 1e-6) {
+      out.push(points[i]);
+      outRuns.push(runs[i]);
+    }
+  out.push(pointAlong(points, runs, to));
+  outRuns.push(to);
+  return { points: out, runs: outRuns };
+}
+
+/**
+ * Dashed ribbon: `on` meters painted, `off` meters gap, counted from the road's start, so a
+ * road drawn in pieces keeps the rhythm. `runs` gives how far along the road each point is,
+ * and `height(x, z, along)` the surface there.
+ */
 function dashes(
   mesh: MeshData,
   points: Point[],
+  runs: number[],
   width: number,
-  height: (x: number, z: number, i: number) => number,
+  height: (x: number, z: number, along: number) => number,
   color: Color,
   on: number,
   off: number,
@@ -126,24 +166,64 @@ function dashes(
   drape?: { terrain: Terrain; raise: number },
   layers: readonly [number, number] = paintLayers,
 ) {
-  let run = 0;
-  let current: Point[] = [];
-  // Where the current dash starts in `points`, so heights by index still line up.
-  let first = 0;
-  const flush = () => {
-    const start = first;
-    if (current.length > 1) ribbon(mesh, current, width, (x, z, j) => height(x, z, start + j), color, offset, drape, layers);
-    current = [];
-  };
-  for (let i = 0; i < points.length; i++) {
-    if (i) run += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
-    const painted = run % (on + off) < on;
-    if (painted) {
-      if (!current.length) first = i;
-      current.push(points[i]);
-    } else flush();
+  const period = on + off;
+  const first = runs[0],
+    last = runs[runs.length - 1];
+  for (let k = Math.floor(first / period); k * period < last; k++) {
+    const from = Math.max(first, k * period),
+      to = Math.min(last, k * period + on);
+    if (to - from < 1e-6) continue;
+    const dash = slice(points, runs, from, to);
+    ribbon(mesh, dash.points, width, (x, z, j) => height(x, z, dash.runs[j]), color, offset, drape, layers);
   }
-  flush();
+}
+
+/**
+ * Where a road crosses from one chunk (`size` meters square, counted from `origin`) into the
+ * next: its pieces, end to end, `from` and `to` meters along it, each inside chunk (ci, cj).
+ */
+export function edgePieces(edge: Pick<Edge, 'points' | 'lengths'>, size: number, origin: Point) {
+  const pieces: { from: number; to: number; ci: number; cj: number }[] = [];
+  const { points, lengths } = edge;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i];
+    const l0 = lengths[i - 1],
+      l1 = lengths[i];
+    if (l1 - l0 <= 0) continue;
+    // Where the segment crosses the chunks' grid lines, as fractions of the way along it.
+    const cuts = [0, 1];
+    for (const [p, q, o] of [
+      [a.x, b.x, origin.x],
+      [a.z, b.z, origin.z],
+    ]) {
+      if (p === q) continue;
+      const lo = Math.min(p, q),
+        hi = Math.max(p, q);
+      for (let k = Math.ceil((lo - o) / size); o + k * size <= hi; k++) {
+        const t = (o + k * size - p) / (q - p);
+        if (t > 0 && t < 1) cuts.push(t);
+      }
+    }
+    cuts.sort((x, y) => x - y);
+    for (let k = 1; k < cuts.length; k++) {
+      const t0 = cuts[k - 1],
+        t1 = cuts[k];
+      if (t1 - t0 < 1e-12) continue;
+      const mid = (t0 + t1) / 2;
+      const ci = Math.floor((a.x + (b.x - a.x) * mid - origin.x) / size),
+        cj = Math.floor((a.z + (b.z - a.z) * mid - origin.z) / size);
+      const to = t1 === 1 ? l1 : l0 + (l1 - l0) * t1;
+      const prev = pieces[pieces.length - 1];
+      if (prev && prev.ci === ci && prev.cj === cj) prev.to = to;
+      else pieces.push({ from: prev ? prev.to : 0, to, ci, cj });
+    }
+  }
+  if (!pieces.length) {
+    const p = points[0];
+    pieces.push({ from: 0, to: 0, ci: Math.floor((p.x - origin.x) / size), cj: Math.floor((p.z - origin.z) / size) });
+  }
+  return pieces;
 }
 
 export function deckHeight(edge: Edge, along: number) {
@@ -154,28 +234,37 @@ export function deckHeight(edge: Edge, along: number) {
   return edge.deck![i - 1] + (edge.deck![i] - edge.deck![i - 1]) * t;
 }
 
-/** Adds one road edge: ribbon, center lines and (for bridges) deck, rails and piers. */
-export function addRoad(mesh: MeshData, world: MillValley, edge: Edge) {
+/**
+ * Adds one road edge: ribbon, center lines and (for bridges) deck, rails and piers. With a
+ * `range`, only the stretch from `range.from` to `range.to` meters along it (one chunk's piece,
+ * see `edgePieces`); the pieces of a road meet exactly and together draw the whole road.
+ */
+export function addRoad(mesh: MeshData, world: MillValley, edge: Edge, range?: { from: number; to: number }) {
   const t = world.terrain;
   // Draped roads follow the terrain exactly wherever their corners are, so they only need
   // points where the road itself bends.
   const draped = !edge.deck && edge.kind !== Kind.Runway;
-  const points = densify(edge.points, edge.deck ? 8 : draped ? 30 : 5);
-  const raise = lift[edge.kind];
-  let runs: number[] = [];
-  if (edge.deck) {
-    let run = 0;
-    runs = points.map((p, i) => (i ? (run += Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z)) : 0));
+  let points = densify(edge.points, edge.deck ? 8 : draped ? 30 : 5);
+  let runs = runsOf(points);
+  const total = runs[runs.length - 1];
+  const from = range ? Math.max(0, range.from) : 0,
+    to = range ? Math.min(total, range.to) : total;
+  if (range) {
+    if (to - from < 1e-6) return;
+    ({ points, runs } = slice(points, runs, from, to));
   }
-  const surface = edge.deck
-    ? (_x: number, _z: number, i: number) => deckHeight(edge, runs[i])
-    : (x: number, z: number) => t.heightAt(x, z) + raise;
+  const raise = lift[edge.kind];
+  const ground = (x: number, z: number) => t.heightAt(x, z) + raise;
+  const surface = edge.deck ? (_x: number, _z: number, i: number) => deckHeight(edge, runs[i]) : ground;
+  // The surface `along` meters down the road, for paint cut between the road's own points.
+  const surfaceAlong = edge.deck ? (_x: number, _z: number, along: number) => deckHeight(edge, along) : ground;
   const color = roadColor(edge);
   // Roads on the ground follow every crease of the terrain; bridge decks run straight.
   const drape = draped ? { terrain: t, raise } : undefined;
   const paint = drape && { terrain: t, raise: raise + 0.02 };
   ribbon(mesh, points, edge.width, surface, color, 0, drape);
   const lineHeight = (x: number, z: number, i = 0) => surface(x, z, i) + 0.02;
+  const paintAlong = (x: number, z: number, along: number) => surfaceAlong(x, z, along) + 0.02;
   const paved = !edge.unpaved;
   const lines = laneLines(edge);
   const multiLane = edge.lanes[0] > 1 || edge.lanes[1] > 1;
@@ -193,39 +282,60 @@ export function addRoad(mesh: MeshData, world: MillValley, edge: Edge) {
   // road's own points can be 30 m apart, too far for 3 m dashes).
   if (paved && (edge.kind <= Kind.Residential || edge.kind === Kind.Link) && lines.dashes.length) {
     const fine = densify(points, 1);
-    let run = 0;
-    const fineRuns = fine.map((p, i) => (i ? (run += Math.hypot(p.x - fine[i - 1].x, p.z - fine[i - 1].z)) : 0));
-    const fineHeight = (x: number, z: number, i: number) => (edge.deck ? deckHeight(edge, fineRuns[i]) : surface(x, z, i)) + 0.02;
-    for (const at of lines.dashes) dashes(mesh, fine, 0.14, fineHeight, 0xe8e6df, 3, 9, at, paint);
+    const fineRuns = runsOf(fine, from);
+    for (const at of lines.dashes) dashes(mesh, fine, fineRuns, 0.14, paintAlong, 0xe8e6df, 3, 9, at, paint);
   }
-  if (edge.kind === Kind.Runway) addRunwayMarks(mesh, points, edge.width, lineHeight);
-  if (edge.deck) addBridge(mesh, world, edge, points, runs);
+  // Whether this piece holds the road's ends (its length and our sum of it may differ in the last bit).
+  const start = from < 1e-6,
+    end = to > total - 1e-6;
+  if (edge.kind === Kind.Runway) addRunwayMarks(mesh, edge, points, runs, lineHeight, paintAlong, start, end);
+  if (edge.deck) addBridge(mesh, world, edge, points, runs, start ? -Infinity : from, end ? Infinity : to);
 }
 
-function addRunwayMarks(mesh: MeshData, points: Point[], width: number, height: (x: number, z: number) => number) {
+/**
+ * The runway's centerline dashes and edge lines along `points` (its piece), and the threshold
+ * "piano keys" at whichever of its ends the piece includes.
+ */
+function addRunwayMarks(
+  mesh: MeshData,
+  edge: Edge,
+  points: Point[],
+  runs: number[],
+  height: (x: number, z: number) => number,
+  heightAlong: (x: number, z: number, along: number) => number,
+  start: boolean,
+  end: boolean,
+) {
   const white = 0xf2f0e8;
-  dashes(mesh, densify(points, 3), 0.9, height, white, 30, 20);
+  const width = edge.width;
+  const fine = densify(points, 3);
+  dashes(mesh, fine, runsOf(fine, runs[0]), 0.9, heightAlong, white, 30, 20);
   ribbon(mesh, points, 0.6, height, white, width / 2 - 1, undefined, paintLayers);
   ribbon(mesh, points, 0.6, height, white, -width / 2 + 1, undefined, paintLayers);
   // Threshold "piano keys" at both ends.
-  const [a, b] = [points[0], points[points.length - 1]];
+  const [a, b] = [edge.points[0], edge.points[edge.points.length - 1]];
   const length = Math.hypot(b.x - a.x, b.z - a.z);
   const u = { x: (b.x - a.x) / length, z: (b.z - a.z) / length };
-  for (const [start, dir] of [
-    [a, 1],
-    [b, -1],
+  for (const [at, dir, here] of [
+    [a, 1, start],
+    [b, -1, end],
   ] as const) {
+    if (!here) continue;
     for (let k = -5; k <= 5; k++) {
       if (k === 0) continue;
       const off = k * (width / 13);
-      const p0 = { x: start.x + u.x * dir * 8, z: start.z + u.z * dir * 8 };
-      const p1 = { x: start.x + u.x * dir * 38, z: start.z + u.z * dir * 38 };
+      const p0 = { x: at.x + u.x * dir * 8, z: at.z + u.z * dir * 8 };
+      const p1 = { x: at.x + u.x * dir * 38, z: at.z + u.z * dir * 38 };
       ribbon(mesh, [p0, p1], 1.1, height, white, off * dir, undefined, paintLayers);
     }
   }
 }
 
-function addBridge(mesh: MeshData, world: MillValley, edge: Edge, points: Point[], runs: number[]) {
+/**
+ * A bridge's railings and underside along `points` (`runs` meters along it), and its piers from
+ * `from` up to `to` meters along, so a bridge drawn in pieces gets each pier once.
+ */
+function addBridge(mesh: MeshData, world: MillValley, edge: Edge, points: Point[], runs: number[], from: number, to: number) {
   // Wooden railings on trail and dirt bridges, concrete on roads.
   const rustic = edge.unpaved || edge.kind >= Kind.Track;
   const rail = rustic ? 0x8a6440 : 0xb9b4a8,
@@ -271,13 +381,11 @@ function addBridge(mesh: MeshData, world: MillValley, edge: Edge, points: Point[
       [0, -1, 0],
     );
   }
-  // Piers every 30 m down to the ground or the bay floor.
-  let next = 15;
-  for (let i = 0; i < points.length; i++) {
-    if (runs[i] < next || runs[i] > edge.length - 10) continue;
-    next += 30;
-    const p = points[i];
-    const top = deckHeight(edge, runs[i]) - 0.6;
+  // Piers every 30 m down to the ground or the bay floor, from 15 m in to 10 m short of the end.
+  for (let along = 15; along <= edge.length - 10; along += 30) {
+    if (along < from || along >= to) continue;
+    const p = pointAlong(points, runs, along);
+    const top = deckHeight(edge, along) - 0.6;
     const ground = Math.min(world.terrain.heightAt(p.x, p.z), 0) - 0.5;
     if (top - ground < 1.5) continue;
     mesh.box(p.x, (top + ground) / 2, p.z, Math.min(edge.width * 0.6, 4), top - ground, 1.2, pier);
