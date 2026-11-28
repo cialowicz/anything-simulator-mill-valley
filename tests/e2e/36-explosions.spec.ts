@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, standBeforeCar, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -15,20 +15,11 @@ test('shoot an NPC car until it burns and blows up in a fireball', async ({ page
   await startPlaying(page, browserName);
   await page.keyboard.press('2');
   await advanceTime(page, 160);
-  // Stand 10 m down the road from the nearest car, facing it; it's one shot from stalling.
-  const carId = await page.evaluate(() => {
-    const { game, traffic, world } = (window as unknown as { simulator: Sim }).simulator;
-    const w = game.walker;
-    const car = [...traffic.cars].filter((c) => c.width > 1.2).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
-    car.stunned = 1e9;
-    car.speed = 0;
-    car.health = 10;
-    const p = traffic.pointAt(car.edge, car.forward, car.s + 10, car.lane);
-    const y = world.ground(p.x, p.z, car.y + 3).y;
-    Object.assign(w, { x: p.x, z: p.z, y, yaw: Math.atan2(-(car.x - p.x), -(car.z - p.z)) });
-    game.lookPitch = Math.atan2(car.y + 0.7 - (y + 1.5), Math.hypot(car.x - p.x, car.z - p.z));
-    return car.id;
-  });
+  // Stand 10 m down the road from one of the nearest cars, facing it; it's one shot from stalling.
+  const carId = await standBeforeCar(page);
+  await page.evaluate((id) => {
+    (window as unknown as { simulator: Sim }).simulator.traffic.cars.find((c) => c.id === id)!.health = 10;
+  }, carId);
   await advanceTime(page, 300);
   await page.mouse.down();
   await advanceTime(page, 100);
