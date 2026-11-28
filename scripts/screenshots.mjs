@@ -1107,12 +1107,12 @@ try {
     for (const context of browser.contexts()) await context.close();
   }
 } finally {
-  await browser?.close();
+  // The servers first: closing a browser that had LAN pages open can hang.
   server?.kill();
   lan?.kill();
+  await Promise.race([browser?.close(), new Promise((r) => setTimeout(r, 10_000))]);
   rmSync(dist, { recursive: true, force: true });
 }
-if (failed) {
-  console.error(`${failed} shot(s) failed.`);
-  process.exit(1);
-}
+if (failed) console.error(`${failed} shot(s) failed.`);
+// Exit even if a closed page left something holding the event loop open.
+process.exit(failed ? 1 : 0);
