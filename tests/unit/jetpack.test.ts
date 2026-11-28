@@ -108,9 +108,10 @@ describe('the jet pack in the air', () => {
 });
 
 describe('wearing the jet pack', () => {
-  const rack = { x: 0, z: -6, yaw: 0 };
+  const rack = { name: 'Airfield', x: 0, z: -6, yaw: 0 };
+  const far = { name: 'Hill', x: 200, z: 200, yaw: 0 };
   const game = () => {
-    const sim = new Simulation(flatWorld({ surface: 'pavement' }), { ...testLayout(), jetpackRack: rack });
+    const sim = new Simulation(flatWorld({ surface: 'pavement' }), { ...testLayout(), jetpackRacks: [rack, far] });
     sim.resume();
     return sim;
   };
@@ -129,6 +130,45 @@ describe('wearing the jet pack', () => {
     expect(sim.jetpack!.pack.fuel).toBe(1);
     expect(sim.jetpack!.home).toBe(false);
     expect(sim.mode).toBe('foot');
+  });
+
+  it('straps on from whichever rack you are beside, leaving only that one empty', () => {
+    const sim = game();
+    expect([sim.rackHolds(0), sim.rackHolds(1)]).toEqual([true, true]);
+    Object.assign(sim.walker, { x: far.x, z: far.z + 1.5 });
+    sim.interact();
+    expect(sim.jetpack!.worn).toBe(true);
+    expect([sim.rackHolds(0), sim.rackHolds(1)]).toEqual([true, false]);
+  });
+
+  it("sends the pack you left behind home when you take another rack's", () => {
+    const sim = game();
+    strapOn(sim);
+    Object.assign(sim.walker, { x: 100, z: 100 });
+    hold(sim, [], 0.2);
+    sim.toggleGear();
+    Object.assign(sim.walker, { x: far.x, z: far.z + 1.5 });
+    sim.jetpack!.pack.fuel = 0.2;
+    sim.interact();
+    expect(sim.jetpack!.worn).toBe(true);
+    expect(sim.jetpack!.pack.fuel).toBe(1);
+    expect(sim.jetpack!.at).toBeNull();
+    expect([sim.rackHolds(0), sim.rackHolds(1)]).toEqual([true, false]);
+  });
+
+  it('hangs it up with G beside a rack, refueled, ready to strap on again', () => {
+    const sim = game();
+    strapOn(sim);
+    sim.jetpack!.pack.fuel = 0.3;
+    Object.assign(sim.walker, { x: far.x + 1.5, z: far.z });
+    hold(sim, [], 0.2);
+    sim.toggleGear();
+    expect(sim.jetpack!.worn).toBe(false);
+    expect(sim.jetpack!.at).toBeNull();
+    expect([sim.rackHolds(0), sim.rackHolds(1)]).toEqual([true, true]);
+    sim.interact();
+    expect(sim.jetpack!.pack.fuel).toBe(1);
+    expect(sim.rackHolds(1)).toBe(false);
   });
 
   it("puts weapons away and won't draw one while it's on", () => {
@@ -154,6 +194,7 @@ describe('wearing the jet pack', () => {
     Object.assign(sim.walker, { x: 50, z: 500 });
     hold(sim, [], 0.5);
     expect(sim.jetpack!.at).toBeNull();
+    expect(sim.rackHolds(0)).toBe(true);
     expect(sim.jetpack!.home).toBe(true);
     expect(sim.jetpack!.pack.fuel).toBe(1);
   });

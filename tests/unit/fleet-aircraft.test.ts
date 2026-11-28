@@ -1,9 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseMap, type MapJson } from '../../src/world/map';
+import { closestOnSegment, parseMap, type MapJson } from '../../src/world/map';
+import { allAirfieldProps } from '../../src/world/solids';
+import { baseFrame } from '../../src/world/military-base';
 import { Forest } from '../../src/world/trees';
 import { layOutParks, ParkObstacles } from '../../src/world/parks';
-import { millValleyLayout } from '../../src/gameplay/fleet';
+import { jetpackPlaces, millValleyLayout } from '../../src/gameplay/fleet';
+import { activityMap } from '../../src/gameplay/activity-map';
+import { garageSpots } from '../../src/gameplay/garage';
+import { shopSpots } from '../../src/gameplay/shops';
+import { storyMap, townSafeAreas } from '../../src/gameplay/story-map';
+import { streetlightSpots } from '../../src/world/street';
 import { specs, type ModelId, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { flightCourses } from '../../src/gameplay/challenges';
 import { Helicopter } from '../../src/physics/helicopter';
@@ -115,5 +122,105 @@ describe('aircraft around town', () => {
         expect(p.crashed, id).toBe(false);
         expect(Math.abs(Math.asin(p.body.forward.y)), id).toBeLessThan((4 * Math.PI) / 180);
       }
+  });
+});
+
+describe('the jet pack racks around town', () => {
+  const racks = layout.jetpackRacks!;
+  const R = 1.5;
+  const map = activityMap(world, layout);
+  const story = storyMap(world, layout, garageSpots(world), townSafeAreas(world));
+  const people: { x: number; z: number }[] = [map.maya, map.gio, map.lou, map.dana, map.ruiz, map.ortiz, map.mara, map.jo, map.wren, map.kestrel, map.swift, ...Object.values(story.characters)];
+  const furniture = [...streetlightSpots(world), ...shopSpots(world), ...garageSpots(world).map((g) => g.sign)];
+
+  it('stands one at the airfield and one near each of the places', () => {
+    expect(racks.map((r) => r.name)).toEqual(['Richardson Bay Airfield', ...jetpackPlaces.map((p) => p.name)]);
+    expect(jetpackPlaces.map((p) => p.name)).toEqual([
+      'Downtown',
+      'Old Mill Elementary',
+      'Edna Maguire Elementary',
+      'Tam Valley Elementary',
+      'Strawberry Point School',
+      'Mill Valley Middle School',
+      'Tamalpais High School',
+      'Sycamore Park',
+      'Boyle Park',
+      'Horse Hill',
+      'Angel Island',
+      'Hawk Hill',
+      'Gardner Lookout',
+    ]);
+    for (const p of jetpackPlaces) {
+      const r = racks.find((r) => r.name === p.name)!;
+      expect(Math.hypot(r.x - p.near.x, r.z - p.near.z), p.name).toBeLessThanOrEqual(p.within);
+    }
+    expect(world.ground(racks[11].x, racks[11].z, 1e4).y).toBeGreaterThan(220);
+  });
+
+  it.each(['Richardson Bay Airfield', ...jetpackPlaces.map((p) => p.name)])("stands %s's on open, level ground, clear of everything", (name) => {
+    const r = racks.find((r) => r.name === name)!;
+    const y = world.ground(r.x, r.z, 1e4).y;
+    expect(y).toBeGreaterThan(world.waterLevel + 0.5);
+    for (let k = 0; k < 16; k++) {
+      const x = r.x + Math.cos((k * Math.PI) / 8) * R,
+        z = r.z + Math.sin((k * Math.PI) / 8) * R;
+      expect(Math.abs(world.ground(x, z, 1e4).y - y), `level at ${k}`).toBeLessThanOrEqual(0.4);
+      expect(world.roadAt(x, z), `road at ${k}`).toBeFalsy();
+    }
+    expect(world.onRunway(r.x, r.z)).toBe(false);
+    expect(world.solid(r.x, r.z, R, y + 0.2, y + 2)).toBeNull();
+    expect(forest.clutter(r.x, r.z, R)).toBe(false);
+    for (const piece of parks.pieces) expect(Math.hypot(piece.x - r.x, piece.z - r.z), piece.kind).toBeGreaterThan(R);
+    for (const f of furniture) expect(Math.hypot(f.x - r.x, f.z - r.z), 'street furniture').toBeGreaterThan(1.5);
+    for (const v of layout.vehicles) expect(Math.hypot(v.x - r.x, v.z - r.z), v.id).toBeGreaterThan(reach(v.model) + 1.5);
+    for (const who of people) if (who !== map.swift) expect(Math.hypot(who.x - r.x, who.z - r.z), 'person').toBeGreaterThan(R);
+    for (const other of racks) if (other !== r) expect(Math.hypot(other.x - r.x, other.z - r.z), other.name).toBeGreaterThan(50);
+    for (const c of courses) if (c.target) expect(Math.hypot(c.target.x - r.x, c.target.z - r.z), c.id).toBeGreaterThan(c.target.radius + R);
+  });
+});
+
+describe("room on Richardson Bay Airfield's apron", () => {
+  const arrival = layout.places.find((p) => p.name === 'Richardson Bay Airfield')!.place;
+  const map = activityMap(world, layout);
+  const from = (q: { x: number; z: number }) => Math.hypot(q.x - arrival.x, q.z - arrival.z);
+  const vehicle = (id: string) => layout.vehicles.find((v) => v.id === id)!;
+
+  it('has only the A-37B within 15 m of where you arrive', () => {
+    expect(layout.vehicles.filter((v) => from(v) < 15).map((v) => v.id)).toEqual(['jet']);
+    for (const q of [layout.jetpackRacks![0], map.swift, map.kestrel]) expect(from(q)).toBeGreaterThanOrEqual(15);
+    expect(from(vehicle('suv'))).toBeLessThan(30);
+  });
+
+  it('spreads the helicopter, gyrocopter and rack at least 12 m apart', () => {
+    const spots = [vehicle('heli'), vehicle('gyro'), layout.jetpackRacks![0]];
+    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) expect(Math.hypot(spots[i].x - spots[j].x, spots[i].z - spots[j].z), `${i} ${j}`).toBeGreaterThanOrEqual(12);
+  });
+});
+
+describe("Richardson Bay Airfield's windsock", () => {
+  const field = world.airfield;
+  const frame = baseFrame(field);
+  const [a, b] = field.centerline;
+  const middle = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+  const socks = allAirfieldProps(world).filter((p) => p.kind === 'windsock' && Math.hypot(p.x - middle.x, p.z - middle.z) < 450);
+  const hercules = (specs.cargo as PlaneSpec).wingspan / 2;
+
+  it('stands in the grass, where a Hercules taxis and rolls past it with 2 m to spare', () => {
+    expect(socks).toHaveLength(1);
+    const sock = socks[0];
+    for (const way of [field.centerline, ...field.taxiways])
+      for (let i = 1; i < way.length; i++) expect(closestOnSegment(sock.x, sock.z, way[i - 1], way[i]).distance).toBeGreaterThan(hercules + 2);
+    // Between the runway and the apron's side of the field.
+    expect(frame.local(sock.x, sock.z).s).toBeGreaterThan(field.width / 2);
+  });
+
+  it("is out of every apron airplane's way straight to the runway", () => {
+    const at = frame.local(socks[0].x, socks[0].z);
+    for (const v of layout.vehicles) {
+      const s = specs[v.model];
+      const p = frame.local(v.x, v.z);
+      if (s.kind !== 'plane' || s.rotor || Math.abs(p.t) > 200 || p.s < 0 || p.s > 250) continue;
+      expect(Math.abs(p.t - at.t), v.id).toBeGreaterThan(s.wingspan / 2 + 2);
+    }
   });
 });

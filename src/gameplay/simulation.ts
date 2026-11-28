@@ -467,11 +467,11 @@ export class Simulation {
    */
   air: MovingAir | null = null;
   /**
-   * The jet pack at Richardson Bay Airfield (specs/43-flight-challenges.md#the-jet-pack):
-   * whether you wear it, whether it hangs on its rack (`home`), where it stands when set down
-   * (`at`), and its thrust, lean and fuel. Null without a rack.
+   * The jet pack you have out (specs/43-flight-challenges.md#the-jet-pack): whether you wear
+   * it, whether every pack hangs on its rack (`home`), the rack yours came off (`from`), where
+   * it stands when set down (`at`), and its thrust, lean and fuel. Null without a rack.
    */
-  readonly jetpack: { worn: boolean; home: boolean; at: { x: number; y: number; z: number; yaw: number } | null; pack: JetPack } | null;
+  readonly jetpack: { worn: boolean; home: boolean; from: number; at: { x: number; y: number; z: number; yaw: number } | null; pack: JetPack } | null;
   /** The officers on duty at the police station. */
   police?: PoliceForce;
   /** Pull-overs, chases and jail. */
@@ -617,7 +617,7 @@ export class Simulation {
       glide: null,
       grapple: null,
     };
-    this.jetpack = layout.jetpackRack ? { worn: false, home: true, at: null, pack: newPack() } : null;
+    this.jetpack = layout.jetpackRacks?.length ? { worn: false, home: true, from: 0, at: null, pack: newPack() } : null;
     this.vehicles = layout.vehicles.map((spot) => {
       const entry = this.build(spot);
       this.byId.set(spot.id, entry);
@@ -1099,8 +1099,8 @@ export class Simulation {
       const vehicle = who && this.nearby();
       // A jet pack within reach (specs/43-flight-challenges.md#the-jet-pack), unless someone to talk to is closer.
       const pack = this.packNear();
-      if (who && !(vehicle && this.distanceTo(vehicle) < who.distance) && !(pack !== null && pack < who.distance)) return this.onTalk?.(who.id);
-      if (pack !== null) return this.strapOn();
+      if (who && !(vehicle && this.distanceTo(vehicle) < who.distance) && !(pack && pack.distance < who.distance)) return this.onTalk?.(who.id);
+      if (pack) return this.strapOn(pack.rack);
       const spot = this.nearbySpot();
       if (spot) return this.onVisit?.(spot);
       const target = this.nearby();
@@ -1800,7 +1800,9 @@ export class Simulation {
     if (this.mode === 'foot' && this.jetpack?.worn && !this.paused) {
       const w = this.walker;
       if (w.jet || w.airborne || w.tumble || w.getUp < 1) return this.message('Land first to take off the jet pack', 1.5);
-      return this.setPackDown();
+      if (this.rackNear() === null) return this.setPackDown();
+      this.hangPack();
+      return this.message('Jet pack hung on the rack, refueled', 2);
     }
     const p = this.plane;
     if (this.paused || !p || this.mode === 'passenger' || p.crashed) return;
@@ -2465,22 +2467,49 @@ export class Simulation {
     this.moveTo(p, dt);
   }
 
-  /** How far the jet pack within reach is (on its rack, or set down), or null when none is or you wear it. */
-  packNear(): number | null {
-    const j = this.jetpack,
-      rack = this.layout.jetpackRack;
-    if (!j || j.worn || this.mode !== 'foot' || !rack) return null;
-    const w = this.walker;
-    const at = j.at ?? (j.home ? rack : null);
-    if (!at) return null;
-    const d = Math.hypot(at.x - w.x, at.z - w.z);
-    return d <= jetpackRules.reach ? d : null;
+  /** Whether rack `i` has a pack hanging on it: all do but the one whose pack is out. */
+  rackHolds(i: number) {
+    const j = this.jetpack;
+    return Boolean(j && (j.home || i !== j.from));
   }
 
-  /** Straps on the jet pack within reach: from its rack, full of fuel. */
-  private strapOn() {
+  /** The nearest rack within reach of you on foot, of those `wanted`, and how far it is; or null. */
+  private rackWithin(wanted: (i: number) => boolean) {
+    const w = this.walker;
+    let best: { rack: number; distance: number } | null = null;
+    for (const [rack, r] of (this.layout.jetpackRacks ?? []).entries()) {
+      const distance = Math.hypot(r.x - w.x, r.z - w.z);
+      if (distance <= (best?.distance ?? jetpackRules.reach) && wanted(rack)) best = { rack, distance };
+    }
+    return best;
+  }
+
+  /** The rack you could hang your jet pack on with G, or null: standing beside one, wearing it. */
+  rackNear(): number | null {
+    const j = this.jetpack,
+      w = this.walker;
+    if (!j?.worn || this.mode !== 'foot' || w.jet || w.airborne) return null;
+    return this.rackWithin(() => true)?.rack ?? null;
+  }
+
+  /** The jet pack within reach (on a rack, or set down: `rack` null), or null when none is or you wear one. */
+  packNear(): { rack: number | null; distance: number } | null {
+    const j = this.jetpack;
+    if (!j || j.worn || this.mode !== 'foot') return null;
+    const w = this.walker;
+    const onRack = this.rackWithin((i) => this.rackHolds(i));
+    const down = j.at ? Math.hypot(j.at.x - w.x, j.at.z - w.z) : Infinity;
+    return down <= Math.min(jetpackRules.reach, onRack?.distance ?? Infinity) ? { rack: null, distance: down } : onRack;
+  }
+
+  /** Straps on a jet pack: off rack `rack`, full of fuel, or with null, the one you set down. */
+  private strapOn(rack: number | null) {
     const j = this.jetpack!;
-    if (j.home) j.pack = newPack();
+    if (rack !== null) {
+      // The pack you left behind, if any, is back on its own rack.
+      j.pack = newPack();
+      j.from = rack;
+    }
     j.worn = true;
     j.home = false;
     j.at = null;
@@ -2489,6 +2518,16 @@ export class Simulation {
     const w = this.walker;
     w.swing = w.fling = w.flight = w.glide = w.grapple = w.jet = null;
     this.message('Space full thrust · Shift hover · WASD lean · G takes it off', 3);
+  }
+
+  /** Puts your jet pack back on its rack, refueled. */
+  private hangPack() {
+    const j = this.jetpack!;
+    j.worn = false;
+    j.home = true;
+    j.at = null;
+    j.pack = newPack();
+    this.walker.jet = null;
   }
 
   /** Takes off the jet pack and stands it where you are. */
@@ -2527,9 +2566,8 @@ export class Simulation {
     if (this.mode !== 'foot') this.travel(start);
     j.worn = false;
     this.place(start);
-    j.at = null;
-    j.home = true;
-    this.strapOn();
+    // A full one off the airfield's rack.
+    this.strapOn(0);
     const w = this.walker;
     if (start.y !== undefined) {
       w.y = start.y;

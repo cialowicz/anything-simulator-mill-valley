@@ -192,4 +192,24 @@ test('fly the jet pack: Swift starts the Runway Rings, Space lifts off and burns
   await advanceTime(page, 200);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.jetpack!.worn)).toBe(false);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.jetpack!.at)).not.toBeNull();
+  // Another rack, on top of Angel Island: E straps on its full pack, and G hangs it back up.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const rack = game.layout.jetpackRacks!.find((r) => r.name === 'Angel Island')!;
+    game.travel({ x: rack.x + 1.6, z: rack.z, yaw: Math.PI / 2 });
+  });
+  await advanceTime(page, 600);
+  await expect(page.locator('#prompt')).toHaveText('E · Strap on the jet pack');
+  await page.keyboard.press('e');
+  await advanceTime(page, 200);
+  await expect(page.locator('#mode')).toHaveText(/Jet pack/);
+  await page.evaluate(() => ((window as unknown as { simulator: Sim }).simulator.game.jetpack!.pack.fuel = 0.5));
+  await advanceTime(page, 200);
+  await expect(page.locator('#prompt')).toHaveText('G · Hang it on the rack');
+  await page.keyboard.press('g');
+  await advanceTime(page, 200);
+  expect(await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    return [game.jetpack!.worn, game.jetpack!.home, game.jetpack!.pack.fuel];
+  })).toEqual([false, true, 1]);
 });

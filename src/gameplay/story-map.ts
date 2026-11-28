@@ -80,6 +80,7 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
   const arrival = (name: string) => layout.places.find((pl) => pl.name === name)?.place ?? start;
   const taken: { x: number; z: number; r: number }[] = [
     ...layout.vehicles.map((v) => ({ x: v.x, z: v.z, r: 4 })),
+    ...(layout.jetpackRacks ?? []).map((r) => ({ x: r.x, z: r.z, r: 4 })),
     // People stand back from where you arrive, so E there still means "get in".
     ...layout.places.map((pl) => ({ x: pl.place.x, z: pl.place.z, r: 5 })),
   ];

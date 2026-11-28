@@ -1,6 +1,6 @@
 # Flight challenges
 
-**Status** — Phase 1 (the hang glider, Gardner Lookout and the challenge framework) implemented. Phase 2 (the gyrocopter and Kestrel's challenges at Richardson Bay Airfield) implemented. Phase 3 (the jet pack and Swift's challenges) implemented, awaiting the check-in.
+**Status** — Phase 1 (the hang glider, Gardner Lookout and the challenge framework) implemented. Phase 2 (the gyrocopter and Kestrel's challenges at Richardson Bay Airfield) implemented. Phase 3 (the jet pack and Swift's challenges) implemented, with racks around town and a roomier apron added after its check-in.
 
 Short flying tests, each set for one small aircraft. You fly rings, pop balloons, ride thermals and land on targets for points, and earn bronze, silver and gold medals. The courses, people and names are made for Mill Valley; only the kinds of tests are familiar ones.
 
@@ -47,7 +47,7 @@ A flex-wing hang glider with an open frame: a swept delta wing, a triangular con
 
 An open, two-seat gyrocopter (an autogyro) at Richardson Bay Airfield. Its long two-bladed rotor on a mast overhead isn't driven by the engine: air flowing up through it keeps it turning, and the turning rotor carries the weight. An engine behind the seats drives a three-bladed pusher propeller. There's a slim, open pod with a windscreen, tandem seats, a tail boom to a fin with a rudder, and three wheels.
 
-- **Where it is.** Parked on Richardson Bay Airfield's apron, its rotor still, beside the other aircraft, clear of them and off the runway. Like any vehicle, it goes home once it's out of sight.
+- **Where it is.** Parked on Richardson Bay Airfield's apron, its rotor still, on the runway side of the flight line, clear of the other aircraft and off the runway. Like any vehicle, it goes home once it's out of sight.
 - **Kestrel**, the gyro instructor, stands on the apron beside it with a blue **?** over him while he has challenges for you. You arrive at Richardson Bay Airfield within sight of him.
 - **Flying it.** It flies like the airplanes: the yoke or mouse aim, **W**/**S** throttle, **A**/**D** the rudder in the air and the nose wheel on the ground, **Space** the brakes, **E** to get out or bail out.
 - **The rotor.**
@@ -67,19 +67,40 @@ An open, two-seat gyrocopter (an autogyro) at Richardson Bay Airfield. Its long 
 - **Seen by you and others.** You're drawn sitting in the front seat, behind the windscreen, from outside. The rotor turns as fast as it spins and the propeller with the engine. Other players see both turning while someone flies it.
 - **Sound.** A small four-cylinder engine through the pusher propeller, a little higher and quicker than the Super Cub's, and the wind.
 
+## The airfield's apron
+
+Richardson Bay Airfield's apron has room around where you arrive. Only the A-37B, whose door you're beside, and Pilot Lou are within 15 m.
+
+- **In front of you, on the runway side:** the jet pack's rack with Swift, and further along the gyrocopter with Kestrel.
+- **Behind you, at the back of the apron:** your waiting SUV, and further along the MD 500.
+- The windsock stands in the middle of the grass between the runway and the parallel taxiway, 120 m along from the runway's middle, so a Hercules taxis and rolls past it and no airplane meets it on its way from the apron.
+- The helicopter, gyrocopter and rack stand at least 12 m apart. The rest of the flight line (the Cessna, the Hercules and the [detachment](39-military-vehicles.md)) stands as before.
+
 ## The jet pack
 
 A jet pack you wear on your back: two silver fuel tanks on a frame with shoulder straps, a nozzle under each tank pointing down, and a grip in each hand. You stay on foot while you wear it, so you walk, look and turn as usual, and fly by burning it.
 
-- **Where it is.** On a rack on Richardson Bay Airfield's apron, a frame on legs with the jet pack hanging on it, near where you arrive. **Swift**, the jet pack instructor, stands beside it with a blue **?** over her while she has challenges for you.
-- **Putting it on.** Walk up to the rack (or to a jet pack you set down) and press **E**: "E · Strap on the jet pack". From the rack it comes full of fuel. Any weapon is put away, and while you wear it your hands are on the grips: **1**–**5** don't draw a weapon, and a superhero's movement powers (Steelsuit's flight, the cape glide, web swinging, Mr. Hangreen's leap) give way to the pack. Space burns it instead.
-- **Taking it off.** Standing on the ground, **G** unstraps it and sets it down upright where you stand. Getting into a vehicle or fast-traveling sets it down where you were. A jet pack set down goes back to its rack, refueled, once you're more than 400 m from it or when a challenge needs it. The rack stands empty while it's out.
+- **Where they are.** Jet packs hang on racks, a frame on legs, around town. Each stands on open, level ground near its place, clear of buildings, trees, roads, parked vehicles, street furniture and people:
+
+  | Rack | Near |
+  | --- | --- |
+  | Richardson Bay Airfield | On the apron, in front of you as you arrive. **Swift**, the jet pack instructor, stands beside this one with a blue **?** over her while she has challenges for you. |
+  | Downtown | Lytton Square |
+  | Schools | Old Mill, Edna Maguire, Tam Valley and Strawberry Point elementary schools, Mill Valley Middle School and Tamalpais High School |
+  | Parks | Sycamore Park and Boyle Park |
+  | Hilltops | Horse Hill, the top of Angel Island (Mount Caroline Livermore), Hawk Hill and Gardner Lookout |
+- **Putting it on.** Walk up to a rack with a pack on it (or to a jet pack you set down) and press **E**: "E · Strap on the jet pack". From a rack it comes full of fuel. Any weapon is put away, and while you wear it your hands are on the grips: **1**–**5** don't draw a weapon, and a superhero's movement powers (Steelsuit's flight, the cape glide, web swinging, Mr. Hangreen's leap) give way to the pack. Space burns it instead.
+- **One pack out at a time.** The rack you took yours from stands empty while it's out. Take a pack from another rack and the one you left behind goes back to its own.
+- **Taking it off.** Standing on the ground, **G** unstraps it.
+  - Within 2.5 m of any rack, it's hung up: it goes back to its rack, refueled, so **E** straps on a full one. The HUD offers "G · Hang it on the rack" there once you've burned some fuel.
+  - Anywhere else, it's set down upright where you stand. Getting into a vehicle or fast-traveling sets it down where you were.
+  - A jet pack set down goes back to its rack, refueled, once you're more than 400 m from it or when a challenge needs it.
 - **Flying.**
   - **Space** burns it at full thrust, 1.5 times your weight: you climb. **Shift** hovers: it burns as hard as it takes (up to full) to stop you climbing or sinking, settling you at your height while you drift on across. Let go of both and it stops: you fall. With both held, it burns full. The thrust builds up and dies away over a quarter of a second.
   - **W**, **A**, **S** and **D** lean you (and the thrust) forward, left, back and right, up to 25°, at 100° a second. Let go and you straighten up at 60° a second. Leaning, the thrust pushes you that way. The mouse turns you, as on foot.
   - The air drags on you: you fall no faster than about 40 m/s (90 mph), and full thrust leaning full forward tops out near 30 m/s. During a challenge the drag is against the moving air, so a wind pushes you along.
   - On the ground you walk and run as usual; Space lifts you off.
-  - **Fuel.** A full tank lasts 150 s at full thrust and 225 s hovering still, plenty for any challenge flown near par. With none left it won't burn. Strapping it on at the rack fills it.
+  - **Fuel.** A full tank lasts 150 s at full thrust and 225 s hovering still, plenty for any challenge flown near par. With none left it won't burn. Strapping on a pack from a rack gives you a full one.
   - **Landing** is coming down onto the ground, a roof or a deck. Touch down faster than a jump lands and it hurts as a fall does. Over 12 m/s you're knocked flat (out of the pack's control until you get up, still wearing it).
   - **Water.** Down into the water, you swim. The pack won't burn in the water, and starts again once you're out.
   - Buildings stop you and you slide along them, as when walking. You fly no higher than 1,500 m above the sea.
@@ -188,6 +209,8 @@ A **Flight challenges** section lists each challenge with its best score and med
 | Courses are flyable | For each glider challenge, every ring and balloon stands in open air clear of the terrain (at least 15 m above the ground), and the target lies on level, open ground (no more than 1.5 m of rise across it, with no trees or buildings), within a glide of the last ring. A scripted pilot, riding the thermals when it's too low, flies every ring and lands without a crash (the Thermal Climb: reaches the height with a medal). |
 | Saving | Best scores load back. Unknown challenges, fractional or out-of-range scores, and medals that don't match the score are dropped. |
 | Talking to Wren | She lists the three challenges, and picking one puts you in the glider at its start with the challenge running. |
+| Room on the apron (`fleet-aircraft.test.ts`) | Apart from the A-37B, no vehicle, rack or flight instructor is within 15 m of the airfield's arrival. The helicopter, gyrocopter and rack are at least 12 m apart. The SUV is within 30 m of the arrival. |
+| The windsock (`fleet-aircraft.test.ts`) | It stands beside the runway on the apron's side, more than a Hercules's half wingspan and 2 m from the runway's and every taxiway's centerline, and that far to the side of every apron airplane's way straight ahead. |
 | Gyro on the apron (`gyrocopter.test.ts`) | The gyrocopter is parked on Richardson Bay Airfield's apron, off the runway, its rotor disc clear of every other parked vehicle. Kestrel stands within 15 m of it and within 60 m of the airfield's arrival. |
 | Gyro numbers | Top speed in level flight 38–45 m/s; flies level as slowly as 12–16 m/s at full power; climbs 3–6 m/s at full power near 22 m/s; glides between 4:1 and 7:1 power off at its best; rolls at 1.2 rad/s. |
 | It doesn't stall | Full back, power off, it settles to a steady 2–5 m/s descent at under 18 m/s airspeed, nose up, and is never "stalled". |
@@ -197,7 +220,8 @@ A **Flight challenges** section lists each challenge with its best score and med
 | Gyro courses are flyable (`challenges.test.ts`) | Every ring and balloon stands at least 15 m above the ground, in open air; the runway targets lie on the runway, and the Fort Baker target on level, open ground (no more than 1.5 m of rise across it). A scripted pilot flies every ring of the Bay Circuit and the Fort Baker Run and pops every balloon of the Marsh Sweep without a crash. |
 | Talking to Kestrel (`activities.test.ts`) | He lists only the gyrocopter's three challenges (Wren only the glider's), and picking one puts you in the gyrocopter at its start with the challenge running; for the Marsh Sweep in the air, the rotor at full speed and the engine at cruise power. |
 | Jet pack physics (`jetpack.test.ts`) | Full thrust from a standstill climbs; after 5 s it climbs faster than 8 m/s. Hovering from a 10 m/s fall slows it below 2 m/s within 8 s, and from a standstill keeps you within 1 m. No thrust falls, no faster than 42 m/s. Leaning full forward at full thrust it reaches 25–35 m/s across. The thrust builds to full within 0.3 s. Leaning reaches 25° in 0.3 s, and lets go back upright within 0.5 s. A full tank empties in 150 s at full thrust and 225 s hovering still; empty, it gives no thrust. Moving air drags you with it. |
-| Wearing it (`jetpack.test.ts`) | E at the rack straps it on full; the rack is then empty. Weapons are put away and can't be drawn while it's on, and Steelsuit's Space burns the pack instead of flying. G on the ground sets it down there; E beside it straps it on again. Walking 400 m away sends it back to the rack, refueled. Getting into a car sets it down. Space lifts you off and holding it climbs; landing at 15 m/s knocks you flat; at 3 m/s you walk away. In the water it won't burn. |
+| Racks around town (`fleet-aircraft.test.ts`) | On the real map every rack in the table stands near its place on dry ground level within 0.4 m over 1.5 m, off the roads and runways, clear of buildings, trees, park equipment, street furniture, vehicles and people, at least 50 m from every other. The Angel Island rack is over 220 m up. |
+| Wearing it (`jetpack.test.ts`) | E at a rack straps it on full; that rack is then empty and the others aren't. Taking another rack's pack fills the first rack again. G beside a rack hangs it up, refueled. Weapons are put away and can't be drawn while it's on, and Steelsuit's Space burns the pack instead of flying. G on the ground sets it down there; E beside it straps it on again. Walking 400 m away sends it back to the rack, refueled. Getting into a car sets it down. Space lifts you off and holding it climbs; landing at 15 m/s knocks you flat; at 3 m/s you walk away. In the water it won't burn. |
 | Jet pack courses (`challenges.test.ts`) | Every ring and balloon is in open air at least 15 m above the ground, the runway pad is on the runway, and the ridge pad on level, open ground (no more than 1.5 m of rise across it). A scripted pilot flies every ring and pops every balloon of all three without running dry or being knocked flat, and lands on the runway pad. |
-| Talking to Swift (`activities.test.ts`) | She stands within 6 m of the rack and lists only the jet pack's three challenges; picking one puts you on the runway wearing a full jet pack with the challenge running. |
+| Talking to Swift (`activities.test.ts`) | She stands within 6 m of the airfield's rack and lists only the jet pack's three challenges; picking one puts you on the runway wearing a full jet pack with the challenge running. |
 | In the browser (`43-flight-challenges.spec.ts`) | Fast travel to Gardner Lookout, talk to Wren, start Lookout Glide, fly through the first ring and see the ring count go up, quit with X, then start Thermal Climb in the air and see the thermal drawn and the variometer climbing in it. Then fast travel to Richardson Bay Airfield, talk to Kestrel, start the Bay Circuit on the runway, see the rotor spin up on the HUD, take off, and fly through the first ring. Then talk to Swift, start the Runway Rings, lift off with Space, see the fuel fall on the HUD, fly through the first ring, and set the pack down with G after landing. |

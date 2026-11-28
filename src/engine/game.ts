@@ -314,6 +314,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       ...layout.places.map(({ place }) => ({ x: place.x, z: place.z, r: 30 })),
       ...garageList.map((g) => ({ x: g.x, z: g.z, r: 30 })),
       ...layout.vehicles.map((v) => ({ x: v.x, z: v.z, r: 8 })),
+      ...(layout.jetpackRacks ?? []).map((r) => ({ x: r.x, z: r.z, r: 8 })),
       ...[...layout.gates, ...trialStarts].map((g) => ({ x: g.x, z: g.z, r: 30 })),
     ],
   });
