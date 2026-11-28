@@ -96,3 +96,14 @@ export async function startPlaying(page: Page, browserName: string, query = '?qu
   await beforePlay?.();
   await captureMouse(page, 'Play');
 }
+
+/** Opens the menu's Settings tab (specs/41-menus.md#tabs); the menu must be showing. */
+export async function openSettings(page: Page) {
+  await page.getByRole('tab', { name: 'Settings' }).click();
+}
+
+/** Jumps to a place from the pause menu's Travel tab (specs/41-menus.md#the-pause-menu). */
+export async function jumpTo(page: Page, place: string) {
+  await page.getByRole('tab', { name: 'Travel' }).click();
+  await page.getByRole('button', { name: place }).click();
+}

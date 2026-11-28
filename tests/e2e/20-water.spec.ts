@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, startPlaying } from './controls';
+import { advanceTime, captureMouse, startPlaying, openSettings } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -20,7 +20,7 @@ test('a storm brings rain and bigger waves, and you can dive into the bay and fl
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
-  await page.locator('#settings-panel summary').click();
+  await openSettings(page);
   await page.getByLabel('Weather').selectOption('stormy');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 400);

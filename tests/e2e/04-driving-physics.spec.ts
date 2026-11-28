@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, driveFor, startPlaying, state } from './controls';
+import { advanceTime, captureMouse, driveFor, startPlaying, state, openSettings } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -155,7 +155,7 @@ test('in a storm the road gets wet: the details say so and the Maluch takes furt
   expect(dry).toBeGreaterThan(3);
 
   await page.keyboard.press('Escape');
-  await page.locator('#settings-panel summary').click();
+  await openSettings(page);
   await page.getByLabel('Weather').selectOption('stormy');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 8000);

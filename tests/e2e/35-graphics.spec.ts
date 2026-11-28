@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, startPlaying } from './controls';
+import { advanceTime, captureMouse, startPlaying, openSettings } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -259,7 +259,7 @@ test('the wheels throw grass in clear weather and spray off a wet road in a stor
 
   // A storm soaks the road, and the tires throw spray.
   await page.keyboard.press('Escape');
-  await page.locator('#settings-panel summary').click();
+  await openSettings(page);
   await page.getByLabel('Weather').selectOption('stormy');
   await captureMouse(page, 'Resume');
   await run(road, 0);

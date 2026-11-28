@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 // The menu's words (specs/41-menus.md): the Controls section names every key the game binds,
 // and the intro doesn't sell a map smaller than the one we ship.
 const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-const controls = html.slice(html.indexOf('<summary>Controls</summary>'), html.indexOf('</dl>', html.indexOf('<summary>Controls</summary>')));
+const controls = html.slice(html.indexOf('id="panel-controls"'), html.indexOf('</dl>', html.indexOf('id="panel-controls"')));
 const text = controls.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 describe('the menu text', () => {

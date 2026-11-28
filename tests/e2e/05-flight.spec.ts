@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { aimSpeed } from '../../src/gameplay/simulation';
-import { advanceTime, captureMouse, driveFor, look, startPlaying, state } from './controls';
+import { advanceTime, captureMouse, driveFor, look, startPlaying, state, openSettings, jumpTo } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -14,8 +14,7 @@ const sim = (page: import('@playwright/test').Page) =>
 
 /** In the pause menu: picks how the airplanes fly in Settings. */
 async function chooseFlying(page: import('@playwright/test').Page, mode: 'Yoke' | 'Mouse aim') {
-  const panel = page.locator('#settings-panel');
-  if (!(await panel.evaluate((d) => (d as HTMLDetailsElement).open))) await panel.locator('summary').click();
+  await openSettings(page);
   await page.getByLabel('Flying').selectOption({ label: mode });
 }
 
@@ -45,7 +44,7 @@ test('taxi the A-37B onto the runway, take off with the mouse, turn, then reset'
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await chooseFlying(page, 'Mouse aim');
-  await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
+  await jumpTo(page, 'Richardson Bay Airfield');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 240);
   await expect(page.locator('#prompt')).toContainText('Cessna A-37B');
@@ -111,7 +110,7 @@ test('yoke: taxi the A-37B onto the runway with the rudder, pull back to take of
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
+  await jumpTo(page, 'Richardson Bay Airfield');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 240);
   await page.keyboard.press('e');
@@ -170,7 +169,7 @@ test('bail out of the A-37B in flight with E, then open the parachute with E', a
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
+  await jumpTo(page, 'Richardson Bay Airfield');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 240);
   await page.keyboard.press('e');
@@ -210,7 +209,7 @@ test('retractable gear: G raises and lowers the A-37B gear in flight, and it sta
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
+  await jumpTo(page, 'Richardson Bay Airfield');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 240);
   await page.keyboard.press('e');
@@ -247,10 +246,9 @@ test('nav lights: dark when parked, steady with a flashing beacon aboard, halos 
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
-  const panel = page.locator('#settings-panel');
-  if (!(await panel.evaluate((d) => (d as HTMLDetailsElement).open))) await panel.locator('summary').click();
+  await openSettings(page);
   await page.getByLabel('Time of day').selectOption('night');
-  await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
+  await jumpTo(page, 'Richardson Bay Airfield');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 400);
   type Lit = { position: boolean; beacon: boolean; strobe: boolean; halos: number } | null;
@@ -284,7 +282,7 @@ test('seaplane: walk the dock to the Super Cub and take off from the water', asy
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await chooseFlying(page, 'Mouse aim');
-  await page.getByRole('button', { name: 'Seaplane base' }).click();
+  await jumpTo(page, 'Seaplane base');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 240);
   // Down the dock to where it forks, then out along the Cub's finger until its door is in reach.
@@ -337,7 +335,7 @@ test('helicopter: spool up the MD 500, lift off on the collective, fly forward l
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
+  await jumpTo(page, 'Richardson Bay Airfield');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 240);
   // Step up to the helicopter's door on the apron.
@@ -381,7 +379,7 @@ test('helicopter: pulled back at 150 mph it flares to a stop, and turned around 
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
+  await jumpTo(page, 'Richardson Bay Airfield');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 240);
   await page.evaluate(() => {

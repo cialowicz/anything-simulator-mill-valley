@@ -302,6 +302,65 @@ dl.controls dd {
   color: inherit;
 }
 
+/* The menu's tabs (specs/41-menus.md#tabs): Play (Travel when paused), You, Settings, Controls. */
+.menu-tabs {
+  display: flex;
+  gap: 0.3rem;
+  margin-top: 1.5rem;
+  border-bottom: 2px solid #ffffff2e;
+  max-width: 460px;
+}
+.menu-tabs button {
+  min-width: 0;
+  background: none;
+  color: #e9ecdf;
+  font-size: 0.92rem;
+  font-weight: 750;
+  padding: 0.55rem 0.85rem;
+  border-radius: 6px 6px 0 0;
+  margin-bottom: -2px;
+  border-bottom: 3px solid transparent;
+}
+.menu-tabs button:hover {
+  background: #ffffff14;
+}
+.menu-tabs button[aria-selected='true'] {
+  color: #c5e78a;
+  border-bottom-color: #c5e78a;
+}
+.menu-panel {
+  max-width: 460px;
+  padding-top: 0.2rem;
+}
+.menu-panel[hidden] {
+  display: none;
+}
+.menu-panel .settings {
+  margin-top: 0.9rem;
+}
+.menu-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.1rem;
+}
+.menu-panel .credits {
+  font-size: 0.85rem;
+}
+.menu-panel .credits a {
+  color: inherit;
+}
+/* Where you start is for starting; the places to jump to are for the pause menu. */
+#menu.paused #start-label,
+#menu:not(.paused) #places {
+  display: none;
+}
+/* Paused: a smaller title, so the tabs have room. */
+#menu.paused h1 {
+  font-size: clamp(2.4rem, 4.2vw, 4.6rem);
+  margin: 1rem 0 0.9rem;
+}
+
 #overlay {
   position: fixed;
   inset: 0;

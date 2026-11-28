@@ -60,7 +60,7 @@
       <section id="menu" aria-label="Game menu">
         <div class="menu-content">
           <div class="eyebrow">
-            <span class="disc"></span> Mill Valley, California <span class="divider"></span> Free roam
+            <span class="disc"></span> Mill Valley, California <span class="divider"></span> <span id="menu-mode">Free roam</span>
           </div>
           <h1>Anything<br /><em>Simulator</em></h1>
           <p class="intro" id="intro">
@@ -68,38 +68,46 @@
           </p>
           <div class="menu-buttons">
             <button id="play" disabled>Play <span aria-hidden="true">▶</span></button>
-            <button id="character" type="button" class="secondary">Character</button>
-            <button id="new-story" type="button" class="secondary">New story</button>
             <button id="join" type="button" class="secondary" hidden>Join game</button>
           </div>
-          <div id="play-as" role="group" aria-label="Play as">
-            <span class="play-as-label">Play as</span>
-            <button type="button" class="secondary" data-mode="human" aria-pressed="true">Human</button>
-            <button type="button" class="secondary" data-mode="hero" aria-pressed="false">Superhero</button>
+          <div class="menu-tabs" role="tablist" aria-label="Menu">
+            <button type="button" role="tab" id="tab-play" data-tab="play" aria-controls="panel-play" aria-selected="true">Play</button>
+            <button type="button" role="tab" id="tab-you" data-tab="you" aria-controls="panel-you" aria-selected="false" tabindex="-1">You</button>
+            <button type="button" role="tab" id="tab-settings" data-tab="settings" aria-controls="settings-panel" aria-selected="false" tabindex="-1">Settings</button>
+            <button type="button" role="tab" id="tab-controls" data-tab="controls" aria-controls="panel-controls" aria-selected="false" tabindex="-1">Controls</button>
           </div>
-          <div id="hero-list" role="group" aria-label="Pick a superhero" hidden></div>
-          <details>
-            <summary>Controls</summary>
-            <dl class="controls">
-              <dt>On foot</dt>
-              <dd>WASD walk, Shift run, Space jump, E get in a vehicle or take a slow car from traffic. 1 bat, 2 pistol, 3 shotgun, 4 rifle, 5 RPG, Q put it away. Click to swing or fire (or punch with nothing in hand), right-click to aim, R reload. B raises your binoculars; the mouse wheel zooms them. In the water, hold C to dive and Space to swim up.</dd>
-              <dt>Superheroes</dt>
-              <dd>1, 2… pick your hero's powers in place of the guns, and click uses them. Webshot looks up and holds click to swing, and F calls his Webcar. Steelsuit jumps, then presses Space again to fly (Space up, C down, Shift+W boost). Brooding Benevolent Billionaire jumps, then Space glides, and F calls the Nightcar. Mr. Hangreen holds Space to leap.</dd>
-              <dt>Driving</dt>
-              <dd>W gas, S brake and reverse, A/D steer, Space handbrake, H horn. L lights and siren in a police car. Click fires a car's guns. E jumps out, even at speed (ouch!). In a tank or Humvee, the turret follows where you look.</dd>
-              <dt>Flying</dt>
-              <dd>The mouse is the yoke: move it sideways to bank and pull it back to raise the nose; in a turn, pull a little to hold your height. The wheel or [ ] trims, C centers the yoke, and holding the right button looks around. W/S throttle, A/D rudder, ↓/↑ full nose down or up, Space wheel brakes, G gear, B the cargo ramp. Prefer pointing where you want to go? Choose Mouse aim in Settings. E bails out, and E again opens the parachute. Fighters fire with a click and F; the Apache's gun follows the crosshair.</dd>
-              <dt>Helicopters</dt>
-              <dd>Look down to fly forward and up to slow, the mouse turns, W/S collective, A/D sidestep, Space hover.</dd>
-              <dt>Boats</dt>
-              <dd>W ahead, S slow and astern, A/D steer. Under sail, W hauls the sail in and S lets it out, and Space runs the outboard. Delete tows you back to the dock.</dd>
-              <dt>Everywhere</dt>
-              <dd>E talks to people with a yellow ! or a blue ?, J opens your journal, Tab the big map, V switches view, P takes a photo at a camera on a tripod, X quits an activity, Delete resets, M mutes, Enter or T chats, Z then 1–4 waves, points, cheers or puts your hands up for friends, Esc pauses. Stop a car in a green arch to start a time trial.</dd>
-            </dl>
-            <a href="%BASE_URL%ASSET_CREDITS.md" target="_blank" rel="noreferrer">Map data and credits</a>
-          </details>
-          <details id="settings-panel">
-            <summary>Settings</summary>
+          <section class="menu-panel" role="tabpanel" id="panel-play" data-tab="play" aria-labelledby="tab-play">
+            <label id="start-label" class="directions">Start at
+              <select id="start-at"></select>
+            </label>
+            <nav id="places" aria-label="Fast travel"></nav>
+            <div id="play-as" role="group" aria-label="Play as">
+              <span class="play-as-label">Play as</span>
+              <button type="button" class="secondary" data-mode="human" aria-pressed="true">Human</button>
+              <button type="button" class="secondary" data-mode="hero" aria-pressed="false">Superhero</button>
+            </div>
+            <div id="hero-list" role="group" aria-label="Pick a superhero" hidden></div>
+            <label id="directions-label" class="directions">Directions
+              <select id="directions">
+                <option value="auto">Follow the current goal</option>
+                <option value="ride">Nearest ride</option>
+                <option value="off">No directions</option>
+              </select>
+            </label>
+            <div class="menu-row">
+              <button id="new-story" type="button" class="secondary">New story</button>
+            </div>
+          </section>
+          <section class="menu-panel" role="tabpanel" id="panel-you" data-tab="you" aria-labelledby="tab-you" hidden>
+            <div class="menu-row">
+              <button id="character" type="button" class="secondary">Character</button>
+            </div>
+            <label id="your-car-label" class="directions">Your car
+              <select id="your-car"></select>
+              <span id="your-car-note" aria-live="polite"></span>
+            </label>
+          </section>
+          <section class="menu-panel" role="tabpanel" id="settings-panel" data-tab="settings" aria-labelledby="tab-settings" hidden>
             <form id="settings" class="settings">
               <label>Graphics
                 <select name="quality">
@@ -142,22 +150,26 @@
                 <small class="by-host">Set by the host</small>
               </label>
             </form>
-          </details>
-          <label id="start-label" class="directions">Start at
-            <select id="start-at"></select>
-          </label>
-          <label id="directions-label" class="directions">Directions
-            <select id="directions">
-              <option value="auto">Follow the current goal</option>
-              <option value="ride">Nearest ride</option>
-              <option value="off">No directions</option>
-            </select>
-          </label>
-          <label id="your-car-label" class="directions">Your car
-            <select id="your-car"></select>
-            <span id="your-car-note" aria-live="polite"></span>
-          </label>
-          <nav id="places" aria-label="Fast travel" hidden></nav>
+          </section>
+          <section class="menu-panel" role="tabpanel" id="panel-controls" data-tab="controls" aria-labelledby="tab-controls" hidden>
+            <dl class="controls">
+              <dt>On foot</dt>
+              <dd>WASD walk, Shift run, Space jump, E get in a vehicle or take a slow car from traffic. 1 bat, 2 pistol, 3 shotgun, 4 rifle, 5 RPG, Q put it away. Click to swing or fire (or punch with nothing in hand), right-click to aim, R reload. B raises your binoculars; the mouse wheel zooms them. In the water, hold C to dive and Space to swim up.</dd>
+              <dt>Superheroes</dt>
+              <dd>1, 2… pick your hero's powers in place of the guns, and click uses them. Webshot looks up and holds click to swing, and F calls his Webcar. Steelsuit jumps, then presses Space again to fly (Space up, C down, Shift+W boost). Brooding Benevolent Billionaire jumps, then Space glides, and F calls the Nightcar. Mr. Hangreen holds Space to leap.</dd>
+              <dt>Driving</dt>
+              <dd>W gas, S brake and reverse, A/D steer, Space handbrake, H horn. L lights and siren in a police car. Click fires a car's guns. E jumps out, even at speed (ouch!). In a tank or Humvee, the turret follows where you look.</dd>
+              <dt>Flying</dt>
+              <dd>The mouse is the yoke: move it sideways to bank and pull it back to raise the nose; in a turn, pull a little to hold your height. The wheel or [ ] trims, C centers the yoke, and holding the right button looks around. W/S throttle, A/D rudder, ↓/↑ full nose down or up, Space wheel brakes, G gear, B the cargo ramp. Prefer pointing where you want to go? Choose Mouse aim in Settings. E bails out, and E again opens the parachute. Fighters fire with a click and F; the Apache's gun follows the crosshair.</dd>
+              <dt>Helicopters</dt>
+              <dd>Look down to fly forward and up to slow, the mouse turns, W/S collective, A/D sidestep, Space hover.</dd>
+              <dt>Boats</dt>
+              <dd>W ahead, S slow and astern, A/D steer. Under sail, W hauls the sail in and S lets it out, and Space runs the outboard. Delete tows you back to the dock.</dd>
+              <dt>Everywhere</dt>
+              <dd>E talks to people with a yellow ! or a blue ?, J opens your journal, Tab the big map, V switches view, P takes a photo at a camera on a tripod, X quits an activity, Delete resets, M mutes, Enter or T chats, Z then 1–4 waves, points, cheers or puts your hands up for friends, Esc pauses. Stop a car in a green arch to start a time trial.</dd>
+            </dl>
+            <p class="credits"><a href="%BASE_URL%ASSET_CREDITS.md" target="_blank" rel="noreferrer">Map data and credits</a></p>
+          </section>
           <div id="loading" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
           <p id="startup-status" role="status">Starting PlayCanvas…</p>
         </div>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, startPlaying, openSettings } from './controls';
 // @ts-expect-error The build scripts are plain JavaScript modules.
 import { decodePng } from '../../scripts/png.mjs';
 
@@ -16,8 +16,7 @@ async function brightness(page: Page) {
 async function chooseTime(page: Page, time: string) {
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu')).toBeVisible();
-  const panel = page.locator('#settings-panel');
-  if (!(await panel.evaluate((d) => (d as HTMLDetailsElement).open))) await panel.locator('summary').click();
+  await openSettings(page);
   await page.getByLabel('Time of day').selectOption(time);
   await page.getByRole('button', { name: /Resume/ }).click();
   await expect(page.locator('#hud')).toBeVisible();

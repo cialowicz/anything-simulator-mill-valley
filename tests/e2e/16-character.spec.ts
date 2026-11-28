@@ -14,6 +14,7 @@ test('make a character in the creator, keep it after a reload, and get a haircut
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'You' }).click();
   await page.getByRole('button', { name: 'Character' }).click();
   await expect(page.locator('#creator')).toBeVisible();
   await page.getByLabel('Name', { exact: true }).fill('Max');

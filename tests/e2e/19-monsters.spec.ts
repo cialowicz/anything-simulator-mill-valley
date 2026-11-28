@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, startPlaying } from './controls';
+import { advanceTime, captureMouse, startPlaying, openSettings, jumpTo } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -14,9 +14,9 @@ test('monsters roam the Old Railroad Grade at night, and a rifle shot makes one 
   // Fast travel appears once the game has run a frame.
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
-  await page.locator('#settings-panel summary').click();
+  await openSettings(page);
   await page.getByLabel('Time of day').selectOption('night');
-  await page.getByRole('button', { name: 'Old Railroad Grade' }).click();
+  await jumpTo(page, 'Old Railroad Grade');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 400);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.monsters.groups.length)).toBeGreaterThan(0);
