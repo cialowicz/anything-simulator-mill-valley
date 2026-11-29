@@ -42,7 +42,19 @@ test('talk to Mayor Rosa, open the journal, and find a place and an acorn', asyn
   await expect(page.locator('#journal')).toBeVisible();
   await expect(page.locator('#journal-mission')).toHaveText('Sightings');
   await expect(page.locator('#journal-finished')).toContainText('Strange Things');
+  // With the mouse not to be had (Safari after Esc, or an unfocused window), closing the journal
+  // leaves the game paused behind the menu, rather than running there unseen.
+  await page.evaluate(() => {
+    const real = Element.prototype.requestPointerLock;
+    Element.prototype.requestPointerLock = async function () {
+      Element.prototype.requestPointerLock = real;
+      document.dispatchEvent(new Event('pointerlockerror'));
+      throw new Error('refused');
+    };
+  });
   await page.locator('#journal-close').click();
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.paused)).toBe(true);
   await captureMouse(page, 'Resume');
 
   // Onto the first acorn and the farthest discovery from the start.

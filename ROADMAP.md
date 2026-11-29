@@ -203,6 +203,7 @@
   - A batch of blast hits in the shared town can no longer go over the server's 4 KB limit and drop the connection.
   - Your device sends its 15 poses a second at any frame rate, instead of 10 at 30 frames a second.
   - On a laptop with a touch screen, a place tapped in the Travel tab or an activity's button keeps the touch controls.
+  - Closing a conversation, the journal or the garage no longer starts the game running behind the menu when the mouse can't be captured.
 
 ## In progress
 

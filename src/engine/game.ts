@@ -482,10 +482,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     },
   };
   const storyActors = new StoryRenderer(app, world, story);
-  const backToGame = () => {
-    game.resume();
-    controls.capture();
-  };
+  // The game resumes once the mouse is captured (or touch controls are back): resumed here, a
+  // refused capture left it running behind the menu.
+  const backToGame = () => controls.capture();
   const dialogue = new DialoguePanel(story, game, backToGame);
   const journal = new JournalPanel(story, game, backToGame);
   const pauseFor = (open: () => void) => {
@@ -601,7 +600,6 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     () => {
       // New paint or fittings on your car are remembered.
       if (game.mode === layout.yours) rememberCar();
-      game.resume();
       controls.capture();
     },
     () => {
