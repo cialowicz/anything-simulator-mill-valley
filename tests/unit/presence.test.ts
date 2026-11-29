@@ -145,6 +145,25 @@ describe('checking an update', () => {
     expect(p.q).toEqual([0, 0, 0, 1]);
   });
 
+  // A walker's heading winds up with every turn of the mouse: past 16 turns the pose was
+  // refused, and the player vanished from everyone else's screen.
+  it('wraps a heading wound past a full turn, whatever you are in', () => {
+    for (const p of [foot(1, 2, 150), ride(5, [0, 0, 0, 1], { yaw: -700 }), seat(3, { yaw: 1000 })]) {
+      const parsed = parsePose(p)!;
+      expect(parsed, p.k).not.toBeNull();
+      expect(Math.abs(parsed.yaw)).toBeLessThanOrEqual(Math.PI);
+      expect(Math.cos(parsed.yaw - p.yaw)).toBeCloseTo(1, 6);
+    }
+    expect(parsePose(foot(1, 2, 2.5))!.yaw).toBe(2.5);
+    expect(parsePose({ ...foot(1, 2), yaw: NaN })).toBeNull();
+  });
+
+  it('clamps speeds past their range rather than dropping the whole pose', () => {
+    expect(parsePose(foot(1, 2, 0, { fw: 300, sd: -200, vy: -900 }))).toMatchObject({ fw: 100, sd: -100, vy: -500 });
+    expect(parsePose(ride(5, [0, 0, 0, 1], { speed: 650, steer: -3 }))).toMatchObject({ speed: 500, steer: -2 });
+    expect(parsePose({ ...ride(5, [0, 0, 0, 1]), speed: 'fast' })).toBeNull();
+  });
+
   it('refuses bad numbers, places off the map and unknown names', () => {
     const bad = [
       null,

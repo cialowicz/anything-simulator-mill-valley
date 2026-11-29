@@ -171,6 +171,7 @@
 - Fixes from the [29 November review](docs/review-2026-11-29.md):
   - CI no longer goes red on slow runners: the real-map unit tests have time limits several times their usual run time.
   - [Multiplayer](specs/31-multiplayer.md#one-town-for-everyone): shots and blasts from more than 30 m away now count in the shared town, instead of knocking someone down on your screen only.
+  - [Multiplayer](specs/31-multiplayer.md): you no longer vanish from other screens after turning round about 16 times on foot.
 
 ## In progress
 
