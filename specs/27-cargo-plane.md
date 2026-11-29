@@ -34,6 +34,7 @@ A four-propeller C-130 Hercules waits on the Richardson Bay apron. It's big, hea
 | Press **E** with the ramp up | You get out on foot as usual. The vehicle stays aboard. |
 
 - The hold takes one vehicle at a time. Every car and bike fits.
+- If you're put somewhere else while a vehicle rolls in or out (busted, knocked out, a fast trip), it still finishes rolling, and you stay where you were put.
 - The prompt names what you can do: **E · Drive the (vehicle) out**.
 
 ## Jumping
@@ -52,6 +53,7 @@ These are unit tests in `tests/unit/cargo-plane.test.ts`, except where marked.
 
 | Check | Pass condition |
 | --- | --- |
+| Put elsewhere mid-roll (`cargo-plane.test.ts`) | Moved away on foot while the car rolls into the hold: it ends up aboard, and you stay on foot where you were put. |
 | Take-off and landing | The Hercules lifts off between 45 and 56 m/s within 800 m. It touches down gently and stops within 800 m. |
 | Solid body, open wings | A car hits the fuselage anywhere along its length, but drives under a wing untouched. |
 | Ramp | B takes 3 s to lower or raise it. It works on the ground and in the air. |
