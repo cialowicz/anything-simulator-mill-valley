@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildEdge, Kind, type Edge, type Point } from '../../src/world/map';
 import { Traffic, busRules, pedestrianRules, edgeLimit, laneCount, laneOffset, speedLimit, type RoadNetwork } from '../../src/gameplay/traffic';
 import { laneLines } from '../../src/world/lanes';
@@ -258,7 +258,9 @@ describe('NPC cars', () => {
     expect(near.length).toBeGreaterThanOrEqual(0.8 * t.cars.length);
   });
 
-  it('looks for respawn spots once per step when no road is in range, as over open water', () => {
+  // Out at sea the town kept driving everyone left behind, and scanned every road for them each
+  // step: a step took half again as long as in town.
+  it('over open water, waits for roads in range rather than scanning for them each step, and leaves the town still', () => {
     const network = grid(30, 120);
     // Count every read of an edge's points: scanning the network for a respawn spot reads them all.
     let reads = 0;
@@ -282,11 +284,18 @@ describe('NPC cars', () => {
     };
     // In town, the cars' driving and people's walking read their own edges.
     const inTown = readsPerStep();
-    // Far out to sea: every car and person falls behind, and no road is within reach.
-    Object.assign(game.walker, { x: 8000, z: 8000 });
-    // On top of that, at most one scan for cars and one for people each step (a scan reads
-    // each edge's points twice), not one for every car and person.
-    expect(readsPerStep() - inTown).toBeLessThan(5 * network.edges.length);
+    // Far out to sea (the test world's corner): every car and person falls behind, and no road
+    // is within reach.
+    Object.assign(game.walker, { x: 3000, z: 3000 });
+    game.step(dt, new Set());
+    const left = t.cars.map((c) => ({ x: c.x, z: c.z }));
+    // Swimming on, a search that came up empty isn't made again for a second (or 50 m), and
+    // those left behind, more than 1.8 km off, wait where they are rather than drive on.
+    expect(inTown).toBeGreaterThan(0);
+    expect(readsPerStep()).toBeLessThan(0.1 * inTown);
+    const off = (c: { x: number; z: number }) => Math.hypot(c.x - 3000, c.z - 3000) > 1800;
+    expect(t.cars.filter(off).length).toBeGreaterThan(0.9 * t.cars.length);
+    expect(t.cars.every((c, i) => !off(left[i]) || (c.x === left[i].x && c.z === left[i].z))).toBe(true);
     // Back in town, everyone comes back around the player.
     Object.assign(game.walker, { x: 0, z: 0 });
     hold(game, [], 1);
@@ -364,6 +373,23 @@ describe('traffic rules', () => {
       expect(car.laneIndex).toBe(after);
       expect(car.lane).toBeCloseTo(laneOffset(net.edges[exit], false, after));
     }
+  });
+
+  it('tries again only after a second when no respawn spot can be found, though a road is near', () => {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -2000 },
+    ];
+    const edge = buildEdge(0, 0, 1, nodes, Kind.Secondary, 9);
+    const { game, t } = quiet({ nodes, edges: [edge] });
+    // Left behind 1.3 km off, with no spot on the road in the ring round the player.
+    t.addCar(edge, true, 600);
+    const ring = vi.spyOn(t as unknown as { ring: () => unknown }, 'ring');
+    for (let s = 0; s < 1; s += dt) game.step(dt, new Set());
+    expect(ring.mock.calls.length).toBeGreaterThan(0);
+    expect(ring.mock.calls.length).toBeLessThanOrEqual(2);
+    // It still drives on, being within 1.8 km of the player.
+    expect(t.cars[0].s).not.toBeCloseTo(600, 0);
   });
 
   it('merges only into a clear lane, and passes a stalled car', () => {
