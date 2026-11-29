@@ -2,7 +2,11 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { expect, test } from '@playwright/test';
+
+const zip = promisify(gzip);
 
 // CI runners have no GPU. Without Mesa's llvmpipe, Chromium quietly falls back to SwiftShader,
 // which is too slow for the gameplay tests to finish in time. Say so up front instead.
@@ -37,8 +41,9 @@ test('the static build starts PlayCanvas and loads the Mill Valley map', async (
 });
 
 /**
- * As GitHub Pages serves a project: the built files under /<repository>/, nothing compressed on
- * the way, and a 404 for everything else. `missed` lists what was asked for and not there.
+ * As GitHub Pages serves a project: the built files under /<repository>/, compressed on the way
+ * (so the length sent is the compressed one), and a 404 for everything else. `missed` lists what
+ * was asked for and not there.
  */
 async function serveAsPages(folder: string, missed: string[]) {
   const root = resolve(process.env.LAN_OUT_DIR ?? 'dist');
@@ -48,8 +53,9 @@ async function serveAsPages(folder: string, missed: string[]) {
     try {
       if (!path.startsWith(folder)) throw new Error('outside');
       const file = path.slice(folder.length) || 'index.html';
-      const body = await readFile(join(root, file));
-      res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'content-length': body.length }).end(body);
+      const body = await zip(await readFile(join(root, file)), { level: 1 });
+      const headers = { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'content-encoding': 'gzip', 'content-length': body.length };
+      res.writeHead(200, headers).end(body);
     } catch {
       missed.push(path);
       res.writeHead(404).end();
@@ -60,13 +66,29 @@ async function serveAsPages(folder: string, missed: string[]) {
 }
 
 test('the build plays from a subfolder, as on GitHub Pages', async ({ page }) => {
+  // Loads the map and plays: close to the usual 30 s on a busy or GPU-less machine.
+  test.slow();
   const folder = '/anything-simulator-mill-valley/';
   const missed: string[] = [];
   const { url, server } = await serveAsPages(folder, missed);
   try {
+    // What the status line says as the map downloads.
+    await page.addInitScript(() => {
+      const said: string[] = [];
+      (window as unknown as { said: string[] }).said = said;
+      document.addEventListener('DOMContentLoaded', () => {
+        const status = document.getElementById('startup-status')!;
+        new MutationObserver(() => said.push(status.textContent ?? '')).observe(status, { childList: true, characterData: true, subtree: true });
+      });
+    });
     await page.goto(url + '?quality=low');
     await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: 'Join game' })).toBeHidden();
+    // The loading bar knows how much is coming, though the server doesn't say.
+    const said = await page.evaluate(() => (window as unknown as { said: string[] }).said);
+    const downloading = said.filter((text) => text.startsWith('Downloading'));
+    expect(downloading.length).toBeGreaterThan(0);
+    for (const text of downloading) expect(text).toMatch(/^Downloading Mill Valley… \d+ of \d+ MB$/);
     await page.getByRole('button', { name: 'Play' }).click();
     // The recordings load once you play.
     await page.waitForLoadState('networkidle');

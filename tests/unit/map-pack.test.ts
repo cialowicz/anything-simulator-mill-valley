@@ -81,23 +81,29 @@ describe('the packed terrain file', () => {
 describe('loading the map', () => {
   afterEach(() => void vi.unstubAllGlobals());
 
-  it('fetches the packed terrain and reads it, past a JSON size that is only its size in transit', async () => {
-    const text = readFileSync('public/data/mill-valley.json');
-    const packed = readFileSync('public/data/mill-valley.pack.bin');
+  const text = readFileSync('public/data/mill-valley.json');
+  const packed = readFileSync('public/data/mill-valley.pack.bin');
+
+  /** Answers as GitHub Pages does: both files compressed on the way, so the length sent is the
+   * compressed one, while the body arrives as the file really is. */
+  async function load(json: Uint8Array) {
     const asked: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => {
       asked.push(url);
-      // As GitHub Pages answers: the JSON compressed on the way (so its length is the
-      // compressed one, while the body arrives whole), the packed file as it is.
-      return url.endsWith('.json')
-        ? new Response(new Uint8Array(text), { headers: { 'content-length': '3000000', 'content-encoding': 'gzip' } })
-        : new Response(new Uint8Array(packed), { headers: { 'content-length': String(packed.length) } });
+      return new Response(new Uint8Array(url.endsWith('.json') ? json : packed), { headers: { 'content-length': '3000000', 'content-encoding': 'gzip' } });
     });
     const totals: [number, number][] = [];
     const world = await loadMap('./', (received, total) => totals.push([received, total]));
     expect(asked.sort()).toEqual(['./data/mill-valley.json', './data/mill-valley.pack.bin']);
     expect(totals.every(([received, total]) => total === 0 || received <= total)).toBe(true);
-    expect(totals.at(-1)).toEqual([text.length + packed.length, text.length + packed.length]);
+    return { world, totals };
+  }
+
+  it('reads the packed terrain, counting toward the sizes the build saw, whatever the server says', async () => {
+    const { world, totals } = await load(text);
+    const all = text.length + packed.length;
+    expect(totals.every(([, total]) => total === all)).toBe(true);
+    expect(totals.at(-1)).toEqual([all, all]);
 
     const json = JSON.parse(text.toString('utf8')) as MapJson;
     const raw = unpackTerrain(new Uint8Array(gunzipSync(packed)), terrainLayout(json));
@@ -110,5 +116,11 @@ describe('loading the map', () => {
       expect(world.terrain.heightAt(x!, z!)).toBe(expected.terrain.heightAt(x!, z!));
     expect(world.trees!.count).toBe(expected.trees!.count);
     expect(world.trees!.x.slice(-100)).toEqual(expected.trees!.x.slice(-100));
+  }, 60_000);
+
+  it("still loads a file that isn't the size the build saw, no longer claiming a total", async () => {
+    const { world, totals } = await load(Buffer.concat([text, Buffer.from('  \n')]));
+    expect(totals.some(([, total]) => total === 0)).toBe(true);
+    expect(world.trees!.count).toBeGreaterThan(1e6);
   }, 60_000);
 });
