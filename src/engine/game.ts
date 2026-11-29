@@ -944,9 +944,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       matchPlay.start(arenaOf(m!.match.arena), team);
       game.rivals = {
         targets: (x, z, range) =>
-          remotes.rivalTargets(x, z, range, (to, n, push, w) =>
-            client.send({ t: 'pvp', to, ...pvpHit(game, n, w), push: [clamp(push.x, -50, 50), clamp(push.z, -50, 50)] }),
-          ),
+          remotes.rivalTargets(x, z, range, (to, n, push, w) => {
+            const hit = pvpHit(game, n, w);
+            client.pvp(to, hit.n, [push.x, push.z], hit.w);
+          }),
       };
     } else if (!on && matchPlay.active) {
       matchPlay.end();
