@@ -85,7 +85,7 @@ Once you've joined the lobby, everyone else who has joined appears in your town,
 
 ### What each device sends
 
-Your device sends where you are 15 times a second, even while paused. Each update has your position and heading, plus one of these:
+Your device sends where you are 15 times a second, even while paused, whatever its frame rate (what's left of each frame carries over to the next; after a hitch it sends one, not a burst). Each update has your position and heading, plus one of these:
 
 - **On foot:** your walking speeds, jumping, swimming, diving, parachute, the weapon in your hand and its aim, a reload under way (its progress), aiming down the sights, binoculars up, and a tumble or knockout as your body's center and orientation, with a [rag doll](34-ragdolls.md)'s 16 points relative to its pelvis. [Riding](18-weapons.md#while-riding) a horse or bike with the pistol out, where it aims too.
 - **In a vehicle:** its model and paint, its position and rotation exactly as your screen draws it (a bike's lean included), its speed and steering, its siren and cargo ramp, and its damage: its condition, whether it's on fire or burnt out, and how many dents it has.
@@ -404,6 +404,7 @@ During a match the HUD shows the time left and the score: in deathmatch, the top
 | Hits (`match.test.ts`) | A hit within range during a match passes on; one from too far, between teammates, by a knocked-out player, outside a match, or over 200 is dropped. |
 | Sending hits (`match-play.test.ts`) | An RPG's 450 goes as 200; a pistol shot on foot as the pistol's; a car's guns as the vehicle's. |
 | Reconnecting (`lobby-server.test.ts`) | A player whose connection drops is reconnecting, with the game as last heard, until they're back or give up. |
+| Pacing and fitting (`presence.test.ts`, `outbox.test.ts`, `lobby-server.test.ts`) | Poses go 14–15.5 a second at 30, 45 and 60 frames a second, one after a hitch. Forty unrounded blast hits go out in batches each under the limit. A page whose clock jumps 3 s still has its shared town. |
 | On the network (`lobby-server.test.ts`) | One player's hit reaches the other as damage with the shooter's id; their knockout scores for the shooter and is announced. |
 | On the device (`match-play.test.ts`) | A match start puts you at a spawn with full health and weapons loaded. Others' hits hurt you without the grace; at no health you report who did it and come back at a spawn after 3 s. Outside the arena for 5 s knocks you out. Nothing in a match is an offense. |
 | In the browser (e2e) | Two players start capture the flag at Downtown Mill Valley and appear at their bases. Red shoots Blue down and the score shows it; Blue's flag is taken and captured, and the scoreboard reads Red 1 – 0 Blue on both screens. |

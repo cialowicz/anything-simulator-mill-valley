@@ -110,7 +110,7 @@ import { WaterRenderer } from './water';
 import { SeaLifeRenderer } from './sealife';
 import { Effects } from './effects';
 import { V3, clamp } from '../physics/math';
-import { playerStatus, presenceRules } from '../net/presence';
+import { playerStatus, poseDue, presenceRules } from '../net/presence';
 import { punchTime, slashTime, type Punch, type Slash } from '../gameplay/animation';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
 import { nearestEngine, rideSound, type EngineSource } from '../audio/remote-sound';
@@ -1670,9 +1670,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // Others in the town, and where you are for them, 15 times a second.
     remotes.update(dt, camera.getPosition());
     game.refreshRide();
-    poseTime += dt;
-    if (poseTime >= 1 / 15 && lobby.client?.status === 'open') {
-      poseTime = 0;
+    const due = poseDue(poseTime, dt);
+    poseTime = due.timer;
+    if (due.send && lobby.client?.status === 'open') {
       // New dents in what you drive go to the others, who press them into their copy of it.
       // Getting into one already dented sends its last dozen.
       const driven = game.current;
