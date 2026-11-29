@@ -160,6 +160,7 @@
 - [Army gear](specs/16-character.md#army-gear) — In the character creator: woodland or desert camouflage, boots, a belt, a helmet, and night vision goggles (**N**) that light up the night in green and glare by day.
 - [Horses at Horse Hill](specs/44-horses.md) — A stable at the foot of Horse Hill, measured from the LiDAR scan (four run-in barns and a long barn), and ten horses wandering the hill in grazing groups that you can ride; the three fastest are wild, and have to be crept up on and calmed by tapping Space before they're yours.
 - [Play it from a link](specs/00-project-scaffold.md#playing-on-the-web) — The README links to the game on GitHub Pages, published from `main` once the tests pass, and the [packed terrain file](specs/03-mill-valley-map.md#the-terrain-file) cuts the first download from 95 MB to 20 MB.
+- [The Activities tab](specs/46-activities-tab.md) — The menu's first tab lists everything there is to do (the story, flight challenges, time trials, jobs, Biscuit, photo spots, horses and Mesozoic Mountain) with how far you've got and a button that takes you there; a car waits by each time trial's gate, and Chef Gio now stands out front instead of in a walled-in pocket behind the shop.
 
 ## In progress
 

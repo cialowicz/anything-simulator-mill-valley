@@ -1,0 +1,361 @@
+// The Activities tab's list (specs/46-activities-tab.md), on the real map.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { parseMap, type MapJson, type Place } from '../../src/world/map';
+import { layOutParks } from '../../src/world/parks';
+import { Forest } from '../../src/world/trees';
+import { activityMap } from '../../src/gameplay/activity-map';
+import { Activities, activityRules, giverIds, loadActivityProgress } from '../../src/gameplay/activities';
+import { activityList, giverRows, progressRows } from '../../src/gameplay/activity-list';
+import { millValleyLayout } from '../../src/gameplay/fleet';
+import { garageSpots } from '../../src/gameplay/garage';
+import { specs } from '../../src/gameplay/vehicles';
+import { characterIds, Story, stepIds, type StepId } from '../../src/gameplay/story';
+import { storyMap, townSafeAreas } from '../../src/gameplay/story-map';
+import type { Simulation } from '../../src/gameplay/simulation';
+import { trialCarRules } from '../../src/gameplay/trial-cars';
+import { testGame } from './helpers';
+import { readTerrain } from './map-files';
+
+const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
+const bin = readTerrain();
+const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
+const forest = new Forest(world);
+const layout = millValleyLayout(world, forest);
+const map = activityMap(world, layout);
+const pieces = layOutParks(world).pieces;
+
+type Point = { x: number; z: number };
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+const angle = (a: number) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+/** How far `at`'s heading is from pointing at `target`. */
+const off = (at: Place, target: Point) => angle(Math.atan2(at.x - target.x, at.z - target.z) - at.yaw);
+
+class Memory {
+  data = new Map<string, string>();
+  getItem(k: string) {
+    return this.data.get(k) ?? null;
+  }
+  setItem(k: string, v: string) {
+    this.data.set(k, v);
+  }
+}
+
+/** A fresh list, with the activities and story behind it. */
+function setUp() {
+  const activities = new Activities(map, { storage: new Memory() });
+  const story = new Story(storyMap(world, layout, garageSpots(world), townSafeAreas(world)), { storage: new Memory() });
+  /** Where you are, for the field missions and the nearest photo spot. */
+  const you = { x: 0, z: 0 };
+  const sections = activityList({ world, layout, activities, story, objective: () => story.objective({ active: you } as unknown as Simulation).target, plants: forest, pieces });
+  const rows = sections.flatMap((s) => s.rows);
+  const row = (id: string) => {
+    const found = rows.find((r) => r.id === id);
+    if (!found) throw new Error(`no row ${id}`);
+    return found;
+  };
+  return { activities, story, sections, rows, row, you };
+}
+
+/** Somewhere a person can be put down: dry, and not inside a building or a tree. */
+function standable(p: Point) {
+  const y = world.ground(p.x, p.z, 1e4).y;
+  return y >= world.waterLevel && !world.solid(p.x, p.z, 0.4, y + 0.2, y + 1.8) && !forest.clutter(p.x, p.z, 0.3);
+}
+
+/** No car or bike in the 7 m behind you, where the chase camera looks from. */
+function clearBehind(at: Place) {
+  return [0, 1, 2, 3, 4, 5, 6, 7].every((d) => {
+    const q = { x: at.x + Math.sin(at.yaw) * d, z: at.z + Math.cos(at.yaw) * d };
+    return layout.vehicles.every((v) => {
+      const s = specs[v.model];
+      return s.kind !== 'car' || dist(v, q) > Math.max(s.length, s.width) / 2;
+    });
+  });
+}
+
+/** No car close enough that E would get in it rather than talk. */
+const noCarAtHand = (at: Place) => layout.vehicles.every((v) => specs[v.model].kind !== 'car' || dist(v, at) > 4);
+
+/** No wall between you and them. */
+function inSight(at: Place, person: Point) {
+  const d = dist(at, person);
+  for (let s = 0; s < d; s += 0.5) {
+    const x = at.x + ((person.x - at.x) * s) / d,
+      z = at.z + ((person.z - at.z) * s) / d,
+      y = world.ground(x, z, 1e4).y;
+    if (world.solid(x, z, 0.1, y + 1, y + 1.7)) return false;
+  }
+  return true;
+}
+
+describe('the activities tab’s rows', () => {
+  const { sections, rows, row } = setUp();
+
+  it('lists five sections in order, each saying what it is', () => {
+    expect(sections.map((s) => s.title)).toEqual(['Main story', 'Flight challenges', 'Time trials', 'Jobs', 'Around town']);
+    for (const s of sections) {
+      expect(s.about.length, s.title).toBeGreaterThan(20);
+      expect(s.rows.length, s.title).toBeGreaterThan(0);
+    }
+    expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
+  });
+
+  it('has a row for everyone who gives an activity, in its section', () => {
+    for (const id of giverIds) {
+      const section = sections.find((s) => s.rows.some((r) => r.id === id));
+      expect(section?.id, id).toBe(giverRows[id].section);
+    }
+  });
+
+  it('reaches every time trial and flight challenge', () => {
+    for (const t of map.trials) expect(row(`trial-${t.id}`).name).toBe(t.name);
+    const instructors = { glider: 'wren', gyro: 'kestrel', jetpack: 'swift' };
+    for (const c of map.courses) expect(row(instructors[c.craft]).button(), c.name).toBe('Go');
+  });
+
+  it('shows every kind of saved progress in some row', () => {
+    for (const key of Object.keys(loadActivityProgress(undefined)) as (keyof typeof progressRows)[]) {
+      const ids = progressRows[key](map);
+      expect(ids.length, String(key)).toBeGreaterThan(0);
+      for (const id of ids) expect(row(id), `${String(key)}: ${id}`).toBeDefined();
+    }
+  });
+
+  it('sends the horses and the island to their fast-travel places', () => {
+    const place = (name: string) => layout.places.find((p) => p.name === name)!.place;
+    expect(row('horses').go({ x: 0, z: 0 })).toEqual(place('Horse Hill Stables'));
+    expect(row('mesozoic').go({ x: 0, z: 0 })).toEqual(place('Mesozoic Mountain Landing'));
+  });
+});
+
+describe('the statuses', () => {
+  it('say how far you have got, from the start', () => {
+    const { row } = setUp();
+    expect(row('story').status()).toBe('Mission 1 of 9 · Strange Things');
+    expect(row('story').button()).toBe('Continue');
+    expect(row(`trial-${map.trials[0].id}`).status()).toBe('Not raced');
+    for (const id of ['wren', 'kestrel', 'swift']) expect(row(id).status(), id).toBe('0 of 3 medals');
+    for (const id of ['gio', 'lou', 'dana', 'ruiz', 'ortiz', 'mara', 'jo', 'maya', 'horses', 'mesozoic']) expect(row(id).status(), id).toBe('');
+    expect(row('photos').status()).toBe(`0 of ${map.photos.length}`);
+    expect(row('photos').button()).toBe('Nearest new spot');
+  });
+
+  it('follow the saved records', () => {
+    const { row, activities, story } = setUp();
+    const p = activities.progress;
+    p.trials[map.trials[0].id] = { best: 102.34, medal: 'gold' };
+    p.trials[map.trials[1].id] = { best: 400, medal: null };
+    p.challenges[map.courses.find((c) => c.craft === 'glider')!.id] = { best: 80, medal: 'silver' };
+    p.challenges[map.courses.find((c) => c.craft === 'gyro')!.id] = { best: 5, medal: null };
+    p.photos.push(map.photos[0].id);
+    p.pizzas.delivered = 1;
+    p.taxi.runs = 3;
+    p.ambulance.runs = 1;
+    p.fires.runs = 2;
+    p.tours.runs = 1;
+    p.drops.runs = 4;
+    p.missions.getaway = 2;
+    p.missions.escort = 1;
+    p.rescues = 2;
+    story.progress.step = 'report';
+    expect(row(`trial-${map.trials[0].id}`).status()).toBe('Gold · 1:42.3');
+    expect(row(`trial-${map.trials[1].id}`).status()).toBe('No medal · 6:40.0');
+    expect(row('wren').status()).toBe('1 of 3 medals');
+    expect(row('kestrel').status()).toBe('0 of 3 medals');
+    expect(row('photos').status()).toBe(`1 of ${map.photos.length}`);
+    expect(row('gio').status()).toBe('1 delivered');
+    expect(row('lou').status()).toBe('3 fares');
+    expect(row('dana').status()).toBe('1 rescued');
+    expect(row('ruiz').status()).toBe('2 put out');
+    expect(row('mara').status()).toBe('1 flown');
+    expect(row('jo').status()).toBe('4 dropped');
+    expect(row('ortiz').status()).toBe('3 won');
+    expect(row('maya').status()).toBe('Found 2 times');
+    expect(row('story').status()).toBe('Mission 3 of 9 · Report');
+  });
+
+  it('drop the button once there is nothing left to do', () => {
+    const { row, activities, story } = setUp();
+    story.progress.step = 'done';
+    activities.progress.photos.push(...map.photos.map((p) => p.id));
+    expect(row('story').status()).toBe('Finished');
+    expect(row('story').button()).toBeNull();
+    expect(row('story').go({ x: 0, z: 0 })).toBeNull();
+    expect(row('photos').button()).toBeNull();
+    expect(row('photos').go({ x: 0, z: 0 })).toBeNull();
+  });
+});
+
+describe('the story’s Continue', () => {
+  const person: Partial<Record<StepId, (typeof characterIds)[number]>> = { meet: 'mayor', report: 'scientist', gear: 'mechanic', defend: 'coach', source: 'ranger', home: 'mayor' };
+
+  it('leads beside the person to talk to, or near a field mission’s goal', () => {
+    const { row, story, you } = setUp();
+    for (const step of stepIds) {
+      if (step === 'done') continue;
+      story.progress.step = step;
+      const at = row('story').go(you)!;
+      const who = person[step];
+      if (who) {
+        const c = story.map.characters[who];
+        expect(dist(at, c), step).toBeLessThan(25);
+        expect(standable(at), step).toBe(true);
+        expect(off(at, c), step).toBeLessThan(0.1);
+        expect(inSight(at, c), step).toBe(true);
+        expect(clearBehind(at), step).toBe(true);
+        expect(noCarAtHand(at), step).toBe(true);
+      } else {
+        const goal = story.objective({ active: you } as unknown as Simulation).target!;
+        const nearest = Math.min(...layout.places.map((p) => dist(p.place, goal)));
+        expect(dist(at, goal), step).toBeCloseTo(nearest, 3);
+      }
+    }
+  });
+
+  it('takes the slime samples back to Dr. Patel', () => {
+    const { row, story, you } = setUp();
+    story.progress.step = 'samples';
+    story.progress.items.goo = 3;
+    expect(dist(row('story').go(you)!, story.map.characters.scientist)).toBeLessThan(25);
+  });
+
+  it('can stand beside every story person', () => {
+    const { row, story, you } = setUp();
+    for (const [step, who] of Object.entries(person)) {
+      story.progress.step = step as StepId;
+      expect(dist(row('story').go(you)!, story.map.characters[who]), who).toBeGreaterThan(1.5);
+    }
+  });
+});
+
+describe('where you land', () => {
+  const { row, activities, story } = setUp();
+
+  it('has you walk up to them, not someone standing next to them', () => {
+    const people = [...giverIds.map((id) => ({ id: id as string, ...map[id] })), ...characterIds.map((id) => ({ id: id as string, ...story.map.characters[id] }))];
+    for (const id of giverIds) {
+      const person = map[id];
+      const at = row(id).go({ x: 0, z: 0 })!;
+      const d = dist(at, person);
+      // Straight at them: the first one in reach of E is the one you came for.
+      for (let s = 0; s <= d; s += 0.25) {
+        const q = { x: at.x + ((person.x - at.x) * s) / d, z: at.z + ((person.z - at.z) * s) / d };
+        const inReach = people.filter((p) => dist(p, q) <= activityRules.talk).sort((a, b) => dist(a, q) - dist(b, q));
+        if (!inReach.length) continue;
+        expect(inReach[0].id, id).toBe(id);
+        break;
+      }
+    }
+  });
+
+  it('is a few steps from each giver, facing them', () => {
+    for (const id of giverIds) {
+      const person = map[id];
+      const at = row(id).go({ x: 0, z: 0 })!;
+      expect(dist(at, person), id).toBeLessThan(25);
+      expect(dist(at, person), id).toBeGreaterThan(1.5);
+      expect(standable(at), id).toBe(true);
+      expect(off(at, person), id).toBeLessThan(0.1);
+      expect(inSight(at, person), id).toBe(true);
+      expect(clearBehind(at), id).toBe(true);
+      expect(noCarAtHand(at), id).toBe(true);
+    }
+  });
+
+  it('is at each photo spot, facing its subject', () => {
+    const taken = activities.progress.photos;
+    for (const spot of map.photos) {
+      taken.length = 0;
+      taken.push(...map.photos.filter((p) => p !== spot).map((p) => p.id));
+      const at = row('photos').go({ x: 0, z: 0 })!;
+      // Within the photo's reach, but not standing in the camera's tripod.
+      expect(dist(at, spot), spot.name).toBeLessThan(25);
+      expect(dist(at, spot), spot.name).toBeGreaterThan(2);
+      expect(standable(at), spot.name).toBe(true);
+      expect(off(at, spot.subject), spot.name).toBeLessThan(0.1);
+    }
+    taken.length = 0;
+  });
+
+  it('is the nearest spot you have not photographed', () => {
+    const here = map.photos[0];
+    activities.progress.photos.length = 0;
+    expect(dist(row('photos').go(here)!, here)).toBeLessThan(25);
+    activities.progress.photos.push(here.id);
+    const next = Math.min(...map.photos.slice(1).map((p) => dist(p, here)));
+    expect(dist(row('photos').go(here)!, here)).toBeLessThan(next + 25);
+    expect(dist(row('photos').go(here)!, here)).toBeGreaterThan(1);
+    activities.progress.photos.length = 0;
+  });
+
+  it('has a car waiting by each time trial’s gate, and you beside it', () => {
+    expect(map.trials).toHaveLength(4);
+    for (const t of map.trials) {
+      const car = layout.vehicles.find((v) => v.id === `trial-${t.id}-car`);
+      expect(car, t.name).toBeDefined();
+      const d = dist(car!, t.start);
+      expect(d, t.name).toBeGreaterThanOrEqual(trialCarRules.min);
+      expect(d, t.name).toBeLessThanOrEqual(trialCarRules.max);
+      // Off the road, or on a slope with no room there, at the street's side.
+      let off = Infinity;
+      for (const e of world.edges)
+        e.points.slice(1).forEach((b, i) => {
+          const a = e.points[i];
+          const k = Math.max(0, Math.min(1, ((car!.x - a.x) * (b.x - a.x) + (car!.z - a.z) * (b.z - a.z)) / ((b.x - a.x) ** 2 + (b.z - a.z) ** 2 || 1)));
+          off = Math.min(off, dist(car!, { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k }));
+        });
+      expect(off, t.name).toBeGreaterThan(1.5);
+      // Nothing solid or growing between the car and its gate, and nothing too steep to drive.
+      let last = world.ground(car!.x, car!.z, 1e4).y;
+      for (let s = 2; s <= d; s += 2) {
+        const y = world.ground(car!.x + ((t.start.x - car!.x) * s) / d, car!.z + ((t.start.z - car!.z) * s) / d, 1e4).y;
+        expect(Math.abs(y - last), `${t.name} slope at ${s} m`).toBeLessThan(0.5);
+        last = y;
+      }
+      for (let s = 3; s < d; s += 1.5) {
+        const x = car!.x + ((t.start.x - car!.x) * s) / d,
+          z = car!.z + ((t.start.z - car!.z) * s) / d,
+          y = world.ground(x, z, 1e4).y;
+        expect(world.solid(x, z, 1, y + 0.3, y + 1.8), `${t.name} ${s} m`).toBeNull();
+        expect(forest.clutter(x, z, 1), `${t.name} ${s} m`).toBe(false);
+      }
+      const entry = row(`trial-${t.id}`);
+      expect(entry.vehicle).toBe(car!.id);
+      const at = entry.go({ x: 0, z: 0 })!;
+      expect(dist(at, car!), t.name).toBeLessThan(4);
+      expect(standable(at), t.name).toBe(true);
+    }
+  });
+});
+
+describe('fast travel', () => {
+  it('says whether it went', () => {
+    const game = testGame();
+    const place = game.layout.places[0].place;
+    expect(game.travel(place)).toBe(true);
+    game.inMatch = true;
+    expect(game.travel(place)).toBe(false);
+    game.inMatch = false;
+    game.knockedOut = 1;
+    expect(game.travel(place)).toBe(false);
+  });
+
+  it('brings a parked car back to its spot, but not one you are in or one others share', () => {
+    const game = testGame();
+    const e = game.vehicles[0];
+    const away = () => Math.hypot(e.physics.body.position.x - e.spot.x, e.physics.body.position.z - e.spot.z);
+    const drive = () => e.physics.place(game.world, e.spot.x + 40, e.spot.z, 0);
+    drive();
+    game.bringHome(e.id);
+    expect(away()).toBeLessThan(1);
+    drive();
+    game.mode = e.id;
+    game.bringHome(e.id);
+    expect(away()).toBeGreaterThan(30);
+    game.mode = 'foot';
+    game.shared = {} as NonNullable<Simulation['shared']>;
+    game.bringHome(e.id);
+    expect(away()).toBeGreaterThan(30);
+  });
+});

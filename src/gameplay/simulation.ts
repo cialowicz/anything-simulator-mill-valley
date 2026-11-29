@@ -1547,6 +1547,17 @@ export class Simulation {
   }
 
   /**
+   * Fetches a parked vehicle back to its spot, repaired, so it's waiting there: a time trial's
+   * car (specs/46-activities-tab.md#going-there). Not the one you're in, nor in a shared town,
+   * where vehicles stay where they're left.
+   */
+  bringHome(id: string) {
+    const e = this.byId.get(id);
+    if (!e || this.shared || e.id === this.mode || this.riding(e) || !this.awayFromHome(e)) return;
+    this.goHome(e);
+  }
+
+  /**
    * A flight challenge's start (specs/43-flight-challenges.md#starting): you in the aircraft
    * `id`, repaired, set down at the start at rest, or with `y` given, flying level at `speed`
    * toward `yaw`. From another vehicle you're popped out first, as for fast travel. False, with
@@ -1615,16 +1626,17 @@ export class Simulation {
   /**
    * Fast travel: on foot to `place`. From a vehicle (or a friend's seat) you're popped out
    * first, leaving it parked where it is; an airplane in flight flies on empty, as after a bail-out.
+   * False, with why, if you can't go.
    */
   travel(place: { x: number; z: number; yaw: number }) {
     this.horses?.release();
-    if (this.inMatch) return this.message('Not during a match');
-    if (this.wanted?.jailed) return this.message('Not from in here');
-    if (this.wanted && this.wanted.state !== 'clear') return this.message('Not with the police after you');
-    if (this.knockedOut > 0) return;
-    if (this.grabbed) return this.message('Not while you’re being held');
+    if (this.inMatch) return this.message('Not during a match'), false;
+    if (this.wanted?.jailed) return this.message('Not from in here'), false;
+    if (this.wanted && this.wanted.state !== 'clear') return this.message('Not with the police after you'), false;
+    if (this.knockedOut > 0) return false;
+    if (this.grabbed) return this.message('Not while you’re being held'), false;
     // Mid-way into or out of the C-130's hold: let the car finish rolling first.
-    if (this.transfer) return this.message('Wait a moment');
+    if (this.transfer) return this.message('Wait a moment'), false;
     const e = this.current;
     const p = e?.physics;
     if (e && p instanceof Plane && p.airborne && !p.crashed)
@@ -1633,6 +1645,7 @@ export class Simulation {
     if (this.mode === 'foot' && this.jetpack?.worn) this.setPackDown();
     this.place(place);
     this.notice = '';
+    return true;
   }
 
   reset() {

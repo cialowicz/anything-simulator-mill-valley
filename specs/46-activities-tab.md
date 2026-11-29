@@ -1,0 +1,62 @@
+# The Activities tab
+
+**Status** — Implemented
+
+A menu tab that shows what there is to do, each with a button that takes you straight to it.
+
+## The tab
+
+- **Activities** is the menu's first tab, before **Play** (**Travel** when paused), [the other tabs](41-menus.md#tabs) after it. The menu still opens on Play, and pausing from Play still opens Travel.
+- It lists five sections, each with its name, a sentence or two about it, and a row for each thing to do: a name, how far you've got where there's something to say, and a button. Everything is in view, nothing folds away, and the tab scrolls with the menu.
+
+| Section | Rows | Status | Button | Takes you to |
+| --- | --- | --- | --- | --- |
+| Main story | The Night Things | "Mission 3 of 9 · Report", or "Finished" | **Continue** (none once finished) | Whoever the story wants you to talk to; on a field mission, the fast-travel place nearest its goal |
+| Flight challenges | Hang glider (Wren), Gyrocopter (Kestrel), Jet pack (Swift) | "1 of 3 medals" | **Go** | The instructor, who offers [their challenges](43-flight-challenges.md) |
+| Time trials | Each [time trial](24-activities.md#time-trials) | "Gold · 1:42.3", "No medal · 2:10.0" or "Not raced" | **Go** | Beside the car waiting by its start gate |
+| Jobs | Pizza deliveries, Taxi, Ambulance, Fires, Police missions, Seaplane tours, Cargo drops, each with who gives it | Runs done, once you've done one | **Go** | The person who gives it |
+| Around town | Find Biscuit | Times found | **Go** | Maya |
+| | Photo spots | "3 of 45" | **Nearest new spot** (none once all are taken) | The nearest spot you haven't photographed, facing its subject |
+| | Horses | — | **Go** | Horse Hill Stables |
+| | Mesozoic Mountain | — | **Go** | Mesozoic Mountain Landing |
+
+Statuses are up to date whenever the menu opens.
+
+## Going there
+
+- A button does what a [fast-travel button](13-navigation.md#places) does: you're put there on foot, the town fills in around you, and the game resumes. From the start menu it starts the game. It leaves **Start at** as it was.
+- **It quits a running activity** first, as **X** does, so the one you're heading for can start.
+- **A time trial's car** is brought back to its spot, repaired, if you'd left it somewhere else. Not in a multiplayer town, where vehicles stay where they're left.
+- **Not allowed** where fast travel isn't (in a match, in jail, with the police after you, knocked out or held). You're told why, and the running activity carries on.
+
+## Where you land
+
+- **A person.** A few steps from them, usually about 4 m, facing them, with no car close enough for **E** to get into instead. Walking straight up, they're the first person **E** reaches, even where someone else stands beside them (Chief Ruiz and Dana).
+  - The best spot is dry, level ground off the road, clear of buildings, trees and vehicles, with no wall, tree or car between you and the camera behind you. Where a fast-travel place is within 15 m of them (Wren, Sergeant Ortiz), that's tried first.
+  - Where there's no room for that, the nearest place that can see them, in front of them if possible.
+- **A time trial.** A car waits off the road by each start gate (or, where a slope leaves no room, at the side of the street), at least 22 m from it and no more than 70 m, behind the gate where there's room, facing it, with nothing solid between them and no slope over 1 in 4. It is a parked vehicle like any other: it goes home once out of sight. You land beside it.
+- **A photo spot.** Within 25 m of the spot, a few steps clear of its camera, facing its subject.
+
+## Keeping it current
+
+The tab must list everything there is to do. When you add an activity, add its row (and, for a new kind of thing, its section) in the same change. The build checks what it can:
+
+- Every person who gives an activity must have a row, or the typecheck fails.
+- Every kind of saved activity progress must name the rows that show it, or the typecheck fails.
+- Every time trial and flight challenge on the map must be reachable from a row (`activity-list.test.ts`).
+
+Things to do with no person or saved progress, like riding the horses or touring Mesozoic Mountain, can't be checked: add their rows by hand. `CLAUDE.md` says so too.
+
+## Acceptance checks
+
+| Check | Pass condition |
+| --- | --- |
+| Rows (`activity-list.test.ts`) | On the real map the five sections are in order, each with a sentence. Every giver, time trial and flight challenge has a row that leads to it, and every row with a fast-travel place names one the map has. |
+| Statuses (`activity-list.test.ts`) | Fresh, the story says mission 1 and trials say Not raced. With saved records, the story's mission, the medals and times, the challenge medals and the photos taken show, and a finished story or a full album has no button. |
+| Story (`activity-list.test.ts`) | At each mission Continue leads beside the person to talk to, or on a field mission to the fast-travel place nearest the goal. |
+| Landing spots (`activity-list.test.ts`) | Every giver, story person and photo spot has somewhere to land as above, walking up to a giver reaches them first, and Nearest new spot skips the photographed ones. |
+| Trial cars (`activity-list.test.ts`) | Each trial has a car 22–70 m from its gate, off the road, with no building between them. |
+| Tabs (`menu-tabs.test.ts`) | The tabs are Activities, Play (or Travel), You, Settings and Controls; the menu opens on Play. |
+| Travel (`activity-list.test.ts`) | Fast travel says whether it went, not in a match or knocked out. A parked car is fetched back to its spot, but not one you're in or one in a shared town. |
+| Chef Gio (`activities.test.ts`) | He stands within 12 m of a street, with nothing between. |
+| In the browser (e2e, `46-activities-tab.spec.ts`) | Paused, the Activities tab lists the sections. Go beside Taxi resumes the game on foot near Lou, and E talks to him. Go beside a time trial lands you beside its car. |

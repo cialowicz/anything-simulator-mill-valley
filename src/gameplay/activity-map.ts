@@ -201,7 +201,7 @@ export function referenceTime(points: Point[], top: (i: number) => number = () =
   return time;
 }
 
-function buildTrial(world: MillValley, plan: (typeof trialPlan)[number]): Trial | null {
+export function buildTrial(world: MillValley, plan: (typeof trialPlan)[number]): Trial | null {
   const route = trialRoute(world, plan.road, plan.start, plan.max);
   if (!route) return null;
   const { points, length } = route;
@@ -326,7 +326,21 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   dogSpots.sort((a, b) => Math.atan2(a.z - maya.z, a.x - maya.x) - Math.atan2(b.z - maya.z, b.x - maya.x));
   // Chef Gio at the pizza place nearest downtown.
   const shop = world.pois.filter((p) => p.kind === 'pizza').sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0] ?? { x: 60, z: 60, name: 'the pizzeria' };
-  const gioSpot = clearSpot(world, shop, [], { min: 2, max: 30 }) ?? shop;
+  // Out by the street and in sight of it: behind the shop is a wooded pocket walled in by
+  // its neighbors.
+  const seesStreet = (q: Point) => {
+    const curb = world.streetNear(q.x, q.z, 12);
+    if (!curb) return false;
+    const d = dist(q, curb);
+    for (let s = 0; s < d; s += 0.5) {
+      const x = q.x + ((curb.x - q.x) * s) / d,
+        z = q.z + ((curb.z - q.z) * s) / d,
+        y = world.ground(x, z, 1e4).y;
+      if (world.solid(x, z, 0.5, y + 1, y + 1.8)) return false;
+    }
+    return true;
+  };
+  const gioSpot = clearSpot(world, shop, [], { min: 2, max: 30, ok: seesStreet }) ?? clearSpot(world, shop, [], { min: 2, max: 30 }) ?? shop;
   const street = world.streetNear(gioSpot.x, gioSpot.z, 40);
   const gio = { ...gioSpot, yaw: street ? Math.atan2(gioSpot.x - street.x, gioSpot.z - street.z) : 0, shop: shop.name || 'the pizzeria' };
   // Houses that order pizza: the street point in front of each.

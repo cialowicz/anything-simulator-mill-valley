@@ -623,6 +623,20 @@ describe('fires', () => {
   });
 });
 
+describe('where Chef Gio stands', () => {
+  it('is out by the street and in sight of it, not walled in behind the shop', () => {
+    const curb = world.streetNear(map.gio.x, map.gio.z, 12);
+    expect(curb).toBeDefined();
+    const d = dist(map.gio, curb!);
+    for (let s = 0; s < d; s += 0.5) {
+      const x = map.gio.x + ((curb!.x - map.gio.x) * s) / d,
+        z = map.gio.z + ((curb!.z - map.gio.z) * s) / d,
+        y = world.ground(x, z, 1e4).y;
+      expect(world.solid(x, z, 0.5, y + 1, y + 1.8), `${s} m toward the street`).toBeNull();
+    }
+  });
+});
+
 describe('photo spots', () => {
   it('has spots at the peaks and viewpoints, each with a subject in view', () => {
     expect(map.photos.length).toBeGreaterThan(5);

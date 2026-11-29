@@ -312,9 +312,11 @@ dl.controls dd {
   color: inherit;
 }
 
-/* The menu's tabs (specs/41-menus.md#tabs): Play (Travel when paused), You, Settings, Controls. */
+/* The menu's tabs (specs/41-menus.md#tabs): Activities, Play (Travel when paused), You,
+   Settings, Controls. */
 .menu-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.3rem;
   margin-top: 1.5rem;
   border-bottom: 2px solid #ffffff2e;
@@ -326,7 +328,7 @@ dl.controls dd {
   color: #e9ecdf;
   font-size: 0.92rem;
   font-weight: 750;
-  padding: 0.55rem 0.85rem;
+  padding: 0.55rem 0.7rem;
   border-radius: 6px 6px 0 0;
   margin-bottom: -2px;
   border-bottom: 3px solid transparent;
@@ -359,6 +361,60 @@ dl.controls dd {
 }
 .menu-panel .credits a {
   color: inherit;
+}
+/* The Activities tab (specs/46-activities-tab.md): each section's name and a line about it,
+   then a row for each thing to do, its status under its name and its button at the side. */
+#panel-activities h3 {
+  margin: 1.1rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #c5e78a;
+}
+#panel-activities p {
+  margin: 0.2rem 0 0.35rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+#panel-activities ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+#panel-activities li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 0.75rem;
+  min-height: 2.6rem;
+  padding: 0.2rem 0;
+  border-top: 1px solid #ffffff24;
+}
+#panel-activities .name {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+#panel-activities .status {
+  grid-column: 1;
+  font-size: 0.78rem;
+  opacity: 0.8;
+}
+#panel-activities .status:empty {
+  display: none;
+}
+#panel-activities button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  justify-content: center;
+  min-width: 4.5rem;
+  font-size: 0.85rem;
+  padding: 0.45rem 0.8rem;
+  background: #f3ead2;
+}
+#panel-activities button:hover {
+  background: #ffffff;
+}
+#panel-activities button[hidden] {
+  display: none;
 }
 /* Where you start is for starting; the places to jump to are for the pause menu. */
 #menu.paused #start-label,

@@ -50,6 +50,8 @@ import type { LobbyClient } from '../net/client';
 import { loadMap, type Place } from '../world/map';
 import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
 import { fillTravelMenus } from './travel-menu';
+import { fillActivitiesMenu } from './activities-menu';
+import { activityList } from '../gameplay/activity-list';
 import { Forest } from '../world/trees';
 import { ObstacleGrid, allAirfieldProps, launchProps, lookoutProps, stableProps, mesozoicProps } from '../world/solids';
 import { propColliders } from '../world/models';
@@ -1400,14 +1402,26 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
   });
   yourCar.addEventListener('keydown', (e) => e.stopPropagation());
-  /** On foot to a fast-travel place, with the town filled in around it. */
+  /** On foot to a place, with the town filled in around it; false where fast travel isn't allowed. */
   const goTo = (place: Place) => {
-    game.travel(place);
+    if (!game.travel(place)) return false;
     scenery.prime(new Vec3(place.x, 0, place.z));
     if (game.npcs) traffic.spawnAll(game.active, 25, 700);
     wildlife.spawnAll(game.active);
     monsters.spawnAll(game.active);
+    return true;
   };
+  // The Activities tab's buttons: there, as by fast travel, with whatever was running quit
+  // and, for a time trial, its car waiting (specs/46-activities-tab.md#going-there).
+  fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces }), (row) => {
+    const to = row.go(game.active);
+    if (!to) return;
+    if (goTo(to)) {
+      activities.quit(game, 'Activity ended');
+      if (row.vehicle) game.bringHome(row.vehicle);
+    }
+    document.getElementById('play')!.click();
+  });
   // Fast travel from the pause menu, and the places in Start at and Directions, all grouped.
   fillTravelMenus(
     layout.places,
