@@ -95,7 +95,9 @@ test('ask an officer along: he follows you with his pistol, rides in your cruise
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
     const w = game.walker;
-    Object.assign(w, { x: w.x - Math.sin(w.yaw) * 25, z: w.z - Math.cos(w.yaw) * 25 });
+    // Away from the station (you face its door), out toward the street: officers walk round
+    // buildings, not through them.
+    Object.assign(w, { x: w.x + Math.sin(w.yaw) * 25, z: w.z + Math.cos(w.yaw) * 25 });
   });
   await advanceTime(page, 8000);
   const along = await officer();
