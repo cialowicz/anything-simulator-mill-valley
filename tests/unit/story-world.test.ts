@@ -60,6 +60,23 @@ describe("the story's monsters for a party", () => {
     expect(events.at(-1)).toMatchObject({ advance: 'source' });
   });
 
+  // A knockout wakes you downtown: the wave went on without you, restarting every 17 s with
+  // its message wherever you were.
+  it('lets the wave go once nobody is left near the school, until someone comes back', () => {
+    const { world, monsters } = setup();
+    const near = { x: 900, z: 0 };
+    world.step(0.1, 1, [near], at('defend'));
+    // One player still there keeps it on.
+    expect(world.step(0.1, 2, [far, near], at('defend'))).toEqual([]);
+    expect(world.waveOn).toBe(true);
+    expect(world.step(0.1, 3, [far], at('defend'))).toEqual([{ news: 'The monsters at the school slunk back into the hills. They’ll return when you do.' }]);
+    expect(world.waveOn).toBe(false);
+    expect(monsters.monsters.filter((m) => m.tag === 'wave')).toHaveLength(0);
+    expect(monsters.options.safe[1].radius).toBe(300);
+    expect(world.step(0.1, 4, [far], at('defend'))).toEqual([]);
+    expect(world.step(0.1, 5, [near], at('defend'))).toEqual([{ news: 'Here they come! Protect the school!' }]);
+  });
+
   it('puts out the nest for whoever is within 400 m, and its end moves the party home', () => {
     const { world, monsters } = setup();
     world.step(0.1, 1, [far], at('nest'));

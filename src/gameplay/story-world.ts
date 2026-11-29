@@ -10,7 +10,8 @@ export const storyWorldRules = {
   creek: 600,
   samples: 3,
   gooLife: 60,
-  wave: { size: 12, start: 120, yard: 40, fail: 3 },
+  // Past `away` from the school with nobody nearer, the wave goes until someone comes back.
+  wave: { size: 12, start: 120, away: 400, yard: 40, fail: 3 },
   nest: { appear: 400, near: 100, every: 10, helpers: 6, health: 1500 },
 };
 
@@ -174,6 +175,11 @@ export class StoryWorld {
         this.startWave();
         out.push({ news: 'Here they come! Protect the school!' });
       }
+      return;
+    }
+    if (!near(this.map.school, storyWorldRules.wave.away) && this.waveLeft() > 0) {
+      this.endWave();
+      out.push({ news: 'The monsters at the school slunk back into the hills. They’ll return when you do.' });
       return;
     }
     if (this.wave.arrived >= storyWorldRules.wave.fail) {
