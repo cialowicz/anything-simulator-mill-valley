@@ -233,8 +233,13 @@ export class ParkScene {
   objective() {
     if (!this.on) return null;
     const o = this.story.story.objective();
-    // Rounding up, point to the nearest stray.
     const at = this.sim.active;
+    // On the tour, Jamie and Officer Brooks wait to be picked up at Triceratops Flats.
+    const mask = this.get('bo:tour') as number;
+    const seen = this.story.story.spots.tour.filter((_, i) => mask & (1 << i));
+    const wanted = this.extras.wanted(this.get('bo:stage') as string, at, seen);
+    if (wanted) return { text: wanted, target: { x: this.extras.visitor.x, z: this.extras.visitor.z, label: 'Jamie' } };
+    // Rounding up, point to the nearest stray.
     const stray = this.get('bo:stage') === 'roundup' ? this.dinos.strays().sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0] : undefined;
     const target = o.target ?? (stray ? { x: stray.x, z: stray.z } : null);
     // The generator's work is done on foot.
@@ -300,6 +305,8 @@ export class ParkScene {
 
     // Jamie, and Officer Brooks with them.
     const v = this.extras.visitor;
+    // Stop a vehicle on the ground beside them and they climb in.
+    if (dt > 0 && sim.current && !sim.inMatch && at.y - this.world.ground(at.x, at.z, at.y + 2).y < 2.5) this.extras.board(at, at.speed);
     const following = this.extras.visitorState === 'following';
     const before = { x: v.x, z: v.z };
     // In the story, they catch up rather than waiting far behind.

@@ -102,6 +102,40 @@ describe('the park’s extras', () => {
   });
 });
 
+describe('picking up the stranded pair', () => {
+  const beside = (d: number) => ({ x: spots.visitor.x + d, z: spots.visitor.z });
+
+  it('climb in when you stop a vehicle beside them', () => {
+    const { extras } = make();
+    // Rolling past, or stopped too far off, they wait.
+    expect(extras.board(beside(4), 6)).toBe(false);
+    expect(extras.board(beside(extraRules.board + 2), 0)).toBe(false);
+    expect(extras.visitorState).toBe('stranded');
+    // Stopped beside them (in either direction), they're in.
+    expect(extras.board(beside(extraRules.board - 1), -0.5)).toBe(true);
+    expect(extras.visitorState).toBe('following');
+    expect(extras.board(beside(1), 0)).toBe(false);
+  });
+
+  it('are the objective on the tour once you’re near them or have seen Triceratops Flats', () => {
+    const { extras } = make();
+    const far = beside(extraRules.notice + 20);
+    const flats = { x: park.huts[3].x, z: park.huts[3].z };
+    const valley = { x: park.huts[2].x, z: park.huts[2].z };
+    expect(extras.wanted('tour', far, [])).toBeNull();
+    expect(extras.wanted('tour', far, [valley])).toBeNull();
+    expect(extras.wanted('tour', beside(extraRules.notice - 5), [])).toBe('Pick up Jamie and Officer Brooks');
+    expect(extras.wanted('tour', far, [flats])).toBe('Pick up Jamie and Officer Brooks');
+    expect('Pick up Jamie and Officer Brooks'.length).toBeLessThanOrEqual(44);
+    // Not once the tour's over, or before the story.
+    expect(extras.wanted('crossing', beside(5), [flats])).toBeNull();
+    expect(extras.wanted('off', beside(5), [flats])).toBeNull();
+    // Nor once they're with you.
+    extras.follow();
+    expect(extras.wanted('tour', beside(5), [flats])).toBeNull();
+  });
+});
+
 describe('the stranded pair in the story', () => {
   it('are put back by Triceratops Flats, and stay with you at the landing', () => {
     const { extras } = make();

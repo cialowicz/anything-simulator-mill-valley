@@ -149,12 +149,13 @@ Four characters of our own. What they say appears in a caption at the bottom of 
 | --- | --- | --- |
 | **Mr. Pemberton**, the founder | By the ranger post | Greets you, welcomes you when the story starts ("we spared no expense!"), and talks the tour and story through over the radio (📻) once you've left |
 | **Dr. Vance**, a paleontologist who studies things going wrong | By the post, then **with you** for the story | Explains the dinosaurs, worries about the systems, notices the weather, and tells you how to work the generator and get away from predators |
-| **Jamie**, a stranded hiker | By the hut at Triceratops Flats | Comes with you when asked (**E**), riding if you drive |
+| **Jamie**, a stranded hiker | By the hut at Triceratops Flats | Comes with you when asked on foot (**E**), or climbs in when you stop a vehicle beside them; rides along whenever you drive |
 | **Officer Brooks**, park security | With Jamie | Comes along, and **shoots tranquilizer darts** at any predator after you within 28 m: three put a raptor to sleep. She can't fight off a T. rex, and she doesn't fire into a fenced pen. |
 
 - **Following:** companions walk behind you and ride along unseen when you're in a vehicle, listed under [Aboard](08-player-and-carjacking.md#whos-aboard). Dr. Vance catches up if you get far ahead. Jamie and Officer Brooks wait if left far behind on foot.
 - **The tour:** the founder narrates each exhibit and stop and the scientist answers; at the empty exhibits the scientist asks whether the park has any dinosaurs at all. Quiet stretches get more chatter.
 - **The story:** everyone remarks on the gathering weather, the power cut, the chase, each step at the generator, the raptors, the strays, the radio and the dawn. Bites, a T. rex nearby and raptors closing in draw warnings and advice.
+- **Picking them up:** stop a vehicle on the ground (under 1.5 m/s) within 10 m of Jamie and Officer Brooks and they climb in, with no need to get out. During the tour, from the moment you're within 80 m of them or have seen Triceratops Flats, the objective reads **Pick up Jamie and Officer Brooks** and points at them until they're with you; it gives way to the crossing once the tour is over.
 - **Starting the story** puts Jamie and Officer Brooks back by Triceratops Flats, your first stop, even if you brought them home before. Brought to the landing during the story, the job counts, and they stay with you until the story ends.
 
 ## Night and dawn
