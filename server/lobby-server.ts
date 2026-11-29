@@ -48,7 +48,15 @@ export const serverRules = {
   perSecond: 60,
   pingMs: 10_000,
   expireMs: 5_000,
+  /**
+   * Bytes waiting to go to one connection past which others' poses aren't relayed to it: a page
+   * frozen with its socket open would otherwise pile them up in the server's memory.
+   */
+  backlog: 256 * 1024,
 };
+
+/** Whether others' poses may go to a connection: it isn't too far behind taking them in. */
+export const relayable = (socket: { bufferedAmount: number }) => socket.bufferedAmount <= serverRules.backlog;
 
 interface Options {
   /** Seconds, for the lobby's timers and chat; wall-clock by default. */
@@ -396,7 +404,7 @@ export function attachLobby(server: Server, options: Options = {}) {
     for (const c of connections) {
       if (c.id === null) continue;
       const list = fresh.filter((f) => f.id !== c.id);
-      if (list.length) send(c, { t: 'poses', time, list });
+      if (list.length && relayable(c.socket)) send(c, { t: 'poses', time, list });
     }
   }, options.poseMs ?? 1000 / presenceRules.rate);
   const skies = setInterval(() => shareSky(), options.skyMs ?? clockRules.shareEvery * 1000);
