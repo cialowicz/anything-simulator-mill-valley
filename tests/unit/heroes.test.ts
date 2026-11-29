@@ -128,6 +128,18 @@ describe('powers only', () => {
     expect(game.armory.current).toBe('pistol');
   });
 
+  it('keeps a power’s pause between blows across a quick swap', () => {
+    const p = new Powers('hangreen');
+    p.select('pound');
+    expect(p.update(dt, true)?.power).toBe('pound');
+    p.select('smash');
+    p.update(dt, false);
+    p.select('pound');
+    let next = -1;
+    for (let t = 0; t < 2 && next < 0; t += dt) if (p.update(dt, true)) next = t;
+    expect(next).toBeGreaterThan(powerStats.pound.rate - 0.1);
+  });
+
   it('slashes every 0.3 s while held: a swipe, then a jab, switching hands', () => {
     const p = new Powers('wolfclaw');
     p.select('claws');

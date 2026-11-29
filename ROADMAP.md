@@ -185,6 +185,7 @@
   - A hero's blast hits another player's car once in a match, not once for each of its three parts.
   - A player webbed in mid-jump drops to the ground instead of hanging in the air.
   - The Nightcar and Webcar come back repaired when called after a wreck or a fire, instead of blowing up beside you.
+  - [Weapons](specs/18-weapons.md#carrying-and-switching) and hero powers keep their pause between shots across a quick swap.
 
 ## In progress
 
