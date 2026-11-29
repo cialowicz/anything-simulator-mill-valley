@@ -160,13 +160,21 @@ export const scenes = {
     keep: true,
     urgent: true,
     lines: [
-      scientist('...did you hear that? Calling back and forth. Raptors.'),
+      scientist('...did you hear that? Two of them, calling back and forth. Raptor scouts.'),
       officer('Work fast. I’ll keep them off you.'),
       scientist('They hunt as a team: they ring you, and the one you’re not watching strikes.'),
       scientist('Keep moving between presses. Prime it twice, then the three breakers.'),
     ],
   },
-  primed: { lines: [scientist('Primed. Now the three breakers.')] },
+  primed: {
+    keep: true,
+    urgent: true,
+    lines: [
+      scientist('Primed. Now the three breakers... wait. Listen.'),
+      scientist('Those were the scouts. That’s the rest of the pack.'),
+      officer('Behind me! Make those breakers quick!'),
+    ],
+  },
   breaker1: { lines: [hiker('The road lamps! They’re back!')] },
   breaker2: { lines: [scientist('Exhibit lights. One more breaker.')] },
   roundup: {
@@ -174,7 +182,9 @@ export const scenes = {
     lines: [
       founder('...hello? HELLO? The lights! I told you: no expense spared!'),
       scientist('You spared the expense of a backup generator.'),
-      scientist('The strays are outside their pens. Walk up to a fence near one and press E to toss a flare over.'),
+      scientist('The strays won’t go back on their own, but they’ll follow a flare. There’s a box in every car.'),
+      scientist('Get to the fence of a stray’s own pen, where the red lamp blinks, and press E to throw one over.'),
+      officer('Near the T. rex, stay in the car. Throw it out of the window.'),
     ],
   },
   flare: { again: 6, lines: [scientist('Look at that, straight after the flare. Like an enormous cat.')] },

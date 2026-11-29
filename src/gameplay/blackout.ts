@@ -227,7 +227,7 @@ export class Blackout {
         return { text: `Throw the breakers · press E (${this.number('bo:breakers')} / ${blackoutRules.breakers})`, target: spots.generator };
       }
       case 'roundup':
-        return { text: `Strays out: ${this.number('bo:strays')} · at a fence, press E`, target: null };
+        return { text: `Strays out: ${this.number('bo:strays')} · flare at their own pens`, target: null };
       case 'radio':
         return { text: 'Restore the radio on the summit', target: spots.radio };
       case 'camp':

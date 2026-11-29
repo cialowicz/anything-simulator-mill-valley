@@ -70,6 +70,7 @@ import { moonlightDirection } from '../gameplay/night-sky';
 import { NightSkyRenderer } from './night-sky';
 import { PostEffects } from './post';
 import { Wetness, hazeColor, postFor, windDrift } from '../gameplay/graphics';
+import { mistColor, stormMist } from '../gameplay/park-night';
 import { SurfaceEffects } from './surface-effects';
 import { setNightGlow, useCameraRelativeProjection, useCloudShadows } from './meshes';
 import { CloudDrift, cloudRules, cloudShade, cloudShadows } from '../gameplay/cloud-shadows';
@@ -1756,17 +1757,18 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // See farther from the air, keep the haze close on the ground.
     const altitude = Math.max(0, eye.y - world.terrain.heightAt(eye.x, eye.z));
     const reach = played ? Math.min(1, altitude / 600) : 0;
-    // No marine layer through the island story's night and dawn.
-    const fog = fogDistance(played && clock.override === null ? sky.fog : 0, altitude, {
+    // No marine layer through the island story's night and dawn, but its storm brings a mist.
+    const clearView = fogDistance(played && clock.override === null ? sky.fog : 0, altitude, {
       start: 700 + reach * 2200,
       end: Math.min(quality.view - 500, quality.haze + reach * (quality.airHaze - quality.haze)),
     });
+    const fog = park && played ? stormMist(park.storm.strength, altitude, clearView) : clearView;
     // Storms close the fog in; under water it closes in to about 25 m, blue-green.
     const under = eye.y < game.surfaceAt(eye.x, eye.z) - 0.02;
     app.scene.fog.start = under ? 0 : fog.start * (1 - weather.haze * 0.4);
     app.scene.fog.end = under ? 25 : fog.end * (1 - weather.haze * 0.45);
     // Far hills fade into a blue haze by day.
-    const fogColor = under ? new Color(0.1, 0.34, 0.4) : new Color(...hazeColor(sky));
+    const fogColor = under ? new Color(0.1, 0.34, 0.4) : new Color(...(park && played ? mistColor(park.storm.strength, sky.daylight, hazeColor(sky)) : hazeColor(sky)));
     // Lightning lights the whole sky and land for an instant.
     if (park && park.storm.strength > 0) {
       const flash = under ? 0 : park.storm.flash;

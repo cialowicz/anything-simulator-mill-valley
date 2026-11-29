@@ -1213,6 +1213,8 @@ export class Simulation {
       const e = this.current!;
       const p = e.physics;
       if (this.transfer) return;
+      // A flare out of the window, at a stray's pen (specs/45-mesozoic-mountain.md#the-round-up).
+      if (this.parkAct?.()) return;
       // An airplane in the air: jump out (of a cargo plane with its ramp down, out the back).
       if (p instanceof Plane && p.airborne && !p.crashed) return this.jump(e);
       // A cargo plane, stopped with its ramp down: drive the load out.

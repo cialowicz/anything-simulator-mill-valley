@@ -4,7 +4,7 @@ import { blackoutRules, blackoutState } from '../../src/gameplay/blackout';
 import { Dinosaurs } from '../../src/gameplay/dinosaurs';
 import { SharedState } from '../../src/net/shared-state';
 import { testPark } from './park-fixture';
-import { pointInRing } from '../../src/world/map';
+import { closestOnSegment, pointInRing } from '../../src/world/map';
 import { flatWorld } from '../../src/physics/world';
 import { stormRules } from '../../src/gameplay/storm';
 
@@ -76,12 +76,61 @@ describe('Blackout on the island', () => {
     expect(story.act('fuel', spots.fuel)).toBe(true);
     expect(story.act('fill', spots.generator)).toBe(true);
     story.step(0.1, [at(spots.generator)]);
-    expect(near()).toHaveLength(3);
-    for (const d of near()) {
+    // Two scouts first.
+    expect(near()).toHaveLength(parkStoryRules.raptors.scouts);
+    const scouts = near();
+    for (const d of scouts) {
       // About 80 m off, and headed for it.
       expect(Math.hypot(d.x - spots.generator.x, d.z - spots.generator.z)).toBeGreaterThan(60);
       expect(d.home).toEqual(spots.generator);
     }
+    // Primed, the rest of the pack comes from the other side, and wakes the scouts.
+    scouts[0].state = 'asleep';
+    scouts[0].timer = 25;
+    for (let i = 0; i < blackoutRules.primes; i++) story.act('prime', spots.generator);
+    story.step(0.1, [at(spots.generator)]);
+    expect(near()).toHaveLength(6);
+    const side = (d: { x: number; z: number }) => (d.x - spots.generator.x) * parkStoryRules.raptors.x + (d.z - spots.generator.z) * parkStoryRules.raptors.z;
+    const pack = near().filter((d) => !scouts.includes(d));
+    expect(pack).toHaveLength(4);
+    for (const d of pack) {
+      expect(Math.hypot(d.x - spots.generator.x, d.z - spots.generator.z)).toBeGreaterThan(60);
+      expect(side(d)).toBeLessThan(0);
+      expect(d.home).toEqual(spots.generator);
+    }
+    expect(scouts[0].timer).toBeLessThanOrEqual(0.1);
+    // Only once.
+    const where = pack.map((d) => ({ x: d.x, z: d.z }));
+    story.step(0.1, [at(spots.generator)]);
+    expect(pack.map((d) => ({ x: d.x, z: d.z }))).toEqual(where);
+  });
+
+  it('keeps the raptors at the generator coming back for you', () => {
+    const { dinos, story, spots } = make();
+    powerOut(story, spots);
+    story.step(0.1, [at(spots.generator)]);
+    story.act('fuel', spots.fuel);
+    story.act('fill', spots.generator);
+    story.step(0.1, [at(spots.generator)]);
+    const [lost, hunting] = dinos.dinos.filter((d) => d.species === 'raptor' && Math.hypot(d.x - spots.generator.x, d.z - spots.generator.z) < 100);
+    // One scattered far off, grazing; one hunting with its pack.
+    Object.assign(lost, { x: spots.generator.x + 110, z: spots.generator.z, state: 'graze', timer: 20, target: null });
+    Object.assign(hunting, { state: 'stalk', timer: 1e6 });
+    const others = dinos.dinos.filter((d) => d.species === 'raptor' && d !== lost && d !== hunting);
+    const me = { x: spots.generator.x + 5, z: spots.generator.z + 3 };
+    for (let s = 0; s < parkStoryRules.raptors.every + 0.2; s += 0.1) story.step(0.1, [at(me)]);
+    expect(lost.state).toBe('walk');
+    expect(Math.hypot(lost.target!.x - me.x, lost.target!.z - me.z)).toBeLessThan(1);
+    expect(hunting.state).toBe('stalk');
+    // Raptors that never came out to the generator are left be.
+    for (const d of others) expect(d.target && Math.hypot(d.target.x - me.x, d.target.z - me.z) < 1).toBeFalsy();
+    // Not once the generator is done.
+    for (let i = 0; i < blackoutRules.primes; i++) story.act('prime', spots.generator);
+    for (let i = 0; i < blackoutRules.breakers; i++) story.act('breaker', spots.generator);
+    story.step(0.1, [at(me)]);
+    Object.assign(lost, { state: 'graze', timer: 20, target: null });
+    for (let s = 0; s < parkStoryRules.raptors.every + 0.2; s += 0.1) story.step(0.1, [at(me)]);
+    expect(lost.target).toBeNull();
   });
 
   it('brings a stray home with a flare thrown over its fence', () => {
@@ -134,6 +183,69 @@ describe('Blackout on the island', () => {
 const dummy = { id: 'x', x: 0, y: 0, z: 0, yaw: 0, speed: 0, foot: null, helpless: true, hidden: true, vehicle: null, hurt() {}, tumble() {}, offense() {}, thump() {}, damageVehicle() {}, shoveVehicle() {}, grab() {}, drop() {} };
 
 describe('the round-up', () => {
+  const roundup = () => {
+    const made = make();
+    const { story, spots } = made;
+    story.act('start', spots.ranger);
+    for (const stop of spots.tour) story.step(0.1, [at(stop)]);
+    story.step(0.1, [at(spots.generator)]);
+    story.act('fuel', spots.fuel);
+    story.act('fill', spots.generator);
+    for (let i = 0; i < blackoutRules.primes; i++) story.act('prime', spots.generator);
+    for (let i = 0; i < blackoutRules.breakers; i++) story.act('breaker', spots.generator);
+    story.step(0.1, [at(spots.generator)]);
+    return made;
+  };
+
+  it('points at the fence of the nearest stray’s own pen, never at the stray', () => {
+    const { dinos, story } = roundup();
+    const rex = dinos.dinos.find((d) => d.species === 'rex')!;
+    const from = { x: rex.x + 30, z: rex.z + 30 };
+    for (const d of dinos.strays()) if (d !== rex) Object.assign(d, { x: d.x + 5000 });
+    const goal = story.goal(from)!;
+    expect(goal.text).toBe('Lure the T. rex home · flare at its fence');
+    expect(goal.target.label).toBe('Rex Paddock');
+    // Just outside the fence, near the T. rex, and a flare works from there.
+    const fence = Math.min(...park.fences[3].map((s) => closestOnSegment(goal.target.x, goal.target.z, s.a, s.b).distance));
+    expect(fence).toBeLessThan(parkStoryRules.flare.fence - 2);
+    expect(pointInRing(ring(3), goal.target.x, goal.target.z)).toBe(false);
+    expect(Math.hypot(goal.target.x - rex.x, goal.target.z - rex.z)).toBeLessThan(parkStoryRules.flare.near - 20);
+    expect(Math.hypot(goal.target.x - rex.x, goal.target.z - rex.z)).toBeGreaterThan(3);
+    expect(story.offer(goal.target)).toBe('flare');
+  });
+
+  it('names the raptors’ pen for a raptor, and gives nothing once none is out', () => {
+    const { dinos, story } = roundup();
+    const raptor = dinos.strays().find((d) => d.species === 'raptor')!;
+    for (const d of dinos.strays()) if (d !== raptor) Object.assign(d, { x: d.x + 5000 });
+    const goal = story.goal({ x: raptor.x + 20, z: raptor.z })!;
+    expect(goal.text).toBe('Lure the raptors home · flare at their pen');
+    expect(goal.text.length).toBeLessThanOrEqual(44);
+    expect(goal.target.label).toBe('Raptor Pen');
+    expect(story.offer(goal.target)).toBe('flare');
+    for (const d of dinos.strays()) Object.assign(d, { x: park.paddocks[d.paddock].x, z: park.paddocks[d.paddock].z });
+    expect(story.goal({ x: raptor.x, z: raptor.z })).toBeNull();
+  });
+
+  it('says which pen it is at another pen’s fence', () => {
+    const { story } = roundup();
+    const post = ring(0)[0];
+    const p = park.paddocks[0];
+    const out = { x: post.x + (post.x - p.x) * 0.03, z: post.z + (post.z - p.z) * 0.03 };
+    expect(story.offer(out)).toBeNull();
+    expect(story.wrongPen(out)).toBe('Brachiosaur Valley');
+    expect(story.wrongPen({ x: p.x + p.radius + 60, z: p.z })).toBeNull();
+  });
+
+  it('gives where a flare lands, inside the pen', () => {
+    const { dinos, story } = roundup();
+    const rex = dinos.dinos.find((d) => d.species === 'rex')!;
+    const goal = story.goal({ x: rex.x, z: rex.z })!;
+    const lands = story.flareAt(goal.target)!;
+    expect(pointInRing(ring(3), lands.x, lands.z)).toBe(true);
+    expect(story.flareAt({ x: 0, z: 0 })).toBeNull();
+  });
+
   it('gathers the strays just outside their own paddocks once the power is back', () => {
     const { dinos, story, spots } = make();
     story.act('start', spots.ranger);

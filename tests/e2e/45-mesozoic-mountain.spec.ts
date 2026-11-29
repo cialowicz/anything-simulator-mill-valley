@@ -132,7 +132,7 @@ test('feed a brachiosaurus, hide in a ranger hut, and be bitten with and without
 type Story = Sim & {
   weather: { storm: number };
   clock: { hour: number; base: number; override: number | null };
-  park: { lights: { on: string[] }; extras: { visitor: { x: number; z: number } } };
+  park: { lights: { on: string[] }; extras: { visitor: { x: number; z: number } }; objective(): { text: string; target: { x: number; z: number; label: string } | null } | null };
 };
 
 const lamps = (page: Page) => page.evaluate(() => (window as unknown as { simulator: Story }).simulator.park.lights.on);
@@ -251,7 +251,37 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
   // Fill, prime twice, three breakers.
   await press(page, 6);
   expect(await lamps(page)).toEqual(['road', 'exhibit', 'fence']);
-  await expect(page.locator('#objective')).toContainText(/strays/i);
+  // Round-up: the objective names the nearest stray's own pen and points at its fence.
+  await expect(page.locator('#objective')).toContainText(/Lure the (T\. rex|raptors) home/);
+  // Drive a tour car alongside the marked fence: E throws a flare out of the window.
+  const goal = await page.evaluate(() => {
+    const { game, park, world } = (window as unknown as { simulator: Story }).simulator;
+    const target = park.objective()!.target!;
+    const pen = world.mesozoic!.paddocks.find((p) => p.name === target.label)!;
+    // The stray it's for is awake to follow.
+    const stray = game.dinos!.strays().find((d) => d.paddock === world.mesozoic!.paddocks.indexOf(pen))!;
+    Object.assign(stray, { state: 'graze', timer: 30, stamina: 900 });
+    const door = game.entryPoint('park-tour-0', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: game.world.ground(door.x, door.z, door.y + 2).y });
+    game.interact();
+    // Along the fence.
+    const l = Math.hypot(target.x - pen.x, target.z - pen.z);
+    const out = { x: (target.x - pen.x) / l, z: (target.z - pen.z) / l };
+    game.placeVehicle(target.x + out.x, target.z + out.z, Math.atan2(out.z, -out.x));
+    return { label: target.label, paddock: world.mesozoic!.paddocks.indexOf(pen) };
+  });
+  // Handbrake on (the fence runs along a slope), past the field guide's note of whatever's near.
+  await page.keyboard.down('Space');
+  await advanceTime(page, 5000);
+  await expect(page.locator('#prompt')).toHaveText('E · Throw a flare out of the window');
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await page.keyboard.up('Space');
+  const after = await page.evaluate((paddock) => {
+    const { game } = (window as unknown as { simulator: Story }).simulator;
+    return { driving: game.mode !== 'foot', lured: game.dinos!.dinos.some((d) => d.paddock === paddock && !!d.lured) };
+  }, goal.paddock);
+  expect(after).toEqual({ driving: true, lured: true });
   // Walk them home for the test.
   await page.evaluate(() => {
     const { game, world } = (window as unknown as { simulator: Sim }).simulator;
@@ -259,6 +289,10 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
   });
   await advanceTime(page, 300);
   await expect(page.locator('#objective')).toContainText('radio');
+  // With nothing left to lure, E gets you out again.
+  await page.keyboard.press('e');
+  await advanceTime(page, 500);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.mode)).toBe('foot');
   await hush(page);
   await stand(page, 10302, 4995.6, Math.PI);
   await press(page);

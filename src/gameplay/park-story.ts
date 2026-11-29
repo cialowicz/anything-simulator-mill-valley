@@ -5,8 +5,8 @@
 import type { SharedState } from '../net/shared-state';
 import { closestOnSegment, type Point } from '../world/map';
 import { storySpots, type MesozoicPark } from '../world/mesozoic';
-import { actions, Blackout, type Action, type BlackoutSpots, type StoryPlayer } from './blackout';
-import type { Dinosaurs } from './dinosaurs';
+import { actions, Blackout, blackoutRules, type Action, type BlackoutSpots, type StoryPlayer } from './blackout';
+import type { Dino, Dinosaurs } from './dinosaurs';
 import { predatorRules } from './predators';
 
 export const parkStoryRules = {
@@ -16,8 +16,14 @@ export const parkStoryRules = {
   flare: { fence: 7, near: 90, into: 12 },
   /** A tour stop's herd comes over to be seen as you come within this of it, m. */
   gather: 400,
-  /** Where the raptors come out once the generator is filled, from it: about 80 m off, m. */
-  raptors: { x: -70, z: 40 },
+  /**
+   * The raptors at the generator (specs/45-mesozoic-mountain.md#at-the-generator): `scouts` come
+   * out about 80 m off (x, z from it) once it's filled, the rest from `pack` once it's primed; every
+   * `every` s, any of them not hunting sets off toward the nearest player within `near` m of it.
+   */
+  raptors: { scouts: 2, x: -70, z: 40, pack: { x: 40, z: -69 }, every: 6, near: 150 },
+  /** The marker for the round-up stands this far outside the fence. */
+  outside: 3,
 };
 
 
@@ -58,8 +64,10 @@ export const actionLabels: Record<Action, string> = {
 export class ParkStory {
   readonly story: Blackout;
   private stage = 'off';
-  /** The raptors have come out at the generator. */
-  private raptorsOut = false;
+  /** The raptors that have come out at the generator, and how many rounds of them (0–2). */
+  private readonly sent = new Set<Dino>();
+  private wave = 0;
+  private prowling = 0;
   /** Each driver's line on the crossing, and how long they've driven, for the chase. */
   private readonly drives = new Map<string, { trail: Point[]; time: number }>();
   /** Which tour stops' herds have come over. */
@@ -78,11 +86,7 @@ export class ParkStory {
     const r = parkStoryRules.flare;
     const strays = this.dinos.strays().filter((d) => Math.hypot(d.x - at.x, d.z - at.z) < r.near);
     for (const d of strays) {
-      let best: { distance: number; x: number; z: number } | null = null;
-      for (const run of this.park.fences[d.paddock]) {
-        const c = closestOnSegment(at.x, at.z, run.a, run.b);
-        if (!best || c.distance < best.distance) best = c;
-      }
+      const best = this.fenceNear(d.paddock, at);
       if (!best || best.distance > r.fence) continue;
       // Into the paddock, well clear of the fence.
       const p = this.park.paddocks[d.paddock];
@@ -125,17 +129,84 @@ export class ParkStory {
     this.story.quit();
   }
 
-  /** Once you're working on the generator, a pack of raptors comes out a way off and prowls up. */
-  private sendRaptors(players: StoryPlayer[]) {
-    this.raptorsOut = true;
+  /**
+   * Raptors at the generator, in rounds: scouts once it's filled, the rest of them once it's
+   * primed (waking any scout put to sleep), all of them coming back for you while you work.
+   */
+  private raptors(dt: number, players: StoryPlayer[]) {
+    const r = parkStoryRules.raptors;
+    if (this.story.stage !== 'generator') {
+      this.sent.clear();
+      this.wave = 0;
+      return;
+    }
     const { x, z } = this.story.spots.generator;
-    const off = parkStoryRules.raptors;
-    this.dinos.breakOut(
-      this.dinos.dinos.filter((d) => d.species === 'raptor' && d.pack === 0 && d.state !== 'asleep'),
-      { x: x + off.x, z: z + off.z },
-      players,
-      { x, z },
-    );
+    // (Not while someone stands where they'd come out: next time.)
+    const send = (dinos: Dino[], off: Point) => {
+      if (!this.dinos.breakOut(dinos, { x: x + off.x, z: z + off.z }, players, { x, z })) return false;
+      for (const d of dinos) this.sent.add(d);
+      return true;
+    };
+    const awake = () => this.dinos.dinos.filter((d) => d.species === 'raptor' && d.state !== 'asleep' && !this.sent.has(d));
+    if (this.wave === 0 && this.state.get('bo:fill') && send(awake().sort((a, b) => a.pack - b.pack).slice(0, r.scouts), r)) this.wave = 1;
+    if (this.wave === 1 && (this.state.get('bo:prime') as number) >= blackoutRules.primes && send(awake(), r.pack)) {
+      this.wave = 2;
+      for (const d of this.sent) if (d.state === 'asleep') d.timer = Math.min(d.timer, 0.1);
+    }
+    // Lost track of you or scattered, they come back, slowly.
+    this.prowling += dt;
+    if (this.prowling < r.every) return;
+    this.prowling = 0;
+    for (const d of this.sent) {
+      if (d.state !== 'graze' && d.state !== 'walk') continue;
+      let best: Point | null = null;
+      for (const p of players) {
+        if (Math.hypot(p.x - x, p.z - z) > r.near) continue;
+        if (!best || Math.hypot(p.x - d.x, p.z - d.z) < Math.hypot(best.x - d.x, best.z - d.z)) best = p;
+      }
+      if (!best) continue;
+      d.target = { x: best.x, z: best.z };
+      this.dinos.enter(d, 'walk', 30);
+    }
+  }
+
+  /** The paddock's fence point nearest `at`, and how far. */
+  private fenceNear(paddock: number, at: Point) {
+    let best: { distance: number; x: number; z: number } | null = null;
+    for (const run of this.park.fences[paddock]) {
+      const c = closestOnSegment(at.x, at.z, run.a, run.b);
+      if (!best || c.distance < best.distance) best = c;
+    }
+    return best;
+  }
+
+  /**
+   * The round-up's objective for someone at `at`: the nearest stray, and the spot just outside its
+   * own pen's fence nearest it, or null with none out (specs/45-mesozoic-mountain.md#the-round-up).
+   */
+  goal(at: Point): { text: string; target: Point & { label: string } } | null {
+    const d = this.dinos.strays().sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0];
+    if (!d) return null;
+    const p = this.park.paddocks[d.paddock];
+    const c = this.fenceNear(d.paddock, d);
+    if (!c) return null;
+    const l = Math.hypot(c.x - p.x, c.z - p.z) || 1;
+    const out = parkStoryRules.outside;
+    const target = { x: c.x + ((c.x - p.x) / l) * out, z: c.z + ((c.z - p.z) / l) * out, label: p.name };
+    const text = d.species === 'rex' ? 'Lure the T. rex home · flare at its fence' : 'Lure the raptors home · flare at their pen';
+    return { text, target };
+  }
+
+  /** At the fence of a pen none of whose strays is near: its name; otherwise null. */
+  wrongPen(at: Point): string | null {
+    if (this.story.stage !== 'roundup' || this.flareTarget(at)) return null;
+    const i = this.park.paddocks.findIndex((_, i) => (this.fenceNear(i, at)?.distance ?? Infinity) <= parkStoryRules.flare.fence);
+    return i < 0 ? null : this.park.paddocks[i].name;
+  }
+
+  /** Where a flare thrown from `at` would land, or null if it wouldn't lure anything. */
+  flareAt(at: Point): Point | null {
+    return this.flareTarget(at)?.at ?? null;
   }
 
   /** On the tour, each stop's herd comes over as someone nears it. */
@@ -196,8 +267,7 @@ export class ParkStory {
     const stage = this.story.stage;
     this.chase(dt, players);
     this.herdOver(players);
-    if (stage !== 'generator') this.raptorsOut = false;
-    else if (!this.raptorsOut && this.state.get('bo:fill')) this.sendRaptors(players);
+    this.raptors(dt, players);
     if (stage === this.stage) return;
     const was = this.stage;
     this.stage = stage;
