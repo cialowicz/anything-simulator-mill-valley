@@ -172,6 +172,7 @@
   - CI no longer goes red on slow runners: the real-map unit tests have time limits several times their usual run time.
   - [Multiplayer](specs/31-multiplayer.md#one-town-for-everyone): shots and blasts from more than 30 m away now count in the shared town, instead of knocking someone down on your screen only.
   - [Multiplayer](specs/31-multiplayer.md): you no longer vanish from other screens after turning round about 16 times on foot.
+  - [Talking](specs/22-story.md): beside a story person or job giver the prompt says **E · Talk to** them, and a held E no longer runs through the whole conversation.
 
 ## In progress
 

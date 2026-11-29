@@ -300,13 +300,13 @@ export class Activities {
   // -------------------------------------------------------------------------------------
   // People
 
-  talkable(host: ActivityHost): { id: GiverId; distance: number } | undefined {
+  talkable(host: ActivityHost): { id: GiverId; distance: number; name: string } | undefined {
     if (host.mode !== 'foot' || host.helpless) return;
-    let best: { id: GiverId; distance: number } | undefined;
+    let best: { id: GiverId; distance: number; name: string } | undefined;
     for (const id of giverIds) {
       const p = this.map[id];
       const d = Math.hypot(p.x - host.active.x, p.z - host.active.z);
-      if (d <= (best?.distance ?? activityRules.talk)) best = { id, distance: d };
+      if (d <= (best?.distance ?? activityRules.talk)) best = { id, distance: d, name: giverNames[id] };
     }
     return best;
   }

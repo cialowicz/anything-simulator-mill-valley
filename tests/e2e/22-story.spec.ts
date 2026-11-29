@@ -20,10 +20,16 @@ test('talk to Mayor Rosa, open the journal, and find a place and an acorn', asyn
     Object.assign(game.walker, { x: m.x + 2, z: m.z });
   });
   await advanceTime(page, 200);
-  await page.keyboard.press('e');
+  await expect(page.locator('#prompt')).toHaveText('E · Talk to Mayor Rosa');
+  await page.keyboard.down('e');
   await advanceTime(page, 100);
   await expect(page.locator('#dialogue')).toBeVisible();
   await expect(page.locator('#dialogue-speaker')).toHaveText('Mayor Rosa Alvarez');
+  // E held a moment too long repeats, and stays on the first line.
+  const first = await page.locator('#dialogue-text').textContent();
+  for (let i = 0; i < 6; i++) await page.keyboard.down('e');
+  await page.keyboard.up('e');
+  await expect(page.locator('#dialogue-text')).toHaveText(first!);
   // Read to the end, answering the question on the way.
   for (let i = 0; i < 8 && (await page.locator('#dialogue').isVisible()); i++) await page.locator('#dialogue-choices button').first().click();
   await expect(page.locator('#dialogue')).toBeHidden();

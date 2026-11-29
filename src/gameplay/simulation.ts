@@ -500,7 +500,7 @@ export class Simulation {
   /** Fish, sharks, rays, seals and crabs in the bay. */
   sealife?: { step(dt: number, town: Town): void };
   /** The story: missions, people to talk to, pickups and discoveries. */
-  story?: { step(dt: number, sim: Simulation): void; talkable(sim: Simulation): { id: string; distance: number } | undefined };
+  story?: { step(dt: number, sim: Simulation): void; talkable(sim: Simulation): { id: string; distance: number; name: string } | undefined };
   /** Pressing E beside someone in the story. */
   onTalk?: (id: string) => void;
   /** Streetlights, signs and signal poles: solid, and knocked flat by fast vehicles. */
@@ -1157,6 +1157,21 @@ export class Simulation {
     this.noticeTime = seconds;
   }
 
+  /**
+   * Who E would talk to: someone within reach on foot, unless a vehicle's door or a jet pack
+   * is closer. The prompt names them.
+   */
+  talkTarget() {
+    if (this.mode !== 'foot' || this.walker.fall || this.helpless || this.helpUp?.helping || this.horses?.riding || this.shelter) return;
+    const who = this.story?.talkable(this);
+    if (!who) return;
+    const vehicle = this.nearby();
+    if (vehicle && this.distanceTo(vehicle) < who.distance) return;
+    const pack = this.packNear();
+    if (pack && pack.distance < who.distance) return;
+    return who;
+  }
+
   interact() {
     if (this.paused || this.wanted?.jailed) return;
     if (this.mode === 'passenger') return this.getOut();
@@ -1171,12 +1186,10 @@ export class Simulation {
       if (this.parkAct?.()) return;
       const shelter = this.shelterNear();
       if (shelter) return this.takeShelter(shelter);
-      // Talk to someone, unless a vehicle's door is closer.
-      const who = this.story?.talkable(this);
-      const vehicle = who && this.nearby();
-      // A jet pack within reach (specs/43-flight-challenges.md#the-jet-pack), unless someone to talk to is closer.
+      const who = this.talkTarget();
+      if (who) return this.onTalk?.(who.id);
+      // A jet pack within reach (specs/43-flight-challenges.md#the-jet-pack).
       const pack = this.packNear();
-      if (who && !(vehicle && this.distanceTo(vehicle) < who.distance) && !(pack && pack.distance < who.distance)) return this.onTalk?.(who.id);
       if (pack) return this.strapOn(pack.rack);
       const spot = this.nearbySpot();
       if (spot) return this.onVisit?.(spot);

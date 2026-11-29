@@ -365,6 +365,7 @@ export function createHud(
     let prompt = game.notice;
     if (!prompt) {
       const spot = c ? undefined : game.nearbySpot();
+      const talk = c ? undefined : game.talkTarget();
       // Co-op: down and waiting for a friend, helping one up, or one lying within reach.
       const friend = game.helpUp?.offer();
       if (game.helpUp?.waiting()) prompt = `Waiting for a friend to help you up · ${Math.ceil(game.helpUp.waitLeft())} s · Space to wake up downtown`;
@@ -375,6 +376,7 @@ export function createHud(
       else if (!game.shelter && game.parkOffer?.()) prompt = 'E · ' + game.parkOffer!();
       else if (game.shelter) prompt = game.shelter.kind === 'hut' ? 'E · Come out' : 'E · Climb down';
       else if (!c && game.shelterNear()) prompt = game.shelterNear()!.kind === 'hut' ? 'E · Hide in the ranger hut' : 'E · Climb the watchtower';
+      else if (talk) prompt = 'E · Talk to ' + talk.name;
       else if (!c && !nearby && game.walker && game.dinos?.feedable(game.walker.x, game.walker.z)) prompt = 'E · Feed the brachiosaurus';
       else if (spot) prompt = (spot.kind === 'barber' ? 'E · Get a haircut at ' : 'E · Try on clothes at ') + shopTitle(spot);
       else if (game.passenger) prompt = 'E · Get out';

@@ -271,14 +271,14 @@ export class Story {
   // People
 
   /** Someone within reach on foot, to talk to with E, and how far away. */
-  talkable(sim: Simulation): { id: CharacterId; distance: number } | undefined {
+  talkable(sim: Simulation): { id: CharacterId; distance: number; name: string } | undefined {
     if (sim.mode !== 'foot' || sim.helpless) return;
     const w = sim.walker;
-    let best: { id: CharacterId; distance: number } | undefined;
+    let best: { id: CharacterId; distance: number; name: string } | undefined;
     for (const id of characterIds) {
       const c = this.map.characters[id];
       const d = Math.hypot(c.x - w.x, c.z - w.z);
-      if (d <= (best?.distance ?? storyRules.talk)) best = { id, distance: d };
+      if (d <= (best?.distance ?? storyRules.talk)) best = { id, distance: d, name: characterNames[id].short };
     }
     return best;
   }

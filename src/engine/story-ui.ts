@@ -4,6 +4,18 @@ import { characterNames, type CharacterId, type Story } from '../gameplay/story'
 import type { Line } from '../gameplay/dialogue';
 import type { Simulation } from '../gameplay/simulation';
 
+/**
+ * What a key does in a conversation. A held key repeats (E opens the talk), so it's swallowed
+ * rather than running through the lines; with answers to pick from, a fresh press is left to
+ * the focused button.
+ */
+export function dialogueKey(e: { code: string; repeat: boolean }, choices: boolean): 'close' | 'next' | 'swallow' | null {
+  if (e.code === 'Escape') return 'close';
+  if (!['KeyE', 'Space', 'Enter'].includes(e.code)) return null;
+  if (e.repeat) return 'swallow';
+  return choices ? null : 'next';
+}
+
 export class DialoguePanel {
   private panel = document.getElementById('dialogue')!;
   private speaker = document.getElementById('dialogue-speaker')!;
@@ -26,12 +38,12 @@ export class DialoguePanel {
   ) {
     document.addEventListener('keydown', (e) => {
       if (!this.open) return;
-      if (e.code === 'Escape') this.close();
-      else if (['KeyE', 'Space', 'Enter'].includes(e.code) && !this.lines[this.index]?.choices) {
-        e.preventDefault();
-        this.go(this.index + 1);
-      } else return;
+      const action = dialogueKey(e, Boolean(this.lines[this.index]?.choices));
+      if (!action) return;
       e.stopPropagation();
+      if (action === 'close') return this.close();
+      e.preventDefault();
+      if (action === 'next') this.go(this.index + 1);
     });
   }
 
@@ -116,7 +128,8 @@ export class JournalPanel {
     document.addEventListener('keydown', (e) => {
       if (this.open && (e.code === 'Escape' || e.code === 'KeyJ')) {
         e.stopPropagation();
-        this.close();
+        // J held to open it would close it again on its first repeat.
+        if (!e.repeat) this.close();
       }
     });
     document.getElementById('journal-close')!.addEventListener('click', () => this.close());
