@@ -306,12 +306,18 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       skyTint: gray(sky.skyTint, weather.haze * 0.75).map((v) => v * (1 - weather.rain * 0.3)) as [number, number, number],
     };
     // The island story's storm darkens the sky as it gathers, so the park's lamps stand out.
-    const gathered = Math.min(1, weather.storm / stormRules.gather[1]);
+    // Only by day: a stormy night is dark enough.
+    const gathered = Math.min(1, weather.storm / stormRules.gather[1]) * sky.daylight;
     if (gathered > 0) {
       // Darker and bluer, as under heavy cloud.
       const dim = ([r, g, b]: [number, number, number], k: number): [number, number, number] => [r * (1 - k * 1.15), g * (1 - k), b * (1 - k * 0.8)];
       const k = 0.4 * gathered;
       sky = { ...sky, horizon: dim(sky.horizon, k), ambient: dim(sky.ambient, k * 0.6), sunIntensity: sky.sunIntensity * (1 - 0.5 * gathered), skyTint: dim(sky.skyTint, k) };
+    }
+    // A bright moon through the island story's night, so the dinosaurs can be made out.
+    if (clock.override !== null && sky.daylight < 1) {
+      const lift = 1 + 0.6 * (1 - sky.daylight);
+      sky = { ...sky, ambient: sky.ambient.map((v) => v * lift) as [number, number, number], moonIntensity: sky.moonIntensity * lift };
     }
     if (seeingNight) sky = nightVisionSky(sky);
     document.body.style.setProperty('--nightvision-brightness', nightVisionBrightness(sky.daylight).toFixed(2));
@@ -788,7 +794,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const chatBar = new ChatBar((text) => lobby.client?.send({ t: 'chat', text }));
   const lobby = new LobbyPanel(storage, () => hero.name, enterGame, {
     look: () => hero.look,
-    sky: () => ({ time: settings.time, weather: settings.weather, hour: clock.hour, hours: weatherHours }),
+    sky: () => ({ time: settings.time, weather: settings.weather, hour: clock.base, hours: weatherHours }),
     chat: (line) => chatBar.add(line),
     goTo: (id, pointerType) => {
       const p = remotes.poseOf(id);
@@ -1606,6 +1612,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (park) {
       const look = camera.forward;
       park.update(dt, camera.getPosition(), { x: look.x, z: look.z });
+      park.light(dt, clock, weather);
       weather.storm = park.storm.strength;
       for (const d of park.thunder.splice(0)) audio.thunder(d);
     }
@@ -1749,7 +1756,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // See farther from the air, keep the haze close on the ground.
     const altitude = Math.max(0, eye.y - world.terrain.heightAt(eye.x, eye.z));
     const reach = played ? Math.min(1, altitude / 600) : 0;
-    const fog = fogDistance(played ? sky.fog : 0, altitude, {
+    // No marine layer through the island story's night and dawn.
+    const fog = fogDistance(played && clock.override === null ? sky.fog : 0, altitude, {
       start: 700 + reach * 2200,
       end: Math.min(quality.view - 500, quality.haze + reach * (quality.airHaze - quality.haze)),
     });

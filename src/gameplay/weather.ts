@@ -37,6 +37,8 @@ export class Weather {
   direction = 0;
   /** The island story's storm over the whole map, 0–1, over whatever the weather is (specs/45-mesozoic-mountain.md#the-storm). */
   storm = 0;
+  /** A fair morning after the island story, 0–1, pulling the weather toward clear. */
+  fair = 0;
   /** The schedule: kinds and the hour each one starts. */
   private plan: { kind: WeatherKind; start: number; end: number }[] = [];
   private seed: number;
@@ -67,6 +69,14 @@ export class Weather {
   /** Sets the weather for `hours` of game time since the start, and the story's storm over it. */
   update(hours: number) {
     this.settle(hours);
+    const f = this.fair;
+    if (f > 0) {
+      const clear = weatherKinds.clear;
+      this.wind += (clear.wind - this.wind) * f;
+      this.rain += (clear.rain - this.rain) * f;
+      this.haze += (clear.haze - this.haze) * f;
+      if (f > 0.5) this.kind = 'clear';
+    }
     const s = this.storm;
     if (s <= 0) return;
     this.wind += (Math.max(stormRules.wind, this.wind) - this.wind) * s;

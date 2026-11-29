@@ -102,3 +102,21 @@ describe('the weather turning on the tour', () => {
   });
 });
 
+describe('the fair morning after', () => {
+  it('clears the storm slowly and pulls the weather toward clear', () => {
+    const storm = new Storm();
+    run(storm, true, stormRules.rollIn + 1);
+    for (let t = 0; t < stormRules.rollOut; t += 1 / 30) storm.update(1 / 30, false, stormRules.dawnOut);
+    expect(storm.strength).toBeGreaterThan(0.6);
+    const weather = new Weather(31);
+    weather.setting = 'stormy';
+    weather.fair = 1;
+    weather.update(1);
+    expect(weather.rain).toBe(0);
+    expect(weather.haze).toBe(0);
+    weather.fair = 0;
+    weather.update(1);
+    expect(weather.rain).toBe(1);
+  });
+});
+

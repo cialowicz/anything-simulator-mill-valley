@@ -58,6 +58,11 @@ export class Banter {
     return next;
   }
 
+  /** Drops what's waiting to be said: the moment for it has passed. */
+  moveOn() {
+    this.queue = [];
+  }
+
   /** Forgets everything said, for a new tour. */
   reset() {
     this.queue = [];
@@ -131,6 +136,8 @@ export class Narrator {
     const changed = <K extends keyof ParkContext>(key: K) => was !== null && was[key] !== ctx[key];
 
     if (changed('stage')) {
+      // What was waiting to be said is old news (but not the dawn's own lines).
+      this.banter.moveOn();
       if (ctx.stage === 'tour') {
         this.banter.reset();
         say('welcome');

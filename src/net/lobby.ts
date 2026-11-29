@@ -218,6 +218,14 @@ export class Lobby {
     return (this.town ??= new TownClock(now)).state(now);
   }
 
+  /** Moves a cycling town clock on to `hour`, at the island story's dawn. True if it did. */
+  morning(hour: number, now: number) {
+    const s = this.sky(now);
+    if (s.time !== 'cycle') return false;
+    this.town!.set({ time: s.time, weather: s.weather, hour }, now);
+    return true;
+  }
+
   /** The host's Time of day and Weather for everyone; the first player in also brings their hour. */
   setSky(id: string, sky: LocalSky, now: number): Result {
     const refused = this.hostCheck(id, false);
