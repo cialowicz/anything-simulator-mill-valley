@@ -61,6 +61,18 @@ describe('seats', () => {
     expect(lobby.chat.at(-1)?.text).toBe('Sam is now the host.');
   });
 
+  // The role went to the first seat even if it was away, leaving nobody able to start or end.
+  it('hands the host to someone who is here, not someone away', () => {
+    const lobby = new Lobby();
+    const a = seat(lobby, 'a', 'Dad');
+    const b = seat(lobby, 'b', 'Sam');
+    const c = seat(lobby, 'c', 'Leo');
+    lobby.disconnect(b, 1);
+    lobby.leave(a, 2);
+    expect(lobby.view().host).toBe(c);
+    expect(lobby.chat.at(-1)?.text).toBe('Leo is now the host.');
+  });
+
   it('keeps a dropped seat for 60 seconds, then frees it', () => {
     const lobby = new Lobby();
     const a = seat(lobby, 'a', 'Dad');

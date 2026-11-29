@@ -79,6 +79,8 @@ export class LobbyClient {
   private readonly retryMs: number;
   private readonly maxRetryMs: number;
   private readonly localSky?: () => LocalSky;
+  /** Welcomed once already: later welcomes are reconnections. */
+  private welcomed = false;
   private readonly build: string | null;
 
   constructor(url: string, token: string, name: () => string, options: Options = {}) {
@@ -198,6 +200,8 @@ export class LobbyClient {
     this.close();
     this.id = null;
     this.view = null;
+    // Joining again later is a first welcome.
+    this.welcomed = false;
     this.chat.length = 0;
     this.tracks.clear();
     this.heard = -Infinity;
@@ -270,8 +274,10 @@ export class LobbyClient {
         this.chat.splice(0, this.chat.length, ...m.chat);
         this.status = 'open';
         this.error = null;
-        // The host brings their clock and settings (the server takes the hour only from the first in).
-        if (this.host && this.localSky) this.send({ t: 'sky', ...this.localSky() });
+        // The host brings their clock and settings (the server takes the hour only from the first in),
+        // when they first come in: a host who took over doesn't reset everyone's sky on reconnecting.
+        if (this.host && this.localSky && !this.welcomed) this.send({ t: 'sky', ...this.localSky() });
+        this.welcomed = true;
         break;
       case 'sky': {
         this.clock.observe(m.sky.at, this.local());

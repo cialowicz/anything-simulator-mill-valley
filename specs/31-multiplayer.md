@@ -25,7 +25,7 @@ The start menu shows **Join game** next to Play when the server answers. Join ga
 | A dropped connection, such as an iPad going to sleep | The player shows as *away*. Reconnecting within 60 seconds takes back the same seat: name, team, host. After 60 seconds the seat is freed and the lobby says the player left. |
 | Leave | Gives up the seat at once and goes back to the start menu. |
 
-A browser tab remembers its seat with a random token kept in the tab's session storage. Two tabs on one device are two players. The server never sends anyone's token to other players.
+A browser tab remembers its seat with a random token kept in the tab's session storage. Two tabs on one device are two players. A duplicated tab copies that storage, token and all; so a tab with a token from storage asks the other tabs whether it's theirs, and if it is, takes a fresh one before joining, rather than the two taking each other's seat in turn. The server never sends anyone's token to other players.
 
 **An out-of-date page.** The server tells each page which build of the game it serves (the built entry script's name, which carries a content hash). A page running an older build, left open while the Mac's game was updated, shows "The game on the Mac was updated. Reload to play together." with a **Reload** button, over the lobby and the game alike. Until it reloads it can't share the town properly, since it runs the old code. Pages from before this check can't show it; reload them by hand once.
 
@@ -44,7 +44,7 @@ The first player to join is the host, marked with a crown. Only the host can:
 - shuffle the teams
 - start the game, and end it
 
-When the host leaves, or the host's seat is freed after 60 seconds away, the player who has been in the lobby longest becomes host. The chat says so.
+When the host leaves, or the host's seat is freed after 60 seconds away, the player who has been in the lobby longest and is still connected becomes host (anyone, if everyone is away). The chat says so.
 
 ## Game types, arenas and teams
 
@@ -192,7 +192,7 @@ The lobby lists a **Go to** button beside each other player who is in the town.
 Everyone in the lobby shares one town clock, kept by the server, so the sun, the town's lights, the marine layer and the weather are the same on every screen.
 
 - **The server keeps the clock.** It starts at 2 pm when the server starts and runs one game hour per real minute, like the single-player day. The weather follows the same seeded schedule as in single player, from the game hours since the server's clock started, so it changes at the same moment for everyone.
-- **The host sets it.** The host's Time of day and Weather settings apply to everyone: a pinned time (morning, noon, sunset or night) holds there, and Cycle runs on from wherever the clock is. Changing either setting tells the server, which tells everyone at once, and the chat says so, for example "Dad set the time to sunset", "Dad let the day go by", "Dad set the weather to stormy" or "Dad let the weather change".
+- **The host sets it.** The host's Time of day and Weather settings apply to everyone: a pinned time (morning, noon, sunset or night) holds there, and Cycle runs on from wherever the clock is. Changing either setting tells the server, which tells everyone at once, and the chat says so, for example "Dad set the time to sunset", "Dad let the day go by", "Dad set the weather to stormy" or "Dad let the weather change". A host's settings go out when they first come in, not each time their connection comes back: someone who took over as host doesn't reset everyone's sky by reconnecting.
 - **The first player in brings their clock.** When a player is seated in an empty lobby, which makes them the host, the server's clock takes their time of day, game hours and settings, so the host's sky doesn't jump.
 - Other players' own Time of day and Weather settings stay saved in their browser but don't apply while they're in the lobby. The settings show "Set by the host" beside them. Leaving the lobby puts their own settings back, carrying on from the shared hour.
 - **Staying in step.** The server sends the clock on joining, on every change, and every 10 seconds, stamped with its time. Each device runs the clock on between updates against the server's time, so pausing, a slow frame or a sleeping iPad never leaves it behind.
@@ -202,6 +202,9 @@ Everyone in the lobby shares one town clock, kept by the server, so the sun, the
 | --- | --- |
 | Clock math (`town-clock.test.ts`) | The clock starts at 2 pm and gains an hour a minute, wrapping at midnight. Pinning holds the hour; going back to the cycle runs on from the pinned hour. Game hours for the weather keep counting through any setting. A state sent at one time gives the same hour later by adding the time since. |
 | Host only (`lobby.test.ts`) | The host's change applies and is announced. Anyone else's is refused and changes nothing. The first player seated in an empty lobby seeds the clock with their hour, game hours and settings; later players don't. |
+| Reconnecting host (`lobby-server.test.ts`) | Sam, who took over as host from Dad, reconnects: the sky stays Dad's night and storm, not Sam's own noon. |
+| Duplicated tab (`seat-token.test.ts`) | A reload keeps the token; a copy of a tab's storage in a second tab gets a fresh one, and the first tab keeps its own. |
+| Host handover (`lobby.test.ts`) | With the host gone and the next-longest-seated player away, the host goes to the next one who's here. |
 | Messages (`lobby-protocol.test.ts`) | A sky message with known time and weather settings, and an hour from 0 to 24 and game hours of 0 or more if given, is accepted with only its known fields. Unknown settings or bad numbers are refused. |
 | Over the network (`lobby-server.test.ts`) | A joining player gets the clock. When the host pins the time to night, another player's clock reads 11 pm. Every player's hour agrees within a game minute. |
 | In the browser (e2e) | Two players in the lobby. The host sets Time of day to Night, and the other player's sky turns to night with the town's lights on, while that player's own setting stays Cycle. |
