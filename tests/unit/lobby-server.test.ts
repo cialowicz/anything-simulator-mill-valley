@@ -416,6 +416,21 @@ describe('staying in the shared town', () => {
     expect(events.some((e) => e.e.k === 'alarm')).toBe(true);
   }, 120_000);
 
+  // Measured against the clock, a page frozen for 2 s (its messages still waiting) counted the
+  // shared town gone, tore it down and spawned a town of its own for a frame.
+  it('doesn’t count the shared town gone because the page itself stalled', async () => {
+    const { town } = emptyTown();
+    const url = await start({ town, townSendMs: 50 });
+    const leo = client(url, 'token-leo-3', 'Leo');
+    await until(() => leo.id !== null);
+    leo.sendPose(standing);
+    await until(() => leo.sharedTown);
+    // The page's clock jumps 3 s, as after a stall, before any news has come in.
+    const local = performance.now() / 1000;
+    Object.defineProperty(leo, 'local', { value: () => local + 3 });
+    expect(leo.sharedTown).toBe(true);
+  });
+
   it('keeps sending snapshots to a device far past the message limit', async () => {
     const { town } = emptyTown();
     const url = await start({ town, townSendMs: 50 });
