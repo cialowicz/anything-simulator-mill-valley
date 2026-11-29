@@ -10,7 +10,7 @@ import { Monsters } from '../../src/gameplay/monsters';
 import { specs } from '../../src/gameplay/vehicles';
 import { carChoices } from '../../src/gameplay/your-car';
 import { V3 } from '../../src/physics/math';
-import { hold, testGame } from './helpers';
+import { dt, hold, testGame } from './helpers';
 import { readTerrain } from './map-files';
 
 describe('the police cruiser', () => {
@@ -247,6 +247,36 @@ describe('recruits', () => {
     Object.assign(game.walker, { x: 600, z: 400 });
     hold(game, [], policeRules.catchUp + 1);
     expect(near(game, o)).toBeLessThan(6);
+  });
+
+  // They walked in a straight line, through buildings.
+  it('don’t walk through walls following you or going back to their post', () => {
+    const game = testGame({ boxes: [[-10, -26, 10, -22, 4]] }, []);
+    game.resume();
+    const police = new PoliceForce([{ x: 0, z: -10, yaw: 0 }]);
+    game.police = police;
+    const o = police.officers[0];
+    Object.assign(game.walker, { x: 1, z: -10 });
+    hold(game, [], 0.1);
+    game.interact();
+    expect(police.recruits()).toHaveLength(1);
+    const inWall = () => Math.abs(o.x) < 10.3 && o.z < -21.7 && o.z > -26.3;
+    let through = false;
+    Object.assign(game.walker, { x: 1, z: -40 });
+    for (let t = 0; t < 4; t += dt) {
+      game.step(dt, new Set());
+      through ||= inWall() || o.z < -26;
+    }
+    expect(through).toBe(false);
+    // Sent back from the far side of the wall: around it, never through it, and home in the end.
+    Object.assign(o, { x: 1, z: -35 });
+    police.dismissAll();
+    for (let t = 0; t < 20; t += dt) {
+      game.step(dt, new Set());
+      through ||= inWall();
+    }
+    expect(through).toBe(false);
+    expect(Math.hypot(o.x - 0, o.z + 10)).toBeLessThan(0.5);
   });
 
   it('ride along in a car with a free seat and get out beside you; with no seat they wait', () => {

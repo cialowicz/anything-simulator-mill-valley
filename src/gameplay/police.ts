@@ -25,6 +25,8 @@ export const policeRules = {
   /** Farther than this behind, m, for `catchUp` seconds, and a recruit catches up to you. */
   far: 80,
   catchUp: 3,
+  /** Seconds stuck on the way back to the post before they're simply there. */
+  stuck: 4,
   /** A recruit's pistol at monsters: reach, m, seconds between shots, damage and the chance to hit. */
   reach: 30,
   every: 0.8,
@@ -165,6 +167,8 @@ export class PoliceForce {
   /** Shots fired in all, for checking. */
   fired = 0;
   private far = new Map<number, number>();
+  /** Seconds each officer has got nowhere going back to the post. */
+  private stuck = new Map<number, number>();
   private cooldown = new Map<number, number>();
   private seed = 7;
 
@@ -265,12 +269,32 @@ export class PoliceForce {
       return;
     }
     const speed = Math.min(policeRules.run, Math.max(policeRules.walk, away * 1.5));
-    const step = Math.min(away, speed * dt);
-    o.x += ((at.x - o.x) / away) * step;
-    o.z += ((at.z - o.z) / away) * step;
     o.yaw = Math.atan2(-(at.x - o.x), -(at.z - o.z));
+    this.stepToward(o, at, Math.min(away, speed * dt), town);
     o.speed = speed;
+  }
+
+  /**
+   * A step on foot toward `to`, sliding along walls and trees rather than through them (left
+   * stuck far behind, a recruit catches up; one stuck going home is put back at the post).
+   * True if it got anywhere.
+   */
+  private stepToward(o: Officer, to: { x: number; z: number }, step: number, town: Town) {
+    const away = Math.hypot(to.x - o.x, to.z - o.z);
+    if (away < 1e-6) return false;
+    let x = o.x + ((to.x - o.x) / away) * step,
+      z = o.z + ((to.z - o.z) / away) * step;
+    for (let pass = 0; pass < 3; pass++) {
+      const hit = town.world.solid(x, z, 0.35, o.y + 0.3, o.y + 1.7);
+      if (!hit) break;
+      x += hit.nx * hit.depth;
+      z += hit.nz * hit.depth;
+    }
+    const moved = Math.hypot(x - o.x, z - o.z);
+    o.x = x;
+    o.z = z;
     o.y = town.world.ground(o.x, o.z, o.y + 1).y;
+    return moved > step * 0.3;
   }
 
   /** Knocks an officer over as a rag doll: by a hit, or swept off their feet by a vehicle. */
@@ -373,13 +397,16 @@ export class PoliceForce {
       }
       const away = Math.hypot(o.post.x - o.x, o.post.z - o.z);
       if (away > 0.05) {
-        // Back to the post.
-        const step = Math.min(away, policeRules.walk * dt);
-        o.x += ((o.post.x - o.x) / away) * step;
-        o.z += ((o.post.z - o.z) / away) * step;
+        // Back to the post, round what's in the way; stuck for a while, they're simply there.
         o.yaw = Math.atan2(-(o.post.x - o.x), -(o.post.z - o.z));
+        const got = this.stepToward(o, o.post, Math.min(away, policeRules.walk * dt), town);
+        const stuck = got ? 0 : (this.stuck.get(o.id) ?? 0) + dt;
+        this.stuck.set(o.id, stuck);
+        if (stuck > policeRules.stuck) {
+          Object.assign(o, { x: o.post.x, z: o.post.z, y: town.world.ground(o.post.x, o.post.z, o.y + 2).y });
+          this.stuck.set(o.id, 0);
+        }
         o.speed = policeRules.walk;
-        o.y = town.world.ground(o.x, o.z, o.y + 1).y;
         continue;
       }
       o.x = o.post.x;
