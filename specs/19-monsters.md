@@ -7,7 +7,7 @@ Out past the edges of town, the hills aren't safe. Zombies shamble in slow packs
 ## Where they roam
 
 - **Safe areas:** within 700 m of Lytton Square downtown, 600 m of the airfield apron, 300 m of Tam Valley Elementary, and the towns: 450 m of Stinson Beach, 250 m of Muir Beach and 600 m of Sausalito, and all of [Mesozoic Mountain](45-mesozoic-mountain.md#the-island). Monsters never spawn inside one and stop at the edge rather than follow you in.
-- Everywhere else, groups appear 90–350 m from you, out of sight, and leave when you're more than 700 m away. Up to 3 groups are about by day and 6 at night. Groups are placed deterministically from a seed.
+- Everywhere else, groups appear 90–350 m from you, out of sight, and leave when you're more than 700 m away. Up to 3 groups are about by day and 6 at night. Groups are placed deterministically from a seed. New groups during play never turn up within 250 m in front of anyone (where they face, give or take 70°).
 - Townspeople within 20 m of a monster run away from it.
 
 ## The monsters
@@ -38,6 +38,7 @@ These checks are unit tests in `tests/unit/monsters.test.ts`, except where marke
 
 | Check | Pass condition |
 | --- | --- |
+| Out of sight (`monsters.test.ts`) | Over 40 s of a night with 8 groups wanted, none of the new ones turns up within 250 m in front of you. |
 | Safe areas | No monster spawns inside a safe area. A zombie chasing you toward one stops within 2 m of its edge. |
 | Populations | Spawned groups have the listed sizes. There are more groups at night than by day, and runners only at night. |
 | Zombies | A zombie shambles at no more than 1.1 m/s while far, lurches at no more than 2 m/s within 8 m, and bites a player on foot for 6. |

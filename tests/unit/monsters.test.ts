@@ -41,6 +41,30 @@ describe('where monsters roam', () => {
     expect(closest).toBeLessThan(103);
   });
 
+  // Spec 19 says out of sight; a pack could appear 90 m ahead on open grass.
+  it('turn up behind you or far off as the night goes on, never close in front', () => {
+    const { game, monsters } = setup(true, { groupsNight: 8 });
+    Object.assign(game.walker, { x: 600, z: 0, yaw: 0 });
+    const seen = new Set<number>();
+    let ahead = 0,
+      total = 0;
+    run(game, 40, () => {
+      for (const g of monsters.groups) {
+        if (seen.has(g.id)) continue;
+        seen.add(g.id);
+        const m = g.members[0];
+        const dx = m.x - game.walker.x,
+          dz = m.z - game.walker.z;
+        const d = Math.hypot(dx, dz);
+        total++;
+        // Facing north (−z).
+        if (d < monsterRules.sight && -dz / d > 0.3) ahead++;
+      }
+    });
+    expect(total).toBeGreaterThan(4);
+    expect(ahead).toBe(0);
+  });
+
   it('come in the listed group sizes, more at night, with runners only after dark', () => {
     const count = (night: boolean) => {
       const { monsters } = setup(night, { groupsDay: 3, groupsNight: 6 });

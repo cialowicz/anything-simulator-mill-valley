@@ -192,6 +192,7 @@
   - [Police chases](specs/32-wanted.md): wrecked cruisers drop out and are replaced, you can't be busted hovering in the air or from a bridge, a roadblock goes up once you're back on a road, and a route that can't be found isn't searched for every frame.
   - Townspeople and cars sent back into traffic elsewhere start afresh, with no bench visit, panic or school bus lights carried over.
   - [Recruits](specs/29-police.md#recruits) and officers going back to their post slide along walls instead of walking through them.
+  - New monsters and wildlife turn up behind you or far off, never close in front, and sea life never right beside a diver.
 
 ## In progress
 

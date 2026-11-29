@@ -24,7 +24,7 @@ NPC cars and pedestrians never use the runway, the taxiways, or Airfield Road ou
 
 - Animals walk on the ground, slide around buildings, and turn back from water. They never stand in water.
 - A vehicle that hits an animal faster than 4 m/s knocks it over. It lies on its side for 2 s, then gets up and runs away. The vehicle isn't hurt.
-- Animals live around the player. The game keeps up to 4 deer herds, 2 coyote packs (4 at night) and 1 mountain lion within about 450 m. Each group appears 120–400 m away in its habitat and disappears beyond 550 m. Groups are placed deterministically from a seed.
+- Animals live around the player. The game keeps up to 4 deer herds, 2 coyote packs (4 at night) and 1 mountain lion within about 450 m. Each group appears 120–400 m away in its habitat and disappears beyond 550 m. Groups are placed deterministically from a seed. New groups during play never turn up within 250 m in front of anyone.
 
 ## Reach
 

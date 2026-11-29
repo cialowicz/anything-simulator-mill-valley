@@ -37,6 +37,8 @@ export const seaRules = {
   minDepth: 2,
   scare: 4,
   range: 150,
+  /** Nothing turns up closer than this to a swimmer, m: the water is clear enough to see it. */
+  near: 60,
   despawn: 260,
   counts: { schools: 4, shark: 2, ray: 2, seal: 2, crab: 6 },
 };
@@ -66,11 +68,11 @@ export class SeaLife {
     return this.world.ground(x, z, this.world.waterLevel).y;
   }
 
-  /** A random spot in deep enough water near (x, z), or null. */
-  private spot(x: number, z: number, radius: number) {
+  /** A random spot in deep enough water from `min` to `radius` m from (x, z), or null. */
+  private spot(x: number, z: number, radius: number, min = 0) {
     for (let tries = 0; tries < 30; tries++) {
       const a = this.rand() * Math.PI * 2,
-        r = this.rand() * radius;
+        r = min + this.rand() * (radius - min);
       const px = x + Math.cos(a) * r,
         pz = z + Math.sin(a) * r;
       if (this.depthAt(px, pz) >= seaRules.minDepth + 0.5) return { x: px, z: pz };
@@ -104,7 +106,7 @@ export class SeaLife {
   spawnAll(center: { x: number; z: number }) {
     const want = seaRules.counts;
     while (this.schools.length < want.schools) {
-      const p = this.spot(center.x, center.z, seaRules.range);
+      const p = this.spot(center.x, center.z, seaRules.range, seaRules.near);
       if (!p) break;
       const floor = this.floor(p.x, p.z);
       const school: School = { x: p.x, y: floor + (this.world.waterLevel - floor) * 0.5, z: p.z, target: p, members: [] };
@@ -115,7 +117,7 @@ export class SeaLife {
     }
     for (const kind of ['shark', 'ray', 'seal', 'crab'] as const) {
       while (this.creatures.filter((c) => c.kind === kind).length < want[kind]) {
-        const p = this.spot(center.x, center.z, seaRules.range);
+        const p = this.spot(center.x, center.z, seaRules.range, seaRules.near);
         if (!p) break;
         this.make(kind, p.x, p.z, null);
       }
