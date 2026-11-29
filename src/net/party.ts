@@ -12,6 +12,11 @@ export interface PartyProgress {
   items: { goo: number; firstAid: number };
   acorns: number[];
   found: string[];
+  /**
+   * How many times the host has started the party's story over. A later run replaces an
+   * earlier one outright: merged, a device's old progress would undo the restart.
+   */
+  run?: number;
 }
 
 export const freshParty = (): PartyProgress => ({ step: 'meet', sightings: [], items: { goo: 0, firstAid: 0 }, acorns: [], found: [] });
@@ -24,6 +29,9 @@ const union = <T>(a: T[], b: T[]) => [...new Set([...a, ...b])];
  * mission); sightings, acorns and discoveries joined. No first-aid kits: they're each player's.
  */
 export function mergeProgress(a: PartyProgress, b: PartyProgress): PartyProgress {
+  const ra = a.run ?? 0,
+    rb = b.run ?? 0;
+  if (ra !== rb) return structuredClone(rb > ra ? b : a);
   const ia = partySteps.indexOf(a.step),
     ib = partySteps.indexOf(b.step);
   const step = ib > ia ? b.step : a.step;
@@ -34,6 +42,7 @@ export function mergeProgress(a: PartyProgress, b: PartyProgress): PartyProgress
     items: { goo, firstAid: 0 },
     acorns: union(a.acorns, b.acorns),
     found: union(a.found, b.found),
+    ...(ra ? { run: ra } : {}),
   };
 }
 
@@ -47,11 +56,13 @@ export function parseParty(v: unknown): PartyProgress | null {
   if (!Array.isArray(p.sightings) || p.sightings.length > 3 || !p.sightings.every((s) => count(s, 2))) return null;
   if (!Array.isArray(p.acorns) || p.acorns.length > 999 || !p.acorns.every((s) => count(s, 999))) return null;
   if (!Array.isArray(p.found) || p.found.length > 999 || !p.found.every((s) => typeof s === 'string' && s.length <= 64)) return null;
+  if (p.run !== undefined && !count(p.run, 1e6)) return null;
   return {
     step: p.step as PartyStep,
     sightings: union(p.sightings as number[], []),
     items: { goo: items.goo as number, firstAid: 0 },
     acorns: union(p.acorns as number[], []),
     found: union(p.found as string[], []),
+    ...(p.run ? { run: p.run as number } : {}),
   };
 }

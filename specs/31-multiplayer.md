@@ -431,12 +431,13 @@ With the shared town, the server runs the story's monsters too, so everyone figh
 
 ### Starting over
 
-- The host's **Start the story over** (in the journal) restarts the party's story for everyone, after a confirmation. Others can't.
+- The host's **New story** (on the Play tab of the pause menu) restarts the party's story for everyone, after a confirmation. Others can't. Each restart begins a new run of the party's story: a device still on an earlier run takes the new one as it is, and what it sends from the old run is ignored, so the restart sticks.
 
 ### Checks
 
 | Check | Pass condition |
 | --- | --- |
+| Starting over sticks (`party.test.ts`, `lobby.test.ts`, `story.test.ts`) | A later run replaces an earlier one, whichever is merged into which. After the host's restart, a device's progress from the old run changes nothing on the server, and a device further on in the old run takes the new one. |
 | Merging (`party.test.ts`) | The later mission wins, with its slime count; on the same mission the higher count wins. Sightings, acorns and discoveries are joined, each once. A party save reads back; a broken one starts fresh. The party's mission list is the story's. |
 | The party on the server (`lobby.test.ts`) | Co-op starts from the party save; a player's progress merges in and everyone's view carries it; outside co-op it's ignored; the host's restart resets it, anyone else's is refused. |
 | The story's monsters on the server (`story-world.test.ts`) | Slimes wait at the creek for a player near it; a defeated one leaves a sample that one player picks up. The wave starts for a player near the school, restarts after three arrive, and moves the party on when all are defeated. The nest appears for a player within 400 m and moves the party on when destroyed. |
