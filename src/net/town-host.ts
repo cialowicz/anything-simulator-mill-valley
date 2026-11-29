@@ -20,10 +20,11 @@ import type { PartyWorld } from './lobby';
 import type { ArenaBases, ArenaId } from './lobby';
 import type { TakenCar } from '../gameplay/simulation';
 import { poseFootprint, type Town, type TownPlayer, type TownVehicle } from '../gameplay/town';
-import type { Person } from '../gameplay/traffic';
-import type { Ragdoll } from '../gameplay/ragdoll';
 import { presenceRules, type NetPose } from './presence';
-import { benchPhases, townNetRules, type TownEffect, type TownEvent, type TownSnapshot } from './town-net';
+import type { SharedKind } from './kinds';
+import { townKinds } from './town-kinds';
+import { SharedState, type StateRule } from './shared-state';
+import { emptySnapshot, townNetRules, type TownEffect, type TownEvent, type TownSnapshot } from './town-net';
 
 /** Where Red's and Blue's flags fly in each arena, for the lobby's capture the flag. */
 export function arenaBases(world: MillValley): ArenaBases {
@@ -54,11 +55,11 @@ interface Seat {
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
-/** A rag doll for the wire: its pelvis, and the 16 points relative to it. */
-function dollNet(doll: Ragdoll | null | undefined) {
-  if (!doll) return {};
-  const c = doll.center;
-  return { dc: [r2(c.x), r2(c.y), r2(c.z)] as [number, number, number], rd: doll.relative() };
+export interface TownHostOptions {
+  /** More kinds of things than today's (kinds.ts). */
+  extra?: (systems: ReturnType<typeof townSystems>) => SharedKind[];
+  /** The shared values the town starts with (shared-state.ts). */
+  state?: Record<string, StateRule>;
 }
 
 export class TownHost {
@@ -72,12 +73,19 @@ export class TownHost {
   hour = 14;
   /** Server time of the last step. */
   private now = 0;
+  /** Every kind of thing in the town (kinds.ts). */
+  private readonly kinds: SharedKind[];
+  /** Named values the town owns, which lobby-server.ts shares with everyone. */
+  readonly state: SharedState;
 
   static fromMap(json: MapJson, binary: ArrayBuffer) {
     return new TownHost(parseMap(json, binary));
   }
 
-  constructor(readonly world: MillValley) {
+  constructor(
+    readonly world: MillValley,
+    options: TownHostOptions = {},
+  ) {
     const forest = new Forest(world);
     const parks = layOutParks(world);
     const parkSolid = new ParkObstacles(parks, (x, z) => world.terrain.heightAt(x, z));
@@ -88,6 +96,8 @@ export class TownHost {
       benches: parks.pieces.filter((p) => p.kind === 'bench').map(({ x, z, yaw }) => ({ x, z, yaw })),
       night: () => skyAt(this.hour).lightsOn,
     });
+    this.kinds = [...Object.values(townKinds(this.systems)), ...(options.extra?.(this.systems) ?? [])];
+    this.state = new SharedState(options.state);
     const layout = millValleyLayout(world, forest);
     this.story = new StoryWorld(storyMap(world, layout, garageSpots(world), this.systems.monsters.options.safe), this.systems.monsters);
   }
@@ -141,7 +151,7 @@ export class TownHost {
         yaw: p.yaw,
         speed: p.k === 'ride' ? p.speed : p.k === 'foot' ? Math.hypot(p.fw, p.sd) : 0,
         foot: p.k === 'foot' ? { x: p.x, y: p.y, z: p.z } : null,
-        helpless: p.k === 'foot' && p.tq !== null,
+        helpless: p.k === 'foot' && (p.tq !== null || p.gb !== undefined),
         vehicle: null,
         hurt: (n) => effect({ k: 'hurt', n }),
         tumble: (v, m) => effect({ k: 'tumble', v: [v.x, v.y, v.z], ...(m ? { m } : {}) }),
@@ -149,6 +159,8 @@ export class TownHost {
         thump: (s) => effect({ k: 'thump', s }),
         damageVehicle: (n) => effect({ k: 'damage', n }),
         shoveVehicle: (v) => effect({ k: 'shove', v: [v.x, v.y, v.z] }),
+        grab: (on, id) => effect({ k: 'grab', on, id }),
+        drop: (v) => effect({ k: 'drop', v: [v.x, v.y, v.z] }),
       };
       if (p.k === 'ride' && p.model in specs) {
         const model = p.model as ModelId;
@@ -197,10 +209,11 @@ export class TownHost {
     s.wildlife.step(dt, town);
     s.monsters.step(dt, town);
     s.police.step(dt, town);
+    for (const k of this.kinds) k.step?.(dt, town);
     // Cars that blew up knock over and damage the NPCs round them; each device hurts its own player.
     for (const b of s.traffic.explosions.splice(0)) {
       const r = blastRules.vehicle.radius + 3;
-      const near = [...s.traffic.targets(b.x, b.z, r), ...s.wildlife.targets(b.x, b.z, r), ...s.monsters.targets(b.x, b.z, r), ...s.police.targets(b.x, b.z, r)];
+      const near = this.kinds.flatMap((k) => k.targets?.(b.x, b.z, r) ?? []);
       blastTargets(near, new V3(b.x, b.y, b.z), blastRules.vehicle);
       s.traffic.alarm(b.x, b.z, blastRules.alarm);
     }
@@ -220,40 +233,14 @@ export class TownHost {
     const seat = this.seats.get(id);
     if (!seat) return null;
     const { x, z } = seat.pose;
-    const near = (a: { x: number; z: number }, range: number) => Math.hypot(a.x - x, a.z - z) <= range;
-    const r = townNetRules.ranges;
     const s = this.systems;
-    return {
+    const out: TownSnapshot = {
+      ...emptySnapshot(),
       t: r3(s.traffic.time),
-      cars: s.traffic.cars
-        .filter((c) => near(c, r.cars))
-        .map((c) => ({
-          i: c.id,
-          s: c.style,
-          p: c.paint,
-          x: r2(c.x),
-          y: r2(c.y),
-          z: r2(c.z),
-          h: r3(c.yaw),
-          pi: r3(c.pitch),
-          v: r2(c.speed),
-          ...(c.siren ? { sr: 1 as const } : {}),
-          ...(c.disabled ? { ds: 1 as const } : {}),
-          ...(c.fire > 0 ? { fi: 1 as const } : {}),
-          ...(c.burnt ? { bu: 1 as const } : {}),
-          ...(c.crushed ? { cr: 1 as const } : {}),
-          ...(c.webbed > 0 ? { wb: r2(c.webbed) } : {}),
-        })),
-      people: s.traffic.people.filter((p) => near(p, r.people)).map(personNet),
-      animals: s.wildlife.animals
-        .filter((a) => near(a, r.wild))
-        .map((a) => ({ i: a.id, sp: a.species, k: a.kind, x: r2(a.x), y: r2(a.y), z: r2(a.z), h: r3(a.yaw), v: r2(a.speed), st: a.state, t: r2(a.timer), g: a.group.state })),
-      monsters: s.monsters.monsters
-        .filter((m) => near(m, r.wild))
-        .map((m) => ({ i: m.id, k: m.kind, x: r2(m.x), y: r2(m.y), z: r2(m.z), h: r3(m.yaw), v: r2(m.speed), st: m.state, t: r2(Math.min(m.timer, 1e6)), ...dollNet(m.doll) })),
-      officers: s.police.officers.map((o) => ({ i: o.id, x: r2(o.x), y: r2(o.y), z: r2(o.z), h: r3(o.yaw), v: r2(o.speed), ...(o.down > 0 ? { dn: r2(o.down) } : {}), ...(o.webbed ? { wb: r2(o.webbed) } : {}), ...dollNet(o.doll) })),
       planes: (s.traffic.air?.planes ?? []).map((p) => ({ x: r2(p.x), y: r2(p.y), z: r2(p.z), h: r3(p.yaw), pi: r3(p.pitch), bk: r3(p.bank), pr: r2(p.propeller) })),
     };
+    for (const k of this.kinds) out[k.name] = k.pack((a) => Math.hypot(a.x - x, a.z - z) <= k.range);
+    return out;
   }
 
   /**
@@ -279,8 +266,8 @@ export class TownHost {
       case 'hit': {
         const where = { x: e.at[0], z: e.at[2] };
         if (!close(where)) return;
-        const all = [...s.traffic.targets(where.x, where.z, 3), ...s.wildlife.targets(where.x, where.z, 3), ...s.monsters.targets(where.x, where.z, 3), ...s.police.targets(where.x, where.z, 3)];
-        const target = all.find((t) => t.ref?.on === e.on && t.ref.id === e.id);
+        const kind = this.kinds.find((k) => k.on.includes(e.on));
+        const target = kind?.targets?.(where.x, where.z, 3).find((t) => t.ref?.on === e.on && t.ref.id === e.id);
         target?.hit(e.dmg, { x: e.push[0], z: e.push[1] }, new V3(e.at[0], e.at[1], e.at[2]), e.melee, e.w as never);
         return;
       }
@@ -315,30 +302,4 @@ export class TownHost {
       }
     }
   }
-}
-
-function personNet(p: Person) {
-  const dog = p.dog;
-  return {
-    i: p.id,
-    x: r2(p.x),
-    y: r2(p.y),
-    z: r2(p.z),
-    h: r3(p.yaw),
-    v: r2(p.speed),
-    l: p.look,
-    ...(p.child ? { c: 1 as const } : {}),
-    ...(p.cycle ? { cy: p.cycle } : {}),
-    ...(p.officer ? { o: 1 as const } : {}),
-    ...(p.held > 0 ? { hd: r2(p.held) } : {}),
-    ...(p.webbed > 0 ? { wb: r2(p.webbed) } : {}),
-    ...(dog?.webbed ? { dw: r2(dog.webbed) } : {}),
-    ...(p.panic > 0 ? { pn: r2(p.panic) } : {}),
-    ...(p.down > 0 ? { dn: r2(p.down) } : {}),
-    ...(p.hop > 0 ? { hp: r2(p.hop) } : {}),
-    ...(p.bench ? { b: [p.bench.index, p.bench.seat, benchPhases.indexOf(p.bench.phase)] as [number, number, number] } : {}),
-    ...(dog ? { d: [r2(dog.x), r2(dog.y), r2(dog.z), r3(dog.yaw), r2(dog.speed), dog.look, r2(dog.down)] as [number, number, number, number, number, number, number] } : {}),
-    ...(p.fallen ? { f: [r2(p.fallen.x), r2(p.fallen.y), r2(p.fallen.z), r3(p.fallen.yaw)] as [number, number, number, number] } : {}),
-    ...dollNet(p.doll),
-  };
 }

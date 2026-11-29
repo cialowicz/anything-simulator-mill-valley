@@ -305,6 +305,39 @@ Each update a device sends carries what its player did since the last one. The s
 | On the network (`lobby-server.test.ts`) | Two players on the server get snapshots with the same cars, near each of them. A device that never says it took in a snapshot gets no second one. |
 | In the browser (e2e) | Two players near each other see the same townsperson in the same place within 2 m. One runs them over, and the other sees them fall. |
 
+## Kinds of things in the shared town
+
+The shared town is built from a list of kinds of things, so that something new, such as [Mesozoic Mountain](45-mesozoic-mountain.md)'s dinosaurs, is shared without changing the networking. Horses and sea creatures aren't on the list: each device still runs its own.
+
+### Kinds
+
+- **One description per kind** (`kinds.ts`): its name, which hits are its own, how far from a player it's sent, how its things are packed for the wire and written back on a device, and what a shot can hit. Optionally: a step on the server, something to do on a device after mirroring (your vehicle running into one), and where on each thing a held player hangs.
+- **Today's kinds** (townspeople and their dogs, cars, animals, monsters, officers) are the list in `town-kinds.ts`. A new one is added to that list.
+- The snapshot, blending, mirroring, clearing, hit routing and blasts work from the list. What only traffic does (taking a car, bumping or crushing it, alarms, aiming, sirens) stays as it is. Airplanes, which are matched by their order, stay as they are.
+
+### Shared state
+
+Things that don't move (power, fences, doors, a story's stage) are **named values the server owns**: true or false, a number, or a short word.
+
+- Each name is declared with its first value. A value can only change to one of the same type.
+- A player's device may **ask** for a change, but only to a name that lets players ask, and only if its rule agrees (by who asks and where they stand). Everything else only the server changes.
+- Every change goes to everyone, and a player joining later gets all the values.
+
+### Held players
+
+The town can **grab** a player on foot: one of its things holds or carries them.
+
+- Held, you hang where your holder has you. You can't walk, shoot, use anything or fast travel.
+- You're free again when it drops you (thrown, in a tumble), when it has been gone for a second, when you wake from a knockout, or when a match puts you at a spawn.
+- Your updates say what holds you, and other devices draw you on that thing as they draw it, not where your last update had you.
+
+| Check | Pass condition |
+| --- | --- |
+| Unchanged | Every existing multiplayer unit and browser test passes without changes to what it expects. |
+| A new kind (`shared-kinds.test.ts`) | A kind made up in the test appears in a player's snapshot when near and not when far, blends, mirrors onto a device, takes a hit sent from the device and clears, with no change to `town-net.ts`, `town-host.ts` or `shared-town.ts`. |
+| Shared state (`shared-state.test.ts`, `lobby-server.test.ts`) | Unknown names, wrong types and server-only names are refused, as is a change the rule rejects. A change allowed reaches every player and a later joiner. Only well-formed requests are accepted. |
+| Held players (`shared-kinds.test.ts`) | The server's grab reaches that player's device. Held, they follow the holder and can't walk, travel or reset. A drop throws them clear; a holder gone for a second, a wake from a knockout or a match spawn frees them. Their pose names the holder, a bad one is left out, and another device draws them at the holder. |
+
 ## Matches
 
 Deathmatch and capture the flag are played in the shared town, in an arena around the place the host picked. Vehicles are allowed.

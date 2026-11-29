@@ -814,6 +814,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     return { x: screen.x, y: screen.y };
   });
   hud.players = () => remotes.markers();
+  // Where something in the shared town holds a player (specs/31-multiplayer.md#held-players), yours or another's.
+  game.grips = (on, id) => (game.shared ? sharedTown.grip(on, id) : null);
+  remotes.grips = game.grips;
   remotes.horses = horses;
   remotes.saddle = (id) => horseActors?.saddle(id) ?? null;
   // Other players' vehicles are solid where they're drawn; not the one you ride in.

@@ -21,7 +21,7 @@ import type { Horses } from '../gameplay/horses';
 import type { Saddle } from './horse-actors';
 import { jetpackRules } from '../gameplay/jetpack';
 import type { LobbyClient } from '../net/client';
-import { allyOf, playerColor, presenceRules, statusIcons, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
+import { allyOf, heldPose, playerColor, presenceRules, statusIcons, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, type Ride, type Rides } from '../gameplay/seats';
 import { BrakeLight, drawnSpinStep } from '../gameplay/graphics';
 import { weaponIds, type WeaponId } from '../gameplay/weapons';
@@ -101,6 +101,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     ...(t?.doll ? { rd: t.doll.relative() } : rising && w.lyingDoll ? { rd: w.lyingDoll.relative() } : {}),
     ...(rising ? { gu: w.getUp, ...(w.helpedUp ? { hu: 1 as const } : {}) } : {}),
     ...(w.help !== undefined ? { hp: Math.round(w.help * 100) / 100 } : {}),
+    ...(game.grabbed ? { gb: [game.grabbed.on, game.grabbed.id] as [string, number] } : {}),
     ...(w.swing ? { sw: [r2(w.swing.anchor.x), r2(w.swing.anchor.y), r2(w.swing.anchor.z)] as [number, number, number] } : {}),
     ...(game.webbed > 0 ? { wb: 1 as const } : {}),
     ...(w.flight ? { fl: w.flight.boost ? (2 as const) : (1 as const) } : {}),
@@ -416,6 +417,8 @@ export class RemotePlayers implements Rides {
   own: () => OwnVehicle | null = () => null;
   /** Someone took a seat in your vehicle. */
   onBoard: (name: string) => void = () => {};
+  /** Where something in the shared town holds a player, as drawn here. */
+  grips?: Parameters<typeof heldPose>[1];
   private riders = new Set<string>();
 
   constructor(
@@ -477,8 +480,10 @@ export class RemotePlayers implements Rides {
     for (const id of riders) if (!this.riders.has(id)) this.onBoard(client.view.players.find((p) => p.id === id)?.name ?? 'Someone');
     this.riders = riders;
     for (const player of present) {
-      const pose = client.tracks.get(player.id)?.sample(time) ?? null;
-      if (!pose) continue;
+      const sampled = client.tracks.get(player.id)?.sample(time) ?? null;
+      if (!sampled) continue;
+      // Held by something in the town: drawn on it, where this screen has it.
+      const pose = this.grips ? heldPose(sampled, this.grips) : sampled;
       const look = JSON.stringify(player.look ?? {});
       let r = this.remotes.get(player.id);
       if (!r) {

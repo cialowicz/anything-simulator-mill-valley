@@ -3,6 +3,7 @@
 import { arenaNames, modeNames, teams, type ArenaId, type ChatLine, type GameMode, type LobbyView, type Team } from './lobby.ts';
 import { parseLook, parsePose, type NetPose } from './presence.ts';
 import { timeSettings, weatherSettings, type LocalSky, type SkyState } from './town-clock.ts';
+import { isStateName, isStateValue, type StateValue } from './shared-state.ts';
 import { parseParty, type PartyProgress } from './party.ts';
 import { parseEscorts, parseFx, parseRockets, outboxRules, type PoseExtras } from './outbox.ts';
 import { parseTownEvent, type NetTakenCar, type TownEffect, type TownEvent, type TownSnapshot } from './town-net.ts';
@@ -42,7 +43,9 @@ export type ClientMessage =
   /** In co-op, I picked up slime sample `id`. */
   | { t: 'goo'; id: number }
   /** In co-op, the host starts the party's story over. */
-  | { t: 'restart' };
+  | { t: 'restart' }
+  /** Change shared value `name`, if its rule lets me. */
+  | { t: 'ask'; name: string; value: StateValue };
 
 export type ServerMessage =
   /** Seated: who you are, the lobby, the chat so far, and the build of the game the server serves. */
@@ -57,6 +60,8 @@ export type ServerMessage =
   | { t: 'town'; time: number; s: TownSnapshot }
   /** What the town did to you. */
   | { t: 'you'; list: TownEffect[] }
+  /** Every shared value, on joining and after each change. */
+  | { t: 'state'; values: Record<string, StateValue> }
   /** The NPC car you asked to take (`id`), or null if someone else got it. */
   | { t: 'took'; id: number; car: NetTakenCar | null }
   | { t: 'error'; reason: string }
@@ -142,6 +147,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (!Array.isArray(push) || push.length !== 2 || !push.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 50)) return null;
       return { t: 'pvp', to: o.to as string, n: o.n, push: [push[0], push[1]], w: o.w as string };
     }
+    case 'ask':
+      return isStateName(o.name) && isStateValue(o.value) ? { t: 'ask', name: o.name, value: o.value } : null;
     case 'help':
       return text(o.to, 16) ? { t: 'help', to: o.to as string } : null;
     case 'down':

@@ -57,6 +57,8 @@ export function otherPlayer(id: string, x: number, z: number, vehicle: import('.
     thump: () => log.push('thump'),
     damageVehicle: (n) => log.push(`damage ${n}`),
     shoveVehicle: () => log.push('shove'),
+    grab: (on, id) => log.push(`grab ${on} ${id}`),
+    drop: () => log.push('drop'),
   };
   if (vehicle) vehicle.driver = player;
   return { player, log };
