@@ -172,6 +172,8 @@ export class Dinosaurs implements Herd {
   fenced = true;
   /** Seconds before a pteranodon may come for each player again. */
   readonly quiet = new Map<string, number>();
+  /** Seconds each player is still left be after being down. */
+  readonly mercy = new Map<string, number>();
   private readonly rings: Point[][];
   private random: () => number = () => 0;
 
@@ -189,6 +191,7 @@ export class Dinosaurs implements Herd {
     this.dinos.length = 0;
     this.calls.length = 0;
     this.quiet.clear();
+    this.mercy.clear();
     const world = this.world;
     let s = this.options.seed >>> 0 || 1;
     this.random = () => {
@@ -268,15 +271,21 @@ export class Dinosaurs implements Herd {
     return this.dinos.filter((d) => (d.species === 'rex' || d.species === 'raptor') && !pointInRing(this.rings[d.paddock], d.x, d.z));
   }
 
-  /** The fences are down and these come out near `at` (unless someone is there to see). */
-  breakOut(dinos: Dino[], at: Point, players: Point[]) {
+  /**
+   * The fences are down and these come out near `at` (unless someone is there to see), and head
+   * for `home` to prowl there if it's given.
+   */
+  breakOut(dinos: Dino[], at: Point, players: Point[], home: Point = { x: at.x, z: at.z }) {
     if (players.some((p) => Math.hypot(p.x - at.x, p.z - at.z) < 25)) return;
     dinos.forEach((d, i) => {
       const x = at.x + (i % 3) * 4,
         z = at.z + Math.floor(i / 3) * 4;
       if (!this.dry(x, z)) return;
-      Object.assign(d, { x, z, y: this.world.ground(x, z, 1e4).y, home: { x: at.x, z: at.z }, calm: 0, lured: null });
-      this.enter(d, 'graze', 2);
+      Object.assign(d, { x, z, y: this.world.ground(x, z, 1e4).y, home, calm: 0, lured: null });
+      if (Math.hypot(home.x - x, home.z - z) > dinoRules.roam) {
+        d.target = { ...home };
+        this.enter(d, 'walk', 60);
+      } else this.enter(d, 'graze', 2);
     });
   }
 
@@ -456,6 +465,7 @@ export class Dinosaurs implements Herd {
     if (!town.players.some((p) => Math.hypot(p.x - island.x, p.z - island.z) < island.radius + dinoRules.awake)) return;
     const threats = this.threats();
     this.settle(dt, town);
+    for (const p of town.players) this.mercy.set(p.id, p.helpless ? predatorRules.mercy : Math.max(0, (this.mercy.get(p.id) ?? 0) - dt));
     for (const d of this.dinos) {
       d.since += dt;
       d.timer -= dt;

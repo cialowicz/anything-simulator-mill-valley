@@ -23,7 +23,21 @@ export const predatorRules = {
     /** Seconds of chasing before it gives up a player it can't reach. */
     chase: 20,
   },
-  raptor: { reach: 2.2, bite: 18, car: 6, /** How near the flankers come round before they all go in, m. */ close: 9, lunge: 12, sight: 45 },
+  raptor: {
+    reach: 2.2,
+    bite: 14,
+    car: 6,
+    /** How near the flankers come round before one goes in, m, and how far they back off from someone down. */
+    close: 9,
+    back: 5,
+    lunge: 12,
+    sight: 45,
+    /** Seconds they stalk before the first lunge, and that the pack holds off after any. */
+    warn: 4,
+    rest: 7,
+  },
+  /** Seconds after someone is down that raptors and compys leave them be (specs/45-mesozoic-mountain.md#raptors). */
+  mercy: 5,
   ptero: {
     height: 42,
     speed: 16,
@@ -57,6 +71,8 @@ export interface Herd {
   rand(): number;
   /** Seconds before a pteranodon may come for each player again. */
   readonly quiet: Map<string, number>;
+  /** Seconds each player is still left be after being down. */
+  readonly mercy: Map<string, number>;
   enter(d: Dino, state: DinoState, timer: number): void;
   /** Walks toward `to`, never through its fence; false if the fence stops it. */
   move(d: Dino, dt: number, to: Point, speed: number): boolean;
@@ -189,17 +205,27 @@ export function wander(herd: Herd, d: Dino, dt: number, speed: number) {
   }
 }
 
+/** Down, or just up again: not to be gone for. */
+const spared = (herd: Herd, p: TownPlayer) => p.helpless || (herd.mercy.get(p.id) ?? 0) > 0;
+
 /**
  * A raptor pack: the first of them comes at you slowly from in front while the others circle
- * round your sides; when they're close, they all go in.
+ * round your sides; when they're close, one goes in, and then the pack holds off a while.
  */
 export function raptorStep(herd: Herd, d: Dino, dt: number, town: Town) {
   const r = predatorRules.raptor;
   const pack = herd.dinos.filter((q) => q.species === 'raptor' && q.pack === d.pack && q.state !== 'asleep');
   const leader = pack[0] === d;
+  const holdOff = () => {
+    for (const q of pack) q.calm = Math.max(q.calm, r.rest);
+  };
   if (d.state === 'lunge') {
     const p = town.players.find((p) => p.id === d.prey && !p.hidden);
-    if (!p || d.timer <= 0) return herd.enter(d, 'graze', 2);
+    // (Its own strike is what put them down.)
+    if (!p || d.timer <= 0 || (!d.struck && spared(herd, p))) {
+      holdOff();
+      return herd.enter(d, 'graze', 2);
+    }
     const f = forward(d.yaw);
     if (herd.canReach(d, p.x, p.z) && dist({ x: d.x + f.x, z: d.z + f.z }, p) < (p.vehicle ? 3 : r.reach) && inReach(p, d.y, predatorRules.up.raptor) && !d.struck) {
       d.struck = true;
@@ -209,8 +235,9 @@ export function raptorStep(herd: Herd, d: Dino, dt: number, town: Town) {
       } else if (p.foot) {
         p.tumble(new V3(f.x * 5, 2.5, f.z * 5), 'tuck');
         p.bitten?.('raptor', r.bite);
+        herd.mercy.set(p.id, predatorRules.mercy);
       }
-      d.calm = 3;
+      holdOff();
       d.foe = { x: p.x, z: p.z };
       return herd.enter(d, 'flee', 1.6);
     }
@@ -230,6 +257,7 @@ export function raptorStep(herd: Herd, d: Dino, dt: number, town: Town) {
     if (prey) break;
   }
   if (!prey) return wander(herd, d, dt, 2.2);
+  const down = spared(herd, prey);
   if (d.state !== 'stalk') {
     herd.call(d, 'snarl');
     herd.enter(d, 'stalk', 15);
@@ -242,13 +270,16 @@ export function raptorStep(herd: Herd, d: Dino, dt: number, town: Town) {
     const angle = k === 0 ? 0 : (k % 2 ? 1 : -1) * (1.7 + 0.5 * Math.floor((k - 1) / 2));
     const c = Math.cos(angle),
       s = Math.sin(angle);
-    const out = k === 0 ? r.close - 1 : r.close - 3;
+    // Farther off while their prey is down.
+    const out = (k === 0 ? r.close - 1 : r.close - 3) + (down ? r.back : 0);
     return { x: at.x + (facing.x * c - facing.z * s) * out, z: at.z + (facing.x * s + facing.z * c) * out };
   };
   const station = stationOf(pack.indexOf(d));
-  // All in once the others are round (or it has waited long enough).
-  const ready = pack.every((q, k) => k === 0 || q.state === 'lunge' || dist(q, stationOf(k)) < 3) || d.timer < 7;
-  if (ready && dist(d, prey) < r.close + 4 && herd.canReach(d, prey.x, prey.z) && d.calm <= 0) {
+  // In once they've had their warning and the others are round (or it has waited long enough),
+  // one at a time.
+  const round = pack.every((q, k) => k === 0 || q.state === 'lunge' || dist(q, stationOf(k)) < 3) || d.timer < 7;
+  const alone = !pack.some((q) => q.state === 'lunge' || q.state === 'flee');
+  if (!down && alone && round && d.since >= r.warn && d.calm <= 0 && dist(d, prey) < r.close + 4 && herd.canReach(d, prey.x, prey.z) && herd.rand() < dt * 2) {
     herd.call(d, 'screech');
     return herd.enter(d, 'lunge', 3);
   }
@@ -383,7 +414,7 @@ export function compyStep(herd: Herd, d: Dino, dt: number, town: Town) {
     herd.call(d, 'chirp');
     return herd.enter(d, 'flee', 3);
   }
-  if (near && d.calm <= 0 && Math.abs(near.speed) < 0.6) {
+  if (near && d.calm <= 0 && Math.abs(near.speed) < 0.6 && !spared(herd, near)) {
     if (dist(near, d) < 1) {
       near.bitten?.('compy', predatorRules.compy.nip);
       d.calm = 6;

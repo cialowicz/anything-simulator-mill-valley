@@ -112,3 +112,19 @@ describe('the Blackout story', () => {
     expect(state.get('park:apache')).toBe(true);
   });
 });
+
+describe('the story’s instructions', () => {
+  it('say what to press at each step of the generator, on foot', () => {
+    const { state, story } = make();
+    state.set('bo:stage', 'generator');
+    for (const [set, words] of [
+      [() => {}, /fuel can.*press E/i],
+      [() => state.set('bo:fuel', true), /generator.*press E to fill/i],
+      [() => state.set('bo:fill', true), /press E to prime.*0 \/ 2/i],
+      [() => state.set('bo:prime', 2), /press E to throw the breakers.*0 \/ 3/i],
+    ] as const) {
+      set();
+      expect(story.objective().text).toMatch(words);
+    }
+  });
+});

@@ -190,7 +190,9 @@ export class ParkScene {
     const at = this.sim.active;
     const stray = this.get('bo:stage') === 'roundup' ? this.dinos.strays().sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0] : undefined;
     const target = o.target ?? (stray ? { x: stray.x, z: stray.z } : null);
-    return { text: o.text, target: target ? { ...target, label: 'Story' } : null };
+    // The generator's work is done on foot.
+    const text = this.get('bo:stage') === 'generator' && this.sim.mode !== 'foot' ? `Get out (E). ${o.text}` : o.text;
+    return { text, target: target ? { ...target, label: 'Story' } : null };
   }
 
   /** The motion tracker: dinosaurs on the move near you, while the story runs. */
