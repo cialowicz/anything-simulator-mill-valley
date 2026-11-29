@@ -54,6 +54,7 @@ These are unit tests in `tests/unit/cargo-plane.test.ts`, except where marked.
 | Check | Pass condition |
 | --- | --- |
 | Put elsewhere mid-roll (`cargo-plane.test.ts`) | Moved away on foot while the car rolls into the hold: it ends up aboard, and you stay on foot where you were put. |
+| Still while it rolls (`cargo-plane.test.ts`) | Holding W while the car rolls into the hold doesn't move you. |
 | Take-off and landing | The Hercules lifts off between 45 and 56 m/s within 800 m. It touches down gently and stops within 800 m. |
 | Solid body, open wings | A car hits the fuselage anywhere along its length, but drives under a wing untouched. |
 | Ramp | B takes 3 s to lower or raise it. It works on the ground and in the air. |
