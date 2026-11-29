@@ -11,19 +11,23 @@ export interface Post {
   shadows: { distance: number; cascades: number };
   /** The shadow map size for your own headlight beam, 0 for no shadows. */
   headlightShadows: number;
+  /** Multisamples in High's own pass; 1 where the canvas's own smoothing is used instead. */
+  samples: number;
 }
 
 /** The finish for a graphics level, `night` 0 (day) to 1 (night): bloom is stronger at night. */
 export function postFor(level: QualityLevel, night: number): Post {
   // Ultra is High near you.
   if (level !== 'high' && level !== 'ultra')
-    return { bloom: 0, ssao: false, grading: null, shadows: { distance: 75, cascades: 2 }, headlightShadows: level === 'medium' ? 512 : 0 };
+    return { bloom: 0, ssao: false, grading: null, shadows: { distance: 75, cascades: 2 }, headlightShadows: level === 'medium' ? 512 : 0, samples: 1 };
   return {
     bloom: 0.012 + 0.028 * night,
     ssao: true,
     grading: { contrast: 1, saturation: 1.1 },
     shadows: { distance: 200, cascades: 3 },
     headlightShadows: 2048,
+    // Smooth edges: about a third of the frame rate on a laptop (80 fps to 51–56), taken.
+    samples: 4,
   };
 }
 

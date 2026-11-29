@@ -14,6 +14,14 @@ describe('graphics levels', () => {
     expect(postFor('high', 0).bloom).toBeGreaterThan(0);
   });
 
+  // High drew through its own pass with one sample, so its edges were jagged where Low and
+  // Medium had the canvas's own smoothing.
+  it('smooths edges on High with 4× multisampling in its pass', () => {
+    expect(postFor('high', 0).samples).toBe(4);
+    expect(postFor('low', 0).samples).toBe(1);
+    expect(postFor('medium', 0).samples).toBe(1);
+  });
+
   it('finishes Ultra as High', () => {
     for (const night of [0, 1]) expect(postFor('ultra', night)).toEqual(postFor('high', night));
   });
