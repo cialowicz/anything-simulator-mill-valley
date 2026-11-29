@@ -471,6 +471,28 @@ export class MeshData {
     return this.append(copy);
   }
 
+  /**
+   * Cuts the mesh into the pieces standing in each `size` m square of ground, by each
+   * triangle's middle. Things far apart in one mesh share one huge bounding box, which defeats
+   * culling and stretches the sun shadow camera's depth until shadows go wrong.
+   */
+  split(size: number): MeshData[] {
+    const parts = new Map<string, MeshData>();
+    const p = this.positions;
+    for (let i = 0; i < p.length; i += 9) {
+      const key = `${Math.floor((p[i] + p[i + 3] + p[i + 6]) / 3 / size)},${Math.floor((p[i + 2] + p[i + 5] + p[i + 8]) / 3 / size)}`;
+      let part = parts.get(key);
+      if (!part) parts.set(key, (part = new MeshData()));
+      for (let k = i; k < i + 9; k++) {
+        part.positions.push(p[k]);
+        part.normals.push(this.normals[k]);
+      }
+      // Three vertices of four color bytes each.
+      for (let k = (i / 9) * 12; k < (i / 9) * 12 + 12; k++) part.colors.push(this.colors[k]);
+    }
+    return [...parts.values()];
+  }
+
   bounds() {
     const min: Vec3 = [Infinity, Infinity, Infinity],
       max: Vec3 = [-Infinity, -Infinity, -Infinity];

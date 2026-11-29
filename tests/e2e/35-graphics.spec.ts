@@ -451,3 +451,22 @@ test('Ultra draws the whole map from Mt. Tam, with no shader errors, and High le
   const high = await farParts();
   expect({ far: high.far, enabled: high.enabled, blocks: high.blocks, painted: high.painted }).toEqual({ far: 9500, enabled: false, blocks: 0, painted: 0 });
 });
+
+// One mesh spanning the map stretched the shadow camera's depth until the player, people and
+// posts cast nothing near the ground.
+test('nothing that casts the sun’s shadows spreads across the map', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=high');
+  await advanceTime(page, 300);
+  const wide = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+    const out: string[] = [];
+    for (const render of app.root.findComponents('render') as import('playcanvas').RenderComponent[])
+      for (const mi of render.meshInstances) {
+        const half = (render.customAabb ?? mi.aabb).halfExtents;
+        if (render.castShadows && Math.max(half.x, half.z) > 1100) out.push(`${render.entity.name}: ${Math.round(half.x)} x ${Math.round(half.z)}`);
+      }
+    return out;
+  });
+  expect(wide).toEqual([]);
+});
