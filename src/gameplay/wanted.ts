@@ -39,6 +39,8 @@ export const wantedRules = {
   catchCar: 8,
   /** On foot, with a cop within this, m. */
   catchFoot: 4,
+  /** A cop more than this above or below you (you on a bridge or roof over them) can't catch you, m. */
+  reachUp: 3,
   /** Seconds in the cell. */
   jail: 60,
   /** A patrol car within this, m, joins the chase. */
@@ -349,7 +351,8 @@ export function followRoute(
   if (!o.route || Math.hypot(target.x - pos.x, target.z - pos.z) <= o.direct) return null;
   d.replan -= dt;
   const moved = !d.routeTo || Math.hypot(d.routeTo.x - target.x, d.routeTo.z - target.z) > 40;
-  if ((!d.route || d.replan <= 0 || moved) && o.mayPlan()) {
+  // A route that couldn't be found waits like any other before it's asked for again.
+  if ((d.replan <= 0 || moved) && o.mayPlan()) {
     d.route = o.route({ x: pos.x, z: pos.z }, { x: target.x, z: target.z });
     d.routeTo = { x: target.x, z: target.z };
     d.along = 0;
@@ -461,9 +464,12 @@ export class Wanted {
     return out;
   }
 
+  /** In an airplane in the air, or on foot borne up by a jet pack, a hero's power or a parachute. */
   private flying(sim: Simulation) {
     const p = sim.current?.physics;
-    return p instanceof Plane && p.airborne;
+    if (p) return p instanceof Plane && p.airborne;
+    const w = sim.walker;
+    return sim.mode === 'foot' && Boolean(w.jet || w.flight || w.glide || w.swing || w.fling || w.fall);
   }
 
   /** The nearest cop who can see you now, if any. */
@@ -593,10 +599,28 @@ export class Wanted {
         break;
       }
     }
-    if (!spot) return;
+    if (!spot) return false;
     const rx = Math.cos(spot.yaw),
       rz = -Math.sin(spot.yaw);
     for (const side of [-1, 1]) this.add(sim, { x: spot.x + rx * side * 2.6, z: spot.z + rz * side * 2.6, yaw: wrap(spot.yaw + (side * Math.PI) / 2) }, 0, undefined, true);
+    return true;
+  }
+
+  /**
+   * A cruiser burnt out, blown up, wrecked or sunk is out of the chase: it no longer sees you
+   * or catches you, and another is sent in its place. It goes once you can't see it.
+   */
+  private retireWrecks(sim: Simulation) {
+    const done = (e: VehicleEntry) => !sim.entry(e.id) || e.burnt || e.burning !== undefined || e.condition <= 0 || (e.physics instanceof Car && e.physics.flooded);
+    for (const list of [this.pursuers, this.roadblock])
+      for (const e of [...list]) {
+        if (!done(e)) continue;
+        list.splice(list.indexOf(e), 1);
+        this.drivers.delete(e);
+        e.siren = false;
+        e.physics.driven = false;
+        if (sim.entry(e.id)) this.leaving.push(e);
+      }
   }
 
   /** Everyone off duty: the cruisers leave once you can't see them (or at once). */
@@ -683,23 +707,27 @@ export class Wanted {
         return;
       }
     }
+    this.retireWrecks(sim);
     // Escalation: more cruisers, a roadblock, then ramming.
     const want = this.chaseTime >= 3 * wantedRules.escalate ? 3 : this.chaseTime >= wantedRules.escalate ? 2 : 1;
     if (this.pursuers.length < want) this.arrive(sim);
-    if (this.chaseTime >= 2 * wantedRules.escalate && !this.blocked) {
-      this.blocked = true;
-      this.placeRoadblock(sim);
-    }
+    // Ahead on a road, if there's one ahead of you: tried again on each look until it's up.
+    if (this.chaseTime >= 2 * wantedRules.escalate && !this.blocked && looking) this.blocked = this.placeRoadblock(sim);
     this.planned = false;
     for (const e of this.pursuers) this.drive(e, dt, sim);
     // Caught: stopped beside a cop for long enough. On foot, an officer on foot right beside you
     // catches you even while you move.
     const foot = sim.mode === 'foot';
     const slow = sim.helpless || Math.abs(me.speed) < wantedRules.catchSpeed;
-    const caught = this.cops(sim).some((c) => {
-      const d = Math.hypot(c.x - me.x, c.z - me.z);
-      return (slow && d <= wantedRules.catchCar) || (foot && !c.cruiser && d <= wantedRules.catchFoot);
-    });
+    // Not in the air, nor on a bridge or a roof over them: within reach up and down too.
+    const flying = this.flying(sim);
+    const caught =
+      !flying &&
+      this.cops(sim).some((c) => {
+        const d = Math.hypot(c.x - me.x, c.z - me.z);
+        const level = Math.abs(c.y - (c.cruiser ? 1.3 : 1.6) - me.y) < wantedRules.reachUp;
+        return level && ((slow && d <= wantedRules.catchCar) || (foot && !c.cruiser && d <= wantedRules.catchFoot));
+      });
     this.held = caught ? this.held + dt : 0;
     if (this.held >= wantedRules.caught) this.bust(sim);
   }
