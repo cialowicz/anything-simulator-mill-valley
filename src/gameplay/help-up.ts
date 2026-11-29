@@ -68,7 +68,8 @@ export class HelpUp {
 
   /** Seconds a knockout keeps you down. */
   knockoutTime(fallback: number) {
-    return this.together() ? helpRules.wait : fallback;
+    // In the water nobody can pull you up, so there's no waiting for them.
+    return this.together() && !this.sim.walker.swimming ? helpRules.wait : fallback;
   }
 
   /** Knocked out and waiting for a friend (longer than a plain knockout). */

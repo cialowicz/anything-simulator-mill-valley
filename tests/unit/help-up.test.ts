@@ -44,6 +44,15 @@ describe('staying down for a friend in co-op', () => {
     expect(alone.knockedOut).toBeCloseTo(healthRules.knockout, 3);
   });
 
+  // A friend can't help a swimmer up, so a knockout in the water waited 30 s for nothing.
+  it('doesn’t wait for a friend when knocked out in the water', () => {
+    const { game } = setup([], true);
+    Object.assign(game.walker, { swimming: true });
+    game.hurt(500, true);
+    expect(game.knockedOut).toBeCloseTo(healthRules.knockout, 3);
+    expect(game.helpUp!.waiting()).toBe(false);
+  });
+
   it('wakes downtown at once on Space after the first second', () => {
     const { game } = setup();
     game.walker.x = 30;
