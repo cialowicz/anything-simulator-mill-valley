@@ -490,6 +490,9 @@ export class Traffic implements Npcs {
   private readonly headings = new Map<Edge, { first: { dx: number; dz: number }; last: { dx: number; dz: number } }>();
   private boxes: (KinematicBox & { onHit?: (from?: Point) => void; car: NpcCar; police?: boolean; crushed?: boolean; crush?: () => void })[] = [];
   readonly despawn = { cars: 900, people: 420 };
+  /** Where searches for respawn spots lately came up empty, and when. */
+  private failed: { kind: 'cars' | 'people'; x: number; z: number; at: number }[] = [];
+
   readonly respawn = { cars: [250, 800] as [number, number], people: [110, 340] as [number, number] };
 
   constructor(
@@ -1456,13 +1459,16 @@ export class Traffic implements Npcs {
     if (!players.length) return;
     const wanted = this.wanted(town);
     // Respawn anything that fell too far behind every player, around whichever player has the
-    // fewest near them. Each player's ring of roads is found once per step and shared; once a
-    // search comes up empty (out over the water, say), that player waits for the next step
-    // rather than scanning the whole network again.
+    // fewest near them. Each player's ring of roads is found once per step and shared. A search
+    // that came up empty isn't made again for a second, unless the player has gone 50 m on:
+    // out over the water, scanning the whole network each step slowed every step.
+    this.failed = this.failed.filter((d) => this.time - d.at < 1);
     const respawner = (edges: Edge[], [min, max]: [number, number], cars: boolean, range: number, list: Point[]) => {
+      const kind = cars ? 'cars' : 'people';
       const near = players.map((pl) => list.filter((q) => Math.hypot(q.x - pl.x, q.z - pl.z) <= range).length);
       const rings: (Edge[] | undefined)[] = [];
-      const stuck: boolean[] = [];
+      const stuck = players.map((pl) => this.failed.some((d) => d.kind === kind && Math.hypot(d.x - pl.x, d.z - pl.z) < 50));
+      /** A spot, or null if none was found. */
       return () => {
         let i = -1;
         for (let k = 0; k < players.length; k++) if (!stuck[k] && (i < 0 || near[k] < near[i])) i = k;
@@ -1471,17 +1477,24 @@ export class Traffic implements Npcs {
         const spot = this.pick(edges, player, min, max, cars, (rings[i] ??= this.ring(edges, player, min, max)), (x, z) =>
           players.every((o) => o === player || Math.hypot(o.x - x, o.z - z) >= min),
         );
-        if (!spot) stuck[i] = true;
-        else near[i]++;
+        if (!spot) {
+          stuck[i] = true;
+          this.failed.push({ kind, x: player.x, z: player.z, at: this.time });
+        } else near[i]++;
         return spot;
       };
     };
     const carSpot = respawner(this.carEdges, this.respawn.cars, true, this.despawn.cars, this.cars);
     const personSpot = respawner(this.walkEdges, this.respawn.people, false, this.despawn.people, this.people);
+    // Those left far behind with nowhere yet to go (out at sea, say) wait where they are rather
+    // than drive on: twice the despawn range off, no one is near enough to see them.
+    const waiting = new Set<NpcCar | Person>();
+    const wait = (q: NpcCar | Person) => farFromAll(town, q.x, q.z, 2 * this.despawn.cars) && waiting.add(q);
     for (const car of this.cars)
       if (car.stranded || farFromAll(town, car.x, car.z, this.despawn.cars)) {
         const spot = carSpot();
         if (spot) this.reset(car, spot.edge, spot.forward, spot.s);
+        else if (!car.stranded) wait(car);
       }
     // Drivers whose cars were taken add to the crowd; let the extras go once out of range.
     for (let i = this.people.length - 1; i >= 0 && this.people.length > wanted.people; i--)
@@ -1489,7 +1502,8 @@ export class Traffic implements Npcs {
     for (const p of this.people)
       if (farFromAll(town, p.x, p.z, this.despawn.people)) {
         const spot = personSpot();
-        if (spot) {
+        if (!spot) wait(p);
+        else {
           // Someone new, as far as anyone can tell: nothing carried over from where they were.
           Object.assign(p, { edge: spot.edge, forward: spot.forward, s: spot.s, push: { x: 0, z: 0 }, hop: 0, lift: 0, doll: null, fallen: null, down: 0, bench: null, panic: 0, held: 0, webbed: 0, crossing: false, waiting: 0, ease: undefined });
           p.baseSide = p.side = this.sidewalk(spot.edge);
@@ -1529,7 +1543,7 @@ export class Traffic implements Npcs {
     for (const v of town.vehicles) if (v.siren) this.sirens.push({ x: v.position.x, z: v.position.z, fx: v.forward.x, fz: v.forward.z });
     for (const c of this.cars) if (c.siren && !c.disabled) this.sirens.push({ x: c.x, z: c.z, fx: -Math.sin(c.yaw), fz: -Math.cos(c.yaw) });
     this.rebuildHash();
-    for (const car of this.cars) this.drive(car, dt, blockers, town);
+    for (const car of this.cars) if (!waiting.has(car)) this.drive(car, dt, blockers, town);
     this.rebuildBoxes();
     const movers = town.vehicles
       .filter((v) => !v.sleeping && Math.abs(v.speed) > 3)
@@ -1540,7 +1554,7 @@ export class Traffic implements Npcs {
     for (const box of this.boxes)
       if (Math.abs(box.car.speed) > 0.5) hitters.push({ circles: box.circles, velocity: box.velocity, driver: null, car: box.car });
     this.collide(hitters);
-    for (const p of this.people) this.walk(p, dt, town, movers, hitters);
+    for (const p of this.people) if (!waiting.has(p)) this.walk(p, dt, town, movers, hitters);
     this.air?.step(dt, town);
   }
 

@@ -211,6 +211,7 @@
   - In the lobby, the host role goes to someone who is there, a reconnecting host no longer resets everyone's sky, and a duplicated tab gets its own seat.
   - The home-network server stops relaying poses to a page that has stopped taking them in.
   - Your hidden self no longer walks off while a car rolls into the cargo plane.
+  - Out at sea the town no longer drives everyone left behind or scans every road for them each step: a step there takes under 1 ms, not 4 (this failed CI on a slow runner).
 
 ## In progress
 
