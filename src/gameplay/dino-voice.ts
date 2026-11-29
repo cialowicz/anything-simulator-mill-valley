@@ -19,6 +19,8 @@ export function voiceOf(d: Pick<Dino, 'species' | 'state'>): DinoCall['what'] | 
     case 'flee':
       return d.species === 'compy' ? 'chirp' : d.species === 'raptor' ? 'snarl' : 'bellow';
     case 'hunt':
+      // A raptor running someone down shrieks; a T. rex roars.
+      return d.species === 'raptor' ? 'screech' : 'roar';
     case 'roar':
       return 'roar';
     case 'stalk':

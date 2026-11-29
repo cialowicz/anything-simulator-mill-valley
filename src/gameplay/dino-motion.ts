@@ -208,10 +208,10 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
       set('jaw', -16 - Math.abs(Math.sin(t * 5)) * 12);
       break;
     case 'stalk':
-      // Low and creeping, head forward.
-      height -= model.hip * 0.12;
+      // Low and creeping, head forward; stood still, staring, its head barely moving.
+      height -= model.hip * (m.speed > 0.1 ? 0.12 : 0.18);
       set('neck1', -22);
-      set('head', 18, Math.sin(t * 1.7) * 14);
+      set('head', 18, m.speed > 0.1 ? Math.sin(t * 1.7) * 14 : Math.sin(t * 0.5) * 4, m.speed > 0.1 ? 0 : Math.max(0, Math.sin(t * 0.9)) * 12);
       set('jaw', -6);
       break;
     case 'lunge':
