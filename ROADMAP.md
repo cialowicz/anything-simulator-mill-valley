@@ -166,6 +166,7 @@
 - [Shooting while riding](specs/18-weapons.md#while-riding) — The pistol fires one-handed from bicycles, motorcycles and horses: the view moves over your shoulder, you aim up to 150° round, the other hand stays on the bars or reins, and friends see it.
 - [Speedboat challenges](specs/47-speedboat-challenges.md) — Grandma Dot in Tiburon needs powdered sugar for her famous cookies: run it to her dock without spilling it, then race her old slalom and her Golden Gate dash, through buoy gates for medals.
 - [Mesozoic Mountain, after the first playtest](specs/45-mesozoic-mountain.md#pteranodons) — Recorded dinosaur calls; rarer pteranodons that circle and shriek before diving and flee when shot; pens moved off every road and trail, and every dinosaur loose while the power is out.
+- [Mesozoic Mountain, after the second playtest](specs/45-mesozoic-mountain.md#the-people) — A founder, a scientist, a hiker and a security officer who talk you through it; roadside exhibits, lamps that die with the power and a gathering storm; a T. rex car chase; raptors that hunt as a pack; nothing attacks from far below; and every vehicle lists who's aboard.
 - [Phones held upright](specs/30-touch-controls.md#phones-held-upright) — On a narrow portrait screen the map, status, mission and controls no longer overlap, and the text is smaller.
 - Fixes from the [29 November review](docs/review-2026-11-29.md):
   - CI no longer goes red on slow runners: the real-map unit tests have time limits several times their usual run time.
