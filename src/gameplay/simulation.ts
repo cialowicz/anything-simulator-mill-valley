@@ -424,10 +424,6 @@ export class Simulation {
   aimPitch = 0;
   notice = '';
   private noticeTime = 0;
-  nextGate = 0;
-  elapsed = 0;
-  best: number | null = null;
-  result: number | null = null;
   time = 0;
   npcs?: Npcs;
   /** The lobby server's town, mirrored here in place of stepping the NPC systems. */
@@ -1751,11 +1747,6 @@ export class Simulation {
     this.restore(e, at);
     this.notice = '';
     this.center();
-    if (e.id === this.layout.raceVehicle) {
-      this.nextGate = 0;
-      this.elapsed = 0;
-      this.result = null;
-    }
   }
 
   /**
@@ -1873,7 +1864,7 @@ export class Simulation {
     const me = this.active;
     const far = (x: number, z: number) => Math.hypot(x - me.x, z - me.z) >= homeRules.near;
     for (const e of [...this.vehicles]) {
-      if (e.id === this.mode || this.riding(e) || e.pursuer || e.mission || (e.id === this.layout.raceVehicle && this.nextGate > 0)) continue;
+      if (e.id === this.mode || this.riding(e) || e.pursuer || e.mission) continue;
       if (!e.taken && !this.awayFromHome(e)) continue;
       const b = e.physics.body.position;
       if (!far(b.x, b.z) || !this.hidden(eye, b.x, b.y, b.z)) continue;
@@ -2258,11 +2249,6 @@ export class Simulation {
       this.parkedChanged.add(c.parked);
       c.parked = undefined;
     } else if (!c.taken) this.awaiting.push(c.spot);
-    if (c.id === this.layout.raceVehicle) {
-      this.nextGate = 0;
-      this.elapsed = 0;
-      this.result = null;
-    }
     this.byId.delete(c.id);
     c.id = this.layout.yours;
     c.taken = false;
@@ -2314,20 +2300,6 @@ export class Simulation {
         return true;
       }
     return false;
-  }
-
-  gate(index: number) {
-    if (this.mode !== this.layout.raceVehicle || index !== this.nextGate) return;
-    const last = this.layout.gates.length - 1;
-    if (index === 0) {
-      this.elapsed = 0;
-      this.result = null;
-    }
-    if (index === last) {
-      this.result = this.elapsed;
-      this.best = Math.min(this.best ?? Infinity, this.elapsed);
-      this.nextGate = 0;
-    } else this.nextGate++;
   }
 
   // ---------------------------------------------------------------------------------------
@@ -4546,7 +4518,6 @@ export class Simulation {
       this.noticeTime -= dt;
       if (this.noticeTime <= 0) this.notice = '';
     }
-    if (this.nextGate) this.elapsed += dt;
     const space = keys.has('Space');
     this.spacePressed = space && !this.spaceHeld;
     if (!space) this.climbed = false;
@@ -4566,7 +4537,6 @@ export class Simulation {
     } else if (this.time - this.lastHurt > this.body.heal.delay) this.health = Math.min(healthRules.max, this.health + this.body.heal.rate * dt);
     this.helpUp?.step(dt);
     const c = this.current;
-    const before = c ? this.active : undefined;
     if (c) {
       this.control(c, dt, keys);
       this.weatherGrounds(c, dt);
@@ -4619,7 +4589,6 @@ export class Simulation {
       this.keepInBounds(c);
       this.updateFlight(c);
       if (c.physics instanceof Car && this.frameImpact > 8) this.hurt(5 * (this.frameImpact - 8));
-      if (c.id === this.layout.raceVehicle && before) this.checkGates(before, this.active);
     } else if (this.mode === 'passenger') this.rideAlong();
     // Seated in a car rolling into (or out of) a cargo hold: the walker isn't out to walk.
     else if (c && this.mode === c.id) this.walker.speed = 0;
@@ -5061,15 +5030,6 @@ export class Simulation {
     const a = this.active;
     // On a runway; a floatplane anywhere on the water; a helicopter anywhere.
     if (p.landed && !p.airborne && (this.layout.onRunway(a.x, a.z) || p.afloat || p instanceof Helicopter) && Math.abs(p.speed) <= 0.5) e.complete = true;
-  }
-
-  private checkGates(before: { x: number; z: number }, after: { x: number; z: number }) {
-    this.layout.gates.forEach((g, i) => {
-      const s0 = (before.x - g.x) * g.dx + (before.z - g.z) * g.dz;
-      const s1 = (after.x - g.x) * g.dx + (after.z - g.z) * g.dz;
-      const lateral = Math.abs(-(after.x - g.x) * g.dz + (after.z - g.z) * g.dx);
-      if (s0 < 0 && s1 >= 0 && lateral <= g.halfWidth) this.gate(i);
-    });
   }
 
   // ---------------------------------------------------------------------------------------

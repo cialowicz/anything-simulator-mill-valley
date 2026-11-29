@@ -37,46 +37,14 @@ describe('exploration', () => {
     expect(game.walker.y).toBeCloseTo(0);
   });
 
-  it('pauses movement and the race clock', () => {
+  it('pauses movement', () => {
     const game = testGame();
     game.resume();
     game.mode = 'pickup';
-    game.gate(0);
     const z = game.active.z;
     game.pause();
     game.step(1, new Set(['KeyW']));
-    expect(game.elapsed).toBe(0);
     expect(game.active.z).toBe(z);
-  });
-
-  it('accepts ordered pickup gates and keeps a best time through reset', () => {
-    const game = testGame();
-    game.resume();
-    game.mode = 'maluch';
-    game.gate(0);
-    expect(game.nextGate).toBe(0);
-    game.mode = 'pickup';
-    game.gate(0);
-    game.gate(4);
-    expect(game.nextGate).toBe(1);
-    game.step(0.1, new Set());
-    for (const i of [1, 2, 3, 4]) game.gate(i);
-    expect(game.best).toBeCloseTo(0.1);
-    game.reset();
-    expect(game.best).toBeCloseTo(0.1);
-    expect(game.nextGate).toBe(0);
-  });
-
-  it('times a real drive through every gate in the pickup', () => {
-    const game = testGame();
-    game.resume();
-    Object.assign(game.walker, game.entryPoint('pickup', -1));
-    game.interact();
-    expect(game.mode).toBe('pickup');
-    hold(game, ['KeyW'], 12);
-    expect(game.result).not.toBeNull();
-    expect(game.result!).toBeGreaterThan(3);
-    expect(game.best).toBe(game.result);
   });
 
   it('keeps the car heading during mouse look and ignores look while paused', () => {
@@ -217,19 +185,6 @@ describe('flying', () => {
     game.step(dt, new Set());
     expect(plane.crashed).toBe(true);
   });
-});
-
-it('keeps the faster of two successful runs', () => {
-  const game = testGame();
-  game.mode = 'pickup';
-  game.resume();
-  for (const duration of [13, 11, 14]) {
-    game.gate(0);
-    game.step(duration, new Set());
-    for (const gate of [1, 2, 3, 4]) game.gate(gate);
-    expect(game.result).toBe(duration);
-  }
-  expect(game.best).toBe(11);
 });
 
 it('travels on foot to named places', () => {

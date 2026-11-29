@@ -804,8 +804,6 @@ export class Wanted {
       sim.goHome(e);
     }
     sim.armory.select(null);
-    sim.nextGate = 0;
-    sim.elapsed = 0;
     this.onBusted?.();
     sim.message('Busted!', 4);
     const cell = this.cell;

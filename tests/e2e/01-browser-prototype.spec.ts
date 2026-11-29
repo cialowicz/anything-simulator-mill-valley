@@ -4,7 +4,7 @@ import { advanceTime, captureMouse, driveFor, startPlaying, state } from './cont
 // Limit software-renderer pixel cost during the clock-driven control sequences.
 test.use({ deviceScaleFactor: 0.5 });
 
-test('start beside the Maluch, switch views, then race the pickup with pause and reset', async ({ page, browserName }) => {
+test('start beside the Maluch, switch views, then drive the trail pickup with pause and reset', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -26,7 +26,8 @@ test('start beside the Maluch, switch views, then race the pickup with pause and
   await advanceTime(page, 160);
   await expect(page.locator('#mode')).toHaveText('On foot');
 
-  // Jump to the trailhead from the pause menu and take the race pickup.
+  // Jump to the trailhead from the pause menu and take the pickup: just a truck now (its old
+  // race gave way to the Activities tab's time trials).
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Old Railroad Grade' }).click();
   await expect(page.locator('#hud')).toBeVisible();
@@ -35,23 +36,25 @@ test('start beside the Maluch, switch views, then race the pickup with pause and
   await page.keyboard.press('e');
   await advanceTime(page, 160);
   await expect(page.locator('#mode')).toHaveText('Trail pickup');
-  await expect(page.locator('#activity')).toHaveText('Muddy time trial');
+  await expect(page.locator('#activity')).toHaveText('Driving');
+  const trailhead = await state(page);
   await driveFor(page, ['w'], 4000);
-  await expect(page.locator('#objective')).toContainText('Checkpoint 1');
+  await expect(page.locator('#speed')).not.toHaveText('0 mph');
+  await expect(page.locator('#objective')).not.toContainText('Checkpoint');
 
-  // Pausing freezes the clock.
+  // Pausing freezes it.
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
-  const paused = await page.locator('#objective').textContent();
   const where = await state(page);
   await page.clock.runFor(600);
-  expect(await page.locator('#objective').textContent()).toBe(paused);
   expect((await state(page)).z).toBe(where.z);
   await captureMouse(page, 'Resume');
 
-  // Reset cancels the attempt.
+  // Backspace puts it back at the trailhead (where it may roll a little on the slope).
+  expect(Math.hypot(where.x - trailhead.x, where.z - trailhead.z)).toBeGreaterThan(10);
   await page.keyboard.press('Backspace');
-  await advanceTime(page, 300);
-  await expect(page.locator('#objective')).toHaveText('Drive up through the start gate');
+  await advanceTime(page, 800);
+  const back = await state(page);
+  expect(Math.hypot(back.x - trailhead.x, back.z - trailhead.z)).toBeLessThan(3);
   expect(errors).toEqual([]);
 });

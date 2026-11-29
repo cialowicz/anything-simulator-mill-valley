@@ -193,14 +193,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     ],
     (x, z) => world.terrain.heightAt(x, z),
   );
-  // The airfields' buildings and the air race's gates are solid too.
+  // The airfields' buildings are solid too.
   const fixedSolid = ObstacleGrid.ofProps([
     ...allAirfieldProps(world),
     ...(world.lookout ? lookoutProps(world.lookout, (x, z) => world.terrain.heightAt(x, z)) : []),
     ...(world.mayorsLaunch ? launchProps(world.mayorsLaunch, (x, z) => world.terrain.heightAt(x, z)) : []),
     ...(world.stable ? stableProps(world.stable, (x, z) => world.terrain.heightAt(x, z)) : []),
     ...(world.mesozoic ? mesozoicProps(world.mesozoic, (x, z) => world.terrain.heightAt(x, z)) : []),
-    ...layout.gates.map((g) => ({ kind: 'raceGate' as const, x: g.x, y: world.terrain.heightAt(g.x, g.z), z: g.z, yaw: Math.atan2(-g.dx, -g.dz) })),
   ]);
   // Mesozoic Mountain's fences (specs/45-mesozoic-mountain.md#paddocks-and-fences).
   for (const runs of world.mesozoic?.fences ?? []) for (const o of fenceObstacles(runs, (x, z) => world.terrain.heightAt(x, z))) fixedSolid.add(o);
@@ -355,10 +354,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       ...garageList.map((g) => ({ x: g.x, z: g.z, r: 30 })),
       ...layout.vehicles.map((v) => ({ x: v.x, z: v.z, r: 8 })),
       ...(layout.jetpackRacks ?? []).map((r) => ({ x: r.x, z: r.z, r: 8 })),
-      ...[...layout.gates, ...trialStarts].map((g) => ({ x: g.x, z: g.z, r: 30 })),
+      ...trialStarts.map((g) => ({ x: g.x, z: g.z, r: 30 })),
     ],
   });
-  const scenery = new WorldRenderer(app, world, forest, quality, layout.gates, parks, furniture, {
+  const scenery = new WorldRenderer(app, world, forest, quality, parks, furniture, {
     spots: game.parked,
     live: game.parkedLive,
     changed: game.parkedChanged,
@@ -762,7 +761,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   const goal = () =>
     wanted.objective() ??
-    ((game.plane && !activities.flying()) || game.mode === game.layout.raceVehicle ? null : (activities.objective(game) ?? park?.objective() ?? story.objective(game)));
+    (game.plane && !activities.flying() ? null : (activities.objective(game) ?? park?.objective() ?? story.objective(game)));
   hud.motion = () => park?.motion() ?? [];
   hud.speech = () => park?.speech() ?? null;
   // Who rides with you, unseen inside (specs/08-player-and-carjacking.md#whos-aboard).

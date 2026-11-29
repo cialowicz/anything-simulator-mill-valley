@@ -212,20 +212,4 @@ describe('parked vehicle handoffs', () => {
     g.interact();
     expect(g.notice).toMatch(/stop/i);
   });
-
-  it('only the designated race pickup advances an active attempt', () => {
-    const layout = testLayout();
-    const g = testGame({}, [...layout.vehicles, { id: 'other-truck', model: 'pickup', x: 300, z: 80, yaw: 0 }]);
-    g.resume();
-    g.mode = 'pickup';
-    g.gate(0);
-    g.mode = 'other-truck';
-    g.step(1, new Set());
-    g.gate(1);
-    expect(g.nextGate).toBe(1);
-    expect(g.elapsed).toBeCloseTo(1);
-    g.mode = 'pickup';
-    g.gate(1);
-    expect(g.nextGate).toBe(2);
-  });
 });

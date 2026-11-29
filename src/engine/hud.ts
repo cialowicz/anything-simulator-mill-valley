@@ -27,7 +27,6 @@ import { northMarker, turnAround } from './minimap-turn';
 
 const compass = (dx: number, dz: number) =>
   ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8];
-const time = (seconds: number) => seconds.toFixed(2) + ' s';
 
 /**
  * A boat's details line: a powerboat's throttle and whether it's planing; a sailboat's sail
@@ -170,9 +169,8 @@ export function createHud(
     const name = game.vehicle?.name ?? (sky ? (sky.opened ? 'Parachute' : 'Free fall') : jet ? 'Jet pack' : ride ? 'On horseback' : 'On foot');
     set('view', game.gunner ? 'Gunner' : game.firstPerson ? 'First person' : 'Third person');
     set('mode', name);
-    const racing = game.mode === game.layout.raceVehicle;
     const boat = game.boat;
-    set('activity', ride ? 'Riding' : jet ? 'Jet pack' : plane ? (plane.airborne ? 'Flying' : plane.spec.feet ? 'Hang gliding' : 'Airfield') : racing ? 'Muddy time trial' : boat ? (boat.spec.drive === 'sail' ? 'Sailing' : 'Boating') : c ? 'Driving' : 'Free roam');
+    set('activity', ride ? 'Riding' : jet ? 'Jet pack' : plane ? (plane.airborne ? 'Flying' : plane.spec.feet ? 'Hang gliding' : 'Airfield') : boat ? (boat.spec.drive === 'sail' ? 'Sailing' : 'Boating') : c ? 'Driving' : 'Free roam');
     // Objective and a pointer to the next thing worth doing.
     let objective: string;
     let target: { x: number; z: number; label: string } | null = null;
@@ -213,14 +211,6 @@ export function createHud(
         objective = job.text;
         target = job.target;
       }
-    } else if (racing) {
-      objective = game.result === null ? 'Drive up through the start gate' : 'Finished · ' + time(game.result);
-      if (game.nextGate) {
-        const last = game.layout.gates.length - 1;
-        objective = (game.nextGate === last ? 'Finish line' : 'Checkpoint ' + game.nextGate) + ' · ' + time(game.elapsed);
-      }
-      const g = game.layout.gates[game.nextGate];
-      target = { x: g.x, z: g.z, label: game.nextGate ? 'Gate' : 'Start' };
     } else if (self.objective()) {
       const o = self.objective()!;
       objective = o.text;
@@ -264,8 +254,7 @@ export function createHud(
     }
     set('objective', self.touch() ? touchPrompt(objective) : objective);
     directions(p, target, plane !== undefined || boat !== undefined, c !== undefined);
-    if (racing && game.best !== null) set('record', 'Session best · ' + time(game.best));
-    else if (target) {
+    if (target) {
       const d = Math.hypot(target.x - p.x, target.z - p.z);
       set('record', d < 8 ? '' : `${target.label} · ${distanceText(d)} ${compass(target.x - p.x, target.z - p.z)}`);
     } else set('record', '');
@@ -742,13 +731,6 @@ export function createHud(
     pictures.drawView(ctx, { x0: px(p.x) - half.x, z0: pz(p.z) - half.z, x1: px(p.x) + half.x, z1: pz(p.z) + half.z }, s);
     drawRoute(ctx, s, flying, p);
     drawGarages(ctx, s, 8);
-    if (game.mode === game.layout.raceVehicle) {
-      const g = game.layout.gates[game.nextGate];
-      ctx.fillStyle = '#ffe68e';
-      ctx.beginPath();
-      ctx.arc(px(g.x), pz(g.z), 5 / s, 0, Math.PI * 2);
-      ctx.fill();
-    }
     // People in the story (gold when they have news), and a star on the objective.
     for (const person of self.people()) {
       ctx.fillStyle = person.news ? '#ffd23a' : '#f4f1ea';
