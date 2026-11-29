@@ -11,7 +11,7 @@ On foot you can carry a baseball bat, a pistol, a shotgun, a rifle and an RPG (a
 - **Binoculars.** **B** on foot raises the binoculars, and **B** again (or running, swimming, getting into a vehicle, picking a weapon, or pausing) lowers them. Through them you look from your eyes at 6× zoom inside a double-circle frame; the mouse wheel zooms between 3× and 12×, and the mouse looks around more slowly the closer you zoom. You can't fire while looking, and you keep the weapon you had. You can walk while looking.
 - Weapons work on foot, and the one-handed pistol also [while riding](#while-riding) a bicycle, a motorcycle or a horse. Getting into anything else puts yours away. Car guns come with the [car shop](../ROADMAP.md).
 - **Left mouse** swings or fires, and holding it repeats at the weapon's rate. **Right mouse** aims: the camera moves in over your right shoulder, and the rifle zooms three times.
-- Ammunition never runs out, but magazines do. A weapon reloads by itself when empty, and **R** reloads early. Switching weapons cancels a reload.
+- Ammunition never runs out, but magazines do. A weapon reloads by itself when empty, and **R** reloads early. Switching weapons cancels a reload. Each weapon keeps its own pause between shots, so switching away and straight back doesn't fire it sooner (a hero's powers likewise).
 
 | Weapon | Hit | Damage | Rate | Magazine | Reload | Range | Spread |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -65,6 +65,7 @@ These checks are unit tests in `tests/unit/weapons.test.ts`, except where marked
 | Check | Pass condition |
 | --- | --- |
 | Fire rate and magazines | Holding the trigger fires each gun at its rate until the magazine is empty, then reloads for the listed time and fires again. **R** reloads early. Switching cancels a reload. Shotguns fire eight pellets inside a 5° cone. |
+| Quick swaps (`weapons.test.ts`, `heroes.test.ts`) | Fire the rifle, swap to the pistol and back: it fires again only after its 1.1 s. Back to it 2 s later, it fires at once. Mr. Hangreen's pound keeps its pause the same way. |
 | Fists | With nothing in hand, the trigger throws punches every 0.4 s, alternating hands. A punch hits someone 1 m in front and shoves them; it misses someone 1 m behind or 2 m away. Picking a weapon stops punching. |
 | Binoculars | **B** on foot raises them (zoom 6×) and again lowers them; the wheel zooms between 3× and 12× instead of switching weapons; the trigger does nothing while they're up; running, a weapon key, getting into a vehicle or pausing lowers them; in a vehicle **B** doesn't raise them. |
 | Switching while running | Holding Shift and W to run, pressing **2** then **4** picks the pistol and then the rifle, and the drawn weapon follows. |

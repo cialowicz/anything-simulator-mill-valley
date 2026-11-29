@@ -32,6 +32,24 @@ describe('the armory', () => {
     }
   });
 
+  // Switching zeroed the cooldown: rifle, wheel away and back, and the rifle fired again at once.
+  it('keeps each weapon’s pause between shots across a quick swap, but not a switch long after', () => {
+    const a = new Armory(1);
+    a.select('rifle');
+    expect(a.update(dt, true)?.weapon).toBe('rifle');
+    a.select('pistol');
+    a.update(dt, false);
+    a.select('rifle');
+    let next = -1;
+    for (let t = 0; t < 2 && next < 0; t += dt) if (a.update(dt, true)) next = t;
+    expect(next).toBeGreaterThan(weaponStats.rifle.rate - 0.1);
+    // Long after, it's ready at once.
+    a.select('pistol');
+    for (let t = 0; t < 2; t += dt) a.update(dt, false);
+    a.select('rifle');
+    expect(a.update(dt, true)?.weapon).toBe('rifle');
+  });
+
   it('reloads early on F, and switching cancels a reload', () => {
     const a = new Armory(1);
     a.select('pistol');

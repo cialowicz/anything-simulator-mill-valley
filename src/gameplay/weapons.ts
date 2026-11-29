@@ -68,6 +68,9 @@ export class Armory {
   /** Seconds left reloading (0 when not). */
   reloading = 0;
   private cooldown = 0;
+  /** When each weapon put away can fire again, by `clock`: a quick swap doesn't skip the wait. */
+  private readyAt = new Map<WeaponId | 'fists', number>();
+  private clock = 0;
   private punches = 0;
   private seed: number;
   /** Aiming down the sights: the rifle shoots dead straight. */
@@ -88,9 +91,10 @@ export class Armory {
 
   select(id: WeaponId | null) {
     if (id === this.current) return;
+    this.readyAt.set(this.current ?? 'fists', this.clock + Math.max(0, this.cooldown));
     this.current = id;
     this.reloading = 0;
-    this.cooldown = 0;
+    this.cooldown = Math.max(0, (this.readyAt.get(id ?? 'fists') ?? 0) - this.clock);
   }
 
   /** Every magazine full at once (back in a match). */
@@ -109,6 +113,7 @@ export class Armory {
   /** Advances timers; returns a shot, swing or punch when the trigger fires one. */
   update(dt: number, trigger: boolean): Fire | null {
     const id = this.current;
+    this.clock += dt;
     // Carry the leftover part of a frame into the next shot, so the rate holds on average.
     this.cooldown = Math.max(trigger ? -dt : 0, this.cooldown - dt);
     if (!id) {

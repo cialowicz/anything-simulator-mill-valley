@@ -207,6 +207,9 @@ export interface PowerFire {
 export class Powers {
   current: PowerId | null = null;
   private cooldown = 0;
+  /** When each power put away can strike again, by `clock`: a quick swap doesn't skip the wait. */
+  private readyAt = new Map<PowerId | 'punch', number>();
+  private clock = 0;
   private blows = 0;
 
   /** `hero` is null for a Human, who has none. A hero starts with his first power ready. */
@@ -225,8 +228,9 @@ export class Powers {
   select(id: PowerId | null) {
     if (id !== null && !this.list.includes(id)) return;
     if (id === this.current) return;
+    this.readyAt.set(this.current ?? 'punch', this.clock + Math.max(0, this.cooldown));
     this.current = id;
-    this.cooldown = 0;
+    this.cooldown = Math.max(0, (this.readyAt.get(id ?? 'punch') ?? 0) - this.clock);
   }
 
   /** Picks the power on number key `slot` (1 is the first), or puts it away (`null`). */
@@ -245,6 +249,7 @@ export class Powers {
 
   /** Advances the timer; returns a blow when the trigger lands one. */
   update(dt: number, trigger: boolean): PowerFire | null {
+    this.clock += dt;
     // Carry the leftover part of a frame into the next blow, so the rate holds on average.
     this.cooldown = Math.max(trigger ? -dt : 0, this.cooldown - dt);
     if (!trigger || this.cooldown > 1e-9) return null;
