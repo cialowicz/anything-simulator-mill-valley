@@ -179,6 +179,11 @@ export function playerStatus(s: { jailed: boolean; down: boolean; wanted: boolea
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const within = (v: unknown, lo: number, hi: number): v is number => finite(v) && v >= lo && v <= hi;
 const bool = (v: unknown): v is boolean => typeof v === 'boolean';
+// A number past its range is cut to it rather than refusing the whole pose, which would make
+// its player vanish from everyone else's screen.
+const cut = (v: number, max: number) => Math.max(-max, Math.min(max, v));
+/** A heading within half a turn either way (a walker's winds up with every turn of the mouse). */
+const heading = (a: number) => (Math.abs(a) <= Math.PI ? a : Math.atan2(Math.sin(a), Math.cos(a)));
 
 function quaternion(v: unknown): Quaternion | null {
   if (!Array.isArray(v) || v.length !== 4 || !v.every((n) => within(n, -10, 10))) return null;
@@ -214,11 +219,12 @@ function parseKind(v: unknown): NetPose | null {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
   const o = v as Record<string, unknown>;
   const e = presenceRules.extent;
-  if (!within(o.x, -e, e) || !within(o.z, -e, e) || !within(o.y, -1000, 20_000) || !within(o.yaw, -100, 100)) return null;
+  if (!within(o.x, -e, e) || !within(o.z, -e, e) || !within(o.y, -1000, 20_000) || !finite(o.yaw)) return null;
+  const yaw = heading(o.yaw);
   if (o.k === 'foot') {
     const tq = o.tq === null ? null : quaternion(o.tq);
     if (o.tq !== null && !tq) return null;
-    if (!within(o.fw, -100, 100) || !within(o.sd, -100, 100) || !within(o.vy, -500, 500)) return null;
+    if (!finite(o.fw) || !finite(o.sd) || !finite(o.vy)) return null;
     if (!bool(o.air) || !bool(o.swim) || !bool(o.dive)) return null;
     if (o.fall !== 0 && o.fall !== 1 && o.fall !== 2) return null;
     if (!within(o.open, 0, 1) || !within(o.pitch, -4, 4)) return null;
@@ -235,10 +241,10 @@ function parseKind(v: unknown): NetPose | null {
       x: o.x,
       y: o.y,
       z: o.z,
-      yaw: o.yaw,
-      fw: o.fw,
-      sd: o.sd,
-      vy: o.vy,
+      yaw,
+      fw: cut(o.fw, 100),
+      sd: cut(o.sd, 100),
+      vy: cut(o.vy, 500),
       air: o.air,
       swim: o.swim,
       dive: o.dive,
@@ -285,7 +291,7 @@ function parseKind(v: unknown): NetPose | null {
     const q = quaternion(o.q);
     if (!q || typeof o.model !== 'string' || !/^[A-Za-z0-9-]{1,32}$/.test(o.model)) return null;
     if (o.paint !== null && !(Number.isInteger(o.paint) && within(o.paint, 0, 0xffffff))) return null;
-    if (!within(o.speed, -500, 500) || !within(o.steer, -2, 2) || !within(o.ramp, 0, 1) || !bool(o.siren)) return null;
+    if (!finite(o.speed) || !finite(o.steer) || !within(o.ramp, 0, 1) || !bool(o.siren)) return null;
     if (o.vid !== undefined && (typeof o.vid !== 'string' || !/^[A-Za-z0-9-]{1,32}$/.test(o.vid))) return null;
     if (o.th !== undefined && !within(o.th, -10, 10)) return null;
     if (o.gr !== undefined && !within(o.gr, 0, 1)) return null;
@@ -301,9 +307,9 @@ function parseKind(v: unknown): NetPose | null {
       y: o.y,
       z: o.z,
       q,
-      yaw: o.yaw,
-      speed: o.speed,
-      steer: o.steer,
+      yaw,
+      speed: cut(o.speed, 500),
+      steer: cut(o.steer, 2),
       siren: o.siren,
       ramp: o.ramp,
       ...(o.gr !== undefined ? { gr: o.gr as number } : {}),
@@ -319,7 +325,7 @@ function parseKind(v: unknown): NetPose | null {
   if (o.k === 'seat') {
     if (typeof o.of !== 'string' || !/^[A-Za-z0-9-]{1,16}$/.test(o.of)) return null;
     if (!Number.isInteger(o.seat) || !within(o.seat, 1, 15)) return null;
-    return { k: 'seat', of: o.of, seat: o.seat as number, x: o.x, y: o.y, z: o.z, yaw: o.yaw };
+    return { k: 'seat', of: o.of, seat: o.seat as number, x: o.x, y: o.y, z: o.z, yaw };
   }
   return null;
 }
