@@ -5361,13 +5361,17 @@ export class Simulation {
     const floor = this.onFoot.ground(x, z, w.y + 0.7).y;
     const surface = this.surfaceAt(x, z);
     const swimLine = surface - 1.25;
-    if (floor < swimLine) {
+    // At the water, not merely over it: off a dock, a deck or a cliff you fall to it first.
+    if (floor < swimLine && (w.swimming || w.y <= swimLine + 0.4)) {
       // Swimming: ride the waves at the surface, dive with C, rise with Space, or float up.
       // A fresh press of Space at the surface climbs out onto a dock, a boat or a bank beside you.
       if (this.spacePressed && w.swimming && w.y >= swimLine - 0.3 && this.climbOut(surface)) return;
-      const wasSwimming = w.swimming;
+      const wasSwimming = w.swimming,
+        down = -w.vy;
       w.swimming = true;
       w.vy = 0;
+      // The water ends Mr. Hangreen's dive: his next hop isn't a pound.
+      this.diving = false;
       const dive = keys.has('KeyC'),
         rise = keys.has('Space');
       if (dive) w.y -= breathRules.dive * dt;
@@ -5377,8 +5381,14 @@ export class Simulation {
       w.y = Math.max(floor, w.y);
       w.underwater = w.y + 1.6 < surface - 0.05;
       w.airborne = false;
-      if (!wasSwimming) this.water?.ripple?.(x, z, 1);
-      else if (w.speed > 0.3 && Math.floor(this.time / 0.4) !== Math.floor((this.time - dt) / 0.4)) this.water?.ripple?.(x, z, 0.5);
+      if (!wasSwimming) {
+        this.water?.ripple?.(x, z, 1);
+        // Dropping in from a height throws up spray, more the faster you come down.
+        if (down > 4) {
+          this.splashes.push({ x, y: surface, z, speed: down / 3, width: 0.8 });
+          if (this.splashes.length > 32) this.splashes.shift();
+        }
+      } else if (w.speed > 0.3 && Math.floor(this.time / 0.4) !== Math.floor((this.time - dt) / 0.4)) this.water?.ripple?.(x, z, 0.5);
       return;
     }
     w.underwater = false;
