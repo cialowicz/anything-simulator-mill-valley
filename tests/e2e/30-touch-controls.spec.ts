@@ -220,6 +220,46 @@ test.describe('the touch controls, dragged', () => {
   });
 });
 
+test.describe('on a phone held upright', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 664 } });
+
+  test('the panels, prompt and controls do not overlap', async ({ page }) => {
+    await playWithTouch(page);
+    // The pistol out shows the most buttons, and the ammo panel.
+    await page.keyboard.press('Digit2');
+    await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
+    await expect(page.locator('#weapon')).toBeVisible();
+
+    // Long texts in everything that comes and goes, measured before the next frame rewrites them.
+    const { overlaps, outside } = await page.evaluate(() => {
+      const $ = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+      $('#location').textContent = 'Downtown Mill Valley · 12:11 PM';
+      $('#objective').textContent = 'Talk to Mayor Rosa at Lytton Square';
+      $('#speed').textContent = 'Standing';
+      $('#details').textContent = '1,066 ft above the sea';
+      $('#prompt').textContent = 'Use · Enter Fiat 126p · Maluch';
+      $('#direction').hidden = false;
+      $('#direction .arrow').textContent = '↑';
+      $('#direction .text').textContent = 'Mayor Rosa';
+      $('#direction .distance').textContent = '1,200 ft';
+      const shown = [
+        ...document.querySelectorAll<HTMLElement>('#pause, #touch .touch-menu, #touch .stick, #touch .tb, .instrument, #direction, #prompt'),
+      ]
+        .map((e) => ({ name: e.id || e.className || e.textContent!, box: e.getBoundingClientRect() }))
+        .filter(({ box }) => box.width > 0);
+      const overlaps: string[] = [];
+      for (const [i, a] of shown.entries())
+        for (const b of shown.slice(i + 1))
+          if (a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom)
+            overlaps.push(`${a.name} / ${b.name}`);
+      const outside = shown.filter(({ box }) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight).map((e) => e.name);
+      return { overlaps, outside };
+    });
+    expect(overlaps).toEqual([]);
+    expect(outside).toEqual([]);
+  });
+});
+
 test('a mouse device has no touch controls', async ({ page }) => {
   await page.goto('/?quality=low&input=mouse');
   await waitForPlay(page);
