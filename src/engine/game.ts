@@ -913,7 +913,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   /** The match on now, as the lobby has it. */
   const currentMatch = () => {
     const client = lobby.client;
-    const v = client?.status === 'open' ? client.view : null;
+    // Through a blip too: ending the match here and starting it again would respawn you healed.
+    const v = client?.status === 'open' || client?.reconnecting ? client.view : null;
     return v?.playing && v.match ? { client: client!, view: v, match: v.match } : null;
   };
   /** Where player `id` is drawn: you, or another player. */

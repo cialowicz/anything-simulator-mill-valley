@@ -118,6 +118,22 @@ describe('the lobby server', () => {
     expect(dad.view!.players).toHaveLength(2);
   });
 
+  // A blip in a match ended this device's part and started it again: a respawn at full health.
+  it('says a dropped player is reconnecting, still with the game as it was, until they give up', async () => {
+    const url = await start();
+    const sam = client(url, 'token-sam-7', 'Sam');
+    await until(() => sam.id !== null);
+    expect(sam.reconnecting).toBe(false);
+    lobby.drop(sam.id!);
+    await until(() => sam.status !== 'open');
+    expect(sam.reconnecting).toBe(true);
+    expect(sam.view).not.toBeNull();
+    await until(() => sam.status === 'open');
+    expect(sam.reconnecting).toBe(false);
+    sam.close();
+    expect(sam.reconnecting).toBe(false);
+  });
+
   it('refuses the 13th player', async () => {
     const url = await start();
     const seated = Array.from({ length: 12 }, (_, i) => client(url, 'token-player-' + i, 'P' + i));
