@@ -264,6 +264,16 @@ describe('riding', () => {
     expect(game.walker.x).toBe(80);
   });
 
+  it('keeps you in the saddle when fast travel is refused', () => {
+    const { game, horses } = setup();
+    const clover = alone(horses, 'clover', 0, 40);
+    mount(game, clover);
+    game.knockedOut = 0;
+    game.wanted = { jailed: false, state: 'chase' } as never;
+    expect(game.travel({ x: 80, z: -20, yaw: 0 })).toBe(false);
+    expect(horses.riding).toBe(clover);
+  });
+
   it('puts two-handed weapons away and keeps them there', () => {
     const { game, horses } = setup();
     const clover = alone(horses, 'clover', 0, 40);
