@@ -79,7 +79,7 @@ They're the park's own, the same ones in the same paddocks every time. They move
 | Dinosaur | How many | What it does | How you stay safe |
 | --- | --- | --- | --- |
 | T. rex (12 m) | 1 | Hunts what moves or makes noise: someone walking within 45 m, a moving car within 90 m. Its footsteps shake the view. On foot, it picks you up in its jaws, shakes you and bites; a car it rams. At a fence it can't pass, it roars. | Stay still (it notices you only within 9 m, a parked car within 14 m), creep with **C**, or hide |
-| Raptors (human-sized) | 2 packs of 3 | Spot anyone in the open within 45 m, still or not. One comes slowly from in front while the others circle to your sides, then [one at a time](#raptors) lunges. | Huts and towers, a horn or a gunshot |
+| Raptors (human-sized) | 2 packs of 3 | Spot anyone in the open within 45 m, still or not, and [hunt as a pack](#raptors). | Huts and towers, a car, a horn or a gunshot |
 | Pteranodons | 3 | Patrol the summit and ridges. [Now and then one comes for someone on foot](#pteranodons). | Hear the shriek; shoot it, or get in a car or a shelter |
 | Compys (small) | 2 bands of 5 | Creep up on someone standing still and nip | Walk or run at them and they scatter |
 | Mosasaur (13 m) | 1 | Patrols the deep water off the island, takes swimmers and bumps boats | Stay out of the water |
@@ -88,11 +88,20 @@ The paddocks hold the T. rex and raptors while the power is on; the pteranodons,
 
 ### Raptors
 
-They're dangerous, but there's always a way out:
+Each pack thinks as one. It spots you if any of the three can see you, and they call back and forth as they work.
 
-- **A warning first.** They stalk for at least 4 seconds, snarling, before the first lunge.
-- **One at a time.** Only one of a pack lunges; the rest hold their places. After a lunge, hit or miss, the pack holds off for 7 seconds.
-- **Never while you're down.** No raptor or compy goes for someone tumbling, getting up or held, or for 5 seconds after they're up again. They back off a few meters and circle, so you can run, climb into a car or shoot.
+- **Surrounding.** They spread into a half ring around you on the side they come from, about 12 m off.
+- **If you stand still,** they stop and stare, then creep in a step at a time, closing the ring.
+- **If you walk,** they keep the ring and keep pace.
+- **If you run,** they give chase at 8.4 m/s, a little faster than you can run: one straight after you while the other two swing wide to cut you off. (Heroes who run faster can get away.)
+- **Striking.** When the ring has closed, or one catches up with you, **one** lunges: the one you're least looking at.
+
+There's always a way out:
+
+- **A warning first.** They stalk for at least 4 seconds before the first lunge.
+- **One at a time.** After a lunge, hit or miss, the pack pulls back and holds off for 7 seconds.
+- **Never while you're down.** No raptor or compy goes for someone tumbling, getting up or held, or for 5 seconds after they're up again. Raptors back off a few meters and circle, so you can run, climb into a car or shoot.
+- **A horn or a gunshot** scatters them for a moment, and they regroup farther out.
 
 ### Pteranodons
 
@@ -219,7 +228,7 @@ Built in order, each with its checks; playtested together at the end.
 | Pteranodons (`predators.test.ts`) | One circles at least 5 s, shrieking, before it dives; none comes too soon after you arrive or after the last; only one at a time per player; a hit while circling or carrying sends it off, drops you and buys 3 minutes; hiding calls it off. |
 | Sleep (`dinosaurs.test.ts`) | Enough hits put a dinosaur to sleep, a brachiosaurus far more than a parasaurolophus; it wakes after 30 s with its strength back. One the park Apache brings down stays down until the park is reset. |
 | On the network (`dinosaurs.test.ts`) | The server's dinosaurs reach a player near the island, mirror onto their device where the server has them, and a hit there counts on the server. |
-| Predators (`predators.test.ts`) | The T. rex notices a moving player but not a still or hidden one, picks one up and bites, rams a car, can't pick up anyone too heavy, and roars at its fence. Raptors flank and warn before they strike, one at a time, never at someone down or just up. A pteranodon carries someone off and drops them, not from shelter. Compys nip someone still and run from someone running. The mosasaur takes a swimmer and stays in deep water. |
+| Predators (`predators.test.ts`) | The T. rex notices a moving player but not a still or hidden one, picks one up and bites, rams a car, can't pick up anyone too heavy, and roars at its fence. Raptors spread into a half ring, stare and creep up on someone still, run down someone running with flankers cutting ahead, call to each other, strike one at a time from out of view, warn first, and never strike someone down or just up (`raptor-pack.test.ts`). A pteranodon carries someone off and drops them, not from shelter. Compys nip someone still and run from someone running. The mosasaur takes a swimmer and stays in deep water. |
 | Being attacked (`predators.test.ts`) | A T. rex bite ends you, in halves with gore on and with no blood with it off. A raptor draws blood without halving. You wake in the last hut you hid in, or at the landing; hidden, nothing reaches you. A superhero takes more from a T. rex, and Mr. Hangreen can't be grabbed. |
 | Glimpses (`glimpses.test.ts`) | No more than three a storm, 45 s apart, far off to the side, clear of roads and the real T. rex; each lasts one flash and is never drawn close. |
 | The chase (`chase.test.ts`) | It starts only on the crossing, after a few seconds' driving far from the fort, behind you; follows your line, keeps up, rams a stopped car, gives up when left behind, after its time, near the fort or when you get out. |

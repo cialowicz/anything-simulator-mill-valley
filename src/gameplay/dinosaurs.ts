@@ -9,7 +9,8 @@ import { island, type MesozoicPark } from '../world/mesozoic';
 import type { DinoSpecies } from '../world/models/dinosaurs';
 import type { HitWeapon, Target } from './simulation';
 import { inReach, type Town, type TownPlayer } from './town';
-import { chaseStep, compyStep, endChase, letGo, mosaStep, predatorRules, pteroStep, raptorStep, rexStep, wander, type Chase, type Herd } from './predators';
+import { chaseStep, compyStep, endChase, letGo, mosaStep, predatorRules, pteroStep, rexStep, wander, type Chase, type Herd } from './predators';
+import { packsThink, raptorStep, scatter, type Pack } from './raptor-pack';
 
 export type DinoState =
   | 'graze'
@@ -176,6 +177,7 @@ export class Dinosaurs implements Herd {
   readonly quiet = new Map<string, number>();
   /** Seconds each player is still left be after being down. */
   readonly mercy = new Map<string, number>();
+  readonly packs = new Map<number, Pack>();
   private readonly rings: Point[][];
   private random: () => number = () => 0;
 
@@ -194,6 +196,7 @@ export class Dinosaurs implements Herd {
     this.calls.length = 0;
     this.quiet.clear();
     this.mercy.clear();
+    this.packs.clear();
     const world = this.world;
     let s = this.options.seed >>> 0 || 1;
     this.random = () => {
@@ -498,6 +501,7 @@ export class Dinosaurs implements Herd {
     const threats = this.threats();
     this.settle(dt, town);
     for (const p of town.players) this.mercy.set(p.id, p.helpless ? predatorRules.mercy : Math.max(0, (this.mercy.get(p.id) ?? 0) - dt));
+    packsThink(this, dt, town);
     for (const d of this.dinos) {
       d.since += dt;
       d.timer -= dt;
@@ -562,6 +566,7 @@ export class Dinosaurs implements Herd {
       d.foe = { x, z };
       d.calm = 5;
       this.enter(d, 'flee', 3);
+      if (d.species === 'raptor') scatter(this, d);
     }
   }
 
@@ -769,6 +774,7 @@ export class Dinosaurs implements Herd {
       const l = Math.hypot(push.x, push.z);
       d.foe = l > 0 ? { x: d.x - (push.x / l) * 10, z: d.z - (push.z / l) * 10 } : { x: d.x, z: d.z + 10 };
       d.calm = 0;
+      if (d.species === 'raptor') scatter(this, d);
       if (d.species === 'raptor' || d.species === 'compy') this.enter(d, 'flee', 1.5);
       else if (d.species === 'ptero') {
         this.enter(d, 'flee', predatorRules.ptero.flee);

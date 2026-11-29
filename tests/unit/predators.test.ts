@@ -172,7 +172,7 @@ describe('the predators', () => {
 
   it('never goes for someone down, or just up again', () => {
     // Down from 1 s to 30 s, then up.
-    const { strikes } = pack(40, (t, p) => (p.helpless = t > 1 && t < 30));
+    const { strikes } = pack(60, (t, p) => (p.helpless = t > 1 && t < 30));
     expect(strikes.length).toBeGreaterThan(0);
     expect(strikes.every((s) => s <= 1 || s >= 30 + predatorRules.mercy)).toBe(true);
   });
