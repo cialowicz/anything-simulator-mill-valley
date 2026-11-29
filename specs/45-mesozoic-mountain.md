@@ -131,10 +131,19 @@ The one exception is the park's own Apache: a dinosaur its chain gun or rockets 
 
 ## The storm
 
-- The island story's storm comes over **the whole map** within half a minute, whatever the Weather setting: wind to 21 m/s, rain, big waves, low haze, lightning and thunder. A flash lights everything, and its thunder follows at the speed of sound. Over the island a flash may show a T. rex silhouette that wasn't there a moment ago.
+- The island story's storm comes over **the whole map** within half a minute, whatever the Weather setting: wind to 21 m/s, rain, big waves, low haze, lightning and thunder. A flash lights everything, and its thunder follows at the speed of sound. Over the island a flash may show a [glimpse](#glimpses) of a T. rex.
 - While it blows, nothing takes off: airplanes only taxi, helicopters and the jet pack stay down. Anything already in the air is buffeted and told to land.
 - Boats can't cross a ring 150 m outside the island: they're pushed back to the side they came from.
 - It clears within 20 seconds when the story ends, and the Weather setting applies again. Superheroes' own powers still work.
+
+### Glimpses
+
+A T. rex silhouette, there for one flash and gone. It's a rare scare, never a thing you can catch out:
+
+- At most **3 in a storm**, at least 45 seconds apart.
+- **Far off** (100–170 m) and off to one side of your view, never dead ahead, and at least 15 m off every road and path, so it's never in your way.
+- It lasts **one flash** and doesn't come back to the same spot. Drive within 80 m and it isn't drawn.
+- None while the real T. rex is within 200 m.
 
 ## The story: Blackout
 
@@ -203,6 +212,7 @@ Built in order, each with its checks; playtested together at the end.
 | On the network (`dinosaurs.test.ts`) | The server's dinosaurs reach a player near the island, mirror onto their device where the server has them, and a hit there counts on the server. |
 | Predators (`predators.test.ts`) | The T. rex notices a moving player but not a still or hidden one, picks one up and bites, rams a car, can't pick up anyone too heavy, and roars at its fence. Raptors flank and warn before they strike, one at a time, never at someone down or just up. A pteranodon carries someone off and drops them, not from shelter. Compys nip someone still and run from someone running. The mosasaur takes a swimmer and stays in deep water. |
 | Being attacked (`predators.test.ts`) | A T. rex bite ends you, in halves with gore on and with no blood with it off. A raptor draws blood without halving. You wake in the last hut you hid in, or at the landing; hidden, nothing reaches you. A superhero takes more from a T. rex, and Mr. Hangreen can't be grabbed. |
+| Glimpses (`glimpses.test.ts`) | No more than three a storm, 45 s apart, far off to the side, clear of roads and the real T. rex; each lasts one flash and is never drawn close. |
 | The storm (`storm.test.ts`, `storm-grounding.test.ts`) | It rolls in over 30 s and out over 20 s; strikes flash and thunder follows by distance; it overrides any weather setting and lets go of it. Airplanes and helicopters can't take off; boats can't cross the ring either way. |
 | Blackout (`blackout.test.ts`, `park-story.test.ts`) | Each step happens only in reach and in order, from the ranger post through the tour, storm, generator, round-up, radio and camp to the Apache, which is kept. The T. rex breaks out with the power, raptors once the generator is filled, drifting toward it; a flare over the fence brings a stray home to stay. Only the host ends it on the home network; ending puts the dinosaurs back. |
 | Extras (`park-extras.test.ts`) | Every species has a guide entry; amber lies dry and open outside the paddocks and is collected once; seeing and photographing note the species, only when facing it; feeding and leading the visitor home tick their jobs; it's saved, and anything unreadable starts fresh. |
