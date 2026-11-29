@@ -11,6 +11,7 @@ Up to 12 players on the home network play in one game, served from the Mac by `n
   - A message over 4 KB closes the connection.
   - A player sends at most 60 messages a second, and the rest are dropped. The game itself keeps well under that (see [Staying within the limit](#staying-within-the-limit)).
 - **Every 10 seconds the server pings each connection.** One that hasn't answered the previous ping is treated as disconnected.
+- **One bad message doesn't stop the server.** A message, a town step or a send of snapshots that throws is logged and skipped; the lobby, the match and the party carry on.
 
 ## Joining
 
@@ -410,6 +411,7 @@ In co-op, everyone in the lobby plays [the story](22-story.md) together, with on
 
 ### One party save
 
+- **Saved safely.** The save is written to a temporary file and moved into place, so a crash while writing leaves the old one whole, and a save still waiting to be written (a second after a change) is written when the server stops, Ctrl+C included.
 - **The party's progress** is the story's progress: the mission, the sightings checked, the slime samples held, the golden acorns and the places discovered. The server keeps it in `.cache/party-save.json` beside the game, so the party carries on the next time `npm run lan` runs. A missing or broken file starts the story fresh.
 - **Everyone's device runs the story** for what its own player does: talking to people, checking sightings, picking up acorns and samples, discovering places, and getting a weapon fitted. When its progress changes, it sends it to the server.
 - **The server merges** what it hears: the later mission wins (with its slime count), and sightings, acorns and discoveries are added together, each once. Then everyone gets the party's progress and carries on from there. So when Leo talks to Dr. Patel, everyone's mission moves on; when Sam finds an acorn, it's found for everyone.
@@ -444,6 +446,7 @@ With the shared town, the server runs the story's monsters too, so everyone figh
 | Starting over sticks (`party.test.ts`, `lobby.test.ts`, `story.test.ts`) | A later run replaces an earlier one, whichever is merged into which. After the host's restart, a device's progress from the old run changes nothing on the server, and a device further on in the old run takes the new one. |
 | Merging (`party.test.ts`) | The later mission wins, with its slime count; on the same mission the higher count wins. Sightings, acorns and discoveries are joined, each once. A party save reads back; a broken one starts fresh. The party's mission list is the story's. |
 | The party on the server (`lobby.test.ts`) | Co-op starts from the party save; a player's progress merges in and everyone's view carries it; outside co-op it's ignored; the host's restart resets it, anyone else's is refused. |
+| Keeps going (`lobby-server.test.ts`) | A town step that throws every time is logged, and chat still goes round. Closing the server with a save waiting writes it, through a temporary file that's gone afterwards. |
 | The story's monsters on the server (`story-world.test.ts`) | Slimes wait at the creek for a player near it; a defeated one leaves a sample that one player picks up. The wave starts for a player near the school, restarts after three arrive, and moves the party on when all are defeated. The nest appears for a player within 400 m and moves the party on when destroyed. |
 | On the device (`story.test.ts`) | In co-op the story plays from the party's progress, keeps its own first-aid kits, sends its changes, and leaves the single-player save alone; out of co-op it's back to the single-player save. |
 | In the browser (e2e) | Two players start co-op. One talks to Mayor Rosa, and the other's objective changes to the sightings. |

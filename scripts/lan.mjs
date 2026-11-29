@@ -88,7 +88,13 @@ const world = mapFrom(json, binary.buffer.slice(binary.byteOffset, binary.byteOf
 const town = process.env.LAN_TOWN !== 'off' ? new TownHost(world) : undefined;
 // The build served, so a page left open from before an update knows to reload.
 const build = servedBuild(readFileSync(root + outDir + '/index.html', 'utf8'));
-attachLobby(server.httpServer, { town, arenas: arenaBases(world), partyFile: process.env.LAN_PARTY_FILE ?? root + '.cache/party-save.json', build });
+const hub = attachLobby(server.httpServer, { town, arenas: arenaBases(world), partyFile: process.env.LAN_PARTY_FILE ?? root + '.cache/party-save.json', build });
+// Ctrl+C: the party save, if it's waiting to be written, is written first.
+for (const signal of ['SIGINT', 'SIGTERM'])
+  process.on(signal, () => {
+    hub.close();
+    process.exit(0);
+  });
 
 console.log(`
 Anything Simulator on the home network

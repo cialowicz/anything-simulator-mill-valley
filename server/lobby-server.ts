@@ -1,7 +1,7 @@
 // The lobby over WebSockets at /ws: seats each connection, applies its messages to the lobby,
 // and shares the lobby and its chat with everyone. Node runs this file as is (type stripping),
 // so it uses only erasable TypeScript and .ts import paths.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
@@ -109,20 +109,37 @@ function sameOrigin(req: IncomingMessage) {
 export function attachLobby(server: Server, options: Options = {}) {
   const now = options.now ?? (() => Date.now() / 1000);
   const lobby = new Lobby(options.arenas, readParty(options.partyFile));
-  /** Writes the party save a moment after it changes. */
+  /**
+   * Writes the party save: into a temporary file first, then over the save, so a crash halfway
+   * leaves the old save whole rather than a broken one the next start would throw away.
+   */
+  const writeParty = () => {
+    const file = options.partyFile;
+    if (!file) return;
+    try {
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file + '.tmp', JSON.stringify(lobby.partySave()));
+      renameSync(file + '.tmp', file);
+    } catch {
+      // A read-only disk: the party carries on in memory.
+    }
+  };
+  /** Writes the party save a moment after it changes (and at once on closing). */
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   const saveParty = () => {
-    const file = options.partyFile;
-    if (!file || saveTimer) return;
+    if (!options.partyFile || saveTimer) return;
     saveTimer = setTimeout(() => {
       saveTimer = undefined;
-      try {
-        mkdirSync(dirname(file), { recursive: true });
-        writeFileSync(file, JSON.stringify(lobby.partySave()));
-      } catch {
-        // A read-only disk: the party carries on in memory.
-      }
+      writeParty();
     }, 1000);
+  };
+  /** Runs `job`, logging what it throws: one bad message or step mustn't stop the server for everyone. */
+  const guarded = (what: string, job: () => void) => {
+    try {
+      job();
+    } catch (error) {
+      console.error(`Lobby server: ${what} failed`, error);
+    }
   };
   const town = options.town;
   const wss = new WebSocketServer({ noServer: true, maxPayload: serverRules.maxMessage });
@@ -329,7 +346,7 @@ export function attachLobby(server: Server, options: Options = {}) {
       // Past the limit, the rest of the second is dropped; but never a "taken in", or the
       // device would wait for a snapshot that never comes and fall out of the shared town.
       if (++c.count > serverRules.perSecond && m?.t !== 'want') return;
-      if (m) handle(c, m);
+      if (m) guarded(`a ${m.t} message`, () => handle(c, m));
     });
     socket.on('close', () => {
       connections.delete(c);
@@ -388,7 +405,7 @@ export function attachLobby(server: Server, options: Options = {}) {
   /** The island story's stage, to bring on its dawn. */
   let island: unknown = null;
   const townStep = town
-    ? setInterval(() => {
+    ? setInterval(() => guarded('the town step', () => {
         const t = now();
         const dt = Math.min(0.1, Math.max(0, t - stepped));
         stepped = t;
@@ -410,10 +427,10 @@ export function attachLobby(server: Server, options: Options = {}) {
           share();
           if (story.events.some((e) => e.advance)) saveParty();
         }
-      }, options.townStepMs ?? 1000 / 30)
+      }), options.townStepMs ?? 1000 / 30)
     : null;
   const townSend = town
-    ? setInterval(() => {
+    ? setInterval(() => guarded('sending the town', () => {
         const time = now();
         for (const c of connections) {
           if (c.id === null) continue;
@@ -425,7 +442,7 @@ export function attachLobby(server: Server, options: Options = {}) {
           c.want = false;
           send(c, { t: 'town', time, s });
         }
-      }, options.townSendMs ?? 1000 / townNetRules.rate)
+      }), options.townSendMs ?? 1000 / townNetRules.rate)
     : null;
   // The match clock: dropped flags going home, the result, and back to the lobby.
   const matchClock = setInterval(() => {
@@ -447,7 +464,11 @@ export function attachLobby(server: Server, options: Options = {}) {
       clearInterval(expire);
       clearInterval(skies);
       clearInterval(matchClock);
-      if (saveTimer) clearTimeout(saveTimer);
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = undefined;
+        writeParty();
+      }
       if (townStep) clearInterval(townStep);
       if (townSend) clearInterval(townSend);
       server.off('upgrade', upgrade);
