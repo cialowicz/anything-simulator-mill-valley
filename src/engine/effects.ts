@@ -1,7 +1,7 @@
 // Brief visual effects for shots: a muzzle flash, a bright tracer line, and a puff where it
 // lands — dust on the ground and buildings, sparks on vehicles, a white "pow" on people and
 // animals. No blood. And vehicles blowing up: a fireball, a flash, smoke and debris.
-import { type AppBase, Color, Entity, type Mesh, Vec3 } from 'playcanvas';
+import { type AppBase, BLEND_NORMAL, Color, Entity, type Mesh, StandardMaterial, Vec3 } from 'playcanvas';
 import { MeshData } from '../world/lowpoly';
 import type { Shot } from '../gameplay/simulation';
 import { turretWeapons } from '../gameplay/turrets';
@@ -20,6 +20,23 @@ interface Effect {
   spin?: Vec3;
   /** A flash of light that fades with the effect: its starting intensity. */
   light?: number;
+  /** Drawn out this many times as long along the way it's going (streams of water). */
+  stretch?: number;
+}
+
+/** Water in the air: pale, a little see-through, and bright even from underneath. */
+let wet: StandardMaterial | undefined;
+function waterMaterial() {
+  if (!wet) {
+    wet = new StandardMaterial();
+    wet.diffuse = new Color(0.8, 0.9, 1);
+    wet.emissive = new Color(0.28, 0.36, 0.46);
+    wet.opacity = 0.7;
+    wet.blendType = BLEND_NORMAL;
+    wet.depthWrite = false;
+    wet.update();
+  }
+  return wet;
 }
 
 export class Effects {
@@ -53,7 +70,7 @@ export class Effects {
         m.box(0, 0, -0.1, 0.03, 0.22, 0.03, 0xffe9a0);
       }),
       dust: make((m) => m.blob(0, 0, 0, 0.5, 0.42, 0.5, 0xb9ab8e, 4)),
-      drop: make((m) => m.blob(0, 0, 0, 0.5, 0.5, 0.5, 0xa8d8ff, 4)),
+      drop: make((m) => m.blob(0, 0, 0, 0.5, 0.5, 0.5, 0xffffff, 5)),
       splash: make((m) => m.blob(0, 0, 0, 0.5, 0.35, 0.5, 0xeaf6ff, 4)),
       spark: make((m) => {
         for (const [x, y, z] of [
@@ -87,11 +104,11 @@ export class Effects {
     return this.seed / 4294967296;
   }
 
-  private add(mesh: Mesh, at: Vec3, life: number, size: number, grow: number, glow: boolean, motion?: Pick<Effect, 'velocity' | 'gravity' | 'spin'>) {
+  private add(mesh: Mesh, at: Vec3, life: number, size: number, grow: number, look: boolean | StandardMaterial, motion?: Pick<Effect, 'velocity' | 'gravity' | 'spin' | 'stretch'>) {
     const entity = meshEntity(this.app.graphicsDevice, 'Effect', mesh, {
       castShadows: false,
       receiveShadows: false,
-      material: glow ? glowMaterial() : undefined,
+      material: look === true ? glowMaterial() : look || undefined,
     });
     entity.setPosition(at);
     entity.setLocalScale(size, size, size);
@@ -129,7 +146,14 @@ export class Effects {
       // Each strays a little as it goes, up to about 1 m by the time it lands.
       const r = () => ((this.random() - 0.5) * 1.8) / t;
       const velocity = new Vec3((to.x - from.x) / t + r(), (to.y - from.y) / t + 0.5 * pull * t + r() * 0.5, (to.z - from.z) / t + r());
-      this.add(this.meshes.drop, new Vec3(from.x, from.y, from.z), t, 0.22 + this.random() * 0.14, 2.2, false, { velocity, gravity: pull });
+      // Spread along the way gone since the last burst, so the stream has no gaps.
+      const gone = ((i + this.random()) / 3) * turretWeapons.water.rate;
+      const at = new Vec3(from.x + velocity.x * gone, from.y + velocity.y * gone - 0.5 * pull * gone ** 2, from.z + velocity.z * gone);
+      velocity.y -= pull * gone;
+      const size = 0.24 + this.random() * 0.14;
+      const drop = this.add(this.meshes.drop, at, Math.max(0.1, t - gone), size, 2.6, waterMaterial(), { velocity, gravity: pull, stretch: 4 });
+      drop.lookAt(at.x + velocity.x, at.y + velocity.y, at.z + velocity.z);
+      drop.setLocalScale(size, size, size * 4);
     }
     if (this.random() < 0.5) {
       const r = () => (this.random() - 0.5) * 5;
@@ -241,7 +265,11 @@ export class Effects {
       // Flashes and tracers just blink; puffs grow, then shrink away at the end.
       if (e.life <= 0.1) continue;
       const scale = e.size * (1 + e.grow * t) * Math.min(1, (1 - t) * 4);
-      e.entity.setLocalScale(scale, scale, scale);
+      if (e.stretch && v) {
+        const at = e.entity.getPosition();
+        e.entity.lookAt(at.x + v.x, at.y + v.y, at.z + v.z);
+      }
+      e.entity.setLocalScale(scale, scale, scale * (e.stretch ?? 1));
     }
     for (const e of this.live) if (e.age >= e.life) e.entity.destroy();
     this.live = this.live.filter((e) => e.age < e.life);
