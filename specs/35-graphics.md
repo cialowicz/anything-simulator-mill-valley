@@ -6,15 +6,16 @@ The low-poly town gets a finish: richer color and glowing lights at night on Hig
 
 ## By graphics level
 
-| Level | Color | Bloom | Ambient occlusion | Shadows | Headlight shadows |
-| --- | --- | --- | --- | --- | --- |
-| Low | As painted | Off | Off | Off | Off |
-| Medium | As painted | Off | Off | 1024, 75 m, 2 cascades (as before) | 512 |
-| High | Graded | On | On | 2048, 200 m, 3 cascades | 2048 |
-| Ultra | As High | As High | As High | As High | As High |
+| Level | Color | Bloom | Ambient occlusion | Shadows | Headlight shadows | Smoothed edges |
+| --- | --- | --- | --- | --- | --- | --- |
+| Low | As painted | Off | Off | Off | Off | The canvas's own |
+| Medium | As painted | Off | Off | 1024, 75 m, 2 cascades (as before) | 512 | The canvas's own |
+| High | Graded | On | On | 2048, 200 m, 3 cascades | 2048 | 4× multisampling in its pass |
+| Ultra | As High | As High | As High | As High | As High | As High |
 
 - **No film curve.** Colors go to the screen as painted. A tone-mapping curve was tried, but its toe crushed the dark night scene to black.
 - **Grading (High).** 10% more color. Contrast stays as it is: raising it pivots on mid-gray and crushed the dark night to black.
+- **Smoothed edges (High).** High draws through its own pass (for bloom, ambient occlusion and grading), which doesn't get the canvas's own anti-aliasing, so the pass multisamples 4×. It costs about a third of the frame rate on a laptop (80 fps to 51–56); Medium is there for less.
 - **Bloom (High).** Bright things spill light around them: lamps, lit windows, headlights, signals and the moon at night, and the sun's glints by day. Bloom is stronger at night than by day.
 - **Ambient occlusion (High).** Corners, the bases of walls and the ground under cars and trees darken softly.
 - **Halos (all levels).** Lamps and signals also wear simple halos drawn in geometry, so they glow on Low and Medium too.
@@ -123,6 +124,7 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 | Cloud shadows (`cloud-shadows.test.ts`) | The layout is the same every time, 60 clouds over the map and 1.5 km past it, above 1 km. The drift follows the wind and wraps within the map's span. A shadow falls away from the sun by the cloud's height, and only the nearest few are sent. Shade is over 0.15 at noon, at most 0.3, and none at night or in a storm. |
 | Haze | The haze color is bluer than the horizon at noon and the same as the horizon at night. |
 | Shadow casters (`lowpoly.test.ts`, `35-graphics.spec.ts`) | A mesh splits into pieces by ground square with every triangle, normal and color kept. In the browser, no mesh that casts the sun's shadows is more than 2.2 km across. |
+| Smoothed edges (`graphics.test.ts`) | High's pass multisamples 4×; Low and Medium leave it to the canvas. |
 | Ultra levels (`graphics.test.ts`) | Ultra keeps High's radii, shadows, bloom, ambient occlusion and grading, draws to 40 km, and its haze ends at 16 km on the ground and 38 km from 600 m up. Low, Medium and High still draw to 9.5 km with their haze as before. |
 | Far roads (`far-view.test.ts`) | The far ground's road pictures cover the whole map in tiles of at most 2048 texels, 5 m each. The middle of the Bolinas Mesa runway is runway gray and opaque; a residential street's middle is asphalt and mostly opaque; ground 100 m from any road is clear; a bridge's middle over water is clear. |
 | Far buildings (`far-view.test.ts`) | Every building is in exactly one far block, and a block's mesh is exactly its buildings' simple shapes. |
@@ -140,4 +142,4 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 | In the browser (e2e, `35-graphics.spec.ts`) | In a storm, from the driver's seat, drops gather on the glass and the wipers sweep; back in the chase view the glass is gone. By day the clouds drift over 3 s and shade the ground, at night not, with no shader errors. |
 | In the browser (e2e, `35-graphics.spec.ts`) | Kept at 60 m/s for a couple of seconds, the view is over 3° wider and speed lines show; braking to a stop, both are gone 3 s later. |
 | In the browser (e2e, `35-graphics.spec.ts`) | At the wheel standing still your brake lamps are lit; driving on with the gas they go out; braking lights them again; and the nearest car in traffic, stopped, lights its own. |
-| In the browser (e2e, `35-graphics.spec.ts`) | High graphics turns on bloom at night, and Low turns it off. Driving at night on High, the beam casts shadows from a 2048 map; on Low it doesn't. Traffic shows its headlight pools at night and not by day. Skidding the Maluch leaves marks on the road. Driving fast on a wet road throws spray, and the physics feels the wet. |
+| In the browser (e2e, `35-graphics.spec.ts`) | High graphics turns on bloom at night, with its pass multisampled 4×, and Low turns it off. Driving at night on High, the beam casts shadows from a 2048 map; on Low it doesn't. Traffic shows its headlight pools at night and not by day. Skidding the Maluch leaves marks on the road. Driving fast on a wet road throws spray, and the physics feels the wet. |

@@ -29,7 +29,7 @@ export class PostEffects {
       f.enabled = true;
       // No film curve: its toe crushes the dark night to black.
       f.rendering.toneMapping = TONEMAP_LINEAR;
-      f.rendering.samples = 1;
+      f.rendering.samples = post.samples;
       f.ssao.type = post.ssao ? SSAOTYPE_COMBINE : SSAOTYPE_NONE;
       f.ssao.intensity = 0.45;
       f.ssao.radius = 0.9;

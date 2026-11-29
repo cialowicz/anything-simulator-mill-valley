@@ -5,7 +5,7 @@ test.use({ deviceScaleFactor: 0.5 });
 
 type Sim = {
   clock: { follow: (hour: number, time: string) => void };
-  post: { active: boolean; frame: { bloom: { intensity: number } } | null };
+  post: { active: boolean; frame: { bloom: { intensity: number }; rendering: { samples: number } } | null };
   surfaceEffects: {
     marks: { segments: unknown[] };
     roadSpray: { list: unknown[] };
@@ -48,6 +48,8 @@ test('High graphics blooms the lights at night, and Low draws without the extra 
   expect(await sim(page)).toBe(true);
   const bloom = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.post.frame!.bloom.intensity);
   expect(bloom).toBeGreaterThan(0.02);
+  // Its edges smoothed, as the canvas smooths them on Low and Medium.
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.post.frame!.rendering.samples)).toBe(4);
   await page.goto('/?quality=low');
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
   expect(await sim(page)).toBe(false);
