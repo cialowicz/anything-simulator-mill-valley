@@ -7,7 +7,7 @@ import type { PhysicsWorld } from '../physics/world';
 import type { Habitat } from './animals';
 import type { Carriable, HitWeapon, Target } from './simulation';
 import { webRules } from './web';
-import { farFromAll, nearestPlayer, townShare, type Town, type TownPlayer } from './town';
+import { aloft, farFromAll, inReach, nearestPlayer, type Town, type TownPlayer, townShare } from './town';
 import type { WeaponId } from './weapons';
 import { Ragdoll, type DollMover } from './ragdoll';
 
@@ -54,6 +54,8 @@ export const monsterRules = {
   senseNight: 60,
   lose: 20,
   reach: 0.9,
+  /** How far above its own height it can reach, m. */
+  overhead: 0.5,
   /** Vehicle condition lost per claw, and per brute smash. */
   claw: 3,
   smash: 20,
@@ -483,7 +485,7 @@ export class Monsters {
       dz = player.z - m.z;
     const d = Math.hypot(dx, dz);
     const sense = night ? monsterRules.senseNight : monsterRules.sense;
-    if (d < sense) {
+    if (d < sense && !aloft(player, m.y)) {
       m.state = 'chase';
       m.lost = 0;
     } else if (m.state === 'chase') {
@@ -498,7 +500,8 @@ export class Monsters {
       if (d <= reach) {
         m.speed = 0;
         m.yaw = Math.atan2(-dx, -dz);
-        if (m.cooldown <= 0) {
+        // A little above its own head, no higher (specs/15-animals.md#reach).
+        if (m.cooldown <= 0 && inReach(player, m.y, r.height + monsterRules.overhead)) {
           m.cooldown = r.every;
           this.attack(m, player, { x: dx / (d || 1), z: dz / (d || 1) });
         }

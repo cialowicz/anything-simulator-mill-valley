@@ -6,11 +6,13 @@ import type { PhysicsWorld } from '../physics/world';
 import type { Point } from '../world/map';
 import { island } from '../world/mesozoic';
 import type { Dino, DinoState } from './dinosaurs';
-import type { Town, TownPlayer } from './town';
+import { aloft, inReach, type Town, type TownPlayer } from './town';
 
 export const predatorRules = {
   /** How far off a moving or a still player is noticed: on foot (sneaking), and in a vehicle, m. */
   senses: { walking: 45, sneaking: 9, still: 9, driving: 90, parked: 14 },
+  /** How far above or below itself each reaches (specs/45-mesozoic-mountain.md#reach), m. */
+  up: { rex: 6, raptor: 3, compy: 1.5, mosa: 5 },
   rex: {
     /** Its jaws reach this far ahead of its middle, m. */
     reach: 5.5,
@@ -70,8 +72,8 @@ const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Whether a predator at `d` notices `p`: moving and loud carries farthest; hidden, never. */
-export function notices(d: Point, p: TownPlayer) {
-  if (p.hidden) return false;
+export function notices(d: Point & { y: number }, p: TownPlayer) {
+  if (p.hidden || aloft(p, d.y)) return false;
   const s = predatorRules.senses;
   const moving = Math.abs(p.speed) > 0.6;
   const range = p.vehicle ? (moving ? s.driving : s.parked) : moving ? (p.quiet ? s.sneaking : s.walking) : s.still;
@@ -128,7 +130,7 @@ export function rexStep(herd: Herd, d: Dino, dt: number, town: Town) {
       if (!p || d.timer <= 0) return herd.enter(d, 'graze', 3);
       // Lost: stops where it last knew, if they've gone still and quiet.
       if (notices(d, p) || !d.foe) d.foe = { x: p.x, z: p.z };
-      if (herd.canReach(d, p.x, p.z) && dist(jaws, p) < (p.vehicle ? 4.5 : 2.6) && notices(d, p)) {
+      if (herd.canReach(d, p.x, p.z) && dist(jaws, p) < (p.vehicle ? 4.5 : 2.6) && inReach(p, d.y, predatorRules.up.rex) && notices(d, p)) {
         if (p.vehicle) {
           p.damageVehicle(r.car);
           p.shoveVehicle(new V3(f.x * 9, 6, f.z * 9));
@@ -199,7 +201,7 @@ export function raptorStep(herd: Herd, d: Dino, dt: number, town: Town) {
     const p = town.players.find((p) => p.id === d.prey && !p.hidden);
     if (!p || d.timer <= 0) return herd.enter(d, 'graze', 2);
     const f = forward(d.yaw);
-    if (herd.canReach(d, p.x, p.z) && dist({ x: d.x + f.x, z: d.z + f.z }, p) < (p.vehicle ? 3 : r.reach) && !d.struck) {
+    if (herd.canReach(d, p.x, p.z) && dist({ x: d.x + f.x, z: d.z + f.z }, p) < (p.vehicle ? 3 : r.reach) && inReach(p, d.y, predatorRules.up.raptor) && !d.struck) {
       d.struck = true;
       if (p.vehicle) {
         p.damageVehicle(r.car);
@@ -224,7 +226,7 @@ export function raptorStep(herd: Herd, d: Dino, dt: number, town: Town) {
   // The pack hunts anyone any of them can see: holding still fools a T. rex, not a raptor.
   let prey: TownPlayer | null = null;
   for (const q of pack) {
-    prey = town.players.find((p) => !p.hidden && dist(q, p) <= predatorRules.raptor.sight) ?? null;
+    prey = town.players.find((p) => !p.hidden && !aloft(p, q.y) && dist(q, p) <= predatorRules.raptor.sight) ?? null;
     if (prey) break;
   }
   if (!prey) return wander(herd, d, dt, 2.2);
@@ -369,7 +371,7 @@ export function pteroStep(herd: Herd, d: Dino, dt: number, town: Town) {
 
 /** Compys: sneak up on someone standing still and nip; run off if run at. */
 export function compyStep(herd: Herd, d: Dino, dt: number, town: Town) {
-  const near = town.players.find((p) => !p.hidden && p.foot && dist(p, d) < predatorRules.compy.sense);
+  const near = town.players.find((p) => !p.hidden && p.foot && dist(p, d) < predatorRules.compy.sense && inReach(p, d.y, predatorRules.up.compy));
   if (d.state === 'flee') {
     const from = d.foe ?? d;
     herd.move(d, dt, { x: d.x * 2 - from.x, z: d.z * 2 - from.z }, 6);
@@ -428,7 +430,7 @@ export function mosaStep(herd: Herd, d: Dino, dt: number, town: Town) {
     }
     return;
   }
-  const swimmer = d.calm <= 0 ? town.players.find((p) => !p.hidden && p.swimming && dist(p, d) < r.sense) : undefined;
+  const swimmer = d.calm <= 0 ? town.players.find((p) => !p.hidden && p.swimming && dist(p, d) < r.sense && inReach(p, water, predatorRules.up.mosa)) : undefined;
   if (swimmer) {
     const f = forward(d.yaw);
     if (dist({ x: d.x + f.x * 4, z: d.z + f.z * 4 }, swimmer) < r.reach) {
@@ -446,7 +448,7 @@ export function mosaStep(herd: Herd, d: Dino, dt: number, town: Town) {
     swim(swimmer, r.speed);
     return;
   }
-  const boat = town.players.find((p) => p.vehicle && d.calm <= 0 && dist(p, d) < r.boat);
+  const boat = town.players.find((p) => p.vehicle && d.calm <= 0 && dist(p, d) < r.boat && inReach(p, water, predatorRules.up.mosa));
   if (boat) {
     boat.damageVehicle(10);
     const f = forward(d.yaw);

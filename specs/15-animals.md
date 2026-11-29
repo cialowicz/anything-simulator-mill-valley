@@ -26,6 +26,10 @@ NPC cars and pedestrians never use the runway, the taxiways, or Airfield Road ou
 - A vehicle that hits an animal faster than 4 m/s knocks it over. It lies on its side for 2 s, then gets up and runs away. The vehicle isn't hurt.
 - Animals live around the player. The game keeps up to 4 deer herds, 2 coyote packs (4 at night) and 1 mountain lion within about 450 m. Each group appears 120–400 m away in its habitat and disappears beyond 550 m. Groups are placed deterministically from a seed.
 
+## Reach
+
+Animals reach only what's beside them: a player no more than a step above or below (a coyote 1.8 m, a mountain lion 3 m). Someone flying, hovering or high on a roof is never bitten or clawed, and more than 12 m above, they aren't noticed at all. Distance across the ground alone never counts. The same holds for [monsters](19-monsters.md) and [dinosaurs](45-mesozoic-mountain.md#reach).
+
 ## Models and motion
 
 Every animal is a code-built low-poly model with a body, a neck and head, a tail, and four legs in two parts: the front legs bend at the knee, the back legs at the hock. A buck has antlers, and a fawn has spots.
@@ -61,3 +65,4 @@ These checks are unit tests in `tests/unit/animals.test.ts`, `tests/unit/traffic
 | Behaviors | A grazing deer's muzzle reaches within 10 cm of the ground. An alarmed deer holds its head higher than a walking one, and a fleeing deer raises its tail. A stalking lion's back is at least 15% lower than walking. A pouncing lion's front paws reach ahead of its nose. A dog wags, lowers its nose to sniff, and sits after its owner stops for 2 s. A knocked-over animal lies on its side and rolls back up over half a second. |
 | Leashes | The owner's right hand is within 3 cm of where the leash starts. A slack leash sags, keeps its length, and stays above the ground; a taut one runs straight. |
 | In the browser (e2e) | On the hills above town there are deer, and downtown some pedestrians walk dogs on leashes. A walking dog's feet touch the ground, and its leash starts at its owner's hand. |
+| Reach (`reach.test.ts`) | A coyote pack, a mountain lion, every monster and every ground dinosaur leave alone a player or vehicle high above them, and stop hunting them; beside them, they still attack. |

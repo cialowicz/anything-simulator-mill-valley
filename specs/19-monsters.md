@@ -24,6 +24,8 @@ Out past the edges of town, the hills aren't safe. Zombies shamble in slow packs
 - A car or bike that hits a zombie, runner or slime faster than 4 m/s knocks it over and deals 6 damage per m/s of speed. Zombies and runners fall as [rag dolls](34-ragdolls.md#police-officers-and-monsters) and get up where they land; defeated zombies, runners and brutes fall as rag dolls while they fade.
 - A defeated monster tips over and fades away over 2 s. Nothing gory.
 
+Like [animals](15-animals.md#reach), monsters reach only what's beside them (a little above their own height), and don't notice anyone more than 12 m above.
+
 ## Looks and sounds
 
 - Zombies are green-skinned townspeople in torn, faded clothes, walking with their arms out. Runners are gaunt and hunched. Brutes are huge, about 3 m tall, with tiny heads. Slimes are wobbling green blobs with eyes. At night their eyes glow.
