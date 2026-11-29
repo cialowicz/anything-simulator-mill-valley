@@ -196,9 +196,12 @@ test('fly the jet pack: Swift starts the Runway Rings, Space lifts off and burns
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
     const rack = game.layout.jetpackRacks!.find((r) => r.name === 'Angel Island')!;
+    // The island's pteranodons would carry someone off from the summit: keep them from diving.
+    for (const d of game.dinos!.dinos) if (d.species === 'ptero') d.calm = 1e9;
     game.travel({ x: rack.x + 1.6, z: rack.z, yaw: Math.PI / 2 });
   });
-  await advanceTime(page, 600);
+  // Once the island's "New in your field guide" notice has gone (2.5 s).
+  await advanceTime(page, 3200);
   await expect(page.locator('#prompt')).toHaveText('E · Strap on the jet pack');
   await page.keyboard.press('e');
   await advanceTime(page, 200);
