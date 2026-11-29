@@ -91,8 +91,8 @@ export class SharedTown implements Npcs, SharedTownLink {
       const car = (b as { car?: NpcCar }).car;
       return {
         ...b,
-        onHit: () => {
-          b.onHit?.();
+        onHit: (from?: { x: number; z: number }) => {
+          b.onHit?.(from);
           if (car) this.send({ k: 'bump', id: car.id });
         },
         // Flattened here at once, and on the server for everyone.

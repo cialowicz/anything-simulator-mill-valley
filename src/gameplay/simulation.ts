@@ -348,7 +348,7 @@ export interface Shot {
 export interface Npcs {
   step(dt: number, town: Town): void;
   /** Obstacles near (x, z) that player vehicles and the walker collide with. */
-  obstacles(x: number, z: number, radius: number): (KinematicBox & { onHit?: () => void; police?: boolean; crushed?: boolean; crush?: () => void })[];
+  obstacles(x: number, z: number, radius: number): (KinematicBox & { onHit?: (from?: { x: number; z: number }) => void; police?: boolean; crushed?: boolean; crush?: () => void })[];
   /** The NPC car whose driver's door is within reach and that is slow enough to take. */
   carAt?(x: number, z: number, reach: number): { id: number; name: string; distance: number } | undefined;
   /** Takes an NPC car out of traffic, puts its driver on the sidewalk and returns its pose. */
@@ -4923,7 +4923,7 @@ export class Simulation {
         ...(this.others?.obstacles(b.position.x, b.position.z, 12) ?? []),
       ];
       const tank = crushes(c.spec) && this.moving(c);
-      for (const box of boxes as (KinematicBox & { onHit?: () => void; police?: boolean; crushed?: boolean; crush?: () => void })[]) {
+      for (const box of boxes as (KinematicBox & { onHit?: (from?: { x: number; z: number }) => void; police?: boolean; crushed?: boolean; crush?: () => void })[]) {
         // A tank on the move drives over the town's smaller cars, and through what's left of them.
         if (tank && box.crush) {
           if (box.crushed) continue;
@@ -4933,7 +4933,7 @@ export class Simulation {
           }
         }
         const impact = Vehicle.collide(c.physics, box);
-        if (impact > 0.5) box.onHit?.();
+        if (impact > 0.5) box.onHit?.(b.position);
         if (impact > 2 && box.police) this.offense('police');
         this.frameImpact = Math.max(this.frameImpact, impact);
       }
@@ -4942,7 +4942,7 @@ export class Simulation {
     for (const e of this.wanted?.pursuers ?? []) {
       const b = e.physics.body;
       if (b.sleeping) continue;
-      for (const box of this.npcs?.obstacles(b.position.x, b.position.z, 12) ?? []) if (Vehicle.collide(e.physics, box) > 0.5) box.onHit?.();
+      for (const box of this.npcs?.obstacles(b.position.x, b.position.z, 12) ?? []) if (Vehicle.collide(e.physics, box) > 0.5) box.onHit?.(b.position);
     }
   }
 

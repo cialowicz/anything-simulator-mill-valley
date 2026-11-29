@@ -176,6 +176,7 @@
   - [The school wave](specs/22-story.md) goes home once everyone has left, instead of restarting every 17 s with its message wherever you are.
   - [Water](specs/20-water.md): stepping off a dock or cliff over deep water now falls and splashes, and Mr. Hangreen's dive ends in the water.
   - [Traffic](specs/06-living-town.md#traffic) steers round wrecks instead of queuing behind them for good, and a car wrecked in a junction no longer freezes the roads turning the same way.
+  - [Bumping a moving car](specs/06-living-town.md#traffic) from behind lets it roll and brake, instead of turning it into a wall.
 
 ## In progress
 

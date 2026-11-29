@@ -176,6 +176,30 @@ describe('NPC cars', () => {
     expect(car.speed).toBeGreaterThan(0.5);
   });
 
+  // Any touch zeroed the car's speed and left it immovable: nudging one at 15 m/s with a
+  // 1 m/s closing speed became a 15 m/s crash on the next step.
+  it('nudged from behind, rolls on and brakes rather than turning into a wall', () => {
+    const game = testGame({}, [{ id: 'maluch', model: 'maluch', x: 1.75, z: -90, yaw: 0 }]);
+    game.resume();
+    const t = new Traffic(street(), game.world, { cars: 0, people: 0, seed: 1 });
+    game.npcs = t;
+    Object.assign(game.walker, game.entryPoint('maluch', -1));
+    game.interact();
+    expect(game.mode).toBe('maluch');
+    const car = t.addCar(t.network.edges[0], true, 100, 'cautious');
+    const body = game.car!.body;
+    // Just behind its bumper, closing at 1 m/s.
+    body.position = new V3(1.75, body.position.y, car.z + car.length / 2 + game.vehicle!.length / 2 + 0.05);
+    body.velocity = new V3(0, 0, -16);
+    car.speed = 15;
+    hold(game, [], 0.3);
+    expect(car.speed).toBeGreaterThan(8);
+    expect(game.entry('maluch')!.condition).toBeGreaterThan(95);
+    // And it still comes to a stop.
+    hold(game, ['Space'], 3);
+    expect(car.speed).toBe(0);
+  });
+
   it('trims to a smaller car count, farthest first, and clears and refills', () => {
     const { game, t } = traffic(grid(9, 400), 40, 20);
     t.spawnAll(game.active, 0, 800);
