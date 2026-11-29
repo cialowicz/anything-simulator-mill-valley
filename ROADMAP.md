@@ -180,6 +180,7 @@
   - [Sun shadows](specs/35-graphics.md#sun-shadows) are back: the player, people, posts and parked things cast them from their feet, everywhere. One mesh spanning the map had stretched the shadow camera's depth.
   - [Startup failures](specs/41-menus.md#loading) say what went wrong with a **Try again** button, and an error during play raises a banner instead of leaving a frozen picture.
   - [Horses](specs/44-horses.md#riding): a fast trip the game refuses no longer throws you off.
+  - Changing hero drops whatever Mr. Hangreen was holding, instead of leaving it hanging in the air.
 
 ## In progress
 
