@@ -3448,7 +3448,7 @@ export class Simulation {
       ...(this.monsters?.targets(x, z, range) ?? []),
       ...(this.dinos?.targets(x, z, range) ?? []),
       ...(this.police?.targets(x, z, range) ?? []),
-      ...(this.rivals?.targets(x, z, range).map((t) => (this.heroId ? { ...t, hit: this.evenedOut(t.hit) } : t)) ?? []),
+      ...this.rivalTargets(x, z, range),
     ];
     for (const e of fleet ? this.vehicles : []) {
       if (e === this.current) continue;
@@ -3502,6 +3502,21 @@ export class Simulation {
   }
 
   /** A hero's hit on another player in a match does the power's match damage (specs/37-superheroes.md). */
+  /**
+   * Other players near (x, z), a hero's hits on them evened out. The parts of one player's car
+   * share a hit, and keep sharing it, so a blast counts once (specs/36-explosions.md).
+   */
+  private rivalTargets(x: number, z: number, range: number): Target[] {
+    const targets = this.rivals?.targets(x, z, range) ?? [];
+    if (!this.heroId) return targets;
+    const wrapped = new Map<Target['hit'], Target['hit']>();
+    return targets.map((t) => {
+      let hit = wrapped.get(t.hit);
+      if (!hit) wrapped.set(t.hit, (hit = this.evenedOut(t.hit)));
+      return { ...t, hit };
+    });
+  }
+
   private evenedOut(hit: Target['hit']): Target['hit'] {
     return (damage, push, point, melee, weapon) => {
       const power = weapon && weapon in powerStats ? powerStats[weapon as PowerId] : null;

@@ -60,7 +60,7 @@ Every vehicle has a number of damage points it can take. Its condition is the sh
 
 ## Blast damage
 
-An explosion hurts everything within its radius. Damage and shove fall off in a straight line from full at the center to nothing at the edge, measured to the nearest point of each target.
+An explosion hurts everything within its radius. Damage and shove fall off in a straight line from full at the center to nothing at the edge, measured to the nearest point of each target. Each thing is hit once, by its nearest part, however many parts it has: a car, or another player's car, whether the blast is a rocket's or a hero's.
 
 | Blast | Radius | Damage at the center | Shove at the center |
 | --- | --- | --- | --- |
@@ -92,6 +92,7 @@ These checks are unit tests in `tests/unit/explosions.test.ts`, except where mar
 | --- | --- |
 | Toughness | Every vehicle model has the listed points. A 10 m/s crash costs the Maluch 30% and a sedan 18%. |
 | Blast falloff | Damage and shove are full at the center, half at half the radius, and nothing at the edge or beyond, measured from the nearest point of the target. |
+| Once per thing (`explosions.test.ts`) | A blast beside another player's car, three parts sharing one hit, hits it once, as a Human and as a hero. |
 | Fire and fuse | Wearing your parked sedan to 0% sets it on fire. It explodes 5 s later, not before, and is left burnt. Later hits on the wreck do nothing. |
 | Overkill | A rocket square on the Maluch blows it up. A sedan survives one rocket and blows up on the second. |
 | Bicycles | A BMX at 0% never catches fire or explodes. |
