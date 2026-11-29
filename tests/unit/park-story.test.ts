@@ -36,16 +36,56 @@ function make() {
 const at = (p: { x: number; z: number }, sheltered = false) => ({ x: p.x, z: p.z, sheltered });
 
 describe('Blackout on the island', () => {
+  const penned = (dinos: Dinosaurs) => dinos.dinos.filter((d) => d.paddock >= 0);
+  const inPen = (d: { paddock: number; x: number; z: number }) => pointInRing(ring(d.paddock), d.x, d.z);
+  /** Someone hidden in the middle of the island, so the dinosaurs move and nothing hunts them. */
+  const watch = (dinos: Dinosaurs, story: ParkStory, seconds: number) => {
+    for (let s = 0; s < seconds; s += 1 / 10) {
+      dinos.step(1 / 10, { time: s, world, players: [{ ...dummy, x: 10200, z: 4920 }], vehicles: [] });
+      story.step(1 / 10, []);
+    }
+  };
+  const powerOut = (story: ParkStory, spots: ReturnType<typeof parkStorySpots>) => {
+    story.act('start', spots.ranger);
+    for (const stop of spots.tour) story.step(0.1, [at(stop)]);
+  };
+
+  it('lets every dinosaur out when the power goes, clear of the players, and they stay out', () => {
+    const { dinos, story, spots } = make();
+    powerOut(story, spots);
+    expect(penned(dinos).filter(inPen)).toEqual([]);
+    for (const d of penned(dinos)) expect(Math.hypot(d.x - spots.tour[2].x, d.z - spots.tour[2].z), d.species).toBeGreaterThan(40);
+    watch(dinos, story, 60);
+    expect(penned(dinos).filter(inPen).length).toBeLessThanOrEqual(2);
+  });
+
+  it('sends the plant eaters walking home when the power returns, leaving the strays to lure', () => {
+    const { dinos, state, story, spots } = make();
+    powerOut(story, spots);
+    story.step(0.1, [at(spots.generator)]);
+    story.act('fuel', spots.fuel);
+    story.act('fill', spots.generator);
+    for (let i = 0; i < blackoutRules.primes; i++) story.act('prime', spots.generator);
+    for (let i = 0; i < blackoutRules.breakers; i++) story.act('breaker', spots.generator);
+    expect(state.get('bo:stage')).toBe('roundup');
+    watch(dinos, story, 120);
+    const eaters = penned(dinos).filter((d) => d.species !== 'rex' && d.species !== 'raptor');
+    expect(eaters.filter((d) => !inPen(d)).map((d) => d.species)).toEqual([]);
+    expect(dinos.strays().length).toBeGreaterThan(0);
+    expect(state.get('bo:stage')).toBe('roundup');
+  });
+
   it('lets the T. rex out when the power goes, and raptors at the generator', () => {
     const { dinos, state, story, spots } = make();
     expect(story.act('start', spots.ranger)).toBe(true);
     for (const stop of spots.tour) story.step(0.1, [at(stop)]);
     expect(state.get('bo:stage')).toBe('crossing');
     expect(dinos.fenced).toBe(false);
-    expect(dinos.strays().map((d) => d.species)).toEqual(['rex']);
+    expect(dinos.strays().map((d) => d.species).sort()).toEqual(['raptor', 'raptor', 'raptor', 'raptor', 'raptor', 'raptor', 'rex']);
     story.step(0.1, [at(spots.generator)]);
     expect(state.get('bo:stage')).toBe('generator');
-    expect(dinos.strays().filter((d) => d.species === 'raptor')).toHaveLength(3);
+    const near = dinos.dinos.filter((d) => d.species === 'raptor' && Math.hypot(d.x - spots.generator.x, d.z - spots.generator.z) < 90);
+    expect(near).toHaveLength(3);
   });
 
   it('brings a stray home with a flare thrown over its fence', () => {

@@ -25,6 +25,7 @@
 //   crash/ glass/ debris/          crashes
 //   bicycle/                       bike bells
 //   v8/                            a big-cammed V8 idling, from Pixabay (karlosdearma-…), as downloaded
+//   dino/                          dinosaur calls, from Pixabay (<uploader>-…), as downloaded
 //   human-voice/ dog/ deer/ coyote/ cougar/ zombie/ monster-roar/ slime/   voices
 //
 // Name some sounds after <sources> to rebuild only the ones that start with those names.
@@ -160,6 +161,18 @@ const sounds = [
   { out: 'slime-2', src: 'slime/fs-751341-slime-jump-1.mp3', at: 0, length: 0.44, rate: other },
   { out: 'slime-3', src: 'slime/oga-ezduzziteh/oga-ezduzziteh-squish_01_0.mp3', at: 0, length: 0.45, rate: other },
   { out: 'slime-4', src: 'slime/oga-ezduzziteh/oga-ezduzziteh-squish_03.mp3', at: 0, length: 0.46, rate: other },
+  // Mesozoic Mountain's dinosaurs: three of the T. rex's roars out of a run of fifteen, its
+  // prowling growl, the plant eaters' long low call, raptors' snarl and screech, and a
+  // pteranodon's two high cries.
+  { out: 'dino-roar-1', src: 'dino/febixaj5-edited-dinosaur-roars-15-566149.mp3', at: 0, length: 2.6, rate: other },
+  { out: 'dino-roar-2', src: 'dino/febixaj5-edited-dinosaur-roars-15-566149.mp3', at: 45.8, length: 2.6, rate: other },
+  { out: 'dino-roar-3', src: 'dino/febixaj5-edited-dinosaur-roars-15-566149.mp3', at: 11.6, length: 2.6, rate: other },
+  { out: 'dino-growl-1', src: 'dino/dragon-studio-dinosaur-growl-487679.mp3', at: 0, length: 2.7, rate: other },
+  { out: 'dino-bellow-1', src: 'dino/freesound_community-dinosaur-1-86566.mp3', at: 0, length: 3.2, rate: other },
+  { out: 'dino-snarl-1', src: 'dino/freesound_community-dinosaur-2-86565.mp3', at: 0.15, length: 1.7, rate: other },
+  { out: 'dino-screech-1', src: 'dino/gsmsea-dinosaur-roar-or-scream-2-431297.mp3', at: 0, length: 2.2, rate: other },
+  { out: 'dino-shriek-1', src: 'dino/freesound_community-dinosaur-99810.mp3', at: 0.4, length: 1.35, rate: other },
+  { out: 'dino-shriek-2', src: 'dino/freesound_community-dinosaur-99810.mp3', at: 1.9, length: 0.95, rate: other },
   ...['L1', 'L2', 'L3', 'R1', 'R2', 'R3'].flatMap((side, i) => [
     { out: `step-hard-${i + 1}`, src: `Fantozzi-footsteps/flac/Fantozzi-Stone${side}.flac`, at: 0, length: 0.32, rate: other },
     { out: `step-soft-${i + 1}`, src: `Fantozzi-footsteps/flac/Fantozzi-Sand${side}.flac`, at: 0, length: 0.32, rate: other },

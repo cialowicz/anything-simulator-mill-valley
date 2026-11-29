@@ -28,6 +28,12 @@ const ground = (x: number, z: number) => world.terrain.heightAt(x, z);
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 const vehicle = (id: string) => layout.vehicles.find((v) => v.id === id)!;
 const onTheIsland = layout.vehicles.filter((v) => onIsland(v.x, v.z));
+/** Every stretch of road, track, path and trail on or by the island. */
+const stretches = world.edges.flatMap((e) =>
+  e.points.slice(1).flatMap((b, i) => (dist(b, island) < island.radius + 200 ? [{ a: e.points[i], b, half: e.width / 2, name: e.name || `way kind ${e.kind}` }] : [])),
+);
+/** The ways passing within `within` m of q's edge. */
+const waysNear = (q: Point, within: number) => stretches.filter((s) => closestOnSegment(q.x, q.z, s.a, s.b).distance - s.half < within).map((s) => s.name);
 /** Paved roads (and the like) near the island, as segments. */
 const paved = world.edges.filter((e) => e.kind <= Kind.Service && e.points.some((p) => onIsland(p.x, p.z)));
 const fromPaved = (p: Point) => Math.min(...paved.flatMap((e) => e.points.slice(1).map((b, i) => closestOnSegment(p.x, p.z, e.points[i], b).distance - e.width / 2)));
@@ -182,6 +188,29 @@ describe('paddocks and fences', () => {
         for (let z = p.z - p.radius; z <= p.z + p.radius; z += 10) if (pointInRing(ring, x, z)) expect(world.buildingNear(x, z, 1), p.name).toBeFalsy();
       for (const other of park.paddocks) if (other !== p) expect(dist(p, other), `${p.name} and ${other.name}`).toBeGreaterThan(p.radius + other.radius + 20);
     }
+  });
+
+  it('crosses no road, track, path or trail, so they can all be travelled past the pens', () => {
+    for (const p of park.paddocks) {
+      const ring = ringOf(p);
+      // All along the fence, every metre or so.
+      for (const run of fenceSegments(p))
+        for (let k = 0; k < 6; k++) {
+          const q = { x: run.a.x + ((run.b.x - run.a.x) * k) / 6, z: run.a.z + ((run.b.z - run.a.z) * k) / 6 };
+          expect(waysNear(q, 5), `${p.name} at ${q.x.toFixed(0)}, ${q.z.toFixed(0)}`).toEqual([]);
+        }
+      for (const s of stretches) expect(pointInRing(ring, s.b.x, s.b.z), `${p.name} holds ${s.name}`).toBe(false);
+    }
+  });
+
+  it('has no hut inside a pen, on a path or on a steep slope', () => {
+    park.huts.forEach((h, i) => {
+      for (const p of park.paddocks) expect(pointInRing(ringOf(p), h.x, h.z), `hut ${i} in ${p.name}`).toBe(false);
+      expect(waysNear(h, 2), `hut ${i}`).toEqual([]);
+      // Level enough that the hillside doesn't bury its door.
+      const around = [-3, -1.5, 0, 1.5, 3].flatMap((dx) => [-3, -1.5, 0, 1.5, 3].map((dz) => ground(h.x + dx, h.z + dz)));
+      expect(Math.max(...around) - Math.min(...around), `hut ${i}`).toBeLessThan(1.8);
+    });
   });
 
   it('closes each fence into a ring of short runs, with no trees close by', () => {

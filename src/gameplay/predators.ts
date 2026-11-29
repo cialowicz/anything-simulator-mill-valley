@@ -22,7 +22,28 @@ export const predatorRules = {
     chase: 20,
   },
   raptor: { reach: 2.2, bite: 18, car: 6, /** How near the flankers come round before they all go in, m. */ close: 9, lunge: 12, sight: 45 },
-  ptero: { height: 42, speed: 16, dive: 26, carry: 4, lift: 9, damage: 15, every: [25, 60] as [number, number], range: 260 },
+  ptero: {
+    height: 42,
+    speed: 16,
+    dive: 26,
+    carry: 4,
+    lift: 9,
+    damage: 15,
+    range: 260,
+    /** Its warning: seconds it circles you before diving, this far out and this high, m. */
+    circle: 7,
+    around: 20,
+    above: 13,
+    /**
+     * Seconds before one first comes for you, and between one coming and the next; how long a hit
+     * keeps them off, and hiding; and how long it makes off for.
+     */
+    first: [30, 60] as [number, number],
+    rest: [90, 180] as [number, number],
+    scared: 180,
+    hidden: 30,
+    flee: 6,
+  },
   compy: { nip: 4, sense: 14 },
   mosa: { sense: 90, speed: 9, bite: 70, reach: 5, boat: 12 },
 };
@@ -32,6 +53,8 @@ export interface Herd {
   readonly world: PhysicsWorld;
   readonly dinos: Dino[];
   rand(): number;
+  /** Seconds before a pteranodon may come for each player again. */
+  readonly quiet: Map<string, number>;
   enter(d: Dino, state: DinoState, timer: number): void;
   /** Walks toward `to`, never through its fence; false if the fence stops it. */
   move(d: Dino, dt: number, to: Point, speed: number): boolean;
@@ -39,7 +62,7 @@ export interface Herd {
   canReach(d: Dino, x: number, z: number): boolean;
   /** Somewhere to wander to. */
   roam(d: Dino): Point;
-  call(d: Dino, what: 'roar' | 'screech' | 'chirp' | 'snarl' | 'step'): void;
+  call(d: Dino, what: 'roar' | 'screech' | 'shriek' | 'chirp' | 'snarl' | 'step'): void;
 }
 
 const forward = (yaw: number) => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
@@ -236,12 +259,16 @@ export function raptorStep(herd: Herd, d: Dino, dt: number, town: Town) {
   if (d.timer <= 0) herd.enter(d, 'graze', 2);
 }
 
-/** Pteranodons circle the heights; now and then one dives, picks someone up and drops them. */
+/**
+ * Pteranodons patrol the heights. Now and then one comes for someone: it circles them,
+ * shrieking, then dives, picks them up and drops them.
+ */
 export function pteroStep(herd: Herd, d: Dino, dt: number, town: Town) {
   const r = predatorRules.ptero;
   const home = d.home!;
   const ground = herd.world.ground(d.x, d.z, 1e4).y;
   const open = (p: TownPlayer) => !p.hidden && !!p.foot && !p.swimming && !p.helpless && dist(p, island) < island.radius;
+  const prey = () => town.players.find((p) => p.id === d.prey && open(p));
   /** Flies toward a point in the air. */
   const fly = (to: V3, speed: number) => {
     const dx = to.x - d.x,
@@ -256,15 +283,37 @@ export function pteroStep(herd: Herd, d: Dino, dt: number, town: Town) {
     if (Math.hypot(dx, dz) > 1) d.yaw = yawTo(dx, dz);
     d.distance += step;
   };
+  /** Its prey got away under cover: back to patrolling, and they're left a while. */
+  const giveUp = () => {
+    if (d.prey) herd.quiet.set(d.prey, Math.min(r.hidden, herd.quiet.get(d.prey) ?? r.hidden));
+    d.calm = r.hidden;
+    herd.enter(d, 'fly', 10);
+  };
   switch (d.state) {
+    case 'circle': {
+      const p = prey();
+      if (!p) return giveUp();
+      // Round them, a little ahead of where it is now, so it never cuts across overhead.
+      const a = Math.atan2(d.z - p.z, d.x - p.x) + 0.6;
+      fly(new V3(p.x + Math.cos(a) * r.around, p.y + r.above, p.z + Math.sin(a) * r.around), r.speed * 1.25);
+      // The warning's time starts once it's there.
+      if (!d.struck && dist(d, p) < r.around * 1.4) {
+        d.struck = true;
+        d.timer = r.circle;
+      }
+      if (d.timer > 0) return;
+      if (!d.struck) return herd.enter(d, 'fly', 10);
+      herd.call(d, 'shriek');
+      return herd.enter(d, 'dive', 12);
+    }
     case 'dive': {
-      const p = town.players.find((p) => p.id === d.prey);
-      if (!p || !open(p)) return herd.enter(d, 'fly', 10);
+      const p = prey();
+      if (!p) return giveUp();
       fly(new V3(p.x, p.y + 1.2, p.z), r.dive);
       if (Math.hypot(d.x - p.x, d.y - p.y - 1.2, d.z - p.z) < 2.5) {
         if (p.heavy) {
           p.bitten?.('ptero', r.damage);
-          d.calm = r.every[1];
+          d.calm = r.rest[0];
           return herd.enter(d, 'fly', 10);
         }
         d.holding = p.id;
@@ -283,9 +332,18 @@ export function pteroStep(herd: Herd, d: Dino, dt: number, town: Town) {
         held(d, town)?.hurt(r.damage);
         const f = forward(d.yaw);
         letGo(d, town, new V3(f.x * 5, 0, f.z * 5));
-        d.calm = r.every[0] + herd.rand() * (r.every[1] - r.every[0]);
+        d.calm = r.rest[0];
         herd.enter(d, 'fly', 10);
       }
+      return;
+    }
+    case 'flee': {
+      const from = d.foe ?? home;
+      const dx = d.x - from.x,
+        dz = d.z - from.z;
+      const l = Math.hypot(dx, dz) || 1;
+      fly(new V3(d.x + (dx / l) * 40, Math.max(ground + 20, d.y + 10), d.z + (dz / l) * 40), r.dive);
+      if (d.timer <= 0) herd.enter(d, 'fly', 10);
       return;
     }
     default: {
@@ -295,11 +353,15 @@ export function pteroStep(herd: Herd, d: Dino, dt: number, town: Town) {
       const to = { x: home.x + Math.cos(a) * 90, z: home.z + Math.sin(a) * 90 };
       fly(new V3(to.x, Math.max(ground + 20, herd.world.ground(home.x, home.z, 1e4).y + r.height), to.z), r.speed);
       if (d.calm > 0) return;
-      const p = town.players.find((p) => open(p) && dist(p, d) < r.range);
-      if (p && herd.rand() < dt * 0.2) {
+      // One at a time to each, and not again for a good while.
+      const after = (p: TownPlayer) =>
+        herd.dinos.some((q) => q !== d && q.species === 'ptero' && q.prey === p.id && (q.state === 'circle' || q.state === 'dive' || q.state === 'carry'));
+      const p = town.players.find((p) => open(p) && dist(p, d) < r.range && (herd.quiet.get(p.id) ?? 1) <= 0 && !after(p));
+      if (p && herd.rand() < dt * 0.5) {
         d.prey = p.id;
-        herd.call(d, 'screech');
-        herd.enter(d, 'dive', 12);
+        herd.quiet.set(p.id, r.rest[0] + herd.rand() * (r.rest[1] - r.rest[0]));
+        herd.call(d, 'shriek');
+        herd.enter(d, 'circle', 30);
       }
     }
   }

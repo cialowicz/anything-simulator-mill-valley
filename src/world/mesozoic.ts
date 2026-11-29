@@ -73,11 +73,12 @@ export interface MesozoicPark {
   fences: FenceRun[][];
 }
 
+/** Each in open ground between the roads and trails, which run past the fences, never through. */
 const paddocks: Paddock[] = [
-  { name: 'Brachiosaur Valley', x: 10880, z: 5360, radius: 115 },
-  { name: 'Triceratops Flats', x: 9660, z: 5340, radius: 95 },
-  { name: 'Stegosaur Ridge', x: 10820, z: 4940, radius: 85 },
-  { name: 'Rex Paddock', x: 10080, z: 5160, radius: 100 },
+  { name: 'Brachiosaur Valley', x: 10980, z: 5500, radius: 115 },
+  { name: 'Triceratops Flats', x: 9716, z: 5300, radius: 95 },
+  { name: 'Stegosaur Ridge', x: 10868, z: 4948, radius: 85 },
+  { name: 'Rex Paddock', x: 10148, z: 5196, radius: 80 },
   { name: 'Raptor Pen', x: 10020, z: 5520, radius: 60 },
 ];
 
@@ -92,9 +93,9 @@ const huts = [
   { x: 9964, z: 4277 },
   { x: 11226, z: 4955 },
   { x: 10827, z: 5477 },
-  { x: 9559, z: 5388 },
-  { x: 10785, z: 4845 },
-  { x: 10057, z: 5276 },
+  { x: 9617, z: 5377 },
+  { x: 10772, z: 4840 },
+  { x: 10052, z: 5236 },
   { x: 10094, z: 5490 },
   // Camp Reynolds, where the story rides out the storm.
   { x: 9272, z: 5232 },

@@ -87,11 +87,13 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
     return { height: height + Math.sin(t * 0.9) * 0.03, pitch, joints, planted };
   }
 
-  const airborne = model.species === 'ptero' && (m.state === 'fly' || m.state === 'dive' || m.state === 'carry');
+  const airborne = model.species === 'ptero' && ['fly', 'circle', 'dive', 'flee', 'carry'].includes(m.state);
   if (model.species === 'ptero' || model.species === 'mosa') {
     if (airborne) {
-      // Wings beating as it circles, folded back to dive, and laboring when it carries someone.
-      const beat = m.state === 'dive' ? 0 : Math.sin(t * (m.state === 'carry' ? 9 : 3.5)) * (m.state === 'carry' ? 34 : 22);
+      // Wings beating as it circles, folded back to dive, and laboring when it carries someone
+      // or makes off.
+      const hard = m.state === 'carry' || m.state === 'flee';
+      const beat = m.state === 'dive' ? 0 : Math.sin(t * (hard ? 9 : 3.5)) * (hard ? 34 : 22);
       set('wingl', 0, m.state === 'dive' ? 38 : 0, -beat);
       set('wingr', 0, m.state === 'dive' ? -38 : 0, beat);
       model.legs.forEach((leg, i) => {

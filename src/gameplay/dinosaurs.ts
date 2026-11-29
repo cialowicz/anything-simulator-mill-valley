@@ -9,7 +9,7 @@ import { island, type MesozoicPark } from '../world/mesozoic';
 import type { DinoSpecies } from '../world/models/dinosaurs';
 import type { HitWeapon, Target } from './simulation';
 import type { Town, TownPlayer } from './town';
-import { compyStep, letGo, mosaStep, pteroStep, raptorStep, rexStep, wander, type Herd } from './predators';
+import { compyStep, letGo, mosaStep, predatorRules, pteroStep, raptorStep, rexStep, wander, type Herd } from './predators';
 
 export type DinoState =
   | 'graze'
@@ -29,6 +29,7 @@ export type DinoState =
   | 'stalk'
   | 'lunge'
   | 'fly'
+  | 'circle'
   | 'dive'
   | 'carry';
 
@@ -73,7 +74,7 @@ export interface Dino {
 /** A dinosaur's call, for sound (and, for a T. rex's step, a shake of the camera). */
 export interface DinoCall {
   species: DinoSpecies;
-  what: 'honk' | 'bellow' | 'grunt' | 'stamp' | 'swish' | 'roar' | 'screech' | 'chirp' | 'snarl' | 'step';
+  what: 'honk' | 'bellow' | 'grunt' | 'stamp' | 'swish' | 'roar' | 'growl' | 'screech' | 'shriek' | 'chirp' | 'snarl' | 'step';
   x: number;
   z: number;
 }
@@ -123,6 +124,8 @@ export const dinoRules = {
   roam: 45,
   /** A T. rex's footfalls, a step apart, m. */
   rexStep: 2.2,
+  /** Breaking out, none appears this close to a player, m. */
+  clear: 40,
 };
 
 /** Each species, how many, and which paddock (the park's order). */
@@ -167,6 +170,8 @@ export class Dinosaurs implements Herd {
   threats: () => Point[] = () => this.dinos.filter((d) => predators.includes(d.species) && d.state !== 'asleep');
   /** The fences are live: with the power off, nothing holds anyone in. */
   fenced = true;
+  /** Seconds before a pteranodon may come for each player again. */
+  readonly quiet = new Map<string, number>();
   private readonly rings: Point[][];
   private random: () => number = () => 0;
 
@@ -183,6 +188,7 @@ export class Dinosaurs implements Herd {
   reset() {
     this.dinos.length = 0;
     this.calls.length = 0;
+    this.quiet.clear();
     const world = this.world;
     let s = this.options.seed >>> 0 || 1;
     this.random = () => {
@@ -274,6 +280,52 @@ export class Dinosaurs implements Herd {
     });
   }
 
+  /**
+   * With the power out, every penned dinosaur breaks out just past its fence, on the side toward
+   * `toward` if no player is near there.
+   */
+  escape(players: Point[], toward: Point) {
+    this.park.paddocks.forEach((p, paddock) => {
+      const group = this.dinos.filter((d) => d.paddock === paddock);
+      if (!group.length) return;
+      const spacing = Math.max(4, ...group.map((d) => Dinosaurs.size(d).radius * 3));
+      const out = p.radius * 1.12 + 8;
+      const base = Math.atan2(toward.z - p.z, toward.x - p.x);
+      for (const turn of [0, 1, -1, 2, -2, 3]) {
+        const a = base + (turn * Math.PI) / 3;
+        const c = Math.cos(a),
+          s = Math.sin(a);
+        // Ranks of three, each farther from the fence than the last.
+        const spots = group.map((_, i) => {
+          const along = out + Math.floor(i / 3) * spacing,
+            across = ((i % 3) - 1) * spacing;
+          return { x: p.x + c * along - s * across, z: p.z + s * along + c * across };
+        });
+        if (!spots.every((q) => this.dry(q.x, q.z) && !this.penned(q.x, q.z) && players.every((w) => Math.hypot(w.x - q.x, w.z - q.z) > dinoRules.clear))) continue;
+        group.forEach((d, i) => {
+          Object.assign(d, { ...spots[i], y: this.world.ground(spots[i].x, spots[i].z, 1e4).y, home: spots[i], calm: 0, lured: null, foe: null, target: null });
+          this.enter(d, 'graze', 2);
+        });
+        return;
+      }
+    });
+  }
+
+  /** With the power back, the plant eaters out of their pens walk back into them. */
+  walkHome() {
+    for (const d of this.dinos) {
+      if (d.paddock < 0 || !plantEaters.includes(d.species) || pointInRing(this.rings[d.paddock], d.x, d.z)) continue;
+      d.lured = this.spot(d.paddock, Dinosaurs.size(d).radius + 3);
+      d.foe = null;
+      if (d.state !== 'asleep') this.enter(d, 'walk', 600);
+    }
+  }
+
+  /** Whether (x, z) is inside any paddock's fence. */
+  private penned(x: number, z: number) {
+    return this.park.paddocks.some((p, i) => Math.hypot(x - p.x, z - p.z) < p.radius * 1.1 && pointInRing(this.rings[i], x, z));
+  }
+
   /** A flare into paddock `paddock`: its strays nearby go after it. */
   lure(paddock: number, at: Point) {
     for (const d of this.strays())
@@ -348,7 +400,7 @@ export class Dinosaurs implements Herd {
     d.timer = timer;
     d.since = 0;
     d.struck = false;
-    if (state !== 'walk' && state !== 'charge' && state !== 'flee' && state !== 'hunt' && state !== 'lunge' && state !== 'fly' && state !== 'dive' && state !== 'carry') d.speed = 0;
+    if (state !== 'walk' && state !== 'charge' && state !== 'flee' && state !== 'hunt' && state !== 'lunge' && state !== 'fly' && state !== 'circle' && state !== 'dive' && state !== 'carry') d.speed = 0;
   }
 
   /** Walks toward `to` at `speed`, turning as it can and never through the fence. */
@@ -365,7 +417,9 @@ export class Dinosaurs implements Herd {
     const f = forward(d.yaw);
     const x = d.x + f.x * v * dt,
       z = d.z + f.z * v * dt;
-    if (v > 0 && !(this.held(d) && !d.lured ? this.inside(d.paddock, x, z, radius) : this.dry(x, z))) {
+    // A live fence holds from both sides: none walks into a pen, unless a flare draws it home.
+    const open = () => this.dry(x, z) && (!this.fenced || !!d.lured || this.penned(d.x, d.z) || !this.penned(x + f.x * radius, z + f.z * radius));
+    if (v > 0 && !(this.held(d) && !d.lured ? this.inside(d.paddock, x, z, radius) : open())) {
       d.speed = 0;
       return false;
     }
@@ -401,6 +455,7 @@ export class Dinosaurs implements Herd {
   step(dt: number, town: Town) {
     if (!town.players.some((p) => Math.hypot(p.x - island.x, p.z - island.z) < island.radius + dinoRules.awake)) return;
     const threats = this.threats();
+    this.settle(dt, town);
     for (const d of this.dinos) {
       d.since += dt;
       d.timer -= dt;
@@ -415,27 +470,39 @@ export class Dinosaurs implements Herd {
         }
         continue;
       }
-      if (plantEaters.includes(d.species)) {
+      // Whatever stopped it holding on, it lets go.
+      if (d.holding && d.state !== 'hold' && d.state !== 'carry') letGo(d, town);
+      // On the way home (after a flare, or the power), whatever else is about.
+      if (d.lured) this.homeward(d, dt);
+      else if (plantEaters.includes(d.species)) {
         this.react(d, town, threats);
         this.act(d, dt, town);
       } else this.prowl(d, dt, town);
     }
   }
 
-  private prowl(d: Dino, dt: number, town: Town) {
-    // A flare draws a stray home through the gate, whatever else is about.
-    if (d.lured) {
-      const to = d.lured;
-      if (Math.hypot(to.x - d.x, to.z - d.z) < 3 || !this.move(d, dt, to, dinoRules.species[d.species].run * 0.6)) {
-        d.lured = null;
-        d.home = null;
-        d.calm = 8;
-        this.enter(d, 'graze', 6);
-      }
-      return;
+  /** Counts down how long the pteranodons leave each player on the island alone. */
+  private settle(dt: number, town: Town) {
+    const [from, to] = predatorRules.ptero.first;
+    for (const p of town.players) {
+      if (Math.hypot(p.x - island.x, p.z - island.z) > island.radius) continue;
+      const left = this.quiet.get(p.id);
+      this.quiet.set(p.id, left === undefined ? from + this.rand() * (to - from) : left - dt);
     }
-    // Something that hurt it: it lets go of whoever it holds.
-    if (d.holding && d.struck && d.species !== 'rex') letGo(d, town);
+  }
+
+  /** Walking back into its pen, through the gate. */
+  private homeward(d: Dino, dt: number) {
+    const to = d.lured!;
+    if (Math.hypot(to.x - d.x, to.z - d.z) < 3 || !this.move(d, dt, to, dinoRules.species[d.species].run * 0.6)) {
+      d.lured = null;
+      d.home = null;
+      d.calm = 8;
+      this.enter(d, 'graze', 6);
+    }
+  }
+
+  private prowl(d: Dino, dt: number, town: Town) {
     if (d.species === 'rex') rexStep(this, d, dt, town);
     else if (d.species === 'raptor') raptorStep(this, d, dt, town);
     else if (d.species === 'ptero') pteroStep(this, d, dt, town);
@@ -490,7 +557,7 @@ export class Dinosaurs implements Herd {
       }
       return;
     }
-    if (d.species === 'brachio' && d.state !== 'watch') {
+    if (d.species === 'brachio' && d.state !== 'watch' && this.held(d)) {
       const fence = this.park.fences[d.paddock];
       const p = town.players.find(
         (p) => p.foot && !p.hidden && near(p) < dinoRules.curious.near && fence.some((s) => closestOnSegment(p.x, p.z, s.a, s.b).distance < dinoRules.curious.fence),
@@ -520,7 +587,7 @@ export class Dinosaurs implements Herd {
     switch (d.state) {
       case 'graze':
         if (d.timer <= 0) {
-          d.target = this.spot(d.paddock, Dinosaurs.size(d).radius + 3);
+          d.target = this.held(d) ? this.spot(d.paddock, Dinosaurs.size(d).radius + 3) : this.roam(d);
           this.enter(d, 'walk', 40);
         }
         return;
@@ -583,7 +650,8 @@ export class Dinosaurs implements Herd {
         const dx = d.x - from.x,
           dz = d.z - from.z;
         const l = Math.hypot(dx, dz) || 1;
-        const to = this.inward(d.paddock, { x: d.x + (dx / l) * 20, z: d.z + (dz / l) * 20 }, Dinosaurs.size(d).radius + 2);
+        const away = { x: d.x + (dx / l) * 20, z: d.z + (dz / l) * 20 };
+        const to = this.held(d) ? this.inward(d.paddock, away, Dinosaurs.size(d).radius + 2) : away;
         this.move(d, dt, to, rules.run);
         if (d.timer <= 0) {
           d.foe = null;
@@ -643,6 +711,7 @@ export class Dinosaurs implements Herd {
   hit(d: Dino, damage: number, push: { x: number; z: number }, weapon?: HitWeapon) {
     if (d.state === 'asleep' || damage <= 0) return;
     d.stamina -= damage;
+    if (d.species === 'ptero') this.shoo(d, push);
     if (d.stamina <= 0) {
       d.stamina = 0;
       d.foe = null;
@@ -658,9 +727,8 @@ export class Dinosaurs implements Herd {
       d.calm = 0;
       if (d.species === 'raptor' || d.species === 'compy') this.enter(d, 'flee', 1.5);
       else if (d.species === 'ptero') {
-        d.struck = true;
-        if (d.state === 'dive' || d.state === 'carry') this.enter(d, 'fly', 6);
-        d.calm = 20;
+        this.enter(d, 'flee', predatorRules.ptero.flee);
+        d.calm = predatorRules.ptero.scared;
       }
       return;
     }
@@ -678,6 +746,14 @@ export class Dinosaurs implements Herd {
     }
   }
 
+  /** A hit pteranodon is scared off: it, and any other, leaves the one it was after alone. */
+  private shoo(d: Dino, push: { x: number; z: number }) {
+    const { scared } = predatorRules.ptero;
+    if (d.prey && (d.state === 'circle' || d.state === 'dive' || d.state === 'carry')) this.quiet.set(d.prey, Math.max(scared, this.quiet.get(d.prey) ?? 0));
+    d.calm = scared;
+    d.foe = { x: d.x - push.x, z: d.z - push.z };
+  }
+
   /** What shots and swings can hit: a few rounds along each body. */
   targets(x: number, z: number, range: number): Target[] {
     const out: Target[] = [];
@@ -687,12 +763,15 @@ export class Dinosaurs implements Herd {
       const f = forward(d.yaw);
       const lying = d.state === 'asleep';
       // Along the body from the front, and the brachiosaurus' neck held high.
-      const parts: [along: number, r: number, y0: number, y1: number][] = [
+      type Part = [along: number, r: number, y0: number, y1: number];
+      const body: Part[] = [
         [length * 0.2, radius * 0.8, 0, height * 0.8],
         [0, radius, 0, height * (d.species === 'brachio' ? 0.55 : 0.8)],
         [-length * 0.18, radius * 0.8, 0, height * 0.7],
-        ...(d.species === 'brachio' ? [[length * 0.34, radius * 0.45, height * 0.5, height] as [number, number, number, number]] : []),
       ];
+      if (d.species === 'brachio') body.push([length * 0.34, radius * 0.45, height * 0.5, height]);
+      // A pteranodon in the air: its whole wingspan counts.
+      const parts: Part[] = d.species === 'ptero' && !lying ? [[0, 2.2, -0.5, 2.4]] : body;
       for (const [along, r, y0, y1] of parts)
         out.push({
           kind: 'animal',

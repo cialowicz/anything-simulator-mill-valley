@@ -166,6 +166,13 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
   const stops = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.world.mesozoic!.huts.slice(2, 5).map((h) => ({ x: h.x, z: h.z })));
   for (const s of stops) await stand(page, s.x + 4, s.z);
   await expect(page.locator('#objective')).toContainText('Get to Fort McDowell');
+  // With the power out, no penned dinosaur is near its pen's middle any more.
+  const stillIn = await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const middles = world.mesozoic!.paddocks;
+    return game.dinos!.dinos.filter((d) => d.paddock >= 0 && Math.hypot(d.x - middles[d.paddock].x, d.z - middles[d.paddock].z) < middles[d.paddock].radius * 0.9).length;
+  });
+  expect(stillIn).toBe(0);
   // The storm rolls in over everything.
   await advanceTime(page, 4000);
   expect(await page.evaluate(() => (window as unknown as { simulator: Story }).simulator.weather.storm)).toBeGreaterThan(0.1);
@@ -206,4 +213,53 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
   await advanceTime(page, 16_000);
   await expect(page.locator('#objective')).not.toContainText('Camp Reynolds');
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('park-apache')?.model)).toBe('apache');
+});
+
+/** The pteranodon now after you: what it's doing, and whether it has arrived over you. */
+const hunter = (page: Page) =>
+  page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const me = game.town().players[0].id;
+    const d = game.dinos!.dinos.find((d) => d.species === 'ptero' && d.prey === me && ['circle', 'dive', 'carry', 'flee', 'asleep'].includes(d.state));
+    return d ? { id: d.id, state: d.state as string, over: d.struck } : null;
+  });
+
+test('a pteranodon circles you before it dives, and a shot scares it off', async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 300);
+  await stand(page, 9850, 4600);
+  await page.keyboard.press('2');
+  await page.keyboard.press('v');
+  await advanceTime(page, 300);
+  // Nothing else about, and its wait over.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    for (const d of game.dinos!.dinos) if (d.species !== 'ptero') Object.assign(d, { state: 'asleep', timer: 1e9 });
+    game.dinos!.quiet.set(game.town().players[0].id, 0);
+  });
+  for (let i = 0; i < 60 && !(await hunter(page))?.over; i++) await advanceTime(page, 500);
+  expect(await hunter(page)).toMatchObject({ state: 'circle', over: true });
+  // Take aim and shoot, again if it slips the first.
+  const aim = () =>
+    page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      const d = game.dinos!.dinos.find((d) => d.species === 'ptero' && d.state === 'circle')!;
+      const w = game.walker;
+      const dx = d.x - w.x,
+        dz = d.z - w.z;
+      w.yaw = Math.atan2(-dx, -dz);
+      game.lookPitch = Math.atan2(d.y + 1 - (w.y + 1.65), Math.hypot(dx, dz));
+    });
+  for (let i = 0; i < 6 && (await hunter(page))?.state === 'circle'; i++) {
+    await aim();
+    await advanceTime(page, 80);
+    await aim();
+    if (i === 0) await page.screenshot({ path: test.info().outputPath('pteranodon.png') });
+    await page.mouse.down();
+    await advanceTime(page, 80);
+    await page.mouse.up();
+    await advanceTime(page, 300);
+  }
+  expect(['flee', 'asleep']).toContain((await hunter(page))?.state);
 });

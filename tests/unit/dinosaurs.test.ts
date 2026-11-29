@@ -42,6 +42,37 @@ const visitor = (x: number, z: number) => otherPlayer('sam', x, z).player;
 /** Holds `d` still at (x, z) facing `yaw`. */
 const place = (d: Dino, x: number, z: number, yaw = 0) => Object.assign(d, { x, z, yaw, speed: 0, state: 'graze', timer: 30, target: null });
 
+describe('out of the pens', () => {
+  const outside = (i: number) => ({ x: paddocks[i].x + paddocks[i].radius * 1.2, z: paddocks[i].z });
+  /** A triceratops just outside its fence, wanting to get to the middle of its pen. */
+  const strayed = (fenced: boolean) => {
+    const dinos = make();
+    dinos.fenced = fenced;
+    const trike = of(dinos, 'trike')[0];
+    const at = outside(1);
+    Object.assign(trike, { x: at.x, z: at.z, home: at, state: 'walk', timer: 60, target: { x: paddocks[1].x, z: paddocks[1].z }, yaw: Math.PI / 2 });
+    return { dinos, trike };
+  };
+
+  it('never walk into a pen through a live fence', () => {
+    const { dinos, trike } = strayed(true);
+    run(dinos, [visitor(10200, 4920)], 120);
+    expect(pointInRing(ring(1), trike.x, trike.z)).toBe(false);
+  });
+
+  it('stay out with the power off, rather than wandering home', () => {
+    const { dinos, trike } = strayed(false);
+    // A graze, then wherever it fancies next.
+    Object.assign(trike, { state: 'graze', timer: 0.1 });
+    let farthest = 0;
+    for (let i = 0; i < 12; i++) {
+      run(dinos, [visitor(10200, 4920)], 10);
+      farthest = Math.max(farthest, Math.hypot(trike.x - trike.home!.x, trike.z - trike.home!.z));
+    }
+    expect(farthest).toBeLessThan(dinoRules.roam + 5);
+  });
+});
+
 describe('the plant eaters', () => {
   it('live in their own paddocks, on the ground', () => {
     const dinos = make();

@@ -3,6 +3,7 @@
 import { type AppBase, Entity, type Mesh } from 'playcanvas';
 import { Dinosaurs, dinoRules, youngSize, type Dino, type DinoCall } from '../gameplay/dinosaurs';
 import { dinoModel, dinoPose } from '../gameplay/dino-motion';
+import { callRepeat, voiceOf } from '../gameplay/dino-voice';
 import type { DinoSpecies } from '../world/models/dinosaurs';
 import { meshEntity, toMesh } from './meshes';
 
@@ -59,36 +60,10 @@ export class DinoActor {
   }
 }
 
-/** What each state sounds like as it begins. */
-function voiceOf(d: Dino): DinoCall['what'] | null {
-  switch (d.state) {
-    case 'call':
-      return 'honk';
-    case 'warn':
-      return 'stamp';
-    case 'swing':
-      return 'swish';
-    case 'eat':
-      return 'grunt';
-    case 'flee':
-      return d.species === 'compy' ? 'chirp' : d.species === 'raptor' ? 'snarl' : 'bellow';
-    case 'hunt':
-    case 'roar':
-      return 'roar';
-    case 'stalk':
-      return d.species === 'compy' ? 'chirp' : 'snarl';
-    case 'lunge':
-    case 'dive':
-      return 'screech';
-    default:
-      return null;
-  }
-}
-
 export class DinoRenderer {
   private readonly actors = new Map<number, DinoActor>();
-  /** Each one's last state and distance walked, for its calls and footfalls. */
-  private readonly heard = new Map<number, { state: string; x: number; z: number; walked: number }>();
+  /** Each one's last state, time since it called and distance walked, for its calls and footfalls. */
+  private readonly heard = new Map<number, { state: string; since: number; x: number; z: number; walked: number }>();
   /** Called with each sound a dinosaur makes. */
   onCall?: (what: DinoCall['what'], d: Dino) => void;
 
@@ -102,13 +77,16 @@ export class DinoRenderer {
     return this.actors.size;
   }
 
-  private listen(d: Dino) {
+  private listen(d: Dino, dt: number) {
     const last = this.heard.get(d.id);
-    if (!last) return void this.heard.set(d.id, { state: d.state, x: d.x, z: d.z, walked: 0 });
-    if (d.state !== last.state) {
+    if (!last) return void this.heard.set(d.id, { state: d.state, since: 0, x: d.x, z: d.z, walked: 0 });
+    last.since += dt;
+    const repeat = callRepeat(d);
+    if (d.state !== last.state || (repeat !== null && last.since >= repeat)) {
       const what = voiceOf(d);
       if (what) this.onCall?.(what, d);
       last.state = d.state;
+      last.since = 0;
     }
     // A T. rex is felt as it walks.
     if (d.species === 'rex') {
@@ -126,7 +104,7 @@ export class DinoRenderer {
     const seen = new Set<number>();
     for (const d of this.dinos.dinos) {
       // Heard farther than seen.
-      if (Math.hypot(d.x - camera.x, d.z - camera.z) < 500) this.listen(d);
+      if (Math.hypot(d.x - camera.x, d.z - camera.z) < 500) this.listen(d, dt);
       // Their size lets them be seen from farther than smaller things.
       if (Math.hypot(d.x - camera.x, d.z - camera.z) > range + Dinosaurs.size(d).length) continue;
       seen.add(d.id);

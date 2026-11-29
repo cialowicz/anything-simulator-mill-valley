@@ -115,7 +115,8 @@ export class ParkStory {
     const was = this.stage;
     this.stage = stage;
     if (stage === 'crossing') {
-      // The fences drop: the T. rex comes out to the road the crossing takes.
+      // The fences drop and everything gets out; the T. rex comes out to the road the crossing takes.
+      this.dinos.escape(players, storySpots.generator);
       this.dinos.breakOut(
         this.dinos.dinos.filter((d) => d.species === 'rex'),
         { x: storySpots.tree.x + 40, z: storySpots.tree.z + 60 },
@@ -129,7 +130,9 @@ export class ParkStory {
         players,
       );
     } else if (stage === 'roundup') {
-      // With the lights back, the strays prowl just outside their own paddocks.
+      // With the lights back, the plant eaters walk home and the strays prowl just outside their
+      // own paddocks.
+      this.dinos.walkHome();
       for (const paddock of new Set(this.dinos.strays().map((d) => d.paddock))) {
         const p = this.park.paddocks[paddock];
         const to = this.story.spots.generator;
