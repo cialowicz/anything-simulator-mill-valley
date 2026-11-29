@@ -243,7 +243,11 @@ Your device works out what you hit, against the town as it draws it, and tells t
 - **Missions stay on your device.** Monsters a story mission brings (a wave, a nest) are your device's own, alongside the town's; co-op missions come in phase 5.
 - **Traffic setting.** In the shared town the traffic is everyone's: your Traffic setting applies again when you leave the lobby.
 
-Every event is checked like a pose: known kinds, ids of NPCs that exist, finite numbers inside the map, and a speed no more than a vehicle's top speed. An event about an NPC more than 30 m from the sender's last pose is dropped.
+Every event is checked like a pose: known kinds, ids of NPCs that exist, finite numbers inside the map, and a speed no more than a vehicle's top speed. An event about an NPC more than 30 m from the sender's last pose is dropped, except a shot's or a blast's hit: those count up to 950 m away (nothing is sent to a device from farther), whether the hit reports a point on its target or a blast's center up to 20 m from it.
+
+| Check | Pass condition |
+| --- | --- |
+| How far hits count (`town-host.test.ts`) | A punch from 40 m does nothing; a rifle shot from 200 m knocks them down, and one from past 950 m doesn't. A blast centered 5 m from someone 60 m off knocks them down. |
 
 ### Vehicles everyone shares
 

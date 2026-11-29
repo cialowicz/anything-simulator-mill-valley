@@ -169,6 +169,7 @@
 - [Phones held upright](specs/30-touch-controls.md#phones-held-upright) — On a narrow portrait screen the map, status, mission and controls no longer overlap, and the text is smaller.
 - Fixes from the [29 November review](docs/review-2026-11-29.md):
   - CI no longer goes red on slow runners: the real-map unit tests have time limits several times their usual run time.
+  - [Multiplayer](specs/31-multiplayer.md#one-town-for-everyone): shots and blasts from more than 30 m away now count in the shared town, instead of knocking someone down on your screen only.
 
 ## In progress
 

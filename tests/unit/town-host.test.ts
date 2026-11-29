@@ -77,6 +77,32 @@ describe('the shared town on the server', () => {
     expect(h.snapshot('sam')!.cars.find((c) => c.i === car.id)?.cr).toBe(1);
   });
 
+  it('takes a shot from as far as the town is sent, and a hand-to-hand hit only within reach', () => {
+    const standing = () => h.systems.traffic.people.filter((p) => dist(p, poses.sam) < 400 && !p.doll && p.down <= 0 && !p.officer);
+    const hit = (id: number, at: { x: number; y: number; z: number }, melee: boolean, w: string) =>
+      h.event('sam', { k: 'hit', on: 'person', id, dmg: 70, push: [3, 0], at: [at.x, at.y + 1, at.z], melee, w });
+    const [person, other] = standing();
+    // A punch from across the street does nothing; a rifle shot from 200 m knocks them down.
+    h.pose('sam', { ...poses.sam, x: person.x + 40, z: person.z }, now);
+    hit(person.id, person, true, 'bat');
+    expect(person.down).toBe(0);
+    h.pose('sam', { ...poses.sam, x: person.x + 200, z: person.z }, now);
+    hit(person.id, person, false, 'rifle');
+    expect(person.down).toBeGreaterThan(0);
+    // Nobody is sent anyone this far off, so nobody can shoot them.
+    h.pose('sam', { ...poses.sam, x: other.x + townNetRules.sight + 60, z: other.z }, now);
+    hit(other.id, other, false, 'rifle');
+    expect(other.down).toBe(0);
+  });
+
+  it('applies a blast to everyone it caught, though it reports the blast’s center rather than each of them', () => {
+    const person = h.systems.traffic.people.find((p) => dist(p, poses.sam) < 400 && !p.doll && p.down <= 0 && !p.officer)!;
+    h.pose('sam', { ...poses.sam, x: person.x + 60, z: person.z }, now);
+    // An RPG bursting 5 m from them (its radius is 6 m).
+    h.event('sam', { k: 'hit', on: 'person', id: person.id, dmg: 75, push: [-2, 0], at: [person.x + 5, person.y, person.z], melee: false, w: 'rpg' });
+    expect(person.down).toBeGreaterThan(0);
+  });
+
   it('gives an NPC car to the first player who takes it, and nothing to the second', () => {
     const car = h.systems.traffic.cars.find((c) => dist(c, poses.leo) < 900)!;
     h.pose('leo', { ...poses.leo, x: car.x + 2, z: car.z }, now);
