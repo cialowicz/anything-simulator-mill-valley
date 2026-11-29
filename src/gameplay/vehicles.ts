@@ -511,7 +511,13 @@ const hercules = plane({
   },
 });
 
-export const specs = {
+/**
+ * Every vehicle by model id, with no prototype: a model named in another player's update is
+ * looked up here, and on a plain object "constructor" or "toString" would find a function.
+ */
+const withoutPrototype = <T extends object>(o: T): T => Object.assign(Object.create(null) as T, o);
+
+export const specs = withoutPrototype({
   maluch: car('maluch', {
     name: 'Fiat 126p · Maluch',
     paint: 0x80c84d,
@@ -1673,7 +1679,7 @@ export const specs = {
     seats: 8,
     chase: { range: 27, rise: 0.25 },
   }),
-} satisfies Record<string, VehicleSpec>;
+} satisfies Record<string, VehicleSpec>);
 
 export type ModelId = keyof typeof specs;
 export const modelIds = Object.keys(specs) as ModelId[];

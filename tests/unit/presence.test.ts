@@ -135,6 +135,14 @@ describe('checking an update', () => {
     expect(blendPose(a, b, 0.5)).toMatchObject({ sl: [0.5, 1] });
   });
 
+  // A crafted update naming "constructor" made other devices build a vehicle from a function.
+  it('finds no vehicle for a model named after something every object has', () => {
+    for (const name of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) {
+      expect(name in specs, name).toBe(false);
+      expect(specs[name as keyof typeof specs], name).toBeUndefined();
+    }
+  });
+
   it('accepts every vehicle in the game, whose ids are camelCase like roadBike', () => {
     for (const model of Object.keys(specs)) expect(parsePose(ride(0, [0, 0, 0, 1], { model })), model).not.toBeNull();
   });
