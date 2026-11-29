@@ -86,7 +86,9 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
       captureFailed();
     }
   };
-  button.addEventListener('pointerdown', (e) => (pressedWith = e.pointerType));
+  // Any press, not only Play's own: Jump to and the Activities tab's buttons press Play for
+  // you, and a finger there on a laptop with a touch screen must still mean touch controls.
+  document.addEventListener('pointerdown', (e) => (pressedWith = e.pointerType), true);
   button.addEventListener('click', () => {
     void play(pressedWith);
     pressedWith = undefined;

@@ -51,6 +51,31 @@ test.describe('on a touch screen', () => {
   });
 });
 
+test.describe('on a laptop with a touch screen', () => {
+  test.use({ hasTouch: true });
+
+  // Jump to and the Activities tab's buttons press Play for you, which forgot the press had
+  // been a finger: the touch controls went and the game tried to capture a mouse.
+  test('a place tapped in the Travel tab keeps the touch controls', async ({ page }) => {
+    // Its main pointer is the trackpad: fine, not coarse.
+    await page.addInitScript(() => {
+      const real = window.matchMedia.bind(window);
+      window.matchMedia = (q: string) => (q.includes('pointer: coarse') ? ({ ...real(q), matches: false } as MediaQueryList) : real(q));
+    });
+    await page.goto('/?quality=low');
+    await waitForPlay(page);
+    await page.getByRole('button', { name: 'Play' }).tap();
+    await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+    await page.getByRole('button', { name: 'Pause' }).tap();
+    await page.getByRole('tab', { name: 'Travel' }).tap();
+    await page.getByRole('button', { name: 'Richardson Bay Airfield' }).tap();
+    await expect(page.locator('#hud')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+    expect(await locked(page)).toBe(false);
+    expect(await paused(page)).toBe(false);
+  });
+});
+
 type Walker = { x: number; y: number; z: number; yaw: number; vy: number };
 const walker = (page: Page) =>
   page.evaluate(() => {
