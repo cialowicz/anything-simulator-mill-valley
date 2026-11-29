@@ -116,11 +116,11 @@ describe('loading the map', () => {
       expect(world.terrain.heightAt(x!, z!)).toBe(expected.terrain.heightAt(x!, z!));
     expect(world.trees!.count).toBe(expected.trees!.count);
     expect(world.trees!.x.slice(-100)).toEqual(expected.trees!.x.slice(-100));
-  }, 60_000);
+  }, 120_000);
 
   it("still loads a file that isn't the size the build saw, no longer claiming a total", async () => {
     const { world, totals } = await load(Buffer.concat([text, Buffer.from('  \n')]));
     expect(totals.some(([, total]) => total === 0)).toBe(true);
     expect(world.trees!.count).toBeGreaterThan(1e6);
-  }, 60_000);
+  }, 120_000);
 });

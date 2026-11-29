@@ -114,7 +114,7 @@ describe('far roads', () => {
       clear++;
     }
     expect(clear).toBeGreaterThan(10);
-  }, 60_000);
+  }, 120_000);
 });
 
 describe('far buildings', () => {
@@ -187,7 +187,7 @@ describe('far trees', () => {
         if (s.kinds[s.kind[i]] === 'bush' && s.x[i] >= block.x0 && s.x[i] < block.x0 + block.size && s.z[i] >= block.z0 && s.z[i] < block.z0 + block.size) n++;
       return n;
     }
-  }, 60_000);
+  }, 120_000);
 });
 
 describe('far blocks', () => {

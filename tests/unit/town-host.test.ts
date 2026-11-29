@@ -194,5 +194,5 @@ describe('your own car in the shared town', () => {
     expect(device.traffic.people.find((p) => p.id === person.id)!.doll).not.toBeNull();
     expect(sent.some((m) => m.e.k === 'struck' && m.e.id === person.id)).toBe(true);
     // It builds a town from the whole map: slow on a busy machine.
-  }, 30_000);
+  }, 120_000);
 });

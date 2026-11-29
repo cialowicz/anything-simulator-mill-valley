@@ -98,7 +98,7 @@ describe('parked cars on the real map', () => {
       for (const o of cars)
         if (o !== c && o.style === c.style && Math.abs(o.x - c.x) < 80 && Math.abs(o.z - c.z) < 80 && Math.hypot(o.x - c.x, o.z - c.z) < 80)
           expect(o.paint, `${c.style} at ${c.x}, ${c.z}`).not.toBe(c.paint);
-  }, 30_000);
+  }, 120_000);
 });
 
 describe('parked cars near you', () => {

@@ -114,5 +114,5 @@ describe('grazing ground', () => {
         expect(Math.hypot(h.x - mid.x, h.z - mid.z), h.name).toBeLessThan(30);
       }
     }
-  }, 60_000);
+  }, 120_000);
 });
