@@ -1,4 +1,5 @@
 // Brooding Benevolent Billionaire, phase 4 of specs/37-superheroes.md: wingblades, gliding, the grappling gun and the Nightcar.
+import { mountStats } from '../../src/gameplay/garage';
 import { describe, expect, it } from 'vitest';
 import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
 import { Wildlife } from '../../src/gameplay/animals';
@@ -213,6 +214,23 @@ describe('the Nightcar', () => {
     other.hero = 'steelsuit';
     expect(other.callCar()).toBe(false);
     expect(other.entry('nightcar')).toBeUndefined();
+  });
+
+  // Called again burning or wrecked, it came as it was, and blew up beside him.
+  it('comes back good as new when called after it was wrecked or set on fire', () => {
+    const { game } = town();
+    expect(game.callCar()).toBe(true);
+    const car = game.entry('nightcar')!;
+    game.damageVehicle(car, 10_000);
+    expect(car.burning !== undefined || car.burnt).toBe(true);
+    Object.assign(game.walker, { x: -40, z: -60 });
+    expect(game.callCar()).toBe(true);
+    expect(car.burning).toBeUndefined();
+    expect(car.burnt).toBe(false);
+    expect(car.condition).toBe(100);
+    expect(car.loadout?.ammo).toBe(mountStats.guns.ammo);
+    run(game, 6);
+    expect(game.blasts.filter((b) => b.big)).toHaveLength(0);
   });
 
   it('is fast, tough and seats two', () => {

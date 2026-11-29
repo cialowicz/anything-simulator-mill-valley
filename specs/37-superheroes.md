@@ -90,7 +90,7 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 
 ### The Webcar
 
-- **F**, on foot, calls the Webcar, the way Brooding Benevolent Billionaire calls the Nightcar: it pulls up 3.5 m to his right with its side in reach, facing his way, on the first clear spot it finds (else his left, a little farther out on either side but never with its door more than 3 m from him, or ahead or behind). If it's already out, it comes to him the same way. Nobody else can call it.
+- **F**, on foot, calls the Webcar, the way Brooding Benevolent Billionaire calls the Nightcar: it pulls up 3.5 m to his right with its side in reach, facing his way, on the first clear spot it finds (else his left, a little farther out on either side but never with its door more than 3 m from him, or ahead or behind). If it's already out, it comes to him the same way, good as new: repaired, put out if it was burning, its guns full. Nobody else can call it.
 - It looks like a chunky toy car: a rounded red body with black web lines and big fenders over fat blue wheels with webbed hubs, a blue bumper all the way round, Webshot's white mask eyes rimmed in black on the front corners as headlights, a blue hood plate with a black spider and studs round it, a blue webbed grille, a big blue wing on two struts over the tail, and an open blue cockpit.
 - It's open-topped with **one seat, in the middle**, and he's in plain view driving it: seated in the cockpit from the chest up, in his suit, seen from outside by him and other players. In first person you look out from that seat.
 - 260 kW drives all four wheels: quick off the line, 60 m/s flat out, cornering at 1.05 g, and 160 points of toughness. No guns.
@@ -159,7 +159,7 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 
 ### The Nightcar
 
-- **F**, on foot, calls the Nightcar: a long, low, black armored car with bat-wing fins, big rear tires and a jet exhaust. It pulls up beside him, 3.5 m to his right with its door in reach, facing his way, on the first clear spot it finds (else his left, ahead or behind). If it's already out, it comes to him the same way. Nobody else can call it.
+- **F**, on foot, calls the Nightcar: a long, low, black armored car with bat-wing fins, big rear tires and a jet exhaust. It pulls up beside him, 3.5 m to his right with its door in reach, facing his way, on the first clear spot it finds (else his left, ahead or behind). If it's already out, it comes to him the same way, good as new: repaired, put out if it was burning, its guns full. Nobody else can call it.
 - On a touch screen, the **Nightcar** button calls it, as **Webcar** does for Webshot (specs/30-touch-controls.md).
 - It seats 2, with 520 kW driving the rear wheels, 1.15 g cornering, a 90 m/s top speed, and 250 points of toughness. It comes with twin machine guns fitted.
 
@@ -216,6 +216,7 @@ These checks are unit tests in `tests/unit/heroes.test.ts`, `tests/unit/characte
 | Check | Pass condition |
 | --- | --- |
 | Into a seat (`web.test.ts`, `hangreen.test.ts`) | Webshot swinging gets into a car: the line is gone, and after a drive he gets out by the car, not pulled back. Mr. Hangreen holding a car who becomes Human drops it. |
+| Calling a wreck (`billionaire.test.ts`) | The Nightcar, called again after it was set burning, comes repaired, not burning, with full guns, and doesn't blow up. |
 | Saving the choice | A saved hero reloads, and an unknown one loads as Human. An old save with no hero loads as Human. |
 | Every suit builds | Every suit makes a well-formed, deterministic model with the same parts as a person. Its soles are at the ground and its head's top is within 8 cm of the hero's height, allowing for Wolfclaw's fins and Brooding Benevolent Billionaire's ears. A suit ignores your clothes but keeps your skin where the face shows. |
 | Powers only | As a hero, **2** to **4** don't pick a gun. As Wolfclaw, **1** draws the claws and **Q** sheathes them. |

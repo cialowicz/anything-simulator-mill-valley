@@ -3318,10 +3318,11 @@ export class Simulation {
         if (model === 'nightcar') e.loadout = { weapon: 'guns', ram: false, armor: true, ammo: mountStats.guns.ammo };
         this.addVehicle(e);
       } else {
-        e.physics.resetState();
-        e.physics.place(this.world, x, z, yaw);
+        // It comes good as new: a burning or burnt-out one blew up beside him.
+        e.spot = { ...e.spot, x, y: undefined, z, yaw };
+        this.restore(e, { x, z });
+        if (e.loadout?.weapon) e.loadout.ammo = mountStats[e.loadout.weapon].ammo;
         this.park(e.physics);
-        e.spot = { ...e.spot, x, z, yaw };
       }
       this.message(`Here comes the ${e.spec.name}!`, 2);
       return true;
