@@ -23,6 +23,7 @@ The start menu, the pause menu, and the screen you see while the game loads.
 
 - Pausing shows the same menu as a pause menu: the eyebrow says **Paused**, the title is smaller, the intro says so, and **Play** becomes **Resume**. Things only for starting (where you start) are gone, and the places to jump to are in **Travel**.
 - On a touch screen the ❚❚ button pauses, as before.
+- Closing a conversation, the journal or the garage goes back to the game once the mouse is captured (or the touch controls are back). If the browser refuses the mouse, the game stays paused behind the menu, rather than running there unseen.
 
 ## Loading
 
@@ -37,6 +38,7 @@ The start menu, the pause menu, and the screen you see while the game loads.
 
 | Check | Expectation |
 | --- | --- |
+| Mouse refused (e2e, `22-story.spec.ts`) | With pointer capture refused, closing the journal leaves the game paused. |
 | Tabs (`menu-tabs.test.ts`) | Before playing the tabs are Activities, Play, You, Settings and Controls; paused, Activities, Travel, You, Settings and Controls. Arrow keys step through them and wrap around. |
 | Tabs and pause (e2e, `41-menus.spec.ts`) | The start menu shows the Play tab with where you start; Settings and Controls each show their own panel and hide the rest. Pausing shows Paused, Resume and the Travel tab with places to jump to and no Start at; Settings still opens there. |
 | Loading bar (`startup.test.ts`) | The download fills 0–75% by bytes and says how many of how many MB; without a size it says how many MB and holds. Each stage says its line and moves to its share, and nothing moves it back. Done, it's hidden. |
