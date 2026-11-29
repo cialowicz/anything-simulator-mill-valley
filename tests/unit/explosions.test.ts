@@ -105,6 +105,23 @@ describe('blast falloff', () => {
   });
 });
 
+describe('blasts on other players', () => {
+  // A rival's car is three cylinders sharing one hit; a hero's blast wrapped each part in its
+  // own evening-out, so the blast counted three times.
+  it('hit another player’s car once, whatever its parts, hero or not', () => {
+    for (const hero of [null, 'steelsuit'] as const) {
+      const game = testGame({}, []);
+      game.resume();
+      game.hero = hero;
+      const hits: number[] = [];
+      const onHit = (damage: number) => void hits.push(damage);
+      game.rivals = { targets: () => [-1.5, 0, 1.5].map((z) => ({ kind: 'vehicle' as const, x: 4, z, y0: 0, y1: 1.5, radius: 0.9, hit: onHit })) };
+      game.blast(new V3(0, 0.5, 0), { damage: 100, radius: 8, shove: 5 });
+      expect(hits, String(hero)).toHaveLength(1);
+    }
+  });
+});
+
 describe('catching fire', () => {
   it('sets a vehicle at 0% on fire, and it explodes 5 s later, not before', () => {
     const game = testGame({}, parked(['sedan', 'sedan', 20, -10]));
