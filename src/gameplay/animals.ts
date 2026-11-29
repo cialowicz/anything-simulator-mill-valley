@@ -4,7 +4,7 @@
 import type { PhysicsWorld } from '../physics/world';
 import type { Carriable, Target } from './simulation';
 import type { V3 } from '../physics/math';
-import { farFromAll, nearestPlayer, townShare, type Town, type TownPlayer } from './town';
+import { aloft, farFromAll, inReach, nearestPlayer, townShare, type Town, type TownPlayer } from './town';
 import type { AnimalKind } from '../world/models';
 import { webRules } from './web';
 
@@ -97,6 +97,8 @@ export const wildlifeRules = {
   coyoteRun: 9,
   bite: 8,
   biteEvery: 1.5,
+  /** How far above or below itself each reaches (specs/15-animals.md#reach), m. */
+  reach: { coyote: 1.8, lion: 3 },
   circle: 15,
   packFlee: 10,
   lionSense: 60,
@@ -375,10 +377,12 @@ export class Wildlife {
     const alive = g.members.filter((a) => a.state !== 'defeated');
     if (!alive.length) return;
     const nearest = Math.min(...alive.map((a) => Math.hypot(a.x - player.x, a.z - player.z)));
+    // Someone flying over isn't there to them.
+    const overhead = aloft(player, alive[0].y);
     if (g.timer > 0) g.timer -= dt;
     if (g.type === 'deer') {
       const fast = !onFoot && !player.foot && Math.abs(player.speed) > 5;
-      if ((onFoot && nearest < r.deerAlarm) || (fast && nearest < r.deerAlarmVehicle)) {
+      if (!overhead && ((onFoot && nearest < r.deerAlarm) || (fast && nearest < r.deerAlarmVehicle))) {
         // The nearest adult snorts as the herd takes fright.
         if (g.state !== 'alarmed') {
           const adults = alive.filter((a) => a.species !== 'fawn' && a.state !== 'down');
@@ -397,7 +401,7 @@ export class Wildlife {
           g.state = 'calm';
           g.home = centroid(g.members);
         }
-      } else if (nearest < r.coyoteSense || (g.state === 'hunting' && nearest < 60)) g.state = 'hunting';
+      } else if (!overhead && (nearest < r.coyoteSense || (g.state === 'hunting' && nearest < 60))) g.state = 'hunting';
       else if (g.state === 'hunting') {
         g.state = 'calm';
         g.home = centroid(g.members);
@@ -480,7 +484,7 @@ export class Wildlife {
           return this.move(a, away(player), 5, dt);
         }
         a.state = 'chase';
-        if (toPlayer < 1.3 && town.time - a.lastBite >= r.biteEvery) {
+        if (toPlayer < 1.3 && inReach(player, a.y, r.reach.coyote) && town.time - a.lastBite >= r.biteEvery) {
           a.lastBite = town.time;
           this.call(a, 'attack');
           player.hurt(r.bite);
@@ -504,14 +508,14 @@ export class Wildlife {
     }
     if (a.state === 'pounce') {
       a.timer -= dt;
-      if (toPlayer < 1.4 && onFoot) {
+      if (toPlayer < 1.4 && onFoot && inReach(player, a.y, r.reach.lion)) {
         player.hurt(r.lionHit);
         return this.retreat(a, g, player);
       }
       if (a.timer <= 0) return this.retreat(a, g, player);
       return this.move(a, a.heading, r.lionPounce, dt);
     }
-    if (onFoot && toPlayer < r.lionSense) {
+    if (onFoot && toPlayer < r.lionSense && !aloft(player, a.y)) {
       if (toPlayer <= r.lionPounceFrom) {
         a.state = 'pounce';
         this.call(a, 'attack');

@@ -8,7 +8,7 @@ import { closestOnSegment, pointInRing, type Point } from '../world/map';
 import { island, type MesozoicPark } from '../world/mesozoic';
 import type { DinoSpecies } from '../world/models/dinosaurs';
 import type { HitWeapon, Target } from './simulation';
-import type { Town, TownPlayer } from './town';
+import { inReach, type Town, type TownPlayer } from './town';
 import { compyStep, letGo, mosaStep, predatorRules, pteroStep, raptorStep, rexStep, wander, type Herd } from './predators';
 
 export type DinoState =
@@ -103,10 +103,10 @@ export const dinoRules = {
   feedReach: 18,
   /** A brachiosaurus comes over to someone on foot this near its fence and this near itself, m. */
   curious: { fence: 14, near: 70 },
-  /** A triceratops warns, then charges, someone this close, m. */
-  charge: { from: 18, warn: 1.5, time: 4, damage: 30, car: 25 },
-  /** A stegosaurus swings at someone this far behind it, in a 120° arc, m. */
-  swing: { from: 7, damage: 25, car: 15, time: 1.2, at: 0.6 },
+  /** A triceratops warns, then charges, someone this close and no higher than `up`, m. */
+  charge: { from: 18, warn: 1.5, time: 4, damage: 30, car: 25, up: 3.5 },
+  /** A stegosaurus swings at someone this far behind it, in a 120° arc, no higher than `up`, m. */
+  swing: { from: 7, damage: 25, car: 15, time: 1.2, at: 0.6, up: 4 },
   /** A parasaurolophus honks with a predator this close, m. */
   honk: 60,
   species: {
@@ -542,7 +542,7 @@ export class Dinosaurs implements Herd {
       return;
     }
     if (d.species === 'trike' && d.calm <= 0) {
-      const p = town.players.find((p) => !p.hidden && near(p) < dinoRules.charge.from);
+      const p = town.players.find((p) => !p.hidden && near(p) < dinoRules.charge.from && inReach(p, d.y, dinoRules.charge.up));
       if (p) {
         this.enter(d, 'warn', dinoRules.charge.warn);
         d.foe = { x: p.x, z: p.z };
@@ -573,7 +573,7 @@ export class Dinosaurs implements Herd {
   }
 
   private behind(d: Dino, p: TownPlayer) {
-    if (p.hidden) return false;
+    if (p.hidden || !inReach(p, d.y, dinoRules.swing.up)) return false;
     const dx = p.x - d.x,
       dz = p.z - d.z;
     const l = Math.hypot(dx, dz);
@@ -620,7 +620,7 @@ export class Dinosaurs implements Herd {
         const f = forward(d.yaw);
         const reach = Dinosaurs.size(d).length / 2;
         const nose = { x: d.x + f.x * reach * 0.8, z: d.z + f.z * reach * 0.8 };
-        const hit = town.players.find((p) => !p.hidden && this.reachable(d, p) && Math.hypot(p.x - nose.x, p.z - nose.z) < (p.vehicle ? 4 : 2.5));
+        const hit = town.players.find((p) => !p.hidden && this.reachable(d, p) && inReach(p, d.y, dinoRules.charge.up) && Math.hypot(p.x - nose.x, p.z - nose.z) < (p.vehicle ? 4 : 2.5));
         if (hit && !d.struck) {
           d.struck = true;
           this.strike(hit, d, dinoRules.charge.damage, dinoRules.charge.car);
@@ -672,7 +672,7 @@ export class Dinosaurs implements Herd {
     let best: TownPlayer | null = null,
       distance = range;
     for (const p of town.players) {
-      if (p.hidden) continue;
+      if (p.hidden || !inReach(p, d.y, dinoRules.charge.up)) continue;
       const k = Math.hypot(p.x - d.x, p.z - d.z);
       if (k < distance) {
         best = p;

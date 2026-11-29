@@ -103,6 +103,22 @@ export function townShare(players: number) {
   return Math.min(2, 1 + 0.5 * Math.max(0, players - 1));
 }
 
+/** Someone this far above a creature, flying or on a height, isn't noticed by it at all, m. */
+export const aloftAbove = 12;
+
+/**
+ * Whether a creature standing at height `y` can reach a player: no more than `up` m above or
+ * below it (specs/15-animals.md#reach). Distance across the ground alone never counts.
+ */
+export function inReach(player: { y: number }, y: number, up: number) {
+  return Math.abs(player.y - y) <= up;
+}
+
+/** Whether a player is too far above a creature at height `y` for it to notice them. */
+export function aloft(player: { y: number }, y: number) {
+  return player.y - y > aloftAbove;
+}
+
 /** The player nearest (x, z), and how far away they are. */
 export function nearestPlayer(town: Town, x: number, z: number): { player: TownPlayer; distance: number } | null {
   let best: TownPlayer | null = null,

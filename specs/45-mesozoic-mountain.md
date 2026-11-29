@@ -111,6 +111,10 @@ An attack always gives warning, and they're rare:
 - This is the one exception to [weapons](18-weapons.md)' no-gore rule, which still holds everywhere else.
 - **Superheroes** take more from the T. rex and mosasaur than from anything in town: their toughness counts half. A T. rex can't pick up Mr. Hangreen, who is bitten where he stands.
 
+### Reach
+
+A dinosaur reaches only what's beside it: someone flying over a T. rex or a raptor pack is out of reach, and more than 12 m above, they aren't noticed ([reach](15-animals.md#reach)). Pteranodons fly, so they can still come for someone in the air; the mosasaur takes only who is at the water.
+
 ## Weapons on the island
 
 Every weapon and superpower only puts a dinosaur to sleep for 30 seconds, and a big one takes many hits (a T. rex 900 points of damage, a raptor 120, a compy one shot). A predator hit comes after you; one put to sleep lets go of whoever it holds.
