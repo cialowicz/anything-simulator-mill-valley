@@ -153,9 +153,19 @@ export function fogDistance(fog: number, altitude: number, clear: { start: numbe
 export class GameClock {
   private time: number = clockRules.startHour;
   private mode: TimeSetting = 'cycle';
+  /** An hour shown over the clock's own, which runs on beneath (Mesozoic Mountain's night). */
+  override: number | null = null;
 
   get hour() {
+    return this.override ?? this.time;
+  }
+  /** The clock's own hour, whatever is shown. */
+  get base() {
     return this.time;
+  }
+  /** Moves a cycling clock on to `hour`, at the island story's dawn. */
+  morning(hour: number) {
+    if (this.mode === 'cycle') this.time = hour;
   }
   get setting() {
     return this.mode;

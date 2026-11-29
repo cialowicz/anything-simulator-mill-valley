@@ -119,12 +119,14 @@ describe('the story’s instructions', () => {
     state.set('bo:stage', 'generator');
     for (const [set, words] of [
       [() => {}, /fuel can.*press E/i],
-      [() => state.set('bo:fuel', true), /generator.*press E to fill/i],
-      [() => state.set('bo:fill', true), /press E to prime.*0 \/ 2/i],
-      [() => state.set('bo:prime', 2), /press E to throw the breakers.*0 \/ 3/i],
+      [() => state.set('bo:fuel', true), /fill the generator.*press E/i],
+      [() => state.set('bo:fill', true), /prime.*press E.*0 \/ 2/i],
+      [() => state.set('bo:prime', 2), /breakers.*press E.*0 \/ 3/i],
     ] as const) {
       set();
       expect(story.objective().text).toMatch(words);
+      // Short enough to sit clear of the direction sign.
+      expect(story.objective().text.length).toBeLessThanOrEqual(44);
     }
   });
 });

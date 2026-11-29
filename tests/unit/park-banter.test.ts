@@ -119,6 +119,14 @@ describe('the narrator', () => {
     expect(listen(n, context({ stage: 'tour', riding: true }), 200).length).toBeGreaterThanOrEqual(6);
   });
 
+  it('drops what’s waiting to be said once the story has moved on', () => {
+    const n = new Narrator();
+    n.step(dt, context());
+    listen(n, context({ stage: 'tour' }), 1);
+    // On to the generator at once: no more welcome.
+    expect(text(listen(n, context({ stage: 'generator' }), 40))).not.toMatch(/spared no expense|first stop/i);
+  });
+
   it('comments as the weather turns, the power fails and the T. rex comes', () => {
     const n = new Narrator();
     const all = { present: everyone, pair: 'following' as const };

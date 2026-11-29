@@ -7,9 +7,10 @@ export const stormRules = {
   /** No rain from it below this strength. */
   dry: 0.32,
   rumbles: { every: [12, 22] as [number, number], from: [1300, 1800] as [number, number] },
-  /** Seconds to roll in, and to clear. */
+  /** Seconds to roll in, and to clear; and, slower, at the story's dawn. */
   rollIn: 30,
   rollOut: 20,
+  dawnOut: 70,
   /** Seconds between strikes once it's raging. */
   strikes: [4, 13] as [number, number],
   /** How far off a strike may be, m: thunder follows at the speed of sound. */
@@ -61,13 +62,13 @@ export class Storm {
   }
 
   /**
-   * Steps `dt` seconds with the storm `on`, off, or gathering to a strength under 1: returns a
-   * strike, and thunder now heard (distances, m).
+   * Steps `dt` seconds with the storm `on`, off, or gathering to a strength under 1, clearing
+   * over `out` seconds: returns a strike, and thunder now heard (distances, m).
    */
-  update(dt: number, on: boolean | number): { strike: Strike | null; thunder: number[] } {
+  update(dt: number, on: boolean | number, out = stormRules.rollOut): { strike: Strike | null; thunder: number[] } {
     this.time += dt;
     const target = Number(on);
-    this.strength = target > this.strength ? Math.min(target, this.strength + dt / stormRules.rollIn) : Math.max(target, this.strength - dt / stormRules.rollOut);
+    this.strength = target > this.strength ? Math.min(target, this.strength + dt / stormRules.rollIn) : Math.max(target, this.strength - dt / out);
     const thunder: number[] = [];
     // Gathering: far-off thunder, before any lightning.
     if (target > 0 && target <= stormRules.grounds && this.strength > 0.15 && (this.rumble -= dt) <= 0) {

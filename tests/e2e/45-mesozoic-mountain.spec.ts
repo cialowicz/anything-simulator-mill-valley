@@ -131,6 +131,7 @@ test('feed a brachiosaurus, hide in a ranger hut, and be bitten with and without
 
 type Story = Sim & {
   weather: { storm: number };
+  clock: { hour: number; base: number; override: number | null };
   park: { lights: { on: string[] }; extras: { visitor: { x: number; z: number } } };
 };
 
@@ -157,7 +158,7 @@ const press = async (page: Page, times = 1) => {
 };
 
 test('Blackout, from the ranger post to the Apache', async ({ page, browserName }) => {
-  test.setTimeout(360_000);
+  test.setTimeout(480_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 300);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('park-apache') !== undefined)).toBe(false);
@@ -165,11 +166,18 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
   await stand(page, 9983, 4308.2, Math.PI);
   await expect(page.locator('#prompt')).toHaveText('E · Start the island story');
   await press(page);
-  await expect(page.locator('#objective')).toContainText('Opening day');
+  await expect(page.locator('#objective')).toContainText('Opening night');
   // The founder welcomes you, no expense spared, and the lamps are lit.
   await expect(page.locator('#speech')).toContainText('Mr. Pemberton');
   await advanceTime(page, 6000);
   await expect(page.locator('#speech')).toContainText('spared no expense');
+  // It's a night tour.
+  await advanceTime(page, 5000);
+  const hours = () => page.evaluate(() => {
+    const { clock } = (window as unknown as { simulator: Story }).simulator;
+    return { shown: clock.hour, base: clock.base };
+  });
+  expect((await hours()).shown).toBeCloseTo(22.5, 1);
   expect(await lamps(page)).toEqual(['road', 'exhibit', 'fence']);
   // Triceratops Flats, Brachiosaur Valley, then Stegosaur Ridge, as the sky darkens.
   const stops = await page.evaluate(() => {
@@ -253,6 +261,13 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
   await press(page);
   await advanceTime(page, 16_000);
   await expect(page.locator('#objective')).not.toContainText('Camp Reynolds');
+  // Morning: the sun comes up to mid-morning, and the clock carries on from there.
+  expect((await hours()).base).toBeGreaterThan(8.5);
+  // The night wheels round to first light; the rest of the sunrise is unit tested (park-night.test.ts).
+  await advanceTime(page, 12_000);
+  const dawn = await hours();
+  expect(dawn.shown).toBeGreaterThan(5);
+  expect(dawn.shown).toBeLessThan(7);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('park-apache')?.model)).toBe('apache');
 });
 

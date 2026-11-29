@@ -4,7 +4,10 @@
 // flash of lightning) and tells the game what to say and where to point.
 import { type AppBase, Entity } from 'playcanvas';
 import type { Simulation } from '../gameplay/simulation';
-import { Storm } from '../gameplay/storm';
+import { Storm, stormRules } from '../gameplay/storm';
+import { nightRules, ParkNight } from '../gameplay/park-night';
+import type { GameClock } from '../gameplay/sky';
+import type { Weather } from '../gameplay/weather';
 import { Glimpses, glimpseRules } from '../gameplay/glimpses';
 import { actions, blackoutState } from '../gameplay/blackout';
 import { ParkStory, actionLabels, parkStoryRules } from '../gameplay/park-story';
@@ -67,6 +70,11 @@ export class ParkScene {
   private readonly lamps: { green: Entity; red: Entity }[] = [];
   private silhouette: DinoActor | null = null;
   private readonly glimpses = new Glimpses();
+  /** The story's night, and its stage when last lit. */
+  private readonly night = new ParkNight();
+  private lit: string | null = null;
+  /** The server's story values have arrived. */
+  private synced = false;
   private storming = false;
   private readonly treeSolids: Obstacle[];
   private readonly signSolids: Obstacle[];
@@ -133,7 +141,7 @@ export class ParkScene {
     });
     this.fuel.enabled = this.tree.enabled = false;
     this.signSolids = (park.exhibits ?? []).flatMap((e) => placeColliders(exhibitSignColliders(), e.x, e.z, e.yaw, signFoot(e, ground)));
-    this.lights = new ParkLights(app, parkLamps(world, park));
+    this.lights = new ParkLights(app, parkLamps(world, park), park, ground);
     this.extras = new ParkExtras(extraSpots(park), storage);
     // Amber: a glowing lump of it at each hiding place, an insect inside.
     const gem = new MeshData().cone([0, 0, 0], [0, 0.18, 0], 0.13, 6, 0xf09a1e).cone([0, 0, 0], [0, -0.16, 0], 0.13, 6, 0xd47a10);
@@ -452,7 +460,8 @@ export class ParkScene {
     const storming = this.get('park:storm') as boolean;
     if (storming && !this.storming) this.glimpses.reset();
     this.storming = storming;
-    const { strike, thunder } = this.storm.update(this.sim.paused ? 0 : dt, storming || this.story.story.gathering());
+    const clearing = this.get('bo:stage') === 'done' ? stormRules.dawnOut : stormRules.rollOut;
+    const { strike, thunder } = this.storm.update(this.sim.paused ? 0 : dt, storming || this.story.story.gathering(), clearing);
     this.thunder.push(...thunder);
     this.sim.storm = this.storm.strength;
 
@@ -490,6 +499,21 @@ export class ParkScene {
     const { fuel, generator } = this.story.story.spots;
     const at = stage !== 'generator' && stage !== 'crossing' ? null : stage === 'generator' && !this.get('bo:fuel') ? fuel : generator;
     this.lights.mark(at ? { x: at.x, y: this.world.ground(at.x, at.z, 1e4).y + (at === fuel ? 1.5 : 2.6), z: at.z } : null, this.time);
+  }
+
+  /** The story's night over the game clock, and its dawn (specs/45-mesozoic-mountain.md#night-and-dawn). */
+  light(dt: number, clock: GameClock, weather: Weather) {
+    const stage = this.get('bo:stage') as string;
+    // Joining a game partway through its story, it's night at once.
+    const synced = this.link.values()?.['bo:stage'] !== undefined;
+    if (synced && !this.synced) this.night.reset();
+    this.synced = synced;
+    // Alone, the clock moves on to morning as the danger ends; on the home network the server does it.
+    if (stage === 'done' && this.lit !== 'done' && this.lit !== null && !this.shared) clock.morning(nightRules.dawnHour);
+    this.lit = stage;
+    const hour = this.night.update(this.sim.paused ? 0 : dt, clock.base, stage);
+    clock.override = this.night.active ? hour : null;
+    weather.fair = this.night.fair;
   }
 
   /** A flash can show a silhouette that wasn't there a moment ago, far off to one side. */

@@ -11,6 +11,7 @@ import { parseParty, type PartyProgress } from '../src/net/party.ts';
 import { presenceRules, type NetPose } from '../src/net/presence.ts';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/net/protocol.ts';
 import { clockRules } from '../src/net/town-clock.ts';
+import { nightRules } from '../src/gameplay/park-night.ts';
 import { outboxRules, type NetFx, type NetRocket } from '../src/net/outbox.ts';
 import type { RidePose } from '../src/net/presence.ts';
 import { townNetRules, type NetTakenCar, type TownEffect, type TownEvent, type TownSnapshot } from '../src/net/town-net.ts';
@@ -384,6 +385,8 @@ export function attachLobby(server: Server, options: Options = {}) {
   const skies = setInterval(() => shareSky(), options.skyMs ?? clockRules.shareEvery * 1000);
   // The shared town: stepped steadily, and what's near each player sent to them with what it did to them.
   let stepped = now();
+  /** The island story's stage, to bring on its dawn. */
+  let island: unknown = null;
   const townStep = town
     ? setInterval(() => {
         const t = now();
@@ -394,6 +397,11 @@ export function attachLobby(server: Server, options: Options = {}) {
         town.hostId = view.host;
         town.matching = view.playing && view.mode !== 'coop';
         town.step(dt, t);
+        // The island story finished: morning comes, for everyone (specs/45-mesozoic-mountain.md#night-and-dawn).
+        // The clock goes out first, so devices have the morning when they see the story is over.
+        const stage = town.state?.get('bo:stage');
+        if (stage === 'done' && island !== null && island !== 'done' && lobby.morning(nightRules.dawnHour, t)) shareSky();
+        island = stage ?? null;
         if (town.state?.takeChanged()) shareState();
         // Co-op: the story's monsters, for the party.
         const progress = lobby.partyProgress();

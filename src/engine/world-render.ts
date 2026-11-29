@@ -773,7 +773,9 @@ export class WorldRenderer {
         mesh.box(l.x, (l.ground - 0.2 + top) / 2, l.z, 0.1, top - l.ground + 0.2, 0.1, 0x2c3a30);
         mesh.box(l.x, l.y + 0.17, l.z, 0.36, 0.08, 0.36, 0x2c3a30);
       }
-    this.root.addChild(meshEntity(this.app.graphicsDevice, 'Mesozoic Mountain', mesh));
+    // Cut into squares: one shadow caster kilometers across would stretch the sun camera's
+    // depth and lose the shadows near the ground (specs/35-graphics.md).
+    for (const part of mesh.split(500)) this.root.addChild(meshEntity(this.app.graphicsDevice, 'Mesozoic Mountain', part));
   }
 
   private buildAirfield() {

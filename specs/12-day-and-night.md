@@ -7,6 +7,7 @@ The sun crosses the sky, evening turns gold and pink, and the town lights up at 
 ## The clock
 
 - The game starts at 2:00 pm. With the **Time of day** [setting](09-settings.md) on **Cycle**, a full day takes 24 minutes, so each game hour lasts one real minute. The clock stops while the game is paused.
+- Mesozoic Mountain's island story [holds the night](45-mesozoic-mountain.md#night-and-dawn) whatever the setting.
 - The other settings pin the clock: **Morning** is 8:00 am, **Noon** is 12:00 pm, **Sunset** is 7:45 pm and **Night** is 11:00 pm.
 - The location panel shows the time, like *Downtown Mill Valley · 2:05 pm*.
 

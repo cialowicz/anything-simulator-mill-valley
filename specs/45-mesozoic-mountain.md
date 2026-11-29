@@ -157,6 +157,17 @@ Four characters of our own. What they say appears in a caption at the bottom of 
 - **The story:** everyone remarks on the gathering weather, the power cut, the chase, each step at the generator, the raptors, the strays, the radio and the dawn. Bites, a T. rex nearby and raptors closing in draw warnings and advice.
 - **Starting the story** puts Jamie and Officer Brooks back by Triceratops Flats, your first stop, even if you brought them home before. Brought to the landing during the story, the job counts, and they stay with you until the story ends.
 
+## Night and dawn
+
+The island story is a night tour. Whatever the [Time of day](12-day-and-night.md#the-clock) setting or the clock says, it's night from the start of the story until the danger is over, so the lamps light your way and their going dark is unmistakable.
+
+- **Nightfall:** starting the story, the sky wheels round to 10:30 pm over about 10 seconds. If it's already deep night (9 pm to 4:30 am), the hour you have is kept. It holds there; the clock in the location panel shows it.
+- **A bright moon:** moonlight and ambient light are lifted a little, so dinosaurs can be made out, and the gathering storm doesn't darken the night further.
+- **No fog:** the [marine layer](12-day-and-night.md#marine-layer) stays away.
+- **Dawn:** when the story is finished, the storm clears slowly (70 seconds) and the sun comes up over about a minute, into a clear morning. On **Cycle** the day carries on from there. A **Night** setting just stays night. Other pinned times are restored.
+- **Quitting** the story brings the usual time back within a few seconds.
+- **Together:** everyone in the game sees the same night, including someone who joins partway through. When the danger is over the server sets the shared clock to morning, so everyone sees the same sunrise.
+
 ## Lights
 
 The park is lit, so you can see the moment its power fails:
@@ -165,7 +176,7 @@ The park is lit, so you can see the moment its power fails:
 - **Exhibit lights:** floodlights at each exhibit sign, and porch lamps on the ranger huts.
 - **Fence lights:** an amber lamp on top of every third fence post.
 
-Each lamp shines with a soft halo, day or night. While the power is on they're all lit. When it fails they flicker for a moment and every one goes dark. As the generator's breakers go in they come back a set at a time: the road, then the exhibits, then the fences.
+Each lamp shines with a soft halo, day or night, and at night the road lamps and floodlights throw [pools of light](12-day-and-night.md#streetlights) on the ground. While the power is on they're all lit. When it fails they flicker for a moment and every one goes dark. As the generator's breakers go in they come back a set at a time: the road, then the exhibits, then the fences.
 
 While the power is out, a red lamp blinks over the fuel can, and then over the generator, until it's running.
 
@@ -180,7 +191,7 @@ The story's first step is a tour in your own vehicle: **Triceratops Flats**, the
 - The island story's storm comes over **the whole map** within half a minute, whatever the Weather setting: wind to 21 m/s, rain, big waves, low haze, lightning and thunder. A flash lights everything, and its thunder follows at the speed of sound. Over the island a flash may show a [glimpse](#glimpses) of a T. rex.
 - While it blows, nothing takes off: airplanes only taxi, helicopters and the jet pack stay down. Anything already in the air is buffeted and told to land.
 - Boats can't cross a ring 150 m outside the island: they're pushed back to the side they came from.
-- It clears within 20 seconds when the story ends, and the Weather setting applies again. Superheroes' own powers still work.
+- It clears within 20 seconds if you quit the story, and over 70 seconds at [dawn](#night-and-dawn); then the Weather setting applies again. Superheroes' own powers still work.
 
 ### Glimpses
 
@@ -206,7 +217,7 @@ Start it at the **ranger post** by the landing (the map board with the park's la
 
 | Step | What you do |
 | --- | --- |
-| Opening day | [Tour the park](#the-tour): visit the ranger huts by Triceratops Flats, Brachiosaur Valley and Stegosaur Ridge, as the weather turns |
+| Opening night | [Tour the park](#the-tour): visit the ranger huts by Triceratops Flats, Brachiosaur Valley and Stegosaur Ridge, at [night](#night-and-dawn), as the weather turns |
 | The storm | It breaks as you reach the third: the power fails, the fences drop, a tree comes down across Perimeter Road, and [every dinosaur gets out](#dinosaurs), the T. rex onto your road |
 | The crossing | Get to the generator at Fort McDowell, with [the T. rex on your tail](#the-chase) |
 | The generator | Take the fuel can by the hut, fill it, prime it twice and throw three breakers (**E** each, on foot). The HUD says each step and its key, and to get out of your vehicle first. Once the generator is filled, a pack of raptors comes out about 80 m off and prowls toward you. Each breaker lights a lamp on the post |
@@ -262,6 +273,7 @@ Built in order, each with its checks; playtested together at the end.
 | Plant eaters (`dinosaurs.test.ts`) | Thirteen in all, each in its own paddock, standing on the ground. After ten minutes of game time with a player at the fence, every one is still inside its paddock, and they have moved. With nobody near the island they rest. |
 | Temper (`dinosaurs.test.ts`) | A triceratops warns, then charges a player within 18 m, who is hurt and thrown; a car it hits is damaged. A stegosaurus swings at a player behind it, not in front. A brachiosaurus lowers its head to be fed. A predator nearby makes the parasaurolophus honk. |
 | The people (`park-banter.test.ts`, `park-company.test.ts`) | Lines play one at a time, urgent ones cutting in, only from those there; each moment of the tour and story says its own once. Companions follow and ride; the officer shoots only predators after you within reach, not into pens. |
+| Night and dawn (`park-night.test.ts`, `lobby-server.test.ts`) | Night falls at the start and holds, a joiner sees it at once, dawn rises slowly to the clock's morning and quitting returns the time; the server sets the shared clock to morning when the story ends on Cycle. |
 | The tour (`park-story.test.ts`, `storm.test.ts`) | The stops come in order; each stop's herd comes over as you near; the storm gathers after the first and second without lightning or grounding, with thunder far off, and breaks at the third. |
 | Escapes (`dinosaurs.test.ts`, `park-story.test.ts`) | With the fences live, no dinosaur outside a pen walks into one. When the story cuts the power every penned dinosaur is outside its fence, none within 40 m of a player, and stays out; when it returns the plant eaters walk back in. |
 | Calls (`dino-sound.test.ts`) | Each state has its call; the T. rex growls as it prowls; a circling pteranodon shrieks again and again; every recorded call is a listed sample at a sensible level, pitch and range. |
@@ -276,7 +288,7 @@ Built in order, each with its checks; playtested together at the end.
 | Blackout (`blackout.test.ts`, `park-story.test.ts`) | Each step happens only in reach and in order, from the ranger post through the tour, storm, generator, round-up, radio and camp to the Apache, which is kept. The T. rex breaks out with the power, raptors once the generator is filled, drifting toward it; a flare over the fence brings a stray home to stay. Only the host ends it on the home network; ending puts the dinosaurs back. |
 | Extras (`park-extras.test.ts`) | Every species has a guide entry; amber lies dry and open outside the paddocks and is collected once; seeing and photographing note the species, only when facing it; feeding and leading the visitor home tick their jobs; it's saved, and anything unreadable starts fresh. |
 | Models (`dino-models.test.ts`) | Each is well formed, within 2,500 triangles, at its size, feet on the ground; walking, its feet keep pace with its speed. |
-| In the browser, the story (e2e) | Blackout from the ranger post to the Apache: the founder's welcome, the lamps going dark and coming back, the darkening sky, Jamie and Officer Brooks listed aboard, and the generator's instructions. |
+| In the browser, the story (e2e) | Blackout from the ranger post to the Apache: the founder's welcome, the lamps going dark and coming back, night falling, the darkening sky, Jamie and Officer Brooks listed aboard, the generator's instructions and the morning after. |
 | In the browser, the chase (e2e) | Driving after the power cuts brings the T. rex, with the objective and captions saying so. |
 | In the browser, the dinosaurs (e2e) | Feed a brachiosaurus, hide in a hut, and be bitten with and without blood. |
 | In the browser (e2e) | Fast travel to Mesozoic Mountain Landing shows Mesozoic Mountain (or Perimeter Road), a tour car you can get into, and no Angel Island Barracks in the menu. A car driven at a fence stops at it. |

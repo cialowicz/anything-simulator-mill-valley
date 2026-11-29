@@ -6,6 +6,7 @@ import { LobbyClient } from '../../src/net/client';
 import { SharedState } from '../../src/net/shared-state';
 import type { FootPose } from '../../src/net/presence';
 import type { LocalSky } from '../../src/net/town-clock';
+import { nightRules } from '../../src/gameplay/park-night';
 import { readTerrain } from './map-files';
 
 // A real HTTP server with the lobby attached, and real WebSocket clients (Node's own).
@@ -327,6 +328,32 @@ describe('shared state', () => {
     await until(() => sam.chat.some((l) => l.text === 'after'));
     expect(state.get('door')).toBe(false);
   });
+});
+
+describe('the island story’s dawn', () => {
+  /** A town holding only the island story's stage. */
+  const islandTown = () => {
+    const state = new SharedState({ 'bo:stage': { initial: 'off' } });
+    return { state, town: { hour: 14, state, pose() {}, leave() {}, step() {}, snapshot: () => null, effects: () => [], event: () => {} } };
+  };
+  const standing: FootPose = { k: 'foot', x: 5, y: 0, z: 5, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null };
+
+  for (const [time, hour] of [['cycle', nightRules.dawnHour], ['night', 23]] as const)
+    it(`sets a ${time} clock ${time === 'cycle' ? 'to morning' : 'nowhere'} for everyone when the story ends`, async () => {
+      const { town, state } = islandTown();
+      const url = await start({ town, townStepMs: 20 });
+      const dad = client(url, 'token-dad-1', 'Dad', { time, weather: 'changing', hour: 14, hours: 0 });
+      await until(() => dad.skyNow() !== null);
+      dad.sendPose(standing);
+      state.set('bo:stage', 'camp');
+      await new Promise((r) => setTimeout(r, 100));
+      expect(dad.skyNow()!.hour).toBeCloseTo(time === 'cycle' ? 14 : 23, 0);
+      state.set('bo:stage', 'done');
+      await until(() => Math.abs(dad.skyNow()!.hour - hour) < 0.2);
+      const sam = client(url, 'token-sam-1', 'Sam');
+      await until(() => sam.skyNow() !== null);
+      expect(sam.skyNow()!.hour).toBeCloseTo(hour, 0);
+    });
 });
 
 describe('staying in the shared town', () => {
