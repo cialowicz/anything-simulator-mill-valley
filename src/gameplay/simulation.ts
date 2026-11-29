@@ -1205,7 +1205,7 @@ export class Simulation {
       const e = this.byId.get(target)!;
       this.stowFor(e.spec);
       this.binoculars = 0;
-      this.walker.deck = null;
+      this.leaveFoot();
       this.mode = target;
       e.physics.driven = true;
       e.physics.body.wake();
@@ -1339,6 +1339,7 @@ export class Simulation {
       orientation: ride.orientation,
       velocity: ride.velocity,
     };
+    this.leaveFoot();
     this.mode = 'passenger';
     this.followRide(ride);
     this.center();
@@ -1495,6 +1496,7 @@ export class Simulation {
     if (!entry) return;
     this.stowFor(entry.spec);
     this.binoculars = 0;
+    this.leaveFoot();
     this.mode = entry.id;
     this.center();
     this.message("Hey, that's my car!");
@@ -1701,7 +1703,7 @@ export class Simulation {
     e.orbit = undefined;
     this.armory.select(null);
     this.binoculars = 0;
-    this.walker.deck = null;
+    this.leaveFoot();
     this.mode = id;
     p.driven = true;
     p.body.wake();
@@ -3173,6 +3175,18 @@ export class Simulation {
     b.velocity = new V3(0, 0, 0);
     b.angular = new V3(0, 0, 0);
     b.wake();
+  }
+
+  /**
+   * Into a seat: whatever you were doing on foot ends. A web line left on yanked you back to
+   * its anchor when you got out, and a car held over Mr. Hangreen's head stayed up there.
+   */
+  private leaveFoot() {
+    const w = this.walker;
+    w.swing = w.fling = w.flight = w.glide = w.grapple = w.jet = w.fall = w.deck = null;
+    Object.assign(w, { tumble: null, getUp: 1, lying: null, lyingDoll: null, crouch: 0, vy: 0 });
+    this.diving = false;
+    this.dropHeld();
   }
 
   /** Lets go of what's over his head: it drops where it is. */

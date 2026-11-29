@@ -19,7 +19,7 @@ Hits stay cartoon knockouts, as with [weapons](18-weapons.md): people fall over 
 - A hero starts with his first power ready (Webshot's webs, Wolfclaw's claws).
 - Each hero has his own height, toughness, healing, speed, jump and punch. The health bar still runs from 0 to 100; a tough hero loses less of it from each hit.
 - A hero lands safely from his own jumps. Each hero has a landing speed he can take without getting hurt.
-- Heroes still drive, fly, swim, dive and skydive like anyone else.
+- Heroes still drive, fly, swim, dive and skydive like anyone else. Getting into a vehicle (or a friend's) ends a web swing, a flight, a glide or a grapple, and drops whatever Mr. Hangreen holds; so does changing hero.
 
 | Hero | Height | Damage taken | Heals | Walk · run | Jump | Lands safely up to | Punch |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -215,6 +215,7 @@ These checks are unit tests in `tests/unit/heroes.test.ts`, `tests/unit/characte
 
 | Check | Pass condition |
 | --- | --- |
+| Into a seat (`web.test.ts`, `hangreen.test.ts`) | Webshot swinging gets into a car: the line is gone, and after a drive he gets out by the car, not pulled back. Mr. Hangreen holding a car who becomes Human drops it. |
 | Saving the choice | A saved hero reloads, and an unknown one loads as Human. An old save with no hero loads as Human. |
 | Every suit builds | Every suit makes a well-formed, deterministic model with the same parts as a person. Its soles are at the ground and its head's top is within 8 cm of the hero's height, allowing for Wolfclaw's fins and Brooding Benevolent Billionaire's ears. A suit ignores your clothes but keeps your skin where the face shows. |
 | Powers only | As a hero, **2** to **4** don't pick a gun. As Wolfclaw, **1** draws the claws and **Q** sheathes them. |
