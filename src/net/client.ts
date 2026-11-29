@@ -182,6 +182,14 @@ export class LobbyClient {
     this.changed();
   }
 
+  /**
+   * Lost the connection for a moment and trying again: the seat is held, and the game goes on
+   * as last heard (a match isn't ended and started over by a blip).
+   */
+  get reconnecting() {
+    return !this.stopped && this.view !== null && (this.status === 'closed' || this.status === 'connecting');
+  }
+
   /** Disconnects without giving up the seat, and stops reconnecting. */
   close() {
     this.stopped = true;
