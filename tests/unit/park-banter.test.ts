@@ -1,0 +1,151 @@
+// What Mesozoic Mountain's people say (specs/45-mesozoic-mountain.md#the-people).
+import { describe, expect, it } from 'vitest';
+import { Banter, Narrator, type ParkContext } from '../../src/gameplay/park-banter';
+import { cast, scenes, type Speaker } from '../../src/gameplay/park-script';
+
+const dt = 1 / 10;
+const everyone = new Set<Speaker>(['founder', 'scientist', 'hiker', 'officer']);
+
+const context = (over: Partial<ParkContext> = {}): ParkContext => ({
+  stage: 'off',
+  tourSeen: 0,
+  chase: 0,
+  riding: false,
+  near: { post: false, gate: false, exhibit: null, stop: null, ptero: false, brachio: false, rex: false, raptors: false, pair: false },
+  pair: 'stranded',
+  fuel: false,
+  fill: false,
+  prime: 0,
+  breakers: 0,
+  strays: 0,
+  hurt: false,
+  rammed: false,
+  present: new Set<Speaker>(['founder', 'scientist']),
+  ...over,
+});
+const near = (over: Partial<ParkContext['near']>) => ({ ...context().near, ...over });
+
+/** Runs the narrator for `seconds`, returning each line as it starts. */
+function listen(n: Narrator, ctx: ParkContext, seconds: number) {
+  const said: { who: Speaker; text: string }[] = [];
+  let last: object | null = null;
+  for (let t = 0; t < seconds; t += dt) {
+    const line = n.step(dt, ctx);
+    if (line && line !== last) said.push(line);
+    last = line;
+  }
+  return said;
+}
+const text = (said: { text: string }[]) => said.map((l) => l.text).join(' | ');
+
+describe('captions', () => {
+  it('play one at a time, long enough to read, urgent ones cutting in', () => {
+    const b = new Banter();
+    b.say('a', { lines: [{ who: 'founder', text: 'One.' }, { who: 'scientist', text: 'Two.' }] }, everyone);
+    const first = b.update(dt)!;
+    expect(first.text).toBe('One.');
+    expect(b.update(1)!).toBe(first);
+    b.say('b', { urgent: true, lines: [{ who: 'officer', text: 'Run!' }] }, everyone);
+    expect(b.update(dt)!.text).toBe('Run!');
+    for (let t = 0; t < 10; t += dt) b.update(dt);
+    expect(b.update(dt)).toBeNull();
+    expect(b.quiet).toBeGreaterThan(3);
+  });
+
+  it('only come from those there, and once unless they may again', () => {
+    const b = new Banter();
+    const scene = { again: 20, lines: [{ who: 'hiker' as const, text: 'Help.' }] };
+    expect(b.say('x', scene, new Set<Speaker>(['founder']))).toBe(false);
+    expect(b.say('x', scene, everyone)).toBe(true);
+    expect(b.say('x', scene, everyone)).toBe(false);
+    for (let t = 0; t < 21; t += dt) b.update(dt);
+    expect(b.say('x', scene, everyone)).toBe(true);
+    const once = { lines: scene.lines };
+    expect(b.say('y', once, everyone)).toBe(true);
+    for (let t = 0; t < 100; t += 1) b.update(1);
+    expect(b.say('y', once, everyone)).toBe(false);
+  });
+
+  it('are written for everyone, and short enough to read on a phone', () => {
+    for (const [id, s] of Object.entries(scenes)) {
+      expect(s.lines.length, id).toBeGreaterThan(0);
+      for (const l of s.lines) {
+        expect(cast[l.who], id).toBeDefined();
+        expect(l.text.length, l.text).toBeLessThanOrEqual(120);
+      }
+    }
+  });
+});
+
+describe('the narrator', () => {
+  it('welcomes you to the tour: no expense spared, and the scientist coming along', () => {
+    const n = new Narrator();
+    n.step(dt, context());
+    const said = listen(n, context({ stage: 'tour' }), 40);
+    expect(said[0].who).toBe('founder');
+    expect(text(said)).toMatch(/spared no expense/i);
+    expect(said.some((l) => l.who === 'scientist')).toBe(true);
+  });
+
+  it('explains each exhibit, and asks where the dinosaurs are at the empty ones', () => {
+    const n = new Narrator();
+    n.step(dt, context());
+    listen(n, context({ stage: 'tour' }), 60);
+    expect(text(listen(n, context({ stage: 'tour', riding: true, near: near({ exhibit: 'Parasaur Hollow' }) }), 30))).toMatch(/Parasaur/);
+    listen(n, context({ stage: 'tour', riding: true, near: near({ exhibit: 'Ankylosaur Glen' }) }), 30);
+    expect(text(listen(n, context({ stage: 'tour', riding: true, near: near({ exhibit: 'Iguanodon Grove' }) }), 30))).toMatch(/actually have dinosaurs\?/);
+    for (const stop of [0, 1, 2]) expect(listen(n, context({ stage: 'tour', near: near({ stop }) }), 20).length, `stop ${stop}`).toBeGreaterThan(0);
+  });
+
+  it('keeps talking on a long quiet drive', () => {
+    const n = new Narrator();
+    n.step(dt, context());
+    listen(n, context({ stage: 'tour' }), 30);
+    expect(listen(n, context({ stage: 'tour', riding: true }), 200).length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('comments as the weather turns, the power fails and the T. rex comes', () => {
+    const n = new Narrator();
+    const all = { present: everyone, pair: 'following' as const };
+    n.step(dt, context(all));
+    listen(n, context({ ...all, stage: 'tour' }), 40);
+    expect(text(listen(n, context({ ...all, stage: 'tour', tourSeen: 1 }), 30))).toMatch(/dark|weather|coming/i);
+    expect(text(listen(n, context({ ...all, stage: 'tour', tourSeen: 2 }), 30))).toMatch(/Pressure|back/i);
+    expect(text(listen(n, context({ ...all, stage: 'crossing', tourSeen: 3 }), 30))).toMatch(/power|fences/i);
+    const chased = listen(n, context({ ...all, stage: 'crossing', chase: 1, riding: true }), 3);
+    expect(text(chased)).toMatch(/Footsteps|T\. rex/i);
+    expect(text(listen(n, context({ ...all, stage: 'crossing', chase: 1, riding: true, rammed: true }), 6))).toMatch(/bumper|bit/i);
+    expect(text(listen(n, context({ ...all, stage: 'crossing', chase: 2, riding: true }), 20))).toMatch(/falling back|again/i);
+  });
+
+  it('says what to do at each step of the generator, and the round-up', () => {
+    const n = new Narrator();
+    const all = { present: everyone, pair: 'following' as const };
+    n.step(dt, context({ ...all, stage: 'crossing' }));
+    expect(text(listen(n, context({ ...all, stage: 'generator' }), 30))).toMatch(/fuel can.*press E/i);
+    expect(text(listen(n, context({ ...all, stage: 'generator', fuel: true }), 20))).toMatch(/press E/i);
+    expect(text(listen(n, context({ ...all, stage: 'generator', fuel: true, fill: true }), 30))).toMatch(/raptors/i);
+    expect(listen(n, context({ ...all, stage: 'generator', fuel: true, fill: true, prime: 2 }), 20).length).toBeGreaterThan(0);
+    expect(text(listen(n, context({ ...all, stage: 'roundup', strays: 4 }), 40))).toMatch(/flare/i);
+    expect(listen(n, context({ ...all, stage: 'radio' }), 20).length).toBeGreaterThan(0);
+    expect(listen(n, context({ ...all, stage: 'camp' }), 20).length).toBeGreaterThan(0);
+    expect(text(listen(n, context({ ...all, stage: 'done' }), 30))).toMatch(/Apache/);
+  });
+
+  it('introduces the hiker and the officer, who join you', () => {
+    const n = new Narrator();
+    const met = { present: everyone, near: near({ pair: true }) };
+    expect(listen(n, context(met), 20).map((l) => l.who)).toEqual(expect.arrayContaining(['officer', 'hiker']));
+    expect(text(listen(n, context({ ...met, pair: 'following' }), 20))).toMatch(/rifle|stick/i);
+  });
+
+  it('warns you of a T. rex near, raptors closing in and bites', () => {
+    const n = new Narrator();
+    const all = { present: everyone, pair: 'following' as const, stage: 'roundup' };
+    n.step(dt, context(all));
+    listen(n, context(all), 40);
+    expect(text(listen(n, context({ ...all, near: near({ rex: true }) }), 8))).toMatch(/move/i);
+    expect(text(listen(n, context({ ...all, near: near({ raptors: true }) }), 8))).toMatch(/Raptors/i);
+    expect(listen(n, context({ ...all, hurt: true }), 8).length).toBeGreaterThan(0);
+  });
+});

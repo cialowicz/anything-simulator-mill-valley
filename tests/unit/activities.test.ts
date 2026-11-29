@@ -444,6 +444,11 @@ describe('taxi', () => {
     run(a, host, 0.3);
     const ride = a.objective(host)!;
     expect(ride.text).toMatch(/^Drive your fare to /);
+    // Aboard, they're listed; on foot, not.
+    expect(a.passengers(host).map((p) => p.name)).toEqual(['Taxi fare']);
+    host.mode = 'foot';
+    expect(a.passengers(host)).toEqual([]);
+    host.drive();
     expect(dist(ride.target!, fare)).toBeGreaterThan(500);
     expect(dist(ride.target!, fare)).toBeLessThan(2500);
     host.at(ride.target!, 1);

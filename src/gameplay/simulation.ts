@@ -4387,6 +4387,14 @@ export class Simulation {
     Object.assign(this.walker, { x: out.x, z: out.z, y: this.world.ground(out.x, out.z, 1e4).y, vy: 0 });
   }
 
+  /** A companion's tranquilizer dart into dinosaur `id`, here and on the server (specs/45-mesozoic-mountain.md#the-people). */
+  dart(id: number, damage: number, push: { x: number; z: number }) {
+    const d = this.dinos?.dinos.find((q) => q.id === id);
+    if (!d) return;
+    this.dinos!.hit(d, damage, push, 'pistol');
+    this.shared?.hit({ on: 'dino', id }, damage, push, new V3(d.x, d.y + 1, d.z), false, 'pistol');
+  }
+
   /** E by a brachiosaurus: feed it, here or on the server. */
   private feedDinosaur() {
     const w = this.walker;

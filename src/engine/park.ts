@@ -24,13 +24,16 @@ import { lampZones, parkLamps } from '../world/park-tour';
 import { signFoot } from '../world/solids';
 import { exhibitSignColliders } from '../world/models/mesozoic';
 import type { MillValley } from '../world/map';
-import { PersonActor } from './actors';
+import { ParkPeople } from './park-people';
+import { Narrator, type ParkContext } from '../gameplay/park-banter';
+import { cast, type Speaker } from '../gameplay/park-script';
+import { follow, Guard, officerRules, parkRiders, type Follower } from '../gameplay/park-company';
+import { V3 } from '../physics/math';
 import { ParkExtras, extraSpots, guide } from '../gameplay/park-extras';
-import { personModel, randomLook } from '../world/models/people';
 
 /** What the game says as the story reaches each part. */
 const news: Record<string, string> = {
-  tour: 'Welcome to Mesozoic Mountain! Your tour starts at the paddocks.',
+  tour: 'The tour is on: Triceratops Flats first. Take a car!',
   crossing: '⚡ The power is out and every dinosaur is loose! Get to Fort McDowell.',
   generator: 'You made it. Get the generator going!',
   roundup: 'The fences are live again! Lead the strays home.',
@@ -59,7 +62,6 @@ export class ParkScene {
   private shared = false;
   private quitAsked = -Infinity;
   private time = 0;
-  private visitorHeight = 1.7;
   private readonly fuel: Entity;
   private readonly tree: Entity;
   private readonly lamps: { green: Entity; red: Entity }[] = [];
@@ -76,8 +78,21 @@ export class ParkScene {
   /** The field guide, amber and ranger jobs (specs/45-mesozoic-mountain.md#extras). */
   readonly extras: ParkExtras;
   private readonly amber = new Map<number, Entity>();
-  private readonly visitor: PersonActor;
-  private visitorYaw = 0;
+  private readonly people: ParkPeople;
+  /** The founder by the post, Dr. Vance, Jamie and Officer Brooks: where they stand. */
+  private readonly founder: Follower;
+  private readonly scientist: Follower;
+  private readonly hiker: Follower;
+  private readonly officer: Follower;
+  private readonly narrator = new Narrator();
+  private line: { name: string; color: string; text: string } | null = null;
+  private readonly guard = new Guard(Math.random);
+  /** Where the founder and the scientist stand when not with you. */
+  private readonly posts: { founder: Follower; scientist: Follower };
+  /** Officer Brooks' darts just fired, for their tracers and sound. */
+  readonly shots: { from: V3; to: V3; hit: boolean }[] = [];
+  private health = 100;
+  private condition = 1;
 
   constructor(
     private readonly app: AppBase,
@@ -132,11 +147,19 @@ export class ParkScene {
       app.root.addChild(e);
       this.amber.set(i, e);
     }
-    let seed = 1965;
-    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-    const look = randomLook(random);
-    this.visitor = new PersonActor(app, 'park-visitor', personModel(look));
-    this.visitorHeight = look.height;
+    this.people = new ParkPeople(app);
+    // By the ranger post, either side of the map, facing whoever walks up.
+    const side = (k: number) => {
+      const x = r.x + Math.cos(yaw) * k - Math.sin(yaw) * 0.5,
+        z = r.z - Math.sin(yaw) * k - Math.cos(yaw) * 0.5;
+      return { x, z, yaw, speed: 0 };
+    };
+    this.founder = side(1.7);
+    this.scientist = side(-1.7);
+    const v = this.extras.visitor;
+    this.hiker = { x: v.x, z: v.z, yaw: 0, speed: 0 };
+    this.officer = { x: v.x + 1.4, z: v.z, yaw: 0, speed: 0 };
+    this.posts = { founder: { ...this.founder }, scientist: { ...this.scientist } };
     sim.lock('park-apache', !this.state.get('park:apache'));
   }
 
@@ -161,17 +184,15 @@ export class ParkScene {
     if (sim.mode !== 'foot' || sim.helpless || sim.inMatch) return null;
     const action = this.story.offer(sim.walker);
     if (action) return actionLabels[action];
-    return this.extras.offer(sim.walker) ? 'Lead the visitor to the landing' : null;
+    return this.extras.offer(sim.walker) ? 'Ask Jamie and Officer Brooks along' : null;
   }
 
   act(): boolean {
     const sim = this.sim;
     if (!this.offer()) return false;
     const action = this.story.offer(sim.walker);
-    if (!action) {
-      this.extras.follow();
-      sim.message('“Thank you! I’ll stay right behind you.”', 3);
-    } else if (this.shared) this.link.use(actions.indexOf(action));
+    if (!action) this.extras.follow();
+    else if (this.shared) this.link.use(actions.indexOf(action));
     else this.story.act(action, sim.walker);
     return true;
   }
@@ -220,7 +241,7 @@ export class ParkScene {
     return this.dinos.dinos.filter((d) => d.speed > 0.4 && Math.hypot(d.x - at.x, d.z - at.z) < 150);
   }
 
-  /** The extras as you go: what you see and pick up, and the visitor following. */
+  /** The extras as you go: what you see and pick up. */
   private wander(dt: number) {
     const sim = this.sim;
     const at = sim.active;
@@ -238,22 +259,162 @@ export class ParkScene {
       }
     }
     for (const [i, e] of this.amber) e.setEulerAngles(0, this.time * 60 + i * 40, 0);
-    const v = this.extras.visitor;
-    const before = { x: v.x, z: v.z };
+    this.company(sim.paused ? 0 : dt);
+    this.chatter(sim.paused ? 0 : dt);
+  }
+
+  /** The founder and scientist, the hiker following and Officer Brooks covering you. */
+  private company(dt: number) {
+    const sim = this.sim;
+    const at = sim.active;
     const riding = sim.mode !== 'foot';
-    if (!sim.paused && this.extras.step(dt, at, riding)) sim.message('The visitor is safe at the landing. Nice work, ranger!', 4);
-    // Only where they can be seen: not while riding with you.
-    const near = !(riding && this.extras.visitorState === 'following') && Math.hypot(v.x - at.x, v.z - at.z) < 250;
-    this.visitor.visible = near;
-    if (!near) return;
-    const speed = dt > 0 ? Math.hypot(v.x - before.x, v.z - before.z) / dt : 0;
-    if (speed > 0.1) this.visitorYaw = Math.atan2(-(v.x - before.x), -(v.z - before.z));
-    else if (this.extras.visitorState !== 'safe') this.visitorYaw = Math.atan2(-(at.x - v.x), -(at.z - v.z));
-    const y = this.world.ground(v.x, v.z, 1e4).y;
+    const on = this.on;
+    const hidden = sim.shelter !== null;
+    const near = (p: { x: number; z: number }, r: number) => Math.hypot(p.x - at.x, p.z - at.z) < r;
+    const stand = (who: Speaker, f: Follower, gesture?: 'wave') => this.people.draw(who, dt, { ...f, y: this.world.ground(f.x, f.z, 1e4).y }, gesture);
+    const turnTo = (f: Follower) => {
+      if (near(f, 12) && f.speed < 0.1) f.yaw = Math.atan2(-(at.x - f.x), -(at.z - f.z));
+    };
+
+    // The founder stays by the post.
+    Object.assign(this.founder, this.posts.founder);
+    turnTo(this.founder);
+    if (near(this.founder, 250)) stand('founder', this.founder, near(this.founder, 10) && !on ? 'wave' : undefined);
+    else this.people.hide('founder');
+
+    // Dr. Vance comes along for the story.
+    // Beside you, out of the way of the view behind.
+    if (on) follow(this.scientist, at, -1.9, 0.5, dt, riding);
+    else Object.assign(this.scientist, this.posts.scientist);
+    turnTo(this.scientist);
+    if (near(this.scientist, 250) && !(on && (riding || hidden))) stand('scientist', this.scientist);
+    else this.people.hide('scientist');
+
+    // Jamie, and Officer Brooks with them.
+    const v = this.extras.visitor;
+    const following = this.extras.visitorState === 'following';
+    const before = { x: v.x, z: v.z };
+    // In the story, they catch up rather than waiting far behind.
+    if (following && on && !riding && Math.hypot(v.x - at.x, v.z - at.z) > 50) Object.assign(v, { x: at.x + 2, z: at.z + 2 });
+    if (dt > 0 && this.extras.step(dt, at, riding, on)) sim.message('Jamie and Officer Brooks are safe at the landing. Nice work, ranger!', 4);
+    const moved = Math.hypot(v.x - before.x, v.z - before.z);
+    const speed = dt > 0 && moved < 3 ? moved / dt : 0;
+    Object.assign(this.hiker, { x: v.x, z: v.z, speed });
+    if (speed > 0.1) this.hiker.yaw = Math.atan2(-(v.x - before.x), -(v.z - before.z));
+    turnTo(this.hiker);
+    if (following) follow(this.officer, { ...this.hiker, yaw: this.hiker.yaw }, 1.2, 0.2, dt, riding);
+    else Object.assign(this.officer, { x: v.x + 1.4, z: v.z, speed: 0 });
+    const away = (following && (riding || hidden)) || !near(v, 250);
+    this.cover(dt, riding, at, away);
+    if (away) {
+      this.people.hide('hiker');
+      if (!(following && riding)) this.people.hide('officer');
+      return;
+    }
     // Waving you over while stranded.
-    const gesture = this.extras.visitorState === 'stranded' && Math.hypot(v.x - at.x, v.z - at.z) < 25 ? 'wave' : undefined;
-    this.visitor.apply(this.visitor.animator.update(dt, { forward: speed, side: 0, airborne: false, vy: 0, swimming: false, height: this.visitorHeight, yaw: this.visitorYaw, gesture }));
-    this.visitor.stand(v.x, y, v.z, this.visitorYaw);
+    stand('hiker', this.hiker, this.extras.visitorState === 'stranded' && near(v, 25) ? 'wave' : undefined);
+  }
+
+  /** Officer Brooks shoots darts at predators after you, out of the window if you're driving. */
+  private cover(dt: number, riding: boolean, at: { x: number; y: number; z: number }, away: boolean) {
+    const following = this.extras.visitorState === 'following';
+    const o = this.officer;
+    const from = following && riding ? at : o;
+    const guarding = (following || Math.hypot(o.x - at.x, o.z - at.z) < 40) && !this.sim.inMatch && this.sim.shelter === null;
+    const shot = guarding && dt > 0 ? this.guard.step(dt, from, at, this.dinos.dinos, (d, x, z) => this.dinos.canReach(d, x, z)) : null;
+    if (!guarding) this.guard.aim = null;
+    const target = this.guard.aim;
+    const y = this.world.ground(from.x, from.z, 1e4).y;
+    if (shot) {
+      const d = shot.target;
+      const to = new V3(d.x, d.y + 1, d.z);
+      const muzzle = new V3(from.x, y + (riding && following ? 1.8 : 1.4), from.z);
+      this.shots.push({ from: muzzle, to: shot.hit ? to : to.add(new V3(1.5, -1, 1.5)), hit: shot.hit });
+      const l = Math.hypot(d.x - from.x, d.z - from.z) || 1;
+      if (shot.hit) this.sim.dart(d.id, officerRules.damage, { x: (d.x - from.x) / l, z: (d.z - from.z) / l });
+    }
+    if (away) return;
+    if (target) o.yaw = Math.atan2(-(target.x - o.x), -(target.z - o.z));
+    else if (!following && Math.hypot(o.x - at.x, o.z - at.z) < 12) o.yaw = Math.atan2(-(at.x - o.x), -(at.z - o.z));
+    const aim = target ? { pitch: Math.atan2(target.y + 1 - (y + 1.4), Math.hypot(target.x - o.x, target.z - o.z) || 1), recoil: Math.max(0, 1 - this.guard.since / 0.15) } : undefined;
+    this.people.draw('officer', dt, { ...o, y }, undefined, aim);
+  }
+
+  /** What the narrator sees, and the line it has showing. */
+  private chatter(dt: number) {
+    const ctx = this.context();
+    const line = this.narrator.step(dt, ctx);
+    if (!line) this.line = null;
+    else {
+      // Once you've left the post, the founder talks over the radio.
+      const at = this.sim.active;
+      const radio = line.who === 'founder' && Math.hypot(at.x - this.founder.x, at.z - this.founder.z) > 15;
+      this.line = { name: cast[line.who].name + (radio ? ' 📻' : ''), color: cast[line.who].color, text: line.text };
+      // The parasaurolophus call as they're shown off.
+      if (ctx.near.exhibit === 'Parasaur Hollow' && line.who === 'founder' && this.line.text.includes('Parasaur') && !this.dinos.calls.some((c) => c.what === 'honk')) {
+        const d = this.dinos.dinos.find((d) => d.species === 'parasaur' && d.paddock === 5);
+        if (d) this.dinos.call(d, 'honk');
+      }
+    }
+  }
+
+  private context(): ParkContext {
+    const sim = this.sim;
+    const at = sim.active;
+    const park = this.world.mesozoic!;
+    const story = this.story.story;
+    const near = (p: { x: number; z: number }, r: number) => Math.hypot(p.x - at.x, p.z - at.z) < r;
+    const stage = this.get('bo:stage') as string;
+    const chase = this.get('bo:chase') as number;
+    const pair = this.extras.visitorState;
+    const mask = this.get('bo:tour') as number;
+    const condition = sim.current?.condition ?? 1;
+    const hurt = sim.health < this.health - 1 && this.dinos.dinos.some((d) => near(d, 20) && d.species !== 'brachio');
+    const rammed = condition < this.condition - 0.01;
+    this.health = sim.health;
+    this.condition = condition;
+    const awake = (species: string, r: number) => this.dinos.dinos.some((d) => d.species === species && d.state !== 'asleep' && !d.chase && near(d, r) && this.dinos.canReach(d, at.x, at.z));
+    const pairNear = near(this.extras.visitor, 25);
+    const stop = story.spots.tour.findIndex((p) => near(p, 60));
+    const present = new Set<Speaker>(['founder']);
+    if (this.on || near(this.scientist, 15)) present.add('scientist');
+    if (pair === 'following' || pairNear) present.add('hiker').add('officer');
+    return {
+      stage,
+      tourSeen: story.spots.tour.filter((_, i) => mask & (1 << i)).length,
+      chase,
+      riding: sim.mode !== 'foot',
+      near: {
+        post: near(this.founder, 9),
+        gate: near(park.gate, 25),
+        exhibit: park.exhibits?.find((e) => near(e, 45))?.name ?? null,
+        stop: stop >= 0 ? stop : null,
+        ptero: this.dinos.dinos.some((d) => d.species === 'ptero' && near(d, 150)),
+        brachio: this.dinos.dinos.some((d) => d.species === 'brachio' && near(d, 30)),
+        rex: awake('rex', 60),
+        raptors: awake('raptor', 30),
+        pair: pairNear,
+      },
+      pair,
+      fuel: this.get('bo:fuel') as boolean,
+      fill: this.get('bo:fill') as boolean,
+      prime: this.get('bo:prime') as number,
+      breakers: this.get('bo:breakers') as number,
+      strays: this.get('bo:strays') as number,
+      hurt,
+      rammed,
+      present,
+    };
+  }
+
+  /** Who of the park's people ride with you. */
+  passengers() {
+    return this.sim.mode === 'foot' ? [] : parkRiders(this.on, this.extras.visitorState === 'following');
+  }
+
+  /** The line being said, for the HUD's caption. */
+  speech() {
+    return this.line;
   }
 
   /** Steps the story and its storm; `eye` is the camera and `facing` where it looks. */
@@ -280,6 +441,9 @@ export class ParkScene {
     if (stage !== this.stage) {
       this.stage = stage;
       if (news[stage]) this.sim.message(news[stage], 6);
+      // For the story, the stranded pair are back by Triceratops Flats.
+      if (stage === 'tour') this.extras.restage();
+      if (stage === 'off') this.extras.unstage();
     }
     const apache = this.get('park:apache') as boolean;
     if (apache && !values) write(this.storage);

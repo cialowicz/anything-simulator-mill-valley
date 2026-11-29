@@ -759,6 +759,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     wanted.objective() ??
     ((game.plane && !activities.flying()) || game.mode === game.layout.raceVehicle ? null : (activities.objective(game) ?? park?.objective() ?? story.objective(game)));
   hud.motion = () => park?.motion() ?? [];
+  hud.speech = () => park?.speech() ?? null;
+  // Who rides with you, unseen inside (specs/08-player-and-carjacking.md#whos-aboard).
+  hud.aboard = () =>
+    game.mode === 'foot'
+      ? []
+      : [
+          ...activities.passengers(game),
+          ...police.recruits().filter((o) => o.riding).map((o) => ({ name: o.name, color: '#8fd0ff' })),
+          ...(park?.passengers() ?? []),
+        ];
   hud.objective = goal;
   hud.dropReady = () => activities.canDrop(game);
   // The police station on the maps, beside the activities.
@@ -1137,6 +1147,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       officers.fired(s.by);
     }
     police.shots.length = 0;
+    // Officer Brooks' tranquilizer darts on Mesozoic Mountain.
+    for (const s of park?.shots ?? []) {
+      effects.shot({ weapon: 'pistol', from: s.from, to: s.to, hit: s.hit ? 'monster' : 'world' });
+      audio.shotAt('pistol', s.from);
+    }
+    if (park) park.shots.length = 0;
     // Rockets in flight, their bursts, and an empty mount's click.
     effects.rockets([...game.rockets, ...othersFx.rockets()], 1 / 60);
     for (const b of game.blasts) {

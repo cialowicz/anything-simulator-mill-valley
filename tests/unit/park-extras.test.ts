@@ -101,3 +101,23 @@ describe('the park’s extras', () => {
     expect(broken.lines().guide.every((l) => l.startsWith('???'))).toBe(true);
   });
 });
+
+describe('the stranded pair in the story', () => {
+  it('are put back by Triceratops Flats, and stay with you at the landing', () => {
+    const { extras } = make();
+    extras.follow();
+    expect(extras.step(1, spots.landing, true)).toBe(true);
+    expect(extras.visitorState).toBe('safe');
+    extras.restage();
+    expect(extras.visitorState).toBe('stranded');
+    expect(extras.visitor).toEqual(spots.visitor);
+    extras.follow();
+    // At the landing during the story, they stay with you.
+    expect(extras.step(1, spots.landing, true, true)).toBe(false);
+    expect(extras.visitorState).toBe('following');
+    extras.unstage();
+    expect(extras.visitorState).toBe('safe');
+    expect(extras.lines().jobs[1]).toMatch(/^✓/);
+  });
+});
+
