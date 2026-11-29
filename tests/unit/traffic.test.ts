@@ -215,6 +215,24 @@ describe('NPC cars', () => {
     expect(t.cars.length).toBe(30);
   });
 
+  // Sent back to traffic elsewhere, people kept a bench visit, panic or a crossing, and a
+  // school bus its flashing lights.
+  it('start afresh when sent back into traffic elsewhere', () => {
+    const { game, t } = traffic(grid(9, 400), 1, 1);
+    t.spawnAll(game.active, 25, 700);
+    const [p] = t.people,
+      [car] = t.cars;
+    Object.assign(p, { bench: { index: 0, seat: 0, phase: 'go', time: 3 }, panic: 6, held: 2, webbed: 4, crossing: true, ease: { x: 3, z: 0 } });
+    car.siren = true;
+    game.place({ x: 1500, z: 1500, yaw: 0 });
+    hold(game, [], 0.2);
+    expect(Math.hypot(p.x - 1500, p.z - 1500)).toBeLessThan(t.despawn.people);
+    expect(p).toMatchObject({ bench: null, panic: 0, held: 0, webbed: 0, crossing: false });
+    expect(p.ease).toBeUndefined();
+    expect(Math.hypot(car.x - 1500, car.z - 1500)).toBeLessThan(t.despawn.cars);
+    expect(car.siren).toBe(false);
+  });
+
   it('trims to a smaller car count, farthest first, and clears and refills', () => {
     const { game, t } = traffic(grid(9, 400), 40, 20);
     t.spawnAll(game.active, 0, 800);

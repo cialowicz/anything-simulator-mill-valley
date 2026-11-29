@@ -1490,7 +1490,8 @@ export class Traffic implements Npcs {
       if (farFromAll(town, p.x, p.z, this.despawn.people)) {
         const spot = personSpot();
         if (spot) {
-          Object.assign(p, { edge: spot.edge, forward: spot.forward, s: spot.s, push: { x: 0, z: 0 }, hop: 0, lift: 0, doll: null, fallen: null, down: 0 });
+          // Someone new, as far as anyone can tell: nothing carried over from where they were.
+          Object.assign(p, { edge: spot.edge, forward: spot.forward, s: spot.s, push: { x: 0, z: 0 }, hop: 0, lift: 0, doll: null, fallen: null, down: 0, bench: null, panic: 0, held: 0, webbed: 0, crossing: false, waiting: 0, ease: undefined });
           p.baseSide = p.side = this.sidewalk(spot.edge);
           this.placePerson(p);
           p.dest = this.destination(p);
@@ -1635,6 +1636,9 @@ export class Traffic implements Npcs {
       served: null,
       parkAt: null,
       lookedFor: null,
+      // A school bus's flashing lights stayed on, and traffic kept pulling over for it.
+      siren: false,
+      rolling: false,
     });
     car.laneIndex = Math.floor(this.rand() * laneCount(edge, forward));
     car.lane = laneOffset(edge, forward, car.laneIndex);
