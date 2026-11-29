@@ -116,6 +116,20 @@ export class LobbyClient {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(m));
   }
 
+  /**
+   * A hit on another player in a match: it goes out with the next pose, summed with the others
+   * on that player with that weapon (a fast gun sent each round past the server's limit).
+   */
+  pvp(to: string, n: number, push: [number, number], w: string) {
+    const key = to + '|' + w;
+    const h = this.hits.get(key);
+    if (h) {
+      h.n += n;
+      h.push[0] += push[0];
+      h.push[1] += push[1];
+    } else this.hits.set(key, { to, n, push: [push[0], push[1]], w });
+  }
+  private hits = new Map<string, { to: string; n: number; push: [number, number]; w: string }>();
 
   /** Something you did to the shared town: it goes out with the next pose. */
   townEvent(e: TownEvent) {
@@ -129,6 +143,9 @@ export class LobbyClient {
   sendPose(p: NetPose, extras: { fx?: NetFx[]; rockets?: Parameters<typeof fitPose>[2]; escorts?: RidePose[] } = {}) {
     this.riding = p.k === 'seat' ? p.of : null;
     this.send({ t: 'pose', ...fitPose(p, extras.fx ?? [], extras.rockets ?? [], extras.escorts ?? []) });
+    const cut = (v: number, max: number) => Math.max(-max, Math.min(max, v));
+    for (const h of this.hits.values()) this.send({ t: 'pvp', to: h.to, n: Math.min(200, h.n), push: [cut(h.push[0], 50), cut(h.push[1], 50)], w: h.w });
+    this.hits.clear();
     const list = this.outbox.flush(this.local());
     if (list.length) this.send({ t: 'town', list });
     // Snapshots come one at a time, each after the last was taken in: with none for a second

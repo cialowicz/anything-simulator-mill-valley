@@ -207,6 +207,7 @@
   - [The story's save](specs/22-story.md) keeps what is good in it, **New story** keeps your acorns and discoveries, and slime samples drop only during their mission.
   - In co-op, a knockout in the water no longer waits 30 s for a friend who can't pull a swimmer up.
   - A device asks again for the shared town if no snapshot has come for a second, rather than waiting for good.
+  - In a match, a fast gun's hits on a player go out together with each pose, so they no longer crowd out poses and knockouts.
 
 ## In progress
 
