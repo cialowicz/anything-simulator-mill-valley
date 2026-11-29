@@ -310,7 +310,7 @@ describe('recruits', () => {
   it('come before someone to talk to who stands farther off', () => {
     const { game, police } = station(1);
     let talked = false;
-    game.story = { step() {}, talkable: () => ({ id: 'ortiz', distance: 2.5 }) };
+    game.story = { step() {}, talkable: () => ({ id: 'ortiz', distance: 2.5, name: 'Sergeant Ortiz' }) };
     game.onTalk = () => (talked = true);
     Object.assign(game.walker, { x: police.officers[0].x + 1, z: -10 });
     hold(game, [], 0.1);

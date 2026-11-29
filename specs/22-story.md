@@ -6,7 +6,7 @@
 
 ## The people
 
-Each person stands at their place all day. A yellow **!** floats over anyone with something new to say about the story. Walk up and press **E** to talk (if a vehicle's door is closer, **E** gets in instead). Everyone stands at least 5 m from where fast travel drops you. The game pauses while you talk. **E**, **Space** or **Enter** moves on, a button picks an answer, and **Escape** ends the conversation.
+Each person stands at their place all day. A yellow **!** floats over anyone with something new to say about the story. Walk up and press **E** to talk (if a vehicle's door is closer, **E** gets in instead). Beside someone, the prompt reads **E · Talk to** and their name (**Use** on a touch screen), for story people and job givers alike. Everyone stands at least 5 m from where fast travel drops you. The game pauses while you talk. **E**, **Space** or **Enter** moves on, a button picks an answer, and **Escape** ends the conversation. Each press moves one line: holding a key doesn't run through them.
 
 | Who | Where |
 | --- | --- |
@@ -80,4 +80,5 @@ These checks are unit tests in `tests/unit/story.test.ts` and `tests/unit/mill-v
 | Discoveries | Coming within 30 m discovers a place once, with a message. Ten discoveries unlock gold paint. |
 | Dialogue | Every person has lines for every step. Every choice leads to a real line. Lines with your name use it. |
 | Saving | The progress survives a save and load. Broken or unknown saves start fresh. |
-| In the browser (e2e) | Talk to Mayor Rosa: the conversation shows and the objective becomes the sightings. The journal opens with **J**. Walking onto a discovery and an acorn counts them. |
+| The prompt and keys (`story.test.ts`, `story-ui.test.ts`) | Beside Mayor Rosa the prompt names her; out of reach, knocked down, or at a car's door that's closer, it doesn't. A held E, Space or Enter is swallowed, with or without answers to pick from. |
+| In the browser (e2e) | Walk up to Mayor Rosa: the prompt names her. Hold **E**: the conversation stays on its first line. Talk to her: the conversation shows and the objective becomes the sightings. The journal opens with **J**. Walking onto a discovery and an acorn counts them. |

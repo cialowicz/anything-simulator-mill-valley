@@ -106,6 +106,24 @@ describe('talking to people', () => {
     expect(story.hasNews('mayor')).toBe(false);
   });
 
+  it('names who E would talk to, for the prompt, only while E would talk to them', () => {
+    const { game } = setup();
+    go(game, -10, 0);
+    expect(game.talkTarget()).toBeUndefined();
+    go(game, 3, 0);
+    expect(game.talkTarget()).toMatchObject({ id: 'mayor', name: 'Mayor Rosa' });
+    // Knocked down, E does nothing.
+    game.knockedOut = 5;
+    expect(game.talkTarget()).toBeUndefined();
+    game.knockedOut = 0;
+    // At the car's door, nearer than anyone, E gets in instead.
+    go(game, 9, 30);
+    expect(game.talkTarget()).toBeUndefined();
+    game.interact();
+    expect(game.mode).toBe('maluch');
+    expect(game.talkTarget()).toBeUndefined();
+  });
+
   it('has lines for every person at every step, using your name, with real choices', () => {
     for (const id of characterIds)
       for (const step of stepIds) {
