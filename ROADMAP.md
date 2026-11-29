@@ -164,6 +164,7 @@
 - [Mesozoic Mountain](specs/45-mesozoic-mountain.md) — Angel Island as a dinosaur park, alone or in co-op: its own landing and tour cars, nine kinds of dinosaur, huts to hide in, bites with cartoon blood (off in Settings), the Blackout story through a storm with an Apache as its reward, and a field guide, amber and ranger jobs.
 - [A stronger water cannon](specs/42-jobs.md#fires) — The fire engine's stream reaches about 100 m (twice as far), wets a wider patch and cools fires faster, as a thicker spray that arcs over low things and takes effect when it lands.
 - [Shooting while riding](specs/18-weapons.md#while-riding) — The pistol fires one-handed from bicycles, motorcycles and horses: the view moves over your shoulder, you aim up to 150° round, the other hand stays on the bars or reins, and friends see it.
+- [Speedboat challenges](specs/47-speedboat-challenges.md) — Grandma Dot in Tiburon needs powdered sugar for her famous cookies: run it to her dock without spilling it, then race her old slalom and her Golden Gate dash, through buoy gates for medals.
 - [Mesozoic Mountain, after the first playtest](specs/45-mesozoic-mountain.md#pteranodons) — Recorded dinosaur calls; rarer pteranodons that circle and shriek before diving and flee when shot; pens moved off every road and trail, and every dinosaur loose while the power is out.
 - [Phones held upright](specs/30-touch-controls.md#phones-held-upright) — On a narrow portrait screen the map, status, mission and controls no longer overlap, and the text is smaller.
 

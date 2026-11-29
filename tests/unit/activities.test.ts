@@ -827,7 +827,7 @@ describe('flight challenges with Wren (specs/43-flight-challenges.md)', () => {
     // And R flies it again, in the gyrocopter.
     expect(a.retry(host)).toBe(true);
     expect(host.starts.at(-1)!.id).toBe('gyro');
-    expect(a.journal().challenges).toHaveLength(9);
+    expect(a.journal().challenges).toHaveLength(12);
   });
 
   it('puts Swift by the jet pack rack with only its three challenges, and starts one wearing it on the runway', () => {
@@ -846,7 +846,7 @@ describe('flight challenges with Wren (specs/43-flight-challenges.md)', () => {
     host.mode = 'foot';
     run(a, host, 0.5);
     expect(a.running?.kind).toBe('challenge');
-    expect(a.journal().challenges).toHaveLength(9);
+    expect(a.journal().challenges).toHaveLength(12);
   });
 
   it('abandons the run when you leave the glider', () => {

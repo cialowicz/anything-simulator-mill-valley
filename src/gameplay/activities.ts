@@ -10,16 +10,16 @@ import { ChallengeRun, challengeRules, loadChallenges, type ChallengeCraft, type
 import { MovingAir } from './air';
 
 export type Medal = 'gold' | 'silver' | 'bronze';
-export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo', 'ortiz', 'ruiz', 'wren', 'kestrel', 'swift'] as const;
+export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo', 'ortiz', 'ruiz', 'wren', 'kestrel', 'swift', 'dot'] as const;
 export type GiverId = (typeof giverIds)[number];
 
-export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana', mara: 'Captain Mara', jo: 'Jo', ortiz: 'Sergeant Ortiz', ruiz: 'Chief Ruiz', wren: 'Wren', kestrel: 'Kestrel', swift: 'Swift' };
+export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana', mara: 'Captain Mara', jo: 'Jo', ortiz: 'Sergeant Ortiz', ruiz: 'Chief Ruiz', wren: 'Wren', kestrel: 'Kestrel', swift: 'Swift', dot: 'Grandma Dot' };
 
 /** Which job each giver hands out, beyond Maya's and Gio's. */
 const jobOf = { lou: 'taxi', dana: 'ambulance', mara: 'tours', jo: 'drops' } as const;
-/** Which aircraft each flight instructor's challenges are flown in (specs/43-flight-challenges.md). */
-export const instructorCraft: Record<Instructor, ChallengeCraft> = { wren: 'glider', kestrel: 'gyro', swift: 'jetpack' };
-type Instructor = 'wren' | 'kestrel' | 'swift';
+/** What each challenge giver's are done in: the flight instructors' aircraft (specs/43-flight-challenges.md), and Grandma Dot's speedboat (specs/47-speedboat-challenges.md). */
+export const instructorCraft: Record<Instructor, ChallengeCraft> = { wren: 'glider', kestrel: 'gyro', swift: 'jetpack', dot: 'speedboat' };
+type Instructor = 'wren' | 'kestrel' | 'swift' | 'dot';
 const isInstructor = (id: string): id is Instructor => id in instructorCraft;
 
 /** Jobs that carry someone: a taxi fare, or a hurt hiker in the ambulance (specs/42-jobs.md). */
@@ -69,8 +69,8 @@ export interface ActivityHost {
   startFlight?(id: string, start: Course['start']): boolean;
   /** The moving air your aircraft flies through, while a flight challenge runs. */
   air?: MovingAir | null;
-  /** The aircraft you fly: its id, center, whether it's on the ground or crashed, its sink and ground speed, m/s. */
-  craft?: { id: string; x: number; y: number; z: number; onGround: boolean; crashed: boolean; sink: number; speed: number } | null;
+  /** The aircraft you fly or boat you drive: its id, center, whether it's on the ground or crashed, its sink and ground speed, m/s, and a boat's velocity. */
+  craft?: { id: string; x: number; y: number; z: number; onGround: boolean; crashed: boolean; sink: number; speed: number; velocity?: { x: number; y: number; z: number } } | null;
 }
 
 export interface ActivityProgress {
@@ -230,6 +230,16 @@ export function clockTime(seconds: number) {
   const m = Math.floor(seconds / 60);
   const s = seconds - m * 60;
   return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`;
+}
+
+const percent = (share: number) => `${Math.floor(share * 100 + 1e-6)}%`;
+
+/** What Grandma makes of the sugar you brought (specs/47-speedboat-challenges.md#scoring). */
+export function grandmaSays(sugar: number) {
+  if (sugar >= 0.9) return 'Not a grain out of place! Cookies at four.';
+  if (sugar >= 0.5) return "Some's missing, dear, but it'll do for a small batch.";
+  if (sugar > 0) return "That's hardly enough to dust one cookie.";
+  return "You've brought me an empty sack, sweetheart.";
 }
 
 /** A repeatable 0–1 value. */
@@ -465,23 +475,32 @@ export class Activities {
       return rec ? ` · ${rec.medal ? rec.medal[0].toUpperCase() + rec.medal.slice(1) : 'no medal'}, ${rec.best}` : '';
     };
     const done = courses.filter((c) => this.progress.challenges[c.id]?.medal).length;
+    const boat = id === 'dot';
     return [
       {
         text: flying
           ? "You're in the middle of a challenge! Want to try another?"
           : done
-            ? `${name}! ${done} of my ${courses.length} ${{ wren: 'glider', kestrel: 'gyro', swift: 'jet pack' }[id]} challenges flown for a medal. Up for another?`
+            ? {
+                wren: `${name}! ${done} of my ${courses.length} glider challenges flown for a medal. Up for another?`,
+                kestrel: `${name}! ${done} of my ${courses.length} gyro challenges flown for a medal. Up for another?`,
+                swift: `${name}! ${done} of my ${courses.length} jet pack challenges flown for a medal. Up for another?`,
+                dot: `There's my favorite delivery driver! ${done} medal${done > 1 ? 's' : ''} for my ${courses.length} runs already. Another, ${name}?`,
+              }[id]
             : {
                 wren: "Hi, I'm Wren, the flight instructor. The glider's on the launch, and the air's perfect. Pick a challenge!",
                 kestrel: "Kestrel, gyro instructor. That's her on the apron: no stall, lands on a dime. Pick a challenge!",
                 swift: "I'm Swift! Strap on the jet pack and I'll put it through its paces. Pick a challenge!",
+                dot: "Oh, hello, sweetheart. I'm clean out of powdered sugar, and my famous cookies are no good without it. You can drive a speedboat, can't you?",
               }[id],
         choices: [...courses.map((c, i) => ({ label: `${c.level}. ${c.name}${best(c)}`, next: i + 1 })), { label: 'Maybe later', next: courses.length + 1 }],
       },
       ...courses.map((c) => ({
-        text: `${c.name}: ${c.briefing} Rings and balloons score points, and so do a quick time and a soft landing on the bullseye.`,
+        text: boat
+          ? `${c.name}: ${c.briefing}${c.parts.sugar ? ' Every grain you deliver counts, and so does a quick time.' : ' The gates you pass and your time are what count.'}`
+          : `${c.name}: ${c.briefing} Rings and balloons score points, and so do a quick time and a soft landing on the bullseye.`,
         choices: [
-          { label: "Let's fly!", next: courses.length + 1 },
+          { label: boat ? "Let's go!" : "Let's fly!", next: courses.length + 1 },
           { label: 'Something else', next: 0 },
         ],
       })),
@@ -592,28 +611,44 @@ export class Activities {
   /** Starts course `i`: you in its aircraft at its start, the air moving as it says. */
   private startChallenge(i: number, host: ActivityHost) {
     const c = this.map.courses[i];
-    if (!c || !host.startFlight?.(c.craft, c.start)) return false;
+    if (!c || !host.startFlight?.(c.vehicle ?? c.craft, c.start)) return false;
     // A restart, not an ending: the run before just stops.
     if (this.running?.kind === 'challenge') this.running = null;
     this.begin({ kind: 'challenge', course: i, run: new ChallengeRun(c), last: null }, host);
     this.flightAgain = null;
     this.result = null;
     host.air = new MovingAir(c.air, (x, z) => host.groundAt?.(x, z) ?? 0);
-    host.message(`${c.name}! ${c.rings.length ? `Fly the ${c.rings.length} rings` : c.climb !== undefined ? `Climb to ${Math.round(c.climb * 3.28084).toLocaleString('en-US')} ft` : 'Go'}`, 3);
+    const task = c.parts.sugar
+      ? 'Get the sugar to Grandma. Easy on the turns!'
+      : c.craft === 'speedboat'
+        ? `Race through the ${c.rings.length} gates`
+        : c.rings.length
+          ? `Fly the ${c.rings.length} rings`
+          : c.climb !== undefined
+            ? `Climb to ${Math.round(c.climb * 3.28084).toLocaleString('en-US')} ft`
+            : 'Go';
+    host.message(`${c.name}! ${task}`, 3);
+    this.warned = 1;
     return true;
   }
 
   private challenge(dt: number, host: ActivityHost, r: Extract<Running, { kind: 'challenge' }>) {
     const f = host.craft;
     const c = this.map.courses[r.course];
-    // The jet pack is worn on foot; the aircraft are boarded.
-    if (!f || f.id !== c.craft || (c.craft !== 'jetpack' && host.mode !== c.craft)) return this.quit(host, `${c.name} abandoned`);
+    // The jet pack is worn on foot; the aircraft and the boat are boarded.
+    const vehicle = c.vehicle ?? c.craft;
+    if (!f || f.id !== vehicle || (c.craft !== 'jetpack' && host.mode !== vehicle)) return this.quit(host, `${c.name} abandoned`);
     const at = { x: f.x, y: f.y, z: f.z };
     const rings = r.run.ringsFlown,
       popped = r.run.popped.size;
-    r.run.step(dt, { from: r.last ?? at, to: at, onGround: f.onGround, speed: f.speed, crashed: f.crashed, sink: f.sink });
+    r.run.step(dt, { from: r.last ?? at, to: at, onGround: f.onGround, speed: f.speed, crashed: f.crashed, sink: f.sink, velocity: f.velocity });
     r.last = at;
-    if (r.run.ringsFlown > rings) host.message(`Ring ${r.run.ringsFlown} / ${c.rings.length}`, 1.5);
+    if (r.run.ringsFlown > rings) host.message(`${c.craft === 'speedboat' ? 'Gate' : 'Ring'} ${r.run.ringsFlown} / ${c.rings.length}`, 1.5);
+    // A warning at every tenth of the sugar lost.
+    if (c.parts.sugar && !r.run.ended && r.run.sugar <= this.warned - 0.1) {
+      this.warned = Math.ceil(r.run.sugar * 10 - 1e-9) / 10;
+      host.message(`Careful, the sugar! ${percent(r.run.sugar)} left`, 2);
+    }
     if (r.run.popped.size > popped) host.message(`Pop! ${r.run.popped.size} / ${c.balloons.length} balloons`, 1.5);
     const ended = r.run.ended;
     if (!ended) return;
@@ -624,10 +659,15 @@ export class Activities {
     const compare = !rec ? '' : better ? ` · New best, ${ended.total - rec.best} points better!` : ended.total === rec.best ? ' · level with your best' : ` · ${rec.best - ended.total} points off your best`;
     if (better) this.progress.challenges[c.id] = { best: ended.total, medal: ended.medal };
     this.result = { course: c, ended, compare, shown: 12 };
-    const why = { landed: 'Landed', crashed: 'Crashed!', climbed: 'Climbed!', time: 'Out of time' }[ended.reason];
-    host.message(`${why} ${c.name}: ${ended.total} points${ended.medal ? ` · ${ended.medal[0].toUpperCase() + ended.medal.slice(1)}` : ''}${compare} · R to fly again`, 6);
+    const boat = c.craft === 'speedboat';
+    const why = { landed: 'Landed', crashed: boat ? 'Capsized!' : 'Crashed!', climbed: 'Climbed!', time: 'Out of time', finished: 'Finished!', delivered: 'Delivered!' }[ended.reason];
+    const verdict = ended.reason === 'delivered' && ended.sugar !== undefined ? ` Grandma: "${grandmaSays(ended.sugar)}"` : '';
+    host.message(`${why} ${c.name}: ${ended.total} points${ended.medal ? ` · ${ended.medal[0].toUpperCase() + ended.medal.slice(1)}` : ''}${compare}${verdict} · R to ${boat ? 'go' : 'fly'} again`, verdict ? 9 : 6);
     this.save();
   }
+
+  /** The sugar left at the last warning. */
+  private warned = 1;
 
   /** A challenge stops: the air is still again, and R flies it again for a while. */
   private endChallenge(r: Extract<Running, { kind: 'challenge' }>, host: ActivityHost) {
@@ -1319,16 +1359,19 @@ export class Activities {
     const c = this.map.courses[r.course];
     const run = r.run;
     const parts = [c.name, clockTime(run.clock)];
-    if (c.rings.length) parts.push(`ring ${Math.min(run.next + 1, c.rings.length)} / ${c.rings.length}`);
+    const boat = c.craft === 'speedboat';
+    if (c.parts.sugar) parts.push(`sugar ${percent(run.sugar)}`);
+    if (c.rings.length && (!boat || run.next < c.rings.length)) parts.push(`${boat ? 'gate' : 'ring'} ${Math.min(run.next + 1, c.rings.length)} / ${c.rings.length}`);
+    else if (c.parts.sugar) parts.push("pull up at Grandma's dock");
     if (c.balloons.length) parts.push(`${run.popped.size} / ${c.balloons.length} balloons`);
     const f = host.craft;
     if (c.climb !== undefined && f) parts.push(`climb ${Math.max(0, Math.round((c.climb - f.y) * 3.28084)).toLocaleString('en-US')} ft more`);
     const ring = c.rings[run.next];
     const balloon = c.balloons.find((_, i) => !run.popped.has(i));
     const target = ring
-      ? { x: ring.x, z: ring.z, label: `Ring ${run.next + 1}` }
+      ? { x: ring.x, z: ring.z, label: `${boat ? 'Gate' : 'Ring'} ${run.next + 1}` }
       : c.target
-        ? { x: c.target.x, z: c.target.z, label: 'Landing target', radius: c.target.radius }
+        ? { x: c.target.x, z: c.target.z, label: boat ? "Grandma's dock" : 'Landing target', radius: c.target.radius }
         : balloon
           ? { x: balloon.x, z: balloon.z, label: 'Balloon' }
           : null;

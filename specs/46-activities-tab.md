@@ -7,7 +7,7 @@ A menu tab that shows what there is to do, each with a button that takes you str
 ## The tab
 
 - **Activities** is the menu's first tab, before **Play** (**Travel** when paused), [the other tabs](41-menus.md#tabs) after it. The menu still opens on Play, and pausing from Play still opens Travel.
-- It lists six sections, each with its name, a sentence or two about it, and a row for each thing to do: a name, how far you've got where there's something to say, and a button. Everything is in view, nothing folds away, and the tab scrolls with the menu.
+- It lists seven sections, each with its name, a sentence or two about it, and a row for each thing to do: a name, how far you've got where there's something to say, and a button. Everything is in view, nothing folds away, and the tab scrolls with the menu.
 
 | Section | Rows | Status | Button | Takes you to |
 | --- | --- | --- | --- | --- |
@@ -16,6 +16,7 @@ A menu tab that shows what there is to do, each with a button that takes you str
 | | Explore the dinosaur park | — | **Go** | Mesozoic Mountain Landing |
 | | Field guide and ranger jobs | "3 of 9 dinosaurs · 1 of 4 jobs" | **Go** | Mesozoic Mountain Landing |
 | Flight challenges | Hang glider (Wren), Gyrocopter (Kestrel), Jet pack (Swift) | "1 of 3 medals" | **Go** | The instructor, who offers [their challenges](43-flight-challenges.md) |
+| Speedboat challenges | Sugar run and races (Grandma Dot) | "1 of 3 medals" | **Go** | Grandma Dot on her dock in Tiburon, who offers [her challenges](47-speedboat-challenges.md) |
 | Time trials | Each [time trial](24-activities.md#time-trials) | "Gold · 1:42.3", "No medal · 2:10.0" or "Not raced" | **Go** | Beside the car waiting by its start gate |
 | Jobs | Pizza deliveries, Taxi, Ambulance, Fires, Police missions, Seaplane tours, Cargo drops, each with who gives it | Runs done, once you've done one | **Go** | The person who gives it |
 | Around town | Find Biscuit | Times found | **Go** | Maya |
@@ -53,7 +54,7 @@ Things to do with no person or activity progress, like riding the horses or Meso
 
 | Check | Pass condition |
 | --- | --- |
-| Rows (`activity-list.test.ts`) | On the real map the six sections are in order, each with a sentence. Every giver, time trial and flight challenge has a row that leads to it, and every row with a fast-travel place names one the map has. |
+| Rows (`activity-list.test.ts`) | On the real map the seven sections are in order, each with a sentence. Every giver, time trial and flight challenge has a row that leads to it, and every row with a fast-travel place names one the map has. |
 | Statuses (`activity-list.test.ts`) | Fresh, the story says mission 1 and trials say Not raced. With saved records, the story's mission, the medals and times, the challenge medals and the photos taken show, and a finished story or a full album has no button. |
 | Story (`activity-list.test.ts`) | At each mission Continue leads beside the person to talk to, or on a field mission to the fast-travel place nearest the goal. |
 | Landing spots (`activity-list.test.ts`) | Every giver, story person and photo spot has somewhere to land as above, walking up to a giver reaches them first, and Nearest new spot skips the photographed ones. |

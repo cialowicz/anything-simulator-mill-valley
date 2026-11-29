@@ -164,6 +164,13 @@ export class Effects {
     }
   }
 
+  /** Powdered sugar puffing out of its sacks (specs/47-speedboat-challenges.md#the-sugar). */
+  spill(at: { x: number; y: number; z: number }) {
+    const r = () => (this.random() - 0.5) * 1.2;
+    for (let i = 0; i < 3; i++)
+      this.add(this.meshes.pow, new Vec3(at.x + r() * 0.6, at.y + this.random() * 0.3, at.z + r() * 0.6), 0.9, 0.28, 2.8, false, { velocity: new Vec3(r(), 0.8 + this.random(), r()), gravity: -0.4 });
+  }
+
   /** Keeps one rocket entity per rocket in flight, with a puff of smoke trailing each. */
   rockets(list: readonly { position: { x: number; y: number; z: number }; velocity: { x: number; y: number; z: number } }[], dt: number) {
     while (this.flying.length < list.length) {

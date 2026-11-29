@@ -14,13 +14,14 @@ import { missionOrder } from './missions';
 import { characterIds, missionTitles, stepIds, type Story } from './story';
 import { specs } from './vehicles';
 
-export type SectionId = 'story' | 'park' | 'flight' | 'trials' | 'jobs' | 'town';
+export type SectionId = 'story' | 'park' | 'flight' | 'boats' | 'trials' | 'jobs' | 'town';
 
 /** The sections, in the order the tab lists them. */
 const sectionText: Record<SectionId, { title: string; about: string }> = {
   story: { title: 'Main story', about: 'The Night Things: monsters are creeping out of the hills, and Mill Valley needs help. Nine missions.' },
   park: { title: 'Mesozoic Mountain', about: 'The dinosaur park on Angel Island: survive the Blackout storm, and fill your field guide.' },
   flight: { title: 'Flight challenges', about: 'Fly rings, pop balloons, climb and land on targets for medals. Each instructor has three.' },
+  boats: { title: 'Speedboat challenges', about: 'Grandma Dot needs powdered sugar for her famous cookies, and has two old race courses besides. Medals for all three.' },
   trials: { title: 'Time trials', about: 'Race real roads for gold, silver and bronze. Stop in the green arch to start.' },
   jobs: { title: 'Jobs', about: 'Runs against the clock for stars. Talk to whoever is hiring.' },
   town: { title: 'Around town', about: 'Things to do at your own pace, any time.' },
@@ -38,6 +39,7 @@ export const giverRows: Record<GiverId, { section: SectionId; name: string }> = 
   ortiz: { section: 'jobs', name: 'Police missions · Sergeant Ortiz' },
   mara: { section: 'jobs', name: 'Seaplane tours · Captain Mara' },
   jo: { section: 'jobs', name: 'Cargo drops · Jo' },
+  dot: { section: 'boats', name: 'Sugar run and races · Grandma Dot' },
   maya: { section: 'town', name: 'Find Biscuit · Maya' },
 };
 
@@ -255,6 +257,7 @@ export function activityList({ world, layout, activities, story, objective, plan
     wren: () => medals('wren'),
     kestrel: () => medals('kestrel'),
     swift: () => medals('swift'),
+    dot: () => (map.courses.some((c) => c.craft === 'speedboat') ? medals('dot') : ''),
     gio: () => (progress().pizzas.delivered ? `${progress().pizzas.delivered} delivered` : ''),
     lou: () => (progress().taxi.runs ? plural(progress().taxi.runs, 'fare') : ''),
     dana: () => (progress().ambulance.runs ? `${progress().ambulance.runs} rescued` : ''),
@@ -268,7 +271,7 @@ export function activityList({ world, layout, activities, story, objective, plan
     maya: () => (progress().rescues ? `Found ${plural(progress().rescues, 'time')}` : ''),
   };
 
-  function medals(id: 'wren' | 'kestrel' | 'swift') {
+  function medals(id: keyof typeof instructorCraft) {
     const courses = map.courses.filter((c) => c.craft === instructorCraft[id]);
     return `${courses.filter((c) => progress().challenges[c.id]?.medal).length} of ${courses.length} medals`;
   }
@@ -356,6 +359,7 @@ export function activityList({ world, layout, activities, story, objective, plan
     story: [storyRow],
     park: parkRows,
     flight: givers('flight'),
+    boats: givers('boats'),
     trials: trialRows,
     jobs: givers('jobs'),
     town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces],

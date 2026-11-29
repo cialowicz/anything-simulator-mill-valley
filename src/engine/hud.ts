@@ -362,6 +362,7 @@ export function createHud(
       else if (c.burnt) prompt = 'Burnt out · Delete to tow';
       else if (game.car && self.retry()) prompt = 'R · Race again';
       else if (game.boat && game.boat.body.up.y < 0.6) prompt = 'R · Turn the boat upright';
+      else if (game.boat && self.retry()) prompt = 'R · Go again';
       else if (game.boat && Math.abs(p.speed) > 4) prompt = 'E · Jump in the water';
       else if (game.car && Math.abs(p.speed) > 4) prompt = 'E · Jump out (ouch!)';
       else if (plane && self.retry()) prompt = 'R · Fly again';
