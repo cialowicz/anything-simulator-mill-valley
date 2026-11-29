@@ -94,8 +94,8 @@ function inSight(at: Place, person: Point) {
 describe('the activities tab’s rows', () => {
   const { sections, rows, row } = setUp();
 
-  it('lists six sections in order, each saying what it is', () => {
-    expect(sections.map((s) => s.title)).toEqual(['Main story', 'Mesozoic Mountain', 'Flight challenges', 'Time trials', 'Jobs', 'Around town']);
+  it('lists seven sections in order, each saying what it is', () => {
+    expect(sections.map((s) => s.title)).toEqual(['Main story', 'Mesozoic Mountain', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town']);
     for (const s of sections) {
       expect(s.about.length, s.title).toBeGreaterThan(20);
       expect(s.rows.length, s.title).toBeGreaterThan(0);
@@ -112,7 +112,7 @@ describe('the activities tab’s rows', () => {
 
   it('reaches every time trial and flight challenge', () => {
     for (const t of map.trials) expect(row(`trial-${t.id}`).name).toBe(t.name);
-    const instructors = { glider: 'wren', gyro: 'kestrel', jetpack: 'swift' };
+    const instructors = { glider: 'wren', gyro: 'kestrel', jetpack: 'swift', speedboat: 'dot' };
     for (const c of map.courses) expect(row(instructors[c.craft]).button(), c.name).toBe('Go');
   });
 

@@ -1,17 +1,18 @@
 // Flight challenges (specs/43-flight-challenges.md): short flying tests for one small aircraft
 // each, with rings to fly through, balloons to pop, thermals to ride, a climb goal or a target
-// to land on, scored to 100 points and medals. This module holds the courses and the rules;
-// the activities run them in the game.
+// to land on, scored to 100 points and medals. And the speedboat challenges
+// (specs/47-speedboat-challenges.md): buoy gates to race through and sugar to deliver. This
+// module holds the courses and the rules; the activities run them in the game.
 import type { MillValley } from '../world/map';
 import type { Lookout } from '../world/lookout';
 import type { AirSpec } from './air';
 import type { Medal } from './activities';
 
-export type ChallengeId = 'lookoutGlide' | 'thermalClimb' | 'coastRun' | 'bayCircuit' | 'marshSweep' | 'fortBakerRun' | 'runwayRings' | 'bayBalloons' | 'ridgeHop';
-export const challengeIds: readonly ChallengeId[] = ['lookoutGlide', 'thermalClimb', 'coastRun', 'bayCircuit', 'marshSweep', 'fortBakerRun', 'runwayRings', 'bayBalloons', 'ridgeHop'];
+export type ChallengeId = 'lookoutGlide' | 'thermalClimb' | 'coastRun' | 'bayCircuit' | 'marshSweep' | 'fortBakerRun' | 'runwayRings' | 'bayBalloons' | 'ridgeHop' | 'sugarRun' | 'slalom' | 'goldenGate';
+export const challengeIds: readonly ChallengeId[] = ['lookoutGlide', 'thermalClimb', 'coastRun', 'bayCircuit', 'marshSweep', 'fortBakerRun', 'runwayRings', 'bayBalloons', 'ridgeHop', 'sugarRun', 'slalom', 'goldenGate'];
 
-/** The aircraft a challenge is flown in, by its vehicle id (the jet pack's is 'jetpack'). */
-export type ChallengeCraft = 'glider' | 'gyro' | 'jetpack';
+/** What a challenge is done in: an aircraft, by its vehicle id (the jet pack's is 'jetpack'), or the speedboat. */
+export type ChallengeCraft = 'glider' | 'gyro' | 'jetpack' | 'speedboat';
 
 /** A hoop standing across the route: its middle, the way through it (a level unit vector) and its radius inside. */
 export interface Ring {
@@ -33,6 +34,8 @@ export interface Course {
   id: ChallengeId;
   name: string;
   craft: ChallengeCraft;
+  /** The vehicle's id, where it isn't the craft's name (which speedboat). */
+  vehicle?: string;
   level: 1 | 2 | 3;
   /** What the instructor says about it. */
   briefing: string;
@@ -45,8 +48,8 @@ export interface Course {
   target?: Point3 & { radius: number };
   /** A height to reach, m above the sea. */
   climb?: number;
-  /** Points for each part; they add up to 100. */
-  parts: { rings: number; balloons: number; climb: number; time: number; landing: number };
+  /** Points for each part; they add up to 100. `sugar` is the share of it delivered unspilled. */
+  parts: { rings: number; balloons: number; climb: number; time: number; landing: number; sugar?: number };
   /** Seconds: full time points at or under it. */
   par: number;
 }
@@ -81,7 +84,18 @@ export const challengeRules = {
   parSpeed: 13,
   /** R starts it again for this long after a run ends, s. */
   again: 30,
+  /** A buoy gate's half width, m, the finish's radius off a dock, and stopped there means under this, m/s. */
+  gate: 14,
+  dock: 25,
+  boatStopped: 2,
 };
+
+/**
+ * The powdered sugar (specs/47-speedboat-challenges.md#the-sugar): it spills while the boat's
+ * acceleration, smoothed over `smooth` s, is over `limit` m/s², losing `rate` of the load a
+ * second for each m/s² over.
+ */
+export const sugarRules = { limit: 6, rate: 0.012, smooth: 0.2 };
 
 /** A medal for a score, if it earns one. */
 export function medalFor(total: number): Medal | null {
@@ -97,6 +111,8 @@ export interface Outcome {
   time: number | null;
   /** Where it first touched down, from the target's middle, and how fast it was sinking. */
   landing: { distance: number; sink: number } | null;
+  /** The share of the sugar delivered. */
+  sugar?: number;
 }
 
 export interface Parts {
@@ -105,6 +121,7 @@ export interface Parts {
   climb: number;
   time: number;
   landing: number;
+  sugar: number;
   total: number;
 }
 
@@ -120,12 +137,15 @@ export function scoreParts(course: Course, o: Outcome): Parts {
   const time = o.time === null ? 0 : p.time * Math.min(1, Math.max(0, 2 - o.time / course.par));
   const radius = course.target?.radius ?? r.target;
   const landing = o.landing ? p.landing * Math.max(0, 1 - o.landing.distance / radius) * (o.landing.sink < r.soft ? 1 : r.firm) : 0;
-  const parts = { rings: tenth(rings), balloons: tenth(balloons), climb: tenth(climb), time: tenth(time), landing: tenth(landing) };
-  return { ...parts, total: Math.round(rings + balloons + climb + time + landing) };
+  const sugar = (p.sugar ?? 0) * (o.sugar ?? 0);
+  const parts = { rings: tenth(rings), balloons: tenth(balloons), climb: tenth(climb), time: tenth(time), landing: tenth(landing), sugar: tenth(sugar) };
+  return { ...parts, total: Math.round(rings + balloons + climb + time + landing + sugar) };
 }
 
 export interface Ended {
-  reason: 'landed' | 'crashed' | 'climbed' | 'time';
+  reason: 'landed' | 'crashed' | 'climbed' | 'time' | 'finished' | 'delivered';
+  /** The share of the sugar left, for the sugar run. */
+  sugar?: number;
   parts: Parts;
   total: number;
   medal: Medal | null;
@@ -143,6 +163,8 @@ export interface Flown {
   crashed: boolean;
   /** How fast it was sinking before the step, m/s. */
   sink: number;
+  /** Its velocity, m/s (the speedboat's, for how it's thrown about). */
+  velocity?: Point3;
 }
 
 /** A challenge being flown. */
@@ -154,6 +176,11 @@ export class ChallengeRun {
   popped = new Set<number>();
   climbed = false;
   ended: Ended | null = null;
+  /** The share of the sugar still in its sacks. */
+  sugar = 1;
+  /** The velocity last step, and the boat's acceleration smoothed. */
+  private moving: Point3 | null = null;
+  private jolt = { x: 0, y: 0, z: 0 };
   /** Seconds in the air since last on the ground. */
   private aloft = 0;
   private flown = false;
@@ -177,6 +204,7 @@ export class ChallengeRun {
     c.balloons.forEach((b, i) => {
       if (!this.popped.has(i) && segmentDistance(b, s.from, s.to) <= challengeRules.balloon) this.popped.add(i);
     });
+    if (c.craft === 'speedboat') return this.sail(dt, s);
     if (s.crashed) return this.end('crashed');
     if (c.climb !== undefined && !this.climbed && s.to.y >= c.climb) {
       this.climbed = true;
@@ -193,6 +221,34 @@ export class ChallengeRun {
     if (this.clock > 2 * c.par + challengeRules.overtime) return this.end('time');
   }
 
+  /** A step on the water: the sugar shaken, and the finish, by a dock or through the last gate. */
+  private sail(dt: number, s: Flown) {
+    const c = this.course;
+    // Capsized: whatever was aboard is in the bay.
+    if (s.crashed) {
+      this.sugar = 0;
+      return this.end('crashed');
+    }
+    if (c.parts.sugar && s.velocity && dt > 0) this.shake(dt, s.velocity);
+    const t = c.target;
+    if (t) {
+      if (Math.hypot(s.to.x - t.x, s.to.z - t.z) <= t.radius && s.speed < challengeRules.boatStopped) return this.end('delivered');
+    } else if (this.next >= c.rings.length) return this.end('finished');
+    if (this.clock > 2 * c.par + challengeRules.overtime) return this.end('time');
+  }
+
+  /** Spills sugar while the boat is thrown about harder than it can take. */
+  private shake(dt: number, v: Point3) {
+    const r = sugarRules;
+    const was = this.moving;
+    this.moving = { x: v.x, y: v.y, z: v.z };
+    if (!was) return;
+    const k = 1 - Math.exp(-dt / r.smooth);
+    for (const axis of ['x', 'y', 'z'] as const) this.jolt[axis] += ((v[axis] - was[axis]) / dt - this.jolt[axis]) * k;
+    const over = Math.hypot(this.jolt.x, this.jolt.y, this.jolt.z) - r.limit;
+    if (over > 0) this.sugar = Math.max(0, this.sugar - r.rate * over * dt);
+  }
+
   /** The landing so far: where it touched down, from the target. */
   private landing() {
     const t = this.course.target;
@@ -203,15 +259,18 @@ export class ChallengeRun {
   private end(reason: Ended['reason']) {
     const landing = reason === 'landed' ? this.landing() : null;
     const onTarget = landing !== null && landing.distance < (this.course.target?.radius ?? challengeRules.target);
-    const timed = reason === 'climbed' || (reason === 'landed' && onTarget);
+    const timed = reason === 'climbed' || reason === 'finished' || reason === 'delivered' || (reason === 'landed' && onTarget);
+    const carried = this.course.parts.sugar ? this.sugar : undefined;
     const parts = scoreParts(this.course, {
       rings: this.ringsFlown,
       balloons: this.popped.size,
       climbed: this.climbed,
       time: timed ? this.clock : null,
       landing: onTarget ? landing : null,
+      // Only what gets there counts.
+      sugar: reason === 'delivered' ? this.sugar : 0,
     });
-    this.ended = { reason, parts, total: parts.total, medal: medalFor(parts.total), time: this.clock };
+    this.ended = { reason, parts, total: parts.total, medal: medalFor(parts.total), time: this.clock, ...(carried !== undefined ? { sugar: carried } : {}) };
   }
 }
 
@@ -252,12 +311,12 @@ const windFrom = (bearing: number, speed: number) => {
 };
 
 /** Rings through points in order, each facing from the point before it to the one after. */
-function ringsThrough(points: Point3[], before: { x: number; z: number }, after: { x: number; z: number }): Ring[] {
+function ringsThrough(points: Point3[], before: { x: number; z: number }, after: { x: number; z: number }, radius = challengeRules.ring): Ring[] {
   return points.map((p, i) => {
     const a = i ? points[i - 1] : before,
       b = i < points.length - 1 ? points[i + 1] : after;
     const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-    return { ...p, dx: (b.x - a.x) / l, dz: (b.z - a.z) / l, radius: challengeRules.ring };
+    return { ...p, dx: (b.x - a.x) / l, dz: (b.z - a.z) / l, radius };
   });
 }
 
@@ -539,6 +598,80 @@ function jetpackCourses(world: MillValley): Course[] {
     par: par([start, ...hop, ridge]),
   };
   return [runwayRings, bayBalloons, ridgeHop];
+}
+
+/** Where the speedboat challenges start from, and where Grandma's dock ends. */
+export interface BoatRun {
+  /** The speedboat's vehicle id. */
+  vehicle: string;
+  /** The end of Grandma's dock, and the way it points out over the water (a unit vector). */
+  dock: { x: number; z: number; ux: number; uz: number };
+}
+
+/**
+ * Grandma Dot's three speedboat challenges (specs/47-speedboat-challenges.md#the-challenges),
+ * from the water off Richardson Bay Marina: the sugar run round Belvedere to her dock, her
+ * slalom across the upper bay, and her dash down the Sausalito waterfront to Horseshoe Cove.
+ */
+export function boatCourses(world: MillValley, boat: BoatRun): Course[] {
+  const r = challengeRules;
+  const at = (x: number, z: number): Point3 => ({ x, y: world.waterLevel, z });
+  // Off the marina's dock, in open water, facing down the bay (east).
+  const start = { x: 3790, z: 3285, yaw: yawFor(90) };
+  const gates = (points: Point3[], after: { x: number; z: number }) => ringsThrough(points, start, after, r.gate);
+  const course = { craft: 'speedboat' as const, vehicle: boat.vehicle, start, balloons: [], air: { thermals: [] } };
+
+  const door = { ...at(boat.dock.x + boat.dock.ux * 15, boat.dock.z + boat.dock.uz * 15), radius: r.dock };
+  const round = [at(4500, 3450), at(5600, 4300), at(6600, 4950), at(7900, 5150), at(8200, 4550)];
+  const sugarRun: Course = {
+    ...course,
+    id: 'sugarRun',
+    name: "Grandma's Sugar Run",
+    level: 1,
+    briefing: "The sugar's aboard at the marina. Bring it round Belvedere to my dock and pull up gently. Easy on the turns, dear: knock it about and it spills!",
+    rings: gates(round, door),
+    target: door,
+    parts: { rings: 0, balloons: 0, climb: 0, time: 40, landing: 0, sugar: 60 },
+    par: Math.round(lengthOf([start, ...round, door]) / 30 + 20),
+  };
+
+  // Ten gates along a line east-south-east over the upper bay, 40 m to either side of it in turn.
+  // (Deep water: there's a shoal to the north.)
+  const from = { x: 4150, z: 3520 },
+    to = { x: 5850, z: 4080 };
+  const length = Math.hypot(to.x - from.x, to.z - from.z);
+  const u = { x: (to.x - from.x) / length, z: (to.z - from.z) / length };
+  const weave = Array.from({ length: 10 }, (_, i) => {
+    const along = 180 * i + 150,
+      side = i % 2 ? -40 : 40;
+    return at(from.x + u.x * along - u.z * side, from.z + u.z * along + u.x * side);
+  });
+  // Its start line is out in the channel, the first gate straight ahead of it.
+  const line = { x: from.x - u.x * 120, z: from.z - u.z * 120, yaw: yawFor((Math.atan2(u.x, -u.z) * 180) / Math.PI) };
+  const slalom: Course = {
+    ...course,
+    start: line,
+    id: 'slalom',
+    name: "Dot's Slalom",
+    level: 2,
+    briefing: 'My old race course from the summer of sixty-eight: ten gates weaving across the bay. Pass between every pair of buoys, and be quick about it.',
+    rings: ringsThrough(weave, line, at(to.x + u.x * 200, to.z + u.z * 200), r.gate),
+    parts: { rings: 60, balloons: 0, climb: 0, time: 40, landing: 0 },
+    par: Math.round(lengthOf([line, ...weave]) / 28 + 12),
+  };
+
+  const south = [at(4500, 3450), at(5600, 4300), at(6500, 5100), at(6750, 6000), at(6800, 7000), at(6900, 7900), at(6850, 8500)];
+  const goldenGate: Course = {
+    ...course,
+    id: 'goldenGate',
+    name: 'Golden Gate Dash',
+    level: 3,
+    briefing: "My record run, down past the Sausalito waterfront to Horseshoe Cove. Seven gates and no dawdling. Nobody's beaten my time in fifty years.",
+    rings: gates(south, at(6800, 9100)),
+    parts: { rings: 60, balloons: 0, climb: 0, time: 40, landing: 0 },
+    par: Math.round(lengthOf([start, ...south]) / 38 + 10),
+  };
+  return [sugarRun, slalom, goldenGate];
 }
 
 /** A point on the ground. */

@@ -21,6 +21,7 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 - [Activities](#activities)
 - [Jobs](#jobs)
 - [Flight challenges](#flight-challenges)
+- [Speedboat challenges](#speedboat-challenges)
 - [The police](#the-police)
 - [Water and diving](#water-and-diving)
 - [Day, night and weather](#day-night-and-weather)
@@ -202,6 +203,7 @@ Boats wait at docks in the real marinas, each one a fast-travel place: **Schoonm
 - **Running aground:** a boat stops on a beach and can't drive on land. **Delete** tows it back to its dock.
 - **Capsized?** Press **R** to turn it back upright.
 - **Getting off:** at a dock you step out onto it. Out on the water you jump in and swim, and at speed you tumble in.
+- **Challenges:** Grandma Dot, at the Corinthian Yacht Club, has [speedboat challenges](#speedboat-challenges).
 - The HUD points to the nearest marina.
 
 ![A speedboat up on the plane across Richardson Bay, throwing a white wake](screenshots/speedboat.jpg)
@@ -419,6 +421,16 @@ A second hang glider waits on its own launch at **Mayor's Lookout**, on the ridg
 
 Thermals and wind only blow during a challenge; free flights have still air.
 
+## Speedboat challenges
+
+**Grandma Dot** stands at the end of the dock at the **Corinthian Yacht Club** in Tiburon, and she's out of powdered sugar for her famous cookies. Talk to her with **E**, pick a run, and you're at the helm of the speedboat off Richardson Bay Marina. Pass between each pair of buoys, follow the gold beacon, and press **R** to start again or **X** to give up. Medals at 50, 70 and 90 points.
+
+| Challenge | What to do |
+| --- | --- |
+| **Grandma's Sugar Run** | Take the sugar round Belvedere to her dock, about 6 km, and pull up gently beside it. Hard turns, slams and knocks spill it, and only what gets there counts, along with your time. |
+| **Dot's Slalom** | Her race course from the summer of '68: 10 gates weaving across the upper bay. Ease off for the turns. |
+| **Golden Gate Dash** | Her record run: 7 gates down past the Sausalito waterfront to Horseshoe Cove, flat out. |
+
 ## The police
 
 Police cruisers patrol in traffic, two officers guard the **Mill Valley Police Department**, and officers walk the beat downtown. You can take one of the two cruisers parked at the station and run its lights and siren with **L**. A tank and a Humvee from the air base are parked out front too.
@@ -514,7 +526,7 @@ The menu's **Controls** tab lists these too.
 | Horses | **E** gets on and off. **W** trot, **Shift + W** gallop, **S** slow and back, **A/D** or mouse steer, **Space** jump, **2** pistol (the mouse then aims). **C** on foot creeps up quietly. Taming: **Space** again and again. |
 | Jet pack | **E** straps it on at its rack. **Space** full thrust, **Shift** hover, **WASD** lean, mouse turns. **G** on the ground takes it off. **R** flies a challenge again. |
 | Helicopter | **W/S** raise and lower the collective, which holds its setting. Look down to fly forward and up to slow down. The mouse turns it, **A/D** sidestep, and holding **Space** hovers. |
-| Boats | **W** ahead, **S** astern, **A/D** steer. In the sailboat, **W/S** haul the sail in and let it out, and **Space** runs the outboard. **R** turns a capsized boat upright. |
+| Boats | **W** ahead, **S** astern, **A/D** steer. In the sailboat, **W/S** haul the sail in and let it out, and **Space** runs the outboard. **R** turns a capsized boat upright, or starts a challenge again. |
 | Armed vehicles | In a Humvee, tank, Apache or the fire engine, the gun follows your look: click to fire. In the F-16, click fires the Vulcan. **F** fires the Apache's rockets or the F-16's Sidewinder. |
 | Superheroes | **1**, **2**, **3** pick the hero's powers and click uses them; with none picked, click punches. Webshot swings when you look up and hold, Steelsuit flies on a second **Space** in the air, Brooding Benevolent Billionaire glides on **Space** in the air, and Mr. Hangreen leaps when you hold **Space**. **F** calls the Nightcar or the Webcar. |
 | Anywhere | **V** first or third person, **Tab** big map, **J** journal, **P** take a photo, **X** quit an activity or job, **Delete** (Backspace) reset, **M** mute, **N** night vision goggles (if you're wearing them), **Enter** or **T** chat with friends, **Esc** pause. |
@@ -532,7 +544,7 @@ Key by key:
 | **Right-click** | Aim | | |
 | **1 2 3 4 5** | Bat, pistol, shotgun, rifle, RPG (a hero's powers) | | |
 | **Q** or **0** | Put the weapon away | | |
-| **R** | Reload | Race the time trial again (a boat: turn it upright) | Fly a flight challenge again |
+| **R** | Reload | Race the time trial again (a boat: turn it upright, or run a challenge again) | Fly a flight challenge again |
 | **C** | Dive (in water) | | |
 | **H** | | Horn (or bell) | |
 | **L** | | Lights and siren (police cruiser, fire engine) | |

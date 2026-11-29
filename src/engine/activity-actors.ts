@@ -28,6 +28,8 @@ const looks: Record<GiverId, PersonLook> = {
   wren: { skin: 0xd7a27a, hair: 0x6a3b22, shirt: 0xf4f1ea, pants: 0x3b4048, shoes: 0x5a3a24, height: 1.66, build: 0.45, hairStyle: 'ponytail', top: 'jacket', jacket: 0x3f8fd0, glasses: 'sunglasses' },
   // Kestrel the gyro instructor in an orange flight jacket to match the gyrocopter, a cap and a beard.
   kestrel: { skin: 0x9a6644, hair: 0x2a2018, shirt: 0x2a2d31, pants: 0x4a4f55, shoes: 0x1e1a14, height: 1.8, build: 0.6, hairStyle: 'cap', cap: 0x2a2d31, beard: 'stubble', top: 'jacket', jacket: 0xe8742a, glasses: 'sunglasses' },
+  // Grandma Dot with gray curls, glasses, a lavender cardigan and a skirt.
+  dot: { skin: 0xe6bc9c, hair: 0xdcdad6, shirt: 0xf6ecdf, pants: 0x7d6a86, shoes: 0x6a4a3a, height: 1.56, build: 0.65, hairStyle: 'curly', glasses: 'round', top: 'jacket', jacket: 0xb49ad0, bottom: 'skirt', senior: true },
   // Swift the jet pack instructor in a silver-and-red flight suit.
   swift: { skin: 0x5e3b27, hair: 0x15100c, shirt: 0xc8ccd0, pants: 0xc8ccd0, shoes: 0x2a2a2a, height: 1.7, build: 0.45, hairStyle: 'short', top: 'jacket', jacket: 0xc8342a },
 };
@@ -134,7 +136,9 @@ export class ActivityRenderer {
         this.people.set(id, (p = { actor, mark }));
       }
       p.actor.visible = true;
-      p.actor.apply(p.actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: looks[id].height }));
+      // Grandma waves you in while you're bringing her sugar (specs/47-speedboat-challenges.md).
+      const sugar = id === 'dot' && a.running?.kind === 'challenge' && Boolean(a.map.courses[a.running.course].parts.sugar);
+      p.actor.apply(p.actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: looks[id].height, ...(sugar ? { gesture: 'wave' as const } : {}) }));
       p.actor.stand(spot.x, this.ground(spot.x, spot.z), spot.z, spot.yaw);
       p.mark.enabled = a.hasNews(id);
       p.mark.setLocalEulerAngles(0, this.time * 120, 0);

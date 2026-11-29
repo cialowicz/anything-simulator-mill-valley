@@ -361,3 +361,15 @@ describe('shooting while riding', () => {
     }
   });
 });
+
+describe('speedboat challenges', () => {
+  it('offers Retry in a boat while one can be raced again', () => {
+    const boat: TouchSituation = { ...onFoot, mode: 'car', boat: 'power' };
+    expect(touchButtons(boat).map((b) => b.id)).not.toContain('retry');
+    expect(touchButtons({ ...boat, retry: true }).map((b) => b.id)).toContain('retry');
+    // Capsized, the button rights it first.
+    expect(touchButtons({ ...boat, retry: true, capsized: true }).filter((b) => b.id === 'retry')).toMatchObject([{ label: 'Upright' }]);
+    expect(touchPrompt('R · Go again')).toBe('Retry · Go again');
+    expect(touchPrompt('Finished! Dot’s Slalom: 80 points · R to go again')).toBe('Finished! Dot’s Slalom: 80 points · Retry to go again');
+  });
+});

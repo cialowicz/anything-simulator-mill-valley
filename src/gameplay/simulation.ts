@@ -1639,9 +1639,13 @@ export class Simulation {
     }
     const e = this.current;
     const p = e?.physics;
-    if (!e || !(p instanceof Plane) || this.mode !== e.id) return null;
+    if (!e || !(p instanceof Plane || p instanceof Boat) || this.mode !== e.id) return null;
     const b = p.body;
-    return { id: e.id, x: b.position.x, y: b.position.y, z: b.position.z, onGround: p.onGround, crashed: p.crashed, sink: this.sinkBefore, speed: Math.hypot(b.velocity.x, b.velocity.z) };
+    const speed = Math.hypot(b.velocity.x, b.velocity.z);
+    const at = { id: e.id, x: b.position.x, y: b.position.y, z: b.position.z, speed };
+    // A boat's crash is going over (specs/47-speedboat-challenges.md#the-sugar).
+    if (p instanceof Boat) return { ...at, onGround: false, crashed: b.up.y < 0.4, sink: 0, velocity: { x: b.velocity.x, y: b.velocity.y, z: b.velocity.z } };
+    return { ...at, onGround: p.onGround, crashed: p.crashed, sink: this.sinkBefore };
   }
 
   /** How fast your aircraft was sinking before this frame's physics, m/s (what a touchdown is judged by). */
@@ -1650,16 +1654,20 @@ export class Simulation {
   startFlight(id: string, start: { x: number; z: number; yaw: number; y?: number; speed?: number }) {
     if (id === 'jetpack') return this.startJetpack(start);
     const e = this.byId.get(id);
-    if (!e || !(e.physics instanceof Plane)) return false;
+    if (!e || !(e.physics instanceof Plane || e.physics instanceof Boat)) return false;
     if (this.inMatch) return this.message('Not during a match'), false;
     if (this.wanted?.jailed) return this.message('Not from in here'), false;
     if (this.wanted && this.wanted.state !== 'clear') return this.message('Not with the police after you'), false;
     if (this.knockedOut > 0 || this.transfer || this.grabbed) return false;
     if (this.mode !== 'foot' && this.current !== e) this.travel(start);
+    // Off a horse, and the jet pack set down, before boarding.
+    this.horses?.release();
+    if (this.mode === 'foot' && this.jetpack?.worn) this.setPackDown();
     const p = e.physics;
     this.restore(e, start);
     p.place(this.world, start.x, start.z, start.yaw);
-    if (start.y !== undefined) {
+    if (p instanceof Boat) p.controls = { throttle: 0, steer: 0, sail: 0, motor: false };
+    else if (start.y !== undefined) {
       const b = p.body;
       b.position = new V3(start.x, start.y, start.z);
       b.velocity = new V3(-Math.sin(start.yaw), 0, -Math.cos(start.yaw)).scale(start.speed ?? 0);

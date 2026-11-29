@@ -437,6 +437,11 @@ export class BodyDamage {
 export const headlightShadows = { size: 0 };
 
 export class PlayerVehicleActor {
+  /** The model as drawn, for what rides on it (the sacks of sugar). */
+  get root() {
+    return this.rig.root;
+  }
+
   private rig: VehicleRig;
   /** The paint it was built with; a new coat rebuilds the actor. */
   readonly paint: number | undefined;

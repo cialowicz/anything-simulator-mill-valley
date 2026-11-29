@@ -1,6 +1,7 @@
 // What a flight challenge draws (specs/43-flight-challenges.md#whats-in-a-course): its gold
 // rings (the next two bright), red balloons, the bullseye target with a windsock, and each
-// thermal as a tall column of pale motes spiraling up.
+// thermal as a tall column of pale motes spiraling up. A speedboat challenge's buoy gates and
+// finish ride on the water, and its sacks of sugar in the boat (specs/47-speedboat-challenges.md).
 import { Entity, type AppBase, type Mesh } from 'playcanvas';
 import { MeshData, type Vec3 } from '../world/lowpoly';
 import { drapePolygon, type DrapePoint } from '../world/drape';
@@ -77,6 +78,40 @@ function targetModel(t: { x: number; z: number; radius: number }, terrain: Terra
   return m;
 }
 
+/** A gate's inflatable racing buoy, 4.6 m from its waterline to its tip, floating at y = 0. */
+function buoyModel(color: number) {
+  const m = new MeshData();
+  m.blob(0, 0.35, 0, 1.4, 0.9, 1.4, color, 7);
+  m.cylinder([0, 0.8, 0], [0, 2.4, 0], 0.8, 0.55, 8, color);
+  m.cylinder([0, 2.4, 0], [0, 2.9, 0], 0.56, 0.48, 8, 0xf4f1ea);
+  m.cone([0, 2.9, 0], [0, 4.6, 0], 0.48, 8, color);
+  return m;
+}
+
+/** A small marker of the finish off a dock. */
+function markerModel() {
+  const m = new MeshData();
+  m.blob(0, 0.15, 0, 0.35, 0.3, 0.35, { bottom: 0xd23a2c, top: 0xf4f1ea }, 5);
+  return m;
+}
+
+/** A paper sack of powdered sugar, tied at the top, its base at y = 0. */
+function sackModel() {
+  const m = new MeshData();
+  m.box(0, 0.19, 0, 0.36, 0.38, 0.26, 0xf7f4ec, [0.85, 0.8]);
+  m.box(0, 0.41, 0, 0.2, 0.08, 0.1, 0xe9e2d0, [1.3, 1.2]);
+  m.box(0, 0.2, 0.135, 0.26, 0.16, 0.01, 0x3f74c4);
+  m.box(0, 0.2, 0.142, 0.16, 0.05, 0.01, 0xf7f4ec);
+  return m;
+}
+
+/** Where the sacks sit, on the speedboat's bench behind the two seats (the model's frame). */
+const sackSpots: readonly Vec3[] = [
+  [-0.48, 0.9, 2.02],
+  [0, 0.9, 2.08],
+  [0.46, 0.9, 2.0],
+];
+
 export class ChallengeRenderer {
   private meshes = new Map<string, Mesh>();
   /** What's drawn for the course flying now, built when it starts. */
@@ -87,6 +122,9 @@ export class ChallengeRenderer {
     target: Entity | null;
     sock: Entity | null;
     motes: { e: Entity; thermal: number; u: number; a: number; r: number }[];
+    /** Buoys riding the water, and the sacks in the boat. */
+    floats: Entity[];
+    sacks: Entity[];
   } | null = null;
   private time = 0;
 
@@ -112,6 +150,8 @@ export class ChallengeRenderer {
   private build(course: Course) {
     const device = this.app.graphicsDevice;
     const add = (e: Entity) => (this.app.root.addChild(e), e);
+    const boat = course.craft === 'speedboat';
+    const floats: Entity[] = [];
     const rings = course.rings.map((r) => {
       const e = add(new Entity('Challenge ring'));
       e.setPosition(r.x, r.y, r.z);
@@ -121,7 +161,19 @@ export class ChallengeRenderer {
         ['ring-soon', 0xe8a823, false],
         ['ring-later', 0xb9ad8c, false],
       ] as const) {
-        const part = meshEntity(device, key, this.mesh(key, () => ringModel(r.radius, color)), { castShadows: false, material: glow ? glowMaterial() : undefined });
+        const material = glow ? glowMaterial() : undefined;
+        let part: Entity;
+        if (boat) {
+          // A buoy at each side of the gate.
+          const hue = key === 'ring-next' ? 0xffc93a : 0xf0761f;
+          part = new Entity(key);
+          for (const side of [-1, 1]) {
+            const b = meshEntity(device, 'Gate buoy', this.mesh(`buoy-${hue}`, () => buoyModel(hue)), { castShadows: false, material });
+            b.setLocalPosition(side * r.radius, 0, 0);
+            part.addChild(b);
+            floats.push(b);
+          }
+        } else part = meshEntity(device, key, this.mesh(key, () => ringModel(r.radius, color)), { castShadows: false, material });
         part.name = key;
         e.addChild(part);
       }
@@ -134,7 +186,21 @@ export class ChallengeRenderer {
     });
     let target: Entity | null = null,
       sock: Entity | null = null;
-    if (course.target) {
+    if (course.target && boat) {
+      // A ring of small buoys round the finish, where there's water to float them.
+      const t = course.target;
+      target = add(new Entity('Finish buoys'));
+      for (let k = 0; k < 16; k++) {
+        const x = t.x + Math.cos((k / 16) * Math.PI * 2) * t.radius,
+          z = t.z + Math.sin((k / 16) * Math.PI * 2) * t.radius;
+        const wl = this.world.waterLevel;
+        if (wl - this.world.ground(x, z, wl - 1).y < 0.5 || this.world.solid(x, z, 1, wl - 0.5, wl + 1)) continue;
+        const b = meshEntity(device, 'Finish buoy', this.mesh('marker', markerModel), { castShadows: false });
+        b.setLocalPosition(x, wl, z);
+        target.addChild(b);
+        floats.push(b);
+      }
+    } else if (course.target) {
       // Drawn like the roads and a ball field's paint, so it lies on top of them.
       // Just above whatever is drawn there: the grass, or a runway's surface.
       const t0 = course.target;
@@ -156,17 +222,19 @@ export class ChallengeRenderer {
         motes.push({ e, thermal, u: (k * 0.618) % 1, a: k * 2.4, r: 0.15 + 0.6 * ((k * 0.377) % 1) });
       }
     });
-    this.shown = { course, rings, balloons, target, sock, motes };
+    const sacks = course.parts.sugar ? sackSpots.map(() => meshEntity(device, 'Sugar sack', this.mesh('sack', sackModel))) : [];
+    this.shown = { course, rings, balloons, target, sock, motes, floats, sacks };
   }
 
   private clear() {
     const s = this.shown;
     if (!s) return;
-    for (const e of [...s.rings, ...s.balloons, ...s.motes.map((m) => m.e), s.target, s.sock]) e?.destroy();
+    for (const e of [...s.rings, ...s.balloons, ...s.motes.map((m) => m.e), ...s.sacks, s.target, s.sock]) e?.destroy();
     this.shown = null;
   }
 
-  update(dt: number, camera: { x: number; z: number }) {
+  /** `surface` is the water's height at a point, and `boat` your speedboat's model as drawn. */
+  update(dt: number, camera: { x: number; z: number }, surface?: (x: number, z: number) => number, boat?: Entity | null) {
     this.time += dt;
     const r = this.activities.running;
     const course = r?.kind === 'challenge' ? this.activities.map.courses[r.course] : null;
@@ -189,6 +257,22 @@ export class ChallengeRenderer {
       if (!e.enabled) return;
       const b = course.balloons[i];
       e.setPosition(b.x, b.y + Math.sin(this.time * 1.3 + i) * 0.25, b.z);
+    });
+    // Buoys bob on the water.
+    if (surface)
+      for (const b of s.floats) {
+        const p = b.getPosition();
+        if (Math.hypot(p.x - camera.x, p.z - camera.z) < 800) b.setPosition(p.x, surface(p.x, p.z), p.z);
+      }
+    // The sacks ride in the boat, slumping lower as the sugar goes.
+    s.sacks.forEach((e, i) => {
+      if (boat && e.parent !== boat) {
+        boat.addChild(e);
+        e.setLocalPosition(...sackSpots[i]);
+        e.setLocalEulerAngles(0, (i - 1) * 14, 0);
+      }
+      e.enabled = Boolean(boat);
+      e.setLocalScale(1, 0.55 + 0.45 * run.sugar, 1);
     });
     // Thermals: motes rise at the thermal's lift, spiraling, leaning downwind, near you only.
     const wind = course.air.wind;

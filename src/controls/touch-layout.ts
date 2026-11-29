@@ -200,6 +200,8 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     list.push({ id: 'weapon', label: 'Weapon' });
   } else if (s.mode === 'car' && s.boat) {
     if (s.capsized) list.push({ id: 'retry', label: 'Upright', key: 'KeyR', press: 'tap' });
+    // A speedboat challenge R would race again (specs/47-speedboat-challenges.md).
+    else if (s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
   } else if (s.mode === 'car') {
     if (s.mounted) list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
     else if (!s.oneHanded || !s.weapon) list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH', press: 'tap' });
@@ -280,6 +282,8 @@ const promptWords: [RegExp, string][] = [
   [/^A\/D turn · W faster · S slower$/, 'Stick: turn, faster, slower'],
   [/^R · Race again$/, 'Retry · Race again'],
   [/ R to race again$/, ' Retry to race again'],
+  [/^R · Go again$/, 'Retry · Go again'],
+  [/ R to (go|fly) again$/, ' Retry to $1 again'],
   [/ · Space to wake up downtown$/, ' · Jump to wake up downtown'],
   [/^Space · Climb out$/, 'Jump · Climb out'],
   [/^Space · Soothe (.+)! · E jump off$/, 'Soothe · tap again and again to calm $1'],

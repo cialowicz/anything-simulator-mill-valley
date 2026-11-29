@@ -697,11 +697,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     cardFor = r;
     const { ended, course } = r;
     const medal = ended.medal ? ended.medal[0].toUpperCase() + ended.medal.slice(1) : 'No medal';
-    const reason = { landed: 'Landed', crashed: 'Crashed', climbed: 'Climbed', time: 'Out of time' }[ended.reason];
+    const reason = { landed: 'Landed', crashed: course.craft === 'speedboat' ? 'Capsized' : 'Crashed', climbed: 'Climbed', time: 'Out of time', finished: 'Finished', delivered: 'Delivered' }[ended.reason];
     card.querySelector('.title')!.textContent = `${course.name} · ${reason}`;
     const parts = card.querySelector('.parts')!;
     const rows: [string, number, number][] = [
-      ['Rings', ended.parts.rings, course.parts.rings],
+      [course.craft === 'speedboat' ? 'Gates' : 'Rings', ended.parts.rings, course.parts.rings],
+      ['Sugar', ended.parts.sugar, course.parts.sugar ?? 0],
       ['Balloons', ended.parts.balloons, course.parts.balloons],
       ['Climb', ended.parts.climb, course.parts.climb],
       ['Time', ended.parts.time, course.parts.time],
@@ -723,7 +724,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const total = card.querySelector('.total')!;
     total.textContent = `${ended.total} points · ${medal}`;
     total.className = `total ${ended.medal ?? ''}`;
-    card.querySelector('.compare')!.textContent = `${r.compare.replace(/^ · /, '')}${r.compare ? ' · ' : ''}R to fly again`;
+    card.querySelector('.compare')!.textContent = `${r.compare.replace(/^ · /, '')}${r.compare ? ' · ' : ''}R to ${course.craft === 'speedboat' ? 'go' : 'fly'} again`;
   };
   journal.extras = () => {
     const photos = loadPhotos();
@@ -1198,6 +1199,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   let gearbox: { entry: object; box: Gearbox } | null = null,
     trafficBox: { key: string; box: Gearbox } | null = null,
     passengerBox: { key: string; box: Gearbox } | null = null;
+  // The sugar left when it last puffed out of its sacks.
+  let spilled = 1;
   // When the F-16's Vulcan last fired, to keep its buzz going while it does.
   let lastVulcan = -Infinity;
   // Your turret's aim a frame ago, to hear how fast its motor turns it.
@@ -1769,7 +1772,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     sea.update(dt, eye, 150);
     storyActors.update(dt, eye, goal()?.target ?? null);
     activityActors.update(dt, eye, game);
-    challengeActors.update(dt, eye);
+    // A speedboat challenge: buoys on the water, sacks in the boat, and a puff as sugar spills.
+    const run = activities.running?.kind === 'challenge' ? activities.running : null;
+    const sugarBoat = run ? activities.map.courses[run.course].vehicle : undefined;
+    challengeActors.update(dt, eye, (x, z) => game.surfaceAt(x, z), sugarBoat ? (vehicles.get(sugarBoat)?.root ?? null) : null);
+    const left = run?.run.sugar ?? 1;
+    if (run && left < spilled - 0.004 && game.boat) {
+      const at = game.boat.toWorld(new V3(0, 1.4, 2.4));
+      effects.spill(at);
+      spilled = left;
+    } else if (left > spilled || !run) spilled = left;
     jetpackActors.update();
     showCard();
     fireActors.update(dt, eye);

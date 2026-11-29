@@ -1,7 +1,7 @@
 // Where the activities happen: time-trial routes along real roads with their checkpoints and
 // medal times, Maya's park and Biscuit's hiding spots, Chef Gio's pizza place and the houses
 // that order from it, and the photo spots with what to photograph from each.
-import { flightCourses, type Course } from './challenges';
+import { boatCourses, flightCourses, type Course } from './challenges';
 import { Kind, type Edge, type MillValley, type Point } from '../world/map';
 import { clearSpot } from './story-map';
 import { jetpackRackRules, type Layout } from './fleet';
@@ -70,7 +70,9 @@ export interface ActivityMap {
   kestrel: Point & { yaw: number; shop: string };
   /** Swift the jet pack instructor beside the rack at Richardson Bay Airfield; far away without it. */
   swift: Point & { yaw: number; shop: string };
-  /** Every flight challenge, the glider's first; each instructor gives those for their aircraft. */
+  /** Grandma Dot at the end of her dock in Tiburon (specs/47-speedboat-challenges.md); far away without the docks. */
+  dot: Point & { yaw: number; shop: string };
+  /** Every flight and speedboat challenge, the glider's first; each giver offers those for their craft. */
   courses: Course[];
 }
 
@@ -303,7 +305,7 @@ export function photoSpots(world: MillValley): PhotoSpot[] {
  * Everything the activities need from the map; `layout` places the jobs at the seaplane dock and
  * by the C-130 (without it, at the seaplane base's anchor and the airfield's apron).
  */
-export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' | 'seaplaneBase'> & Partial<Pick<Layout, 'places' | 'jetpackRacks'>>): ActivityMap {
+export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' | 'seaplaneBase'> & Partial<Pick<Layout, 'places' | 'jetpackRacks' | 'marinas'>>): ActivityMap {
   const trials = trialPlan.map((p) => buildTrial(world, p)).filter((t): t is Trial => t !== null);
   const centroid = (ring: Point[]) => ({ x: ring.reduce((s, p) => s + p.x, 0) / ring.length, z: ring.reduce((s, p) => s + p.z, 0) / ring.length });
   // Maya: by the playground nearest downtown (but not right where you start).
@@ -418,5 +420,22 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
       z = rack.z + ((arrival.z - rack.z) / d) * jetpackRackRules.swift - ((arrival.x - rack.x) / d) * 1.5;
     swift = { x, z, yaw: Math.atan2(-(arrival.x - x), -(arrival.z - z)), shop: 'Richardson Bay Airfield' };
   }
-  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz, ruiz, wren, kestrel, swift, courses };
+  // Grandma Dot at the end of the Corinthian Yacht Club's dock, and the speedboat at Richardson
+  // Bay Marina that her challenges start in.
+  const marina = (name: string) => layout?.marinas?.find((m) => m.name === name);
+  const hers = marina('Corinthian Yacht Club'),
+    home2 = marina('Richardson Bay Marina');
+  const pier = hers && world.docks?.find((d) => Math.hypot(d.b.x - hers.x, d.b.z - hers.z) < 0.5);
+  const speedboat = home2 && layout?.vehicles.filter((v) => v.model === 'speedboat').sort((a, b) => dist(a, home2) - dist(b, home2))[0];
+  let dot = { x: 1e7, z: 1e7, yaw: 0, shop: '' };
+  if (pier && speedboat && dist(speedboat, home2) < 100) {
+    const length = dist(pier.a, pier.b);
+    const ux = (pier.b.x - pier.a.x) / length,
+      uz = (pier.b.z - pier.a.z) / length;
+    // At the very end, clear of the doors of the boats moored alongside (E would board one
+    // nearer than her), looking out over the water for her sugar.
+    dot = { x: pier.b.x - ux * 0.6, z: pier.b.z - uz * 0.6, yaw: Math.atan2(-ux, -uz), shop: 'the Corinthian Yacht Club' };
+    courses.push(...boatCourses(world, { vehicle: speedboat.id, dock: { x: pier.b.x, z: pier.b.z, ux, uz } }));
+  }
+  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz, ruiz, wren, kestrel, swift, dot, courses };
 }

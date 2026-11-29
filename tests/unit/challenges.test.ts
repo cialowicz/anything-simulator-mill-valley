@@ -287,7 +287,7 @@ describe('on the real map', () => {
       ['bayBalloons', 2, 'jetpack'],
       ['ridgeHop', 3, 'jetpack'],
     ]);
-    for (const c of courses) if (c.target) expect(c.target.radius, c.id).toBe({ glider: 25, gyro: 15, jetpack: 10 }[c.craft]);
+    for (const c of courses) if (c.target) expect(c.target.radius, c.id).toBe({ glider: 25, gyro: 15, jetpack: 10, speedboat: 25 }[c.craft]);
     for (const c of courses) {
       const p = c.parts;
       expect(p.rings + p.balloons + p.climb + p.time + p.landing, c.id).toBe(100);
