@@ -372,6 +372,7 @@ Deathmatch and capture the flag are played in the shared town, in an arena aroun
 - **Running people over.** Your vehicle running into another player on foot at over 4 m/s hits them for 12 for each m/s over 4, and throws them as a townsperson would be. Once a second at most for the same player.
 - **Teams.** In capture the flag, teammates' hits do nothing.
 - **What the server checks.** A hit only counts during a match, from a player who isn't knocked out, on a player of the other team (in capture the flag), within the weapon's range plus 20 m of where the server last had them (300 m for vehicles' weapons), and for no more than 200.
+- **What a device sends.** A hit on a player is never sent as more than 200 (an RPG's direct hit counts as 200 rather than being refused), and a gun fired from a vehicle (not the pistol from a bike or a horse) is sent as the vehicle's, with the vehicle's reach.
 - **Knocked out.** At no health you're knocked out (as anywhere) and your device tells the server who did it: whoever last hit you in the 10 seconds before, if anyone. The chat says "Sam knocked out Leo" (or "Leo was knocked out"). After 3 seconds you come back at a spawn point (in capture the flag, your team's) away from the others where possible, with full health and weapons loaded.
 - **No police.** Nothing done in a match is an offense, and no chase starts.
 
@@ -396,6 +397,7 @@ During a match the HUD shows the time left and the score: in deathmatch, the top
 | Scoring (`match.test.ts`) | A knockout credits the hitter, not a teammate or nobody. Deathmatch ends at 15 knockouts with the winner, or at 10 minutes with the most, or a tie. The end shows for 10 s, then the lobby is back, not ready. |
 | Flags (`match.test.ts`) | A Blue player near the Red flag takes it; near their own base with their flag home, captures it (score 1–0, flags home). A carrier knocked out drops it there; a Red player near it returns it; left alone it returns after 30 s. Three captures win. A carrier who leaves drops it. |
 | Hits (`match.test.ts`) | A hit within range during a match passes on; one from too far, between teammates, by a knocked-out player, outside a match, or over 200 is dropped. |
+| Sending hits (`match-play.test.ts`) | An RPG's 450 goes as 200; a pistol shot on foot as the pistol's; a car's guns as the vehicle's. |
 | On the network (`lobby-server.test.ts`) | One player's hit reaches the other as damage with the shooter's id; their knockout scores for the shooter and is announced. |
 | On the device (`match-play.test.ts`) | A match start puts you at a spawn with full health and weapons loaded. Others' hits hurt you without the grace; at no health you report who did it and come back at a spawn after 3 s. Outside the arena for 5 s knocks you out. Nothing in a match is an offense. |
 | In the browser (e2e) | Two players start capture the flag at Downtown Mill Valley and appear at their bases. Red shoots Blue down and the score shows it; Blue's flag is taken and captured, and the scoreboard reads Red 1 – 0 Blue on both screens. |
