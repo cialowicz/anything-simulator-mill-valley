@@ -26,15 +26,15 @@ export function townSafeAreas(world: MillValley): SafeArea[] {
 
 /**
  * The nearest open spot to `near`, between `min` and `max` meters away: dry, level enough,
- * off the road (unless allowed), out of buildings, and clear of `taken`.
+ * off the road (unless allowed), out of buildings, clear of `taken`, and passing `ok`.
  */
 export function clearSpot(
   world: MillValley,
   near: Place,
   taken: { x: number; z: number; r: number }[],
-  options: { min?: number; max?: number; road?: boolean } = {},
+  options: { min?: number; max?: number; road?: boolean; ok?: (q: Place) => boolean } = {},
 ): Place | null {
-  const { min = 2, max = 40, road = false } = options;
+  const { min = 2, max = 40, road = false, ok } = options;
   for (let r = min; r <= max; r += 1)
     for (let k = 0; k < 24; k++) {
       const a = (k / 24) * Math.PI * 2;
@@ -46,6 +46,7 @@ export function clearSpot(
       if (world.solid(x, z, 0.8, y + 0.2, y + 1.8)) continue;
       if (Math.abs(world.terrain.heightAt(x + 1, z) - world.terrain.heightAt(x - 1, z)) > 0.8) continue;
       if (taken.some((t) => Math.hypot(t.x - x, t.z - z) < t.r)) continue;
+      if (ok && !ok({ x, z })) continue;
       return { x, z };
     }
   return null;

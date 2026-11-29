@@ -1,0 +1,318 @@
+// The Activities tab's list (specs/46-activities-tab.md): what there is to do, how far you've
+// got, and where each button takes you.
+//
+// Keeping it current: a new giver or a new kind of saved progress won't typecheck until it has
+// a row here (`giverRows`, `progressRows`). Anything with neither, like the horses, has to be
+// added by hand in `activityList`.
+import type { MillValley, Place } from '../world/map';
+import { activityRules, clockTime, instructorCraft, type ActivityProgress, type Activities, type GiverId } from './activities';
+import type { ActivityMap } from './activity-map';
+import { standSpot } from './destinations';
+import type { Layout } from './fleet';
+import { missionOrder } from './missions';
+import { characterIds, missionTitles, stepIds, type Story } from './story';
+import { specs } from './vehicles';
+
+export type SectionId = 'story' | 'flight' | 'trials' | 'jobs' | 'town';
+
+/** The sections, in the order the tab lists them. */
+const sectionText: Record<SectionId, { title: string; about: string }> = {
+  story: { title: 'Main story', about: 'The Night Things: monsters are creeping out of the hills, and Mill Valley needs help. Nine missions.' },
+  flight: { title: 'Flight challenges', about: 'Fly rings, pop balloons, climb and land on targets for medals. Each instructor has three.' },
+  trials: { title: 'Time trials', about: 'Race real roads for gold, silver and bronze. Stop in the green arch to start.' },
+  jobs: { title: 'Jobs', about: 'Runs against the clock for stars. Talk to whoever is hiring.' },
+  town: { title: 'Around town', about: 'Things to do at your own pace, any time.' },
+};
+
+/** Everyone who gives an activity: their row and its section, in the order listed. */
+export const giverRows: Record<GiverId, { section: SectionId; name: string }> = {
+  wren: { section: 'flight', name: 'Hang glider · Wren' },
+  kestrel: { section: 'flight', name: 'Gyrocopter · Kestrel' },
+  swift: { section: 'flight', name: 'Jet pack · Swift' },
+  gio: { section: 'jobs', name: 'Pizza deliveries · Chef Gio' },
+  lou: { section: 'jobs', name: 'Taxi · Lou' },
+  dana: { section: 'jobs', name: 'Ambulance · Dana' },
+  ruiz: { section: 'jobs', name: 'Fires · Chief Ruiz' },
+  ortiz: { section: 'jobs', name: 'Police missions · Sergeant Ortiz' },
+  mara: { section: 'jobs', name: 'Seaplane tours · Captain Mara' },
+  jo: { section: 'jobs', name: 'Cargo drops · Jo' },
+  maya: { section: 'town', name: 'Find Biscuit · Maya' },
+};
+
+/** The rows that show each kind of saved progress. */
+export const progressRows: Record<keyof ActivityProgress, (map: ActivityMap) => string[]> = {
+  trials: (map) => map.trials.map((t) => `trial-${t.id}`),
+  rescues: () => ['maya'],
+  pizzas: () => ['gio'],
+  taxi: () => ['lou'],
+  ambulance: () => ['dana'],
+  tours: () => ['mara'],
+  drops: () => ['jo'],
+  fires: () => ['ruiz'],
+  missions: () => ['ortiz'],
+  photos: () => ['photos'],
+  challenges: () => Object.keys(instructorCraft),
+};
+
+/** Places to do things at that have no giver and nothing saved. */
+const placeRows = [
+  { id: 'horses', name: 'Ride and tame horses', place: 'Horse Hill Stables' },
+  { id: 'mesozoic', name: 'Mesozoic Mountain: explore the island park', place: 'Mesozoic Mountain Landing' },
+];
+
+export interface ActivityRow {
+  id: string;
+  name: string;
+  /** How far you've got, or '' when there's nothing to say. */
+  status(): string;
+  /** The button's words, or null when there's nothing left to go to. */
+  button(): string | null;
+  /** Where the button takes you from `from`. */
+  go(from: Point): Place | null;
+  /** The parked vehicle that should be waiting when you arrive. */
+  vehicle?: string;
+}
+
+export interface ActivitySection {
+  id: SectionId;
+  title: string;
+  about: string;
+  rows: ActivityRow[];
+}
+
+type Point = { x: number; z: number };
+
+interface Sources {
+  world: MillValley;
+  layout: Layout;
+  activities: Pick<Activities, 'map' | 'progress'>;
+  story: Pick<Story, 'map' | 'progress'>;
+  /** Where the story wants you now. */
+  objective: () => Point | null;
+  /** Bushes and trunks, so you don't land in them. */
+  plants?: { clutter(x: number, z: number, radius: number): boolean };
+  /** The parks' equipment, to keep off. */
+  pieces?: readonly Point[];
+}
+
+/** Landing by a person: how far off at most, the camera's room behind you, and when a fast-travel place is near enough to use, m. */
+const landing = { within: 22, behind: 7, place: 15 };
+
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+/** The yaw at `from` that faces `to`: forward is (−sin yaw, −cos yaw). */
+const toward = (from: Point, to: Point) => Math.atan2(from.x - to.x, from.z - to.z);
+const facing = (at: Point, to: Point): Place => ({ x: at.x, z: at.z, yaw: toward(at, to) });
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+export function activityList({ world, layout, activities, story, objective, plants, pieces = [] }: Sources): ActivitySection[] {
+  const map = activities.map;
+  const progress = () => activities.progress;
+
+  // Where you land ---------------------------------------------------------------------------
+
+  /** Everyone who stands about: the activity givers and the story's people. */
+  const everyone: Point[] = [...Object.keys(giverRows).map((id) => map[id as GiverId]), ...characterIds.map((id) => story.map.characters[id])];
+  // What to keep off when standing you somewhere.
+  const inTheWay: Point[] = [...pieces, ...everyone];
+
+  const nearestPlace = (q: Point) => layout.places.reduce((best, p) => (dist(p.place, q) < dist(best.place, q) ? p : best)).place;
+
+  /** A car or bike within `margin` m of reaching (x, z). Aircraft stand high enough to see under. */
+  const carAt = (x: number, z: number, margin: number) =>
+    layout.vehicles.some((v) => {
+      const s = specs[v.model];
+      return s.kind === 'car' && Math.hypot(v.x - x, v.z - z) <= Math.max(s.length, s.width) / 2 + margin;
+    });
+
+  /** Walking straight at them from `q`, they're the first person E reaches, not a neighbor. */
+  const meets = (q: Point, person: Point) => {
+    const d = dist(q, person);
+    for (let s = 0; s <= d; s += 0.25) {
+      const at = { x: q.x + ((person.x - q.x) * s) / d, z: q.z + ((person.z - q.z) * s) / d };
+      const reached = everyone.filter((p) => dist(p, at) <= activityRules.talk);
+      if (reached.length) return reached.every((p) => dist(person, at) <= dist(p, at));
+    }
+    return true;
+  };
+
+  /** Nothing between the camera behind `q` and the person, and no car door in reach of `q`. */
+  const inView = (q: Point, person: Point) => {
+    const yaw = toward(q, person),
+      y = world.ground(q.x, q.z, 1e4).y;
+    if (carAt(q.x, q.z, 2.6)) return false;
+    for (let d = -landing.behind; d < dist(q, person) - 1; d++) {
+      const x = q.x - Math.sin(yaw) * d,
+        z = q.z - Math.cos(yaw) * d;
+      if (world.solid(x, z, 0.6, y + 1, y + 2.5) || plants?.clutter(x, z, 0.5) || (d <= 0 && carAt(x, z, 0.3))) return false;
+    }
+    return true;
+  };
+
+  const standable = (q: Point) => {
+    const y = world.ground(q.x, q.z, 1e4).y;
+    return y >= world.waterLevel + 0.4 && !world.solid(q.x, q.z, 0.8, y + 0.2, y + 1.8) && !plants?.clutter(q.x, q.z, 0.8);
+  };
+
+  /** No wall or trunk between `q` and the person. */
+  const inSight = (q: Point, person: Point) => {
+    const d = dist(q, person);
+    for (let s = 0; s < d - 1; s += 0.5) {
+      const x = q.x + ((person.x - q.x) * s) / d,
+        z = q.z + ((person.z - q.z) * s) / d,
+        y = world.ground(x, z, 1e4).y;
+      if (world.solid(x, z, 0.2, y + 1, y + 1.7) || plants?.clutter(x, z, 0.2)) return false;
+    }
+    return true;
+  };
+
+  /**
+   * In a tight spot, with no room for the camera's view: the nearest place to stand that sees
+   * them, in front of them (they face the street) if possible, road or slope as it may be.
+   */
+  const faceToFace = (person: Point & { yaw?: number }) => {
+    const front = person.yaw ?? 0;
+    for (const d of [4, 3.5, 3, 5, 6, 8])
+      for (const turn of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8]) {
+        const a = front + (turn * Math.PI) / 8;
+        const q = { x: person.x - Math.sin(a) * d, z: person.z - Math.cos(a) * d };
+        if (standable(q) && inSight(q, person) && meets(q, person) && !carAt(q.x, q.z, 2)) return q;
+      }
+    return null;
+  };
+
+  /** A few steps from `person`, facing them: at a fast-travel place right by them, or a clear spot. */
+  const besidePerson = (person: Point & { yaw?: number }): Place => {
+    const place = nearestPlace(person);
+    if (dist(place, person) <= landing.place) {
+      // There, or a little to one side of it if something's in the way of the view.
+      const yaw = toward(place, person);
+      for (const aside of [0, 2, -2, 4, -4]) {
+        const q = { x: place.x + Math.cos(yaw) * aside, z: place.z - Math.sin(yaw) * aside };
+        if (dist(q, person) > activityRules.talk && standable(q) && inView(q, person) && meets(q, person)) return facing(q, person);
+      }
+    }
+    // Clear of the jet pack racks too, so E talks rather than straps one on.
+    const options = { avoid: [person, ...(layout.jetpackRacks ?? [])] };
+    const spot =
+      standSpot(world, person, landing.within, layout.vehicles, inTheWay, plants, { ...options, ok: (q) => inView(q, person) && meets(q, person) }) ??
+      faceToFace(person) ??
+      standSpot(world, person, landing.within, layout.vehicles, inTheWay, plants, { ...options, ok: (q) => inSight(q, person) && meets(q, person) });
+    return facing(spot ?? place, person);
+  };
+
+  /** The nearest point at least `from` m from `q` that you can stand on, level or not. */
+  const anywhereBy = (q: Point, from: number) => {
+    for (let r = from; r <= landing.within; r += 1)
+      for (let k = 0; k < 16; k++) {
+        const p = { x: q.x + Math.cos((k * Math.PI) / 8) * r, z: q.z + Math.sin((k * Math.PI) / 8) * r };
+        if (standable(p)) return p;
+      }
+    return q;
+  };
+
+  /** Within a photo's reach of its spot, clear of its camera, facing what to photograph. */
+  const atPhotoSpot = (spot: ActivityMap['photos'][number]) =>
+    facing(standSpot(world, spot, landing.within, layout.vehicles, inTheWay, plants, { avoid: [spot] }) ?? anywhereBy(spot, 3), spot.subject);
+
+  /** Beside a parked car's door: the driver's side if there's room. */
+  const besideCar = (car: { x: number; z: number; yaw: number }): Place => {
+    const side = (turn: number) => ({ x: car.x - Math.cos(car.yaw + turn) * 2.6, z: car.z + Math.sin(car.yaw + turn) * 2.6 });
+    const spots = [0, Math.PI, Math.PI / 2, -Math.PI / 2].map(side);
+    return facing(spots.find(standable) ?? spots[0], car);
+  };
+
+  // The rows ---------------------------------------------------------------------------------
+
+  const go = () => 'Go';
+
+  const storyRow: ActivityRow = {
+    id: 'story',
+    name: 'The Night Things',
+    status: () => {
+      const step = story.progress.step;
+      return step === 'done' ? 'Finished' : `Mission ${stepIds.indexOf(step) + 1} of ${stepIds.length - 1} · ${missionTitles[step]}`;
+    },
+    button: () => (story.progress.step === 'done' ? null : 'Continue'),
+    go: () => {
+      const goal = story.progress.step === 'done' ? null : objective();
+      if (!goal) return null;
+      // Beside whoever to talk to; for a mission out in the field, the nearest place to start from.
+      const who = characterIds.find((id) => dist(story.map.characters[id], goal) < 0.5);
+      return who ? besidePerson(story.map.characters[who]) : nearestPlace(goal);
+    },
+  };
+
+  const giverStatus: Record<GiverId, () => string> = {
+    wren: () => medals('wren'),
+    kestrel: () => medals('kestrel'),
+    swift: () => medals('swift'),
+    gio: () => (progress().pizzas.delivered ? `${progress().pizzas.delivered} delivered` : ''),
+    lou: () => (progress().taxi.runs ? plural(progress().taxi.runs, 'fare') : ''),
+    dana: () => (progress().ambulance.runs ? `${progress().ambulance.runs} rescued` : ''),
+    ruiz: () => (progress().fires.runs ? `${progress().fires.runs} put out` : ''),
+    ortiz: () => {
+      const won = missionOrder.reduce((sum, id) => sum + progress().missions[id], 0);
+      return won ? `${won} won` : '';
+    },
+    mara: () => (progress().tours.runs ? `${progress().tours.runs} flown` : ''),
+    jo: () => (progress().drops.runs ? `${progress().drops.runs} dropped` : ''),
+    maya: () => (progress().rescues ? `Found ${plural(progress().rescues, 'time')}` : ''),
+  };
+
+  function medals(id: 'wren' | 'kestrel' | 'swift') {
+    const courses = map.courses.filter((c) => c.craft === instructorCraft[id]);
+    return `${courses.filter((c) => progress().challenges[c.id]?.medal).length} of ${courses.length} medals`;
+  }
+
+  const giverRow = (id: GiverId): ActivityRow => {
+    let spot: Place | null = null;
+    return { id, name: giverRows[id].name, status: giverStatus[id], button: go, go: () => (spot ??= besidePerson(map[id])) };
+  };
+
+  const trialRows = map.trials.map((t): ActivityRow => {
+    const vehicle = `trial-${t.id}-car`;
+    const car = layout.vehicles.find((v) => v.id === vehicle);
+    return {
+      id: `trial-${t.id}`,
+      name: t.name,
+      status: () => {
+        const rec = progress().trials[t.id];
+        return rec ? `${rec.medal ? capital(rec.medal) : 'No medal'} · ${clockTime(rec.best)}` : 'Not raced';
+      },
+      button: go,
+      go: () => (car ? besideCar(car) : nearestPlace(t.start)),
+      ...(car ? { vehicle } : {}),
+    };
+  });
+
+  const untaken = () => map.photos.filter((p) => !progress().photos.includes(p.id));
+  const photoRow: ActivityRow = {
+    id: 'photos',
+    name: 'Photo spots',
+    status: () => `${map.photos.length - untaken().length} of ${map.photos.length}`,
+    button: () => (untaken().length ? 'Nearest new spot' : null),
+    go: (from) => {
+      const left = untaken();
+      return left.length ? atPhotoSpot(left.reduce((best, p) => (dist(p, from) < dist(best, from) ? p : best))) : null;
+    },
+  };
+
+  const atPlaces = placeRows.flatMap(({ id, name, place }): ActivityRow[] => {
+    const found = layout.places.find((p) => p.name === place)?.place;
+    return found ? [{ id, name, status: () => '', button: go, go: () => found }] : [];
+  });
+
+  // Someone the map couldn't place is left far off it, and has no row.
+  const givers = (section: SectionId) =>
+    (Object.keys(giverRows) as GiverId[]).filter((id) => giverRows[id].section === section && map[id].x < 1e6).map(giverRow);
+
+  const rows: Record<SectionId, ActivityRow[]> = {
+    story: [storyRow],
+    flight: givers('flight'),
+    trials: trialRows,
+    jobs: givers('jobs'),
+    town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces],
+  };
+  return (Object.keys(sectionText) as SectionId[]).map((id) => ({ id, ...sectionText[id], rows: rows[id] })).filter((s) => s.rows.length);
+}

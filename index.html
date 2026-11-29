@@ -71,11 +71,13 @@
             <button id="join" type="button" class="secondary" hidden>Join game</button>
           </div>
           <div class="menu-tabs" role="tablist" aria-label="Menu">
+            <button type="button" role="tab" id="tab-activities" data-tab="activities" aria-controls="panel-activities" aria-selected="false" tabindex="-1">Activities</button>
             <button type="button" role="tab" id="tab-play" data-tab="play" aria-controls="panel-play" aria-selected="true">Play</button>
             <button type="button" role="tab" id="tab-you" data-tab="you" aria-controls="panel-you" aria-selected="false" tabindex="-1">You</button>
             <button type="button" role="tab" id="tab-settings" data-tab="settings" aria-controls="settings-panel" aria-selected="false" tabindex="-1">Settings</button>
             <button type="button" role="tab" id="tab-controls" data-tab="controls" aria-controls="panel-controls" aria-selected="false" tabindex="-1">Controls</button>
           </div>
+          <section class="menu-panel" role="tabpanel" id="panel-activities" data-tab="activities" aria-labelledby="tab-activities" hidden></section>
           <section class="menu-panel" role="tabpanel" id="panel-play" data-tab="play" aria-labelledby="tab-play">
             <label id="start-label" class="directions">Start at
               <select id="start-at"></select>

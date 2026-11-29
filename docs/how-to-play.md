@@ -30,7 +30,7 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 
 ## Getting started
 
-The start menu has four tabs: **Play**, **You**, **Settings** and **Controls**.
+The start menu has five tabs: [**Activities**](#activities), **Play**, **You**, **Settings** and **Controls**.
 
 1. In the **You** tab, click **Character** to make your character: name, skin, height, build, hair, facial hair, glasses, clothes and [army gear](#army-gear). **Surprise me** picks something random. Under **Play as**, choose to play as yourself or a [superhero](#superheroes).
 2. In the **Play** tab, pick where to start in **Start at** (downtown, the trailhead, the airfield, the air base, Hawk Hill, the beach towns…). Then click **Play**. The mouse is captured so you can look around. **Esc** lets it go and pauses.
@@ -318,6 +318,8 @@ Bikes can get repairs and paint, but no weapons or armor.
 
 ## Activities
 
+The menu's **Activities** tab lists everything there is to do, with how far you've got, and a button for each that takes you there: **Go** puts you a few steps from the person who gives it (or beside a car waiting at a time trial's start), **Continue** takes you to the next part of the story, and **Nearest new spot** to a photo you haven't taken. It quits whatever you were doing first.
+
 You can do these any time, as often as you like. Only one runs at a time, and **X** quits it.
 
 **Time trials.** Drive into a green start arch in any car or on any bike and stop. After 3-2-1, race through every checkpoint in order. Beat the gold, silver or bronze time for a medal. Once you've set a time, each checkpoint shows how you compare with your best run ("1.2 s ahead of your best"). Press **R** (or **Retry** on a touch screen) to go straight back to the start and race it again, mid-run or for 30 s after the finish.
@@ -448,7 +450,7 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 
   Each has a car waiting nearby (a boat at a marina, a hang glider at the lookouts). The start menu's **Start at** picks one of them to begin from, and remembers it. **Directions** lists them the same way.
 - **Directions** in the pause menu plan a route along the streets or trails to any of those places, or to the nearest ride, with turn-by-turn calls. Without a choice, directions lead to your current goal.
-- You can't fast-travel from inside a vehicle or with the police after you.
+- Fast travel works from inside a vehicle too (you leave it where it is), but not in a match, in jail or with the police after you.
 - **Delete** (or Backspace) resets you or your vehicle if you get stuck.
 
 | | |

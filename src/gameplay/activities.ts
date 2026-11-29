@@ -18,7 +18,7 @@ export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gi
 /** Which job each giver hands out, beyond Maya's and Gio's. */
 const jobOf = { lou: 'taxi', dana: 'ambulance', mara: 'tours', jo: 'drops' } as const;
 /** Which aircraft each flight instructor's challenges are flown in (specs/43-flight-challenges.md). */
-const instructorCraft: Record<Instructor, ChallengeCraft> = { wren: 'glider', kestrel: 'gyro', swift: 'jetpack' };
+export const instructorCraft: Record<Instructor, ChallengeCraft> = { wren: 'glider', kestrel: 'gyro', swift: 'jetpack' };
 type Instructor = 'wren' | 'kestrel' | 'swift';
 const isInstructor = (id: string): id is Instructor => id in instructorCraft;
 

@@ -54,7 +54,7 @@ function reach(model: ModelId) {
  * clear of buildings, plants, park pieces and parked vehicles, 4 m from `avoid`, and, with
  * `street`, within 8 m of a road. `ok` can turn a spot down.
  */
-function standSpot(
+export function standSpot(
   world: MillValley,
   near: Point,
   within: number,

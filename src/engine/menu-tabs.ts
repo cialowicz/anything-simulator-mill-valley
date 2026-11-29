@@ -1,11 +1,12 @@
-// The start and pause menu's tabs (specs/41-menus.md#tabs): Play (Travel when paused), You,
-// Settings and Controls, each showing its own panel. The tab list follows the ARIA pattern:
-// click or arrow keys to switch.
+// The start and pause menu's tabs (specs/41-menus.md#tabs): Activities, Play (Travel when
+// paused), You, Settings and Controls, each showing its own panel. The tab list follows the
+// ARIA pattern: click or arrow keys to switch.
 
-export type MenuTab = 'play' | 'you' | 'settings' | 'controls';
+export type MenuTab = 'activities' | 'play' | 'you' | 'settings' | 'controls';
 
 export function menuTabs(paused: boolean): { id: MenuTab; label: string }[] {
   return [
+    { id: 'activities', label: 'Activities' },
     { id: 'play', label: paused ? 'Travel' : 'Play' },
     { id: 'you', label: 'You' },
     { id: 'settings', label: 'Settings' },
@@ -25,7 +26,8 @@ export function nextTab(ids: readonly MenuTab[], current: MenuTab, key: string):
 
 /**
  * Wires the tab list in `menu`: buttons `[role=tab][data-tab]` show the panels
- * `[role=tabpanel][data-tab]`. Returns `pause(paused)`, which relabels the first tab.
+ * `[role=tabpanel][data-tab]`, Play to start with. Returns `pause(paused)`, which relabels
+ * the Play tab.
  */
 export function bindMenuTabs(menu: HTMLElement) {
   const tabs = [...menu.querySelectorAll<HTMLButtonElement>('[role=tab][data-tab]')];

@@ -66,6 +66,8 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
     await expect(tab('Settings')).toBeFocused();
     await expect(tab('Settings')).toHaveAttribute('aria-selected', 'true');
     await tab('Settings').press('Home');
+    await expect(tab('Activities')).toHaveAttribute('aria-selected', 'true');
+    await tab('Activities').press('ArrowRight');
     await expect(tab('Play')).toHaveAttribute('aria-selected', 'true');
   });
   await expect(page.locator('#menu')).toBeHidden();

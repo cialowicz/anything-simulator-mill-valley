@@ -11,6 +11,7 @@ import { shopSpots } from './shops';
 import { garageSpots } from './garage';
 import { addDestinations } from './destinations';
 import { flightCourses } from './challenges';
+import { trialCars } from './trial-cars';
 import { mesozoicRules } from '../world/mesozoic';
 import { parkPaint } from '../world/models/liveries';
 
@@ -117,6 +118,7 @@ function carSpot(
   arrivals: { x: number; z: number }[],
   plants?: Clutter,
   model?: ModelId,
+  ok?: (x: number, z: number) => boolean,
 ): Place | null {
   // Room for an ordinary car, or more for a big one (a Humvee or a tank), out to 60 m.
   const own = model ? reach(model) : 0;
@@ -143,6 +145,7 @@ function carSpot(
       if (taken.some((o) => Math.hypot(o.x - x, o.z - z) < apart(o))) continue;
       if (arrivals.some((o) => Math.hypot(o.x - x, o.z - z) < 6)) continue;
       if (plants?.clutter(x, z, big ? room + 0.2 : 2.8)) continue;
+      if (ok && !ok(x, z)) continue;
       // Parked facing the place, so you see it as you arrive.
       return { x, z, yaw: Math.atan2(x - near.x, z - near.z) };
     }
@@ -603,6 +606,9 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     const spot = aircraftSpot(world, jetpackRackRules.room, place.near, place.within, vehicles, keepOut, near, plants);
     if (spot) racks.push({ name: place.name, ...spot });
   }
+  // A car by each time trial's gate (specs/46-activities-tab.md#where-you-land). Last, so
+  // nothing else parks differently for it.
+  for (const car of trialCars(world, (near, ok) => carSpot(world, near, vehicles, arrivals, plants, undefined, ok), vehicles, plants)) vehicles.push(car);
   return {
     start: p.start,
     vehicles,
