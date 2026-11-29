@@ -188,6 +188,7 @@
   - [Weapons](specs/18-weapons.md#carrying-and-switching) and hero powers keep their pause between shots across a quick swap.
   - [The cargo plane](specs/27-cargo-plane.md): a car rolling into the hold no longer seats you in the C-130 if you were busted, knocked out or sent elsewhere meanwhile.
   - Townspeople turning a corner or reaching a dead end ease over to their new sidewalk instead of jumping up to 7 m ([living town](specs/06-living-town.md#people)).
+  - After a fast trip the town fills in around where you arrive at once, instead of staying empty for about a minute.
 
 ## In progress
 

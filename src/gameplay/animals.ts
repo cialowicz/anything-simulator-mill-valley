@@ -204,8 +204,10 @@ export class Wildlife {
     return type === 'deer' ? o.herds : type === 'coyote' ? o.packs * (o.night?.() ? 2 : 1) : o.lions;
   }
 
-  /** Fills every population around a point. */
+  /** Fills every population around a point, after letting go of groups too far from it. */
   spawnAll(center: { x: number; z: number }) {
+    for (const g of [...this.groups])
+      if (g.members.every((a) => Math.hypot(a.x - center.x, a.z - center.z) > wildlifeRules.despawn && !a.carried)) this.removeGroup(g);
     for (const type of ['deer', 'coyote', 'lion'] as GroupType[])
       while (this.groups.filter((g) => g.type === type).length < this.wanted(type)) if (!this.spawn(type, center)) break;
   }
