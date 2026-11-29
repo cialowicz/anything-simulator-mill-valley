@@ -143,7 +143,16 @@ A T. rex silhouette, there for one flash and gone. It's a rare scare, never a th
 - At most **3 in a storm**, at least 45 seconds apart.
 - **Far off** (100–170 m) and off to one side of your view, never dead ahead, and at least 15 m off every road and path, so it's never in your way.
 - It lasts **one flash** and doesn't come back to the same spot. Drive within 80 m and it isn't drawn.
-- None while the real T. rex is within 200 m.
+- None while the real T. rex is within 200 m, or is [chasing you](#the-chase).
+
+### The chase
+
+On the crossing, the T. rex comes after your car.
+
+- **When:** once you've been driving for 8 seconds or more after the power cuts, still at least 350 m from Fort McDowell. Once per story.
+- **How:** it bursts out about 35 m **behind** you, roaring, and follows the line you drove, so it never cuts a corner or turns up in front of you. The screen shakes with its footfalls, the HUD says to keep driving, and your companions shout.
+- **Pace:** up to 17 m/s (61 km/h). It tries to stay about 18 m behind: drive steadily and it hangs on your tail, floor it and it falls back, dawdle or stop and it **rams** you (6% damage and a shove), then drops back a moment.
+- **It ends** when you're 90 m ahead of it, after 75 seconds, near Fort McDowell, if it's put to sleep, or if you get out of the car (then it hunts you as usual). It then lets you be for a while.
 
 ## The story: Blackout
 
@@ -153,7 +162,7 @@ Start it at the **ranger post** by the landing (the map board with the park's la
 | --- | --- |
 | Opening day | Visit the ranger huts by Brachiosaur Valley, Triceratops Flats and Stegosaur Ridge, in sunshine |
 | The storm | It breaks as you reach the third: the power fails, the fences drop, a tree comes down across Perimeter Road, and [every dinosaur gets out](#dinosaurs), the T. rex onto your road |
-| The crossing | Get to the generator at Fort McDowell |
+| The crossing | Get to the generator at Fort McDowell, with [the T. rex on your tail](#the-chase) |
 | The generator | Take the fuel can by the hut, fill it, prime it twice and throw three breakers (**E** each, on foot). The HUD says each step and its key, and to get out of your vehicle first. Once the generator is filled, a pack of raptors comes out about 80 m off and prowls toward you. Each breaker lights a lamp on the post |
 | The round-up | The fences are live again, the plant eaters walk home, and the strays (T. rex and raptors) prowl just outside their own paddocks. Go to a paddock with its stray near and, at the fence, **E** throws a flare over it; the stray follows the flare home |
 | The radio | Restore the radio mast on the summit |
@@ -213,6 +222,7 @@ Built in order, each with its checks; playtested together at the end.
 | Predators (`predators.test.ts`) | The T. rex notices a moving player but not a still or hidden one, picks one up and bites, rams a car, can't pick up anyone too heavy, and roars at its fence. Raptors flank and warn before they strike, one at a time, never at someone down or just up. A pteranodon carries someone off and drops them, not from shelter. Compys nip someone still and run from someone running. The mosasaur takes a swimmer and stays in deep water. |
 | Being attacked (`predators.test.ts`) | A T. rex bite ends you, in halves with gore on and with no blood with it off. A raptor draws blood without halving. You wake in the last hut you hid in, or at the landing; hidden, nothing reaches you. A superhero takes more from a T. rex, and Mr. Hangreen can't be grabbed. |
 | Glimpses (`glimpses.test.ts`) | No more than three a storm, 45 s apart, far off to the side, clear of roads and the real T. rex; each lasts one flash and is never drawn close. |
+| The chase (`chase.test.ts`) | It starts only on the crossing, after a few seconds' driving far from the fort, behind you; follows your line, keeps up, rams a stopped car, gives up when left behind, after its time, near the fort or when you get out. |
 | The storm (`storm.test.ts`, `storm-grounding.test.ts`) | It rolls in over 30 s and out over 20 s; strikes flash and thunder follows by distance; it overrides any weather setting and lets go of it. Airplanes and helicopters can't take off; boats can't cross the ring either way. |
 | Blackout (`blackout.test.ts`, `park-story.test.ts`) | Each step happens only in reach and in order, from the ranger post through the tour, storm, generator, round-up, radio and camp to the Apache, which is kept. The T. rex breaks out with the power, raptors once the generator is filled, drifting toward it; a flare over the fence brings a stray home to stay. Only the host ends it on the home network; ending puts the dinosaurs back. |
 | Extras (`park-extras.test.ts`) | Every species has a guide entry; amber lies dry and open outside the paddocks and is collected once; seeing and photographing note the species, only when facing it; feeding and leading the visitor home tick their jobs; it's saved, and anything unreadable starts fresh. |

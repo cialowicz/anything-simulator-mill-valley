@@ -226,7 +226,11 @@ export class TownHost {
     s.police.step(dt, town);
     this.parkStory?.step(
       dt,
-      town.players.map((p) => ({ x: p.x, z: p.z, sheltered: !!p.hidden })),
+      town.players.map((p) => {
+        const pose = this.seats.get(p.id)?.pose;
+        const car = pose?.k === 'ride' && pose.model in specs && specs[pose.model as ModelId].kind === 'car';
+        return { id: p.id, x: p.x, z: p.z, sheltered: !!p.hidden, ...(car ? { driving: Math.abs(p.speed) } : {}) };
+      }),
     );
     for (const k of this.kinds) k.step?.(dt, town);
     // Cars that blew up knock over and damage the NPCs round them; each device hurts its own player.

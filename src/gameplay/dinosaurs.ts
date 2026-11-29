@@ -9,7 +9,7 @@ import { island, type MesozoicPark } from '../world/mesozoic';
 import type { DinoSpecies } from '../world/models/dinosaurs';
 import type { HitWeapon, Target } from './simulation';
 import { inReach, type Town, type TownPlayer } from './town';
-import { compyStep, letGo, mosaStep, predatorRules, pteroStep, raptorStep, rexStep, wander, type Herd } from './predators';
+import { chaseStep, compyStep, endChase, letGo, mosaStep, predatorRules, pteroStep, raptorStep, rexStep, wander, type Chase, type Herd } from './predators';
 
 export type DinoState =
   | 'graze'
@@ -69,6 +69,8 @@ export interface Dino {
   struck: boolean;
   /** Following a flare back into its paddock. */
   lured?: Point | null;
+  /** After a car (the T. rex on the crossing). */
+  chase?: Chase | null;
 }
 
 /** A dinosaur's call, for sound (and, for a T. rex's step, a shake of the camera). */
@@ -281,7 +283,7 @@ export class Dinosaurs implements Herd {
       const x = at.x + (i % 3) * 4,
         z = at.z + Math.floor(i / 3) * 4;
       if (!this.dry(x, z)) return;
-      Object.assign(d, { x, z, y: this.world.ground(x, z, 1e4).y, home, calm: 0, lured: null });
+      Object.assign(d, { x, z, y: this.world.ground(x, z, 1e4).y, home, calm: 0, lured: null, chase: null });
       if (Math.hypot(home.x - x, home.z - z) > dinoRules.roam) {
         d.target = { ...home };
         this.enter(d, 'walk', 60);
@@ -343,6 +345,36 @@ export class Dinosaurs implements Herd {
         d.prey = null;
         this.enter(d, 'walk', 60);
       }
+  }
+
+  /**
+   * The T. rex comes after `prey`'s car along `trail`, the line they drove, from a way back on
+   * it. False if it's asleep.
+   */
+  chase(prey: string, trail: Point[]) {
+    const d = this.dinos.find((q) => q.species === 'rex' && q.state !== 'asleep');
+    if (!d || !trail.length) return false;
+    let i = trail.length - 1,
+      back = 0;
+    while (i > 0 && back < predatorRules.chase.behind) back += Math.hypot(trail[i].x - trail[i - 1].x, trail[i].z - trail[i--].z);
+    const at = trail[i],
+      next = trail[Math.min(trail.length - 1, i + 1)];
+    if (d.holding) d.holding = null;
+    Object.assign(d, { x: at.x, z: at.z, y: this.world.ground(at.x, at.z, 1e4).y, yaw: yawTo(next.x - at.x, next.z - at.z), lured: null, calm: 0 });
+    this.enter(d, 'hunt', 1e6);
+    d.prey = prey;
+    d.chase = { prey, trail: trail.slice(i + 1).map((q) => ({ x: q.x, z: q.z })), time: 0, rest: 0 };
+    this.call(d, 'roar');
+    return true;
+  }
+
+  /** Whose car the T. rex is after, if any. */
+  chasing(): string | null {
+    return this.dinos.find((d) => d.chase)?.chase?.prey ?? null;
+  }
+
+  stopChase() {
+    for (const d of this.dinos) if (d.chase) endChase(this, d);
   }
 
   /** Somewhere for `d` to wander to: in its paddock, near its home, or out in the bay. */
@@ -471,6 +503,7 @@ export class Dinosaurs implements Herd {
       d.timer -= dt;
       d.calm -= dt;
       if (d.state === 'asleep') {
+        d.chase = null;
         if (d.holding) letGo(d, town);
         // A pteranodon put to sleep in the air comes down.
         if (d.species === 'ptero') d.y = Math.max(this.world.ground(d.x, d.z, 1e4).y, d.y - 12 * dt);
@@ -482,8 +515,9 @@ export class Dinosaurs implements Herd {
       }
       // Whatever stopped it holding on, it lets go.
       if (d.holding && d.state !== 'hold' && d.state !== 'carry') letGo(d, town);
+      if (d.chase) chaseStep(this, d, dt, town);
       // On the way home (after a flare, or the power), whatever else is about.
-      if (d.lured) this.homeward(d, dt);
+      else if (d.lured) this.homeward(d, dt);
       else if (plantEaters.includes(d.species)) {
         this.react(d, town, threats);
         this.act(d, dt, town);

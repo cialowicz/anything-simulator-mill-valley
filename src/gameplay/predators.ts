@@ -5,7 +5,7 @@ import { V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import type { Point } from '../world/map';
 import { island } from '../world/mesozoic';
-import type { Dino, DinoState } from './dinosaurs';
+import { dinoRules, type Dino, type DinoState } from './dinosaurs';
 import { aloft, inReach, type Town, type TownPlayer } from './town';
 
 export const predatorRules = {
@@ -59,6 +59,32 @@ export const predatorRules = {
     scared: 180,
     hidden: 30,
     flee: 6,
+  },
+  /** The T. rex after your car on the crossing (specs/45-mesozoic-mountain.md#the-chase). */
+  chase: {
+    /** Seconds of driving before it comes, how fast, and how far from Fort McDowell it won't, m. */
+    delay: 8,
+    speed: 5,
+    from: 350,
+    /** Within this of the fort it's over, m. */
+    fort: 150,
+    /** It appears this far back on your line, and tries to stay about this far behind, m. */
+    behind: 35,
+    gap: 18,
+    /** m/s */
+    min: 7,
+    max: 17,
+    /** Rams within this (m), for this much of the car, then drops back for so long, stood a moment. */
+    reach: 7,
+    ram: 6,
+    recover: 4,
+    pause: 1.5,
+    /** It gives up this far behind (m), or after this long, and then lets you be (s). */
+    lose: 90,
+    time: 75,
+    after: 25,
+    /** Your line is kept every so far, m. */
+    crumb: 2,
   },
   compy: { nip: 4, sense: 14 },
   mosa: { sense: 90, speed: 9, bite: 70, reach: 5, boat: 12 },
@@ -186,6 +212,82 @@ export function rexStep(herd: Herd, d: Dino, dt: number, town: Town) {
       }
       wander(herd, d, dt, 2.4);
     }
+  }
+}
+
+/** A chase: whose car, the line still to run, and how long it has gone on. */
+export interface Chase {
+  prey: string;
+  trail: Point[];
+  time: number;
+  /** Seconds it's still dropping back after a ram. */
+  rest: number;
+}
+
+/** Called off: it stands where it is a moment, and lets you be `calm` seconds. */
+export function endChase(herd: Herd, d: Dino, calm: number = predatorRules.chase.after) {
+  d.chase = null;
+  d.prey = null;
+  d.calm = calm;
+  d.home = { x: d.x, z: d.z };
+  if (d.state !== 'asleep') herd.enter(d, 'roar', 2.5);
+}
+
+/** After your car, along the line you drove: on your tail at speed, ramming you if you dawdle. */
+export function chaseStep(herd: Herd, d: Dino, dt: number, town: Town) {
+  const r = predatorRules.chase;
+  const c = d.chase!;
+  c.time += dt;
+  const p = town.players.find((p) => p.id === c.prey && !p.hidden);
+  // Out of the car, it hunts you as usual.
+  if (p && !p.vehicle) return endChase(herd, d, 2);
+  if (!p || c.time > r.time) return endChase(herd, d);
+  if (dist(c.trail[c.trail.length - 1] ?? d, p) >= r.crumb) c.trail.push({ x: p.x, z: p.z });
+  let gap = 0;
+  let from: Point = d;
+  for (const q of c.trail) {
+    gap += dist(from, q);
+    from = q;
+  }
+  gap += dist(from, p);
+  if (gap > r.lose) return endChase(herd, d);
+  c.rest -= dt;
+  let speed = Math.max(r.min, Math.min(r.max, Math.abs(p.speed) + (gap - r.gap) * 0.5));
+  if (c.rest > r.recover - r.pause) speed = 0;
+  let left = speed * dt;
+  let ran = 0;
+  while (left > 0 && dist(d, p) > r.reach - 1) {
+    const to = c.trail[0] ?? p;
+    const k = dist(d, to);
+    if (k > 1e-3) d.yaw = yawTo(to.x - d.x, to.z - d.z);
+    if (k <= left) {
+      d.x = to.x;
+      d.z = to.z;
+      left -= k;
+      ran += k;
+      if (!c.trail.length) break;
+      c.trail.shift();
+    } else {
+      d.x += ((to.x - d.x) / k) * left;
+      d.z += ((to.z - d.z) / k) * left;
+      ran += left;
+      left = 0;
+    }
+  }
+  d.y = herd.world.ground(d.x, d.z, d.y + 3).y;
+  d.speed = ran / Math.max(dt, 1e-6);
+  if (Math.floor((d.distance + ran) / dinoRules.rexStep) > Math.floor(d.distance / dinoRules.rexStep)) herd.call(d, 'step');
+  d.distance += ran;
+  if (c.rest <= 0 && dist(d, p) < r.reach && inReach(p, d.y, predatorRules.up.rex)) {
+    const dx = p.x - d.x,
+      dz = p.z - d.z;
+    const l = Math.hypot(dx, dz) || 1;
+    d.yaw = yawTo(dx, dz);
+    p.damageVehicle(r.ram);
+    p.shoveVehicle(new V3((dx / l) * 6, 2, (dz / l) * 6));
+    p.thump(9);
+    herd.call(d, 'roar');
+    c.rest = r.recover;
   }
 }
 

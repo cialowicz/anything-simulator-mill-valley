@@ -258,7 +258,8 @@ export class ParkScene {
       }
       if (!this.sim.paused) {
         const at = this.sim.active;
-        this.story.step(dt, [{ x: at.x, z: at.z, sheltered: this.sim.shelter?.kind === 'hut' }]);
+        const car = this.sim.current?.spec.kind === 'car';
+        this.story.step(dt, [{ id: 'me', x: at.x, z: at.z, sheltered: this.sim.shelter?.kind === 'hut', ...(car ? { driving: Math.abs(at.speed) } : {}) }]);
       }
     }
     const stage = this.get('bo:stage') as string;
@@ -309,6 +310,7 @@ export class ParkScene {
   /** Dry island ground, off the roads and paths, with the real T. rex nowhere near. */
   private lurkable(x: number, z: number) {
     const r = glimpseRules;
+    if (this.dinos.chasing() || this.get('bo:chase') === 1) return false;
     if (!onIsland(x, z) || this.world.ground(x, z, 1e4).y <= this.world.waterLevel + 0.5) return false;
     if (this.dinos.dinos.some((d) => d.species === 'rex' && Math.hypot(d.x - x, d.z - z) < r.rex)) return false;
     return !this.world.edges.some((e) => e.points.some((b, i) => i > 0 && closestOnSegment(x, z, e.points[i - 1], b).distance < r.road + e.width / 2));

@@ -47,6 +47,8 @@ export function blackoutState(): Record<string, StateRule> {
     'bo:breakers': { initial: 0 },
     'bo:strays': { initial: 0 },
     'bo:rest': { initial: 0 },
+    /** The T. rex's chase on the crossing: 0 not yet, 1 on, 2 over. */
+    'bo:chase': { initial: 0 },
     /** The fences are live. */
     'park:power': { initial: true },
     'park:storm': { initial: false },
@@ -59,6 +61,9 @@ const within = (a: Point, b: Point, r: number) => Math.hypot(a.x - b.x, a.z - b.
 
 export interface StoryPlayer extends Point {
   sheltered: boolean;
+  /** Which player, and how fast they're driving a car, if they are (m/s). */
+  id?: string;
+  driving?: number;
 }
 
 export interface StoryWorldView {
@@ -205,7 +210,7 @@ export class Blackout {
         return { text: `Opening day: tour the park (${seen} / ${spots.tour.length})`, target: spots.tour[next] ?? null };
       }
       case 'crossing':
-        return { text: 'The power is out! Get to Fort McDowell', target: spots.generator };
+        return { text: s.get('bo:chase') === 1 ? 'The T. rex is behind you! Keep driving to Fort McDowell!' : 'The power is out! Get to Fort McDowell', target: spots.generator };
       case 'generator': {
         if (!s.get('bo:fuel')) return { text: 'Find the fuel can by the ranger hut: walk up to it and press E', target: spots.fuel };
         if (!s.get('bo:fill')) return { text: 'Carry the fuel to the generator and press E to fill it', target: spots.generator };
