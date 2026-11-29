@@ -599,3 +599,22 @@ describe('the F-16', () => {
     expect(roll(specs.f16)).toBeGreaterThan(roll(specs.jet) + 20);
   });
 });
+
+describe('sliding tail-first', () => {
+  // The angle of attack is ±π flying backward, and its rate was taken across that wrap: the
+  // pitch damping saw a jump of 2π in one step and kicked the nose about.
+  it('takes no kick in pitch as the angle of attack crosses ±π', () => {
+    const { plane, world } = cruising(specs.f16, 0);
+    // Sliding backward (nose north, moving south) at 40 m/s, a little below level.
+    plane.body.velocity = new V3(0, -0.5, 40);
+    plane.engine = 0;
+    plane.step(dt, world);
+    const before = plane.body.orientation.unrotate(plane.body.angular).x;
+    // Now a little above level: the angle of attack goes from just under π to just over -π.
+    plane.body.velocity = new V3(0, 0.5, 40);
+    plane.step(dt, world);
+    const after = plane.body.orientation.unrotate(plane.body.angular).x;
+    expect(Math.abs(after - before)).toBeLessThan(0.5);
+  });
+});
+

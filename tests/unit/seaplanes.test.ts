@@ -226,3 +226,18 @@ describe('flying a floatplane in the game', () => {
     expect(game.entry('cub')!.complete).toBe(true);
   });
 });
+
+describe('the floats sliding sideways', () => {
+  // The keel's sideways drag grows with the square of the slide and had no cap: knocked
+  // sideways at 15 m/s, a floatplane was thrown off at hundreds of meters a second.
+  it.each(seaplanes.flatMap((s) => [15, 25].map((v) => [s.name, v, s] as const)))('%s knocked sideways at %d m/s: the slide stays in bounds and dies away', (_, v0, spec) => {
+    const { plane, world } = afloat(spec);
+    run(plane, world, 1, () => ({ throttle: 0 }));
+    const right = plane.body.right;
+    plane.body.velocity = right.scale(v0);
+    let worst = 0;
+    run(plane, world, 2, () => null, () => void (worst = Math.max(worst, plane.body.velocity.length())));
+    expect(worst).toBeLessThan(v0 + 3);
+    expect(Math.abs(plane.body.velocity.dot(right))).toBeLessThan(3);
+  });
+});
