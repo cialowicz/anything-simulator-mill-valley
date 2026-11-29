@@ -118,22 +118,25 @@ export const freshProgress = (): Progress => ({ step: 'meet', sightings: [], ite
 const isCount = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
 
 /** The saved story, or a fresh one if there's nothing readable. */
+/**
+ * The saved story, keeping whatever in it is good and dropping only what isn't: a step that's
+ * been renamed starts the missions over, but the acorns and discoveries stay (one bad field
+ * used to throw the whole save away, and the next save made it so).
+ */
 export function loadProgress(storage: StorageLike | undefined): Progress {
   try {
     const raw = storage?.getItem(storyRules.storageKey);
     if (!raw) return freshProgress();
     const p = JSON.parse(raw);
-    if (!stepIds.includes(p.step)) return freshProgress();
-    if (!Array.isArray(p.sightings) || !p.sightings.every((v: unknown) => isCount(v, 2))) return freshProgress();
-    if (!Array.isArray(p.acorns) || !p.acorns.every((v: unknown) => isCount(v, 999))) return freshProgress();
-    if (!Array.isArray(p.found) || !p.found.every((v: unknown) => typeof v === 'string')) return freshProgress();
-    if (!p.items || !isCount(p.items.goo, 999) || !isCount(p.items.firstAid, storyRules.aid.keep)) return freshProgress();
+    if (typeof p !== 'object' || p === null) return freshProgress();
+    const list = <T>(v: unknown, ok: (x: unknown) => boolean) => [...new Set<T>(Array.isArray(v) ? (v.filter(ok) as T[]) : [])];
+    const count = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? Math.min(v, max) : 0);
     return {
-      step: p.step,
-      sightings: [...new Set<number>(p.sightings)],
-      items: { goo: p.items.goo, firstAid: p.items.firstAid },
-      acorns: [...new Set<number>(p.acorns)],
-      found: [...new Set<string>(p.found)],
+      step: stepIds.includes(p.step) ? p.step : 'meet',
+      sightings: list<number>(p.sightings, (v) => isCount(v, 2)),
+      items: { goo: count(p.items?.goo, 999), firstAid: count(p.items?.firstAid, storyRules.aid.keep) },
+      acorns: list<number>(p.acorns, (v) => isCount(v, 999)),
+      found: list<string>(p.found, (v) => typeof v === 'string'),
     };
   } catch {
     return freshProgress();
@@ -187,7 +190,8 @@ export class Story {
 
   /** Everything to pick up: acorns, first-aid kits and slime samples. */
   get pickups(): Pickup[] {
-    const source = this.remote ? this.remote.goo : (this.world?.goo ?? []);
+    // Slime samples only while the mission wants them.
+    const source = this.progress.step !== 'samples' ? [] : this.remote ? this.remote.goo : (this.world?.goo ?? []);
     const goo = source.map((g): Pickup => ({ id: gooIds + g.id, item: 'goo', x: g.x, z: g.z }));
     return [...this.own, ...goo];
   }
@@ -261,10 +265,10 @@ export class Story {
     this.changed();
   }
 
-  /** Starts the story over (keeping nothing). */
+  /** Starts the story over: the missions and items, keeping the golden acorns and discoveries. */
   reset() {
     this.world?.reset();
-    this.progress = freshProgress();
+    this.progress = { ...freshProgress(), acorns: this.progress.acorns, found: this.progress.found };
     this.placePickups();
     this.changed();
   }
