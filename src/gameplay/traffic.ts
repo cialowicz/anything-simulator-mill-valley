@@ -68,6 +68,8 @@ export interface NpcCar {
   width: number;
   height: number;
   stunned: number;
+  /** Bumped from behind: rolling on as it brakes rather than stopped dead. */
+  rolling?: boolean;
   /** Seconds left webbed over by Webshot, stopped dead (specs/37-superheroes.md). */
   webbed: number;
   waiting: number;
@@ -482,7 +484,7 @@ export class Traffic implements Npcs {
   /** Car edges by 50 m grid cell. */
   private readonly edgeGrid = new Map<string, Edge[]>();
   private readonly headings = new Map<Edge, { first: { dx: number; dz: number }; last: { dx: number; dz: number } }>();
-  private boxes: (KinematicBox & { onHit?: () => void; car: NpcCar; police?: boolean; crushed?: boolean; crush?: () => void })[] = [];
+  private boxes: (KinematicBox & { onHit?: (from?: Point) => void; car: NpcCar; police?: boolean; crushed?: boolean; crush?: () => void })[] = [];
   readonly despawn = { cars: 900, people: 420 };
   readonly respawn = { cars: [250, 800] as [number, number], people: [110, 340] as [number, number] };
 
@@ -1166,6 +1168,7 @@ export class Traffic implements Npcs {
     h.driver?.thump(Math.min(7.5, 5.5 + toward * 0.1));
     // An NPC driver who hits someone stops.
     if (h.car && !h.car.disabled) {
+      h.car.rolling = false;
       h.car.stunned = Math.max(h.car.stunned, 3);
       h.car.speed = Math.min(h.car.speed, toward * 0.5);
     }
@@ -1337,6 +1340,7 @@ export class Traffic implements Npcs {
   /** A web over an NPC car's windshield: it stops dead for 6 s. */
   webCar(car: NpcCar) {
     car.webbed = webRules.hold.car;
+    car.rolling = false;
     car.stunned = Math.max(car.stunned, webRules.hold.car);
     car.speed = 0;
   }
@@ -1365,6 +1369,23 @@ export class Traffic implements Npcs {
     car.crushed = true;
     car.health = Math.min(car.health, 0);
     if (!car.disabled) this.abandon(car);
+  }
+
+  /**
+   * A player's vehicle (or Mr. Hangreen) runs into `car`, which stops for 3 s. Hit from
+   * behind, by something at `from`, it rolls on as it brakes: stopping dead, it was a wall
+   * that turned a nudge at speed into a crash.
+   */
+  bump(car: NpcCar, from?: Point) {
+    if (car.disabled) {
+      car.speed = 0;
+      return;
+    }
+    const behind = from && -Math.sin(car.yaw) * (from.x - car.x) - Math.cos(car.yaw) * (from.z - car.z) < -car.length / 4;
+    // Already stopping dead: a second touch doesn't set it rolling.
+    car.rolling = Boolean(behind) && (car.stunned <= 0 || car.rolling === true);
+    if (!car.rolling) car.speed = 0;
+    car.stunned = 3;
   }
 
   /** A car that stops for good: its driver gets out and runs from it. */
@@ -1521,10 +1542,7 @@ export class Traffic implements Npcs {
         // A tank drives over it (or through what's left).
         crushed: car.crushed,
         crush: crushable(specs[car.style]) ? () => this.crushCar(car) : undefined,
-        onHit: () => {
-          if (!car.disabled) car.stunned = 3;
-          car.speed = 0;
-        },
+        onHit: (from?: Point) => this.bump(car, from),
       };
     });
   }
@@ -1850,8 +1868,13 @@ export class Traffic implements Npcs {
     if (car.webbed > 0) car.webbed = Math.max(0, car.webbed - dt);
     if (car.stunned > 0) {
       car.stunned -= dt;
-      car.speed = 0;
       car.blockedBy = null;
+      if (car.rolling) {
+        car.speed = Math.max(0, car.speed - reactionRules.brake * dt);
+        car.rolling = car.speed > 0;
+        this.advance(car, car.speed * dt);
+        this.place(car);
+      } else car.speed = 0;
       return;
     }
     if (car.stranded) {

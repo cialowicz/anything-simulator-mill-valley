@@ -297,10 +297,7 @@ export class TownHost {
       }
       case 'bump': {
         const car = s.traffic.cars.find((c) => c.id === e.id);
-        if (car && close(car)) {
-          if (!car.disabled) car.stunned = 3;
-          car.speed = 0;
-        }
+        if (car && close(car)) s.traffic.bump(car, seat.pose);
         return;
       }
       case 'crush': {
