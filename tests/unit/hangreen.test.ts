@@ -158,6 +158,19 @@ describe('smash, pound and throw', () => {
     expect(game.pounds).toHaveLength(0);
   });
 
+  // Changing hero left the car over his head, held up in the air for good.
+  it('drops what he holds when he changes back to Human', () => {
+    const { game } = town({}, { x: 0, z: -3 });
+    game.choose(3);
+    run(game, dt, ['Mouse0']);
+    const car = game.entry('maluch')!;
+    expect(game.held).toBe(car);
+    game.hero = null;
+    expect(game.held).toBeNull();
+    run(game, 2);
+    expect(car.physics.body.position.y).toBeLessThan(2);
+  });
+
   it('lifts a car in front over his head, and throws it along the crosshair', () => {
     const { game } = town({}, { x: 0, z: -3 });
     game.choose(3);

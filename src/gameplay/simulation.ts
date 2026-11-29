@@ -2332,6 +2332,8 @@ export class Simulation {
   /** Becomes a superhero (or Human, `null`): his powers in place of the guns. */
   set hero(id: HeroId | null) {
     if (id === this.heroId) return;
+    // What Mr. Hangreen holds drops as he changes.
+    this.dropHeld();
     this.heroId = id;
     this.powers = new Powers(id);
     if (id) this.armory.select(null);
