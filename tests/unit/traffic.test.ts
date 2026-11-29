@@ -200,6 +200,21 @@ describe('NPC cars', () => {
     expect(car.speed).toBe(0);
   });
 
+  // spawnAll only topped up a short town, so after a fast trip nobody was near for a minute.
+  it('fills the town around where you arrive after a fast trip, at once', () => {
+    const { game, t } = traffic(grid(9, 400), 30, 30);
+    t.spawnAll(game.active, 25, 700);
+    hold(game, [], 0.1);
+    const there = { x: 1500, z: 1500 };
+    game.place({ ...there, yaw: 0 });
+    t.spawnAll(there, 25, 700);
+    const near = (list: { x: number; z: number }[], r: number) => list.filter((a) => Math.hypot(a.x - there.x, a.z - there.z) <= r).length;
+    expect(near(t.people, t.despawn.people)).toBe(t.people.length);
+    expect(t.people.length).toBe(30);
+    expect(near(t.cars, t.despawn.cars)).toBe(t.cars.length);
+    expect(t.cars.length).toBe(30);
+  });
+
   it('trims to a smaller car count, farthest first, and clears and refills', () => {
     const { game, t } = traffic(grid(9, 400), 40, 20);
     t.spawnAll(game.active, 0, 800);

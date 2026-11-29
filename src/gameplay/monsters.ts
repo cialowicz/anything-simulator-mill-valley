@@ -220,6 +220,9 @@ export class Monsters {
   }
 
   spawnAll(center: { x: number; z: number }) {
+    // Groups too far from it go first (never a mission's).
+    for (const g of [...this.groups])
+      if (!g.members.some((m) => m.tag) && g.members.every((m) => Math.hypot(m.x - center.x, m.z - center.z) > monsterRules.despawn)) this.removeGroup(g);
     while (this.groups.length < this.wanted()) if (!this.spawn(center)) break;
   }
 

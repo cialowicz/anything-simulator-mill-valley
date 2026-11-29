@@ -530,8 +530,14 @@ export class Traffic implements Npcs {
   // ---------------------------------------------------------------------------------------
   // Population
 
-  /** Fills both populations at random within a ring around a point. */
+  /**
+   * Fills both populations at random within a ring around a point. Anyone too far from it to
+   * be kept goes first, so after a fast trip the town is filled in where you arrive.
+   */
   spawnAll(center: Point, min: number, max: number) {
+    const far = (a: Point, r: number) => Math.hypot(a.x - center.x, a.z - center.z) > r;
+    for (let i = this.cars.length - 1; i >= 0; i--) if (far(this.cars[i], this.despawn.cars)) this.cars.splice(i, 1);
+    for (let i = this.people.length - 1; i >= 0; i--) if (far(this.people[i], this.despawn.people) && !this.people[i].carried) this.people.splice(i, 1);
     while (this.cars.length < this.options.cars) {
       const spot = this.pick(this.carEdges, center, min, max, true);
       if (!spot) break;
