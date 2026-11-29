@@ -106,7 +106,7 @@ export class JournalPanel {
   private panel = document.getElementById('journal')!;
   open = false;
   /** The activities' records and the photo album, when the game has them. */
-  extras?: () => { trials: string[]; challenges: string[]; rescues: string; pizzas: string; taxi: string; ambulance: string; tours: string; drops: string; fires: string; missions: string; photos: string; album: { name: string; image: string | null }[] };
+  extras?: () => { trials: string[]; challenges: string[]; rescues: string; pizzas: string; taxi: string; ambulance: string; tours: string; drops: string; fires: string; missions: string; photos: string; album: { name: string; image: string | null }[]; guide: string[]; jobs: string[] };
 
   constructor(
     private readonly story: Story,
@@ -148,6 +148,8 @@ export class JournalPanel {
       list('journal-challenges', x.challenges, 'No flight challenges yet');
       list('journal-errands', [x.rescues, x.pizzas, x.taxi, x.ambulance, x.tours, x.drops, x.fires, x.missions], '');
       set('journal-photos', x.photos);
+      list('journal-guide', x.guide, '');
+      list('journal-jobs', x.jobs, '');
       const album = document.getElementById('journal-album')!;
       album.replaceChildren(
         ...x.album.map((p) => {

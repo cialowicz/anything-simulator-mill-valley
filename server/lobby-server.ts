@@ -26,7 +26,10 @@ export interface TownHostLike {
   step(dt: number, now: number): void;
   snapshot(id: string): TownSnapshot | null;
   effects(id: string): TownEffect[];
-  event(id: string, e: TownEvent): { took: NetTakenCar | null } | void;
+  event(id: string, e: TownEvent): { took?: NetTakenCar | null; note?: string } | void;
+  /** The lobby's host, and whether a match is on, for the island story. */
+  hostId?: string | null;
+  matching?: boolean;
   /** Co-op: the story's monsters for the party's progress. */
   storyStep?(dt: number, progress: PartyProgress): { events: { news: string; advance?: PartyProgress['step'] }[]; world: PartyWorld };
   takeGoo?(id: number): boolean;
@@ -245,7 +248,9 @@ export function attachLobby(server: Server, options: Options = {}) {
     if (m.t === 'town') {
       for (const e of m.list) {
         const reply = town?.event(id, e);
-        if (reply && e.k === 'take') send(c, { t: 'took', id: e.id, car: reply.took });
+        if (reply && e.k === 'take') send(c, { t: 'took', id: e.id, car: reply.took ?? null });
+        // What someone did that everyone should hear of.
+        if (reply?.note && lobby.tell(id, reply.note)) share();
       }
       return;
     }
@@ -385,6 +390,9 @@ export function attachLobby(server: Server, options: Options = {}) {
         const dt = Math.min(0.1, Math.max(0, t - stepped));
         stepped = t;
         town.hour = lobby.sky(t).hour;
+        const view = lobby.view();
+        town.hostId = view.host;
+        town.matching = view.playing && view.mode !== 'coop';
         town.step(dt, t);
         if (town.state?.takeChanged()) shareState();
         // Co-op: the story's monsters, for the party.

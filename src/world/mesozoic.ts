@@ -18,11 +18,27 @@ export const mesozoicRules = {
   /** No scanned or grown trees this close to a fence, or to the gate, m. */
   clear: 3.5,
   gateClear: 9,
+  hutClear: 4.5,
   /** The gate stands on the road up from the cove, at the point nearest this. */
   gate: { x: 9961, z: 4401 },
   /** Where the landing's vehicles wait and you arrive, near the Ayala Cove dock. */
   landing: { x: 9966, z: 4322 },
 };
+
+/** Where the island story's fixed things stand (specs/45-mesozoic-mountain.md#the-story-blackout). */
+export const storySpots = {
+  /** The ranger post at the landing, the generator at Fort McDowell and the summit's radio mast. */
+  ranger: { x: 9983, z: 4310 },
+  generator: { x: 11185, z: 4996 },
+  radio: { x: 10302, z: 4998 },
+  /** The Apache's level spot above Point Blunt. */
+  apache: { x: 11116, z: 5604 },
+  /** The fallen tree across Perimeter Road, turned to lie across it. */
+  tree: { x: 10517, z: 3993, yaw: -0.6 },
+};
+
+/** Which way the ranger post's map faces, and how far in front of it to stand, m. */
+export const storyPost = { yaw: 1.2, front: 2.2 };
 
 export interface Spot {
   x: number;
@@ -50,6 +66,8 @@ export interface MesozoicPark {
   helipads: (Spot & { garrison: string })[];
   /** One by each helipad, in the same order. */
   watchtowers: Spot[];
+  /** Ranger huts to hide in: by the landing, Fort McDowell, each paddock and Camp Reynolds, doors toward the road. */
+  huts: Spot[];
   paddocks: Paddock[];
   /** Each paddock's fence, in the same order. */
   fences: FenceRun[][];
@@ -67,6 +85,19 @@ const helipads = [
   // The East Garrison's parade ground, and Camp Reynolds' by the water.
   { garrison: 'Fort McDowell', x: 11204, z: 4971, yaw: 0 },
   { garrison: 'Camp Reynolds', x: 9240, z: 5245, yaw: -0.7 },
+];
+
+/** Where the ranger huts stand (specs/45-mesozoic-mountain.md#shelters), clear of everything. */
+const huts = [
+  { x: 9964, z: 4277 },
+  { x: 11226, z: 4955 },
+  { x: 10827, z: 5477 },
+  { x: 9559, z: 5388 },
+  { x: 10785, z: 4845 },
+  { x: 10057, z: 5276 },
+  { x: 10094, z: 5490 },
+  // Camp Reynolds, where the story rides out the storm.
+  { x: 9272, z: 5232 },
 ];
 
 const watchtowers = [
@@ -94,6 +125,7 @@ export function fenceSegments(p: Paddock): FenceRun[] {
 /** Whether (x, z) is too near a fence or the gate for a tree. */
 export function inParkClearing(park: MesozoicPark, x: number, z: number) {
   if (Math.hypot(x - park.gate.x, z - park.gate.z) < mesozoicRules.gateClear) return true;
+  if (park.huts.some((h) => Math.hypot(x - h.x, z - h.z) < mesozoicRules.hutClear)) return true;
   return park.paddocks.some(
     (p, i) =>
       // The fence wanders no more than 8% in or out.
@@ -121,7 +153,18 @@ export function mesozoicMountain(world: MillValley): MesozoicPark | null {
       const k = Math.max(0, Math.min(1, ((want.x - a.x) * (b.x - a.x) + (want.z - a.z) * (b.z - a.z)) / (length * length)));
       gate = { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, yaw: Math.atan2(-(b.x - a.x), -(b.z - a.z)) };
     }
-  return gate ? { gate, helipads, watchtowers, paddocks, fences: paddocks.map(fenceSegments) } : null;
+  if (!gate) return null;
+  // Each hut's door faces the nearest road or trail.
+  const facing = huts.map((h) => {
+    let best = { distance: Infinity, x: h.x, z: h.z - 1 };
+    for (const e of world.edges)
+      for (let i = 1; i < e.points.length; i++) {
+        const c = closestOnSegment(h.x, h.z, e.points[i - 1], e.points[i]);
+        if (c.distance < best.distance) best = c;
+      }
+    return { ...h, yaw: Math.atan2(h.x - best.x, h.z - best.z) };
+  });
+  return { gate, helipads, watchtowers, huts: facing, paddocks, fences: paddocks.map(fenceSegments) };
 }
 
 /**

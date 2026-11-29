@@ -26,7 +26,7 @@ describe('settings', () => {
     expect(loadSettings(memory({ 'anything-simulator:settings': '{not json' }), '')).toEqual(defaultSettings);
     expect(loadSettings(broken, '')).toEqual(defaultSettings);
     expect(() => saveSettings(broken, defaultSettings)).not.toThrow();
-    expect(defaultSettings).toMatchObject({ quality: 'high', traffic: true, mouse: 1, flight: 'yoke', yoke: true, volume: 0.7, time: 'cycle', weather: 'changing' });
+    expect(defaultSettings).toMatchObject({ quality: 'high', traffic: true, mouse: 1, flight: 'yoke', yoke: true, volume: 0.7, time: 'cycle', weather: 'changing', gore: true });
   });
 
   it('clamps numbers, rejects unknown choices and round-trips', () => {

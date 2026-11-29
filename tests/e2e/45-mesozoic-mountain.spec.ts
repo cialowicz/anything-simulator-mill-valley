@@ -69,3 +69,141 @@ test('fast-travel to the landing, take a tour car, and drive it into a paddock f
   expect(Math.hypot(end.x - post.x, end.z - post.z)).toBeLessThan(8);
   expect(fromMiddle(end)).toBeGreaterThan(fromMiddle(post));
 });
+
+const count = (page: Page, name: string) =>
+  page.evaluate((name) => (window as unknown as { simulator: Sim }).simulator.app.root.find((e) => e.name === name && e.enabled).length, name);
+
+/** A brachiosaurus set in the middle of its valley, and you 14 m south of it. */
+async function atPaddock(page: Page) {
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const p = world.mesozoic!.paddocks[0];
+    const brachio = game.dinos!.dinos.find((d) => d.species === 'brachio')!;
+    Object.assign(brachio, { x: p.x, z: p.z, state: 'graze', timer: 1e9, speed: 0 });
+    game.travel({ x: p.x, z: p.z + 14, yaw: 0 });
+  });
+  await advanceTime(page, 600);
+}
+
+test('feed a brachiosaurus, hide in a ranger hut, and be bitten with and without blood', async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 300);
+  await atPaddock(page);
+  expect(await count(page, 'Dinosaur')).toBeGreaterThan(0);
+  // The field guide's news of a new kind comes first.
+  await expect(page.locator('#prompt')).toContainText('New in your field guide');
+  await advanceTime(page, 2600);
+  await expect(page.locator('#prompt')).toHaveText('E · Feed the brachiosaurus');
+  await page.keyboard.press('e');
+  await advanceTime(page, 200);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.dinos!.dinos.some((d) => d.state === 'eat'))).toBe(true);
+
+  // A hut's door: hide, then come out.
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const h = world.mesozoic!.huts[0];
+    game.travel({ x: h.x - Math.sin(h.yaw) * 2.4, z: h.z - Math.cos(h.yaw) * 2.4, yaw: h.yaw + Math.PI });
+  });
+  await advanceTime(page, 400);
+  await expect(page.locator('#prompt')).toHaveText('E · Hide in the ranger hut');
+  await page.keyboard.press('e');
+  // The notice says you're hidden first.
+  await advanceTime(page, 3500);
+  await expect(page.locator('#prompt')).toHaveText('E · Come out');
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+
+  // A raptor's bite draws blood; with the setting off, none.
+  const bite = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.bitten('raptor', 10));
+  await bite();
+  await advanceTime(page, 100);
+  expect(await count(page, 'Blood')).toBeGreaterThan(10);
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  await page.getByLabel('Blood and gore (dinosaur bites)').uncheck();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 25_000);
+  await bite();
+  await advanceTime(page, 100);
+  expect(await count(page, 'Blood')).toBe(0);
+});
+
+type Story = Sim & {
+  weather: { storm: number };
+};
+
+/** Puts you on foot at (x, z), facing `yaw`, and lets the world catch up. */
+async function stand(page: Page, x: number, z: number, yaw = 0) {
+  await page.evaluate(([x, z, yaw]) => (window as unknown as { simulator: Sim }).simulator.game.travel({ x, z, yaw }), [x, z, yaw] as const);
+  await advanceTime(page, 300);
+}
+
+/** Puts every predator to sleep, so none interrupts. */
+const hush = (page: Page) =>
+  page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    for (const d of game.dinos!.dinos) if (['rex', 'raptor', 'ptero', 'compy'].includes(d.species)) Object.assign(d, { state: 'asleep', timer: 1e9, holding: null });
+  });
+
+const press = async (page: Page, times = 1) => {
+  for (let i = 0; i < times; i++) {
+    await page.keyboard.press('e');
+    await advanceTime(page, 200);
+  }
+};
+
+test('Blackout, from the ranger post to the Apache', async ({ page, browserName }) => {
+  test.setTimeout(360_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('park-apache') !== undefined)).toBe(false);
+
+  await stand(page, 9983, 4308.2, Math.PI);
+  await expect(page.locator('#prompt')).toHaveText('E · Start the island story');
+  await press(page);
+  await expect(page.locator('#objective')).toContainText('Opening day');
+  const stops = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.world.mesozoic!.huts.slice(2, 5).map((h) => ({ x: h.x, z: h.z })));
+  for (const s of stops) await stand(page, s.x + 4, s.z);
+  await expect(page.locator('#objective')).toContainText('Get to Fort McDowell');
+  // The storm rolls in over everything.
+  await advanceTime(page, 4000);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Story }).simulator.weather.storm)).toBeGreaterThan(0.1);
+  await hush(page);
+
+  await stand(page, 11185, 4994.5, Math.PI);
+  await hush(page);
+  await expect(page.locator('#objective')).toContainText('fuel can');
+  const fuel = await page.evaluate(() => {
+    const h = (window as unknown as { simulator: Sim }).simulator.world.mesozoic!.huts[1];
+    return { x: h.x - Math.sin(h.yaw) * 2.6 + Math.cos(h.yaw) * 1.4, z: h.z - Math.cos(h.yaw) * 2.6 - Math.sin(h.yaw) * 1.4 };
+  });
+  await stand(page, fuel.x + 1, fuel.z);
+  await expect(page.locator('#prompt')).toHaveText('E · Take the fuel can');
+  await press(page);
+  await stand(page, 11185, 4994.5, Math.PI);
+  await expect(page.locator('#prompt')).toHaveText('E · Fill the generator');
+  // Fill, prime twice, three breakers.
+  await press(page, 6);
+  await expect(page.locator('#objective')).toContainText(/strays/i);
+  // Walk them home for the test.
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    for (const d of game.dinos!.strays()) Object.assign(d, { x: world.mesozoic!.paddocks[d.paddock].x, z: world.mesozoic!.paddocks[d.paddock].z });
+  });
+  await advanceTime(page, 300);
+  await expect(page.locator('#objective')).toContainText('radio');
+  await hush(page);
+  await stand(page, 10302, 4995.6, Math.PI);
+  await press(page);
+  await expect(page.locator('#objective')).toContainText('Camp Reynolds');
+  const hut = await page.evaluate(() => {
+    const h = (window as unknown as { simulator: Sim }).simulator.world.mesozoic!.huts[7];
+    return { x: h.x - Math.sin(h.yaw) * 2.4, z: h.z - Math.cos(h.yaw) * 2.4 };
+  });
+  await stand(page, hut.x, hut.z);
+  await press(page);
+  await advanceTime(page, 16_000);
+  await expect(page.locator('#objective')).not.toContainText('Camp Reynolds');
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('park-apache')?.model)).toBe('apache');
+});

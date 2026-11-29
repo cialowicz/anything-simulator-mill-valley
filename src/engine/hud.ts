@@ -80,6 +80,8 @@ export function createHud(
     dropReady: (): boolean => false,
     /** The story's objective, when there is one. */
     objective: (): { text: string; target: { x: number; z: number; label: string; radius?: number } | null } | null => null,
+    /** The island's motion tracker: dinosaurs on the move near you. */
+    motion: (): { x: number; z: number }[] => [],
     /** People in the story, and whether they have news. */
     people: (): { x: number; z: number; news: boolean }[] => [],
     /** Activity markers: time trial starts, photo spots and the people with activities. */
@@ -339,6 +341,11 @@ export function createHud(
       else if (game.helpUp?.helping) prompt = `Helping ${game.helpUp.helping.name} up…`;
       else if (friend) prompt = `E · Help ${friend.name} up`;
       else if (sky) prompt = sky.opened ? 'A/D turn · W faster · S slower' : 'E · Open the parachute';
+      // Mesozoic Mountain's story, then its shelters (specs/45-mesozoic-mountain.md).
+      else if (!game.shelter && game.parkOffer?.()) prompt = 'E · ' + game.parkOffer!();
+      else if (game.shelter) prompt = game.shelter.kind === 'hut' ? 'E · Come out' : 'E · Climb down';
+      else if (!c && game.shelterNear()) prompt = game.shelterNear()!.kind === 'hut' ? 'E · Hide in the ranger hut' : 'E · Climb the watchtower';
+      else if (!c && !nearby && game.walker && game.dinos?.feedable(game.walker.x, game.walker.z)) prompt = 'E · Feed the brachiosaurus';
       else if (spot) prompt = (spot.kind === 'barber' ? 'E · Get a haircut at ' : 'E · Try on clothes at ') + shopTitle(spot);
       else if (game.passenger) prompt = 'E · Get out';
       else if (ride) prompt = game.horses!.struggle ? `Space · Soothe ${ride.name}! · E jump off` : Math.abs(ride.speed) <= horseRules.getOff ? 'E · Get off' : '';
@@ -759,6 +766,13 @@ export function createHud(
       ctx.setLineDash([]);
     }
     if (goal) star(ctx, px(goal.x), pz(goal.z), 6 / s);
+    // The motion tracker's blips.
+    ctx.fillStyle = '#b8ff4a';
+    for (const m of self.motion()) {
+      ctx.beginPath();
+      ctx.arc(px(m.x), pz(m.z), 3 / s, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = '#ff4a3d';
     for (const t of threats) {
       ctx.beginPath();
@@ -1061,6 +1075,10 @@ export function createHud(
     },
     set threats(fn: () => { x: number; z: number }[]) {
       self.threats = fn;
+    },
+    /** The island's motion tracker. */
+    set motion(fn: typeof self.motion) {
+      self.motion = fn;
     },
     /** Set to report other players in the town, for the minimap and big map. */
     set players(fn: typeof self.players) {

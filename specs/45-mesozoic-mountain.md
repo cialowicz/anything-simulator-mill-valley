@@ -1,6 +1,6 @@
 # Mesozoic Mountain
 
-**Status** — Approved. Phases 1 and 2 are implemented. Phases 3–7 are outlines; each gets its full detail and checks before it's built.
+**Status** — Approved. All seven phases are implemented.
 
 Angel Island becomes a dinosaur park built around Mount Livermore. By day you can tour it. Start the island story and a storm rolls in over the whole map, the power fails, the fences drop, and you have to cross the island to turn everything back on. It plays alone or in co-op.
 
@@ -36,7 +36,7 @@ Fort McDowell (the East Garrison) and Camp Reynolds each have a helipad with a p
 
 All three wear the park's markings, our own: three slanting red claw marks along each side, and the badge on each front door. Other players see the same paint. A garage's paint replaces it.
 
-**One powerful vehicle:** a single Apache, at Point Blunt, unlocked by restoring the power. It's the only thing on the island that can bring down a big dinosaur. Before the story is finished there is no Apache on the island.
+**One powerful vehicle:** a single Apache, at Point Blunt, unlocked by restoring the power. It's the only thing on the island that can bring a dinosaur down for good. Before the story is finished there is no Apache on the island.
 
 ### Paddocks and fences
 
@@ -54,54 +54,93 @@ All three wear the park's markings, our own: three slanting red claw marks along
 
 **Shelters** (ranger huts and watchtowers you can hide in) come with the predators (phase 4). Nothing can reach you inside a hut with its door shut.
 
-## Animals
+## Dinosaurs
 
-| Animal | How it behaves | How you stay safe |
-| --- | --- | --- |
-| T. rex (one) | Hunts what moves or makes noise. Its footsteps shake the camera. | Freeze; engine and lights off; a hut |
-| Raptors (two packs) | One draws your eye while the others flank | Huts and watchtowers |
-| Pteranodons | Dive, carry you off and drop you | Watch for the shadow and the screech |
-| Triceratops | Charges, and can flip a car | Keep your distance |
-| Stegosaurus | Swings its tail | Don't come up behind |
-| Brachiosaurus (a herd) | Gentle; blocks roads | Wait, or feed them |
-| Parasaurolophus (a herd) | Honks when a predator is near | Your early warning |
-| Compys | Small thieves that grab fuel and keycards | Chase them down |
-| Mosasaur | Patrols the bay off the island | Stay out of the water |
+They're the park's own, the same ones in the same paddocks every time. They move only while someone is within 600 m of the island. Alone they're this device's; on the home network, the server's, for everyone.
 
-Every weapon and superpower except the Apache's only puts a dinosaur to sleep for a while, and a big one takes many hits.
+- **They stay in their paddocks** while the fences are live, and never walk through one.
+- **They're solid.** Cars and people bump into them; you can walk under a brachiosaurus between its legs.
+- **Putting one to sleep.** Every weapon and superpower takes its toll, and a dinosaur that has taken enough lies down asleep for 30 seconds, then gets up as good as new. Big ones take far more. A dinosaur that's hit is annoyed: a gentle one moves away, a triceratops charges.
+- **Motion and sound** are made in code: each walks with a gait that keeps pace with its speed, and its calls are synthesized.
 
-**Superheroes** take more damage from the most powerful dinosaurs than from anything in the town, and a T. rex can't pick up Mr. Hangreen.
+### Plant eaters
+
+| Dinosaur | How many | Size (long, tall) | What it does |
+| --- | --- | --- | --- |
+| Brachiosaurus | 3, one young | 22 m, 12 m | Ambles and browses high up. Comes over to look at someone by its fence. **E** feeds it: it brings its head down to you. |
+| Parasaurolophus | 4 | 9 m, 4 m | Keeps together, and honks when a predator is near |
+| Triceratops | 3 | 8 m, 3 m | Grazes. Get within 18 m and it stamps a warning; stay and it charges: on foot you're sent flying, and a car is thrown and damaged. |
+| Stegosaurus | 2 | 9 m, 4 m | Grazes. Come within 7 m behind it and its spiked tail swings. |
+
+### Predators
+
+| Dinosaur | How many | What it does | How you stay safe |
+| --- | --- | --- | --- |
+| T. rex (12 m) | 1 | Hunts what moves or makes noise: someone walking within 45 m, a moving car within 90 m. Its footsteps shake the view. On foot, it picks you up in its jaws, shakes you and bites; a car it rams. At a fence it can't pass, it roars. | Stay still (it notices you only within 9 m, a parked car within 14 m), creep with **C**, or hide |
+| Raptors (human-sized) | 2 packs of 3 | Spot anyone in the open within 45 m, still or not. One comes slowly from in front while the others circle to your sides, then they all lunge. | Huts and towers |
+| Pteranodons | 3 | Circle the summit and ridges. Now and then one screeches, dives, carries off someone on foot and drops them. | Watch the sky; get in a car or a shelter |
+| Compys (small) | 2 bands of 5 | Creep up on someone standing still and nip | Walk or run at them and they scatter |
+| Mosasaur (13 m) | 1 | Patrols the deep water off the island, takes swimmers and bumps boats | Stay out of the water |
+
+The paddocks hold the T. rex and raptors while the power is on; the pteranodons, compys and mosasaur roam free.
+
+### Shelters
+
+- **Ranger huts** stand by the landing, Fort McDowell and each paddock. **E** at the door hides you inside: nothing finds or reaches you. **E** comes out.
+- **Watchtowers** at the garrisons: **E** at the foot climbs to the platform, out of reach (and you can still shoot). **E** climbs down.
 
 ## Being attacked
 
-- A T. rex can pick you up in its jaws and bite you in half. Raptors and other predators draw blood when they hurt you. It's cartoon blood on low-poly bodies.
-- Then you're knocked out and wake at the last shelter or the landing.
-- **Settings → Blood and gore** (on by default) turns all of it off: no blood and no bite in half, only a toss and the usual knockout. The setting is each device's own, so players in one game can choose differently.
-- Children are never shown bloodied or bitten in half, whatever the setting.
+- A T. rex or the mosasaur holds you in its jaws and bites you in half. Raptors, compys and pteranodons draw blood. It's cartoon blood on low-poly bodies: a burst of drops that splash where they land, and the two halves of your character.
+- Knocked out by a dinosaur, you wake in the last ranger hut you hid in, or at the landing.
+- **Settings → Blood and gore** (on by default) turns all of it off: no blood and no halves, only the toss and the usual knockout. It's each device's own, so players in one game can choose differently.
+- Children are never shown bloodied or bitten, whatever the setting.
 - This is the one exception to [weapons](18-weapons.md)' no-gore rule, which still holds everywhere else.
+- **Superheroes** take more from the T. rex and mosasaur than from anything in town: their toughness counts half. A T. rex can't pick up Mr. Hangreen, who is bitten where he stands.
+
+## Weapons on the island
+
+Every weapon and superpower only puts a dinosaur to sleep for 30 seconds, and a big one takes many hits (a T. rex 900 points of damage, a raptor 120, a compy one shot). A predator hit comes after you; one put to sleep lets go of whoever it holds.
+
+The one exception is the park's own Apache: a dinosaur its chain gun or rockets bring down stays down until the park is reset (the island story starting or ending, or a reload).
 
 ## The storm
 
-- Starting the island story brings the storm over **the whole map** within half a minute, whatever the Weather setting: high wind, rain, big waves, lightning and thunder. A flash can show a silhouette that wasn't there a moment ago.
-- While it blows, nothing takes off anywhere (aircraft, jet pack, glider), and boats can't cross to or from the island. Anything already in the air is buffeted and told to land.
-- It clears when the story is finished or quit, and the Weather setting applies again.
+- The island story's storm comes over **the whole map** within half a minute, whatever the Weather setting: wind to 21 m/s, rain, big waves, low haze, lightning and thunder. A flash lights everything, and its thunder follows at the speed of sound. Over the island a flash may show a T. rex silhouette that wasn't there a moment ago.
+- While it blows, nothing takes off: airplanes only taxi, helicopters and the jet pack stay down. Anything already in the air is buffeted and told to land.
+- Boats can't cross a ring 150 m outside the island: they're pushed back to the side they came from.
+- It clears within 20 seconds when the story ends, and the Weather setting applies again. Superheroes' own powers still work.
 
 ## The story: Blackout
 
-1. **Opening day.** Land at Ayala Cove and tour the island in sunshine.
-2. **The storm.** The power fails and the fences drop.
-3. **The crossing.** Get to Fort McDowell. A fallen tree on Perimeter Road forces part of it on foot.
-4. **Power on.** Fuel the generator, prime it and throw the breakers in order while raptors close in.
-5. **Round-up.** Lure the strays back inside the live fences.
-6. **Rescue.** Restore the radio on the summit, ride out the storm at Camp Reynolds, and take the Apache at Point Blunt as the sky clears.
+Start it at the **ranger post** by the landing (the map board with the park's lamps). The HUD shows what to do and the minimap points there; a **motion tracker** marks dinosaurs on the move within 150 m.
 
-**Afterward:** a dinosaur field guide, amber to collect, photo safaris and ranger jobs.
+| Step | What you do |
+| --- | --- |
+| Opening day | Visit the ranger huts by Brachiosaur Valley, Triceratops Flats and Stegosaur Ridge, in sunshine |
+| The storm | It breaks as you reach the third: the power fails, the fences drop, a tree comes down across Perimeter Road, and the T. rex comes out |
+| The crossing | Get to the generator at Fort McDowell |
+| The generator | Take the fuel can by the hut, fill it, prime it twice and throw three breakers (**E** each). Raptors close in. Each breaker lights a lamp on the post |
+| The round-up | The fences are live again, and the strays prowl just outside their own paddocks. Go to a paddock with its stray near and, at the fence, **E** throws a flare over it; the stray follows the flare home |
+| The radio | Restore the radio mast on the summit |
+| Camp Reynolds | Shelter in the camp's hut for 15 seconds while the storm blows itself out |
+| Dawn | The storm clears and your Apache waits above Point Blunt, kept for good |
 
-**Tools:** a motion tracker that shows only what's moving, a park map board whose zones light up as power returns, flares to lure, an air horn to scare, and tranquilizer darts.
+- **Tools:** a car's horn sends raptors and compys within 30 m running (gunshots do too), flares lure strays, and every weapon works as a tranquilizer.
+- **X** twice ends the story and puts the park back. An Apache already earned stays.
+
+## Extras
+
+Each player's own, saved in the browser, and listed in the journal (**J**) under Mesozoic Mountain.
+
+- **Field guide:** each kind of dinosaur is added, with a fact about it, the first time you're within 40 m.
+- **Photo safari:** **P** with a dinosaur within 60 m and 25° of your view takes its picture for the guide (marked 📷).
+- **Amber:** eight glowing pieces hidden by the huts and on the summit; walk into one to collect it.
+- **Ranger jobs:** feed three brachiosaurs; lead the stranded visitor by Triceratops Flats to the landing (**E**, then they follow you, riding along if you drive; left far behind on foot, they wait); collect all the amber; photograph every kind.
 
 ## Playing together
 
-Every phase works alone and on the home network. The dinosaurs, fences, gates, hut doors, power, storm and story progress are the server's, shared by everyone, as the town's NPCs are now ([kinds and shared state](31-multiplayer.md#kinds-of-things-in-the-shared-town)). The story is co-op only: it can't start during deathmatch or capture the flag. Anyone may start it; the chat says who; the host may end it.
+Every phase works alone and on the home network. Others see you hidden in a hut, up a tower, held, bitten (with blood if their own setting allows) or creeping. The dinosaurs, fences, gates, hut doors, power, storm and story progress are the server's, shared by everyone, as the town's NPCs are now ([kinds and shared state](31-multiplayer.md#kinds-of-things-in-the-shared-town)). The story is co-op only: it can't start during deathmatch or capture the flag. Anyone may start it; the chat says who; the host may end it.
 
 ## Limits
 
@@ -110,7 +149,7 @@ Every phase works alone and on the home network. The dinosaurs, fences, gates, h
 
 ## Phases
 
-A check-in after each.
+Built in order, each with its checks; playtested together at the end.
 
 1. Shared kinds and shared state in the networking, with nothing new to see.
 2. The park: landing, marina, vehicles, fences, garrisons, fast travel.
@@ -130,4 +169,16 @@ A check-in after each.
 | Vehicles | Two tour cars and a ranger truck wait within 60 m of the arrival, all in park paint. Each livery colors the body as the table says, wears the claw marks and badge, keeps the body's shape, and other paints are untouched. |
 | Paddocks | All five are on the island and dry, apart from each other, clear of paved roads, buildings, the jet pack rack, viewpoints and acorns. Fence runs join into a closed ring, each 6 m or shorter, solid to a car and to someone on foot, and no tree stands within 3 m. |
 | Signs and props | The gate reads MESOZOIC MOUNTAIN. Gate, watchtower and fence are well formed and in budget, and their colliders match what's drawn. |
+| Plant eaters (`dinosaurs.test.ts`) | Twelve in all, each in its own paddock, standing on the ground. After ten minutes of game time with a player at the fence, every one is still inside its paddock, and they have moved. With nobody near the island they rest. |
+| Temper (`dinosaurs.test.ts`) | A triceratops warns, then charges a player within 18 m, who is hurt and thrown; a car it hits is damaged. A stegosaurus swings at a player behind it, not in front. A brachiosaurus lowers its head to be fed. A predator nearby makes the parasaurolophus honk. |
+| Sleep (`dinosaurs.test.ts`) | Enough hits put a dinosaur to sleep, a brachiosaurus far more than a parasaurolophus; it wakes after 30 s with its strength back. One the park Apache brings down stays down until the park is reset. |
+| On the network (`dinosaurs.test.ts`) | The server's dinosaurs reach a player near the island, mirror onto their device where the server has them, and a hit there counts on the server. |
+| Predators (`predators.test.ts`) | The T. rex notices a moving player but not a still or hidden one, picks one up and bites, rams a car, can't pick up anyone too heavy, and roars at its fence. Raptors flank before they strike. A pteranodon carries someone off and drops them, not from shelter. Compys nip someone still and run from someone running. The mosasaur takes a swimmer and stays in deep water. |
+| Being attacked (`predators.test.ts`) | A T. rex bite ends you, in halves with gore on and with no blood with it off. A raptor draws blood without halving. You wake in the last hut you hid in, or at the landing; hidden, nothing reaches you. A superhero takes more from a T. rex, and Mr. Hangreen can't be grabbed. |
+| The storm (`storm.test.ts`, `storm-grounding.test.ts`) | It rolls in over 30 s and out over 20 s; strikes flash and thunder follows by distance; it overrides any weather setting and lets go of it. Airplanes and helicopters can't take off; boats can't cross the ring either way. |
+| Blackout (`blackout.test.ts`, `park-story.test.ts`) | Each step happens only in reach and in order, from the ranger post through the tour, storm, generator, round-up, radio and camp to the Apache, which is kept. The T. rex breaks out with the power, raptors at the generator; a flare over the fence brings a stray home to stay. Only the host ends it on the home network; ending puts the dinosaurs back. |
+| Extras (`park-extras.test.ts`) | Every species has a guide entry; amber lies dry and open outside the paddocks and is collected once; seeing and photographing note the species, only when facing it; feeding and leading the visitor home tick their jobs; it's saved, and anything unreadable starts fresh. |
+| Models (`dino-models.test.ts`) | Each is well formed, within 2,500 triangles, at its size, feet on the ground; walking, its feet keep pace with its speed. |
+| In the browser, the story (e2e) | Blackout from the ranger post to the Apache, with the storm rolling in. |
+| In the browser, the dinosaurs (e2e) | Feed a brachiosaurus, hide in a hut, and be bitten with and without blood. |
 | In the browser (e2e) | Fast travel to Mesozoic Mountain Landing shows Mesozoic Mountain (or Perimeter Road), a tour car you can get into, and no Angel Island Barracks in the menu. A car driven at a fence stops at it. |

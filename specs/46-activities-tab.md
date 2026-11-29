@@ -7,18 +7,20 @@ A menu tab that shows what there is to do, each with a button that takes you str
 ## The tab
 
 - **Activities** is the menu's first tab, before **Play** (**Travel** when paused), [the other tabs](41-menus.md#tabs) after it. The menu still opens on Play, and pausing from Play still opens Travel.
-- It lists five sections, each with its name, a sentence or two about it, and a row for each thing to do: a name, how far you've got where there's something to say, and a button. Everything is in view, nothing folds away, and the tab scrolls with the menu.
+- It lists six sections, each with its name, a sentence or two about it, and a row for each thing to do: a name, how far you've got where there's something to say, and a button. Everything is in view, nothing folds away, and the tab scrolls with the menu.
 
 | Section | Rows | Status | Button | Takes you to |
 | --- | --- | --- | --- | --- |
 | Main story | The Night Things | "Mission 3 of 9 · Report", or "Finished" | **Continue** (none once finished) | Whoever the story wants you to talk to; on a field mission, the fast-travel place nearest its goal |
+| Mesozoic Mountain | [Blackout](45-mesozoic-mountain.md#the-story-blackout), the island story | Its current objective, "Not started", or "Finished · Apache earned" | **Go** | In front of the ranger post at the landing |
+| | Explore the dinosaur park | — | **Go** | Mesozoic Mountain Landing |
+| | Field guide and ranger jobs | "3 of 9 dinosaurs · 1 of 4 jobs" | **Go** | Mesozoic Mountain Landing |
 | Flight challenges | Hang glider (Wren), Gyrocopter (Kestrel), Jet pack (Swift) | "1 of 3 medals" | **Go** | The instructor, who offers [their challenges](43-flight-challenges.md) |
 | Time trials | Each [time trial](24-activities.md#time-trials) | "Gold · 1:42.3", "No medal · 2:10.0" or "Not raced" | **Go** | Beside the car waiting by its start gate |
 | Jobs | Pizza deliveries, Taxi, Ambulance, Fires, Police missions, Seaplane tours, Cargo drops, each with who gives it | Runs done, once you've done one | **Go** | The person who gives it |
 | Around town | Find Biscuit | Times found | **Go** | Maya |
 | | Photo spots | "3 of 45" | **Nearest new spot** (none once all are taken) | The nearest spot you haven't photographed, facing its subject |
 | | Horses | — | **Go** | Horse Hill Stables |
-| | Mesozoic Mountain | — | **Go** | Mesozoic Mountain Landing |
 
 Statuses are up to date whenever the menu opens.
 
@@ -45,13 +47,13 @@ The tab must list everything there is to do. When you add an activity, add its r
 - Every kind of saved activity progress must name the rows that show it, or the typecheck fails.
 - Every time trial and flight challenge on the map must be reachable from a row (`activity-list.test.ts`).
 
-Things to do with no person or saved progress, like riding the horses or touring Mesozoic Mountain, can't be checked: add their rows by hand. `CLAUDE.md` says so too.
+Things to do with no person or activity progress, like riding the horses or Mesozoic Mountain's story and extras, can't be checked: add their rows by hand. `CLAUDE.md` says so too.
 
 ## Acceptance checks
 
 | Check | Pass condition |
 | --- | --- |
-| Rows (`activity-list.test.ts`) | On the real map the five sections are in order, each with a sentence. Every giver, time trial and flight challenge has a row that leads to it, and every row with a fast-travel place names one the map has. |
+| Rows (`activity-list.test.ts`) | On the real map the six sections are in order, each with a sentence. Every giver, time trial and flight challenge has a row that leads to it, and every row with a fast-travel place names one the map has. |
 | Statuses (`activity-list.test.ts`) | Fresh, the story says mission 1 and trials say Not raced. With saved records, the story's mission, the medals and times, the challenge medals and the photos taken show, and a finished story or a full album has no button. |
 | Story (`activity-list.test.ts`) | At each mission Continue leads beside the person to talk to, or on a field mission to the fast-travel place nearest the goal. |
 | Landing spots (`activity-list.test.ts`) | Every giver, story person and photo spot has somewhere to land as above, walking up to a giver reaches them first, and Nearest new spot skips the photographed ones. |

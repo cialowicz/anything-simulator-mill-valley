@@ -2,6 +2,7 @@
 // schedule (or pinned by a setting), blending over 20 game minutes. It sets the wind that
 // raises the waves, the rain, and how hazy the sky is.
 import type { WeatherSetting } from '../net/town-clock';
+import { stormRules } from './storm';
 
 export type WeatherKind = 'clear' | 'breezy' | 'windy' | 'stormy';
 export type { WeatherSetting };
@@ -34,6 +35,8 @@ export class Weather {
   haze = 0;
   /** Where the wind blows toward, radians from +x (east) toward +z. */
   direction = 0;
+  /** The island story's storm over the whole map, 0–1, over whatever the weather is (specs/45-mesozoic-mountain.md#the-storm). */
+  storm = 0;
   /** The schedule: kinds and the hour each one starts. */
   private plan: { kind: WeatherKind; start: number; end: number }[] = [];
   private seed: number;
@@ -61,8 +64,18 @@ export class Weather {
     return options[options.length - 1][0];
   }
 
-  /** Sets the weather for `hours` of game time since the start. */
+  /** Sets the weather for `hours` of game time since the start, and the story's storm over it. */
   update(hours: number) {
+    this.settle(hours);
+    const s = this.storm;
+    if (s <= 0) return;
+    this.wind += (Math.max(stormRules.wind, this.wind) - this.wind) * s;
+    this.rain += (1 - this.rain) * s;
+    this.haze += (1 - this.haze) * s;
+    if (s > 0.5) this.kind = 'stormy';
+  }
+
+  private settle(hours: number) {
     this.direction = 0.5 * Math.sin(hours * 0.13 + 1.7);
     if (this.setting !== 'changing') {
       this.kind = this.setting;

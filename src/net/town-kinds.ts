@@ -9,6 +9,8 @@ import type { NpcCar, Person, Traffic } from '../gameplay/traffic';
 import type { Animal, AnimalState, Group, Species, Wildlife } from '../gameplay/animals';
 import type { Monster, MonsterKind, MonsterState, Monsters } from '../gameplay/monsters';
 import type { PoliceForce } from '../gameplay/police';
+import type { Dino, Dinosaurs, DinoState } from '../gameplay/dinosaurs';
+import type { DinoSpecies } from '../world/models/dinosaurs';
 import type { AnimalKind } from '../world/models';
 import { mirrorById, type SharedKind } from './kinds';
 import { benchPhases, townNetRules, type AnimalNet, type CarNet, type EntityNet, type MonsterNet, type OfficerNet, type PersonNet } from './town-net';
@@ -18,6 +20,8 @@ export interface TownSystems {
   wildlife: Wildlife;
   monsters: Monsters;
   police: PoliceForce;
+  /** Mesozoic Mountain's, on a map with the park. */
+  dinos?: Dinosaurs | null;
 }
 
 /** Server monsters' ids on a device start at this, apart from the story's own. */
@@ -226,7 +230,47 @@ export function townKinds(systems: TownSystems) {
     animals: animals(systems.wildlife),
     monsters: monsters(systems.monsters),
     officers: officers(systems.police),
+    ...(systems.dinos ? { dinos: dinosaurs(systems.dinos) } : {}),
   };
+}
+
+/** A dinosaur on the wire. */
+interface DinoNet extends EntityNet {
+  sp: string;
+  st: string;
+  /** Young; its paddock; seconds left in its state. */
+  yg?: 1;
+  p: number;
+  t: number;
+}
+
+/** Mesozoic Mountain's dinosaurs (specs/45-mesozoic-mountain.md#dinosaurs). */
+function dinosaurs(system: Dinosaurs): SharedKind {
+  return {
+    name: 'dinos',
+    on: ['dino'],
+    range: townNetRules.ranges.wild,
+    pack: (near) =>
+      system.dinos.filter(near).map((d) => ({ i: d.id, sp: d.species, st: d.state, p: d.paddock, t: r2(Math.min(d.timer, 1e6)), x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.yaw), v: r2(d.speed), ...(d.young ? { yg: 1 as const } : {}) })),
+    targets: (x, z, range) => system.targets(x, z, range),
+    step: (dt, town) => system.step(dt, town),
+    grip: (id) => system.grip(id),
+    use: (id, by) => void system.feed(id, by),
+    mirror(list) {
+      mirrorById(
+        system.dinos,
+        list as DinoNet[],
+        (n) => blankDino(n),
+        (d, n) => Object.assign(d, { species: n.sp as DinoSpecies, young: !!n.yg, paddock: n.p, x: n.x, y: n.y, z: n.z, yaw: n.h, speed: n.v, state: n.st as DinoState, timer: n.t }),
+      );
+    },
+    // The device's own come back where they started.
+    clear: () => system.reset(),
+  };
+}
+
+function blankDino(n: DinoNet): Dino {
+  return { pack: 0, home: null, holding: null, prey: null, id: n.i, species: n.sp as DinoSpecies, young: !!n.yg, paddock: n.p, x: n.x, y: n.y, z: n.z, yaw: n.h, speed: n.v, state: n.st as DinoState, timer: n.t, since: 0, distance: 0, target: null, foe: null, stamina: 1, calm: 0, struck: false };
 }
 
 function carNet(c: NpcCar): CarNet & EntityNet {

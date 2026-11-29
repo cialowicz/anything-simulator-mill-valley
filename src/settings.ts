@@ -19,6 +19,8 @@ export interface Settings {
   volume: number;
   time: TimeSetting;
   weather: WeatherSetting;
+  /** Blood and gore when Mesozoic Mountain's predators bite (specs/45-mesozoic-mountain.md#being-attacked). */
+  gore: boolean;
 }
 
 export interface Graphics {
@@ -76,6 +78,7 @@ export const defaultSettings: Readonly<Settings> = Object.freeze({
   volume: 0.7,
   time: 'cycle',
   weather: 'changing',
+  gore: true,
 });
 
 const key = 'anything-simulator:settings';
@@ -107,6 +110,7 @@ export function sanitize(raw: unknown): Settings {
     volume: number(r.volume, d.volume, 0, 1),
     time: choice(r.time, timeSettings, d.time),
     weather: choice(r.weather, weatherSettings, d.weather),
+    gore: flag(r.gore, d.gore),
   };
 }
 

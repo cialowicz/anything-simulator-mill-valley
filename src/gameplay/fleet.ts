@@ -12,7 +12,7 @@ import { garageSpots } from './garage';
 import { addDestinations } from './destinations';
 import { flightCourses } from './challenges';
 import { trialCars } from './trial-cars';
-import { mesozoicRules } from '../world/mesozoic';
+import { mesozoicRules, storySpots } from '../world/mesozoic';
 import { parkPaint } from '../world/models/liveries';
 
 /** Bushes and trunks, so nothing is parked in them. */
@@ -586,6 +586,8 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       wait(`park-ranger-${i + 1}`, 'offroad', { x: pad.x - 14, z: pad.z - 18 }, parkPaint.ranger, keep);
       wait(`park-rescue-${i}`, 'humvee', { x: pad.x, z: pad.z - 20 }, parkPaint.ranger, keep);
     });
+    // The island's one powerful vehicle, kept back until the story earns it.
+    vehicles.push({ id: 'park-apache', model: 'apache', ...storySpots.apache, yaw: 0 });
   }
   // More places to jump to, with what's parked at them (specs/13-navigation.md#places).
   const destinations = addDestinations(world, vehicles, arrivals, pieces, plants, { carSpot });

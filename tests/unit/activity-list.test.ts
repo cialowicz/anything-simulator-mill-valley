@@ -14,6 +14,8 @@ import { characterIds, Story, stepIds, type StepId } from '../../src/gameplay/st
 import { storyMap, townSafeAreas } from '../../src/gameplay/story-map';
 import type { Simulation } from '../../src/gameplay/simulation';
 import { trialCarRules } from '../../src/gameplay/trial-cars';
+import { storySpots } from '../../src/world/mesozoic';
+import { blackoutRules } from '../../src/gameplay/blackout';
 import { testGame } from './helpers';
 import { readTerrain } from './map-files';
 
@@ -92,8 +94,8 @@ function inSight(at: Place, person: Point) {
 describe('the activities tab’s rows', () => {
   const { sections, rows, row } = setUp();
 
-  it('lists five sections in order, each saying what it is', () => {
-    expect(sections.map((s) => s.title)).toEqual(['Main story', 'Flight challenges', 'Time trials', 'Jobs', 'Around town']);
+  it('lists six sections in order, each saying what it is', () => {
+    expect(sections.map((s) => s.title)).toEqual(['Main story', 'Mesozoic Mountain', 'Flight challenges', 'Time trials', 'Jobs', 'Around town']);
     for (const s of sections) {
       expect(s.about.length, s.title).toBeGreaterThan(20);
       expect(s.rows.length, s.title).toBeGreaterThan(0);
@@ -126,6 +128,12 @@ describe('the activities tab’s rows', () => {
     const place = (name: string) => layout.places.find((p) => p.name === name)!.place;
     expect(row('horses').go({ x: 0, z: 0 })).toEqual(place('Horse Hill Stables'));
     expect(row('mesozoic').go({ x: 0, z: 0 })).toEqual(place('Mesozoic Mountain Landing'));
+    expect(row('field-guide').go({ x: 0, z: 0 })).toEqual(place('Mesozoic Mountain Landing'));
+    // Blackout puts you in front of the ranger post, within reach of it.
+    const at = row('blackout').go({ x: 0, z: 0 })!;
+    expect(dist(at, storySpots.ranger)).toBeLessThan(blackoutRules.reach);
+    expect(standable(at)).toBe(true);
+    expect(off(at, storySpots.ranger)).toBeLessThan(0.1);
   });
 });
 
@@ -136,7 +144,7 @@ describe('the statuses', () => {
     expect(row('story').button()).toBe('Continue');
     expect(row(`trial-${map.trials[0].id}`).status()).toBe('Not raced');
     for (const id of ['wren', 'kestrel', 'swift']) expect(row(id).status(), id).toBe('0 of 3 medals');
-    for (const id of ['gio', 'lou', 'dana', 'ruiz', 'ortiz', 'mara', 'jo', 'maya', 'horses', 'mesozoic']) expect(row(id).status(), id).toBe('');
+    for (const id of ['gio', 'lou', 'dana', 'ruiz', 'ortiz', 'mara', 'jo', 'maya', 'horses', 'mesozoic', 'blackout', 'field-guide']) expect(row(id).status(), id).toBe('');
     expect(row('photos').status()).toBe(`0 of ${map.photos.length}`);
     expect(row('photos').button()).toBe('Nearest new spot');
   });
@@ -226,6 +234,23 @@ describe('the story’s Continue', () => {
       story.progress.step = step as StepId;
       expect(dist(row('story').go(you)!, story.map.characters[who]), who).toBeGreaterThan(1.5);
     }
+  });
+});
+
+describe('the island’s statuses', () => {
+  it('show the story’s step and what the field guide has', () => {
+    const activities = new Activities(map, { storage: new Memory() });
+    const story = new Story(storyMap(world, layout, garageSpots(world), townSafeAreas(world)), { storage: new Memory() });
+    const island = { stage: 'off', objective: 'Get to Fort McDowell', apache: false };
+    const lines = { guide: ['Triceratops — horns', '??? — not yet seen'], jobs: ['✓ Fed', '· Amber', '· Photos'] };
+    const rows = activityList({ world, layout, activities, story, objective: () => null, park: { story: () => island, lines: () => lines } }).flatMap((s) => s.rows);
+    const status = (id: string) => rows.find((r) => r.id === id)!.status();
+    expect(status('blackout')).toBe('Not started');
+    island.stage = 'crossing';
+    expect(status('blackout')).toBe('Get to Fort McDowell');
+    island.stage = 'done';
+    expect(status('blackout')).toBe('Finished · Apache earned');
+    expect(status('field-guide')).toBe('1 of 2 dinosaurs · 1 of 3 jobs');
   });
 });
 

@@ -6,7 +6,7 @@ import { boxCollider, type Collider } from '../../physics/world';
 import { mesozoicRules, type FenceRun } from '../mesozoic';
 import { drawBadge } from './liveries';
 
-export const mesozoicKinds = ['parkGate', 'watchtower'] as const;
+export const mesozoicKinds = ['parkGate', 'watchtower', 'rangerHut', 'rangerPost', 'generator', 'radioMast', 'fuelCan', 'fallenTree'] as const;
 export type MesozoicKind = (typeof mesozoicKinds)[number];
 
 export const parkSign = ['MESOZOIC', 'MOUNTAIN'];
@@ -99,12 +99,157 @@ function watchtower() {
   return m;
 }
 
+/** The ranger hut's size: across, deep and the eaves. */
+export const hutSize = { width: 3.6, depth: 3.2, eave: 2.5 };
+
+/** A ranger hut to hide in: timber walls, a pitched roof, its door at the front (−z) with the badge beside it. */
+function rangerHut() {
+  const m = new MeshData();
+  const { width: w, depth: d, eave } = hutSize;
+  m.box(0, eave / 2, 0, w, eave, d, { bottom: 0x6e5236, top: 0x8f6e4a });
+  // Boards up the walls.
+  for (let x = -w / 2 + 0.4; x < w / 2; x += 0.6) for (const s of [-1, 1]) m.box(x, eave / 2, s * (d / 2 + 0.006), 0.05, eave, 0.012, 0x5a4029);
+  m.box(-0.5, 1.05, -d / 2 - 0.03, 0.95, 2.1, 0.05, 0x3a2a1c);
+  m.box(-0.18, 1.05, -d / 2 - 0.07, 0.07, 0.07, 0.04, 0xc9b083);
+  m.box(0.85, 1.55, -d / 2 - 0.02, 0.6, 0.5, 0.03, 0x2f2a22);
+  drawBadge(m, [0.85, 1.55, -d / 2 - 0.036], [0, 0, -1], [-1, 0, 0], 0.2);
+  // The roof, ridge along x, overhanging.
+  for (const s of [-1, 1]) {
+    const face: Vec3[] = [
+      [-w / 2 - 0.35, eave - 0.05, s * (d / 2 + 0.4)],
+      [w / 2 + 0.35, eave - 0.05, s * (d / 2 + 0.4)],
+      [w / 2 + 0.35, eave + 0.9, 0],
+      [-w / 2 - 0.35, eave + 0.9, 0],
+    ];
+    m.polygon(orientToward(face, [0, eave + 50, s * 50]), 0x3f5b3a);
+    m.polygon(orientToward(face, [0, -50, 0]), 0x2c4029);
+    const end: Vec3[] = [
+      [(s * w) / 2, eave, -d / 2],
+      [(s * w) / 2, eave, d / 2],
+      [(s * w) / 2, eave + 0.78, 0],
+    ];
+    m.polygon(orientToward(end, [s * 50, eave, 0]), 0x8f6e4a);
+  }
+  return m;
+}
+
+/** The story's props' sizes: across, high and deep. */
+export const storySizes = { post: [1.6, 2.3, 0.3], generator: [2.4, 1.6, 1.4], fuelCan: [0.36, 0.46, 0.2], tree: [14, 1.0, 1.0] } as const;
+
+/** The ranger post: a map board under a little roof, the badge on it. Its zone lamps are drawn as the power returns. */
+function rangerPost() {
+  const m = new MeshData();
+  const [w, h, d] = storySizes.post;
+  m.box(0, h / 2, 0, w, h, d, { bottom: 0x6e5236, top: 0x8f6e4a });
+  m.box(0, 1.45, -d / 2 - 0.006, w - 0.2, 1.1, 0.012, 0xd9cfae);
+  // The island on the map: a green blob with the road round it.
+  m.box(0, 1.45, -d / 2 - 0.018, 0.8, 0.7, 0.012, 0x6b8f4a);
+  drawBadge(m, [-0.52, 1.85, -d / 2 - 0.024], [0, 0, -1], [-1, 0, 0], 0.17);
+  m.box(0, h + 0.08, 0, w + 0.3, 0.12, d + 0.5, 0x3f5b3a);
+  return m;
+}
+
+/** The generator: a green cabinet with a breaker panel and an exhaust. */
+function generator() {
+  const m = new MeshData();
+  const [w, h, d] = storySizes.generator;
+  m.box(0, h / 2, 0, w, h, d, { bottom: 0x3d5240, top: 0x56704f });
+  m.box(0.55, 1.0, -d / 2 - 0.006, 0.8, 0.75, 0.012, 0x2a2c2e);
+  for (let i = 0; i < 3; i++) m.box(0.33 + i * 0.22, 1.05, -d / 2 - 0.05, 0.09, 0.24, 0.08, 0xd2422f);
+  for (let i = 0; i < 4; i++) m.box(-0.65, 0.55 + i * 0.22, -d / 2 - 0.006, 0.7, 0.07, 0.012, 0x2a2c2e);
+  m.cylinder([-0.8, h, 0.3], [-0.8, h + 0.9, 0.3], 0.12, 0.12, 8, 0x55595c);
+  m.box(0.6, h + 0.08, 0, 0.5, 0.16, 0.5, 0xf2c21a);
+  return m;
+}
+
+const mast = { half: 1, leg: 0.14, height: 14 };
+
+/** A radio mast: a lattice of four legs with a dish near the top. */
+function radioMast() {
+  const m = new MeshData();
+  const { half, leg, height } = mast;
+  for (const x of [-half, half]) for (const z of [-half, half]) m.box(x, height / 2, z, leg, height, leg, 0x9aa0a4);
+  for (let y = 2.4; y < height; y += 2.4)
+    for (const s of [-1, 1]) {
+      m.cylinder([-half, y, s * half], [half, y + 1.4, s * half], 0.04, 0.04, 4, 0x80868a);
+      m.cylinder([s * half, y + 1.4, -half], [s * half, y, half], 0.04, 0.04, 4, 0x80868a);
+    }
+  m.cylinder([0, height - 1.2, -half - 0.1], [0, height - 1.1, -half - 0.5], 0.6, 0.75, 10, 0xe9e6de);
+  m.cylinder([0, height, 0], [0, height + 2.5, 0], 0.05, 0.03, 5, 0xd2422f);
+  return m;
+}
+
+/** The fuel can: red, with its handle and spout. */
+function fuelCan() {
+  const m = new MeshData();
+  const [w, h, d] = storySizes.fuelCan;
+  m.box(0, h / 2, 0, w, h, d, { bottom: 0x9a2418, top: 0xd2422f });
+  m.box(-0.06, h + 0.03, 0, 0.16, 0.06, 0.05, 0x7a1d14);
+  m.cylinder([0.1, h, 0], [0.17, h + 0.1, 0], 0.03, 0.025, 6, 0x2c2e30);
+  return m;
+}
+
+/** The fallen tree's torn root plate and its crown, each drawn and solid alike. */
+const treeEnds = {
+  /** The plate's thickness, and its ragged outline in slabs: [bottom, top, half width], m. */
+  thick: 0.36,
+  plate: [
+    [0, 0.35, 0.55],
+    [0.35, 1.25, 0.88],
+    [1.25, 1.65, 0.5],
+  ] as const,
+  /** Foliage drums: how far along from the crown end, to which side, radius and height, m. */
+  crown: [
+    [-0.9, 0.25, 1.15, 1.3],
+    [0.7, -0.3, 0.85, 1.0],
+  ] as const,
+};
+
+/** A tree blown down across the road: its trunk, the torn root plate, snapped limbs and the crown. */
+function fallenTree() {
+  const m = new MeshData();
+  const [w, h, d] = storySizes.tree;
+  const r = Math.min(h, d) / 2,
+    bark = { bottom: 0x3f2d1e, top: 0x6e5238 };
+  // The trunk, a little thinner toward the crown, with the pale wood where it's broken.
+  m.cylinder([-w / 2, r, 0], [w / 2, r, 0], r, r * 0.85, 8, bark);
+  for (let x = -w / 2 + 2; x < w / 2 - 2; x += 2.3) m.box(x, h - 0.02, 0, 0.5, 0.03, d * 0.35, 0x7d6044);
+  // The root plate, torn up on edge, and its broken roots splayed across it.
+  const { thick, plate } = treeEnds;
+  for (const [y0, y1, half] of plate) m.box(-w / 2, (y0 + y1) / 2, 0, thick, y1 - y0, half * 2, { bottom: 0x2e2218, top: 0x4a3626 });
+  const face = -w / 2 - thick / 2;
+  for (const [y, z] of [[1.55, 0.25], [1.05, 0.82], [0.2, 0.45], [0.12, -0.4], [0.95, -0.8], [1.5, -0.3]])
+    m.cylinder([face, r + 0.1, 0], [face - 0.05, y, z], 0.08, 0.03, 4, 0x6e5238);
+  // The crown, flattened by the fall.
+  const leaves = { bottom: 0x2f5226, top: 0x4f7a34 };
+  for (const [along, side, radius, height] of treeEnds.crown) m.cylinder([w / 2 + along, 0, side], [w / 2 + along, height, side], radius, radius * 0.85, 8, leaves);
+  return m;
+}
+
+function fallenTreeColliders(): Collider[] {
+  const [w, h, d] = storySizes.tree;
+  const { thick, plate } = treeEnds;
+  return [
+    boxCollider(0, 0, w, d, h),
+    ...plate.map(([y0, y1, half]) => boxCollider(-w / 2, 0, thick, half * 2, y1, 0, y0)),
+    ...treeEnds.crown.map(([along, side, radius, height]) => ({ x: w / 2 + along, z: side, radius: radius * 0.97, height })),
+  ];
+}
+
 export function mesozoicModel(kind: MesozoicKind) {
-  return kind === 'parkGate' ? parkGate() : watchtower();
+  return { parkGate, watchtower, rangerHut, rangerPost, generator, radioMast, fuelCan, fallenTree }[kind]();
 }
 
 export function mesozoicColliders(kind: MesozoicKind): Collider[] {
   if (kind === 'parkGate') return [-1, 1].map((s) => boxCollider(s * gateRules.pillar, 0, 1.4, 1.4, 5.8));
+  if (kind === 'rangerHut') return [boxCollider(0, 0, hutSize.width, hutSize.depth, hutSize.eave + 0.9)];
+  const box = ([w, h, d]: readonly [number, number, number]) => [boxCollider(0, 0, w, d, h)];
+  if (kind === 'rangerPost') return box(storySizes.post);
+  // With its exhaust pipe.
+  if (kind === 'generator') return [...box(storySizes.generator), boxCollider(-0.8, 0.3, 0.24, 0.24, 2.5)];
+  if (kind === 'fuelCan') return box(storySizes.fuelCan);
+  if (kind === 'fallenTree') return fallenTreeColliders();
+  if (kind === 'radioMast') return [-mast.half, mast.half].flatMap((x) => [-mast.half, mast.half].map((z) => boxCollider(x, z, mast.leg, mast.leg, mast.height)));
   const { half, leg, roof } = tower;
   return [-half, half].flatMap((x) => [-half, half].map((z) => boxCollider(x, z, leg, leg, roof)));
 }

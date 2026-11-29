@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import { Blackout, blackoutRules, blackoutState, type BlackoutSpots } from '../../src/gameplay/blackout';
+import { SharedState } from '../../src/net/shared-state';
+
+const spots: BlackoutSpots = {
+  ranger: { x: 0, z: 0 },
+  tour: [
+    { x: 100, z: 0 },
+    { x: 200, z: 0 },
+    { x: 300, z: 0 },
+  ],
+  fuel: { x: 400, z: 0 },
+  generator: { x: 420, z: 0 },
+  radio: { x: 500, z: 0 },
+  camp: { x: 600, z: 0 },
+  apache: { x: 700, z: 0 },
+};
+const make = () => {
+  const state = new SharedState(blackoutState());
+  return { state, story: new Blackout(spots, state) };
+};
+const at = (x: number, extra: Partial<{ sheltered: boolean }> = {}) => ({ x, z: 0, sheltered: false, ...extra });
+const nobody = { strays: () => 0 };
+const step = (story: Blackout, players: ReturnType<typeof at>[], seconds = 1, world = nobody) => {
+  for (let t = 0; t < seconds; t += 1 / 10) story.step(1 / 10, players, world);
+};
+
+describe('the Blackout story', () => {
+  it('starts at the ranger, tours the park, then the storm takes the power', () => {
+    const { state, story } = make();
+    expect(state.get('bo:stage')).toBe('off');
+    expect(story.offer(at(50))).toBeNull();
+    expect(story.offer(at(1))).toBe('start');
+    expect(story.act('start', at(50))).toBe(false);
+    expect(story.act('start', at(1))).toBe(true);
+    expect(state.get('bo:stage')).toBe('tour');
+    expect(state.get('park:storm')).toBe(false);
+    for (const p of spots.tour.slice(0, 2)) step(story, [at(p.x)]);
+    expect(state.get('bo:stage')).toBe('tour');
+    expect(story.objective().target).toEqual(spots.tour[2]);
+    step(story, [at(300)]);
+    expect(state.get('bo:stage')).toBe('crossing');
+    expect(state.get('park:storm')).toBe(true);
+    expect(state.get('park:power')).toBe(false);
+  });
+
+  /** A story past its tour. */
+  function crossing() {
+    const s = make();
+    s.story.act('start', at(0));
+    for (const p of spots.tour) step(s.story, [at(p.x)]);
+    return s;
+  }
+
+  it('fuels the generator, primes it and throws the breakers, and the power comes back', () => {
+    const { state, story } = crossing();
+    step(story, [at(420)]);
+    expect(state.get('bo:stage')).toBe('generator');
+    // No fuel yet: the generator wants it.
+    expect(story.offer(at(420))).toBeNull();
+    expect(story.objective().target).toEqual(spots.fuel);
+    expect(story.act('fuel', at(400))).toBe(true);
+    expect(story.offer(at(420))).toBe('fill');
+    expect(story.act('fill', at(420))).toBe(true);
+    for (let i = 0; i < blackoutRules.primes; i++) expect(story.act('prime', at(420))).toBe(true);
+    expect(story.act('prime', at(420))).toBe(false);
+    for (let i = 0; i < blackoutRules.breakers; i++) expect(story.act('breaker', at(420))).toBe(true);
+    expect(state.get('park:power')).toBe(true);
+    expect(state.get('bo:stage')).toBe('roundup');
+    expect(state.get('park:storm')).toBe(true);
+  });
+
+  it('rounds up the strays, restores the radio and rides the storm out at Camp Reynolds', () => {
+    const { state, story } = crossing();
+    step(story, [at(420)]);
+    story.act('fuel', at(400));
+    story.act('fill', at(420));
+    for (let i = 0; i < blackoutRules.primes; i++) story.act('prime', at(420));
+    for (let i = 0; i < blackoutRules.breakers; i++) story.act('breaker', at(420));
+    let out = 3;
+    step(story, [at(0)], 1, { strays: () => out });
+    expect(state.get('bo:stage')).toBe('roundup');
+    expect(state.get('bo:strays')).toBe(3);
+    out = 0;
+    step(story, [at(0)], 1, { strays: () => out });
+    expect(state.get('bo:stage')).toBe('radio');
+    expect(story.act('radio', at(500))).toBe(true);
+    expect(state.get('bo:stage')).toBe('camp');
+    // Sheltering at the camp long enough; walking about doesn't count.
+    step(story, [at(600)], blackoutRules.rest + 1);
+    expect(state.get('bo:stage')).toBe('camp');
+    step(story, [at(600, { sheltered: true })], blackoutRules.rest + 1);
+    expect(state.get('bo:stage')).toBe('done');
+    expect(state.get('park:storm')).toBe(false);
+    expect(state.get('park:apache')).toBe(true);
+    // And it can be played again.
+    expect(story.offer(at(0))).toBe('start');
+  });
+
+  it('can be quit, putting the park back', () => {
+    const { state, story } = crossing();
+    story.quit();
+    expect(state.values()).toEqual(new SharedState(blackoutState()).values());
+  });
+
+  it('keeps the Apache once earned, even when played again', () => {
+    const { state, story } = make();
+    state.set('park:apache', true);
+    story.act('start', at(0));
+    expect(state.get('park:apache')).toBe(true);
+    story.quit();
+    expect(state.get('park:apache')).toBe(true);
+  });
+});

@@ -16,6 +16,7 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 | Volume | 0% to 100% | 70% |
 | Time of day | Cycle, Morning, Noon, Sunset, Night | Cycle |
 | Weather | Changing, Clear, Windy, Stormy | Changing |
+| Blood and gore | On, Off | On |
 
 ## Graphics levels
 
@@ -37,6 +38,7 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 
 ## Other settings
 
+- **Blood and gore** (on by default) shows blood when [Mesozoic Mountain](45-mesozoic-mountain.md#being-attacked)'s predators bite; off, they only toss and knock you out.
 - **Traffic off** removes every NPC car, pedestrian and airplane. Turning traffic back on fills the town around you again.
 - **Mouse sensitivity** scales looking around, mouse-aim flying, and how far the mouse moves the yoke.
 - **Flying** picks how the mouse flies the airplanes ([flight](05-flight.md)): **Yoke** moves the control surfaces directly, as in a flight simulator; **Mouse aim** points where you want to go and an autopilot flies there. Touch screens always use mouse aim. The helicopter flies the same either way.

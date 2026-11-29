@@ -56,6 +56,12 @@ export interface TownPlayer {
   foot: { x: number; y: number; z: number } | null;
   /** Tumbling, getting up, or knocked out. */
   helpless: boolean;
+  /** Out of sight in a shelter (specs/45-mesozoic-mountain.md): nothing finds them. */
+  hidden?: boolean;
+  /** Creeping quietly, swimming, and too heavy to be picked up (Mr. Hangreen). */
+  quiet?: boolean;
+  swimming?: boolean;
+  heavy?: boolean;
   /** The vehicle they drive, if any. */
   vehicle: TownVehicle | null;
   /** Things the town does to this player. */
@@ -72,6 +78,8 @@ export interface TownPlayer {
   grab(on: string, id: number): void;
   /** Lets them go, thrown at `velocity`. */
   drop(velocity: V3): void;
+  /** A predator's bite (specs/45-mesozoic-mountain.md#being-attacked). */
+  bitten?(by: string, damage: number): void;
 }
 
 export interface Town {
@@ -138,6 +146,8 @@ export interface TargetRef {
 export interface SharedTownLink {
   step(dt: number, town: Town): void;
   hit(ref: TargetRef, damage: number, push: { x: number; z: number }, point: V3, melee: boolean, weapon?: string): void;
+  /** Uses something in the town, such as feeding a brachiosaurus. */
+  use?(ref: TargetRef): void;
 }
 
 /** The footprint of a vehicle drawn at (x, y, z) facing `yaw`, from its model. */

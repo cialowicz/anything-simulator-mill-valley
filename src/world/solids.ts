@@ -4,7 +4,7 @@ import { placeColliders, type Obstacle } from '../physics/world';
 import { apronLift, type Airfield, type MillValley } from './map';
 import type { Launch, Lookout } from './lookout';
 import type { Stable } from './stable';
-import type { MesozoicPark } from './mesozoic';
+import { storyPost, storySpots, type MesozoicPark } from './mesozoic';
 import { propColliders, type PropKind } from './models';
 import { militaryBaseProps } from './military-base';
 
@@ -104,6 +104,11 @@ export function mesozoicProps(park: MesozoicPark, groundAt: (x: number, z: numbe
   return [
     stand('parkGate', park.gate, 5.5),
     ...park.watchtowers.map((w) => stand('watchtower', w, 1.5)),
+    ...park.huts.map((h) => stand('rangerHut', h, 1.8)),
+    // The story's fixed things, facing the landing, Fort McDowell's hut and downhill.
+    stand('rangerPost', { ...storySpots.ranger, yaw: storyPost.yaw }, 0.8),
+    stand('generator', { ...storySpots.generator, yaw: 0 }, 1.2),
+    stand('radioMast', { ...storySpots.radio, yaw: 0 }, 1),
   ];
 }
 

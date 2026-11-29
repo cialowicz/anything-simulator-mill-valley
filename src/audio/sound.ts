@@ -920,6 +920,68 @@ export class SoundSystem {
     wobble.stop(t + duration + 0.05);
   }
 
+  /** Thunder from a strike `distance` m off: a crack when near, then the long roll (specs/45-mesozoic-mountain.md#the-storm). */
+  thunder(distance: number) {
+    if (!this.ctx) return;
+    const level = Math.max(0.15, 1 - distance / 2000);
+    if (distance < 500) this.burst(0.8 * level, 2400, 0.25, 'bandpass');
+    this.burst(0.7 * level, 220, 2.8);
+    this.burst(0.45 * level, 110, 4.2);
+    this.tone(34, 0.6 * level, 1.8);
+  }
+
+  /** A dinosaur's voice or footfall where it is, made here (specs/45-mesozoic-mountain.md#dinosaurs). */
+  dino(what: 'honk' | 'bellow' | 'grunt' | 'stamp' | 'swish' | 'roar' | 'screech' | 'chirp' | 'snarl' | 'step', at: Vec) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    // Big voices carry.
+    const level = attenuate(this.distanceTo(at), what === 'honk' || what === 'bellow' || what === 'roar' ? 400 : 150);
+    if (level <= 0) return;
+    const t = ctx.currentTime;
+    const panner = this.at(at);
+    if (what === 'stamp') return this.tone(45, 0.6 * level, 0.3);
+    if (what === 'step') return this.tone(32, 0.9 * level, 0.45);
+    if (what === 'swish') return this.burst(0.35 * level, 700, 0.35, 'bandpass');
+    /** One voice: a waveform gliding through `pitches`, softened by a filter. */
+    const voice = (type: OscillatorType, pitches: number[], duration: number, volume: number, filter: number) => {
+      const o = ctx.createOscillator();
+      o.type = type;
+      pitches.forEach((f, i) => o.frequency.linearRampToValueAtTime(f, t + (duration * i) / (pitches.length - 1)));
+      o.frequency.setValueAtTime(pitches[0], t);
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = filter;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(volume * level, t + duration * 0.15);
+      g.gain.setValueAtTime(volume * level, t + duration * 0.7);
+      g.gain.linearRampToValueAtTime(0, t + duration);
+      o.connect(f).connect(g).connect(panner);
+      o.start(t);
+      o.stop(t + duration + 0.05);
+    };
+    if (what === 'roar') {
+      // A T. rex: a deep, ragged bellow over a rush of breath.
+      voice('sawtooth', [95, 70, 82, 48], 2.4, 0.4, 600);
+      voice('square', [61, 47, 54, 33], 2.4, 0.18, 400);
+      this.burst(0.3 * level, 900, 1.8, 'bandpass');
+    } else if (what === 'screech') {
+      voice('sawtooth', [900, 1500, 1100, 700], 0.8, 0.16, 3200);
+      this.burst(0.12 * level, 2600, 0.6, 'bandpass');
+    } else if (what === 'snarl') {
+      voice('sawtooth', [160, 120, 150, 90], 0.9, 0.25, 900);
+    } else if (what === 'chirp') {
+      voice('square', [1700, 2300, 1900], 0.18, 0.08, 4000);
+    } else if (what === 'honk') {
+      // A parasaurolophus' hollow crest: two notes a third apart, rising.
+      voice('sawtooth', [165, 230, 220], 1.4, 0.22, 700);
+      voice('square', [207, 290, 276], 1.4, 0.08, 900);
+    } else if (what === 'bellow') {
+      voice('sawtooth', [70, 95, 52], 2.2, 0.35, 320);
+      voice('sine', [46, 60, 38], 2.2, 0.3, 200);
+    } else voice('sawtooth', [90, 70], 0.5, 0.25, 420);
+  }
+
   /** A pole knocked over: a crash with a metallic ring, where it happened. */
   clang(at: Vec, speed: number) {
     if (!this.ctx) return;
