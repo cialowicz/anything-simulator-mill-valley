@@ -186,6 +186,7 @@
   - A player webbed in mid-jump drops to the ground instead of hanging in the air.
   - The Nightcar and Webcar come back repaired when called after a wreck or a fire, instead of blowing up beside you.
   - [Weapons](specs/18-weapons.md#carrying-and-switching) and hero powers keep their pause between shots across a quick swap.
+  - [The cargo plane](specs/27-cargo-plane.md): a car rolling into the hold no longer seats you in the C-130 if you were busted, knocked out or sent elsewhere meanwhile.
 
 ## In progress
 

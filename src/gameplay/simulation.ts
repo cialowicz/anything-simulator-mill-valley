@@ -2080,9 +2080,13 @@ export class Simulation {
   private finishTransfer(tr: NonNullable<Simulation['transfer']>) {
     this.transfer = null;
     const { car, plane } = tr;
+    // Put elsewhere while it rolled (busted, knocked out, a fast trip): it still finishes, but
+    // you stay where you are.
+    const yours = this.mode === (tr.out ? plane.id : car.id);
     if (!tr.out) {
       car.aboard = plane.id;
       this.park(car.physics);
+      if (!yours) return;
       // You take the pilot's seat.
       this.mode = plane.id;
       plane.physics.driven = true;
@@ -2095,6 +2099,7 @@ export class Simulation {
     const at = car.physics.body.position;
     car.physics.place(this.world, at.x, at.z, plane.physics.body.yaw);
     car.physics.body.wake();
+    if (!yours) return;
     this.mode = car.id;
     car.physics.driven = true;
     this.center();

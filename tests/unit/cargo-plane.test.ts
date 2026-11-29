@@ -192,6 +192,22 @@ describe('taking a car along', () => {
     expect(game.notice).toMatch(/Loaded the Sedan/);
   });
 
+  // Put elsewhere mid-roll (busted, knocked out, a fast trip), you were still seated in the
+  // plane when the car came to rest: flying it from jail.
+  it('loads the car without seating you if you were put elsewhere while it rolled in', () => {
+    const game = apron();
+    board(game, 'car');
+    const car = game.entry('car')!;
+    for (let t = 0; t < 5 && !game.riding(car); t += 1 / 60) roll(game, 4, 1 / 60);
+    expect(game.riding(car)).toBe(true);
+    game.place({ x: -60, z: 40, yaw: 0 });
+    expect(game.mode).toBe('foot');
+    hold(game, [], 3);
+    expect(car.aboard).toBe('cargo');
+    expect(game.mode).toBe('foot');
+    expect(game.walker.x).toBeCloseTo(-60, 0);
+  });
+
   it('leaves a fast car, a broadside one, and any car when the ramp is up', () => {
     for (const [label, options, speed] of [
       ['fast', {}, 8],
