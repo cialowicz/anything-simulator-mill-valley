@@ -147,9 +147,11 @@ describe('the narrator', () => {
     n.step(dt, context({ ...all, stage: 'crossing' }));
     expect(text(listen(n, context({ ...all, stage: 'generator' }), 30))).toMatch(/fuel can.*press E/i);
     expect(text(listen(n, context({ ...all, stage: 'generator', fuel: true }), 20))).toMatch(/press E/i);
-    expect(text(listen(n, context({ ...all, stage: 'generator', fuel: true, fill: true }), 30))).toMatch(/raptors/i);
-    expect(listen(n, context({ ...all, stage: 'generator', fuel: true, fill: true, prime: 2 }), 20).length).toBeGreaterThan(0);
-    expect(text(listen(n, context({ ...all, stage: 'roundup', strays: 4 }), 40))).toMatch(/flare/i);
+    expect(text(listen(n, context({ ...all, stage: 'generator', fuel: true, fill: true }), 30))).toMatch(/raptor scouts/i);
+    // Primed, the rest of the pack is coming.
+    expect(text(listen(n, context({ ...all, stage: 'generator', fuel: true, fill: true, prime: 2 }), 20))).toMatch(/pack/i);
+    // The round-up: flares, the stray's own pen, the red lamp, and the car near the T. rex.
+    expect(text(listen(n, context({ ...all, stage: 'roundup', strays: 4 }), 40))).toMatch(/flare.*own pen.*red lamp.*stay in the car/is);
     expect(listen(n, context({ ...all, stage: 'radio' }), 20).length).toBeGreaterThan(0);
     expect(listen(n, context({ ...all, stage: 'camp' }), 20).length).toBeGreaterThan(0);
     expect(text(listen(n, context({ ...all, stage: 'done' }), 30))).toMatch(/Apache/);

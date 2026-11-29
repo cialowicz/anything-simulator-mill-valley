@@ -23,7 +23,23 @@ export const nightRules = {
   dawnHour: 8.75,
   /** Seconds the fair morning lasts after the sun is up, easing back to the weather. */
   fairFor: 120,
+  /**
+   * The storm's mist in full storm, whatever the graphics setting: fog start and end, m; above the
+   * ground it thins out between these heights, m; and at night its moonlit gray, this much over the dark.
+   */
+  mist: { start: 20, end: 450, above: [250, 450] as [number, number], color: [0.2, 0.22, 0.26] as [number, number, number], tint: 0.65 },
 };
+
+/**
+ * Fog start and end with the story's mist for the storm at `strength` (0–1) over `clear`: it comes
+ * and goes with the storm, and thins out high above the ground (`altitude`, m).
+ */
+export function stormMist(strength: number, altitude: number, clear: { start: number; end: number }) {
+  const { start, end, above } = nightRules.mist;
+  const t = Math.max(0, Math.min(1, (altitude - above[0]) / (above[1] - above[0])));
+  const k = Math.max(0, Math.min(1, strength)) * (1 - t * t * (3 - 2 * t));
+  return { start: Math.min(clear.start, clear.start + (start - clear.start) * k), end: Math.min(clear.end, clear.end + (end - clear.end) * k) };
+}
 
 /** The story's stages that are night. */
 const nightStages = new Set(['tour', 'crossing', 'generator', 'roundup', 'radio', 'camp']);
@@ -106,4 +122,10 @@ export class ParkNight {
     this.from = from;
     this.t = 0;
   }
+}
+
+/** The fog's color with the story's mist at `strength` over a night (`daylight` 0) `color`: lit up gray, so shapes show dark in it. */
+export function mistColor(strength: number, daylight: number, color: [number, number, number]): [number, number, number] {
+  const k = Math.max(0, Math.min(1, strength)) * nightRules.mist.tint * (1 - Math.max(0, Math.min(1, daylight)));
+  return color.map((c, i) => Math.max(c, c + (nightRules.mist.color[i] - c) * k)) as [number, number, number];
 }

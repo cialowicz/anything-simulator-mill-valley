@@ -1,6 +1,7 @@
 // The island story's night and dawn (specs/45-mesozoic-mountain.md#night-and-dawn).
 import { describe, expect, it } from 'vitest';
-import { nightRules, ParkNight } from '../../src/gameplay/park-night';
+import { mistColor, nightRules, ParkNight, stormMist } from '../../src/gameplay/park-night';
+import { stormRules } from '../../src/gameplay/storm';
 import { skyAt, GameClock } from '../../src/gameplay/sky';
 
 const dt = 0.1;
@@ -100,5 +101,39 @@ describe('the story’s night', () => {
     clock.setting = 'noon';
     clock.morning(r.dawnHour);
     expect(clock.hour).toBe(12);
+  });
+});
+
+describe('the storm’s mist', () => {
+  const ultra = { start: 700, end: 16_000 };
+  const low = { start: 700, end: 900 };
+  it('comes in a little as the weather turns, thick once the storm breaks, and goes with it', () => {
+    expect(stormMist(0, 0, ultra)).toEqual(ultra);
+    expect(stormMist(stormRules.gather[0], 0, ultra).end).toBeLessThan(ultra.end);
+    expect(stormMist(stormRules.gather[1], 0, ultra).end).toBeGreaterThan(5000);
+    expect(stormMist(1, 0, ultra)).toEqual({ start: nightRules.mist.start, end: nightRules.mist.end });
+  });
+
+  it('is the same thick mist on every graphics setting, and never thins a closer fog', () => {
+    expect(stormMist(1, 0, low)).toEqual(stormMist(1, 0, ultra));
+    expect(stormMist(1, 0, { start: 20, end: 250 })).toEqual({ start: 20, end: 250 });
+    // A T. rex glimpse (100–170 m) shows in it, not lost.
+    const fog = stormMist(1, 0, ultra);
+    expect(fog.start).toBeLessThan(100);
+    expect(fog.end).toBeGreaterThan(170 * 2);
+  });
+
+  it('shows as a moonlit gray at night, not more darkness', () => {
+    const night: [number, number, number] = [0.04, 0.06, 0.1];
+    expect(mistColor(0, 0, night)).toEqual(night);
+    const misty = mistColor(1, 0, night);
+    for (let i = 0; i < 3; i++) expect(misty[i]).toBeGreaterThan(night[i] + 0.08);
+    // By day it leaves the haze alone.
+    expect(mistColor(1, 1, [0.6, 0.65, 0.7])).toEqual([0.6, 0.65, 0.7]);
+  });
+
+  it('thins out high above the ground', () => {
+    expect(stormMist(1, 300, ultra).end).toBeGreaterThan(nightRules.mist.end);
+    expect(stormMist(1, 600, ultra)).toEqual(ultra);
   });
 });

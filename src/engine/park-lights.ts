@@ -23,6 +23,8 @@ export class ParkLights {
   private readonly dark = new Map<LampZone, Entity[]>();
   /** A blinking red lamp showing where to go while the power is out. */
   private readonly beacon: Entity;
+  /** A flare burning on the ground. */
+  private readonly flareLight: Entity;
   private shown: Partial<Record<LampZone, boolean>> = {};
 
   constructor(app: AppBase, lamps: Lamp[], park: MesozoicPark, ground: (x: number, z: number) => number) {
@@ -92,6 +94,20 @@ export class ParkLights {
     this.beacon.addChild(meshEntity(device, 'Glow', glow, { castShadows: false, material: haloMaterial() }));
     this.beacon.enabled = false;
     app.root.addChild(this.beacon);
+    this.flareLight = new Entity('Flare');
+    this.flareLight.addChild(meshEntity(device, 'Flame', new MeshData().box(0, 0.1, 0, 0.12, 0.3, 0.12, 0xff4020), { castShadows: false, material: glowMaterial() }));
+    this.flareLight.addChild(meshEntity(device, 'Glow', new MeshData().blob(0, 0.3, 0, 2.2, 1.6, 2.2, 0xc02010, 6), { castShadows: false, material: haloMaterial() }));
+    this.flareLight.enabled = false;
+    app.root.addChild(this.flareLight);
+  }
+
+  /** A flare burning at `at`, flickering with `time`, or none. */
+  flare(at: { x: number; y: number; z: number } | null, time: number) {
+    this.flareLight.enabled = at !== null;
+    if (!at) return;
+    this.flareLight.setPosition(at.x, at.y, at.z);
+    const f = 0.85 + 0.15 * Math.sin(time * 23) * Math.sin(time * 7.3);
+    this.flareLight.setLocalScale(f, f, f);
   }
 
   /** Lights or darkens a circuit. */

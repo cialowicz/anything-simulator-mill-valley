@@ -35,11 +35,14 @@ import { V3 } from '../physics/math';
 import { ParkExtras, extraSpots, guide } from '../gameplay/park-extras';
 
 /** What the game says as the story reaches each part. */
+/** A thrown flare burns this long, s (specs/45-mesozoic-mountain.md#the-round-up). */
+export const parkFlare = { burn: 20, tell: 8 };
+
 const news: Record<string, string> = {
   tour: 'The tour is on: Triceratops Flats first. Take a car!',
   crossing: '⚡ The power is out and every dinosaur is loose! Get to Fort McDowell.',
   generator: 'You made it. Get the generator going!',
-  roundup: 'The fences are live again! Lead the strays home.',
+  roundup: 'The fences are live again! Flare the strays home: E at their own pen’s fence.',
   radio: 'They’re all back. Now restore the radio on the summit.',
   camp: 'The radio is back. Ride out the night in the hut at Camp Reynolds.',
   done: '🌤 The storm has passed. Your Apache waits above Point Blunt!',
@@ -64,6 +67,11 @@ export class ParkScene {
   private stage = 'off';
   private shared = false;
   private quitAsked = -Infinity;
+  /** The flare you last threw, burning where it landed until then. */
+  private flare: { x: number; z: number; until: number } | null = null;
+  /** The pen whose fence you were last told about, and when; and the strays out last frame. */
+  private toldPen: { name: string; at: number } | null = null;
+  private straysOut = 0;
   private time = 0;
   private readonly fuel: Entity;
   private readonly tree: Entity;
@@ -189,19 +197,33 @@ export class ParkScene {
   /** What E would do in the park here: the story, or the stranded visitor. */
   offer(): string | null {
     const sim = this.sim;
-    if (sim.mode !== 'foot' || sim.helpless || sim.inMatch) return null;
+    if (sim.helpless || sim.inMatch) return null;
+    // Driving, a flare goes out of the window (specs/45-mesozoic-mountain.md#the-round-up).
+    if (sim.mode !== 'foot') return this.driving() && this.story.offer(sim.active) === 'flare' ? 'Throw a flare out of the window' : null;
     const action = this.story.offer(sim.walker);
     if (action) return actionLabels[action];
     return this.extras.offer(sim.walker) ? 'Ask Jamie and Officer Brooks along' : null;
   }
 
+  /** At the wheel of a vehicle on the ground. */
+  private driving() {
+    const sim = this.sim;
+    if (!sim.current || sim.mode === 'passenger') return false;
+    const at = sim.active;
+    return at.y - this.world.ground(at.x, at.z, at.y + 2).y < 2.5;
+  }
+
   act(): boolean {
     const sim = this.sim;
     if (!this.offer()) return false;
-    const action = this.story.offer(sim.walker);
+    const at = sim.mode === 'foot' ? sim.walker : sim.active;
+    const action = this.story.offer(at);
     if (!action) this.extras.follow();
-    else if (this.shared) this.link.use(actions.indexOf(action));
-    else this.story.act(action, sim.walker);
+    else {
+      if (action === 'flare') this.flare = { ...this.story.flareAt(at)!, until: this.time + parkFlare.burn };
+      if (this.shared) this.link.use(actions.indexOf(action));
+      else this.story.act(action, at);
+    }
     return true;
   }
 
@@ -239,9 +261,10 @@ export class ParkScene {
     const seen = this.story.story.spots.tour.filter((_, i) => mask & (1 << i));
     const wanted = this.extras.wanted(this.get('bo:stage') as string, at, seen);
     if (wanted) return { text: wanted, target: { x: this.extras.visitor.x, z: this.extras.visitor.z, label: 'Jamie' } };
-    // Rounding up, point to the nearest stray.
-    const stray = this.get('bo:stage') === 'roundup' ? this.dinos.strays().sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0] : undefined;
-    const target = o.target ?? (stray ? { x: stray.x, z: stray.z } : null);
+    // Rounding up: the nearest stray's own pen, at the fence.
+    const goal = this.get('bo:stage') === 'roundup' ? this.story.goal(at) : null;
+    if (goal) return goal;
+    const target = o.target;
     // The generator's work is done on foot.
     const text = this.get('bo:stage') === 'generator' && this.sim.mode !== 'foot' ? `Get out (E). ${o.text}` : o.text;
     return { text, target: target ? { ...target, label: 'Story' } : null };
@@ -274,6 +297,23 @@ export class ParkScene {
     for (const [i, e] of this.amber) e.setEulerAngles(0, this.time * 60 + i * 40, 0);
     this.company(sim.paused ? 0 : dt);
     this.chatter(sim.paused ? 0 : dt);
+  }
+
+  /** Rounding up: a stray home, or you at the wrong pen's fence (specs/45-mesozoic-mountain.md#the-round-up). */
+  private roundupNotes(stage: string) {
+    const out = this.get('bo:strays') as number;
+    const was = this.straysOut;
+    this.straysOut = out;
+    if (stage !== 'roundup') return void (this.toldPen = null);
+    if (out < was && out > 0) this.sim.message(`Back in its pen! Strays out: ${out}`, 3);
+    const at = this.sim.mode === 'foot' ? this.sim.walker : this.sim.active;
+    // Stopped at the fence, not driving past it.
+    const pen = (this.sim.mode === 'foot' || this.driving()) && Math.abs(this.sim.active.speed) < 2 ? this.story.wrongPen(at) : null;
+    if (!pen) return;
+    if (this.toldPen?.name === pen && this.time - this.toldPen.at < parkFlare.tell) return;
+    this.toldPen = { name: pen, at: this.time };
+    const goal = this.story.goal(at);
+    this.sim.message(goal ? `No stray from ${pen} is near. Follow the red lamp to ${goal.target.label}.` : `No stray from ${pen} is near.`, 4);
   }
 
   /** The founder and scientist, the hiker following and Officer Brooks covering you. */
@@ -460,6 +500,7 @@ export class ParkScene {
       if (stage === 'tour') this.extras.restage();
       if (stage === 'off') this.extras.unstage();
     }
+    this.roundupNotes(stage);
     const apache = this.get('park:apache') as boolean;
     if (apache && !values) write(this.storage);
     this.sim.lock('park-apache', !apache);
@@ -504,8 +545,13 @@ export class ParkScene {
     });
     const stage = this.get('bo:stage') as string;
     const { fuel, generator } = this.story.story.spots;
-    const at = stage !== 'generator' && stage !== 'crossing' ? null : stage === 'generator' && !this.get('bo:fuel') ? fuel : generator;
+    // Rounding up, it blinks over the fence where a flare will work.
+    const pen = stage === 'roundup' ? this.story.goal(this.sim.active)?.target : null;
+    const at = pen ?? (stage !== 'generator' && stage !== 'crossing' ? null : stage === 'generator' && !this.get('bo:fuel') ? fuel : generator);
     this.lights.mark(at ? { x: at.x, y: this.world.ground(at.x, at.z, 1e4).y + (at === fuel ? 1.5 : 2.6), z: at.z } : null, this.time);
+    // The flare you threw, burning red where it landed.
+    if (this.flare && (this.time > this.flare.until || stage !== 'roundup')) this.flare = null;
+    this.lights.flare(this.flare ? { x: this.flare.x, y: this.world.ground(this.flare.x, this.flare.z, 1e4).y + 0.15, z: this.flare.z } : null, this.time);
   }
 
   /** The story's night over the game clock, and its dawn (specs/45-mesozoic-mountain.md#night-and-dawn). */

@@ -278,11 +278,11 @@ export class Dinosaurs implements Herd {
   }
 
   /**
-   * The fences are down and these come out near `at` (unless someone is there to see), and head
-   * for `home` to prowl there if it's given.
+   * The fences are down and these come out near `at` (unless someone is there to see: false), and
+   * head for `home` to prowl there if it's given.
    */
   breakOut(dinos: Dino[], at: Point, players: Point[], home: Point = { x: at.x, z: at.z }) {
-    if (players.some((p) => Math.hypot(p.x - at.x, p.z - at.z) < 25)) return;
+    if (players.some((p) => Math.hypot(p.x - at.x, p.z - at.z) < 25)) return false;
     dinos.forEach((d, i) => {
       const x = at.x + (i % 3) * 4,
         z = at.z + Math.floor(i / 3) * 4;
@@ -293,6 +293,7 @@ export class Dinosaurs implements Herd {
         this.enter(d, 'walk', 60);
       } else this.enter(d, 'graze', 2);
     });
+    return true;
   }
 
   /**

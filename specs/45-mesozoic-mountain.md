@@ -106,6 +106,14 @@ There's always a way out:
 - **Never while you're down.** No raptor or compy goes for someone tumbling, getting up or held, or for 5 seconds after they're up again. Raptors back off a few meters and circle, so you can run, climb into a car or shoot.
 - **A horn or a gunshot** scatters them for a moment, and they regroup farther out.
 
+#### At the generator
+
+While you work on the generator they come in rounds, and they don't give up:
+
+- **Scouts:** filling the generator brings out **two** raptors about 80 m off. They prowl up and test you.
+- **The pack:** once it's primed, as you start on the breakers, **the rest** come out from the other side: four more, with the scouts if they're still awake.
+- **They come back:** a raptor that's been scattered or has lost sight of you doesn't wander off. Every 6 seconds, any that aren't hunting set off slowly toward the nearest player near the generator. Only putting them to sleep (30 seconds) stops them for a while, and the pack's arrival wakes the scouts.
+
 ### Pteranodons
 
 An attack always gives warning, and they're rare:
@@ -164,7 +172,7 @@ The island story is a night tour. Whatever the [Time of day](12-day-and-night.md
 
 - **Nightfall:** starting the story, the sky wheels round to 10:30 pm over about 10 seconds. If it's already deep night (9 pm to 4:30 am), the hour you have is kept. It holds there; the clock in the location panel shows it.
 - **A bright moon:** moonlight and ambient light are lifted a little, so dinosaurs can be made out, and the gathering storm doesn't darken the night further.
-- **No fog:** the [marine layer](12-day-and-night.md#marine-layer) stays away.
+- **Storm mist:** the morning [marine layer](12-day-and-night.md#marine-layer) stays away, but a mist comes in with the storm, on every graphics setting, Ultra included: a little as the weather turns on the tour, thick (0.8 of a marine layer) once the storm breaks. Far hills fade into it, and a lightning flash lights it from within, so a [glimpse](#glimpses) of a T. rex shows dark against it. It thins with the storm at dawn.
 - **Dawn:** when the story is finished, the storm clears slowly (70 seconds) and the sun comes up over about a minute, into a clear morning. On **Cycle** the day carries on from there. A **Night** setting just stays night. Other pinned times are restored.
 - **Quitting** the story brings the usual time back within a few seconds.
 - **Together:** everyone in the game sees the same night, including someone who joins partway through. When the danger is over the server sets the shared clock to morning, so everyone sees the same sunrise.
@@ -221,13 +229,23 @@ Start it at the **ranger post** by the landing (the map board with the park's la
 | Opening night | [Tour the park](#the-tour): visit the ranger huts by Triceratops Flats, Brachiosaur Valley and Stegosaur Ridge, at [night](#night-and-dawn), as the weather turns |
 | The storm | It breaks as you reach the third: the power fails, the fences drop, a tree comes down across Perimeter Road, and [every dinosaur gets out](#dinosaurs), the T. rex onto your road |
 | The crossing | Get to the generator at Fort McDowell, with [the T. rex on your tail](#the-chase) |
-| The generator | Take the fuel can by the hut, fill it, prime it twice and throw three breakers (**E** each, on foot). The HUD says each step and its key, and to get out of your vehicle first. Once the generator is filled, a pack of raptors comes out about 80 m off and prowls toward you. Each breaker lights a lamp on the post |
-| The round-up | The fences are live again, the plant eaters walk home, and the strays (T. rex and raptors) prowl just outside their own paddocks. Go to a paddock with its stray near and, at the fence, **E** throws a flare over it; the stray follows the flare home |
+| The generator | Take the fuel can by the hut, fill it, prime it twice and throw three breakers (**E** each, on foot). The HUD says each step and its key, and to get out of your vehicle first. Raptors come in [rounds](#at-the-generator): two scouts once it's filled, the pack at the breakers. Each breaker lights a lamp on the post |
+| The round-up | The fences are live again, the plant eaters walk home, and the strays (T. rex and raptors) prowl just outside their own paddocks. [Flare them home](#the-round-up) |
 | The radio | Restore the radio mast on the summit |
 | Camp Reynolds | Shelter in the camp's hut for 15 seconds while the storm blows itself out |
 | Dawn | The storm clears and your Apache waits above Point Blunt, kept for good |
 
 - **Tools:** a car's horn sends raptors and compys within 30 m running (gunshots do too), flares lure strays, and every weapon works as a tranquilizer.
+
+### The round-up
+
+A stray only goes home to its **own** pen, following a flare.
+
+- **Flares:** every ranger and every park vehicle carries them, as many as you need. At the fence of a stray's own pen (within 7 m), with that stray within 90 m, **E** throws one over. In a vehicle, E throws it out of the window instead of getting out, so the safe way is to drive up alongside the fence.
+- **Where:** the objective names the nearest stray and its pen ("Lure the T. rex home · flare at its fence", "Lure the raptors home · flare at their pen") and points at the spot on that pen's fence nearest the stray, labelled with the pen's name. The red emergency lamp blinks over that spot. The marker is never on the dinosaur itself.
+- **The wrong pen:** at the fence of another pen, the HUD says that no stray of this pen is near, and names the pen to go to.
+- **A flare** burns red where it lands, inside the pen, for 20 seconds. The stray goes after it, and the HUD says it's home and how many are still out.
+- **Taught:** when the round-up starts, Dr. Vance explains flares, the own-pen rule, and to stay in the car near the T. rex.
 - **X** twice ends the story and puts the park back. An Apache already earned stays.
 
 ## Extras
@@ -274,7 +292,7 @@ Built in order, each with its checks; playtested together at the end.
 | Plant eaters (`dinosaurs.test.ts`) | Thirteen in all, each in its own paddock, standing on the ground. After ten minutes of game time with a player at the fence, every one is still inside its paddock, and they have moved. With nobody near the island they rest. |
 | Temper (`dinosaurs.test.ts`) | A triceratops warns, then charges a player within 18 m, who is hurt and thrown; a car it hits is damaged. A stegosaurus swings at a player behind it, not in front. A brachiosaurus lowers its head to be fed. A predator nearby makes the parasaurolophus honk. |
 | The people (`park-banter.test.ts`, `park-company.test.ts`) | Lines play one at a time, urgent ones cutting in, only from those there; each moment of the tour and story says its own once. Companions follow and ride; the officer shoots only predators after you within reach, not into pens. |
-| Night and dawn (`park-night.test.ts`, `lobby-server.test.ts`) | Night falls at the start and holds, a joiner sees it at once, dawn rises slowly to the clock's morning and quitting returns the time; the server sets the shared clock to morning when the story ends on Cycle. |
+| Night and dawn (`park-night.test.ts`, `lobby-server.test.ts`) | Night falls at the start and holds, a joiner sees it at once, dawn rises slowly to the clock's morning and quitting returns the time; the storm's mist comes and goes with the storm, the same on every graphics setting and thinning high up; the server sets the shared clock to morning when the story ends on Cycle. |
 | The tour (`park-story.test.ts`, `storm.test.ts`) | The stops come in order; each stop's herd comes over as you near; the storm gathers after the first and second without lightning or grounding, with thunder far off, and breaks at the third. |
 | Escapes (`dinosaurs.test.ts`, `park-story.test.ts`) | With the fences live, no dinosaur outside a pen walks into one. When the story cuts the power every penned dinosaur is outside its fence, none within 40 m of a player, and stays out; when it returns the plant eaters walk back in. |
 | Calls (`dino-sound.test.ts`) | Each state has its call; the T. rex growls as it prowls; a circling pteranodon shrieks again and again; every recorded call is a listed sample at a sensible level, pitch and range. |
@@ -286,10 +304,10 @@ Built in order, each with its checks; playtested together at the end.
 | Glimpses (`glimpses.test.ts`) | No more than three a storm, 45 s apart, far off to the side, clear of roads and the real T. rex; each lasts one flash and is never drawn close. |
 | The chase (`chase.test.ts`) | It starts only on the crossing, after a few seconds' driving far from the fort, behind you; follows your line, keeps up, rams a stopped car, gives up when left behind, after its time, near the fort or when you get out; then walks off to its paddock. |
 | The storm (`storm.test.ts`, `storm-grounding.test.ts`) | It rolls in over 30 s and out over 20 s; strikes flash and thunder follows by distance; it overrides any weather setting and lets go of it. Airplanes and helicopters can't take off; boats can't cross the ring either way. |
-| Blackout (`blackout.test.ts`, `park-story.test.ts`) | Each step happens only in reach and in order, from the ranger post through the tour, storm, generator, round-up, radio and camp to the Apache, which is kept. The T. rex breaks out with the power, raptors once the generator is filled, drifting toward it; a flare over the fence brings a stray home to stay. Only the host ends it on the home network; ending puts the dinosaurs back. |
+| Blackout (`blackout.test.ts`, `park-story.test.ts`) | Each step happens only in reach and in order, from the ranger post through the tour, storm, generator, round-up, radio and camp to the Apache, which is kept. The T. rex breaks out with the power; at the generator two raptor scouts come once it's filled and the other four from the other side once it's primed, waking the scouts, and any that lose you come back while you work; a flare over the fence brings a stray home to stay. The round-up points at the fence of the nearest stray's own pen, never at the stray, names another pen at its fence, and says where a flare lands. Only the host ends it on the home network; ending puts the dinosaurs back. |
 | Extras (`park-extras.test.ts`) | Every species has a guide entry; amber lies dry and open outside the paddocks and is collected once; seeing and photographing note the species, only when facing it; feeding and leading the visitor home tick their jobs; it's saved, and anything unreadable starts fresh. |
 | Models (`dino-models.test.ts`) | Each is well formed, within 2,500 triangles, at its size, feet on the ground; walking, its feet keep pace with its speed. |
-| In the browser, the story (e2e) | Blackout from the ranger post to the Apache: the founder's welcome, the lamps going dark and coming back, night falling, the darkening sky, Jamie and Officer Brooks listed aboard, the generator's instructions and the morning after. |
+| In the browser, the story (e2e) | Blackout from the ranger post to the Apache: the founder's welcome, the lamps going dark and coming back, night falling, the darkening sky, Jamie and Officer Brooks climbing into a tour car stopped beside them, the generator's instructions, a flare thrown out of a car's window at the marked fence and the morning after. |
 | In the browser, the chase (e2e) | Driving after the power cuts brings the T. rex, with the objective and captions saying so. |
 | In the browser, the dinosaurs (e2e) | Feed a brachiosaurus, hide in a hut, and be bitten with and without blood. |
 | In the browser (e2e) | Fast travel to Mesozoic Mountain Landing shows Mesozoic Mountain (or Perimeter Road), a tour car you can get into, and no Angel Island Barracks in the menu. A car driven at a fence stops at it. |
