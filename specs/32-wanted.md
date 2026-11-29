@@ -8,7 +8,7 @@ The police from [spec 29](29-police.md) keep the peace. Speed past a cop and you
 
 - **Cops** are the patrol cars in traffic, officers walking the beat, the two officers on duty at the station, and the cruisers in a chase.
 - A cop **sees you** within 60 m with nothing in the way: no hill, no building. Cruisers in a chase keep track of you out to 150 m.
-- Nobody chases you in the air. Airplanes never get pulled over, and once you're flying the police lose sight of you.
+- Nobody chases you in the air. Airplanes never get pulled over, and once you're flying the police lose sight of you. On foot, flying on a jet pack or as a hero, gliding, swinging or under a parachute counts as flying.
 
 ## Pull over
 
@@ -40,6 +40,7 @@ Each starts a chase only when a cop sees you at that moment.
 ## The chase
 
 - One cruiser chases you at first: the patrol car that told you to pull over, or else the nearest one in traffic within 300 m. If there's none, a cruiser arrives on a road 150–300 m away, out of your sight.
+- A chasing cruiser that's burnt out, blown up, wrecked or sunk drops out: it no longer sees or catches you, and another is sent.
 - Chasing cruisers have their lights and siren on. They're real cars, like yours: they follow you off the road and bump into things. You can't get into one.
 - **It escalates.** The wanted level, shown as stars, rises every 30 s:
 
@@ -47,11 +48,11 @@ Each starts a chase only when a cop sees you at that moment.
 | --- | --- | --- |
 | 0 s | ★ | One cruiser chases you. |
 | 30 s | ★★ | A second cruiser joins. |
-| 60 s | ★★★ | A roadblock: two cruisers parked across your road 200–300 m ahead, lights flashing. |
+| 60 s | ★★★ | A roadblock: two cruisers parked across your road 200–300 m ahead, lights flashing (once you're on a road, if you weren't). |
 | 90 s | ★★★★ | A third cruiser joins, and they all ram you instead of pulling up beside you. |
 
 - Before they start ramming, cruisers keep a safe distance behind you (6 m plus about 0.8 s of travel), slow down as they close, and pull up beside you when you stop.
-- More than 60 m from where they're headed, cruisers follow the roads there (re-planning every 3 s), slowing for the bends. Closer in, they drive straight at you.
+- More than 60 m from where they're headed, cruisers follow the roads there (re-planning every 3 s, and waiting as long before trying again when there's no way by road), slowing for the bends. Closer in, they drive straight at you.
 - While a cop can see you, every cruiser heads for you. While none can, they head for where you were last seen, so hiding works.
 - A cruiser stuck for 2 s (barely moving with the throttle down) backs up and tries again. One more than 300 m from where it's headed, or stuck for 10 s, is moved to a road out of your sight near there.
 - The goal line reads **Wanted ★★ · Lose them** while a cop can see you, and **Wanted ★★ · Hidden: 14 s** while none can, counting down to an escape.
@@ -60,7 +61,7 @@ Each starts a chase only when a cop sees you at that moment.
 
 - No fast travel while a cop is after you, or while you're being pulled over.
 - **Escape:** no cop sees you for 20 s. **You lost them!** The chasing cruisers switch off their sirens and leave, and the roadblock goes once it's out of your sight.
-- **Caught:** kept under 3 mph for 3 s with a cruiser or an officer within 8 m, in a vehicle or on foot. On foot, an officer on foot within 4 m for 3 s catches you even while you move. Being knocked out counts as stopped.
+- **Caught:** kept under 3 mph for 3 s with a cruiser or an officer within 8 m, in a vehicle or on foot. On foot, an officer on foot within 4 m for 3 s catches you even while you move. Being knocked out counts as stopped. The cop must be within 3 m of your height: not underneath you while you fly or stand on a bridge or roof.
 - **Busted!** Then:
   - You're put in the cell at the station.
   - The vehicle you were in goes home (a car you took goes back to traffic).
@@ -80,6 +81,10 @@ These are unit tests in `tests/unit/wanted.test.ts`, on a flat test town with on
 
 | Check | Pass condition |
 | --- | --- |
+| Wrecked cruisers (`wanted.test.ts`) | A pursuer set burning leaves the chase and another comes; stopped beside the wreck with no other cop near, you aren't caught. |
+| Roadblock later (`wanted.test.ts`) | Off the road at 60 s, no roadblock; back on the road, it goes up within 2 s. |
+| Route waits (`wanted.test.ts`) | A route that can't be found is asked for once a second's driving, not every step. |
+| Hovering (`wanted.test.ts`) | Steelsuit hovering 5 m up over a cruiser that pulls up under him for 12 s isn't busted. |
 | Speed limits | 75% over each road's limit triggers a pull-over; 70% over doesn't. Off the road nothing does, and nor does an airplane at any speed. |
 | Seen | A cop 50 m away pulls you over. One 80 m away, or with a building between you, doesn't. |
 | Pull over | Stopping within 5 s gives the warning, switches the patrol car's lights off, and no pull-over follows for 30 s. Not stopping starts a chase with that patrol car as the first pursuer. |

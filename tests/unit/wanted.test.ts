@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Traffic, speedLimit, type NpcCar, type RoadNetwork } from '../../src/gameplay/traffic';
 import { PoliceForce } from '../../src/gameplay/police';
-import { Wanted, roadsFrom, wantedRules, type Cell } from '../../src/gameplay/wanted';
+import { followRoute, Wanted, roadsFrom, wantedRules, type Cell } from '../../src/gameplay/wanted';
 import { buildEdge, Kind } from '../../src/world/map';
 import { V3 } from '../../src/physics/math';
-import type { Car } from '../../src/physics/car';
+import { Car } from '../../src/physics/car';
+import { specs } from '../../src/gameplay/vehicles';
 import { Plane } from '../../src/physics/plane';
 import type { Simulation } from '../../src/gameplay/simulation';
 import type { FlatWorldOptions } from '../../src/physics/world';
@@ -263,6 +264,29 @@ describe('the chase', () => {
     expect(t.wanted.ramming).toBe(true);
   });
 
+  // A burnt-out cruiser kept its place in the chase: no replacement came, it still saw you
+  // from 150 m, and standing beside the wreck got you busted.
+  it('drops a wrecked cruiser from the chase and sends another', () => {
+    const t = town();
+    t.wanted.cell = null;
+    const p = drive(t.game);
+    chased(t);
+    run(t.game, 0.5);
+    const wreck = t.wanted.pursuers[0];
+    wreck.physics.place(t.game.world, 2, -8, 0);
+    t.game.damageVehicle(wreck, 10_000);
+    run(t.game, 0.5);
+    expect(t.wanted.pursuers).not.toContain(wreck);
+    run(t.game, 1);
+    expect(t.wanted.pursuers).toHaveLength(1);
+    // Stopped right beside the wreck, nobody else near: not caught.
+    p.body.position = new V3(2, p.body.position.y, -3);
+    p.body.velocity = new V3();
+    for (const e of t.wanted.pursuers) e.physics.place(t.game.world, 300, 300, 0);
+    run(t.game, 4, ['Space']);
+    expect(t.wanted.state).toBe('chase');
+  });
+
   it('sends cruisers that catch up, stop beside you without hitting you, and can’t be taken', () => {
     const t = town();
     t.wanted.cell = null;
@@ -407,6 +431,55 @@ describe('getting caught on foot', () => {
       t.game.step(dt, new Set());
     }
     expect(busted).toBe(1);
+  });
+});
+
+describe('chase upkeep', () => {
+  // The roadblock was marked done before it was placed, so a chase off the road at 60 s never
+  // got one.
+  it('puts up the roadblock once you’re back on a road, if there was none to put it on', () => {
+    const t = town();
+    chased(t);
+    t.game.police = undefined;
+    Object.assign(t.game.walker, { x: 200, z: -100 });
+    t.wanted.chaseTime = 2 * wantedRules.escalate + 1;
+    run(t.game, 2);
+    expect(t.wanted.roadblock).toHaveLength(0);
+    Object.assign(t.game.walker, { x: 2, z: -100 });
+    run(t.game, 2);
+    expect(t.wanted.roadblock).toHaveLength(2);
+  });
+
+  // A route that couldn't be found was asked for again every step: a whole-network search
+  // each frame.
+  it('waits before asking again for a route that could not be found', () => {
+    let asked = 0;
+    const car = new Car(specs.police);
+    car.place(town().game.world, 0, 0, 0);
+    const d = { stuck: 0, reverse: 0, lost: 0, route: null, routeTo: null, along: 0, replan: 0 };
+    for (let s = 0; s < 1; s += dt) followRoute(car, d, { x: 500, z: 500 }, dt, { route: () => (asked++, null), direct: 30, replan: wantedRules.replan, mayPlan: () => true });
+    expect(asked).toBe(1);
+  });
+});
+
+describe('in the air on foot', () => {
+  // flying() knew only airplanes: hovering on a jet pack or as Steelsuit over a cruiser that
+  // pulled up underneath read as standing still beside it.
+  it('can’t be caught hovering above a cruiser', () => {
+    const t = town();
+    t.wanted.cell = null;
+    let busted = 0;
+    t.wanted.onBusted = () => busted++;
+    chased(t);
+    t.game.police = undefined;
+    t.game.hero = 'steelsuit';
+    Object.assign(t.game.walker, { x: 0, z: -100, y: 5, yaw: 0, airborne: true, flight: { velocity: new V3(0, 0, 0), boost: false } });
+    const cruiser = t.wanted.pursuers[0];
+    cruiser.physics.place(t.game.world, 2, -80, 0);
+    cruiser.physics.body.wake();
+    run(t.game, 12);
+    expect(t.game.walker.flight).toBeTruthy();
+    expect(busted).toBe(0);
   });
 });
 
