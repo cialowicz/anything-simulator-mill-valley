@@ -169,11 +169,25 @@ export class ParkExtras {
     if (this.visitorState === 'stranded') this.visitorState = 'following';
   }
 
+  /** For the story: stranded by Triceratops Flats again, the job's record kept. */
+  restage() {
+    if (this.visitorState === 'following') return;
+    this.visitorState = 'stranded';
+    Object.assign(this.visitor, this.spots.visitor);
+  }
+
+  /** After the story: home again if they've ever been brought home. */
+  unstage() {
+    if (!this.saved.safe) return;
+    this.visitorState = 'safe';
+    Object.assign(this.visitor, this.spots.landing);
+  }
+
   /**
    * The visitor keeps up with you at `at`, riding with you in a vehicle; left far behind on
-   * foot, they wait. True the moment they're home.
+   * foot, they wait. True the moment they're home. `staying`, they stay with you there.
    */
-  step(dt: number, at: Point, riding = false) {
+  step(dt: number, at: Point, riding = false, staying = false) {
     if (this.visitorState !== 'following') return false;
     const v = this.visitor;
     const dx = at.x - v.x,
@@ -186,9 +200,11 @@ export class ParkExtras {
       v.z += (dz / d) * step;
     }
     if (Math.hypot(v.x - this.spots.landing.x, v.z - this.spots.landing.z) > extraRules.home) return false;
-    this.visitorState = 'safe';
+    const first = !this.saved.safe;
     this.saved.safe = true;
     this.save();
+    if (staying) return first;
+    this.visitorState = 'safe';
     return true;
   }
 
@@ -200,7 +216,7 @@ export class ParkExtras {
       guide: dinoSpecies.map((k) => (s.seen.includes(k) ? `${guide[k].name}${s.photos.includes(k) ? ' 📷' : ''} — ${guide[k].fact}` : '??? — not yet seen')),
       jobs: [
         done(s.fed >= extraRules.feed, `Feed brachiosaurs: ${Math.min(s.fed, extraRules.feed)} / ${extraRules.feed}`),
-        done(s.safe, 'Lead the stranded visitor by Triceratops Flats to the landing'),
+        done(s.safe, 'Bring Jamie the hiker and Officer Brooks to the landing'),
         done(s.amber.length >= this.spots.amber.length, `Collect amber: ${s.amber.length} / ${this.spots.amber.length}`),
         done(s.photos.length >= dinoSpecies.length, `Photo safari (P): ${s.photos.length} / ${dinoSpecies.length} kinds`),
       ],

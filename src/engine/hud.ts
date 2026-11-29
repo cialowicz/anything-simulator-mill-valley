@@ -57,6 +57,32 @@ export function createHud(
       document.getElementById(id)!,
     ]),
   );
+  // A caption of who's speaking and what they say.
+  const speech = document.getElementById('speech')!;
+  const [who, line] = [speech.querySelector('strong')!, speech.querySelector('span')!];
+  const caption = (said: { name: string; color: string; text: string } | null) => {
+    speech.hidden = !said;
+    if (!said || (line.textContent === said.text && who.textContent === said.name)) return;
+    who.textContent = said.name;
+    who.style.color = said.color;
+    line.textContent = said.text;
+  };
+  const aboard = document.getElementById('aboard')!;
+  let listed = '';
+  const roster = (riders: { name: string; color: string }[]) => {
+    const key = riders.map((r) => r.name).join('|');
+    aboard.hidden = !riders.length;
+    if (key === listed) return;
+    listed = key;
+    aboard.querySelector('ul')!.replaceChildren(
+      ...riders.map((r) => {
+        const item = document.createElement('li');
+        item.textContent = r.name;
+        item.style.setProperty('--dot', r.color);
+        return item;
+      }),
+    );
+  };
   const minimap = document.getElementById('map') as HTMLCanvasElement;
   const ctx = minimap.getContext('2d')!;
   const edgeTags = new MapEdgeTags(minimap);
@@ -82,6 +108,10 @@ export function createHud(
     objective: (): { text: string; target: { x: number; z: number; label: string; radius?: number } | null } | null => null,
     /** The island's motion tracker: dinosaurs on the move near you. */
     motion: (): { x: number; z: number }[] => [],
+    /** Who rides with you (specs/08-player-and-carjacking.md#whos-aboard). */
+    aboard: (): { name: string; color: string }[] => [],
+    /** What someone on Mesozoic Mountain is saying (specs/45-mesozoic-mountain.md#the-people). */
+    speech: (): { name: string; color: string; text: string } | null => null,
     /** People in the story, and whether they have news. */
     people: (): { x: number; z: number; news: boolean }[] => [],
     /** Activity markers: time trial starts, photo spots and the people with activities. */
@@ -381,6 +411,8 @@ export function createHud(
     }
     if (self.dropReady()) prompt = 'F · Drop the crate';
     set('prompt', self.touch() ? touchPrompt(prompt) : prompt);
+    caption(self.speech());
+    roster(self.aboard());
     // Wearing night vision goggles, every set of keys names theirs.
     const goggleKey = (keys: string) => (game.goggles ? keys.replace('Esc pause', 'N night vision · Esc pause') : keys);
     set(
@@ -1082,6 +1114,14 @@ export function createHud(
     /** The island's motion tracker. */
     set motion(fn: typeof self.motion) {
       self.motion = fn;
+    },
+    /** Set to list who rides with you. */
+    set aboard(fn: typeof self.aboard) {
+      self.aboard = fn;
+    },
+    /** Set to caption what the island's people say. */
+    set speech(fn: typeof self.speech) {
+      self.speech = fn;
     },
     /** Set to report other players in the town, for the minimap and big map. */
     set players(fn: typeof self.players) {

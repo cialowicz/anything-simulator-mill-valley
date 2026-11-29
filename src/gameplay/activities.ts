@@ -994,6 +994,17 @@ export class Activities {
 
   private askedSeat = -Infinity;
 
+  /** Who of the jobs' people ride with you now (specs/08-player-and-carjacking.md#whos-aboard). */
+  passengers(host: ActivityHost) {
+    const r = this.running;
+    const out: { name: string; color: string }[] = [];
+    if (host.mode === 'foot') return out;
+    if (r?.kind === 'fare' && r.phase === 'ride' && host.car) out.push({ name: r.job === 'taxi' ? 'Taxi fare' : 'Hurt hiker', color: '#ffd166' });
+    if (r?.kind === 'tour' && r.phase !== 'board' && host.plane) out.push({ name: 'Tourists', color: '#ffd166' });
+    if (r?.kind === 'dog' && r.found && this.dog?.riding) out.push({ name: 'Biscuit', color: '#e8b27a' });
+    return out;
+  }
+
   private endFares(r: Extract<Running, { kind: 'fare' }>) {
     const t = this.progress[r.job];
     t.bestShift = Math.max(t.bestShift, r.done);

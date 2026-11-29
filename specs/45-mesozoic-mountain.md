@@ -141,6 +141,22 @@ Every weapon and superpower only puts a dinosaur to sleep for 30 seconds, and a 
 
 The one exception is the park's own Apache: a dinosaur its chain gun or rockets bring down stays down until the park is reset (the island story starting or ending, or a reload).
 
+## The people
+
+Four characters of our own. What they say appears in a caption at the bottom of the screen with their name; urgent lines (the power cut, the chase) cut in over chatter.
+
+| Who | Where | What they do |
+| --- | --- | --- |
+| **Mr. Pemberton**, the founder | By the ranger post | Greets you, welcomes you when the story starts ("we spared no expense!"), and talks the tour and story through over the radio (📻) once you've left |
+| **Dr. Vance**, a paleontologist who studies things going wrong | By the post, then **with you** for the story | Explains the dinosaurs, worries about the systems, notices the weather, and tells you how to work the generator and get away from predators |
+| **Jamie**, a stranded hiker | By the hut at Triceratops Flats | Comes with you when asked (**E**), riding if you drive |
+| **Officer Brooks**, park security | With Jamie | Comes along, and **shoots tranquilizer darts** at any predator after you within 28 m: three put a raptor to sleep. She can't fight off a T. rex, and she doesn't fire into a fenced pen. |
+
+- **Following:** companions walk behind you and ride along unseen when you're in a vehicle, listed under [Aboard](08-player-and-carjacking.md#whos-aboard). Dr. Vance catches up if you get far ahead. Jamie and Officer Brooks wait if left far behind on foot.
+- **The tour:** the founder narrates each exhibit and stop and the scientist answers; at the empty exhibits the scientist asks whether the park has any dinosaurs at all. Quiet stretches get more chatter.
+- **The story:** everyone remarks on the gathering weather, the power cut, the chase, each step at the generator, the raptors, the strays, the radio and the dawn. Bites, a T. rex nearby and raptors closing in draw warnings and advice.
+- **Starting the story** puts Jamie and Officer Brooks back by Triceratops Flats, your first stop, even if you brought them home before. Brought to the landing during the story, the job counts, and they stay with you until the story ends.
+
 ## Lights
 
 The park is lit, so you can see the moment its power fails:
@@ -209,7 +225,7 @@ Each player's own, saved in the browser, and listed in the journal (**J**) under
 - **Field guide:** each kind of dinosaur is added, with a fact about it, the first time you're within 40 m.
 - **Photo safari:** **P** with a dinosaur within 60 m and 25° of your view takes its picture for the guide (marked 📷).
 - **Amber:** eight glowing pieces hidden by the huts and on the summit; walk into one to collect it.
-- **Ranger jobs:** feed three brachiosaurs; lead the stranded visitor by Triceratops Flats to the landing (**E**, then they follow you, riding along if you drive; left far behind on foot, they wait); collect all the amber; photograph every kind.
+- **Ranger jobs:** feed three brachiosaurs; bring Jamie the hiker and Officer Brooks from Triceratops Flats to the landing ([the people](#the-people)); collect all the amber; photograph every kind.
 
 ## Playing together
 
@@ -245,6 +261,7 @@ Built in order, each with its checks; playtested together at the end.
 | Signs and props | The gate reads MESOZOIC MOUNTAIN. Gate, watchtower and fence are well formed and in budget, and their colliders match what's drawn. |
 | Plant eaters (`dinosaurs.test.ts`) | Thirteen in all, each in its own paddock, standing on the ground. After ten minutes of game time with a player at the fence, every one is still inside its paddock, and they have moved. With nobody near the island they rest. |
 | Temper (`dinosaurs.test.ts`) | A triceratops warns, then charges a player within 18 m, who is hurt and thrown; a car it hits is damaged. A stegosaurus swings at a player behind it, not in front. A brachiosaurus lowers its head to be fed. A predator nearby makes the parasaurolophus honk. |
+| The people (`park-banter.test.ts`, `park-company.test.ts`) | Lines play one at a time, urgent ones cutting in, only from those there; each moment of the tour and story says its own once. Companions follow and ride; the officer shoots only predators after you within reach, not into pens. |
 | The tour (`park-story.test.ts`, `storm.test.ts`) | The stops come in order; each stop's herd comes over as you near; the storm gathers after the first and second without lightning or grounding, with thunder far off, and breaks at the third. |
 | Escapes (`dinosaurs.test.ts`, `park-story.test.ts`) | With the fences live, no dinosaur outside a pen walks into one. When the story cuts the power every penned dinosaur is outside its fence, none within 40 m of a player, and stays out; when it returns the plant eaters walk back in. |
 | Calls (`dino-sound.test.ts`) | Each state has its call; the T. rex growls as it prowls; a circling pteranodon shrieks again and again; every recorded call is a listed sample at a sensible level, pitch and range. |

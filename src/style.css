@@ -283,6 +283,52 @@ dl.controls dd {
 #record:empty {
   display: none;
 }
+/* Who rides with you, under the vehicle's name. */
+#aboard {
+  margin-top: 0.45rem;
+}
+#aboard[hidden] {
+  display: none;
+}
+#aboard ul {
+  margin: 0.15rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+#aboard li::before {
+  content: '';
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background: var(--dot);
+}
+/* What someone on Mesozoic Mountain is saying, above the prompt. */
+#speech {
+  position: absolute;
+  bottom: 7.4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(36rem, 70vw);
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.6rem;
+  background: rgb(16 24 20 / 0.84);
+  color: #f4f1e8;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+}
+#speech[hidden] {
+  display: none;
+}
+#speech strong {
+  margin-right: 0.5em;
+}
 @media (max-width: 720px) {
   .menu-content {
     width: 72vw;
@@ -1614,6 +1660,12 @@ body.touch-play #prompt {
 body.touch-play #chat-feed {
   bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 170px);
 }
+/* Above the prompt, between the stick and the buttons. */
+body.touch-play #speech {
+  bottom: 5.4rem;
+  max-width: 40vw;
+  font-size: 0.82rem;
+}
 
 /* A match's scoreboard: time left, the score, the flags, and the result at the end. */
 #scoreboard {
@@ -1834,6 +1886,19 @@ body.touch-play #scoreboard {
   }
   body.touch-play #taming {
     grid-template-columns: auto 1fr;
+  }
+  /* Held upright, the riders in a line. */
+  body.touch-play #aboard ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+    font-size: 0.72rem;
+  }
+  /* Held upright, a wide caption above the controls. */
+  body.touch-play #speech {
+    bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 15rem);
+    width: calc(100vw - 2rem);
+    max-width: none;
   }
   body.touch-play .weapon {
     left: 0.5rem;

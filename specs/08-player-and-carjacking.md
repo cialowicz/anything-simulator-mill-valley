@@ -60,6 +60,10 @@ People have knees and elbows now. Arms and legs are each split into two segments
 - **Tumbling:** a tight ball for a tuck and roll, or loose flailing limbs for a ragdoll. Getting up blends from lying down to standing.
 - Pedestrians use the same walk cycle. [Body animation](33-animation.md) adds the loose idle, crossfades between poses and how weapons are held.
 
+## Who's aboard
+
+Passengers can't be seen inside a car, so while anyone but you is riding, the vehicle panel (top left) lists them under **Aboard**, each with a colored dot: a taxi fare or the ambulance's hiker, seaplane tourists, Biscuit, your police recruits, and Mesozoic Mountain's [Dr. Vance, Jamie and Officer Brooks](45-mesozoic-mountain.md#the-people). On foot there's no list.
+
 ## Acceptance checks
 
 These checks are unit tests in `tests/unit/player.test.ts`, `tests/unit/animation.test.ts`, and `tests/unit/traffic.test.ts`, except where marked.
@@ -75,3 +79,4 @@ These checks are unit tests in `tests/unit/player.test.ts`, `tests/unit/animatio
 | Driver temperaments | With the player in the lane, a cautious car stops at least 5 m back. A bold car passes with at least 1 m of clearance and keeps going. A reckless car hits the player, who tumbles and takes damage. |
 | Animation | Legs swing in opposite phase. Knees only bend backward and elbows only forward. Running swings wider and leans farther than walking. An airborne pose tucks the knees. Standing still stays near neutral. Tumble poses differ by mode. |
 | In the browser (e2e) | Bail out of the Maluch at speed: the health bar drops, then recovers. Then walk up to an NPC car stopped for you and take it. |
+| Aboard (`activities.test.ts`, `park-company.test.ts`, e2e) | A fare, tourists or Biscuit riding are listed only while aboard; the park's companions when they ride with you; nothing on foot. |
