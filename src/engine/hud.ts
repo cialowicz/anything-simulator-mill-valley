@@ -399,9 +399,11 @@ export function createHud(
         : ride
           ? game.horses!.struggle
             ? 'Space again and again to calm · E jump off · Esc pause'
-            : 'W trot · Shift+W gallop · S slow and back · A/D or mouse steer · Space jump · E get off · V view · Tab map · Esc pause'
+            : game.armory.current
+              ? 'W trot · Shift+W gallop · S slow · A/D steer · Mouse aim · Click fire · R reload · 0 put away · E get off · Esc pause'
+              : `W trot · Shift+W gallop · S slow and back · A/D or mouse steer · Space jump · E get off · ${game.rider ? '2 pistol · ' : ''}V view · Tab map · Esc pause`
         : c
-          ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : 'H horn'} · ${c?.spec.kind === 'car' && (c.spec.style === 'police' || c.spec.lightBar) ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`
+          ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : game.rider ? (game.armory.current ? 'Mouse aim · Click fire · R reload · 0 put away' : '2 pistol · H horn') : 'H horn'} · ${c?.spec.kind === 'car' && (c.spec.style === 'police' || c.spec.lightBar) ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`
           : jet
             ? 'Space full thrust · Shift hover · WASD lean · Mouse turns · G take it off · X quit a challenge · Tab map · V view · Esc pause'
           : game.binoculars
@@ -946,7 +948,7 @@ export function createHud(
     // A crosshair for guns, a dot for the bat.
     const gunner = game.current?.spec;
     const aimingTurret = Boolean(gunner && gunOf(gunner)) && game.mode === game.current?.id;
-    if (((game.armory.current || game.aimingPower) && !game.binoculars && game.mode === 'foot' && !game.helpless && !game.paused) || (aimingTurret && !game.paused)) {
+    if (((game.armory.current || game.aimingPower) && !game.binoculars && (game.mode === 'foot' || game.rider) && !game.helpless && !game.paused) || (aimingTurret && !game.paused)) {
       const cx = w / 2,
         cy = h / 2;
       octx.strokeStyle = 'rgba(255,255,255,0.92)';

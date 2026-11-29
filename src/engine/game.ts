@@ -1179,6 +1179,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       recoil: Math.max(0, 1 - (elapsed - lastShot) / 0.15),
       ...(game.armory.reloading > 0 && reload ? { reload: Math.min(0.999, Math.max(0.001, 1 - game.armory.reloading / reload)) } : {}),
       ...(game.armory.aiming ? { aim: true } : {}),
+      ...(game.rider ? { turn: game.lookYaw } : {}),
     };
   };
   /** Wolfclaw's swipe or jab under way, for his arms and legs. */
@@ -1543,10 +1544,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       // Shots go where the camera (and its crosshair) points.
       const eyePos = camera.getPosition(),
         look = camera.forward;
-      // On foot, and at a turret's gun (specs/39-military-vehicles.md).
+      // On foot, at a turret's gun (specs/39-military-vehicles.md), and riding with the pistol out.
       const spec = game.current?.spec;
       const turret = Boolean(spec && gunOf(spec)) && game.mode === game.current?.id;
-      game.aimRay = game.mode === 'foot' || turret ? { origin: new V3(eyePos.x, eyePos.y, eyePos.z), dir: new V3(look.x, look.y, look.z) } : null;
+      const riding = Boolean(game.armory.current && game.rider);
+      game.aimRay = game.mode === 'foot' || turret || riding ? { origin: new V3(eyePos.x, eyePos.y, eyePos.z), dir: new V3(look.x, look.y, look.z) } : null;
       // What you can see decides when left vehicles go home.
       const flat = Math.hypot(look.x, look.z) || 1;
       game.eye = { x: eyePos.x, y: eyePos.y, z: eyePos.z, dx: look.x / flat, dz: look.z / flat };
@@ -1680,12 +1682,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const harness = bike?.spec.kind === 'plane' && saddle ? vehicles.get(bike.id)?.harness : null;
     const glider = bike && harness ? game.plane : undefined;
     if (glider && harness) walker.hang(dt, harness, glider.airborne || !glider.onGround, glider.speed);
-    else if (bike && saddle && bike.spec.kind !== 'plane') walker.ride(dt, saddle, bike.spec.style, bike.physics.speed, bike.spec.kind === 'car' ? bike.spec.wheelRadius : 1);
+    else if (bike && saddle && bike.spec.kind !== 'plane') walker.ride(dt, saddle, bike.spec.style, bike.physics.speed, bike.spec.kind === 'car' ? bike.spec.wheelRadius : 1, hold());
     // In a gyrocopter's open front seat (specs/43-flight-challenges.md#the-gyrocopter).
     else if (bike && saddle && bike.spec.kind === 'plane' && bike.spec.gyro) walker.ride(dt, saddle, 'gyro', 0, 1);
     else if (pillion) walker.ride(dt, pillion.seat, pillion.style, pillion.speed, pillion.wheelRadius);
     // On horseback, seen from outside.
-    else if (mount && !creator.open && !game.firstPerson && !game.binoculars) walker.astride(dt, mount.point, mount.rotation);
+    else if (mount && !creator.open && !game.firstPerson && !game.binoculars) walker.astride(dt, mount.point, mount.rotation, hold());
     else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && ((!game.firstPerson && !game.binoculars) || tumbling || !played)), hold(), punch(), slash());
     // Inside a hut, or bitten in half, there's nobody to draw.
     if (!creator.open && (game.shelter?.kind === 'hut' || (game.halved && game.knockedOut > 0))) walker.person.visible = false;

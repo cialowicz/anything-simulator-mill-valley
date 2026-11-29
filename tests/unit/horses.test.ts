@@ -264,16 +264,64 @@ describe('riding', () => {
     expect(game.walker.x).toBe(80);
   });
 
-  it('puts the weapons away and keeps them there', () => {
+  it('puts two-handed weapons away and keeps them there', () => {
     const { game, horses } = setup();
     const clover = alone(horses, 'clover', 0, 40);
     game.selectWeapon('bat');
     mount(game, clover);
     expect(game.armory.current).toBeNull();
-    game.selectWeapon('pistol');
+    for (const id of ['bat', 'rifle', 'shotgun', 'rpg'] as const) game.selectWeapon(id);
     run(game, 0.5, ['Mouse0']);
     expect(game.armory.current).toBeNull();
     expect(game.shots).toHaveLength(0);
+  });
+
+  it('shoots the pistol from the saddle, the mouse aiming while A still steers', () => {
+    const { game, horses } = setup();
+    const clover = alone(horses, 'clover', 0, 40);
+    mount(game, clover);
+    game.selectWeapon('pistol');
+    run(game, 0.5, ['Mouse0']);
+    expect(game.armory.current).toBe('pistol');
+    expect(game.shots.length).toBeGreaterThan(0);
+    // The shots leave from the saddle, ahead.
+    expect(game.shots[0].from.y).toBeGreaterThan(1.5);
+    expect(game.shots[0].to.z).toBeLessThan(clover.z - 5);
+    // The mouse turns the aim, not the horse.
+    const heading = clover.yaw;
+    game.look(400, 0);
+    run(game, 1, ['KeyW']);
+    expect(clover.yaw).toBeCloseTo(heading, 3);
+    expect(game.lookYaw).toBeLessThan(-0.5);
+    run(game, 1, ['KeyW', 'KeyA']);
+    expect(clover.yaw).toBeGreaterThan(heading + 0.5);
+    // Put away, the mouse steers again.
+    game.selectWeapon(null);
+    expect(game.lookYaw).toBe(0);
+    const yaw = game.walker.yaw;
+    game.look(200, 0);
+    expect(game.walker.yaw).toBeLessThan(yaw - 0.2);
+  });
+
+  it('takes both hands to tame a wild one', () => {
+    const { game, horses } = setup();
+    const comet = alone(horses, 'comet', 0, 40);
+    game.selectWeapon('pistol');
+    mount(game, comet);
+    expect(horses.struggle).not.toBeNull();
+    run(game, dt);
+    expect(game.armory.current).toBeNull();
+    game.selectWeapon('pistol');
+    expect(game.armory.current).toBeNull();
+  });
+
+  it('keeps a pistol already in hand as you swing up', () => {
+    const { game, horses } = setup();
+    const clover = alone(horses, 'clover', 0, 40);
+    game.selectWeapon('pistol');
+    mount(game, clover);
+    run(game, 0.2);
+    expect(game.armory.current).toBe('pistol');
   });
 });
 

@@ -335,3 +335,29 @@ describe('horses', () => {
     expect(touchPrompt('E · Ride Clover')).not.toContain('E ·');
   });
 });
+
+describe('shooting while riding', () => {
+  const ids = (s: TouchSituation) => touchButtons(s).map((b) => b.id);
+  const bike: TouchSituation = { ...onFoot, mode: 'car', oneHanded: true };
+  const horse: TouchSituation = { ...onFoot, horse: 'riding', oneHanded: true };
+
+  it('offers Weapon on a bike or horse, and Fire, Aim and Reload with the pistol out', () => {
+    expect(ids(bike)).toEqual(['jump', 'use', 'horn', 'weapon', 'actions']);
+    expect(ids({ ...bike, weapon: 'pistol' })).toEqual(['jump', 'use', 'fire', 'aim', 'reload', 'weapon', 'actions']);
+    expect(ids(horse)).toEqual(['jump', 'use', 'weapon', 'actions']);
+    expect(ids({ ...horse, weapon: 'pistol' })).toEqual(['jump', 'use', 'fire', 'aim', 'reload', 'weapon', 'actions']);
+    // Taming takes both hands.
+    expect(ids({ ...onFoot, horse: 'taming' })).toEqual(['jump', 'use', 'actions']);
+  });
+
+  it('puts the horn in the menu with the pistol out, and lists only the pistol', () => {
+    const items = (s: TouchSituation) => touchActions(s).map((i) => i.id);
+    expect(items(bike)).not.toContain('horn');
+    expect(items({ ...bike, weapon: 'pistol' })).toContain('horn');
+    for (const s of [bike, horse]) {
+      expect(items(s)).toContain('pistol');
+      expect(items(s)).toContain('holster');
+      expect(items(s)).not.toContain('rifle');
+    }
+  });
+});

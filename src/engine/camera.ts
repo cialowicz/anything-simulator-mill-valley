@@ -120,6 +120,10 @@ export class CameraRig {
     }
     const c = sim.current;
     const pitch = sim.lookPitch;
+    // On a bike or a horse with the pistol out, over the rider's shoulder, looking where they
+    // aim (specs/18-weapons.md#while-riding). In first person the usual views do it.
+    const rider = sim.armory.current ? sim.rider : null;
+    if (rider && !sim.firstPerson && !sim.binoculars) return this.riderView(sim, rider);
     // Riding along in another player's vehicle: its views, from your seat.
     const ride = sim.mode === 'passenger' ? sim.passenger : null;
     if (ride) return this.vehicleView(dt, sim, specs[ride.model], { base: ride.position, orientation: ride.orientation, eye: ride.eye, aim: null });
@@ -176,10 +180,10 @@ export class CameraRig {
         return;
       }
       if (sim.firstPerson) {
+        // Riding with the pistol out, the eyes follow the aim rather than the horse.
+        const yaw = rider ? rider.yaw + sim.lookYaw : w.yaw;
         cam.setPosition(eye);
-        cam.lookAt(
-          eye.clone().add(new Vec3(-Math.sin(w.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(w.yaw) * Math.cos(pitch))),
-        );
+        cam.lookAt(eye.clone().add(new Vec3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))));
         return;
       }
       this.smoothed = null;
@@ -204,6 +208,26 @@ export class CameraRig {
       // Flying by the yoke, the view looks along the nose (and around, with the right button).
       aim: c.spec.kind === 'plane' && !sim.yoking ? sim.viewAim : null,
     });
+  }
+
+  /** Over a rider's right shoulder, looking exactly where the crosshair points. */
+  private riderView(sim: Simulation, rider: NonNullable<Simulation['rider']>) {
+    const cam = this.camera;
+    cam.camera!.fov = 60;
+    const yaw = rider.yaw + sim.lookYaw,
+      pitch = sim.lookPitch;
+    const dir = new Vec3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+    const right = new Vec3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const aiming = sim.armory.aiming;
+    const shoulder = new Vec3(rider.x, rider.y + 0.55, rider.z).add(right.mulScalar(aiming ? 0.55 : 0.75));
+    const desired = shoulder.clone().sub(dir.clone().mulScalar(aiming ? 2 : 3.6));
+    // No easing: at speed a trailing camera would fall meters behind.
+    const point = this.clear(shoulder, desired);
+    cam.setPosition(point);
+    cam.lookAt(point.clone().add(dir));
+    this.smoothed = null;
+    // The chase view behind, for when the pistol's put away.
+    this.chaseYaw = rider.yaw;
   }
 
   /**

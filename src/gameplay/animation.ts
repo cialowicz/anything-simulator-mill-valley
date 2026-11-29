@@ -10,7 +10,7 @@ import { Quat, V3 } from '../physics/math';
 import { heroLook, personModel } from '../world/models/people';
 import { weaponGrips } from '../world/models/weapons';
 import { bodyRig, eulerQuat, jointFrames, joints, nearestAngles, solveArm, type Angles, type BodyRig, type Joint, type Skeleton } from './ik';
-import type { WeaponId } from './weapons';
+import { ridingAim, weaponStats, type WeaponId } from './weapons';
 import clipData from './clips.json';
 import { helpCurve } from './help-up';
 
@@ -38,6 +38,8 @@ export interface Hold {
   reload?: number;
   /** Aiming down the sights: the gun comes up to the eye. */
   aim?: boolean;
+  /** Riding: how far the aim is turned from the way the mount heads, rad, positive left. */
+  turn?: number;
 }
 
 export interface Motion {
@@ -467,11 +469,14 @@ export class Animator {
     }
     if (m.monster && m.monster !== 'zombie' && !m.tumble && !m.ragdoll) this.monsterGait(pose, m.monster);
     const hold = m.hold && !m.tumble && !m.ragdoll && !m.riding && !gettingUp && !m.swimming && m.help === undefined ? m.hold : undefined;
-    state += '|' + (hold ? hold.weapon + (hold.weapon === 'bat' && hold.swing >= 0 ? '-swing' : '') + (hold.aim && reloadDip(hold.reload) === 0 ? '-aim' : '') : '');
+    // On a bike or a horse, a one-handed gun (specs/18-weapons.md#while-riding).
+    const mounted = m.riding && m.hold && weaponStats[m.hold.weapon].oneHanded ? m.hold : undefined;
+    state += '|' + (hold ? hold.weapon + (hold.weapon === 'bat' && hold.swing >= 0 ? '-swing' : '') + (hold.aim && reloadDip(hold.reload) === 0 ? '-aim' : '') : (mounted?.weapon ?? ''));
     // Joints only bend the way joints bend.
     for (const knee of ['leftShin', 'rightShin'] as const) pose.joints[knee][0] = Math.min(0, pose.joints[knee][0]);
     for (const elbow of ['leftForearm', 'rightForearm'] as const) pose.joints[elbow][0] = Math.max(0, pose.joints[elbow][0]);
     if (hold) this.holdWeapon(pose, m, hold);
+    if (mounted) this.holdOneHanded(pose, mounted);
     const punch = !hold && m.punch && m.punch.t >= 0 && m.punch.t < 1 && state.startsWith('stand') ? m.punch : undefined;
     if (punch) {
       this.throwPunch(pose, punch);
@@ -902,6 +907,59 @@ export class Animator {
     // The weapon rides in the right hand.
     const hand = jointFrames(rig.bones, pose).rightForearm;
     pose.prop = { position: hand.rotation.unrotate(place.origin.sub(hand.origin)), rotation: hand.rotation.conjugate().multiply(place.rotation) };
+  }
+
+  /**
+   * Riding with a one-handed gun: the shoulders turn toward the aim and the right arm holds
+   * the gun out along it, while the left hand stays where it was, on the bars or reins.
+   */
+  private holdOneHanded(pose: Pose, h: Hold) {
+    const j = pose.joints;
+    const rig = this.rig;
+    const s = rig.height / 1.75;
+    const reach = rig.upper + rig.lower;
+    const lower = new V3(0, -rig.lower, 0);
+    // Where the left hand holds on, before the shoulders turn.
+    const before = jointFrames(rig.bones, pose).leftForearm;
+    const bars = before.origin.add(before.rotation.rotate(lower));
+    const turn = clamp(h.turn ?? 0, -ridingAim.yaw, ridingAim.yaw);
+    const dip = reloadDip(h.reload);
+    const pitch = h.pitch + (-0.6 - h.pitch) * dip;
+    const turnDeg = (turn * 180) / Math.PI,
+      pitchDeg = (pitch * 180) / Math.PI;
+    // As far as the left hand can still reach the bars.
+    const torso = [...j.torso] as Angles,
+      upper = [...j.chest] as Angles;
+    let twist = clamp(turnDeg * 0.4, -45, 45);
+    for (let k = 0; ; k++) {
+      j.torso = [torso[0], torso[1] + twist * 0.4, torso[2]];
+      j.chest = [upper[0], upper[1] + twist * 0.6, upper[2]];
+      const f = jointFrames(rig.bones, pose).chest;
+      if (k >= 8 || bars.sub(f.origin.add(f.rotation.rotate(rig.bones.leftUpperArm.pivot))).length() <= reach * 0.99) break;
+      twist *= 0.7;
+    }
+    j.head = [j.head[0] + pitchDeg * 0.5, clamp(turnDeg - twist, -75, 75), 0];
+    const chest = jointFrames(rig.bones, pose).chest;
+    const local = (p: V3) => chest.rotation.unrotate(p.sub(chest.origin));
+    const rotation = Quat.axisAngle(new V3(0, 1, 0), turn).multiply(Quat.axisAngle(new V3(1, 0, 0), pitch + 0.15 * h.recoil));
+    const forward = rotation.rotate(new V3(0, 0, -1));
+    const shoulder = chest.origin.add(chest.rotation.rotate(rig.bones.rightUpperArm.pivot));
+    let hand = shoulder.add(forward.scale((0.92 - 0.06 * h.recoil) * reach));
+    // Across the body to the left, the arm goes over the front of the chest, a little higher.
+    const across = clamp(-chest.rotation.unrotate(forward).x, 0, 1);
+    hand = hand.add(chest.rotation.rotate(new V3(0, 0.1 * across, -0.12 * across).scale(s)));
+    const grip = weaponGrips[h.weapon].right;
+    const origin = hand.sub(rotation.rotate(new V3(...grip)));
+    const previous = this.last?.joints;
+    const set = (joint: Joint, angles: Angles) => (j[joint] = previous ? nearestAngles(angles, previous[joint]) : angles);
+    const r = solveArm(rig.bones.rightUpperArm.pivot, local(hand), poles.pistol.right, rig.upper, rig.lower);
+    const l = solveArm(rig.bones.leftUpperArm.pivot, local(bars), poles.pistol.left, rig.upper, rig.lower);
+    set('rightUpperArm', r.upperArm);
+    set('rightForearm', r.forearm);
+    set('leftUpperArm', l.upperArm);
+    set('leftForearm', l.forearm);
+    const arm = jointFrames(rig.bones, pose).rightForearm;
+    pose.prop = { position: arm.rotation.unrotate(origin.sub(arm.origin)), rotation: arm.rotation.conjugate().multiply(rotation) };
   }
 
   /**

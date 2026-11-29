@@ -28,7 +28,7 @@ import type { Leader, PoliceForce } from './police';
 import type { Offense, Wanted } from './wanted';
 import { parkedRules, type ParkedSpot } from './parked';
 import { freeSeat, rideSpec, seatPoints, settleSeat, type Ride, type Rides } from './seats';
-import { Armory, binocularRules, fistStats, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
+import { Armory, binocularRules, fistStats, ridingAim, ridingWeapons, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
 import { conditionLoss, damageRules, enginePower, type Dent } from './damage';
 import { blastDistance, blastRules, blastTargets, burns, falloff, fate, toughness, type BlastPower } from './explosions';
 import { gearRules } from './gear';
@@ -1132,6 +1132,13 @@ export class Simulation {
       this.aimPitch = clamp(this.aimPitch + (this.yoke ? dy : -dy) * aimSpeed, -1.45, 1.45);
       return;
     }
+    // On a bike or horse with the pistol out, the mouse aims, within reach of the gun arm.
+    if (this.armory.current && !this.binoculars && this.rider) {
+      const yaw = Math.atan2(Math.sin(this.lookYaw), Math.cos(this.lookYaw));
+      this.lookYaw = clamp(yaw - dx * lookSpeed, -ridingAim.yaw, ridingAim.yaw);
+      this.lookPitch = clamp(this.lookPitch - dy * lookSpeed, -ridingAim.pitch, ridingAim.pitch);
+      return;
+    }
     // Through binoculars, the view turns more slowly the closer they zoom.
     if (this.binoculars) {
       dx /= this.binoculars;
@@ -1183,7 +1190,7 @@ export class Simulation {
       if (target.startsWith('officer:')) return this.askOfficer(Number(target.slice(8)));
       if (target.startsWith('ride:')) return this.board(target.slice(5));
       const e = this.byId.get(target)!;
-      this.armory.select(null);
+      this.stowFor(e.spec);
       this.binoculars = 0;
       this.walker.deck = null;
       this.mode = target;
@@ -1273,7 +1280,8 @@ export class Simulation {
     if (this.jetpack?.worn) this.setPackDown();
     if (w.swing) this.letGo();
     this.dropHeld();
-    this.armory.select(null);
+    // A pistol stays in hand; taming takes both, so a wild horse puts it away next step.
+    if (!this.armory.stats?.oneHanded) this.armory.select(null);
     this.binoculars = 0;
     if (this.horses!.mount(horse, w)) this.message(`${horse.name} is wild! Press Space again and again to calm ${horse.name}`, 3);
     this.center();
@@ -1472,7 +1480,7 @@ export class Simulation {
   private takeCar(id: number) {
     const entry = this.seizeCar(id);
     if (!entry) return;
-    this.armory.select(null);
+    this.stowFor(entry.spec);
     this.binoculars = 0;
     this.mode = entry.id;
     this.center();
@@ -2323,13 +2331,24 @@ export class Simulation {
 
   /** A weapon key: a weapon, or for a hero the power on that key. */
   selectWeapon(id: WeaponId | null) {
-    if (id && this.horses?.riding) return this.message('Hands on the reins', 1.5);
-    if (this.mode !== 'foot' || this.paused || this.wanted?.jailed) return;
+    if (id && this.horses?.struggle) return this.message('Hang on with both hands!', 1.5);
+    // On a bike or a horse, only a one-handed weapon (specs/18-weapons.md#while-riding).
+    const riding = this.rider;
+    if (id && this.horses?.riding && !riding) return this.message('Hands on the reins', 1.5);
+    if ((this.mode !== 'foot' && !riding) || this.paused || this.wanted?.jailed) return;
+    if (id && riding && !weaponStats[id].oneHanded) return this.message(`Only the ${ridingWeapons.map((w) => weaponStats[w].name.toLowerCase()).join(' and ')} works one-handed`, 1.5);
     // Your hands are on the jet pack's grips.
     if (id && this.jetpack?.worn) return this.message('Hands on the jet pack · G takes it off', 1.5);
     this.binoculars = 0;
     if (this.heroId) return this.powers.choose(id ? weaponIds.indexOf(id) + 1 : null);
+    // Drawn on a bike or a horse, you aim straight ahead; put away on a horse, the mouse steers again.
+    const drawn = riding && id && !this.armory.current;
+    const stowed = riding && !id && this.armory.current;
     this.armory.select(id);
+    if (drawn || stowed) {
+      this.lookYaw = 0;
+      this.lookPitch = 0;
+    }
   }
 
   /** Number key `slot` (1 is the first): a weapon, or a hero's power; `null` puts it away. */
@@ -2354,13 +2373,41 @@ export class Simulation {
       if (this.mode === 'foot' && !this.paused) this.powers.cycle(step);
       return;
     }
-    const list: (WeaponId | null)[] = [null, ...weaponIds];
+    const list: (WeaponId | null)[] = [null, ...(this.rider ? ridingWeapons : weaponIds)];
     const i = list.indexOf(this.armory.current);
     this.selectWeapon(list[(i + step + list.length) % list.length]);
   }
 
   reloadWeapon() {
-    if (this.mode === 'foot') this.armory.reload();
+    if (this.mode === 'foot' || this.rider) this.armory.reload();
+  }
+
+  /**
+   * Riding a bike or a horse, where a one-handed weapon can be used
+   * (specs/18-weapons.md#while-riding): the rider's chest and the way the mount heads. Null
+   * on foot, in anything else, while taming, knocked about, or as a hero.
+   */
+  get rider(): { kind: 'bike' | 'horse'; x: number; y: number; z: number; yaw: number } | null {
+    if (this.heroId || this.helpless) return null;
+    if (this.mode === 'foot') {
+      const h = this.horses?.riding;
+      return h && !this.horses!.struggle ? { kind: 'horse', x: h.x, y: h.y + 2.1, z: h.z, yaw: h.yaw } : null;
+    }
+    const e = this.current;
+    if (!e || this.mode !== e.id || e.spec.kind !== 'car' || !e.spec.bike) return null;
+    const head = e.physics.toWorld(new V3(...e.spec.eye));
+    return { kind: 'bike', x: head.x, y: head.y - 0.35, z: head.z, yaw: e.physics.body.yaw };
+  }
+
+  /** Puts away what can't come aboard `spec`: on a bike, a one-handed weapon stays in hand. */
+  private stowFor(spec: VehicleSpec) {
+    if (!(spec.kind === 'car' && spec.bike && this.armory.stats?.oneHanded)) this.armory.select(null);
+  }
+
+  /** Which way a rider aims, flat: the look, turned from the way the mount heads. */
+  private gunDirection(yaw: number) {
+    const c = Math.cos(this.lookPitch);
+    return new V3(-Math.sin(yaw) * c, Math.sin(this.lookPitch), -Math.cos(yaw) * c);
   }
 
   /** B on foot: raises the binoculars, or lowers them. */
@@ -2376,12 +2423,14 @@ export class Simulation {
   /** The line through the crosshair, starting level with the player's chest. */
   private aimLine() {
     const w = this.walker;
-    const chest = new V3(w.x, w.y + 1.4, w.z);
+    const rider = this.rider;
+    const chest = rider ? new V3(rider.x, rider.y, rider.z) : new V3(w.x, w.y + 1.4, w.z);
     if (this.aimRay) {
       const dir = this.aimRay.dir.normalize();
       const along = Math.max(0, chest.sub(this.aimRay.origin).dot(dir));
       return { origin: this.aimRay.origin.addScaled(dir, along), dir };
     }
+    if (rider) return { origin: chest, dir: this.gunDirection(rider.yaw + this.lookYaw) };
     const p = this.lookPitch;
     return { origin: new V3(w.x, w.y + 1.5, w.z), dir: new V3(-Math.sin(w.yaw) * Math.cos(p), Math.sin(p), -Math.cos(w.yaw) * Math.cos(p)) };
   }
@@ -2389,6 +2438,8 @@ export class Simulation {
   /** Where the gun's muzzle is, for tracers. */
   private muzzle() {
     const w = this.walker;
+    const rider = this.rider;
+    if (rider) return new V3(rider.x, rider.y, rider.z).addScaled(this.gunDirection(rider.yaw + this.lookYaw), 0.6);
     const c = Math.cos(w.yaw),
       s = Math.sin(w.yaw);
     return new V3(w.x + c * 0.25 - s * 0.6, w.y + 1.35, w.z - s * 0.25 - c * 0.6);
@@ -2425,7 +2476,8 @@ export class Simulation {
       if (hit?.target) hit.target.hit(stats.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false, fire.weapon);
       this.shots.push({ weapon: fire.weapon, from, to, hit: hit ? (hit.target?.kind ?? 'world') : null });
     }
-    this.npcs?.alarm?.(this.walker.x, this.walker.z, 40);
+    const at = this.rider ?? this.walker;
+    this.npcs?.alarm?.(at.x, at.z, 40);
   }
 
   /**
@@ -4507,12 +4559,14 @@ export class Simulation {
     else if (this.walker.fall) this.skydive(dt, keys);
     else this.walk(dt, keys);
     this.breathe(dt);
-    if (this.mode === 'foot' && !this.helpless && !this.helpUp?.helping && !this.horses?.riding && this.shelter?.kind !== 'hut') this.useWeapon(dt, keys);
+    const onFoot = this.mode === 'foot' && !this.helpless && !this.horses?.riding;
+    const rider = this.rider;
+    if ((onFoot && !this.helpUp?.helping && this.shelter?.kind !== 'hut') || (rider && this.armory.current)) this.useWeapon(dt, keys);
     if (this.mode !== 'foot' || this.helpless || this.powers.current !== 'beam' || this.binoculars || this.horses?.riding) this.beam = null;
-    if (!(this.mode === 'foot' && !this.helpless)) {
-      if (this.armory.current) this.armory.select(null);
-      this.binoculars = 0;
-    }
+    // Put away: getting into anything, knocked about, or on a bike or horse with both hands needed.
+    const held = this.armory.current;
+    if (held && !(this.mode === 'foot' && !this.helpless && !this.horses?.riding) && !(rider && weaponStats[held].oneHanded)) this.armory.select(null);
+    if (!(this.mode === 'foot' && !this.helpless)) this.binoculars = 0;
     this.flyRockets(dt);
     this.stepSpray(dt);
     this.stepWingblades(dt);

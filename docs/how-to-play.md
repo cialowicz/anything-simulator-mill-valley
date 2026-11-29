@@ -94,7 +94,7 @@ Walk up to any vehicle and press **E**. There are more than 30 kinds to try, plu
 
 **Horse Hill Stables** is at the foot of Horse Hill, by the path beside US 101: four open run-in barns round the yard and a red long barn. Fast travel there from the **Travel** tab. Ten horses wander the hill above in small groups, grazing as they go.
 
-- **Riding.** Walk up to a horse and press **E**. **W** trots, **Shift + W** gallops, **S** slows and backs up, **A/D** or the mouse steer, and **Space** jumps fences. **E** gets off once you slow down. Horses go up the hill, along the trails and through shallow water.
+- **Riding.** Walk up to a horse and press **E**. **W** trots, **Shift + W** gallops, **S** slows and backs up, **A/D** or the mouse steer, and **Space** jumps fences. **E** gets off once you slow down. **2** draws the pistol to [shoot from the saddle](#shooting-while-riding). Horses go up the hill, along the trails and through shallow water.
 - **The gentle ones** (Clover, Maple, Oatmeal, Juniper, Pepper, Domino and Sage) let you walk right up. They gallop at 21 to 25 mph.
 - **The wild ones** are much faster: **Comet** (black with a white blaze, 35 mph), **Ember** (copper, 33 mph) and **Storm** (blue roan, 31 mph). Walk or run near one and it lifts its head, then bolts. Hold **C** to **creep** up quietly, or stand still.
 - **Taming.** Swing up with **E** and the wild one bucks. Press **Space** again and again to fill the **Calm** bar before **Hold on** runs out. If you're thrown, you just tumble; creep back and try again, and the horse remembers some of your calming. Once tamed, it lives at the stable and stays yours.
@@ -237,7 +237,7 @@ Your journal (**J**) keeps a **field guide** of the dinosaurs you've seen, with 
 
 ## Weapons
 
-Weapons work on foot. **1–5** pick one (walking or running), **Q** or **0** puts it away, and the mouse wheel cycles through them. Click to swing or fire, and hold to keep firing. Right-click aims over your shoulder, and the rifle zooms in. **R** reloads. With nothing in hand, click to **punch**, left and right.
+Weapons work on foot (and the pistol [while riding](#shooting-while-riding)). **1–5** pick one (walking or running), **Q** or **0** puts it away, and the mouse wheel cycles through them. Click to swing or fire, and hold to keep firing. Right-click aims over your shoulder, and the rifle zooms in. **R** reloads. With nothing in hand, click to **punch**, left and right.
 
 Press **B** to look through your **binoculars**, and the mouse wheel to zoom from 3× to 12×. Press **B** again, run, or pick a weapon to put them down.
 
@@ -250,6 +250,10 @@ Press **B** to look through your **binoculars**, and the mouse wheel to zoom fro
 | **3** Shotgun | Eight pellets at a time, up close. Great against zombie packs. |
 | **4** Rifle | One big, accurate shot, far away. Great against brutes. |
 | **5** RPG | One rocket that explodes, then a slow reload. Blows up cars. Stand well back from where it lands! |
+
+### Shooting while riding
+
+On a bicycle, a motorcycle or a horse you have one hand free, enough for the **pistol**: press **2** to draw it and **0** to put it away. The view moves over your shoulder and the mouse aims, up to 150° to either side, while you keep riding. On horseback, steer with **A** and **D** while the pistol is out. On a touch screen, tap **Weapon**.
 
 Ammo never runs out, but magazines do. Every hit is a cartoon knockout with no gore. People fall over and get back up, crowds run off, cars stall and smoke, and coyotes and mountain lions fade away.
 
@@ -503,11 +507,11 @@ The menu's **Controls** tab lists these too.
 | Where | Controls |
 | --- | --- |
 | On foot | **WASD** walk, **Shift** run, **Space** jump, mouse to look. **E** gets in a vehicle, talks to people, or takes a slow car from traffic. **1** bat, **2** pistol, **3** shotgun, **4** rifle, **5** RPG, **Q** put it away. Click to swing or fire (or punch, with nothing in hand), right-click to aim (the rifle zooms), **R** to reload. **B** binoculars, and the wheel zooms them. **N** flips your night vision goggles down. **C** dives in water. |
-| Driving | **W** gas, **S** brake then reverse, **A/D** steer, **Space** handbrake, **H** horn, click to fire car weapons. **L** runs a police cruiser's or fire engine's lights and siren. **E** gets out at any speed. **Delete** tows the car back, good as new. |
+| Driving | **W** gas, **S** brake then reverse, **A/D** steer, **Space** handbrake, **H** horn, click to fire car weapons. On a bike, **2** draws the pistol. **L** runs a police cruiser's or fire engine's lights and siren. **E** gets out at any speed. **Delete** tows the car back, good as new. |
 | Flying | The mouse is the yoke: sideways rolls into a bank that stays, back (down) raises the nose. The wheel or **[ ]** trims, **C** centers the yoke, and the right button looks around. **W/S** set the throttle, **A/D** the rudder, **↓/↑** full nose up or down, **Space** brakes the wheels. **G** raises the gear (A-37B, C-130, F-16). In the C-130, **B** opens the ramp; in the AC-130, **K** takes the gunner's seat. In the air, **E** bails out and **E** again opens the parachute. |
 | Hang glider | The mouse as for flying (no rudder). On the ground **W** runs, **A/D** turn you and **S** or **Space** stops you. **R** flies a challenge again. |
 | Gyrocopter | As for flying. Wait for the rotor to spin up before the takeoff run. **R** flies a challenge again. |
-| Horses | **E** gets on and off. **W** trot, **Shift + W** gallop, **S** slow and back, **A/D** or mouse steer, **Space** jump. **C** on foot creeps up quietly. Taming: **Space** again and again. |
+| Horses | **E** gets on and off. **W** trot, **Shift + W** gallop, **S** slow and back, **A/D** or mouse steer, **Space** jump, **2** pistol (the mouse then aims). **C** on foot creeps up quietly. Taming: **Space** again and again. |
 | Jet pack | **E** straps it on at its rack. **Space** full thrust, **Shift** hover, **WASD** lean, mouse turns. **G** on the ground takes it off. **R** flies a challenge again. |
 | Helicopter | **W/S** raise and lower the collective, which holds its setting. Look down to fly forward and up to slow down. The mouse turns it, **A/D** sidestep, and holding **Space** hovers. |
 | Boats | **W** ahead, **S** astern, **A/D** steer. In the sailboat, **W/S** haul the sail in and let it out, and **Space** runs the outboard. **R** turns a capsized boat upright. |

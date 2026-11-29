@@ -32,6 +32,8 @@ Three bicycles and four motorcycles join the fleet. You ride them like cars, wit
 - E gets off at any speed, as in a car. Fast bail-outs tumble and hurt the same way.
 - Motorcycles have a single-cylinder thump (scooter, dirt bike) or a twin (sport bike, cruiser). Bicycles have no engine.
 
+- You can [shoot the pistol one-handed](18-weapons.md#while-riding) while you ride.
+
 ## Townspeople on bikes
 
 - About one NPC vehicle in ten is a motorcycle: a scooter, dirt bike, sport bike or cruiser, with a rider.

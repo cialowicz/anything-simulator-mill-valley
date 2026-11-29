@@ -64,6 +64,9 @@ function horsePose(game: Simulation): { yaw?: number; hr?: [number, number] } {
   return h && !game.walker.tumble ? { yaw: h.yaw, hr: [game.horses!.horses.indexOf(h), r2(Math.max(-10, Math.min(30, h.speed)))] } : {};
 }
 
+/** A rider's aim with the pistol out: turned from the way they head, and pitched. */
+const gunAim = (game: Simulation): [number, number] => [r2(game.lookYaw), r2(game.lookPitch)];
+
 /** Centimeters are plenty over the network. */
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -72,7 +75,11 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
   const seat = game.mode === 'passenger' ? game.passenger : null;
   if (seat) return { k: 'seat', of: seat.driver, seat: seat.seat, x: seat.eye.x, y: seat.eye.y, z: seat.eye.z, yaw: game.walker.yaw };
   const e = game.current;
-  if (e) return vehiclePose(game, e, drawn);
+  if (e) {
+    const pose = vehiclePose(game, e, drawn);
+    // On a bike with the pistol out, where it aims.
+    return pose && hold?.turn !== undefined ? { ...pose, ga: gunAim(game) } : pose;
+  }
   const w = game.walker;
   const t = w.tumble;
   // Getting up: how the body lay and where its pelvis was, so others see the rise.
@@ -97,6 +104,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     pitch: hold ? Math.max(-4, Math.min(4, hold.pitch)) : 0,
     ...(hold?.reload !== undefined ? { rl: Math.round(hold.reload * 100) / 100 } : {}),
     ...(hold?.aim ? { ad: 1 as const } : {}),
+    ...(hold?.turn !== undefined ? { ga: gunAim(game) } : {}),
     ...(game.binoculars ? { bn: 1 as const } : {}),
     tq: t ? [t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w] : rising ? [rising.x, rising.y, rising.z, rising.w] : null,
     ...(t?.doll ? { rd: t.doll.relative() } : rising && w.lyingDoll ? { rd: w.lyingDoll.relative() } : {}),
@@ -537,7 +545,7 @@ export class RemotePlayers implements Rides {
       if (horse && p.hr && horse !== this.horses!.riding) {
         this.horses!.remote(horse.id, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, speed: p.hr[1] });
         const seat = this.saddle(horse.id);
-        if (seat) return r.walker.astride(dt, seat.point, seat.rotation);
+        if (seat) return r.walker.astride(dt, seat.point, seat.rotation, this.riderGun(r, p.ga));
       }
       const a = r.acts;
       const since = (t: number) => this.elapsed - t;
@@ -623,9 +631,14 @@ export class RemotePlayers implements Rides {
       // In the air once well clear of the ground under it.
       const at = harness.stand;
       r.walker.hang(dt, harness, at.y - this.world.ground(at.x, at.z, at.y + 1).y > 1.2, p.speed);
-    } else if (saddle && spec.kind !== 'plane') r.walker.ride(dt, saddle, spec.style, p.speed, spec.kind === 'car' ? spec.wheelRadius : 1);
+    } else if (saddle && spec.kind !== 'plane') r.walker.ride(dt, saddle, spec.style, p.speed, spec.kind === 'car' ? spec.wheelRadius : 1, this.riderGun(r, p.ga));
     else if (saddle && spec.kind === 'plane' && spec.gyro) r.walker.ride(dt, saddle, 'gyro', 0, 1);
     else r.walker.person.visible = false;
+  }
+
+  /** A rider's pistol out at their aim, kicking with each shot (specs/18-weapons.md#while-riding). */
+  private riderGun(r: Remote, ga: [number, number] | undefined): Hold | undefined {
+    return ga && { weapon: 'pistol', turn: ga[0], pitch: ga[1], swing: -1, recoil: Math.max(0, 1 - (this.elapsed - r.acts.shot) / 0.15) };
   }
 
   private dropVehicle(r: Remote) {
