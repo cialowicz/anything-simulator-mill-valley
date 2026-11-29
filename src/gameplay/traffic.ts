@@ -38,8 +38,10 @@ interface Blocker {
   z: number;
   radius: number;
   kind: 'walker' | 'vehicle' | 'person';
-  /** One of your vehicles standing empty: drivers go around it rather than wait for you. */
+  /** One of your vehicles standing empty, or a wreck: drivers go around it rather than wait. */
   parked?: boolean;
+  /** The wrecked NPC car this is part of. */
+  wreck?: NpcCar;
   /** A player on foot who is down (tumbling or knocked out). */
   down?: boolean;
 }
@@ -1479,6 +1481,8 @@ export class Traffic implements Npcs {
     }
     for (const pl of players) if (pl.foot) blockers.push({ x: pl.foot.x, z: pl.foot.z, radius: 0.4, kind: 'walker', down: pl.helpless });
     for (const p of this.people) blockers.push({ x: p.x, z: p.z, radius: 0.35, kind: 'person' });
+    // A wrecked NPC car never moves again: it's in the way like an empty parked one.
+    for (const box of this.boxes) if (box.car.disabled) for (const c of box.circles) blockers.push({ x: c.x, z: c.z, radius: c.radius, kind: 'vehicle', parked: true, wreck: box.car });
     // Sirens on the road: the players' and the town's own cruisers with their lights on.
     this.sirens = [];
     for (const v of town.vehicles) if (v.siren) this.sirens.push({ x: v.position.x, z: v.position.z, fx: v.forward.x, fz: v.forward.z });
@@ -1897,7 +1901,8 @@ export class Traffic implements Npcs {
     };
     if (car.ghost <= 0)
       for (const other of this.nearbyCars(car.x, car.z)) {
-        if (other === car) continue;
+        // A wreck is looked for with the blockers below; only mid-turn, along the path.
+        if (other === car || (other.disabled && !car.turn)) continue;
         // Through junctions, measure along the path, which the straight look ahead can't follow
         // round a bend: a car further round the same turn, or already on the road we turn onto.
         const ahead = this.pathAhead(car, other);
@@ -1927,6 +1932,8 @@ export class Traffic implements Npcs {
     let heldByParked = false;
     let room: boolean | undefined;
     for (const b of blockers) {
+      // Mid-turn the look along the path finds wrecks (and gets through them when stuck).
+      if (b.wreck && (car.turn || car.ghost > 0)) continue;
       const rx = b.x - car.x,
         rz = b.z - car.z;
       const along = rx * fx + rz * fz;
@@ -1943,7 +1950,8 @@ export class Traffic implements Npcs {
       // Steering around, passing on the left: bold drivers around people and your vehicles, and
       // anyone around a vehicle of yours left empty in their lane, once they've waited 2 s
       // behind it. Never in the middle of a turn, and never into oncoming traffic.
-      if ((car.temper === 'bold' || (b.parked && car.annoyed > 2)) && !car.turn) {
+      // (On a road with more lanes, a wreck is passed by changing lane.)
+      if ((car.temper === 'bold' || (b.parked && car.annoyed > 2)) && !car.turn && !(b.wreck && lanes > 1)) {
         const clear = car.width / 2 + b.radius + 1.05;
         if (along > -car.length / 2 - 1 && along < 25 && lateral > -clear && lateral < clear + 0.5 && (room ??= this.oncomingClear(car))) {
           const need = clear - lateral;
@@ -1957,7 +1965,7 @@ export class Traffic implements Npcs {
         }
       }
       const before = target;
-      consider(b.x, b.z, b.radius, null);
+      consider(b.x, b.z, b.radius, b.wreck ?? null);
       if (b.kind !== 'person' && target < before - 0.01 && target < 2) {
         annoyed = true;
         if (!b.parked) rude = true;
@@ -2014,7 +2022,8 @@ export class Traffic implements Npcs {
     // Held up for good by one of your empty vehicles where you can't see: back to traffic elsewhere.
     car.parkedWait = heldByParked && car.speed < 0.1 ? car.parkedWait + dt : 0;
     if (car.parkedWait > 10 && farFromAll(town, car.x, car.z, 60)) car.stranded = true;
-    if (car.waiting > 6 && this.inCycle(car)) {
+    // Stuck in a gridlock, or behind a wreck in a junction where there's no going round: through it.
+    if (car.waiting > 6 && (this.inCycle(car) || (car.turn && car.blockedBy?.disabled))) {
       car.ghost = 4;
       car.waiting = 0;
     }
@@ -2182,8 +2191,11 @@ export class Traffic implements Npcs {
     if (gap < -0.5 || gap > 25) return Infinity;
     const node = car.forward ? car.edge.b : car.edge.a;
     const p = this.network.nodes[node];
-    for (const o of this.nearbyCars(p.x, p.z))
-      if (o !== car && o.turn && o.edge !== car.edge && o.next?.edge === next.edge && o.next.forward === next.forward) return Math.sqrt(2 * 3 * Math.max(0, gap - 0.3));
+    for (const o of this.nearbyCars(p.x, p.z)) {
+      // A car stopped for good mid-turn isn't merging.
+      if (o === car || o.stunned > 0 || o.disabled || o.stranded) continue;
+      if (o.turn && o.edge !== car.edge && o.next?.edge === next.edge && o.next.forward === next.forward) return Math.sqrt(2 * 3 * Math.max(0, gap - 0.3));
+    }
     return Infinity;
   }
 
@@ -2238,6 +2250,8 @@ export class Traffic implements Npcs {
         rz = o.z - car.z;
       const along = rx * fx + rz * fz,
         lateral = -rx * fz + rz * fx;
+      // A wreck in our own lane, facing us, is what we're going round, not traffic coming.
+      if (o.disabled && lateral > -1.5) continue;
       if (along > -2 && along < 40 + o.speed * 2 && lateral > -7 && lateral < 1) return false;
     }
     return true;
