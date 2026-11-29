@@ -22,6 +22,7 @@ const paddocks: Paddock[] = [
   { name: 'Stegosaur Ridge', x: 10820, z: 4940, radius: 85 },
   { name: 'Rex Paddock', x: 10080, z: 5160, radius: 100 },
   { name: 'Raptor Pen', x: 10020, z: 5520, radius: 60 },
+  { name: 'Parasaur Hollow', x: 9948, z: 4612, radius: 24 },
 ];
 const park: MesozoicPark = { gate: { x: 9961, z: 4401, yaw: 0 }, helipads: [], watchtowers: [], huts: [], paddocks, fences: paddocks.map(fenceSegments) };
 const plantEaters = ['brachio', 'parasaur', 'trike', 'stego'];
@@ -77,11 +78,13 @@ describe('the plant eaters', () => {
   it('live in their own paddocks, on the ground', () => {
     const dinos = make();
     const eaters = dinos.dinos.filter((d) => plantEaters.includes(d.species));
-    expect(eaters.map((d) => d.species).sort()).toEqual(['brachio', 'brachio', 'brachio', 'parasaur', 'parasaur', 'parasaur', 'parasaur', 'stego', 'stego', 'trike', 'trike', 'trike']);
+    expect(eaters.map((d) => d.species).sort()).toEqual(['brachio', 'brachio', 'brachio', 'parasaur', 'parasaur', 'parasaur', 'parasaur', 'parasaur', 'stego', 'stego', 'trike', 'trike', 'trike']);
     expect(of(dinos, 'brachio').filter((d) => d.young)).toHaveLength(1);
-    const home = { brachio: 0, parasaur: 0, trike: 1, stego: 2 } as Record<string, number>;
+    // Parasaurolophus live in Brachiosaur Valley and in the Hollow by the road.
+    expect(of(dinos, 'parasaur').map((d) => d.paddock).sort()).toEqual([0, 0, 5, 5, 5]);
     for (const d of eaters) {
-      expect(pointInRing(ring(home[d.species]), d.x, d.z), d.species).toBe(true);
+      expect(d.paddock).toBe(d.species === 'trike' ? 1 : d.species === 'stego' ? 2 : d.species === 'brachio' ? 0 : d.paddock);
+      expect(pointInRing(ring(d.paddock), d.x, d.z), d.species).toBe(true);
       expect(d.y).toBe(0);
     }
   });
@@ -96,7 +99,7 @@ describe('the plant eaters', () => {
     let moved = 0;
     dinos.dinos.forEach((d, i) => {
       if (!plantEaters.includes(d.species)) return;
-      const home = ({ brachio: 0, parasaur: 0, trike: 1, stego: 2 } as Record<string, number>)[d.species];
+      const home = d.paddock;
       expect(pointInRing(ring(home), d.x, d.z), `${d.species} ${i}`).toBe(true);
       const fence = Math.min(...park.fences[home].map((s) => closestOnSegment(d.x, d.z, s.a, s.b).distance));
       expect(fence, `${d.species} ${i}`).toBeGreaterThan(dinoRules.species[d.species].radius * 0.6);

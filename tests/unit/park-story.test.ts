@@ -3,28 +3,13 @@ import { ParkStory, parkStoryRules, parkStorySpots } from '../../src/gameplay/pa
 import { blackoutRules, blackoutState } from '../../src/gameplay/blackout';
 import { Dinosaurs } from '../../src/gameplay/dinosaurs';
 import { SharedState } from '../../src/net/shared-state';
-import { fenceSegments, type MesozoicPark, type Paddock } from '../../src/world/mesozoic';
+import { testPark } from './park-fixture';
 import { pointInRing } from '../../src/world/map';
 import { flatWorld } from '../../src/physics/world';
+import { stormRules } from '../../src/gameplay/storm';
 
-const paddocks: Paddock[] = [
-  { name: 'Brachiosaur Valley', x: 10880, z: 5360, radius: 115 },
-  { name: 'Triceratops Flats', x: 9660, z: 5340, radius: 95 },
-  { name: 'Stegosaur Ridge', x: 10820, z: 4940, radius: 85 },
-  { name: 'Rex Paddock', x: 10080, z: 5160, radius: 100 },
-  { name: 'Raptor Pen', x: 10020, z: 5520, radius: 60 },
-];
-const huts = [
-  [9964, 4277],
-  [11226, 4955],
-  [10827, 5477],
-  [9559, 5388],
-  [10785, 4845],
-  [10057, 5276],
-  [10094, 5490],
-  [9272, 5232],
-].map(([x, z]) => ({ x, z, yaw: 0 }));
-const park: MesozoicPark = { gate: { x: 0, z: 0, yaw: 0 }, helipads: [], watchtowers: [], huts, paddocks, fences: paddocks.map(fenceSegments) };
+const park = testPark;
+const huts = testPark.huts;
 const ring = (i: number) => park.fences[i].map((s) => s.a);
 const world = flatWorld({ height: () => 2 });
 
@@ -114,7 +99,7 @@ describe('Blackout on the island', () => {
     // The T. rex led to the outside of its paddock.
     const rex = dinos.dinos.find((d) => d.species === 'rex')!;
     const post = ring(3)[0];
-    const out = { x: post.x + (post.x - paddocks[3].x) * 0.04, z: post.z + (post.z - paddocks[3].z) * 0.04 };
+    const out = { x: post.x + (post.x - park.paddocks[3].x) * 0.04, z: post.z + (post.z - park.paddocks[3].z) * 0.04 };
     Object.assign(rex, { x: out.x + 5, z: out.z, state: 'graze', timer: 30 });
     expect(story.offer(out)).toBe('flare');
     expect(story.act('flare', out)).toBe(true);
@@ -162,10 +147,50 @@ describe('the round-up', () => {
     const strays = dinos.strays();
     expect(strays.length).toBeGreaterThan(0);
     for (const d of strays) {
-      const p = paddocks[d.paddock];
+      const p = park.paddocks[d.paddock];
       const from = Math.hypot(d.x - p.x, d.z - p.z);
       expect(from, d.species).toBeLessThan(p.radius * 1.5 + 12);
       expect(pointInRing(ring(d.paddock), d.x, d.z), d.species).toBe(false);
     }
   });
 });
+
+describe('the tour', () => {
+  it('stops at Triceratops Flats, then Brachiosaur Valley, then Stegosaur Ridge', () => {
+    const { spots } = make();
+    expect(spots.tour).toEqual([huts[3], huts[2], huts[4]].map(({ x, z }) => ({ x, z })));
+  });
+
+  it('brings each stop’s herd over to the road side as you near', () => {
+    const { dinos, state, story, spots } = make();
+    story.act('start', spots.ranger);
+    const trikes = dinos.dinos.filter((d) => d.species === 'trike');
+    const before = trikes.map((d) => Math.hypot(d.x - huts[3].x, d.z - huts[3].z));
+    story.step(0.1, [at({ x: huts[3].x - 600, z: huts[3].z })]);
+    expect(trikes.every((d) => !d.lured)).toBe(true);
+    story.step(0.1, [at({ x: huts[3].x - 300, z: huts[3].z })]);
+    for (const [i, d] of trikes.entries()) {
+      expect(d.lured).toBeTruthy();
+      expect(Math.hypot(d.lured!.x - huts[3].x, d.lured!.z - huts[3].z)).toBeLessThanOrEqual(before[i] + 1);
+      expect(pointInRing(ring(1), d.lured!.x, d.lured!.z)).toBe(true);
+    }
+    // Only once.
+    for (const d of trikes) d.lured = null;
+    story.step(0.1, [at({ x: huts[3].x - 300, z: huts[3].z })]);
+    expect(trikes.every((d) => !d.lured)).toBe(true);
+    expect(state.get('bo:stage')).toBe('tour');
+  });
+
+  it('has the weather gathering after each stop', () => {
+    const { story, spots } = make();
+    story.act('start', spots.ranger);
+    expect(story.story.gathering()).toBe(0);
+    story.step(0.1, [at(spots.tour[0])]);
+    expect(story.story.gathering()).toBe(stormRules.gather[0]);
+    story.step(0.1, [at(spots.tour[1])]);
+    expect(story.story.gathering()).toBe(stormRules.gather[1]);
+    story.step(0.1, [at(spots.tour[2])]);
+    expect(story.story.gathering()).toBe(0);
+  });
+});
+

@@ -5,6 +5,7 @@ import { apronLift, type Airfield, type MillValley } from './map';
 import type { Launch, Lookout } from './lookout';
 import type { Stable } from './stable';
 import { storyPost, storySpots, type MesozoicPark } from './mesozoic';
+import { exhibitSizes } from './models/mesozoic';
 import { propColliders, type PropKind } from './models';
 import { militaryBaseProps } from './military-base';
 
@@ -92,6 +93,12 @@ export function stableProps(stable: Stable, groundAt: (x: number, z: number) => 
 }
 
 /** Mesozoic Mountain's gate and watchtowers (the fences and draped helipads are their own). */
+/** An exhibit sign's foot: sunk to the lowest ground under its posts. */
+export function signFoot({ x, z, yaw }: { x: number; z: number; yaw: number }, groundAt: (x: number, z: number) => number) {
+  const half = exhibitSizes.post;
+  return Math.min(...[-half, 0, half].map((d) => groundAt(x + Math.cos(yaw) * d, z - Math.sin(yaw) * d)));
+}
+
 export function mesozoicProps(park: MesozoicPark, groundAt: (x: number, z: number) => number): PlacedProp[] {
   const stand = (kind: PropKind, { x, z, yaw }: { x: number; z: number; yaw: number }, half: number): PlacedProp => ({
     kind,

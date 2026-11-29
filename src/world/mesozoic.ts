@@ -71,6 +71,20 @@ export interface MesozoicPark {
   paddocks: Paddock[];
   /** Each paddock's fence, in the same order. */
   fences: FenceRun[][];
+  /** The signs beside the road naming the exhibits (specs/45-mesozoic-mountain.md#the-tour). */
+  exhibits?: Exhibit[];
+}
+
+export interface Exhibit {
+  name: string;
+  /** Its paddock, or null for one that never shows anything. */
+  paddock: number | null;
+  /** Where the road passes it. */
+  road: Point;
+  /** The sign: its face toward the road. */
+  x: number;
+  z: number;
+  yaw: number;
 }
 
 /** Each in open ground between the roads and trails, which run past the fences, never through. */
@@ -80,7 +94,48 @@ const paddocks: Paddock[] = [
   { name: 'Stegosaur Ridge', x: 10868, z: 4948, radius: 85 },
   { name: 'Rex Paddock', x: 10148, z: 5196, radius: 80 },
   { name: 'Raptor Pen', x: 10020, z: 5520, radius: 60 },
+  // Right by the road out of the landing, so the tour has something to see early on.
+  { name: 'Parasaur Hollow', x: 9948, z: 4612, radius: 24 },
 ];
+
+/** Where each exhibit sign stands by the road, in the order the tour passes the empty ones. */
+const exhibitRoads: { name: string; paddock: number | null; x: number; z: number }[] = [
+  { name: 'Parasaur Hollow', paddock: 5, x: 9971, z: 4584 },
+  { name: 'Ankylosaur Glen', paddock: null, x: 9912, z: 4692 },
+  { name: 'Iguanodon Grove', paddock: null, x: 9580, z: 4450 },
+  { name: 'Triceratops Flats', paddock: 1, x: 9625, z: 5363 },
+  { name: 'Brachiosaur Valley', paddock: 0, x: 10850, z: 5475 },
+  { name: 'Stegosaur Ridge', paddock: 2, x: 10773, z: 4985 },
+  { name: 'Rex Paddock', paddock: 3, x: 10059, z: 5236 },
+  { name: 'Raptor Pen', paddock: 4, x: 10054, z: 5609 },
+];
+
+/** Signs stand this far off the road's edge, with no trees within `clear` of them or `view` of the way to the Hollow, m. */
+export const exhibitRules = { off: 1.8, clear: 5, view: 7 };
+
+/** Each sign snapped to its road and stood off it, on the side of what it names. */
+function exhibitsOn(world: MillValley): Exhibit[] {
+  return exhibitRoads.flatMap(({ name, paddock, x, z }) => {
+    let best: { distance: number; x: number; z: number; dx: number; dz: number; width: number } | null = null;
+    for (const e of world.edges)
+      for (let i = 1; i < e.points.length; i++) {
+        const a = e.points[i - 1],
+          b = e.points[i];
+        const c = closestOnSegment(x, z, a, b);
+        if (c.distance > 25 || (best && c.distance >= best.distance)) continue;
+        const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+        best = { distance: c.distance, x: c.x, z: c.z, dx: (b.x - a.x) / l, dz: (b.z - a.z) / l, width: e.width };
+      }
+    if (!best) return [];
+    const out = best.width / 2 + exhibitRules.off;
+    const side = (k: number) => ({ x: best.x - best.dz * k * out, z: best.z + best.dx * k * out });
+    const pen = paddock === null ? null : paddocks[paddock];
+    // Toward its pen, or, for an empty one, on the flatter side.
+    const score = (p: Point) => (pen ? Math.hypot(p.x - pen.x, p.z - pen.z) : Math.abs(world.terrain.heightAt(p.x, p.z) - world.terrain.heightAt(best.x, best.z)));
+    const at = score(side(1)) < score(side(-1)) ? side(1) : side(-1);
+    return [{ name, paddock, road: { x: best.x, z: best.z }, ...at, yaw: Math.atan2(at.x - best.x, at.z - best.z) }];
+  });
+}
 
 const helipads = [
   // The East Garrison's parade ground, and Camp Reynolds' by the water.
@@ -127,6 +182,11 @@ export function fenceSegments(p: Paddock): FenceRun[] {
 export function inParkClearing(park: MesozoicPark, x: number, z: number) {
   if (Math.hypot(x - park.gate.x, z - park.gate.z) < mesozoicRules.gateClear) return true;
   if (park.huts.some((h) => Math.hypot(x - h.x, z - h.z) < mesozoicRules.hutClear)) return true;
+  for (const e of park.exhibits ?? []) {
+    if (Math.hypot(x - e.x, z - e.z) < exhibitRules.clear) return true;
+    // Nothing between the road and Parasaur Hollow.
+    if (e.name === 'Parasaur Hollow' && e.paddock !== null && closestOnSegment(x, z, e.road, park.paddocks[e.paddock]).distance < exhibitRules.view) return true;
+  }
   return park.paddocks.some(
     (p, i) =>
       // The fence wanders no more than 8% in or out.
@@ -165,7 +225,7 @@ export function mesozoicMountain(world: MillValley): MesozoicPark | null {
       }
     return { ...h, yaw: Math.atan2(h.x - best.x, h.z - best.z) };
   });
-  return { gate, helipads, watchtowers, huts: facing, paddocks, fences: paddocks.map(fenceSegments) };
+  return { gate, helipads, watchtowers, huts: facing, paddocks, fences: paddocks.map(fenceSegments), exhibits: exhibitsOn(world) };
 }
 
 /**

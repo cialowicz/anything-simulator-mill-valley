@@ -70,7 +70,8 @@ export class Weather {
     const s = this.storm;
     if (s <= 0) return;
     this.wind += (Math.max(stormRules.wind, this.wind) - this.wind) * s;
-    this.rain += (1 - this.rain) * s;
+    // The sky darkens before the rain comes.
+    this.rain += (1 - this.rain) * Math.max(0, (s - stormRules.dry) / (1 - stormRules.dry));
     this.haze += (1 - this.haze) * s;
     if (s > 0.5) this.kind = 'stormy';
   }

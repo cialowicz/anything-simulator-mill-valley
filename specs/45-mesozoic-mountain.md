@@ -43,6 +43,7 @@ All three wear the park's markings, our own: three slanting red claw marks along
 | Paddock | Where | For |
 | --- | --- | --- |
 | Brachiosaur Valley | The southeast bench | Brachiosaurus, parasaurolophus |
+| Parasaur Hollow | Beside the road out of the landing, about 300 m in | Parasaurolophus |
 | Triceratops Flats | The west slope | Triceratops |
 | Stegosaur Ridge | East of the summit | Stegosaurus |
 | Rex Paddock | West of the summit | The T. rex |
@@ -51,6 +52,8 @@ All three wear the park's markings, our own: three slanting red claw marks along
 - Each is ringed by a **4 m electric fence**: posts, five wires and yellow warning plates, following the ground. It's solid to vehicles and people on foot, with no gaps. No trees grow within 3 m of it.
 - **No fence crosses a path.** Paddocks keep at least 5 m clear of every road, fire track, path and trail on the island, so while the fences are live you can walk or drive any of them past the pens. They also keep clear of buildings, the summit's jet pack rack, viewpoints and golden acorns.
 - The hum of a live fence, and switching the power off, come with the storm (phase 5).
+
+**Exhibit signs** stand beside the road at every paddock, naming it, and at two more exhibits that never show anything: **Ankylosaur Glen** and **Iguanodon Grove**, on the road out of the landing. Trees are cleared round the signs, and between the road and Parasaur Hollow so you can see in.
 
 **Shelters** (ranger huts and watchtowers you can hide in) come with the predators (phase 4). Nothing can reach you inside a hut with its door shut.
 
@@ -70,7 +73,7 @@ They're the park's own, the same ones in the same paddocks every time. They move
 | Dinosaur | How many | Size (long, tall) | What it does |
 | --- | --- | --- | --- |
 | Brachiosaurus | 3, one young | 22 m, 12 m | Ambles and browses high up. Comes over to look at someone by its fence. **E** feeds it: it brings its head down to you. |
-| Parasaurolophus | 4 | 9 m, 4 m | Keeps together, and honks when a predator is near |
+| Parasaurolophus | 5 | 9 m, 4 m | Keeps together, and honks when a predator is near |
 | Triceratops | 3 | 8 m, 3 m | Grazes. Get within 18 m and it stamps a warning; stay and it charges: on foot you're sent flying, and a car is thrown and damaged. |
 | Stegosaurus | 2 | 9 m, 4 m | Grazes. Come within 7 m behind it and its spiked tail swings. |
 
@@ -116,7 +119,7 @@ An attack always gives warning, and they're rare:
 
 ### Shelters
 
-- **Ranger huts** stand by the landing, Fort McDowell and each paddock. **E** at the door hides you inside: nothing finds or reaches you. **E** comes out.
+- **Ranger huts** stand by the landing, Fort McDowell and each paddock but Parasaur Hollow. **E** at the door hides you inside: nothing finds or reaches you. **E** comes out.
 - **Watchtowers** at the garrisons: **E** at the foot climbs to the platform, out of reach (and you can still shoot). **E** climbs down.
 
 ## Being attacked
@@ -137,6 +140,24 @@ A dinosaur reaches only what's beside it: someone flying over a T. rex or a rapt
 Every weapon and superpower only puts a dinosaur to sleep for 30 seconds, and a big one takes many hits (a T. rex 900 points of damage, a raptor 120, a compy one shot). A predator hit comes after you; one put to sleep lets go of whoever it holds.
 
 The one exception is the park's own Apache: a dinosaur its chain gun or rockets bring down stays down until the park is reset (the island story starting or ending, or a reload).
+
+## Lights
+
+The park is lit, so you can see the moment its power fails:
+
+- **Road lamps:** low lanterns every 36 m or so along Perimeter Road and the road up from the landing.
+- **Exhibit lights:** floodlights at each exhibit sign, and porch lamps on the ranger huts.
+- **Fence lights:** an amber lamp on top of every third fence post.
+
+Each lamp shines with a soft halo, day or night. While the power is on they're all lit. When it fails they flicker for a moment and every one goes dark. As the generator's breakers go in they come back a set at a time: the road, then the exhibits, then the fences.
+
+While the power is out, a red lamp blinks over the fuel can, and then over the generator, until it's running.
+
+## The tour
+
+The story's first step is a tour in your own vehicle: **Triceratops Flats**, then **Brachiosaur Valley**, then **Stegosaur Ridge**. As you come within 400 m of a stop, its herd wanders over to the road side, so there's something to see. On the way out of the landing you pass Parasaur Hollow, then two empty exhibits.
+
+**The weather turns** as you go: after the first stop the sky darkens, the wind picks up and thunder rumbles far off; after the second it's heavy and dim, with spots of rain. It doesn't ground anything yet. The [storm](#the-storm) breaks at the third stop.
 
 ## The storm
 
@@ -169,7 +190,7 @@ Start it at the **ranger post** by the landing (the map board with the park's la
 
 | Step | What you do |
 | --- | --- |
-| Opening day | Visit the ranger huts by Brachiosaur Valley, Triceratops Flats and Stegosaur Ridge, in sunshine |
+| Opening day | [Tour the park](#the-tour): visit the ranger huts by Triceratops Flats, Brachiosaur Valley and Stegosaur Ridge, as the weather turns |
 | The storm | It breaks as you reach the third: the power fails, the fences drop, a tree comes down across Perimeter Road, and [every dinosaur gets out](#dinosaurs), the T. rex onto your road |
 | The crossing | Get to the generator at Fort McDowell, with [the T. rex on your tail](#the-chase) |
 | The generator | Take the fuel can by the hut, fill it, prime it twice and throw three breakers (**E** each, on foot). The HUD says each step and its key, and to get out of your vehicle first. Once the generator is filled, a pack of raptors comes out about 80 m off and prowls toward you. Each breaker lights a lamp on the post |
@@ -217,12 +238,14 @@ Built in order, each with its checks; playtested together at the end.
 | --- | --- |
 | The island (`mesozoic.test.ts`) | On the real map: no town traffic or parked car on any island road, monsters' safe area covers it, and the shore of Tiburon is outside it. |
 | Getting there | The landing is the island's only fast-travel place, on dry, level ground within 150 m of Ayala Cove's dock. The marina has a speedboat, bowrider and jet ski and is not a place. No Apache, and no Angel Island Barracks. |
+| Exhibits and lamps (`park-tour.test.ts`) | Eight signs beside the road, Parasaur Hollow seen from it; road lamps along Perimeter Road, never on a road or in a pen; fence lamps on posts; all well formed and in budget. |
 | Gate and garrisons | The gate stands across the road up from the cove, its opening wider than a Humvee. Each helipad is on level ground with an MD 500 on it, and each garrison has a ranger truck, a rescue truck and a watchtower. |
 | Vehicles | Two tour cars and a ranger truck wait within 60 m of the arrival, all in park paint. Each livery colors the body as the table says, wears the claw marks and badge, keeps the body's shape, and other paints are untouched. |
-| Paddocks | All five are on the island and dry, apart from each other, at least 5 m clear of every road, track, path and trail, and clear of buildings, the jet pack rack, viewpoints and acorns. Fence runs join into a closed ring, each 6 m or shorter, solid to a car and to someone on foot, and no tree stands within 3 m. |
+| Paddocks | All six are on the island and dry, apart from each other, at least 5 m clear of every road, track, path and trail, and clear of buildings, the jet pack rack, viewpoints and acorns. Fence runs join into a closed ring, each 6 m or shorter, solid to a car and to someone on foot, and no tree stands within 3 m. |
 | Signs and props | The gate reads MESOZOIC MOUNTAIN. Gate, watchtower and fence are well formed and in budget, and their colliders match what's drawn. |
-| Plant eaters (`dinosaurs.test.ts`) | Twelve in all, each in its own paddock, standing on the ground. After ten minutes of game time with a player at the fence, every one is still inside its paddock, and they have moved. With nobody near the island they rest. |
+| Plant eaters (`dinosaurs.test.ts`) | Thirteen in all, each in its own paddock, standing on the ground. After ten minutes of game time with a player at the fence, every one is still inside its paddock, and they have moved. With nobody near the island they rest. |
 | Temper (`dinosaurs.test.ts`) | A triceratops warns, then charges a player within 18 m, who is hurt and thrown; a car it hits is damaged. A stegosaurus swings at a player behind it, not in front. A brachiosaurus lowers its head to be fed. A predator nearby makes the parasaurolophus honk. |
+| The tour (`park-story.test.ts`, `storm.test.ts`) | The stops come in order; each stop's herd comes over as you near; the storm gathers after the first and second without lightning or grounding, with thunder far off, and breaks at the third. |
 | Escapes (`dinosaurs.test.ts`, `park-story.test.ts`) | With the fences live, no dinosaur outside a pen walks into one. When the story cuts the power every penned dinosaur is outside its fence, none within 40 m of a player, and stays out; when it returns the plant eaters walk back in. |
 | Calls (`dino-sound.test.ts`) | Each state has its call; the T. rex growls as it prowls; a circling pteranodon shrieks again and again; every recorded call is a listed sample at a sensible level, pitch and range. |
 | Pteranodons (`predators.test.ts`) | One circles at least 5 s, shrieking, before it dives; none comes too soon after you arrive or after the last; only one at a time per player; a hit while circling or carrying sends it off, drops you and buys 3 minutes; hiding calls it off. |

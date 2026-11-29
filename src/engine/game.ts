@@ -1,5 +1,6 @@
 import { Furniture } from '../gameplay/furniture';
 import { ParkScene } from './park';
+import { stormRules } from '../gameplay/storm';
 import { DinoRenderer } from './dinos';
 import { Gore } from './gore';
 import { fenceObstacles } from '../world/mesozoic';
@@ -304,6 +305,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       sunIntensity: sky.sunIntensity * (1 - weather.haze * 0.6),
       skyTint: gray(sky.skyTint, weather.haze * 0.75).map((v) => v * (1 - weather.rain * 0.3)) as [number, number, number],
     };
+    // The island story's storm darkens the sky as it gathers, so the park's lamps stand out.
+    const gathered = Math.min(1, weather.storm / stormRules.gather[1]);
+    if (gathered > 0) {
+      // Darker and bluer, as under heavy cloud.
+      const dim = ([r, g, b]: [number, number, number], k: number): [number, number, number] => [r * (1 - k * 1.15), g * (1 - k), b * (1 - k * 0.8)];
+      const k = 0.4 * gathered;
+      sky = { ...sky, horizon: dim(sky.horizon, k), ambient: dim(sky.ambient, k * 0.6), sunIntensity: sky.sunIntensity * (1 - 0.5 * gathered), skyTint: dim(sky.skyTint, k) };
+    }
     if (seeingNight) sky = nightVisionSky(sky);
     document.body.style.setProperty('--nightvision-brightness', nightVisionBrightness(sky.daylight).toFixed(2));
     const d = sky.sunDirection;
@@ -1719,7 +1728,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // The clouds drift with the wind, and their shadows slide over the town below.
     cloudDrift.step(game.paused ? 0 : dt, weather.wind, weather.direction);
     scenery.driftClouds(cloudDrift.x, cloudDrift.z);
-    cloudsNow.shade = cloudShade(sky, weather.rain);
+    cloudsNow.shade = cloudShade(sky, Math.max(weather.rain, Math.min(1, weather.storm / stormRules.gather[1])));
     shadeClouds(cloudsNow.shade, cloudShadows(scenery.clouds, cloudDrift, sky.sunDirection, eye, cloudRules.nearest));
     // See farther from the air, keep the haze close on the ground.
     const altitude = Math.max(0, eye.y - world.terrain.heightAt(eye.x, eye.z));
@@ -1829,5 +1838,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { horseActors, fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { park, horseActors, fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

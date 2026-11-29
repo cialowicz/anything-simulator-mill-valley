@@ -11,7 +11,7 @@ import { ParkStory, actionLabels, parkStoryRules } from '../gameplay/park-story'
 import type { Dinosaurs } from '../gameplay/dinosaurs';
 import { SharedState, type StateValue } from '../net/shared-state';
 import { onIsland, storyPost, storySpots, type MesozoicPark } from '../world/mesozoic';
-import { closestOnSegment, type Edge } from '../world/map';
+import { closestOnSegment } from '../world/map';
 import { storySizes } from '../world/models/mesozoic';
 import { propColliders, propModel } from '../world/models';
 import { placeColliders, type Obstacle, type PhysicsWorld } from '../physics/world';
@@ -19,6 +19,11 @@ import type { SettingsStorage } from '../settings';
 import { MeshData } from '../world/lowpoly';
 import { glowMaterial, meshEntity, toMesh } from './meshes';
 import { DinoActor } from './dinos';
+import { ParkLights } from './park-lights';
+import { lampZones, parkLamps } from '../world/park-tour';
+import { signFoot } from '../world/solids';
+import { exhibitSignColliders } from '../world/models/mesozoic';
+import type { MillValley } from '../world/map';
 import { PersonActor } from './actors';
 import { ParkExtras, extraSpots, guide } from '../gameplay/park-extras';
 import { personModel, randomLook } from '../world/models/people';
@@ -35,6 +40,8 @@ const news: Record<string, string> = {
 };
 
 const apacheKey = 'anything-simulator:island-apache';
+/** Seconds the lamps stutter before going dark. */
+const lampSwitching = { flicker: 1.6 };
 
 export interface ParkLink {
   /** The server's shared values when playing together, or null alone. */
@@ -60,6 +67,10 @@ export class ParkScene {
   private readonly glimpses = new Glimpses();
   private storming = false;
   private readonly treeSolids: Obstacle[];
+  private readonly signSolids: Obstacle[];
+  readonly lights: ParkLights;
+  /** Seconds since the power failed, for the flicker. */
+  private blackout = Infinity;
   /** Thunder now heard, at these distances, m. */
   readonly thunder: number[] = [];
   /** The field guide, amber and ranger jobs (specs/45-mesozoic-mountain.md#extras). */
@@ -70,7 +81,7 @@ export class ParkScene {
 
   constructor(
     private readonly app: AppBase,
-    private readonly world: PhysicsWorld & { mesozoic: MesozoicPark | null; edges: Edge[] },
+    private readonly world: PhysicsWorld & MillValley & { mesozoic: MesozoicPark | null },
     private readonly sim: Simulation,
     private readonly dinos: Dinosaurs,
     private readonly link: ParkLink,
@@ -99,13 +110,15 @@ export class ParkScene {
     const front = storySizes.post[2] / 2 + 0.06;
     const lamp = (color: number) => new MeshData().box(0, 0, 0, 0.14, 0.14, 0.08, color);
     park.paddocks.forEach((_, i) => {
-      const across = -0.5 + i * 0.25;
+      const across = -0.55 + i * (1.1 / Math.max(1, park.paddocks.length - 1));
       const x = r.x + Math.cos(yaw) * across - Math.sin(yaw) * front,
         z = r.z - Math.sin(yaw) * across - Math.cos(yaw) * front;
       const y = ground(r.x, r.z) + 2.12;
       this.lamps.push({ green: make('Lamp', lamp(0x4fe06a), x, y, z, yaw), red: make('Lamp', lamp(0xe0402f), x, y, z, yaw) });
     });
     this.fuel.enabled = this.tree.enabled = false;
+    this.signSolids = (park.exhibits ?? []).flatMap((e) => placeColliders(exhibitSignColliders(), e.x, e.z, e.yaw, signFoot(e, ground)));
+    this.lights = new ParkLights(app, parkLamps(world, park));
     this.extras = new ParkExtras(extraSpots(park), storage);
     // Amber: a glowing lump of it at each hiding place, an insect inside.
     const gem = new MeshData().cone([0, 0, 0], [0, 0.18, 0], 0.13, 6, 0xf09a1e).cone([0, 0, 0], [0, -0.16, 0], 0.13, 6, 0xd47a10);
@@ -136,9 +149,10 @@ export class ParkScene {
     return this.get('bo:stage') !== 'off' && this.get('bo:stage') !== 'done';
   }
 
-  /** The fallen tree, solid while it lies across the road. */
+  /** The exhibit signs' posts, and the fallen tree while it lies across the road. */
   obstacles(x: number, z: number, radius: number): Obstacle[] {
-    return this.tree.enabled && Math.hypot(x - storySpots.tree.x, z - storySpots.tree.z) < radius + 10 ? this.treeSolids : [];
+    const signs = this.signSolids.filter((o) => Math.abs(o.x - x) < radius + 4 && Math.abs(o.z - z) < radius + 4);
+    return this.tree.enabled && Math.hypot(x - storySpots.tree.x, z - storySpots.tree.z) < radius + 10 ? [...signs, ...this.treeSolids] : signs;
   }
 
   /** What E would do in the park here: the story, or the stranded visitor. */
@@ -274,7 +288,7 @@ export class ParkScene {
     const storming = this.get('park:storm') as boolean;
     if (storming && !this.storming) this.glimpses.reset();
     this.storming = storming;
-    const { strike, thunder } = this.storm.update(this.sim.paused ? 0 : dt, storming);
+    const { strike, thunder } = this.storm.update(this.sim.paused ? 0 : dt, storming || this.story.story.gathering());
     this.thunder.push(...thunder);
     this.sim.storm = this.storm.strength;
 
@@ -289,9 +303,29 @@ export class ParkScene {
       lamp.red.enabled = !lit;
     });
 
+    this.power(dt, power, breakers);
+
     this.wander(dt);
 
     this.glimpse(strike !== null, eye, facing);
+  }
+
+  /**
+   * The park's lamps: lit with the power, flickering as it fails, back a circuit a breaker; and
+   * the red lamp over whatever the generator needs next.
+   */
+  private power(dt: number, on: boolean, breakers: number) {
+    const { flicker } = lampSwitching;
+    this.blackout = on ? Infinity : this.blackout === Infinity ? 0 : this.blackout + dt;
+    lampZones.forEach((zone, i) => {
+      // Stuttering out: on and off a few times before going dark.
+      const dying = !on && this.blackout < flicker && Math.floor((this.blackout * 9 + i) % 3) !== 0;
+      this.lights.set(zone, on || i < breakers || dying);
+    });
+    const stage = this.get('bo:stage') as string;
+    const { fuel, generator } = this.story.story.spots;
+    const at = stage !== 'generator' && stage !== 'crossing' ? null : stage === 'generator' && !this.get('bo:fuel') ? fuel : generator;
+    this.lights.mark(at ? { x: at.x, y: this.world.ground(at.x, at.z, 1e4).y + (at === fuel ? 1.5 : 2.6), z: at.z } : null, this.time);
   }
 
   /** A flash can show a silhouette that wasn't there a moment ago, far off to one side. */

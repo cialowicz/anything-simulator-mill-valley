@@ -134,7 +134,8 @@ export const dinoRules = {
 /** Each species, how many, and which paddock (the park's order). */
 const population: [species: DinoSpecies, paddock: number, count: number][] = [
   ['brachio', 0, 3],
-  ['parasaur', 0, 4],
+  ['parasaur', 0, 2],
+  ['parasaur', 5, 3],
   ['trike', 1, 3],
   ['stego', 2, 2],
   ['rex', 3, 1],
@@ -231,7 +232,7 @@ export class Dinosaurs implements Herd {
         ...extra,
       });
     for (const [species, paddock, count] of population)
-      for (let k = 0; k < count; k++)
+      for (let k = 0; k < (this.park.paddocks[paddock] ? count : 0); k++)
         add(species, paddock, this.spot(paddock, dinoRules.species[species].radius + 2), {
           young: species === 'brachio' && k === count - 1,
           pack: species === 'raptor' ? Math.floor(k / 3) : 0,
@@ -332,6 +333,24 @@ export class Dinosaurs implements Herd {
       d.lured = this.spot(d.paddock, Dinosaurs.size(d).radius + 3);
       d.foe = null;
       if (d.state !== 'asleep') this.enter(d, 'walk', 600);
+    }
+  }
+
+  /** Its plant eaters wander over to the side of paddock `paddock` nearest `toward`, to be seen. */
+  gather(paddock: number, toward: Point) {
+    for (const d of this.dinos) {
+      if (d.paddock !== paddock || !plantEaters.includes(d.species) || d.state === 'asleep' || !pointInRing(this.rings[paddock], d.x, d.z)) continue;
+      const margin = Dinosaurs.size(d).radius + 3;
+      const near = this.inward(paddock, toward, margin);
+      // Spread along it rather than in a heap.
+      const k = (d.id % 3) - 1;
+      const p = this.park.paddocks[paddock];
+      const across = { x: -(toward.z - p.z), z: toward.x - p.x };
+      const l = Math.hypot(across.x, across.z) || 1;
+      const spot = { x: near.x + (across.x / l) * k * margin * 2, z: near.z + (across.z / l) * k * margin * 2 };
+      d.lured = this.inside(paddock, spot.x, spot.z, margin) ? spot : near;
+      d.foe = null;
+      this.enter(d, 'walk', 60);
     }
   }
 

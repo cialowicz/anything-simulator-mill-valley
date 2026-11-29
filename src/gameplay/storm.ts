@@ -2,6 +2,11 @@
 // its lightning and the thunder after each strike, and gusts. Pure, so tests can run it.
 
 export const stormRules = {
+  /** How strong it is gathering, after the tour's first stop and its second, and how often (s) and how far off (m) thunder rumbles then. */
+  gather: [0.28, 0.45],
+  /** No rain from it below this strength. */
+  dry: 0.32,
+  rumbles: { every: [12, 22] as [number, number], from: [1300, 1800] as [number, number] },
   /** Seconds to roll in, and to clear. */
   rollIn: 30,
   rollOut: 20,
@@ -39,6 +44,8 @@ export class Storm {
   private seed: number;
   /** Thunder on its way: seconds until heard, and how loud. */
   private rolling: { in: number; distance: number }[] = [];
+  /** Seconds to the next far-off rumble while it gathers. */
+  private rumble = 4;
 
   constructor(seed = 451) {
     this.seed = seed >>> 0 || 1;
@@ -53,11 +60,20 @@ export class Storm {
     return lo + this.random() * (hi - lo);
   }
 
-  /** Steps `dt` seconds with the storm `on` or not: returns a strike, and thunder now heard (distances, m). */
-  update(dt: number, on: boolean): { strike: Strike | null; thunder: number[] } {
+  /**
+   * Steps `dt` seconds with the storm `on`, off, or gathering to a strength under 1: returns a
+   * strike, and thunder now heard (distances, m).
+   */
+  update(dt: number, on: boolean | number): { strike: Strike | null; thunder: number[] } {
     this.time += dt;
-    this.strength = on ? Math.min(1, this.strength + dt / stormRules.rollIn) : Math.max(0, this.strength - dt / stormRules.rollOut);
+    const target = Number(on);
+    this.strength = target > this.strength ? Math.min(target, this.strength + dt / stormRules.rollIn) : Math.max(target, this.strength - dt / stormRules.rollOut);
     const thunder: number[] = [];
+    // Gathering: far-off thunder, before any lightning.
+    if (target > 0 && target <= stormRules.grounds && this.strength > 0.15 && (this.rumble -= dt) <= 0) {
+      this.rumble = this.between(stormRules.rumbles.every);
+      thunder.push(this.between(stormRules.rumbles.from));
+    }
     for (const r of this.rolling) r.in -= dt;
     while (this.rolling.length && this.rolling[0].in <= 0) thunder.push(this.rolling.shift()!.distance);
     let strike: Strike | null = null;
