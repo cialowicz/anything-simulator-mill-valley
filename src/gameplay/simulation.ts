@@ -5274,10 +5274,22 @@ export class Simulation {
       w.speed = w.forward = w.side = 0;
       return;
     }
-    // Stuck in a web in a match.
+    // Stuck in a web in a match: no moving, but caught in the air you still come down.
     if (this.webbed > 0) {
       w.speed = w.forward = w.side = 0;
       w.swing = w.fling = null;
+      const floor = this.onFoot.ground(w.x, w.z, w.y + 0.7).y;
+      if (!w.swimming && (w.vy !== 0 || w.y > floor + 0.05)) {
+        w.vy -= gravity * dt;
+        w.y += w.vy * dt;
+        if (w.y <= floor) {
+          const down = -w.vy;
+          w.y = floor;
+          w.vy = 0;
+          if (down > this.body.landing) this.hurt(6 * (down - this.body.landing));
+        }
+      }
+      w.airborne = w.y > floor + 0.05;
       return;
     }
     w.sneaking = false;

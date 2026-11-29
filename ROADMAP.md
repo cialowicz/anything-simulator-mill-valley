@@ -183,6 +183,7 @@
   - Changing hero drops whatever Mr. Hangreen was holding, instead of leaving it hanging in the air.
   - Getting into a vehicle ends a web swing, flight, glide or grapple and drops what Mr. Hangreen holds ([superheroes](specs/37-superheroes.md#every-hero)).
   - A hero's blast hits another player's car once in a match, not once for each of its three parts.
+  - A player webbed in mid-jump drops to the ground instead of hanging in the air.
 
 ## In progress
 

@@ -68,7 +68,7 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 | A brute | Held for 3 s |
 | The nest | Nothing |
 | An NPC car | Stops dead with its windshield webbed over for 6 s, then drives on |
-| Another player, in a match | Stuck in place for 1.5 s (it counts as 1 point of damage) |
+| Another player, in a match | Stuck in place for 1.5 s (it counts as 1 point of damage); caught in the air, they drop to the ground first |
 
 - A web does no damage. Webbing something again starts its time over. Any other hit (a punch, a car) works as usual and tears the web off.
 - Webbing a person or an officer in a cop's sight is an offense, like hitting them.
@@ -225,7 +225,7 @@ These checks are unit tests in `tests/unit/heroes.test.ts`, `tests/unit/characte
 | In multiplayer | A look with a hero goes out and comes back with it. A foot pose with drawn claws parses, and one with an unknown weapon doesn't. |
 | Webs | Aimed level, a click webs someone 10 m ahead: they stand in a cocoon, don't fall, and break free and run 8 s later. A webbed NPC car stops dead and loses no toughness. A webbed coyote can't bite, and runs off after 8 s. A zombie is held 6 s, a brute 3 s, and the nest not at all. Webs reach 30 m and fire every 0.4 s. Aimed up, a click doesn't shoot a web. |
 | Swinging | Holding the click while looking up lifts Webshot off the ground and carries him forward, never farther from the anchor than the line. The anchor is ahead and high above, and never so low that the swing would touch the ground. Letting go keeps his speed in the air, and he lands unhurt. Holding again in the air starts a new swing. Aimed level, holding doesn't swing. |
-| Webbed in a match | A web on another player in a match does 1 damage, named "web", and a player it hits can't move for 1.5 s. The server accepts a web from 30 m. |
+| Webbed in a match | A web on another player in a match does 1 damage, named "web", and a player it hits can't move for 1.5 s; one webbed in mid-jump comes down rather than hanging there. The server accepts a web from 30 m. |
 | Webs over the network | A webbed person's, dog's, car's and officer's time left, and a webbed animal's or monster's state, go out with the town and come back. A foot pose with a swing line's anchor, or tied up, parses. |
 | Flying | As Steelsuit, Space in the air takes off; on the ground Space only jumps. In flight he hovers in place with no keys, climbs on Space and descends on C at 9 m/s, cruises at 14 m/s on W, and boosts toward where he looks (up too) to 60 m/s with Shift and W. Coming down onto the ground without Space lands him unhurt; a boost into the ground faster than 30 m/s hurts. A wall stops him. Another hero can't fly. |
 | Blasters and missiles | A blaster bolt hits someone 20 m ahead and knocks them over, does 30 to a coyote, and fires every 0.3 s. A missile flies toward the crosshair and bursts, every 1 s, from alternate shoulders. In a match, a bolt on another player does 18, named "blaster"; the server accepts one from 80 m. |

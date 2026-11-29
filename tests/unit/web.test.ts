@@ -288,6 +288,18 @@ describe('webs in a match', () => {
     run(other, 1, new Set(['KeyW']));
     expect(Math.hypot(other.walker.x - from.x, other.walker.z - from.z)).toBeGreaterThan(1);
   });
+
+  // Webbed mid-jump, a player hung in the air until the web wore off.
+  it('drops a player webbed in the air to the ground, tied up', () => {
+    const { game } = town();
+    game.hero = null;
+    Object.assign(game.walker, { y: 3, vy: 2, airborne: true });
+    game.webbed = webRules.hold.player;
+    run(game, 1.2, new Set(['KeyW']));
+    expect(game.walker.y).toBeCloseTo(game.world.ground(game.walker.x, game.walker.z, 1e4).y, 2);
+    expect(game.walker.airborne).toBe(false);
+    expect(Math.hypot(game.walker.x, game.walker.z)).toBeLessThan(0.01);
+  });
 });
 
 describe('webs over the network', () => {
