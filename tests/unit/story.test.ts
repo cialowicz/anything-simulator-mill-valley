@@ -191,8 +191,8 @@ describe('the missions', () => {
     const wave = () => monsters.monsters.filter((m) => m.tag === 'wave' && m.state !== 'defeated');
     expect(wave()).toHaveLength(storyRules.wave.size);
     expect(monsters.options.safe[1].radius).toBe(storyRules.wave.yard);
-    // Walk away: the runners get there first.
-    go(game, 1000, -600);
+    // Hang back: the runners get there first.
+    go(game, 1000, -350);
     let restarted = false;
     run(game, 45, () => (restarted ||= messages.some((m) => /doors held/i.test(m))));
     expect(restarted).toBe(true);
