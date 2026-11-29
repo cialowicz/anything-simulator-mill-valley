@@ -250,7 +250,8 @@ describe('recruits', () => {
   });
 
   // They walked in a straight line, through buildings.
-  it('don’t walk through walls following you or going back to their post', () => {
+  // Officers met a wall head-on and stood there: a recruit couldn't follow you out of the station.
+  it('don’t walk through walls following you or going back to their post, but round them', () => {
     const game = testGame({ boxes: [[-10, -26, 10, -22, 4]] }, []);
     game.resume();
     const police = new PoliceForce([{ x: 0, z: -10, yaw: 0 }]);
@@ -260,18 +261,21 @@ describe('recruits', () => {
     hold(game, [], 0.1);
     game.interact();
     expect(police.recruits()).toHaveLength(1);
-    const inWall = () => Math.abs(o.x) < 10.3 && o.z < -21.7 && o.z > -26.3;
+    // Closer to the wall than an officer's 0.35 m reach, corners rounded.
+    const inWall = () => Math.hypot(Math.max(-10 - o.x, 0, o.x - 10), Math.max(-26 - o.z, 0, o.z + 22)) < 0.3;
     let through = false;
     Object.assign(game.walker, { x: 1, z: -40 });
-    for (let t = 0; t < 4; t += dt) {
+    for (let t = 0; t < 12; t += dt) {
       game.step(dt, new Set());
-      through ||= inWall() || o.z < -26;
+      through ||= inWall();
     }
     expect(through).toBe(false);
+    expect(Math.hypot(o.x - game.walker.x, o.z - game.walker.z)).toBeLessThan(5);
     // Sent back from the far side of the wall: around it, never through it, and home in the end.
     Object.assign(o, { x: 1, z: -35 });
     police.dismissAll();
-    for (let t = 0; t < 20; t += dt) {
+    // Walking round, not put back at the post for being stuck.
+    for (let t = 0; t < 40; t += dt) {
       game.step(dt, new Set());
       through ||= inWall();
     }

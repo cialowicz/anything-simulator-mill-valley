@@ -169,6 +169,8 @@ export class PoliceForce {
   private far = new Map<number, number>();
   /** Seconds each officer has got nowhere going back to the post. */
   private stuck = new Map<number, number>();
+  /** Which way round something in the way each officer is going (1 or -1), and for how many metres more once clear of it. */
+  private sidestep = new Map<number, { side: number; left: number }>();
   private cooldown = new Map<number, number>();
   private seed = 7;
 
@@ -282,8 +284,44 @@ export class PoliceForce {
   private stepToward(o: Officer, to: { x: number; z: number }, step: number, town: Town) {
     const away = Math.hypot(to.x - o.x, to.z - o.z);
     if (away < 1e-6) return false;
-    let x = o.x + ((to.x - o.x) / away) * step,
-      z = o.z + ((to.z - o.z) / away) * step;
+    const ux = (to.x - o.x) / away,
+      uz = (to.z - o.z) / away;
+    const solid = (x: number, z: number) => town.world.solid(x, z, 0.35, o.y + 0.3, o.y + 1.7);
+    const go = (x: number, z: number) => {
+      o.x = x;
+      o.z = z;
+      o.y = town.world.ground(o.x, o.z, o.y + 1).y;
+    };
+    const hit = solid(o.x + ux * step, o.z + uz * step);
+    const kept = this.sidestep.get(o.id);
+    if (!hit) {
+      // The side is kept a few metres past a corner, or they'd turn back along the next face.
+      if (kept && (kept.left -= step) <= 0) this.sidestep.delete(o.id);
+      go(o.x + ux * step, o.z + uz * step);
+      return true;
+    }
+    // Something in the way: walk along it, keeping to the side taken (the one nearer the way
+    // on, at first) until the way on is clear, so a wall met head-on is gone round.
+    const side = kept?.side ?? (ux * -hit.nz + uz * hit.nx >= 0 ? 1 : -1);
+    for (const s of [side, -side]) {
+      let x = o.x - hit.nz * s * step,
+        z = o.z + hit.nx * s * step;
+      // Round a corner: pushed off it, as long as that still gets them along.
+      for (let pass = 0; pass < 3; pass++) {
+        const h = solid(x, z);
+        if (!h) break;
+        // A hair past the surface, or they'd still be touching it.
+        x += h.nx * (h.depth + 0.005);
+        z += h.nz * (h.depth + 0.005);
+      }
+      if (solid(x, z) || Math.hypot(x - o.x, z - o.z) < step * 0.5) continue;
+      this.sidestep.set(o.id, { side: s, left: 3 });
+      go(x, z);
+      return true;
+    }
+    // Hemmed in: slide out along whatever it is.
+    let x = o.x + ux * step,
+      z = o.z + uz * step;
     for (let pass = 0; pass < 3; pass++) {
       const hit = town.world.solid(x, z, 0.35, o.y + 0.3, o.y + 1.7);
       if (!hit) break;
