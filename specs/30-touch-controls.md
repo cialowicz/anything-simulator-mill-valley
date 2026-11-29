@@ -35,14 +35,14 @@ Laid out like Minecraft on the iPad. The controls show only while playing with t
 | Anywhere else on the screen | **Look** | Drag to look around, at the same speed as the mouse, scaled by the mouse setting. In a plane, it moves the aim circle like the mouse does. |
 | Bottom right, big | **Jump** | Space while held. Its label follows what it does: **Jump** on foot, **Up** while swimming, **Chute** in free fall, **Brake** in a car or plane. |
 | Bottom right | **Use** | E: talk, enter or take a vehicle, shop, get out. Glows while there's something to use. |
-| Bottom right | **Fire** (**Swing** with the bat, **Punch** with nothing in hand) | The left mouse button while held. Shown on foot (not while swimming or falling), or in a car with a mounted weapon. |
-| Bottom right | **Aim** | Toggles the right mouse button. Shown with a gun in hand. |
+| Bottom right | **Fire** (**Swing** with the bat, **Punch** with nothing in hand) | The left mouse button while held. Shown on foot (not while swimming or falling), in a car with a mounted weapon, or [riding](18-weapons.md#while-riding) with the pistol out. |
+| Bottom right | **Aim** | Toggles the right mouse button. Shown with a gun in hand, riding too. |
 | Bottom right | **Reload** | R. Shown with a gun in hand. |
-| Bottom right | **Weapon** | Cycles holstered, bat, pistol, shotgun and rifle. On foot only. |
+| Bottom right | **Weapon** | Cycles holstered, bat, pistol, shotgun, rifle and RPG on foot. On a bike or horse it draws and puts away the pistol. |
 | Bottom right | **Dive** | C while held. Shown while swimming. |
 | Bottom right | **Nightcar** / **Webcar** | F: calls the hero's car to his side (specs/37-superheroes.md). Shown on foot as Brooding Benevolent Billionaire or Webshot, not while swimming or falling. It takes Aim's place, which heroes never need. |
 | Bottom right | **Down** | C while held: Steelsuit descends. Shown while he flies. |
-| Bottom right | **Horn** (**Bell** on a bicycle) | H. Shown in a car without a mounted weapon. |
+| Bottom right | **Horn** (**Bell** on a bicycle) | H. Shown in a car without a mounted weapon, and on a bike without the pistol out. |
 | Bottom right | **Retry** | R. Shown in a car, truck or bike while a time trial can be raced again (specs/24-activities.md). |
 | Bottom right | **⋯ Actions** | Opens the actions menu. |
 | Top center | **❚❚ Pause** | Pauses, as Esc does. |
@@ -75,7 +75,7 @@ Tapping a menu item does the action and closes the menu. Tapping anywhere outsid
 | --- | --- | --- |
 | View | V | Always |
 | Reset | Backspace | Always |
-| Horn | H | In a car with a mounted weapon, where Horn has no button |
+| Horn | H | In a car with a mounted weapon, or on a bike with the pistol out, where Horn has no button |
 | Lights & siren | L | In a police car |
 | Gear | G | In an airplane with retractable gear |
 | Ramp | B | In a plane with a ramp |
@@ -83,6 +83,7 @@ Tapping a menu item does the action and closes the menu. Tapping anywhere outsid
 | Binoculars | B | On foot |
 | End activity | X | Always |
 | Put away, Bat, Pistol, Shotgun, Rifle, RPG | 0–5 | On foot |
+| Put away, Pistol | 0, 2 | On a bike or horse |
 | Put away, then each of his powers by name | 0, then 1 on | On foot as a hero, in place of the weapons |
 
 ## Prompts

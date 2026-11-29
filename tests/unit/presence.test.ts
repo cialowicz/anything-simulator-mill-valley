@@ -422,3 +422,15 @@ describe('who is here', () => {
     expect(c.present()).toEqual([]);
   });
 });
+
+describe('shooting while riding', () => {
+  it('carries where a rider aims, on a bike or a horse, and drops a bad aim', () => {
+    expect((parsePose(foot(1, 2, 0, { hr: [7, 5], w: 'pistol', ga: [1.2, -0.3] })) as FootPose).ga).toEqual([1.2, -0.3]);
+    const bike = parsePose({ k: 'ride', model: 'bmx', paint: null, x: 1, y: 2, z: 3, q: [0, 0, 0, 1], yaw: 0, speed: 4, steer: 0, siren: false, ramp: 0, ga: [-2.6, 0.5] }) as RidePose;
+    expect(bike.ga).toEqual([-2.6, 0.5]);
+    for (const ga of [[9, 0], [0, 3], [1], 'left'] as unknown[]) {
+      expect((parsePose({ ...foot(1, 2), ga }) as FootPose).ga).toBeUndefined();
+      expect((parsePose({ ...bike, ga }) as RidePose).ga).toBeUndefined();
+    }
+  });
+});

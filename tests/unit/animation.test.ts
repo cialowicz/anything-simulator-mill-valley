@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Animator, groundLift, posePoints, punchReach, punchTime, skeleton, slashTime, type Motion, type Pose } from '../../src/gameplay/animation';
+import { Animator, groundLift, posePoints, punchReach, punchTime, skeleton, slashTime, type Motion, type Pose, type Posture } from '../../src/gameplay/animation';
 import { bodyRig, eulerOf, eulerQuat, handPoint, jointFrames, propFrame, solveArm, type BodyRig } from '../../src/gameplay/ik';
 import type { WeaponId } from '../../src/gameplay/weapons';
 import { Quat, V3 } from '../../src/physics/math';
@@ -604,5 +604,42 @@ describe("Wolfclaw's slashes", () => {
       expect(handPoint(rig, out, other).y).toBeGreaterThan(height * 0.72);
       expect(-handPoint(rig, at('jab', hand, 0.98), hand).z).toBeLessThan(0.5);
     }
+  });
+});
+
+describe('the pistol while riding', () => {
+  const rig = bodyRig(personModel(heroLook));
+  const seated = (posture: Posture, hold?: Motion['hold']) => {
+    const a = new Animator(rig, 1);
+    let pose!: Pose;
+    for (let i = 0; i < 60; i++) pose = a.update(1 / 60, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: 1.75, riding: { posture, pedal: 0 }, hold });
+    return pose;
+  };
+  const hand = (pose: Pose, side: 'left' | 'right') => {
+    const f = jointFrames(rig.bones, pose)[`${side}Forearm`];
+    return f.origin.add(f.rotation.rotate(new V3(0, -rig.lower, 0)));
+  };
+  /** Which way the barrel points, in the body frame. */
+  const barrel = (pose: Pose) => {
+    const f = jointFrames(rig.bones, pose).rightForearm;
+    return f.rotation.multiply(pose.prop!.rotation).rotate(new V3(0, 0, -1));
+  };
+
+  it('points along the aim in every posture, the other hand staying on the bars', () => {
+    for (const posture of ['bicycle', 'scooter', 'dirt', 'sport', 'cruiser', 'astride'] as const) {
+      const empty = seated(posture);
+      for (const [turn, pitch] of [[0, 0], [Math.PI / 2, 0], [-Math.PI / 2, 0], [2.4, 0.3], [-2.4, -0.4], [0, 0.5]]) {
+        const pose = seated(posture, { weapon: 'pistol', pitch, turn, swing: -1, recoil: 0 });
+        const want = new V3(-Math.sin(turn) * Math.cos(pitch), Math.sin(pitch), -Math.cos(turn) * Math.cos(pitch));
+        expect(barrel(pose).dot(want), `${posture} ${turn} ${pitch}`).toBeGreaterThan(0.98);
+        expect(hand(pose, 'left').sub(hand(empty, 'left')).length(), `${posture} ${turn} left hand`).toBeLessThan(0.08);
+        // The gun hand is out from the shoulder, not buried in the body.
+        expect(hand(pose, 'right').sub(hand(empty, 'right')).length(), `${posture} ${turn} right hand`).toBeGreaterThan(0.05);
+      }
+    }
+  });
+
+  it('leaves two-handed weapons undrawn', () => {
+    expect(seated('sport', { weapon: 'rifle', pitch: 0, swing: -1, recoil: 0 }).prop).toBeUndefined();
   });
 });

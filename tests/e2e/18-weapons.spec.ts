@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, standBeforeCar, startPlaying } from './controls';
+import { advanceTime, captureMouse, standBeforeCar, startPlaying, state } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -130,4 +130,54 @@ test('punch someone with no weapon, and look through the binoculars', async ({ p
   await captureMouse(page, 'Resume');
   await advanceTime(page, 100);
   expect(await fov()).toBeCloseTo(60, 0);
+});
+
+test('draw the pistol on the BMX and fire it while pedaling', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const door = game.entryPoint('bmx', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: door.y });
+  });
+  await advanceTime(page, 160);
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  await expect(page.locator('#mode')).toHaveText('BMX');
+  await expect(page.locator('#keys')).toContainText('2 pistol');
+  await page.keyboard.press('2');
+  await advanceTime(page, 300);
+  await expect(page.locator('#ammo')).toHaveText('Pistol · 12 / 12');
+  // The rifle needs both hands.
+  await page.keyboard.press('4');
+  await advanceTime(page, 160);
+  await expect(page.locator('#ammo')).toHaveText('Pistol · 12 / 12');
+  await page.keyboard.down('w');
+  await advanceTime(page, 1000);
+  await page.mouse.down();
+  await advanceTime(page, 100);
+  await page.mouse.up();
+  await advanceTime(page, 200);
+  await page.keyboard.up('w');
+  await expect(page.locator('#ammo')).toHaveText('Pistol · 11 / 12');
+  expect((await state(page)).speed).toBeGreaterThan(1);
+  // The rider holds it: the right hand on its grip, the barrel pointing the way they look.
+  const held = await page.evaluate(() => {
+    const { game, walker } = (window as unknown as { simulator: Sim & { walker: import('../../src/engine/actors').WalkerActor } }).simulator;
+    const h = walker.held();
+    if (!h) return null;
+    const d = { x: h.muzzle.x - h.behindMuzzle.x, z: h.muzzle.z - h.behindMuzzle.z };
+    const yaw = game.rider!.yaw + game.lookYaw;
+    return {
+      grip: Math.hypot(h.hands.right.x - h.grips.right.x, h.hands.right.y - h.grips.right.y, h.hands.right.z - h.grips.right.z),
+      along: (-d.x * Math.sin(yaw) - d.z * Math.cos(yaw)) / Math.hypot(d.x, d.z),
+    };
+  });
+  expect(held).not.toBeNull();
+  expect(held!.grip).toBeLessThan(0.08);
+  expect(held!.along).toBeGreaterThan(0.95);
+  await page.screenshot({ path: test.info().outputPath('bmx-pistol.png') });
+  await page.keyboard.press('0');
+  await advanceTime(page, 160);
+  await expect(page.locator('#ammo')).toBeHidden();
 });

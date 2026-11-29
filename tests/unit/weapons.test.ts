@@ -415,3 +415,93 @@ describe('the RPG', () => {
     for (const kind of Object.values(monsterRules.kinds)) expect(kind.weak.rpg, JSON.stringify(kind.weak)).toBe(kind.weak.shotgun);
   });
 });
+
+describe('shooting while riding', () => {
+  /** On the bike at the origin facing -z. */
+  function onBike(model: 'bmx' | 'sportBike' = 'bmx', others: { id: string; model: 'sedan'; x: number; z: number; yaw: number }[] = [], weapon: 'pistol' | 'rifle' | null = null) {
+    const game = testGame({}, [{ id: 'bike', model, x: 0, z: 0, yaw: 0 }, ...others]);
+    game.resume();
+    Object.assign(game.walker, game.entryPoint('bike', -1));
+    game.selectWeapon(weapon);
+    game.interact();
+    expect(game.mode).toBe('bike');
+    run(game, dt);
+    return game;
+  }
+
+  it('draws the pistol, and only the pistol', () => {
+    const game = onBike();
+    game.selectWeapon('pistol');
+    run(game, 0.1);
+    expect(game.armory.current).toBe('pistol');
+    for (const id of ['bat', 'shotgun', 'rifle', 'rpg'] as const) game.selectWeapon(id);
+    expect(game.armory.current).toBe('pistol');
+    expect(game.notice).toContain('one-handed');
+    game.cycleWeapon(1);
+    expect(game.armory.current).toBeNull();
+    game.cycleWeapon(1);
+    expect(game.armory.current).toBe('pistol');
+    game.cycleWeapon(-1);
+    expect(game.armory.current).toBeNull();
+  });
+
+  it('fires ahead, damaging a car there and never its own bike', () => {
+    for (const model of ['bmx', 'sportBike'] as const) {
+      const game = onBike(model, [{ id: 'target', model: 'sedan', x: 0, z: -20, yaw: Math.PI / 2 }]);
+      game.selectWeapon('pistol');
+      game.lookPitch = -0.03;
+      run(game, 1, trigger);
+      expect(game.armory.loaded.pistol).toBeLessThan(12);
+      expect(game.entry('target')!.condition).toBeLessThan(100);
+      expect(game.entry('bike')!.condition).toBe(100);
+      // Shot right down past the bike itself, too.
+      game.lookPitch = -0.6;
+      run(game, 0.5, trigger);
+      expect(game.entry('bike')!.condition).toBe(100);
+    }
+  });
+
+  it('aims to the side, as far as 150° round', () => {
+    const game = onBike();
+    game.selectWeapon('pistol');
+    game.look(Math.PI / 2 / 0.0025, 0);
+    expect(game.lookYaw).toBeCloseTo(-Math.PI / 2, 2);
+    run(game, dt, trigger);
+    const shot = game.shots.at(-1)!;
+    expect(shot.to.x).toBeGreaterThan(20);
+    expect(Math.abs(shot.to.z)).toBeLessThan(10);
+    game.look(1e5, 1e5);
+    expect(game.lookYaw).toBeCloseTo((-150 * Math.PI) / 180, 3);
+    expect(game.lookPitch).toBeCloseTo(-0.6, 3);
+  });
+
+  it('reloads on R', () => {
+    const game = onBike();
+    game.selectWeapon('pistol');
+    run(game, 0.5, trigger);
+    game.reloadWeapon();
+    expect(game.armory.reloading).toBeGreaterThan(0);
+  });
+
+  it('keeps a pistol in hand getting on, and puts a rifle away', () => {
+    expect(onBike('bmx', [], 'pistol').armory.current).toBe('pistol');
+    expect(onBike('bmx', [], 'rifle').armory.current).toBeNull();
+  });
+
+  it('puts it away bailing out', () => {
+    const game = onBike('sportBike');
+    game.selectWeapon('pistol');
+    run(game, 3, new Set(['KeyW']));
+    game.interact();
+    run(game, 0.1);
+    expect(game.mode).toBe('foot');
+    expect(game.armory.current).toBeNull();
+  });
+
+  it('isn’t for heroes', () => {
+    const game = onBike();
+    game.hero = 'webshot';
+    game.selectWeapon('pistol');
+    expect(game.armory.current).toBeNull();
+  });
+});

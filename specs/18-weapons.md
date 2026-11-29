@@ -2,14 +2,14 @@
 
 **Status** — Approved and implemented
 
-On foot you can carry a baseball bat, a pistol, a shotgun, a rifle and an RPG to defend yourself from coyotes, mountain lions and, later, monsters. Anything can be hit. Hits are cartoon knockouts with no blood or gore: people and animals tip over and get back up, dangerous animals that take enough hits fade away, and cars stall and smoke.
+On foot you can carry a baseball bat, a pistol, a shotgun, a rifle and an RPG (and the pistol [while riding](#while-riding)) to defend yourself from coyotes, mountain lions and, later, monsters. Anything can be hit. Hits are cartoon knockouts with no blood or gore: people and animals tip over and get back up, dangerous animals that take enough hits fade away, and cars stall and smoke.
 
 ## Carrying and switching
 
 - **1** bat, **2** pistol, **3** shotgun, **4** rifle, **5** RPG, **0** or **Q** puts it away. The mouse wheel cycles through them. Switching works the same standing, walking or running (with Shift held).
 - **Fists.** With no weapon in hand, **left mouse** throws a punch, alternating left and right: a 1.2 m reach in a 70° arc in front, 12 damage and a light shove, every 0.4 s. A punch knocks a person, a dog or a deer over like the bat does, and takes a few punches to defeat a coyote. A car takes many punches to stall.
 - **Binoculars.** **B** on foot raises the binoculars, and **B** again (or running, swimming, getting into a vehicle, picking a weapon, or pausing) lowers them. Through them you look from your eyes at 6× zoom inside a double-circle frame; the mouse wheel zooms between 3× and 12×, and the mouse looks around more slowly the closer you zoom. You can't fire while looking, and you keep the weapon you had. You can walk while looking.
-- Weapons work on foot only. Getting into a vehicle puts yours away. Car guns come with the [car shop](../ROADMAP.md).
+- Weapons work on foot, and the one-handed pistol also [while riding](#while-riding) a bicycle, a motorcycle or a horse. Getting into anything else puts yours away. Car guns come with the [car shop](../ROADMAP.md).
 - **Left mouse** swings or fires, and holding it repeats at the weapon's rate. **Right mouse** aims: the camera moves in over your right shoulder, and the rifle zooms three times.
 - Ammunition never runs out, but magazines do. A weapon reloads by itself when empty, and **R** reloads early. Switching weapons cancels a reload.
 
@@ -24,6 +24,19 @@ On foot you can carry a baseball bat, a pistol, a shotgun, a rifle and an RPG to
 
 - **The RPG** fires one rocket, then reloads for 2.5 s. The rocket leaves the launcher's muzzle at 70 m/s toward the point under the crosshair and flies straight, like the [car's rocket pod](21-garage.md). It bursts on the first thing it reaches, or at the end of its 300 m, in a big [blast](36-explosions.md#blast-damage): 6 m across, 450 damage and a 10 m/s shove at the center, five times the car's rocket pod. One rocket blows up any car, bus or fire engine it hits at once (and sets most on fire with a near miss), badly hurts a Humvee, and barely scratches a tank, and the blast hurts you too if you fire it at something close. Monsters take it like a shotgun blast. In a deathmatch, a rocket's blast counts against other players up to 300 m from you.
 - Bullets travel instantly along the line through the crosshair. They stop at the first thing they meet: a building, the ground, a vehicle, a person or an animal. Spread is a random cone around that line, the same for each shot in a test run.
+
+## While riding
+
+On a bicycle, a motorcycle (the scooter too) or a horse you can shoot with one hand.
+
+- **Only the pistol** is one-handed. **2** draws it, **0** or **Q** puts it away, and the mouse wheel switches between the two. Picking the bat, shotgun, rifle or RPG says only the pistol works one-handed. A pistol already in hand stays there as you get on; anything else is put away.
+- **Riding is unchanged**, one hand on the bars or reins. The one difference is on horseback: with the pistol out the mouse aims instead of steering, so **A** and **D** steer. Put it away and the mouse steers again.
+- **Aiming.** The view moves over your shoulder with a crosshair and looks wherever you aim, starting straight ahead when you draw: up to 150° to either side of the way you're heading, and about 34° up or down. It turns with the bike or horse. Holding the right button moves in closer. Shots go where the crosshair points, and never into your own bike or horse. In first person you aim from the rider's eyes.
+- **Shooting** is as on foot: the same rate, magazine and reload (**R**; on a time trial R also races again). Hits count the same, the police's included.
+- **You see it.** Your rider holds the pistol out toward the aim, turning their shoulders into it, the other hand still on the bars or reins. Friends see the same.
+- **Put away** when you're knocked off, bail out or get into anything else, and while a wild horse is being [tamed](44-horses.md#taming), which takes both hands.
+- **Not for** heroes, who have their [powers](37-superheroes.md) instead of guns, or passengers.
+- **Touch screens** add a **Weapon** button on bikes and horses. With the pistol out there are Fire, Aim and Reload buttons (the horn or bell moves to the ⋯ menu).
 
 ## What happens when you hit something
 
@@ -55,7 +68,12 @@ These checks are unit tests in `tests/unit/weapons.test.ts`, except where marked
 | Fists | With nothing in hand, the trigger throws punches every 0.4 s, alternating hands. A punch hits someone 1 m in front and shoves them; it misses someone 1 m behind or 2 m away. Picking a weapon stops punching. |
 | Binoculars | **B** on foot raises them (zoom 6×) and again lowers them; the wheel zooms between 3× and 12× instead of switching weapons; the trigger does nothing while they're up; running, a weapon key, getting into a vehicle or pausing lowers them; in a vehicle **B** doesn't raise them. |
 | Switching while running | Holding Shift and W to run, pressing **2** then **4** picks the pistol and then the rifle, and the drawn weapon follows. |
-| Only on foot | In a vehicle, firing does nothing and the weapon is put away. |
+| Only on foot | In a car, firing does nothing and the weapon is put away. |
+| Riding a bike | On a bike, **2** draws the pistol and the wheel switches between it and nothing; picking the rifle leaves the pistol and says why. Firing spends rounds and damages a car ahead, never your own bike. Looking a quarter turn right shoots to the right, and the look stops at 150°. A pistol stays in hand getting on; a rifle is put away. Bailing out puts it away. Heroes can't draw it. |
+| Riding a horse (`horses.test.ts`) | Riding, the pistol draws and fires; the mouse turns the aim, not the horse, while A still steers. Put away, the mouse steers again. Taming a wild horse, it can't be drawn. |
+| The rider's arm (`animation.test.ts`) | In each riding posture the pistol points along the aim (ahead, to either side and up), and the left hand stays where it was on the bars. |
+| Friends see it (`presence.test.ts`) | A riding pose or a pose on horseback carries the aim, and a bad one is dropped. |
+| Riding in the browser (e2e) | Get on the BMX, press **2**: the panel shows **Pistol · 12 / 12** and a crosshair. Click while pedaling: the count drops and your rider holds the pistol. |
 | First thing hit | A shot stops at a wall in front of a person behind it. It hits the nearest of two people in line, and the ground ends a downward shot. |
 | Bat | A swing hits someone 1.5 m in front and shoves them away. It misses someone 1.5 m behind. |
 | Townspeople | A shot person falls, gets up after 3 s and runs away. People within 40 m of a gunshot run away, and those farther off don't. |

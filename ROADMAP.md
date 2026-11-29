@@ -163,6 +163,7 @@
 - [The Activities tab](specs/46-activities-tab.md) — The menu's first tab lists everything there is to do (the story, flight challenges, time trials, jobs, Biscuit, photo spots, horses and Mesozoic Mountain) with how far you've got and a button that takes you there; a car waits by each time trial's gate, and Chef Gio now stands out front instead of in a walled-in pocket behind the shop.
 - [Mesozoic Mountain](specs/45-mesozoic-mountain.md) — Angel Island as a dinosaur park, alone or in co-op: its own landing and tour cars, nine kinds of dinosaur, huts to hide in, bites with cartoon blood (off in Settings), the Blackout story through a storm with an Apache as its reward, and a field guide, amber and ranger jobs.
 - [A stronger water cannon](specs/42-jobs.md#fires) — The fire engine's stream reaches about 100 m (twice as far), wets a wider patch and cools fires faster, as a thicker spray that arcs over low things and takes effect when it lands.
+- [Shooting while riding](specs/18-weapons.md#while-riding) — The pistol fires one-handed from bicycles, motorcycles and horses: the view moves over your shoulder, you aim up to 150° round, the other hand stays on the bars or reins, and friends see it.
 
 ## In progress
 

@@ -47,8 +47,8 @@ Ten horses, each with its own name and coat. Taller than the deer, with manes an
 
 ## Riding
 
-- Walk up to a horse and press **E** to climb on. A wild one is [taming](#taming) first. Weapons go away and stay away while you ride, and heroes' powers wait too.
-- **W** trots on at about 11 mph, **Shift + W** gallops at the horse's top speed, **S** slows, stops and backs up. **A/D** or the mouse steer; it turns more widely the faster it goes. **Space** jumps, high enough to clear a fence. Without W it slows to a stop.
+- Walk up to a horse and press **E** to climb on. A wild one is [taming](#taming) first. Once you're riding (not while taming) you can [shoot the pistol one-handed](18-weapons.md#while-riding); other weapons go away and stay away, and heroes' powers wait too.
+- **W** trots on at about 11 mph, **Shift + W** gallops at the horse's top speed, **S** slows, stops and backs up. **A/D** or the mouse steer (only **A/D** while the [pistol](18-weapons.md#while-riding) is out, when the mouse aims); it turns more widely the faster it goes. **Space** jumps, high enough to clear a fence. Without W it slows to a stop.
 - The horse goes anywhere you can walk: up the hill, along the trails and roads. It wades streams and shallows but won't go in water deeper than 0.9 m. Walls, trees and parked cars stop it.
 - **E** gets off when you're slower than 13 mph. Faster, the prompt asks you to slow down first.
 - A car that hits you fast knocks you off and the horse runs. A long drop hurts, as on foot.

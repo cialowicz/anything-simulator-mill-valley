@@ -22,18 +22,26 @@ export interface WeaponStats {
   speed?: number;
   /** A rocket's blast where it bursts (the RPG); without one, the car rocket pod's. */
   power?: BlastPower;
+  /** Fired with one hand, so also from a bike or a horse. */
+  oneHanded?: boolean;
 }
 
 const degree = Math.PI / 180;
 export const weaponStats: Record<WeaponId, WeaponStats> = {
   bat: { name: 'Bat', damage: 34, rate: 0.55, range: 1.8, spread: 100 * degree, pellets: 0 },
-  pistol: { name: 'Pistol', damage: 20, rate: 0.22, magazine: 12, reload: 1.2, range: 120, spread: 0.8 * degree, pellets: 1 },
+  pistol: { name: 'Pistol', damage: 20, rate: 0.22, magazine: 12, reload: 1.2, range: 120, spread: 0.8 * degree, pellets: 1, oneHanded: true },
   shotgun: { name: 'Shotgun', damage: 9, rate: 0.8, magazine: 6, reload: 2.4, range: 35, spread: 5 * degree, pellets: 8 },
   rifle: { name: 'Rifle', damage: 70, rate: 1.1, magazine: 5, reload: 2.2, range: 400, spread: 0.1 * degree, pellets: 1 },
   // One rocket that bursts in a big blast (specs/18-weapons.md): enough to blow up a car, a bus
   // or a fire engine at once. `damage` is the blast's at its center.
   rpg: { name: 'RPG', damage: 450, rate: 0.3, magazine: 1, reload: 2.5, range: 300, spread: 0.5 * degree, pellets: 1, speed: 70, power: { damage: 450, radius: 6, shove: 10 } },
 };
+
+/** The weapons you can use from a bike or a horse (specs/18-weapons.md#while-riding). */
+export const ridingWeapons = weaponIds.filter((id) => weaponStats[id].oneHanded);
+
+/** How far a rider can aim, rad: to either side of the way they're heading, and up or down. */
+export const ridingAim = { yaw: (150 * Math.PI) / 180, pitch: 0.6 };
 
 /** Punching with nothing in hand: a short jab in front, alternating hands. */
 export const fistStats: WeaponStats = { name: 'Fists', damage: 12, rate: 0.4, range: 1.2, spread: 70 * degree, pellets: 0 };

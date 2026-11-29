@@ -120,6 +120,8 @@ export interface TouchSituation {
   goggles?: boolean;
   /** On horseback, or holding on while taming (specs/44-horses.md). */
   horse?: 'riding' | 'taming';
+  /** On a bike or a horse, where the pistol can be drawn (specs/18-weapons.md#while-riding). */
+  oneHanded?: boolean;
   /** A wild horse is near: offer Sneak to creep up on it. */
   sneak?: boolean;
 }
@@ -144,10 +146,24 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
       { id: 'actions', label: '⋯' },
     ];
   // On horseback (specs/44-horses.md#riding): Jump (Soothe while taming) and Use to get off; the stick rides.
+  // Riding with a hand free: Weapon draws the pistol, and with it out there's Fire, Aim and Reload.
+  const gun: TouchButton[] = s.oneHanded
+    ? [
+        ...(s.weapon
+          ? ([
+              { id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' },
+              { id: 'aim', label: 'Aim', key: 'Mouse2', press: 'toggle' },
+              { id: 'reload', label: 'Reload', key: 'KeyR', press: 'tap' },
+            ] as TouchButton[])
+          : []),
+        { id: 'weapon', label: 'Weapon' },
+      ]
+    : [];
   if (s.horse)
     return [
       { id: 'jump', label: s.horse === 'taming' ? 'Soothe' : 'Jump', key: 'Space', press: 'hold' },
       { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },
+      ...gun,
       { id: 'actions', label: '⋯' },
     ];
   const jump = s.mode !== 'foot' ? (s.helicopter ? 'Hover' : s.boat === 'sail' ? 'Motor' : 'Brake') : s.freeFall ? 'Chute' : s.swimming ? 'Up' : s.jetpack ? 'Thrust' : jumpLabel(s.hero);
@@ -186,7 +202,8 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     if (s.capsized) list.push({ id: 'retry', label: 'Upright', key: 'KeyR', press: 'tap' });
   } else if (s.mode === 'car') {
     if (s.mounted) list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
-    else list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH', press: 'tap' });
+    else if (!s.oneHanded || !s.weapon) list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH', press: 'tap' });
+    list.push(...gun);
     if (s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
   } else if (s.mode === 'plane' && s.armed) {
     list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
@@ -216,7 +233,7 @@ export function touchActions(s: TouchSituation): MenuItem[] {
     ...goggles,
     { id: 'reset', label: 'Reset', key: 'Backspace' },
   ];
-  if (s.mode === 'car' && s.mounted) list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH' });
+  if (s.mode === 'car' && (s.mounted || (s.oneHanded && s.weapon))) list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH' });
   if (s.mode === 'car' && s.police) list.push({ id: 'siren', label: 'Lights & siren', key: 'KeyL' });
   if (s.mode === 'plane' && s.gear) list.push({ id: 'gear', label: 'Gear', key: 'KeyG' });
   if (s.mode === 'foot' && s.jetpack && !s.jetpack.flying) list.push({ id: 'pack', label: 'Take off the jet pack', key: 'KeyG' });
@@ -229,7 +246,9 @@ export function touchActions(s: TouchSituation): MenuItem[] {
   // A hero's number keys pick his powers (specs/37-superheroes.md).
   if (s.mode === 'foot' && s.hero)
     list.push({ id: 'holster', label: 'Put away', key: 'Digit0' }, ...s.hero.powers.map((label, i) => ({ id: 'power-' + (i + 1), label, key: 'Digit' + (i + 1) })));
-  else if (s.mode === 'foot')
+  // A rider has one hand: only the pistol.
+  else if (s.oneHanded) list.push({ id: 'holster', label: 'Put away', key: 'Digit0' }, { id: 'pistol', label: 'Pistol', key: 'Digit2' });
+  else if (s.mode === 'foot' && !s.horse)
     list.push(
       { id: 'holster', label: 'Put away', key: 'Digit0' },
       { id: 'bat', label: 'Bat', key: 'Digit1' },

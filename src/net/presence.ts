@@ -96,6 +96,8 @@ export interface FootPose {
   rl?: number;
   /** Aiming down the sights. */
   ad?: 1;
+  /** Riding a horse with the pistol out: the aim turned from its heading, and pitched, rad. */
+  ga?: [number, number];
   /** Binoculars up to the eyes. */
   bn?: 1;
   /** An emote playing: wave, point, cheer or hands up. */
@@ -138,6 +140,8 @@ export interface RidePose {
   gr?: number;
   /** A turret's yaw from the hull and its gun's pitch, radians. */
   tu?: [number, number];
+  /** Riding a bike with the pistol out: the aim turned from its heading, and pitched, rad. */
+  ga?: [number, number];
   /** A sailboat's boom, radians out to the right, and 1 while its sails luff (specs/40-watercraft.md). */
   sl?: [number, 0 | 1];
   /** Damage (specs/14-car-damage.md): its condition 0–100 when under 100, on fire, burnt out, and how many dents it has. */
@@ -191,6 +195,12 @@ function heldCar(v: unknown, extent: number): { hc?: { m: string; p: [number, nu
   if (typeof o.m !== 'string' || !/^[A-Za-z0-9]{1,32}$/.test(o.m) || !q) return {};
   if (!Array.isArray(o.p) || o.p.length !== 3 || !within(o.p[0], -extent, extent) || !within(o.p[1], -1000, 20_000) || !within(o.p[2], -extent, extent)) return {};
   return { hc: { m: o.m, p: [o.p[0], o.p[1], o.p[2]], q } };
+}
+
+/** A rider's aim (specs/18-weapons.md#while-riding), or nothing if `v` doesn't look like one. */
+function gunAim(v: unknown): { ga?: [number, number] } {
+  const ok = (n: unknown, most: number): n is number => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= most;
+  return Array.isArray(v) && v.length === 2 && ok(v[0], 3) && ok(v[1], 1.5) ? { ga: [v[0], v[1]] } : {};
 }
 
 /** The pose in `v` with only its known fields, or null if it isn't one. */
@@ -254,6 +264,7 @@ function parseKind(v: unknown): NetPose | null {
         : {}),
       ...(within(o.rl, 0, 1) ? { rl: o.rl as number } : {}),
       ...(o.ad === 1 ? { ad: 1 as const } : {}),
+      ...gunAim(o.ga),
       ...(o.qt === 1 ? { qt: 1 as const } : {}),
       ...(o.sh === 1 || o.sh === 2 ? { sh: o.sh } : {}),
       ...(o.bt === 1 || o.bt === 2 ? { bt: o.bt } : {}),
@@ -297,6 +308,7 @@ function parseKind(v: unknown): NetPose | null {
       ramp: o.ramp,
       ...(o.gr !== undefined ? { gr: o.gr as number } : {}),
       ...(o.tu !== undefined ? { tu: [o.tu[0], o.tu[1]] as [number, number] } : {}),
+      ...gunAim(o.ga),
       ...(o.sl !== undefined ? { sl: [o.sl[0], o.sl[1]] as [number, 0 | 1] } : {}),
       ...(within(o.cd, 0, 100) ? { cd: o.cd as number } : {}),
       ...(o.fi === 1 ? { fi: 1 as const } : {}),
