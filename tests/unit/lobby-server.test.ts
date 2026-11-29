@@ -431,6 +431,35 @@ describe('staying in the shared town', () => {
     expect(leo.sharedTown).toBe(true);
   });
 
+  // Snapshots come one at a time, each after the last was taken in: had a "taken in" ever gone
+  // missing, they'd have stopped for good.
+  it('asks again for snapshots when none has come for a second', async () => {
+    const { town } = emptyTown();
+    const url = await start({ town, townSendMs: 50 });
+    const leo = client(url, 'token-leo-4', 'Leo');
+    await until(() => leo.id !== null);
+    leo.sendPose(standing);
+    await until(() => leo.sharedTown);
+    // The next "taken in" is lost.
+    const send = leo.send.bind(leo);
+    let lost = false;
+    leo.send = (m) => {
+      if (!lost && m.t === 'want') lost = true;
+      else send(m);
+    };
+    await until(() => lost);
+    let count = 0;
+    const add = leo.town.add.bind(leo.town);
+    leo.town.add = (t, s) => {
+      count++;
+      add(t, s);
+    };
+    const poses = setInterval(() => leo.sendPose(standing), 66);
+    await new Promise((r) => setTimeout(r, 2500));
+    clearInterval(poses);
+    expect(count).toBeGreaterThan(5);
+  });
+
   it('keeps sending snapshots to a device far past the message limit', async () => {
     const { town } = emptyTown();
     const url = await start({ town, townSendMs: 50 });

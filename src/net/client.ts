@@ -116,6 +116,7 @@ export class LobbyClient {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(m));
   }
 
+
   /** Something you did to the shared town: it goes out with the next pose. */
   townEvent(e: TownEvent) {
     this.outbox.push(e);
@@ -130,7 +131,16 @@ export class LobbyClient {
     this.send({ t: 'pose', ...fitPose(p, extras.fx ?? [], extras.rockets ?? [], extras.escorts ?? []) });
     const list = this.outbox.flush(this.local());
     if (list.length) this.send({ t: 'town', list });
+    // Snapshots come one at a time, each after the last was taken in: with none for a second
+    // (a "taken in" gone missing), ask again rather than wait for good.
+    const local = this.local();
+    if (this.status === 'open' && this.town.newest > -Infinity && this.serverNow() - this.town.newest > 1 && local - this.askedAgain > 1) {
+      this.askedAgain = local;
+      this.send({ t: 'want' });
+    }
   }
+  /** When this device last asked again for snapshots, by its own clock. */
+  private askedAgain = -Infinity;
 
   /** The server's time now, by this device's estimate. */
   serverNow() {
