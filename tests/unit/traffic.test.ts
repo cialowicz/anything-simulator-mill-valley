@@ -1327,6 +1327,38 @@ describe('townspeople going places', () => {
   });
 });
 
+describe('townspeople walking on', () => {
+  // On a new edge they started at s = 0 with their old sidewalk offset in the new edge's frame:
+  // a 7 m jump at a right-angle corner, and across the street at a dead end.
+  it('never jump at a corner or turning back at a dead end', () => {
+    for (const network of [grid(3, 100), street()]) {
+      const { game, t } = traffic(network, 0, 1);
+      const p = t.addPerson(network.edges[0], true, network.edges[0].length - 6);
+      t.people.splice(0, t.people.length, p);
+      // Near enough that they're never sent back to traffic elsewhere.
+      Object.assign(game.walker, { x: p.x + 40, z: p.z });
+      Object.assign(p, { dog: null, cycle: null, dest: null });
+      let x = p.x,
+        z = p.z,
+        worst = 0,
+        turns = 0;
+      const edge = () => `${p.edge.index}${p.forward}`;
+      let was = edge();
+      for (let s = 0; s < 60; s += dt) {
+        game.step(dt, new Set());
+        if (!p.doll && p.down <= 0) worst = Math.max(worst, Math.hypot(p.x - x, p.z - z));
+        if (edge() !== was) turns++;
+        was = edge();
+        x = p.x;
+        z = p.z;
+      }
+      expect(turns).toBeGreaterThan(0);
+      // Walking (about 1.4 m/s) plus easing over to the new sidewalk (2.5 m/s), a step at a time.
+      expect(worst).toBeLessThan(0.1);
+    }
+  });
+});
+
 describe('townspeople at a busy curb', () => {
   it('give up crossing after a while and stay on their side', () => {
     const network = grid(3, 100);

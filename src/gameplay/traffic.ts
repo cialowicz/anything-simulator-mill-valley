@@ -160,6 +160,8 @@ export interface BusStop {
 
 /** Townspeople going places (specs/06-living-town.md#people). */
 export const pedestrianRules = {
+  /** How fast someone drawn off their path after a turn eases back onto it, m/s. */
+  ease: 2.5,
   /** Within this of where they're headed, m, they've got there; they pick places within `range` m. */
   arrive: 30,
   range: 500,
@@ -255,6 +257,8 @@ export interface Person {
   /** Index into the renderer's people looks. */
   look: number;
   push: { x: number; z: number };
+  /** Drawn this far from their path, easing to it after a turn onto a new one, m. */
+  ease?: { x: number; z: number };
   hop: number;
   hopX: number;
   hopZ: number;
@@ -794,8 +798,17 @@ export class Traffic implements Npcs {
 
   private placePerson(p: Person, dt = 0) {
     const q = this.pointAt(p.edge, p.forward, p.s, p.side);
-    p.x = q.x + p.push.x;
-    p.z = q.z + p.push.z;
+    const e = p.ease;
+    if (e) {
+      // Over at a brisk walk.
+      const l = Math.hypot(e.x, e.z);
+      const k = l > 0 ? Math.max(0, l - pedestrianRules.ease * dt) / l : 0;
+      e.x *= k;
+      e.z *= k;
+      if (k === 0) p.ease = undefined;
+    }
+    p.x = q.x + p.push.x + (p.ease?.x ?? 0);
+    p.z = q.z + p.push.z + (p.ease?.z ?? 0);
     p.yaw = Math.atan2(-q.dx, -q.dz);
     p.y = this.heightOn(p.edge, p.forward, p.s, p.x, p.z) + p.lift;
     if (p.dog) this.walkDog(p, p.dog, dt);
@@ -2573,6 +2586,8 @@ export class Traffic implements Npcs {
     if (!p.crossing || p.panic > 0) p.side += Math.max(-across * dt, Math.min(across * dt, p.baseSide - p.side));
     if (p.s >= p.edge.length) {
       const node = p.forward ? p.edge.b : p.edge.a;
+      // Where they are, to step onto the next path from (not from its start line).
+      const here = this.pointAt(p.edge, p.forward, p.s, p.side);
       const options = this.exits(node, p.edge, walkKinds, false);
       if (options.length) {
         // The way toward where they're headed, mostly; otherwise any way.
@@ -2591,9 +2606,16 @@ export class Traffic implements Npcs {
         const cross = carKinds.has(next.edge.kind) && this.rand() < R.cross;
         p.baseSide = (cross ? -1 : 1) * (Math.sign(p.side) * Math.abs(base) || base);
         if (cross) p.crossing = true;
+        // The new path's sidewalk starts some way from where they stand at a corner: they're
+        // drawn easing over to it rather than jumping (about 7 m round a right angle).
+        const start = this.pointAt(next.edge, next.forward, 0, p.side);
+        p.ease = { x: here.x - start.x + (p.ease?.x ?? 0), z: here.z - start.z + (p.ease?.z ?? 0) };
       } else {
+        // A dead end: back the way they came, on the same side of the street.
         p.forward = !p.forward;
         p.s = 0;
+        p.side = -p.side;
+        p.baseSide = -p.baseSide;
       }
     }
     this.placePerson(p, dt);

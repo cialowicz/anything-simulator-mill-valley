@@ -54,6 +54,7 @@ About one NPC vehicle in ten is a motorcycle, and one pedestrian in eight rides 
 
 - About 80 pedestrians walk footways, trails, fire roads, and the sidewalks beside residential and larger streets, 1.2–1.6 m/s. Mill Valley has kids too: one in six is a child.
 - **Going places.** Most head somewhere: a shop, café, restaurant, park, playground, school, library or the like within 500 m. At each junction they take the way that brings them closest to it, 85% of the time (otherwise any way, so they don't all march in lines). Within 30 m of it they've got there: they stop and look around for 4 s, then head for somewhere else nearby. With nowhere near, they wander, turning at junctions at random.
+- **Turning.** Round a corner onto a new path, someone is drawn easing over to its sidewalk at 2.5 m/s rather than jumping there; at a dead end they turn back on the same side of the street.
 - **Crossing the street.** One time in five, turning onto a street, they cross to its other side at the corner. First they wait at the curb until no car moving faster than 1 m/s is within 18 m, then step briskly across (1.6 m/s sideways). If the street stays busy for 12 s, they give up and stay on their side.
 - They stop rather than walk into you. If a vehicle comes at them faster than 3 m/s, they hop out of its way, once they see it in front of them or hear it close behind and have had time to react. Too late, and it knocks them flying as a [rag doll](34-ragdolls.md#cars-hitting-people).
 - Limbs swing in step with walking speed.
@@ -93,6 +94,7 @@ These checks are unit tests in `tests/unit/traffic.test.ts`, except where marked
 | Passes a stopped car | On a two-lane one-way street, a car behind a stalled car in its lane changes lanes and passes it within 20 s. |
 | Goes round a wreck | On a two-way street, a car behind a wreck in its lane steers round it within 30 s without touching it, and returns to its lane. A wreck halfway round a junction doesn't stop a car from another road turning the same way. |
 | Bumped from behind | A car doing 15 m/s, closed on from behind at 1 m/s, is still doing over 8 m/s 0.3 s later and your car stays above 95% condition; it then comes to a stop. |
+| No jumps (`traffic.test.ts`) | A pedestrian walking a grid round corners, and to a dead end and back, never moves more than 10 cm in a step. |
 | Left turns yield | A car turning left stops and waits for an oncoming car on a two-way street to go through the junction, then turns. With no oncoming car it turns without stopping. Two cars turning left from opposite sides both turn. |
 | Stop sign cross traffic | A car at a stop sign on a side street waits for a car coming along the main road within 4 s, and goes after it passes. |
 | Right on red | A cautious car turning right at a red light stops, waits, then turns while the light is still red. One going straight waits for green. |
