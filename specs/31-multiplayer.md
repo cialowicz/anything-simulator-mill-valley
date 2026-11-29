@@ -268,7 +268,7 @@ Every device stays in the shared town however hard its player plays. Holding a g
 - **Batches fit.** A batch stays under the server's 4 KB limit too: what doesn't fit waits for the next, and hits are sent to the centimeter.
 - **Aiming is sent 4 times a second.** A gun held up at people (they put their hands up for 3 s) goes out at most every 0.25 s, the newest aim only.
 - **Gunshots' alarms are merged.** Alarms within 30 m of each other in one batch go out as one, with the biggest radius. A batch has at most 4.
-- **Snapshots never stall.** A device takes in each snapshot before getting the next, so a slow device gets fewer, never a backlog. Its "taken in" is never dropped by the limit, even from a device that sends too much, so it can't be left waiting for a snapshot that never comes.
+- **Snapshots never stall.** A device takes in each snapshot before getting the next, so a slow device gets fewer, never a backlog. Its "taken in" is never dropped by the limit, even from a device that sends too much, so it can't be left waiting for a snapshot that never comes. If none comes for a second all the same, the device asks again.
 - **A stalled page isn't a lost town.** Whether the shared town is still coming is judged against the newest news heard from the server, as players are, so a page frozen for a few seconds doesn't tear its town down and build its own for a frame.
 - With the most a device sends (15 updates, 15 batches and 10 "taken in" a second), there's room left for chat and the lobby.
 
@@ -405,6 +405,7 @@ During a match the HUD shows the time left and the score: in deathmatch, the top
 | Sending hits (`match-play.test.ts`) | An RPG's 450 goes as 200; a pistol shot on foot as the pistol's; a car's guns as the vehicle's. |
 | Reconnecting (`lobby-server.test.ts`) | A player whose connection drops is reconnecting, with the game as last heard, until they're back or give up. |
 | Pacing and fitting (`presence.test.ts`, `outbox.test.ts`, `lobby-server.test.ts`) | Poses go 14–15.5 a second at 30, 45 and 60 frames a second, one after a hitch. Forty unrounded blast hits go out in batches each under the limit. A page whose clock jumps 3 s still has its shared town. |
+| Asking again (`lobby-server.test.ts`) | With one "taken in" lost, snapshots start coming again within a couple of seconds. |
 | On the network (`lobby-server.test.ts`) | One player's hit reaches the other as damage with the shooter's id; their knockout scores for the shooter and is announced. |
 | On the device (`match-play.test.ts`) | A match start puts you at a spawn with full health and weapons loaded. Others' hits hurt you without the grace; at no health you report who did it and come back at a spawn after 3 s. Outside the arena for 5 s knocks you out. Nothing in a match is an offense. |
 | In the browser (e2e) | Two players start capture the flag at Downtown Mill Valley and appear at their bases. Red shoots Blue down and the score shows it; Blue's flag is taken and captured, and the scoreboard reads Red 1 – 0 Blue on both screens. |
