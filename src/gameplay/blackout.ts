@@ -207,13 +207,13 @@ export class Blackout {
       case 'crossing':
         return { text: 'The power is out! Get to Fort McDowell', target: spots.generator };
       case 'generator': {
-        if (!s.get('bo:fuel')) return { text: 'Find the fuel can by the ranger hut', target: spots.fuel };
-        if (!s.get('bo:fill')) return { text: 'Fill the generator', target: spots.generator };
-        if (this.number('bo:prime') < blackoutRules.primes) return { text: `Prime the generator (${this.number('bo:prime')} / ${blackoutRules.primes})`, target: spots.generator };
-        return { text: `Throw the breakers (${this.number('bo:breakers')} / ${blackoutRules.breakers})`, target: spots.generator };
+        if (!s.get('bo:fuel')) return { text: 'Find the fuel can by the ranger hut: walk up to it and press E', target: spots.fuel };
+        if (!s.get('bo:fill')) return { text: 'Carry the fuel to the generator and press E to fill it', target: spots.generator };
+        if (this.number('bo:prime') < blackoutRules.primes) return { text: `At the generator, press E to prime it (${this.number('bo:prime')} / ${blackoutRules.primes})`, target: spots.generator };
+        return { text: `At the generator, press E to throw the breakers (${this.number('bo:breakers')} / ${blackoutRules.breakers})`, target: spots.generator };
       }
       case 'roundup':
-        return { text: `Strays are prowling by their paddocks: throw a flare over the fence (${this.number('bo:strays')} out)`, target: null };
+        return { text: `Strays are prowling by their paddocks: at the fence, press E to throw a flare over (${this.number('bo:strays')} out)`, target: null };
       case 'radio':
         return { text: 'Restore the radio on the summit', target: spots.radio };
       case 'camp':

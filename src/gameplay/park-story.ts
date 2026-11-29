@@ -13,6 +13,8 @@ export const parkStoryRules = {
   quit: 99,
   /** A flare goes over the fence from within this of it, and lures strays within this of you, m. */
   flare: { fence: 7, near: 90, into: 12 },
+  /** Where the raptors come out once the generator is filled, from it: about 80 m off, m. */
+  raptors: { x: -70, z: 40 },
 };
 
 
@@ -45,6 +47,8 @@ export const actionLabels: Record<Action, string> = {
 export class ParkStory {
   readonly story: Blackout;
   private stage = 'off';
+  /** The raptors have come out at the generator. */
+  private raptorsOut = false;
 
   constructor(
     private readonly park: MesozoicPark,
@@ -106,11 +110,26 @@ export class ParkStory {
     this.story.quit();
   }
 
+  /** Once you're working on the generator, a pack of raptors comes out a way off and prowls up. */
+  private sendRaptors(players: StoryPlayer[]) {
+    this.raptorsOut = true;
+    const { x, z } = this.story.spots.generator;
+    const off = parkStoryRules.raptors;
+    this.dinos.breakOut(
+      this.dinos.dinos.filter((d) => d.species === 'raptor' && d.pack === 0 && d.state !== 'asleep'),
+      { x: x + off.x, z: z + off.z },
+      players,
+      { x, z },
+    );
+  }
+
   /** Moves the story on, and does to the park what its stage calls for. */
   step(dt: number, players: StoryPlayer[]) {
     this.story.step(dt, players, this.view);
     this.dinos.fenced = this.state.get('park:power') as boolean;
     const stage = this.story.stage;
+    if (stage !== 'generator') this.raptorsOut = false;
+    else if (!this.raptorsOut && this.state.get('bo:fill')) this.sendRaptors(players);
     if (stage === this.stage) return;
     const was = this.stage;
     this.stage = stage;
@@ -120,13 +139,6 @@ export class ParkStory {
       this.dinos.breakOut(
         this.dinos.dinos.filter((d) => d.species === 'rex'),
         { x: storySpots.tree.x + 40, z: storySpots.tree.z + 60 },
-        players,
-      );
-    } else if (stage === 'generator') {
-      // And a pack of raptors closes in on the generator.
-      this.dinos.breakOut(
-        this.dinos.dinos.filter((d) => d.species === 'raptor' && d.pack === 0),
-        { x: this.story.spots.generator.x - 60, z: this.story.spots.generator.z + 30 },
         players,
       );
     } else if (stage === 'roundup') {

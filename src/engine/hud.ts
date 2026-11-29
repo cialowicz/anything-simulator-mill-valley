@@ -232,7 +232,7 @@ export function createHud(
         }
       }
     }
-    set('objective', objective);
+    set('objective', self.touch() ? touchPrompt(objective) : objective);
     directions(p, target, plane !== undefined || boat !== undefined, c !== undefined);
     if (racing && game.best !== null) set('record', 'Session best · ' + time(game.best));
     else if (target) {

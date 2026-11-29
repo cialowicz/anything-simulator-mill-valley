@@ -136,6 +136,47 @@ describe('the predators', () => {
     expect(log).toContain(`bitten raptor ${predatorRules.raptor.bite}`);
   });
 
+  /** A pack at `prey`'s front, and every strike they make with its time and who was lunging. */
+  function pack(seconds: number, each: (t: number, p: TownPlayer, log: string[]) => void = () => {}) {
+    const dinos = make();
+    const pack = of(dinos, 'raptor').filter((r) => r.pack === 0);
+    only(dinos, pack);
+    pack.forEach((r, i) => place(r, paddocks[4].x - 6 + i * 6, paddocks[4].z - 20));
+    const { p, log } = visitor(paddocks[4].x, paddocks[4].z);
+    p.yaw = 0;
+    const strikes: number[] = [];
+    let t = 0,
+      seen = 0,
+      lunging = 0;
+    run(dinos, [p], seconds, () => {
+      t += 1 / 30;
+      lunging = Math.max(lunging, pack.filter((r) => r.state === 'lunge').length);
+      const bites = log.filter((l) => l.startsWith('bitten')).length;
+      if (bites > seen) {
+        seen = bites;
+        strikes.push(t);
+      }
+      each(t, p, log);
+    });
+    return { strikes, lunging, log };
+  }
+
+  it('warns before it strikes, and strikes one at a time with a long breath between', () => {
+    const r = predatorRules.raptor;
+    const { strikes, lunging } = pack(40);
+    expect(strikes.length).toBeGreaterThanOrEqual(2);
+    expect(strikes[0]).toBeGreaterThanOrEqual(r.warn);
+    expect(lunging).toBe(1);
+    for (let i = 1; i < strikes.length; i++) expect(strikes[i] - strikes[i - 1]).toBeGreaterThanOrEqual(r.rest);
+  });
+
+  it('never goes for someone down, or just up again', () => {
+    // Down from 1 s to 30 s, then up.
+    const { strikes } = pack(40, (t, p) => (p.helpless = t > 1 && t < 30));
+    expect(strikes.length).toBeGreaterThan(0);
+    expect(strikes.every((s) => s <= 1 || s >= 30 + predatorRules.mercy)).toBe(true);
+  });
+
   it('has compys nip someone standing still, and run from someone running at them', () => {
     const dinos = make();
     const compy = of(dinos, 'compy')[0];

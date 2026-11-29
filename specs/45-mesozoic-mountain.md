@@ -79,12 +79,20 @@ They're the park's own, the same ones in the same paddocks every time. They move
 | Dinosaur | How many | What it does | How you stay safe |
 | --- | --- | --- | --- |
 | T. rex (12 m) | 1 | Hunts what moves or makes noise: someone walking within 45 m, a moving car within 90 m. Its footsteps shake the view. On foot, it picks you up in its jaws, shakes you and bites; a car it rams. At a fence it can't pass, it roars. | Stay still (it notices you only within 9 m, a parked car within 14 m), creep with **C**, or hide |
-| Raptors (human-sized) | 2 packs of 3 | Spot anyone in the open within 45 m, still or not. One comes slowly from in front while the others circle to your sides, then they all lunge. | Huts and towers |
+| Raptors (human-sized) | 2 packs of 3 | Spot anyone in the open within 45 m, still or not. One comes slowly from in front while the others circle to your sides, then [one at a time](#raptors) lunges. | Huts and towers, a horn or a gunshot |
 | Pteranodons | 3 | Patrol the summit and ridges. [Now and then one comes for someone on foot](#pteranodons). | Hear the shriek; shoot it, or get in a car or a shelter |
 | Compys (small) | 2 bands of 5 | Creep up on someone standing still and nip | Walk or run at them and they scatter |
 | Mosasaur (13 m) | 1 | Patrols the deep water off the island, takes swimmers and bumps boats | Stay out of the water |
 
 The paddocks hold the T. rex and raptors while the power is on; the pteranodons, compys and mosasaur roam free.
+
+### Raptors
+
+They're dangerous, but there's always a way out:
+
+- **A warning first.** They stalk for at least 4 seconds, snarling, before the first lunge.
+- **One at a time.** Only one of a pack lunges; the rest hold their places. After a lunge, hit or miss, the pack holds off for 7 seconds.
+- **Never while you're down.** No raptor or compy goes for someone tumbling, getting up or held, or for 5 seconds after they're up again. They back off a few meters and circle, so you can run, climb into a car or shoot.
 
 ### Pteranodons
 
@@ -137,7 +145,7 @@ Start it at the **ranger post** by the landing (the map board with the park's la
 | Opening day | Visit the ranger huts by Brachiosaur Valley, Triceratops Flats and Stegosaur Ridge, in sunshine |
 | The storm | It breaks as you reach the third: the power fails, the fences drop, a tree comes down across Perimeter Road, and [every dinosaur gets out](#dinosaurs), the T. rex onto your road |
 | The crossing | Get to the generator at Fort McDowell |
-| The generator | Take the fuel can by the hut, fill it, prime it twice and throw three breakers (**E** each). Raptors close in. Each breaker lights a lamp on the post |
+| The generator | Take the fuel can by the hut, fill it, prime it twice and throw three breakers (**E** each, on foot). The HUD says each step and its key, and to get out of your vehicle first. Once the generator is filled, a pack of raptors comes out about 80 m off and prowls toward you. Each breaker lights a lamp on the post |
 | The round-up | The fences are live again, the plant eaters walk home, and the strays (T. rex and raptors) prowl just outside their own paddocks. Go to a paddock with its stray near and, at the fence, **E** throws a flare over it; the stray follows the flare home |
 | The radio | Restore the radio mast on the summit |
 | Camp Reynolds | Shelter in the camp's hut for 15 seconds while the storm blows itself out |
@@ -193,10 +201,10 @@ Built in order, each with its checks; playtested together at the end.
 | Pteranodons (`predators.test.ts`) | One circles at least 5 s, shrieking, before it dives; none comes too soon after you arrive or after the last; only one at a time per player; a hit while circling or carrying sends it off, drops you and buys 3 minutes; hiding calls it off. |
 | Sleep (`dinosaurs.test.ts`) | Enough hits put a dinosaur to sleep, a brachiosaurus far more than a parasaurolophus; it wakes after 30 s with its strength back. One the park Apache brings down stays down until the park is reset. |
 | On the network (`dinosaurs.test.ts`) | The server's dinosaurs reach a player near the island, mirror onto their device where the server has them, and a hit there counts on the server. |
-| Predators (`predators.test.ts`) | The T. rex notices a moving player but not a still or hidden one, picks one up and bites, rams a car, can't pick up anyone too heavy, and roars at its fence. Raptors flank before they strike. A pteranodon carries someone off and drops them, not from shelter. Compys nip someone still and run from someone running. The mosasaur takes a swimmer and stays in deep water. |
+| Predators (`predators.test.ts`) | The T. rex notices a moving player but not a still or hidden one, picks one up and bites, rams a car, can't pick up anyone too heavy, and roars at its fence. Raptors flank and warn before they strike, one at a time, never at someone down or just up. A pteranodon carries someone off and drops them, not from shelter. Compys nip someone still and run from someone running. The mosasaur takes a swimmer and stays in deep water. |
 | Being attacked (`predators.test.ts`) | A T. rex bite ends you, in halves with gore on and with no blood with it off. A raptor draws blood without halving. You wake in the last hut you hid in, or at the landing; hidden, nothing reaches you. A superhero takes more from a T. rex, and Mr. Hangreen can't be grabbed. |
 | The storm (`storm.test.ts`, `storm-grounding.test.ts`) | It rolls in over 30 s and out over 20 s; strikes flash and thunder follows by distance; it overrides any weather setting and lets go of it. Airplanes and helicopters can't take off; boats can't cross the ring either way. |
-| Blackout (`blackout.test.ts`, `park-story.test.ts`) | Each step happens only in reach and in order, from the ranger post through the tour, storm, generator, round-up, radio and camp to the Apache, which is kept. The T. rex breaks out with the power, raptors at the generator; a flare over the fence brings a stray home to stay. Only the host ends it on the home network; ending puts the dinosaurs back. |
+| Blackout (`blackout.test.ts`, `park-story.test.ts`) | Each step happens only in reach and in order, from the ranger post through the tour, storm, generator, round-up, radio and camp to the Apache, which is kept. The T. rex breaks out with the power, raptors once the generator is filled, drifting toward it; a flare over the fence brings a stray home to stay. Only the host ends it on the home network; ending puts the dinosaurs back. |
 | Extras (`park-extras.test.ts`) | Every species has a guide entry; amber lies dry and open outside the paddocks and is collected once; seeing and photographing note the species, only when facing it; feeding and leading the visitor home tick their jobs; it's saved, and anything unreadable starts fresh. |
 | Models (`dino-models.test.ts`) | Each is well formed, within 2,500 triangles, at its size, feet on the ground; walking, its feet keep pace with its speed. |
 | In the browser, the story (e2e) | Blackout from the ranger post to the Apache, with the storm rolling in. |

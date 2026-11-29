@@ -292,6 +292,9 @@ const promptWords: [RegExp, string][] = [
   [/stand still or hold C$/, 'stand still or hold Sneak'],
   [/^F · Drop the crate$/, 'Drop · Drop the crate'],
   [/^Press N for night vision$/, 'Night vision is in ⋯'],
+  // Mesozoic Mountain's instructions (specs/45-mesozoic-mountain.md#the-story-blackout).
+  [/Get out \(E\)/, 'Get out (Use)'],
+  [/\bpress E\b/, 'tap Use'],
 ];
 
 /** The HUD's prompt with buttons named in place of keys. */

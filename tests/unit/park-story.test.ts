@@ -75,17 +75,28 @@ describe('Blackout on the island', () => {
     expect(state.get('bo:stage')).toBe('roundup');
   });
 
-  it('lets the T. rex out when the power goes, and raptors at the generator', () => {
+  it('lets the T. rex out when the power goes, and raptors once the generator is filled', () => {
     const { dinos, state, story, spots } = make();
     expect(story.act('start', spots.ranger)).toBe(true);
     for (const stop of spots.tour) story.step(0.1, [at(stop)]);
     expect(state.get('bo:stage')).toBe('crossing');
     expect(dinos.fenced).toBe(false);
     expect(dinos.strays().map((d) => d.species).sort()).toEqual(['raptor', 'raptor', 'raptor', 'raptor', 'raptor', 'raptor', 'rex']);
+    const near = () => dinos.dinos.filter((d) => d.species === 'raptor' && Math.hypot(d.x - spots.generator.x, d.z - spots.generator.z) < 100);
+    for (const d of near()) Object.assign(d, { x: 0, z: 0 });
     story.step(0.1, [at(spots.generator)]);
     expect(state.get('bo:stage')).toBe('generator');
-    const near = dinos.dinos.filter((d) => d.species === 'raptor' && Math.hypot(d.x - spots.generator.x, d.z - spots.generator.z) < 90);
-    expect(near).toHaveLength(3);
+    // Hopping out at the generator, nothing is waiting.
+    expect(near()).toHaveLength(0);
+    expect(story.act('fuel', spots.fuel)).toBe(true);
+    expect(story.act('fill', spots.generator)).toBe(true);
+    story.step(0.1, [at(spots.generator)]);
+    expect(near()).toHaveLength(3);
+    for (const d of near()) {
+      // About 80 m off, and headed for it.
+      expect(Math.hypot(d.x - spots.generator.x, d.z - spots.generator.z)).toBeGreaterThan(60);
+      expect(d.home).toEqual(spots.generator);
+    }
   });
 
   it('brings a stray home with a flare thrown over its fence', () => {
