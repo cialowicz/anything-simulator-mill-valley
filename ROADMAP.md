@@ -167,6 +167,8 @@
 - [Speedboat challenges](specs/47-speedboat-challenges.md) — Grandma Dot in Tiburon needs powdered sugar for her famous cookies: run it to her dock without spilling it, then race her old slalom and her Golden Gate dash, through buoy gates for medals.
 - [Mesozoic Mountain, after the first playtest](specs/45-mesozoic-mountain.md#pteranodons) — Recorded dinosaur calls; rarer pteranodons that circle and shriek before diving and flee when shot; pens moved off every road and trail, and every dinosaur loose while the power is out.
 - [Phones held upright](specs/30-touch-controls.md#phones-held-upright) — On a narrow portrait screen the map, status, mission and controls no longer overlap, and the text is smaller.
+- Fixes from the [29 November review](docs/review-2026-11-29.md):
+  - CI no longer goes red on slow runners: the real-map unit tests have time limits several times their usual run time.
 
 ## In progress
 

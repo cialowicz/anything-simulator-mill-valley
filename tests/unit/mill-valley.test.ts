@@ -95,7 +95,7 @@ describe('the real Mill Valley map', () => {
       }
     }
     expect(longest).toBeLessThan(30);
-  }, 60_000);
+  }, 180_000);
 
   it('has a spawn spot on the sidewalk outside Tam Valley Elementary', () => {
     const school = world.pois.find((p) => p.kind === 'school' && p.name === 'Tamalpais Valley Elementary School')!;

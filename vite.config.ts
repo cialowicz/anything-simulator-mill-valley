@@ -10,5 +10,9 @@ export default defineConfig({
   define: { __MAP_BYTES__: JSON.stringify([size('mill-valley.json'), size('mill-valley.pack.bin')]) },
   test: {
     include: ['tests/unit/**/*.test.ts'],
+    // Tests that build or simulate the real map run several times slower on CI and on a busy
+    // development machine than on a quiet one (specs/00-project-scaffold.md).
+    testTimeout: 30_000,
+    hookTimeout: 60_000,
   },
 });

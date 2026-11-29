@@ -10,7 +10,7 @@ The scaffold establishes the local development and test workflow for Anything Si
 | `npm run preview` after a build | Serve the static build locally. |
 | `npm run lan` | Build, then serve the game over HTTPS to other devices on the home network, with a setup page for trusting its certificate. See [Playing on the home network](#playing-on-the-home-network). |
 | `?stats` on the game's address | Show a frame-stats overlay at the top of the screen. See [Frame stats](#frame-stats). |
-| `npm test` | Run the Vitest unit tests. The startup checks cover successful initialization and a readable failure state. |
+| `npm test` | Run the Vitest unit tests. The startup checks cover successful initialization and a readable failure state. Tests that build or simulate the real map get time limits several times their usual run time, so a slow CI runner or a busy development machine doesn't fail them. |
 | `npm run lint` | Run ESLint for likely bugs only, with no style rules: promises nobody waits on or that are passed where a plain callback is expected, `switch`es over a union that miss a case, `==`, self-comparisons, unreachable code and the like. The TypeScript rules read types. |
 | `git commit` after `npm install` | `npm install` points Git at `.githooks/`, whose pre-commit hook copies the staged files (not the working tree, which may hold another session's unfinished work) to a temporary folder and runs the typecheck, lint and unit tests there. Any failure stops the commit. `git commit --no-verify` skips it. |
 | `npm run test:e2e` with Playwright Chromium and Firefox installed | Build the app, start a local preview server, and run the startup and gameplay tests against the static build. |
