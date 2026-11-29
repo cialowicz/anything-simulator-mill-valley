@@ -11,8 +11,12 @@ export const turretWeapons = {
   cannon: { name: '120 mm cannon', reload: 4, speed: 300, range: 1500, power: { damage: 400, radius: 9, shove: 14 } satisfies BlastPower },
   chaingun: { name: 'M230 chain gun', damage: 25, rate: 0.1, range: 1200, spread: 0.5 * degree, burst: { damage: 25, radius: 2.5, shove: 3 } satisfies BlastPower },
   hydra: { name: 'Hydra rockets', rate: 0.25, speed: 150, range: 1500 },
-  /** The fire engine's water cannon (specs/42-jobs.md#fires): a burst of water each `rate` s, landing up to `range` m off, wetting `radius` m around. */
-  water: { name: 'Water cannon', rate: 0.05, speed: 22, radius: 4 },
+  /**
+   * The fire engine's water cannon (specs/42-jobs.md#fires): a burst of water each `rate` s,
+   * thrown at `speed` m/s and wetting `radius` m around where it lands, after the arc's time
+   * in the air sped up to `pace` of it.
+   */
+  water: { name: 'Water cannon', rate: 0.05, speed: 32, radius: 6, pace: 0.65 },
   /** The AC-130's 105 mm howitzer, out its left side (specs/39-military-vehicles.md#the-ac-130). */
   howitzer: { name: '105 mm howitzer', reload: 3, speed: 470, range: 5000, power: { damage: 450, radius: 12, shove: 15 } satisfies BlastPower },
 };

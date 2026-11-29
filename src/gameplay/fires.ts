@@ -5,7 +5,7 @@ import type { V3 } from '../physics/math';
 
 export const fireRules = {
   /** Heat a full stream of water takes off a patch per second, at its middle. */
-  douse: 45,
+  douse: 60,
   /** Heat a patch regains per second while it's left alone. */
   regrow: 3,
   /** How far apart the patches of one fire are, m. */
