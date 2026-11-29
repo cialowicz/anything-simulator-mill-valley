@@ -395,6 +395,13 @@ export class Dinosaurs implements Herd {
     return this.dinos.find((d) => d.chase)?.chase?.prey ?? null;
   }
 
+  /** Off toward its own paddock, minding nobody on the way. */
+  retire(d: Dino) {
+    const p = this.park.paddocks[d.paddock];
+    d.lured = { x: p.x, z: p.z };
+    this.enter(d, 'walk', 600);
+  }
+
   stopChase() {
     for (const d of this.dinos) if (d.chase) endChase(this, d);
   }

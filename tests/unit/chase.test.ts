@@ -9,7 +9,7 @@ import type { Town, TownPlayer, TownVehicle } from '../../src/gameplay/town';
 import { flatWorld } from '../../src/physics/world';
 import { V3 } from '../../src/physics/math';
 import { closestOnSegment, type Point } from '../../src/world/map';
-import { testPark } from './park-fixture';
+import { testPark, testPaddocks } from './park-fixture';
 import { otherPlayer } from './helpers';
 
 const r = predatorRules.chase;
@@ -98,13 +98,21 @@ describe('the chase', () => {
     const long = chase(() => 13, 200);
     expect(long.ended).toBeLessThanOrEqual(r.time + 1);
     expect(long.ended).toBeGreaterThan(r.time - 5);
-    expect(long.rex.calm).toBeGreaterThan(10);
+    // It walks off toward its paddock, ignoring you.
+    const pen = testPaddocks[3];
+    const off = () => Math.hypot(long.rex.x - pen.x, long.rex.z - pen.z);
+    const before = off();
+    expect(long.rex.lured).toBeTruthy();
+    for (let i = 0; i < 300; i++) long.dinos.step(1 / 30, { time: 100 + i / 30, world: plain, players: [long.p], vehicles: [] });
+    expect(off()).toBeLessThan(before - 20);
     // Out of the car: the chase is off.
     const out = chase(() => 10, 5);
     out.p.vehicle = null;
     out.p.foot = { x: out.p.x, y: 2, z: out.p.z };
     out.dinos.step(1 / 30, { time: 9, world: plain, players: [out.p], vehicles: [] });
     expect(out.dinos.chasing()).toBeNull();
+    // On foot, it's still about.
+    expect(out.rex.lured).toBeFalsy();
   });
 
   it('ends if the T. rex is put to sleep', () => {
@@ -163,6 +171,7 @@ describe('the chase in the story', () => {
     expect(s.dinos.chasing()).toBe('me');
     s.drive(s.spots.generator.x - 140, there.z, 1, 1);
     expect(s.dinos.chasing()).toBeNull();
+    expect(s.dinos.dinos.find((d) => d.species === 'rex')!.lured).toBeTruthy();
     expect(s.state.get('bo:chase')).toBe(2);
     s.drive(at.x, at.z, 12, 20);
     expect(s.dinos.chasing()).toBeNull();

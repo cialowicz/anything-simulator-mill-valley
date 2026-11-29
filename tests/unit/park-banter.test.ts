@@ -52,6 +52,21 @@ describe('captions', () => {
     expect(b.quiet).toBeGreaterThan(3);
   });
 
+  it('never drop what to do next, however urgent the news', () => {
+    const b = new Banter();
+    b.say('chatter', { lines: [{ who: 'founder', text: 'Lamps.' }, { who: 'founder', text: 'Gates.' }] }, everyone);
+    b.say('how', { keep: true, lines: [{ who: 'scientist', text: 'Press E.' }] }, everyone);
+    b.update(dt);
+    b.say('danger', { urgent: true, lines: [{ who: 'officer', text: 'Raptors!' }] }, everyone);
+    const said: string[] = [];
+    for (let t = 0; t < 30; t += dt) {
+      const line = b.update(dt);
+      if (line && said[said.length - 1] !== line.text) said.push(line.text);
+    }
+    expect(said).toEqual(['Raptors!', 'Press E.']);
+    for (const id of ['generator', 'roundup', 'radio', 'camp'] as const) expect((scenes[id] as { keep?: boolean }).keep, id).toBe(true);
+  });
+
   it('only come from those there, and once unless they may again', () => {
     const b = new Banter();
     const scene = { again: 20, lines: [{ who: 'hiker' as const, text: 'Help.' }] };
