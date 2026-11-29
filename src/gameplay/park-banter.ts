@@ -17,7 +17,7 @@ export const banterRules = {
 };
 
 export class Banter {
-  private queue: Line[] = [];
+  private queue: (Line & { keep: boolean })[] = [];
   private current: Line | null = null;
   private left = 0;
   private time = 0;
@@ -32,11 +32,13 @@ export class Banter {
     const lines = scene.lines.filter((l) => present.has(l.who));
     if (!lines.length) return false;
     this.played.set(id, this.time);
+    const queued = lines.map((l) => ({ ...l, keep: !!scene.keep }));
     if (scene.urgent) {
-      this.queue = [...lines];
+      // In ahead of everything; the chatter waiting is dropped.
+      this.queue = [...queued, ...this.queue.filter((l) => l.keep)];
       this.current = null;
       this.left = 0;
-    } else this.queue.push(...lines);
+    } else this.queue.push(...queued);
     this.quiet = 0;
     return true;
   }

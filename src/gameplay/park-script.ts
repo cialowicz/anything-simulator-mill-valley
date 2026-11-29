@@ -19,6 +19,8 @@ export interface Scene {
   lines: Line[];
   /** Cuts in over whatever is being said. */
   urgent?: boolean;
+  /** Says what to do next: never dropped for urgent news. */
+  keep?: boolean;
   /** Seconds before it may play again; once otherwise. */
   again?: number;
 }
@@ -31,6 +33,7 @@ const officer = (text: string): Line => ({ who: 'officer', text });
 export const scenes = {
   greet: { again: 90, lines: [founder('Welcome! Welcome! Step up to the map board and press E for the grand tour.')] },
   welcome: {
+    keep: true,
     lines: [
       founder('Welcome to Mesozoic Mountain! I’m Aldous Pemberton, and all of this is mine.'),
       founder('Real dinosaurs on a real island. And let me tell you, we spared no expense!'),
@@ -94,6 +97,7 @@ export const scenes = {
     ],
   },
   pairJoin: {
+    keep: true,
     lines: [
       officer('We’ll stick with you. I’ve got the tranquilizer rifle: stay behind me if anything gets close.'),
       hiker('I call the middle seat. No windows.'),
@@ -143,6 +147,7 @@ export const scenes = {
     ],
   },
   generator: {
+    keep: true,
     lines: [
       scientist('There’s the generator. Dry, I’d bet. There’s a fuel can by the ranger hut.'),
       scientist('Get out, walk up to the can and press E. Follow the blinking red lamp.'),
@@ -151,6 +156,7 @@ export const scenes = {
   },
   fuel: { lines: [scientist('Got it. Back to the generator, and press E to fill it.')] },
   fill: {
+    keep: true,
     urgent: true,
     lines: [
       scientist('...did you hear that? Calling back and forth. Raptors.'),
@@ -163,6 +169,7 @@ export const scenes = {
   breaker1: { lines: [hiker('The road lamps! They’re back!')] },
   breaker2: { lines: [scientist('Exhibit lights. One more breaker.')] },
   roundup: {
+    keep: true,
     lines: [
       founder('...hello? HELLO? The lights! I told you: no expense spared!'),
       scientist('You spared the expense of a backup generator.'),
@@ -170,9 +177,10 @@ export const scenes = {
     ],
   },
   flare: { again: 6, lines: [scientist('Look at that, straight after the flare. Like an enormous cat.')] },
-  radio: { lines: [founder('Wonderful! Now, the radio mast on the summit. We must call the mainland.')] },
-  camp: { lines: [scientist('Mast’s up. Help comes at dawn. The hut at Camp Reynolds is solid. Sit tight.')] },
+  radio: { keep: true, lines: [founder('Wonderful! Now, the radio mast on the summit. We must call the mainland.')] },
+  camp: { keep: true, lines: [scientist('Mast’s up. Help comes at dawn. The hut at Camp Reynolds is solid. Sit tight.')] },
   dawn: {
+    keep: true,
     lines: [
       founder('Magnificent! The Apache at Point Blunt is yours. Spared no expense on that one either.'),
       scientist('Next time, spare some for the fences.'),

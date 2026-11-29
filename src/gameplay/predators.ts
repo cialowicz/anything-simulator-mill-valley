@@ -123,6 +123,8 @@ export interface Herd {
   /** What each raptor pack knows of its hunt. */
   readonly packs: Map<number, Pack>;
   enter(d: Dino, state: DinoState, timer: number): void;
+  /** Sends it off toward its own paddock. */
+  retire(d: Dino): void;
   /** Walks toward `to`, never through its fence; false if the fence stops it. */
   move(d: Dino, dt: number, to: Point, speed: number): boolean;
   /** Whether its fence lets it at (x, z) (always, for the free ones, and with the power off). */
@@ -247,13 +249,18 @@ export interface Chase {
   rest: number;
 }
 
-/** Called off: it stands where it is a moment, and lets you be `calm` seconds. */
-export function endChase(herd: Herd, d: Dino, calm: number = predatorRules.chase.after) {
+/**
+ * Called off: it turns away for its paddock and lets you be. If you got out of the car, it
+ * stays where it is and hunts as usual after a moment.
+ */
+export function endChase(herd: Herd, d: Dino, onFoot = false) {
   d.chase = null;
   d.prey = null;
-  d.calm = calm;
+  d.calm = onFoot ? 2 : predatorRules.chase.after;
   d.home = { x: d.x, z: d.z };
-  if (d.state !== 'asleep') herd.enter(d, 'roar', 2.5);
+  if (d.state === 'asleep') return;
+  if (onFoot) return herd.enter(d, 'roar', 2.5);
+  herd.retire(d);
 }
 
 /** After your car, along the line you drove: on your tail at speed, ramming you if you dawdle. */
@@ -263,7 +270,7 @@ export function chaseStep(herd: Herd, d: Dino, dt: number, town: Town) {
   c.time += dt;
   const p = town.players.find((p) => p.id === c.prey && !p.hidden);
   // Out of the car, it hunts you as usual.
-  if (p && !p.vehicle) return endChase(herd, d, 2);
+  if (p && !p.vehicle) return endChase(herd, d, true);
   if (!p || c.time > r.time) return endChase(herd, d);
   if (dist(c.trail[c.trail.length - 1] ?? d, p) >= r.crumb) c.trail.push({ x: p.x, z: p.z });
   let gap = 0;
