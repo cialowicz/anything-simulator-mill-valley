@@ -184,6 +184,7 @@
   - Getting into a vehicle ends a web swing, flight, glide or grapple and drops what Mr. Hangreen holds ([superheroes](specs/37-superheroes.md#every-hero)).
   - A hero's blast hits another player's car once in a match, not once for each of its three parts.
   - A player webbed in mid-jump drops to the ground instead of hanging in the air.
+  - The Nightcar and Webcar come back repaired when called after a wreck or a fire, instead of blowing up beside you.
 
 ## In progress
 
