@@ -160,8 +160,8 @@ describe('the gate and garrisons', () => {
 });
 
 describe('paddocks and fences', () => {
-  it('has five, dry and apart, clear of roads, buildings and the things you visit', () => {
-    expect(park.paddocks.map((p) => p.name)).toEqual(['Brachiosaur Valley', 'Triceratops Flats', 'Stegosaur Ridge', 'Rex Paddock', 'Raptor Pen']);
+  it('has six, dry and apart, clear of roads, buildings and the things you visit', () => {
+    expect(park.paddocks.map((p) => p.name)).toEqual(['Brachiosaur Valley', 'Triceratops Flats', 'Stegosaur Ridge', 'Rex Paddock', 'Raptor Pen', 'Parasaur Hollow']);
     const story = storyMap(world, layout, garageSpots(world), townSafeAreas(world));
     const visits = [
       ...world.pois.filter((q) => (q.kind === 'viewpoint' || q.kind === 'peak') && onIsland(q.x, q.z)),

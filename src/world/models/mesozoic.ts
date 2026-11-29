@@ -24,6 +24,19 @@ export const signGlyphs: Record<string, string[]> = {
   N: ['#...#', '##..#', '##..#', '#.#.#', '#..##', '#..##', '#...#'],
   T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
   A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  B: ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
+  D: ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
+  F: ['#####', '#....', '#....', '####.', '#....', '#....', '#....'],
+  G: ['.###.', '#...#', '#....', '#.###', '#...#', '#...#', '.###.'],
+  H: ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  K: ['#...#', '#..#.', '#.#..', '##...', '#.#..', '#..#.', '#...#'],
+  L: ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
+  P: ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
+  R: ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
+  V: ['#...#', '#...#', '#...#', '#...#', '#...#', '.#.#.', '..#..'],
+  W: ['#...#', '#...#', '#...#', '#.#.#', '#.#.#', '##.##', '#...#'],
+  X: ['#...#', '#...#', '.#.#.', '..#..', '.#.#.', '#...#', '#...#'],
+  Y: ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'],
 };
 
 /** A word's lit dots as runs along each row, `column` counting across the whole word. */
@@ -36,10 +49,47 @@ export function blockText(word: string) {
   return runs;
 }
 
-const stone = { bottom: 0x6f655a, top: 0x9b9082 };
 const timber = 0x5a4330;
 const board = 0x26221c;
 const letters: Color = 0xf0b41e;
+
+/** An exhibit sign: its posts' places either side, and its board's width, foot and height, m. */
+export const exhibitSizes = { post: 2.55, board: [5.6, 1.6] as const, foot: 1 };
+
+/** A roadside exhibit sign naming what's beyond, its face toward −z, on two posts. */
+export function exhibitSign(name: string) {
+  const m = new MeshData();
+  const { post, board: [w, h], foot } = exhibitSizes;
+  for (const x of [-post, post]) m.box(x, (foot + h) / 2, 0.05, 0.16, foot + h, 0.16, timber);
+  m.box(0, foot + h / 2, 0, w, h, 0.08, board);
+  m.box(0, foot + h + 0.06, 0, w + 0.16, 0.12, 0.2, 0x3f5b3a);
+  const words = name.toUpperCase().split(' ');
+  const dot = 0.075;
+  words.forEach((word, line) => {
+    const width = (word.length * 6 - 1) * dot;
+    const top = foot + h / 2 + ((words.length * 9 - 2) / 2) * dot - line * 9 * dot;
+    for (const { column, row, length } of blockText(word)) {
+      // Seen from −z, the reader's right is −x.
+      const x0 = -(column * dot - width / 2),
+        x1 = -((column + length) * dot - width / 2);
+      const y = top - row * dot;
+      const quad: Vec3[] = [
+        [x0, y - dot, -0.045],
+        [x1, y - dot, -0.045],
+        [x1, y, -0.045],
+        [x0, y, -0.045],
+      ];
+      m.polygon(orientToward(quad, [0, foot, -10]), letters, 2);
+    }
+  });
+  return m;
+}
+
+export function exhibitSignColliders(): Collider[] {
+  return [-exhibitSizes.post, exhibitSizes.post].map((x) => boxCollider(x, 0.05, 0.16, 0.16, exhibitSizes.foot + exhibitSizes.board[1]));
+}
+
+const stone = { bottom: 0x6f655a, top: 0x9b9082 };
 const steel = 0x5b5f63;
 
 /** Two stone pillars, a timber beam and the sign over the way through, the badge on top. */

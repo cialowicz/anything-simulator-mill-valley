@@ -14,6 +14,8 @@ export const parkStoryRules = {
   quit: 99,
   /** A flare goes over the fence from within this of it, and lures strays within this of you, m. */
   flare: { fence: 7, near: 90, into: 12 },
+  /** A tour stop's herd comes over to be seen as you come within this of it, m. */
+  gather: 400,
   /** Where the raptors come out once the generator is filled, from it: about 80 m off, m. */
   raptors: { x: -70, z: 40 },
 };
@@ -25,7 +27,8 @@ export function parkStorySpots(park: MesozoicPark): BlackoutSpots {
   const { ranger, generator, radio, apache } = storySpots;
   return {
     ranger,
-    tour: [park.huts[2], park.huts[3], park.huts[4]].map((h) => ({ x: h.x, z: h.z })),
+    // Triceratops Flats, Brachiosaur Valley, then Stegosaur Ridge.
+    tour: tourStops.map(({ hut }) => ({ x: park.huts[hut].x, z: park.huts[hut].z })),
     // Beside Fort McDowell's hut door.
     fuel: { x: hut.x - Math.sin(hut.yaw) * 2.6 + Math.cos(hut.yaw) * 1.4, z: hut.z - Math.cos(hut.yaw) * 2.6 - Math.sin(hut.yaw) * 1.4 },
     generator,
@@ -34,6 +37,13 @@ export function parkStorySpots(park: MesozoicPark): BlackoutSpots {
     apache,
   };
 }
+
+/** The tour's stops, in order: each one's hut and paddock. */
+export const tourStops = [
+  { hut: 3, paddock: 1 },
+  { hut: 2, paddock: 0 },
+  { hut: 4, paddock: 2 },
+];
 
 export const actionLabels: Record<Action, string> = {
   start: 'Start the island story',
@@ -52,6 +62,8 @@ export class ParkStory {
   private raptorsOut = false;
   /** Each driver's line on the crossing, and how long they've driven, for the chase. */
   private readonly drives = new Map<string, { trail: Point[]; time: number }>();
+  /** Which tour stops' herds have come over. */
+  private readonly gathered = new Set<number>();
 
   constructor(
     private readonly park: MesozoicPark,
@@ -126,6 +138,17 @@ export class ParkStory {
     );
   }
 
+  /** On the tour, each stop's herd comes over as someone nears it. */
+  private herdOver(players: StoryPlayer[]) {
+    if (this.story.stage !== 'tour') return this.gathered.clear();
+    const mask = this.state.get('bo:tour') as number;
+    this.story.spots.tour.forEach((stop, i) => {
+      if (this.gathered.has(i) || mask & (1 << i) || !players.some((p) => Math.hypot(p.x - stop.x, p.z - stop.z) < parkStoryRules.gather)) return;
+      this.gathered.add(i);
+      this.dinos.gather(tourStops[i].paddock, stop);
+    });
+  }
+
   /** On the crossing, the T. rex comes after a car once it has driven a while. */
   private chase(dt: number, players: StoryPlayer[]) {
     const r = predatorRules.chase;
@@ -172,6 +195,7 @@ export class ParkStory {
     this.dinos.fenced = this.state.get('park:power') as boolean;
     const stage = this.story.stage;
     this.chase(dt, players);
+    this.herdOver(players);
     if (stage !== 'generator') this.raptorsOut = false;
     else if (!this.raptorsOut && this.state.get('bo:fill')) this.sendRaptors(players);
     if (stage === this.stage) return;

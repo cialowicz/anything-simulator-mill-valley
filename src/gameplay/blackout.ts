@@ -4,6 +4,7 @@
 // knows is in shared values, so alone it's this device's and on the home network the
 // server's, for everyone.
 import type { SharedState, StateRule } from '../net/shared-state';
+import { stormRules } from './storm';
 
 export type Stage = 'off' | 'tour' | 'crossing' | 'generator' | 'roundup' | 'radio' | 'camp' | 'done';
 export type Action = 'start' | 'fuel' | 'fill' | 'prime' | 'breaker' | 'radio' | 'flare';
@@ -194,6 +195,14 @@ export class Blackout {
     for (const [name, rule] of Object.entries(start)) this.state.set(name, rule.initial);
     if (apache) this.state.set('park:apache', true);
     this.rested = 0;
+  }
+
+  /** How far the weather has turned on the tour, 0 to under the storm's grounding (specs/45-mesozoic-mountain.md#the-tour). */
+  gathering() {
+    if (this.stage !== 'tour') return 0;
+    const mask = this.number('bo:tour');
+    const seen = this.spots.tour.filter((_, i) => mask & (1 << i)).length;
+    return seen ? stormRules.gather[Math.min(seen, stormRules.gather.length) - 1] : 0;
   }
 
   /** What to do now, and where. */

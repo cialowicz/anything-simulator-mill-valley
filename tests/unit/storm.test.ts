@@ -61,3 +61,44 @@ describe('the storm', () => {
     }
   });
 });
+
+describe('the weather turning on the tour', () => {
+  const gather = (storm: Storm, level: number, seconds: number) => {
+    const thunder: number[] = [];
+    let strikes = 0;
+    for (let t = 0; t < seconds; t += 1 / 30) {
+      const r = storm.update(1 / 30, level);
+      thunder.push(...r.thunder);
+      if (r.strike) strikes++;
+    }
+    return { thunder, strikes };
+  };
+
+  it('gathers without lightning or grounding, thunder rumbling far off', () => {
+    const storm = new Storm();
+    const first = gather(storm, stormRules.gather[0], 60);
+    expect(storm.strength).toBeCloseTo(stormRules.gather[0], 5);
+    const second = gather(storm, stormRules.gather[1], 60);
+    expect(storm.strength).toBeCloseTo(stormRules.gather[1], 5);
+    expect(storm.strength).toBeLessThan(stormRules.grounds);
+    expect(first.strikes + second.strikes).toBe(0);
+    expect(second.thunder.length).toBeGreaterThanOrEqual(2);
+    for (const d of second.thunder) expect(d).toBeGreaterThanOrEqual(1200);
+    gather(storm, 0, stormRules.rollOut);
+    expect(storm.strength).toBe(0);
+  });
+
+  it('darkens before it rains much', () => {
+    const weather = new Weather(31);
+    weather.setting = 'clear';
+    weather.storm = stormRules.gather[0];
+    weather.update(1);
+    expect(weather.haze).toBeGreaterThan(0.2);
+    expect(weather.rain).toBe(0);
+    weather.storm = stormRules.gather[1];
+    weather.update(1);
+    expect(weather.rain).toBeGreaterThan(0);
+    expect(weather.rain).toBeLessThan(0.3);
+  });
+});
+

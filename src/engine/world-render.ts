@@ -1,7 +1,8 @@
 // Draws Mill Valley: terrain chunks with distance-based detail, roads, buildings and creeks
 // built per chunk as the camera approaches, an instanced forest, water, sky, clouds and the
 // airfield, race and harbor props.
-import { fenceMesh, helipadMesh } from '../world/models/mesozoic';
+import { exhibitSign, fenceMesh, helipadMesh } from '../world/models/mesozoic';
+import { parkLamps } from '../world/park-tour';
 import { cloudLayout, type Cloud } from '../gameplay/cloud-shadows';
 import {
   type AppBase,
@@ -26,7 +27,7 @@ import { addBuilding, addDetailedBuilding, lampHalo, lightPool, streetlightPool 
 import { addJunction, addRoad, addStream, edgePieces } from '../world/road-mesh';
 import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
 import { triangulate } from '../world/triangulate';
-import { airfieldProps, launchProps, lookoutProps, mesozoicProps, stableProps } from '../world/solids';
+import { airfieldProps, launchProps, lookoutProps, mesozoicProps, signFoot, stableProps } from '../world/solids';
 import { dockModel } from '../world/dock';
 import { Forest, treeKinds, type TreeKind } from '../world/trees';
 import { hash } from '../world/trees';
@@ -763,6 +764,14 @@ export class WorldRenderer {
     const groundAt = (x: number, z: number) => this.world.terrain.heightAt(x, z);
     const mesh = fenceMesh(park.fences, groundAt).append(helipadMesh(park.helipads, groundAt));
     for (const p of mesozoicProps(park, groundAt)) mesh.append(placed(propModel(p.kind), p.x, p.y, p.z, p.yaw));
+    // The exhibit signs, and the road lamps' posts and hoods (their bulbs are switched, in park-lights.ts).
+    for (const e of park.exhibits ?? []) mesh.append(placed(exhibitSign(e.name), e.x, signFoot(e, groundAt), e.z, e.yaw));
+    for (const l of parkLamps(this.world, park))
+      if (l.zone === 'road') {
+        const top = l.y - 0.14;
+        mesh.box(l.x, (l.ground - 0.2 + top) / 2, l.z, 0.1, top - l.ground + 0.2, 0.1, 0x2c3a30);
+        mesh.box(l.x, l.y + 0.17, l.z, 0.36, 0.08, 0.36, 0x2c3a30);
+      }
     this.root.addChild(meshEntity(this.app.graphicsDevice, 'Mesozoic Mountain', mesh));
   }
 
