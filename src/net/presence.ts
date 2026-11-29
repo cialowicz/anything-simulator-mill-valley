@@ -208,6 +208,18 @@ function gunAim(v: unknown): { ga?: [number, number] } {
   return Array.isArray(v) && v.length === 2 && ok(v[0], 3) && ok(v[1], 1.5) ? { ga: [v[0], v[1]] } : {};
 }
 
+/**
+ * Whether a pose is due after a frame of `dt` s, `timer` s since the last: `presenceRules.rate` a
+ * second on average, the rest of a frame carried over (reset to 0, it fell to 10 a second at 30
+ * frames a second), but never more than one at once after a hitch.
+ */
+export function poseDue(timer: number, dt: number): { send: boolean; timer: number } {
+  const every = 1 / presenceRules.rate;
+  const t = timer + dt;
+  if (t < every - 1e-9) return { send: false, timer: t };
+  return { send: true, timer: Math.min(t - every, every * 0.5) };
+}
+
 /** The pose in `v` with only its known fields, or null if it isn't one. */
 export function parsePose(v: unknown): NetPose | null {
   const p = parseKind(v);

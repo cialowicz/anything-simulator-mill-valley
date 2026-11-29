@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../../src/gameplay/vehicles';
-import { PoseTrack, ServerClock, allyOf, blendPose, parseLook, parsePose, playerColor, playerColors, playerStatus, presenceRules, statusIcons, type FootPose, type RidePose, type SeatPose } from '../../src/net/presence';
+import { PoseTrack, ServerClock, allyOf, blendPose, parseLook, parsePose, poseDue, playerColor, playerColors, playerStatus, presenceRules, statusIcons, type FootPose, type RidePose, type SeatPose } from '../../src/net/presence';
 
 const foot = (x: number, z: number, yaw = 0, extra: Partial<FootPose> = {}): FootPose => ({
   k: 'foot',
@@ -141,6 +141,26 @@ describe('checking an update', () => {
       expect(name in specs, name).toBe(false);
       expect(specs[name as keyof typeof specs], name).toBeUndefined();
     }
+  });
+
+  // The timer went back to 0 on each send, dropping the rest of the frame: at 30 frames a
+  // second a pose went every third frame, 10 a second, and others ran out of motion to blend.
+  it('sends 15 poses a second at 30 or 60 frames a second, without bursting after a hitch', () => {
+    for (const fps of [30, 60, 45]) {
+      let timer = 0,
+        sent = 0;
+      for (let f = 0; f < fps * 10; f++) {
+        const next = poseDue(timer, 1 / fps);
+        timer = next.timer;
+        if (next.send) sent++;
+      }
+      expect(sent / 10, `${fps} fps`).toBeGreaterThan(presenceRules.rate - 1);
+      expect(sent / 10, `${fps} fps`).toBeLessThanOrEqual(presenceRules.rate + 0.5);
+    }
+    // A half-second hitch sends one, and the next frame doesn't send another at once.
+    const hitch = poseDue(0, 0.5);
+    expect(hitch.send).toBe(true);
+    expect(poseDue(hitch.timer, 1 / 60).send).toBe(false);
   });
 
   it('accepts every vehicle in the game, whose ids are camelCase like roadBike', () => {

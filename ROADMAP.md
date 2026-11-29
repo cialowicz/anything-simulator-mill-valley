@@ -201,6 +201,7 @@
   - A model named "constructor" in another player's update no longer counts as a vehicle.
   - A page that stalls for a few seconds no longer tears down the shared town and builds its own for a frame.
   - A batch of blast hits in the shared town can no longer go over the server's 4 KB limit and drop the connection.
+  - Your device sends its 15 poses a second at any frame rate, instead of 10 at 30 frames a second.
 
 ## In progress
 
