@@ -193,6 +193,26 @@ describe('swinging', () => {
     expect(game.shots.filter((s) => s.weapon === 'web')).toHaveLength(0);
   });
 
+  // The line stayed on through a drive, and yanked him back to its anchor when he got out.
+  it('lets go of the line when he gets into a car', () => {
+    const { game } = town();
+    game.lookPitch = 0.5;
+    run(game, 0.5, trigger);
+    expect(game.walker.swing).toBeTruthy();
+    const door = game.entryPoint('maluch', -1);
+    Object.assign(game.walker, { ...door, y: game.world.ground(door.x, door.z, 1e4).y, vy: 0 });
+    game.interact();
+    expect(game.mode).toBe('maluch');
+    expect(game.walker.swing).toBeNull();
+    run(game, 2, new Set(['KeyW']));
+    run(game, 3, new Set(['Space']));
+    game.interact();
+    expect(game.mode).toBe('foot');
+    run(game, 0.5);
+    const car = game.entry('maluch')!.physics.body.position;
+    expect(Math.hypot(game.walker.x - car.x, game.walker.z - car.z)).toBeLessThan(4);
+  });
+
   it('keeps his speed when he lets go, lands unhurt, and swings again from the air', () => {
     const { game } = town();
     game.lookPitch = 0.5;

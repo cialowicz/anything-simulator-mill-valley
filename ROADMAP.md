@@ -181,6 +181,7 @@
   - [Startup failures](specs/41-menus.md#loading) say what went wrong with a **Try again** button, and an error during play raises a banner instead of leaving a frozen picture.
   - [Horses](specs/44-horses.md#riding): a fast trip the game refuses no longer throws you off.
   - Changing hero drops whatever Mr. Hangreen was holding, instead of leaving it hanging in the air.
+  - Getting into a vehicle ends a web swing, flight, glide or grapple and drops what Mr. Hangreen holds ([superheroes](specs/37-superheroes.md#every-hero)).
 
 ## In progress
 
