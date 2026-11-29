@@ -265,6 +265,7 @@ The town's own vehicles (your fleet, parked around town) are shared too.
 Every device stays in the shared town however hard its player plays. Holding a gun, firing a chain gun or a Vulcan, and blowing things up all stay well inside the server's 60 messages a second.
 
 - **One batch of town events per update.** What you do to the town goes out at most 15 times a second, with your pose, as one message of up to 20 events. More waits for the next batch.
+- **Batches fit.** A batch stays under the server's 4 KB limit too: what doesn't fit waits for the next, and hits are sent to the centimeter.
 - **Aiming is sent 4 times a second.** A gun held up at people (they put their hands up for 3 s) goes out at most every 0.25 s, the newest aim only.
 - **Gunshots' alarms are merged.** Alarms within 30 m of each other in one batch go out as one, with the biggest radius. A batch has at most 4.
 - **Snapshots never stall.** A device takes in each snapshot before getting the next, so a slow device gets fewer, never a backlog. Its "taken in" is never dropped by the limit, even from a device that sends too much, so it can't be left waiting for a snapshot that never comes.

@@ -87,6 +87,8 @@ export class TownOutbox {
   /** The next batch to send at `now`, at most `batch` events. */
   flush(now: number): TownEvent[] {
     const out = this.queue.splice(0, outboxRules.batch);
+    // Under the server's limit (it closes the socket past it): what doesn't fit waits its turn.
+    while (out.length > 1 && JSON.stringify({ t: 'town', list: out }).length >= outboxRules.maxBytes) this.queue.unshift(out.pop()!);
     if (this.aim && now - this.aimSent >= outboxRules.aimEvery - 1e-9 && out.length < outboxRules.batch) {
       out.push(this.aim);
       this.aim = null;
