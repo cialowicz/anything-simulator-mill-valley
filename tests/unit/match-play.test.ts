@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MatchPlay, matchPlayRules } from '../../src/gameplay/match-play';
+import { MatchPlay, matchPlayRules, pvpHit } from '../../src/gameplay/match-play';
+import { matchRules } from '../../src/net/match';
 import type { ArenaGeometry } from '../../src/gameplay/arena';
 import { healthRules } from '../../src/gameplay/simulation';
 import { dt, testGame } from './helpers';
@@ -27,6 +28,23 @@ const run = (game: ReturnType<typeof testGame>, play: MatchPlay, seconds: number
     play.step(dt);
   }
 };
+
+// The RPG's 450 went over the server's 200 and was dropped (a near miss hurt, a direct hit
+// didn't), and a car's guns reported as a pistol were range-checked at 140 m, not 300.
+describe('a hit on another player, as sent', () => {
+  it('is never more than the server takes, and a vehicle’s guns count as the vehicle’s', () => {
+    const game = testGame({}, [{ id: 'maluch', model: 'maluch', x: 4, z: 0, yaw: 0 }, { id: 'bmx', model: 'bmx', x: -4, z: 0, yaw: 0 }]);
+    game.resume();
+    expect(pvpHit(game, 450, 'rpg')).toEqual({ n: matchRules.maxDamage, w: 'rpg' });
+    expect(pvpHit(game, 20, 'pistol')).toEqual({ n: 20, w: 'pistol' });
+    Object.assign(game.walker, game.entryPoint('maluch', -1));
+    game.interact();
+    expect(game.mode).toBe('maluch');
+    expect(pvpHit(game, 14, 'pistol')).toEqual({ n: 14, w: 'vehicle' });
+    expect(pvpHit(game, 12, 'shotgun')).toEqual({ n: 12, w: 'vehicle' });
+    expect(matchRules.ranges.vehicle).toBeGreaterThan(matchRules.ranges.pistol);
+  });
+});
 
 describe('playing a match on this device', () => {
   it('starts you at your team spawn with full health and every magazine loaded', () => {

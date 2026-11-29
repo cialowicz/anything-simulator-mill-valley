@@ -6,6 +6,7 @@ import type { Team } from '../net/lobby';
 import type { ArenaGeometry, Spawn } from './arena';
 import { healthRules, type Simulation } from './simulation';
 import { webRules } from './web';
+import { matchRules } from '../net/match';
 
 export const matchPlayRules = {
   /** Seconds outside the arena before you're knocked out. */
@@ -13,6 +14,16 @@ export const matchPlayRules = {
   /** Seconds a hit counts toward who knocked you out. */
   credit: 10,
 };
+
+/**
+ * A hit on another player as this device sends it: never more than the server takes from one
+ * hit (the RPG's would be refused whole), and a gun fired from a vehicle (not the pistol from a
+ * bike or a horse) as the vehicle's, with the vehicle's reach.
+ */
+export function pvpHit(sim: Simulation, n: number, w: string) {
+  const guns = ['pistol', 'shotgun', 'rifle', 'rpg'];
+  return { n: Math.min(matchRules.maxDamage, n), w: sim.current && !sim.rider && guns.includes(w) ? 'vehicle' : w };
+}
 
 export class MatchPlay {
   private arena: ArenaGeometry | null = null;

@@ -194,6 +194,7 @@
   - [Recruits](specs/29-police.md#recruits) and officers going back to their post slide along walls instead of walking through them.
   - New monsters and wildlife turn up behind you or far off, never close in front, and sea life never right beside a diver.
   - [Co-op](specs/31-multiplayer.md#co-op): the host's **New story** now sticks, instead of devices merging their old progress back.
+  - [Matches](specs/31-multiplayer.md#matches): an RPG direct hit now counts on another player, and a vehicle's guns reach as far as a vehicle's should.
 
 ## In progress
 

@@ -45,7 +45,7 @@ import { carChoices, loadCar, saveCar } from '../gameplay/your-car';
 import { gunOf, ridesInView, specs, type ModelId } from '../gameplay/vehicles';
 import { townSystems } from '../gameplay/town-setup';
 import { SharedTown } from '../net/shared-town';
-import { MatchPlay } from '../gameplay/match-play';
+import { MatchPlay, pvpHit } from '../gameplay/match-play';
 import { HelpUp } from '../gameplay/help-up';
 import { arenaGeometry, type ArenaGeometry } from '../gameplay/arena';
 import { FlagMarkers } from './flags';
@@ -946,7 +946,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       game.rivals = {
         targets: (x, z, range) =>
           remotes.rivalTargets(x, z, range, (to, n, push, w) =>
-            client.send({ t: 'pvp', to, n, push: [clamp(push.x, -50, 50), clamp(push.z, -50, 50)], w }),
+            client.send({ t: 'pvp', to, ...pvpHit(game, n, w), push: [clamp(push.x, -50, 50), clamp(push.z, -50, 50)] }),
           ),
       };
     } else if (!on && matchPlay.active) {
