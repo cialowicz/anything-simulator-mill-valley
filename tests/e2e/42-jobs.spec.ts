@@ -195,7 +195,7 @@ test("Chief Ruiz's fire: the fire engine's lights and siren, and its water canno
     const car = game.car!;
     car.place(game.world, fire.x + Math.sin(yaw) * 29, fire.z + Math.cos(yaw) * 29, yaw);
     game.lookYaw = 0;
-    game.lookPitch = 0.1;
+    game.lookPitch = 0;
   });
   await advanceTime(page, 500);
   const hot = await heat();

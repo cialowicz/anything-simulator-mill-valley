@@ -4,6 +4,7 @@
 import { type AppBase, Color, Entity, type Mesh, Vec3 } from 'playcanvas';
 import { MeshData } from '../world/lowpoly';
 import type { Shot } from '../gameplay/simulation';
+import { turretWeapons } from '../gameplay/turrets';
 import { glowMaterial, meshEntity, toMesh } from './meshes';
 
 interface Effect {
@@ -116,15 +117,27 @@ export class Effects {
     }
   }
 
-  /** A burst of the fire engine's water: droplets arcing from the nozzle to where it lands, and a splash. */
-  water(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }) {
-    const flight = 0.7;
+  /**
+   * A burst of the fire engine's water, in the air `flight` s: a thick stream of droplets that
+   * spread as they arc to where it lands, and a splash as they get there.
+   */
+  water(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }, flight: number) {
+    const t = Math.max(0.15, flight);
+    // The pull that lands them on time: the sim's arc is sped up, so it falls harder.
+    const pull = 9.8 / turretWeapons.water.pace ** 2;
     for (let i = 0; i < 3; i++) {
-      const r = () => (this.random() - 0.5) * 0.8;
-      const velocity = new Vec3((to.x - from.x) / flight + r(), (to.y - from.y) / flight + 0.5 * 9.8 * flight + r(), (to.z - from.z) / flight + r());
-      this.add(this.meshes.drop, new Vec3(from.x, from.y, from.z), flight, 0.16 + this.random() * 0.1, 0.4, false, { velocity, gravity: 9.8 });
+      // Each strays a little as it goes, up to about 1 m by the time it lands.
+      const r = () => ((this.random() - 0.5) * 1.8) / t;
+      const velocity = new Vec3((to.x - from.x) / t + r(), (to.y - from.y) / t + 0.5 * pull * t + r() * 0.5, (to.z - from.z) / t + r());
+      this.add(this.meshes.drop, new Vec3(from.x, from.y, from.z), t, 0.22 + this.random() * 0.14, 2.2, false, { velocity, gravity: pull });
     }
-    if (this.random() < 0.4) this.add(this.meshes.splash, new Vec3(to.x, to.y + 0.2, to.z), 0.45, 0.6, 2.2, false);
+    if (this.random() < 0.5) {
+      const r = () => (this.random() - 0.5) * 5;
+      const splash = this.add(this.meshes.splash, new Vec3(to.x + r(), to.y + 0.25, to.z + r()), 0.55, 0.9, 2.6, false);
+      // Not before the water gets there.
+      splash.enabled = false;
+      this.live[this.live.length - 1].age = -t;
+    }
   }
 
   /** Keeps one rocket entity per rocket in flight, with a puff of smoke trailing each. */
@@ -208,6 +221,9 @@ export class Effects {
   update(dt: number) {
     for (const e of this.live) {
       e.age += dt;
+      // Waiting its turn.
+      if (e.age < 0) continue;
+      e.entity.enabled = true;
       const t = e.age / e.life;
       if (e.light !== undefined) {
         e.entity.light!.intensity = e.light * Math.max(0, 1 - t) ** 2;

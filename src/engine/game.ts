@@ -1103,7 +1103,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       }
       // The fire engine's water: a stream of droplets arcing out, splashing where it lands.
       if (shot.weapon === 'water') {
-        effects.water(shot.from, shot.to);
+        effects.water(shot.from, shot.to, shot.time ?? 0.7);
         continue;
       }
       // A hand gun's flash starts at its drawn muzzle (in first person the hero isn't drawn).

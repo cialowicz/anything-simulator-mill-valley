@@ -368,7 +368,7 @@ People around town have work for you, any time and as often as you like. Someone
 | --- | --- | --- |
 | **Taxi** | Lou, at the gas station nearest downtown | Five fares. Pick each one up at the curb in a car with a passenger seat, and drop them at a café, school, park or other place in town before the time runs out. |
 | **Ambulance** | Dana, at the fire station downtown | Three calls. Reach a hurt hiker at a park or trail, stop beside them, and drive them back to Dana. |
-| **Fires** | Chief Ruiz, beside Dana | Take the fire engine to a brush fire. Its water cannon on the roof turns to where you look: hold the click to spray, and arc the water onto every burning patch until it's out. |
+| **Fires** | Chief Ruiz, beside Dana | Take the fire engine to a brush fire. Its water cannon on the roof turns to where you look: hold the click to spray, and arc the water onto every burning patch until it's out. The stream reaches about 100 m: aim higher to reach farther. |
 | **Seaplane tours** | Captain Mara, on the seaplane base's dock | Three tours. Board a floatplane with room for the tourists, fly low past three sights, and land back at the dock. |
 | **Cargo drops** | Jo, beside the C-130 at Richardson Bay Airfield | Three drops. Fly over the drop zone with the ramp open (**B**) and press **F** to push a crate out. Drop from at least 120 m up, or the parachute can't open in time. The closer it lands, the more stars. |
 | **The sergeant's missions** | Sergeant Ortiz, at the police station's door | One at a time, in turn. **Getaway:** wreck or box in a robber's car before it reaches its hideout. **Escort:** guard an armored van to the bank, past a pack of zombies. **Roadblock:** park across a speeder's road before it gets there. |

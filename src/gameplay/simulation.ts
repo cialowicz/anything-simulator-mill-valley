@@ -340,6 +340,8 @@ export interface Shot {
   from: V3;
   to: V3;
   hit: Target['kind'] | 'world' | null;
+  /** Seconds it's in the air, for what arcs there (the fire engine's water). */
+  time?: number;
 }
 
 /** NPC systems the simulation steps and collides with. */
@@ -3666,32 +3668,16 @@ export class Simulation {
       return { from, dir: b.orientation.rotate(new V3(g.x, g.y, g.z)).normalize() };
     };
     if (t.weapon === 'water') {
-      // The water cannon: a burst of water every so often, wetting where it lands. It puts out
-      // fires and burning vehicles, and hurts nobody.
+      // The water cannon: a burst of water every so often. It wets where it lands once it gets
+      // there, putting out fires and burning vehicles, and hurts nobody.
       const w = turretWeapons.water;
       while (c.reload <= 1e-9) {
         c.reload += w.rate;
         const { from, dir } = fire();
-        // It arcs down to the ground, so the cannon's pitch sets how far it reaches; anything in
-        // the way on the chord there catches it.
-        let at = from,
-          v = dir.scale(w.speed),
-          land: V3 | null = null;
-        for (let k = 0; k < 60 && !land; k++) {
-          const next = at.addScaled(v, 0.05);
-          v = new V3(v.x, v.y - 9.8 * 0.05, v.z);
-          const ground = this.world.ground(next.x, next.z, next.y + 1).y;
-          if (next.y <= ground) land = new V3(next.x, ground, next.z);
-          at = next;
-        }
-        land ??= at;
-        const chord = land.sub(from);
-        const block = this.raycast(from, chord.normalize(), chord.length());
-        if (block) land = block.point;
-        this.fires?.douse(land, w.radius, w.rate);
-        for (const e of this.vehicles)
-          if (e.burning !== undefined && Math.hypot(e.physics.body.position.x - land.x, e.physics.body.position.z - land.z) < w.radius + 2) e.burning = undefined;
-        this.shots.push({ weapon: 'water', from, to: land, hit: null });
+        const { at, time } = this.waterArc(from, dir.scale(w.speed));
+        const flight = time * w.pace;
+        this.spray.push({ at, left: flight });
+        this.shots.push({ weapon: 'water', from, to: at, hit: null, time: flight });
       }
       return;
     }
@@ -3723,6 +3709,64 @@ export class Simulation {
       b.velocity = b.velocity.addScaled(dir, -0.35);
     }
     this.npcs?.alarm?.(b.position.x, b.position.z, 60);
+  }
+
+  /** Bursts of the fire engine's water still in the air: where each comes down, and in how long. */
+  private spray: { at: V3; left: number }[] = [];
+
+  /**
+   * Where water thrown from `from` at `velocity` comes down, and how long its arc takes: on the
+   * ground, or on whatever stands in the arc's way, a wall, a vehicle or a person.
+   */
+  private waterArc(from: V3, velocity: V3) {
+    const step = 0.05;
+    // Everything near the arc's vertical plane, which is all it can meet.
+    const flat = Math.hypot(velocity.x, velocity.z) || 1;
+    const ux = velocity.x / flat,
+      uz = velocity.z / flat;
+    const targets = this.targetsNear(from.x, from.z, 150).filter((t) => {
+      const dx = t.x - from.x,
+        dz = t.z - from.z;
+      return dx * ux + dz * uz > -t.radius && Math.abs(dx * uz - dz * ux) <= t.radius + 0.5;
+    });
+    let at = from,
+      v = velocity;
+    for (let k = 0; k < 160; k++) {
+      const next = at.addScaled(v, step);
+      v = new V3(v.x, v.y - gravity * step, v.z);
+      const chord = next.sub(at);
+      const length = chord.length();
+      const dir = chord.scale(1 / (length || 1));
+      let hit = length + 1;
+      for (const t of targets) hit = Math.min(hit, rayCylinder(at, dir, t) ?? Infinity);
+      // The ground and walls, every half meter along this piece of the arc.
+      const pieces = Math.max(1, Math.ceil(length / 0.5));
+      for (let i = 1; i <= pieces; i++) {
+        const s = (length * i) / pieces;
+        if (s > hit) break;
+        const p = at.addScaled(dir, s);
+        const ground = this.world.ground(p.x, p.z, p.y + 0.5).y;
+        if (p.y <= ground) return { at: new V3(p.x, ground, p.z), time: (k + i / pieces) * step };
+        if (this.world.solid(p.x, p.z, 0.05, p.y - 0.05, p.y + 0.05)) return { at: p, time: (k + i / pieces) * step };
+      }
+      if (hit <= length) return { at: at.addScaled(dir, hit), time: (k + hit / (length || 1)) * step };
+      at = next;
+    }
+    return { at, time: 160 * step };
+  }
+
+  /** The fire engine's water arriving: fires where it lands cool, and burning vehicles there stop. */
+  private stepSpray(dt: number) {
+    if (!this.spray.length) return;
+    const w = turretWeapons.water;
+    for (const drop of this.spray) {
+      drop.left -= dt;
+      if (drop.left > 0) continue;
+      this.fires?.douse(drop.at, w.radius, w.rate);
+      for (const e of this.vehicles)
+        if (e.burning !== undefined && Math.hypot(e.physics.body.position.x - drop.at.x, e.physics.body.position.z - drop.at.z) < w.radius + 2) e.burning = undefined;
+    }
+    this.spray = this.spray.filter((d) => d.left > 0);
   }
 
   /** A gunship's rocket pods: one rocket along the nose while F is held, left and right in turn. */
@@ -4470,6 +4514,7 @@ export class Simulation {
       this.binoculars = 0;
     }
     this.flyRockets(dt);
+    this.stepSpray(dt);
     this.stepWingblades(dt);
     this.stepFlying(dt);
     this.burn(dt);
