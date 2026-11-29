@@ -140,6 +140,24 @@ describe('smash, pound and throw', () => {
     expect(game.health).toBe(100);
   });
 
+  it('ends a dive in deep water, so his next hop is no pound', () => {
+    // A bay west of x = 30, land east of it.
+    const { game } = town({ height: (x) => (x < 30 ? -10 : 0), waterLevel: 0 });
+    game.choose(2);
+    Object.assign(game.walker, { y: 20, vy: 0 });
+    run(game, 0.1);
+    run(game, dt, ['Mouse0']);
+    run(game, 2);
+    expect(game.walker.swimming).toBe(true);
+    expect(game.pounds).toHaveLength(0);
+    Object.assign(game.walker, { x: 40, y: 0, swimming: false });
+    run(game, 0.2);
+    run(game, 0.1, ['Space']);
+    run(game, 2);
+    expect(game.walker.airborne).toBe(false);
+    expect(game.pounds).toHaveLength(0);
+  });
+
   it('lifts a car in front over his head, and throws it along the crosshair', () => {
     const { game } = town({}, { x: 0, z: -3 });
     game.choose(3);

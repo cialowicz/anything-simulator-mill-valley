@@ -211,6 +211,39 @@ describe('swimming and diving', () => {
   });
 });
 
+describe('falling into the water', () => {
+  // The swim began on the water's depth alone: stepping off a dock or a cliff over deep water
+  // put you at the surface at once, and C sank you through the air.
+  it('falls from a height over deep water, splashes in unhurt, and swims once there', () => {
+    const game = swimmer();
+    Object.assign(game.walker, { x: 60, z: 0, y: 8 });
+    hold(game, ['KeyC'], 0.5);
+    expect(game.walker.swimming).toBe(false);
+    expect(game.walker.airborne).toBe(true);
+    expect(game.walker.y).toBeGreaterThan(5);
+    expect(game.walker.y).toBeLessThan(7.5);
+    hold(game, [], 2);
+    expect(game.walker.swimming).toBe(true);
+    expect(game.walker.y).toBeCloseTo(-1.25, 1);
+    expect(game.health).toBe(100);
+    expect(game.splashes).toHaveLength(1);
+    expect(game.splashes[0].speed).toBeGreaterThan(3);
+  });
+
+  it('jumps off the end of a quay and drops to the water', () => {
+    const world = flatWorld({ height: (x) => (x < 50 ? 3 : -5), waterLevel: 0 });
+    const game = new Simulation(world, testLayout([{ id: 'maluch', model: 'maluch', x: 12, z: 0, yaw: 0 }]));
+    game.resume();
+    Object.assign(game.walker, { x: 49.8, z: 0, y: 3, yaw: -Math.PI / 2 });
+    hold(game, ['KeyW'], 0.4);
+    expect(game.walker.x).toBeGreaterThan(50);
+    expect(game.walker.swimming).toBe(false);
+    expect(game.walker.y).toBeGreaterThan(0);
+    hold(game, [], 1.5);
+    expect(game.walker.swimming).toBe(true);
+  });
+});
+
 describe('climbing out', () => {
   /** A quay `top` m above the water west of x = 50, 5 m of water east of it; a dock 0.45 m up over the water along z = 0 from x = 60 to 80. */
   function quay(top = 0.45) {
