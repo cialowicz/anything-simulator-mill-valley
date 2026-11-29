@@ -196,6 +196,7 @@
   - [Co-op](specs/31-multiplayer.md#co-op): the host's **New story** now sticks, instead of devices merging their old progress back.
   - [Matches](specs/31-multiplayer.md#matches): an RPG direct hit now counts on another player, and a vehicle's guns reach as far as a vehicle's should.
   - A dropped connection mid-match no longer respawns you at full health.
+  - Teams stay as they are once a capture the flag game has started.
 
 ## In progress
 

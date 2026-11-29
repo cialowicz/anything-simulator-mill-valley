@@ -54,7 +54,7 @@ When the host leaves, or the host's seat is freed after 60 seconds away, the pla
 
 - **Changing the type** to capture the flag puts each player on the smaller team, in the order they joined. Ties go to Red.
 - **Joining a capture-the-flag game** also puts you on the smaller team.
-- **Players can switch teams themselves** while in the lobby.
+- **Players can switch teams themselves** while in the lobby, not once the game has started (nor can the host shuffle them then).
 - **Shuffle** deals the players out to Red and Blue at random, as evenly as possible.
 - **Downtown Mill Valley** is the arena until the host picks another. The arena is kept when the type changes.
 
