@@ -2,6 +2,7 @@
 // which cry a townsperson, an animal or a monster lets out. sound.ts plays them.
 import type { SampleName } from './samples';
 import type { Call, Species } from '../gameplay/animals';
+import type { DinoCall } from '../gameplay/dinosaurs';
 import type { MonsterKind } from '../gameplay/monsters';
 import type { PersonLook } from '../world/models';
 
@@ -67,6 +68,30 @@ export function animalCall(species: Species, what: Call['what'] | 'howl'): Voice
       return { sample: 'coyote', level: 0.6, pitch: 1, range: 90 };
     case 'lion':
       return { sample: 'lion', level: what === 'hurt' ? 0.6 : 0.75, pitch: what === 'hurt' ? 1.15 : 1, range: 120 };
+  }
+}
+
+/** A dinosaur's recorded call, or null for those made in code (the honk, stamps and footfalls). */
+export function dinoVoice(what: DinoCall['what']): Voice | null {
+  switch (what) {
+    case 'roar':
+      return { sample: 'dinoRoar', level: 0.95, pitch: 0.92, range: 400 };
+    case 'growl':
+      return { sample: 'dinoGrowl', level: 0.6, pitch: 1, range: 150 };
+    case 'bellow':
+      return { sample: 'dinoBellow', level: 0.8, pitch: 1, range: 400 };
+    case 'grunt':
+      return { sample: 'dinoBellow', level: 0.4, pitch: 1.3, range: 150 };
+    case 'snarl':
+      return { sample: 'dinoSnarl', level: 0.75, pitch: 1, range: 150 };
+    case 'screech':
+      return { sample: 'dinoScreech', level: 0.7, pitch: 1.1, range: 200 };
+    case 'shriek':
+      return { sample: 'dinoShriek', level: 0.85, pitch: 1, range: 300 };
+    case 'chirp':
+      return { sample: 'dinoShriek', level: 0.25, pitch: 1.7, range: 80 };
+    default:
+      return null;
   }
 }
 

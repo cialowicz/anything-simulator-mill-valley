@@ -49,7 +49,7 @@ All three wear the park's markings, our own: three slanting red claw marks along
 | Raptor Pen | The south slope | Raptors |
 
 - Each is ringed by a **4 m electric fence**: posts, five wires and yellow warning plates, following the ground. It's solid to vehicles and people on foot, with no gaps. No trees grow within 3 m of it.
-- Paddocks keep clear of paved roads, buildings, the summit's jet pack rack, viewpoints and golden acorns.
+- **No fence crosses a path.** Paddocks keep at least 5 m clear of every road, fire track, path and trail on the island, so while the fences are live you can walk or drive any of them past the pens. They also keep clear of buildings, the summit's jet pack rack, viewpoints and golden acorns.
 - The hum of a live fence, and switching the power off, come with the storm (phase 5).
 
 **Shelters** (ranger huts and watchtowers you can hide in) come with the predators (phase 4). Nothing can reach you inside a hut with its door shut.
@@ -58,10 +58,12 @@ All three wear the park's markings, our own: three slanting red claw marks along
 
 They're the park's own, the same ones in the same paddocks every time. They move only while someone is within 600 m of the island. Alone they're this device's; on the home network, the server's, for everyone.
 
-- **They stay in their paddocks** while the fences are live, and never walk through one.
+- **They stay in their paddocks** while the fences are live, and never walk through one, in either direction.
+- **With the power out, they all get out.** Every penned dinosaur breaks out just outside its fence, never within 40 m of a player, and roams there. When the power returns, the plant eaters walk home by themselves; the T. rex and raptors have to be lured.
 - **They're solid.** Cars and people bump into them; you can walk under a brachiosaurus between its legs.
 - **Putting one to sleep.** Every weapon and superpower takes its toll, and a dinosaur that has taken enough lies down asleep for 30 seconds, then gets up as good as new. Big ones take far more. A dinosaur that's hit is annoyed: a gentle one moves away, a triceratops charges.
-- **Motion and sound** are made in code: each walks with a gait that keeps pace with its speed, and its calls are synthesized.
+- **Motion** is made in code: each walks with a gait that keeps pace with its speed.
+- **Calls are [recorded](10-sound.md#recorded-sounds):** the T. rex roars, and growls now and then as it prowls; raptors snarl and screech; a pteranodon shrieks; the big plant eaters bellow. A parasaurolophus' honk and the footfalls are synthesized, as are all of them until the recordings load.
 
 ### Plant eaters
 
@@ -78,11 +80,22 @@ They're the park's own, the same ones in the same paddocks every time. They move
 | --- | --- | --- | --- |
 | T. rex (12 m) | 1 | Hunts what moves or makes noise: someone walking within 45 m, a moving car within 90 m. Its footsteps shake the view. On foot, it picks you up in its jaws, shakes you and bites; a car it rams. At a fence it can't pass, it roars. | Stay still (it notices you only within 9 m, a parked car within 14 m), creep with **C**, or hide |
 | Raptors (human-sized) | 2 packs of 3 | Spot anyone in the open within 45 m, still or not. One comes slowly from in front while the others circle to your sides, then they all lunge. | Huts and towers |
-| Pteranodons | 3 | Circle the summit and ridges. Now and then one screeches, dives, carries off someone on foot and drops them. | Watch the sky; get in a car or a shelter |
+| Pteranodons | 3 | Patrol the summit and ridges. [Now and then one comes for someone on foot](#pteranodons). | Hear the shriek; shoot it, or get in a car or a shelter |
 | Compys (small) | 2 bands of 5 | Creep up on someone standing still and nip | Walk or run at them and they scatter |
 | Mosasaur (13 m) | 1 | Patrols the deep water off the island, takes swimmers and bumps boats | Stay out of the water |
 
 The paddocks hold the T. rex and raptors while the power is on; the pteranodons, compys and mosasaur roam free.
+
+### Pteranodons
+
+An attack always gives warning, and they're rare:
+
+1. **Circle.** It flies over to you, shrieks, and circles 20 m around you, about 13 m up, for 7 seconds, shrieking again every couple of seconds. This is your chance to shoot or hide.
+2. **Dive.** Then it shrieks once more and dives, carries you off and drops you.
+
+- **How often:** none comes for you in your first 30–60 seconds on the island. After one does, none comes for you again for 90–180 seconds. Only one at a time goes for each player.
+- **Shooting one:** any hit, while it's circling, diving or carrying you, scares it off. It drops you if it has you, flies away, and none comes for you for 3 minutes. Hit it enough and it falls asleep, like any dinosaur. Its whole wingspan counts as a hit.
+- **Hiding** in a car, hut or water calls it off.
 
 ### Shelters
 
@@ -118,10 +131,10 @@ Start it at the **ranger post** by the landing (the map board with the park's la
 | Step | What you do |
 | --- | --- |
 | Opening day | Visit the ranger huts by Brachiosaur Valley, Triceratops Flats and Stegosaur Ridge, in sunshine |
-| The storm | It breaks as you reach the third: the power fails, the fences drop, a tree comes down across Perimeter Road, and the T. rex comes out |
+| The storm | It breaks as you reach the third: the power fails, the fences drop, a tree comes down across Perimeter Road, and [every dinosaur gets out](#dinosaurs), the T. rex onto your road |
 | The crossing | Get to the generator at Fort McDowell |
 | The generator | Take the fuel can by the hut, fill it, prime it twice and throw three breakers (**E** each). Raptors close in. Each breaker lights a lamp on the post |
-| The round-up | The fences are live again, and the strays prowl just outside their own paddocks. Go to a paddock with its stray near and, at the fence, **E** throws a flare over it; the stray follows the flare home |
+| The round-up | The fences are live again, the plant eaters walk home, and the strays (T. rex and raptors) prowl just outside their own paddocks. Go to a paddock with its stray near and, at the fence, **E** throws a flare over it; the stray follows the flare home |
 | The radio | Restore the radio mast on the summit |
 | Camp Reynolds | Shelter in the camp's hut for 15 seconds while the storm blows itself out |
 | Dawn | The storm clears and your Apache waits above Point Blunt, kept for good |
@@ -145,7 +158,7 @@ Every phase works alone and on the home network. Others see you hidden in a hut,
 ## Limits
 
 - Dinosaurs are simulated and drawn only near players, so the town costs no more than before. Measure the page's memory on a touch screen before and after each phase.
-- Models are made in code ([low-poly look](07-low-poly-look.md)). Roars and thunder are synthesized, as the rain is, rather than adding audio files.
+- Models are made in code ([low-poly look](07-low-poly-look.md)). Thunder is synthesized, as the rain is. The dinosaurs' calls are short recordings, credited in [ASSET_CREDITS.md](../public/ASSET_CREDITS.md).
 
 ## Phases
 
@@ -167,10 +180,13 @@ Built in order, each with its checks; playtested together at the end.
 | Getting there | The landing is the island's only fast-travel place, on dry, level ground within 150 m of Ayala Cove's dock. The marina has a speedboat, bowrider and jet ski and is not a place. No Apache, and no Angel Island Barracks. |
 | Gate and garrisons | The gate stands across the road up from the cove, its opening wider than a Humvee. Each helipad is on level ground with an MD 500 on it, and each garrison has a ranger truck, a rescue truck and a watchtower. |
 | Vehicles | Two tour cars and a ranger truck wait within 60 m of the arrival, all in park paint. Each livery colors the body as the table says, wears the claw marks and badge, keeps the body's shape, and other paints are untouched. |
-| Paddocks | All five are on the island and dry, apart from each other, clear of paved roads, buildings, the jet pack rack, viewpoints and acorns. Fence runs join into a closed ring, each 6 m or shorter, solid to a car and to someone on foot, and no tree stands within 3 m. |
+| Paddocks | All five are on the island and dry, apart from each other, at least 5 m clear of every road, track, path and trail, and clear of buildings, the jet pack rack, viewpoints and acorns. Fence runs join into a closed ring, each 6 m or shorter, solid to a car and to someone on foot, and no tree stands within 3 m. |
 | Signs and props | The gate reads MESOZOIC MOUNTAIN. Gate, watchtower and fence are well formed and in budget, and their colliders match what's drawn. |
 | Plant eaters (`dinosaurs.test.ts`) | Twelve in all, each in its own paddock, standing on the ground. After ten minutes of game time with a player at the fence, every one is still inside its paddock, and they have moved. With nobody near the island they rest. |
 | Temper (`dinosaurs.test.ts`) | A triceratops warns, then charges a player within 18 m, who is hurt and thrown; a car it hits is damaged. A stegosaurus swings at a player behind it, not in front. A brachiosaurus lowers its head to be fed. A predator nearby makes the parasaurolophus honk. |
+| Escapes (`dinosaurs.test.ts`, `park-story.test.ts`) | With the fences live, no dinosaur outside a pen walks into one. When the story cuts the power every penned dinosaur is outside its fence, none within 40 m of a player, and stays out; when it returns the plant eaters walk back in. |
+| Calls (`dino-sound.test.ts`) | Each state has its call; the T. rex growls as it prowls; a circling pteranodon shrieks again and again; every recorded call is a listed sample at a sensible level, pitch and range. |
+| Pteranodons (`predators.test.ts`) | One circles at least 5 s, shrieking, before it dives; none comes too soon after you arrive or after the last; only one at a time per player; a hit while circling or carrying sends it off, drops you and buys 3 minutes; hiding calls it off. |
 | Sleep (`dinosaurs.test.ts`) | Enough hits put a dinosaur to sleep, a brachiosaurus far more than a parasaurolophus; it wakes after 30 s with its strength back. One the park Apache brings down stays down until the park is reset. |
 | On the network (`dinosaurs.test.ts`) | The server's dinosaurs reach a player near the island, mirror onto their device where the server has them, and a hit there counts on the server. |
 | Predators (`predators.test.ts`) | The T. rex notices a moving player but not a still or hidden one, picks one up and bites, rams a car, can't pick up anyone too heavy, and roars at its fence. Raptors flank before they strike. A pteranodon carries someone off and drops them, not from shelter. Compys nip someone still and run from someone running. The mosasaur takes a swimmer and stays in deep water. |

@@ -213,7 +213,7 @@ Angel Island is a dinosaur park.
 - **Get there** by fast travel to **Mesozoic Mountain Landing** at Ayala Cove (or by boat, or fly). The park gate stands on the road up from the cove.
 - **Tour cars** (yellow and green) and **ranger trucks** (tan with a red hood) wait at the landing. Look for the claw marks.
 - **Garrisons** at **Fort McDowell** and **Camp Reynolds** have a helicopter on a helipad, a watchtower, a ranger truck and a rescue Humvee.
-- **Five paddocks** are fenced with tall electric fences. You can't drive or walk through them.
+- **Five paddocks** are fenced with tall electric fences. You can't drive or walk through them, and they stand clear of every road and trail, so you can travel the whole island past them while the power is on.
 - There's no town traffic, nobody parks there, and the monsters stay away.
 
 ### The dinosaurs
@@ -222,14 +222,14 @@ Angel Island is a dinosaur park.
 - **Triceratops** stamp a warning, then charge. **Stegosaurus** swing their tails at anyone behind them.
 - The **T. rex** hunts what moves. Freeze and it may lose you; creep with **C**. Its footsteps shake the ground. It picks up people and rams cars.
 - **Raptors** hunt in two packs: one comes from in front while the others sneak round your sides.
-- **Pteranodons** swoop down and carry you off. **Compys** creep up to nip you when you stand still. A **mosasaur** swims around the island: don't go in the water.
+- **Pteranodons** circle you, shrieking, before they swoop down and carry you off. Shoot one to scare it away, or get under cover. **Compys** creep up to nip you when you stand still. A **mosasaur** swims around the island: don't go in the water.
 - **Hide** in a ranger hut (**E** at its door) or climb a watchtower.
 - Your weapons only put dinosaurs to **sleep** for half a minute. The big ones take many hits.
 - **Settings → Blood and gore** turns off the cartoon blood.
 
 ### Blackout, the island story
 
-Start it at the **ranger post** by the landing. Tour the park, then the storm hits: the power fails and the fences drop. Get to Fort McDowell, fuel and start the generator, send the strays home (at their paddock's fence, **E** throws a flare over it), fix the radio on the summit and wait out the night at Camp Reynolds. Your reward is an **Apache** above Point Blunt, the one thing that can put a big dinosaur down for good. While the storm blows nothing can take off and boats can't cross. Honking scares raptors away. **X** twice gives up.
+Start it at the **ranger post** by the landing. Tour the park, then the storm hits: the power fails, the fences drop and every dinosaur gets out. Get to Fort McDowell, fuel and start the generator, send the strays home (at their paddock's fence, **E** throws a flare over it), fix the radio on the summit and wait out the night at Camp Reynolds. Your reward is an **Apache** above Point Blunt, the one thing that can put a big dinosaur down for good. While the storm blows nothing can take off and boats can't cross. Honking scares raptors away. **X** twice gives up.
 
 ### For junior rangers
 

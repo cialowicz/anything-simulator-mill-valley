@@ -24,7 +24,7 @@ import { personModel, randomLook } from '../world/models/people';
 /** What the game says as the story reaches each part. */
 const news: Record<string, string> = {
   tour: 'Welcome to Mesozoic Mountain! Your tour starts at the paddocks.',
-  crossing: '⚡ The power is out and the fences are down! Get to Fort McDowell.',
+  crossing: '⚡ The power is out and every dinosaur is loose! Get to Fort McDowell.',
   generator: 'You made it. Get the generator going!',
   roundup: 'The fences are live again! Lead the strays home.',
   radio: 'They’re all back. Now restore the radio on the summit.',

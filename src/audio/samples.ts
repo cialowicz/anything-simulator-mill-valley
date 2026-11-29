@@ -48,6 +48,13 @@ export const samples = {
   zombie: { rate: other, files: variants('zombie', 5) },
   brute: { rate: other, files: variants('brute', 3) },
   slime: { rate: other, files: variants('slime', 4) },
+  // Mesozoic Mountain's dinosaurs (specs/45-mesozoic-mountain.md#dinosaurs).
+  dinoRoar: { rate: other, files: variants('dino-roar', 3) },
+  dinoGrowl: { rate: other, files: variants('dino-growl', 1) },
+  dinoBellow: { rate: other, files: variants('dino-bellow', 1) },
+  dinoSnarl: { rate: other, files: variants('dino-snarl', 1) },
+  dinoScreech: { rate: other, files: variants('dino-screech', 1) },
+  dinoShriek: { rate: other, files: variants('dino-shriek', 2) },
 } satisfies Record<string, { rate: number; files: string[] }>;
 
 export type SampleName = keyof typeof samples;
@@ -109,6 +116,10 @@ export const sampleCredits = [
   'Seidhepriest',
   'Nox_Sound',
   'karlosdearma',
+  'febixaj5',
+  'dragon-studio',
+  'gsmsea',
+  'freesound_community',
 ];
 
 /** Which footsteps a surface takes; none in water. */

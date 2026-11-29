@@ -5,11 +5,12 @@
 import { mixFor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
 import { Picker, loops, pitchFor, samples, stepsOn, type LoopName, type SampleName } from './samples';
 import { impulse, toListener, type Vec } from './spatial';
-import { crashLayers, monsterCall, type Voice } from './events';
+import { crashLayers, dinoVoice, monsterCall, type Voice } from './events';
 import { shotHeard } from './remote-sound';
 import type { FxWeapon } from '../net/outbox';
 import type { Surface } from '../physics/world';
 import type { MonsterKind } from '../gameplay/monsters';
+import type { DinoCall } from '../gameplay/dinosaurs';
 import engineWorklet from './engine-worklet.ts?worker&url';
 import rainWorklet from './rain-worklet.ts?worker&url';
 
@@ -930,10 +931,15 @@ export class SoundSystem {
     this.tone(34, 0.6 * level, 1.8);
   }
 
-  /** A dinosaur's voice or footfall where it is, made here (specs/45-mesozoic-mountain.md#dinosaurs). */
-  dino(what: 'honk' | 'bellow' | 'grunt' | 'stamp' | 'swish' | 'roar' | 'screech' | 'chirp' | 'snarl' | 'step', at: Vec) {
+  /**
+   * A dinosaur's voice or footfall where it is (specs/45-mesozoic-mountain.md#dinosaurs): a
+   * recording, or made here for the honk and footfalls, and until the recordings load.
+   */
+  dino(what: DinoCall['what'], at: Vec) {
     const ctx = this.ctx;
     if (!ctx) return;
+    const recorded = dinoVoice(what);
+    if (recorded && this.recordings.has(recorded.sample)) return void this.voice(recorded, at);
     // Big voices carry.
     const level = attenuate(this.distanceTo(at), what === 'honk' || what === 'bellow' || what === 'roar' ? 400 : 150);
     if (level <= 0) return;
@@ -965,10 +971,10 @@ export class SoundSystem {
       voice('sawtooth', [95, 70, 82, 48], 2.4, 0.4, 600);
       voice('square', [61, 47, 54, 33], 2.4, 0.18, 400);
       this.burst(0.3 * level, 900, 1.8, 'bandpass');
-    } else if (what === 'screech') {
+    } else if (what === 'screech' || what === 'shriek') {
       voice('sawtooth', [900, 1500, 1100, 700], 0.8, 0.16, 3200);
       this.burst(0.12 * level, 2600, 0.6, 'bandpass');
-    } else if (what === 'snarl') {
+    } else if (what === 'snarl' || what === 'growl') {
       voice('sawtooth', [160, 120, 150, 90], 0.9, 0.25, 900);
     } else if (what === 'chirp') {
       voice('square', [1700, 2300, 1900], 0.18, 0.08, 4000);

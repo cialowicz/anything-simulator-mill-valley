@@ -136,23 +136,6 @@ describe('the predators', () => {
     expect(log).toContain(`bitten raptor ${predatorRules.raptor.bite}`);
   });
 
-  it('has a pteranodon dive, carry someone off and drop them, but not from shelter', () => {
-    for (const hidden of [false, true]) {
-      const dinos = make();
-      const ptero = of(dinos, 'ptero')[0];
-      only(dinos, [ptero]);
-      Object.assign(ptero, { state: 'fly', calm: 0 });
-      const { p, log } = visitor(ptero.home!.x + 40, ptero.home!.z);
-      p.hidden = hidden;
-      run(dinos, [p], 120, () => {
-        // While it holds them they go where it goes.
-        if (ptero.holding) Object.assign(p, { x: ptero.x, z: ptero.z, y: ptero.y - 2 });
-      });
-      expect(log.includes(`grab dino ${ptero.id}`), String(hidden)).toBe(!hidden);
-      if (!hidden) expect(log).toContain('drop');
-    }
-  });
-
   it('has compys nip someone standing still, and run from someone running at them', () => {
     const dinos = make();
     const compy = of(dinos, 'compy')[0];
@@ -200,11 +183,116 @@ describe('the predators', () => {
   it('poses each predator', () => {
     for (const species of ['rex', 'raptor', 'compy', 'ptero', 'mosa'] as const) {
       const model = dinoModel(species);
-      for (const state of ['graze', 'walk', 'hunt', 'lunge', 'hold', 'fly', 'dive', 'asleep', 'roar']) {
+      for (const state of ['graze', 'walk', 'hunt', 'lunge', 'hold', 'fly', 'circle', 'dive', 'flee', 'asleep', 'roar']) {
         const pose = dinoPose(model, { state, speed: state === 'hunt' ? 8 : 0, distance: 3, time: 2, since: 1 });
         for (const turn of Object.values(pose.joints)) expect(turn.every(Number.isFinite), `${species} ${state}`).toBe(true);
       }
     }
+  });
+});
+
+describe('the pteranodons', () => {
+  const r = predatorRules.ptero;
+  /** One or all of the pteranodons, ready, and someone out in the open below. */
+  function below(count = 1) {
+    const dinos = make();
+    const all = of(dinos, 'ptero').slice(0, count);
+    only(dinos, all);
+    const home = all[0].home!;
+    for (const d of all) Object.assign(d, { state: 'fly', calm: 0, x: home.x, z: home.z, y: 40 });
+    const { p, log } = visitor(home.x + 40, home.z);
+    let time = 0;
+    /** Runs on, carrying the player wherever whoever holds them goes. */
+    const go = (seconds: number, each?: (time: number) => void) =>
+      run(dinos, [p], seconds, () => {
+        time += 1 / 30;
+        const holder = all.find((d) => d.holding);
+        if (holder) Object.assign(p, { x: holder.x, z: holder.z, y: holder.y - 2 });
+        else p.y = 0;
+        each?.(time);
+      });
+    /** Runs on until `d` is in `state`. */
+    const until = (d: Dino, state: string) => {
+      for (let i = 0; i < 600 && d.state !== state; i++) go(0.5);
+      expect(d.state).toBe(state);
+    };
+    const hunting = () => all.filter((d) => d.prey === p.id && ['circle', 'dive', 'carry'].includes(d.state));
+    return { dinos, all, ptero: all[0], p, log, go, until, hunting };
+  }
+
+  it('circle you, shrieking, before they dive, carry you off and drop you', () => {
+    const { dinos, ptero, p, log, go } = below();
+    let circled = 0,
+      closest = Infinity,
+      dived = false,
+      shrieks = 0;
+    go(150, () => {
+      shrieks += dinos.calls.splice(0).filter((c) => c.what === 'shriek').length;
+      if (dived) return;
+      if (ptero.state === 'circle' && ptero.struck) {
+        circled += 1 / 30;
+        closest = Math.min(closest, Math.hypot(ptero.x - p.x, ptero.z - p.z));
+        expect(Math.hypot(ptero.x - p.x, ptero.z - p.z)).toBeLessThan(r.around * 1.8);
+        expect(ptero.y).toBeGreaterThan(p.y + 6);
+      }
+      if (ptero.state === 'dive') dived = true;
+    });
+    expect(circled).toBeGreaterThan(5);
+    expect(closest).toBeGreaterThan(8);
+    expect(shrieks).toBeGreaterThanOrEqual(2);
+    expect(log).toContain(`grab dino ${ptero.id}`);
+    expect(log).toContain('drop');
+  });
+
+  it('leave you alone at first, and long after each go', () => {
+    const { go, hunting } = below(3);
+    const starts: number[] = [];
+    let was = false;
+    go(700, (t) => {
+      const now = hunting().length > 0;
+      expect(hunting().length).toBeLessThanOrEqual(1);
+      if (now && !was) starts.push(t);
+      was = now;
+    });
+    expect(starts.length).toBeGreaterThanOrEqual(2);
+    expect(starts[0]).toBeGreaterThanOrEqual(r.first[0]);
+    for (let i = 1; i < starts.length; i++) expect(starts[i] - starts[i - 1]).toBeGreaterThanOrEqual(r.rest[0]);
+  });
+
+  it('are scared off by a hit, circling or carrying, and drop you', () => {
+    for (const state of ['circle', 'carry']) {
+      const { dinos, ptero, log, go, until, hunting } = below(3);
+      // The first of them to come, whichever it is.
+      for (let i = 0; i < 600 && !hunting().length; i++) go(0.5);
+      const d = hunting()[0] ?? ptero;
+      until(d, state);
+      dinos.hit(d, 10, { x: 1, z: 0 });
+      go(0.5);
+      expect(d.state, state).toBe('flee');
+      expect(d.holding).toBeNull();
+      if (state === 'carry') expect(log).toContain('drop');
+      let again = 0;
+      go(r.scared - 5, () => (again += hunting().length));
+      expect(again, state).toBe(0);
+    }
+  });
+
+  it('give up if you hide, and never come for anyone in shelter', () => {
+    const { ptero, p, log, go, until } = below();
+    until(ptero, 'circle');
+    p.hidden = true;
+    go(1);
+    expect(ptero.state).toBe('fly');
+    let came = 0;
+    go(400, () => (came += ptero.state === 'fly' || ptero.state === 'graze' ? 0 : 1));
+    expect(came).toBe(0);
+    expect(log.filter((l) => l.startsWith('grab'))).toEqual([]);
+  });
+
+  it('are easy to hit in the air, wings and all', () => {
+    const { dinos, ptero } = below();
+    const targets = dinos.targets(ptero.x, ptero.z, 30).filter((t) => t.ref?.on === 'dino' && t.ref.id === ptero.id);
+    expect(Math.max(...targets.map((t) => t.radius))).toBeGreaterThanOrEqual(2);
   });
 });
 
