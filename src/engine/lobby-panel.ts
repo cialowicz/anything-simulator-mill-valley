@@ -267,6 +267,8 @@ export class LobbyPanel {
 
     $('lobby-teams').hidden = view.mode !== 'ctf';
     $('lobby-shuffle').hidden = !host || view.playing;
+    // Teams are set until the game ends.
+    $('lobby-red').hidden = $('lobby-blue').hidden = view.playing;
     this.ready.hidden = view.playing;
     this.ready.setAttribute('aria-pressed', String(Boolean(me?.ready)));
     $('lobby-start').hidden = !host || view.playing;

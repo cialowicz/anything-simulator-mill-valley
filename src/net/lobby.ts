@@ -407,13 +407,15 @@ export class Lobby {
     if (!seat) return fail('Not in the lobby.');
     if (this.mode !== 'ctf') return fail('Teams are for capture the flag.');
     if (!teams.includes(team)) return fail('Unknown team.');
+    // Mid-game, a flag carrier switching sides would hold their own team's flag.
+    if (this.playing) return fail('Teams are set until the game ends.');
     seat.team = team;
     return ok;
   }
 
   /** Deals everyone out to Red and Blue at random, as evenly as possible. */
   shuffle(id: string, rand: () => number = Math.random): Result {
-    const refused = this.hostCheck(id, false);
+    const refused = this.hostCheck(id, true);
     if (refused) return refused;
     if (this.mode !== 'ctf') return fail('Teams are for capture the flag.');
     const order = this.seats.map((seat) => ({ seat, key: rand() })).sort((a, b) => a.key - b.key);

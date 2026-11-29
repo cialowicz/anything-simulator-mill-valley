@@ -387,6 +387,16 @@ describe('matches in the lobby', () => {
     return { lobby, sam, leo };
   }
 
+  // A flag carrier who switched sides held their own team's flag: nobody could take, return or
+  // capture against it.
+  it('keeps teams as they are once the game has started', () => {
+    const { lobby, sam, leo } = ctf();
+    expect(lobby.setTeam(sam, 'blue')).toMatchObject({ ok: false });
+    expect(lobby.shuffle(sam)).toMatchObject({ ok: false });
+    expect(player(lobby, sam).team).toBe('red');
+    expect(player(lobby, leo).team).toBe('blue');
+  });
+
   it('starts a match with the flags home, announces what the flags do, and scores by name', () => {
     const { lobby, sam, leo } = ctf();
     expect(lobby.view().match).toMatchObject({ mode: 'ctf', arena: 'downtown', endsAt: 700, flags: { red: { at: 'home' }, blue: { at: 'home' } } });
