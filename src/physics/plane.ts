@@ -265,7 +265,7 @@ export class Plane extends Vehicle {
    * resistance that rises to a hump and eases off as the floats plane, a keel that stops them
    * sliding sideways, and water rudders for steering at taxi speeds.
    */
-  private floatForces(world: PhysicsWorld) {
+  private floatForces(world: PhysicsWorld, dt: number) {
     const f = this.spec.floats!;
     const b = this.body;
     const r = floatRules;
@@ -299,8 +299,11 @@ export class Plane extends Vehicle {
         const mu =
           pace < 1 ? r.resistance.low + (r.resistance.hump - r.resistance.low) * pace : r.resistance.planing + (r.resistance.hump - r.resistance.planing) * Math.exp(-(pace - 1) * 1.5);
         const drag = -Math.sign(along) * lift * mu * Math.min(1, Math.abs(along) / 0.5);
-        // The keel: water resists sliding sideways, more so the deeper it sits.
-        const keel = -across * water * ds * (sunk + 0.1) * (2 + 2 * Math.abs(across));
+        // The keel: water resists sliding sideways, more so the deeper it sits; at most what
+        // stops this sample's share of the slide in one step (as a boat's keel), or a fast
+        // slide is thrown back the other way.
+        const resist = water * ds * (sunk + 0.1) * (2 + 2 * Math.abs(across)) * Math.abs(across);
+        const keel = -Math.sign(across) * Math.min(resist, (b.mass * Math.abs(across)) / dt / (2 * n));
         b.applyForce(new V3(0, lift - heave * v.y, 0), push);
         // The water's drag acts on the floats' bottoms, but its resultant passes higher, about
         // halfway up to the center of gravity, so it tips the nose down only a little.
@@ -351,7 +354,7 @@ export class Plane extends Vehicle {
 
   protected applyForces(dt: number, world: PhysicsWorld) {
     const { spec, body, controls } = this;
-    if (spec.floats) this.floatForces(world);
+    if (spec.floats) this.floatForces(world, dt);
     this.engine = approach(this.engine, controls.throttle, (spec.style === 'a37' || spec.style === 'f16' ? 0.4 : 1.5) * dt);
     // The airflow: the aircraft's velocity through the moving air.
     const v = body.velocity.sub(this.air);
@@ -399,7 +402,8 @@ export class Plane extends Vehicle {
     // Pitch: the elevator sets the angle of attack the tail trims the wing to. Static stability
     // pulls toward it and damping steadies it, so a neutral yoke holds an angle of attack, not
     // an attitude: bank and the nose drops, unless you pull.
-    const alphaRate = this.lastAlpha === null ? 0 : (alpha - this.lastAlpha) / dt;
+    // Taken the short way round: sliding tail-first, the angle crosses ±π.
+    const alphaRate = this.lastAlpha === null ? 0 : Math.atan2(Math.sin(alpha - this.lastAlpha), Math.cos(alpha - this.lastAlpha)) / dt;
     this.lastAlpha = speed > 3 ? alpha : null;
     let target = this.pitchTarget(controls.pitch);
     // Tail-strike protection: near the ground the wing never trims to an angle of attack that

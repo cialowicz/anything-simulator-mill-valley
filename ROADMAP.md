@@ -214,6 +214,7 @@
   - Out at sea the town no longer drives everyone left behind or scans every road for them each step: a step there takes under 1 ms, not 4 (this failed CI on a slow runner).
   - High graphics smooths its edges: its pass multisamples 4×, as Low and Medium have the canvas smooth them.
   - Retired the old pickup race on the Old Railroad Grade for the Activities tab's time trials; the pickup is an ordinary truck that goes home like the rest.
+  - Sliding tail-first no longer kicks an airplane's nose, and a floatplane knocked sideways on the water no longer gets flung off.
 
 ## In progress
 
