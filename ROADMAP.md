@@ -199,6 +199,7 @@
   - Teams stay as they are once a capture the flag game has started.
   - The home-network server logs and skips what throws instead of stopping, and the co-op party save survives Ctrl+C and a crash mid-write.
   - A model named "constructor" in another player's update no longer counts as a vehicle.
+  - A page that stalls for a few seconds no longer tears down the shared town and builds its own for a frame.
 
 ## In progress
 

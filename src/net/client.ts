@@ -139,7 +139,10 @@ export class LobbyClient {
 
   /** Does the server run a shared town, sending it lately? */
   get sharedTown() {
-    return this.status === 'open' && this.serverNow() - this.town.newest < 2;
+    // Against the newest news from the server, as `present` is: a page that stalled hasn't
+    // heard it yet, and mustn't count the town gone.
+    const now = Math.min(this.serverNow(), this.heard);
+    return this.status === 'open' && now - this.town.newest < 2;
   }
 
   /** Server time to draw others at: a little behind the newest updates, for smooth blending. */

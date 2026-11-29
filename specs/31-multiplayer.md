@@ -268,6 +268,7 @@ Every device stays in the shared town however hard its player plays. Holding a g
 - **Aiming is sent 4 times a second.** A gun held up at people (they put their hands up for 3 s) goes out at most every 0.25 s, the newest aim only.
 - **Gunshots' alarms are merged.** Alarms within 30 m of each other in one batch go out as one, with the biggest radius. A batch has at most 4.
 - **Snapshots never stall.** A device takes in each snapshot before getting the next, so a slow device gets fewer, never a backlog. Its "taken in" is never dropped by the limit, even from a device that sends too much, so it can't be left waiting for a snapshot that never comes.
+- **A stalled page isn't a lost town.** Whether the shared town is still coming is judged against the newest news heard from the server, as players are, so a page frozen for a few seconds doesn't tear its town down and build its own for a frame.
 - With the most a device sends (15 updates, 15 batches and 10 "taken in" a second), there's room left for chat and the lobby.
 
 ### What everyone sees and hears
