@@ -78,7 +78,9 @@ export class SharedTown implements Npcs, SharedTownLink {
     const id = kind?.remoteId ? kind.remoteId(ref.id) : ref.id;
     if (!kind || id === null) return;
     kind.predict?.(ref.id, this.time);
-    this.send({ k: 'hit', on: ref.on, id, dmg: damage, push: [push.x, push.z], at: [point.x, point.y, point.z], melee, ...(weapon ? { w: weapon } : {}) });
+    // Centimeters are plenty, and keep a batch of blast hits small.
+    const r2 = (v: number) => Math.round(v * 100) / 100;
+    this.send({ k: 'hit', on: ref.on, id, dmg: r2(damage), push: [r2(push.x), r2(push.z)], at: [r2(point.x), r2(point.y), r2(point.z)], melee, ...(weapon ? { w: weapon } : {}) });
   }
 
   /** Uses something in the town (feeding a brachiosaurus): the server does it. */

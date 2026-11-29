@@ -37,6 +37,23 @@ describe('batching town events', () => {
     expect(out.filter((e) => e.k === 'alarm').length).toBe(outboxRules.alarms);
   });
 
+  // Twenty blast hits with long ids and unrounded numbers came to about 4,000 bytes, and one
+  // more name or digit closed the socket.
+  it('keeps a batch of town events under the server’s limit, the rest waiting', () => {
+    const o = new TownOutbox();
+    // Full-precision doubles, as a blast's falloff and positions come out.
+    const hit = (i: number) => ({ k: 'hit' as const, on: 'monster', id: 100_000_000 + i, dmg: 130 / 3, push: [-Math.PI, Math.E] as [number, number], at: [-5321 - 1 / 7, 41 + 1 / 3, 6789 + 1 / 9] as [number, number, number], melee: false, w: 'shotgun' });
+    expect(JSON.stringify({ t: 'town', list: Array.from({ length: outboxRules.batch }, (_, i) => hit(i)) }).length).toBeGreaterThan(4096);
+    for (let i = 0; i < 40; i++) o.push(hit(i));
+    let sent = 0;
+    for (let now = 0; sent < 40; now += 1) {
+      const list = o.flush(now);
+      expect(list.length).toBeGreaterThan(0);
+      expect(JSON.stringify({ t: 'town', list }).length).toBeLessThan(outboxRules.maxBytes);
+      sent += list.length;
+    }
+  });
+
   it('keeps other events in order, up to 20 a batch, the rest waiting', () => {
     const box = new TownOutbox();
     for (let i = 0; i < 25; i++) box.push(hit(i));
