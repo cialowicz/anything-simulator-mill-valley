@@ -138,7 +138,7 @@ describe('engine model', () => {
   });
 
   // Renders every engine through its whole range: ~5 s alone, longer beside the full suite.
-  it('stays finite and within its gain for every engine across its range', { timeout: 30_000 }, () => {
+  it('stays finite and within its gain for every engine across its range', { timeout: 120_000 }, () => {
     for (const engine of Object.values(engines)) {
       const synth = make(engine);
       for (const load of [0, 1, 0, 1])

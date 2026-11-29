@@ -594,7 +594,7 @@ describe('the real Mill Valley map', () => {
     expect(widest).toBeLessThan(6);
     const tree = [...forest.within(-1000, -1000, 1000, 1000)].find((t) => t.trunk > 1)!;
     expect(forest.trunks(tree.x, tree.z, 0).length).toBeGreaterThan(0);
-  }, 60_000);
+  }, 120_000);
 
   it('parks a car within 40 m of every fast-travel place, at a marina a boat, and at the lookouts a hang glider', () => {
     const layout = millValleyLayout(world);

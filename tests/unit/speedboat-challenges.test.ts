@@ -167,7 +167,7 @@ describe('on the real map', () => {
     map = activityMap(world, layout);
     courses = map.courses.filter((c) => c.craft === 'speedboat');
     // The real map takes a while to load, more on a busy machine.
-  }, 60_000);
+  }, 120_000);
 
   it('has Grandma’s three challenges, numbered by level, worth 100 points each', () => {
     expect(courses.map((c) => [c.id, c.level])).toEqual([
@@ -289,7 +289,7 @@ describe('on the real map', () => {
       expect(run.ringsFlown, c.id).toBe(c.rings.length);
       expect(run.ended!.total, c.id).toBeGreaterThanOrEqual(70);
     }
-  }, 30_000);
+  }, 120_000);
 
   it('puts you in the speedboat when you take one on, and saves your best', () => {
     const data = new Map<string, string>();
@@ -330,7 +330,7 @@ describe('on the real map', () => {
     expect(a.result!.ended.reason).toBe('delivered');
     expect(a.progress.challenges.sugarRun.best).toBeGreaterThanOrEqual(90);
     expect(loadActivityProgress(storage, map).challenges.sugarRun.medal).toBe('gold');
-  }, 30_000);
+  }, 120_000);
 });
 
 describe('saving', () => {

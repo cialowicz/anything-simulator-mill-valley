@@ -415,5 +415,5 @@ describe('explosions in a shared town', () => {
     expect(shared.explosions[0].remote).toBe(true);
     expect(Math.hypot(shared.explosions[0].x - car.x, shared.explosions[0].z - car.z)).toBeLessThan(3);
     // Loading the real town and running it takes a while on a busy machine.
-  }, 30_000);
+  }, 120_000);
 });

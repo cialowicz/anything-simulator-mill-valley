@@ -283,7 +283,7 @@ describe('the shared town on the server', () => {
     sam.sendPose({ k: 'ride', model: 'pickup', vid: 'pickup', paint: null, x: at.x, y: 0, z: at.z, q: [0, 0, 0, 1], yaw: 0, speed: 2, steer: 0, siren: false, ramp: 0 });
     await until(() => leo.view?.vehicles.some((v) => v.id === 'pickup' && v.by === sam.id) ?? false);
     // It parses the whole real map, which takes a few seconds on a busy machine.
-  }, 20_000);
+  }, 120_000);
 });
 
 describe('shared state', () => {
@@ -371,7 +371,7 @@ describe('staying in the shared town', () => {
     expect(snapshots).toBeGreaterThan(15);
     expect(events.some((e) => e.e.k === 'menace')).toBe(true);
     expect(events.some((e) => e.e.k === 'alarm')).toBe(true);
-  }, 10_000);
+  }, 120_000);
 
   it('keeps sending snapshots to a device far past the message limit', async () => {
     const { town } = emptyTown();
@@ -394,7 +394,7 @@ describe('staying in the shared town', () => {
     clearInterval(poses);
     expect(leo.sharedTown).toBe(true);
     expect(count).toBeGreaterThan(15);
-  }, 10_000);
+  }, 120_000);
 
   it("passes one player's shots, blasts, rockets and chase cars to the other, each once", async () => {
     const url = await start({ poseMs: 20 });

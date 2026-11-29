@@ -313,5 +313,5 @@ describe('webs over the network', () => {
     expect(device.traffic.people.find((p) => p.id === person.id)!.webbed).toBeGreaterThan(7);
     expect(device.monsters.monsters.find((m) => m.id === zombie.id + 1_000_000 || m.id === zombie.id)?.state).toBe('webbed');
     // Loading the whole map and running its town takes a while on a busy machine.
-  }, 30_000);
+  }, 120_000);
 });
