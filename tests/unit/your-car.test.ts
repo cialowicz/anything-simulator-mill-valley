@@ -93,10 +93,10 @@ describe('vehicles go home', () => {
   });
 
   it('parks beside its spot when another car is on it', () => {
-    // The race pickup, mid-run (so it stays put), sits on this car's spot.
+    // A pickup on a job (so it stays put) sits on this car's spot.
     const game = testGame({}, [pair[0], { id: 'pickup', model: 'pickup', x: 0, z: 60, yaw: 0 }]);
     game.resume();
-    game.nextGate = 1;
+    game.entry('pickup')!.mission = true;
     game.entry('pickup')!.physics.place(game.world, 0, 0, 0);
     game.entry('a')!.physics.place(game.world, -500, 0, 0);
     stand(game, 0, 600, 0, 1);
@@ -104,14 +104,15 @@ describe('vehicles go home', () => {
     const d = distance(game, 'a', 0, 0);
     expect(d).toBeGreaterThan(2);
     expect(d).toBeLessThanOrEqual(16.5);
-    // Once the run ends, the pickup goes home and the car moves onto its own spot.
-    game.nextGate = 0;
+    // Once the job ends, the pickup goes home and the car moves onto its own spot.
+    game.entry('pickup')!.mission = false;
     wait(game);
     expect(distance(game, 'pickup', 0, 60)).toBeLessThan(0.5);
     expect(distance(game, 'a', 0, 0)).toBeLessThan(0.5);
   });
 
-  it('leaves the car you are in, and the race pickup during a run', () => {
+  // The old pickup race kept its truck out wherever a run was left off, for good.
+  it('leaves the car you are in, but sends the pickup home like any other', () => {
     const game = testGame();
     game.resume();
     Object.assign(game.walker, game.entryPoint('compact', 1));
@@ -119,13 +120,9 @@ describe('vehicles go home', () => {
     expect(game.mode).toBe('compact');
     game.entry('compact')!.physics.place(game.world, -800, -800, 0);
     game.entry('pickup')!.physics.place(game.world, -900, 900, 0);
-    game.nextGate = 2;
     game.eye = { x: 2000, y: 2, z: 2000, dx: 1, dz: 0 };
     wait(game);
     expect(distance(game, 'compact', -800, -800)).toBeLessThan(2);
-    expect(distance(game, 'pickup', -900, 900)).toBeLessThan(1);
-    game.nextGate = 0;
-    wait(game);
     expect(distance(game, 'pickup', 0, -40)).toBeLessThan(0.5);
   });
 

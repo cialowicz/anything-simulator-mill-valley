@@ -17,8 +17,6 @@ export function testLayout(vehicles?: ParkingSpot[]): Layout {
         (model, i) => ({ id: model, model, x: 150, z: i * 20, yaw: 0 }),
       ),
     ],
-    gates: [-60, -90, -120, -150, -180].map((z, i) => ({ x: 0, z, dx: 0, dz: -1, halfWidth: 8, label: String(i) })),
-    raceVehicle: 'pickup',
     yours: 'maluch',
     onRunway: (x, z) => Math.abs(x - 30) < 15 && z < -150 && z > -1500,
     bounds: { minX: -3000, maxX: 3000, minZ: -3000, maxZ: 3000 },

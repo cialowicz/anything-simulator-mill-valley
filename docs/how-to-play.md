@@ -358,7 +358,7 @@ You can do these any time, as often as you like. Only one runs at a time, and **
 
 ![The Maluch stopped under the green-and-white start arch of the Miller Avenue Sprint, the countdown on screen](screenshots/time-trial.jpg)
 
-The original race is still at the **Old Railroad Grade**. Take the Trail pickup through the start gate and race three checkpoints to the finish. There's a muddy stretch on the way.
+The Trail pickup still waits at the **Old Railroad Grade** trailhead, and its trail still has a muddy stretch, but the race that used to run there has given way to these time trials.
 
 **Find Biscuit.** Maya is in the park near downtown with a blue **?** over her. Her dog Biscuit has run off again. A circle on the map shows where to search, and every few seconds you hear him bark and which way he is. Walk up to him, and he follows you home.
 

@@ -40,7 +40,6 @@ import type { Sky } from '../gameplay/sky';
 import type { Furniture, Pole } from '../gameplay/furniture';
 import type { ParkedSpot } from '../gameplay/parked';
 import { specs, type CarSpec } from '../gameplay/vehicles';
-import type { Gate } from '../gameplay/fleet';
 import { detailMargin, type Graphics } from '../settings';
 import { parkGround, pieceModel, type ParkLayout, type Piece } from '../world/parks';
 
@@ -151,7 +150,6 @@ export class WorldRenderer {
     private readonly world: MillValley,
     private readonly forest: Forest,
     private quality: Graphics,
-    gates: Gate[],
     private readonly parks: ParkLayout = { pitches: [], playgrounds: [], pieces: [] },
     private readonly furniture?: Furniture,
     private readonly parkedCars?: { spots: ParkedSpot[]; live: Set<number>; changed: Set<number> },
@@ -165,7 +163,6 @@ export class WorldRenderer {
     this.sky = this.buildSky();
     this.props = new MeshData();
     this.buildAirfield();
-    this.buildGates(gates);
     // Gardner Lookout's cabin and launches, the same spots the physics makes solid.
     if (this.world.lookout)
       for (const p of lookoutProps(this.world.lookout, (x, z) => this.world.terrain.heightAt(x, z))) this.props.append(placed(propModel(p.kind, p.variant), p.x, p.y, p.z, p.yaw));
@@ -804,16 +801,6 @@ export class WorldRenderer {
     // The same spots the physics makes solid.
     for (const p of airfieldProps(af, main, (x, z) => this.world.terrain.heightAt(x, z)))
       this.props.append(placed(propModel(p.kind, p.variant), p.x, p.y, p.z, p.yaw));
-  }
-
-  private buildGates(gates: Gate[]) {
-    gates.forEach((g, i) => {
-      const edge = i === 0 || i === gates.length - 1;
-      const y = this.world.terrain.heightAt(g.x, g.z);
-      this.props.append(
-        placed(propModel('raceGate', 0, edge ? 0x2d6b5f : 0xd0773a), g.x, y, g.z, Math.atan2(-g.dx, -g.dz)),
-      );
-    });
   }
 
   private buildBoats() {

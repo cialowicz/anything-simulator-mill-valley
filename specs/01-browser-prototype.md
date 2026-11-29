@@ -43,6 +43,8 @@ The prototype supports one player on a desktop browser with a keyboard and mouse
 
 ### Truck time trial
 
+*Retired 2026-11-29.* The Activities tab's [time trials](24-activities.md#time-trials) replace this race. The pickup still waits at the trailhead and the trail keeps its muddy stretch, but there are no gates, no clock and no session best, and the pickup goes home like any other vehicle. What follows is the prototype's race as it was.
+
 1. Driving the pickup forward across the start line starts the timer at zero. The HUD shows elapsed time and the next checkpoint. Passing any race marker in the Maluch leaves the race state unchanged.
 2. The truck must drive through checkpoints 1, 2, and 3 in order. Crossing a later checkpoint early leaves progress unchanged. Leaving the trail is allowed.
 3. Crossing the finish line in the course direction after all three checkpoints stops the timer. The HUD displays the result and the fastest completed time since the page loaded. An early finish crossing leaves the race running.
@@ -70,7 +72,7 @@ Mud must affect handling. On flat test sections, braking from the same speed mus
 | --- | --- |
 | Explore and switch modes | From a fresh page, the green Fiat 126p is visible and within entry range. Walk around the block, return and drive the Maluch to the trailhead, then switch to the pickup. Drive to the airstrip, park and exit, then enter the plane. On each entry or exit, the camera follows the new subject and the HUD shows its controls. |
 | Look and switch views | From both views, move the mouse left, right, up, and down while on foot, while driving, and while flying. The image follows the mouse. While in a vehicle, moving the mouse leaves steering and flight controls unchanged. `V` switches the view once per press, and entering or exiting a vehicle keeps that view. |
-| Race and retry | Drive the Maluch through the start and confirm the timer stays idle. Complete the course twice in the pickup. Early checkpoints and finish crossings leave progress unchanged. Each valid finish shows its time, and the best time equals the faster valid finish. A pickup reset cancels an active attempt while keeping the best time. |
+| ~~Race and retry~~ | Retired with the race (2026-11-29). Now: in the pickup, the HUD reads Driving with no race objective, pausing freezes it, and Backspace puts it back at the trailhead. |
 | Fly and land | Take off under player control, fly over the city, turn back, touch down on the runway, brake to a stop, and exit. The success message appears only after a valid landing and stop. An off-runway touchdown offers reset and the plane can take off again after reset. |
 | Recover and resume | Reset returns the player on foot or each vehicle to its own starting position. Pressing `Esc` or switching tabs during a race releases the cursor and pauses the timer and movement. Clicking **Resume** restores mouse look and clears any previously held driving inputs. |
 | Load models and textures | The Maluch and its green paint and trim, along with pavement, dirt, mud, concrete, rock, and bark, load from the static game build. Every downloaded model and texture has a source and license entry in `ASSET_CREDITS.md`. |
@@ -98,4 +100,4 @@ Each rendered frame advances the game by that frame's own duration, split into e
 
 On November 23, 2026, desktop Chrome 157.0.8103.79 on a 64 GB M1 Max MacBook Pro rendered a median of 60 FPS at 1280 × 720 in each measured activity: walking, driving the Maluch, racing the pickup, and banking the airborne plane. Each sample used real animation-frame intervals over 2.2 seconds on the production build. These measurements describe this machine.
 
-The browser playthrough checks a skipped checkpoint, a completed pickup race, a flight circuit over town, a runway landing, and off-runway recovery. On macOS, headless Chromium uses a test substitute for OS pointer capture. Firefox uses native pointer capture during the automated playthrough, and the desktop Chrome performance run used native capture.
+The browser playthrough checks the pickup at the trailhead (once its race: a skipped checkpoint and a completed run), a flight circuit over town, a runway landing, and off-runway recovery. On macOS, headless Chromium uses a test substitute for OS pointer capture. Firefox uses native pointer capture during the automated playthrough, and the desktop Chrome performance run used native capture.

@@ -1,4 +1,4 @@
-// Where everything starts: the player, the parked vehicles, the race gates and the airfield.
+// Where everything starts: the player, the parked vehicles and the airfield.
 import { Kind, pointInRing, type Airfield, type MillValley, type Place } from '../world/map';
 import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
@@ -36,22 +36,9 @@ export interface JetpackRack extends Place {
   name: string;
 }
 
-export interface Gate {
-  x: number;
-  z: number;
-  /** Unit direction of travel through the gate. */
-  dx: number;
-  dz: number;
-  halfWidth: number;
-  label: string;
-}
-
 export interface Layout {
   start: Place;
   vehicles: ParkingSpot[];
-  gates: Gate[];
-  /** The vehicle that runs the time trial. */
-  raceVehicle: string;
   /** Your car: the one waiting at the start. */
   yours: string;
   onRunway(x: number, z: number): boolean;
@@ -70,10 +57,7 @@ export const passengerCars: ModelId[] = ['compact', 'coupe', 'hatchback', 'miniv
 /** A car waiting in each town over the hill and across the bay, in town order. */
 export const townCars: ModelId[] = ['wagon', 'offroad', 'coupe'];
 
-/** Gate distances along the race course, as fractions of its length. */
-export const gateFractions = [0.012, 0.25, 0.5, 0.75, 0.99];
-export const gateLabels = ['START', '01', '02', '03', 'FINISH'];
-/** The muddy stretch between checkpoints 1 and 2, as fractions of the course. */
+/** The muddy stretch on the Old Railroad Grade's trail (once the old pickup race's course), as fractions of its length. */
 export const mudFractions: [number, number] = [0.33, 0.42];
 
 /**
@@ -614,11 +598,6 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   return {
     start: p.start,
     vehicles,
-    gates: gateFractions.map((f, i) => {
-      const g = world.raceAt(f * L);
-      return { x: g.x, z: g.z, dx: g.dx, dz: g.dz, halfWidth: 8, label: gateLabels[i] };
-    }),
-    raceVehicle: 'pickup',
     yours: 'mine',
     onRunway: (x, z) => world.onRunway(x, z),
     bounds: { minX: t.minX + 20, maxX: t.maxX - 20, minZ: t.minZ + 20, maxZ: t.maxZ - 20 },
