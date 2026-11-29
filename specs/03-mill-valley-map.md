@@ -23,7 +23,7 @@ The game world is the real Mill Valley, California, and its neighbors, made into
 - **Land cover** is stored as it is.
 - **Trees** store x and z as the step from the tree before, and their bytes column by column: every tree's first byte, then every tree's second, and so on.
 
-The game unzips it with the browser's `DecompressionStream` (Chrome 80, Firefox 113, Safari 16.4 or later) into one buffer and undoes the rearranging there, so the 84 MB is never held twice. The name ends in `.bin` on purpose. Servers send that type as it is, with its size, which the loading bar counts by. Vite's server compresses a type it doesn't know a second time, and labels a `.gz` file as compressed in transit, so the browser would unzip it on the way. `src/world/map-pack.ts` packs and unpacks it, for the game, the map build, the LAN server and the tests.
+The game unzips it with the browser's `DecompressionStream` (Chrome 80, Firefox 113, Safari 16.4 or later) into one buffer and undoes the rearranging there, so the 84 MB is never held twice. The name ends in `.bin` on purpose: Vite's server labels a `.gz` file as compressed in transit, so the browser would unzip it on the way. A server may compress it again (GitHub Pages does), which the browser undoes by itself; the loading bar doesn't depend on it (see [Loading](41-menus.md#loading)). `src/world/map-pack.ts` packs and unpacks it, for the game, the map build, the LAN server and the tests.
 
 ## World layout
 

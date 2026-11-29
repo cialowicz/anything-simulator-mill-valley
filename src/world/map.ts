@@ -897,28 +897,29 @@ function withoutTrees(trees: ScannedTrees, cleared: (x: number, z: number) => bo
   };
 }
 
+/** The map's JSON and packed terrain, in bytes: put in by vite.config.ts. */
+declare const __MAP_BYTES__: [number, number];
+
 /**
  * Downloads the map and reads it. `progress` hears the bytes received so far of both files, and
- * their total (0 while neither's size is known); `read` is called between the download and
+ * their total (0 if a file turns out another size than expected); `read` is called between the download and
  * reading it, so the page can say so.
  */
 export async function loadMap(base: string, progress?: (received: number, total: number) => void, read?: () => Promise<void>) {
   const received = [0, 0],
-    sizes = [0, 0];
-  // A file the server compresses on the way has no size we can count by; it counts by what's come
-  // so far (the packed terrain, most of the bytes, comes as it is).
-  const report = () => progress?.(received[0] + received[1], sizes[0] || sizes[1] ? (sizes[0] || received[0]) + (sizes[1] || received[1]) : 0);
+    // As the build saw them; the server may not say (GitHub Pages compresses both on the way).
+    sizes = [...__MAP_BYTES__];
+  // No total once a file turns out to be another size (a cached copy from before a deploy).
+  const report = () => progress?.(received[0] + received[1], sizes[0] && sizes[1] ? sizes[0] + sizes[1] : 0);
   /** A file's bytes, read as they come so progress can be told. */
   const download = async (url: string, i: number, what: string) => {
     const r = await fetch(url);
     if (!r.ok) throw new Error(what + ': ' + r.status);
-    // Compressed in transit (GitHub Pages does the JSON), the length is of the compressed bytes.
-    sizes[i] = r.headers.get('content-encoding') ? 0 : Number(r.headers.get('content-length')) || 0;
     if (!r.body || !progress) return new Uint8Array(await r.arrayBuffer());
     const reader = r.body.getReader();
-    // Straight into one buffer of the size the server gave, so the map isn't held twice (the
-    // iPads are short of memory); in pieces if the size isn't known or turns out wrong.
-    let into: Uint8Array | null = sizes[i] ? new Uint8Array(sizes[i]) : null;
+    // Straight into one buffer of the expected size, so the map isn't held twice (the iPads are
+    // short of memory); in pieces if the size turns out wrong.
+    let into: Uint8Array | null = new Uint8Array(sizes[i]!);
     const chunks: Uint8Array[] = [];
     for (;;) {
       const { done, value } = await reader.read();

@@ -35,7 +35,7 @@ The game is at <https://cialowicz.github.io/anything-simulator-mill-valley/>, li
 
 - **Publishing.** The **Build and test** workflow's `deploy` job publishes the same build the browser tests ran against, only from `main` and only after every shard passes. A failing run leaves the last published game up. Deploys take turns rather than overlap.
 - **Settings.** In the repository's **Settings › Pages**, the source is **GitHub Actions**. Nothing else is configured, and no branch holds built files.
-- **A subfolder.** The game is served from `/anything-simulator-mill-valley/`, so every file it asks for is relative to the page (Vite's `base: './'`). A browser test serves the build from that subfolder the way Pages does, and finds nothing asked for outside it.
+- **A subfolder.** The game is served from `/anything-simulator-mill-valley/`, so every file it asks for is relative to the page (Vite's `base: './'`). A browser test serves the build from that subfolder the way Pages does, compressed on the way, and finds nothing asked for outside it and a loading bar that knows how much is coming.
 - **No multiplayer.** Pages can't run the lobby server, so the page's `net` check gets a 404 and **Join game** stays hidden. Multiplayer stays on the home network.
 - **Saves** are in each player's own browser.
 - **Size.** A first visit downloads about 20 MB, mostly [the terrain file](03-mill-valley-map.md#the-terrain-file). Pages has a soft limit of 100 GB a month, around 5,000 first visits.
