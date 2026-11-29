@@ -1,14 +1,66 @@
+/** Starts the game, saying on `status` how it went. False if it couldn't start. */
 export async function showStartupStatus(
   status: Pick<HTMLElement, 'textContent'>,
   startScene: () => Promise<void>,
-): Promise<void> {
+): Promise<boolean> {
   try {
     await startScene();
     status.textContent = 'Ready to play';
+    return true;
   } catch (error) {
-    console.error('PlayCanvas startup failed', error);
-    status.textContent = 'PlayCanvas could not start. Check WebGL 2 support and reload.';
+    console.error('Startup failed', error);
+    status.textContent = startupFailure(error, status.textContent ?? '');
+    return false;
   }
+}
+
+const brief = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 120);
+
+/** What to tell the player when the game couldn't start, from the error and what was going on. */
+export function startupFailure(error: unknown, during: string) {
+  const message = error instanceof Error ? error.message : String(error);
+  if (message.includes('DecompressionStream')) return 'This browser is too old for the game. Update it (Safari 16.4 or newer) and try again.';
+  if (during.startsWith('Downloading') || /fetch|network|load failed|terrain size|^map (data|terrain): \d|json/i.test(message))
+    return 'Couldn’t download the map. Check your connection and try again.';
+  if (/webgl|graphics|context/i.test(message)) return 'This browser couldn’t start 3D graphics (WebGL 2). Update it, or try another browser.';
+  return `The game couldn’t start (${brief(error)}). Try again.`;
+}
+
+/** Whether an uncaught error is one of the game's own, worth telling the player about. */
+export function worthReporting(e: { message: string; error?: unknown }) {
+  return e.error instanceof Error && !e.message.includes('ResizeObserver');
+}
+
+/**
+ * Says on screen when something throws during play, which would otherwise leave a frozen
+ * picture with nothing to go on (an iPad shows no console). Shown once until dismissed.
+ */
+export function reportCrashes(target: Window, page: Document, reload: () => void) {
+  let banner: HTMLElement | null = null;
+  target.addEventListener('error', (e) => {
+    if (banner || !worthReporting(e)) return;
+    banner = page.createElement('div');
+    banner.id = 'crash';
+    banner.setAttribute('role', 'alert');
+    const text = page.createElement('p');
+    text.textContent = `Something went wrong (${brief(e.error)}). If the game is stuck, reload it.`;
+    const button = (label: string, run: () => void) => {
+      const b = page.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.addEventListener('click', run);
+      return b;
+    };
+    banner.append(
+      text,
+      button('Reload', reload),
+      button('Dismiss', () => {
+        banner?.remove();
+        banner = null;
+      }),
+    );
+    page.body.append(banner);
+  });
 }
 
 /** How far along the bar each stage of loading starts (specs/41-menus.md#loading). */
@@ -26,6 +78,7 @@ const stageText: Record<Exclude<keyof typeof loadingShares, 'download'>, string>
  */
 export class LoadingBar {
   private shown = 0;
+  private failed = false;
 
   constructor(
     private readonly bar: { hidden: boolean | string; setAttribute(name: string, value: string): void },
@@ -42,6 +95,7 @@ export class LoadingBar {
 
   /** `received` bytes of `total` (0 when unknown) have come. */
   downloaded(received: number, total: number) {
+    if (this.failed) return;
     const mb = (n: number) => Math.round(n / 1e6);
     const known = total > 0 && received <= total;
     this.status.textContent = known ? `Downloading Mill Valley… ${mb(received)} of ${mb(total)} MB` : `Downloading Mill Valley… ${mb(received)} MB`;
@@ -49,12 +103,19 @@ export class LoadingBar {
   }
 
   stage(name: keyof typeof stageText) {
+    if (this.failed) return;
     this.status.textContent = stageText[name];
     this.set(loadingShares[name]);
   }
 
   done() {
     this.set(1);
+    this.bar.hidden = true;
+  }
+
+  /** Loading gave up: the bar goes, and anything still arriving says nothing more. */
+  fail() {
+    this.failed = true;
     this.bar.hidden = true;
   }
 }

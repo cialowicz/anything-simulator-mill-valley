@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { LoadingBar, loadingShares, showStartupStatus } from '../../src/engine/startup';
+import { LoadingBar, loadingShares, showStartupStatus, startupFailure, worthReporting } from '../../src/engine/startup';
 
 describe('PlayCanvas startup status', () => {
   it('shows readiness after the scene starts', async () => {
@@ -23,11 +23,41 @@ describe('PlayCanvas startup status', () => {
     try {
       await showStartupStatus(status, startScene);
 
-      expect(status.textContent).toBe('PlayCanvas could not start. Check WebGL 2 support and reload.');
-      expect(log).toHaveBeenCalledWith('PlayCanvas startup failed', failure);
+      expect(status.textContent).toBe('This browser couldn’t start 3D graphics (WebGL 2). Update it, or try another browser.');
+      expect(log).toHaveBeenCalledWith('Startup failed', failure);
     } finally {
       log.mockRestore();
     }
+  });
+});
+
+// Every failure used to read "Check WebGL 2 support", a dropped download among them.
+describe('why the game could not start', () => {
+  const downloading = 'Downloading Mill Valley… 3 of 24 MB';
+
+  it('blames the download for a download that failed, came short or came damaged', () => {
+    const message = 'Couldn’t download the map. Check your connection and try again.';
+    expect(startupFailure(new TypeError('Failed to fetch'), 'Loading Mill Valley…')).toBe(message);
+    expect(startupFailure(new TypeError('Load failed'), downloading)).toBe(message);
+    expect(startupFailure(new Error('Map terrain: 404'), 'Loading Mill Valley…')).toBe(message);
+    expect(startupFailure(new Error('Terrain size 5, expected 10'), 'Reading the map…')).toBe(message);
+    expect(startupFailure(new SyntaxError('Unexpected end of JSON input'), 'Reading the map…')).toBe(message);
+    expect(startupFailure(new Error('aborted'), downloading)).toBe(message);
+  });
+
+  it('says a browser without gzip streams is too old', () => {
+    expect(startupFailure(new ReferenceError("Can't find variable: DecompressionStream"), 'Reading the map…')).toBe('This browser is too old for the game. Update it (Safari 16.4 or newer) and try again.');
+  });
+
+  it('otherwise says what went wrong, briefly', () => {
+    expect(startupFailure(new TypeError('x is undefined'), 'Building the town…')).toBe('The game couldn’t start (x is undefined). Try again.');
+    expect(startupFailure('y'.repeat(500), 'Building the town…').length).toBeLessThan(180);
+  });
+
+  it('reports an error of ours thrown during play, not the browser’s own noise', () => {
+    expect(worthReporting({ message: 'Uncaught TypeError: x', error: new TypeError('x') })).toBe(true);
+    expect(worthReporting({ message: 'Script error.', error: null })).toBe(false);
+    expect(worthReporting({ message: 'ResizeObserver loop limit exceeded', error: new Error('ResizeObserver loop limit exceeded') })).toBe(false);
   });
 });
 
@@ -54,6 +84,18 @@ describe('the loading bar', () => {
     loading.downloaded(12e6, 0);
     expect(status.textContent).toBe('Downloading Mill Valley… 12 MB');
     expect(bar.style.width).toBe('0%');
+  });
+
+  // One map file failing leaves the other still arriving, and still reporting.
+  it('says nothing more once loading has failed', () => {
+    const { bar, status, loading } = parts();
+    loading.downloaded(10e6, 100e6);
+    loading.fail();
+    status.textContent = 'Couldn’t download the map.';
+    loading.downloaded(90e6, 100e6);
+    loading.stage('town');
+    expect(status.textContent).toBe('Couldn’t download the map.');
+    expect(bar.hidden).toBe(true);
   });
 
   it('moves on through each stage, never backwards, and is gone once ready', () => {
