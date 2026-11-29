@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { attachLobby } from '../../server/lobby-server';
 import { LobbyClient } from '../../src/net/client';
+import { SharedState } from '../../src/net/shared-state';
 import type { FootPose } from '../../src/net/presence';
 import type { LocalSky } from '../../src/net/town-clock';
 import { readTerrain } from './map-files';
@@ -283,6 +284,49 @@ describe('the shared town on the server', () => {
     await until(() => leo.view?.vehicles.some((v) => v.id === 'pickup' && v.by === sam.id) ?? false);
     // It parses the whole real map, which takes a few seconds on a busy machine.
   }, 20_000);
+});
+
+describe('shared state', () => {
+  /** A town with nothing in it but a door anyone may open, and the power, which is the server's. */
+  const stateTown = () => {
+    const state = new SharedState({ door: { initial: false, allow: () => true }, power: { initial: false } });
+    return {
+      state,
+      town: { hour: 14, state, pose() {}, leave() {}, step() {}, snapshot: () => null, effects: () => [], event: () => {} },
+    };
+  };
+  const standing: FootPose = { k: 'foot', x: 5, y: 0, z: 5, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null };
+
+  it('gives every player each change, and a later joiner all the values', async () => {
+    const { town, state } = stateTown();
+    const url = await start({ town, townStepMs: 20 });
+    const dad = client(url, 'token-dad-1', 'Dad');
+    const sam = client(url, 'token-sam-1', 'Sam');
+    await until(() => dad.state.door === false && sam.state.door === false);
+    sam.sendPose(standing);
+    // The server's own name, and one there's no such thing as, change nothing.
+    sam.send({ t: 'ask', name: 'power', value: true });
+    sam.send({ t: 'ask', name: 'fences', value: true });
+    sam.send({ t: 'ask', name: 'door', value: true });
+    await until(() => dad.state.door === true && sam.state.door === true);
+    expect(dad.state).toEqual({ door: true, power: false });
+    // The server's own change goes out after its step.
+    state.set('power', true);
+    await until(() => dad.state.power === true && sam.state.power === true);
+    const leo = client(url, 'token-leo-1', 'Leo');
+    await until(() => leo.state.door === true && leo.state.power === true);
+  });
+
+  it('ignores a player who has not said where they are', async () => {
+    const { town, state } = stateTown();
+    const url = await start({ town });
+    const sam = client(url, 'token-sam-1', 'Sam');
+    await until(() => sam.state.door === false);
+    sam.send({ t: 'ask', name: 'door', value: true });
+    sam.send({ t: 'chat', text: 'after' });
+    await until(() => sam.chat.some((l) => l.text === 'after'));
+    expect(state.get('door')).toBe(false);
+  });
 });
 
 describe('staying in the shared town', () => {

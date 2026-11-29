@@ -419,6 +419,11 @@ export class Simulation {
   npcs?: Npcs;
   /** The lobby server's town, mirrored here in place of stepping the NPC systems. */
   shared?: SharedTownLink;
+  /** What has hold of you (specs/31-multiplayer.md#held-players), and where each holder has you. */
+  grabbed: TargetRef | null = null;
+  grips?: (on: string, id: number) => { x: number; y: number; z: number; yaw: number } | null;
+  /** Seconds your holder hasn't been seen. */
+  private gripLost = 0;
   /** In a deathmatch or capture the flag: no offenses, and knockouts come back at a spawn. */
   inMatch = false;
   /** Where to come back after a knockout, if not downtown. */
@@ -738,9 +743,9 @@ export class Simulation {
   thump(speed: number) {
     this.frameImpact = Math.max(this.frameImpact, speed);
   }
-  /** True while the player can't act: tumbling, getting up, or knocked out. */
+  /** True while the player can't act: tumbling, getting up, knocked out, or held. */
   get helpless() {
-    return this.walker.tumble !== null || this.walker.getUp < 1 || this.knockedOut > 0;
+    return this.walker.tumble !== null || this.walker.getUp < 1 || this.knockedOut > 0 || this.grabbed !== null;
   }
   /**
    * The town as the NPC systems see it: this player alone, with every vehicle of theirs. The
@@ -790,6 +795,8 @@ export class Simulation {
         b.wake();
         b.velocity = b.velocity.add(dv);
       },
+      grab: (on, id) => void this.grab({ on, id }),
+      drop: (v) => this.release(v),
     };
     const vehicles = this.vehicles.map((e) => {
       const v = vehicle(e, e === current ? me : null);
@@ -1570,7 +1577,7 @@ export class Simulation {
     if (this.inMatch) return this.message('Not during a match'), false;
     if (this.wanted?.jailed) return this.message('Not from in here'), false;
     if (this.wanted && this.wanted.state !== 'clear') return this.message('Not with the police after you'), false;
-    if (this.knockedOut > 0 || this.transfer) return false;
+    if (this.knockedOut > 0 || this.transfer || this.grabbed) return false;
     if (this.mode !== 'foot' && this.current !== e) this.travel(start);
     const p = e.physics;
     this.restore(e, start);
@@ -1615,6 +1622,7 @@ export class Simulation {
     if (this.wanted?.jailed) return this.message('Not from in here');
     if (this.wanted && this.wanted.state !== 'clear') return this.message('Not with the police after you');
     if (this.knockedOut > 0) return;
+    if (this.grabbed) return this.message('Not while you’re being held');
     // Mid-way into or out of the C-130's hold: let the car finish rolling first.
     if (this.transfer) return this.message('Wait a moment');
     const e = this.current;
@@ -1628,7 +1636,7 @@ export class Simulation {
   }
 
   reset() {
-    if (this.paused || this.knockedOut > 0 || this.wanted?.jailed) return;
+    if (this.paused || this.knockedOut > 0 || this.wanted?.jailed || this.grabbed) return;
     if (this.mode === 'passenger') return this.message('Get out first');
     const e = this.current;
     if (!e) {
@@ -2632,7 +2640,7 @@ export class Simulation {
     if (this.inMatch) return this.message('Not during a match'), false;
     if (this.wanted?.jailed) return this.message('Not from in here'), false;
     if (this.wanted && this.wanted.state !== 'clear') return this.message('Not with the police after you'), false;
-    if (this.knockedOut > 0 || this.transfer) return false;
+    if (this.knockedOut > 0 || this.transfer || this.grabbed) return false;
     if (this.mode !== 'foot') this.travel(start);
     j.worn = false;
     this.place(start);
@@ -4016,6 +4024,7 @@ export class Simulation {
 
   /** On foot at `p` at once, out of whatever you were in (a match starting). */
   place(p: { x: number; z: number; yaw: number }) {
+    this.grabbed = null;
     this.horses?.release();
     if (this.mode === 'passenger') this.leaveRide('');
     const e = this.current;
@@ -4059,7 +4068,7 @@ export class Simulation {
       Object.assign(this.walker, { x: door.x, z: door.z, y: this.world.ground(door.x, door.z, door.y + 1).y, vy: 0 });
       this.mode = 'foot';
       this.tumble(new V3(0, 0, 0), 'flop');
-    } else if (this.mode === 'foot' && !this.walker.tumble && !this.walker.swimming && !this.walker.fall) {
+    } else if (this.mode === 'foot' && !this.grabbed && !this.walker.tumble && !this.walker.swimming && !this.walker.fall) {
       // Out cold on your feet: you fall where you stand.
       this.tumble(new V3(0, 0, 0), 'flop');
     }
@@ -4096,6 +4105,7 @@ export class Simulation {
 
   private wakeUp() {
     this.knockedOut = 0;
+    this.grabbed = null;
     this.passenger = null;
     this.health = healthRules.max;
     this.breath = breathRules.max;
@@ -4111,12 +4121,47 @@ export class Simulation {
     } else this.message('You wake up downtown, good as new.', 2.5);
   }
 
+  // ---------------------------------------------------------------------------------------
+  // Held (specs/31-multiplayer.md#held-players)
+
+  /** Something takes hold of you, on foot. False if you're not, or something already has. */
+  grab(by: TargetRef) {
+    if (this.mode !== 'foot' || this.grabbed) return false;
+    this.horses?.release();
+    if (this.jetpack?.worn) this.setPackDown();
+    this.dropHeld();
+    this.armory.select(null);
+    this.grabbed = by;
+    this.gripLost = 0;
+    Object.assign(this.walker, { tumble: null, getUp: 1, lying: null, lyingDoll: null, fall: null, swing: null, fling: null, flight: null, jet: null, glide: null, grapple: null, swimming: false });
+    return true;
+  }
+
+  /** Lets go of you, thrown at `velocity`. */
+  release(velocity: V3) {
+    if (!this.grabbed) return;
+    this.grabbed = null;
+    this.tumble(velocity, 'flop');
+  }
+
+  /** Hangs where the holder has you; free once it has been gone for a second. */
+  private beHeld(dt: number) {
+    const grip = this.grips?.(this.grabbed!.on, this.grabbed!.id);
+    const w = this.walker;
+    if (grip) {
+      this.gripLost = 0;
+      Object.assign(w, { x: grip.x, y: grip.y, z: grip.z, yaw: grip.yaw, vy: 0, forward: 0, side: 0, speed: 0, airborne: true });
+    } else if ((this.gripLost += dt) >= 1) this.release(new V3(0, 0, 0));
+  }
+
   /**
    * Throws the walker into a tumble with the given velocity. A ragdoll is a jointed body; hit
    * by a vehicle (`struck`, its velocity), the doll's legs are swept out from under it.
    */
   tumble(velocity: V3, mode?: 'tuck' | 'flop', struck?: { velocity: V3; away: V3 }) {
     const w = this.walker;
+    // Whatever throws you takes you out of a holder's grip.
+    this.grabbed = null;
     w.swing = w.fling = w.flight = w.glide = w.grapple = w.jet = null;
     this.dropHeld();
     this.diving = false;
@@ -4236,6 +4281,7 @@ export class Simulation {
       if (c.physics instanceof Car && this.frameImpact > 8) this.hurt(5 * (this.frameImpact - 8));
       if (c.id === this.layout.raceVehicle && before) this.checkGates(before, this.active);
     } else if (this.mode === 'passenger') this.rideAlong();
+    else if (this.grabbed) this.beHeld(dt);
     else if (this.walker.fall) this.skydive(dt, keys);
     else this.walk(dt, keys);
     this.breathe(dt);

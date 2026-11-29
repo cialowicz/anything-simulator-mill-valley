@@ -14,10 +14,13 @@ import { clockRules } from '../src/net/town-clock.ts';
 import { outboxRules, type NetFx, type NetRocket } from '../src/net/outbox.ts';
 import type { RidePose } from '../src/net/presence.ts';
 import { townNetRules, type NetTakenCar, type TownEffect, type TownEvent, type TownSnapshot } from '../src/net/town-net.ts';
+import type { SharedState } from '../src/net/shared-state.ts';
 
 /** The shared town (src/net/town-host.ts), which `npm run lan` loads through Vite. */
 export interface TownHostLike {
   hour: number;
+  /** Named values the town owns (specs/31-multiplayer.md#shared-state). */
+  state?: SharedState;
   pose(id: string, pose: NetPose, time: number): void;
   leave(id: string): void;
   step(dt: number, now: number): void;
@@ -142,6 +145,13 @@ export function attachLobby(server: Server, options: Options = {}) {
     }
   };
 
+  /** Sends every shared value to one player or everyone seated. */
+  const shareState = (only?: Connection) => {
+    if (!town?.state) return;
+    const m: ServerMessage = { t: 'state', values: town.state.values() };
+    for (const c of only ? [only] : connections) if (c.id !== null) send(c, m);
+  };
+
   /** Sends the town clock, stamped with the server's time, to one player or everyone seated. */
   const shareSky = (only?: Connection) => {
     const m: ServerMessage = { t: 'sky', sky: lobby.sky(now()) };
@@ -167,6 +177,7 @@ export function attachLobby(server: Server, options: Options = {}) {
       c.id = joined.id;
       send(c, { t: 'welcome', id: c.id, view: lobby.view(), chat: lobby.chat, build: options.build ?? null });
       shareSky(c);
+      shareState(c);
       return;
     }
     const id = c.id;
@@ -220,6 +231,15 @@ export function attachLobby(server: Server, options: Options = {}) {
     }
     if (m.t === 'want') {
       c.want = true;
+      return;
+    }
+    if (m.t === 'ask') {
+      // Only from where the server has the player.
+      const p = poses.get(id)?.p;
+      if (p && town?.state?.ask(m.name, m.value, { id, x: p.x, z: p.z, host: lobby.view().host === id })) {
+        town.state.takeChanged();
+        shareState();
+      }
       return;
     }
     if (m.t === 'town') {
@@ -366,6 +386,7 @@ export function attachLobby(server: Server, options: Options = {}) {
         stepped = t;
         town.hour = lobby.sky(t).hour;
         town.step(dt, t);
+        if (town.state?.takeChanged()) shareState();
         // Co-op: the story's monsters, for the party.
         const progress = lobby.partyProgress();
         const story = progress && town.storyStep?.(dt, progress);

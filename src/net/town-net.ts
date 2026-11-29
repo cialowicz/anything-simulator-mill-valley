@@ -25,6 +25,16 @@ export const townNetRules = {
 /** Bench visit phases, by index. */
 export const benchPhases = ['go', 'sit', 'back'] as const;
 
+/** What every kind's things carry on the wire: number, position, heading and speed. */
+export interface EntityNet {
+  i: number;
+  x: number;
+  y: number;
+  z: number;
+  h: number;
+  v: number;
+}
+
 export interface CarNet {
   i: number;
   /** Style and paint. */
@@ -142,18 +152,17 @@ export interface TownSnapshot {
   monsters: MonsterNet[];
   officers: OfficerNet[];
   planes: PlaneNet[];
+  /** Any other kind's list, under its name (kinds.ts). */
+  [kind: string]: unknown;
 }
 
-export type TownKind = 'cars' | 'people' | 'animals' | 'monsters' | 'officers';
-const kinds: TownKind[] = ['cars', 'people', 'animals', 'monsters', 'officers'];
-
-/** What a target belongs to, so a hit on this device can be told to the server. */
-export type TargetSystem = 'person' | 'dog' | 'car' | 'animal' | 'monster' | 'officer';
-const systems: TargetSystem[] = ['person', 'dog', 'car', 'animal', 'monster', 'officer'];
+/** The names of a snapshot's lists of things, matched by number: all but the clock and the airplanes. */
+const listsOf = (s: TownSnapshot) => Object.keys(s).filter((k) => k !== 'planes' && Array.isArray(s[k]));
+const listIn = (s: TownSnapshot, kind: string) => (s[kind] ?? []) as EntityNet[];
 
 export type TownEvent =
   /** A shot or swing hit an NPC. */
-  | { k: 'hit'; on: TargetSystem; id: number; dmg: number; push: [number, number]; at: [number, number, number]; melee: boolean; w?: string }
+  | { k: 'hit'; on: string; id: number; dmg: number; push: [number, number]; at: [number, number, number]; melee: boolean; w?: string }
   /** My vehicle ran into a person or officer at this velocity. */
   | { k: 'struck'; on: 'person' | 'officer'; id: number; v: [number, number, number] }
   /** My vehicle ran into an NPC car. */
@@ -190,12 +199,17 @@ export type TownEffect =
   /** In a match, another player hit you for `n` with `w`, shoving you by `push` (m/s). */
   | { k: 'shot'; by: string; n: number; push: [number, number]; w: string }
   /** In co-op, player `by`, standing at `at` (x, z), is helping you up. */
-  | { k: 'help'; by: string; at: [number, number] };
+  | { k: 'help'; by: string; at: [number, number] }
+  /** Thing number `id` of what `on` names has hold of you; and lets go, throwing you at `v`. */
+  | { k: 'grab'; on: string; id: number }
+  | { k: 'drop'; v: [number, number, number] };
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const within = (v: unknown, lo: number, hi: number): v is number => finite(v) && v >= lo && v <= hi;
 const extent = 50_000;
 const id = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1e9;
+/** The name of what a target or holder belongs to (a kind's `on`); the server ignores ones it hasn't got. */
+const thingName = (v: unknown): v is string => typeof v === 'string' && /^[a-z]{1,16}$/.test(v);
 const triple = (v: unknown, lo: number, hi: number): v is [number, number, number] =>
   Array.isArray(v) && v.length === 3 && v.every((n) => within(n, lo, hi));
 
@@ -206,12 +220,12 @@ export function parseTownEvent(v: unknown): TownEvent | null {
   const top = townNetRules.topSpeed;
   switch (o.k) {
     case 'hit': {
-      if (!systems.includes(o.on as TargetSystem) || !id(o.id) || !within(o.dmg, 0, 10_000) || typeof o.melee !== 'boolean') return null;
+      if (!thingName(o.on) || !id(o.id) || !within(o.dmg, 0, 10_000) || typeof o.melee !== 'boolean') return null;
       const push = o.push;
       if (!Array.isArray(push) || push.length !== 2 || !push.every((n) => within(n, -top, top))) return null;
       if (!triple(o.at, -extent, extent)) return null;
       if (o.w !== undefined && (typeof o.w !== 'string' || o.w.length > 16)) return null;
-      const e: TownEvent = { k: 'hit', on: o.on as TargetSystem, id: o.id, dmg: o.dmg, push: [push[0], push[1]], at: [o.at[0], o.at[1], o.at[2]], melee: o.melee };
+      const e: TownEvent = { k: 'hit', on: o.on, id: o.id, dmg: o.dmg, push: [push[0], push[1]], at: [o.at[0], o.at[1], o.at[2]], melee: o.melee };
       if (o.w !== undefined) e.w = o.w as string;
       return e;
     }
@@ -244,7 +258,7 @@ const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** Blends one entity between two snapshots: positions, heading and speed slide; the rest is taken from the newer. */
-function blendOne<T extends { x: number; y: number; z: number; h: number; v: number }>(a: T, b: T, t: number): T {
+function blendOne<T extends EntityNet>(a: T, b: T, t: number): T {
   if (Math.hypot(b.x - a.x, b.z - a.z) > townNetRules.jump) return b;
   return { ...b, x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), h: a.h + turn(a.h, b.h) * t, v: lerp(a.v, b.v, t) };
 }
@@ -262,7 +276,7 @@ export class TownFeed {
   add(time: number, s: TownSnapshot) {
     if (this.list.length && time <= this.list[this.list.length - 1].time) return;
     this.list.push({ time, s });
-    for (const kind of kinds) for (const e of s[kind] as { i: number }[]) this.seen.set(`${kind}:${e.i}`, { time, last: e });
+    for (const kind of listsOf(s)) for (const e of listIn(s, kind)) this.seen.set(`${kind}:${e.i}`, { time, last: e });
     // Two seconds of snapshots are plenty to blend.
     while (this.list.length > 2 && this.list[1].time < time - 2) this.list.shift();
     for (const [key, v] of this.seen) if (v.time < time - townNetRules.gone - 1) this.seen.delete(key);
@@ -283,19 +297,20 @@ export class TownFeed {
     const t = b.time > a.time ? Math.max(0, Math.min(1, (time - a.time) / (b.time - a.time))) : 1;
     const out = emptySnapshot();
     out.t = lerp(a.s.t, b.s.t, t);
-    for (const kind of kinds) {
-      const older = new Map((a.s[kind] as { i: number }[]).map((e) => [e.i, e]));
-      const list = out[kind] as unknown[];
+    for (const kind of listsOf(b.s)) {
+      const older = new Map(listIn(a.s, kind).map((e) => [e.i, e]));
+      const list: EntityNet[] = [];
+      out[kind] = list;
       const present = new Set<number>();
-      for (const e of b.s[kind] as (CarNet & { i: number })[]) {
+      for (const e of listIn(b.s, kind)) {
         present.add(e.i);
-        const before = older.get(e.i) as typeof e | undefined;
+        const before = older.get(e.i);
         list.push(before ? blendOne(before, e, t) : e);
       }
       // Missing lately but seen within `gone`: as last seen.
       for (const [key, v] of this.seen) {
         if (!key.startsWith(kind + ':')) continue;
-        const e = v.last as { i: number };
+        const e = v.last as EntityNet;
         if (present.has(e.i) || v.time > b.time) continue;
         if (b.time - v.time <= townNetRules.gone && time - v.time <= townNetRules.gone) list.push(e);
       }

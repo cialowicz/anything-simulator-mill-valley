@@ -68,6 +68,10 @@ export interface TownPlayer {
   damageVehicle(percent: number): void;
   /** A shove to the vehicle they drive (a brute's blow), m/s. */
   shoveVehicle(dv: V3): void;
+  /** Takes hold of them, on foot: thing number `id` of what `on` names (specs/31-multiplayer.md#held-players). */
+  grab(on: string, id: number): void;
+  /** Lets them go, thrown at `velocity`. */
+  drop(velocity: V3): void;
 }
 
 export interface Town {
@@ -122,7 +126,8 @@ export function playerForTurn(town: Town, tick: number): TownPlayer | null {
 
 /** Which NPC a target is, to tell a shared town's server (see `Target.ref`). */
 export interface TargetRef {
-  on: 'person' | 'dog' | 'car' | 'animal' | 'monster' | 'officer';
+  /** 'person', 'dog', 'car', 'animal', 'monster', 'officer', or another kind's (src/net/kinds.ts). */
+  on: string;
   id: number;
 }
 

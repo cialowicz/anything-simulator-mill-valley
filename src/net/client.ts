@@ -8,6 +8,7 @@ import type { ClientMessage, ServerMessage } from './protocol.ts';
 import { skyNow, type LocalSky, type SkyState } from './town-clock.ts';
 import { TownFeed, type NetTakenCar, type TownEffect, type TownEvent } from './town-net.ts';
 import { staleBuild } from './build.ts';
+import type { StateValue } from './shared-state.ts';
 
 export type LobbyStatus = 'connecting' | 'open' | 'closed' | 'refused';
 
@@ -52,6 +53,8 @@ export class LobbyClient {
   stale = false;
   /** The shared town's snapshots, when the server runs one. */
   town = new TownFeed();
+  /** The shared town's named values, as the server last sent them (specs/31-multiplayer.md#shared-state). */
+  state: Record<string, StateValue> = {};
   /** What the town did to you. */
   onEffects?: (list: TownEffect[]) => void;
   /** The NPC car you asked to take, or null if it was gone. */
@@ -171,6 +174,7 @@ export class LobbyClient {
     this.sky = null;
     this.riding = null;
     this.town = new TownFeed();
+    this.state = {};
     this.outbox.clear();
     this.fx.length = 0;
     this.rockets.clear();
@@ -281,6 +285,9 @@ export class LobbyClient {
       case 'you':
         this.onEffects?.(m.list);
         return;
+      case 'state':
+        this.state = m.values;
+        break;
       case 'took':
         this.onTook?.(m.id, m.car);
         return;

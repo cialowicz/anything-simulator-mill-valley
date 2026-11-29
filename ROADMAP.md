@@ -243,6 +243,16 @@ Military base and armed vehicles, in phases with a check-in after each:
 2. ~~A gyrocopter at Richardson Bay Airfield, taking off from the runway, with its own challenges.~~ Done: a free rotor that spins up before takeoff and never stalls, Kestrel on the apron with the Bay Circuit, Marsh Sweep and Fort Baker Run, and bullseyes painted on the runway and Fort Baker's parade ground.
 3. ~~A jet pack worn on your back, with its own challenges.~~ Done: strapped on at racks around town (the airfield, downtown, six schools, Sycamore and Boyle parks, Horse Hill, Hawk Hill, Gardner Lookout and the top of Angel Island), set down anywhere with G or hung on a rack to refuel, with Richardson Bay's apron spread out to leave room where you arrive; full thrust, a hover that holds your height, leaning and a fuel tank; Swift's Runway Rings, Bay Balloons and Ridge Hop. Others see the pack, its flames and your lean.
 
+[Mesozoic Mountain](specs/45-mesozoic-mountain.md), Angel Island as a dinosaur park, alone or in co-op, in phases with a check-in after each:
+
+1. ~~Shared kinds and shared state in the [networking](specs/31-multiplayer.md#kinds-of-things-in-the-shared-town).~~ Done: the shared town is built from a list of kinds of things, the server can own named values, and something in the town can grab and drop a player, seen by everyone. Nothing new to see yet.
+2. The park: the Ayala Cove landing, marina, vehicles, fences and garrisons.
+3. Plant eaters.
+4. Predators, shelters and being attacked, with a setting for blood and gore.
+5. The storm.
+6. The Blackout story, and an Apache as its reward.
+7. A field guide, collectibles and ranger jobs.
+
 ## Ideas for next time
 
 - A radio with code-made music.

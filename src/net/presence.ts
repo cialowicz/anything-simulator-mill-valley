@@ -102,6 +102,8 @@ export interface FootPose {
   em?: Emote;
   /** On horseback: the horse's place in the herd's roster and its speed (specs/44-horses.md#on-the-home-network); `yaw` is the horse's. */
   hr?: [number, number];
+  /** Held by something in the shared town: what it is and its number (specs/31-multiplayer.md#held-players). */
+  gb?: [string, number];
 }
 
 /** Numbers in a rag doll's points. */
@@ -251,6 +253,9 @@ function parseKind(v: unknown): NetPose | null {
       ...(Array.isArray(o.hr) && o.hr.length === 2 && Number.isInteger(o.hr[0]) && within(o.hr[0], 0, 31) && within(o.hr[1], -10, 30)
         ? { hr: [o.hr[0] as number, o.hr[1] as number] as [number, number] }
         : {}),
+      ...(Array.isArray(o.gb) && o.gb.length === 2 && typeof o.gb[0] === 'string' && /^[a-z]{1,16}$/.test(o.gb[0]) && Number.isInteger(o.gb[1]) && within(o.gb[1], 0, 1e9)
+        ? { gb: [o.gb[0], o.gb[1] as number] as [string, number] }
+        : {}),
       ...((emotes as readonly unknown[]).includes(o.em) ? { em: o.em as Emote } : {}),
       ...(Array.isArray(o.bm) && o.bm.length === 3 && within(o.bm[0], -e, e) && within(o.bm[1], -1000, 20_000) && within(o.bm[2], -e, e)
         ? { bm: [o.bm[0], o.bm[1], o.bm[2]] as [number, number, number] }
@@ -297,6 +302,15 @@ function parseKind(v: unknown): NetPose | null {
     return { k: 'seat', of: o.of, seat: o.seat as number, x: o.x, y: o.y, z: o.z, yaw: o.yaw };
   }
   return null;
+}
+
+/**
+ * A held player's pose moved to where this device draws their holder, so they stay with it
+ * whatever the delay; where the pose says if the holder isn't seen here.
+ */
+export function heldPose(p: NetPose, grips: (on: string, id: number) => { x: number; y: number; z: number; yaw: number } | null): NetPose {
+  const at = p.k === 'foot' && p.gb ? grips(p.gb[0], p.gb[1]) : null;
+  return at ? { ...p, x: at.x, y: at.y, z: at.z, yaw: at.yaw } : p;
 }
 
 /**
