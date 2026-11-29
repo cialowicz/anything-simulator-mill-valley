@@ -11,6 +11,8 @@ import { shopSpots } from './shops';
 import { garageSpots } from './garage';
 import { addDestinations } from './destinations';
 import { flightCourses } from './challenges';
+import { mesozoicRules } from '../world/mesozoic';
+import { parkPaint } from '../world/models/liveries';
 
 /** Bushes and trunks, so nothing is parked in them. */
 export interface Clutter {
@@ -25,6 +27,8 @@ export interface ParkingSpot {
   yaw: number;
   /** Road height, when the spot might be under a bridge. */
   y?: number;
+  /** Its own paint, where it isn't the model's (Mesozoic Mountain's liveries). */
+  paint?: number;
 }
 
 export interface JetpackRack extends Place {
@@ -557,8 +561,31 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       const spot = aircraftSpot(world, model, town.near, town.within, vehicles, keepOut, pieces, plants, model === 'gyro');
       if (spot) vehicles.push({ id, model, ...spot });
     }
+  // Mesozoic Mountain's vehicles (specs/45-mesozoic-mountain.md#vehicles): tour cars and a
+  // ranger truck at the landing; at each garrison a park helicopter and both trucks.
+  const park = world.mesozoic;
+  if (park) {
+    const wait = (id: string, model: ModelId, near: { x: number; z: number }, paint: number, keep: { x: number; z: number }[] = []) => {
+      // Near there, or failing that a little to one side.
+      for (const [dx, dz] of [[0, 0], [20, 0], [0, 20], [20, 20], [-20, 20]]) {
+        const spot = carSpot(world, { x: near.x + dx, z: near.z + dz, yaw: 0 }, vehicles, [...arrivals, ...keep], plants, model);
+        if (spot) return void vehicles.push({ id, model, ...spot, paint });
+      }
+    };
+    const { landing } = mesozoicRules;
+    wait('park-tour-0', 'suv', landing, parkPaint.tour);
+    wait('park-tour-1', 'suv', landing, parkPaint.tour);
+    wait('park-ranger-0', 'offroad', landing, parkPaint.ranger);
+    park.helipads.forEach((pad, i) => {
+      vehicles.push({ id: `park-heli-${i}`, model: 'md500', x: pad.x, z: pad.z, yaw: pad.yaw });
+      // Off the helipad and clear of the tower.
+      const keep = [pad, park.watchtowers[i], ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ x: pad.x + Math.cos((k * Math.PI) / 4) * 7, z: pad.z + Math.sin((k * Math.PI) / 4) * 7 }))];
+      wait(`park-ranger-${i + 1}`, 'offroad', { x: pad.x - 14, z: pad.z - 18 }, parkPaint.ranger, keep);
+      wait(`park-rescue-${i}`, 'humvee', { x: pad.x, z: pad.z - 20 }, parkPaint.ranger, keep);
+    });
+  }
   // More places to jump to, with what's parked at them (specs/13-navigation.md#places).
-  const destinations = addDestinations(world, vehicles, arrivals, pieces, plants, { carSpot, aircraftSpot });
+  const destinations = addDestinations(world, vehicles, arrivals, pieces, plants, { carSpot });
   keepOut.push(...destinations.map((d) => ({ x: d.place.x, z: d.place.z, radius: 4 })));
   // The jet pack racks (specs/43-flight-challenges.md#the-jet-pack): Richardson Bay's on the
   // apron, then one near each place, clear of the street furniture too.
@@ -599,7 +626,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       ...p.towns.map((t) => ({ name: t.name, place: t })),
       ...p.airstrips.map((s) => ({ name: s.name, place: s.arrival })),
       ...(sea ? [{ name: 'Seaplane base', place: sea.arrival }] : []),
-      ...harbors.map((h) => ({ name: h.name, place: h.arrival })),
+      ...harbors.filter((h) => h.place).map((h) => ({ name: h.name, place: h.arrival })),
       ...destinations,
       ...(world.stable ? [{ name: 'Horse Hill Stables', place: world.stable.arrival }] : []),
     ],

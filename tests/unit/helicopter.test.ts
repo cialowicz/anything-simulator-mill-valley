@@ -347,7 +347,8 @@ describe('at the airfields', () => {
   const bin = readTerrain();
   const mv = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
   const layout = millValleyLayout(mv);
-  const helis = layout.vehicles.filter((v) => v.model === 'md500');
+  // Mesozoic Mountain's two stand on its garrisons' helipads (specs/45-mesozoic-mountain.md#garrisons).
+  const helis = layout.vehicles.filter((v) => v.model === 'md500' && !v.id.startsWith('park-'));
 
   it('parks one on every civilian airfield’s apron, its rotor clear of everything parked nearby', () => {
     // One per civilian airfield (not the air base), one on Tam Valley Elementary's field, and

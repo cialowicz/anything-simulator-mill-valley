@@ -6,7 +6,7 @@ Mill Valley is busy. Cars drive the real streets and stop for each other and for
 
 ## Traffic
 
-- **Road graph.** OSM ways are split at shared nodes into a graph. NPC cars use motorways, primary, secondary, tertiary, residential, and link roads. They skip driveways, parking aisles, fire roads, trails, and the runway.
+- **Road graph.** OSM ways are split at shared nodes into a graph. NPC cars use motorways, primary, secondary, tertiary, residential, and link roads. They skip driveways, parking aisles, fire roads, trails, and the runway. Nor do they, or townspeople, go onto [Mesozoic Mountain](45-mesozoic-mountain.md#the-island).
 - **One-way streets.** Ways tagged `oneway=yes`, roundabouts and motorways are one-way; `oneway=-1` ways run against their drawn direction, so the build reverses them. NPC cars only ever enter a one-way edge forward, and spawn facing its way. A car that reaches a one-way dead end is taken out of traffic and respawns, rather than turning around against the flow.
 - **Lanes.** The build reads `lanes`, `lanes:forward` and `lanes:backward` into each edge's lanes: forward, backward, and the total (which also counts a center turn lane). Untagged two-way roads have one lane each way; untagged one-way roads fit as many 3.6 m lanes as their width allows. Roads tagged with three or more lanes are drawn wider, at 3.3 m a lane plus 1 m, if their class's width is narrower.
   - Lane width is the road's width over its total lanes, at most 3.6 m. Seen in the direction of travel, the oncoming lanes are on the left, then any center lane, then this direction's lanes, numbered from 0 on the left. So a car on a two-way street keeps right of the center line, 1.8 m from it on a wide street.

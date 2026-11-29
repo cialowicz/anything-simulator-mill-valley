@@ -32,6 +32,7 @@ import {
   type ParkKind,
   type PersonModel,
 } from '../../src/world/models';
+import { parkBadge, parkPaint } from '../../src/world/models/liveries';
 
 const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !s.bike);
 // Airplanes; the helicopter's model has its own checks in helicopter.test.ts.
@@ -263,6 +264,71 @@ describe('no flickering faces', () => {
       expect([...new Set(zFighting(carModel(spec).body))]).toEqual([]);
     },
   );
+});
+
+describe('park liveries (specs/45-mesozoic-mountain.md#vehicles)', () => {
+  const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+  /** The body's vertices, as [x, y, z, r, g, b, up] (the last its face's upward lean). */
+  const vertices = (mesh: MeshData) => Array.from({ length: mesh.vertexCount }, (_, i) => [...mesh.positions.slice(i * 3, i * 3 + 3), ...mesh.colors.slice(i * 4, i * 4 + 3), mesh.normals[i * 3 + 1]]);
+  const reddish = (v: number[]) => v[3] > 120 && v[4] < 0.45 * v[3] && v[5] < 0.45 * v[3];
+  const greenish = (v: number[]) => v[4] > 1.15 * v[3] && v[4] > 1.4 * v[5] && v[4] > 120;
+  const yellowish = (v: number[]) => v[3] > 150 && v[4] > 0.75 * v[3] && v[5] < 0.35 * v[4] && v[4] <= 1.05 * v[3];
+  const tanish = (v: number[]) => {
+    const [r, g, b] = rgb(parkPaint.ranger);
+    const f = v[4] / g;
+    return f > 0.6 && f < 1.15 && Math.abs(v[3] - r * f) < 5 && Math.abs(v[5] - b * f) < 5;
+  };
+  const cases = [
+    ['tour car', specs.suv as CarSpec, parkPaint.tour],
+    ['ranger truck', specs.offroad as CarSpec, parkPaint.ranger],
+    ['rescue truck', specs.humvee as CarSpec, parkPaint.ranger],
+  ] as const;
+
+  it.each(cases)('paints the %s, keeping its shape and with no flicker', (_, spec, paint) => {
+    const plain = carModel(spec).body,
+      park = carModel(spec, paint).body;
+    expectWellFormed(park);
+    const a = plain.bounds(),
+      b = park.bounds();
+    for (let k = 0; k < 3; k++) {
+      expect(Math.abs(b.min[k] - a.min[k])).toBeLessThan(0.03);
+      expect(Math.abs(b.max[k] - a.max[k])).toBeLessThan(0.03);
+    }
+    expect([...new Set(zFighting(park))]).toEqual([]);
+    sameArrays(park, carModel(spec, paint).body);
+    expect(park.triangleCount).toBeLessThan(plain.triangleCount + 600);
+    // The badge on both front doors: amber.
+    const [ar, ag, ab] = rgb(parkBadge.amber);
+    const amber = vertices(park).filter((v) => Math.abs(v[3] - ar) < 3 && Math.abs(v[4] - ag) < 3 && Math.abs(v[5] - ab) < 3);
+    expect(amber.some((v) => v[0] < -spec.width * 0.4)).toBe(true);
+    expect(amber.some((v) => v[0] > spec.width * 0.4)).toBe(true);
+    // Claw marks: red low on both sides.
+    for (const side of [-1, 1]) expect(vertices(park).some((v) => v[0] * side > spec.width * 0.4 && v[1] < spec.height * 0.55 && reddish(v))).toBe(true);
+  });
+
+  it('fades the tour car from yellow below to green above, under a red roof', () => {
+    const spec = specs.suv as CarSpec;
+    const all = vertices(carModel(spec, parkPaint.tour).body);
+    const side = all.filter((v) => Math.abs(v[0]) > spec.width * 0.35);
+    const mean = (list: number[][]) => list.reduce((t, v) => t + v[1], 0) / list.length;
+    expect(side.filter(yellowish).length).toBeGreaterThan(10);
+    expect(side.filter(greenish).length).toBeGreaterThan(10);
+    expect(mean(side.filter(greenish))).toBeGreaterThan(mean(side.filter(yellowish)) + 0.2);
+    expect(all.some((v) => v[1] > spec.height - 0.15 && reddish(v))).toBe(true);
+  });
+
+  it.each(cases.slice(1))('paints the %s tan with a red hood', (_, spec, paint) => {
+    const all = vertices(carModel(spec, paint).body);
+    const nose = -spec.wheelbase / 2 - spec.cgBehind - spec.frontOverhang;
+    expect(all.filter(tanish).length).toBeGreaterThan(all.length / 10);
+    expect(all.some((v) => v[2] < nose + 1 && v[1] > 0.8 && v[6] > 0.6 && reddish(v))).toBe(true);
+  });
+
+  it('leaves other paints alone', () => {
+    const spec = specs.suv as CarSpec;
+    sameArrays(carModel(spec, 0x22aa44).body, carModel(spec, 0x22aa44).body);
+    expect(vertices(carModel(spec, 0x22aa44).body).some((v) => Math.abs(v[3] - rgb(parkBadge.amber)[0]) < 3 && Math.abs(v[4] - rgb(parkBadge.amber)[1]) < 3)).toBe(false);
+  });
 });
 
 describe('every vehicle model', () => {
@@ -546,7 +612,8 @@ describe('props', () => {
   it.each(propKinds.map((k) => [k] as const))('%s is well formed and in budget', (kind) => {
     const mesh = propModel(kind);
     expectWellFormed(mesh);
-    expect(mesh.triangleCount).toBeLessThan(kind === 'hangar' ? 1200 : 600);
+    // The park gate's sign spells two words out in blocks.
+    expect(mesh.triangleCount).toBeLessThan(kind === 'hangar' || kind === 'parkGate' ? 1200 : 600);
     const { min } = mesh.bounds();
     if (kind === 'sailboat') expect(min[1]).toBeLessThan(0);
     // Seabed things settle partly into the floor.

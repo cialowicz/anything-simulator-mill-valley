@@ -1,6 +1,7 @@
 // Where the story happens in the real Mill Valley: the people at their places, the sightings
 // just outside downtown, a slime creek, the school and its attackers' starting points, the
 // nest at the top of the Old Railroad Grade, and the discoveries, acorns and first-aid kits.
+import { island } from '../world/mesozoic';
 import { Kind, type MillValley } from '../world/map';
 import type { Layout } from './fleet';
 import type { Garage } from './garage';
@@ -16,6 +17,8 @@ export function townSafeAreas(world: MillValley): SafeArea[] {
     { x: world.places.school.x, z: world.places.school.z, radius: 300 },
     // The other airfields' aprons.
     ...world.airfields.slice(1).map((f) => ({ x: f.apron.reduce((t, p) => t + p.x, 0) / f.apron.length, z: f.apron.reduce((t, p) => t + p.z, 0) / f.apron.length, radius: 400 })),
+    // Mesozoic Mountain, where the dinosaurs are trouble enough.
+    ...(world.mesozoic ? [{ x: island.x, z: island.z, radius: island.radius }] : []),
     // The towns of Stinson Beach, Muir Beach and Sausalito.
     ...world.places.towns.map((t, i) => ({ x: t.x, z: t.z, radius: [450, 250, 600][i] ?? 300 })),
   ];

@@ -9,6 +9,7 @@ Cars are parked all over town: along the curbs of the smaller streets, and now a
 - **At the curb.** Along residential streets, a car is parked about every 70 m on average. They're on alternating sides, pulled half onto the shoulder (their middle 0.55 m outside the street's edge, clear of traffic's lane), facing the way traffic drives on that side. None is parked within 15 m of a junction, on a bridge, on a sharp bend (turning over 20° in 6 m), on a steep street (over 8%), in a building, or within 6 m of another parked vehicle.
 - **In driveways.** About one house in eight that faces a residential street has a car in its driveway. It sits between the street and the house's front, 2 m clear of both, nose toward the house, on level ground clear of buildings, bushes and trunks.
 - **Not in the way.** None is parked within 30 m of a fast-travel spot, a garage pad, a race gate or a time-trial start, or near a vehicle from the fleet.
+- None is parked on [Mesozoic Mountain](45-mesozoic-mountain.md#the-island).
 - The same streets always get the same cars: placement and choices come from the map, not from chance each time.
 
 ## What they are

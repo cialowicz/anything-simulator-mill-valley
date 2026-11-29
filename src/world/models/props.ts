@@ -3,6 +3,7 @@ import { MeshData, mix, orientToward, shade, turn, type Color, type Paint, type 
 import { boxCollider, type Collider } from '../../physics/world';
 import { militaryColliders, militaryKinds, militaryModel, type MilitaryKind } from './military';
 import { stableColliders, stableKinds, stableModel } from './stable';
+import { mesozoicColliders, mesozoicKinds, mesozoicModel, type MesozoicKind } from './mesozoic';
 import type { StableKind } from '../stable';
 
 export const propKinds = [
@@ -33,6 +34,8 @@ export const propKinds = [
   ...militaryKinds,
   // The stable at Horse Hill (./stable.ts).
   ...stableKinds,
+  // Mesozoic Mountain's gate and watchtowers (./mesozoic.ts).
+  ...mesozoicKinds,
 ] as const;
 export type PropKind = (typeof propKinds)[number];
 
@@ -602,6 +605,7 @@ function picnicTable() {
 export function propModel(kind: PropKind, variant = 0, paint?: Color): MeshData {
   if (isMilitary(kind)) return militaryModel(kind);
   if (isStable(kind)) return stableModel(kind);
+  if (isMesozoic(kind)) return mesozoicModel(kind);
   switch (kind) {
     case 'streetlight':
       return streetlight();
@@ -652,6 +656,7 @@ export function propModel(kind: PropKind, variant = 0, paint?: Color): MeshData 
 
 const isMilitary = (kind: PropKind): kind is MilitaryKind => (militaryKinds as readonly string[]).includes(kind);
 const isStable = (kind: PropKind): kind is StableKind => (stableKinds as readonly string[]).includes(kind);
+const isMesozoic = (kind: PropKind): kind is MesozoicKind => (mesozoicKinds as readonly string[]).includes(kind);
 
 const hangarSize = { W: 17.2, D: 12, eave: 4.5, ridge: 9, door: 15, lintel: 5.2 };
 
@@ -667,6 +672,7 @@ const gateArch = { span: 6, rise: 5.6, r: 0.5 };
 export function propColliders(kind: PropKind): Collider[] {
   if (isMilitary(kind)) return militaryColliders(kind);
   if (isStable(kind)) return stableColliders(kind);
+  if (isMesozoic(kind)) return mesozoicColliders(kind);
   switch (kind) {
     case 'streetlight':
       return [{ x: 0, z: 0, radius: 0.2, height: 6 }];

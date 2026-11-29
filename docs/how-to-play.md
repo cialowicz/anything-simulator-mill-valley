@@ -12,6 +12,7 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 - [Horses](#horses)
 - [Flying](#flying)
 - [Boats](#boats)
+- [Mesozoic Mountain](#mesozoic-mountain)
 - [Weapons](#weapons)
 - [Superheroes](#superheroes)
 - [Monsters](#monsters)
@@ -185,7 +186,7 @@ Every aircraft has a red light on its left wingtip, green on the right and white
 
 ## Boats
 
-Boats wait at docks in the real marinas, each one a fast-travel place: **Schoonmaker Point Marina**, **Clipper Yacht Harbor**, **Richardson Bay Marina** and the **Sausalito Yacht Club** in Sausalito, **Travis Marina** in Horseshoe Cove under the Golden Gate Bridge, the **Corinthian Yacht Club** in Tiburon, and **Bolinas Lagoon**. Walk out along the dock, or swim up to a boat, and press **E**.
+Boats wait at docks in the real marinas, each one a fast-travel place: **Schoonmaker Point Marina**, **Clipper Yacht Harbor**, **Richardson Bay Marina** and the **Sausalito Yacht Club** in Sausalito, **Travis Marina** in Horseshoe Cove under the Golden Gate Bridge, the **Corinthian Yacht Club** in Tiburon, and **Bolinas Lagoon**. [Mesozoic Mountain](#mesozoic-mountain) has its own dock at Ayala Cove, with a speedboat, a bowrider and a jet ski. Walk out along the dock, or swim up to a boat, and press **E**.
 
 | Boat | What it's like |
 | --- | --- |
@@ -204,6 +205,16 @@ Boats wait at docks in the real marinas, each one a fast-travel place: **Schoonm
 - The HUD points to the nearest marina.
 
 ![A speedboat up on the plane across Richardson Bay, throwing a white wake](screenshots/speedboat.jpg)
+
+## Mesozoic Mountain
+
+Angel Island is becoming a dinosaur park. The dinosaurs aren't here yet, but their home is.
+
+- **Get there** by fast travel to **Mesozoic Mountain Landing** at Ayala Cove (or by boat, or fly). The park gate stands on the road up from the cove.
+- **Tour cars** (yellow and green) and **ranger trucks** (tan with a red hood) wait at the landing. Look for the claw marks.
+- **Garrisons** at **Fort McDowell** and **Camp Reynolds** have a helicopter on a helipad, a watchtower, a ranger truck and a rescue Humvee.
+- **Five paddocks** are fenced with tall electric fences. You can't drive or walk through them.
+- There's no town traffic, nobody parks there, and the monsters stay away.
 
 ## Weapons
 
@@ -430,10 +441,10 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 - **Tab** opens the big map. The minimap is at the bottom left.
 - The **pause menu** (Esc) has fast travel in its **Travel** tab, in five groups:
   - **Mill Valley:** downtown, the Old Railroad Grade, the Community Center, Hawk Hill (a lookout over the valley), Mayor's Lookout, Horse Hill Stables and the schools.
-  - **Around Marin:** Sausalito, Tiburon, Bolinas, Stinson Beach, Muir Beach and Mt. Tam Peak.
+  - **Around Marin:** Sausalito, Tiburon, Bolinas, Stinson Beach, Muir Beach, Mt. Tam Peak and [Mesozoic Mountain](#mesozoic-mountain) Landing.
   - **Airports:** Richardson Bay Airfield and the seaplane base.
   - **Marinas:** all seven.
-  - **Police & Military:** the Mill Valley Police Station, Bolinas Mesa Air Base, the Angel Island Barracks (two Apaches and two Humvees) and Fort Baker.
+  - **Police & Military:** the Mill Valley Police Station, Bolinas Mesa Air Base and Fort Baker.
 
   Each has a car waiting nearby (a boat at a marina, a hang glider at the lookouts). The start menu's **Start at** picks one of them to begin from, and remembers it. **Directions** lists them the same way.
 - **Directions** in the pause menu plan a route along the streets or trails to any of those places, or to the nearest ride, with turn-by-turn calls. Without a choice, directions lead to your current goal.

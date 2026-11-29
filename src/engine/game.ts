@@ -1,4 +1,5 @@
 import { Furniture } from '../gameplay/furniture';
+import { fenceObstacles } from '../world/mesozoic';
 import { parkedCars } from '../gameplay/parked';
 import { JailRenderer, OfficerRenderer } from './police-actors';
 import { Wanted, jailCell, roadsFrom } from '../gameplay/wanted';
@@ -50,7 +51,7 @@ import { loadMap, type Place } from '../world/map';
 import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
 import { fillTravelMenus } from './travel-menu';
 import { Forest } from '../world/trees';
-import { ObstacleGrid, allAirfieldProps, launchProps, lookoutProps, stableProps } from '../world/solids';
+import { ObstacleGrid, allAirfieldProps, launchProps, lookoutProps, stableProps, mesozoicProps } from '../world/solids';
 import { propColliders } from '../world/models';
 import { placeColliders } from '../physics/world';
 import { ParkObstacles, layOutParks } from '../world/parks';
@@ -191,8 +192,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     ...(world.lookout ? lookoutProps(world.lookout, (x, z) => world.terrain.heightAt(x, z)) : []),
     ...(world.mayorsLaunch ? launchProps(world.mayorsLaunch, (x, z) => world.terrain.heightAt(x, z)) : []),
     ...(world.stable ? stableProps(world.stable, (x, z) => world.terrain.heightAt(x, z)) : []),
+    ...(world.mesozoic ? mesozoicProps(world.mesozoic, (x, z) => world.terrain.heightAt(x, z)) : []),
     ...layout.gates.map((g) => ({ kind: 'raceGate' as const, x: g.x, y: world.terrain.heightAt(g.x, g.z), z: g.z, yaw: Math.atan2(-g.dx, -g.dz) })),
   ]);
+  // Mesozoic Mountain's fences (specs/45-mesozoic-mountain.md#paddocks-and-fences).
+  for (const runs of world.mesozoic?.fences ?? []) for (const o of fenceObstacles(runs, (x, z) => world.terrain.heightAt(x, z))) fixedSolid.add(o);
   world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r), ...furniture.near(x, z, r), ...fixedSolid.near(x, z, r)];
   game.furniture = furniture;
   // Trees Mr. Hangreen can fell (specs/37-superheroes.md).

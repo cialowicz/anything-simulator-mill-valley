@@ -246,7 +246,7 @@ Military base and armed vehicles, in phases with a check-in after each:
 [Mesozoic Mountain](specs/45-mesozoic-mountain.md), Angel Island as a dinosaur park, alone or in co-op, in phases with a check-in after each:
 
 1. ~~Shared kinds and shared state in the [networking](specs/31-multiplayer.md#kinds-of-things-in-the-shared-town).~~ Done: the shared town is built from a list of kinds of things, the server can own named values, and something in the town can grab and drop a player, seen by everyone. Nothing new to see yet.
-2. The park: the Ayala Cove landing, marina, vehicles, fences and garrisons.
+2. ~~The park: the Ayala Cove landing, marina, vehicles, fences and garrisons.~~ Done: Mesozoic Mountain Landing is the island's only fast-travel place, with a marina, the park gate, tour cars and trucks in park paint, five fenced paddocks and garrisons at Fort McDowell and Camp Reynolds; no town traffic or monsters on the island.
 3. Plant eaters.
 4. Predators, shelters and being attacked, with a setting for blood and gore.
 5. The storm.

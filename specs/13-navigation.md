@@ -31,15 +31,15 @@ The fast-travel buttons, **Start at** and **Directions** list the places in five
 | Around Marin | Sausalito, Tiburon, Bolinas, Stinson Beach, Muir Beach, Mt. Tam Peak ([Gardner Lookout](43-flight-challenges.md#gardner-lookout)) |
 | Airports | Richardson Bay Airfield, Seaplane base |
 | Marinas | Every [marina](40-watercraft.md#where-they-are) with a dock |
-| Police & Military | Mill Valley Police Station, Bolinas Mesa Air Base, Angel Island Barracks, Fort Baker |
+| Police & Military | Mill Valley Police Station, Bolinas Mesa Air Base, Fort Baker |
 
 - **The schools and the other places added with them** face open ground, with room behind for the camera: never a wall up close.
-- **The location panel** says **Angel Island** on the island, off its named roads.
+- **The location panel** says **Mesozoic Mountain** on Angel Island, off its named roads ([Mesozoic Mountain](45-mesozoic-mountain.md#the-island)).
 - **Hawk Hill** is the grassy summit north of Joyce Way (37.8836° N, 122.5301° W), about 400 ft up, facing downtown and Mt. Tamalpais.
 - **A school** puts you outside it, by its street where there's room, facing it.
 - **Mayor's Lookout** puts you beside its hang glider, looking down the [launch](43-flight-challenges.md#more-launches). It's still a viewpoint to [discover](22-story.md).
 - **Mill Valley Police Station** puts you by the station's door, clear of the officers' posts.
-- **Angel Island Barracks** is the East Garrison's grounds on Angel Island, with two Apaches and two Humvees parked there ([military base](38-military-base.md#angel-island-barracks)).
+- **Mesozoic Mountain Landing**, listed under Around Marin, is at Ayala Cove on Angel Island, the island's only place ([Mesozoic Mountain](45-mesozoic-mountain.md#the-island)).
 - **Fort Baker** puts you by its parked aircraft.
 - Each place has a car parked within 40 m; a marina has a boat instead, and the lookouts a hang glider.
 
@@ -95,7 +95,7 @@ These checks are unit tests in `tests/unit/navigation.test.ts`, except where mar
 | Off route | The route is recomputed after the player strays more than 30 m from it, and not before. |
 | Arrival | Within 20 m of the chosen place, the instruction is **You've arrived**. |
 | Groups (`travel.test.ts`) | The five groups come in order, each listing its places in the table's order; an empty group is left out, and an unknown place goes around Marin. A big map label is written only where it clears those already written. |
-| Destinations (`destinations.test.ts`) | On the real map, every Mill Valley school is a place within 180 m of it, along with the Community Center, Mayor's Lookout, the police station, the Angel Island Barracks and Fort Baker, each on clear, dry ground with a car within 40 m (the glider at Mayor's Lookout). Two Apaches and two Humvees stand by the barracks. Every place has a group and a name of its own. |
+| Destinations (`destinations.test.ts`) | On the real map, every Mill Valley school is a place within 180 m of it, along with the Community Center, Mayor's Lookout, the police station, Mesozoic Mountain Landing and Fort Baker, each on clear, dry ground with a car within 40 m (the glider at Mayor's Lookout). Every place has a group and a name of its own. |
 | Hawk Hill (`start-place.test.ts`) | Hawk Hill is a fast-travel place within 30 m of 37.8836° N, 122.5301° W, on dry ground more than 110 m up, with a car parked within 40 m. |
 | Start choice (`start-place.test.ts`) | A saved start place is found by name; an unknown or unreadable one, or blocked storage, gives downtown. Saving and loading a choice gives it back. |
 | Groups in the menu (e2e, `41-menus.spec.ts`) | **Start at** and **Directions** have an option group for each of the five groups, Directions' three other choices come first, and paused, the Travel tab has the five headings with their buttons. |

@@ -41,7 +41,7 @@ const added = [
   'Community Center',
   "Mayor's Lookout",
   'Mill Valley Police Station',
-  'Angel Island Barracks',
+  'Mesozoic Mountain Landing',
   'Fort Baker',
 ];
 
@@ -65,21 +65,6 @@ describe('fast-travel destinations', () => {
     expect(dist(place('Mill Valley Police Station'), policeStation(world)!.door)).toBeLessThan(40);
     expect(dist(place('Fort Baker'), at(37.837055, -122.479662))).toBeLessThan(300);
     expect(layout.vehicles.some((v) => v.model === 'apache' && dist(v, place('Fort Baker')) < 120)).toBe(true);
-  });
-
-  it('parks two Apaches and two Humvees by the Angel Island Barracks', () => {
-    const barracks = place('Angel Island Barracks');
-    expect(dist(barracks, { x: 11112, z: 5000 })).toBeLessThan(200);
-    for (const model of ['apache', 'humvee'] as const) {
-      const near = layout.vehicles.filter((v) => v.model === model && dist(v, barracks) < 90);
-      expect(near.length, model).toBe(2);
-      for (const v of near) {
-        const y = world.ground(v.x, v.z, 1e4).y;
-        expect(y, v.id).toBeGreaterThan(world.waterLevel + 0.5);
-        expect(world.solid(v.x, v.z, model === 'apache' ? specs.apache.wingspan / 2 : 2.4, y + 0.3, y + 1.8), v.id).toBeNull();
-      }
-    }
-    expect(layout.vehicles.some((v) => v.model === 'humvee' && dist(v, barracks) < 40)).toBe(true);
   });
 
   it('arrives on clear, dry ground, clear of the parked vehicles', () => {
@@ -121,7 +106,7 @@ describe('fast-travel destinations', () => {
   it('gives every place a group of its own: none is left over around Marin', () => {
     const groups = groupPlaces(layout.places, (layout.marinas ?? []).map((m) => m.name));
     const around = groups.find((g) => g.group === 'Around Marin')!;
-    expect(around.places.map((p) => p.name)).toEqual(['Sausalito', 'Tiburon', 'Bolinas', 'Stinson Beach', 'Muir Beach', 'Mt. Tam Peak']);
+    expect(around.places.map((p) => p.name)).toEqual(['Sausalito', 'Tiburon', 'Bolinas', 'Stinson Beach', 'Muir Beach', 'Mt. Tam Peak', 'Mesozoic Mountain Landing']);
     expect(new Set(layout.places.map((p) => p.name)).size).toBe(layout.places.length);
   });
 

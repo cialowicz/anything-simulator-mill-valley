@@ -1,6 +1,7 @@
 // The Humvee and the M1 Abrams tank ([military vehicles](../../../specs/39-military-vehicles.md)), and the fire engine:
 // boxy low-poly hulls in the model frame of src/gameplay/vehicles.ts, each with a turret that
 // turns about its ring and a gun that pivots up and down in it.
+import { isLivery, parkLivery } from './liveries';
 import { MeshData, shade, type Color, type Paint, type Vec3 } from '../lowpoly';
 import type { CarSpec } from '../../gameplay/vehicles';
 import type { VehicleModel, WheelMount } from './types';
@@ -86,8 +87,10 @@ export function humveeModel(spec: CarSpec, paint: Color): VehicleModel {
   gun.box(0, -0.1, 0.3, 0.06, 0.12, 0.12, dark);
   gun.cylinder([0, 0.02, -0.08], [0, 0.02, -t.barrel], 0.025, 0.022, 6, rubber);
   gun.box(0, -0.06, -0.55, 0.05, 0.08, 0.05, dark);
+  // Mesozoic Mountain's rescue truck (./liveries.ts).
+  const painted = isLivery(paint) ? parkLivery(body, paint, { half: W, height: spec.height, hood: -0.95, sill: 0.66, belt: 1.3 }) : body;
   return {
-    body,
+    body: painted,
     wheel,
     wheels,
     lamps,

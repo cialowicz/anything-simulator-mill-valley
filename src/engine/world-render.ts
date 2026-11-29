@@ -1,6 +1,7 @@
 // Draws Mill Valley: terrain chunks with distance-based detail, roads, buildings and creeks
 // built per chunk as the camera approaches, an instanced forest, water, sky, clouds and the
 // airfield, race and harbor props.
+import { fenceMesh, helipadMesh } from '../world/models/mesozoic';
 import { cloudLayout, type Cloud } from '../gameplay/cloud-shadows';
 import {
   type AppBase,
@@ -25,7 +26,7 @@ import { addBuilding, addDetailedBuilding, lampHalo, lightPool, streetlightPool 
 import { addJunction, addRoad, addStream, edgePieces } from '../world/road-mesh';
 import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
 import { triangulate } from '../world/triangulate';
-import { airfieldProps, launchProps, lookoutProps, stableProps } from '../world/solids';
+import { airfieldProps, launchProps, lookoutProps, mesozoicProps, stableProps } from '../world/solids';
 import { dockModel } from '../world/dock';
 import { Forest, treeKinds, type TreeKind } from '../world/trees';
 import { hash } from '../world/trees';
@@ -173,6 +174,7 @@ export class WorldRenderer {
     // Horse Hill's stable (specs/44-horses.md#the-stable).
     if (this.world.stable)
       for (const p of stableProps(this.world.stable, (x, z) => this.world.terrain.heightAt(x, z))) this.props.append(placed(propModel(p.kind), p.x, p.y, p.z, p.yaw));
+    this.buildPark();
     this.buildBoats();
     this.buildClouds();
     this.setQuality(quality);
@@ -752,6 +754,16 @@ export class WorldRenderer {
     });
     this.root.addChild(entity);
     return entity;
+  }
+
+  /** Mesozoic Mountain's gate, garrisons and fences (specs/45-mesozoic-mountain.md), a mesh of their own so they're culled together. */
+  private buildPark() {
+    const park = this.world.mesozoic;
+    if (!park) return;
+    const groundAt = (x: number, z: number) => this.world.terrain.heightAt(x, z);
+    const mesh = fenceMesh(park.fences, groundAt).append(helipadMesh(park.helipads, groundAt));
+    for (const p of mesozoicProps(park, groundAt)) mesh.append(placed(propModel(p.kind), p.x, p.y, p.z, p.yaw));
+    this.root.addChild(meshEntity(this.app.graphicsDevice, 'Mesozoic Mountain', mesh));
   }
 
   private buildAirfield() {
