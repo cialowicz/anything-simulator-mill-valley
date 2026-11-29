@@ -85,3 +85,20 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
   await openSettings(page);
   await expect(page.getByLabel('Graphics')).toBeVisible();
 });
+
+test('a map that cannot be downloaded says so and offers to try again; an error in play raises a banner', async ({ page }) => {
+  await page.route('**/data/mill-valley.pack.bin', (route) => route.abort());
+  await page.goto('/?quality=low');
+  await expect(page.getByRole('status')).toHaveText('Couldn’t download the map. Check your connection and try again.', { timeout: 30_000 });
+  await expect(page.getByRole('progressbar', { name: 'Loading' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled();
+  await page.unroute('**/data/mill-valley.pack.bin');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await page.evaluate(() => void setTimeout(() => {
+    throw new Error('the frame broke');
+  }));
+  await expect(page.getByRole('alert')).toContainText('Something went wrong (the frame broke)');
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(page.getByRole('alert')).toBeHidden();
+});
