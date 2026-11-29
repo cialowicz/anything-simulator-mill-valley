@@ -274,7 +274,7 @@ export class TownHost {
     const seat = this.seats.get(id);
     if (!seat) return e.k === 'take' ? { took: null } : undefined;
     const s = this.systems;
-    const close = (a: { x: number; z: number } | undefined) => !!a && Math.hypot(a.x - seat.pose.x, a.z - seat.pose.z) <= townNetRules.reach;
+    const close = (a: { x: number; z: number } | undefined, reach = townNetRules.reach) => !!a && Math.hypot(a.x - seat.pose.x, a.z - seat.pose.z) <= reach;
     switch (e.k) {
       case 'struck': {
         const v = new V3(e.v[0], e.v[1], e.v[2]);
@@ -288,9 +288,10 @@ export class TownHost {
       }
       case 'hit': {
         const where = { x: e.at[0], z: e.at[2] };
-        if (!close(where)) return;
+        if (!close(where, e.melee ? townNetRules.reach : townNetRules.sight)) return;
         const kind = this.kinds.find((k) => k.on.includes(e.on));
-        const target = kind?.targets?.(where.x, where.z, 3).find((t) => t.ref?.on === e.on && t.ref.id === e.id);
+        // A blast reports its center, which may be some way from what it caught.
+        const target = kind?.targets?.(where.x, where.z, townNetRules.splash).find((t) => t.ref?.on === e.on && t.ref.id === e.id);
         target?.hit(e.dmg, { x: e.push[0], z: e.push[1] }, new V3(e.at[0], e.at[1], e.at[2]), e.melee, e.w as never);
         return;
       }

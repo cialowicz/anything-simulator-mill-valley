@@ -16,6 +16,10 @@ export const townNetRules = {
   ranges: { cars: 900, people: 420, wild: 600 },
   /** Events about an NPC farther than this from the sender's last pose are dropped, m. */
   reach: 30,
+  /** Except a shot's or a blast's hit, which counts as far as anything is sent to them, m. */
+  sight: 950,
+  /** How far from the point a hit reports to look for what it hit: past the widest blast, m. */
+  splash: 20,
   /** No vehicle goes faster than this, m/s. */
   topSpeed: 120,
   /** Seconds a hit this device predicted stands before the server's word replaces it. */
