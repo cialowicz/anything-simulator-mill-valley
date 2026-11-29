@@ -427,6 +427,44 @@ describe('traffic rules', () => {
   });
 });
 
+describe('wrecks', () => {
+  /** A car shot up (or burnt out, or flattened) where it stands: it never moves again. */
+  const wreck = (car: { disabled: boolean; stunned: number; speed: number }) => Object.assign(car, { disabled: true, stunned: Infinity, speed: 0 });
+
+  // With one lane each way nothing could pass, and the queue stood until you were 900 m off.
+  it('are steered round on a two-way street once the driver has waited 2 s', () => {
+    const { game, t } = quiet(street());
+    const dead = t.addCar(t.network.edges[0], true, 150, 'cautious');
+    wreck(dead);
+    const car = t.addCar(t.network.edges[0], true, 130, 'cautious');
+    let closest = Infinity;
+    for (let s = 0; s < 30; s += dt) {
+      game.step(dt, new Set());
+      if (Math.abs(car.z - dead.z) < (car.length + dead.length) / 2) closest = Math.min(closest, Math.abs(car.x - dead.x) - (car.width + dead.width) / 2);
+    }
+    expect(car.s).toBeGreaterThan(dead.s + 15);
+    expect(closest).toBeGreaterThan(0.1);
+    // And back in its lane afterwards.
+    expect(Math.abs(car.avoid)).toBeLessThan(0.2);
+  });
+
+  it('in the middle of a junction don\'t freeze the other roads turning the same way', () => {
+    const net = plus(Kind.Residential, 7);
+    const { game, t } = quiet(net);
+    // One car turns from the south arm onto the east arm, and dies halfway round.
+    const dead = t.addCar(net.edges[2], true, 196, 'cautious');
+    dead.next = outAlong(net, 1);
+    for (let s = 0; s < 20 && !(dead.turn && dead.turn.progress > dead.turn.length / 2); s += dt) game.step(dt, new Set());
+    expect(dead.turn).toBeTruthy();
+    wreck(dead);
+    // Another comes down from the north to turn the same way.
+    const car = t.addCar(net.edges[0], true, 150, 'cautious');
+    car.next = outAlong(net, 1);
+    for (let s = 0; s < 40 && car.edge !== net.edges[1]; s += dt) game.step(dt, new Set());
+    expect(car.edge).toBe(net.edges[1]);
+  });
+});
+
 describe('driver temperaments', () => {
   function walkerInLane(temper: 'cautious' | 'bold' | 'reckless', start = 20) {
     const game = testGame({}, []);

@@ -175,6 +175,7 @@
   - [Talking](specs/22-story.md): beside a story person or job giver the prompt says **E · Talk to** them, and a held E no longer runs through the whole conversation.
   - [The school wave](specs/22-story.md) goes home once everyone has left, instead of restarting every 17 s with its message wherever you are.
   - [Water](specs/20-water.md): stepping off a dock or cliff over deep water now falls and splashes, and Mr. Hangreen's dive ends in the water.
+  - [Traffic](specs/06-living-town.md#traffic) steers round wrecks instead of queuing behind them for good, and a car wrecked in a junction no longer freezes the roads turning the same way.
 
 ## In progress
 
