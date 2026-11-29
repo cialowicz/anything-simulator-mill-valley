@@ -198,6 +198,7 @@
   - A dropped connection mid-match no longer respawns you at full health.
   - Teams stay as they are once a capture the flag game has started.
   - The home-network server logs and skips what throws instead of stopping, and the co-op party save survives Ctrl+C and a crash mid-write.
+  - A model named "constructor" in another player's update no longer counts as a vehicle.
 
 ## In progress
 

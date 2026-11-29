@@ -12,6 +12,7 @@ Up to 12 players on the home network play in one game, served from the Mac by `n
   - A player sends at most 60 messages a second, and the rest are dropped. The game itself keeps well under that (see [Staying within the limit](#staying-within-the-limit)).
 - **Every 10 seconds the server pings each connection.** One that hasn't answered the previous ping is treated as disconnected.
 - **One bad message doesn't stop the server.** A message, a town step or a send of snapshots that throws is logged and skipped; the lobby, the match and the party carry on.
+- **Vehicle models are looked up only among the game's own.** A model named after something every object has ("constructor", "toString") matches nothing.
 
 ## Joining
 
