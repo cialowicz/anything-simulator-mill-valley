@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { attachLobby } from '../../server/lobby-server';
+import { attachLobby, relayable, serverRules } from '../../server/lobby-server';
 import { LobbyClient } from '../../src/net/client';
 import { SharedState } from '../../src/net/shared-state';
 import type { FootPose } from '../../src/net/presence';
@@ -597,6 +597,13 @@ describe('co-op on the server', () => {
 });
 
 describe('a server that keeps going', () => {
+  // A page frozen with its socket open took nothing in, and relayed poses piled up in memory.
+  it('stops relaying poses to a connection far behind on taking them in', () => {
+    expect(relayable({ bufferedAmount: 0 })).toBe(true);
+    expect(relayable({ bufferedAmount: serverRules.backlog })).toBe(true);
+    expect(relayable({ bufferedAmount: serverRules.backlog + 1 })).toBe(false);
+  });
+
   // One exception in a message or a town step took the server down, and the lobby, match and
   // party with it.
   it('logs a town step that throws and carries on serving', async () => {
