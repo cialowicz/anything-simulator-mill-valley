@@ -1716,7 +1716,6 @@ export class Simulation {
    * False, with why, if you can't go.
    */
   travel(place: { x: number; z: number; yaw: number }) {
-    this.horses?.release();
     if (this.inMatch) return this.message('Not during a match'), false;
     if (this.wanted?.jailed) return this.message('Not from in here'), false;
     if (this.wanted && this.wanted.state !== 'clear') return this.message('Not with the police after you'), false;

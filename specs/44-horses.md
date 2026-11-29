@@ -54,6 +54,7 @@ Ten horses, each with its own name and coat. Taller than the deer, with manes an
 - A car that hits you fast knocks you off and the horse runs. A long drop hurts, as on foot.
 - **The view.** The camera rides higher than on foot. **V** looks from the saddle.
 - The HUD shows your speed, the horse's name, and the riding keys. Hoofbeats follow its gait.
+- Fast travel takes you off and leaves the horse where it was; if the game refuses (in a match, in jail, with the police after you), you stay in the saddle.
 - A horse you leave stays where you left it, grazing (even if something startles it). Once you're far from it and from its home, it's back home.
 
 ## Taming
@@ -95,6 +96,7 @@ Unit tests in `tests/unit/horses.test.ts`, `tests/unit/stable.test.ts` and `test
 | Groups | Over 3 minutes each group stays together (no horse more than 25 m from its group's middle) and moves to new patches, and no horse leaves the grazing ground or enters water. A grazing horse walks slower than 2 m/s. |
 | Wary | Walking up to a wild horse makes it lift its head, then bolt more than 20 m away. Creeping right up to it doesn't. Stopping during the warning calms it. Walking up to a gentle horse doesn't bother it. |
 | Riding | E mounts a gentle horse. Shift + W reaches its top speed within 1 m/s; Comet's is at least 3 m/s faster than any gentle horse's. W alone trots at 5 m/s. S stops it. Space jumps over 1 m. E gets off when slow and not when galloping. It refuses deep water and stops at a wall. A teleport or a tumble puts you off, leaving the horse where it was. |
+| Fast travel (`horses.test.ts`) | Traveling takes you off with the horse left where it stood; a refused trip (the police after you) leaves you riding. |
 | Taming | Mounting a wild horse starts the struggle. Pressing Space at 2.5 presses a second tames each wild horse; doing nothing throws you within 8 s with no health lost, and half the calming is kept. Holding Space counts once. A tamed horse isn't wary, stays tamed after a reload, and starts at the stable. |
 | Knockouts | A car or a shot knocks a horse over; it gets up and runs. A car hitting you on horseback knocks you off. |
 | Going home | A horse left far away is back home once no player is near it or its home. |
