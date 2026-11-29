@@ -12,6 +12,7 @@ import { townSafeAreas } from './story-map';
 import { Horses, type HorseStorage } from './horses';
 import { grazingGround } from '../world/stable';
 import { onIsland } from '../world/mesozoic';
+import { Dinosaurs } from './dinosaurs';
 
 /** What the ground is at (x, z), for animals and monsters. */
 export function habitatOf(world: MillValley) {
@@ -95,5 +96,7 @@ export function townSystems(world: MillValley, options: TownOptions) {
   // The Mill Valley Police Department: two officers on duty at its door.
   const station = policeStation(world);
   const police = new PoliceForce(station?.posts ?? [], (x, z) => world.terrain.heightAt(x, z));
-  return { traffic, control, habitat, wildlife, monsters, police, station };
+  // Mesozoic Mountain's dinosaurs (specs/45-mesozoic-mountain.md#dinosaurs).
+  const dinos = world.mesozoic ? new Dinosaurs(world.mesozoic, world, { seed: 45 }) : null;
+  return { traffic, control, habitat, wildlife, monsters, police, station, dinos };
 }

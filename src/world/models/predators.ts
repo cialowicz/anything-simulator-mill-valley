@@ -1,0 +1,176 @@
+// Mesozoic Mountain's predators (specs/45-mesozoic-mountain.md#predators), built like the
+// plant eaters in ./dinosaurs.ts: jointed parts facing −z, feet on the ground at rest.
+import { MeshData, orientToward, type Color, type Paint, type Vec3 } from '../lowpoly';
+import { eyes, leg, spine, type DinoLeg, type DinoModel, type DinoPart } from './dino-parts';
+
+/** A row of white teeth along a jaw from `from` to `to`, pointing `down` (or up). */
+function teeth(m: MeshData, half: number, from: number, to: number, y: number, size: number, down: number) {
+  const n = 6;
+  for (const s of [-1, 1])
+    for (let i = 0; i < n; i++) {
+      const z = from + ((to - from) * i) / (n - 1);
+      const w = half * (1 - (i / n) * 0.45);
+      m.cone([s * w, y, z], [s * w, y - down * size, z], size * 0.35, 3, 0xf1ead8, false);
+    }
+}
+
+/** A biped: a body level over its hips, neck and head forward, a long tail to balance. */
+function biped(o: {
+  species: 'rex' | 'raptor' | 'compy';
+  /** Hip height, and sizes as a share of a Tyrannosaurus'. */
+  hip: number;
+  k: number;
+  hide: Paint;
+  legColor: Color;
+  belly: Color;
+  stripe?: Color;
+  /** Raptors' sickle claw and feathery crest. */
+  sickle?: boolean;
+  crest?: Color;
+}): DinoModel {
+  const { k, hide, hip } = o;
+  const v = (x: number, y: number, z: number): Vec3 => [x * k, y * k, z * k];
+  const body = spine(new MeshData(), [[v(0, 0.35, -2.2), 0.55 * k], [v(0, 0.2, -1.2), 1.05 * k], [v(0, 0.05, 0), 1.15 * k], [v(0, 0.1, 1.0), 0.85 * k], [v(0, 0.15, 1.7), 0.55 * k]], 0.72, hide, 9);
+  // Bands round the back, a hair proud of the body.
+  if (o.stripe !== undefined)
+    for (const [z, y, r] of [
+      [-0.9, 0.17, 1.08],
+      [-0.1, 0.06, 1.14],
+      [0.7, 0.09, 0.94],
+      [1.35, 0.13, 0.69],
+    ] as const)
+      spine(body, [[v(0, y + 0.02, z - 0.11), (r + 0.015) * k], [v(0, y + 0.02, z + 0.11), (r + 0.005) * k]], 0.72, o.stripe, 9);
+  // Little arms, held out front.
+  for (const s of [-1, 1]) {
+    body.cylinder(v(s * 0.62, -0.25, -1.65), v(s * 0.72, -0.95, -1.9), 0.16 * k, 0.11 * k, 5, o.legColor);
+    body.cylinder(v(s * 0.72, -0.95, -1.9), v(s * 0.68, -1.05, -2.45), 0.11 * k, 0.07 * k, 5, o.legColor);
+    for (const c of [-0.07, 0.07]) body.cone(v(s * 0.68 + c, -1.05, -2.45), v(s * 0.68 + c, -1.22, -2.65), 0.035 * k, 3, 0x2b261f, false);
+  }
+  const neck1 = spine(new MeshData(), [[v(0, -0.2, 0.35), 0.75 * k], [v(0, 0.75, -0.85), 0.52 * k]], 0.75, hide);
+  // The skull above, the lower jaw hinged under it.
+  const head = spine(new MeshData(), [[v(0, 0.12, 0.25), 0.52 * k], [v(0, 0.2, -0.45), 0.62 * k], [v(0, 0.05, -1.25), 0.36 * k], [v(0, 0.02, -1.75), 0.24 * k]], 0.78, hide);
+  teeth(head, 0.33 * k, -0.55 * k, -1.7 * k, -0.18 * k, 0.24 * k, 1);
+  head.box(0, -0.2 * k, -1.05 * k, 0.46 * k, 0.05 * k, 1.35 * k, 0x7a2a24);
+  for (const s of [-1, 1]) head.box(s * 0.36 * k, 0.62 * k, -0.42 * k, 0.16 * k, 0.12 * k, 0.4 * k, o.legColor);
+  eyes(head, 0.47 * k, 0.34 * k, -0.48 * k, 0.17 * k);
+  if (o.crest !== undefined)
+    for (let i = 0; i < 4; i++) head.cone(v(0, 0.62, 0.2 - i * 0.25), v(0, 1.15 - i * 0.08, 0.45 - i * 0.25), 0.1 * k, 4, o.crest);
+  const jaw = spine(new MeshData(), [[v(0, -0.05, 0.1), 0.24 * k], [v(0, -0.12, -0.9), 0.2 * k], [v(0, -0.08, -1.55), 0.1 * k]], 1.4, o.belly);
+  teeth(jaw, 0.26 * k, -0.45 * k, -1.45 * k, 0.08 * k, 0.18 * k, -1);
+  const tail1 = spine(new MeshData(), [[v(0, 0, -0.35), 0.68 * k], [v(0, 0.05, 1.5), 0.4 * k], [v(0, 0.05, 2.8), 0.26 * k]], 0.75, hide);
+  const tail2 = spine(new MeshData(), [[v(0, 0, -0.05), 0.26 * k], [v(0, 0, 2.6), 0.03 * k]], 0.8, hide, 5);
+  if (o.crest !== undefined) for (let i = 0; i < 3; i++) tail2.cone(v(0, 0.08, 1.7 + i * 0.3), v(0, 0.5, 2.25 + i * 0.3), 0.08 * k, 4, o.crest);
+  const parts: DinoPart[] = [
+    { name: 'body', mesh: body, pivot: [0, hip, 0], parent: null },
+    { name: 'neck1', mesh: neck1, pivot: v(0, 0.5, -1.9), parent: 'body' },
+    { name: 'head', mesh: head, pivot: v(0, 0.75, -0.85), parent: 'neck1' },
+    { name: 'jaw', mesh: jaw, pivot: v(0, -0.2, -0.1), parent: 'head' },
+    { name: 'tail1', mesh: tail1, pivot: v(0, 0.15, 1.6), parent: 'body' },
+    { name: 'tail2', mesh: tail2, pivot: v(0, 0.05, 2.8), parent: 'tail1' },
+  ];
+  const legs: DinoLeg[] = [];
+  for (const [name, side, phase] of [
+    ['bl', -1, 0],
+    ['br', 1, 0.5],
+  ] as const) {
+    leg(parts, legs, name, [side * 0.78 * k, -0.1 * k, 0.15 * k], hip - 0.1 * k, 0.36 * k, o.legColor, phase, 0.75 * k, 1.15 * k);
+    if (o.sickle) {
+      const lower = parts.find((p) => p.name === `${name}l`)!.mesh;
+      const foot = legs.at(-1)!.foot;
+      lower.cylinder([side * 0.2 * k, foot[1] - 0.05 * k, foot[2] - 0.3 * k], [side * 0.22 * k, foot[1] + 0.3 * k, foot[2] - 0.7 * k], 0.1 * k, 0.01 * k, 4, 0x26221c);
+    }
+  }
+  return { species: o.species, parts, legs, hip, girth: 1.1 * k, stride: hip * 1.15, graze: [-40, 0, -10], mouth: v(0, -0.2, -1.4) };
+}
+
+export const rex = () => biped({ species: 'rex', hip: 3.5, k: 1, hide: { bottom: 0x9a8a66, top: 0x5b5236 }, legColor: 0x55492f, belly: 0xb6a57c, stripe: 0x3f3826 });
+export const raptor = () => biped({ species: 'raptor', hip: 1.15, k: 0.33, hide: { bottom: 0xd3b27a, top: 0x8f6436 }, legColor: 0x8a6034, belly: 0xe2cb97, stripe: 0x4d3420, sickle: true, crest: 0xb33a24 });
+export const compy = () => biped({ species: 'compy', hip: 0.36, k: 0.1, hide: { bottom: 0xb7c26a, top: 0x4f7a32 }, legColor: 0x55702c, belly: 0xd8d98e, stripe: 0x2f4a20 });
+
+/** A pteranodon: wings hinged at its sides, a long toothless beak and a swept-back crest. */
+export function ptero(): DinoModel {
+  const hide: Paint = { bottom: 0xd8c7a4, top: 0x8f5f43 };
+  const skin = 0x7a4c38;
+  const hip = 0.9;
+  const body = spine(new MeshData(), [[[0, 0.1, -0.7], 0.2], [[0, 0.05, -0.2], 0.42], [[0, 0, 0.45], 0.3], [[0, 0, 0.95], 0.06]], 0.85, hide);
+  const neck1 = spine(new MeshData(), [[[0, -0.05, 0.15], 0.2], [[0, 0.4, -0.55], 0.13]], 0.9, hide, 6);
+  const head = spine(new MeshData(), [[[0, 0, 0.1], 0.17], [[0, 0.02, -0.35], 0.18], [[0, -0.12, -1.55], 0.025]], 0.6, 0xd9a24e, 5);
+  spine(head, [[[0, 0.1, -0.1], 0.09], [[0, 0.5, 0.75], 0.02]], 0.4, 0xc2452f, 4);
+  eyes(head, 0.11, 0.05, -0.25, 0.08);
+  const wing = (s: number) => {
+    const m = new MeshData();
+    const membrane: Vec3[] = [
+      [0, 0, -0.35],
+      [s * 1.7, 0.08, -0.65],
+      [s * 4.4, 0.02, 0.1],
+      [s * 1.9, -0.02, 0.35],
+      [s * 0.2, -0.05, 0.65],
+    ];
+    m.polygon(orientToward(membrane, [0, 50, 0]), skin);
+    m.polygon(orientToward(membrane.slice().reverse(), [0, -50, 0]), 0x9c6a4c);
+    m.cylinder([0, 0, -0.35], [s * 1.7, 0.1, -0.65], 0.09, 0.06, 5, skin);
+    m.cylinder([s * 1.7, 0.1, -0.65], [s * 4.4, 0.03, 0.1], 0.06, 0.02, 5, skin);
+    return m;
+  };
+  const parts: DinoPart[] = [
+    { name: 'body', mesh: body, pivot: [0, hip, 0], parent: null },
+    { name: 'neck1', mesh: neck1, pivot: [0, 0.2, -0.65], parent: 'body' },
+    { name: 'head', mesh: head, pivot: [0, 0.4, -0.55], parent: 'neck1' },
+    { name: 'wingl', mesh: wing(-1), pivot: [-0.3, 0.2, -0.15], parent: 'body' },
+    { name: 'wingr', mesh: wing(1), pivot: [0.3, 0.2, -0.15], parent: 'body' },
+  ];
+  const legs: DinoLeg[] = [];
+  for (const [name, side, phase] of [
+    ['bl', -1, 0],
+    ['br', 1, 0.5],
+  ] as const)
+    leg(parts, legs, name, [side * 0.22, -0.1, 0.35], hip - 0.1, 0.08, skin, phase, 0.14, 0.3);
+  return { species: 'ptero', parts, legs, hip, girth: 0.35, stride: 0.8, graze: [-30, 0, -10], mouth: [0, -0.12, -1.4] };
+}
+
+/** A mosasaur: a long swimmer with a crocodile's jaws, four paddles and a fluked tail. */
+export function mosa(): DinoModel {
+  const hide: Paint = { bottom: 0xc8d2cc, top: 0x2f4f63 };
+  const fin = 0x2c4a5c;
+  const body = spine(new MeshData(), [[[0, 0, -3.0], 0.8], [[0, 0, -1.2], 1.25], [[0, 0, 1.0], 1.1], [[0, 0, 2.8], 0.75]], 0.85, hide, 9);
+  const head = spine(new MeshData(), [[[0, 0.15, 0.2], 0.75], [[0, 0.2, -1.1], 0.5], [[0, 0.1, -2.5], 0.14]], 0.75, hide);
+  teeth(head, 0.34, -0.6, -2.35, -0.12, 0.26, 1);
+  eyes(head, 0.42, 0.42, -0.6, 0.18);
+  const jaw = spine(new MeshData(), [[[0, -0.1, 0.1], 0.35], [[0, -0.15, -1.3], 0.22], [[0, -0.05, -2.3], 0.08]], 1.2, 0xc8d2cc);
+  teeth(jaw, 0.26, -0.7, -2.15, 0.08, 0.22, -1);
+  const paddle = (s: number, size: number) => {
+    const m = new MeshData();
+    const face: Vec3[] = [
+      [0, 0, -0.4 * size],
+      [s * 1.7 * size, -0.25, 0.15 * size],
+      [s * 1.4 * size, -0.25, 0.65 * size],
+      [0, 0, 0.45 * size],
+    ];
+    m.polygon(orientToward(face, [0, 50, 0]), fin);
+    m.polygon(orientToward(face.slice().reverse(), [0, -50, 0]), fin);
+    return m;
+  };
+  const tail1 = spine(new MeshData(), [[[0, 0, -0.2], 0.75], [[0, 0, 2.4], 0.42]], 0.65, hide);
+  const tail2 = spine(new MeshData(), [[[0, 0, -0.05], 0.42], [[0, -0.1, 2.2], 0.14]], 0.5, hide, 6);
+  const fluke: Vec3[] = [
+    [0, 0.1, 1.5],
+    [0, 1.4, 3.0],
+    [0, -0.1, 2.3],
+    [0, -0.85, 2.8],
+    [0, -0.2, 1.7],
+  ];
+  tail2.polygon(fluke, fin);
+  tail2.polygon(fluke.slice().reverse(), fin);
+  const parts: DinoPart[] = [
+    { name: 'body', mesh: body, pivot: [0, 1.2, 0], parent: null },
+    { name: 'head', mesh: head, pivot: [0, 0, -3.0], parent: 'body' },
+    { name: 'jaw', mesh: jaw, pivot: [0, -0.25, -0.1], parent: 'head' },
+    { name: 'finfl', mesh: paddle(-1, 1), pivot: [-0.9, -0.5, -1.6], parent: 'body' },
+    { name: 'finfr', mesh: paddle(1, 1), pivot: [0.9, -0.5, -1.6], parent: 'body' },
+    { name: 'finbl', mesh: paddle(-1, 0.7), pivot: [-0.75, -0.45, 1.5], parent: 'body' },
+    { name: 'finbr', mesh: paddle(1, 0.7), pivot: [0.75, -0.45, 1.5], parent: 'body' },
+    { name: 'tail1', mesh: tail1, pivot: [0, 0, 2.8], parent: 'body' },
+    { name: 'tail2', mesh: tail2, pivot: [0, 0, 2.4], parent: 'tail1' },
+  ];
+  return { species: 'mosa', parts, legs: [], hip: 1.2, girth: 1.1, stride: 4, graze: [0, 0, 0], mouth: [0, -0.1, -2.3] };
+}

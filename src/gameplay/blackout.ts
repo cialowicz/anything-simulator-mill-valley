@@ -1,0 +1,225 @@
+// Mesozoic Mountain's story, Blackout (specs/45-mesozoic-mountain.md#the-story-blackout): the
+// tour, the storm that takes the power, the crossing to the generator at Fort McDowell, the
+// round-up of strays, the radio on the summit and the night at Camp Reynolds. Everything it
+// knows is in shared values, so alone it's this device's and on the home network the
+// server's, for everyone.
+import type { SharedState, StateRule } from '../net/shared-state';
+
+export type Stage = 'off' | 'tour' | 'crossing' | 'generator' | 'roundup' | 'radio' | 'camp' | 'done';
+export type Action = 'start' | 'fuel' | 'fill' | 'prime' | 'breaker' | 'radio' | 'flare';
+export const actions: Action[] = ['start', 'fuel', 'fill', 'prime', 'breaker', 'radio', 'flare'];
+
+export const blackoutRules = {
+  /** Close enough to use something, and to count as visiting a tour stop or reaching the generator, m. */
+  reach: 3.5,
+  visit: 25,
+  primes: 2,
+  breakers: 3,
+  /** Seconds sheltering at Camp Reynolds while the storm blows itself out. */
+  rest: 15,
+};
+
+type Point = { x: number; z: number };
+
+export interface BlackoutSpots {
+  /** The ranger's post at the landing, where it starts. */
+  ranger: Point;
+  /** The tour's three stops, by the paddocks. */
+  tour: Point[];
+  /** The fuel can and the generator (with its breakers) at Fort McDowell. */
+  fuel: Point;
+  generator: Point;
+  /** The summit's radio mast, the hut at Camp Reynolds, and where the Apache waits. */
+  radio: Point;
+  camp: Point;
+  apache: Point;
+}
+
+/** The story's shared values and the park's, at their start. */
+export function blackoutState(): Record<string, StateRule> {
+  return {
+    'bo:stage': { initial: 'off' },
+    /** Which tour stops are visited, a bit each. */
+    'bo:tour': { initial: 0 },
+    'bo:fuel': { initial: false },
+    'bo:fill': { initial: false },
+    'bo:prime': { initial: 0 },
+    'bo:breakers': { initial: 0 },
+    'bo:strays': { initial: 0 },
+    'bo:rest': { initial: 0 },
+    /** The fences are live. */
+    'park:power': { initial: true },
+    'park:storm': { initial: false },
+    /** The Apache at Point Blunt has been earned. */
+    'park:apache': { initial: false },
+  };
+}
+
+const within = (a: Point, b: Point, r: number) => Math.hypot(a.x - b.x, a.z - b.z) <= r;
+
+export interface StoryPlayer extends Point {
+  sheltered: boolean;
+}
+
+export interface StoryWorldView {
+  /** Predators out of their paddocks, to bring back. */
+  strays(): number;
+  /** Whether a flare thrown from `at` would lure one home, and throwing it. */
+  flare?(at: Point): boolean;
+  lure?(at: Point): void;
+}
+
+export class Blackout {
+  /** Seconds sheltered at the camp. */
+  private rested = 0;
+
+  constructor(
+    readonly spots: BlackoutSpots,
+    private readonly state: SharedState,
+  ) {}
+
+  get stage() {
+    return this.state.get('bo:stage') as Stage;
+  }
+
+  private number(name: string) {
+    return this.state.get(name) as number;
+  }
+
+  /** What a player at `at` could do now with E, or null. */
+  offer(at: Point, world?: StoryWorldView): Action | null {
+    const near = (p: Point) => within(at, p, blackoutRules.reach);
+    const stage = this.stage;
+    if ((stage === 'off' || stage === 'done') && near(this.spots.ranger)) return 'start';
+    if (stage === 'generator') {
+      if (!this.state.get('bo:fuel') && near(this.spots.fuel)) return 'fuel';
+      if (!near(this.spots.generator) || !this.state.get('bo:fuel')) return null;
+      if (!this.state.get('bo:fill')) return 'fill';
+      return this.number('bo:prime') < blackoutRules.primes ? 'prime' : 'breaker';
+    }
+    if (stage === 'radio' && near(this.spots.radio)) return 'radio';
+    if (stage === 'roundup' && world?.flare?.(at)) return 'flare';
+    return null;
+  }
+
+  /** Does `action` for a player at `at`, if they may. */
+  act(action: Action, at: Point, world?: StoryWorldView) {
+    if (this.offer(at, world) !== action) return false;
+    const s = this.state;
+    switch (action) {
+      case 'start': {
+        this.quit();
+        s.set('bo:stage', 'tour');
+        return true;
+      }
+      case 'fuel':
+        s.set('bo:fuel', true);
+        return true;
+      case 'fill':
+        s.set('bo:fill', true);
+        return true;
+      case 'prime':
+        s.set('bo:prime', this.number('bo:prime') + 1);
+        return true;
+      case 'breaker': {
+        const n = this.number('bo:breakers') + 1;
+        s.set('bo:breakers', n);
+        if (n >= blackoutRules.breakers) {
+          s.set('park:power', true);
+          s.set('bo:stage', 'roundup');
+        }
+        return true;
+      }
+      case 'radio':
+        s.set('bo:stage', 'camp');
+        return true;
+      case 'flare':
+        world?.lure?.(at);
+        return true;
+    }
+  }
+
+  /** Moves the story on by where the players are. */
+  step(dt: number, players: StoryPlayer[], world: StoryWorldView) {
+    const s = this.state;
+    switch (this.stage) {
+      case 'tour': {
+        let mask = this.number('bo:tour');
+        this.spots.tour.forEach((stop, i) => {
+          if (players.some((p) => within(p, stop, blackoutRules.visit))) mask |= 1 << i;
+        });
+        s.set('bo:tour', mask);
+        if (mask === (1 << this.spots.tour.length) - 1) {
+          // The storm breaks: the power goes and the fences drop.
+          s.set('park:storm', true);
+          s.set('park:power', false);
+          s.set('bo:stage', 'crossing');
+        }
+        return;
+      }
+      case 'crossing':
+        if (players.some((p) => within(p, this.spots.generator, blackoutRules.visit))) s.set('bo:stage', 'generator');
+        return;
+      case 'roundup': {
+        const out = world.strays();
+        s.set('bo:strays', out);
+        if (out === 0) s.set('bo:stage', 'radio');
+        return;
+      }
+      case 'camp': {
+        const sheltering = players.some((p) => p.sheltered && within(p, this.spots.camp, blackoutRules.visit));
+        this.rested = sheltering ? this.rested + dt : 0;
+        s.set('bo:rest', Math.floor(this.rested));
+        if (this.rested >= blackoutRules.rest) {
+          s.set('park:storm', false);
+          s.set('park:apache', true);
+          s.set('bo:stage', 'done');
+        }
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
+  /** Gives it up (or starts over): the park as it was, keeping an Apache already earned. */
+  quit() {
+    const apache = this.state.get('park:apache') as boolean;
+    const start = blackoutState();
+    for (const [name, rule] of Object.entries(start)) this.state.set(name, rule.initial);
+    if (apache) this.state.set('park:apache', true);
+    this.rested = 0;
+  }
+
+  /** What to do now, and where. */
+  objective(): { text: string; target: Point | null } {
+    const s = this.state;
+    const { spots } = this;
+    switch (this.stage) {
+      case 'off':
+        return { text: '', target: null };
+      case 'tour': {
+        const mask = this.number('bo:tour');
+        const next = spots.tour.findIndex((_, i) => !(mask & (1 << i)));
+        const seen = spots.tour.filter((_, i) => mask & (1 << i)).length;
+        return { text: `Opening day: tour the park (${seen} / ${spots.tour.length})`, target: spots.tour[next] ?? null };
+      }
+      case 'crossing':
+        return { text: 'The power is out! Get to Fort McDowell', target: spots.generator };
+      case 'generator': {
+        if (!s.get('bo:fuel')) return { text: 'Find the fuel can by the ranger hut', target: spots.fuel };
+        if (!s.get('bo:fill')) return { text: 'Fill the generator', target: spots.generator };
+        if (this.number('bo:prime') < blackoutRules.primes) return { text: `Prime the generator (${this.number('bo:prime')} / ${blackoutRules.primes})`, target: spots.generator };
+        return { text: `Throw the breakers (${this.number('bo:breakers')} / ${blackoutRules.breakers})`, target: spots.generator };
+      }
+      case 'roundup':
+        return { text: `Strays are prowling by their paddocks: throw a flare over the fence (${this.number('bo:strays')} out)`, target: null };
+      case 'radio':
+        return { text: 'Restore the radio on the summit', target: spots.radio };
+      case 'camp':
+        return { text: `Ride out the storm in the hut at Camp Reynolds (${this.number('bo:rest')} / ${blackoutRules.rest} s)`, target: spots.camp };
+      case 'done':
+        return { text: 'The storm has passed. Your Apache waits at Point Blunt.', target: spots.apache };
+    }
+  }
+}

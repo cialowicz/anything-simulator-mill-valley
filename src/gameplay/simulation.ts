@@ -2,6 +2,9 @@
 // driving and flying controls, health, tumbles, the time trial, landings, resets and pause.
 // Physics lives in src/physics; this file decides what the player's keys and mouse do and
 // keeps score.
+import { stormRules } from './storm';
+import { island } from '../world/mesozoic';
+import type { Dinosaurs } from './dinosaurs';
 import { Car } from '../physics/car';
 import { Quat, V3, clamp, degrees } from '../physics/math';
 import { Plane, mouseAim } from '../physics/plane';
@@ -84,6 +87,9 @@ export const yokeRules = { travel: 350, trimStep: 0.02, maxTrim: 0.6 };
 export const flightStartRules = { cruise: 0.7 };
 /** How far beyond the map edge an aircraft may stray before warnings and then a crash. */
 const flightMargin = { warn: 2000, crash: 3000 };
+/** Hiding in Mesozoic Mountain's shelters (specs/45-mesozoic-mountain.md#shelters), m. */
+export const shelterRules = { door: 2.4, reach: 2.2, tower: 2.8, deck: 5.2 };
+
 export const healthRules = { max: 100, regenDelay: 5, regenRate: 1.5, grace: 1.5, knockout: 3 };
 /** Creeping's speed, m/s. */
 export const creepSpeed = 1.5;
@@ -264,6 +270,8 @@ export interface Rocket {
   power?: BlastPower;
   /** A tank's shell: its burst is a heavy one, seen and heard as such. */
   shell?: boolean;
+  /** From the park Apache: what it brings down on the island stays down. */
+  gunship?: boolean;
   /** A Sidewinder: it speeds up as it flies and bursts passing near its target. */
   missile?: boolean;
   /** A locked Sidewinder's target: where it was last seen, and how it was moving. */
@@ -298,8 +306,11 @@ export interface Target {
   hit(damage: number, push: { x: number; z: number }, point: V3, melee: boolean, weapon?: HitWeapon): void;
 }
 
-/** What a hit came from: a weapon, or a hero's power (specs/37-superheroes.md). */
-export type HitWeapon = WeaponId | PowerId;
+/**
+ * What a hit came from: a weapon, a hero's power (specs/37-superheroes.md), or the guns of
+ * Mesozoic Mountain's Apache, against a dinosaur (specs/45-mesozoic-mountain.md).
+ */
+export type HitWeapon = WeaponId | PowerId | 'gunship';
 
 /**
  * Something Mr. Hangreen can pick up and throw (specs/37-superheroes.md): a person, an animal or a
@@ -424,6 +435,25 @@ export class Simulation {
   grips?: (on: string, id: number) => { x: number; y: number; z: number; yaw: number } | null;
   /** Seconds your holder hasn't been seen. */
   private gripLost = 0;
+  /** Mesozoic Mountain's dinosaurs (specs/45-mesozoic-mountain.md#dinosaurs), and its shelters. */
+  dinos?: Dinosaurs;
+  sheltersAt?: { huts: { x: number; z: number; yaw: number }[]; watchtowers: { x: number; z: number; yaw: number }[] };
+  /** Hiding in ranger hut or up watchtower number `i`, and the last hut you hid in. */
+  shelter: { kind: 'hut' | 'tower'; i: number } | null = null;
+  lastShelter: number | null = null;
+  /** Called each time you feed a brachiosaurus. */
+  onFed?: () => void;
+  /** The island story: what E would do in it, and doing it. */
+  parkOffer?: () => string | null;
+  parkAct?: () => boolean;
+  /** The island story's storm, 0–1 (specs/45-mesozoic-mountain.md#the-storm): it grounds what flies and turns boats back. */
+  storm = 0;
+  /** Settings → Blood and gore, and the bites for the renderer to draw. */
+  gore = true;
+  readonly bites: { by: string; halved: boolean; x: number; y: number; z: number; yaw: number }[] = [];
+  /** The last bite cut you in half; and it was a dinosaur that knocked you out. */
+  halved = false;
+  private dinosaurGotYou = false;
   /** In a deathmatch or capture the flag: no offenses, and knockouts come back at a spawn. */
   inMatch = false;
   /** Where to come back after a knockout, if not downtown. */
@@ -797,6 +827,11 @@ export class Simulation {
       },
       grab: (on, id) => void this.grab({ on, id }),
       drop: (v) => this.release(v),
+      bitten: (by, n) => this.bitten(by, n),
+      hidden: this.shelter !== null,
+      quiet: this.walker.sneaking,
+      swimming: this.walker.swimming,
+      heavy: this.heroId === 'hangreen',
     };
     const vehicles = this.vehicles.map((e) => {
       const v = vehicle(e, e === current ? me : null);
@@ -1120,8 +1155,13 @@ export class Simulation {
       if (this.walker.fall) return this.openChute();
       if (this.helpless || this.helpUp?.helping) return;
       if (this.horses?.riding) return this.getOffHorse();
+      // Out of a shelter, or into one.
+      if (this.shelter) return this.leaveShelter();
       // A friend lying within reach comes first.
       if (this.helpUp?.start()) return;
+      if (this.parkAct?.()) return;
+      const shelter = this.shelterNear();
+      if (shelter) return this.takeShelter(shelter);
       // Talk to someone, unless a vehicle's door is closer.
       const who = this.story?.talkable(this);
       const vehicle = who && this.nearby();
@@ -1134,7 +1174,7 @@ export class Simulation {
       const horse = this.horseToMount();
       if (horse) return this.mountHorse(horse);
       const target = this.nearby();
-      if (!target) return;
+      if (!target) return this.feedDinosaur();
       // Into a vehicle, the jet pack comes off and stays here.
       if (this.jetpack?.worn) this.setPackDown();
       if (target.startsWith('npc:')) return this.takeCar(Number(target.slice(4)));
@@ -1492,6 +1532,22 @@ export class Simulation {
     this.removeVehicle(e);
     this.elsewhere.set(id, e);
     return true;
+  }
+
+  /** Vehicles kept back until they're earned (Mesozoic Mountain's Apache). */
+  private readonly locked = new Map<string, VehicleEntry>();
+
+  /** Keeps vehicle `id` out of the world, or brings it back. */
+  lock(id: string, away: boolean) {
+    const e = away ? this.byId.get(id) : this.locked.get(id);
+    if (!e || e === this.current) return;
+    if (away) {
+      this.removeVehicle(e);
+      this.locked.set(id, e);
+    } else {
+      this.locked.delete(id);
+      this.addVehicle(e);
+    }
   }
 
   /** Vehicle `id` was left at `at` (its model's position and rotation): here it comes back, there. */
@@ -2682,6 +2738,13 @@ export class Simulation {
     const j = (w.jet ??= { velocity: new V3(-sn * w.forward + cs * w.side, w.vy, -cs * w.forward - sn * w.side) });
     const full = keys.has('Space');
     const controls = { full, hover: keys.has('ShiftLeft') || keys.has('ShiftRight'), ahead: axis(keys, 'KeyW', 'KeyS'), side: axis(keys, 'KeyD', 'KeyA') };
+    // A storm keeps the jet pack on the ground, and throws it about in the air.
+    if (this.storm > stormRules.grounds) {
+      if (!w.airborne) {
+        controls.full = controls.hover = false;
+        if (full) this.message('Too stormy to take off', 1);
+      } else j.velocity = j.velocity.add(new V3(Math.sin(this.time * 2.3), 0, Math.cos(this.time * 1.9)).scale(stormRules.buffet * dt));
+    }
     const air = this.air ? this.air.at(w.x, w.y + 1, w.z) : new V3();
     this.sinkBefore = -j.velocity.y;
     const v = jetpackStep(pack, j.velocity, w.yaw, controls, air, dt, false);
@@ -3293,6 +3356,7 @@ export class Simulation {
       ...(this.wildlife?.targets?.(x, z, range) ?? []),
       ...(this.horses?.targets(x, z, range) ?? []),
       ...(this.monsters?.targets(x, z, range) ?? []),
+      ...(this.dinos?.targets(x, z, range) ?? []),
       ...(this.police?.targets(x, z, range) ?? []),
       ...(this.rivals?.targets(x, z, range).map((t) => (this.heroId ? { ...t, hit: this.evenedOut(t.hit) } : t)) ?? []),
     ];
@@ -3639,10 +3703,11 @@ export class Simulation {
         const d = this.jitter(dir, w.spread);
         const hit = this.raycast(from, d, w.range);
         // Monster weaknesses treat machine-gun bullets like the pistol's, as the car's guns.
-        if (hit?.target) hit.target.hit(w.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false, 'pistol');
+        const gunship = c.id === 'park-apache';
+        if (hit?.target) hit.target.hit(w.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false, gunship && hit.target.ref?.on === 'dino' ? 'gunship' : 'pistol');
         this.shots.push({ weapon: t.weapon, from, to: hit ? hit.point : from.addScaled(d, w.range), hit: hit ? (hit.target?.kind ?? 'world') : null });
         // The chain gun's rounds burst where they land.
-        if (hit && 'burst' in w) this.blast(hit.point, w.burst);
+        if (hit && 'burst' in w) this.blast(hit.point, w.burst, { gunship });
       }
     } else {
       if (c.reload > 1e-9) return;
@@ -3674,7 +3739,7 @@ export class Simulation {
       pod.side = (pod.side + 1) % pods.length;
       const from = p.toWorld(new V3(x, y, z - 1));
       const dir = p.body.forward;
-      this.rockets.push({ position: from, velocity: dir.scale(w.speed), travelled: 0, range: w.range });
+      this.rockets.push({ position: from, velocity: dir.scale(w.speed), travelled: 0, range: w.range, gunship: c.id === 'park-apache' });
       this.shots.push({ weapon: 'rockets', from, to: from.addScaled(dir, 1.5), hit: null });
     }
     this.npcs?.alarm?.(p.body.position.x, p.body.position.z, 60);
@@ -3821,7 +3886,7 @@ export class Simulation {
       const dir = r.velocity.scale(1 / speed);
       const hit = this.raycast(r.position, dir, step);
       if (hit || r.travelled + step >= (r.range ?? stats.range)) {
-        this.burst(hit ? hit.point : r.position.addScaled(dir, step), r.power, r.shell);
+        this.burst(hit ? hit.point : r.position.addScaled(dir, step), r.power, r.shell, r.gunship);
         this.rockets.splice(this.rockets.indexOf(r), 1);
         continue;
       }
@@ -3831,9 +3896,9 @@ export class Simulation {
   }
 
   /** A rocket's burst: damage falling off to nothing at the blast radius, shoving things away. */
-  private burst(point: V3, power?: BlastPower, shell?: boolean) {
+  private burst(point: V3, power?: BlastPower, shell?: boolean, gunship?: boolean) {
     const { damage, radius } = mountStats.rockets;
-    this.blast(point, power ?? { damage, radius: radius!, shove: 6 }, { rocket: true, shell });
+    this.blast(point, power ?? { damage, radius: radius!, shove: 6 }, { rocket: true, shell, gunship });
   }
 
   // ---------------------------------------------------------------------------------------
@@ -3898,8 +3963,10 @@ export class Simulation {
    * nothing at the edge. `source` is the vehicle that blew up (spared), `spare` leaves you out
    * (thrown out and hurt already), and `remote` skips the NPCs the server has blasted itself.
    */
-  blast(point: V3, power: BlastPower, o: { source?: VehicleEntry; spare?: boolean; remote?: boolean; rocket?: boolean; shell?: boolean; dust?: boolean; weapon?: HitWeapon } = {}) {
-    blastTargets(this.targetsNear(point.x, point.z, power.radius + 8, false), point, power, o.remote ? (t) => Boolean(t.ref) : undefined, o.weapon ?? (o.rocket ? 'rpg' : 'shotgun'));
+  blast(point: V3, power: BlastPower, o: { source?: VehicleEntry; spare?: boolean; remote?: boolean; rocket?: boolean; shell?: boolean; dust?: boolean; gunship?: boolean; weapon?: HitWeapon } = {}) {
+    let targets = this.targetsNear(point.x, point.z, power.radius + 8, false);
+    if (o.gunship) targets = targets.map((t) => (t.ref?.on === 'dino' ? { ...t, hit: (damage, push, at, melee) => t.hit(damage, push, at, melee, 'gunship') } : t));
+    blastTargets(targets, point, power, o.remote ? (t) => Boolean(t.ref) : undefined, o.weapon ?? (o.rocket ? 'rpg' : 'shotgun'));
     for (const e of this.vehicles) {
       if (e === o.source || this.riding(e)) continue;
       const pos = e.physics.body.position;
@@ -4038,6 +4105,8 @@ export class Simulation {
   /** On foot at `p` at once, out of whatever you were in (a match starting). */
   place(p: { x: number; z: number; yaw: number }) {
     this.grabbed = null;
+    this.shelter = null;
+    this.halved = false;
     this.horses?.release();
     if (this.mode === 'passenger') this.leaveRide('');
     const e = this.current;
@@ -4119,6 +4188,9 @@ export class Simulation {
   private wakeUp() {
     this.knockedOut = 0;
     this.grabbed = null;
+    this.halved = false;
+    const dinosaur = this.dinosaurGotYou;
+    this.dinosaurGotYou = false;
     this.passenger = null;
     this.health = healthRules.max;
     this.breath = breathRules.max;
@@ -4126,7 +4198,13 @@ export class Simulation {
     this.mode = 'foot';
     this.resetWalker();
     const spawn = this.respawn?.();
-    if (spawn) {
+    // A dinosaur's victim comes to in the last hut they hid in, or at the park's landing.
+    const park = dinosaur && !spawn ? this.parkWake() : null;
+    if (park) {
+      Object.assign(this.walker, { x: park.at.x, z: park.at.z, yaw: park.at.yaw, y: this.world.ground(park.at.x, park.at.z, 1e4).y });
+      this.center();
+      this.message(park.text, 2.5);
+    } else if (spawn) {
       Object.assign(this.walker, { x: spawn.x, z: spawn.z, yaw: spawn.yaw, y: this.world.ground(spawn.x, spawn.z, 1e4).y });
       this.center();
       this.armory.refill();
@@ -4135,11 +4213,94 @@ export class Simulation {
   }
 
   // ---------------------------------------------------------------------------------------
+  // Mesozoic Mountain (specs/45-mesozoic-mountain.md#predators)
+
+  /** A predator's bite: blood, and for a T. rex's or mosasaur's that knocks you out, in two halves. */
+  bitten(by: string, damage: number) {
+    if (this.knockedOut > 0 || this.shelter) return;
+    const powerful = by === 'rex' || by === 'mosa';
+    // A superhero's toughness counts for less against the most powerful.
+    const takes = this.body.takes;
+    const amount = this.heroId && powerful ? (damage * Math.min(1, takes * 2)) / takes : damage;
+    const x = this.walker.x,
+      y = this.walker.y,
+      z = this.walker.z;
+    this.hurt(amount, true);
+    const out = this.health <= 0;
+    if (out) this.dinosaurGotYou = true;
+    if (!this.gore) return;
+    this.halved = out && powerful && this.heroId !== 'hangreen';
+    this.bites.push({ by, halved: this.halved, x, y, z, yaw: this.walker.yaw });
+    if (this.bites.length > 8) this.bites.shift();
+  }
+
+  /** How others draw your bite while you're out: blood (1), or in half (2). */
+  bitePose(): 1 | 2 | null {
+    return this.dinosaurGotYou && this.gore ? (this.halved ? 2 : 1) : null;
+  }
+
+  /** Where a dinosaur's victim comes to, if there's a park landing. */
+  private parkWake() {
+    const hut = this.lastShelter !== null ? this.sheltersAt?.huts[this.lastShelter] : undefined;
+    if (hut) return { at: this.hutDoor(hut), text: 'You come to in the ranger hut.' };
+    const landing = this.layout.places.find((p) => p.name === 'Mesozoic Mountain Landing')?.place;
+    return landing ? { at: landing, text: 'You come to at the landing.' } : null;
+  }
+
+  private hutDoor(h: { x: number; z: number; yaw: number }) {
+    return { x: h.x - Math.sin(h.yaw) * shelterRules.door, z: h.z - Math.cos(h.yaw) * shelterRules.door, yaw: h.yaw };
+  }
+
+  /** A ranger hut's door or a watchtower's foot within reach, to hide in. */
+  shelterNear(): { kind: 'hut' | 'tower'; i: number } | null {
+    const w = this.walker;
+    if (this.mode !== 'foot' || this.shelter || w.swimming || this.helpless) return null;
+    const near = (p: { x: number; z: number }, r: number) => Math.hypot(p.x - w.x, p.z - w.z) < r;
+    const hut = this.sheltersAt?.huts.findIndex((h) => near(this.hutDoor(h), shelterRules.reach)) ?? -1;
+    if (hut >= 0) return { kind: 'hut', i: hut };
+    const tower = this.sheltersAt?.watchtowers.findIndex((t) => near(t, shelterRules.tower)) ?? -1;
+    return tower >= 0 ? { kind: 'tower', i: tower } : null;
+  }
+
+  takeShelter(s: { kind: 'hut' | 'tower'; i: number }) {
+    const at = s.kind === 'hut' ? this.sheltersAt!.huts[s.i] : this.sheltersAt!.watchtowers[s.i];
+    this.armory.select(null);
+    this.binoculars = 0;
+    if (this.jetpack?.worn) this.setPackDown();
+    this.shelter = s;
+    if (s.kind === 'hut') this.lastShelter = s.i;
+    const y = this.world.ground(at.x, at.z, 1e4).y;
+    Object.assign(this.walker, { x: at.x, z: at.z, y: s.kind === 'tower' ? y + shelterRules.deck : y, vy: 0, speed: 0, forward: 0, side: 0, airborne: false });
+    this.message(s.kind === 'hut' ? 'Hidden. Nothing can reach you in here. E to come out' : 'Up the watchtower. E to climb down', 3);
+  }
+
+  leaveShelter() {
+    const s = this.shelter;
+    if (!s) return;
+    const at = s.kind === 'hut' ? this.hutDoor(this.sheltersAt!.huts[s.i]) : this.sheltersAt!.watchtowers[s.i];
+    const out = s.kind === 'hut' ? at : { x: at.x + 2.2, z: at.z };
+    this.shelter = null;
+    Object.assign(this.walker, { x: out.x, z: out.z, y: this.world.ground(out.x, out.z, 1e4).y, vy: 0 });
+  }
+
+  /** E by a brachiosaurus: feed it, here or on the server. */
+  private feedDinosaur() {
+    const w = this.walker;
+    const d = this.dinos?.feedable(w.x, w.z);
+    if (!d) return;
+    if (this.shared) this.shared.use?.({ on: 'dino', id: d.id });
+    else if (!this.dinos!.feed(d.id, w)) return;
+    this.message('You hold out a leafy branch…', 2.5);
+    this.onFed?.();
+  }
+
+  // ---------------------------------------------------------------------------------------
   // Held (specs/31-multiplayer.md#held-players)
 
   /** Something takes hold of you, on foot. False if you're not, or something already has. */
   grab(by: TargetRef) {
-    if (this.mode !== 'foot' || this.grabbed) return false;
+    // Mr. Hangreen is too heavy to be picked up.
+    if (this.mode !== 'foot' || this.grabbed || this.shelter || this.heroId === 'hangreen') return false;
     this.horses?.release();
     if (this.jetpack?.worn) this.setPackDown();
     this.dropHeld();
@@ -4243,7 +4404,10 @@ export class Simulation {
     this.helpUp?.step(dt);
     const c = this.current;
     const before = c ? this.active : undefined;
-    if (c) this.control(c, dt, keys);
+    if (c) {
+      this.control(c, dt, keys);
+      this.weatherGrounds(c, dt);
+    }
     if (!this.yoking) {
       this.yokeFor = null;
       // A gunship keeps its own free look (see flyHelicopter).
@@ -4295,10 +4459,11 @@ export class Simulation {
       if (c.id === this.layout.raceVehicle && before) this.checkGates(before, this.active);
     } else if (this.mode === 'passenger') this.rideAlong();
     else if (this.grabbed) this.beHeld(dt);
+    else if (this.shelter) this.walker.speed = 0;
     else if (this.walker.fall) this.skydive(dt, keys);
     else this.walk(dt, keys);
     this.breathe(dt);
-    if (this.mode === 'foot' && !this.helpless && !this.helpUp?.helping && !this.horses?.riding) this.useWeapon(dt, keys);
+    if (this.mode === 'foot' && !this.helpless && !this.helpUp?.helping && !this.horses?.riding && this.shelter?.kind !== 'hut') this.useWeapon(dt, keys);
     if (this.mode !== 'foot' || this.helpless || this.powers.current !== 'beam' || this.binoculars || this.horses?.riding) this.beam = null;
     if (!(this.mode === 'foot' && !this.helpless)) {
       if (this.armory.current) this.armory.select(null);
@@ -4315,6 +4480,7 @@ export class Simulation {
       this.npcs?.step(dt, town);
       this.wildlife?.step(dt, town);
       this.monsters?.step(dt, town);
+      this.dinos?.step(dt, town);
     }
     for (const shot of this.shots.slice(shotsBefore)) this.horses?.alarm(shot.from.x, shot.from.z);
     this.horses?.step(dt, town);
@@ -4550,6 +4716,48 @@ export class Simulation {
       this.message(e.burning !== undefined ? 'On fire! Get out · E' : e.burnt ? 'Burnt out · Delete to tow' : 'Engine wrecked · Delete to tow', 2);
   }
 
+  /**
+   * In the island story's storm nothing takes off, what's in the air is buffeted, and boats
+   * can't cross to or from the island (specs/45-mesozoic-mountain.md#the-storm).
+   */
+  private weatherGrounds(e: VehicleEntry, dt: number) {
+    if (this.storm <= stormRules.grounds) return;
+    const p = e.physics;
+    const b = p.body;
+    const buffet = () => {
+      const t = this.time;
+      b.velocity = b.velocity.add(new V3(Math.sin(t * 2.3) + Math.sin(t * 5.1), Math.sin(t * 3.7) * 0.6, Math.cos(t * 1.9) + Math.cos(t * 4.3)).scale(stormRules.buffet * dt * this.storm));
+      this.message('Too stormy up here: land!', 1);
+    };
+    if (p instanceof Helicopter) {
+      if (p.airborne) return buffet();
+      p.command = { ...p.command, collective: 0, hover: undefined };
+      return this.message('Too stormy to take off', 1);
+    }
+    if (p instanceof Plane) {
+      if (!p.onGround) return buffet();
+      // Taxiing only: never fast enough to lift off.
+      const v = b.velocity;
+      const speed = Math.hypot(v.x, v.z);
+      if (speed > stormRules.taxi) b.velocity = new V3((v.x / speed) * stormRules.taxi, Math.min(0, v.y), (v.z / speed) * stormRules.taxi);
+      p.controls = { ...p.controls, throttle: Math.min(p.controls.throttle, 0.25) };
+      return this.message('Too stormy to take off', 1);
+    }
+    if (p instanceof Boat) {
+      const at = b.position;
+      const d = Math.hypot(at.x - island.x, at.z - island.z);
+      const line = island.radius + stormRules.line;
+      if (Math.abs(d - line) > stormRules.reach) return;
+      // Pushed back to the side it came from.
+      const out = Math.sign(d - line) || 1;
+      const ux = (at.x - island.x) / (d || 1),
+        uz = (at.z - island.z) / (d || 1);
+      const radial = b.velocity.x * ux + b.velocity.z * uz;
+      if (radial * out < stormRules.push) b.velocity = b.velocity.add(new V3(ux, 0, uz).scale(out * stormRules.push - radial));
+      this.message('The waves are too big to cross in this!', 1);
+    }
+  }
+
   /** Parked vehicles hold their brakes. */
   private park(p: Car | Plane | Boat) {
     p.driven = false;
@@ -4583,6 +4791,7 @@ export class Simulation {
       const boxes = [
         ...(this.npcs?.obstacles(b.position.x, b.position.z, 12) ?? []),
         ...(this.monsters?.obstacles(b.position.x, b.position.z, 12) ?? []),
+        ...(this.dinos?.obstacles(b.position.x, b.position.z, 12) ?? []),
         ...(this.others?.obstacles(b.position.x, b.position.z, 12) ?? []),
       ];
       const tank = crushes(c.spec) && this.moving(c);
@@ -4719,6 +4928,7 @@ export class Simulation {
     if (this.npcs) for (const o of this.npcs.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity, bump: o.onHit });
     if (this.horses) out.push(...this.horses.bodies(x, z));
     if (this.monsters) for (const o of this.monsters.bodies(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
+    if (this.dinos) for (const o of this.dinos.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
     if (this.others) for (const o of this.others.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
     return out;
   }

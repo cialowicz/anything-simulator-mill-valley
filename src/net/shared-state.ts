@@ -66,6 +66,11 @@ export class SharedState {
     return this.rules.get(name)?.allow?.(value, by, this) ? this.set(name, value) : false;
   }
 
+  /** On a device: the server's values. */
+  adopt(values: Record<string, StateValue>) {
+    for (const [name, value] of Object.entries(values)) this.set(name, value);
+  }
+
   reset() {
     for (const [name, rule] of this.rules) this.set(name, rule.initial);
   }

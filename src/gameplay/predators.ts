@@ -1,0 +1,401 @@
+// How Mesozoic Mountain's predators behave (specs/45-mesozoic-mountain.md#predators): the
+// T. rex and raptors that hunt what moves, the pteranodons that carry people off, the thieving
+// compys and the mosasaur in the bay. Each is a step for one of them, given the herd's tools.
+import { V3 } from '../physics/math';
+import type { PhysicsWorld } from '../physics/world';
+import type { Point } from '../world/map';
+import { island } from '../world/mesozoic';
+import type { Dino, DinoState } from './dinosaurs';
+import type { Town, TownPlayer } from './town';
+
+export const predatorRules = {
+  /** How far off a moving or a still player is noticed: on foot (sneaking), and in a vehicle, m. */
+  senses: { walking: 45, sneaking: 9, still: 9, driving: 90, parked: 14 },
+  rex: {
+    /** Its jaws reach this far ahead of its middle, m. */
+    reach: 5.5,
+    /** Seconds it shakes someone before biting, and what the bite takes. */
+    hold: 2.4,
+    bite: 100,
+    car: 40,
+    /** Seconds of chasing before it gives up a player it can't reach. */
+    chase: 20,
+  },
+  raptor: { reach: 2.2, bite: 18, car: 6, /** How near the flankers come round before they all go in, m. */ close: 9, lunge: 12, sight: 45 },
+  ptero: { height: 42, speed: 16, dive: 26, carry: 4, lift: 9, damage: 15, every: [25, 60] as [number, number], range: 260 },
+  compy: { nip: 4, sense: 14 },
+  mosa: { sense: 90, speed: 9, bite: 70, reach: 5, boat: 12 },
+};
+
+/** What a predator's step needs of the herd. */
+export interface Herd {
+  readonly world: PhysicsWorld;
+  readonly dinos: Dino[];
+  rand(): number;
+  enter(d: Dino, state: DinoState, timer: number): void;
+  /** Walks toward `to`, never through its fence; false if the fence stops it. */
+  move(d: Dino, dt: number, to: Point, speed: number): boolean;
+  /** Whether its fence lets it at (x, z) (always, for the free ones, and with the power off). */
+  canReach(d: Dino, x: number, z: number): boolean;
+  /** Somewhere to wander to. */
+  roam(d: Dino): Point;
+  call(d: Dino, what: 'roar' | 'screech' | 'chirp' | 'snarl' | 'step'): void;
+}
+
+const forward = (yaw: number) => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
+const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz);
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** Whether a predator at `d` notices `p`: moving and loud carries farthest; hidden, never. */
+export function notices(d: Point, p: TownPlayer) {
+  if (p.hidden) return false;
+  const s = predatorRules.senses;
+  const moving = Math.abs(p.speed) > 0.6;
+  const range = p.vehicle ? (moving ? s.driving : s.parked) : moving ? (p.quiet ? s.sneaking : s.walking) : s.still;
+  return dist(d, p) <= range;
+}
+
+const nearestNoticed = (d: Dino, town: Town, also: (p: TownPlayer) => boolean = () => true) => {
+  let best: TownPlayer | null = null,
+    distance = Infinity;
+  for (const p of town.players) {
+    const k = dist(d, p);
+    if (k < distance && notices(d, p) && also(p)) {
+      best = p;
+      distance = k;
+    }
+  }
+  return best;
+};
+
+/** Whoever it holds, while they're still there. */
+const held = (d: Dino, town: Town) => town.players.find((p) => p.id === d.holding) ?? null;
+
+/** Lets go of whoever it holds, flinging them. */
+export function letGo(d: Dino, town: Town, fling = new V3(0, 0, 0)) {
+  held(d, town)?.drop(fling);
+  d.holding = null;
+}
+
+/** The T. rex: hunts what it notices, picks up someone on foot and bites; rams a car. */
+export function rexStep(herd: Herd, d: Dino, dt: number, town: Town) {
+  const r = predatorRules.rex;
+  const f = forward(d.yaw);
+  const jaws = { x: d.x + f.x * r.reach * 0.8, z: d.z + f.z * r.reach * 0.8 };
+  switch (d.state) {
+    case 'hold': {
+      const p = held(d, town);
+      if (!p) return herd.enter(d, 'graze', 4);
+      // Shaken, then bitten.
+      if (!d.struck && d.since >= r.hold) {
+        d.struck = true;
+        p.bitten?.('rex', r.bite);
+        letGo(d, town, new V3(f.x * 3, 1, f.z * 3));
+        herd.call(d, 'roar');
+        d.calm = 8;
+        herd.enter(d, 'roar', 2.5);
+      }
+      return;
+    }
+    case 'roar':
+      if (d.timer <= 0) herd.enter(d, 'graze', 4);
+      return;
+    case 'hunt': {
+      const p = town.players.find((p) => p.id === d.prey && !p.hidden) ?? null;
+      if (!p || d.timer <= 0) return herd.enter(d, 'graze', 3);
+      // Lost: stops where it last knew, if they've gone still and quiet.
+      if (notices(d, p) || !d.foe) d.foe = { x: p.x, z: p.z };
+      if (herd.canReach(d, p.x, p.z) && dist(jaws, p) < (p.vehicle ? 4.5 : 2.6) && notices(d, p)) {
+        if (p.vehicle) {
+          p.damageVehicle(r.car);
+          p.shoveVehicle(new V3(f.x * 9, 6, f.z * 9));
+          p.thump(12);
+          d.calm = 5;
+          return herd.enter(d, 'roar', 2);
+        }
+        if (p.heavy) {
+          // Too heavy to pick up (Mr. Hangreen): a bite where he stands.
+          p.bitten?.('rex', r.bite);
+          d.calm = 5;
+          return herd.enter(d, 'roar', 2);
+        }
+        d.holding = p.id;
+        p.grab('dino', d.id);
+        return herd.enter(d, 'hold', r.hold + 1);
+      }
+      if (dist(d, d.foe) < 3 || !herd.move(d, dt, d.foe, 11)) {
+        // At the fence, or where they were: roaring at them.
+        d.yaw = yawTo(d.foe.x - d.x, d.foe.z - d.z);
+        if (d.calm <= 0) {
+          herd.call(d, 'roar');
+          d.calm = 6;
+        }
+        d.speed = 0;
+      }
+      return;
+    }
+    default: {
+      const p = nearestNoticed(d, town);
+      if (p && d.calm <= 0) {
+        d.prey = p.id;
+        d.foe = { x: p.x, z: p.z };
+        herd.call(d, 'roar');
+        d.calm = 2;
+        return herd.enter(d, 'hunt', r.chase);
+      }
+      wander(herd, d, dt, 2.4);
+    }
+  }
+}
+
+/** Wandering: now and then off to somewhere new. */
+export function wander(herd: Herd, d: Dino, dt: number, speed: number) {
+  if (d.state === 'walk') {
+    if (!d.target || dist(d, d.target) < 2 || d.timer <= 0 || !herd.move(d, dt, d.target, speed)) herd.enter(d, 'graze', 3 + herd.rand() * 8);
+    return;
+  }
+  if (d.state !== 'graze') {
+    if (d.timer <= 0) herd.enter(d, 'graze', 3);
+    return;
+  }
+  if (d.timer <= 0) {
+    d.target = herd.roam(d);
+    herd.enter(d, 'walk', 30);
+  }
+}
+
+/**
+ * A raptor pack: the first of them comes at you slowly from in front while the others circle
+ * round your sides; when they're close, they all go in.
+ */
+export function raptorStep(herd: Herd, d: Dino, dt: number, town: Town) {
+  const r = predatorRules.raptor;
+  const pack = herd.dinos.filter((q) => q.species === 'raptor' && q.pack === d.pack && q.state !== 'asleep');
+  const leader = pack[0] === d;
+  if (d.state === 'lunge') {
+    const p = town.players.find((p) => p.id === d.prey && !p.hidden);
+    if (!p || d.timer <= 0) return herd.enter(d, 'graze', 2);
+    const f = forward(d.yaw);
+    if (herd.canReach(d, p.x, p.z) && dist({ x: d.x + f.x, z: d.z + f.z }, p) < (p.vehicle ? 3 : r.reach) && !d.struck) {
+      d.struck = true;
+      if (p.vehicle) {
+        p.damageVehicle(r.car);
+        p.thump(4);
+      } else if (p.foot) {
+        p.tumble(new V3(f.x * 5, 2.5, f.z * 5), 'tuck');
+        p.bitten?.('raptor', r.bite);
+      }
+      d.calm = 3;
+      d.foe = { x: p.x, z: p.z };
+      return herd.enter(d, 'flee', 1.6);
+    }
+    if (!herd.move(d, dt, p, r.lunge)) d.speed = 0;
+    return;
+  }
+  if (d.state === 'flee') {
+    const from = d.foe ?? d;
+    herd.move(d, dt, { x: d.x * 2 - from.x, z: d.z * 2 - from.z }, 8);
+    if (d.timer <= 0) herd.enter(d, 'graze', 0.5);
+    return;
+  }
+  // The pack hunts anyone any of them can see: holding still fools a T. rex, not a raptor.
+  let prey: TownPlayer | null = null;
+  for (const q of pack) {
+    prey = town.players.find((p) => !p.hidden && dist(q, p) <= predatorRules.raptor.sight) ?? null;
+    if (prey) break;
+  }
+  if (!prey) return wander(herd, d, dt, 2.2);
+  if (d.state !== 'stalk') {
+    herd.call(d, 'snarl');
+    herd.enter(d, 'stalk', 15);
+  }
+  d.prey = prey.id;
+  // Its station: in front for the leader, round each side and behind for the others.
+  const facing = forward(prey.yaw);
+  const at = prey;
+  const stationOf = (k: number) => {
+    const angle = k === 0 ? 0 : (k % 2 ? 1 : -1) * (1.7 + 0.5 * Math.floor((k - 1) / 2));
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    const out = k === 0 ? r.close - 1 : r.close - 3;
+    return { x: at.x + (facing.x * c - facing.z * s) * out, z: at.z + (facing.x * s + facing.z * c) * out };
+  };
+  const station = stationOf(pack.indexOf(d));
+  // All in once the others are round (or it has waited long enough).
+  const ready = pack.every((q, k) => k === 0 || q.state === 'lunge' || dist(q, stationOf(k)) < 3) || d.timer < 7;
+  if (ready && dist(d, prey) < r.close + 4 && herd.canReach(d, prey.x, prey.z) && d.calm <= 0) {
+    herd.call(d, 'screech');
+    return herd.enter(d, 'lunge', 3);
+  }
+  if (dist(d, station) > 1.5) {
+    if (!herd.move(d, dt, station, leader ? 3.5 : 9)) d.speed = 0;
+  } else {
+    d.speed = 0;
+    d.yaw = yawTo(prey.x - d.x, prey.z - d.z);
+  }
+  if (d.timer <= 0) herd.enter(d, 'graze', 2);
+}
+
+/** Pteranodons circle the heights; now and then one dives, picks someone up and drops them. */
+export function pteroStep(herd: Herd, d: Dino, dt: number, town: Town) {
+  const r = predatorRules.ptero;
+  const home = d.home!;
+  const ground = herd.world.ground(d.x, d.z, 1e4).y;
+  const open = (p: TownPlayer) => !p.hidden && !!p.foot && !p.swimming && !p.helpless && dist(p, island) < island.radius;
+  /** Flies toward a point in the air. */
+  const fly = (to: V3, speed: number) => {
+    const dx = to.x - d.x,
+      dy = to.y - d.y,
+      dz = to.z - d.z;
+    const l = Math.hypot(dx, dy, dz) || 1;
+    const step = Math.min(l, speed * dt);
+    d.x += (dx / l) * step;
+    d.y += (dy / l) * step;
+    d.z += (dz / l) * step;
+    d.speed = step / Math.max(dt, 1e-6);
+    if (Math.hypot(dx, dz) > 1) d.yaw = yawTo(dx, dz);
+    d.distance += step;
+  };
+  switch (d.state) {
+    case 'dive': {
+      const p = town.players.find((p) => p.id === d.prey);
+      if (!p || !open(p)) return herd.enter(d, 'fly', 10);
+      fly(new V3(p.x, p.y + 1.2, p.z), r.dive);
+      if (Math.hypot(d.x - p.x, d.y - p.y - 1.2, d.z - p.z) < 2.5) {
+        if (p.heavy) {
+          p.bitten?.('ptero', r.damage);
+          d.calm = r.every[1];
+          return herd.enter(d, 'fly', 10);
+        }
+        d.holding = p.id;
+        p.grab('dino', d.id);
+        const f = forward(d.yaw);
+        d.target = { x: d.x + f.x * 50, z: d.z + f.z * 50 };
+        return herd.enter(d, 'carry', r.carry);
+      }
+      if (d.timer <= 0) herd.enter(d, 'fly', 10);
+      return;
+    }
+    case 'carry': {
+      const to = d.target ?? home;
+      fly(new V3(to.x, herd.world.ground(to.x, to.z, 1e4).y + r.lift + 2, to.z), 9);
+      if (d.timer <= 0 || !held(d, town)) {
+        held(d, town)?.hurt(r.damage);
+        const f = forward(d.yaw);
+        letGo(d, town, new V3(f.x * 5, 0, f.z * 5));
+        d.calm = r.every[0] + herd.rand() * (r.every[1] - r.every[0]);
+        herd.enter(d, 'fly', 10);
+      }
+      return;
+    }
+    default: {
+      if (d.state !== 'fly') herd.enter(d, 'fly', 10);
+      // Round its home in a wide circle, high up.
+      const a = d.since * (r.speed / 90) + d.id * 2.1;
+      const to = { x: home.x + Math.cos(a) * 90, z: home.z + Math.sin(a) * 90 };
+      fly(new V3(to.x, Math.max(ground + 20, herd.world.ground(home.x, home.z, 1e4).y + r.height), to.z), r.speed);
+      if (d.calm > 0) return;
+      const p = town.players.find((p) => open(p) && dist(p, d) < r.range);
+      if (p && herd.rand() < dt * 0.2) {
+        d.prey = p.id;
+        herd.call(d, 'screech');
+        herd.enter(d, 'dive', 12);
+      }
+    }
+  }
+}
+
+/** Compys: sneak up on someone standing still and nip; run off if run at. */
+export function compyStep(herd: Herd, d: Dino, dt: number, town: Town) {
+  const near = town.players.find((p) => !p.hidden && p.foot && dist(p, d) < predatorRules.compy.sense);
+  if (d.state === 'flee') {
+    const from = d.foe ?? d;
+    herd.move(d, dt, { x: d.x * 2 - from.x, z: d.z * 2 - from.z }, 6);
+    if (d.timer <= 0) herd.enter(d, 'graze', 2);
+    return;
+  }
+  if (near && Math.abs(near.speed) > 3 && dist(near, d) < 8) {
+    d.foe = { x: near.x, z: near.z };
+    herd.call(d, 'chirp');
+    return herd.enter(d, 'flee', 3);
+  }
+  if (near && d.calm <= 0 && Math.abs(near.speed) < 0.6) {
+    if (dist(near, d) < 1) {
+      near.bitten?.('compy', predatorRules.compy.nip);
+      d.calm = 6;
+      d.foe = { x: near.x, z: near.z };
+      return herd.enter(d, 'flee', 2);
+    }
+    if (d.state !== 'stalk') herd.enter(d, 'stalk', 8);
+    herd.move(d, dt, near, 2);
+    if (d.timer <= 0) herd.enter(d, 'graze', 2);
+    return;
+  }
+  wander(herd, d, dt, 1.6);
+}
+
+/** The mosasaur: swims the bay round the island, and takes swimmers; it bumps boats. */
+export function mosaStep(herd: Herd, d: Dino, dt: number, town: Town) {
+  const r = predatorRules.mosa;
+  const water = herd.world.waterLevel;
+  /** Swims toward (x, z) where there's water enough, just under the surface. */
+  const swim = (to: Point, speed: number) => {
+    const dx = to.x - d.x,
+      dz = to.z - d.z;
+    const want = yawTo(dx, dz);
+    const turn = Math.atan2(Math.sin(want - d.yaw), Math.cos(want - d.yaw));
+    d.yaw += Math.max(-dt * 1.2, Math.min(dt * 1.2, turn));
+    const f = forward(d.yaw);
+    const x = d.x + f.x * speed * dt,
+      z = d.z + f.z * speed * dt;
+    if (herd.world.ground(x, z, water).y > water - 3) return false;
+    d.x = x;
+    d.z = z;
+    d.speed = speed;
+    d.distance += speed * dt;
+    return true;
+  };
+  d.y = water - 2.2;
+  if (d.state === 'hold') {
+    const p = held(d, town);
+    if (!p || d.since > 2) {
+      p?.bitten?.('mosa', r.bite);
+      letGo(d, town);
+      d.calm = 12;
+      herd.enter(d, 'fly', 4);
+    }
+    return;
+  }
+  const swimmer = d.calm <= 0 ? town.players.find((p) => !p.hidden && p.swimming && dist(p, d) < r.sense) : undefined;
+  if (swimmer) {
+    const f = forward(d.yaw);
+    if (dist({ x: d.x + f.x * 4, z: d.z + f.z * 4 }, swimmer) < r.reach) {
+      if (swimmer.heavy) {
+        swimmer.bitten?.('mosa', r.bite);
+        d.calm = 12;
+        return;
+      }
+      d.holding = swimmer.id;
+      swimmer.grab('dino', d.id);
+      herd.call(d, 'roar');
+      return herd.enter(d, 'hold', 3);
+    }
+    if (d.state !== 'hunt') herd.enter(d, 'hunt', 30);
+    swim(swimmer, r.speed);
+    return;
+  }
+  const boat = town.players.find((p) => p.vehicle && d.calm <= 0 && dist(p, d) < r.boat);
+  if (boat) {
+    boat.damageVehicle(10);
+    const f = forward(d.yaw);
+    boat.shoveVehicle(new V3(f.x * 3, 2, f.z * 3));
+    boat.thump(6);
+    d.calm = 15;
+  }
+  // Round the island, offshore.
+  if (!d.target || dist(d, d.target) < 25 || d.timer <= 0) {
+    d.target = herd.roam(d);
+    herd.enter(d, 'fly', 40);
+  }
+  if (!swim(d.target, 4)) d.target = null;
+}

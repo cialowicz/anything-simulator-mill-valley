@@ -24,6 +24,8 @@ import { presenceRules, type NetPose } from './presence';
 import type { SharedKind } from './kinds';
 import { townKinds } from './town-kinds';
 import { SharedState, type StateRule } from './shared-state';
+import { blackoutState } from '../gameplay/blackout';
+import { ParkStory } from '../gameplay/park-story';
 import { emptySnapshot, townNetRules, type TownEffect, type TownEvent, type TownSnapshot } from './town-net';
 
 /** Where Red's and Blue's flags fly in each arena, for the lobby's capture the flag. */
@@ -77,6 +79,11 @@ export class TownHost {
   private readonly kinds: SharedKind[];
   /** Named values the town owns, which lobby-server.ts shares with everyone. */
   readonly state: SharedState;
+  /** Mesozoic Mountain's story (specs/45-mesozoic-mountain.md#the-story-blackout). */
+  readonly parkStory: ParkStory | null;
+  /** Who the lobby's host is, who may end the island story; and whether a match is on, when it can't start. */
+  hostId: string | null = null;
+  matching = false;
 
   static fromMap(json: MapJson, binary: ArrayBuffer) {
     return new TownHost(parseMap(json, binary));
@@ -97,7 +104,9 @@ export class TownHost {
       night: () => skyAt(this.hour).lightsOn,
     });
     this.kinds = [...Object.values(townKinds(this.systems)), ...(options.extra?.(this.systems) ?? [])];
-    this.state = new SharedState(options.state);
+    this.state = new SharedState({ ...blackoutState(), ...options.state });
+    const park = world.mesozoic;
+    this.parkStory = park && this.systems.dinos ? new ParkStory(park, this.systems.dinos, this.state) : null;
     const layout = millValleyLayout(world, forest);
     this.story = new StoryWorld(storyMap(world, layout, garageSpots(world), this.systems.monsters.options.safe), this.systems.monsters);
   }
@@ -152,6 +161,11 @@ export class TownHost {
         speed: p.k === 'ride' ? p.speed : p.k === 'foot' ? Math.hypot(p.fw, p.sd) : 0,
         foot: p.k === 'foot' ? { x: p.x, y: p.y, z: p.z } : null,
         helpless: p.k === 'foot' && (p.tq !== null || p.gb !== undefined),
+        hidden: p.k === 'foot' && p.sh !== undefined,
+        quiet: p.k === 'foot' && p.qt === 1,
+        swimming: p.k === 'foot' && p.swim,
+        // Only Mr. Hangreen's updates count his pounds.
+        heavy: p.k === 'foot' && p.pd !== undefined,
         vehicle: null,
         hurt: (n) => effect({ k: 'hurt', n }),
         tumble: (v, m) => effect({ k: 'tumble', v: [v.x, v.y, v.z], ...(m ? { m } : {}) }),
@@ -161,6 +175,7 @@ export class TownHost {
         shoveVehicle: (v) => effect({ k: 'shove', v: [v.x, v.y, v.z] }),
         grab: (on, id) => effect({ k: 'grab', on, id }),
         drop: (v) => effect({ k: 'drop', v: [v.x, v.y, v.z] }),
+        bitten: (by, n) => effect({ k: 'bitten', by, n }),
       };
       if (p.k === 'ride' && p.model in specs) {
         const model = p.model as ModelId;
@@ -209,6 +224,10 @@ export class TownHost {
     s.wildlife.step(dt, town);
     s.monsters.step(dt, town);
     s.police.step(dt, town);
+    this.parkStory?.step(
+      dt,
+      town.players.map((p) => ({ x: p.x, z: p.z, sheltered: !!p.hidden })),
+    );
     for (const k of this.kinds) k.step?.(dt, town);
     // Cars that blew up knock over and damage the NPCs round them; each device hurts its own player.
     for (const b of s.traffic.explosions.splice(0)) {
@@ -247,7 +266,7 @@ export class TownHost {
    * Applies what player `id`'s device says they did. Returns the car they took, for a take
    * (null if it's gone or not theirs to take), and nothing otherwise.
    */
-  event(id: string, e: TownEvent): { took: TakenCar | null } | void {
+  event(id: string, e: TownEvent): { took?: TakenCar | null; note?: string } | void {
     const seat = this.seats.get(id);
     if (!seat) return e.k === 'take' ? { took: null } : undefined;
     const s = this.systems;
@@ -286,7 +305,11 @@ export class TownHost {
         return;
       }
       case 'alarm':
-        if (close(e)) s.traffic.alarm(e.x, e.z, e.r);
+        if (close(e)) {
+          s.traffic.alarm(e.x, e.z, e.r);
+          // A horn or a shot scares off the island's small hunters.
+          s.dinos?.scare(e.x, e.z);
+        }
         return;
       case 'menace':
         if (close({ x: e.o[0], z: e.o[2] })) s.traffic.menace(new V3(e.o[0], e.o[1], e.o[2]), new V3(e.d[0], e.d[1], e.d[2]).normalize(), e.r);
@@ -294,6 +317,17 @@ export class TownHost {
       case 'siren':
         s.traffic.siren(e.id, e.on);
         return;
+      case 'use': {
+        const at = { x: seat.pose.x, z: seat.pose.z };
+        if (e.on === 'story') {
+          if (this.matching) return;
+          const note = this.parkStory?.use(e.id, at, id === this.hostId);
+          return note ? { note } : undefined;
+        }
+        // The kind checks they're close enough.
+        this.kinds.find((k) => k.on.includes(e.on))?.use?.(e.id, at);
+        return;
+      }
       case 'take': {
         const car = s.traffic.cars.find((c) => c.id === e.id);
         // A chase may call a patrol car from out of sight; a carjacker must be at the door.

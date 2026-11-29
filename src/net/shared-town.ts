@@ -81,6 +81,11 @@ export class SharedTown implements Npcs, SharedTownLink {
     this.send({ k: 'hit', on: ref.on, id, dmg: damage, push: [push.x, push.z], at: [point.x, point.y, point.z], melee, ...(weapon ? { w: weapon } : {}) });
   }
 
+  /** Uses something in the town (feeding a brachiosaurus): the server does it. */
+  use(ref: TargetRef) {
+    this.send({ k: 'use', on: ref.on, id: ref.id });
+  }
+
   obstacles(x: number, z: number, radius: number) {
     return this.sys.traffic.obstacles(x, z, radius).map((b) => {
       const car = (b as { car?: NpcCar }).car;
@@ -180,6 +185,9 @@ export class SharedTown implements Npcs, SharedTownLink {
           break;
         case 'help':
           // A friend helping you up in co-op: game.ts hands it to help-up.
+          break;
+        case 'bitten':
+          sim.bitten(e.by, e.n);
           break;
         case 'grab':
           sim.grab({ on: e.on, id: e.id });

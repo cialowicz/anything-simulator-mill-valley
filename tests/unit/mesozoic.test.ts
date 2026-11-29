@@ -73,10 +73,15 @@ describe('getting there', () => {
     expect(layout.places.map((p) => p.name)).not.toContain('Angel Island Barracks');
   });
 
-  it('moors a speedboat, bowrider and jet ski at Ayala Cove, and has no Apache', () => {
+  it('moors a speedboat, bowrider and jet ski at Ayala Cove, with one Apache kept back', () => {
     expect((layout.marinas ?? []).map((m) => m.name)).toContain('Ayala Cove Marina');
     expect(onTheIsland.filter((v) => specs[v.model].kind === 'boat').map((v) => v.model).sort()).toEqual(['jetski', 'runabout', 'speedboat']);
-    expect(onTheIsland.filter((v) => v.model === 'apache')).toEqual([]);
+    expect(onTheIsland.filter((v) => v.model === 'apache').map((v) => v.id)).toEqual(['park-apache']);
+    const game = testGame({}, [{ id: 'park-apache', model: 'apache', x: 0, z: 0, yaw: 0 }]);
+    game.lock('park-apache', true);
+    expect(game.vehicles).toEqual([]);
+    game.lock('park-apache', false);
+    expect(game.vehicles.map((v) => v.id)).toEqual(['park-apache']);
   });
 
   it('waits two tour cars and a ranger truck by the arrival', () => {

@@ -161,6 +161,7 @@
 - [Horses at Horse Hill](specs/44-horses.md) — A stable at the foot of Horse Hill, measured from the LiDAR scan (four run-in barns and a long barn), and ten horses wandering the hill in grazing groups that you can ride; the three fastest are wild, and have to be crept up on and calmed by tapping Space before they're yours.
 - [Play it from a link](specs/00-project-scaffold.md#playing-on-the-web) — The README links to the game on GitHub Pages, published from `main` once the tests pass, and the [packed terrain file](specs/03-mill-valley-map.md#the-terrain-file) cuts the first download from 95 MB to 20 MB.
 - [The Activities tab](specs/46-activities-tab.md) — The menu's first tab lists everything there is to do (the story, flight challenges, time trials, jobs, Biscuit, photo spots, horses and Mesozoic Mountain) with how far you've got and a button that takes you there; a car waits by each time trial's gate, and Chef Gio now stands out front instead of in a walled-in pocket behind the shop.
+- [Mesozoic Mountain](specs/45-mesozoic-mountain.md) — Angel Island as a dinosaur park, alone or in co-op: its own landing and tour cars, nine kinds of dinosaur, huts to hide in, bites with cartoon blood (off in Settings), the Blackout story through a storm with an Apache as its reward, and a field guide, amber and ranger jobs.
 
 ## In progress
 
@@ -243,16 +244,6 @@ Military base and armed vehicles, in phases with a check-in after each:
 1. ~~A hang glider launched from Gardner Lookout on Mt. Tamalpais's East Peak (a new fast-travel place), with thermals and ridge lift during challenges, and the challenge framework: rings, balloons, landing targets and climb goals scored to medals. Wren's three glider challenges: Lookout Glide, Thermal Climb and Coast Run.~~ Done: you run it off the launch on your feet, fly it by weight shift with no rudder, and hear a variometer in lift; results show on a card and in the journal.
 2. ~~A gyrocopter at Richardson Bay Airfield, taking off from the runway, with its own challenges.~~ Done: a free rotor that spins up before takeoff and never stalls, Kestrel on the apron with the Bay Circuit, Marsh Sweep and Fort Baker Run, and bullseyes painted on the runway and Fort Baker's parade ground.
 3. ~~A jet pack worn on your back, with its own challenges.~~ Done: strapped on at racks around town (the airfield, downtown, six schools, Sycamore and Boyle parks, Horse Hill, Hawk Hill, Gardner Lookout and the top of Angel Island), set down anywhere with G or hung on a rack to refuel, with Richardson Bay's apron spread out to leave room where you arrive; full thrust, a hover that holds your height, leaning and a fuel tank; Swift's Runway Rings, Bay Balloons and Ridge Hop. Others see the pack, its flames and your lean.
-
-[Mesozoic Mountain](specs/45-mesozoic-mountain.md), Angel Island as a dinosaur park, alone or in co-op, in phases with a check-in after each:
-
-1. ~~Shared kinds and shared state in the [networking](specs/31-multiplayer.md#kinds-of-things-in-the-shared-town).~~ Done: the shared town is built from a list of kinds of things, the server can own named values, and something in the town can grab and drop a player, seen by everyone. Nothing new to see yet.
-2. ~~The park: the Ayala Cove landing, marina, vehicles, fences and garrisons.~~ Done: Mesozoic Mountain Landing is the island's only fast-travel place, with a marina, the park gate, tour cars and trucks in park paint, five fenced paddocks and garrisons at Fort McDowell and Camp Reynolds; no town traffic or monsters on the island.
-3. Plant eaters.
-4. Predators, shelters and being attacked, with a setting for blood and gore.
-5. The storm.
-6. The Blackout story, and an Apache as its reward.
-7. A field guide, collectibles and ranger jobs.
 
 ## Ideas for next time
 

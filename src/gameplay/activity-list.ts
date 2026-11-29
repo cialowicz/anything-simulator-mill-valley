@@ -8,16 +8,18 @@ import type { MillValley, Place } from '../world/map';
 import { activityRules, clockTime, instructorCraft, type ActivityProgress, type Activities, type GiverId } from './activities';
 import type { ActivityMap } from './activity-map';
 import { standSpot } from './destinations';
+import { storyPost, storySpots } from '../world/mesozoic';
 import type { Layout } from './fleet';
 import { missionOrder } from './missions';
 import { characterIds, missionTitles, stepIds, type Story } from './story';
 import { specs } from './vehicles';
 
-export type SectionId = 'story' | 'flight' | 'trials' | 'jobs' | 'town';
+export type SectionId = 'story' | 'park' | 'flight' | 'trials' | 'jobs' | 'town';
 
 /** The sections, in the order the tab lists them. */
 const sectionText: Record<SectionId, { title: string; about: string }> = {
   story: { title: 'Main story', about: 'The Night Things: monsters are creeping out of the hills, and Mill Valley needs help. Nine missions.' },
+  park: { title: 'Mesozoic Mountain', about: 'The dinosaur park on Angel Island: survive the Blackout storm, and fill your field guide.' },
   flight: { title: 'Flight challenges', about: 'Fly rings, pop balloons, climb and land on targets for medals. Each instructor has three.' },
   trials: { title: 'Time trials', about: 'Race real roads for gold, silver and bronze. Stop in the green arch to start.' },
   jobs: { title: 'Jobs', about: 'Runs against the clock for stars. Talk to whoever is hiring.' },
@@ -55,10 +57,7 @@ export const progressRows: Record<keyof ActivityProgress, (map: ActivityMap) => 
 };
 
 /** Places to do things at that have no giver and nothing saved. */
-const placeRows = [
-  { id: 'horses', name: 'Ride and tame horses', place: 'Horse Hill Stables' },
-  { id: 'mesozoic', name: 'Mesozoic Mountain: explore the island park', place: 'Mesozoic Mountain Landing' },
-];
+const placeRows = [{ id: 'horses', name: 'Ride and tame horses', place: 'Horse Hill Stables' }];
 
 export interface ActivityRow {
   id: string;
@@ -93,6 +92,15 @@ interface Sources {
   plants?: { clutter(x: number, z: number, radius: number): boolean };
   /** The parks' equipment, to keep off. */
   pieces?: readonly Point[];
+  /** Mesozoic Mountain's story and extras, where the map has the park. */
+  park?: ParkProgress;
+}
+
+export interface ParkProgress {
+  /** The island story's step, what it asks now, and whether its Apache has been earned. */
+  story(): { stage: string; objective: string; apache: boolean };
+  /** The journal's field guide and ranger jobs (gameplay/park-extras.ts). */
+  lines(): { guide: string[]; jobs: string[] };
 }
 
 /** Landing by a person: how far off at most, the camera's room behind you, and when a fast-travel place is near enough to use, m. */
@@ -105,7 +113,7 @@ const facing = (at: Point, to: Point): Place => ({ x: at.x, z: at.z, yaw: toward
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-export function activityList({ world, layout, activities, story, objective, plants, pieces = [] }: Sources): ActivitySection[] {
+export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park }: Sources): ActivitySection[] {
   const map = activities.map;
   const progress = () => activities.progress;
 
@@ -303,12 +311,50 @@ export function activityList({ world, layout, activities, story, objective, plan
     return found ? [{ id, name, status: () => '', button: go, go: () => found }] : [];
   });
 
+  // Mesozoic Mountain (specs/45-mesozoic-mountain.md): from the landing, where the ranger post stands.
+  const landingPlace = layout.places.find((p) => p.name === 'Mesozoic Mountain Landing')?.place;
+  const parkRows: ActivityRow[] = [];
+  if (landingPlace) {
+    // In front of the ranger post, within reach of it.
+    const post = storySpots.ranger;
+    const atPost = facing({ x: post.x - Math.sin(storyPost.yaw) * storyPost.front, z: post.z - Math.cos(storyPost.yaw) * storyPost.front }, post);
+    const there = () => landingPlace;
+    parkRows.push(
+      {
+        id: 'blackout',
+        name: 'Blackout, the island story',
+        status: () => {
+          const s = park?.story();
+          if (!s) return '';
+          if (s.stage === 'done') return 'Finished · Apache earned';
+          if (s.stage === 'off') return s.apache ? 'Apache earned' : 'Not started';
+          return s.objective;
+        },
+        button: go,
+        go: () => atPost,
+      },
+      { id: 'mesozoic', name: 'Explore the dinosaur park', status: () => '', button: go, go: there },
+      {
+        id: 'field-guide',
+        name: 'Field guide and ranger jobs (J)',
+        status: () => {
+          const lines = park?.lines();
+          if (!lines) return '';
+          return `${lines.guide.filter((l) => !l.startsWith('???')).length} of ${lines.guide.length} dinosaurs · ${lines.jobs.filter((l) => l.startsWith('✓')).length} of ${lines.jobs.length} jobs`;
+        },
+        button: go,
+        go: there,
+      },
+    );
+  }
+
   // Someone the map couldn't place is left far off it, and has no row.
   const givers = (section: SectionId) =>
     (Object.keys(giverRows) as GiverId[]).filter((id) => giverRows[id].section === section && map[id].x < 1e6).map(giverRow);
 
   const rows: Record<SectionId, ActivityRow[]> = {
     story: [storyRow],
+    park: parkRows,
     flight: givers('flight'),
     trials: trialRows,
     jobs: givers('jobs'),

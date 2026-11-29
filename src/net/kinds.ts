@@ -46,6 +46,8 @@ export interface SharedKind {
   targets?(x: number, z: number, range: number): Target[];
   /** Where a player held by the server's number `id` hangs, or null if it isn't here. */
   grip?(id: number): Grip | null;
+  /** On the server: a player at `by` uses number `id` (feeds it, say). */
+  use?(id: number, by: { x: number; z: number }): void;
   /** On a device, after every kind is mirrored: what happens here (your vehicle running into one). */
   local?(dt: number, town: Town, send: (e: TownEvent) => void, time: number): void;
   /** The server's number for a hit's `id`, or null if it's this device's alone. */

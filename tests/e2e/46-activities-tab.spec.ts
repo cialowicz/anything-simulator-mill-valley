@@ -40,7 +40,7 @@ test('the Activities tab lists what there is to do, and its buttons take you the
   await advanceTime(page, 300);
 
   await openActivities();
-  await expect(panel.getByRole('heading')).toHaveText(['Main story', 'Flight challenges', 'Time trials', 'Jobs', 'Around town']);
+  await expect(panel.getByRole('heading')).toHaveText(['Main story', 'Mesozoic Mountain', 'Flight challenges', 'Time trials', 'Jobs', 'Around town']);
   await expect(panel.getByRole('listitem').filter({ hasText: 'The Night Things' })).toContainText('Mission 1 of 9 · Strange Things');
   await expect(panel.getByRole('listitem').filter({ hasText: 'Jet pack · Swift' })).toContainText('0 of 3 medals');
   await expect(panel.getByRole('listitem').filter({ hasText: 'Miller Avenue Sprint' })).toContainText('Not raced');

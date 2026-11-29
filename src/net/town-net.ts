@@ -175,7 +175,9 @@ export type TownEvent =
   /** Take an NPC car out of traffic: to drive (carjack), or for a chase (a patrol car with its driver). */
   | { k: 'take'; id: number; why: 'carjack' | 'chase' }
   /** A patrol car's siren. */
-  | { k: 'siren'; id: number; on: boolean };
+  | { k: 'siren'; id: number; on: boolean }
+  /** Use thing number `id` of what `on` names: feed a brachiosaurus, say (kinds.ts). */
+  | { k: 'use'; on: string; id: number };
 
 /** An NPC car the server took out of traffic for you: its style, paint and where it was. */
 export interface NetTakenCar {
@@ -200,6 +202,8 @@ export type TownEffect =
   | { k: 'shot'; by: string; n: number; push: [number, number]; w: string }
   /** In co-op, player `by`, standing at `at` (x, z), is helping you up. */
   | { k: 'help'; by: string; at: [number, number] }
+  /** A predator's bite for `n` (specs/45-mesozoic-mountain.md#being-attacked). */
+  | { k: 'bitten'; by: string; n: number }
   /** Thing number `id` of what `on` names has hold of you; and lets go, throwing you at `v`. */
   | { k: 'grab'; on: string; id: number }
   | { k: 'drop'; v: [number, number, number] };
@@ -243,6 +247,8 @@ export function parseTownEvent(v: unknown): TownEvent | null {
       return id(o.id) && (o.why === 'carjack' || o.why === 'chase') ? { k: 'take', id: o.id, why: o.why } : null;
     case 'siren':
       return id(o.id) && typeof o.on === 'boolean' ? { k: 'siren', id: o.id, on: o.on } : null;
+    case 'use':
+      return thingName(o.on) && id(o.id) ? { k: 'use', on: o.on, id: o.id } : null;
     default:
       return null;
   }

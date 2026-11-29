@@ -533,6 +533,13 @@ export class Lobby {
     for (const seat of this.seats) seat.ready = false;
   }
 
+  /** Tells everyone what player `id` did: "Sam started the island story." */
+  tell(id: string, did: string) {
+    const seat = this.seat(id);
+    if (seat) this.announce(`${seat.name} ${did}`);
+    return !!seat;
+  }
+
   private announce(text: string) {
     this.add({ from: null, text, time: this.clock });
   }

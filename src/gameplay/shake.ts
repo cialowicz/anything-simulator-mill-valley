@@ -37,6 +37,11 @@ export class Shake {
     if (amount > 0) this.trauma = Math.min(1, this.trauma + amount);
   }
 
+  /** A T. rex's footfall `distance` m away (specs/45-mesozoic-mountain.md#predators). */
+  footfall(distance: number) {
+    this.add(0.18 * clamp01(1 - distance / 60));
+  }
+
   /** A blast `distance` m away; `big` for a vehicle blowing up or a shell. */
   blast(distance: number, big: boolean) {
     const r = shakeRules;

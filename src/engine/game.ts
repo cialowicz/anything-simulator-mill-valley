@@ -1,4 +1,7 @@
 import { Furniture } from '../gameplay/furniture';
+import { ParkScene } from './park';
+import { DinoRenderer } from './dinos';
+import { Gore } from './gore';
 import { fenceObstacles } from '../world/mesozoic';
 import { parkedCars } from '../gameplay/parked';
 import { JailRenderer, OfficerRenderer } from './police-actors';
@@ -212,6 +215,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const horses = horseHerd(world, storage);
   if (horses) game.horses = horses;
   game.monsters = monsters;
+  // Mesozoic Mountain's dinosaurs and shelters (specs/45-mesozoic-mountain.md).
+  game.dinos = town.dinos ?? undefined;
+  game.sheltersAt = world.mesozoic ?? undefined;
+  game.gore = settings.gore;
   game.sensitivity = settings.mouse;
   game.yoke = settings.yoke;
   // Flying by the yoke or by mouse aim: touch screens always aim (applied each frame below).
@@ -356,6 +363,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   scenery.addProp('wreck', wreck.x, wreck.z, 0.7);
   const signals = new SignalRenderer(app, world, control);
   const animals = new AnimalRenderer(app, wildlife, traffic);
+  const dinoActors = town.dinos ? new DinoRenderer(app, town.dinos) : null;
+  const gore = new Gore(app, world);
   const horseActors = horses ? new HorseRenderer(app, horses) : null;
   let hoofDistance = 0;
   const monsterActors = new MonsterRenderer(app, monsters);
@@ -424,6 +433,18 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       if (Math.hypot(g.x - x, g.z - z) < r + 8) out.push(...placeColliders(gateSolid, g.x, g.z, Math.atan2(-g.dx, -g.dz), world.ground(g.x, g.z, 1e4).y));
     return out;
   };
+  // Mesozoic Mountain's story and storm (specs/45-mesozoic-mountain.md#the-story-blackout).
+  const park =
+    world.mesozoic && town.dinos
+      ? new ParkScene(app, world, game, town.dinos, { values: () => (game.shared && lobby.client ? lobby.client.state : null), use: (id) => game.shared?.use?.({ on: 'story', id }) }, storage)
+      : null;
+  if (park) {
+    game.onFed = () => park.extras.fedOne();
+    game.parkOffer = () => park.offer();
+    game.parkAct = () => park.act();
+    const withPark = world.obstacles;
+    world.obstacles = (x, z, r) => [...withPark(x, z, r), ...park.obstacles(x, z, r)];
+  }
   const activityActors = new ActivityRenderer(app, world, activities);
   // A flight challenge's rings, balloons, target and thermals (specs/43-flight-challenges.md).
   const challengeActors = new ChallengeRenderer(app, world, activities);
@@ -651,10 +672,15 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (game.paused) return;
     const eye = camera.getPosition(),
       ahead = camera.forward;
+    // On Mesozoic Mountain, a dinosaur in front of you comes first.
+    if (park?.photo({ x: eye.x, z: eye.z }, { x: ahead.x, z: ahead.z })) return;
     const spot = activities.snap(game, { x: eye.x, z: eye.z, dx: ahead.x, dz: ahead.z });
     if (spot) snapPhoto(spot.id);
   };
-  extraKeys.KeyX = () => activities.quit(game, 'Activity ended');
+  extraKeys.KeyX = () => {
+    if (!activities.running && park?.quit()) return;
+    activities.quit(game, 'Activity ended');
+  };
   // R in a car races the time trial again (on foot it reloads, in input.ts).
   extraKeys.KeyR = () => {
     // A capsized boat turns back upright (specs/40-watercraft.md#riding).
@@ -704,6 +730,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     return {
       ...activities.journal(),
       album: activities.map.photos.filter((p) => activities.progress.photos.includes(p.id)).map((p) => ({ name: `${p.subject.name} from ${p.name}`, image: photos[p.id] ?? null })),
+      ...(park ? park.extras.lines() : { guide: [], jobs: [] }),
     };
   };
   // B: a pilot's ramp, or on foot the binoculars.
@@ -720,7 +747,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   const goal = () =>
     wanted.objective() ??
-    ((game.plane && !activities.flying()) || game.mode === game.layout.raceVehicle ? null : (activities.objective(game) ?? story.objective(game)));
+    ((game.plane && !activities.flying()) || game.mode === game.layout.raceVehicle ? null : (activities.objective(game) ?? park?.objective() ?? story.objective(game)));
+  hud.motion = () => park?.motion() ?? [];
   hud.objective = goal;
   hud.dropReady = () => activities.canDrop(game);
   // The police station on the maps, beside the activities.
@@ -783,7 +811,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     for (const e of game.allVehicleIds()) if (!listed.has(e) && game.isElsewhere(e)) game.leftElsewhere(e);
   };
   // In the lobby, the server runs the town: this device mirrors it (src/net/shared-town.ts).
-  const sharedTown = new SharedTown({ traffic, wildlife, monsters, police }, () => lobby.client, game);
+  const sharedTown = new SharedTown({ traffic, wildlife, monsters, police, dinos: town.dinos }, () => lobby.client, game);
   const syncSharedTown = () => {
     const client = lobby.client;
     if (client) {
@@ -821,8 +849,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   });
   hud.players = () => remotes.markers();
   // Where something in the shared town holds a player (specs/31-multiplayer.md#held-players), yours or another's.
-  game.grips = (on, id) => (game.shared ? sharedTown.grip(on, id) : null);
+  game.grips = (on, id) => (game.shared ? sharedTown.grip(on, id) : on === 'dino' ? (town.dinos?.grip(id) ?? null) : null);
   remotes.grips = game.grips;
+  remotes.onBitten = (p, look) => {
+    if (game.gore) gore.bite({ x: p.x, y: p.y, z: p.z, yaw: p.yaw }, p.bt === 2 ? look : null);
+  };
   remotes.horses = horses;
   remotes.saddle = (id) => horseActors?.saddle(id) ?? null;
   // Other players' vehicles are solid where they're drawn; not the one you ride in.
@@ -1009,6 +1040,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const bell = spec?.kind === 'car' && spec.bike === 'bicycle';
     audio.honk(bell);
     if (lobby.client?.status === 'open') sentFx.honk(bell);
+    // A horn sends the island's raptors and compys running.
+    if (!bell) {
+      if (game.shared) lobby.client?.townEvent({ k: 'alarm', x: game.active.x, z: game.active.z, r: 30 });
+      else town.dinos?.scare(game.active.x, game.active.z);
+    }
   };
   // Brooding Benevolent Billionaire calls the Nightcar, Webshot the Webcar (specs/37-superheroes.md).
   extraKeys.KeyF = () => {
@@ -1172,6 +1208,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const acoustics: AcousticWorld = { heightAt: (x, z) => world.terrain.heightAt(x, z), buildingNear: (x, z, m) => world.buildingNear(x, z, m) };
   /** A point on the ground in town, at about head height. */
   const onGround = (p: { x: number; z: number }) => ({ x: p.x, y: world.terrain.heightAt(p.x, p.z) + 1.2, z: p.z });
+  if (dinoActors)
+    dinoActors.onCall = (what, d) => {
+      audio.dino(what, onGround(d));
+      if (what === 'step') rig.shake.footfall(Math.hypot(d.x - game.active.x, d.z - game.active.z));
+    };
   const listen = (eye: Vec3, dt: number) => {
     const c = game.current;
     audio.listen(eye, camera.forward);
@@ -1188,6 +1229,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     for (const c of traffic.cries.splice(0))
       audio.voice(c.who === 'dog' ? dogCry('yelp') : personCry(c.what === 'hurt' ? 'hurt' : 'startled', voiceOf(npcs.lookOf(c), c.child)), onGround(c));
     for (const c of wildlife.calls.splice(0)) audio.voice(animalCall(c.species, c.what), onGround(c));
+    // Dinosaur sounds come from the renderer, as it sees them.
+    if (town.dinos) town.dinos.calls.length = 0;
     if (!game.paused) {
       // Now and then a dog out for a walk barks at you, and coyotes howl in the distance at night.
       if (Math.random() < dt / 4) {
@@ -1413,7 +1456,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   // The Activities tab's buttons: there, as by fast travel, with whatever was running quit
   // and, for a time trial, its car waiting (specs/46-activities-tab.md#going-there).
-  fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces }), (row) => {
+  const parkProgress = park ? { story: () => park.progress(), lines: () => park.extras.lines() } : undefined;
+  fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress }), (row) => {
     const to = row.go(game.active);
     if (!to) return;
     if (goTo(to)) {
@@ -1470,6 +1514,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       }
     } else if (changed === 'mouse') game.sensitivity = s.mouse;
     else if (changed === 'yoke') game.yoke = s.yoke;
+    else if (changed === 'gore') game.gore = s.gore;
     else if (changed === 'flight') flightSetting = s.flight;
     else if (changed === 'time' || changed === 'weather') {
       clock.setting = s.time;
@@ -1527,6 +1572,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     if (shared || followingSky) document.body.classList.toggle('sky-by-host', !!shared && !lobby.client?.host);
     followingSky = !!shared;
+    // The island story and its storm, over whatever the weather is.
+    if (park) {
+      const look = camera.forward;
+      park.update(dt, camera.getPosition(), { x: look.x, z: look.z });
+      weather.storm = park.storm.strength;
+      for (const d of park.thunder.splice(0)) audio.thunder(d);
+    }
     // The shared weather changes even while this player is paused.
     if (shared && game.paused) weather.update(weatherHours);
     if (!game.paused) {
@@ -1635,6 +1687,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // On horseback, seen from outside.
     else if (mount && !creator.open && !game.firstPerson && !game.binoculars) walker.astride(dt, mount.point, mount.rotation);
     else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && ((!game.firstPerson && !game.binoculars) || tumbling || !played)), hold(), punch(), slash());
+    // Inside a hut, or bitten in half, there's nobody to draw.
+    if (!creator.open && (game.shelter?.kind === 'hut' || (game.halved && game.knockedOut > 0))) walker.person.visible = false;
     // An emote plays while you stand there, hands free.
     const w0 = game.walker;
     emoting.update(dt, { free: game.mode === 'foot' && !game.helpless && !w0.swimming && !w0.airborne && !game.binoculars && !game.armory.current, moving: Math.hypot(w0.forward, w0.side) > 0.6 });
@@ -1675,6 +1729,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     app.scene.fog.end = under ? 25 : fog.end * (1 - weather.haze * 0.45);
     // Far hills fade into a blue haze by day.
     const fogColor = under ? new Color(0.1, 0.34, 0.4) : new Color(...hazeColor(sky));
+    // Lightning lights the whole sky and land for an instant.
+    if (park && park.storm.strength > 0) {
+      const flash = under ? 0 : park.storm.flash;
+      fogColor.lerp(fogColor, new Color(0.92, 0.94, 1), flash * 0.75);
+      app.scene.ambientLight = new Color(...(sky.ambient.map((v) => v + flash * 0.9) as [number, number, number]));
+    }
     app.scene.fog.color = fogColor;
     camera.camera!.clearColor = fogColor;
     // Haze and rain hide the stars and the moon.
@@ -1723,6 +1783,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     npcs.update(dt, eye, quality.detail > 1000 ? 650 : 250, game.npcs !== undefined);
     // After the townsfolk, so leashes start at this frame's hands.
     animals.update(dt, eye, quality.detail > 1000 ? 400 : 220, game.npcs !== undefined);
+    dinoActors?.update(game.paused ? 0 : dt, eye, quality.detail > 1000 ? 600 : 350);
+    for (const b of game.bites.splice(0)) gore.bite(b, b.halved ? hero.look : null);
+    gore.update(game.paused ? 0 : dt);
     officers.update(dt, eye, 250);
     {
       // Everything tied up in a web, you and other players too, and the swing lines.

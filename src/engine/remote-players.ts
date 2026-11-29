@@ -21,6 +21,7 @@ import type { Horses } from '../gameplay/horses';
 import type { Saddle } from './horse-actors';
 import { jetpackRules } from '../gameplay/jetpack';
 import type { LobbyClient } from '../net/client';
+import type { PersonLook } from '../world/models';
 import { allyOf, heldPose, playerColor, presenceRules, statusIcons, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, type Ride, type Rides } from '../gameplay/seats';
 import { BrakeLight, drawnSpinStep } from '../gameplay/graphics';
@@ -102,6 +103,9 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     ...(rising ? { gu: w.getUp, ...(w.helpedUp ? { hu: 1 as const } : {}) } : {}),
     ...(w.help !== undefined ? { hp: Math.round(w.help * 100) / 100 } : {}),
     ...(game.grabbed ? { gb: [game.grabbed.on, game.grabbed.id] as [string, number] } : {}),
+    ...(w.sneaking ? { qt: 1 as const } : {}),
+    ...(game.shelter ? { sh: game.shelter.kind === 'hut' ? (1 as const) : (2 as const) } : {}),
+    ...(game.knockedOut > 0 && game.bitePose() ? { bt: game.bitePose()! } : {}),
     ...(w.swing ? { sw: [r2(w.swing.anchor.x), r2(w.swing.anchor.y), r2(w.swing.anchor.z)] as [number, number, number] } : {}),
     ...(game.webbed > 0 ? { wb: 1 as const } : {}),
     ...(w.flight ? { fl: w.flight.boost ? (2 as const) : (1 as const) } : {}),
@@ -419,6 +423,9 @@ export class RemotePlayers implements Rides {
   onBoard: (name: string) => void = () => {};
   /** Where something in the shared town holds a player, as drawn here. */
   grips?: Parameters<typeof heldPose>[1];
+  /** Another player bitten by a predator, drawn with blood where they were (specs/45-mesozoic-mountain.md#being-attacked). */
+  onBitten?: (pose: FootPose, look: PersonLook) => void;
+  private readonly bitten = new Set<string>();
   private riders = new Set<string>();
 
   constructor(
@@ -499,6 +506,12 @@ export class RemotePlayers implements Rides {
       }
       r.pose = pose;
       this.place(dt, r, pose, eye);
+      // A predator's bite shows once; halved or in a hut, there's nobody to draw.
+      if (pose.k === 'foot' && pose.bt) {
+        if (!this.bitten.has(player.id)) this.onBitten?.(pose, sanitizeHero({ look: player.look ?? {} }).look);
+        this.bitten.add(player.id);
+      } else this.bitten.delete(player.id);
+      if (pose.k === 'foot' && (pose.sh === 1 || pose.bt === 2)) r.walker.person.visible = false;
       // The name tag, in the player's color, within range and in front of the camera.
       const color = playerColor(client.view, player.id);
       // Just above the head, or the roof of the vehicle.
