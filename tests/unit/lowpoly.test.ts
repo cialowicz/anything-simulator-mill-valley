@@ -34,6 +34,25 @@ describe('low-poly mesh builder', () => {
     expectOutward(new MeshData().blob(0, 1, 0, 1, 0.7, 1.2, 0x808080, 7), [0, 1, 0]);
   });
 
+  // One mesh for every airfield's buildings spanned 26 km, and stretched the sun's shadow
+  // depth over all of it: nothing near the ground cast a shadow anywhere on the map.
+  it('splits into pieces by ground square, keeping every triangle, its normal and color', () => {
+    const mesh = new MeshData().box(10, 1, 10, 2, 2, 2, 0x804020).box(5100, 1, -3100, 4, 2, 4, 0x208040).box(40, 1, 60, 2, 2, 2, 0x804020);
+    const parts = mesh.split(500);
+    expect(parts).toHaveLength(2);
+    expect(parts.reduce((n, p) => n + p.triangleCount, 0)).toBe(mesh.triangleCount);
+    for (const part of parts) {
+      const { min, max } = part.bounds();
+      expect(max[0] - min[0]).toBeLessThan(500);
+      expect(max[2] - min[2]).toBeLessThan(500);
+      expect(part.normals).toHaveLength(part.positions.length);
+      expect(part.colors).toHaveLength((part.positions.length / 3) * 4);
+    }
+    const far = parts.find((p) => p.bounds().min[0] > 1000)!;
+    expect(far.colors.slice(0, 4)).toEqual(new MeshData().box(0, 0, 0, 4, 2, 4, 0x208040).colors.slice(0, 4));
+    expectOutward(far, [5100, 1, -3100]);
+  });
+
   it('lofts rings into a closed tube and mirrors without flipping faces', () => {
     const ring = (z: number, r: number): Vec3[] => [
       [-r, 0, z],

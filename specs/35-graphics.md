@@ -19,6 +19,10 @@ The low-poly town gets a finish: richer color and glowing lights at night on Hig
 - **Ambient occlusion (High).** Corners, the bases of walls and the ground under cars and trees darken softly.
 - **Halos (all levels).** Lamps and signals also wear simple halos drawn in geometry, so they glow on Low and Medium too.
 
+## Sun shadows
+
+The sun's shadow camera fits its depth to the bounds of whatever casts into it, so every mesh that casts shadows keeps to its own neighborhood: things far apart are never one mesh. (The airfields', docks' and lookouts' buildings were one, spanning the map, and nothing near the ground cast a shadow anywhere.) They are cut into 500 m squares.
+
 ## Distance haze
 
 - Far terrain and buildings fade toward a hazy sky blue, more the farther away, so ridges stand in layers. By day the haze is bluer than the horizon color; at dusk and night it matches the sky. The marine layer and storms still close in as before.
@@ -118,6 +122,7 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 | Windshield (`windshield.test.ts`) | Dry, no drops; a downpour fills the glass toward 90, light rain less. Standing still drops run down; at 30 m/s up. Once the rain stops they're gone within 7 s. One sweep of the wipers clears more than 70% of the lower glass. |
 | Cloud shadows (`cloud-shadows.test.ts`) | The layout is the same every time, 60 clouds over the map and 1.5 km past it, above 1 km. The drift follows the wind and wraps within the map's span. A shadow falls away from the sun by the cloud's height, and only the nearest few are sent. Shade is over 0.15 at noon, at most 0.3, and none at night or in a storm. |
 | Haze | The haze color is bluer than the horizon at noon and the same as the horizon at night. |
+| Shadow casters (`lowpoly.test.ts`, `35-graphics.spec.ts`) | A mesh splits into pieces by ground square with every triangle, normal and color kept. In the browser, no mesh that casts the sun's shadows is more than 2.2 km across. |
 | Ultra levels (`graphics.test.ts`) | Ultra keeps High's radii, shadows, bloom, ambient occlusion and grading, draws to 40 km, and its haze ends at 16 km on the ground and 38 km from 600 m up. Low, Medium and High still draw to 9.5 km with their haze as before. |
 | Far roads (`far-view.test.ts`) | The far ground's road pictures cover the whole map in tiles of at most 2048 texels, 5 m each. The middle of the Bolinas Mesa runway is runway gray and opaque; a residential street's middle is asphalt and mostly opaque; ground 100 m from any road is clear; a bridge's middle over water is clear. |
 | Far buildings (`far-view.test.ts`) | Every building is in exactly one far block, and a block's mesh is exactly its buildings' simple shapes. |

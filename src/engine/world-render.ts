@@ -179,8 +179,9 @@ export class WorldRenderer {
     this.buildBoats();
     this.buildClouds();
     this.setQuality(quality);
-    const props = meshEntity(app.graphicsDevice, 'Airfield and race props', this.props);
-    this.root.addChild(props);
+    // In pieces by ground square: as one mesh its bounds spanned the map, and the sun's
+    // shadow camera, fitting its depth to them, lost every shadow near the ground.
+    for (const part of this.props.split(500)) this.root.addChild(meshEntity(app.graphicsDevice, 'Airfield and race props', part));
     // The chunks keep no copy of their geometry, so a graphics reset rebuilds them.
     app.graphicsDevice.on('devicerestored', () => this.rebuildChunks());
   }

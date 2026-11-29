@@ -177,6 +177,7 @@
   - [Water](specs/20-water.md): stepping off a dock or cliff over deep water now falls and splashes, and Mr. Hangreen's dive ends in the water.
   - [Traffic](specs/06-living-town.md#traffic) steers round wrecks instead of queuing behind them for good, and a car wrecked in a junction no longer freezes the roads turning the same way.
   - [Bumping a moving car](specs/06-living-town.md#traffic) from behind lets it roll and brake, instead of turning it into a wall.
+  - [Sun shadows](specs/35-graphics.md#sun-shadows) are back: the player, people, posts and parked things cast them from their feet, everywhere. One mesh spanning the map had stretched the shadow camera's depth.
 
 ## In progress
 
