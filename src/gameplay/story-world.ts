@@ -117,7 +117,8 @@ export class StoryWorld {
   private readMonsters(time: number, progress: Progress, out: StoryWorldEvent[]) {
     const m = this.monsters;
     for (const d of m.defeats) {
-      if (d.kind === 'slime' || d.kind === 'smallSlime') this.goo.push({ id: this.nextGoo++, x: d.x, z: d.z, expires: time + storyWorldRules.gooLife });
+      // A sample only while the party needs them: after, they were picked up and counted forever.
+      if ((d.kind === 'slime' || d.kind === 'smallSlime') && progress.step === 'samples') this.goo.push({ id: this.nextGoo++, x: d.x, z: d.z, expires: time + storyWorldRules.gooLife });
       if (d.tag === 'nest' && progress.step === 'nest') {
         this.nestMonster = null;
         m.removeTagged('nestHelper');

@@ -36,7 +36,7 @@ The HUD shows the current objective, with directions and a gold beacon over wher
 | 9 | Home | Tell Mayor Rosa | The conversation ends. Mill Valley is safe. |
 
 - **Sightings** are three spots on roads just outside downtown's safe area, in different directions: claw marks, a slime trail and a smashed fence.
-- **Slime samples** drop from every slime (big or small) when it's defeated, and last 60 s on the ground. During the Samples mission a group of slimes waits by a creek just outside downtown, marked by the beacon until you have 3 samples.
+- **Slime samples** drop from every slime (big or small) defeated during the Samples mission, and last 60 s on the ground. Before and after it, slimes leave none. During the Samples mission a group of slimes waits by a creek just outside downtown, marked by the beacon until you have 3 samples.
 - **Hold the Line** starts when you come within 120 m of the school. Six zombies, four runners and two brutes come from three directions, 150 m out, heading for the school. During the attack the school's safe area shrinks to its yard, 40 m across, and comes back afterward. The monsters go for you when you're close, like any monster. If three reach the yard, the doors hold, but the wave starts over. Once nobody is within 400 m of the school (a knockout, jail, or wandering off), the monsters slink back into the hills; the wave starts again when someone comes within 120 m.
 - **The Nest** is a huge, pulsing pod at the top of the Old Railroad Grade, with 1500 health. Rockets do 1.5 times their damage to it and rifles 1.2 times. While you're within 100 m, it sends out a zombie or runner every 10 s, with at most six of its helpers at a time. Cars bounce off it.
 - After the story, half as many monster groups roam, and the journal says Mill Valley is safe (mostly).
@@ -58,7 +58,7 @@ The HUD shows the current objective, with directions and a gold beacon over wher
 - golden acorns found, out of 20
 - discoveries made, out of the total, with the five most recent
 
-**Esc** or **J** closes it. The pause menu has a **New story** button, which asks before starting over.
+**Esc** or **J** closes it. The pause menu has a **New story** button, which asks before starting over: the missions and items start again, and your discoveries and golden acorns stay. A save with something in it out of bounds (a renamed mission, too many kits) keeps everything else.
 
 ## Saving
 
@@ -74,6 +74,7 @@ These checks are unit tests in `tests/unit/story.test.ts` and `tests/unit/mill-v
 | --- | --- |
 | Places | On the real map, every person stands on dry, open ground within 40 m of their place. The sightings are outside downtown's safe area, within 1.2 km of the start and at least 300 m apart. The nest is outside every safe area. The slime creek is outside every safe area. There are at least 30 discoveries with unique names, and 20 acorns on dry ground clear of buildings. |
 | Missions | Played on a flat test map, each mission's objective points at the right place, and doing it moves the story on: talking, visiting the sightings, collecting slime samples from defeated slimes, fitting a weapon, defeating the wave, and destroying the nest. |
+| Saves (`story.test.ts`) | A save with an unknown step, a sighting out of range, too many kits, and a bad acorn or discovery keeps the rest, kits cut to the most you can carry. **New story** keeps acorns and discoveries. During Hold the Line a defeated slime leaves no sample. |
 | Defense | Wave monsters head for the school when you're far away. Three reaching it restarts the wave. Defeating all twelve finishes the mission. |
 | Leaving the school (`story-world.test.ts`) | With nobody within 400 m, the wave goes and the safe area comes back, with one message; it doesn't restart until someone returns. One player still there keeps it on. |
 | Nest | The nest doesn't move, sends out helpers only while you're within 100 m (at most six), and takes extra rocket damage. |

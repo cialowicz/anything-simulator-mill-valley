@@ -289,6 +289,38 @@ describe('items and discoveries', () => {
     saveProgress(storage, { ...freshProgress(), step: 'nest', found: ['a', 'a', 'b'] });
     expect(loadProgress(storage)).toMatchObject({ step: 'nest', found: ['a', 'b'] });
   });
+
+  // One field out of bounds (a step renamed, a cap lowered in an update) threw the whole save
+  // away, acorns and discoveries with it.
+  it('keeps what is good in a save and drops only what isn’t', () => {
+    const { storage } = setup();
+    storage.setItem(storyRules.storageKey, JSON.stringify({ step: 'nest', sightings: [0, 7], items: { goo: 2, firstAid: 9 }, acorns: [1, 2, 'x'], found: ['a', 4] }));
+    expect(loadProgress(storage)).toEqual({ step: 'nest', sightings: [0], items: { goo: 2, firstAid: storyRules.aid.keep }, acorns: [1, 2], found: ['a'] });
+    storage.setItem(storyRules.storageKey, JSON.stringify({ step: 'renamed', sightings: [], items: { goo: 0, firstAid: 0 }, acorns: [3], found: ['b'] }));
+    expect(loadProgress(storage)).toMatchObject({ step: 'meet', acorns: [3], found: ['b'] });
+  });
+
+  // New story took the acorns and discoveries (and the gold paint they unlock) with it.
+  it('keeps your golden acorns and discoveries when you start a new story', () => {
+    const { story } = setup('nest');
+    story.progress.acorns.push(0, 1);
+    story.progress.found.push('test-park');
+    story.progress.items.goo = 2;
+    story.reset();
+    expect(story.progress).toMatchObject({ step: 'meet', acorns: [0, 1], found: ['test-park'], items: { goo: 0 } });
+  });
+
+  // After the samples mission, slimes still left samples to pick up, counted and listed forever.
+  it('picks up slime samples only while the mission needs them', () => {
+    const { game, story, monsters } = setup('defend');
+    const [slime] = monsters.addGroup('slime', 600, 0, 1);
+    monsters.hit(slime, 999, { x: 0, z: 0 }, false);
+    run(game, 0.1);
+    expect(story.pickups.some((p) => p.item === 'goo')).toBe(false);
+    go(game, 600, 0);
+    run(game, 0.5);
+    expect(story.progress.items.goo).toBe(0);
+  });
 });
 
 describe('co-op', () => {
@@ -337,9 +369,13 @@ describe('co-op', () => {
     go(game, 900, 0);
     run(game, 0.2);
     expect(monsters.monsters.filter((m) => m.tag === 'wave')).toHaveLength(0);
-    story.partyUpdate({ ...freshProgress(), step: 'samples' }, { wave: false, left: 0, nest: null, goo: [{ id: 9, x: 900, z: 0 }] });
-    run(game, 0.1);
+    // On the samples mission, the server's samples are there to pick up for the party.
+    const two = setup();
+    two.story.joinParty({ ...freshProgress(), step: 'samples' }, { send: () => {}, takeGoo: (id) => taken.push(id) });
+    two.story.partyUpdate({ ...freshProgress(), step: 'samples' }, { wave: false, left: 0, nest: null, goo: [{ id: 9, x: 900, z: 0 }] });
+    go(two.game, 900, 0);
+    run(two.game, 0.1);
     expect(taken).toEqual([9]);
-    expect(story.progress.items.goo).toBe(1);
+    expect(two.story.progress.items.goo).toBe(1);
   });
 });

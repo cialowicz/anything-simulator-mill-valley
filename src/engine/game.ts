@@ -539,7 +539,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       if (confirm("Start the party's story over, for everyone?")) client.send({ t: 'restart' });
       return;
     }
-    if (confirm('Start the story over? Your missions, discoveries, acorns and items will be reset.')) story.reset();
+    if (confirm('Start the story over? Your missions and items start again; your discoveries and golden acorns stay.')) story.reset();
   });
   /**
    * In the creator you see yourself out of costume; otherwise in your hero's suit, or with your
