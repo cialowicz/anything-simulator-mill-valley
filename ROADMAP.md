@@ -197,6 +197,7 @@
   - [Matches](specs/31-multiplayer.md#matches): an RPG direct hit now counts on another player, and a vehicle's guns reach as far as a vehicle's should.
   - A dropped connection mid-match no longer respawns you at full health.
   - Teams stay as they are once a capture the flag game has started.
+  - The home-network server logs and skips what throws instead of stopping, and the co-op party save survives Ctrl+C and a crash mid-write.
 
 ## In progress
 
