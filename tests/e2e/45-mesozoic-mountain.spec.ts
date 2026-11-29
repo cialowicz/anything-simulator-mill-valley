@@ -185,7 +185,9 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
     return [huts[3], huts[2], huts[4]].map((h) => ({ x: h.x, z: h.z }));
   });
   await stand(page, stops[0].x + 4, stops[0].z);
-  // Jamie and Officer Brooks are waiting there: take them along, and get in a tour car.
+  // Jamie and Officer Brooks are waiting there, and the objective says to pick them up.
+  await expect(page.locator('#objective')).toContainText('Pick up Jamie and Officer Brooks');
+  // On foot, E would ask them along.
   await page.evaluate(() => {
     const { game, park } = (window as unknown as { simulator: Story }).simulator;
     const v = park.extras.visitor;
@@ -193,7 +195,7 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
   });
   await advanceTime(page, 300);
   await expect(page.locator('#prompt')).toHaveText('E · Ask Jamie and Officer Brooks along');
-  await press(page);
+  // Instead, a tour car pulls up beside them and stops, and they climb in.
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
     const door = game.entryPoint('park-tour-0', -1);
@@ -201,7 +203,15 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
     game.interact();
   });
   await advanceTime(page, 300);
+  await expect(page.locator('#aboard li')).toHaveText(['Dr. Vance']);
+  await page.evaluate(() => {
+    const { game, park } = (window as unknown as { simulator: Story }).simulator;
+    const v = park.extras.visitor;
+    game.placeVehicle(v.x + 6, v.z, Math.PI / 2);
+  });
+  await advanceTime(page, 1500);
   await expect(page.locator('#aboard li')).toHaveText(['Dr. Vance', 'Jamie', 'Officer Brooks']);
+  await expect(page.locator('#objective')).toContainText('Opening night');
   await page.keyboard.press('e');
   await advanceTime(page, 500);
   await expect(page.locator('#aboard')).toBeHidden();

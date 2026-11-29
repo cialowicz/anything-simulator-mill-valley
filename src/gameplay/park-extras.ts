@@ -34,6 +34,10 @@ export const extraRules = {
   behind: 2,
   lost: 60,
   home: 12,
+  /** A vehicle stopped (under `still` m/s) within `board` m picks the visitor up; on the tour, within `notice` m they're the objective. */
+  board: 10,
+  still: 1.5,
+  notice: 80,
 };
 
 export interface ExtraSpots {
@@ -167,6 +171,21 @@ export class ParkExtras {
 
   follow() {
     if (this.visitorState === 'stranded') this.visitorState = 'following';
+  }
+
+  /** A vehicle on the ground at `at` going `speed` m/s: stopped beside the visitor, they climb in (true). */
+  board(at: Point, speed: number) {
+    if (this.visitorState !== 'stranded' || Math.abs(speed) >= extraRules.still) return false;
+    if (Math.hypot(at.x - this.visitor.x, at.z - this.visitor.z) >= extraRules.board) return false;
+    this.follow();
+    return true;
+  }
+
+  /** The story's objective while the visitor waits: on the tour, near them or once the stop by them is among those `seen`. */
+  wanted(stage: string, at: Point, seen: Point[]) {
+    if (stage !== 'tour' || this.visitorState !== 'stranded') return null;
+    const near = (p: Point) => Math.hypot(p.x - this.visitor.x, p.z - this.visitor.z) < extraRules.notice;
+    return near(at) || seen.some(near) ? 'Pick up Jamie and Officer Brooks' : null;
   }
 
   /** For the story: stranded by Triceratops Flats again, the job's record kept. */
