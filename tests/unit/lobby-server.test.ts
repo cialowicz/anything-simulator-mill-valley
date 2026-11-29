@@ -104,6 +104,23 @@ describe('the lobby server', () => {
     expect(sam.skyNow()!.time).toBe('cycle');
   });
 
+  // Someone who became host later pushed their own Time of day and Weather onto everyone each
+  // time their connection came back.
+  it('doesn’t let a host who took over change the sky just by reconnecting', async () => {
+    const url = await start();
+    const dad = client(url, 'token-dad-2', 'Dad', { time: 'night', weather: 'stormy', hour: 23, hours: 5 });
+    await until(() => dad.id !== null && dad.skyNow()?.time === 'night');
+    const sam = client(url, 'token-sam-2', 'Sam', { time: 'noon', weather: 'clear', hour: 12, hours: 0 });
+    await until(() => sam.skyNow()?.time === 'night');
+    dad.leave();
+    await until(() => sam.host);
+    lobby.drop(sam.id!);
+    await until(() => sam.status !== 'open');
+    await until(() => sam.status === 'open');
+    await new Promise((r) => setTimeout(r, 200));
+    expect(sam.skyNow()).toMatchObject({ time: 'night', weather: 'stormy' });
+  });
+
   it('gives a reconnecting player the same seat, and shows them away meanwhile', async () => {
     const url = await start();
     const dad = client(url, 'token-dad-1', 'Dad');

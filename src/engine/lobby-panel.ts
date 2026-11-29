@@ -2,6 +2,7 @@
 // Seats you under your name, shows the players, game type, arena and teams, the host's
 // controls, Ready, the chat, and Enter game once the host starts. Text goes in as text only.
 import { LobbyClient } from '../net/client';
+import { SeatToken } from '../net/seat-token';
 import { pageBuild } from '../net/build';
 import { arenaNames, modeNames, type ArenaId, type ChatLine, type GameMode, type Team } from '../net/lobby';
 import type { ClientMessage } from '../net/protocol';
@@ -13,7 +14,6 @@ interface NameStorage {
 }
 
 const nameKey = 'anything-simulator:lobby-name';
-const tokenKey = 'anything-simulator:lobby-token';
 const teamNames: Record<Team, string> = { red: 'Red', blue: 'Blue' };
 
 export interface LobbyHooks {
@@ -29,28 +29,19 @@ export interface LobbyHooks {
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-/** This tab's seat token: kept for the tab's life, so a reload keeps the seat. */
-function seatToken() {
-  let store: Storage | undefined;
+/** This tab's session storage, if the browser lets the page have it. */
+function sessionStore() {
   try {
-    store = window.sessionStorage;
-    const kept = store.getItem(tokenKey);
-    if (kept) return kept;
+    return window.sessionStorage;
   } catch {
-    // No session storage: a fresh token each load.
+    return undefined;
   }
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  const token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  try {
-    store?.setItem(tokenKey, token);
-  } catch {
-    // Not kept; still works for this load.
-  }
-  return token;
 }
 
 export class LobbyPanel {
   private connection: LobbyClient | null = null;
+  /** This tab's seat token, kept through reloads and made fresh in a duplicated tab. */
+  private readonly seat = new SeatToken(sessionStore());
   /** The look has gone out on the current connection. */
   private lookSent = false;
   private readonly panel = $<HTMLElement>('lobby');
@@ -146,7 +137,7 @@ export class LobbyPanel {
       this.nameField.value = remembered;
       const url = new URL('/ws', location.href);
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      this.connection = new LobbyClient(url.href, seatToken(), () => this.nameField.value || remembered, { sky: this.hooks.sky, build: pageBuild() });
+      this.connection = new LobbyClient(url.href, this.seat.value, () => this.nameField.value || remembered, { sky: this.hooks.sky, build: pageBuild() });
       this.connection.onChange = () => this.render();
       this.connection.onChat = (line) => this.hooks.chat(line);
       this.connection.connect();

@@ -515,8 +515,10 @@ export class Lobby {
     this.release(seat.id);
     this.announce(`${seat.name} left.`);
     if (this.host === seat.id) {
-      this.host = this.seats[0]?.id ?? null;
-      if (this.seats[0]) this.announce(`${this.seats[0].name} is now the host.`);
+      // The longest-seated who's here (anyone, if all are away).
+      const next = this.seats.find((s) => s.leftAt === null) ?? this.seats[0];
+      this.host = next?.id ?? null;
+      if (next) this.announce(`${next.name} is now the host.`);
     }
     if (!this.seats.length) {
       this.playing = false;

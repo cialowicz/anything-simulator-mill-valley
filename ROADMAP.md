@@ -208,6 +208,7 @@
   - In co-op, a knockout in the water no longer waits 30 s for a friend who can't pull a swimmer up.
   - A device asks again for the shared town if no snapshot has come for a second, rather than waiting for good.
   - In a match, a fast gun's hits on a player go out together with each pose, so they no longer crowd out poses and knockouts.
+  - In the lobby, the host role goes to someone who is there, a reconnecting host no longer resets everyone's sky, and a duplicated tab gets its own seat.
 
 ## In progress
 
