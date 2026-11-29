@@ -208,6 +208,18 @@ describe('taking a car along', () => {
     expect(game.walker.x).toBeCloseTo(-60, 0);
   });
 
+  // Seated in the rolling car the walker isn't drawn, but it walked on W all the same.
+  it('keeps your hidden self still while the car rolls into the hold', () => {
+    const game = apron();
+    board(game, 'car');
+    const car = game.entry('car')!;
+    for (let t = 0; t < 5 && !game.riding(car); t += 1 / 60) roll(game, 4, 1 / 60);
+    expect(game.riding(car)).toBe(true);
+    const at = { x: game.walker.x, z: game.walker.z };
+    hold(game, ['KeyW'], 0.5);
+    expect(Math.hypot(game.walker.x - at.x, game.walker.z - at.z)).toBeLessThan(0.01);
+  });
+
   it('leaves a fast car, a broadside one, and any car when the ramp is up', () => {
     for (const [label, options, speed] of [
       ['fast', {}, 8],

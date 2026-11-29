@@ -210,6 +210,7 @@
   - In a match, a fast gun's hits on a player go out together with each pose, so they no longer crowd out poses and knockouts.
   - In the lobby, the host role goes to someone who is there, a reconnecting host no longer resets everyone's sky, and a duplicated tab gets its own seat.
   - The home-network server stops relaying poses to a page that has stopped taking them in.
+  - Your hidden self no longer walks off while a car rolls into the cargo plane.
 
 ## In progress
 

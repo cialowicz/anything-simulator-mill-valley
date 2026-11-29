@@ -4619,6 +4619,8 @@ export class Simulation {
       if (c.physics instanceof Car && this.frameImpact > 8) this.hurt(5 * (this.frameImpact - 8));
       if (c.id === this.layout.raceVehicle && before) this.checkGates(before, this.active);
     } else if (this.mode === 'passenger') this.rideAlong();
+    // Seated in a car rolling into (or out of) a cargo hold: the walker isn't out to walk.
+    else if (c && this.mode === c.id) this.walker.speed = 0;
     else if (this.grabbed) this.beHeld(dt);
     else if (this.shelter) this.walker.speed = 0;
     else if (this.walker.fall) this.skydive(dt, keys);
