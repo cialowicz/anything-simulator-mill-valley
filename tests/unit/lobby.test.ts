@@ -459,6 +459,9 @@ describe("co-op's party", () => {
     lobby.start(sam, 1);
     expect(lobby.restartStory(leo).ok).toBe(false);
     expect(lobby.restartStory(sam).ok).toBe(true);
-    expect(lobby.view().party?.progress).toEqual(freshParty());
+    expect(lobby.view().party?.progress).toEqual({ ...freshParty(), run: 1 });
+    // A device still on the old story sends it back: it doesn't undo the restart.
+    lobby.story(leo, at('nest', { acorns: [1, 2] }));
+    expect(lobby.view().party?.progress).toEqual({ ...freshParty(), run: 1 });
   });
 });

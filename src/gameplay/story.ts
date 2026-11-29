@@ -90,6 +90,8 @@ export interface Progress {
   acorns: number[];
   /** Discoveries made, by id, oldest first. */
   found: string[];
+  /** In co-op, which run of the party's story this is (src/net/party.ts). */
+  run?: number;
 }
 
 export interface Pickup {

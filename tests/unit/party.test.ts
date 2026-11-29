@@ -26,6 +26,21 @@ describe("the party's progress", () => {
     expect(mergeProgress(at('meet', { items: { goo: 0, firstAid: 2 } }), at('meet')).items.firstAid).toBe(0);
   });
 
+  // The host's restart was merged away: devices sent their old progress back, and the later
+  // mission won.
+  it('lets a story started over replace an older one outright, whichever comes first', () => {
+    const old = { ...freshParty(), step: 'nest' as const, acorns: [1, 2], found: ['park'] };
+    const over = { ...freshParty(), run: 1 };
+    expect(mergeProgress(over, old)).toEqual(over);
+    expect(mergeProgress(old, over)).toEqual(over);
+    // Within the same run, merging goes on as before.
+    expect(mergeProgress(over, { ...over, step: 'scout', acorns: [3] })).toMatchObject({ run: 1, step: 'scout', acorns: [3] });
+    expect(parseParty(JSON.parse(JSON.stringify(over)))).toEqual(over);
+    expect(parseParty({ ...over, run: -1 })).toBeNull();
+    // A save from before runs reads as run 0.
+    expect(parseParty(old)?.run ?? 0).toBe(0);
+  });
+
   it('reads a save back, and refuses a broken one', () => {
     const p = at('defend', { sightings: [0, 1, 2], acorns: [4], found: ['a', 'b'] });
     expect(parseParty(JSON.parse(JSON.stringify(p)))).toEqual(p);

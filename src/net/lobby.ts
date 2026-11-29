@@ -207,7 +207,8 @@ export class Lobby {
     const refused = this.hostCheck(id, false);
     if (refused) return refused;
     if (!this.coop) return fail('Start co-op first.');
-    this.party = freshParty();
+    // A new run: devices still sending the old one can't merge it back.
+    this.party = { ...freshParty(), run: (this.party.run ?? 0) + 1 };
     this.partyWorld = null;
     this.announce(`${this.seat(id)!.name} started the story over.`);
     return ok;

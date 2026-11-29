@@ -318,6 +318,15 @@ describe('co-op', () => {
     expect(story.progress.items.firstAid).toBe(2);
   });
 
+  it('takes the party’s story started over, though this device was further on', () => {
+    const { story } = setup();
+    story.joinParty({ ...freshProgress(), step: 'nest', acorns: [0, 1] }, { send: () => {}, takeGoo: () => {} });
+    story.partyUpdate({ ...freshProgress(), step: 'nest', acorns: [0, 1] }, null);
+    story.partyUpdate({ ...freshProgress(), run: 1 }, null);
+    expect(story.progress.step).toBe('meet');
+    expect(story.progress.acorns).toEqual([]);
+  });
+
   it("shows the server's wave and nest, and picks up its slime samples for the party", () => {
     const { game, story, monsters } = setup();
     const taken: number[] = [];

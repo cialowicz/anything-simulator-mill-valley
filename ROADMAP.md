@@ -193,6 +193,7 @@
   - Townspeople and cars sent back into traffic elsewhere start afresh, with no bench visit, panic or school bus lights carried over.
   - [Recruits](specs/29-police.md#recruits) and officers going back to their post slide along walls instead of walking through them.
   - New monsters and wildlife turn up behind you or far off, never close in front, and sea life never right beside a diver.
+  - [Co-op](specs/31-multiplayer.md#co-op): the host's **New story** now sticks, instead of devices merging their old progress back.
 
 ## In progress
 
