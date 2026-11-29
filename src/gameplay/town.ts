@@ -134,6 +134,20 @@ export function nearestPlayer(town: Town, x: number, z: number): { player: TownP
 }
 
 /** Farther than `range` from every player (true when there are none). */
+/**
+ * Whether something new turning up at (x, z) would pop into someone's view: closer than `min`
+ * m to any player, or within `near` m in front of one (where they face, give or take 70°).
+ */
+export function inPlainView(players: readonly TownPlayer[], x: number, z: number, min: number, near: number) {
+  return players.some((p) => {
+    const dx = x - p.x,
+      dz = z - p.z;
+    const d = Math.hypot(dx, dz);
+    if (d < min) return true;
+    return d <= near && (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / d > 0.3;
+  });
+}
+
 export function farFromAll(town: Town, x: number, z: number, range: number) {
   for (const p of town.players) if (Math.hypot(p.x - x, p.z - z) <= range) return false;
   return true;

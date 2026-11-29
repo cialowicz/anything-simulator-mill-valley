@@ -7,7 +7,7 @@ import type { PhysicsWorld } from '../physics/world';
 import type { Habitat } from './animals';
 import type { Carriable, HitWeapon, Target } from './simulation';
 import { webRules } from './web';
-import { aloft, farFromAll, inReach, nearestPlayer, type Town, type TownPlayer, townShare } from './town';
+import { aloft, farFromAll, inPlainView, inReach, nearestPlayer, type Town, type TownPlayer, townShare } from './town';
 import type { WeaponId } from './weapons';
 import { Ragdoll, type DollMover } from './ragdoll';
 
@@ -65,6 +65,8 @@ export const monsterRules = {
   ram: 8,
   spawn: [90, 350] as [number, number],
   despawn: 700,
+  /** New groups during play don't turn up within this, m, in front of anyone. */
+  sight: 250,
 };
 
 export interface SafeArea {
@@ -204,7 +206,8 @@ export class Monsters {
     return r < (night ? 0.82 : 0.78) ? 'slime' : 'brute';
   }
 
-  private spawn(center: { x: number; z: number }) {
+  /** A group somewhere near `center`; with `players`, out of their sight (specs/19-monsters.md). */
+  private spawn(center: { x: number; z: number }, players: readonly TownPlayer[] = []) {
     const [lo, hi] = monsterRules.spawn;
     for (let tries = 0; tries < 40; tries++) {
       const a = this.rand() * Math.PI * 2,
@@ -212,7 +215,7 @@ export class Monsters {
       const x = center.x + Math.cos(a) * r,
         z = center.z + Math.sin(a) * r;
       const h = this.habitat(x, z);
-      if (h === 'water' || this.isSafe(x, z, 10)) continue;
+      if (h === 'water' || this.isSafe(x, z, 10) || inPlainView(players, x, z, lo, monsterRules.sight)) continue;
       this.addGroup(this.pickKind(), x, z);
       return true;
     }
@@ -389,7 +392,10 @@ export class Monsters {
       this.refill = 1.5;
       if (this.groups.length < Math.round(this.wanted() * townShare(players.length))) {
         const near = (pl: TownPlayer) => this.monsters.filter((m) => Math.hypot(m.x - pl.x, m.z - pl.z) < monsterRules.despawn).length;
-        this.spawn(players.reduce((best, pl) => (near(pl) < near(best) ? pl : best)));
+        this.spawn(
+          players.reduce((best, pl) => (near(pl) < near(best) ? pl : best)),
+          players,
+        );
       }
     }
     // Rag dolls tumble and settle; vehicles shove them about.

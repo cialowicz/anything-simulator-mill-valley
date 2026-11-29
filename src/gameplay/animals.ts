@@ -4,7 +4,7 @@
 import type { PhysicsWorld } from '../physics/world';
 import type { Carriable, Target } from './simulation';
 import type { V3 } from '../physics/math';
-import { aloft, farFromAll, inReach, nearestPlayer, townShare, type Town, type TownPlayer } from './town';
+import { aloft, farFromAll, inPlainView, inReach, nearestPlayer, townShare, type Town, type TownPlayer } from './town';
 import type { AnimalKind } from '../world/models';
 import { webRules } from './web';
 
@@ -111,6 +111,8 @@ export const wildlifeRules = {
   knockSpeed: 4,
   spawn: [120, 400] as [number, number],
   despawn: 550,
+  /** New groups during play don't turn up within this, m, in front of anyone. */
+  sight: 250,
 };
 
 const kindOf: Record<Species, AnimalKind[]> = {
@@ -212,14 +214,15 @@ export class Wildlife {
       while (this.groups.filter((g) => g.type === type).length < this.wanted(type)) if (!this.spawn(type, center)) break;
   }
 
-  private spawn(type: GroupType, center: { x: number; z: number }) {
+  /** A group somewhere near `center`; with `players`, out of their sight. */
+  private spawn(type: GroupType, center: { x: number; z: number }, players: readonly TownPlayer[] = []) {
     const [lo, hi] = wildlifeRules.spawn;
     for (let tries = 0; tries < 40; tries++) {
       const angle = this.rand() * Math.PI * 2,
         r = lo + this.rand() * (hi - lo);
       const x = center.x + Math.cos(angle) * r,
         z = center.z + Math.sin(angle) * r;
-      if (!this.livesAt(type, x, z)) continue;
+      if (!this.livesAt(type, x, z) || inPlainView(players, x, z, lo, wildlifeRules.sight)) continue;
       this.addGroup(type, x, z);
       return true;
     }
@@ -344,7 +347,7 @@ export class Wildlife {
         if (this.groups.filter((g) => g.type === type).length < Math.round(this.wanted(type) * share)) {
           const near = (pl: TownPlayer) => this.groups.filter((g) => g.type === type && g.members.some((a) => Math.hypot(a.x - pl.x, a.z - pl.z) < wildlifeRules.despawn)).length;
           const player = players.reduce((best, pl) => (near(pl) < near(best) ? pl : best));
-          this.spawn(type, player);
+          this.spawn(type, player, players);
         }
     }
     // Moving player vehicles knock animals over.
