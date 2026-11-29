@@ -5,11 +5,13 @@
 import { type AppBase, Entity } from 'playcanvas';
 import type { Simulation } from '../gameplay/simulation';
 import { Storm } from '../gameplay/storm';
+import { Glimpses, glimpseRules } from '../gameplay/glimpses';
 import { actions, blackoutState } from '../gameplay/blackout';
 import { ParkStory, actionLabels, parkStoryRules } from '../gameplay/park-story';
 import type { Dinosaurs } from '../gameplay/dinosaurs';
 import { SharedState, type StateValue } from '../net/shared-state';
 import { onIsland, storyPost, storySpots, type MesozoicPark } from '../world/mesozoic';
+import { closestOnSegment, type Edge } from '../world/map';
 import { storySizes } from '../world/models/mesozoic';
 import { propColliders, propModel } from '../world/models';
 import { placeColliders, type Obstacle, type PhysicsWorld } from '../physics/world';
@@ -55,6 +57,8 @@ export class ParkScene {
   private readonly tree: Entity;
   private readonly lamps: { green: Entity; red: Entity }[] = [];
   private silhouette: DinoActor | null = null;
+  private readonly glimpses = new Glimpses();
+  private storming = false;
   private readonly treeSolids: Obstacle[];
   /** Thunder now heard, at these distances, m. */
   readonly thunder: number[] = [];
@@ -66,7 +70,7 @@ export class ParkScene {
 
   constructor(
     private readonly app: AppBase,
-    private readonly world: PhysicsWorld & { mesozoic: MesozoicPark | null },
+    private readonly world: PhysicsWorld & { mesozoic: MesozoicPark | null; edges: Edge[] },
     private readonly sim: Simulation,
     private readonly dinos: Dinosaurs,
     private readonly link: ParkLink,
@@ -267,6 +271,8 @@ export class ParkScene {
     this.sim.lock('park-apache', !apache);
 
     const storming = this.get('park:storm') as boolean;
+    if (storming && !this.storming) this.glimpses.reset();
+    this.storming = storming;
     const { strike, thunder } = this.storm.update(this.sim.paused ? 0 : dt, storming);
     this.thunder.push(...thunder);
     this.sim.storm = this.storm.strength;
@@ -284,19 +290,28 @@ export class ParkScene {
 
     this.wander(dt);
 
-    // A flash can show a silhouette that wasn't there a moment ago.
-    if (strike && onIsland(eye.x, eye.z)) {
-      const a = Math.atan2(facing.x, facing.z) + (Math.random() - 0.5) * 0.9;
-      const d = 55 + Math.random() * 30;
-      const x = eye.x + Math.sin(a) * d,
-        z = eye.z + Math.cos(a) * d;
-      const y = this.world.ground(x, z, 1e4).y;
-      if (y > this.world.waterLevel + 0.5) {
+    this.glimpse(strike !== null, eye, facing);
+  }
+
+  /** A flash can show a silhouette that wasn't there a moment ago, far off to one side. */
+  private glimpse(struck: boolean, eye: { x: number; z: number }, facing: { x: number; z: number }) {
+    if (struck && onIsland(eye.x, eye.z)) {
+      const spot = this.glimpses.strike(this.time, eye, facing, Math.random, (x, z) => this.lurkable(x, z));
+      if (spot) {
         this.silhouette ??= new DinoActor(this.app, 'rex', false);
-        this.silhouette.update(0, { x, y, z, yaw: Math.atan2(x - eye.x, z - eye.z) + Math.PI / 2, speed: 0, state: 'roar', young: false });
+        const y = this.world.ground(spot.x, spot.z, 1e4).y;
+        this.silhouette.update(0, { ...spot, y, yaw: Math.atan2(spot.x - eye.x, spot.z - eye.z) + Math.PI / 2, speed: 0, state: 'roar', young: false });
       }
     }
-    if (this.silhouette) this.silhouette.root.enabled = this.storm.flash > 0.2;
+    if (this.silhouette) this.silhouette.root.enabled = this.glimpses.visible(eye, this.storm.flash);
+  }
+
+  /** Dry island ground, off the roads and paths, with the real T. rex nowhere near. */
+  private lurkable(x: number, z: number) {
+    const r = glimpseRules;
+    if (!onIsland(x, z) || this.world.ground(x, z, 1e4).y <= this.world.waterLevel + 0.5) return false;
+    if (this.dinos.dinos.some((d) => d.species === 'rex' && Math.hypot(d.x - x, d.z - z) < r.rex)) return false;
+    return !this.world.edges.some((e) => e.points.some((b, i) => i > 0 && closestOnSegment(x, z, e.points[i - 1], b).distance < r.road + e.width / 2));
   }
 }
 
