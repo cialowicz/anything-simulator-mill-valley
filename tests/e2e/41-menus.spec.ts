@@ -77,7 +77,8 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
   await expect(tab('Travel')).toHaveAttribute('aria-selected', 'true');
   const travel = page.getByRole('navigation', { name: 'Fast travel' });
   await expect(travel.getByRole('heading')).toHaveText(['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police & Military']);
-  await expect(travel.getByRole('group', { name: 'Police & Military' }).getByRole('button', { name: 'Angel Island Barracks' })).toBeVisible();
+  await expect(travel.getByRole('group', { name: 'Police & Military' }).getByRole('button', { name: 'Fort Baker' })).toBeVisible();
+  await expect(travel.getByRole('group', { name: 'Around Marin' }).getByRole('button', { name: 'Mesozoic Mountain Landing' })).toBeVisible();
   await expect(page.getByLabel('Start at')).toBeHidden();
   await openSettings(page);
   await expect(page.getByLabel('Graphics')).toBeVisible();

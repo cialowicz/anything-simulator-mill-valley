@@ -1,0 +1,140 @@
+// Mesozoic Mountain, the dinosaur park on Angel Island (specs/45-mesozoic-mountain.md): which
+// land it is, and where its gate, garrisons, paddocks and electric fences stand. The models
+// are in ./models/mesozoic.ts; the vehicles are parked by gameplay/fleet.ts.
+import { closestOnSegment, type MillValley, type Point } from './map';
+import { boxCollider, placeColliders, type Obstacle } from '../physics/world';
+
+/** The island: everything within `radius` of its middle, m. */
+export const island = { x: 10200, z: 4920, radius: 1750 };
+
+export function onIsland(x: number, z: number) {
+  return Math.hypot(x - island.x, z - island.z) < island.radius;
+}
+
+export const mesozoicRules = {
+  /** The longest run of fence between two posts, m. */
+  run: 6,
+  fenceHeight: 4,
+  /** No scanned or grown trees this close to a fence, or to the gate, m. */
+  clear: 3.5,
+  gateClear: 9,
+  /** The gate stands on the road up from the cove, at the point nearest this. */
+  gate: { x: 9961, z: 4401 },
+  /** Where the landing's vehicles wait and you arrive, near the Ayala Cove dock. */
+  landing: { x: 9966, z: 4322 },
+};
+
+export interface Spot {
+  x: number;
+  z: number;
+  /** Forward is (−sin yaw, −cos yaw). */
+  yaw: number;
+}
+
+export interface Paddock {
+  name: string;
+  x: number;
+  z: number;
+  /** About how far the fence stands from the middle, m. */
+  radius: number;
+}
+
+export interface FenceRun {
+  a: Point;
+  b: Point;
+}
+
+export interface MesozoicPark {
+  /** The middle of the road under the gate, `yaw` the way the road runs. */
+  gate: Spot;
+  helipads: (Spot & { garrison: string })[];
+  /** One by each helipad, in the same order. */
+  watchtowers: Spot[];
+  paddocks: Paddock[];
+  /** Each paddock's fence, in the same order. */
+  fences: FenceRun[][];
+}
+
+const paddocks: Paddock[] = [
+  { name: 'Brachiosaur Valley', x: 10880, z: 5360, radius: 115 },
+  { name: 'Triceratops Flats', x: 9660, z: 5340, radius: 95 },
+  { name: 'Stegosaur Ridge', x: 10820, z: 4940, radius: 85 },
+  { name: 'Rex Paddock', x: 10080, z: 5160, radius: 100 },
+  { name: 'Raptor Pen', x: 10020, z: 5520, radius: 60 },
+];
+
+const helipads = [
+  // The East Garrison's parade ground, and Camp Reynolds' by the water.
+  { garrison: 'Fort McDowell', x: 11204, z: 4971, yaw: 0 },
+  { garrison: 'Camp Reynolds', x: 9240, z: 5245, yaw: -0.7 },
+];
+
+const watchtowers = [
+  { x: 11226, z: 4981, yaw: 0 },
+  { x: 9259, z: 5256, yaw: -0.7 },
+];
+
+/**
+ * The fence round a paddock: straight runs, no longer than `mesozoicRules.run`, that join into
+ * a ring. The ring is a circle gently pushed in and out, each paddock its own way.
+ */
+export function fenceSegments(p: Paddock): FenceRun[] {
+  const turn = (p.x + p.z) % (Math.PI * 2);
+  const at = (k: number, n: number): Point => {
+    const a = (k / n) * Math.PI * 2;
+    const r = p.radius * (1 + 0.05 * Math.sin(3 * a + turn) + 0.03 * Math.sin(5 * a + 2 * turn));
+    return { x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r };
+  };
+  // Room for the wobble, which stretches some runs.
+  const n = Math.ceil((2 * Math.PI * p.radius * 1.25) / mesozoicRules.run);
+  const posts = Array.from({ length: n }, (_, k) => at(k, n));
+  return posts.map((a, k) => ({ a, b: posts[(k + 1) % n] }));
+}
+
+/** Whether (x, z) is too near a fence or the gate for a tree. */
+export function inParkClearing(park: MesozoicPark, x: number, z: number) {
+  if (Math.hypot(x - park.gate.x, z - park.gate.z) < mesozoicRules.gateClear) return true;
+  return park.paddocks.some(
+    (p, i) =>
+      // The fence wanders no more than 8% in or out.
+      Math.abs(Math.hypot(x - p.x, z - p.z) - p.radius) <= p.radius * 0.08 + mesozoicRules.clear &&
+      park.fences[i].some((s) => closestOnSegment(x, z, s.a, s.b).distance < mesozoicRules.clear),
+  );
+}
+
+/** The park on a map that reaches Angel Island, or null. */
+export function mesozoicMountain(world: MillValley): MesozoicPark | null {
+  const t = world.terrain;
+  if (island.x < t.minX || island.x > t.maxX || island.z < t.minZ || island.z > t.maxZ || t.heightAt(island.x, island.z) < 1) return null;
+  // The gate goes across whichever road runs nearest its spot.
+  const want = mesozoicRules.gate;
+  let gate: Spot | null = null,
+    nearest = 30;
+  for (const e of world.edges)
+    for (let i = 1; i < e.points.length; i++) {
+      const a = e.points[i - 1],
+        b = e.points[i];
+      const c = closestOnSegment(want.x, want.z, a, b);
+      if (c.distance >= nearest) continue;
+      nearest = c.distance;
+      const length = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      const k = Math.max(0, Math.min(1, ((want.x - a.x) * (b.x - a.x) + (want.z - a.z) * (b.z - a.z)) / (length * length)));
+      gate = { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, yaw: Math.atan2(-(b.x - a.x), -(b.z - a.z)) };
+    }
+  return gate ? { gate, helipads, watchtowers, paddocks, fences: paddocks.map(fenceSegments) } : null;
+}
+
+/**
+ * The fences' solid parts: an upright slab along each run, from below the lower post's foot to
+ * the top of the higher one's.
+ */
+export function fenceObstacles(runs: FenceRun[], groundAt: (x: number, z: number) => number): Obstacle[] {
+  return runs.flatMap(({ a, b }) => {
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    const low = Math.min(groundAt(a.x, a.z), groundAt(b.x, b.z)),
+      high = Math.max(groundAt(a.x, a.z), groundAt(b.x, b.z));
+    // A box's width runs along its x axis.
+    const yaw = Math.atan2(-(b.z - a.z), b.x - a.x);
+    return placeColliders([boxCollider(0, 0, length + 0.2, 0.3, high - low + mesozoicRules.fenceHeight)], (a.x + b.x) / 2, (a.z + b.z) / 2, yaw, low);
+  });
+}

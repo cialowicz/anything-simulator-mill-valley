@@ -646,7 +646,7 @@ export class Simulation {
     const physics = spec.kind === 'car' ? new Car(spec) : spec.kind === 'boat' ? this.newBoat(spec, spot.id) : spec.rotor ? new Helicopter(spec) : spec.gyro ? new Gyro(spec) : new Plane(spec);
     physics.place(this.world, spot.x, spot.z, spot.yaw);
     this.park(physics);
-    return { id: spot.id, model: spot.model, spec, spot, physics, complete: false, taken: false, condition: 100, dents: [] };
+    return { id: spot.id, model: spot.model, spec, spot, physics, complete: false, taken: false, condition: 100, dents: [], ...(spot.paint !== undefined ? { paint: spot.paint } : {}) };
   }
 
   /** A boat floating on the waves (and others' wakes) the game draws, sailing on its wind. */

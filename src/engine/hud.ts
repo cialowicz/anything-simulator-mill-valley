@@ -1,4 +1,5 @@
 import { horseRules } from '../gameplay/horses';
+import { onIsland } from '../world/mesozoic';
 import { climbText, distanceText, feetPerMeter, heightText, speedText } from '../gameplay/units';
 import { jetpackRules } from '../gameplay/jetpack';
 import type { Simulation } from '../gameplay/simulation';
@@ -23,8 +24,6 @@ import { gunOf } from '../gameplay/vehicles';
 import type { Boat } from '../physics/boat';
 import { northMarker, turnAround } from './minimap-turn';
 
-/** Angel Island, for the location panel: its middle and how far it reaches, m. */
-const angelIsland = { x: 10250, z: 4900, radius: 1500 };
 
 const compass = (dx: number, dz: number) =>
   ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8];
@@ -107,7 +106,8 @@ export function createHud(
     const road = world.roadAt(x, z);
     if (road?.name) return road.name;
     if (world.terrain.heightAt(x, z) < 0) return waterName(x, z);
-    if (Math.hypot(x - angelIsland.x, z - angelIsland.z) < angelIsland.radius) return 'Angel Island';
+    // Angel Island is the dinosaur park (specs/45-mesozoic-mountain.md#the-island).
+    if (onIsland(x, z)) return 'Mesozoic Mountain';
     if (Math.hypot(x, z) < 400) return 'Downtown Mill Valley';
     if (world.terrain.heightAt(x, z) > 350) return 'Mt. Tamalpais';
     const town = world.places.towns.find((t) => Math.hypot(x - t.x, z - t.z) < 1200);

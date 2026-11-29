@@ -3,6 +3,7 @@
 import { V3 } from '../physics/math';
 import { gardnerLookout, mayorsLaunch, onLaunch, type Launch, type Lookout } from './lookout';
 import { horseHillStable, inStableYard, type Stable } from './stable';
+import { inParkClearing, mesozoicMountain, type MesozoicPark } from './mesozoic';
 import { inflate, terrainLayout, unpackTerrain } from './map-pack';
 import { obstacleContact, obstacleSpans, type Contact, type GroundHit, type Obstacle, type PhysicsWorld, type Surface } from '../physics/world';
 
@@ -487,6 +488,8 @@ export class MillValley implements PhysicsWorld {
   launches: Launch[] = [];
   /** The stable at the foot of Horse Hill (specs/44-horses.md), if the map reaches it. */
   stable: Stable | null = null;
+  /** Mesozoic Mountain on Angel Island (specs/45-mesozoic-mountain.md), if the map reaches it. */
+  mesozoic: MesozoicPark | null = null;
   /** Docks out over the water (the seaplane base's), walkable at their deck height. */
   docks: Dock[] = [];
   /** Extra obstacles such as tree trunks, provided by the scenery. */
@@ -873,6 +876,9 @@ export function parseMap(json: MapJson, binary: ArrayBuffer) {
   // The scan took the stable's barns for trees: none grow in its yard.
   const stable = (world.stable = horseHillStable(world));
   if (stable && world.trees) world.trees = withoutTrees(world.trees, (x, z) => inStableYard(stable, x, z));
+  // And the park's fences and gate stand clear of them.
+  const park = (world.mesozoic = mesozoicMountain(world));
+  if (park && world.trees) world.trees = withoutTrees(world.trees, (x, z) => inParkClearing(park, x, z));
   return world;
 }
 

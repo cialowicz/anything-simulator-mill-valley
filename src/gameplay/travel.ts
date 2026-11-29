@@ -24,9 +24,9 @@ const listed: Record<Exclude<TravelGroup, 'Marinas'>, string[]> = {
     'Mt. Tam School',
     'Terra Marin School',
   ],
-  'Around Marin': ['Sausalito', 'Tiburon', 'Bolinas', 'Stinson Beach', 'Muir Beach', 'Mt. Tam Peak'],
+  'Around Marin': ['Sausalito', 'Tiburon', 'Bolinas', 'Stinson Beach', 'Muir Beach', 'Mt. Tam Peak', 'Mesozoic Mountain Landing'],
   Airports: ['Richardson Bay Airfield', 'Seaplane base'],
-  'Police & Military': ['Mill Valley Police Station', 'Bolinas Mesa Air Base', 'Angel Island Barracks', 'Fort Baker'],
+  'Police & Military': ['Mill Valley Police Station', 'Bolinas Mesa Air Base', 'Fort Baker'],
 };
 
 /**

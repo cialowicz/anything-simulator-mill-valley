@@ -1,0 +1,234 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { closestOnSegment, Kind, parseMap, pointInRing, type MapJson, type Point } from '../../src/world/map';
+import { Forest } from '../../src/world/trees';
+import { fenceObstacles, fenceSegments, island, mesozoicRules, onIsland, type Paddock } from '../../src/world/mesozoic';
+import { millValleyLayout } from '../../src/gameplay/fleet';
+import { townSystems } from '../../src/gameplay/town-setup';
+import { townSafeAreas, storyMap } from '../../src/gameplay/story-map';
+import { garageSpots } from '../../src/gameplay/garage';
+import { parkedCars } from '../../src/gameplay/parked';
+import { groupPlaces } from '../../src/gameplay/travel';
+import { marinas } from '../../src/gameplay/marinas';
+import { ObstacleGrid, mesozoicProps } from '../../src/world/solids';
+import { specs } from '../../src/gameplay/vehicles';
+import { parkPaint } from '../../src/world/models/liveries';
+import { parkSign, signGlyphs, blockText, helipadMesh } from '../../src/world/models/mesozoic';
+import { obstacleContact } from '../../src/physics/world';
+import { hold, testGame } from './helpers';
+import { readTerrain } from './map-files';
+
+const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
+const bin = readTerrain();
+const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
+const forest = new Forest(world);
+const layout = millValleyLayout(world, forest);
+const park = world.mesozoic!;
+const ground = (x: number, z: number) => world.terrain.heightAt(x, z);
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+const vehicle = (id: string) => layout.vehicles.find((v) => v.id === id)!;
+const onTheIsland = layout.vehicles.filter((v) => onIsland(v.x, v.z));
+/** Paved roads (and the like) near the island, as segments. */
+const paved = world.edges.filter((e) => e.kind <= Kind.Service && e.points.some((p) => onIsland(p.x, p.z)));
+const fromPaved = (p: Point) => Math.min(...paved.flatMap((e) => e.points.slice(1).map((b, i) => closestOnSegment(p.x, p.z, e.points[i], b).distance - e.width / 2)));
+/** Whether (x, z) is flat within `rise` m over `radius` m around it. */
+const level = (p: Point, radius: number, rise: number) =>
+  [0, 1, 2, 3, 4, 5, 6, 7].every((k) => Math.abs(ground(p.x + Math.cos((k * Math.PI) / 4) * radius, p.z + Math.sin((k * Math.PI) / 4) * radius) - ground(p.x, p.z)) <= rise);
+const ringOf = (p: Paddock) => fenceSegments(p).map((s) => s.a);
+
+describe('the island', () => {
+  it('covers Angel Island and stops short of Tiburon', () => {
+    expect(onIsland(island.x, island.z)).toBe(true);
+    for (const poi of world.pois.filter((q) => /Angel Island|Mount Caroline Livermore|SF-91L|Point Stuart/.test(q.name))) expect(onIsland(poi.x, poi.z), poi.name).toBe(true);
+    const tiburon = marinas.find((m) => m.name === 'Corinthian Yacht Club')!.anchor;
+    expect(onIsland(tiburon.x, tiburon.z)).toBe(false);
+  });
+
+  it('has no town traffic, townspeople or parked cars, and no monsters', () => {
+    const town = townSystems(world, { cars: 50, people: 80, benches: [], night: () => false });
+    const landing = layout.places.find((p) => p.name === 'Mesozoic Mountain Landing')!.place;
+    town.traffic.spawnAll({ x: landing.x, z: landing.z, yaw: 0, speed: 0 } as never, 25, 1500);
+    expect([...town.traffic.cars, ...town.traffic.people].filter((c) => onIsland(c.x, c.z))).toEqual([]);
+    expect(parkedCars(world).filter((c) => onIsland(c.x, c.z))).toEqual([]);
+    const safe = townSafeAreas(world);
+    // Every bit of the island's dry land is in a safe area.
+    for (let x = island.x - island.radius; x <= island.x + island.radius; x += 100)
+      for (let z = island.z - island.radius; z <= island.z + island.radius; z += 100)
+        if (onIsland(x, z) && ground(x, z) > 1) expect(safe.some((a) => Math.hypot(x - a.x, z - a.z) <= a.radius), `${x}, ${z}`).toBe(true);
+  });
+});
+
+describe('getting there', () => {
+  const places = layout.places.filter((p) => onIsland(p.place.x, p.place.z));
+  const marina = world.docks.find((d) => onIsland(d.a.x, d.a.z))!;
+
+  it('has one fast-travel place, the landing by the dock', () => {
+    expect(places.map((p) => p.name)).toEqual(['Mesozoic Mountain Landing']);
+    const at = places[0].place;
+    expect(ground(at.x, at.z)).toBeGreaterThan(world.waterLevel + 0.5);
+    expect(level(at, 1.5, 0.4)).toBe(true);
+    expect(dist(at, marina.a)).toBeLessThan(150);
+    const groups = groupPlaces(layout.places, (layout.marinas ?? []).map((m) => m.name));
+    expect(groups.find((g) => g.places.some((p) => p.name === 'Mesozoic Mountain Landing'))!.group).toBe('Around Marin');
+    expect(layout.places.map((p) => p.name)).not.toContain('Angel Island Barracks');
+  });
+
+  it('moors a speedboat, bowrider and jet ski at Ayala Cove, and has no Apache', () => {
+    expect((layout.marinas ?? []).map((m) => m.name)).toContain('Ayala Cove Marina');
+    expect(onTheIsland.filter((v) => specs[v.model].kind === 'boat').map((v) => v.model).sort()).toEqual(['jetski', 'runabout', 'speedboat']);
+    expect(onTheIsland.filter((v) => v.model === 'apache')).toEqual([]);
+  });
+
+  it('waits two tour cars and a ranger truck by the arrival', () => {
+    const at = places[0].place;
+    const near = onTheIsland.filter((v) => dist(v, at) < 60 && specs[v.model].kind === 'car');
+    expect(near.filter((v) => v.model === 'suv' && v.paint === parkPaint.tour)).toHaveLength(2);
+    expect(near.filter((v) => v.model === 'offroad' && v.paint === parkPaint.ranger)).toHaveLength(1);
+    const game = testGame({}, [{ id: 'car', model: 'suv', x: 0, z: 0, yaw: 0, paint: parkPaint.tour }]);
+    expect(game.vehicles[0].paint).toBe(parkPaint.tour);
+  });
+});
+
+describe('the gate and garrisons', () => {
+  const solids = ObstacleGrid.ofProps(mesozoicProps(park, ground));
+
+  it('stands the gate across the road up from the cove, wide enough to drive through', () => {
+    const { gate } = park;
+    const road = world.roadAt(gate.x, gate.z)!;
+    expect(road).toBeTruthy();
+    // Its two pillars are off the road, and a Humvee fits between them.
+    const pillars = solids.near(gate.x, gate.z, 10);
+    expect(pillars).toHaveLength(2);
+    expect(dist(pillars[0], pillars[1]) - pillars[0].box!.hx * 2).toBeGreaterThan(specs.humvee.width + 2);
+    for (const p of pillars) expect(fromPaved(p) - p.box!.hx).toBeGreaterThan(0);
+    // Driving along the road, the way through is clear.
+    const fx = -Math.sin(gate.yaw),
+      fz = -Math.cos(gate.yaw);
+    for (let s = -8; s <= 8; s += 1)
+      for (const side of [-1.6, 0, 1.6]) {
+        const x = gate.x + fx * s - fz * side,
+          z = gate.z + fz * s + fx * side;
+        expect(solids.near(x, z, 0.3).filter((o) => obstacleContact(o, x, z, 0.3))).toEqual([]);
+      }
+  });
+
+  it('lays each helipad over the ground, never under it', () => {
+    const mesh = helipadMesh(park.helipads, ground);
+    const p = mesh.positions;
+    expect(mesh.vertexCount).toBeGreaterThan(0);
+    for (let i = 0; i < p.length; i += 9) {
+      // Corners and the middle of each face, a little above the terrain.
+      const points = [0, 3, 6].map((k) => [p[i + k], p[i + k + 1], p[i + k + 2]]);
+      points.push([0, 1, 2].map((k) => (points[0][k] + points[1][k] + points[2][k]) / 3));
+      for (const [x, y, z] of points) {
+        expect(y - ground(x, z)).toBeGreaterThan(0.01);
+        expect(y - ground(x, z)).toBeLessThan(0.25);
+      }
+    }
+  });
+
+  it('gives each garrison a helipad with a park helicopter, a tower, and both trucks', () => {
+    expect(park.helipads.map((h) => h.garrison)).toEqual(['Fort McDowell', 'Camp Reynolds']);
+    park.helipads.forEach((pad, i) => {
+      expect(level(pad, 7, 0.3), pad.garrison).toBe(true);
+      expect(world.solid(pad.x, pad.z, 8, ground(pad.x, pad.z) + 0.3, ground(pad.x, pad.z) + 3), pad.garrison).toBeFalsy();
+      const heli = vehicle(`park-heli-${i}`);
+      expect(heli.model).toBe('md500');
+      expect(dist(heli, pad)).toBeLessThan(0.5);
+      const near = onTheIsland.filter((v) => dist(v, pad) < 70);
+      expect(near.filter((v) => v.model === 'offroad' && v.paint === parkPaint.ranger).length, pad.garrison).toBeGreaterThanOrEqual(1);
+      expect(near.filter((v) => v.model === 'humvee' && v.paint === parkPaint.ranger).length, pad.garrison).toBeGreaterThanOrEqual(1);
+      const tower = park.watchtowers[i];
+      expect(dist(tower, pad)).toBeGreaterThan(11);
+      expect(dist(tower, pad)).toBeLessThan(70);
+      expect(level(tower, 2, 0.6), pad.garrison).toBe(true);
+      expect(world.solid(tower.x, tower.z, 2, ground(tower.x, tower.z) + 0.5, ground(tower.x, tower.z) + 5), pad.garrison).toBeFalsy();
+      for (const v of near) expect(dist(v, tower), v.id).toBeGreaterThan(3);
+    });
+  });
+});
+
+describe('paddocks and fences', () => {
+  it('has five, dry and apart, clear of roads, buildings and the things you visit', () => {
+    expect(park.paddocks.map((p) => p.name)).toEqual(['Brachiosaur Valley', 'Triceratops Flats', 'Stegosaur Ridge', 'Rex Paddock', 'Raptor Pen']);
+    const story = storyMap(world, layout, garageSpots(world), townSafeAreas(world));
+    const visits = [
+      ...world.pois.filter((q) => (q.kind === 'viewpoint' || q.kind === 'peak') && onIsland(q.x, q.z)),
+      ...story.acorns.filter((a) => onIsland(a.x, a.z)),
+      ...(layout.jetpackRacks ?? []).filter((r) => onIsland(r.x, r.z)),
+    ];
+    expect(visits.length).toBeGreaterThan(3);
+    for (const p of park.paddocks) {
+      const ring = ringOf(p);
+      expect(pointInRing(ring, p.x, p.z), p.name).toBe(true);
+      for (const q of [p, ...ring]) {
+        expect(onIsland(q.x, q.z), p.name).toBe(true);
+        expect(ground(q.x, q.z), p.name).toBeGreaterThan(2);
+      }
+      for (const q of ring) {
+        expect(fromPaved(q), `${p.name} at ${q.x.toFixed(0)}, ${q.z.toFixed(0)}`).toBeGreaterThan(3);
+        expect(world.buildingNear(q.x, q.z, 3), p.name).toBeFalsy();
+      }
+      // Nothing to visit inside, or right against the fence.
+      for (const v of visits) expect(pointInRing(ring, v.x, v.z) || Math.min(...ring.map((q) => dist(q, v))) < 10, `${p.name} and a visit at ${v.x.toFixed(0)}, ${v.z.toFixed(0)}`).toBe(false);
+      // No paved road or building inside.
+      for (const e of paved) for (const q of e.points) expect(pointInRing(ring, q.x, q.z), `${p.name} holds ${e.name || 'a road'}`).toBe(false);
+      for (let x = p.x - p.radius; x <= p.x + p.radius; x += 10)
+        for (let z = p.z - p.radius; z <= p.z + p.radius; z += 10) if (pointInRing(ring, x, z)) expect(world.buildingNear(x, z, 1), p.name).toBeFalsy();
+      for (const other of park.paddocks) if (other !== p) expect(dist(p, other), `${p.name} and ${other.name}`).toBeGreaterThan(p.radius + other.radius + 20);
+    }
+  });
+
+  it('closes each fence into a ring of short runs, with no trees close by', () => {
+    for (const p of park.paddocks) {
+      const runs = fenceSegments(p);
+      runs.forEach((s, i) => {
+        expect(dist(s.a, s.b)).toBeLessThanOrEqual(mesozoicRules.run);
+        expect(s.b).toEqual(runs[(i + 1) % runs.length].a);
+      });
+      const trees = world.trees!;
+      let near = 0;
+      for (let i = 0; i < trees.count; i++) {
+        const t = { x: trees.x[i], z: trees.z[i] };
+        if (dist(t, p) > p.radius * 1.3) continue;
+        if (runs.some((s) => closestOnSegment(t.x, t.z, s.a, s.b).distance < 3)) near++;
+      }
+      expect(near, p.name).toBe(0);
+    }
+  });
+
+  it('is solid to a car and to someone on foot', () => {
+    // A fence across the way north, 20 m ahead.
+    const runs = Array.from({ length: 6 }, (_, k) => ({ a: { x: -15 + k * 5, z: -20 }, b: { x: -10 + k * 5, z: -20 } }));
+    const grid = new ObstacleGrid(fenceObstacles(runs, () => 0));
+    for (const x of [-14, -0.1, 7.3]) expect(grid.near(x, -20, 0.4).some((o) => obstacleContact(o, x, -20, 0.4))).toBe(true);
+    for (const on of ['car', 'foot'] as const) {
+      const game = testGame({ obstacles: (x, z, r) => grid.near(x, z, r) }, [{ id: 'car', model: 'suv', x: 0, z: 0, yaw: 0 }]);
+      game.resume();
+      if (on === 'car') {
+        Object.assign(game.walker, { x: -1.6, z: 0 });
+        game.interact();
+        expect(game.mode).toBe('car');
+      } else Object.assign(game.walker, { x: 6, z: -10, yaw: 0 });
+      hold(game, ['KeyW'], 12);
+      expect(game.active.z, on).toBeGreaterThan(-20);
+      expect(game.active.z, on).toBeLessThan(-14);
+    }
+  });
+});
+
+describe('the gate sign', () => {
+  it('reads MESOZOIC MOUNTAIN', () => {
+    expect(parkSign).toEqual(['MESOZOIC', 'MOUNTAIN']);
+    for (const letter of parkSign.join('')) {
+      const glyph = signGlyphs[letter];
+      expect(glyph, letter).toHaveLength(7);
+      for (const row of glyph) expect(row).toMatch(/^[#.]{5}$/);
+    }
+    // Merged runs cover every lit dot once.
+    const runs = blockText('MO');
+    const dots = runs.reduce((n, r) => n + r.length, 0);
+    expect(dots).toBe([...signGlyphs.M, ...signGlyphs.O].join('').split('#').length - 1);
+    expect(runs.length).toBeLessThan(dots);
+  });
+});

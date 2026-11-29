@@ -114,8 +114,9 @@ Each marina gets a wooden dock from the shore out into water deep enough for its
 | Travis Marina | Horseshoe Cove, under the Golden Gate Bridge | Bowrider, cruiser |
 | Corinthian Yacht Club | Tiburon | Sailboat, speedboat, jet ski |
 | Bolinas Lagoon | Off Wharf Road, Bolinas | Bowrider, jet ski |
+| Ayala Cove Marina | Angel Island, at Mesozoic Mountain's landing | Bowrider, speedboat, jet ski |
 
-- Each marina is a fast-travel place in the pause menu. You arrive on its dock, near the shore end.
+- Each marina is a fast-travel place in the pause menu. You arrive on its dock, near the shore end. The exception is Ayala Cove Marina: on [Mesozoic Mountain](45-mesozoic-mountain.md#the-island) the landing is the only place.
 - On foot or in a boat, the HUD points to the nearest marina.
 
 ## Acceptance checks
@@ -137,7 +138,7 @@ These checks are unit tests in `tests/unit/boats.test.ts`, `tests/unit/marinas.t
 | Sailing | With 6 m/s of wind from abeam, 100% sail drives the sailboat past 2 m/s within 60 s. Pointing 20° off the wind, it gets no drive and drifts back. With 0% sail, it gets no drive. It sails faster on a reach than close-hauled. In 16 m/s of wind it heels less than 35°. |
 | Outboard | Holding Space on a calm day, the sailboat motors at 2–3 m/s. |
 | Docks | Every moored boat and floatplane starts clear of every solid dock. At each marina the map has water for, a dock runs from dry land out over water at least as deep as its deepest boat's draft plus 0.3 m. Every boat on it floats there, clear of the dock, the shore and each other, bow toward open water. |
-| Fleet | The map's layout includes each boat model at least once. Every marina with a dock is a fast-travel place, with a boat within 40 m of where you arrive. |
+| Fleet | The map's layout includes each boat model at least once. Every marina with a dock, but Ayala Cove's, is a fast-travel place, with a boat within 40 m of where you arrive. |
 | At the helm | Swimming up to a boat, **E** boards it. **W** drives a bowrider past 8 m/s in 6 s, and **E** at speed drops you in the water. A sailboat's sail power holds where **W** leaves it, and **Space** motors it along. **R** rights a capsized boat where it floats. |
 | On deck | Stopped out on the water, **E** stands you on the boat's deck, on your feet and dry, beside the helm. As the boat drifts and turns, you stay at the same spot on deck. Walking stays on the deck. **Space** jumps; jumping over the side, you swim. **E** takes the helm again. Each boat's deck lies inside its hull, at or above its waterline and below its top (`tests/unit/models.test.ts`). |
 | Models | Each boat's model is as long and wide as its spec, its keel reaching down to the spec's, under 2,500 triangles, with the skipper's seat under the eye. The sailboat's mainsail swings about its mast and its jib about its tack. |

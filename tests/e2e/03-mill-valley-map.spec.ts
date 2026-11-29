@@ -17,7 +17,7 @@ test('start downtown and jump to each landmark from the pause menu', async ({ pa
     ['Sausalito', /^Sausalito · /],
     ['Tiburon', /^Tiburon · /],
     ['Mill Valley Police Station', /· \d/],
-    ['Angel Island Barracks', /^(Angel Island|Perimeter Road) · /i],
+    ['Mesozoic Mountain Landing', /^(Mesozoic Mountain|Perimeter Road) · /i],
     ['Downtown Mill Valley', /Miller Avenue|Throckmorton Avenue|Downtown Mill Valley/],
   ] as const) {
     await page.keyboard.press('Escape');

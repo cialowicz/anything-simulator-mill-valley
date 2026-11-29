@@ -1,5 +1,6 @@
 // Code-built, low-poly cars and planes. Every model is fitted to the numbers in
 // src/gameplay/vehicles.ts, so the visible body always matches the simulated one.
+import { isLivery, parkLivery } from './liveries';
 import type { Pane } from '../../gameplay/damage';
 import type { BikeStyle, CarSpec, CarStyle, PlaneSpec, VehicleSpec } from '../../gameplay/vehicles';
 import { bikeModel } from './bikes';
@@ -985,6 +986,8 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, s.rim);
   details(body, f, s, spec.style, paint, wheel);
   const beacons = spec.style === 'police' ? policeKit(body, f, s) : undefined;
+  // Mesozoic Mountain's paint wears its markings (./liveries.ts).
+  const painted = isLivery(paint) ? parkLivery(body, paint, { half: f.W / 2, height: spec.height, hood: s.cabin[0][0], sill: f.clr + 0.12, belt: s.cabin[0][1] }) : body;
   const mount = (x: number, z: number, steer: boolean): WheelMount => {
     const position: Vec3 = [x, spec.wheelRadius, z];
     const bump = wheelRoom(shell, position, spec.wheelRadius, spec.wheelWidth, steer ? spec.steer : 0);
@@ -996,7 +999,7 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
     mount(-spec.track / 2, f.ra, false),
     mount(spec.track / 2, f.ra, false),
   ];
-  return { body, wheel, wheels, lamps, halos, brakes, panes, beacons, beam: headlightPool(frontOf(body), (f.W / 2) * s.ends * 0.66) };
+  return { body: painted, wheel, wheels, lamps, halos, brakes, panes, beacons, beam: headlightPool(frontOf(body), (f.W / 2) * s.ends * 0.66) };
 }
 
 /** A cruiser's white front doors, push bar and roof light bar; returns the bar's two lenses. */

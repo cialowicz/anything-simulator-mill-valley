@@ -11,6 +11,7 @@ import { PoliceForce, policeStation } from './police';
 import { townSafeAreas } from './story-map';
 import { Horses, type HorseStorage } from './horses';
 import { grazingGround } from '../world/stable';
+import { onIsland } from '../world/mesozoic';
 
 /** What the ground is at (x, z), for animals and monsters. */
 export function habitatOf(world: MillValley) {
@@ -55,12 +56,14 @@ const townPlaces = new Set(['park', 'school', 'library', 'post_office', 'townhal
 
 export function townSystems(world: MillValley, options: TownOptions) {
   // NPCs keep off the airfields: the runways, the taxiways and the roads out to the aprons.
+  // Nor onto Mesozoic Mountain (specs/45-mesozoic-mountain.md#the-island).
+  const airfields = airfieldOffLimits(world);
   const traffic = new Traffic(world, world, {
     cars: options.cars,
     people: options.people,
     seed: 2026,
     benches: options.benches,
-    offLimits: airfieldOffLimits(world),
+    offLimits: (e) => airfields(e) || e.points.some((p) => onIsland(p.x, p.z)),
     // A few city buses on the big roads, and a school bus stopping at the schools (specs/06-living-town.md#buses).
     buses: options.cars >= 20 ? 3 : 1,
     schoolBus: true,

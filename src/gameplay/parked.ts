@@ -3,6 +3,7 @@
 // color close together. Placement comes from the map, so it's the same every time.
 import { Kind, closestOnSegment, type MillValley } from '../world/map';
 import { hash } from '../world/trees';
+import { onIsland } from '../world/mesozoic';
 import type { Clutter } from './fleet';
 import { specs, type CarStyle } from './vehicles';
 
@@ -58,7 +59,8 @@ export function parkedCars(world: MillValley, options: { keepClear?: { x: number
   const clear = (x: number, z: number, yaw: number, style: CarStyle) => {
     const spec = specs[style];
     if (spec.kind !== 'car') return false;
-    if (keep.some((k) => Math.hypot(k.x - x, k.z - z) < k.r)) return false;
+    // None on Mesozoic Mountain (specs/45-mesozoic-mountain.md#the-island).
+    if (onIsland(x, z) || keep.some((k) => Math.hypot(k.x - x, k.z - z) < k.r)) return false;
     for (const o of near(x, z)) if (Math.hypot(o.x - x, o.z - z) < parkedRules.spacing) return false;
     if (world.buildingNear(x, z, 1.2) || options.plants?.clutter(x, z, 1.5)) return false;
     const y = groundAt(x, z);

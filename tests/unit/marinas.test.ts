@@ -117,9 +117,12 @@ describe('the marinas on the map', () => {
     for (const { dock } of found) if (dock) expect(world.docks.some((d) => d.a.x === dock.dock.a.x && d.b.z === dock.dock.b.z)).toBe(true);
   });
 
-  it('lists each marina with a dock as a fast-travel place', () => {
+  it('lists each marina with a dock as a fast-travel place, but Ayala Cove', () => {
     const names = layout.places.map((p) => p.name);
-    for (const { marina, dock } of found) if (dock) expect(names).toContain(marina.name);
+    for (const { marina, dock } of found) if (dock && marina.place !== false) expect(names).toContain(marina.name);
+    // Mesozoic Mountain's landing is the island's only place.
+    expect(found.find((f) => f.marina.name === 'Ayala Cove Marina')!.dock).toBeTruthy();
+    expect(names).not.toContain('Ayala Cove Marina');
   });
 
   it('starts every moored boat and floatplane clear of every solid dock', () => {

@@ -6,6 +6,7 @@
 // and the physics agree on every trunk.
 import { onLaunch } from './lookout';
 import { inStableYard } from './stable';
+import { inParkClearing } from './mesozoic';
 import { BUILDING_BIT, Cover, LIDAR_BIT, ROAD_BIT, closestOnSegment, type MillValley, type Obstacle } from './map';
 import { treeModel, trunkColliders } from './models/nature';
 
@@ -256,6 +257,7 @@ export class Forest {
     // The hang-glider launches and the stable yard are cleared.
     if (onLaunch(world.launches, x, z)) return null;
     if (world.stable && inStableYard(world.stable, x, z)) return null;
+    if (world.mesozoic && inParkClearing(world.mesozoic, x, z)) return null;
     // The main airfield sits in open fill; the carved ones only keep their pads clear.
     for (const f of world.airfields)
       if (closestOnSegment(x, z, f.centerline[0], f.centerline[1]).distance < (f === world.airfield ? 220 : 40)) return null;

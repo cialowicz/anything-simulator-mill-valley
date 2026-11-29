@@ -12,6 +12,8 @@ export interface Marina {
   anchor: Point;
   /** The boats moored at its dock. */
   boats: ModelId[];
+  /** False where it's no fast-travel place of its own (Mesozoic Mountain's landing is the island's only one). */
+  place?: boolean;
 }
 
 /** A latitude and longitude in map meters, as the map build projects them (scripts/map-area.mjs). */
@@ -29,6 +31,8 @@ export const marinas: Marina[] = [
   { name: 'Travis Marina', anchor: at(37.83314, -122.47426), boats: ['runabout', 'yacht'] },
   { name: 'Corinthian Yacht Club', anchor: at(37.87154, -122.45725), boats: ['sloop', 'speedboat', 'jetski'] },
   { name: 'Bolinas Lagoon', anchor: at(37.9093, -122.6865), boats: ['runabout', 'jetski'] },
+  // Mesozoic Mountain's, on Angel Island (specs/45-mesozoic-mountain.md#the-landing).
+  { name: 'Ayala Cove Marina', anchor: at(37.86804, -122.43461), boats: ['speedboat', 'runabout', 'jetski'], place: false },
 ];
 
 export const marinaRules = {
@@ -51,6 +55,8 @@ export const marinaRules = {
 
 export interface MarinaDock {
   name: string;
+  /** Whether fast travel lists it. */
+  place: boolean;
   dock: Dock;
   spots: (Place & { model: ModelId })[];
   /** Where you arrive by fast travel: on the dock near its shore end, facing the water. */
@@ -140,6 +146,7 @@ function layOut(world: PhysicsWorld, marina: Marina, end: Point, depth: (x: numb
   const a = { x: shore.x - u.x * 4, z: shore.z - u.z * 4 };
   return {
     name: marina.name,
+    place: marina.place !== false,
     dock: { a, b: { ...end }, width: r.dockWidth, y: deck, solid: true },
     spots,
     arrival: { x: shore.x + u.x * 3, z: shore.z + u.z * 3, yaw },

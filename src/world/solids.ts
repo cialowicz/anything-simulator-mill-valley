@@ -4,6 +4,7 @@ import { placeColliders, type Obstacle } from '../physics/world';
 import { apronLift, type Airfield, type MillValley } from './map';
 import type { Launch, Lookout } from './lookout';
 import type { Stable } from './stable';
+import type { MesozoicPark } from './mesozoic';
 import { propColliders, type PropKind } from './models';
 import { militaryBaseProps } from './military-base';
 
@@ -88,6 +89,22 @@ export function stableProps(stable: Stable, groundAt: (x: number, z: number) => 
     const y = Math.min(groundAt(x, z), groundAt(x - half, z), groundAt(x + half, z), groundAt(x, z - half), groundAt(x, z + half));
     return { kind, x, y: y - 0.02, z, yaw };
   });
+}
+
+/** Mesozoic Mountain's gate and watchtowers (the fences and draped helipads are their own). */
+export function mesozoicProps(park: MesozoicPark, groundAt: (x: number, z: number) => number): PlacedProp[] {
+  const stand = (kind: PropKind, { x, z, yaw }: { x: number; z: number; yaw: number }, half: number): PlacedProp => ({
+    kind,
+    x,
+    // Sunk to the lowest ground under it.
+    y: Math.min(...[-half, half].flatMap((d) => [groundAt(x + d, z), groundAt(x, z + d)]), groundAt(x, z)),
+    z,
+    yaw,
+  });
+  return [
+    stand('parkGate', park.gate, 5.5),
+    ...park.watchtowers.map((w) => stand('watchtower', w, 1.5)),
+  ];
 }
 
 /** Every airfield's props, the main field first. */

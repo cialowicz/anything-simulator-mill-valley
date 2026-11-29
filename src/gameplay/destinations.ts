@@ -1,9 +1,10 @@
 // More fast-travel places (specs/13-navigation.md#places): the Mill Valley schools, the
-// Community Center, Mayor's Lookout, the police station, the Angel Island Barracks and Fort
+// Community Center, Mayor's Lookout, the police station, Mesozoic Mountain Landing and Fort
 // Baker, where you arrive at each, and what's parked there.
 import type { MillValley, Place } from '../world/map';
 import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
+import { mesozoicRules } from '../world/mesozoic';
 
 type Point = { x: number; z: number };
 type Parked = Point & { id: string; model: ModelId; yaw: number };
@@ -12,16 +13,6 @@ type Clutter = { clutter(x: number, z: number, radius: number): boolean };
 /** How the layout finds room for things (fleet.ts). */
 export interface Placers {
   carSpot(world: MillValley, near: Place, taken: Parked[], arrivals: Point[], plants?: Clutter, model?: ModelId): Place | null;
-  aircraftSpot(
-    world: MillValley,
-    model: ModelId,
-    near: Point,
-    within: number,
-    taken: Parked[],
-    keepOut: (Point & { radius: number })[],
-    pieces: Point[],
-    plants?: Clutter,
-  ): Place | null;
 }
 
 /** Each Mill Valley school without a place of its own already: its fast-travel name and its name on the map. */
@@ -48,8 +39,6 @@ const projected = (lat: number, lon: number): Point => ({
 
 const communityCenter = projected(37.8987822, -122.527883);
 const fortBaker = projected(37.837055, -122.479662);
-/** The East Garrison's parade ground, below its barracks (Fort McDowell). */
-const eastGarrison = projected(37.8618, -122.4202);
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 /** The yaw at `from` that faces `to`: forward is (−sin yaw, −cos yaw). */
@@ -131,7 +120,7 @@ export function addDestinations(
   arrivals: Point[],
   pieces: Point[],
   plants: Clutter | undefined,
-  { carSpot, aircraftSpot }: Placers,
+  { carSpot }: Placers,
 ) {
   const places: { name: string; place: Place }[] = [];
   let next = 0;
@@ -165,20 +154,9 @@ export function addDestinations(
     places.push({ name, place: { ...spot, yaw } });
   };
 
-  // The Angel Island Barracks: two Apaches and two Humvees on the East Garrison's grounds.
-  {
-    const keepOut = arrivals.map((a) => ({ ...a, radius: 4 }));
-    for (let i = 0; i < 2; i++) {
-      const spot = aircraftSpot(world, 'apache', eastGarrison, 150, vehicles, keepOut, pieces, plants);
-      if (spot) vehicles.push({ id: `island-apache-${i}`, model: 'apache', ...spot });
-    }
-    for (let i = 0; i < 2; i++) {
-      const spot = carSpot(world, { ...eastGarrison, yaw: 0 }, vehicles, arrivals, plants, 'humvee');
-      if (spot) vehicles.push({ id: `island-humvee-${i}`, model: 'humvee', ...spot });
-    }
-    const humvee = vehicles.find((v) => v.id === 'island-humvee-0');
-    if (humvee) add('Angel Island Barracks', 'island', humvee, 30, humvee);
-  }
+  // Mesozoic Mountain Landing at Ayala Cove, the island's only place, facing the park gate
+  // (specs/45-mesozoic-mountain.md#the-island).
+  if (world.mesozoic) add('Mesozoic Mountain Landing', 'mesozoic', mesozoicRules.landing, 40, world.mesozoic.gate);
 
   const station = policeStation(world);
   // Facing the cruisers, if the view's open that way.
