@@ -191,6 +191,7 @@
   - After a fast trip the town fills in around where you arrive at once, instead of staying empty for about a minute.
   - [Police chases](specs/32-wanted.md): wrecked cruisers drop out and are replaced, you can't be busted hovering in the air or from a bridge, a roadblock goes up once you're back on a road, and a route that can't be found isn't searched for every frame.
   - Townspeople and cars sent back into traffic elsewhere start afresh, with no bench visit, panic or school bus lights carried over.
+  - [Recruits](specs/29-police.md#recruits) and officers going back to their post slide along walls instead of walking through them.
 
 ## In progress
 
