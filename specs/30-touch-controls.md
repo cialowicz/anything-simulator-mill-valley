@@ -63,6 +63,17 @@ Several fingers work at once. You can walk, look and jump together.
 
 A control holds its finger until it lifts. Dragging off a button doesn't let go of it, and a look drag that crosses a button still looks. Buttons appear and disappear only as the situation changes, never under a finger that's pressing one. A tap presses a button once, even when the press changes the buttons: tapping Weapon or Power steps one weapon or power, though it relabels Fire.
 
+## Phones held upright
+
+On a screen up to 520 px wide and taller than it is wide, the same controls are rearranged so nothing overlaps, and the panels and prompt use smaller text. Wider screens, iPads included, don't change.
+
+| Where | What |
+| --- | --- |
+| Top right | **❚❚**, **☰** and **Chat**, then the mission, the speed panel and the directions under them |
+| Top left | A narrow minimap, the place and time wrapping under it, then the status panel and the ammo |
+| Bottom | The stick and buttons, closer to the edges, with **Weapon** and **Reload** clear of the stick |
+| Above the controls | The prompt, as wide as it needs |
+
 ## Menus
 
 Tapping a menu item does the action and closes the menu. Tapping anywhere outside the menu closes it.

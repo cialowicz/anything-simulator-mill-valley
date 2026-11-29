@@ -1483,7 +1483,8 @@ body.touch-play {
   bottom: var(--bottom);
 }
 #touch .tb-fire,
-#touch .tb-horn {
+#touch .tb-horn,
+#touch .tb-drop {
   right: var(--right);
   bottom: calc(var(--bottom) + 6.4rem);
   width: 4.8rem;
@@ -1508,7 +1509,9 @@ body.touch-play {
   right: calc(var(--right) + 10.6rem);
   bottom: calc(var(--bottom) + 5.2rem);
 }
-#touch .tb-reload ~ .tb-dive {
+#touch .tb-reload ~ .tb-dive,
+#touch .tb-reload ~ .tb-retry,
+#touch .tb-dive ~ .tb-retry {
   bottom: calc(var(--bottom) + 10.4rem);
 }
 #touch .tb-actions {
@@ -1761,4 +1764,141 @@ body.touch-play #scoreboard {
 }
 #taming .grip span {
   background: linear-gradient(90deg, #e0a73a, #f2d36b);
+}
+
+/* Phones held upright (specs/30-touch-controls.md#phones-held-upright): two narrow columns of
+   panels at the top, the middle left clear, and the controls closer to the edges. */
+@media (max-width: 520px) and (orientation: portrait) {
+  body.touch-play {
+    --top: max(0.5rem, env(safe-area-inset-top));
+  }
+  #touch {
+    --edge: 0.75rem;
+  }
+  /* The buttons move to the top right corner, out of the minimap's way. */
+  body.touch-play #pause {
+    top: var(--top);
+    left: auto;
+    right: 0.5rem;
+    transform: none;
+  }
+  #touch .touch-top button {
+    top: var(--top);
+  }
+  #touch .touch-menu {
+    right: 3.9rem;
+  }
+  #touch .touch-chat {
+    left: auto;
+    right: 7.3rem;
+  }
+  #touch .touch-options {
+    top: calc(var(--top) + 2.9rem);
+    right: 0.5rem;
+  }
+  /* Left column: the minimap, the status panel, the ammo. */
+  body.touch-play .map,
+  body.touch-play .mode {
+    left: 0.5rem;
+    box-sizing: border-box;
+    width: calc(112px + 0.8rem + 2px);
+  }
+  body.touch-play .map {
+    top: var(--top);
+    grid-template-columns: 112px;
+  }
+  /* Smaller words, so the panels and prompt leave more of the view. */
+  body.touch-play .instrument strong {
+    font-size: 0.8rem;
+  }
+  body.touch-play .instrument small {
+    font-size: 0.55rem;
+  }
+  body.touch-play .instrument span {
+    font-size: 0.66rem;
+  }
+  body.touch-play .map small {
+    font-size: 0.52rem;
+    letter-spacing: 0.04em;
+  }
+  body.touch-play .mode,
+  body.touch-play .telemetry,
+  body.touch-play .weapon {
+    padding: 0.4rem 0.55rem;
+  }
+  body.touch-play .mode {
+    top: calc(var(--top) + 8.9rem);
+  }
+  body.touch-play :is(#health, #breath) {
+    width: 100%;
+  }
+  body.touch-play #taming {
+    grid-template-columns: auto 1fr;
+  }
+  body.touch-play .weapon {
+    left: 0.5rem;
+    right: auto;
+    top: calc(var(--top) + 14.5rem);
+    bottom: auto;
+  }
+  /* Right column, under the buttons: the mission, the speed panel, the directions. */
+  body.touch-play :is(.mission, .telemetry, #direction) {
+    right: 0.5rem;
+  }
+  body.touch-play .mission {
+    top: calc(var(--top) + 2.9rem);
+    max-width: calc(100vw - 9.5rem);
+    padding: 0.4rem 0.6rem;
+  }
+  body.touch-play .telemetry {
+    top: calc(var(--top) + 10.5rem);
+    bottom: auto;
+    max-width: 11rem;
+    text-align: right;
+  }
+  body.touch-play #direction {
+    top: calc(var(--top) + 14.5rem);
+    left: auto;
+    transform: none;
+    max-width: 58vw;
+    gap: 0.4rem;
+    padding: 0.25rem 0.6rem 0.25rem 0.45rem;
+    font-size: 0.72rem;
+  }
+  body.touch-play #direction .arrow {
+    font-size: 1.15rem;
+  }
+  /* Across the middle, now and then. */
+  body.touch-play :is(#scoreboard, #threat) {
+    top: calc(var(--top) + 19rem);
+  }
+  body.touch-play #scoreboard {
+    white-space: normal;
+  }
+  body.touch-play #threat {
+    top: calc(var(--top) + 23rem);
+    white-space: nowrap;
+  }
+  body.touch-play #prompt {
+    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 16rem);
+    width: max-content;
+    max-width: calc(100vw - 1rem);
+    box-sizing: border-box;
+    padding: 0.3rem 0.6rem;
+    font-size: 0.75rem;
+  }
+  /* Clear of the stick: Weapon beside Fire, Reload and the like above the stick. */
+  #touch .tb-weapon {
+    right: calc(var(--right) + 5.6rem);
+    bottom: calc(var(--bottom) + 10rem);
+  }
+  #touch .tb-reload,
+  #touch .tb-dive,
+  #touch .tb-retry {
+    right: calc(var(--right) + 10.4rem);
+    bottom: calc(var(--bottom) + 9.4rem);
+  }
+  #touch :is(.tb-reload ~ .tb-dive, .tb-reload ~ .tb-retry, .tb-dive ~ .tb-retry) {
+    bottom: calc(var(--bottom) + 14rem);
+  }
 }
