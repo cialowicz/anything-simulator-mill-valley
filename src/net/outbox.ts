@@ -164,10 +164,51 @@ export class FxOutbox {
 }
 
 /** A pose message's extras: effects, rockets in flight and police cars chasing. */
+/** One of the park's cast with you: who (0 Dr. Vance, 1 Officer Brooks, 2 Jamie), where, heading, speed, and a gun's aim and recoil. */
+export interface CastMember {
+  w: 0 | 1 | 2;
+  x: number;
+  y: number;
+  z: number;
+  h: number;
+  v: number;
+  ap?: number;
+  rc?: number;
+}
+
+/** The park's cast with you (src/gameplay/park-cast.ts), and Officer Brooks' latest darts: from, to, hit (1), and their count. */
+export interface NetCast {
+  c: CastMember[];
+  d?: [number, number, number, number, number, number, 0 | 1, number][];
+}
+
 export interface PoseExtras {
   fx?: NetFx[];
   rk?: NetRocket[];
   es?: RidePose[];
+  cs?: NetCast;
+}
+
+/** The cast in `v`, or null if it doesn't look right. */
+export function parseCast(v: unknown): NetCast | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as { c?: unknown; d?: unknown };
+  const num = (n: unknown, max = 1e5) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= max;
+  if (!Array.isArray(o.c) || o.c.length > 3) return null;
+  const c: CastMember[] = [];
+  for (const m of o.c as Record<string, unknown>[]) {
+    if (!m || (m.w !== 0 && m.w !== 1 && m.w !== 2) || ![m.x, m.y, m.z, m.h, m.v].every((n) => num(n))) return null;
+    if ((m.ap !== undefined && !num(m.ap, 4)) || (m.rc !== undefined && !num(m.rc, 1))) return null;
+    c.push({ w: m.w, x: m.x as number, y: m.y as number, z: m.z as number, h: m.h as number, v: m.v as number, ...(m.ap !== undefined ? { ap: m.ap as number } : {}), ...(m.rc !== undefined ? { rc: m.rc as number } : {}) });
+  }
+  if (o.d === undefined) return { c };
+  if (!Array.isArray(o.d) || o.d.length > 4) return null;
+  const d: NonNullable<NetCast['d']> = [];
+  for (const s of o.d) {
+    if (!Array.isArray(s) || s.length !== 8 || !s.slice(0, 6).every((n) => num(n)) || (s[6] !== 0 && s[6] !== 1) || !Number.isInteger(s[7])) return null;
+    d.push([s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]]);
+  }
+  return { c, d };
 }
 
 /** The pose with what goes with it, cut to fit under the server's limit: shots first, then rockets. */
@@ -176,8 +217,10 @@ export function fitPose(
   fx: NetFx[],
   rockets: readonly { position: { x: number; y: number; z: number }; velocity: { x: number; y: number; z: number } }[],
   escorts: RidePose[],
+  cast?: NetCast,
 ): { p: NetPose } & PoseExtras {
   const m: { p: NetPose } & PoseExtras = { p };
+  if (cast) m.cs = cast;
   if (fx.length) m.fx = fx.slice();
   if (rockets.length) m.rk = rockets.slice(0, outboxRules.rockets).map((r) => [r2(r.position.x), r2(r.position.y), r2(r.position.z), r2(r.velocity.x), r2(r.velocity.y), r2(r.velocity.z)]);
   if (escorts.length) m.es = escorts.slice(0, outboxRules.escorts);

@@ -55,6 +55,23 @@ export function blackoutState(): Record<string, StateRule> {
     'park:storm': { initial: false },
     /** The Apache at Point Blunt has been earned. */
     'park:apache': { initial: false },
+    /**
+     * Who Jamie and Officer Brooks are with, and who Dr. Vance is with ('' nobody): free to
+     * take, and only the one who has them hands them on or lets them go (src/gameplay/park-cast.ts).
+     */
+    'park:guide': { initial: '', allow: held('park:guide') },
+    'park:vance': { initial: '', allow: held('park:vance') },
+    /** Jamie and Officer Brooks brought to the landing: for everyone, said by the one they were with. */
+    'park:safe': { initial: false, allow: (value, by, state) => value === true && state.get('park:guide') === by.id },
+  };
+}
+
+/** A companion's holder: anyone takes them while nobody has; the holder hands them on or lets go. */
+function held(name: string): NonNullable<StateRule['allow']> {
+  return (value, by, state) => {
+    const holder = state.get(name);
+    if (typeof value !== 'string') return false;
+    return holder === '' ? value === by.id : holder === by.id;
   };
 }
 

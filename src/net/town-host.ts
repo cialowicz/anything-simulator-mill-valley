@@ -147,6 +147,8 @@ export class TownHost {
 
   leave(id: string) {
     this.seats.delete(id);
+    // The park's cast they had waits for someone else (src/gameplay/park-cast.ts).
+    for (const name of ['park:guide', 'park:vance']) if (this.state.get(name) === id) this.state.set(name, '');
   }
 
   /** The players in the town at server time `now`: seated and heard from lately. */

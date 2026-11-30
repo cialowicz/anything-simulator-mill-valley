@@ -116,10 +116,10 @@ Size: a busy downtown snapshot went from 21,317 to 21,384 characters.
 
 Second round (2026-11-30): wildlife and monster sounds as events, with their health on the wire (`df5e7f3`); townspeople's walk cycle sent and eased onto, and townspeople and story characters noticing the nearest player (`5151b6f`); town vehicles kept by the server with their damage, worst-only for idle damage, home after 10 minutes untouched (`df9ca9e`).
 
+Third round (2026-11-30): sea life (`db668bb`) and Horse Hill's herd (`8e2e9fd`) run on the server; the park cast is one for everyone, each companion with one player whose device runs them.
+
 Still to move, roughly in order of how much players would notice:
 
-4. **Horses and sea life** run on every device separately; move to the server.
-5. **Park cast** (Officer Brooks) runs on every device and darts shared dinosaurs N times.
 6. **Recording variant and pitch** (`audio/samples.ts`), horse calls, crash layers — from the object's key (marked in the lint exceptions).
 7. **Remote vehicles' guessed motion and lights** — rotors spin when landed, brake lamps inferred; send engine-on and brake flags.
 8. **One routed hit message** replacing `hit`, `struck`, `bump`, `crush`, `pvp`, `cop`; and NPC car health on the wire.

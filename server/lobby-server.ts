@@ -12,7 +12,7 @@ import { presenceRules, type NetPose } from '../src/net/presence.ts';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/net/protocol.ts';
 import { clockRules } from '../src/net/town-clock.ts';
 import { nightRules } from '../src/gameplay/park-night.ts';
-import { outboxRules, type NetFx, type NetRocket } from '../src/net/outbox.ts';
+import { outboxRules, type NetCast, type NetFx, type NetRocket } from '../src/net/outbox.ts';
 import type { RidePose } from '../src/net/presence.ts';
 import { townNetRules, type NetTakenCar, type TownEffect, type TownEvent, type TownSnapshot } from '../src/net/town-net.ts';
 import type { SharedState } from '../src/net/shared-state.ts';
@@ -157,7 +157,7 @@ export function attachLobby(server: Server, options: Options = {}) {
    * Each player's newest pose, when it arrived, and whether it has gone out yet; the effects
    * that came with it and any before it not yet passed on, and its rockets and chase cars.
    */
-  const poses = new Map<string, { p: NetPose; time: number; sent: boolean; fx: NetFx[]; rk?: NetRocket[]; es?: RidePose[] }>();
+  const poses = new Map<string, { p: NetPose; time: number; sent: boolean; fx: NetFx[]; rk?: NetRocket[]; es?: RidePose[]; cs?: NetCast }>();
 
   const send = (c: Connection, m: ServerMessage) => {
     if (c.socket.readyState === c.socket.OPEN) c.socket.send(JSON.stringify(m));
@@ -215,7 +215,7 @@ export function attachLobby(server: Server, options: Options = {}) {
       // Poses go out on their own timer, without the lobby.
       const before = poses.get(id);
       const fx = [...(before && !before.sent ? before.fx : []), ...(m.fx ?? [])].slice(-outboxRules.held);
-      poses.set(id, { p: m.p, time: now(), sent: false, fx, ...(m.rk ? { rk: m.rk } : {}), ...(m.es ? { es: m.es } : {}) });
+      poses.set(id, { p: m.p, time: now(), sent: false, fx, ...(m.rk ? { rk: m.rk } : {}), ...(m.es ? { es: m.es } : {}), ...(m.cs ? { cs: m.cs } : {}) });
       town?.pose(id, m.p, now());
       // Getting into or out of one of the town's vehicles changes who has it; in capture the
       // flag, being near a flag takes, returns or captures it.
@@ -411,7 +411,7 @@ export function attachLobby(server: Server, options: Options = {}) {
       if (time - entry.time > presenceRules.stale) poses.delete(id);
       else if (!entry.sent) {
         entry.sent = true;
-        fresh.push({ id, time: entry.time, p: entry.p, ...(entry.fx.length ? { fx: entry.fx } : {}), ...(entry.rk ? { rk: entry.rk } : {}), ...(entry.es ? { es: entry.es } : {}) });
+        fresh.push({ id, time: entry.time, p: entry.p, ...(entry.fx.length ? { fx: entry.fx } : {}), ...(entry.rk ? { rk: entry.rk } : {}), ...(entry.es ? { es: entry.es } : {}), ...(entry.cs ? { cs: entry.cs } : {}) });
         entry.fx = [];
       }
     }

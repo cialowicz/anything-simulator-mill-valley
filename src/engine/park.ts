@@ -2,6 +2,8 @@
 // storm. Alone it runs the story here; on the home network it shows the server's. It draws
 // what changes (the fuel can, the fallen tree, the post's zone lamps, a silhouette in a
 // flash of lightning) and tells the game what to say and where to point.
+import { castRole, vanceTo } from '../gameplay/park-cast';
+import type { CastMember, NetCast } from '../net/outbox';
 import { type AppBase, Entity } from 'playcanvas';
 import type { Simulation } from '../gameplay/simulation';
 import { Storm, stormRules } from '../gameplay/storm';
@@ -57,6 +59,16 @@ export interface ParkLink {
   values(): Record<string, StateValue> | null;
   /** Asks the server to do something in the story. */
   use(id: number): void;
+  /** In the shared town: this player's id, whether they're the host, and where the others are. */
+  me?(): string | null;
+  host?(): boolean;
+  others?(): { id: string; x: number; z: number }[];
+  /** Asks for a shared value to change (the cast: src/gameplay/park-cast.ts). */
+  ask?(name: string, value: StateValue): void;
+  /** Another player's cast with them, as their latest pose had it, or null. */
+  cast?(owner: string): NetCast | null;
+  /** This device's cast for its next pose: null when none is with you. */
+  send?(cast: NetCast | null): void;
 }
 
 export class ParkScene {
@@ -102,12 +114,18 @@ export class ParkScene {
   private readonly officer: Follower;
   private readonly narrator = new Narrator();
   private line: { name: string; color: string; text: string } | null = null;
-  // eslint-disable-next-line no-restricted-properties -- still to move: each device runs its own park cast (docs/object-model-inventory.md)
+  // eslint-disable-next-line no-restricted-properties -- rolled only on the device she's with; her darts, hit or miss, go out to everyone
   private readonly guard = new Guard(Math.random);
   /** Where the founder and the scientist stand when not with you. */
   private readonly posts: { founder: Follower; scientist: Follower };
   /** Officer Brooks' darts just fired, for their tracers and sound. */
   readonly shots: { from: V3; to: V3; hit: boolean }[] = [];
+  /** Her latest darts, numbered, for others to see when she's with you; and the newest heard of each other player's. */
+  private readonly darts: NonNullable<NetCast['d']> = [];
+  private dartCount = 0;
+  private readonly heardDarts = new Map<string, number>();
+  /** When each shared value was last asked for, so asking waits a second between tries. */
+  private readonly asked = new Map<string, number>();
   private health = 100;
   private condition = 1;
 
@@ -317,8 +335,19 @@ export class ParkScene {
     this.sim.message(goal ? `No stray from ${pen} is near. Follow the red lamp to ${goal.target.label}.` : `No stray from ${pen} is near.`, 4);
   }
 
-  /** The founder and scientist, the hiker following and Officer Brooks covering you. */
+  /**
+   * The founder and scientist, the hiker following and Officer Brooks covering you. In the
+   * shared town each of the cast is with one player, whose device runs them and sends where
+   * they are; everyone else draws them from that (src/gameplay/park-cast.ts).
+   */
   private company(dt: number) {
+    const sent: CastMember[] = [];
+    this.castStep(dt, sent);
+    const darts = this.darts.length ? { d: this.darts.slice() } : {};
+    this.link.send?.(sent.length || this.darts.length ? { c: sent, ...darts } : null);
+  }
+
+  private castStep(dt: number, sent: CastMember[]) {
     const sim = this.sim;
     const at = sim.active;
     const riding = sim.mode !== 'foot';
@@ -329,6 +358,32 @@ export class ParkScene {
     const turnTo = (f: Follower) => {
       if (near(f, 12) && f.speed < 0.1) f.yaw = Math.atan2(-(at.x - f.x), -(at.z - f.z));
     };
+    const shared = this.link.values() !== null;
+    const me = this.link.me?.() ?? null;
+    const guide = castRole(shared ? (this.get('park:guide') as string) : null, me);
+    const vance = castRole(shared ? (this.get('park:vance') as string) : null, me);
+    const ask = (name: string, value: StateValue) => {
+      if (this.time - (this.asked.get(name) ?? -Infinity) < 1) return;
+      this.asked.set(name, this.time);
+      this.link.ask?.(name, value);
+    };
+    const member = (w: CastMember['w'], f: Follower, aim?: { pitch: number; recoil: number }): CastMember => ({
+      w,
+      x: r2(f.x),
+      y: r2(this.world.ground(f.x, f.z, 1e4).y),
+      z: r2(f.z),
+      h: r3(f.yaw),
+      v: r2(f.speed),
+      ...(aim ? { ap: r3(aim.pitch), rc: r2(aim.recoil) } : {}),
+    });
+    /** One of another player's cast, where their device has them (or out of sight, not drawn). */
+    const drawFrom = (who: Speaker, f: Follower, m: CastMember | undefined, aim?: { pitch: number; recoil: number }) => {
+      if (!m) return this.people.hide(who);
+      Object.assign(f, { x: m.x, z: m.z, yaw: m.h, speed: m.v });
+      this.people.draw(who, dt, { ...f, y: m.y }, undefined, aim);
+    };
+    // Brought home by whoever had them: done for everyone.
+    if (shared && this.get('park:safe') === true && this.extras.visitorState !== 'safe') this.extras.broughtHome();
 
     // The founder stays by the post.
     Object.assign(this.founder, this.posts.founder);
@@ -336,23 +391,54 @@ export class ParkScene {
     if (near(this.founder, 250)) stand('founder', this.founder, near(this.founder, 10) && !on ? 'wave' : undefined);
     else this.people.hide('founder');
 
-    // Dr. Vance comes along for the story.
-    // Beside you, out of the way of the view behind.
-    if (on) follow(this.scientist, at, -1.9, 0.5, dt, riding);
-    else Object.assign(this.scientist, this.posts.scientist);
-    turnTo(this.scientist);
-    if (near(this.scientist, 250) && !(on && (riding || hidden))) stand('scientist', this.scientist);
-    else this.people.hide('scientist');
+    // Dr. Vance comes along for the story, with the player he's with: the host's to start, then
+    // whoever is clearly nearer him.
+    if (vance === 'theirs') drawFrom('scientist', this.scientist, this.link.cast?.(this.get('park:vance') as string)?.c.find((m) => m.w === 0));
+    else {
+      const withMe = on && vance !== 'free';
+      // Beside you, out of the way of the view behind.
+      if (withMe) follow(this.scientist, at, -1.9, 0.5, dt, riding);
+      else Object.assign(this.scientist, this.posts.scientist);
+      turnTo(this.scientist);
+      if (near(this.scientist, 250) && !(withMe && (riding || hidden))) stand('scientist', this.scientist);
+      else this.people.hide('scientist');
+      if (vance === 'free' && on && this.link.host?.() && me) ask('park:vance', me);
+      if (vance === 'mine') {
+        if (!on) ask('park:vance', '');
+        else {
+          if (!(riding || hidden)) sent.push(member(0, this.scientist));
+          const to = vanceTo(this.scientist, at, this.link.others?.() ?? []);
+          if (to) ask('park:vance', to);
+        }
+      }
+    }
 
-    // Jamie, and Officer Brooks with them.
+    // Jamie, and Officer Brooks with them: with whoever picked them up.
+    if (guide === 'theirs') {
+      const holder = this.get('park:guide') as string;
+      const cast = this.link.cast?.(holder) ?? null;
+      this.extras.handOff();
+      drawFrom('hiker', this.hiker, cast?.c.find((m) => m.w === 2));
+      const b = cast?.c.find((m) => m.w === 1);
+      drawFrom('officer', this.officer, b, b?.ap !== undefined ? { pitch: b.ap, recoil: b.rc ?? 0 } : undefined);
+      this.hearDarts(holder, cast);
+      this.darts.length = 0;
+      return;
+    }
     const v = this.extras.visitor;
     // Stop a vehicle on the ground beside them and they climb in.
     if (dt > 0 && sim.current && !sim.inMatch && at.y - this.world.ground(at.x, at.z, at.y + 2).y < 2.5) this.extras.board(at, at.speed);
     const following = this.extras.visitorState === 'following';
+    // Picked up while nobody had them: they're yours; let go of, they wait for someone.
+    if (guide === 'free' && following && me) ask('park:guide', me);
+    if (guide === 'mine' && !following) ask('park:guide', '');
     const before = { x: v.x, z: v.z };
     // In the story, they catch up rather than waiting far behind.
     if (following && on && !riding && Math.hypot(v.x - at.x, v.z - at.z) > 50) Object.assign(v, { x: at.x + 2, z: at.z + 2 });
-    if (dt > 0 && this.extras.step(dt, at, riding, on)) sim.message('Jamie and Officer Brooks are safe at the landing. Nice work, ranger!', 4);
+    if (dt > 0 && this.extras.step(dt, at, riding, on)) {
+      sim.message('Jamie and Officer Brooks are safe at the landing. Nice work, ranger!', 4);
+      if (shared) ask('park:safe', true);
+    }
     const moved = Math.hypot(v.x - before.x, v.z - before.z);
     const speed = dt > 0 && moved < 3 ? moved / dt : 0;
     Object.assign(this.hiker, { x: v.x, z: v.z, speed });
@@ -361,7 +447,9 @@ export class ParkScene {
     if (following) follow(this.officer, { ...this.hiker, yaw: this.hiker.yaw }, 1.2, 0.2, dt, riding);
     else Object.assign(this.officer, { x: v.x + 1.4, z: v.z, speed: 0 });
     const away = (following && (riding || hidden)) || !near(v, 250);
-    this.cover(dt, riding, at, away);
+    // In the shared town Officer Brooks darts only for the one she's with.
+    const aim = this.cover(dt, riding, at, away, shared && guide !== 'mine', guide === 'mine');
+    if (guide === 'mine' && !(riding || hidden)) sent.push(member(2, this.hiker), member(1, this.officer, aim));
     if (away) {
       this.people.hide('hiker');
       if (!(following && riding)) this.people.hide('officer');
@@ -371,12 +459,28 @@ export class ParkScene {
     stand('hiker', this.hiker, this.extras.visitorState === 'stranded' && near(v, 25) ? 'wave' : undefined);
   }
 
-  /** Officer Brooks shoots darts at predators after you, out of the window if you're driving. */
-  private cover(dt: number, riding: boolean, at: { x: number; y: number; z: number }, away: boolean) {
+  /** Another player's Officer Brooks' darts, each drawn and heard once. */
+  private hearDarts(holder: string, cast: NetCast | null) {
+    const last = this.heardDarts.get(holder) ?? 0;
+    let newest = last;
+    for (const d of cast?.d ?? [])
+      if (d[7] > last) {
+        this.shots.push({ from: new V3(d[0], d[1], d[2]), to: new V3(d[3], d[4], d[5]), hit: d[6] === 1 });
+        newest = Math.max(newest, d[7]);
+      }
+    this.heardDarts.set(holder, newest);
+  }
+
+  /**
+   * Officer Brooks shoots darts at predators after you, out of the window if you're driving.
+   * `quiet`, she doesn't (another player's device has her, or nobody's does). `send`, her darts
+   * go out with your pose. Her aim, for others to draw.
+   */
+  private cover(dt: number, riding: boolean, at: { x: number; y: number; z: number }, away: boolean, quiet = false, send = false) {
     const following = this.extras.visitorState === 'following';
     const o = this.officer;
     const from = following && riding ? at : o;
-    const guarding = (following || Math.hypot(o.x - at.x, o.z - at.z) < 40) && !this.sim.inMatch && this.sim.shelter === null;
+    const guarding = !quiet && (following || Math.hypot(o.x - at.x, o.z - at.z) < 40) && !this.sim.inMatch && this.sim.shelter === null;
     const shot = guarding && dt > 0 ? this.guard.step(dt, from, at, this.dinos.dinos, (d, x, z) => this.dinos.canReach(d, x, z)) : null;
     if (!guarding) this.guard.aim = null;
     const target = this.guard.aim;
@@ -385,15 +489,22 @@ export class ParkScene {
       const d = shot.target;
       const to = new V3(d.x, d.y + 1, d.z);
       const muzzle = new V3(from.x, y + (riding && following ? 1.8 : 1.4), from.z);
-      this.shots.push({ from: muzzle, to: shot.hit ? to : to.add(new V3(1.5, -1, 1.5)), hit: shot.hit });
+      const end = shot.hit ? to : to.add(new V3(1.5, -1, 1.5));
+      this.shots.push({ from: muzzle, to: end, hit: shot.hit });
+      if (send) {
+        this.darts.push([r2(muzzle.x), r2(muzzle.y), r2(muzzle.z), r2(end.x), r2(end.y), r2(end.z), shot.hit ? 1 : 0, ++this.dartCount]);
+        if (this.darts.length > 4) this.darts.shift();
+      }
       const l = Math.hypot(d.x - from.x, d.z - from.z) || 1;
       if (shot.hit) this.sim.dart(d.id, officerRules.damage, { x: (d.x - from.x) / l, z: (d.z - from.z) / l });
     }
-    if (away) return;
+    if (!send) this.darts.length = 0;
+    const aim = target ? { pitch: Math.atan2(target.y + 1 - (y + 1.4), Math.hypot(target.x - o.x, target.z - o.z) || 1), recoil: Math.max(0, 1 - this.guard.since / 0.15) } : undefined;
+    if (away) return aim;
     if (target) o.yaw = Math.atan2(-(target.x - o.x), -(target.z - o.z));
     else if (!following && Math.hypot(o.x - at.x, o.z - at.z) < 12) o.yaw = Math.atan2(-(at.x - o.x), -(at.z - o.z));
-    const aim = target ? { pitch: Math.atan2(target.y + 1 - (y + 1.4), Math.hypot(target.x - o.x, target.z - o.z) || 1), recoil: Math.max(0, 1 - this.guard.since / 0.15) } : undefined;
     this.people.draw('officer', dt, { ...o, y }, undefined, aim);
+    return aim;
   }
 
   /** What the narrator sees, and the line it has showing. */
@@ -609,3 +720,6 @@ function write(storage: SettingsStorage | undefined) {
     // Storage blocked: the Apache lasts for this visit.
   }
 }
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
