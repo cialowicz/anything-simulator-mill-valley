@@ -239,6 +239,8 @@
   - Fires roar and crackle where they burn: burning vehicles and burning ground.
   - Impacts: bullets clank on cars, thud on people and monsters and now and then ricochet off the world; you grunt when hurt and land hard with a thud.
   - A ridden horse walks and trots on clean recorded hoofbeats (the gallop recording's carried its breathing along, repeating), and now and then snorts or whinnies at random.
+  - [Crashes](specs/10-sound.md#your-vehicle) are heard where they happen: other cars and boats hitting things, aircraft coming down, a tank flattening a car and cruisers ramming traffic. At most 32 recordings play at once, and each lets go of its nodes when it ends.
+  - [Each set of recordings is even](specs/10-sound.md#recorded-sounds): every variant plays at its set's median loudness (two shell bursts were 12 dB apart, and two hoofbeats 7 dB under the rest).
 
 ## In progress
 

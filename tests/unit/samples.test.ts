@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Picker, ambience, fireLoop, loops, pitchFor, sampleCredits, samples, stepsOn } from '../../src/audio/samples';
 import { calibrationFile, encoded } from '../../src/audio/encoded';
+// @ts-expect-error: a plain script, without types
+import { evenOut, loudness, median, mostGain } from '../../scripts/loudness.mjs';
 
 /** What ships: MP3s (specs/10-sound.md#recorded-sounds). */
 const dir = join(__dirname, '../../public/audio');
@@ -90,12 +92,37 @@ describe('recorded sounds', () => {
       // An MPEG audio frame's sync word.
       expect(bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0, file).toBe(true);
       const samplesInMaster = wavSamples(readFileSync(master(file))).length;
-      expect(encoded[file], file).toEqual({ length: samplesInMaster, pad: file.startsWith('loop-') ? Math.min(2048, samplesInMaster) : 0 });
+      expect(encoded[file], file).toMatchObject({ length: samplesInMaster, pad: file.startsWith('loop-') ? Math.min(2048, samplesInMaster) : 0 });
+      // A gain only where it evens out a set.
+      if (encoded[file].gain !== undefined) expect(encoded[file].gain, file).toBeGreaterThan(0);
     }
     const rates = new Set([...files, ...loopFiles, ...ambienceFiles].map((f) => f.rate));
     const shipped = readdirSync(dir).filter((f) => f.endsWith('.mp3'));
     expect(shipped.sort()).toEqual([...[...files, ...loopFiles, ...ambienceFiles].map((f) => f.file), ...[...rates].map(calibrationFile)].sort());
     expect(Object.keys(encoded).sort()).toEqual([...files, ...loopFiles, ...ambienceFiles].map((f) => f.file).sort());
+  });
+
+  // Leveled by peak alone, one shell burst sounded 12 dB louder than its sibling (finding 5.13).
+  it('evens out loudness within a set: everything to the median, by at most 12 dB', () => {
+    const tone = (amp: number) => ({ rate: 22050, samples: Float32Array.from({ length: 6000 }, (_, i) => amp * Math.sin(i / 3)) });
+    const set = [tone(0.9), tone(0.3), tone(0.001)];
+    const gains: number[] = evenOut(set);
+    const after = set.map((v, i) => loudness(v.samples, v.rate) + 20 * Math.log10(gains[i]));
+    expect(after[0]).toBeCloseTo(after[1], 3);
+    expect(gains[1]).toBeCloseTo(1, 5);
+    expect(20 * Math.log10(gains[2])).toBeCloseTo(mostGain, 3);
+  });
+
+  it('ships every set of variants within half a dB of its median loudness, with their gains', () => {
+    for (const set of Object.values(samples)) {
+      if (set.files.length < 2) continue;
+      const levels = set.files.map((f) => loudness(Float32Array.from(wavSamples(readFileSync(master(f)))), set.rate) + 20 * Math.log10(encoded[f].gain ?? 1));
+      const middle = median(levels);
+      set.files.forEach((f, i) => {
+        const moved = Math.abs(20 * Math.log10(encoded[f].gain ?? 1));
+        if (moved < mostGain - 0.01) expect(Math.abs(levels[i] - middle), f).toBeLessThan(0.5);
+      });
+    }
   });
 
   it('ships under 3 MB altogether, from masters under 10 MB', () => {

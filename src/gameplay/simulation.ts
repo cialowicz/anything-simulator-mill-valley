@@ -66,6 +66,12 @@ const pullOutRules = { chance: 0.04, near: 70, far: 160 };
 
 /** A hit this hard, m/s, is a crash traffic nearby notices. */
 const crashNotice = 8;
+/**
+ * Crashes heard where they happen (specs/10-sound.md#your-vehicle): faster than `speed` (m/s),
+ * at most one every `gap` s from each vehicle, an aircraft coming down at least `aircraft`, and a
+ * car crushed by a tank at `crush`.
+ */
+export const crashSound = { speed: 4, gap: 0.3, aircraft: 10, crush: 12 };
 
 /** How close you walk up to an officer to ask them along, m. */
 const recruitReach = 1.8;
@@ -546,6 +552,14 @@ export class Simulation {
   /** Blasts this frame, for the effects and sound: `big` a vehicle blowing up, `shell` a tank shell bursting. */
   /** Blasts this frame; `remote`, an NPC car the server blew up (everyone sees it from the snapshots). */
   readonly blasts: { at: V3; time: number; big?: boolean; shell?: boolean; remote?: boolean }[] = [];
+  /** Crashes to hear where they happen, other than your own car's (that's `impact`); the game takes them. */
+  readonly crashes: { x: number; y: number; z: number; impact: number; time: number }[] = [];
+  /** When each vehicle last made a crash heard. */
+  private crashHeard = new WeakMap<VehicleEntry, number>();
+  /** Aircraft already heard coming down. */
+  private downHeard = new WeakSet<VehicleEntry>();
+  /** What your car ran into this frame: that crash is yours. */
+  private yourHits = new Set<VehicleEntry>();
   /** Hulls landing back on the water from a jump since the renderer last took them: `speed` m/s down, `width` m across. */
   readonly splashes: { x: number; y: number; z: number; speed: number; width: number }[] = [];
   /** The mounted weapon clicked empty since the renderer last looked. */
@@ -4607,6 +4621,8 @@ export class Simulation {
     // A tank on the move knocks down the trees in front of it.
     if (c) this.fellAhead(c);
     const hits = new Map<VehicleEntry, { speed: number; point: V3; normal: V3 }>();
+    const heard = new Map<VehicleEntry, { speed: number; point: V3 }>();
+    this.yourHits.clear();
     // Boats far from you float on calm water, and soon sleep, until you come near.
     const me = this.active;
     for (const e of this.vehicles) {
@@ -4626,8 +4642,16 @@ export class Simulation {
         if (!(p instanceof Car) || !p.contact || p.impact <= damageRules.free) continue;
         if (p.impact > (hits.get(e)?.speed ?? 0)) hits.set(e, { speed: p.impact, ...p.contact });
       }
+      // The strongest hit on every other car and boat, to hear.
+      for (const e of this.vehicles) {
+        const p = e.physics;
+        if (p instanceof Plane || !p.contact || p.impact <= crashSound.speed || (e === c && p instanceof Car)) continue;
+        if (p.impact > (heard.get(e)?.speed ?? 0)) heard.set(e, { speed: p.impact, point: p.contact.point });
+      }
     }
     for (const [e, hit] of hits) this.damage(e, hit);
+    for (const [e, hit] of heard) if (!this.yourHits.has(e)) this.heardCrash(e, hit.point, hit.speed);
+    this.hearAircraftDown();
     this.stirWater();
     this.stepCargo(dt);
     if (c && this.mode === c.id && !this.riding(c)) {
@@ -5005,7 +5029,10 @@ export class Simulation {
         if (this.crush(list[i], list[j]) || this.crush(list[j], list[i])) continue;
         const [mover, other] = a.body.sleeping ? [b, a] : [a, b];
         const impact = Vehicle.collide(mover, other);
-        if (c && (c.physics === a || c.physics === b)) this.frameImpact = Math.max(this.frameImpact, impact);
+        if (c && (c.physics === a || c.physics === b)) {
+          this.frameImpact = Math.max(this.frameImpact, impact);
+          if (impact > 0 && c.physics instanceof Car) this.yourHits.add(c === list[i] ? list[j] : list[i]);
+        }
       }
     }
     if (c && (this.npcs || this.monsters || this.others)) {
@@ -5023,6 +5050,8 @@ export class Simulation {
           if (box.crushed) continue;
           if (Vehicle.touches(c.physics, box)) {
             box.crush();
+            const at = box.circles[0];
+            if (at) this.heardCrash(null, new V3(at.x, b.position.y, at.z), crashSound.crush);
             continue;
           }
         }
@@ -5036,7 +5065,38 @@ export class Simulation {
     for (const e of this.wanted?.pursuers ?? []) {
       const b = e.physics.body;
       if (b.sleeping) continue;
-      for (const box of this.npcs?.obstacles(b.position.x, b.position.z, 12) ?? []) if (Vehicle.collide(e.physics, box) > 0.5) box.onHit?.(b.position);
+      for (const box of this.npcs?.obstacles(b.position.x, b.position.z, 12) ?? []) {
+        const impact = Vehicle.collide(e.physics, box);
+        if (impact > 0.5) box.onHit?.(b.position);
+        if (impact > crashSound.speed) this.heardCrash(e, b.position, impact);
+      }
+    }
+  }
+
+  /**
+   * A crash to hear at `at`, from vehicle `e` (null for the town's own cars): at most one every
+   * 0.3 s from each, and one for two vehicles hitting each other.
+   */
+  private heardCrash(e: VehicleEntry | null, at: V3, impact: number) {
+    if (e) {
+      if (this.time - (this.crashHeard.get(e) ?? -Infinity) < crashSound.gap) return;
+      this.crashHeard.set(e, this.time);
+    }
+    if (this.crashes.some((k) => k.time === this.time && Math.hypot(k.x - at.x, k.z - at.z) < 4)) return;
+    this.crashes.push({ x: at.x, y: at.y, z: at.z, impact, time: this.time });
+    if (this.crashes.length > 16) this.crashes.shift();
+  }
+
+  /** An aircraft coming down, yours or not, is heard once where it lies. */
+  private hearAircraftDown() {
+    for (const e of this.vehicles) {
+      const p = e.physics;
+      if (!(p instanceof Plane)) continue;
+      if (!p.crashed) this.downHeard.delete(e);
+      else if (!this.downHeard.has(e)) {
+        this.downHeard.add(e);
+        this.heardCrash(e, p.body.position, Math.max(crashSound.aircraft, p.impact));
+      }
     }
   }
 
@@ -5056,6 +5116,7 @@ export class Simulation {
     if (!this.moving(crusher) || !Vehicle.touches(crusher.physics, victim.physics)) return false;
     victim.crushed = true;
     victim.condition = 0;
+    this.heardCrash(victim, victim.physics.body.position, crashSound.crush);
     if (victim.physics instanceof Car) victim.physics.power = enginePower(0);
     return true;
   }
