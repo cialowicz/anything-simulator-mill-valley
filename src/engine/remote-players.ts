@@ -59,9 +59,9 @@ function heldCarPose(game: Simulation): { hc?: { m: string; p: [number, number, 
 }
 
 /** On horseback: which horse, how fast, and facing its way. */
-function horsePose(game: Simulation): { yaw?: number; hr?: [number, number] } {
+function horsePose(game: Simulation): { yaw?: number; hr?: [number, number, 0 | 1, number] } {
   const h = game.horses?.riding;
-  return h && !game.walker.tumble ? { yaw: h.yaw, hr: [game.horses!.horses.indexOf(h), r2(Math.max(-10, Math.min(30, h.speed)))] } : {};
+  return h && !game.walker.tumble ? { yaw: h.yaw, hr: [game.horses!.horses.indexOf(h), r2(Math.max(-10, Math.min(30, h.speed))), h.state === 'buck' ? 1 : 0, Math.round((h.gait ?? 0) * 1000) / 1000] } : {};
 }
 
 /** A rider's aim with the pistol out: turned from the way they head, and pitched. */
@@ -544,7 +544,7 @@ export class RemotePlayers implements Rides {
       // On horseback: your copy of their horse goes where they have it, them in its saddle.
       const horse = p.hr && !p.tq ? this.horses?.horses[p.hr[0]] : undefined;
       if (horse && p.hr && horse !== this.horses!.riding) {
-        this.horses!.remote(horse.id, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, speed: p.hr[1] });
+        this.horses!.remote(horse.id, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, speed: p.hr[1], buck: p.hr[2] === 1, gait: p.hr[3] });
         const seat = this.saddle(horse.id);
         if (seat) return r.walker.astride(dt, seat.point, seat.rotation, this.riderGun(r, p.ga));
       }

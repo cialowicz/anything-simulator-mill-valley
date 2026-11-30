@@ -102,8 +102,11 @@ export interface FootPose {
   bn?: 1;
   /** An emote playing: wave, point, cheer or hands up. */
   em?: Emote;
-  /** On horseback: the horse's place in the herd's roster and its speed (specs/44-horses.md#on-the-home-network); `yaw` is the horse's. */
-  hr?: [number, number];
+  /**
+   * On horseback: the horse's place in the herd's roster, its speed, whether it's bucking (1),
+   * and its gait phase (0–1) (specs/44-horses.md#on-the-home-network); `yaw` is the horse's.
+   */
+  hr?: [number, number] | [number, number, 0 | 1, number];
   /** Held by something in the shared town: what it is and its number (specs/31-multiplayer.md#held-players). */
   gb?: [string, number];
   /** Creeping quietly; hidden in a shelter (1 a hut, 2 up a tower) (specs/45-mesozoic-mountain.md). */
@@ -287,8 +290,13 @@ function parseKind(v: unknown): NetPose | null {
       ...(o.sh === 1 || o.sh === 2 ? { sh: o.sh } : {}),
       ...(o.bt === 1 || o.bt === 2 ? { bt: o.bt } : {}),
       ...(o.bn === 1 ? { bn: 1 as const } : {}),
-      ...(Array.isArray(o.hr) && o.hr.length === 2 && Number.isInteger(o.hr[0]) && within(o.hr[0], 0, 31) && within(o.hr[1], -10, 30)
-        ? { hr: [o.hr[0] as number, o.hr[1] as number] as [number, number] }
+      ...(Array.isArray(o.hr) && (o.hr.length === 2 || o.hr.length === 4) && Number.isInteger(o.hr[0]) && within(o.hr[0], 0, 31) && within(o.hr[1], -10, 30)
+        ? {
+            hr:
+              o.hr.length === 4 && (o.hr[2] === 0 || o.hr[2] === 1) && within(o.hr[3], 0, 1)
+                ? ([o.hr[0] as number, o.hr[1] as number, o.hr[2], o.hr[3] as number] as [number, number, 0 | 1, number])
+                : ([o.hr[0] as number, o.hr[1] as number] as [number, number]),
+          }
         : {}),
       ...(Array.isArray(o.gb) && o.gb.length === 2 && typeof o.gb[0] === 'string' && /^[a-z]{1,16}$/.test(o.gb[0]) && Number.isInteger(o.gb[1]) && within(o.gb[1], 0, 1e9)
         ? { gb: [o.gb[0], o.gb[1] as number] as [string, number] }

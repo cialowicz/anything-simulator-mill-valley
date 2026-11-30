@@ -8,7 +8,8 @@ import { Forest } from '../world/trees';
 import { ParkObstacles, layOutParks } from '../world/parks';
 import { skyAt } from '../gameplay/sky';
 import { spanOf, specs, type ModelId } from '../gameplay/vehicles';
-import { townSystems } from '../gameplay/town-setup';
+import { horseHerd, townSystems } from '../gameplay/town-setup';
+import type { Horses } from '../gameplay/horses';
 import { arenaGeometry } from '../gameplay/arena';
 import { StoryWorld } from '../gameplay/story-world';
 import { storyMap } from '../gameplay/story-map';
@@ -66,7 +67,7 @@ export interface TownHostOptions {
 }
 
 export class TownHost {
-  readonly systems: ReturnType<typeof townSystems>;
+  readonly systems: ReturnType<typeof townSystems> & { horses: Horses | null };
   /** What things did once lately, sent with every snapshot for half a second. */
   private readonly events = new EventBuffer(0.5);
   /** Co-op: the story's monsters, for the party. */
@@ -100,12 +101,16 @@ export class TownHost {
     const parks = layOutParks(world);
     const parkSolid = new ParkObstacles(parks, (x, z) => world.terrain.heightAt(x, z));
     world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r)];
-    this.systems = townSystems(world, {
-      cars: townHostRules.cars,
-      people: townHostRules.people,
-      benches: parks.pieces.filter((p) => p.kind === 'bench').map(({ x, z, yaw }) => ({ x, z, yaw })),
-      night: () => skyAt(this.hour).lightsOn,
-    });
+    this.systems = {
+      ...townSystems(world, {
+        cars: townHostRules.cars,
+        people: townHostRules.people,
+        benches: parks.pieces.filter((p) => p.kind === 'bench').map(({ x, z, yaw }) => ({ x, z, yaw })),
+        night: () => skyAt(this.hour).lightsOn,
+      }),
+      // Horse Hill's herd, everyone's (specs/44-horses.md#on-the-home-network).
+      horses: horseHerd(world),
+    };
     this.kinds = [...Object.values(townKinds(this.systems)), ...(options.extra?.(this.systems) ?? [])];
     this.state = new SharedState({ ...blackoutState(), ...options.state });
     const park = world.mesozoic;
@@ -244,6 +249,12 @@ export class TownHost {
         return { id: p.id, x: p.x, z: p.z, sheltered: !!p.hidden, ...(car ? { driving: Math.abs(p.speed) } : {}) };
       }),
     );
+    // A horse a player rides goes where their updates have it, bucking under them or not.
+    for (const seat of this.seats.values()) {
+      const p = seat.pose;
+      const h = p.k === 'foot' && p.hr && !p.tq ? s.horses?.horses[p.hr[0]] : undefined;
+      if (h && now - seat.time <= presenceRules.stale && p.k === 'foot' && p.hr) s.horses!.remote(h.id, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, speed: p.hr[1], buck: p.hr[2] === 1, gait: p.hr[3] });
+    }
     for (const k of this.kinds) k.step?.(dt, town);
     // Cars that blew up knock over and damage the NPCs round them; each device hurts its own player.
     for (const b of s.traffic.explosions.splice(0)) {
@@ -327,6 +338,7 @@ export class TownHost {
           s.traffic.alarm(e.x, e.z, e.r);
           // A horn or a shot scares off the island's small hunters.
           s.dinos?.scare(e.x, e.z);
+          s.horses?.alarm(e.x, e.z);
         }
         return;
       case 'menace':
