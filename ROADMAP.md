@@ -218,6 +218,7 @@
   - A swell no longer switches you between swimming and wading at the depth where swimming starts.
   - Biscuit's barks are heard from where he is, a hidden tab goes quiet at once, and turning the landing gear around no longer leaves the first whine running.
   - The pre-commit hook runs the project's own tools rather than npx, and lint skips other sessions' stray build folders and test configs.
+  - A challenge's landing target comes back after the iPad resets its graphics.
 
 ## In progress
 
