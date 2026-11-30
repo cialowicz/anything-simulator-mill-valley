@@ -118,10 +118,12 @@ Second round (2026-11-30): wildlife and monster sounds as events, with their hea
 
 Third round (2026-11-30): sea life (`db668bb`) and Horse Hill's herd (`8e2e9fd`) run on the server; the park cast is one for everyone, each companion with one player whose device runs them.
 
+Fourth round (2026-11-30): vehicles' brake pedal, rotor spool, engine and lights sent instead of guessed (`8b7be12`); the same recording and pitch everywhere for shared things' sounds (`ec60411`); hits on other players' things in one message.
+
 Still to move, roughly in order of how much players would notice:
 
 6. **Recording variant and pitch** (`audio/samples.ts`), horse calls, crash layers — from the object's key (marked in the lint exceptions).
 7. **Remote vehicles' guessed motion and lights** — rotors spin when landed, brake lamps inferred; send engine-on and brake flags.
-8. **One routed hit message** replacing `hit`, `struck`, `bump`, `crush`, `pvp`, `cop`; and NPC car health on the wire.
+8. **NPC car health on the wire** (hit routing is done: one route per kind of owner, see the design).
 
 Browser tests: the two-player browser suite couldn't be run reliably on this machine under load (see the session notes); the new behavior is covered by in-process two-device unit tests. CI runs the browser suite on push.

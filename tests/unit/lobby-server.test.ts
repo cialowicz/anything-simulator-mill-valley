@@ -550,11 +550,11 @@ describe('matches on the server', () => {
     leo.onEffects = (list) => hits.push(...list);
     // Give the poses a moment to land, then shoot.
     await new Promise((r) => setTimeout(r, 100));
-    sam.send({ t: 'pvp', to: leo.id!, n: 20, push: [3, 0], w: 'pistol' });
+    sam.send({ t: 'hit', to: leo.id!, on: 'player', n: 20, push: [3, 0], w: 'pistol' });
     await until(() => hits.length > 0);
     expect(hits[0]).toEqual({ k: 'shot', by: sam.id, n: 20, push: [3, 0], w: 'pistol' });
     // A bat can't reach 30 m.
-    sam.send({ t: 'pvp', to: leo.id!, n: 34, push: [3, 0], w: 'bat' });
+    sam.send({ t: 'hit', to: leo.id!, on: 'player', n: 34, push: [3, 0], w: 'bat' });
     leo.send({ t: 'down', by: sam.id });
     await until(() => sam.view?.match?.score[sam.id!] === 1);
     expect(sam.chat.at(-1)!.text).toBe('Sam knocked out Leo.');

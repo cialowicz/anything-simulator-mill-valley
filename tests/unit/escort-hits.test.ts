@@ -150,7 +150,7 @@ describe('a town vehicle’s damage on the wire', () => {
 });
 
 describe('the message', () => {
-  const ok = { t: 'cop', to: 'p2', vid: 'police-chase-1', n: 30, push: [2, -1] };
+  const ok = { t: 'hit', to: 'p2', on: 'cruiser', vid: 'police-chase-1', n: 30, push: [2, -1] };
   it('carries a hit on a cruiser to its owner, its numbers in bounds', () => {
     expect(parseClientMessage(JSON.stringify({ ...ok, extra: 1 }))).toEqual(ok);
     expect(parseClientMessage(JSON.stringify({ ...ok, n: 0 }))).toBeNull();
@@ -158,6 +158,12 @@ describe('the message', () => {
     expect(parseClientMessage(JSON.stringify({ ...ok, vid: 'no spaces!' }))).toBeNull();
     expect(parseClientMessage(JSON.stringify({ ...ok, push: [0, 99] }))).toBeNull();
     expect(parseClientMessage(JSON.stringify({ ...ok, to: 7 }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ ...ok, vid: undefined }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ ...ok, on: 'house' }))).toBeNull();
+    // On a player (in a match): with the weapon, no cruiser.
+    const pvp = { t: 'hit', to: 'p2', on: 'player', n: 20, push: [1, 0], w: 'pistol' };
+    expect(parseClientMessage(JSON.stringify(pvp))).toEqual(pvp);
+    expect(parseClientMessage(JSON.stringify({ ...pvp, w: undefined }))).toBeNull();
   });
 });
 

@@ -223,27 +223,27 @@ export function attachLobby(server: Server, options: Options = {}) {
       if (lobby.matchPose(id, m.p, now()) || claimed) share();
       return;
     }
-    if (m.t === 'pvp') {
-      // A hit on another player counts only as the match rules allow, from where the server had them both.
-      const a = poses.get(id)?.p,
-        b = poses.get(m.to)?.p;
-      if (!a || !b || !lobby.hitOk(id, m.to, m.n, m.w, a, b, now())) return;
-      for (const other of connections) if (other.id === m.to) send(other, { t: 'you', list: [{ k: 'shot', by: id, n: m.n, push: m.push, w: m.w }] });
+    if (m.t === 'hit') {
+      // A hit on something another player's device runs, checked from where the server had
+      // them, and passed on to that player alone.
+      const a = poses.get(id)?.p;
+      if (!a || m.to === id) return;
+      if (m.on === 'player') {
+        // On them, in a match: only as the match rules allow.
+        const b = poses.get(m.to)?.p;
+        if (!b || !lobby.hitOk(id, m.to, m.n, m.w, a, b, now())) return;
+        for (const other of connections) if (other.id === m.to) send(other, { t: 'you', list: [{ k: 'shot', by: id, n: m.n, push: m.push, w: m.w }] });
+        return;
+      }
+      // On their chasing cruiser: only one in their latest update, within sight of the shooter.
+      const cruiser = poses.get(m.to)?.es?.find((e) => e.vid === m.vid);
+      if (!cruiser || Math.hypot(a.x - cruiser.x, a.z - cruiser.z) > townNetRules.sight) return;
+      for (const other of connections) if (other.id === m.to) send(other, { t: 'you', list: [{ k: 'cop', by: id, vid: m.vid, n: m.n, push: m.push }] });
       return;
     }
     if (m.t === 'wreck') {
       // A town vehicle damaged while it stood idle: the server keeps the worst anyone saw.
       if (lobby.record(m.vid, { cd: m.cd, ...(m.fi ? { fi: m.fi } : {}), ...(m.bt ? { bt: m.bt } : {}) }, now())) share();
-      return;
-    }
-    if (m.t === 'cop') {
-      // A hit on another player's chasing cruiser: only on one in their latest update, from
-      // within sight of where the server has the shooter, and to that player alone.
-      const a = poses.get(id)?.p,
-        owner = poses.get(m.to);
-      const cruiser = owner?.es?.find((e) => e.vid === m.vid);
-      if (!a || !cruiser || m.to === id || Math.hypot(a.x - cruiser.x, a.z - cruiser.z) > townNetRules.sight) return;
-      for (const other of connections) if (other.id === m.to) send(other, { t: 'you', list: [{ k: 'cop', by: id, vid: m.vid, n: m.n, push: m.push }] });
       return;
     }
     if (m.t === 'help') {
