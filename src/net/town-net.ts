@@ -109,6 +109,8 @@ export interface AnimalNet {
   st: string;
   t: number;
   g: string;
+  /** Its health, where it has one, so a device's own hit counts against the real number. */
+  hp?: number;
 }
 
 export interface MonsterNet {
@@ -123,6 +125,8 @@ export interface MonsterNet {
   t: number;
   dc?: [number, number, number];
   rd?: number[];
+  /** Its health, where it has one, so a device's own hit counts against the real number. */
+  hp?: number;
 }
 
 export interface OfficerNet {

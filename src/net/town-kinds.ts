@@ -166,19 +166,35 @@ function cars(traffic: Traffic) {
 
 /** Deer, coyotes and mountain lions. */
 function animals(wildlife: Wildlife): SharedKind {
+  /** Animals this device hit, by id: until when (its seconds) the server's cry for that hit is left unplayed. */
+  const cried = new Map<number, number>();
   return {
     name: 'animals',
     on: ['animal'],
     range: townNetRules.ranges.wild,
-    pack: (near) => wildlife.animals.filter(near).map((a) => ({ i: a.id, sp: a.species, k: a.kind, x: r2(a.x), y: r2(a.y), z: r2(a.z), h: r3(a.yaw), v: r2(a.speed), st: a.state, t: r2(a.timer), g: a.group.state })),
+    pack: (near) =>
+      wildlife.animals.filter(near).map((a) => ({ i: a.id, sp: a.species, k: a.kind, x: r2(a.x), y: r2(a.y), z: r2(a.z), h: r3(a.yaw), v: r2(a.speed), st: a.state, t: r2(a.timer), g: a.group.state, hp: r2(a.health) })),
     targets: (x, z, range) => wildlife.targets(x, z, range),
+    predict(id, time) {
+      cried.set(id, time + townNetRules.predict);
+      for (const [key, until] of cried) if (until < time) cried.delete(key);
+    },
+    // On the server: their snorts, bites, pounces and cries, for the snapshot's events.
+    drain: () => wildlife.calls.splice(0).map((c) => ({ k: 'animal', i: c.id, e: c.what, x: c.x, z: c.z })),
+    // On a device: a call the server heard, from the animal as drawn here, unless this device's own hit already cried.
+    heard(e, time) {
+      if ((cried.get(e.i) ?? -Infinity) > time) return;
+      const a = wildlife.animals.find((q) => q.id === e.i);
+      if (!a || (e.e !== 'alarm' && e.e !== 'attack' && e.e !== 'hurt')) return;
+      wildlife.calls.push({ species: a.species, what: e.e, x: a.x, z: a.z, id: a.id });
+    },
     mirror(list) {
       mirrorById(
         wildlife.animals,
         list as AnimalNet[],
         (n) => blankAnimal(n.i, n.sp as Species, n.k as AnimalKind),
         (a, n) => {
-          Object.assign(a, { x: n.x, y: n.y, z: n.z, yaw: n.h, speed: n.v, state: n.st as AnimalState, timer: n.t });
+          Object.assign(a, { x: n.x, y: n.y, z: n.z, yaw: n.h, speed: n.v, state: n.st as AnimalState, timer: n.t, health: n.hp ?? a.health });
           a.group.state = n.g as Group['state'];
         },
       );
@@ -188,6 +204,7 @@ function animals(wildlife: Wildlife): SharedKind {
     clear() {
       wildlife.animals.length = 0;
       wildlife.groups.length = 0;
+      cried.clear();
     },
   };
 }
@@ -198,9 +215,17 @@ function monsters(system: Monsters): SharedKind {
     name: 'monsters',
     on: ['monster'],
     range: townNetRules.ranges.wild,
-    pack: (near) => system.monsters.filter(near).map((m) => ({ i: m.id, k: m.kind, x: r2(m.x), y: r2(m.y), z: r2(m.z), h: r3(m.yaw), v: r2(m.speed), st: m.state, t: r2(Math.min(m.timer, 1e6)), ...dollNet(m.doll) })),
+    pack: (near) =>
+      system.monsters.filter(near).map((m) => ({ i: m.id, k: m.kind, x: r2(m.x), y: r2(m.y), z: r2(m.z), h: r3(m.yaw), v: r2(m.speed), st: m.state, t: r2(Math.min(m.timer, 1e6)), hp: r2(m.health), ...dollNet(m.doll) })),
     targets: (x, z, range) => system.targets(x, z, range),
     remoteId: (id) => (id < serverMonster ? null : id - serverMonster),
+    // On the server: their attacks, for the snapshot's events.
+    drain: () => system.events.splice(0).map((e) => ({ k: 'monster', i: e.id, e: 'attack', x: e.x, z: e.z })),
+    // On a device: an attack, from the monster as drawn here.
+    heard(e) {
+      const m = system.monsters.find((q) => q.id === serverMonster + e.i);
+      if (m && e.e === 'attack') system.events.push({ kind: m.kind, x: m.x, z: m.z, id: m.id });
+    },
     mirror(list) {
       const story = system.monsters.filter((m) => m.tag);
       const have = new Map(system.monsters.filter((m) => !m.tag).map((m) => [m.id, m]));
@@ -214,7 +239,7 @@ function monsters(system: Monsters): SharedKind {
         const id = serverMonster + n.i;
         let m = have.get(id);
         if (!m || m.kind !== n.k) m = blankMonster(id, n.k as MonsterKind);
-        Object.assign(m, { x: n.x, y: n.y, z: n.z, yaw: n.h, speed: n.v, state: n.st as MonsterState, timer: n.t, doll: doll(1.8, n.dc, n.rd) });
+        Object.assign(m, { x: n.x, y: n.y, z: n.z, yaw: n.h, speed: n.v, state: n.st as MonsterState, timer: n.t, health: n.hp ?? m.health, doll: doll(1.8, n.dc, n.rd) });
         system.monsters.push(m);
         system.groups.push(m.group);
       }

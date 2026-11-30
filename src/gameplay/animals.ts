@@ -33,6 +33,8 @@ export interface Call {
   what: 'alarm' | 'attack' | 'hurt';
   x: number;
   z: number;
+  /** The animal's number, for the shared town's events. */
+  id: number;
 }
 
 export interface Animal {
@@ -328,7 +330,7 @@ export class Wildlife {
   }
 
   private call(a: Animal, what: Call['what']) {
-    this.calls.push({ species: a.species, what, x: a.x, z: a.z });
+    this.calls.push({ species: a.species, what, x: a.x, z: a.z, id: a.id });
     // Nobody collects them in a headless game; keep only the latest.
     if (this.calls.length > 32) this.calls.shift();
   }
