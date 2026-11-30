@@ -95,7 +95,9 @@ describe('the real Mill Valley map', () => {
       }
     }
     expect(longest).toBeLessThan(30);
-  }, 180_000);
+    // Seeded, so the outcome never varies; only its time does, and the pre-commit hook runs it
+    // beside every other test (180 s ran out under load).
+  }, 420_000);
 
   it('has a spawn spot on the sidewalk outside Tam Valley Elementary', () => {
     const school = world.pois.find((p) => p.kind === 'school' && p.name === 'Tamalpais Valley Elementary School')!;
