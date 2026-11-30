@@ -108,7 +108,7 @@ describe('the Hercules on the ground', () => {
 });
 
 import { hold, testGame } from './helpers';
-import type { Simulation } from '../../src/gameplay/simulation';
+import { chuteRules, type Simulation } from '../../src/gameplay/simulation';
 
 /** The Hercules parked facing north at the origin (its ramp toward +z), and a sedan behind it. */
 function apron(options: { carZ?: number; carX?: number; carYaw?: number; ramp?: boolean } = {}) {
@@ -421,6 +421,42 @@ describe('jumping with the parachute', () => {
     game.walker.vy = -20;
     hold(game, [], 2);
     expect(game.knockedOut).toBeGreaterThan(0);
+  });
+
+  // Out of a plane skimming the ground at 70 m/s, you landed standing; out of a car at 15 m/s
+  // you were hurt. The ground is as hard sideways as it is from above.
+  it('hurts and tumbles you landing fast sideways without a canopy, as jumping out of a car would', () => {
+    const land = (vx: number) => {
+      const game = apron({ ramp: false });
+      // Out on open ground, clear of the plane and the cars.
+      Object.assign(game.walker, { x: 60, z: -60, yaw: -Math.PI / 2 });
+      game.walker.fall = { vx, vz: 0, opened: false, open: 0 };
+      game.walker.y = game.world.ground(game.walker.x, game.walker.z, 1e4).y + 0.5;
+      game.walker.vy = -4;
+      hold(game, [], 0.5);
+      return game;
+    };
+    const slow = land(3);
+    expect(slow.health).toBe(100);
+    expect(slow.walker.tumble).toBeNull();
+    const fast = land(15);
+    // As leaving a car at 15 m/s: 0.45 × (15 − 4)² ≈ 54.
+    expect(fast.health).toBeLessThan(50);
+    expect(fast.health).toBeGreaterThan(40);
+    expect(fast.walker.tumble).not.toBeNull();
+    expect(land(70).knockedOut).toBeGreaterThan(0);
+  });
+
+  it('lets you land at a full canopy’s fastest glide unhurt', () => {
+    const game = apron({ ramp: false });
+    // Facing east, gliding east: forward is (−sin yaw, −cos yaw).
+    Object.assign(game.walker, { x: 60, z: -60, yaw: -Math.PI / 2 });
+    game.walker.fall = { vx: chuteRules.fast, vz: 0, opened: true, open: 1 };
+    game.walker.y = game.world.ground(game.walker.x, game.walker.z, 1e4).y + 0.5;
+    game.walker.vy = -chuteRules.descent;
+    hold(game, ['KeyW'], 0.5);
+    expect(game.walker.fall).toBeNull();
+    expect(game.health).toBe(100);
   });
 
   describe('onto a rooftop', () => {

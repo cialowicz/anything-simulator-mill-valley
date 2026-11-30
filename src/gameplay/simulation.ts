@@ -210,6 +210,8 @@ export const chuteRules = {
   terminal: 53.6448,
   /** Landing harder than this without a full canopy knocks you out, m/s. */
   hard: 12,
+  /** Landing faster than this sideways, short of a full canopy, hurts as jumping out of a car does, m/s. */
+  run: 4,
 };
 
 export interface VehicleEntry {
@@ -2252,6 +2254,10 @@ export class Simulation {
       return;
     }
     const impact = -w.vy;
+    // The ground is as hard sideways as from above: past a run's speed (or a full canopy's
+    // fastest glide), landing hurts as jumping out of a car at that speed does.
+    const sideways = Math.hypot(f.vx, f.vz);
+    const safe = f.open >= 1 ? chuteRules.fast + 1 : chuteRules.run;
     w.fall = null;
     w.airborne = false;
     w.vy = 0;
@@ -2263,6 +2269,9 @@ export class Simulation {
     if (!wet && impact > chuteRules.hard) {
       this.tumble(new V3(f.vx, -impact, f.vz), 'flop');
       this.hurt(healthRules.max * 2);
+    } else if (!wet && sideways > safe) {
+      this.tumble(new V3(f.vx, 1.5, f.vz));
+      this.hurt(0.45 * (sideways - safe) ** 2);
     }
   }
 
