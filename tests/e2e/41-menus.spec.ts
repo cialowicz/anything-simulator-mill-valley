@@ -102,3 +102,20 @@ test('a map that cannot be downloaded says so and offers to try again; an error 
   await page.getByRole('button', { name: 'Dismiss' }).click();
   await expect(page.getByRole('alert')).toBeHidden();
 });
+
+test('pausing puts the focus on Resume, and the journal on its Close button, so the keyboard can carry on', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await page.clock.fastForward(300);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#menu')).toBeVisible();
+  await expect(page.locator('#play')).toBeFocused();
+  await expect(page.locator('#play')).toContainText('Resume');
+  // Back in, then the journal.
+  await page.locator('#play').click();
+  await expect(page.locator('#hud')).toBeVisible();
+  await page.keyboard.press('j');
+  await page.clock.fastForward(100);
+  await expect(page.locator('#journal')).toBeVisible();
+  await expect(page.locator('#journal-close')).toBeFocused();
+});

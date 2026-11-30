@@ -23,6 +23,7 @@ The start menu, the pause menu, and the screen you see while the game loads.
 
 - Pausing shows the same menu as a pause menu: the eyebrow says **Paused**, the title is smaller, the intro says so, and **Play** becomes **Resume**. Things only for starting (where you start) are gone, and the places to jump to are in **Travel**.
 - On a touch screen the ❚❚ button pauses, as before.
+- **Focus.** Pausing puts the keyboard focus on **Resume**, so Enter goes back in. The journal opens with its **Close** button focused, and the garage and the character creator with their **Done** buttons, so Enter or Space closes them.
 - Closing a conversation, the journal or the garage goes back to the game once the mouse is captured (or the touch controls are back). If the browser refuses the mouse, the game stays paused behind the menu, rather than running there unseen.
 
 ## Loading
@@ -45,4 +46,5 @@ The start menu, the pause menu, and the screen you see while the game loads.
 | Failures (`startup.test.ts`) | A failed, short or damaged download blames the connection; a browser without gzip streams is called too old; a graphics failure names WebGL 2; anything else is quoted briefly. The browser's own noise during play isn't reported. |
 | Failures (e2e, `41-menus.spec.ts`) | With the map's download cut off, the line says so and **Try again** shows. An error thrown during play raises the banner, and **Dismiss** removes it. |
 | Loading (e2e, `41-menus.spec.ts`) | Loading the game, the bar only moves forward, passes between 10% and 75% during the download, ends at 100%, and the line says how many of how many MB, then each stage, then **Ready to play**, with the bar gone. |
+| Focus (e2e, `41-menus.spec.ts`) | Pausing with Esc leaves Resume focused; the journal opens with Close focused. |
 | Menu text (`tests/unit/menu-text.test.ts`) | Controls has the seven groups and names each bound key next to what it does; the intro mentions Bolinas and no longer offers only the pickup race. |

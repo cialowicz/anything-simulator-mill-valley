@@ -272,6 +272,7 @@
   - [Bailing out low and fast](specs/27-cargo-plane.md) hurts: the ground is as hard sideways as from above, as when you jump out of a moving car.
   - [Sirens](specs/06-living-town.md#pulling-over) no longer stop cars on parallel streets, and cross traffic at the junction ahead now stops for them.
   - [The story](specs/22-story.md): Gear Up waits for you to be in an armed vehicle (tanks and Humvees count; heroes talk to Dee), and a knockout at the school or the nest wakes you by your car or whoever sent you, not downtown.
+  - [Menus](specs/41-menus.md#the-pause-menu): pausing puts the focus on Resume, so Enter goes back in, and the journal, garage and creator open with Close or Done focused.
 
 ## In progress
 
