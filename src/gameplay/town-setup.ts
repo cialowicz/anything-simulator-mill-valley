@@ -13,6 +13,7 @@ import { Horses, type HorseStorage } from './horses';
 import { grazingGround } from '../world/stable';
 import { onIsland } from '../world/mesozoic';
 import { Dinosaurs } from './dinosaurs';
+import { SeaLife } from './sealife';
 
 /** What the ground is at (x, z), for animals and monsters. */
 export function habitatOf(world: MillValley) {
@@ -98,5 +99,7 @@ export function townSystems(world: MillValley, options: TownOptions) {
   const police = new PoliceForce(station?.posts ?? [], (x, z) => world.terrain.heightAt(x, z));
   // Mesozoic Mountain's dinosaurs (specs/45-mesozoic-mountain.md#dinosaurs).
   const dinos = world.mesozoic ? new Dinosaurs(world.mesozoic, world, { seed: 45 }) : null;
-  return { traffic, control, habitat, wildlife, monsters, police, station, dinos };
+  // Fish, sharks, rays, seals and crabs in the bay around the players (specs/20-water.md).
+  const sealife = new SeaLife(world, (x, z) => world.waterLevel - world.terrain.heightAt(x, z), { seed: 12 });
+  return { traffic, control, habitat, wildlife, monsters, police, station, dinos, sealife };
 }

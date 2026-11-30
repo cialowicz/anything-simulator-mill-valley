@@ -320,6 +320,7 @@ Each update a device sends carries what its player did since the last one. The s
 | Claiming (`lobby.test.ts`) | A player who gets into the Maluch claims it; another player can't drive it while it's claimed. Getting out frees it and keeps where it was left; a player who joins later is told. |
 | Kept state (`lobby.test.ts`, `vehicle-records.test.ts`, `escort-hits.test.ts`) | A vehicle left burning at 35% is kept so; idle damage keeps only the worst seen, none while someone drives it; a record goes after 10 minutes untouched. Damage done here to an idle town vehicle is noted for the server, but not to the one you drive. A record lowers condition, sets it burning, or leaves a charred shell without a blast, and never mends; a kept vehicle doesn't go home out of sight. One player's report reaches the other's view through the server. |
 | Events (`objects.test.ts`, `object-events.test.ts`) | A hurt cry goes out with the snapshots for half a second and only to players within range; a device plays it once, from the person who cried, though several snapshots carry it, and not at all if its own hit already cried. |
+| Sea life (`object-events.test.ts`) | Out in the bay, the creatures the server has around a swimmer are the ones their device draws, in the same places; a hit from the device knocks one out at the server, and the device draws it knocked out. |
 | Wildlife and monsters (`object-events.test.ts`) | A deer's hurt cry reaches the device once, and not at all from a hit the device made itself; a zombie's attack reaches the device, from the zombie as drawn there; a coyote's and a brute's health come through. |
 | Ambient calls (`objects.test.ts`, `dog-sync.test.ts`) | Two devices drawing at different frame rates hear the same dogs bark at the same moments over two minutes, and only dogs within reach. |
 | No dice in what's drawn (lint) | `Math.random` in `src/engine` or `src/audio` fails the lint, but for the purely local touches that say why. |
@@ -334,12 +335,12 @@ Each update a device sends carries what its player did since the last one. The s
 
 ## Kinds of things in the shared town
 
-The shared town is built from a list of kinds of things, so that something new, such as [Mesozoic Mountain](45-mesozoic-mountain.md)'s dinosaurs, is shared without changing the networking. Horses and sea creatures aren't on the list: each device still runs its own.
+The shared town is built from a list of kinds of things, so that something new, such as [Mesozoic Mountain](45-mesozoic-mountain.md)'s dinosaurs, is shared without changing the networking. Horses aren't on the list yet: each device still runs its own.
 
 ### Kinds
 
 - **One description per kind** (`kinds.ts`): its name, which hits are its own, how far from a player it's sent, how its things are packed for the wire and written back on a device, and what a shot can hit. Optionally: a step on the server, something to do on a device after mirroring (your vehicle running into one), and where on each thing a held player hangs.
-- **Today's kinds** (townspeople and their dogs, cars, animals, monsters, officers) are the list in `town-kinds.ts`. A new one is added to that list.
+- **Today's kinds** (townspeople and their dogs, cars, animals, monsters, officers, dinosaurs, sea life) are the list in `town-kinds.ts`. A new one is added to that list.
 - The snapshot, blending, mirroring, clearing, hit routing and blasts work from the list. What only traffic does (taking a car, bumping or crushing it, alarms, aiming, sirens) stays as it is. Airplanes, which are matched by their order, stay as they are.
 
 ### The same sights and sounds everywhere

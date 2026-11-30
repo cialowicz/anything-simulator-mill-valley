@@ -216,3 +216,42 @@ describe('wildlife and monsters', () => {
     expect(t.device.monsters.monsters.find((m) => m.id === serverMonster + brute.id)!.health).toBe(30);
   });
 });
+
+describe('sea life in the shared town', () => {
+  /** A spot out in the bay at least 5 m deep, for Sam to swim at. */
+  const bay = (t: ReturnType<typeof town>) => {
+    for (let x = 1400; x < 4600; x += 50)
+      for (let z = 1200; z < 3800; z += 50) if (t.h.world.waterLevel - t.h.world.terrain.heightAt(x, z) > 5) return { x, z };
+    throw new Error('no bay');
+  };
+
+  it('is the server’s: what swims around a player there is what their device draws', () => {
+    const t = town();
+    const at = bay(t);
+    const swimmer = { ...t.sam, x: at.x, z: at.z, y: t.h.world.waterLevel - 1.25, swim: true };
+    t.run(3, swimmer);
+    const server = t.h.systems.sealife.creatures;
+    expect(server.length).toBeGreaterThan(10);
+    t.sync();
+    const here = t.device.sealife.creatures;
+    expect(here.map((c) => c.id).sort()).toEqual(server.filter((c) => Math.hypot(c.x - at.x, c.z - at.z) <= 260).map((c) => c.id).sort());
+    const c = server[0];
+    const mine = here.find((q) => q.id === c.id)!;
+    expect([mine.kind, Math.round(mine.x), Math.round(mine.z)]).toEqual([c.kind, Math.round(c.x), Math.round(c.z)]);
+  });
+
+  it('is knocked out at the server by a hit from a device, and drawn knocked out there', () => {
+    const t = town();
+    const at = bay(t);
+    const swimmer = { ...t.sam, x: at.x, z: at.z, y: t.h.world.waterLevel - 1.25, swim: true };
+    t.run(3, swimmer);
+    t.sync();
+    const shark = t.device.sealife.creatures.find((c) => c.kind !== 'fish')!;
+    t.h.pose('sam', { ...swimmer, x: shark.x + 5, z: shark.z }, t.now());
+    t.h.event('sam', { k: 'hit', on: 'sea', id: shark.id, dmg: 20, push: [2, 0], at: [shark.x, shark.y + 0.2, shark.z], melee: false, w: 'pistol' });
+    expect(t.h.systems.sealife.creatures.find((c) => c.id === shark.id)!.down).toBeGreaterThan(0);
+    t.run(0.2, { ...swimmer, x: shark.x + 5, z: shark.z });
+    t.sync();
+    expect(t.device.sealife.creatures.find((c) => c.id === shark.id)!.down).toBeGreaterThan(0);
+  });
+});

@@ -94,6 +94,7 @@ Every boat and floatplane moving on the water leaves a V-shaped wake behind it. 
 
 - **Sea life** lives around you whenever you're near the water. There are fish schools of 10–20, leopard sharks, bat rays, harbor seals and crabs, all in water at least 2 m deep. Fish scatter from a diver within 4 m, and seals come up for air. None of them hurt you. Nothing turns up closer than 60 m to you.
 - **Hitting sea life.** Shots, swings and blasts reach them under water. A hit creature is knocked out for 15 s: fish, sharks, rays and seals go limp, roll belly-up and drift up to just under the surface, and a crab flips onto its back where it is. Then it rights itself and swims (or scuttles) off, a fish back to its school. Hitting a knocked-out one again starts its 15 s over.
+- **In the shared town** the server runs the sea life around every player: everyone sees the same fish, sharks, rays, seals and crabs in the same places, and the same ones knocked out ([multiplayer](31-multiplayer.md#kinds-of-things-in-the-shared-town)).
 - **Reefs and kelp:** rocky reefs with sea stars and anemones, and swaying kelp, grow on the floor wherever it's deeper than 3 m, placed per 20 m cell from a seed.
 - **A sunken sailboat** lies on the floor in the middle of the bay, ready to explore.
 
