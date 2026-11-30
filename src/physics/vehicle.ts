@@ -357,7 +357,10 @@ export abstract class Vehicle {
     this.collideBuildings(world);
     for (const w of this.wheels) w.follow(this.body);
     // Fall asleep when left alone and still, so parked vehicles never creep.
-    const still = this.body.velocity.length() < 0.06 && this.body.angular.length() < 0.06;
+    // On its side or roof the body's grip holds it only by sliding, so it settles into a slow
+    // pivot rather than stopping dead: let that count as still, or it creeps downhill for good.
+    const onBody = this.hullContact && !this.wheels.some((w) => w.contact);
+    const still = this.body.velocity.length() < (onBody ? 0.15 : 0.06) && this.body.angular.length() < (onBody ? 0.2 : 0.06);
     this.stillTime = !this.driven && still ? this.stillTime + dt : 0;
     if (this.stillTime > 1 && this.resting()) {
       this.body.sleeping = true;
@@ -366,9 +369,9 @@ export abstract class Vehicle {
     }
   }
 
-  /** True when held up by something (wheels on the ground), so it may fall asleep when still. */
+  /** True when held up by something (wheels, or the body on its side or roof), so it may fall asleep when still. */
   protected resting() {
-    return this.wheels.some((w) => w.contact);
+    return this.hullContact || this.wheels.some((w) => w.contact);
   }
 
   /** True while any hull point is under the water. */
@@ -419,7 +422,8 @@ export abstract class Vehicle {
       const fn = Math.max(0, k * depth - c * vn);
       const vt = v.reject(hit.normal);
       const st = vt.length();
-      const friction = st > 1e-6 ? vt.scale((-0.6 * fn * Math.min(1, st / 0.4)) / st) : new V3();
+      // Full grip from a crawl up, so a car on its roof holds on a slope rather than creeping.
+      const friction = st > 1e-6 ? vt.scale((-0.6 * fn * Math.min(1, st / 0.05)) / st) : new V3();
       b.applyForce(hit.normal.scale(fn).add(friction), w);
     }
   }

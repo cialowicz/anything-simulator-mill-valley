@@ -697,7 +697,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // R in a car races the time trial again (on foot it reloads, in input.ts).
   extraKeys.KeyR = () => {
     // A capsized boat turns back upright (specs/40-watercraft.md#riding).
-    if (!game.paused && !game.rightBoat()) activities.retry(game);
+    // So does a car on its side or roof (specs/04-driving-physics.md).
+    if (!game.paused && !game.rightBoat() && !game.rightCar()) activities.retry(game);
   };
   hud.retry = () => !activities.running && activities.canRetry(game);
   // A flight challenge's results card, while it shows (specs/43-flight-challenges.md#scoring).
