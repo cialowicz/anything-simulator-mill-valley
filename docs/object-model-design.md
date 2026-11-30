@@ -111,8 +111,8 @@ interface ObjectKind<T> {
 
 Then stop, measure, and list what's left to move.
 
-## Open questions for you
+## Decisions (2026-11-29)
 
-1. **Ambient sounds from a shared hash** (no bandwidth, same everywhere) rather than sent as events. OK?
-2. **Waves and look-at aim at the nearest player** rather than each player seeing them aimed at themselves. OK?
-3. **Idle town vehicles kept by the server as records** (damage and resting place travel with them; physics only near players). OK, or should idle vehicles stay per device for now?
+1. **Ambient sounds come from a shared hash** of the object's key and the shared clock: nothing sent, the same everywhere.
+2. **Waves and look-at aim at the nearest player**, so everyone sees the same person waved at.
+3. **The server keeps idle town vehicles as records** (damage and resting place), handed over in full on claim and release; physics only near players.

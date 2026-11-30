@@ -13,7 +13,7 @@ import type { Dino, Dinosaurs, DinoState } from '../gameplay/dinosaurs';
 import type { DinoSpecies } from '../world/models/dinosaurs';
 import type { AnimalKind } from '../world/models';
 import { mirrorById, type SharedKind } from './kinds';
-import { benchPhases, townNetRules, type AnimalNet, type CarNet, type EntityNet, type MonsterNet, type OfficerNet, type PersonNet } from './town-net';
+import { benchPhases, townNetRules, type AnimalNet, type CarNet, type EntityNet, type MonsterNet, type OfficerNet, type DogNet, type PersonNet } from './town-net';
 
 export interface TownSystems {
   traffic: Traffic;
@@ -44,23 +44,43 @@ const fromTraffic = (traffic: Traffic, on: string[]) => (x: number, z: number, r
 
 /** Townspeople and their dogs. */
 function people(traffic: Traffic) {
-  /** People this device knocked over, by id: until when (its seconds) its own fall stands. */
-  const predicted = new Map<number, number>();
+  /**
+   * People and dogs this device hit, by `on:id` (a dog shares its owner's id): until when (its
+   * seconds) its own fall stands, and its own cry stands for the server's.
+   */
+  const predicted = new Map<string, number>();
+  /** Cries this device's own hits made, by `on:id`: until when the server's cry for the same hit is left unplayed. */
+  const cried = new Map<string, number>();
   const on = ['person', 'dog'];
-  const predict = (id: number, time: number) => void predicted.set(id, time + townNetRules.predict);
+  const predict = (id: number, time: number, what = 'person') => {
+    predicted.set(`${what}:${id}`, time + townNetRules.predict);
+    cried.set(`${what}:${id}`, time + townNetRules.predict);
+    for (const [key, until] of cried) if (until < time) cried.delete(key);
+  };
   return {
     name: 'people',
     on,
     range: townNetRules.ranges.people,
     pack: (near) => traffic.people.filter(near).map(personNet),
     targets: fromTraffic(traffic, on),
-    predict: (id, time) => predict(id, time),
+    predict: (id, time, what) => predict(id, time, what),
+    // On the server: their cries and yelps, for the snapshot's events.
+    drain: () => traffic.cries.splice(0).map((c) => ({ k: c.who, i: c.id, e: c.what, x: c.x, z: c.z })),
+    // On a device: a cry the server heard, from where they are here, unless this device's own hit already cried.
+    heard(e, time) {
+      const mine = cried.get(`${e.k}:${e.i}`);
+      if (mine !== undefined && time < mine) return;
+      const p = traffic.people.find((q) => q.id === e.i);
+      const at = e.k === 'dog' ? p?.dog : p;
+      if (!p || !at || (e.e !== 'hurt' && e.e !== 'startled' && e.e !== 'yelp')) return;
+      traffic.cries.push({ who: e.k === 'dog' ? 'dog' : 'person', what: e.e, x: at.x, z: at.z, id: p.id, child: p.child, look: p.look });
+    },
     mirror(list, { dt, time }) {
       const have = new Map(traffic.people.map((p) => [p.id, p]));
       traffic.people.length = 0;
       for (const n of list as PersonNet[]) {
         let p = have.get(n.i);
-        const mine = predicted.get(n.i);
+        const mine = predicted.get(`person:${n.i}`);
         if (p && mine !== undefined) {
           // Knocked over here: its own fall plays until the server says they're down too.
           if (time < mine && !n.rd) {
@@ -72,7 +92,7 @@ function people(traffic: Traffic) {
             traffic.people.push(p);
             continue;
           }
-          predicted.delete(n.i);
+          predicted.delete(`person:${n.i}`);
         }
         p ??= blankPerson(traffic, n.i);
         writePerson(p, n);
@@ -89,7 +109,10 @@ function people(traffic: Traffic) {
         send({ k: 'struck', on: 'person', id: p.id, v: [hit.velocity.x || v.x, 0, hit.velocity.z || v.z] });
       }
     },
-    clear: () => predicted.clear(),
+    clear: () => {
+      predicted.clear();
+      cried.clear();
+    },
   } satisfies SharedKind;
 }
 
@@ -314,7 +337,7 @@ function personNet(p: Person): PersonNet {
     ...(p.down > 0 ? { dn: r2(p.down) } : {}),
     ...(p.hop > 0 ? { hp: r2(p.hop) } : {}),
     ...(p.bench ? { b: [p.bench.index, p.bench.seat, benchPhases.indexOf(p.bench.phase)] as [number, number, number] } : {}),
-    ...(dog ? { d: [r2(dog.x), r2(dog.y), r2(dog.z), r3(dog.yaw), r2(dog.speed), dog.look, r2(dog.down)] as [number, number, number, number, number, number, number] } : {}),
+    ...(dog ? { d: [r2(dog.x), r2(dog.y), r2(dog.z), r3(dog.yaw), r2(dog.speed), dog.look, r2(dog.down), r3(dog.gait ?? 0)] as DogNet } : {}),
     ...(p.fallen ? { f: [r2(p.fallen.x), r2(p.fallen.y), r2(p.fallen.z), r3(p.fallen.yaw)] as [number, number, number, number] } : {}),
     ...dollNet(p.doll),
   };
@@ -341,9 +364,9 @@ function writePerson(p: Person, n: PersonNet) {
     doll: doll(n.c ? 1.2 : 1.75, n.dc, n.rd),
   });
   if (n.d) {
-    const [x, y, z, yaw, speed, look, down] = n.d;
+    const [x, y, z, yaw, speed, look, down, gait] = n.d;
     p.dog ??= { x, y, z, yaw, speed, look, sniff: { side: 0.8, back: 0.5, time: 0 }, down };
-    Object.assign(p.dog, { x, y, z, yaw, speed, look, down, webbed: n.dw ?? 0 });
+    Object.assign(p.dog, { x, y, z, yaw, speed, look, down, webbed: n.dw ?? 0, gait });
   } else p.dog = null;
 }
 

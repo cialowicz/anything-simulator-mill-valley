@@ -1,0 +1,126 @@
+// One-off events in the shared town (docs/object-model-design.md): what the server's things do
+// once — a hurt cry, a dog's yelp — goes out with the snapshots and plays once on every device.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { Kind, type MapJson } from '../../src/world/map';
+import { TownHost } from '../../src/net/town-host';
+import { TownFeed, townNetRules } from '../../src/net/town-net';
+import { SharedTown } from '../../src/net/shared-town';
+import { townSystems } from '../../src/gameplay/town-setup';
+import type { LobbyClient } from '../../src/net/client';
+import type { FootPose } from '../../src/net/presence';
+import { V3 } from '../../src/physics/math';
+import { testGame } from './helpers';
+import { readTerrain } from './map-files';
+
+const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
+const bin = readTerrain();
+const foot = (x: number, z: number, y = 0): FootPose => ({ k: 'foot', x, y, z, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null });
+const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** The server's town with Sam on a street, and a device mirroring it: its feed and the server clock it reads. */
+function town() {
+  const h = TownHost.fromMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
+  const at = h.world.edges.find((e) => e.kind === Kind.Residential)!.points[0];
+  const sam = foot(at.x, at.z, h.world.ground(at.x, at.z, 500).y);
+  let now = 0;
+  const run = (seconds: number, pose = sam) => {
+    for (let t = 0; t < seconds; t += 1 / 30) {
+      now += 1 / 30;
+      h.pose('sam', pose, now);
+      h.step(1 / 30, now);
+    }
+  };
+  run(20);
+  const device = townSystems(h.world, { cars: 50, people: 80, benches: [], night: () => false });
+  const feed = new TownFeed();
+  const clock = { now: 0 };
+  const client = { town: feed, serverNow: () => clock.now, townEvent: () => {} } as unknown as LobbyClient;
+  const sim = testGame();
+  const shared = new SharedTown(device, () => client, sim);
+  /** The device takes in the server's snapshot for Sam now and draws a frame `later` s on. */
+  const sync = (later = 0.3) => {
+    feed.add(now, h.snapshot('sam')!);
+    clock.now = now + later;
+    shared.step(1 / 60, { ...sim.town(), vehicles: [] });
+  };
+  return { h, sam, device, shared, sync, run, now: () => now };
+}
+
+describe("the server's one-off events", () => {
+  it('send a hurt cry with the snapshots, played once on the device, from the person who cried', () => {
+    const t = town();
+    const victim = t.h.systems.traffic.people.find((p) => dist(p, t.sam) < 300 && !p.doll && p.down <= 0 && !p.dog)!;
+    t.h.pose('sam', { ...t.sam, x: victim.x + 2, z: victim.z }, t.now());
+    t.h.event('sam', { k: 'hit', on: 'person', id: victim.id, dmg: 20, push: [2, 0], at: [victim.x, victim.y + 1, victim.z], melee: false, w: 'pistol' });
+    t.run(0.1, { ...t.sam, x: victim.x + 2, z: victim.z });
+    const ev = t.h.snapshot('sam')!.ev ?? [];
+    expect(ev).toEqual([expect.objectContaining({ k: 'person', i: victim.id, e: 'hurt' })]);
+    // Taken in by the device, it plays once, though the next snapshots carry it too.
+    t.device.traffic.cries.length = 0;
+    t.sync();
+    t.run(0.1, { ...t.sam, x: victim.x + 2, z: victim.z });
+    t.sync();
+    expect(t.device.traffic.cries).toEqual([expect.objectContaining({ who: 'person', what: 'hurt', id: victim.id })]);
+    // Half a second on, the server stops sending it.
+    t.run(0.6, { ...t.sam, x: victim.x + 2, z: victim.z });
+    expect((t.h.snapshot('sam')!.ev ?? []).filter((e) => e.i === victim.id)).toHaveLength(0);
+  });
+
+  it("don't play twice for a hit this device already showed", () => {
+    const t = town();
+    t.sync();
+    const victim = t.device.traffic.people.find((p) => dist(p, t.sam) < 300 && !p.doll && p.down <= 0)!;
+    // This device's own hit: it falls and cries at once, and the server hears of it.
+    t.device.traffic.cries.length = 0;
+    t.shared.hit({ on: 'person', id: victim.id }, 20, { x: 2, z: 0 }, new V3(victim.x, victim.y + 1, victim.z), false, 'pistol');
+    const server = t.h.systems.traffic.people.find((p) => p.id === victim.id)!;
+    t.h.pose('sam', { ...t.sam, x: server.x + 2, z: server.z }, t.now());
+    t.h.event('sam', { k: 'hit', on: 'person', id: victim.id, dmg: 20, push: [2, 0], at: [server.x, server.y + 1, server.z], melee: false, w: 'pistol' });
+    t.run(0.1, { ...t.sam, x: server.x + 2, z: server.z });
+    expect((t.h.snapshot('sam')!.ev ?? []).some((e) => e.i === victim.id)).toBe(true);
+    t.sync(0.2);
+    expect(t.device.traffic.cries.filter((c) => c.id === victim.id)).toHaveLength(0);
+  });
+
+  it('go only to players near enough', () => {
+    const t = town();
+    const victim = t.h.systems.traffic.people.find((p) => dist(p, t.sam) < 300 && !p.doll && p.down <= 0 && !p.dog)!;
+    t.h.pose('sam', { ...t.sam, x: victim.x + 2, z: victim.z }, t.now());
+    t.h.event('sam', { k: 'hit', on: 'person', id: victim.id, dmg: 20, push: [2, 0], at: [victim.x, victim.y + 1, victim.z], melee: false, w: 'pistol' });
+    t.run(0.05, { ...t.sam, x: victim.x + 2, z: victim.z });
+    // Sam walks off far away: it isn't sent to them.
+    t.h.pose('sam', { ...t.sam, x: victim.x + townNetRules.ranges.cars + 100, z: victim.z }, t.now());
+    expect((t.h.snapshot('sam')!.ev ?? []).some((e) => e.i === victim.id)).toBe(false);
+  });
+});
+
+describe('dogs in the shared town', () => {
+  it("hitting a dog here doesn't hold its owner still", () => {
+    const t = town();
+    t.sync();
+    const owner = t.device.traffic.people.find((p) => p.dog && dist(p, t.sam) < 400 && p.dog.down <= 0 && p.speed > 0.8 && !p.bench)!;
+    expect(owner).toBeDefined();
+    const from = { x: owner.x, z: owner.z };
+    t.shared.hit({ on: 'dog', id: owner.id }, 12, { x: 1, z: 0 }, new V3(owner.dog!.x, owner.dog!.y + 0.3, owner.dog!.z), false, 'pistol');
+    // The owner walks on at the server; here they keep up rather than freezing where they were.
+    t.run(0.4);
+    t.sync(0.15);
+    const server = t.h.systems.traffic.people.find((p) => p.id === owner.id)!;
+    const here = t.device.traffic.people.find((p) => p.id === owner.id)!;
+    expect(dist(server, from)).toBeGreaterThan(0.3);
+    expect(dist(here, server)).toBeLessThan(0.15);
+  });
+
+  it("carries each dog's gait phase, and the device steps by it", () => {
+    const t = town();
+    t.run(2);
+    const owner = t.h.systems.traffic.people.find((p) => p.dog && dist(p, t.sam) < 400)!;
+    const sent = t.h.snapshot('sam')!.people.find((n) => n.i === owner.id)!.d!;
+    expect(sent[7]).toBeCloseTo(owner.dog!.gait!, 3);
+    t.sync(0.15);
+    const here = t.device.traffic.people.find((p) => p.id === owner.id)!;
+    expect(here.dog!.gait).toBeGreaterThanOrEqual(0);
+    expect(here.dog!.gait).toBeLessThan(1);
+  });
+});

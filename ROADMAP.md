@@ -236,6 +236,7 @@
   - [Sea life](specs/20-water.md) can be hit: a shot, swing or blast knocks a fish, shark, ray or seal out for 15 s, floating belly-up near the surface (a crab flips on its back), then it swims off.
   - [Another player's police](specs/31-multiplayer.md#one-town-for-everyone) can be hit in the shared town: your shots and blasts on the cruisers chasing them (and their roadblock) go through the server to their device, which wears the cruiser down, and hitting one makes you wanted.
   - The home-network server no longer piles up horns, cries, calls, monster attacks and other sounds and events that only a device plays: its memory stayed growing for as long as it ran.
+  - [The same sights and sounds everywhere](specs/31-multiplayer.md#the-same-sights-and-sounds-everywhere), first steps: townspeople's cries and dogs' yelps are heard by every player in the shared town (they were silent, or heard only by whoever hit them); dog barks, monster growls and coyote howls come from the same animal at the same moment for everyone; dogs step in time on every screen and walk smoothly between snapshots; hitting a dog no longer freezes its owner.
   - Getting into a car opens and shuts its door and starts its engine; getting out switches it off and shuts the door behind you.
   - Fires roar and crackle where they burn: burning vehicles and burning ground.
   - Impacts: bullets clank on cars, thud on people and monsters and now and then ricochet off the world; you grunt when hurt and land hard with a thud.

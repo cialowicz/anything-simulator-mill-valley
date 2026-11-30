@@ -317,6 +317,9 @@ Each update a device sends carries what its player did since the last one. The s
 | Snapshots (`town-net.test.ts`) | A snapshot holds only NPCs within range of its player. Reading it back gives the same positions, headings and states, and a fallen person's 16 doll points. Blending two snapshots puts a car halfway between them halfway in time; a jump of over 50 m doesn't blend; an id missing for 1 s is gone. |
 | Events (`town-net.test.ts`) | A hit on a person in range knocks them down; one 40 m away, on a made-up id, or with a speed of 500 m/s is dropped. Two players taking one car: the first gets it, the second gets nothing. |
 | Claiming (`lobby.test.ts`) | A player who gets into the Maluch claims it; another player can't drive it while it's claimed. Getting out frees it and keeps where it was left; a player who joins later is told. |
+| Events (`objects.test.ts`, `object-events.test.ts`) | A hurt cry goes out with the snapshots for half a second and only to players within range; a device plays it once, from the person who cried, though several snapshots carry it, and not at all if its own hit already cried. |
+| Ambient calls (`objects.test.ts`, `dog-sync.test.ts`) | Two devices drawing at different frame rates hear the same dogs bark at the same moments over two minutes, and only dogs within reach. |
+| Gait (`dog-sync.test.ts`, `object-events.test.ts`) | Two devices drawing a dog at different rates, one starting 10 s late, keep its legs within 0.05 of a cycle of each other through standing, walking and trotting. Each dog's gait goes out with it. Hitting a dog doesn't hold its owner still. |
 | Nothing piles up (`town-host.test.ts`) | Horns, cries, animal and dinosaur calls, monster attacks, defeats and arrivals, and officers' shots, which only a device plays or reads, don't build up on the server: hundreds left over are gone after a step, and the co-op story still reads the step's defeats. |
 | On the network (`lobby-server.test.ts`) | Two players on the server get snapshots with the same cars, near each of them. A device that never says it took in a snapshot gets no second one. |
 | In the browser (e2e) | Two players near each other see the same townsperson in the same place within 2 m. One runs them over, and the other sees them fall. |
@@ -330,6 +333,14 @@ The shared town is built from a list of kinds of things, so that something new, 
 - **One description per kind** (`kinds.ts`): its name, which hits are its own, how far from a player it's sent, how its things are packed for the wire and written back on a device, and what a shot can hit. Optionally: a step on the server, something to do on a device after mirroring (your vehicle running into one), and where on each thing a held player hangs.
 - **Today's kinds** (townspeople and their dogs, cars, animals, monsters, officers) are the list in `town-kinds.ts`. A new one is added to that list.
 - The snapshot, blending, mirroring, clearing, hit routing and blasts work from the list. What only traffic does (taking a car, bumping or crushing it, alarms, aiming, sirens) stays as it is. Airplanes, which are matched by their order, stay as they are.
+
+### The same sights and sounds everywhere
+
+Every device shows and plays the same thing at the same moment, from what the server sends and the shared clock ([design](../docs/object-model-design.md)).
+
+- **One-off events.** What the server's things do once (a townsperson's hurt or startled cry, a dog's yelp) goes out with every snapshot for half a second, stamped with the server's clock and numbered, to players within 900 m. Each device plays each once, when its time comes, drawn as late as the town (0.15 s). A device that already showed its own hit (its own cry) doesn't play the server's cry for it again.
+- **Ambient calls from the shared clock.** A dog's bark, a monster's growl and a coyote's howl at night come from each animal's key and the shared clock: every device hears the same animal at the same moment, with nothing sent. Each dog has a 25% chance to bark in each 4 s, heard within 30 m; each monster 50% in each 2.5 s, within 40 m; each coyote 15% in each 25 s, anywhere.
+- **Gait.** A dog's legs step to its gait phase, kept with it where it's simulated and sent with it; each device eases its legs onto it, and starts each dog's stride and glances from its id rather than the order dogs were drawn. A dog walks smoothly between snapshots.
 
 ### Shared state
 

@@ -3,6 +3,8 @@
 // what its player did to the town. Shared by the browser and the server: no runtime imports
 // and only erasable TypeScript, so Node runs it as is. See specs/31-multiplayer.md#one-town-for-everyone.
 
+import type { ObjectEvent } from './objects';
+
 export const townNetRules = {
   /** Snapshots per second. */
   rate: 10,
@@ -84,8 +86,8 @@ export interface PersonNet {
   dw?: number;
   /** A bench visit: bench index, seat, phase (index into `benchPhases`). */
   b?: [number, number, number];
-  /** Their dog: x, y, z, heading, speed, look, seconds down. */
-  d?: [number, number, number, number, number, number, number];
+  /** Their dog. */
+  d?: DogNet;
   /** Where a cyclist's bike fell: x, y, z, heading. */
   f?: [number, number, number, number];
   /** Lying as a rag doll: the pelvis, and the 16 points relative to it. */
@@ -149,6 +151,9 @@ export interface PlaneNet {
   st?: 1 | 2;
 }
 
+/** A townsperson's dog: x, y, z, heading, speed, look, seconds down, and its gait phase (0–1; left out by older servers). */
+export type DogNet = [number, number, number, number, number, number, number, number?];
+
 export interface TownSnapshot {
   /** The town's own clock, s: the traffic signals cycle by it. */
   t: number;
@@ -158,12 +163,14 @@ export interface TownSnapshot {
   monsters: MonsterNet[];
   officers: OfficerNet[];
   planes: PlaneNet[];
+  /** What things in range did once lately (docs/object-model-design.md): each sent for a while, played once. */
+  ev?: ObjectEvent[];
   /** Any other kind's list, under its name (kinds.ts). */
   [kind: string]: unknown;
 }
 
-/** The names of a snapshot's lists of things, matched by number: all but the clock and the airplanes. */
-const listsOf = (s: TownSnapshot) => Object.keys(s).filter((k) => k !== 'planes' && Array.isArray(s[k]));
+/** The names of a snapshot's lists of things, matched by number: all but the clock, the airplanes and the events. */
+const listsOf = (s: TownSnapshot) => Object.keys(s).filter((k) => k !== 'planes' && k !== 'ev' && Array.isArray(s[k]));
 const listIn = (s: TownSnapshot, kind: string) => (s[kind] ?? []) as EntityNet[];
 
 export type TownEvent =
@@ -274,7 +281,17 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Blends one entity between two snapshots: positions, heading and speed slide; the rest is taken from the newer. */
 function blendOne<T extends EntityNet>(a: T, b: T, t: number): T {
   if (Math.hypot(b.x - a.x, b.z - a.z) > townNetRules.jump) return b;
-  return { ...b, x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), h: a.h + turn(a.h, b.h) * t, v: lerp(a.v, b.v, t) };
+  const out = { ...b, x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), h: a.h + turn(a.h, b.h) * t, v: lerp(a.v, b.v, t) };
+  // A townsperson's dog walks between snapshots too, its gait the short way round.
+  const da = (a as { d?: DogNet }).d,
+    db = (b as { d?: DogNet }).d;
+  if (da && db) {
+    let gait = (db[7] ?? 0) - (da[7] ?? 0);
+    gait -= Math.round(gait);
+    const g = (da[7] ?? 0) + gait * t;
+    (out as { d?: DogNet }).d = [lerp(da[0], db[0], t), lerp(da[1], db[1], t), lerp(da[2], db[2], t), da[3] + turn(da[3], db[3]) * t, lerp(da[4], db[4], t), db[5], db[6], g - Math.floor(g)];
+  }
+  return out;
 }
 
 /**
@@ -286,14 +303,22 @@ export class TownFeed {
   private list: { time: number; s: TownSnapshot }[] = [];
   /** When each NPC was last in a snapshot, by kind and id. */
   private seen = new Map<string, { time: number; last: unknown }>();
+  /** The events in snapshots taken in since last asked (repeats and all: the mirror keeps them once). */
+  private heard: ObjectEvent[] = [];
 
   add(time: number, s: TownSnapshot) {
     if (this.list.length && time <= this.list[this.list.length - 1].time) return;
     this.list.push({ time, s });
+    if (s.ev) this.heard.push(...s.ev);
     for (const kind of listsOf(s)) for (const e of listIn(s, kind)) this.seen.set(`${kind}:${e.i}`, { time, last: e });
     // Two seconds of snapshots are plenty to blend.
     while (this.list.length > 2 && this.list[1].time < time - 2) this.list.shift();
     for (const [key, v] of this.seen) if (v.time < time - townNetRules.gone - 1) this.seen.delete(key);
+  }
+
+  /** The events in snapshots taken in since last asked. */
+  takeEvents() {
+    return this.heard.splice(0);
   }
 
   get newest() {

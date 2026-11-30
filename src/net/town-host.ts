@@ -23,6 +23,7 @@ import { poseFootprint, type Town, type TownPlayer, type TownVehicle } from '../
 import { presenceRules, type NetPose } from './presence';
 import type { SharedKind } from './kinds';
 import { townKinds } from './town-kinds';
+import { EventBuffer } from './objects';
 import { SharedState, type StateRule } from './shared-state';
 import { blackoutState } from '../gameplay/blackout';
 import { ParkStory } from '../gameplay/park-story';
@@ -66,6 +67,8 @@ export interface TownHostOptions {
 
 export class TownHost {
   readonly systems: ReturnType<typeof townSystems>;
+  /** What things did once lately, sent with every snapshot for half a second. */
+  private readonly events = new EventBuffer(0.5);
   /** Co-op: the story's monsters, for the party. */
   readonly story: StoryWorld;
   private seats = new Map<string, Seat>();
@@ -220,8 +223,9 @@ export class TownHost {
     const s = this.systems;
     // Sounds and events only a device plays or reads: nobody here would empty them, and they'd
     // pile up for as long as the server runs. Emptied before the step, not after, so the
-    // co-op story (stepped after the town) still reads this step's monster defeats.
-    for (const list of [s.traffic.honks, s.traffic.cries, s.wildlife.calls, s.monsters.events, s.monsters.defeats, s.monsters.arrivals, s.dinos?.calls ?? [], s.police.shots]) list.length = 0;
+    // co-op story (stepped after the town) still reads this step's monster defeats. (Cries go
+    // out as events: the kinds drain them after the step.)
+    for (const list of [s.traffic.honks, s.wildlife.calls, s.monsters.events, s.monsters.defeats, s.monsters.arrivals, s.dinos?.calls ?? [], s.police.shots]) list.length = 0;
     // The first player in finds the town already busy around them, as in single player.
     if (!s.traffic.cars.length && !s.traffic.people.length) s.traffic.spawnAll(town.players[0], 25, 700);
     s.traffic.step(dt, town);
@@ -244,6 +248,8 @@ export class TownHost {
       blastTargets(near, new V3(b.x, b.y, b.z), blastRules.vehicle);
       s.traffic.alarm(b.x, b.z, blastRules.alarm);
     }
+    // What things did once this step (blasts included), for the snapshots' events (docs/object-model-design.md).
+    for (const k of this.kinds) for (const e of k.drain?.() ?? []) this.events.push(e.k, e.i, e.e, now, e);
   }
 
   /** What the town did to player `id` since last asked. */
@@ -267,6 +273,8 @@ export class TownHost {
       planes: (s.traffic.air?.planes ?? []).map((p) => ({ x: r2(p.x), y: r2(p.y), z: r2(p.z), h: r3(p.yaw), pi: r3(p.pitch), bk: r3(p.bank), pr: r2(p.propeller), ...(p.state === 'down' ? { st: 1 as const } : p.state === 'gone' ? { st: 2 as const } : {}) })),
     };
     for (const k of this.kinds) out[k.name] = k.pack((a) => Math.hypot(a.x - x, a.z - z) <= k.range);
+    const ev = this.events.recent(this.now).filter((e) => e.x === undefined || e.z === undefined || Math.hypot(e.x - x, e.z - z) <= townNetRules.ranges.cars);
+    if (ev.length) out.ev = ev;
     return out;
   }
 

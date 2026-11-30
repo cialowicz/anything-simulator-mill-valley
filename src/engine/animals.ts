@@ -1,15 +1,15 @@
 // Draws dogs (on leashes held in their owners' hands) and wild animals, posed by the
 // procedural gait and behaviors in src/gameplay/animal-motion.ts.
+import { hash01 } from '../net/objects';
 import { type AppBase, Entity, type Mesh, Quat, Vec3 } from 'playcanvas';
 import type { Traffic } from '../gameplay/traffic';
 import type { Animal, Wildlife } from '../gameplay/animals';
 import { AnimalAnimator, animalRig, leashPoints, styleOf, type AnimalMotion, type AnimalRig } from '../gameplay/animal-motion';
-import { animalModel, type AnimalKind, type AnimalModel, type AnimalPart } from '../world/models';
+import { animalModel, dogKinds, type AnimalKind, type AnimalModel, type AnimalPart } from '../world/models';
 import { MeshData } from '../world/lowpoly';
 import { V3 } from '../physics/math';
 import { meshEntity, toMesh } from './meshes';
 
-const dogKinds: AnimalKind[] = ['golden', 'blackLab', 'terrier', 'spotted'];
 const models = new Map<AnimalKind, { model: AnimalModel; rig: AnimalRig }>();
 const meshes = new Map<string, Mesh>();
 function model(kind: AnimalKind) {
@@ -38,11 +38,12 @@ export class AnimalActor {
   private readonly animator: AnimalAnimator;
   readonly model: AnimalModel;
 
-  constructor(app: AppBase, readonly kind: AnimalKind, name = 'Animal') {
+  /** `seed` sets where its gait and glances start: from its key, so every device starts it alike (by default, the order animals were made here). */
+  constructor(app: AppBase, readonly kind: AnimalKind, name = 'Animal', seed = animalsMade++ % 89) {
     this.root = new Entity(name);
     const { model: built, rig } = model(kind);
     this.model = built;
-    this.animator = new AnimalAnimator(rig, animalsMade++ % 89, styleOf(kind));
+    this.animator = new AnimalAnimator(rig, seed, styleOf(kind));
     for (const [name, part] of Object.entries(this.model.parts) as [AnimalPart, AnimalModel['parts'][AnimalPart]][]) {
       const key = `${kind}:${name}`;
       let mesh = meshes.get(key);
@@ -164,7 +165,7 @@ export class AnimalRenderer {
         dogsSeen.add(p.id);
         let d = this.dogs.get(p.id);
         if (!d) {
-          const actor = new AnimalActor(this.app, dogKindOf(dog.look));
+          const actor = new AnimalActor(this.app, dogKindOf(dog.look), 'Animal', Math.floor(hash01(`dog:${p.id}`, 1) * 89));
           const leash = Array.from({ length: 8 }, () => {
             const e = meshEntity(this.app.graphicsDevice, 'Leash', this.leashMesh, { castShadows: false });
             this.app.root.addChild(e);
@@ -175,7 +176,7 @@ export class AnimalRenderer {
         // A dog sits once its owner has stood still for 2 s, and sniffs when it stops.
         d.still = p.speed < 0.1 ? d.still + dt : 0;
         const sit = d.still > 2 && dog.speed < 0.2;
-        d.actor.update(dt, dog.x, dog.y, dog.z, dog.yaw, { speed: dog.speed, wag: dog.down <= 0, down: dog.down > 0, sit, sniff: !sit && dog.speed < 0.4 });
+        d.actor.update(dt, dog.x, dog.y, dog.z, dog.yaw, { speed: dog.speed, wag: dog.down <= 0, down: dog.down > 0, sit, sniff: !sit && dog.speed < 0.4, gait: dog.gait });
         // From the owner's right hand to the dog's collar, sagging when slack.
         const c = Math.cos(p.yaw),
           s = Math.sin(p.yaw);
