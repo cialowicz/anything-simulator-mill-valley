@@ -65,22 +65,53 @@ Several fingers work at once. You can walk, look and jump together.
 
 A control holds its finger until it lifts. Dragging off a button doesn't let go of it, and a look drag that crosses a button still looks. Buttons appear and disappear only as the situation changes, never under a finger that's pressing one. A tap presses a button once, even when the press changes the buttons: tapping Weapon or Power steps one weapon or power, though it relabels Fire.
 
-## Phones held upright
+## Phones
 
-On a screen up to 520 px wide and taller than it is wide, the same controls are rearranged so nothing overlaps, and the panels and prompt use smaller text. Wider screens, iPads included, don't change.
+Phones get a smaller version of the same controls, so the panels leave more of the view. A phone here is a screen up to 520 px wide held upright, or up to 500 px tall held sideways. iPads and wider screens don't change.
+
+On a phone, the panels' words are smaller and their padding tighter, the minimap is narrower, and the stick and buttons are smaller and closer to the edges. The buttons stay at least 56 px across and **⋯** 44 px (Apple asks for 44), and **Jump** stays the biggest.
+
+The panels, the prompt and the controls never overlap, even with long texts in all of them, and the panels (the minimap, status, mission, speed and ammo panels, the directions and the prompt) cover at most a fifth of the screen held upright and a quarter held sideways. Before this, they covered about a quarter held upright and 40–54 % held sideways, where they piled on top of each other and on the stick.
+
+### Held upright
 
 | Where | What |
 | --- | --- |
 | Top right | **❚❚**, **☰** and **Chat**, then the mission, the speed panel and the directions under them |
 | Top left | A narrow minimap, the place and time wrapping under it, then the status panel and the ammo |
-| Bottom | The stick and buttons, closer to the edges, with **Weapon** and **Reload** clear of the stick |
-| Above the controls | The prompt, as wide as it needs |
+| Bottom | The stick and buttons, with **Weapon** and **Reload** clear of the stick |
+| Above the controls | The prompt, as wide as it needs, and what someone is saying above it |
+
+### Held sideways
+
+A phone held sideways in Safari has less than 300 px of height left under the address and tab bars, so everything sits along the edges and the middle stays clear.
+
+| Where | What |
+| --- | --- |
+| Top left | The minimap, and the stick below it |
+| Top, right of the minimap | The speed panel (its details on one line), the status panel and the ammo |
+| Top center | **☰** and **❚❚**, and the directions under them |
+| Top right | The mission, kept to two lines' worth of width |
+| Bottom right | The buttons in three columns, **⋯** above **Fire** |
+| Bottom center | The prompt, between the stick and the buttons, and what someone is saying above it |
+
+The menus that open from **☰** and **⋯** scroll if they're taller than the screen. The game menu is compact too, with the title on one line and smaller words, so **Play** is in view without scrolling.
+
+## Full screen
+
+| Device | How |
+| --- | --- |
+| iPad, Android, a computer | **Full screen** in the Settings tab, and in the **☰** menu while playing with touch, fills the screen; tapping it again (or the system's own gesture) leaves. It's offered only where the browser can do it. |
+| iPhone | Safari on the iPhone doesn't let a page hide its bars. The game is a web app instead: the menu says, under **Play**, to tap **Share**, then **Add to Home Screen**, and start the game from its icon. It then opens with no Safari bars, filling the screen held sideways. A game started from the Home Screen keeps its own save, apart from Safari's. |
+| Already full screen, or started from the Home Screen | Nothing is offered. |
+
+The web app's manifest names the game, gives it an icon and opens it full screen in any orientation.
 
 ## Menus
 
 Tapping a menu item does the action and closes the menu. Tapping anywhere outside the menu closes it.
 
-**☰ Menu:** Map (Tab), Journal (J), Chat (T, only in the lobby), Sound on/off (M), and Pause.
+**☰ Menu:** Map (Tab), Journal (J), Chat (T, only in the lobby), Sound on/off (M), Full screen (where the browser can do it, and Exit full screen once it is), and Pause.
 
 **⋯ Actions**, depending on what you're in:
 

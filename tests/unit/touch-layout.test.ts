@@ -297,9 +297,16 @@ describe('the menus', () => {
     expect(ids(menuItems({ ...onFoot, lobby: true }))).toEqual(['map', 'journal', 'chat', 'sound', 'pause']);
   });
 
+  it('the options menu offers full screen only where the browser can do it', () => {
+    expect(ids(menuItems(onFoot, 'enter'))).toEqual(['map', 'journal', 'sound', 'fullscreen', 'pause']);
+    expect(menuItems(onFoot, 'enter').find((i) => i.id === 'fullscreen')).toMatchObject({ label: 'Full screen', key: 'fullscreen' });
+    expect(menuItems(onFoot, 'exit').find((i) => i.id === 'fullscreen')).toMatchObject({ label: 'Exit full screen', key: 'fullscreen' });
+    expect(ids(menuItems(onFoot, undefined))).not.toContain('fullscreen');
+  });
+
   it('every action and item presses a key', () => {
     for (const s of [onFoot, hero('billionaire', 'grapple'), { ...onFoot, mode: 'car' as const, police: true, mounted: true }, { ...onFoot, mode: 'plane' as const, ramp: true, gear: true, lobby: true }])
-      for (const item of [...touchActions(s), ...menuItems(s)]) expect(item.key).toMatch(/^(Key[A-Z]|Digit\d|Tab|Backspace)$|^pause$/);
+      for (const item of [...touchActions(s), ...menuItems(s, 'enter')]) expect(item.key).toMatch(/^(Key[A-Z]|Digit\d|Tab|Backspace)$|^(pause|fullscreen)$/);
   });
 });
 

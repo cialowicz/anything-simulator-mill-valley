@@ -4,6 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#26332a" />
+    <!-- A web app, so an iPhone can play it full screen from the Home Screen (specs/30-touch-controls.md#full-screen). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Anything Sim" />
     <title>Anything Simulator</title>
   </head>
   <body>
@@ -70,6 +77,7 @@
             <button id="play" disabled>Play <span aria-hidden="true">▶</span></button>
             <button id="join" type="button" class="secondary" hidden>Join game</button>
           </div>
+          <p id="full-screen-tip" hidden>Full screen on iPhone: tap Share, then <b>Add to Home Screen</b>, and start the game from its icon. It keeps its own save, apart from Safari's.</p>
           <div class="menu-tabs" role="tablist" aria-label="Menu">
             <button type="button" role="tab" id="tab-activities" data-tab="activities" aria-controls="panel-activities" aria-selected="false" tabindex="-1">Activities</button>
             <button type="button" role="tab" id="tab-play" data-tab="play" aria-controls="panel-play" aria-selected="true">Play</button>
@@ -154,6 +162,9 @@
                 <small class="by-host">Set by the host</small>
               </label>
             </form>
+            <div class="menu-row" id="full-screen-row" hidden>
+              <button type="button" class="secondary" id="full-screen">Full screen</button>
+            </div>
           </section>
           <section class="menu-panel" role="tabpanel" id="panel-controls" data-tab="controls" aria-labelledby="tab-controls" hidden>
             <dl class="controls">
