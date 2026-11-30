@@ -22,6 +22,7 @@ export class FireRenderer {
       let a = this.patches.get(p.id);
       if (!a) this.patches.set(p.id, (a = { flames: new Smoke(this.app), smoke: new Smoke(this.app) }));
       // A cooling patch flickers: flames only part of the time, smoke thinning to steam.
+      // eslint-disable-next-line no-restricted-properties -- a cooling fire's flicker
       const flaming = Math.random() < 0.35 + 0.65 * (p.heat / 100);
       a.flames.update(dt, flaming ? 'fire' : null, new V3(p.x, p.y + 0.2, p.z), still);
       a.smoke.update(dt, p.heat > 30 ? 'smoke' : 'steam', new V3(p.x, p.y + 1.2, p.z), still);

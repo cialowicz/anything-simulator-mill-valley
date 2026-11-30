@@ -151,6 +151,7 @@ export class Creator {
     });
     this.name.addEventListener('change', () => (this.name.value = this.hero.name));
     document.getElementById('surprise')!.addEventListener('click', () => {
+      // eslint-disable-next-line no-restricted-properties -- the hero creator's Surprise me: your own choice, then sent as your look
       const next = randomHero(Math.random, this.hero.name);
       // At a shop, only that shop's part changes.
       const keep = (key: keyof Hero['look']) => {

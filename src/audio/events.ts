@@ -17,6 +17,7 @@ export interface Hit {
  * A crash at `impact` m/s: metal crunching over a low body thud, then, as hits get harder,
  * breaking glass, a second crumple and debris falling after it.
  */
+// eslint-disable-next-line no-restricted-properties -- still to move: crashes are each device's own (docs/object-model-inventory.md)
 export function crashLayers(impact: number, random: () => number = Math.random): { hits: Hit[]; thud: number } {
   const force = Math.min(1, impact / 15);
   const hits: Hit[] = [{ sample: 'crash', level: 0.95 * force, delay: 0 }];

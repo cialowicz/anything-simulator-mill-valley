@@ -1752,9 +1752,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         wakes.trail(`remote:${r.driver}`, r.position.x - ahead.x * back, r.position.z - ahead.z * back, speed, spec.mass, game.time);
       }
       wakes.prune(game.time);
+      // eslint-disable-next-line no-restricted-properties -- raindrops round your own eye
       if (weather.rain > 0.3 && Math.random() < dt / 0.15) {
         const eye = camera.getPosition();
+        // eslint-disable-next-line no-restricted-properties -- raindrops round your own eye
         const x = eye.x + (Math.random() - 0.5) * 30,
+          // eslint-disable-next-line no-restricted-properties -- raindrops round your own eye
           z = eye.z + (Math.random() - 0.5) * 30;
         if (depthAt(x, z) > 0.5) ripples.add(x, z, game.time, 0.3);
       }

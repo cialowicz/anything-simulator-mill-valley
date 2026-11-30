@@ -1314,6 +1314,7 @@ export class SoundSystem {
     gain.gain.setValueAtTime(level, t);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
     src.connect(f).connect(gain).connect(this.master);
+    // eslint-disable-next-line no-restricted-properties -- where in a noise loop a burst starts: unheard
     src.start(t, Math.random() * 1.5);
     src.stop(t + duration + 0.05);
   }

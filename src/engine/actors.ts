@@ -967,6 +967,7 @@ export class WalkerActor {
       const hand = i >= 2;
       e.enabled = on && (!hand || !boost);
       if (!e.enabled) return;
+      // eslint-disable-next-line no-restricted-properties -- a flame's flicker, the same to the eye anywhere
       const flicker = 0.8 + Math.random() * 0.4;
       const length = (boost ? 0.7 : hand ? 0.22 : 0.4) * flicker;
       e.setLocalScale(1, length, 1);
@@ -991,6 +992,7 @@ export class WalkerActor {
     for (const e of this.pack.flames) {
       e.enabled = on && thrust > 0.05;
       if (!e.enabled) continue;
+      // eslint-disable-next-line no-restricted-properties -- a flame's flicker, the same to the eye anywhere
       const length = (0.35 + 0.5 * thrust) * (0.8 + Math.random() * 0.4);
       e.setLocalScale(1.3, length, 1.3);
     }

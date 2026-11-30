@@ -38,4 +38,13 @@ export default defineConfig(
       '@typescript-eslint/switch-exhaustiveness-check': ['error', { considerDefaultExhaustiveForUnions: true }],
     },
   },
+  {
+    // What's drawn and heard comes from shared state and the shared clock, the same on every
+    // device (docs/object-model-design.md): a random choice here would differ between players.
+    // A purely local touch (a flame's flicker, rain) says why on the line before.
+    files: ['src/engine/**/*.ts', 'src/audio/**/*.ts'],
+    rules: {
+      'no-restricted-properties': ['error', { object: 'Math', property: 'random', message: 'Pick from the object\'s key and the shared clock (src/net/objects.ts), so every device agrees.' }],
+    },
+  },
 );
