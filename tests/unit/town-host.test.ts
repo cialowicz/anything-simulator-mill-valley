@@ -103,6 +103,22 @@ describe('the shared town on the server', () => {
     expect(person.down).toBeGreaterThan(0);
   });
 
+  it('takes a shot at an airplane overhead, sends it going down, and then gone', () => {
+    const air = h.systems.traffic.air!;
+    const i = air.planes.findIndex((p) => p.loop === 'scenic');
+    const p = air.planes[i];
+    h.pose('sam', { ...poses.sam, x: p.x + 100, z: p.z }, now);
+    h.event('sam', { k: 'hit', on: 'plane', id: i, dmg: 200, push: [0, 0], at: [p.x, p.y, p.z], melee: false, w: 'pistol' });
+    expect(p.state).toBe('down');
+    expect(h.snapshot('sam')!.planes[i].st).toBe(1);
+    expect(h.snapshot('sam')!.planes.filter((q) => q.st).length).toBe(1);
+    // Down it comes, and the town's explosion goes off.
+    let t = now;
+    for (let k = 0; k < 120 && p.state === 'down'; k++) t = run(h, { sam: { ...poses.sam, x: p.x + 100, z: p.z } }, 1, t);
+    expect(p.state).toBe('gone');
+    expect(h.snapshot('sam')!.planes[i].st).toBe(2);
+  });
+
   it('gives an NPC car to the first player who takes it, and nothing to the second', () => {
     const car = h.systems.traffic.cars.find((c) => dist(c, poses.leo) < 900)!;
     h.pose('leo', { ...poses.leo, x: car.x + 2, z: car.z }, now);
@@ -153,6 +169,36 @@ describe('a device mirroring the shared town', () => {
     expect(down.doll).not.toBeNull();
     expect(dist(down.doll!.center, victim.doll!.center)).toBeLessThan(0.05);
     expect(device.traffic.time).toBeCloseTo(h.systems.traffic.time, 2);
+  });
+
+  it('flies the airplanes where the server has them: going down, then gone with a bang', () => {
+    const planes = device.traffic.air!.planes;
+    const n = snapshot.planes[2];
+    expect([planes[2].x, planes[2].y, planes[2].z, planes[2].state]).toEqual([n.x, n.y, n.z, 'flying']);
+    const feedOf = (st: 1 | 2, t: number) => {
+      const next = { ...snapshot, planes: snapshot.planes.map((q, k) => (k === 2 ? { ...q, st } : q)) };
+      feed.add(now + t, next);
+    };
+    const before = shared.explosions.length;
+    feedOf(1, 2);
+    (client as unknown as { serverNow: () => number }).serverNow = () => now + 2;
+    shared.step(1 / 60, { ...sim.town(), vehicles: [] });
+    expect(planes[2].state).toBe('down');
+    feedOf(2, 3);
+    (client as unknown as { serverNow: () => number }).serverNow = () => now + 3;
+    shared.step(1 / 60, { ...sim.town(), vehicles: [] });
+    expect(planes[2].state).toBe('gone');
+    expect(shared.explosions.length).toBe(before + 1);
+    // A hit on one goes to the server.
+    feedOf(undefined as never, 4);
+    (client as unknown as { serverNow: () => number }).serverNow = () => now + 4;
+    shared.step(1 / 60, { ...sim.town(), vehicles: [] });
+    expect(planes[2].state).toBe('flying');
+    sent.length = 0;
+    const p = planes[2];
+    shared.hit({ on: 'plane', id: 2 }, 30, { x: 0, z: 0 }, new V3(p.x, p.y, p.z), false, 'pistol');
+    expect(sent).toEqual([{ t: 'town', e: expect.objectContaining({ k: 'hit', on: 'plane', id: 2, dmg: 30 }) }]);
+    (client as unknown as { serverNow: () => number }).serverNow = () => now + 1;
   });
 
   it('takes a car at once, tells the server, and keeps it out of the mirror', () => {

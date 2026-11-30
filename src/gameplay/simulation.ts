@@ -494,7 +494,7 @@ export class Simulation {
   /** Fires burning in town, for the fire engine's water (specs/42-jobs.md#fires). */
   fires?: Fires;
   /** Fish, sharks, rays, seals and crabs in the bay. */
-  sealife?: { step(dt: number, town: Town): void };
+  sealife?: { step(dt: number, town: Town): void; targets?(x: number, z: number, range: number): Target[] };
   /** The story: missions, people to talk to, pickups and discoveries. */
   story?: { step(dt: number, sim: Simulation): void; talkable(sim: Simulation): { id: string; distance: number; name: string } | undefined };
   /** Pressing E beside someone in the story. */
@@ -3438,6 +3438,7 @@ export class Simulation {
       ...(this.horses?.targets(x, z, range) ?? []),
       ...(this.monsters?.targets(x, z, range) ?? []),
       ...(this.dinos?.targets(x, z, range) ?? []),
+      ...(this.sealife?.targets?.(x, z, range) ?? []),
       ...(this.police?.targets(x, z, range) ?? []),
       ...this.rivalTargets(x, z, range),
     ];

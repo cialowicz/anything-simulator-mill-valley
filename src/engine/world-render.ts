@@ -30,7 +30,6 @@ import { triangulate } from '../world/triangulate';
 import { airfieldProps, launchProps, lookoutProps, mesozoicProps, signFoot, stableProps } from '../world/solids';
 import { dockModel } from '../world/dock';
 import { Forest, treeKinds, type TreeKind } from '../world/trees';
-import { hash } from '../world/trees';
 import { carModel, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
 import { glowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, night, poolMaterial, toMesh, windowMaterial } from './meshes';
 import { ChunkOrder } from './chunk-order';
@@ -138,7 +137,6 @@ export class WorldRenderer {
   readonly far: FarView;
   /** Streetlight glow per chunk, shown only at night. */
   private glows = new Set<Entity>();
-  private boats: { entity: Entity; phase: number; x: number; z: number; yaw: number }[] = [];
   private props: MeshData;
   /** Poles lying down or falling, each its own entity. */
   private fallen = new Map<Pole, Entity>();
@@ -176,7 +174,6 @@ export class WorldRenderer {
     if (this.world.stable)
       for (const p of stableProps(this.world.stable, (x, z) => this.world.terrain.heightAt(x, z))) this.props.append(placed(propModel(p.kind), p.x, p.y, p.z, p.yaw));
     this.buildPark();
-    this.buildBoats();
     this.buildClouds();
     this.setQuality(quality);
     // In pieces by ground square: as one mesh its bounds spanned the map, and the sun's
@@ -293,14 +290,10 @@ export class WorldRenderer {
   }
 
   /** Builds or swaps chunk content around the camera. Call every frame. */
-  update(camera: Vec3, budget = 2, time = 0) {
+  update(camera: Vec3, budget = 2) {
     this.refellTrees();
     this.sky.setPosition(camera.x, 0, camera.z);
     for (const g of this.glows) g.enabled = night.on;
-    for (const b of this.boats) {
-      b.entity.setPosition(b.x, Math.sin(time * 0.9 + b.phase) * 0.12, b.z);
-      b.entity.setEulerAngles(Math.sin(time * 0.7 + b.phase) * 2.5, (b.yaw * 180) / Math.PI, Math.sin(time * 0.6 + b.phase * 2) * 4);
-    }
     this.updateFurniture();
     this.updateParked();
     const q = this.quality;
@@ -803,24 +796,6 @@ export class WorldRenderer {
     // The same spots the physics makes solid.
     for (const p of airfieldProps(af, main, (x, z) => this.world.terrain.heightAt(x, z)))
       this.props.append(placed(propModel(p.kind, p.variant), p.x, p.y, p.z, p.yaw));
-  }
-
-  private buildBoats() {
-    const t = this.world.terrain;
-    const [a, b] = this.world.airfield.centerline;
-    let placedBoats = 0;
-    for (let k = 0; k < 400 && placedBoats < 14; k++) {
-      const x = 1400 + hash(k, 1, 31) * 3200,
-        z = 1200 + hash(k, 2, 31) * 2600;
-      if (t.heightAt(x, z) > -0.9) continue;
-      const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
-      if (Math.hypot(x - mid.x, z - mid.z) < 650) continue;
-      if (this.boats.some((o) => Math.hypot(o.x - x, o.z - z) < 60)) continue;
-      const entity = meshEntity(this.app.graphicsDevice, 'Sailboat', propModel('sailboat', k % 3));
-      this.root.addChild(entity);
-      this.boats.push({ entity, phase: k * 1.7, x, z, yaw: hash(k, 3, 31) * Math.PI * 2 });
-      placedBoats++;
-    }
   }
 
   /** The clouds, laid out as their shadows are (specs/35-graphics.md#cloud-shadows), and their drifting mesh. */

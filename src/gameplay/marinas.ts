@@ -4,6 +4,7 @@
 // load time on whatever water the map build made.
 import type { PhysicsWorld } from '../physics/world';
 import type { Dock, Place, Point } from '../world/map';
+import { hash } from '../world/trees';
 import { specs, type BoatSpec, type ModelId } from './vehicles';
 
 export interface Marina {
@@ -151,4 +152,28 @@ function layOut(world: PhysicsWorld, marina: Marina, end: Point, depth: (x: numb
     spots,
     arrival: { x: shore.x + u.x * 3, z: shore.z + u.z * 3, yaw },
   };
+}
+
+/**
+ * The sailboats at anchor out in Richardson Bay ([watercraft](../../specs/40-watercraft.md#where-they-are)):
+ * how many, the least depth, spacing and distances from the airfield's middle and from any dock,
+ * and their hull colors.
+ */
+export const anchorRules = { count: 14, depth: 2.5, apart: 60, airfield: 650, docks: 150, paints: [0xf4f1e8, 0x23466e, 0x9a3b32] };
+
+/** Where the sailboats lie at anchor: the same spots every time, out in the bay. */
+export function anchorages(world: PhysicsWorld, docks: readonly Dock[], airfield: readonly [Point, Point]) {
+  const r = anchorRules;
+  const mid = { x: (airfield[0].x + airfield[1].x) / 2, z: (airfield[0].z + airfield[1].z) / 2 };
+  const out: { x: number; z: number; yaw: number; paint: number }[] = [];
+  for (let k = 0; k < 600 && out.length < r.count; k++) {
+    const x = 1400 + hash(k, 1, 31) * 3200,
+      z = 1200 + hash(k, 2, 31) * 2600;
+    if (world.waterLevel - world.ground(x, z, world.waterLevel - 1).y < r.depth) continue;
+    if (Math.hypot(x - mid.x, z - mid.z) < r.airfield) continue;
+    if (docks.some((d) => Math.hypot(x - d.a.x, z - d.a.z) < r.docks || Math.hypot(x - d.b.x, z - d.b.z) < r.docks)) continue;
+    if (out.some((o) => Math.hypot(o.x - x, o.z - z) < r.apart)) continue;
+    out.push({ x, z, yaw: hash(k, 3, 31) * Math.PI * 2, paint: r.paints[k % r.paints.length] });
+  }
+  return out;
 }

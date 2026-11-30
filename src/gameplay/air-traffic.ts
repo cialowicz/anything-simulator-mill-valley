@@ -1,8 +1,18 @@
 // NPC airplanes: touch-and-go circuits at Richardson Bay Airfield and a sightseeing loop
-// over downtown and Mt. Tamalpais. They follow smooth closed paths and bank into turns.
+// over downtown and Mt. Tamalpais. They follow smooth closed paths and bank into turns, and
+// can be shot down (specs/06-living-town.md#aircraft-and-boats).
 import type { PhysicsWorld } from '../physics/world';
 import { closestOnSegment, type Point } from '../world/map';
+import { toughnessOf } from './explosions';
+import type { Target } from './simulation';
 import type { Town } from './town';
+
+/**
+ * Shooting one down: the damage it takes (a Cessna 172's toughness), the seconds until a new
+ * one flies its loop, and how it goes down: gravity's share as it noses over, its turn, and
+ * its fastest fall, m/s.
+ */
+export const airRules = { toughness: toughnessOf.cessna, respawn: 60, sink: 0.55, spiral: 0.35, fastest: 70 };
 
 export interface LoopPoint {
   x: number;
@@ -153,7 +163,23 @@ export interface NpcPlane {
   propeller: number;
   paint: number;
   trim: number;
+  /** Flying its loop, going down on fire, or blown up and waiting to come back. */
+  state: 'flying' | 'down' | 'gone';
+  /** Damage it can still take before it goes down. */
+  health: number;
+  /** Going down: its velocity, m/s. Gone: seconds until it comes back. */
+  fall: { x: number; y: number; z: number };
+  timer: number;
 }
+
+/** Where on an airplane flying level a shot can hit it: its fuselage, and each wing. */
+const airframe = [
+  { along: 2.4, side: 0, radius: 0.9, y0: -0.9, y1: 1.4 },
+  { along: 0, side: 0, radius: 1, y0: -0.9, y1: 1.6 },
+  { along: -2.6, side: 0, radius: 0.8, y0: -0.4, y1: 1.6 },
+  { along: 0.3, side: 3.3, radius: 2, y0: 0.3, y1: 1.6 },
+  { along: 0.3, side: -3.3, radius: 2, y0: 0.3, y1: 1.6 },
+];
 
 export class AirTraffic {
   readonly planes: NpcPlane[];
@@ -161,6 +187,8 @@ export class AirTraffic {
   private lowPass: Loop;
   private scenic: Loop;
   private busy = false;
+  /** Airplanes that came down and blew up since the town last looked: where. */
+  readonly explosions: { x: number; y: number; z: number }[] = [];
 
   constructor(
     readonly runway: { centerline: [Point, Point]; elevation: number },
@@ -182,6 +210,10 @@ export class AirTraffic {
       pitch: 0,
       bank: 0,
       propeller: 0,
+      state: 'flying',
+      health: airRules.toughness,
+      fall: { x: 0, y: 0, z: 0 },
+      timer: 0,
     });
     this.planes = [
       plane('circuit', 0, 34, 0xf2efe6, 0xc0392b),
@@ -197,9 +229,74 @@ export class AirTraffic {
     for (const p of this.planes) this.move(p, dt);
   }
 
+  /** What shots and blasts can hit near (x, z): each airplane in the air within `range`, its parts as upright cylinders. */
+  targets(x: number, z: number, range: number): Target[] {
+    const out: Target[] = [];
+    this.planes.forEach((p, i) => {
+      if (p.state === 'gone' || Math.hypot(p.x - x, p.z - z) > range + 6) return;
+      const fx = -Math.sin(p.yaw),
+        fz = -Math.cos(p.yaw);
+      for (const a of airframe)
+        out.push({
+          kind: 'vehicle',
+          x: p.x + fx * a.along - fz * a.side,
+          z: p.z + fz * a.along + fx * a.side,
+          y0: p.y + a.y0,
+          y1: p.y + a.y1,
+          radius: a.radius,
+          ref: { on: 'plane', id: i },
+          hit: (damage, _push, _point, _melee, weapon) => {
+            if (weapon !== 'web') this.hit(p, damage);
+          },
+        });
+    });
+    return out;
+  }
+
+  /** `damage` to airplane `p`: shot up, it goes down on fire. */
+  hit(p: NpcPlane, damage: number) {
+    if (p.state !== 'flying') return;
+    p.health = Math.max(0, p.health - damage);
+    if (p.health > 0) return;
+    p.state = 'down';
+    // Off its loop at the speed it was flying.
+    const c = Math.cos(p.pitch);
+    p.fall = { x: -Math.sin(p.yaw) * c * p.speed, y: Math.sin(p.pitch) * p.speed, z: -Math.cos(p.yaw) * c * p.speed };
+  }
+
+  /** Going down: it noses over and turns, falling faster, until it meets the ground or the water and blows up. */
+  private dive(p: NpcPlane, dt: number) {
+    const v = p.fall;
+    v.y = Math.max(-airRules.fastest, v.y - 9.81 * airRules.sink * dt);
+    // A slow turn one way, its wings rolling into it.
+    const turn = airRules.spiral * dt;
+    const c = Math.cos(turn),
+      s = Math.sin(turn);
+    [v.x, v.z] = [v.x * c + v.z * s, -v.x * s + v.z * c];
+    Object.assign(p, { x: p.x + v.x * dt, y: p.y + v.y * dt, z: p.z + v.z * dt });
+    const flat = Math.hypot(v.x, v.z);
+    p.yaw = Math.atan2(-v.x, -v.z);
+    p.pitch = Math.atan2(v.y, flat);
+    p.bank += (0.9 - p.bank) * Math.min(1, dt);
+    p.propeller = (p.propeller + dt * 30) % (Math.PI * 2);
+    const floor = Math.max(this.world.ground(p.x, p.z, p.y + 2).y, this.world.waterLevel);
+    if (p.y > floor + 0.5) return;
+    p.y = floor;
+    this.explosions.push({ x: p.x, y: floor + 1, z: p.z });
+    p.state = 'gone';
+    p.timer = airRules.respawn;
+  }
+
   private move(p: NpcPlane, dt: number) {
+    if (p.state === 'down') return this.dive(p, dt);
     const loop = p.loop === 'scenic' ? this.scenic : this.busy ? this.lowPass : this.circuit;
     p.distance = (p.distance + p.speed * dt) % loop.length;
+    // Gone: a new one comes along its loop after a while.
+    if (p.state === 'gone') {
+      p.timer -= dt;
+      if (p.timer > 0) return;
+      Object.assign(p, { state: 'flying', health: airRules.toughness, bank: 0 });
+    }
     const now = sampleLoop(loop, p.distance);
     const ahead = sampleLoop(loop, p.distance + 30);
     let turn = ahead.yaw - now.yaw;

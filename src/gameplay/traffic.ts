@@ -1284,6 +1284,8 @@ export class Traffic implements Npcs {
       for (const c of b.circles)
         out.push({ kind: 'car', x: c.x, z: c.z, y0: c.y0, y1: c.y1, radius: c.radius, police: b.car.style === 'police', ref: { on: 'car', id: b.car.id }, hit: (damage, _push, _point, _melee, weapon) => (weapon === 'web' ? this.webCar(b.car) : this.damageCar(b.car, damage)) });
     }
+    // The airplanes overhead (specs/06-living-town.md#aircraft-and-boats).
+    if (this.air) out.push(...this.air.targets(x, z, range));
     return out;
   }
 
@@ -1556,6 +1558,8 @@ export class Traffic implements Npcs {
     this.collide(hitters);
     for (const p of this.people) if (!waiting.has(p)) this.walk(p, dt, town, movers, hitters);
     this.air?.step(dt, town);
+    // An airplane shot down blew up where it came down.
+    if (this.air?.explosions.length) this.explosions.push(...this.air.explosions.splice(0));
   }
 
   /** Kinematic boxes for collisions with the players' vehicles, from where the cars are now. */

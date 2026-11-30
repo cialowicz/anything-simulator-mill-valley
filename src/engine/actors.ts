@@ -1360,6 +1360,8 @@ export class NpcRenderer {
   /** Bicycles under cyclists, by person id. */
   private cycles = new Map<number, { rig: VehicleRig; spin: number; lean: number; yaw: number }>();
   private planes: VehicleRig[] = [];
+  /** Each NPC airplane's flames and smoke, once it has needed them. */
+  private planeFires: { smoke: Smoke; flames: Smoke }[] = [];
   private looks: { adult: PersonLook[]; child: PersonLook[]; officer: PersonLook[] };
   private flash = 0;
 
@@ -1639,6 +1641,15 @@ export class NpcRenderer {
     if (this.air && enabled)
       this.air.planes.forEach((p, i) => {
         const rig = this.planes[i];
+        // Shot down: gone until a new one comes along (specs/06-living-town.md#aircraft-and-boats).
+        rig.root.enabled = p.state !== 'gone';
+        // Going down: flames from its engine and a trail of smoke behind.
+        const down = p.state === 'down';
+        const fire = (this.planeFires[i] ??= { smoke: new Smoke(this.app), flames: new Smoke(this.app) });
+        const engine = new V3(p.x - Math.sin(p.yaw) * 1.8, p.y + 0.5, p.z - Math.cos(p.yaw) * 1.8);
+        const v = down ? new V3(p.fall.x, p.fall.y, p.fall.z) : new V3(0, 0, 0);
+        fire.smoke.update(dt, down ? 'smoke' : null, engine, v);
+        fire.flames.update(dt, down ? 'fire' : null, engine, v);
         rig.root.setPosition(p.x, p.y, p.z);
         rig.root.setEulerAngles(0, (p.yaw * 180) / Math.PI, 0);
         rig.root.rotateLocal((p.pitch * 180) / Math.PI, 0, (p.bank * 180) / Math.PI);

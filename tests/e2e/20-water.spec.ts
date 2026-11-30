@@ -142,3 +142,46 @@ test('the Pacific swell lifts a swimmer in the surf at Stinson Beach, more than 
   expect(pacific.range).toBeGreaterThan(0.35);
   expect(pacific.range).toBeGreaterThan(bay.range * 1.8);
 });
+
+test('a shark hit under water is knocked out: it floats up belly-up, then swims off', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  type Sea = Sim & { sealife: import('../../src/gameplay/sealife').SeaLife };
+  // Out in the bay by a sailboat at anchor, where the water is deep, swimming.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sea }).simulator;
+    const boat = game.entry('anchored-0')!.physics.body.position;
+    game.travel({ x: boat.x + 12, z: boat.z, yaw: 0 });
+  });
+  await advanceTime(page, 3000);
+  const id = await page.evaluate(() => {
+    const { game, sealife } = (window as unknown as { simulator: Sea }).simulator;
+    const shark = sealife.creatures.find((c) => c.kind === 'shark');
+    if (!shark) return null;
+    // Bring the diver within sight of it and fire a round at its middle from 6 m off.
+    Object.assign(game.walker, { x: shark.x - 6, z: shark.z, y: Math.min(shark.y, game.world.waterLevel - 1.25) });
+    const V3 = game.vehicles[0].physics.body.position.constructor as new (x: number, y: number, z: number) => import('../../src/physics/math').V3;
+    const h = game.raycast(new V3(shark.x - 6, shark.y + 0.2, shark.z), new V3(1, 0, 0), 20);
+    h?.target?.hit(20, { x: 2, z: 0 }, h.point, false, 'pistol');
+    return h?.target?.ref?.on === 'sea' ? shark.id : null;
+  });
+  expect(id).not.toBeNull();
+  const look = () =>
+    page.evaluate((id) => {
+      const { app, sealife, game } = (window as unknown as { simulator: Sea }).simulator;
+      const c = sealife.creatures.find((q) => q.id === id)!;
+      const drawn = app.root.find((e) => e.name === 'Sea creature').find((e) => Math.hypot(e.getPosition().x - c.x, e.getPosition().z - c.z) < 0.2);
+      return { down: c.down, depth: game.world.waterLevel - c.y, up: drawn ? drawn.up.y : null };
+    }, id);
+  await advanceTime(page, 8000);
+  const out = await look();
+  expect(out.down).toBeGreaterThan(0);
+  expect(out.depth).toBeLessThan(0.5);
+  // Drawn belly-up.
+  expect(out.up).toBeLessThan(-0.9);
+  await advanceTime(page, 9000);
+  const after = await look();
+  expect(after.down).toBeLessThanOrEqual(0);
+  expect(after.up).toBeGreaterThan(0.9);
+});
