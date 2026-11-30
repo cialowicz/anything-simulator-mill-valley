@@ -1,17 +1,21 @@
 // One-off events in the shared town (docs/object-model-design.md): what the server's things do
 // once — a hurt cry, a dog's yelp — goes out with the snapshots and plays once on every device.
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Kind, type MapJson } from '../../src/world/map';
 import { TownHost } from '../../src/net/town-host';
 import { TownFeed, townNetRules } from '../../src/net/town-net';
 import { SharedTown } from '../../src/net/shared-town';
+import { serverMonster } from '../../src/net/town-kinds';
 import { townSystems } from '../../src/gameplay/town-setup';
 import type { LobbyClient } from '../../src/net/client';
 import type { FootPose } from '../../src/net/presence';
 import { V3 } from '../../src/physics/math';
 import { testGame } from './helpers';
 import { readTerrain } from './map-files';
+
+// Each test builds the server's town on the real map, some of them more than once.
+vi.setConfig({ testTimeout: 120_000 });
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
@@ -151,5 +155,59 @@ describe('bites', () => {
     bite(squeamish);
     squeamish.sync();
     expect(squeamish.sim.bites).toHaveLength(0);
+  });
+});
+
+describe('wildlife and monsters', () => {
+  it("send an animal's hurt cry to every device, once, and not twice for the device that hit it", () => {
+    const t = town();
+    const [deer] = t.h.systems.wildlife.addGroup('deer', t.sam.x + 25, t.sam.z, 1);
+    t.run(0.1);
+    t.h.event('sam', { k: 'hit', on: 'animal', id: deer.id, dmg: 20, push: [2, 0], at: [deer.x, deer.y + 1, deer.z], melee: false, w: 'pistol' });
+    t.run(0.1);
+    expect(t.h.snapshot('sam')!.ev).toEqual(expect.arrayContaining([expect.objectContaining({ k: 'animal', i: deer.id, e: 'hurt' })]));
+    t.device.wildlife.calls.length = 0;
+    t.sync();
+    t.run(0.1);
+    t.sync();
+    // (Its herd's alarm comes through too.)
+    expect(t.device.wildlife.calls.filter((c) => c.what === 'hurt')).toEqual([expect.objectContaining({ id: deer.id, species: deer.species })]);
+    // This device's own hit cried here already: the server's cry for it isn't played again.
+    const own = town();
+    const [doe] = own.h.systems.wildlife.addGroup('deer', own.sam.x + 25, own.sam.z, 1);
+    own.run(0.1);
+    own.sync();
+    own.device.wildlife.calls.length = 0;
+    own.shared.hit({ on: 'animal', id: doe.id }, 20, { x: 2, z: 0 }, new V3(doe.x, doe.y + 1, doe.z), false, 'pistol');
+    own.h.event('sam', { k: 'hit', on: 'animal', id: doe.id, dmg: 20, push: [2, 0], at: [doe.x, doe.y + 1, doe.z], melee: false, w: 'pistol' });
+    own.run(0.1);
+    own.sync(0.2);
+    expect(own.device.wildlife.calls.filter((c) => c.what === 'hurt')).toHaveLength(0);
+  });
+
+  it("send a monster's attack to every device, from the monster as drawn there", () => {
+    const t = town();
+    const [zombie] = t.h.systems.monsters.addGroup('zombie', t.sam.x + 30, t.sam.z, 1);
+    t.run(0.1);
+    t.sync();
+    // It lunges at someone (as its attack makes it).
+    t.h.systems.monsters.events.push({ kind: zombie.kind, x: zombie.x, z: zombie.z, id: zombie.id });
+    t.run(0.05);
+    expect(t.h.snapshot('sam')!.ev).toEqual(expect.arrayContaining([expect.objectContaining({ k: 'monster', i: zombie.id, e: 'attack' })]));
+    t.device.monsters.events.length = 0;
+    t.sync();
+    expect(t.device.monsters.events).toEqual([expect.objectContaining({ kind: zombie.kind })]);
+  });
+
+  it('carry their health, so a hit here counts against the real number', () => {
+    const t = town();
+    const [coyote] = t.h.systems.wildlife.addGroup('coyote', t.sam.x + 25, t.sam.z, 1);
+    const [brute] = t.h.systems.monsters.addGroup('brute', t.sam.x + 40, t.sam.z, 1);
+    coyote.health = 12;
+    brute.health = 30;
+    t.run(0.1);
+    t.sync();
+    expect(t.device.wildlife.animals.find((a) => a.id === coyote.id)!.health).toBe(12);
+    expect(t.device.monsters.monsters.find((m) => m.id === serverMonster + brute.id)!.health).toBe(30);
   });
 });

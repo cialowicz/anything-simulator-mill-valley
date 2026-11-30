@@ -131,7 +131,8 @@ export class Monsters {
   readonly monsters: Monster[] = [];
   readonly groups: MonsterGroup[] = [];
   /** Attacks since the audio last collected them, for sounds. */
-  readonly events: { kind: MonsterKind; x: number; z: number }[] = [];
+  /** Attacks since last asked, by monster number (for the shared town's events). */
+  readonly events: { kind: MonsterKind; x: number; z: number; id: number }[] = [];
   /** Defeats and arrivals at their goal since the story last collected them. */
   readonly defeats: { kind: MonsterKind; x: number; z: number; tag?: string }[] = [];
   readonly arrivals: { kind: MonsterKind; tag?: string }[] = [];
@@ -553,7 +554,7 @@ export class Monsters {
 
   private attack(m: Monster, player: TownPlayer, toward: { x: number; z: number }) {
     const r = monsterRules.kinds[m.kind];
-    this.events.push({ kind: m.kind, x: m.x, z: m.z });
+    this.events.push({ kind: m.kind, x: m.x, z: m.z, id: m.id });
     if (player.vehicle) {
       // At a vehicle: claw it, or a brute smashes and shoves it.
       player.damageVehicle(m.kind === 'brute' ? monsterRules.smash : monsterRules.claw);

@@ -136,7 +136,7 @@ describe('the shared town on the server', () => {
     // As a long session would leave them, with nobody on the server to empty them.
     for (let k = 0; k < 500; k++) {
       s.traffic.honks.push({ car: 1, ...at, duration: 0.5 });
-      s.monsters.events.push({ kind: 'zombie', ...at });
+      s.monsters.events.push({ kind: 'zombie', ...at, id: 1 });
       s.monsters.defeats.push({ kind: 'zombie', ...at });
       s.monsters.arrivals.push({ kind: 'zombie' });
       s.dinos?.calls.push({ species: 'trex', what: 'roar', ...at } as never);
