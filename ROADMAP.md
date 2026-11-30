@@ -235,6 +235,7 @@
   - [Sailboats at anchor](specs/40-watercraft.md#where-they-are): the bay's 14 decorative sailboats are now real sloops, so you can swim out and sail one, run into one, or shoot one up.
   - [Sea life](specs/20-water.md) can be hit: a shot, swing or blast knocks a fish, shark, ray or seal out for 15 s, floating belly-up near the surface (a crab flips on its back), then it swims off.
   - [Another player's police](specs/31-multiplayer.md#one-town-for-everyone) can be hit in the shared town: your shots and blasts on the cruisers chasing them (and their roadblock) go through the server to their device, which wears the cruiser down, and hitting one makes you wanted.
+  - The home-network server no longer piles up horns, cries, calls, monster attacks and other sounds and events that only a device plays: its memory stayed growing for as long as it ran.
   - Getting into a car opens and shuts its door and starts its engine; getting out switches it off and shuts the door behind you.
   - Fires roar and crackle where they burn: burning vehicles and burning ground.
   - Impacts: bullets clank on cars, thud on people and monsters and now and then ricochet off the world; you grunt when hurt and land hard with a thud.

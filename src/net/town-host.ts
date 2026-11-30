@@ -218,6 +218,10 @@ export class TownHost {
     this.time += dt;
     town.time = this.time;
     const s = this.systems;
+    // Sounds and events only a device plays or reads: nobody here would empty them, and they'd
+    // pile up for as long as the server runs. Emptied before the step, not after, so the
+    // co-op story (stepped after the town) still reads this step's monster defeats.
+    for (const list of [s.traffic.honks, s.traffic.cries, s.wildlife.calls, s.monsters.events, s.monsters.defeats, s.monsters.arrivals, s.dinos?.calls ?? [], s.police.shots]) list.length = 0;
     // The first player in finds the town already busy around them, as in single player.
     if (!s.traffic.cars.length && !s.traffic.people.length) s.traffic.spawnAll(town.players[0], 25, 700);
     s.traffic.step(dt, town);

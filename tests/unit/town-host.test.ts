@@ -130,6 +130,23 @@ describe('the shared town on the server', () => {
     expect(h.systems.traffic.cars.includes(car)).toBe(false);
   });
 
+  it('keeps no sounds or events piling up, which only a device plays or reads', () => {
+    const s = h.systems;
+    const at = { x: 0, z: 0 };
+    // As a long session would leave them, with nobody on the server to empty them.
+    for (let k = 0; k < 500; k++) {
+      s.traffic.honks.push({ car: 1, ...at, duration: 0.5 });
+      s.monsters.events.push({ kind: 'zombie', ...at });
+      s.monsters.defeats.push({ kind: 'zombie', ...at });
+      s.monsters.arrivals.push({ kind: 'zombie' });
+      s.dinos?.calls.push({ species: 'trex', what: 'roar', ...at } as never);
+      s.police.shots.push({ by: 1, from: new V3(0, 0, 0), to: new V3(0, 0, 0), hit: 'world' });
+    }
+    run(h, poses, 1, now);
+    const left = [s.traffic.honks, s.traffic.cries, s.wildlife.calls, s.monsters.events, s.monsters.defeats, s.monsters.arrivals, s.dinos?.calls ?? [], s.police.shots];
+    for (const list of left) expect(list.length).toBeLessThan(50);
+  });
+
   it('rests with nobody in it', () => {
     const before = h.time;
     h.step(1, now + 100);
