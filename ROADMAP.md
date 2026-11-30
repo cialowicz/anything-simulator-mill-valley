@@ -229,6 +229,7 @@
   - Recordings are decoded at their own sample rate, about halving the memory they take once decoded.
   - New recorded guns (a 9 mm pistol, an M1 Garand, a pump shotgun that pumps after each shot, an AR-15 for the machine guns), a reload sound, footsteps from a hard-floor run and a gravel walk, and recorded hoofbeats and gallop strides, all picked by ear from Pixabay.
   - Ambience: birds by day, crickets at night, the town's hum where it's busy and surf on open shores, from CC0 recordings.
+  - The water sounds: a splash going in, swim strokes, and a murmur under water.
 
 ## In progress
 

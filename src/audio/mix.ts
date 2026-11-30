@@ -339,10 +339,10 @@ export interface Surroundings {
 /**
  * The ambience's loops by where you are: birds by day and crickets by night (fewer of both in
  * the rain, and fewer birds in a busy town), the town's hum where it's busy, and surf near open
- * sea. A closed vehicle muffles it all to a quarter; under water it's gone.
+ * sea. A closed vehicle muffles it all to a quarter; under water it gives way to the deep's murmur.
  */
 export function ambienceFor(s: Surroundings): Record<AmbienceName, number> {
-  if (s.underwater) return { birds: 0, crickets: 0, town: 0, surf: 0 };
+  if (s.underwater) return { birds: 0, crickets: 0, town: 0, surf: 0, underwater: 0.3 };
   const day = Math.max(0, Math.min(1, s.daylight));
   const dry = 1 - 0.75 * Math.max(0, Math.min(1, s.rain));
   const town = Math.max(0, Math.min(1, s.town));
@@ -350,7 +350,7 @@ export function ambienceFor(s: Surroundings): Record<AmbienceName, number> {
   // Birds wake through the morning's first light; crickets come out as it goes.
   const birds = day < 0.15 ? 0 : 0.2 * ((day - 0.15) / 0.85) * dry * (1 - 0.6 * town);
   const crickets = day >= 0.6 ? 0 : 0.16 * ((0.6 - day) / 0.6) ** 1.5 * dry * (1 - 0.7 * town);
-  return { birds: birds * shut, crickets: crickets * shut, town: (0.03 + 0.15 * town) * shut, surf: 0.32 * Math.max(0, Math.min(1, s.coast)) * shut };
+  return { birds: birds * shut, crickets: crickets * shut, town: (0.03 + 0.15 * town) * shut, surf: 0.32 * Math.max(0, Math.min(1, s.coast)) * shut, underwater: 0 };
 }
 
 export const silentState: SoundState = {
@@ -492,12 +492,12 @@ export function mixFor(s: SoundState): Mix {
     wash: { freq: 400, gain: 0 },
     slap: 0,
     luff: 0,
-    ambience: { birds: 0, crickets: 0, town: 0, surf: 0 },
+    ambience: { birds: 0, crickets: 0, town: 0, surf: 0, underwater: 0 },
   };
   if (v === 0) return mix;
   if (s.surroundings) {
     const a = ambienceFor(s.surroundings);
-    mix.ambience = { birds: a.birds * v, crickets: a.crickets * v, town: a.town * v, surf: a.surf * v };
+    mix.ambience = { birds: a.birds * v, crickets: a.crickets * v, town: a.town * v, surf: a.surf * v, underwater: a.underwater * v };
   }
   // The F-16 (specs/39-military-vehicles.md#sounds): the Vulcan's six barrels buzz at 100 rounds
   // a second, and the seeker growls low while it locks and sings high once it has.

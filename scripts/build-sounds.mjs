@@ -29,6 +29,7 @@
 //   pixabay/                       guns, footsteps and a horse, from Pixabay (<uploader>-…), as downloaded
 //   human-voice/ dog/ deer/ coyote/ cougar/ zombie/ monster-roar/ slime/   voices
 //   ambience/                      birds, crickets, distant traffic and surf, looped
+//   water/                         splashes, swim strokes, and under water
 //
 // Name some sounds after <sources> to rebuild only the ones that start with those names.
 import { execFileSync } from 'node:child_process';
@@ -188,6 +189,14 @@ const sounds = [
   { out: 'loop-amb-crickets', src: 'ambience/fs333221_night_crickets_back_porch.mp3', at: 181, length: 6, rate: other, loop: true },
   { out: 'loop-amb-town', src: 'ambience/fs330427_la_late_night_distant_traffic.mp3', at: 113, length: 10, rate: other, loop: true },
   { out: 'loop-amb-surf', src: 'ambience/fs531015_ocean_waves.mp3', at: 39, length: 12, rate: other, loop: true },
+  // The water (specs/10-sound.md#ambience, specs/20-water.md): splashing in (qubodup's splash,
+  // and two takes of Nox_Sound's jump into water), swim strokes from a length of a pool
+  // (tbsounddesigns), and under water, Fission9's underwater ambience, looped.
+  { out: 'splash-1', src: 'water/fs212143_splash_by_blaukreuz.mp3', at: 0, length: 1.5, rate: other },
+  { out: 'splash-2', src: 'water/fs585744_foley_natural_water_jump.mp3', at: 0.15, length: 1.5, rate: other },
+  { out: 'splash-3', src: 'water/fs585744_foley_natural_water_jump.mp3', at: 9.9, length: 1.6, rate: other },
+  ...[3.472, 4.36, 7.283, 14.811].map((t, i) => ({ out: `stroke-${i + 1}`, src: 'water/fs530158_pool_swimming_r_l.mp3', at: t - 0.03, length: 0.5, rate: other })),
+  { out: 'loop-amb-underwater', src: 'water/fs504641_underwater_ambience.mp3', at: 32, length: 8, rate: other, loop: true },
   // Footsteps, from Pixabay (chosen by ear): running on a hard floor for pavement, and walking
   // on gravel for dirt, grass and sand (its six strongest crunches); each cut before the next lands.
   ...[0.1, 0.663, 1.512, 1.816, 2.415, 2.729].map((t, i) => ({ out: `step-hard-${i + 1}`, src: 'pixabay/thumblegray-running-on-the-floor-359909.mp3', at: t - 0.03, length: 0.26, rate: other })),

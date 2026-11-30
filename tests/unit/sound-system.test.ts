@@ -163,3 +163,18 @@ describe('a horse', () => {
   });
 });
 
+describe('the water', () => {
+  // Diving in, swimming and going under were silent (finding 5.5).
+  it('splashes as you go in, louder the harder you hit it, and swishes with each stroke', () => {
+    const { sound, played } = withRecordings();
+    const levels: number[] = [];
+    const realPlay = (sound as unknown as { play: (name: string, level: number) => boolean }).play.bind(sound);
+    (sound as unknown as { play: (name: string, level: number) => boolean }).play = (name, level) => (levels.push(level), realPlay(name, level));
+    sound.splash(0.1);
+    sound.splash(1);
+    sound.stroke();
+    expect(played.map((p) => p.name)).toEqual(['splash', 'splash', 'stroke']);
+    expect(levels[1]).toBeGreaterThan(2 * levels[0]);
+  });
+});
+
