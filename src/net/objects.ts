@@ -51,6 +51,8 @@ export interface ObjectEvent {
   /** Where, to send it only to players near enough. */
   x?: number;
   z?: number;
+  /** The player it happened to, if any (a bite). */
+  p?: string;
 }
 
 /** The owner's events of the last `keep` seconds, numbered in order, to go out with every message until they're old. */
@@ -63,8 +65,8 @@ export class EventBuffer {
     this.keep = keep;
   }
 
-  push(k: string, i: number, e: string, t: number, at?: { x: number; z: number }) {
-    this.list.push({ k, i, e, t, n: ++this.count, ...(at ? { x: Math.round(at.x), z: Math.round(at.z) } : {}) });
+  push(k: string, i: number, e: string, t: number, at?: { x: number; z: number }, player?: string) {
+    this.list.push({ k, i, e, t, n: ++this.count, ...(at ? { x: Math.round(at.x), z: Math.round(at.z) } : {}), ...(player ? { p: player } : {}) });
   }
 
   /** Those no older than `keep` at `now`. */

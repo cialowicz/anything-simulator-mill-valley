@@ -178,7 +178,11 @@ export class TownHost {
         shoveVehicle: (v) => effect({ k: 'shove', v: [v.x, v.y, v.z] }),
         grab: (on, id) => effect({ k: 'grab', on, id }),
         drop: (v) => effect({ k: 'drop', v: [v.x, v.y, v.z] }),
-        bitten: (by, n) => effect({ k: 'bitten', by, n }),
+        bitten: (by, n) => {
+          effect({ k: 'bitten', by, n });
+          // Everyone else sees the bite too (docs/object-model-design.md).
+          this.events.push('bite', 0, by, now, p, id);
+        },
       };
       if (p.k === 'ride' && p.model in specs) {
         const model = p.model as ModelId;

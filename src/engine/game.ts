@@ -1308,7 +1308,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // distance at night: each from its key and the shared clock, so every player hears the same
     // animal at the same moment (docs/object-model-design.md). After a pause or a jump in the
     // clock (joining the shared town), they start afresh rather than all at once.
-    const heardTo = game.shared && lobby.client ? lobby.client.serverNow() - townNetRules.delay : game.time;
+    const heardTo = sharedClock();
     const heardFrom = heardTo > lastHeard && heardTo - lastHeard < 1 ? lastHeard : heardTo;
     lastHeard = heardTo;
     if (!game.paused) {
@@ -1657,6 +1657,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   if (touch && settings.quality !== 'ultra') document.querySelector('#settings option[value="ultra"]')?.remove();
   bindSettingsPanel(document.getElementById('settings') as HTMLFormElement, settings, storage, applySetting);
 
+  /**
+   * The shared clock things are drawn and heard by (docs/object-model-design.md): in the shared
+   * town, the server's, as late as the town is drawn; alone, the game's own.
+   */
+  const sharedClock = () => (game.shared && lobby.client ? lobby.client.serverNow() - townNetRules.delay : game.time);
   /** The shared clock when ambient calls were last heard. */
   let lastHeard = -Infinity;
   let played = false,
@@ -1931,7 +1936,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     npcs.update(dt, eye, quality.detail > 1000 ? 650 : 250, game.npcs !== undefined);
     // After the townsfolk, so leashes start at this frame's hands.
     animals.update(dt, eye, quality.detail > 1000 ? 400 : 220, game.npcs !== undefined);
-    dinoActors?.update(game.paused ? 0 : dt, eye, quality.detail > 1000 ? 600 : 350);
+    dinoActors?.update(game.paused ? 0 : dt, eye, quality.detail > 1000 ? 600 : 350, sharedClock());
     for (const b of game.bites.splice(0)) gore.bite(b, b.halved ? hero.look : null);
     gore.update(game.paused ? 0 : dt);
     officers.update(dt, eye, 250);

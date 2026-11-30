@@ -1,9 +1,9 @@
 // Draws Mesozoic Mountain's dinosaurs (specs/45-mesozoic-mountain.md#dinosaurs), each part
 // posed by src/gameplay/dino-motion.ts from what it's doing.
 import { type AppBase, Entity, type Mesh } from 'playcanvas';
-import { Dinosaurs, dinoRules, youngSize, type Dino, type DinoCall } from '../gameplay/dinosaurs';
-import { dinoModel, dinoPose } from '../gameplay/dino-motion';
-import { callRepeat, voiceOf } from '../gameplay/dino-voice';
+import { Dinosaurs, youngSize, type Dino, type DinoCall } from '../gameplay/dinosaurs';
+import { dinoModel, dinoPose, dinoPoseInputs } from '../gameplay/dino-motion';
+import { dinoSounds, voiceOf } from '../gameplay/dino-voice';
 import type { DinoSpecies } from '../world/models/dinosaurs';
 import { meshEntity, toMesh } from './meshes';
 
@@ -12,11 +12,6 @@ const meshes = new Map<string, Mesh>();
 export class DinoActor {
   readonly root = new Entity('Dinosaur');
   private readonly parts = new Map<string, Entity>();
-  /** Its gait's own count of the ground covered, and how long it has done what it's doing. */
-  private distance = Math.random() * 4;
-  private state = '';
-  private since = 0;
-  private time = Math.random() * 20;
 
   constructor(app: AppBase, readonly species: DinoSpecies, young: boolean) {
     const model = dinoModel(species);
@@ -37,16 +32,10 @@ export class DinoActor {
     app.root.addChild(this.root);
   }
 
-  update(dt: number, d: Pick<Dino, 'x' | 'y' | 'z' | 'yaw' | 'speed' | 'state' | 'young'>) {
-    this.time += dt;
-    if (d.state !== this.state) {
-      this.state = d.state;
-      this.since = 0;
-    } else this.since += dt;
-    // A young one's shorter legs step more often.
-    this.distance += (d.speed * dt) / (d.young ? youngSize : 1);
+  /** Posed from its walked distance and time in its state as its owner keeps them, and the shared clock `now`: the same on every device. */
+  update(d: Pick<Dino, 'id' | 'x' | 'y' | 'z' | 'yaw' | 'speed' | 'state' | 'distance' | 'since'>, now: number) {
     const model = dinoModel(this.species);
-    const pose = dinoPose(model, { state: d.state, speed: d.speed, distance: this.distance, time: this.time, since: this.since });
+    const pose = dinoPose(model, dinoPoseInputs(d, now));
     for (const [name, [x, y, z]] of Object.entries(pose.joints)) this.parts.get(name)!.setLocalEulerAngles(x, y, z);
     const body = this.parts.get('body')!;
     body.setLocalPosition(0, pose.height, 0);
@@ -62,8 +51,8 @@ export class DinoActor {
 
 export class DinoRenderer {
   private readonly actors = new Map<number, DinoActor>();
-  /** Each one's last state, time since it called and distance walked, for its calls and footfalls. */
-  private readonly heard = new Map<number, { state: string; since: number; x: number; z: number; walked: number }>();
+  /** Each one as last heard, for its calls and footfalls. */
+  private readonly heard = new Map<number, Pick<Dino, 'state' | 'since' | 'distance'>>();
   /** Called with each sound a dinosaur makes. */
   onCall?: (what: DinoCall['what'], d: Dino) => void;
 
@@ -77,34 +66,21 @@ export class DinoRenderer {
     return this.actors.size;
   }
 
-  private listen(d: Dino, dt: number) {
-    const last = this.heard.get(d.id);
-    if (!last) return void this.heard.set(d.id, { state: d.state, since: 0, x: d.x, z: d.z, walked: 0 });
-    last.since += dt;
-    const repeat = callRepeat(d);
-    if (d.state !== last.state || (repeat !== null && last.since >= repeat)) {
-      const what = voiceOf(d);
-      if (what) this.onCall?.(what, d);
-      last.state = d.state;
-      last.since = 0;
+  /** Its call when its state changes or comes round again, and a T. rex's footfalls: from what its owner keeps, so the same on every device. */
+  private listen(d: Dino) {
+    for (const what of dinoSounds(this.heard.get(d.id) ?? null, d)) {
+      const sound = what === 'step' ? 'step' : voiceOf(d);
+      if (sound) this.onCall?.(sound, d);
     }
-    // A T. rex is felt as it walks.
-    if (d.species === 'rex') {
-      last.walked += Math.min(5, Math.hypot(d.x - last.x, d.z - last.z));
-      if (last.walked >= dinoRules.rexStep) {
-        last.walked = 0;
-        this.onCall?.('step', d);
-      }
-    }
-    last.x = d.x;
-    last.z = d.z;
+    this.heard.set(d.id, { state: d.state, since: d.since, distance: d.distance });
   }
 
-  update(dt: number, camera: { x: number; z: number }, range: number) {
+  /** `now` is the shared clock: the server's, drawn as late as the town, in the shared town. */
+  update(dt: number, camera: { x: number; z: number }, range: number, now: number) {
     const seen = new Set<number>();
     for (const d of this.dinos.dinos) {
-      // Heard farther than seen.
-      if (Math.hypot(d.x - camera.x, d.z - camera.z) < 500) this.listen(d, dt);
+      // Heard farther than seen; paused, nothing is heard.
+      if (dt > 0 && Math.hypot(d.x - camera.x, d.z - camera.z) < 500) this.listen(d);
       // Their size lets them be seen from farther than smaller things.
       if (Math.hypot(d.x - camera.x, d.z - camera.z) > range + Dinosaurs.size(d).length) continue;
       seen.add(d.id);
@@ -114,7 +90,7 @@ export class DinoRenderer {
         actor = undefined;
       }
       if (!actor) this.actors.set(d.id, (actor = new DinoActor(this.app, d.species, d.young)));
-      actor.update(dt, d);
+      actor.update(d, now);
     }
     for (const [id, actor] of this.actors)
       if (!seen.has(id)) {

@@ -254,7 +254,7 @@ export function townKinds(systems: TownSystems) {
     animals: animals(systems.wildlife),
     monsters: monsters(systems.monsters),
     officers: officers(systems.police),
-    ...(systems.dinos ? { dinos: dinosaurs(systems.dinos) } : {}),
+    ...(systems.dinos ? { dinos: dinoKind(systems.dinos) } : {}),
   };
 }
 
@@ -266,16 +266,22 @@ interface DinoNet extends EntityNet {
   yg?: 1;
   p: number;
   t: number;
+  /** For drawing it the same everywhere: how far it has walked (its gait), seconds in its state, its stamina (0–1). */
+  w?: number;
+  sn?: number;
+  sm?: number;
 }
 
 /** Mesozoic Mountain's dinosaurs (specs/45-mesozoic-mountain.md#dinosaurs). */
-function dinosaurs(system: Dinosaurs): SharedKind {
+export function dinoKind(system: Dinosaurs): SharedKind {
   return {
     name: 'dinos',
     on: ['dino'],
     range: townNetRules.ranges.wild,
     pack: (near) =>
-      system.dinos.filter(near).map((d) => ({ i: d.id, sp: d.species, st: d.state, p: d.paddock, t: r2(Math.min(d.timer, 1e6)), x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.yaw), v: r2(d.speed), ...(d.young ? { yg: 1 as const } : {}) })),
+      system.dinos
+        .filter(near)
+        .map((d) => ({ i: d.id, sp: d.species, st: d.state, p: d.paddock, t: r2(Math.min(d.timer, 1e6)), x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.yaw), v: r2(d.speed), w: r2(d.distance), sn: r2(Math.min(d.since, 1e6)), sm: r2(d.stamina), ...(d.young ? { yg: 1 as const } : {}) })),
     targets: (x, z, range) => system.targets(x, z, range),
     step: (dt, town) => system.step(dt, town),
     grip: (id) => system.grip(id),
@@ -285,7 +291,8 @@ function dinosaurs(system: Dinosaurs): SharedKind {
         system.dinos,
         list as DinoNet[],
         (n) => blankDino(n),
-        (d, n) => Object.assign(d, { species: n.sp as DinoSpecies, young: !!n.yg, paddock: n.p, x: n.x, y: n.y, z: n.z, yaw: n.h, speed: n.v, state: n.st as DinoState, timer: n.t }),
+        (d, n) =>
+          Object.assign(d, { species: n.sp as DinoSpecies, young: !!n.yg, paddock: n.p, x: n.x, y: n.y, z: n.z, yaw: n.h, speed: n.v, state: n.st as DinoState, timer: n.t, distance: n.w ?? d.distance, since: n.sn ?? d.since, stamina: n.sm ?? d.stamina }),
       );
     },
     // The device's own come back where they started.

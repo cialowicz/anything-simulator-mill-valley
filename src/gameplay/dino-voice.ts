@@ -1,6 +1,6 @@
 // Which call each dinosaur gives as it starts on something
 // (specs/45-mesozoic-mountain.md#dinosaurs). The renderer listens for these.
-import type { Dino, DinoCall } from './dinosaurs';
+import { dinoRules, type Dino, type DinoCall } from './dinosaurs';
 
 /** Seconds between a circling pteranodon's shrieks. */
 const shriekEvery = 2.4;
@@ -38,4 +38,18 @@ export function voiceOf(d: Pick<Dino, 'species' | 'state'>): DinoCall['what'] | 
 /** How often it calls again while it keeps at it, or null for only once. */
 export function callRepeat(d: Pick<Dino, 'species' | 'state'>) {
   return d.species === 'ptero' && d.state === 'circle' ? shriekEvery : null;
+}
+
+/**
+ * What a dinosaur makes heard between two looks at it, the same on every device
+ * (docs/object-model-design.md): its call when its state changes or comes round again, and a
+ * T. rex's footfall each time its walked distance passes another step. Nothing on first sight.
+ */
+export function dinoSounds(prev: Pick<Dino, 'state' | 'since' | 'distance'> | null, d: Pick<Dino, 'species' | 'state' | 'since' | 'distance'>): ('call' | 'step')[] {
+  const out: ('call' | 'step')[] = [];
+  if (!prev) return out;
+  const repeat = callRepeat(d);
+  if (d.state !== prev.state || (repeat !== null && Math.floor(d.since / repeat) > Math.floor(prev.since / repeat))) out.push('call');
+  if (d.species === 'rex' && Math.floor(d.distance / dinoRules.rexStep) !== Math.floor(prev.distance / dinoRules.rexStep)) out.push('step');
+  return out;
 }

@@ -6,7 +6,7 @@ import type { KinematicBox } from '../physics/vehicle';
 import { V3 } from '../physics/math';
 import { closestOnSegment, pointInRing, type Point } from '../world/map';
 import { island, type MesozoicPark } from '../world/mesozoic';
-import type { DinoSpecies } from '../world/models/dinosaurs';
+import { dinoModel, type DinoSpecies } from '../world/models/dinosaurs';
 import type { HitWeapon, Target } from './simulation';
 import { inReach, type Town, type TownPlayer } from './town';
 import { chaseStep, compyStep, endChase, letGo, mosaStep, predatorRules, pteroStep, rexStep, wander, type Chase, type Herd } from './predators';
@@ -531,6 +531,10 @@ export class Dinosaurs implements Herd {
     packsThink(this, dt, town);
     for (const d of this.dinos) {
       d.since += dt;
+      // Its gait, kept here for every device to draw (docs/object-model-design.md): a young one's
+      // shorter legs step more often. It starts over every 8 strides, where walking and running
+      // strides both end, so the legs never jump.
+      d.distance = (d.distance + (d.speed * dt) / (d.young ? youngSize : 1)) % (8 * dinoModel(d.species).stride);
       d.timer -= dt;
       d.calm -= dt;
       if (d.state === 'asleep') {

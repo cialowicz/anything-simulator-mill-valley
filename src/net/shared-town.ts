@@ -49,7 +49,12 @@ export class SharedTown implements Npcs, SharedTownLink {
     this.mirror(s, dt);
     // What the server's things did once, each played when its time comes, drawn as late as the town.
     this.events.add(client!.town.takeEvents());
-    for (const e of this.events.due(client!.serverNow() - townNetRules.delay)) this.kindFor(e.k)?.heard?.(e, this.time);
+    for (const e of this.events.due(client!.serverNow() - townNetRules.delay)) {
+      // A predator's bite on another player: blood where they are (your own, your device draws).
+      if (e.k === 'bite') {
+        if (e.p !== client!.id && e.x !== undefined && e.z !== undefined) this.sim.sawBite(e.e, { x: e.x, z: e.z });
+      } else this.kindFor(e.k)?.heard?.(e, this.time);
+    }
     for (const k of this.kinds) k.local?.(dt, town, this.send, this.time);
   }
 
