@@ -221,6 +221,7 @@
   - A challenge's landing target comes back after the iPad resets its graphics.
   - R turns a flipped car back onto its wheels where it lies, and a car on its roof no longer creeps downhill for good.
   - Rain no longer makes new functions on the audio thread for every sample.
+  - Removed the walker tumble's unreachable flop code.
 
 ## In progress
 

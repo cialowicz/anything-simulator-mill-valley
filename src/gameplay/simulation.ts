@@ -5461,8 +5461,9 @@ export class Simulation {
     const w = this.walker;
     const t = w.tumble!;
     t.time += dt;
+    // A flop is always a ragdoll (see \`tumble\`), so what's left is a tuck: a ball that rolls.
     if (t.doll) return this.stepDoll(dt, t, t.doll);
-    const radius = t.mode === 'tuck' ? 0.42 : 0.3;
+    const radius = 0.42;
     let v = t.velocity.add(new V3(0, -gravity * dt, 0));
     let c = t.center.addScaled(v, dt);
     // Walls and trees push the body back out: from what it rolls on up (on a roof, its
@@ -5493,14 +5494,13 @@ export class Simulation {
       c = new V3(c.x, ground + radius, c.z);
       if (down > 9) this.hurt(6 * (down - 9));
       v = new V3(v.x, down > 1.5 ? down * 0.25 : 0, v.z);
-      // Ground friction: a tuck rolls on, a ragdoll scrapes to a stop.
+      // Ground friction: a tuck rolls on, slowing.
       const h = Math.hypot(v.x, v.z);
       if (h > 0) {
-        const slowed = Math.max(0, h - (t.mode === 'tuck' ? 0.45 : 0.9) * gravity * dt);
+        const slowed = Math.max(0, h - 0.45 * gravity * dt);
         v = new V3((v.x * slowed) / h, v.y, (v.z * slowed) / h);
       }
-      if (t.mode === 'tuck') t.spin = new V3(0, 1, 0).cross(new V3(v.x, 0, v.z)).scale(1 / radius);
-      else t.spin = t.spin.scale(Math.max(0, 1 - 3 * dt)).add(this.flatten(t.orientation));
+      t.spin = new V3(0, 1, 0).cross(new V3(v.x, 0, v.z)).scale(1 / radius);
     }
     t.orientation = t.orientation.integrate(t.spin, dt);
     t.center = c;
@@ -5510,12 +5510,7 @@ export class Simulation {
     w.y = c.y - radius;
     w.speed = Math.hypot(v.x, v.z);
     w.forward = w.side = 0;
-    // A ragdoll comes to rest lying flat (or gives up trying after a few seconds).
-    const flat =
-      t.mode === 'tuck' ||
-      t.time > 4 ||
-      (Math.abs(t.orientation.rotate(new V3(0, 1, 0)).y) < 0.3 && Math.abs(t.orientation.rotate(new V3(1, 0, 0)).y) < 0.3);
-    t.rest = onGround && v.length() < 0.6 && flat ? t.rest + dt : 0;
+    t.rest = onGround && v.length() < 0.6 ? t.rest + dt : 0;
     if (t.rest > 0.9 && this.knockedOut <= 0) {
       Object.assign(w, { tumble: null, getUp: 0, lying: t.orientation, y: ground, vy: 0, yaw: t.heading });
     }
@@ -5551,30 +5546,6 @@ export class Simulation {
     t.rest = doll.settled ? t.rest + dt : 0;
     if (doll.settled && this.knockedOut <= 0)
       Object.assign(w, { tumble: null, getUp: 0, lying: t.orientation, lyingDoll: doll, y: ground, vy: 0, yaw: t.heading });
-  }
-
-  /** Angular velocity that lays a body flat on its back or front. */
-  private flatten(orientation: Quat) {
-    let omega = new V3(0, 0, 0);
-    // Tip both the head-to-hips axis and the shoulder line toward level.
-    const pairs: [V3, V3][] = [
-      [new V3(0, 1, 0), new V3(1, 0, 0)],
-      [new V3(1, 0, 0), new V3(0, 0, 1)],
-    ];
-    for (const [local, pivot] of pairs) {
-      const a = orientation.rotate(local);
-      const level = new V3(a.x, 0, a.z);
-      if (level.length() < 0.05) {
-        // Standing straight up (or on end): topple about a perpendicular body axis.
-        omega = omega.add(orientation.rotate(pivot).scale(4));
-        continue;
-      }
-      const axis = a.cross(level.normalize());
-      const l = axis.length();
-      if (l < 1e-6) continue;
-      omega = omega.add(axis.scale((5 * Math.asin(clamp(Math.abs(a.y), 0, 1))) / l));
-    }
-    return omega;
   }
 
   /** True if another vehicle stands where `e` would go at (x, z), with `room` × their reaches between them. */
