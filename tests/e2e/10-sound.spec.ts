@@ -138,3 +138,58 @@ test('a storm rains through the rain model, and drums on the roof from the drive
   await advanceTime(page, 160);
   expect((await sound(page)).rain.roof).toBe(false);
 });
+
+// The recordings ship as MP3, which every browser decodes late (the codec's start delay) and
+// long; the game measures the delay and cuts each sound back out. Each one, decoded as the game
+// does, starts with its master WAV, as long, and a loop still wraps around without a click.
+test('every recording decodes as the game plays it: in step with its master, as long, and loops seamless', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await page.route('**/sound-masters/**', (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop()!;
+    return route.fulfill({ path: `sound-masters/${name}`, contentType: 'audio/wav' });
+  });
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await expect.poll(async () => (await sound(page)).context).toBe('running');
+  const list = [
+    ...Object.values(samples).flatMap((s) => s.files.map((file) => ({ file, rate: s.rate, loop: false }))),
+    ...Object.values(loops).map((l) => ({ file: l.file, rate: l.rate, loop: true })),
+  ];
+  const results = await page.evaluate(async (list) => {
+    type Audio = { decode(ctx: AudioContext, file: string, rate: number): Promise<AudioBuffer>; ctx: AudioContext };
+    const audio = (window as unknown as { simulator: { audio: Audio } }).simulator.audio;
+    const ctx = audio.ctx;
+    const out: { file: string; lag: number; inStep: number; lengths: [number, number]; seam: number; step: number }[] = [];
+    for (const { file, rate, loop } of list) {
+      const game = (await audio.decode(ctx, file, rate)).getChannelData(0);
+      const wav = await (await fetch(`/sound-masters/${file.replace(/\.mp3$/, '.wav')}`)).arrayBuffer();
+      const ref = (await ctx.decodeAudioData(wav)).getChannelData(0);
+      // The lag that lines the game's sound up with its master, over its onset (the strike of a
+      // bell, say, where a steady tone would match a whole cycle off just as well).
+      const peak = ref.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+      const onset = Math.max(0, ref.findIndex((v) => Math.abs(v) > 0.2 * peak));
+      const from = Math.max(0, Math.min(onset - 500, ref.length - 3000)),
+        to = Math.min(ref.length, from + 3000);
+      const score = (l: number) => {
+        let s = 0;
+        for (let i = from; i < to; i++) s += ref[i] * (game[i + l] ?? 0);
+        return s;
+      };
+      let lag = 0,
+        top = -Infinity;
+      for (let l = -300; l <= 300; l++) {
+        const s = score(l);
+        if (s > top) [top, lag] = [s, l];
+      }
+      // A ringing tone matches a cycle off almost as well as in step: in step, it's as good.
+      const inStep = score(0) / top;
+      const steps = Array.from(game.subarray(1), (v, i) => Math.abs(v - game[i])).sort((a, b) => a - b);
+      out.push({ file, lag, inStep, lengths: [game.length, ref.length], seam: loop ? Math.abs(game[0] - game[game.length - 1]) : 0, step: steps[Math.floor(steps.length * 0.99)] });
+    }
+    return out;
+  }, list);
+  for (const r of results) {
+    expect(Math.abs(r.lag) <= 2 || r.inStep > 0.95, r.file).toBe(true);
+    expect(Math.abs(r.lengths[0] - r.lengths[1]), r.file).toBeLessThanOrEqual(2);
+    expect(r.seam, r.file).toBeLessThanOrEqual(2 * r.step + 0.01);
+  }
+});

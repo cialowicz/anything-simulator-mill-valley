@@ -1,5 +1,6 @@
-// Builds the recorded sounds in public/audio/ from CC0 source recordings (credited in
-// public/ASSET_CREDITS.md). Each sound is cut at its onset, faded out, leveled to -1 dBFS
+// Builds the recorded sounds' masters in sound-masters/ from CC0 source recordings (credited in
+// public/ASSET_CREDITS.md), then encodes them to the MP3s the game ships in public/audio/ (with
+// scripts/encode-sounds.mjs). Each sound is cut at its onset, faded out, leveled to -1 dBFS
 // and saved as a mono 16-bit WAV. Decoding uses macOS's afconvert.
 //
 //   node scripts/build-sounds.mjs <sources> [names…]
@@ -248,7 +249,7 @@ try {
     const { samples, rate } = readWav(readFileSync(decoded));
     const sound = s.loop ? loop(samples, rate, s.at, s.length) : cut(samples, rate, s.at, s.length);
     const wav = writeWav(sound, s.rate);
-    writeFileSync(new URL(`../public/audio/${s.out}.wav`, import.meta.url), wav);
+    writeFileSync(new URL(`../sound-masters/${s.out}.wav`, import.meta.url), wav);
     total += wav.length;
     console.log(`${s.out}.wav  ${(wav.length / 1024).toFixed(0)} KB`);
   }
@@ -256,3 +257,5 @@ try {
 } finally {
   rmSync(work, { recursive: true, force: true });
 }
+// And the MP3s the game plays, from those masters.
+execFileSync(process.execPath, [new URL('./encode-sounds.mjs', import.meta.url).pathname, ...wanted.map((s) => s.out)], { stdio: 'inherit' });
