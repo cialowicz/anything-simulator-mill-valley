@@ -319,6 +319,8 @@ export interface SoundState {
   boat?: { slap: number; luff: number };
   /** Where you are, for the ambience (see `ambienceFor`); none, no ambience. */
   surroundings?: Surroundings;
+  /** The nearest fire (a burning vehicle or a patch of burning ground): distance (m), heat 0–1, and where. */
+  fire?: { distance: number; heat: number; at: Vec };
 }
 
 /** What the ambience hears of where you are (specs/10-sound.md#ambience). */
@@ -400,6 +402,8 @@ export interface Mix {
   /** Recorded airplane engines; the synthesized prop and jet stand in until they load. */
   loops: Record<LoopName, LoopVoice>;
   ambience: Record<AmbienceName, number>;
+  /** The nearest fire's roar and crackle, and where it is. */
+  fire: { gain: number; at: Vec };
   /** A coasting bicycle's freewheel: ticks per second and loudness. */
   freewheel: { rate: number; gain: number };
   /** A pedaled bicycle's chain whirring over the sprockets. */
@@ -493,8 +497,11 @@ export function mixFor(s: SoundState): Mix {
     slap: 0,
     luff: 0,
     ambience: { birds: 0, crickets: 0, town: 0, surf: 0, underwater: 0 },
+    fire: { gain: 0, at: { x: 0, y: 0, z: 0 } },
   };
   if (v === 0) return mix;
+  // A fire roars and crackles where it burns, hotter louder, out to 90 m.
+  if (s.fire) mix.fire = { gain: v * 0.6 * Math.max(0, Math.min(1, s.fire.heat)) * attenuate(s.fire.distance, 90), at: s.fire.at };
   if (s.surroundings) {
     const a = ambienceFor(s.surroundings);
     mix.ambience = { birds: a.birds * v, crickets: a.crickets * v, town: a.town * v, surf: a.surf * v, underwater: a.underwater * v };

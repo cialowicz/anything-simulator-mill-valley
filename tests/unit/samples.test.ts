@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { Picker, ambience, loops, pitchFor, sampleCredits, samples, stepsOn } from '../../src/audio/samples';
+import { Picker, ambience, fireLoop, loops, pitchFor, sampleCredits, samples, stepsOn } from '../../src/audio/samples';
 import { calibrationFile, encoded } from '../../src/audio/encoded';
 
 /** What ships: MP3s (specs/10-sound.md#recorded-sounds). */
@@ -11,7 +11,7 @@ const masters = join(__dirname, '../../sound-masters');
 const master = (file: string) => join(masters, file.replace(/\.mp3$/, '.wav'));
 const files = Object.values(samples).flatMap((s) => s.files.map((f) => ({ file: f, rate: s.rate })));
 const loopFiles = Object.values(loops).map((l) => ({ file: l.file, rate: l.rate }));
-const ambienceFiles = Object.values(ambience).map((l) => ({ file: l.file, rate: l.rate }));
+const ambienceFiles = [...Object.values(ambience), fireLoop].map((l) => ({ file: l.file, rate: l.rate }));
 
 /** The samples of a mono 16-bit WAV, -1…1. */
 function wavSamples(buffer: Buffer) {
@@ -70,7 +70,7 @@ describe('recorded sounds', () => {
     }
   });
 
-  it('keeps each ambience loop as a mono 16-bit WAV of 5–15 s that wraps around without a click', () => {
+  it('keeps each ambience loop (and the fire) as a mono 16-bit WAV of 5–15 s that wraps around without a click', () => {
     for (const { file, rate } of ambienceFiles) {
       const buffer = readFileSync(master(file));
       const info = wavInfo(buffer);

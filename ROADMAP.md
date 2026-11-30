@@ -232,6 +232,7 @@
   - The water sounds: a splash going in, swim strokes, and a murmur under water.
   - [Parked cars](specs/28-parked-cars.md) can be shot from any distance: a round, rocket, shell or blast that reaches one beyond 60 m makes it a real vehicle and does its damage (they used to soak up the Apache's chain gun until you flew close).
   - Getting into a car opens and shuts its door and starts its engine; getting out switches it off and shuts the door behind you.
+  - Fires roar and crackle where they burn: burning vehicles and burning ground.
 
 ## In progress
 

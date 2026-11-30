@@ -31,6 +31,7 @@
 //   ambience/                      birds, crickets, distant traffic and surf, looped
 //   water/                         splashes, swim strokes, and under water
 //   car/                           doors, and engines starting and stopping
+//   fire/                          a vehicle burning
 //
 // Name some sounds after <sources> to rebuild only the ones that start with those names.
 import { execFileSync } from 'node:child_process';
@@ -207,6 +208,8 @@ const sounds = [
   { out: 'engine-start-1', src: 'car/fs50898_car_ignition_engine_starting.mp3', at: 0, length: 1.6, rate: other },
   { out: 'engine-start-2', src: 'car/fs138099_car_start.mp3', at: 0.3, length: 1.6, rate: other },
   { out: 'engine-off-1', src: 'car/fs384412_turning_off_engine.mp3', at: 0, length: 1.1, rate: other },
+  // A vehicle burning (florianreichelt's car on fire), looped, played where the nearest fire is.
+  { out: 'loop-fire', src: 'fire/fs563765_fire_auto_car_on_fire.mp3', at: 11, length: 6, rate: other, loop: true },
   // Footsteps, from Pixabay (chosen by ear): running on a hard floor for pavement, and walking
   // on gravel for dirt, grass and sand (its six strongest crunches); each cut before the next lands.
   ...[0.1, 0.663, 1.512, 1.816, 2.415, 2.729].map((t, i) => ({ out: `step-hard-${i + 1}`, src: 'pixabay/thumblegray-running-on-the-floor-359909.mp3', at: t - 0.03, length: 0.26, rate: other })),
