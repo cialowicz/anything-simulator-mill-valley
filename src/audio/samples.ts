@@ -38,6 +38,11 @@ export const samples = {
   bell: { rate: other, files: variants('bell', 2) },
   stepHard: { rate: other, files: variants('step-hard', 6) },
   stepSoft: { rate: other, files: variants('step-soft', 6) },
+  /** Getting in and out of a vehicle (specs/10-sound.md#your-vehicle). */
+  doorOpen: { rate: other, files: variants('door-open', 1) },
+  doorClose: { rate: other, files: variants('door-close', 2) },
+  engineStart: { rate: other, files: variants('engine-start', 2) },
+  engineOff: { rate: other, files: variants('engine-off', 1) },
   /** Going into the water, and a swim stroke (specs/20-water.md). */
   splash: { rate: other, files: variants('splash', 3) },
   stroke: { rate: other, files: variants('stroke', 4) },
@@ -151,6 +156,11 @@ export const sampleCredits = [
   'Noted451',
   'tbsounddesigns',
   'Fission9',
+  'RutgerMuller',
+  'monotraum',
+  'ninebilly',
+  'snakebarney',
+  'Caitlin_100',
 ];
 
 /** Which footsteps a surface takes; none in water. */

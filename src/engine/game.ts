@@ -1258,8 +1258,22 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       audio.dino(what, onGround(d));
       if (what === 'step') rig.shake.footfall(Math.hypot(d.x - game.active.x, d.z - game.active.z));
     };
+  /** The seat you were in last frame: getting in or out sounds its doors and engine. */
+  let lastSeat: { mode: string; door: boolean; engine: boolean } | null = null;
   const listen = (eye: Vec3, dt: number) => {
     const c = game.current;
+    // Getting in or out (specs/10-sound.md#your-vehicle): a car's doors (not a bike's), and the
+    // engine starting or stopping if you're the one driving it (not a bicycle's).
+    const seatSpec = game.mode === 'passenger' ? (game.passenger ? specs[game.passenger.model] : undefined) : game.mode !== 'foot' ? c?.spec : undefined;
+    const seat =
+      seatSpec?.kind === 'car'
+        ? { mode: game.mode, door: !seatSpec.bike, engine: game.mode !== 'passenger' && seatSpec.bike !== 'bicycle' }
+        : null;
+    if ((seat?.mode ?? null) !== (lastSeat?.mode ?? null)) {
+      if (lastSeat) audio.getOut(lastSeat);
+      if (seat) audio.getIn(seat);
+      lastSeat = seat;
+    }
     audio.listen(eye, camera.forward);
     const hearing = motion.velocity('listener', eye, game.time);
     for (const h of traffic.honks) audio.honkAt(onGround(h), h.duration);
