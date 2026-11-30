@@ -9,10 +9,14 @@ import { calibrationSamples } from './chirp';
 
 export { calibrationFile, calibrationSamples } from './chirp';
 
-/** A sound as encoded: its length in samples at its own rate, and the lead-in before it. */
+/**
+ * A sound as encoded: its length in samples at its own rate, the lead-in before it, and the gain
+ * that evens it out with the rest of its set (none: 1).
+ */
 export interface Encoded {
   length: number;
   pad: number;
+  gain?: number;
 }
 
 /** What `scripts/encode-sounds.mjs` wrote: each file's length and lead-in. */

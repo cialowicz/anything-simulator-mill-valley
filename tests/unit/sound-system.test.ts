@@ -15,6 +15,10 @@ class Param {
     this.calls.push(['ramp', v, t]);
     return this;
   }
+  exponentialRampToValueAtTime(v: number, t: number) {
+    this.calls.push(['exp', v, t]);
+    return this;
+  }
   setTargetAtTime(v: number, t: number, k: number) {
     this.calls.push(['target', v, t, k]);
     return this;
@@ -242,6 +246,60 @@ describe('impacts', () => {
     sound.grunt();
     sound.land(1);
     expect(played.map((p) => p.name)).toEqual(['hurtLow', 'hurtLow', 'land']);
+  });
+});
+
+describe('crashes heard where they happen', () => {
+  // Other vehicles' crashes were silent (finding 5.2).
+  it('crunch louder near than far, and not at all past 250 m', () => {
+    const { sound, played, ctx } = withRecordings();
+    const crunch = (z: number) => {
+      const before = ctx.made.length;
+      played.length = 0;
+      sound.crashAt({ x: 0, y: 1, z }, 12);
+      const first = played.find((p) => p.name === 'crash');
+      if (!first) return 0;
+      // The crunch's own gain is made right after its source.
+      const made = ctx.made.slice(before);
+      const src = made.findIndex((n) => n.kind === 'buffer' && (n as unknown as { buffer: { name?: string } }).buffer?.name === 'crash');
+      return made[src + 1].gain.value;
+    };
+    const near = crunch(-20),
+      far = crunch(-150);
+    expect(near).toBeGreaterThan(far);
+    expect(far).toBeGreaterThan(0);
+    expect(crunch(-300)).toBe(0);
+    expect(played).toHaveLength(0);
+  });
+});
+
+describe('the voice limit', () => {
+  // Every recording made a panner that was never let go, with no cap on how many played (finding 5.26).
+  it('keeps 32 recordings playing at most, cutting the oldest', () => {
+    const { sound, ctx } = withRecordings();
+    for (let i = 0; i < 40; i++) sound.impact('flesh', { x: 0, y: 0, z: -5 }), (ctx.currentTime += 0.1);
+    const sources = ctx.made.filter((n) => n.kind === 'buffer');
+    expect(sources).toHaveLength(40);
+    const cut = sources.filter((s) => s.stopped.length > 0);
+    expect(cut).toHaveLength(8);
+    expect(cut).toEqual(sources.slice(0, 8));
+  });
+
+  it('lets go of a recording’s nodes when it ends', () => {
+    const { sound, ctx } = withRecordings();
+    const disconnected = new Set<unknown>();
+    const make = ctx.createGain.bind(ctx);
+    ctx.createGain = () => {
+      const g = make();
+      g.disconnect = () => void disconnected.add(g);
+      return g;
+    };
+    sound.stroke();
+    const src = ctx.made.find((n) => n.kind === 'buffer')!;
+    const gain = ctx.made[ctx.made.indexOf(src) + 1];
+    expect(disconnected.has(gain)).toBe(false);
+    src.onended!();
+    expect(disconnected.has(gain)).toBe(true);
   });
 });
 

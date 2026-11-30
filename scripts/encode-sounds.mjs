@@ -2,7 +2,8 @@
 // build-sounds.mjs) to the MP3s the game ships in public/audio/, and writes down in
 // src/audio/encoded.json each sound's length and lead-in, so the game can cut it back out of
 // what a browser decodes (see src/audio/encoded.ts). Also writes the reference chirp the game
-// measures the codec's start delay on, at each rate the sounds use.
+// measures the codec's start delay on, at each rate the sounds use. And evens out each set of
+// variants (<set>-<n>): the gain that brings each to the set's median loudness (scripts/loudness.mjs).
 //
 //   node scripts/encode-sounds.mjs [names…]
 //
@@ -10,6 +11,7 @@
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { Mp3Encoder } from '@breezystack/lamejs';
 import { readWav } from './wav.mjs';
+import { evenOut } from './loudness.mjs';
 import { calibrationFile, calibrationSamples } from '../src/audio/chirp.ts';
 
 const masters = new URL('../sound-masters/', import.meta.url);
@@ -63,6 +65,24 @@ for (const rate of rates) {
   const samples = new Float32Array(chirp.length + Math.round(0.25 * rate));
   samples.set(chirp);
   writeFileSync(new URL(calibrationFile(rate), out), mp3(samples, rate));
+}
+// Each set's gains, from all its masters (one changed moves the median).
+const sets = new Map();
+for (const name of names) {
+  const m = name.match(/^(.*)-(\d+)$/);
+  if (!m || name.startsWith('loop-')) continue;
+  if (!sets.has(m[1])) sets.set(m[1], []);
+  sets.get(m[1]).push(name);
+}
+for (const list of sets.values()) {
+  const gains = list.length > 1 ? evenOut(list.map((name) => readWav(readFileSync(new URL(`${name}.wav`, masters))))) : list.map(() => 1);
+  list.forEach((name, i) => {
+    const entry = manifest.files[`${name}.mp3`];
+    if (!entry) return;
+    // Within a tenth of a dB is already even.
+    if (Math.abs(20 * Math.log10(gains[i])) < 0.1) delete entry.gain;
+    else entry.gain = Math.round(gains[i] * 1000) / 1000;
+  });
 }
 manifest.files = Object.fromEntries(Object.entries(manifest.files).sort(([a], [b]) => a.localeCompare(b)));
 writeFileSync(manifestUrl, JSON.stringify(manifest, null, 2) + '\n');

@@ -1543,6 +1543,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       audio.thump(game.impact);
       rig.shake.crash(game.impact);
     }
+    // Everyone else's crashes, where they happen.
+    for (const k of game.crashes.splice(0)) audio.crashAt(k, k.impact);
     audio.update(state);
   };
   // Directions to a chosen place, picked in the pause menu.

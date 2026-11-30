@@ -16,6 +16,10 @@ import engineWorklet from './engine-worklet.ts?worker&url';
 import rainWorklet from './rain-worklet.ts?worker&url';
 
 const smooth = 0.06;
+/** How many recordings play at once, at most: one more cuts off the oldest. */
+export const voiceLimit = 32;
+/** How far another vehicle's crash carries, m. */
+const crashRange = 250;
 
 /** A head-related panner: positions come from toListener(), and our own fade does the distance. */
 function headPanner(ctx: AudioContext) {
@@ -426,6 +430,11 @@ export class SoundSystem {
     return panner;
   }
 
+  /** Disconnects a finished one-shot's nodes (never the master). */
+  private release(...nodes: AudioNode[]) {
+    for (const n of nodes) if (n !== this.master) n.disconnect();
+  }
+
   /** The distance from the listener to a world position. */
   private distanceTo(p: Vec) {
     return Math.hypot(p.x - this.eye.x, p.y - this.eye.y, p.z - this.eye.z);
@@ -492,7 +501,10 @@ export class SoundSystem {
     const { start, length } = trimRange(sound, rate, decoded.sampleRate, delay);
     const n = Math.max(1, Math.min(length, decoded.length - start));
     const out = ctx.createBuffer(1, n, decoded.sampleRate);
-    out.copyToChannel(decoded.getChannelData(0).subarray(start, start + n), 0);
+    const cut = decoded.getChannelData(0).subarray(start, start + n);
+    // As loud as the rest of its set.
+    const gain = sound.gain ?? 1;
+    out.copyToChannel(gain === 1 ? cut : cut.map((v) => v * gain), 0);
     return out;
   }
 
@@ -610,8 +622,17 @@ export class SoundSystem {
     src.playbackRate.value = pitch * pitchFor();
     const gain = ctx.createGain();
     gain.gain.value = level;
-    src.connect(gain).connect(this.at(position));
+    const out = this.at(position);
+    src.connect(gain).connect(out);
     src.start(ctx.currentTime + delay);
+    // Over the limit, the oldest stops; each one lets go of its nodes as it ends.
+    this.voices.push(src);
+    if (this.voices.length > voiceLimit) this.voices.shift()!.stop();
+    src.onended = () => {
+      const i = this.voices.indexOf(src);
+      if (i >= 0) this.voices.splice(i, 1);
+      this.release(src, gain, out);
+    };
     this.lastSample = name;
     this.recent.push(name);
     if (this.recent.length > 8) this.recent.shift();
@@ -749,7 +770,8 @@ export class SoundSystem {
     const tone = ctx.createBiquadFilter();
     tone.type = 'lowpass';
     tone.frequency.value = 2200;
-    tone.connect(gain).connect(this.at(position));
+    const out = this.at(position);
+    tone.connect(gain).connect(out);
     for (const f of [415 * pitch, 523 * pitch]) {
       const o = ctx.createOscillator();
       o.type = 'square';
@@ -757,6 +779,7 @@ export class SoundSystem {
       o.connect(tone);
       o.start(t);
       o.stop(t + duration + 0.1);
+      if (f === 523 * pitch) o.onended = () => this.release(tone, out);
     }
     return gain;
   }
@@ -864,6 +887,19 @@ export class SoundSystem {
     // The body's weight: a low drop of pitch and a dull crumple of noise.
     this.tone(70, thud, 0.35);
     this.burst(thud * 0.5, 260, 0.3 + 0.3 * thud);
+  }
+
+  /**
+   * Another vehicle's crash where it happens (specs/10-sound.md#your-vehicle): the same layers as
+   * your own, placed and fading out by 250 m, with the thud only near.
+   */
+  crashAt(at: Vec, impact: number) {
+    if (!this.ctx) return;
+    const near = attenuate(this.distanceTo(at), crashRange);
+    if (near <= 0) return;
+    const { hits, thud } = crashLayers(impact);
+    for (const h of hits) if (!this.play(h.sample, h.level * near, at, 1, h.delay) && h.delay === 0) this.burst(h.level * near * 0.6, 180, 0.35);
+    if (near > 0.5) this.tone(70, thud * (near - 0.5), 0.35);
   }
 
   /** A voice where it happens: a townsperson, a dog, a wild animal or a monster. */
@@ -1028,6 +1064,7 @@ export class SoundSystem {
       o.connect(g).connect(panner);
       o.start(t);
       o.stop(t + 0.25);
+      o.onended = () => this.release(o, g, panner);
       return;
     }
     // A low, wavering voice through a vowel-like filter.
@@ -1055,6 +1092,7 @@ export class SoundSystem {
     wobble.start(t);
     o.stop(t + duration + 0.05);
     wobble.stop(t + duration + 0.05);
+    o.onended = () => this.release(o, wobble, vowel, g, panner);
   }
 
   /** Thunder from a strike `distance` m off: a crack when near, then the long roll (specs/45-mesozoic-mountain.md#the-storm). */
@@ -1101,6 +1139,7 @@ export class SoundSystem {
       o.connect(f).connect(g).connect(panner);
       o.start(t);
       o.stop(t + duration + 0.05);
+      o.onended = () => this.release(o, f, g);
     };
     if (what === 'roar') {
       // A T. rex: a deep, ragged bellow over a rush of breath.
@@ -1186,6 +1225,8 @@ export class SoundSystem {
 
   /** The last few recordings played, newest last (for tests and the curious). */
   private recent: SampleName[] = [];
+  /** The recordings playing now, oldest first (at most `voiceLimit`). */
+  private voices: AudioBufferSourceNode[] = [];
   /** When the last impact played, and how many world hits since the last ricochet. */
   private lastImpact = -Infinity;
   private glances = 0;

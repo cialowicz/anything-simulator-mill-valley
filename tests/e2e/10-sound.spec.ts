@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, captureMouse, driveFor, startPlaying, openSettings } from './controls';
 import { loops, samples } from '../../src/audio/samples';
+import { readFileSync } from 'node:fs';
+
+/** What the encoder wrote down for each recording (src/audio/encoded.json), read as is: the test runner won't import JSON. */
+const encoded: Record<string, { gain?: number }> = JSON.parse(readFileSync(new URL('../../src/audio/encoded.json', import.meta.url), 'utf8')).files;
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -169,13 +173,15 @@ test('every recording decodes as the game plays it: in step with its master, as 
     type Audio = { decode(ctx: AudioContext, file: string, rate: number): Promise<AudioBuffer>; ctx: AudioContext };
     const audio = (window as unknown as { simulator: { audio: Audio } }).simulator.audio;
     const ctx = audio.ctx;
-    const out: { file: string; rates: [number, number]; lag: number; inStep: number; lengths: [number, number]; seam: number; step: number }[] = [];
+    const out: { file: string; rates: [number, number]; lag: number; inStep: number; lengths: [number, number]; seam: number; step: number; loudness: number }[] = [];
     for (const { file, rate, loop } of list) {
       const decoded = await audio.decode(ctx, file, rate);
       const game = decoded.getChannelData(0);
       const wav = await (await fetch(`/sound-masters/${file.replace(/\.mp3$/, '.wav')}`)).arrayBuffer();
       // The master at its own rate, as it was recorded.
       const ref = (await new OfflineAudioContext(1, 1, rate).decodeAudioData(wav)).getChannelData(0);
+      // The same MP3 as the browser decodes it, untouched: what the game's gain is on top of.
+      const raw = (await new OfflineAudioContext(1, 1, rate).decodeAudioData(await (await fetch(`/audio/${file}`)).arrayBuffer())).getChannelData(0);
       // The lag that lines the game's sound up with its master, over its onset (the strike of a
       // bell, say, where a steady tone would match a whole cycle off just as well).
       const peak = ref.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
@@ -196,7 +202,7 @@ test('every recording decodes as the game plays it: in step with its master, as 
       // A ringing tone matches a cycle off almost as well as in step: in step, it's as good.
       const inStep = score(0) / top;
       const steps = Array.from(game.subarray(1), (v, i) => Math.abs(v - game[i])).sort((a, b) => a - b);
-      out.push({ file, rates: [decoded.sampleRate, rate], lag, inStep, lengths: [game.length, ref.length], seam: loop ? Math.abs(game[0] - game[game.length - 1]) : 0, step: steps[Math.floor(steps.length * 0.99)] });
+      out.push({ file, rates: [decoded.sampleRate, rate], lag, inStep, lengths: [game.length, ref.length], seam: loop ? Math.abs(game[0] - game[game.length - 1]) : 0, step: steps[Math.floor(steps.length * 0.99)], loudness: Math.sqrt(game.reduce((s, v) => s + v * v, 0) / Math.max(1e-12, raw.reduce((s, v) => s + v * v, 0))) });
     }
     return out;
   }, list);
@@ -205,6 +211,9 @@ test('every recording decodes as the game plays it: in step with its master, as 
     expect(Math.abs(r.lag) <= 2 || r.inStep > 0.95, r.file).toBe(true);
     expect(Math.abs(r.lengths[0] - r.lengths[1]), r.file).toBeLessThanOrEqual(2);
     expect(r.seam, r.file).toBeLessThanOrEqual(2 * r.step + 0.01);
+    // As loud as the rest of its set (finding 5.13): the decoded MP3's energy times its gain.
+    expect(r.loudness / (encoded[r.file]?.gain ?? 1), r.file).toBeGreaterThan(0.95);
+    expect(r.loudness / (encoded[r.file]?.gain ?? 1), r.file).toBeLessThan(1.05);
   }
 });
 
@@ -292,6 +301,28 @@ test('a car on fire roars and crackles beside you, and falls quiet once you walk
   expect((await sound(page)).fire.gain).toBe(0);
 });
 
+
+// Only your own car's crashes made a sound; an aircraft coming down was silent (finding 5.2).
+test('an airplane crashing 30 m away crunches where it lies', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear');
+  await expect.poll(async () => (await sound(page)).samples, { timeout: 30_000 }).toBeGreaterThan(20);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const plane = game.vehicles.find((e) => e.spec.kind === 'plane')!;
+    const at = plane.physics.body.position;
+    Object.assign(game.walker, { x: at.x + 30, z: at.z, y: at.y });
+  });
+  await advanceTime(page, 300);
+  expect((await sound(page)).recent).not.toContain('crash');
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const plane = game.vehicles.find((e) => e.spec.kind === 'plane')!;
+    (plane.physics as unknown as { crash(reason: string): void }).crash('Crashed into the ground');
+  });
+  await advanceTime(page, 300);
+  expect((await sound(page)).recent).toContain('crash');
+});
 
 // You landed and got hurt without a sound (finding 5.9).
 test('dropped from 15 m onto the road, you land with a thud and grunt', async ({ page, browserName }) => {

@@ -2,23 +2,28 @@
   "files": {
     "bark-1.mp3": {
       "length": 16538,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.036
     },
     "bark-2.mp3": {
       "length": 16538,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.08
     },
     "bark-3.mp3": {
       "length": 14333,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.965
     },
     "bark-4.mp3": {
       "length": 8286,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.7
     },
     "bat-hit-1.mp3": {
       "length": 11025,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.077
     },
     "bat-hit-2.mp3": {
       "length": 11025,
@@ -30,27 +35,33 @@
     },
     "bell-1.mp3": {
       "length": 19845,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.055
     },
     "bell-2.mp3": {
       "length": 26460,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.948
     },
     "blast-1.mp3": {
       "length": 42998,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.91
     },
     "blast-2.mp3": {
       "length": 42998,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.099
     },
     "boom-1.mp3": {
       "length": 28665,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.834
     },
     "boom-2.mp3": {
       "length": 28665,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.199
     },
     "brute-1.mp3": {
       "length": 39690,
@@ -58,19 +69,23 @@
     },
     "brute-2.mp3": {
       "length": 39690,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.014
     },
     "brute-3.mp3": {
       "length": 22050,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.951
     },
     "cannon-1.mp3": {
       "length": 35280,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.825
     },
     "cannon-2.mp3": {
       "length": 35280,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.212
     },
     "chaingun-1.mp3": {
       "length": 22400,
@@ -82,27 +97,33 @@
     },
     "clank-2.mp3": {
       "length": 10633,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.914
     },
     "clank-3.mp3": {
       "length": 11025,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.212
     },
     "coyote-1.mp3": {
       "length": 20948,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.351
     },
     "coyote-2.mp3": {
       "length": 22050,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.74
     },
     "crash-1.mp3": {
       "length": 35280,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.875
     },
     "crash-2.mp3": {
       "length": 35280,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.875
     },
     "crash-3.mp3": {
       "length": 22050,
@@ -110,35 +131,43 @@
     },
     "crash-4.mp3": {
       "length": 35280,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.739
     },
     "crash-5.mp3": {
       "length": 30870,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.272
     },
     "debris-1.mp3": {
       "length": 35280,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.155
     },
     "debris-2.mp3": {
       "length": 28665,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.865
     },
     "deer-1.mp3": {
       "length": 15435,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.016
     },
     "deer-2.mp3": {
       "length": 12128,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.984
     },
     "deer-3.mp3": {
       "length": 8820,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.822
     },
     "deer-4.mp3": {
       "length": 11025,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.159
     },
     "dino-bellow-1.mp3": {
       "length": 70560,
@@ -154,11 +183,13 @@
     },
     "dino-roar-2.mp3": {
       "length": 57330,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.912
     },
     "dino-roar-3.mp3": {
       "length": 57330,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.092
     },
     "dino-screech-1.mp3": {
       "length": 48510,
@@ -166,11 +197,13 @@
     },
     "dino-shriek-1.mp3": {
       "length": 29768,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.789
     },
     "dino-shriek-2.mp3": {
       "length": 20948,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.267
     },
     "dino-snarl-1.mp3": {
       "length": 37485,
@@ -178,11 +211,13 @@
     },
     "door-close-1.mp3": {
       "length": 9472,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.134
     },
     "door-close-2.mp3": {
       "length": 9507,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.882
     },
     "door-open-1.mp3": {
       "length": 13230,
@@ -194,35 +229,43 @@
     },
     "engine-start-1.mp3": {
       "length": 35280,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.144
     },
     "engine-start-2.mp3": {
       "length": 35280,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.874
     },
     "gallop-1.mp3": {
       "length": 16538,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.559
     },
     "gallop-2.mp3": {
       "length": 16538,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.681
     },
     "gallop-3.mp3": {
       "length": 16538,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.064
     },
     "gallop-4.mp3": {
       "length": 16538,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.94
     },
     "glass-1.mp3": {
       "length": 22050,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.861
     },
     "glass-2.mp3": {
       "length": 17640,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.162
     },
     "guns-1.mp3": {
       "length": 11200,
@@ -234,31 +277,38 @@
     },
     "hoof-1.mp3": {
       "length": 3308,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.63
     },
     "hoof-2.mp3": {
       "length": 3308,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.78
     },
     "hoof-3.mp3": {
       "length": 3308,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.047
     },
     "hoof-4.mp3": {
       "length": 3308,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.955
     },
     "hoof-5.mp3": {
       "length": 3308,
-      "pad": 0
+      "pad": 0,
+      "gain": 2.328
     },
     "hoof-6.mp3": {
       "length": 3308,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.842
     },
     "howl-1.mp3": {
       "length": 41895,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.694
     },
     "howl-2.mp3": {
       "length": 41895,
@@ -266,11 +316,13 @@
     },
     "howl-3.mp3": {
       "length": 33075,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.294
     },
     "hurt-high-1.mp3": {
       "length": 10078,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.14
     },
     "hurt-high-2.mp3": {
       "length": 9923,
@@ -278,11 +330,13 @@
     },
     "hurt-high-3.mp3": {
       "length": 7776,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.895
     },
     "hurt-low-1.mp3": {
       "length": 5721,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.231
     },
     "hurt-low-2.mp3": {
       "length": 10519,
@@ -290,7 +344,8 @@
     },
     "hurt-low-3.mp3": {
       "length": 12079,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.924
     },
     "land-1.mp3": {
       "length": 13230,
@@ -298,19 +353,23 @@
     },
     "launch-1.mp3": {
       "length": 41895,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.967
     },
     "launch-2.mp3": {
       "length": 41895,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.034
     },
     "lion-1.mp3": {
       "length": 30870,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.601
     },
     "lion-2.mp3": {
       "length": 37582,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.042
     },
     "lion-3.mp3": {
       "length": 27992,
@@ -318,11 +377,13 @@
     },
     "lmg-1.mp3": {
       "length": 23111,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.986
     },
     "lmg-2.mp3": {
       "length": 19556,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.015
     },
     "loop-amb-birds.mp3": {
       "length": 264600,
@@ -386,7 +447,8 @@
     },
     "pistol-1.mp3": {
       "length": 28800,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.981
     },
     "pistol-2.mp3": {
       "length": 30316,
@@ -394,7 +456,8 @@
     },
     "pistol-3.mp3": {
       "length": 27428,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.025
     },
     "pump-1.mp3": {
       "length": 20800,
@@ -406,87 +469,108 @@
     },
     "ricochet-1.mp3": {
       "length": 9261,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.659
     },
     "ricochet-2.mp3": {
       "length": 9261,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.89
     },
     "ricochet-3.mp3": {
       "length": 9261,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.123
     },
     "ricochet-4.mp3": {
       "length": 8379,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.207
     },
     "ricochet-5.mp3": {
       "length": 9261,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.73
     },
     "ricochet-6.mp3": {
       "length": 9261,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.826
     },
     "rifle-1.mp3": {
       "length": 48000,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.984
     },
     "rifle-2.mp3": {
       "length": 50526,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.016
     },
     "shell-boom-1.mp3": {
       "length": 39690,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.979
     },
     "shell-boom-2.mp3": {
       "length": 39690,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.505
     },
     "shotgun-1.mp3": {
       "length": 41600,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.977
     },
     "shotgun-2.mp3": {
       "length": 41600,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.024
     },
     "slime-1.mp3": {
       "length": 9702,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.94
     },
     "slime-2.mp3": {
       "length": 9702,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.561
     },
     "slime-3.mp3": {
       "length": 9822,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.929
     },
     "slime-4.mp3": {
       "length": 10143,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.064
     },
     "snort-1.mp3": {
       "length": 13230,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.125
     },
     "snort-2.mp3": {
       "length": 12128,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.911
     },
     "snort-3.mp3": {
       "length": 15435,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.874
     },
     "snort-4.mp3": {
       "length": 9923,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.097
     },
     "splash-1.mp3": {
       "length": 33075,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.184
     },
     "splash-2.mp3": {
       "length": 33075,
@@ -494,11 +578,13 @@
     },
     "splash-3.mp3": {
       "length": 35280,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.789
     },
     "startled-high-1.mp3": {
       "length": 19845,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.037
     },
     "startled-high-2.mp3": {
       "length": 8820,
@@ -506,11 +592,13 @@
     },
     "startled-high-3.mp3": {
       "length": 6202,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.809
     },
     "startled-low-1.mp3": {
       "length": 9580,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.138
     },
     "startled-low-2.mp3": {
       "length": 9877,
@@ -518,19 +606,23 @@
     },
     "startled-low-3.mp3": {
       "length": 5730,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.792
     },
     "step-hard-1.mp3": {
       "length": 5733,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.846
     },
     "step-hard-2.mp3": {
       "length": 5733,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.924
     },
     "step-hard-3.mp3": {
       "length": 5733,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.218
     },
     "step-hard-4.mp3": {
       "length": 5733,
@@ -542,47 +634,58 @@
     },
     "step-hard-6.mp3": {
       "length": 5733,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.08
     },
     "step-soft-1.mp3": {
       "length": 7717,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.02
     },
     "step-soft-2.mp3": {
       "length": 7717,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.981
     },
     "step-soft-3.mp3": {
       "length": 7717,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.962
     },
     "step-soft-4.mp3": {
       "length": 7717,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.933
     },
     "step-soft-5.mp3": {
       "length": 7717,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.193
     },
     "step-soft-6.mp3": {
       "length": 7717,
-      "pad": 0
+      "pad": 0,
+      "gain": 2.252
     },
     "stroke-1.mp3": {
       "length": 11025,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.256
     },
     "stroke-2.mp3": {
       "length": 11025,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.91
     },
     "stroke-3.mp3": {
       "length": 11025,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.098
     },
     "stroke-4.mp3": {
       "length": 11025,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.51
     },
     "thud-1.mp3": {
       "length": 8820,
@@ -590,11 +693,13 @@
     },
     "thud-2.mp3": {
       "length": 8820,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.326
     },
     "thud-3.mp3": {
       "length": 8820,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.976
     },
     "vulcan-tail-1.mp3": {
       "length": 35280,
@@ -610,15 +715,18 @@
     },
     "yelp-1.mp3": {
       "length": 13230,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.956
     },
     "yelp-2.mp3": {
       "length": 7717,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.046
     },
     "zombie-1.mp3": {
       "length": 30646,
-      "pad": 0
+      "pad": 0,
+      "gain": 1.143
     },
     "zombie-2.mp3": {
       "length": 33256,
@@ -630,11 +738,13 @@
     },
     "zombie-4.mp3": {
       "length": 35280,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.652
     },
     "zombie-5.mp3": {
       "length": 31789,
-      "pad": 0
+      "pad": 0,
+      "gain": 0.693
     }
   }
 }
