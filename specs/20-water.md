@@ -79,7 +79,7 @@ Every boat and floatplane moving on the water leaves a V-shaped wake behind it. 
 
 ## Swimming and diving
 
-- In water deeper than 1.25 m you swim at the surface, riding the waves. You stop swimming only where it's shallower than 1 m, so a swell at that depth doesn't switch you between swimming and wading. Stepping or jumping off a dock, a deck or a cliff over deep water, you fall to it and splash in unhurt.
+- In water deeper than 1.25 m you swim at the surface, riding the waves. You stop swimming only where it's shallower than 1 m, so a swell at that depth doesn't switch you between swimming and wading. Stepping or jumping off a dock, a deck or a cliff over deep water, you fall to it and splash in unhurt. You hear the splash, louder the harder you hit, a stroke as you swim at the surface, and under water the deep's murmur ([sound](10-sound.md#ambience)).
 - **Climbing out.** At the surface, a fresh press of **Space** climbs out onto a dock, a boat's deck, or a bank or wall beside you, if its top is no more than 1.6 m above the water and there's room to stand on it within 1.2 m. You climb out toward the way you face if you can, else onto the nearest side. From under a dock you can't climb up through it. The prompt reads **Space · Climb out** wherever you could (**Jump · Climb out** on a touch screen).
 - Hold **C** to dive at 1.5 m/s, and **Space** to swim up. Let go and you float back up at 0.6 m/s. Underwater, you swim where you're looking at 2.5 m/s, or 3.5 m/s with **Shift**.
 - You can hold your breath for 25 s, shown as a breath bar while you're under. At the surface it refills in 5 s. When it runs out you take 8 damage per second, and drowning knocks you out like any knockout.

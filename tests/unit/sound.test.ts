@@ -539,11 +539,14 @@ describe('ambience', () => {
     expect(ambienceFor(park).surf).toBe(0);
   });
 
-  it('is muffled inside a closed vehicle, and gone under water', () => {
+  it("is muffled inside a closed vehicle, and under water gives way to the deep's own murmur", () => {
     const open = ambienceFor({ ...park, coast: 1, town: 0.5 });
     const shut = ambienceFor({ ...park, coast: 1, town: 0.5, sheltered: true });
     for (const k of ['birds', 'town', 'surf'] as const) expect(shut[k]).toBeLessThanOrEqual(0.35 * open[k]);
-    expect(Object.values(ambienceFor({ ...park, coast: 1, underwater: true })).every((v) => v === 0)).toBe(true);
+    expect(open.underwater).toBe(0);
+    const under = ambienceFor({ ...park, coast: 1, underwater: true });
+    expect(under.underwater).toBeGreaterThan(0.2);
+    for (const k of ['birds', 'crickets', 'town', 'surf'] as const) expect(under[k]).toBe(0);
   });
 
   it('is silent paused, at zero volume, or with nothing known of the surroundings', () => {

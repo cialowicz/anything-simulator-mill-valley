@@ -216,7 +216,7 @@ export class SoundSystem {
       horn: this.ctx ? this.ctx.currentTime < this.hornUntil : false,
       echo: this.echoLevels,
       rain: { model: this.rainModel ? 'modeled' : this.ctx ? 'simple' : 'none', ...this.rainLevel },
-      ambience: { loaded: Object.keys(this.ambienceLoops).length, ...(this.last?.ambience ?? { birds: 0, crickets: 0, town: 0, surf: 0 }) },
+      ambience: { loaded: Object.keys(this.ambienceLoops).length, ...(this.last?.ambience ?? { birds: 0, crickets: 0, town: 0, surf: 0, underwater: 0 }) },
     };
   }
 
@@ -1130,6 +1130,19 @@ export class SoundSystem {
     o.connect(g).connect(this.master);
     o.start(t);
     o.stop(t + duration + 0.02);
+  }
+
+  /** Going into the water: `strength` 0 (wading in) to 1 (dropped in from a height). */
+  splash(strength: number) {
+    if (!this.ctx) return;
+    const k = Math.max(0, Math.min(1, strength));
+    if (!this.play('splash', 0.12 + 0.6 * k, null, 1.1 - 0.2 * k)) this.burst(0.1 + 0.4 * k, 700, 0.3 + 0.4 * k);
+  }
+
+  /** A swim stroke. */
+  stroke() {
+    if (!this.ctx) return;
+    if (!this.play('stroke', 0.22)) this.burst(0.05, 900, 0.15);
   }
 
   /** A footstep that matches the ground, louder when running. */

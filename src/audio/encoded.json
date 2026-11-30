@@ -304,6 +304,10 @@
       "length": 220500,
       "pad": 2048
     },
+    "loop-amb-underwater.mp3": {
+      "length": 176400,
+      "pad": 2048
+    },
     "loop-diesel.mp3": {
       "length": 41366,
       "pad": 2048
@@ -400,6 +404,18 @@
       "length": 10143,
       "pad": 0
     },
+    "splash-1.mp3": {
+      "length": 33075,
+      "pad": 0
+    },
+    "splash-2.mp3": {
+      "length": 33075,
+      "pad": 0
+    },
+    "splash-3.mp3": {
+      "length": 35280,
+      "pad": 0
+    },
     "startled-high-1.mp3": {
       "length": 19845,
       "pad": 0
@@ -470,6 +486,22 @@
     },
     "step-soft-6.mp3": {
       "length": 7717,
+      "pad": 0
+    },
+    "stroke-1.mp3": {
+      "length": 11025,
+      "pad": 0
+    },
+    "stroke-2.mp3": {
+      "length": 11025,
+      "pad": 0
+    },
+    "stroke-3.mp3": {
+      "length": 11025,
+      "pad": 0
+    },
+    "stroke-4.mp3": {
+      "length": 11025,
       "pad": 0
     },
     "thud-1.mp3": {

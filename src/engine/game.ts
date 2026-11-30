@@ -1241,6 +1241,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   let lastVulcan = -Infinity;
   // Your turret's aim a frame ago, to hear how fast its motor turns it.
   let lastTurret: { entry: object; yaw: number; pitch: number } | null = null;
+  // Into the water and swimming (specs/20-water.md): were you swimming last frame, how fast you
+  // were falling, and how far you've swum since the last stroke.
+  let wasSwimming = false,
+    lastFall = 0,
+    strokeDistance = 0;
   let stepDistance = 0,
     lastThump = -Infinity,
     lastSurvey = -Infinity;
@@ -1441,6 +1446,18 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         if (hoofDistance >= (galloping ? 6.5 : 0.55 + pace * 0.08)) {
           hoofDistance = 0;
           audio.hoof(game.surface, galloping);
+        }
+      }
+      // Into the water: a splash, louder the harder you came down; then a stroke every 1.6 m swum
+      // at the surface.
+      if (w.swimming && !wasSwimming && !game.paused) audio.splash(Math.min(1, lastFall / 10));
+      wasSwimming = w.swimming;
+      if (!w.swimming) lastFall = state.fall;
+      else if (!w.underwater && !game.paused && w.speed > 0.3) {
+        strokeDistance += w.speed * dt;
+        if (strokeDistance >= 1.6) {
+          strokeDistance = 0;
+          audio.stroke();
         }
       }
       // A tap per step.

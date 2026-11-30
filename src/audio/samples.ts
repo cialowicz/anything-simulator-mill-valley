@@ -38,6 +38,9 @@ export const samples = {
   bell: { rate: other, files: variants('bell', 2) },
   stepHard: { rate: other, files: variants('step-hard', 6) },
   stepSoft: { rate: other, files: variants('step-soft', 6) },
+  /** Going into the water, and a swim stroke (specs/20-water.md). */
+  splash: { rate: other, files: variants('splash', 3) },
+  stroke: { rate: other, files: variants('stroke', 4) },
   /** A single hoofbeat, at a walk or trot (specs/44-horses.md#riding). */
   hoof: { rate: other, files: variants('hoof', 4) },
   /** A whole gallop stride: three beats, near together. */
@@ -94,6 +97,7 @@ export const ambience = {
   crickets: { rate: other, file: 'loop-amb-crickets.mp3' },
   town: { rate: other, file: 'loop-amb-town.mp3' },
   surf: { rate: other, file: 'loop-amb-surf.mp3' },
+  underwater: { rate: other, file: 'loop-amb-underwater.mp3' },
 } satisfies Record<string, { rate: number; file: string }>;
 
 export type AmbienceName = keyof typeof ambience;
@@ -145,6 +149,8 @@ export const sampleCredits = [
   'hdfreema',
   'janbezouska',
   'Noted451',
+  'tbsounddesigns',
+  'Fission9',
 ];
 
 /** Which footsteps a surface takes; none in water. */

@@ -18,7 +18,7 @@ type SoundReport = {
   engineGain: number;
   horn: boolean;
   rain: { model: string; rain: number; roof: boolean };
-  ambience: { loaded: number; birds: number; crickets: number; town: number; surf: number };
+  ambience: { loaded: number; birds: number; crickets: number; town: number; surf: number; underwater: number };
 };
 type Sim = { game: import('../../src/gameplay/simulation').Simulation; audio: { state: SoundReport } };
 
@@ -204,7 +204,7 @@ test('every recording decodes as the game plays it: in step with its master, as 
 test('on foot, birds sing and the town hums downtown by day, surf breaks at Stinson Beach, and crickets chirp at night', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&weather=clear');
-  await expect.poll(async () => (await sound(page)).ambience.loaded, { timeout: 30_000 }).toBe(4);
+  await expect.poll(async () => (await sound(page)).ambience.loaded, { timeout: 30_000 }).toBe(5);
   await advanceTime(page, 3000);
   const downtown = (await sound(page)).ambience;
   expect(downtown.birds).toBeGreaterThan(0.03);
@@ -240,3 +240,23 @@ test('on foot, birds sing and the town hums downtown by day, surf breaks at Stin
   expect(night.birds).toBeLessThan(0.005);
 });
 
+
+// Diving in, swimming and going under were silent (finding 5.5).
+test('dropping into the bay splashes, and diving under brings the murmur of the deep', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear');
+  await expect.poll(async () => (await sound(page)).ambience.loaded, { timeout: 30_000 }).toBe(5);
+  // 6 m over Richardson Bay, 12 m deep.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, { x: 5000, z: 3000, y: 6, vy: 0, swimming: false, airborne: true });
+  });
+  await advanceTime(page, 2000);
+  expect((await sound(page)).lastSample).toBe('splash');
+  expect((await sound(page)).ambience.underwater).toBe(0);
+  await page.keyboard.down('c');
+  await advanceTime(page, 1500);
+  await page.keyboard.up('c');
+  expect((await sound(page)).ambience.underwater).toBeGreaterThan(0.2);
+  expect((await sound(page)).ambience.birds).toBe(0);
+});
