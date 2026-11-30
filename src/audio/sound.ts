@@ -438,6 +438,20 @@ export class SoundSystem {
 
   /** This browser's MP3 start delay (s) by sample rate, measured once on the reference chirp. */
   private delays = new Map<number, Promise<number>>();
+  /**
+   * A decoder for each sample rate: decoded at the context's rate (48 kHz, say) a sound takes
+   * twice the memory it does at its own, and playback resamples it just as well.
+   */
+  private decoders = new Map<number, BaseAudioContext>();
+
+  private decoder(ctx: AudioContext, rate: number): BaseAudioContext {
+    let d = this.decoders.get(rate);
+    if (!d) {
+      d = typeof OfflineAudioContext === 'undefined' ? ctx : new OfflineAudioContext(1, 1, rate);
+      this.decoders.set(rate, d);
+    }
+    return d;
+  }
 
   private codecDelay(ctx: AudioContext, rate: number) {
     let delay = this.delays.get(rate);
@@ -446,7 +460,7 @@ export class SoundSystem {
         try {
           const response = await fetch(`${import.meta.env.BASE_URL}audio/${calibrationFile(rate)}`);
           if (!response.ok) throw new Error(`${calibrationFile(rate)}: ${response.status}`);
-          const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+          const buffer = await this.decoder(ctx, rate).decodeAudioData(await response.arrayBuffer());
           return measureDelay(buffer.getChannelData(0), buffer.sampleRate);
         } catch (e) {
           // As Chromium and Firefox leave it.
@@ -463,7 +477,7 @@ export class SoundSystem {
   async decode(ctx: AudioContext, file: string, rate: number) {
     const response = await fetch(`${import.meta.env.BASE_URL}audio/${file}`);
     if (!response.ok) throw new Error(`${file}: ${response.status}`);
-    const [decoded, delay] = await Promise.all([ctx.decodeAudioData(await response.arrayBuffer()), this.codecDelay(ctx, rate)]);
+    const [decoded, delay] = await Promise.all([this.decoder(ctx, rate).decodeAudioData(await response.arrayBuffer()), this.codecDelay(ctx, rate)]);
     const sound = encoded[file];
     if (!sound) return decoded;
     const { start, length } = trimRange(sound, rate, decoded.sampleRate, delay);

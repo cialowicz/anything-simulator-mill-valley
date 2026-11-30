@@ -226,6 +226,7 @@
   - LICENSE names the dinosaur calls as Pixabay-licensed, matching the credits.
   - The big map's title is no longer hidden under a panel and names the right control on touch, and the journal's Close button stays in view.
   - The recordings ship as MP3 (1.1 MB, from 5.9 MB of WAV), each cut back to its exact start and length after the browser decodes it; the WAVs stay as masters in sound-masters/.
+  - Recordings are decoded at their own sample rate, about halving the memory they take once decoded.
 
 ## In progress
 

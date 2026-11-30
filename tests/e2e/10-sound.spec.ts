@@ -142,6 +142,7 @@ test('a storm rains through the rain model, and drums on the roof from the drive
 // The recordings ship as MP3, which every browser decodes late (the codec's start delay) and
 // long; the game measures the delay and cuts each sound back out. Each one, decoded as the game
 // does, starts with its master WAV, as long, and a loop still wraps around without a click.
+// And each stays at its own rate, not the context's 48 kHz: half the memory once decoded.
 test('every recording decodes as the game plays it: in step with its master, as long, and loops seamless', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await page.route('**/sound-masters/**', (route) => {
@@ -158,11 +159,13 @@ test('every recording decodes as the game plays it: in step with its master, as 
     type Audio = { decode(ctx: AudioContext, file: string, rate: number): Promise<AudioBuffer>; ctx: AudioContext };
     const audio = (window as unknown as { simulator: { audio: Audio } }).simulator.audio;
     const ctx = audio.ctx;
-    const out: { file: string; lag: number; inStep: number; lengths: [number, number]; seam: number; step: number }[] = [];
+    const out: { file: string; rates: [number, number]; lag: number; inStep: number; lengths: [number, number]; seam: number; step: number }[] = [];
     for (const { file, rate, loop } of list) {
-      const game = (await audio.decode(ctx, file, rate)).getChannelData(0);
+      const decoded = await audio.decode(ctx, file, rate);
+      const game = decoded.getChannelData(0);
       const wav = await (await fetch(`/sound-masters/${file.replace(/\.mp3$/, '.wav')}`)).arrayBuffer();
-      const ref = (await ctx.decodeAudioData(wav)).getChannelData(0);
+      // The master at its own rate, as it was recorded.
+      const ref = (await new OfflineAudioContext(1, 1, rate).decodeAudioData(wav)).getChannelData(0);
       // The lag that lines the game's sound up with its master, over its onset (the strike of a
       // bell, say, where a steady tone would match a whole cycle off just as well).
       const peak = ref.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
@@ -183,11 +186,12 @@ test('every recording decodes as the game plays it: in step with its master, as 
       // A ringing tone matches a cycle off almost as well as in step: in step, it's as good.
       const inStep = score(0) / top;
       const steps = Array.from(game.subarray(1), (v, i) => Math.abs(v - game[i])).sort((a, b) => a - b);
-      out.push({ file, lag, inStep, lengths: [game.length, ref.length], seam: loop ? Math.abs(game[0] - game[game.length - 1]) : 0, step: steps[Math.floor(steps.length * 0.99)] });
+      out.push({ file, rates: [decoded.sampleRate, rate], lag, inStep, lengths: [game.length, ref.length], seam: loop ? Math.abs(game[0] - game[game.length - 1]) : 0, step: steps[Math.floor(steps.length * 0.99)] });
     }
     return out;
   }, list);
   for (const r of results) {
+    expect(r.rates[0], r.file).toBe(r.rates[1]);
     expect(Math.abs(r.lag) <= 2 || r.inStep > 0.95, r.file).toBe(true);
     expect(Math.abs(r.lengths[0] - r.lengths[1]), r.file).toBeLessThanOrEqual(2);
     expect(r.seam, r.file).toBeLessThanOrEqual(2 * r.step + 0.01);
