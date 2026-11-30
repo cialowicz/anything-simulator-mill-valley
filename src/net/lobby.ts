@@ -17,15 +17,28 @@ export interface PartyWorld {
 /** Where Red's and Blue's flags fly in each arena (from src/gameplay/arena.ts). */
 export type ArenaBases = Partial<Record<ArenaId, Record<Team, { x: number; y: number; z: number }>>>;
 
-/** One of the town's vehicles: who drives it, or where it was last left. */
+/** A town vehicle's damage as the server keeps it: condition (0–100), burning, burnt out. */
+export interface VehicleDamage {
+  cd: number;
+  fi?: 1;
+  bt?: 1;
+}
+
+/** One of the town's vehicles: who drives it, or where it was last left and what state it's in. */
 export interface SharedVehicle {
   id: string;
   by: string | null;
   /** Where it was left: x, y, z of its model, and its rotation as a quaternion. */
   at?: [number, number, number, number, number, number, number];
+  /** Its damage, when it has some (docs/object-model-design.md). */
+  dm?: VehicleDamage;
 }
 
 export const lobbyRules = {
+  /** Seconds a town vehicle is left alone before it goes home (mended) for everyone. */
+  vehicleRecord: 600,
+  /** At most this many town vehicles kept somewhere or damaged. */
+  vehicleRecords: 200,
   maxPlayers: 12,
   nameLength: 16,
   /** Seconds a dropped seat waits for its player to come back. */
@@ -120,6 +133,10 @@ export class Lobby {
   /** The town's vehicles someone drives or has left, by id, and where each was last driven. */
   private readonly vehicles = new Map<string, SharedVehicle>();
   private readonly lastAt = new Map<string, [number, number, number, number, number, number, number]>();
+  /** Each driven vehicle's damage in its driver's last pose. */
+  private readonly lastDamage = new Map<string, VehicleDamage>();
+  /** When each vehicle nobody drives was last left or damaged. */
+  private readonly touched = new Map<string, number>();
   private host: string | null = null;
   private mode: GameMode = 'coop';
   private arena: ArenaId = 'downtown';
@@ -261,27 +278,65 @@ export class Lobby {
    * else has; stepping out of it (or into another) leaves it where it was. True if anything
    * changed.
    */
-  claim(id: string, pose: NetPose): boolean {
+  claim(id: string, pose: NetPose, now = this.clock): boolean {
     const vid = pose.k === 'ride' ? pose.vid : undefined;
-    let changed = this.release(id, vid);
+    let changed = this.release(id, vid, now);
     if (vid && pose.k === 'ride') {
       const v = this.vehicles.get(vid);
       if (!v || v.by === null) {
         this.vehicles.set(vid, { id: vid, by: id });
+        this.touched.delete(vid);
         changed = true;
       }
-      if (this.vehicles.get(vid)!.by === id) this.lastAt.set(vid, [pose.x, pose.y, pose.z, ...pose.q]);
+      if (this.vehicles.get(vid)!.by === id) {
+        this.lastAt.set(vid, [pose.x, pose.y, pose.z, ...pose.q]);
+        if (pose.cd !== undefined || pose.fi || pose.bt) this.lastDamage.set(vid, damage(pose.cd ?? 100, !!pose.fi, !!pose.bt));
+        else this.lastDamage.delete(vid);
+      }
     }
     return changed;
   }
 
-  /** Lets go of what player `id` drives, but `keep`, leaving it where it was. */
-  private release(id: string, keep?: string) {
+  /** Lets go of what player `id` drives, but `keep`, leaving it where it was, as it was. */
+  private release(id: string, keep?: string, now = this.clock) {
     let changed = false;
     for (const v of this.vehicles.values())
       if (v.by === id && v.id !== keep) {
-        const at = this.lastAt.get(v.id);
-        this.vehicles.set(v.id, at ? { id: v.id, by: null, at } : { id: v.id, by: null });
+        const at = this.lastAt.get(v.id),
+          dm = this.lastDamage.get(v.id);
+        this.vehicles.set(v.id, { id: v.id, by: null, ...(at ? { at } : {}), ...(dm ? { dm } : {}) });
+        this.touched.set(v.id, now);
+        changed = true;
+      }
+    return changed;
+  }
+
+  /**
+   * A player's device saw town vehicle `vid`, standing idle, damaged to `dm`. Only worse
+   * counts (a copy mended out of one device's sight mends nobody else's), and none while
+   * someone drives it. True if anything changed.
+   */
+  record(vid: string, dm: VehicleDamage, now = this.clock): boolean {
+    const v = this.vehicles.get(vid);
+    if (v && v.by !== null) return false;
+    if (!v && this.vehicles.size >= lobbyRules.vehicleRecords) return false;
+    const old = v?.dm;
+    const next = damage(Math.min(old?.cd ?? 100, dm.cd), !!(old?.fi || dm.fi), !!(old?.bt || dm.bt));
+    if (old && old.cd === next.cd && !!old.fi === !!next.fi && !!old.bt === !!next.bt) return false;
+    this.vehicles.set(vid, { id: vid, by: null, ...(v?.at ? { at: v.at } : {}), dm: next });
+    this.touched.set(vid, now);
+    return true;
+  }
+
+  /** Town vehicles left alone for `vehicleRecord` seconds go home, mended, for everyone. True if any did. */
+  expireVehicles(now: number): boolean {
+    let changed = false;
+    for (const [vid, at] of this.touched)
+      if (now - at > lobbyRules.vehicleRecord && this.vehicles.get(vid)?.by === null) {
+        this.vehicles.delete(vid);
+        this.touched.delete(vid);
+        this.lastAt.delete(vid);
+        this.lastDamage.delete(vid);
         changed = true;
       }
     return changed;
@@ -562,4 +617,9 @@ export class Lobby {
     this.total++;
     if (this.chat.length > lobbyRules.chatKept) this.chat.splice(0, this.chat.length - lobbyRules.chatKept);
   }
+}
+
+/** Damage as kept: the flags only when set. */
+function damage(cd: number, fi: boolean, bt: boolean): VehicleDamage {
+  return { cd: Math.max(0, Math.min(100, Math.round(cd))), ...(fi ? { fi: 1 as const } : {}), ...(bt ? { bt: 1 as const } : {}) };
 }

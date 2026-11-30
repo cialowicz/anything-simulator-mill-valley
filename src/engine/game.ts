@@ -836,8 +836,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const me = client?.status === 'open' ? client.id : null;
     const list = me ? (client!.view?.vehicles ?? []) : [];
     const listed = new Set<string>();
+    // Those the server keeps somewhere or damaged stay as it says (docs/object-model-design.md).
+    game.recorded.clear();
     for (const v of list) {
       listed.add(v.id);
+      if (!v.by && (v.at || v.dm)) game.recorded.add(v.id);
+      if (!v.by && v.dm) game.applyRecord(v.id, v.dm);
       if (v.by && v.by !== me) {
         if (!game.isElsewhere(v.id)) game.driveElsewhere(v.id);
         leftAt.delete(v.id);
@@ -851,6 +855,17 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     // Out of the lobby (or forgotten by it): everything set aside comes back.
     for (const e of game.allVehicleIds()) if (!listed.has(e) && game.isElsewhere(e)) game.leftElsewhere(e);
+  };
+  let wrecksSent = -Infinity;
+  const sendWrecks = (client: LobbyClient | null) => {
+    if (!game.wrecked.size || game.time - wrecksSent < 0.25) return;
+    wrecksSent = game.time;
+    if (client?.status === 'open')
+      for (const id of game.wrecked) {
+        const e = game.entry(id);
+        if (e) client.send({ t: 'wreck', vid: id, cd: Math.round(e.condition), ...(e.burning !== undefined ? { fi: 1 as const } : {}), ...(e.burnt ? { bt: 1 as const } : {}) });
+      }
+    game.wrecked.clear();
   };
   // In the lobby, the server runs the town: this device mirrors it (src/net/shared-town.ts).
   const sharedTown = new SharedTown({ traffic, wildlife, monsters, police, dinos: town.dinos }, () => lobby.client, game);
@@ -868,6 +883,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       client.onTook ??= (id, car) => sharedTown.took(id, car);
     }
     applyClaims(client);
+    // Town vehicles damaged here while they stood idle: the server keeps the worst anyone saw.
+    sendWrecks(client);
     staleBanner.hidden = !client?.stale;
     const sharing = !!client?.sharedTown;
     if (sharing === !!game.shared) return;

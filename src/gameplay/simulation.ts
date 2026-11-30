@@ -1895,7 +1895,7 @@ export class Simulation {
     const me = this.active;
     const far = (x: number, z: number) => Math.hypot(x - me.x, z - me.z) >= homeRules.near;
     for (const e of [...this.vehicles]) {
-      if (e.id === this.mode || this.riding(e) || e.pursuer || e.mission) continue;
+      if (e.id === this.mode || this.riding(e) || e.pursuer || e.mission || this.recorded.has(e.id)) continue;
       if (!e.taken && !this.awayFromHome(e)) continue;
       const b = e.physics.body.position;
       if (!far(b.x, b.z) || !this.hidden(eye, b.x, b.y, b.z)) continue;
@@ -3604,6 +3604,7 @@ export class Simulation {
    */
   private wear(e: VehicleEntry, points: number, front = false) {
     if (e.burnt || points <= 0) return;
+    this.noteWreck(e);
     const most = toughness(e.spec);
     const before = e.condition;
     const left = (e.condition / 100) * most - points * crashShare(e.loadout, front);
@@ -4100,8 +4101,41 @@ export class Simulation {
     if (booms?.length) for (const b of booms.splice(0)) this.blast(new V3(b.x, b.y, b.z), blastRules.vehicle, { remote: b.remote });
   }
 
+  /**
+   * Town vehicles damaged here while they stood idle, for the shared town's server to keep
+   * (docs/object-model-design.md). The one you drive isn't one: its damage goes with you.
+   */
+  readonly wrecked = new Set<string>();
+  /** Town vehicles the server keeps somewhere or damaged: they stay as it says, rather than going home. */
+  readonly recorded = new Set<string>();
+
+  private noteWreck(e: VehicleEntry) {
+    if (this.isTownVehicle(e) && e.id !== this.mode && !this.riding(e)) this.wrecked.add(e.id);
+  }
+
+  /** The server's record of town vehicle `id`: worse damage, burning, or a burnt-out shell (no second blast). It never mends one. */
+  applyRecord(id: string, dm: { cd: number; fi?: 1; bt?: 1 }) {
+    const e = this.byId.get(id);
+    if (!e || e === this.current) return;
+    if (dm.bt && !e.burnt) {
+      e.burning = undefined;
+      e.burnt = true;
+      e.condition = 0;
+      const p = e.physics;
+      if (p instanceof Car || p instanceof Boat) p.power = 0;
+      return;
+    }
+    if (dm.cd < e.condition) {
+      e.condition = dm.cd;
+      if (e.physics instanceof Car) e.physics.power = enginePower(e.condition);
+    }
+    // Set alight elsewhere: it burns here too, and if word of its blowing up never comes, it goes up a little after.
+    if (dm.fi && !e.burnt && e.burning === undefined) e.burning = blastRules.fuse + 1;
+  }
+
   /** One of your vehicles blows up: it hops, it's left a charred shell, and it blasts around it. */
   private explode(e: VehicleEntry) {
+    this.noteWreck(e);
     e.burning = undefined;
     e.burnt = true;
     e.condition = 0;
