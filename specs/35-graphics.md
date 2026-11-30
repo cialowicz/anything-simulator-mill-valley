@@ -82,6 +82,7 @@ The iPads set the budget. An iPad mini 6 has 4 GB, and Safari closes a tab that 
 
 - **Scenery lives on the graphics chip only.** Once a chunk's terrain, roads, buildings, street furniture, parked cars and tree positions are uploaded, the engine's own copy in ordinary memory is freed. Shared models (a tree, a car, a person) keep theirs, since they're small and reused.
 - **A graphics reset rebuilds the scenery.** Safari can reset the graphics while the iPad is asleep or the game is in the background. The engine restores what it kept a copy of, and the town then rebuilds every chunk around you from the map, as it does when you arrive somewhere new. The water's depth map is rebuilt from the terrain the same way, so it too keeps no copy. A challenge under way (its landing target keeps no copy either) is drawn afresh on the next frame.
+- **Little work each frame for things that don't change.** The town's chunks are looked at nearest first, so each frame's bit of building goes where it shows most, but that order is sorted again only once the camera has moved 40 m, not every frame (each chunk's own distance, for its level of detail, is still worked out every frame). The overlay over the game (the hurt flash, binoculars, crosshairs and flight aim) is cleared only when something was drawn on it the frame before.
 - **Terrain stays as stored.** Heights stay in the map file's 16-bit steps (1.25 cm), half the memory of 32-bit floats, and are read as `base + step × value`. See [the map](03-mill-valley-map.md).
 
 ## Camera shake
@@ -139,6 +140,8 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 | Spray | A boat at 6 m/s on the water sprays; one at 2 m/s, or a car on land, doesn't. |
 | Scenery copies (`scenery-memory.test.ts`) | A mesh whose copy is let go has no copy in ordinary memory and is no longer on the engine's restore list. It can still be destroyed, and the memory count goes back to where it was. A graphics reset doesn't touch it. A mesh that keeps its copy is restored as before. |
 | Challenge after a reset (`challenge-actors.test.ts`) | A graphics reset during a challenge drops its drawn rings, target and the rest, for the next frame to draw again. |
+| Chunk order (`chunk-order.test.ts`) | The chunks come nearest first, and aren't sorted again until the camera has moved 40 m. |
+| Overlay (e2e, `35-graphics.spec.ts`) | On foot with nothing in hand the overlay isn't cleared at all; with a pistol out it's cleared each frame for the crosshair; put away, it's cleared once more and then not again. |
 | In the browser (e2e, `35-graphics.spec.ts`) | Once the town is built, its scenery keeps less than 10 MB of copies in ordinary memory. After a simulated graphics reset the terrain, roads and buildings around you are rebuilt and drawn, with no errors. |
 | In the browser (e2e, `35-graphics.spec.ts`) | In a storm, from the driver's seat, drops gather on the glass and the wipers sweep; back in the chase view the glass is gone. By day the clouds drift over 3 s and shade the ground, at night not, with no shader errors. |
 | In the browser (e2e, `35-graphics.spec.ts`) | Kept at 60 m/s for a couple of seconds, the view is over 3° wider and speed lines show; braking to a stop, both are gone 3 s later. |
