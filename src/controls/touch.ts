@@ -55,6 +55,7 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false, dro
     gunner: game.gunner,
     bicycle: spec?.kind === 'car' && spec.bike === 'bicycle',
     ...(spec?.kind === 'boat' ? { boat: spec.drive === 'sail' ? ('sail' as const) : ('power' as const), capsized: (game.boat?.body.up.y ?? 1) < 0.6 } : {}),
+    ...(spec?.kind === 'car' && (game.car?.body.up.y ?? 1) < 0.6 ? { capsized: true } : {}),
     retry: retry && game.mode !== 'passenger',
     goggles: game.goggles,
     drop,

@@ -98,7 +98,7 @@ export interface TouchSituation {
   /** Flying an armed aircraft: a gun, and F fires its rockets (the Apache) or missiles (the F-16). */
   armed?: 'rockets' | 'missiles';
   bicycle: boolean;
-  /** At a boat's helm: a powerboat, or a sailboat whose Space runs its outboard; and whether it's capsized (R rights it). */
+  /** At a boat's helm: a powerboat, or a sailboat whose Space runs its outboard; and whether it's capsized, or a car is on its side or roof (R rights either). */
   boat?: 'power' | 'sail';
   capsized?: boolean;
   /** A time trial R would race again (specs/24-activities.md). */
@@ -206,7 +206,9 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     if (s.mounted) list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
     else if (!s.oneHanded || !s.weapon) list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH', press: 'tap' });
     list.push(...gun);
-    if (s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
+    // On its side or roof, R turns it back onto its wheels (specs/04-driving-physics.md).
+    if (s.capsized) list.push({ id: 'retry', label: 'Upright', key: 'KeyR', press: 'tap' });
+    else if (s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
   } else if (s.mode === 'plane' && s.armed) {
     list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
     list.push({ id: 'aim', label: s.armed === 'rockets' ? 'Rockets' : 'Missile', key: 'KeyF', press: 'hold' });
