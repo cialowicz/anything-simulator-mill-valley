@@ -43,7 +43,7 @@ Every model in the game is generated in code in one consistent style: low poly, 
 | Wheel room | `tests/unit/models.test.ts`: a tire under a slab may rise to the slab less the 1.5 cm margin; nothing above gives no limit; already through, none. Every car's wheels have over 5 cm of room, more than a 3 cm road ripple at 25 m/s compresses them. |
 | Steady spin | `tests/unit/graphics.test.ts`: a slow wheel turns exactly as it rolls; at 30, 60 and 120 fps and any speed to 60 m/s, a wheel turns forward each frame by at most 40% of a facet, the same either way. |
 | No flush trim | `tests/unit/models.test.ts`: in every car and bike body, no two triangles lie within 1 mm of one plane, facing the same way, overlapping by more than 2 mm and differing by more than 16 in a color channel (a test pair of boxes, one flush inside the other, is caught). |
-| No textures | The production build contains no image textures or GLB models. |
+| No textures | The production build contains no image textures or GLB models. (The Home Screen icons are images, but not textures.) |
 | Town ground | `tests/unit/scenery.test.ts`: unclassified ground a street's width from a building is colored as developed ground; well away, and beside a trail, it stays the hills' gold; between, it eases with no hard edge. |
 | Credits | The vehicle model credits are removed. The map and elevation credits are added. |
 | Camera-relative projection | `tests/unit/relative-view.test.ts` shows a point projected from its offset to the camera lands exactly where the full matrix puts it, and the relative matrix's entries stay small 11 km from the origin. |

@@ -2144,6 +2144,12 @@ body.touch-play #scoreboard {
   body.touch-play .mission {
     top: calc(var(--top) + 2.8rem);
     max-width: calc(100vw - var(--map-panel) - 1.5rem);
+    padding: 0.25rem 0.45rem;
+  }
+  /* A long objective takes two lines on a phone: kept small, so the panels stay within a fifth of the screen. */
+  body.touch-play .mission strong {
+    font-size: 0.72rem;
+    line-height: 1.2;
   }
   body.touch-play .telemetry {
     top: calc(var(--top) + 7.8rem);
@@ -2151,7 +2157,7 @@ body.touch-play #scoreboard {
     text-align: right;
   }
   body.touch-play #direction {
-    top: calc(var(--top) + 10.8rem);
+    top: calc(var(--top) + 11rem);
     left: auto;
     transform: none;
     max-width: calc(100vw - var(--map-panel) - 1.5rem);

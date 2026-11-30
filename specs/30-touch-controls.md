@@ -82,6 +82,8 @@ The panels, the prompt and the controls never overlap, even with long texts in a
 | Bottom | The stick and buttons, with **Weapon** and **Reload** clear of the stick |
 | Above the controls | The prompt, as wide as it needs, and what someone is saying above it |
 
+The mission's objective is set a little smaller than the other panels' headings, so a long one keeps to one line in most fonts. The panels then stay within a fifth of the screen with fonts wider than the game's own, such as the browsers' fallbacks on Linux.
+
 ### Held sideways
 
 A phone held sideways in Safari has less than 300 px of height left under the address and tab bars, so everything sits along the edges and the middle stays clear.

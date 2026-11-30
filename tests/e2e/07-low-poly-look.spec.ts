@@ -6,7 +6,9 @@ test('the game ships no image textures or model files', async ({ page }) => {
   await expect(page.getByRole('status')).toHaveText('Ready to play', { timeout: 30_000 });
   await page.waitForLoadState('networkidle');
   const resources = await page.evaluate(() => performance.getEntriesByType('resource').map((entry) => entry.name));
-  expect(resources.filter((url) => /\.(jpe?g|png|webp|ktx2|glb|gltf|wasm)(\?|$)/.test(url))).toEqual([]);
+  // The Home Screen icons aren't textures; Firefox fetches the Apple one as the page loads.
+  const icons = /\/(apple-touch-icon|icon-\d+)\.png$/;
+  expect(resources.filter((url) => /\.(jpe?g|png|webp|ktx2|glb|gltf|wasm)(\?|$)/.test(url) && !icons.test(url))).toEqual([]);
 });
 
 test('buildings near you are drawn in full detail, and simple ones farther away', async ({ page }) => {
