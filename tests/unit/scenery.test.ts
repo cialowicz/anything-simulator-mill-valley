@@ -544,6 +544,41 @@ describe('salt marsh', () => {
   });
 });
 
+describe('town ground', () => {
+  // Downtown and many neighborhoods have no land-use area on the map, so the ground between
+  // buildings fell through to the wild hills' gold and Lytton Square read as mustard sand.
+  it('is the settled green near buildings where the map names no land use, easing back to the wild hills', async () => {
+    const { groundColor } = await import('../../src/world/terrain-mesh');
+    const { Terrain, Cover, BUILDING_BIT, ROAD_BIT } = await import('../../src/world/map');
+    // 60 × 20 flat, unclassified ground, 10 m up, with a building at the west end and a trail
+    // running across the east end.
+    const cols = 60,
+      rows = 20;
+    const cover = new Uint8Array(cols * rows).fill(Cover.wild);
+    for (let r = 8; r < 12; r++) for (let c = 0; c < 4; c++) cover[r * cols + c] |= BUILDING_BIT;
+    for (let r = 0; r < rows; r++) cover[r * cols + 50] |= ROAD_BIT;
+    const terrain = new Terrain(0, 0, cols, rows, 5, new Float32Array(cols * rows).fill(10), cover);
+    const developed = new Terrain(0, 0, cols, rows, 5, new Float32Array(cols * rows).fill(10), new Uint8Array(cols * rows).fill(Cover.developed));
+    const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+    // How far a color is from the developed ground's at the same point (speckle aside).
+    const off = (c: number, r: number) => {
+      const [a, b] = [rgb(groundColor(terrain, c, r)), rgb(groundColor(developed, c, r))];
+      return Math.max(...a.map((v, k) => Math.abs(v - b[k])));
+    };
+    // A street's width from the building, the same as developed ground.
+    for (let c = 4; c <= 7; c++) expect(off(c, 10)).toBeLessThan(4);
+    // Well away, and beside the trail, the wild hills' gold: red above green.
+    for (const c of [20, 49, 51]) {
+      const [R, G] = rgb(groundColor(terrain, c, 10));
+      expect(R).toBeGreaterThan(G);
+      expect(off(c, 10)).toBeGreaterThan(20);
+    }
+    // No hard edge: it eases over the cells between.
+    const steps = [6, 7, 8, 9, 10].map((c) => off(c, 10));
+    for (let k = 1; k < steps.length; k++) expect(steps[k] - steps[k - 1]).toBeLessThan(40);
+  });
+});
+
 describe('night light', () => {
   /** Each vertex's distance from (0, 0) and its red channel, 0–255. */
   const samples = (mesh: MeshData) => {
