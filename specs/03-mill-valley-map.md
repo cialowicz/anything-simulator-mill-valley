@@ -15,6 +15,12 @@ The game world is the real Mill Valley, California, and its neighbors, made into
 
 `npm run map:fetch` downloads the raw sources into `.cache/map/`, which is not committed. `npm run map:build` writes the compact game files `public/data/mill-valley.json` and `public/data/mill-valley.pack.bin` (see [the terrain file](#the-terrain-file)). These generated files are committed so the game builds offline.
 
+### Rebuilding from a clone
+
+OpenStreetMap changes every day, so a plain download would give a fresh clone a different town from the committed one. `npm run map:fetch` asks Overpass for the map as it was at the moment the committed map's data was downloaded (26 November 2026, 06:20–06:22 UTC), one date per download, using Overpass's `[date:…]` setting. `scripts/map-snapshot.mjs` holds those dates with each download's element count and a digest of its elements (SHA-256 over one JSON line per element, ignoring the server's header). After downloading, or finding the files already cached, the fetch checks each one and warns if any differs. To move the map to newer data, set new dates there, fetch, and copy in the counts and digests it prints.
+
+The other sources don't change: the elevation tiles and the 2010 LiDAR survey are fixed, and Microsoft's building heights are picked from its index by tile.
+
 ### The terrain file
 
 `mill-valley.pack.bin` holds three things, one after another: the height of every grid point (2 bytes), its land cover (1 byte), and every tree (8 bytes, see [Parks and trees](23-parks-and-trees.md)). Unpacked it is 84 MB. As committed and downloaded it is 16 MB: rearranged without loss, then gzipped. Plain gzip would leave 31 MB.

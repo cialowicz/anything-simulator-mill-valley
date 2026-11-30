@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { attachLobby, relayable, serverRules } from '../../server/lobby-server';
 import { LobbyClient } from '../../src/net/client';
 import { SharedState } from '../../src/net/shared-state';
+import type { StandingVehicle } from '../../src/net/lobby';
 import type { FootPose } from '../../src/net/presence';
 import type { LocalSky } from '../../src/net/town-clock';
 import { nightRules } from '../../src/gameplay/park-night';
@@ -632,6 +633,31 @@ describe('a server that keeps going', () => {
     } finally {
       log.mockRestore();
     }
+  });
+
+  // The server's traffic drove through cars players left in the road: it never heard of them.
+  it('tells the town which vehicles players have left standing', async () => {
+    let heard: StandingVehicle[] = [];
+    const town = {
+      hour: 12,
+      pose() {},
+      leave() {},
+      standing(list: StandingVehicle[]) {
+        heard = list;
+      },
+      step() {},
+      snapshot: () => null,
+      effects: () => [],
+      event() {},
+    };
+    const url = await start({ town, townStepMs: 10 });
+    const sam = client(url, 'token-sam-10', 'Sam');
+    await until(() => sam.id !== null);
+    sam.sendPose({ k: 'ride', model: 'sedan', vid: 'parked-3', paint: null, x: 40, y: 1, z: 7, q: [0, 0, 0, 1], yaw: 0, speed: 0, steer: 0, siren: false, ramp: 0 });
+    await until(() => sam.view?.vehicles.some((v) => v.id === 'parked-3') ?? false);
+    sam.sendPose(walking(42));
+    await until(() => heard.length === 1, 4000);
+    expect(heard).toEqual([{ id: 'parked-3', model: 'sedan', at: [40, 1, 7, 0, 0, 0, 1] }]);
   });
 
   // Ctrl+C within a second of a mission lost it: the save waited a second, and closing threw it away.

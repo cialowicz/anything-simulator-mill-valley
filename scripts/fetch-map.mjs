@@ -8,6 +8,7 @@
 import { mkdir, writeFile, access, readFile } from 'node:fs/promises';
 import { area, rawDir } from './map-area.mjs';
 import { cellOf, lidarDepth, lidarNodes, lidarSource } from './lidar.mjs';
+import { checkSnapshot, pinned, snapshot } from './map-snapshot.mjs';
 
 const userAgent = 'anything-simulator-map-builder/1.0';
 const bbox = `${area.south},${area.west},${area.north},${area.east}`;
@@ -55,7 +56,7 @@ else {
     {
       method: 'POST',
       headers: { 'User-Agent': userAgent, 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ data: query }),
+      body: new URLSearchParams({ data: pinned(query, snapshot.osm.osm.date) }),
     },
     'Overpass',
   );
@@ -73,7 +74,7 @@ else {
       method: 'POST',
       headers: { 'User-Agent': userAgent, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        data: `[out:json][timeout:120];node["highway"~"^(traffic_signals|stop|give_way)$"](${bbox});out;`,
+        data: pinned(`[out:json][timeout:120];node["highway"~"^(traffic_signals|stop|give_way)$"](${bbox});out;`, snapshot.osm.controls.date),
       }),
     },
     'Overpass controls',
@@ -92,12 +93,12 @@ else {
       method: 'POST',
       headers: { 'User-Agent': userAgent, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        data: `[out:json][timeout:120];(
+        data: pinned(`[out:json][timeout:120];(
   nwr["amenity"~"^(school|library|townhall|fire_station|police|cafe|restaurant|fuel|post_office)$"](${bbox});
   nwr["shop"~"^(hairdresser|barber|clothes|shoes|car_repair|car|tyres|bicycle|motorcycle|hardware)$"](${bbox});
   nwr["leisure"~"^(park|playground)$"]["name"](${bbox});
   nwr["tourism"~"^(viewpoint|attraction|museum)$"](${bbox});
-);out center tags;`,
+);out center tags;`, snapshot.osm.pois.date),
       }),
     },
     'Overpass points of interest',
@@ -116,20 +117,30 @@ else {
       method: 'POST',
       headers: { 'User-Agent': userAgent, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        data: `[out:json][timeout:180];(
+        data: pinned(`[out:json][timeout:180];(
   node["natural"~"^(tree|peak)$"](${bbox});
   way["natural"="tree_row"](${bbox});
   way["barrier"="hedge"](${bbox});
   node["amenity"~"^(bench|picnic_table|drinking_water)$"](${bbox});
   node["leisure"~"^(picnic_table|fitness_station)$"](${bbox});
   nwr["playground"](${bbox});
-);out geom tags;`,
+);out geom tags;`, snapshot.osm.parks.date),
       }),
     },
     'Overpass park details',
   );
   await writeFile(parkFile, Buffer.from(await response.arrayBuffer()));
 }
+
+// Each download should be the snapshot the committed map came from (scripts/map-snapshot.mjs).
+const differ = [];
+for (const [name, file] of [['osm', osmFile], ['controls', controlFile], ['pois', poiFile], ['parks', parkFile]]) {
+  const problem = checkSnapshot(name, JSON.parse(await readFile(file, 'utf8')));
+  if (problem) differ.push(problem);
+}
+if (differ.length)
+  console.warn(`These OpenStreetMap files differ from the snapshot the committed map was built from:\n  ${differ.join('\n  ')}`);
+else console.log('The OpenStreetMap files match the snapshot the committed map was built from');
 
 const zoom = 15;
 const tileX = (lon) => Math.floor(((lon + 180) / 360) * 2 ** zoom);

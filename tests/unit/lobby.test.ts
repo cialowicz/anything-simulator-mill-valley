@@ -382,6 +382,27 @@ describe("the town's vehicles", () => {
     expect(lobby.view().vehicles).toEqual([{ id: 'pickup', by: null, at: [12, 1, 2, 0, 0, 0, 1], dm: { cd: 35, fi: 1 } }]);
   });
 
+  it('are listed with their models where they stand, for the town to steer round, but not while driven', () => {
+    const lobby = new Lobby();
+    const sam = seat(lobby, 'token-sam', 'Sam');
+    const leo = seat(lobby, 'token-leo', 'Leo');
+    lobby.claim(sam, { ...ride('parked-7', 10), model: 'sedan' } as NetPose);
+    lobby.claim(leo, { ...ride('mine', 20), model: 'maluch', ow: 1 } as NetPose);
+    expect(lobby.standing()).toEqual([]);
+    lobby.claim(sam, walk);
+    lobby.claim(leo, walk);
+    expect(lobby.standing()).toEqual([
+      { id: 'parked-7', model: 'sedan', at: [10, 1, 2, 0, 0, 0, 1] },
+      { id: `${leo}-mine`, model: 'maluch', at: [20, 1, 2, 0, 0, 0, 1] },
+    ]);
+    // Damaged where it stood at home, it was never moved: the town already knows that spot.
+    lobby.record('rs6', { cd: 60 }, 5);
+    expect(lobby.standing().map((v) => v.id)).toEqual(['parked-7', `${leo}-mine`]);
+    // Back in it, it moves with its driver's pose instead.
+    lobby.claim(sam, { ...ride('parked-7', 11), model: 'sedan' } as NetPose);
+    expect(lobby.standing().map((v) => v.id)).toEqual([`${leo}-mine`]);
+  });
+
   it('keep the worst damage any player saw done to one standing idle, but none while someone drives it', () => {
     const lobby = new Lobby();
     const sam = seat(lobby, 'token-sam', 'Sam');

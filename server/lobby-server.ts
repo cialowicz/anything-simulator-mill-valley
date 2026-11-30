@@ -6,7 +6,7 @@ import { dirname } from 'node:path';
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { Lobby, type ArenaBases, type PartyWorld, type Result } from '../src/net/lobby.ts';
+import { Lobby, type ArenaBases, type PartyWorld, type Result, type StandingVehicle } from '../src/net/lobby.ts';
 import { parseParty, type PartyProgress } from '../src/net/party.ts';
 import { presenceRules, type NetPose } from '../src/net/presence.ts';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/net/protocol.ts';
@@ -24,6 +24,8 @@ export interface TownHostLike {
   state?: SharedState;
   pose(id: string, pose: NetPose, time: number): void;
   leave(id: string): void;
+  /** The vehicles players have left standing (Lobby.standing). */
+  standing?(list: StandingVehicle[]): void;
   step(dt: number, now: number): void;
   snapshot(id: string): TownSnapshot | null;
   effects(id: string): TownEffect[];
@@ -438,6 +440,8 @@ export function attachLobby(server: Server, options: Options = {}) {
   let stepped = now();
   /** The island story's stage, to bring on its dawn. */
   let island: unknown = null;
+  /** When the town last heard which vehicles players have left standing. */
+  let standingAt = -Infinity;
   const townStep = town
     ? setInterval(() => guarded('the town step', () => {
         const t = now();
@@ -447,6 +451,11 @@ export function attachLobby(server: Server, options: Options = {}) {
         const view = lobby.view();
         town.hostId = view.host;
         town.matching = view.playing && view.mode !== 'coop';
+        // Cars left in the road, for its traffic to steer round: a second late is soon enough.
+        if (t - standingAt >= 1) {
+          standingAt = t;
+          town.standing?.(lobby.standing());
+        }
         town.step(dt, t);
         // The island story finished: morning comes, for everyone (specs/45-mesozoic-mountain.md#night-and-dawn).
         // The clock goes out first, so devices have the morning when they see the story is over.

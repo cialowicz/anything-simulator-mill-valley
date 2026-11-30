@@ -262,6 +262,8 @@
   - A ridden horse walks and trots on clean recorded hoofbeats (the gallop recording's carried its breathing along, repeating), and now and then snorts or whinnies at random.
   - [Crashes](specs/10-sound.md#your-vehicle) are heard where they happen: other cars and boats hitting things, aircraft coming down, a tank flattening a car and cruisers ramming traffic. At most 32 recordings play at once, and each lets go of its nodes when it ends.
   - [Each set of recordings is even](specs/10-sound.md#recorded-sounds): every variant plays at its set's median loudness (two shell bursts were 12 dB apart, and two hoofbeats 7 dB under the rest).
+  - [Multiplayer](specs/31-multiplayer.md#vehicles-everyone-shares): the shared town's traffic steers round cars players leave in the road, instead of driving through them.
+  - [The map can be rebuilt from a clone](specs/03-mill-valley-map.md#rebuilding-from-a-clone): `npm run map:fetch` asks for OpenStreetMap as it was when the committed map was fetched, and checks each download against a recorded digest.
 
 ## In progress
 

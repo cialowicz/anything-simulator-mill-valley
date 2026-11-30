@@ -10,6 +10,7 @@ import { testGame } from './helpers';
 import { V3 } from '../../src/physics/math';
 import type { FootPose } from '../../src/net/presence';
 import { readTerrain } from './map-files';
+import { poseFootprint } from '../../src/gameplay/town';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
@@ -145,6 +146,42 @@ describe('the shared town on the server', () => {
     run(h, poses, 1, now);
     const left = [s.traffic.honks, s.traffic.cries, s.wildlife.calls, s.monsters.events, s.monsters.defeats, s.monsters.arrivals, s.dinos?.calls ?? [], s.police.shots];
     for (const list of left) expect(list.length).toBeLessThan(50);
+  });
+
+  it('steers its cars round a vehicle a player left in the road, rather than through it', () => {
+    // An NPC car driving along a street near Sam, and a sedan left standing 25 m ahead in its lane.
+    const t0 = h.systems.traffic;
+    const car = t0.cars.find((c) => dist(c, poses.sam) < 400 && c.speed > 4 && !c.turn && c.edge.length - c.s > 60)!;
+    expect(car).toBeTruthy();
+    const spot = t0.pointAt(car.edge, car.forward, car.s + 25, car.lane);
+    const { x, z } = spot;
+    const yaw = Math.atan2(-spot.dx, -spot.dz);
+    const y = h.world.ground(x, z, 500).y;
+    const q: [number, number, number, number] = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
+    h.standing([{ id: 'parked-1', model: 'sedan', at: [x, y, z, ...q] }]);
+    const left = poseFootprint('sedan', x, y, z, yaw);
+    let closest = Infinity,
+      overlap = -Infinity;
+    const dt = 1 / 30;
+    let t = now + 1;
+    for (let s = 0; s < 8; s += dt) {
+      t += dt;
+      for (const [id, p] of Object.entries(poses)) h.pose(id, p, t);
+      h.step(dt, t);
+      if (!h.systems.traffic.cars.includes(car)) break;
+      closest = Math.min(closest, Math.hypot(car.x - x, car.z - z));
+      const fx = -Math.sin(car.yaw),
+        fz = -Math.cos(car.yaw);
+      for (let k = -1; k <= 1; k++) {
+        const cx = car.x + (fx * k * car.length) / 3,
+          cz = car.z + (fz * k * car.length) / 3;
+        for (const c of left) overlap = Math.max(overlap, c.radius + car.width / 2 - Math.hypot(cx - c.x, cz - c.z));
+      }
+    }
+    h.standing([]);
+    // It came up to the sedan, and never into it.
+    expect(closest).toBeLessThan(12);
+    expect(overlap).toBeLessThan(0.3);
   });
 
   it('rests with nobody in it', () => {

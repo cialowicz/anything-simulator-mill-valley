@@ -17,7 +17,7 @@ import { millValleyLayout } from '../gameplay/fleet';
 import { garageSpots } from '../gameplay/garage';
 import { blastRules, blastTargets } from '../gameplay/explosions';
 import type { PartyProgress } from './party';
-import type { PartyWorld } from './lobby';
+import type { PartyWorld, StandingVehicle } from './lobby';
 import type { ArenaBases, ArenaId } from './lobby';
 import type { TakenCar } from '../gameplay/simulation';
 import { poseFootprint, type Town, type TownPlayer, type TownVehicle } from '../gameplay/town';
@@ -73,6 +73,8 @@ export class TownHost {
   /** Co-op: the story's monsters, for the party. */
   readonly story: StoryWorld;
   private seats = new Map<string, Seat>();
+  /** Vehicles players left standing (Lobby.standing), as the town sees them: parked where they are. */
+  private left: TownVehicle[] = [];
   /** Seconds the town has run. */
   time = 0;
   /** The town clock's hour, for night. */
@@ -151,6 +153,36 @@ export class TownHost {
     for (const name of ['park:guide', 'park:vance']) if (this.state.get(name) === id) this.state.set(name, '');
   }
 
+  /**
+   * The vehicles players have left standing, from the lobby: NPC cars steer round them, or wait,
+   * as they do for an empty car in single player.
+   */
+  standing(list: StandingVehicle[]) {
+    this.left = [];
+    for (const { model, at } of list) {
+      if (!(model in specs)) continue;
+      const [x, y, z, qx, qy, qz, qw] = at;
+      // Its nose, (0, 0, -1) turned by the rotation, flattened.
+      const fx = -2 * (qx * qz + qw * qy),
+        fz = -(1 - 2 * (qx * qx + qy * qy));
+      const yaw = Math.atan2(-fx, -fz);
+      const forward = new V3(-Math.sin(yaw), 0, -Math.cos(yaw));
+      this.left.push({
+        circles: poseFootprint(model as ModelId, x, y, z, yaw),
+        position: new V3(x, y + 0.6, z),
+        forward,
+        right: new V3(-forward.z, 0, forward.x),
+        velocity: new V3(0, 0, 0),
+        speed: 0,
+        sleeping: true,
+        width: spanOf(specs[model as ModelId]),
+        body: null,
+        driver: null,
+        reported: true,
+      });
+    }
+  }
+
   /** The players in the town at server time `now`: seated and heard from lately. */
   private town(now: number): Town {
     const players: TownPlayer[] = [];
@@ -213,6 +245,7 @@ export class TownHost {
       }
       players.push(player);
     }
+    vehicles.push(...this.left);
     const traffic = this.systems.traffic;
     return {
       time: this.time,
