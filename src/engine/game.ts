@@ -109,7 +109,7 @@ import { jetpackRules } from '../gameplay/jetpack';
 import { Weather } from '../gameplay/weather';
 import { Ripples, exposureAt, oceanField, pacificEdge, seaSurface, swellSet, waveSet, type Sea } from '../gameplay/water';
 import { Wakes, wakeRules } from '../gameplay/wakes';
-import { SeaLife, reefSpots, wreckSpot } from '../gameplay/sealife';
+import { reefSpots, wreckSpot } from '../gameplay/sealife';
 import { WaterRenderer } from './water';
 import { SeaLifeRenderer } from './sealife';
 import { Effects } from './effects';
@@ -291,7 +291,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // The wind the sailboat sails on: the way it blows (specs/40-watercraft.md#sailing).
     wind: () => ({ x: Math.cos(weather.direction) * weather.wind, z: Math.sin(weather.direction) * weather.wind }),
   };
-  const sealife = new SeaLife(world, depthAt, { seed: 12 });
+  const sealife = town.sealife;
   game.sealife = sealife;
   let sky = skyAt(clock.hour);
   /** Looking through night vision goggles now (specs/16-character.md#night-vision). */
@@ -868,7 +868,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     game.wrecked.clear();
   };
   // In the lobby, the server runs the town: this device mirrors it (src/net/shared-town.ts).
-  const sharedTown = new SharedTown({ traffic, wildlife, monsters, police, dinos: town.dinos }, () => lobby.client, game);
+  const sharedTown = new SharedTown({ traffic, wildlife, monsters, police, dinos: town.dinos, sealife }, () => lobby.client, game);
   const syncSharedTown = () => {
     const client = lobby.client;
     if (client) {

@@ -2,6 +2,7 @@
 // monsters and the officers at the police station. The server and each device build the list
 // on their own town systems; a new kind is added to it here or passed in beside it.
 // See specs/31-multiplayer.md#one-town-for-everyone.
+import { seaRules, type SeaKind, type SeaLife } from '../gameplay/sealife';
 import { V3 } from '../physics/math';
 import { specs, type CarStyle } from '../gameplay/vehicles';
 import { Ragdoll } from '../gameplay/ragdoll';
@@ -22,6 +23,8 @@ export interface TownSystems {
   police: PoliceForce;
   /** Mesozoic Mountain's, on a map with the park. */
   dinos?: Dinosaurs | null;
+  /** The bay's fish, sharks, rays, seals and crabs. */
+  sealife?: SeaLife;
 }
 
 /** Server monsters' ids on a device start at this, apart from the story's own. */
@@ -280,6 +283,40 @@ export function townKinds(systems: TownSystems) {
     monsters: monsters(systems.monsters),
     officers: officers(systems.police),
     ...(systems.dinos ? { dinos: dinoKind(systems.dinos) } : {}),
+    ...(systems.sealife ? { sea: seaKind(systems.sealife) } : {}),
+  };
+}
+
+/** A sea creature on the wire: its kind, and seconds left knocked out. */
+interface SeaNet extends EntityNet {
+  k: SeaKind;
+  dn?: number;
+}
+
+/** The bay's sea life (specs/20-water.md): the server's, around every player. */
+export function seaKind(life: SeaLife): SharedKind {
+  return {
+    name: 'sea',
+    on: ['sea'],
+    range: seaRules.despawn,
+    pack: (near) =>
+      life.creatures.filter(near).map((c) => ({ i: c.id, k: c.kind, x: r2(c.x), y: r2(c.y), z: r2(c.z), h: r3(c.yaw), v: r2(c.speed), ...(c.down > 0 ? { dn: r2(c.down) } : {}) })),
+    targets: (x, z, range) => life.targets(x, z, range),
+    step: (dt, town) => life.step(dt, town),
+    mirror(list) {
+      mirrorById(
+        life.creatures,
+        list as SeaNet[],
+        (n) => ({ id: n.i, kind: n.k, x: n.x, y: n.y, z: n.z, yaw: n.h, speed: n.v, target: null, timer: 0, school: null, offset: { x: 0, y: 0, z: 0 }, breath: 0, down: 0 }),
+        (c, n) => Object.assign(c, { kind: n.k, x: n.x, y: n.y, z: n.z, yaw: n.h, speed: n.v, down: n.dn ?? 0 }),
+      );
+      life.schools.length = 0;
+    },
+    // Back to this device's own, which fill in around you again.
+    clear() {
+      life.creatures.length = 0;
+      life.schools.length = 0;
+    },
   };
 }
 
