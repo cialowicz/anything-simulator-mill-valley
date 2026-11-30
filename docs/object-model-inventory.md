@@ -120,10 +120,20 @@ Third round (2026-11-30): sea life (`db668bb`) and Horse Hill's herd (`8e2e9fd`)
 
 Fourth round (2026-11-30): vehicles' brake pedal, rotor spool, engine and lights sent instead of guessed (`8b7be12`); the same recording and pitch everywhere for shared things' sounds (`ec60411`); hits on other players' things in one message.
 
-Still to move, roughly in order of how much players would notice:
+Fifth round (2026-11-30): traffic cars' health (`2ff5ca7`); other players' crashes and ridden horses' calls and hoofbeats (`fe68be3`); dinosaurs' walked distance counted once (a bug from the first round, `6f22500`); dinosaurs' calls while hunting and fighting, heard at all for the first time, and wild animals' gait (`eefd854`).
 
-6. **Recording variant and pitch** (`audio/samples.ts`), horse calls, crash layers — from the object's key (marked in the lint exceptions).
-7. **Remote vehicles' guessed motion and lights** — rotors spin when landed, brake lamps inferred; send engine-on and brake flags.
-8. **NPC car health on the wire** (hit routing is done: one route per kind of owner, see the design).
+A fresh audit of the code (2026-11-30) found what's still different between two players side by side:
+
+| Priority | What | Where |
+| --- | --- | --- |
+| High | Another player's own car, a car they carjacked, or a parked car they drove vanishes for everyone else once they get out (no shared id); a driven parked car also leaves its scenery copy behind | `gameplay/simulation.ts:1615`, `engine/remote-players.ts:549, 622` |
+| High | The park storm's lightning, thunder and silhouettes come at different moments on each screen (each runs its own storm) | `engine/park.ts:624`, `gameplay/storm.ts` |
+| Medium | Other players' footsteps, hurt grunts, splashes, swim strokes, jet pack, landing thuds, eye beam, bullet impacts and their burning vehicle's roar are heard only by them | `engine/game.ts:1542-1587, 1877, 1902`, `engine/remote-fx.ts` |
+| Medium | Others' shots, explosions and swings play a random recording on each screen | `audio/sound.ts:975, 986, 1044` |
+| Medium | Traffic cars' horns are never sent (silent in the shared town) | `gameplay/traffic.ts:1903, 2083` |
+| Medium | Walk cycles of monsters, station officers, the park cast and other players on foot aren't sent; idle sway, glances and waves (each screen's own "greeted") differ | `engine/monsters.ts:75`, `engine/police-actors.ts:34`, `gameplay/animation.ts:402` |
+| Medium | Grazing heads and tail swishes run on each screen's own timers | `gameplay/animal-motion.ts:252, 317` |
+| Medium | Knocked-over street furniture and felled trees are each screen's own | `engine/game.ts:1251, 1595` |
+| Low | Rag dolls step at 10 Hz (not blended); cyclists' pedals; traffic cruisers' beacons and every nav light's phase; sea life wiggle; slime wobble; a dog sitting; brush fires; waves and boat bob on each screen's clock; one airplane drone for every aircraft | various |
 
 Browser tests: the two-player browser suite couldn't be run reliably on this machine under load (see the session notes); the new behavior is covered by in-process two-device unit tests. CI runs the browser suite on push.
