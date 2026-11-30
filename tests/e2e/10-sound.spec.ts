@@ -19,6 +19,7 @@ type SoundReport = {
   horn: boolean;
   rain: { model: string; rain: number; roof: boolean };
   ambience: { loaded: number; birds: number; crickets: number; town: number; surf: number; underwater: number };
+  fire: { loaded: boolean; gain: number };
 };
 type Sim = { game: import('../../src/gameplay/simulation').Simulation; audio: { state: SoundReport } };
 
@@ -266,3 +267,26 @@ test('dropping into the bay splashes, and diving under brings the murmur of the 
   expect((await sound(page)).ambience.underwater).toBeGreaterThan(0.2);
   expect((await sound(page)).ambience.birds).toBe(0);
 });
+
+// Burning vehicles had no crackle (finding 5.6).
+test('a car on fire roars and crackles beside you, and falls quiet once you walk away', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&weather=clear');
+  await expect.poll(async () => (await sound(page)).fire.loaded, { timeout: 30_000 }).toBe(true);
+  await page.evaluate(() => {
+    const { game, traffic } = (window as unknown as { simulator: Sim & { traffic: import('../../src/gameplay/traffic').Traffic } }).simulator;
+    const w = game.walker;
+    const car = traffic.cars.reduce((a, b) => (Math.hypot(a.x - w.x, a.z - w.z) < Math.hypot(b.x - w.x, b.z - w.z) ? a : b));
+    car.fire = 30;
+    Object.assign(w, { x: car.x + 6, z: car.z });
+  });
+  await advanceTime(page, 500);
+  expect((await sound(page)).fire.gain).toBeGreaterThan(0.2);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.walker.x += 300;
+  });
+  await advanceTime(page, 500);
+  expect((await sound(page)).fire.gain).toBe(0);
+});
+

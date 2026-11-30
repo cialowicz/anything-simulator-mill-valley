@@ -1368,6 +1368,21 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // The police chasing other players.
     for (const s of othersFx.sirens()) wailing(s.key, s.at);
     const state: SoundState = { ...silentState, paused: game.paused, traffic: nearest, aircraft, sirens, siren: !!c?.siren || (ridePose?.k === 'ride' && ridePose.siren) };
+    // The nearest fire roars where it burns (specs/10-sound.md#the-town): a burning vehicle, in
+    // traffic or not, or a patch of burning ground by its heat.
+    let fire: SoundState['fire'];
+    const burning = (x: number, y: number, z: number, heat: number) => {
+      const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
+      if (heat > 0 && d < 90 && (!fire || d < fire.distance)) fire = { distance: d, heat, at: { x, y: y + 1, z } };
+    };
+    for (const car of traffic.cars) if (car.fire > 0) burning(car.x, car.y, car.z, 1);
+    for (const e of game.vehicles)
+      if (e.burning !== undefined) {
+        const p = e.physics.body.position;
+        burning(p.x, p.y, p.z, 1);
+      }
+    for (const f of fires.burning) burning(f.x, f.y, f.z, f.heat / 100);
+    state.fire = fire;
     // The ambience: birds or crickets, the town's hum and the surf, by where you hear from
     // (specs/10-sound.md#ambience).
     const around = surroundingsAt(eye, { height: (x, z) => world.terrain.heightAt(x, z), waterLevel: world.waterLevel, exposure: (x, z) => exposureAt(ocean, x, z), cars: traffic.cars });

@@ -107,6 +107,9 @@ export const ambience = {
 
 export type AmbienceName = keyof typeof ambience;
 
+/** A fire burning (a vehicle, or burning ground), looped and played where the nearest one is. */
+export const fireLoop = { rate: other, file: 'loop-fire.mp3' };
+
 /** The source packs, as credited in ASSET_CREDITS.md. */
 export const sampleCredits = [
   'The Free Firearm Sound Library',
@@ -161,6 +164,7 @@ export const sampleCredits = [
   'ninebilly',
   'snakebarney',
   'Caitlin_100',
+  'florianreichelt',
 ];
 
 /** Which footsteps a surface takes; none in water. */

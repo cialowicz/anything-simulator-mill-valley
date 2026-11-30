@@ -558,3 +558,18 @@ describe('ambience', () => {
   });
 });
 
+describe('a fire', () => {
+  // Burning vehicles had no crackle (finding 5.6).
+  const at = { x: 0, y: 0, z: 0 };
+  const fire = (distance: number, heat = 1) => mixFor({ ...silentState, fire: { distance, heat, at } }).fire;
+  it('roars close by, hotter louder, and is gone past 90 m', () => {
+    expect(fire(5).gain).toBeGreaterThan(0.3);
+    expect(fire(5, 0.3).gain).toBeLessThan(0.5 * fire(5).gain);
+    expect(fire(40).gain).toBeLessThan(fire(5).gain);
+    expect(fire(95).gain).toBe(0);
+    expect(fire(5).at).toEqual(at);
+    expect(mixFor({ ...silentState }).fire.gain).toBe(0);
+    expect(mixFor({ ...silentState, paused: true, fire: { distance: 5, heat: 1, at } }).fire.gain).toBe(0);
+  });
+});
+
