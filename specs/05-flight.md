@@ -81,7 +81,7 @@ The A-37B, the F-16 and the C-130 raise and lower their landing gear with **G**,
 | C-130 Hercules | Retracts | 8 |
 | Cessna 172, Piper Super Cub, de Havilland Beaver, MD 500 | Fixed | — |
 
-- **G** starts the gear moving up or down, and pressing it again while the gear is moving turns it around. The gear takes its full time from one end to the other. You see the legs fold into the airplane, and hear the motor whine and the gear thunk into place at the end.
+- **G** starts the gear moving up or down, and pressing it again while the gear is moving turns it around. The gear takes its full time from one end to the other. You see the legs fold into the airplane, and hear the motor whine and the gear thunk into place at the end. Turned around mid-swing, the first whine fades out at once and a new one starts for the way back.
 - **On the ground the gear stays down.** A switch on the gear legs senses the airplane's weight, so **G** shows **Gear stays down on the ground**. In a fixed-gear aircraft **G** shows **Fixed gear**.
 - **Drag.** Each airplane's drag is tuned with its gear down. Fully raised gear cuts its parasitic drag by 20%. Part-way, it cuts in proportion.
 - **Wheels only carry the airplane down and locked.** While the gear is up or moving, the wheels don't touch anything. Touching the ground then is a **belly landing**, a crash with the reason **Belly-landed with the gear up**.

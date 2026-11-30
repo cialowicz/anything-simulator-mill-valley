@@ -35,7 +35,7 @@ Four routes follow real roads. Each is built from the edges with its road's name
 
 - Maya stands in the park nearest downtown with a playground. If Biscuit is lost, she asks you to find him.
 - **Hiding spots.** These are park centers, playgrounds and trail points 250–1500 m from Maya, on dry, open, level ground. The spot is picked deterministically from how many times you've found him.
-- **Searching.** The minimap and the beacon show a 90 m search circle around a point within 45 m of Biscuit, not on him. Every 8 seconds you hear him bark, with how far and which way: "far off to the north-east", "close by to the west", or "right here!" Biscuit sits wagging his tail.
+- **Searching.** The minimap and the beacon show a 90 m search circle around a point within 45 m of Biscuit, not on him. Every 8 seconds you hear him bark, from where he is (up to 300 m off), with how far and which way on screen: "far off to the north-east", "close by to the west", or "right here!" Biscuit sits wagging his tail.
 - **Finding.** Come within 3 m on foot to pick up his trail: "You found Biscuit!" He then follows you, trotting up to 8 m/s and stopping 2 m behind. In a vehicle he rides along. Bring him within 6 m of Maya to finish.
 - Rescues are counted and saved.
 
@@ -66,7 +66,7 @@ Progress is saved under `anything-simulator.activities.v1` and photos under `any
 | Time trial run | In a scripted run, stopping in the start gate starts the countdown, gates passed out of order don't count, and finishing within the gold time saves gold and the time. Leaving the vehicle abandons the run. |
 | Splits | A second run compares each checkpoint with the best run's: ahead, behind, or level. A slower finish keeps the old best and its splits; a faster one replaces both. Saved splits that don't match the trial's gates, or aren't increasing, are dropped and the best time kept. |
 | Racing again | R during a run, or within 30 s of its end, puts the vehicle stopped in the start gate facing the route and starts the countdown. It does nothing on foot, after 30 s, or once another activity starts. |
-| Lost dog | Talking to Maya starts the search. The search circle holds Biscuit but isn't centered on him. Bark hints name the right direction. Walking up finds him, he follows, and reaching Maya counts a rescue. |
+| Lost dog | Talking to Maya starts the search. The search circle holds Biscuit but isn't centered on him. Bark hints name the right direction, and each bark is heard from where he is. Walking up finds him, he follows, and reaching Maya counts a rescue. |
 | Deliveries | Talking to Chef Gio starts a shift. Order targets are houses 400–1800 m away, at the curb. Delivering early gives 3 stars, and time running out ends the shift. |
 | Photos | Every spot has a subject in line of sight. P near a spot facing the subject takes the photo, and facing away gives a hint. |
 | Saving | Saved progress loads back. Bad data (unknown trial, a negative time, a fractional count, an unknown photo) is dropped without losing the rest. |
