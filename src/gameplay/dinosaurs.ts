@@ -80,6 +80,10 @@ export interface DinoCall {
   what: 'honk' | 'bellow' | 'grunt' | 'stamp' | 'swish' | 'roar' | 'growl' | 'screech' | 'shriek' | 'chirp' | 'snarl' | 'step';
   x: number;
   z: number;
+  /** The dinosaur's number, for the shared town's events. */
+  id: number;
+  /** Which recording and pitch (0–1), the same on every device: from the server's event. */
+  choice?: number;
 }
 
 interface SpeciesRules {
@@ -439,7 +443,7 @@ export class Dinosaurs implements Herd {
   }
 
   call(d: Dino, what: DinoCall['what']) {
-    this.calls.push({ species: d.species, what, x: d.x, z: d.z });
+    this.calls.push({ id: d.id, species: d.species, what, x: d.x, z: d.z });
   }
 
   private spot(paddock: number, margin: number): Point {
@@ -617,7 +621,7 @@ export class Dinosaurs implements Herd {
     if (d.species === 'parasaur' && d.calm <= 0 && threats.some((t) => near(t) < dinoRules.honk)) {
       this.enter(d, 'call', 2);
       d.calm = 10;
-      this.calls.push({ species: d.species, what: 'honk', x: d.x, z: d.z });
+      this.calls.push({ id: d.id, species: d.species, what: 'honk', x: d.x, z: d.z });
       return;
     }
     if (d.species === 'trike' && d.calm <= 0) {
@@ -625,14 +629,14 @@ export class Dinosaurs implements Herd {
       if (p) {
         this.enter(d, 'warn', dinoRules.charge.warn);
         d.foe = { x: p.x, z: p.z };
-        this.calls.push({ species: d.species, what: 'stamp', x: d.x, z: d.z });
+        this.calls.push({ id: d.id, species: d.species, what: 'stamp', x: d.x, z: d.z });
       }
       return;
     }
     if (d.species === 'stego' && d.calm <= 0) {
       if (town.players.some((p) => this.behind(d, p))) {
         this.enter(d, 'swing', dinoRules.swing.time);
-        this.calls.push({ species: d.species, what: 'swish', x: d.x, z: d.z });
+        this.calls.push({ id: d.id, species: d.species, what: 'swish', x: d.x, z: d.z });
       }
       return;
     }
@@ -782,7 +786,7 @@ export class Dinosaurs implements Herd {
     if (!d || d.species !== 'brachio' || d.state === 'asleep' || d.state === 'eat' || Math.hypot(d.x - by.x, d.z - by.z) > dinoRules.feedReach) return false;
     d.yaw = yawTo(by.x - d.x, by.z - d.z);
     this.enter(d, 'eat', 5);
-    this.calls.push({ species: d.species, what: 'grunt', x: d.x, z: d.z });
+    this.calls.push({ id: d.id, species: d.species, what: 'grunt', x: d.x, z: d.z });
     return true;
   }
 
@@ -820,8 +824,8 @@ export class Dinosaurs implements Herd {
     } else if (d.species === 'stego') {
       if (d.state !== 'swing') this.enter(d, 'swing', dinoRules.swing.time);
     } else {
-      if (d.species === 'parasaur') this.calls.push({ species: d.species, what: 'honk', x: d.x, z: d.z });
-      else this.calls.push({ species: d.species, what: 'bellow', x: d.x, z: d.z });
+      if (d.species === 'parasaur') this.calls.push({ id: d.id, species: d.species, what: 'honk', x: d.x, z: d.z });
+      else this.calls.push({ id: d.id, species: d.species, what: 'bellow', x: d.x, z: d.z });
       if (d.state !== 'flee') this.enter(d, 'flee', 5);
     }
   }

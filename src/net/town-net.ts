@@ -115,6 +115,8 @@ export interface AnimalNet {
   g: string;
   /** Its health, where it has one, so a device's own hit counts against the real number. */
   hp?: number;
+  /** Its gait phase (0–1). */
+  gt?: number;
 }
 
 export interface MonsterNet {

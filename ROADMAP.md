@@ -248,6 +248,7 @@
   - Other players' vehicles show their real brake lamps, rotor spin and propeller speed, and a crashed airplane goes dark, instead of each screen guessing from speed.
   - Every player hears the same recording at the same pitch for each cry, call, bark, growl, howl and dinosaur sound in the shared town.
   - Everyone hears other players' crashes as they did, and a ridden horse's hoofbeats, snorts and whinnies, the same for all; traffic cars' health goes out once damaged.
+  - [Dinosaurs' calls while hunting and fighting](specs/45-mesozoic-mountain.md#sounds-of-what-they-do) are heard (a T. rex's roar at the fence and when it rams you, the mosasaur's grab, raptor snarls), alone and together; wild animals step in time for everyone; dinosaurs' legs no longer step at double pace.
   - Getting into a car opens and shuts its door and starts its engine; getting out switches it off and shuts the door behind you.
   - Fires roar and crackle where they burn: burning vehicles and burning ground.
   - Impacts: bullets clank on cars, thud on people and monsters and now and then ricochet off the world; you grunt when hurt and land hard with a thud.

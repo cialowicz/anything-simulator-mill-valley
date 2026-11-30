@@ -1308,6 +1308,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   let lastTurret: { entry: object; yaw: number; pitch: number } | null = null;
   // Into the water and swimming (specs/20-water.md): were you swimming last frame, how fast you
   // were falling, and how far you've swum since the last stroke.
+  /** When each dinosaur's voice last played for a change of state (game seconds). */
+  const dinoVoiced = new Map<number, number>();
   /** Each ridden horse's gait when last heard, for its hoofbeats. */
   const lastGaits = new Map<string, number>();
   let wasSwimming = false,
@@ -1323,6 +1325,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const onGround = (p: { x: number; z: number }) => ({ x: p.x, y: world.terrain.heightAt(p.x, p.z) + 1.2, z: p.z });
   if (dinoActors)
     dinoActors.onCall = (what, d, choice) => {
+      if (what !== 'step') dinoVoiced.set(d.id, game.time);
       audio.dino(what, onGround(d), choice);
       if (what === 'step') rig.shake.footfall(Math.hypot(d.x - game.active.x, d.z - game.active.z));
     };
@@ -1355,8 +1358,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     for (const c of wildlife.calls.splice(0)) audio.voice(animalCall(c.species, c.what), onGround(c), c.choice);
     // Biscuit, lost: a bark you can hear across the search (specs/24-activities.md#lost-dog).
     for (const b of activities.barks.splice(0)) audio.voice({ ...dogCry('bark'), level: 0.7, range: 300 }, onGround(b));
-    // Dinosaur sounds come from the renderer, as it sees them.
-    if (town.dinos) town.dinos.calls.length = 0;
+    // Dinosaur sounds: the renderer's as it sees each one's state change, and the simulation's
+    // own calls (a roar at the fence, a pack's snarls, a bellow when hit again) unless that
+    // dinosaur's voice just played for a change of state. Footfalls are the renderer's.
+    for (const c of town.dinos?.calls.splice(0) ?? []) {
+      if (c.what === 'step' || game.time - (dinoVoiced.get(c.id) ?? -Infinity) < 0.6) continue;
+      audio.dino(c.what, onGround(c), c.choice);
+    }
     // Now and then a dog out for a walk barks, a monster nearby growls, and coyotes howl in the
     // distance at night: each from its key and the shared clock, so every player hears the same
     // animal at the same moment (docs/object-model-design.md). After a pause or a jump in the

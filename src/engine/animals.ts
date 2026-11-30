@@ -139,7 +139,7 @@ export class AnimalRenderer {
       if (!near(a)) continue;
       seen.add(a.id);
       let actor = this.wild.get(a.id);
-      if (!actor) this.wild.set(a.id, (actor = new AnimalActor(this.app, a.kind)));
+      if (!actor) this.wild.set(a.id, (actor = new AnimalActor(this.app, a.kind, 'Animal', Math.floor(hash01(`animal:${a.id}`, 1) * 89))));
       actor.update(dt, a.x, a.y, a.z, a.yaw, {
         speed: a.speed,
         graze: grazes(a),
@@ -150,6 +150,7 @@ export class AnimalRenderer {
         down: a.state === 'down' || a.state === 'defeated',
         // A defeated animal fades away (by shrinking) over its last 2 s.
         fade: a.state === 'defeated' ? Math.max(0, a.timer / 2) : 1,
+        gait: a.gait,
       });
     }
     for (const [id, actor] of this.wild)

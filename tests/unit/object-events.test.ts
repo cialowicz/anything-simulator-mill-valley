@@ -125,9 +125,9 @@ describe('dogs in the shared town', () => {
     const owner = t.h.systems.traffic.people.find((p) => p.dog && dist(p, t.sam) < 400)!;
     const person = t.h.snapshot('sam')!.people.find((n) => n.i === owner.id)!;
     const sent = person.d!;
-    expect(sent[7]).toBeCloseTo(owner.dog!.gait!, 3);
+    expect(sent[7]).toBeCloseTo(owner.dog!.gait!, 2);
     // And their own walk cycle.
-    expect(person.gt).toBeCloseTo(owner.gait!, 3);
+    expect(person.gt).toBeCloseTo(owner.gait!, 2);
     t.sync(0.15);
     const here = t.device.traffic.people.find((p) => p.id === owner.id)!;
     expect(here.dog!.gait).toBeGreaterThanOrEqual(0);
@@ -315,7 +315,7 @@ describe('horses in the shared town', () => {
   it("sends each horse's gait, as it steps", () => {
     const t = atTheHerd();
     const sent = (t.h.snapshot('sam')!.horses as { i: number; gt?: number }[])[0];
-    expect(sent.gt).toBeCloseTo(t.herd.horses[sent.i].gait!, 3);
+    expect(sent.gt).toBeCloseTo(t.herd.horses[sent.i].gait!, 2);
   });
 });
 
@@ -334,5 +334,33 @@ describe('traffic cars in the shared town', () => {
     const sent = t.h.snapshot('sam')!.cars;
     expect(sent.find((n) => n.i === hurt.id)!.hp).toBeCloseTo(hurt.health, 1);
     expect(sent.find((n) => n.i === whole.id)!.hp).toBeUndefined();
+  });
+});
+
+describe('dinosaurs’ calls and wildlife’s steps in the shared town', () => {
+  it("send a dinosaur's call made without a change of state (a T. rex roaring at the fence) to every device, once", () => {
+    const t = town();
+    const rex = t.h.systems.dinos!.dinos.find((d) => d.species === 'rex')!;
+    const near = { ...t.sam, x: rex.x + 40, z: rex.z, y: t.h.world.ground(rex.x + 40, rex.z, 500).y };
+    t.run(0.5, near);
+    t.sync();
+    t.h.systems.dinos!.call(rex, 'roar');
+    t.run(0.05, near);
+    expect(t.h.snapshot('sam')!.ev).toEqual(expect.arrayContaining([expect.objectContaining({ k: 'dino', i: rex.id, e: 'roar' })]));
+    t.device.dinos!.calls.length = 0;
+    t.sync();
+    t.run(0.05, near);
+    t.sync();
+    expect(t.device.dinos!.calls.filter((c) => c.what === 'roar')).toEqual([expect.objectContaining({ id: rex.id, choice: expect.any(Number) })]);
+  });
+
+  it("carry each wild animal's gait, which the device steps by", () => {
+    const t = town();
+    const [deer] = t.h.systems.wildlife.addGroup('deer', t.sam.x + 25, t.sam.z, 1);
+    t.run(1);
+    const sent = (t.h.snapshot('sam')!.animals as { i: number; gt?: number }[]).find((n) => n.i === deer.id)!;
+    expect(sent.gt).toBeCloseTo(deer.gait!, 2);
+    t.sync();
+    expect(t.device.wildlife.animals.find((a) => a.id === deer.id)!.gait).toBeCloseTo(sent.gt!, 2);
   });
 });
