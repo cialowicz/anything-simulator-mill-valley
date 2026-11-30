@@ -366,6 +366,8 @@ describe('the lost dog', () => {
     host.at({ x: dog.x - 200, z: dog.z });
     run(a, host, 9);
     expect(host.messages.some((m) => /east/.test(m) && !/west/.test(m))).toBe(true);
+    // And you hear him, from where he is (the bark was only words on the screen).
+    expect(a.barks.splice(0)).toEqual([{ x: dog.x, z: dog.z }]);
     host.at({ x: dog.x + 1, z: dog.z });
     run(a, host, 0.2);
     expect(host.messages).toContain('You found Biscuit! Bring him back to Maya.');

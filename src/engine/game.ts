@@ -784,6 +784,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const audio = new SoundSystem();
   audio.volume = settings.volume;
   document.getElementById('play')!.addEventListener('click', () => audio.start());
+  document.addEventListener('visibilitychange', () => audio.hidden(document.hidden));
   // With the LAN server, Join game opens the lobby; its Enter game starts the game as Play does.
   const enterGame = (pointerType: string | undefined) => {
     audio.start();
@@ -1264,6 +1265,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     for (const c of traffic.cries.splice(0))
       audio.voice(c.who === 'dog' ? dogCry('yelp') : personCry(c.what === 'hurt' ? 'hurt' : 'startled', voiceOf(npcs.lookOf(c), c.child)), onGround(c));
     for (const c of wildlife.calls.splice(0)) audio.voice(animalCall(c.species, c.what), onGround(c));
+    // Biscuit, lost: a bark you can hear across the search (specs/24-activities.md#lost-dog).
+    for (const b of activities.barks.splice(0)) audio.voice({ ...dogCry('bark'), level: 0.7, range: 300 }, onGround(b));
     // Dinosaur sounds come from the renderer, as it sees them.
     if (town.dinos) town.dinos.calls.length = 0;
     if (!game.paused) {

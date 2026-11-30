@@ -186,6 +186,15 @@ export class SoundSystem {
     void this.ctx!.resume();
   }
 
+  /**
+   * The tab hidden or shown. Hidden, the sound stops at once: the fade to silence runs in the
+   * frame loop, and a hidden tab gets no frames.
+   */
+  hidden(hidden: boolean) {
+    if (!this.ctx) return;
+    void (hidden ? this.ctx.suspend() : this.ctx.resume());
+  }
+
   get state() {
     return {
       context: this.ctx?.state ?? 'none',
@@ -675,6 +684,17 @@ export class SoundSystem {
     o.connect(tone).connect(g).connect(this.master);
     o.start(t);
     o.stop(t + seconds + 0.05);
+    // Turned around mid-swing: the first whine fades out quickly rather than running on under this one.
+    const last = this.gearWhine;
+    if (last) {
+      last.gain.gain.cancelScheduledValues(t);
+      last.gain.gain.setTargetAtTime(0, t, 0.03);
+      last.osc.stop(t + 0.15);
+    }
+    this.gearWhine = { osc: o, gain: g };
+    o.onended = () => {
+      if (this.gearWhine?.osc === o) this.gearWhine = undefined;
+    };
     this.gearLock?.stop();
     const lock = ctx.createConstantSource();
     lock.onended = () => {
@@ -687,6 +707,8 @@ export class SoundSystem {
 
   /** A turned-around gear stops its thunk. */
   private gearLock?: ConstantSourceNode;
+  /** The gear's whine while it plays, cut short if the gear is turned around. */
+  private gearWhine?: { osc: OscillatorNode; gain: GainNode };
 
   /** The gear warning horn: one short, high beep in the cockpit. */
   gearHorn() {

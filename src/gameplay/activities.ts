@@ -254,6 +254,8 @@ export class Activities {
   running: Running | null = null;
   /** Biscuit, while lost or following you; null when he's home. */
   dog: { x: number; z: number; yaw: number; speed: number; riding: boolean } | null = null;
+  /** Where Biscuit barked since the game last took them, for the sound. */
+  readonly barks: { x: number; z: number }[] = [];
   onChange?: () => void;
   private storage?: StorageLike;
   private route: (from: { x: number; z: number }, to: { x: number; z: number }) => number | null;
@@ -793,6 +795,7 @@ export class Activities {
         r.bark = R.bark;
         const where = d < 15 ? 'right here!' : `${d < 120 ? 'close by' : 'far off'} to the ${direction(dog.x - a.x, dog.z - a.z)}`;
         host.message(`Woof! You hear Biscuit barking ${where}`, 2.5);
+        this.barks.push({ x: dog.x, z: dog.z });
       }
       if (host.mode === 'foot' && d <= R.find) {
         r.found = true;
