@@ -2,8 +2,13 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Picker, loops, pitchFor, sampleCredits, samples, stepsOn } from '../../src/audio/samples';
+import { calibrationFile, encoded } from '../../src/audio/encoded';
 
+/** What ships: MP3s (specs/10-sound.md#recorded-sounds). */
 const dir = join(__dirname, '../../public/audio');
+/** Their lossless masters, which scripts/encode-sounds.mjs encodes. */
+const masters = join(__dirname, '../../sound-masters');
+const master = (file: string) => join(masters, file.replace(/\.mp3$/, '.wav'));
 const files = Object.values(samples).flatMap((s) => s.files.map((f) => ({ file: f, rate: s.rate })));
 const loopFiles = Object.values(loops).map((l) => ({ file: l.file, rate: l.rate }));
 
@@ -36,21 +41,21 @@ function wavInfo(buffer: Buffer) {
 }
 
 describe('recorded sounds', () => {
-  it('ships every listed file as a short mono 16-bit WAV at its rate, and nothing else', () => {
+  it('keeps a master for every listed sound as a short mono 16-bit WAV at its rate, and nothing else', () => {
     for (const { file, rate } of files) {
-      const info = wavInfo(readFileSync(join(dir, file)));
+      const info = wavInfo(readFileSync(master(file)));
       expect(info, file).toMatchObject({ tag: 1, channels: 1, bits: 16, rate });
       expect(info.seconds, file).toBeGreaterThan(0.05);
       // A dinosaur's call runs longer than a gunshot or a crash.
       expect(info.seconds, file).toBeLessThan(file.startsWith('dino-') ? 3.5 : 2);
     }
-    const shipped = readdirSync(dir).filter((f) => f.endsWith('.wav'));
-    expect(shipped.sort()).toEqual([...files, ...loopFiles].map((f) => f.file).sort());
+    const kept = readdirSync(masters).filter((f) => f.endsWith('.wav'));
+    expect(kept.sort()).toEqual([...files, ...loopFiles].map((f) => f.file.replace(/\.mp3$/, '.wav')).sort());
   });
 
-  it('ships each engine loop as a mono 16-bit WAV of 1.5–6 s that wraps around without a click', () => {
+  it('keeps each engine loop as a mono 16-bit WAV of 1.5–6 s that wraps around without a click', () => {
     for (const { file, rate } of loopFiles) {
-      const buffer = readFileSync(join(dir, file));
+      const buffer = readFileSync(master(file));
       const info = wavInfo(buffer);
       expect(info, file).toMatchObject({ tag: 1, channels: 1, bits: 16, rate });
       expect(info.seconds, file).toBeGreaterThan(1.5);
@@ -64,9 +69,26 @@ describe('recorded sounds', () => {
     }
   });
 
-  it('stays under 6 MB altogether', () => {
-    const total = [...files, ...loopFiles].reduce((sum, { file }) => sum + statSync(join(dir, file)).size, 0);
-    expect(total).toBeLessThan(6 * 1024 * 1024);
+  // The game shipped 16-bit WAVs, 5.9 MB of them; as MP3 they're about a fifth of that.
+  it('ships each as an MP3 encoded from its master, with its length and lead-in written down, and a reference chirp for each rate', () => {
+    for (const { file } of [...files, ...loopFiles]) {
+      const bytes = readFileSync(join(dir, file));
+      // An MPEG audio frame's sync word.
+      expect(bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0, file).toBe(true);
+      const samplesInMaster = wavSamples(readFileSync(master(file))).length;
+      expect(encoded[file], file).toEqual({ length: samplesInMaster, pad: file.startsWith('loop-') ? Math.min(2048, samplesInMaster) : 0 });
+    }
+    const rates = new Set([...files, ...loopFiles].map((f) => f.rate));
+    const shipped = readdirSync(dir).filter((f) => f.endsWith('.mp3'));
+    expect(shipped.sort()).toEqual([...[...files, ...loopFiles].map((f) => f.file), ...[...rates].map(calibrationFile)].sort());
+    expect(Object.keys(encoded).sort()).toEqual([...files, ...loopFiles].map((f) => f.file).sort());
+  });
+
+  it('ships under 3 MB altogether, from masters under 10 MB', () => {
+    const shipped = readdirSync(dir).reduce((sum, f) => sum + statSync(join(dir, f)).size, 0);
+    expect(shipped).toBeLessThan(3 * 1024 * 1024);
+    const kept = readdirSync(masters).reduce((sum, f) => sum + statSync(join(masters, f)).size, 0);
+    expect(kept).toBeLessThan(10 * 1024 * 1024);
   });
 
   it('credits every source pack', () => {

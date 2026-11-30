@@ -25,6 +25,7 @@
     "playcanvas": "2.24.2"
   },
   "devDependencies": {
+    "@breezystack/lamejs": "1.2.7",
     "@playwright/test": "1.60.0",
     "@types/node": "^24.0.0",
     "@types/ws": "8.18.2",

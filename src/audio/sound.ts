@@ -7,6 +7,7 @@ import { Picker, loops, pitchFor, samples, stepsOn, type LoopName, type SampleNa
 import { impulse, toListener, type Vec } from './spatial';
 import { crashLayers, dinoVoice, monsterCall, type Voice } from './events';
 import { shotHeard } from './remote-sound';
+import { calibrationFile, encoded, measureDelay, trimRange } from './encoded';
 import type { FxWeapon } from '../net/outbox';
 import type { Surface } from '../physics/world';
 import type { MonsterKind } from '../gameplay/monsters';
@@ -435,18 +436,49 @@ export class SoundSystem {
     }
   }
 
+  /** This browser's MP3 start delay (s) by sample rate, measured once on the reference chirp. */
+  private delays = new Map<number, Promise<number>>();
+
+  private codecDelay(ctx: AudioContext, rate: number) {
+    let delay = this.delays.get(rate);
+    if (!delay) {
+      delay = (async () => {
+        try {
+          const response = await fetch(`${import.meta.env.BASE_URL}audio/${calibrationFile(rate)}`);
+          if (!response.ok) throw new Error(`${calibrationFile(rate)}: ${response.status}`);
+          const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+          return measureDelay(buffer.getChannelData(0), buffer.sampleRate);
+        } catch (e) {
+          // As Chromium and Firefox leave it.
+          console.warn('Could not measure the MP3 start delay; assuming 1105 samples.', e);
+          return 1105 / rate;
+        }
+      })();
+      this.delays.set(rate, delay);
+    }
+    return delay;
+  }
+
+  /** Fetches and decodes a recording, cut to just the sound (see encoded.ts). */
+  async decode(ctx: AudioContext, file: string, rate: number) {
+    const response = await fetch(`${import.meta.env.BASE_URL}audio/${file}`);
+    if (!response.ok) throw new Error(`${file}: ${response.status}`);
+    const [decoded, delay] = await Promise.all([ctx.decodeAudioData(await response.arrayBuffer()), this.codecDelay(ctx, rate)]);
+    const sound = encoded[file];
+    if (!sound) return decoded;
+    const { start, length } = trimRange(sound, rate, decoded.sampleRate, delay);
+    const n = Math.max(1, Math.min(length, decoded.length - start));
+    const out = ctx.createBuffer(1, n, decoded.sampleRate);
+    out.copyToChannel(decoded.getChannelData(0).subarray(start, start + n), 0);
+    return out;
+  }
+
   /** Fetches and decodes every recording; a set that fails stays synthesized. */
   private async loadSamples(ctx: AudioContext) {
     await Promise.all(
       (Object.keys(samples) as SampleName[]).map(async (name) => {
         try {
-          const buffers = await Promise.all(
-            samples[name].files.map(async (file) => {
-              const response = await fetch(`${import.meta.env.BASE_URL}audio/${file}`);
-              if (!response.ok) throw new Error(`${file}: ${response.status}`);
-              return ctx.decodeAudioData(await response.arrayBuffer());
-            }),
-          );
+          const buffers = await Promise.all(samples[name].files.map((file) => this.decode(ctx, file, samples[name].rate)));
           this.recordings.set(name, buffers);
         } catch (e) {
           console.warn(`Recorded ${name} sound unavailable; using a synthesized one.`, e);
@@ -460,9 +492,7 @@ export class SoundSystem {
     await Promise.all(
       (Object.keys(loops) as LoopName[]).map(async (name) => {
         try {
-          const response = await fetch(`${import.meta.env.BASE_URL}audio/${loops[name].file}`);
-          if (!response.ok) throw new Error(`${loops[name].file}: ${response.status}`);
-          const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+          const buffer = await this.decode(ctx, loops[name].file, loops[name].rate);
           const gain = ctx.createGain();
           gain.gain.value = 0;
           gain.connect(this.master);

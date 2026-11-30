@@ -1,0 +1,464 @@
+{
+  "files": {
+    "bark-1.mp3": {
+      "length": 16538,
+      "pad": 0
+    },
+    "bark-2.mp3": {
+      "length": 16538,
+      "pad": 0
+    },
+    "bark-3.mp3": {
+      "length": 14333,
+      "pad": 0
+    },
+    "bark-4.mp3": {
+      "length": 8286,
+      "pad": 0
+    },
+    "bat-hit-1.mp3": {
+      "length": 11025,
+      "pad": 0
+    },
+    "bat-hit-2.mp3": {
+      "length": 11025,
+      "pad": 0
+    },
+    "bat-hit-3.mp3": {
+      "length": 11025,
+      "pad": 0
+    },
+    "bell-1.mp3": {
+      "length": 19845,
+      "pad": 0
+    },
+    "bell-2.mp3": {
+      "length": 26460,
+      "pad": 0
+    },
+    "blast-1.mp3": {
+      "length": 42998,
+      "pad": 0
+    },
+    "blast-2.mp3": {
+      "length": 42998,
+      "pad": 0
+    },
+    "boom-1.mp3": {
+      "length": 28665,
+      "pad": 0
+    },
+    "boom-2.mp3": {
+      "length": 28665,
+      "pad": 0
+    },
+    "brute-1.mp3": {
+      "length": 39690,
+      "pad": 0
+    },
+    "brute-2.mp3": {
+      "length": 39690,
+      "pad": 0
+    },
+    "brute-3.mp3": {
+      "length": 22050,
+      "pad": 0
+    },
+    "cannon-1.mp3": {
+      "length": 35280,
+      "pad": 0
+    },
+    "cannon-2.mp3": {
+      "length": 35280,
+      "pad": 0
+    },
+    "chaingun-1.mp3": {
+      "length": 22400,
+      "pad": 0
+    },
+    "clank-1.mp3": {
+      "length": 11025,
+      "pad": 0
+    },
+    "clank-2.mp3": {
+      "length": 10633,
+      "pad": 0
+    },
+    "clank-3.mp3": {
+      "length": 11025,
+      "pad": 0
+    },
+    "coyote-1.mp3": {
+      "length": 20948,
+      "pad": 0
+    },
+    "coyote-2.mp3": {
+      "length": 22050,
+      "pad": 0
+    },
+    "crash-1.mp3": {
+      "length": 35280,
+      "pad": 0
+    },
+    "crash-2.mp3": {
+      "length": 35280,
+      "pad": 0
+    },
+    "crash-3.mp3": {
+      "length": 22050,
+      "pad": 0
+    },
+    "crash-4.mp3": {
+      "length": 35280,
+      "pad": 0
+    },
+    "crash-5.mp3": {
+      "length": 30870,
+      "pad": 0
+    },
+    "debris-1.mp3": {
+      "length": 35280,
+      "pad": 0
+    },
+    "debris-2.mp3": {
+      "length": 28665,
+      "pad": 0
+    },
+    "deer-1.mp3": {
+      "length": 15435,
+      "pad": 0
+    },
+    "deer-2.mp3": {
+      "length": 12128,
+      "pad": 0
+    },
+    "deer-3.mp3": {
+      "length": 8820,
+      "pad": 0
+    },
+    "deer-4.mp3": {
+      "length": 11025,
+      "pad": 0
+    },
+    "dino-bellow-1.mp3": {
+      "length": 70560,
+      "pad": 0
+    },
+    "dino-growl-1.mp3": {
+      "length": 59535,
+      "pad": 0
+    },
+    "dino-roar-1.mp3": {
+      "length": 57330,
+      "pad": 0
+    },
+    "dino-roar-2.mp3": {
+      "length": 57330,
+      "pad": 0
+    },
+    "dino-roar-3.mp3": {
+      "length": 57330,
+      "pad": 0
+    },
+    "dino-screech-1.mp3": {
+      "length": 48510,
+      "pad": 0
+    },
+    "dino-shriek-1.mp3": {
+      "length": 29768,
+      "pad": 0
+    },
+    "dino-shriek-2.mp3": {
+      "length": 20948,
+      "pad": 0
+    },
+    "dino-snarl-1.mp3": {
+      "length": 37485,
+      "pad": 0
+    },
+    "glass-1.mp3": {
+      "length": 22050,
+      "pad": 0
+    },
+    "glass-2.mp3": {
+      "length": 17640,
+      "pad": 0
+    },
+    "guns-1.mp3": {
+      "length": 12800,
+      "pad": 0
+    },
+    "guns-2.mp3": {
+      "length": 12800,
+      "pad": 0
+    },
+    "howl-1.mp3": {
+      "length": 41895,
+      "pad": 0
+    },
+    "howl-2.mp3": {
+      "length": 41895,
+      "pad": 0
+    },
+    "howl-3.mp3": {
+      "length": 33075,
+      "pad": 0
+    },
+    "hurt-high-1.mp3": {
+      "length": 10078,
+      "pad": 0
+    },
+    "hurt-high-2.mp3": {
+      "length": 9923,
+      "pad": 0
+    },
+    "hurt-high-3.mp3": {
+      "length": 7776,
+      "pad": 0
+    },
+    "hurt-low-1.mp3": {
+      "length": 5721,
+      "pad": 0
+    },
+    "hurt-low-2.mp3": {
+      "length": 10519,
+      "pad": 0
+    },
+    "hurt-low-3.mp3": {
+      "length": 12079,
+      "pad": 0
+    },
+    "launch-1.mp3": {
+      "length": 41895,
+      "pad": 0
+    },
+    "launch-2.mp3": {
+      "length": 41895,
+      "pad": 0
+    },
+    "lion-1.mp3": {
+      "length": 30870,
+      "pad": 0
+    },
+    "lion-2.mp3": {
+      "length": 37582,
+      "pad": 0
+    },
+    "lion-3.mp3": {
+      "length": 27992,
+      "pad": 0
+    },
+    "lmg-1.mp3": {
+      "length": 23111,
+      "pad": 0
+    },
+    "lmg-2.mp3": {
+      "length": 19556,
+      "pad": 0
+    },
+    "loop-diesel.mp3": {
+      "length": 41366,
+      "pad": 2048
+    },
+    "loop-heli.mp3": {
+      "length": 84011,
+      "pad": 2048
+    },
+    "loop-jet.mp3": {
+      "length": 66150,
+      "pad": 2048
+    },
+    "loop-piston.mp3": {
+      "length": 80483,
+      "pad": 2048
+    },
+    "loop-rotor.mp3": {
+      "length": 43527,
+      "pad": 2048
+    },
+    "loop-turbine.mp3": {
+      "length": 39690,
+      "pad": 2048
+    },
+    "loop-turboprop.mp3": {
+      "length": 70560,
+      "pad": 2048
+    },
+    "loop-v8-idle.mp3": {
+      "length": 44100,
+      "pad": 2048
+    },
+    "loop-vulcan.mp3": {
+      "length": 51200,
+      "pad": 2048
+    },
+    "pistol-1.mp3": {
+      "length": 28800,
+      "pad": 0
+    },
+    "pistol-2.mp3": {
+      "length": 28800,
+      "pad": 0
+    },
+    "pistol-3.mp3": {
+      "length": 28800,
+      "pad": 0
+    },
+    "rifle-1.mp3": {
+      "length": 48000,
+      "pad": 0
+    },
+    "rifle-2.mp3": {
+      "length": 48000,
+      "pad": 0
+    },
+    "shell-boom-1.mp3": {
+      "length": 39690,
+      "pad": 0
+    },
+    "shell-boom-2.mp3": {
+      "length": 39690,
+      "pad": 0
+    },
+    "shotgun-1.mp3": {
+      "length": 41600,
+      "pad": 0
+    },
+    "shotgun-2.mp3": {
+      "length": 41600,
+      "pad": 0
+    },
+    "slime-1.mp3": {
+      "length": 9702,
+      "pad": 0
+    },
+    "slime-2.mp3": {
+      "length": 9702,
+      "pad": 0
+    },
+    "slime-3.mp3": {
+      "length": 9822,
+      "pad": 0
+    },
+    "slime-4.mp3": {
+      "length": 10143,
+      "pad": 0
+    },
+    "startled-high-1.mp3": {
+      "length": 19845,
+      "pad": 0
+    },
+    "startled-high-2.mp3": {
+      "length": 8820,
+      "pad": 0
+    },
+    "startled-high-3.mp3": {
+      "length": 6202,
+      "pad": 0
+    },
+    "startled-low-1.mp3": {
+      "length": 9580,
+      "pad": 0
+    },
+    "startled-low-2.mp3": {
+      "length": 9877,
+      "pad": 0
+    },
+    "startled-low-3.mp3": {
+      "length": 5730,
+      "pad": 0
+    },
+    "step-hard-1.mp3": {
+      "length": 7056,
+      "pad": 0
+    },
+    "step-hard-2.mp3": {
+      "length": 7056,
+      "pad": 0
+    },
+    "step-hard-3.mp3": {
+      "length": 7056,
+      "pad": 0
+    },
+    "step-hard-4.mp3": {
+      "length": 7056,
+      "pad": 0
+    },
+    "step-hard-5.mp3": {
+      "length": 6800,
+      "pad": 0
+    },
+    "step-hard-6.mp3": {
+      "length": 7056,
+      "pad": 0
+    },
+    "step-soft-1.mp3": {
+      "length": 7056,
+      "pad": 0
+    },
+    "step-soft-2.mp3": {
+      "length": 6834,
+      "pad": 0
+    },
+    "step-soft-3.mp3": {
+      "length": 6465,
+      "pad": 0
+    },
+    "step-soft-4.mp3": {
+      "length": 7056,
+      "pad": 0
+    },
+    "step-soft-5.mp3": {
+      "length": 7014,
+      "pad": 0
+    },
+    "step-soft-6.mp3": {
+      "length": 6983,
+      "pad": 0
+    },
+    "thud-1.mp3": {
+      "length": 8820,
+      "pad": 0
+    },
+    "thud-2.mp3": {
+      "length": 8820,
+      "pad": 0
+    },
+    "thud-3.mp3": {
+      "length": 8820,
+      "pad": 0
+    },
+    "vulcan-tail-1.mp3": {
+      "length": 35280,
+      "pad": 0
+    },
+    "yelp-1.mp3": {
+      "length": 13230,
+      "pad": 0
+    },
+    "yelp-2.mp3": {
+      "length": 7717,
+      "pad": 0
+    },
+    "zombie-1.mp3": {
+      "length": 30646,
+      "pad": 0
+    },
+    "zombie-2.mp3": {
+      "length": 33256,
+      "pad": 0
+    },
+    "zombie-3.mp3": {
+      "length": 23169,
+      "pad": 0
+    },
+    "zombie-4.mp3": {
+      "length": 35280,
+      "pad": 0
+    },
+    "zombie-5.mp3": {
+      "length": 31789,
+      "pad": 0
+    }
+  }
+}

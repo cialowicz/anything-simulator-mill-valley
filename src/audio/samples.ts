@@ -1,8 +1,9 @@
 // The recorded sounds: short, sharp sounds that synthesis struggles to make real. Each is a set
-// of variants in public/audio/, built from CC0 recordings by scripts/build-sounds.mjs.
+// of variants in public/audio/, MP3s encoded from lossless masters in sound-masters/, which
+// scripts/build-sounds.mjs cuts from CC0 recordings (see encoded.ts for how they're decoded).
 import type { Surface } from '../physics/world';
 
-const variants = (name: string, count: number) => Array.from({ length: count }, (_, i) => `${name}-${i + 1}.wav`);
+const variants = (name: string, count: number) => Array.from({ length: count }, (_, i) => `${name}-${i + 1}.mp3`);
 const gun = 32000;
 const other = 22050;
 
@@ -61,20 +62,20 @@ export type SampleName = keyof typeof samples;
 
 /** Recorded airplane engines that loop seamlessly, played faster or slower with the throttle. */
 export const loops = {
-  piston: { rate: other, file: 'loop-piston.wav' },
-  turboprop: { rate: other, file: 'loop-turboprop.wav' },
-  jet: { rate: other, file: 'loop-jet.wav' },
-  heli: { rate: other, file: 'loop-heli.wav' },
+  piston: { rate: other, file: 'loop-piston.mp3' },
+  turboprop: { rate: other, file: 'loop-turboprop.mp3' },
+  jet: { rate: other, file: 'loop-jet.mp3' },
+  heli: { rate: other, file: 'loop-heli.mp3' },
   /** The Apache: a Huey's two big blades slapping. */
-  rotor: { rate: other, file: 'loop-rotor.wav' },
+  rotor: { rate: other, file: 'loop-rotor.mp3' },
   /** The F-16's M61 Vulcan firing, played as recorded while the click is held. */
-  vulcan: { rate: gun, file: 'loop-vulcan.wav' },
+  vulcan: { rate: gun, file: 'loop-vulcan.mp3' },
   /** The Humvee's V8 diesel idling at `dieselLoopRpm`. */
-  diesel: { rate: other, file: 'loop-diesel.wav' },
+  diesel: { rate: other, file: 'loop-diesel.mp3' },
   /** A big-cammed V8 loping at `v8IdleRpm`, the speedboat's idle. */
-  v8idle: { rate: other, file: 'loop-v8-idle.wav' },
+  v8idle: { rate: other, file: 'loop-v8-idle.mp3' },
   /** The tank's gas turbine idling. */
-  turbine: { rate: other, file: 'loop-turbine.wav' },
+  turbine: { rate: other, file: 'loop-turbine.mp3' },
 } satisfies Record<string, { rate: number; file: string }>;
 
 export type LoopName = keyof typeof loops;

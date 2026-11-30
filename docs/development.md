@@ -67,7 +67,7 @@ The game is TypeScript on [PlayCanvas](https://playcanvas.com/), built with Vite
 | `src/audio/` | The modeled engines, the synthesized sounds, playback of the recordings, and 3D placement, Doppler and echo. |
 | `src/world/` | The Mill Valley map, trees, parks, and the low-poly mesh builder and models. |
 | `src/net/` and `server/` | The home-network server, the lobby, the shared town, and other players. |
-| `scripts/` | The map download and build pipeline, `screenshots.mjs` (stages and retakes the screenshots), `build-sounds.mjs` (trims the CC0 recordings into `public/audio/`), `bake-clips.mjs` (retargets the CC0 animation clips onto our people), and `lan.mjs` (the home-network server). |
+| `scripts/` | The map download and build pipeline, `screenshots.mjs` (stages and retakes the screenshots), `build-sounds.mjs` (trims the CC0 recordings into masters in `sound-masters/`) and `encode-sounds.mjs` (encodes those to the MP3s in `public/audio/`), `bake-clips.mjs` (retargets the CC0 animation clips onto our people), and `lan.mjs` (the home-network server). |
 | `public/data/` | The generated Mill Valley map. |
 | `tests/unit/` and `tests/e2e/` | Unit tests, and one browser test per spec. |
 | `specs/` | What each feature does, and how we check it. |
