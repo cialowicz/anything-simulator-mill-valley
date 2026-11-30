@@ -50,7 +50,10 @@ export const samples = {
   splash: { rate: other, files: variants('splash', 3) },
   stroke: { rate: other, files: variants('stroke', 4) },
   /** A single hoofbeat, at a walk or trot (specs/44-horses.md#riding). */
-  hoof: { rate: other, files: variants('hoof', 4) },
+  hoof: { rate: other, files: variants('hoof', 6) },
+  /** The horse you ride, now and then. */
+  whinny: { rate: other, files: variants('whinny', 2) },
+  snort: { rate: other, files: variants('snort', 4) },
   /** A whole gallop stride: three beats, near together. */
   gallop: { rate: other, files: variants('gallop', 4) },
   glass: { rate: other, files: variants('glass', 2) },
@@ -171,6 +174,12 @@ export const sampleCredits = [
   'aust_paul',
   'cedarstudios',
   'leonelmail',
+  'Oscar de Ávila',
+  'swiftoid',
+  'foxen10',
+  'shadoWisp',
+  'bruno.auzet',
+  'o_ciz',
 ];
 
 /** Which footsteps a surface takes; none in water. */

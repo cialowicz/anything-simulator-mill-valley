@@ -1225,6 +1225,12 @@ export class SoundSystem {
     if (!this.play('land', 0.2 + 0.4 * k)) this.burst(0.2 + 0.3 * k, 300, 0.15);
   }
 
+  /** The horse you ride snorting or whinnying, now and then (see horse-voice.ts). */
+  horseCall(kind: 'snort' | 'whinny') {
+    if (!this.ctx) return;
+    this.play(kind, kind === 'whinny' ? 0.32 : 0.28);
+  }
+
   /** Going into the water: `strength` 0 (wading in) to 1 (dropped in from a height). */
   splash(strength: number) {
     if (!this.ctx) return;

@@ -53,7 +53,7 @@ Ten horses, each with its own name and coat. Taller than the deer, with manes an
 - **E** gets off when you're slower than 13 mph. Faster, the prompt asks you to slow down first.
 - A car that hits you fast knocks you off and the horse runs. A long drop hurts, as on foot.
 - **The view.** The camera rides higher than on foot. **V** looks from the saddle.
-- The HUD shows your speed, the horse's name, and the riding keys. Hoofbeats follow its gait: single recorded beats at a walk or trot, quicker as it goes, and at a gallop a recorded stride's three beats once every 6.5 m ([sound](10-sound.md#recorded-sounds)).
+- The HUD shows your speed, the horse's name, and the riding keys. Hoofbeats follow its gait: single clean recorded beats at a walk or trot, quicker as it goes, and at a gallop a recorded stride's three beats once every 6.5 m. Now and then, at random every 12–35 s, the horse snorts or (less often) whinnies ([sound](10-sound.md#recorded-sounds)).
 - Fast travel takes you off and leaves the horse where it was; if the game refuses (in a match, in jail, with the police after you), you stay in the saddle.
 - A horse you leave stays where you left it, grazing (even if something startles it). Once you're far from it and from its home, it's back home.
 

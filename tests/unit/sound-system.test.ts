@@ -244,3 +244,13 @@ describe('impacts', () => {
     expect(played.map((p) => p.name)).toEqual(['hurtLow', 'hurtLow', 'land']);
   });
 });
+
+describe('the horse you ride', () => {
+  it('snorts and whinnies with recordings of its own', () => {
+    const { sound, played } = withRecordings();
+    sound.horseCall('snort');
+    sound.horseCall('whinny');
+    expect(played.map((p) => p.name)).toEqual(['snort', 'whinny']);
+  });
+});
+

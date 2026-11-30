@@ -117,6 +117,7 @@ import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
 import { nearestEngine, rideSound, type EngineSource } from '../audio/remote-sound';
 import { Gearbox, sirenRange, aircraftRange, boatRpm, engineForStyle, engineOf, engines, silentState, underRoof, type SoundState } from '../audio/mix';
 import { surroundingsAt } from '../audio/surroundings';
+import { HorseVoice } from '../audio/horse-voice';
 import { rainWind } from '../audio/rain-dsp';
 import { Motion, doppler, echoFor, survey, type AcousticWorld } from '../audio/spatial';
 import { Car } from '../physics/car';
@@ -1246,6 +1247,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   let lastTurret: { entry: object; yaw: number; pitch: number } | null = null;
   // Into the water and swimming (specs/20-water.md): were you swimming last frame, how fast you
   // were falling, and how far you've swum since the last stroke.
+  const horseVoice = new HorseVoice();
   let wasSwimming = false,
     lastFall = 0,
     strokeDistance = 0,
@@ -1473,6 +1475,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       // On horseback, hoofbeats instead of footsteps, quicker as it goes; at a gallop, a whole
       // stride's beats once a stride (about 6.5 m).
       const ridden = game.horses?.riding;
+      // Now and then while you ride, the horse snorts or whinnies (specs/44-horses.md#riding).
+      const call = horseVoice.step(dt, !!ridden && !game.paused);
+      if (call) audio.horseCall(call);
       if (ridden && !game.paused && !w.airborne && Math.abs(ridden.speed) > 0.5) {
         const pace = Math.abs(ridden.speed);
         const galloping = pace > 7;
