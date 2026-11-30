@@ -318,3 +318,21 @@ describe('horses in the shared town', () => {
     expect(sent.gt).toBeCloseTo(t.herd.horses[sent.i].gait!, 3);
   });
 });
+
+describe('traffic cars in the shared town', () => {
+  it("carry their health once damaged, so a hit here counts against the real number", () => {
+    const t = town();
+    t.sync();
+    const [hurt, whole] = t.h.systems.traffic.cars.filter((c) => dist(c, t.sam) < 800 && !c.disabled);
+    t.h.systems.traffic.damageCar(hurt, 40);
+    t.run(0.1);
+    t.sync();
+    const here = (id: number) => t.device.traffic.cars.find((c) => c.id === id)!;
+    expect(here(hurt.id).health).toBeCloseTo(hurt.health, 1);
+    expect(here(whole.id).health).toBe(whole.health);
+    // Only a damaged one's goes out.
+    const sent = t.h.snapshot('sam')!.cars;
+    expect(sent.find((n) => n.i === hurt.id)!.hp).toBeCloseTo(hurt.health, 1);
+    expect(sent.find((n) => n.i === whole.id)!.hp).toBeUndefined();
+  });
+});

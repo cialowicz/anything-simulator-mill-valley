@@ -2,6 +2,7 @@
 // monsters and the officers at the police station. The server and each device build the list
 // on their own town systems; a new kind is added to it here or passed in beside it.
 // See specs/31-multiplayer.md#one-town-for-everyone.
+import { toughnessOf } from '../gameplay/explosions';
 import { hash01 } from './objects';
 import type { HorseState, Horses } from '../gameplay/horses';
 import { seaRules, type SeaKind, type SeaLife } from '../gameplay/sealife';
@@ -149,7 +150,7 @@ function cars(traffic: Traffic) {
         if (taken.has(n.i)) continue;
         let car = have.get(n.i);
         if (!car || car.style !== n.s) car = blankCar(traffic, n.i, n.s as CarStyle);
-        Object.assign(car, { paint: n.p, x: n.x, y: n.y, z: n.z, yaw: n.h, pitch: n.pi, speed: n.v, siren: !!n.sr, disabled: !!n.ds, fire: n.fi ? 1 : 0, burnt: !!n.bu, crushed: !!n.cr, webbed: n.wb ?? 0 });
+        Object.assign(car, { paint: n.p, x: n.x, y: n.y, z: n.z, yaw: n.h, pitch: n.pi, speed: n.v, siren: !!n.sr, disabled: !!n.ds, fire: n.fi ? 1 : 0, burnt: !!n.bu, crushed: !!n.cr, webbed: n.wb ?? 0, health: n.hp ?? toughnessOf[n.s as CarStyle] });
         traffic.cars.push(car);
         // Seen whole and now blown up: the server set it off, so this device sees the fireball
         // and hurts its own player. One already burnt when it came in sight just lies there.
@@ -416,6 +417,7 @@ function carNet(c: NpcCar): CarNet & EntityNet {
     v: r2(c.speed),
     ...(c.siren ? { sr: 1 as const } : {}),
     ...(c.disabled ? { ds: 1 as const } : {}),
+    ...(c.health < toughnessOf[c.style] ? { hp: r2(c.health) } : {}),
     ...(c.fire > 0 ? { fi: 1 as const } : {}),
     ...(c.burnt ? { bu: 1 as const } : {}),
     ...(c.crushed ? { cr: 1 as const } : {}),
