@@ -300,6 +300,11 @@ const promptWords: [RegExp, string][] = [
 ];
 
 /** The HUD's prompt with buttons named in place of keys. */
+/** The big map's title: how to close it, by keyboard or from the touch screen's ☰ menu. */
+export function mapTitle(touch: boolean) {
+  return touch ? 'MAP · ☰ Map to close' : 'MAP · Tab to close';
+}
+
 export function touchPrompt(text: string) {
   for (const [pattern, words] of promptWords) text = text.replace(pattern, words);
   return text;

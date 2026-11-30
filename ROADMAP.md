@@ -224,6 +224,7 @@
   - Removed the walker tumble's unreachable flop code.
   - Each frame does less: the scenery's chunks are sorted again only after the camera moves 40 m, and the overlay is cleared only when something was on it.
   - LICENSE names the dinosaur calls as Pixabay-licensed, matching the credits.
+  - The big map's title is no longer hidden under a panel and names the right control on touch, and the journal's Close button stays in view.
 
 ## In progress
 

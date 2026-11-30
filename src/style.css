@@ -1000,6 +1000,14 @@ body.nightvision #nightvision {
 #journal .journal-around {
   margin-top: 1rem;
 }
+/* Close stays in view at the bottom while the journal scrolls (it sat at the end, cut off). */
+#journal > .creator-buttons {
+  position: sticky;
+  bottom: -1.1rem;
+  margin: 0.8rem -1.3rem -1.1rem;
+  padding: 0.6rem 1.3rem 0.8rem;
+  background: rgba(21, 34, 30, 0.98);
+}
 #journal-album {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));

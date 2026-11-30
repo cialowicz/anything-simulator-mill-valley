@@ -42,6 +42,16 @@ test('talk to Mayor Rosa, open the journal, and find a place and an acorn', asyn
   await expect(page.locator('#journal')).toBeVisible();
   await expect(page.locator('#journal-mission')).toHaveText('Sightings');
   await expect(page.locator('#journal-finished')).toContainText('Strange Things');
+  // On a short screen the journal scrolls, and its Close button stays in view at the bottom
+  // (it sat at the end of the scroll, cut off).
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 900, height: 360 });
+  const panel = (await page.locator('#journal').boundingBox())!;
+  const close = (await page.locator('#journal-close').boundingBox())!;
+  expect(await page.locator('#journal').evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+  expect(close.y + close.height).toBeLessThanOrEqual(panel.y + panel.height);
+  expect(close.y).toBeGreaterThanOrEqual(panel.y);
+  await page.setViewportSize(size);
   // With the mouse not to be had (Safari after Esc, or an unfocused window), closing the journal
   // leaves the game paused behind the menu, rather than running there unseen.
   await page.evaluate(() => {
