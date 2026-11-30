@@ -34,6 +34,8 @@ export type ClientMessage =
   | { t: 'want' }
   /** In a match, I hit player `to` for `n` with weapon `w`. */
   | { t: 'pvp'; to: string; n: number; push: [number, number]; w: string }
+  /** In the shared town, I hit player `to`'s chasing cruiser `vid` for `n` points of wear, shoving it by `push` (m/s). */
+  | { t: 'cop'; to: string; vid: string; n: number; push: [number, number] }
   /** In a match, I was knocked out, by player `by` if anyone. */
   | { t: 'down'; by: string | null }
   /** In co-op, my story's progress changed. */
@@ -146,6 +148,13 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (!text(o.to, 16) || !(typeof o.n === 'number' && Number.isFinite(o.n) && o.n > 0 && o.n <= 1000) || !text(o.w, 16)) return null;
       if (!Array.isArray(push) || push.length !== 2 || !push.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 50)) return null;
       return { t: 'pvp', to: o.to as string, n: o.n, push: [push[0], push[1]], w: o.w as string };
+    }
+    case 'cop': {
+      const push = o.push;
+      if (!text(o.to, 16) || typeof o.vid !== 'string' || !/^[A-Za-z0-9-]{1,32}$/.test(o.vid)) return null;
+      if (!(typeof o.n === 'number' && Number.isFinite(o.n) && o.n > 0 && o.n <= 1000)) return null;
+      if (!Array.isArray(push) || push.length !== 2 || !push.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 50)) return null;
+      return { t: 'cop', to: o.to as string, vid: o.vid, n: o.n, push: [push[0], push[1]] };
     }
     case 'ask':
       return isStateName(o.name) && isStateValue(o.value) ? { t: 'ask', name: o.name, value: o.value } : null;

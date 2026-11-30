@@ -30,6 +30,7 @@ import { showFrameStats } from './frame-stats';
 import { LobbyPanel } from './lobby-panel';
 import { ChatBar } from './chat-bar';
 import { RemotePlayers, escortPoses, localPose } from './remote-players';
+import { escortBlast, escortTargets, type CopHit } from '../gameplay/escort-hits';
 import { RemoteFx } from './remote-fx';
 import { FxOutbox } from '../net/outbox';
 import { weaponStats } from '../gameplay/weapons';
@@ -1093,6 +1094,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const othersFx = new RemoteFx(app, world, () => lobby.client, effects, audio, (id) => remotes.poseOf(id), (id, a) => remotes.act(id, a));
   othersFx.onBlast = (at, big) => rig.shake.blast(fromEye(at), big);
   othersFx.dented = (id, d) => remotes.dent(id, d);
+  // Other players' chasing cruisers can be hit: each hit goes to the player whose device drives them.
+  const copHit: CopHit = (owner, vid, n, push) => lobby.client?.cop(owner, vid, n, [push.x, push.z]);
+  game.escorts = {
+    targets: (x, z, range) => escortTargets(othersFx.drawnEscorts(), x, z, range, copHit),
+    blast: (point, power) => escortBlast(othersFx.drawnEscorts(), point, power, copHit),
+  };
   /** The dents of the vehicle you drive that others have been sent. */
   let sentDents: { entry: object; count: number } | null = null;
   let wasAirborne = false,

@@ -462,6 +462,12 @@ export class Simulation {
   others?: { obstacles(x: number, z: number, radius: number): KinematicBox[] };
   /** Other players as things to hit, in a match (see src/engine/rivals.ts). */
   rivals?: { targets(x: number, z: number, range: number): Target[] };
+  /**
+   * The police chasing other players in the shared town, as drawn here: what shots can hit,
+   * and what a blast catches (whether it caught any). Hits go to the players whose devices
+   * drive them (specs/31-multiplayer.md#one-town-for-everyone).
+   */
+  escorts?: { targets(x: number, z: number, range: number): Target[]; blast(point: V3, power: BlastPower): boolean };
   /** Shops you can walk up to, and what happens when you press E at one. */
   spots: Spot[] = [];
   onVisit?: (spot: Spot) => void;
@@ -3449,6 +3455,8 @@ export class Simulation {
       const hit = this.vehicleHit(e);
       for (const c of e.physics.footprint()) out.push({ kind: 'vehicle', ...c, police: e.pursuer, hit });
     }
+    // Other players' police, hit here and worn down on their devices.
+    if (fleet) out.push(...(this.escorts?.targets(x, z, range) ?? []));
     // Parked cars still drawn as scenery: hit, one becomes a real vehicle and takes it (specs/28-parked-cars.md).
     for (const s of fleet ? this.parkedScenery(x, z, range + 4) : []) {
       const hit: Target['hit'] = (...a) => {
@@ -3553,6 +3561,22 @@ export class Simulation {
       prev = t;
     }
     return best ? { point: origin.addScaled(dir, best.t), target: best.target } : null;
+  }
+
+  /**
+   * One of your chasing cruisers (or your roadblock's), `vid`, hit on another player's device:
+   * `points` of wear and a shove (m/s), lighter for a heavier car. False if it isn't one of them.
+   */
+  hitEscort(vid: string, points: number, push: { x: number; z: number }) {
+    const w = this.wanted;
+    const e = w ? [...w.pursuers, ...w.roadblock].find((c) => c.id === vid) : undefined;
+    if (!e) return false;
+    this.wear(e, points);
+    const b = e.physics.body;
+    const k = Math.min(1, blastRules.shoveMass / e.spec.mass);
+    b.velocity = b.velocity.add(new V3(push.x * k, Math.hypot(push.x, push.z) * 0.5 * k, push.z * k));
+    b.wake();
+    return true;
   }
 
   /** Wears a vehicle down by `points` of damage (claws, smashes, poles and blasts). */
@@ -4114,6 +4138,8 @@ export class Simulation {
     let targets = this.targetsNear(point.x, point.z, power.radius + 8, false);
     if (o.gunship) targets = targets.map((t) => (t.ref?.on === 'dino' ? { ...t, hit: (damage, push, at, melee) => t.hit(damage, push, at, melee, 'gunship') } : t));
     blastTargets(targets, point, power, o.remote ? (t) => Boolean(t.ref) : undefined, o.weapon ?? (o.rocket ? 'rpg' : 'shotgun'));
+    // Other players' police it caught: their devices take the blast, and it's attacking the police.
+    if (!o.remote && this.escorts?.blast(point, power)) this.offense('police');
     // Parked cars still drawn as scenery that it reaches become real, to be worn and shoved below.
     if (!o.remote)
       for (const s of this.parkedScenery(point.x, point.z, power.radius + 4))

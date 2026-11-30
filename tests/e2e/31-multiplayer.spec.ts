@@ -636,6 +636,65 @@ test("a friend's car dents, smokes and burns on your screen as it does on theirs
   await expect.poll(async () => (await theirs())?.smoke ?? null, { timeout: 30_000 }).toBe('fire');
 });
 
+test("a blast beside the police chasing a friend wears their cruiser down on the friend's screen, and you're wanted too", async ({ browser, browserName }) => {
+  test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
+  type Sim = {
+    game: import('../../src/gameplay/simulation').Simulation;
+    othersFx: import('../../src/engine/remote-fx').RemoteFx;
+  };
+  const sim = <T,>(page: Page, f: () => T) => page.evaluate(f);
+  const pat = await joinAs(browser, 'Pat', 'touch');
+  const rex = await joinAs(browser, 'Rex', 'touch');
+  for (const page of [pat, rex]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+  }
+  for (const page of [pat, rex]) await expect.poll(() => sim(page, () => !!(window as unknown as { simulator: Sim }).simulator.game.shared), { timeout: 60_000 }).toBe(true);
+  // The police are after Pat; Rex stands near her.
+  await pat.bringToFront();
+  await pat.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.wanted!.startChase(game);
+  });
+  await expect.poll(() => sim(pat, () => (window as unknown as { simulator: Sim }).simulator.game.wanted!.pursuers.length), { timeout: 60_000 }).toBeGreaterThan(0);
+  const spot = await sim(pat, () => {
+    const w = (window as unknown as { simulator: Sim }).simulator.game.walker;
+    return { x: w.x + 4, y: w.y, z: w.z };
+  });
+  await rex.evaluate((p) => Object.assign((window as unknown as { simulator: Sim }).simulator.game.walker, p), spot);
+  // A blast beside her cruiser, where Rex's screen draws it (once her updates bring it).
+  let vid: string | null = null;
+  await expect
+    .poll(
+      async () =>
+        (vid = await rex.evaluate(() => {
+          const { game, othersFx } = (window as unknown as { simulator: Sim }).simulator;
+          const pose = othersFx.drawnEscorts()[0]?.pose;
+          if (!pose) return null;
+          // The game's own vector, from any vehicle's position.
+          const V3 = game.vehicles[0].physics.body.position.constructor as new (x: number, y: number, z: number) => import('../../src/physics/math').V3;
+          game.blast(new V3(pose.x + 3, pose.y + 0.5, pose.z), { damage: 400, radius: 9, shove: 14 });
+          return pose.vid!;
+        })),
+      { timeout: 60_000 },
+    )
+    .not.toBeNull();
+  // Pat's device wears it down.
+  await expect
+    .poll(
+      () =>
+        pat.evaluate((vid) => {
+          const w = (window as unknown as { simulator: Sim }).simulator.game.wanted!;
+          return [...w.pursuers, ...w.roadblock].find((e) => e.id === vid)?.condition ?? 100;
+        }, vid),
+      { timeout: 30_000 },
+    )
+    .toBeLessThan(100);
+  expect(await sim(rex, () => (window as unknown as { simulator: Sim }).simulator.game.wanted!.state)).toBe('chase');
+});
+
 test('capture the flag: both start at their bases, Red knocks Blue out, and Red captures Blue’s flag', async ({ browser, browserName }) => {
   test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
   type Spot = { x: number; z: number };

@@ -34,7 +34,7 @@ Each starts a chase only when a cop sees you at that moment.
 | Offense | What counts |
 | --- | --- |
 | Carjacking | Taking a car from traffic. |
-| Attacking the police | Hitting an officer, a cruiser in traffic or a chasing cruiser with a weapon, or ramming a cruiser in traffic. The officer you hit always sees it. |
+| Attacking the police | Hitting an officer, a cruiser in traffic or a chasing cruiser (yours, or another player's in the shared town) with a weapon, or ramming a cruiser in traffic. The officer you hit always sees it. |
 | Hitting townspeople | Hitting a person with a weapon. |
 
 ## The chase

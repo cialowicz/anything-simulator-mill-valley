@@ -133,6 +133,21 @@ export class LobbyClient {
   }
   private hits = new Map<string, { to: string; n: number; push: [number, number]; w: string }>();
 
+  /**
+   * A hit on another player's chasing cruiser `vid` in the shared town: it goes out with the
+   * next pose, summed with the others on that cruiser.
+   */
+  cop(to: string, vid: string, n: number, push: [number, number]) {
+    const key = to + '|' + vid;
+    const h = this.copHits.get(key);
+    if (h) {
+      h.n += n;
+      h.push[0] += push[0];
+      h.push[1] += push[1];
+    } else this.copHits.set(key, { to, vid, n, push: [push[0], push[1]] });
+  }
+  private copHits = new Map<string, { to: string; vid: string; n: number; push: [number, number] }>();
+
   /** Something you did to the shared town: it goes out with the next pose. */
   townEvent(e: TownEvent) {
     this.outbox.push(e);
@@ -148,6 +163,8 @@ export class LobbyClient {
     const cut = (v: number, max: number) => Math.max(-max, Math.min(max, v));
     for (const h of this.hits.values()) this.send({ t: 'pvp', to: h.to, n: Math.min(200, h.n), push: [cut(h.push[0], 50), cut(h.push[1], 50)], w: h.w });
     this.hits.clear();
+    for (const h of this.copHits.values()) this.send({ t: 'cop', to: h.to, vid: h.vid, n: Math.min(1000, h.n), push: [cut(h.push[0], 50), cut(h.push[1], 50)] });
+    this.copHits.clear();
     const list = this.outbox.flush(this.local());
     if (list.length) this.send({ t: 'town', list });
     // Snapshots come one at a time, each after the last was taken in: with none for a second
