@@ -674,9 +674,19 @@ test("a friend's own car stays where they get out of it, as they left it, on you
   const left = await sim(jon, () => (window as unknown as { simulator: Sim }).simulator.remotes.leftVehicles()[0]);
   expect(Math.hypot(left.x - (spot.x - 8), left.z - spot.z)).toBeLessThan(3);
   expect(left.smoke).toBe('smoke');
-  // Back in it, it's hers to drive again: drawn as she drives it, not left behind.
+  // Back in it, it's hers to drive again: drawn as she drives it, not left behind. Then out again.
   await ivy.keyboard.press('KeyE');
   await expect.poll(() => sim(jon, () => (window as unknown as { simulator: Sim }).simulator.remotes.leftVehicles().length), { timeout: 30_000 }).toBe(0);
+  await ivy.keyboard.press('KeyE');
+  await expect.poll(() => sim(jon, () => (window as unknown as { simulator: Sim }).simulator.remotes.leftVehicles().length), { timeout: 30_000 }).toBe(1);
+  // Jon sets off a blast beside it: her car takes it on her screen, and burns on his.
+  await jon.evaluate((at) => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const V3 = game.vehicles[0].physics.body.position.constructor as new (x: number, y: number, z: number) => import('../../src/physics/math').V3;
+    game.blast(new V3(at.x + 2, 0.5 + game.walker.y, at.z), { damage: 400, radius: 9, shove: 14 });
+  }, left);
+  await expect.poll(() => sim(ivy, () => (window as unknown as { simulator: Sim }).simulator.game.entry((window as unknown as { simulator: Sim }).simulator.game.layout.yours)!.condition), { timeout: 30_000 }).toBeLessThan(20);
+  await expect.poll(async () => (await sim(jon, () => (window as unknown as { simulator: Sim }).simulator.remotes.leftVehicles()[0]?.smoke ?? null)), { timeout: 30_000 }).not.toBe('smoke');
 });
 
 test('you hear a friend walk past you, and grunt when they are hurt', async ({ browser, browserName }) => {

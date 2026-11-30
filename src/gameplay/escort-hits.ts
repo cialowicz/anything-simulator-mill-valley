@@ -24,8 +24,11 @@ export const escortHitRules = { shot: 0.3 };
 
 const footprint = (p: RidePose) => (p.model in specs ? poseFootprint(p.model as ModelId, p.x, p.y, p.z, p.yaw) : []);
 
-/** Their cruisers within `range` of (x, z): police vehicles, a hit on one sent to its owner. */
-export function escortTargets(list: readonly DrawnEscort[], x: number, z: number, range: number, send: CopHit): Target[] {
+/**
+ * Their cruisers within `range` of (x, z): police vehicles, a hit on one sent to its owner.
+ * With `police` false, their cars left standing: the same, but no offense against the police.
+ */
+export function escortTargets(list: readonly DrawnEscort[], x: number, z: number, range: number, send: CopHit, police = true): Target[] {
   const out: Target[] = [];
   for (const { owner, pose } of list) {
     if (!pose.vid || Math.hypot(pose.x - x, pose.z - z) > range + 8) continue;
@@ -33,7 +36,7 @@ export function escortTargets(list: readonly DrawnEscort[], x: number, z: number
     const hit: Target['hit'] = (damage, push, _point, _melee, weapon) => {
       if (weapon !== 'web' && damage > 0) send(owner, vid, damage * escortHitRules.shot, push);
     };
-    for (const c of footprint(pose)) out.push({ kind: 'vehicle', ...c, police: true, hit });
+    for (const c of footprint(pose)) out.push({ kind: 'vehicle', ...c, police, hit });
   }
   return out;
 }
@@ -65,8 +68,8 @@ export function escortBlast(list: readonly DrawnEscort[], point: V3, power: Blas
  * the wear a crash at that speed does (as to your own car) and a shove away from you, and is
  * attacking the police.
  */
-export function escortObstacles(list: readonly DrawnEscort[], x: number, z: number, radius: number, send: CopHit) {
-  const out: (KinematicBox & { onHit: (from?: { x: number; z: number }, impact?: number) => void; police: true })[] = [];
+export function escortObstacles(list: readonly DrawnEscort[], x: number, z: number, radius: number, send: CopHit, police = true) {
+  const out: (KinematicBox & { onHit: (from?: { x: number; z: number }, impact?: number) => void; police: boolean })[] = [];
   for (const { owner, pose } of list) {
     const spec = specs[pose.model as ModelId];
     if (!spec || !pose.vid || Math.hypot(pose.x - x, pose.z - z) > radius + spec.length) continue;
@@ -75,7 +78,7 @@ export function escortObstacles(list: readonly DrawnEscort[], x: number, z: numb
     out.push({
       circles: poseFootprint(pose.model as ModelId, pose.x, pose.y, pose.z, pose.yaw),
       velocity: forward.scale(pose.speed),
-      police: true,
+      police,
       onHit: (from, impact = 0) => {
         const points = conditionLoss(impact);
         if (points <= 0) return;
