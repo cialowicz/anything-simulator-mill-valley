@@ -240,6 +240,7 @@
   - [Dinosaurs look and sound the same for everyone](specs/31-multiplayer.md#the-same-sights-and-sounds-everywhere): the same pose, stride, calls and footfalls on every screen, and everyone sees a bite's blood (with gore on).
   - [Other players' police](specs/31-multiplayer.md#one-town-for-everyone): ramming one now damages it and makes you wanted; their lights flash in step for everyone; their engines are heard; a wrecked or leaving cruiser no longer vanishes early for others.
   - In the shared town, animals' alarm snorts, bites, pounces and hurt cries and monsters' attacks are heard by everyone (they were silent), and a hit on one counts against its real health (no more one-frame fake defeats).
+  - Townspeople step in time on every screen in the shared town, and they and story characters watch and wave at the nearest player, so everyone sees the same person noticed.
   - Getting into a car opens and shuts its door and starts its engine; getting out switches it off and shuts the door behind you.
   - Fires roar and crackle where they burn: burning vehicles and burning ground.
   - Impacts: bullets clank on cars, thud on people and monsters and now and then ricochet off the world; you grunt when hurt and land hard with a thud.

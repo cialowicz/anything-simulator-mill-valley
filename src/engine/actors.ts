@@ -1,5 +1,7 @@
 // Moving things on screen: the player's vehicles (with suspension travel, steering and
 // spinning wheels), animated people, and the pools of NPC cars, pedestrians and airplanes.
+import { hash01 } from '../net/objects';
+import { watchedBy } from '../gameplay/notice';
 import { type AppBase, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, Mesh, Quat, type RenderComponent, SHADOW_PCF3_32F, Vec3 } from 'playcanvas';
 import { BrakeLight, drawnSpinStep, headlightBeam } from '../gameplay/graphics';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
@@ -794,17 +796,19 @@ export class PersonActor {
   readonly hipHeight: number;
   readonly rig: BodyRig;
 
+  /** `seed` sets where their steps and glances start: from their key, so every device starts them alike (by default, the order people were made here). */
   constructor(
     app: AppBase,
     key: string,
     model: PersonModel,
+    seed = peopleMade++ % 97,
   ) {
     this.root = new Entity('Person');
     this.body = new Entity('Body');
     this.root.addChild(this.body);
     this.hipHeight = model.parts.torso.pivot[1];
     this.rig = bodyRig(model);
-    this.animator = new Animator(this.rig, peopleMade++ % 97);
+    this.animator = new Animator(this.rig, seed);
     const names = Object.keys(model.parts) as PersonPart[];
     for (const name of names) {
       const part = model.parts[name];
@@ -1349,8 +1353,8 @@ export class NpcRenderer {
   >();
   private people = new Map<number, PersonActor>();
 
-  /** Where the hero stands, when on foot, for townspeople to notice. */
-  hero: () => { x: number; y: number; z: number } | null = () => null;
+  /** Where the players on foot stand (you and the others), for townspeople to notice the nearest. */
+  players: () => { x: number; y: number; z: number }[] = () => [];
   /** Each townsperson's reactions: greeted the hero, waving, rising, sitting, drawn heading. */
   private moods = new Map<number, { greeted: boolean; wave: number; rise: number; seat: number; yaw: number; lying: { quat: Quat; x: number; y: number; z: number } | null }>();
 
@@ -1513,6 +1517,7 @@ export class NpcRenderer {
         this.cycles.get(id)?.rig.root.destroy();
         this.cycles.delete(id);
       }
+    const players = this.players();
     for (const p of this.traffic.people) {
       const far = Math.hypot(p.x - camera.x, p.z - camera.z) > Math.min(range, 400);
       let actor = this.people.get(p.id);
@@ -1520,7 +1525,7 @@ export class NpcRenderer {
         if (far) continue;
         const looks = p.officer ? this.looks.officer : p.child ? this.looks.child : this.looks.adult;
         const index = p.look % looks.length;
-        actor = new PersonActor(this.app, `${p.officer ? 'officer' : p.child ? 'kid' : 'adult'}-${index}`, personModel(looks[index]));
+        actor = new PersonActor(this.app, `${p.officer ? 'officer' : p.child ? 'kid' : 'adult'}-${index}`, personModel(looks[index]), Math.floor(hash01(`person:${p.id}`, 1) * 97));
         this.people.set(p.id, actor);
       }
       actor.visible = !far;
@@ -1578,8 +1583,8 @@ export class NpcRenderer {
       const turn = Math.atan2(Math.sin(p.yaw - mood.yaw), Math.cos(p.yaw - mood.yaw));
       mood.yaw += turn * (1 - Math.exp(-dt * 8));
       const yaw = mood.yaw;
-      // Noticing the hero: watch them within 6 m; one in four waves the first time.
-      const hero = this.hero();
+      // Noticing someone: the nearest player on foot within 6 m, the same one on every device; one in four waves the first time.
+      const hero = watchedBy(players, p, Infinity);
       const near = hero ? Math.hypot(hero.x - p.x, hero.z - p.z) : Infinity;
       if (near > 15) mood.greeted = false;
       const busy = p.panic > 0 || p.cycle;
@@ -1604,6 +1609,7 @@ export class NpcRenderer {
           forward: p.speed,
           side: 0,
           yaw,
+          cycle: p.gait,
           leash: p.dog ? leashTarget(p, p.dog) : undefined,
           airborne: p.hop > 0,
           vy: 1,

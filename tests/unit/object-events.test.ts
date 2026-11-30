@@ -116,16 +116,21 @@ describe('dogs in the shared town', () => {
     expect(dist(here, server)).toBeLessThan(0.15);
   });
 
-  it("carries each dog's gait phase, and the device steps by it", () => {
+  it("carries each dog's gait phase and each person's walk cycle, and the device steps by them", () => {
     const t = town();
     t.run(2);
     const owner = t.h.systems.traffic.people.find((p) => p.dog && dist(p, t.sam) < 400)!;
-    const sent = t.h.snapshot('sam')!.people.find((n) => n.i === owner.id)!.d!;
+    const person = t.h.snapshot('sam')!.people.find((n) => n.i === owner.id)!;
+    const sent = person.d!;
     expect(sent[7]).toBeCloseTo(owner.dog!.gait!, 3);
+    // And their own walk cycle.
+    expect(person.gt).toBeCloseTo(owner.gait!, 3);
     t.sync(0.15);
     const here = t.device.traffic.people.find((p) => p.id === owner.id)!;
     expect(here.dog!.gait).toBeGreaterThanOrEqual(0);
     expect(here.dog!.gait).toBeLessThan(1);
+    expect(here.gait).toBeGreaterThanOrEqual(0);
+    expect(here.gait).toBeLessThan(1);
   });
 });
 

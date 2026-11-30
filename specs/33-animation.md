@@ -64,8 +64,8 @@ People in town should move like people: hands that hold what they carry, poses t
 
 ## Interactions (phase 5)
 
-- **Noticing you.** On foot within 6 m, townspeople who aren't busy turn their heads, and a little their shoulders, to watch you, up to 70° either way. About one in four waves the first time you come close: the right hand goes up and waves for 1.5 s. Once you're 15 m away they may wave again next time.
-- **Story characters** turn to face you within 8 m and wave the first time you come. While you talk with one, they gesture with the arms and shoulders of the talking clip, standing in their own relaxed stance.
+- **Noticing you.** On foot within 6 m, townspeople who aren't busy turn their heads, and a little their shoulders, to watch you, up to 70° either way. About one in four waves the first time you come close: the right hand goes up and waves for 1.5 s. Once you're 15 m away they may wave again next time. In the shared town they notice the nearest player on foot, so everyone sees the same person watched and waved at.
+- **Story characters** turn to face you within 8 m and wave the first time you come. While you talk with one, they gesture with the arms and shoulders of the talking clip, standing in their own relaxed stance. With others about, they turn to the nearest player on foot.
 - **At gunpoint.** Aiming a pistol, shotgun or rifle on foot at a townsperson within 20 m (within 1.2 m of your line of aim) holds them up: they stop and raise their hands, while children and seniors cower, crouching with their arms over their heads. After 3 s, or at once when a gun goes off, they run away for 8 s. Officers are never held up.
 - **Carjacking.** The driver is dragged out of the car: they land on the road by the driver's door, lie there for a second, scramble up and run. (The cars don't have opening doors.)
 - **Getting up.** A knocked-over townsperson rises over 0.8 s instead of popping up.

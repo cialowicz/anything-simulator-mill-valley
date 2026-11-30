@@ -43,6 +43,11 @@ export interface Hold {
 }
 
 export interface Motion {
+  /**
+   * The walk cycle's phase (0–1) as whoever simulates this body keeps it (`cycleRate`): the
+   * steps are eased onto it, so every device draws them alike (docs/object-model-design.md).
+   */
+  cycle?: number;
   /** Speed along the facing direction in m/s (negative walks backward). */
   forward: number;
   /** Sideways speed, positive to the right. */
@@ -286,6 +291,30 @@ const gaits: { clip: ClipName; speed: number }[] = [
   { clip: 'sprint', speed: 7.5 },
 ];
 const zombieGait: { clip: ClipName; speed: number }[] = [{ clip: 'zombieWalk', speed: 1 }];
+
+/** The two gait clips around `speed` for a body `height` tall, and how far between them. */
+function gaitBands(speed: number, height: number, zombie: boolean) {
+  const scale = height / 1.75;
+  const bands = (zombie ? zombieGait : gaits).map((g) => ({ clip: g.clip, speed: g.speed * scale }));
+  let i = 0;
+  while (i < bands.length - 1 && speed > bands[i + 1].speed) i++;
+  const lo = bands[i],
+    hi = bands[Math.min(i + 1, bands.length - 1)];
+  const w = hi === lo ? 0 : clamp((speed - lo.speed) / (hi.speed - lo.speed), 0, 1);
+  return { lo, hi, w, slowest: bands[0].speed };
+}
+
+/**
+ * How fast a body `height` tall turns its walk or run cycle at `speed`, cycles a second, as the
+ * animator steps it: each clip at a pace for its speed, sharing one phase so they blend in step.
+ * Whoever simulates a person keeps their cycle with it, for every device to draw
+ * (docs/object-model-design.md).
+ */
+export function cycleRate(speed: number, height = 1.75, zombie = false, backward = false) {
+  const { lo, hi, w } = gaitBands(speed, height, zombie);
+  const pace = (b: { clip: ClipName; speed: number }) => clamp(speed / b.speed, 0.6, 1.5) / clipLength(b.clip);
+  return (backward ? -1 : 1) * (pace(lo) * (1 - w) + pace(hi) * w);
+}
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Blends joints (not the hips' height), carrying the target's prop. */
@@ -517,22 +546,25 @@ export class Animator {
     return out;
   }
 
+  /** The walk cycle's phase it's stepping at, 0–1. */
+  get cyclePhase() {
+    return this.cycle;
+  }
+
   /** Standing, walking and running from the clips, blended by speed, with the side-step layered in. */
   private stand(dt: number, m: Motion): Pose {
     const speed = Math.hypot(m.forward, m.side);
-    const scale = this.rig.height / 1.75;
     const zombie = m.monster === 'zombie';
-    const bands = (zombie ? zombieGait : gaits).map((g) => ({ clip: g.clip, speed: g.speed * scale }));
-    let i = 0;
-    while (i < bands.length - 1 && speed > bands[i + 1].speed) i++;
-    const lo = bands[i],
-      hi = bands[Math.min(i + 1, bands.length - 1)];
-    const w = hi === lo ? 0 : clamp((speed - lo.speed) / (hi.speed - lo.speed), 0, 1);
-    // Each clip plays at a pace for its speed; the cycles share one phase so they blend in step.
-    const pace = (b: { clip: ClipName; speed: number }) => clamp(speed / b.speed, 0.6, 1.5) / clipLength(b.clip);
-    const direction = m.forward < -0.1 ? -1 : 1;
-    this.cycle += dt * direction * (pace(lo) * (1 - w) + pace(hi) * w);
+    const { lo, hi, w, slowest } = gaitBands(speed, this.rig.height, zombie);
+    this.cycle += dt * cycleRate(speed, this.rig.height, zombie, m.forward < -0.1);
     this.cycle -= Math.floor(this.cycle);
+    // Eased onto the cycle its owner keeps, the short way round.
+    if (m.cycle !== undefined) {
+      let off = m.cycle - this.cycle;
+      off -= Math.round(off);
+      this.cycle += off * (1 - Math.exp(-dt * 6));
+      this.cycle -= Math.floor(this.cycle);
+    }
     const moving = mixPose(cyclePose(lo.clip, this.cycle), cyclePose(hi.clip, this.cycle), w);
     // The clips' pelvis hardly turns: the hips follow the forward leg a little, and the chest
     // takes the opposite turn so the shoulders keep their swing.
@@ -542,7 +574,7 @@ export class Animator {
     // Standing: the clips' idles share a fighter's staggered stance, so townsfolk keep the
     // relaxed procedural one (zombies sway with theirs).
     const resting = zombie ? clipPose('zombieIdle', this.time) : this.sideStep(0, { ...m, forward: 0, side: 0 });
-    const a = smooth(clamp(speed / (0.5 * bands[0].speed), 0, 1));
+    const a = smooth(clamp(speed / (0.5 * slowest), 0, 1));
     let pose = mixPose(resting, moving, a);
     // Strafing steps sideways.
     const side = this.sideStep(dt, m);

@@ -93,6 +93,8 @@ export interface PersonNet {
   /** Lying as a rag doll: the pelvis, and the 16 points relative to it. */
   dc?: [number, number, number];
   rd?: number[];
+  /** Their walk cycle (0–1). */
+  gt?: number;
 }
 
 export interface AnimalNet {
@@ -285,10 +287,22 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Blends one entity between two snapshots: positions, heading and speed slide; the rest is taken from the newer. */
 /** Fields that only grow between snapshots (unless they start over), blended like positions. */
 const growing = ['w', 'sn'];
+/** Phases (0–1) that wrap round, blended the short way. */
+const cycling = ['gt'];
 
 function blendOne<T extends EntityNet>(a: T, b: T, t: number): T {
   if (Math.hypot(b.x - a.x, b.z - a.z) > townNetRules.jump) return b;
   const out = { ...b, x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), h: a.h + turn(a.h, b.h) * t, v: lerp(a.v, b.v, t) };
+  // Cycles (a walk's phase) blend the short way round.
+  for (const k of cycling) {
+    const ka = (a as Record<string, unknown>)[k],
+      kb = (b as Record<string, unknown>)[k];
+    if (typeof ka !== 'number' || typeof kb !== 'number') continue;
+    let d = kb - ka;
+    d -= Math.round(d);
+    const g = ka + d * t;
+    (out as unknown as Record<string, unknown>)[k] = g - Math.floor(g);
+  }
   // Counters that run on (distance walked, seconds in a state) blend too, unless they started over.
   for (const k of growing) {
     const ka = (a as Record<string, unknown>)[k],
