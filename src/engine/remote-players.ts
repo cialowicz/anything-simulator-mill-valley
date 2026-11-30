@@ -2,6 +2,7 @@
 // parachute), their vehicles, name tags over their heads, and markers for the map. Drawn
 // from the lobby client's pose tracks, a little in the past so motion is smooth. Also builds
 // the pose this device sends.
+import { vehicleState } from '../gameplay/vehicle-state';
 import { type AppBase, type Entity, Quat, Vec3 } from 'playcanvas';
 import { sanitizeHero } from '../gameplay/character';
 import { beaconColor } from '../gameplay/police';
@@ -159,6 +160,8 @@ export function vehiclePose(game: Simulation, e: VehicleEntry, drawn: (id: strin
     ...(e.burning !== undefined ? { fi: 1 as const } : {}),
     ...(e.burnt ? { bt: 1 as const } : {}),
     ...(e.dents.length ? { dn: e.dents.length } : {}),
+    // Its lamps, rotors and engine, as drawn here.
+    ...vehicleState(e),
   };
 }
 
@@ -256,6 +259,8 @@ export class RemoteVehicle {
   private wheelTurn = 0;
   private sailTime = 0;
   private rotorTurns = 0;
+  /** The propeller's turn, radians, from the engine. */
+  private prop = 0;
   private flash = 0;
   private readonly brake = new BrakeLight();
   /** Smoke and flames from its engine, and the dents pressed into its own body (cars). */
@@ -317,16 +322,17 @@ export class RemoteVehicle {
       this.sailTime += dt;
       swingSails(this.rig, p.sl[0], p.sl[1] ? 6 : 0, this.sailTime);
     }
+    // Propellers with the engine, rotors as fast as they're spinning and brake lamps with the
+    // pedal, as the driver's screen has them (an older build's poses: from speed, as before).
     if (this.rig.propeller) {
-      const turn = ((this.spin * 3 + p.speed) * 180) / Math.PI;
+      this.prop += p.en !== undefined ? dt * (8 + p.en * 70) : 0;
+      const turn = p.en !== undefined ? (this.prop * 180) / Math.PI : ((this.spin * 3 + p.speed) * 180) / Math.PI;
       this.rig.propeller.setLocalEulerAngles(0, 0, turn);
       this.rig.extraProps.forEach((e, i) => e.setLocalEulerAngles(0, 0, turn + (i + 1) * 40));
     }
-    // A helicopter someone's flying has its rotors turning.
-    if (this.rig.rotor) spinRotors(this.rig, (this.rotorTurns += dt * drawnRotorRate));
+    if (this.rig.rotor) spinRotors(this.rig, (this.rotorTurns += dt * (p.ro ?? 1) * drawnRotorRate));
     this.rig.nightLights(true);
-    // Brake lamps as they slow down, and while they stand at the wheel.
-    this.rig.brakeLights(spec.kind === 'car' && this.brake.update(dt, p.speed));
+    this.rig.brakeLights(spec.kind === 'car' && this.brake.update(dt, p.speed, p.bk === undefined ? undefined : p.bk === 1));
     this.flash = now ?? this.flash + dt;
     if (this.rig.beacons) {
       const lit = p.siren ? beaconColor(this.flash) : null;
@@ -334,7 +340,7 @@ export class RemoteVehicle {
       this.rig.beacons.blue.enabled = lit === 'blue';
     }
     // Their aircraft's lights: on while they fly it, strobing off the ground.
-    this.rig.nav?.update(this.flash, true, p.y - world.ground(p.x, p.z, p.y + 1).y > 1.5, new Vec3(eye.x, eye.y, eye.z));
+    this.rig.nav?.update(this.flash, p.nv !== 0, p.y - world.ground(p.x, p.z, p.y + 1).y > 1.5, new Vec3(eye.x, eye.y, eye.z));
     const ramp = this.rig.model.ramp;
     if (this.rig.ramp && ramp) this.rig.ramp.setLocalEulerAngles(((ramp.closed + (ramp.open - ramp.closed) * p.ramp) * 180) / Math.PI, 0, 0);
     // Its damage: fewer dents than shown means it was repaired; steam, smoke and fire from its engine; a sooty shell.
