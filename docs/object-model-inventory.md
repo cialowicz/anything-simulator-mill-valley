@@ -97,3 +97,33 @@ Damage → how it's hurt. Sent → what reaches other devices today. Drawn from 
 7. **Hero-relative behavior.** Waves and look-at aim at the local hero. Acceptable, but should aim at the *nearest player* so everyone agrees.
 
 A shared clock exists already: every device has `serverNow()` (`net/client.ts:182`) with draw delay 0.15 s, accurate to LAN latency. The town's own clock `t` rides in every snapshot.
+
+## Status after the first three kinds (2026-11-29)
+
+Moved onto the object model ([design](object-model-design.md)):
+
+| Done | What changed | Tests |
+| --- | --- | --- |
+| Server events | Cries and dog yelps (and bites) go out with snapshots for 0.5 s, played once everywhere; a device's own predicted hit isn't played twice | `objects.test.ts`, `object-events.test.ts` |
+| Ambient calls | Dog barks, monster growls, coyote howls from key + shared clock | `objects.test.ts`, `dog-sync.test.ts` |
+| Dogs | Gait phase sent and eased onto; seeded by id; blended between snapshots; owner-freeze bug fixed | `dog-sync.test.ts`, `object-events.test.ts` |
+| Dinosaurs | Walked distance, time in state, stamina sent and blended; pose, calls and footfalls from them + shared clock; bites seen by everyone | `dino-sync.test.ts`, `object-events.test.ts` |
+| Other players' police | Shots, blasts and **rams** damage them (an offense); lights on the shared clock; engines heard; leaving cruisers kept until gone | `escort-hits.test.ts` |
+| Lint | `Math.random` banned in `src/engine`, `src/audio` | lint |
+| Server leak | Unplayed sound/event queues emptied each step | `town-host.test.ts` |
+
+Size: a busy downtown snapshot went from 21,317 to 21,384 characters.
+
+Still to move, roughly in order of how much players would notice:
+
+1. **Wildlife and monster sounds the server makes** (deer snorts, coyote bites, lion pounces, monster attacks) — as events; they're silent in the shared town. Their calls have no object id yet.
+2. **Townspeople's gait and idle motion** — the `Animator` is still seeded by creation order; send a gait phase as for dogs. Waves and look-at to aim at the nearest player (decided, not built).
+3. **Idle town vehicles kept by the server as records** (decided): damage and resting place handed over on claim/release.
+4. **Horses and sea life** run on every device separately; move to the server.
+5. **Park cast** (Officer Brooks) runs on every device and darts shared dinosaurs N times.
+6. **Recording variant and pitch** (`audio/samples.ts`), horse calls, crash layers — from the object's key (marked in the lint exceptions).
+7. **Remote vehicles' guessed motion and lights** — rotors spin when landed, brake lamps inferred; send engine-on and brake flags.
+8. **One routed hit message** replacing `hit`, `struck`, `bump`, `crush`, `pvp`, `cop`; and NPC car health on the wire.
+9. **Monster/wildlife health on the wire** (as done for dinosaur stamina), so device predictions don't run fake defeats.
+
+Browser tests: the two-player browser suite couldn't be run reliably on this machine under load (see the session notes); the new behavior is covered by in-process two-device unit tests. CI runs the browser suite on push.
