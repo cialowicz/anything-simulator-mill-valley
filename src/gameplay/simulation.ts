@@ -1800,6 +1800,17 @@ export class Simulation {
     return true;
   }
 
+  /** R in a car, truck or bike on its side or roof: back on its wheels where it lies, facing the way it was. */
+  rightCar() {
+    const p = this.car;
+    if (this.paused || !p || this.mode === 'passenger' || p.body.up.y > 0.6) return false;
+    const b = p.body;
+    p.place(this.world, b.position.x, b.position.z, b.yaw);
+    p.body.wake();
+    this.message('Back on its wheels', 1.5);
+    return true;
+  }
+
   // ---------------------------------------------------------------------------------------
   // Going home, and your car
 

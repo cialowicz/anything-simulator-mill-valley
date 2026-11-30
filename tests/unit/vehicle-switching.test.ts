@@ -171,6 +171,40 @@ describe('parked vehicle handoffs', () => {
     }
   });
 
+  // On its roof a car never counted as resting, and its roof's grip faded out at a crawl:
+  // it crept downhill for good.
+  it('comes to rest on its roof on a slope, and stays put', () => {
+    const g = testGame({ slope: 0.15 }, [{ id: 'm', model: 'compact', x: 100, z: 12, yaw: 0 }]);
+    g.resume();
+    const body = g.entry('m')!.physics.body;
+    body.position = new V3(100, body.position.y + 1.5, 12);
+    body.orientation = Quat.fromYawPitchRoll(0.3, 0, Math.PI);
+    body.wake();
+    hold(g, [], 6);
+    const at = { x: body.position.x, z: body.position.z };
+    hold(g, [], 10);
+    expect(Math.hypot(body.position.x - at.x, body.position.z - at.z)).toBeLessThan(0.1);
+    expect(body.sleeping).toBe(true);
+  });
+
+  // A boat had R to turn it back over; a car had only Backspace, back to its parking spot.
+  it('turns a car back onto its wheels with R, where it lies', () => {
+    const g = testGame({}, [{ id: 'm', model: 'compact', x: 100, z: 12, yaw: 0 }]);
+    g.resume();
+    g.mode = 'm';
+    const body = g.entry('m')!.physics.body;
+    expect(g.rightCar()).toBe(false);
+    body.position = new V3(110, body.position.y + 1.5, 12);
+    body.orientation = Quat.fromYawPitchRoll(0.3, 0, Math.PI);
+    body.wake();
+    hold(g, [], 4);
+    expect(g.rightCar()).toBe(true);
+    hold(g, [], 1);
+    expect(body.orientation.rotate(new V3(0, 1, 0)).y).toBeGreaterThan(0.95);
+    expect(Math.hypot(body.position.x - 110, body.position.z - 12)).toBeLessThan(3);
+    expect(g.mode).toBe('m');
+  });
+
   it('crawls out of a vehicle on its side even with the upper door in the air', () => {
     // Lying on its left side between a wall and nothing: the right door points at the sky.
     const g = testGame({ boxes: [[85, 0, 98.9, 30, 5]] }, twins);
