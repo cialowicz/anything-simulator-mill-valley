@@ -114,16 +114,14 @@ Moved onto the object model ([design](object-model-design.md)):
 
 Size: a busy downtown snapshot went from 21,317 to 21,384 characters.
 
+Second round (2026-11-30): wildlife and monster sounds as events, with their health on the wire (`df5e7f3`); townspeople's walk cycle sent and eased onto, and townspeople and story characters noticing the nearest player (`5151b6f`); town vehicles kept by the server with their damage, worst-only for idle damage, home after 10 minutes untouched (`df9ca9e`).
+
 Still to move, roughly in order of how much players would notice:
 
-1. **Wildlife and monster sounds the server makes** (deer snorts, coyote bites, lion pounces, monster attacks) — as events; they're silent in the shared town. Their calls have no object id yet.
-2. **Townspeople's gait and idle motion** — the `Animator` is still seeded by creation order; send a gait phase as for dogs. Waves and look-at to aim at the nearest player (decided, not built).
-3. **Idle town vehicles kept by the server as records** (decided): damage and resting place handed over on claim/release.
 4. **Horses and sea life** run on every device separately; move to the server.
 5. **Park cast** (Officer Brooks) runs on every device and darts shared dinosaurs N times.
 6. **Recording variant and pitch** (`audio/samples.ts`), horse calls, crash layers — from the object's key (marked in the lint exceptions).
 7. **Remote vehicles' guessed motion and lights** — rotors spin when landed, brake lamps inferred; send engine-on and brake flags.
 8. **One routed hit message** replacing `hit`, `struck`, `bump`, `crush`, `pvp`, `cop`; and NPC car health on the wire.
-9. **Monster/wildlife health on the wire** (as done for dinosaur stamina), so device predictions don't run fake defeats.
 
 Browser tests: the two-player browser suite couldn't be run reliably on this machine under load (see the session notes); the new behavior is covered by in-process two-device unit tests. CI runs the browser suite on push.
