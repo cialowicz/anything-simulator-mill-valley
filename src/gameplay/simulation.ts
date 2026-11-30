@@ -5373,8 +5373,11 @@ export class Simulation {
     const floor = this.onFoot.ground(x, z, w.y + 0.7).y;
     const surface = this.surfaceAt(x, z);
     const swimLine = surface - 1.25;
+    // Swimming starts in 1.25 m of water and stops only under 1 m, so a swell at that depth
+    // doesn't switch it on and off.
+    const deep = floor < (w.swimming ? swimLine + 0.25 : swimLine);
     // At the water, not merely over it: off a dock, a deck or a cliff you fall to it first.
-    if (floor < swimLine && (w.swimming || w.y <= swimLine + 0.4)) {
+    if (deep && (w.swimming || w.y <= swimLine + 0.4)) {
       // Swimming: ride the waves at the surface, dive with C, rise with Space, or float up.
       // A fresh press of Space at the surface climbs out onto a dock, a boat or a bank beside you.
       if (this.spacePressed && w.swimming && w.y >= swimLine - 0.3 && this.climbOut(surface)) return;

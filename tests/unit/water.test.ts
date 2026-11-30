@@ -181,6 +181,21 @@ describe('swimming and diving', () => {
     expect(worst).toBeLessThan(0.08);
   });
 
+  // At the depth where swimming starts, a little swell switched it on and off every few steps.
+  it('keeps swimming, or wading, as a small swell rises and falls at the depth where swimming starts', () => {
+    const game = swimmer((_x, _z, t) => 0.1 * Math.sin(t * 3));
+    // 1.3 m of water: the swell takes it between 1.2 and 1.4 m.
+    const x = 20 + 1.8 / 1.25;
+    Object.assign(game.walker, { x, z: 0, y: -1.3 });
+    let flips = 0,
+      was = game.walker.swimming;
+    hold(game, [], 6, () => {
+      if (game.walker.swimming !== was) flips++;
+      was = game.walker.swimming;
+    });
+    expect(flips).toBeLessThanOrEqual(1);
+  });
+
   it('dives with C to the floor, and floats back up when let go', () => {
     const game = swimmer();
     Object.assign(game.walker, { x: 60, z: 0, y: -1.25 });
