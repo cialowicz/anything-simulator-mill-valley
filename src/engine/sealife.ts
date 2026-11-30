@@ -32,10 +32,11 @@ export class SeaLifeRenderer {
         this.actors.set(c.id, (a = { entity, time: c.id }));
       }
       a.time += dt * (1 + c.speed);
-      // Fish and seals wiggle; rays flap their wings.
-      const wiggle = c.kind === 'fish' ? Math.sin(a.time * 9) * 12 : c.kind === 'seal' || c.kind === 'shark' ? Math.sin(a.time * 3) * 6 : 0;
-      const flap = c.kind === 'ray' ? Math.sin(a.time * 2.2) * 10 : 0;
-      a.entity.setPosition(c.x, c.y + (c.kind === 'crab' ? 0 : 0.2), c.z);
+      // Fish and seals wiggle; rays flap their wings. Knocked out, it lies still, belly-up.
+      const out = c.down > 0;
+      const wiggle = out ? 0 : c.kind === 'fish' ? Math.sin(a.time * 9) * 12 : c.kind === 'seal' || c.kind === 'shark' ? Math.sin(a.time * 3) * 6 : 0;
+      const flap = out ? 180 : c.kind === 'ray' ? Math.sin(a.time * 2.2) * 10 : 0;
+      a.entity.setPosition(c.x, c.y + (c.kind === 'crab' ? (out ? 0.15 : 0) : 0.2), c.z);
       a.entity.setEulerAngles(0, (c.yaw * 180) / Math.PI + wiggle, flap);
     }
     for (const [id, a] of this.actors)

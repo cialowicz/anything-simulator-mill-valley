@@ -260,7 +260,7 @@ export class TownHost {
     const out: TownSnapshot = {
       ...emptySnapshot(),
       t: r3(s.traffic.time),
-      planes: (s.traffic.air?.planes ?? []).map((p) => ({ x: r2(p.x), y: r2(p.y), z: r2(p.z), h: r3(p.yaw), pi: r3(p.pitch), bk: r3(p.bank), pr: r2(p.propeller) })),
+      planes: (s.traffic.air?.planes ?? []).map((p) => ({ x: r2(p.x), y: r2(p.y), z: r2(p.z), h: r3(p.yaw), pi: r3(p.pitch), bk: r3(p.bank), pr: r2(p.propeller), ...(p.state === 'down' ? { st: 1 as const } : p.state === 'gone' ? { st: 2 as const } : {}) })),
     };
     for (const k of this.kinds) out[k.name] = k.pack((a) => Math.hypot(a.x - x, a.z - z) <= k.range);
     return out;

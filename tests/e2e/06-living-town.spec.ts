@@ -193,3 +193,60 @@ test('downtown, townspeople are headed places: shops, cafés and parks nearby', 
   expect(seen.people).toBeGreaterThan(20);
   expect(seen.headed / seen.people).toBeGreaterThan(0.5);
 });
+
+test('an airplane shot down goes down burning, blows up and is gone from the sky until a new one comes', async ({ page, browserName }) => {
+  // Falling 100–300 m takes a while in game time, with the town's traffic running.
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low');
+  await advanceTime(page, 500);
+  type Air = {
+    game: import('../../src/gameplay/simulation').Simulation;
+    traffic: import('../../src/gameplay/traffic').Traffic;
+    app: import('playcanvas').AppBase;
+  };
+  // A round from 100 m off its side, as a gun's would go, at the lowest airplane well up in the air (a quick fall).
+  const hit = await page.evaluate(() => {
+    const { game, traffic } = (window as unknown as { simulator: Air }).simulator;
+    const planes = traffic.air!.planes;
+    const ground = (q: { x: number; y: number; z: number }) => q.y - Math.max(game.world.ground(q.x, q.z, q.y).y, game.world.waterLevel);
+    const i = planes.map((_, k) => k).filter((k) => ground(planes[k]) > 80).sort((a, b) => planes[a].y - planes[b].y)[0];
+    const p = planes[i];
+    // The game's own vector, from any vehicle's position.
+    const V3 = game.vehicles[0].physics.body.position.constructor as new (x: number, y: number, z: number) => import('../../src/physics/math').V3;
+    const side = new V3(Math.cos(p.yaw), 0, -Math.sin(p.yaw));
+    const from = new V3(p.x, p.y, p.z).addScaled(side, 100);
+    const h = game.raycast(from, side.scale(-1), 300);
+    h?.target?.hit(200, { x: 0, z: 0 }, h.point, false, 'pistol');
+    // Note every blast from here on.
+    const booms: { x: number; y: number; z: number }[] = [];
+    const blast = game.blast.bind(game);
+    game.blast = (at, ...rest) => (booms.push({ x: at.x, y: at.y, z: at.z }), blast(at, ...rest));
+    (window as unknown as { booms: typeof booms }).booms = booms;
+    return { i, ref: h?.target?.ref ?? null, state: p.state };
+  });
+  expect(hit.ref).toEqual({ on: 'plane', id: hit.i });
+  expect(hit.state).toBe('down');
+  const look = () =>
+    page.evaluate((i) => {
+      const { traffic, app } = (window as unknown as { simulator: Air }).simulator;
+      const p = traffic.air!.planes[i];
+      return { state: p.state, drawn: app.root.findByName('npc-plane-' + i)!.enabled, puffs: app.root.find((e) => e.name === 'Puff').length };
+    }, hit.i);
+  await advanceTime(page, 1000);
+  const falling = await look();
+  expect(falling).toMatchObject({ state: 'down', drawn: true });
+  expect(falling.puffs).toBeGreaterThan(5);
+  let now = falling;
+  for (let k = 0; k < 30 && now.state === 'down'; k++) {
+    await advanceTime(page, 1000);
+    now = await look();
+  }
+  expect(now).toMatchObject({ state: 'gone', drawn: false });
+  // It blew up where it came down.
+  const where = await page.evaluate((i) => {
+    const p = (window as unknown as { simulator: Air }).simulator.traffic.air!.planes[i];
+    const booms = (window as unknown as { booms: { x: number; z: number }[] }).booms;
+    return Math.min(...booms.map((b) => Math.hypot(b.x - p.x, b.z - p.z)));
+  }, hit.i);
+  expect(where).toBeLessThan(5);
+});

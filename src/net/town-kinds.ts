@@ -102,10 +102,11 @@ function cars(traffic: Traffic) {
   const unburnt = new Set<number>();
   return {
     name: 'cars',
-    on: ['car'],
+    // The airplanes overhead are hit as traffic too; the snapshot's own list carries them.
+    on: ['car', 'plane'],
     range: townNetRules.ranges.cars,
     pack: (near) => traffic.cars.filter(near).map(carNet),
-    targets: fromTraffic(traffic, ['car']),
+    targets: fromTraffic(traffic, ['car', 'plane']),
     /** Keeps car `id`, taken here, out of the mirror until the server has had time to drop it. */
     hide: (id: number) => void taken.set(id, now + 5),
     mirror(list, { time, clock, boom }) {

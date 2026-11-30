@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SeaLife, reefSpots, wreckSpot } from '../../src/gameplay/sealife';
+import { SeaLife, reefSpots, seaRules, wreckSpot, type Creature } from '../../src/gameplay/sealife';
+import { V3 } from '../../src/physics/math';
 import { flatWorld } from '../../src/physics/world';
 import type { Simulation } from '../../src/gameplay/simulation';
 import { dt, testGame } from './helpers';
@@ -60,6 +61,56 @@ describe('sea life', () => {
     let surfaced = false;
     run(game, 40, () => (surfaced ||= seal.y > -0.6));
     expect(surfaced).toBe(true);
+  });
+});
+
+describe('hitting sea life', () => {
+  /** A round fired at `c`'s middle from 8 m off, level: what it hit. */
+  const shoot = (game: Simulation, c: Creature) => {
+    const middle = new V3(c.x, c.y + (c.kind === 'crab' ? 0.1 : 0.2), c.z);
+    return game.raycast(middle.add(new V3(-8, 0, 0)), new V3(1, 0, 0), 20);
+  };
+
+  it('knocks out a shark, a fish, a seal and a crab with a round: belly-up up near the surface, or the crab on its back, then off again 15 s later', () => {
+    const { game, life } = sea();
+    const pick = (kind: Creature['kind']) => life.creatures.find((c) => c.kind === kind)!;
+    const hit = [pick('shark'), pick('fish'), pick('seal'), pick('crab')];
+    for (const c of hit) {
+      const h = shoot(game, c);
+      expect(h?.target?.kind, c.kind).toBe('animal');
+      expect(h?.target?.ref, c.kind).toEqual({ on: 'sea', id: c.id });
+      h!.target!.hit(20, { x: 2, z: 0 }, h!.point, false, 'pistol');
+      expect(c.down, c.kind).toBe(seaRules.out);
+    }
+    const crab = hit[3];
+    run(game, 8);
+    for (const c of hit) expect(c.down, c.kind).toBeGreaterThan(0);
+    for (const c of hit.slice(0, 3)) expect(c.y, c.kind).toBeGreaterThan(-0.5);
+    expect(crab.y).toBeCloseTo(height(crab.x), 1);
+    run(game, 8);
+    for (const c of hit) expect(c.down, c.kind).toBeLessThanOrEqual(0);
+    // Swimming again: the fish catches up with its school, which swam on without it.
+    run(game, 30);
+    const fish = hit[1];
+    const school = fish.school!;
+    expect(Math.hypot(fish.x - (school.x + fish.offset.x), fish.z - (school.z + fish.offset.z))).toBeLessThan(3);
+    expect(hit[0].y).toBeLessThan(-0.6);
+  });
+
+  it('starts a knocked-out one’s 15 s over when it’s hit again', () => {
+    const { game, life } = sea();
+    const shark = life.creatures.find((c) => c.kind === 'shark')!;
+    life.knock(shark);
+    run(game, 5);
+    life.knock(shark);
+    expect(shark.down).toBe(seaRules.out);
+  });
+
+  it('knocks out a ray caught by a blast 1 m off', () => {
+    const { game, life } = sea();
+    const ray = life.creatures.find((c) => c.kind === 'ray')!;
+    game.blast(new V3(ray.x + 1, ray.y + 0.2, ray.z), { damage: 60, radius: 4, shove: 3 });
+    expect(ray.down).toBe(seaRules.out);
   });
 });
 

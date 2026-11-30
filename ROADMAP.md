@@ -231,6 +231,9 @@
   - Ambience: birds by day, crickets at night, the town's hum where it's busy and surf on open shores, from CC0 recordings.
   - The water sounds: a splash going in, swim strokes, and a murmur under water.
   - [Parked cars](specs/28-parked-cars.md) can be shot from any distance: a round, rocket, shell or blast that reaches one beyond 60 m makes it a real vehicle and does its damage (they used to soak up the Apache's chain gun until you flew close).
+  - [The town's airplanes](specs/06-living-town.md#aircraft-and-boats) can be shot down: 70 points of hits set one on fire, it dives in trailing smoke and explodes, and a new one flies its loop 60 s later (in the shared town too).
+  - [Sailboats at anchor](specs/40-watercraft.md#where-they-are): the bay's 14 decorative sailboats are now real sloops, so you can swim out and sail one, run into one, or shoot one up.
+  - [Sea life](specs/20-water.md) can be hit: a shot, swing or blast knocks a fish, shark, ray or seal out for 15 s, floating belly-up near the surface (a crab flips on its back), then it swims off.
   - Getting into a car opens and shuts its door and starts its engine; getting out switches it off and shuts the door behind you.
   - Fires roar and crackle where they burn: burning vehicles and burning ground.
   - Impacts: bullets clank on cars, thud on people and monsters and now and then ricochet off the world; you grunt when hurt and land hard with a thud.

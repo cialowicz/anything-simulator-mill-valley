@@ -5,7 +5,7 @@ import { parseMap, type MapJson } from '../../src/world/map';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { flatWorld, type PhysicsWorld } from '../../src/physics/world';
 import { dockGround } from '../../src/world/map';
-import { marinaDock, marinaRules, marinas, mooredDepth, type MarinaDock } from '../../src/gameplay/marinas';
+import { anchorages, marinaDock, marinaRules, marinas, mooredDepth, type MarinaDock } from '../../src/gameplay/marinas';
 import { boatIds, specs, type BoatSpec } from '../../src/gameplay/vehicles';
 import { Boat } from '../../src/physics/boat';
 import { Plane } from '../../src/physics/plane';
@@ -133,6 +133,26 @@ describe('the marinas on the map', () => {
       physics.place(world, v.x, v.z, v.yaw);
       for (const c of physics.footprint()) expect(world.solid(c.x, c.z, c.radius, c.y0, c.y1), `${v.id}`).toBeNull();
     }
+  });
+
+  it('lays fourteen sailboats at anchor out in the bay, apart, clear of the airfield and the docks', () => {
+    const anchored = layout.vehicles.filter((v) => v.id.startsWith('anchored-'));
+    expect(anchored).toHaveLength(14);
+    const [a, b] = world.airfield.centerline;
+    const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+    for (const v of anchored) {
+      expect(v.model).toBe('sloop');
+      expect(depthIn(world)(v.x, v.z), v.id).toBeGreaterThanOrEqual(2.5);
+      expect(Math.hypot(v.x - mid.x, v.z - mid.z)).toBeGreaterThanOrEqual(650);
+      for (const d of world.docks) for (const end of [d.a, d.b]) expect(Math.hypot(v.x - end.x, v.z - end.z), v.id).toBeGreaterThanOrEqual(150);
+      for (const o of anchored) if (o !== v) expect(Math.hypot(v.x - o.x, v.z - o.z)).toBeGreaterThanOrEqual(60);
+      const boat = new Boat(specs.sloop as BoatSpec);
+      boat.place(world, v.x, v.z, v.yaw);
+      expect(boat.afloat, v.id).toBe(true);
+    }
+    expect(new Set(anchored.map((v) => v.paint)).size).toBeGreaterThanOrEqual(2);
+    // The same every time.
+    expect(anchorages(world, world.docks, world.airfield.centerline).map(({ x, z }) => ({ x, z }))).toEqual(anchored.map(({ x, z }) => ({ x, z })));
   });
 
   it("makes the docks' sides solid to boats but walkable on top", () => {

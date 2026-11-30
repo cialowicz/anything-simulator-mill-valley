@@ -145,6 +145,8 @@ export interface PlaneNet {
   pi: number;
   bk: number;
   pr: number;
+  /** Going down on fire (1) or blown up and gone (2); flying when left out. */
+  st?: 1 | 2;
 }
 
 export interface TownSnapshot {

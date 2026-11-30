@@ -135,3 +135,24 @@ test('the sailboat shows its sail power and the wind, and hauls its sail in on W
   await expect(page.locator('#details')).toContainText(/Sail [3-6]\d%/);
   await page.screenshot({ path: test.info().outputPath('sailboat.png') });
 });
+
+test('sailboats lie at anchor out in the bay: swim out to one and climb aboard', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  const anchored = await page.evaluate(() => {
+    const game = (window as unknown as { simulator: Sim }).simulator.game;
+    const boats = game.vehicles.filter((e) => e.id.startsWith('anchored-'));
+    const boat = boats[0];
+    // In the water beside it.
+    const door = game.entryPoint(boat.id, -1);
+    Object.assign(game.walker, { ...door, y: game.world.waterLevel - 1.25 });
+    return { count: boats.length, models: [...new Set(boats.map((e) => e.model))] };
+  });
+  expect(anchored).toEqual({ count: 14, models: ['sloop'] });
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('Sailboat');
+  await page.screenshot({ path: test.info().outputPath('anchored-sailboat.png') });
+});

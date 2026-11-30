@@ -55,7 +55,12 @@ export class SharedTown implements Npcs, SharedTownLink {
     // Airplanes keep their order, so they're matched by it.
     const planes = this.sys.traffic.air?.planes ?? [];
     s.planes.forEach((n, i) => {
-      if (planes[i]) Object.assign(planes[i], { x: n.x, y: n.y, z: n.z, yaw: n.h, pitch: n.pi, bank: n.bk, propeller: n.pr });
+      const p = planes[i];
+      if (!p) return;
+      const state = n.st === 1 ? 'down' : n.st === 2 ? 'gone' : 'flying';
+      // Seen going down and now gone: it blew up where it came down, here too.
+      if (state === 'gone' && p.state === 'down') this.explosions.push({ x: n.x, y: n.y + 1, z: n.z, remote: true });
+      Object.assign(p, { x: n.x, y: n.y, z: n.z, yaw: n.h, pitch: n.pi, bank: n.bk, propeller: n.pr, state });
     });
   }
 

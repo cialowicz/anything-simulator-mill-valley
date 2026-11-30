@@ -64,7 +64,9 @@ About one NPC vehicle in ten is a motorcycle, and one pedestrian in eight rides 
 - Two airplanes fly continuous circuits at Richardson Bay Airfield. Each circuit climbs out, flies the downwind leg at 300 m, turns base and final, touches and goes on the runway, and repeats. If the player is on the runway, they fly a low pass at 60 m instead of touching down.
 - One airplane flies a sightseeing loop over downtown and Mt. Tamalpais at 400–700 m.
 - NPC airplanes bank into their turns and spin their propellers. They are not solid.
-- A dozen sailboats lie at anchor in Richardson Bay and rock gently.
+- **Shooting one down.** Each is a Cessna 172 and takes 70 points of damage (its toughness), from rounds, rockets, shells and blasts alike; a heat-seeker locks onto one like any vehicle. Then it catches fire, leaves its loop trailing flames and smoke, and goes down in a steepening, turning dive. It explodes where it meets the ground or the water, a vehicle's blast. A new one takes its place on the same loop 60 s later.
+- In the shared town the server flies them: hits go to it like hits on townspeople, and every device sees each airplane flying, going down or gone.
+- Fourteen sailboats lie at anchor out in Richardson Bay, away from the airfield. They're real sailboats (the marinas' sloop, in three hull colors): you can swim out and sail one, run into one, or shoot one up and sink it ([watercraft](40-watercraft.md#where-they-are)).
 
 ## Acceptance checks
 
@@ -87,6 +89,8 @@ These checks are unit tests in `tests/unit/traffic.test.ts`, except where marked
 | Pulling out (e2e, `06-living-town.spec.ts`) | Downtown, a parked car pulls out into traffic and its spot is left empty. |
 | Buses (e2e, `06-living-town.spec.ts`) | Downtown, there are city buses and a school bus in traffic, and bus stop signs by the road. |
 | Pulling over (e2e, `06-living-town.spec.ts`) | Driving a police cruiser with lights and siren on up behind a car in town traffic, the car pulls over to the right and stops. |
+| Shooting down an airplane (`air-traffic.test.ts`) | A hitscan round along the line to an NPC airplane hits it. 70 points of hits set it going down: it leaves its loop, burning, descends faster and faster, explodes on the ground, and comes back on its loop 60 s later, unhurt. Fewer leave it flying its loop. |
+| Airplanes over the network (`town-net.test.ts`) | Each airplane's state (flying, going down, gone) goes out with the town and comes back; a hit on one from a device reaches the server's airplane. |
 | Road graph | Building the graph from a synthetic grid connects every junction. One-way edges are only entered forward. |
 | Lane layout | On a 7 m two-way street the lane is 1.75 m right of center. A three-lane freeway's lanes are at −3.6, 0 and 3.6 m. On a 14.2 m road with two lanes forward, one back and a center lane, forward lanes are at 1.775 and 5.325 m, the backward lane at 5.325 m on its own right, and the center lines at −3.55 and 0 m (right of forward). |
 | Lanes before turns | On a two-lane-each-way street, a car heading for a left turn is in lane 0 before its turn starts, and one heading for a right turn in lane 1. Both enter the nearest lane of the road they turn onto. |

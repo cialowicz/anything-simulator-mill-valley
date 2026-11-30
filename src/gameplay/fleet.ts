@@ -3,7 +3,7 @@ import { Kind, pointInRing, type Airfield, type MillValley, type Place } from '.
 import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
 import { mooringRules, seaplaneAnchor, seaplaneBase } from './seaplane-base';
-import { marinaDock, marinas } from './marinas';
+import { anchorages, marinaDock, marinas } from './marinas';
 import { layOutParks } from '../world/parks';
 import { airfieldMilitarySpots, baseArrival, baseFrame, militaryVehicleSpots } from '../world/military-base';
 import { streetlightSpots } from '../world/street';
@@ -446,6 +446,8 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   world.docks = [...(sea ? [sea.dock, ...sea.fingers] : []), ...harbors.map((h) => h.dock)];
   if (sea) vehicles.push({ id: 'beaver', model: 'beaver', ...sea.spots.beaver }, { id: 'cub', model: 'cub', ...sea.spots.cub });
   harbors.forEach((h, i) => h.spots.forEach((spot) => vehicles.push({ id: `marina-${i}-${spot.model}`, model: spot.model, x: spot.x, z: spot.z, yaw: spot.yaw })));
+  // Sailboats at anchor out in the bay, clear of the docks.
+  anchorages(world, world.docks, world.airfield.centerline).forEach((a, i) => vehicles.push({ id: `anchored-${i}`, model: 'sloop', ...a }));
   const hawkHill = hilltop(37.88359183428171, -122.53014940189036);
   // Gardner Lookout on the East Peak: the hang glider waits at the top of its east launch.
   const lookout = world.lookout;

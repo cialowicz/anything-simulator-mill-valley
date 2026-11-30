@@ -1,7 +1,9 @@
 // Life under Richardson Bay: fish schools that scatter from divers, cruising leopard sharks,
 // gliding bat rays, harbor seals that come up for air, and crabs on the floor. Nothing here
-// hurts you. Plus where reefs, kelp and a sunken sailboat sit on the floor.
+// hurts you, and a shot knocks one out for a while. Plus where reefs, kelp and a sunken
+// sailboat sit on the floor.
 import type { PhysicsWorld } from '../physics/world';
+import type { Target } from './simulation';
 import { hash } from '../world/trees';
 import { farFromAll, nearestPlayer, playerForTurn, type Town } from './town';
 
@@ -23,6 +25,8 @@ export interface Creature {
   offset: { x: number; y: number; z: number };
   /** Seals: seconds until the next breath. */
   breath: number;
+  /** Knocked out: seconds until it comes to (specs/20-water.md). */
+  down: number;
 }
 
 export interface School {
@@ -41,6 +45,19 @@ export const seaRules = {
   near: 60,
   despawn: 260,
   counts: { schools: 4, shark: 2, ray: 2, seal: 2, crab: 6 },
+  /** Seconds a hit knocks one out for, and how fast a limp one drifts up, m/s, to this far under the surface. */
+  out: 15,
+  drift: 1,
+  under: 0.25,
+};
+
+/** Each kind's body as something to hit: its radius and half its height, m. */
+const bodies: Record<SeaKind, { radius: number; half: number }> = {
+  fish: { radius: 0.25, half: 0.2 },
+  shark: { radius: 0.55, half: 0.35 },
+  ray: { radius: 0.75, half: 0.2 },
+  seal: { radius: 0.5, half: 0.35 },
+  crab: { radius: 0.25, half: 0.15 },
 };
 
 const pace: Record<SeaKind, number> = { fish: 1.2, shark: 1.5, ray: 1.1, seal: 2.2, crab: 0.3 };
@@ -97,6 +114,7 @@ export class SeaLife {
       school,
       offset: { x: (this.rand() - 0.5) * 3, y: (this.rand() - 0.5) * 1.2, z: (this.rand() - 0.5) * 3 },
       breath: 8 + this.rand() * 12,
+      down: 0,
     };
     this.creatures.push(c);
     return c;
@@ -124,6 +142,26 @@ export class SeaLife {
     }
   }
 
+  /** What shots, swings and blasts can hit near (x, z): every creature within `range`. */
+  targets(x: number, z: number, range: number): Target[] {
+    const out: Target[] = [];
+    for (const c of this.creatures) {
+      if (Math.hypot(c.x - x, c.z - z) > range + 1) continue;
+      const b = bodies[c.kind];
+      const middle = c.y + (c.kind === 'crab' ? 0.1 : 0.2);
+      out.push({ kind: 'animal', x: c.x, z: c.z, y0: middle - b.half, y1: middle + b.half, radius: b.radius, ref: { on: 'sea', id: c.id }, hit: (_d, _p, _a, _m, weapon) => weapon !== 'web' && this.knock(c) });
+    }
+    return out;
+  }
+
+  /** Knocks `c` out (again): limp for a while. */
+  knock(c: Creature) {
+    c.down = seaRules.out;
+    c.speed = 0;
+    c.target = null;
+    return true;
+  }
+
   step(dt: number, town: Town) {
     if (!town.players.length) return;
     // Leave when far from every player; fill back in near the water, around each player in turn.
@@ -144,6 +182,12 @@ export class SeaLife {
       s.y = floor + (this.world.waterLevel - floor) * 0.5;
     }
     for (const c of this.creatures) {
+      if (c.down > 0) {
+        // Out cold: a swimmer drifts up belly-up to just under the surface; a crab lies on its back.
+        c.down -= dt;
+        if (c.kind !== 'crab') c.y = Math.min(this.world.waterLevel - seaRules.under, c.y + seaRules.drift * dt);
+        continue;
+      }
       if (c.kind === 'fish') {
         // Fish scatter from the nearest diver.
         const near = nearestPlayer(town, c.x, c.z)!.player;

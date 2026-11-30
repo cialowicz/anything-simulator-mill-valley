@@ -116,6 +116,7 @@ Each marina gets a wooden dock from the shore out into water deep enough for its
 | Bolinas Lagoon | Off Wharf Road, Bolinas | Bowrider, jet ski |
 | Ayala Cove Marina | Angel Island, at Mesozoic Mountain's landing | Bowrider, speedboat, jet ski |
 
+- **At anchor.** Fourteen more sailboats lie at anchor out in Richardson Bay, in water at least 2.5 m deep, at least 60 m apart, 650 m or more from the airfield and 150 m or more from any dock. They're the marinas' sloop, in three hull colors, each always in the same spot. Like any boat you can swim out and sail one, run into one, or shoot one up and sink it; one moved goes back to its spot once out of sight ([spec 25](25-your-car.md)).
 - Each marina is a fast-travel place in the pause menu. You arrive on its dock, near the shore end. The exception is Ayala Cove Marina: on [Mesozoic Mountain](45-mesozoic-mountain.md#the-island) the landing is the only place.
 - On foot or in a boat, the HUD points to the nearest marina.
 
@@ -125,6 +126,7 @@ These checks are unit tests in `tests/unit/boats.test.ts`, `tests/unit/marinas.t
 
 | Check | Pass condition |
 | --- | --- |
+| At anchor (`marinas.test.ts`) | The layout has 14 sloops at anchor, each in water at least 2.5 m deep, 60 m or more apart, 650 m or more from the airfield's middle and 150 m or more from every dock, the same every time, in at least two hull colors. One set down there floats. |
 | Floating | Each boat set down on calm water settles at its draft within 5 cm, level, and falls asleep. Dropped from 1 m, it bobs and settles without sinking. It rides up and down with a wave under it. |
 | Wakes | A bowrider driven 15 m/s for 10 s leaves wake sources behind it, and the water 30 m behind it and off to the side is raised by its wake. Landing from a jump at 3 m/s downward reports a splashdown; settling gently doesn't. |
 | Righting | Heeled 30° and let go, each boat rights itself. The sailboat rights from 60°. |

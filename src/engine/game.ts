@@ -1337,7 +1337,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     // The nearest airplane in the pattern drones overhead.
     let aircraft: SoundState['aircraft'] = null;
-    const planes = (traffic.air?.planes ?? []).map((plane, i) => ({ key: `plane ${i}`, x: plane.x, y: plane.y, z: plane.z }));
+    // (One shot down and blown up is silent until it's back.)
+    const planes = (traffic.air?.planes ?? []).flatMap((plane, i) => (plane.state === 'gone' ? [] : [{ key: `plane ${i}`, x: plane.x, y: plane.y, z: plane.z }]));
     // Other players' airplanes too.
     for (const m of remotes.markers()) {
       const pose = remotes.poseOf(m.id);
@@ -1899,7 +1900,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     showCard();
     fireActors.update(dt, eye);
     busStops.update(eye);
-    scenery.update(eye, 2, elapsed);
+    scenery.update(eye, 2);
     scenery.updateFar(eye);
     signals.update(eye, traffic.time);
     listen(eye, dt);
