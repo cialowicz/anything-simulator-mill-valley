@@ -138,6 +138,10 @@ Tapping a menu item does the action and closes the menu. Tapping anywhere outsid
 
 The center prompt names buttons rather than keys, such as "Use · Enter the Sedan" instead of "E · Enter the Sedan", "Reset · Tow the car back", "Use · Open the parachute" and "Retry · Race again". **Chute** (Space) opens it too.
 
+## What people say
+
+Job givers, instructors and the story's people name the buttons too, where on a keyboard they'd name keys or the mouse: Chief Ruiz says the lights and siren are in **⋯** and to hold **Fire** to spray and drag to aim; Jo opens the ramp from **⋯** and **Drop** pushes the crate out; Lou Fontaine says to push the stick up to throttle up and drag up to climb; and the jet pack course says **Thrust** burns full, **Hover** holds your height and the stick leans you. A test reads every giver's lines, every course's briefing and every story line at every step, as a touch screen would show them, for a key or the mouse.
+
 ## The page
 
 On a touch screen, the page doesn't zoom, scroll, select text or show the long-press callout while you're playing.

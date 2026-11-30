@@ -211,6 +211,21 @@ test.describe('the touch controls', () => {
     }, { timeout: 30_000 }).toBeGreaterThan(0.5);
     await touch('touchEnd', []);
   });
+
+  test('people name the buttons, not keys or the mouse', async ({ page }) => {
+    await playWithTouch(page);
+    type Sim = { game: import('../../src/gameplay/simulation').Simulation; activities: import('../../src/gameplay/activities').Activities };
+    await page.evaluate(() => {
+      const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+      const r = activities.map.ruiz;
+      game.travel({ x: r.x + 1.5, z: r.z, yaw: Math.PI / 2 });
+    });
+    await expect(page.locator('#prompt')).toContainText('Chief Ruiz', { timeout: 20_000 });
+    await page.getByRole('button', { name: 'Use', exact: true }).tap();
+    await expect(page.locator('#dialogue-speaker')).toHaveText('Chief Ruiz');
+    await page.locator('#dialogue-choices button').first().tap();
+    await expect(page.locator('#dialogue-text')).toContainText('Lights & siren are in ⋯; hold Fire to spray, and drag to aim.');
+  });
 });
 
 // Firefox's touch emulation sends no pointer events for mouse drags, so the drags run without it;

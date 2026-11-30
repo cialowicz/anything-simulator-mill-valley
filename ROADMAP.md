@@ -265,6 +265,7 @@
   - [Multiplayer](specs/31-multiplayer.md#vehicles-everyone-shares): the shared town's traffic steers round cars players leave in the road, instead of driving through them.
   - [The map can be rebuilt from a clone](specs/03-mill-valley-map.md#rebuilding-from-a-clone): `npm run map:fetch` asks for OpenStreetMap as it was when the committed map was fetched, and checks each download against a recorded digest.
   - [Town ground](specs/07-low-poly-look.md#rules) is a settled green near buildings where the map names no land use, instead of the hills' wild gold (Lytton Square read as mustard sand).
+  - [On a touch screen](specs/30-touch-controls.md#what-people-say) Chief Ruiz, Jo, Lou Fontaine and the jet pack course name the buttons instead of keys and the mouse.
 
 ## In progress
 

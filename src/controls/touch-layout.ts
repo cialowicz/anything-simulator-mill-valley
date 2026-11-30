@@ -299,13 +299,33 @@ const promptWords: [RegExp, string][] = [
   [/\bpress E\b/, 'tap Use'],
 ];
 
-/** The HUD's prompt with buttons named in place of keys. */
 /** The big map's title: how to close it, by keyboard or from the touch screen's ☰ menu. */
 export function mapTitle(touch: boolean) {
   return touch ? 'MAP · ☰ Map to close' : 'MAP · Tab to close';
 }
 
+/** The HUD's prompt with buttons named in place of keys. */
 export function touchPrompt(text: string) {
   for (const [pattern, words] of promptWords) text = text.replace(pattern, words);
   return text;
+}
+
+/** What the job givers and the story's people say about keys, said for a touch screen. */
+const speechWords: [RegExp, string][] = [
+  [/\bL for the lights and siren; click to spray, and aim with the mouse\./, 'Lights & siren are in ⋯; hold Fire to spray, and drag to aim.'],
+  [/\bRamp open with B, then F to push the crate out\./, 'Ramp open from ⋯, then Drop pushes the crate out.'],
+  [/\bOpen the ramp with B, and F pushes\b/, 'Open the ramp from ⋯, and Drop pushes'],
+  [/\bthrottle up and pull back on the mouse!/, 'push the stick up to throttle up, and drag up to climb!'],
+  [/\bSpace burns full, Shift holds your height, and W, A, S and D lean you\./, 'Thrust burns full, Hover holds your height, and the stick leans you.'],
+];
+
+/** A line someone says, with buttons named in place of keys and the mouse (specs/30-touch-controls.md#what-people-say). */
+export function touchSpeech(text: string) {
+  for (const [pattern, words] of speechWords) text = text.replace(pattern, words);
+  return text;
+}
+
+/** Whether a line names a key or the mouse: a lone capital (not I or A) as a word, Space, Shift, Ctrl or Tab, a click or the mouse. */
+export function namesKeys(text: string) {
+  return /\b(click|mouse)\b|\bpress [A-Z]\b/i.test(text) || /\b(Space|Shift|Ctrl|Tab)\b|(^|[\s(])(?![IA]\b)[A-Z](?=[\s,;)!?]|$)/.test(text);
 }
