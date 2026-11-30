@@ -189,13 +189,26 @@ export function stepsOn(surface: Surface): SampleName | null {
 }
 
 /** A playback rate up to 6% either way, so repeats don't sound mechanical. */
-// eslint-disable-next-line no-restricted-properties -- still to move: callers will pass the object's key (docs/object-model-inventory.md)
+// eslint-disable-next-line no-restricted-properties -- your own sounds, heard only here; others' pass a choice (see chosen)
 export const pitchFor = (random: () => number = Math.random) => 1 + (random() * 2 - 1) * 0.06;
+
+/**
+ * The variant and pitch for a sound whose `choice` (0–1) comes from its object's key and the
+ * sound's count (src/net/objects.ts hash01): the same recording at the same pitch on every
+ * device (docs/object-model-design.md).
+ */
+export function chosen(name: SampleName, choice: number) {
+  const count = samples[name].files.length;
+  const variant = Math.min(count - 1, Math.floor(choice * count));
+  // The pitch from the rest of the choice, apart from the variant.
+  const rest = choice * count - variant;
+  return { variant, pitch: pitchFor(() => rest) };
+}
 
 /** Picks variants at random, never the same one twice in a row. */
 export class Picker {
   private readonly last = new Map<SampleName, number>();
-  // eslint-disable-next-line no-restricted-properties -- still to move: callers will pass the object's key (docs/object-model-inventory.md)
+  // eslint-disable-next-line no-restricted-properties -- your own sounds, heard only here; others' pass a choice (see chosen)
   constructor(private readonly random: () => number = Math.random) {}
 
   pick(name: SampleName) {

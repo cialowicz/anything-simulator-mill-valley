@@ -45,11 +45,14 @@ export function callRepeat(d: Pick<Dino, 'species' | 'state'>) {
  * (docs/object-model-design.md): its call when its state changes or comes round again, and a
  * T. rex's footfall each time its walked distance passes another step. Nothing on first sight.
  */
-export function dinoSounds(prev: Pick<Dino, 'state' | 'since' | 'distance'> | null, d: Pick<Dino, 'species' | 'state' | 'since' | 'distance'>): ('call' | 'step')[] {
-  const out: ('call' | 'step')[] = [];
+export function dinoSounds(prev: Pick<Dino, 'state' | 'since' | 'distance'> | null, d: Pick<Dino, 'species' | 'state' | 'since' | 'distance'>): { what: 'call' | 'step'; n: number }[] {
+  const out: { what: 'call' | 'step'; n: number }[] = [];
   if (!prev) return out;
+  // Each numbered by which call of the state, or which step, so every device picks the same recording.
   const repeat = callRepeat(d);
-  if (d.state !== prev.state || (repeat !== null && Math.floor(d.since / repeat) > Math.floor(prev.since / repeat))) out.push('call');
-  if (d.species === 'rex' && Math.floor(d.distance / dinoRules.rexStep) !== Math.floor(prev.distance / dinoRules.rexStep)) out.push('step');
+  const calls = repeat === null ? 0 : Math.floor(d.since / repeat);
+  if (d.state !== prev.state || (repeat !== null && calls > Math.floor(prev.since / repeat))) out.push({ what: 'call', n: calls });
+  const steps = Math.floor(d.distance / dinoRules.rexStep);
+  if (d.species === 'rex' && steps !== Math.floor(prev.distance / dinoRules.rexStep)) out.push({ what: 'step', n: steps });
   return out;
 }

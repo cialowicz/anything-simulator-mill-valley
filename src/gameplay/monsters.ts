@@ -132,7 +132,7 @@ export class Monsters {
   readonly groups: MonsterGroup[] = [];
   /** Attacks since the audio last collected them, for sounds. */
   /** Attacks since last asked, by monster number (for the shared town's events). */
-  readonly events: { kind: MonsterKind; x: number; z: number; id: number }[] = [];
+  readonly events: { kind: MonsterKind; x: number; z: number; id: number; choice?: number }[] = [];
   /** Defeats and arrivals at their goal since the story last collected them. */
   readonly defeats: { kind: MonsterKind; x: number; z: number; tag?: string }[] = [];
   readonly arrivals: { kind: MonsterKind; tag?: string }[] = [];

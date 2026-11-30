@@ -3,7 +3,7 @@
 // Gunshots, bursts, bat hits, crashes and footsteps are CC0 recordings (samples.ts), with
 // synthesized stand-ins until they load.
 import { mixFor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
-import { Picker, ambience, fireLoop, loops, pitchFor, samples, stepsOn, type AmbienceName, type LoopName, type SampleName } from './samples';
+import { Picker, ambience, fireLoop, loops, chosen, pitchFor, samples, stepsOn, type AmbienceName, type LoopName, type SampleName } from './samples';
 import { impulse, toListener, type Vec } from './spatial';
 import { crashLayers, dinoVoice, monsterCall, type Voice } from './events';
 import { shotHeard } from './remote-sound';
@@ -612,14 +612,19 @@ export class SoundSystem {
     );
   }
 
-  /** Plays a variant of a recording, `delay` s from now; false if it isn't loaded, so the caller can synthesize instead. */
-  private play(name: SampleName, level: number, position: Vec | null = null, pitch = 1, delay = 0) {
+  /**
+   * Plays a variant of a recording, `delay` s from now; false if it isn't loaded, so the caller
+   * can synthesize instead. With a `choice` (from the sounding thing's key: `chosen`), the
+   * variant and pitch are the same on every device; without, picked here.
+   */
+  private play(name: SampleName, level: number, position: Vec | null = null, pitch = 1, delay = 0, choice?: number) {
     const ctx = this.ctx;
     const buffers = this.recordings.get(name);
     if (!ctx || !buffers) return false;
     const src = ctx.createBufferSource();
-    src.buffer = buffers[this.picker.pick(name)];
-    src.playbackRate.value = pitch * pitchFor();
+    const pick = choice !== undefined ? chosen(name, choice) : { variant: this.picker.pick(name), pitch: pitchFor() };
+    src.buffer = buffers[Math.min(pick.variant, buffers.length - 1)];
+    src.playbackRate.value = pitch * pick.pitch;
     const gain = ctx.createGain();
     gain.gain.value = level;
     const out = this.at(position);
@@ -903,11 +908,11 @@ export class SoundSystem {
   }
 
   /** A voice where it happens: a townsperson, a dog, a wild animal or a monster. */
-  voice(v: Voice, at: Vec) {
+  voice(v: Voice, at: Vec, choice?: number) {
     if (!this.ctx) return false;
     const level = attenuate(this.distanceTo(at), v.range);
     if (level <= 0) return false;
-    return this.play(v.sample, v.level * level, at, v.pitch);
+    return this.play(v.sample, v.level * level, at, v.pitch, 0, choice);
   }
 
   /** A gunshot: a sharp crack of noise with a low thump, by weapon. */
@@ -1045,10 +1050,10 @@ export class SoundSystem {
   }
 
   /** A monster's sound at a point in town: a zombie groan, a brute's roar or a slime's squelch. */
-  monster(kind: MonsterKind, at: Vec) {
+  monster(kind: MonsterKind, at: Vec, choice?: number) {
     const ctx = this.ctx;
     if (!ctx) return;
-    if (kind !== 'nest' && this.voice(monsterCall(kind), at)) return;
+    if (kind !== 'nest' && this.voice(monsterCall(kind), at, choice)) return;
     const level = attenuate(this.distanceTo(at));
     if (level <= 0) return;
     const t = ctx.currentTime;
@@ -1109,11 +1114,11 @@ export class SoundSystem {
    * A dinosaur's voice or footfall where it is (specs/45-mesozoic-mountain.md#dinosaurs): a
    * recording, or made here for the honk and footfalls, and until the recordings load.
    */
-  dino(what: DinoCall['what'], at: Vec) {
+  dino(what: DinoCall['what'], at: Vec, choice?: number) {
     const ctx = this.ctx;
     if (!ctx) return;
     const recorded = dinoVoice(what);
-    if (recorded && this.recordings.has(recorded.sample)) return void this.voice(recorded, at);
+    if (recorded && this.recordings.has(recorded.sample)) return void this.voice(recorded, at, choice);
     // Big voices carry.
     const level = attenuate(this.distanceTo(at), what === 'honk' || what === 'bellow' || what === 'roar' ? 400 : 150);
     if (level <= 0) return;

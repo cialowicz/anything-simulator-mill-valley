@@ -7,6 +7,7 @@ import { TownHost } from '../../src/net/town-host';
 import { TownFeed, townNetRules } from '../../src/net/town-net';
 import { SharedTown } from '../../src/net/shared-town';
 import { serverMonster } from '../../src/net/town-kinds';
+import { hash01 } from '../../src/net/objects';
 import { horseHerd, townSystems } from '../../src/gameplay/town-setup';
 import type { LobbyClient } from '../../src/net/client';
 import type { FootPose } from '../../src/net/presence';
@@ -66,6 +67,8 @@ describe("the server's one-off events", () => {
     t.run(0.1, { ...t.sam, x: victim.x + 2, z: victim.z });
     t.sync();
     expect(t.device.traffic.cries).toEqual([expect.objectContaining({ who: 'person', what: 'hurt', id: victim.id })]);
+    // The same recording at the same pitch on every device: chosen from the event.
+    expect(t.device.traffic.cries[0].choice).toBe(hash01(`person:${victim.id}`, ev[0].n));
     // Half a second on, the server stops sending it.
     t.run(0.6, { ...t.sam, x: victim.x + 2, z: victim.z });
     expect((t.h.snapshot('sam')!.ev ?? []).filter((e) => e.i === victim.id)).toHaveLength(0);

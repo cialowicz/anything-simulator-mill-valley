@@ -32,6 +32,7 @@ import { ChatBar } from './chat-bar';
 import { RemotePlayers, escortPoses, localPose } from './remote-players';
 import { escortBlast, escortTargets, type CopHit } from '../gameplay/escort-hits';
 import { ambientRules, ambientSounds } from '../gameplay/ambient';
+import { hash01 } from '../net/objects';
 import type { NetCast } from '../net/outbox';
 import { townNetRules } from '../net/town-net';
 import { RemoteFx } from './remote-fx';
@@ -1322,8 +1323,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   /** A point on the ground in town, at about head height. */
   const onGround = (p: { x: number; z: number }) => ({ x: p.x, y: world.terrain.heightAt(p.x, p.z) + 1.2, z: p.z });
   if (dinoActors)
-    dinoActors.onCall = (what, d) => {
-      audio.dino(what, onGround(d));
+    dinoActors.onCall = (what, d, choice) => {
+      audio.dino(what, onGround(d), choice);
       if (what === 'step') rig.shake.footfall(Math.hypot(d.x - game.active.x, d.z - game.active.z));
     };
   /** The seat you were in last frame: getting in or out sounds its doors and engine. */
@@ -1347,12 +1348,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     for (const h of traffic.honks) audio.honkAt(onGround(h), h.duration);
     traffic.honks.length = 0;
     // Monsters: a sound with each attack, and now and then from those nearby.
-    for (const e of monsters.events) audio.monster(e.kind, onGround(e));
+    for (const e of monsters.events) audio.monster(e.kind, onGround(e), e.choice);
     monsters.events.length = 0;
     // Townspeople cry out, dogs yelp, and wild animals snort, snarl and cry.
     for (const c of traffic.cries.splice(0))
-      audio.voice(c.who === 'dog' ? dogCry('yelp') : personCry(c.what === 'hurt' ? 'hurt' : 'startled', voiceOf(npcs.lookOf(c), c.child)), onGround(c));
-    for (const c of wildlife.calls.splice(0)) audio.voice(animalCall(c.species, c.what), onGround(c));
+      audio.voice(c.who === 'dog' ? dogCry('yelp') : personCry(c.what === 'hurt' ? 'hurt' : 'startled', voiceOf(npcs.lookOf(c), c.child)), onGround(c), c.choice);
+    for (const c of wildlife.calls.splice(0)) audio.voice(animalCall(c.species, c.what), onGround(c), c.choice);
     // Biscuit, lost: a bark you can hear across the search (specs/24-activities.md#lost-dog).
     for (const b of activities.barks.splice(0)) audio.voice({ ...dogCry('bark'), level: 0.7, range: 300 }, onGround(b));
     // Dinosaur sounds come from the renderer, as it sees them.
@@ -1366,12 +1367,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     lastHeard = heardTo;
     if (!game.paused) {
       const dogs = traffic.people.flatMap((p) => (p.dog && p.dog.down <= 0 ? [{ key: `dog:${p.id}`, x: p.dog.x, z: p.dog.z, dog: p.dog }] : []));
-      for (const s of ambientSounds(heardFrom, heardTo, dogs, eye, ambientRules.bark)) audio.voice(dogCry('bark'), onGround(s.thing.dog));
+      // Each the same recording at the same pitch everywhere, from the animal and the moment.
+      const choice = (s: { key: string; at: number }) => hash01(s.key, Math.round(s.at * 1000));
+      for (const s of ambientSounds(heardFrom, heardTo, dogs, eye, ambientRules.bark)) audio.voice(dogCry('bark'), onGround(s.thing.dog), choice(s));
       const growlers = monsters.monsters.flatMap((m) => (m.state !== 'defeated' ? [{ key: `monster:${m.id}`, x: m.x, z: m.z, m }] : []));
-      for (const s of ambientSounds(heardFrom, heardTo, growlers, eye, ambientRules.growl)) audio.monster(s.thing.m.kind, onGround(s.thing.m));
+      for (const s of ambientSounds(heardFrom, heardTo, growlers, eye, ambientRules.growl)) audio.monster(s.thing.m.kind, onGround(s.thing.m), choice(s));
       if (sky.lightsOn) {
         const coyotes = wildlife.animals.flatMap((a) => (a.species === 'coyote' && a.state !== 'down' && a.state !== 'defeated' ? [{ key: `animal:${a.id}`, x: a.x, z: a.z, a }] : []));
-        for (const s of ambientSounds(heardFrom, heardTo, coyotes, eye, ambientRules.howl)) audio.voice(animalCall('coyote', 'howl'), onGround(s.thing.a));
+        for (const s of ambientSounds(heardFrom, heardTo, coyotes, eye, ambientRules.howl)) audio.voice(animalCall('coyote', 'howl'), onGround(s.thing.a), choice(s));
       }
     }
     // Echo from the surroundings, checked twice a second.
