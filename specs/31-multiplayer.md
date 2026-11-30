@@ -317,6 +317,7 @@ Each update a device sends carries what its player did since the last one. The s
 | Snapshots (`town-net.test.ts`) | A snapshot holds only NPCs within range of its player. Reading it back gives the same positions, headings and states, and a fallen person's 16 doll points. Blending two snapshots puts a car halfway between them halfway in time; a jump of over 50 m doesn't blend; an id missing for 1 s is gone. |
 | Events (`town-net.test.ts`) | A hit on a person in range knocks them down; one 40 m away, on a made-up id, or with a speed of 500 m/s is dropped. Two players taking one car: the first gets it, the second gets nothing. |
 | Claiming (`lobby.test.ts`) | A player who gets into the Maluch claims it; another player can't drive it while it's claimed. Getting out frees it and keeps where it was left; a player who joins later is told. |
+| Nothing piles up (`town-host.test.ts`) | Horns, cries, animal and dinosaur calls, monster attacks, defeats and arrivals, and officers' shots, which only a device plays or reads, don't build up on the server: hundreds left over are gone after a step, and the co-op story still reads the step's defeats. |
 | On the network (`lobby-server.test.ts`) | Two players on the server get snapshots with the same cars, near each of them. A device that never says it took in a snapshot gets no second one. |
 | In the browser (e2e) | Two players near each other see the same townsperson in the same place within 2 m. One runs them over, and the other sees them fall. |
 
