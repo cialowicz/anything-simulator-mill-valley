@@ -4736,8 +4736,8 @@ export class Simulation {
       this.dinos?.step(dt, town);
     }
     for (const shot of this.shots.slice(shotsBefore)) this.horses?.alarm(shot.from.x, shot.from.z);
-    this.horses?.step(dt, town);
-    // In the shared town, the server's sea life is mirrored instead.
+    // In the shared town, the server's herd and sea life are mirrored instead.
+    if (!this.shared) this.horses?.step(dt, town);
     if (!this.shared) this.sealife?.step(dt, town);
     this.story?.step(dt, this);
     this.sendHome(dt);

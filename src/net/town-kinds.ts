@@ -2,6 +2,7 @@
 // monsters and the officers at the police station. The server and each device build the list
 // on their own town systems; a new kind is added to it here or passed in beside it.
 // See specs/31-multiplayer.md#one-town-for-everyone.
+import type { HorseState, Horses } from '../gameplay/horses';
 import { seaRules, type SeaKind, type SeaLife } from '../gameplay/sealife';
 import { V3 } from '../physics/math';
 import { specs, type CarStyle } from '../gameplay/vehicles';
@@ -25,6 +26,8 @@ export interface TownSystems {
   dinos?: Dinosaurs | null;
   /** The bay's fish, sharks, rays, seals and crabs. */
   sealife?: SeaLife;
+  /** Horse Hill's herd, on a map with the stable. */
+  horses?: Horses | null;
 }
 
 /** Server monsters' ids on a device start at this, apart from the story's own. */
@@ -284,6 +287,39 @@ export function townKinds(systems: TownSystems) {
     officers: officers(systems.police),
     ...(systems.dinos ? { dinos: dinoKind(systems.dinos) } : {}),
     ...(systems.sealife ? { sea: seaKind(systems.sealife) } : {}),
+    ...(systems.horses ? { horses: horseKind(systems.horses) } : {}),
+  };
+}
+
+/** A horse on the wire, by its place in the roster: its state and gait. */
+interface HorseNet extends EntityNet {
+  st: HorseState;
+  gt?: number;
+}
+
+/**
+ * Horse Hill's herd (specs/44-horses.md): the server's. A horse a player rides is theirs: it
+ * follows their updates at the server, is left out here, and others draw it from the rider.
+ * Which horses you've tamed stays yours.
+ */
+export function horseKind(herd: Horses): SharedKind {
+  return {
+    name: 'horses',
+    on: ['horse'],
+    range: townNetRules.ranges.wild,
+    pack: (near) =>
+      herd.horses.flatMap((h, i) => (h.state === 'remote' || !near(h) ? [] : [{ i, x: r2(h.x), y: r2(h.y), z: r2(h.z), h: r3(h.yaw), v: r2(h.speed), st: h.state, ...(h.gait !== undefined ? { gt: r3(h.gait) } : {}) }])),
+    targets: (x, z, range) => herd.targets(x, z, range),
+    step: (dt, town) => herd.step(dt, town),
+    // Those in range, as the server has them; yours (ridden here) and others' mounts are left to their riders.
+    mirror(list) {
+      for (const n of list as HorseNet[]) {
+        const h = herd.horses[n.i];
+        if (!h || h === herd.riding || h.state === 'remote') continue;
+        Object.assign(h, { x: n.x, y: n.y, z: n.z, yaw: n.h, speed: n.v, state: n.st, ...(n.gt !== undefined ? { gait: n.gt } : {}) });
+      }
+    },
+    clear() {},
   };
 }
 

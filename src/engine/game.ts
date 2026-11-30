@@ -868,7 +868,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     game.wrecked.clear();
   };
   // In the lobby, the server runs the town: this device mirrors it (src/net/shared-town.ts).
-  const sharedTown = new SharedTown({ traffic, wildlife, monsters, police, dinos: town.dinos, sealife }, () => lobby.client, game);
+  const sharedTown = new SharedTown({ traffic, wildlife, monsters, police, dinos: town.dinos, sealife, horses }, () => lobby.client, game);
   const syncSharedTown = () => {
     const client = lobby.client;
     if (client) {

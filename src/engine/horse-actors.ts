@@ -1,5 +1,6 @@
 // Draws Horse Hill's herd (specs/44-horses.md) with the animals' gaits, the saddles on the
 // stable's horses, tamed ones and ridden ones, and says where each saddle's seat is.
+import { hash01 } from '../net/objects';
 import { type AppBase, type Entity, type Mesh, Quat, Vec3 } from 'playcanvas';
 import type { Horse, Horses } from '../gameplay/horses';
 import { horseSeat, saddleModel } from '../world/models/animals';
@@ -31,7 +32,7 @@ export class HorseRenderer {
         continue;
       }
       if (!drawn) {
-        const actor = new AnimalActor(this.app, h.kind, 'Horse');
+        const actor = new AnimalActor(this.app, h.kind, 'Horse', Math.floor(hash01(`horse:${h.id}`, 1) * 89));
         const saddle = meshEntity(this.app.graphicsDevice, 'Saddle', this.saddleMesh);
         actor.attach(saddle);
         this.actors.set(h.id, (drawn = { actor, saddle }));
@@ -43,8 +44,9 @@ export class HorseRenderer {
         graze: h.state === 'graze',
         alert: h.state === 'wary',
         flee: h.state === 'bolt',
-        buck: h.state === 'buck',
+        buck: h.state === 'buck' || (h.state === 'remote' && !!h.bucking),
         down: h.state === 'down',
+        gait: h.gait,
       });
     }
   }

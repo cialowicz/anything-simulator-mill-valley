@@ -76,7 +76,9 @@ As with everything else, horses can be hit: weapons, blasts and a vehicle faster
 
 ## On the home network
 
-Each screen has its own herd, and taming is each player's own. Others see you on your horse, riding and galloping, and their copy of that horse goes where you take it. A horse someone else is riding can't be mounted.
+In the shared town the server runs the herd: everyone sees the same horses in the same places, grazing, wary, bolting or knocked down, stepping in time. Taming is still each player's own: which horses you've tamed stays yours, but in the shared town a tamed horse is where the server has it rather than in your stall. Hits on a horse and shots that startle it go to the server.
+
+A horse you ride is yours: the server leaves it to your updates, and others see you on it riding, galloping and bucking, its legs in step with yours. Once you get off, it stays where you left it. A horse someone else is riding can't be mounted. Playing alone, your screen runs its own herd as before.
 
 ## Code
 

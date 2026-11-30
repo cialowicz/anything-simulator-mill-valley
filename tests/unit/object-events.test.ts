@@ -7,7 +7,7 @@ import { TownHost } from '../../src/net/town-host';
 import { TownFeed, townNetRules } from '../../src/net/town-net';
 import { SharedTown } from '../../src/net/shared-town';
 import { serverMonster } from '../../src/net/town-kinds';
-import { townSystems } from '../../src/gameplay/town-setup';
+import { horseHerd, townSystems } from '../../src/gameplay/town-setup';
 import type { LobbyClient } from '../../src/net/client';
 import type { FootPose } from '../../src/net/presence';
 import { V3 } from '../../src/physics/math';
@@ -48,7 +48,7 @@ function town(me = 'leo') {
     clock.now = now + later;
     shared.step(1 / 60, { ...sim.town(), vehicles: [] });
   };
-  return { h, sam, device, shared, sim, sync, run, now: () => now };
+  return { h, sam, device, shared, sim, sync, run, now: () => now, feed, clock, client };
 }
 
 describe("the server's one-off events", () => {
@@ -253,5 +253,65 @@ describe('sea life in the shared town', () => {
     t.run(0.2, { ...swimmer, x: shark.x + 5, z: shark.z });
     t.sync();
     expect(t.device.sealife.creatures.find((c) => c.id === shark.id)!.down).toBeGreaterThan(0);
+  });
+});
+
+describe('horses in the shared town', () => {
+  /** Sam on foot by Horse Hill's herd, and the device with its own herd taking the server's in. */
+  const atTheHerd = () => {
+    const t = town();
+    const herd = t.h.systems.horses!;
+    const first = herd.horses[0];
+    const sam = { ...t.sam, x: first.x + 20, z: first.z, y: t.h.world.ground(first.x + 20, first.z, 500).y };
+    t.run(2, sam);
+    const device = horseHerd(t.h.world)!;
+    // A herd of its own, as each browser has, with a horse this player tamed.
+    device.horses[3].tamed = true;
+    const shared = new SharedTown({ ...t.device, horses: device }, () => t.client, t.sim);
+    const sync = () => {
+      t.feed.add(t.now(), t.h.snapshot('sam')!);
+      t.clock.now = t.now() + 0.3;
+      shared.step(1 / 60, { ...t.sim.town(), vehicles: [] });
+    };
+    return { ...t, herd, device, shared, sam, sync };
+  };
+
+  it('is the server’s herd: every device draws the same horses in the same places, keeping its own tamed ones', () => {
+    const t = atTheHerd();
+    t.sync();
+    for (const h of t.herd.horses.filter((q) => Math.hypot(q.x - t.sam.x, q.z - t.sam.z) < 600)) {
+      const mine = t.device.horse(h.id)!;
+      expect([Math.round(mine.x), Math.round(mine.z), mine.state], h.id).toEqual([Math.round(h.x), Math.round(h.z), h.state]);
+    }
+    expect(t.device.horses[3].tamed).toBe(true);
+  });
+
+  it('is knocked down at the server by a hit from a device, and drawn down there', () => {
+    const t = atTheHerd();
+    t.sync();
+    const h = t.herd.horses[1];
+    t.h.pose('sam', { ...t.sam, x: h.x + 4, z: h.z }, t.now());
+    t.h.event('sam', { k: 'hit', on: 'horse', id: 1, dmg: 20, push: [2, 0], at: [h.x, h.y + 1, h.z], melee: false, w: 'pistol' });
+    expect(h.state).toBe('down');
+    t.run(0.2, { ...t.sam, x: h.x + 4, z: h.z });
+    t.sync();
+    expect(t.device.horses[1].state).toBe('down');
+  });
+
+  it('lets a rider have theirs: it follows their updates at the server, bucking too, and is left out of the snapshot', () => {
+    const t = atTheHerd();
+    const h = t.herd.horses[2];
+    const rider = { ...t.sam, x: h.x + 1, z: h.z + 1, yaw: 0.5, hr: [2, 3.5, 1, 0.25] as [number, number, 0 | 1, number] };
+    t.run(0.2, rider);
+    expect(h.state).toBe('remote');
+    expect(h.bucking).toBe(true);
+    expect([h.x, h.z]).toEqual([rider.x, rider.z]);
+    expect(t.h.snapshot('sam')!.horses as unknown[]).not.toContainEqual(expect.objectContaining({ i: 2 }));
+  });
+
+  it("sends each horse's gait, as it steps", () => {
+    const t = atTheHerd();
+    const sent = (t.h.snapshot('sam')!.horses as { i: number; gt?: number }[])[0];
+    expect(sent.gt).toBeCloseTo(t.herd.horses[sent.i].gait!, 3);
   });
 });

@@ -7,6 +7,9 @@ import type { PhysicsWorld } from '../physics/world';
 import type { HorseKind } from '../world/models/animals';
 import type { Target, Walker } from './simulation';
 import { farFromAll, type Town } from './town';
+import { gaitRate } from './animal-motion';
+import { animalHip } from '../world/models/animals';
+import { hash01 } from '../net/objects';
 
 export interface HorseProfile {
   id: string;
@@ -121,6 +124,10 @@ export interface Horse extends HorseProfile {
   drift: { x: number; z: number; time: number } | null;
   /** Left somewhere by a rider: it grazes there until it goes home. */
   left: { x: number; z: number } | null;
+  /** Another player's mount, bucking under them. */
+  bucking?: boolean;
+  /** Its gait phase (0–1), kept where it's simulated for every device to step its legs by (docs/object-model-design.md). */
+  gait?: number;
 }
 
 /** The struggle to tame the horse you're on: calm 0–1 fills as you soothe it, grip 1–0 runs out. */
@@ -293,7 +300,10 @@ export class Horses {
       if (h.state === 'remote') {
         // Someone else's mount: it's left where they had it once their poses stop.
         h.timer -= dt;
-        if (h.timer <= 0) this.leave(h);
+        if (h.timer <= 0) {
+          h.bucking = false;
+          this.leave(h);
+        }
         continue;
       }
       // Left far from home with nobody about: back it goes.
@@ -310,6 +320,7 @@ export class Horses {
       this.act(h, dt, town);
     }
     this.separate();
+    for (const h of this.horses) if (h !== this.riding && h.state !== 'remote') this.stepGait(h, dt);
   }
 
   /** Whether the straight way from where a group is to (x, z) stays on its grass. */
@@ -485,6 +496,7 @@ export class Horses {
       .filter((h) => h !== this.riding && h.state !== 'remote' && Math.hypot(h.x - x, h.z - z) <= range + 1)
       .map((h) => ({
         kind: 'animal' as const,
+        ref: { on: 'horse', id: this.horses.indexOf(h) },
         x: h.x,
         z: h.z,
         y0: h.y,
@@ -626,6 +638,7 @@ export class Horses {
   ride(dt: number, keys: ReadonlySet<string>, env: RideEnv) {
     const h = this.riding;
     if (!h) return;
+    this.stepGait(h, dt);
     if (this.struggle) this.hold(dt, h, this.struggle, env);
     else this.steer(dt, h, keys, env);
   }
@@ -791,9 +804,15 @@ export class Horses {
   }
 
   /** Another player is riding `id`: it goes where they have it (specs/44-horses.md#on-the-home-network). */
-  remote(id: string, at: { x: number; y: number; z: number; yaw: number; speed: number }) {
+  remote(id: string, at: { x: number; y: number; z: number; yaw: number; speed: number; buck?: boolean; gait?: number }) {
     const h = this.horse(id);
     if (!h || h === this.riding) return;
-    Object.assign(h, { x: at.x, y: at.y, z: at.z, yaw: at.yaw, speed: at.speed, state: 'remote', timer: 1, wariness: 0, left: null });
+    Object.assign(h, { x: at.x, y: at.y, z: at.z, yaw: at.yaw, speed: at.speed, state: 'remote', timer: 1, wariness: 0, left: null, bucking: !!at.buck, ...(at.gait !== undefined ? { gait: at.gait } : {}) });
+  }
+
+  /** Steps horse `h`'s gait at its speed. */
+  private stepGait(h: Horse, dt: number) {
+    const g = (h.gait ?? hash01(`horse:${h.id}`, 0)) + gaitRate(animalHip(h.kind), Math.abs(h.speed), h.state === 'bolt', 'horse') * dt;
+    h.gait = g - Math.floor(g);
   }
 }
