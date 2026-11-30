@@ -13,12 +13,14 @@ tree=$(git write-tree)
 git checkout-index -a --prefix="$copy/"
 ln -s "$root/node_modules" "$copy/node_modules"
 cd "$copy"
+# The project's own tools, never whatever npx might fetch while node_modules is mid-install.
+bin=node_modules/.bin
 echo "pre-commit: typecheck"
-npx tsc --noEmit -p .
+"$bin/tsc" --noEmit -p .
 echo "pre-commit: lint"
-npx eslint --max-warnings 0 .
+"$bin/eslint" --max-warnings 0 .
 echo "pre-commit: unit tests"
-npx vitest run --reporter=dot
+"$bin/vitest" run --reporter=dot
 cd "$root"
 if [ "$(git write-tree)" != "$tree" ]; then
   echo "pre-commit: the staged files changed during the checks (another session staged something?)." >&2
