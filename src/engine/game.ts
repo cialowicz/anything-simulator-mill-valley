@@ -1739,7 +1739,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The Activities tab's buttons: there, as by fast travel, with whatever was running quit
   // and, for a time trial, its car waiting (specs/46-activities-tab.md#going-there).
   const parkProgress = park ? { story: () => park.progress(), lines: () => park.extras.lines() } : undefined;
-  fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress }), (row) => {
+  fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined }), (row) => {
     const to = row.go(game.active);
     if (!to) return;
     if (goTo(to)) {

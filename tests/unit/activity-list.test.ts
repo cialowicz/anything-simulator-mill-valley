@@ -49,14 +49,17 @@ function setUp() {
   const story = new Story(storyMap(world, layout, garageSpots(world), townSafeAreas(world)), { storage: new Memory() });
   /** Where you are, for the field missions and the nearest photo spot. */
   const you = { x: 0, z: 0 };
-  const sections = activityList({ world, layout, activities, story, objective: () => story.objective({ active: you } as unknown as Simulation).target, plants: forest, pieces });
+  /** The herd's tamed horses, of its three wild ones. */
+  const tamed: string[] = [];
+  const horses = { tamed: () => tamed.length, total: 3 };
+  const sections = activityList({ world, layout, activities, story, objective: () => story.objective({ active: you } as unknown as Simulation).target, plants: forest, pieces, horses });
   const rows = sections.flatMap((s) => s.rows);
   const row = (id: string) => {
     const found = rows.find((r) => r.id === id);
     if (!found) throw new Error(`no row ${id}`);
     return found;
   };
-  return { activities, story, sections, rows, row, you };
+  return { activities, story, sections, rows, row, you, tamed };
 }
 
 /** Somewhere a person can be put down: dry, and not inside a building or a tree. */
@@ -139,12 +142,17 @@ describe('the activities tab’s rows', () => {
 
 describe('the statuses', () => {
   it('say how far you have got, from the start', () => {
-    const { row } = setUp();
+    const { row, story } = setUp();
     expect(row('story').status()).toBe('Mission 1 of 9 · Strange Things');
     expect(row('story').button()).toBe('Continue');
     expect(row(`trial-${map.trials[0].id}`).status()).toBe('Not raced');
     for (const id of ['wren', 'kestrel', 'swift']) expect(row(id).status(), id).toBe('0 of 3 medals');
-    for (const id of ['gio', 'lou', 'dana', 'ruiz', 'ortiz', 'mara', 'jo', 'maya', 'horses', 'mesozoic', 'blackout', 'field-guide']) expect(row(id).status(), id).toBe('');
+    for (const id of ['gio', 'lou', 'dana', 'ruiz', 'ortiz', 'mara', 'jo', 'maya', 'mesozoic', 'blackout', 'field-guide']) expect(row(id).status(), id).toBe('');
+    expect(row('horses').status()).toBe('0 of 3 tamed');
+    expect(row('acorns').status()).toBe(`0 of ${story.map.acorns.length} found`);
+    expect(row('discoveries').status()).toBe(`0 of ${story.map.discoveries.length} · gold paint at 10`);
+    // Hidden things to come across: no button straight to them.
+    for (const id of ['acorns', 'discoveries']) expect(row(id).button(), id).toBeNull();
     expect(row('photos').status()).toBe(`0 of ${map.photos.length}`);
     expect(row('photos').button()).toBe('Nearest new spot');
   });
@@ -181,6 +189,18 @@ describe('the statuses', () => {
     expect(row('ortiz').status()).toBe('3 won');
     expect(row('maya').status()).toBe('Found 2 times');
     expect(row('story').status()).toBe('Mission 3 of 9 · Report');
+  });
+
+  it('count the horses tamed, the acorns found and the places discovered', () => {
+    const { row, story, tamed } = setUp();
+    tamed.push('juniper', 'sterling');
+    story.progress.acorns.push(0, 4, 7);
+    story.progress.found.push(...story.map.discoveries.slice(0, 4).map((d) => d.id));
+    expect(row('horses').status()).toBe('2 of 3 tamed');
+    expect(row('acorns').status()).toBe(`3 of ${story.map.acorns.length} found`);
+    expect(row('discoveries').status()).toBe(`4 of ${story.map.discoveries.length} · gold paint at 10`);
+    story.progress.found.push(...story.map.discoveries.slice(4, 10).map((d) => d.id));
+    expect(row('discoveries').status()).toBe(`10 of ${story.map.discoveries.length} · gold paint earned`);
   });
 
   it('drop the button once there is nothing left to do', () => {
