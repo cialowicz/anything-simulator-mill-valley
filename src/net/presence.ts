@@ -152,6 +152,11 @@ export interface RidePose {
   fi?: 1;
   bt?: 1;
   dn?: number;
+  /** As the driver's screen has them: brake pedal, rotor spool (0–1), engine (0–1), navigation lights powered. */
+  bk?: 0 | 1;
+  ro?: number;
+  en?: number;
+  nv?: 0 | 1;
 }
 
 /** Riding as a passenger in the vehicle player `of` drives, in seat `seat` (1 is the front passenger). */
@@ -340,6 +345,10 @@ function parseKind(v: unknown): NetPose | null {
       ...(o.fi === 1 ? { fi: 1 as const } : {}),
       ...(o.bt === 1 ? { bt: 1 as const } : {}),
       ...(Number.isInteger(o.dn) && within(o.dn, 0, 10_000) ? { dn: o.dn as number } : {}),
+      ...(o.bk === 0 || o.bk === 1 ? { bk: o.bk } : {}),
+      ...(typeof o.ro === 'number' && within(o.ro, 0, 1) ? { ro: o.ro } : {}),
+      ...(typeof o.en === 'number' && within(o.en, 0, 1) ? { en: o.en } : {}),
+      ...(o.nv === 0 || o.nv === 1 ? { nv: o.nv } : {}),
     };
   }
   if (o.k === 'seat') {

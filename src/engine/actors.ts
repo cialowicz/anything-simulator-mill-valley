@@ -1,5 +1,6 @@
 // Moving things on screen: the player's vehicles (with suspension travel, steering and
 // spinning wheels), animated people, and the pools of NPC cars, pedestrians and airplanes.
+import { braking } from '../gameplay/vehicle-state';
 import { hash01 } from '../net/objects';
 import { watchedBy } from '../gameplay/notice';
 import { type AppBase, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, Mesh, Quat, type RenderComponent, SHADOW_PCF3_32F, Vec3 } from 'playcanvas';
@@ -629,10 +630,8 @@ export class PlayerVehicleActor {
       this.rig.ramp.setLocalEulerAngles(((ramp.closed + (ramp.open - ramp.closed) * open) * 180) / Math.PI, 0, 0);
     }
     // Brake lamps while the driver brakes (or backs off the gas into reverse), or stands.
-    if (p instanceof Car && this.driving) {
-      const c = p.controls;
-      this.rig.brakeLights(this.brakeLight.update(dt, p.speed, c.brake > 0.05 || c.handbrake || (c.throttle < 0 && p.speed > 0.5)));
-    } else this.rig.brakeLights(false);
+    if (p instanceof Car && this.driving) this.rig.brakeLights(this.brakeLight.update(dt, p.speed, braking(p.controls, p.speed)));
+    else this.rig.brakeLights(false);
     this.updateDents();
     this.updateParts();
     // Steam, then smoke, from the engine; flames once it's on fire, and soot from a burnt shell.
