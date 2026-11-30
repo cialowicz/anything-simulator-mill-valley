@@ -19,7 +19,7 @@ const foot = (x: number, z: number, y = 0): FootPose => ({ k: 'foot', x, y, z, y
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** The server's town with Sam on a street, and a device mirroring it: its feed and the server clock it reads. */
-function town() {
+function town(me = 'leo') {
   const h = TownHost.fromMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
   const at = h.world.edges.find((e) => e.kind === Kind.Residential)!.points[0];
   const sam = foot(at.x, at.z, h.world.ground(at.x, at.z, 500).y);
@@ -35,7 +35,7 @@ function town() {
   const device = townSystems(h.world, { cars: 50, people: 80, benches: [], night: () => false });
   const feed = new TownFeed();
   const clock = { now: 0 };
-  const client = { town: feed, serverNow: () => clock.now, townEvent: () => {} } as unknown as LobbyClient;
+  const client = { id: me, town: feed, serverNow: () => clock.now, townEvent: () => {} } as unknown as LobbyClient;
   const sim = testGame();
   const shared = new SharedTown(device, () => client, sim);
   /** The device takes in the server's snapshot for Sam now and draws a frame `later` s on. */
@@ -44,7 +44,7 @@ function town() {
     clock.now = now + later;
     shared.step(1 / 60, { ...sim.town(), vehicles: [] });
   };
-  return { h, sam, device, shared, sync, run, now: () => now };
+  return { h, sam, device, shared, sim, sync, run, now: () => now };
 }
 
 describe("the server's one-off events", () => {
@@ -122,5 +122,34 @@ describe('dogs in the shared town', () => {
     const here = t.device.traffic.people.find((p) => p.id === owner.id)!;
     expect(here.dog!.gait).toBeGreaterThanOrEqual(0);
     expect(here.dog!.gait).toBeLessThan(1);
+  });
+});
+
+describe('bites', () => {
+  /** A T. rex bites Sam on the server. */
+  const bite = (t: ReturnType<typeof town>) => {
+    const players = (t.h as unknown as { town(now: number): { players: { id: string; bitten?(by: string, n: number): void }[] } }).town(t.now()).players;
+    players.find((p) => p.id === 'sam')!.bitten!('rex', 30);
+  };
+
+  it("show blood where someone was bitten, for everyone else with gore on, and not twice for the bitten", () => {
+    const leo = town('leo');
+    leo.sim.gore = true;
+    bite(leo);
+    expect(leo.h.snapshot('sam')!.ev).toEqual(expect.arrayContaining([expect.objectContaining({ k: 'bite', e: 'rex', p: 'sam' })]));
+    leo.sim.bites.length = 0;
+    leo.sync();
+    expect(leo.sim.bites).toEqual([expect.objectContaining({ by: 'rex', x: Math.round(leo.sam.x), z: Math.round(leo.sam.z) })]);
+    const sam = town('sam');
+    sam.sim.gore = true;
+    bite(sam);
+    sam.sim.bites.length = 0;
+    sam.sync();
+    expect(sam.sim.bites).toHaveLength(0);
+    const squeamish = town('leo');
+    squeamish.sim.gore = false;
+    bite(squeamish);
+    squeamish.sync();
+    expect(squeamish.sim.bites).toHaveLength(0);
   });
 });

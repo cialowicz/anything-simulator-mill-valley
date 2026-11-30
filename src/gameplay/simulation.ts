@@ -4425,6 +4425,14 @@ export class Simulation {
     if (this.bites.length > 8) this.bites.shift();
   }
 
+  /** A predator's bite on another player, at (x, z) on the ground there: blood, with gore on. */
+  sawBite(by: string, at: { x: number; z: number }) {
+    if (!this.gore) return;
+    const y = this.world.ground(at.x, at.z, 1e4).y;
+    this.bites.push({ by, halved: false, x: at.x, y: Math.max(y, this.world.waterLevel), z: at.z, yaw: 0 });
+    if (this.bites.length > 8) this.bites.shift();
+  }
+
   /** How others draw your bite while you're out: blood (1), or in half (2). */
   bitePose(): 1 | 2 | null {
     return this.dinosaurGotYou && this.gore ? (this.halved ? 2 : 1) : null;

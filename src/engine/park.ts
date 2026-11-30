@@ -576,7 +576,7 @@ export class ParkScene {
       if (spot) {
         this.silhouette ??= new DinoActor(this.app, 'rex', false);
         const y = this.world.ground(spot.x, spot.z, 1e4).y;
-        this.silhouette.update(0, { ...spot, y, yaw: Math.atan2(spot.x - eye.x, spot.z - eye.z) + Math.PI / 2, speed: 0, state: 'roar', young: false });
+        this.silhouette.update({ ...spot, y, yaw: Math.atan2(spot.x - eye.x, spot.z - eye.z) + Math.PI / 2, speed: 0, state: 'roar', id: 0, distance: 0, since: 0 }, this.time);
       }
     }
     if (this.silhouette) this.silhouette.root.enabled = this.glimpses.visible(eye, this.storm.flash);

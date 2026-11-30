@@ -3,8 +3,18 @@
 // renderer and the tests share it. Angles are degrees in each part's frame, as PlayCanvas
 // takes them: a positive turn about x lifts what's ahead (−z).
 import { dinoModel, type DinoLeg, type DinoModel } from '../world/models/dinosaurs';
+import { hash01 } from '../net/objects';
 
 export { dinoModel };
+
+/**
+ * What a dinosaur's pose is made from, the same on every device (docs/object-model-design.md):
+ * its walked distance and seconds in its state as its owner keeps them, and its breathing on
+ * the shared clock `now`, set apart from the others by its id.
+ */
+export function dinoPoseInputs(d: { id: number; state: string; speed: number; distance: number; since: number }, now: number): DinoMotion {
+  return { state: d.state, speed: d.speed, distance: d.distance, time: now + hash01(`dino:${d.id}`, 0) * 20, since: d.since };
+}
 
 export interface DinoMotion {
   state: string;

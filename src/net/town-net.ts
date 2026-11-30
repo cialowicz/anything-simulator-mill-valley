@@ -279,9 +279,18 @@ const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** Blends one entity between two snapshots: positions, heading and speed slide; the rest is taken from the newer. */
+/** Fields that only grow between snapshots (unless they start over), blended like positions. */
+const growing = ['w', 'sn'];
+
 function blendOne<T extends EntityNet>(a: T, b: T, t: number): T {
   if (Math.hypot(b.x - a.x, b.z - a.z) > townNetRules.jump) return b;
   const out = { ...b, x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), h: a.h + turn(a.h, b.h) * t, v: lerp(a.v, b.v, t) };
+  // Counters that run on (distance walked, seconds in a state) blend too, unless they started over.
+  for (const k of growing) {
+    const ka = (a as Record<string, unknown>)[k],
+      kb = (b as Record<string, unknown>)[k];
+    if (typeof ka === 'number' && typeof kb === 'number' && kb >= ka) (out as unknown as Record<string, unknown>)[k] = lerp(ka, kb, t);
+  }
   // A townsperson's dog walks between snapshots too, its gait the short way round.
   const da = (a as { d?: DogNet }).d,
     db = (b as { d?: DogNet }).d;
