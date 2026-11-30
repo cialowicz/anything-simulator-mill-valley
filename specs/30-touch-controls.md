@@ -82,6 +82,8 @@ The panels, the prompt and the controls never overlap, even with long texts in a
 | Bottom | The stick and buttons, with **Weapon** and **Reload** clear of the stick |
 | Above the controls | The prompt, as wide as it needs, and what someone is saying above it |
 
+The view opens up on a screen taller than it's wide. The camera's lens is set by its angle up and down (60°), which held upright left only about 37° across, like a telephoto lens. There it opens up to see as far across as a square screen would, up to 80° up and down (about 52° across on a phone), and a zoom (binoculars, a rifle's scope, a gunner's sight) stays the same zoom across.
+
 The mission's objective is set a little smaller than the other panels' headings, so a long one keeps to one line in most fonts. The panels then stay within a fifth of the screen with fonts wider than the game's own, such as the browsers' fallbacks on Linux.
 
 ### Held sideways

@@ -328,8 +328,11 @@ export class MapEdgeTags {
   private readonly widths = new Map<string, number>();
   private frame: Omit<EdgeFrame, 'metersPerPixel'> | null = null;
   private roomAt = -Infinity;
+  /** The minimap's width in its drawing units, whatever pixels it's drawn onto (hud.ts). */
+  private readonly units: number;
 
   constructor(private readonly minimap: HTMLCanvasElement) {
+    this.units = minimap.width;
     this.panel = minimap.parentElement as HTMLElement;
     this.layer = document.createElement('div');
     this.layer.className = 'map-edge';
@@ -387,7 +390,7 @@ export class MapEdgeTags {
    */
   update(me: { x: number; z: number }, friends: EdgeFriend[], metersPerPixel: number) {
     const frame = friends.length ? this.fit(performance.now()) : null;
-    const scale = frame?.map.width ? this.minimap.width / frame.map.width : 1;
+    const scale = frame?.map.width ? this.units / frame.map.width : 1;
     const tags = frame?.map.width && frame.map.height ? edgeTags(me, friends, { ...frame, metersPerPixel: metersPerPixel * scale }, this.measure) : [];
     const seen = new Set<string>();
     for (const t of tags) {

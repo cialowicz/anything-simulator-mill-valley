@@ -6,6 +6,7 @@ import { specs, type VehicleSpec } from '../gameplay/vehicles';
 import { gunnerChase, gunnerView, planeChase } from './chase';
 import { Shake } from '../gameplay/shake';
 import { rush, rushRules } from '../gameplay/rush';
+import { fitFov } from '../gameplay/lens';
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** A blend that was `amount` per frame at 60 fps, adjusted for a frame of `dt` seconds. */
@@ -72,10 +73,12 @@ export class CameraRig {
   rush = 0;
   /** The degrees the view was widened by last frame, taken back off before placing it again. */
   private widened = 0;
+  /** The degrees a tall screen opened the view by last frame, taken back off likewise. */
+  private opened = 0;
 
   update(dt: number, sim: Simulation, intro: boolean) {
     const lens = this.camera.camera!;
-    lens.fov -= this.widened;
+    lens.fov -= this.widened + this.opened;
     this.place(dt, sim, intro);
     // Fast enough, the view widens a little.
     const zoomed = sim.binoculars > 0 || (sim.armory.current === 'rifle' && sim.armory.aiming);
@@ -90,6 +93,11 @@ export class CameraRig {
     if (!sim.paused) this.rush += (target - this.rush) * (1 - Math.exp(-dt * 3));
     this.widened = rushRules.fov * this.rush;
     lens.fov += this.widened;
+    // On a phone held upright, as wide across as a square screen would see.
+    const device = lens.system.app.graphicsDevice;
+    const fitted = fitFov(lens.fov, device.width / Math.max(1, device.height));
+    this.opened = fitted - lens.fov;
+    lens.fov = fitted;
     const o = this.shake.update(intro || sim.paused ? 0 : dt);
     if (!intro && (o.pitch || o.yaw || o.roll)) this.camera.rotateLocal(o.pitch, o.yaw, o.roll);
   }

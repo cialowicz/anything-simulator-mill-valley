@@ -268,6 +268,7 @@
   - [On a touch screen](specs/30-touch-controls.md#what-people-say) Chief Ruiz, Jo, Lou Fontaine and the jet pack course name the buttons instead of keys and the mouse.
   - [The Activities tab](specs/46-activities-tab.md) counts the wild horses you've tamed, and lists golden acorns and discoveries with how many you've found; Jo no longer calls smashed crates delivered.
   - [Ground shadows](specs/35-graphics.md#ground-shadows) on Low, which iPads start on: soft ovals under people, vehicles and animals, so nothing floats where there's no shadow map.
+  - [Phones held upright](specs/30-touch-controls.md#held-upright) see about 52° across instead of 37°, and [the minimap](specs/13-navigation.md#on-screen) is sharp on Retina screens and iPads.
   - [Bailing out low and fast](specs/27-cargo-plane.md) hurts: the ground is as hard sideways as from above, as when you jump out of a moving car.
   - [Sirens](specs/06-living-town.md#pulling-over) no longer stop cars on parallel streets, and cross traffic at the junction ahead now stops for them.
 
