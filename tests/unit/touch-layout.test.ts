@@ -178,6 +178,12 @@ describe('the buttons', () => {
     expect(label(over, 'retry')).toBe('Upright');
   });
 
+  it('in a car on its side or roof: Upright, in place of Retry', () => {
+    const over = touchButtons({ ...onFoot, mode: 'car', capsized: true, retry: true });
+    expect(over.filter((b) => b.id === 'retry')).toMatchObject([{ label: 'Upright', key: 'KeyR' }]);
+    expect(touchButtons({ ...onFoot, mode: 'car' }).some((b) => b.id === 'retry')).toBe(false);
+  });
+
   it('in a helicopter: Space is Hover', () => {
     const b = touchButtons({ ...onFoot, mode: 'plane', helicopter: true });
     expect(ids(b).sort()).toEqual(['actions', 'jump', 'use']);
