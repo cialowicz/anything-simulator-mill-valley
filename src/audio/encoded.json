@@ -284,6 +284,10 @@
       "length": 12079,
       "pad": 0
     },
+    "land-1.mp3": {
+      "length": 13230,
+      "pad": 0
+    },
     "launch-1.mp3": {
       "length": 41895,
       "pad": 0
@@ -390,6 +394,30 @@
     },
     "reload-1.mp3": {
       "length": 43200,
+      "pad": 0
+    },
+    "ricochet-1.mp3": {
+      "length": 9261,
+      "pad": 0
+    },
+    "ricochet-2.mp3": {
+      "length": 9261,
+      "pad": 0
+    },
+    "ricochet-3.mp3": {
+      "length": 9261,
+      "pad": 0
+    },
+    "ricochet-4.mp3": {
+      "length": 8379,
+      "pad": 0
+    },
+    "ricochet-5.mp3": {
+      "length": 9261,
+      "pad": 0
+    },
+    "ricochet-6.mp3": {
+      "length": 9261,
       "pad": 0
     },
     "rifle-1.mp3": {

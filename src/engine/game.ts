@@ -1147,6 +1147,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         if (shot.weapon === 'vulcan') lastVulcan = elapsed;
         lastShot = elapsed;
       }
+      // Then where the bullet strikes (specs/10-sound.md#impacts): metal, flesh, or the world.
+      if (shot.hit && shot.weapon !== 'bat' && shot.weapon !== 'rpg')
+        audio.impact(shot.hit === 'car' || shot.hit === 'vehicle' ? 'metal' : shot.hit === 'world' ? 'world' : 'flesh', shot.to);
     }
     game.shots.length = 0;
     // Your recruits' pistols at monsters (specs/29-police.md#recruits).
@@ -1245,7 +1248,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // were falling, and how far you've swum since the last stroke.
   let wasSwimming = false,
     lastFall = 0,
-    strokeDistance = 0;
+    strokeDistance = 0,
+    lastHurtHeard = -Infinity;
   let stepDistance = 0,
     lastThump = -Infinity,
     lastSurvey = -Infinity;
@@ -1481,6 +1485,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       // at the surface.
       if (w.swimming && !wasSwimming && !game.paused) audio.splash(Math.min(1, lastFall / 10));
       wasSwimming = w.swimming;
+      // Hurt: a grunt (specs/10-sound.md#impacts).
+      if (game.lastHurt > lastHurtHeard) {
+        lastHurtHeard = game.lastHurt;
+        if (!game.paused) audio.grunt();
+      }
       if (!w.swimming) lastFall = state.fall;
       else if (!w.underwater && !game.paused && w.speed > 0.3) {
         strokeDistance += w.speed * dt;
@@ -1797,7 +1806,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     emoting.update(dt, { free: game.mode === 'foot' && !game.helpless && !w0.swimming && !w0.airborne && !game.binoculars && !game.armory.current, moving: Math.hypot(w0.forward, w0.side) > 0.6 });
     walker.gesture = emoting.shown;
     // Landing hard on foot jolts the view.
-    if (game.mode === 'foot' && wasAirborne && !game.walker.airborne && !game.walker.swimming) rig.shake.landing(-lastVy);
+    if (game.mode === 'foot' && wasAirborne && !game.walker.airborne && !game.walker.swimming) {
+      rig.shake.landing(-lastVy);
+      // Coming down hard: a thud (specs/10-sound.md#impacts).
+      if (-lastVy > 7) audio.land(Math.min(1, (-lastVy - 7) / 10));
+    }
     wasAirborne = game.walker.airborne;
     lastVy = game.walker.vy;
     if (creator.open) rig.showcase(dt, game);

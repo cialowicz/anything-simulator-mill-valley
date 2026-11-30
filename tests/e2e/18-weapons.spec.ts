@@ -28,6 +28,9 @@ test('fire the pistol at a car, then knock someone over with the bat', async ({ 
   await expect(page.locator('#ammo')).toHaveText('Pistol · 11 / 12');
   const health = await page.evaluate((id) => (window as unknown as { simulator: Sim }).simulator.traffic.cars.find((c) => c.id === id)!.health, carId);
   expect(health).toBeLessThan(before);
+  // The shot, then its bullet clanking off the car (specs/10-sound.md#impacts).
+  const heard = await page.evaluate(() => (window as unknown as { simulator: { audio: { state: { recent: string[] } } } }).simulator.audio.state.recent);
+  expect(heard.slice(-2)).toEqual(['pistol', 'clank']);
 
   // Bat: someone right in front of you goes down.
   await page.keyboard.press('1');

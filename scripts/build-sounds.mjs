@@ -32,6 +32,7 @@
 //   water/                         splashes, swim strokes, and under water
 //   car/                           doors, and engines starting and stopping
 //   fire/                          a vehicle burning
+//   impact/                        ricochets, and a body landing hard
 //
 // Name some sounds after <sources> to rebuild only the ones that start with those names.
 import { execFileSync } from 'node:child_process';
@@ -210,6 +211,15 @@ const sounds = [
   { out: 'engine-off-1', src: 'car/fs384412_turning_off_engine.mp3', at: 0, length: 1.1, rate: other },
   // A vehicle burning (florianreichelt's car on fire), looped, played where the nearest fire is.
   { out: 'loop-fire', src: 'fire/fs563765_fire_auto_car_on_fire.mp3', at: 11, length: 6, rate: other, loop: true },
+  // Bullets striking (specs/10-sound.md#impacts): ricochets (aust_paul, cedarstudios), and a body
+  // landing hard (leonelmail).
+  { out: 'ricochet-1', src: 'impact/fs30932_bullet_ricochet.mp3', at: 0, length: 0.42, rate: other },
+  { out: 'ricochet-2', src: 'impact/fs30932_bullet_ricochet.mp3', at: 0.96, length: 0.42, rate: other },
+  { out: 'ricochet-3', src: 'impact/fs30932_bullet_ricochet.mp3', at: 1.6, length: 0.42, rate: other },
+  { out: 'ricochet-4', src: 'impact/fs148840_ricochet.mp3', at: 0, length: 0.38, rate: other },
+  { out: 'ricochet-5', src: 'impact/fs148827_22_ricochet.mp3', at: 1.83, length: 0.42, rate: other },
+  { out: 'ricochet-6', src: 'impact/fs148827_22_ricochet.mp3', at: 3.92, length: 0.42, rate: other },
+  { out: 'land-1', src: 'impact/fs504626_body_fall_v_hvy_dirt.mp3', at: 0.38, length: 0.6, rate: other },
   // Footsteps, from Pixabay (chosen by ear): running on a hard floor for pavement, and walking
   // on gravel for dirt, grass and sand (its six strongest crunches); each cut before the next lands.
   ...[0.1, 0.663, 1.512, 1.816, 2.415, 2.729].map((t, i) => ({ out: `step-hard-${i + 1}`, src: 'pixabay/thumblegray-running-on-the-floor-359909.mp3', at: t - 0.03, length: 0.26, rate: other })),

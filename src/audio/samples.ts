@@ -43,6 +43,9 @@ export const samples = {
   doorClose: { rate: other, files: variants('door-close', 2) },
   engineStart: { rate: other, files: variants('engine-start', 2) },
   engineOff: { rate: other, files: variants('engine-off', 1) },
+  /** A bullet glancing off the world, and a body landing hard (specs/10-sound.md#impacts). */
+  ricochet: { rate: other, files: variants('ricochet', 6) },
+  land: { rate: other, files: variants('land', 1) },
   /** Going into the water, and a swim stroke (specs/20-water.md). */
   splash: { rate: other, files: variants('splash', 3) },
   stroke: { rate: other, files: variants('stroke', 4) },
@@ -165,6 +168,9 @@ export const sampleCredits = [
   'snakebarney',
   'Caitlin_100',
   'florianreichelt',
+  'aust_paul',
+  'cedarstudios',
+  'leonelmail',
 ];
 
 /** Which footsteps a surface takes; none in water. */
