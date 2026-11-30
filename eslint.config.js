@@ -23,7 +23,7 @@ const bugs = {
 };
 
 export default defineConfig(
-  { ignores: ['dist/**', 'public/**', 'node_modules/**', 'test-results/**', '.cache/**', 'docs/**', 'playwright*-tmp.config.ts'] },
+  { ignores: ['dist/**', 'public/**', 'node_modules/**', 'test-results/**', '.cache/**', 'docs/**', 'playwright*-tmp.config.ts', 'playwright.*.config.ts', '.*-dist/**'] },
   { files: ['**/*.{js,mjs}'], rules: bugs },
   {
     files: ['**/*.ts'],
