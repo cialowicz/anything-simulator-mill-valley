@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  mapTitle,
   knobOffset,
   menuItems,
   stickKeys,
@@ -379,3 +380,12 @@ describe('speedboat challenges', () => {
     expect(touchPrompt('Finished! Dot’s Slalom: 80 points · R to go again')).toBe('Finished! Dot’s Slalom: 80 points · Retry to go again');
   });
 });
+
+describe("the big map's title", () => {
+  // It said "Tab to close" on a touch screen, where there's no Tab key.
+  it('names the key with a keyboard, and the menu button on a touch screen', () => {
+    expect(mapTitle(false)).toBe('MAP · Tab to close');
+    expect(mapTitle(true)).toBe('MAP · ☰ Map to close');
+  });
+});
+

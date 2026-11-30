@@ -60,7 +60,7 @@ The fast-travel buttons, **Start at** and **Directions** list the places in five
   - A bend of 30° or more counts as a turn. Gentler bends count as continuing along the road.
   - The sign shows **↑ Continue on …** when there's nothing to do but follow the road.
   - The last leg shows **Arrive at the trailhead**.
-- **Tab** toggles a big map overlay of the whole map. It shows the route, the places with their names (a name that would cover one already written is left off, its dot still there), and your position and heading. It stays open until you press **Tab** again, or pause: pausing closes it, so it never covers the menu.
+- **Tab** toggles a big map overlay of the whole map. It shows the route, the places with their names (a name that would cover one already written is left off, its dot still there), and your position and heading. It stays open until you press **Tab** again, or pause: pausing closes it, so it never covers the menu. Its title at the top center, clear of the corner panels, says how to close it: "MAP · Tab to close", or on a touch screen "MAP · ☰ Map to close".
 
 ## Map pictures
 
@@ -104,4 +104,5 @@ These checks are unit tests in `tests/unit/navigation.test.ts`, except where mar
 | Minimap picture (e2e, `13-navigation.spec.ts`) | Downtown, the minimap shows the land's colors, not just the water's blue, and no more than 16 tiles are kept. The big map draws the whole map. |
 | Heading up (`minimap-turn.test.ts`) | Heading north, east, south or west, the map turns so that way is up, and the **N** sits at the top, left, bottom or right of the rim, inside the edge. A friend straight ahead is ahead on the turned map, whichever way you face. |
 | Jump to from a vehicle (`simulation.test.ts`) | Driving, fast travel puts you on foot at the place and leaves the car parked where it was, brakes on. From a plane in flight, the plane flies on empty. In a match, jail or a chase you stay put. |
+| Big map title (`touch-layout.test.ts`) | With a keyboard the title reads "MAP · Tab to close"; on a touch screen "MAP · ☰ Map to close". |
 | In the browser (e2e) | Choose a place in **Directions**, then play: the sign shows a turn instruction with a distance. **Tab** opens the big map, and pressing it again closes it. Open it and pause: the big map is gone. Facing east, the minimap's **N** is on its left. In the Maluch, **Jump to** another place: you arrive there on foot, and the Maluch stays behind. |

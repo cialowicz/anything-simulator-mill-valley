@@ -14,7 +14,7 @@ import { turretWeapons } from '../gameplay/turrets';
 import { fighterWeapons } from '../gameplay/missiles';
 import { weaponStats } from '../gameplay/weapons';
 import { heroStats, powerStats } from '../gameplay/heroes';
-import { touchPrompt } from '../controls/touch-layout';
+import { mapTitle, touchPrompt } from '../controls/touch-layout';
 import { Helicopter } from '../physics/helicopter';
 import { Gyro } from '../physics/gyro';
 import { surfaceLabel } from '../physics/world';
@@ -689,10 +689,14 @@ export function createHud(
     g.fill();
     g.stroke();
     g.restore();
+    // Top center, clear of the corner panels; and how to close it on this device.
     g.fillStyle = '#fff';
     g.font = 'bold 13px system-ui';
-    g.textAlign = 'left';
-    g.fillText('MAP · Tab to close', 18, 26);
+    g.textAlign = 'center';
+    g.shadowColor = 'rgba(0, 0, 0, 0.8)';
+    g.shadowBlur = 4;
+    g.fillText(mapTitle(self.touch()), w / 2, 30);
+    g.shadowBlur = 0;
   }
 
   function star(g: CanvasRenderingContext2D, x: number, z: number, r: number) {

@@ -58,7 +58,7 @@ The HUD shows the current objective, with directions and a gold beacon over wher
 - golden acorns found, out of 20
 - discoveries made, out of the total, with the five most recent
 
-**Esc** or **J** closes it. The pause menu has a **New story** button, which asks before starting over: the missions and items start again, and your discoveries and golden acorns stay. A save with something in it out of bounds (a renamed mission, too many kits) keeps everything else.
+**Esc** or **J** closes it, and so does its **Close** button, which stays in view at the bottom while the journal scrolls on a short screen. The pause menu has a **New story** button, which asks before starting over: the missions and items start again, and your discoveries and golden acorns stay. A save with something in it out of bounds (a renamed mission, too many kits) keeps everything else.
 
 ## Saving
 
@@ -83,4 +83,4 @@ These checks are unit tests in `tests/unit/story.test.ts` and `tests/unit/mill-v
 | Dialogue | Every person has lines for every step. Every choice leads to a real line. Lines with your name use it. |
 | Saving | The progress survives a save and load. Broken or unknown saves start fresh. |
 | The prompt and keys (`story.test.ts`, `story-ui.test.ts`) | Beside Mayor Rosa the prompt names her; out of reach, knocked down, or at a car's door that's closer, it doesn't. A held E, Space or Enter is swallowed, with or without answers to pick from. |
-| In the browser (e2e) | Walk up to Mayor Rosa: the prompt names her. Hold **E**: the conversation stays on its first line. Talk to her: the conversation shows and the objective becomes the sightings. The journal opens with **J**. Walking onto a discovery and an acorn counts them. |
+| In the browser (e2e) | Walk up to Mayor Rosa: the prompt names her. On a 360 px tall window the open journal scrolls and its Close button is still inside it. Hold **E**: the conversation stays on its first line. Talk to her: the conversation shows and the objective becomes the sightings. The journal opens with **J**. Walking onto a discovery and an acorn counts them. |
