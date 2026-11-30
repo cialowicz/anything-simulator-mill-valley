@@ -167,7 +167,7 @@ export function escortPoses(game: Simulation, drawn: (id: string) => { position:
   const w = game.wanted;
   if (!w) return [];
   const out: RidePose[] = [];
-  for (const e of [...w.pursuers, ...w.roadblock]) {
+  for (const e of w.cruisers()) {
     const p = vehiclePose(game, e, drawn);
     if (p) out.push(p);
   }
@@ -296,7 +296,8 @@ export class RemoteVehicle {
     return this.damage?.panesBroken ?? 0;
   }
 
-  update(dt: number, p: RidePose, world: PhysicsWorld, eye: { x: number; y: number; z: number }) {
+  /** `now`: the shared clock (the server's, drawn as late as everyone), so lights flash in step on every screen. */
+  update(dt: number, p: RidePose, world: PhysicsWorld, eye: { x: number; y: number; z: number }, now?: number) {
     const spec = specs[this.model];
     this.rig.root.setPosition(p.x, p.y, p.z);
     this.rig.root.setRotation(new Quat(p.q[0], p.q[1], p.q[2], p.q[3]));
@@ -326,7 +327,7 @@ export class RemoteVehicle {
     this.rig.nightLights(true);
     // Brake lamps as they slow down, and while they stand at the wheel.
     this.rig.brakeLights(spec.kind === 'car' && this.brake.update(dt, p.speed));
-    this.flash += dt;
+    this.flash = now ?? this.flash + dt;
     if (this.rig.beacons) {
       const lit = p.siren ? beaconColor(this.flash) : null;
       this.rig.beacons.red.enabled = lit === 'red';
@@ -513,7 +514,7 @@ export class RemotePlayers implements Rides {
         r.walker.setLook(sanitizeHero({ look: player.look ?? {} }).look);
       }
       r.pose = pose;
-      this.place(dt, r, pose, eye);
+      this.place(dt, r, pose, eye, time);
       // A predator's bite shows once; halved or in a hut, there's nobody to draw.
       if (pose.k === 'foot' && pose.bt) {
         if (!this.bitten.has(player.id)) this.onBitten?.(pose, sanitizeHero({ look: player.look ?? {} }).look);
@@ -537,7 +538,7 @@ export class RemotePlayers implements Rides {
     }
   }
 
-  private place(dt: number, r: Remote, p: NetPose, eye: { x: number; y: number; z: number }) {
+  private place(dt: number, r: Remote, p: NetPose, eye: { x: number; y: number; z: number }, time: number) {
     if (p.k === 'foot') {
       this.dropVehicle(r);
       // On horseback: your copy of their horse goes where they have it, them in its saddle.
@@ -623,7 +624,7 @@ export class RemotePlayers implements Rides {
       this.dropVehicle(r);
       r.vehicle = new RemoteVehicle(this.app, key, model, p.paint);
     }
-    r.vehicle.update(dt, p, this.world, eye);
+    r.vehicle.update(dt, p, this.world, eye, time);
     const spec = specs[model];
     const saddle = ridesInView(spec) ? r.vehicle.saddle : null;
     const harness = saddle && spec.kind === 'plane' ? r.vehicle.harness : null;

@@ -7,7 +7,9 @@ import { LobbyClient } from '../../src/net/client';
 import { parseClientMessage } from '../../src/net/protocol';
 import type { FootPose } from '../../src/net/presence';
 import type { TownEffect } from '../../src/net/town-net';
-import { escortBlast, escortHitRules, escortTargets, type DrawnEscort } from '../../src/gameplay/escort-hits';
+import { escortBlast, escortHitRules, escortObstacles, escortTargets, type DrawnEscort } from '../../src/gameplay/escort-hits';
+import { conditionLoss } from '../../src/gameplay/damage';
+import { dt } from './helpers';
 import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
 import { Wanted, roadsFrom, type Cell } from '../../src/gameplay/wanted';
 import { buildEdge, Kind } from '../../src/world/map';
@@ -76,7 +78,51 @@ describe("hitting another player's police", () => {
   });
 });
 
+describe("running into another player's police", () => {
+  it('sends their cruiser the wear of a crash at that speed and a shove away from you, and makes you wanted', () => {
+    const { game, wanted } = town();
+    const sent: { owner: string; vid: string; points: number; push: { x: number; z: number } }[] = [];
+    const drawn: DrawnEscort[] = [{ owner: 'dad', pose: cruiser }];
+    game.others = { obstacles: (x, z, r) => escortObstacles(drawn, x, z, r, (owner, vid, points, push) => void sent.push({ owner, vid, points, push })) };
+    // In the Maluch, 8 m short of the cruiser, at 12 m/s toward it.
+    Object.assign(game.walker, game.entryPoint('maluch', -1));
+    game.interact();
+    const b = game.current!.physics.body;
+    b.position = new V3(0, b.position.y, -50);
+    b.velocity = new V3(0, 0, -12);
+    b.wake();
+    for (let t = 0; t < 1.5 && !sent.length; t += dt) game.step(dt, new Set(['KeyW']));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ owner: 'dad', vid: 'police-chase-1' });
+    expect(sent[0].points).toBeGreaterThan(0);
+    expect(sent[0].points).toBeLessThanOrEqual(conditionLoss(14));
+    expect(sent[0].push.z).toBeLessThan(0);
+    expect(wanted.state).toBe('chase');
+  });
+
+  it('does nothing to it at a nudge', () => {
+    const sent: unknown[] = [];
+    const [box] = escortObstacles([{ owner: 'dad', pose: cruiser }], 0, -60, 10, () => void sent.push(1));
+    box.onHit({ x: 0, z: -55 }, 1);
+    expect(sent).toHaveLength(0);
+  });
+});
+
 describe('your cruisers, hit on another device', () => {
+  it('stay in your updates while they leave, and can still be hit', () => {
+    const { game, wanted } = town();
+    wanted.startChase(game);
+    const car = wanted.pursuers[0];
+    // Wrecked right beside you: it drops out of the chase but is still there until it's out of your sight.
+    const b = car.physics.body;
+    b.position = new V3(game.walker.x + 8, b.position.y, game.walker.z);
+    car.burnt = true;
+    for (let t = 0; t < 0.5; t += dt) game.step(dt, new Set());
+    expect(wanted.pursuers).not.toContain(car);
+    expect(wanted.cruisers()).toContain(car);
+    expect(game.hitEscort(car.id, 10, { x: 0, z: 0 })).toBe(true);
+  });
+
   it('wear down and shove, then burn once they have had enough; a made-up one is ignored', () => {
     const { game, wanted } = town();
     wanted.startChase(game);

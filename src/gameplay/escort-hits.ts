@@ -3,9 +3,11 @@
 // (specs/31-multiplayer.md#one-town-for-everyone).
 import { poseFootprint } from './town';
 import { blastDistance, falloff, type BlastPower } from './explosions';
+import { conditionLoss } from './damage';
 import { specs, type ModelId } from './vehicles';
 import type { Target } from './simulation';
-import type { V3 } from '../physics/math';
+import { V3 } from '../physics/math';
+import type { KinematicBox } from '../physics/vehicle';
 import type { RidePose } from '../net/presence';
 
 /** One of another player's chasing cruisers (or their roadblock), where it's drawn here. */
@@ -56,4 +58,34 @@ export function escortBlast(list: readonly DrawnEscort[], point: V3, power: Blas
     caught = true;
   }
   return caught;
+}
+
+/**
+ * Their cruisers within `radius` of (x, z) as solid moving boxes. Running into one sends it
+ * the wear a crash at that speed does (as to your own car) and a shove away from you, and is
+ * attacking the police.
+ */
+export function escortObstacles(list: readonly DrawnEscort[], x: number, z: number, radius: number, send: CopHit) {
+  const out: (KinematicBox & { onHit: (from?: { x: number; z: number }, impact?: number) => void; police: true })[] = [];
+  for (const { owner, pose } of list) {
+    const spec = specs[pose.model as ModelId];
+    if (!spec || !pose.vid || Math.hypot(pose.x - x, pose.z - z) > radius + spec.length) continue;
+    const vid = pose.vid;
+    const forward = new V3(-Math.sin(pose.yaw), 0, -Math.cos(pose.yaw));
+    out.push({
+      circles: poseFootprint(pose.model as ModelId, pose.x, pose.y, pose.z, pose.yaw),
+      velocity: forward.scale(pose.speed),
+      police: true,
+      onHit: (from, impact = 0) => {
+        const points = conditionLoss(impact);
+        if (points <= 0) return;
+        const dx = pose.x - (from?.x ?? pose.x),
+          dz = pose.z - (from?.z ?? pose.z);
+        const d = Math.hypot(dx, dz) || 1;
+        const shove = Math.min(20, impact * 0.5);
+        send(owner, vid, points, { x: (dx / d) * shove, z: (dz / d) * shove });
+      },
+    });
+  }
+  return out;
 }

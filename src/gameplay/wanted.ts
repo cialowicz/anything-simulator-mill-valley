@@ -410,6 +410,11 @@ export class Wanted {
   roadblock: VehicleEntry[] = [];
   /** Cruisers going off duty once you can't see them. */
   private leaving: VehicleEntry[] = [];
+
+  /** Every cruiser of this chase still about: chasing, in the roadblock, or leaving (others see them all until they go). */
+  cruisers(): VehicleEntry[] {
+    return [...this.pursuers, ...this.roadblock, ...this.leaving];
+  }
   private drivers = new Map<VehicleEntry, Driver>();
   /** Seconds into the chase. */
   chaseTime = 0;

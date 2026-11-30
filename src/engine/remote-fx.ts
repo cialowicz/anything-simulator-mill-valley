@@ -3,12 +3,11 @@
 // a little in the past, as the players themselves are drawn. Only seen and heard: what it does
 // to the town is the server's, and to you, a match's. See
 // specs/31-multiplayer.md#what-everyone-sees-and-hears.
-import type { DrawnEscort } from '../gameplay/escort-hits';
+import { escortObstacles, type CopHit, type DrawnEscort } from '../gameplay/escort-hits';
 import type { AppBase } from 'playcanvas';
 import { V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import type { KinematicBox } from '../physics/vehicle';
-import { poseFootprint } from '../gameplay/town';
 import { specs, type ModelId } from '../gameplay/vehicles';
 import type { Shot } from '../gameplay/simulation';
 import type { LobbyClient } from '../net/client';
@@ -130,7 +129,7 @@ export class RemoteFx {
       }
       if (!drawn) this.escorts.set(key, (drawn = { vehicle: new RemoteVehicle(this.app, look, model, pose.paint), pose, owner: e.owner }));
       drawn.pose = pose;
-      drawn.vehicle.update(dt, pose, this.world, eye);
+      drawn.vehicle.update(dt, pose, this.world, eye, time);
     }
     for (const [key, e] of this.escorts)
       if (!seen.has(key)) {
@@ -144,16 +143,12 @@ export class RemoteFx {
     return [...this.escorts.values()].map(({ owner, pose }) => ({ owner, pose }));
   }
 
-  /** The chase cars near (x, z), solid like other players' vehicles. */
+  /** Sends a bump on another player's chase car to them: `points` of wear and a shove. */
+  onEscortHit?: CopHit;
+
+  /** The chase cars near (x, z), solid like other players' vehicles: running into one hurts it, and is attacking the police. */
   obstacles(x: number, z: number, radius: number): KinematicBox[] {
-    const out: KinematicBox[] = [];
-    for (const { pose: p } of this.escorts.values()) {
-      const spec = specs[p.model as ModelId];
-      if (!spec || Math.hypot(p.x - x, p.z - z) > radius + spec.length) continue;
-      const forward = new V3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
-      out.push({ circles: poseFootprint(p.model as ModelId, p.x, p.y, p.z, p.yaw), velocity: forward.scale(p.speed) });
-    }
-    return out;
+    return escortObstacles(this.drawnEscorts(), x, z, radius, (owner, vid, n, push) => this.onEscortHit?.(owner, vid, n, push));
   }
 
   /** The chase cars with their sirens on, for the town's sirens. */

@@ -3583,7 +3583,7 @@ export class Simulation {
    */
   hitEscort(vid: string, points: number, push: { x: number; z: number }) {
     const w = this.wanted;
-    const e = w ? [...w.pursuers, ...w.roadblock].find((c) => c.id === vid) : undefined;
+    const e = w ? w.cruisers().find((c) => c.id === vid) : undefined;
     if (!e) return false;
     this.wear(e, points);
     const b = e.physics.body;
@@ -5052,7 +5052,7 @@ export class Simulation {
         ...(this.others?.obstacles(b.position.x, b.position.z, 12) ?? []),
       ];
       const tank = crushes(c.spec) && this.moving(c);
-      for (const box of boxes as (KinematicBox & { onHit?: (from?: { x: number; z: number }) => void; police?: boolean; crushed?: boolean; crush?: () => void })[]) {
+      for (const box of boxes as (KinematicBox & { onHit?: (from?: { x: number; z: number }, impact?: number) => void; police?: boolean; crushed?: boolean; crush?: () => void })[]) {
         // A tank on the move drives over the town's smaller cars, and through what's left of them.
         if (tank && box.crush) {
           if (box.crushed) continue;
@@ -5064,7 +5064,7 @@ export class Simulation {
           }
         }
         const impact = Vehicle.collide(c.physics, box);
-        if (impact > 0.5) box.onHit?.(b.position);
+        if (impact > 0.5) box.onHit?.(b.position, impact);
         if (impact > 2 && box.police) this.offense('police');
         this.frameImpact = Math.max(this.frameImpact, impact);
       }
