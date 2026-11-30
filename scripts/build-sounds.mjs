@@ -33,6 +33,7 @@
 //   car/                           doors, and engines starting and stopping
 //   fire/                          a vehicle burning
 //   impact/                        ricochets, and a body landing hard
+//   horse/                         a horse trotting, whinnying and snorting
 //
 // Name some sounds after <sources> to rebuild only the ones that start with those names.
 import { execFileSync } from 'node:child_process';
@@ -224,10 +225,21 @@ const sounds = [
   // on gravel for dirt, grass and sand (its six strongest crunches); each cut before the next lands.
   ...[0.1, 0.663, 1.512, 1.816, 2.415, 2.729].map((t, i) => ({ out: `step-hard-${i + 1}`, src: 'pixabay/thumblegray-running-on-the-floor-359909.mp3', at: t - 0.03, length: 0.26, rate: other })),
   ...[5.52, 7.66, 8.24, 9.44, 10.84, 15.02].map((t, i) => ({ out: `step-soft-${i + 1}`, src: 'pixabay/blendertimer-person-walking-on-gravel-loop-528372.mp3', at: t - 0.03, length: 0.35, rate: other })),
-  // A horse, from Pixabay (chosen by ear): single hoofbeats for a walk or trot, and whole
-  // gallop strides (three beats, near together) for a gallop.
-  ...[2.489, 2.983, 3.382, 4.195].map((t, i) => ({ out: `hoof-${i + 1}`, src: 'pixabay/tanweraman-horse-running-hq-247600.mp3', at: t - 0.03, length: 0.16, rate: other })),
+  // A horse: single hoofbeats for a walk or trot, the cleanest of a trot on a rural road (Oscar
+  // de Ávila) and of a clip-clop downhill (swiftoid), all CC0 (the gallop's own beats carried its
+  // breathing with them); and from Pixabay
+  // (chosen by ear) whole gallop strides (three beats, near together) for a gallop.
+  ...[38.09, 47.02, 49.9, 51.04].map((t, i) => ({ out: `hoof-${i + 1}`, src: 'horse/fs139325_trotting_horse_rural_road.mp3', at: t - 0.02, length: 0.15, rate: other })),
+  ...[6.5, 9.89].map((t, i) => ({ out: `hoof-${i + 5}`, src: 'horse/fs182504_horse_clip_clopping_downhill.mp3', at: t - 0.02, length: 0.15, rate: other })),
   ...[4.939, 5.742, 6.55, 7.368].map((t, i) => ({ out: `gallop-${i + 1}`, src: 'pixabay/tanweraman-horse-running-hq-247600.mp3', at: t - 0.03, length: 0.75, rate: other })),
+  // Now and then while you ride, the horse whinnies (foxen10, shadoWisp) or snorts (bruno.auzet,
+  // o_ciz), all CC0.
+  { out: 'whinny-1', src: 'horse/fs149024_horse_whinny.mp3', at: 3.55, length: 1.95, rate: other },
+  { out: 'whinny-2', src: 'horse/fs269571_horse_neigh_shortened.mp3', at: 0, length: 1.45, rate: other },
+  { out: 'snort-1', src: 'horse/fs538697_horse_snort.mp3', at: 0.15, length: 0.6, rate: other },
+  { out: 'snort-2', src: 'horse/fs538697_horse_snort.mp3', at: 5.1, length: 0.55, rate: other },
+  { out: 'snort-3', src: 'horse/fs538697_horse_snort.mp3', at: 7.8, length: 0.7, rate: other },
+  { out: 'snort-4', src: 'horse/fs475483_horse_snort_3.mp3', at: 0, length: 0.45, rate: other },
 ];
 
 /** Cuts a sound from just before its onset, fades it in and out, and levels its peak to -1 dBFS. */

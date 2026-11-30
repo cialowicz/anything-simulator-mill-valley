@@ -237,6 +237,7 @@
   - Getting into a car opens and shuts its door and starts its engine; getting out switches it off and shuts the door behind you.
   - Fires roar and crackle where they burn: burning vehicles and burning ground.
   - Impacts: bullets clank on cars, thud on people and monsters and now and then ricochet off the world; you grunt when hurt and land hard with a thud.
+  - A ridden horse walks and trots on clean recorded hoofbeats (the gallop recording's carried its breathing along, repeating), and now and then snorts or whinnies at random.
 
 ## In progress
 

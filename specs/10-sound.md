@@ -112,7 +112,8 @@ These sounds are CC0 or public-domain recordings, credited in [ASSET_CREDITS.md]
 | Glass and debris | A glass panel shattering and a pane breaking; debris and scrap metal falling | 2 + 2 |
 | Knocked-over pole | qubodup's metal impacts | 3 |
 | Footsteps | Running on a hard floor (thumblegray) for pavement, and walking on gravel (blendertimer) for dirt, grass, sand and mud, each step cut before the next lands (Pixabay) | 6 + 6 |
-| Hoofbeats | A horse running (tanweraman, Pixabay): single beats at a walk or trot, and at a gallop a whole stride (three beats, near together) once every 6.5 m | 4 + 4 |
+| Hoofbeats | At a walk or trot, single clean beats from a trot on a rural road (Oscar de Ávila) and a clip-clop downhill (swiftoid); at a gallop, a whole stride (three beats, near together) once every 6.5 m, from a horse running (tanweraman, Pixabay) | 6 + 4 |
+| The horse you ride | Now and then, at random every 12–35 s of riding: a snort (bruno.auzet, o_ciz) or, a quarter of the time, a whinny (foxen10, shadoWisp) | 4 + 2 |
 | Water | Going in: qubodup's splash and two takes of Nox_Sound's jump into water, louder and a touch lower the harder you hit (from a 10 m/s fall, full). Swimming at the surface: a stroke every 1.6 m, from a length of a pool (tbsounddesigns) | 3 + 4 |
 | Getting in and out | A car door's handle (RutgerMuller) and slam (monotraum, ninebilly); an engine cranking and catching (RutgerMuller, snakebarney) and switched off (Caitlin_100) | 1 + 2 + 2 + 1 |
 | Fire | A car on fire (florianreichelt), looped | 1 |
@@ -169,6 +170,7 @@ These checks are unit tests in `tests/unit/sound.test.ts`, `tests/unit/engine-ds
 | Gear turned around (`sound-system.test.ts`) | Turning the gear around a second into a 4 s swing cuts the first whine off within 0.2 s, and the new whine runs its own time. |
 | Guns handled (`sound-system.test.ts`) | A reload plays the magazine change, or the pump on a shotgun. A shotgun shot plays its pump 0.25–0.6 s later; a pistol shot plays only the shot. |
 | Hoofbeats (`sound-system.test.ts`) | At a walk or trot a hoofbeat is a single beat; at a gallop, a whole stride. |
+| The horse's calls (`horse-voice.test.ts`, `sound-system.test.ts`) | Riding 20 minutes, the horse calls between 1200/35 and 1200/12 times, never closer than 12 s apart, with fewer whinnies than snorts but some; not ridden, it never does. Each call plays its own recording. |
 | Ambience (`sound.test.ts`) | In a park at noon birds sing and no crickets; at midnight crickets and no birds; rain halves both or more; a busy town hums more than twice as loud as a quiet one, over fewer birds; an open shore breaks surf and inland has none; a closed vehicle muffles it to a third or less; under water only the deep's murmur plays; paused, at zero volume or with nothing known of the surroundings it's silent. |
 | Where you are (`surroundings.test.ts`) | On an open shore the surf is near full, on a sheltered bay under half that, and inland none; 40 m up a beach it's still full. Six cars within 250 m make the town half busy, thirty make it full, and cars 400 m off don't count. |
 | Ambience in the browser (e2e) | All four loops load. Downtown by day birds sing and the town hums, with no surf; 10 m up the sand at Stinson Beach the surf breaks; chosen night, crickets chirp and the birds are quiet. |

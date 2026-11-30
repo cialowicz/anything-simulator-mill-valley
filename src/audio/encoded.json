@@ -233,19 +233,27 @@
       "pad": 0
     },
     "hoof-1.mp3": {
-      "length": 3528,
+      "length": 3308,
       "pad": 0
     },
     "hoof-2.mp3": {
-      "length": 3528,
+      "length": 3308,
       "pad": 0
     },
     "hoof-3.mp3": {
-      "length": 3528,
+      "length": 3308,
       "pad": 0
     },
     "hoof-4.mp3": {
-      "length": 3528,
+      "length": 3308,
+      "pad": 0
+    },
+    "hoof-5.mp3": {
+      "length": 3308,
+      "pad": 0
+    },
+    "hoof-6.mp3": {
+      "length": 3308,
       "pad": 0
     },
     "howl-1.mp3": {
@@ -460,6 +468,22 @@
       "length": 10143,
       "pad": 0
     },
+    "snort-1.mp3": {
+      "length": 13230,
+      "pad": 0
+    },
+    "snort-2.mp3": {
+      "length": 12128,
+      "pad": 0
+    },
+    "snort-3.mp3": {
+      "length": 15435,
+      "pad": 0
+    },
+    "snort-4.mp3": {
+      "length": 9923,
+      "pad": 0
+    },
     "splash-1.mp3": {
       "length": 33075,
       "pad": 0
@@ -574,6 +598,14 @@
     },
     "vulcan-tail-1.mp3": {
       "length": 35280,
+      "pad": 0
+    },
+    "whinny-1.mp3": {
+      "length": 42998,
+      "pad": 0
+    },
+    "whinny-2.mp3": {
+      "length": 28383,
       "pad": 0
     },
     "yelp-1.mp3": {
