@@ -132,7 +132,11 @@ export class ChallengeRenderer {
     private readonly app: AppBase,
     private readonly world: MillValley,
     private readonly activities: Activities,
-  ) {}
+  ) {
+    // The landing target lets go of its copy of the geometry, so after a graphics reset it's
+    // gone: drop what's drawn, and the next frame draws the course afresh from the run.
+    app.graphicsDevice.on('devicerestored', () => this.clear());
+  }
 
   private mesh(key: string, build: () => MeshData) {
     let m = this.meshes.get(key);
