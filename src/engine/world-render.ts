@@ -33,6 +33,7 @@ import { Forest, treeKinds, type TreeKind } from '../world/trees';
 import { hash } from '../world/trees';
 import { carModel, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
 import { glowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, night, poolMaterial, toMesh, windowMaterial } from './meshes';
+import { ChunkOrder } from './chunk-order';
 import { SwitchedLights } from './night-lights';
 import { FarView } from './far-view';
 import { LitWindows } from '../world/lit-windows';
@@ -124,6 +125,8 @@ function placed(mesh: MeshData, x: number, y: number, z: number, yaw: number, sc
 export class WorldRenderer {
   readonly root = new Entity('Mill Valley');
   private chunks: Chunk[] = [];
+  /** The chunks nearest first, sorted again only once the camera has moved (see `ChunkOrder`). */
+  private order = new ChunkOrder(this.chunks);
   private treeMeshes = new Map<string, Mesh>();
   private sky: Entity;
   private skyMaterial!: StandardMaterial;
@@ -303,9 +306,7 @@ export class WorldRenderer {
     const q = this.quality;
     // Distance to a chunk's nearest corner, roughly: its center less half its diagonal.
     const half = CHUNK_CELLS * this.world.terrain.cell * Math.SQRT1_2;
-    const ranked = this.chunks
-      .map((c) => ({ c, d: Math.max(0, Math.hypot(c.center.x - camera.x, c.center.z - camera.z) - half) }))
-      .sort((a, b) => a.d - b.d);
+    const ranked = this.order.around(camera);
     let work = 0;
     // Past the roads built around you, the far view's ground has them painted on.
     for (const c of this.chunks) {
@@ -314,7 +315,8 @@ export class WorldRenderer {
       const want = (!c.detail && this.far.groundFor(c.center)) || lowPolyMaterial();
       if (instance.material !== want) instance.material = want;
     }
-    for (const { c, d } of ranked) {
+    for (const c of ranked) {
+      const d = Math.max(0, Math.hypot(c.center.x - camera.x, c.center.z - camera.z) - half);
       // Full 5 m detail close by, 10 m to the edge of the detail radius, 40 m beyond.
       c.wanted = d < q.fineTerrain ? 1 : d < q.detail ? 2 : 8;
       if (c.lod !== c.wanted && (work < budget || !c.terrain)) {

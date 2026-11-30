@@ -472,3 +472,35 @@ test('nothing that casts the sun’s shadows spreads across the map', async ({ p
   });
   expect(wide).toEqual([]);
 });
+
+// The overlay canvas over the game (hurt flash, binoculars, crosshairs, flight aim) was cleared
+// every frame, even with nothing on it, so it was redrawn every frame for nothing.
+test('the overlay is cleared only after something was drawn on it, and still shows the crosshair', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await page.addInitScript(() => {
+    const clear = CanvasRenderingContext2D.prototype.clearRect;
+    const counts = { overlay: 0 };
+    (window as unknown as { overlayClears: typeof counts }).overlayClears = counts;
+    CanvasRenderingContext2D.prototype.clearRect = function (...args: Parameters<typeof clear>) {
+      if (this.canvas.id === 'overlay') counts.overlay++;
+      return clear.apply(this, args);
+    };
+  });
+  await startPlaying(page, browserName);
+  await advanceTime(page, 500);
+  const clears = () => page.evaluate(() => (window as unknown as { overlayClears: { overlay: number } }).overlayClears.overlay);
+  // On foot with nothing in hand, nothing is drawn, so nothing is cleared.
+  const before = await clears();
+  await advanceTime(page, 1000);
+  expect(await clears()).toBe(before);
+  // A pistol in hand: the crosshair is drawn, and cleared each frame to be drawn again.
+  await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.armory.select('pistol'));
+  await advanceTime(page, 1000);
+  expect(await clears()).toBeGreaterThan(before + 10);
+  // Put away, the last crosshair is cleared off, then no more.
+  await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.armory.select(null));
+  await advanceTime(page, 300);
+  const after = await clears();
+  await advanceTime(page, 1000);
+  expect(await clears()).toBe(after);
+});

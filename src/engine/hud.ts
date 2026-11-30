@@ -905,6 +905,8 @@ export function createHud(
     octx.lineWidth = 2;
   }
 
+  /** Whether anything was drawn on the overlay last frame: cleared only then, not every frame for nothing. */
+  let overlayDrawn = true;
   /** Aim circle and nose marker for mouse flying. Call every frame. */
   function reticle() {
     const plane = game.plane;
@@ -916,12 +918,14 @@ export function createHud(
       overlay.height = Math.round(h * dpr);
     }
     octx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    octx.clearRect(0, 0, w, h);
+    if (overlayDrawn) octx.clearRect(0, 0, w, h);
+    overlayDrawn = false;
     // Paused, the big map closes so it never covers the menu (the binoculars go down with the pause).
     if (game.paused && !bigmap.hidden) bigmap.hidden = true;
     // A red flash around the edges when hurt, and a dim screen while knocked out.
     const since = game.time - game.lastHurt;
     if (since < 0.7 || game.knockedOut > 0) {
+      overlayDrawn = true;
       const strength = game.knockedOut > 0 ? 0.55 : 0.45 * (1 - since / 0.7);
       const glow = octx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.max(w, h) * 0.75);
       glow.addColorStop(0, 'rgba(160, 20, 10, 0)');
@@ -937,6 +941,7 @@ export function createHud(
     }
     // Through binoculars: two overlapping round views in black, and the zoom.
     if (game.binoculars && game.mode === 'foot') {
+      overlayDrawn = true;
       const r = Math.min(h * 0.46, w * 0.27);
       const cx = w / 2,
         cy = h / 2,
@@ -966,6 +971,7 @@ export function createHud(
     const gunner = game.current?.spec;
     const aimingTurret = Boolean(gunner && gunOf(gunner)) && game.mode === game.current?.id;
     if (((game.armory.current || game.aimingPower) && !game.binoculars && (game.mode === 'foot' || game.rider) && !game.helpless && !game.paused) || (aimingTurret && !game.paused)) {
+      overlayDrawn = true;
       const cx = w / 2,
         cy = h / 2;
       octx.strokeStyle = 'rgba(255,255,255,0.92)';
@@ -997,6 +1003,7 @@ export function createHud(
     // An armed car: a ring 40 m down its line of fire.
     const car = game.current;
     if (car?.loadout?.weapon && game.mode === car.id && !game.paused) {
+      overlayDrawn = true;
       const b = car.physics.body;
       const f = b.forward;
       const x = b.position.x + f.x * 40,
@@ -1018,6 +1025,7 @@ export function createHud(
       }
     }
     if (!plane || plane.crashed || game.paused) return;
+    overlayDrawn = true;
     const b = plane.body;
     const aim = game.aim;
     const at = (dx: number, dy: number, dz: number) => project(b.position.x + dx * 800, b.position.y + dy * 800, b.position.z + dz * 800);
