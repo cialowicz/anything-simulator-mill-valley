@@ -1088,7 +1088,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       if (elapsed - (runOver.get(o.id) ?? -Infinity) < 1) continue;
       if (!circles.some((c) => Math.hypot(c.x - o.x, c.z - o.z) < c.radius + 0.4 && o.y < c.y1 && o.y + 1.8 > c.y0)) continue;
       runOver.set(o.id, elapsed);
-      client.send({ t: 'pvp', to: o.id, n: Math.min(200, Math.round(12 * (speed - 4))), push: [clamp(v.x, -50, 50), clamp(v.z, -50, 50)], w: 'runover' });
+      client.send({ t: 'hit', to: o.id, on: 'player', n: Math.min(200, Math.round(12 * (speed - 4))), push: [clamp(v.x, -50, 50), clamp(v.z, -50, 50)], w: 'runover' });
     }
   };
   // Riding along in others' vehicles, and others riding in yours.

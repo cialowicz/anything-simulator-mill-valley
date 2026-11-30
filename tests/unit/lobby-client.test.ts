@@ -22,16 +22,20 @@ describe('hits on other players in a match', () => {
     for (let i = 0; i < 12; i++) c.pvp('p3', 25, [0, 5], 'vehicle');
     c.pvp('p2', 34, [3, 0], 'bat');
     expect(sent).toHaveLength(0);
+    // And one on another player's chasing cruiser, the same way.
+    c.cop('p3', 'police-chase-2', 10, [1, 0]);
+    c.cop('p3', 'police-chase-2', 10, [1, 0]);
     c.sendPose(standing);
-    const hits = sent.filter((m) => m.t === 'pvp');
+    const hits = sent.filter((m) => m.t === 'hit');
     expect(hits).toEqual([
-      { t: 'pvp', to: 'p2', n: 150, push: [6, 0], w: 'vehicle' },
-      { t: 'pvp', to: 'p3', n: 200, push: [0, 50], w: 'vehicle' },
-      { t: 'pvp', to: 'p2', n: 34, push: [3, 0], w: 'bat' },
+      { t: 'hit', to: 'p2', on: 'player', n: 150, push: [6, 0], w: 'vehicle' },
+      { t: 'hit', to: 'p3', on: 'player', n: 200, push: [0, 50], w: 'vehicle' },
+      { t: 'hit', to: 'p2', on: 'player', n: 34, push: [3, 0], w: 'bat' },
+      { t: 'hit', to: 'p3', on: 'cruiser', vid: 'police-chase-2', n: 20, push: [2, 0] },
     ]);
     // Sent once.
     sent.length = 0;
     c.sendPose(standing);
-    expect(sent.filter((m) => m.t === 'pvp')).toHaveLength(0);
+    expect(sent.filter((m) => m.t === 'hit')).toHaveLength(0);
   });
 });

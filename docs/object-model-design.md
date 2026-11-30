@@ -56,7 +56,7 @@ same actions, animation, sounds and lights at the same moment. Nothing here is b
 - **Each kind's `damage(points, push, from)` is its own** (vehicles wear, fire, explode; coyotes lose health and are defeated; people are knocked over with no health), but it's reached one way.
 - **Collisions** become hits too: your vehicle bumping another player's police car, or their car, sends a hit with the impact's points, like a crash on your own.
 - **Prediction:** the hitting device shows the hit at once (as today for people), against the true health, until the owner's state arrives (0.6 s).
-- Today's `hit`, `struck`, `bump`, `crush`, `pvp` and `cop` messages fold into this one as their kinds move over.
+- **As built (2026-11-30):** one route per kind of owner. Hits on the server's things go as town events (`hit`, routed by kind, predicted). Hits on what another player's device runs (them in a match, their chasing cruiser) go as one `hit` message the server checks per target and passes on (it replaced `pvp` and `cop`). Collisions (`struck`, `bump`, `crush`) stay their own: they carry velocities and different rules.
 
 ## Presentation: derived, same everywhere
 

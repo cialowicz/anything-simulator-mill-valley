@@ -125,30 +125,26 @@ export class LobbyClient {
    * on that player with that weapon (a fast gun sent each round past the server's limit).
    */
   pvp(to: string, n: number, push: [number, number], w: string) {
-    const key = to + '|' + w;
+    this.hit({ to, on: 'player', w }, n, push);
+  }
+
+  /** A hit on another player's chasing cruiser `vid` in the shared town: the same, summed for that cruiser. */
+  cop(to: string, vid: string, n: number, push: [number, number]) {
+    this.hit({ to, on: 'cruiser', vid }, n, push);
+  }
+
+  /** Hits on what other players' devices run, waiting for the next pose, summed by target. */
+  private hits = new Map<string, { to: string; on: 'player' | 'cruiser'; vid?: string; w?: string; n: number; push: [number, number] }>();
+
+  private hit(target: { to: string; on: 'player'; w: string } | { to: string; on: 'cruiser'; vid: string }, n: number, push: [number, number]) {
+    const key = `${target.to}|${target.on}|${target.on === 'player' ? target.w : target.vid}`;
     const h = this.hits.get(key);
     if (h) {
       h.n += n;
       h.push[0] += push[0];
       h.push[1] += push[1];
-    } else this.hits.set(key, { to, n, push: [push[0], push[1]], w });
+    } else this.hits.set(key, { ...target, n, push: [push[0], push[1]] });
   }
-  private hits = new Map<string, { to: string; n: number; push: [number, number]; w: string }>();
-
-  /**
-   * A hit on another player's chasing cruiser `vid` in the shared town: it goes out with the
-   * next pose, summed with the others on that cruiser.
-   */
-  cop(to: string, vid: string, n: number, push: [number, number]) {
-    const key = to + '|' + vid;
-    const h = this.copHits.get(key);
-    if (h) {
-      h.n += n;
-      h.push[0] += push[0];
-      h.push[1] += push[1];
-    } else this.copHits.set(key, { to, vid, n, push: [push[0], push[1]] });
-  }
-  private copHits = new Map<string, { to: string; vid: string; n: number; push: [number, number] }>();
 
   /** Something you did to the shared town: it goes out with the next pose. */
   townEvent(e: TownEvent) {
@@ -163,10 +159,12 @@ export class LobbyClient {
     this.riding = p.k === 'seat' ? p.of : null;
     this.send({ t: 'pose', ...fitPose(p, extras.fx ?? [], extras.rockets ?? [], extras.escorts ?? [], extras.cast ?? undefined) });
     const cut = (v: number, max: number) => Math.max(-max, Math.min(max, v));
-    for (const h of this.hits.values()) this.send({ t: 'pvp', to: h.to, n: Math.min(200, h.n), push: [cut(h.push[0], 50), cut(h.push[1], 50)], w: h.w });
+    for (const h of this.hits.values()) {
+      const push: [number, number] = [cut(h.push[0], 50), cut(h.push[1], 50)];
+      if (h.on === 'player') this.send({ t: 'hit', to: h.to, on: 'player', n: Math.min(200, h.n), push, w: h.w! });
+      else this.send({ t: 'hit', to: h.to, on: 'cruiser', vid: h.vid!, n: Math.min(1000, h.n), push });
+    }
     this.hits.clear();
-    for (const h of this.copHits.values()) this.send({ t: 'cop', to: h.to, vid: h.vid, n: Math.min(1000, h.n), push: [cut(h.push[0], 50), cut(h.push[1], 50)] });
-    this.copHits.clear();
     const list = this.outbox.flush(this.local());
     if (list.length) this.send({ t: 'town', list });
     // Snapshots come one at a time, each after the last was taken in: with none for a second
