@@ -62,6 +62,8 @@ export interface CarNet {
   cr?: 1;
   /** Seconds left webbed over (specs/37-superheroes.md). */
   wb?: number;
+  /** Its health, once it's been damaged (full when left out), so a device's own hit counts against the real number. */
+  hp?: number;
 }
 
 export interface PersonNet {
