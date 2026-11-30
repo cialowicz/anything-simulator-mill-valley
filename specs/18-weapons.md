@@ -56,7 +56,7 @@ On a bicycle, a motorcycle (the scooter too) or a horse you can shoot with one h
 - A crosshair marks the center of the screen while you hold a gun. The weapon panel shows its name and ammunition, for example **Pistol · 9 / 12**, or **Reloading…**.
 - Your character holds the weapon in both hands, posed by [arm IK](33-animation.md#holding-weapons-phase-1): the bat over the right shoulder until it swings, the pistol out in front, the long guns with the butt in the shoulder, and the RPG resting on the right shoulder with both hands on its grips. The gun points along your aim, and legs keep walking and running.
 - Each shot has a muzzle flash, a brief bright tracer line and a puff of dust or sparks where it lands. A hit person or animal shows a white "pow" puff.
-- Each gun has its own [recorded shot](10-sound.md#recorded-sounds): a pistol crack, a shotgun boom, a rifle crack with a long tail. The bat whooshes and thwacks, and reloading clicks.
+- Each gun has its own [recorded shot](10-sound.md#recorded-sounds): a 9 mm pistol's crack, a pump shotgun's boom and then its pump worked, an M1 Garand's crack with a long tail. The bat whooshes and thwacks. A reload changes the magazine (a shotgun works its pump instead), and clicks as it ends.
 
 ## Acceptance checks
 

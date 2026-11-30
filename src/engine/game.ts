@@ -1197,8 +1197,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       else lastSwing = elapsed;
     }
     game.swings.length = 0;
+    // A reload starts with the magazine (or the shotgun's pump), and ends with a click.
     const reloading = game.armory.reloading > 0;
-    if (reloading !== wasReloading) audio.click();
+    if (reloading && !wasReloading && game.armory.current) audio.reload(game.armory.current);
+    else if (reloading !== wasReloading) audio.click();
     wasReloading = reloading;
   };
   const hold = () => {
@@ -1418,13 +1420,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       state.speed = w.swimming || w.airborne ? 0 : w.speed;
       state.fall = w.tumble ? w.tumble.velocity.length() : Math.max(0, -w.vy);
       state.jetpack = game.jetpack?.worn ? game.jetpack.pack.thrust / jetpackRules.full : 0;
-      // On horseback, hoofbeats instead of footsteps, quicker as it gallops.
+      // On horseback, hoofbeats instead of footsteps, quicker as it goes; at a gallop, a whole
+      // stride's beats once a stride (about 6.5 m).
       const ridden = game.horses?.riding;
       if (ridden && !game.paused && !w.airborne && Math.abs(ridden.speed) > 0.5) {
-        hoofDistance += Math.abs(ridden.speed) * dt;
-        if (hoofDistance >= 0.55 + Math.abs(ridden.speed) * 0.08) {
+        const pace = Math.abs(ridden.speed);
+        const galloping = pace > 7;
+        hoofDistance += pace * dt;
+        if (hoofDistance >= (galloping ? 6.5 : 0.55 + pace * 0.08)) {
           hoofDistance = 0;
-          audio.hoof(game.surface, Math.abs(ridden.speed) > 7);
+          audio.hoof(game.surface, galloping);
         }
       }
       // A tap per step.

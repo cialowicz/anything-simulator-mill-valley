@@ -80,10 +80,11 @@ These sounds are CC0 or public-domain recordings, credited in [ASSET_CREDITS.md]
 
 | Sound | Recordings | Variants |
 | --- | --- | --- |
-| Pistol | Walther PPQ 9mm and Colt 1911 .45, from The Free Firearm Sound Library | 3 |
-| Shotgun | Benelli Nova and Mossberg 190, from the same library | 2 |
-| Rifle | Tikka T3 .30-06, from the same library | 2 |
-| Car machine guns | AK-47 single shots, cut short, from the same library | 2 |
+| Pistol | A 9 mm pistol shot (Pixabay), at three pitches | 3 |
+| Shotgun | Two shots of a pump shotgun (Pixabay), each followed 0.38 s later by its pump being worked | 2 |
+| Rifle | An M1 Garand (Pixabay), at two pitches | 2 |
+| Reload | A magazine changed (dragon-studio), or for the shotgun its pump worked, as a reload starts; a click as it ends | 1 + 1 |
+| Car machine guns | The last shot of an AR-15's burst, with its tail (Pixabay), at two pitches | 2 |
 | Rocket burst | A Marine Corps disposal blast and an explosion, both from US military videos, over a low synthesized rumble | 2 |
 | Vehicle blowing up | A windswept explosion from a US government video and Nox_Sound's explosion with falling debris, with the rocket's burst pitched down under it and a long synthesized roar | 2 |
 | Rocket or missile launch | An M142 HIMARS rocket and an AGM-114 Hellfire leaving their rails (US Army); the car's and Apache's small rockets play them 15% higher and quieter, and a Sidewinder 10% higher | 2 |
@@ -92,7 +93,8 @@ These sounds are CC0 or public-domain recordings, credited in [ASSET_CREDITS.md]
 | Crash | A real car-on-car crash, loud metal crashes and collisions, a layered car crash and a dumpster boom, from Freesound | 5 |
 | Glass and debris | A glass panel shattering and a pane breaking; debris and scrap metal falling | 2 + 2 |
 | Knocked-over pole | qubodup's metal impacts | 3 |
-| Footsteps | Fantozzi's stone steps (hard) and sand steps (soft) | 6 + 6 |
+| Footsteps | Running on a hard floor (thumblegray) for pavement, and walking on gravel (blendertimer) for dirt, grass, sand and mud, each step cut before the next lands (Pixabay) | 6 + 6 |
+| Hoofbeats | A horse running (tanweraman, Pixabay): single beats at a walk or trot, and at a gallop a whole stride (three beats, near together) once every 6.5 m | 4 + 4 |
 | Bicycle bell | BigSoundBank bike bells | 2 |
 | Townspeople | Hurt grunts and startled yells, in lower and higher voices: unfa, ArcadeParty, BigSoundBank and cicifyre | 3 + 3 + 3 + 3 |
 | Dogs | Barks (BigSoundBank, kwahmah_02) and yelps (qubodup) | 4 + 2 |
@@ -125,7 +127,7 @@ The speedboat idles on a 2.0 s loop of a Dodge Charger's big-cammed V8 loping at
 - **Files**: `scripts/build-sounds.mjs` trims each source recording to its onset, fades it out, levels it to −1 dBFS and saves it as a mono 16-bit WAV master in `sound-masters/`, then encodes it as the MP3 the game ships in `public/audio/` (`scripts/encode-sounds.mjs`). For a loop, it crossfades the stretch just past the end into the start, so the loop wraps without a click, and blocks rumble below 30 Hz. A sound can be lowered in pitch as it's built. Gunshots are 32 kHz and the rest 22.05 kHz.
 - **MP3, cut back to the sound.** The MP3s are mono, 80 kbit/s for the 32 kHz gunshots and 64 kbit/s for the rest: about a fifth of the WAVs (1.1 MB for what was 5.9 MB). Every browser decodes an MP3 a little late and a little long, by the codec's start delay (1105 samples in Chromium and Firefox, 576 in WebKit) and its padding, and leaves both in. So the encoder writes down each sound's own length in `src/audio/encoded.json`, and the game, before its first sound, decodes a 0.1 s reference chirp (300 Hz to 3 kHz) encoded the same way at each rate, finds how late it comes out, and cuts every sound it decodes back to just the sound: a shot starts on time and lasts as long as its master. A loop is encoded with 2048 samples of its own end before it and its start after it, so its seam sits inside sound rather than against the silence the codec starts from, then cut back to its exact length. If the chirp can't be had, the game assumes Chromium's 1105 samples. Each sound is decoded at its own rate (22.05 or 32 kHz), not the audio context's (usually 48 kHz), and playback resamples it: decoded, the recordings take about 12 MB rather than 26 MB, which counts on an iPad. The shipped files stay under 3 MB, and their masters under 10 MB. `node scripts/build-sounds.mjs <sources> [names…]` rebuilds every sound, or only those whose names start with the given names.
 - **Loading**: the recordings load after **Play**. Until they arrive, or if any fail, the synthesized versions play.
-- The bat's whoosh, the reload click, the bicycle's freewheel and chain, and a crash's low thud stay synthesized.
+- The bat's whoosh, the click as a reload ends, the bicycle's freewheel and chain, and a crash's low thud stay synthesized.
 
 ## Acceptance checks
 
@@ -143,6 +145,8 @@ These checks are unit tests in `tests/unit/sound.test.ts`, `tests/unit/engine-ds
 | Tires and wind | Tire squeal is silent without skidding and grows with slip. Dirt crunches instead of squealing. Wind grows with the square of speed. |
 | Silence | Paused or at zero volume, every voice is silent. On foot and standing still, engine and wind are silent. Hiding the tab suspends the sound at once (a hidden tab gets no frames for the fade), and showing it takes it up again (`sound-system.test.ts`). |
 | Gear turned around (`sound-system.test.ts`) | Turning the gear around a second into a 4 s swing cuts the first whine off within 0.2 s, and the new whine runs its own time. |
+| Guns handled (`sound-system.test.ts`) | A reload plays the magazine change, or the pump on a shotgun. A shotgun shot plays its pump 0.25–0.6 s later; a pistol shot plays only the shot. |
+| Hoofbeats (`sound-system.test.ts`) | At a walk or trot a hoofbeat is a single beat; at a gallop, a whole stride. |
 | Aircraft | The Beaver's engine loop plays slower than the Cessna's, and the Cub's faster. The MD 500 is silent with its rotor still; at speed it buzzes near 41 Hz and plays its turbine loop, faster as the rotor spools up. |
 | Airplanes | The Cessna's propeller pitch and the A-37's jet whine both rise with throttle. The Cessna plays only the piston loop, the C-130 only the turboprop loop and the A-37 only the jet loop, each faster and louder with the throttle and played at 0.5–1.6 times its recorded speed. At full throttle the Cessna's loop plays at 2700 ÷ 2250. The C-130's four engines start at four different points in the loop and run at four different speeds within 3% of each other, two on each side, balanced. A pattern airplane's loop rate follows its Doppler shift. |
 | Rain | With no rain, or at zero gain, the model is silent. Its loudness swings from moment to moment: 0.1 s windows vary by more than 12% over 12 s, where a steady hiss barely varies. Over 1 s windows, a storm's wind swings it more than calm air. Light rain is quieter and spikier (higher kurtosis) than heavy rain, and spiky enough to hear single drops. Drops are clicks, not bloops: in light rain, each of the 20 loudest sinks back into the wash within 4 ms. The left and right ears are only loosely related (correlation under 0.3). Under a roof the rain sounds darker: its RMS frequency is under 60% of the open-air rain's. It never clips and never goes non-finite, and the same seed gives the same rain. A closed vehicle in first person is under a roof; a bike, or the chase camera, isn't. |

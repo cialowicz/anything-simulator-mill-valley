@@ -176,6 +176,22 @@
       "length": 37485,
       "pad": 0
     },
+    "gallop-1.mp3": {
+      "length": 16538,
+      "pad": 0
+    },
+    "gallop-2.mp3": {
+      "length": 16538,
+      "pad": 0
+    },
+    "gallop-3.mp3": {
+      "length": 16538,
+      "pad": 0
+    },
+    "gallop-4.mp3": {
+      "length": 16538,
+      "pad": 0
+    },
     "glass-1.mp3": {
       "length": 22050,
       "pad": 0
@@ -185,11 +201,27 @@
       "pad": 0
     },
     "guns-1.mp3": {
-      "length": 12800,
+      "length": 11200,
       "pad": 0
     },
     "guns-2.mp3": {
-      "length": 12800,
+      "length": 11789,
+      "pad": 0
+    },
+    "hoof-1.mp3": {
+      "length": 3528,
+      "pad": 0
+    },
+    "hoof-2.mp3": {
+      "length": 3528,
+      "pad": 0
+    },
+    "hoof-3.mp3": {
+      "length": 3528,
+      "pad": 0
+    },
+    "hoof-4.mp3": {
+      "length": 3528,
       "pad": 0
     },
     "howl-1.mp3": {
@@ -297,11 +329,19 @@
       "pad": 0
     },
     "pistol-2.mp3": {
-      "length": 28800,
+      "length": 30316,
       "pad": 0
     },
     "pistol-3.mp3": {
-      "length": 28800,
+      "length": 27428,
+      "pad": 0
+    },
+    "pump-1.mp3": {
+      "length": 20800,
+      "pad": 0
+    },
+    "reload-1.mp3": {
+      "length": 43200,
       "pad": 0
     },
     "rifle-1.mp3": {
@@ -309,7 +349,7 @@
       "pad": 0
     },
     "rifle-2.mp3": {
-      "length": 48000,
+      "length": 50526,
       "pad": 0
     },
     "shell-boom-1.mp3": {
@@ -369,51 +409,51 @@
       "pad": 0
     },
     "step-hard-1.mp3": {
-      "length": 7056,
+      "length": 5733,
       "pad": 0
     },
     "step-hard-2.mp3": {
-      "length": 7056,
+      "length": 5733,
       "pad": 0
     },
     "step-hard-3.mp3": {
-      "length": 7056,
+      "length": 5733,
       "pad": 0
     },
     "step-hard-4.mp3": {
-      "length": 7056,
+      "length": 5733,
       "pad": 0
     },
     "step-hard-5.mp3": {
-      "length": 6800,
+      "length": 5733,
       "pad": 0
     },
     "step-hard-6.mp3": {
-      "length": 7056,
+      "length": 5733,
       "pad": 0
     },
     "step-soft-1.mp3": {
-      "length": 7056,
+      "length": 7717,
       "pad": 0
     },
     "step-soft-2.mp3": {
-      "length": 6834,
+      "length": 7717,
       "pad": 0
     },
     "step-soft-3.mp3": {
-      "length": 6465,
+      "length": 7717,
       "pad": 0
     },
     "step-soft-4.mp3": {
-      "length": 7056,
+      "length": 7717,
       "pad": 0
     },
     "step-soft-5.mp3": {
-      "length": 7014,
+      "length": 7717,
       "pad": 0
     },
     "step-soft-6.mp3": {
-      "length": 6983,
+      "length": 7717,
       "pad": 0
     },
     "thud-1.mp3": {

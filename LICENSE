@@ -32,7 +32,8 @@ which keep their own licenses, listed in full in public/ASSET_CREDITS.md:
   Global ML Building Footprints, is available under the Open Database License
   (ODbL) 1.0. © OpenStreetMap contributors; © Microsoft.
 - public/audio/: the recordings, trimmed from CC0 and public-domain sources,
-  except the speedboat's V8 idle and Mesozoic Mountain's dinosaur calls, which
-  are under the Pixabay Content License.
+  except the speedboat's V8 idle, Mesozoic Mountain's dinosaur calls, the guns
+  in hand, the footsteps and the horse, which are under the Pixabay Content
+  License.
 - src/gameplay/clips.json: motion clips retargeted from Quaternius's CC0
   Universal Animation Library packs.
