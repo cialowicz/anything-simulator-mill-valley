@@ -116,6 +116,7 @@ import { punchTime, slashTime, type Punch, type Slash } from '../gameplay/animat
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
 import { nearestEngine, rideSound, type EngineSource } from '../audio/remote-sound';
 import { Gearbox, sirenRange, aircraftRange, boatRpm, engineForStyle, engineOf, engines, silentState, underRoof, type SoundState } from '../audio/mix';
+import { surroundingsAt } from '../audio/surroundings';
 import { rainWind } from '../audio/rain-dsp';
 import { Motion, doppler, echoFor, survey, type AcousticWorld } from '../audio/spatial';
 import { Car } from '../physics/car';
@@ -1348,6 +1349,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // The police chasing other players.
     for (const s of othersFx.sirens()) wailing(s.key, s.at);
     const state: SoundState = { ...silentState, paused: game.paused, traffic: nearest, aircraft, sirens, siren: !!c?.siren || (ridePose?.k === 'ride' && ridePose.siren) };
+    // The ambience: birds or crickets, the town's hum and the surf, by where you hear from
+    // (specs/10-sound.md#ambience).
+    const around = surroundingsAt(eye, { height: (x, z) => world.terrain.heightAt(x, z), waterLevel: world.waterLevel, exposure: (x, z) => exposureAt(ocean, x, z), cars: traffic.cars });
+    state.surroundings = {
+      daylight: sky.daylight,
+      rain: weather.rain,
+      ...around,
+      sheltered: underRoof(game.firstPerson, game.current?.spec ?? (game.passenger ? specs[game.passenger.model] : undefined)),
+      underwater: eye.y < game.surfaceAt(eye.x, eye.z) - 0.02,
+    };
     const p = c?.physics;
     // A turret's motor, by how fast it's turning (specs/39-military-vehicles.md#sounds).
     const gun = c ? gunOf(c.spec) : undefined;

@@ -88,6 +88,16 @@ export const loops = {
 
 export type LoopName = keyof typeof loops;
 
+/** The ambience's loops (specs/10-sound.md#ambience), each played twice, apart, for width. */
+export const ambience = {
+  birds: { rate: other, file: 'loop-amb-birds.mp3' },
+  crickets: { rate: other, file: 'loop-amb-crickets.mp3' },
+  town: { rate: other, file: 'loop-amb-town.mp3' },
+  surf: { rate: other, file: 'loop-amb-surf.mp3' },
+} satisfies Record<string, { rate: number; file: string }>;
+
+export type AmbienceName = keyof typeof ambience;
+
 /** The source packs, as credited in ASSET_CREDITS.md. */
 export const sampleCredits = [
   'The Free Firearm Sound Library',
@@ -131,6 +141,10 @@ export const sampleCredits = [
   'thumblegray',
   'blendertimer',
   'tanweraman',
+  'BurghRecords',
+  'hdfreema',
+  'janbezouska',
+  'Noted451',
 ];
 
 /** Which footsteps a surface takes; none in water. */
