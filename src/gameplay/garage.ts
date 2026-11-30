@@ -2,6 +2,7 @@
 // parking lane where you stop to repair your car and fit weapons, a ram plate, armor and
 // paint. Plus the car weapons themselves: twin machine guns and a rocket pod.
 import { Kind, closestOnSegment, type MillValley } from '../world/map';
+import type { VehicleSpec } from './vehicles';
 
 export interface Garage {
   name: string;
@@ -95,6 +96,17 @@ export const mountStats: Record<MountId, MountStats> = {
 export const autoAim = 8 * degree;
 
 /** What a car has fitted. */
+/**
+ * Whether a vehicle carries a weapon you can fight with from it: one fitted at a garage, or its
+ * own (a tank's or Humvee's turret, a fighter's missiles, a helicopter's rockets, a gunship's gun).
+ */
+export function armed(spec: VehicleSpec, loadout?: { weapon: MountId | null } | null) {
+  if (loadout?.weapon) return true;
+  if (spec.kind === 'car') return Boolean(spec.turret);
+  if (spec.kind === 'plane') return Boolean(spec.fighter || spec.rocketPods || spec.gun);
+  return false;
+}
+
 export interface Loadout {
   weapon: MountId | null;
   ram: boolean;

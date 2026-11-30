@@ -271,6 +271,7 @@
   - [Phones held upright](specs/30-touch-controls.md#held-upright) see about 52° across instead of 37°, and [the minimap](specs/13-navigation.md#on-screen) is sharp on Retina screens and iPads.
   - [Bailing out low and fast](specs/27-cargo-plane.md) hurts: the ground is as hard sideways as from above, as when you jump out of a moving car.
   - [Sirens](specs/06-living-town.md#pulling-over) no longer stop cars on parallel streets, and cross traffic at the junction ahead now stops for them.
+  - [The story](specs/22-story.md): Gear Up waits for you to be in an armed vehicle (tanks and Humvees count; heroes talk to Dee), and a knockout at the school or the nest wakes you by your car or whoever sent you, not downtown.
 
 ## In progress
 
