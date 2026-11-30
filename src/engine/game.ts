@@ -1098,6 +1098,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   othersFx.dented = (id, d) => remotes.dent(id, d);
   // Other players' chasing cruisers can be hit: each hit goes to the player whose device drives them.
   const copHit: CopHit = (owner, vid, n, push) => lobby.client?.cop(owner, vid, n, [push.x, push.z]);
+  othersFx.onEscortHit = copHit;
   game.escorts = {
     targets: (x, z, range) => escortTargets(othersFx.drawnEscorts(), x, z, range, copHit),
     blast: (point, power) => escortBlast(othersFx.drawnEscorts(), point, power, copHit),
@@ -1337,6 +1338,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       if (m.id === riding || pose?.k !== 'ride') continue;
       const heard = rideSound(pose.model, pose.speed, pose.th);
       if (heard?.mode === 'car') sources.push({ key: `player ${m.id}`, x: pose.x, y: pose.y, z: pose.z, speed: heard.speed, throttle: heard.throttle, engine: heard.engine });
+    }
+    // Other players' chasing cruisers.
+    for (const { owner, pose } of othersFx.drawnEscorts()) {
+      const heard = rideSound(pose.model, pose.speed, pose.th);
+      if (heard?.mode === 'car') sources.push({ key: `escort ${owner} ${pose.vid}`, x: pose.x, y: pose.y, z: pose.z, speed: heard.speed, throttle: heard.throttle, engine: heard.engine });
     }
     const near = nearestEngine(eye, sources);
     let nearest: SoundState['traffic'] = null;
