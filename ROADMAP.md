@@ -244,6 +244,7 @@
   - [The server keeps the town's vehicles](specs/31-multiplayer.md#one-town-for-everyone): a car someone wrecked or set alight stays that way for the next driver and everyone else, damage done to an idle one is shared, and one left alone 10 minutes goes home for everyone.
   - Sea life is shared in the shared town: everyone sees the same fish, sharks, rays, seals and crabs, and the same ones knocked out.
   - [Horses are shared](specs/44-horses.md#on-the-home-network) in the shared town: one herd for everyone, the same horses knocked down or bolting; others see your horse buck and step in time.
+  - [One Jamie, Officer Brooks and Dr. Vance for everyone](specs/45-mesozoic-mountain.md#the-people) in the shared town: they go with the player who picks them up, everyone sees them and Brooks' darts, the dinosaurs take each dart once, and bringing them home counts for all.
   - Getting into a car opens and shuts its door and starts its engine; getting out switches it off and shuts the door behind you.
   - Fires roar and crackle where they burn: burning vehicles and burning ground.
   - Impacts: bullets clank on cars, thud on people and monsters and now and then ricochet off the world; you grunt when hurt and land hard with a thud.

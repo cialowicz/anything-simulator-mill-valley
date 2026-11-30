@@ -5,7 +5,7 @@ import { parseLook, parsePose, type NetPose } from './presence.ts';
 import { timeSettings, weatherSettings, type LocalSky, type SkyState } from './town-clock.ts';
 import { isStateName, isStateValue, type StateValue } from './shared-state.ts';
 import { parseParty, type PartyProgress } from './party.ts';
-import { parseEscorts, parseFx, parseRockets, outboxRules, type PoseExtras } from './outbox.ts';
+import { parseCast, parseEscorts, parseFx, parseRockets, outboxRules, type PoseExtras } from './outbox.ts';
 import { parseTownEvent, type NetTakenCar, type TownEffect, type TownEvent, type TownSnapshot } from './town-net.ts';
 
 export type ClientMessage =
@@ -120,6 +120,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         const es = parseEscorts(o.es);
         if (!es) return null;
         m.es = es;
+      }
+      if (o.cs !== undefined) {
+        const cs = parseCast(o.cs);
+        if (!cs) return null;
+        m.cs = cs;
       }
       return m;
     }

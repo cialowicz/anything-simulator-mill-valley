@@ -3,7 +3,7 @@
 // Only erasable TypeScript and .ts imports, so Node can run it too.
 import type { ChatLine, LobbyView } from './lobby.ts';
 import { PoseTrack, ServerClock, presenceRules, type NetPose, type RidePose } from './presence.ts';
-import { TownOutbox, fitPose, type NetFx, type NetRocket } from './outbox.ts';
+import { TownOutbox, fitPose, type NetCast, type NetFx, type NetRocket } from './outbox.ts';
 import type { ClientMessage, ServerMessage } from './protocol.ts';
 import { skyNow, type LocalSky, type SkyState } from './town-clock.ts';
 import { TownFeed, type NetTakenCar, type TownEffect, type TownEvent } from './town-net.ts';
@@ -65,6 +65,8 @@ export class LobbyClient {
   readonly rockets = new Map<string, { time: number; list: NetRocket[] }>();
   /** The police cars chasing others, by `player vehicle-id`. */
   readonly escorts = new Map<string, { owner: string; track: PoseTrack }>();
+  /** Each other player's park cast with them, as their latest pose had it (src/gameplay/park-cast.ts). */
+  readonly casts = new Map<string, { time: number; cast: NetCast }>();
   /** What you did to the town, sent in a batch with each pose. */
   private readonly outbox = new TownOutbox();
   /** Local seconds, for the server clock. */
@@ -157,9 +159,9 @@ export class LobbyClient {
    * Where you are, with what you fired and set off since the last pose, your rockets in flight
    * and the police chasing you (cut to fit); then the batch of town events waiting.
    */
-  sendPose(p: NetPose, extras: { fx?: NetFx[]; rockets?: Parameters<typeof fitPose>[2]; escorts?: RidePose[] } = {}) {
+  sendPose(p: NetPose, extras: { fx?: NetFx[]; rockets?: Parameters<typeof fitPose>[2]; escorts?: RidePose[]; cast?: NetCast | null } = {}) {
     this.riding = p.k === 'seat' ? p.of : null;
-    this.send({ t: 'pose', ...fitPose(p, extras.fx ?? [], extras.rockets ?? [], extras.escorts ?? []) });
+    this.send({ t: 'pose', ...fitPose(p, extras.fx ?? [], extras.rockets ?? [], extras.escorts ?? [], extras.cast ?? undefined) });
     const cut = (v: number, max: number) => Math.max(-max, Math.min(max, v));
     for (const h of this.hits.values()) this.send({ t: 'pvp', to: h.to, n: Math.min(200, h.n), push: [cut(h.push[0], 50), cut(h.push[1], 50)], w: h.w });
     this.hits.clear();
@@ -317,8 +319,10 @@ export class LobbyClient {
       case 'poses':
         this.clock.observe(m.time, this.local());
         this.heard = Math.max(this.heard, m.time);
-        for (const { id, time, p, fx, rk, es } of m.list) {
+        for (const { id, time, p, fx, rk, es, cs } of m.list) {
           if (id === this.id) continue;
+          if (cs) this.casts.set(id, { time, cast: cs });
+          else this.casts.delete(id);
           let track = this.tracks.get(id);
           if (!track) this.tracks.set(id, (track = new PoseTrack()));
           track.push(time, p);

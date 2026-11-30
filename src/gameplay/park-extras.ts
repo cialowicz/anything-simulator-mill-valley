@@ -195,6 +195,19 @@ export class ParkExtras {
     Object.assign(this.visitor, this.spots.visitor);
   }
 
+  /** In the shared town, another player has them: no longer following you. */
+  handOff() {
+    if (this.visitorState === 'following') this.visitorState = 'stranded';
+  }
+
+  /** Brought to the landing by another player in the shared town: the job counts for you too. */
+  broughtHome() {
+    this.saved.safe = true;
+    this.save();
+    this.visitorState = 'safe';
+    Object.assign(this.visitor, this.spots.landing);
+  }
+
   /** After the story: home again if they've ever been brought home. */
   unstage() {
     if (!this.saved.safe) return;

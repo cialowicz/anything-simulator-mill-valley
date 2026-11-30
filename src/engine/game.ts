@@ -32,6 +32,7 @@ import { ChatBar } from './chat-bar';
 import { RemotePlayers, escortPoses, localPose } from './remote-players';
 import { escortBlast, escortTargets, type CopHit } from '../gameplay/escort-hits';
 import { ambientRules, ambientSounds } from '../gameplay/ambient';
+import type { NetCast } from '../net/outbox';
 import { townNetRules } from '../net/town-net';
 import { RemoteFx } from './remote-fx';
 import { FxOutbox } from '../net/outbox';
@@ -454,9 +455,32 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     return out;
   };
   // Mesozoic Mountain's story and storm (specs/45-mesozoic-mountain.md#the-story-blackout).
+  /** The park's cast with you, for your next pose. */
+  let parkCast: NetCast | null = null;
   const park =
     world.mesozoic && town.dinos
-      ? new ParkScene(app, world, game, town.dinos, { values: () => (game.shared && lobby.client ? lobby.client.state : null), use: (id) => game.shared?.use?.({ on: 'story', id }) }, storage)
+      ? new ParkScene(
+          app,
+          world,
+          game,
+          town.dinos,
+          {
+            values: () => (game.shared && lobby.client ? lobby.client.state : null),
+            use: (id) => game.shared?.use?.({ on: 'story', id }),
+            // The park's cast, each with one player (src/gameplay/park-cast.ts).
+            me: () => lobby.client?.id ?? null,
+            host: () => !!lobby.client && lobby.client.view?.host === lobby.client.id,
+            others: () =>
+              remotes.markers().flatMap((m) => {
+                const pose = remotes.poseOf(m.id);
+                return pose ? [{ id: m.id, x: pose.x, z: pose.z }] : [];
+              }),
+            ask: (name, value) => lobby.client?.send({ t: 'ask', name, value }),
+            cast: (owner) => lobby.client?.casts.get(owner)?.cast ?? null,
+            send: (cast) => void (parkCast = cast),
+          },
+          storage,
+        )
       : null;
   if (park) {
     game.onFed = () => park.extras.fedOne();
@@ -1823,7 +1847,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       const pose = sent?.k === 'foot' && emoting.shown ? { ...sent, em: emoting.shown } : sent;
       // What you're up to, shown before your name on others' screens.
       const st = playerStatus({ jailed: wanted.jailed, down: game.knockedOut > 0, wanted: wanted.stars > 0, activity: activities.running !== null, typing: chatBar.open });
-      if (pose) lobby.client.sendPose(st ? { ...pose, st } : pose, { fx: sentFx.take(), rockets: game.rockets, escorts: escortPoses(game, drawnVehicle) });
+      if (pose) lobby.client.sendPose(st ? { ...pose, st } : pose, { fx: sentFx.take(), rockets: game.rockets, escorts: escortPoses(game, drawnVehicle), cast: parkCast });
     }
     const tumbling = game.walker.tumble !== null || game.walker.getUp < 1 || game.walker.help !== undefined;
     // On a bike, at a boat's helm or in an open car your character rides it, seen from outside.
