@@ -21,6 +21,7 @@ Cars are parked all over town: along the curbs of the smaller streets, and now a
 
 - Far away, parked cars are part of the scenery: drawn with each neighborhood's detail, in full within 400 m and as simple shapes beyond.
 - Within 60 m of you, a parked car becomes a real vehicle. It's solid, it can be dented, bumped and shot, and you can get in and drive it away, just like the cars parked at the start.
+- **Shot from far off.** A round, rocket or shell that reaches a parked car beyond 60 m, or a blast that catches one, makes it a real vehicle on the spot and does its damage, so the long-range guns (the rifle, the turrets, the Apache's chain gun, the F-16's Vulcan, rockets and shells) wreck parked cars at any range they can hit them. Shots and blasts that miss leave it scenery.
 - A parked car that has been moved goes back to its spot once it's out of sight, by the same rule as every vehicle ([spec 25](25-your-car.md)).
 - An untouched parked car becomes scenery again once you're 120 m away.
 
@@ -34,4 +35,5 @@ These are unit tests in `tests/unit/parked-cars.test.ts`, except where marked.
 | Same every time | Two runs place the same cars with the same models and paints. |
 | Varied | At least eight models appear. No two cars of the same model within 80 m share a paint. |
 | Real when close | Walking up to one makes it a vehicle you can enter and drive. Walking 120 m away from an untouched one turns it back into scenery. A moved one goes home once out of sight, then turns back into scenery. |
+| Shot from far off | The Apache's chain gun sets a parked car 300 m away alight: it becomes a real vehicle and, damaged, stays one. A blast beside a parked car 400 m from you makes it real and wears it down. A shot or blast that misses leaves it scenery. |
 | In the browser | `tests/e2e/28-parked-cars.spec.ts`: the street near the start has parked cars drawn; walk to one, get in, and drive it. |

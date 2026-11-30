@@ -7,7 +7,8 @@ import { millValleyLayout } from '../../src/gameplay/fleet';
 import { garageSpots } from '../../src/gameplay/garage';
 import { parkedCars, parkedRules, type ParkedSpot } from '../../src/gameplay/parked';
 import { specs } from '../../src/gameplay/vehicles';
-import { hold, testGame } from './helpers';
+import { V3 } from '../../src/physics/math';
+import { dt, hold, testGame } from './helpers';
 import { readTerrain } from './map-files';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
@@ -151,6 +152,70 @@ describe('parked cars near you', () => {
     Object.assign(game.walker, { x: 40, z: 130 });
     hold(game, [], 1);
     expect(game.entry('parked-0')).toBeUndefined();
+  });
+});
+
+describe('parked cars far off', () => {
+  /** You in an Apache at the origin facing north, and a sedan parked at the curb `distance` m ahead. */
+  function apacheFacing(distance: number) {
+    const game = testGame({}, [{ id: 'ah64', model: 'apache', x: 0, z: 0, yaw: 0 }]);
+    const spot: ParkedSpot = { id: 7, style: 'sedan', paint: 0xb33a35, x: 0, z: -distance, yaw: 0, where: 'curb' };
+    game.parked = [spot];
+    game.resume();
+    Object.assign(game.walker, game.entryPoint('ah64', -1));
+    game.interact();
+    // Looking at it, from a camera behind and above, the crosshair on its middle.
+    const camera = new V3(0, 6, 14);
+    const aim = () => {
+      game.aimRay = { origin: camera, dir: new V3(0, 0.7, -distance).sub(camera).normalize() };
+      game.eye = { x: 0, y: 6, z: 14, dx: 0, dz: -1 };
+    };
+    return { game, aim };
+  }
+
+  it('is hit by a round from far off: the chain gun 300 m away makes it real and sets it alight', () => {
+    const { game, aim } = apacheFacing(300);
+    aim();
+    hold(game, [], 1);
+    expect(game.parkedLive.has(7)).toBe(false);
+    for (let t = 0; t < 3; t += dt) {
+      aim();
+      game.step(dt, new Set(['Mouse0']));
+    }
+    expect(game.parkedLive.has(7)).toBe(true);
+    const e = game.entry('parked-7')!;
+    expect(e).toBeDefined();
+    expect(e.model).toBe('sedan');
+    expect(e.paint).toBe(0xb33a35);
+    expect(e.burning !== undefined || e.burnt).toBe(true);
+    // Damaged, it stays a real vehicle though you're far beyond where an untouched one goes back to scenery.
+    aim();
+    hold(game, [], 2);
+    expect(game.entry('parked-7')).toBeDefined();
+  });
+
+  it('is caught by a blast from far off, which makes it real and wears it down', () => {
+    const game = testGame();
+    game.parked = [{ id: 3, style: 'pickup', paint: 0xaa3322, x: 400, z: -20, yaw: 0, where: 'driveway' }];
+    game.resume();
+    hold(game, [], 1);
+    expect(game.entry('parked-3')).toBeUndefined();
+    game.blast(new V3(400 + 3, 0.5, -20), { damage: 400, radius: 9, shove: 14 });
+    const e = game.entry('parked-3')!;
+    expect(e).toBeDefined();
+    expect(e.condition).toBeLessThan(100);
+  });
+
+  it('stays scenery when shots and blasts miss it', () => {
+    const game = testGame();
+    game.parked = [{ id: 3, style: 'pickup', paint: 0xaa3322, x: 400, z: -20, yaw: 0, where: 'driveway' }];
+    game.resume();
+    hold(game, [], 1);
+    expect(game.raycast(new V3(400, 1, 100), new V3(1, 0, 0), 500)?.target).toBeUndefined();
+    game.blast(new V3(400 + 15, 0.5, -20), { damage: 400, radius: 9, shove: 14 });
+    hold(game, [], 1);
+    expect(game.entry('parked-3')).toBeUndefined();
+    expect(game.parkedLive.has(3)).toBe(false);
   });
 });
 

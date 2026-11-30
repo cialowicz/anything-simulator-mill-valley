@@ -5,7 +5,7 @@
 import { stormRules } from './storm';
 import { island } from '../world/mesozoic';
 import type { Dinosaurs } from './dinosaurs';
-import { Car } from '../physics/car';
+import { Car, bodyCircles } from '../physics/car';
 import { Quat, V3, clamp, degrees } from '../physics/math';
 import { Plane, mouseAim } from '../physics/plane';
 import { Helicopter, heliRules } from '../physics/helicopter';
@@ -16,7 +16,7 @@ import { gravity } from '../physics/rigid-body';
 import { Vehicle, type KinematicBox } from '../physics/vehicle';
 import type { PhysicsWorld } from '../physics/world';
 import type { Layout, ParkingSpot } from './fleet';
-import { boatDeck, doorReach, hullShape, spanOf, specs, type BoatSpec, type CarStyle, type ModelId, type PlaneSpec, type TurretSpec, type VehicleSpec } from './vehicles';
+import { boatDeck, doorReach, hullShape, spanOf, specs, type BoatSpec, type CarSpec, type CarStyle, type ModelId, type PlaneSpec, type TurretSpec, type VehicleSpec } from './vehicles';
 import type { Spot } from './shops';
 import { homeRules, type CarChoice } from './your-car';
 import type { Furniture } from './furniture';
@@ -3445,23 +3445,16 @@ export class Simulation {
       if (e === this.current) continue;
       const b = e.physics.body.position;
       if (Math.hypot(b.x - x, b.z - z) > range + 8) continue;
-      for (const c of e.physics.footprint())
-        out.push({
-          kind: 'vehicle',
-          ...c,
-          police: e.pursuer,
-          hit: (damage, push, point, _melee, weapon) => {
-            if (weapon === 'web') return;
-            this.shootVehicle(e, damage, point, push);
-            // Mr. Hangreen's fists shove a car too, lighter cars more (specs/37-superheroes.md).
-            if (weapon === 'smash' && e !== this.held) {
-              const b = e.physics.body;
-              const k = Math.min(1.5, 1500 / e.spec.mass);
-              b.velocity = b.velocity.add(new V3(push.x * k, Math.hypot(push.x, push.z) * 0.3 * k, push.z * k));
-              b.wake();
-            }
-          },
-        });
+      const hit = this.vehicleHit(e);
+      for (const c of e.physics.footprint()) out.push({ kind: 'vehicle', ...c, police: e.pursuer, hit });
+    }
+    // Parked cars still drawn as scenery: hit, one becomes a real vehicle and takes it (specs/28-parked-cars.md).
+    for (const s of fleet ? this.parkedScenery(x, z, range + 4) : []) {
+      const hit: Target['hit'] = (...a) => {
+        if (a[4] === 'web' || this.parkedLive.has(s.id)) return;
+        this.vehicleHit(this.wakeParked(s))(...a);
+      };
+      for (const c of this.parkedBody(s)) out.push({ kind: 'vehicle', ...c, hit });
     }
     // In a shared town, hits on its NPCs go to the server too.
     const shared = this.shared;
@@ -3490,6 +3483,21 @@ export class Simulation {
           }
         : t,
     );
+  }
+
+  /** A shot, swing or power landing on one of the vehicles. */
+  private vehicleHit(e: VehicleEntry): Target['hit'] {
+    return (damage, push, point, _melee, weapon) => {
+      if (weapon === 'web') return;
+      this.shootVehicle(e, damage, point, push);
+      // Mr. Hangreen's fists shove a car too, lighter cars more (specs/37-superheroes.md).
+      if (weapon === 'smash' && e !== this.held) {
+        const b = e.physics.body;
+        const k = Math.min(1.5, 1500 / e.spec.mass);
+        b.velocity = b.velocity.add(new V3(push.x * k, Math.hypot(push.x, push.z) * 0.3 * k, push.z * k));
+        b.wake();
+      }
+    };
   }
 
   /** A hero's hit on another player in a match does the power's match damage (specs/37-superheroes.md). */
@@ -4105,6 +4113,10 @@ export class Simulation {
     let targets = this.targetsNear(point.x, point.z, power.radius + 8, false);
     if (o.gunship) targets = targets.map((t) => (t.ref?.on === 'dino' ? { ...t, hit: (damage, push, at, melee) => t.hit(damage, push, at, melee, 'gunship') } : t));
     blastTargets(targets, point, power, o.remote ? (t) => Boolean(t.ref) : undefined, o.weapon ?? (o.rocket ? 'rpg' : 'shotgun'));
+    // Parked cars still drawn as scenery that it reaches become real, to be worn and shoved below.
+    if (!o.remote)
+      for (const s of this.parkedScenery(point.x, point.z, power.radius + 4))
+        if (this.parkedBody(s).some((c) => falloff(blastDistance(c, point), power.radius) > 0)) this.wakeParked(s);
     for (const e of this.vehicles) {
       if (e === o.source || this.riding(e)) continue;
       const pos = e.physics.body.position;
@@ -4650,27 +4662,7 @@ export class Simulation {
     this.parkedTimer = 0.5;
     const me = this.active;
     this.parkAndPullOut(me);
-    const G = 64;
-    if (this.parkedGrid?.of !== this.parked) {
-      const cells = new Map<number, ParkedSpot[]>();
-      for (const s of this.parked) {
-        const k = Math.floor(s.x / G) * 100000 + Math.floor(s.z / G);
-        cells.set(k, [...(cells.get(k) ?? []), s]);
-      }
-      this.parkedGrid = { of: this.parked, cells };
-    }
-    for (let i = -1; i <= 1; i++)
-      for (let j = -1; j <= 1; j++)
-        for (const s of this.parkedGrid.cells.get(Math.floor(me.x / G + i) * 100000 + Math.floor(me.z / G + j)) ?? []) {
-          if (this.parkedLive.has(s.id) || Math.hypot(s.x - me.x, s.z - me.z) > parkedRules.live) continue;
-          const e = this.build({ id: 'parked-' + s.id, model: s.style, x: s.x, z: s.z, yaw: s.yaw });
-          e.paint = s.paint;
-          e.parked = s.id;
-          this.vehicles.push(e);
-          this.byId.set(e.id, e);
-          this.parkedLive.add(s.id);
-          this.parkedChanged.add(s.id);
-        }
+    for (const s of this.parkedScenery(me.x, me.z, parkedRules.live)) this.wakeParked(s);
     for (const e of [...this.vehicles]) {
       if (e.parked === undefined || e.id === this.mode || this.riding(e)) continue;
       const b = e.physics.body.position;
@@ -4680,6 +4672,61 @@ export class Simulation {
       this.parkedChanged.add(e.parked);
     }
   }
+
+  /** Parked cars still drawn as scenery (not real vehicles) within `range` of (x, z). */
+  private parkedScenery(x: number, z: number, range: number): ParkedSpot[] {
+    if (!this.parked.length) return [];
+    const G = 64;
+    if (this.parkedGrid?.of !== this.parked) {
+      const cells = new Map<number, ParkedSpot[]>();
+      for (const s of this.parked) {
+        const k = Math.floor(s.x / G) * 100000 + Math.floor(s.z / G);
+        cells.set(k, [...(cells.get(k) ?? []), s]);
+      }
+      this.parkedGrid = { of: this.parked, cells };
+    }
+    const out: ParkedSpot[] = [];
+    const [i0, i1, j0, j1] = [Math.floor((x - range) / G), Math.floor((x + range) / G), Math.floor((z - range) / G), Math.floor((z + range) / G)];
+    for (let i = i0; i <= i1; i++)
+      for (let j = j0; j <= j1; j++)
+        for (const s of this.parkedGrid.cells.get(i * 100000 + j) ?? []) if (!this.parkedLive.has(s.id) && Math.hypot(s.x - x, s.z - z) <= range) out.push(s);
+    return out;
+  }
+
+  /** A parked car made a real vehicle at its spot, as you come near or as a shot or blast reaches it (specs/28-parked-cars.md). */
+  private wakeParked(s: ParkedSpot): VehicleEntry {
+    const id = 'parked-' + s.id;
+    const live = this.byId.get(id);
+    if (live) return live;
+    const e = this.build({ id, model: s.style, x: s.x, z: s.z, yaw: s.yaw });
+    e.paint = s.paint;
+    e.parked = s.id;
+    this.vehicles.push(e);
+    this.byId.set(e.id, e);
+    this.parkedLive.add(s.id);
+    this.parkedChanged.add(s.id);
+    return e;
+  }
+
+  /** Where a parked car still drawn as scenery stands: upright cylinders along its body, as a real one's footprint. */
+  private parkedBody(s: ParkedSpot) {
+    // Worked out once per car parked there: a car that parks in an empty spot is another model.
+    const known = this.parkedBodies.get(s);
+    if (known?.style === s.style) return known.body;
+    const spec = specs[s.style] as CarSpec;
+    // Never on a bridge or a dock (specs/28-parked-cars.md): on the ground under any.
+    const y = this.world.ground(s.x, s.z, -Infinity).y;
+    const fx = -Math.sin(s.yaw),
+      fz = -Math.cos(s.yaw);
+    const body = bodyCircles(spec.length, spec.width).map((c) => {
+      const t = spec.length / 2 - c.z;
+      return { x: s.x + fx * t - fz * c.x, z: s.z + fz * t + fx * c.x, radius: c.radius, y0: y + 0.15, y1: y + spec.height };
+    });
+    this.parkedBodies.set(s, { style: s.style, body });
+    return body;
+  }
+
+  private parkedBodies = new WeakMap<ParkedSpot, { style: CarStyle; body: { x: number; z: number; radius: number; y0: number; y1: number }[] }>();
 
   /**
    * Now and then a car parked at a curb a little way off pulls out into traffic, leaving its
