@@ -4,6 +4,7 @@
 // takes them: a positive turn about x lifts what's ahead (−z).
 import { dinoModel, type DinoLeg, type DinoModel } from '../world/models/dinosaurs';
 import { hash01 } from '../net/objects';
+import { youngSize } from './dinosaurs';
 
 export { dinoModel };
 
@@ -12,8 +13,9 @@ export { dinoModel };
  * its walked distance and seconds in its state as its owner keeps them, and its breathing on
  * the shared clock `now`, set apart from the others by its id.
  */
-export function dinoPoseInputs(d: { id: number; state: string; speed: number; distance: number; since: number }, now: number): DinoMotion {
-  return { state: d.state, speed: d.speed, distance: d.distance, time: now + hash01(`dino:${d.id}`, 0) * 20, since: d.since };
+export function dinoPoseInputs(d: { id: number; state: string; speed: number; distance: number; since: number; young?: boolean }, now: number): DinoMotion {
+  // A young one's shorter legs step more often.
+  return { state: d.state, speed: d.speed, distance: d.distance / (d.young ? youngSize : 1), time: now + hash01(`dino:${d.id}`, 0) * 20, since: d.since };
 }
 
 export interface DinoMotion {

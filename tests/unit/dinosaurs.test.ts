@@ -8,6 +8,7 @@ import type { FootPose } from '../../src/net/presence';
 import { townSystems } from '../../src/gameplay/town-setup';
 import { readTerrain } from './map-files';
 import { Dinosaurs, dinoRules, type Dino } from '../../src/gameplay/dinosaurs';
+import { dinoModel } from '../../src/world/models/dinosaurs';
 import { fenceSegments, type MesozoicPark, type Paddock } from '../../src/world/mesozoic';
 import { pointInRing, closestOnSegment, parseMap, type MapJson } from '../../src/world/map';
 import { flatWorld } from '../../src/physics/world';
@@ -306,5 +307,27 @@ describe('dinosaurs on the home network', () => {
     expect(host.event('sam', { k: 'use', on: 'story', id: 0 })).toBeUndefined();
     expect(host.state.get('bo:stage')).toBe('off');
     host.matching = false;
+  });
+});
+
+describe('a dinosaur’s walked distance (its gait)', () => {
+  it('counts the ground it covers once, starting over every 8 strides', () => {
+    const dinos = make();
+    const d = dinos.dinos.find((q) => !q.young && q.species !== 'ptero' && q.species !== 'mosa')!;
+    const stride = dinoModel(d.species).stride;
+    const t = town([visitor(d.x + 30, d.z)]);
+    let walked = 0,
+      covered = 0;
+    for (let s = 0; s < 60; s += 1 / 30) {
+      const [x, z, was] = [d.x, d.z, d.distance];
+      t.time += 1 / 30;
+      dinos.step(1 / 30, t);
+      covered += Math.hypot(d.x - x, d.z - z);
+      walked += d.distance >= was ? d.distance - was : d.distance + 8 * stride - was;
+      expect(d.distance).toBeLessThan(8 * stride);
+    }
+    expect(covered).toBeGreaterThan(5);
+    expect(walked / covered).toBeGreaterThan(0.85);
+    expect(walked / covered).toBeLessThan(1.15);
   });
 });
