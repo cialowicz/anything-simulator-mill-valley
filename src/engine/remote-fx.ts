@@ -3,6 +3,7 @@
 // a little in the past, as the players themselves are drawn. Only seen and heard: what it does
 // to the town is the server's, and to you, a match's. See
 // specs/31-multiplayer.md#what-everyone-sees-and-hears.
+import type { DrawnEscort } from '../gameplay/escort-hits';
 import type { AppBase } from 'playcanvas';
 import { V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
@@ -25,7 +26,7 @@ const escortGone = 1;
 
 export class RemoteFx {
   private readonly heard = new Map<string, number>();
-  private readonly escorts = new Map<string, { vehicle: RemoteVehicle; pose: RidePose }>();
+  private readonly escorts = new Map<string, { vehicle: RemoteVehicle; pose: RidePose; owner: string }>();
   private elapsed = 0;
   /** A dent in the vehicle player `id` drives. */
   dented: (id: string, d: Dent) => void = () => {};
@@ -127,7 +128,7 @@ export class RemoteFx {
         drawn.vehicle.destroy();
         drawn = undefined;
       }
-      if (!drawn) this.escorts.set(key, (drawn = { vehicle: new RemoteVehicle(this.app, look, model, pose.paint), pose }));
+      if (!drawn) this.escorts.set(key, (drawn = { vehicle: new RemoteVehicle(this.app, look, model, pose.paint), pose, owner: e.owner }));
       drawn.pose = pose;
       drawn.vehicle.update(dt, pose, this.world, eye);
     }
@@ -136,6 +137,11 @@ export class RemoteFx {
         e.vehicle.destroy();
         this.escorts.delete(key);
       }
+  }
+
+  /** Other players' chase cars as drawn here, with whose they are: for shots and blasts to hit. */
+  drawnEscorts(): DrawnEscort[] {
+    return [...this.escorts.values()].map(({ owner, pose }) => ({ owner, pose }));
   }
 
   /** The chase cars near (x, z), solid like other players' vehicles. */

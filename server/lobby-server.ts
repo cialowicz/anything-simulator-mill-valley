@@ -231,6 +231,16 @@ export function attachLobby(server: Server, options: Options = {}) {
       for (const other of connections) if (other.id === m.to) send(other, { t: 'you', list: [{ k: 'shot', by: id, n: m.n, push: m.push, w: m.w }] });
       return;
     }
+    if (m.t === 'cop') {
+      // A hit on another player's chasing cruiser: only on one in their latest update, from
+      // within sight of where the server has the shooter, and to that player alone.
+      const a = poses.get(id)?.p,
+        owner = poses.get(m.to);
+      const cruiser = owner?.es?.find((e) => e.vid === m.vid);
+      if (!a || !cruiser || m.to === id || Math.hypot(a.x - cruiser.x, a.z - cruiser.z) > townNetRules.sight) return;
+      for (const other of connections) if (other.id === m.to) send(other, { t: 'you', list: [{ k: 'cop', by: id, vid: m.vid, n: m.n, push: m.push }] });
+      return;
+    }
     if (m.t === 'help') {
       // In co-op, a friend's help goes to the one lying down, from where the server had them both.
       const a = poses.get(id)?.p,
