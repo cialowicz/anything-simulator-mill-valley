@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Gearbox, ambienceFor, attenuate, boatRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
+import { Gearbox, ambienceFor, attenuate, cabinOf, openAir, boatRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 
 const car: SoundState = { ...silentState, mode: 'car', speed: 10, throttle: 1, rpm: 3000, engine: engines.four };
@@ -513,7 +513,7 @@ describe("the Apache's rotor", () => {
 
 describe('ambience', () => {
   // On foot, standing still was silence plus footsteps (finding 5.1).
-  const park = { daylight: 1, rain: 0, town: 0.1, coast: 0, sheltered: false, underwater: false };
+  const park = { daylight: 1, rain: 0, town: 0.1, coast: 0, cabin: openAir, height: 1.7, underwater: false };
   it('sings with birds by day and crickets by night', () => {
     const noon = ambienceFor(park);
     expect(noon.birds).toBeGreaterThan(0.1);
@@ -539,10 +539,60 @@ describe('ambience', () => {
     expect(ambienceFor(park).surf).toBe(0);
   });
 
-  it("is muffled inside a closed vehicle, and under water gives way to the deep's own murmur", () => {
+  it('comes through each vehicle as much as its body lets it, from either camera', () => {
     const open = ambienceFor({ ...park, coast: 1, town: 0.5 });
-    const shut = ambienceFor({ ...park, coast: 1, town: 0.5, sheltered: true });
-    for (const k of ['birds', 'town', 'surf'] as const) expect(shut[k]).toBeLessThanOrEqual(0.35 * open[k]);
+    const inside = (spec: (typeof specs)[keyof typeof specs]) => ambienceFor({ ...park, coast: 1, town: 0.5, cabin: cabinOf(spec) });
+    // Out in the open on a bike, a horse (no vehicle), a boat, the hang glider or the gyrocopter.
+    for (const spec of [specs.roadBike, specs.cruiser, specs.scooter, specs.runabout, specs.jetski, specs.glider, specs.gyro, undefined]) {
+      expect(cabinOf(spec)).toEqual(openAir);
+    }
+    expect(inside(specs.webcar).birds).toBeGreaterThan(0.7 * open.birds);
+    // A closed car or SUV much less, an airplane or helicopter hardly at all, the tank not at all.
+    for (const k of ['birds', 'town', 'surf'] as const) {
+      expect(inside(specs.sedan)[k]).toBeLessThanOrEqual(0.2 * open[k]);
+      expect(inside(specs.suv)[k]).toBeLessThanOrEqual(0.2 * open[k]);
+      expect(inside(specs.plane)[k]).toBeLessThanOrEqual(0.06 * open[k]);
+      expect(inside(specs.md500)[k]).toBeLessThanOrEqual(0.06 * open[k]);
+      expect(inside(specs.tank)[k]).toBeLessThanOrEqual(0.03 * open[k]);
+    }
+    expect(inside(specs.humvee).birds).toBeGreaterThan(inside(specs.sedan).birds);
+    expect(inside(specs.sedan).birds).toBeGreaterThan(inside(specs.plane).birds);
+    expect(inside(specs.plane).birds).toBeGreaterThan(inside(specs.tank).birds);
+    // And muffled: what's left loses its highs.
+    const tone = (cabin: ReturnType<typeof cabinOf>) => mixFor({ ...silentState, surroundings: { ...park, cabin } }).ambienceCutoff;
+    expect(tone(openAir)).toBe(20000);
+    expect(tone(cabinOf(specs.sedan))).toBeLessThanOrEqual(1000);
+    expect(tone(cabinOf(specs.f16))).toBeLessThan(tone(cabinOf(specs.sedan)));
+  });
+
+  it('fades with height over the ground or the water below', () => {
+    const at = (height: number) => ambienceFor({ ...park, coast: 1, town: 0.5, height });
+    const ground = at(1.7);
+    expect(at(10)).toEqual(ground);
+    expect(at(40).birds).toBeCloseTo(ground.birds / 2, 5);
+    for (const k of ['town', 'surf'] as const) expect(at(200)[k]).toBeLessThanOrEqual(ground[k] / 2 + 1e-9);
+    expect(at(100).birds).toBeLessThan(ground.birds / 3);
+    expect(ambienceFor({ ...park, daylight: 0, height: 100 }).crickets).toBeLessThan(ambienceFor({ ...park, daylight: 0 }).crickets / 3);
+    expect(at(300).birds).toBe(0);
+    expect(ambienceFor({ ...park, daylight: 0, height: 300 }).crickets).toBe(0);
+    // The town and the surf carry farther, but not a kilometer up.
+    expect(at(300).town).toBeGreaterThan(0);
+    expect(at(1000).town).toBe(0);
+    expect(at(600).surf).toBe(0);
+    // Higher, the highs go too.
+    const tone = (height: number) => mixFor({ ...silentState, surroundings: { ...park, height } }).ambienceCutoff;
+    expect(tone(1.7)).toBe(20000);
+    expect(tone(200)).toBeLessThan(4000);
+  });
+
+  it('in an airplane 300 m up is all but silent and muffled', () => {
+    const park0 = Object.values(ambienceFor({ ...park, coast: 1, town: 0.5 })).reduce((a, b) => a + b);
+    const flying = Object.values(ambienceFor({ ...park, coast: 1, town: 0.5, cabin: cabinOf(specs.plane), height: 300 })).reduce((a, b) => a + b);
+    expect(flying).toBeLessThan(0.02 * park0);
+  });
+
+  it("under water gives way to the deep's own murmur", () => {
+    const open = ambienceFor({ ...park, coast: 1, town: 0.5 });
     expect(open.underwater).toBe(0);
     const under = ambienceFor({ ...park, coast: 1, underwater: true });
     expect(under.underwater).toBeGreaterThan(0.2);
