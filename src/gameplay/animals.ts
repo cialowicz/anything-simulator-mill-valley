@@ -35,6 +35,8 @@ export interface Call {
   z: number;
   /** The animal's number, for the shared town's events. */
   id: number;
+  /** Which recording and pitch (0–1), the same on every device: from the server's event. */
+  choice?: number;
 }
 
 export interface Animal {

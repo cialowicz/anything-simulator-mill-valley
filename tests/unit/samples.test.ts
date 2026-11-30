@@ -1,7 +1,8 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { Picker, ambience, fireLoop, loops, pitchFor, sampleCredits, samples, stepsOn } from '../../src/audio/samples';
+import { Picker, ambience, chosen, fireLoop, loops, pitchFor, sampleCredits, samples, stepsOn } from '../../src/audio/samples';
+import { hash01 } from '../../src/net/objects';
 import { calibrationFile, encoded } from '../../src/audio/encoded';
 // @ts-expect-error: a plain script, without types
 import { evenOut, loudness, median, mostGain } from '../../scripts/loudness.mjs';
@@ -165,6 +166,23 @@ describe('recorded sounds', () => {
       expect(rate).toBeLessThanOrEqual(1.06);
     }
     expect(pitchFor(() => 0)).toBeLessThan(pitchFor(() => 0.999));
+  });
+
+  it("picks the same recording at the same pitch on every device for the same object's sound", () => {
+    // A dog's yelp, number 7: the same choice wherever it's heard.
+    const choice = hash01('dog:12', 7);
+    const a = chosen('yelp', choice),
+      b = chosen('yelp', choice);
+    expect(a).toEqual(b);
+    expect(a.variant).toBeGreaterThanOrEqual(0);
+    expect(a.variant).toBeLessThan(samples.yelp.files.length);
+    expect(a.pitch).toBeGreaterThanOrEqual(0.94);
+    expect(a.pitch).toBeLessThanOrEqual(1.06);
+    // Across many sounds, every variant and the whole pitch range come up.
+    const all = Array.from({ length: 400 }, (_, n) => chosen('yelp', hash01('dog:12', n)));
+    expect(new Set(all.map((c) => c.variant)).size).toBe(samples.yelp.files.length);
+    expect(Math.min(...all.map((c) => c.pitch))).toBeLessThan(0.96);
+    expect(Math.max(...all.map((c) => c.pitch))).toBeGreaterThan(1.04);
   });
 
   it('takes hard steps on pavement and soft ones on dirt, grass, sand and mud', () => {

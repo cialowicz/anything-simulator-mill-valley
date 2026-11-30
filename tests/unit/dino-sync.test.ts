@@ -52,7 +52,7 @@ function device(dt: number | (() => number), start = 0) {
     kind.mirror((town.dinos ?? []) as never, { dt: 0, time: t, clock: 0, boom: () => {} });
     const d = system.dinos[0];
     if (!d) continue;
-    for (const what of dinoSounds(prev, d)) heard.push({ what, t });
+    for (const { what } of dinoSounds(prev, d)) heard.push({ what, t });
     prev = { state: d.state, since: d.since, distance: d.distance };
     if (Math.abs(t - Math.round(t)) < 1e-9) poses.set(Math.round(t), dinoPoseInputs(d, t));
   }

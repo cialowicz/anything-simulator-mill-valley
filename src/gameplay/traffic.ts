@@ -344,6 +344,8 @@ interface Hitter extends DollMover {
 export interface Cry {
   who: 'person' | 'dog';
   what: 'hurt' | 'startled' | 'yelp';
+  /** Which recording and pitch (0–1), the same on every device: from the server's event. */
+  choice?: number;
   x: number;
   z: number;
   /** The person (or the dog's owner). */

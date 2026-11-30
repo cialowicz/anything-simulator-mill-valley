@@ -1,5 +1,6 @@
 // Draws Mesozoic Mountain's dinosaurs (specs/45-mesozoic-mountain.md#dinosaurs), each part
 // posed by src/gameplay/dino-motion.ts from what it's doing.
+import { hash01 } from '../net/objects';
 import { type AppBase, Entity, type Mesh } from 'playcanvas';
 import { Dinosaurs, youngSize, type Dino, type DinoCall } from '../gameplay/dinosaurs';
 import { dinoModel, dinoPose, dinoPoseInputs } from '../gameplay/dino-motion';
@@ -54,7 +55,7 @@ export class DinoRenderer {
   /** Each one as last heard, for its calls and footfalls. */
   private readonly heard = new Map<number, Pick<Dino, 'state' | 'since' | 'distance'>>();
   /** Called with each sound a dinosaur makes. */
-  onCall?: (what: DinoCall['what'], d: Dino) => void;
+  onCall?: (what: DinoCall['what'], d: Dino, choice?: number) => void;
 
   constructor(
     private readonly app: AppBase,
@@ -68,9 +69,10 @@ export class DinoRenderer {
 
   /** Its call when its state changes or comes round again, and a T. rex's footfalls: from what its owner keeps, so the same on every device. */
   private listen(d: Dino) {
-    for (const what of dinoSounds(this.heard.get(d.id) ?? null, d)) {
+    for (const { what, n } of dinoSounds(this.heard.get(d.id) ?? null, d)) {
       const sound = what === 'step' ? 'step' : voiceOf(d);
-      if (sound) this.onCall?.(sound, d);
+      // The same recording at the same pitch on every device.
+      if (sound) this.onCall?.(sound, d, hash01(`dino:${d.id}:${d.state}:${what}`, n));
     }
     this.heard.set(d.id, { state: d.state, since: d.since, distance: d.distance });
   }

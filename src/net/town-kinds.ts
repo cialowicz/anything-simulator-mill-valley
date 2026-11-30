@@ -2,6 +2,7 @@
 // monsters and the officers at the police station. The server and each device build the list
 // on their own town systems; a new kind is added to it here or passed in beside it.
 // See specs/31-multiplayer.md#one-town-for-everyone.
+import { hash01 } from './objects';
 import type { HorseState, Horses } from '../gameplay/horses';
 import { seaRules, type SeaKind, type SeaLife } from '../gameplay/sealife';
 import { V3 } from '../physics/math';
@@ -79,7 +80,7 @@ function people(traffic: Traffic) {
       const p = traffic.people.find((q) => q.id === e.i);
       const at = e.k === 'dog' ? p?.dog : p;
       if (!p || !at || (e.e !== 'hurt' && e.e !== 'startled' && e.e !== 'yelp')) return;
-      traffic.cries.push({ who: e.k === 'dog' ? 'dog' : 'person', what: e.e, x: at.x, z: at.z, id: p.id, child: p.child, look: p.look });
+      traffic.cries.push({ who: e.k === 'dog' ? 'dog' : 'person', what: e.e, x: at.x, z: at.z, id: p.id, child: p.child, look: p.look, choice: hash01(`${e.k}:${e.i}`, e.n) });
     },
     mirror(list, { dt, time }) {
       const have = new Map(traffic.people.map((p) => [p.id, p]));
@@ -192,7 +193,7 @@ function animals(wildlife: Wildlife): SharedKind {
       if ((cried.get(e.i) ?? -Infinity) > time) return;
       const a = wildlife.animals.find((q) => q.id === e.i);
       if (!a || (e.e !== 'alarm' && e.e !== 'attack' && e.e !== 'hurt')) return;
-      wildlife.calls.push({ species: a.species, what: e.e, x: a.x, z: a.z, id: a.id });
+      wildlife.calls.push({ species: a.species, what: e.e, x: a.x, z: a.z, id: a.id, choice: hash01(`animal:${e.i}`, e.n) });
     },
     mirror(list) {
       mirrorById(
@@ -230,7 +231,7 @@ function monsters(system: Monsters): SharedKind {
     // On a device: an attack, from the monster as drawn here.
     heard(e) {
       const m = system.monsters.find((q) => q.id === serverMonster + e.i);
-      if (m && e.e === 'attack') system.events.push({ kind: m.kind, x: m.x, z: m.z, id: m.id });
+      if (m && e.e === 'attack') system.events.push({ kind: m.kind, x: m.x, z: m.z, id: m.id, choice: hash01(`monster:${e.i}`, e.n) });
     },
     mirror(list) {
       const story = system.monsters.filter((m) => m.tag);
