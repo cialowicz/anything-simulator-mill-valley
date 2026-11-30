@@ -12,6 +12,10 @@ export const samples = {
   shotgun: { rate: gun, files: variants('shotgun', 2) },
   rifle: { rate: gun, files: variants('rifle', 2) },
   guns: { rate: gun, files: variants('guns', 2) },
+  /** A magazine changed. */
+  reload: { rate: gun, files: variants('reload', 1) },
+  /** A shotgun's pump worked, after a shot or to reload. */
+  pump: { rate: gun, files: variants('pump', 1) },
   /** A rocket's burst. */
   boom: { rate: other, files: variants('boom', 2) },
   /** A vehicle blowing up: a big blast with a rolling tail. */
@@ -34,6 +38,10 @@ export const samples = {
   bell: { rate: other, files: variants('bell', 2) },
   stepHard: { rate: other, files: variants('step-hard', 6) },
   stepSoft: { rate: other, files: variants('step-soft', 6) },
+  /** A single hoofbeat, at a walk or trot (specs/44-horses.md#riding). */
+  hoof: { rate: other, files: variants('hoof', 4) },
+  /** A whole gallop stride: three beats, near together. */
+  gallop: { rate: other, files: variants('gallop', 4) },
   glass: { rate: other, files: variants('glass', 2) },
   debris: { rate: other, files: variants('debris', 2) },
   hurtLow: { rate: other, files: variants('hurt-low', 3) },
@@ -83,7 +91,6 @@ export type LoopName = keyof typeof loops;
 /** The source packs, as credited in ASSET_CREDITS.md. */
 export const sampleCredits = [
   'The Free Firearm Sound Library',
-  'Fantozzi',
   'Independent.nu',
   'qubodup',
   'BigSoundBank',
@@ -121,6 +128,9 @@ export const sampleCredits = [
   'dragon-studio',
   'gsmsea',
   'freesound_community',
+  'thumblegray',
+  'blendertimer',
+  'tanweraman',
 ];
 
 /** Which footsteps a surface takes; none in water. */

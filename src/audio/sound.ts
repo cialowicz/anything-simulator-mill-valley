@@ -848,7 +848,11 @@ export class SoundSystem {
       return;
     }
     const recorded = { pistol: 0.5, shotgun: 0.8, rifle: 0.75, guns: 0.4 }[weapon];
-    if (this.play(weapon, recorded)) return;
+    if (this.play(weapon, recorded)) {
+      // A pump shotgun is worked between shots.
+      if (weapon === 'shotgun') this.play('pump', 0.45, null, 1, 0.38);
+      return;
+    }
     const shape = {
       pistol: { level: 0.55, crack: 2400, tail: 0.18, thump: 110 },
       shotgun: { level: 0.85, crack: 1100, tail: 0.45, thump: 70 },
@@ -1063,6 +1067,12 @@ export class SoundSystem {
     this.tone(1250, level * 0.25, 0.6);
   }
 
+  /** Reloading starts: a magazine changed, or a shotgun's pump worked. */
+  reload(weapon: string) {
+    if (!this.ctx) return;
+    if (!this.play(weapon === 'shotgun' ? 'pump' : 'reload', 0.5)) this.click();
+  }
+
   /** A magazine click. */
   click() {
     if (!this.ctx) return;
@@ -1093,11 +1103,13 @@ export class SoundSystem {
     if (!this.play(steps, running ? 0.28 : 0.18)) this.burst(running ? 0.12 : 0.07, 1400, 0.06, 'bandpass');
   }
 
-  /** A hoofbeat: a heavy, low step on whatever's underfoot (specs/44-horses.md#riding). */
+  /**
+   * A hoofbeat at a walk or trot, or at a gallop a whole stride's beats at once, on whatever's
+   * underfoot (specs/44-horses.md#riding).
+   */
   hoof(surface: Surface = 'pavement', fast = false) {
-    if (!this.ctx) return;
-    const steps = stepsOn(surface);
-    if (steps && !this.play(steps, fast ? 0.36 : 0.24, null, 0.68)) this.burst(fast ? 0.14 : 0.09, 900, 0.07, 'bandpass');
+    if (!this.ctx || !stepsOn(surface)) return;
+    if (!this.play(fast ? 'gallop' : 'hoof', fast ? 0.42 : 0.3)) this.burst(fast ? 0.14 : 0.09, 900, 0.07, 'bandpass');
   }
 
   private burst(level: number, frequency: number, duration: number, type: BiquadFilterType = 'lowpass') {

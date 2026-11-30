@@ -227,6 +227,7 @@
   - The big map's title is no longer hidden under a panel and names the right control on touch, and the journal's Close button stays in view.
   - The recordings ship as MP3 (1.1 MB, from 5.9 MB of WAV), each cut back to its exact start and length after the browser decodes it; the WAVs stay as masters in sound-masters/.
   - Recordings are decoded at their own sample rate, about halving the memory they take once decoded.
+  - New recorded guns (a 9 mm pistol, an M1 Garand, a pump shotgun that pumps after each shot, an AR-15 for the machine guns), a reload sound, footsteps from a hard-floor run and a gravel walk, and recorded hoofbeats and gallop strides, all picked by ear from Pixabay.
 
 ## In progress
 

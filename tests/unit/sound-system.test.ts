@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SoundSystem } from '../../src/audio/sound';
+import { samples, type SampleName } from '../../src/audio/samples';
 
 /** An audio parameter that remembers what was scheduled on it. */
 class Param {
@@ -67,6 +68,9 @@ class FakeContext {
   createConstantSource() {
     return this.node('constant');
   }
+  createBufferSource() {
+    return Object.assign(this.node('buffer'), { buffer: null as unknown, playbackRate: new Param() });
+  }
 }
 
 function system() {
@@ -103,6 +107,59 @@ describe('a hidden tab', () => {
 
   it('does nothing before the sound has started', () => {
     expect(() => new SoundSystem().hidden(true)).not.toThrow();
+  });
+});
+
+/** A sound system with every recording "loaded", noting which it plays and when. */
+function withRecordings() {
+  const { sound, ctx } = system();
+  const played: { name: string; when: number }[] = [];
+  const recordings = new Map<string, unknown[]>();
+  for (const name of Object.keys(samples) as SampleName[]) recordings.set(name, samples[name].files.map(() => ({ name })));
+  Object.assign(sound as unknown as Record<string, unknown>, { recordings });
+  const make = ctx.createBufferSource.bind(ctx);
+  ctx.createBufferSource = () => {
+    const src = make();
+    const start = src.start;
+    src.start = (t = 0) => {
+      // Only the recordings: synthesized layers play buffers of their own.
+      const name = (src.buffer as { name?: string } | null)?.name;
+      if (name) played.push({ name, when: t - ctx.currentTime });
+      start(t);
+    };
+    return src;
+  };
+  return { sound, played };
+}
+
+describe('guns being handled', () => {
+  // A reload was one click of noise for every gun.
+  it('change the magazine on a reload, and work the pump on a shotgun', () => {
+    const { sound, played } = withRecordings();
+    sound.reload('pistol');
+    sound.reload('shotgun');
+    expect(played.map((p) => p.name)).toEqual(['reload', 'pump']);
+  });
+
+  it('pump the shotgun after each shot, a moment later', () => {
+    const { sound, played } = withRecordings();
+    sound.gunshot('shotgun');
+    expect(played.map((p) => p.name)).toEqual(['shotgun', 'pump']);
+    expect(played[1].when).toBeGreaterThan(0.25);
+    expect(played[1].when).toBeLessThan(0.6);
+    played.length = 0;
+    sound.gunshot('pistol');
+    expect(played.map((p) => p.name)).toEqual(['pistol']);
+  });
+});
+
+describe('a horse', () => {
+  // Hoofbeats were footsteps, pitched down.
+  it('beats single hooves at a walk or trot, and whole strides at a gallop', () => {
+    const { sound, played } = withRecordings();
+    sound.hoof('pavement', false);
+    sound.hoof('dirt', true);
+    expect(played.map((p) => p.name)).toEqual(['hoof', 'gallop']);
   });
 });
 

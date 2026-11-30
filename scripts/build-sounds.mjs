@@ -7,7 +7,6 @@
 //
 // <sources> holds the packs, extracted as they come from OpenGameArt:
 //   Prepared SFX Library/      The Free Firearm Sound Library, "Prepared SFX Library.7z"
-//   Fantozzi-footsteps/        Fantozzi's Footsteps (Grass/Sand & Stone)
 //   wood_impact/               Independent.nu, 35 wooden cracks/hits/destructions
 //   qubodupPunch/              qubodup, Punch
 //   qubodupImpact/             qubodup, Impact
@@ -27,6 +26,7 @@
 //   bicycle/                       bike bells
 //   v8/                            a big-cammed V8 idling, from Pixabay (karlosdearma-…), as downloaded
 //   dino/                          dinosaur calls, from Pixabay (<uploader>-…), as downloaded
+//   pixabay/                       guns, footsteps and a horse, from Pixabay (<uploader>-…), as downloaded
 //   human-voice/ dog/ deer/ coyote/ cougar/ zombie/ monster-roar/ slime/   voices
 //
 // Name some sounds after <sources> to rebuild only the ones that start with those names.
@@ -42,15 +42,21 @@ const other = 22050;
 
 /** Each output: its source, where to start looking for the onset (s), how long to keep (s), and its rate. */
 const sounds = [
-  { out: 'pistol-1', src: `${guns}/Walther PPQ/X_39P.wav`, at: 1.2, length: 0.9, rate: gun },
-  { out: 'pistol-2', src: `${guns}/Walther PPQ/X_39P.wav`, at: 6.2, length: 0.9, rate: gun },
-  { out: 'pistol-3', src: `${guns}/1911/A_42P.wav`, at: 0.8, length: 0.9, rate: gun },
-  { out: 'shotgun-1', src: `${guns}/Nova/O_21P.wav`, at: 0.3, length: 1.3, rate: gun },
-  { out: 'shotgun-2', src: `${guns}/Mossberg/N_30P.wav`, at: 1.5, length: 1.3, rate: gun },
-  { out: 'rifle-1', src: `${guns}/Tikka/W_29P.wav`, at: 0.4, length: 1.5, rate: gun },
-  { out: 'rifle-2', src: `${guns}/Tikka/W_29P.wav`, at: 5.5, length: 1.5, rate: gun },
-  { out: 'guns-1', src: `${guns}/AK-47/C_28P.wav`, at: 0.4, length: 0.4, rate: gun },
-  { out: 'guns-2', src: `${guns}/AK-47/C_28P.wav`, at: 3.1, length: 0.4, rate: gun },
+  // The guns in hand, from Pixabay (chosen by ear): a 9 mm pistol, an M1 Garand, a pump shotgun
+  // (two of its shots), an AR-15 (its burst's last shot, the one with a clean tail); each with a
+// touch of pitch between variants.
+  { out: 'pistol-1', src: 'pixabay/freesound_community-9mm-pistol-shot-6349.mp3', at: 0.1, length: 0.9, rate: gun },
+  { out: 'pistol-2', src: 'pixabay/freesound_community-9mm-pistol-shot-6349.mp3', at: 0.1, length: 0.9, rate: gun, pitch: 0.95 },
+  { out: 'pistol-3', src: 'pixabay/freesound_community-9mm-pistol-shot-6349.mp3', at: 0.1, length: 0.9, rate: gun, pitch: 1.05 },
+  { out: 'shotgun-1', src: 'pixabay/freesound_community-shotgun-shooting-things-105837.mp3', at: 0.7, length: 1.3, rate: gun },
+  { out: 'shotgun-2', src: 'pixabay/freesound_community-shotgun-shooting-things-105837.mp3', at: 3.03, length: 1.3, rate: gun },
+  { out: 'rifle-1', src: 'pixabay/freesound_community-m1-garand-rifle-80192.mp3', at: 0, length: 1.5, rate: gun },
+  { out: 'rifle-2', src: 'pixabay/freesound_community-m1-garand-rifle-80192.mp3', at: 0, length: 1.5, rate: gun, pitch: 0.95 },
+  { out: 'guns-1', src: 'pixabay/freesound_community-ar15-real-recording-99253.mp3', at: 0.34, length: 0.35, rate: gun },
+  { out: 'guns-2', src: 'pixabay/freesound_community-ar15-real-recording-99253.mp3', at: 0.34, length: 0.35, rate: gun, pitch: 0.95 },
+  // A magazine changed, and a shotgun's pump worked.
+  { out: 'reload-1', src: 'pixabay/dragon-studio-gun-reload-2-511308.mp3', at: 0.12, length: 1.35, rate: gun },
+  { out: 'pump-1', src: 'pixabay/freesound_community-realistic-shotgun-cocking-sound-38640.mp3', at: 0.12, length: 0.65, rate: gun },
   // A rocket's burst: a US Marine Corps disposal blast, and a US government video's explosion.
   { out: 'boom-1', src: 'military/fs855893_blast_usmc_eod.mp3', at: 0, length: 1.3, rate: other },
   { out: 'boom-2', src: 'military/fs182429_explosion_usgov.mp3', at: 0, length: 1.3, rate: other },
@@ -174,10 +180,14 @@ const sounds = [
   { out: 'dino-screech-1', src: 'dino/gsmsea-dinosaur-roar-or-scream-2-431297.mp3', at: 0, length: 2.2, rate: other },
   { out: 'dino-shriek-1', src: 'dino/freesound_community-dinosaur-99810.mp3', at: 0.4, length: 1.35, rate: other },
   { out: 'dino-shriek-2', src: 'dino/freesound_community-dinosaur-99810.mp3', at: 1.9, length: 0.95, rate: other },
-  ...['L1', 'L2', 'L3', 'R1', 'R2', 'R3'].flatMap((side, i) => [
-    { out: `step-hard-${i + 1}`, src: `Fantozzi-footsteps/flac/Fantozzi-Stone${side}.flac`, at: 0, length: 0.32, rate: other },
-    { out: `step-soft-${i + 1}`, src: `Fantozzi-footsteps/flac/Fantozzi-Sand${side}.flac`, at: 0, length: 0.32, rate: other },
-  ]),
+  // Footsteps, from Pixabay (chosen by ear): running on a hard floor for pavement, and walking
+  // on gravel for dirt, grass and sand (its six strongest crunches); each cut before the next lands.
+  ...[0.1, 0.663, 1.512, 1.816, 2.415, 2.729].map((t, i) => ({ out: `step-hard-${i + 1}`, src: 'pixabay/thumblegray-running-on-the-floor-359909.mp3', at: t - 0.03, length: 0.26, rate: other })),
+  ...[5.52, 7.66, 8.24, 9.44, 10.84, 15.02].map((t, i) => ({ out: `step-soft-${i + 1}`, src: 'pixabay/blendertimer-person-walking-on-gravel-loop-528372.mp3', at: t - 0.03, length: 0.35, rate: other })),
+  // A horse, from Pixabay (chosen by ear): single hoofbeats for a walk or trot, and whole
+  // gallop strides (three beats, near together) for a gallop.
+  ...[2.489, 2.983, 3.382, 4.195].map((t, i) => ({ out: `hoof-${i + 1}`, src: 'pixabay/tanweraman-horse-running-hq-247600.mp3', at: t - 0.03, length: 0.16, rate: other })),
+  ...[4.939, 5.742, 6.55, 7.368].map((t, i) => ({ out: `gallop-${i + 1}`, src: 'pixabay/tanweraman-horse-running-hq-247600.mp3', at: t - 0.03, length: 0.75, rate: other })),
 ];
 
 /** Cuts a sound from just before its onset, fades it in and out, and levels its peak to -1 dBFS. */
