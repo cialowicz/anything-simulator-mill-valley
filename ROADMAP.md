@@ -223,6 +223,7 @@
   - Rain no longer makes new functions on the audio thread for every sample.
   - Removed the walker tumble's unreachable flop code.
   - Each frame does less: the scenery's chunks are sorted again only after the camera moves 40 m, and the overlay is cleared only when something was on it.
+  - LICENSE names the dinosaur calls as Pixabay-licensed, matching the credits.
 
 ## In progress
 
