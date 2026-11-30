@@ -274,3 +274,9 @@ export function saddleModel(): MeshData {
   return m;
 }
 export const horseSeat: Vec3 = [0, 0.4, -0.05];
+
+/** The townspeople's dogs, by look (a dog's `look` picks one, round the list). */
+export const dogKinds: AnimalKind[] = ['golden', 'blackLab', 'terrier', 'spotted'];
+
+/** An animal's hip height, m, without building its model. */
+export const animalHip = (kind: AnimalKind) => looks[kind].hip;

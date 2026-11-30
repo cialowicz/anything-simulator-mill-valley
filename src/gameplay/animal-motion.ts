@@ -107,6 +107,11 @@ export interface AnimalMotion {
   sit?: boolean;
   sniff?: boolean;
   wag?: boolean;
+  /**
+   * The gait phase (0–1) as whoever simulates the animal keeps it (`gaitRate`): the legs are
+   * eased onto it, so every device steps them alike (docs/object-model-design.md).
+   */
+  gait?: number;
 }
 
 export interface AnimalPose {
@@ -172,6 +177,20 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const wrap01 = (v: number) => v - Math.floor(v);
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/**
+ * How fast an animal of hip height `hip` cycles its gait at `speed`, cycles a second: as the
+ * animator steps it, without its easing between gaits, so whoever simulates the animal can keep
+ * its gait phase for every device to draw (docs/object-model-design.md).
+ */
+export function gaitRate(hip: number, speed: number, flee = false, style: AnimalStyle = 'dog') {
+  const s = Math.max(0, speed);
+  const vRef = Math.sqrt(9.8 * hip);
+  const toTrot = smooth(clamp((s / vRef - 0.45) / 0.2, 0, 1));
+  const toFast = smooth(clamp((s / vRef - 1.6) / 0.5, 0, 1));
+  const g = mixGait(mixGait(walk, trot, toTrot), flee && style === 'deer' ? bound : gallop, toFast);
+  return s / (g.stride * hip);
+}
 
 function mixGait(a: Gait, b: Gait, t: number): Gait {
   const offsets = {} as Record<Leg, number>;
@@ -240,6 +259,11 @@ export class AnimalAnimator {
     return this.random / 4294967296;
   }
 
+  /** The gait phase it's stepping at, 0–1. */
+  get gaitPhase() {
+    return this.phase;
+  }
+
   /** Standing with straight legs, as modeled. */
   rest(): AnimalPose {
     return restPose(this.rig);
@@ -272,6 +296,12 @@ export class AnimalAnimator {
     const gait = mixGait(mixGait(walk, trot, toTrot), fast, toFast);
     const stride = gait.stride * rig.hip;
     this.phase = wrap01(this.phase + (speed / stride) * dt);
+    // Eased onto the phase its owner keeps, the short way round.
+    if (m.gait !== undefined) {
+      let off = m.gait - this.phase;
+      off -= Math.round(off);
+      this.phase = wrap01(this.phase + off * ease(6));
+    }
     const moving = smooth(clamp(speed / (0.25 * vRef), 0, 1));
 
     // Carriage by species and state, eased so changes never snap.

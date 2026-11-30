@@ -5,6 +5,7 @@
 import type { Boom, Target } from '../gameplay/simulation';
 import type { Town } from '../gameplay/town';
 import type { EntityNet, TownEvent } from './town-net';
+import type { ObjectEvent } from './objects';
 
 export type { EntityNet };
 
@@ -52,8 +53,12 @@ export interface SharedKind {
   local?(dt: number, town: Town, send: (e: TownEvent) => void, time: number): void;
   /** The server's number for a hit's `id`, or null if it's this device's alone. */
   remoteId?(id: number): number | null;
-  /** A hit dealt on this device, before the server says so. */
-  predict?(id: number, time: number): void;
+  /** A hit dealt on this device on number `id` of what `on` names, before the server says so. */
+  predict?(id: number, time: number, on: string): void;
+  /** On the server: what its things did once since last asked (a cry, a yelp), for the snapshot's events. */
+  drain?(): { k: string; i: number; e: string; x: number; z: number }[];
+  /** On a device: one of its events, when its time comes (`k` one of its `on` names). */
+  heard?(e: ObjectEvent, time: number): void;
 }
 
 /**

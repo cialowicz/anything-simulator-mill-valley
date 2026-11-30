@@ -9,7 +9,8 @@ import type { NpcCar } from '../gameplay/traffic';
 import type { LobbyClient } from './client';
 import type { SharedKind } from './kinds';
 import { townKinds, type TownSystems } from './town-kinds';
-import { type NetTakenCar, type TownEffect, type TownEvent, type TownSnapshot } from './town-net';
+import { townNetRules, type NetTakenCar, type TownEffect, type TownEvent, type TownSnapshot } from './town-net';
+import { EventLog } from './objects';
 
 export type { TownSystems };
 
@@ -46,8 +47,14 @@ export class SharedTown implements Npcs, SharedTownLink {
     const s = client?.town.at(client.serverNow());
     if (!s) return;
     this.mirror(s, dt);
+    // What the server's things did once, each played when its time comes, drawn as late as the town.
+    this.events.add(client!.town.takeEvents());
+    for (const e of this.events.due(client!.serverNow() - townNetRules.delay)) this.kindFor(e.k)?.heard?.(e, this.time);
     for (const k of this.kinds) k.local?.(dt, town, this.send, this.time);
   }
+
+  /** The server's one-off events heard so far, each played once. */
+  private readonly events = new EventLog();
 
   private mirror(s: TownSnapshot, dt: number) {
     const frame = { dt, time: this.time, clock: s.t, boom: (b: Boom) => void this.explosions.push(b) };
@@ -82,7 +89,7 @@ export class SharedTown implements Npcs, SharedTownLink {
     // A story monster, say, is this device's alone.
     const id = kind?.remoteId ? kind.remoteId(ref.id) : ref.id;
     if (!kind || id === null) return;
-    kind.predict?.(ref.id, this.time);
+    kind.predict?.(ref.id, this.time, ref.on);
     // Centimeters are plenty, and keep a batch of blast hits small.
     const r2 = (v: number) => Math.round(v * 100) / 100;
     this.send({ k: 'hit', on: ref.on, id, dmg: r2(damage), push: [r2(push.x), r2(push.z)], at: [r2(point.x), r2(point.y), r2(point.z)], melee, ...(weapon ? { w: weapon } : {}) });

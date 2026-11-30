@@ -18,6 +18,9 @@ import { stopSetback, type TrafficControl } from './traffic-control';
 import { laneCenter, lanesFor } from '../world/lanes';
 import { Ragdoll, type DollMover } from './ragdoll';
 import { webRules } from './web';
+import { gaitRate } from './animal-motion';
+import { animalHip, dogKinds } from '../world/models/animals';
+import { hash01 } from '../net/objects';
 import type { RigidBody } from '../physics/rigid-body';
 
 export interface RoadNetwork {
@@ -451,6 +454,8 @@ export interface Dog {
   webbed?: number;
   /** Held over Mr. Hangreen's head. */
   carried?: boolean;
+  /** Its gait phase (0–1), kept here for every device to step its legs by (docs/object-model-design.md). */
+  gait?: number;
 }
 
 const leash = 2.5;
@@ -860,6 +865,9 @@ export class Traffic implements Npcs {
     }
     const moved = Math.hypot(x - dog.x, z - dog.z);
     dog.speed = dt > 0 ? moved / dt : 0;
+    // Its gait, from where its owner's id sets it.
+    const gait = (dog.gait ?? hash01(`dog:${p.id}`, 0)) + gaitRate(animalHip(dogKinds[dog.look % dogKinds.length]), dog.speed) * dt;
+    dog.gait = gait - Math.floor(gait);
     if (moved > 0.002) dog.yaw = Math.atan2(-(x - dog.x), -(z - dog.z));
     else if (first) dog.yaw = p.yaw;
     dog.x = x;

@@ -31,6 +31,8 @@ import { LobbyPanel } from './lobby-panel';
 import { ChatBar } from './chat-bar';
 import { RemotePlayers, escortPoses, localPose } from './remote-players';
 import { escortBlast, escortTargets, type CopHit } from '../gameplay/escort-hits';
+import { ambientRules, ambientSounds } from '../gameplay/ambient';
+import { townNetRules } from '../net/town-net';
 import { RemoteFx } from './remote-fx';
 import { FxOutbox } from '../net/outbox';
 import { weaponStats } from '../gameplay/weapons';
@@ -1294,9 +1296,6 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // Monsters: a sound with each attack, and now and then from those nearby.
     for (const e of monsters.events) audio.monster(e.kind, onGround(e));
     monsters.events.length = 0;
-    if (!game.paused)
-      for (const m of monsters.monsters)
-        if (m.state !== 'defeated' && Math.random() < dt / 5 && Math.hypot(m.x - eye.x, m.z - eye.z) < 40) audio.monster(m.kind, onGround(m));
     // Townspeople cry out, dogs yelp, and wild animals snort, snarl and cry.
     for (const c of traffic.cries.splice(0))
       audio.voice(c.who === 'dog' ? dogCry('yelp') : personCry(c.what === 'hurt' ? 'hurt' : 'startled', voiceOf(npcs.lookOf(c), c.child)), onGround(c));
@@ -1305,16 +1304,21 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     for (const b of activities.barks.splice(0)) audio.voice({ ...dogCry('bark'), level: 0.7, range: 300 }, onGround(b));
     // Dinosaur sounds come from the renderer, as it sees them.
     if (town.dinos) town.dinos.calls.length = 0;
+    // Now and then a dog out for a walk barks, a monster nearby growls, and coyotes howl in the
+    // distance at night: each from its key and the shared clock, so every player hears the same
+    // animal at the same moment (docs/object-model-design.md). After a pause or a jump in the
+    // clock (joining the shared town), they start afresh rather than all at once.
+    const heardTo = game.shared && lobby.client ? lobby.client.serverNow() - townNetRules.delay : game.time;
+    const heardFrom = heardTo > lastHeard && heardTo - lastHeard < 1 ? lastHeard : heardTo;
+    lastHeard = heardTo;
     if (!game.paused) {
-      // Now and then a dog out for a walk barks at you, and coyotes howl in the distance at night.
-      if (Math.random() < dt / 4) {
-        const dogs = traffic.people.filter((p) => p.dog && p.dog.down <= 0 && Math.hypot(p.dog.x - eye.x, p.dog.z - eye.z) < 30);
-        const dog = dogs[Math.floor(Math.random() * dogs.length)]?.dog;
-        if (dog) audio.voice(dogCry('bark'), onGround(dog));
-      }
-      if (sky.lightsOn && Math.random() < dt / 25) {
-        const coyote = wildlife.animals.find((a) => a.species === 'coyote' && a.state !== 'down' && a.state !== 'defeated');
-        if (coyote) audio.voice(animalCall('coyote', 'howl'), onGround(coyote));
+      const dogs = traffic.people.flatMap((p) => (p.dog && p.dog.down <= 0 ? [{ key: `dog:${p.id}`, x: p.dog.x, z: p.dog.z, dog: p.dog }] : []));
+      for (const s of ambientSounds(heardFrom, heardTo, dogs, eye, ambientRules.bark)) audio.voice(dogCry('bark'), onGround(s.thing.dog));
+      const growlers = monsters.monsters.flatMap((m) => (m.state !== 'defeated' ? [{ key: `monster:${m.id}`, x: m.x, z: m.z, m }] : []));
+      for (const s of ambientSounds(heardFrom, heardTo, growlers, eye, ambientRules.growl)) audio.monster(s.thing.m.kind, onGround(s.thing.m));
+      if (sky.lightsOn) {
+        const coyotes = wildlife.animals.flatMap((a) => (a.species === 'coyote' && a.state !== 'down' && a.state !== 'defeated' ? [{ key: `animal:${a.id}`, x: a.x, z: a.z, a }] : []));
+        for (const s of ambientSounds(heardFrom, heardTo, coyotes, eye, ambientRules.howl)) audio.voice(animalCall('coyote', 'howl'), onGround(s.thing.a));
       }
     }
     // Echo from the surroundings, checked twice a second.
@@ -1653,6 +1657,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   if (touch && settings.quality !== 'ultra') document.querySelector('#settings option[value="ultra"]')?.remove();
   bindSettingsPanel(document.getElementById('settings') as HTMLFormElement, settings, storage, applySetting);
 
+  /** The shared clock when ambient calls were last heard. */
+  let lastHeard = -Infinity;
   let played = false,
     hudTime = 0,
     elapsed = 0,
