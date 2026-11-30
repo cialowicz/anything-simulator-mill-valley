@@ -11,6 +11,7 @@ export const horseVoiceRules = {
 export class HorseVoice {
   private due: number;
 
+  // eslint-disable-next-line no-restricted-properties -- horses are still each device's own (docs/object-model-inventory.md)
   constructor(private readonly random: () => number = Math.random) {
     this.due = this.gap();
   }

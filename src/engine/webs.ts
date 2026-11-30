@@ -142,6 +142,7 @@ export class WebActors {
         to = new Vec3(b.to.x, b.to.y, b.to.z);
       const length = from.distance(to);
       if (length < 0.05) continue;
+      // eslint-disable-next-line no-restricted-properties -- a purely local shimmer
       const flicker = 0.85 + Math.random() * 0.3;
       const e = this.beams.next();
       e.setPosition(from);

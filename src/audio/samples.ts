@@ -189,11 +189,13 @@ export function stepsOn(surface: Surface): SampleName | null {
 }
 
 /** A playback rate up to 6% either way, so repeats don't sound mechanical. */
+// eslint-disable-next-line no-restricted-properties -- still to move: callers will pass the object's key (docs/object-model-inventory.md)
 export const pitchFor = (random: () => number = Math.random) => 1 + (random() * 2 - 1) * 0.06;
 
 /** Picks variants at random, never the same one twice in a row. */
 export class Picker {
   private readonly last = new Map<SampleName, number>();
+  // eslint-disable-next-line no-restricted-properties -- still to move: callers will pass the object's key (docs/object-model-inventory.md)
   constructor(private readonly random: () => number = Math.random) {}
 
   pick(name: SampleName) {

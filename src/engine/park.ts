@@ -102,6 +102,7 @@ export class ParkScene {
   private readonly officer: Follower;
   private readonly narrator = new Narrator();
   private line: { name: string; color: string; text: string } | null = null;
+  // eslint-disable-next-line no-restricted-properties -- still to move: each device runs its own park cast (docs/object-model-inventory.md)
   private readonly guard = new Guard(Math.random);
   /** Where the founder and the scientist stand when not with you. */
   private readonly posts: { founder: Follower; scientist: Follower };
@@ -572,6 +573,7 @@ export class ParkScene {
   /** A flash can show a silhouette that wasn't there a moment ago, far off to one side. */
   private glimpse(struck: boolean, eye: { x: number; z: number }, facing: { x: number; z: number }) {
     if (struck && onIsland(eye.x, eye.z)) {
+      // eslint-disable-next-line no-restricted-properties -- a lightning glimpse is yours alone
       const spot = this.glimpses.strike(this.time, eye, facing, Math.random, (x, z) => this.lurkable(x, z));
       if (spot) {
         this.silhouette ??= new DinoActor(this.app, 'rex', false);
