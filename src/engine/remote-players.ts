@@ -22,6 +22,7 @@ import type { Horses } from '../gameplay/horses';
 import type { Saddle } from './horse-actors';
 import { jetpackRules } from '../gameplay/jetpack';
 import type { LobbyClient } from '../net/client';
+import type { SharedVehicle } from '../net/lobby';
 import type { PersonLook } from '../world/models';
 import { allyOf, heldPose, playerColor, presenceRules, statusIcons, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, type Ride, type Rides } from '../gameplay/seats';
@@ -123,6 +124,8 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
       ? { jp: [r2(game.jetpack.pack.thrust / jetpackRules.full), r2(game.jetpack.pack.pitch), r2(game.jetpack.pack.roll), w.jet ? 1 : 0] as [number, number, number, 0 | 1] }
       : {}),
     ...(game.hero === 'hangreen' ? { pd: game.poundCount } : {}),
+    // When you were last hurt, so others hear you grunt.
+    ...(game.lastHurt > 0 ? { hn: Math.round(game.lastHurt * 10) % 1000 } : {}),
     ...horsePose(game),
     ...heldCarPose(game),
     ...(w.grapple ? { gp: [r2(w.grapple.hook.x), r2(w.grapple.hook.y), r2(w.grapple.hook.z)] as [number, number, number] } : {}),
@@ -140,7 +143,7 @@ export function vehiclePose(game: Simulation, e: VehicleEntry, drawn: (id: strin
   return {
     k: 'ride',
     model: e.model,
-    ...(game.isTownVehicle(e) || (e.pursuer && e !== game.current) ? { vid: e.id } : {}),
+    ...(game.isTownVehicle(e) || (e.pursuer && e !== game.current) ? { vid: e.id } : game.isOwnVehicle(e) ? { vid: e.id, ow: 1 as const } : {}),
     paint: e.paint ?? null,
     x: at.position.x,
     y: at.position.y,
@@ -162,6 +165,36 @@ export function vehiclePose(game: Simulation, e: VehicleEntry, drawn: (id: strin
     ...(e.dents.length ? { dn: e.dents.length } : {}),
     // Its lamps, rotors and engine, as drawn here.
     ...vehicleState(e),
+  };
+}
+
+/**
+ * Another player's own vehicle (their car, or one they took) as the server keeps it where they
+ * got out, as a pose to draw it by: standing still, engine off, damaged as they left it.
+ */
+export function leftPose(v: SharedVehicle): RidePose | null {
+  if (v.own === undefined || v.by !== null || !v.at || !v.m || !(v.m in specs)) return null;
+  const [x, y, z, qx, qy, qz, qw] = v.at;
+  return {
+    k: 'ride',
+    model: v.m,
+    paint: v.pt ?? null,
+    x,
+    y,
+    z,
+    q: [qx, qy, qz, qw],
+    yaw: headingOf(new Quat(qx, qy, qz, qw)),
+    speed: 0,
+    steer: 0,
+    siren: false,
+    ramp: 0,
+    ...(v.dm && v.dm.cd < 100 ? { cd: v.dm.cd } : {}),
+    ...(v.dm?.fi ? { fi: 1 as const } : {}),
+    ...(v.dm?.bt ? { bt: 1 as const } : {}),
+    bk: 0,
+    en: 0,
+    ro: 0,
+    nv: 0,
   };
 }
 
@@ -431,6 +464,8 @@ export class RemotePlayers implements Rides {
   horses: Horses | null = null;
   saddle: (id: string) => Saddle | null = () => null;
   private readonly remotes = new Map<string, Remote>();
+  /** Others' own vehicles left where they got out, by the server's id for each. */
+  private readonly left = new Map<string, { vehicle: RemoteVehicle; pose: RidePose }>();
   private readonly tags: HTMLElement;
   /** The vehicle you're driving (for drawing your passengers), set by the game. */
   own: () => OwnVehicle | null = () => null;
@@ -491,6 +526,7 @@ export class RemotePlayers implements Rides {
     const present = client?.present() ?? [];
     const here = new Set(present.map((p) => p.id));
     for (const [id, r] of this.remotes) if (!here.has(id)) this.remove(id, r);
+    this.placeLeft(dt, eye, client?.status === 'open' ? (client.view?.vehicles ?? []) : [], client?.id ?? null);
     if (!client || !client.view) return;
     const time = client.drawTime();
     // The driver hears when someone climbs into their vehicle.
@@ -648,6 +684,43 @@ export class RemotePlayers implements Rides {
     return ga && { weapon: 'pistol', turn: ga[0], pitch: ga[1], swing: -1, recoil: Math.max(0, 1 - (this.elapsed - r.acts.shot) / 0.15) };
   }
 
+  /** Where others' vehicles are on fire: driven, or left where they got out. */
+  burning(): { x: number; y: number; z: number }[] {
+    const out: { x: number; y: number; z: number }[] = [];
+    for (const r of this.remotes.values()) if (r.pose?.k === 'ride' && r.pose.fi) out.push(r.pose);
+    for (const { pose } of this.left.values()) if (pose.fi) out.push(pose);
+    return out;
+  }
+
+  /** Others' own vehicles drawn where they left them, for checking in the browser. */
+  leftVehicles() {
+    return [...this.left].map(([id, l]) => ({ id, model: l.pose.model, x: l.pose.x, z: l.pose.z, smoke: l.vehicle.smoking }));
+  }
+
+  /** Draws others' own vehicles where they left them, and lets go of those driven off or gone. */
+  private placeLeft(dt: number, eye: { x: number; y: number; z: number }, list: readonly SharedVehicle[], me: string | null) {
+    const keep = new Set<string>();
+    for (const v of list) {
+      const pose = v.own !== me ? leftPose(v) : null;
+      if (!pose) continue;
+      keep.add(v.id);
+      const key = `${pose.model}-${(pose.paint ?? -1).toString(16)}`;
+      let l = this.left.get(v.id);
+      if (l?.vehicle.key !== key) {
+        l?.vehicle.destroy();
+        l = { vehicle: new RemoteVehicle(this.app, key, pose.model as ModelId, pose.paint), pose };
+        this.left.set(v.id, l);
+      }
+      l.pose = pose;
+      l.vehicle.update(dt, pose, this.world, eye);
+    }
+    for (const [id, l] of this.left)
+      if (!keep.has(id)) {
+        l.vehicle.destroy();
+        this.left.delete(id);
+      }
+  }
+
   private dropVehicle(r: Remote) {
     r.vehicle?.destroy();
     r.vehicle = null;
@@ -788,6 +861,9 @@ export class RemotePlayers implements Rides {
       if (!spec || Math.hypot(p.x - x, p.z - z) > radius + spec.length) continue;
       out.push({ circles: poseFootprint(p.model as ModelId, p.x, p.y, p.z, p.yaw), velocity: this.velocityOf(id, p) });
     }
+    // Those they left standing.
+    for (const { pose: p } of this.left.values())
+      if (Math.hypot(p.x - x, p.z - z) <= radius + specs[p.model as ModelId].length) out.push({ circles: poseFootprint(p.model as ModelId, p.x, p.y, p.z, p.yaw), velocity: new V3() });
     return out;
   }
 

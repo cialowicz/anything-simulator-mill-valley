@@ -89,6 +89,8 @@ export interface FootPose {
   hc?: { m: string; p: [number, number, number]; q: Quaternion };
   /** Helping a friend up in co-op: 0–1 through bending down and pulling them up. */
   hp?: number;
+  /** When they were last hurt, as a number that changes each time (0–999): others hear a grunt. */
+  hn?: number;
   /** Getting up, 0–1: `tq` is how the body lay, (x, y, z) its pelvis; `hu` when a friend pulls you up. */
   gu?: number;
   hu?: 1;
@@ -126,6 +128,8 @@ export interface RidePose {
   model: string;
   /** One of the town's own vehicles, shared by everyone: its id (see `Lobby.claim`). */
   vid?: string;
+  /** `vid` names a vehicle of the driver's own (their car, or one taken from traffic), kept for others where they leave it. */
+  ow?: 1;
   /** The driver's throttle, 0–1, for its engine's sound on others' devices. */
   th?: number;
   paint: number | null;
@@ -284,6 +288,7 @@ function parseKind(v: unknown): NetPose | null {
       ...(Number.isInteger(o.pd) && within(o.pd, 0, 1e9) ? { pd: o.pd as number } : {}),
       ...heldCar(o.hc, e),
       ...(within(o.hp, 0, 1) ? { hp: o.hp as number } : {}),
+      ...(Number.isInteger(o.hn) && within(o.hn, 0, 999) ? { hn: o.hn as number } : {}),
       ...(tq && within(o.gu, 0, 1) ? { gu: o.gu as number, ...(o.hu === 1 ? { hu: 1 as const } : {}) } : {}),
       ...(Array.isArray(o.gp) && o.gp.length === 3 && within(o.gp[0], -e, e) && within(o.gp[1], -1000, 20_000) && within(o.gp[2], -e, e)
         ? { gp: [o.gp[0], o.gp[1], o.gp[2]] as [number, number, number] }
@@ -326,6 +331,7 @@ function parseKind(v: unknown): NetPose | null {
       k: 'ride',
       model: o.model,
       ...(o.vid !== undefined ? { vid: o.vid as string } : {}),
+      ...(o.ow === 1 ? { ow: 1 as const } : {}),
       ...(o.th !== undefined ? { th: Math.max(0, Math.min(1, o.th as number)) } : {}),
       paint: o.paint as number | null,
       x: o.x,

@@ -24,6 +24,7 @@ Cars are parked all over town: along the curbs of the smaller streets, and now a
 - **Shot from far off.** A round, rocket or shell that reaches a parked car beyond 60 m, or a blast that catches one, makes it a real vehicle on the spot and does its damage, so the long-range guns (the rifle, the turrets, the Apache's chain gun, the F-16's Vulcan, rockets and shells) wreck parked cars at any range they can hit them. Shots and blasts that miss leave it scenery.
 - A parked car that has been moved goes back to its spot once it's out of sight, by the same rule as every vehicle ([spec 25](25-your-car.md)).
 - An untouched parked car becomes scenery again once you're 120 m away.
+- **Playing together**, parked cars are shared like the town's own vehicles ([spec 31](31-multiplayer.md#vehicles-everyone-shares)), by their spot, the same on every device. While another player drives one, its spot is empty on your screen; left elsewhere, it stands where they left it; damaged where it stands, it's as damaged for everyone. One the server keeps that way stays a real vehicle, not scenery.
 
 ## Acceptance checks
 

@@ -9,6 +9,11 @@ export interface Vec {
 
 export const speedOfSound = 343;
 
+/** Where a sound is made, and, when what makes it moves, its velocity (m/s), for its Doppler shift. */
+export interface Heard extends Vec {
+  v?: Vec;
+}
+
 /**
  * A world position in the listener's frame for a PannerNode with the default listener:
  * +x right, +y up, -z ahead. `forward` is the way the listener faces.

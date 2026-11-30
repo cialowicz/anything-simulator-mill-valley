@@ -71,6 +71,8 @@ export class RemoteFx {
           this.heard.set(key, this.elapsed);
           this.audio.shotAt(f.w, from);
         }
+        // Then where it strikes, as theirs did: metal, flesh, or the world.
+        if (f.h && f.w !== 'rpg') this.audio.impact(f.h === 'car' || f.h === 'vehicle' ? 'metal' : f.h === 'world' ? 'world' : 'flesh', shot.to);
       } else if (f.k === 'blast') {
         const at = { x: f.at[0], y: f.at[1], z: f.at[2] };
         if (f.big || f.sh) this.effects.explosion(at);

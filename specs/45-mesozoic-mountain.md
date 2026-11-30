@@ -202,6 +202,7 @@ The story's first step is a tour in your own vehicle: **Triceratops Flats**, the
 - While it blows, nothing takes off: airplanes only taxi, helicopters and the jet pack stay down. Anything already in the air is buffeted and told to land.
 - Boats can't cross a ring 150 m outside the island: they're pushed back to the side they came from.
 - It clears within 20 seconds if you quit the story, and over 70 seconds at [dawn](#night-and-dawn); then the Weather setting applies again. Superheroes' own powers still work.
+- **One storm for everyone.** Its strikes come at moments and places set by the shared clock: one in each 9 seconds, within its first 5 (so 4–14 s apart), up to 1.8 km from the island's middle. Every player sees each flash at the same moment and hears its thunder after their own distance from the strike, at the speed of sound. The far-off rumbles as it gathers come at the same moments for everyone too. A glimpse is placed off to one side of where you look, so it's yours, but it's chosen by the strike: players side by side looking the same way see the same shape.
 
 ### Glimpses
 

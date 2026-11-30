@@ -32,6 +32,7 @@ import { ChatBar } from './chat-bar';
 import { RemotePlayers, escortPoses, localPose } from './remote-players';
 import { escortBlast, escortTargets, type CopHit } from '../gameplay/escort-hits';
 import { ambientRules, ambientSounds, hoofBeats, ridingCalls } from '../gameplay/ambient';
+import { OthersHeard } from '../gameplay/others-heard';
 import { hash01 } from '../net/objects';
 import type { NetCast } from '../net/outbox';
 import { townNetRules } from '../net/town-net';
@@ -123,7 +124,7 @@ import { nearestEngine, rideSound, type EngineSource } from '../audio/remote-sou
 import { Gearbox, sirenRange, aircraftRange, boatRpm, engineForStyle, engineOf, engines, silentState, underRoof, type SoundState } from '../audio/mix';
 import { surroundingsAt } from '../audio/surroundings';
 import { rainWind } from '../audio/rain-dsp';
-import { Motion, doppler, echoFor, survey, type AcousticWorld } from '../audio/spatial';
+import { Motion, doppler, echoFor, survey, type AcousticWorld, type Heard } from '../audio/spatial';
 import { Car } from '../physics/car';
 import { Boat } from '../physics/boat';
 import { flightMode, graphics, loadSettings, type Settings } from '../settings';
@@ -862,6 +863,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // Those the server keeps somewhere or damaged stay as it says (docs/object-model-design.md).
     game.recorded.clear();
     for (const v of list) {
+      // A player's own vehicle: theirs to keep (src/engine/remote-players.ts draws others').
+      if (v.own !== undefined) continue;
       listed.add(v.id);
       if (!v.by && (v.at || v.dm)) game.recorded.add(v.id);
       if (!v.by && v.dm) game.applyRecord(v.id, v.dm);
@@ -1308,6 +1311,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   let lastTurret: { entry: object; yaw: number; pitch: number } | null = null;
   // Into the water and swimming (specs/20-water.md): were you swimming last frame, how fast you
   // were falling, and how far you've swum since the last stroke.
+  /** Other players' sounds, from their poses. */
+  const othersHeard = new OthersHeard();
   /** When each dinosaur's voice last played for a change of state (game seconds). */
   const dinoVoiced = new Map<number, number>();
   /** Each ridden horse's gait when last heard, for its hoofbeats. */
@@ -1322,7 +1327,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const motion = new Motion();
   const acoustics: AcousticWorld = { heightAt: (x, z) => world.terrain.heightAt(x, z), buildingNear: (x, z, m) => world.buildingNear(x, z, m) };
   /** A point on the ground in town, at about head height. */
-  const onGround = (p: { x: number; z: number }) => ({ x: p.x, y: world.terrain.heightAt(p.x, p.z) + 1.2, z: p.z });
+  /**
+   * Where something heard stands, at head height, and how it moves (forward is (−sin yaw, −cos
+   * yaw) for everything that goes by a heading): for its sound's place and Doppler shift.
+   */
+  const onGround = (p: { x: number; z: number; speed?: number; yaw?: number }): Heard => ({
+    x: p.x,
+    y: world.terrain.heightAt(p.x, p.z) + 1.2,
+    z: p.z,
+    ...(p.speed && p.yaw !== undefined ? { v: { x: -Math.sin(p.yaw) * p.speed, y: 0, z: -Math.cos(p.yaw) * p.speed } } : {}),
+  });
   if (dinoActors)
     dinoActors.onCall = (what, d, choice) => {
       if (what !== 'step') dinoVoiced.set(d.id, game.time);
@@ -1345,9 +1359,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       if (seat) audio.getIn(seat);
       lastSeat = seat;
     }
-    audio.listen(eye, camera.forward);
-    const hearing = motion.velocity('listener', eye, game.time);
-    for (const h of traffic.honks) audio.honkAt(onGround(h), h.duration);
+    // Where you hear from, and how you move, for every sound's place and Doppler shift: your
+    // body's or vehicle's motion (a passenger's, their ride's), not the camera's swinging round you.
+    const hearing = motion.velocity('listener', game.mode === 'passenger' && game.passenger ? game.passenger.eye : game.active, game.time);
+    audio.listen(eye, camera.forward, hearing);
+    for (const h of traffic.honks) audio.honkAt(onGround(traffic.cars.find((c) => c.id === h.car) ?? h), h.duration);
     traffic.honks.length = 0;
     // Monsters: a sound with each attack, and now and then from those nearby.
     for (const e of monsters.events) audio.monster(e.kind, onGround(e), e.choice);
@@ -1363,7 +1379,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // dinosaur's voice just played for a change of state. Footfalls are the renderer's.
     for (const c of town.dinos?.calls.splice(0) ?? []) {
       if (c.what === 'step' || game.time - (dinoVoiced.get(c.id) ?? -Infinity) < 0.6) continue;
-      audio.dino(c.what, onGround(c), c.choice);
+      audio.dino(c.what, onGround(town.dinos!.dinos.find((d) => d.id === c.id) ?? c), c.choice);
     }
     // Now and then a dog out for a walk barks, a monster nearby growls, and coyotes howl in the
     // distance at night: each from its key and the shared clock, so every player hears the same
@@ -1379,6 +1395,27 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       for (const s of ambientSounds(heardFrom, heardTo, dogs, eye, ambientRules.bark)) audio.voice(dogCry('bark'), onGround(s.thing.dog), choice(s));
       const growlers = monsters.monsters.flatMap((m) => (m.state !== 'defeated' ? [{ key: `monster:${m.id}`, x: m.x, z: m.z, m }] : []));
       for (const s of ambientSounds(heardFrom, heardTo, growlers, eye, ambientRules.growl)) audio.monster(s.thing.m.kind, onGround(s.thing.m), choice(s));
+      // Other players, where they're drawn: their footsteps, strokes, splashes, hard landings,
+      // grunts and eye beam, worked out from their poses (specs/31-multiplayer.md#hearing-each-other).
+      const present = new Set<string>();
+      for (const m of remotes.markers()) {
+        const pose = remotes.poseOf(m.id);
+        if (pose?.k !== 'foot') continue;
+        present.add(m.id);
+        const sounds = othersHeard.update(m.id, pose, elapsed);
+        // How they move, tracked every frame for the Doppler shift of what's heard of them.
+        const v = motion.velocity(`player ${m.id}`, pose, game.time);
+        if (!sounds.length) continue;
+        const at: Heard = { x: pose.x, y: pose.y + 1, z: pose.z, v };
+        for (const o of sounds)
+          if (o.k === 'step') audio.step(o.running, world.ground(pose.x, pose.z, pose.y + 1).surface, { ...at, y: pose.y });
+          else if (o.k === 'stroke') audio.stroke(at);
+          else if (o.k === 'splash') audio.splash(o.strength, at);
+          else if (o.k === 'land') audio.land(o.strength, { ...at, y: pose.y });
+          else if (o.k === 'grunt') audio.grunt(at);
+          else audio.beam({ ...at, y: pose.y + 1.7 });
+      }
+      othersHeard.keep(present);
       // Ridden horses, yours and others': a snort or whinny now and then, and hoofbeats with their
       // gait, quicker as they go, a whole stride's at a gallop (specs/44-horses.md#riding).
       const herd = game.horses;
@@ -1487,6 +1524,17 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         burning(p.x, p.y, p.z, 1);
       }
     for (const f of fires.burning) burning(f.x, f.y, f.z, f.heat / 100);
+    // Other players' vehicles on fire, driven or left.
+    for (const p of remotes.burning()) burning(p.x, p.y, p.z, 1);
+    // The nearest other player's jet pack, roaring where they fly (specs/31-multiplayer.md#hearing-each-other).
+    let jet: { at: Heard; burn: number; d: number } | null = null;
+    for (const m of remotes.markers()) {
+      const pose = remotes.poseOf(m.id);
+      if (pose?.k !== 'foot' || !pose.jp || pose.jp[0] <= 0.02) continue;
+      const d = Math.hypot(pose.x - eye.x, pose.y - eye.y, pose.z - eye.z);
+      if (!jet || d < jet.d) jet = { at: { x: pose.x, y: pose.y + 1.2, z: pose.z, v: motion.velocity(`jet ${m.id}`, pose, game.time) }, burn: pose.jp[0], d };
+    }
+    audio.jetpackAt(jet?.at ?? null, jet?.burn ?? 0);
     state.fire = fire;
     // The ambience: birds or crickets, the town's hum and the surf, by where you hear from
     // (specs/10-sound.md#ambience).
@@ -1791,7 +1839,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // The island story and its storm, over whatever the weather is.
     if (park) {
       const look = camera.forward;
-      park.update(dt, camera.getPosition(), { x: look.x, z: look.z });
+      park.update(dt, camera.getPosition(), { x: look.x, z: look.z }, sharedClock());
       park.light(dt, clock, weather);
       weather.storm = park.storm.strength;
       for (const d of park.thunder.splice(0)) audio.thunder(d);

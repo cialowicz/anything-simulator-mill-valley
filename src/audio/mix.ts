@@ -428,8 +428,28 @@ export interface Mix {
   luff: number;
 }
 
-/** Distance fade: full up close, silent at `range` (120 m for sounds around town). */
-export const attenuate = (distance: number, range = 120) => Math.max(0, 1 - distance / range) ** 2;
+/**
+ * How loud a sound is at `distance` m when it carries `range` m (120 for sounds around town):
+ * as real sound spreads, then fading out at its edge (specs/10-sound.md#distance).
+ */
+export const attenuate = (distance: number, range = 120) => {
+  if (!(distance < range)) return 0;
+  // Spreading: full strength out to a tenth of its range, then inverse distance (−6 dB a doubling).
+  const near = range / 10;
+  const spread = distance <= near ? 1 : near / distance;
+  // Over the last quarter, eased to nothing, so a sound never cuts off at its edge.
+  const t = Math.max(0, (distance - 0.75 * range) / (0.25 * range));
+  return spread * (1 - t * t * (3 - 2 * t));
+};
+
+/**
+ * The air's soaking up of highs over `distance` m, as a low-pass cutoff (Hz): absorption grows
+ * with the square of the frequency (about 0.1 dB/m at 8 kHz), so the cutoff where it takes
+ * 3 dB falls with the square root of the distance.
+ */
+export const airCutoff = (distance: number) => Math.min(20000, 43000 / Math.sqrt(Math.max(1, distance)));
+/** Above this cutoff, the air takes nothing worth a filter. */
+export const airFloor = 18000;
 
 /** Airplanes carry farther than the town's sounds. */
 export const aircraftRange = 600;

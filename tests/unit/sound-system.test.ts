@@ -50,6 +50,7 @@ class FakeContext {
       frequency: new Param(),
       gain: new Param(),
       offset: new Param(),
+      Q: new Param(),
       type: '',
       onended: null as (() => void) | null,
       connect: (to: unknown) => to,
@@ -312,3 +313,46 @@ describe('the horse you ride', () => {
   });
 });
 
+describe('sounds where they happen (specs/10-sound.md#distance)', () => {
+  const rateOf = (ctx: FakeContext, before: number) => (ctx.made.slice(before).find((n) => n.kind === 'buffer') as unknown as { playbackRate: Param }).playbackRate.value;
+
+  it('lose their highs far off, not near', () => {
+    const { sound, ctx } = withRecordings();
+    const filters = (z: number) => {
+      ctx.currentTime += 1;
+      const before = ctx.made.length;
+      sound.impact('metal', { x: 0, y: 0, z });
+      return ctx.made.slice(before).filter((n) => n.kind === 'filter');
+    };
+    expect(filters(-2)).toHaveLength(0);
+    const far = filters(-100);
+    expect(far).toHaveLength(1);
+    expect(far[0].frequency.value).toBeLessThan(5500);
+  });
+
+  it('rise in pitch coming toward you and fall going away, whoever moves', () => {
+    const { sound, ctx } = withRecordings();
+    // The same recording, at the same pitch, every time.
+    const play = (at: { x: number; y: number; z: number; v?: { x: number; y: number; z: number } }) => {
+      const before = ctx.made.length;
+      sound.voice({ sample: 'bark', level: 0.5, range: 200, pitch: 1 }, at, 0.5);
+      return rateOf(ctx, before);
+    };
+    const still = play({ x: 0, y: 0, z: -50 });
+    const coming = play({ x: 0, y: 0, z: -50, v: { x: 0, y: 0, z: 30 } });
+    const going = play({ x: 0, y: 0, z: -50, v: { x: 0, y: 0, z: -30 } });
+    expect(coming / still).toBeCloseTo(343 / (343 - 30), 3);
+    expect(going / still).toBeCloseTo(343 / (343 + 30), 3);
+    // You driving toward a still one: up as well.
+    sound.listen({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 }, { x: 0, y: 0, z: -30 });
+    expect(play({ x: 0, y: 0, z: -50 }) / still).toBeCloseTo((343 + 30) / 343, 3);
+    // Your own sounds (no position) never shift.
+    const before = ctx.made.length;
+    sound.horseCall('snort', null, 0.5);
+    const own = rateOf(ctx, before);
+    sound.listen({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 });
+    const before2 = ctx.made.length;
+    sound.horseCall('snort', null, 0.5);
+    expect(rateOf(ctx, before2)).toBe(own);
+  });
+});
