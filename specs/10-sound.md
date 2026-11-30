@@ -58,6 +58,11 @@ Car and motorcycle engines, tires, wind, rain and horns are synthesized live wit
 - **Wild animals**: when a herd of deer takes fright, its nearest adult snorts. Coyotes snarl as they bite, and a mountain lion snarls as it pounces. Any animal knocked over or defeated cries out. At night, coyotes howl in the distance now and then.
 - **Monsters**: zombies and runners groan, brutes roar when they smash, and slimes squelch. Each happens with an attack, and now and then from monsters within 40 m.
 
+## Impacts
+
+- **Bullets striking.** Where a gun's bullet lands it clanks on a car or other vehicle, thuds on a person, animal or monster, and off the world every third one ricochets (recorded ricochets) while the rest strike dully. At most one impact plays in 70 ms, so a burst doesn't pile up, and they fade out by 120 m.
+- **You.** Hurt, you grunt (at most once a second). Coming down on your feet faster than 7 m/s, you land with a thud, louder the harder.
+
 ## Ambience
 
 Out and about, the place sounds like itself (it used to be silence but for footsteps). Four recorded loops play under everything, each twice from points apart in the loop and panned left and right so it sounds wide, at levels set by where you hear from:
@@ -111,6 +116,7 @@ These sounds are CC0 or public-domain recordings, credited in [ASSET_CREDITS.md]
 | Water | Going in: qubodup's splash and two takes of Nox_Sound's jump into water, louder and a touch lower the harder you hit (from a 10 m/s fall, full). Swimming at the surface: a stroke every 1.6 m, from a length of a pool (tbsounddesigns) | 3 + 4 |
 | Getting in and out | A car door's handle (RutgerMuller) and slam (monotraum, ninebilly); an engine cranking and catching (RutgerMuller, snakebarney) and switched off (Caitlin_100) | 1 + 2 + 2 + 1 |
 | Fire | A car on fire (florianreichelt), looped | 1 |
+| Impacts | Bullet ricochets (aust_paul, cedarstudios), a body landing hard (leonelmail); the clank, thud and debris sets above; your grunt is the townspeople's lower hurt voice | 6 + 1 |
 | Bicycle bell | BigSoundBank bike bells | 2 |
 | Townspeople | Hurt grunts and startled yells, in lower and higher voices: unfa, ArcadeParty, BigSoundBank and cicifyre | 3 + 3 + 3 + 3 |
 | Dogs | Barks (BigSoundBank, kwahmah_02) and yelps (qubodup) | 4 + 2 |
@@ -169,6 +175,7 @@ These checks are unit tests in `tests/unit/sound.test.ts`, `tests/unit/engine-ds
 | Water (`sound-system.test.ts`, e2e) | A hard splash plays at more than twice a gentle one's level, and a stroke plays its own recording. Dropped 6 m into Richardson Bay, the last sound is the splash and there's no underwater murmur; diving with C brings it in, and the birds go quiet. |
 | In and out (`sound-system.test.ts`, e2e) | Getting in plays the door opening, then shutting, then the engine starting; getting out, the engine off, then the door opening and shutting. A motorcycle plays only its engine, and a bicycle nothing. In the browser, getting into the Maluch ends on its engine starting, and out on its door shutting. |
 | Fire (`sound.test.ts`, e2e) | A fire 5 m off roars at over 0.3, a third as hot at under half that, quieter at 40 m and silent past 90 m, placed where it burns; no fire, or paused, silence. In the browser, a burning car 6 m off roars, and 300 m off it's silent. |
+| Impacts (`sound-system.test.ts`, e2e) | A hit on metal clanks and on flesh thuds; of six world hits two ricochet. Ten at once play one. Hurt twice in 0.3 s grunts once, and again a second later; a hard landing thuds. In the browser, a pistol shot at a car plays the shot then the clank, and dropped 15 m onto the road you land with a thud and grunt. |
 | Aircraft | The Beaver's engine loop plays slower than the Cessna's, and the Cub's faster. The MD 500 is silent with its rotor still; at speed it buzzes near 41 Hz and plays its turbine loop, faster as the rotor spools up. |
 | Airplanes | The Cessna's propeller pitch and the A-37's jet whine both rise with throttle. The Cessna plays only the piston loop, the C-130 only the turboprop loop and the A-37 only the jet loop, each faster and louder with the throttle and played at 0.5–1.6 times its recorded speed. At full throttle the Cessna's loop plays at 2700 ÷ 2250. The C-130's four engines start at four different points in the loop and run at four different speeds within 3% of each other, two on each side, balanced. A pattern airplane's loop rate follows its Doppler shift. |
 | Rain | With no rain, or at zero gain, the model is silent. Its loudness swings from moment to moment: 0.1 s windows vary by more than 12% over 12 s, where a steady hiss barely varies. Over 1 s windows, a storm's wind swings it more than calm air. Light rain is quieter and spikier (higher kurtosis) than heavy rain, and spiky enough to hear single drops. Drops are clicks, not bloops: in light rain, each of the 20 loudest sinks back into the wash within 4 ms. The left and right ears are only loosely related (correlation under 0.3). Under a roof the rain sounds darker: its RMS frequency is under 60% of the open-air rain's. It never clips and never goes non-finite, and the same seed gives the same rain. A closed vehicle in first person is under a roof; a bike, or the chase camera, isn't. |

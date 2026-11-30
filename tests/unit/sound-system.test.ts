@@ -71,6 +71,12 @@ class FakeContext {
   createBufferSource() {
     return Object.assign(this.node('buffer'), { buffer: null as unknown, playbackRate: new Param() });
   }
+  createPanner() {
+    return Object.assign(this.node('panner'), { positionX: new Param(), positionY: new Param(), positionZ: new Param(), panningModel: '', distanceModel: '', rolloffFactor: 1 });
+  }
+  createStereoPanner() {
+    return Object.assign(this.node('stereo'), { pan: new Param() });
+  }
 }
 
 function system() {
@@ -129,7 +135,7 @@ function withRecordings() {
     };
     return src;
   };
-  return { sound, played };
+  return { sound, played, ctx };
 }
 
 describe('guns being handled', () => {
@@ -201,5 +207,40 @@ describe('getting in and out', () => {
     played.length = 0;
     sound.getIn({ door: false, engine: false });
     expect(played).toEqual([]);
+  });
+});
+
+describe('impacts', () => {
+  // Bullets struck in silence, and you landed and got hurt without a sound (finding 5.9).
+  const at = { x: 3, y: 1, z: -4 };
+  it('clank on metal, thud on flesh, and now and then ricochet off the world', () => {
+    const { sound, played, ctx } = withRecordings();
+    const hit = (what: 'world' | 'metal' | 'flesh') => {
+      ctx.currentTime += 0.1;
+      sound.impact(what, at);
+    };
+    hit('metal');
+    hit('flesh');
+    for (let i = 0; i < 6; i++) hit('world');
+    const names = played.map((p) => p.name);
+    expect(names.slice(0, 2)).toEqual(['clank', 'thud']);
+    expect(names.filter((n) => n === 'ricochet')).toHaveLength(2);
+  });
+
+  it('keeps a burst from piling up: one impact in 70 ms', () => {
+    const { sound, played } = withRecordings();
+    for (let i = 0; i < 10; i++) sound.impact('flesh', at);
+    expect(played).toHaveLength(1);
+  });
+
+  it('grunts when you are hurt, not more than once a second, and thuds as you land hard', () => {
+    const { sound, played, ctx } = withRecordings();
+    sound.grunt();
+    ctx.currentTime += 0.3;
+    sound.grunt();
+    ctx.currentTime += 1;
+    sound.grunt();
+    sound.land(1);
+    expect(played.map((p) => p.name)).toEqual(['hurtLow', 'hurtLow', 'land']);
   });
 });

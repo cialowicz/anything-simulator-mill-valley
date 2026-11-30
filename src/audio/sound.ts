@@ -215,6 +215,7 @@ export class SoundSystem {
       vulcan: this.last?.vulcan.gain ?? 0,
       planeLoop: this.last ? (Object.keys(this.last.loops) as LoopName[]).find((k) => this.last!.loops[k].gain > 0) ?? null : null,
       lastSample: this.lastSample,
+      recent: [...this.recent],
       horn: this.ctx ? this.ctx.currentTime < this.hornUntil : false,
       echo: this.echoLevels,
       rain: { model: this.rainModel ? 'modeled' : this.ctx ? 'simple' : 'none', ...this.rainLevel },
@@ -612,6 +613,8 @@ export class SoundSystem {
     src.connect(gain).connect(this.at(position));
     src.start(ctx.currentTime + delay);
     this.lastSample = name;
+    this.recent.push(name);
+    if (this.recent.length > 8) this.recent.shift();
     return true;
   }
 
@@ -1179,6 +1182,47 @@ export class SoundSystem {
       this.play('doorOpen', 0.3, null, 1, v.engine ? 0.25 : 0);
       this.play('doorClose', 0.4, null, 1, v.engine ? 0.95 : 0.7);
     }
+  }
+
+  /** The last few recordings played, newest last (for tests and the curious). */
+  private recent: SampleName[] = [];
+  /** When the last impact played, and how many world hits since the last ricochet. */
+  private lastImpact = -Infinity;
+  private glances = 0;
+  private lastGrunt = -Infinity;
+
+  /**
+   * A bullet striking where it lands: a clank on a vehicle, a thud on a person, animal or monster,
+   * and off the world every third one ricochets (the rest strike dully). At most one in 70 ms,
+   * so a burst doesn't pile up.
+   */
+  impact(what: 'world' | 'metal' | 'flesh', at: Vec) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.currentTime - this.lastImpact < 0.07) return;
+    const level = attenuate(this.distanceTo(at), 120);
+    if (level <= 0) return;
+    this.lastImpact = ctx.currentTime;
+    if (what === 'metal') this.play('clank', 0.35 * level, at, 1.4);
+    else if (what === 'flesh') this.play('thud', 0.35 * level, at, 1.25);
+    else if (++this.glances >= 3) {
+      this.glances = 0;
+      this.play('ricochet', 0.4 * level, at);
+    } else this.play('debris', 0.1 * level, at, 1.7);
+  }
+
+  /** You, hurt: a grunt, at most once a second. */
+  grunt() {
+    const ctx = this.ctx;
+    if (!ctx || ctx.currentTime - this.lastGrunt < 1) return;
+    this.lastGrunt = ctx.currentTime;
+    this.play('hurtLow', 0.4);
+  }
+
+  /** You, landing hard on your feet or your back: `strength` 0–1. */
+  land(strength: number) {
+    if (!this.ctx) return;
+    const k = Math.max(0, Math.min(1, strength));
+    if (!this.play('land', 0.2 + 0.4 * k)) this.burst(0.2 + 0.3 * k, 300, 0.15);
   }
 
   /** Going into the water: `strength` 0 (wading in) to 1 (dropped in from a height). */

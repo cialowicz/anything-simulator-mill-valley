@@ -13,6 +13,7 @@ type SoundReport = {
   freewheel: number;
   siren: boolean;
   lastSample: string | null;
+  recent: string[];
   echo: { street: number; canyon: number };
   engineFreq: number;
   engineGain: number;
@@ -55,7 +56,8 @@ test('sound starts with Play, recordings and the modeled engine load, downtown e
   await page.mouse.down();
   await advanceTime(page, 100);
   await page.mouse.up();
-  await expect.poll(async () => (await sound(page)).lastSample).toBe('pistol');
+  // (Its bullet's impact plays after it.)
+  await expect.poll(async () => (await sound(page)).recent).toContain('pistol');
   await page.keyboard.press('0');
   await advanceTime(page, 160);
   await page.keyboard.press('e');
@@ -290,3 +292,18 @@ test('a car on fire roars and crackles beside you, and falls quiet once you walk
   expect((await sound(page)).fire.gain).toBe(0);
 });
 
+
+// You landed and got hurt without a sound (finding 5.9).
+test('dropped from 15 m onto the road, you land with a thud and grunt', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear');
+  await expect.poll(async () => (await sound(page)).samples, { timeout: 30_000 }).toBeGreaterThan(20);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, { y: game.walker.y + 15, vy: 0, airborne: true });
+  });
+  await advanceTime(page, 2500);
+  const heard = (await sound(page)).recent;
+  expect(heard).toContain('land');
+  expect(heard).toContain('hurtLow');
+});
