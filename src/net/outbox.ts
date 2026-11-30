@@ -48,7 +48,9 @@ export type NetFx =
   /** A swing of the bat, a punch, or a claw's swipe or jab: which hand, and where it landed if it hit. */
   | { k: 'swing'; m: SwingMove; h?: 'l' | 'r'; at?: Triple }
   /** A new dent in the vehicle you drive: where and which way, in its model frame, and how deep. */
-  | { k: 'dent'; p: Triple; n: Triple; d: number };
+  | { k: 'dent'; p: Triple; n: Triple; d: number }
+  /** A crash a vehicle of yours had: where, how hard (m/s), and its choice (0–1) of recordings and delays. */
+  | { k: 'crash'; at: Triple; i: number; c: number };
 
 export const swingMoves = ['bat', 'punch', 'swipe', 'jab'] as const;
 export type SwingMove = (typeof swingMoves)[number];
@@ -132,6 +134,11 @@ export class FxOutbox {
   dent(d: { point: Triple; normal: Triple; depth: number }) {
     const r3 = (v: number) => Math.round(v * 1000) / 1000;
     this.add({ k: 'dent', p: [r3(d.point[0]), r3(d.point[1]), r3(d.point[2])], n: [r3(d.normal[0]), r3(d.normal[1]), r3(d.normal[2])], d: r3(d.depth) });
+  }
+
+  /** A crash a vehicle of yours had, for others to hear as you do. */
+  crash(k: { at: { x: number; y: number; z: number }; impact: number; choice: number }) {
+    this.add({ k: 'crash', at: triple(k.at), i: Math.round(Math.min(100, k.impact) * 10) / 10, c: Math.round(k.choice * 10000) / 10000 });
   }
 
   /** A swing of the bat, a punch or a claw, and where it landed if it hit something. */
@@ -264,6 +271,9 @@ export function parseFx(v: unknown): NetFx[] | null {
       const local = (a: unknown, lim: number): a is Triple => Array.isArray(a) && a.length === 3 && a.every((n) => within(n, -lim, lim));
       if (!local(o.p, 30) || !local(o.n, 1.01) || !within(o.d, 0, 0.3)) return null;
       out.push({ k: 'dent', p: [o.p[0], o.p[1], o.p[2]], n: [o.n[0], o.n[1], o.n[2]], d: o.d as number });
+    } else if (o.k === 'crash') {
+      if (!point(o.at) || !within(o.i, 0, 100) || !within(o.c, 0, 1)) return null;
+      out.push({ k: 'crash', at: [o.at[0], o.at[1], o.at[2]], i: o.i as number, c: o.c as number });
     } else if (o.k === 'swing') {
       if (!(swingMoves as readonly unknown[]).includes(o.m)) return null;
       if (o.h !== undefined && o.h !== 'l' && o.h !== 'r') return null;

@@ -35,6 +35,12 @@ export function ambientCalls(key: string | number, from: number, to: number, per
   return out;
 }
 
+/** A sequence of numbers in [0, 1) from one `choice`, the same on every device: for a sound made of several random layers. */
+export function seeded(choice: number) {
+  let n = 0;
+  return () => hash01(choice, n++);
+}
+
 /** An animation's phase (0–1) at `now`: from `seed` when the action began at `since`, at `rate` cycles a second. */
 export function phaseAt(seed: number, since: number, now: number, rate: number) {
   const p = (seed + (now - since) * rate) % 1;
