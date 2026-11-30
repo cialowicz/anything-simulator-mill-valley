@@ -28,6 +28,7 @@
 //   dino/                          dinosaur calls, from Pixabay (<uploader>-…), as downloaded
 //   pixabay/                       guns, footsteps and a horse, from Pixabay (<uploader>-…), as downloaded
 //   human-voice/ dog/ deer/ coyote/ cougar/ zombie/ monster-roar/ slime/   voices
+//   ambience/                      birds, crickets, distant traffic and surf, looped
 //
 // Name some sounds after <sources> to rebuild only the ones that start with those names.
 import { execFileSync } from 'node:child_process';
@@ -180,6 +181,13 @@ const sounds = [
   { out: 'dino-screech-1', src: 'dino/gsmsea-dinosaur-roar-or-scream-2-431297.mp3', at: 0, length: 2.2, rate: other },
   { out: 'dino-shriek-1', src: 'dino/freesound_community-dinosaur-99810.mp3', at: 0.4, length: 1.35, rate: other },
   { out: 'dino-shriek-2', src: 'dino/freesound_community-dinosaur-99810.mp3', at: 1.9, length: 0.95, rate: other },
+  // Ambience on foot (specs/10-sound.md#ambience), each a steady stretch looped: birds in spring
+  // (BurghRecords), crickets off a back porch (hdfreema), distant late-night traffic in a city
+  // (janbezouska), and ocean waves (Noted451).
+  { out: 'loop-amb-birds', src: 'ambience/fs463903_birds_in_spring.mp3', at: 68, length: 12, rate: other, loop: true },
+  { out: 'loop-amb-crickets', src: 'ambience/fs333221_night_crickets_back_porch.mp3', at: 181, length: 6, rate: other, loop: true },
+  { out: 'loop-amb-town', src: 'ambience/fs330427_la_late_night_distant_traffic.mp3', at: 113, length: 10, rate: other, loop: true },
+  { out: 'loop-amb-surf', src: 'ambience/fs531015_ocean_waves.mp3', at: 39, length: 12, rate: other, loop: true },
   // Footsteps, from Pixabay (chosen by ear): running on a hard floor for pavement, and walking
   // on gravel for dirt, grass and sand (its six strongest crunches); each cut before the next lands.
   ...[0.1, 0.663, 1.512, 1.816, 2.415, 2.729].map((t, i) => ({ out: `step-hard-${i + 1}`, src: 'pixabay/thumblegray-running-on-the-floor-359909.mp3', at: t - 0.03, length: 0.26, rate: other })),

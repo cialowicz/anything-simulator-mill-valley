@@ -18,6 +18,7 @@ type SoundReport = {
   engineGain: number;
   horn: boolean;
   rain: { model: string; rain: number; roof: boolean };
+  ambience: { loaded: number; birds: number; crickets: number; town: number; surf: number };
 };
 type Sim = { game: import('../../src/gameplay/simulation').Simulation; audio: { state: SoundReport } };
 
@@ -197,3 +198,45 @@ test('every recording decodes as the game plays it: in step with its master, as 
     expect(r.seam, r.file).toBeLessThanOrEqual(2 * r.step + 0.01);
   }
 });
+
+// Standing still on foot was silence (finding 5.1): now birds by day, the town's hum, surf on
+// the shore, and crickets at night.
+test('on foot, birds sing and the town hums downtown by day, surf breaks at Stinson Beach, and crickets chirp at night', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&weather=clear');
+  await expect.poll(async () => (await sound(page)).ambience.loaded, { timeout: 30_000 }).toBe(4);
+  await advanceTime(page, 3000);
+  const downtown = (await sound(page)).ambience;
+  expect(downtown.birds).toBeGreaterThan(0.03);
+  expect(downtown.town).toBeGreaterThan(0.05);
+  expect(downtown.surf).toBe(0);
+  // On the sand at Stinson Beach, where the Pacific's waves come in.
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim & { world: import('../../src/world/map').MillValley } }).simulator;
+    const town = game.layout.places.find((p) => p.name === 'Stinson Beach')!.place;
+    let s = 0,
+      x = town.x,
+      z = town.z;
+    while (world.terrain.heightAt(x, z) > 0.4) {
+      s += 2;
+      x = town.x - 0.43 * s;
+      z = town.z + 0.9 * s;
+    }
+    // 10 m up the sand from where it meets the water.
+    Object.assign(game.walker, { x: town.x - 0.43 * (s - 10), z: town.z + 0.9 * (s - 10), vy: 0 });
+  });
+  await advanceTime(page, 1500);
+  expect((await sound(page)).ambience.surf).toBeGreaterThan(0.15);
+  // Night.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#menu')).toBeVisible();
+  await openSettings(page);
+  await page.getByLabel('Time of day').selectOption('night');
+  await page.getByRole('button', { name: /Resume/ }).click();
+  await expect(page.locator('#hud')).toBeVisible();
+  await advanceTime(page, 1500);
+  const night = (await sound(page)).ambience;
+  expect(night.crickets).toBeGreaterThan(0.03);
+  expect(night.birds).toBeLessThan(0.005);
+});
+

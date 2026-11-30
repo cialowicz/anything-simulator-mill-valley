@@ -3,7 +3,7 @@
 // Gunshots, bursts, bat hits, crashes and footsteps are CC0 recordings (samples.ts), with
 // synthesized stand-ins until they load.
 import { mixFor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
-import { Picker, loops, pitchFor, samples, stepsOn, type LoopName, type SampleName } from './samples';
+import { Picker, ambience, loops, pitchFor, samples, stepsOn, type AmbienceName, type LoopName, type SampleName } from './samples';
 import { impulse, toListener, type Vec } from './spatial';
 import { crashLayers, dinoVoice, monsterCall, type Voice } from './events';
 import { shotHeard } from './remote-sound';
@@ -153,6 +153,8 @@ export class SoundSystem {
   private aircraft!: { osc: OscillatorNode; gain: GainNode; panner: PannerNode };
   /** Recorded airplane engines once they load: each loop's sources and loudness. */
   private engineLoops: Partial<Record<LoopName, { sources: { src: AudioBufferSourceNode; detune: number }[]; gain: GainNode }>> = {};
+  /** The ambience's loops, once loaded, each a gain over two copies panned apart. */
+  private ambienceLoops: Partial<Record<AmbienceName, GainNode>> = {};
   /** The pattern airplanes' recorded engine, placed where the nearest one is. */
   private aircraftLoop: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private freewheel!: { src: AudioBufferSourceNode; gain: GainNode };
@@ -214,6 +216,7 @@ export class SoundSystem {
       horn: this.ctx ? this.ctx.currentTime < this.hornUntil : false,
       echo: this.echoLevels,
       rain: { model: this.rainModel ? 'modeled' : this.ctx ? 'simple' : 'none', ...this.rainLevel },
+      ambience: { loaded: Object.keys(this.ambienceLoops).length, ...(this.last?.ambience ?? { birds: 0, crickets: 0, town: 0, surf: 0 }) },
     };
   }
 
@@ -285,6 +288,7 @@ export class SoundSystem {
     void this.loadEngines(ctx);
     void this.loadSamples(ctx);
     void this.loadLoops(ctx);
+    void this.loadAmbience(ctx);
     void this.loadRain(ctx);
 
     this.squeal = voice(noiseSource(), filter('bandpass', 1500, 9));
@@ -501,6 +505,38 @@ export class SoundSystem {
     );
   }
 
+  /**
+   * Fetches the ambience's loops and starts them, silent until wanted. Each plays twice, from
+   * points apart in the loop and panned left and right, so a mono recording sounds wide.
+   */
+  private async loadAmbience(ctx: AudioContext) {
+    await Promise.all(
+      (Object.keys(ambience) as AmbienceName[]).map(async (name) => {
+        try {
+          const buffer = await this.decode(ctx, ambience[name].file, ambience[name].rate);
+          const gain = ctx.createGain();
+          gain.gain.value = 0;
+          gain.connect(this.master);
+          for (const [offset, side] of [
+            [0, -0.6],
+            [0.47, 0.6],
+          ]) {
+            const src = ctx.createBufferSource();
+            src.buffer = buffer;
+            src.loop = true;
+            const pan = ctx.createStereoPanner();
+            pan.pan.value = side;
+            src.connect(pan).connect(gain);
+            src.start(0, offset * buffer.duration);
+          }
+          this.ambienceLoops[name] = gain;
+        } catch (e) {
+          console.warn(`Ambience ${name} unavailable.`, e);
+        }
+      }),
+    );
+  }
+
   /** Fetches and decodes the airplane engine loops and starts them, silent until wanted. */
   private async loadLoops(ctx: AudioContext) {
     await Promise.all(
@@ -624,6 +660,7 @@ export class SoundSystem {
       set(loop.gain.gain, target.gain);
       for (const { src, detune } of loop.sources) set(src.playbackRate, target.rate * detune);
     }
+    for (const name of Object.keys(this.ambienceLoops) as AmbienceName[]) set(this.ambienceLoops[name]!.gain, m.ambience[name]);
     set(this.prop.osc.frequency, m.prop.freq);
     set(this.prop.gain.gain, propGain);
     set(this.jet.osc.frequency, m.jet.freq);

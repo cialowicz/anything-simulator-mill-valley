@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { Picker, loops, pitchFor, sampleCredits, samples, stepsOn } from '../../src/audio/samples';
+import { Picker, ambience, loops, pitchFor, sampleCredits, samples, stepsOn } from '../../src/audio/samples';
 import { calibrationFile, encoded } from '../../src/audio/encoded';
 
 /** What ships: MP3s (specs/10-sound.md#recorded-sounds). */
@@ -11,6 +11,7 @@ const masters = join(__dirname, '../../sound-masters');
 const master = (file: string) => join(masters, file.replace(/\.mp3$/, '.wav'));
 const files = Object.values(samples).flatMap((s) => s.files.map((f) => ({ file: f, rate: s.rate })));
 const loopFiles = Object.values(loops).map((l) => ({ file: l.file, rate: l.rate }));
+const ambienceFiles = Object.values(ambience).map((l) => ({ file: l.file, rate: l.rate }));
 
 /** The samples of a mono 16-bit WAV, -1…1. */
 function wavSamples(buffer: Buffer) {
@@ -50,7 +51,7 @@ describe('recorded sounds', () => {
       expect(info.seconds, file).toBeLessThan(file.startsWith('dino-') ? 3.5 : 2);
     }
     const kept = readdirSync(masters).filter((f) => f.endsWith('.wav'));
-    expect(kept.sort()).toEqual([...files, ...loopFiles].map((f) => f.file.replace(/\.mp3$/, '.wav')).sort());
+    expect(kept.sort()).toEqual([...files, ...loopFiles, ...ambienceFiles].map((f) => f.file.replace(/\.mp3$/, '.wav')).sort());
   });
 
   it('keeps each engine loop as a mono 16-bit WAV of 1.5–6 s that wraps around without a click', () => {
@@ -69,19 +70,32 @@ describe('recorded sounds', () => {
     }
   });
 
+  it('keeps each ambience loop as a mono 16-bit WAV of 5–15 s that wraps around without a click', () => {
+    for (const { file, rate } of ambienceFiles) {
+      const buffer = readFileSync(master(file));
+      const info = wavInfo(buffer);
+      expect(info, file).toMatchObject({ tag: 1, channels: 1, bits: 16, rate });
+      expect(info.seconds, file).toBeGreaterThan(5);
+      expect(info.seconds, file).toBeLessThan(15);
+      const x = wavSamples(buffer);
+      const steps = x.slice(1).map((v, i) => Math.abs(v - x[i])).sort((a, b) => a - b);
+      expect(Math.abs(x[0] - x[x.length - 1]), file).toBeLessThanOrEqual(steps[Math.floor(steps.length * 0.99)] + 1e-4);
+    }
+  });
+
   // The game shipped 16-bit WAVs, 5.9 MB of them; as MP3 they're about a fifth of that.
   it('ships each as an MP3 encoded from its master, with its length and lead-in written down, and a reference chirp for each rate', () => {
-    for (const { file } of [...files, ...loopFiles]) {
+    for (const { file } of [...files, ...loopFiles, ...ambienceFiles]) {
       const bytes = readFileSync(join(dir, file));
       // An MPEG audio frame's sync word.
       expect(bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0, file).toBe(true);
       const samplesInMaster = wavSamples(readFileSync(master(file))).length;
       expect(encoded[file], file).toEqual({ length: samplesInMaster, pad: file.startsWith('loop-') ? Math.min(2048, samplesInMaster) : 0 });
     }
-    const rates = new Set([...files, ...loopFiles].map((f) => f.rate));
+    const rates = new Set([...files, ...loopFiles, ...ambienceFiles].map((f) => f.rate));
     const shipped = readdirSync(dir).filter((f) => f.endsWith('.mp3'));
-    expect(shipped.sort()).toEqual([...[...files, ...loopFiles].map((f) => f.file), ...[...rates].map(calibrationFile)].sort());
-    expect(Object.keys(encoded).sort()).toEqual([...files, ...loopFiles].map((f) => f.file).sort());
+    expect(shipped.sort()).toEqual([...[...files, ...loopFiles, ...ambienceFiles].map((f) => f.file), ...[...rates].map(calibrationFile)].sort());
+    expect(Object.keys(encoded).sort()).toEqual([...files, ...loopFiles, ...ambienceFiles].map((f) => f.file).sort());
   });
 
   it('ships under 3 MB altogether, from masters under 10 MB', () => {

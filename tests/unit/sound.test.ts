@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Gearbox, attenuate, boatRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
+import { Gearbox, ambienceFor, attenuate, boatRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 
 const car: SoundState = { ...silentState, mode: 'car', speed: 10, throttle: 1, rpm: 3000, engine: engines.four };
@@ -510,3 +510,48 @@ describe("the Apache's rotor", () => {
     expect(full.loops.rotor.gain).toBeGreaterThan(md500.loops.heli.gain);
   });
 });
+
+describe('ambience', () => {
+  // On foot, standing still was silence plus footsteps (finding 5.1).
+  const park = { daylight: 1, rain: 0, town: 0.1, coast: 0, sheltered: false, underwater: false };
+  it('sings with birds by day and crickets by night', () => {
+    const noon = ambienceFor(park);
+    expect(noon.birds).toBeGreaterThan(0.1);
+    expect(noon.crickets).toBe(0);
+    const night = ambienceFor({ ...park, daylight: 0 });
+    expect(night.crickets).toBeGreaterThan(0.08);
+    expect(night.birds).toBeLessThan(0.01);
+  });
+
+  it('hushes birds and crickets in the rain', () => {
+    expect(ambienceFor({ ...park, rain: 1 }).birds).toBeLessThan(0.5 * ambienceFor(park).birds);
+    expect(ambienceFor({ ...park, daylight: 0, rain: 1 }).crickets).toBeLessThan(0.5 * ambienceFor({ ...park, daylight: 0 }).crickets);
+  });
+
+  it('hums with the town where it is busy, over fewer birds', () => {
+    const downtown = ambienceFor({ ...park, town: 1 });
+    expect(downtown.town).toBeGreaterThan(2 * ambienceFor(park).town);
+    expect(downtown.birds).toBeLessThan(ambienceFor(park).birds);
+  });
+
+  it('breaks surf on the shore, and none inland', () => {
+    expect(ambienceFor({ ...park, coast: 1 }).surf).toBeGreaterThan(0.2);
+    expect(ambienceFor(park).surf).toBe(0);
+  });
+
+  it('is muffled inside a closed vehicle, and gone under water', () => {
+    const open = ambienceFor({ ...park, coast: 1, town: 0.5 });
+    const shut = ambienceFor({ ...park, coast: 1, town: 0.5, sheltered: true });
+    for (const k of ['birds', 'town', 'surf'] as const) expect(shut[k]).toBeLessThanOrEqual(0.35 * open[k]);
+    expect(Object.values(ambienceFor({ ...park, coast: 1, underwater: true })).every((v) => v === 0)).toBe(true);
+  });
+
+  it('is silent paused, at zero volume, or with nothing known of the surroundings', () => {
+    const quiet = (state: Partial<SoundState>) => Object.values(mixFor({ ...silentState, surroundings: park, ...state }).ambience).every((v) => v === 0);
+    expect(quiet({ paused: true })).toBe(true);
+    expect(quiet({ volume: 0 })).toBe(true);
+    expect(quiet({ surroundings: undefined })).toBe(true);
+    expect(quiet({})).toBe(false);
+  });
+});
+
