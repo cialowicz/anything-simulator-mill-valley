@@ -219,7 +219,7 @@ export function attachLobby(server: Server, options: Options = {}) {
       town?.pose(id, m.p, now());
       // Getting into or out of one of the town's vehicles changes who has it; in capture the
       // flag, being near a flag takes, returns or captures it.
-      const claimed = lobby.claim(id, m.p);
+      const claimed = lobby.claim(id, m.p, now());
       if (lobby.matchPose(id, m.p, now()) || claimed) share();
       return;
     }
@@ -229,6 +229,11 @@ export function attachLobby(server: Server, options: Options = {}) {
         b = poses.get(m.to)?.p;
       if (!a || !b || !lobby.hitOk(id, m.to, m.n, m.w, a, b, now())) return;
       for (const other of connections) if (other.id === m.to) send(other, { t: 'you', list: [{ k: 'shot', by: id, n: m.n, push: m.push, w: m.w }] });
+      return;
+    }
+    if (m.t === 'wreck') {
+      // A town vehicle damaged while it stood idle: the server keeps the worst anyone saw.
+      if (lobby.record(m.vid, { cd: m.cd, ...(m.fi ? { fi: m.fi } : {}), ...(m.bt ? { bt: m.bt } : {}) }, now())) share();
       return;
     }
     if (m.t === 'cop') {
@@ -418,6 +423,8 @@ export function attachLobby(server: Server, options: Options = {}) {
     }
   }, options.poseMs ?? 1000 / presenceRules.rate);
   const skies = setInterval(() => shareSky(), options.skyMs ?? clockRules.shareEvery * 1000);
+  // Town vehicles left alone long enough go home for everyone.
+  const homes = setInterval(() => guarded('sending vehicles home', () => lobby.expireVehicles(now()) && share()), 5000);
   // The shared town: stepped steadily, and what's near each player sent to them with what it did to them.
   let stepped = now();
   /** The island story's stage, to bring on its dawn. */
@@ -481,6 +488,7 @@ export function attachLobby(server: Server, options: Options = {}) {
       clearInterval(relay);
       clearInterval(expire);
       clearInterval(skies);
+      clearInterval(homes);
       clearInterval(matchClock);
       if (saveTimer) {
         clearTimeout(saveTimer);

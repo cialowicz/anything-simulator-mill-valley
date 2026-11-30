@@ -139,6 +139,16 @@ describe('your cruisers, hit on another device', () => {
   });
 });
 
+describe('a town vehicle’s damage on the wire', () => {
+  it('is checked: a known kind of id, condition 0–100, flags only as 1', () => {
+    const ok = { t: 'wreck', vid: 'rs6', cd: 40, fi: 1 };
+    expect(parseClientMessage(JSON.stringify({ ...ok, extra: 2 }))).toEqual(ok);
+    expect(parseClientMessage(JSON.stringify({ ...ok, cd: 140 }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ ...ok, vid: 'no spaces' }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ ...ok, fi: 2 }))).toBeNull();
+  });
+});
+
 describe('the message', () => {
   const ok = { t: 'cop', to: 'p2', vid: 'police-chase-1', n: 30, push: [2, -1] };
   it('carries a hit on a cruiser to its owner, its numbers in bounds', () => {
@@ -184,6 +194,18 @@ afterEach(async () => {
 });
 
 const standing = (x: number, z = 0): FootPose => ({ k: 'foot', x, y: 0, z, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null });
+
+describe('town vehicles on the server', () => {
+  it("keep the damage one player saw done to an idle one, and tell everyone", async () => {
+    const url = await start();
+    const dad = client(url, 'token-dad-2', 'Dad');
+    const sam = client(url, 'token-sam-2', 'Sam');
+    await until(() => dad.view?.players.length === 2 && sam.id !== null && dad.id !== null);
+    dad.send({ t: 'wreck', vid: 'rs6', cd: 35, fi: 1 });
+    await until(() => (sam.view?.vehicles ?? []).length > 0);
+    expect(sam.view!.vehicles).toEqual([{ id: 'rs6', by: null, dm: { cd: 35, fi: 1 } }]);
+  });
+});
 
 describe('on the server', () => {
   it("passes hits on a player's cruiser to that player, summed, but not on one they don't have or from too far", async () => {

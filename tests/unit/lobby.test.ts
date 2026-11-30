@@ -373,6 +373,43 @@ describe("the town's vehicles", () => {
     expect(lobby.view().vehicles[0].by).toBe(leo);
   });
 
+  it('keep what a driver left it like: its damage, burning or burnt', () => {
+    const lobby = new Lobby();
+    const sam = seat(lobby, 'token-sam', 'Sam');
+    lobby.claim(sam, ride('pickup', 10));
+    lobby.claim(sam, { ...ride('pickup', 12), cd: 35, fi: 1 } as NetPose);
+    lobby.claim(sam, walk);
+    expect(lobby.view().vehicles).toEqual([{ id: 'pickup', by: null, at: [12, 1, 2, 0, 0, 0, 1], dm: { cd: 35, fi: 1 } }]);
+  });
+
+  it('keep the worst damage any player saw done to one standing idle, but none while someone drives it', () => {
+    const lobby = new Lobby();
+    const sam = seat(lobby, 'token-sam', 'Sam');
+    expect(lobby.record('rs6', { cd: 60 }, 5)).toBe(true);
+    expect(lobby.view().vehicles).toEqual([{ id: 'rs6', by: null, dm: { cd: 60 } }]);
+    // Only worse counts: one device's own copy, mended out of its sight, mends nobody else's.
+    expect(lobby.record('rs6', { cd: 100 }, 6)).toBe(false);
+    expect(lobby.record('rs6', { cd: 20, fi: 1 }, 7)).toBe(true);
+    expect(lobby.record('rs6', { cd: 0, bt: 1 }, 8)).toBe(true);
+    expect(lobby.view().vehicles[0].dm).toEqual({ cd: 0, fi: 1, bt: 1 });
+    // Driven, it's its driver's.
+    lobby.claim(sam, ride('pickup', 1));
+    expect(lobby.record('pickup', { cd: 10 }, 9)).toBe(false);
+  });
+
+  it('let a vehicle left alone for 10 minutes go home for everyone', () => {
+    const lobby = new Lobby();
+    const sam = seat(lobby, 'token-sam', 'Sam');
+    lobby.record('rs6', { cd: 60 }, 100);
+    lobby.claim(sam, ride('pickup', 1), 200);
+    lobby.claim(sam, walk, 300);
+    expect(lobby.expireVehicles(100 + 599)).toBe(false);
+    expect(lobby.expireVehicles(100 + 601)).toBe(true);
+    expect(lobby.view().vehicles.map((v) => v.id)).toEqual(['pickup']);
+    expect(lobby.expireVehicles(300 + 601)).toBe(true);
+    expect(lobby.view().vehicles).toEqual([]);
+  });
+
   it('is told to a player who joins later, and freed when its driver leaves', () => {
     const lobby = new Lobby();
     const sam = seat(lobby, 'token-sam', 'Sam');

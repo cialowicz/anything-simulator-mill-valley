@@ -686,8 +686,9 @@ test("a blast beside the police chasing a friend wears their cruiser down on the
     .poll(
       () =>
         pat.evaluate((vid) => {
+          // Any of her cruisers still about: chasing, in the roadblock, or leaving.
           const w = (window as unknown as { simulator: Sim }).simulator.game.wanted!;
-          return [...w.pursuers, ...w.roadblock].find((e) => e.id === vid)?.condition ?? 100;
+          return w.cruisers().find((e) => e.id === vid)?.condition ?? 100;
         }, vid),
       { timeout: 30_000 },
     )
