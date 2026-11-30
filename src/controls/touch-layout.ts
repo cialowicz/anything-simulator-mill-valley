@@ -224,7 +224,7 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
 export interface MenuItem {
   id: string;
   label: string;
-  /** The key it presses, or 'pause' or 'fullscreen'. */
+  /** The key it presses, or 'pause'. */
   key: string;
 }
 
@@ -265,19 +265,13 @@ export function touchActions(s: TouchSituation): MenuItem[] {
 }
 
 /** The ☰ options menu. */
-/**
- * The ☰ menu. `screen` offers to enter or exit full screen, where the browser can do it
- * (specs/30-touch-controls.md#full-screen).
- */
-export function menuItems(s: TouchSituation, screen?: 'enter' | 'exit'): MenuItem[] {
+export function menuItems(s: TouchSituation): MenuItem[] {
   const list: MenuItem[] = [
     { id: 'map', label: 'Map', key: 'Tab' },
     { id: 'journal', label: 'Journal', key: 'KeyJ' },
   ];
   if (s.lobby) list.push({ id: 'chat', label: 'Chat', key: 'KeyT' });
-  list.push({ id: 'sound', label: 'Sound on/off', key: 'KeyM' });
-  if (screen) list.push({ id: 'fullscreen', label: screen === 'enter' ? 'Full screen' : 'Exit full screen', key: 'fullscreen' });
-  list.push({ id: 'pause', label: 'Pause', key: 'pause' });
+  list.push({ id: 'sound', label: 'Sound on/off', key: 'KeyM' }, { id: 'pause', label: 'Pause', key: 'pause' });
   return list;
 }
 

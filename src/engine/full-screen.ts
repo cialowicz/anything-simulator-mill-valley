@@ -63,15 +63,27 @@ export function onFullScreenChange(changed: () => void) {
   document.addEventListener('webkitfullscreenchange', changed);
 }
 
-/** The menu's Full screen button (Settings tab), or the iPhone's Home Screen tip. */
+/**
+ * The small ⤢ button in the top right corner and Full screen in the Settings tab, or the iPhone's
+ * Home Screen tip.
+ */
 export function bindFullScreenMenu() {
   const way = deviceFullScreenWay();
   document.getElementById('full-screen-tip')!.hidden = way !== 'home-screen';
   const row = document.getElementById('full-screen-row')!;
   const button = document.getElementById('full-screen')!;
-  row.hidden = way !== 'button';
+  const corner = document.getElementById('full-screen-corner')!;
+  row.hidden = corner.hidden = way !== 'button';
   if (way !== 'button') return;
-  const label = () => (button.textContent = isFullScreen() ? 'Exit full screen' : 'Full screen');
+  // The panels in the top right corner make room for it (style.css).
+  document.body.classList.add('can-full-screen');
+  const label = () => {
+    const on = isFullScreen();
+    button.textContent = on ? 'Exit full screen' : 'Full screen';
+    corner.setAttribute('aria-label', button.textContent);
+    corner.classList.toggle('on', on);
+  };
   button.addEventListener('click', toggleFullScreen);
+  corner.addEventListener('click', toggleFullScreen);
   onFullScreenChange(label);
 }

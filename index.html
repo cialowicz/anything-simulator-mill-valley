@@ -293,6 +293,13 @@
         <div id="prompt"></div>
         <div id="keys"></div>
       </aside>
+      <!-- Full screen, in the very top right corner, where the browser can do it (specs/30-touch-controls.md#full-screen). -->
+      <button id="full-screen-corner" type="button" aria-label="Full screen" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path class="enter" d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" />
+          <path class="exit" d="M19 11h-6V5M13 11l7-7M5 13h6v6M11 13l-7 7" />
+        </svg>
+      </button>
     </main>
     <div id="stale-build" role="alert" hidden>The game on the Mac was updated. Reload to play together. <button type="button">Reload</button></div>
     <script type="module" src="/src/main.ts"></script>

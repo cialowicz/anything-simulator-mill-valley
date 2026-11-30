@@ -101,9 +101,11 @@ The menus that open from **☰** and **⋯** scroll if they're taller than the s
 
 | Device | How |
 | --- | --- |
-| iPad, Android, a computer | **Full screen** in the Settings tab, and in the **☰** menu while playing with touch, fills the screen; tapping it again (or the system's own gesture) leaves. It's offered only where the browser can do it. |
+| iPad, Android, a computer | A small **⤢** button in the very top right corner fills the screen, and as **⤡** leaves it again (as does the system's own gesture). It shows on the menu and while playing with touch, not while the mouse is captured. **Full screen** in the Settings tab does the same. Both are offered only where the browser can do it. |
 | iPhone | Safari on the iPhone doesn't let a page hide its bars. The game is a web app instead: the menu says, under **Play**, to tap **Share**, then **Add to Home Screen**, and start the game from its icon. It then opens with no Safari bars, filling the screen held sideways. A game started from the Home Screen keeps its own save, apart from Safari's. |
-| Already full screen, or started from the Home Screen | Nothing is offered. |
+| Started from the Home Screen | Nothing is offered. |
+
+With the corner button showing, whatever sits in the top right corner (the mission panel, or **❚❚** on a phone held upright) moves over to leave it clear.
 
 The web app's manifest names the game, gives it an icon and opens it full screen in any orientation.
 
@@ -111,7 +113,7 @@ The web app's manifest names the game, gives it an icon and opens it full screen
 
 Tapping a menu item does the action and closes the menu. Tapping anywhere outside the menu closes it.
 
-**☰ Menu:** Map (Tab), Journal (J), Chat (T, only in the lobby), Sound on/off (M), Full screen (where the browser can do it, and Exit full screen once it is), and Pause.
+**☰ Menu:** Map (Tab), Journal (J), Chat (T, only in the lobby), Sound on/off (M), and Pause.
 
 **⋯ Actions**, depending on what you're in:
 
