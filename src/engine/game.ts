@@ -635,9 +635,20 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const npcs = new NpcRenderer(app, traffic, traffic.air);
   animals.hands = (id) => npcs.handOf(id);
   // Townspeople and story characters notice you on foot; story characters gesture as you talk.
+  // Every player on foot (you and the others), so each notices the nearest and every screen agrees.
   const heroOnFoot = () => (game.mode === 'foot' && !game.walker.tumble ? game.walker : null);
-  npcs.hero = heroOnFoot;
-  storyActors.hero = heroOnFoot;
+  const playersOnFoot = () => {
+    const out: { x: number; y: number; z: number }[] = [];
+    const me = heroOnFoot();
+    if (me) out.push(me);
+    for (const m of remotes.markers()) {
+      const pose = remotes.poseOf(m.id);
+      if (pose?.k === 'foot' && pose.tq === null) out.push({ x: pose.x, y: pose.y, z: pose.z });
+    }
+    return out;
+  };
+  npcs.players = playersOnFoot;
+  storyActors.players = playersOnFoot;
   storyActors.talking = () => dialogue.speaking();
   const officers = new OfficerRenderer(app, police);
   const jail = wanted.cell ? new JailRenderer(app, wanted.cell, world.ground(wanted.cell.x, wanted.cell.z, 1e4).y, wanted) : null;

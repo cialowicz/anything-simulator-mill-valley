@@ -19,6 +19,7 @@ import { laneCenter, lanesFor } from '../world/lanes';
 import { Ragdoll, type DollMover } from './ragdoll';
 import { webRules } from './web';
 import { gaitRate } from './animal-motion';
+import { cycleRate } from './animation';
 import { animalHip, dogKinds } from '../world/models/animals';
 import { hash01 } from '../net/objects';
 import type { RigidBody } from '../physics/rigid-body';
@@ -256,6 +257,8 @@ export interface Person {
   yaw: number;
   /** Walk-cycle phase in radians. */
   phase: number;
+  /** Their walk cycle (0–1), kept here for every device to step their legs by (docs/object-model-design.md). */
+  gait?: number;
   child: boolean;
   /** Index into the renderer's people looks. */
   look: number;
@@ -1565,6 +1568,11 @@ export class Traffic implements Npcs {
       if (Math.abs(box.car.speed) > 0.5) hitters.push({ circles: box.circles, velocity: box.velocity, driver: null, car: box.car });
     this.collide(hitters);
     for (const p of this.people) if (!waiting.has(p)) this.walk(p, dt, town, movers, hitters);
+    // Everyone's walk cycle, from where their id sets it.
+    for (const p of this.people) {
+      const g = (p.gait ?? hash01(`person:${p.id}`, 0)) + cycleRate(p.speed, p.child ? 1.3 : 1.75) * dt;
+      p.gait = g - Math.floor(g);
+    }
     this.air?.step(dt, town);
     // An airplane shot down blew up where it came down.
     if (this.air?.explosions.length) this.explosions.push(...this.air.explosions.splice(0));

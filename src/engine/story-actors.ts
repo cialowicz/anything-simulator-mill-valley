@@ -1,6 +1,7 @@
 // Draws the story in the world: its six people standing at their places (a yellow "!" over
 // anyone with news), the pickups (slime samples, first-aid kits and golden acorns, spinning),
 // and a gold beacon of light over the current objective.
+import { watchedBy } from '../gameplay/notice';
 import { type AppBase, Entity, type Mesh } from 'playcanvas';
 import { characterIds, type CharacterId, type ItemId, type Story } from '../gameplay/story';
 import type { PhysicsWorld } from '../physics/world';
@@ -50,8 +51,8 @@ function markModel() {
 
 export class StoryRenderer {
   private people = new Map<CharacterId, { actor: PersonActor; mark: Entity; yaw: number; greeted: boolean; wave: number }>();
-  /** Where the hero stands, when on foot. */
-  hero: () => { x: number; y: number; z: number } | null = () => null;
+  /** Where the players on foot stand (you and the others): each character turns to the nearest, the same one on every device. */
+  players: () => { x: number; y: number; z: number }[] = () => [];
   /** Who the hero is talking with. */
   talking: () => CharacterId | null = () => null;
   private items = new Map<number, Entity>();
@@ -106,7 +107,7 @@ export class StoryRenderer {
       p.actor.visible = true;
       // Within 8 m they turn to face you, waving the first time; talking, they gesture.
       const ground = this.world.ground(c.x, c.z, 1e4).y;
-      const hero = this.hero();
+      const hero = watchedBy(this.players(), c, Infinity);
       const distance = hero ? Math.hypot(hero.x - c.x, hero.z - c.z) : Infinity;
       if (distance > 15) p.greeted = false;
       if (distance < 8 && !p.greeted) [p.greeted, p.wave] = [true, 1.5];
