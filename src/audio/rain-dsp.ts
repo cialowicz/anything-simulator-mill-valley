@@ -114,6 +114,8 @@ export class RainSynth {
   private readonly ears: [Ear, Ear] = [new Ear(), new Ear()];
   private readonly gust = new Wander([1.5, 4.5], 0.9);
   private readonly drips: Drip[] = [];
+  /** The random source the wanderers draw from, made once: not a new closure each sample. */
+  private readonly draw = () => this.random();
 
   constructor(
     private readonly rate: number,
@@ -245,11 +247,11 @@ export class RainSynth {
     const drips = rain > 0.05 ? Math.sqrt(rain) * (1 - roof) : 0;
     const outs = [left, right];
     for (let i = 0; i < left.length; i++) {
-      const gust = this.gust.step(() => this.random(), rate);
+      const gust = this.gust.step(this.draw, rate);
       for (const drip of this.drips) if (--drip.next <= 0) this.fall(drip, drips);
       for (let e = 0; e < 2; e++) {
         const ear = this.ears[e];
-        const swell = Math.max(0, 1 + depth * gust + 0.2 * ear.flutter.step(() => this.random(), rate));
+        const swell = Math.max(0, 1 + depth * gust + 0.2 * ear.flutter.step(this.draw, rate));
         // Drops arrive at random, more of them in a gust.
         if (this.random() < (dropRate * swell) / rate) this.drop(ear, this.random() < roof);
         const noise = this.random() * 2 - 1;

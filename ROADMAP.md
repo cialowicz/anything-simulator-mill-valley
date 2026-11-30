@@ -220,6 +220,7 @@
   - The pre-commit hook runs the project's own tools rather than npx, and lint skips other sessions' stray build folders and test configs.
   - A challenge's landing target comes back after the iPad resets its graphics.
   - R turns a flipped car back onto its wheels where it lies, and a car on its roof no longer creeps downhill for good.
+  - Rain no longer makes new functions on the audio thread for every sample.
 
 ## In progress
 

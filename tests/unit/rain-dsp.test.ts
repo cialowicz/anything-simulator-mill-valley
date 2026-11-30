@@ -135,6 +135,20 @@ describe('rain', () => {
     expect(rmsFrequency(roof)).toBeLessThan(rmsFrequency(open) * 0.6);
   });
 
+  // Each sample made new closures for the random source, about 144,000 a second on the
+  // audio thread.
+  it('hands its wanderers one random source, not a new one each sample', () => {
+    const synth = new RainSynth(rate, 5);
+    const seen = new Set<unknown>();
+    const inner = synth as unknown as { gust: { step: (r: () => number, rate: number) => number }; ears: { flutter: { step: (r: () => number, rate: number) => number } }[] };
+    for (const w of [inner.gust, ...inner.ears.map((e) => e.flutter)]) {
+      const step = w.step.bind(w);
+      w.step = (r, k) => (seen.add(r), step(r, k));
+    }
+    run(synth, 0.1, storm);
+    expect(seen.size).toBe(1);
+  });
+
   it('never clips or goes non-finite, and repeats for the same seed', () => {
     const a = run(new RainSynth(rate, 13), 4, { ...storm, roof: 0.5 });
     const b = run(new RainSynth(rate, 13), 4, { ...storm, roof: 0.5 });
