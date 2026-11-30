@@ -1132,6 +1132,29 @@ export class SoundSystem {
     o.stop(t + duration + 0.02);
   }
 
+  /**
+   * Getting into a vehicle: its door opened and shut (not on a bike), then its engine cranking
+   * and catching (not a bicycle's).
+   */
+  getIn(v: { door: boolean; engine: boolean }) {
+    if (!this.ctx) return;
+    if (v.door) {
+      this.play('doorOpen', 0.3);
+      this.play('doorClose', 0.4, null, 1, 0.55);
+    }
+    if (v.engine) this.play('engineStart', 0.4, null, 1, v.door ? 0.95 : 0.1);
+  }
+
+  /** Getting out: the engine switched off, then the door opened and shut behind you. */
+  getOut(v: { door: boolean; engine: boolean }) {
+    if (!this.ctx) return;
+    if (v.engine) this.play('engineOff', 0.35);
+    if (v.door) {
+      this.play('doorOpen', 0.3, null, 1, v.engine ? 0.25 : 0);
+      this.play('doorClose', 0.4, null, 1, v.engine ? 0.95 : 0.7);
+    }
+  }
+
   /** Going into the water: `strength` 0 (wading in) to 1 (dropped in from a height). */
   splash(strength: number) {
     if (!this.ctx) return;

@@ -176,6 +176,30 @@
       "length": 37485,
       "pad": 0
     },
+    "door-close-1.mp3": {
+      "length": 9472,
+      "pad": 0
+    },
+    "door-close-2.mp3": {
+      "length": 9507,
+      "pad": 0
+    },
+    "door-open-1.mp3": {
+      "length": 13230,
+      "pad": 0
+    },
+    "engine-off-1.mp3": {
+      "length": 24255,
+      "pad": 0
+    },
+    "engine-start-1.mp3": {
+      "length": 35280,
+      "pad": 0
+    },
+    "engine-start-2.mp3": {
+      "length": 35280,
+      "pad": 0
+    },
     "gallop-1.mp3": {
       "length": 16538,
       "pad": 0

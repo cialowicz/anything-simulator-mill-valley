@@ -59,6 +59,8 @@ test('sound starts with Play, recordings and the modeled engine load, downtown e
   await advanceTime(page, 160);
   await page.keyboard.press('e');
   await advanceTime(page, 300);
+  // In: the door, then the engine catching.
+  expect((await sound(page)).lastSample).toBe('engineStart');
   const idle = await sound(page);
   expect(idle.engineGain).toBeGreaterThan(0);
   await page.keyboard.down('w');
@@ -68,7 +70,11 @@ test('sound starts with Play, recordings and the modeled engine load, downtown e
   expect(revving.engineFreq).toBeGreaterThan(idle.engineFreq * 1.5);
   await page.keyboard.press('h');
   await expect.poll(async () => (await sound(page)).horn).toBe(true);
-  await driveFor(page, ['Space'], 200);
+  await driveFor(page, ['Space'], 2000);
+  // Out: the engine off, then the door behind you.
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  expect((await sound(page)).lastSample).toBe('doorClose');
 });
 
 test('the BMX ticks its freewheel coasting and rings its bell, and the Cessna plays its recorded engine', async ({ page, browserName }) => {

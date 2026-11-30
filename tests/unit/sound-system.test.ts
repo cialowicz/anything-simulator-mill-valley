@@ -178,3 +178,28 @@ describe('the water', () => {
   });
 });
 
+
+describe('getting in and out', () => {
+  // A vehicle went silent the instant you left it, and started without a sound (finding 5.3).
+  it('opens and shuts the door, then starts the engine; and switches it off, then opens and shuts the door', () => {
+    const { sound, played } = withRecordings();
+    sound.getIn({ door: true, engine: true });
+    expect(played.map((p) => p.name)).toEqual(['doorOpen', 'doorClose', 'engineStart']);
+    expect(played[1].when).toBeGreaterThan(played[0].when);
+    expect(played[2].when).toBeGreaterThan(played[1].when);
+    played.length = 0;
+    sound.getOut({ door: true, engine: true });
+    expect(played.map((p) => p.name)).toEqual(['engineOff', 'doorOpen', 'doorClose']);
+    expect(played[2].when).toBeGreaterThan(played[1].when);
+  });
+
+  it('has no door on a motorcycle, and neither door nor engine on a bicycle', () => {
+    const { sound, played } = withRecordings();
+    sound.getIn({ door: false, engine: true });
+    sound.getOut({ door: false, engine: true });
+    expect(played.map((p) => p.name)).toEqual(['engineStart', 'engineOff']);
+    played.length = 0;
+    sound.getIn({ door: false, engine: false });
+    expect(played).toEqual([]);
+  });
+});
