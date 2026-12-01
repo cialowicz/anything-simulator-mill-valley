@@ -301,7 +301,7 @@ A missed gate is lost points, not the end. A fall keeps the gates so far.
 
 ## The snowplow
 
-- **The plow truck:** a public works dump truck in safety orange with an angled blade in front, a sander behind and an amber light bar. It's a car-kind vehicle as heavy and steady as the fire engine, on snow tires. Driven faster than 1 m/s, its blade clears the road cells in a 3.4 m swath under it. *(The snow thrown to the right and the banks aren't drawn yet.)* It parks on the road nearest the Westamerica Bank in winter.
+- **The plow truck:** a public works dump truck in safety orange with an angled blade in front, a sander behind and an amber light bar. It's a car-kind vehicle as heavy and steady as the fire engine, on snow tires. Driven faster than 1 m/s, its blade clears the road cells in a 3.4 m swath under it. *(The snow thrown to the right and the banks aren't drawn yet.)* It parks on the nearest street to the Westamerica Bank in winter (not a service lane), at least 25 m from the street's ends and facing the longer way along it.
 - **Hal**, the public works driver, stands with a blue **?** in winter beside the plow truck. It's parked on the service lane beside the Westamerica Bank building downtown, about (207, 75). The parking lot by Dell Lane was the other candidate, but no road reaches it on the map: the nearest is 53 m away. Hal gives three challenges:
 
 | Challenge | Route | Scoring |
@@ -458,7 +458,7 @@ A new test checks that summer decodes exactly the sounds it does today and that 
 | [Animals](15-animals.md) | Deer, coyotes and lions slow to 70% in snow deeper than 30 cm. Deer tracks show in the snow. |
 | [Horses](44-horses.md) | 70% speed in snow deeper than 30 cm, and won't step onto ice. |
 | [Water](20-water.md), [watercraft](40-watercraft.md) | Ice over most of Richardson Bay and the creeks. Boats bump off the ice. A channel and leads keep every dock reachable. Swimming in open water is unchanged. |
-| [Speedboat challenges](47-speedboat-challenges.md) | Every ring and gate must sit in open water in winter. Any course that can't is unavailable in winter, and Grandma Dot says the cove's iced in. |
+| [Speedboat challenges](47-speedboat-challenges.md) | Every ring and gate must sit in open water in winter. Any course that can't is unavailable in winter (`Activities.frozen`), and with none left Grandma Dot says the cove's iced in. |
 | [Seaplane tours](42-jobs.md), [seaplane base](40-watercraft.md) | The base's lead stays open. Every tour's landing spot is in open water. |
 | [Brush fires](42-jobs.md) | None in winter. Chief Ruiz says the hills are too wet to burn. |
 | [Flight challenges](43-flight-challenges.md) | Unchanged. Thermals are 70% as strong. The landing targets sit under snow but stay flat and open. |

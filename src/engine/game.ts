@@ -2221,6 +2221,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     nightSky.update(eye, clock.hour, under ? 0 : sky.stars * (1 - weather.haze * 0.9) * (1 - falling()), fogColor, dayOf(clock.season));
     scenery.lights.update(clock.hour, clock.season);
     activities.season = clock.season;
+    activities.frozen = (x, z) => world.ice?.frozen(x, z) ?? false;
     // The town's snow, from the weather's schedule alone (none in summer), on every surface facing up.
     world.snow = weather.snowDepth(Math.floor(weatherHours * 100) / 100);
     setSnow(world.snow, settings.quality !== 'low');
@@ -2408,5 +2409,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { park, horseActors, groundShadows, fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { santa, plowed, park, horseActors, groundShadows, fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

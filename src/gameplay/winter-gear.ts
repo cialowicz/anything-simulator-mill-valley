@@ -2,7 +2,7 @@
 // worn on your feet. Skates glide on the ice; on ice without them you slip. This module holds
 // where the racks stand and the skating and slipping models; the simulation moves you with them.
 import { clamp } from '../physics/math';
-import type { MillValley, Point } from '../world/map';
+import { Kind, type MillValley, type Point } from '../world/map';
 
 export type GearKind = 'skates' | 'snowshoes' | 'skis';
 export const gearNames: Record<GearKind, string> = { skates: 'skates', snowshoes: 'snowshoes', skis: 'skis' };
@@ -205,27 +205,40 @@ export function snowmobileSpots(world: Pick<MillValley, 'terrain' | 'waterLevel'
 /** Where the snowplow waits: Westamerica Bank's service lane downtown (specs/48-seasons.md#the-snowplow). */
 export const plowHome: Point = { x: 207, z: 75 };
 
-/** The snowplow's spot: on the nearest road to its home, lined up along it. */
+/**
+ * The snowplow's spot: on the nearest street to its home (not a service lane), at least 25 m
+ * from the street's ends, lined up the way it runs on furthest.
+ */
 export function plowSpot(world: Pick<MillValley, 'edges'>) {
   let best: { x: number; z: number; yaw: number } | null = null,
-    bd = 80;
-  for (const e of world.edges)
-    for (let i = 1; i < e.points.length; i++) {
-      const a = e.points[i - 1],
-        b = e.points[i];
+    bd = 150;
+  for (const e of world.edges) {
+    if (e.kind > Kind.Residential || e.kind === Kind.Motorway) continue;
+    const pts = e.points;
+    const lengths = [0];
+    for (let i = 1; i < pts.length; i++) lengths.push(lengths[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+    const total = lengths[lengths.length - 1];
+    if (total < 60) continue;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1],
+        b = pts[i];
       const dx = b.x - a.x,
         dz = b.z - a.z;
       const l2 = dx * dx + dz * dz;
       if (!l2) continue;
-      const t = Math.max(0.15, Math.min(0.85, ((plowHome.x - a.x) * dx + (plowHome.z - a.z) * dz) / l2));
+      const t = Math.max(0, Math.min(1, ((plowHome.x - a.x) * dx + (plowHome.z - a.z) * dz) / l2));
+      const along = lengths[i - 1] + Math.sqrt(l2) * t;
+      if (along < 25 || total - along < 25) continue;
       const x = a.x + dx * t,
         z = a.z + dz * t;
       const d = Math.hypot(x - plowHome.x, z - plowHome.z);
-      if (d < bd) {
-        bd = d;
-        best = { x, z, yaw: Math.atan2(-dx, -dz) };
-      }
+      if (d >= bd) continue;
+      bd = d;
+      // Facing on toward the street's far end (a vehicle faces −z at yaw 0, toward (−sin, −cos)).
+      const ahead = total - along >= along ? 1 : -1;
+      best = { x, z, yaw: Math.atan2(-dx * ahead, -dz * ahead) };
     }
+  }
   return best && { id: 'plow', model: 'plow' as const, ...best };
 }
 

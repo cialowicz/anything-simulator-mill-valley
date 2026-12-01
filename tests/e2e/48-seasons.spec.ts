@@ -112,3 +112,53 @@ test('in winter you take skates at Bayfront Park and skate out on the frozen bay
   expect(out.surface).toBe('ice');
   expect(out.speed).toBeGreaterThan(3);
 });
+
+type Winter = {
+  santa: { progress: { step: string } };
+  plowed: { cells: Map<number, unknown> };
+  clock: { setting: string; time: number };
+  app: { root: { findByName(n: string): { enabled: boolean } | null } };
+  game: {
+    walker: { x: number; z: number; yaw: number };
+    vehicles: { id: string; model: string; physics: { body: { position: { x: number; z: number } } } }[];
+    entryPoint(id: string, side: number): { x: number; y: number; z: number };
+    mode: string;
+  };
+};
+
+test("in winter Juniper starts Santa's rescue, the Depot's fir lights up at dusk, and the plow clears the road", async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await choose(page, 'Season', 'winter');
+  // Juniper, from the Activities tab.
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Activities' }).click();
+  await page.getByRole('tabpanel', { name: 'Activities' }).getByRole('button', { name: "Go: Santa's rescue · Juniper" }).click();
+  await expect(page.locator('#menu')).toBeHidden();
+  await advanceTime(page, 600);
+  await page.keyboard.press('e');
+  await advanceTime(page, 200);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Winter }).simulator.santa.progress.step)).toBe('santa');
+  await expect(page.locator('#objective')).toContainText('Santa');
+
+  // The Depot's fir: standing, its lights off by day and on at dusk.
+  const lights = () => page.evaluate(() => (window as unknown as { simulator: Winter }).simulator.app.root.findByName("Mill Valley's tree lights")?.enabled ?? null);
+  await choose(page, 'Time of day', 'noon');
+  expect(await lights()).toBe(false);
+  await choose(page, 'Time of day', 'sunset');
+  expect(await lights()).toBe(true);
+
+  // The plow: in at its door, then a few seconds down the road clears cells.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Winter }).simulator;
+    Object.assign(game.walker, game.entryPoint('plow', -1));
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Winter }).simulator.game.mode)).toBe('plow');
+  await page.keyboard.down('w');
+  await advanceTime(page, 8000);
+  await page.keyboard.up('w');
+  expect(await page.evaluate(() => (window as unknown as { simulator: Winter }).simulator.plowed.cells.size)).toBeGreaterThan(8);
+});
