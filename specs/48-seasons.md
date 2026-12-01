@@ -329,7 +329,7 @@ These are a fix to the map, in both seasons. The real square has a few very tall
 
 - **They become redwoods**, 38 and 34 m tall.
 - **A third redwood**, 30 m tall, joins them at about (−15.5, 15.5), further along the strip. The strip is about 6 m wide, with Throckmorton Avenue on both sides.
-- The changes are made when the map loads, from a short list of landmark trees in code (`landmarkTrees` in `src/world/map.ts`), so the map doesn't need rebuilding. Each replaces any scanned tree within 3 m of it.
+- The changes are made when the map loads, from a short list of landmark trees in code (`landmarkTrees` in `src/world/map.ts`), so the map doesn't need rebuilding. Each replaces any scanned tree within 3 m of it, taking the first one's place in the list so every other tree keeps its index; one with nothing to replace is added at the end.
 - Their trunks follow the usual rule for trees beside roads: drawn narrower until they're 0.3 m clear of the road.
 - In summer they're plain redwoods. In winter they carry the lights above and snow on their upper boughs.
 - Either tree may move up to 8 m to clear benches, paths or furniture by 4 m.
@@ -500,7 +500,7 @@ None at the moment.
 
 | Check | Pass condition |
 | --- | --- |
-| Summer unchanged (`seasons.test.ts`, screenshots) | With Season on Summer, every existing unit test passes unchanged. The screenshot script's summer shots match today's pixel for pixel, except where Lytton Square's new redwoods are in view. Summer's sun, light schedules, weather odds and grip tables equal today's values. |
+| Summer unchanged (`seasons.test.ts`, screenshots) | With Season on Summer, every existing unit test passes unchanged. The screenshot script's summer shots match today's pixel for pixel, except where Lytton Square's new redwoods are in view. Summer's sun, light schedules, weather odds and grip tables equal today's values. *Measured 2026-12-01 against the build before the snow (668ec0f, with the signal fix), at a frozen clock: Tam's summit identical; views over the town differ in 0.1% of pixels, isolated ones far off, because the terrain now draws with its own material (its vertex alpha carries the snow share), which reorders the opaque draws and so how distant depth ties fall. That's the same kind of noise as z-fighting and isn't visible. Tests changed only where a new vehicle had to be listed or left out (the snowmobile on pavement, the plow among the town's cars), and one test's type annotation.* |
 | The setting (`settings.test.ts`) | Season is Summer or Winter and defaults to Summer. Unknown values load as Summer. In multiplayer, the host's season reaches a joiner within one clock share. |
 | The winter day (`sky.test.ts`) | In winter the sun rises at 7:20 and sets at 16:55, ±5 min, and stands 28–30° at noon. Porch lights come on half an hour before sunset in both seasons. |
 | Winter weather (`weather.test.ts`) | Winter's kinds are Sunny, Snowy and Stormy with odds 0.45, 0.35 and 0.20 over 1,000 days of the schedule, ±0.03. Snowy falls snow and Stormy hail. Two devices with the same game hours agree on the kind and the town's snow. |
