@@ -100,6 +100,8 @@ interface Sources {
   park?: ParkProgress;
   /** Santa's rescue (specs/48-seasons.md#santa), in winter. */
   santa?: Pick<SantaQuest, 'progress' | 'places'>;
+  /** Birch's ski runs (specs/48-seasons.md#skiing): where he stands, and your bests. */
+  ski?: { birch: Point; bests: Record<string, number> };
   /** Horse Hill's herd: how many you've tamed, of how many. */
   horses?: { tamed(): number; total: number };
 }
@@ -121,7 +123,7 @@ const facing = (at: Point, to: Point): Place => ({ x: at.x, z: at.z, yaw: toward
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses, santa }: Sources): ActivitySection[] {
+export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses, santa, ski }: Sources): ActivitySection[] {
   const map = activities.map;
   const progress = () => activities.progress;
 
@@ -407,6 +409,22 @@ export function activityList({ world, layout, activities, story, objective, plan
       status: () => (activities.season !== 'winter' ? 'Winter' : santa.progress.best ? `Best delivery ${santa.progress.best} points` : stepText[santa.progress.step]),
       button: go,
       go: () => facing({ x: j.x + 2, z: j.z }, j),
+    });
+  }
+
+  // Birch's ski runs, from Gardner Lookout.
+  if (ski) {
+    const b = ski.birch;
+    gearRows.push({
+      id: 'ski',
+      name: 'Ski runs · Birch',
+      status: () => {
+        if (activities.season !== 'winter') return 'Winter';
+        const golds = Object.values(ski.bests).filter((s) => s >= 90).length;
+        return Object.keys(ski.bests).length ? `${golds} of 3 gold` : 'Not skied';
+      },
+      button: go,
+      go: () => facing({ x: b.x + 2, z: b.z }, b),
     });
   }
 

@@ -121,6 +121,8 @@ import { gearRacks, plowRules, plowSpot, snowmobileSpots, type GearRack } from '
 import { WinterGearRenderer } from './winter-gear-actors';
 import { FestiveRenderer } from './festive-actors';
 import { SantaRenderer } from './santa-actors';
+import { SkiRenderer } from './ski-actors';
+import { SkiTry, loadSkiBests, skiMedal, skiRun, skiRunDefs, skiRunRules, traceRun, type SkiRun } from '../gameplay/skiing';
 import { DeliveryRound, SantaQuest, santaRules } from '../gameplay/santa';
 import { hasHolidayLights } from '../world/holiday-lights';
 import { Ripples, exposureAt, oceanField, pacificEdge, seaSurface, swellSet, waveSet, type Sea } from '../gameplay/water';
@@ -600,9 +602,29 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     return picked;
   };
+  // Birch's ski runs (specs/48-seasons.md#skiing): traced the first time winter comes.
+  let skiRuns: SkiRun[] | null = null;
+  let skiTry: SkiTry | null = null;
+  const skiBests = loadSkiBests(storage);
+  const skiActors = new SkiRenderer(app, world);
+  const birchAt = world.lookout ? { x: world.lookout.wren.x + 3, z: world.lookout.wren.z + 2 } : null;
+  const startRun = () => {
+    const runs = skiRuns!.filter((r) => r.points.length);
+    // The first run without gold, or round again from the first.
+    const run = runs.find((r) => (skiBests[r.id] ?? 0) < 90) ?? runs[0];
+    if (!run) return;
+    const l = world.launches[run.launch];
+    game.travel({ x: run.points[0].x, z: run.points[0].z, yaw: l.yaw });
+    const rack = game.gearRacks.findIndex((r) => r.kind === 'skis' && Math.hypot(r.x - l.x, r.z - l.z) < 15);
+    if (rack >= 0) game.wearGear(rack);
+    skiTry = new SkiTry(run);
+    game.message(`Birch: ${run.name}! ${run.gates.length} gates, par ${run.par} s. Lean down the hill, A and D to carve, S to slow. Go!`, 6);
+  };
   game.extraAction = () => {
     if (game.mode !== 'foot') return null;
     const w = game.walker;
+    if (clock.season === 'winter' && birchAt && skiRuns && !skiTry && Math.hypot(w.x - birchAt.x, w.z - birchAt.z) <= 3)
+      return { label: 'Talk to Birch', run: startRun };
     const a = santa.action(w, clock.season);
     if (a) return { label: a.label, run: () => game.message(a.run(), 7) };
     // Ready, after sunset: Santa sends you up with the presents.
@@ -955,9 +977,15 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   extraKeys.KeyJ = () => {
     if (!game.paused) pauseFor(() => journal.show());
   };
+  /** The next gate on a ski run, or its finish. */
+  const skiObjective = () => {
+    if (!skiTry) return null;
+    const g = skiTry.run.gates[skiTry.next] ?? skiTry.run.points[skiTry.run.points.length - 1];
+    return { text: `${skiTry.run.name}: gate ${Math.min(skiTry.next + 1, skiTry.run.gates.length)} of ${skiTry.run.gates.length}`, target: { x: g.x, z: g.z, label: skiTry.next < skiTry.run.gates.length ? 'Gate' : 'Finish' } };
+  };
   const goal = () =>
     wanted.objective() ??
-    (game.plane && !activities.flying() ? null : (activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game)));
+    (game.plane && !activities.flying() ? null : (skiObjective() ?? activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game)));
   hud.motion = () => park?.motion() ?? [];
   hud.speech = () => park?.speech() ?? null;
   // Who rides with you, unseen inside (specs/08-player-and-carjacking.md#whos-aboard).
@@ -1902,7 +1930,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The Activities tab's buttons: there, as by fast travel, with whatever was running quit
   // and, for a time trial, its car waiting (specs/46-activities-tab.md#going-there).
   const parkProgress = park ? { story: () => park.progress(), lines: () => park.extras.lines() } : undefined;
-  fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined }), (row) => {
+  fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: birchAt ? { birch: birchAt, bests: skiBests } : undefined, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined }), (row) => {
     const to = row.go(game.active);
     if (!to) return;
     if (goTo(to)) {
@@ -2339,6 +2367,27 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       }
     }
     santaActors.update(dt, clock.season, camera.getPosition(), !!game.vehicles.find((e) => e.model === 'sleigh'), round);
+    if (winter && !skiRuns) skiRuns = skiRunDefs.flatMap((d) => (world.launches[d.launch] ? [skiRun(d, traceRun(world, world.launches[d.launch], (x, z, r) => forest.clutter(x, z, r)))] : []));
+    skiActors.update(dt, clock.season, skiRuns, birchAt, camera.getPosition());
+    if (skiTry && !game.paused) {
+      if (!winter || game.mode !== 'foot' || game.gear?.kind !== 'skis') skiTry = null;
+      else {
+        skiTry.step(dt, game.walker);
+        if (skiTry.done) {
+          const score = skiTry.score();
+          const id = skiTry.run.id;
+          skiBests[id] = Math.max(skiBests[id] ?? 0, score);
+          try {
+            storage?.setItem(skiRunRules.storageKey, JSON.stringify(skiBests));
+          } catch {
+            // This session only.
+          }
+          const medal = skiMedal(score);
+          game.message(`${skiTry.run.name}: ${skiTry.passed} of ${skiTry.run.gates.length} gates, ${Math.round(skiTry.time)} s · ${score} points${medal ? ` · ${medal}!` : ''}`, 7);
+          skiTry = null;
+        }
+      }
+    }
     showCard();
     fireActors.update(dt, eye);
     busStops.update(eye);

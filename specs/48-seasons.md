@@ -286,10 +286,10 @@ In multiplayer the server should own that list: plowing sends the cells it clear
   - **Space** jumps as on foot; a hard landing hurts as on foot.
   - On bare ground the skis scrape and stop you quickly (6 m/s²).
   - Trees, rocks and walls are solid: you slide along what you meet, keeping only your speed along it. Stopped by one from over 8 m/s (on skis or skates) you tumble.
-- **The runs** are traced down from each launch. Steepest descent over the terrain, held to slopes of 12–35°, steering round dense canopy (`wood` cover) and buildings, ending on open ground near a road.
+- **The runs** are traced down from each launch (`traceRun` in `src/gameplay/skiing.ts`): steepest descent over the terrain, held to slopes of 8–35°, threading 1.5 m clear of trunks and bushes (Tam's woods are dense) and 1.5 m of buildings, crossing roads, and ending where nothing is left within 80° of straight down or the snow thins (under 3 cm at the town's starting 45 cm). As built they're about 200 m (East Face), 1.1 km (West Run) and 100 m (Mayor's Drop, from a low lookout). *(Spec was 12–35° and 6 m clear; the map's woods and slopes don't allow it.)*
   - Gates are pairs of flags.
   - A run's line is drawn in the snow as a slightly packed groove you can follow.
-- **Birch**, a ski patroller in a red jacket, stands at Gardner Lookout with a blue **?** in winter. Birch gives three challenges, scored to 100 with medals like the [flight challenges](43-flight-challenges.md):
+- **Birch**, a ski patroller in a red jacket, stands at Gardner Lookout in winter. E puts you at the top of the first run you haven't won gold on, skis on, and times you: gates in order (60 m apart, closer on a short run), the finish within 20 m of the run's end, scored to 100 (70 for gates, 30 for time against par at 11 m/s), with medals at 50, 70 and 90. Bests are saved, and Birch has a row on the Activities tab. *(No blue ? or choice of run yet; the groove along the line isn't drawn.)* The three challenges:
 
 | Challenge | From | Scoring |
 | --- | --- | --- |
