@@ -2,8 +2,8 @@
 // got, and where each button takes you.
 //
 // Keeping it current: a new giver or a new kind of saved progress won't typecheck until it has
-// a row here (`giverRows`, `progressRows`). Anything with neither, like the horses, has to be
-// added by hand in `activityList`.
+// a row here (`giverRows`, `progressRows`). Anything with neither, like the horses or the
+// story's acorns and discoveries, has to be added by hand in `activityList`.
 import type { MillValley, Place } from '../world/map';
 import { activityRules, clockTime, instructorCraft, type ActivityProgress, type Activities, type GiverId } from './activities';
 import type { ActivityMap } from './activity-map';
@@ -11,7 +11,7 @@ import { standSpot } from './destinations';
 import { storyPost, storySpots } from '../world/mesozoic';
 import type { Layout } from './fleet';
 import { missionOrder } from './missions';
-import { characterIds, missionTitles, stepIds, type Story } from './story';
+import { characterIds, missionTitles, stepIds, storyRules, type Story } from './story';
 import { specs } from './vehicles';
 
 export type SectionId = 'story' | 'park' | 'flight' | 'boats' | 'trials' | 'jobs' | 'town';
@@ -96,6 +96,8 @@ interface Sources {
   pieces?: readonly Point[];
   /** Mesozoic Mountain's story and extras, where the map has the park. */
   park?: ParkProgress;
+  /** Horse Hill's herd: how many you've tamed, of how many. */
+  horses?: { tamed(): number; total: number };
 }
 
 export interface ParkProgress {
@@ -115,7 +117,7 @@ const facing = (at: Point, to: Point): Place => ({ x: at.x, z: at.z, yaw: toward
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park }: Sources): ActivitySection[] {
+export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses }: Sources): ActivitySection[] {
   const map = activities.map;
   const progress = () => activities.progress;
 
@@ -309,10 +311,34 @@ export function activityList({ world, layout, activities, story, objective, plan
     },
   };
 
+  const placeStatus: Record<string, () => string> = {
+    horses: () => (horses ? `${horses.tamed()} of ${horses.total} tamed` : ''),
+  };
   const atPlaces = placeRows.flatMap(({ id, name, place }): ActivityRow[] => {
     const found = layout.places.find((p) => p.name === place)?.place;
-    return found ? [{ id, name, status: () => '', button: go, go: () => found }] : [];
+    return found ? [{ id, name, status: placeStatus[id] ?? (() => ''), button: go, go: () => found }] : [];
   });
+
+  // The story's extras, kept through a new story: things to come across, so no button to them.
+  const findRows: ActivityRow[] = [
+    {
+      id: 'acorns',
+      name: 'Golden acorns',
+      status: () => `${story.progress.acorns.length} of ${story.map.acorns.length} found`,
+      button: () => null,
+      go: () => null,
+    },
+    {
+      id: 'discoveries',
+      name: 'Discover places',
+      status: () => {
+        const n = story.progress.found.length;
+        return `${n} of ${story.map.discoveries.length} · gold paint ${n >= storyRules.rewardEvery ? 'earned' : `at ${storyRules.rewardEvery}`}`;
+      },
+      button: () => null,
+      go: () => null,
+    },
+  ];
 
   // Mesozoic Mountain (specs/45-mesozoic-mountain.md): from the landing, where the ranger post stands.
   const landingPlace = layout.places.find((p) => p.name === 'Mesozoic Mountain Landing')?.place;
@@ -362,7 +388,7 @@ export function activityList({ world, layout, activities, story, objective, plan
     boats: givers('boats'),
     trials: trialRows,
     jobs: givers('jobs'),
-    town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces],
+    town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces, ...findRows],
   };
   return (Object.keys(sectionText) as SectionId[]).map((id) => ({ id, ...sectionText[id], rows: rows[id] })).filter((s) => s.rows.length);
 }

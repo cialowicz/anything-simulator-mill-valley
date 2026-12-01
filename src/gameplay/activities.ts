@@ -430,7 +430,7 @@ export class Activities {
       if (r?.kind === 'drop') return [{ text: 'Ramp open with B, then F to push the crate out. Aim for the middle of the zone!' }];
       const t = this.progress.drops;
       return [
-        { text: t.runs ? `${name}! ${t.runs} crates delivered by air. Nice flying.` : `Hey, I'm Jo, the loadmaster. The rangers need supplies at camps all over the hills.` },
+        { text: t.runs ? `${name}! ${t.runs} crate${t.runs > 1 ? 's' : ''} dropped so far, ${t.stars} star${t.stars === 1 ? '' : 's'} on target. Nice flying.` : `Hey, I'm Jo, the loadmaster. The rangers need supplies at camps all over the hills.` },
         {
           text: `Fly the C-130 to ${activityRules.drop.shift} drop zones. Open the ramp with B, and F pushes a crate out on its parachute. Ready?`,
           choices: [

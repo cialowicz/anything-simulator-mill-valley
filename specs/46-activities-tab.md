@@ -21,7 +21,9 @@ A menu tab that shows what there is to do, each with a button that takes you str
 | Jobs | Pizza deliveries, Taxi, Ambulance, Fires, Police missions, Seaplane tours, Cargo drops, each with who gives it | Runs done, once you've done one | **Go** | The person who gives it |
 | Around town | Find Biscuit | Times found | **Go** | Maya |
 | | Photo spots | "3 of 45" | **Nearest new spot** (none once all are taken) | The nearest spot you haven't photographed, facing its subject |
-| | Horses | — | **Go** | Horse Hill Stables |
+| | Ride and tame horses | "2 of 3 tamed" (the wild ones) | **Go** | Horse Hill Stables |
+| | Golden acorns | "3 of 20 found" | — (they're hidden: finding them is the point) | — |
+| | Discover places | "4 of 40 · gold paint at 10", then "· gold paint earned" | — | — |
 
 Statuses are up to date whenever the menu opens.
 
@@ -48,14 +50,14 @@ The tab must list everything there is to do. When you add an activity, add its r
 - Every kind of saved activity progress must name the rows that show it, or the typecheck fails.
 - Every time trial and flight challenge on the map must be reachable from a row (`activity-list.test.ts`).
 
-Things to do with no person or activity progress, like riding the horses or Mesozoic Mountain's story and extras, can't be checked: add their rows by hand. `CLAUDE.md` says so too.
+Things to do with no person or activity progress, like riding the horses, the story's acorns and discoveries, or Mesozoic Mountain's story and extras, can't be checked: add their rows by hand. `CLAUDE.md` says so too.
 
 ## Acceptance checks
 
 | Check | Pass condition |
 | --- | --- |
 | Rows (`activity-list.test.ts`) | On the real map the seven sections are in order, each with a sentence. Every giver, time trial and flight challenge has a row that leads to it, and every row with a fast-travel place names one the map has. |
-| Statuses (`activity-list.test.ts`) | Fresh, the story says mission 1 and trials say Not raced. With saved records, the story's mission, the medals and times, the challenge medals and the photos taken show, and a finished story or a full album has no button. |
+| Statuses (`activity-list.test.ts`) | Fresh, the story says mission 1 and trials say Not raced. With saved records, the story's mission, the medals and times, the challenge medals and the photos taken show, and a finished story or a full album has no button. Horses tamed, acorns found and places discovered are counted, discoveries saying when gold paint is earned; acorns and discoveries never have a button. |
 | Story (`activity-list.test.ts`) | At each mission Continue leads beside the person to talk to, or on a field mission to the fast-travel place nearest the goal. |
 | Landing spots (`activity-list.test.ts`) | Every giver, story person and photo spot has somewhere to land as above, walking up to a giver reaches them first, and Nearest new spot skips the photographed ones. |
 | Trial cars (`activity-list.test.ts`) | Each trial has a car 22–70 m from its gate, off the road, with no building between them. |

@@ -44,6 +44,12 @@ test('the Activities tab lists what there is to do, and its buttons take you the
   await expect(panel.getByRole('listitem').filter({ hasText: 'The Night Things' })).toContainText('Mission 1 of 9 · Strange Things');
   await expect(panel.getByRole('listitem').filter({ hasText: 'Jet pack · Swift' })).toContainText('0 of 3 medals');
   await expect(panel.getByRole('listitem').filter({ hasText: 'Miller Avenue Sprint' })).toContainText('Not raced');
+  // Horses, acorns and discoveries say how far you've got; acorns and discoveries are to come across, with no button.
+  await expect(panel.getByRole('listitem').filter({ hasText: 'Ride and tame horses' })).toContainText('0 of 3 tamed');
+  const acorns = panel.getByRole('listitem').filter({ hasText: 'Golden acorns' });
+  await expect(acorns).toContainText(/0 of \d+ found/);
+  await expect(acorns.getByRole('button')).toBeHidden();
+  await expect(panel.getByRole('listitem').filter({ hasText: 'Discover places' })).toContainText('gold paint at 10');
 
   // Go to Lou: back in the game on foot, a few steps from him, and E talks.
   await panel.getByRole('button', { name: 'Go: Taxi · Lou' }).click();
