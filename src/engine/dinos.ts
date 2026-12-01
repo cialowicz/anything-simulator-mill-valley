@@ -80,6 +80,8 @@ export class DinoRenderer {
   /** `now` is the shared clock: the server's, drawn as late as the town, in the shared town. */
   update(dt: number, camera: { x: number; z: number }, range: number, now: number) {
     const seen = new Set<number>();
+    // One gone from the town is forgotten, so coming back it calls only for a change seen here.
+    for (const id of this.heard.keys()) if (!this.dinos.dinos.some((d) => d.id === id)) this.heard.delete(id);
     for (const d of this.dinos.dinos) {
       // Heard farther than seen; paused, nothing is heard.
       if (dt > 0 && Math.hypot(d.x - camera.x, d.z - camera.z) < 500) this.listen(d);

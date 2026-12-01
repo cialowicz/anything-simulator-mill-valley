@@ -312,3 +312,7 @@ Built in order, each with its checks; playtested together at the end.
 | In the browser, the chase (e2e) | Driving after the power cuts brings the T. rex, with the objective and captions saying so. |
 | In the browser, the dinosaurs (e2e) | Feed a brachiosaurus, hide in a hut, and be bitten with and without blood. |
 | In the browser (e2e) | Fast travel to Mesozoic Mountain Landing shows Mesozoic Mountain (or Perimeter Road), a tour car you can get into, and no Angel Island Barracks in the menu. A car driven at a fence stops at it. |
+
+## Sounds of what they do
+
+Besides the call each dinosaur gives as it changes what it's doing, the calls it makes while doing it are heard too: a T. rex roaring at a fence it can't get past (every 6 s) and as it rams your car, the mosasaur's roar as it grabs a swimmer, a raptor pack's snarls to each other, and a plant eater's bellow when it's hit again as it flees. A call that comes with a change of state isn't heard twice. In the shared town every player hears them, the same recordings.

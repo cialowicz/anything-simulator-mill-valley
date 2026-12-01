@@ -7,6 +7,9 @@ import type { V3 } from '../physics/math';
 import { aloft, farFromAll, inPlainView, inReach, nearestPlayer, townShare, type Town, type TownPlayer } from './town';
 import type { AnimalKind } from '../world/models';
 import { webRules } from './web';
+import { gaitRate, styleOf } from './animal-motion';
+import { animalHip } from '../world/models/animals';
+import { hash01 } from '../net/objects';
 
 export type Habitat = 'water' | 'town' | 'wood' | 'open';
 export type Species = 'doe' | 'buck' | 'fawn' | 'coyote' | 'lion';
@@ -65,6 +68,8 @@ export interface Animal {
   health: number;
   /** Held over Mr. Hangreen's head, or flying from his hands (specs/37-superheroes.md). */
   carried?: boolean;
+  /** Its gait phase (0–1), kept where it's simulated for every device to step its legs by (docs/object-model-design.md). */
+  gait?: number;
 }
 
 /** Hip height by species, for hit boxes. */
@@ -378,6 +383,11 @@ export class Wildlife {
       const c = g.members.length ? centroid(g.members) : g.home;
       const player = nearestPlayer(town, c.x, c.z)!.player;
       this.think(g, dt, town, player, !!player.foot && !player.helpless);
+    }
+    // Each one's gait, from where its id sets it.
+    for (const a of this.animals) {
+      const g = (a.gait ?? hash01(`animal:${a.id}`, 0)) + gaitRate(animalHip(a.kind), Math.abs(a.speed), a.state === 'flee' || a.state === 'retreat', styleOf(a.kind)) * dt;
+      a.gait = g - Math.floor(g);
     }
   }
 

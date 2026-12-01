@@ -13,7 +13,7 @@ import type { NpcCar, Person, Traffic } from '../gameplay/traffic';
 import type { Animal, AnimalState, Group, Species, Wildlife } from '../gameplay/animals';
 import type { Monster, MonsterKind, MonsterState, Monsters } from '../gameplay/monsters';
 import type { PoliceForce } from '../gameplay/police';
-import type { Dino, Dinosaurs, DinoState } from '../gameplay/dinosaurs';
+import type { Dino, DinoCall, Dinosaurs, DinoState } from '../gameplay/dinosaurs';
 import type { DinoSpecies } from '../world/models/dinosaurs';
 import type { AnimalKind } from '../world/models';
 import { mirrorById, type SharedKind } from './kinds';
@@ -181,7 +181,7 @@ function animals(wildlife: Wildlife): SharedKind {
     on: ['animal'],
     range: townNetRules.ranges.wild,
     pack: (near) =>
-      wildlife.animals.filter(near).map((a) => ({ i: a.id, sp: a.species, k: a.kind, x: r2(a.x), y: r2(a.y), z: r2(a.z), h: r3(a.yaw), v: r2(a.speed), st: a.state, t: r2(a.timer), g: a.group.state, hp: r2(a.health) })),
+      wildlife.animals.filter(near).map((a) => ({ i: a.id, sp: a.species, k: a.kind, x: r2(a.x), y: r2(a.y), z: r2(a.z), h: r3(a.yaw), v: r2(a.speed), st: a.state, t: r2(a.timer), g: a.group.state, hp: r2(a.health), gt: r2(a.gait ?? 0) })),
     targets: (x, z, range) => wildlife.targets(x, z, range),
     predict(id, time) {
       cried.set(id, time + townNetRules.predict);
@@ -202,7 +202,7 @@ function animals(wildlife: Wildlife): SharedKind {
         list as AnimalNet[],
         (n) => blankAnimal(n.i, n.sp as Species, n.k as AnimalKind),
         (a, n) => {
-          Object.assign(a, { x: n.x, y: n.y, z: n.z, yaw: n.h, speed: n.v, state: n.st as AnimalState, timer: n.t, health: n.hp ?? a.health });
+          Object.assign(a, { x: n.x, y: n.y, z: n.z, yaw: n.h, speed: n.v, state: n.st as AnimalState, timer: n.t, health: n.hp ?? a.health, gait: n.gt });
           a.group.state = n.g as Group['state'];
         },
       );
@@ -310,7 +310,7 @@ export function horseKind(herd: Horses): SharedKind {
     on: ['horse'],
     range: townNetRules.ranges.wild,
     pack: (near) =>
-      herd.horses.flatMap((h, i) => (h.state === 'remote' || !near(h) ? [] : [{ i, x: r2(h.x), y: r2(h.y), z: r2(h.z), h: r3(h.yaw), v: r2(h.speed), st: h.state, ...(h.gait !== undefined ? { gt: r3(h.gait) } : {}) }])),
+      herd.horses.flatMap((h, i) => (h.state === 'remote' || !near(h) ? [] : [{ i, x: r2(h.x), y: r2(h.y), z: r2(h.z), h: r3(h.yaw), v: r2(h.speed), st: h.state, ...(h.gait !== undefined ? { gt: r2(h.gait) } : {}) }])),
     targets: (x, z, range) => herd.targets(x, z, range),
     step: (dt, town) => herd.step(dt, town),
     // Those in range, as the server has them; yours (ridden here) and others' mounts are left to their riders.
@@ -386,6 +386,14 @@ export function dinoKind(system: Dinosaurs): SharedKind {
     step: (dt, town) => system.step(dt, town),
     grip: (id) => system.grip(id),
     use: (id, by) => void system.feed(id, by),
+    // On the server: its calls (a roar at the fence, a pack's snarls, a bellow when hit again),
+    // for the snapshot's events. Footfalls every device works out for itself.
+    drain: () => system.calls.splice(0).flatMap((c) => (c.what === 'step' ? [] : [{ k: 'dino', i: c.id, e: c.what, x: c.x, z: c.z }])),
+    // On a device: a call, from the dinosaur as drawn here.
+    heard(e) {
+      const d = system.dinos.find((q) => q.id === e.i);
+      if (d) system.calls.push({ id: d.id, species: d.species, what: e.e as DinoCall['what'], x: d.x, z: d.z, choice: hash01(`dino:${e.i}`, e.n) });
+    },
     mirror(list) {
       mirrorById(
         system.dinos,
@@ -435,7 +443,7 @@ function personNet(p: Person): PersonNet {
     h: r3(p.yaw),
     v: r2(p.speed),
     l: p.look,
-    gt: r3(p.gait ?? 0),
+    gt: r2(p.gait ?? 0),
     ...(p.child ? { c: 1 as const } : {}),
     ...(p.cycle ? { cy: p.cycle } : {}),
     ...(p.officer ? { o: 1 as const } : {}),
@@ -446,7 +454,7 @@ function personNet(p: Person): PersonNet {
     ...(p.down > 0 ? { dn: r2(p.down) } : {}),
     ...(p.hop > 0 ? { hp: r2(p.hop) } : {}),
     ...(p.bench ? { b: [p.bench.index, p.bench.seat, benchPhases.indexOf(p.bench.phase)] as [number, number, number] } : {}),
-    ...(dog ? { d: [r2(dog.x), r2(dog.y), r2(dog.z), r3(dog.yaw), r2(dog.speed), dog.look, r2(dog.down), r3(dog.gait ?? 0)] as DogNet } : {}),
+    ...(dog ? { d: [r2(dog.x), r2(dog.y), r2(dog.z), r3(dog.yaw), r2(dog.speed), dog.look, r2(dog.down), r2(dog.gait ?? 0)] as DogNet } : {}),
     ...(p.fallen ? { f: [r2(p.fallen.x), r2(p.fallen.y), r2(p.fallen.z), r3(p.fallen.yaw)] as [number, number, number, number] } : {}),
     ...dollNet(p.doll),
   };
