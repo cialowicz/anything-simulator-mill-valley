@@ -4,7 +4,7 @@
 import type { ChatLine, LobbyView } from './lobby.ts';
 import { PoseTrack, ServerClock, presenceRules, type NetPose, type RidePose } from './presence.ts';
 import { TownOutbox, fitPose, type NetCast, type NetFx, type NetRocket } from './outbox.ts';
-import type { ClientMessage, ServerMessage } from './protocol.ts';
+import type { ClientMessage, PlowStroke, ServerMessage } from './protocol.ts';
 import { skyNow, type LocalSky, type SkyState } from './town-clock.ts';
 import { TownFeed, type NetTakenCar, type TownEffect, type TownEvent } from './town-net.ts';
 import { staleBuild } from './build.ts';
@@ -59,6 +59,9 @@ export class LobbyClient {
   onEffects?: (list: TownEffect[]) => void;
   /** The NPC car you asked to take, or null if it was gone. */
   onTook?: (id: number, car: NetTakenCar | null) => void;
+  /** Streets others plowed (specs/48-seasons.md#snow-on-the-roads): all so far, and as they come. */
+  readonly plowed: PlowStroke[] = [];
+  onPlowed?: (list: PlowStroke[]) => void;
   /** Effects others set off (shots, blasts, horns), stamped with their pose's server time, oldest first; the game plays and removes them. */
   readonly fx: { id: string; time: number; fx: NetFx }[] = [];
   /** Others' rockets in flight, by player: the server time of the pose they came with. */
@@ -358,6 +361,10 @@ export class LobbyClient {
         break;
       case 'took':
         this.onTook?.(m.id, m.car);
+        return;
+      case 'plowed':
+        this.plowed.push(...m.list);
+        this.onPlowed?.(m.list);
         return;
       case 'error':
         this.error = m.reason;

@@ -352,6 +352,26 @@ describe('shared state', () => {
     await until(() => leo.state.door === true && leo.state.power === true);
   });
 
+  it('passes plowed streets on to everyone else, and gives a later joiner all of them (specs/48-seasons.md#snow-on-the-roads)', async () => {
+    const url = await start();
+    const dad = client(url, 'token-dad-1', 'Dad');
+    const sam = client(url, 'token-sam-1', 'Sam');
+    const heard: number[][][] = [[], [], []];
+    dad.onPlowed = (list) => heard[0].push(...list);
+    sam.onPlowed = (list) => heard[1].push(...list);
+    await until(() => dad.id !== null && sam.id !== null);
+    dad.sendPose(standing);
+    await new Promise((r) => setTimeout(r, 50));
+    // A stroke by where Dad is goes to Sam (not back to Dad); one far from him is dropped.
+    dad.send({ t: 'plow', list: [[standing.x, standing.z, standing.x + 4, standing.z, 100], [standing.x + 900, standing.z, standing.x + 904, standing.z, 100]] });
+    await until(() => heard[1].length === 1);
+    expect(heard[1][0]).toEqual([standing.x, standing.z, standing.x + 4, standing.z, 100]);
+    expect(heard[0]).toEqual([]);
+    const leo = client(url, 'token-leo-1', 'Leo');
+    leo.onPlowed = (list) => heard[2].push(...list);
+    await until(() => heard[2].length === 1);
+  });
+
   it('ignores a player who has not said where they are', async () => {
     const { town, state } = stateTown();
     const url = await start({ town });
