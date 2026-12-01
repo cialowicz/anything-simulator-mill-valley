@@ -25,6 +25,7 @@ import type { Terrain } from '../world/map';
 import { flatSea, swellUniforms, waveShaderSource, waveUniforms, type OceanField, type Ripple, type Wave } from '../gameplay/water';
 import { wakeShaderSource } from '../gameplay/wakes';
 import { iceRules, type IceField } from '../gameplay/ice';
+import { shapeShareGLSL } from '../gameplay/snow';
 import { depthPull, relativeProjectionVS } from './meshes';
 
 /** Deepest water the depth map records, in meters. */
@@ -272,9 +273,22 @@ uniform vec3 uAmbient;
 uniform vec3 uFogColor;
 uniform vec2 uFog;
 uniform float uTime;
+// Winter's town snow (cm at share 1, 0 in summer): creeks freeze where their snow share is over 0.1.
+uniform float uCreekSnow;
+${shapeShareGLSL()}
 varying vec3 vWorld;
 varying vec3 vNormal;
 void main(void) {
+  float dist0 = distance(view_position, vWorld);
+  if (uCreekSnow > 0.0 && snowHeightShare(vWorld.y) > 0.1) {
+    // Frozen over: white frost on dull blue-grey ice.
+    float frost = 0.5 + 0.5 * sin(vWorld.x * 0.9 + sin(vWorld.z * 0.7) * 2.0);
+    vec3 ice = mix(lin(vec3(0.62, 0.72, 0.8)), lin(vec3(0.9, 0.93, 0.96)), frost * 0.6);
+    vec3 lit = ice * (lin(uAmbient) + lin(uSunColor) * max(dot(vNormal, uSunDir), 0.0) * 0.7);
+    lit = mix(lit, lin(uFogColor), clamp((dist0 - uFog.x) / max(1.0, uFog.y - uFog.x), 0.0, 1.0));
+    gl_FragColor = vec4(srgb(lit), 1.0);
+    return;
+  }
   // Water runs downhill: along the slope of the ground under it.
   vec2 down = -vNormal.xz;
   float l = length(down);
@@ -423,6 +437,7 @@ export class WaterRenderer {
       fragmentGLSL: creekFragment,
       attributes: { aPosition: SEMANTIC_POSITION, aNormal: SEMANTIC_NORMAL },
     });
+    this.creeks.setParameter('uCreekSnow', 0);
     this.creeks.update();
 
     // Rain: 900 streaks, two vertices each, animated in the shader.
@@ -490,6 +505,8 @@ export class WaterRenderer {
    * Call it again when holes open or refreeze.
    */
   setIce(ice: IceField | null) {
+    // The creeks freeze with the bay, by their own height.
+    this.creeks.setParameter('uCreekSnow', ice ? 1 : 0);
     const m = this.material;
     if (!ice) {
       m.setParameter('uIceOn', 0);
