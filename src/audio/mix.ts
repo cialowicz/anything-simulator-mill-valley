@@ -333,26 +333,63 @@ export interface Surroundings {
   town: number;
   /** 0–1 how near open, breaking sea is. */
   coast: number;
-  /** Inside a closed vehicle, in first person. */
-  sheltered: boolean;
+  /** What the vehicle you're in lets through (see `cabinOf`). */
+  cabin: Cabin;
+  /** How high you hear from over the ground or the water below (m). */
+  height: number;
   underwater: boolean;
 }
+
+/** How much of the world outside a vehicle's body lets through: a share of the loudness, and a low-pass (Hz). */
+export interface Cabin {
+  gain: number;
+  cutoff: number;
+}
+
+/** Out in the open: all of it. */
+export const openAir: Cabin = { gain: 1, cutoff: 20000 };
+
+/**
+ * What the vehicle you're in lets through of the ambience (specs/10-sound.md#cabin): bikes, boats,
+ * the hang glider and the gyrocopter are open; the open car nearly so; the Humvee's thin body
+ * some; a closed car, SUV or bus little; an airplane's or helicopter's cabin hardly any; the tank none.
+ */
+export function cabinOf(spec: VehicleSpec | undefined): Cabin {
+  if (!spec || spec.kind === 'boat') return openAir;
+  if (spec.kind === 'plane') return spec.feet || spec.gyro ? openAir : { gain: 0.05, cutoff: 600 };
+  if (spec.bike) return openAir;
+  if (spec.open) return { gain: 0.85, cutoff: 12000 };
+  if (spec.style === 'tank') return { gain: 0.02, cutoff: 300 };
+  if (spec.style === 'humvee') return { gain: 0.3, cutoff: 1500 };
+  return { gain: 0.15, cutoff: 900 };
+}
+
+/** How far up each of the ambience's sounds carries from the ground (m), by the distance model (specs/10-sound.md#height). */
+export const ambienceRange = { birds: 200, crickets: 120, town: 1000, surf: 600 };
 
 /**
  * The ambience's loops by where you are: birds by day and crickets by night (fewer of both in
  * the rain, and fewer birds in a busy town), the town's hum where it's busy, and surf near open
- * sea. A closed vehicle muffles it all to a quarter; under water it gives way to the deep's murmur.
+ * sea. A vehicle's body lets through only some of it, and it fades with height above the ground;
+ * under water it gives way to the deep's murmur.
  */
 export function ambienceFor(s: Surroundings): Record<AmbienceName, number> {
   if (s.underwater) return { birds: 0, crickets: 0, town: 0, surf: 0, underwater: 0.3 };
   const day = Math.max(0, Math.min(1, s.daylight));
   const dry = 1 - 0.75 * Math.max(0, Math.min(1, s.rain));
   const town = Math.max(0, Math.min(1, s.town));
-  const shut = s.sheltered ? 0.25 : 1;
+  const shut = s.cabin.gain;
+  const up = (range: number) => shut * attenuate(Math.max(0, s.height), range);
+  const h = ambienceRange;
   // Birds wake through the morning's first light; crickets come out as it goes.
   const birds = day < 0.15 ? 0 : 0.2 * ((day - 0.15) / 0.85) * dry * (1 - 0.6 * town);
   const crickets = day >= 0.6 ? 0 : 0.16 * ((0.6 - day) / 0.6) ** 1.5 * dry * (1 - 0.7 * town);
-  return { birds: birds * shut, crickets: crickets * shut, town: (0.03 + 0.15 * town) * shut, surf: 0.32 * Math.max(0, Math.min(1, s.coast)) * shut, underwater: 0 };
+  return { birds: birds * up(h.birds), crickets: crickets * up(h.crickets), town: (0.03 + 0.15 * town) * up(h.town), surf: 0.32 * Math.max(0, Math.min(1, s.coast)) * up(h.surf), underwater: 0 };
+}
+
+/** The ambience's low-pass (Hz): the cabin's, or the air's over your height, whichever cuts more. */
+export function ambienceCutoff(s: Surroundings) {
+  return s.underwater ? 20000 : Math.min(s.cabin.cutoff, airCutoff(Math.max(1, s.height)));
 }
 
 export const silentState: SoundState = {
@@ -402,6 +439,8 @@ export interface Mix {
   /** Recorded airplane engines; the synthesized prop and jet stand in until they load. */
   loops: Record<LoopName, LoopVoice>;
   ambience: Record<AmbienceName, number>;
+  /** The ambience's low-pass (Hz), through a vehicle's body and the air below you. */
+  ambienceCutoff: number;
   /** The nearest fire's roar and crackle, and where it is. */
   fire: { gain: number; at: Vec };
   /** A coasting bicycle's freewheel: ticks per second and loudness. */
@@ -517,6 +556,7 @@ export function mixFor(s: SoundState): Mix {
     slap: 0,
     luff: 0,
     ambience: { birds: 0, crickets: 0, town: 0, surf: 0, underwater: 0 },
+    ambienceCutoff: 20000,
     fire: { gain: 0, at: { x: 0, y: 0, z: 0 } },
   };
   if (v === 0) return mix;
@@ -525,6 +565,7 @@ export function mixFor(s: SoundState): Mix {
   if (s.surroundings) {
     const a = ambienceFor(s.surroundings);
     mix.ambience = { birds: a.birds * v, crickets: a.crickets * v, town: a.town * v, surf: a.surf * v, underwater: a.underwater * v };
+    mix.ambienceCutoff = ambienceCutoff(s.surroundings);
   }
   // The F-16 (specs/39-military-vehicles.md#sounds): the Vulcan's six barrels buzz at 100 rounds
   // a second, and the seeker growls low while it locks and sings high once it has.

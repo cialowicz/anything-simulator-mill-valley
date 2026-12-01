@@ -74,7 +74,20 @@ Out and about, the place sounds like itself (it used to be silence but for foots
 - **The town's hum**, a faint distant traffic everywhere and louder where it's busy: by how many cars are within 250 m (a dozen is as busy as it gets).
 - **Surf** near the sea: from the water in two rings round you (35 m and 80 m out, eight points each; three in the water is the shore itself), by how open that water is to the ocean's swell, so Stinson Beach breaks and Richardson Bay only laps.
 
-Rain thins the birds and crickets to a quarter (the rain has its own sound). Inside a closed vehicle in first person it's all muffled to a quarter. Under water it's gone, and a fifth loop takes over: the deep's own murmur (Fission9's underwater ambience). Paused or at zero volume, it's silent.
+Rain thins the birds and crickets to a quarter (the rain has its own sound).
+
+<a id="cabin"></a>**In a vehicle**, the ambience comes through its body, whichever camera you're watching from, since you're sitting in it. Each kind lets through a share of the loudness and muffles what's left with a low-pass:
+
+| Vehicle | Loudness | Low-pass |
+| --- | --- | --- |
+| Bicycles, motorcycles, scooters, a horse, the boats, the hang glider, the gyrocopter | all of it | none |
+| The open car | 85% | 12 kHz |
+| The Humvee | 30% | 1.5 kHz |
+| Closed cars, SUVs, pickups, vans, buses and the fire engine | 15% | 900 Hz |
+| Airplanes and helicopters | 5% | 600 Hz |
+| The tank | 2% | 300 Hz |
+
+<a id="height"></a>**Up high**, the ambience fades with your height over the ground or water below you, since birds, crickets, the town and the surf are all down there. Each fades by the distance model above as if that height were its distance: birds carry 200 m, crickets 120 m, surf 600 m and the town's hum 1 km, so birds are half as loud 40 m up and gone by 200 m, and the town is gone a kilometer up. The air soaks up their highs over that height too. Under water it's gone, and a fifth loop takes over: the deep's own murmur (Fission9's underwater ambience). Paused or at zero volume, it's silent.
 
 ## Rain
 
@@ -176,9 +189,9 @@ These checks are unit tests in `tests/unit/sound.test.ts`, `tests/unit/engine-ds
 | Guns handled (`sound-system.test.ts`) | A reload plays the magazine change, or the pump on a shotgun. A shotgun shot plays its pump 0.25–0.6 s later; a pistol shot plays only the shot. |
 | Hoofbeats (`sound-system.test.ts`) | At a walk or trot a hoofbeat is a single beat; at a gallop, a whole stride. |
 | The horse's calls (`horse-voice.test.ts`, `sound-system.test.ts`) | Riding 20 minutes, the horse calls between 1200/35 and 1200/12 times, never closer than 12 s apart, with fewer whinnies than snorts but some; not ridden, it never does. Each call plays its own recording. |
-| Ambience (`sound.test.ts`) | In a park at noon birds sing and no crickets; at midnight crickets and no birds; rain halves both or more; a busy town hums more than twice as loud as a quiet one, over fewer birds; an open shore breaks surf and inland has none; a closed vehicle muffles it to a third or less; under water only the deep's murmur plays; paused, at zero volume or with nothing known of the surroundings it's silent. |
+| Ambience (`sound.test.ts`) | In a park at noon birds sing and no crickets; at midnight crickets and no birds; rain halves both or more; a busy town hums more than twice as loud as a quiet one, over fewer birds; an open shore breaks surf and inland has none; each vehicle lets it through as the table says: a bike, a horse and a boat all of it, a car, an airplane and the tank less in that order, the same from either camera; it fades with height above the ground and the water, so 100 m up birds and crickets are under a third, 300 m up gone, and in a plane at 300 m all of it is under 2% of a park's on foot, with its highs cut; under water only the deep's murmur plays; paused, at zero volume or with nothing known of the surroundings it's silent. |
 | Where you are (`surroundings.test.ts`) | On an open shore the surf is near full, on a sheltered bay under half that, and inland none; 40 m up a beach it's still full. Six cars within 250 m make the town half busy, thirty make it full, and cars 400 m off don't count. |
-| Ambience in the browser (e2e) | All four loops load. Downtown by day birds sing and the town hums, with no surf; 10 m up the sand at Stinson Beach the surf breaks; chosen night, crickets chirp and the birds are quiet. |
+| Ambience in the browser (e2e) | All four loops load. Downtown by day birds sing and the town hums, with no surf; 10 m up the sand at Stinson Beach the surf breaks; sitting in a closed car downtown from the chase camera, the birds and the hum are a fifth or less of what they were on foot; chosen night, crickets chirp and the birds are quiet. |
 | Water (`sound-system.test.ts`, e2e) | A hard splash plays at more than twice a gentle one's level, and a stroke plays its own recording. Dropped 6 m into Richardson Bay, the last sound is the splash and there's no underwater murmur; diving with C brings it in, and the birds go quiet. |
 | In and out (`sound-system.test.ts`, e2e) | Getting in plays the door opening, then shutting, then the engine starting; getting out, the engine off, then the door opening and shutting. A motorcycle plays only its engine, and a bicycle nothing. In the browser, getting into the Maluch ends on its engine starting, and out on its door shutting. |
 | Fire (`sound.test.ts`, e2e) | A fire 5 m off roars at over 0.3, a third as hot at under half that, quieter at 40 m and silent past 90 m, placed where it burns; no fire, or paused, silence. In the browser, a burning car 6 m off roars, and 300 m off it's silent. |

@@ -255,6 +255,7 @@
   - [One storm for everyone](specs/45-mesozoic-mountain.md#the-storm): lightning strikes at the same moments and places on every screen, each player hearing the thunder after their own distance.
   - [Hearing each other](specs/31-multiplayer.md#what-everyone-sees-and-hears): other players' footsteps, strokes, splashes, hard landings, grunts, eye beam, jet pack, bullet impacts and burning vehicles, where they are.
   - [Sound that carries like sound](specs/10-sound.md#sound-in-space): inverse-distance falloff with a smooth edge, the air taking the highs of far sounds, and Doppler on everything heard where it happens.
+  - [The ambience through a vehicle and up high](specs/10-sound.md#cabin): birds, crickets, the town's hum and the surf come through a closed car muffled to a seventh, an airplane or helicopter's cabin hardly at all and the tank not at all (bikes, boats and the glider stay open), from either camera; and they fade with your height above the ground, gone 300 m up but for the town's hum.
   - Getting into a car opens and shuts its door and starts its engine; getting out switches it off and shuts the door behind you.
   - Fires roar and crackle where they burn: burning vehicles and burning ground.
   - Impacts: bullets clank on cars, thud on people and monsters and now and then ricochet off the world; you grunt when hurt and land hard with a thud.

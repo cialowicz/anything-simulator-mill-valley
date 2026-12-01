@@ -121,7 +121,7 @@ import { playerStatus, poseDue, presenceRules } from '../net/presence';
 import { punchTime, slashTime, type Punch, type Slash } from '../gameplay/animation';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
 import { nearestEngine, rideSound, type EngineSource } from '../audio/remote-sound';
-import { Gearbox, sirenRange, aircraftRange, boatRpm, engineForStyle, engineOf, engines, silentState, underRoof, type SoundState } from '../audio/mix';
+import { Gearbox, sirenRange, aircraftRange, boatRpm, cabinOf, engineForStyle, engineOf, engines, silentState, underRoof, type SoundState } from '../audio/mix';
 import { surroundingsAt } from '../audio/surroundings';
 import { rainWind } from '../audio/rain-dsp';
 import { Motion, doppler, echoFor, survey, type AcousticWorld, type Heard } from '../audio/spatial';
@@ -1566,7 +1566,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       daylight: sky.daylight,
       rain: weather.rain,
       ...around,
-      sheltered: underRoof(game.firstPerson, game.current?.spec ?? (game.passenger ? specs[game.passenger.model] : undefined)),
+      // Through the body of the vehicle you sit in, from either camera, and fading the higher you
+      // are over the ground or the water (specs/10-sound.md#cabin, #height).
+      cabin: cabinOf(game.current?.spec ?? (game.passenger ? specs[game.passenger.model] : undefined)),
+      height: eye.y - Math.max(world.terrain.heightAt(eye.x, eye.z), world.waterLevel),
       underwater: eye.y < game.surfaceAt(eye.x, eye.z) - 0.02,
     };
     const p = c?.physics;

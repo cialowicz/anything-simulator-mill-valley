@@ -176,6 +176,8 @@ export class SoundSystem {
   private otherJet: { src: AudioBufferSourceNode; gain: GainNode; panner: PannerNode; air: BiquadFilterNode } | null = null;
   /** The ambience's loops, once loaded, each a gain over two copies panned apart. */
   private ambienceLoops: Partial<Record<AmbienceName, GainNode>> = {};
+  /** The ambience's low-pass: a vehicle's body, and the air between you and the ground. */
+  private ambienceTone?: BiquadFilterNode;
   /** The pattern airplanes' recorded engine, placed where the nearest one is. */
   private aircraftLoop: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private freewheel!: { src: AudioBufferSourceNode; gain: GainNode };
@@ -241,7 +243,7 @@ export class SoundSystem {
       echo: this.echoLevels,
       rain: { model: this.rainModel ? 'modeled' : this.ctx ? 'simple' : 'none', ...this.rainLevel },
       fire: { loaded: this.fire !== null, gain: this.last?.fire.gain ?? 0 },
-      ambience: { loaded: Object.keys(this.ambienceLoops).length, ...(this.last?.ambience ?? { birds: 0, crickets: 0, town: 0, surf: 0, underwater: 0 }) },
+      ambience: { loaded: Object.keys(this.ambienceLoops).length, ...(this.last?.ambience ?? { birds: 0, crickets: 0, town: 0, surf: 0, underwater: 0 }), cutoff: this.last?.ambienceCutoff ?? 20000 },
     };
   }
 
@@ -588,13 +590,19 @@ export class SoundSystem {
    * points apart in the loop and panned left and right, so a mono recording sounds wide.
    */
   private async loadAmbience(ctx: AudioContext) {
+    const tone = ctx.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = 20000;
+    tone.Q.value = 0.7;
+    tone.connect(this.master);
+    this.ambienceTone = tone;
     await Promise.all(
       (Object.keys(ambience) as AmbienceName[]).map(async (name) => {
         try {
           const buffer = await this.decode(ctx, ambience[name].file, ambience[name].rate);
           const gain = ctx.createGain();
           gain.gain.value = 0;
-          gain.connect(this.master);
+          gain.connect(tone);
           for (const [offset, side] of [
             [0, -0.6],
             [0.47, 0.6],
@@ -787,6 +795,7 @@ export class SoundSystem {
       for (const { src, detune } of loop.sources) set(src.playbackRate, target.rate * detune);
     }
     for (const name of Object.keys(this.ambienceLoops) as AmbienceName[]) set(this.ambienceLoops[name]!.gain, m.ambience[name]);
+    if (this.ambienceTone) set(this.ambienceTone.frequency, m.ambienceCutoff);
     if (this.fire) {
       set(this.fire.gain.gain, m.fire.gain);
       this.place(this.fire.panner, this.fire.air, m.fire.at, t);

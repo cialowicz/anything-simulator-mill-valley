@@ -23,7 +23,7 @@ type SoundReport = {
   engineGain: number;
   horn: boolean;
   rain: { model: string; rain: number; roof: boolean };
-  ambience: { loaded: number; birds: number; crickets: number; town: number; surf: number; underwater: number };
+  ambience: { loaded: number; birds: number; crickets: number; town: number; surf: number; underwater: number; cutoff: number };
   fire: { loaded: boolean; gain: number };
 };
 type Sim = { game: import('../../src/gameplay/simulation').Simulation; audio: { state: SoundReport } };
@@ -219,7 +219,7 @@ test('every recording decodes as the game plays it: in step with its master, as 
 
 // Standing still on foot was silence (finding 5.1): now birds by day, the town's hum, surf on
 // the shore, and crickets at night.
-test('on foot, birds sing and the town hums downtown by day, surf breaks at Stinson Beach, and crickets chirp at night', async ({ page, browserName }) => {
+test('on foot, birds sing and the town hums downtown by day, muffled in a closed car and gone 300 m up, surf breaks at Stinson Beach, and crickets chirp at night', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&weather=clear');
   await expect.poll(async () => (await sound(page)).ambience.loaded, { timeout: 30_000 }).toBe(5);
@@ -228,6 +228,35 @@ test('on foot, birds sing and the town hums downtown by day, surf breaks at Stin
   expect(downtown.birds).toBeGreaterThan(0.03);
   expect(downtown.town).toBeGreaterThan(0.05);
   expect(downtown.surf).toBe(0);
+  expect(downtown.cutoff).toBe(20000);
+  // In a closed car, watched from the chase camera, it comes through the body muffled
+  // (specs/10-sound.md#cabin).
+  await page.keyboard.press('0');
+  await advanceTime(page, 160);
+  await page.keyboard.press('e');
+  await advanceTime(page, 600);
+  const inCar = (await sound(page)).ambience;
+  expect(inCar.birds).toBeLessThanOrEqual(downtown.birds / 5);
+  expect(inCar.town).toBeLessThanOrEqual(downtown.town / 5);
+  expect(inCar.cutoff).toBeLessThanOrEqual(1000);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  // 300 m up, the birds are far below and gone, and the town's hum is faint and dull (#height).
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim & { world: import('../../src/world/map').MillValley } }).simulator;
+    const w = game.walker;
+    Object.assign(w, { y: world.terrain.heightAt(w.x, w.z) + 300, vy: 0, airborne: true });
+  });
+  await advanceTime(page, 100);
+  const high = (await sound(page)).ambience;
+  expect(high.birds).toBe(0);
+  expect(high.town).toBeLessThan(downtown.town / 2);
+  expect(high.cutoff).toBeLessThan(3000);
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim & { world: import('../../src/world/map').MillValley } }).simulator;
+    const w = game.walker;
+    Object.assign(w, { y: world.terrain.heightAt(w.x, w.z), vy: 0, airborne: false });
+  });
   // On the sand at Stinson Beach, where the Pacific's waves come in.
   await page.evaluate(() => {
     const { game, world } = (window as unknown as { simulator: Sim & { world: import('../../src/world/map').MillValley } }).simulator;
