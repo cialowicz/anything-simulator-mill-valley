@@ -5,6 +5,7 @@
 - winter weather, with falling snow and hail, and the town's snow
 - the snow share and the snow drawn on the ground, roofs, trees and roads
 - grip by condition and tires, deep snow's drag, and walking in snow
+- no brush fires in winter, and Lytton Square's three redwoods (in both seasons)
 
 The game gets a second season: **winter**. Everything that exists today is **summer**, and summer stays exactly as it is. Winter covers Marin in snow, deep on Mt. Tamalpais and a dusting downtown. It freezes Richardson Bay from its mouth up to Mill Valley, and the creeks, makes the roads slippery, decorates Mill Valley and Tiburon, and brings snowmobiles, skis, skates, snowshoes, a snowplow and Santa.
 
@@ -311,7 +312,7 @@ These are a fix to the map, in both seasons. The real square has a few very tall
 
 - **They become redwoods**, 38 and 34 m tall.
 - **A third redwood**, 30 m tall, joins them at about (−15.5, 15.5), further along the strip. The strip is about 6 m wide, with Throckmorton Avenue on both sides.
-- The changes are made when the map loads, from a short list of landmark trees in code, so the map doesn't need rebuilding.
+- The changes are made when the map loads, from a short list of landmark trees in code (`landmarkTrees` in `src/world/map.ts`), so the map doesn't need rebuilding. Each replaces any scanned tree within 3 m of it.
 - Their trunks follow the usual rule for trees beside roads: drawn narrower until they're 0.3 m clear of the road.
 - In summer they're plain redwoods. In winter they carry the lights above and snow on their upper boughs.
 - Either tree may move up to 8 m to clear benches, paths or furniture by 4 m.

@@ -2,6 +2,7 @@
 // Biscuit, delivering pizzas for Chef Gio, and photographing the views. One runs at a time,
 // and records, rescues, deliveries and photos are saved in the browser.
 import { missionNames, missionOrder, type MissionId } from './missions';
+import type { Season } from './seasons';
 import type { Fires } from './fires';
 import { distanceText } from './units';
 import type { Line } from './dialogue';
@@ -253,6 +254,8 @@ function hashed(n: number) {
 export class Activities {
   progress: ActivityProgress;
   running: Running | null = null;
+  /** The season (specs/48-seasons.md): the game sets it. Some things to do are only in one. */
+  season: Season = 'summer';
 
   /** Out on a job or one of the sergeant's missions: the police let you speed (specs/32-wanted.md#pull-over). */
   get onDuty() {
@@ -328,7 +331,7 @@ export class Activities {
     if (id === 'mara') return r?.kind !== 'tour';
     if (id === 'jo') return r?.kind !== 'drop';
     if (id === 'ortiz') return r?.kind !== 'mission';
-    if (id === 'ruiz') return r?.kind !== 'fire';
+    if (id === 'ruiz') return r?.kind !== 'fire' && this.season !== 'winter';
     if (isInstructor(id)) return this.coursesOf(id).length > 0 && r?.kind !== 'challenge';
     return !(r?.kind === 'fare' && r.job === (id === 'lou' ? 'taxi' : 'ambulance'));
   }
@@ -399,6 +402,8 @@ export class Activities {
     }
     if (id === 'ruiz') {
       if (r?.kind === 'fire') return [{ text: "Don't stand there, it's spreading! Take the engine and get water on it!" }];
+      // No brush fires in winter (specs/48-seasons.md#the-audit-existing-things-in-winter).
+      if (this.season === 'winter') return [{ text: `Quiet season, ${name}. The hills are far too wet to burn. Come back in summer!` }];
       const t = this.progress.fires;
       return [
         { text: t.runs ? `${name}! ${t.runs} fire${t.runs > 1 ? 's' : ''} out so far. The town owes you.` : `I'm Chief Ruiz. It's dry out there, and brush fires keep popping up all over the hills.` },

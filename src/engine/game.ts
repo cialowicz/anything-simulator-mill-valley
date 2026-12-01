@@ -2101,6 +2101,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // Haze and rain hide the stars and the moon.
     nightSky.update(eye, clock.hour, under ? 0 : sky.stars * (1 - weather.haze * 0.9) * (1 - falling()), fogColor, dayOf(clock.season));
     scenery.lights.update(clock.hour, clock.season);
+    activities.season = clock.season;
     // The town's snow, from the weather's schedule alone (none in summer), on every surface facing up.
     world.snow = weather.snowDepth(Math.floor(weatherHours * 100) / 100);
     setSnow(world.snow, settings.quality !== 'low');

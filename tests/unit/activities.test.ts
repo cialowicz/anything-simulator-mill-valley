@@ -641,6 +641,22 @@ describe('fires', () => {
   });
 });
 
+describe('fires in winter', () => {
+  it('Chief Ruiz has none: the hills are too wet to burn (specs/48-seasons.md)', () => {
+    const host = new Host();
+    const a = new Activities(map, { storage: new Memory(), route: (from, to) => dist(from, to) * 1.3 });
+    const fires = new Fires();
+    a.fires = fires;
+    a.season = 'winter';
+    expect(a.hasNews('ruiz')).toBe(false);
+    expect(a.conversation('ruiz', 'Sam').map((l) => l.text).join(' ')).toMatch(/too wet to burn/);
+    host.at({ x: map.ruiz.x + 1, z: map.ruiz.z });
+    a.finishTalk('ruiz', host, true);
+    expect(a.running).toBeNull();
+    expect(fires.burning.length).toBe(0);
+  });
+});
+
 describe('where Chef Gio stands', () => {
   it('is out by the street and in sight of it, not walled in behind the shop', () => {
     const curb = world.streetNear(map.gio.x, map.gio.z, 12);
