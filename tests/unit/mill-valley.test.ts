@@ -518,6 +518,27 @@ describe('the real Mill Valley map', () => {
     expect(surfZone).toBeGreaterThan(50);
   });
 
+  it('keeps the trail pickup on all four wheels pulling away from the trailhead, at any frame rate', () => {
+    // A sliver of a physics substep at the end of a 100 Hz frame made the dampers spike, and
+    // the rear wheels flickered to no load at all.
+    for (const dt of [1 / 144, 1 / 100, 1 / 75, 1 / 60, 1 / 50]) {
+      const game = new Simulation(world, millValleyLayout(world));
+      game.resume();
+      Object.assign(game.walker, game.entryPoint('pickup', -1));
+      game.interact();
+      expect(game.mode).toBe('pickup');
+      const keys = new Set(['KeyW']);
+      const car = game.car!;
+      let lightest = Infinity;
+      for (let t = 0; t < 2; t += dt) {
+        game.step(dt, keys);
+        if (t > 0.2) lightest = Math.min(lightest, ...car.wheels.map((w) => (w.contact ? w.load : 0)));
+      }
+      expect(lightest, `at ${Math.round(1 / dt)} Hz`).toBeGreaterThan(500);
+      expect(car.speed).toBeGreaterThan(12);
+    }
+  });
+
   it('leaves every parked vehicle at home while nobody has touched it', () => {
     const game = new Simulation(world, millValleyLayout(world));
     const restore = vi.spyOn(game as unknown as { restore: () => void }, 'restore');
