@@ -75,3 +75,11 @@ export function starModel(size: number): MeshData {
   m.box(0, 0, 0, size * 0.12, size * 0.6, size * 0.6, 0xffe680);
   return m;
 }
+
+/** A slalom flag on its pole, 1.8 m high. */
+export function gateFlagModel(color: number): MeshData {
+  const m = new MeshData();
+  m.cylinder([0, 0, 0], [0, 1.8, 0], 0.03, 0.025, 5, 0x2a2d31);
+  m.box(0.22, 1.55, 0, 0.42, 0.42, 0.02, color);
+  return m;
+}
