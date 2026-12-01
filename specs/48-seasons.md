@@ -1,0 +1,486 @@
+# Seasons
+
+**Status** — Approved for phase 1, with the [decisions](#decisions) below. Nothing built yet.
+
+The game gets a second season: **winter**. Everything that exists today is **summer**, and summer stays exactly as it is. Winter covers Marin in snow, deep on Mt. Tamalpais and a dusting downtown. It freezes Richardson Bay from its mouth up to Mill Valley, and the creeks, makes the roads slippery, decorates Mill Valley and Tiburon, and brings snowmobiles, skis, skates, snowshoes, a snowplow and Santa.
+
+It never really snows in Mill Valley. This is for fun: how snow looks and feels is tuned by eye and by play, not to real snowfall data. The systems underneath are real, though. Snow has a depth everywhere, tires pack it, plows clear it, and every feature reads from that one layer instead of faking its own.
+
+A season is data that the game's systems read, not code scattered through them. Summer is today's values. Winter is a second set. A later autumn or spring should be a third set plus whatever genuinely new it brings.
+
+## Phases
+
+| Phase | What | Check-in shows |
+| --- | --- | --- |
+| 1 | The season setting, the winter day, winter weather, the snow layer and how it looks, grip by condition, walking in snow, the audit of existing systems, the sound list and loading sounds by season | Screenshots of the same viewpoints in summer and winter, ASCII snow map, summer screenshots unchanged, iPad memory and frame time |
+| 2 | Ice on the bay and creeks, ice skating, snowshoes, snow camo, winter clothes, snow tires and chains, snowmobiles | Skating and snowmobiling on the bay, ASCII ice map, driving tests |
+| 3 | Snow on the roads (packing, ice, plowing), the snowplow challenges, the skiing challenges | A plowed route staying plowed, every ski run played to a medal by a scripted skier |
+| 4 | Festive towns: the trees, the crowds, carolers, holiday lights on houses, wreaths | Both towns at dusk |
+| 5 | Santa: the rescue, the reindeer, the sleigh and the present drops | The whole quest, alone and in co-op |
+
+Each phase ends with its unit tests, unchanged summer screenshots, iPad memory and frame time within budget, and its part of `48-seasons.spec.ts`. New activities go on the [Activities tab](46-activities-tab.md#keeping-it-current) in the same change.
+
+## The season
+
+- **A Season setting** in the [settings](09-settings.md) with **Summer** and **Winter**. The default is Summer. It changes the world at once, with no reload: the snow, ice, lights and weather switch over in one frame, behind a brief fade.
+- It's saved with the other settings. In multiplayer the host sets it, like Time of day and Weather. It travels in the town clock (`SkyState`, `LocalSky` and the `sky` message, `src/net/town-clock.ts`), and joiners see the host's.
+- **What a season holds** (one record per season, `src/gameplay/seasons.ts`):
+  - day length and sun path
+  - the weather kinds and their odds
+  - the snow line and amounts
+  - which water freezes
+  - light schedules relative to sunset
+  - which activities, decorations and townspeople's clothes are in play
+  - which sounds load
+
+  Summer's record reproduces today's numbers exactly. Every system takes its numbers from the current season rather than from its own constants.
+
+### The winter day
+
+The clock has no date today: `sky.ts` hard-codes a summer day (sun up 6 am to 8 pm, 60° at noon). Each season now gives its own.
+
+| | Summer (today) | Winter |
+| --- | --- | --- |
+| Sunrise | 6:00 | 7:20 |
+| Sunset | 20:00 | 16:55 |
+| Sun at noon | 60° | 29°, low in the south |
+| Pinned **Sunset** time setting | 19:45 | 16:40 |
+
+- The light schedules in `src/gameplay/night-lights.ts` (windows, porch lights, streetlights, early risers) become offsets from sunset and sunrise. With summer's 20:00 sunset they give today's hours exactly.
+- The low winter sun makes long shadows all day. Shadows of buildings and hills cover more of the ground, which is where black ice forms (see [roads](#snow-on-the-roads)).
+
+### Winter weather
+
+Winter has its own kinds in place of summer's:
+
+| Kind | Odds | Wind (m/s) | Falls | Haze |
+| --- | --- | --- | --- | --- |
+| Sunny | 0.45 | 2 | Nothing | 0 |
+| Snowy | 0.35 | 4 | Snow | 0.6 |
+| Stormy | 0.20 | 16 | Hail, with gusts | 0.8 |
+
+- The same seeded schedule as today (it changes every 2–5 game hours and blends over 20 minutes), so every device agrees without sending it.
+- The Weather setting's choices follow the season: Changing, Sunny, Snowy and Stormy in winter.
+- **Snow** falls as slow, drifting flakes, using the rain's particle system with its own shape, speed and sway. They drift with the wind and are thicker the heavier it falls.
+- **Hail** falls as small white pellets that bounce off the ground, roofs and cars, and lie for a while as a thin white skin that makes roads slick ([slush](#grip)). Gusts push on cars and aircraft as the island story's storm does (`storm.ts` gusts).
+- **Weather kinds gain a `falls` field** (`none | rain | snow | hail`) next to `wind`, `rain` and `haze`. Summer's kinds keep `rain`.
+
+## The snow layer
+
+### Where snow lies
+
+Each spot has a **snow share** from 0 (never any) to 1 (the most there is). It is art-directed from four things, each tuned by eye:
+
+- **Height.** 0.12 at 20 m, rising smoothly to 1 at 500 m. Downtown Mill Valley gets a dusting, the ridges are white and Tam's summit is deep.
+- **The shore.** It fades to 0 over the last 40 m to the water, so the bay's edge is bare, wet ground.
+- **Facing.** North-facing slopes get up to 30% more and south-facing up to 30% less. The terrain mesh already works out `north` and `steep` in `groundColor()`.
+- **Slope and cover.**
+  - Slopes steeper than 35° hold less snow, and those over 50° none (cliffs and rock stay dark).
+  - Under tree canopy (`wood` cover) there's half as much, so a forest floor is patchy.
+  - Wetland and sand hold none.
+  - Water is handled by the [ice](#ice) instead.
+
+The share is worked out from data the game already has (height, the terrain normal and cover), so nothing new ships in the map pack. One function gives it on the CPU and the same recipe in the shader, and a test checks that they agree.
+
+### How deep it is
+
+- **The town's snow** is one amount, in cm at share 1. It's deterministic from the weather schedule, so every device works out the same value from the game hours without anything being sent.
+  - Winter starts with 45 cm.
+  - It grows 8 cm per game hour while snowing, and 1 cm per hour in a hailstorm.
+  - It shrinks 1.5 cm per daylight hour in sunny weather.
+  - It stays between 25 cm (winter always looks wintry) and 90 cm.
+  - It is worked out over the last 48 game hours of the schedule from a fixed start, so it needs no saved state.
+- **Depth at a spot** = share × the town's snow. Summit depth runs 25–90 cm. Downtown gets 3–11 cm.
+- **Local changes** (packing, ice, plowing and ruts) apply to roads only. See [snow on the roads](#snow-on-the-roads).
+
+### How it looks
+
+Snow is drawn by shaders. There is no new geometry.
+
+- **A snow mask** goes in `lowPolyMaterial()`'s shader chunks (`src/engine/meshes.ts`), next to the cloud shadows' world-space mask:
+  - **Coverage:** how upward-facing the surface is × the snow share × how deep the snow is.
+  - **Color:** blends the surface toward a snow white with a faint blue in shadow.
+  - **Thin snow** (under about 5 cm) breaks up into patches with a world-space noise, so ground shows through instead of a flat tint.
+- **The terrain** carries its snow share per vertex: one byte per vertex, built with the mesh, not shipped.
+- **Other surfaces work it out in the shader** from height and the normal:
+  - **Roofs:** pitched roofs under 45° and flat roofs hold snow.
+  - **Trees:** crowns are white on their upper faces.
+  - **Cars:** parked ones carry a white layer on their roofs and hoods.
+- **Roads** show their condition: fresh snow, packed (dull grey-white with ruts), slush (wet grey), ice (dark and glossy with a cold sheen) or plowed (wet, dark asphalt with snow banked along the edges).
+- **Covered.** The far view (`farMaterial`, the far ground's `diffusePS`) and `glowMaterial` replace or skip the shared shader code, so each gets its own snow blend. Far hills must look snowy too.
+- **Ice must be seen before it's felt.** Icy road is darker and glossier than wet road. Under headlights and streetlights it glints, and at the edge of an icy patch there's a visible line of frost. Your HUD's surface label says "Icy pavement".
+- **Footprints and tire tracks** show behind you in snow deeper than 5 cm, as short-lived dark marks. They're cosmetic and local only.
+
+### Graphics levels
+
+Snow is drawn at every level. Low skips the frost line and the thin-snow noise. Snow and ice never cost more than 1 ms per frame on the reference iPad over summer at the same place.
+
+## Grip
+
+Grip today is a table by surface (pavement, dirt, grass, sand, mud, water: `src/physics/world.ts`), blended toward a wet table by one wetness amount. Winter adds **condition** as a second axis and **tires** as a third. These replace today's separate multipliers in one place.
+
+- **Conditions:** dry, wet, slush, packed snow, ice, powder. Summer uses only dry and wet, blended by wetness exactly as now.
+- **Where conditions come from:**
+  - On roads, from their [state](#snow-on-the-roads).
+  - Off roads, from the snow depth: under 2 cm it's the ground's own (wet in winter), 2–15 cm is packed, and deeper is powder.
+- **Grip on pavement**, as a share of dry grip and tuned for fun:
+
+  | Condition | Standard tires | Snow tires | Chains |
+  | --- | --- | --- | --- |
+  | Dry | 1 | 0.95 | 0.8 |
+  | Wet | today's wet values | 1.0 × wet | 0.8 × wet |
+  | Slush | 0.5 | 0.65 | 0.7 |
+  | Packed snow | 0.3 | 0.45 | 0.6 |
+  | Ice | 0.12 | 0.2 | 0.35 |
+  | Powder | 0.35 | 0.5 | 0.6 |
+
+  Other ground (dirt, grass and so on) under snow uses the condition's value, so snow evens out what's beneath it.
+- **Rolling drag:**
+  - Powder adds drag rising with depth.
+  - Snow deeper than a vehicle's ground clearance drags on its belly as well, so a low sports car bogs down where a pickup or Humvee pushes through.
+  - All-wheel drive keeps its 1.15 loose-ground bonus in snow.
+- **Chains** cap a car at 50 km/h (above that they slap and the car shakes). They rattle.
+- **Ice is recoverable.** Off the throttle and gently countersteered, a car sliding on ice at up to 60 km/h always comes back straight within 3 s, as long as it doesn't hit anything. Ice is meant to be fun, not a trap.
+- **Planes, gliders and helicopters** on the ground use the same table. A plane on skids or floats is unaffected by snow.
+- **Boats** are unaffected by snow, but [ice](#ice) is solid to them.
+
+## Walking and running in snow
+
+- **On foot, by depth.**
+  - Snow slows you: deeper than 10 cm, walking and running speed fall to 80% at 30 cm and 55% at 60 cm.
+  - **Snowshoes** keep you at 95% at any depth, but you're 85% on bare ground or pavement.
+- **Footsteps** sound by condition: a soft squeak in powder, a crunch on packed snow, a scuff on ice ([sound list](#sound)).
+- **On ice** without skates you slide: you speed up and slow down at 30% of the usual rate, and turning hard while running knocks you over (a tumble, like the [ragdolls](34-ragdolls.md)). You get straight back up.
+- **Heroes** are affected like anyone. Flying, web swinging and the jet pack are unaffected.
+
+## Ice
+
+### Where it freezes
+
+- **Richardson Bay, inside a half-circle.** The ice's edge is a half-circle across the bay's mouth from Sausalito to Belvedere Island: its diameter runs from the Sausalito shore (about 4216, 5177) to Belvedere Island's (about 6236, 5954), so its middle is at about (5226, 5566) and its radius 1,080 m.
+  - Inside the half-circle, toward the Golden Gate, the water stays open. Sausalito's downtown waterfront, Dunphy Park, the Sausalito Yacht Club and Schoonmaker Point stay on open water.
+  - All of Richardson Bay's outline (`src/gameplay/water.ts`) farther than that from the middle freezes: everything from about Sausalito's north end and Belvedere's west shore up to Mill Valley, Strawberry and Tiburon's Blackie's Pasture.
+  - Raccoon Strait, the Tiburon waterfront and the rest of the bay stay open.
+- **The channel.** An 80 m-wide channel stays open from the open water up the bay to the seaplane base (3041, 3068). It's straight enough for a floatplane's takeoff run, which needs 500 m. Clipper Yacht Harbor and Richardson Bay Marina have 50 m-wide leads into it, and ice is kept clear within 60 m of their docks and the seaplane dock, so every boat can still leave its dock. The edges along the channel and leads are thin ice like the half-circle's.
+- **Creeks** freeze where their snow share is over 0.1 (everything but the lowest reaches). Ponds with a snow share over 0.2 freeze too.
+- **The rest of the bay and the Pacific** stay open.
+
+### How ice behaves
+
+- **Solid** to walkers, skaters, cars, snowmobiles and horses. Horses won't step onto it, as they won't wade too deep. It's solid to boats too: they bump off its edge like a shore.
+- **Thin at the edge.** Ice is thick enough for anything more than 60 m in from its edge. Within that last 60 m (thin ice):
+  - it creaks under anything heavier than 400 kg
+  - it cracks, with a visible crack and a loud snap, and drops a car or anything over 1,500 kg through into the water after 2 s on it
+  - walkers, skaters and snowmobiles are safe until the last 20 m.
+  
+  A vehicle that goes through sinks as any vehicle does in water today, and you can drown in it.
+- **A ceiling.** Under the ice you can't surface. You must swim back to open water or a hole you made. The HUD shows your breath as it does when diving.
+- **Waves and wakes** are off under ice: the Gerstner grid and wake rings fade out over the last 20 m to the edge.
+- **How it looks:** pale, slightly blue, glossy where it's bare, with snow drifts on it and darker grey near the thin edge. A cracked hole stays open for 10 game minutes, then refreezes.
+
+## Ice skating
+
+- **Skate racks** stand on the shore at **Bayfront Park** in Mill Valley (about 2019, 1321) and **Blackie's Pasture** in Tiburon (about 5066, 1126), each by frozen ice. Taking skates works like a jet pack rack (`src/gameplay/jetpack.ts`): **E** puts them on, and putting them back or walking 400 m away returns them.
+- **On ice** you skate:
+  - **W** pushes off in strides up to 9 m/s, and you glide almost without slowing.
+  - **A**/**D** carve.
+  - **S** or **Space** is a hockey stop, with a spray of ice.
+  - **Jump** works as on foot.
+- **Off ice** you walk on your skates slowly (50%).
+- No challenge. It's for fun. A row on the Activities tab under its place.
+
+## Clothes
+
+- **Snow camo** joins the character creator's camo choices (`camos` in `src/gameplay/character.ts`): white with grey and pale blue blotches.
+- **Winter wear** options for the character: a puffy jacket and a beanie, saved with your look.
+- **Townspeople** wear coats, beanies and scarves in winter. Their look is picked as now, with a winter layer over it.
+- **Snowshoes** come from racks at the trailheads and Mt. Tam's lots (the same racks as [skis](#skiing)). They're worn like skates.
+
+## Cars in winter
+
+### Snow tires and chains
+
+- **Tires** is a new choice in the [garage](21-garage.md): **Standard**, **Snow tires** and **Chains**. It applies to cars, trucks and SUVs. Bikes, military vehicles and repairs-only vehicles keep standard tires.
+- It's saved with your car (`CarChoice` in `src/gameplay/your-car.ts`). In summer the choice is kept but has no effect, except that chains still cap the speed.
+- Snow tires have a chunkier tread. Chains show as a mesh over the tires.
+
+### Snowmobiles
+
+- **A two-seat snowmobile.** It's a car-kind vehicle with tracks (like the tank's, without pivot steering) and steering skis in front. The rider sits astride, as on a dirt bike.
+- **Numbers:**
+  - 280 kg and 90 hp.
+  - Top speed 30 m/s (67 mph) on snow or ice.
+  - On bare ground or pavement it scrapes along at no more than 6 m/s, with sparks under the skis.
+  - It floats on powder (no belly drag at any depth) and grips like snow tires on packed snow, ice and powder.
+- **Sound:** a modeled two-stroke engine, made by the engine DSP like the other engines, so it needs no recording.
+- **Where:**
+  - two at **East Peak**'s parking lot
+  - two at **Pantoll**
+  - one at **Bayfront Park**, for the ice
+  
+  They appear only in winter and go home as any vehicle does.
+
+## Snow on the roads
+
+Roads have a **state** on top of the snow under them:
+
+- **Fresh snow** builds on a road at the depth around it while it snows.
+- **Packed.** Traffic packs it. Busy roads (by their class) pack within an hour of snowfall stopping, and quiet streets stay fresh longer. Your own car packs the cells it drives over.
+- **Black ice.**
+  - Packed snow and slush turn to ice from 21:00 to 9:00 wherever the road is shaded by the low sun (north-facing, under trees or beside tall buildings).
+  - Bridge decks always freeze at night.
+  - In the morning, ice in the sun turns back to slush by 11:00.
+- **Plowed.** A plowed road is wet pavement with snow banked on both sides. It stays clear until it snows again, then refills from that time.
+- **Slush.** Low roads with a snow share under 0.15 turn to slush by day and drain to wet pavement after 2 hours without snow.
+
+Road state lives in 5 m road cells. Only cells that differ from the rule above are stored (plowed cells and cells your car packed). In multiplayer the server owns that list: plowing sends the cells it clears, the server applies and relays them, and a joiner gets the whole list. It's a new message, because `SharedState` sends everything on every change and suits a handful of values, not thousands of cells. It isn't saved: a reload starts with the rule.
+
+### Traffic and townspeople
+
+- **Traffic drives for the conditions** on packed snow, slush and ice:
+  - speeds down to 70%
+  - following gaps up to 160%
+  - braking and junction approaches limited by the condition's grip
+- **Traffic skids.** A traffic car crossing an ice patch above 10 m/s may wobble through a short scripted slide, then recover. It rarely bumps something.
+- **Pedestrians** on icy sidewalks sometimes slip and fall (a small ragdoll knock, `Traffic.knock` with no vehicle) and get up again: at most one in view per minute.
+
+## Skiing
+
+- **Skis** come from a rack at each hang-gliding launch:
+  - Gardner Lookout's east and west launches
+  - Mayor's Lookout
+  
+  Snowshoe racks stand at Pantoll and Mountain Home. Skis are worn like the jet pack: **E** at the rack, **G** to set them down, and 400 m away sends them back.
+- **On skis:**
+  - Gravity carries you down the slope. You glide on snow deeper than 5 cm with little friction.
+  - **A**/**D** carve.
+  - **S** snowplows to slow and stop.
+  - **W** skates and poles on the flat, up to 4 m/s.
+  - **Space** jumps; landing over 12 m/s of drop knocks you over.
+  - On bare ground the skis scrape and stop you quickly.
+  - Trees and rocks are solid. Hitting one fast is a tumble.
+- **The runs** are traced down from each launch. Steepest descent over the terrain, held to slopes of 12–35°, steering round dense canopy (`wood` cover) and buildings, ending on open ground near a road.
+  - Gates are pairs of flags.
+  - A run's line is drawn in the snow as a slightly packed groove you can follow.
+- **Birch**, a ski patroller in a red jacket, stands at Gardner Lookout with a blue **?** in winter. Birch gives three challenges, scored to 100 with medals like the [flight challenges](43-flight-challenges.md):
+
+| Challenge | From | Scoring |
+| --- | --- | --- |
+| East Face | Gardner's east launch, down toward Mill Valley | Gates in order, time against par |
+| West Run | Gardner's west launch, toward Stinson Beach | The longest run: gates and time |
+| Mayor's Drop | Mayor's Lookout, down toward downtown | A short, steep slalom: gates and clean finish |
+
+A missed gate is lost points, not the end. A fall keeps the gates so far.
+
+## The snowplow
+
+- **The plow truck:** a public works dump truck with an angled blade in front and a sander behind. It's a car-kind vehicle (heavy, with snow tires). Its blade throws snow to the right as it goes, which clears the road cells under it and banks them.
+- **Hal**, the public works driver, stands with a blue **?** in winter beside the plow truck. It's parked on the service lane beside the Westamerica Bank building downtown, about (207, 75). The parking lot by Dell Lane was the other candidate, but no road reaches it on the map: the nearest is 53 m away. Hal gives three challenges:
+
+| Challenge | Route | Scoring |
+| --- | --- | --- |
+| Morning Run | Downtown's streets around Lytton Square before the shops open | Share of the route cleared, time, nothing hit |
+| School Hill | A steep residential route up the hill, icy at the start | Share cleared, no slides into parked cars |
+| Panoramic | Up the Panoramic Highway toward Pantoll, deep snow | Share cleared, time |
+
+- **The route** shows on the minimap and as arrows on the road.
+- **A cleared route stays cleared** afterwards for everyone, refilling only as it snows. Traffic visibly drives faster on it.
+- **Out of the challenges**, anyone can drive the plow and clear roads.
+
+## Festive towns
+
+### The trees
+
+- **Mill Valley's tree:** a 12 m fir in the Depot plaza, at about (13, 64): 37.90592° N, 122.54786° W. It's in the plaza's park area, 19 m from Miller Avenue, 33 m from the fountain, with no building within 12 m. It has strings of colored lights spiraling up it and a star on top.
+- **Tiburon's tree:** a 10 m fir on Shoreline Park's green by the harbor, at about (8150, 3715): 37.87312° N, 122.45522° W. Its two benches are 9 m to the south, and a footpath is 9 m away.
+- **Lytton Square's redwoods:** strings of warm white lights wound up their trunks and through their lower crowns, up to about 12 m.
+
+### Lytton Square's redwoods
+
+These are a fix to the map, in both seasons. The real square has a few very tall coast redwoods in the narrow planted divider of Throckmorton Avenue. The map has none: the scan found no trees in the square's strip.
+
+- **Three redwoods**, 32 to 38 m tall, stand along the divider at about (−4.5, 6), (−9, 10.5) and (−13.5, 14.5). That's the middle of the strip, which is about 6 m wide with Throckmorton Avenue on both sides.
+- They join the scanned trees when the map loads, from a short list of landmark trees in code, so the map doesn't need rebuilding.
+- Their trunks follow the usual rule for trees beside roads: drawn narrower until they're 0.3 m clear of the road.
+- In summer they're plain redwoods. In winter they carry the lights above and snow on their upper boughs.
+- Either tree may move up to 8 m to clear benches, paths or furniture by 4 m.
+- The lights come on at sunset and go off at midnight. They're bright enough to read from the hills on High.
+
+### People around them
+
+- **A crowd:** from sunset until 2½ hours after (about 16:55 to 19:30), 20 to 30 townspeople gather around each tree. They stand in loose groups, some holding cups, chatting with the park's [banter](45-mesozoic-mountain.md), and drift home after.
+- **Carolers:** a group of four stands near Mill Valley's tree, singing while the crowd is there.
+- They're ordinary townspeople: hittable as cartoon knockouts like anyone, and they scatter if there's trouble.
+
+### Lights on houses
+
+- **Who has them:** about a quarter of houses, picked deterministically per house. Picks are denser on downtown and Tiburon streets and sparser up the hills.
+- **The look:** strings along the roof eaves and the porch, either all warm white or all multicolored per house. A few houses also light the bushes or tree in their yard.
+- **How they switch:** they're a new lit kind beside the porch lights, switched by draw range like windows (`LitWindows`, `SwitchedLights`), so switching costs nothing. They come on at sunset and go off over 23:00 to 1:00.
+
+### Decorations
+
+Wreaths hang on downtown streetlights and garlands on shopfronts in both towns.
+
+## Santa
+
+### The rescue
+
+- **The crash.** A sleigh has crash-landed in the snow below Tam's West Peak, its runners broken, and its eight reindeer have bolted across the mountain.
+- **Juniper, an elf** in a green coat, waits at Pantoll with a blue **?** in winter and asks for your help.
+- **Finding Santa.** You find Santa at the crash. He's the folklore figure: red suit, white beard, boots. He's unhurt and stuck in the snow, so you dig him out by holding E.
+- **The reindeer.** Round them up from where they scattered across the mountain, alone or in pairs.
+  - They move like the [horses](44-horses.md), so walking up slowly gets close. Each one you reach follows you, as tamed horses do.
+  - Lead them back to the sleigh, by snowmobile or on foot.
+- **Fixing the sleigh.** Bring new runners from the public works yard. Hal has a pair.
+- **Progress** is saved with the activities (a new `ActivityProgress` field: reindeer found, runners, sleigh ready). A reload keeps the reindeer you've found at the sleigh.
+
+### The sleigh
+
+- **What it is:** a wooden sleigh with a gold-trimmed red body and a sack of presents behind the seat, pulled by eight reindeer in pairs on long traces. Santa rides beside you. It seats two: in co-op a friend can ride along.
+- **Flying:**
+  - It flies like the gyrocopter, with the yoke or mouse aim and **W**/**S** for speed. The reindeer run faster or slower and the bells ring faster.
+  - It never stalls. Slowed right down it settles gently at 3 m/s.
+  - It cruises 15–35 m/s and takes off from a 40 m run on snow.
+  - It lands on its runners anywhere flat enough.
+  - The reindeer gallop in the air (the horses' gallop on our rig) and their bells jingle.
+- **Dropping presents:** **Space** drops them while held, about 6 a second. Each one is a small wrapped box with a bow, in mixed colors.
+  - It falls under gravity with the sleigh's speed and drifts with the wind.
+  - A present landing on a target house's roof, porch or yard counts for that house.
+  - One that misses lands where it falls, and in the water it floats.
+
+### The delivery challenge
+
+- **When:** once the sleigh is fixed, after sunset.
+- **What:** a delivery round over Mill Valley and Tiburon. Target houses are picked from houses with holiday lights and marked with a bright star. You have 120 presents and a time limit.
+- **Scoring** to 100: houses reached, presents on target, and time. Medals as for the other challenges.
+- **Two more rounds** unlock: Strawberry and Belvedere, then a windy one over the hills in a storm.
+- **After the first round**, the sleigh stays at Pantoll for the rest of winter, to fly whenever you like.
+
+## Sound
+
+Winter needs about **35 sounds**.
+
+- **Loaded only in winter.** They load and decode when the season turns to winter and are released in summer, so summer's memory doesn't grow. This is the first case for not decoding everything at startup ([review finding 6.19](../docs/review-2026-11-29.md)), and builds that.
+- **Synthesized where possible:**
+  - **Wind:** weather-driven winter wind (today's wind is only your own speed).
+  - **Hail:** on roofs, cars and the ground, as a second voice in the rain synth (`rain-dsp.ts`).
+  - **The snowmobile engine:** a modeled engine.
+  - **A snowy hush:** the mix's ambience cutoff and the street echo sends lower with snow depth around you.
+  - **Handbells:** a synthesized handbell tune of a public-domain carol at the trees ("Jingle Bells", 1857). The composition is public domain; a recording would need its own license, so we play it ourselves.
+- **Recorded sounds:** CC0 from Freesound, or Pixabay files you audition by ear and drop in Downloads. They're credited in `ASSET_CREDITS.md`, peak-leveled masters, with loudness evened per set. Lengths respect `samples.test.ts`: one-shots up to 2 s, loops 1.5–6 s (engines and other loops) or 5–15 s (ambience).
+
+| Sound | Kind | Length × variants | Source to try first | Notes |
+| --- | --- | --- | --- | --- |
+| `stepSnow` | One-shot | 0.4 s × 6 | Freesound CC0 "footsteps snow" | Powder: soft squeak |
+| `stepPacked` | One-shot | 0.35 s × 6 | Freesound CC0 "snow crunch footstep" | Packed: crunch |
+| `stepIce` | One-shot | 0.3 s × 4 | Freesound CC0 "ice footstep" / "scuff" | |
+| `snowshoe` | One-shot | 0.45 s × 4 | Freesound CC0 "snowshoe" | Else: stepPacked plus a lower thump |
+| `skiTurn` | One-shot | 1.2 s × 3 | Freesound CC0 "ski turn" / "ski carve" | Spray on a hard carve |
+| `skatePush` | One-shot | 0.6 s × 4 | Freesound CC0 "ice skate" | |
+| `skateStop` | One-shot | 1.0 s × 2 | Freesound CC0 "hockey stop" | |
+| `iceCrack` | One-shot | 1.5 s × 4 | Freesound CC0 "ice crack lake" | Thin ice breaking |
+| `iceCreak` | One-shot | 2 s × 3 | Freesound CC0 "frozen lake" / "ice creak" | Warning under weight |
+| `plowClunk` | One-shot | 0.8 s × 2 | Freesound CC0 "metal scrape hit" | Blade on a curb |
+| `bellsShake` | One-shot | 1.5 s × 3 | Freesound CC0 "sleigh bells" | Reindeer starting and stopping |
+| `reindeer` | One-shot | 1 s × 4 | Freesound CC0 "deer snort" / "reindeer" | Grunts and snorts |
+| `santaLaugh` | One-shot | 2 s × 3 | Freesound CC0 "ho ho ho" | If nothing fits, record our own |
+| `presentDrop` | One-shot | 0.5 s × 3 | Freesound CC0 "whoosh small" | |
+| `presentLand` | One-shot | 0.4 s × 4 | Freesound CC0 "box thump snow" | |
+| `crowdCheer` | One-shot | 2 s × 1 | Freesound CC0 "small crowd cheer" | When a tree lights |
+| `tiresSnow` | Loop | 3 s | Freesound CC0 "car driving snow" | Rolling crunch, by speed |
+| `chains` | Loop | 2 s | Freesound CC0 "snow chains" | Rattle, by wheel speed |
+| `plowScrape` | Loop | 3 s | Freesound CC0 "snow plow" | Blade on the road |
+| `skiGlide` | Loop | 3 s | Freesound CC0 "skiing" | Hiss, by speed |
+| `skateGlide` | Loop | 3 s | Freesound CC0 "ice skating glide" | |
+| `bellsRun` | Loop | 3 s | Freesound CC0 "sleigh bells loop" | While the reindeer run, by pace |
+| `crowdMurmur` | Ambience | 10 s | Freesound CC0 "crowd murmur outdoor" | Around the trees at dusk |
+| `carolers` | Ambience | 15 s | A CC0 recording of a public-domain carol, else our own | Else the handbells only |
+
+**What it costs**, estimated from the lengths above:
+
+| | Today | Winter adds | Proposed cap (today's) |
+| --- | --- | --- | --- |
+| Shipped MP3s | 2.1 MB | about 0.75 MB (92 s at 64 kbit/s) | 4 MB (3 MB) |
+| WAV masters | 9.7 MB | about 4.1 MB | 15 MB (10 MB) |
+| Decoded, in memory | about 12 MB | about 8 MB, in winter only | Summer unchanged |
+
+A new test checks that summer decodes exactly the sounds it does today and that winter sounds are released when the season returns to summer. The caps are set from the measured sizes once the sounds are in.
+
+## The audit: existing things in winter
+
+| What | In winter |
+| --- | --- |
+| [Driving](04-driving-physics.md), [bikes](17-bikes.md), [military vehicles](39-military-vehicles.md) | Grip by condition and tires, belly drag in deep snow. Bikes on ice: 0.12 grip, so they slide; dirt bikes' knobby bonus applies in snow. |
+| [Traffic](11-traffic-control.md) | Slower, longer gaps, short scripted skids on ice ([above](#traffic-and-townspeople)). |
+| [Parked cars](28-parked-cars.md) | Snow on roofs and hoods, deeper up the hills. |
+| [Police](29-police.md), [wanted](32-wanted.md) | Police drive by the same winter rules as traffic, so chases are slipperier for both. |
+| [Townspeople](06-living-town.md), [ragdolls](34-ragdolls.md) | Coats and beanies. Slip on icy sidewalks. |
+| [Animals](15-animals.md) | Deer, coyotes and lions slow to 70% in snow deeper than 30 cm. Deer tracks show in the snow. |
+| [Horses](44-horses.md) | 70% speed in snow deeper than 30 cm, and won't step onto ice. |
+| [Water](20-water.md), [watercraft](40-watercraft.md) | Ice over most of Richardson Bay and the creeks. Boats bump off the ice. A channel and leads keep every dock reachable. Swimming in open water is unchanged. |
+| [Speedboat challenges](47-speedboat-challenges.md) | Every ring and gate must sit in open water in winter. Any course that can't is unavailable in winter, and Grandma Dot says the cove's iced in. |
+| [Seaplane tours](42-jobs.md), [seaplane base](40-watercraft.md) | The base's lead stays open. Every tour's landing spot is in open water. |
+| [Brush fires](42-jobs.md) | None in winter. Chief Ruiz says the hills are too wet to burn. |
+| [Flight challenges](43-flight-challenges.md) | Unchanged. Thermals are 70% as strong. The landing targets sit under snow but stay flat and open. |
+| [Mesozoic Mountain](45-mesozoic-mountain.md) | Angel Island gets snow by the same rule (Mt. Livermore's top is white). The island story's storm brings snow and hail instead of rain in winter. Dinosaurs are unaffected. |
+| [Story](22-story.md), [missions](42-jobs.md) | Unchanged, playable in either season. |
+| [Night lights](12-day-and-night.md) | Follow the earlier sunset. |
+| [Sound](10-sound.md) | Footsteps by condition, the snowy hush, hail and winter wind. |
+| [Multiplayer](31-multiplayer.md) | Season in the town clock. Plowed road cells from the server. Everything else is worked out on each device from the clock. |
+| Swimming | Unchanged. It's a game. |
+
+## Discoveries
+
+Things found while building winter that are worth doing but that winter doesn't need. They go here and wait for a decision at the next check-in rather than being done along the way. Bugs are fixed right away and noted in the commit, not here.
+
+- *(none yet)*
+
+## Decisions
+
+Decided 2026-11-30:
+
+1. **The season** is a setting. Summer is the default.
+2. **The trees:**
+   - Mill Valley's stands in the Depot plaza.
+   - Lytton Square gets its tall redwoods in the divider in both seasons, lit in winter.
+   - Tiburon's stands on the green by the harbor (Shoreline Park).
+   
+   These are the user's coordinates, checked against the map.
+3. **Santa** has the folklore look and eight reindeer.
+4. **The plow** waits by the Westamerica Bank building. The user's other choice, the parking lot, has no road to it on the map.
+5. **Santa's voice:** if no CC0 "ho ho ho" fits, the user records one.
+6. **Sound caps:** shipped MP3s up to 4 MB and masters up to 15 MB, raised further if needed.
+7. **The ice** spreads from a half-circle across the bay's mouth, Sausalito to Belvedere Island, up to Mill Valley. A channel stays open to the seaplane base and the marinas inside.
+
+## Open questions
+
+None at the moment.
+
+## Acceptance checks
+
+| Check | Pass condition |
+| --- | --- |
+| Summer unchanged (`seasons.test.ts`, screenshots) | With Season on Summer, every existing unit test passes unchanged. The screenshot script's summer shots match today's pixel for pixel, except where Lytton Square's new redwoods are in view. Summer's sun, light schedules, weather odds and grip tables equal today's values. |
+| The setting (`settings.test.ts`) | Season is Summer or Winter and defaults to Summer. Unknown values load as Summer. In multiplayer, the host's season reaches a joiner within one clock share. |
+| The winter day (`sky.test.ts`) | In winter the sun rises at 7:20 and sets at 16:55, ±5 min, and stands 28–30° at noon. Porch lights come on half an hour before sunset in both seasons. |
+| Winter weather (`weather.test.ts`) | Winter's kinds are Sunny, Snowy and Stormy with odds 0.45, 0.35 and 0.20 over 1,000 days of the schedule, ±0.03. Snowy falls snow and Stormy hail. Two devices with the same game hours agree on the kind and the town's snow. |
+| The town's snow (`snow.test.ts`) | It starts at 45 cm, grows while snowing, melts only in sunny daylight, and stays within 25–90 cm. It's a function of game hours alone. |
+| Where snow lies (`snow.test.ts`) | On the real map: share ≥ 0.95 on Tam's summit, 0.1–0.2 at Lytton Square, 0 within 10 m of the bay. A north-facing slope holds more than a south-facing one at the same height. A cliff over 50° holds none. Under trees there's half as much as in the open beside them. The CPU and shader recipes agree within 0.02 at 1,000 sampled points. |
+| Grip (`surface-grip.test.ts`) | For each tire, grip falls from dry to wet to slush to packed to ice. Snow tires beat standard tires on slush, packed snow, ice and powder by at least 30%. Chains beat both on ice. With winter off, every existing car, bike and wet-ground test is unchanged. |
+| Recovering on ice (`surface-grip.test.ts`) | A sedan on standard tires sliding sideways on ice at 60 km/h, off the throttle and countersteering, is straight within 3 s on an empty road. |
+| Deep snow (`surface-grip.test.ts`) | In 60 cm of powder a sports car bogs below 5 m/s, while a pickup and a Humvee keep moving. A snowmobile reaches 25 m/s. On pavement a snowmobile tops out at 6 m/s. |
+| On foot (`player.test.ts`) | At 60 cm, running speed is 55% without snowshoes and 95% with them. On ice, a hard turn at a run tumbles you, and you get up. |
+| The ice (`ice.test.ts`) | On the real map in winter, Richardson Bay is frozen beyond 1,080 m of the mouth's middle and open within it. Off Bayfront Park and Blackie's Pasture it's frozen. Off Dunphy Park and the Sausalito Yacht Club it's open. Raccoon Strait and the Tiburon waterfront are open. Every marina dock and the seaplane base has open water to the open bay, and the seaplane channel has a straight, open 500 m run. Creeks above share 0.1 are frozen. Summer has no ice. |
+| Thin ice (`ice.test.ts`) | A sedan 30 m from the edge goes through within 3 s. A skater there doesn't. A sedan 100 m in never does. A swimmer under the ice can't surface. |
+| Skating (`ice.test.ts`) | On skates, W reaches 8–9 m/s on ice, a glide loses less than 10% of its speed in 5 s, and S stops within 4 m from 6 m/s. |
+| Road state (`snow-roads.test.ts`) | A plowed cell is wet pavement until snow falls again, then refills. A shaded cell's packed snow is ice at 2:00 and slush at noon. Bridge decks are icy at night. Plowed cells reach a second client and a late joiner. |
+| Traffic in winter (`traffic.test.ts`) | On packed snow traffic's top speed is at most 70% of summer's, and its following gap is at least 1.5 times as long. |
+| Ski runs (`skiing.test.ts`) | Each run starts at its launch, keeps to slopes of 12–35° along its line, has no tree or building within 6 m of it, and ends near a road. A scripted skier finishes all three, through every gate, without a fall. |
+| Plow (`snowplow.test.ts`) | Driving the plow along a route clears the cells under its blade. A scripted driver clears each challenge's route to a gold medal. |
+| Lights (`festive.test.ts`) | 20–30% of houses have lights, with more downtown than on the hills. Lights are on from sunset to 23:00 and off by 1:00. Mill Valley's tree stands within 8 m of (13, 64) and Tiburon's within 8 m of (8150, 3715), on level ground, at least 4 m clear of roads, paths, benches, furniture and buildings. Three redwoods 32–38 m tall stand in Lytton Square's divider in both seasons, on the strip, with no part of their trunks over the road. They carry lights only in winter. A crowd of 20–30 gathers around each tree at dusk and is gone by 20:00. |
+| Santa (`santa.test.ts`) | The reindeer can each be reached on foot and led to the sleigh. The sleigh never stalls and lands from 3 m/s of sink. A present dropped at 25 m/s from 60 m lands within 10 m of where its fall line predicts. Progress saves and loads, and bad data is dropped. |
+| Sounds (`samples.test.ts`) | Every winter sound has a master and a credit, and loops wrap cleanly. Summer decodes exactly today's set. Switching to winter decodes the winter set, and switching back releases it. The shipped and master sizes are under the new caps. |
+| iPad | On the reference iPad, winter at downtown Mill Valley and on Tam's summit runs within 1 ms per frame of summer there, and uses no more than 10 MB more memory (measured with footprint). |
+| Activities tab (`activity-list.test.ts`) | Birch, Hal, Juniper, the skate racks and the snowmobiles have rows. Rows for winter-only activities say "Winter". |
+| In the browser (`48-seasons.spec.ts`) | Switch Season to Winter in the settings and see snow on the ground. Drive on an icy road and see "Icy pavement". Fit snow tires in the garage. Skate on the bay at Bayfront Park. Take a ski challenge from Birch and pass the first gate. Plow a few cells and see them clear. Watch the tree light at sunset. Find the first reindeer. Switch back to Summer and see the snow gone. |
