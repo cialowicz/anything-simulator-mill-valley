@@ -138,6 +138,21 @@ describe('talking to people', () => {
     expect(linesFor('mayor', 'meet', { name: 'Alex', samples: 0, acorns: 0, found: 0 }).some((l) => l.text.includes('Alex'))).toBe(true);
   });
 
+  it('tells you the bat is what beats slimes, before you go after them (finding 7.19)', () => {
+    const context = { name: 'Alex', samples: 0, acorns: 3, found: 5 };
+    expect(linesFor('scientist', 'report', context).some((l) => /\bbat\b/i.test(l.text))).toBe(true);
+    expect(linesFor('scientist', 'samples', context).some((l) => /\bbat\b/i.test(l.text))).toBe(true);
+  });
+
+  it('keeps acorn and exploring tips out of story briefings, for idle talk (finding 7.5)', () => {
+    const context = { name: 'Alex', samples: 1, acorns: 3, found: 5 };
+    const tip = (l: { text: string }) => /acorn|places in Mill Valley/i.test(l.text);
+    expect(linesFor('ranger', 'source', context).some(tip)).toBe(false);
+    expect(linesFor('ranger', 'nest', context).some(tip)).toBe(false);
+    expect(linesFor('ranger', 'samples', context).some(tip)).toBe(true);
+    expect(linesFor('pilot', 'samples', context).some(tip)).toBe(true);
+  });
+
   it('names buttons, not keys or the mouse, on a touch screen', () => {
     for (const id of characterIds)
       for (const step of stepIds)
