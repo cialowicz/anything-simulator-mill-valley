@@ -125,7 +125,7 @@ export interface PersonLook {
   bottom?: 'pants' | 'shorts' | 'skirt';
   bag?: 'none' | 'backpack';
   /** Army gear (specs/16-character.md#army-gear). Camouflage replaces the clothes' colors. */
-  camo?: 'none' | 'woodland' | 'desert';
+  camo?: 'none' | 'woodland' | 'desert' | 'snow';
   boots?: 'none' | 'army';
   belt?: 'none' | 'army';
   helmet?: 'none' | 'army';

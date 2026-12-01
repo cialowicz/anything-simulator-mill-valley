@@ -7,6 +7,8 @@ import type { PersonLook } from './types';
 export const camoColors = {
   woodland: [0x56603a, 0x3a4a2c, 0x6e5a3a, 0x23271d],
   desert: [0xc2a878, 0xa98f63, 0x8a7350, 0xd8c69c],
+  // Winter's (specs/48-seasons.md#clothes): white with grey and pale blue blotches.
+  snow: [0xeceff2, 0xc4cad1, 0xb3c3d6, 0x939ca7],
 } as const;
 export type Camo = keyof typeof camoColors;
 

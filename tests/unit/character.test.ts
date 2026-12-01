@@ -231,6 +231,14 @@ describe('army gear', () => {
         }
   });
 
+  it('has winter’s snow camouflage: white with grey and pale blue blotches (specs/48-seasons.md#clothes)', () => {
+    expect(camos).toContain('snow');
+    const m = personModel({ ...defaultHero.look, camo: 'snow', top: 'long' });
+    const colors = colorsOf(m.parts.chest.mesh);
+    expect(camoColors.snow.filter((c) => colors.has(c)).length).toBeGreaterThanOrEqual(3);
+    expect(sanitizeHero({ ...defaultHero, look: { ...defaultHero.look, camo: 'snow' } })?.look.camo).toBe('snow');
+  });
+
   it('paints camouflage over the clothes, not the skin', () => {
     for (const camo of ['woodland', 'desert'] as const) {
       const m = personModel({ ...defaultHero.look, camo, top: 'long' });

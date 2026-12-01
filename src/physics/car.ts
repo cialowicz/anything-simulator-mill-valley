@@ -36,6 +36,9 @@ export const drivetrains = {
 export const reverse = { top: 9, pull: 0.4 };
 
 /** Loose ground, where cars slide: dirt, grass, sand and mud. */
+/** Chains: they cap a car at 50 km/h. */
+export const chainRules = { top: 50 / 3.6 };
+
 const loose = (surface: string) => surface !== 'pavement' && surface !== 'water';
 /** Loose under a tire: off the pavement, or in snow or slush (not on ice), where all-wheel drive and knobby tires help. */
 const looseUnder = (w: Wheel) => loose(w.surface) || (w.snow !== null && w.snow.condition !== 'ice');
@@ -134,7 +137,9 @@ export class Car extends Vehicle {
       // eases the throttle. (Pedals never get near lifting it.)
       const ease = spec.bike === 'motorcycle' ? clamp((1 - 0.9 * this.cornering) / 0.8, 0.1, 1) : 1;
       const limit = spec.bike ? this.wheelieLimit * ease : Infinity;
-      if (controls.throttle >= 0) drive = (controls.throttle * Math.min(available, limit)) / drivenCount;
+      // Chains slap above 50 km/h: the engine won't push on past it (specs/48-seasons.md#snow-tires-and-chains).
+      const chained = this.tires === 'chains' && speed > chainRules.top ? 0 : 1;
+      if (controls.throttle >= 0) drive = (controls.throttle * Math.min(available, limit) * chained) / drivenCount;
       else {
         // Reverse gear: gentler than first, easing off over the last 1.5 m/s to its top speed.
         const ease = clamp((reverse.top + this.speed) / 1.5, 0, 1);

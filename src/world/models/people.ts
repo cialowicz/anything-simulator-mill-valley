@@ -131,7 +131,7 @@ function bodyModel(look: PersonLook): PersonModel {
   if (look.uniform === 'police') torso.box(0, 0.14 * s, 0, hipW + 0.02 * s, 0.05 * s, depth * 1.02, 0x16181a);
   if (look.belt === 'army') {
     // A web belt with a buckle in front and pouches at the hips and back.
-    const web = camo === 'desert' ? 0x6b5636 : 0x2b2e20;
+    const web = camo === 'desert' ? 0x6b5636 : camo === 'snow' ? 0x8f969e : 0x2b2e20;
     torso.box(0, 0.14 * s, 0, hipW * 1.07, 0.055 * s, depth * 1.12, web);
     torso.box(0, 0.14 * s, -depth * 0.575, 0.055 * s, 0.045 * s, 0.014, 0x8f8a72);
     for (const side of [-1, 1]) {

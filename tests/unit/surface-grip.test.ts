@@ -1,7 +1,8 @@
 // Grip by condition and tires (specs/48-seasons.md#grip): snow, slush and ice, snow tires and
 // chains, and deep snow that bogs low cars down. Summer's grip stays exactly as it was.
 import { describe, expect, it } from 'vitest';
-import { Car, type CarControls } from '../../src/physics/car';
+import { Car, chainRules, type CarControls } from '../../src/physics/car';
+import { sanitizeCar, takesTires } from '../../src/gameplay/your-car';
 import { V3 } from '../../src/physics/math';
 import {
   bellyDrag,
@@ -128,5 +129,29 @@ describe('cars on ice and in deep snow', () => {
     const packedSnowTires = stop(flatWorld({ snow: on('packed') }), 'snow');
     expect(packed).toBeGreaterThan(dry * 2);
     expect(packedSnowTires).toBeLessThan(packed * 0.8);
+  });
+});
+
+describe('snow tires and chains in the garage', () => {
+  it('are saved with your car, for cars, trucks and SUVs only', () => {
+    expect(sanitizeCar({ model: 'sedan', tires: 'snow' })).toEqual({ model: 'sedan', tires: 'snow' });
+    expect(sanitizeCar({ model: 'pickup', tires: 'chains' })?.tires).toBe('chains');
+    expect(sanitizeCar({ model: 'sedan', tires: 'studded' })?.tires).toBeUndefined();
+    expect(sanitizeCar({ model: 'dirtBike', tires: 'snow' })?.tires).toBeUndefined();
+    expect(sanitizeCar({ model: 'humvee', tires: 'chains' })?.tires).toBeUndefined();
+    expect(takesTires(specs.suv)).toBe(true);
+    expect(takesTires(specs.tank)).toBe(false);
+  });
+
+  it('cap a car on chains at 50 km/h', () => {
+    const world = flatWorld();
+    const car = new Car(spec('sport'));
+    car.tires = 'chains';
+    car.place(world, 0, 0, 0);
+    car.body.wake();
+    car.controls = { ...idle, throttle: 1 };
+    for (let t = 0; t < 20; t += dt) car.step(dt, world);
+    expect(car.body.velocity.length()).toBeLessThan(chainRules.top + 0.5);
+    expect(car.body.velocity.length()).toBeGreaterThan(chainRules.top - 2);
   });
 });
