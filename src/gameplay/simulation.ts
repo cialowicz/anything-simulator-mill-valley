@@ -15,11 +15,11 @@ import { gearNames, skate, slip, winterGearRules, type GearKind, type GearRack, 
 import { Boat } from '../physics/boat';
 import { gravity } from '../physics/rigid-body';
 import { Vehicle, type KinematicBox } from '../physics/vehicle';
-import type { PhysicsWorld, Snow } from '../physics/world';
+import type { PhysicsWorld, Snow, Tires } from '../physics/world';
 import type { Layout, ParkingSpot } from './fleet';
 import { boatDeck, doorReach, hullShape, spanOf, specs, type BoatSpec, type CarSpec, type CarStyle, type ModelId, type PlaneSpec, type TurretSpec, type VehicleSpec } from './vehicles';
 import type { Spot } from './shops';
-import { homeRules, type CarChoice } from './your-car';
+import { homeRules, takesTires, type CarChoice } from './your-car';
 import type { Furniture } from './furniture';
 import type { Fires } from './fires';
 import { crushable, crushes, crushRules } from './crush';
@@ -2454,6 +2454,7 @@ export class Simulation {
       const lo = e.loadout;
       out.loadout = { weapon: lo?.weapon ?? null, ram: lo?.ram ?? false, armor: lo?.armor ?? false };
     }
+    if (e.physics.tires !== 'standard') out.tires = e.physics.tires;
     return out;
   }
 
@@ -2500,6 +2501,7 @@ export class Simulation {
       const w = choice.loadout.weapon;
       e.loadout = { ...choice.loadout, ammo: w ? mountStats[w].ammo : 0 };
     }
+    if (choice.tires && takesTires(spec)) e.physics.tires = choice.tires;
     const old = this.byId.get(yours);
     const index = old ? this.vehicles.indexOf(old) : -1;
     if (old) this.removeVehicle(old);
@@ -3934,10 +3936,12 @@ export class Simulation {
    * Fits weapons, a ram plate, armor or paint to a vehicle. Bikes only take paint. Returns
    * false if the change isn't allowed. A new weapon comes fully loaded.
    */
-  fit(e: VehicleEntry, change: Partial<Omit<Loadout, 'ammo'>> & { paint?: number }): boolean {
+  fit(e: VehicleEntry, change: Partial<Omit<Loadout, 'ammo'>> & { paint?: number; tires?: Tires }): boolean {
     const spec = e.spec;
     if (spec.kind !== 'car') return false;
     if (spec.bike && (change.weapon || change.ram || change.armor)) return false;
+    if (change.tires !== undefined && change.tires !== 'standard' && !takesTires(spec)) return false;
+    if (change.tires !== undefined) e.physics.tires = change.tires;
     const lo = (e.loadout ??= emptyLoadout());
     if (change.weapon !== undefined && change.weapon !== lo.weapon) {
       lo.weapon = change.weapon;

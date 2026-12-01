@@ -9,6 +9,7 @@
 - winter's synthesized sounds: hail, the wind, the snowy hush, and footsteps in snow and on ice (made from noise until the recordings come)
 - the ice on Richardson Bay: solid, thin at its edge, breaking under heavy things, drawn by the bay's water shader
 - skating, slipping on ice on foot, and racks of skates and snowshoes, with rows on the Activities tab
+- snow tires and chains in the garage, and snow camo
 
 The game gets a second season: **winter**. Everything that exists today is **summer**, and summer stays exactly as it is. Winter covers Marin in snow, deep on Mt. Tamalpais and a dusting downtown. It freezes Richardson Bay from its mouth up to Mill Valley, and the creeks, makes the roads slippery, decorates Mill Valley and Tiburon, and brings snowmobiles, skis, skates, snowshoes, a snowplow and Santa.
 
@@ -209,7 +210,7 @@ Grip today is a table by surface (pavement, dirt, grass, sand, mud, water: `src/
 ## Clothes
 
 - **Snow camo** joins the character creator's camo choices (`camos` in `src/gameplay/character.ts`): white with grey and pale blue blotches.
-- **Winter wear** options for the character: a puffy jacket and a beanie, saved with your look.
+- **Winter wear** for the character: the creator already has a jacket top and a beanie, so winter adds none of its own.
 - **Townspeople** wear coats, beanies and scarves in winter. Their look is picked as now, with a winter layer over it.
 - **Snowshoes** come from racks at **Pantoll** (about −4973, 310) and **Mountain Home** (about −2524, −395). They're worn like skates.
 
@@ -219,7 +220,9 @@ Grip today is a table by surface (pavement, dirt, grass, sand, mud, water: `src/
 
 - **Tires** is a new choice in the [garage](21-garage.md): **Standard**, **Snow tires** and **Chains**. It applies to cars, trucks and SUVs. Bikes, military vehicles and repairs-only vehicles keep standard tires.
 - It's saved with your car (`CarChoice` in `src/gameplay/your-car.ts`). In summer the choice is kept but has no effect, except that chains still cap the speed.
-- Snow tires have a chunkier tread. Chains show as a mesh over the tires.
+- In the garage it's a Tires row (Standard, Snow tires, "Chains (50 km/h top)"), shown only for cars that take them (`takesTires` in `src/gameplay/your-car.ts`).
+- Above 50 km/h on chains the engine stops pushing, so the car settles at the cap.
+- Snow tires have a chunkier tread. Chains show as a mesh over the tires. *(Not drawn yet.)*
 
 ### Snowmobiles
 

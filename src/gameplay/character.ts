@@ -8,7 +8,7 @@ export const hairStyles = ['short', 'long', 'buzz', 'curly', 'ponytail', 'mohawk
 export const tops = ['tee', 'long', 'tank', 'hoodie', 'jacket'] as const satisfies readonly NonNullable<PersonLook['top']>[];
 export const bottoms = ['pants', 'shorts', 'skirt'] as const satisfies readonly NonNullable<PersonLook['bottom']>[];
 export const bags = ['none', 'backpack'] as const satisfies readonly NonNullable<PersonLook['bag']>[];
-export const camos = ['none', 'woodland', 'desert'] as const satisfies readonly NonNullable<PersonLook['camo']>[];
+export const camos = ['none', 'woodland', 'desert', 'snow'] as const satisfies readonly NonNullable<PersonLook['camo']>[];
 /** Army boots, belt and helmet: each worn or not (specs/16-character.md#army-gear). */
 export const armyKinds = ['none', 'army'] as const;
 export const nvgKinds = ['none', 'goggles'] as const satisfies readonly NonNullable<PersonLook['nvg']>[];

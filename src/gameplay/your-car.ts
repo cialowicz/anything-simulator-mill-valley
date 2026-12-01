@@ -2,7 +2,8 @@
 // sending left vehicles home once you can't see them.
 import { degrees } from '../physics/math';
 import type { MountId } from './garage';
-import { modelIds, specs, type ModelId } from './vehicles';
+import { modelIds, specs, type ModelId, type VehicleSpec } from './vehicles';
+import type { Tires } from '../physics/world';
 import { saveKeys } from './saves';
 
 export const homeRules = {
@@ -26,7 +27,12 @@ export interface CarChoice {
   model: ModelId;
   paint?: number;
   loadout?: { weapon: MountId | null; ram: boolean; armor: boolean };
+  /** Snow tires or chains (specs/48-seasons.md#snow-tires-and-chains); standard when left out. */
+  tires?: Tires;
 }
+
+/** Whether a vehicle can be fitted with snow tires or chains: cars, trucks and SUVs, not bikes or military vehicles. */
+export const takesTires = (spec: VehicleSpec) => spec.kind === 'car' && !spec.bike && !spec.tracks && spec.style !== 'humvee' && spec.style !== 'tank';
 
 export interface CarStorage {
   getItem(key: string): string | null;
@@ -58,6 +64,7 @@ export function sanitizeCar(raw: unknown): CarChoice | null {
       ram: lo.ram === true,
       armor: lo.armor === true,
     };
+  if (takesTires(spec) && (r.tires === 'snow' || r.tires === 'chains')) out.tires = r.tires;
   return out;
 }
 

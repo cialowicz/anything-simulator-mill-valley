@@ -34,6 +34,7 @@ const words: Record<string, string> = {
   backpack: 'Backpack',
   woodland: 'Woodland',
   desert: 'Desert',
+  snow: 'Snow',
   goggles: 'Goggles',
 };
 

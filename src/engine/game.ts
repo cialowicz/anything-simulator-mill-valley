@@ -48,7 +48,7 @@ import { Emotes, emoteRules, emotes, type Emote } from '../gameplay/emotes';
 import { Simulation } from '../gameplay/simulation';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
-import { carChoices, loadCar, saveCar } from '../gameplay/your-car';
+import { carChoices, loadCar, saveCar, takesTires } from '../gameplay/your-car';
 import { gunOf, ridesInView, specs, type ModelId } from '../gameplay/vehicles';
 import { townSystems } from '../gameplay/town-setup';
 import { SharedTown } from '../net/shared-town';
@@ -720,6 +720,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       spec.kind === 'car' && Boolean(spec.bike),
       story.unlockedPaints(),
       e.id === layout.yours,
+      takesTires(spec) ? e.physics.tires : null,
     );
     game.pause();
     controls.release();
