@@ -37,6 +37,7 @@ import { hash01 } from '../net/objects';
 import type { NetCast } from '../net/outbox';
 import { townNetRules } from '../net/town-net';
 import { RemoteFx } from './remote-fx';
+import { GroundShadows } from './ground-shadows';
 import { FxOutbox } from '../net/outbox';
 import { weaponStats } from '../gameplay/weapons';
 import { shakeRules } from '../gameplay/shake';
@@ -94,11 +95,11 @@ import { shopSpots, shopTitle } from '../gameplay/shops';
 import { Creator } from './creator';
 import { GaragePanel } from './garage-panel';
 import { garageSpots } from '../gameplay/garage';
-import { Story } from '../gameplay/story';
+import { Story, characterIds } from '../gameplay/story';
 import { storyMap } from '../gameplay/story-map';
 import { StoryRenderer } from './story-actors';
 import { DialoguePanel, JournalPanel } from './story-ui';
-import { Activities, giverNames, type GiverId } from '../gameplay/activities';
+import { Activities, giverIds, giverNames, type GiverId } from '../gameplay/activities';
 import { SergeantMissions } from '../gameplay/missions';
 import { Fires } from '../gameplay/fires';
 import { FireRenderer } from './fire-actors';
@@ -657,6 +658,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   loading?.stage('people');
   await breathe();
   const npcs = new NpcRenderer(app, traffic, traffic.air);
+  const groundShadows = new GroundShadows(app, world);
+  // The story's people and the job givers stand still: their shadows' spots, found once.
+  const standingPeople = [...characterIds.map((id) => story.map.characters[id]), ...giverIds.map((id) => activities.map[id])];
   animals.hands = (id) => npcs.handOf(id);
   // Townspeople and story characters notice you on foot; story characters gesture as you talk.
   // Every player on foot (you and the others), so each notices the nearest and every screen agrees.
@@ -2090,6 +2094,31 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     effects.update(dt);
     monsterActors.update(dt, eye, quality.detail > 1000 ? 400 : 250);
     npcs.update(dt, eye, quality.detail > 1000 ? 650 : 250, game.npcs !== undefined);
+    // With no shadow map (Low), soft shadows on the ground under whatever stands near.
+    groundShadows.update(quality.shadows === 0, eye, {
+      walker: game.mode === 'foot' && !game.walker.swimming ? game.walker : null,
+      people: game.npcs ? traffic.people : [],
+      cars: game.npcs ? traffic.cars : [],
+      vehicles: game.vehicles
+        .filter((e) => e.spec.kind !== 'boat')
+        .map((e) => {
+          const b = e.physics.body;
+          const s = e.spec;
+          return {
+            x: b.position.x,
+            y: b.position.y,
+            z: b.position.z,
+            yaw: Math.atan2(-b.forward.x, -b.forward.z),
+            length: s.length,
+            width: s.kind === 'plane' ? s.wingspan * 0.6 : s.width,
+            rest: s.kind === 'car' ? s.height * 0.5 : 1.8,
+          };
+        }),
+      animals: wildlife.animals,
+      monsters: monsters.monsters,
+      horses: horses?.horses ?? [],
+      standing: standingPeople,
+    });
     // After the townsfolk, so leashes start at this frame's hands.
     animals.update(dt, eye, quality.detail > 1000 ? 400 : 220, game.npcs !== undefined);
     dinoActors?.update(game.paused ? 0 : dt, eye, quality.detail > 1000 ? 600 : 350, sharedClock());
@@ -2124,5 +2153,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { park, horseActors, fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { park, horseActors, groundShadows, fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
 }

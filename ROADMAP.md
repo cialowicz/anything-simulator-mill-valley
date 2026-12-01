@@ -267,6 +267,7 @@
   - [Town ground](specs/07-low-poly-look.md#rules) is a settled green near buildings where the map names no land use, instead of the hills' wild gold (Lytton Square read as mustard sand).
   - [On a touch screen](specs/30-touch-controls.md#what-people-say) Chief Ruiz, Jo, Lou Fontaine and the jet pack course name the buttons instead of keys and the mouse.
   - [The Activities tab](specs/46-activities-tab.md) counts the wild horses you've tamed, and lists golden acorns and discoveries with how many you've found; Jo no longer calls smashed crates delivered.
+  - [Ground shadows](specs/35-graphics.md#ground-shadows) on Low, which iPads start on: soft ovals under people, vehicles and animals, so nothing floats where there's no shadow map.
 
 ## In progress
 

@@ -91,6 +91,22 @@ test('on Low your headlights light the road without shadows', async ({ page, bro
   expect((await headlights(page)).beams).toEqual([{ shadows: false, size: expect.any(Number) }]);
 });
 
+test('on Low, with no shadow map, soft shadows sit on the ground under you and the townspeople; on High there are none', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low');
+  await advanceTime(page, 600);
+  const shadows = () => page.evaluate(() => (window as unknown as { simulator: { groundShadows: { count: number } } }).simulator.groundShadows.count);
+  // You on foot, the Maluch beside you and whoever is about downtown.
+  expect(await shadows()).toBeGreaterThanOrEqual(2);
+  await page.keyboard.press('Escape');
+  await advanceTime(page, 100);
+  await openSettings(page);
+  await page.getByLabel('Graphics').selectOption('high');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+  expect(await shadows()).toBe(0);
+});
+
 test('your brake lamps light while you brake and go out as you drive on, and traffic lights theirs', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low');

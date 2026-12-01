@@ -24,6 +24,10 @@ The low-poly town gets a finish: richer color and glowing lights at night on Hig
 
 The sun's shadow camera fits its depth to the bounds of whatever casts into it, so every mesh that casts shadows keeps to its own neighborhood: things far apart are never one mesh. (The airfields', docks' and lookouts' buildings were one, spanning the map, and nothing near the ground cast a shadow anywhere.) They are cut into 500 m squares.
 
+## Ground shadows
+
+Low has no shadow map, so without something else everything would seem to float. There, a soft dark oval lies on the ground under you on foot, the townspeople, the story's people and the job givers, NPC cars, the vehicles you can drive (not boats), animals, monsters and horses: the nearest 64 within 70 m. Each is a little bigger than the thing's outline, along its heading, darkest in the middle (the ground's brightness times 0.42) and fading to nothing at its rim. It lies along the ground's slope, on a deck or a dock where there is one, and fades as the thing rises off the ground, gone 4 m up. They are all one mesh with a fixed buffer, multiplied onto whatever is there, on the ground's decal layer so they never flicker into the road. Medium and higher draw real shadows instead, and none of these.
+
 ## Distance haze
 
 - Far terrain and buildings fade toward a hazy sky blue, more the farther away, so ridges stand in layers. By day the haze is bluer than the horizon color; at dusk and night it matches the sky. The marine layer and storms still close in as before.
@@ -114,6 +118,7 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 
 | Check | Pass condition |
 | --- | --- |
+| Ground shadows (`ground-shadows.test.ts`, e2e `35-graphics.spec.ts`) | An oval is darkest at its middle and white (no change) at its rim, gray and on the ground's decal layer; as long and wide as the thing (times the spread) along its heading, 3 cm over the ground, lying along a slope; lighter as it rises and gone past 4 m; the buffer never changes size, the unused part has no area, and every oval's triangles stay within it. In the browser on Low, there are shadows under you and those near you; on High, none. |
 | Levels | Low and Medium use no bloom, ambient occlusion or grading; High uses all three and 3 shadow cascades to 200 m. Bloom is stronger at night than at noon. Headlight shadows are off on Low, 512 on Medium and 2048 on High. Your beam reaches at least 80 m and falls off with the square of the distance. |
 | Headlight pools (`models.test.ts`) | A car's and a motorcycle's pool lies on the ground ahead of the bumper, reaches 16–20 m ahead, is widest away from the car, and is black (adds no light) along its far edge and sides. A bicycle has none. |
 | Lamp halos (`models.test.ts`) | Every car and motorcycle has a halo round each headlight (white) and taillight (red), centered on the lamp, bright in the middle and black at the rim. A bicycle has none. |

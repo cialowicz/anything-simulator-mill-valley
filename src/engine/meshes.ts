@@ -2,6 +2,7 @@ import { cloudRules } from '../gameplay/cloud-shadows';
 import {
   type AppBase,
   BLEND_ADDITIVE,
+  BLEND_MULTIPLICATIVE,
   Color,
   CULLFACE_NONE,
   type GraphicsDevice,
@@ -282,6 +283,29 @@ export function poolMaterial() {
     pool.update();
   }
   return pool;
+}
+
+let groundShade: StandardMaterial | undefined;
+/**
+ * Soft shadows on the ground where there's no shadow map (src/world/ground-shadows.ts): their
+ * vertex colors multiply whatever is there, white leaving it as it is, with the shared
+ * material's depth layers so they sit on the road without flickering.
+ */
+export function groundShadowMaterial() {
+  if (!groundShade) {
+    groundShade = lowPolyMaterial().clone() as StandardMaterial;
+    groundShade.diffuseVertexColor = false;
+    groundShade.diffuse = new Color(0, 0, 0);
+    groundShade.emissiveVertexColor = true;
+    groundShade.emissive = new Color(1, 1, 1);
+    groundShade.useLighting = false;
+    groundShade.useFog = false;
+    groundShade.blendType = BLEND_MULTIPLICATIVE;
+    groundShade.depthWrite = false;
+    groundShade.cull = CULLFACE_NONE;
+    groundShade.update();
+  }
+  return groundShade;
 }
 
 /** How bright a lit window's glass glows at full night (above 1 is brighter than lamp-lit paint). */
