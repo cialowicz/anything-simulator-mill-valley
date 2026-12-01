@@ -3,6 +3,7 @@
 // Terrain.heightAt, so what you see is what the wheels touch.
 import { mix, type Color } from './lowpoly';
 import { BUILDING_BIT, Cover, ROAD_BIT, type Terrain } from './map';
+import { gridShare } from '../gameplay/snow';
 import { hash } from './trees';
 
 export const CHUNK_CELLS = 64;
@@ -203,7 +204,8 @@ export function terrainChunk(t: Terrain, ci: number, cj: number, step = 1): Terr
     const l = Math.hypot(nx, ny, nz);
     normals.set([nx / l, ny / l, nz / l], v * 3);
     const color = groundColor(t, c, r);
-    colors.set([(color >> 16) & 255, (color >> 8) & 255, color & 255, 255], v * 4);
+    // The alpha carries the snow share (specs/48-seasons.md#how-it-looks): the terrain is always depth layer 0.
+    colors.set([(color >> 16) & 255, (color >> 8) & 255, color & 255, Math.round(gridShare(t, c, r) * 255)], v * 4);
     return v++;
   };
   for (const r of rowsIdx) for (const c of colsIdx) put(c, r, 0);

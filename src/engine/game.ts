@@ -80,7 +80,7 @@ import { PostEffects } from './post';
 import { Wetness, hazeColor, postFor, windDrift } from '../gameplay/graphics';
 import { mistColor, stormMist } from '../gameplay/park-night';
 import { SurfaceEffects } from './surface-effects';
-import { setNightGlow, useCameraRelativeProjection, useCloudShadows } from './meshes';
+import { setNightGlow, useCameraRelativeProjection, useCloudShadows, useSnow } from './meshes';
 import { CloudDrift, cloudRules, cloudShade, cloudShadows } from '../gameplay/cloud-shadows';
 import { AnimalRenderer } from './animals';
 import { HorseRenderer } from './horse-actors';
@@ -111,7 +111,8 @@ import { ActivityRenderer } from './activity-actors';
 import { ChallengeRenderer } from './challenge-actors';
 import { JetpackRenderer } from './jetpack-actors';
 import { jetpackRules } from '../gameplay/jetpack';
-import { Weather } from '../gameplay/weather';
+import { Weather, weatherLabels } from '../gameplay/weather';
+import { Snowfall } from './snowfall';
 import { Ripples, exposureAt, oceanField, pacificEdge, seaSurface, swellSet, waveSet, type Sea } from '../gameplay/water';
 import { Wakes, wakeRules } from '../gameplay/wakes';
 import { reefSpots, wreckSpot } from '../gameplay/sealife';
@@ -129,7 +130,7 @@ import { rainWind } from '../audio/rain-dsp';
 import { Motion, doppler, echoFor, survey, type AcousticWorld, type Heard } from '../audio/spatial';
 import { Car } from '../physics/car';
 import { Boat } from '../physics/boat';
-import { flightMode, graphics, loadSettings, type Settings } from '../settings';
+import { flightMode, graphics, loadSettings, type Season, type Settings, type WeatherSetting } from '../settings';
 import { bindSettingsPanel, browserStorage } from './settings-panel';
 import { saveKeys } from '../gameplay/saves';
 import { firstVisit, welcome } from '../gameplay/first-run';
@@ -247,6 +248,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.root.addChild(camera);
   useCameraRelativeProjection(app, camera);
   const shadeClouds = useCloudShadows(app);
+  const setSnow = useSnow(app);
   const cloudDrift = new CloudDrift(world.terrain);
   /** The cloud shadows' darkness now, for checking it in the browser. */
   const cloudsNow = { drift: cloudDrift, shade: 0 };
@@ -283,6 +285,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Weather and the bay: waves from the wind, ripples from anything moving in the water, and wakes from boats.
   const weather = new Weather(31);
   weather.setting = settings.weather;
+  weather.season = clock.season;
   let weatherHours = 0;
   /** Following the lobby's shared clock last frame. */
   let followingSky = false;
@@ -304,6 +307,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const sealife = town.sealife;
   game.sealife = sealife;
   let sky = skyAt(clock.hour, dayOf(clock.season));
+  /** How hard anything falls from the sky, 0–1: rain in summer (as it was), snow and hail in winter. */
+  const falling = () => Math.max(weather.rain, weather.snow * 0.7, weather.hail);
   /** Looking through night vision goggles now (specs/16-character.md#night-vision). */
   let seeingNight = false;
   const applySky = () => {
@@ -316,9 +321,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     sky = {
       ...sky,
       horizon: gray(sky.horizon, weather.haze * 0.7),
-      ambient: gray(sky.ambient, weather.haze * 0.4).map((v) => v * (1 - weather.rain * 0.25)) as [number, number, number],
+      ambient: gray(sky.ambient, weather.haze * 0.4).map((v) => v * (1 - falling() * 0.25)) as [number, number, number],
       sunIntensity: sky.sunIntensity * (1 - weather.haze * 0.6),
-      skyTint: gray(sky.skyTint, weather.haze * 0.75).map((v) => v * (1 - weather.rain * 0.3)) as [number, number, number],
+      skyTint: gray(sky.skyTint, weather.haze * 0.75).map((v) => v * (1 - falling() * 0.3)) as [number, number, number],
     };
     // The island story's storm darkens the sky as it gathers, so the park's lamps stand out.
     // Only by day: a stormy night is dark enough.
@@ -378,6 +383,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     changed: game.parkedChanged,
   });
   const water = new WaterRenderer(app, world.terrain, quality.detail, ocean);
+  const snowfall = new Snowfall(app);
   const nightSky = new NightSkyRenderer(app);
   nightSky.setReach(quality.view);
   const surfaceEffects = new SurfaceEffects(app);
@@ -1806,6 +1812,15 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   startAt.addEventListener('keydown', (e) => e.stopPropagation());
 
   // Settings apply immediately from the menu.
+  /** Names the Weather setting's choices for the season: Sunny, Snowy and Stormy in winter. */
+  let labeledFor: Season | null = null;
+  const labelWeather = (season: Season) => {
+    if (season === labeledFor) return;
+    labeledFor = season;
+    const labels = weatherLabels(season);
+    for (const option of document.querySelectorAll<HTMLOptionElement>('#settings select[name="weather"] option')) option.textContent = labels[option.value as WeatherSetting] ?? option.textContent;
+  };
+  labelWeather(clock.season);
   const applySetting = (s: Settings, changed: keyof Settings) => {
     if (changed === 'quality') {
       quality = graphics[s.quality];
@@ -1837,6 +1852,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       clock.season = s.season;
       clock.setting = s.time;
       weather.setting = s.weather;
+      weather.season = s.season;
+      labelWeather(s.season);
       // The host's choice is everyone's.
       if (lobby.client?.host) lobby.client.sendSky(s);
     }
@@ -1893,11 +1910,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       clock.follow(shared.hour, shared.time);
       weatherHours = shared.hours;
       weather.setting = shared.weather;
+      weather.season = shared.season;
     } else if (followingSky) {
       clock.season = settings.season;
       clock.setting = settings.time;
       weather.setting = settings.weather;
+      weather.season = settings.season;
     }
+    labelWeather(clock.season);
     if (shared || followingSky) document.body.classList.toggle('sky-by-host', !!shared && !lobby.client?.host);
     followingSky = !!shared;
     // The island story and its storm, over whatever the weather is.
@@ -2076,8 +2096,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     app.scene.fog.color = fogColor;
     camera.camera!.clearColor = fogColor;
     // Haze and rain hide the stars and the moon.
-    nightSky.update(eye, clock.hour, under ? 0 : sky.stars * (1 - weather.haze * 0.9) * (1 - weather.rain), fogColor, dayOf(clock.season));
+    nightSky.update(eye, clock.hour, under ? 0 : sky.stars * (1 - weather.haze * 0.9) * (1 - falling()), fogColor, dayOf(clock.season));
     scenery.lights.update(clock.hour, clock.season);
+    // The town's snow, from the weather's schedule alone (none in summer), on every surface facing up.
+    world.snow = weather.snowDepth(Math.floor(weatherHours * 100) / 100);
+    setSnow(world.snow, settings.quality !== 'low');
     if (!game.paused) {
       wetness.step(dt, weather.rain);
       // The rain wets the ground the tires grip as well as the roads' look.
@@ -2103,6 +2126,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       fog: [app.scene.fog.start, app.scene.fog.end],
     });
     sea.update(dt, eye, 150);
+    snowfall.update({
+      time: game.time,
+      snow: under ? 0 : weather.snow,
+      hail: under ? 0 : weather.hail,
+      wind: windDrift(weather.wind, weather.direction),
+      pixels: app.graphicsDevice.height / (2 * Math.tan(((camera.camera!.fov ?? 60) * Math.PI) / 360)),
+      light: Math.max(sky.daylight, 0.15),
+    });
     storyActors.update(dt, eye, goal()?.target ?? null);
     activityActors.update(dt, eye, game);
     // A speedboat challenge: buoys on the water, sacks in the boat, and a puff as sugar spills.

@@ -31,7 +31,7 @@ import { airfieldProps, launchProps, lookoutProps, mesozoicProps, signFoot, stab
 import { dockModel } from '../world/dock';
 import { Forest, treeKinds, type TreeKind } from '../world/trees';
 import { carModel, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
-import { glowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, night, poolMaterial, toMesh, windowMaterial } from './meshes';
+import { glowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, snowAlbedoPS, terrainMaterial, night, poolMaterial, toMesh, windowMaterial } from './meshes';
 import { ChunkOrder } from './chunk-order';
 import { SwitchedLights } from './night-lights';
 import { FarView } from './far-view';
@@ -90,6 +90,7 @@ let roadMaterial: StandardMaterial | undefined;
 export function roadSurfaceMaterial() {
   if (!roadMaterial) {
     roadMaterial = (lowPolyMaterial().clone() as StandardMaterial);
+    roadMaterial.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('road'));
     roadMaterial.depthBias = -2;
     roadMaterial.slopeDepthBias = -2;
     roadMaterial.update();
@@ -305,7 +306,7 @@ export class WorldRenderer {
     for (const c of this.chunks) {
       const instance = c.terrain?.render?.meshInstances[0];
       if (!instance) continue;
-      const want = (!c.detail && this.far.groundFor(c.center)) || lowPolyMaterial();
+      const want = (!c.detail && this.far.groundFor(c.center)) || terrainMaterial();
       if (instance.material !== want) instance.material = want;
     }
     for (const c of ranked) {
@@ -410,6 +411,7 @@ export class WorldRenderer {
     const entity = meshEntity(this.app.graphicsDevice, `Terrain ${c.ci},${c.cj}`, terrainMesh(this.app, g), {
       castShadows: false,
       letGo: true,
+      material: terrainMaterial(),
     });
     this.root.addChild(entity);
     c.terrain?.destroy();

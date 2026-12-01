@@ -27,26 +27,27 @@ import { FAR, farBlocks, nearestFirst, paintRoadTile, roadTileGrid, type FarBloc
 import { treePyramidModel, type TreeKind } from '../world/models/nature';
 import type { MillValley, Point } from '../world/map';
 import type { FarTree, Forest } from '../world/trees';
-import { dropFarWindowMaterial, farMaterial, farWindowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, setFarEye, toMesh } from './meshes';
+import { dropFarWindowMaterial, farMaterial, farWindowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, setFarEye, snowAlbedoPS, terrainMaterial, toMesh } from './meshes';
 import type { SwitchedLights } from './night-lights';
 
 /**
  * The far ground's albedo: its own vertex colors with the road picture laid over them. The
  * picture holds linear color already multiplied by its coverage (`paintRoadTile`).
  */
-const farGroundPS = `
-uniform vec3 material_diffuse;
-uniform sampler2D uFarRoads;
-uniform vec4 uFarRoadsRect;
-void getAlbedo() {
+const farGroundPS = snowAlbedoPS(
+  'terrain',
+  `
   dAlbedo = material_diffuse.rgb;
   #ifdef STD_DIFFUSE_VERTEX
     dAlbedo *= saturate(vVertexColor.rgb);
   #endif
   vec4 road = texture2D(uFarRoads, (vPositionW.xz - uFarRoadsRect.xy) * uFarRoadsRect.zw);
   dAlbedo = dAlbedo * (1.0 - road.a) + road.rgb * material_diffuse.rgb;
-}
-`;
+`,
+  `uniform vec3 material_diffuse;
+uniform sampler2D uFarRoads;
+uniform vec4 uFarRoadsRect;`,
+);
 
 /** How many buildings, edges or tree rows one step of a job takes on before checking the clock. */
 const STEP = { buildings: 150, edges: 1500, treeStrips: 32 };
@@ -229,7 +230,7 @@ export class FarView {
       anisotropy: 8,
       levels: [data],
     });
-    const m = lowPolyMaterial().clone() as StandardMaterial;
+    const m = terrainMaterial().clone() as StandardMaterial;
     m.getShaderChunks('glsl').set('diffusePS', farGroundPS);
     m.setParameter('uFarRoads', texture);
     const x0 = g.x0 + (k % g.across) * g.span,

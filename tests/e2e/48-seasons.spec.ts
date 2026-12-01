@@ -39,3 +39,30 @@ test('winter brings an earlier sunset and a low noon sun, and summer brings them
   // The choice is remembered.
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anything-simulator:settings') ?? '{}').season)).toBe('summer');
 });
+
+test('winter covers the hills in snow, names its weather, and summer melts it', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName);
+  const snow = () => page.evaluate(() => (window as unknown as { simulator: { world: { snow: number } } }).simulator.world.snow);
+  expect(await snow()).toBe(0);
+  await choose(page, 'Season', 'winter');
+  // The town's snow lies 25–90 cm deep at its deepest.
+  expect(await snow()).toBeGreaterThanOrEqual(25);
+  expect(await snow()).toBeLessThanOrEqual(90);
+  await page.keyboard.press('Escape');
+  await openSettings(page);
+  await expect(page.getByLabel('Weather').locator('option')).toHaveText(['Changing', 'Sunny', 'Snowy', 'Stormy']);
+  await page.getByLabel('Weather').selectOption('windy');
+  await page.getByRole('button', { name: /Resume/ }).click();
+  await advanceTime(page, 400);
+  const falling = await page.evaluate(() => {
+    const { weather } = (window as unknown as { simulator: { weather: { kind: string; falls: string } } }).simulator;
+    return { kind: weather.kind, falls: weather.falls };
+  });
+  expect(falling).toMatchObject({ kind: 'snowy', falls: 'snow' });
+  await choose(page, 'Season', 'summer');
+  expect(await snow()).toBe(0);
+  await page.keyboard.press('Escape');
+  await openSettings(page);
+  await expect(page.getByLabel('Weather').locator('option')).toHaveText(['Changing', 'Clear', 'Windy', 'Stormy']);
+});

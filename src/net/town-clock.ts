@@ -7,6 +7,12 @@ export type TimeSetting = 'cycle' | 'morning' | 'noon' | 'sunset' | 'night';
 export type WeatherSetting = 'changing' | 'clear' | 'windy' | 'stormy';
 export const timeSettings: TimeSetting[] = ['cycle', 'morning', 'noon', 'sunset', 'night'];
 export const weatherSettings: WeatherSetting[] = ['changing', 'clear', 'windy', 'stormy'];
+/** What the Weather setting's choices are called in a season: winter's are Sunny, Snowy and Stormy (hail), with the same values. */
+export function weatherLabels(season: Season): Record<WeatherSetting, string> {
+  return season === 'winter'
+    ? { changing: 'Changing', clear: 'Sunny', windy: 'Snowy', stormy: 'Stormy' }
+    : { changing: 'Changing', clear: 'Clear', windy: 'Windy', stormy: 'Stormy' };
+}
 /** Summer is today's game; winter is specs/48-seasons.md. */
 export type Season = 'summer' | 'winter';
 export const seasons: Season[] = ['summer', 'winter'];
