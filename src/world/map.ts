@@ -954,9 +954,19 @@ export const landmarkTrees = [
 function withLandmarkTrees(trees: ScannedTrees): ScannedTrees {
   const kinds = landmarkTrees.map((l) => trees.kinds.indexOf(l.kind));
   if (kinds.some((k) => k < 0)) return trees;
-  const keep: number[] = [];
-  for (let i = 0; i < trees.count; i++) if (!landmarkTrees.some((l) => Math.hypot(trees.x[i] - l.x, trees.z[i] - l.z) < l.replaces)) keep.push(i);
-  const count = keep.length + landmarkTrees.length;
+  // Each landmark takes the place of the first scanned tree it replaces, so every other tree keeps
+  // its index (and the order it's drawn in); the rest it replaces are dropped, and one with none
+  // to replace is added at the end.
+  const takes = landmarkTrees.map(() => -1);
+  const dropped = new Set<number>();
+  for (let i = 0; i < trees.count; i++)
+    landmarkTrees.forEach((l, k) => {
+      if (Math.hypot(trees.x[i] - l.x, trees.z[i] - l.z) >= l.replaces) return;
+      if (takes[k] < 0 && !takes.includes(i)) takes[k] = i;
+      else if (!takes.includes(i)) dropped.add(i);
+    });
+  const added = takes.filter((t) => t < 0).length;
+  const count = trees.count - dropped.size + added;
   const out: ScannedTrees = {
     count,
     kinds: trees.kinds,
@@ -966,21 +976,26 @@ function withLandmarkTrees(trees: ScannedTrees): ScannedTrees {
     crown: new Float32Array(count),
     kind: new Uint8Array(count),
   };
-  keep.forEach((i, n) => {
+  const at = new Map<number, number>();
+  let n = 0;
+  for (let i = 0; i < trees.count; i++) {
+    if (dropped.has(i)) continue;
+    at.set(i, n);
     out.x[n] = trees.x[i];
     out.z[n] = trees.z[i];
     out.h[n] = trees.h[i];
     out.crown[n] = trees.crown[i];
     out.kind[n] = trees.kind[i];
-  });
+    n++;
+  }
   landmarkTrees.forEach((l, k) => {
-    const n = keep.length + k;
-    out.x[n] = l.x;
-    out.z[n] = l.z;
-    out.h[n] = l.h;
+    const m = takes[k] >= 0 ? at.get(takes[k])! : n++;
+    out.x[m] = l.x;
+    out.z[m] = l.z;
+    out.h[m] = l.h;
     // A redwood's crown is narrow for its height: in the divider, narrower still.
-    out.crown[n] = l.h * 0.14;
-    out.kind[n] = kinds[k];
+    out.crown[m] = l.h * 0.14;
+    out.kind[m] = kinds[k];
   });
   return out;
 }
