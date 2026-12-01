@@ -698,6 +698,8 @@ export class Wanted {
     if (this.grace > 0) return;
     const c = sim.current;
     if (!c || !(c.physics instanceof Car)) return;
+    // Out on a job, or with your lights and siren on: the police let you hurry.
+    if (c.siren || sim.onDuty?.()) return;
     const me = sim.active;
     const limit = this.roads.limitAt(me.x, me.z);
     if (limit === null || Math.abs(c.physics.speed) <= limit * wantedRules.over) return;

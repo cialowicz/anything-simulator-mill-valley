@@ -2,6 +2,15 @@ import { Simulation } from '../gameplay/simulation';
 import type { WeaponId } from '../gameplay/weapons';
 import { inputMode, playMode } from './input-mode';
 import { bindMenuTabs } from '../engine/menu-tabs';
+import { needsTouchTip, touchTipShown } from '../gameplay/first-run';
+
+function localSaves() {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * `extra` maps key codes to actions, like H for the horn or Tab for the map. `intercept` may
@@ -20,11 +29,20 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   const bigmap = document.getElementById('bigmap')!;
   // The menu's tabs, and its look as a pause menu once you've played (specs/41-menus.md).
   const relabelTabs = bindMenuTabs(menu);
+  const touchTip = document.getElementById('touch-tip')!;
+  const dismissTip = () => {
+    if (touchTip.hidden) return;
+    touchTip.hidden = true;
+    touchTipShown(localSaves());
+  };
+  document.getElementById('touch-tip-ok')!.addEventListener('click', dismissTip);
   const menuMode = document.getElementById('menu-mode')!;
   // Touch plays without mouse capture, and the Pause button stands in for Esc. How Play is
   // pressed decides (see input-mode.ts); until then, go by the device.
   const matches = (query: string) => matchMedia(query).matches;
   let touch = inputMode(location.search, matches) === 'touch';
+  // The Controls tab shows the touch controls on a touch screen from the start.
+  document.body.classList.toggle('touch-input', touch);
   let pressedWith: string | undefined;
   let touchPlaying = false;
   let started = false;
@@ -57,6 +75,13 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     document.body.classList.toggle('touch-play', touch && playing);
     // Touch is how you play, paused or talking too: what people say names the buttons (story-ui.ts).
     document.body.classList.toggle('touch-input', touch);
+    // The first time you play by touch, where the controls are (specs/30-touch-controls.md#the-first-time).
+    if (touch && playing && needsTouchTip(localSaves()) && touchTip.hidden) {
+      touchTip.hidden = false;
+      // Seen long enough: it goes by itself, for good.
+      setTimeout(dismissTip, 15_000);
+    }
+    if (!playing) touchTip.hidden = true;
     // Just paused: Resume has the focus, so Enter goes back in (specs/41-menus.md#the-pause-menu).
     if (wasPlaying && !playing && !menu.hidden) button.focus({ preventScroll: true });
     wasPlaying = playing;

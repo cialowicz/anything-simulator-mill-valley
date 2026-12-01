@@ -108,6 +108,8 @@ const takenLimit = 8;
  * (specs/06-living-town.md#being-hit).
  */
 export const trafficLoose = 2;
+/** An aircraft hit harder than this in the air, m/s, crashes (as one into a building does). */
+export const crashRules = { air: 3 };
 export const cargoRules = {
   /** Seconds for the ramp to go down or up. */
   rampTime: 3,
@@ -360,6 +362,24 @@ export interface Shot {
   time?: number;
 }
 
+/** How a shot's line is searched: probes `step` m apart, as wide, then `fine` m samples where one touches. */
+export const rayRules = { step: 2, fine: 0.1 };
+
+/** What E does on foot: one decision for the key and for the prompt that names it. */
+export type EAction =
+  | { kind: 'chute' }
+  | { kind: 'getOff' }
+  | { kind: 'leaveShelter'; hut: boolean }
+  | { kind: 'helpUp'; name: string }
+  | { kind: 'park'; label: string }
+  | { kind: 'shelter'; at: { kind: 'hut' | 'tower'; i: number }; hut: boolean }
+  | { kind: 'talk'; id: string; name: string }
+  | { kind: 'pack'; rack: number | null }
+  | { kind: 'visit'; spot: Spot }
+  | { kind: 'mount'; horse: Horse }
+  | { kind: 'target'; id: string }
+  | { kind: 'feed' };
+
 /** Something in traffic to run into. */
 export type TrafficBox = KinematicBox & {
   /** Run into at `impact` m/s (closing) by a vehicle at `from`. */
@@ -535,9 +555,13 @@ export class Simulation {
     talkable(sim: Simulation): { id: string; distance: number; name: string } | undefined;
     /** Where a knockout in the middle of a fight wakes you, if it isn't downtown. */
     checkpoint?(sim: Simulation): { x: number; z: number; yaw: number; text: string } | null;
+    /** The car that comes along when you fast-travel in the middle of a fight. */
+    ride?(sim: Simulation): VehicleEntry | undefined;
   };
   /** Pressing E beside someone in the story. */
   onTalk?: (id: string) => void;
+  /** Whether you're out on a job or a mission, when the police let you speed (specs/32-wanted.md#pull-over). */
+  onDuty?: () => boolean;
   /** Streetlights, signs and signal poles: solid, and knocked flat by fast vehicles. */
   furniture?: Furniture;
   /**
@@ -1234,6 +1258,39 @@ export class Simulation {
    * Who E would talk to: someone within reach on foot, unless a vehicle's door or a jet pack
    * is closer. The prompt names them.
    */
+  /**
+   * What E does on foot right now, in the one order both the key and the prompt use
+   * (specs/08-player-and-carjacking.md#what-e-does): null if nothing.
+   */
+  eAction(): EAction | null {
+    if (this.mode !== 'foot') return null;
+    const w = this.walker;
+    if (w.fall) return { kind: 'chute' };
+    if (this.helpless || this.helpUp?.helping) return null;
+    if (this.horses?.riding) return { kind: 'getOff' };
+    // Out of a shelter, or into one.
+    if (this.shelter) return { kind: 'leaveShelter', hut: this.shelter.kind === 'hut' };
+    // A friend lying within reach comes first.
+    const friend = this.helpUp?.offer();
+    if (friend) return { kind: 'helpUp', name: friend.name };
+    const park = this.parkOffer?.();
+    if (park) return { kind: 'park', label: park };
+    const shelter = this.shelterNear();
+    if (shelter) return { kind: 'shelter', at: shelter, hut: shelter.kind === 'hut' };
+    const who = this.talkTarget();
+    if (who) return { kind: 'talk', id: who.id, name: who.name };
+    // A jet pack within reach (specs/43-flight-challenges.md#the-jet-pack).
+    const pack = this.packNear();
+    if (pack) return { kind: 'pack', rack: pack.rack };
+    const spot = this.nearbySpot();
+    if (spot) return { kind: 'visit', spot };
+    const horse = this.horseToMount();
+    if (horse) return { kind: 'mount', horse };
+    const target = this.nearby();
+    if (target) return { kind: 'target', id: target };
+    return this.dinos?.feedable(w.x, w.z) ? { kind: 'feed' } : null;
+  }
+
   talkTarget() {
     if (this.mode !== 'foot' || this.walker.fall || this.helpless || this.helpUp?.helping || this.horses?.riding || this.shelter) return;
     const who = this.story?.talkable(this);
@@ -1249,27 +1306,35 @@ export class Simulation {
     if (this.paused || this.wanted?.jailed) return;
     if (this.mode === 'passenger') return this.getOut();
     if (this.mode === 'foot') {
-      if (this.walker.fall) return this.openChute();
-      if (this.helpless || this.helpUp?.helping) return;
-      if (this.horses?.riding) return this.getOffHorse();
-      // Out of a shelter, or into one.
-      if (this.shelter) return this.leaveShelter();
-      // A friend lying within reach comes first.
-      if (this.helpUp?.start()) return;
-      if (this.parkAct?.()) return;
-      const shelter = this.shelterNear();
-      if (shelter) return this.takeShelter(shelter);
-      const who = this.talkTarget();
-      if (who) return this.onTalk?.(who.id);
-      // A jet pack within reach (specs/43-flight-challenges.md#the-jet-pack).
-      const pack = this.packNear();
-      if (pack) return this.strapOn(pack.rack);
-      const spot = this.nearbySpot();
-      if (spot) return this.onVisit?.(spot);
-      const horse = this.horseToMount();
-      if (horse) return this.mountHorse(horse);
-      const target = this.nearby();
-      if (!target) return this.feedDinosaur();
+      const a = this.eAction();
+      if (!a) return;
+      switch (a.kind) {
+        case 'chute':
+          return this.openChute();
+        case 'getOff':
+          return this.getOffHorse();
+        case 'leaveShelter':
+          return this.leaveShelter();
+        case 'helpUp':
+          return void this.helpUp?.start();
+        case 'park':
+          return void this.parkAct?.();
+        case 'shelter':
+          return this.takeShelter(a.at);
+        case 'talk':
+          return this.onTalk?.(a.id);
+        case 'pack':
+          return this.strapOn(a.rack);
+        case 'visit':
+          return this.onVisit?.(a.spot);
+        case 'mount':
+          return this.mountHorse(a.horse);
+        case 'feed':
+          return this.feedDinosaur();
+        case 'target':
+          break;
+      }
+      const target = a.id;
       // Into a vehicle, the jet pack comes off and stays here.
       if (this.jetpack?.worn) this.setPackDown();
       if (target.startsWith('npc:')) return this.takeCar(Number(target.slice(4)));
@@ -1827,8 +1892,22 @@ export class Simulation {
       e.autopilot = { yaw: p.body.yaw, throttle: Math.max(0.7, p.controls.throttle), height: p.body.position.y };
     // The jet pack stays where you were.
     if (this.mode === 'foot' && this.jetpack?.worn) this.setPackDown();
+    // In the middle of a story fight, your armed car comes along, parked beside you.
+    const ride = this.story?.ride?.(this);
     this.place(place);
     this.notice = '';
+    if (ride && !this.riding(ride)) {
+      const at = ride.physics.body.position;
+      if (Math.hypot(at.x - place.x, at.z - place.z) > 30) {
+        const spot = this.besideYou(ride.spec);
+        if (spot) {
+          ride.physics.place(this.world, spot.x, spot.z, spot.yaw);
+          ride.physics.body.wake();
+          this.park(ride.physics);
+          this.message(`Your ${ride.spec.name} came along.`, 2);
+        }
+      }
+    }
     return true;
   }
 
@@ -3381,31 +3460,9 @@ export class Simulation {
     const w = this.walker;
     const model = this.heroId ? heroCars[this.heroId] : undefined;
     if (!model || this.mode !== 'foot' || this.paused || w.tumble || this.helpless || this.wanted?.jailed) return false;
-    const a = capeRules.nightcar.aside;
-    // Farther out when there's no room, but never so far its door is out of reach (3 m).
-    const far = Math.min(a + 1.2, doorReach(specs[model]) + 0.65 + 2.9);
-    // Beside him on his right or left (a little farther out if there's no room), else ahead or
-    // behind him turned side-on: always with a door facing him.
-    const tries: [number, number][] = [
-      [-Math.PI / 2, a],
-      [Math.PI / 2, a],
-      [-Math.PI / 2, far],
-      [Math.PI / 2, far],
-      [0, a + 0.6],
-      [Math.PI, a + 0.6],
-    ];
-    for (const [turn, distance] of tries) {
-      const bearing = w.yaw + turn;
-      const x = w.x - Math.sin(bearing) * distance,
-        z = w.z - Math.cos(bearing) * distance;
-      // Beside him it faces his way; ahead or behind, it's turned side-on to him.
-      const yaw = turn === 0 || turn === Math.PI ? w.yaw + Math.PI / 2 : w.yaw;
-      const y = this.world.ground(x, z, w.y + 3).y;
-      if (Math.abs(y - w.y) > 2.5) continue;
-      // Room for its whole length: three circles along it, clear of buildings, trees and poles.
-      const fx = -Math.sin(yaw),
-        fz = -Math.cos(yaw);
-      if ([-1.9, 0, 1.9].some((k) => this.world.solid(x + fx * k, z + fz * k, 1.15, y + 0.3, y + 1.4))) continue;
+    const spot = this.besideYou(specs[model]);
+    if (spot) {
+      const { x, z, yaw } = spot;
       let e = this.byId.get(model);
       if (e && (this.riding(e) || this.mode === e.id)) return false;
       if (!e) {
@@ -3425,6 +3482,42 @@ export class Simulation {
     this.message(`No room for the ${specs[model].name} here`, 2);
     return false;
   }
+
+  /**
+   * A clear spot for a car of `spec` right beside you on foot, with a door facing you: on your
+   * right or left (a little farther out if there's no room), else ahead or behind you turned
+   * side-on. Null if there's no room.
+   */
+  private besideYou(spec: VehicleSpec): { x: number; z: number; yaw: number } | null {
+    const w = this.walker;
+    const a = capeRules.nightcar.aside;
+    // Farther out when there's no room, but never so far its door is out of reach (3 m).
+    const far = Math.min(a + 1.2, doorReach(spec) + 0.65 + 2.9);
+    const tries: [number, number][] = [
+      [-Math.PI / 2, a],
+      [Math.PI / 2, a],
+      [-Math.PI / 2, far],
+      [Math.PI / 2, far],
+      [0, a + 0.6],
+      [Math.PI, a + 0.6],
+    ];
+    for (const [turn, distance] of tries) {
+      const bearing = w.yaw + turn;
+      const x = w.x - Math.sin(bearing) * distance,
+        z = w.z - Math.cos(bearing) * distance;
+      // Beside you it faces your way; ahead or behind, it's turned side-on to you.
+      const yaw = turn === 0 || turn === Math.PI ? w.yaw + Math.PI / 2 : w.yaw;
+      const y = this.world.ground(x, z, w.y + 3).y;
+      if (Math.abs(y - w.y) > 2.5) continue;
+      // Room for its whole length: three circles along it, clear of buildings, trees and poles.
+      const fx = -Math.sin(yaw),
+        fz = -Math.cos(yaw);
+      if ([-1.9, 0, 1.9].some((k) => this.world.solid(x + fx * k, z + fz * k, 1.15, y + 0.3, y + 1.4))) continue;
+      return { x, z, yaw };
+    }
+    return null;
+  }
+
 
   /** Flying free after letting go: gravity, a little steering, until you land. */
   private flyStep(dt: number, keys: ReadonlySet<string>) {
@@ -3638,26 +3731,35 @@ export class Simulation {
       const hit = rayCylinder(origin, dir, t);
       if (hit !== null && hit <= range && (!best || hit < best.t)) best = { t: hit, target: t };
     }
-    // March along the line for buildings and the ground, up to the nearest target.
+    // Along the line for buildings, trees, poles and the ground, up to the nearest target: a
+    // probe every `rayRules.step` m as wide as the step, so the probes overlap and nothing thin
+    // slips between them, then a fine look only where one touches something (finding 4.23).
     const limit = best ? best.t : range;
+    const R = rayRules;
+    const below = (q: V3) => q.y <= this.world.ground(q.x, q.z, q.y + 0.5).y;
+    const inside = (q: V3, r: number) => below(q) || this.world.solid(q.x, q.z, r, q.y - r, q.y + r) !== null;
     let prev = 0;
-    for (let t = 0.05; t <= limit; t += t < 20 ? 0.25 : 1) {
-      const p = origin.addScaled(dir, t);
-      const ground = this.world.ground(p.x, p.z, p.y + 0.5).y;
-      if (p.y <= ground || this.world.solid(p.x, p.z, 0.02, p.y - 0.02, p.y + 0.02)) {
-        // Narrow down where it crossed.
-        let lo = prev,
-          hi = t;
-        for (let k = 0; k < 10; k++) {
-          const mid = (lo + hi) / 2;
-          const q = origin.addScaled(dir, mid);
-          const inside = q.y <= this.world.ground(q.x, q.z, q.y + 0.5).y || this.world.solid(q.x, q.z, 0.02, q.y - 0.02, q.y + 0.02);
-          if (inside) hi = mid;
-          else lo = mid;
+    for (let t = Math.min(R.step / 2, limit); ; t = Math.min(t + R.step, limit)) {
+      if (inside(origin.addScaled(dir, t), R.step / 2 + R.fine)) {
+        // The first fine sample inside, from where the last probe left off.
+        const end = Math.min(t + R.step / 2, limit);
+        let lo = prev;
+        for (let u = prev; u <= end + 1e-9; u += R.fine) {
+          if (inside(origin.addScaled(dir, u), R.fine / 2)) {
+            // Narrow down where it crossed, with a probe as thin as a bullet.
+            let hi = u;
+            for (let k = 0; k < 8; k++) {
+              const mid = (lo + hi) / 2;
+              if (inside(origin.addScaled(dir, mid), 0.01)) hi = mid;
+              else lo = mid;
+            }
+            return { point: origin.addScaled(dir, hi) };
+          }
+          lo = u;
         }
-        return { point: origin.addScaled(dir, hi) };
       }
-      prev = t;
+      prev = Math.min(t + R.step / 2, limit);
+      if (t >= limit) break;
     }
     return best ? { point: origin.addScaled(dir, best.t), target: best.target } : null;
   }
@@ -4306,14 +4408,19 @@ export class Simulation {
       const points = power.damage * f;
       this.wear(e, points);
       if (e === this.current && this.mode === e.id && !o.spare) this.hurt(points * blastRules.cabin, true);
-      // Away and up, less for heavy vehicles. A crashed airplane stays where it lies.
+      // Away and up, less for heavy vehicles: wrecks too.
       const p = e.physics;
-      if (p instanceof Plane && p.crashed) continue;
       const away = new V3(pos.x - point.x, 0, pos.z - point.z);
       const dir = away.length() > 0.01 ? away.normalize() : new V3(0, 0, 0);
       const kick = power.shove * f * Math.min(1, blastRules.shoveMass / e.spec.mass);
       p.body.wake();
-      p.body.velocity = p.body.velocity.add(dir.scale(kick)).add(new V3(0, kick * 0.5, 0));
+      // Away through its middle, and up under its near side, so a light vehicle close to a big
+      // blast rolls away from it as well as flying (specs/36-explosions.md#blast-damage).
+      const b = p.body;
+      b.velocity = b.velocity.add(dir.scale(kick));
+      const half = 'width' in e.spec ? e.spec.width / 2 : Math.max(...p.footprint().map((c) => Math.hypot(c.x - b.position.x, c.z - b.position.z) + c.radius));
+      const near = b.position.add(dir.scale(-blastRules.lift * half));
+      b.applyImpulse(new V3(0, b.mass * kick * 0.5, 0), near);
     }
     const w = this.walker;
     if (this.mode === 'foot' && !o.spare && !w.fall) {
@@ -4336,7 +4443,7 @@ export class Simulation {
   // Car damage
 
   private damage(e: VehicleEntry, hit: { speed: number; point: V3; normal: V3 }) {
-    const p = e.physics as Car;
+    const p = e.physics;
     // A hit still settling (a hull squashing into the ground over several steps) is charged
     // once: only what a harder impact adds.
     const prior = e.struck && e.struck.until > this.time ? e.struck.speed : 0;
@@ -4347,6 +4454,11 @@ export class Simulation {
     // A ram plate takes front hits (the contact pushes the car backward); armor halves all.
     const front = hit.normal.dot(p.body.forward) < -0.5;
     this.wear(e, conditionLoss(hit.speed) - conditionLoss(prior), front);
+    // An aircraft hit hard in the air, by another (a mid-air collision) or anything else its
+    // own checks don't see, is a crash (specs/14-car-damage.md#condition).
+    if (p instanceof Plane && p.airborne && !p.crashed && hit.speed > crashRules.air) p.crash('Collided in the air');
+    // Only cars show dents.
+    if (!(p instanceof Car)) return;
     // Into the model frame: the origin is on the ground below the center of gravity.
     const b = p.body;
     const base = b.position.add(b.up.scale(-p.cgHeight));
@@ -4812,10 +4924,10 @@ export class Simulation {
       for (const e of this.vehicles) if (!this.riding(e)) e.physics.step(h, this.world);
       if (c?.physics instanceof Car) this.feel(c.physics);
       this.collideVehicles();
-      // The strongest hit on each car this frame, for damage.
+      // The strongest hit on each vehicle this frame, for damage: cars, aircraft and boats alike.
       for (const e of this.vehicles) {
         const p = e.physics;
-        if (!(p instanceof Car) || !p.contact || p.impact <= damageRules.free) continue;
+        if (this.riding(e) || !p.contact || p.impact <= damageRules.free) continue;
         if (p.impact > (hits.get(e)?.speed ?? 0)) hits.set(e, { speed: p.impact, ...p.contact });
       }
       // The strongest hit on every other car and boat, to hear.

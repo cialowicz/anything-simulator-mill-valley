@@ -64,6 +64,10 @@ People have knees and elbows now. Arms and legs are each split into two segments
 
 Passengers can't be seen inside a car, so while anyone but you is riding, the vehicle panel (top left) lists them under **Aboard**, each with a colored dot: a taxi fare or the ambulance's hiker, seaplane tourists, Biscuit, your police recruits, and Mesozoic Mountain's [Dr. Vance, Jamie and Officer Brooks](45-mesozoic-mountain.md#the-people). On foot there's no list.
 
+## What E does
+
+On foot, **E** does one thing at a time, the first of these that applies, and the prompt always names that same thing: open your parachute while falling; get off the horse you're riding; come out of a shelter; help up a friend lying within reach; the island story's action; go into a shelter nearby; talk to someone; strap on a jet pack; visit a shop; mount a horse; take, enter or board the nearest vehicle, or ask an officer along; feed a brachiosaurus. The key and the prompt read the same list (`eAction`), so they can't drift apart: on horseback beside a barber's, the prompt says **E · Get off**, and E does.
+
 ## Acceptance checks
 
 These checks are unit tests in `tests/unit/player.test.ts`, `tests/unit/animation.test.ts`, and `tests/unit/traffic.test.ts`, except where marked.
@@ -75,6 +79,7 @@ These checks are unit tests in `tests/unit/player.test.ts`, `tests/unit/animatio
 | Tumble physics | A tumbling body stays above the ground, can't pass through a wall, and slows to a stop on flat ground. A ragdoll ends lying flat, with both its head-to-hips line and its shoulder line within 20° of level. A car hit at 5 m/s is a ragdoll, which settles before you get up. |
 | Limbs clear the ground | The posed skeleton puts a standing body's soles at its feet and head at its height. A thigh raised 90° puts the foot in front. A body lying sunk into flat or sloped ground is raised until every contact point is above the ground beneath it. |
 | Crashed aircraft | After an airplane crash, **E** leaves the wreck on foot. Climbing back in and pressing **R** resets it. |
+| What E does (`horses.test.ts`) | On horseback beside a barber's, E's action is getting off, and E gets you off without visiting the shop; off the horse beside it, E's action is the visit, and E visits. |
 | Carjacking | Next to a stopped NPC car, the prompt names it. **E** turns it into a playable car with the same style, paint, position, and speed. The NPC car leaves the traffic list, a pedestrian appears beside it, and traffic refills. A seventh taken car removes the oldest. |
 | Driver temperaments | With the player in the lane, a cautious car stops at least 5 m back. A bold car passes with at least 1 m of clearance and keeps going. A reckless car hits the player, who tumbles and takes damage. |
 | Animation | Legs swing in opposite phase. Knees only bend backward and elbows only forward. Running swings wider and leans farther than walking. An airborne pose tucks the knees. Standing still stays near neutral. Tumble poses differ by mode. |

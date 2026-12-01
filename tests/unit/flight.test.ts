@@ -320,14 +320,27 @@ describe('touchdowns', () => {
     expect(wet.crashReason).toMatch(/water/i);
   });
 
-  it('crashes into buildings and freezes until reset', () => {
-    const world = flatWorld({ boxes: [[-20, -60, 20, -40, 30]] });
-    const { plane } = cruising(specs.plane, 45, 10);
-    for (let t = 0; t < 3; t += dt) plane.step(dt, world);
+  // A crash froze the aircraft where it was: into a tower 50 m up, it hung there (finding 4.16).
+  it('crashes into a tower high up, then falls as a wreck, comes to rest on the ground and stays crashed', () => {
+    const world = flatWorld({ boxes: [[-20, -60, 20, -40, 80]] });
+    const { plane } = cruising(specs.plane, 45, 50);
+    let hit = -1;
+    for (let t = 0; t < 12; t += dt) {
+      plane.step(dt, world);
+      if (plane.crashed && hit < 0) hit = plane.body.position.y;
+    }
+    expect(hit).toBeGreaterThan(40);
     expect(plane.crashed).toBe(true);
-    const frozen = plane.body.position.clone();
-    plane.step(dt, world);
-    expect(plane.body.position).toEqual(frozen);
+    expect(plane.crashReason).toMatch(/building/);
+    // Down on the ground at the tower's foot, not through it, and at rest.
+    expect(plane.body.position.y).toBeLessThan(5);
+    expect(plane.body.position.z).toBeGreaterThan(-40);
+    expect(plane.body.velocity.length()).toBeLessThan(0.5);
+    // Its engine stays dead: no thrust or lift carries it off.
+    plane.controls = { ...plane.controls, throttle: 1 };
+    const still = plane.body.position.clone();
+    for (let t = 0; t < 2; t += dt) plane.step(dt, world);
+    expect(plane.body.position.sub(still).length()).toBeLessThan(0.3);
   });
 });
 

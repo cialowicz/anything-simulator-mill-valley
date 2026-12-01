@@ -60,6 +60,12 @@
           <button type="button" class="secondary" id="lobby-leave">Leave</button>
         </div>
       </section>
+      <!-- The first time you play by touch: where the controls are (specs/30-touch-controls.md#the-first-time). -->
+      <section id="touch-tip" class="touch-tip" role="dialog" aria-label="Touch controls" hidden>
+        <p><b>The stick</b> at the bottom left moves you. <b>Drag anywhere else</b> to look around.</p>
+        <p><b>Use</b> talks and gets in, <b>Jump</b> jumps, <b>Fire</b> fires; <b>⋯</b> has more, and <b>☰ Menu</b> the map and journal.</p>
+        <button type="button" id="touch-tip-ok">Got it</button>
+      </section>
       <ol id="chat-feed" aria-label="Chat" aria-live="polite"></ol>
       <form id="chat-bar" hidden>
         <input id="chat-line" type="text" maxlength="200" aria-label="Chat message" placeholder="Say something · Enter to send, Esc to close" autocomplete="off" enterkeyhint="send" />
@@ -71,11 +77,20 @@
           </div>
           <h1>Anything<br /><em>Simulator</em></h1>
           <p class="intro" id="intro">
-            Drive, fly, sail and swim the real Mill Valley and the Marin coast, from Mt. Tam to Bolinas and Sausalito, on your own or with friends.
+            Monsters are creeping out of the hills, and Mill Valley needs help. Follow the story, take on jobs, or just drive, fly, sail and swim the real Mill Valley and the Marin coast, from Mt. Tam to Bolinas and Sausalito, on your own or with friends.
           </p>
           <div class="menu-buttons">
             <button id="play" disabled>Play <span aria-hidden="true">▶</span></button>
             <button id="join" type="button" class="secondary" hidden>Join game</button>
+          </div>
+          <!-- The first visit: how to start (specs/41-menus.md#the-first-visit). -->
+          <div id="first-run" class="first-run" hidden>
+            <p>New here? How would you like to start?</p>
+            <div class="first-run-choices">
+              <button type="button" class="secondary" data-start="story">The story <small>Monsters are coming. Mayor Rosa needs you.</small></button>
+              <button type="button" class="secondary" data-start="jobs">Jobs <small>Pizza, taxis, fires, flying and more</small></button>
+              <button type="button" class="secondary" data-start="explore">Just explore <small>No missions, no directions</small></button>
+            </div>
           </div>
           <p id="full-screen-tip" hidden>Full screen on iPhone: tap Share, then <b>Add to Home Screen</b>, and start the game from its icon. It keeps its own save, apart from Safari's.</p>
           <div class="menu-tabs" role="tablist" aria-label="Menu">
@@ -172,6 +187,14 @@
             <div class="menu-row" id="full-screen-row" hidden>
               <button type="button" class="secondary" id="full-screen">Full screen</button>
             </div>
+            <h3 class="save-head">Your save</h3>
+            <div class="menu-row save-row">
+              <button type="button" class="secondary" id="save-backup">Back up</button>
+              <button type="button" class="secondary" id="save-restore">Restore</button>
+              <button type="button" class="secondary" id="save-reset">Start over</button>
+              <input type="file" id="save-file" accept=".json,application/json" hidden />
+            </div>
+            <p id="save-note" class="save-note" aria-live="polite">Your progress is kept in this browser. Back it up to a file to keep it safe, or to carry it to another device.</p>
           </section>
           <section class="menu-panel" role="tabpanel" id="panel-controls" data-tab="controls" aria-labelledby="tab-controls" hidden>
             <dl class="controls">
@@ -195,6 +218,15 @@
               <dd>W ahead, S slow and astern, A/D steer. Under sail, W hauls the sail in and S lets it out, and Space runs the outboard. Delete tows you back to the dock.</dd>
               <dt>Everywhere</dt>
               <dd>E talks to people with a yellow ! or a blue ?, J opens your journal, Tab the big map, V switches view, P takes a photo at a camera on a tripod, N flips down night vision goggles if you're wearing them, X quits an activity, Delete resets, M mutes, Enter or T chats, Z then 1–4 waves, points, cheers or puts your hands up for friends, Esc pauses. Stop a car in a green arch to start a time trial.</dd>
+            </dl>
+            <!-- On a touch screen, the touch controls (specs/30-touch-controls.md#the-layout). -->
+            <dl class="controls touch-help" id="touch-help">
+              <dt>Moving</dt>
+              <dd>The stick at the bottom left walks (all the way forward runs), drives, steers and flies. Drag anywhere else on the screen to look around, or to aim a plane.</dd>
+              <dt>Doing things</dt>
+              <dd>Use talks to people, gets in and out, and opens shops; it glows when there's something to use. Jump jumps (and brakes in a car or plane). Fire swings, shoots or punches; Aim and Reload show with a gun; Weapon picks the next one.</dd>
+              <dt>More</dt>
+              <dd>⋯ opens the actions: view, reset, photo, binoculars, the lights and siren, gear, the ramp, ending an activity, and every weapon or power by name. ☰ Menu opens the map, your journal, chat and sound. ❚❚ pauses.</dd>
             </dl>
             <p class="credits"><a href="%BASE_URL%ASSET_CREDITS.md" target="_blank" rel="noreferrer">Map data and credits</a></p>
           </section>

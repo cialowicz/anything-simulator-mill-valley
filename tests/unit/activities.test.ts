@@ -573,7 +573,17 @@ describe('cargo drops', () => {
 });
 
 describe("the sergeant's missions in the activities", () => {
-  it('Sergeant Ogden at the station gives Getaway, Escort and Roadblock in turn, and not while you are wanted', () => {
+  // A loss moved the turn on, so a mission lost couldn't be tried again (finding 7.23).
+  it('is on duty during a job or a mission, not a time trial or idle', () => {
+    const a = new Activities(map, { storage: new Memory() });
+    expect(a.onDuty).toBe(false);
+    a.running = { kind: 'mission', id: 'getaway' };
+    expect(a.onDuty).toBe(true);
+    a.running = { kind: 'dog', found: false, circle: { x: 0, z: 0 }, bark: 0 };
+    expect(a.onDuty).toBe(false);
+  });
+
+  it('Sergeant Ogden at the station gives Getaway, Escort and Roadblock in turn, a lost one again, and not while you are wanted', () => {
     const storage = new Memory();
     const host = new Host();
     const a = new Activities(map, { storage });
@@ -592,7 +602,7 @@ describe("the sergeant's missions in the activities", () => {
     expect(a.running).toBeNull();
     expect(host.messages).toContain("Come back when you're not on our list");
     host.wantedStars = 0;
-    for (const won of [true, false, true]) {
+    for (const won of [true, false, true, true]) {
       a.finishTalk('ortiz', host, true);
       expect(a.objective(host)?.text).toBe('Mission');
       outcome = { won, message: won ? 'Won!' : 'Lost!' };
@@ -600,8 +610,8 @@ describe("the sergeant's missions in the activities", () => {
       outcome = null;
       expect(a.running).toBeNull();
     }
-    expect(started).toEqual(['getaway', 'escort', 'roadblock']);
-    expect(loadActivityProgress(storage).missions).toMatchObject({ getaway: 1, escort: 0, roadblock: 1, turn: 3 });
+    expect(started).toEqual(['getaway', 'escort', 'escort', 'roadblock']);
+    expect(loadActivityProgress(storage).missions).toMatchObject({ getaway: 1, escort: 1, roadblock: 1, turn: 3 });
   });
 });
 

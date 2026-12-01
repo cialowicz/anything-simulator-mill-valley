@@ -15,9 +15,31 @@ The start menu, the pause menu, and the screen you see while the game loads.
   - **Activities**: [what there is to do](46-activities-tab.md), each with a button that takes you there.
   - **Play**: where you start, directions, **New story**, and **Join game** when the game is served from the Mac. Paused, it's called **Travel**: the places to jump to, [in their groups](13-navigation.md#places), each under its name, replace where you start.
   - **You**: **Character**, playing as a Human or a Superhero (and which hero), and your car.
-  - **Settings**: graphics, traffic, the mouse, flying, volume, weather and time of day, as before ([settings](09-settings.md)).
+  - **Settings**: graphics, traffic, the mouse, flying, volume, weather and time of day, as before ([settings](09-settings.md)), and [your save](#your-save).
   - **Controls**: the keys, grouped as above, and the map data and credits link.
 - The **Play** tab is open to start with. Clicking a tab, or the arrow keys on a focused tab, switches; the tabs are a real tab list, so screen readers name them. The tab you had open is kept while you play, so pausing comes back to it, except that pausing from the **Play** tab opens **Travel**.
+
+## The first visit
+
+- The intro says what the game is about: monsters creeping out of the hills, and Mill Valley needing help; follow the story, take on jobs, or just explore the real Mill Valley and the Marin coast.
+- Someone who hasn't begun the story and hasn't chosen before gets a choice under **Play**: **The story** (plays, with directions to Mayor Rosa), **Jobs** (opens the Activities tab, at the jobs) or **Just explore** (plays, with no directions). Pressing **Play**, or any of them, counts as choosing: it isn't offered again. Someone already into the story is never asked.
+
+## Your save
+
+Everything the game keeps is kept in the browser, under keys that all start `anything-simulator`, listed in one place (`src/gameplay/saves.ts`) with what each holds and what kind it is:
+
+- **Progress**: the story, jobs, trials, challenges and medals, Mesozoic Mountain, tamed horses, the island's Apache, photos.
+- **Yours**: your character, your car, where you start, settings, your name in a lobby.
+- **This device's**: its seat in a lobby, and whether a graphics level was picked here.
+
+A key from before the list (`tamed-horses`, which had no prefix on an origin other GitHub Pages sites share) is moved to its place the first time the game loads; a newer save already there wins.
+
+The Settings tab ends with **Your save**:
+
+- **Back up** downloads a file of your progress and yours (not this device's keys), to keep safe or carry to another device. Safari can clear a site's data after a week without a visit, so this is how a save survives that.
+- **Restore** reads such a file, asks first, puts it in place and starts the game again. Its progress replaces this browser's: what the file lacks is cleared. A file that isn't a save of this game, or from a newer version, is refused and nothing changes.
+- **Start over** asks first, clears every bit of progress and starts the game again; your character, car and settings stay.
+- The first time you touch the page, the game asks the browser to keep its data rather than clear it.
 
 ## The pause menu
 
@@ -29,9 +51,9 @@ The start menu, the pause menu, and the screen you see while the game loads.
 ## Loading
 
 - While the game loads, a bar under the menu fills, and the line under it says what's happening. Play stays disabled until it's done, then the bar goes and the line says **Ready to play**.
-- If the game can't start, the bar goes, a **Try again** button reloads, and the line says why: the map couldn't be downloaded (check your connection), the browser is too old, 3D graphics (WebGL 2) wouldn't start, or else what went wrong.
+- If the game can't start, the bar goes, a **Try again** button reloads, and the line says why: the map couldn't be downloaded (check your connection), the game has just been updated (try again to load the new version), the browser is too old, 3D graphics (WebGL 2) wouldn't start, or else what went wrong.
 - If something throws during play, a banner over the game says so, with **Reload** and **Dismiss**, instead of leaving a frozen picture.
-- **Downloading** takes the bar's first three quarters, by bytes: "Downloading Mill Valley… 12 of 24 MB". The total is the two map files' sizes as the build saw them, not what the server says: GitHub Pages compresses both on the way, so the length it sends is not the length that arrives. If a file turns out another size (a cached copy from before a deploy), the line counts megabytes and the bar holds.
+- **Downloading** takes the bar's first three quarters, by bytes: "Downloading Mill Valley… 12 of 24 MB". The total is the two map files' sizes as the build saw them, not what the server says: GitHub Pages compresses both on the way, so the length it sends is not the length that arrives. The map is asked for by its version, a hash of both files the build saw (`mill-valley.json?v=…`), so no cache hands new code an old map. If a file still turns out another size, the page itself is from before a deploy: the game doesn't try to read a map it wasn't built for, and says it has just been updated, with **Try again**. (In development, where the map can be rebuilt under a running server, it loads anyway: the line counts megabytes and the bar holds.)
 - Then a step for each stage: **Reading the map…** (78%), **Building the town…** (86%) and **Waking up the townspeople…** (95%). The page gets to draw between stages, so the bar moves while the town is built. The bar never goes backwards.
 - Each file is read into one buffer of that size, and [the terrain file](03-mill-valley-map.md#the-terrain-file) is unzipped into one buffer of the map's size during **Reading the map…**, so the map isn't held twice while loading (the iPads are short of memory).
 
@@ -43,8 +65,12 @@ The start menu, the pause menu, and the screen you see while the game loads.
 | Tabs (`menu-tabs.test.ts`) | Before playing the tabs are Activities, Play, You, Settings and Controls; paused, Activities, Travel, You, Settings and Controls. Arrow keys step through them and wrap around. |
 | Tabs and pause (e2e, `41-menus.spec.ts`) | The start menu shows the Play tab with where you start; Settings and Controls each show their own panel and hide the rest. Pausing shows Paused, Resume and the Travel tab with places to jump to and no Start at; Settings still opens there. |
 | Loading bar (`startup.test.ts`) | The download fills 0–75% by bytes and says how many of how many MB; without a size it says how many MB and holds. Each stage says its line and moves to its share, and nothing moves it back. Done, it's hidden. |
-| Failures (`startup.test.ts`) | A failed, short or damaged download blames the connection; a browser without gzip streams is called too old; a graphics failure names WebGL 2; anything else is quoted briefly. The browser's own noise during play isn't reported. |
+| Failures (`startup.test.ts`, `map-pack.test.ts`) | A map of another version than the code is refused, and the line says the game has just been updated; the map is asked for with its version. A failed, short or damaged download blames the connection; a browser without gzip streams is called too old; a graphics failure names WebGL 2; anything else is quoted briefly. The browser's own noise during play isn't reported. |
 | Failures (e2e, `41-menus.spec.ts`) | With the map's download cut off, the line says so and **Try again** shows. An error thrown during play raises the banner, and **Dismiss** removes it. |
 | Loading (e2e, `41-menus.spec.ts`) | Loading the game, the bar only moves forward, passes between 10% and 75% during the download, ends at 100%, and the line says how many of how many MB, then each stage, then **Ready to play**, with the bar gone. |
+| The first visit (`first-run.test.ts`) | How to start is offered to someone at the story's first mission who hasn't chosen; once chosen, never again, and never to someone further on. |
+| The first visit (e2e, `41-menus.spec.ts`) | On a fresh browser the choice shows; Just explore plays with directions off; after a reload it's gone. |
+| Your save (`saves.test.ts`) | Every key is the game's own and listed once. The old horse key moves, without overwriting a newer save. A backup holds progress and yours, not the lobby seat, and restoring it elsewhere replaces that browser's progress and keeps its seat. A file that isn't a save changes nothing. Start over clears progress only. |
+| Your save (e2e, `41-menus.spec.ts`) | With some story progress and an old horse save, the horses move on load; Back up downloads them; Start over clears the story and reloads; Restore from the file brings it back. |
 | Focus (e2e, `41-menus.spec.ts`) | Pausing with Esc leaves Resume focused; the journal opens with Close focused. |
 | Menu text (`tests/unit/menu-text.test.ts`) | Controls has the seven groups and names each bound key next to what it does; the intro mentions Bolinas and no longer offers only the pickup race. |

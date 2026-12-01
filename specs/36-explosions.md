@@ -74,7 +74,7 @@ An explosion hurts everything within its radius. Damage and shove fall off in a 
 | You, in the vehicle that explodes | You're thrown out beside it in a tumble and lose 50 health. |
 | Townspeople, officers, dogs and animals | Knocked over and shoved away, as by a [shot](18-weapons.md#what-happens-when-you-hit-something). |
 | Monsters | Damaged as by a shotgun blast. |
-| Other vehicles (yours and NPC cars) | They take the damage in points and are shoved away and up, less the heavier they are (full shove up to 1,500 kg). One that is pushed to 0 catches fire; one pushed a third of its toughness below 0 explodes 0.2 s later, so explosions can chain down a row of cars. |
+| Other vehicles (yours and NPC cars) | They take the damage in points and are shoved away and up, less the heavier they are (full shove up to 1,500 kg). The upward push comes under the near side (30% of the way out from the middle), so a light vehicle close to a big blast rolls over away from it as it flies; a tank barely tilts. One that is pushed to 0 catches fire; one pushed a third of its toughness below 0 explodes 0.2 s later, so explosions can chain down a row of cars. |
 
 - An explosion makes everyone within 60 m run away from it, like a gunshot.
 - An explosion is the police's business only if your shot or crash started it, as for any shot ([wanted](32-wanted.md)).
@@ -100,6 +100,7 @@ These checks are unit tests in `tests/unit/explosions.test.ts`, except where mar
 | In the car that explodes | Driving a burning car when it explodes throws you out on foot, hurt. |
 | Chain reaction | A car exploding beside another badly damaged car sets that one off a moment later. A car 30 m away is untouched. |
 | Shove | An explosion beside one of your parked cars pushes it away and up. |
+| Rolled over (`explosions.test.ts`) | A sedan 3.5 m from a 12 m/s blast rolls past 60° within 1.5 s, its top tipping away from the blast; a tank in the same place tilts less than 18°. |
 | NPC cars | Five pistol hits stop an NPC sedan, which catches fire, explodes 5 s later and knocks over a person standing beside it. A police cruiser needs eight. |
 | Aircraft | A rifle hit costs a parked Cessna condition. At 0% it burns, explodes and is left crashed. |
 | Tow | **Delete** brings an exploded car back to its spot at 100%, not burning and not burnt. |

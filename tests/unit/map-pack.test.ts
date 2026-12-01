@@ -2,7 +2,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { readFileSync, statSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inflate, packTerrain, terrainLayout, unpackTerrain, type TerrainLayout } from '../../src/world/map-pack';
-import { loadMap, parseMap, type MapJson } from '../../src/world/map';
+import { loadMap, mapVersion, parseMap, type MapJson } from '../../src/world/map';
 
 /** A small terrain file as the map build lays it out: heights, cover, then trees. */
 function sample(cols: number, rows: number, treeCount: number) {
@@ -86,15 +86,16 @@ describe('loading the map', () => {
 
   /** Answers as GitHub Pages does: both files compressed on the way, so the length sent is the
    * compressed one, while the body arrives as the file really is. */
-  async function load(json: Uint8Array) {
+  async function load(json: Uint8Array, strict = true) {
     const asked: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => {
       asked.push(url);
-      return new Response(new Uint8Array(url.endsWith('.json') ? json : packed), { headers: { 'content-length': '3000000', 'content-encoding': 'gzip' } });
+      return new Response(new Uint8Array(url.includes('.json') ? json : packed), { headers: { 'content-length': '3000000', 'content-encoding': 'gzip' } });
     });
     const totals: [number, number][] = [];
-    const world = await loadMap('./', (received, total) => totals.push([received, total]));
-    expect(asked.sort()).toEqual(['./data/mill-valley.json', './data/mill-valley.pack.bin']);
+    const world = await loadMap('./', (received, total) => totals.push([received, total]), undefined, strict);
+    // Asked for by the map's version, so no cache can hand this code a map from before a deploy.
+    expect(asked.sort()).toEqual([`./data/mill-valley.json?v=${mapVersion}`, `./data/mill-valley.pack.bin?v=${mapVersion}`]);
     expect(totals.every(([received, total]) => total === 0 || received <= total)).toBe(true);
     return { world, totals };
   }
@@ -118,8 +119,14 @@ describe('loading the map', () => {
     expect(world.trees!.x.slice(-100)).toEqual(expected.trees!.x.slice(-100));
   }, 120_000);
 
-  it("still loads a file that isn't the size the build saw, no longer claiming a total", async () => {
-    const { world, totals } = await load(Buffer.concat([text, Buffer.from('  \n')]));
+  // Code and map could be mismatched after a deploy: the map's file names carry no hash, and
+  // its version was never checked (finding 6.32).
+  it("refuses a map that isn't the one the code was built with, saying so", async () => {
+    await expect(load(Buffer.concat([text, Buffer.from('  \n')]))).rejects.toThrow(/map version/i);
+  }, 120_000);
+
+  it("in development, still loads a file that isn't the size the build saw, no longer claiming a total", async () => {
+    const { world, totals } = await load(Buffer.concat([text, Buffer.from('  \n')]), false);
     expect(totals.some(([, total]) => total === 0)).toBe(true);
     expect(world.trees!.count).toBeGreaterThan(1e6);
   }, 120_000);

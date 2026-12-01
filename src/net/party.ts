@@ -17,6 +17,8 @@ export interface PartyProgress {
    * earlier one outright: merged, a device's old progress would undo the restart.
    */
   run?: number;
+  /** Hold the Line: Coach Sam has called the wave. */
+  rallied?: boolean;
 }
 
 export const freshParty = (): PartyProgress => ({ step: 'meet', sightings: [], items: { goo: 0, firstAid: 0 }, acorns: [], found: [] });
@@ -43,6 +45,7 @@ export function mergeProgress(a: PartyProgress, b: PartyProgress): PartyProgress
     acorns: union(a.acorns, b.acorns),
     found: union(a.found, b.found),
     ...(ra ? { run: ra } : {}),
+    ...(step === 'defend' && ((a.step === 'defend' && a.rallied) || (b.step === 'defend' && b.rallied)) ? { rallied: true } : {}),
   };
 }
 
@@ -57,6 +60,7 @@ export function parseParty(v: unknown): PartyProgress | null {
   if (!Array.isArray(p.acorns) || p.acorns.length > 999 || !p.acorns.every((s) => count(s, 999))) return null;
   if (!Array.isArray(p.found) || p.found.length > 999 || !p.found.every((s) => typeof s === 'string' && s.length <= 64)) return null;
   if (p.run !== undefined && !count(p.run, 1e6)) return null;
+  if (p.rallied !== undefined && typeof p.rallied !== 'boolean') return null;
   return {
     step: p.step as PartyStep,
     sightings: union(p.sightings as number[], []),
@@ -64,5 +68,6 @@ export function parseParty(v: unknown): PartyProgress | null {
     acorns: union(p.acorns as number[], []),
     found: union(p.found as string[], []),
     ...(p.run ? { run: p.run as number } : {}),
+    ...(p.step === 'defend' && p.rallied === true ? { rallied: true } : {}),
   };
 }

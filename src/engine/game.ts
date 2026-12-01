@@ -131,6 +131,8 @@ import { Car } from '../physics/car';
 import { Boat } from '../physics/boat';
 import { flightMode, graphics, loadSettings, type Settings } from '../settings';
 import { bindSettingsPanel, browserStorage } from './settings-panel';
+import { saveKeys } from '../gameplay/saves';
+import { firstVisit, welcome } from '../gameplay/first-run';
 
 const horizon = new Color(0.83, 0.9, 0.92);
 
@@ -515,7 +517,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         giver = activities.talkable(sim);
       return !giver || (person && person.distance <= giver.distance) ? person : giver;
     },
+    // A knockout mid-fight wakes you there, and fast travel mid-fight brings your armed car.
+    checkpoint: (sim) => story.checkpoint(sim),
+    ride: (sim) => story.ride(sim),
   };
+  game.onDuty = () => activities.onDuty;
   const storyActors = new StoryRenderer(app, world, story);
   // The game resumes once the mouse is captured (or touch controls are back): resumed here, a
   // refused capture left it running behind the menu.
@@ -535,7 +541,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       } else dialogue.show(id as Parameters<DialoguePanel['show']>[0]);
     });
   // Photos: a small picture of the view, saved in the browser.
-  const photoKey = 'anything-simulator.photos.v1';
+  const photoKey = saveKeys.photos.key;
   const loadPhotos = (): Record<string, string> => {
     try {
       const raw = JSON.parse(storage?.getItem(photoKey) ?? '{}');
@@ -565,6 +571,25 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       } catch {
         // No picture this time; the photo still counts.
       }
+    });
+  // The first visit: how to start, for someone who hasn't begun the story (specs/41-menus.md#the-first-visit).
+  const firstRun = document.getElementById('first-run')!;
+  firstRun.hidden = !firstVisit(storage, story.progress.step);
+  const welcomed = () => {
+    welcome(storage);
+    firstRun.hidden = true;
+  };
+  document.getElementById('play')!.addEventListener('click', welcomed);
+  for (const button of firstRun.querySelectorAll<HTMLButtonElement>('[data-start]'))
+    button.addEventListener('click', () => {
+      const start = button.dataset.start;
+      welcomed();
+      if (start === 'jobs') return document.getElementById('tab-activities')!.click();
+      // Exploring: no directions to the story's next step.
+      const directions = document.getElementById('directions') as HTMLSelectElement;
+      directions.value = start === 'explore' ? 'off' : 'auto';
+      directions.dispatchEvent(new Event('input'));
+      document.getElementById('play')!.click();
     });
   document.getElementById('new-story')!.addEventListener('click', () => {
     // In co-op the party's story is the host's to restart, for everyone.

@@ -1052,6 +1052,67 @@ body.talking #menu {
   display: none !important;
 }
 
+/* The first visit's choice of how to start (specs/41-menus.md#the-first-visit). */
+.first-run {
+  margin-top: 1rem;
+}
+.first-run p {
+  margin: 0 0 0.5rem;
+}
+.first-run-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.first-run-choices button {
+  display: grid;
+  gap: 0.15rem;
+  text-align: left;
+}
+.first-run-choices small {
+  font-size: 0.72rem;
+  font-weight: 400;
+  opacity: 0.85;
+}
+/* The Controls tab shows the touch controls on a touch screen, the keys otherwise. */
+body:not(.touch-input) .touch-help {
+  display: none;
+}
+body.touch-input .controls:not(.touch-help) {
+  display: none;
+}
+.touch-tip {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  transform: translateX(-50%);
+  max-width: min(92vw, 26rem);
+  padding: 1rem 1.2rem;
+  background: rgba(21, 34, 30, 0.94);
+  border: 1px solid #f9fde333;
+  border-radius: 9px;
+  z-index: 30;
+  text-align: center;
+  /* Looking around still works through it: only its button takes a tap. */
+  pointer-events: none;
+}
+.touch-tip button {
+  pointer-events: auto;
+}
+.touch-tip p {
+  margin: 0 0 0.6rem;
+}
+
+.save-head {
+  margin: 1.4rem 0 0;
+  font-size: 0.95rem;
+}
+.save-note {
+  margin: 0.6rem 0 0;
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+
 #your-car-note {
   font-weight: 500;
   font-size: 0.8rem;

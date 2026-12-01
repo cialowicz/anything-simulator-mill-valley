@@ -204,6 +204,10 @@ describe('the cannon', () => {
     expect(target.burning).toBeUndefined();
     for (let i = 0; i < 2; i++) {
       run(game, 3.2);
+      // A shell's blast throws it, even rolls it over: set it back where it was, upright, so
+      // each shell meets it as the first did.
+      target.physics.place(game.world, 0, -80, Math.PI / 2);
+      run(game, 0.5);
       if (i === 1) game.blasts.length = 0;
       run(game, dt, new Set(['Mouse0']));
       run(game, 1);

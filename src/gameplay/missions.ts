@@ -175,8 +175,10 @@ export class SergeantMissions {
       return null;
     }
     const R = missionRules.roadblock;
-    // Blocked: any other vehicle stopped on the spot.
-    const blocked = sim.vehicles.some((e) => e !== r.car && dist(e.physics.body.position, r.spot) <= R.block && Math.abs(e.physics.speed) < 1);
+    // Blocked: your vehicle stopped on the spot, the one you're in or the one you left there
+    // (not a parked car of the town's that happens to stand there).
+    const yours = [sim.current, sim.lastDriven()].filter((e): e is VehicleEntry => e !== undefined && e !== r.car);
+    const blocked = yours.some((e) => dist(e.physics.body.position, r.spot) <= R.block && Math.abs(e.physics.speed) < 1);
     if (!r.stopping && blocked && dist(at, r.spot) <= R.sees) r.stopping = true;
     if (r.stopping) {
       car.driven = true;

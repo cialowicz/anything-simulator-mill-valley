@@ -49,5 +49,16 @@ describe("the party's progress", () => {
     expect(parseParty({ ...p, found: [1] })).toBeNull();
     expect(parseParty({ ...p, items: { goo: -1, firstAid: 0 } })).toBeNull();
     expect(parseParty('nonsense')).toBeNull();
+    // Whether Coach Sam has called the wave, on Hold the Line only.
+    const rallied = at('defend', { rallied: true });
+    expect(parseParty(JSON.parse(JSON.stringify(rallied)))).toEqual(rallied);
+    expect(parseParty({ ...rallied, rallied: 'yes' })).toBeNull();
+    expect(parseParty({ ...at('source'), rallied: true })).toEqual(at('source'));
+  });
+
+  it('keeps Coach Sam’s call when either device has it, on the same mission', () => {
+    expect(mergeProgress(at('defend', { rallied: true }), at('defend')).rallied).toBe(true);
+    expect(mergeProgress(at('defend'), at('defend', { rallied: true })).rallied).toBe(true);
+    expect(mergeProgress(at('defend', { rallied: true }), at('source')).rallied).toBeUndefined();
   });
 });

@@ -39,7 +39,7 @@ A line at the bottom of the screen lists the keys for what you're doing. A long 
 
 ### Camera and mouse
 
-- A fresh page starts in third person. First person looks from the character's eye level, the driver's seat of the Maluch or pickup, or the plane's pilot seat. In third person, the mouse orbits the camera around the active character or vehicle. If a wall blocks the camera, it moves closer to the character or vehicle.
+- A fresh page starts in third person. First person looks from the character's eye level, the driver's seat of the Maluch or pickup, or the plane's pilot seat. In third person, the mouse orbits the camera around the active character or vehicle. If a wall blocks the camera, it moves closer to the character or vehicle, to 0.3 m clear of the wall, smoothly as the wall nears rather than in steps. On foot it comes in at once when a wall comes between and eases back out once it's gone.
 - Keep the selected view when entering, exiting, or resetting a vehicle. Center the camera on the character or vehicle's forward direction when changing views, changing vehicles, or resetting.
 - Click **Play** to capture the mouse in the game. Click **Resume** after a pause to capture it again. Play starts or resumes once the browser confirms capture. Mouse movement while paused leaves the camera in place. [Pointer Lock specification](https://www.w3.org/TR/pointerlock/)
 
@@ -96,6 +96,7 @@ Each rendered frame advances the game by that frame's own duration, split into e
 
 | Check | Pass condition |
 | --- | --- |
+| Camera near a wall (`camera-reach.test.ts`) | With a wall stepping closer behind you 1 cm at a time, the camera stays 0.3 m in front of it (within 3 cm) and never moves more than 3 cm between steps; it pulls in at once and takes most of a second to ease back out. |
 | Frame steps | `tests/unit/timing.test.ts` shows that steps add up to the frame time at 30–240 fps, never exceed 1/50 s, give a single step per frame at 120 fps and for 60 Hz frames from 16 to 20 ms, and cap at 0.1 s. |
 
 ## Initial build verification

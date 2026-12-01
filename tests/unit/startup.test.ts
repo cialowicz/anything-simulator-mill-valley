@@ -36,6 +36,8 @@ describe('why the game could not start', () => {
   const downloading = 'Downloading Mill Valley… 3 of 24 MB';
 
   it('blames the download for a download that failed, came short or came damaged', () => {
+    // A map from another version than the code (a deploy just happened): reload, not the connection.
+    expect(startupFailure(new Error('Map version: 123 bytes, expected 456'), 'Downloading Mill Valley… 20 of 24 MB')).toBe('The game has just been updated. Try again to load the new version.');
     const message = 'Couldn’t download the map. Check your connection and try again.';
     expect(startupFailure(new TypeError('Failed to fetch'), 'Loading Mill Valley…')).toBe(message);
     expect(startupFailure(new TypeError('Load failed'), downloading)).toBe(message);

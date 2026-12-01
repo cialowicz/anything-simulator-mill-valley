@@ -2,6 +2,7 @@
 // its seat. A duplicated tab copies that storage, token and all, and the two tabs would take
 // each other's seat in turn; so each tab asks the others (on a BroadcastChannel) whether its
 // token is taken, and one that is makes itself a fresh one. See specs/31-multiplayer.md.
+import { saveKeys } from '../gameplay/saves';
 
 interface StorageLike {
   getItem(key: string): string | null;
@@ -10,7 +11,7 @@ interface StorageLike {
 
 type Message = { t: 'mine?'; token: string } | { t: 'taken'; token: string };
 
-const key = 'anything-simulator:lobby-token';
+const key = saveKeys.lobbyToken.key;
 
 function fresh() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));

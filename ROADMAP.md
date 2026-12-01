@@ -295,6 +295,21 @@
   - [Traffic](specs/06-living-town.md#traffic) stops for deer, monsters and loose horses in the road instead of driving through them.
   - [Traffic](specs/06-living-town.md#traffic) gives you right of way at junctions and doesn't change lanes into you: left-turners no longer cut across you.
   - [CI](specs/00-project-scaffold.md) runs the multiplayer browser tests in their own job and splits the rest into five shards by test, so no shard takes much longer than the others.
+  - [The story](specs/22-story.md#the-missions): Hold the Line starts when Coach Sam warns you, not as you arrive, and fast travel during a fight brings your armed car along.
+  - [The sergeant's missions](specs/42-jobs.md#the-sergeants-missions): a lost one can be tried again, and only your own car on the spot wins Roadblock.
+  - [Police](specs/32-wanted.md#pull-over) don't pull you over for speeding on a job, a mission, or with your siren on; and a knockout mid-fight now wakes you at the fight in the browser too, not just in tests.
+  - [E](specs/08-player-and-carjacking.md#what-e-does) and its prompt read one list, so the prompt always names what E will do (on horseback beside a shop it said haircut, and E got you off).
+  - [Shots](specs/18-weapons.md) stop at poles and tree trunks at any range, not only within 20 m.
+  - The [third-person camera](specs/01-browser-prototype.md#camera-and-mouse) comes in smoothly near walls instead of in 27 cm jumps, and eases back out on foot.
+  - [Your save](specs/41-menus.md#your-save): every saved key is the game's own, listed in one place; the tamed horses' unprefixed key moved.
+  - [Back up and restore your save](specs/41-menus.md#your-save) from Settings, or start over; the game also asks the browser to keep its data.
+  - [Loading](specs/41-menus.md#loading) asks for the map by its version, and an old page after a deploy says to try again instead of reading a map it wasn't built for.
+  - [Blasts](specs/36-explosions.md#blast-damage) roll light vehicles over away from them, not just shove them.
+  - [Crashed aircraft](specs/05-flight.md#take-off-landing-and-crashes) fall and tumble as wrecks instead of freezing in mid-air.
+  - [Traffic cars](specs/07-low-poly-look.md) steer their front wheels, lean in turns and dip under braking, instead of moving as rigid blocks.
+  - [Crash damage](specs/14-car-damage.md#condition) for aircraft and boats too, and a mid-air collision brings both aircraft down.
+  - [The first visit](specs/41-menus.md#the-first-visit): the menu mentions the story, and a first visit offers the story, jobs or just exploring.
+  - [Touch players](specs/30-touch-controls.md#the-first-time) get a one-time tip on the controls, and the Controls tab shows the touch controls.
 
 ## In progress
 

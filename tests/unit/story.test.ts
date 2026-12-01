@@ -233,10 +233,16 @@ describe('the missions', () => {
     expect(story.progress.step).toBe('defend');
   });
 
-  it('starts the wave near the school; three monsters reaching it restart it; defeating all twelve wins', () => {
+  it('starts the wave once you talk to Coach Sam; three monsters reaching it restart it; defeating all twelve wins', () => {
     const { game, story, monsters, messages } = setup('defend');
     go(game, 880, 0);
+    run(game, 0.5);
+    // Arriving isn't enough: Coach Sam tells you what's coming first (finding 7.15).
+    expect(monsters.monsters.filter((m) => m.tag === 'wave')).toHaveLength(0);
+    expect(story.objective(game).text).toMatch(/Talk to Coach Sam/);
+    story.finishTalk('coach', game);
     run(game, 0.2);
+    expect(story.objective(game).text).toMatch(/Stop the monsters/);
     const wave = () => monsters.monsters.filter((m) => m.tag === 'wave' && m.state !== 'defeated');
     expect(wave()).toHaveLength(storyRules.wave.size);
     expect(monsters.options.safe[1].radius).toBe(storyRules.wave.yard);
@@ -318,6 +324,37 @@ describe('checkpoints', () => {
     go(ranger.game, 2000, 0);
     knockOut(ranger.game);
     expect(Math.hypot(ranger.game.walker.x - 0, ranger.game.walker.z + 200)).toBeLessThan(6);
+  });
+
+  // Continue and fast travel set you down at the school on foot, the armed car left behind (finding 7.15).
+  it('brings your armed car along when you fast-travel to a fight, but not between the fights', () => {
+    for (const step of ['defend', 'nest', 'scout'] as const) {
+      const { game } = setup(step);
+      Object.assign(game.walker, game.entryPoint('maluch', -1));
+      game.interact();
+      const e = game.entry('maluch')!;
+      e.loadout = { weapon: 'guns', ram: false, armor: false, ammo: 100 };
+      run(game, 0.2);
+      game.interact();
+      expect(game.mode).toBe('foot');
+      expect(game.travel({ x: 990, z: 60, yaw: 0 })).toBe(true);
+      run(game, 0.2);
+      const at = e.physics.body.position;
+      const away = Math.hypot(at.x - game.walker.x, at.z - game.walker.z);
+      if (step === 'scout') expect(away, step).toBeGreaterThan(500);
+      else expect(away, step).toBeLessThan(6);
+    }
+  });
+
+  it('leaves an unarmed car where it was', () => {
+    const { game } = setup('defend');
+    Object.assign(game.walker, game.entryPoint('maluch', -1));
+    game.interact();
+    run(game, 0.2);
+    game.interact();
+    game.travel({ x: 990, z: 60, yaw: 0 });
+    const at = game.entry('maluch')!.physics.body.position;
+    expect(Math.hypot(at.x - game.walker.x, at.z - game.walker.z)).toBeGreaterThan(500);
   });
 
   it('wakes you at the start as usual between the fights', () => {

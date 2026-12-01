@@ -2,7 +2,7 @@ import { horseRules } from '../gameplay/horses';
 import { onIsland } from '../world/mesozoic';
 import { climbText, distanceText, feetPerMeter, heightText, speedText } from '../gameplay/units';
 import { jetpackRules } from '../gameplay/jetpack';
-import type { Simulation } from '../gameplay/simulation';
+import type { EAction, Simulation } from '../gameplay/simulation';
 import { closestOnSegment, type MillValley } from '../world/map';
 import { MapEdgeTags } from './edge-tags';
 import { MAP_METERS_PER_PIXEL as METERS_PER_PIXEL, MapPictures } from './map-tiles';
@@ -160,6 +160,41 @@ export function createHud(
     const wild = horses.wildNear(w.x, w.z, 20);
     if (wild?.state === 'wary') return `${wild.name} is nervous · stand still or hold C`;
     return wild && wild.state !== 'bolt' && !w.sneaking && !game.nearby() ? `${wild.name} is wild · hold C to creep up` : '';
+  }
+
+  /** What the prompt calls E's action on foot. */
+  function eLabel(a: EAction): string {
+    switch (a.kind) {
+      case 'chute':
+        return 'E · Open the parachute';
+      case 'getOff': {
+        const ride = game.horses!.riding!;
+        return game.horses!.struggle ? `Space · Soothe ${ride.name}! · E jump off` : Math.abs(ride.speed) <= horseRules.getOff ? 'E · Get off' : '';
+      }
+      case 'leaveShelter':
+        return a.hut ? 'E · Come out' : 'E · Climb down';
+      case 'helpUp':
+        return `E · Help ${a.name} up`;
+      case 'park':
+        return 'E · ' + a.label;
+      case 'shelter':
+        return a.hut ? 'E · Hide in the ranger hut' : 'E · Climb the watchtower';
+      case 'talk':
+        return 'E · Talk to ' + a.name;
+      case 'pack':
+        return 'E · Strap on the jet pack';
+      case 'visit':
+        return (a.spot.kind === 'barber' ? 'E · Get a haircut at ' : 'E · Try on clothes at ') + shopTitle(a.spot);
+      case 'mount':
+        return game.horses!.wild(a.horse) ? `E · Swing up onto ${a.horse.name}` : `E · Ride ${a.horse.name}`;
+      case 'feed':
+        return 'E · Feed the brachiosaurus';
+      case 'target':
+        if (a.id.startsWith('officer:'))
+          return game.police?.officers.find((o) => 'officer:' + o.id === a.id)?.recruit != null ? `E · Send ${game.targetName(a.id)} back to the station` : `E · Ask ${game.targetName(a.id)} to come along`;
+        return (a.id.startsWith('npc:') ? 'E · Take the ' : 'E · Enter ') + game.targetName(a.id);
+    }
+    return '';
   }
 
   function text() {
@@ -355,35 +390,24 @@ export function createHud(
       (breath.firstElementChild as HTMLElement).style.width = Math.round((game.breath / 25) * 100) + '%';
       breath.setAttribute('aria-valuenow', String(Math.round(game.breath)));
     }
-    const nearby = game.nearby();
     let prompt = game.notice;
     if (!prompt) {
-      const spot = c ? undefined : game.nearbySpot();
-      const talk = c ? undefined : game.talkTarget();
-      // Co-op: down and waiting for a friend, helping one up, or one lying within reach.
-      const friend = game.helpUp?.offer();
+      // On foot, the prompt names what E will do: the same decision the key makes (finding 4.22).
+      const act = c ? null : game.eAction();
+      // Co-op: down and waiting for a friend, or helping one up.
       if (game.helpUp?.waiting()) prompt = `Waiting for a friend to help you up · ${Math.ceil(game.helpUp.waitLeft())} s · Space to wake up downtown`;
       else if (game.helpUp?.helping) prompt = `Helping ${game.helpUp.helping.name} up…`;
-      else if (friend) prompt = `E · Help ${friend.name} up`;
       else if (sky) prompt = sky.opened ? 'A/D turn · W faster · S slower' : 'E · Open the parachute';
-      // Mesozoic Mountain's story, then its shelters (specs/45-mesozoic-mountain.md).
-      else if (!game.shelter && game.parkOffer?.()) prompt = 'E · ' + game.parkOffer!();
-      else if (game.shelter) prompt = game.shelter.kind === 'hut' ? 'E · Come out' : 'E · Climb down';
-      else if (!c && game.shelterNear()) prompt = game.shelterNear()!.kind === 'hut' ? 'E · Hide in the ranger hut' : 'E · Climb the watchtower';
-      else if (talk) prompt = 'E · Talk to ' + talk.name;
-      else if (!c && !nearby && game.walker && game.dinos?.feedable(game.walker.x, game.walker.z)) prompt = 'E · Feed the brachiosaurus';
-      else if (spot) prompt = (spot.kind === 'barber' ? 'E · Get a haircut at ' : 'E · Try on clothes at ') + shopTitle(spot);
+      else if (act) prompt = eLabel(act);
       else if (game.passenger) prompt = 'E · Get out';
-      else if (ride) prompt = game.horses!.struggle ? `Space · Soothe ${ride.name}! · E jump off` : Math.abs(ride.speed) <= horseRules.getOff ? 'E · Get off' : '';
       else if (!c && horseHint()) prompt = horseHint();
-      else if (!c && !nearby && game.canClimb) prompt = 'Space · Climb out';
-      else if (!c && nearby?.startsWith('officer:'))
-        prompt = game.police?.officers.find((o) => 'officer:' + o.id === nearby)?.recruit != null ? `E · Send ${game.targetName(nearby)} back to the station` : `E · Ask ${game.targetName(nearby)} to come along`;
-      else if (jet && jet.pack.fuel < 0.999 && !nearby && game.rackNear() !== null) prompt = 'G · Hang it on the rack';
+      else if (!c && game.canClimb) prompt = 'Space · Climb out';
+      else if (jet && jet.pack.fuel < 0.999 && game.rackNear() !== null) prompt = 'G · Hang it on the rack';
       else if (jet && !game.walker.jet && self.retry()) prompt = 'R · Fly again';
       else if (jet && jet.pack.fuel < jetpackRules.low) prompt = jet.pack.fuel > 0 ? '⚠ Fuel low' : '⚠ Out of fuel';
-      else if (!c && game.packNear() !== null) prompt = 'E · Strap on the jet pack';
-      else if (!c) prompt = nearby ? (nearby.startsWith('npc:') ? 'E · Take the ' : 'E · Enter ') + game.targetName(nearby) : '';
+      else if (!c) prompt = '';
+      // Driving through Mesozoic Mountain: a flare out of the window.
+      else if (game.parkOffer?.()) prompt = 'E · ' + game.parkOffer!();
       else if (c.burning !== undefined) prompt = '🔥 On fire! Get out · E';
       else if (c.burnt) prompt = 'Burnt out · Delete to tow';
       else if (game.car && self.retry()) prompt = 'R · Race again';

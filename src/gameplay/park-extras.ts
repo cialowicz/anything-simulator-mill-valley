@@ -5,6 +5,7 @@ import type { Point } from '../world/map';
 import { storySpots, type MesozoicPark } from '../world/mesozoic';
 import { dinoSpecies, type DinoSpecies } from '../world/models/dinosaurs';
 import type { Dino } from './dinosaurs';
+import { saveKeys } from './saves';
 
 export const guide: Record<DinoSpecies, { name: string; fact: string }> = {
   brachio: { name: 'Brachiosaurus', fact: 'Longer front legs and a high neck let it browse treetops 12 m up.' },
@@ -19,7 +20,7 @@ export const guide: Record<DinoSpecies, { name: string; fact: string }> = {
 };
 
 export const extraRules = {
-  key: 'anything-simulator.park.v1',
+  key: saveKeys.park.key,
   /** Seen within this; photographed within this and this far off your view (cos of 25°), m. */
   see: 40,
   photo: 60,

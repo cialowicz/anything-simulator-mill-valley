@@ -217,3 +217,59 @@ describe('broken glass', () => {
     expect(positions[w.start * 3]).toBeCloseTo(m.body.positions[w.start * 3], 5);
   });
 });
+
+// Only cars took collision damage: ramming a Cessna or a mid-air collision did nothing, and
+// boats never took any (finding 4.18).
+describe('crashes in everything', () => {
+  it('dents a parked Cessna a car drives into, as it would a car', () => {
+    const game = testGame({}, [
+      { id: 'maluch', model: 'maluch', x: 0, z: 0, yaw: 0 },
+      { id: 'plane', model: 'plane', x: 0, z: -25, yaw: Math.PI / 2 },
+    ]);
+    game.resume();
+    Object.assign(game.walker, game.entryPoint('maluch', -1));
+    game.interact();
+    const body = game.car!.body;
+    body.velocity = body.forward.scale(14);
+    hold(game, [], 3);
+    expect(game.entry('plane')!.condition).toBeLessThan(95);
+  });
+
+  it('crashes and wears both aircraft in a mid-air collision', () => {
+    const game = testGame({}, [
+      { id: 'a', model: 'plane', x: 0, z: 0, yaw: 0 },
+      { id: 'b', model: 'plane', x: 0, z: -60, yaw: Math.PI },
+    ]);
+    game.resume();
+    const fly = (id: string, z: number, vz: number) => {
+      const p = game.entry(id)!.physics as import('../../src/physics/plane').Plane;
+      p.body.wake();
+      p.body.position = new V3(0, 300, z);
+      p.body.velocity = new V3(0, 0, vz);
+      p.airborne = true;
+      p.engine = 0.7;
+      p.driven = true;
+      return p;
+    };
+    const a = fly('a', 0, -40),
+      b = fly('b', -60, 40);
+    hold(game, [], 1.2);
+    expect(a.crashed).toBe(true);
+    expect(b.crashed).toBe(true);
+    expect(game.entry('a')!.condition).toBeLessThan(80);
+    expect(game.entry('b')!.condition).toBeLessThan(80);
+  });
+
+  it('wears a boat driven into a dock wall', () => {
+    const game = testGame({ height: () => -12, waterLevel: 0, surface: 'water', boxes: [[-20, -45, 20, -40, 3]] }, [{ id: 'boat', model: 'speedboat', x: 0, z: 0, yaw: 0 }]);
+    game.resume();
+    Object.assign(game.walker, game.entryPoint('boat', -1));
+    game.interact();
+    expect(game.mode).toBe('boat');
+    hold(game, [], 1);
+    const body = game.current!.physics.body;
+    body.velocity = body.forward.scale(14);
+    hold(game, [], 3);
+    expect(game.entry('boat')!.condition).toBeLessThan(95);
+  });
+});
