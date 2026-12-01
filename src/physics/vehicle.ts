@@ -247,6 +247,8 @@ export abstract class Vehicle {
   driven = false;
   /** Its tires (specs/48-seasons.md#snow-tires-and-chains): standard unless fitted otherwise. */
   tires: Tires = 'standard';
+  /** Rides on top of powder, with no drag from its depth (a snowmobile). */
+  protected floatsOnSnow = false;
   /** Strongest impact this step, m/s, as the speed change it forced on this vehicle: for damage and hurt. */
   impact = 0;
   /** Strongest closing speed of a crash this step, m/s, however it was shared: how loud it was. */
@@ -364,7 +366,7 @@ export abstract class Vehicle {
     this.wheels.forEach((w, i) => {
       const input = this.wheelInput(w, i);
       w.tires = this.tires;
-      w.update(this.body, world, dt, input.drive, input.brake, input.locked, input.grip, rollingDragOn(w.surface, world.wetness ?? 0, w.snow), input.traction ?? true);
+      w.update(this.body, world, dt, input.drive, input.brake, input.locked, input.grip, rollingDragOn(w.surface, world.wetness ?? 0, this.floatsOnSnow ? null : w.snow), input.traction ?? true);
     });
     this.groundHull(world);
     this.floatInWater(world);

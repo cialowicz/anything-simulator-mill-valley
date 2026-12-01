@@ -29,6 +29,7 @@ export type CarStyle =
   | 'fireEngine'
   | 'bus'
   | 'schoolBus'
+  | 'snowmobile'
   | BikeStyle;
 
 /** Two-wheelers: bicycles, then motorcycles. */
@@ -422,7 +423,7 @@ export function postureOf(style: CarStyle | BoatStyle | 'gyro'): Posture {
   if (boatStyles.includes(style as BoatStyle)) return boatPosture(style as BoatStyle);
   // Seated upright at the wheel, as at a boat's helm, or in a gyrocopter's open seat.
   if (style === 'webcar' || style === 'gyro') return 'cruiser';
-  return style === 'scooter' ? 'scooter' : style === 'dirtBike' ? 'dirt' : style === 'sportBike' ? 'sport' : style === 'cruiser' ? 'cruiser' : 'bicycle';
+  return style === 'scooter' ? 'scooter' : style === 'dirtBike' || style === 'snowmobile' ? 'dirt' : style === 'sportBike' ? 'sport' : style === 'cruiser' ? 'cruiser' : 'bicycle';
 }
 
 /**
@@ -1059,6 +1060,42 @@ export const specs = withoutPrototype({
     steer: 0.42,
     seats: 2,
   }),
+  // Winter's snowmobile (specs/48-seasons.md#snowmobiles): two seats astride, a track behind and
+  // steering skis in front. It floats on powder and grips like snow tires on snow and ice, but
+  // scrapes along bare ground. Only out in winter.
+  snowmobile: {
+    ...car('snowmobile', {
+      name: 'Snowmobile',
+      paint: 0xd8322a,
+      length: 3.2,
+      width: 1.15,
+      // To the top of its safety flag's whip.
+      height: 1.75,
+      wheelbase: 2.0,
+      track: 1.0,
+      wheelRadius: 0.2,
+      wheelWidth: 0.3,
+      frontOverhang: 0.45,
+      clearance: 0.3,
+      mass: 280,
+      power: 67000,
+      // The track drives the whole length of it, and its studs bite far better than tires.
+      drive: 'all',
+      cgHeight: 0.45,
+      cgBehind: 0.15,
+      springHz: 1.7,
+      travel: 0.2,
+      damping: 0.45,
+      grip: 1.6,
+      cornering: 0.75,
+      topSpeed: 30,
+      steer: 0.45,
+      seat: 0.82,
+      seats: 2,
+    }),
+    open: true,
+    eye: [0, 1.58, 0.2],
+  },
   humvee: car('humvee', {
     name: 'Humvee',
     paint: 0x5d6a3a,

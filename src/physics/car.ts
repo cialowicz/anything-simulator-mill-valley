@@ -38,6 +38,8 @@ export const reverse = { top: 9, pull: 0.4 };
 /** Loose ground, where cars slide: dirt, grass, sand and mud. */
 /** Chains: they cap a car at 50 km/h. */
 export const chainRules = { top: 50 / 3.6 };
+/** A snowmobile off the snow: no faster than `bare` m/s, grinding (drag per m/s of speed, per kg). */
+export const snowmobileRules = { bare: 6, grind: 0.6 };
 
 const loose = (surface: string) => surface !== 'pavement' && surface !== 'water';
 /** Loose under a tire: off the pavement, or in snow or slush (not on ice), where all-wheel drive and knobby tires help. */
@@ -116,11 +118,23 @@ export class Car extends Vehicle {
     this.bottom = spec.clearance;
     this.top = spec.height;
     this.drag = spec.power / spec.topSpeed ** 3;
+    // A snowmobile's skis and track grip like snow tires and float on powder (specs/48-seasons.md#snowmobiles).
+    if (spec.style === 'snowmobile') {
+      this.tires = 'snow';
+      this.floatsOnSnow = true;
+    }
     // Bikes brake only as hard as they can without lifting the rear wheel.
     const stoppie = (0.75 * spec.mass * gravity * (spec.wheelbase / 2 + spec.cgBehind)) / spec.cgHeight;
     this.brakeForce = spec.bike ? Math.min(spec.mass * gravity * 1.3, stoppie) : spec.mass * gravity * 1.3;
     this.wheelieLimit = (0.8 * spec.mass * gravity * (spec.wheelbase / 2 - spec.cgBehind)) / spec.cgHeight;
     this.frontShare = spec.grip;
+  }
+
+  /** A snowmobile with none of its runners on snow or ice: scraping over bare ground. */
+  private scraping() {
+    if (!this.floatsOnSnow) return false;
+    const down = this.wheels.filter((w) => w.contact);
+    return down.length > 0 && !down.some((w) => w.snow !== null || w.surface === 'ice');
   }
 
   protected wheelInput(wheel: Wheel) {
@@ -138,7 +152,8 @@ export class Car extends Vehicle {
       const ease = spec.bike === 'motorcycle' ? clamp((1 - 0.9 * this.cornering) / 0.8, 0.1, 1) : 1;
       const limit = spec.bike ? this.wheelieLimit * ease : Infinity;
       // Chains slap above 50 km/h: the engine won't push on past it (specs/48-seasons.md#snow-tires-and-chains).
-      const chained = this.tires === 'chains' && speed > chainRules.top ? 0 : 1;
+      // A snowmobile off the snow scrapes along no faster than 6 m/s.
+      const chained = (this.tires === 'chains' && speed > chainRules.top) || (this.scraping() && speed > snowmobileRules.bare) ? 0 : 1;
       if (controls.throttle >= 0) drive = (controls.throttle * Math.min(available, limit) * chained) / drivenCount;
       else {
         // Reverse gear: gentler than first, easing off over the last 1.5 m/s to its top speed.
@@ -251,7 +266,9 @@ export class Car extends Vehicle {
     // Snow deeper than the car is high drags on its belly (specs/48-seasons.md#grip): a low car bogs down.
     const snow = Math.max(0, ...this.wheels.map((w) => (w.contact && w.snow ? w.snow.depth : 0)));
     const flat = Math.hypot(v.x, v.z);
-    if (snow > spec.clearance && flat > 0.05) {
+    // A snowmobile on bare ground grinds along on its skis and track.
+    if (this.scraping() && flat > 0.05) body.applyForce(new V3(-v.x, 0, -v.z).scale(spec.mass * snowmobileRules.grind));
+    if (snow > spec.clearance && flat > 0.05 && !this.floatsOnSnow) {
       const pull = (spec.mass * gravity * bellyDrag(snow, spec.clearance) * Math.min(1, flat / 3)) / flat;
       body.applyForce(new V3(-v.x * pull, 0, -v.z * pull));
     }

@@ -1800,6 +1800,14 @@ export class Simulation {
     return this.elsewhere.has(id);
   }
 
+  /** Parks a vehicle at `spot` that the fleet doesn't hold: winter's snowmobiles. Null if its id is taken. */
+  parkExtra(spot: ParkingSpot): VehicleEntry | null {
+    if (this.byId.has(spot.id)) return null;
+    const e = this.build(spot);
+    this.addVehicle(e);
+    return e;
+  }
+
   /** A vehicle that isn't one of the fleet's, such as a police cruiser in a chase. */
   addVehicle(e: VehicleEntry) {
     this.vehicles.push(e);

@@ -5,7 +5,7 @@ import { parseMap, type MapJson } from '../../src/world/map';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { marinas } from '../../src/gameplay/marinas';
 import { iceFor } from '../../src/gameplay/ice';
-import { gearRacks, winterGearRules } from '../../src/gameplay/winter-gear';
+import { gearRacks, snowmobileSpots, winterGearRules } from '../../src/gameplay/winter-gear';
 import type { Simulation } from '../../src/gameplay/simulation';
 import { hold, testGame } from './helpers';
 import { readTerrain } from './map-files';
@@ -112,5 +112,25 @@ describe('the racks', () => {
       for (let dz = -150; dz <= 150; dz += 5) for (let dx = -150; dx <= 150; dx += 5) if (ice.frozen(r.x + dx, r.z + dz)) nearest = Math.min(nearest, Math.hypot(dx, dz));
       expect(nearest, r.name).toBeLessThan(100);
     }
+  });
+});
+
+describe("winter's snowmobiles", () => {
+  const spots = snowmobileSpots(world);
+  it('park two at East Peak, two at Pantoll and one at Bayfront Park, off the road on dry, level ground', () => {
+    expect(spots.map((s) => s.id.replace(/-\d$/, ''))).toEqual(['snowmobile-east-peak', 'snowmobile-east-peak', 'snowmobile-pantoll', 'snowmobile-pantoll', 'snowmobile-bayfront-park']);
+    for (const s of spots) {
+      expect(world.roadAt(s.x, s.z)).toBeUndefined();
+      expect(world.buildingNear(s.x, s.z, 1)).toBe(false);
+      expect(world.terrain.heightAt(s.x, s.z)).toBeGreaterThan(world.waterLevel + 0.5);
+      if (!s.id.includes("bayfront")) expect(world.streetNear(s.x, s.z, 75)).toBeDefined();
+    }
+  });
+
+  it('can be parked into a game and only once', () => {
+    const game = testGame();
+    const e = game.parkExtra({ id: 'snowmobile-x', model: 'snowmobile', x: 5, z: 5, yaw: 0 });
+    expect(e?.spec.name).toBe('Snowmobile');
+    expect(game.parkExtra({ id: 'snowmobile-x', model: 'snowmobile', x: 5, z: 5, yaw: 0 })).toBeNull();
   });
 });

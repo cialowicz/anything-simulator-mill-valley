@@ -155,3 +155,30 @@ describe('snow tires and chains in the garage', () => {
     expect(car.body.velocity.length()).toBeGreaterThan(chainRules.top - 2);
   });
 });
+
+describe('the snowmobile (specs/48-seasons.md#snowmobiles)', () => {
+  const run = (world: PhysicsWorld, seconds = 12) => {
+    const car = new Car(spec('snowmobile'));
+    car.place(world, 0, 0, 0);
+    car.body.wake();
+    car.controls = { ...idle, throttle: 1 };
+    for (let t = 0; t < seconds; t += dt) car.step(dt, world);
+    return car.body.velocity.length();
+  };
+
+  it('reaches 25 m/s over 60 cm of powder, floating on it', () => {
+    expect(run(snowy(on('powder', 0.6)))).toBeGreaterThan(25);
+  });
+
+  it('scrapes along bare pavement no faster than 6 m/s', () => {
+    expect(run(flatWorld())).toBeLessThanOrEqual(6.3);
+    // On ice it's still pulling hard after 12 s.
+    expect(run(flatWorld({ snow: on('ice') }))).toBeGreaterThan(15);
+  });
+
+  it('weighs 280 kg, seats two, and keeps its own runners', () => {
+    expect(specs.snowmobile).toMatchObject({ kind: 'car', mass: 280, seats: 2, topSpeed: 30 });
+    expect(new Car(spec('snowmobile')).tires).toBe('snow');
+    expect(takesTires(specs.snowmobile)).toBe(false);
+  });
+});

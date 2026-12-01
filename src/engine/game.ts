@@ -116,7 +116,7 @@ import { Snowfall } from './snowfall';
 import { snowGround, snowShare, snowUnder } from '../gameplay/snow';
 import { IceWatch, iceFor, type IceField, type OnIce } from '../gameplay/ice';
 import { marinas } from '../gameplay/marinas';
-import { gearRacks, type GearRack } from '../gameplay/winter-gear';
+import { gearRacks, snowmobileSpots, type GearRack } from '../gameplay/winter-gear';
 import { WinterGearRenderer } from './winter-gear-actors';
 import { Ripples, exposureAt, oceanField, pacificEdge, seaSurface, swellSet, waveSet, type Sea } from '../gameplay/water';
 import { Wakes, wakeRules } from '../gameplay/wakes';
@@ -547,6 +547,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const winterGear = new WinterGearRenderer(app, game);
   /** Winter's gear racks, placed the first time winter comes. */
   let racks: GearRack[] | null = null;
+  let sledSpots: ReturnType<typeof snowmobileSpots> | null = null,
+    sledsOut = false;
   wanted.onBusted = () => {
     activities.quit(game, 'Busted!');
     // Officers who were with you go back to the station.
@@ -2164,6 +2166,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     else if (game.gearRacks.length) {
       game.gearRacks = [];
       game.gear = null;
+    }
+    // Snowmobiles come out in winter and go home in summer (but not from under you).
+    if (winter && !sledsOut && !game.shared) {
+      sledsOut = true;
+      for (const s of (sledSpots ??= snowmobileSpots(world))) game.parkExtra(s);
+    } else if (!winter && sledsOut) {
+      sledsOut = false;
+      for (const e of game.vehicles.filter((e) => e.model === 'snowmobile' && e.id !== game.mode)) game.dropVehicle(e);
     }
     if (!game.paused) {
       wetness.step(dt, weather.rain);

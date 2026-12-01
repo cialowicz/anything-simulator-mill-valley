@@ -8,7 +8,8 @@ import { vi } from 'vitest';
 import { testGame } from './helpers';
 
 const dt = 1 / 120;
-const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car');
+// The snowmobile only runs on snow and ice (specs/48-seasons.md#snowmobiles): it's tested there, in surface-grip.test.ts.
+const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && s.style !== 'snowmobile');
 const idle: CarControls = { throttle: 0, brake: 0, steer: 0, handbrake: false };
 
 function drive(car: Car, world: PhysicsWorld, seconds: number, controls: Partial<CarControls> = {}) {
@@ -730,7 +731,7 @@ describe('bumpy roads', () => {
 });
 
 describe('trucks', () => {
-  const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !s.bike);
+  const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !s.bike && s.style !== 'snowmobile');
   const trucks = [specs.offroad, specs.pickup, specs.suv] as CarSpec[];
   // Among the town's cars: the military's Humvee and tank, and the buses, are built bigger still.
   const town = cars.filter((c) => !c.turret && c.style !== 'bus' && c.style !== 'schoolBus');
