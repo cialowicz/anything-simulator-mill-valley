@@ -150,3 +150,24 @@ test('parachute onto a downtown roof: you land on top of the building, not insid
   expect(landed.y).toBeGreaterThan(landed.ground + 3);
   await page.screenshot({ path: test.info().outputPath('rooftop.png') });
 });
+
+test('coming down fast sideways without a canopy tumbles and hurts you, as jumping out of a car does', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 300);
+  // Just above the street at Lytton Square, skimming along at 15 m/s with no parachute.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const w = game.walker;
+    const vx = -Math.sin(w.yaw) * 15,
+      vz = -Math.cos(w.yaw) * 15;
+    Object.assign(w, { y: w.y + 1.5, vy: -3, airborne: true, fall: { vx, vz, opened: false, open: 0 } });
+  });
+  await advanceTime(page, 1200);
+  const after = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    return { health: game.health, tumbled: game.walker.tumble !== null };
+  });
+  expect(after.health).toBeLessThan(60);
+  expect(after.tumbled).toBe(true);
+});

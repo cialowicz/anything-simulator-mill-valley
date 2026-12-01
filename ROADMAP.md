@@ -268,6 +268,7 @@
   - [On a touch screen](specs/30-touch-controls.md#what-people-say) Chief Ruiz, Jo, Lou Fontaine and the jet pack course name the buttons instead of keys and the mouse.
   - [The Activities tab](specs/46-activities-tab.md) counts the wild horses you've tamed, and lists golden acorns and discoveries with how many you've found; Jo no longer calls smashed crates delivered.
   - [Ground shadows](specs/35-graphics.md#ground-shadows) on Low, which iPads start on: soft ovals under people, vehicles and animals, so nothing floats where there's no shadow map.
+  - [Bailing out low and fast](specs/27-cargo-plane.md) hurts: the ground is as hard sideways as from above, as when you jump out of a moving car.
 
 ## In progress
 
