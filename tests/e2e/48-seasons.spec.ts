@@ -66,3 +66,49 @@ test('winter covers the hills in snow, names its weather, and summer melts it', 
   await openSettings(page);
   await expect(page.getByLabel('Weather').locator('option')).toHaveText(['Changing', 'Clear', 'Windy', 'Stormy']);
 });
+
+type Skater = {
+  game: {
+    walker: { x: number; z: number; yaw: number; slide?: { vx: number; vz: number } | null };
+    gear: { kind: string } | null;
+    gearRacks: { x: number; z: number; yaw: number }[];
+    surface: string;
+  };
+};
+const skater = (page: Page) =>
+  page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Skater }).simulator;
+    const v = game.walker.slide;
+    return { gear: game.gear?.kind ?? null, surface: game.surface, speed: v ? Math.hypot(v.vx, v.vz) : 0 };
+  });
+
+test('in winter you take skates at Bayfront Park and skate out on the frozen bay', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await choose(page, 'Season', 'winter');
+  // The Activities tab's row takes you to the rack.
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Activities' }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Activities' });
+  await expect(panel.getByRole('listitem').filter({ hasText: 'Ice skating · Bayfront Park' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Go: Ice skating · Bayfront Park' }).click();
+  await expect(page.locator('#menu')).toBeHidden();
+  await advanceTime(page, 600);
+  // E puts them on (the prompt may be showing a discovery first).
+  expect(await page.evaluate(() => (window as unknown as { simulator: { game: { eAction(): { kind: string; on?: boolean } | null } } }).simulator.game.eAction())).toMatchObject({ kind: 'gear', on: true });
+  await page.keyboard.press('e');
+  await advanceTime(page, 200);
+  expect((await skater(page)).gear).toBe('skates');
+  // Turn round to the water (the rack faces it) and stride out onto the ice.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Skater }).simulator;
+    game.walker.yaw = game.gearRacks[0].yaw + Math.PI;
+  });
+  await page.keyboard.down('w');
+  for (let i = 0; i < 60 && (await skater(page)).surface !== 'ice'; i++) await advanceTime(page, 100);
+  await advanceTime(page, 2500);
+  await page.keyboard.up('w');
+  const out = await skater(page);
+  expect(out.surface).toBe('ice');
+  expect(out.speed).toBeGreaterThan(3);
+});

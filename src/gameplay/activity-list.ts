@@ -384,7 +384,7 @@ export function activityList({ world, layout, activities, story, objective, plan
   const gearRows: ActivityRow[] = gearRacks(world)
     .filter((r) => r.kind !== 'skis')
     .map((r) => {
-      const front = { x: r.x + Math.sin(r.yaw) * 2.5, z: r.z + Math.cos(r.yaw) * 2.5 };
+      const front = { x: r.x + Math.sin(r.yaw) * 2, z: r.z + Math.cos(r.yaw) * 2 };
       return {
         id: `${r.kind}-${r.name.toLowerCase().replace(/[^a-z]+/g, '-')}`,
         name: `${r.kind === 'skates' ? 'Ice skating' : 'Snowshoes'} · ${r.name}`,
