@@ -116,6 +116,8 @@ import { Snowfall } from './snowfall';
 import { snowGround, snowShare, snowUnder } from '../gameplay/snow';
 import { IceWatch, iceFor, type IceField, type OnIce } from '../gameplay/ice';
 import { marinas } from '../gameplay/marinas';
+import { gearRacks, type GearRack } from '../gameplay/winter-gear';
+import { WinterGearRenderer } from './winter-gear-actors';
 import { Ripples, exposureAt, oceanField, pacificEdge, seaSurface, swellSet, waveSet, type Sea } from '../gameplay/water';
 import { Wakes, wakeRules } from '../gameplay/wakes';
 import { reefSpots, wreckSpot } from '../gameplay/sealife';
@@ -542,6 +544,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const challengeActors = new ChallengeRenderer(app, world, activities);
   // The jet pack's rack, and the pack on it or set down (specs/43-flight-challenges.md#the-jet-pack).
   const jetpackActors = new JetpackRenderer(app, game);
+  const winterGear = new WinterGearRenderer(app, game);
+  /** Winter's gear racks, placed the first time winter comes. */
+  let racks: GearRack[] | null = null;
   wanted.onBusted = () => {
     activities.quit(game, 'Busted!');
     // Officers who were with you go back to the station.
@@ -2153,6 +2158,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     world.ice = ice;
     if (ice !== iceShown) water.setIce((iceShown = ice));
     if (world.ice && iceWatch && !game.paused) watchIce(dt);
+    // Skates, snowshoes and skis on their racks in winter; in summer they're gone, and so is yours.
+    if (winter) game.gearRacks = racks ??= gearRacks(world);
+    else if (game.gearRacks.length) {
+      game.gearRacks = [];
+      game.gear = null;
+    }
     if (!game.paused) {
       wetness.step(dt, weather.rain);
       // The rain wets the ground the tires grip as well as the roads' look; in winter bare ground is always damp.
@@ -2203,6 +2214,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       spilled = left;
     } else if (left > spilled || !run) spilled = left;
     jetpackActors.update();
+    winterGear.update();
     showCard();
     fireActors.update(dt, eye);
     busStops.update(eye);

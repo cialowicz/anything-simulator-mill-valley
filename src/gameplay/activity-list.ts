@@ -13,6 +13,7 @@ import type { Layout } from './fleet';
 import { missionOrder } from './missions';
 import { characterIds, missionTitles, stepIds, storyRules, type Story } from './story';
 import { specs } from './vehicles';
+import { gearRacks } from './winter-gear';
 
 export type SectionId = 'story' | 'park' | 'flight' | 'boats' | 'trials' | 'jobs' | 'town';
 
@@ -86,7 +87,7 @@ type Point = { x: number; z: number };
 interface Sources {
   world: MillValley;
   layout: Layout;
-  activities: Pick<Activities, 'map' | 'progress'>;
+  activities: Pick<Activities, 'map' | 'progress' | 'season'>;
   story: Pick<Story, 'map' | 'progress'>;
   /** Where the story wants you now. */
   objective: () => Point | null;
@@ -377,6 +378,22 @@ export function activityList({ world, layout, activities, story, objective, plan
     );
   }
 
+  // Winter's racks (specs/48-seasons.md): skating on the bay and snowshoeing on the mountain,
+  // in winter only. Out of season the row says so.
+  const winterOnly = () => (activities.season === 'winter' ? '' : 'Winter');
+  const gearRows: ActivityRow[] = gearRacks(world)
+    .filter((r) => r.kind !== 'skis')
+    .map((r) => {
+      const front = { x: r.x + Math.sin(r.yaw) * 2.5, z: r.z + Math.cos(r.yaw) * 2.5 };
+      return {
+        id: `${r.kind}-${r.name.toLowerCase().replace(/[^a-z]+/g, '-')}`,
+        name: `${r.kind === 'skates' ? 'Ice skating' : 'Snowshoes'} · ${r.name}`,
+        status: winterOnly,
+        button: go,
+        go: () => facing(front, r),
+      };
+    });
+
   // Someone the map couldn't place is left far off it, and has no row.
   const givers = (section: SectionId) =>
     (Object.keys(giverRows) as GiverId[]).filter((id) => giverRows[id].section === section && map[id].x < 1e6).map(giverRow);
@@ -388,7 +405,7 @@ export function activityList({ world, layout, activities, story, objective, plan
     boats: givers('boats'),
     trials: trialRows,
     jobs: givers('jobs'),
-    town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces, ...findRows],
+    town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces, ...gearRows, ...findRows],
   };
   return (Object.keys(sectionText) as SectionId[]).map((id) => ({ id, ...sectionText[id], rows: rows[id] })).filter((s) => s.rows.length);
 }

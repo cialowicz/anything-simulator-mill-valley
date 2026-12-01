@@ -11,6 +11,7 @@ import { Plane, mouseAim } from '../physics/plane';
 import { Helicopter, heliRules } from '../physics/helicopter';
 import { Gyro } from '../physics/gyro';
 import { jetpackRules, jetpackStep, newPack, type JetPack } from './jetpack';
+import { gearNames, skate, slip, winterGearRules, type GearKind, type GearRack, type Slide } from './winter-gear';
 import { Boat } from '../physics/boat';
 import { gravity } from '../physics/rigid-body';
 import { Vehicle, type KinematicBox } from '../physics/vehicle';
@@ -155,8 +156,8 @@ export interface Tumble {
 }
 
 export interface Walker {
-  /** Wearing snowshoes (specs/48-seasons.md#clothes). */
-  snowshoes?: boolean;
+  /** Sliding on ice (specs/48-seasons.md#ice-skating): your velocity along it, or null off it. */
+  slide?: Slide | null;
   x: number;
   y: number;
   z: number;
@@ -390,6 +391,7 @@ export type EAction =
   | { kind: 'shelter'; at: { kind: 'hut' | 'tower'; i: number }; hut: boolean }
   | { kind: 'talk'; id: string; name: string }
   | { kind: 'pack'; rack: number | null }
+  | { kind: 'gear'; rack: number; gear: GearKind; on: boolean }
   | { kind: 'visit'; spot: Spot }
   | { kind: 'mount'; horse: Horse }
   | { kind: 'target'; id: string }
@@ -755,6 +757,7 @@ export class Simulation {
       grapple: null,
     };
     this.jetpack = layout.jetpackRacks?.length ? { worn: false, home: true, from: 0, at: null, pack: newPack() } : null;
+    this.gearRacks = [];
     this.vehicles = layout.vehicles.map((spot) => {
       const entry = this.build(spot);
       this.byId.set(spot.id, entry);
@@ -1302,6 +1305,12 @@ export class Simulation {
     // A jet pack within reach (specs/43-flight-challenges.md#the-jet-pack).
     const pack = this.packNear();
     if (pack) return { kind: 'pack', rack: pack.rack };
+    // Winter's racks: skates, snowshoes and skis (specs/48-seasons.md).
+    const rack = this.gearRackNear();
+    if (rack !== null) {
+      const r = this.gearRacks[rack];
+      return { kind: 'gear', rack, gear: r.kind, on: this.gear?.kind !== r.kind };
+    }
     const spot = this.nearbySpot();
     if (spot) return { kind: 'visit', spot };
     const horse = this.horseToMount();
@@ -1345,6 +1354,8 @@ export class Simulation {
           return this.onTalk?.(a.id);
         case 'pack':
           return this.strapOn(a.rack);
+        case 'gear':
+          return this.wearGear(a.on ? a.rack : null);
         case 'visit':
           return this.onVisit?.(a.spot);
         case 'mount':
@@ -2890,6 +2901,66 @@ export class Simulation {
   rackHolds(i: number) {
     const j = this.jetpack;
     return Boolean(j && (j.home || i !== j.from));
+  }
+
+  /** Winter's gear racks (specs/48-seasons.md): the game sets them in winter, none in summer. */
+  gearRacks: GearRack[];
+  /** The winter gear you wear, and the rack it's from. */
+  gear: { kind: GearKind; rack: number } | null = null;
+
+  /** The gear rack within reach of you on foot, or null. */
+  gearRackNear(): number | null {
+    if (this.mode !== 'foot' || this.walker.airborne || this.walker.swimming) return null;
+    const w = this.walker;
+    let best: number | null = null,
+      bd = winterGearRules.reach;
+    this.gearRacks.forEach((r, i) => {
+      const d = Math.hypot(r.x - w.x, r.z - w.z);
+      if (d <= bd) {
+        bd = d;
+        best = i;
+      }
+    });
+    return best;
+  }
+
+  /** Puts on the gear from rack `rack`, or with null puts back what you wear. */
+  wearGear(rack: number | null) {
+    if (rack === null) {
+      if (this.gear) this.message(`${gearNames[this.gear.kind][0].toUpperCase()}${gearNames[this.gear.kind].slice(1)} back on the rack`, 1.5);
+      this.gear = null;
+      return;
+    }
+    const r = this.gearRacks[rack];
+    if (this.jetpack?.worn) this.setPackDown();
+    this.gear = { kind: r.kind, rack };
+    this.message(
+      r.kind === 'skates' ? 'Skates on · W stride · A/D carve · S stop' : r.kind === 'snowshoes' ? 'Snowshoes on: deep snow won’t slow you' : 'Skis on · gravity does the rest · A/D carve · S snowplow',
+      3,
+    );
+  }
+
+  /** Your gear goes back to its rack once you're far from it, or when winter's over. */
+  private gearHome() {
+    const g = this.gear;
+    if (!g) return;
+    const r = this.gearRacks[g.rack];
+    if (!r || Math.hypot(r.x - this.active.x, r.z - this.active.z) > winterGearRules.home) this.gear = null;
+  }
+
+  /** On ice, on foot: the bay's, or icy ground. */
+  private onIce(w: Walker) {
+    if (w.swimming || w.airborne || w.vy !== 0) return false;
+    const hit = this.world.ground(w.x, w.z, w.y + 0.5);
+    return hit.surface === 'ice' || this.world.snowAt?.(w.x, w.z, hit.surface)?.condition === 'ice';
+  }
+
+  /** Your pace on the ground underfoot: slowed in deep snow (unless on snowshoes), and walking on skates off the ice. */
+  private footing(w: Walker) {
+    if (w.swimming || w.airborne) return 1;
+    if (this.gear?.kind === 'skates') return this.onIce(w) ? 1 : winterGearRules.skate.offIce;
+    if (!this.world.snowAt) return 1;
+    return footPace(this.world.snowAt(w.x, w.z, this.world.ground(w.x, w.z, w.y + 0.5).surface), this.gear?.kind === 'snowshoes');
   }
 
   /** The nearest rack within reach of you on foot, of those `wanted`, and how far it is; or null. */
@@ -4881,6 +4952,7 @@ export class Simulation {
     if (this.mode !== 'foot' && this.mode !== 'passenger') this.lastDrove = this.mode;
     this.time += dt;
     this.packHome();
+    this.gearHome();
     if (this.noticeTime > 0) {
       this.noticeTime -= dt;
       if (this.noticeTime <= 0) this.notice = '';
@@ -5782,12 +5854,27 @@ export class Simulation {
     const shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
     w.sneaking = keys.has('KeyC') && !w.swimming && !w.airborne;
     const pace =
-      ((w.underwater ? (shift ? breathRules.sprint : breathRules.swim) : w.swimming ? 2 : w.sneaking ? creepSpeed : shift ? this.body.run : this.body.walk) / length) *
-      (w.swimming || w.airborne || !this.world.snowAt ? 1 : footPace(this.world.snowAt(w.x, w.z, this.world.ground(w.x, w.z, w.y + 0.5).surface), !!w.snowshoes));
+      ((w.underwater ? (shift ? breathRules.sprint : breathRules.swim) : w.swimming ? 2 : w.sneaking ? creepSpeed : shift ? this.body.run : this.body.walk) / length) * this.footing(w);
     const s = Math.sin(w.yaw),
       c = Math.cos(w.yaw);
     let x = w.x + (right * c - forward * s) * pace * dt;
     let z = w.z + (-right * s - forward * c) * pace * dt;
+    // On ice you skate, or slip (specs/48-seasons.md#walking-and-running-in-snow, #ice-skating).
+    if (this.onIce(w)) {
+      const v = w.slide ?? { vx: 0, vz: 0 };
+      if (this.gear?.kind === 'skates') w.slide = skate(v, -s, -c, Math.max(0, forward), right, keys.has('KeyS'), dt);
+      else {
+        const step = slip(v, (x - w.x) / dt, (z - w.z) / dt, dt);
+        if (step.fall) {
+          w.slide = null;
+          this.tumble(new V3(v.vx, 1.5, v.vz), 'flop');
+          return;
+        }
+        w.slide = step.slide;
+      }
+      x = w.x + w.slide.vx * dt;
+      z = w.z + w.slide.vz * dt;
+    } else w.slide = null;
     if (this.lunge > 0) {
       // A claw swipe's lunge: a quick step forward.
       const step = (clawMoves.swipe.lunge / clawMoves.swipe.time) * Math.min(dt, this.lunge);

@@ -404,3 +404,15 @@ describe('fast travel', () => {
     expect(away()).toBeGreaterThan(30);
   });
 });
+
+describe('winter rows (specs/48-seasons.md)', () => {
+  it('list the skate and snowshoe racks, saying "Winter" out of season', () => {
+    const { activities, row } = setUp();
+    for (const id of ['skates-bayfront-park', 'skates-blackie-s-pasture', 'snowshoes-pantoll', 'snowshoes-mountain-home']) {
+      expect(row(id).status()).toBe('Winter');
+      expect(row(id).go({ x: 0, z: 0 })).not.toBeNull();
+    }
+    activities.season = 'winter';
+    expect(row('skates-bayfront-park').status()).toBe('');
+  });
+});

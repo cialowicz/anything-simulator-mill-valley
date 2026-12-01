@@ -8,6 +8,7 @@
 - no brush fires in winter, and Lytton Square's three redwoods (in both seasons)
 - winter's synthesized sounds: hail, the wind, the snowy hush, and footsteps in snow and on ice (made from noise until the recordings come)
 - the ice on Richardson Bay: solid, thin at its edge, breaking under heavy things, drawn by the bay's water shader
+- skating, slipping on ice on foot, and racks of skates and snowshoes, with rows on the Activities tab
 
 The game gets a second season: **winter**. Everything that exists today is **summer**, and summer stays exactly as it is. Winter covers Marin in snow, deep on Mt. Tamalpais and a dusting downtown. It freezes Richardson Bay from its mouth up to Mill Valley, and the creeks, makes the roads slippery, decorates Mill Valley and Tiburon, and brings snowmobiles, skis, skates, snowshoes, a snowplow and Santa.
 
@@ -196,21 +197,21 @@ Grip today is a table by surface (pavement, dirt, grass, sand, mud, water: `src/
 
 ## Ice skating
 
-- **Skate racks** stand on the shore at **Bayfront Park** in Mill Valley (about 2019, 1321) and **Blackie's Pasture** in Tiburon (about 5066, 1126), each by frozen ice. Taking skates works like a jet pack rack (`src/gameplay/jetpack.ts`): **E** puts them on, and putting them back or walking 400 m away returns them.
+- **Skate racks** stand on the shore at **Bayfront Park** in Mill Valley (about 2019, 1321) and **Blackie's Pasture** in Tiburon (about 5066, 1126), each by frozen ice: on the dry ground nearest the water from the place, 8 m back from it (Blackie's point is 150 m inland). **E** at a rack puts them on, **E** there again puts them back, and walking 400 m from the rack returns them. The racks (`src/gameplay/winter-gear.ts`) stand only in winter, and in summer any gear you wear goes home.
 - **On ice** you skate:
-  - **W** pushes off in strides up to 9 m/s, and you glide almost without slowing.
-  - **A**/**D** carve.
-  - **S** or **Space** is a hockey stop, with a spray of ice.
-  - **Jump** works as on foot.
+  - **W** pushes off in strides up to 8.8 m/s, and you glide almost without slowing (0.06 m/s² of loss).
+  - **A**/**D** carve, and the blades bring your way round to where you face.
+  - **S** is a hockey stop (5 m/s²).
+  - **Space** jumps as on foot.
 - **Off ice** you walk on your skates slowly (50%).
-- No challenge. It's for fun. A row on the Activities tab under its place.
+- No challenge. It's for fun. Each skate and snowshoe rack has a row under Around town on the Activities tab, which says "Winter" out of season.
 
 ## Clothes
 
 - **Snow camo** joins the character creator's camo choices (`camos` in `src/gameplay/character.ts`): white with grey and pale blue blotches.
 - **Winter wear** options for the character: a puffy jacket and a beanie, saved with your look.
 - **Townspeople** wear coats, beanies and scarves in winter. Their look is picked as now, with a winter layer over it.
-- **Snowshoes** come from racks at the trailheads and Mt. Tam's lots (the same racks as [skis](#skiing)). They're worn like skates.
+- **Snowshoes** come from racks at **Pantoll** (about −4973, 310) and **Mountain Home** (about −2524, −395). They're worn like skates.
 
 ## Cars in winter
 
