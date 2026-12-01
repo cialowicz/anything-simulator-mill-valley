@@ -73,6 +73,7 @@ import { CameraRig, nearClip } from './camera';
 import { NpcRenderer, PlayerVehicleActor, WalkerActor, headlightShadows } from './actors';
 import { WorldRenderer } from './world-render';
 import { GameClock, fogDistance, skyAt, nightVisionBrightness, nightVisionSky } from '../gameplay/sky';
+import { dayOf } from '../gameplay/seasons';
 import { moonlightDirection } from '../gameplay/night-sky';
 import { NightSkyRenderer } from './night-sky';
 import { PostEffects } from './post';
@@ -266,6 +267,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   moon.addComponent('light', { type: 'directional', intensity: 0, color: new Color(0.55, 0.65, 0.95), castShadows: false });
   app.root.addChild(moon);
   const clock = new GameClock();
+  // The season first, so a pinned Sunset holds the season's sunset (specs/48-seasons.md).
+  clock.season = settings.season;
   clock.setting = settings.time;
   /** Points a directional light's -y axis away from `toward` (the light comes from there). */
   const aim = (light: Entity, toward: { x: number; y: number; z: number }) => {
@@ -296,11 +299,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   const sealife = town.sealife;
   game.sealife = sealife;
-  let sky = skyAt(clock.hour);
+  let sky = skyAt(clock.hour, dayOf(clock.season));
   /** Looking through night vision goggles now (specs/16-character.md#night-vision). */
   let seeingNight = false;
   const applySky = () => {
-    sky = skyAt(clock.hour);
+    sky = skyAt(clock.hour, dayOf(clock.season));
     // Haze and rain gray the sky and dim the sun.
     const gray = (c: [number, number, number], k: number): [number, number, number] => {
       const l = (c[0] + c[1] + c[2]) / 3;
@@ -331,7 +334,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     document.body.style.setProperty('--nightvision-brightness', nightVisionBrightness(sky.daylight).toFixed(2));
     const d = sky.sunDirection;
     aim(sun, d);
-    aim(moon, moonlightDirection(clock.hour));
+    aim(moon, moonlightDirection(clock.hour, dayOf(clock.season)));
     sun.light!.color = new Color(...sky.sunColor);
     sun.light!.intensity = sky.sunIntensity;
     sun.enabled = sky.sunIntensity > 0.01;
@@ -838,7 +841,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const chatBar = new ChatBar((text) => lobby.client?.send({ t: 'chat', text }));
   const lobby = new LobbyPanel(storage, () => hero.name, enterGame, {
     look: () => hero.look,
-    sky: () => ({ time: settings.time, weather: settings.weather, hour: clock.base, hours: weatherHours }),
+    sky: () => ({ time: settings.time, weather: settings.weather, season: settings.season, hour: clock.base, hours: weatherHours }),
     chat: (line) => chatBar.add(line),
     goTo: (id, pointerType) => {
       const p = remotes.poseOf(id);
@@ -1802,7 +1805,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     else if (changed === 'yoke') game.yoke = s.yoke;
     else if (changed === 'gore') game.gore = s.gore;
     else if (changed === 'flight') flightSetting = s.flight;
-    else if (changed === 'time' || changed === 'weather') {
+    else if (changed === 'time' || changed === 'weather' || changed === 'season') {
+      clock.season = s.season;
       clock.setting = s.time;
       weather.setting = s.weather;
       // The host's choice is everyone's.
@@ -1857,10 +1861,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // while paused; otherwise they're this player's own.
     const shared = lobby.client?.skyNow() ?? null;
     if (shared) {
+      clock.season = shared.season;
       clock.follow(shared.hour, shared.time);
       weatherHours = shared.hours;
       weather.setting = shared.weather;
     } else if (followingSky) {
+      clock.season = settings.season;
       clock.setting = settings.time;
       weather.setting = settings.weather;
     }
@@ -2042,8 +2048,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     app.scene.fog.color = fogColor;
     camera.camera!.clearColor = fogColor;
     // Haze and rain hide the stars and the moon.
-    nightSky.update(eye, clock.hour, under ? 0 : sky.stars * (1 - weather.haze * 0.9) * (1 - weather.rain), fogColor);
-    scenery.lights.update(clock.hour);
+    nightSky.update(eye, clock.hour, under ? 0 : sky.stars * (1 - weather.haze * 0.9) * (1 - weather.rain), fogColor, dayOf(clock.season));
+    scenery.lights.update(clock.hour, clock.season);
     if (!game.paused) {
       wetness.step(dt, weather.rain);
       // The rain wets the ground the tires grip as well as the roads' look.

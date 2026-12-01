@@ -1,5 +1,5 @@
 // The town's clock shared by everyone in the lobby: the hour, the game hours that drive the
-// weather schedule, and the host's Time of day and Weather settings. The server keeps it and
+// weather schedule, and the host's Time of day, Weather and Season settings. The server keeps it and
 // sends it out stamped with its time; each device runs it on from there.
 // No imports and only erasable TypeScript, so Node runs it as is.
 
@@ -7,9 +7,23 @@ export type TimeSetting = 'cycle' | 'morning' | 'noon' | 'sunset' | 'night';
 export type WeatherSetting = 'changing' | 'clear' | 'windy' | 'stormy';
 export const timeSettings: TimeSetting[] = ['cycle', 'morning', 'noon', 'sunset', 'night'];
 export const weatherSettings: WeatherSetting[] = ['changing', 'clear', 'windy', 'stormy'];
+/** Summer is today's game; winter is specs/48-seasons.md. */
+export type Season = 'summer' | 'winter';
+export const seasons: Season[] = ['summer', 'winter'];
 
-/** The hour each pinned time of day holds. */
+/** When the sun rises and sets in each season, in hours (specs/48-seasons.md#the-winter-day). */
+export const seasonDays: Record<Season, { sunrise: number; sunset: number }> = {
+  summer: { sunrise: 6, sunset: 20 },
+  winter: { sunrise: 7 + 20 / 60, sunset: 16 + 55 / 60 },
+};
+
+/** The hour each pinned time of day holds in summer. */
 export const pinnedHours: Record<Exclude<TimeSetting, 'cycle'>, number> = { morning: 8, noon: 12, sunset: 19.75, night: 23 };
+
+/** The hour a pinned time of day holds in a season: Sunset is a quarter hour before the sun goes down. */
+export function pinnedHour(setting: Exclude<TimeSetting, 'cycle'>, season: Season) {
+  return setting === 'sunset' ? seasonDays[season].sunset - 0.25 : pinnedHours[setting];
+}
 
 export const clockRules = {
   /** The hour a new day starts at. */
@@ -24,6 +38,8 @@ export const clockRules = {
 export interface LocalSky {
   time: TimeSetting;
   weather: WeatherSetting;
+  /** Left as it was if not given. */
+  season?: Season;
   hour?: number;
   hours?: number;
 }
@@ -33,6 +49,7 @@ export interface SkyState {
   at: number;
   time: TimeSetting;
   weather: WeatherSetting;
+  season: Season;
   /** Hour of the day, 0–24. */
   hour: number;
   /** Game hours since the clock started, for the weather. */
@@ -51,7 +68,7 @@ export class TownClock {
   private current: SkyState;
 
   constructor(now: number) {
-    this.current = { at: now, time: 'cycle', weather: 'changing', hour: clockRules.startHour, hours: 0 };
+    this.current = { at: now, time: 'cycle', weather: 'changing', season: 'summer', hour: clockRules.startHour, hours: 0 };
   }
 
   /** The clock at server time `now`, as it's sent. */
@@ -64,9 +81,10 @@ export class TownClock {
     const s = skyNow(this.current, now);
     s.time = sky.time;
     s.weather = sky.weather;
+    if (sky.season !== undefined) s.season = sky.season;
     if (sky.hours !== undefined) s.hours = sky.hours;
     if (sky.hour !== undefined) s.hour = wrap(sky.hour);
-    if (sky.time !== 'cycle') s.hour = pinnedHours[sky.time];
+    if (sky.time !== 'cycle') s.hour = pinnedHour(sky.time, s.season);
     this.current = s;
   }
 }

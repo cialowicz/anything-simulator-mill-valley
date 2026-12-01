@@ -5,6 +5,7 @@ import { type AppBase, BLEND_ADDITIVE, Color, CULLFACE_NONE, Entity, MeshInstanc
 import { MeshData, type Vec3 as V } from '../world/lowpoly';
 import { milkyWay, moonAt, skyTurn, starField } from '../gameplay/night-sky';
 import type { Rgb } from '../gameplay/sky';
+import type { DayRules } from '../gameplay/seasons';
 import type { V3 } from '../physics/math';
 import { toMesh } from './meshes';
 
@@ -149,7 +150,7 @@ export class NightSkyRenderer {
    * Follows the camera, turns the sky to the hour and fades it all with `stars` (0–1 night,
    * already dimmed for haze and rain), and colors the ring below the horizon like the fog.
    */
-  update(camera: { x: number; y: number; z: number }, hour: number, stars: number, fog: Color) {
+  update(camera: { x: number; y: number; z: number }, hour: number, stars: number, fog: Color, day?: DayRules) {
     this.root.setPosition(camera.x, camera.y, camera.z);
     const visible = stars > 0.01;
     this.turning.enabled = visible;
@@ -164,7 +165,7 @@ export class NightSkyRenderer {
     set(this.starMaterial, stars);
     // The moon washes out the fainter Milky Way.
     set(this.bandMaterial, stars * 0.75);
-    const m = moonAt(hour);
+    const m = moonAt(hour, day);
     this.moon.enabled = m.y > -0.08 && stars > 0.01;
     if (this.moon.enabled) {
       this.moon.setLocalPosition(m.x * moonRadius, m.y * moonRadius, m.z * moonRadius);

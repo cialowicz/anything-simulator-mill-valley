@@ -16,6 +16,7 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 | Volume | 0% to 100% | 70% |
 | Time of day | Cycle, Morning, Noon, Sunset, Night | Cycle |
 | Weather | Changing, Clear, Windy, Stormy | Changing |
+| Season | Summer, Winter ([seasons](48-seasons.md)) | Summer |
 | Blood and gore | On, Off | On |
 
 ## Graphics levels

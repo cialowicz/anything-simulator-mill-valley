@@ -1,6 +1,6 @@
 # Seasons
 
-**Status** — Approved for phase 1, with the [decisions](#decisions) below. Nothing built yet.
+**Status** — Approved, with the [decisions](#decisions) below. Phase 1 in progress: the Season setting (shared by the host in multiplayer) and the winter day, with lights that follow its sunset, are built.
 
 The game gets a second season: **winter**. Everything that exists today is **summer**, and summer stays exactly as it is. Winter covers Marin in snow, deep on Mt. Tamalpais and a dusting downtown. It freezes Richardson Bay from its mouth up to Mill Valley, and the creeks, makes the roads slippery, decorates Mill Valley and Tiburon, and brings snowmobiles, skis, skates, snowshoes, a snowplow and Santa.
 

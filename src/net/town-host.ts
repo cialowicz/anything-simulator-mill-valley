@@ -7,6 +7,7 @@ import { parseMap, type MapJson, type MillValley } from '../world/map';
 import { Forest } from '../world/trees';
 import { ParkObstacles, layOutParks } from '../world/parks';
 import { skyAt } from '../gameplay/sky';
+import { dayOf, type Season } from '../gameplay/seasons';
 import { spanOf, specs, type ModelId } from '../gameplay/vehicles';
 import { horseHerd, townSystems } from '../gameplay/town-setup';
 import type { Horses } from '../gameplay/horses';
@@ -79,6 +80,8 @@ export class TownHost {
   time = 0;
   /** The town clock's hour, for night. */
   hour = 14;
+  /** The town clock's season, for when night falls. */
+  season: Season = 'summer';
   /** Server time of the last step. */
   private now = 0;
   /** Every kind of thing in the town (kinds.ts). */
@@ -108,7 +111,7 @@ export class TownHost {
         cars: townHostRules.cars,
         people: townHostRules.people,
         benches: parks.pieces.filter((p) => p.kind === 'bench').map(({ x, z, yaw }) => ({ x, z, yaw })),
-        night: () => skyAt(this.hour).lightsOn,
+        night: () => skyAt(this.hour, dayOf(this.season)).lightsOn,
       }),
       // Horse Hill's herd, everyone's (specs/44-horses.md#on-the-home-network).
       horses: horseHerd(world),

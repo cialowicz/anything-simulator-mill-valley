@@ -4,6 +4,7 @@
 // sorted by level, so the lit ones are always a prefix (evening) or a suffix (morning), and
 // switching them is just drawing part of a mesh. See specs/12-day-and-night.md#windows.
 import { hash } from '../world/trees';
+import { seasonDays, type Season } from '../net/town-clock';
 
 /** Interpolates a [hour, value] table; hours may run past 24 for after midnight. */
 function table(points: [number, number][], hour: number) {
@@ -57,15 +58,38 @@ const night = (hour: number) => {
   return h < 12 ? h + 24 : h;
 };
 
-/** Windows lit at `hour`: levels below `evening`, or above 1 − `morning`. */
-export function windowShares(hour: number) {
+/**
+ * The tables above are for summer's day (sunrise 6, sunset 20). In another season the lights
+ * that follow the light move with it: windows and porch lights come on as early before its
+ * sunset, and early risers' and porch lights stay on as long after its sunrise. People still
+ * go to bed and get up at the same hours (specs/48-seasons.md#the-winter-day).
+ */
+function seasonTables(season: Season) {
+  const { sunrise, sunset } = seasonDays[season];
+  const dusk = sunset - seasonDays.summer.sunset,
+    dawn = sunrise - seasonDays.summer.sunrise;
+  const shift = (points: [number, number][], from: number, to: number, by: number) =>
+    points.map(([h, v], i): [number, number] => [i >= from && i < to ? h + by : h, v]);
+  // Windows come on up to their most at 9 pm; risers' lights are their most at 6:15 am.
+  const most = (points: [number, number][]) => points.reduce((m, p, i) => (p[1] > points[m][1] ? i : m), 0);
+  return {
+    evening: shift(evening, 0, most(evening), dusk),
+    morning: shift(morning, most(morning) + 1, morning.length, dawn),
+    // On over the half hour to sunset; off a quarter hour after sunrise.
+    porch: shift(shift(porch, 0, 2, dusk), porch.length - 2, porch.length, dawn),
+  };
+}
+const tables: Record<Season, ReturnType<typeof seasonTables>> = { summer: seasonTables('summer'), winter: seasonTables('winter') };
+
+/** Windows lit at `hour` in a season (summer's unless given): levels below `evening`, or above 1 − `morning`. */
+export function windowShares(hour: number, season: Season = 'summer') {
   const h = ((hour % 24) + 24) % 24;
-  return { evening: table(evening, night(h)), morning: table(morning, h) };
+  return { evening: table(tables[season].evening, night(h)), morning: table(tables[season].morning, h) };
 }
 
-/** Porch lights lit at `hour`: levels below this. */
-export function porchShare(hour: number) {
-  return table(porch, night(hour));
+/** Porch lights lit at `hour` in a season (summer's unless given): levels below this. */
+export function porchShare(hour: number, season: Season = 'summer') {
+  return table(tables[season].porch, night(hour));
 }
 
 /** Whether a house (by its seed) has a lamp by its front door. */

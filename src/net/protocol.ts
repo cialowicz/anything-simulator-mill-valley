@@ -2,7 +2,7 @@
 // Only erasable TypeScript and .ts imports, so Node runs it as is on the server.
 import { arenaNames, modeNames, teams, type ArenaId, type ChatLine, type GameMode, type LobbyView, type Team } from './lobby.ts';
 import { parseLook, parsePose, type NetPose } from './presence.ts';
-import { timeSettings, weatherSettings, type LocalSky, type SkyState } from './town-clock.ts';
+import { seasons, timeSettings, weatherSettings, type LocalSky, type SkyState } from './town-clock.ts';
 import { isStateName, isStateValue, type StateValue } from './shared-state.ts';
 import { parseParty, type PartyProgress } from './party.ts';
 import { parseCast, parseEscorts, parseFx, parseRockets, outboxRules, type PoseExtras } from './outbox.ts';
@@ -148,9 +148,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return text(o.to, 16) ? { t: 'went', to: o.to as string } : null;
     case 'sky': {
       if (!timeSettings.includes(o.time as never) || !weatherSettings.includes(o.weather as never)) return null;
+      if (o.season !== undefined && !seasons.includes(o.season as never)) return null;
       const number = (v: unknown, max: number) => v === undefined || (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max);
       if (!number(o.hour, 24) || !number(o.hours, 1e7)) return null;
       const m: ClientMessage = { t: 'sky', time: o.time as LocalSky['time'], weather: o.weather as LocalSky['weather'] };
+      if (o.season !== undefined) m.season = o.season as LocalSky['season'];
       if (o.hour !== undefined) m.hour = o.hour as number;
       if (o.hours !== undefined) m.hours = o.hours as number;
       return m;

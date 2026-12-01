@@ -101,9 +101,9 @@ export class LobbyClient {
     return this.sky && skyNow(this.sky, this.clock.now(this.local()));
   }
 
-  /** As host, sets everyone's time of day and weather. */
+  /** As host, sets everyone's time of day, weather and season. */
   sendSky(sky: LocalSky) {
-    this.send({ t: 'sky', time: sky.time, weather: sky.weather });
+    this.send({ t: 'sky', time: sky.time, weather: sky.weather, season: sky.season });
   }
 
   /** Is this player the host? */
@@ -304,7 +304,7 @@ export class LobbyClient {
       case 'sky': {
         this.clock.observe(m.sky.at, this.local());
         this.heard = Math.max(this.heard, m.sky.at);
-        const changed = this.sky?.time !== m.sky.time || this.sky?.weather !== m.sky.weather;
+        const changed = this.sky?.time !== m.sky.time || this.sky?.weather !== m.sky.weather || this.sky?.season !== m.sky.season;
         this.sky = m.sky;
         // Updates come every 10 s; only a change of setting needs redrawing.
         if (!changed) return;

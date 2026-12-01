@@ -15,7 +15,7 @@ The sun crosses the sky, evening turns gold and pink, and the town lights up at 
 
 ## Sun, sky and light
 
-- The sun rises in the east at 6:00 am, is highest at 1:00 pm, at 60°, and sets in the west at 8:00 pm. It travels across the southern sky.
+- In summer (the default [season](48-seasons.md)) the sun rises in the east at 6:00 am, is highest at 1:00 pm, at 60°, and sets in the west at 8:00 pm. It travels across the southern sky. In winter it rises at 7:20 am, stands only 29° high at noon, and sets at 4:55 pm. Windows, porch lights and early risers follow each season's sunset and sunrise, but people go to bed at the same hours; the pinned **Sunset** time is a quarter hour before the season's sunset ([the winter day](48-seasons.md#the-winter-day)).
 - The day is weighted toward daylight, like a Northern Hemisphere summer. Every change of light, sky color and stars happens while the sun is within 6° of the horizon, which takes about half an hour on each side of sunrise and sunset:
 
   | Part of the day | Hours | Length |

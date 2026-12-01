@@ -3,6 +3,7 @@
 // rest as one run of a plain copy. Switching costs nothing but two draw ranges.
 import { type AppBase, Entity, type Material, type Mesh, MeshInstance } from 'playcanvas';
 import { litRanges, porchShare, windowShares } from '../gameplay/night-lights';
+import type { Season } from '../gameplay/seasons';
 import type { LitWindows } from '../world/lit-windows';
 import { letGoOfCopy, toMesh } from './meshes';
 
@@ -16,11 +17,13 @@ interface Group {
   dark: { entity: Entity; mesh: Mesh } | null;
 }
 
-const sharesFor = (kind: Kind, hour: number) => (kind === 'window' ? windowShares(hour) : { evening: porchShare(hour), morning: 0 });
+const sharesFor = (kind: Kind, hour: number, season: Season) =>
+  kind === 'window' ? windowShares(hour, season) : { evening: porchShare(hour, season), morning: 0 };
 
 export class SwitchedLights {
   private readonly groups = new Set<Group>();
   private hour = 14;
+  private season: Season = 'summer';
   private stamp = '';
 
   constructor(private readonly app: AppBase) {}
@@ -48,19 +51,20 @@ export class SwitchedLights {
     this.apply(group);
   }
 
-  /** Switches every chunk's lights for the hour; only does work when a share changes. */
-  update(hour: number) {
-    const w = windowShares(hour),
-      p = porchShare(hour);
+  /** Switches every chunk's lights for the hour in a season; only does work when a share changes. */
+  update(hour: number, season: Season = 'summer') {
+    const w = windowShares(hour, season),
+      p = porchShare(hour, season);
     const stamp = `${w.evening.toFixed(3)}|${w.morning.toFixed(3)}|${p.toFixed(3)}`;
     this.hour = hour;
+    this.season = season;
     if (stamp === this.stamp) return;
     this.stamp = stamp;
     for (const g of this.groups) this.apply(g);
   }
 
   private apply(g: Group) {
-    const { lit, dark } = litRanges(g.levels, sharesFor(g.kind, this.hour));
+    const { lit, dark } = litRanges(g.levels, sharesFor(g.kind, this.hour, this.season));
     const vertex = (i: number) => (i <= 0 ? 0 : g.ends[i - 1]);
     const range = (part: { entity: Entity; mesh: Mesh }, [a, b]: [number, number]) => {
       const start = vertex(a),
