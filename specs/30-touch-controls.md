@@ -113,6 +113,14 @@ With the corner button showing, whatever sits in the top right corner (the missi
 
 The web app's manifest names the game, gives it an icon and opens it full screen in any orientation.
 
+## The first time
+
+The first time you play by touch on a device, a tip over the middle of the screen says where the controls are: the stick moves you, dragging anywhere else looks, **Use**, **Jump** and **Fire**, and **⋯** and **☰ Menu** for more. Looking around works through it. **Got it** dismisses it for good, and it goes by itself after 15 s of play.
+
+On a touch screen the menu's **Controls** tab shows the touch controls (the stick, looking, the buttons, **⋯**, **☰ Menu** and **❚❚**) instead of the keys.
+
+In the browser (e2e, `30-touch-controls.spec.ts`): playing by touch the first time, the tip shows; **Got it** hides it, the Controls tab shows the touch controls and not the keys, and resuming doesn't bring it back.
+
 ## Menus
 
 Tapping a menu item does the action and closes the menu. Tapping anywhere outside the menu closes it.

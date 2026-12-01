@@ -140,6 +140,7 @@ export class Helicopter extends Plane {
   }
 
   protected override applyForces(dt: number) {
+    if (this.crashed) return this.wreckForces();
     const { body, controls, command } = this;
     const r = heliRules;
     // The engine: someone at the controls (or flying on empty) keeps the rotor turning.

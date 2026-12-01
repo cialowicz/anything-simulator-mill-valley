@@ -4,6 +4,7 @@ import { Horses, horseRoster, horseRules, loadTamed, type Horse, type HorseStora
 import type { Simulation } from '../../src/gameplay/simulation';
 import type { FlatWorldOptions } from '../../src/physics/world';
 import { dt, testGame } from './helpers';
+import { saveKeys } from '../../src/gameplay/saves';
 
 /** Four patches of open grass, water west of x = -150, and stalls by the yard. */
 const pasture: Pasture = {
@@ -178,6 +179,27 @@ describe('creeping up', () => {
 });
 
 describe('riding', () => {
+  // The prompt offered a haircut on horseback beside a shop, while E got you off the horse:
+  // the prompt and the key each kept their own order (finding 4.22).
+  it('names what E does on horseback beside a shop: getting off, which E does', () => {
+    const { game, horses } = setup();
+    const clover = alone(horses, 'clover', 0, 40);
+    mount(game, clover);
+    game.spots = [{ kind: 'barber', name: "Russ' Barber Shop", x: 1, z: 40, yaw: 0 }];
+    const visits: string[] = [];
+    game.onVisit = (spot) => visits.push(spot.kind);
+    run(game, 0.2);
+    expect(game.eAction()).toMatchObject({ kind: 'getOff' });
+    game.interact();
+    expect(horses.riding).toBeNull();
+    expect(visits).toEqual([]);
+    // Off the horse, the shop is next.
+    Object.assign(game.walker, { x: 1.5, z: 40 });
+    expect(game.eAction()).toMatchObject({ kind: 'visit' });
+    game.interact();
+    expect(visits).toEqual(['barber']);
+  });
+
   it('mounts a gentle horse with E, trots, gallops, stops and gets off', () => {
     const { game, horses } = setup();
     const clover = alone(horses, 'clover', 0, 40);
@@ -213,7 +235,7 @@ describe('riding', () => {
 
   it('gallops faster on a wild horse once tamed', () => {
     const storage = memory();
-    storage.setItem('tamed-horses', JSON.stringify(['comet']));
+    storage.setItem(saveKeys.horses.key, JSON.stringify(['comet']));
     const { game, horses } = setup({ storage });
     const comet = alone(horses, 'comet', 0, 40, Math.PI);
     mount(game, comet);
@@ -415,9 +437,9 @@ describe('taming', () => {
 
   it('drops nonsense from the saved list', () => {
     const storage = memory();
-    storage.setItem('tamed-horses', JSON.stringify(['comet', 'clover', 'unicorn', 7, 'comet']));
+    storage.setItem(saveKeys.horses.key, JSON.stringify(['comet', 'clover', 'unicorn', 7, 'comet']));
     expect(loadTamed(storage)).toEqual(['comet']);
-    storage.setItem('tamed-horses', '{oops');
+    storage.setItem(saveKeys.horses.key, '{oops');
     expect(loadTamed(storage)).toEqual([]);
   });
 });

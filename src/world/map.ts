@@ -910,15 +910,19 @@ function withoutTrees(trees: ScannedTrees, cleared: (x: number, z: number) => bo
   };
 }
 
-/** The map's JSON and packed terrain, in bytes: put in by vite.config.ts. */
+/** The map's JSON and packed terrain, in bytes, and a hash of both: put in by vite.config.ts. */
 declare const __MAP_BYTES__: [number, number];
+declare const __MAP_VERSION__: string;
+/** The version of the map this code was built with. */
+// Outside a Vite build (Node loading the module for a test runner) there's none.
+export const mapVersion = typeof __MAP_VERSION__ === 'string' ? __MAP_VERSION__ : '';
 
 /**
  * Downloads the map and reads it. `progress` hears the bytes received so far of both files, and
  * their total (0 if a file turns out another size than expected); `read` is called between the download and
  * reading it, so the page can say so.
  */
-export async function loadMap(base: string, progress?: (received: number, total: number) => void, read?: () => Promise<void>) {
+export async function loadMap(base: string, progress?: (received: number, total: number) => void, read?: () => Promise<void>, strict = !import.meta.env.DEV) {
   const received = [0, 0],
     // As the build saw them; the server may not say (GitHub Pages compresses both on the way).
     sizes = [...__MAP_BYTES__];
@@ -956,7 +960,15 @@ export async function loadMap(base: string, progress?: (received: number, total:
     }
     return all;
   };
-  const [json, packed] = await Promise.all([download(base + 'data/mill-valley.json', 0, 'Map data'), download(base + 'data/mill-valley.pack.bin', 1, 'Map terrain')]);
+  // Asked for by version, so no cache hands this code a map from before a deploy.
+  const v = '?v=' + mapVersion;
+  const [json, packed] = await Promise.all([download(base + 'data/mill-valley.json' + v, 0, 'Map data'), download(base + 'data/mill-valley.pack.bin' + v, 1, 'Map terrain')]);
+  // Not the map this code was built with (the page itself from before a deploy): don't read it
+  // wrong; the player reloads to get both new (specs/41-menus.md#loading). In
+  // development a map rebuilt under a running server still loads.
+  const expected = __MAP_BYTES__;
+  if (strict && (json.byteLength !== expected[0] || packed.byteLength !== expected[1]))
+    throw new Error(`Map version: ${json.byteLength} and ${packed.byteLength} bytes, expected ${expected[0]} and ${expected[1]}`);
   await read?.();
   const map = JSON.parse(new TextDecoder().decode(json)) as MapJson;
   const layout = terrainLayout(map);

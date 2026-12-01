@@ -23,7 +23,7 @@ On foot you can carry a baseball bat, a pistol, a shotgun, a rifle and an RPG (a
 | RPG | One rocket that explodes | 450 at the center of a 6 m blast | — | 1 | 2.5 s | 300 m | 0.5° |
 
 - **The RPG** fires one rocket, then reloads for 2.5 s. The rocket leaves the launcher's muzzle at 70 m/s toward the point under the crosshair and flies straight, like the [car's rocket pod](21-garage.md). It bursts on the first thing it reaches, or at the end of its 300 m, in a big [blast](36-explosions.md#blast-damage): 6 m across, 450 damage and a 10 m/s shove at the center, five times the car's rocket pod. One rocket blows up any car, bus or fire engine it hits at once (and sets most on fire with a near miss), badly hurts a Humvee, and barely scratches a tank, and the blast hurts you too if you fire it at something close. Monsters take it like a shotgun blast. In a deathmatch, a rocket's blast counts against other players up to 300 m from you.
-- Bullets travel instantly along the line through the crosshair. They stop at the first thing they meet: a building, the ground, a vehicle, a person or an animal. Spread is a random cone around that line, the same for each shot in a test run.
+- Bullets travel instantly along the line through the crosshair. They stop at the first thing they meet: a building, the ground, a tree trunk, a pole or sign, a vehicle, a person or an animal, at any range. (The line is searched with overlapping 2 m probes, looked at closely only where one touches something, so a 6 cm post 350 m away still stops a bullet.) Spread is a random cone around that line, the same for each shot in a test run.
 
 ## While riding
 
@@ -76,6 +76,7 @@ These checks are unit tests in `tests/unit/weapons.test.ts`, except where marked
 | Friends see it (`presence.test.ts`) | A riding pose or a pose on horseback carries the aim, and a bad one is dropped. |
 | Riding in the browser (e2e) | Get on the BMX, press **2**: the panel shows **Pistol · 12 / 12** and a crosshair. Click while pedaling: the count drops and your rider holds the pistol. |
 | First thing hit | A shot stops at a wall in front of a person behind it. It hits the nearest of two people in line, and the ground ends a downward shot. |
+| Thin things at range (`weapons.test.ts`) | A shot stops within 5 cm of the near side of a 10 cm pole at 12 or 60 m (even 8 cm off center), a 6 cm post at 347.5 m and a trunk at 800 m; it flies over a post it passes above and lands where it meets the ground. |
 | Bat | A swing hits someone 1.5 m in front and shoves them away. It misses someone 1.5 m behind. |
 | Townspeople | A shot person falls, gets up after 3 s and runs away. People within 40 m of a gunshot run away, and those farther off don't. |
 | NPC cars | Five pistol hits stall an NPC sedan for good, and its driver runs away. |

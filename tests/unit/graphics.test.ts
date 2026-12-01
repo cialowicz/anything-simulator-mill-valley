@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BrakeLight, Bits, Puffs, SkidMarks, Wetness, bitRules, drawnPropStep, drawnSpinStep, hazeColor, headlightBeam, postFor, skidRules, sprayRate, wheelDebris, windDrift } from '../../src/gameplay/graphics';
+import { BrakeLight, Bits, Puffs, SkidMarks, TrafficLook, Wetness, bitRules, drawnPropStep, drawnSpinStep, trafficLookRules, hazeColor, headlightBeam, postFor, skidRules, sprayRate, wheelDebris, windDrift } from '../../src/gameplay/graphics';
 import { skyAt } from '../../src/gameplay/sky';
 
 describe('graphics levels', () => {
@@ -291,5 +291,44 @@ describe('brake lights', () => {
     // Backing up at a steady speed: off; slowing from reverse: on.
     expect(run(new BrakeLight(), Array.from({ length: 30 }, () => -3)).at(-1)).toBe(false);
     expect(run(new BrakeLight(), Array.from({ length: 30 }, (_, i) => -4 + (i * 4) / 60)).slice(5).every(Boolean)).toBe(true);
+  });
+});
+
+// Traffic cars were drawn rigid: front wheels that never steered, no roll or pitch (finding 3.5).
+describe('traffic cars drawn alive', () => {
+  const settle = (yawRate: number, speed: number, accel = 0) => {
+    const look = new TrafficLook();
+    let yaw = 0,
+      v = speed,
+      out = look.update(yaw, v, 1 / 60, 2.7);
+    for (let t = 0; t < 2; t += 1 / 60) {
+      yaw += yawRate / 60;
+      v += accel / 60;
+      out = look.update(yaw, v, 1 / 60, 2.7);
+    }
+    return out;
+  };
+
+  it('steers the front wheels into a turn by the angle the turn needs', () => {
+    const left = settle(0.5, 8);
+    expect(left.steer).toBeCloseTo(Math.atan((2.7 * 0.5) / 8), 1);
+    expect(settle(-0.5, 8).steer).toBeCloseTo(-left.steer, 3);
+    expect(settle(0, 8).steer).toBeCloseTo(0, 3);
+  });
+
+  it('leans out of a turn and dips its nose braking, a few degrees at most', () => {
+    // Turning left, it leans right (outward).
+    const turn = settle(0.6, 10);
+    expect(turn.roll).toBeGreaterThan(0.01);
+    expect(turn.roll).toBeLessThanOrEqual(trafficLookRules.roll + 1e-9);
+    expect(settle(-0.6, 10).roll).toBeCloseTo(-turn.roll, 3);
+    // Braking at 4 m/s², the nose dips; speeding up, it squats.
+    expect(settle(0, 12, -4).pitch).toBeLessThan(-0.005);
+    expect(settle(0, 2, 2).pitch).toBeGreaterThan(0.002);
+    expect(Math.abs(settle(0, 12, -20).pitch)).toBeLessThanOrEqual(trafficLookRules.pitch + 1e-9);
+  });
+
+  it('turns on the spot without spinning its wheels to full lock at a crawl', () => {
+    expect(Math.abs(settle(0.5, 0.1).steer)).toBeLessThanOrEqual(trafficLookRules.lock + 1e-9);
   });
 });

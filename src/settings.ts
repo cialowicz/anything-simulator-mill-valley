@@ -4,6 +4,7 @@
 export type QualityLevel = 'low' | 'medium' | 'high' | 'ultra';
 // The time of day, weather and season settings are the town clock's, which the lobby shares too.
 import { seasons, timeSettings, weatherSettings, type Season, type TimeSetting, type WeatherSetting } from './net/town-clock';
+import { saveKeys } from './gameplay/saves';
 export { seasons, timeSettings, weatherSettings, type Season, type TimeSetting, type WeatherSetting };
 
 export interface Settings {
@@ -84,9 +85,9 @@ export const defaultSettings: Readonly<Settings> = Object.freeze({
   gore: true,
 });
 
-const key = 'anything-simulator:settings';
+const key = saveKeys.settings.key;
 /** Set once a graphics level is picked in Settings: until then a touch screen plays on Low. */
-const pickedKey = 'anything-simulator:quality-picked';
+const pickedKey = saveKeys.qualityPicked.key;
 
 export interface SettingsStorage {
   getItem(key: string): string | null;

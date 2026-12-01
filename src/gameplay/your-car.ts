@@ -3,6 +3,7 @@
 import { degrees } from '../physics/math';
 import type { MountId } from './garage';
 import { modelIds, specs, type ModelId } from './vehicles';
+import { saveKeys } from './saves';
 
 export const homeRules = {
   /** Never closer than this to where you're looking from, m. */
@@ -32,7 +33,7 @@ export interface CarStorage {
   setItem(key: string, value: string): void;
 }
 
-const key = 'anything-simulator.car.v1';
+const key = saveKeys.car.key;
 const mounts: (MountId | null)[] = [null, 'guns', 'rockets'];
 
 /** Every car and bike you can make yours, with its name. */

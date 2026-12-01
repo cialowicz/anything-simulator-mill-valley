@@ -126,6 +126,25 @@ test.describe('the touch controls', () => {
     await expect(page.getByRole('button', { name: 'Jump' })).toBeHidden();
   });
 
+  // Touch players got no help: the Controls tab listed keys and the mouse (finding 8.2).
+  test('the first time, a tip says where the controls are, once; the Controls tab shows the touch controls', async ({ page }) => {
+    await playWithTouch(page);
+    const tip = page.getByRole('dialog', { name: 'Touch controls' });
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText('The stick');
+    await tip.getByRole('button', { name: 'Got it' }).tap();
+    await expect(tip).toBeHidden();
+    await page.getByRole('button', { name: 'Pause' }).tap();
+    await page.getByRole('tab', { name: 'Controls' }).tap();
+    await expect(page.locator('#touch-help')).toBeVisible();
+    await expect(page.locator('#touch-help')).toContainText('Drag anywhere else on the screen to look around');
+    await expect(page.locator('#panel-controls dl.controls:not(.touch-help)')).toBeHidden();
+    // Back in: not shown again.
+    await page.getByRole('button', { name: 'Resume' }).tap();
+    await expect(page.getByRole('group', { name: 'Movement stick' })).toBeVisible();
+    await expect(tip).toBeHidden();
+  });
+
   test('as Brooding Benevolent Billionaire, the buttons name his powers, and a Nightcar button calls his car', async ({ page }) => {
     await page.goto('/?quality=low&input=touch');
     await waitForPlay(page);

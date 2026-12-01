@@ -36,6 +36,7 @@ import { cast, type Speaker } from '../gameplay/park-script';
 import { follow, Guard, officerRules, parkRiders, type Follower } from '../gameplay/park-company';
 import { V3 } from '../physics/math';
 import { ParkExtras, extraSpots, guide } from '../gameplay/park-extras';
+import { saveKeys } from '../gameplay/saves';
 
 /** What the game says as the story reaches each part. */
 /** A thrown flare burns this long, s (specs/45-mesozoic-mountain.md#the-round-up). */
@@ -51,7 +52,7 @@ const news: Record<string, string> = {
   done: '🌤 The storm has passed. Your Apache waits above Point Blunt!',
 };
 
-const apacheKey = 'anything-simulator:island-apache';
+const apacheKey = saveKeys.islandApache.key;
 /** Seconds the lamps stutter before going dark. */
 const lampSwitching = { flicker: 1.6 };
 

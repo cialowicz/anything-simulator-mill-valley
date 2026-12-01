@@ -87,12 +87,12 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
 });
 
 test('a map that cannot be downloaded says so and offers to try again; an error in play raises a banner', async ({ page }) => {
-  await page.route('**/data/mill-valley.pack.bin', (route) => route.abort());
+  await page.route(/\/data\/mill-valley\.pack\.bin/, (route) => route.abort());
   await page.goto('/?quality=low');
   await expect(page.getByRole('status')).toHaveText('Couldn’t download the map. Check your connection and try again.', { timeout: 30_000 });
   await expect(page.getByRole('progressbar', { name: 'Loading' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled();
-  await page.unroute('**/data/mill-valley.pack.bin');
+  await page.unroute(/\/data\/mill-valley\.pack\.bin/);
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
   await page.evaluate(() => void setTimeout(() => {
@@ -118,4 +118,58 @@ test('pausing puts the focus on Resume, and the journal on its Close button, so 
   await page.clock.fastForward(100);
   await expect(page.locator('#journal')).toBeVisible();
   await expect(page.locator('#journal-close')).toBeFocused();
+});
+
+test('your save: back it up to a file, start over, and restore it from the file', async ({ page }) => {
+  test.setTimeout(150_000);
+  // Some progress, and an old unprefixed horse save, as if from before.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('anything-simulator.story.v1', JSON.stringify({ step: 'gear', sightings: [0, 1, 2], items: { goo: 0, firstAid: 0 }, acorns: [2], found: [] }));
+    localStorage.setItem('tamed-horses', '["comet"]');
+  });
+  await page.goto('/?quality=low');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  // The horses moved to the game's own key.
+  expect(await page.evaluate(() => [localStorage.getItem('tamed-horses'), localStorage.getItem('anything-simulator.horses.v1')])).toEqual([null, '["comet"]']);
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Back up' }).click()]);
+  const path = test.info().outputPath('save.json');
+  await download.saveAs(path);
+  const { readFileSync } = await import('node:fs');
+  const saved = JSON.parse(readFileSync(path, 'utf8'));
+  expect(saved.keys['anything-simulator.story.v1']).toContain('"gear"');
+  expect(saved.keys['anything-simulator.horses.v1']).toBe('["comet"]');
+  // Start over: the progress goes, and the game starts again.
+  page.once('dialog', (d) => void d.accept());
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Start over' }).click()]);
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  const step = () => page.evaluate(() => (JSON.parse(localStorage.getItem('anything-simulator.story.v1') ?? '{"step":"meet"}') as { step: string }).step);
+  expect(await step()).toBe('meet');
+  // Restore it from the file.
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  page.once('dialog', (d) => void d.accept());
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Restore' }).click()]);
+  await Promise.all([page.waitForEvent('load'), chooser.setFiles(path)]);
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  expect(await step()).toBe('gear');
+});
+
+// The menu said "Free roam" and never mentioned monsters or a story (finding 8.1).
+test('a first visit offers how to start: Just explore plays without directions, and it is not offered again', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/?quality=low');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await expect(page.locator('#intro')).toContainText('Monsters');
+  const choice = page.locator('#first-run');
+  await expect(choice).toBeVisible();
+  await expect(choice.getByRole('button', { name: /The story/ })).toBeVisible();
+  await expect(choice.getByRole('button', { name: /Jobs/ })).toBeVisible();
+  await choice.getByRole('button', { name: /Just explore/ }).click();
+  await expect(choice).toBeHidden();
+  expect(await page.locator('#directions').inputValue()).toBe('off');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await expect(choice).toBeHidden();
 });

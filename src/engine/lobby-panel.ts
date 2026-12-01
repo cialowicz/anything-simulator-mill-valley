@@ -7,13 +7,14 @@ import { pageBuild } from '../net/build';
 import { arenaNames, modeNames, type ArenaId, type ChatLine, type GameMode, type Team } from '../net/lobby';
 import type { ClientMessage } from '../net/protocol';
 import type { LocalSky } from '../net/town-clock';
+import { saveKeys } from '../gameplay/saves';
 
 interface NameStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 }
 
-const nameKey = 'anything-simulator:lobby-name';
+const nameKey = saveKeys.lobbyName.key;
 const teamNames: Record<Team, string> = { red: 'Red', blue: 'Blue' };
 
 export interface LobbyHooks {

@@ -4,7 +4,7 @@ import { braking } from '../gameplay/vehicle-state';
 import { hash01 } from '../net/objects';
 import { watchedBy } from '../gameplay/notice';
 import { type AppBase, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, Mesh, Quat, type RenderComponent, SHADOW_PCF3_32F, Vec3 } from 'playcanvas';
-import { BrakeLight, drawnPropStep, drawnSpinStep, headlightBeam } from '../gameplay/graphics';
+import { BrakeLight, TrafficLook, drawnPropStep, drawnSpinStep, headlightBeam } from '../gameplay/graphics';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
 import { Helicopter } from '../physics/helicopter';
@@ -1348,7 +1348,7 @@ function leashTarget(p: { x: number; y: number; z: number; yaw: number }, dog: {
 export class NpcRenderer {
   private cars = new Map<
     number,
-    { rig: VehicleRig; spin: number; style: CarStyle; paint: number; rider?: PersonActor; lean: number; yaw: number; smoke?: Smoke; flames?: Smoke; brake: BrakeLight }
+    { rig: VehicleRig; spin: number; style: CarStyle; paint: number; rider?: PersonActor; lean: number; yaw: number; smoke?: Smoke; flames?: Smoke; brake: BrakeLight; look: TrafficLook }
   >();
   private people = new Map<number, PersonActor>();
 
@@ -1463,7 +1463,7 @@ export class NpcRenderer {
         if (far) continue;
         const key = `npc-${car.style}-${car.paint.toString(16)}`;
         const rig = new VehicleRig(this.app, key, vehicleModelFor(key, () => carModel(specs[car.style], car.paint)));
-        actor = { rig, spin: 0, style: car.style, paint: car.paint, lean: 0, yaw: car.yaw, brake: new BrakeLight() };
+        actor = { rig, spin: 0, style: car.style, paint: car.paint, lean: 0, yaw: car.yaw, brake: new BrakeLight(), look: new TrafficLook() };
         if (specs[car.style].bike) actor.rider = this.person(car.id % lookCount, false);
         this.cars.set(car.id, actor);
       }
@@ -1479,10 +1479,22 @@ export class NpcRenderer {
       // Driven over by a tank: flattened.
       actor.rig.root.setLocalScale(1, car.crushed ? crushRules.flat : 1, 1);
       actor.rig.root.setEulerAngles(0, (car.yaw * 180) / Math.PI, 0);
-      // Pitch about the car's own right axis.
-      actor.rig.root.rotateLocal((car.pitch * 180) / Math.PI, 0, 0);
-      actor.spin = (actor.spin + drawnSpinStep(car.speed / specs[car.style].wheelRadius, dt)) % (2 * Math.PI);
-      for (const w of actor.rig.wheels) w.setLocalEulerAngles((-actor.spin * 180) / Math.PI, 0, 0);
+      // Steering into its turns, leaning out of them and pitching as it brakes or speeds up
+      // (cars, not bikes, which lean their own way; not wrecks).
+      const spec = specs[car.style];
+      const alive = !spec.bike && !car.disabled && !car.burnt && !car.crushed;
+      const look = alive ? actor.look.update(car.yaw, car.speed, dt, spec.wheelbase) : null;
+      // Pitch about the car's own right axis: the road's slope, and the brakes or gas.
+      actor.rig.root.rotateLocal(((car.pitch + (look?.pitch ?? 0)) * 180) / Math.PI, 0, 0);
+      if (look) actor.rig.root.rotateLocal(0, 0, (-look.roll * 180) / Math.PI);
+      actor.spin = (actor.spin + drawnSpinStep(car.speed / spec.wheelRadius, dt)) % (2 * Math.PI);
+      const turned = new Quat().setFromEulerAngles(0, ((look?.steer ?? 0) * 180) / Math.PI, 0);
+      const rolled = new Quat().setFromEulerAngles((-actor.spin * 180) / Math.PI, 0, 0);
+      actor.rig.wheels.forEach((w, i) => {
+        // Front wheels (toward −z) steer; the rest only roll.
+        const front = (actor.rig.model.wheels[i]?.position[2] ?? 0) < 0;
+        w.setLocalRotation(front ? new Quat().mul2(turned, rolled) : rolled);
+      });
       if (actor.rider) this.ridden(actor, car.yaw, car.speed, dt, car.style);
       // A shot-up car smokes from its engine, burns, and is left a sooty shell; its rider has run off.
       if (car.disabled || car.burnt) {

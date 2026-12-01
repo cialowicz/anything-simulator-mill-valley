@@ -2,6 +2,7 @@
 // saved in local storage.
 import { heroLook, type PersonLook } from '../world/models';
 import { isHero } from './heroes';
+import { saveKeys } from './saves';
 
 export const hairStyles = ['short', 'long', 'buzz', 'curly', 'ponytail', 'mohawk', 'bald', 'cap', 'beanie', 'sunhat'] as const satisfies readonly PersonLook['hairStyle'][];
 export const tops = ['tee', 'long', 'tank', 'hoodie', 'jacket'] as const satisfies readonly NonNullable<PersonLook['top']>[];
@@ -35,7 +36,7 @@ export const defaultHero: Hero = Object.freeze({
   look: Object.freeze({ ...heroLook, beard: 'none', glasses: 'none', cap: 0x5d8f37, top: 'tee', bottom: 'pants', bag: 'none', jacket: 0x3e5f8a, camo: 'none', boots: 'none', belt: 'none', helmet: 'none', nvg: 'none' }),
 }) as Hero;
 
-const key = 'anything-simulator:hero';
+const key = saveKeys.hero.key;
 
 export interface HeroStorage {
   getItem(key: string): string | null;

@@ -8,6 +8,7 @@ import type { Line } from './dialogue';
 import type { ActivityMap, Gate, PhotoSpot } from './activity-map';
 import { ChallengeRun, challengeRules, loadChallenges, type ChallengeCraft, type Course, type Ended } from './challenges';
 import { MovingAir } from './air';
+import { saveKeys } from './saves';
 
 export type Medal = 'gold' | 'silver' | 'bronze';
 export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo', 'ortiz', 'ruiz', 'wren', 'kestrel', 'swift', 'dot'] as const;
@@ -26,7 +27,7 @@ const isInstructor = (id: string): id is Instructor => id in instructorCraft;
 export type FareJob = 'taxi' | 'ambulance';
 
 export const activityRules = {
-  storageKey: 'anything-simulator.activities.v1',
+  storageKey: saveKeys.activities.key,
   talk: 3,
   /** `again`: how long after a run ends R still races it again, s; `level`: a split this close is level, s. */
   trial: { stop: 1, stopSpeed: 1.5, countdown: 3, timeout: 60, again: 30, level: 0.05 },
@@ -252,6 +253,12 @@ function hashed(n: number) {
 export class Activities {
   progress: ActivityProgress;
   running: Running | null = null;
+
+  /** Out on a job or one of the sergeant's missions: the police let you speed (specs/32-wanted.md#pull-over). */
+  get onDuty() {
+    const k = this.running?.kind;
+    return k === 'pizza' || k === 'fare' || k === 'tour' || k === 'drop' || k === 'fire' || k === 'mission';
+  }
   /** Biscuit, while lost or following you; null when he's home. */
   dog: { x: number; z: number; yaw: number; speed: number; riding: boolean } | null = null;
   /** Where Biscuit barked since the game last took them, for the sound. */
@@ -1272,8 +1279,11 @@ export class Activities {
     const out = this.missions?.step(dt, host);
     if (!out) return;
     this.running = null;
-    if (out.won) this.progress.missions[r.id]++;
-    this.progress.missions.turn++;
+    // A mission lost is offered again; the next one comes once it's won.
+    if (out.won) {
+      this.progress.missions[r.id]++;
+      this.progress.missions.turn++;
+    }
     host.message(out.message, 4);
     this.save();
   }

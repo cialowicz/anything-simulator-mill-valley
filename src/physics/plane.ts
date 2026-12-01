@@ -93,6 +93,9 @@ export interface PlaneControls {
   brake: number;
 }
 
+/** A crashed aircraft: the share of its speed and spin it keeps, and the air's drag on it (per second at 10 m/s and up). */
+export const wreckRules = { keep: 0.3, drag: 0.08 };
+
 export class Plane extends Vehicle {
   controls: PlaneControls = { throttle: 0, pitch: 0, roll: 0, yaw: 0, steer: 0, brake: 0 };
   /** Actual engine output 0–1. */
@@ -332,6 +335,11 @@ export class Plane extends Vehicle {
 
   protected wheelInput(wheel: Wheel, index: number) {
     const speed = Math.abs(this.speed);
+    // A wreck's wheels don't roll it along: bent and dragging, they scrape it to a stop.
+    if (this.crashed) {
+      wheel.steer = 0;
+      return { drive: 0, brake: (this.spec.mass * gravity * 0.6) / this.wheels.length, locked: speed > 0.3, grip: 0.6 };
+    }
     // On foot (the hang glider): W runs, up to a run, A and D turn you, and S stops you.
     const feet = this.spec.feet;
     if (feet) {
@@ -353,6 +361,7 @@ export class Plane extends Vehicle {
   }
 
   protected applyForces(dt: number, world: PhysicsWorld) {
+    if (this.crashed) return this.wreckForces(world);
     const { spec, body, controls } = this;
     if (spec.floats) this.floatForces(world, dt);
     this.engine = approach(this.engine, controls.throttle, (spec.style === 'a37' || spec.style === 'f16' ? 0.4 : 1.5) * dt);
@@ -478,7 +487,9 @@ export class Plane extends Vehicle {
   }
 
   override step(dt: number, world: PhysicsWorld) {
-    if (this.crashed) return;
+    // A wreck: no engine or wings, but still a body that falls, tumbles, scrapes to a stop and
+    // can be pushed (specs/05-flight.md#take-off-landing-and-crashes).
+    if (this.crashed) return super.step(dt, world);
     const sink = -this.body.velocity.y;
     const wasAirborne = this.airborne;
     this.moveGear(dt);
@@ -523,9 +534,19 @@ export class Plane extends Vehicle {
     this.crashed = true;
     this.crashReason = reason;
     this.airborne = false;
-    this.body.velocity = new V3();
-    this.body.angular = new V3();
-    this.body.sleeping = true;
+    this.engine = 0;
+    // The crash itself takes most of its speed and spin; what's left carries the wreck on.
+    this.body.velocity = this.body.velocity.scale(wreckRules.keep);
+    this.body.angular = this.body.angular.scale(wreckRules.keep);
+    this.body.wake();
+  }
+
+  /** A wreck's only forces: the air's drag on it, and floats still floating. */
+  protected wreckForces(world?: PhysicsWorld) {
+    const b = this.body;
+    if (this.spec.floats && world) this.floatForces(world, 0);
+    const v = b.velocity;
+    b.applyForce(v.scale(-wreckRules.drag * b.mass * Math.min(1, v.length() / 10)));
   }
 
   resetState() {

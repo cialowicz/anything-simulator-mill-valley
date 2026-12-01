@@ -523,3 +523,33 @@ describe('shooting while riding', () => {
     expect(game.armory.current).toBeNull();
   });
 });
+
+// Past 20 m the line was sampled every metre with a 2 cm probe: shots went through poles and
+// tree trunks (finding 4.23).
+describe('what a shot hits along its line', () => {
+  it('stops at a thin pole or trunk at any range, where it stands', () => {
+    for (const [z, x, radius] of [
+      [-12, 0, 0.1],
+      [-60, 0, 0.1],
+      [-60, 0.08, 0.1],
+      [-347.5, -0.05, 0.06],
+      [-800, 0, 0.6],
+    ] as const) {
+      const game = testGame({ obstacles: (qx, qz, r) => (Math.hypot(qx - x, qz - z) < r + radius + 1 ? [{ x, z, radius, height: 6 }] : []) }, []);
+      const hit = game.raycast(new V3(0, 1.5, 0), new V3(0, 0, -1), 1000);
+      expect(hit, `${radius} m pole at ${-z} m`).not.toBeNull();
+      // On its near side, within 5 cm.
+      const near = z + Math.sqrt(Math.max(0, radius * radius - x * x));
+      expect(Math.abs(hit!.point.z - near), `${radius} m pole at ${-z} m`).toBeLessThan(0.05);
+    }
+  });
+
+  it('flies over a post it passes above, and hits the ground where it comes down', () => {
+    const game = testGame({ obstacles: (qx, qz) => (Math.hypot(qx, qz + 60) < 2 ? [{ x: 0, z: -60, radius: 0.1, height: 0.5 }] : []) }, []);
+    expect(game.raycast(new V3(0, 1.5, 0), new V3(0, 0, -1), 300)).toBeNull();
+    const down = new V3(0, -1, -100).normalize();
+    const hit = game.raycast(new V3(0, 1.5, 0), down, 300)!;
+    expect(hit.point.y).toBeCloseTo(0, 1);
+    expect(hit.point.z).toBeCloseTo(-150, 0);
+  });
+});

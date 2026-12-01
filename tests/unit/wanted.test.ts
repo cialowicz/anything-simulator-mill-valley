@@ -114,6 +114,20 @@ describe('pulling you over', () => {
     expect(t.wanted.state).toBe('clear');
   });
 
+  // A job's three stars needed about twice the route's speed, near the pull-over line, and the
+  // sergeant's own officers could stop you mid-mission (finding 7.21).
+  it('lets you speed on a job, or with your lights and siren on', () => {
+    for (const excuse of ['job', 'siren'] as const) {
+      const t = town();
+      officers(t.game, { x: 14, z: -10 });
+      drive(t.game);
+      if (excuse === 'job') t.game.onDuty = () => true;
+      else t.game.current!.siren = true;
+      cruise(t.game, limit * 2.5, 1);
+      expect(t.wanted.state, excuse).toBe('clear');
+    }
+  });
+
   it('goes by the limit posted on the road', () => {
     const nodes = [
       { x: 0, z: 0 },

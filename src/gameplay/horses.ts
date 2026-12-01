@@ -10,6 +10,7 @@ import { farFromAll, type Town } from './town';
 import { gaitRate } from './animal-motion';
 import { animalHip } from '../world/models/animals';
 import { hash01 } from '../net/objects';
+import { saveKeys } from './saves';
 
 export interface HorseProfile {
   id: string;
@@ -161,7 +162,7 @@ export interface HorseStorage {
   setItem(key: string, value: string): void;
 }
 
-const storageKey = 'tamed-horses';
+const storageKey = saveKeys.horses.key;
 
 export function loadTamed(storage?: HorseStorage | null): string[] {
   try {

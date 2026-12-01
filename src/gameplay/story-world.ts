@@ -77,7 +77,7 @@ export class StoryWorld {
     if (!players.length) return out;
     const near = (p: Point, r: number) => players.some((a) => Math.hypot(p.x - a.x, p.z - a.z) <= r);
     if (progress.step === 'samples') this.slimeCreek(time, progress, near);
-    else if (progress.step === 'defend') this.defend(near, out);
+    else if (progress.step === 'defend') this.defend(near, out, progress.rallied === true);
     else if (progress.step === 'nest') this.nest(dt, time, near);
     // A mission left behind (a reset, or another player moved the party on) takes its monsters with it.
     if (progress.step !== 'defend' && this.wave) this.endWave();
@@ -170,9 +170,10 @@ export class StoryWorld {
     this.wave = null;
   }
 
-  private defend(near: (p: Point, r: number) => boolean, out: StoryWorldEvent[]) {
+  /** Hold the Line: the wave comes once Coach Sam has warned you (`rallied`) and someone is near the school. */
+  private defend(near: (p: Point, r: number) => boolean, out: StoryWorldEvent[], rallied: boolean) {
     if (!this.wave) {
-      if (near(this.map.school, storyWorldRules.wave.start)) {
+      if (rallied && near(this.map.school, storyWorldRules.wave.start)) {
         this.startWave();
         out.push({ news: 'Here they come! Protect the school!' });
       }

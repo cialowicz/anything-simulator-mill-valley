@@ -15,6 +15,7 @@ export interface PartyLink {
 import { healthRules, type Simulation } from './simulation';
 import { linesFor, storyTeller, type Line } from './dialogue';
 import { armed } from './garage';
+import { saveKeys } from './saves';
 
 export const characterIds = ['mayor', 'scientist', 'mechanic', 'coach', 'ranger', 'pilot'] as const;
 export type CharacterId = (typeof characterIds)[number];
@@ -46,7 +47,7 @@ export const missionTitles: Record<StepId, string> = {
 };
 
 export const storyRules = {
-  storageKey: 'anything-simulator.story.v1',
+  storageKey: saveKeys.story.key,
   /** Reach to talk, see a sighting, discover a place, and pick things up (on foot, by car). */
   talk: 3,
   sighting: 15,
@@ -95,6 +96,8 @@ export interface Progress {
   found: string[];
   /** In co-op, which run of the party's story this is (src/net/party.ts). */
   run?: number;
+  /** Hold the Line: Coach Sam has told you what's coming, so the wave comes once you're there. */
+  rallied?: boolean;
 }
 
 export interface Pickup {
@@ -140,6 +143,7 @@ export function loadProgress(storage: StorageLike | undefined): Progress {
       items: { goo: count(p.items?.goo, 999), firstAid: count(p.items?.firstAid, storyRules.aid.keep) },
       acorns: list<number>(p.acorns, (v) => isCount(v, 999)),
       found: list<string>(p.found, (v) => typeof v === 'string'),
+      ...(p.step === 'defend' && p.rallied === true ? { rallied: true } : {}),
     };
   } catch {
     return freshProgress();
@@ -263,6 +267,7 @@ export class Story {
 
   private advance(step: StepId, sim: Simulation, news?: string) {
     this.progress.step = step;
+    delete this.progress.rallied;
     if (news) sim.message(news, 4);
     this.world?.calm(step === 'done');
     this.changed();
@@ -319,8 +324,25 @@ export class Story {
       this.progress.items.goo -= storyRules.samples;
       this.advance('gear', sim, 'New mission: get a weapon fitted at a garage');
     } else if (step === 'gear' && sim.hero) this.advance('defend', sim, 'Your powers will do. Coach Sam is calling from Tam Valley Elementary!');
-    else if (step === 'source') this.advance('nest', sim, 'New mission: destroy the nest on Mt. Tamalpais');
+    else if (step === 'defend' && !this.progress.rallied) {
+      // Coach Sam's warning calls the wave (specs/22-story.md#the-missions).
+      this.progress.rallied = true;
+      this.changed();
+    } else if (step === 'source') this.advance('nest', sim, 'New mission: destroy the nest on Mt. Tamalpais');
     else if (step === 'home') this.advance('done', sim, `Mill Valley is safe! Thank you, ${this.heroName}!`);
+  }
+
+  /**
+   * The car to bring along when you fast-travel during the school wave or the nest fight: the
+   * last one you drove, if it's armed and fit to drive, so you don't arrive on foot with it left
+   * behind (specs/22-story.md#the-missions).
+   */
+  ride(sim: Simulation) {
+    const step = this.progress.step;
+    if (step !== 'defend' && step !== 'nest') return undefined;
+    const e = sim.lastDriven();
+    if (!e || e.spec.kind !== 'car' || e.condition <= 0 || !armed(e.spec, e.loadout)) return undefined;
+    return e;
   }
 
   /**
@@ -373,7 +395,8 @@ export class Story {
       case 'gear':
         return { text: sim.hero ? 'Talk to Dee at the garage' : 'Get a weapon fitted at a garage', target: who('mechanic') };
       case 'defend':
-        if (!(this.remote ? this.remote.wave : this.world?.waveOn)) return { text: 'Get to Tam Valley Elementary', target: who('coach') };
+        if (!(this.remote ? this.remote.wave : this.world?.waveOn))
+          return p.rallied ? { text: 'Get back to Tam Valley Elementary', target: who('coach') } : { text: 'Talk to Coach Sam at Tam Valley Elementary', target: who('coach') };
         return { text: `Stop the monsters attacking the school · ${this.remote ? this.remote.left : this.world!.waveLeft()} left`, target: { ...this.map.school, label: 'School' } };
       case 'source':
         return { text: 'Talk to Ranger Kai at the Old Railroad Grade', target: who('ranger') };

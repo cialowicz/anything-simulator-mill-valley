@@ -7,6 +7,7 @@ import { gunnerChase, gunnerView, planeChase } from './chase';
 import { Shake } from '../gameplay/shake';
 import { rush, rushRules } from '../gameplay/rush';
 import { fitFov } from '../gameplay/lens';
+import { clearReach, easeReach } from '../gameplay/camera-reach';
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** A blend that was `amount` per frame at 60 fps, adjusted for a frame of `dt` seconds. */
@@ -36,16 +37,11 @@ export class CameraRig {
 
   /** Pulls a desired camera point toward the focus until it clears buildings and the ground. */
   private clear(focus: Vec3, desired: Vec3) {
-    const steps = 16;
-    let last = focus.clone();
-    for (let i = 1; i <= steps; i++) {
-      const p = new Vec3().lerp(focus, desired, i / steps);
-      const ground = this.world.ground(p.x, p.z, p.y).y;
-      if (p.y < ground + 0.35 || this.world.solid(p.x, p.z, 0.3, p.y - 0.2, p.y + 0.2)) return last;
-      last = p;
-    }
-    return desired;
+    return new Vec3().lerp(focus, desired, clearReach(this.world, focus, desired));
   }
+
+  /** The on-foot camera's reach last frame (0–1), eased back out after a wall; null when it wasn't in use. */
+  private footReach: number | null = null;
 
   private turn = 0;
 
@@ -103,6 +99,9 @@ export class CameraRig {
   }
 
   private place(dt: number, sim: Simulation, intro: boolean) {
+    // Kept only while the on-foot view goes on being used, frame after frame.
+    const footPrior = this.footReach;
+    this.footReach = null;
     const cam = this.camera;
     const w = sim.walker;
     const scoped = !sim.current && ((sim.armory.current === 'rifle' && sim.armory.aiming) || sim.binoculars > 0);
@@ -203,7 +202,9 @@ export class CameraRig {
         focus.y + range * Math.sin(e),
         w.z + Math.cos(w.yaw) * range * Math.cos(e),
       );
-      cam.setPosition(this.clear(focus, desired));
+      // In at once as a wall comes between, and back out gently after.
+      this.footReach = easeReach(footPrior, clearReach(this.world, focus, desired), dt);
+      cam.setPosition(new Vec3().lerp(focus, desired, this.footReach));
       cam.lookAt(focus);
       return;
     }

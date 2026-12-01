@@ -13,6 +13,7 @@ The police from [spec 29](29-police.md) keep the peace. Speed past a cop and you
 ## Pull over
 
 - Drive a car or bike at more than 75% over the road's speed limit (its posted `maxspeed` where the map has one, see [traffic](06-living-town.md#traffic)) where a cop sees you, and you're told **Pull over!** with a 5 s countdown. A patrol car that saw you switches on its lights and siren.
+- **Excused.** Out on a [job](42-jobs.md) (pizza, taxi, ambulance, tours, fires, the C-130's drops) or one of the sergeant's missions, or with your own lights and siren on, you're never pulled over for speeding: a job's three stars take about twice the route's speed. Anything else you do still counts.
 
 | Road | Limit | Pulled over above |
 | --- | --- | --- |
@@ -92,6 +93,7 @@ These are unit tests in `tests/unit/wanted.test.ts`, on a flat test town with on
 | Pull over | Stopping within 5 s gives the warning, switches the patrol car's lights off, and no pull-over follows for 30 s. Not stopping starts a chase with that patrol car as the first pursuer. |
 | Offenses | Carjacking and hitting a person each start a chase when a cop sees it, and not when none does. Hitting an officer always does: they saw you. |
 | Escalation | One pursuer at the start, two from 30 s, a roadblock of two cruisers across the road ahead at 60 s, and three ramming pursuers at 90 s. The stars go 1, 2, 3, 4. |
+| Excused (`wanted.test.ts`, `activities.test.ts`) | At 2.5 times the limit past an officer, on a job or with your siren on, you aren't pulled over. A job or mission running counts as on duty; a time trial or the lost dog doesn't. |
 | Making it worse (`wanted.test.ts`) | Ramming the chasing cruiser at 8 m/s brings the next star more than 15 s nearer. Hurting someone twice at once counts once (10 s); once more 3 s later, the stars are at two well before 30 s. |
 | Searching (`wanted.test.ts`) | Three cruisers chasing you on foot, unseen for 15 s with you hidden far off: at least one is more than 60 m past where you were last seen, and every two are more than 25 m apart. |
 | Pursuers | On the flat town, a cruiser starting 80 m behind you while you drive at 15 m/s comes within 25 m in 20 s. When you stop, it stops within 8 m of you without hitting you faster than 3 m/s. You can't get into it. |

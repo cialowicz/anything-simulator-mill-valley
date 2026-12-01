@@ -26,6 +26,11 @@ export const blastRules = {
   tumble: 10,
   /** Heavier vehicles than this (kg) are shoved less, in proportion. */
   shoveMass: 1500,
+  /**
+   * Where a blast lifts a vehicle: this share of the way from its middle to its near side, so
+   * it rolls away from the blast as it's thrown (a tank shell's direct hit rolls a Humvee over).
+   */
+  lift: 0.3,
 };
 
 export interface BlastPower {

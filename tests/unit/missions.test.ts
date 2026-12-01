@@ -88,6 +88,17 @@ describe("the sergeant's missions", () => {
     expect(out?.won).toBe(true);
   });
 
+  // Any stopped vehicle on the spot won it, a parked car of the town's included (finding 7.23).
+  it('roadblock: only a car of yours stopped on the spot stops the speeder', () => {
+    const { game, missions, run } = town();
+    expect(missions.start('roadblock', game)).toBeTruthy();
+    const r = missions.run as Extract<SergeantMissions['run'], { id: 'roadblock' }>;
+    // The town's parked car there, made real: not your block.
+    game.entry('maluch')!.physics.place(game.world, r.spot.x, r.spot.z, Math.PI / 2);
+    game.entry('maluch')!.parked = 7;
+    expect(run(80)?.won).toBe(false);
+  });
+
   it('roadblock: a parked car on the spot stops the speeder; without one it gets past', () => {
     for (const block of [true, false]) {
       const { game, missions, run } = town();
@@ -96,7 +107,14 @@ describe("the sergeant's missions", () => {
       const d = Math.hypot(r.spot.x - 6, r.spot.z);
       expect(d).toBeGreaterThan(140);
       expect(d).toBeLessThan(310);
-      if (block) game.entry('maluch')!.physics.place(game.world, r.spot.x, r.spot.z, Math.PI / 2);
+      // Driven there and left: yours.
+      if (block) {
+        Object.assign(game.walker, game.entryPoint('maluch', -1));
+        game.interact();
+        hold(game, [], 0.1);
+        game.interact();
+        game.entry('maluch')!.physics.place(game.world, r.spot.x, r.spot.z, Math.PI / 2);
+      }
       const out = run(80);
       expect(out?.won).toBe(block);
       if (block) {

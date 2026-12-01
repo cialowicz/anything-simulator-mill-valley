@@ -32,7 +32,7 @@ function setup() {
   const monsters = new Monsters(game.world, () => 'open', { seed: 4, night: () => false, safe: [{ x: 0, z: 0, radius: 300 }, { ...map.school }], groupsDay: 0, groupsNight: 0 });
   return { world: new StoryWorld(map, monsters), monsters };
 }
-const at = (step: Progress['step']): Progress => ({ ...freshProgress(), step });
+const at = (step: Progress['step']): Progress => ({ ...freshProgress(), step, ...(step === 'defend' ? { rallied: true } : {}) });
 const far = { x: 5000, z: 5000 };
 
 describe("the story's monsters for a party", () => {
@@ -49,6 +49,15 @@ describe("the story's monsters for a party", () => {
     const id = world.goo[0].id;
     expect(world.takeGoo(id)).toBe(true);
     expect(world.takeGoo(id)).toBe(false);
+  });
+
+  // The wave started on arriving within 120 m, so Continue or fast travel set you down on foot
+  // in the middle of it, the armed car left behind (finding 7.15).
+  it('waits for someone to talk to Coach Sam before the wave comes', () => {
+    const { world } = setup();
+    expect(world.step(0.1, 1, [{ x: 900, z: 0 }], { ...at('defend'), rallied: undefined })).toEqual([]);
+    expect(world.waveOn).toBe(false);
+    expect(world.step(0.1, 2, [{ x: 900, z: 0 }], at('defend'))).toEqual([{ news: 'Here they come! Protect the school!' }]);
   });
 
   it('runs the wave for whoever reaches the school, and moves the party on when it falls', () => {

@@ -1,6 +1,7 @@
 import { bindFullScreenMenu } from './engine/full-screen';
 import { startGame } from './engine/game';
 import { LoadingBar, reportCrashes, showStartupStatus } from './engine/startup';
+import { bindSaveMenu } from './engine/save-menu';
 import './style.css';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
@@ -14,6 +15,8 @@ if (!canvas || !status || !bar) {
 const reload = () => location.reload();
 reportCrashes(window, document, reload);
 bindFullScreenMenu();
+// Before anything loads a save: old keys moved into place (specs/41-menus.md#your-save).
+bindSaveMenu(reload);
 const loading = new LoadingBar(bar, bar.querySelector('span')!.style, status);
 void showStartupStatus(status, async () => {
   await startGame(canvas, (text) => (status.textContent = text), loading);

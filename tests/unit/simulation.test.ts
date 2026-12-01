@@ -156,7 +156,7 @@ describe('flying', () => {
     }
   });
 
-  it('freezes the aircraft after a crash until reset', () => {
+  it('leaves a wreck that no throttle moves after a crash, until reset', () => {
     const game = inPlane();
     const plane = game.plane!;
     plane.body.position = new V3(300, plane.cgHeight + 0.5, -400);
@@ -164,9 +164,12 @@ describe('flying', () => {
     plane.airborne = true;
     hold(game, [], 0.5);
     expect(plane.crashed).toBe(true);
+    // It scrapes to a stop as a wreck (specs/05-flight.md#take-off-landing-and-crashes)…
+    hold(game, [], 3);
     const z = game.active.z;
+    // …and the engine is dead.
     hold(game, ['KeyW'], 1);
-    expect(game.active.z).toBe(z);
+    expect(Math.abs(game.active.z - z)).toBeLessThan(0.3);
     game.reset();
     expect(plane.crashed).toBe(false);
     expect(game.active.z).toBeCloseTo(-200, 0);

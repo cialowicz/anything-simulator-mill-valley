@@ -36,7 +36,8 @@ test('the static build starts PlayCanvas and loads the Mill Valley map', async (
   await page.waitForLoadState('networkidle');
   const resources = await page.evaluate(() => performance.getEntriesByType('resource').map((entry) => entry.name));
   for (const file of ['data/mill-valley.json', 'data/mill-valley.pack.bin'])
-    expect(resources.filter((url) => url.endsWith('/' + file))).toHaveLength(1);
+    // Asked for once, by the map's version (`?v=…`).
+    expect(resources.filter((url) => new URL(url).pathname.endsWith('/' + file) && /^\?v=\w+$/.test(new URL(url).search))).toHaveLength(1);
   expect(errors).toEqual([]);
 });
 

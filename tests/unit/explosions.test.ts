@@ -246,6 +246,31 @@ describe('blast damage', () => {
     expect(b.physics.body.position.x - start.x).toBeGreaterThan(0.3);
     expect(rose).toBeGreaterThan(0.05);
   });
+
+  // A blast threw vehicles bodily, but never tipped one over (finding 4.15).
+  it('rolls a car beside a big blast away from it, and barely tilts a tank', () => {
+    const tipped = (model: ModelId) => {
+      const game = testGame({}, parked(['b', model, 3.5, -50]), );
+      game.resume();
+      run(game, 0.5);
+      const b = game.entry('b')!;
+      game.blast(new V3(0, 0.6, -50), { damage: 20, radius: 10, shove: 12 });
+      let least = 1,
+        leanedAway = false;
+      for (let t = 0; t < 1.5; t += dt) {
+        game.step(dt, new Set());
+        const up = b.physics.body.up;
+        least = Math.min(least, up.y);
+        // The top tips away from the blast (east, +x), its near side lifted.
+        if (up.y < 0.95) leanedAway ||= up.x > 0;
+      }
+      return { least, leanedAway };
+    };
+    const sedan = tipped('sedan');
+    expect(sedan.least).toBeLessThan(0.5);
+    expect(sedan.leanedAway).toBe(true);
+    expect(tipped('tank').least).toBeGreaterThan(0.95);
+  });
 });
 
 /** One long north–south street with the player standing on it at z = 0, facing north. */

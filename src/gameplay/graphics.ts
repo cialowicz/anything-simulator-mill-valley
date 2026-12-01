@@ -313,6 +313,52 @@ export function drawnSpinStep(rate: number, dt: number, sides = tireSides) {
   return Math.max(-most, Math.min(most, rate * dt));
 }
 
+export const trafficLookRules = {
+  /** Most steer drawn on a traffic car's front wheels, radians, and the slowest speed it's worked out at, m/s. */
+  lock: 0.6,
+  slowest: 1.5,
+  /** Body roll per m/s² sideways and pitch per m/s² along, radians, and the most of each. */
+  rollPer: 0.012,
+  pitchPer: 0.006,
+  roll: 0.07,
+  pitch: 0.035,
+  /** How fast the drawn steer, roll and pitch follow the motion, per second. */
+  follow: 6,
+};
+
+/**
+ * How a traffic car is drawn alive from its path (finding 3.5): its front wheels steered by the
+ * turn it's making, the body leaning out of turns and pitching as it brakes or speeds up. The
+ * town moves cars along lanes, so this reads it all from the heading and speed each frame.
+ * Steer is positive to the left; roll positive leaning right; pitch positive nose up.
+ */
+export class TrafficLook {
+  steer = 0;
+  roll = 0;
+  pitch = 0;
+  private last: { yaw: number; speed: number } | null = null;
+
+  update(yaw: number, speed: number, dt: number, wheelbase: number) {
+    const R = trafficLookRules;
+    const prev = this.last;
+    this.last = { yaw, speed };
+    if (!prev || dt <= 0) return this;
+    const yawRate = Math.atan2(Math.sin(yaw - prev.yaw), Math.cos(yaw - prev.yaw)) / dt;
+    const accel = (speed - prev.speed) / dt;
+    const v = Math.max(Math.abs(speed), R.slowest);
+    const steer = Math.max(-R.lock, Math.min(R.lock, Math.atan((wheelbase * yawRate) / v)));
+    // Turning left (yaw rising), the weight swings right: it leans right.
+    const roll = Math.max(-R.roll, Math.min(R.roll, Math.abs(speed) * yawRate * R.rollPer));
+    // Braking, the nose dips; speeding up, it squats.
+    const pitch = Math.max(-R.pitch, Math.min(R.pitch, accel * R.pitchPer));
+    const k = 1 - Math.exp(-R.follow * dt);
+    this.steer += (steer - this.steer) * k;
+    this.roll += (roll - this.roll) * k;
+    this.pitch += (pitch - this.pitch) * k;
+    return this;
+  }
+}
+
 /** Most blades on any propeller (the C-130's four): a drawn propeller turns as one of those would. */
 export const propBlades = 4;
 /**

@@ -20,6 +20,7 @@ const brief = (error: unknown) => (error instanceof Error ? error.message : Stri
 export function startupFailure(error: unknown, during: string) {
   const message = error instanceof Error ? error.message : String(error);
   if (message.includes('DecompressionStream')) return 'This browser is too old for the game. Update it (Safari 16.4 or newer) and try again.';
+  if (/^map version/i.test(message)) return 'The game has just been updated. Try again to load the new version.';
   if (during.startsWith('Downloading') || /fetch|network|load failed|terrain size|^map (data|terrain): \d|json/i.test(message))
     return 'Couldn’t download the map. Check your connection and try again.';
   if (/webgl|graphics|context/i.test(message)) return 'This browser couldn’t start 3D graphics (WebGL 2). Update it, or try another browser.';
