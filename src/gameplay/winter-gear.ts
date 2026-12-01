@@ -1,0 +1,160 @@
+// Winter's gear (specs/48-seasons.md): skates, snowshoes and skis, taken off racks in winter and
+// worn on your feet. Skates glide on the ice; on ice without them you slip. This module holds
+// where the racks stand and the skating and slipping models; the simulation moves you with them.
+import { clamp } from '../physics/math';
+import type { MillValley, Point } from '../world/map';
+
+export type GearKind = 'skates' | 'snowshoes' | 'skis';
+export const gearNames: Record<GearKind, string> = { skates: 'skates', snowshoes: 'snowshoes', skis: 'skis' };
+
+/** A rack of gear: what it holds, its place's name, and where it stands facing `yaw`. */
+export interface GearRack {
+  kind: GearKind;
+  name: string;
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+export const winterGearRules = {
+  /** E takes gear off a rack within this far (m); it goes back to its rack once you're this far from the rack (m). */
+  reach: 2.5,
+  home: 400,
+  /** Skating: strides up to `top` m/s, pushing on at `push` m/s², gliding with next to no loss, carving, a hockey stop, and a walk off the ice. */
+  skate: { top: 8.8, push: 2.4, glide: 0.06, carve: 1.7, follow: 3, stop: 5, offIce: 0.5 },
+  /** On ice without skates: you speed up and slow down at 30% of `walk` m/s², and turning harder than `turn` rad at over `fast` m/s knocks you over. */
+  slip: { walk: 10, share: 0.3, turn: 1.1, fast: 4 },
+};
+
+/** Where the racks stand, from places on the map (specs/48-seasons.md#ice-skating, #clothes, #skiing). */
+const rackPlaces: { kind: GearKind; name: string; at: Point }[] = [
+  { kind: 'skates', name: 'Bayfront Park', at: { x: 2019, z: 1321 } },
+  { kind: 'skates', name: "Blackie's Pasture", at: { x: 5066, z: 1126 } },
+  // Pantoll ranger station, on the Panoramic Highway, and Mountain Home Inn.
+  { kind: 'snowshoes', name: 'Pantoll', at: { x: -4973, z: 310 } },
+  { kind: 'snowshoes', name: 'Mountain Home', at: { x: -2524, z: -395 } },
+];
+
+/**
+ * The racks: each on dry, open ground near its place (out of buildings and the water), facing
+ * the way it should be found from; the skis' at each hang-glider launch.
+ */
+export function gearRacks(world: Pick<MillValley, 'terrain' | 'waterLevel' | 'buildingNear' | 'launches'>): GearRack[] {
+  const dry = (x: number, z: number) => world.terrain.heightAt(x, z) > world.waterLevel + 0.5 && !world.buildingNear(x, z, 3);
+  const out: GearRack[] = [];
+  const wet = (x: number, z: number) => world.terrain.heightAt(x, z) < world.waterLevel - 0.05;
+  for (const p of rackPlaces) {
+    // Skates stand on the shore nearest the place, 8 m back from the water.
+    if (p.kind === 'skates') {
+      let water: Point | null = null;
+      for (let r = 0; r <= 400 && !water; r += 5)
+        for (let k = 0; k < Math.max(1, r); k++) {
+          const a = (k / Math.max(1, r)) * Math.PI * 2;
+          if (wet(p.at.x + Math.cos(a) * r, p.at.z + Math.sin(a) * r)) {
+            water = { x: p.at.x + Math.cos(a) * r, z: p.at.z + Math.sin(a) * r };
+            break;
+          }
+        }
+      if (water) {
+        const d = Math.hypot(water.x - p.at.x, water.z - p.at.z);
+        let shore: Point | null = null;
+        for (let t = 0; t <= d; t += 1) {
+          const x = p.at.x + ((water.x - p.at.x) * t) / d,
+            z = p.at.z + ((water.z - p.at.z) * t) / d;
+          if (wet(x, z)) break;
+          if (dry(x, z)) shore = { x, z };
+        }
+        if (shore) {
+          const back = Math.max(0, Math.hypot(water.x - shore.x, water.z - shore.z) < 8 ? 8 - Math.hypot(water.x - shore.x, water.z - shore.z) : 0);
+          const x = shore.x - ((water.x - p.at.x) / d) * back,
+            z = shore.z - ((water.z - p.at.z) / d) * back;
+          out.push({ kind: p.kind, name: p.name, x, z, yaw: Math.atan2(water.x - x, water.z - z) });
+          continue;
+        }
+      }
+    }
+    let best: Point | null = null;
+    for (let r = 0; r <= 120 && !best; r += 4)
+      for (let k = 0; k < Math.max(1, r); k++) {
+        const a = (k / Math.max(1, r)) * Math.PI * 2;
+        const x = p.at.x + Math.cos(a) * r,
+          z = p.at.z + Math.sin(a) * r;
+        if (dry(x, z)) {
+          best = { x, z };
+          break;
+        }
+      }
+    if (best) out.push({ kind: p.kind, name: p.name, ...best, yaw: Math.atan2(p.at.x - best.x, p.at.z - best.z) || 0 });
+  }
+  (world.launches ?? []).forEach((l, i) => {
+    // A few steps back from the launch's edge, beside its path.
+    const x = l.x + Math.sin(l.yaw) * 6 + Math.cos(l.yaw) * 3,
+      z = l.z + Math.cos(l.yaw) * 6 - Math.sin(l.yaw) * 3;
+    out.push({ kind: 'skis', name: i < 2 ? `Gardner Lookout ${i ? 'west' : 'east'}` : "Mayor's Lookout", x, z, yaw: l.yaw });
+  });
+  return out;
+}
+
+/** Velocity along the ground, m/s. */
+export interface Slide {
+  vx: number;
+  vz: number;
+}
+
+/**
+ * One step on skates (specs/48-seasons.md#ice-skating): W strides you on toward where you face
+ * (`fx`, `fz`), A/D (`turn`, −1 left … 1 right) carve, S stops hard; otherwise you glide.
+ */
+export function skate(v: Slide, fx: number, fz: number, push: number, turn: number, stop: boolean, dt: number): Slide {
+  const r = winterGearRules.skate;
+  let { vx, vz } = v;
+  let speed = Math.hypot(vx, vz);
+  if (stop) {
+    const left = Math.max(0, speed - r.stop * dt);
+    return speed > 0 ? { vx: (vx / speed) * left, vz: (vz / speed) * left } : { vx: 0, vz: 0 };
+  }
+  // Carving swings the way you're going.
+  if (turn && speed > 0.2) {
+    const a = -turn * r.carve * dt;
+    const c = Math.cos(a),
+      s = Math.sin(a);
+    [vx, vz] = [vx * c - vz * s, vx * s + vz * c];
+  }
+  // The blades track where you face: what's going sideways to it comes round to it.
+  if (speed > 0.2) {
+    const along = vx * fx + vz * fz;
+    const k = Math.min(1, r.follow * dt);
+    vx += (fx * Math.sign(along || 1) * speed - vx) * k * 0.5;
+    vz += (fz * Math.sign(along || 1) * speed - vz) * k * 0.5;
+    const l = Math.hypot(vx, vz) || 1;
+    vx = (vx / l) * speed;
+    vz = (vz / l) * speed;
+  }
+  if (push > 0) {
+    vx += fx * r.push * push * dt;
+    vz += fz * r.push * push * dt;
+  }
+  speed = Math.hypot(vx, vz);
+  const next = clamp(speed - r.glide * dt, 0, r.top);
+  return speed > 0 ? { vx: (vx / speed) * next, vz: (vz / speed) * next } : { vx: 0, vz: 0 };
+}
+
+/**
+ * One step slipping on ice without skates: your speed comes round toward what you'd walk at
+ * (`wx`, `wz`) at 30% of the usual rate. True in `fall` when a hard turn at a run knocks you over.
+ */
+export function slip(v: Slide, wx: number, wz: number, dt: number): { slide: Slide; fall: boolean } {
+  const r = winterGearRules.slip;
+  const speed = Math.hypot(v.vx, v.vz);
+  const want = Math.hypot(wx, wz);
+  if (speed > r.fast && want > 0.5) {
+    const turn = Math.acos(clamp((v.vx * wx + v.vz * wz) / (speed * want), -1, 1));
+    if (turn > r.turn) return { slide: v, fall: true };
+  }
+  const step = r.walk * r.share * dt;
+  const dx = wx - v.vx,
+    dz = wz - v.vz;
+  const d = Math.hypot(dx, dz);
+  if (d <= step) return { slide: { vx: wx, vz: wz }, fall: false };
+  return { slide: { vx: v.vx + (dx / d) * step, vz: v.vz + (dz / d) * step }, fall: false };
+}

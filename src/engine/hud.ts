@@ -1,4 +1,5 @@
 import { horseRules } from '../gameplay/horses';
+import { gearNames } from '../gameplay/winter-gear';
 import { onIsland } from '../world/mesozoic';
 import { climbText, distanceText, feetPerMeter, heightText, speedText } from '../gameplay/units';
 import { jetpackRules } from '../gameplay/jetpack';
@@ -183,6 +184,8 @@ export function createHud(
         return 'E · Talk to ' + a.name;
       case 'pack':
         return 'E · Strap on the jet pack';
+      case 'gear':
+        return a.on ? `E · Put on the ${gearNames[a.gear]}` : `E · Put the ${gearNames[a.gear]} back`;
       case 'visit':
         return (a.spot.kind === 'barber' ? 'E · Get a haircut at ' : 'E · Try on clothes at ') + shopTitle(a.spot);
       case 'mount':
