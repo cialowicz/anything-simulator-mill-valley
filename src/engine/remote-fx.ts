@@ -88,6 +88,9 @@ export class RemoteFx {
         if (at) this.audio.swingAt(!!f.at, at);
         this.acted(id, f.h ? { move: f.m, hand: f.h === 'l' ? 'left' : 'right' } : { move: f.m });
         this.played.swings++;
+      } else if (f.k === 'crash') {
+        // Their vehicle's crash, as they heard it.
+        this.audio.crashAt({ x: f.at[0], y: f.at[1], z: f.at[2] }, f.i, f.c);
       } else {
         const at = this.whereIs(id);
         if (at) this.audio.honkAt(at, f.bell ? 0.3 : 0.5);

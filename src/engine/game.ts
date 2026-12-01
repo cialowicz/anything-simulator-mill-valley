@@ -31,7 +31,7 @@ import { LobbyPanel } from './lobby-panel';
 import { ChatBar } from './chat-bar';
 import { RemotePlayers, escortPoses, localPose } from './remote-players';
 import { escortBlast, escortTargets, type CopHit } from '../gameplay/escort-hits';
-import { ambientRules, ambientSounds } from '../gameplay/ambient';
+import { ambientRules, ambientSounds, hoofBeats, ridingCalls } from '../gameplay/ambient';
 import { hash01 } from '../net/objects';
 import type { NetCast } from '../net/outbox';
 import { townNetRules } from '../net/town-net';
@@ -122,7 +122,6 @@ import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
 import { nearestEngine, rideSound, type EngineSource } from '../audio/remote-sound';
 import { Gearbox, sirenRange, aircraftRange, boatRpm, engineForStyle, engineOf, engines, silentState, underRoof, type SoundState } from '../audio/mix';
 import { surroundingsAt } from '../audio/surroundings';
-import { HorseVoice } from '../audio/horse-voice';
 import { rainWind } from '../audio/rain-dsp';
 import { Motion, doppler, echoFor, survey, type AcousticWorld } from '../audio/spatial';
 import { Car } from '../physics/car';
@@ -388,7 +387,6 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const dinoActors = town.dinos ? new DinoRenderer(app, town.dinos) : null;
   const gore = new Gore(app, world);
   const horseActors = horses ? new HorseRenderer(app, horses) : null;
-  let hoofDistance = 0;
   const monsterActors = new MonsterRenderer(app, monsters);
   wildlife.spawnAll(game.active);
   monsters.spawnAll(game.active);
@@ -1310,7 +1308,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   let lastTurret: { entry: object; yaw: number; pitch: number } | null = null;
   // Into the water and swimming (specs/20-water.md): were you swimming last frame, how fast you
   // were falling, and how far you've swum since the last stroke.
-  const horseVoice = new HorseVoice();
+  /** Each ridden horse's gait when last heard, for its hoofbeats. */
+  const lastGaits = new Map<string, number>();
   let wasSwimming = false,
     lastFall = 0,
     strokeDistance = 0,
@@ -1372,6 +1371,25 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       for (const s of ambientSounds(heardFrom, heardTo, dogs, eye, ambientRules.bark)) audio.voice(dogCry('bark'), onGround(s.thing.dog), choice(s));
       const growlers = monsters.monsters.flatMap((m) => (m.state !== 'defeated' ? [{ key: `monster:${m.id}`, x: m.x, z: m.z, m }] : []));
       for (const s of ambientSounds(heardFrom, heardTo, growlers, eye, ambientRules.growl)) audio.monster(s.thing.m.kind, onGround(s.thing.m), choice(s));
+      // Ridden horses, yours and others': a snort or whinny now and then, and hoofbeats with their
+      // gait, quicker as they go, a whole stride's at a gallop (specs/44-horses.md#riding).
+      const herd = game.horses;
+      for (const h of herd?.horses ?? []) {
+        const mine = h === herd!.riding;
+        if (!mine && h.state !== 'remote') {
+          lastGaits.delete(h.id);
+          continue;
+        }
+        const at = mine ? null : onGround(h);
+        for (const c of ridingCalls(`horse:${h.id}`, heardFrom, heardTo)) audio.horseCall(c.kind, at, hash01(`horse:${h.id}`, Math.round(c.at * 1000)));
+        const was = lastGaits.get(h.id),
+          gait = h.gait ?? 0;
+        lastGaits.set(h.id, gait);
+        if (was === undefined || Math.abs(h.speed) <= 0.5 || (mine && game.walker.airborne)) continue;
+        const fast = Math.abs(h.speed) > 7;
+        const surface = mine ? game.surface : world.ground(h.x, h.z, h.y + 1).surface;
+        for (let k = Math.min(2, hoofBeats(was, gait, fast)); k > 0; k--) audio.hoof(surface, fast, at);
+      }
       if (sky.lightsOn) {
         const coyotes = wildlife.animals.flatMap((a) => (a.species === 'coyote' && a.state !== 'down' && a.state !== 'defeated' ? [{ key: `animal:${a.id}`, x: a.x, z: a.z, a }] : []));
         for (const s of ambientSounds(heardFrom, heardTo, coyotes, eye, ambientRules.howl)) audio.voice(animalCall('coyote', 'howl'), onGround(s.thing.a), choice(s));
@@ -1547,18 +1565,6 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       // On horseback, hoofbeats instead of footsteps, quicker as it goes; at a gallop, a whole
       // stride's beats once a stride (about 6.5 m).
       const ridden = game.horses?.riding;
-      // Now and then while you ride, the horse snorts or whinnies (specs/44-horses.md#riding).
-      const call = horseVoice.step(dt, !!ridden && !game.paused);
-      if (call) audio.horseCall(call);
-      if (ridden && !game.paused && !w.airborne && Math.abs(ridden.speed) > 0.5) {
-        const pace = Math.abs(ridden.speed);
-        const galloping = pace > 7;
-        hoofDistance += pace * dt;
-        if (hoofDistance >= (galloping ? 6.5 : 0.55 + pace * 0.08)) {
-          hoofDistance = 0;
-          audio.hoof(game.surface, galloping);
-        }
-      }
       // Into the water: a splash, louder the harder you came down; then a stroke every 1.6 m swum
       // at the surface.
       if (w.swimming && !wasSwimming && !game.paused) audio.splash(Math.min(1, lastFall / 10));
@@ -1608,8 +1614,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       audio.thump(game.impact);
       rig.shake.crash(game.impact);
     }
-    // Everyone else's crashes, where they happen.
-    for (const k of game.crashes.splice(0)) audio.crashAt(k, k.impact);
+    // Crashes where they happen: each with its choice of recordings, sent so others hear it the same.
+    for (const k of game.crashes.splice(0)) {
+      const choice = hash01(`${Math.round(k.x)},${Math.round(k.z)}`, Math.round(k.time * 100));
+      audio.crashAt(k, k.impact, choice);
+      if (lobby.client?.status === 'open') sentFx.crash({ at: k, impact: k.impact, choice });
+    }
     audio.update(state);
   };
   // Directions to a chosen place, picked in the pause menu.

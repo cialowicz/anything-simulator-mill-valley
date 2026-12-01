@@ -247,6 +247,7 @@
   - [One Jamie, Officer Brooks and Dr. Vance for everyone](specs/45-mesozoic-mountain.md#the-people) in the shared town: they go with the player who picks them up, everyone sees them and Brooks' darts, the dinosaurs take each dart once, and bringing them home counts for all.
   - Other players' vehicles show their real brake lamps, rotor spin and propeller speed, and a crashed airplane goes dark, instead of each screen guessing from speed.
   - Every player hears the same recording at the same pitch for each cry, call, bark, growl, howl and dinosaur sound in the shared town.
+  - Everyone hears other players' crashes as they did, and a ridden horse's hoofbeats, snorts and whinnies, the same for all; traffic cars' health goes out once damaged.
   - Getting into a car opens and shuts its door and starts its engine; getting out switches it off and shuts the door behind you.
   - Fires roar and crackle where they burn: burning vehicles and burning ground.
   - Impacts: bullets clank on cars, thud on people and monsters and now and then ricochet off the world; you grunt when hurt and land hard with a thud.

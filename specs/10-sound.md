@@ -46,6 +46,7 @@ Car and motorcycle engines, tires, wind, rain and horns are synthesized live wit
 - **Siren**: with a police cruiser's lights and siren on (**L**), it wails, sweeping from 700 Hz up to 1600 Hz and back every 4 s. The siren is a square wave through a horn-like filter.
 - **Crashes** build up with the force of the hit. Every crash crunches metal over a low thud of the body. Above 8 m/s, debris clatters down a little after. Above 12 m/s, glass breaks. Above 18 m/s, the metal crumples a second time.
   - Other vehicles' crashes sound where they happen, fading out by 250 m: a car or boat hitting something faster than 4 m/s (a building, a dock, another vehicle), an aircraft coming down (yours too, at 10 m/s or more however gently it crashed), a tank crushing a car, and police cruisers ramming traffic. Each vehicle crashes at most once every 0.3 s. A hit on your own car is your crash, and plays once, as yours.
+  - In the shared town, a crash any player's vehicles have goes out with their update, with its choice of recordings and delays, so everyone hears it where it happened and as its driver did.
 - **Footsteps** sound with each step on foot, faster when running, and match the ground: hard steps on pavement, soft ones on dirt, grass, sand and mud.
 
 ## The town
@@ -114,7 +115,7 @@ These sounds are CC0 or public-domain recordings, credited in [ASSET_CREDITS.md]
 | Knocked-over pole | qubodup's metal impacts | 3 |
 | Footsteps | Running on a hard floor (thumblegray) for pavement, and walking on gravel (blendertimer) for dirt, grass, sand and mud, each step cut before the next lands (Pixabay) | 6 + 6 |
 | Hoofbeats | At a walk or trot, single clean beats from a trot on a rural road (Oscar de Ávila) and a clip-clop downhill (swiftoid); at a gallop, a whole stride (three beats, near together) once every 6.5 m, from a horse running (tanweraman, Pixabay) | 6 + 4 |
-| The horse you ride | Now and then, at random every 12–35 s of riding: a snort (bruno.auzet, o_ciz) or, a quarter of the time, a whinny (foxen10, shadoWisp) | 4 + 2 |
+| The horse you ride | Now and then, about every 12–35 s of riding, at moments set by the horse and the shared clock (so other players hear the same call from it, where it is, fading by 150 m): a snort (bruno.auzet, o_ciz) or, a quarter of the time, a whinny (foxen10, shadoWisp) | 4 + 2 |
 | Water | Going in: qubodup's splash and two takes of Nox_Sound's jump into water, louder and a touch lower the harder you hit (from a 10 m/s fall, full). Swimming at the surface: a stroke every 1.6 m, from a length of a pool (tbsounddesigns) | 3 + 4 |
 | Getting in and out | A car door's handle (RutgerMuller) and slam (monotraum, ninebilly); an engine cranking and catching (RutgerMuller, snakebarney) and switched off (Caitlin_100) | 1 + 2 + 2 + 1 |
 | Fire | A car on fire (florianreichelt), looped | 1 |

@@ -2,6 +2,7 @@
 // traffic are synthesized live, following the targets from mix.ts so the logic stays testable.
 // Gunshots, bursts, bat hits, crashes and footsteps are CC0 recordings (samples.ts), with
 // synthesized stand-ins until they load.
+import { hash01, seeded } from '../net/objects';
 import { mixFor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
 import { Picker, ambience, fireLoop, loops, chosen, pitchFor, samples, stepsOn, type AmbienceName, type LoopName, type SampleName } from './samples';
 import { impulse, toListener, type Vec } from './spatial';
@@ -898,12 +899,16 @@ export class SoundSystem {
    * Another vehicle's crash where it happens (specs/10-sound.md#your-vehicle): the same layers as
    * your own, placed and fading out by 250 m, with the thud only near.
    */
-  crashAt(at: Vec, impact: number) {
+  crashAt(at: Vec, impact: number, choice?: number) {
     if (!this.ctx) return;
     const near = attenuate(this.distanceTo(at), crashRange);
     if (near <= 0) return;
-    const { hits, thud } = crashLayers(impact);
-    for (const h of hits) if (!this.play(h.sample, h.level * near, at, 1, h.delay) && h.delay === 0) this.burst(h.level * near * 0.6, 180, 0.35);
+    // With a choice, the same layers, delays and recordings wherever it's heard.
+    const { hits, thud } = crashLayers(impact, choice !== undefined ? seeded(choice) : undefined);
+    hits.forEach((h, i) => {
+      const pick = choice !== undefined ? hash01(choice, 100 + i) : undefined;
+      if (!this.play(h.sample, h.level * near, at, 1, h.delay, pick) && h.delay === 0) this.burst(h.level * near * 0.6, 180, 0.35);
+    });
     if (near > 0.5) this.tone(70, thud * (near - 0.5), 0.35);
   }
 
@@ -1271,10 +1276,14 @@ export class SoundSystem {
     if (!this.play('land', 0.2 + 0.4 * k)) this.burst(0.2 + 0.3 * k, 300, 0.15);
   }
 
-  /** The horse you ride snorting or whinnying, now and then (see horse-voice.ts). */
-  horseCall(kind: 'snort' | 'whinny') {
+  /**
+   * A ridden horse snorting or whinnying, now and then (src/gameplay/ambient.ts ridingCalls):
+   * yours where you sit, someone else's where it is, fading by 150 m; the same recording for all.
+   */
+  horseCall(kind: 'snort' | 'whinny', at: Vec | null = null, choice?: number) {
     if (!this.ctx) return;
-    this.play(kind, kind === 'whinny' ? 0.32 : 0.28);
+    const level = at ? attenuate(this.distanceTo(at), 150) : 1;
+    if (level > 0) this.play(kind, (kind === 'whinny' ? 0.32 : 0.28) * level, at, 1, 0, choice);
   }
 
   /** Going into the water: `strength` 0 (wading in) to 1 (dropped in from a height). */
@@ -1302,9 +1311,12 @@ export class SoundSystem {
    * A hoofbeat at a walk or trot, or at a gallop a whole stride's beats at once, on whatever's
    * underfoot (specs/44-horses.md#riding).
    */
-  hoof(surface: Surface = 'pavement', fast = false) {
+  hoof(surface: Surface = 'pavement', fast = false, at: Vec | null = null) {
     if (!this.ctx || !stepsOn(surface)) return;
-    if (!this.play(fast ? 'gallop' : 'hoof', fast ? 0.42 : 0.3)) this.burst(fast ? 0.14 : 0.09, 900, 0.07, 'bandpass');
+    // Someone else's horse: where it is, fading by 60 m.
+    const level = at ? attenuate(this.distanceTo(at), 60) : 1;
+    if (level <= 0) return;
+    if (!this.play(fast ? 'gallop' : 'hoof', (fast ? 0.42 : 0.3) * level, at)) this.burst((fast ? 0.14 : 0.09) * level, 900, 0.07, 'bandpass');
   }
 
   private burst(level: number, frequency: number, duration: number, type: BiquadFilterType = 'lowpass') {
