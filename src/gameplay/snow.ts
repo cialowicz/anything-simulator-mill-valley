@@ -4,6 +4,7 @@
 // ships. The terrain carries it per vertex; everything else (roofs, trees, cars) works it out in
 // the shader from height and the normal, by the same recipe (`shapeShareGLSL`).
 import { BUILDING_BIT, Cover, type Terrain } from '../world/map';
+import type { Snow, Surface } from '../physics/world';
 
 export const snowShape = {
   /** Bare below `bare` m, `low` at `lowAt` m, rising smoothly to 1 at `fullAt` m. */
@@ -118,3 +119,34 @@ export function snowShare(t: Terrain, x: number, z: number) {
 
 /** Snow depth (cm) at a spot for the town's snow (cm at share 1). */
 export const snowDepthAt = (t: Terrain, x: number, z: number, townSnow: number) => (townSnow > 0 ? snowShare(t, x, z) * townSnow : 0);
+
+/** What snow lies on the ground for wheels and feet (specs/48-seasons.md#grip), in cm and by share. */
+export const snowGround = {
+  /** Off the roads: bare under this, packed to `powderFrom`, powder deeper. */
+  packedFrom: 2,
+  powderFrom: 15,
+  /** Roads with a snow share under this are low: wet, or slush while it snows. Higher ones are packed by traffic. */
+  lowRoad: 0.15,
+  /** How deep packed snow stays on a road (cm). */
+  roadPacked: 5,
+  /** How wet bare ground is in winter, at least (0–1). */
+  damp: 0.6,
+};
+
+/**
+ * Snow, slush or ice under a wheel or a foot on `surface` at (x, z), for the town's snow (cm at
+ * share 1) and how hard it's snowing or hailing now (0–1); null for bare ground. Phase 1's rule for
+ * the roads; specs/48-seasons.md#snow-on-the-roads adds packing, black ice and plowing on top.
+ */
+export function snowUnder(t: Terrain, x: number, z: number, surface: Surface, townSnow: number, falling: number): Snow | null {
+  if (townSnow <= 0 || surface === 'water') return null;
+  const g = snowGround;
+  const share = snowShare(t, x, z);
+  const cm = share * townSnow;
+  if (surface === 'pavement') {
+    if (share < g.lowRoad) return share > 0 && falling > 0.1 ? { condition: 'slush', depth: cm / 100 } : null;
+    return cm >= g.packedFrom ? { condition: 'packed', depth: Math.min(cm, g.roadPacked) / 100 } : null;
+  }
+  if (cm < g.packedFrom) return null;
+  return { condition: cm > g.powderFrom ? 'powder' : 'packed', depth: cm / 100 };
+}

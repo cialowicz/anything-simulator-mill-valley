@@ -320,7 +320,7 @@ export function createHud(
         'details',
         car?.flooded
           ? 'Engine flooded'
-          : surfaceLabel(game.surface, game.world.wetness ?? 0) + (car?.wheels.some((w) => w.skidding) ? ' · skidding!' : '') + ` · ${Math.round(c.condition)}% condition`,
+          : surfaceLabel(game.surface, game.world.wetness ?? 0, game.snow) + (car?.wheels.some((w) => w.skidding) ? ' · skidding!' : '') + ` · ${Math.round(c.condition)}% condition`,
       );
     } else {
       const w = game.walker;

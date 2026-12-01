@@ -5,7 +5,7 @@ import { gardnerLookout, mayorsLaunch, onLaunch, type Launch, type Lookout } fro
 import { horseHillStable, inStableYard, type Stable } from './stable';
 import { inParkClearing, mesozoicMountain, type MesozoicPark } from './mesozoic';
 import { inflate, terrainLayout, unpackTerrain } from './map-pack';
-import { obstacleContact, obstacleSpans, type Contact, type GroundHit, type Obstacle, type PhysicsWorld, type Surface } from '../physics/world';
+import { obstacleContact, obstacleSpans, type Contact, type GroundHit, type Obstacle, type PhysicsWorld, type Snow, type Surface } from '../physics/world';
 
 export interface Airfield {
   name: string;
@@ -457,6 +457,8 @@ export class MillValley implements PhysicsWorld {
   readonly waterLevel = 0;
   /** The town's snow in winter, cm at a snow share of 1 (0 in summer): the game sets it from the weather (specs/48-seasons.md#how-deep-it-is). */
   snow = 0;
+  /** Snow, slush or ice lying on the ground (specs/48-seasons.md#grip): the game sets it in winter. */
+  snowAt?: (x: number, z: number, surface: Surface) => Snow | null;
   /** How wet the ground is from rain, 0 to 1: the game sets it from the weather. */
   wetness = 0;
   readonly nodes: Point[];

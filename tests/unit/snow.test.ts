@@ -1,7 +1,7 @@
 // Where snow lies (specs/48-seasons.md#where-snow-lies), on the real map and on made-up slopes.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { gridShare, heightShare, shapeShare, shapeShareGLSL, snowDepthAt, snowShape, snowShare } from '../../src/gameplay/snow';
+import { gridShare, heightShare, shapeShare, shapeShareGLSL, snowDepthAt, snowGround, snowShape, snowShare, snowUnder } from '../../src/gameplay/snow';
 import { Cover, Terrain, parseMap, type MapJson } from '../../src/world/map';
 import { readTerrain } from './map-files';
 
@@ -130,5 +130,31 @@ describe("the shader's recipe", () => {
       const n = { y: y / l, z: z / l };
       expect(Math.abs(run(h, n) - shapeShare(h, n.y, n.z))).toBeLessThan(0.02);
     }
+  });
+});
+
+describe('what lies under a wheel or a foot', () => {
+  it('is nothing in summer or on water', () => {
+    expect(snowUnder(t, -4295, -1945, 'grass', 0, 0)).toBeNull();
+    expect(snowUnder(t, -4295, -1945, 'water', 45, 0)).toBeNull();
+  });
+
+  it('is powder deep on the mountain and packed where it’s shallower', () => {
+    expect(snowUnder(t, -4295, -1945, 'grass', 45, 0)).toMatchObject({ condition: 'powder' });
+    expect(snowUnder(t, -4295, -1945, 'grass', 45, 0)!.depth).toBeGreaterThan(0.4);
+    const ground = made(() => 120);
+    const cm = gridShare(ground, 20, 20) * 45;
+    expect(cm).toBeGreaterThan(snowGround.packedFrom);
+    expect(cm).toBeLessThan(snowGround.powderFrom);
+    expect(snowUnder(ground, 100, 100, 'grass', 45, 0)).toMatchObject({ condition: 'packed' });
+  });
+
+  it('packs the roads up the hills, and leaves low roads wet, slushy while it snows', () => {
+    expect(snowUnder(made(() => 200), 100, 100, 'pavement', 45, 0)).toMatchObject({ condition: 'packed' });
+    // Downtown: under share 0.15.
+    expect(snowUnder(t, 0, 0, 'pavement', 45, 0)).toBeNull();
+    expect(snowUnder(t, 0, 0, 'pavement', 45, 1)).toMatchObject({ condition: 'slush' });
+    // Grass downtown carries its dusting as packed snow once it's 2 cm deep.
+    expect(snowUnder(t, 0, 0, 'grass', 45, 0)?.condition ?? 'bare').toMatch(/packed|bare/);
   });
 });

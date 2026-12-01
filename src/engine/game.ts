@@ -113,6 +113,7 @@ import { JetpackRenderer } from './jetpack-actors';
 import { jetpackRules } from '../gameplay/jetpack';
 import { Weather, weatherLabels } from '../gameplay/weather';
 import { Snowfall } from './snowfall';
+import { snowGround, snowUnder } from '../gameplay/snow';
 import { Ripples, exposureAt, oceanField, pacificEdge, seaSurface, swellSet, waveSet, type Sea } from '../gameplay/water';
 import { Wakes, wakeRules } from '../gameplay/wakes';
 import { reefSpots, wreckSpot } from '../gameplay/sealife';
@@ -249,6 +250,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   useCameraRelativeProjection(app, camera);
   const shadeClouds = useCloudShadows(app);
   const setSnow = useSnow(app);
+  // Snow, slush and ice under wheels and feet in winter (none while the town's snow is 0).
+  world.snowAt = (x, z, surface) => snowUnder(world.terrain, x, z, surface, world.snow, weather.snow + weather.hail);
   const cloudDrift = new CloudDrift(world.terrain);
   /** The cloud shadows' darkness now, for checking it in the browser. */
   const cloudsNow = { drift: cloudDrift, shade: 0 };
@@ -2103,8 +2106,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     setSnow(world.snow, settings.quality !== 'low');
     if (!game.paused) {
       wetness.step(dt, weather.rain);
-      // The rain wets the ground the tires grip as well as the roads' look.
-      world.wetness = wetness.level;
+      // The rain wets the ground the tires grip as well as the roads' look; in winter bare ground is always damp.
+      world.wetness = world.snow > 0 ? Math.max(wetness.level, snowGround.damp) : wetness.level;
       surfaceEffects.update(dt, game, game.time, { wetness: wetness.level, wind: windDrift(weather.wind, weather.direction) });
       scenery.setWetness(wetness.look());
     }
