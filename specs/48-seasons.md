@@ -12,6 +12,7 @@
 - snow tires and chains in the garage, and snow camo
 - snowmobiles
 - snow on the roads by its rule, drawn and felt alike, the snowplow clearing them, and traffic driving for the conditions
+- skiing on the skis from the launches' racks
 
 The game gets a second season: **winter**. Everything that exists today is **summer**, and summer stays exactly as it is. Winter covers Marin in snow, deep on Mt. Tamalpais and a dusting downtown. It freezes Richardson Bay from its mouth up to Mill Valley, and the creeks, makes the roads slippery, decorates Mill Valley and Tiburon, and brings snowmobiles, skis, skates, snowshoes, a snowplow and Santa.
 
@@ -275,14 +276,14 @@ In multiplayer the server should own that list: plowing sends the cells it clear
   - Mayor's Lookout
   
   Snowshoe racks stand at Pantoll and Mountain Home. Skis are worn like the jet pack: **E** at the rack, **G** to set them down, and 400 m away sends them back.
-- **On skis:**
-  - Gravity carries you down the slope. You glide on snow deeper than 5 cm with little friction.
-  - **A**/**D** carve.
-  - **S** snowplows to slow and stop.
+- **On skis** (`ski` in `src/gameplay/winter-gear.ts`):
+  - Gravity carries you down the slope. You glide on snow deeper than 5 cm (or ice) with little friction (0.04 of your weight, plus air drag).
+  - **A**/**D** carve, and the skis bring your way round to where you face.
+  - **S** snowplows to slow and stop (3.5 m/s²).
   - **W** skates and poles on the flat, up to 4 m/s.
-  - **Space** jumps; landing over 12 m/s of drop knocks you over.
-  - On bare ground the skis scrape and stop you quickly.
-  - Trees and rocks are solid. Hitting one fast is a tumble.
+  - **Space** jumps as on foot; a hard landing hurts as on foot.
+  - On bare ground the skis scrape and stop you quickly (6 m/s²).
+  - Trees, rocks and walls are solid: you slide along what you meet, keeping only your speed along it. Stopped by one from over 8 m/s (on skis or skates) you tumble.
 - **The runs** are traced down from each launch. Steepest descent over the terrain, held to slopes of 12–35°, steering round dense canopy (`wood` cover) and buildings, ending on open ground near a road.
   - Gates are pairs of flags.
   - A run's line is drawn in the snow as a slightly packed groove you can follow.

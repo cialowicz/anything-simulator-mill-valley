@@ -20,6 +20,8 @@ export const winterGearRules = {
   /** E takes gear off a rack within this far (m); it goes back to its rack once you're this far from the rack (m). */
   reach: 2.5,
   home: 400,
+  /** Sliding into something faster than this (m/s), and stopped by it, knocks you over. */
+  crash: 8,
   /** Skating: strides up to `top` m/s, pushing on at `push` m/s², gliding with next to no loss, carving, a hockey stop, and a walk off the ice. */
   skate: { top: 8.8, push: 2.4, glide: 0.06, carve: 1.7, follow: 3, stop: 5, offIce: 0.5 },
   /** On ice without skates: you speed up and slow down at 30% of `walk` m/s², and turning harder than `turn` rad at over `fast` m/s knocks you over. */
@@ -229,3 +231,49 @@ export function plowSpot(world: Pick<MillValley, 'edges'>) {
 
 /** The snowplow's blade: how wide a swath it clears (m). */
 export const plowRules = { width: 3.4, moving: 1 };
+
+/** Skiing (specs/48-seasons.md#skiing): gravity down the slope, gliding friction, carving, a snowplow to slow, poling on the flat. */
+export const skiRules = { glide: 0.04, drag: 0.004, plow: 3.5, pole: 1.6, poleTop: 4, scrape: 6, carve: 1.4, follow: 2.5, top: 30, deep: 0.05, knock: 12 };
+
+/**
+ * One step on skis: the slope (unit normal `n`) pulls you down it, the snow drags a little, A/D
+ * (`turn`) carve, S (`plow`) slows you, and W (`push`) poles you along the flat. Off the snow
+ * (`snowy` false) they scrape and stop you quickly.
+ */
+export function ski(v: Slide, fx: number, fz: number, n: { x: number; y: number; z: number }, push: number, turn: number, plow: boolean, snowy: boolean, dt: number): Slide {
+  const r = skiRules;
+  let { vx, vz } = v;
+  let speed = Math.hypot(vx, vz);
+  if (!snowy) {
+    const left = Math.max(0, speed - r.scrape * dt);
+    return speed > 0 ? { vx: (vx / speed) * left, vz: (vz / speed) * left } : { vx: 0, vz: 0 };
+  }
+  // Gravity along the slope.
+  vx += 9.81 * n.y * n.x * dt;
+  vz += 9.81 * n.y * n.z * dt;
+  speed = Math.hypot(vx, vz);
+  if (turn && speed > 0.3) {
+    const a = -turn * r.carve * dt;
+    const c = Math.cos(a),
+      s = Math.sin(a);
+    [vx, vz] = [vx * c - vz * s, vx * s + vz * c];
+  }
+  // The skis track where you face: sideways motion comes round to it.
+  if (speed > 0.3) {
+    const along = vx * fx + vz * fz;
+    const k = Math.min(1, r.follow * dt) * 0.5;
+    vx += (fx * Math.sign(along || 1) * speed - vx) * k;
+    vz += (fz * Math.sign(along || 1) * speed - vz) * k;
+    const l = Math.hypot(vx, vz) || 1;
+    vx = (vx / l) * speed;
+    vz = (vz / l) * speed;
+  }
+  if (push > 0 && speed < r.poleTop) {
+    vx += fx * r.pole * push * dt;
+    vz += fz * r.pole * push * dt;
+  }
+  speed = Math.hypot(vx, vz);
+  const slow = (r.glide * 9.81 * n.y + r.drag * speed * speed + (plow ? r.plow : 0)) * dt;
+  const next = clamp(speed - slow, 0, r.top);
+  return speed > 0 ? { vx: (vx / speed) * next, vz: (vz / speed) * next } : { vx: 0, vz: 0 };
+}

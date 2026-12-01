@@ -11,7 +11,7 @@ import { Plane, mouseAim } from '../physics/plane';
 import { Helicopter, heliRules } from '../physics/helicopter';
 import { Gyro } from '../physics/gyro';
 import { jetpackRules, jetpackStep, newPack, type JetPack } from './jetpack';
-import { gearNames, skate, slip, winterGearRules, type GearKind, type GearRack, type Slide } from './winter-gear';
+import { gearNames, skate, ski, skiRules, slip, winterGearRules, type GearKind, type GearRack, type Slide } from './winter-gear';
 import { Boat } from '../physics/boat';
 import { gravity } from '../physics/rigid-body';
 import { Vehicle, type KinematicBox } from '../physics/vehicle';
@@ -2967,7 +2967,7 @@ export class Simulation {
 
   /** Your pace on the ground underfoot: slowed in deep snow (unless on snowshoes), and walking on skates off the ice. */
   private footing(w: Walker) {
-    if (w.swimming || w.airborne) return 1;
+    if (w.swimming || w.airborne || this.gear?.kind === 'skis') return 1;
     if (this.gear?.kind === 'skates') return this.onIce(w) ? 1 : winterGearRules.skate.offIce;
     if (!this.world.snowAt) return 1;
     return footPace(this.world.snowAt(w.x, w.z, this.world.ground(w.x, w.z, w.y + 0.5).surface), this.gear?.kind === 'snowshoes');
@@ -5871,8 +5871,15 @@ export class Simulation {
       c = Math.cos(w.yaw);
     let x = w.x + (right * c - forward * s) * pace * dt;
     let z = w.z + (-right * s - forward * c) * pace * dt;
-    // On ice you skate, or slip (specs/48-seasons.md#walking-and-running-in-snow, #ice-skating).
-    if (this.onIce(w)) {
+    // On skis you glide down the snow (specs/48-seasons.md#skiing); on bare ground they scrape to a stop.
+    if (this.gear?.kind === 'skis' && !w.swimming && !w.airborne && w.vy === 0) {
+      const hit = this.world.ground(w.x, w.z, w.y + 0.5);
+      const under = this.world.snowAt?.(w.x, w.z, hit.surface) ?? null;
+      const snowy = hit.surface === 'ice' || (under !== null && (under.condition === 'ice' || under.depth >= skiRules.deep));
+      w.slide = ski(w.slide ?? { vx: 0, vz: 0 }, -s, -c, hit.normal, Math.max(0, forward), right, keys.has('KeyS'), snowy, dt);
+      x = w.x + w.slide.vx * dt;
+      z = w.z + w.slide.vz * dt;
+    } else if (this.onIce(w)) {
       const v = w.slide ?? { vx: 0, vz: 0 };
       if (this.gear?.kind === 'skates') w.slide = skate(v, -s, -c, Math.max(0, forward), right, keys.has('KeyS'), dt);
       else {
@@ -5938,6 +5945,20 @@ export class Simulation {
         x += (dx / d) * overlap;
         z += (dz / d) * overlap;
       }
+    }
+    // Sliding into something: you keep only what carries along it, and hitting it fast on skis or skates knocks you over.
+    if (w.slide) {
+      const want = Math.hypot(w.slide.vx, w.slide.vz);
+      const vx = (x - w.x) / dt,
+        vz = (z - w.z) / dt;
+      if (want > winterGearRules.crash && want - Math.hypot(vx, vz) > winterGearRules.crash * 0.6) {
+        const v = w.slide;
+        w.slide = null;
+        this.tumble(new V3(v.vx * 0.3, 2, v.vz * 0.3), 'flop');
+        this.hurt(2 * (want - winterGearRules.crash));
+        return;
+      }
+      w.slide = { vx, vz };
     }
     const { minX, maxX, minZ, maxZ } = this.layout.bounds;
     x = clamp(x, minX, maxX);
