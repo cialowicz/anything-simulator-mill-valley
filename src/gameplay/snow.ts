@@ -1,0 +1,120 @@
+// Where snow lies in winter (specs/48-seasons.md#where-snow-lies): each spot's snow share, from
+// 0 (never any) to 1 (the most there is), art-directed from height, the shore, which way the ground
+// faces, its slope and its cover. It's worked out from what the map already has, so nothing new
+// ships. The terrain carries it per vertex; everything else (roofs, trees, cars) works it out in
+// the shader from height and the normal, by the same recipe (`shapeShareGLSL`).
+import { BUILDING_BIT, Cover, type Terrain } from '../world/map';
+
+export const snowShape = {
+  /** Bare below `bare` m, `low` at `lowAt` m, rising smoothly to 1 at `fullAt` m. */
+  bare: 3,
+  low: 0.12,
+  lowAt: 20,
+  fullAt: 500,
+  /** North-facing slopes hold up to this much more, south-facing this much less. */
+  facing: 0.3,
+  /** How steep (the sine of the slope) before facing counts in full. */
+  facingFrom: 0.02,
+  facingFull: 0.25,
+  /** Slopes over 35° hold less, and over 50° none (sines). */
+  holdFrom: Math.sin((35 * Math.PI) / 180),
+  holdNone: Math.sin((50 * Math.PI) / 180),
+  /** Under tree canopy there's this share as much. */
+  wood: 0.5,
+  /** Bare within `shoreBare` m of the bay, fading in over `shore` m. Only ground lower than `shoreBelow` m looks for the shore. */
+  shoreBare: 10,
+  shore: 40,
+  shoreBelow: 15,
+};
+
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** The share from height alone. */
+export function heightShare(h: number) {
+  const s = snowShape;
+  return h < s.lowAt ? s.low * smoothstep(s.bare, s.lowAt, h) : s.low + (1 - s.low) * smoothstep(s.lowAt, s.fullAt, h);
+}
+
+/** The share from height and which way a surface faces (its unit normal's y and z): what the shader works out. */
+export function shapeShare(h: number, ny: number, nz: number) {
+  const s = snowShape;
+  const steep = Math.sqrt(Math.max(0, 1 - ny * ny));
+  // +z is south, so a north-facing slope's normal points toward −z.
+  const north = steep > s.facingFrom ? -nz / steep : 0;
+  const facing = 1 + s.facing * north * smoothstep(s.facingFrom, s.facingFull, steep);
+  const hold = 1 - smoothstep(s.holdFrom, s.holdNone, steep);
+  return Math.max(0, Math.min(1, heightShare(h) * facing * hold));
+}
+
+/** GLSL for `shapeShare`, from the same numbers. */
+export function shapeShareGLSL() {
+  const s = snowShape;
+  const f = (v: number) => v.toFixed(6);
+  return `
+float snowHeightShare(float h) {
+  return h < ${f(s.lowAt)} ? ${f(s.low)} * smoothstep(${f(s.bare)}, ${f(s.lowAt)}, h)
+                           : ${f(s.low)} + ${f(1 - s.low)} * smoothstep(${f(s.lowAt)}, ${f(s.fullAt)}, h);
+}
+float snowShapeShare(float h, vec3 n) {
+  float steep = sqrt(max(0.0, 1.0 - n.y * n.y));
+  float north = steep > ${f(s.facingFrom)} ? -n.z / steep : 0.0;
+  float facing = 1.0 + ${f(s.facing)} * north * smoothstep(${f(s.facingFrom)}, ${f(s.facingFull)}, steep);
+  float hold = 1.0 - smoothstep(${f(s.holdFrom)}, ${f(s.holdNone)}, steep);
+  return clamp(snowHeightShare(h) * facing * hold, 0.0, 1.0);
+}
+`;
+}
+
+/** Distance (m) from grid point (c, r) to the bay's water, up to `shoreBare + shore`, by rings of 5 m. */
+function shoreDistance(t: Terrain, c: number, r: number) {
+  const s = snowShape;
+  const reach = s.shoreBare + s.shore;
+  const cells = Math.ceil(reach / t.cell);
+  for (let k = 1; k <= cells; k++) {
+    for (let a = 0; a < 16; a++) {
+      const angle = (a / 16) * Math.PI * 2;
+      const cc = Math.round(c + Math.cos(angle) * k),
+        rr = Math.round(r + Math.sin(angle) * k);
+      if (cc < 0 || rr < 0 || cc >= t.cols || rr >= t.rows) continue;
+      if (t.height(rr * t.cols + cc) < 0) return (k - 0.5) * t.cell;
+    }
+  }
+  return Infinity;
+}
+
+/** The snow share at grid point (c, r) of the terrain: shape, cover and the shore. */
+export function gridShare(t: Terrain, c: number, r: number) {
+  const s = snowShape;
+  const i = r * t.cols + c;
+  const h = t.height(i);
+  if (h < 0) return 0;
+  const cover = t.cover[i];
+  const kind = cover & 15;
+  if (kind === Cover.wetland || kind === Cover.sand || kind === Cover.water) return 0;
+  // The smooth normal the terrain mesh lights it by.
+  const hl = t.height(r * t.cols + Math.max(0, c - 1)),
+    hr = t.height(r * t.cols + Math.min(t.cols - 1, c + 1));
+  const hu = t.height(Math.max(0, r - 1) * t.cols + c),
+    hd = t.height(Math.min(t.rows - 1, r + 1) * t.cols + c);
+  const nx = hl - hr,
+    nz = hu - hd,
+    ny = 2 * t.cell;
+  const l = Math.hypot(nx, ny, nz);
+  let share = shapeShare(h, ny / l, nz / l);
+  if (kind === Cover.wood && !(cover & BUILDING_BIT)) share *= s.wood;
+  if (share > 0 && h < s.shoreBelow) share *= smoothstep(s.shoreBare, s.shoreBare + s.shore, shoreDistance(t, c, r));
+  return share;
+}
+
+/** The snow share at a spot, from the nearest grid point. */
+export function snowShare(t: Terrain, x: number, z: number) {
+  const c = Math.round(Math.min(Math.max((x - t.minX) / t.cell, 0), t.cols - 1));
+  const r = Math.round(Math.min(Math.max((z - t.minZ) / t.cell, 0), t.rows - 1));
+  return gridShare(t, c, r);
+}
+
+/** Snow depth (cm) at a spot for the town's snow (cm at share 1). */
+export const snowDepthAt = (t: Terrain, x: number, z: number, townSnow: number) => (townSnow > 0 ? snowShare(t, x, z) * townSnow : 0);

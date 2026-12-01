@@ -455,6 +455,8 @@ export function pointInRing(ring: Point[], x: number, z: number) {
 
 export class MillValley implements PhysicsWorld {
   readonly waterLevel = 0;
+  /** The town's snow in winter, cm at a snow share of 1 (0 in summer): the game sets it from the weather (specs/48-seasons.md#how-deep-it-is). */
+  snow = 0;
   /** How wet the ground is from rain, 0 to 1: the game sets it from the weather. */
   wetness = 0;
   readonly nodes: Point[];

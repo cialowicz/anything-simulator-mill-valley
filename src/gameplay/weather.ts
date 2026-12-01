@@ -1,24 +1,80 @@
 // The weather: clear, breezy, windy or stormy, changing every few game hours on a seeded
 // schedule (or pinned by a setting), blending over 20 game minutes. It sets the wind that
-// raises the waves, the rain, and how hazy the sky is.
-import type { WeatherSetting } from '../net/town-clock';
+// raises the waves, the rain, and how hazy the sky is. Winter (specs/48-seasons.md#winter-weather)
+// has its own kinds, sunny, snowy and stormy (hail), on a schedule of its own, and the town's snow
+// depth worked out from that schedule alone.
+import { weatherLabels, type Season, type WeatherSetting } from '../net/town-clock';
 import { stormRules } from './storm';
 
-export type WeatherKind = 'clear' | 'breezy' | 'windy' | 'stormy';
+export type SummerKind = 'clear' | 'breezy' | 'windy' | 'stormy';
+export type WinterKind = 'sunny' | 'snowy' | 'stormy';
+export type WeatherKind = SummerKind | WinterKind;
 export type { WeatherSetting };
+/** What falls from the sky. */
+export type Falls = 'none' | 'rain' | 'snow' | 'hail';
 
-export const weatherKinds: Record<WeatherKind, { wind: number; rain: number; haze: number }> = {
+/** Summer's kinds: today's weather, value for value. */
+export const weatherKinds: Record<SummerKind, { wind: number; rain: number; haze: number }> = {
   clear: { wind: 2, rain: 0, haze: 0 },
   breezy: { wind: 6, rain: 0, haze: 0 },
   windy: { wind: 11, rain: 0, haze: 0.25 },
   stormy: { wind: 16, rain: 1, haze: 1 },
 };
-const weights: [WeatherKind, number][] = [
+
+interface KindRules {
+  wind: number;
+  rain: number;
+  snow: number;
+  hail: number;
+  haze: number;
+  falls: Falls;
+}
+
+/** Winter's kinds: it snows or hails, and never rains. */
+export const winterKinds: Record<WinterKind, KindRules> = {
+  sunny: { wind: 2, rain: 0, snow: 0, hail: 0, haze: 0, falls: 'none' },
+  snowy: { wind: 4, rain: 0, snow: 1, hail: 0, haze: 0.6, falls: 'snow' },
+  stormy: { wind: 16, rain: 0, snow: 0, hail: 1, haze: 0.8, falls: 'hail' },
+};
+
+const summerRules = (k: SummerKind): KindRules => ({ ...weatherKinds[k], snow: 0, hail: 0, falls: weatherKinds[k].rain > 0 ? 'rain' : 'none' });
+const kindRules = (k: WeatherKind, season: Season): KindRules => (season === 'winter' ? winterKinds[k as WinterKind] : summerRules(k as SummerKind));
+
+const summerOdds: [SummerKind, number][] = [
   ['clear', 0.35],
   ['breezy', 0.3],
   ['windy', 0.2],
   ['stormy', 0.15],
 ];
+const winterOdds: [WinterKind, number][] = [
+  ['sunny', 0.45],
+  ['snowy', 0.35],
+  ['stormy', 0.2],
+];
+/** The Weather setting's pinned choices as winter's kinds. */
+const winterPinned: Record<Exclude<WeatherSetting, 'changing'>, WinterKind> = { clear: 'sunny', windy: 'snowy', stormy: 'stormy' };
+
+export { weatherLabels };
+
+/** The town's snow (specs/48-seasons.md#how-deep-it-is): cm at a snow share of 1. */
+export const snowRules = {
+  start: 45,
+  /** cm per game hour while snowing, and in a hailstorm. */
+  snowing: 8,
+  hailing: 1,
+  /** cm per daylight hour in sunny weather. */
+  melting: 1.5,
+  min: 25,
+  max: 90,
+  /** Game hours worked out back from now, and the step (h). */
+  window: 48,
+  step: 0.05,
+  /** The hour of the day at game hour 0 (the clock's start), and winter's daylight. */
+  startHour: 14,
+  sunrise: 7 + 20 / 60,
+  sunset: 16 + 55 / 60,
+};
+
 /** Game hours to blend from one kind to the next. */
 const blend = 1 / 3;
 
@@ -27,30 +83,21 @@ const smooth = (t: number) => {
   return c * c * (3 - 2 * c);
 };
 
-export class Weather {
-  setting: WeatherSetting = 'changing';
-  kind: WeatherKind;
-  wind = 2;
-  rain = 0;
-  haze = 0;
-  /** Where the wind blows toward, radians from +x (east) toward +z. */
-  direction = 0;
-  /** The island story's storm over the whole map, 0–1, over whatever the weather is (specs/45-mesozoic-mountain.md#the-storm). */
-  storm = 0;
-  /** A fair morning after the island story, 0–1, pulling the weather toward clear. */
-  fair = 0;
-  /** The schedule: kinds and the hour each one starts. */
-  private plan: { kind: WeatherKind; start: number; end: number }[] = [];
+type Slot = { kind: WeatherKind; start: number; end: number };
+
+/** A season's seeded schedule: kinds and the hour each one starts. */
+class Schedule {
+  readonly plan: Slot[] = [];
   private seed: number;
 
-  constructor(seed: number) {
+  constructor(
+    seed: number,
+    private readonly odds: [WeatherKind, number][],
+    /** Summer never picks the same kind twice running; winter's odds are its shares of the time. */
+    private readonly repeats: boolean,
+  ) {
     this.seed = seed >>> 0 || 1;
     this.plan.push({ kind: this.pick(null), start: 0, end: 2 + this.random() * 3 });
-    this.kind = this.plan[0].kind;
-    const k = weatherKinds[this.kind];
-    this.wind = k.wind;
-    this.rain = k.rain;
-    this.haze = k.haze;
   }
 
   private random() {
@@ -59,53 +106,146 @@ export class Weather {
   }
 
   private pick(not: WeatherKind | null): WeatherKind {
-    const options = weights.filter(([k]) => k !== not);
+    const options = this.repeats ? this.odds : this.odds.filter(([k]) => k !== not);
     const total = options.reduce((s, [, w]) => s + w, 0);
     let r = this.random() * total;
     for (const [k, w] of options) if ((r -= w) <= 0) return k;
     return options[options.length - 1][0];
   }
 
+  /** The slot at `hours` and the one before it. Extends the schedule as far as needed: each kind lasts 2–5 hours. */
+  at(hours: number) {
+    for (let last = this.plan[this.plan.length - 1]; hours >= last.end; last = this.plan[this.plan.length - 1])
+      this.plan.push({ kind: this.pick(last.kind), start: last.end, end: last.end + 2 + this.random() * 3 });
+    // Mostly asked about now, at the end.
+    let i = this.plan.length - 1;
+    while (i > 0 && this.plan[i].start > hours) i--;
+    return { i, now: this.plan[i], before: this.plan[Math.max(0, i - 1)] };
+  }
+}
+
+/** Blended values of the weather at a moment. */
+interface Blend {
+  kind: WeatherKind;
+  wind: number;
+  rain: number;
+  snow: number;
+  hail: number;
+  haze: number;
+}
+
+export class Weather {
+  setting: WeatherSetting = 'changing';
+  /** Which season's weather this is. */
+  season: Season = 'summer';
+  kind: WeatherKind;
+  wind = 2;
+  rain = 0;
+  /** How hard it snows and hails, 0–1 (winter only). */
+  snow = 0;
+  hail = 0;
+  haze = 0;
+  /** Where the wind blows toward, radians from +x (east) toward +z. */
+  direction = 0;
+  /** The island story's storm over the whole map, 0–1, over whatever the weather is (specs/45-mesozoic-mountain.md#the-storm). */
+  storm = 0;
+  /** A fair morning after the island story, 0–1, pulling the weather toward clear. */
+  fair = 0;
+  private schedules: Record<Season, Schedule>;
+  /** The last town snow worked out, by the hours and setting it was for. */
+  private snowCache = { hours: NaN, key: '', depth: 0 };
+
+  constructor(seed: number) {
+    this.schedules = {
+      summer: new Schedule(seed, summerOdds, false),
+      // Its own seed, so summer's schedule draws exactly as it always has.
+      winter: new Schedule((seed ^ 0x5eed) * 7919, winterOdds, true),
+    };
+    this.kind = this.schedules.summer.plan[0].kind;
+    const k = kindRules(this.kind, 'summer');
+    this.wind = k.wind;
+    this.rain = k.rain;
+    this.haze = k.haze;
+  }
+
+  /** What falls from the sky now. */
+  get falls(): Falls {
+    const most = Math.max(this.rain, this.snow, this.hail);
+    if (most < 0.05) return 'none';
+    return most === this.hail ? 'hail' : most === this.snow ? 'snow' : 'rain';
+  }
+
   /** Sets the weather for `hours` of game time since the start, and the story's storm over it. */
   update(hours: number) {
-    this.settle(hours);
+    this.direction = 0.5 * Math.sin(hours * 0.13 + 1.7);
+    const b = this.blendAt(hours);
+    this.kind = b.kind;
+    this.wind = b.wind;
+    this.rain = b.rain;
+    this.snow = b.snow;
+    this.hail = b.hail;
+    this.haze = b.haze;
+    const winter = this.season === 'winter';
     const f = this.fair;
     if (f > 0) {
-      const clear = weatherKinds.clear;
+      const clear = kindRules(winter ? 'sunny' : 'clear', this.season);
       this.wind += (clear.wind - this.wind) * f;
       this.rain += (clear.rain - this.rain) * f;
+      this.snow += (clear.snow - this.snow) * f;
+      this.hail += (clear.hail - this.hail) * f;
       this.haze += (clear.haze - this.haze) * f;
-      if (f > 0.5) this.kind = 'clear';
+      if (f > 0.5) this.kind = winter ? 'sunny' : 'clear';
     }
     const s = this.storm;
     if (s <= 0) return;
     this.wind += (Math.max(stormRules.wind, this.wind) - this.wind) * s;
-    // The sky darkens before the rain comes.
-    this.rain += (1 - this.rain) * Math.max(0, (s - stormRules.dry) / (1 - stormRules.dry));
+    // The sky darkens before the rain comes; in winter it hails instead.
+    const falling = Math.max(0, (s - stormRules.dry) / (1 - stormRules.dry));
+    if (winter) this.hail += (1 - this.hail) * falling;
+    else this.rain += (1 - this.rain) * falling;
     this.haze += (1 - this.haze) * s;
     if (s > 0.5) this.kind = 'stormy';
   }
 
-  private settle(hours: number) {
-    this.direction = 0.5 * Math.sin(hours * 0.13 + 1.7);
+  /** The weather the schedule (or the setting) gives at `hours`, in this season. */
+  private blendAt(hours: number): Blend {
+    const season = this.season;
     if (this.setting !== 'changing') {
-      this.kind = this.setting;
-      Object.assign(this, { ...weatherKinds[this.kind] });
-      return;
+      const kind = season === 'winter' ? winterPinned[this.setting] : this.setting;
+      return { kind, ...kindRules(kind, season) };
     }
-    // Extend the schedule as far as needed: each kind lasts 2–5 hours.
-    for (let last = this.plan[this.plan.length - 1]; hours >= last.end; last = this.plan[this.plan.length - 1])
-      this.plan.push({ kind: this.pick(last.kind), start: last.end, end: last.end + 2 + this.random() * 3 });
-    let i = this.plan.length - 1;
-    while (i > 0 && this.plan[i].start > hours) i--;
-    const now = this.plan[i],
-      before = this.plan[Math.max(0, i - 1)];
-    this.kind = now.kind;
+    const { i, now, before } = this.schedules[season].at(hours);
     const t = i === 0 ? 1 : smooth((hours - now.start) / blend);
-    const a = weatherKinds[before.kind],
-      b = weatherKinds[now.kind];
-    this.wind = a.wind + (b.wind - a.wind) * t;
-    this.rain = a.rain + (b.rain - a.rain) * t;
-    this.haze = a.haze + (b.haze - a.haze) * t;
+    const a = kindRules(before.kind, season),
+      b = kindRules(now.kind, season);
+    const mix = (x: number, y: number) => x + (y - x) * t;
+    return { kind: now.kind, wind: mix(a.wind, b.wind), rain: mix(a.rain, b.rain), snow: mix(a.snow, b.snow), hail: mix(a.hail, b.hail), haze: mix(a.haze, b.haze) };
+  }
+
+  /**
+   * The town's snow at `hours`, cm at a snow share of 1 (specs/48-seasons.md#how-deep-it-is):
+   * worked out over the last 48 game hours from 45 cm, so every device agrees with nothing saved
+   * or sent. None in summer. The island story's storm doesn't count, being only this player's.
+   */
+  snowDepth(hours: number): number {
+    if (this.season !== 'winter') return 0;
+    const key = this.setting;
+    const c = this.snowCache;
+    if (c.hours === hours && c.key === key) return c.depth;
+    const r = snowRules;
+    const from = Math.max(0, hours - r.window);
+    const steps = Math.ceil((hours - from) / r.step);
+    const dt = steps ? (hours - from) / steps : 0;
+    let depth = r.start;
+    for (let n = 0; n < steps; n++) {
+      const t = from + (n + 0.5) * dt;
+      const w = this.blendAt(t);
+      const hour = (((r.startHour + t) % 24) + 24) % 24;
+      const sunny = hour > r.sunrise && hour < r.sunset ? Math.max(0, 1 - w.snow - w.hail) : 0;
+      depth += (r.snowing * w.snow + r.hailing * w.hail - r.melting * sunny) * dt;
+      depth = Math.max(r.min, Math.min(r.max, depth));
+    }
+    this.snowCache = { hours, key, depth };
+    return depth;
   }
 }

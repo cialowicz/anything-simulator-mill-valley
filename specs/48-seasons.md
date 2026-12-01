@@ -1,6 +1,9 @@
 # Seasons
 
-**Status** — Approved, with the [decisions](#decisions) below. Phase 1 in progress: the Season setting (shared by the host in multiplayer) and the winter day, with lights that follow its sunset, are built.
+**Status** — Approved, with the [decisions](#decisions) below. Phase 1 in progress. Built so far:
+- the Season setting (shared by the host in multiplayer) and the winter day, with lights that follow its sunset
+- winter weather, with falling snow and hail, and the town's snow
+- the snow share and the snow drawn on the ground, roofs, trees and roads
 
 The game gets a second season: **winter**. Everything that exists today is **summer**, and summer stays exactly as it is. Winter covers Marin in snow, deep on Mt. Tamalpais and a dusting downtown. It freezes Richardson Bay from its mouth up to Mill Valley, and the creeks, makes the roads slippery, decorates Mill Valley and Tiburon, and brings snowmobiles, skis, skates, snowshoes, a snowplow and Santa.
 
@@ -59,11 +62,12 @@ Winter has its own kinds in place of summer's:
 | Snowy | 0.35 | 4 | Snow | 0.6 |
 | Stormy | 0.20 | 16 | Hail, with gusts | 0.8 |
 
-- The same seeded schedule as today (it changes every 2–5 game hours and blends over 20 minutes), so every device agrees without sending it.
-- The Weather setting's choices follow the season: Changing, Sunny, Snowy and Stormy in winter.
+- The same kind of seeded schedule as today (it changes every 2–5 game hours and blends over 20 minutes), so every device agrees without sending it. Winter has its own schedule from its own seed, so summer's draws exactly as before. Unlike summer's, it may pick the same kind twice running, so the odds are each kind's share of the time.
+- The Weather setting's choices follow the season: Changing, Sunny, Snowy and Stormy in winter. They are the same setting values as summer's Changing, Clear, Windy and Stormy, relabeled, so saved settings and the `sky` message are unchanged.
 - **Snow** falls as slow, drifting flakes, using the rain's particle system with its own shape, speed and sway. They drift with the wind and are thicker the heavier it falls.
 - **Hail** falls as small white pellets that bounce off the ground, roofs and cars, and lie for a while as a thin white skin that makes roads slick ([slush](#grip)). Gusts push on cars and aircraft as the island story's storm does (`storm.ts` gusts).
-- **Weather kinds gain a `falls` field** (`none | rain | snow | hail`) next to `wind`, `rain` and `haze`. Summer's kinds keep `rain`.
+- **Weather kinds gain a `falls` field** (`none | rain | snow | hail`) next to `wind`, `rain` and `haze`, and amounts `snow` and `hail` beside `rain`. Summer's table is unchanged and its kinds fall rain. The weather's own `falls` is whichever falls hardest at the moment.
+- **The island story's storm** brings hail instead of rain in winter.
 
 ## The snow layer
 
@@ -100,14 +104,16 @@ Snow is drawn by shaders. There is no new geometry.
 - **A snow mask** goes in `lowPolyMaterial()`'s shader chunks (`src/engine/meshes.ts`), next to the cloud shadows' world-space mask:
   - **Coverage:** how upward-facing the surface is × the snow share × how deep the snow is.
   - **Color:** blends the surface toward a snow white with a faint blue in shadow.
-  - **Thin snow** (under about 5 cm) breaks up into patches with a world-space noise, so ground shows through instead of a flat tint.
-- **The terrain** carries its snow share per vertex: one byte per vertex, built with the mesh, not shipped.
+  - **Thin snow** (under about 10 cm) breaks up into patches with a world-space noise, so ground shows through instead of a flat tint. Downtown's 3–11 cm is a patchy dusting.
+- **The terrain** carries its snow share per vertex in the vertex color's alpha, built with the mesh, not shipped. The terrain is always depth layer 0, so its own material (`terrainMaterial()`) skips the depth-layer pull that reads the alpha elsewhere.
+- **The shore** fade is looked for only on ground lower than 15 m, by rings of 5 m out to 50 m. Higher ground that close to the water is too steep to hold snow anyway.
 - **Other surfaces work it out in the shader** from height and the normal:
   - **Roofs:** pitched roofs under 45° and flat roofs hold snow.
   - **Trees:** crowns are white on their upper faces.
   - **Cars:** parked ones carry a white layer on their roofs and hoods.
 - **Roads** show their condition: fresh snow, packed (dull grey-white with ruts), slush (wet grey), ice (dark and glossy with a cold sheen) or plowed (wet, dark asphalt with snow banked along the edges).
-- **Covered.** The far view (`farMaterial`, the far ground's `diffusePS`) and `glowMaterial` replace or skip the shared shader code, so each gets its own snow blend. Far hills must look snowy too.
+- **Covered.** The far view (`farMaterial`, the far ground's `diffusePS`) and `glowMaterial` replace or skip the shared shader code. The far ground gets the terrain's snow blend under its painted roads, so far hills look snowy. The far buildings and trees are clones of the shared material and carry its blend. Lamps (`glowMaterial`) get no snow.
+- **Summer draws exactly as before:** with no town snow the blend returns the surface's color untouched.
 - **Ice must be seen before it's felt.** Icy road is darker and glossier than wet road. Under headlights and streetlights it glints, and at the edge of an icy patch there's a visible line of frost. Your HUD's surface label says "Icy pavement".
 - **Footprints and tire tracks** show behind you in snow deeper than 5 cm, as short-lived dark marks. They're cosmetic and local only.
 

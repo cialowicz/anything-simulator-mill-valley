@@ -1,4 +1,5 @@
 import { cloudRules } from '../gameplay/cloud-shadows';
+import { shapeShareGLSL } from '../gameplay/snow';
 import {
   type AppBase,
   BLEND_ADDITIVE,
@@ -132,6 +133,111 @@ export function useCloudShadows(app: AppBase) {
   };
 }
 
+/**
+ * Snow (specs/48-seasons.md#how-it-looks): the albedo step of the lit shader, blending the
+ * surface toward snow where it faces up, by the spot's snow share and the town's snow. `uSnow`
+ * is the town's snow (cm at share 1, 0 for none: summer draws exactly as before), whether to break
+ * thin snow into patches (1) or not (Low), and spare. How a material finds its share:
+ * - `shape`: from height and the normal (roofs, trees, cars, anything);
+ * - `terrain`: the vertex alpha carries it, worked out on the CPU with cover and the shore;
+ * - `road`: from height, packed by traffic to a dull grey-white with the asphalt showing.
+ * `albedo` is GLSL that sets `dAlbedo` before the snow goes on.
+ */
+export type SnowKind = 'shape' | 'terrain' | 'road';
+const plainAlbedo = `
+  dAlbedo = material_diffuse.rgb;
+  #ifdef STD_DIFFUSE_VERTEX
+    dAlbedo *= saturate(vVertexColor.rgb);
+  #endif
+`;
+export function snowAlbedoPS(kind: SnowKind, albedo = plainAlbedo, declarations = 'uniform vec3 material_diffuse;') {
+  return `
+${declarations}
+uniform vec4 uSnow;
+${shapeShareGLSL()}
+float snowHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float snowNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(snowHash(i), snowHash(i + vec2(1.0, 0.0)), u.x), mix(snowHash(i + vec2(0.0, 1.0)), snowHash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+vec3 snowOn(vec3 albedo) {
+#ifdef FORWARD_PASS
+  if (uSnow.x <= 0.0) return albedo;
+  vec3 n = normalize(vNormalW);
+  ${
+    kind === 'terrain'
+      ? `#ifdef STD_DIFFUSE_VERTEX
+  float share = vVertexColor.a;
+  #else
+  float share = 0.0;
+  #endif`
+      : 'float share = snowShapeShare(vPositionW.y, n);'
+  }
+  float depth = share * uSnow.x;
+  // Upward faces only: ground, roofs under 45°, the tops of crowns, hoods.
+  float cover = smoothstep(0.6, 0.85, n.y) * smoothstep(0.2, 1.5, depth);
+  // Under about 10 cm it lies in patches with the ground showing through.
+  float thin = clamp(depth / 10.0, 0.0, 1.0);
+  if (uSnow.y > 0.5) {
+    float noise = snowNoise(vPositionW.xz * 0.31) * 0.65 + snowNoise(vPositionW.xz * 1.7) * 0.35;
+    thin = smoothstep(noise - 0.12, noise + 0.12, thin * 1.15);
+  }
+  cover *= thin;
+  ${
+    kind === 'road'
+      ? `// Packed by traffic: dull grey-white, the asphalt showing in the wheel tracks.
+  vec3 snow = vec3(0.6, 0.62, 0.65);
+  cover *= 0.8;`
+      : `vec3 snow = vec3(0.86, 0.89, 0.94);`
+  }
+  return mix(albedo, snow, cover);
+#else
+  return albedo;
+#endif
+}
+void getAlbedo() {
+${albedo}
+  dAlbedo = snowOn(dAlbedo);
+}
+`;
+}
+
+/** Feeds the town's snow to the shaders: cm at share 1 (0 for none), and whether thin snow lies in patches. */
+export function useSnow(app: AppBase) {
+  const snow = app.graphicsDevice.scope.resolve('uSnow');
+  const value = new Float32Array(4);
+  snow.setValue(value);
+  return (depth: number, patches: boolean) => {
+    if (value[0] === depth && value[1] === (patches ? 1 : 0)) return;
+    value[0] = depth;
+    value[1] = patches ? 1 : 0;
+    snow.setValue(value);
+  };
+}
+
+/** The camera-relative projection without the depth layers: for the terrain, whose vertex alpha is its snow share. */
+const projectionOnlyVS = `
+#if defined(FORWARD_PASS) || defined(PREPASS_PASS)
+  gl_Position = projectRelative(vec4(dPositionW, 1.0));
+#endif
+`;
+
+let terrain: StandardMaterial | undefined;
+/** The ground: the shared material with its snow share in the vertex alpha instead of a depth layer (it's always layer 0). */
+export function terrainMaterial() {
+  if (!terrain) {
+    terrain = lowPolyMaterial().clone() as StandardMaterial;
+    const chunks = terrain.getShaderChunks('glsl');
+    chunks.set('litUserMainEndVS', projectionOnlyVS);
+    chunks.set('diffusePS', snowAlbedoPS('terrain'));
+    terrain.update();
+  }
+  return terrain;
+}
+
 /** One material for the whole game: vertex colors only, matte, no textures. */
 export function lowPolyMaterial() {
   if (!shared) {
@@ -147,6 +253,7 @@ export function lowPolyMaterial() {
     shared.getShaderChunks('glsl').set('litUserMainEndVS', depthLayerVS);
     shared.getShaderChunks('glsl').set('litUserCodePS', cloudShadowPS);
     shared.getShaderChunks('glsl').set('litUserMainEndPS', cloudShadowEndPS);
+    shared.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('shape'));
     shared.update();
   }
   return shared;

@@ -1,7 +1,7 @@
 // The lobby: seats, names, the host, game type, arena, teams, ready, start and chat. Pure
 // rules with the time passed in, run by the server (server/lobby-server.ts) and tested alone.
 // Only erasable TypeScript and .ts imports, so Node runs it as is.
-import { TownClock, type LocalSky, type SkyState, type TimeSetting } from './town-clock.ts';
+import { TownClock, weatherLabels, type LocalSky, type SkyState, type TimeSetting } from './town-clock.ts';
 import type { NetPose } from './presence.ts';
 import { Match, type MatchView } from './match.ts';
 import { freshParty, mergeProgress, partySteps, type PartyProgress } from './party.ts';
@@ -274,7 +274,7 @@ export class Lobby {
     const name = this.seat(id)!.name;
     if (sky.time !== before.time) this.announce(sky.time === 'cycle' ? `${name} let the day go by.` : `${name} set the time to ${timeWords[sky.time]}.`);
     if (sky.weather !== before.weather)
-      this.announce(sky.weather === 'changing' ? `${name} let the weather change.` : `${name} set the weather to ${sky.weather}.`);
+      this.announce(sky.weather === 'changing' ? `${name} let the weather change.` : `${name} set the weather to ${weatherLabels(sky.season ?? before.season)[sky.weather].toLowerCase()}.`);
     if (sky.season !== undefined && sky.season !== before.season) this.announce(`${name} made it ${sky.season}.`);
     return ok;
   }
