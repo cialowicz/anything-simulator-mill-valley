@@ -28,6 +28,7 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   let pressedWith: string | undefined;
   let touchPlaying = false;
   let started = false;
+  let wasPlaying = false;
   const sync = () => {
     const playing = touch ? touchPlaying : document.pointerLockElement === canvas;
     keys.clear();
@@ -56,6 +57,9 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     document.body.classList.toggle('touch-play', touch && playing);
     // Touch is how you play, paused or talking too: what people say names the buttons (story-ui.ts).
     document.body.classList.toggle('touch-input', touch);
+    // Just paused: Resume has the focus, so Enter goes back in (specs/41-menus.md#the-pause-menu).
+    if (wasPlaying && !playing && !menu.hidden) button.focus({ preventScroll: true });
+    wasPlaying = playing;
   };
   const release = () => {
     keys.clear();

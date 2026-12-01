@@ -195,6 +195,7 @@ export class Creator {
     this.panel.hidden = false;
     this.open = true;
     document.body.classList.add('creating');
+    document.getElementById('creator-done')?.focus({ preventScroll: true });
   }
 
   close() {

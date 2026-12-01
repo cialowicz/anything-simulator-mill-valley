@@ -185,6 +185,8 @@ export class JournalPanel {
     this.open = true;
     this.panel.hidden = false;
     document.body.classList.add('talking');
+    // Enter or Space closes it again.
+    document.getElementById('journal-close')?.focus({ preventScroll: true });
   }
 
   close() {

@@ -115,6 +115,7 @@ export class GaragePanel {
     this.panel.hidden = false;
     this.open = true;
     document.body.classList.add('creating');
+    document.getElementById('garage-done')?.focus({ preventScroll: true });
   }
 
   close() {
