@@ -274,6 +274,7 @@
   - [The story](specs/22-story.md): Gear Up waits for you to be in an armed vehicle (tanks and Humvees count; heroes talk to Dee), and a knockout at the school or the nest wakes you by your car or whoever sent you, not downtown.
   - [Menus](specs/41-menus.md#the-pause-menu): pausing puts the focus on Resume, so Enter goes back in, and the journal, garage and creator open with Close or Done focused.
   - [Frame steps](specs/01-browser-prototype.md#smooth-motion): a 60 Hz frame stamped a little late is one game step, not two, so the town no longer runs twice on most frames; and [physics substeps](specs/04-driving-physics.md) are equal, so a sliver at the end of a 75 or 100 Hz frame no longer makes a truck's dampers spike and its rear wheels lose their grip.
+  - [Echo](specs/10-sound.md#echo) is only for sounds out in the world: rain, wind, the ambience and your own engine and cockpit no longer feed the reverb.
 
 ## In progress
 
