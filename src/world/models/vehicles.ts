@@ -11,6 +11,7 @@ import { snowmobileModel } from './snowmobile';
 import { apacheModel } from './apache';
 import { hangGliderModel } from './glider';
 import { gyroModel } from './gyro';
+import { sleighModel } from './sleigh';
 import { boatModel } from './boats';
 import { lampHalo } from '../building-mesh';
 
@@ -1888,6 +1889,8 @@ export function planeModel(spec: PlaneSpec): VehicleModel {
       ? hangGliderModel(spec)
       : spec.style === 'gyro'
       ? gyroModel(spec)
+      : spec.style === 'sleigh'
+      ? sleighModel(spec)
       : spec.style === 'apache'
       ? apacheModel(spec)
       : spec.style === 'f16'

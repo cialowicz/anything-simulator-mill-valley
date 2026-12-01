@@ -184,6 +184,8 @@ export function createHud(
         return 'E · Talk to ' + a.name;
       case 'pack':
         return 'E · Strap on the jet pack';
+      case 'extra':
+        return 'E · ' + a.label;
       case 'gear':
         return a.on ? `E · Put on the ${gearNames[a.gear]}` : `E · Put the ${gearNames[a.gear]} back`;
       case 'visit':

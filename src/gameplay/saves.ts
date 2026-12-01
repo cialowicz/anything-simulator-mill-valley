@@ -14,6 +14,7 @@ export const saveKeys = {
   park: { key: 'anything-simulator.park.v1', kind: 'progress', what: "Mesozoic Mountain's story and extras" },
   islandApache: { key: 'anything-simulator:island-apache', kind: 'progress', what: "The Apache on the island, once you've earned it" },
   photos: { key: 'anything-simulator.photos.v1', kind: 'progress', what: 'The photos you have taken' },
+  santa: { key: 'anything-simulator.santa.v1', kind: 'progress', what: "Santa's rescue and the presents delivered" },
   hero: { key: 'anything-simulator:hero', kind: 'yours', what: 'Your character' },
   car: { key: 'anything-simulator.car.v1', kind: 'yours', what: 'Your car and what it carries' },
   start: { key: 'anything-simulator:start', kind: 'yours', what: 'Where you start' },

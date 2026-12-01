@@ -14,6 +14,7 @@ import { missionOrder } from './missions';
 import { characterIds, missionTitles, stepIds, storyRules, type Story } from './story';
 import { specs } from './vehicles';
 import { gearRacks } from './winter-gear';
+import type { SantaQuest } from './santa';
 
 export type SectionId = 'story' | 'park' | 'flight' | 'boats' | 'trials' | 'jobs' | 'town';
 
@@ -97,6 +98,8 @@ interface Sources {
   pieces?: readonly Point[];
   /** Mesozoic Mountain's story and extras, where the map has the park. */
   park?: ParkProgress;
+  /** Santa's rescue (specs/48-seasons.md#santa), in winter. */
+  santa?: Pick<SantaQuest, 'progress' | 'places'>;
   /** Horse Hill's herd: how many you've tamed, of how many. */
   horses?: { tamed(): number; total: number };
 }
@@ -118,7 +121,7 @@ const facing = (at: Point, to: Point): Place => ({ x: at.x, z: at.z, yaw: toward
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses }: Sources): ActivitySection[] {
+export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses, santa }: Sources): ActivitySection[] {
   const map = activities.map;
   const progress = () => activities.progress;
 
@@ -393,6 +396,19 @@ export function activityList({ world, layout, activities, story, objective, plan
         go: () => facing(front, r),
       };
     });
+
+  // Santa's rescue, from Juniper at Pantoll.
+  if (santa) {
+    const j = santa.places.juniper;
+    const stepText: Record<string, string> = { meet: 'Not started', santa: 'Find Santa', reindeer: `Reindeer: ${santa.progress.found.length} of 8`, runners: 'Get the runners from Hal', fix: 'Fit the runners', ready: 'Sleigh ready' };
+    gearRows.push({
+      id: 'santa',
+      name: "Santa's rescue · Juniper",
+      status: () => (activities.season !== 'winter' ? 'Winter' : santa.progress.best ? `Best delivery ${santa.progress.best} points` : stepText[santa.progress.step]),
+      button: go,
+      go: () => facing({ x: j.x + 2, z: j.z }, j),
+    });
+  }
 
   // Someone the map couldn't place is left far off it, and has no row.
   const givers = (section: SectionId) =>

@@ -656,6 +656,11 @@ export function mixFor(s: SoundState): Mix {
     mix.wind = v * Math.min(0.6, 1.2 * (s.speed / 24) ** 2);
     const climb = s.vario ?? 0;
     if (climb > 0.25) mix.vario = { freq: 650 + 150 * Math.min(5, climb), rate: 2 + 1.4 * Math.min(5, climb), gain: v * 0.07 };
+  } else if (s.mode === 'plane' && s.plane === 'sleigh') {
+    // Santa's sleigh (specs/48-seasons.md#the-sleigh): no engine, the wind of its flight, and the
+    // reindeer's bells ringing faster as they run harder, until their recording comes in.
+    mix.wind = v * Math.min(0.6, 1.2 * (s.speed / 30) ** 2);
+    mix.vario = { freq: 2500, rate: 2.5 + 7 * s.throttle, gain: v * 0.05 };
   } else if (s.mode === 'plane') {
     if (s.plane === 'cessna' || s.plane === 'cub') {
       // The Super Cub's four turns a little faster and sounds a little lighter than the Cessna's.
