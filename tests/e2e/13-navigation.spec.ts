@@ -140,3 +140,16 @@ test('the minimap shows the land around you from a few tiles, and the big map sh
   expect(await land('bigmap')).toBeGreaterThan(0.2);
   await page.screenshot({ path: test.info().outputPath('bigmap.png') });
 });
+
+test.describe('on a Retina screen', () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  test('the minimap is drawn with a pixel for every screen pixel it covers', async ({ page, browserName }) => {
+    test.setTimeout(120_000);
+    await startPlaying(page, browserName);
+    await advanceTime(page, 300);
+    const map = await page.locator('#map').evaluate((c: HTMLCanvasElement) => ({ width: c.width, height: c.height, shown: c.clientWidth, tall: c.clientHeight }));
+    expect(map.width).toBe(map.shown * 2);
+    expect(Math.abs(map.height - map.tall * 2)).toBeLessThanOrEqual(2);
+  });
+});

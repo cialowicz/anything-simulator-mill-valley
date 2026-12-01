@@ -84,6 +84,11 @@ export function createHud(
   };
   const minimap = document.getElementById('map') as HTMLCanvasElement;
   const ctx = minimap.getContext('2d')!;
+  // The minimap is drawn in the units of its 180 × 130 canvas, onto as many pixels as it covers
+  // on the screen (up to 2 per point), so it's sharp on a Retina screen or an iPad.
+  const mapUnits = { w: minimap.width, h: minimap.height };
+  let mapShown = mapUnits.w;
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => (mapShown = minimap.clientWidth || mapUnits.w)).observe(minimap);
   const edgeTags = new MapEdgeTags(minimap);
   const overlay = document.getElementById('overlay') as HTMLCanvasElement;
   const octx = overlay.getContext('2d')!;
@@ -716,8 +721,15 @@ export function createHud(
   }
 
   function drawMinimap(p: { x: number; z: number; yaw: number }, flying: boolean, driving: boolean, threats: { x: number; z: number }[] = []) {
-    const W = minimap.width,
-      H = minimap.height;
+    const k = (mapShown / mapUnits.w) * Math.min(window.devicePixelRatio || 1, 2);
+    const pixels = { w: Math.round(mapUnits.w * k), h: Math.round(mapUnits.h * k) };
+    if (minimap.width !== pixels.w || minimap.height !== pixels.h) {
+      minimap.width = pixels.w;
+      minimap.height = pixels.h;
+    }
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    const W = mapUnits.w,
+      H = mapUnits.h;
     const metersPerPixel = flying ? 14 : driving ? 3 : 1.1;
     const s = METERS_PER_PIXEL / metersPerPixel;
     ctx.fillStyle = '#3f7a99';
@@ -842,7 +854,8 @@ export function createHud(
     ctx.fillText('N', n.x, n.y + 0.5);
     ctx.textAlign = 'start';
     ctx.textBaseline = 'alphabetic';
-    const at = `${Math.round(n.x)},${Math.round(n.y)}`;
+    // In the canvas's own pixels.
+    const at = `${Math.round(n.x * k)},${Math.round(n.y * k)}`;
     if (minimap.dataset.north !== at) minimap.dataset.north = at;
   }
 

@@ -316,6 +316,17 @@ test.describe('on a phone held upright', () => {
     expect(coverage).toBeLessThanOrEqual(0.2);
     expect(smallest).toBeGreaterThanOrEqual(56);
   });
+
+  test('the view opens up to see about as far across as a square screen, not a telephoto slice', async ({ page }) => {
+    await playWithTouch(page);
+    await page.waitForTimeout(500);
+    const across = await page.evaluate(() => {
+      const lens = (window as unknown as { simulator: { cameraRig: { camera: { camera: { fov: number } } } } }).simulator.cameraRig.camera.camera;
+      return (2 * Math.atan(Math.tan((lens.fov * Math.PI) / 360) * (innerWidth / innerHeight)) * 180) / Math.PI;
+    });
+    // A fixed 60° up and down left about 37° across.
+    expect(across).toBeGreaterThan(50);
+  });
 });
 
 // In Safari with its address and tab bars (an iPhone 17 Pro, an iPhone SE), and from the Home Screen.

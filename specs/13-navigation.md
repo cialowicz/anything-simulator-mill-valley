@@ -55,6 +55,7 @@ The fast-travel buttons, **Start at** and **Directions** list the places in five
 ## On screen
 
 - The minimap draws the route as a bright line over the streets.
+- **The minimap is sharp on any screen.** It's drawn in the units of its 180 × 130 canvas onto as many pixels as it covers on the screen, up to 2 per point, so on a Retina screen or an iPad its dots, arrow and **N** are crisp, not blown up. Checked in the browser at 2×: the canvas is twice as wide as it shows.
 - **The minimap turns with you.** The way you're heading is always up: your vehicle's nose, or the way you face on foot. Your arrow points straight up. A white **N** in a dark circle rides the minimap's rim, inside its edge, where north is. The big map stays north up.
 - A sign at the top center of the screen shows the next maneuver and how far away it is, for example **↰ Turn left onto Miller Avenue · 120 m**.
   - A bend of 30° or more counts as a turn. Gentler bends count as continuing along the road.

@@ -282,6 +282,11 @@ dl.controls dd {
   bottom: 3.5rem;
   padding: 0.4rem;
 }
+/* Its size on screen, whatever pixels it's drawn onto (hud.ts draws up to 2 per point). */
+.map canvas {
+  width: 180px;
+  height: auto;
+}
 .map small {
   padding: 0.12rem 0.3rem;
 }
