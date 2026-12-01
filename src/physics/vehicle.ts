@@ -2,7 +2,7 @@
 // and circle footprints that collide with buildings and other vehicles.
 import { V3, Quat, clamp } from './math';
 import { RigidBody, gravity } from './rigid-body';
-import { gripOn, rollingDragOn, type PhysicsWorld, type Surface } from './world';
+import { gripOn, rollingDragOn, type PhysicsWorld, type Snow, type Surface, type Tires } from './world';
 
 export interface WheelSetup {
   /** Wheel center at rest in the model frame (origin on the ground below the CG). */
@@ -71,6 +71,10 @@ export class Wheel {
   /** How wet the ground under the tire is (0 to 1), and the grip that leaves it. */
   wetness = 0;
   surfaceGrip = 1;
+  /** Snow, slush or ice under the tire (specs/48-seasons.md#grip), or null on bare ground. */
+  snow: Snow | null = null;
+  /** What the tire is (set by its vehicle). */
+  tires: Tires = 'standard';
   groundY = 0;
   /** Ground normal under the wheel at the last step. */
   normal = new V3(0, 1, 0);
@@ -116,7 +120,8 @@ export class Wheel {
     this.normal = n;
     this.surface = hit.surface;
     this.wetness = world.wetness ?? 0;
-    this.surfaceGrip = gripOn(hit.surface, this.wetness);
+    this.snow = world.snowAt?.(mount.x, mount.z, hit.surface) ?? null;
+    this.surfaceGrip = gripOn(hit.surface, this.wetness, this.snow, this.tires);
     const facing = -n.dot(down);
     const reach = this.travel + this.preload;
     // Distance from the mount to the wheel center along the strut.
@@ -165,7 +170,8 @@ export class Wheel {
       this.slide = slide;
     } else {
       const slip = Math.atan2(vLat, Math.max(Math.abs(vLong), 1));
-      fLat = -limit * lateralCurve(slip, this.peakSlip, hit.surface === 'pavement' ? this.wetness : 0);
+      // Wet pavement lets go suddenly past the peak; snow and ice let go gently, so a slide comes back.
+      fLat = -limit * lateralCurve(slip, this.peakSlip, hit.surface === 'pavement' && !this.snow ? this.wetness : 0);
       const resist = Math.min(1, Math.abs(vLong) / 0.3);
       // ABS: the brakes get only the grip cornering leaves, so a tire braking hard in a turn
       // keeps its side force. Asking for more cut both by the friction circle below, the side
@@ -239,6 +245,8 @@ export abstract class Vehicle {
   /** Seconds the vehicle has been nearly still while not driven. */
   private stillTime = 0;
   driven = false;
+  /** Its tires (specs/48-seasons.md#snow-tires-and-chains): standard unless fitted otherwise. */
+  tires: Tires = 'standard';
   /** Strongest impact this step, m/s, as the speed change it forced on this vehicle: for damage and hurt. */
   impact = 0;
   /** Strongest closing speed of a crash this step, m/s, however it was shared: how loud it was. */
@@ -355,7 +363,8 @@ export abstract class Vehicle {
     if (this.body.sleeping) return;
     this.wheels.forEach((w, i) => {
       const input = this.wheelInput(w, i);
-      w.update(this.body, world, dt, input.drive, input.brake, input.locked, input.grip, rollingDragOn(w.surface, world.wetness ?? 0), input.traction ?? true);
+      w.tires = this.tires;
+      w.update(this.body, world, dt, input.drive, input.brake, input.locked, input.grip, rollingDragOn(w.surface, world.wetness ?? 0, w.snow), input.traction ?? true);
     });
     this.groundHull(world);
     this.floatInWater(world);

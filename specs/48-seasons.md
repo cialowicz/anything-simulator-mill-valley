@@ -4,6 +4,7 @@
 - the Season setting (shared by the host in multiplayer) and the winter day, with lights that follow its sunset
 - winter weather, with falling snow and hail, and the town's snow
 - the snow share and the snow drawn on the ground, roofs, trees and roads
+- grip by condition and tires, deep snow's drag, and walking in snow
 
 The game gets a second season: **winter**. Everything that exists today is **summer**, and summer stays exactly as it is. Winter covers Marin in snow, deep on Mt. Tamalpais and a dusting downtown. It freezes Richardson Bay from its mouth up to Mill Valley, and the creeks, makes the roads slippery, decorates Mill Valley and Tiburon, and brings snowmobiles, skis, skates, snowshoes, a snowplow and Santa.
 
@@ -135,15 +136,18 @@ Grip today is a table by surface (pavement, dirt, grass, sand, mud, water: `src/
   | --- | --- | --- | --- |
   | Dry | 1 | 0.95 | 0.8 |
   | Wet | today's wet values | 1.0 × wet | 0.8 × wet |
-  | Slush | 0.5 | 0.65 | 0.7 |
-  | Packed snow | 0.3 | 0.45 | 0.6 |
+  | Slush | 0.5 | 0.65 | 0.55 |
+  | Packed snow | 0.3 | 0.45 | 0.52 |
   | Ice | 0.12 | 0.2 | 0.35 |
-  | Powder | 0.35 | 0.5 | 0.6 |
+  | Powder | 0.35 | 0.5 | 0.55 |
 
-  Other ground (dirt, grass and so on) under snow uses the condition's value, so snow evens out what's beneath it.
+  Other ground (dirt, grass and so on) under snow uses the condition's value, so snow evens out what's beneath it. Chains' slush and packed values sit below their wet grip (0.8 × 0.7 = 0.56), so grip falls from dry to ice on every set of tires.
+- **Until the roads' own state is built** ([phase 3](#snow-on-the-roads)): roads with a snow share of 0.15 or more are packed snow (5 cm at most), and lower ones are wet, or slush while it snows or hails. Bare ground in winter is damp (wetness at least 0.6).
+- **Snow and slush count as loose ground** for all-wheel drive's and knobby tires' bonus. Ice doesn't.
+- **On snow and ice a tire lets go gently** past its peak, as on dry ground, rather than suddenly as on wet pavement, so a slide comes back.
 - **Rolling drag:**
-  - Powder adds drag rising with depth.
-  - Snow deeper than a vehicle's ground clearance drags on its belly as well, so a low sports car bogs down where a pickup or Humvee pushes through.
+  - Powder adds drag rising with depth: 0.2 of the weight per m past 15 cm.
+  - Snow deeper than a vehicle's ground clearance drags on its belly as well (1.8 × the square of the snow above it, in m, as a share of its weight, building up to 3 m/s), so a low sports car bogs down where a pickup or Humvee pushes through.
   - All-wheel drive keeps its 1.15 loose-ground bonus in snow.
 - **Chains** cap a car at 50 km/h (above that they slap and the car shakes). They rattle.
 - **Ice is recoverable.** Off the throttle and gently countersteered, a car sliding on ice at up to 60 km/h always comes back straight within 3 s, as long as it doesn't hit anything. Ice is meant to be fun, not a trap.

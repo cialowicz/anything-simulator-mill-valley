@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { V3 } from '../../src/physics/math';
 import { buildEdge, Kind } from '../../src/world/map';
 import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
-import { aimSpeed, type Simulation } from '../../src/gameplay/simulation';
+import { aimSpeed, footPace, type Simulation } from '../../src/gameplay/simulation';
 import { specs } from '../../src/gameplay/vehicles';
 import { Car } from '../../src/physics/car';
 import { flatWorld } from '../../src/physics/world';
@@ -365,5 +365,33 @@ describe('carjacking', () => {
     const door = traffic.driverDoor(car);
     Object.assign(game.walker, { x: door.x, z: door.z });
     expect(game.nearby()).toBeUndefined();
+  });
+});
+
+// Walking and running in snow (specs/48-seasons.md#walking-and-running-in-snow).
+describe('on foot in snow', () => {
+  it('slows you in snow deeper than 10 cm: 80% at 30 cm, 55% at 60 cm, and snowshoes keep you at 95%', () => {
+    expect(footPace(null, false)).toBe(1);
+    expect(footPace({ condition: 'packed', depth: 0.08 }, false)).toBe(1);
+    expect(footPace({ condition: 'powder', depth: 0.3 }, false)).toBeCloseTo(0.8, 6);
+    expect(footPace({ condition: 'powder', depth: 0.6 }, false)).toBeCloseTo(0.55, 6);
+    expect(footPace({ condition: 'powder', depth: 0.9 }, false)).toBeCloseTo(0.55, 6);
+    expect(footPace({ condition: 'powder', depth: 0.6 }, true)).toBe(0.95);
+    // Snowshoes clump on bare ground and pavement.
+    expect(footPace(null, true)).toBe(0.85);
+  });
+
+  it('runs at 55% of your usual speed through 60 cm of powder', () => {
+    const run = (deep: boolean) => {
+      const game = testGame(deep ? { surface: 'grass', snow: { condition: 'powder', depth: 0.6 } } : { surface: 'grass' });
+      game.resume();
+      const w = game.walker;
+      const z0 = w.z;
+      hold(game, ['KeyW', 'ShiftLeft'], 1);
+      const z1 = w.z;
+      hold(game, ['KeyW', 'ShiftLeft'], 1);
+      return Math.abs(w.z - z1) + 0 * z0;
+    };
+    expect(run(true) / run(false)).toBeCloseTo(0.55, 1);
   });
 });

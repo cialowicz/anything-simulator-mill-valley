@@ -14,7 +14,7 @@ import { jetpackRules, jetpackStep, newPack, type JetPack } from './jetpack';
 import { Boat } from '../physics/boat';
 import { gravity } from '../physics/rigid-body';
 import { Vehicle, type KinematicBox } from '../physics/vehicle';
-import type { PhysicsWorld } from '../physics/world';
+import type { PhysicsWorld, Snow } from '../physics/world';
 import type { Layout, ParkingSpot } from './fleet';
 import { boatDeck, doorReach, hullShape, spanOf, specs, type BoatSpec, type CarSpec, type CarStyle, type ModelId, type PlaneSpec, type TurretSpec, type VehicleSpec } from './vehicles';
 import type { Spot } from './shops';
@@ -99,6 +99,19 @@ export const shelterRules = { door: 2.4, reach: 2.2, tower: 2.8, deck: 5.2 };
 export const healthRules = { max: 100, regenDelay: 5, regenRate: 1.5, grace: 1.5, knockout: 3 };
 /** Creeping's speed, m/s. */
 export const creepSpeed = 1.5;
+/**
+ * How fast you go on foot in snow (specs/48-seasons.md#walking-and-running-in-snow), as a share of
+ * your usual pace: deeper than 10 cm slows you, to 80% at 30 cm and 55% at 60 cm. Snowshoes keep
+ * you at 95% in any snow, but clump along at 85% on bare ground.
+ */
+export function footPace(snow: Snow | null, snowshoes: boolean) {
+  const depth = snow && snow.condition !== 'ice' && snow.condition !== 'slush' ? snow.depth : 0;
+  if (snowshoes) return depth > 0.02 ? 0.95 : 0.85;
+  if (depth <= 0.1) return 1;
+  if (depth <= 0.3) return 1 - ((depth - 0.1) / 0.2) * 0.2;
+  return 0.8 - (Math.min(depth, 0.6) - 0.3) / 0.3 * 0.25;
+}
+
 export const breathRules = { max: 25, refill: 5, drown: 8, dive: 1.5, rise: 0.6, swim: 2.5, sprint: 3.5 };
 /** Most taken cars kept around at once, counting cars thrown out of traffic in crashes. */
 const takenLimit = 8;
@@ -142,6 +155,8 @@ export interface Tumble {
 }
 
 export interface Walker {
+  /** Wearing snowshoes (specs/48-seasons.md#clothes). */
+  snowshoes?: boolean;
   x: number;
   y: number;
   z: number;
@@ -977,6 +992,11 @@ export class Simulation {
   get surface() {
     const a = this.active;
     return this.world.ground(a.x, a.z, a.y + 0.5).surface;
+  }
+  /** Snow, slush or ice where you are (specs/48-seasons.md#grip), or null. */
+  get snow() {
+    const a = this.active;
+    return this.world.snowAt?.(a.x, a.z, this.surface) ?? null;
   }
 
   /** Door or cockpit step on one side of a vehicle (side -1 is the left, the driver's side). */
@@ -5762,7 +5782,8 @@ export class Simulation {
     const shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
     w.sneaking = keys.has('KeyC') && !w.swimming && !w.airborne;
     const pace =
-      (w.underwater ? (shift ? breathRules.sprint : breathRules.swim) : w.swimming ? 2 : w.sneaking ? creepSpeed : shift ? this.body.run : this.body.walk) / length;
+      ((w.underwater ? (shift ? breathRules.sprint : breathRules.swim) : w.swimming ? 2 : w.sneaking ? creepSpeed : shift ? this.body.run : this.body.walk) / length) *
+      (w.swimming || w.airborne || !this.world.snowAt ? 1 : footPace(this.world.snowAt(w.x, w.z, this.world.ground(w.x, w.z, w.y + 0.5).surface), !!w.snowshoes));
     const s = Math.sin(w.yaw),
       c = Math.cos(w.yaw);
     let x = w.x + (right * c - forward * s) * pace * dt;

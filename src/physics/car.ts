@@ -2,7 +2,7 @@ import type { CarSpec } from '../gameplay/vehicles';
 import { Quat, V3, approach, clamp } from './math';
 import { RigidBody, gravity } from './rigid-body';
 import { Vehicle, Wheel } from './vehicle';
-import { type PhysicsWorld } from './world';
+import { bellyDrag, type PhysicsWorld } from './world';
 import { trackRules } from '../gameplay/turrets';
 
 export interface CarControls {
@@ -37,6 +37,8 @@ export const reverse = { top: 9, pull: 0.4 };
 
 /** Loose ground, where cars slide: dirt, grass, sand and mud. */
 const loose = (surface: string) => surface !== 'pavement' && surface !== 'water';
+/** Loose under a tire: off the pavement, or in snow or slush (not on ice), where all-wheel drive and knobby tires help. */
+const looseUnder = (w: Wheel) => loose(w.surface) || (w.snow !== null && w.snow.condition !== 'ice');
 
 /**
  * A powerful rear-drive car (over 90 W/kg): its traction control lets full throttle take grip
@@ -153,7 +155,7 @@ export class Car extends Vehicle {
       grip: spec.grip * offroad * (wheel.front ? 1 : spec.bike ? rearGrip : this.feel.rearGrip) * (spec.tracks && Math.abs(this.steerInput) > 0.05 ? trackRules.scrub : 1),
       // Powerful rear-drive cars can spin their rear tires, on pavement; loose ground is
       // slippery enough already.
-      traction: !powerSlides(spec) || loose(wheel.surface),
+      traction: !powerSlides(spec) || looseUnder(wheel),
     };
   }
 
@@ -187,7 +189,7 @@ export class Car extends Vehicle {
       const peak = front[0].peakSlip;
       // On loose ground a car's front tires run past their grip at full lock: it slides wide,
       // scrabbling, and grips again as soon as you ease off.
-      const sliding = !spec.bike && front.some((w) => w.contact && loose(w.surface));
+      const sliding = !spec.bike && front.some((w) => w.contact && looseUnder(w));
       // On the throttle, front drive runs a little wide and rear drive tucks in a little.
       const power = this.pull() * this.feel.onPower;
       const steady = peak * Math.min(0.85, spec.cornering / grip) * (1 + power);
@@ -241,6 +243,13 @@ export class Car extends Vehicle {
     const wet = clamp((depth - 0.2) / 0.6, 0, 1);
     if (wet > 0) body.applyForce(v.scale(-spec.mass * 1.5 * wet));
     if (depth > 0.7 && this.wheels.some((w) => w.contact)) this.flooded = true;
+    // Snow deeper than the car is high drags on its belly (specs/48-seasons.md#grip): a low car bogs down.
+    const snow = Math.max(0, ...this.wheels.map((w) => (w.contact && w.snow ? w.snow.depth : 0)));
+    const flat = Math.hypot(v.x, v.z);
+    if (snow > spec.clearance && flat > 0.05) {
+      const pull = (spec.mass * gravity * bellyDrag(snow, spec.clearance) * Math.min(1, flat / 3)) / flat;
+      body.applyForce(new V3(-v.x * pull, 0, -v.z * pull));
+    }
   }
 
   /**
@@ -285,7 +294,7 @@ export class Car extends Vehicle {
 
   /** Knobby (or slick) tires change grip off the pavement, and all-wheel drive helps there. */
   private offroad(wheel: Wheel) {
-    return loose(wheel.surface) ? (this.spec.offroadGrip ?? 1) * (this.spec.bike ? 1 : this.feel.loose) : 1;
+    return looseUnder(wheel) ? (this.spec.offroadGrip ?? 1) * (this.spec.bike ? 1 : this.feel.loose) : 1;
   }
 
   /**

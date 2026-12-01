@@ -48,20 +48,61 @@ const blend = (dry: number, wet: number, wetness: number) => {
   return k === 0 ? dry : dry + (wet - dry) * k;
 };
 
-/** A surface's grip at a wetness from 0 (dry) to 1 (soaked). */
-export function gripOn(surface: Surface, wetness: number) {
-  return blend(grip[surface], wetGrip[surface], wetness);
+/**
+ * Winter's conditions (specs/48-seasons.md#grip): what lies on the ground over its surface.
+ * Dry and wet are the surface's own, blended by wetness as in summer.
+ */
+export type Condition = 'dry' | 'wet' | 'slush' | 'packed' | 'ice' | 'powder';
+export type SnowCondition = Exclude<Condition, 'dry' | 'wet'>;
+/** What a car or truck is fitted with (specs/48-seasons.md#snow-tires-and-chains). */
+export type Tires = 'standard' | 'snow' | 'chains';
+export const tireChoices: Tires[] = ['standard', 'snow', 'chains'];
+/** Snow, slush or ice under a wheel or a foot, and how deep (m). */
+export interface Snow {
+  condition: SnowCondition;
+  depth: number;
 }
 
-/** What to call the ground for the driving details: "Pavement", or "Wet pavement" once over a third wet. */
-export function surfaceLabel(surface: Surface, wetness: number) {
+/** Grip in each winter condition, by tires: the same on any ground, since snow evens out what's beneath it. */
+export const snowGrip: Record<SnowCondition, Record<Tires, number>> = {
+  slush: { standard: 0.5, snow: 0.65, chains: 0.55 },
+  packed: { standard: 0.3, snow: 0.45, chains: 0.52 },
+  ice: { standard: 0.12, snow: 0.2, chains: 0.35 },
+  powder: { standard: 0.35, snow: 0.5, chains: 0.55 },
+};
+/** Tires on bare ground, as a share of its grip: dry and soaked. */
+export const tireGrip: Record<'dry' | 'wet', Record<Tires, number>> = {
+  dry: { standard: 1, snow: 0.95, chains: 0.8 },
+  wet: { standard: 1, snow: 1, chains: 0.8 },
+};
+/** Deep snow: rolling drag per m of powder past `powderFrom` m, and drag on the belly per m² of snow above it (shares of weight). */
+export const snowDrag = { powderFrom: 0.15, powder: 0.2, belly: 1.8 };
+
+/** A surface's grip at a wetness from 0 (dry) to 1 (soaked), under any snow, on these tires. */
+export function gripOn(surface: Surface, wetness: number, snow: Snow | null = null, tires: Tires = 'standard') {
+  if (snow) return snowGrip[snow.condition][tires];
+  const bare = blend(grip[surface], wetGrip[surface], wetness);
+  return tires === 'standard' ? bare : bare * blend(tireGrip.dry[tires], tireGrip.wet[tires], wetness);
+}
+
+const snowNames: Record<SnowCondition, string> = { slush: 'Slush', packed: 'Packed snow', ice: 'Icy pavement', powder: 'Powder snow' };
+/** What to call the ground for the driving details: "Pavement", or "Wet pavement" once over a third wet, or the snow on it. */
+export function surfaceLabel(surface: Surface, wetness: number, snow: Snow | null = null) {
+  if (snow) return snow.condition === 'ice' && surface !== 'pavement' ? 'Ice' : snowNames[snow.condition];
   const wet = wetness > 1 / 3 && surface !== 'water';
   return wet ? `Wet ${surface}` : surface.charAt(0).toUpperCase() + surface.slice(1);
 }
 
-/** A surface's rolling drag at a wetness from 0 (dry) to 1 (soaked). */
-export function rollingDragOn(surface: Surface, wetness: number) {
-  return blend(rollingDrag[surface], wetRollingDrag[surface], wetness);
+/** A surface's rolling drag at a wetness from 0 (dry) to 1 (soaked), and more in deep powder. */
+export function rollingDragOn(surface: Surface, wetness: number, snow: Snow | null = null) {
+  const bare = blend(rollingDrag[surface], wetRollingDrag[surface], wetness);
+  return snow?.condition === 'powder' ? bare + Math.max(0, snow.depth - snowDrag.powderFrom) * snowDrag.powder : bare;
+}
+
+/** Drag on a vehicle's belly in snow `depth` m deep with `clearance` m under it, as a share of its weight at speed. */
+export function bellyDrag(depth: number, clearance: number) {
+  const over = Math.max(0, depth - clearance);
+  return snowDrag.belly * over * over;
 }
 
 export interface GroundHit {
@@ -90,6 +131,8 @@ export interface PhysicsWorld {
   readonly waterLevel: number;
   /** How wet the ground is from rain, 0 (dry) to 1 (soaked). Dry when left out. */
   readonly wetness?: number;
+  /** Snow, slush or ice lying at (x, z) on ground of `surface`, or null for bare ground. None when left out (summer). */
+  snowAt?(x: number, z: number, surface: Surface): Snow | null;
 }
 
 export interface FlatWorldOptions {
@@ -103,6 +146,8 @@ export interface FlatWorldOptions {
   waterLevel?: number;
   /** How wet the ground is, 0 to 1. */
   wetness?: number;
+  /** Snow lying everywhere, or by place. */
+  snow?: Snow | ((x: number, z: number) => Snow | null);
   /** Extra obstacles, like the map's tree trunks and street furniture. */
   obstacles?: (x: number, z: number, radius: number) => Obstacle[];
 }
@@ -201,6 +246,7 @@ export function flatWorld(options: FlatWorldOptions = {}): PhysicsWorld {
   return {
     waterLevel: options.waterLevel ?? -1000,
     wetness: options.wetness,
+    ...(options.snow ? { snowAt: (x: number, z: number) => (typeof options.snow === 'function' ? options.snow(x, z) : options.snow!) } : {}),
     ground(x, z) {
       const y = height(x, z);
       const n = options.height
