@@ -120,6 +120,9 @@ import { marinas } from '../gameplay/marinas';
 import { gearRacks, plowRules, plowSpot, snowmobileSpots, type GearRack } from '../gameplay/winter-gear';
 import { WinterGearRenderer } from './winter-gear-actors';
 import { FestiveRenderer } from './festive-actors';
+import { SantaRenderer } from './santa-actors';
+import { DeliveryRound, SantaQuest, santaRules } from '../gameplay/santa';
+import { hasHolidayLights } from '../world/holiday-lights';
 import { Ripples, exposureAt, oceanField, pacificEdge, seaSurface, swellSet, waveSet, type Sea } from '../gameplay/water';
 import { Wakes, wakeRules } from '../gameplay/wakes';
 import { reefSpots, wreckSpot } from '../gameplay/sealife';
@@ -579,6 +582,41 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const jetpackActors = new JetpackRenderer(app, game);
   const winterGear = new WinterGearRenderer(app, game);
   const festive = new FestiveRenderer(app, world);
+  // Santa's rescue and the delivery rounds (specs/48-seasons.md#santa).
+  const santaDry = (x: number, z: number) => world.terrain.heightAt(x, z) > world.waterLevel + 1 && !world.buildingNear(x, z, 3) && !world.roadAt(x, z);
+  // The sleigh lies in the open, with no trees within 20 m and a 40 m run clear ahead of it.
+  const santa = new SantaQuest(santaDry, storage, (x, z) => !forest.clutter(x, z, 20) && !forest.clutter(x - 4, z - 30, 12));
+  const santaActors = new SantaRenderer(app, world, santa);
+  let round: DeliveryRound | null = null;
+  /** Target houses for a round: lit ones round the towns, a different set each round. */
+  const roundTargets = () => {
+    const lit = world.buildings.flatMap((b, i) => (hasHolidayLights(b, i) && Math.hypot((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2) < 1400 ? [{ x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, i }] : []));
+    const picked: { x: number; z: number }[] = [];
+    let seed = 77 + santa.progress.rounds * 131;
+    for (let k = 0; k < 500 && picked.length < santaRules.targets && lit.length; k++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const h = lit[seed % lit.length];
+      if (picked.every((p) => Math.hypot(p.x - h.x, p.z - h.z) > 120)) picked.push(h);
+    }
+    return picked;
+  };
+  game.extraAction = () => {
+    if (game.mode !== 'foot') return null;
+    const w = game.walker;
+    const a = santa.action(w, clock.season);
+    if (a) return { label: a.label, run: () => game.message(a.run(), 7) };
+    // Ready, after sunset: Santa sends you up with the presents.
+    const c = santa.places.crash;
+    if (clock.season === 'winter' && santa.progress.step === 'ready' && !round && Math.hypot(w.x - c.x - 3, w.z - c.z - 2) <= santaRules.reach && !skyAt(clock.hour, dayOf(clock.season)).daylight)
+      return {
+        label: 'Deliver the presents with Santa',
+        run: () => {
+          round = new DeliveryRound(roundTargets());
+          game.message(`Santa: ${round.targets.length} houses are waiting, marked with stars. Take the sleigh up, and hold Space over them to drop presents!`, 8);
+        },
+      };
+    return null;
+  };
   /** Winter's gear racks, placed the first time winter comes. */
   let racks: GearRack[] | null = null;
   let sledSpots: Parameters<Simulation['parkExtra']>[0][] | null = null,
@@ -919,7 +957,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   const goal = () =>
     wanted.objective() ??
-    (game.plane && !activities.flying() ? null : (activities.objective(game) ?? park?.objective() ?? story.objective(game)));
+    (game.plane && !activities.flying() ? null : (activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game)));
   hud.motion = () => park?.motion() ?? [];
   hud.speech = () => park?.speech() ?? null;
   // Who rides with you, unseen inside (specs/08-player-and-carjacking.md#whos-aboard).
@@ -1864,7 +1902,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The Activities tab's buttons: there, as by fast travel, with whatever was running quit
   // and, for a time trial, its car waiting (specs/46-activities-tab.md#going-there).
   const parkProgress = park ? { story: () => park.progress(), lines: () => park.extras.lines() } : undefined;
-  fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined }), (row) => {
+  fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined }), (row) => {
     const to = row.go(game.active);
     if (!to) return;
     if (goTo(to)) {
@@ -2281,6 +2319,24 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     jetpackActors.update();
     winterGear.update();
     festive.update(clock.season, clock.hour);
+    // The sleigh waits by the crash once its runners are on; a delivery round drops presents from it.
+    const sleigh = game.vehicles.find((e) => e.model === 'sleigh');
+    if (winter && santa.progress.step === 'ready' && !sleigh && !game.shared) {
+      const c = santa.places.crash;
+      game.parkExtra({ id: 'sleigh', model: 'sleigh', x: c.x - 4, z: c.z + 6, yaw: 0.6 });
+    } else if (!winter && sleigh && game.mode !== sleigh.id) game.dropVehicle(sleigh);
+    if (round && !game.paused) {
+      const riding = sleigh && game.mode === sleigh.id ? sleigh.physics.body : null;
+      round.drop(dt, !!riding && game.plane?.airborne === true && keys.has('Space'), riding ? riding.position : { x: 0, y: 0, z: 0 }, riding ? riding.velocity : { x: 0, y: 0, z: 0 });
+      round.step(dt, (x, z, y) => world.ground(x, z, y).y, windDrift(weather.wind, weather.direction));
+      if (round.done) {
+        const score = round.score();
+        santa.finishRound(score);
+        game.message(`Presents delivered: ${round.reached.filter(Boolean).length} of ${round.targets.length} houses · ${score} points${score >= 90 ? ' · gold!' : score >= 70 ? ' · silver' : score >= 50 ? ' · bronze' : ''}`, 8);
+        round = null;
+      }
+    }
+    santaActors.update(dt, clock.season, camera.getPosition(), !!game.vehicles.find((e) => e.model === 'sleigh'), round);
     showCard();
     fireActors.update(dt, eye);
     busStops.update(eye);

@@ -121,7 +121,7 @@ export interface TurretSpec {
 
 export interface PlaneSpec {
   kind: 'plane';
-  style: 'cessna' | 'a37' | 'cargo' | 'cub' | 'beaver' | 'md500' | 'apache' | 'f16' | 'glider' | 'gyro';
+  style: 'cessna' | 'a37' | 'cargo' | 'cub' | 'beaver' | 'md500' | 'apache' | 'f16' | 'glider' | 'gyro' | 'sleigh';
   name: string;
   paint: Color;
   trim: Color;
@@ -172,7 +172,7 @@ export interface PlaneSpec {
    * ([flight challenges](../../specs/43-flight-challenges.md#the-gyrocopter)). `tail` is where
    * its keel tube ends, at the fin, along z.
    */
-  gyro?: { hub: Vec3; radius: number; blades: number; tail: number };
+  gyro?: { hub: Vec3; radius: number; blades: number; tail: number; magic?: boolean };
   wheelRadius: number;
   cgHeight: number;
   /** Propeller hub for single-engine propeller aircraft. */
@@ -1450,6 +1450,42 @@ export const specs = withoutPrototype({
     tandem: true,
     seats: 2,
     chase: { range: 11, rise: 0.22 },
+  }),
+  // Santa's sleigh (specs/48-seasons.md#the-sleigh): it flies like the gyrocopter on the
+  // reindeer's magic, which is always at full, so it never stalls and settles gently when slow.
+  // Eight reindeer pull it in pairs on long traces, out ahead of it.
+  sleigh: plane({
+    style: 'sleigh',
+    handling: { adverseYaw: 0.1, dihedral: 0.7, overbank: 0.6, spiral: 0.8 },
+    name: "Santa's sleigh",
+    paint: 0xb3201c,
+    trim: 0xd9a830,
+    // From the lead reindeer's nose to the sleigh's back.
+    length: 13.5,
+    wingspan: 2.4,
+    height: 2.2,
+    mass: 650,
+    wingArea: 60,
+    thrust: 3600,
+    thrustFade: 75,
+    liftSlope: 3.0,
+    liftZero: 0.1,
+    maxLift: 0.75,
+    dragZero: 0.02,
+    induced: 0.3,
+    wingHeight: 1.6,
+    gear: [
+      [0, 0, -1.2],
+      [-0.8, 0, 1.0],
+      [0.8, 0, 1.0],
+    ],
+    wheelRadius: 0.15,
+    cgHeight: 0.8,
+    gyro: { hub: [0, 1.6, 0], radius: 1.0, blades: 2, tail: 1.6, magic: true },
+    rollRate: 1.2,
+    eye: [-0.35, 1.55, 0.3],
+    seats: 2,
+    chase: { range: 16, rise: 0.25 },
   }),
   md500: plane({
     style: 'md500',

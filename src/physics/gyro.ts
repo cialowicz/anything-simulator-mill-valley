@@ -78,6 +78,12 @@ export class Gyro extends Plane {
 
   /** The rotor: spun by the pre-rotator on the ground, by the airflow rolling, and autorotating in flight. */
   private spin(dt: number) {
+    // Santa's sleigh flies on the reindeer's magic: always at full (specs/48-seasons.md#the-sleigh).
+    if (this.spec.gyro!.magic) {
+      this.rotor = 1;
+      this.liftShare = 1;
+      return;
+    }
     const r = gyroRules;
     const flow = this.airspeed;
     let target: number;

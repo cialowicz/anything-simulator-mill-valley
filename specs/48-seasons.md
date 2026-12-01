@@ -1,6 +1,6 @@
 # Seasons
 
-**Status** — Approved, with the [decisions](#decisions) below. Phases 1–4 in progress. Built so far:
+**Status** — Approved, with the [decisions](#decisions) below. All five phases are built in a first pass, with what's left marked *(not yet)* where it's described. Built so far:
 - the Season setting (shared by the host in multiplayer) and the winter day, with lights that follow its sunset
 - winter weather, with falling snow and hail, and the town's snow
 - the snow share and the snow drawn on the ground, roofs, trees and roads
@@ -14,6 +14,7 @@
 - snow on the roads by its rule, drawn and felt alike, the snowplow clearing them, and traffic driving for the conditions
 - skiing on the skis from the launches' racks
 - the festive trees, lights on Lytton Square's redwoods, and holiday lights on houses
+- Santa's rescue, the sleigh and the delivery round
 
 The game gets a second season: **winter**. Everything that exists today is **summer**, and summer stays exactly as it is. Winter covers Marin in snow, deep on Mt. Tamalpais and a dusting downtown. It freezes Richardson Bay from its mouth up to Mill Valley, and the creeks, makes the roads slippery, decorates Mill Valley and Tiburon, and brings snowmobiles, skis, skates, snowshoes, a snowplow and Santa.
 
@@ -357,6 +358,8 @@ Wreaths hang on downtown streetlights and garlands on shopfronts in both towns. 
 
 ### The rescue
 
+*As built (`src/gameplay/santa.ts`, `src/engine/santa-actors.ts`), simpler than the plan below in places:* the sleigh lies on the nearest open ground to (−4180, −1620) with no trees within 20 m and a clear run ahead, which is the West Peak's open top. Santa is dug out with a press of E. Each reindeer, walked up to and E pressed, trots home to the sleigh by itself (they don't follow you yet, nor move). Hal, beside the plow, hands over the runners; E at the sleigh fits them. A new E action in the simulation (`extraAction`) carries these, and the HUD's objective points the way. The rescue has a row on the Activities tab under Around town. Not in the shared town yet.
+
 - **The crash.** A sleigh has crash-landed in the snow below Tam's West Peak, its runners broken, and its eight reindeer have bolted across the mountain.
 - **Juniper, an elf** in a green coat, waits at Pantoll with a blue **?** in winter and asks for your help.
 - **Finding Santa.** You find Santa at the crash. He's the folklore figure: red suit, white beard, boots. He's unhurt and stuck in the snow, so you dig him out by holding E.
@@ -367,6 +370,8 @@ Wreaths hang on downtown streetlights and garlands on shopfronts in both towns. 
 - **Progress** is saved with the activities (a new `ActivityProgress` field: reindeer found, runners, sleigh ready). A reload keeps the reindeer you've found at the sleigh.
 
 ### The sleigh
+
+*As built:* a plane on the gyrocopter's physics (`style: 'sleigh'`) whose rotor is the reindeer's magic, always at full, so it never stalls and settles gently when slow. It takes off within 150 m of snow at full throttle (not 40 m yet). Its model is the sleigh with the team out ahead on its traces; the reindeer don't gallop yet. Until the bells are recorded, a quick high ping rings faster with the throttle, over the wind. It parks by the crash once its runners are on, in winter.
 
 - **What it is:** a wooden sleigh with a gold-trimmed red body and a sack of presents behind the seat, pulled by eight reindeer in pairs on long traces. Santa rides beside you. It seats two: in co-op a friend can ride along.
 - **Flying:**
@@ -381,6 +386,8 @@ Wreaths hang on downtown streetlights and garlands on shopfronts in both towns. 
   - One that misses lands where it falls, and in the water it floats.
 
 ### The delivery challenge
+
+*As built:* one kind of round, from Santa by his sleigh after dark: ten target houses with lights within 1.4 km of Lytton Square, at least 120 m apart, a different set each round, each under a bright star until a present lands within 9 m of its middle. 120 presents, 300 s. Presents fall with the sleigh's speed, ease toward the wind's and land where they fall. Scored to 100 (60 for houses, 25 for aim, 15 for time left when all are reached), with the best score saved. *(The other rounds, the medals on the Activities tab, and staying at Pantoll aren't built yet.)*
 
 - **When:** once the sleigh is fixed, after sunset.
 - **What:** a delivery round over Mill Valley and Tiburon. Target houses are picked from houses with holiday lights and marked with a bright star. You have 120 presents and a time limit.

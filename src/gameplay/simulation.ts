@@ -392,6 +392,7 @@ export type EAction =
   | { kind: 'talk'; id: string; name: string }
   | { kind: 'pack'; rack: number | null }
   | { kind: 'gear'; rack: number; gear: GearKind; on: boolean }
+  | { kind: 'extra'; label: string }
   | { kind: 'visit'; spot: Spot }
   | { kind: 'mount'; horse: Horse }
   | { kind: 'target'; id: string }
@@ -1305,6 +1306,9 @@ export class Simulation {
     // A jet pack within reach (specs/43-flight-challenges.md#the-jet-pack).
     const pack = this.packNear();
     if (pack) return { kind: 'pack', rack: pack.rack };
+    // Something else the game offers here (Santa's rescue, specs/48-seasons.md#santa).
+    const extra = this.extraAction?.();
+    if (extra) return { kind: 'extra', label: extra.label };
     // Winter's racks: skates, snowshoes and skis (specs/48-seasons.md).
     const rack = this.gearRackNear();
     if (rack !== null) {
@@ -1356,6 +1360,8 @@ export class Simulation {
           return this.strapOn(a.rack);
         case 'gear':
           return this.wearGear(a.on ? a.rack : null);
+        case 'extra':
+          return this.extraAction?.()?.run();
         case 'visit':
           return this.onVisit?.(a.spot);
         case 'mount':
@@ -2912,6 +2918,9 @@ export class Simulation {
     const j = this.jetpack;
     return Boolean(j && (j.home || i !== j.from));
   }
+
+  /** Something to do with E on foot that the game adds (Santa's rescue): what the prompt says, and what it does. */
+  extraAction?: () => { label: string; run: () => void } | null;
 
   /** Winter's gear racks (specs/48-seasons.md): the game sets them in winter, none in summer. */
   gearRacks: GearRack[];
