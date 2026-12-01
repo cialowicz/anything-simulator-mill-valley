@@ -297,10 +297,11 @@ A missed gate is lost points, not the end. A fall keeps the gates so far.
 
 ### Lytton Square's redwoods
 
-These are a fix to the map, in both seasons. The real square has a few very tall coast redwoods in the narrow planted divider of Throckmorton Avenue. The map has none: the scan found no trees in the square's strip.
+These are a fix to the map, in both seasons. The real square has a few very tall coast redwoods in the narrow planted divider of Throckmorton Avenue. The map has two trees there from the scan, at about (−5, 7) and (−11.5, 12), but it classifies them as eucalyptus and makes them only 27 and 22 m tall.
 
-- **Three redwoods**, 32 to 38 m tall, stand along the divider at about (−4.5, 6), (−9, 10.5) and (−13.5, 14.5). That's the middle of the strip, which is about 6 m wide with Throckmorton Avenue on both sides.
-- They join the scanned trees when the map loads, from a short list of landmark trees in code, so the map doesn't need rebuilding.
+- **They become redwoods**, 38 and 34 m tall.
+- **A third redwood**, 30 m tall, joins them at about (−15.5, 15.5), further along the strip. The strip is about 6 m wide, with Throckmorton Avenue on both sides.
+- The changes are made when the map loads, from a short list of landmark trees in code, so the map doesn't need rebuilding.
 - Their trunks follow the usual rule for trees beside roads: drawn narrower until they're 0.3 m clear of the road.
 - In summer they're plain redwoods. In winter they carry the lights above and snow on their upper boughs.
 - Either tree may move up to 8 m to clear benches, paths or furniture by 4 m.
@@ -443,7 +444,7 @@ Decided 2026-11-30:
 1. **The season** is a setting. Summer is the default.
 2. **The trees:**
    - Mill Valley's stands in the Depot plaza.
-   - Lytton Square gets its tall redwoods in the divider in both seasons, lit in winter.
+   - Lytton Square's divider holds tall redwoods in both seasons, lit in winter. Its two scanned trees become redwoods and a third is added.
    - Tiburon's stands on the green by the harbor (Shoreline Park).
    
    These are the user's coordinates, checked against the map.
@@ -478,7 +479,7 @@ None at the moment.
 | Traffic in winter (`traffic.test.ts`) | On packed snow traffic's top speed is at most 70% of summer's, and its following gap is at least 1.5 times as long. |
 | Ski runs (`skiing.test.ts`) | Each run starts at its launch, keeps to slopes of 12–35° along its line, has no tree or building within 6 m of it, and ends near a road. A scripted skier finishes all three, through every gate, without a fall. |
 | Plow (`snowplow.test.ts`) | Driving the plow along a route clears the cells under its blade. A scripted driver clears each challenge's route to a gold medal. |
-| Lights (`festive.test.ts`) | 20–30% of houses have lights, with more downtown than on the hills. Lights are on from sunset to 23:00 and off by 1:00. Mill Valley's tree stands within 8 m of (13, 64) and Tiburon's within 8 m of (8150, 3715), on level ground, at least 4 m clear of roads, paths, benches, furniture and buildings. Three redwoods 32–38 m tall stand in Lytton Square's divider in both seasons, on the strip, with no part of their trunks over the road. They carry lights only in winter. A crowd of 20–30 gathers around each tree at dusk and is gone by 20:00. |
+| Lights (`festive.test.ts`) | 20–30% of houses have lights, with more downtown than on the hills. Lights are on from sunset to 23:00 and off by 1:00. Mill Valley's tree stands within 8 m of (13, 64) and Tiburon's within 8 m of (8150, 3715), on level ground, at least 4 m clear of roads, paths, benches, furniture and buildings, with its crown clear of the small oaks around it. Three redwoods 30–38 m tall stand in Lytton Square's divider in both seasons, with no eucalyptus left there and no part of their trunks over the road. They carry lights only in winter. A crowd of 20–30 gathers around each tree at dusk and is gone by 20:00. |
 | Santa (`santa.test.ts`) | The reindeer can each be reached on foot and led to the sleigh. The sleigh never stalls and lands from 3 m/s of sink. A present dropped at 25 m/s from 60 m lands within 10 m of where its fall line predicts. Progress saves and loads, and bad data is dropped. |
 | Sounds (`samples.test.ts`) | Every winter sound has a master and a credit, and loops wrap cleanly. Summer decodes exactly today's set. Switching to winter decodes the winter set, and switching back releases it. The shipped and master sizes are under the new caps. |
 | iPad | On the reference iPad, winter at downtown Mill Valley and on Tam's summit runs within 1 ms per frame of summer there, and uses no more than 10 MB more memory (measured with footprint). |
