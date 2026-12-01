@@ -25,6 +25,7 @@ import { MeshData, mix, type Vec3 as V } from '../world/lowpoly';
 import { Kind, apronLift, type Airfield, type Edge, type MillValley, type Point } from '../world/map';
 import { addBuilding, addDetailedBuilding, lampHalo, lightPool, streetlightPool } from '../world/building-mesh';
 import { addJunction, addRoad, addStream, edgePieces } from '../world/road-mesh';
+import { addHolidayLights } from '../world/holiday-lights';
 import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
 import { triangulate } from '../world/triangulate';
 import { airfieldProps, launchProps, lookoutProps, mesozoicProps, signFoot, stableProps } from '../world/solids';
@@ -606,11 +607,13 @@ export class WorldRenderer {
     const lit = new LitWindows(),
       lamps = new LitWindows(),
       pools = new LitWindows(),
-      spill = new LitWindows();
+      spill = new LitWindows(),
+      holiday = new LitWindows();
     for (const i of c.buildings) {
       const b = w.buildings[i];
       const front = w.streetNear((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 60);
       addDetailedBuilding(mesh, b, i, { lit, lamps, pools, spill, front });
+      addHolidayLights(holiday, b, i);
     }
     const entity = new Entity(`Homes ${c.ci},${c.cj}`);
     if (mesh.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Detailed buildings', mesh, { letGo: true }));
@@ -618,6 +621,8 @@ export class WorldRenderer {
     this.lights.add(entity, 'Porch lamps', lamps, 'porch', glowMaterial(), lowPolyMaterial());
     this.lights.add(entity, 'Porch light', pools, 'porch', poolMaterial(), null);
     this.lights.add(entity, 'Window glow', spill, 'window', poolMaterial(), null);
+    // Holiday lights on houses in winter: drawn only while lit.
+    this.lights.add(entity, 'Holiday lights', holiday, 'holiday', glowMaterial(), null);
     this.root.addChild(entity);
     c.homes = entity;
     if (c.far) c.far.enabled = false;

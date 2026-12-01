@@ -1,6 +1,6 @@
 # Seasons
 
-**Status** — Approved, with the [decisions](#decisions) below. Phases 1–3 in progress. Built so far:
+**Status** — Approved, with the [decisions](#decisions) below. Phases 1–4 in progress. Built so far:
 - the Season setting (shared by the host in multiplayer) and the winter day, with lights that follow its sunset
 - winter weather, with falling snow and hail, and the town's snow
 - the snow share and the snow drawn on the ground, roofs, trees and roads
@@ -13,6 +13,7 @@
 - snowmobiles
 - snow on the roads by its rule, drawn and felt alike, the snowplow clearing them, and traffic driving for the conditions
 - skiing on the skis from the launches' racks
+- the festive trees, lights on Lytton Square's redwoods, and holiday lights on houses
 
 The game gets a second season: **winter**. Everything that exists today is **summer**, and summer stays exactly as it is. Winter covers Marin in snow, deep on Mt. Tamalpais and a dusting downtown. It freezes Richardson Bay from its mouth up to Mill Valley, and the creeks, makes the roads slippery, decorates Mill Valley and Tiburon, and brings snowmobiles, skis, skates, snowshoes, a snowplow and Santa.
 
@@ -319,6 +320,7 @@ A missed gate is lost points, not the end. A fall keeps the gates so far.
 - **Mill Valley's tree:** a 12 m fir in the Depot plaza, at about (13, 64): 37.90592° N, 122.54786° W. It's in the plaza's park area, 19 m from Miller Avenue, 33 m from the fountain, with no building within 12 m. It has strings of colored lights spiraling up it and a star on top.
 - **Tiburon's tree:** a 10 m fir on Shoreline Park's green by the harbor, at about (8150, 3715): 37.87312° N, 122.45522° W. Its two benches are 9 m to the south, and a footpath is 9 m away.
 - **Lytton Square's redwoods:** strings of warm white lights wound up their trunks and through their lower crowns, up to about 12 m.
+- The firs and their lights stand in winter only (`src/engine/festive-actors.ts`); the lights shine from the half hour before sunset until midnight. *(The firs aren't solid yet: you can walk through them.)*
 
 ### Lytton Square's redwoods
 
@@ -334,6 +336,8 @@ These are a fix to the map, in both seasons. The real square has a few very tall
 
 ### People around them
 
+*(Not built yet. Townspeople walk only along the path network, so gathering them round a tree on the plaza needs a new way to place them; a crowd of extras that can't be knocked over would break the rule that everyone can be.)*
+
 - **A crowd:** from sunset until 2½ hours after (about 16:55 to 19:30), 20 to 30 townspeople gather around each tree. They stand in loose groups, some holding cups, chatting with the park's [banter](45-mesozoic-mountain.md), and drift home after.
 - **Carolers:** a group of four stands near Mill Valley's tree, singing while the crowd is there.
 - They're ordinary townspeople: hittable as cartoon knockouts like anyone, and they scatter if there's trouble.
@@ -342,11 +346,12 @@ These are a fix to the map, in both seasons. The real square has a few very tall
 
 - **Who has them:** about a quarter of houses, picked deterministically per house. Picks are denser on downtown and Tiburon streets and sparser up the hills.
 - **The look:** strings along the roof eaves and the porch, either all warm white or all multicolored per house. A few houses also light the bushes or tree in their yard.
-- **How they switch:** they're a new lit kind beside the porch lights, switched by draw range like windows (`LitWindows`, `SwitchedLights`), so switching costs nothing. They come on at sunset and go off over 23:00 to 1:00.
+- **How they switch:** they're a new lit kind beside the porch lights, switched by draw range like windows (`LitWindows`, `SwitchedLights`), so switching costs nothing. They come on over the half hour before sunset and go off over 23:00 to 1:00 (`holidayShare`). In summer none are lit, and unlit ones aren't drawn.
+- Which houses (`src/world/holiday-lights.ts`): 32% of houses below 40 m, falling to 12% above 200 m, about a quarter in all. The bulbs (14 cm) hang along the eaves with a little sag, 0.55 m apart. *(Bushes and yard trees aren't lit yet.)*
 
 ### Decorations
 
-Wreaths hang on downtown streetlights and garlands on shopfronts in both towns.
+Wreaths hang on downtown streetlights and garlands on shopfronts in both towns. *(Not built yet.)*
 
 ## Santa
 
