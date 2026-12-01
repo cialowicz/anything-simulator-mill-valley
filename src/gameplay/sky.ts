@@ -2,7 +2,8 @@
 // lights come on, and the marine layer that rolls in over the ridge mornings and evenings.
 import { V3, clamp, degrees } from '../physics/math';
 import { hash } from '../world/trees';
-import { clockRules, pinnedHours, type TimeSetting } from '../net/town-clock';
+import { clockRules, pinnedHour, type Season, type TimeSetting } from '../net/town-clock';
+import { dayOf, type DayRules } from './seasons';
 
 export type Rgb = [number, number, number];
 
@@ -32,13 +33,12 @@ export interface Sky {
   daylight: number;
 }
 
-// A summer day: the sun is up 6 am to 8 pm, and every change of light happens while it's
-// within `twilight` degrees of the horizon, about half an hour each side. That leaves about
-// 13 hours of full daylight, an hour each of dusk and dawn, and 9 hours of night.
-const sunrise = 6,
-  sunset = 20,
-  peak = 60 * degrees,
-  twilight = 6;
+// The sun's day comes from the season (summer: up 6 am to 8 pm, 60° at its height), and every
+// change of light happens while it's within `twilight` degrees of the horizon, about half an
+// hour each side. A summer day has about 13 hours of full daylight, an hour each of dusk and
+// dawn, and 9 hours of night.
+const twilight = 6;
+const summer = dayOf('summer');
 const smooth = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
@@ -47,7 +47,7 @@ const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] 
 const times = (a: Rgb, b: Rgb): Rgb => [a[0] * b[0], a[1] * b[1], a[2] * b[2]];
 
 /** Elevation in radians and azimuth clockwise from north, in radians. */
-function sunPosition(hour: number) {
+function sunPosition(hour: number, { sunrise, sunset, peak }: DayRules) {
   const h = ((hour % 24) + 24) % 24;
   const day = sunset - sunrise;
   if (h >= sunrise && h <= sunset) {
@@ -63,8 +63,9 @@ function sunPosition(hour: number) {
 const dayHorizon: Rgb = [0.83, 0.9, 0.92];
 const fogGray: Rgb = [0.78, 0.8, 0.81];
 
-export function skyAt(hour: number): Sky {
-  const { elevation, azimuth } = sunPosition(hour);
+/** The sky at `hour` on a season's day (summer's unless given). */
+export function skyAt(hour: number, season: DayRules = summer): Sky {
+  const { elevation, azimuth } = sunPosition(hour, season);
   const e = elevation / degrees;
   const sunDirection = new V3(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), -Math.cos(azimuth) * Math.cos(elevation));
   // 0 at night, 1 in full day; "golden" peaks with the sun just above the horizon.
@@ -153,6 +154,7 @@ export function fogDistance(fog: number, altitude: number, clear: { start: numbe
 export class GameClock {
   private time: number = clockRules.startHour;
   private mode: TimeSetting = 'cycle';
+  private when: Season = 'summer';
   /** An hour shown over the clock's own, which runs on beneath (Mesozoic Mountain's night). */
   override: number | null = null;
 
@@ -172,7 +174,15 @@ export class GameClock {
   }
   set setting(value: TimeSetting) {
     this.mode = value;
-    if (value !== 'cycle') this.time = pinnedHours[value];
+    if (value !== 'cycle') this.time = pinnedHour(value, this.when);
+  }
+  /** The season, whose day sets where a pinned Sunset holds the clock. */
+  get season() {
+    return this.when;
+  }
+  set season(value: Season) {
+    this.when = value;
+    if (this.mode !== 'cycle') this.time = pinnedHour(this.mode, value);
   }
   step(dt: number) {
     if (this.mode === 'cycle') this.time = (this.time + dt / clockRules.secondsPerHour) % 24;

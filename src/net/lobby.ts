@@ -262,19 +262,20 @@ export class Lobby {
     return true;
   }
 
-  /** The host's Time of day and Weather for everyone; the first player in also brings their hour. */
+  /** The host's Time of day, Weather and Season for everyone; the first player in also brings their hour. */
   setSky(id: string, sky: LocalSky, now: number): Result {
     const refused = this.hostCheck(id, false);
     if (refused) return refused;
     const before = this.sky(now);
     const seeding = this.seeder === id && sky.hour !== undefined;
     this.seeder = null;
-    this.town!.set(seeding ? sky : { time: sky.time, weather: sky.weather }, now);
+    this.town!.set(seeding ? sky : { time: sky.time, weather: sky.weather, season: sky.season }, now);
     if (seeding) return ok;
     const name = this.seat(id)!.name;
     if (sky.time !== before.time) this.announce(sky.time === 'cycle' ? `${name} let the day go by.` : `${name} set the time to ${timeWords[sky.time]}.`);
     if (sky.weather !== before.weather)
       this.announce(sky.weather === 'changing' ? `${name} let the weather change.` : `${name} set the weather to ${sky.weather}.`);
+    if (sky.season !== undefined && sky.season !== before.season) this.announce(`${name} made it ${sky.season}.`);
     return ok;
   }
 

@@ -6,6 +6,7 @@
 import { Quat, V3 } from '../physics/math';
 import { hash } from '../world/trees';
 import { skyAt, type Rgb } from './sky';
+import type { DayRules } from './seasons';
 
 export const skyRules = {
   stars: 2500,
@@ -132,13 +133,13 @@ export function milkyWay(): Glow[] {
 }
 
 /** Where the full moon is: opposite the sun, so it rises at sunset and sets at sunrise. */
-export function moonAt(hour: number) {
-  return skyAt(hour).sunDirection.scale(-1);
+export function moonAt(hour: number, day?: DayRules) {
+  return skyAt(hour, day).sunDirection.scale(-1);
 }
 
 /** Where the moonlight comes from: the moon, but never lower than 20°, so the town stays readable. */
-export function moonlightDirection(hour: number) {
-  const m = moonAt(hour);
+export function moonlightDirection(hour: number, day?: DayRules) {
+  const m = moonAt(hour, day);
   const low = Math.sin(skyRules.moonlightLow * rad);
   if (m.y >= low) return m;
   const flat = new V3(m.x, 0, m.z);

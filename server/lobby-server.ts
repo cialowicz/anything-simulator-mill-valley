@@ -10,7 +10,7 @@ import { Lobby, type ArenaBases, type PartyWorld, type Result, type StandingVehi
 import { parseParty, type PartyProgress } from '../src/net/party.ts';
 import { presenceRules, type NetPose } from '../src/net/presence.ts';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/net/protocol.ts';
-import { clockRules } from '../src/net/town-clock.ts';
+import { clockRules, type Season } from '../src/net/town-clock.ts';
 import { nightRules } from '../src/gameplay/park-night.ts';
 import { outboxRules, type NetCast, type NetFx, type NetRocket } from '../src/net/outbox.ts';
 import type { RidePose } from '../src/net/presence.ts';
@@ -20,6 +20,8 @@ import type { SharedState } from '../src/net/shared-state.ts';
 /** The shared town (src/net/town-host.ts), which `npm run lan` loads through Vite. */
 export interface TownHostLike {
   hour: number;
+  /** The town clock's season (specs/48-seasons.md), for when night falls. */
+  season?: Season;
   /** Named values the town owns (specs/31-multiplayer.md#shared-state). */
   state?: SharedState;
   pose(id: string, pose: NetPose, time: number): void;
@@ -447,7 +449,9 @@ export function attachLobby(server: Server, options: Options = {}) {
         const t = now();
         const dt = Math.min(0.1, Math.max(0, t - stepped));
         stepped = t;
-        town.hour = lobby.sky(t).hour;
+        const sky = lobby.sky(t);
+        town.hour = sky.hour;
+        town.season = sky.season;
         const view = lobby.view();
         town.hostId = view.host;
         town.matching = view.playing && view.mode !== 'coop';
