@@ -158,3 +158,44 @@ export function slip(v: Slide, wx: number, wz: number, dt: number): { slide: Sli
   if (d <= step) return { slide: { vx: wx, vz: wz }, fall: false };
   return { slide: { vx: v.vx + (dx / d) * step, vz: v.vz + (dz / d) * step }, fall: false };
 }
+
+/** Where winter's snowmobiles park (specs/48-seasons.md#snowmobiles): beside the road at each place. */
+const snowmobilePlaces: { name: string; at: Point; count: number }[] = [
+  // East Peak's parking lot, below Gardner Lookout.
+  { name: 'East Peak', at: { x: -2680, z: -2228 }, count: 2 },
+  { name: 'Pantoll', at: { x: -4973, z: 310 }, count: 2 },
+  // For the ice.
+  { name: 'Bayfront Park', at: { x: 2019, z: 1321 }, count: 1 },
+];
+
+/** The snowmobiles' spots: off the road at each place, side by side, facing along it. */
+export function snowmobileSpots(world: Pick<MillValley, 'terrain' | 'waterLevel' | 'buildingNear' | 'streetNear' | 'roadAt'>) {
+  const out: { id: string; model: 'snowmobile'; x: number; z: number; yaw: number }[] = [];
+  for (const p of snowmobilePlaces) {
+    // Beside the nearest road; Bayfront Park has none near, so on the open ground there.
+    const road = world.streetNear(p.at.x, p.at.z, 200) ?? p.at;
+    // The road's way here, from a step either side along it.
+    let best: { x: number; z: number; yaw: number; across: Point } | null = null;
+    for (let r = 6; r <= 70 && !best; r += 2)
+      for (let k = 0; k < 16 && !best; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const x = road.x + Math.cos(a) * r,
+          z = road.z + Math.sin(a) * r;
+        const clear = (dx: number, dz: number) => {
+          const h = world.terrain.heightAt(x + dx, z + dz);
+          return h > world.waterLevel + 0.5 && !world.buildingNear(x + dx, z + dz, 2) && !world.roadAt(x + dx, z + dz);
+        };
+        // Room for them all, 3 m apart, on fairly level ground.
+        const slope = Math.abs(world.terrain.heightAt(x + 3, z) - world.terrain.heightAt(x - 3, z)) + Math.abs(world.terrain.heightAt(x, z + 3) - world.terrain.heightAt(x, z - 3));
+        if (slope > 2) continue;
+        const across = { x: -Math.sin(a), z: Math.cos(a) };
+        let ok = true;
+        for (let i = 0; i < p.count && ok; i++) for (const d of [-2, 0, 2]) ok &&= clear(across.x * 3 * i + Math.cos(a) * d, across.z * 3 * i + Math.sin(a) * d);
+        if (ok) best = { x, z, yaw: Math.atan2(road.x - x, road.z - z) + Math.PI, across };
+      }
+    if (!best) continue;
+    const { across } = best;
+    for (let i = 0; i < p.count; i++) out.push({ id: `snowmobile-${p.name.toLowerCase().replace(/[^a-z]+/g, '-')}-${i}`, model: 'snowmobile', x: best.x + across.x * 3 * i, z: best.z + across.z * 3 * i, yaw: best.yaw });
+  }
+  return out;
+}

@@ -10,6 +10,7 @@
 - the ice on Richardson Bay: solid, thin at its edge, breaking under heavy things, drawn by the bay's water shader
 - skating, slipping on ice on foot, and racks of skates and snowshoes, with rows on the Activities tab
 - snow tires and chains in the garage, and snow camo
+- snowmobiles
 
 The game gets a second season: **winter**. Everything that exists today is **summer**, and summer stays exactly as it is. Winter covers Marin in snow, deep on Mt. Tamalpais and a dusting downtown. It freezes Richardson Bay from its mouth up to Mill Valley, and the creeks, makes the roads slippery, decorates Mill Valley and Tiburon, and brings snowmobiles, skis, skates, snowshoes, a snowplow and Santa.
 
@@ -230,15 +231,16 @@ Grip today is a table by surface (pavement, dirt, grass, sand, mud, water: `src/
 - **Numbers:**
   - 280 kg and 90 hp.
   - Top speed 30 m/s (67 mph) on snow or ice.
-  - On bare ground or pavement it scrapes along at no more than 6 m/s, with sparks under the skis.
-  - It floats on powder (no belly drag at any depth) and grips like snow tires on packed snow, ice and powder.
+  - On bare ground or pavement it scrapes along at no more than 6 m/s, grinding. *(Sparks not drawn yet.)*
+  - It floats on powder (no belly drag or powder drag at any depth). It runs on snow tires' grip, and its track drives its whole length with 1.6 times a car tire's bite, so it reaches 25 m/s over 60 cm of powder.
+  - A safety flag on a whip stands off the back, 1.75 m up. The passenger sits behind the rider.
 - **Sound:** a modeled two-stroke engine, made by the engine DSP like the other engines, so it needs no recording.
 - **Where:**
   - two at **East Peak**'s parking lot
   - two at **Pantoll**
   - one at **Bayfront Park**, for the ice
   
-  They appear only in winter and go home as any vehicle does.
+  They're parked beside the road at each place (Bayfront Park has none near, so on the open ground), appear only in winter (not in the shared town yet), and go when summer comes unless you're on one.
 
 ## Snow on the roads
 

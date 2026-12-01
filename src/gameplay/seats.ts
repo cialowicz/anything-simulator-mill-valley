@@ -29,7 +29,8 @@ function rows(seats: number) {
  */
 export function seatPoints(spec: VehicleSpec): Vec3[] {
   const [ex, ey, ez] = spec.eye;
-  if (spec.kind === 'car' && spec.bike) return Array.from({ length: spec.seats }, (_, i): Vec3 => [0, ey + pillion[1] * i, ez + pillion[2] * i]);
+  // Astride a bike or a snowmobile: the passenger behind the rider.
+  if (spec.kind === 'car' && (spec.bike || spec.style === 'snowmobile')) return Array.from({ length: spec.seats }, (_, i): Vec3 => [0, ey + pillion[1] * i, ez + pillion[2] * i]);
   if (spec.kind === 'plane' && spec.hold) {
     const h = spec.hold;
     const cockpit: Vec3[] = [spec.eye, [-ex, ey, ez]];

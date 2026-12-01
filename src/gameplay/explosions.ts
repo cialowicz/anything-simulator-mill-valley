@@ -47,6 +47,7 @@ export const toughnessOf: Record<CarStyle | PlaneSpec['style'] | BoatStyle, numb
   mountainBike: 40,
   scooter: 40,
   dirtBike: 50,
+  snowmobile: 60,
   sportBike: 50,
   cruiser: 60,
   maluch: 60,
