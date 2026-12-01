@@ -30,6 +30,68 @@ const golden = 0xc6b26a,
   shore = 0xcdbf98,
   seabed = 0x6f8c86,
   serpentine = 0x8b9878;
+const developed = mix(lawn, dryGreen, 0.35);
+
+/** Within this many grid points of a building, unclassified ground is settled, fading out over `settledFade` more. */
+export const settledReach = 4,
+  settledFade = 3;
+
+/** Blocks of grid points, 8 on a side: whether each holds any building (2), none (1), or isn't looked at yet (0). */
+const BLOCK = 8;
+const blocks = new WeakMap<Terrain, Uint8Array>();
+
+/** Whether any grid point from (c0, r0) to (c1, r1) might be a building's, by the blocks they're in. */
+function buildingsNear(t: Terrain, c0: number, r0: number, c1: number, r1: number) {
+  const across = Math.ceil(t.cols / BLOCK),
+    down = Math.ceil(t.rows / BLOCK);
+  let known = blocks.get(t);
+  if (!known) blocks.set(t, (known = new Uint8Array(across * down)));
+  const bi0 = Math.max(0, Math.floor(c0 / BLOCK)),
+    bi1 = Math.min(across - 1, Math.floor(c1 / BLOCK)),
+    bj0 = Math.max(0, Math.floor(r0 / BLOCK)),
+    bj1 = Math.min(down - 1, Math.floor(r1 / BLOCK));
+  for (let bj = bj0; bj <= bj1; bj++)
+    for (let bi = bi0; bi <= bi1; bi++) {
+      const k = bj * across + bi;
+      if (!known[k]) {
+        known[k] = 1;
+        for (let rr = bj * BLOCK; rr < Math.min(t.rows, (bj + 1) * BLOCK) && known[k] === 1; rr++)
+          for (let cc = bi * BLOCK; cc < Math.min(t.cols, (bi + 1) * BLOCK); cc++)
+            if (t.cover[rr * t.cols + cc] & BUILDING_BIT) {
+              known[k] = 2;
+              break;
+            }
+      }
+      if (known[k] === 2) return true;
+    }
+  return false;
+}
+
+/**
+ * How settled unclassified ground at grid point (c, r) is, 0–1, from its nearest building:
+ * fully within `settledReach` points, easing to none `settledFade` points further.
+ */
+function settledness(t: Terrain, c: number, r: number) {
+  const reach = settledReach + settledFade;
+  if (!buildingsNear(t, c - reach, r - reach, c + reach, r + reach)) return 0;
+  let best = Infinity;
+  const r0 = Math.max(0, r - reach),
+    r1 = Math.min(t.rows - 1, r + reach),
+    c0 = Math.max(0, c - reach),
+    c1 = Math.min(t.cols - 1, c + reach);
+  for (let rr = r0; rr <= r1; rr++) {
+    const dr = (rr - r) * (rr - r);
+    if (dr >= best) continue;
+    const row = rr * t.cols;
+    for (let cc = c0; cc <= c1; cc++) {
+      if (!(t.cover[row + cc] & BUILDING_BIT)) continue;
+      const d = dr + (cc - c) * (cc - c);
+      if (d < best) best = d;
+    }
+  }
+  if (best === Infinity) return 0;
+  return Math.max(0, Math.min(1, (reach - Math.sqrt(best)) / settledFade));
+}
 
 /** Color of the ground at a grid point. */
 export function groundColor(t: Terrain, c: number, r: number): Color {
@@ -78,13 +140,17 @@ export function groundColor(t: Terrain, c: number, r: number): Color {
       color = 0x5d8b96;
       break;
     case Cover.developed:
-      color = mix(lawn, dryGreen, 0.35);
+      color = developed;
       break;
     default: {
       // Wild hills: golden grass on sunny slopes, green in the shady canyons.
       const shade = Math.max(0, Math.min(1, (north * steep) / 0.25 + 0.15));
       color = mix(golden, shadyGreen, shade);
       if (h > 480) color = mix(color, serpentine, Math.min(1, (h - 480) / 200));
+      // Downtown and many neighborhoods have no land use on the map: near buildings it's
+      // settled ground, easing back to the hills over 15 m.
+      const settled = settledness(t, c, r);
+      if (settled > 0) color = mix(color, developed, settled);
     }
   }
   if (cover & ROAD_BIT) color = mix(color, 0x9c9278, 0.35);
