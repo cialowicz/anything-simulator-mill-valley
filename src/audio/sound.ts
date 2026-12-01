@@ -142,7 +142,13 @@ function modeledEngine(ctx: AudioContext, out: AudioNode, seed: number): EngineS
 
 export class SoundSystem {
   private ctx: AudioContext | null = null;
+  /** Sounds out in the world, which echo off the streets and hills. */
   private master!: GainNode;
+  /**
+   * The volume, under-water muffle and limiter: the way out for everything, and the way in for
+   * what doesn't echo (rain, wind, the ambience, and your own engine and cockpit).
+   */
+  private out!: GainNode;
   private noise!: AudioBuffer;
   private engine!: EngineSound;
   /** 'modeled' once the AudioWorklet engine is running, 'simple' for the oscillator fallback. */
@@ -249,18 +255,21 @@ export class SoundSystem {
 
   private build(ctx: AudioContext) {
     this.ctx = ctx;
-    this.master = ctx.createGain();
-    this.master.gain.value = 0;
+    this.out = ctx.createGain();
+    this.out.gain.value = 0;
     // Gentle limiting so stacked sounds don't clip.
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = -10;
     limiter.ratio.value = 6;
-    // Under water everything sounds muffled.
+    // Under water everything sounds muffled, echoes too.
     this.muffle = ctx.createBiquadFilter();
     this.muffle.type = 'lowpass';
     this.muffle.frequency.value = 20000;
-    this.master.connect(this.muffle).connect(limiter).connect(ctx.destination);
-    // Echoes, sent from after the muffle: a street's and a canyon's, with responses made in code.
+    this.out.connect(this.muffle).connect(limiter).connect(ctx.destination);
+    this.master = ctx.createGain();
+    this.master.connect(this.out);
+    // Echoes of the world's sounds: a street's and a canyon's, with responses made in code. Rain,
+    // wind and your own cabin go straight out: their echo only smeared them.
     const echo = (kind: 'street' | 'canyon') => {
       const [left, right] = impulse(kind, ctx.sampleRate);
       const response = ctx.createBuffer(2, left.length, ctx.sampleRate);
@@ -270,7 +279,7 @@ export class SoundSystem {
       convolver.buffer = response;
       const send = ctx.createGain();
       send.gain.value = this.echoLevels[kind];
-      this.muffle.connect(send).connect(convolver).connect(limiter);
+      this.master.connect(send).connect(convolver).connect(this.out);
       return send;
     };
     this.echoes = { street: echo('street'), canyon: echo('canyon') };
@@ -290,14 +299,17 @@ export class SoundSystem {
       src.start();
       return src;
     };
-    const voice = (input: AudioNode, ...chain: AudioNode[]) => {
+    const voiceTo = (out: AudioNode, input: AudioNode, ...chain: AudioNode[]) => {
       const gain = ctx.createGain();
       gain.gain.value = 0;
       let node = input;
       for (const c of chain) node = node.connect(c) as AudioNode;
-      node.connect(gain).connect(this.master);
+      node.connect(gain).connect(out);
       return gain;
     };
+    const voice = (input: AudioNode, ...chain: AudioNode[]) => voiceTo(this.master, input, ...chain);
+    // Your own, and the weather: no echo.
+    const dry = (input: AudioNode, ...chain: AudioNode[]) => voiceTo(this.out, input, ...chain);
     const filter = (type: BiquadFilterType, frequency: number, q = 1) => {
       const f = ctx.createBiquadFilter();
       f.type = type;
@@ -307,7 +319,7 @@ export class SoundSystem {
     };
 
     // Engines start as oscillators, and switch to the model once its worklet loads.
-    this.engine = oscillatorEngine(ctx, this.master);
+    this.engine = oscillatorEngine(ctx, this.out);
     const trafficPanner = headPanner(ctx);
     const trafficAir = airFilter(ctx, 20000);
     trafficPanner.connect(trafficAir).connect(this.master);
@@ -322,7 +334,7 @@ export class SoundSystem {
 
     this.squeal = voice(noiseSource(), filter('bandpass', 1500, 9));
     this.crunch = voice(noiseSource(), filter('lowpass', 700, 0.7));
-    this.wind = voice(noiseSource(), filter('lowpass', 420, 0.5));
+    this.wind = dry(noiseSource(), filter('lowpass', 420, 0.5));
     // Leaves: bright hiss, crackling as slow noise swings its loudness.
     const crackle = ctx.createGain();
     crackle.gain.value = 0.7;
@@ -330,7 +342,7 @@ export class SoundSystem {
     swing.gain.value = 2.5;
     noiseSource().connect(filter('lowpass', 14, 0.7)).connect(swing).connect(crackle.gain);
     this.rustle = voice(noiseSource(), filter('highpass', 1200, 0.5), filter('bandpass', 3400, 0.6), crackle);
-    this.rainVoice = voice(noiseSource(), filter('highpass', 1800, 0.4));
+    this.rainVoice = dry(noiseSource(), filter('highpass', 1800, 0.4));
     // Boats (specs/40-watercraft.md#sounds). The wash: noise through a band that brightens
     // with speed. The slap: low thumps, as slow noise swings a deep rumble's loudness. The
     // luff: canvas flapping, a band of noise beaten by a fast flutter.
@@ -367,12 +379,12 @@ export class SoundSystem {
 
     const prop = ctx.createOscillator();
     prop.type = 'sawtooth';
-    this.prop = { osc: prop, gain: voice(prop, filter('lowpass', 900, 1.5)) };
+    this.prop = { osc: prop, gain: dry(prop, filter('lowpass', 900, 1.5)) };
     prop.start();
 
     const whine = ctx.createOscillator();
     whine.type = 'sine';
-    this.jet = { osc: whine, gain: voice(whine), roar: voice(noiseSource(), filter('bandpass', 700, 0.8)) };
+    this.jet = { osc: whine, gain: dry(whine), roar: dry(noiseSource(), filter('bandpass', 700, 0.8)) };
     whine.start();
 
     // A turret's motor: a buzzing saw, its upper harmonics singing through a resonant filter.
@@ -388,7 +400,7 @@ export class SoundSystem {
     buzz.start();
     const tone = ctx.createOscillator();
     tone.type = 'square';
-    this.seekerTone = { osc: tone, gain: voice(tone, filter('lowpass', 2500, 0.7)) };
+    this.seekerTone = { osc: tone, gain: dry(tone, filter('lowpass', 2500, 0.7)) };
     tone.start();
     // The variometer: a sine through a gate swung between 0 and 1 by a square wave.
     const beep = ctx.createOscillator();
@@ -400,7 +412,7 @@ export class SoundSystem {
     const half = ctx.createGain();
     half.gain.value = 0.5;
     pulse.connect(half).connect(gate.gain);
-    this.varioTone = { osc: beep, gate: pulse, gain: voice(beep, gate) };
+    this.varioTone = { osc: beep, gate: pulse, gain: dry(beep, gate) };
     beep.start();
     pulse.start();
 
@@ -508,7 +520,7 @@ export class SoundSystem {
     try {
       await ctx.audioWorklet.addModule(rainWorklet);
       const node = new AudioWorkletNode(ctx, 'rain', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { seed: 7 } });
-      node.connect(this.master);
+      node.connect(this.out);
       this.rainVoice.gain.cancelScheduledValues(ctx.currentTime);
       this.rainVoice.gain.setValueAtTime(0, ctx.currentTime);
       this.rainModel = node;
@@ -594,7 +606,7 @@ export class SoundSystem {
     tone.type = 'lowpass';
     tone.frequency.value = 20000;
     tone.Q.value = 0.7;
-    tone.connect(this.master);
+    tone.connect(this.out);
     this.ambienceTone = tone;
     await Promise.all(
       (Object.keys(ambience) as AmbienceName[]).map(async (name) => {
@@ -650,7 +662,7 @@ export class SoundSystem {
           const buffer = await this.decode(ctx, loops[name].file, loops[name].rate);
           const gain = ctx.createGain();
           gain.gain.value = 0;
-          gain.connect(this.master);
+          gain.connect(this.out);
           // The C-130 runs four of them, each from its own point in the loop, a touch apart, across the wings.
           // The speedboat's twin V8s play their recorded idle once per engine, likewise.
           const engines = name === 'turboprop' ? turboprops : name === 'v8idle' ? recordedTwins : [{ detune: 1, offset: 0, pan: 0 }];
@@ -730,7 +742,7 @@ export class SoundSystem {
   private async loadEngines(ctx: AudioContext) {
     try {
       await ctx.audioWorklet.addModule(engineWorklet);
-      const player = modeledEngine(ctx, this.master, 1);
+      const player = modeledEngine(ctx, this.out, 1);
       const traffic = modeledEngine(ctx, this.traffic.panner, 2);
       this.engine.stop();
       this.traffic.engine.stop();
@@ -748,7 +760,7 @@ export class SoundSystem {
     if (!ctx) return;
     const t = ctx.currentTime;
     const level = this.muted ? 0 : this.volume;
-    this.master.gain.setTargetAtTime(state.paused ? 0 : level, t, 0.05);
+    this.out.gain.setTargetAtTime(state.paused ? 0 : level, t, 0.05);
     const m = mixFor({ ...state, volume: 1 });
     this.last = mixFor({ ...state, volume: this.muted ? 0 : this.volume });
     const set = (p: AudioParam, v: number) => p.setTargetAtTime(v, t, smooth);

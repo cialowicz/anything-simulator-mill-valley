@@ -1,0 +1,259 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SoundSystem } from '../../src/audio/sound';
+import type { Heard } from '../../src/audio/spatial';
+
+/** An audio parameter that remembers its targets. */
+class Param {
+  value = 0;
+  targets: number[] = [];
+  setValueAtTime(v: number) {
+    this.value = v;
+    return this;
+  }
+  linearRampToValueAtTime() {
+    return this;
+  }
+  exponentialRampToValueAtTime() {
+    return this;
+  }
+  setTargetAtTime(v: number) {
+    this.targets.push(v);
+    return this;
+  }
+  cancelScheduledValues() {
+    return this;
+  }
+}
+
+interface Node {
+  kind: string;
+  edges: unknown[];
+  gain: Param;
+}
+
+/** Enough of an AudioContext to build the whole sound graph and record what connects to what. */
+class GraphContext {
+  currentTime = 1;
+  sampleRate = 8000;
+  state = 'running';
+  made: Node[] = [];
+  destination = this.node('destination');
+  audioWorklet = { addModule: () => Promise.reject(new Error('no worklets here')) };
+  resume() {
+    return Promise.resolve();
+  }
+  node(kind: string) {
+    const n = {
+      kind,
+      edges: [] as unknown[],
+      gain: new Param(),
+      frequency: new Param(),
+      detune: new Param(),
+      Q: new Param(),
+      pan: new Param(),
+      offset: new Param(),
+      playbackRate: new Param(),
+      positionX: new Param(),
+      positionY: new Param(),
+      positionZ: new Param(),
+      threshold: new Param(),
+      ratio: new Param(),
+      knee: new Param(),
+      attack: new Param(),
+      release: new Param(),
+      type: '',
+      buffer: null as unknown,
+      loop: false,
+      onended: null as (() => void) | null,
+      connect(to: unknown) {
+        n.edges.push(to);
+        return to;
+      },
+      disconnect() {
+        n.edges = [];
+      },
+      start() {},
+      stop() {},
+    };
+    this.made.push(n);
+    return n;
+  }
+  createGain() {
+    return this.node('gain');
+  }
+  createOscillator() {
+    return this.node('oscillator');
+  }
+  createBiquadFilter() {
+    return this.node('filter');
+  }
+  createBufferSource() {
+    return this.node('buffer');
+  }
+  createConstantSource() {
+    return this.node('constant');
+  }
+  createPanner() {
+    return this.node('panner');
+  }
+  createStereoPanner() {
+    return this.node('stereo');
+  }
+  createDynamicsCompressor() {
+    return this.node('compressor');
+  }
+  createConvolver() {
+    return this.node('convolver');
+  }
+  createBuffer(channels: number, length: number, sampleRate: number) {
+    const data = Array.from({ length: channels }, () => new Float32Array(length));
+    return {
+      length,
+      sampleRate,
+      duration: length / sampleRate,
+      numberOfChannels: channels,
+      getChannelData: (c: number) => data[c],
+      copyToChannel: (from: Float32Array, c: number) => data[c].set(from.subarray(0, length)),
+    };
+  }
+}
+
+/** Every node `from` feeds, following connections. */
+function reach(from: unknown, avoid: unknown = null) {
+  const seen = new Set<unknown>();
+  const todo = [from];
+  while (todo.length) {
+    const n = todo.pop() as Node;
+    if (seen.has(n) || n === avoid || !n || !Array.isArray(n.edges)) continue;
+    seen.add(n);
+    todo.push(...n.edges);
+  }
+  return [...seen] as Node[];
+}
+const echoes = (n: unknown) => reach(n).some((m) => m.kind === 'convolver');
+const heard = (n: unknown, avoid: unknown = null) => reach(n, avoid).some((m) => m.kind === 'destination');
+
+type Inside = Record<string, unknown> & {
+  build(ctx: GraphContext): void;
+  decode(): Promise<unknown>;
+  wind: Node;
+  rainVoice: Node;
+  rustle: Node;
+  squeal: Node;
+  crunch: Node;
+  prop: { gain: Node };
+  jet: { gain: Node; roar: Node };
+  varioTone: { gain: Node };
+  seekerTone: { gain: Node };
+  vulcan: { gain: Node };
+  sirens: { gain: Node }[];
+  traffic: { panner: Node };
+  aircraft: { panner: Node };
+  engineLoops: Record<string, { gain: Node }>;
+  ambienceLoops: Record<string, Node>;
+  otherJet: { gain: Node } | null;
+  muffle: Node;
+  engine: { set(v: unknown, t: number): void };
+  recordings: Map<string, unknown[]>;
+  play(name: string, level: number, at: Heard | null): boolean;
+  boom(at: Heard, big?: boolean, shell?: boolean): void;
+  crashAt(at: Heard, impact: number): void;
+  thump(impact: number): void;
+};
+
+async function built() {
+  const sound = new SoundSystem();
+  const inside = sound as unknown as Inside;
+  const ctx = new GraphContext();
+  // The recorded loops "load" at once.
+  inside.decode = () => Promise.resolve(ctx.createBuffer(1, 16, 8000));
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  inside.build(ctx);
+  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+  return { sound, inside, ctx };
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('what echoes (specs/10-sound.md#echo)', () => {
+  it('keeps rain, wind, the ambience and your own engine and cockpit dry', async () => {
+    const { inside, ctx } = await built();
+    expect(Object.keys(inside.engineLoops).length).toBeGreaterThan(3);
+    expect(Object.keys(inside.ambienceLoops).length).toBeGreaterThan(2);
+    // Your own engine: the gain its voice sets.
+    inside.engine.set({ freq: 50, brightness: 900, gain: 0.321, rpm: 1000, load: 0.5, profile: { cylinders: 0 } }, 1);
+    const engine = ctx.made.find((n) => n.gain.targets.includes(0.321));
+    const dry = {
+      engine,
+      wind: inside.wind,
+      rain: inside.rainVoice,
+      prop: inside.prop.gain,
+      jet: inside.jet.gain,
+      roar: inside.jet.roar,
+      vario: inside.varioTone.gain,
+      seeker: inside.seekerTone.gain,
+      ...Object.fromEntries(Object.entries(inside.engineLoops).map(([k, v]) => [`loop ${k}`, v.gain])),
+      ...Object.fromEntries(Object.entries(inside.ambienceLoops).map(([k, v]) => [`ambience ${k}`, v])),
+    };
+    for (const [name, node] of Object.entries(dry)) {
+      expect(node, name).toBeTruthy();
+      expect(heard(node), `${name} is heard`).toBe(true);
+      expect(echoes(node), `${name} doesn't echo`).toBe(false);
+      // Under water it's muffled like everything else: no way out but through the muffle.
+      expect(heard(node, inside.muffle), `${name} is muffled`).toBe(false);
+    }
+  });
+
+  it('echoes what happens out in the world', async () => {
+    const { inside } = await built();
+    inside.recordings.set('pistol', [{}]);
+    expect(inside.play('pistol', 1, { x: 30, y: 0, z: 0 })).toBe(true);
+    expect(inside.play('pistol', 1, null)).toBe(true);
+    const wet = {
+      squeal: inside.squeal,
+      crunch: inside.crunch,
+      vulcan: inside.vulcan.gain,
+      siren: inside.sirens[0].gain,
+      traffic: inside.traffic.panner,
+      'pattern airplanes': inside.aircraft.panner,
+      'a friend’s jet pack': inside.otherJet!.gain,
+    };
+    for (const [name, node] of Object.entries(wet)) {
+      expect(heard(node), `${name} is heard`).toBe(true);
+      expect(echoes(node), `${name} echoes`).toBe(true);
+      expect(heard(node, inside.muffle), `${name} is muffled`).toBe(false);
+    }
+  });
+});
+
+describe('low layers where they happen (specs/10-sound.md#distance)', () => {
+  /** The sources a call starts, and whether each is placed (through a panner) on its way out. */
+  function sources(ctx: GraphContext, call: () => void) {
+    const before = ctx.made.length;
+    call();
+    const made = ctx.made.slice(before).filter((n) => n.kind === 'oscillator' || n.kind === 'buffer');
+    expect(made.length).toBeGreaterThan(0);
+    return made.map((n) => reach(n).some((m) => m.kind === 'panner'));
+  }
+
+  it('places a blast’s rumble and roar with its recording, recorded or not', async () => {
+    const { inside, ctx } = await built();
+    const at = { x: 60, y: 0, z: -40 };
+    for (const [big, shell] of [
+      [false, false],
+      [true, false],
+      [false, true],
+    ])
+      expect(sources(ctx, () => inside.boom(at, big, shell))).not.toContain(false);
+    inside.recordings.set('boom', [{}]);
+    inside.recordings.set('blast', [{}]);
+    inside.recordings.set('shellBoom', [{}]);
+    expect(sources(ctx, () => inside.boom(at, true))).not.toContain(false);
+    expect(sources(ctx, () => inside.crashAt({ x: 5, y: 0, z: 3 }, 14))).not.toContain(false);
+  });
+
+  it('keeps your own crash in your head', async () => {
+    const { inside, ctx } = await built();
+    expect(sources(ctx, () => inside.thump(14))).not.toContain(true);
+  });
+});
