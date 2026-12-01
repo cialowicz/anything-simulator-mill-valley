@@ -6,6 +6,7 @@
 - the snow share and the snow drawn on the ground, roofs, trees and roads
 - grip by condition and tires, deep snow's drag, and walking in snow
 - no brush fires in winter, and Lytton Square's three redwoods (in both seasons)
+- winter's synthesized sounds: hail, the wind, the snowy hush, and footsteps in snow and on ice (made from noise until the recordings come)
 
 The game gets a second season: **winter**. Everything that exists today is **summer**, and summer stays exactly as it is. Winter covers Marin in snow, deep on Mt. Tamalpais and a dusting downtown. It freezes Richardson Bay from its mouth up to Mill Valley, and the creeks, makes the roads slippery, decorates Mill Valley and Tiburon, and brings snowmobiles, skis, skates, snowshoes, a snowplow and Santa.
 
@@ -375,10 +376,11 @@ Winter needs about **35 sounds**.
 
 - **Loaded only in winter.** They load and decode when the season turns to winter and are released in summer, so summer's memory doesn't grow. This is the first case for not decoding everything at startup ([review finding 6.19](../docs/review-2026-11-29.md)), and builds that.
 - **Synthesized where possible:**
-  - **Wind:** weather-driven winter wind (today's wind is only your own speed).
-  - **Hail:** on roofs, cars and the ground, as a second voice in the rain synth (`rain-dsp.ts`).
+  - **Wind:** weather-driven winter wind (today's wind is only your own speed): a rushing, gusting bed with a whistle, in the rain synth (`howl`). A breeze on a sunny day, a gale in a hailstorm. Inside a vehicle only the rush comes through.
+  - **Hail:** on roofs, cars and the ground, as a second voice in the rain synth (`rain-dsp.ts`): hard knocks that ring a little, louder on a roof. Without hail or wind the rain draws its random numbers exactly as before.
+  - **Footsteps in snow and on ice**, until `stepSnow`, `stepPacked` and `stepIce` are recorded: powder squeaks softly over a muffled thump, packed snow crunches in a few quick grains, ice scuffs. Slush uses the soft step.
   - **The snowmobile engine:** a modeled engine.
-  - **A snowy hush:** the mix's ambience cutoff and the street echo sends lower with snow depth around you.
+  - **A snowy hush:** the mix's ambience cutoff falls to 3.5 kHz and the street and canyon echo lose 60% at 40 cm of snow around you. Snow keeps the crickets away and halves the birds.
   - **Handbells:** a synthesized handbell tune of a public-domain carol at the trees ("Jingle Bells", 1857). The composition is public domain; a recording would need its own license, so we play it ourselves.
 - **Recorded sounds:** CC0 from Freesound, or Pixabay files you audition by ear and drop in Downloads. They're credited in `ASSET_CREDITS.md`, peak-leveled masters, with loudness evened per set. Lengths respect `samples.test.ts`: one-shots up to 2 s, loops 1.5–6 s (engines and other loops) or 5–15 s (ambience).
 

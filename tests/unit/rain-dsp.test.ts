@@ -176,3 +176,32 @@ describe('under a roof', () => {
     expect(underRoof(true, undefined)).toBe(false);
   });
 });
+
+// Winter (specs/48-seasons.md#sound): hail as a second voice, and the wind heard on its own.
+describe('hail and winter wind', () => {
+  const base: RainInput = { rain: 0, wind: 0.3, roof: 0, gain: 1 };
+
+  it('leaves the rain exactly as it was without them', () => {
+    const a = run(new RainSynth(rate, 5), 0.5, { ...base, rain: 0.6 });
+    const b = run(new RainSynth(rate, 5), 0.5, { ...base, rain: 0.6, hail: 0, howl: 0 });
+    expect(b.left).toEqual(a.left);
+    expect(b.right).toEqual(a.right);
+  });
+
+  it('rattles with hail on its own, harder on a roof', () => {
+    const open = rms(run(new RainSynth(rate, 3), 1, { ...base, hail: 1 }).left);
+    const roof = rms(run(new RainSynth(rate, 3), 1, { ...base, hail: 1, roof: 1 }).left);
+    expect(open).toBeGreaterThan(0.01);
+    expect(roof).toBeGreaterThan(open);
+  });
+
+  it('blows louder in a gale than a breeze, and quieter under a roof', () => {
+    const level = (howl: number, roof = 0) => rms(run(new RainSynth(rate, 4), 1, { ...base, howl, roof }).left);
+    expect(level(0.25)).toBeGreaterThan(0.002);
+    expect(level(1)).toBeGreaterThan(level(0.25) * 4);
+    expect(level(1, 1)).toBeLessThan(level(1));
+    // No clipping, whatever piles up.
+    const loud = run(new RainSynth(rate, 6), 1, { ...base, rain: 1, hail: 1, howl: 1, wind: 1 }).left;
+    for (const v of loud) expect(Math.abs(v)).toBeLessThanOrEqual(1);
+  });
+});
