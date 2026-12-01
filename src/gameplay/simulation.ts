@@ -4738,8 +4738,12 @@ export class Simulation {
       const p = e.physics;
       if (p instanceof Boat) p.calm = !p.driven && Math.hypot(p.body.position.x - me.x, p.body.position.z - me.z) > boatWaves;
     }
-    for (let t = 0; t < dt - 1e-9; t += physicsStep) {
-      const h = Math.min(physicsStep, dt - t);
+    // Equal substeps of at most physicsStep. A sliver left over at the end (1.7 ms of a 100 Hz
+    // frame) made the suspension's damper, a rate over the substep, spike: a truck chattered on
+    // its springs and couldn't pull away up a slope.
+    const substeps = dt > 1e-9 ? Math.ceil(dt / physicsStep - 1e-9) : 0;
+    const h = substeps ? dt / substeps : 0;
+    for (let i = 0; i < substeps; i++) {
       this.moveAir();
       if (c?.physics instanceof Plane && !c.physics.onGround) this.sinkBefore = -c.physics.body.velocity.y;
       for (const e of this.vehicles) if (!this.riding(e)) e.physics.step(h, this.world);

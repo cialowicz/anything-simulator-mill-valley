@@ -38,7 +38,9 @@ test('start beside the Maluch, switch views, then drive the trail pickup with pa
   await expect(page.locator('#mode')).toHaveText('Trail pickup');
   await expect(page.locator('#activity')).toHaveText('Driving');
   const trailhead = await state(page);
-  await driveFor(page, ['w'], 4000);
+  // Two seconds: still on the straight. By four it has flown off a crest at 20 m/s and may
+  // have come to rest wherever it landed.
+  await driveFor(page, ['w'], 2000);
   await expect(page.locator('#speed')).not.toHaveText('0 mph');
   await expect(page.locator('#objective')).not.toContainText('Checkpoint');
 

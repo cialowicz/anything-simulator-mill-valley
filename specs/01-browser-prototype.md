@@ -90,11 +90,11 @@ The first build bundled the six environment textures and a procedural green Malu
 
 ## Smooth motion
 
-Each rendered frame advances the game by that frame's own duration, split into equal steps of at most 1/60 s, with a long hitch capped at 0.1 s. On a 120 Hz screen, every frame moves the world. Camera smoothing is based on elapsed time rather than frame count, so the camera follows the same way at any frame rate. Before this, the game stepped at a fixed 60 Hz. On fast screens, every other frame stood still, and fast vehicles shuddered against the camera.
+Each rendered frame advances the game by that frame's own duration, split into equal steps of at most 1/50 s, with a long hitch capped at 0.1 s. On a 120 Hz screen, every frame moves the world, and on a 60 Hz screen every frame is one step, even one stamped a little late (17.5 ms); a 1/60 s limit made those two steps and ran the whole town twice. Vehicle physics and ragdolls substep on their own, in equal substeps of at most 1/120 s and 1/55 s. Camera smoothing is based on elapsed time rather than frame count, so the camera follows the same way at any frame rate. Before this, the game stepped at a fixed 60 Hz. On fast screens, every other frame stood still, and fast vehicles shuddered against the camera.
 
 | Check | Pass condition |
 | --- | --- |
-| Frame steps | `tests/unit/timing.test.ts` shows that steps add up to the frame time at 30–240 fps, never exceed 1/60 s, give a single step per frame at 120 fps, and cap at 0.1 s. |
+| Frame steps | `tests/unit/timing.test.ts` shows that steps add up to the frame time at 30–240 fps, never exceed 1/50 s, give a single step per frame at 120 fps and for 60 Hz frames from 16 to 20 ms, and cap at 0.1 s. |
 
 ## Initial build verification
 

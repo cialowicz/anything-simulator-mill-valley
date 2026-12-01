@@ -4,6 +4,8 @@ import { flatWorld, grip as surfaceGrip, type PhysicsWorld, type Surface } from 
 import { leanAngle, specs, type CarSpec } from '../../src/gameplay/vehicles';
 import { gravity } from '../../src/physics/rigid-body';
 import { V3 } from '../../src/physics/math';
+import { vi } from 'vitest';
+import { testGame } from './helpers';
 
 const dt = 1 / 120;
 const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car');
@@ -679,5 +681,28 @@ describe('drawn wheels', () => {
     for (const w of rolling.wheels) expect(w.rate).toBeCloseTo(rolling.speed / w.radius, 0);
     drive(rolling, world, 0.3, { handbrake: true });
     for (const w of rolling.wheels.filter((w) => !w.front)) expect(w.rate).toBe(0);
+  });
+});
+
+describe('physics substeps', () => {
+  it('splits every game step into equal substeps of at most 1/120 s, with no sliver left over', () => {
+    // A 1.7 ms remainder made the suspension's damper (a rate over the step) spike, and the trail
+    // pickup chattered in place at the trailhead on 75 and 100 Hz screens.
+    const game = testGame();
+    game.resume();
+    game.interact();
+    const car = game.car!;
+    const steps: number[] = [];
+    const step = car.step.bind(car);
+    vi.spyOn(car, 'step').mockImplementation((h, world) => (steps.push(h), step(h, world)));
+    for (const dt of [1 / 144, 1 / 100, 1 / 75, 1 / 60, 0.0175, 1 / 50]) {
+      steps.length = 0;
+      game.step(dt, new Set());
+      expect(steps.reduce((a, b) => a + b, 0)).toBeCloseTo(dt, 12);
+      for (const h of steps) {
+        expect(h, `at ${dt}`).toBeCloseTo(steps[0], 12);
+        expect(h).toBeLessThanOrEqual(1 / 120 + 1e-12);
+      }
+    }
   });
 });

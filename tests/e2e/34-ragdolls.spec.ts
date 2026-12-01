@@ -31,7 +31,8 @@ test('drive into a townsperson: they go down as a rag doll, then get back up', a
     app.on('update', () => {
       const person = traffic.people.find((q) => q.id === w.target);
       if (!person || person.doll || w.hit) return;
-      if (Math.abs(car.speed) < 6) return;
+      // Hard enough to knock them flying: at 6 m/s a bump can leave them leaning on the bonnet.
+      if (Math.abs(car.speed) < 9) return;
       const f = car.body.forward;
       const b = car.body.position;
       const ahead = 2.1;
