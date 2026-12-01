@@ -96,6 +96,14 @@ h1 em {
   line-height: 1.5;
   color: #faf7e6;
 }
+/* An iPhone's way to full screen (specs/30-touch-controls.md#full-screen). */
+#full-screen-tip {
+  max-width: 370px;
+  margin: 0.9rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: #f9fde3cc;
+}
 button {
   background: #c5e78a;
   border: 0;
@@ -1854,152 +1862,391 @@ body.touch-play #scoreboard {
   background: linear-gradient(90deg, #e0a73a, #f2d36b);
 }
 
-/* Phones held upright (specs/30-touch-controls.md#phones-held-upright): two narrow columns of
-   panels at the top, the middle left clear, and the controls closer to the edges. */
-@media (max-width: 520px) and (orientation: portrait) {
+/* Phones (specs/30-touch-controls.md#phones): held upright, or sideways with little height. Smaller
+   words, tighter panels, and smaller controls nearer the edges; then where things go, below. */
+@media (max-width: 520px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape) {
   body.touch-play {
     --top: max(0.5rem, env(safe-area-inset-top));
+    --hud-left: max(0.5rem, env(safe-area-inset-left));
+    --hud-right: max(0.5rem, env(safe-area-inset-right));
+    /* The minimap's canvas, and its panel around it. */
+    --map: 100px;
+    --map-panel: calc(var(--map) + 0.5rem + 2px);
   }
   #touch {
     --edge: 0.75rem;
   }
-  /* The buttons move to the top right corner, out of the minimap's way. */
+  /* The minimap and the panels. */
+  body.touch-play .map {
+    left: var(--hud-left);
+    top: var(--top);
+    bottom: auto;
+    box-sizing: border-box;
+    width: var(--map-panel);
+    grid-template-columns: var(--map);
+    padding: 0.25rem;
+  }
+  body.touch-play .map canvas {
+    width: var(--map);
+    height: auto;
+  }
+  body.touch-play .map small {
+    font-size: 0.5rem;
+    letter-spacing: 0.04em;
+    padding: 0.05rem 0.15rem;
+  }
+  body.touch-play .instrument {
+    gap: 0.1rem;
+  }
+  body.touch-play .instrument strong {
+    font-size: 0.78rem;
+  }
+  body.touch-play .instrument small {
+    font-size: 0.52rem;
+  }
+  body.touch-play .instrument span {
+    font-size: 0.64rem;
+  }
+  body.touch-play :is(.mode, .mission, .telemetry, .weapon) {
+    padding: 0.3rem 0.5rem;
+  }
+  body.touch-play .telemetry strong {
+    font-size: 0.9rem;
+  }
+  body.touch-play .mode,
+  body.touch-play .weapon {
+    box-sizing: border-box;
+  }
+  body.touch-play :is(#health, #breath) {
+    width: 100%;
+    margin-top: 0.2rem;
+    height: 5px;
+  }
+  body.touch-play #taming {
+    grid-template-columns: auto 1fr;
+    font-size: 0.6rem;
+  }
+  body.touch-play #aboard ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+    font-size: 0.66rem;
+  }
+  body.touch-play #direction {
+    gap: 0.35rem;
+    padding: 0.2rem 0.55rem 0.2rem 0.4rem;
+    font-size: 0.7rem;
+  }
+  body.touch-play #direction .arrow {
+    font-size: 1.05rem;
+  }
+  body.touch-play #prompt {
+    width: max-content;
+    box-sizing: border-box;
+    padding: 0.3rem 0.6rem;
+    font-size: 0.75rem;
+  }
+  body.touch-play #speech {
+    padding: 0.4rem 0.65rem;
+    font-size: 0.75rem;
+  }
+  body.touch-play #threat {
+    padding: 0.25rem 0.6rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  body.touch-play #scoreboard {
+    white-space: normal;
+    font-size: 0.8rem;
+  }
+  body.touch-play #challenge-card {
+    font-size: 0.8rem;
+    padding: 0.5rem 0.8rem;
+  }
+  body.touch-play #chat-feed {
+    font-size: 0.75rem;
+  }
+  /* ☰ and ❚❚, a little smaller. */
+  body.touch-play #pause,
+  #touch .touch-top button {
+    height: 2.3rem;
+  }
+  body.touch-play #pause,
+  #touch .touch-menu {
+    width: 2.6rem;
+  }
+  #touch .touch-pop button {
+    min-height: 2.3rem;
+    font-size: 0.85rem;
+  }
+  #touch .touch-pop {
+    overflow-y: auto;
+  }
+  /* The stick and buttons: the same arrangement, smaller. Jump stays the biggest, and none is
+     under 56 px across but ⋯. */
+  #touch .stick {
+    width: 112px;
+    height: 112px;
+  }
+  #touch .knob {
+    width: 50px;
+    height: 50px;
+  }
+  #touch .tb {
+    width: 3.5rem;
+    height: 3.5rem;
+    font-size: 0.75rem;
+  }
+  #touch .tb-car {
+    font-size: 0.6rem;
+  }
+  #touch .tb-jump {
+    width: 4.6rem;
+    height: 4.6rem;
+    font-size: 0.88rem;
+  }
+  #touch .tb-use {
+    right: calc(var(--right) + 5.05rem);
+  }
+  #touch :is(.tb-fire, .tb-horn, .tb-drop) {
+    bottom: calc(var(--bottom) + 5.05rem);
+    width: 3.9rem;
+    height: 3.9rem;
+  }
+  #touch :is(.tb-aim, .tb-car) {
+    right: calc(var(--right) + 4.7rem);
+    bottom: calc(var(--bottom) + 4.7rem);
+  }
+  #touch :is(.tb-reload, .tb-dive, .tb-retry) {
+    right: calc(var(--right) + 9rem);
+    bottom: var(--bottom);
+  }
+  #touch .tb-weapon {
+    right: calc(var(--right) + 8.7rem);
+    bottom: calc(var(--bottom) + 4.7rem);
+  }
+  #touch :is(.tb-reload ~ .tb-dive, .tb-reload ~ .tb-retry, .tb-dive ~ .tb-retry) {
+    bottom: calc(var(--bottom) + 8.7rem);
+  }
+  #touch .tb-actions {
+    right: var(--right);
+    bottom: calc(var(--bottom) + 9.4rem);
+    width: 2.8rem;
+    height: 2.8rem;
+    font-size: 1.1rem;
+  }
+  #touch .touch-actions {
+    right: calc(var(--right) + 3.3rem);
+    bottom: calc(var(--bottom) + 5rem);
+    max-height: calc(100dvh - var(--bottom) - 5rem - var(--top));
+  }
+}
+
+/* Held upright (specs/30-touch-controls.md#held-upright): two narrow columns of panels at the
+   top, the middle left clear. */
+@media (max-width: 520px) and (orientation: portrait) {
+  /* ❚❚, ☰ and Chat in the top right corner, out of the minimap's way. */
   body.touch-play #pause {
     top: var(--top);
     left: auto;
-    right: 0.5rem;
+    right: var(--hud-right);
     transform: none;
   }
   #touch .touch-top button {
     top: var(--top);
   }
   #touch .touch-menu {
-    right: 3.9rem;
+    right: calc(var(--hud-right) + 3rem);
   }
   #touch .touch-chat {
     left: auto;
-    right: 7.3rem;
+    right: calc(var(--hud-right) + 6rem);
   }
   #touch .touch-options {
-    top: calc(var(--top) + 2.9rem);
-    right: 0.5rem;
+    top: calc(var(--top) + 2.8rem);
+    right: var(--hud-right);
+    max-height: calc(100dvh - var(--top) - 3rem);
   }
   /* Left column: the minimap, the status panel, the ammo. */
-  body.touch-play .map,
-  body.touch-play .mode {
-    left: 0.5rem;
-    box-sizing: border-box;
-    width: calc(112px + 0.8rem + 2px);
-  }
-  body.touch-play .map {
-    top: var(--top);
-    grid-template-columns: 112px;
-  }
-  /* Smaller words, so the panels and prompt leave more of the view. */
-  body.touch-play .instrument strong {
-    font-size: 0.8rem;
-  }
-  body.touch-play .instrument small {
-    font-size: 0.55rem;
-  }
-  body.touch-play .instrument span {
-    font-size: 0.66rem;
-  }
-  body.touch-play .map small {
-    font-size: 0.52rem;
-    letter-spacing: 0.04em;
-  }
   body.touch-play .mode,
-  body.touch-play .telemetry,
   body.touch-play .weapon {
-    padding: 0.4rem 0.55rem;
+    left: var(--hud-left);
+    right: auto;
+    bottom: auto;
+    width: var(--map-panel);
   }
   body.touch-play .mode {
-    top: calc(var(--top) + 8.9rem);
-  }
-  body.touch-play :is(#health, #breath) {
-    width: 100%;
-  }
-  body.touch-play #taming {
-    grid-template-columns: auto 1fr;
-  }
-  /* Held upright, the riders in a line. */
-  body.touch-play #aboard ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 0.5rem;
-    font-size: 0.72rem;
-  }
-  /* Held upright, a wide caption above the controls. */
-  body.touch-play #speech {
-    bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 15rem);
-    width: calc(100vw - 2rem);
-    max-width: none;
+    top: calc(var(--top) + 7.1rem);
   }
   body.touch-play .weapon {
-    left: 0.5rem;
-    right: auto;
-    top: calc(var(--top) + 14.5rem);
-    bottom: auto;
+    top: calc(var(--top) + 10.9rem);
   }
   /* Right column, under the buttons: the mission, the speed panel, the directions. */
   body.touch-play :is(.mission, .telemetry, #direction) {
-    right: 0.5rem;
+    right: var(--hud-right);
   }
   body.touch-play .mission {
-    top: calc(var(--top) + 2.9rem);
-    max-width: calc(100vw - 9.5rem);
-    padding: 0.4rem 0.6rem;
+    top: calc(var(--top) + 2.8rem);
+    max-width: calc(100vw - var(--map-panel) - 1.5rem);
   }
   body.touch-play .telemetry {
-    top: calc(var(--top) + 10.5rem);
+    top: calc(var(--top) + 7.8rem);
     bottom: auto;
-    max-width: 11rem;
     text-align: right;
   }
   body.touch-play #direction {
-    top: calc(var(--top) + 14.5rem);
+    top: calc(var(--top) + 10.8rem);
     left: auto;
     transform: none;
-    max-width: 58vw;
-    gap: 0.4rem;
-    padding: 0.25rem 0.6rem 0.25rem 0.45rem;
-    font-size: 0.72rem;
-  }
-  body.touch-play #direction .arrow {
-    font-size: 1.15rem;
+    max-width: calc(100vw - var(--map-panel) - 1.5rem);
   }
   /* Across the middle, now and then. */
-  body.touch-play :is(#scoreboard, #threat) {
-    top: calc(var(--top) + 19rem);
-  }
   body.touch-play #scoreboard {
-    white-space: normal;
+    top: calc(var(--top) + 13.5rem);
   }
   body.touch-play #threat {
-    top: calc(var(--top) + 23rem);
-    white-space: nowrap;
+    top: calc(var(--top) + 16rem);
   }
+  body.touch-play #challenge-card {
+    top: calc(var(--top) + 13.5rem);
+  }
+  /* Above the controls: the prompt, as wide as it needs, and what someone says above it. */
   body.touch-play #prompt {
-    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 16rem);
-    width: max-content;
+    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 13.2rem);
     max-width: calc(100vw - 1rem);
-    box-sizing: border-box;
-    padding: 0.3rem 0.6rem;
+  }
+  body.touch-play #speech {
+    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 15.4rem);
+    width: calc(100vw - 2rem);
+    max-width: none;
+  }
+  body.touch-play #chat-feed {
+    left: var(--hud-left);
+    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 18rem);
+  }
+}
+
+/* Held sideways (specs/30-touch-controls.md#held-sideways): in Safari, under 300 px of height.
+   Everything along the edges: the minimap and speed with the stick under them, the status and
+   ammo beside the minimap, ☰ ❚❚ and the directions at the top center, the mission top right,
+   and the prompt between the stick and the buttons. */
+@media (max-height: 500px) and (orientation: landscape) {
+  body.touch-play {
+    /* Right of the minimap. */
+    --column-2: calc(var(--hud-left) + var(--map-panel) + 0.4rem);
+  }
+  #touch {
+    --edge: 0.6rem;
+  }
+  body.touch-play #pause,
+  #touch .touch-top button {
+    top: var(--top);
+  }
+  #touch .touch-menu {
+    right: calc(50% + 1.65rem);
+  }
+  #touch .touch-chat {
+    left: calc(50% + 1.65rem);
+  }
+  #touch .touch-options {
+    top: calc(var(--top) + 2.8rem);
+    right: calc(50% + 1.65rem);
+    max-height: calc(100dvh - var(--top) - 3.2rem);
+  }
+  /* Right of the minimap: the speed, the status, the ammo. */
+  body.touch-play :is(.telemetry, .mode, .weapon) {
+    left: var(--column-2);
+    right: auto;
+    bottom: auto;
+    /* Wider when there's room before ☰. */
+    width: clamp(7.5rem, 50vw - 12.5rem, 10rem);
+  }
+  body.touch-play .telemetry {
+    top: var(--top);
+  }
+  /* One line, so the panel's height stays put. */
+  body.touch-play .telemetry span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  body.touch-play .mode {
+    top: calc(var(--top) + 3.15rem);
+  }
+  body.touch-play .weapon {
+    top: calc(var(--top) + 6.6rem);
+  }
+  body.touch-play .mission {
+    top: var(--top);
+    right: var(--hud-right);
+    max-width: 33vw;
+  }
+  /* Between the status panel and the mission, whatever the width. */
+  body.touch-play #direction {
+    top: calc(var(--top) + 2.9rem);
+    max-width: min(30vw, 100vw - 33rem);
+  }
+  body.touch-play :is(#scoreboard, #challenge-card) {
+    top: calc(var(--top) + 2.9rem);
+    max-width: min(40vw, 100vw - 33rem);
+  }
+  body.touch-play #threat {
+    top: calc(var(--top) + 5.2rem);
+  }
+  /* Between the stick and the buttons. */
+  body.touch-play #prompt {
+    bottom: max(0.6rem, env(safe-area-inset-bottom));
+    max-width: min(40vw, 100vw - 27rem);
+  }
+  body.touch-play #speech {
+    bottom: calc(max(0.6rem, env(safe-area-inset-bottom)) + 2.6rem);
+    max-width: min(40vw, 100vw - 27rem);
+  }
+  body.touch-play #chat-feed {
+    left: var(--column-2);
+    bottom: calc(max(0.6rem, env(safe-area-inset-bottom)) + 2rem);
+    max-width: min(18rem, 30vw);
+  }
+  #touch .touch-actions {
+    bottom: var(--bottom);
+    max-height: calc(100dvh - var(--bottom) - var(--top));
+  }
+}
+
+/* The menu held sideways: the title on one line and smaller words, so Play is in view. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .menu-content {
+    width: min(62vw, 560px);
+    margin-left: max(1.25rem, env(safe-area-inset-left));
+    padding: 0.75rem 0;
+  }
+  .eyebrow {
+    font-size: 0.6rem;
+  }
+  h1 {
+    font-size: 2.3rem;
+    margin: 0.45rem 0 0.35rem;
+  }
+  h1 br {
+    display: none;
+  }
+  h1 em {
+    margin-left: 0.25em;
+  }
+  .intro {
+    margin: 0.35rem 0 0.6rem;
+    font-size: 0.85rem;
+    line-height: 1.35;
+  }
+  .menu-buttons button {
+    padding: 0.55rem 1.1rem;
+    font-size: 1rem;
+  }
+  #full-screen-tip {
+    margin-top: 0.5rem;
     font-size: 0.75rem;
   }
-  /* Clear of the stick: Weapon beside Fire, Reload and the like above the stick. */
-  #touch .tb-weapon {
-    right: calc(var(--right) + 5.6rem);
-    bottom: calc(var(--bottom) + 10rem);
-  }
-  #touch .tb-reload,
-  #touch .tb-dive,
-  #touch .tb-retry {
-    right: calc(var(--right) + 10.4rem);
-    bottom: calc(var(--bottom) + 9.4rem);
-  }
-  #touch :is(.tb-reload ~ .tb-dive, .tb-reload ~ .tb-retry, .tb-dive ~ .tb-retry) {
-    bottom: calc(var(--bottom) + 14rem);
+  .menu-tabs {
+    margin-top: 0.8rem;
   }
 }

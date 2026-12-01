@@ -245,44 +245,153 @@ test.describe('the touch controls, dragged', () => {
   });
 });
 
+/**
+ * Puts long texts in everything that comes and goes, and measures before the next frame rewrites
+ * them: which panels and controls overlap or leave the screen, and how much of it the panels cover.
+ */
+async function phoneLayout(page: Page) {
+  // The pistol out shows the most buttons, and the ammo panel.
+  await page.keyboard.press('Digit2');
+  await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
+  await expect(page.locator('#weapon')).toBeVisible();
+  return page.evaluate(() => {
+    const $ = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+    $('#location').textContent = 'Downtown Mill Valley · 12:11 PM';
+    $('#activity').textContent = 'Driving';
+    $('#objective').textContent = 'Talk to Mayor Rosa at Lytton Square';
+    $('#record').textContent = 'Mayor Rosa · 0.2 mi NW';
+    $('#speed').textContent = '0 mph';
+    $('#details').textContent = 'Pavement · 100% condition';
+    $('#prompt').textContent = 'Use · Enter Fiat 126p · Maluch';
+    $('#direction').hidden = false;
+    $('#direction .arrow').textContent = '↰';
+    $('#direction .text').textContent = 'Turn left onto Millwood Street';
+    $('#direction .distance').textContent = '1,200 ft';
+    const shown = [
+      ...document.querySelectorAll<HTMLElement>('#pause, #touch .touch-menu, #touch .stick, #touch .tb, .instrument, #direction, #prompt'),
+    ]
+      .map((e) => ({ name: e.id || e.className || e.textContent!, box: e.getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 0);
+    const overlaps: string[] = [];
+    for (const [i, a] of shown.entries())
+      for (const b of shown.slice(i + 1))
+        if (a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom)
+          overlaps.push(`${a.name} / ${b.name}`);
+    const outside = shown.filter(({ box }) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight).map((e) => e.name);
+    const panels = shown.filter(({ name }) => /instrument|direction|prompt/.test(name));
+    const coverage = panels.reduce((sum, { box }) => sum + box.width * box.height, 0) / (innerWidth * innerHeight);
+    // Every button but ⋯, which may be smaller (44 px).
+    const buttons = shown.filter(({ name }) => /\btb\b/.test(name));
+    const smallest = Math.min(...buttons.filter(({ name }) => !/tb-actions/.test(name)).map(({ box }) => box.width));
+    const actions = buttons.find(({ name }) => /tb-actions/.test(name))!.box.width;
+    return { overlaps, outside, coverage, smallest: Math.min(smallest, actions >= 44 ? Infinity : actions) };
+  });
+}
+
 test.describe('on a phone held upright', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 664 } });
 
-  test('the panels, prompt and controls do not overlap', async ({ page }) => {
+  test('the panels, prompt and controls do not overlap, and leave most of the view', async ({ page }) => {
     await playWithTouch(page);
-    // The pistol out shows the most buttons, and the ammo panel.
-    await page.keyboard.press('Digit2');
-    await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
-    await expect(page.locator('#weapon')).toBeVisible();
-
-    // Long texts in everything that comes and goes, measured before the next frame rewrites them.
-    const { overlaps, outside } = await page.evaluate(() => {
-      const $ = (selector: string) => document.querySelector<HTMLElement>(selector)!;
-      $('#location').textContent = 'Downtown Mill Valley · 12:11 PM';
-      $('#objective').textContent = 'Talk to Mayor Rosa at Lytton Square';
-      $('#speed').textContent = 'Standing';
-      $('#details').textContent = '1,066 ft above the sea';
-      $('#prompt').textContent = 'Use · Enter Fiat 126p · Maluch';
-      $('#direction').hidden = false;
-      $('#direction .arrow').textContent = '↑';
-      $('#direction .text').textContent = 'Mayor Rosa';
-      $('#direction .distance').textContent = '1,200 ft';
-      const shown = [
-        ...document.querySelectorAll<HTMLElement>('#pause, #touch .touch-menu, #touch .stick, #touch .tb, .instrument, #direction, #prompt'),
-      ]
-        .map((e) => ({ name: e.id || e.className || e.textContent!, box: e.getBoundingClientRect() }))
-        .filter(({ box }) => box.width > 0);
-      const overlaps: string[] = [];
-      for (const [i, a] of shown.entries())
-        for (const b of shown.slice(i + 1))
-          if (a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom)
-            overlaps.push(`${a.name} / ${b.name}`);
-      const outside = shown.filter(({ box }) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight).map((e) => e.name);
-      return { overlaps, outside };
-    });
+    const { overlaps, outside, coverage, smallest } = await phoneLayout(page);
     expect(overlaps).toEqual([]);
     expect(outside).toEqual([]);
+    expect(coverage).toBeLessThanOrEqual(0.2);
+    expect(smallest).toBeGreaterThanOrEqual(56);
   });
+});
+
+// In Safari with its address and tab bars (an iPhone 17 Pro, an iPhone SE), and from the Home Screen.
+for (const [name, width, height] of [
+  ['in Safari', 874, 290],
+  ['in Safari on a small phone', 667, 320],
+  ['from the Home Screen', 932, 430],
+] as const) {
+  test.describe(`on a phone held sideways ${name}`, () => {
+    test.use({ hasTouch: true, viewport: { width, height } });
+
+    test('Play is in view, and the panels, prompt and controls do not overlap and leave most of the view', async ({ page }) => {
+      await page.goto('/?quality=low&input=touch');
+      await waitForPlay(page);
+      const play = (await page.getByRole('button', { name: 'Play' }).boundingBox())!;
+      expect(play.y + play.height).toBeLessThanOrEqual(height);
+      await page.getByRole('button', { name: 'Play' }).tap();
+      await expect(page.locator('#hud')).toBeVisible();
+      const { overlaps, outside, coverage, smallest } = await phoneLayout(page);
+      expect(overlaps).toEqual([]);
+      expect(outside).toEqual([]);
+      expect(coverage).toBeLessThanOrEqual(0.25);
+      expect(smallest).toBeGreaterThanOrEqual(56);
+    });
+  });
+}
+
+test.describe('full screen', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'Headless Firefox has no full screen to enter');
+
+  test('the Settings tab fills the screen and leaves it', async ({ page }) => {
+    await page.goto('/?quality=low&input=mouse');
+    await waitForPlay(page);
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Full screen' }).click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+    await page.getByRole('button', { name: 'Exit full screen' }).click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(false);
+    await expect(page.getByRole('button', { name: 'Full screen' })).toBeVisible();
+  });
+
+  test.describe('on a touch screen', () => {
+    test.use({ hasTouch: true });
+
+    test('the ☰ menu fills the screen', async ({ page }) => {
+      await playWithTouch(page);
+      await page.getByRole('button', { name: 'Menu' }).tap();
+      await page.getByRole('menuitem', { name: 'Full screen' }).tap();
+      await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+      // Still playing.
+      expect(await paused(page)).toBe(false);
+      await page.getByRole('button', { name: 'Menu' }).tap();
+      await expect(page.getByRole('menuitem', { name: 'Exit full screen' })).toBeVisible();
+    });
+  });
+
+  test.describe('on an iPhone', () => {
+    test.use({
+      hasTouch: true,
+      viewport: { width: 874, height: 290 },
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
+    });
+
+    test('the menu says to add the game to the Home Screen, and nothing offers a full screen Safari cannot do', async ({ page }) => {
+      // Safari on the iPhone has no full screen for a page.
+      await page.addInitScript(() => Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false }));
+      await page.goto('/?quality=low&input=touch');
+      await waitForPlay(page);
+      await expect(page.locator('#full-screen-tip')).toContainText('Add to Home Screen');
+      await page.getByRole('tab', { name: 'Settings' }).tap();
+      await expect(page.getByRole('button', { name: 'Full screen' })).toBeHidden();
+    });
+
+    test('started from the Home Screen, it says nothing', async ({ page }) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false });
+        Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true });
+      });
+      await page.goto('/?quality=low&input=touch');
+      await waitForPlay(page);
+      await expect(page.locator('#full-screen-tip')).toBeHidden();
+    });
+  });
+});
+
+test('the page is a web app that opens full screen', async ({ page, request }) => {
+  await page.goto('/');
+  const href = await page.locator('link[rel="manifest"]').getAttribute('href');
+  const manifest = await (await request.get(new URL(href!, page.url()).href)).json();
+  expect(manifest).toMatchObject({ name: 'Anything Simulator', display: 'fullscreen', start_url: './' });
+  for (const icon of manifest.icons) expect((await request.get(new URL(icon.src, new URL(href!, page.url())).href)).ok()).toBe(true);
+  const touchIcon = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href');
+  expect((await request.get(new URL(touchIcon!, page.url()).href)).ok()).toBe(true);
 });
 
 test('a mouse device has no touch controls', async ({ page }) => {

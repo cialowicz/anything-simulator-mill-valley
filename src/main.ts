@@ -1,3 +1,4 @@
+import { bindFullScreenMenu } from './engine/full-screen';
 import { startGame } from './engine/game';
 import { LoadingBar, reportCrashes, showStartupStatus } from './engine/startup';
 import './style.css';
@@ -12,6 +13,7 @@ if (!canvas || !status || !bar) {
 
 const reload = () => location.reload();
 reportCrashes(window, document, reload);
+bindFullScreenMenu();
 const loading = new LoadingBar(bar, bar.querySelector('span')!.style, status);
 void showStartupStatus(status, async () => {
   await startGame(canvas, (text) => (status.textContent = text), loading);
