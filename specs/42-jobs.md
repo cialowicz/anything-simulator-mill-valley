@@ -10,9 +10,9 @@ Repeatable work around town, alongside Chef Gio's pizzas ([activities](24-activi
 | --- | --- | --- |
 | Taxi | Lou, the cab dispatcher | At the gas station nearest downtown |
 | Ambulance | Dana, a paramedic | At the fire station nearest downtown |
-| Seaplane tours | Captain Mara | On the seaplane base's dock |
+| Seaplane tours | Captain Vanessa | On the seaplane base's dock |
 | Cargo drops | Jo, the loadmaster | Beside the C-130 at Richardson Bay Airfield |
-| The sergeant's missions | Sergeant Ortiz | At the police station's door |
+| The sergeant's missions | Sergeant Ogden | At the police station's door |
 | Fires | Chief Ruiz | Beside Dana at the fire station, where the fire engine is parked |
 
 ## Taxi
@@ -33,7 +33,7 @@ Repeatable work around town, alongside Chef Gio's pizzas ([activities](24-activi
 
 ## Seaplane tours
 
-- Talking to Captain Mara starts a shift of **3 tours**. Each starts when you're aboard a floatplane with a seat to spare for the tourists (the Beaver or the Super Cub): "Tourists aboard!"
+- Talking to Captain Vanessa starts a shift of **3 tours**. Each starts when you're aboard a floatplane with a seat to spare for the tourists (the Beaver or the Super Cub): "Tourists aboard!"
 - **The sights.** Three sights for each tour: named peaks, viewpoints and attractions 1–6 km from the base, taken in a loop around it. Fly past each one within 250 m (on the map) and no more than 450 m above the ground, so the tourists get a good look: "Ooh, Mt. Tamalpais!"
 - **Back to the dock.** Then land on the water and come to a stop (under 3 m/s, afloat) within 250 m of the dock.
 - **The clock** is the loop's length ÷ 45 m/s plus 120 s. Stars as for the taxi. Out of time, or out of the airplane, the shift is over.
@@ -47,7 +47,7 @@ Repeatable work around town, alongside Chef Gio's pizzas ([activities](24-activi
 
 ## The sergeant's missions
 
-- Sergeant Ortiz gives one mission at a time, taking turns: **Getaway**, then **Escort**, then **Roadblock**, and around again. Not while the police are after you ("Come back when you're not on our list"). Each mission won is counted; the journal shows how many of each.
+- Sergeant Ogden gives one mission at a time, taking turns: **Getaway**, then **Escort**, then **Roadblock**, and around again. Not while the police are after you ("Come back when you're not on our list"). Each mission won is counted; the journal shows how many of each.
 - **Getaway.** A robber's black sports car speeds off along the roads from 300–600 m away toward a hideout 2–3 km beyond. Stop it: wreck it (down to 30% condition, by ramming, shooting or anything else, and it pulls over) or box it in (stuck under 1 m/s for 3 s with you within 15 m). It gets away if it reaches the hideout, if you're more than 1.2 km behind it for 10 s, or after 3 minutes.
 - **Escort.** An armored van (gray, a minivan's shape) sets off from the road beside you for the bank, 1.5–3 km away by road, at up to 14 m/s. It waits whenever you're more than 80 m away ("The van is waiting for you"), and won't move while a monster is within 25 m of it. Two fifths of the way there, a pack of 4 zombies waits 60 m ahead. It's done when the van is within 25 m of the bank; it fails if the van is wrecked or after the route's length ÷ 8 m/s plus 2 minutes.
 - **Roadblock.** A speeder is coming down a road toward a marked spot 150–300 m from you, from 900–1200 m beyond it, at 28 m/s. Get any vehicle stopped within 12 m of the spot before it arrives: the speeder brakes hard and stops at your block, and that's it. If nothing blocks it, it races 30 m past the spot and the mission fails.
@@ -74,7 +74,7 @@ These are unit tests in `tests/unit/activities.test.ts`, except where marked.
 | Givers | Lou stands near a gas station and Dana near a fire station, both on clear ground; each is talkable within 3 m and has a **?** until their job starts. |
 | Taxi | A fare waits 300–1200 m away at a curb. On foot they don't get in, and you're told you need a car. In a car stopping beside them, they get in and the objective names the destination 500–2500 m away. Stopping there quickly gives 3 stars and the next fare; letting the time run out ends the shift; the totals are saved. |
 | Ambulance | A call is 300–2000 m from the fire station. Stopping by the hiker in a car takes them aboard and sets the objective to Dana. Back at the fire station the call counts with its stars; three calls finish the shift. Out of time ends it. |
-| Seaplane tours | Mara stands on the dock. Not in a floatplane, nothing starts; aboard one, three sights come up 1–6 km from the base. Passing one too high doesn't count; low and near, it does. After the third, a landing back by the dock counts the tour with its stars. |
+| Seaplane tours | Vanessa stands on the dock. Not in a floatplane, nothing starts; aboard one, three sights come up 1–6 km from the base. Passing one too high doesn't count; low and near, it does. After the third, a landing back by the dock counts the tour with its stars. |
 | Cargo drops | Jo stands beside the C-130. A zone comes up 2–8 km away. F with the ramp shut does nothing; with it open, high over the zone's middle, the crate lands within 40 m for 3 stars. Dropped from 60 m it smashes; dropped 2 km off, it's a miss. Three drops finish the shift. |
 | The sergeant's missions (`missions.test.ts`) | On a straight test street: a getaway car drives off toward its hideout; at 20% condition it pulls over and the mission is won, and reaching its hideout loses it. The escort's van waits while you're far and drives while you're near; within 25 m of the bank it's won. A block parked at the roadblock's spot stops the speeder and wins; with none, it passes and loses. The sergeant takes turns and won't give one while you're wanted. |
 | Fires (`fires.test.ts`) | A fire of 3 patches burns at 100; a second of water on one takes it down but not out; left dry it creeps back; enough water puts all three out. Water 40 m away does nothing. |
@@ -83,5 +83,5 @@ These are unit tests in `tests/unit/activities.test.ts`, except where marked.
 | The fire job (`activities.test.ts`) | Chief Ruiz starts a fire 500–2500 m from the station with 3 patches; with every patch out it counts with 3 stars; left to burn, the shift ends and its flames go; the totals are saved. |
 | Touch (`touch-layout.test.ts`) | The C-130 shows a Drop button (F) only while a crate can go out. |
 | Saving | Bad taxi or ambulance totals load as zero, and the other progress is kept. |
-| The sergeant in the activities (`activities.test.ts`) | Ortiz stands by the station; wanted, he has nothing for you; then he gives Getaway, Escort and Roadblock in turn, and the wins and the turn are saved. |
-| In the browser (e2e, `42-jobs.spec.ts`) | Talk to Lou, drive to the fare and pick them up, then drop them off at the destination for stars. Talk to Jo, take the C-130 up over the zone with the ramp open, and F drops a crate that floats down under its parachute. Take Sergeant Ortiz's getaway: the robbers' car drives off, and once wrecked it pulls over and the mission counts. Take Chief Ruiz's fire: in the fire engine L turns on the lights and siren, and spraying from where the stream lands on the fire cools it. |
+| The sergeant in the activities (`activities.test.ts`) | Ogden stands by the station; wanted, he has nothing for you; then he gives Getaway, Escort and Roadblock in turn, and the wins and the turn are saved. |
+| In the browser (e2e, `42-jobs.spec.ts`) | Talk to Lou, drive to the fare and pick them up, then drop them off at the destination for stars. Talk to Jo, take the C-130 up over the zone with the ramp open, and F drops a crate that floats down under its parachute. Take Sergeant Ogden's getaway: the robbers' car drives off, and once wrecked it pulls over and the mission counts. Take Chief Ruiz's fire: in the fire engine L turns on the lights and siren, and spraying from where the stream lands on the fire cools it. |

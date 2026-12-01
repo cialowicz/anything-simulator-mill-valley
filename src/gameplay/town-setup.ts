@@ -6,7 +6,7 @@ import { Traffic, type Bench } from './traffic';
 import { AirTraffic } from './air-traffic';
 import { TrafficControl } from './traffic-control';
 import { Wildlife, type Habitat } from './animals';
-import { Monsters } from './monsters';
+import { Monsters, monsterRules } from './monsters';
 import { PoliceForce, policeStation } from './police';
 import { townSafeAreas } from './story-map';
 import { Horses, type HorseStorage } from './horses';
@@ -56,6 +56,21 @@ export function airfieldOffLimits(world: MillValley) {
 /** The kinds of place townspeople walk to. */
 const townPlaces = new Set(['park', 'school', 'library', 'post_office', 'townhall', 'museum', 'pizza', 'restaurant', 'cafe', 'clothes', 'bicycle', 'hardware', 'hairdresser', 'playground', 'shoes', 'attraction']);
 
+/** How wide a horse is to a driver: about half its length, m. */
+const horseRadius = 1;
+
+/**
+ * The creatures in the road that drivers stop for: deer and wildlife up and about, monsters not
+ * yet defeated, and horses nobody is riding (specs/06-living-town.md#traffic).
+ */
+export function roadCreatures(o: { wildlife?: Pick<Wildlife, 'animals'> | null; monsters?: Pick<Monsters, 'monsters'> | null; horses?: Pick<Horses, 'horses'> | null }) {
+  return function* () {
+    for (const a of o.wildlife?.animals ?? []) yield { x: a.x, z: a.z, radius: a.radius };
+    for (const m of o.monsters?.monsters ?? []) if (m.state !== 'defeated' && !m.carried) yield { x: m.x, z: m.z, radius: monsterRules.kinds[m.kind].radius };
+    for (const h of o.horses?.horses ?? []) if (h.state !== 'ridden' && h.state !== 'remote') yield { x: h.x, z: h.z, radius: horseRadius };
+  };
+}
+
 export function townSystems(world: MillValley, options: TownOptions) {
   // NPCs keep off the airfields: the runways, the taxiways and the roads out to the aprons.
   // Nor onto Mesozoic Mountain (specs/45-mesozoic-mountain.md#the-island).
@@ -101,5 +116,6 @@ export function townSystems(world: MillValley, options: TownOptions) {
   const dinos = world.mesozoic ? new Dinosaurs(world.mesozoic, world, { seed: 45 }) : null;
   // Fish, sharks, rays, seals and crabs in the bay around the players (specs/20-water.md).
   const sealife = new SeaLife(world, (x, z) => world.waterLevel - world.terrain.heightAt(x, z), { seed: 12 });
+  traffic.creatures.push(roadCreatures({ wildlife, monsters }));
   return { traffic, control, habitat, wildlife, monsters, police, station, dinos, sealife };
 }

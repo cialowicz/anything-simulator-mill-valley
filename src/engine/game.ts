@@ -84,7 +84,7 @@ import { setNightGlow, useCameraRelativeProjection, useCloudShadows } from './me
 import { CloudDrift, cloudRules, cloudShade, cloudShadows } from '../gameplay/cloud-shadows';
 import { AnimalRenderer } from './animals';
 import { HorseRenderer } from './horse-actors';
-import { horseHerd } from '../gameplay/town-setup';
+import { horseHerd, roadCreatures } from '../gameplay/town-setup';
 import { MonsterRenderer } from './monsters';
 import { SignalRenderer } from './signals';
 import { SoundSystem } from '../audio/sound';
@@ -224,6 +224,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Horse Hill's herd, each browser's own, with the horses it has tamed (specs/44-horses.md).
   const horses = horseHerd(world, storage);
   if (horses) game.horses = horses;
+  // Drivers stop for a horse loose in the road too.
+  traffic.creatures.push(roadCreatures({ horses }));
   game.monsters = monsters;
   // Mesozoic Mountain's dinosaurs and shelters (specs/45-mesozoic-mountain.md).
   game.dinos = town.dinos ?? undefined;
@@ -441,7 +443,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   activities.fires = fires;
   const fireActors = new FireRenderer(app, fires);
   const busStops = new BusStopRenderer(app, world, traffic.busStops);
-  // Sergeant Ortiz's missions, driving their cars on the police's roads (specs/42-jobs.md#the-sergeants-missions).
+  // Sergeant Ogden's missions, driving their cars on the police's roads (specs/42-jobs.md#the-sergeants-missions).
   const sergeant = new SergeantMissions(wanted.roads, monsters);
   activities.missions = {
     start: (id) => sergeant.start(id, game),
@@ -1492,7 +1494,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       const heard = rideSound(pose.model, pose.speed, pose.th);
       if (heard?.mode === 'car') sources.push({ key: `escort ${owner} ${pose.vid}`, x: pose.x, y: pose.y, z: pose.z, speed: heard.speed, throttle: heard.throttle, engine: heard.engine });
     }
-    const near = nearestEngine(eye, sources);
+    const near = nearestEngine(eye, sources, trafficBox?.key);
     let nearest: SoundState['traffic'] = null;
     if (near) {
       const box = trafficBox?.key === near.key ? trafficBox.box : new Gearbox(45, near.engine);
@@ -1698,9 +1700,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       lastGearHorn = game.time;
       audio.gearHorn();
     }
-    if (game.impact > 5 && game.time - lastThump > 0.3) {
+    // As loud as the crash was; a jolt as hard as you felt it (a fire engine barely feels a car).
+    if (game.crashSpeed > 5 && game.time - lastThump > 0.3) {
       lastThump = game.time;
-      audio.thump(game.impact);
+      audio.thump(game.crashSpeed);
       rig.shake.crash(game.impact);
     }
     // Crashes where they happen: each with its choice of recordings, sent so others hear it the same.

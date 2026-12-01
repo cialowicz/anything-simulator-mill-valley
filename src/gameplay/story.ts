@@ -29,7 +29,7 @@ export const characterNames: Record<CharacterId, { short: string; full: string; 
   mechanic: { short: 'Dee', full: 'Dee Okafor, mechanic', place: 'the garage' },
   coach: { short: 'Coach Sam', full: 'Coach Sam Lee', place: 'Tam Valley Elementary' },
   ranger: { short: 'Ranger Kai', full: 'Ranger Kai Moana', place: 'the Old Railroad Grade' },
-  pilot: { short: 'Pilot Lou', full: 'Pilot Lou Fontaine', place: 'the airfield' },
+  pilot: { short: 'Pilot Frank', full: 'Pilot Frank Fontaine', place: 'the airfield' },
 };
 
 export const missionTitles: Record<StepId, string> = {

@@ -313,6 +313,17 @@ export function drawnSpinStep(rate: number, dt: number, sides = tireSides) {
   return Math.max(-most, Math.min(most, rate * dt));
 }
 
+/** Most blades on any propeller (the C-130's four): a drawn propeller turns as one of those would. */
+export const propBlades = 4;
+/**
+ * How far to turn a drawn propeller this frame, turning at `rate` rad/s: like a wheel's tread,
+ * its blades repeat every turn ÷ blades, so a fast one strobes (finding 3.6). At most 40% of a
+ * four-bladed propeller's repeat per frame, which reads as turning forward on two or three blades too.
+ */
+export function drawnPropStep(rate: number, dt: number) {
+  return drawnSpinStep(rate, dt, propBlades);
+}
+
 export const brakeLightRules = {
   /** Slowing at least this hard, m/s², lights them when nobody says whether the pedal is down. */
   decel: 1.5,

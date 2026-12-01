@@ -746,6 +746,24 @@ describe('the real Mill Valley map', () => {
     }
   });
 
+  // Decks reported a level surface, so climbing a bridge's ramp cost nothing (finding 4.8).
+  it('tilts the ground with a deck’s slope, up its ramps and down', () => {
+    const e = world.edges.find((e) => e.name === 'Flamingo Road' && e.deck)!;
+    let sloped = 0;
+    for (let i = 1; i < e.points.length; i++) {
+      const a = e.points[i - 1],
+        b = e.points[i];
+      const run = Math.hypot(b.x - a.x, b.z - a.z);
+      const grade = (e.deck![i] - e.deck![i - 1]) / run;
+      if (Math.abs(grade) > 0.02) sloped++;
+      const n = world.ground((a.x + b.x) / 2, (a.z + b.z) / 2, 1e4).normal;
+      // Along the road the normal leans downhill by the grade.
+      const along = (n.x * (b.x - a.x) + n.z * (b.z - a.z)) / run;
+      expect(along / n.y, `${i}`).toBeCloseTo(-grade, 2);
+    }
+    expect(sloped).toBeGreaterThan(1);
+  });
+
   it('keeps traffic on a humped deck and on the road just off it, never sunk into the ramp', () => {
     const deck = world.edges.find((e) => e.name === 'Flamingo Road' && e.deck)!;
     const t = new Traffic(world, world, { cars: 0, people: 0, seed: 3 });

@@ -100,8 +100,14 @@ export const healthRules = { max: 100, regenDelay: 5, regenRate: 1.5, grace: 1.5
 /** Creeping's speed, m/s. */
 export const creepSpeed = 1.5;
 export const breathRules = { max: 25, refill: 5, drown: 8, dive: 1.5, rise: 0.6, swim: 2.5, sprint: 3.5 };
-/** Most taken cars kept around at once. */
-const takenLimit = 6;
+/** Most taken cars kept around at once, counting cars thrown out of traffic in crashes. */
+const takenLimit = 8;
+/**
+ * A crash that would jolt a car in traffic by more than this, m/s (its share of the closing
+ * speed, by mass), makes it a real car first, so the crash is shared by mass like any other
+ * (specs/06-living-town.md#being-hit).
+ */
+export const trafficLoose = 2;
 export const cargoRules = {
   /** Seconds for the ramp to go down or up. */
   rampTime: 3,
@@ -354,11 +360,23 @@ export interface Shot {
   time?: number;
 }
 
+/** Something in traffic to run into. */
+export type TrafficBox = KinematicBox & {
+  /** Run into at `impact` m/s (closing) by a vehicle at `from`. */
+  onHit?: (from?: { x: number; z: number }, impact?: number) => void;
+  police?: boolean;
+  crushed?: boolean;
+  crush?: () => void;
+  /** A car that can be thrown out of traffic as a real one ({@link Npcs.takeCar}), and its mass, kg. */
+  id?: number;
+  mass?: number;
+};
+
 /** NPC systems the simulation steps and collides with. */
 export interface Npcs {
   step(dt: number, town: Town): void;
   /** Obstacles near (x, z) that player vehicles and the walker collide with. */
-  obstacles(x: number, z: number, radius: number): (KinematicBox & { onHit?: (from?: { x: number; z: number }) => void; police?: boolean; crushed?: boolean; crush?: () => void })[];
+  obstacles(x: number, z: number, radius: number): TrafficBox[];
   /** The NPC car whose driver's door is within reach and that is slow enough to take. */
   carAt?(x: number, z: number, reach: number): { id: number; name: string; distance: number } | undefined;
   /** Takes an NPC car out of traffic, puts its driver on the sidewalk and returns its pose. */
@@ -667,6 +685,8 @@ export class Simulation {
   private takenCount = 0;
   private npcNames = new Map<number, string>();
   private frameImpact = 0;
+  /** The loudest crash of the player's vehicle in the last step: its closing speed, m/s. */
+  private frameLoud = 0;
 
   constructor(
     readonly world: PhysicsWorld,
@@ -810,9 +830,23 @@ export class Simulation {
   get impact() {
     return this.frameImpact;
   }
+  /**
+   * The strongest impact on the player's vehicle in the last step as the crash's closing speed,
+   * m/s, however the two shared it: how loud it was. A fire engine hitting a car feels little
+   * but sounds as loud as the car does.
+   */
+  get crashSpeed() {
+    return this.frameLoud;
+  }
+  /** What the player's vehicle felt and heard this step, from its physics. */
+  private feel(p: { impact: number; loud: number }) {
+    this.frameImpact = Math.max(this.frameImpact, p.impact);
+    this.frameLoud = Math.max(this.frameLoud, p.loud);
+  }
   /** A knock on the player's vehicle heard as a thump (running someone over), after crash damage is counted. */
   thump(speed: number) {
     this.frameImpact = Math.max(this.frameImpact, speed);
+    this.frameLoud = Math.max(this.frameLoud, speed);
   }
   /** True while the player can't act: tumbling, getting up, knocked out, or held. */
   get helpless() {
@@ -1567,9 +1601,13 @@ export class Simulation {
       dents: [],
     };
     entry.spot.id = entry.id;
-    // Keep only a handful of taken cars around: clear out the oldest.
-    const taken = this.vehicles.filter((v) => v.taken);
-    if (taken.length >= takenLimit) this.removeVehicle(taken[0]);
+    // Keep only a handful of taken cars around: clear out the farthest one nobody is in.
+    const taken = this.vehicles.filter((v) => v.taken && v.id !== this.mode && !this.riding(v));
+    if (this.vehicles.filter((v) => v.taken).length >= takenLimit && taken.length) {
+      const me = this.active;
+      const far = (v: VehicleEntry) => Math.hypot(v.physics.body.position.x - me.x, v.physics.body.position.z - me.z);
+      this.removeVehicle(taken.reduce((a, b) => (far(b) > far(a) ? b : a)));
+    }
     this.vehicles.push(entry);
     this.byId.set(entry.id, entry);
     return entry;
@@ -4745,6 +4783,7 @@ export class Simulation {
     }
     this.flyEmpty();
     this.frameImpact = 0;
+    this.frameLoud = 0;
     // A vehicle about to hit a pole fast enough knocks it over, slowing a little.
     this.furniture?.strike(this.vehicles, dt, (v, rule) => {
       const e = v as VehicleEntry;
@@ -4771,7 +4810,7 @@ export class Simulation {
       this.moveAir();
       if (c?.physics instanceof Plane && !c.physics.onGround) this.sinkBefore = -c.physics.body.velocity.y;
       for (const e of this.vehicles) if (!this.riding(e)) e.physics.step(h, this.world);
-      if (c?.physics instanceof Car) this.frameImpact = Math.max(this.frameImpact, c.physics.impact);
+      if (c?.physics instanceof Car) this.feel(c.physics);
       this.collideVehicles();
       // The strongest hit on each car this frame, for damage.
       for (const e of this.vehicles) {
@@ -4782,8 +4821,8 @@ export class Simulation {
       // The strongest hit on every other car and boat, to hear.
       for (const e of this.vehicles) {
         const p = e.physics;
-        if (p instanceof Plane || !p.contact || p.impact <= crashSound.speed || (e === c && p instanceof Car)) continue;
-        if (p.impact > (heard.get(e)?.speed ?? 0)) heard.set(e, { speed: p.impact, point: p.contact.point });
+        if (p instanceof Plane || !p.contact || p.loud <= crashSound.speed || (e === c && p instanceof Car)) continue;
+        if (p.loud > (heard.get(e)?.speed ?? 0)) heard.set(e, { speed: p.loud, point: p.contact.point });
       }
     }
     for (const [e, hit] of hits) this.damage(e, hit);
@@ -5174,8 +5213,11 @@ export class Simulation {
         const [mover, other] = a.body.sleeping ? [b, a] : [a, b];
         const impact = Vehicle.collide(mover, other);
         if (c && (c.physics === a || c.physics === b)) {
-          this.frameImpact = Math.max(this.frameImpact, impact);
-          if (impact > 0 && c.physics instanceof Car) this.yourHits.add(c === list[i] ? list[j] : list[i]);
+          const other = c === list[i] ? list[j] : list[i];
+          if (impact > 0 && c.physics instanceof Car) this.yourHits.add(other);
+          // Ramming a cruiser chasing you makes it worse (specs/32-wanted.md#the-chase).
+          if (impact > 2 && other.pursuer) this.offense('police');
+          this.feel(c.physics);
         }
       }
     }
@@ -5188,7 +5230,7 @@ export class Simulation {
         ...(this.others?.obstacles(b.position.x, b.position.z, 12) ?? []),
       ];
       const tank = crushes(c.spec) && this.moving(c);
-      for (const box of boxes as (KinematicBox & { onHit?: (from?: { x: number; z: number }, impact?: number) => void; police?: boolean; crushed?: boolean; crush?: () => void })[]) {
+      for (const box of boxes as TrafficBox[]) {
         // A tank on the move drives over the town's smaller cars, and through what's left of them.
         if (tank && box.crush) {
           if (box.crushed) continue;
@@ -5199,10 +5241,13 @@ export class Simulation {
             continue;
           }
         }
-        const impact = Vehicle.collide(c.physics, box);
-        if (impact > 0.5) box.onHit?.(b.position, impact);
+        // Hard enough to shove it: out of traffic as a real car, and the crash shared by mass.
+        const thrown = this.loosen(c, box);
+        const impact = Vehicle.collide(c.physics, thrown ? thrown.physics : box);
+        if (thrown) this.yourHits.add(thrown);
+        else if (impact > 0.5) box.onHit?.(b.position, impact);
         if (impact > 2 && box.police) this.offense('police');
-        this.frameImpact = Math.max(this.frameImpact, impact);
+        this.feel(c.physics);
       }
     }
     // Chasing cruisers bump into traffic too.
@@ -5210,11 +5255,29 @@ export class Simulation {
       const b = e.physics.body;
       if (b.sleeping) continue;
       for (const box of this.npcs?.obstacles(b.position.x, b.position.z, 12) ?? []) {
-        const impact = Vehicle.collide(e.physics, box);
-        if (impact > 0.5) box.onHit?.(b.position);
+        const thrown = this.loosen(e, box);
+        const impact = Vehicle.collide(e.physics, thrown ? thrown.physics : box);
+        if (!thrown && impact > 0.5) box.onHit?.(b.position);
         if (impact > crashSound.speed) this.heardCrash(e, b.position, impact);
       }
     }
+  }
+
+  /**
+   * `e` running into a car in traffic hard enough to jolt it by more than `trafficLoose` (its
+   * share of the closing speed, by mass) throws it out of traffic as a real car, its driver
+   * scrambling out: it rolls on with a touch of brake. Returns that car, to collide with instead.
+   */
+  private loosen(e: VehicleEntry, box: TrafficBox): VehicleEntry | undefined {
+    if (box.id === undefined || !box.mass) return undefined;
+    const m = e.physics.body.mass;
+    if ((Vehicle.closing(e.physics, box) * m) / (m + box.mass) <= trafficLoose) return undefined;
+    const thrown = this.seizeCar(box.id);
+    if (thrown?.physics instanceof Car) {
+      thrown.physics.driven = false;
+      thrown.physics.controls = { throttle: 0, brake: 0.3, steer: 0, handbrake: false };
+    }
+    return thrown;
   }
 
   /**

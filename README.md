@@ -71,7 +71,7 @@ Monsters are coming out of the hills. **Mayor Rosa** at Lytton Square needs your
 | | |
 | --- | --- |
 | ![The fire engine's water cannon arcing a stream onto a burning patch of brush](docs/screenshots/fire-engine-at-a-brush-fire.jpg) | ![Driving a taxi fare across town, with the destination and the time left on the HUD](docs/screenshots/taxi-fare.jpg) |
-| **Fight fires** for Chief Ruiz with the fire engine's water cannon. | **Drive a taxi** for Lou, rescue hurt hikers in an ambulance, fly seaplane tours, drop cargo from the C-130, or chase robbers for Sergeant Ortiz. |
+| **Fight fires** for Chief Ruiz with the fire engine's water cannon. | **Drive a taxi** for Lou, rescue hurt hikers in an ambulance, fly seaplane tours, drop cargo from the C-130, or chase robbers for Sergeant Ogden. |
 | ![The Maluch stopped under the green-and-white start arch of the Miller Avenue Sprint, the countdown on screen](docs/screenshots/time-trial.jpg) | ![The garage panel at Toscalito Tire & Automotive with a rocket pod and ram plate fitted to the orange Trail pickup](docs/screenshots/garage.jpg) |
 | **Time trials** on Miller Avenue, Panoramic Highway, Camino Alto and a dirt fire road, for gold, silver or bronze. | **Garages.** Fix your car and bolt on machine guns, a rocket pod, a ram plate, armor and paint. |
 | ![The journal: the current mission, medals, errands, acorns, discoveries and photos](docs/screenshots/journal.jpg) | ![The big map of the island, with places to fast-travel to](docs/screenshots/big-map.jpg) |

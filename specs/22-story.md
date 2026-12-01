@@ -15,9 +15,11 @@ Each person stands at their place all day. A yellow **!** floats over anyone wit
 | Dee Okafor, mechanic | Beside the first garage's sign |
 | Coach Sam Lee | Outside Tam Valley Elementary |
 | Ranger Kai Moana | At the bottom of the Old Railroad Grade |
-| Pilot Lou Fontaine | On the airfield apron |
+| Pilot Frank Fontaine | On the airfield apron |
 
 Everyone has a few things to say when the story doesn't need them, and they use your character's name.
+
+No two people in the story or giving jobs share a name, or have names a letter apart, so a child can't mix them up: the pilot is Frank and the cab boss is Lou.
 
 ## The missions
 
@@ -82,7 +84,8 @@ These checks are unit tests in `tests/unit/story.test.ts` and `tests/unit/mill-v
 | Nest | The nest doesn't move, sends out helpers only while you're within 100 m (at most six), and takes extra rocket damage. |
 | Items | A first-aid kit heals 50 when you're hurt, is kept when you're not (up to 3), and is used by itself below 30. Acorns count once. Samples are used up when delivered. |
 | Discoveries | Coming within 30 m discovers a place once, with a message. Ten discoveries unlock gold paint. |
-| Dialogue | Every person has lines for every step. Every choice leads to a real line. Lines with your name use it. Dr. Patel names the bat before the slimes. Kai's and Lou's tips about acorns and exploring end only their idle talk, never a story briefing. |
+| Dialogue | Every person has lines for every step. Every choice leads to a real line. Lines with your name use it. Dr. Patel names the bat before the slimes. Kai's and Frank's tips about acorns and exploring end only their idle talk, never a story briefing. |
+| Names (`story.test.ts`) | The names the story's people and the job givers go by are all different, and no two are one letter apart. |
 | Saving | The progress survives a save and load. Broken or unknown saves start fresh. |
 | The prompt and keys (`story.test.ts`, `story-ui.test.ts`) | Beside Mayor Rosa the prompt names her; out of reach, knocked down, or at a car's door that's closer, it doesn't. A held E, Space or Enter is swallowed, with or without answers to pick from. |
 | In the browser (e2e) | Walk up to Mayor Rosa: the prompt names her. On a 360 px tall window the open journal scrolls and its Close button is still inside it. Hold **E**: the conversation stays on its first line. Talk to her: the conversation shows and the objective becomes the sightings. The journal opens with **J**. Walking onto a discovery and an acorn counts them. |

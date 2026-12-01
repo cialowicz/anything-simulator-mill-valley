@@ -27,7 +27,7 @@ import { escortObstacles, type CopHit, type DrawnEscort } from '../gameplay/esco
 import type { PersonLook } from '../world/models';
 import { allyOf, heldPose, playerColor, presenceRules, statusIcons, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, type Ride, type Rides } from '../gameplay/seats';
-import { BrakeLight, drawnSpinStep } from '../gameplay/graphics';
+import { BrakeLight, drawnPropStep, drawnSpinStep } from '../gameplay/graphics';
 import { weaponIds, type WeaponId } from '../gameplay/weapons';
 import type { DownedFriend } from '../gameplay/help-up';
 import { engineAt, stage, type Dent } from '../gameplay/damage';
@@ -359,7 +359,7 @@ export class RemoteVehicle {
     // Propellers with the engine, rotors as fast as they're spinning and brake lamps with the
     // pedal, as the driver's screen has them (an older build's poses: from speed, as before).
     if (this.rig.propeller) {
-      this.prop += p.en !== undefined ? dt * (8 + p.en * 70) : 0;
+      this.prop += p.en !== undefined ? drawnPropStep(8 + p.en * 70, dt) : 0;
       const turn = p.en !== undefined ? (this.prop * 180) / Math.PI : ((this.spin * 3 + p.speed) * 180) / Math.PI;
       this.rig.propeller.setLocalEulerAngles(0, 0, turn);
       this.rig.extraProps.forEach((e, i) => e.setLocalEulerAngles(0, 0, turn + (i + 1) * 40));

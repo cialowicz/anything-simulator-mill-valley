@@ -17,9 +17,9 @@ const looks: Record<GiverId, PersonLook> = {
   // Lou in a cab-yellow jacket and flat cap; Dana in a paramedic's navy.
   lou: { skin: 0xc68a62, hair: 0xb9b4ac, shirt: 0xf3efe4, pants: 0x3a3a40, shoes: 0x2a2018, height: 1.7, build: 0.8, hairStyle: 'cap', cap: 0x2b2b2b, beard: 'stubble', top: 'jacket', jacket: 0xf2c230, senior: true },
   dana: { skin: 0x6b4630, hair: 0x1b1210, shirt: 0x1f3a5f, pants: 0x1f2a3a, shoes: 0x111111, height: 1.68, build: 0.5, hairStyle: 'ponytail', top: 'long' },
-  // Captain Mara in a brown leather flight jacket and sunglasses; Jo in an olive flight suit.
+  // Captain Vanessa in a brown leather flight jacket and sunglasses; Jo in an olive flight suit.
   mara: { skin: 0xe8c2a0, hair: 0xc9a36a, shirt: 0xf4f1ea, pants: 0x2c3e55, shoes: 0x3a2618, height: 1.7, build: 0.45, hairStyle: 'long', top: 'jacket', jacket: 0x6b4426, glasses: 'sunglasses' },
-  // Sergeant Ortiz in police navy with the gold badge, a peaked cap and a mustache.
+  // Sergeant Ogden in police navy with the gold badge, a peaked cap and a mustache.
   ortiz: { skin: 0xb07a55, hair: 0x3a2a20, shirt: 0x1f2c45, pants: 0x1f2c45, shoes: 0x111111, height: 1.8, build: 0.8, hairStyle: 'cap', cap: 0x1a2438, beard: 'mustache', uniform: 'police', top: 'long' },
   // Chief Ruiz in a white chief's helmet and a turnout coat.
   ruiz: { skin: 0xc48a66, hair: 0x2a2018, shirt: 0xf1eee6, pants: 0x2a2a2a, shoes: 0x111111, height: 1.76, build: 0.75, hairStyle: 'cap', cap: 0xf4f4f0, beard: 'stubble', top: 'jacket', jacket: 0x2f2a20 },

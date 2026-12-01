@@ -17,10 +17,20 @@ describe("other players' vehicles, heard", () => {
     expect(rideSound('nonsense', 1, 1)).toBeNull();
   });
 
-  it('picks the nearest engine within 30 m, from traffic or players alike', () => {
+  it('picks the nearest engine within 60 m, from traffic or players alike', () => {
     const at = (key: string, x: number) => ({ key, x, y: 0, z: 0, speed: 5, throttle: 0.5, engine: engines.four });
     expect(nearestEngine({ x: 0, z: 0 }, [at('car 1', 20), at('player p2', 8), at('car 2', 12)])).toMatchObject({ key: 'player p2', distance: 8 });
-    expect(nearestEngine({ x: 0, z: 0 }, [at('car 1', 40)])).toBeNull();
+    expect(nearestEngine({ x: 0, z: 0 }, [at('car 1', 40)])).toMatchObject({ key: 'car 1' });
+    expect(nearestEngine({ x: 0, z: 0 }, [at('car 1', 61)])).toBeNull();
+  });
+
+  // Two cars about as near as each other swapped the one voice back and forth (finding 5.22).
+  it('keeps the car it hears until another is clearly nearer', () => {
+    const at = (key: string, x: number) => ({ key, x, y: 0, z: 0, speed: 5, throttle: 0.5, engine: engines.four });
+    expect(nearestEngine({ x: 0, z: 0 }, [at('car 1', 10), at('car 2', 9)], 'car 1')).toMatchObject({ key: 'car 1' });
+    expect(nearestEngine({ x: 0, z: 0 }, [at('car 1', 10), at('car 2', 6.5)], 'car 1')).toMatchObject({ key: 'car 2' });
+    // Gone from the list, or out of range: the nearest then.
+    expect(nearestEngine({ x: 0, z: 0 }, [at('car 2', 9)], 'car 1')).toMatchObject({ key: 'car 2' });
   });
 });
 

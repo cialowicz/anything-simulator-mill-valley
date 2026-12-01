@@ -35,6 +35,8 @@ The prototype supports one player on a desktop browser with a keyboard and mouse
 | Any mode | `Delete` / `Backspace` | Return to the starting sidewalk on foot or to the active vehicle's original parking spot. Clear motion and throttle. Pickup reset cancels the current race and preserves the session best. Plane reset clears flight and landing messages. |
 | Any mode | `Esc` | Release the cursor and pause. Losing browser focus or mouse capture also pauses and clears held controls. The simulation and race timer stay frozen during pause. Pausing lowers the binoculars and closes the big map, so neither covers the menu, however the pause comes. |
 
+A line at the bottom of the screen lists the keys for what you're doing. A long one, such as the F-16's or the C-130's, wraps onto a second line of about the same length instead of running off the screen.
+
 ### Camera and mouse
 
 - A fresh page starts in third person. First person looks from the character's eye level, the driver's seat of the Maluch or pickup, or the plane's pilot seat. In third person, the mouse orbits the camera around the active character or vehicle. If a wall blocks the camera, it moves closer to the character or vehicle.

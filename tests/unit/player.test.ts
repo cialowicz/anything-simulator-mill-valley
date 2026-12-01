@@ -333,11 +333,11 @@ describe('carjacking', () => {
     expect(game.notice).toMatch(/my car/i);
   });
 
-  it('refills traffic and keeps at most six taken cars', () => {
+  it('refills traffic and keeps at most eight taken cars, dropping the farthest', () => {
     const { game, traffic } = withTraffic(3);
     traffic.spawnAll(game.walker, 0, 700);
-    for (let k = 0; k < 7; k++) {
-      const car = traffic.addCar(traffic.network.edges[0], true, 60 + k * 40, 'cautious');
+    for (let k = 0; k < 9; k++) {
+      const car = traffic.addCar(traffic.network.edges[0], true, 60 + k * 20, 'cautious');
       car.stunned = 1e9;
       game.step(dt, new Set());
       const door = traffic.driverDoor(car);
@@ -349,7 +349,10 @@ describe('carjacking', () => {
       game.interact();
       expect(game.mode).toBe('foot');
     }
-    expect(game.vehicles.filter((v) => v.taken)).toHaveLength(6);
+    const taken = game.vehicles.filter((v) => v.taken);
+    expect(taken).toHaveLength(8);
+    // The first, taken nearest the start of the street and farthest from you now, went.
+    expect(taken.map((v) => v.id)).not.toContain('taken-1');
     hold(game, [], 0.5);
     expect(traffic.cars.length).toBeGreaterThanOrEqual(3);
   });

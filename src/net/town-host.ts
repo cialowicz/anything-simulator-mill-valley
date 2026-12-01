@@ -9,7 +9,7 @@ import { ParkObstacles, layOutParks } from '../world/parks';
 import { skyAt } from '../gameplay/sky';
 import { dayOf, type Season } from '../gameplay/seasons';
 import { spanOf, specs, type ModelId } from '../gameplay/vehicles';
-import { horseHerd, townSystems } from '../gameplay/town-setup';
+import { horseHerd, roadCreatures, townSystems } from '../gameplay/town-setup';
 import type { Horses } from '../gameplay/horses';
 import { arenaGeometry } from '../gameplay/arena';
 import { StoryWorld } from '../gameplay/story-world';
@@ -116,6 +116,8 @@ export class TownHost {
       // Horse Hill's herd, everyone's (specs/44-horses.md#on-the-home-network).
       horses: horseHerd(world),
     };
+    // Drivers stop for a horse loose in the road too.
+    this.systems.traffic.creatures.push(roadCreatures({ horses: this.systems.horses }));
     this.kinds = [...Object.values(townKinds(this.systems)), ...(options.extra?.(this.systems) ?? [])];
     this.state = new SharedState({ ...blackoutState(), ...options.state });
     const park = world.mesozoic;

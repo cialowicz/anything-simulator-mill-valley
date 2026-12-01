@@ -53,7 +53,7 @@ Car and motorcycle engines, tires, wind, rain and horns are synthesized live wit
 
 - **NPC drivers honk** when you're in their way. A driver who has waited behind you on foot or in your vehicle honks after a while: 2 s for cautious drivers and 1 s for bold ones. Reckless drivers lean on the horn while they charge. Each driver honks at most once every 4 s.
 - **Fire**: the nearest fire within 90 m roars and crackles where it burns (a recorded car fire, looped): a burning vehicle, in traffic or not, at full heat, or a patch of burning ground by how hot it still is. It fades with distance.
-- **Passing traffic**: the nearest NPC car within 30 m plays its engine, louder when it's close and fast.
+- **Passing traffic**: the nearest NPC car within 60 m plays its engine, louder when it's close and fast, fading in by the distance model from 60 m rather than cutting in. The car it's playing keeps the voice until another is clearly nearer (under three quarters of its distance), so two cars about as near don't swap it back and forth.
 - **Airplanes in the pattern** drone as they fly over. The nearest NPC airplane within 600 m plays the recorded piston engine, fading with distance.
 - **Sirens in town**: the two nearest NPC cruisers with their sirens on, within 400 m, wail where they are, out of step with each other and shifted by Doppler as they pass. So does a cruiser you left with its siren on.
 - **Townspeople** cry out when they're hit, and yelp in surprise when they jump out of a vehicle's way, at most once every 3 s each. Adults have higher or lower voices, and children's are higher still. A dog that's hit yelps, and dogs out on a walk bark now and then when you're near.
@@ -100,6 +100,10 @@ Rain is modeled drop by drop, not a recording or a steady hiss, so it never loop
 - **Gusts**: the rain swells and eases over a few seconds, and quickly flutters. Wind deepens the swells, from calm (2 m/s) to a storm's 16 m/s.
 
 **Under a roof** (in first person inside a car, an airplane or the helicopter, but not on a bike), rain drums on the roof instead. Drops become short, dull taps at 250–900 Hz and come faster, and the wash is muffled under about 1 kHz. Under water, the rain is silent.
+
+## The mute switch
+
+<a id="silence"></a>On an iPhone or iPad, the game asks for a media playback audio session when its sound starts, so it plays with the ring/silent switch on, as video does. Without that, iOS gives a page a session the switch silences, and the game could start mute with no hint why. Where there's no such setting, the sound starts as before.
 
 ## Sound in space
 
@@ -184,7 +188,7 @@ These checks are unit tests in `tests/unit/sound.test.ts`, `tests/unit/engine-ds
 | Bicycles | Coasting, the freewheel ticks at speed ÷ 2.1 m × 24 per second, twice as fast at twice the speed, and goes silent below 0.5 m/s. Pedaling, the freewheel is silent and the chain whirs, quieter when slow. Cars and motorcycles have neither. |
 | Limiter and pops | At the redline with the gas down, some firings are skipped. Below it, none are. Lifting off at high revs pops the sports car's exhaust but never a four's, and never with the gas down. |
 | Tires and wind | Tire squeal is silent without skidding and grows with slip. Dirt crunches instead of squealing. Wind grows with the square of speed. |
-| Silence | Paused or at zero volume, every voice is silent. On foot and standing still, engine and wind are silent. Hiding the tab suspends the sound at once (a hidden tab gets no frames for the fade), and showing it takes it up again (`sound-system.test.ts`). |
+| Silence | Paused or at zero volume, every voice is silent. On foot and standing still, engine and wind are silent. Hiding the tab suspends the sound at once (a hidden tab gets no frames for the fade), and showing it takes it up again (`sound-system.test.ts`). Starting the sound asks for a `playback` audio session where the browser has one, and starts as before where it doesn't (`sound-routing.test.ts`). |
 | Gear turned around (`sound-system.test.ts`) | Turning the gear around a second into a 4 s swing cuts the first whine off within 0.2 s, and the new whine runs its own time. |
 | Guns handled (`sound-system.test.ts`) | A reload plays the magazine change, or the pump on a shotgun. A shotgun shot plays its pump 0.25–0.6 s later; a pistol shot plays only the shot. |
 | Hoofbeats (`sound-system.test.ts`) | At a walk or trot a hoofbeat is a single beat; at a gallop, a whole stride. |
@@ -194,6 +198,7 @@ These checks are unit tests in `tests/unit/sound.test.ts`, `tests/unit/engine-ds
 | Ambience in the browser (e2e) | All four loops load. Downtown by day birds sing and the town hums, with no surf; 10 m up the sand at Stinson Beach the surf breaks; sitting in a closed car downtown from the chase camera, the birds and the hum are a fifth or less of what they were on foot; chosen night, crickets chirp and the birds are quiet. |
 | Water (`sound-system.test.ts`, e2e) | A hard splash plays at more than twice a gentle one's level, and a stroke plays its own recording. Dropped 6 m into Richardson Bay, the last sound is the splash and there's no underwater murmur; diving with C brings it in, and the birds go quiet. |
 | In and out (`sound-system.test.ts`, e2e) | Getting in plays the door opening, then shutting, then the engine starting; getting out, the engine off, then the door opening and shutting. A motorcycle plays only its engine, and a bicycle nothing. In the browser, getting into the Maluch ends on its engine starting, and out on its door shutting. |
+| Passing traffic (`sound.test.ts`, `remote-sound.test.ts`) | The nearest car's engine is heard within 60 m and silent past it, from traffic or another player alike; from 60 m in, each quarter meter nearer is louder by at most a tenth. The car heard stays heard against one at 90% of its distance and gives way to one at 65%. |
 | Fire (`sound.test.ts`, e2e) | A fire 5 m off roars at over 0.3, a third as hot at under half that, quieter at 40 m and silent past 90 m, placed where it burns; no fire, or paused, silence. In the browser, a burning car 6 m off roars, and 300 m off it's silent. |
 | Impacts (`sound-system.test.ts`, e2e) | A hit on metal clanks and on flesh thuds; of six world hits two ricochet. Ten at once play one. Hurt twice in 0.3 s grunts once, and again a second later; a hard landing thuds. In the browser, a pistol shot at a car plays the shot then the clank, and dropped 15 m onto the road you land with a thud and grunt. |
 | Aircraft | The Beaver's engine loop plays slower than the Cessna's, and the Cub's faster. The MD 500 is silent with its rotor still; at speed it buzzes near 41 Hz and plays its turbine loop, faster as the rotor spools up. |

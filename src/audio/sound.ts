@@ -216,6 +216,16 @@ export class SoundSystem {
   /** Creates or resumes the audio context; call from a click. */
   start() {
     if (typeof AudioContext === 'undefined') return;
+    // iOS gives a page an "ambient" session that the ring/silent switch silences, so a game
+    // could start mute with no hint why: ask to play as media does (Safari 16.4+).
+    const session = (globalThis.navigator as { audioSession?: { type: string } } | undefined)?.audioSession;
+    if (session && session.type !== 'playback') {
+      try {
+        session.type = 'playback';
+      } catch {
+        // Refused: the switch decides, as before.
+      }
+    }
     if (!this.ctx) this.build(new AudioContext());
     void this.ctx!.resume();
   }

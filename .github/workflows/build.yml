@@ -34,17 +34,19 @@ jobs:
           if-no-files-found: error
 
   e2e:
-    name: e2e (${{ matrix.browser }} ${{ matrix.shard }}/4)
+    name: e2e (${{ matrix.browser }} ${{ matrix.shard }})
     needs: build
     runs-on: ubuntu-24.04
-    # Shards split by file, and the multiplayer file runs as one serial group (one shared LAN
-    # server) of about 30 minutes on its own, so its shard needs the room.
+    # The multiplayer file runs as one serial group (one shared LAN server) of about 16 minutes,
+    # so it gets a job of its own; the rest split into five shards by test, not by file, so the
+    # long flight and town files don't load one shard (about 12–19 minutes each on 1 December).
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox]
-        shard: [1, 2, 3, 4]
+        # Shard n of 5 (an artifact's name can't hold a slash), or the multiplayer file.
+        shard: [1, 2, 3, 4, 5, multiplayer]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -81,7 +83,12 @@ jobs:
           pactl set-default-sink ci
       - name: Check that WebGL draws with llvmpipe
         run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --retries=0 tests/e2e/00-project-scaffold.spec.ts -g llvmpipe
-      - run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/4
+      - if: matrix.shard == 'multiplayer'
+        run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} tests/e2e/31-multiplayer.spec.ts
+      - if: matrix.shard != 'multiplayer'
+        run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/5
+        env:
+          E2E_WITHOUT_MULTIPLAYER: '1'
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

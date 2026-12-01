@@ -37,7 +37,7 @@ Statuses are up to date whenever the menu opens.
 ## Where you land
 
 - **A person.** A few steps from them, usually about 4 m, facing them, with no car close enough for **E** to get into instead. Walking straight up, they're the first person **E** reaches, even where someone else stands beside them (Chief Ruiz and Dana).
-  - The best spot is dry, level ground off the road, clear of buildings, trees and vehicles, with no wall, tree or car between you and the camera behind you. Where a fast-travel place is within 15 m of them (Wren, Sergeant Ortiz), that's tried first.
+  - The best spot is dry, level ground off the road, clear of buildings, trees and vehicles, with no wall, tree or car between you and the camera behind you. Where a fast-travel place is within 15 m of them (Wren, Sergeant Ogden), that's tried first.
   - Where there's no room for that, the nearest place that can see them, in front of them if possible.
 - **A time trial.** A car waits off the road by each start gate (or, where a slope leaves no room, at the side of the street), at least 22 m from it and no more than 70 m, behind the gate where there's room, facing it, with nothing solid between them and no slope over 1 in 4. It is a parked vehicle like any other: it goes home once out of sight. You land beside it.
 - **A photo spot.** Within 25 m of the spot, a few steps clear of its camera, facing its subject.

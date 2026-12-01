@@ -79,6 +79,30 @@ describe('weight transfer', () => {
     }
   });
 
+  // Hard braking asked the tires for more than they had, and the friction circle cut the
+  // cornering force with it, to about 40%: you couldn't steer while braking (finding 4.2).
+  it.each(['pavement', 'grass'] as const)('keeps steering while braking hard in a turn, on %s, without the tail stepping out', (surface) => {
+    const world = flatWorld({ surface });
+    const car = launched(specs.sedan, 18, world);
+    drive(car, world, 1.5, { steer: -0.35, throttle: 0.3 });
+    const turning = car.pathRate;
+    expect(turning).toBeGreaterThan(0.15);
+    const start = car.speed;
+    let least = Infinity,
+      slip = 0;
+    for (let t = 0; t < 0.8; t += dt) {
+      car.controls = { ...idle, steer: -0.35, brake: 1 };
+      car.step(dt, world);
+      least = Math.min(least, car.pathRate);
+      const v = car.body.velocity;
+      slip = Math.max(slip, Math.abs(Math.asin(Math.max(-1, Math.min(1, v.dot(car.body.right) / Math.max(1, v.length()))))));
+    }
+    // Still turning as it slows, and slowing hard.
+    expect(least).toBeGreaterThan(0.6 * turning);
+    expect(car.speed).toBeLessThan(start - 3);
+    expect(slip).toBeLessThan(8 * (Math.PI / 180));
+  });
+
   it('dives under braking and stops shorter on pavement than on mud', () => {
     function stop(surface: 'pavement' | 'mud') {
       const world = flatWorld({ surface });
@@ -546,6 +570,51 @@ describe('hills, walls and other cars', () => {
     }
     expect(parked.body.position.sub(start).length()).toBeGreaterThan(0.5);
     expect(car.body.position.z).toBeGreaterThan(parked.body.position.z);
+  });
+
+  it('shares a crash by mass: a fire engine barely slows and throws the car it hits (finding 4.17)', () => {
+    const world = flatWorld();
+    const sedan = new Car(specs.sedan);
+    sedan.place(world, 0, -14, 0);
+    sedan.body.wake();
+    const engine = launched(specs.fireEngine, 15, world);
+    let engineHit = 0,
+      sedanHit = 0;
+    for (let t = 0; t < 1; t += dt) {
+      engine.controls = idle;
+      sedan.controls = idle;
+      engine.step(dt, world);
+      sedan.step(dt, world);
+      Car.collide(engine, sedan);
+      engineHit = Math.max(engineHit, engine.impact);
+      sedanHit = Math.max(sedanHit, sedan.impact);
+    }
+    // About a tenth of the closing speed for 15 t, nine tenths for 1.5 t.
+    expect(engine.speed).toBeGreaterThan(12.5);
+    expect(-sedan.body.velocity.z).toBeGreaterThan(engine.speed);
+    expect(engineHit).toBeLessThan(2.5);
+    expect(sedanHit).toBeGreaterThan(12);
+  });
+
+  it('gives two equal cars meeting head on half the closing speed each, as a wall at their own speed', () => {
+    const world = flatWorld();
+    const a = launched(specs.compact, 10, world);
+    const b = new Car(specs.compact);
+    b.place(world, 0, -12, Math.PI);
+    b.body.wake();
+    b.body.velocity = new V3(0, 0, 10);
+    let hitA = 0,
+      hitB = 0;
+    for (let t = 0; t < 0.6; t += dt) {
+      a.step(dt, world);
+      b.step(dt, world);
+      Car.collide(a, b);
+      hitA = Math.max(hitA, a.impact);
+      hitB = Math.max(hitB, b.impact);
+    }
+    expect(hitA).toBeGreaterThan(8.5);
+    expect(hitA).toBeLessThan(11.5);
+    expect(hitB).toBeCloseTo(hitA, 0);
   });
 
   it('backs out of a wall by as far as it went in, not once for each circle touching (finding 4.10)', () => {

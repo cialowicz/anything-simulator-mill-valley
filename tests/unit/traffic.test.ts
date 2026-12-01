@@ -4,8 +4,9 @@ import { Traffic, busRules, pedestrianRules, edgeLimit, laneCount, laneOffset, s
 import { laneLines } from '../../src/world/lanes';
 import { airfieldCircuit, sampleLoop } from '../../src/gameplay/air-traffic';
 import { V3 } from '../../src/physics/math';
-import { specs } from '../../src/gameplay/vehicles';
+import { specs, type CarStyle } from '../../src/gameplay/vehicles';
 import { flatWorld } from '../../src/physics/world';
+import { roadCreatures } from '../../src/gameplay/town-setup';
 import { dt, hold, otherPlayer, stepTown, testGame } from './helpers';
 
 /** A square street grid: `n` × `n` junctions `spacing` meters apart, centered on the origin. */
@@ -202,6 +203,144 @@ describe('NPC cars', () => {
       slowest = Math.min(slowest, car.speed);
     }
     expect(slowest).toBe(0);
+  });
+
+  /** You at the wheel of `model` on the street, `gap` m behind an NPC `style` standing in your lane, closing at `speed`. */
+  function rammer(model: 'fireEngine' | 'maluch' | 'sedan', style: CarStyle, speed: number) {
+    const game = testGame({}, [{ id: 'mine', model, x: 1.75, z: -60, yaw: 0 }]);
+    game.resume();
+    const t = new Traffic(street(), game.world, { cars: 0, people: 0, seed: 1 });
+    game.npcs = t;
+    Object.assign(game.walker, game.entryPoint('mine', -1));
+    game.interact();
+    expect(game.mode).toBe('mine');
+    const car = t.addCar(t.network.edges[0], true, 100, 'cautious');
+    Object.assign(car, { style, length: specs[style].length, width: specs[style].width, height: specs[style].height, speed: 0, stunned: 30 });
+    hold(game, [], dt);
+    const body = game.car!.body;
+    body.position = new V3(1.75, body.position.y, car.z + car.length / 2 + specs[model].length / 2 + 0.3);
+    body.velocity = new V3(0, 0, -speed);
+    return { game, t, car };
+  }
+
+  it('thrown by a fire engine: a car in traffic becomes a real one, flung on, while the engine barely slows (finding 4.17)', () => {
+    const { game, t, car } = rammer('fireEngine', 'sedan', 15);
+    hold(game, [], 0.5);
+    expect(t.cars).not.toContain(car);
+    const thrown = game.vehicles.find((e) => e.taken && e.model === 'sedan');
+    expect(thrown).toBeDefined();
+    // Pushed ahead faster than the engine, and dented; the engine keeps its speed and its paint.
+    expect(-thrown!.physics.body.velocity.z).toBeGreaterThan(-game.car!.body.velocity.z);
+    expect(-game.car!.body.velocity.z).toBeGreaterThan(12);
+    expect(thrown!.condition).toBeLessThan(80);
+    expect(game.entry('mine')!.condition).toBeGreaterThan(97);
+    expect(game.health).toBe(100);
+    // Its driver gets out and runs.
+    expect(t.people.length).toBe(1);
+  });
+
+  it('head on, a fire engine at 20 m/s keeps going and throws an oncoming car back the way it came', () => {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -600 },
+    ];
+    const edge = buildEdge(0, 0, 1, nodes, Kind.Residential, 7);
+    const game = testGame({}, [{ id: 'mine', model: 'fireEngine', x: -1.75, z: -200, yaw: 0 }]);
+    game.resume();
+    const t = new Traffic({ nodes, edges: [edge] }, game.world, { cars: 0, people: 0, seed: 1 });
+    game.npcs = t;
+    Object.assign(game.walker, game.entryPoint('mine', -1));
+    game.interact();
+    // Coming south in its own lane, straight at you on the wrong side, and not slowing.
+    const car = t.addCar(edge, false, 360, 'cautious');
+    Object.assign(car, { style: 'sedan', length: specs.sedan.length, width: specs.sedan.width, height: specs.sedan.height });
+    const body = game.car!.body;
+    body.velocity = new V3(0, 0, -20);
+    for (let s = 0; s < 1.6; s += dt) {
+      if (t.cars.includes(car)) car.speed = 13;
+      game.step(dt, new Set(['KeyW']));
+    }
+    expect(t.cars).not.toContain(car);
+    const thrown = game.vehicles.find((e) => e.taken)!;
+    // Going north now, faster than the engine, which lost under a fifth of its speed.
+    expect(-thrown.physics.body.velocity.z).toBeGreaterThan(-body.velocity.z);
+    expect(-body.velocity.z).toBeGreaterThan(16);
+    expect(game.entry('mine')!.condition).toBeGreaterThan(97);
+  });
+
+  it('a Maluch running into a bus in traffic is the one that stops, and the bus stays in traffic', () => {
+    const { game, t, car } = rammer('maluch', 'bus', 10);
+    hold(game, [], 0.5);
+    expect(t.cars).toContain(car);
+    expect(game.vehicles.some((e) => e.taken)).toBe(false);
+    expect(Math.abs(game.car!.body.velocity.z)).toBeLessThan(4);
+    expect(game.entry('mine')!.condition).toBeLessThan(90);
+  });
+
+  // Turning back at a dead end, a car flipped round on the spot and across the street in one step,
+  // drawn sliding sideways into the other lane (finding 4.31).
+  it('turns round at a dead end along a curve, without jumping across the street', () => {
+    const { game, t } = traffic(street(), 0);
+    const car = t.addCar(t.network.edges[0], true, 560, 'cautious');
+    Object.assign(game.walker, { x: 40, z: -560 });
+    const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    let x = car.x,
+      z = car.z,
+      yaw = car.yaw,
+      jump = 0,
+      swing = 0,
+      back = false;
+    hold(game, [], dt);
+    for (let s = 0; s < 20; s += dt) {
+      x = car.x;
+      z = car.z;
+      yaw = car.yaw;
+      game.step(dt, new Set());
+      jump = Math.max(jump, Math.hypot(car.x - x, car.z - z));
+      swing = Math.max(swing, Math.abs(wrap(car.yaw - yaw)));
+      if (!car.forward) back = true;
+    }
+    expect(back).toBe(true);
+    expect(t.cars).toContain(car);
+    // Driving speed a step at a time, and turning no faster than 9 rad/s.
+    expect(jump).toBeLessThan(0.3);
+    expect(swing).toBeLessThan(0.15);
+  });
+
+  // They stopped for people and players but drove straight through deer, monsters and loose
+  // horses (finding 4.32).
+  it('stops for a deer, a monster or a loose horse standing in the road', () => {
+    for (const [what, radius] of [
+      ['deer', 0.5],
+      ['zombie', 0.35],
+      ['horse', 1],
+    ] as const) {
+      const { game, t } = traffic(street(), 0);
+      const car = t.addCar(t.network.edges[0], true, 100, 'cautious');
+      Object.assign(game.walker, { x: 40, z: -130 });
+      hold(game, [], dt);
+      const animal = { x: car.x, z: car.z - 35, radius };
+      t.creatures.push(() => [animal]);
+      let closest = Infinity;
+      for (let s = 0; s < 8; s += dt) {
+        game.step(dt, new Set());
+        closest = Math.min(closest, car.z - animal.z);
+      }
+      expect(closest, what).toBeGreaterThan(car.length / 2 + radius);
+      expect(car.speed, what).toBeLessThan(0.5);
+    }
+  });
+
+  it('gathers the creatures drivers stop for: deer and monsters up and about, horses nobody rides', () => {
+    const wildlife = { animals: [{ x: 1, z: 2, radius: 0.5, state: 'roam' }] };
+    const monsters = { monsters: [{ x: 3, z: 4, kind: 'zombie', state: 'chase' }, { x: 9, z: 9, kind: 'runner', state: 'defeated' }] };
+    const horses = { horses: [{ x: 5, z: 6, state: 'graze' }, { x: 7, z: 8, state: 'ridden' }] };
+    const got = [...roadCreatures({ wildlife, monsters, horses } as unknown as Parameters<typeof roadCreatures>[0])()];
+    expect(got.map((c) => [c.x, c.z])).toEqual([
+      [1, 2],
+      [3, 4],
+      [5, 6],
+    ]);
   });
 
   // spawnAll only topped up a short town, so after a fast trip nobody was near for a minute.
@@ -454,6 +593,69 @@ describe('traffic rules', () => {
     }
     expect(slowest).toBeLessThan(0.5);
     expect(left.edge).toBe(net.edges[3]);
+  });
+
+  // Left-turners cut across you and cars merged into you: right of way and lane changes looked
+  // only at other NPC cars (finding 4.26).
+  it('waits to turn left for you coming the other way', () => {
+    const net = plus(Kind.Residential, 7);
+    const game = testGame({}, [{ id: 'mine', model: 'sedan', x: -1.75, z: -50, yaw: Math.PI }]);
+    game.resume();
+    const t = new Traffic(net, game.world, { cars: 0, people: 0, seed: 3 });
+    game.npcs = t;
+    Object.assign(game.walker, game.entryPoint('mine', -1));
+    game.interact();
+    expect(game.mode).toBe('mine');
+    // From the south, turning left (west) across your way south.
+    const left = t.addCar(net.edges[2], true, 172, 'cautious');
+    left.next = outAlong(net, 3);
+    left.speed = 5;
+    const body = game.car!.body;
+    let cut = false;
+    for (let s = 0; s < 12 && left.edge === net.edges[2]; s += dt) {
+      body.velocity = new V3(0, body.velocity.y, 12);
+      game.step(dt, new Set());
+      if (left.turning && body.position.z < 4) cut = true;
+    }
+    expect(cut).toBe(false);
+    expect(left.edge).toBe(net.edges[3]);
+  });
+
+  it('doesn’t change lanes into your car alongside', () => {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -900 },
+    ];
+    const edge = buildEdge(0, 0, 1, nodes, Kind.Secondary, 9, { oneway: true, lanes: [2, 0, 2] });
+    const game = testGame({}, [{ id: 'mine', model: 'sedan', x: laneOffset(edge, true, 1), z: -128, yaw: 0 }]);
+    game.resume();
+    const t = new Traffic({ nodes, edges: [edge] }, game.world, { cars: 0, people: 0, seed: 3 });
+    game.npcs = t;
+    Object.assign(game.walker, game.entryPoint('mine', -1));
+    game.interact();
+    const put = (s: number) => {
+      const c = t.addCar(edge, true, s, 'cautious');
+      c.laneIndex = 0;
+      c.lane = laneOffset(edge, true, 0);
+      c.speed = 0;
+      t.place(c);
+      return c;
+    };
+    const stalled = put(140);
+    stalled.stunned = 1e9;
+    const car = put(128);
+    for (let s = 0; s < 6; s += dt) {
+      game.step(dt, new Set(['Space']));
+      expect(car.laneIndex).toBe(0);
+    }
+    // You drive off: now it pulls out and passes.
+    game.car!.body.position = new V3(laneOffset(edge, true, 1), game.car!.body.position.y, -400);
+    let passed = false;
+    for (let s = 0; s < 20 && !passed; s += dt) {
+      game.step(dt, new Set(['Space']));
+      passed = car.s > stalled.s + 10;
+    }
+    expect(passed).toBe(true);
   });
 
   it('turns left without stopping when nothing is coming, and two left turns from opposite sides both go', () => {
