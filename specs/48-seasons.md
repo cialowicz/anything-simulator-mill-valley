@@ -1,12 +1,13 @@
 # Seasons
 
-**Status** — Approved, with the [decisions](#decisions) below. Phase 1 in progress. Built so far:
+**Status** — Approved, with the [decisions](#decisions) below. Phases 1 and 2 in progress. Built so far:
 - the Season setting (shared by the host in multiplayer) and the winter day, with lights that follow its sunset
 - winter weather, with falling snow and hail, and the town's snow
 - the snow share and the snow drawn on the ground, roofs, trees and roads
 - grip by condition and tires, deep snow's drag, and walking in snow
 - no brush fires in winter, and Lytton Square's three redwoods (in both seasons)
 - winter's synthesized sounds: hail, the wind, the snowy hush, and footsteps in snow and on ice (made from noise until the recordings come)
+- the ice on Richardson Bay: solid, thin at its edge, breaking under heavy things, drawn by the bay's water shader
 
 The game gets a second season: **winter**. Everything that exists today is **summer**, and summer stays exactly as it is. Winter covers Marin in snow, deep on Mt. Tamalpais and a dusting downtown. It freezes Richardson Bay from its mouth up to Mill Valley, and the creeks, makes the roads slippery, decorates Mill Valley and Tiburon, and brings snowmobiles, skis, skates, snowshoes, a snowplow and Santa.
 
@@ -173,7 +174,8 @@ Grip today is a table by surface (pavement, dirt, grass, sand, mud, water: `src/
   - Inside the half-circle, toward the Golden Gate, the water stays open. Sausalito's downtown waterfront, Dunphy Park, the Sausalito Yacht Club and Schoonmaker Point stay on open water.
   - All of Richardson Bay's outline (`src/gameplay/water.ts`) farther than that from the middle freezes: everything from about Sausalito's north end and Belvedere's west shore up to Mill Valley, Strawberry and Tiburon's Blackie's Pasture.
   - Raccoon Strait, the Tiburon waterfront and the rest of the bay stay open.
-- **The channel.** An 80 m-wide channel stays open from the open water up the bay to the seaplane base (3041, 3068). It's straight enough for a floatplane's takeoff run, which needs 500 m. Clipper Yacht Harbor and Richardson Bay Marina have 50 m-wide leads into it, and ice is kept clear within 60 m of their docks and the seaplane dock, so every boat can still leave its dock. The edges along the channel and leads are thin ice like the half-circle's.
+- **The channel.** An 80 m-wide channel stays open from the open water up the bay to the seaplane base (3041, 3068). A straight line would cross Sausalito's land, so it follows the water through (3650, 3300) and (4800, 3650) to (5226, 4500), inside the half-circle. Its middle leg runs 1.2 km straight, for a floatplane's takeoff run, which needs 500 m. Clipper Yacht Harbor and Richardson Bay Marina have 50 m-wide leads into it (Clipper's round the east end of its breakwater, through (4385, 3945), (4445, 3905) and (4445, 3830)), and ice is kept clear within 60 m of every dock and the seaplane dock, so every boat can still leave its dock. The edges along the channel and leads are thin ice like the half-circle's.
+- **How it's worked out:** once, the first time winter comes, on a 10 m grid over the bay (`IceField`, `src/gameplay/ice.ts`): whether each cell is ice, and how far it is from open water (two chamfer passes). The physics reads the grid, and the bay's water shader reads it as a texture. The middle of the half-circle is on Sausalito's land; only its water matters.
 - **Creeks** freeze where their snow share is over 0.1 (everything but the lowest reaches). Ponds with a snow share over 0.2 freeze too.
 - **The rest of the bay and the Pacific** stay open.
 
@@ -188,7 +190,9 @@ Grip today is a table by surface (pavement, dirt, grass, sand, mud, water: `src/
   A vehicle that goes through sinks as any vehicle does in water today, and you can drown in it.
 - **A ceiling.** Under the ice you can't surface. You must swim back to open water or a hole you made. The HUD shows your breath as it does when diving.
 - **Waves and wakes** are off under ice: the Gerstner grid and wake rings fade out over the last 20 m to the edge.
-- **How it looks:** pale, slightly blue, glossy where it's bare, with snow drifts on it and darker grey near the thin edge. A cracked hole stays open for 10 game minutes, then refreezes.
+- **How it looks:** pale, slightly blue, glossy where it's bare, with snow drifts on it and darker grey near the thin edge, and a frosty line where it meets open water. A cracked hole stays open for 10 game minutes, then refreezes. The bay's water shader draws it, so it needs no mesh of its own. Waves fade out under it.
+- **Its edge is a shore:** anything in the water at it (a boat's hull, a swimmer) is pushed back as by a bank. What's on top stands on it; what's below it (a diver) passes under.
+- **Sounds** (synthesized until `iceCrack` and `iceCreak` are recorded): a sharp snap with a boom under it and smaller cracks running off; a low groan with a whine over it, at most every 2.5 s.
 
 ## Ice skating
 

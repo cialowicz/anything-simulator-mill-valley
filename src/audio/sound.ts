@@ -1430,6 +1430,7 @@ export class SoundSystem {
     // Someone else's: where they walk, fading by 40 m.
     const level = at ? attenuate(this.distanceTo(at), 40) : 1;
     if (!steps || level <= 0) return;
+    if (surface === 'ice') snow = { condition: 'ice', depth: 0 };
     if (snow && snow.condition !== 'slush') return this.snowStep(running, snow, level, at);
     if (!this.play(steps, (running ? 0.28 : 0.18) * level, at)) this.burst((running ? 0.12 : 0.07) * level, 1400, 0.06, 'bandpass', at);
   }
@@ -1464,6 +1465,25 @@ export class SoundSystem {
       const r = Math.random();
       this.burst((snow.condition === 'powder' ? 0.035 : 0.06) * k, (snow.condition === 'powder' ? 1900 : 2400) + r * 1600, 0.025 + r * 0.02, 'bandpass', at, g * 0.035 + r * 0.02);
     }
+  }
+
+  /** The ice cracking through (specs/48-seasons.md#how-ice-behaves): a sharp snap, a boom under it and a few smaller cracks running off. */
+  iceCrack(at: Heard | null = null) {
+    if (!this.ctx) return;
+    const level = at ? attenuate(this.distanceTo(at), 400) : 1;
+    if (level <= 0) return;
+    this.burst(0.55 * level, 2600, 0.12, 'highpass', at);
+    this.burst(0.45 * level, 160, 0.7, 'lowpass', at, 0.02);
+    for (let k = 1; k <= 3; k++) this.burst(0.2 * level, 1800 + k * 500, 0.06, 'bandpass', at, 0.12 * k + 0.05);
+  }
+
+  /** Thin ice creaking under weight: a low groan with a higher whine over it. */
+  iceCreak(at: Heard | null = null) {
+    if (!this.ctx) return;
+    const level = at ? attenuate(this.distanceTo(at), 150) : 1;
+    if (level <= 0) return;
+    this.burst(0.16 * level, 140, 0.9, 'bandpass', at);
+    this.burst(0.06 * level, 620, 0.5, 'bandpass', at, 0.15);
   }
 
   private burst(level: number, frequency: number, duration: number, type: BiquadFilterType = 'lowpass', at: Heard | null = null, delay = 0) {

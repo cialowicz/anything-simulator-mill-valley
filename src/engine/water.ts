@@ -24,6 +24,7 @@ import {
 import type { Terrain } from '../world/map';
 import { flatSea, swellUniforms, waveShaderSource, waveUniforms, type OceanField, type Ripple, type Wave } from '../gameplay/water';
 import { wakeShaderSource } from '../gameplay/wakes';
+import { iceRules, type IceField } from '../gameplay/ice';
 import { depthPull, relativeProjectionVS } from './meshes';
 
 /** Deepest water the depth map records, in meters. */
@@ -54,6 +55,19 @@ vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 vec3 srgb(vec3 c) { return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)); }
 `;
 
+const iceShader = `
+uniform sampler2D uIce;
+uniform vec4 uIceRect;
+uniform float uIceOn;
+// The ice's grid (src/gameplay/ice.ts): 0 open water, else 1 + 2 × m to open water, over 255.
+float iceAt(vec2 p) {
+  if (uIceOn < 0.5) return 0.0;
+  vec2 uv = (p - uIceRect.xy) * uIceRect.zw;
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
+  return texture2D(uIce, uv).r;
+}
+`;
+
 const waterVertex = `
 attribute vec3 aPosition;
 uniform mat4 matrix_model;
@@ -67,6 +81,7 @@ uniform vec4 uOcean;
 uniform float uFlat;
 ${waveShaderSource()}
 ${wakeShaderSource()}
+${iceShader}
 varying vec3 vWorld;
 varying vec2 vBase;
 varying float vDepth;
@@ -88,6 +103,8 @@ void main(void) {
   float exposure = exposureAt(base);
   // Waves fade out far away, where the grid gives way to flat water.
   float fade = (1.0 - uFlat) * (1.0 - smoothstep(350.0, 580.0, distance(base, view_position.xz)));
+  // No waves under the ice, easing out toward its edge (specs/48-seasons.md#how-ice-behaves).
+  fade *= 1.0 - smoothstep(0.01, 0.1, iceAt(base));
   float shallow = clamp(depth / 2.0, 0.0, 1.0);
   float open = exposure * clamp(depth / 3.0, 0.0, 1.0);
   // The Gerstner waves move this point of water sideways into crests, and up and down; ripples
@@ -123,6 +140,7 @@ uniform float uFlat;
 uniform float uGridHalf;
 ${waveShaderSource()}
 ${wakeShaderSource()}
+${iceShader}
 varying vec3 vWorld;
 varying vec2 vBase;
 varying float vDepth;
@@ -151,6 +169,33 @@ void main(void) {
   vec4 sea = seaShape(vBase, calm, vExposure * clamp(vDepth / 3.0, 0.0, 1.0));
   vec2 g = sea.xy + chop(p);
   float dist = distance(view_position, vWorld);
+  // Ice (specs/48-seasons.md#ice): pale and slightly blue, glossy where it's bare, drifted with
+  // snow, and grey and darker toward its thin edge.
+  float ice = iceAt(vBase);
+  if (ice > 0.02) {
+    float meters = (ice * 255.0 - 1.0) * 0.5;
+    float thick = smoothstep(0.0, 60.0, meters);
+    vec3 iceColor = mix(lin(vec3(0.4, 0.49, 0.55)), lin(vec3(0.62, 0.77, 0.86)), thick);
+    float drift = 0.5 + 0.5 * sin(p.x * 0.013 + sin(p.y * 0.009) * 3.0) * cos(p.y * 0.011 - p.x * 0.004);
+    drift = drift * 0.7 + 0.3 * (0.5 + 0.5 * sin(p.x * 0.07 + p.y * 0.05) * sin(p.y * 0.09 - p.x * 0.03));
+    float snowy = smoothstep(0.6, 0.82, drift) * thick;
+    iceColor = mix(iceColor, lin(vec3(0.9, 0.93, 0.97)), snowy);
+    vec3 up = vec3(0.0, 1.0, 0.0);
+    vec3 iv = normalize(view_position - vWorld);
+    vec3 isun = lin(uSunColor);
+    vec3 icolor = iceColor * (lin(uAmbient) + isun * max(uSunDir.y, 0.0) * 0.8);
+    // Bare ice mirrors the sky and glints in the sun.
+    float ifres = 0.04 + 0.96 * pow(1.0 - clamp(iv.y, 0.0, 1.0), 5.0);
+    icolor = mix(icolor, lin(uSky), ifres * 0.35 * (1.0 - snowy));
+    icolor += isun * pow(max(dot(up, normalize(uSunDir + iv)), 0.0), 60.0) * 0.6 * (1.0 - snowy);
+    if (view_position.y < vWorld.y) icolor = lin(vec3(0.05, 0.12, 0.15));
+    float ifog = clamp((dist - uFog.x) / max(1.0, uFog.y - uFog.x), 0.0, 1.0);
+    icolor = mix(icolor, lin(uFogColor), ifog);
+    // A frosty white line where it meets open water.
+    icolor = mix(icolor, lin(vec3(0.88, 0.92, 0.95)), (1.0 - smoothstep(0.02, 0.05, ice)) * 0.6 * (1.0 - ifog));
+    gl_FragColor = vec4(srgb(icolor), smoothstep(0.0, ${shoreFade.toFixed(2)}, floorDepth(p)));
+    return;
+  }
   // Wakes close by: their slopes, and foam on their young crests.
   float wakeFoam = 0.0;
   if (near > 0.5 && dist < 320.0) {
@@ -355,6 +400,10 @@ export class WaterRenderer {
       height = (terrain.rows - 1) * terrain.cell;
     this.material.setParameter('uTerrain', [terrain.minX, terrain.minZ, 1 / width, 1 / height]);
     this.material.setParameter('uFlat', 0);
+    // No ice until winter: a single open texel.
+    this.material.setParameter('uIceOn', 0);
+    this.material.setParameter('uIce', new Texture(device, { width: 1, height: 1, format: PIXELFORMAT_R8, mipmaps: false, levels: [new Uint8Array(1)] }));
+    this.material.setParameter('uIceRect', [0, 0, 1, 1]);
     this.material.update();
 
     // A grid 1.2 km across that follows the camera, snapped to its spacing.
@@ -435,6 +484,43 @@ export class WaterRenderer {
     this.app.root.addChild(entity);
     return entity;
   }
+
+  /**
+   * Shows the bay's ice (specs/48-seasons.md#ice), from its grid with any holes opened, or none.
+   * Call it again when holes open or refreeze.
+   */
+  setIce(ice: IceField | null) {
+    const m = this.material;
+    if (!ice) {
+      m.setParameter('uIceOn', 0);
+      return;
+    }
+    const data = ice.picture();
+    if (!this.iceTexture || this.iceTexture.width !== ice.cols) {
+      this.iceTexture?.destroy();
+      this.iceTexture = new Texture(this.app.graphicsDevice, {
+        name: 'Bay ice',
+        width: ice.cols,
+        height: ice.rows,
+        format: PIXELFORMAT_R8,
+        mipmaps: false,
+        minFilter: FILTER_LINEAR,
+        magFilter: FILTER_LINEAR,
+        addressU: ADDRESS_CLAMP_TO_EDGE,
+        addressV: ADDRESS_CLAMP_TO_EDGE,
+        levels: [data],
+      });
+    } else {
+      (this.iceTexture.lock() as Uint8Array).set(data);
+      this.iceTexture.unlock();
+    }
+    const r = iceRules;
+    // Each cell's texel centered on its point of the grid.
+    m.setParameter('uIce', this.iceTexture);
+    m.setParameter('uIceRect', [r.minX - r.cell / 2, r.minZ - r.cell / 2, 1 / (ice.cols * r.cell), 1 / (ice.rows * r.cell)]);
+    m.setParameter('uIceOn', 1);
+  }
+  private iceTexture: Texture | null = null;
 
   update(camera: { x: number; y: number; z: number }, look: WaterLook) {
     const s = this.spacing;
