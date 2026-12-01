@@ -97,3 +97,31 @@ describe('the snowplow (specs/48-seasons.md#the-snowplow)', () => {
     expect(world.roadAt(spot.x, spot.z)).toBeDefined();
   });
 });
+
+describe("Hal's snowplow routes", () => {
+  it('cover downtown, the school hill and the Panoramic, and score a route cleared at par to 100', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { parseMap } = await import('../../src/world/map');
+    const { readTerrain } = await import('./map-files');
+    const { PlowTry, loadPlowBests, plowRoute, plowRouteDefs } = await import('../../src/gameplay/plow-runs');
+    const bin = readTerrain();
+    const world = parseMap(JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')), bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
+    const routes = plowRouteDefs.map((d) => plowRoute(d, world.edges));
+    for (const r of routes) {
+      expect(r.points.length, r.name).toBeGreaterThan(50);
+      for (const p of r.points.filter((_, i) => i % 20 === 0)) expect(world.roadAt(p.x, p.z), r.name).toBeDefined();
+    }
+    // Plowing every point of the first, then scoring it at par.
+    const plowed = new PlowedRoads();
+    for (const p of routes[0].points) plowed.plow(p.x, p.z, p.x, p.z, 0, 1, () => true);
+    const t = new PlowTry(routes[0]);
+    t.step(routes[0].par - 1, (x, z) => !!plowed.at(x, z));
+    expect(t.done).toBe(true);
+    expect(t.score()).toBeGreaterThanOrEqual(95);
+    const half = new PlowTry(routes[0]);
+    half.step(10, (x) => x < 0);
+    expect(half.done).toBe(false);
+    expect(half.score()).toBeLessThan(75);
+    expect(loadPlowBests({ getItem: () => '{"morningRun": 77, "panoramic": -3}' })).toEqual({ morningRun: 77 });
+  });
+});

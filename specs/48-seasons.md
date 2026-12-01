@@ -310,6 +310,7 @@ A missed gate is lost points, not the end. A fall keeps the gates so far.
 | School Hill | A steep residential route up the hill, icy at the start | Share cleared, no slides into parked cars |
 | Panoramic | Up the Panoramic Highway toward Pantoll, deep snow | Share cleared, time |
 
+- *As built (`src/gameplay/plow-runs.ts`):* E at Hal starts the first route without gold. A route is the paved streets nearest its middle, up to its length (downtown round Lytton Square, 1.6 km; the hill above downtown, 1.4 km; the Panoramic toward Pantoll, 2.2 km), sampled every 5 m. Done at 95% cleared, scored to 100 (75 for the share cleared, 25 for time against par at 6 m/s), with medals; bests are saved, and Hal has a row on the Activities tab. The objective points to the nearest street left to clear. *(Nothing-hit and no-slides scoring, arrows on the road and the minimap route aren't built yet.)*
 - **The route** shows on the minimap and as arrows on the road.
 - **A cleared route stays cleared** afterwards for everyone, refilling only as it snows. Traffic visibly drives faster on it.
 - **Out of the challenges**, anyone can drive the plow and clear roads.
