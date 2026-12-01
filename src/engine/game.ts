@@ -119,6 +119,7 @@ import { IceWatch, iceFor, type IceField, type OnIce } from '../gameplay/ice';
 import { marinas } from '../gameplay/marinas';
 import { gearRacks, plowRules, plowSpot, snowmobileSpots, type GearRack } from '../gameplay/winter-gear';
 import { WinterGearRenderer } from './winter-gear-actors';
+import { FestiveRenderer } from './festive-actors';
 import { Ripples, exposureAt, oceanField, pacificEdge, seaSurface, swellSet, waveSet, type Sea } from '../gameplay/water';
 import { Wakes, wakeRules } from '../gameplay/wakes';
 import { reefSpots, wreckSpot } from '../gameplay/sealife';
@@ -577,6 +578,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The jet pack's rack, and the pack on it or set down (specs/43-flight-challenges.md#the-jet-pack).
   const jetpackActors = new JetpackRenderer(app, game);
   const winterGear = new WinterGearRenderer(app, game);
+  const festive = new FestiveRenderer(app, world);
   /** Winter's gear racks, placed the first time winter comes. */
   let racks: GearRack[] | null = null;
   let sledSpots: Parameters<Simulation['parkExtra']>[0][] | null = null,
@@ -2278,6 +2280,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     } else if (left > spilled || !run) spilled = left;
     jetpackActors.update();
     winterGear.update();
+    festive.update(clock.season, clock.hour);
     showCard();
     fireActors.update(dt, eye);
     busStops.update(eye);

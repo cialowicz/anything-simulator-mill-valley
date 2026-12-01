@@ -92,6 +92,22 @@ export function porchShare(hour: number, season: Season = 'summer') {
   return table(tables[season].porch, night(hour));
 }
 
+/**
+ * The share of houses' holiday lights on (specs/48-seasons.md#lights-on-houses): none in summer;
+ * in winter they come on over the half hour before sunset and go off house by house between
+ * 23:00 and 1:00.
+ */
+export function holidayShare(hour: number, season: Season = 'summer') {
+  if (season !== 'winter') return 0;
+  const { sunset } = seasonDays.winter;
+  const h = hour < 12 ? hour + 24 : hour;
+  if (h < sunset - 0.5) return 0;
+  if (h < sunset) return (h - (sunset - 0.5)) / 0.5;
+  if (h < 23) return 1;
+  if (h < 25) return 1 - (h - 23) / 2;
+  return 0;
+}
+
 /** Whether a house (by its seed) has a lamp by its front door. */
 export const hasPorchLight = (seed: number) => hash(seed, 3, 71) < 0.5;
 

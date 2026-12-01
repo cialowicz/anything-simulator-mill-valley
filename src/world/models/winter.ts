@@ -37,3 +37,41 @@ export function gearRackModel(kind: GearKind): MeshData {
   }
   return m;
 }
+
+/** A decorated fir `height` m tall (specs/48-seasons.md#the-trees): tiers of green, a trunk, and a pot of snow round its foot. */
+export function firModel(height: number): MeshData {
+  const m = new MeshData();
+  const trunk = height * 0.1;
+  m.cylinder([0, 0, 0], [0, trunk + 0.3, 0], height * 0.035, height * 0.03, 8, 0x5b3a22);
+  const tiers = 5;
+  for (let i = 0; i < tiers; i++) {
+    const y0 = trunk + (i * (height - trunk)) / (tiers + 0.6);
+    const y1 = y0 + ((height - trunk) / (tiers + 0.6)) * 1.7;
+    const r = height * 0.3 * (1 - i / (tiers + 0.5));
+    m.cylinder([0, y0, 0], [0, Math.min(y1, height - 0.4), 0], r, 0.02, 10, i % 2 ? 0x1f5a2e : 0x24693a);
+  }
+  return m;
+}
+
+/** Strings of colored bulbs spiraling up a fir from `from` to `to` m, round a cone `radius` m at its foot. */
+export function spiralLights(from: number, to: number, radius: number, turns: number, colors: readonly number[], bulb = 0.16): MeshData {
+  const m = new MeshData();
+  const count = Math.round(turns * 28);
+  for (let k = 0; k < count; k++) {
+    const t = k / count;
+    const y = from + (to - from) * t;
+    const r = radius * (1 - t) + 0.15;
+    const a = t * turns * Math.PI * 2;
+    m.box(Math.cos(a) * r, y, Math.sin(a) * r, bulb, bulb, bulb, colors[k % colors.length]);
+  }
+  return m;
+}
+
+/** A gold star for a tree's top: two crossed pointed plates. */
+export function starModel(size: number): MeshData {
+  const m = new MeshData();
+  m.box(0, 0, 0, size, size * 0.35, size * 0.12, 0xffd34d, [0.2, 1]);
+  m.box(0, 0, 0, size * 0.35, size, size * 0.12, 0xffd34d, [1, 0.2]);
+  m.box(0, 0, 0, size * 0.12, size * 0.6, size * 0.6, 0xffe680);
+  return m;
+}
