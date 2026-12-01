@@ -9,6 +9,7 @@ Crashes leave their mark. Cars dent where they're hit, start to steam and then s
 - Each of your cars starts at 100% condition. The HUD shows it next to the surface, for example *Asphalt · 72% condition*.
 - An impact faster than 4 m/s costs 3 damage points for every m/s over 4. Condition is the share of the vehicle's [toughness](36-explosions.md#toughness) left, so hitting a wall at 10 m/s costs a 100-point sedan 18% and the 60-point Maluch 30%. Bumps and kerbs below 4 m/s are free.
 - Impacts are the same ones that hurt the driver: building walls, other vehicles, NPC cars and the hull scraping the ground.
+- Each crash is charged once. A body landing on its roof squashes into the ground over several steps, so for a quarter of a second after a hit only what a harder impact adds is charged to the car. You're charged once through your own [grace period](08-player-and-carjacking.md). A 12 m/s roof landing used to cost the Maluch 52% at 60 frames a second and 85% at 144, where one hit costs about 46%.
 
 | Condition | What you see | What you feel |
 | --- | --- | --- |
@@ -50,6 +51,7 @@ These checks are unit tests in `tests/unit/damage.test.ts` and `tests/unit/car-p
 | Broken glass (`damage.test.ts`) | Every car has at least three panes, one of them the windshield, which is frontmost. A 10 m/s crash 50 cm from a side window breaks it; a 2 cm dent there, or a hard one 30 m away, doesn't; a pistol's 6 cm dent on the glass does; a pane already broken isn't broken again. A broken side window's triangles collapse to nothing; a broken windshield stays where it was, at least 60 levels paler. |
 | Broken glass (e2e) | Crashing the Maluch into a wall until it smokes breaks glass, and Delete puts it back. |
 | Condition | A 10 m/s impact costs 18 points. Impacts of 4 m/s or less cost nothing. Condition never drops below 0. |
+| Charged once (`damage.test.ts`) | The Maluch dropped on its roof at 12 or 20 m/s loses what one hit at its landing speed costs, within 3% of the same at 30, 60 and 144 frames a second, and hurts you as one hit does. A second crash after the first has settled is charged again. |
 | Stages | The car steams below 60%, smokes below 30%, and has 60% power below 30%. At 0% the throttle does nothing and the HUD shows **Engine wrecked · Delete to tow**. |
 | Repair | **Delete** restores 100% condition and clears every dent. |
 | Dents | Vertices within 1.2 m of the contact move inward along the impact normal, nearer ones more. Vertices farther away don't move. No vertex moves more than 25 cm from its original position, even after many crashes. |

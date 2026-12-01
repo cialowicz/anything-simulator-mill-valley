@@ -38,4 +38,20 @@ describe("other players' vehicles are solid", () => {
     }
     expect(game.walker.tumble).not.toBeNull();
   });
+
+  it('knock you down even just after a scrape (finding 4.20)', () => {
+    const game = testGame({}, []);
+    game.resume();
+    Object.assign(game.walker, { x: 0, z: -5 });
+    // A scrape a moment ago used to make you a wall to the next car for 1.5 s.
+    game.hurt(2);
+    let z = -1;
+    game.others = { obstacles: () => [theirCar(z, new V3(0, 0, -15))] };
+    for (let t = 0; t < 0.6 && !game.walker.tumble; t += dt) {
+      z -= 15 * dt;
+      game.step(dt, new Set());
+    }
+    expect(game.walker.tumble).not.toBeNull();
+    expect(game.health).toBeLessThan(50);
+  });
 });

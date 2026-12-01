@@ -18,7 +18,7 @@ Your character can get hurt now. Jump out of a speeding car and you tuck and rol
 | Crashing an airplane | 30 |
 | Landing from a fall faster than 9 m/s, or slamming into a wall while tumbling faster than 6 m/s | 6 × (speed − limit) |
 
-- After a hit you can't be hurt again for 1.5 s, so one crash counts once.
+- For 1.5 s after a hit, only a harder hit counts, and only for what it adds. One crash counts once, but a scrape doesn't shield you from the bus that follows it, and a car still knocks you down. Waking up, or being helped up, keeps you safe from everything for those 1.5 s.
 - At 0 health you are **knocked out**: on foot you fall where you stand as a rag doll, and any vehicle you were in stays where it is. After 3 s you wake up on the starting sidewalk with full health. In co-op with friends in the game you stay down for 30 s so one can [help you up](31-multiplayer.md#helping-each-other-up).
 
 ## Getting out at speed
@@ -70,7 +70,7 @@ These checks are unit tests in `tests/unit/player.test.ts`, `tests/unit/animatio
 
 | Check | Pass condition |
 | --- | --- |
-| Damage and recovery | Damage follows the table, respects the 1.5 s grace period, and regenerates only after 5 s. At 0 health the player wakes on the start sidewalk with 100 health after 3 s. |
+| Damage and recovery | Damage follows the table, respects the 1.5 s grace period, and regenerates only after 5 s. Within the grace a 40-point hit after a 5-point one costs 35 more, and a 15 m/s car just after a scrape still knocks you down (`player.test.ts`, `player-collisions.test.ts`). At 0 health the player wakes on the start sidewalk with 100 health after 3 s. |
 | Bail out | Leaving a car at 2 m/s steps out unharmed. At 8 m/s you tuck and roll with 7 damage. At 20 m/s you ragdoll with 115 damage, which knocks you out. The car keeps coasting. Each tumble comes to rest and you get up with control restored. |
 | Tumble physics | A tumbling body stays above the ground, can't pass through a wall, and slows to a stop on flat ground. A ragdoll ends lying flat, with both its head-to-hips line and its shoulder line within 20° of level. A car hit at 5 m/s is a ragdoll, which settles before you get up. |
 | Limbs clear the ground | The posed skeleton puts a standing body's soles at its feet and head at its height. A thigh raised 90° puts the foot in front. A body lying sunk into flat or sloped ground is raised until every contact point is above the ground beneath it. |

@@ -16,6 +16,12 @@ export const damageRules = {
   dentPerSpeed: 0.04,
   /** Deepest any point can be pushed in, in meters. */
   maxDent: 0.25,
+  /**
+   * How long a hit takes to settle, s. A hull landing on the ground squashes in over several
+   * steps; within this time only what a harder impact adds is charged, so one crash costs the
+   * same at any frame rate.
+   */
+  settle: 0.25,
 };
 
 export type Stage = 'fine' | 'steam' | 'smoke' | 'wrecked';

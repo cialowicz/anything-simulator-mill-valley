@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Boat, boatRules, pointOfSail, sailCoefficients } from '../../src/physics/boat';
 import { flatWorld, type PhysicsWorld } from '../../src/physics/world';
 import { Quat, V3 } from '../../src/physics/math';
-import { boatDeck, boatIds, specs, type BoatSpec } from '../../src/gameplay/vehicles';
+import { boatDeck, boatIds, hullShape, specs, type BoatSpec } from '../../src/gameplay/vehicles';
 import { boatRpm, engineOf, engines, mixFor, silentState } from '../../src/audio/mix';
 import { EngineSynth } from '../../src/audio/engine-dsp';
 import { hold, testGame } from './helpers';
@@ -56,6 +56,21 @@ describe('the boats', () => {
 });
 
 describe.each(all.map((s) => [s.name, s] as const))('%s', (_, spec) => {
+  it('has a footprint from the tip of its bow to its transom, its sides barely dipping between circles (finding 4.14)', () => {
+    const boat = new Boat(spec);
+    const shape = hullShape(spec);
+    const circles = (boat as unknown as { circles: { z: number; radius: number }[] }).circles;
+    // It reaches the bow and the stern.
+    expect(Math.min(...circles.map((c) => c.z - c.radius))).toBeLessThan(shape.bow + 0.05);
+    expect(Math.max(...circles.map((c) => c.z + c.radius))).toBeGreaterThan(shape.stern - 0.05);
+    // Along its sides it covers at least 85% of the hull's width, so a dock's corner can't slip
+    // in between two circles toward the centreline.
+    for (let z = shape.bow + 0.5; z <= circles[circles.length - 1].z; z += 0.05) {
+      const cover = Math.max(...circles.map((c) => (Math.abs(z - c.z) < c.radius ? Math.sqrt(c.radius ** 2 - (z - c.z) ** 2) : 0)));
+      expect(cover, `at z ${z.toFixed(2)}`).toBeGreaterThan(0.85 * shape.halfBeam(z) * 0.95);
+    }
+  });
+
   it('settles at its draft on calm water, level, and falls asleep', () => {
     const { boat, world } = afloat(spec);
     boat.driven = false;

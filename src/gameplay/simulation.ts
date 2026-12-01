@@ -238,6 +238,8 @@ export interface VehicleEntry {
   crushed?: boolean;
   /** Dents in the model frame, oldest first; cleared by a reset. */
   dents: Dent[];
+  /** The hardest impact charged while it settles (damageRules.settle), m/s. */
+  struck?: { speed: number; until: number };
   /** Weapons, ram plate and armor fitted at a garage. */
   loadout?: Loadout;
   /** A police cruiser's lights and siren. */
@@ -642,6 +644,12 @@ export class Simulation {
   };
   /** Simulation time of the last damage. */
   lastHurt = -Infinity;
+  /**
+   * The grace after a hit (healthRules.grace): until when, and the hardest hit taken in it.
+   * Within it only what a harder hit adds counts, so one crash counts once but a bus after a
+   * scrape still hurts. Waking up guards against everything.
+   */
+  private guard = { until: -Infinity, most: 0 };
   /** Seconds left until a knocked-out player wakes up. */
   knockedOut = 0;
   /** How long the last knockout was to keep you down, seconds. */
@@ -4291,11 +4299,16 @@ export class Simulation {
 
   private damage(e: VehicleEntry, hit: { speed: number; point: V3; normal: V3 }) {
     const p = e.physics as Car;
+    // A hit still settling (a hull squashing into the ground over several steps) is charged
+    // once: only what a harder impact adds.
+    const prior = e.struck && e.struck.until > this.time ? e.struck.speed : 0;
+    if (hit.speed <= prior) return;
+    e.struck = { speed: hit.speed, until: this.time + damageRules.settle };
     // A real crash: traffic nearby slows down past it.
-    if (hit.speed > crashNotice) this.npcs?.crashed?.(hit.point.x, hit.point.z, hit.speed);
+    if (hit.speed > crashNotice && prior <= crashNotice) this.npcs?.crashed?.(hit.point.x, hit.point.z, hit.speed);
     // A ram plate takes front hits (the contact pushes the car backward); armor halves all.
     const front = hit.normal.dot(p.body.forward) < -0.5;
-    this.wear(e, conditionLoss(hit.speed), front);
+    this.wear(e, conditionLoss(hit.speed) - conditionLoss(prior), front);
     // Into the model frame: the origin is on the ground below the center of gravity.
     const b = p.body;
     const base = b.position.add(b.up.scale(-p.cgHeight));
@@ -4304,7 +4317,7 @@ export class Simulation {
     e.dents.push({
       point: [point.x, point.y, point.z],
       normal: [normal.x, normal.y, normal.z],
-      depth: (hit.speed - damageRules.free) * damageRules.dentPerSpeed,
+      depth: (hit.speed - Math.max(damageRules.free, prior)) * damageRules.dentPerSpeed,
     });
   }
 
@@ -4375,14 +4388,23 @@ export class Simulation {
     if (amount <= 0 || this.knockedOut > 0) return;
     // A hero takes only his share (specs/37-superheroes.md).
     amount *= this.body.takes;
-    if (!unguarded && this.time - this.lastHurt < healthRules.grace) return;
+    const guarded = !unguarded && this.time < this.guard.until;
+    const charged = guarded ? amount - this.guard.most : amount;
+    if (charged <= 0) return;
+    if (guarded) this.guard.most = amount;
+    else this.guard = { until: this.time + healthRules.grace, most: Math.max(amount, this.time < this.guard.until ? this.guard.most : 0) };
     this.lastHurt = this.time;
-    this.health = Math.max(0, this.health - amount);
+    this.health = Math.max(0, this.health - charged);
     if (this.health > 0) {
-      if (amount >= 15) this.message('Ouch!', 1.2);
+      if (charged >= 15) this.message('Ouch!', 1.2);
       return;
     }
     this.knockOut();
+  }
+
+  /** Whether a hit of `amount` would hurt now, past the grace of the hits before it. */
+  private wouldHurt(amount: number) {
+    return this.time >= this.guard.until || amount * this.body.takes > this.guard.most;
   }
 
   /** On foot at `p` at once, out of whatever you were in (a match starting). */
@@ -4455,6 +4477,7 @@ export class Simulation {
       this.knockedOut = 0;
       this.health = Math.max(this.health, health);
       this.lastHurt = this.time;
+      this.guard = { until: this.time + healthRules.grace, most: Infinity };
     }
     const dx = toward.x - w.x,
       dz = toward.z - w.z;
@@ -4478,6 +4501,7 @@ export class Simulation {
     this.health = healthRules.max;
     this.breath = breathRules.max;
     this.lastHurt = this.time;
+    this.guard = { until: this.time + healthRules.grace, most: Infinity };
     this.mode = 'foot';
     this.resetWalker();
     const spawn = this.respawn?.();
@@ -5606,7 +5630,7 @@ export class Simulation {
             this.npcs?.targets?.(k.x, k.z, 2).find((t) => t.kind === 'car')?.hit(speed * 3, { x: 0, z: 0 }, new V3(k.x, w.y + 0.8, k.z), true);
           }
           this.thump(speed);
-        } else if (speed > 3 && toward > 1.5 && this.time - this.lastHurt >= healthRules.grace) {
+        } else if (speed > 3 && toward > 1.5 && this.wouldHurt(0.45 * speed * speed)) {
           w.x = x;
           w.z = z;
           this.tumble(new V3(k.velocity.x * 1.1 + (dx / d) * 2, 3 + speed * 0.15, k.velocity.z * 1.1 + (dz / d) * 2), 'flop', {
