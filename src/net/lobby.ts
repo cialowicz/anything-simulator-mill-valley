@@ -38,6 +38,13 @@ export interface SharedVehicle {
   pt?: number | null;
 }
 
+/** A vehicle left standing where a player got out (Lobby.standing). */
+export interface StandingVehicle {
+  id: string;
+  model: string;
+  at: NonNullable<SharedVehicle['at']>;
+}
+
 export const lobbyRules = {
   /** Seconds a town vehicle is left alone before it goes home (mended) for everyone. */
   vehicleRecord: 600,
@@ -144,6 +151,8 @@ export class Lobby {
   private readonly lastAt = new Map<string, [number, number, number, number, number, number, number]>();
   /** Each driven vehicle's damage in its driver's last pose. */
   private readonly lastDamage = new Map<string, VehicleDamage>();
+  /** Each vehicle's model, from its driver's poses, for the server's town to steer round where it's left. */
+  private readonly models = new Map<string, string>();
   /** When each vehicle nobody drives was last left or damaged. */
   private readonly touched = new Map<string, number>();
   private host: string | null = null;
@@ -303,6 +312,7 @@ export class Lobby {
       }
       if (this.vehicles.get(vid)!.by === id) {
         this.lastAt.set(vid, [pose.x, pose.y, pose.z, ...pose.q]);
+        this.models.set(vid, pose.model);
         if (pose.cd !== undefined || pose.fi || pose.bt) this.lastDamage.set(vid, damage(pose.cd ?? 100, !!pose.fi, !!pose.bt));
         else this.lastDamage.delete(vid);
       }
@@ -336,6 +346,17 @@ export class Lobby {
     this.touched.delete(vid);
     this.lastAt.delete(vid);
     this.lastDamage.delete(vid);
+    this.models.delete(vid);
+  }
+
+  /** Every vehicle a player drove and left standing somewhere, with its model, for the server's town to steer round. */
+  standing(): StandingVehicle[] {
+    const out: StandingVehicle[] = [];
+    for (const v of this.vehicles.values()) {
+      const model = v.m ?? this.models.get(v.id);
+      if (v.by === null && v.at && model) out.push({ id: v.id, model, at: v.at });
+    }
+    return out;
   }
 
   /**
