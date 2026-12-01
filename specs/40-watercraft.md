@@ -26,7 +26,7 @@ Boats wait at docks in the real marinas around Richardson Bay, Horseshoe Cove, T
 - **Splashdown.** A hull landing back on the water from a jump, faster than 1.5 m/s downward, throws a burst of spray out to both sides, more the harder it lands, and sets off a ripple.
 - **Boats don't sink** in deep water, unlike cars ([water](20-water.md#vehicles-in-the-water)). A boat burnt out by an explosion stays afloat as a charred hull.
 - **Running aground.** On sand, mud or a beach, the hull rests on the ground and slides to a stop on it. The propeller or jet drives only while it's in the water, so the engine can't push a boat across land. **Delete** tows it back to its dock.
-- **Docks and buildings** stop a boat at its sides, like any vehicle's footprint ([driving physics](04-driving-physics.md)), and you still walk along a dock's deck. The seaplane base's dock stays open, as before, since the floatplanes moored at it reach in over its deck. Boats bump each other and other vehicles.
+- **Docks and buildings** stop a boat at its sides, like any vehicle's footprint ([driving physics](04-driving-physics.md)), and you still walk along a dock's deck. A boat's footprint is a row of circles down its centreline, each as wide as the hull there and within 0.8 of its radius of the last, from the tip of the bow to the transom. Along the sides it covers at least 85% of the hull's width, so a dock's corner can't slip in between two circles and snag on the centreline, as it did when the bowrider had two circles and none reached its bow. The seaplane base's dock stays open, as before, since the floatplanes moored at it reach in over its deck. Boats bump each other and other vehicles.
 
 ## Driving a powerboat
 
@@ -132,6 +132,7 @@ These checks are unit tests in `tests/unit/boats.test.ts`, `tests/unit/marinas.t
 | Righting | Heeled 30° and let go, each boat rights itself. The sailboat rights from 60°. |
 | Top speed | Flat out on calm water for 60 s, each powerboat reaches its top speed within 10%. |
 | Planing | The bowrider's resistance peaks near its hump speed. At 15 m/s it sits at least 8 cm higher than at rest. Flat out on calm water, each planing powerboat runs bow up within 1.5° of its running trim, and stopped again it sits within 1° of level. |
+| Footprint (`boats.test.ts`) | Every boat's footprint reaches the tip of its bow and its transom, and from 0.5 m behind the bow to its last circle covers at least 85% of the hull's half-width. |
 | Steering | At full speed and full steer, each powerboat turns a circle within 30% of its turning radius. Stopped at idle, a full steer turns it less than 0.1 rad/s. |
 | Reverse | **S** from a standstill backs the bowrider up. |
 | Speedboat | It's the fastest boat on the water, past 100 mph (44.7 m/s) within 60 s flat out. It banks at least 8° into a full-speed turn. |

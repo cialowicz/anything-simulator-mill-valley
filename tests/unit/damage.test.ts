@@ -3,7 +3,9 @@ import { breakPane, conditionLoss, dent, damageRules, engineAt, enginePower, sha
 import { carModel } from '../../src/world/models';
 import type { CarSpec } from '../../src/gameplay/vehicles';
 import { specs } from '../../src/gameplay/vehicles';
+import { toughness } from '../../src/gameplay/explosions';
 import type { Simulation } from '../../src/gameplay/simulation';
+import { Quat, V3 } from '../../src/physics/math';
 import { hold, testGame } from './helpers';
 
 function crash(speed: number, boxes: [number, number, number, number, number][] = [[-10, -40, 20, -35, 6]]) {
@@ -17,6 +19,22 @@ function crash(speed: number, boxes: [number, number, number, number, number][] 
   return game;
 }
 const maluch = (game: Simulation) => game.entry('maluch')!;
+
+/** The Maluch dropped on its roof at `speed`, stepped at `fps`: the condition it lost and the health it cost you. */
+function roofLanding(speed: number, fps: number) {
+  const game = testGame();
+  game.resume();
+  game.interact();
+  const body = game.car!.body;
+  body.wake();
+  body.orientation = Quat.axisAngle(new V3(0, 0, 1), Math.PI);
+  body.position = new V3(body.position.x, 2.2, body.position.z);
+  body.velocity = new V3(0, -speed, 0);
+  const health = game.health;
+  const keys = new Set<string>();
+  for (let t = 0; t < 1.5; t += 1 / fps) game.step(1 / fps, keys);
+  return { lost: 100 - maluch(game).condition, hurt: health - game.health };
+}
 
 describe('condition', () => {
   it('costs 3% per m/s over 4 m/s, and nothing for bumps', () => {
@@ -61,6 +79,33 @@ describe('condition', () => {
     expect(e.dents.length).toBe(0);
     hold(game, ['KeyW'], 2);
     expect(game.car!.speed).toBeGreaterThan(3);
+  });
+
+  it('charges a landing on the roof once, the same at any frame rate (finding 4.12)', () => {
+    // The hull settles over several steps; each used to be charged as a fresh crash, so a
+    // 12 m/s landing cost 52% at 60 fps and 85% at 144, where one hit costs about 46%.
+    const share = 100 / toughness(specs.maluch);
+    for (const speed of [12, 20]) {
+      const runs = [30, 60, 144].map((fps) => roofLanding(speed, fps));
+      // It lands a little faster than dropped, falling the last metre.
+      const landed = speed + 1.5;
+      for (const r of runs) {
+        expect(r.lost).toBeGreaterThan(conditionLoss(speed) * share * 0.9);
+        expect(r.lost).toBeLessThanOrEqual(Math.min(100, conditionLoss(landed) * share));
+        // You're hurt as for one hit: 5 per m/s over 8.
+        expect(r.hurt).toBeLessThanOrEqual(5 * (landed - 8));
+      }
+      const lost = runs.map((r) => r.lost);
+      expect(Math.max(...lost) - Math.min(...lost)).toBeLessThan(3);
+    }
+  });
+
+  it('still charges a second crash after the first has settled', () => {
+    const game = crash(12);
+    const once = 100 - maluch(game).condition;
+    game.car!.body.velocity = game.car!.body.forward.scale(12);
+    hold(game, [], 2);
+    expect(100 - maluch(game).condition).toBeGreaterThan(once * 1.6);
   });
 
   it('records a dent where the car hit, in the car frame', () => {

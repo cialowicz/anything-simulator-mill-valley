@@ -228,12 +228,13 @@ export class Boat extends Vehicle {
       this.hull.push(new V3(side * shape.halfBeam(shape.bow + spec.length * 0.25) * 0.95, spec.depth, shape.bow + spec.length * 0.25));
     }
     this.hull.push(new V3(0, spec.height, spec.sail ? spec.sail.mast : 0));
-    // Footprint circles along the hull, as wide as it is there.
-    const n = Math.max(2, Math.round(spec.length / spec.width));
-    for (let i = 0; i < n; i++) {
-      const z = shape.bow + ((shape.stern - shape.bow) * (i + 0.5)) / n;
-      this.circles.push({ x: 0, z, radius: Math.max(0.3, shape.halfBeam(z) * 0.95) });
-    }
+    // Footprint circles along the hull, as wide as it is there, from the tip of the bow to the
+    // transom, each within 0.8 of its radius of the last so the sides barely dip between them:
+    // spaced evenly, a dock's corner slipped between two and snagged on the centreline.
+    const radius = (z: number) => Math.max(0.3, shape.halfBeam(z) * 0.95);
+    const last = shape.stern - radius(shape.stern);
+    for (let z = shape.bow + 0.3; z < last; z += 0.8 * radius(z)) this.circles.push({ x: 0, z, radius: radius(z) });
+    this.circles.push({ x: 0, z: last, radius: radius(shape.stern) });
     this.bottom = -spec.keel;
     this.top = spec.depth + 0.4;
   }

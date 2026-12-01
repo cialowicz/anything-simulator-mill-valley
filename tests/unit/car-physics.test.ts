@@ -548,6 +548,48 @@ describe('hills, walls and other cars', () => {
     expect(car.body.position.z).toBeGreaterThan(parked.body.position.z);
   });
 
+  it('backs out of a wall by as far as it went in, not once for each circle touching (finding 4.10)', () => {
+    const world = flatWorld({ boxes: [[-10, -20, 10, -15, 8]] });
+    const car = new Car(specs.maluch);
+    car.place(world, 0, 0, 0);
+    const front = () => Math.min(...car.footprint().map((c) => c.z - c.radius));
+    // Nose 30 cm into the wall, three circles across it.
+    car.body.position = car.body.position.add(new V3(0, 0, -15.3 - front()));
+    car.body.wake();
+    const before = car.body.position.z;
+    car.step(dt, world);
+    expect(car.body.position.z - before).toBeCloseTo(0.3, 1);
+    expect(front()).toBeGreaterThan(-15.05);
+  });
+
+  it('backs out of another car by as far as they overlap', () => {
+    const world = flatWorld();
+    const a = new Car(specs.compact);
+    const b = new Car(specs.compact);
+    a.place(world, 0, 0, 0);
+    b.place(world, specs.compact.width - 0.3, 0, 0);
+    const gap = () => b.body.position.x - a.body.position.x;
+    const start = gap();
+    Car.collide(a, b);
+    expect(gap() - start).toBeCloseTo(0.3, 1);
+  });
+
+  it('slides along traffic going its way without being braked by it (finding 4.11)', () => {
+    const world = flatWorld();
+    const car = launched(specs.compact, 15, world);
+    // Drifting 2 m/s sideways into a car alongside doing the same 15 m/s.
+    car.body.velocity = new V3(2, 0, -15);
+    const side = Math.max(...car.footprint().map((c) => c.x + c.radius));
+    const box = {
+      circles: car.footprint().map((c) => ({ ...c, x: side + c.radius - 0.1 + (c.x - car.body.position.x) })),
+      velocity: new V3(0, 0, -15),
+    };
+    expect(Car.collide(car, box)).toBeGreaterThan(1);
+    // Pushed off sideways, still going 15 m/s forward.
+    expect(car.body.velocity.x).toBeLessThan(0.5);
+    expect(car.body.velocity.z).toBeCloseTo(-15, 1);
+  });
+
   it('floods its engine in deep water', () => {
     const world = flatWorld({ height: (_x, z) => (z < -20 ? -1.5 : 0), waterLevel: 0 });
     const car = launched(specs.compact, 10, world);

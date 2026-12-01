@@ -195,9 +195,13 @@ describe('NPC cars', () => {
     hold(game, [], 0.3);
     expect(car.speed).toBeGreaterThan(8);
     expect(game.entry('maluch')!.condition).toBeGreaterThan(95);
-    // And it still comes to a stop.
-    hold(game, ['Space'], 3);
-    expect(car.speed).toBe(0);
+    // And it still comes to a stop (then waits out its three seconds and drives on).
+    let slowest = Infinity;
+    for (let s = 0; s < 3; s += 0.1) {
+      hold(game, ['Space'], 0.1);
+      slowest = Math.min(slowest, car.speed);
+    }
+    expect(slowest).toBe(0);
   });
 
   // spawnAll only topped up a short town, so after a fast trip nobody was near for a minute.

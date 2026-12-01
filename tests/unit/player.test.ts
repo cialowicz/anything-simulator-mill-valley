@@ -37,6 +37,34 @@ describe('health', () => {
     expect(game.health).toBe(100);
   });
 
+  it('counts a harder hit inside the grace period, by what it adds (finding 4.20)', () => {
+    const game = testGame();
+    game.resume();
+    // A scrape, then something much worse: the scrape no longer shields you from it.
+    game.hurt(5);
+    expect(game.health).toBe(95);
+    game.hurt(40);
+    expect(game.health).toBe(60);
+    // Smaller or equal hits in the same window still count once.
+    game.hurt(40);
+    game.hurt(20);
+    expect(game.health).toBe(60);
+    // The window runs from the first hit, not the harder one.
+    hold(game, [], 1.6);
+    game.hurt(10);
+    expect(game.health).toBe(50);
+  });
+
+  it('keeps you safe for the grace period after waking up', () => {
+    const game = testGame();
+    game.resume();
+    game.hurt(200);
+    hold(game, [], 3.2);
+    expect(game.knockedOut).toBe(0);
+    game.hurt(60);
+    expect(game.health).toBe(100);
+  });
+
   it('knocks you out at zero and wakes you on the starting sidewalk', () => {
     const game = testGame();
     inMaluch(game, 0);

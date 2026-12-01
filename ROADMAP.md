@@ -275,6 +275,10 @@
   - [Menus](specs/41-menus.md#the-pause-menu): pausing puts the focus on Resume, so Enter goes back in, and the journal, garage and creator open with Close or Done focused.
   - [Frame steps](specs/01-browser-prototype.md#smooth-motion): a 60 Hz frame stamped a little late is one game step, not two, so the town no longer runs twice on most frames; and [physics substeps](specs/04-driving-physics.md) are equal, so a sliver at the end of a 75 or 100 Hz frame no longer makes a truck's dampers spike and its rear wheels lose their grip.
   - [Echo](specs/10-sound.md#echo) is only for sounds out in the world: rain, wind, the ambience and your own engine and cockpit no longer feed the reverb.
+  - [A crash is charged once](specs/14-car-damage.md): a roof landing settling over several steps no longer costs the car two or three crashes' worth, more at high frame rates.
+  - [Hurt's grace period](specs/08-player-and-carjacking.md) counts a harder hit by what it adds: a scrape no longer makes you a wall to the next car or shields you from a bus for 1.5 s.
+  - [Boats' footprints](specs/40-watercraft.md) reach their bows and close the gaps along their sides, so dock corners no longer slip in and snag.
+  - [Cars back out of walls and each other](specs/04-driving-physics.md) by as far as they overlap, not once per circle touching, and sliding along traffic going your way no longer brakes you.
 
 ## In progress
 

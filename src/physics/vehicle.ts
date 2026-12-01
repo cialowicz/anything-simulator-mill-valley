@@ -443,12 +443,18 @@ export abstract class Vehicle {
 
   private collideBuildings(world: PhysicsWorld) {
     const b = this.body;
+    const start = b.position;
     for (const c of this.footprint()) {
-      const contact = world.solid(c.x, c.z, c.radius, c.y0, c.y1);
+      // Each circle where the pushes before it have moved it: nose-on into a wall, the first
+      // circle backs the car out and the rest find themselves clear, rather than each pushing
+      // the full depth again.
+      const x = c.x + b.position.x - start.x,
+        z = c.z + b.position.z - start.z;
+      const contact = world.solid(x, z, c.radius, c.y0, c.y1);
       if (!contact) continue;
       const n = new V3(contact.nx, 0, contact.nz);
       b.position = b.position.addScaled(n, contact.depth);
-      const at = new V3(c.x - n.x * c.radius, b.position.y, c.z - n.z * c.radius);
+      const at = new V3(x - n.x * c.radius, b.position.y, z - n.z * c.radius);
       const vn = b.pointVelocity(at).dot(n);
       if (vn >= 0) continue;
       this.hit(-vn, at, n);
@@ -456,14 +462,18 @@ export abstract class Vehicle {
     }
   }
 
-  /** Resolves an impact along `n` (pointing toward `a`) at `at`; `b` null is immovable. */
-  static impulse(a: RigidBody, b: RigidBody | null, at: V3, n: V3, vn: number, restitution: number, friction: number) {
+  /**
+   * Resolves an impact along `n` (pointing toward `a`) at `at`; `b` null is immovable, moving
+   * at `moving` (traffic) or still.
+   */
+  static impulse(a: RigidBody, b: RigidBody | null, at: V3, n: V3, vn: number, restitution: number, friction: number, moving?: V3) {
     const inverse = a.inverseMassAt(at, n) + (b ? b.inverseMassAt(at, n) : 0);
     const j = (-(1 + restitution) * vn) / inverse;
     a.applyImpulse(n.scale(j), at);
     b?.applyImpulse(n.scale(-j), at);
-    // Coulomb friction along the sliding direction.
-    const rel = a.pointVelocity(at).sub(b ? b.pointVelocity(at) : new V3());
+    // Coulomb friction along the sliding direction, against how the other surface moves: a
+    // car alongside going your way doesn't drag on you.
+    const rel = a.pointVelocity(at).sub(b ? b.pointVelocity(at) : (moving ?? new V3()));
     const tangent = rel.reject(n);
     const slide = tangent.length();
     if (slide < 1e-4) return;
@@ -492,17 +502,23 @@ export abstract class Vehicle {
   static collide(a: Vehicle, other: Vehicle | KinematicBox): number {
     let strongest = 0;
     const others = other instanceof Vehicle ? other.footprint() : other.circles;
-    for (const ca of a.footprint()) {
-      for (const cb of others) {
-        if (ca.y1 < cb.y0 || cb.y1 < ca.y0) continue;
+    const bodyB = other instanceof Vehicle ? other.body : null;
+    // Where each body started, so every pair of circles is tested where the pushes before it
+    // have moved them: side by side, two cars come apart by their overlap, not once per pair.
+    const startA = a.body.position,
+      startB = bodyB?.position;
+    for (const fa of a.footprint()) {
+      for (const fb of others) {
+        if (fa.y1 < fb.y0 || fb.y1 < fa.y0) continue;
+        const ca = { x: fa.x + a.body.position.x - startA.x, z: fa.z + a.body.position.z - startA.z, radius: fa.radius };
+        const cb = bodyB && startB ? { x: fb.x + bodyB.position.x - startB.x, z: fb.z + bodyB.position.z - startB.z, radius: fb.radius } : fb;
         const dx = ca.x - cb.x,
           dz = ca.z - cb.z;
         const d = Math.hypot(dx, dz);
         const overlap = ca.radius + cb.radius - d;
         if (overlap <= 0 || d < 1e-6) continue;
         const n = new V3(dx / d, 0, dz / d);
-        const at = new V3(cb.x + n.x * cb.radius, (Math.max(ca.y0, cb.y0) + Math.min(ca.y1, cb.y1)) / 2, cb.z + n.z * cb.radius);
-        const bodyB = other instanceof Vehicle ? other.body : null;
+        const at = new V3(cb.x + n.x * cb.radius, (Math.max(fa.y0, fb.y0) + Math.min(fa.y1, fb.y1)) / 2, cb.z + n.z * cb.radius);
         if (bodyB) {
           a.body.wake();
           bodyB.wake();
@@ -516,7 +532,7 @@ export abstract class Vehicle {
         strongest = Math.max(strongest, -vn);
         a.hit(-vn, at, n);
         if (other instanceof Vehicle) other.hit(-vn, at, n.scale(-1));
-        Vehicle.impulse(a.body, bodyB, at, n, vn, 0.25, 0.3);
+        Vehicle.impulse(a.body, bodyB, at, n, vn, 0.25, 0.3, bodyB ? undefined : vb);
       }
     }
     return strongest;
