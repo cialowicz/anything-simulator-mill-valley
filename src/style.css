@@ -1076,6 +1076,62 @@ body.talking #menu {
   display: none;
 }
 
+/* Full screen, small, in the very top right corner (specs/30-touch-controls.md#full-screen). On the
+   menu and while playing with touch; the captured mouse couldn't reach it. */
+#full-screen-corner {
+  --size: 1.75rem;
+  position: fixed;
+  top: max(0.25rem, env(safe-area-inset-top));
+  right: max(0.25rem, env(safe-area-inset-right));
+  z-index: 6;
+  width: var(--size);
+  height: var(--size);
+  min-width: 0;
+  padding: 0.3rem;
+  justify-content: center;
+  gap: 0;
+  border: 1px solid #fff3;
+  border-radius: 0.4rem;
+  background: rgba(21, 34, 30, 0.6);
+  color: #fff;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+#full-screen-corner:hover {
+  background: rgba(21, 34, 30, 0.85);
+}
+#full-screen-corner svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#full-screen-corner .exit,
+#full-screen-corner.on .enter {
+  display: none;
+}
+#full-screen-corner.on .exit {
+  display: inline;
+}
+body:not(.touch-play) #hud:not([hidden]) ~ #full-screen-corner,
+body.in-lobby #full-screen-corner {
+  display: none;
+}
+/* What sits in the top right corner makes room: the mission moves down on a tablet, and over on a
+   phone (below), by --corner. */
+body {
+  --corner: 0px;
+}
+body.can-full-screen {
+  --corner: 2.1rem;
+}
+body.touch-play:where(.can-full-screen) .mission {
+  top: 2.6rem;
+}
+
 /* ?stats: frame rate and draw calls, below the Pause button's spot. */
 #stats {
   position: fixed;
@@ -2049,18 +2105,18 @@ body.touch-play #scoreboard {
   body.touch-play #pause {
     top: var(--top);
     left: auto;
-    right: var(--hud-right);
+    right: calc(var(--hud-right) + var(--corner));
     transform: none;
   }
   #touch .touch-top button {
     top: var(--top);
   }
   #touch .touch-menu {
-    right: calc(var(--hud-right) + 3rem);
+    right: calc(var(--hud-right) + 3rem + var(--corner));
   }
   #touch .touch-chat {
     left: auto;
-    right: calc(var(--hud-right) + 6rem);
+    right: calc(var(--hud-right) + 6rem + var(--corner));
   }
   #touch .touch-options {
     top: calc(var(--top) + 2.8rem);
@@ -2178,8 +2234,8 @@ body.touch-play #scoreboard {
   }
   body.touch-play .mission {
     top: var(--top);
-    right: var(--hud-right);
-    max-width: 33vw;
+    right: calc(var(--hud-right) + var(--corner));
+    max-width: calc(33vw - var(--corner));
   }
   /* Between the status panel and the mission, whatever the width. */
   body.touch-play #direction {

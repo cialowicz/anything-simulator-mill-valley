@@ -268,7 +268,9 @@ async function phoneLayout(page: Page) {
     $('#direction .text').textContent = 'Turn left onto Millwood Street';
     $('#direction .distance').textContent = '1,200 ft';
     const shown = [
-      ...document.querySelectorAll<HTMLElement>('#pause, #touch .touch-menu, #touch .stick, #touch .tb, .instrument, #direction, #prompt'),
+      ...document.querySelectorAll<HTMLElement>(
+        '#pause, #full-screen-corner, #touch .touch-menu, #touch .stick, #touch .tb, .instrument, #direction, #prompt',
+      ),
     ]
       .map((e) => ({ name: e.id || e.className || e.textContent!, box: e.getBoundingClientRect() }))
       .filter(({ box }) => box.width > 0);
@@ -333,25 +335,48 @@ test.describe('full screen', () => {
     await page.goto('/?quality=low&input=mouse');
     await waitForPlay(page);
     await page.getByRole('tab', { name: 'Settings' }).click();
-    await page.getByRole('button', { name: 'Full screen' }).click();
+    const button = page.locator('#full-screen');
+    await expect(button).toHaveText('Full screen');
+    await button.click();
     await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
-    await page.getByRole('button', { name: 'Exit full screen' }).click();
+    await expect(button).toHaveText('Exit full screen');
+    await button.click();
     await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(false);
-    await expect(page.getByRole('button', { name: 'Full screen' })).toBeVisible();
+    await expect(button).toHaveText('Full screen');
+  });
+
+  test('a small button in the top right corner fills the screen and leaves it', async ({ page }) => {
+    await page.goto('/?quality=low&input=mouse');
+    await waitForPlay(page);
+    const corner = page.locator('#full-screen-corner');
+    const box = (await corner.boundingBox())!;
+    const view = page.viewportSize()!;
+    expect(view.width - (box.x + box.width)).toBeLessThanOrEqual(8);
+    expect(box.y).toBeLessThanOrEqual(8);
+    expect(box.width).toBeLessThanOrEqual(36);
+    await expect(corner).toHaveAccessibleName('Full screen');
+    await corner.click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+    await expect(corner).toHaveAccessibleName('Exit full screen');
+    await corner.click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(false);
   });
 
   test.describe('on a touch screen', () => {
     test.use({ hasTouch: true });
 
-    test('the ☰ menu fills the screen', async ({ page }) => {
+    test('the corner button stays while playing, clear of the mission, and fills the screen', async ({ page }) => {
       await playWithTouch(page);
-      await page.getByRole('button', { name: 'Menu' }).tap();
-      await page.getByRole('menuitem', { name: 'Full screen' }).tap();
+      const corner = page.locator('#full-screen-corner');
+      await expect(corner).toBeVisible();
+      await expect(corner).toHaveAccessibleName('Full screen');
+      const [button, mission] = [(await corner.boundingBox())!, (await page.locator('.mission').boundingBox())!];
+      expect(button.y + button.height <= mission.y || button.x >= mission.x + mission.width).toBe(true);
+      await corner.tap();
       await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
       // Still playing.
       expect(await paused(page)).toBe(false);
-      await page.getByRole('button', { name: 'Menu' }).tap();
-      await expect(page.getByRole('menuitem', { name: 'Exit full screen' })).toBeVisible();
+      await expect(corner).toHaveAccessibleName('Exit full screen');
     });
   });
 
@@ -368,8 +393,9 @@ test.describe('full screen', () => {
       await page.goto('/?quality=low&input=touch');
       await waitForPlay(page);
       await expect(page.locator('#full-screen-tip')).toContainText('Add to Home Screen');
+      await expect(page.locator('#full-screen-corner')).toBeHidden();
       await page.getByRole('tab', { name: 'Settings' }).tap();
-      await expect(page.getByRole('button', { name: 'Full screen' })).toBeHidden();
+      await expect(page.locator('#full-screen')).toBeHidden();
     });
 
     test('started from the Home Screen, it says nothing', async ({ page }) => {

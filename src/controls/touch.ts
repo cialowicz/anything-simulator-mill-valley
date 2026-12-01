@@ -4,7 +4,6 @@
 // look and jump at once. Shown only while body has `touch-play` (input.ts sets it).
 import { heroCars, powerStats } from '../gameplay/heroes';
 import type { Simulation } from '../gameplay/simulation';
-import { deviceFullScreenWay, isFullScreen, toggleFullScreen } from '../engine/full-screen';
 import {
   knobOffset,
   menuItems,
@@ -93,7 +92,6 @@ export class TouchControls {
   private readonly buttons: HTMLElement;
   private readonly actions: HTMLElement;
   private readonly options: HTMLElement;
-  private readonly screenWay = deviceFullScreenWay();
   private readonly chat: HTMLButtonElement;
   /** The finger on the stick, where the stick's center is, and the keys it holds. */
   private stickFinger: { id: number; x: number; y: number } | null = null;
@@ -173,7 +171,7 @@ export class TouchControls {
     if (!this.held.size) this.showButtons(touchButtons(s));
     this.buttons.querySelector('.tb-use')?.classList.toggle('ready', this.hooks.usable());
     if (!this.actions.hidden) this.showMenu(this.actions, touchActions(s));
-    if (!this.options.hidden) this.showMenu(this.options, menuItems(s, this.screenItem()));
+    if (!this.options.hidden) this.showMenu(this.options, menuItems(s));
   }
 
   /** Lets go of everything: play stopped. */
@@ -282,24 +280,18 @@ export class TouchControls {
     document.getElementById('chat-line')?.focus();
   }
 
-  /** Full screen in the ☰ menu, where the browser can do it. */
-  private screenItem() {
-    if (this.screenWay !== 'button') return undefined;
-    return isFullScreen() ? 'exit' : 'enter';
-  }
-
   private toggle(menu: HTMLElement) {
     const other = menu === this.actions ? this.options : this.actions;
     other.hidden = true;
     menu.hidden = !menu.hidden;
     if (!menu.hidden && this.situation) {
       if (menu === this.actions) this.showMenu(menu, touchActions(this.situation));
-      else this.showMenu(menu, menuItems(this.situation, this.screenItem()));
+      else this.showMenu(menu, menuItems(this.situation));
     }
   }
 
   private showMenu(menu: HTMLElement, items: MenuItem[]) {
-    const signature = items.map((i) => i.id + ':' + i.label).join(',');
+    const signature = items.map((i) => i.id).join(',');
     const field = menu === this.actions ? 'shownActions' : 'shownOptions';
     if (this[field] === signature) return;
     this[field] = signature;
@@ -312,7 +304,6 @@ export class TouchControls {
         button.addEventListener('click', () => {
           menu.hidden = true;
           if (item.key === 'pause') this.keys.pause();
-          else if (item.key === 'fullscreen') toggleFullScreen();
           else if (item.id === 'chat') this.openChat();
           else this.tap(item.key);
         });
