@@ -393,13 +393,13 @@ Military base and armed vehicles, in phases with a check-in after each:
 2. ~~A gyrocopter at Richardson Bay Airfield, taking off from the runway, with its own challenges.~~ Done: a free rotor that spins up before takeoff and never stalls, Kestrel on the apron with the Bay Circuit, Marsh Sweep and Fort Baker Run, and bullseyes painted on the runway and Fort Baker's parade ground.
 3. ~~A jet pack worn on your back, with its own challenges.~~ Done: strapped on at racks around town (the airfield, downtown, six schools, Sycamore and Boyle parks, Horse Hill, Hawk Hill, Gardner Lookout and the top of Angel Island), set down anywhere with G or hung on a rack to refuel, with Richardson Bay's apron spread out to leave room where you arrive; full thrust, a hover that holds your height, leaning and a fuel tank; Swift's Runway Rings, Bay Balloons and Ridge Hop. Others see the pack, its flames and your lean.
 
-[Seasons](specs/48-seasons.md): winter, for fun, in phases with a check-in after each. Spec approved; phase 1 next.
+[Seasons](specs/48-seasons.md): winter, for fun. A first pass of all five phases is built (2026-12-01); what's left is marked *(not yet)* in the spec, and waits on a check-in.
 
-1. The Season setting, the winter day, winter weather (sunny, snowy, stormy with hail), the snow layer and how it looks, grip by condition and tires, walking in snow, the audit of existing systems, the sound list and loading sounds by season.
-2. Ice over Richardson Bay from a half-circle between Sausalito and Belvedere up to Mill Valley, and the creeks, ice skating, snowshoes, snow camo and winter clothes, snow tires and chains, snowmobiles.
-3. Snow on the roads (packing, black ice, plowing), Hal's snowplow challenges, Birch's skiing challenges from the hang-gliding launches.
-4. Festive Mill Valley and Tiburon: lit trees (and Lytton Square's tall redwoods, in both seasons), crowds at dusk, carolers, holiday lights on houses, wreaths.
-5. Santa: the rescue, the reindeer, the sleigh and the present drops.
+1. **Built:** the Season setting, the winter day, winter weather (sunny, snowy, stormy with hail), the snow layer and how it looks, grip by condition and tires, walking in snow, no brush fires in winter, synthesized hail, wind, footsteps in snow and on ice, and the snowy hush. **Left:** the recorded sounds on the spec's list and loading them by season, thermals and animals in winter.
+2. **Built:** ice over Richardson Bay from a half-circle between Sausalito and Belvedere up to Mill Valley, with a channel to the seaplane base and leads to the marinas, thin ice that breaks under cars, skating, slipping on ice, snowshoes, snow camo, snow tires and chains, snowmobiles. **Left:** the creeks freezing, townspeople's winter clothes, tread and chains drawn.
+3. **Built:** snow on the roads by one rule (fresh, packed, slush, black ice), the snowplow clearing it, traffic driving for the conditions, skiing. **Left:** Hal's plow challenges, Birch's ski runs and challenges, plowed roads shared in multiplayer, snow banks.
+4. **Built:** lit firs in the Depot plaza and Tiburon, lights on Lytton Square's redwoods (which stand in both seasons), holiday lights on houses. **Left:** crowds at dusk, carolers, wreaths.
+5. **Built:** Santa's rescue (Juniper, Santa, eight reindeer, Hal's runners), the flying sleigh, the delivery round. **Left:** reindeer that follow and gallop, the other rounds and medals, multiplayer.
 
 ## Ideas for next time
 
