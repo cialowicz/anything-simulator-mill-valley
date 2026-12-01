@@ -5,6 +5,7 @@
 // for the holidays. Progress is saved; bad data is dropped.
 import type { Point } from '../world/map';
 import { saveKeys } from './saves';
+import { follow, type Follower } from './park-company';
 import type { Season } from './seasons';
 
 export type SantaStep = 'meet' | 'santa' | 'reindeer' | 'runners' | 'fix' | 'ready';
@@ -14,9 +15,65 @@ export interface SantaProgress {
   step: SantaStep;
   /** The reindeer found, by their index. */
   found: number[];
-  /** The best delivery round's score (0–100), and how many rounds were flown. */
+  /** The best delivery round's score (0–100), how many rounds were flown, and each round's best. */
   best: number;
   rounds: number;
+  bests: Partial<Record<RoundId, number>>;
+}
+
+export type RoundId = 'millValley' | 'bay' | 'storm';
+
+/** A delivery round: where its target houses are (lit ones within `radius` of each place, those above `above` m only), its time, and any wind (m/s) it flies in. */
+export interface RoundDef {
+  id: RoundId;
+  name: string;
+  areas: { at: Point; radius: number; above?: number }[];
+  time: number;
+  wind?: number;
+}
+
+/** The three rounds (specs/48-seasons.md#the-delivery-challenge), each unlocked by a bronze (50) in the one before. */
+export const deliveryRounds: RoundDef[] = [
+  { id: 'millValley', name: 'Mill Valley', areas: [{ at: { x: 0, z: 0 }, radius: 1400 }], time: 300 },
+  {
+    id: 'bay',
+    name: 'Strawberry and Belvedere',
+    areas: [
+      { at: { x: 3780, z: 1040 }, radius: 900 },
+      { at: { x: 7300, z: 3550 }, radius: 800 },
+    ],
+    time: 420,
+  },
+  { id: 'storm', name: 'The hills in a storm', areas: [{ at: { x: 0, z: 0 }, radius: 2200, above: 80 }], time: 360, wind: 14 },
+];
+
+/** Whether round `id` is open: the first always, each other once the one before has a bronze. */
+export function roundUnlocked(p: SantaProgress, id: RoundId) {
+  const i = deliveryRounds.findIndex((r) => r.id === id);
+  return i === 0 || (p.bests[deliveryRounds[i - 1].id] ?? 0) >= 50;
+}
+
+/** The round Santa offers: the first open one without gold, or the first again once all have it. */
+export function nextRound(p: SantaProgress): RoundDef {
+  return deliveryRounds.find((r) => roundUnlocked(p, r.id) && (p.bests[r.id] ?? 0) < 90) ?? deliveryRounds[0];
+}
+
+/**
+ * A round's target houses: lit houses in its areas (shared out evenly between them), at least
+ * 120 m apart, a different set for each `turn`.
+ */
+export function roundTargets(def: RoundDef, houses: readonly { x: number; z: number; base: number }[], turn: number): Point[] {
+  const picked: Point[] = [];
+  let seed = 77 + turn * 131 + def.id.length * 977;
+  const pools = def.areas.map((a) => houses.filter((h) => Math.hypot(h.x - a.at.x, h.z - a.at.z) <= a.radius && h.base >= (a.above ?? -Infinity)));
+  for (let k = 0; k < 2000 && picked.length < santaRules.targets; k++) {
+    const pool = pools[picked.length % pools.length];
+    if (!pool.length) continue;
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const h = pool[seed % pool.length];
+    if (picked.every((p) => Math.hypot(p.x - h.x, p.z - h.z) > 120)) picked.push({ x: h.x, z: h.z });
+  }
+  return picked;
 }
 
 export const santaRules = {
@@ -26,8 +83,9 @@ export const santaRules = {
   crash: { x: -4180, z: -1620 } as Point,
   hal: { x: 214, z: 82 } as Point,
   reindeer: 8,
-  /** The reindeer bolted this far from the sleigh (m). */
+  /** The reindeer bolted this far from the sleigh (m); led back, one counts home within `home` m of it. */
   scatter: [300, 1100] as [number, number],
+  home: 15,
   /** E reaches this far (m). */
   reach: 3,
   /** A round: target houses, presents, seconds, and how near a present must land to a target's middle (m). */
@@ -42,7 +100,7 @@ export const santaRules = {
 };
 
 export function freshSanta(): SantaProgress {
-  return { step: 'meet', found: [], best: 0, rounds: 0 };
+  return { step: 'meet', found: [], best: 0, rounds: 0, bests: {} };
 }
 
 /** Saved progress, checked: a known step, real reindeer, a score in range. */
@@ -54,6 +112,11 @@ export function sanitizeSanta(raw: unknown): SantaProgress {
   if (Array.isArray(r.found)) out.found = [...new Set(r.found.filter((i): i is number => Number.isInteger(i) && i >= 0 && i < santaRules.reindeer))].sort((a, b) => a - b);
   if (typeof r.best === 'number' && r.best >= 0 && r.best <= 100) out.best = Math.round(r.best);
   if (typeof r.rounds === 'number' && Number.isInteger(r.rounds) && r.rounds >= 0) out.rounds = r.rounds;
+  if (r.bests && typeof r.bests === 'object')
+    for (const d of deliveryRounds) {
+      const v = (r.bests as Record<string, unknown>)[d.id];
+      if (typeof v === 'number' && v >= 0 && v <= 100) out.bests[d.id] = Math.round(v);
+    }
   // Past the roundup, every reindeer is home.
   if (steps.indexOf(out.step) > steps.indexOf('reindeer')) out.found = Array.from({ length: santaRules.reindeer }, (_, i) => i);
   return out;
@@ -100,7 +163,7 @@ export class SantaQuest {
   progress: SantaProgress;
   readonly spots: Point[];
   /** Where Juniper waits, Santa and his sleigh lie, and Hal stands: on open dry ground by their places. */
-  readonly places: { juniper: Point; crash: Point; hal: Point };
+  readonly places: { juniper: Point; crash: Point; hal: Point; pantoll: Point };
 
   constructor(
     dry: (x: number, z: number) => boolean,
@@ -109,7 +172,13 @@ export class SantaQuest {
     open: (x: number, z: number) => boolean = () => true,
   ) {
     const r = santaRules;
-    this.places = { juniper: nearestDry(r.juniper, dry), crash: nearestDry(r.crash, (x, z) => dry(x, z) && open(x, z), 400), hal: nearestDry(r.hal, dry) };
+    this.places = {
+      juniper: nearestDry(r.juniper, dry),
+      crash: nearestDry(r.crash, (x, z) => dry(x, z) && open(x, z), 400),
+      hal: nearestDry(r.hal, dry),
+      // After the first round the sleigh stays at Pantoll, on open ground near Juniper.
+      pantoll: nearestDry(r.juniper, (x, z) => dry(x, z) && open(x, z), 380),
+    };
     let raw: unknown = null;
     try {
       raw = JSON.parse(storage?.getItem(santaRules.storageKey) ?? 'null');
@@ -133,9 +202,39 @@ export class SantaQuest {
     this.save();
   }
 
+  /** Reindeer following you home, by index (not saved: on a reload they're back where they bolted to). */
+  readonly herd = new Map<number, Follower>();
+
+  /**
+   * Steps the reindeer following you: each keeps its place behind you, and counts as home once
+   * within `home` m of the sleigh. Returns what Santa says when the last comes home, or of each.
+   */
+  step(dt: number, leader: { x: number; z: number; yaw: number }, riding = false): string | null {
+    const r = santaRules;
+    const home = this.places.crash;
+    let said: string | null = null;
+    [...this.herd.entries()].forEach(([i, f], k) => {
+      const side = (k % 2 ? 1 : -1) * (1.5 + Math.floor(k / 2) * 1.2);
+      follow(f, leader, side, 3 + Math.floor(k / 2) * 2, dt, false);
+      if (riding && Math.hypot(f.x - leader.x, f.z - leader.z) > 30) Object.assign(f, { x: leader.x, z: leader.z });
+      if (Math.hypot(f.x - home.x, f.z - home.z) > r.home) return;
+      this.herd.delete(i);
+      const p = this.progress;
+      p.found = [...p.found, i].sort((a, b) => a - b);
+      if (p.found.length >= r.reindeer) {
+        this.to('runners');
+        said = "Santa: That's all eight! But the runners broke in the crash. Hal at public works, by the Westamerica Bank, has a spare pair.";
+      } else {
+        this.save();
+        said = `Reindeer home: ${p.found.length} of ${r.reindeer}.`;
+      }
+    });
+    return said;
+  }
+
   /** The reindeer still out on the mountain, with their indices. */
   missing() {
-    return this.spots.map((p, i) => ({ ...p, i })).filter((p) => !this.progress.found.includes(p.i));
+    return this.spots.map((p, i) => ({ ...p, i })).filter((p) => !this.progress.found.includes(p.i) && !this.herd.has(p.i));
   }
 
   /** What E does here on foot in `season`, if anything. */
@@ -166,13 +265,8 @@ export class SantaQuest {
         return {
           label: 'Lead the reindeer home',
           run: () => {
-            p.found = [...p.found, deer.i].sort((a, b) => a - b);
-            if (p.found.length >= r.reindeer) {
-              this.to('runners');
-              return "Santa: That's all eight! But the runners broke in the crash. Hal at public works, by the Westamerica Bank, has a spare pair.";
-            }
-            this.save();
-            return `Reindeer found: ${p.found.length} of ${r.reindeer}. It trots back to the sleigh.`;
+            this.herd.set(deer.i, { x: deer.x, z: deer.z, yaw: 0, speed: 0 });
+            return `It follows you. Lead it back to Santa's sleigh (${p.found.length + this.herd.size} of ${r.reindeer} found).`;
           },
         };
     }
@@ -206,6 +300,7 @@ export class SantaQuest {
       case 'santa':
         return { text: 'Find Santa below the West Peak', target: { ...this.places.crash, label: 'Santa' } };
       case 'reindeer': {
+        if (this.herd.size) return { text: `Lead the reindeer to the sleigh: ${p.found.length} of ${r.reindeer} home`, target: { ...this.places.crash, label: 'Sleigh' } };
         const next = this.missing()[0];
         return next ? { text: `Round up the reindeer: ${p.found.length} of ${r.reindeer}`, target: { x: next.x, z: next.z, label: 'Reindeer' } } : null;
       }
@@ -219,10 +314,16 @@ export class SantaQuest {
   }
 
   /** Records a delivery round's score. */
-  finishRound(score: number) {
+  finishRound(score: number, id: RoundId = 'millValley') {
     this.progress.rounds++;
     this.progress.best = Math.max(this.progress.best, Math.round(score));
+    this.progress.bests[id] = Math.max(this.progress.bests[id] ?? 0, Math.round(score));
     this.save();
+  }
+
+  /** Where the sleigh waits with Santa: by the crash until the first round is flown, then at Pantoll. */
+  home(): Point {
+    return this.progress.rounds > 0 ? this.places.pantoll : this.places.crash;
   }
 }
 
@@ -255,7 +356,11 @@ export class DeliveryRound {
   /** Which targets have a present. */
   readonly reached: boolean[];
 
-  constructor(readonly targets: Point[]) {
+  constructor(
+    readonly targets: Point[],
+    /** Seconds the round lasts. */
+    readonly limit = santaRules.time,
+  ) {
     this.reached = targets.map(() => false);
   }
 
@@ -296,7 +401,7 @@ export class DeliveryRound {
         if (hit >= 0) this.reached[hit] = true;
       }
     }
-    if (!this.done && (this.time >= santaRules.time || this.reached.every(Boolean) || (this.left <= 0 && this.presents.every((p) => p.landed)))) this.done = true;
+    if (!this.done && (this.time >= this.limit || this.reached.every(Boolean) || (this.left <= 0 && this.presents.every((p) => p.landed)))) this.done = true;
   }
 
   /** The score to 100: houses reached, presents on target, and time left. */
@@ -306,7 +411,7 @@ export class DeliveryRound {
     const onTarget = this.presents.filter((p) => p.on >= 0).length;
     const houses = this.reached.filter(Boolean).length / this.targets.length;
     const aim = dropped ? onTarget / dropped : 0;
-    const time = this.reached.every(Boolean) ? Math.max(0, 1 - this.time / r.time) : 0;
+    const time = this.reached.every(Boolean) ? Math.max(0, 1 - this.time / this.limit) : 0;
     return Math.round(r.parts.houses * houses + r.parts.aim * aim + r.parts.time * time);
   }
 }

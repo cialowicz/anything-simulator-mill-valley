@@ -245,48 +245,105 @@ export function plowSpot(world: Pick<MillValley, 'edges'>) {
 /** The snowplow's blade: how wide a swath it clears (m). */
 export const plowRules = { width: 3.4, moving: 1 };
 
-/** Skiing (specs/48-seasons.md#skiing): gravity down the slope, gliding friction, carving, a snowplow to slow, poling on the flat. */
-export const skiRules = { glide: 0.04, drag: 0.004, plow: 3.5, pole: 1.6, poleTop: 4, scrape: 6, carve: 1.4, follow: 2.5, top: 30, deep: 0.05, knock: 12 };
+/**
+ * Skiing (specs/48-seasons.md#skiing): gravity down the slope, gliding friction, edges that hold
+ * the skis to where they point (a turn scrubs speed), a snowplow ("pizza") to slow, poling on the flat.
+ *
+ * - `steer`: how fast A/D turn the skis (rad/s).
+ * - `edge`: how quickly the edges take out sideways speed (1/s); `keep` of what they take is
+ *   carried round into the new way, the rest is lost to the snow.
+ * - `turnDrag`: the extra drag of a held turn, as a share of speed (1/s).
+ * - `plow` + `plowRate` × speed: the snowplow's braking (m/s²).
+ */
+export const skiRules = {
+  glide: 0.04,
+  drag: 0.004,
+  steer: 1.7,
+  edge: 5,
+  keep: 0.4,
+  turnDrag: 0.2,
+  plow: 3,
+  plowRate: 0.35,
+  pole: 1.6,
+  poleTop: 4,
+  scrape: 6,
+  top: 30,
+  deep: 0.05,
+  knock: 12,
+  /**
+   * Climbing with W where the skis point uphill: scooting up a gentle slope, a herringbone (a
+   * reverse snowplow) up a steeper one, sidestepping slowly beyond. Speeds in m/s, slopes in radians.
+   * Pointing uphill you never slide back: the skis hold you where you stop.
+   */
+  climb: { scoot: 2.2, herringbone: 1.3, sidestep: 0.5, steep: (10 * Math.PI) / 180, steepest: (25 * Math.PI) / 180, uphill: (2 * Math.PI) / 180 },
+};
+
+export type SkiClimb = 'scoot' | 'herringbone' | 'sidestep';
+
+/** How you'd climb a slope `angle` (radians) up along the skis, and how fast. */
+export function skiClimb(angle: number): { kind: SkiClimb; speed: number } {
+  const c = skiRules.climb;
+  return angle < c.steep ? { kind: 'scoot', speed: c.scoot } : angle < c.steepest ? { kind: 'herringbone', speed: c.herringbone } : { kind: 'sidestep', speed: c.sidestep };
+}
+
+/** A step on skis: the new velocity, and how hard the skis scrub the snow (m/s² lost to it), for the spray. */
+export interface SkiStep extends Slide {
+  scrub: number;
+  /** Climbing uphill on W, and how. */
+  climb: SkiClimb | null;
+}
 
 /**
- * One step on skis: the slope (unit normal `n`) pulls you down it, the snow drags a little, A/D
- * (`turn`) carve, S (`plow`) slows you, and W (`push`) poles you along the flat. Off the snow
- * (`snowy` false) they scrape and stop you quickly.
+ * One step on skis pointing along (`fx`, `fz`): the slope (unit normal `n`) pulls you down it, the
+ * snow drags a little, the edges bring your way round to the skis' (losing some speed), a held
+ * turn (`turn`, ±1) drags a little more, the snowplow (`plow`) slows you, and W (`push`) poles you
+ * along the flat. Off the snow (`snowy` false) they scrape and stop you quickly. The caller turns
+ * the skis themselves (`steer`).
  */
-export function ski(v: Slide, fx: number, fz: number, n: { x: number; y: number; z: number }, push: number, turn: number, plow: boolean, snowy: boolean, dt: number): Slide {
+export function ski(v: Slide, fx: number, fz: number, n: { x: number; y: number; z: number }, push: number, turn: number, plow: boolean, snowy: boolean, dt: number): SkiStep {
   const r = skiRules;
   let { vx, vz } = v;
   let speed = Math.hypot(vx, vz);
   if (!snowy) {
     const left = Math.max(0, speed - r.scrape * dt);
-    return speed > 0 ? { vx: (vx / speed) * left, vz: (vz / speed) * left } : { vx: 0, vz: 0 };
+    return speed > 0 ? { vx: (vx / speed) * left, vz: (vz / speed) * left, scrub: 0, climb: null } : { vx: 0, vz: 0, scrub: 0, climb: null };
   }
-  // Gravity along the slope.
-  vx += 9.81 * n.y * n.x * dt;
-  vz += 9.81 * n.y * n.z * dt;
-  speed = Math.hypot(vx, vz);
-  if (turn && speed > 0.3) {
-    const a = -turn * r.carve * dt;
-    const c = Math.cos(a),
-      s = Math.sin(a);
-    [vx, vz] = [vx * c - vz * s, vx * s + vz * c];
+  // How steeply the skis point down (positive) or up (negative) the slope.
+  const downhill = n.x * fx + n.z * fz;
+  const along0 = vx * fx + vz * fz;
+  if (push > 0 && downhill < -Math.sin(r.climb.uphill) && along0 < r.climb.scoot + 0.5) {
+    // Climbing: scoot, herringbone or sidestep up at a walk, on the way the skis point.
+    const way = skiClimb(Math.asin(Math.min(1, -downhill)));
+    const target = way.speed * push;
+    const next = along0 + clamp(target - along0, -6 * dt, 4 * dt);
+    return { vx: fx * next, vz: fz * next, scrub: 0, climb: way.kind };
   }
-  // The skis track where you face: sideways motion comes round to it.
-  if (speed > 0.3) {
-    const along = vx * fx + vz * fz;
-    const k = Math.min(1, r.follow * dt) * 0.5;
-    vx += (fx * Math.sign(along || 1) * speed - vx) * k;
-    vz += (fz * Math.sign(along || 1) * speed - vz) * k;
-    const l = Math.hypot(vx, vz) || 1;
-    vx = (vx / l) * speed;
-    vz = (vz / l) * speed;
-  }
-  if (push > 0 && speed < r.poleTop) {
+  // Gravity along the skis: across them, the edges hold you.
+  const pull = 9.81 * n.y * downhill * dt;
+  vx += fx * pull;
+  vz += fz * pull;
+  // The edges: speed across the skis is taken out, some of it carried round, the rest scrubbed.
+  let along = vx * fx + vz * fz;
+  const lx = vx - fx * along,
+    lz = vz - fz * along;
+  const lateral = Math.hypot(lx, lz);
+  const taken = lateral * Math.min(1, r.edge * dt);
+  const kept = taken * r.keep;
+  along += Math.sign(along || 1) * kept;
+  const left = lateral > 1e-9 ? (lateral - taken) / lateral : 0;
+  vx = fx * along + lx * left;
+  vz = fz * along + lz * left;
+  let scrub = (taken - kept) / dt;
+  if (push > 0 && Math.abs(along) < r.poleTop) {
     vx += fx * r.pole * push * dt;
     vz += fz * r.pole * push * dt;
   }
   speed = Math.hypot(vx, vz);
-  const slow = (r.glide * 9.81 * n.y + r.drag * speed * speed + (plow ? r.plow : 0)) * dt;
+  const brake = (turn ? r.turnDrag * Math.abs(turn) * speed : 0) + (plow ? r.plow + r.plowRate * speed : 0);
+  scrub += speed > 0.3 ? brake : 0;
+  const slow = (r.glide * 9.81 * n.y + r.drag * speed * speed + brake) * dt;
   const next = clamp(speed - slow, 0, r.top);
-  return speed > 0 ? { vx: (vx / speed) * next, vz: (vz / speed) * next } : { vx: 0, vz: 0 };
+  // Pointing uphill, slowed to a stop: the skis hold you rather than let you slide back.
+  if (downhill < 0 && vx * fx + vz * fz <= 0.05) return { vx: 0, vz: 0, scrub, climb: null };
+  return speed > 0 ? { vx: (vx / speed) * next, vz: (vz / speed) * next, scrub, climb: null } : { vx: 0, vz: 0, scrub: 0, climb: null };
 }

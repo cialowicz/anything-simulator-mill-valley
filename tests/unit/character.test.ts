@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { bags, beards, bottoms, camos, defaultHero, glassesKinds, hairStyles, loadHero, palettes, randomHero, sanitizeHero, saveHero, tops, type Hero } from '../../src/gameplay/character';
+import { bags, beards, bootKinds, bottoms, camos, defaultHero, glassesKinds, hairStyles, loadHero, palettes, randomHero, sanitizeHero, saveHero, tops, type Hero } from '../../src/gameplay/character';
 import { camoColors, personModel } from '../../src/world/models';
 import { shade } from '../../src/world/lowpoly';
 import { nightVisionBrightness, nightVisionSky, skyAt } from '../../src/gameplay/sky';
 import { parseLook } from '../../src/net/presence';
 import { touchActions, touchPrompt, type TouchSituation } from '../../src/controls/touch-layout';
-import { testGame } from './helpers';
+import { hold, testGame } from './helpers';
 
 function memory(initial: Record<string, string> = {}) {
   const data = { ...initial };
@@ -282,6 +282,30 @@ describe('army gear', () => {
     const down = one({ nvg: 'goggles', nvgDown: true }).head.mesh.positions;
     expect(up.length).toBeGreaterThan(plain.head.mesh.positions.length);
     expect(down).not.toEqual(up);
+  });
+});
+
+describe('snowshoes in the creator', () => {
+  it('are a choice of footwear, kept by the save, drawn wide under the shoes', () => {
+    expect(bootKinds).toContain('snowshoes');
+    expect(sanitizeHero({ look: { ...defaultHero.look, boots: 'snowshoes' } }).look.boots).toBe('snowshoes');
+    const width = (look: object) => {
+      const p = personModel({ ...defaultHero.look, ...look }).parts.leftShin.mesh.positions;
+      return Math.max(...p.filter((_, i) => i % 3 === 0)) - Math.min(...p.filter((_, i) => i % 3 === 0));
+    };
+    expect(width({ boots: 'snowshoes' })).toBeGreaterThan(width({}) * 1.6);
+  });
+
+  it('keep you at pace in deep snow, as the rack’s do', () => {
+    const pace = (boots: 'none' | 'snowshoes') => {
+      const game = testGame({ surface: 'grass', snow: { condition: 'powder', depth: 0.6 } });
+      game.wearSnowshoes(boots === 'snowshoes');
+      game.resume();
+      const z0 = game.walker.z;
+      hold(game, ['KeyW'], 2);
+      return z0 - game.walker.z;
+    };
+    expect(pace('snowshoes')).toBeGreaterThan(pace('none') * 1.4);
   });
 });
 

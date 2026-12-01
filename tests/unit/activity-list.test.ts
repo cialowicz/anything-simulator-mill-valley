@@ -1,5 +1,6 @@
 // The Activities tab's list (specs/46-activities-tab.md), on the real map.
 import { readFileSync } from 'node:fs';
+import { SantaQuest } from '../../src/gameplay/santa';
 import { describe, expect, it } from 'vitest';
 import { parseMap, type MapJson, type Place } from '../../src/world/map';
 import { layOutParks } from '../../src/world/parks';
@@ -414,5 +415,23 @@ describe('winter rows (specs/48-seasons.md)', () => {
     }
     activities.season = 'winter';
     expect(row('skates-bayfront-park').status()).toBe('');
+  });
+
+  it('list each delivery round, opened by a bronze in the one before', () => {
+    const activities = new Activities(map, { storage: new Memory() });
+    const story = new Story(storyMap(world, layout, garageSpots(world), townSafeAreas(world)), { storage: new Memory() });
+    const santa = new SantaQuest((x, z) => world.terrain.heightAt(x, z) > world.waterLevel + 1 && !world.buildingNear(x, z, 3) && !world.roadAt(x, z));
+    const rows = activityList({ world, layout, activities, story, objective: () => null, plants: forest, pieces, santa }).flatMap((s) => s.rows);
+    const row = (id: string) => rows.find((r) => r.id === id)!;
+    expect(row('santa-bay').status()).toBe('Winter');
+    activities.season = 'winter';
+    expect(row('santa-millValley').status()).toBe("After Santa's rescue");
+    santa.progress.step = 'ready';
+    expect(row('santa-millValley').status()).toBe('Not flown · after dark');
+    expect(row('santa-bay').status()).toBe('Bronze in Mill Valley first');
+    santa.progress.bests.millValley = 74;
+    expect(row('santa-millValley').status()).toBe('Best 74 · silver');
+    expect(row('santa-bay').status()).toBe('Not flown · after dark');
+    expect(row('santa-storm').go({ x: 0, z: 0 })).not.toBeNull();
   });
 });

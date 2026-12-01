@@ -2,6 +2,7 @@
 // snowshoes or skis, and the gear itself.
 import { MeshData } from '../lowpoly';
 import type { GearKind } from '../../gameplay/winter-gear';
+import { bulbGlow } from '../holiday-lights';
 
 const wood = 0x8a5a36;
 const darkWood = 0x5e3c23;
@@ -67,6 +68,21 @@ export function spiralLights(from: number, to: number, radius: number, turns: nu
   return m;
 }
 
+/** Each of `spiralLights`' bulbs' glow, in the same places and colors (drawn additively). */
+export function spiralGlow(from: number, to: number, radius: number, turns: number, colors: readonly number[], glow = 0.5): MeshData {
+  const m = new MeshData();
+  const count = Math.round(turns * 28);
+  for (let k = 0; k < count; k++) {
+    const t = k / count;
+    const y = from + (to - from) * t;
+    const r = radius * (1 - t) + 0.15 + 0.05;
+    const a = t * turns * Math.PI * 2;
+    // Upright along the string's way round the tree, so it faces out.
+    bulbGlow(m, Math.cos(a) * r, y, Math.sin(a) * r, glow, colors[k % colors.length], -Math.sin(a), Math.cos(a), true, 0.8);
+  }
+  return m;
+}
+
 /** A gold star for a tree's top: two crossed pointed plates. */
 export function starModel(size: number): MeshData {
   const m = new MeshData();
@@ -81,5 +97,93 @@ export function gateFlagModel(color: number): MeshData {
   const m = new MeshData();
   m.cylinder([0, 0, 0], [0, 1.8, 0], 0.03, 0.025, 5, 0x2a2d31);
   m.box(0.22, 1.55, 0, 0.42, 0.42, 0.02, color);
+  return m;
+}
+
+/** Gear worn on the feet and in the hands (specs/48-seasons.md#skiing), scaled to a body `height` m tall. */
+const wornScale = (height: number) => height / 1.75;
+
+/** A ski, 1.7 m long for a 1.75 m body, its tip turned up, centered on the boot; forward is −z. */
+export function skiModel(height: number, paint: number): MeshData {
+  const s = wornScale(height);
+  const m = new MeshData();
+  const L = 1.7 * s,
+    w = 0.11 * s,
+    t = 0.03;
+  m.box(0, t / 2, 0.06 * s, w, t, L - 0.16 * s, paint);
+  // The tip, rising ahead, and a short raised tail.
+  m.box(0, t / 2 + 0.03 * s, 0.06 * s - L / 2 + 0.02 * s, w * 0.95, t, 0.16 * s, paint, [1, 0.8]);
+  m.box(0, t / 2 + 0.008, 0.06 * s + L / 2 - 0.12 * s, w, t, 0.1 * s, shadeOf(paint));
+  // The binding round the boot.
+  m.box(0, t + 0.02 * s, 0, w * 1.05, 0.04 * s, 0.3 * s, 0x2a2d31);
+  return m;
+}
+
+/** A ski pole hanging from the hand (the grip at the origin), its basket near the bottom. */
+export function skiPoleModel(height: number): MeshData {
+  const s = wornScale(height);
+  const m = new MeshData();
+  const L = 1.2 * s;
+  m.box(0, 0.02, 0, 0.04 * s, 0.14 * s, 0.04 * s, 0x1d1f22);
+  m.cylinder([0, -0.05 * s, 0], [0, -L, 0], 0.011, 0.008, 5, 0xb9bec6);
+  m.cylinder([0, -L + 0.1 * s, 0], [0, -L + 0.11 * s, 0], 0.05 * s, 0.05 * s, 6, 0x1d1f22);
+  return m;
+}
+
+/** A skate's boot over the shoe and its blade below the sole; the sole is at y = 0. */
+export function skateModel(height: number): MeshData {
+  const s = wornScale(height);
+  const m = new MeshData();
+  m.box(0, 0.07 * s, -0.035 * s, 0.11 * s, 0.13 * s, 0.27 * s, 0xf2f0ea);
+  m.box(0, 0.15 * s, -0.005 * s, 0.115 * s, 0.05 * s, 0.13 * s, 0xe4e1d8);
+  m.box(0, -0.025 * s, -0.04 * s, 0.012, 0.05 * s, 0.31 * s, 0xc8ccd2);
+  return m;
+}
+
+/** A snowshoe under the shoe: a wide rounded frame with a dark deck and a binding; the sole is at y = 0. */
+export function snowshoeModel(height: number): MeshData {
+  const s = wornScale(height);
+  const m = new MeshData();
+  m.box(0, 0.008, -0.02 * s, 0.24 * s, 0.016, 0.56 * s, 0x30343a, [0.7, 1]);
+  m.box(0, 0.017, -0.02 * s, 0.26 * s, 0.012, 0.04, 0xb9bec6);
+  m.box(0, 0.017, -0.28 * s, 0.17 * s, 0.012, 0.03, 0xb9bec6);
+  m.box(0, 0.035 * s, -0.04 * s, 0.13 * s, 0.03 * s, 0.12 * s, 0x1d1f22);
+  return m;
+}
+
+const shadeOf = (c: number) => {
+  const r = ((c >> 16) & 255) * 0.7,
+    g = ((c >> 8) & 255) * 0.7,
+    b = (c & 255) * 0.7;
+  return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(b);
+};
+
+/**
+ * Winter tires as drawn on a wheel `radius` m with a tread `width` m wide (the axle along x, as
+ * `wheelMesh` has it): snow tires' chunky blocks round the tread, or chains: cross links over the
+ * tread joined by a chain down each side (specs/48-seasons.md#snow-tires-and-chains).
+ */
+export function tireDressModel(kind: 'snow' | 'chains', radius: number, width: number): MeshData {
+  const m = new MeshData();
+  const w = width / 2;
+  if (kind === 'snow') {
+    const n = 16;
+    for (let k = 0; k < n; k++) {
+      const a = ((k + 0.5) / n) * Math.PI * 2;
+      const x = (k % 2 ? 1 : -1) * w * 0.3;
+      m.box(x, Math.sin(a) * (radius + 0.008), Math.cos(a) * (radius + 0.008), w * 0.75, 0.035, 0.05, 0x1a1b1d);
+    }
+    return m;
+  }
+  const steel = 0xb9bec6;
+  const n = 10;
+  const at = (a: number, r: number, x: number): [number, number, number] => [x, Math.sin(a) * r, Math.cos(a) * r];
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2,
+      b = ((k + 1) / n) * Math.PI * 2;
+    // Across the tread, and along each side to the next.
+    m.cylinder(at(a, radius + 0.012, -w * 1.02), at(a, radius + 0.012, w * 1.02), 0.012, 0.012, 4, steel);
+    for (const x of [-w * 1.02, w * 1.02]) m.cylinder(at(a, radius * 0.9, x), at(b, radius * 0.9, x), 0.01, 0.01, 4, steel);
+  }
   return m;
 }

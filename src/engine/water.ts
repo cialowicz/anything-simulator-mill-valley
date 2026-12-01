@@ -49,11 +49,18 @@ export interface WaterLook {
   sky: [number, number, number];
   fogColor: [number, number, number];
   fog: [number, number];
+  /** The camera frame (High's post-processing) encodes the frame again after the water: its fog aims to match. */
+  doubleGamma?: boolean;
 }
 
 const common = `
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 vec3 srgb(vec3 c) { return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)); }
+// On High the camera frame encodes the frame for the screen after the water has encoded itself:
+// the fog is aimed lower there, so it comes out matching the scene's (the water's own colors were
+// tuned by eye as they come out).
+uniform float uDoubleGamma;
+vec3 fogLin(vec3 c) { return uDoubleGamma > 0.5 ? lin(lin(c)) : lin(c); }
 `;
 
 const iceShader = `
@@ -191,7 +198,7 @@ void main(void) {
     icolor += isun * pow(max(dot(up, normalize(uSunDir + iv)), 0.0), 60.0) * 0.6 * (1.0 - snowy);
     if (view_position.y < vWorld.y) icolor = lin(vec3(0.05, 0.12, 0.15));
     float ifog = clamp((dist - uFog.x) / max(1.0, uFog.y - uFog.x), 0.0, 1.0);
-    icolor = mix(icolor, lin(uFogColor), ifog);
+    icolor = mix(icolor, fogLin(uFogColor), ifog);
     // A frosty white line where it meets open water.
     icolor = mix(icolor, lin(vec3(0.88, 0.92, 0.95)), (1.0 - smoothstep(0.02, 0.05, ice)) * 0.6 * (1.0 - ifog));
     gl_FragColor = vec4(srgb(icolor), smoothstep(0.0, ${shoreFade.toFixed(2)}, floorDepth(p)));
@@ -237,8 +244,11 @@ void main(void) {
   }
   // Linear fog, as the rest of the scene.
   float f = clamp((dist - uFog.x) / max(1.0, uFog.y - uFog.x), 0.0, 1.0);
-  color = mix(color, lin(uFogColor), f);
+  color = mix(color, fogLin(uFogColor), f);
   alpha = max(alpha, foam);
+  // Fogged water is as opaque as its fog: far off, nothing behind it (the sky dome's pale foot,
+  // where no seabed is drawn) shows through as bright patches.
+  alpha = max(alpha, f);
   // Fade to clear over the last ${shoreFade * 100} cm of depth. There the surface all but meets a gently
   // sloping beach or mudflat, and the two would fight in the depth buffer and flicker.
   if (!below) alpha *= smoothstep(0.0, ${shoreFade.toFixed(2)}, floorDepth(p));
@@ -285,7 +295,7 @@ void main(void) {
     float frost = 0.5 + 0.5 * sin(vWorld.x * 0.9 + sin(vWorld.z * 0.7) * 2.0);
     vec3 ice = mix(lin(vec3(0.62, 0.72, 0.8)), lin(vec3(0.9, 0.93, 0.96)), frost * 0.6);
     vec3 lit = ice * (lin(uAmbient) + lin(uSunColor) * max(dot(vNormal, uSunDir), 0.0) * 0.7);
-    lit = mix(lit, lin(uFogColor), clamp((dist0 - uFog.x) / max(1.0, uFog.y - uFog.x), 0.0, 1.0));
+    lit = mix(lit, fogLin(uFogColor), clamp((dist0 - uFog.x) / max(1.0, uFog.y - uFog.x), 0.0, 1.0));
     gl_FragColor = vec4(srgb(lit), 1.0);
     return;
   }
@@ -301,7 +311,7 @@ void main(void) {
   vec3 sun = lin(uSunColor);
   vec3 color = base * (lin(uAmbient) + sun * max(dot(vNormal, uSunDir), 0.0) * 0.6);
   float dist = distance(view_position, vWorld);
-  color = mix(color, lin(uFogColor), clamp((dist - uFog.x) / max(1.0, uFog.y - uFog.x), 0.0, 1.0));
+  color = mix(color, fogLin(uFogColor), clamp((dist - uFog.x) / max(1.0, uFog.y - uFog.x), 0.0, 1.0));
   gl_FragColor = vec4(srgb(color), 1.0);
 }
 `;
@@ -343,6 +353,7 @@ function setLook(m: ShaderMaterial, look: WaterLook) {
   m.setParameter('uSky', look.sky);
   m.setParameter('uFogColor', look.fogColor);
   m.setParameter('uFog', look.fog);
+  m.setParameter('uDoubleGamma', look.doubleGamma ? 1 : 0);
   m.setParameter('uWind', look.wind);
   m.setParameter('uRain', look.rain);
 }

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, captureMouse, driveFor, startPlaying, openSettings } from './controls';
-import { loops, samples } from '../../src/audio/samples';
+import { loops, samples, winterLoops, winterSamples, winterSongs } from '../../src/audio/samples';
 import { readFileSync } from 'node:fs';
 
 /** What the encoder wrote down for each recording (src/audio/encoded.json), read as is: the test runner won't import JSON. */
@@ -168,6 +168,10 @@ test('every recording decodes as the game plays it: in step with its master, as 
   const list = [
     ...Object.values(samples).flatMap((s) => s.files.map((file) => ({ file, rate: s.rate, loop: false }))),
     ...Object.values(loops).map((l) => ({ file: l.file, rate: l.rate, loop: true })),
+    // Winter's too (specs/48-seasons.md#sound): its sets, loops and the carolers' songs.
+    ...Object.values(winterSamples).flatMap((s) => s.files.map((file) => ({ file, rate: s.rate, loop: false }))),
+    ...Object.values(winterLoops).map((l) => ({ file: l.file, rate: l.rate, loop: true })),
+    ...Object.values(winterSongs).flatMap((s) => s.files.map((file) => ({ file, rate: s.rate, loop: false }))),
   ];
   const results = await page.evaluate(async (list) => {
     type Audio = { decode(ctx: AudioContext, file: string, rate: number): Promise<AudioBuffer>; ctx: AudioContext };

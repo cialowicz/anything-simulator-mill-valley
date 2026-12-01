@@ -7,6 +7,7 @@ import { cloudLayout, type Cloud } from '../gameplay/cloud-shadows';
 import {
   type AppBase,
   BoundingBox,
+  BLEND_NORMAL,
   BUFFER_STATIC,
   CULLFACE_FRONT,
   Color,
@@ -22,17 +23,17 @@ import {
   VertexFormat,
 } from 'playcanvas';
 import { MeshData, mix, type Vec3 as V } from '../world/lowpoly';
-import { Kind, apronLift, type Airfield, type Edge, type MillValley, type Point } from '../world/map';
+import { Kind, apronLift, type Airfield, type Building, type Edge, type MillValley, type Point } from '../world/map';
 import { addBuilding, addDetailedBuilding, lampHalo, lightPool, streetlightPool } from '../world/building-mesh';
 import { addJunction, addRoad, addStream, edgePieces } from '../world/road-mesh';
-import { addHolidayLights } from '../world/holiday-lights';
+import { addHolidayLights, hasHolidayLights, litsYard, type YardTree } from '../world/holiday-lights';
 import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
 import { triangulate } from '../world/triangulate';
 import { airfieldProps, launchProps, lookoutProps, mesozoicProps, signFoot, stableProps } from '../world/solids';
 import { dockModel } from '../world/dock';
-import { Forest, treeKinds, type TreeKind } from '../world/trees';
+import { Forest, modelSize, treeKinds, type TreeKind } from '../world/trees';
 import { carModel, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
-import { glowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, snowAlbedoPS, terrainMaterial, night, poolMaterial, toMesh, windowMaterial } from './meshes';
+import { bulbGlowMaterial, glowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, snowAlbedoPS, terrainMaterial, night, poolMaterial, toMesh, windowMaterial } from './meshes';
 import { ChunkOrder } from './chunk-order';
 import { SwitchedLights } from './night-lights';
 import { FarView } from './far-view';
@@ -608,12 +609,13 @@ export class WorldRenderer {
       lamps = new LitWindows(),
       pools = new LitWindows(),
       spill = new LitWindows(),
-      holiday = new LitWindows();
+      holiday = new LitWindows(),
+      holidayGlow = new LitWindows();
     for (const i of c.buildings) {
       const b = w.buildings[i];
       const front = w.streetNear((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 60);
       addDetailedBuilding(mesh, b, i, { lit, lamps, pools, spill, front });
-      addHolidayLights(holiday, b, i);
+      addHolidayLights(holiday, b, i, holidayGlow, hasHolidayLights(b, i) && litsYard(i) ? this.yardTree(b) : null);
     }
     const entity = new Entity(`Homes ${c.ci},${c.cj}`);
     if (mesh.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Detailed buildings', mesh, { letGo: true }));
@@ -623,9 +625,24 @@ export class WorldRenderer {
     this.lights.add(entity, 'Window glow', spill, 'window', poolMaterial(), null);
     // Holiday lights on houses in winter: drawn only while lit.
     this.lights.add(entity, 'Holiday lights', holiday, 'holiday', glowMaterial(), null);
+    this.lights.add(entity, 'Holiday glow', holidayGlow, 'holiday', bulbGlowMaterial(), null);
     this.root.addChild(entity);
     c.homes = entity;
     if (c.far) c.far.enabled = false;
+  }
+
+  /** The tree or bush nearest a house, within 8 m of its walls and not under its roof, for its holiday lights. */
+  private yardTree(b: Building): YardTree | null {
+    let best: YardTree | null = null,
+      bestD = 8;
+    for (const t of this.forest.within(b.minX - 8, b.minZ - 8, b.maxX + 8, b.maxZ + 8)) {
+      if (t.x > b.minX - 0.5 && t.x < b.maxX + 0.5 && t.z > b.minZ - 0.5 && t.z < b.maxZ + 0.5) continue;
+      const d = Math.hypot(Math.max(b.minX - t.x, 0, t.x - b.maxX), Math.max(b.minZ - t.z, 0, t.z - b.maxZ));
+      if (d >= bestD || t.height > 20) continue;
+      bestD = d;
+      best = { x: t.x, y: t.y, z: t.z, height: t.height, crown: modelSize(t.kind, t.variant).crown * t.spread };
+    }
+    return best;
   }
 
   /** Rebuilds the trees of chunks where Mr. Hangreen felled one, or one stood again. */
@@ -753,8 +770,70 @@ export class WorldRenderer {
       castShadows: false,
       receiveShadows: false,
     });
+    // A band low on the dome in the fog's color, fading out upward, so in falling snow the
+    // fogged land melts into the sky instead of meeting it in a hard line (shown only then).
+    const band = new MeshData();
+    // Opaque from below the horizon to just above it (where the fogged sea meets the sky from any
+    // height), then eased out by 24°.
+    const rows = 10,
+      low = -0.12,
+      solid = 0.03,
+      top = (24 * Math.PI) / 180;
+    const elevation = (k: number) => low + (top - low) * (k / rows);
+    const fade = (k: number) => {
+      const t = Math.max(0, Math.min(1, (elevation(k) - solid) / (top - solid)));
+      // Alpha rides in the depth-layer channel: 255 − layer.
+      return Math.round(255 * t * t * (3 - 2 * t));
+    };
+    for (let i = 0; i < rows; i++)
+      for (let j = 0; j < segments; j++) {
+        const p = (k: number, l: number): V => {
+          const az = (l / segments) * Math.PI * 2,
+            el = elevation(k),
+            r = radius * 0.985;
+          return [Math.cos(el) * Math.cos(az) * r, Math.sin(el) * r, Math.cos(el) * Math.sin(az) * r];
+        };
+        band.polygon([p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)], 0xffffff, [fade(i), fade(i + 1), fade(i + 1), fade(i)]);
+      }
+    const haze = new StandardMaterial();
+    haze.useLighting = false;
+    haze.useFog = false;
+    haze.diffuse = new Color(0, 0, 0);
+    haze.emissive = new Color(1, 1, 1);
+    haze.opacityVertexColor = true;
+    haze.opacityVertexColorChannel = 'a';
+    haze.opacity = 0;
+    haze.blendType = BLEND_NORMAL;
+    haze.depthWrite = false;
+    haze.cull = CULLFACE_FRONT;
+    haze.update();
+    this.hazeMaterial = haze;
+    const hazeBand = new Entity('Sky haze');
+    hazeBand.addComponent('render', {
+      meshInstances: [new MeshInstance(toMesh(this.app.graphicsDevice, band), haze)],
+      castShadows: false,
+      receiveShadows: false,
+    });
+    hazeBand.enabled = false;
+    this.hazeBand = hazeBand;
+    entity.addChild(hazeBand);
     this.root.addChild(entity);
     return entity;
+  }
+
+  private hazeMaterial!: StandardMaterial;
+  private hazeBand!: Entity;
+
+  /** The low haze band's color (the fog's) and how strong it is (0 hides it): in falling snow, so the horizon fades. */
+  setSkyHaze(color: Color, strength: number) {
+    const on = strength > 0.01;
+    this.hazeBand.enabled = on;
+    if (!on) return;
+    const m = this.hazeMaterial;
+    if (Math.abs(m.opacity - strength) + Math.abs(m.emissive.r - color.r) + Math.abs(m.emissive.g - color.g) + Math.abs(m.emissive.b - color.b) < 0.004) return;
+    m.emissive = color.clone();
+    m.opacity = strength;
+    m.update();
   }
 
   /** Mesozoic Mountain's gate, garrisons and fences (specs/45-mesozoic-mountain.md), a mesh of their own so they're culled together. */

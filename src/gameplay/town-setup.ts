@@ -1,6 +1,7 @@
 // The town's NPC systems, built the same way by the game and by the server's shared town:
 // traffic with its townspeople and air traffic, the signals they obey, wildlife, monsters and
 // the officers at the police station. See specs/31-multiplayer.md#one-town-for-everyone.
+import { festiveSpots } from './festive';
 import { BUILDING_BIT, Cover, Kind, ROAD_BIT, type Edge, type MillValley } from '../world/map';
 import { Traffic, type Bench } from './traffic';
 import { AirTraffic } from './air-traffic';
@@ -45,6 +46,8 @@ export interface TownOptions {
   benches: Pick<Bench, 'x' | 'z' | 'yaw'>[];
   /** Night falls: more coyotes and monsters about. */
   night: () => boolean;
+  /** Winter's crowds are out round the festive trees (specs/48-seasons.md#people-around-them). */
+  crowd?: () => boolean;
 }
 
 /** The runways, the taxiways and the roads out to the aprons, where NPCs never go. */
@@ -80,6 +83,7 @@ export function townSystems(world: MillValley, options: TownOptions) {
     people: options.people,
     seed: 2026,
     benches: options.benches,
+    festive: { ...festiveSpots(world), open: options.crowd ?? (() => false) },
     offLimits: (e) => airfields(e) || e.points.some((p) => onIsland(p.x, p.z)),
     // A few city buses on the big roads, and a school bus stopping at the schools (specs/06-living-town.md#buses).
     buses: options.cars >= 20 ? 3 : 1,

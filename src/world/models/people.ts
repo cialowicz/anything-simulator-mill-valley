@@ -306,6 +306,15 @@ function bodyModel(look: PersonLook): PersonModel {
   shin.box(0, -shinL + soleH / 2, -0.035 * s, legW * (boots ? 1.14 : 1.06), soleH, legW * 1.7, soleOf(shoes));
   shin.box(0, -shinL + soleH + (shoeH - soleH) / 2, -0.03 * s, legW * 1.02, shoeH - soleH, legW * 1.55, shoes, [0.95, 0.8]);
   shin.blob(0, -shinL + soleH + (shoeH - soleH) * 0.7, -0.035 * s - legW * 0.62, legW * 0.5, (shoeH - soleH) * 0.7, legW * 0.3, shoes, 5);
+  if (look.boots === 'snowshoes') {
+    // Snowshoes strapped under the shoes (specs/48-seasons.md#clothes): a wide rounded frame
+    // with a dark deck, an aluminum rim and a binding over the toes.
+    const y = -shinL + 0.008;
+    shin.box(0, y, -0.06 * s, 0.24 * s, 0.016, 0.56 * s, 0x30343a, [0.7, 1]);
+    shin.box(0, y + 0.009, -0.06 * s, 0.26 * s, 0.012, 0.04, 0xb9bec6);
+    shin.box(0, y + 0.009, -0.32 * s, 0.17 * s, 0.012, 0.03, 0xb9bec6);
+    shin.box(0, y + 0.035 * s, -0.08 * s, legW * 1.15, 0.03 * s, 0.12 * s, 0x1d1f22);
+  }
   if (boots) {
     // The boot's top up the calf, with a padded collar and laces up the front.
     const bootTop = shoeH + shinL * 0.34;

@@ -43,6 +43,9 @@ export const samples = {
   doorClose: { rate: other, files: variants('door-close', 2) },
   engineStart: { rate: other, files: variants('engine-start', 2) },
   engineOff: { rate: other, files: variants('engine-off', 1) },
+  /** A single kicked into life, and winding down: the dirt bike's and the snowmobile's. */
+  bikeStart: { rate: other, files: variants('bike-start', 1) },
+  bikeStop: { rate: other, files: variants('bike-stop', 1) },
   /** A bullet glancing off the world, and a body landing hard (specs/10-sound.md#impacts). */
   ricochet: { rate: other, files: variants('ricochet', 6) },
   land: { rate: other, files: variants('land', 1) },
@@ -96,6 +99,8 @@ export const loops = {
   diesel: { rate: other, file: 'loop-diesel.mp3' },
   /** A big-cammed V8 loping at `v8IdleRpm`, the speedboat's idle. */
   v8idle: { rate: other, file: 'loop-v8-idle.mp3' },
+  /** A dirt bike's single running (the dirt bike's and the snowmobile's), sped up with the revs. */
+  dirtBike: { rate: other, file: 'loop-dirt-bike.mp3' },
   /** The tank's gas turbine idling. */
   turbine: { rate: other, file: 'loop-turbine.mp3' },
 } satisfies Record<string, { rate: number; file: string }>;
@@ -115,6 +120,78 @@ export type AmbienceName = keyof typeof ambience;
 
 /** A fire burning (a vehicle, or burning ground), looped and played where the nearest one is. */
 export const fireLoop = { rate: other, file: 'loop-fire.mp3' };
+
+// Winter's recorded sounds (specs/48-seasons.md#sound), loaded only in winter and released in
+// summer, so they're kept apart from the sets above.
+
+/** Winter's one-shots, sets of variants like `samples`. */
+export const winterSamples = {
+  /** Footsteps in powder, running in snow, on packed snow, on ice, and in snowshoes. */
+  stepSnow: { rate: other, files: variants('step-snow', 6) },
+  stepSnowRun: { rate: other, files: variants('step-snow-run', 6) },
+  stepPacked: { rate: other, files: variants('step-packed', 6) },
+  stepIce: { rate: other, files: variants('step-ice', 4) },
+  snowshoe: { rate: other, files: variants('snowshoe', 4) },
+  /** A carved ski turn. */
+  skiTurn: { rate: other, files: variants('ski-turn', 3) },
+  /** A skate's stride, and a skid to a stop. */
+  skatePush: { rate: other, files: variants('skate-push', 4) },
+  skateStop: { rate: other, files: variants('skate-stop', 2) },
+  /** Thin ice breaking, and a frozen lake's low boom under your weight. */
+  iceCrack: { rate: other, files: variants('ice-crack', 3) },
+  /** Ice shattering as something goes through it. */
+  iceBreak: { rate: other, files: variants('ice-break', 1) },
+  iceCreak: { rate: other, files: variants('ice-creak', 3) },
+  /** The plow's blade hitting a curb. */
+  plowClunk: { rate: other, files: variants('plow-clunk', 2) },
+  /** Sleigh bells shaken as the reindeer start and stop. */
+  bellsShake: { rate: other, files: variants('bells-shake', 3) },
+  /** A reindeer snorting or mewing. */
+  reindeer: { rate: other, files: variants('reindeer', 7) },
+  /** Santa's "ho ho ho". */
+  santaLaugh: { rate: other, files: variants('santa-laugh', 3) },
+  /** A present dropped (a small whoosh) and landing in the snow. */
+  presentDrop: { rate: other, files: variants('present-drop', 3) },
+  presentLand: { rate: other, files: variants('present-land', 4) },
+  /** A small crowd cheering as a tree lights. */
+  crowdCheer: { rate: other, files: variants('crowd-cheer', 1) },
+} satisfies Record<string, { rate: number; files: string[] }>;
+
+export type WinterSampleName = keyof typeof winterSamples;
+
+/** Winter's seamless loops, like `loops`: played faster or slower with speed or pace. */
+export const winterLoops = {
+  /** Rolling over packed snow. */
+  tiresSnow: { rate: other, file: 'loop-tires-snow.mp3' },
+  /** The plow's blade scraping the road. */
+  plowScrape: { rate: other, file: 'loop-plow-scrape.mp3' },
+  /** Skis running over the snow, and a skate's blade gliding. */
+  skiGlide: { rate: other, file: 'loop-ski-glide.mp3' },
+  skateGlide: { rate: other, file: 'loop-skate-glide.mp3' },
+  /** Sleigh bells while the reindeer run: six beats at 120 a minute. */
+  bellsRun: { rate: other, file: 'loop-bells-run.mp3' },
+  /** Collar bells jingling as reindeer trot after you. */
+  bellsTrot: { rate: other, file: 'loop-bells-trot.mp3' },
+} satisfies Record<string, { rate: number; file: string }>;
+
+export type WinterLoopName = keyof typeof winterLoops;
+
+/** Winter's ambience loops, like `ambience`. */
+export const winterAmbience = {
+  /** A crowd's murmur around the trees at dusk. */
+  crowdMurmur: { rate: other, file: 'loop-amb-crowd-murmur.mp3' },
+} satisfies Record<string, { rate: number; file: string }>;
+
+export type WinterAmbienceName = keyof typeof winterAmbience;
+
+/**
+ * Winter's songs: played through, never looped, by the carolers at Mill Valley's tree. "We wish
+ * you a merry Christmas" (moises.valencia, CC BY-NC 4.0) and a Salvation Army band's carol
+ * (Walter_Odington, CC0). Loaded when first wanted, not with the rest of winter.
+ */
+export const winterSongs = {
+  carols: { rate: other, files: variants('song-carol', 2) },
+} satisfies Record<string, { rate: number; files: string[] }>;
 
 /** The source packs, as credited in ASSET_CREDITS.md. */
 export const sampleCredits = [
@@ -180,7 +257,34 @@ export const sampleCredits = [
   'shadoWisp',
   'bruno.auzet',
   'o_ciz',
+  // Winter's.
+  'Lydmakeren',
+  'Rehanjo',
+  'splodge123',
+  'TRP',
+  'toban',
+  'Tim_Verberne',
+  'RedHatCreator',
+  'Cloud-10',
+  'metaepitome',
+  'sovy',
+  'Nakhas',
+  'Elements-Library',
+  'kyles',
+  'Robinhood76',
+  'moises.valencia',
+  'Walter_Odington',
+  'dragon-studio',
+  'audiopapkin',
+  'irhouen',
+  'mollyroselee',
+  'vadim_makes_sound',
+  'orationstudios',
 ];
+
+/** Every recorded set, summer's and winter's: winter's load only in winter (sound.ts `setSeason`). */
+export type AnySampleName = SampleName | WinterSampleName;
+const allSamples: Record<AnySampleName, { rate: number; files: string[] }> = { ...samples, ...winterSamples };
 
 /** Which footsteps a surface takes; none in water. */
 export function stepsOn(surface: Surface): SampleName | null {
@@ -197,8 +301,8 @@ export const pitchFor = (random: () => number = Math.random) => 1 + (random() * 
  * sound's count (src/net/objects.ts hash01): the same recording at the same pitch on every
  * device (docs/object-model-design.md).
  */
-export function chosen(name: SampleName, choice: number) {
-  const count = samples[name].files.length;
+export function chosen(name: AnySampleName, choice: number) {
+  const count = allSamples[name].files.length;
   const variant = Math.min(count - 1, Math.floor(choice * count));
   // The pitch from the rest of the choice, apart from the variant.
   const rest = choice * count - variant;
@@ -207,12 +311,12 @@ export function chosen(name: SampleName, choice: number) {
 
 /** Picks variants at random, never the same one twice in a row. */
 export class Picker {
-  private readonly last = new Map<SampleName, number>();
+  private readonly last = new Map<AnySampleName, number>();
   // eslint-disable-next-line no-restricted-properties -- your own sounds, heard only here; others' pass a choice (see chosen)
   constructor(private readonly random: () => number = Math.random) {}
 
-  pick(name: SampleName) {
-    const count = samples[name].files.length;
+  pick(name: AnySampleName) {
+    const count = allSamples[name].files.length;
     const last = this.last.get(name) ?? -1;
     let v = Math.floor(this.random() * (count > 1 && last >= 0 ? count - 1 : count));
     // Skip over the last one.

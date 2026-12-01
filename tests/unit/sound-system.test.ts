@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SoundSystem } from '../../src/audio/sound';
-import { samples, type SampleName } from '../../src/audio/samples';
+import { samples, winterAmbience, winterLoops, winterSamples, winterSongs, type SampleName } from '../../src/audio/samples';
 
 /** An audio parameter that remembers what was scheduled on it. */
 class Param {
@@ -354,5 +354,104 @@ describe('sounds where they happen (specs/10-sound.md#distance)', () => {
     const before2 = ctx.made.length;
     sound.horseCall('snort', null, 0.5);
     expect(rateOf(ctx, before2)).toBe(own);
+  });
+});
+
+describe('kicking a single into life', () => {
+  it('starts and stops the dirt bike and the snowmobile with their own recording, not a car’s', () => {
+    const { sound, played } = withRecordings();
+    sound.getIn({ door: false, engine: true, kick: true });
+    sound.getOut({ door: false, engine: true, kick: true });
+    expect(played.map((p) => p.name)).toEqual(['bikeStart', 'bikeStop']);
+  });
+});
+
+describe("winter's recordings (specs/48-seasons.md#sound)", () => {
+  /** A system whose decoding notes each file it fetches, and hands back a stand-in buffer. */
+  const decoding = () => {
+    const { sound, ctx } = system();
+    const fetched: string[] = [];
+    Object.assign(sound as unknown as Record<string, unknown>, {
+      decode: async (_ctx: unknown, file: string) => (fetched.push(file), { name: file, duration: 3 }),
+      out: ctx.createGain(),
+    });
+    return { sound, fetched };
+  };
+  const winterFiles = [...Object.values(winterSamples).flatMap((s) => s.files), ...Object.values(winterLoops).map((l) => l.file), ...Object.values(winterAmbience).map((a) => a.file)];
+
+  it('load only when winter comes, and are let go when it leaves', async () => {
+    const { sound, fetched } = decoding();
+    await sound.setSeason('summer');
+    expect(fetched).toEqual([]);
+    await sound.setSeason('winter');
+    expect([...fetched].sort()).toEqual([...winterFiles].sort());
+    expect(sound.winterLoaded).toBe(true);
+    await sound.setSeason('summer');
+    expect(sound.winterLoaded).toBe(false);
+    const recordings = (sound as unknown as { recordings: Map<string, unknown> }).recordings;
+    for (const name of Object.keys(winterSamples)) expect(recordings.has(name)).toBe(false);
+  });
+
+  it('step in powder, packed snow, on ice and in snowshoes with their own recordings', () => {
+    const { sound, played } = withRecordings();
+    const recordings = (sound as unknown as { recordings: Map<string, unknown[]> }).recordings;
+    for (const [name, set] of Object.entries(winterSamples)) recordings.set(name, set.files.map(() => ({ name })));
+    sound.step(false, 'grass', null, { condition: 'powder', depth: 0.3 });
+    sound.step(false, 'grass', null, { condition: 'packed', depth: 0.1 });
+    sound.step(false, 'ice');
+    sound.step(false, 'grass', null, { condition: 'powder', depth: 0.3 }, true);
+    sound.step(true, 'grass', null, { condition: 'powder', depth: 0.3 });
+    expect(played.map((p) => p.name)).toEqual(['stepSnow', 'stepPacked', 'stepIce', 'snowshoe', 'stepSnowRun']);
+    played.length = 0;
+    sound.cue('santaLaugh');
+    expect(played.map((p) => p.name)).toEqual(['santaLaugh']);
+    // Thin ice: cracking as something heavy starts through it, shattering as it goes.
+    played.length = 0;
+    sound.iceCrack();
+    sound.iceBreak();
+    expect(played.map((p) => p.name)).toEqual(['iceCrack', 'iceBreak']);
+  });
+
+  it('sing the carols through by the carolers once loaded, one after the other with handbells between, and let them go in summer', async () => {
+    const { sound, ctx } = system();
+    const fetched: string[] = [];
+    Object.assign(sound as unknown as Record<string, unknown>, {
+      decode: async (_ctx: unknown, file: string) => (fetched.push(file), { name: file, duration: 30 }),
+      out: ctx.createGain(),
+    });
+    await sound.setSeason('winter');
+    // Songs aren't loaded with the rest of winter: only once the carolers are heard.
+    for (const f of winterSongs.carols.files) expect(fetched).not.toContain(f);
+    await sound.carol({ x: 0, y: 0, z: 10 });
+    expect(fetched).toEqual(expect.arrayContaining(winterSongs.carols.files));
+    void sound.carol({ x: 0, y: 0, z: 10 });
+    const songs = () => ctx.made.filter((n) => n.kind === 'buffer' && (n as unknown as { buffer: { name?: string } | null }).buffer?.name?.startsWith('song-carol'));
+    expect(songs()).toHaveLength(1);
+    // While it sings, no second song; after it and a chorus of handbells, the next.
+    ctx.currentTime += 10;
+    void sound.carol({ x: 0, y: 0, z: 10 });
+    expect(songs()).toHaveLength(1);
+    for (let t = 0; t < 120 && songs().length < 2; t += 0.25) {
+      ctx.currentTime += 0.25;
+      void sound.carol({ x: 0, y: 0, z: 10 });
+    }
+    expect(songs()).toHaveLength(2);
+    expect(songs()[1]).not.toBe(songs()[0]);
+    await sound.setSeason('summer');
+    expect(songs().every((n) => n.stopped.length > 0)).toBe(true);
+  });
+
+  it('ring handbells through Jingle Bells by the carolers, a note at a time', () => {
+    const { sound, ctx } = system();
+    Object.assign(sound as unknown as Record<string, unknown>, { out: ctx.createGain() });
+    void sound.carol({ x: 0, y: 0, z: 0 });
+    const first = ctx.made.filter((n) => n.kind === 'oscillator').length;
+    expect(first).toBeGreaterThan(0);
+    // Asked again at once, nothing new is due yet; a few seconds on, more notes come.
+    void sound.carol({ x: 0, y: 0, z: 0 });
+    expect(ctx.made.filter((n) => n.kind === 'oscillator').length).toBe(first);
+    ctx.currentTime += 3;
+    void sound.carol({ x: 0, y: 0, z: 0 });
+    expect(ctx.made.filter((n) => n.kind === 'oscillator').length).toBeGreaterThan(first);
   });
 });

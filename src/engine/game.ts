@@ -58,6 +58,7 @@ import { arenaGeometry, type ArenaGeometry } from '../gameplay/arena';
 import { FlagMarkers } from './flags';
 import type { ArenaId } from '../net/lobby';
 import type { LobbyClient } from '../net/client';
+import { plowBatch, type PlowStroke } from '../net/protocol';
 import { Cover, Kind, loadMap, type Place } from '../world/map';
 import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
 import { fillTravelMenus } from './travel-menu';
@@ -120,11 +121,13 @@ import { marinas } from '../gameplay/marinas';
 import { gearRacks, plowRules, plowSpot, snowmobileSpots, type GearRack } from '../gameplay/winter-gear';
 import { WinterGearRenderer } from './winter-gear-actors';
 import { FestiveRenderer } from './festive-actors';
+import { crowdOpen, festiveLights, festiveRules } from '../gameplay/festive';
+import { skyHazeStrength } from '../gameplay/graphics';
 import { SantaRenderer } from './santa-actors';
 import { SkiRenderer } from './ski-actors';
 import { PlowTry, loadPlowBests, plowRoute, plowRouteDefs, plowRunRules, type PlowRoute } from '../gameplay/plow-runs';
 import { SkiTry, loadSkiBests, skiMedal, skiRun, skiRunDefs, skiRunRules, traceRun, type SkiRun } from '../gameplay/skiing';
-import { DeliveryRound, SantaQuest, santaRules } from '../gameplay/santa';
+import { DeliveryRound, SantaQuest, deliveryRounds, nextRound, roundTargets, roundUnlocked, santaRules, type RoundDef } from '../gameplay/santa';
 import { hasHolidayLights } from '../world/holiday-lights';
 import { Ripples, exposureAt, oceanField, pacificEdge, seaSurface, swellSet, waveSet, type Sea } from '../gameplay/water';
 import { Wakes, wakeRules } from '../gameplay/wakes';
@@ -195,13 +198,39 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     yourCar.value = choice?.model ?? '';
   };
   // Traffic, townspeople, wildlife, monsters and the police, built as the server's shared town builds them.
+  // Winter's crowds round the festive trees, kept up to date each frame (the clock comes later).
+  let crowdOut = false;
+  /** How much snow the plow's blade is clearing now (0–1), for its scrape. */
+  let plowing = 0;
+  /** Plow strokes to send, where the next starts, and those heard from others so far. */
+  const plowOut: PlowStroke[] = [];
+  let plowFrom: { x: number; z: number } | null = null,
+    plowSent = 0,
+    plowHeard: { client: LobbyClient | null; read: number } = { client: null, read: 0 };
+  /** Winter's cues: when a ski or skate sound last played, a hockey stop under way, the sleigh up, Santa's step, the trees' lights, presents so far. */
+  /** When a reindeer next snorts or mews, if one's near. */
+  let nextReindeer = 0;
+  let lastSkiCue = 0,
+    wasStopping = false,
+    sleighUp = false,
+    santaStep = '',
+    treesLit = false,
+    presentsOut = 0,
+    housesReached = 0;
+  const landedHeard = new WeakSet<object>();
   const town = townSystems(world, {
     cars: quality.cars,
     people: 80,
     benches: parks.pieces.filter((p) => p.kind === 'bench').map(({ x, z, yaw }) => ({ x, z, yaw })),
     night: () => sky.lightsOn,
+    crowd: () => crowdOut,
   });
   const { traffic, control, wildlife, monsters, police, station } = town;
+  /** Where the carolers stand singing by Mill Valley's tree, if they're there (specs/48-seasons.md#people-around-them). */
+  const festiveCarolers = () => {
+    for (const p of traffic.people) if (p.bench?.phase === 'sit' && traffic.benches[p.bench.index]?.carol) return { x: p.x, z: p.z };
+    return null;
+  };
   // Street furniture: streetlights, stop signs, signal poles, and the shops' and garages'
   // signs. All solid; most get knocked flat by a fast car.
   const shops = shopSpots(world);
@@ -447,9 +476,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       on.push({ id: e.id, x: b.position.x, z: b.position.z, mass: e.spec.mass, light: e.spec.kind === 'car' && !!e.spec.bike, size: e.spec.length });
     }
     const holes = bayIce!.holes.length;
-    const { creaking, broke } = iceWatch!.step(dt, weatherHours, on);
+    const { creaking, cracking, broke } = iceWatch!.step(dt, weatherHours, on);
+    // Cracks run as something heavy starts through thin ice; it shatters as it goes.
+    for (const o of cracking) audio.iceCrack(o.id === game.mode || o.id === 'you' ? null : { x: o.x, y: world.waterLevel, z: o.z });
     for (const o of broke) {
-      audio.iceCrack(o.id === game.mode || o.id === 'you' ? null : { x: o.x, y: world.waterLevel, z: o.z });
+      audio.iceBreak(o.id === game.mode || o.id === 'you' ? null : { x: o.x, y: world.waterLevel, z: o.z });
       game.vehicles.find((e) => e.id === o.id)?.physics.body.wake();
     }
     if (creaking.length && elapsed - lastCreak > 2.5) {
@@ -515,6 +546,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   /** Goggles come with your clothes, which a superhero's suit replaces. */
   const goggled = () => hero.look.nvg === 'goggles' && !hero.look.suit;
   game.wearGoggles(goggled());
+  game.wearSnowshoes(hero.look.boots === 'snowshoes' && !hero.look.suit);
   // The story: missions from the town's people, pickups and discoveries, saved as you go.
   const story = new Story(storyMap(world, layout, game.garages, monsters.options.safe), { storage, monsters });
   story.heroName = hero.name;
@@ -584,7 +616,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The jet pack's rack, and the pack on it or set down (specs/43-flight-challenges.md#the-jet-pack).
   const jetpackActors = new JetpackRenderer(app, game);
   const winterGear = new WinterGearRenderer(app, game);
-  const festive = new FestiveRenderer(app, world);
+  const festive = new FestiveRenderer(app, world, furniture.poles);
+  // The festive firs are solid while they stand (winter): their lowest boughs, round the trunk.
+  const withFirs = world.obstacles;
+  world.obstacles = (x, z, r) => {
+    const out = withFirs(x, z, r);
+    if (clock.season === 'winter')
+      for (const t of festiveRules.trees)
+        if (Math.hypot(t.at.x - x, t.at.z - z) < r + t.height) out.push({ x: t.at.x, z: t.at.z, radius: t.height * festiveRules.solid, height: world.terrain.heightAt(t.at.x, t.at.z) + t.height });
+    return out;
+  };
   // Santa's rescue and the delivery rounds (specs/48-seasons.md#santa).
   const santaDry = (x: number, z: number) => world.terrain.heightAt(x, z) > world.waterLevel + 1 && !world.buildingNear(x, z, 3) && !world.roadAt(x, z);
   // The sleigh lies in the open, with no trees within 20 m and a 40 m run clear ahead of it.
@@ -592,17 +633,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const santaActors = new SantaRenderer(app, world, santa);
   let round: DeliveryRound | null = null;
   /** Target houses for a round: lit ones round the towns, a different set each round. */
-  const roundTargets = () => {
-    const lit = world.buildings.flatMap((b, i) => (hasHolidayLights(b, i) && Math.hypot((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2) < 1400 ? [{ x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, i }] : []));
-    const picked: { x: number; z: number }[] = [];
-    let seed = 77 + santa.progress.rounds * 131;
-    for (let k = 0; k < 500 && picked.length < santaRules.targets && lit.length; k++) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const h = lit[seed % lit.length];
-      if (picked.every((p) => Math.hypot(p.x - h.x, p.z - h.z) > 120)) picked.push(h);
-    }
-    return picked;
-  };
+  const litHouses = () => world.buildings.flatMap((b, i) => (hasHolidayLights(b, i) ? [{ x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, base: b.base }] : []));
+  /** The round being flown. */
+  let roundDef: RoundDef | null = null;
   // Hal's snowplow routes, worked out the first time he's asked.
   let plowRoutes: PlowRoute[] | null = null;
   let plowTry: PlowTry | null = null;
@@ -631,7 +664,18 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (clock.season === 'winter' && birchAt && skiRuns && !skiTry && Math.hypot(w.x - birchAt.x, w.z - birchAt.z) <= 3)
       return { label: 'Talk to Birch', run: startRun };
     const a = santa.action(w, clock.season);
-    if (a) return { label: a.label, run: () => game.message(a.run(), 7) };
+    if (a)
+      return {
+        label: a.label,
+        run: () => {
+          // A reindeer you reach snorts and shakes its bells as it falls in behind you.
+          if (a.label === 'Lead the reindeer home') {
+            audio.cue('reindeer', 0.5);
+            audio.cue('bellsShake', 0.4);
+          }
+          game.message(a.run(), 7);
+        },
+      };
     // Hal's snowplow routes (specs/48-seasons.md#the-snowplow).
     const hal = santa.places.hal;
     if (clock.season === 'winter' && !plowTry && Math.hypot(w.x - hal.x, w.z - hal.z) <= santaRules.reach)
@@ -644,16 +688,21 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
           game.message(`Hal: ${route.name}! Take the plow and clear those streets. Par is ${Math.round(route.par / 60)} minutes. The map shows what's left.`, 7);
         },
       };
-    // Ready, after sunset: Santa sends you up with the presents.
-    const c = santa.places.crash;
-    if (clock.season === 'winter' && santa.progress.step === 'ready' && !round && Math.hypot(w.x - c.x - 3, w.z - c.z - 2) <= santaRules.reach && !skyAt(clock.hour, dayOf(clock.season)).daylight)
+    // Ready, after sunset: Santa sends you up with the presents, on the next round he has.
+    const c = santa.home();
+    if (clock.season === 'winter' && santa.progress.step === 'ready' && !round && Math.hypot(w.x - c.x - 3, w.z - c.z - 2) <= santaRules.reach && !skyAt(clock.hour, dayOf(clock.season)).daylight) {
+      const def = nextRound(santa.progress);
       return {
-        label: 'Deliver the presents with Santa',
+        label: `Deliver presents with Santa: ${def.name}`,
         run: () => {
-          round = new DeliveryRound(roundTargets());
-          game.message(`Santa: ${round.targets.length} houses are waiting, marked with stars. Take the sleigh up, and hold Space over them to drop presents!`, 8);
+          roundDef = def;
+          round = new DeliveryRound(roundTargets(def, litHouses(), santa.progress.rounds), def.time);
+          audio.cue('santaLaugh', 0.6);
+          audio.cue('bellsShake', 0.5);
+          game.message(`Santa: ${def.name}! ${round.targets.length} houses are waiting, marked with stars${def.wind ? ', and a storm is blowing, so drop early' : ''}. Take the sleigh up, and hold Space over them to drop presents!`, 8);
         },
       };
+    }
     return null;
   };
   /** Winter's gear racks, placed the first time winter comes. */
@@ -780,6 +829,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     story.heroName = hero.name;
     game.hero = hero.look.suit ?? null;
     game.wearGoggles(goggled());
+    game.wearSnowshoes(hero.look.boots === 'snowshoes' && !hero.look.suit);
     dress();
     saveHero(storage, hero);
     lobby.lookChanged();
@@ -1572,7 +1622,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       if (what === 'step') rig.shake.footfall(Math.hypot(d.x - game.active.x, d.z - game.active.z));
     };
   /** The seat you were in last frame: getting in or out sounds its doors and engine. */
-  let lastSeat: { mode: string; door: boolean; engine: boolean } | null = null;
+  let lastSeat: { mode: string; door: boolean; engine: boolean; kick: boolean } | null = null;
   const listen = (eye: Vec3, dt: number) => {
     const c = game.current;
     // Getting in or out (specs/10-sound.md#your-vehicle): a car's doors (not a bike's), and the
@@ -1580,7 +1630,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const seatSpec = game.mode === 'passenger' ? (game.passenger ? specs[game.passenger.model] : undefined) : game.mode !== 'foot' ? c?.spec : undefined;
     const seat =
       seatSpec?.kind === 'car'
-        ? { mode: game.mode, door: !seatSpec.bike, engine: game.mode !== 'passenger' && seatSpec.bike !== 'bicycle' }
+        ? { mode: game.mode, door: !seatSpec.bike && seatSpec.style !== 'snowmobile', engine: game.mode !== 'passenger' && seatSpec.bike !== 'bicycle', kick: seatSpec.style === 'dirtBike' || seatSpec.style === 'snowmobile' }
         : null;
     if ((seat?.mode ?? null) !== (lastSeat?.mode ?? null)) {
       if (lastSeat) audio.getOut(lastSeat);
@@ -1770,6 +1820,23 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     audio.jetpackAt(jet?.at ?? null, jet?.burn ?? 0);
     state.fire = fire;
+    // Winter (specs/48-seasons.md#sound): skis and skates gliding, tires in snow, the plow's blade,
+    // and the crowds murmuring round the trees; the carolers' handbells by Mill Valley's.
+    void audio.setSeason(clock.season);
+    if (clock.season === 'winter') {
+      const st = game.mode === 'foot' ? game.walker.stance : null;
+      const nearTree = Math.min(...festiveRules.trees.map((t) => Math.hypot(t.at.x - eye.x, t.at.z - eye.z)));
+      state.winter = {
+        stance: st ? { gear: st.gear, speed: Math.hypot(game.walker.slide?.vx ?? 0, game.walker.slide?.vz ?? 0), scrub: st.scrub } : undefined,
+        snow: game.mode !== 'foot' ? game.snow : null,
+        plowing: plowing,
+        crowd: crowdOut ? Math.max(0, 1 - nearTree / 80) : 0,
+        // Reindeer trotting after you, their collar bells jingling.
+        reindeer: [...santa.herd.values()].reduce((sum, f) => sum + Math.min(1, f.speed / 6), 0) / 3,
+      };
+      const carolers = crowdOut && nearTree < 90 ? festiveCarolers() : null;
+      if (carolers) void audio.carol({ x: carolers.x, y: world.terrain.heightAt(carolers.x, carolers.z) + 1.4, z: carolers.z });
+    }
     // The ambience: birds or crickets, the town's hum and the surf, by where you hear from
     // (specs/10-sound.md#ambience).
     const around = surroundingsAt(eye, { height: (x, z) => world.terrain.heightAt(x, z), waterLevel: world.waterLevel, exposure: (x, z) => exposureAt(ocean, x, z), cars: traffic.cars });
@@ -1876,15 +1943,29 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
           audio.stroke();
         }
       }
-      // A tap per step.
-      if (!ridden && !game.paused && !w.airborne && !w.tumble && !w.swimming && w.speed > 0.5) {
+      // A tap per step; on skis or skates the glide plays instead (below).
+      if (!ridden && !game.paused && !w.airborne && !w.tumble && !w.swimming && w.speed > 0.5 && !w.stance) {
         stepDistance += w.speed * dt;
         const stride = w.speed > 5 ? 1.15 : 0.75;
         if (stepDistance >= stride) {
           stepDistance = 0;
-          audio.step(w.speed > 5, game.surface, null, game.snow);
+          audio.step(w.speed > 5, game.surface, null, game.snow, game.gear?.kind === 'snowshoes' || game.snowshoes);
         }
       }
+      // Winter's cues (specs/48-seasons.md#sound): a hard carve's spray, a skate's push and stop.
+      const st = !game.paused && !w.tumble ? w.stance : null;
+      if (st?.gear === 'skis' && st.scrub > 8 && game.time - lastSkiCue > 0.9) {
+        lastSkiCue = game.time;
+        audio.cue('skiTurn', Math.min(0.6, 0.2 + st.scrub * 0.02));
+      }
+      if (st?.gear === 'skates') {
+        if (st.push > 0 && game.time - lastSkiCue > 0.7) {
+          lastSkiCue = game.time;
+          audio.cue('skatePush', 0.35);
+        }
+        if (st.brake && !wasStopping && w.speed > 3) audio.cue('skateStop', 0.45);
+      }
+      wasStopping = !!st?.brake;
     }
     // Leaves brushing past in a bush, on foot or on wheels.
     if (state.mode !== 'plane') {
@@ -1907,6 +1988,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (game.crashSpeed > 5 && game.time - lastThump > 0.3) {
       lastThump = game.time;
       audio.thump(game.crashSpeed);
+      // The plow's blade clanging into a curb or a car.
+      if (game.current?.model === 'plow') audio.cue('plowClunk', Math.min(0.8, 0.3 + game.crashSpeed * 0.03));
       rig.shake.crash(game.impact);
     }
     // Crashes where they happen: each with its choice of recordings, sent so others hear it the same.
@@ -2187,6 +2270,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const pack = game.mode === 'foot' && game.jetpack?.worn ? game.jetpack.pack : null;
     walker.jetpack = pack ? { thrust: pack.thrust / jetpackRules.full, pitch: pack.pitch, roll: pack.roll, flying: Boolean(game.walker.jet) } : null;
     walker.gliding = game.mode === 'foot' && Boolean(game.walker.glide);
+    walker.feet = game.mode === 'foot' ? (game.gear?.kind ?? null) : null;
     walker.crouch = game.mode === 'foot' ? (game.walker.sneaking ? 0.6 : Math.min(1, game.walker.crouch ?? 0)) : 0;
     const mount = game.mode === 'foot' && game.horses?.riding ? (horseActors?.saddle(game.horses.riding.id) ?? null) : null;
     walker.lifting = game.held !== null || game.carrying !== null;
@@ -2266,6 +2350,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       app.scene.ambientLight = new Color(...(sky.ambient.map((v) => v + flash * 0.9) as [number, number, number]));
     }
     app.scene.fog.color = fogColor;
+    // A band of the fog's color low on the sky fades the horizon, more in haze, rain and snow (specs/35-graphics.md#distance-haze).
+    scenery.setSkyHaze(fogColor, under ? 0 : skyHazeStrength(weather.haze, falling()));
     camera.camera!.clearColor = fogColor;
     // Haze and rain hide the stars and the moon.
     nightSky.update(eye, clock.hour, under ? 0 : sky.stars * (1 - weather.haze * 0.9) * (1 - falling()), fogColor, dayOf(clock.season));
@@ -2302,7 +2388,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     // Snowmobiles come out in winter and go home in summer (but not from under you).
     // So does the snowplow, by the Westamerica Bank.
-    if (winter && !sledsOut && !game.shared) {
+    // In a shared town too: every device parks the same ones, and the server's claims move them (specs/48-seasons.md#snowmobiles).
+    if (winter && !sledsOut) {
       sledsOut = true;
       for (const s of (sledSpots ??= [...snowmobileSpots(world), ...[plowSpot(world)].filter((s) => s !== null)])) game.parkExtra(s);
     } else if (!winter && sledsOut) {
@@ -2311,14 +2398,41 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     // The plow's blade clears the road cells under it (specs/48-seasons.md#the-snowplow).
     const plow = game.current?.model === 'plow' && game.mode === game.current.id ? game.current : null;
+    plowing = 0;
     if (plow && world.snow > 0) {
       const p = plow.physics;
       const spec = plow.spec as CarSpec;
       const blade = p.toWorld(new V3(0, 0, -spec.wheelbase / 2 - spec.cgBehind - spec.frontOverhang + 0.3));
+      const under = world.snowAt?.(blade.x, blade.z, world.ground(blade.x, blade.z, blade.y + 2).surface);
+      if (Math.abs(p.speed) > plowRules.moving && under && under.depth > 0.02) plowing = Math.min(1, under.depth * 5);
       if (lastBlade && Math.abs(p.speed) > plowRules.moving && Math.hypot(blade.x - lastBlade.x, blade.z - lastBlade.z) < 20)
         plowed.plow(lastBlade.x, lastBlade.z, blade.x, blade.z, plowRules.width, weatherHours, (x, z) => !!world.roadAt(x, z));
       lastBlade = { x: blade.x, z: blade.z };
-    } else lastBlade = null;
+      // In a shared town, everyone's streets clear (specs/48-seasons.md#snow-on-the-roads): a stroke every 4 m, sent once a second.
+      if (lobby.client?.status === 'open' && Math.abs(p.speed) > plowRules.moving) {
+        if (!plowFrom) plowFrom = { x: blade.x, z: blade.z };
+        else if (Math.hypot(blade.x - plowFrom.x, blade.z - plowFrom.z) >= 4) {
+          const r = (v: number) => Math.round(v * 10) / 10;
+          plowOut.push([r(plowFrom.x), r(plowFrom.z), r(blade.x), r(blade.z), Math.round(weatherHours * 100) / 100]);
+          plowFrom = { x: blade.x, z: blade.z };
+        }
+      }
+    } else {
+      lastBlade = null;
+      plowFrom = null;
+    }
+    if (plowOut.length && (game.time - plowSent >= 1 || plowOut.length >= plowBatch)) {
+      plowSent = game.time;
+      lobby.client?.send({ t: 'plow', list: plowOut.splice(0, plowBatch) });
+    }
+    // Streets others plowed.
+    const plowClient = lobby.client;
+    if (plowClient !== plowHeard.client) plowHeard = { client: plowClient, read: 0 };
+    if (plowClient && world.snow > 0)
+      for (; plowHeard.read < plowClient.plowed.length; plowHeard.read++) {
+        const k = plowClient.plowed[plowHeard.read];
+        plowed.plow(k[0], k[1], k[2], k[3], plowRules.width, k[4], (x, z) => !!world.roadAt(x, z));
+      }
     if (!game.paused) {
       wetness.step(dt, weather.rain);
       // The rain wets the ground the tires grip as well as the roads' look; in winter bare ground is always damp.
@@ -2346,6 +2460,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       sky: sky.horizon,
       fogColor: [fogColor.r, fogColor.g, fogColor.b],
       fog: [app.scene.fog.start, app.scene.fog.end],
+      doubleGamma: post.active,
     });
     sea.update(dt, eye, 150);
     snowfall.update({
@@ -2371,21 +2486,84 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     jetpackActors.update();
     winterGear.update();
     festive.update(clock.season, clock.hour);
+    crowdOut = crowdOpen(clock.season, clock.hour);
     // The sleigh waits by the crash once its runners are on; a delivery round drops presents from it.
     const sleigh = game.vehicles.find((e) => e.model === 'sleigh');
-    if (winter && santa.progress.step === 'ready' && !sleigh && !game.shared) {
+    const sleighHome = santa.home();
+    if (winter && santa.progress.step === 'ready' && !sleigh) game.parkExtra({ id: 'sleigh', model: 'sleigh', x: sleighHome.x - 4, z: sleighHome.z + 6, yaw: 0.6 });
+    else if (sleigh && game.mode !== sleigh.id && (!winter || (!round && Math.hypot(sleigh.physics.body.position.x - sleighHome.x, sleigh.physics.body.position.z - sleighHome.z) > 60 && game.active && Math.hypot(game.active.x - sleigh.physics.body.position.x, game.active.z - sleigh.physics.body.position.z) > 150)))
+      // Out of season, or left out after a round once you've walked away: it flies home.
+      game.dropVehicle(sleigh);
+    // Reindeer you've found follow you back to the sleigh, snorting and mewing now and then.
+    if (winter && santa.herd.size && !game.paused) {
+      const herded = santa.herd.size;
+      const said = santa.step(dt, game.active, game.mode !== 'foot');
+      if (said) game.message(said, 6);
+      if (santa.herd.size < herded) audio.cue('bellsShake', 0.5);
+    }
+    if (winter && !game.paused && game.time >= nextReindeer) {
+      // The nearest reindeer within 40 m: following you, waiting by the sleigh, or out where it bolted.
+      const a = game.active;
+      const home = santa.home();
+      const deer = [
+        ...santa.herd.values(),
+        ...(santa.progress.found.length && !game.vehicles.some((e) => e.model === 'sleigh' && e.id === game.mode) ? [{ x: home.x - 6, z: home.z - 6 }] : []),
+        ...(santa.progress.step === 'reindeer' ? santa.missing() : []),
+      ].sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z))[0];
+      nextReindeer = game.time + (santa.herd.size ? 4 : 8) + hash01('reindeer', Math.round(game.time)) * 6;
+      if (deer && Math.hypot(deer.x - a.x, deer.z - a.z) < 40) audio.cue('reindeer', 0.45, { x: deer.x, y: world.terrain.heightAt(deer.x, deer.z) + 1.2, z: deer.z });
+    }
+    // The reindeer's bells shake as the sleigh lifts off and lands; Santa laughs at each step of the rescue.
+    const up = !!sleigh && game.mode === sleigh.id && game.plane?.airborne === true;
+    if (up !== sleighUp) {
+      audio.cue('bellsShake', 0.5);
+      if (up) audio.cue('reindeer', 0.4);
+    }
+    sleighUp = up;
+    if (santaStep && santa.progress.step !== santaStep) {
       const c = santa.places.crash;
-      game.parkExtra({ id: 'sleigh', model: 'sleigh', x: c.x - 4, z: c.z + 6, yaw: 0.6 });
-    } else if (!winter && sleigh && game.mode !== sleigh.id) game.dropVehicle(sleigh);
+      audio.cue('santaLaugh', 0.6, { x: c.x, y: world.terrain.heightAt(c.x, c.z) + 1.5, z: c.z });
+    }
+    santaStep = santa.progress.step;
+    // The trees' lights coming on draw a cheer from the crowd, if you're there to hear it.
+    const lit = festiveLights(clock.season, clock.hour).lit;
+    if (lit && !treesLit)
+      for (const t of festiveRules.trees) {
+        const at = { x: t.at.x, y: world.terrain.heightAt(t.at.x, t.at.z) + 2, z: t.at.z };
+        audio.cue('crowdCheer', 0.6, at);
+        audio.cue('bellsShake', 0.45, at);
+      }
+    treesLit = lit;
+    if (!round) presentsOut = housesReached = 0;
     if (round && !game.paused) {
       const riding = sleigh && game.mode === sleigh.id ? sleigh.physics.body : null;
       round.drop(dt, !!riding && game.plane?.airborne === true && keys.has('Space'), riding ? riding.position : { x: 0, y: 0, z: 0 }, riding ? riding.velocity : { x: 0, y: 0, z: 0 });
-      round.step(dt, (x, z, y) => world.ground(x, z, y).y, windDrift(weather.wind, weather.direction));
+      // The storm round blows hard, gusting.
+      const gale = roundDef?.wind ? roundDef.wind * (0.8 + 0.3 * Math.sin(game.time * 0.7)) : 0;
+      round.step(dt, (x, z, y) => world.ground(x, z, y).y, windDrift(Math.max(weather.wind, gale), weather.direction));
+      // Presents whooshing off the back, thumping down, and Santa's laugh for each house reached.
+      if (round.presents.length > presentsOut && round.presents.length % 2 === 0) audio.cue('presentDrop', 0.3);
+      presentsOut = round.presents.length;
+      for (const p of round.presents)
+        if (p.landed && !landedHeard.has(p)) {
+          landedHeard.add(p);
+          audio.cue('presentLand', 0.5, { x: p.x, y: p.y, z: p.z });
+        }
+      const reached = round.reached.filter(Boolean).length;
+      if (reached > housesReached) audio.cue('santaLaugh', 0.55);
+      housesReached = reached;
       if (round.done) {
         const score = round.score();
-        santa.finishRound(score);
-        game.message(`Presents delivered: ${round.reached.filter(Boolean).length} of ${round.targets.length} houses · ${score} points${score >= 90 ? ' · gold!' : score >= 70 ? ' · silver' : score >= 50 ? ' · bronze' : ''}`, 8);
+        const first = santa.progress.rounds === 0;
+        const was = nextRound(santa.progress);
+        santa.finishRound(score, roundDef?.id ?? 'millValley');
+        const opened = deliveryRounds.find((d) => d.id !== was.id && roundUnlocked(santa.progress, d.id) && santa.progress.bests[d.id] === undefined);
+        game.message(
+          `Presents delivered: ${round.reached.filter(Boolean).length} of ${round.targets.length} houses · ${score} points${score >= 90 ? ' · gold!' : score >= 70 ? ' · silver' : score >= 50 ? ' · bronze' : ''}${opened ? ` · Next: ${opened.name}` : ''}${first ? ' · The sleigh waits at Pantoll now' : ''}`,
+          9,
+        );
         round = null;
+        roundDef = null;
       }
     }
     santaActors.update(dt, clock.season, camera.getPosition(), !!game.vehicles.find((e) => e.model === 'sleigh'), round);

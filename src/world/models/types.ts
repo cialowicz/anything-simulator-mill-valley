@@ -126,7 +126,8 @@ export interface PersonLook {
   bag?: 'none' | 'backpack';
   /** Army gear (specs/16-character.md#army-gear). Camouflage replaces the clothes' colors. */
   camo?: 'none' | 'woodland' | 'desert' | 'snow';
-  boots?: 'none' | 'army';
+  /** Shoes (none), army boots, or snowshoes strapped under the shoes. */
+  boots?: 'none' | 'army' | 'snowshoes';
   belt?: 'none' | 'army';
   helmet?: 'none' | 'army';
   /** Night vision goggles; `nvgDown` while they're over the eyes (set as you play, not saved). */

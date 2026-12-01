@@ -31,6 +31,8 @@ Low has no shadow map, so without something else everything would seem to float.
 ## Distance haze
 
 - Far terrain and buildings fade toward a hazy sky blue, more the farther away, so ridges stand in layers. By day the haze is bluer than the horizon color; at dusk and night it matches the sky. The marine layer and storms still close in as before.
+- **The horizon fades** into the sky rather than meeting it in a hard line: a band low on the sky dome in the fog's color, opaque from below the horizon to just above it (where the fogged sea meets the sky from any height) and eased out by 24° up. It always shows at least 45%, more in haze (0.6 × haze) and with rain or snow falling (0.5 × how hard), at most 95% (`skyHazeStrength` in `src/gameplay/graphics.ts`). Under water it's off.
+- **Far water fogs like the land.** On High the camera frame encodes the frame for the screen after the water has already encoded itself, so the water aims its fog lower there to come out the scene's fog color; and fully fogged water is opaque. Before, patches of far water (where no seabed is drawn under them) showed as bright white shapes in the fog. The water's own colors were tuned by eye as they come out on High and are unchanged.
 
 ## Ultra: everything in view
 

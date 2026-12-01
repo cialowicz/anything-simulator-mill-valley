@@ -82,6 +82,19 @@ describe('skating', () => {
   });
 });
 
+describe('a rack beside someone to talk to', () => {
+  it('gives you the gear when you stand nearer the rack than the person', () => {
+    const game = onIce(null);
+    const w = game.walker;
+    game.gearRacks = [{ kind: 'skis', name: 'Here', x: w.x + 1, z: w.z, yaw: 0 }];
+    let distance = 2;
+    game.story = { talkable: () => ({ id: 'wren', name: 'Wren', distance }) } as unknown as Simulation['story'];
+    expect(game.eAction()?.kind).toBe('gear');
+    distance = 0.6;
+    expect(game.eAction()?.kind).toBe('talk');
+  });
+});
+
 describe('on ice without skates', () => {
   it('speeds you up and slows you down slowly, and a hard turn at a run knocks you over', () => {
     const game = onIce(null);

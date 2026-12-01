@@ -34,6 +34,10 @@
 //   fire/                          a vehicle burning
 //   impact/                        ricochets, and a body landing hard
 //   horse/                         a horse trotting, whinnying and snorting
+//   pixabay/                       also winter's footsteps in snow (dragon-studio-…, audiopapkin-…)
+//   winter/                        winter's sounds (specs/48-seasons.md#sound): footsteps in snow,
+//                                  on ice and in snowshoes, skis, skates, ice cracking, the plow,
+//                                  sleigh bells, Santa, presents, a crowd, and rolling on snow
 //
 // Name some sounds after <sources> to rebuild only the ones that start with those names.
 import { execFileSync } from 'node:child_process';
@@ -126,6 +130,8 @@ const sounds = [
   // A big-cammed V8 (a Dodge Charger's, karlosdearma on Pixabay) loping at a 720 RPM idle, the
   // speedboat's at idle: 2.0 s is twelve turns of its 166.7 ms cycle.
   { out: 'loop-v8-idle', src: 'v8/karlosdearma-motor-v8-dodge-charger-243223.mp3', at: 6.5, length: 2.0, rate: other, loop: true },
+  // The dirt bike running steadily, firing about 63 times a second.
+  { out: 'loop-dirt-bike', src: 'pixabay/orationstudios-engine-start-rev-run-and-stop-127918.mp3', at: 17.0, length: 3.0, rate: other, loop: true },
   // An M1 Abrams idling, from a US Army video: the gas turbine's whine.
   { out: 'loop-turbine', src: 'military/fs169743_m1_abrams_engine_and_shot.mp3', at: 0.05, length: 1.8, rate: other, loop: true },
   // Townspeople: hit, and startled by a vehicle.
@@ -210,6 +216,9 @@ const sounds = [
   { out: 'engine-start-1', src: 'car/fs50898_car_ignition_engine_starting.mp3', at: 0, length: 1.6, rate: other },
   { out: 'engine-start-2', src: 'car/fs138099_car_start.mp3', at: 0.3, length: 1.6, rate: other },
   { out: 'engine-off-1', src: 'car/fs384412_turning_off_engine.mp3', at: 0, length: 1.1, rate: other },
+  // A dirt bike (Pixabay, orationstudios): kicked into life, and winding down.
+  { out: 'bike-start-1', src: 'pixabay/orationstudios-engine-start-rev-run-and-stop-127918.mp3', at: 0.5, length: 1.95, rate: other },
+  { out: 'bike-stop-1', src: 'pixabay/orationstudios-engine-start-rev-run-and-stop-127918.mp3', at: 61.0, length: 1.95, rate: other },
   // A vehicle burning (florianreichelt's car on fire), looped, played where the nearest fire is.
   { out: 'loop-fire', src: 'fire/fs563765_fire_auto_car_on_fire.mp3', at: 11, length: 6, rate: other, loop: true },
   // Bullets striking (specs/10-sound.md#impacts): ricochets (aust_paul, cedarstudios), and a body
@@ -240,10 +249,69 @@ const sounds = [
   { out: 'snort-2', src: 'horse/fs538697_horse_snort.mp3', at: 5.1, length: 0.55, rate: other },
   { out: 'snort-3', src: 'horse/fs538697_horse_snort.mp3', at: 7.8, length: 0.7, rate: other },
   { out: 'snort-4', src: 'horse/fs475483_horse_snort_3.mp3', at: 0, length: 0.45, rate: other },
+  // Winter (specs/48-seasons.md#sound), all CC0 from Freesound, loaded only in winter. Footsteps:
+  // in powder, xkeril's clean walk on snow; on packed snow, mshahen's hard crunchy snow; on ice,
+  // Oscar de Ávila's steps on the ice; in snowshoes, bruno.auzet's. Each its strongest separate
+  // steps, cut before the next lands.
+  // Walking in powder, running in snow and on packed snow: Pixabay recordings the user picked by ear
+  // (dragon-studio's footsteps in the snow and fast footsteps on snow, audiopapkin's running on snow).
+  ...[3.75, 5.53, 6.09, 8.4, 9.2, 9.99].map((t, i) => ({ out: `step-snow-${i + 1}`, src: 'pixabay/dragon-studio-footsteps-in-the-snow-499652.mp3', at: t - 0.03, length: 0.4, rate: other })),
+  ...[2.13, 4.79, 5.16, 11.94, 12.33, 16.5].map((t, i) => ({ out: `step-snow-run-${i + 1}`, src: 'pixabay/audiopapkin-running-on-snow-295851.mp3', at: t - 0.03, length: 0.32, rate: other })),
+  ...[1.59, 2.58, 3.59, 4.58, 5.58, 7.59].map((t, i) => ({ out: `step-packed-${i + 1}`, src: 'pixabay/dragon-studio-fast-footsteps-on-snow-335509.mp3', at: t - 0.03, length: 0.35, rate: other })),
+  ...[5.98, 7.77, 8.67, 17.83].map((t, i) => ({ out: `step-ice-${i + 1}`, src: 'pixabay/irhouen-ice-and-mud-619090.mp3', at: t - 0.03, length: 0.3, rate: other })),
+  ...[0.16, 1.56, 19.0, 42.68].map((t, i) => ({ out: `snowshoe-${i + 1}`, src: 'winter/fs558554_snowshoes_steps.mp3', at: t - 0.03, length: 0.45, rate: other })),
+  // Skis: three carved turns from Lydmakeren's point-of-view run down a groomed slope, and its
+  // steady running between turns, looped.
+  ...[109.9, 122.0, 185.6].map((t, i) => ({ out: `ski-turn-${i + 1}`, src: 'winter/fs567839_alpine_ski_pov.mp3', at: t, length: 1.2, rate: other })),
+  { out: 'loop-ski-glide', src: 'winter/fs567839_alpine_ski_pov.mp3', at: 165.2, length: 3, rate: other, loop: true },
+  // Skates: Rehanjo's strides (pushes), a skid from splodge123's solo skating and one of TRP's ice
+  // scrapes (stops), and a long edge of splodge123's, looped (gliding).
+  ...[0.05, 1.55, 3.2, 4.7].map((t, i) => ({ out: `skate-push-${i + 1}`, src: 'winter/fs593623_skates_on_ice.mp3', at: t, length: 0.6, rate: other })),
+  { out: 'skate-stop-1', src: 'winter/fs249833_skate_fx.mp3', at: 30.15, length: 1.0, rate: other },
+  { out: 'skate-stop-2', src: 'winter/fs570990_ice_scrapes_skating_foley.mp3', at: 1.45, length: 1.0, rate: other },
+  { out: 'loop-skate-glide', src: 'pixabay/vadim_makes_sound-ice-skating-on-frozen-lake-loop-632005.mp3', at: 4.6, length: 3.0, rate: other, loop: true },
+  // Thin ice breaking (timbreknight, ecfike, j_p_higgins), and a frozen lake's low booms as it
+  // freezes (toban), the warning under your weight.
+  // Ice cracking and shattering, and steps on an icy crust (Pixabay: mollyroselee, dragon-studio, irhouen).
+  { out: 'ice-crack-1', src: 'pixabay/mollyroselee-sound-of-ice-cracking-426894.mp3', at: 0, length: 1.5, rate: other },
+  { out: 'ice-crack-2', src: 'pixabay/mollyroselee-sound-of-ice-cracking-426894.mp3', at: 1.9, length: 1.3, rate: other },
+  { out: 'ice-crack-3', src: 'pixabay/mollyroselee-sound-of-ice-cracking-426894.mp3', at: 3.2, length: 1.5, rate: other },
+  { out: 'ice-break-1', src: 'pixabay/dragon-studio-shattering-ice-454251.mp3', at: 0, length: 1.95, rate: other },
+  ...[25.94, 85.35, 118.85].map((t, i) => ({ out: `ice-creak-${i + 1}`, src: 'winter/fs613571_frozen_lake_freezing_again.mp3', at: t - 0.03, length: 1.9, rate: other })),
+  // The plow: a heavy metal object hitting the ground (Tim_Verberne) for the blade on a curb, and
+  // a grader scraping snow off a street (SoundsLikeYukon), at its nearest, looped.
+  ...[3.38, 6.14].map((t, i) => ({ out: `plow-clunk-${i + 1}`, src: 'winter/fs537752_metal_object_dropping.mp3', at: t, length: 0.8, rate: other })),
+  { out: 'loop-plow-scrape', src: 'pixabay/freesound_community-snowplow-56786.mp3', at: 70, length: 3, rate: other, loop: true },
+  // Rolling on packed snow: a small wagon pulled along a snowy trail (SoundsLikeYukon), looped.
+  // A car on frosted snow (Robinhood76, CC BY-NC 4.0): its crunchiest stretch, least engine.
+  { out: 'loop-tires-snow', src: 'winter/fs245080_car_driving_frosted_snow.mp3', at: 4.2, length: 3, rate: other, loop: true },
+  // The carolers' songs, played through: easing in and out over `fade` s.
+  { out: 'song-carol-1', src: 'winter/fs835761_we_wish_you_a_merry_christmas.mp3', at: 0, length: 27.7, rate: other, fade: 1 },
+  { out: 'song-carol-2', src: 'winter/fs32366_salvation_army_carol.mp3', at: 19.5, length: 37, rate: other, fade: 1.5 },
+  // Sleigh bells: Zott820's shakes (the reindeer starting and stopping), and RedHatCreator's at
+  // 120 bpm, looped over six beats (running).
+  // Low jingle bells (Pixabay, irhouen): shaken, and jingling as the reindeer trot.
+  ...[0.19, 2.76, 5.07].map((t, i) => ({ out: `bells-shake-${i + 1}`, src: 'pixabay/irhouen-low-jingle-bells-189728.mp3', at: t - 0.03, length: 1.4, rate: other })),
+  { out: 'loop-bells-trot', src: 'pixabay/irhouen-low-jingle-bells-189728.mp3', at: 20, length: 3, rate: other, loop: true },
+  // The reindeer (Pixabay): dragon-studio's deer snort, at three pitches, and freesound_community's deer mewing.
+  ...[1, 0.92, 1.08].map((pitch, i) => ({ out: `reindeer-${i + 1}`, src: 'pixabay/dragon-studio-deer-snort-472365.mp3', at: 0.3, length: 0.9, rate: other, pitch })),
+  ...[2.91, 5.33, 7.59, 9.37].map((t, i) => ({ out: `reindeer-${i + 4}`, src: 'pixabay/freesound_community-deer-meewing-01-31634.mp3', at: t - 0.03, length: 0.9, rate: other })),
+  { out: 'loop-bells-run', src: 'winter/fs565416_sleighbells_120bpm.mp3', at: 5, length: 3, rate: other, loop: true },
+  // Santa's "ho ho ho" (Cloud-10, metaepitome, sovy), each without its "Merry Christmas".
+  { out: 'santa-laugh-1', src: 'winter/fs536245_ho_ho_ho_merry_christmas.mp3', at: 1.2, length: 1.75, rate: other },
+  { out: 'santa-laugh-2', src: 'winter/fs331333_santa_ho_ho_ho.mp3', at: 2.0, length: 1.95, rate: other },
+  { out: 'santa-laugh-3', src: 'winter/fs172302_ho_ho_hooo.mp3', at: 0.05, length: 1.3, rate: other },
+  // Presents: Nakhas's tiny whooshes (dropped) and Elements-Library's hard impacts on snow (landing).
+  ...[0.1, 1.1, 2.1].map((t, i) => ({ out: `present-drop-${i + 1}`, src: 'winter/fs569258_whoosh_tiny.mp3', at: t, length: 0.5, rate: other })),
+  ...[3.42, 10.3, 17.95, 19.66].map((t, i) => ({ out: `present-land-${i + 1}`, src: 'winter/fs683789_hard_impact_on_snow.mp3', at: t, length: 0.4, rate: other })),
+  // Around the trees: a small crowd cheering (Nox_Sound) when one lights, and an outdoor
+  // festival crowd's calm murmur (kyles), looped.
+  { out: 'crowd-cheer-1', src: 'winter/fs752709_crowd_small_applause_cheer.mp3', at: 0, length: 1.95, rate: other },
+  { out: 'loop-amb-crowd-murmur', src: 'winter/fs405308_outdoor_festival_crowd.mp3', at: 1, length: 10, rate: other, loop: true },
 ];
 
 /** Cuts a sound from just before its onset, fades it in and out, and levels its peak to -1 dBFS. */
-export function cut(x, rate, at, length) {
+export function cut(x, rate, at, length, fade) {
   const from = Math.min(x.length - 1, Math.round(at * rate));
   const window = x.subarray(from, Math.min(x.length, from + rate));
   const peak = window.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
@@ -251,8 +319,9 @@ export function cut(x, rate, at, length) {
   const onset = from + window.findIndex((v) => Math.abs(v) > 0.08 * peak);
   const start = Math.max(0, onset - Math.round(0.002 * rate));
   const out = x.slice(start, Math.min(x.length, start + Math.round(length * rate)));
-  const fadeIn = Math.round(0.001 * rate);
-  const fadeOut = Math.round(out.length * 0.4);
+  // A song eases in and out over `fade` s; a one-shot fades over its last 40%.
+  const fadeIn = Math.round((fade ?? 0.001) * rate);
+  const fadeOut = Math.round(fade ? fade * rate : out.length * 0.4);
   for (let i = 0; i < out.length; i++) {
     if (i < fadeIn) out[i] *= i / fadeIn;
     const left = out.length - i;
@@ -309,7 +378,7 @@ try {
     // Decoding at a higher rate than it plays lowers the pitch.
     execFileSync('afconvert', ['-f', 'WAVE', '-d', `LEF32@${Math.round(s.rate / (s.pitch ?? 1))}`, join(sources, s.src), decoded]);
     const { samples, rate } = readWav(readFileSync(decoded));
-    const sound = s.loop ? loop(samples, rate, s.at, s.length) : cut(samples, rate, s.at, s.length);
+    const sound = s.loop ? loop(samples, rate, s.at, s.length) : cut(samples, rate, s.at, s.length, s.fade);
     const wav = writeWav(sound, s.rate);
     writeFileSync(new URL(`../sound-masters/${s.out}.wav`, import.meta.url), wav);
     total += wav.length;

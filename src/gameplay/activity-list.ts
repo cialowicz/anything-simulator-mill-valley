@@ -14,7 +14,7 @@ import { missionOrder } from './missions';
 import { characterIds, missionTitles, stepIds, storyRules, type Story } from './story';
 import { specs } from './vehicles';
 import { gearRacks } from './winter-gear';
-import type { SantaQuest } from './santa';
+import { deliveryRounds, roundUnlocked, type SantaQuest } from './santa';
 
 export type SectionId = 'story' | 'park' | 'flight' | 'boats' | 'trials' | 'jobs' | 'town';
 
@@ -99,7 +99,7 @@ interface Sources {
   /** Mesozoic Mountain's story and extras, where the map has the park. */
   park?: ParkProgress;
   /** Santa's rescue (specs/48-seasons.md#santa), in winter. */
-  santa?: Pick<SantaQuest, 'progress' | 'places'>;
+  santa?: Pick<SantaQuest, 'progress' | 'places' | 'home'>;
   /** Birch's ski runs (specs/48-seasons.md#skiing): where he stands, and your bests. */
   ski?: { birch: Point; bests: Record<string, number> };
   /** Hal's snowplow routes (specs/48-seasons.md#the-snowplow): where he stands, and your bests. */
@@ -412,6 +412,24 @@ export function activityList({ world, layout, activities, story, objective, plan
       button: go,
       go: () => facing({ x: j.x + 2, z: j.z }, j),
     });
+    // The delivery rounds, from Santa by his sleigh after dark, each opened by a bronze in the one before.
+    for (const [k, d] of deliveryRounds.entries())
+      gearRows.push({
+        id: `santa-${d.id}`,
+        name: `Presents: ${d.name} · Santa`,
+        status: () => {
+          if (activities.season !== 'winter') return 'Winter';
+          if (santa.progress.step !== 'ready') return "After Santa's rescue";
+          if (!roundUnlocked(santa.progress, d.id)) return `Bronze in ${deliveryRounds[k - 1].name} first`;
+          const best = santa.progress.bests[d.id];
+          return best === undefined ? 'Not flown · after dark' : `Best ${best}${best >= 90 ? ' · gold' : best >= 70 ? ' · silver' : best >= 50 ? ' · bronze' : ''}`;
+        },
+        button: go,
+        go: () => {
+          const h = santa.home();
+          return facing({ x: h.x + 3, z: h.z + 4 }, h);
+        },
+      });
   }
 
   // Hal's snowplow routes, from beside the plow downtown.
