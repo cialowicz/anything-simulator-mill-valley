@@ -3,9 +3,9 @@
 // Gunshots, bursts, bat hits, crashes and footsteps are CC0 recordings (samples.ts), with
 // synthesized stand-ins until they load.
 import { hash01, seeded } from '../net/objects';
-import { mixFor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
+import { mixFor, airCutoff, airFloor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
 import { Picker, ambience, fireLoop, loops, chosen, pitchFor, samples, stepsOn, type AmbienceName, type LoopName, type SampleName } from './samples';
-import { impulse, toListener, type Vec } from './spatial';
+import { doppler, impulse, toListener, type Heard, type Vec } from './spatial';
 import { crashLayers, dinoVoice, monsterCall, type Voice } from './events';
 import { shotHeard } from './remote-sound';
 import { calibrationFile, encoded, measureDelay, trimRange } from './encoded';
@@ -30,6 +30,18 @@ function headPanner(ctx: AudioContext) {
   panner.rolloffFactor = 0;
   return panner;
 }
+
+/** A low-pass for the air between a sound and the listener (see airCutoff), without a resonant peak. */
+function airFilter(ctx: AudioContext, cutoff: number) {
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = cutoff;
+  f.Q.value = Math.SQRT1_2;
+  return f;
+}
+
+/** Still: no velocity. */
+const still: Vec = { x: 0, y: 0, z: 0 };
 
 function placePanner(panner: PannerNode, p: Vec, t: number, glide = smooth) {
   if (panner.positionX) {
@@ -154,24 +166,28 @@ export class SoundSystem {
   private seekerTone!: { osc: OscillatorNode; gain: GainNode };
   /** The hang glider's variometer: a sine tone, gated on and off by a square wave at the beep rate. */
   private varioTone!: { osc: OscillatorNode; gate: OscillatorNode; gain: GainNode };
-  private traffic!: { engine: EngineSound; panner: PannerNode };
-  private aircraft!: { osc: OscillatorNode; gain: GainNode; panner: PannerNode };
+  private traffic!: { engine: EngineSound; panner: PannerNode; air: BiquadFilterNode };
+  private aircraft!: { osc: OscillatorNode; gain: GainNode; panner: PannerNode; air: BiquadFilterNode };
   /** Recorded airplane engines once they load: each loop's sources and loudness. */
   private engineLoops: Partial<Record<LoopName, { sources: { src: AudioBufferSourceNode; detune: number }[]; gain: GainNode }>> = {};
   /** The fire's loop, once loaded, placed where the nearest fire burns. */
-  private fire: { gain: GainNode; panner: PannerNode } | null = null;
+  private fire: { gain: GainNode; panner: PannerNode; air: BiquadFilterNode } | null = null;
+  /** Another player's jet pack: the recorded jet, placed where they are. */
+  private otherJet: { src: AudioBufferSourceNode; gain: GainNode; panner: PannerNode; air: BiquadFilterNode } | null = null;
   /** The ambience's loops, once loaded, each a gain over two copies panned apart. */
   private ambienceLoops: Partial<Record<AmbienceName, GainNode>> = {};
   /** The pattern airplanes' recorded engine, placed where the nearest one is. */
   private aircraftLoop: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private freewheel!: { src: AudioBufferSourceNode; gain: GainNode };
   private siren!: { tone: OscillatorNode; gain: GainNode };
-  private sirens!: { tone: OscillatorNode; gain: GainNode; panner: PannerNode }[];
+  private sirens!: { tone: OscillatorNode; gain: GainNode; panner: PannerNode; air: BiquadFilterNode }[];
   private chain!: GainNode;
   private echoes!: { street: GainNode; canyon: GainNode };
   private echoLevels = { street: 0, canyon: 0 };
   /** Where the listener is and faces, for placing sounds. */
   private eye: Vec = { x: 0, y: 0, z: 0 };
+  /** How the listener moves (m/s), for Doppler. */
+  private hearing: Vec = still;
   private forward: Vec = { x: 0, y: 0, z: -1 };
   private hornUntil = 0;
   private muffle!: BiquadFilterNode;
@@ -291,8 +307,9 @@ export class SoundSystem {
     // Engines start as oscillators, and switch to the model once its worklet loads.
     this.engine = oscillatorEngine(ctx, this.master);
     const trafficPanner = headPanner(ctx);
-    trafficPanner.connect(this.master);
-    this.traffic = { engine: oscillatorEngine(ctx, trafficPanner), panner: trafficPanner };
+    const trafficAir = airFilter(ctx, 20000);
+    trafficPanner.connect(trafficAir).connect(this.master);
+    this.traffic = { engine: oscillatorEngine(ctx, trafficPanner), panner: trafficPanner, air: trafficAir };
     this.engineModel = 'simple';
     void this.loadEngines(ctx);
     void this.loadSamples(ctx);
@@ -389,26 +406,56 @@ export class SoundSystem {
     const drone = ctx.createOscillator();
     drone.type = 'sawtooth';
     const dronePanner = headPanner(ctx);
-    dronePanner.connect(this.master);
+    const droneAir = airFilter(ctx, 20000);
+    dronePanner.connect(droneAir).connect(this.master);
     const droneGain = ctx.createGain();
     droneGain.gain.value = 0;
     drone.connect(filter('lowpass', 700, 1.2)).connect(droneGain).connect(dronePanner);
     drone.start();
-    this.aircraft = { osc: drone, gain: droneGain, panner: dronePanner };
+    this.aircraft = { osc: drone, gain: droneGain, panner: dronePanner, air: droneAir };
 
     // Sirens: your cruiser's, and the two nearest in town, placed where they are.
     this.siren = sirenVoice(ctx, this.master, 0);
     this.sirens = [1.3, 2.7].map((lead) => {
       const panner = headPanner(ctx);
-      panner.connect(this.master);
-      return { ...sirenVoice(ctx, panner, lead), panner };
+      const air = airFilter(ctx, 20000);
+      panner.connect(air).connect(this.master);
+      return { ...sirenVoice(ctx, panner, lead), panner, air };
     });
   }
 
   /** Where the listener is and which way it faces; call every frame before placing sounds. */
-  listen(eye: Vec, forward: Vec) {
+  listen(eye: Vec, forward: Vec, velocity: Vec = still) {
     this.eye = { x: eye.x, y: eye.y, z: eye.z };
     this.forward = { x: forward.x, y: forward.y, z: forward.z };
+    this.hearing = { x: velocity.x, y: velocity.y, z: velocity.z };
+  }
+
+  /**
+   * The nearest other player's jet pack, `burn` 0–1, roaring where they fly (fading by 150 m,
+   * shifting as they pass), or none; call every frame.
+   */
+  jetpackAt(at: Heard | null, burn: number) {
+    const ctx = this.ctx,
+      jet = this.otherJet;
+    if (!ctx || !jet) return;
+    const t = ctx.currentTime;
+    const k = Math.max(0, Math.min(1, burn));
+    jet.gain.gain.setTargetAtTime(at ? 0.45 * k * attenuate(this.distanceTo(at), 150) : 0, t, smooth);
+    if (!at) return;
+    jet.src.playbackRate.setTargetAtTime((0.75 + 0.35 * k) * this.shift(at), t, smooth);
+    this.place(jet.panner, jet.air, at, t);
+  }
+
+  /** The pitch factor for a sound at `p` as the listener hears it: its Doppler shift (1 for your own). */
+  private shift(p: Heard | null) {
+    return p ? doppler(this.eye, this.hearing, p, p.v ?? still) : 1;
+  }
+
+  /** A voice that stays (an engine, a siren, a fire): placed where it is, its highs soaked up by the air between. */
+  private place(panner: PannerNode, air: BiquadFilterNode, at: Vec, t: number) {
+    placePanner(panner, toListener(this.eye, this.forward, at), t);
+    air.frequency.setTargetAtTime(airCutoff(this.distanceTo(at)), t, smooth);
   }
 
   /** How much street and canyon echo to send (0–1 each). */
@@ -428,12 +475,25 @@ export class SoundSystem {
     const panner = headPanner(ctx);
     placePanner(panner, toListener(this.eye, this.forward, position), ctx.currentTime, 0);
     panner.connect(this.master);
-    return panner;
+    // Far off, the air has taken its highs.
+    const cutoff = airCutoff(this.distanceTo(position));
+    if (cutoff >= airFloor) return panner;
+    const air = airFilter(ctx, cutoff);
+    air.connect(panner);
+    this.chains.set(air, [panner]);
+    return air;
   }
+
+  /** Nodes that go with a one-shot's output, let go with it. */
+  private readonly chains = new WeakMap<AudioNode, AudioNode[]>();
 
   /** Disconnects a finished one-shot's nodes (never the master). */
   private release(...nodes: AudioNode[]) {
-    for (const n of nodes) if (n !== this.master) n.disconnect();
+    for (const n of nodes)
+      if (n !== this.master) {
+        n.disconnect();
+        for (const c of this.chains.get(n) ?? []) c.disconnect();
+      }
   }
 
   /** The distance from the listener to a world position. */
@@ -562,12 +622,13 @@ export class SoundSystem {
       const gain = ctx.createGain();
       gain.gain.value = 0;
       const panner = headPanner(ctx);
+      const air = airFilter(ctx, 20000);
       const src = ctx.createBufferSource();
       src.buffer = buffer;
       src.loop = true;
-      src.connect(gain).connect(panner).connect(this.master);
+      src.connect(gain).connect(panner).connect(air).connect(this.master);
       src.start();
-      this.fire = { gain, panner };
+      this.fire = { gain, panner, air };
     } catch (e) {
       console.warn('Fire sound unavailable.', e);
     }
@@ -596,6 +657,19 @@ export class SoundSystem {
             return { src, detune: e.detune };
           });
           this.engineLoops[name] = { sources, gain };
+          // Another player's jet pack, where they fly.
+          if (name === 'jet') {
+            const src = ctx.createBufferSource();
+            src.buffer = buffer;
+            src.loop = true;
+            const loud = ctx.createGain();
+            loud.gain.value = 0;
+            const panner = headPanner(ctx);
+            const air = airFilter(ctx, 20000);
+            src.connect(loud).connect(panner).connect(air).connect(this.master);
+            src.start(0, buffer.duration / 3);
+            this.otherJet = { src, gain: loud, panner, air };
+          }
           if (name === 'piston') {
             const src = ctx.createBufferSource();
             src.buffer = buffer;
@@ -618,14 +692,14 @@ export class SoundSystem {
    * can synthesize instead. With a `choice` (from the sounding thing's key: `chosen`), the
    * variant and pitch are the same on every device; without, picked here.
    */
-  private play(name: SampleName, level: number, position: Vec | null = null, pitch = 1, delay = 0, choice?: number) {
+  private play(name: SampleName, level: number, position: Heard | null = null, pitch = 1, delay = 0, choice?: number) {
     const ctx = this.ctx;
     const buffers = this.recordings.get(name);
     if (!ctx || !buffers) return false;
     const src = ctx.createBufferSource();
     const pick = choice !== undefined ? chosen(name, choice) : { variant: this.picker.pick(name), pitch: pitchFor() };
     src.buffer = buffers[Math.min(pick.variant, buffers.length - 1)];
-    src.playbackRate.value = pitch * pick.pitch;
+    src.playbackRate.value = pitch * pick.pitch * this.shift(position);
     const gain = ctx.createGain();
     gain.gain.value = level;
     const out = this.at(position);
@@ -715,7 +789,7 @@ export class SoundSystem {
     for (const name of Object.keys(this.ambienceLoops) as AmbienceName[]) set(this.ambienceLoops[name]!.gain, m.ambience[name]);
     if (this.fire) {
       set(this.fire.gain.gain, m.fire.gain);
-      placePanner(this.fire.panner, toListener(this.eye, this.forward, m.fire.at), t);
+      this.place(this.fire.panner, this.fire.air, m.fire.at, t);
     }
     set(this.prop.osc.frequency, m.prop.freq);
     set(this.prop.gain.gain, propGain);
@@ -726,21 +800,21 @@ export class SoundSystem {
     set(this.freewheel.gain.gain, m.freewheel.gain);
     set(this.chain.gain, m.chain);
     this.traffic.engine.set(m.traffic, t);
-    placePanner(this.traffic.panner, toListener(this.eye, this.forward, m.traffic.at), t);
+    this.place(this.traffic.panner, this.traffic.air, m.traffic.at, t);
     set(this.aircraft.osc.frequency, m.aircraft.freq);
     if (this.aircraftLoop) {
       set(this.aircraft.gain.gain, 0);
       set(this.aircraftLoop.gain.gain, m.aircraft.gain * 1.5);
       set(this.aircraftLoop.src.playbackRate, m.aircraft.rate);
     } else set(this.aircraft.gain.gain, m.aircraft.gain);
-    placePanner(this.aircraft.panner, toListener(this.eye, this.forward, m.aircraft.at), t);
+    this.place(this.aircraft.panner, this.aircraft.air, m.aircraft.at, t);
     set(this.siren.gain.gain, m.siren);
     m.sirens.forEach((target, i) => {
       const voice = this.sirens[i];
       set(voice.gain.gain, target.gain);
       // Doppler: shift the whole wail, in cents.
       set(voice.tone.detune, 1200 * Math.log2(target.rate));
-      placePanner(voice.panner, toListener(this.eye, this.forward, target.at), t);
+      this.place(voice.panner, voice.air, target.at, t);
     });
   }
 
@@ -765,7 +839,7 @@ export class SoundSystem {
   }
 
   /** A two-tone car horn at `position`, or the player's own when null. */
-  private beep(duration: number, level: number, position: Vec | null, pitch = 1) {
+  private beep(duration: number, level: number, position: Heard | null, pitch = 1) {
     const ctx = this.ctx!;
     const t = ctx.currentTime;
     const gain = ctx.createGain();
@@ -778,6 +852,7 @@ export class SoundSystem {
     tone.frequency.value = 2200;
     const out = this.at(position);
     tone.connect(gain).connect(out);
+    pitch *= this.shift(position);
     for (const f of [415 * pitch, 523 * pitch]) {
       const o = ctx.createOscillator();
       o.type = 'square';
@@ -878,7 +953,7 @@ export class SoundSystem {
   }
 
   /** An NPC driver's horn at a point in town. */
-  honkAt(at: Vec, duration: number) {
+  honkAt(at: Heard, duration: number) {
     if (!this.ctx) return;
     const level = attenuate(this.distanceTo(at));
     if (level <= 0) return;
@@ -899,7 +974,7 @@ export class SoundSystem {
    * Another vehicle's crash where it happens (specs/10-sound.md#your-vehicle): the same layers as
    * your own, placed and fading out by 250 m, with the thud only near.
    */
-  crashAt(at: Vec, impact: number, choice?: number) {
+  crashAt(at: Heard, impact: number, choice?: number) {
     if (!this.ctx) return;
     const near = attenuate(this.distanceTo(at), crashRange);
     if (near <= 0) return;
@@ -907,13 +982,13 @@ export class SoundSystem {
     const { hits, thud } = crashLayers(impact, choice !== undefined ? seeded(choice) : undefined);
     hits.forEach((h, i) => {
       const pick = choice !== undefined ? hash01(choice, 100 + i) : undefined;
-      if (!this.play(h.sample, h.level * near, at, 1, h.delay, pick) && h.delay === 0) this.burst(h.level * near * 0.6, 180, 0.35);
+      if (!this.play(h.sample, h.level * near, at, 1, h.delay, pick) && h.delay === 0) this.burst(h.level * near * 0.6, 180, 0.35, 'lowpass', at);
     });
-    if (near > 0.5) this.tone(70, thud * (near - 0.5), 0.35);
+    if (near > 0.5) this.tone(70, thud * (near - 0.5), 0.35, at);
   }
 
   /** A voice where it happens: a townsperson, a dog, a wild animal or a monster. */
-  voice(v: Voice, at: Vec, choice?: number) {
+  voice(v: Voice, at: Heard, choice?: number) {
     if (!this.ctx) return false;
     const level = attenuate(this.distanceTo(at), v.range);
     if (level <= 0) return false;
@@ -977,44 +1052,44 @@ export class SoundSystem {
   }
 
   /** Another player's gunshot from where it was fired (see `shotHeard`), or a fading crack if its recording isn't loaded. */
-  shotAt(weapon: FxWeapon, at: Vec) {
+  shotAt(weapon: FxWeapon, at: Heard) {
     if (!this.ctx) return;
     const heard = shotHeard(weapon, this.distanceTo(at));
     if (!heard) return;
-    if (!this.play(heard.sample, heard.level, at, heard.pitch)) this.burst(heard.level * 0.8, 1800, 0.25, 'bandpass');
+    if (!this.play(heard.sample, heard.level, at, heard.pitch)) this.burst(heard.level * 0.8, 1800, 0.25, 'bandpass', at);
   }
 
   /**
    * A rocket's burst, quieter the farther away it is; (`big`) a vehicle blowing up, deeper,
    * longer and heard across town; or (`shell`) a tank shell bursting, heavier still.
    */
-  boom(at: Vec, big = false, shell = false) {
+  boom(at: Heard, big = false, shell = false) {
     if (!this.ctx) return;
     if (shell) {
       const level = attenuate(this.distanceTo(at), 500);
       if (level <= 0) return;
       // A deep, long rumble and roar under the recorded burst and the rocket's, pitched down.
-      this.tone(32, level, 1.4);
-      this.burst(0.8 * level, 200, 1.6);
+      this.tone(32, level, 1.4, at);
+      this.burst(0.8 * level, 200, 1.6, 'lowpass', at);
       if (this.play('shellBoom', level, at)) this.play('boom', 0.55 * level, at, 0.6, 0.02);
-      else this.burst(0.9 * level, 500, 1.2);
+      else this.burst(0.9 * level, 500, 1.2, 'lowpass', at);
       return;
     }
     const level = attenuate(this.distanceTo(at), big ? 400 : 120);
     if (level <= 0) return;
-    // A low rumble, felt more than placed, under the recorded burst.
-    this.tone(big ? 38 : 55, (big ? 0.9 : 0.6) * level, big ? 1.2 : 0.35);
+    // A low rumble under the recorded burst.
+    this.tone(big ? 38 : 55, (big ? 0.9 : 0.6) * level, big ? 1.2 : 0.35, at);
     if (big) {
       // The fuel going up: a long low roar, and the burst pitched down and doubled.
-      this.burst(0.7 * level, 220, 1.6);
+      this.burst(0.7 * level, 220, 1.6, 'lowpass', at);
       // A real blast rolling on, with the rocket's burst pitched down at its heart.
       if (this.play('blast', level, at)) {
         this.play('boom', 0.5 * level, at, 0.7);
         return;
       }
     } else if (this.play('boom', 0.9 * level, at)) return;
-    this.burst(0.9 * level, 300, big ? 1.4 : 0.9);
-    this.burst(0.5 * level, 1200, 0.3, 'bandpass');
+    this.burst(0.9 * level, 300, big ? 1.4 : 0.9, 'lowpass', at);
+    this.burst(0.5 * level, 1200, 0.3, 'bandpass', at);
   }
 
   /** Steelsuit's blaster: a bright rising whine and a soft thump (specs/37-superheroes.md). */
@@ -1026,10 +1101,13 @@ export class SoundSystem {
   }
 
   /** Eyeblast's eye beam, a crackle each time it hits (specs/37-superheroes.md). */
-  beam() {
+  beam(at: Heard | null = null) {
     if (!this.ctx) return;
-    this.burst(0.18, 1800, 0.12, 'bandpass');
-    this.tone(180, 0.16, 0.14);
+    // Someone else's, where they are, fading by 80 m.
+    const level = at ? attenuate(this.distanceTo(at), 80) : 1;
+    if (level <= 0) return;
+    this.burst(0.18 * level, 1800, 0.12, 'bandpass', at);
+    this.tone(180, 0.16 * level, 0.14, at);
   }
 
   /** The bat: a whoosh, and a thwack if it connects. */
@@ -1046,7 +1124,7 @@ export class SoundSystem {
   }
 
   /** Another player's swing at a point in town: a whoosh, and a crack and a thud if it landed. */
-  swingAt(hit: boolean, at: Vec) {
+  swingAt(hit: boolean, at: Heard) {
     if (!this.ctx) return;
     const level = attenuate(this.distanceTo(at));
     if (level <= 0) return;
@@ -1055,7 +1133,7 @@ export class SoundSystem {
   }
 
   /** A monster's sound at a point in town: a zombie groan, a brute's roar or a slime's squelch. */
-  monster(kind: MonsterKind, at: Vec, choice?: number) {
+  monster(kind: MonsterKind, at: Heard, choice?: number) {
     const ctx = this.ctx;
     if (!ctx) return;
     if (kind !== 'nest' && this.voice(monsterCall(kind), at, choice)) return;
@@ -1119,7 +1197,7 @@ export class SoundSystem {
    * A dinosaur's voice or footfall where it is (specs/45-mesozoic-mountain.md#dinosaurs): a
    * recording, or made here for the honk and footfalls, and until the recordings load.
    */
-  dino(what: DinoCall['what'], at: Vec, choice?: number) {
+  dino(what: DinoCall['what'], at: Heard, choice?: number) {
     const ctx = this.ctx;
     if (!ctx) return;
     const recorded = dinoVoice(what);
@@ -1128,10 +1206,10 @@ export class SoundSystem {
     const level = attenuate(this.distanceTo(at), what === 'honk' || what === 'bellow' || what === 'roar' ? 400 : 150);
     if (level <= 0) return;
     const t = ctx.currentTime;
+    if (what === 'stamp') return this.tone(45, 0.6 * level, 0.3, at);
+    if (what === 'step') return this.tone(32, 0.9 * level, 0.45, at);
+    if (what === 'swish') return this.burst(0.35 * level, 700, 0.35, 'bandpass', at);
     const panner = this.at(at);
-    if (what === 'stamp') return this.tone(45, 0.6 * level, 0.3);
-    if (what === 'step') return this.tone(32, 0.9 * level, 0.45);
-    if (what === 'swish') return this.burst(0.35 * level, 700, 0.35, 'bandpass');
     /** One voice: a waveform gliding through `pitches`, softened by a filter. */
     const voice = (type: OscillatorType, pitches: number[], duration: number, volume: number, filter: number) => {
       const o = ctx.createOscillator();
@@ -1174,7 +1252,7 @@ export class SoundSystem {
   }
 
   /** A pole knocked over: a crash with a metallic ring, where it happened. */
-  clang(at: Vec, speed: number) {
+  clang(at: Heard, speed: number) {
     if (!this.ctx) return;
     const level = Math.min(1, 0.35 + speed / 30) * attenuate(this.distanceTo(at));
     if (level <= 0) return;
@@ -1195,17 +1273,20 @@ export class SoundSystem {
   }
 
   /** A short dropping tone, for thumps under shots. */
-  private tone(frequency: number, level: number, duration: number) {
+  private tone(frequency: number, level: number, duration: number, at: Heard | null = null) {
     const ctx = this.ctx!;
     const t = ctx.currentTime;
     const o = ctx.createOscillator();
     o.type = 'sine';
-    o.frequency.setValueAtTime(frequency * 1.6, t);
-    o.frequency.exponentialRampToValueAtTime(frequency * 0.5, t + duration);
+    const shift = this.shift(at);
+    o.frequency.setValueAtTime(frequency * 1.6 * shift, t);
+    o.frequency.exponentialRampToValueAtTime(frequency * 0.5 * shift, t + duration);
     const g = ctx.createGain();
     g.gain.setValueAtTime(level, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-    o.connect(g).connect(this.master);
+    const out = this.at(at);
+    o.connect(g).connect(out);
+    o.onended = () => this.release(o, g, out);
     o.start(t);
     o.stop(t + duration + 0.02);
   }
@@ -1247,7 +1328,7 @@ export class SoundSystem {
    * and off the world every third one ricochets (the rest strike dully). At most one in 70 ms,
    * so a burst doesn't pile up.
    */
-  impact(what: 'world' | 'metal' | 'flesh', at: Vec) {
+  impact(what: 'world' | 'metal' | 'flesh', at: Heard) {
     const ctx = this.ctx;
     if (!ctx || ctx.currentTime - this.lastImpact < 0.07) return;
     const level = attenuate(this.distanceTo(at), 120);
@@ -1262,75 +1343,88 @@ export class SoundSystem {
   }
 
   /** You, hurt: a grunt, at most once a second. */
-  grunt() {
+  grunt(at: Heard | null = null) {
     const ctx = this.ctx;
-    if (!ctx || ctx.currentTime - this.lastGrunt < 1) return;
+    if (!ctx) return;
+    // Someone else hurt: where they are, fading by 60 m.
+    if (at) return void this.play('hurtLow', 0.4 * attenuate(this.distanceTo(at), 60), at);
+    if (ctx.currentTime - this.lastGrunt < 1) return;
     this.lastGrunt = ctx.currentTime;
     this.play('hurtLow', 0.4);
   }
 
   /** You, landing hard on your feet or your back: `strength` 0–1. */
-  land(strength: number) {
+  land(strength: number, at: Heard | null = null) {
     if (!this.ctx) return;
     const k = Math.max(0, Math.min(1, strength));
-    if (!this.play('land', 0.2 + 0.4 * k)) this.burst(0.2 + 0.3 * k, 300, 0.15);
+    const level = at ? attenuate(this.distanceTo(at), 60) : 1;
+    if (level <= 0) return;
+    if (!this.play('land', (0.2 + 0.4 * k) * level, at)) this.burst((0.2 + 0.3 * k) * level, 300, 0.15, 'lowpass', at);
   }
 
   /**
    * A ridden horse snorting or whinnying, now and then (src/gameplay/ambient.ts ridingCalls):
    * yours where you sit, someone else's where it is, fading by 150 m; the same recording for all.
    */
-  horseCall(kind: 'snort' | 'whinny', at: Vec | null = null, choice?: number) {
+  horseCall(kind: 'snort' | 'whinny', at: Heard | null = null, choice?: number) {
     if (!this.ctx) return;
     const level = at ? attenuate(this.distanceTo(at), 150) : 1;
     if (level > 0) this.play(kind, (kind === 'whinny' ? 0.32 : 0.28) * level, at, 1, 0, choice);
   }
 
   /** Going into the water: `strength` 0 (wading in) to 1 (dropped in from a height). */
-  splash(strength: number) {
+  splash(strength: number, at: Heard | null = null) {
     if (!this.ctx) return;
     const k = Math.max(0, Math.min(1, strength));
-    if (!this.play('splash', 0.12 + 0.6 * k, null, 1.1 - 0.2 * k)) this.burst(0.1 + 0.4 * k, 700, 0.3 + 0.4 * k);
+    const level = at ? attenuate(this.distanceTo(at), 80) : 1;
+    if (level <= 0) return;
+    if (!this.play('splash', (0.12 + 0.6 * k) * level, at, 1.1 - 0.2 * k)) this.burst((0.1 + 0.4 * k) * level, 700, 0.3 + 0.4 * k, 'lowpass', at);
   }
 
-  /** A swim stroke. */
-  stroke() {
+  /** A swim stroke: yours, or someone else's where they swim (fading by 40 m). */
+  stroke(at: Heard | null = null) {
     if (!this.ctx) return;
-    if (!this.play('stroke', 0.22)) this.burst(0.05, 900, 0.15);
+    const level = at ? attenuate(this.distanceTo(at), 40) : 1;
+    if (level <= 0) return;
+    if (!this.play('stroke', 0.22 * level, at)) this.burst(0.05 * level, 900, 0.15, 'lowpass', at);
   }
 
   /** A footstep that matches the ground, louder when running. */
-  step(running: boolean, surface: Surface = 'pavement') {
+  step(running: boolean, surface: Surface = 'pavement', at: Heard | null = null) {
     if (!this.ctx) return;
     const steps = stepsOn(surface);
-    if (!steps) return;
-    if (!this.play(steps, running ? 0.28 : 0.18)) this.burst(running ? 0.12 : 0.07, 1400, 0.06, 'bandpass');
+    // Someone else's: where they walk, fading by 40 m.
+    const level = at ? attenuate(this.distanceTo(at), 40) : 1;
+    if (!steps || level <= 0) return;
+    if (!this.play(steps, (running ? 0.28 : 0.18) * level, at)) this.burst((running ? 0.12 : 0.07) * level, 1400, 0.06, 'bandpass', at);
   }
 
   /**
    * A hoofbeat at a walk or trot, or at a gallop a whole stride's beats at once, on whatever's
    * underfoot (specs/44-horses.md#riding).
    */
-  hoof(surface: Surface = 'pavement', fast = false, at: Vec | null = null) {
+  hoof(surface: Surface = 'pavement', fast = false, at: Heard | null = null) {
     if (!this.ctx || !stepsOn(surface)) return;
     // Someone else's horse: where it is, fading by 60 m.
     const level = at ? attenuate(this.distanceTo(at), 60) : 1;
     if (level <= 0) return;
-    if (!this.play(fast ? 'gallop' : 'hoof', (fast ? 0.42 : 0.3) * level, at)) this.burst((fast ? 0.14 : 0.09) * level, 900, 0.07, 'bandpass');
+    if (!this.play(fast ? 'gallop' : 'hoof', (fast ? 0.42 : 0.3) * level, at)) this.burst((fast ? 0.14 : 0.09) * level, 900, 0.07, 'bandpass', at);
   }
 
-  private burst(level: number, frequency: number, duration: number, type: BiquadFilterType = 'lowpass') {
+  private burst(level: number, frequency: number, duration: number, type: BiquadFilterType = 'lowpass', at: Heard | null = null) {
     const ctx = this.ctx!;
     const t = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
     const f = ctx.createBiquadFilter();
     f.type = type;
-    f.frequency.value = frequency;
+    f.frequency.value = frequency * this.shift(at);
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(level, t);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-    src.connect(f).connect(gain).connect(this.master);
+    const out = this.at(at);
+    src.connect(f).connect(gain).connect(out);
+    src.onended = () => this.release(src, f, gain, out);
     // eslint-disable-next-line no-restricted-properties -- where in a noise loop a burst starts: unheard
     src.start(t, Math.random() * 1.5);
     src.stop(t + duration + 0.05);

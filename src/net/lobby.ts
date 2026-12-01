@@ -32,6 +32,10 @@ export interface SharedVehicle {
   at?: [number, number, number, number, number, number, number];
   /** Its damage, when it has some (docs/object-model-design.md). */
   dm?: VehicleDamage;
+  /** A player's own vehicle (their car, or one taken from traffic): whose, its model and its paint, for others to draw where it's left. */
+  own?: string;
+  m?: string;
+  pt?: number | null;
 }
 
 export const lobbyRules = {
@@ -39,6 +43,8 @@ export const lobbyRules = {
   vehicleRecord: 600,
   /** At most this many town vehicles kept somewhere or damaged. */
   vehicleRecords: 200,
+  /** At most this many of each player's own vehicles kept where they left them (their car and the cars they took). */
+  ownVehicles: 7,
   maxPlayers: 12,
   nameLength: 16,
   /** Seconds a dropped seat waits for its player to come back. */
@@ -51,6 +57,9 @@ export const lobbyRules = {
   /** In co-op, how close (m) a helper must be to a friend's body, where the server has them both. */
   helpReach: 4,
 };
+
+/** Whose a vehicle is, and how it looks, when it's a player's own. */
+const ownership = (v: SharedVehicle) => (v.own !== undefined ? { own: v.own, m: v.m, pt: v.pt } : {});
 
 export type GameMode = 'coop' | 'deathmatch' | 'ctf';
 export type ArenaId = 'downtown' | 'airfield' | 'school';
@@ -279,13 +288,17 @@ export class Lobby {
    * changed.
    */
   claim(id: string, pose: NetPose, now = this.clock): boolean {
-    const vid = pose.k === 'ride' ? pose.vid : undefined;
+    // A player's own vehicle is kept under their id: theirs alone.
+    const own = pose.k === 'ride' && pose.ow === 1;
+    const vid = pose.k === 'ride' && pose.vid ? (own ? `${id}-${pose.vid}` : pose.vid) : undefined;
     let changed = this.release(id, vid, now);
     if (vid && pose.k === 'ride') {
       const v = this.vehicles.get(vid);
+      if (v?.own !== undefined && v.own !== id) return changed;
       if (!v || v.by === null) {
-        this.vehicles.set(vid, { id: vid, by: id });
+        this.vehicles.set(vid, { id: vid, by: id, ...(own ? { own: id, m: pose.model, pt: pose.paint } : {}) });
         this.touched.delete(vid);
+        if (own) this.keepOwn(id);
         changed = true;
       }
       if (this.vehicles.get(vid)!.by === id) {
@@ -304,11 +317,25 @@ export class Lobby {
       if (v.by === id && v.id !== keep) {
         const at = this.lastAt.get(v.id),
           dm = this.lastDamage.get(v.id);
-        this.vehicles.set(v.id, { id: v.id, by: null, ...(at ? { at } : {}), ...(dm ? { dm } : {}) });
+        this.vehicles.set(v.id, { id: v.id, by: null, ...ownership(v), ...(at ? { at } : {}), ...(dm ? { dm } : {}) });
         this.touched.set(v.id, now);
         changed = true;
       }
     return changed;
+  }
+
+  /** Lets go of player `id`'s oldest own vehicles left somewhere, past `ownVehicles` of them. */
+  private keepOwn(id: string) {
+    const mine = [...this.vehicles.values()].filter((v) => v.own === id);
+    const left = mine.filter((v) => v.by === null).sort((a, b) => (this.touched.get(a.id) ?? 0) - (this.touched.get(b.id) ?? 0));
+    for (const v of left.slice(0, Math.max(0, mine.length - lobbyRules.ownVehicles))) this.forget(v.id);
+  }
+
+  private forget(vid: string) {
+    this.vehicles.delete(vid);
+    this.touched.delete(vid);
+    this.lastAt.delete(vid);
+    this.lastDamage.delete(vid);
   }
 
   /**
@@ -323,7 +350,7 @@ export class Lobby {
     const old = v?.dm;
     const next = damage(Math.min(old?.cd ?? 100, dm.cd), !!(old?.fi || dm.fi), !!(old?.bt || dm.bt));
     if (old && old.cd === next.cd && !!old.fi === !!next.fi && !!old.bt === !!next.bt) return false;
-    this.vehicles.set(vid, { id: vid, by: null, ...(v?.at ? { at: v.at } : {}), dm: next });
+    this.vehicles.set(vid, { id: vid, by: null, ...(v ? ownership(v) : {}), ...(v?.at ? { at: v.at } : {}), dm: next });
     this.touched.set(vid, now);
     return true;
   }
@@ -332,11 +359,8 @@ export class Lobby {
   expireVehicles(now: number): boolean {
     let changed = false;
     for (const [vid, at] of this.touched)
-      if (now - at > lobbyRules.vehicleRecord && this.vehicles.get(vid)?.by === null) {
-        this.vehicles.delete(vid);
-        this.touched.delete(vid);
-        this.lastAt.delete(vid);
-        this.lastDamage.delete(vid);
+      if (now - at > lobbyRules.vehicleRecord && this.vehicles.get(vid)?.by === null && this.vehicles.get(vid)?.own === undefined) {
+        this.forget(vid);
         changed = true;
       }
     return changed;
@@ -568,6 +592,8 @@ export class Lobby {
     for (const line of this.match?.leave(seat.id, this.clock) ?? []) this.announce(line);
     this.seats.splice(this.seats.indexOf(seat), 1);
     this.release(seat.id);
+    // Their own vehicles go with them.
+    for (const v of [...this.vehicles.values()]) if (v.own === seat.id) this.forget(v.id);
     this.announce(`${seat.name} left.`);
     if (this.host === seat.id) {
       // The longest-seated who's here (anyone, if all are away).

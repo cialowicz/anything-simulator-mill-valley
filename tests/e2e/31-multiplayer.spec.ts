@@ -636,6 +636,86 @@ test("a friend's car dents, smokes and burns on your screen as it does on theirs
   await expect.poll(async () => (await theirs())?.smoke ?? null, { timeout: 30_000 }).toBe('fire');
 });
 
+test("a friend's own car stays where they get out of it, as they left it, on your screen", async ({ browser, browserName }) => {
+  test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
+  type Sim = {
+    game: import('../../src/gameplay/simulation').Simulation;
+    remotes: import('../../src/engine/remote-players').RemotePlayers;
+  };
+  const sim = <T,>(page: Page, f: () => T) => page.evaluate(f);
+  const ivy = await joinAs(browser, 'Ivy', 'touch');
+  const jon = await joinAs(browser, 'Jon', 'touch');
+  for (const page of [ivy, jon]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+  }
+  for (const page of [ivy, jon]) await expect.poll(() => sim(page, () => !!(window as unknown as { simulator: Sim }).simulator.game.shared), { timeout: 60_000 }).toBe(true);
+  // Ivy gets into her own car, which takes a beating; Jon stands nearby.
+  await ivy.bringToFront();
+  const mine = await sim(ivy, () => (window as unknown as { simulator: Sim }).simulator.game.layout.yours);
+  await standBy(ivy, mine, -1);
+  await expect.poll(() => sim(ivy, () => (window as unknown as { simulator: Sim }).simulator.game.nearby()), { timeout: 30_000 }).toBe(mine);
+  await ivy.keyboard.press('KeyE');
+  await expect.poll(() => sim(ivy, () => !!(window as unknown as { simulator: Sim }).simulator.game.current), { timeout: 30_000 }).toBe(true);
+  const spot = await sim(ivy, () => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.current!.condition = 20;
+    const p = game.current!.physics.body.position;
+    return { x: p.x + 8, y: p.y, z: p.z };
+  });
+  await jon.evaluate((p) => Object.assign((window as unknown as { simulator: Sim }).simulator.game.walker, p), spot);
+  await expect.poll(() => sim(jon, () => (window as unknown as { simulator: Sim }).simulator.remotes.damage().length), { timeout: 30_000 }).toBe(1);
+  // She gets out: on Jon's screen it stays, smoking, where she left it.
+  await ivy.keyboard.press('KeyE');
+  await expect.poll(() => sim(ivy, () => (window as unknown as { simulator: Sim }).simulator.game.mode), { timeout: 30_000 }).toBe('foot');
+  await expect.poll(() => sim(jon, () => (window as unknown as { simulator: Sim }).simulator.remotes.leftVehicles().length), { timeout: 30_000 }).toBe(1);
+  const left = await sim(jon, () => (window as unknown as { simulator: Sim }).simulator.remotes.leftVehicles()[0]);
+  expect(Math.hypot(left.x - (spot.x - 8), left.z - spot.z)).toBeLessThan(3);
+  expect(left.smoke).toBe('smoke');
+  // Back in it, it's hers to drive again: drawn as she drives it, not left behind.
+  await ivy.keyboard.press('KeyE');
+  await expect.poll(() => sim(jon, () => (window as unknown as { simulator: Sim }).simulator.remotes.leftVehicles().length), { timeout: 30_000 }).toBe(0);
+});
+
+test('you hear a friend walk past you, and grunt when they are hurt', async ({ browser, browserName }) => {
+  test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
+  type Sim = {
+    game: import('../../src/gameplay/simulation').Simulation;
+    audio: { state: { samples: number; recent: string[] } };
+  };
+  const sim = <T,>(page: Page, f: () => T) => page.evaluate(f);
+  const ada = await joinAs(browser, 'Ada', 'touch');
+  const bo = await joinAs(browser, 'Bo', 'touch');
+  for (const page of [ada, bo]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+  }
+  for (const page of [ada, bo]) await expect.poll(() => sim(page, () => !!(window as unknown as { simulator: Sim }).simulator.game.shared), { timeout: 60_000 }).toBe(true);
+  await expect.poll(() => sim(bo, () => (window as unknown as { simulator: Sim }).simulator.audio.state.samples), { timeout: 60_000 }).toBeGreaterThan(20);
+  // Bo stands still beside the road; Ada walks past him, 3 m off, at 2 m/s.
+  const spot = await sim(bo, () => {
+    const w = (window as unknown as { simulator: Sim }).simulator.game.walker;
+    return { x: w.x, y: w.y, z: w.z };
+  });
+  // Moved from here, a step at a time: a page in the background runs its own timers slowly.
+  const steps = () => sim(bo, () => (window as unknown as { simulator: Sim }).simulator.audio.state.recent.filter((n) => n.startsWith('step')).length);
+  for (let t = 0; t <= 6; t += 0.2) {
+    await ada.evaluate(({ p, t }) => Object.assign((window as unknown as { simulator: Sim }).simulator.game.walker, { x: p.x - 6 + 2 * t, z: p.z + 3, y: p.y }), { p: spot, t });
+    await ada.waitForTimeout(200);
+  }
+  await expect.poll(steps, { timeout: 30_000 }).toBeGreaterThan(2);
+  // Hurt: Bo hears her grunt.
+  await ada.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.lastHurt = game.time;
+  });
+  await expect.poll(() => sim(bo, () => (window as unknown as { simulator: Sim }).simulator.audio.state.recent.includes('hurtLow')), { timeout: 30_000 }).toBe(true);
+});
+
 test("a blast beside the police chasing a friend wears their cruiser down on the friend's screen, and you're wanted too", async ({ browser, browserName }) => {
   test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
   type Sim = {

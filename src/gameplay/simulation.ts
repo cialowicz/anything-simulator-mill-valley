@@ -1569,7 +1569,7 @@ export class Simulation {
 
   /** Another player drives vehicle `id`: its copy here goes until they leave it. False if it's yours now. */
   driveElsewhere(id: string) {
-    const e = this.byId.get(id);
+    const e = this.byId.get(id) ?? this.wakeShared(id);
     // Riding along in theirs, the copy here goes too: one vehicle on screen, not two.
     if (!e || e === this.current || e.aboard || e.cargo) return false;
     this.removeVehicle(e);
@@ -1595,7 +1595,8 @@ export class Simulation {
 
   /** Vehicle `id` was left at `at` (its model's position and rotation): here it comes back, there. */
   leftElsewhere(id: string, at?: readonly number[]) {
-    const e = this.elsewhere.get(id) ?? this.byId.get(id);
+    // A parked car still scenery here: made real where it was left, if it was moved.
+    const e = this.elsewhere.get(id) ?? this.byId.get(id) ?? (at ? this.wakeShared(id) : undefined);
     if (!e || e === this.current) return;
     if (this.elsewhere.delete(id)) this.addVehicle(e);
     if (!at) return;
@@ -1611,9 +1612,25 @@ export class Simulation {
     b.angular = new V3();
   }
 
-  /** One of the town's own vehicles, shared in a lobby: not your own car, nor one taken from traffic. */
+  /**
+   * One of the town's own vehicles, shared in a lobby: the fleet's, and the parked cars (the
+   * same spots on every device); not your own car, nor one taken from traffic.
+   */
   isTownVehicle(e: VehicleEntry) {
-    return e.id !== this.layout.yours && !e.taken && !e.pursuer && e.parked === undefined && this.layout.vehicles.some((v) => v.id === e.id);
+    if (e.parked !== undefined) return true;
+    return e.id !== this.layout.yours && !e.taken && !e.pursuer && this.layout.vehicles.some((v) => v.id === e.id);
+  }
+
+  /** A vehicle of your own, kept for others where you leave it (`ow` in your pose): your car, or one you took from traffic. */
+  isOwnVehicle(e: VehicleEntry) {
+    return e.parked === undefined && (e.id === this.layout.yours || e.taken);
+  }
+
+  /** The parked car `id` names ('parked-N') made real here, for another player's taking or leaving it. */
+  private wakeShared(id: string) {
+    const n = /^parked-(\d+)$/.exec(id);
+    const spot = n ? this.parked.find((p) => p.id === Number(n[1])) : undefined;
+    return spot && !this.parkedAway.has(spot.id) ? this.wakeParked(spot) : undefined;
   }
 
   /** Every vehicle's id, those set aside included. */
@@ -4108,6 +4125,8 @@ export class Simulation {
   readonly wrecked = new Set<string>();
   /** Town vehicles the server keeps somewhere or damaged: they stay as it says, rather than going home. */
   readonly recorded = new Set<string>();
+  /** The server's records of parked cars still scenery here, for when they're woken. */
+  private readonly parkedRecords = new Map<string, { cd: number; fi?: 1; bt?: 1 }>();
 
   private noteWreck(e: VehicleEntry) {
     if (this.isTownVehicle(e) && e.id !== this.mode && !this.riding(e)) this.wrecked.add(e.id);
@@ -4116,6 +4135,8 @@ export class Simulation {
   /** The server's record of town vehicle `id`: worse damage, burning, or a burnt-out shell (no second blast). It never mends one. */
   applyRecord(id: string, dm: { cd: number; fi?: 1; bt?: 1 }) {
     const e = this.byId.get(id);
+    // A parked car still scenery here takes it when it's woken.
+    if (!e && id.startsWith('parked-')) this.parkedRecords.set(id, dm);
     if (!e || e === this.current) return;
     if (dm.bt && !e.burnt) {
       e.burning = undefined;
@@ -4758,7 +4779,8 @@ export class Simulation {
     this.parkAndPullOut(me);
     for (const s of this.parkedScenery(me.x, me.z, parkedRules.live)) this.wakeParked(s);
     for (const e of [...this.vehicles]) {
-      if (e.parked === undefined || e.id === this.mode || this.riding(e)) continue;
+      // One the shared town's server keeps (damaged, or left somewhere) stays real.
+      if (e.parked === undefined || e.id === this.mode || this.riding(e) || this.recorded.has(e.id)) continue;
       const b = e.physics.body.position;
       if (Math.hypot(b.x - me.x, b.z - me.z) < parkedRules.release || this.awayFromHome(e)) continue;
       this.removeVehicle(e);
@@ -4799,6 +4821,11 @@ export class Simulation {
     this.byId.set(e.id, e);
     this.parkedLive.add(s.id);
     this.parkedChanged.add(s.id);
+    const record = this.parkedRecords.get(id);
+    if (record) {
+      this.parkedRecords.delete(id);
+      this.applyRecord(id, record);
+    }
     return e;
   }
 

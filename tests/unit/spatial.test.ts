@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attenuate } from '../../src/audio/mix';
+import { airCutoff, attenuate } from '../../src/audio/mix';
 import { Motion, doppler, echoFor, echoLength, impulse, survey, toListener, type AcousticWorld } from '../../src/audio/spatial';
 
 const origin = { x: 0, y: 0, z: 0 };
@@ -110,5 +110,39 @@ describe('echo', () => {
       expect(impulse(kind, rate, 1)[0]).toEqual(left);
     }
     expect(echoLength.canyon).toBeGreaterThan(echoLength.street);
+  });
+});
+
+describe('how sound carries (specs/10-sound.md#distance)', () => {
+  it('spreads as real sound does: full near, then 6 dB quieter each time the distance doubles', () => {
+    for (const range of [60, 120, 250, 600]) {
+      const near = range / 10;
+      expect(attenuate(0, range)).toBe(1);
+      expect(attenuate(near, range)).toBeCloseTo(1, 6);
+      for (const d of [near, near * 1.5, near * 2, near * 3]) expect(attenuate(2 * d, range) / attenuate(d, range)).toBeCloseTo(0.5, 6);
+    }
+  });
+
+  it('fades smoothly to nothing over the last quarter of its range, never cutting off', () => {
+    const range = 120;
+    let last = 1;
+    for (let d = 0; d <= range + 10; d += 0.5) {
+      const a = attenuate(d, range);
+      expect(a).toBeLessThanOrEqual(last + 1e-12);
+      // No step bigger than a tiny fraction between neighbouring half metres.
+      expect(last - a).toBeLessThan(0.05);
+      last = a;
+    }
+    expect(attenuate(range, range)).toBe(0);
+    expect(attenuate(range * 2, range)).toBe(0);
+  });
+
+  it('loses its highs to the air with distance, first the highest', () => {
+    expect(airCutoff(1)).toBe(20000);
+    expect(airCutoff(10)).toBeGreaterThan(12000);
+    expect(airCutoff(100)).toBeGreaterThan(3500);
+    expect(airCutoff(100)).toBeLessThan(5500);
+    expect(airCutoff(1000)).toBeLessThan(1600);
+    for (const d of [5, 20, 80, 300]) expect(airCutoff(2 * d)).toBeLessThan(airCutoff(d));
   });
 });

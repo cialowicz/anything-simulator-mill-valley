@@ -249,6 +249,10 @@
   - Every player hears the same recording at the same pitch for each cry, call, bark, growl, howl and dinosaur sound in the shared town.
   - Everyone hears other players' crashes as they did, and a ridden horse's hoofbeats, snorts and whinnies, the same for all; traffic cars' health goes out once damaged.
   - [Dinosaurs' calls while hunting and fighting](specs/45-mesozoic-mountain.md#sounds-of-what-they-do) are heard (a T. rex's roar at the fence and when it rams you, the mosasaur's grab, raptor snarls), alone and together; wild animals step in time for everyone; dinosaurs' legs no longer step at double pace.
+  - [Vehicles left behind](specs/31-multiplayer.md#vehicles-everyone-shares) stay for everyone: a player's own or carjacked car is kept by the server where they got out, and parked cars are shared by their spot (no leftover copy while someone drives one).
+  - [One storm for everyone](specs/45-mesozoic-mountain.md#the-storm): lightning strikes at the same moments and places on every screen, each player hearing the thunder after their own distance.
+  - [Hearing each other](specs/31-multiplayer.md#what-everyone-sees-and-hears): other players' footsteps, strokes, splashes, hard landings, grunts, eye beam, jet pack, bullet impacts and burning vehicles, where they are.
+  - [Sound that carries like sound](specs/10-sound.md#sound-in-space): inverse-distance falloff with a smooth edge, the air taking the highs of far sounds, and Doppler on everything heard where it happens.
   - Getting into a car opens and shuts its door and starts its engine; getting out switches it off and shuts the door behind you.
   - Fires roar and crackle where they burn: burning vehicles and burning ground.
   - Impacts: bullets clank on cars, thud on people and monsters and now and then ricochet off the world; you grunt when hurt and land hard with a thud.

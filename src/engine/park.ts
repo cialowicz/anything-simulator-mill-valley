@@ -15,7 +15,8 @@ import { actions, blackoutState } from '../gameplay/blackout';
 import { ParkStory, actionLabels, parkStoryRules } from '../gameplay/park-story';
 import type { Dinosaurs } from '../gameplay/dinosaurs';
 import { SharedState, type StateValue } from '../net/shared-state';
-import { onIsland, storyPost, storySpots, type MesozoicPark } from '../world/mesozoic';
+import { island, onIsland, storyPost, storySpots, type MesozoicPark } from '../world/mesozoic';
+import { seeded } from '../net/objects';
 import { closestOnSegment } from '../world/map';
 import { storySizes } from '../world/models/mesozoic';
 import { propColliders, propModel } from '../world/models';
@@ -584,8 +585,8 @@ export class ParkScene {
     return this.line;
   }
 
-  /** Steps the story and its storm; `eye` is the camera and `facing` where it looks. */
-  update(dt: number, eye: { x: number; z: number }, facing: { x: number; z: number }) {
+  /** Steps the story and its storm; `eye` is the camera, `facing` where it looks, `now` the shared clock (s). */
+  update(dt: number, eye: { x: number; z: number }, facing: { x: number; z: number }, now: number) {
     this.time += dt;
     const values = this.link.values();
     if (values) {
@@ -621,7 +622,8 @@ export class ParkScene {
     if (storming && !this.storming) this.glimpses.reset();
     this.storming = storming;
     const clearing = this.get('bo:stage') === 'done' ? stormRules.dawnOut : stormRules.rollOut;
-    const { strike, thunder } = this.storm.update(this.sim.paused ? 0 : dt, storming || this.story.story.gathering(), clearing);
+    // One storm over the island for everyone: its strikes from the shared clock, its thunder after your distance from each.
+    const { strike, thunder } = this.storm.update(this.sim.paused ? 0 : dt, storming || this.story.story.gathering(), clearing, { now, x: eye.x - island.x, z: eye.z - island.z });
     this.thunder.push(...thunder);
     this.sim.storm = this.storm.strength;
 
@@ -640,7 +642,7 @@ export class ParkScene {
 
     this.wander(dt);
 
-    this.glimpse(strike !== null, eye, facing);
+    this.glimpse(strike?.seed ?? null, eye, facing);
   }
 
   /**
@@ -682,10 +684,10 @@ export class ParkScene {
   }
 
   /** A flash can show a silhouette that wasn't there a moment ago, far off to one side. */
-  private glimpse(struck: boolean, eye: { x: number; z: number }, facing: { x: number; z: number }) {
-    if (struck && onIsland(eye.x, eye.z)) {
-      // eslint-disable-next-line no-restricted-properties -- a lightning glimpse is yours alone
-      const spot = this.glimpses.strike(this.time, eye, facing, Math.random, (x, z) => this.lurkable(x, z));
+  private glimpse(struck: number | null, eye: { x: number; z: number }, facing: { x: number; z: number }) {
+    if (struck !== null && onIsland(eye.x, eye.z)) {
+      // Off to one side of where you look, chosen by the strike: players looking the same way see the same shape.
+      const spot = this.glimpses.strike(this.time, eye, facing, seeded(struck), (x, z) => this.lurkable(x, z));
       if (spot) {
         this.silhouette ??= new DinoActor(this.app, 'rex', false);
         const y = this.world.ground(spot.x, spot.z, 1e4).y;

@@ -126,10 +126,10 @@ A fresh audit of the code (2026-11-30) found what's still different between two 
 
 | Priority | What | Where |
 | --- | --- | --- |
-| High | Another player's own car, a car they carjacked, or a parked car they drove vanishes for everyone else once they get out (no shared id); a driven parked car also leaves its scenery copy behind | `gameplay/simulation.ts:1615`, `engine/remote-players.ts:549, 622` |
-| High | The park storm's lightning, thunder and silhouettes come at different moments on each screen (each runs its own storm) | `engine/park.ts:624`, `gameplay/storm.ts` |
-| Medium | Other players' footsteps, hurt grunts, splashes, swim strokes, jet pack, landing thuds, eye beam, bullet impacts and their burning vehicle's roar are heard only by them | `engine/game.ts:1542-1587, 1877, 1902`, `engine/remote-fx.ts` |
-| Medium | Others' shots, explosions and swings play a random recording on each screen | `audio/sound.ts:975, 986, 1044` |
+| ~~High~~ done | Another player's own car, a car they carjacked, or a parked car they drove vanishes for everyone else once they get out; a driven parked car also leaves its scenery copy behind | own vehicles kept by the lobby (`own`, `m`, `pt`), parked cars are town vehicles by spot |
+| ~~High~~ done | The park storm's lightning, thunder and silhouettes come at different moments on each screen | strikes from the shared clock (`gameplay/storm.ts`) |
+| ~~Medium~~ done | Other players' footsteps, hurt grunts, splashes, swim strokes, jet pack, landing thuds, eye beam, bullet impacts and their burning vehicle's roar are heard only by them | `gameplay/others-heard.ts`, pose `hn` |
+| Accepted | Others' shots, explosions and swings play a random recording of the right weapon on each screen (the user is fine with that: the kind matches) | `audio/sound.ts` |
 | Medium | Traffic cars' horns are never sent (silent in the shared town) | `gameplay/traffic.ts:1903, 2083` |
 | Medium | Walk cycles of monsters, station officers, the park cast and other players on foot aren't sent; idle sway, glances and waves (each screen's own "greeted") differ | `engine/monsters.ts:75`, `engine/police-actors.ts:34`, `gameplay/animation.ts:402` |
 | Medium | Grazing heads and tail swishes run on each screen's own timers | `gameplay/animal-motion.ts:252, 317` |
