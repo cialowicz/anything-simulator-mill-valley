@@ -878,7 +878,7 @@ export function parseMap(json: MapJson, binary: ArrayBuffer) {
       trees.crown[i] = view.getUint8(o + 5) / 10;
       trees.kind[i] = view.getUint8(o + 6);
     }
-    world.trees = trees;
+    world.trees = withLandmarkTrees(trees);
   }
   world.lookout = gardnerLookout(world);
   world.mayorsLaunch = mayorsLaunch(world);
@@ -891,6 +891,51 @@ export function parseMap(json: MapJson, binary: ArrayBuffer) {
   const park = (world.mesozoic = mesozoicMountain(world));
   if (park && world.trees) world.trees = withoutTrees(world.trees, (x, z) => inParkClearing(park, x, z));
   return world;
+}
+
+/**
+ * Trees the scan got wrong, set right by hand: each replaces any scanned tree within `replaces` m.
+ * Lytton Square's divider holds tall coast redwoods; the scan took two of them for shorter
+ * eucalyptus and missed a third (specs/48-seasons.md#lytton-squares-redwoods).
+ */
+export const landmarkTrees = [
+  { x: -5, z: 7, h: 38, kind: 'redwood', replaces: 3 },
+  { x: -11.5, z: 12, h: 34, kind: 'redwood', replaces: 3 },
+  { x: -15.5, z: 15.5, h: 30, kind: 'redwood', replaces: 3 },
+] as const;
+
+function withLandmarkTrees(trees: ScannedTrees): ScannedTrees {
+  const kinds = landmarkTrees.map((l) => trees.kinds.indexOf(l.kind));
+  if (kinds.some((k) => k < 0)) return trees;
+  const keep: number[] = [];
+  for (let i = 0; i < trees.count; i++) if (!landmarkTrees.some((l) => Math.hypot(trees.x[i] - l.x, trees.z[i] - l.z) < l.replaces)) keep.push(i);
+  const count = keep.length + landmarkTrees.length;
+  const out: ScannedTrees = {
+    count,
+    kinds: trees.kinds,
+    x: new Float32Array(count),
+    z: new Float32Array(count),
+    h: new Float32Array(count),
+    crown: new Float32Array(count),
+    kind: new Uint8Array(count),
+  };
+  keep.forEach((i, n) => {
+    out.x[n] = trees.x[i];
+    out.z[n] = trees.z[i];
+    out.h[n] = trees.h[i];
+    out.crown[n] = trees.crown[i];
+    out.kind[n] = trees.kind[i];
+  });
+  landmarkTrees.forEach((l, k) => {
+    const n = keep.length + k;
+    out.x[n] = l.x;
+    out.z[n] = l.z;
+    out.h[n] = l.h;
+    // A redwood's crown is narrow for its height: in the divider, narrower still.
+    out.crown[n] = l.h * 0.14;
+    out.kind[n] = kinds[k];
+  });
+  return out;
 }
 
 /** The scanned trees, less those where `cleared` says none grow (the hang-glider launches, the stable yard). */
