@@ -510,7 +510,12 @@ export class Simulation {
   /** Fish, sharks, rays, seals and crabs in the bay. */
   sealife?: { step(dt: number, town: Town): void; targets?(x: number, z: number, range: number): Target[] };
   /** The story: missions, people to talk to, pickups and discoveries. */
-  story?: { step(dt: number, sim: Simulation): void; talkable(sim: Simulation): { id: string; distance: number; name: string } | undefined };
+  story?: {
+    step(dt: number, sim: Simulation): void;
+    talkable(sim: Simulation): { id: string; distance: number; name: string } | undefined;
+    /** Where a knockout in the middle of a fight wakes you, if it isn't downtown. */
+    checkpoint?(sim: Simulation): { x: number; z: number; yaw: number; text: string } | null;
+  };
   /** Pressing E beside someone in the story. */
   onTalk?: (id: string) => void;
   /** Streetlights, signs and signal poles: solid, and knocked flat by fast vehicles. */
@@ -717,6 +722,14 @@ export class Simulation {
   get current() {
     return this.mode === 'foot' ? undefined : this.byId.get(this.mode);
   }
+
+  /** The vehicle you last drove, if it's still here and fit to drive: not crashed, burning or burnt out. */
+  lastDriven(): VehicleEntry | undefined {
+    const e = this.lastDrove ? this.byId.get(this.lastDrove) : undefined;
+    if (!e || e.burnt || e.burning !== undefined || (e.physics instanceof Plane && e.physics.crashed)) return undefined;
+    return e;
+  }
+  private lastDrove: string | null = null;
   get vehicle() {
     return this.current?.spec;
   }
@@ -4479,7 +4492,15 @@ export class Simulation {
       this.center();
       this.armory.refill();
       this.message('Back in the fight!', 2);
-    } else this.message('You wake up downtown, good as new.', 2.5);
+    } else {
+      // In the middle of a fight, back in it: beside your car, or whoever sent you (story.ts).
+      const check = this.story?.checkpoint?.(this);
+      if (check) {
+        Object.assign(this.walker, { x: check.x, z: check.z, yaw: check.yaw, y: this.world.ground(check.x, check.z, 1e4).y });
+        this.center();
+        this.message(check.text, 2.5);
+      } else this.message('You wake up downtown, good as new.', 2.5);
+    }
   }
 
   // ---------------------------------------------------------------------------------------
@@ -4663,6 +4684,7 @@ export class Simulation {
 
   step(dt: number, keys: ReadonlySet<string>) {
     if (this.paused) return;
+    if (this.mode !== 'foot' && this.mode !== 'passenger') this.lastDrove = this.mode;
     this.time += dt;
     this.packHome();
     if (this.noticeTime > 0) {

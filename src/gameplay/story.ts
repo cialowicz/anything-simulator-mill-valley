@@ -14,6 +14,7 @@ export interface PartyLink {
 }
 import { healthRules, type Simulation } from './simulation';
 import { linesFor, storyTeller, type Line } from './dialogue';
+import { armed } from './garage';
 
 export const characterIds = ['mayor', 'scientist', 'mechanic', 'coach', 'ranger', 'pilot'] as const;
 export type CharacterId = (typeof characterIds)[number];
@@ -60,6 +61,8 @@ export const storyRules = {
   wave: { size: 12, start: 120, yard: 40, fail: 3 },
   nest: { appear: 400, near: 100, every: 10, helpers: 6 },
   rewardEvery: 10,
+  /** A knockout in a fight wakes you beside your car if it stands within this of the fight, m. */
+  checkpoint: 2000,
   gold: 0xd4af37,
 };
 
@@ -315,8 +318,31 @@ export class Story {
     else if (step === 'samples' && this.progress.items.goo >= storyRules.samples) {
       this.progress.items.goo -= storyRules.samples;
       this.advance('gear', sim, 'New mission: get a weapon fitted at a garage');
-    } else if (step === 'source') this.advance('nest', sim, 'New mission: destroy the nest on Mt. Tamalpais');
+    } else if (step === 'gear' && sim.hero) this.advance('defend', sim, 'Your powers will do. Coach Sam is calling from Tam Valley Elementary!');
+    else if (step === 'source') this.advance('nest', sim, 'New mission: destroy the nest on Mt. Tamalpais');
     else if (step === 'home') this.advance('done', sim, `Mill Valley is safe! Thank you, ${this.heroName}!`);
+  }
+
+  /**
+   * Where a knockout wakes you during the school wave or the nest fight, instead of downtown:
+   * beside the vehicle you last drove, if it's fit to drive and within `storyRules.checkpoint` m
+   * of the fight, or in front of Coach Sam or Ranger Kai.
+   */
+  checkpoint(sim: Simulation): { x: number; z: number; yaw: number; text: string } | null {
+    const step = this.progress.step;
+    if (step !== 'defend' && step !== 'nest') return null;
+    const fight = step === 'defend' ? this.map.school : this.map.nest;
+    const ride = sim.lastDriven();
+    const at = ride?.physics.body.position;
+    if (ride && at && Math.hypot(at.x - fight.x, at.z - fight.z) <= storyRules.checkpoint) {
+      const door = sim.entryPoint(ride.id, -1);
+      // Facing it: forward is (−sin yaw, −cos yaw).
+      return { x: door.x, z: door.z, yaw: Math.atan2(door.x - at.x, door.z - at.z), text: `You come to beside the ${ride.spec.name}. Back into the fight!` };
+    }
+    const who = this.map.characters[step === 'defend' ? 'coach' : 'ranger'];
+    const yaw = who.yaw ?? 0;
+    // A few steps in front of them, facing them.
+    return { x: who.x - Math.sin(yaw) * 3, z: who.z - Math.cos(yaw) * 3, yaw: yaw + Math.PI, text: `You come to with ${characterNames[step === 'defend' ? 'coach' : 'ranger'].short}. Back into the fight!` };
   }
 
   /** Paint the garages offer for discoveries: gold at ten. */
@@ -345,7 +371,7 @@ export class Story {
         if (p.items.goo >= storyRules.samples) return { text: 'Bring the samples to Dr. Patel', target: who('scientist') };
         return { text: `Collect slime samples · ${p.items.goo} / ${storyRules.samples}`, target: { ...this.map.slimeCreek, label: 'Slimes' } };
       case 'gear':
-        return { text: 'Get a weapon fitted at a garage', target: who('mechanic') };
+        return { text: sim.hero ? 'Talk to Dee at the garage' : 'Get a weapon fitted at a garage', target: who('mechanic') };
       case 'defend':
         if (!(this.remote ? this.remote.wave : this.world?.waveOn)) return { text: 'Get to Tam Valley Elementary', target: who('coach') };
         return { text: `Stop the monsters attacking the school · ${this.remote ? this.remote.left : this.world!.waveLeft()} left`, target: { ...this.map.school, label: 'School' } };
@@ -394,7 +420,9 @@ export class Story {
       });
       if (p.sightings.length >= 3) this.advance('report', sim, 'All three checked. Tell Dr. Patel at the library!');
     } else if (p.step === 'gear') {
-      if (sim.vehicles.some((e) => e.loadout?.weapon)) this.advance('defend', sim, 'Coach Sam is calling from Tam Valley Elementary!');
+      // In something you can fight from: an armed car is no use parked somewhere else.
+      const c = sim.mode === 'passenger' ? null : sim.current;
+      if (c && armed(c.spec, c.loadout)) this.advance('defend', sim, 'Coach Sam is calling from Tam Valley Elementary!');
     }
   }
 

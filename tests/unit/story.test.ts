@@ -53,8 +53,8 @@ class MemoryStorage {
   }
 }
 
-function setup(step?: (typeof stepIds)[number]) {
-  const game = testGame({}, [{ id: 'maluch', model: 'maluch', x: 10, z: 30, yaw: 0 }]);
+function setup(step?: (typeof stepIds)[number], more: { id: string; model: string; x: number; z: number; yaw: number }[] = []) {
+  const game = testGame({}, [{ id: 'maluch', model: 'maluch', x: 10, z: 30, yaw: 0 }, ...(more as never[])]);
   game.resume();
   const monsters = new Monsters(game.world, () => 'open', {
     seed: 4,
@@ -183,12 +183,37 @@ describe('the missions', () => {
     expect(story.progress.items.goo).toBe(0);
   });
 
-  it('moves on once a car has a weapon', () => {
+  it('moves on once you drive a car with a weapon', () => {
     const { game, story } = setup('gear');
     run(game, 0.1);
     expect(story.progress.step).toBe('gear');
     game.fit(game.entry('maluch')!, { weapon: 'guns' });
+    // Armed but standing somewhere else: not yet (an armed car anywhere skipped Dee).
     run(game, 0.1);
+    expect(story.progress.step).toBe('gear');
+    Object.assign(game.walker, game.entryPoint('maluch', -1));
+    game.interact();
+    expect(game.mode).toBe('maluch');
+    run(game, 0.1);
+    expect(story.progress.step).toBe('defend');
+  });
+
+  it('counts a vehicle with its own weapons, like a tank', () => {
+    const { game, story } = setup('gear', [{ id: 'tank', model: 'tank', x: 40, z: 30, yaw: 0 }]);
+    Object.assign(game.walker, game.entryPoint('tank', -1));
+    game.interact();
+    expect(game.mode).toBe('tank');
+    run(game, 0.1);
+    expect(story.progress.step).toBe('defend');
+  });
+
+  it('lets a superhero, armed with powers, gear up by talking to Dee', () => {
+    const { game, story } = setup('gear');
+    story.finishTalk('mechanic', game);
+    expect(story.progress.step).toBe('gear');
+    game.hero = 'steelsuit';
+    expect(story.objective(game).text).toBe('Talk to Dee at the garage');
+    story.finishTalk('mechanic', game);
     expect(story.progress.step).toBe('defend');
   });
 
@@ -240,6 +265,50 @@ describe('the missions', () => {
     expect(story.progress.step).toBe('done');
     expect(monsters.options.groupsDay).toBe(1);
     expect(monsters.options.groupsNight).toBe(2);
+  });
+});
+
+describe('checkpoints', () => {
+  /** Knocked out where you stand, then awake again. */
+  const knockOut = (game: Simulation) => {
+    game.hurt(healthRules.max * 3);
+    expect(game.knockedOut).toBeGreaterThan(0);
+    run(game, healthRules.knockout + 1);
+    expect(game.knockedOut).toBe(0);
+  };
+
+  // A knockout at the school or the nest sent you downtown, the armed car left behind.
+  it('at the school, wakes you beside the car you came in, to get back into the fight', () => {
+    const { game } = setup('defend');
+    Object.assign(game.walker, game.entryPoint('maluch', -1));
+    game.interact();
+    const car = game.entry('maluch')!;
+    car.physics.place(game.world, 960, 40, 0);
+    run(game, 0.2);
+    game.interact();
+    expect(game.mode).toBe('foot');
+    go(game, 1000, 0);
+    knockOut(game);
+    const door = game.entryPoint('maluch', -1);
+    expect(Math.hypot(game.walker.x - door.x, game.walker.z - door.z)).toBeLessThan(1);
+  });
+
+  it('without a car near, wakes you beside Coach Sam at the school, or Ranger Kai below the nest', () => {
+    const coach = setup('defend');
+    go(coach.game, 1000, 0);
+    knockOut(coach.game);
+    expect(Math.hypot(coach.game.walker.x - 1000, coach.game.walker.z - 20)).toBeLessThan(6);
+    const ranger = setup('nest');
+    go(ranger.game, 2000, 0);
+    knockOut(ranger.game);
+    expect(Math.hypot(ranger.game.walker.x - 0, ranger.game.walker.z + 200)).toBeLessThan(6);
+  });
+
+  it('wakes you at the start as usual between the fights', () => {
+    const { game } = setup('scout');
+    go(game, 1000, 0);
+    knockOut(game);
+    expect(Math.hypot(game.walker.x - game.layout.start.x, game.walker.z - game.layout.start.z)).toBeLessThan(15);
   });
 });
 
