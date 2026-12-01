@@ -30,6 +30,7 @@ export type CarStyle =
   | 'bus'
   | 'schoolBus'
   | 'snowmobile'
+  | 'plow'
   | BikeStyle;
 
 /** Two-wheelers: bicycles, then motorcycles. */
@@ -1185,6 +1186,39 @@ export const specs = withoutPrototype({
       turret: { weapon: 'water', ring: [0, 3.0, 0.9], gun: [0, 0.35, -0.1], barrel: 1.2, slew: 1.6, elevation: [(-15 * Math.PI) / 180, (40 * Math.PI) / 180], motor: 'electric' },
     }),
     // Up in the cab, ahead of the front axle.
+    eye: [-0.55, 2.55, -3.6],
+  },
+  // Public works' snowplow (specs/48-seasons.md#the-snowplow): a dump truck with a blade on its
+  // nose, as heavy and as steady as the fire engine, on snow tires. Only out in winter.
+  plow: {
+    ...car('plow', {
+      name: 'Snowplow',
+      paint: 0xe8731c,
+      length: 10.4,
+      width: 2.5,
+      height: 3.15,
+      wheelbase: 5.1,
+      track: 2.04,
+      wheelRadius: 0.55,
+      // The blade reaches well ahead of the truck's nose.
+      frontOverhang: 2.3,
+      clearance: 0.36,
+      mass: 15000,
+      power: 300000,
+      drive: 'rear',
+      cgHeight: 1.25,
+      cgBehind: 0.35,
+      springHz: 1.3,
+      travel: 0.24,
+      damping: 0.55,
+      grip: 1.0,
+      cornering: 0.55,
+      topSpeed: 30,
+      steer: 0.55,
+      seat: 2.0,
+      seats: 2,
+      lightBar: true,
+    }),
     eye: [-0.55, 2.55, -3.6],
   },
   // A city bus and a school bus that run in traffic (specs/06-living-town.md#buses).

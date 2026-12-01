@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildEdge, Kind, type Edge, type Point } from '../../src/world/map';
-import { Traffic, busRules, pedestrianRules, edgeLimit, laneCount, laneOffset, speedLimit, type RoadNetwork } from '../../src/gameplay/traffic';
+import { Traffic, busRules, pedestrianRules, edgeLimit, laneCount, laneOffset, speedLimit, winterTraffic, type RoadNetwork } from '../../src/gameplay/traffic';
 import { laneLines } from '../../src/world/lanes';
 import { airfieldCircuit, sampleLoop } from '../../src/gameplay/air-traffic';
 import { V3 } from '../../src/physics/math';
 import { specs, type CarStyle } from '../../src/gameplay/vehicles';
 import { flatWorld } from '../../src/physics/world';
 import { roadCreatures } from '../../src/gameplay/town-setup';
-import { dt, hold, otherPlayer, stepTown, testGame } from './helpers';
+import { dt, hold, otherPlayer, stepTown, testGame, testLayout } from './helpers';
+import { Simulation } from '../../src/gameplay/simulation';
 
 /** A square street grid: `n` × `n` junctions `spacing` meters apart, centered on the origin. */
 function grid(n: number, spacing: number, oneway: (e: { row: boolean; i: number; j: number }) => boolean = () => false): RoadNetwork {
@@ -1695,5 +1696,32 @@ describe('townspeople at a busy curb', () => {
     }
     expect(p.crossing).toBe(false);
     expect(p.baseSide).toBe(side);
+  });
+});
+
+// Traffic in winter (specs/48-seasons.md#traffic-and-townspeople).
+describe('traffic on a snowy road', () => {
+  /** Drives one car up the street behind a stopped one, on packed snow or not: its top speed and where it stops. */
+  function drive(snowy: boolean) {
+    const game = new Simulation(flatWorld(snowy ? { snow: { condition: 'packed', depth: 0.05 } } : {}), testLayout([]));
+    game.resume();
+    const t = new Traffic(street(), game.world, { cars: 0, people: 0, seed: 7 });
+    game.npcs = t;
+    const front = t.addCar(t.network.edges[0], true, 400);
+    front.stunned = 1e9;
+    const car = t.addCar(t.network.edges[0], true, 20);
+    let top = 0;
+    for (let s = 0; s < 60; s += dt) {
+      game.step(dt, new Set());
+      top = Math.max(top, car.speed);
+    }
+    return { top, gap: front.s - car.s - (front.length + car.length) / 2 };
+  }
+
+  it('drives at most 70% as fast on packed snow and stops at least 1.5 times as far back', () => {
+    const dry = drive(false),
+      snow = drive(true);
+    expect(snow.top).toBeLessThanOrEqual(dry.top * winterTraffic.speed + 0.05);
+    expect(snow.gap).toBeGreaterThanOrEqual(dry.gap * 1.5);
   });
 });

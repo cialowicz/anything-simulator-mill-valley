@@ -199,3 +199,33 @@ export function snowmobileSpots(world: Pick<MillValley, 'terrain' | 'waterLevel'
   }
   return out;
 }
+
+/** Where the snowplow waits: Westamerica Bank's service lane downtown (specs/48-seasons.md#the-snowplow). */
+export const plowHome: Point = { x: 207, z: 75 };
+
+/** The snowplow's spot: on the nearest road to its home, lined up along it. */
+export function plowSpot(world: Pick<MillValley, 'edges'>) {
+  let best: { x: number; z: number; yaw: number } | null = null,
+    bd = 80;
+  for (const e of world.edges)
+    for (let i = 1; i < e.points.length; i++) {
+      const a = e.points[i - 1],
+        b = e.points[i];
+      const dx = b.x - a.x,
+        dz = b.z - a.z;
+      const l2 = dx * dx + dz * dz;
+      if (!l2) continue;
+      const t = Math.max(0.15, Math.min(0.85, ((plowHome.x - a.x) * dx + (plowHome.z - a.z) * dz) / l2));
+      const x = a.x + dx * t,
+        z = a.z + dz * t;
+      const d = Math.hypot(x - plowHome.x, z - plowHome.z);
+      if (d < bd) {
+        bd = d;
+        best = { x, z, yaw: Math.atan2(-dx, -dz) };
+      }
+    }
+  return best && { id: 'plow', model: 'plow' as const, ...best };
+}
+
+/** The snowplow's blade: how wide a swath it clears (m). */
+export const plowRules = { width: 3.4, moving: 1 };

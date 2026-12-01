@@ -222,6 +222,37 @@ export class Weather {
     return { kind: now.kind, wind: mix(a.wind, b.wind), rain: mix(a.rain, b.rain), snow: mix(a.snow, b.snow), hail: mix(a.hail, b.hail), haze: mix(a.haze, b.haze) };
   }
 
+  /** Game hours since snow or hail last fell harder than 0.1 at `hours`, up to `limit` (cached to a hundredth of an hour). */
+  sinceSnow(hours: number, limit = 48) {
+    const key = `${Math.floor(hours * 100)}:${this.setting}`;
+    if (this.sinceCache.key === key) return this.sinceCache.value;
+    let value = limit;
+    for (let back = 0; back <= limit; back += 0.05) {
+      const t = hours - back;
+      if (t < 0) break;
+      const b = this.blendAt(t);
+      if (b.snow + b.hail > 0.1) {
+        value = back;
+        break;
+      }
+    }
+    this.sinceCache = { key, value };
+    return value;
+  }
+  private sinceCache = { key: '', value: 0 };
+
+  /** Snow fallen (cm at share 1) from game hour `from` to `to`: what refills a plowed road. */
+  snowfall(from: number, to: number) {
+    if (this.season !== 'winter' || to <= from) return 0;
+    let cm = 0;
+    const step = 0.1;
+    for (let t = from; t < to; t += step) {
+      const b = this.blendAt(Math.min(t + step / 2, to));
+      cm += (snowRules.snowing * b.snow + snowRules.hailing * b.hail) * Math.min(step, to - t);
+    }
+    return cm;
+  }
+
   /**
    * The town's snow at `hours`, cm at a snow share of 1 (specs/48-seasons.md#how-deep-it-is):
    * worked out over the last 48 game hours from 45 cm, so every device agrees with nothing saved

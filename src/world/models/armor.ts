@@ -353,3 +353,67 @@ export function busModel(spec: CarSpec, paint: Color): VehicleModel {
     beam: headlightPool(frontOf(body), W * 0.75),
   };
 }
+
+/**
+ * Public works' snowplow (specs/48-seasons.md#the-snowplow): a dump truck in safety orange with
+ * a big angled blade on its nose, a sander behind its bed and an amber light bar on the cab.
+ */
+export function plowTruckModel(spec: CarSpec, paint: Color): VehicleModel {
+  const fa = -spec.wheelbase / 2 - spec.cgBehind,
+    ra = spec.wheelbase / 2 - spec.cgBehind;
+  const nose = fa - spec.frontOverhang,
+    back = nose + spec.length;
+  const W = spec.width / 2 - 0.04;
+  const deck = 1.45;
+  const steel = 0x8d9399,
+    blade = 0xe2b42a,
+    amber = 0xffa21c;
+  const well = spec.wheelRadius + 0.2;
+  const shell = new MeshData();
+  // The frame and the truck's nose sit behind the blade's frame.
+  const truck = nose + 1.1;
+  block(shell, -0.7, spec.clearance, truck + 0.1, 0.7, deck - 0.1, back - 0.2, dark);
+  for (const s of [-1, 1])
+    for (const [z0, z1] of [
+      [truck + 0.05, fa - well],
+      [fa + well, ra - well],
+      [ra + well, back],
+    ] as const)
+      block(shell, s < 0 ? -W : 0.7, 0.55, z0, s < 0 ? -0.7 : W, deck - 0.1, z1, paint);
+  block(shell, -W, deck - 0.1, truck + 0.05, W, deck, back, shade(paint, -0.15));
+  const body = new MeshData().append(shell);
+  // The cab, with its windshield and side windows, and a grille.
+  const cabBack = truck + 2.3;
+  block(body, -W, deck, truck + 0.1, W, 2.9, cabBack, paint, [0.96, 0.97]);
+  body.box(0, 2.35, truck + 0.085, 2 * W - 0.3, 0.75, 0.03, glass);
+  for (const s of [-1, 1]) body.box(s * (W + 0.01), 2.35, truck + 1.1, 0.05, 0.7, 1.4, glass);
+  body.box(0, 1.1, truck + 0.085, 1.2, 0.45, 0.03, dark);
+  // The dump bed, raised sides in grey steel, and the sander's hopper and spinner behind.
+  block(body, -W, deck, cabBack + 0.15, W, 2.45, back - 0.6, steel);
+  block(body, -W + 0.1, 2.45, cabBack + 0.25, W - 0.1, 2.6, back - 0.7, shade(steel, -0.2));
+  block(body, -0.55, 1.0, back - 0.6, 0.55, 2.0, back - 0.05, shade(steel, -0.1), [0.7, 1]);
+  body.cylinder([0, 0.75, back - 0.3], [0, 0.95, back - 0.3], 0.35, 0.35, 10, dark);
+  // The blade: a broad curved plate angled across the nose, on its push frame.
+  // Its middle leads; its wings sweep back to either side.
+  for (let k = 0; k < 3; k++) {
+    const y0 = 0.25 + k * 0.38;
+    const lean = k * 0.08;
+    block(body, -0.45, y0, nose + lean, 0.45, y0 + 0.4, nose + lean + 0.14, blade);
+    for (const s of [-1, 1]) block(body, s < 0 ? -W : 0.45, y0, nose + 0.3 + lean, s < 0 ? -0.45 : W, y0 + 0.4, nose + 0.44 + lean, blade);
+  }
+  block(body, -0.5, 0.5, nose + 0.47, 0.5, 0.75, truck + 0.12, dark);
+  for (const s of [-1, 1]) body.cylinder([s * (W - 0.05), 0.55, nose + 0.2], [s * (W - 0.05), 1.35, nose + 0.35], 0.03, 0.03, 6, steel);
+  // The amber light bar, flashing in turn.
+  const red = new MeshData(),
+    blue = new MeshData();
+  body.box(0, 3.0, truck + 0.6, 1.9, 0.08, 0.32, dark);
+  for (let i = 0; i < 4; i++) (i % 2 ? blue : red).box(-0.72 + i * 0.48, 3.08, truck + 0.6, 0.4, 0.12, 0.28, amber);
+  const { lamps, halos, brakes } = lights(truck + 0.05, back, 0.95, 0.9, 0.9);
+  const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, steel);
+  const mount = (x: number, z: number, steer: boolean): WheelMount => {
+    const position: Vec3 = [x, spec.wheelRadius, z];
+    return { position, radius: spec.wheelRadius, steer, bump: wheelRoom(shell, position, spec.wheelRadius, spec.wheelWidth, steer ? spec.steer : 0) };
+  };
+  const wheels = [mount(-spec.track / 2, fa, true), mount(spec.track / 2, fa, true), mount(-spec.track / 2, ra, false), mount(spec.track / 2, ra, false)];
+  return { body, wheel, wheels, lamps, brakes, halos, beacons: { red, blue }, beam: headlightPool(frontOf(body), W * 0.75) };
+}

@@ -32,7 +32,7 @@ export interface CarChoice {
 }
 
 /** Whether a vehicle can be fitted with snow tires or chains: cars, trucks and SUVs, not bikes or military vehicles. */
-export const takesTires = (spec: VehicleSpec) => spec.kind === 'car' && !spec.bike && !spec.tracks && spec.style !== 'humvee' && spec.style !== 'tank' && spec.style !== 'snowmobile';
+export const takesTires = (spec: VehicleSpec) => spec.kind === 'car' && !spec.bike && !spec.tracks && spec.style !== 'humvee' && spec.style !== 'tank' && spec.style !== 'snowmobile' && spec.style !== 'plow';
 
 export interface CarStorage {
   getItem(key: string): string | null;

@@ -49,7 +49,7 @@ import { Simulation } from '../gameplay/simulation';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
 import { carChoices, loadCar, saveCar, takesTires } from '../gameplay/your-car';
-import { gunOf, ridesInView, specs, type ModelId } from '../gameplay/vehicles';
+import { gunOf, ridesInView, specs, type CarSpec, type ModelId } from '../gameplay/vehicles';
 import { townSystems } from '../gameplay/town-setup';
 import { SharedTown } from '../net/shared-town';
 import { MatchPlay, pvpHit } from '../gameplay/match-play';
@@ -58,7 +58,7 @@ import { arenaGeometry, type ArenaGeometry } from '../gameplay/arena';
 import { FlagMarkers } from './flags';
 import type { ArenaId } from '../net/lobby';
 import type { LobbyClient } from '../net/client';
-import { loadMap, type Place } from '../world/map';
+import { Cover, Kind, loadMap, type Place } from '../world/map';
 import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
 import { fillTravelMenus } from './travel-menu';
 import { fillActivitiesMenu } from './activities-menu';
@@ -80,7 +80,7 @@ import { PostEffects } from './post';
 import { Wetness, hazeColor, postFor, windDrift } from '../gameplay/graphics';
 import { mistColor, stormMist } from '../gameplay/park-night';
 import { SurfaceEffects } from './surface-effects';
-import { setNightGlow, useCameraRelativeProjection, useCloudShadows, useSnow } from './meshes';
+import { setNightGlow, useCameraRelativeProjection, useCloudShadows, useRoadSnow, useSnow } from './meshes';
 import { CloudDrift, cloudRules, cloudShade, cloudShadows } from '../gameplay/cloud-shadows';
 import { AnimalRenderer } from './animals';
 import { HorseRenderer } from './horse-actors';
@@ -114,9 +114,10 @@ import { jetpackRules } from '../gameplay/jetpack';
 import { Weather, weatherLabels } from '../gameplay/weather';
 import { Snowfall } from './snowfall';
 import { snowGround, snowShare, snowUnder } from '../gameplay/snow';
+import { PlowedRoads, roadSnow, type RoadCell, type RoadWeather } from '../gameplay/snow-roads';
 import { IceWatch, iceFor, type IceField, type OnIce } from '../gameplay/ice';
 import { marinas } from '../gameplay/marinas';
-import { gearRacks, snowmobileSpots, type GearRack } from '../gameplay/winter-gear';
+import { gearRacks, plowRules, plowSpot, snowmobileSpots, type GearRack } from '../gameplay/winter-gear';
 import { WinterGearRenderer } from './winter-gear-actors';
 import { Ripples, exposureAt, oceanField, pacificEdge, seaSurface, swellSet, waveSet, type Sea } from '../gameplay/water';
 import { Wakes, wakeRules } from '../gameplay/wakes';
@@ -254,8 +255,39 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   useCameraRelativeProjection(app, camera);
   const shadeClouds = useCloudShadows(app);
   const setSnow = useSnow(app);
-  // Snow, slush and ice under wheels and feet in winter (none while the town's snow is 0).
-  world.snowAt = (x, z, surface) => snowUnder(world.terrain, x, z, surface, world.snow, weather.snow + weather.hail);
+  const roadLook = useRoadSnow(app);
+  // Snow, slush and ice under wheels and feet in winter (none while the town's snow is 0): the
+  // roads by their own rule, with plowed cells kept (specs/48-seasons.md#snow-on-the-roads).
+  const plowed = new PlowedRoads();
+  /** Snow fallen since each plowed time, worked out once per hundredth of a game hour. */
+  let snowSinceCache = { hours: -1, by: new Map<number, number>() };
+  const snowSince = (at: number) => {
+    const hours = Math.floor(weatherHours * 100) / 100;
+    if (snowSinceCache.hours !== hours) snowSinceCache = { hours, by: new Map() };
+    let v = snowSinceCache.by.get(at);
+    if (v === undefined) snowSinceCache.by.set(at, (v = weather.snowfall(at, hours)));
+    return v;
+  };
+  const roadWeather: RoadWeather = { town: 0, falling: 0, since: 48, hour: 12 };
+  world.snowAt = (x, z, surface) => {
+    if (world.snow <= 0) return null;
+    if (surface === 'pavement') {
+      const road = world.roadAt(x, z);
+      if (road) {
+        const n = world.terrain.normalAt(x, z);
+        const cell: RoadCell = {
+          share: snowShare(world.terrain, x, z),
+          // North-facing, or under the trees' canopy.
+          shaded: n.z < -0.12 || (world.terrain.coverAt(x, z) & 15) === Cover.wood,
+          deck: !!road.deck,
+          busy: road.kind <= Kind.Tertiary,
+        };
+        const p = plowed.at(x, z);
+        return roadSnow(cell, roadWeather, p && { snowSince: snowSince(p.at) });
+      }
+    }
+    return snowUnder(world.terrain, x, z, surface, world.snow, weather.snow + weather.hail);
+  };
   const cloudDrift = new CloudDrift(world.terrain);
   /** The cloud shadows' darkness now, for checking it in the browser. */
   const cloudsNow = { drift: cloudDrift, shade: 0 };
@@ -547,8 +579,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const winterGear = new WinterGearRenderer(app, game);
   /** Winter's gear racks, placed the first time winter comes. */
   let racks: GearRack[] | null = null;
-  let sledSpots: ReturnType<typeof snowmobileSpots> | null = null,
-    sledsOut = false;
+  let sledSpots: Parameters<Simulation['parkExtra']>[0][] | null = null,
+    sledsOut = false,
+    lastBlade: { x: number; z: number } | null = null;
   wanted.onBusted = () => {
     activities.quit(game, 'Busted!');
     // Officers who were with you go back to the station.
@@ -2151,6 +2184,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // The town's snow, from the weather's schedule alone (none in summer), on every surface facing up.
     world.snow = weather.snowDepth(Math.floor(weatherHours * 100) / 100);
     setSnow(world.snow, settings.quality !== 'low');
+    Object.assign(roadWeather, { town: world.snow, falling: weather.snow + weather.hail, since: weather.sinceSnow(weatherHours), hour: clock.hour });
+    if (world.snow <= 0) plowed.clear();
+    else {
+      roadLook.weather(roadWeather.falling, roadWeather.since, roadWeather.hour);
+      const eyeAt = camera.getPosition();
+      // Redrawn as the cells change, and each game minute as snow refills them.
+      roadLook.plowed(eyeAt, plowed.version * 10000 + Math.floor(weatherHours * 60), () => plowed.open(snowSince));
+    }
     // Ice on the bay in winter (specs/48-seasons.md#ice), worked out the first time winter comes.
     const winter = clock.season === 'winter';
     if (winter && !bayIce) {
@@ -2168,13 +2209,24 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       game.gear = null;
     }
     // Snowmobiles come out in winter and go home in summer (but not from under you).
+    // So does the snowplow, by the Westamerica Bank.
     if (winter && !sledsOut && !game.shared) {
       sledsOut = true;
-      for (const s of (sledSpots ??= snowmobileSpots(world))) game.parkExtra(s);
+      for (const s of (sledSpots ??= [...snowmobileSpots(world), ...[plowSpot(world)].filter((s) => s !== null)])) game.parkExtra(s);
     } else if (!winter && sledsOut) {
       sledsOut = false;
-      for (const e of game.vehicles.filter((e) => e.model === 'snowmobile' && e.id !== game.mode)) game.dropVehicle(e);
+      for (const e of game.vehicles.filter((e) => (e.model === 'snowmobile' || e.model === 'plow') && e.id !== game.mode)) game.dropVehicle(e);
     }
+    // The plow's blade clears the road cells under it (specs/48-seasons.md#the-snowplow).
+    const plow = game.current?.model === 'plow' && game.mode === game.current.id ? game.current : null;
+    if (plow && world.snow > 0) {
+      const p = plow.physics;
+      const spec = plow.spec as CarSpec;
+      const blade = p.toWorld(new V3(0, 0, -spec.wheelbase / 2 - spec.cgBehind - spec.frontOverhang + 0.3));
+      if (lastBlade && Math.abs(p.speed) > plowRules.moving && Math.hypot(blade.x - lastBlade.x, blade.z - lastBlade.z) < 20)
+        plowed.plow(lastBlade.x, lastBlade.z, blade.x, blade.z, plowRules.width, weatherHours, (x, z) => !!world.roadAt(x, z));
+      lastBlade = { x: blade.x, z: blade.z };
+    } else lastBlade = null;
     if (!game.paused) {
       wetness.step(dt, weather.rain);
       // The rain wets the ground the tires grip as well as the roads' look; in winter bare ground is always damp.
