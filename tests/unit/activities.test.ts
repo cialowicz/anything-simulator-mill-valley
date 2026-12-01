@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseMap, type MapJson } from '../../src/world/map';
 import { activityMap, medalRules, referenceTime, trialPlan } from '../../src/gameplay/activity-map';
-import { Activities, activityRules, loadActivityProgress, type ActivityHost } from '../../src/gameplay/activities';
+import { Activities, activityRules, giverIds, loadActivityProgress, type ActivityHost } from '../../src/gameplay/activities';
+import { namesKeys, touchSpeech } from '../../src/controls/touch-layout';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { Fires } from '../../src/gameplay/fires';
 import { V3 } from '../../src/physics/math';
@@ -864,5 +865,18 @@ describe('flight challenges with Wren (specs/43-flight-challenges.md)', () => {
     run(a, host, 0.1);
     expect(a.running).toBeNull();
     expect(host.messages.at(-1)).toBe('Lookout Glide abandoned');
+  });
+});
+
+describe('on a touch screen', () => {
+  it("every job giver's lines name buttons, not keys or the mouse", () => {
+    const a = new Activities(map, { storage: new Memory(), route: (from, to) => dist(from, to) * 1.3 });
+    for (const id of giverIds)
+      for (const line of a.conversation(id, 'Alex')) expect(namesKeys(touchSpeech(line.text)), `${id}: ${line.text}`).toBe(false);
+  });
+
+  it("every course's briefing names buttons, not keys", () => {
+    expect(map.courses.length).toBeGreaterThan(10);
+    for (const c of map.courses) expect(namesKeys(touchSpeech(c.briefing)), `${c.id}: ${c.briefing}`).toBe(false);
   });
 });

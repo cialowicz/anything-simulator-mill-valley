@@ -54,6 +54,8 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     pauseButton.hidden = !(touch && playing);
     // The touch controls show, and the HUD makes room for them (style.css).
     document.body.classList.toggle('touch-play', touch && playing);
+    // Touch is how you play, paused or talking too: what people say names the buttons (story-ui.ts).
+    document.body.classList.toggle('touch-input', touch);
   };
   const release = () => {
     keys.clear();

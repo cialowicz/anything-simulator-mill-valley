@@ -8,6 +8,8 @@ import {
   touchButtons,
   touchPrompt,
   touchRules,
+  touchSpeech,
+  namesKeys,
   type TouchHero,
   type TouchSituation,
 } from '../../src/controls/touch-layout';
@@ -320,6 +322,37 @@ describe('prompts name buttons, not keys', () => {
     ['', ''],
   ])('%s', (text, shown) => {
     expect(touchPrompt(text)).toBe(shown);
+  });
+});
+
+describe('what people say names buttons, not keys', () => {
+  it.each([
+    [
+      'Take the fire engine and put out 3 fires for me? L for the lights and siren; click to spray, and aim with the mouse.',
+      'Take the fire engine and put out 3 fires for me? Lights & siren are in ⋯; hold Fire to spray, and drag to aim.',
+    ],
+    ['Ramp open with B, then F to push the crate out. Aim for the middle of the zone!', 'Ramp open from ⋯, then Drop pushes the crate out. Aim for the middle of the zone!'],
+    [
+      'Fly the C-130 to 3 drop zones. Open the ramp with B, and F pushes a crate out on its parachute. Ready?',
+      'Fly the C-130 to 3 drop zones. Open the ramp from ⋯, and Drop pushes a crate out on its parachute. Ready?',
+    ],
+    [
+      "Hi, I'm Lou Fontaine. Want to fly, Alex? Hop in a plane, throttle up and pull back on the mouse!",
+      "Hi, I'm Lou Fontaine. Want to fly, Alex? Hop in a plane, push the stick up to throttle up, and drag up to climb!",
+    ],
+    [
+      'Runway Rings: Space burns full, Shift holds your height, and W, A, S and D lean you. Fly the 6 rings up the runway.',
+      'Runway Rings: Thrust burns full, Hover holds your height, and the stick leans you. Fly the 6 rings up the runway.',
+    ],
+    ['A brush fire near the C-130. I need you!', 'A brush fire near the C-130. I need you!'],
+  ])('%s', (text, shown) => {
+    expect(touchSpeech(text)).toBe(shown);
+    expect(namesKeys(shown)).toBe(false);
+  });
+
+  it('spots a key or the mouse named in a line', () => {
+    for (const text of ['Press E to open it.', 'L for the lights', 'click to spray', 'aim with the mouse', 'Open the ramp with B', 'Space burns full']) expect(namesKeys(text), text).toBe(true);
+    for (const text of ["I'm Jo.", 'A brush fire!', 'The T. rex is loose', 'Fly the C-130']) expect(namesKeys(text), text).toBe(false);
   });
 });
 

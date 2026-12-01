@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Story, loadProgress, saveProgress, freshProgress, characterIds, stepIds, storyRules, type StoryMap } from '../../src/gameplay/story';
 import { linesFor } from '../../src/gameplay/dialogue';
+import { namesKeys, touchSpeech } from '../../src/controls/touch-layout';
 import { Monsters, type Monster } from '../../src/gameplay/monsters';
 import { healthRules, type Simulation } from '../../src/gameplay/simulation';
 import { dt, testGame } from './helpers';
@@ -135,6 +136,13 @@ describe('talking to people', () => {
         }
       }
     expect(linesFor('mayor', 'meet', { name: 'Alex', samples: 0, acorns: 0, found: 0 }).some((l) => l.text.includes('Alex'))).toBe(true);
+  });
+
+  it('names buttons, not keys or the mouse, on a touch screen', () => {
+    for (const id of characterIds)
+      for (const step of stepIds)
+        for (const line of linesFor(id, step, { name: 'Alex', samples: 1, acorns: 3, found: 5 }))
+          expect(namesKeys(touchSpeech(line.text)), `${id} at ${step}: ${line.text}`).toBe(false);
   });
 });
 

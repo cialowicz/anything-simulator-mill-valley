@@ -3,6 +3,7 @@
 import { characterNames, type CharacterId, type Story } from '../gameplay/story';
 import type { Line } from '../gameplay/dialogue';
 import type { Simulation } from '../gameplay/simulation';
+import { touchSpeech } from '../controls/touch-layout';
 
 /**
  * What a key does in a conversation. A held key repeats (E opens the talk), so it's swallowed
@@ -86,7 +87,8 @@ export class DialoguePanel {
     }
     this.index = index;
     const line = this.lines[index];
-    this.text.textContent = line.text;
+    // On a touch screen people name the buttons rather than keys and the mouse.
+    this.text.textContent = document.body.classList.contains('touch-input') ? touchSpeech(line.text) : line.text;
     this.choices.replaceChildren();
     const options = line.choices ?? [{ label: index === this.lines.length - 1 ? 'Bye!' : 'Next', next: index + 1 }];
     for (const c of options) {
