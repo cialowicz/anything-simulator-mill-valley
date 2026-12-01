@@ -225,6 +225,8 @@ export type TownEffect =
   | { k: 'shot'; by: string; n: number; push: [number, number]; w: string }
   /** In the shared town, player `by` hit your chasing cruiser `vid` for `n` points of wear, shoving it by `push` (m/s). */
   | { k: 'cop'; by: string; vid: string; n: number; push: [number, number] }
+  /** Another player hit a car of yours you left standing: `n` points of wear and a shove (m/s). */
+  | { k: 'wear'; by: string; vid: string; n: number; push: [number, number] }
   /** In co-op, player `by`, standing at `at` (x, z), is helping you up. */
   | { k: 'help'; by: string; at: [number, number] }
   /** A predator's bite for `n` (specs/45-mesozoic-mountain.md#being-attacked). */

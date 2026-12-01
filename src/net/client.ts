@@ -133,10 +133,15 @@ export class LobbyClient {
     this.hit({ to, on: 'cruiser', vid }, n, push);
   }
 
-  /** Hits on what other players' devices run, waiting for the next pose, summed by target. */
-  private hits = new Map<string, { to: string; on: 'player' | 'cruiser'; vid?: string; w?: string; n: number; push: [number, number] }>();
+  /** A hit on a car of player `to`'s own that they left standing, `vid` as their device names it: summed likewise. */
+  car(to: string, vid: string, n: number, push: [number, number]) {
+    this.hit({ to, on: 'vehicle', vid }, n, push);
+  }
 
-  private hit(target: { to: string; on: 'player'; w: string } | { to: string; on: 'cruiser'; vid: string }, n: number, push: [number, number]) {
+  /** Hits on what other players' devices run, waiting for the next pose, summed by target. */
+  private hits = new Map<string, { to: string; on: 'player' | 'cruiser' | 'vehicle'; vid?: string; w?: string; n: number; push: [number, number] }>();
+
+  private hit(target: { to: string; on: 'player'; w: string } | { to: string; on: 'cruiser' | 'vehicle'; vid: string }, n: number, push: [number, number]) {
     const key = `${target.to}|${target.on}|${target.on === 'player' ? target.w : target.vid}`;
     const h = this.hits.get(key);
     if (h) {
@@ -162,7 +167,7 @@ export class LobbyClient {
     for (const h of this.hits.values()) {
       const push: [number, number] = [cut(h.push[0], 50), cut(h.push[1], 50)];
       if (h.on === 'player') this.send({ t: 'hit', to: h.to, on: 'player', n: Math.min(200, h.n), push, w: h.w! });
-      else this.send({ t: 'hit', to: h.to, on: 'cruiser', vid: h.vid!, n: Math.min(1000, h.n), push });
+      else this.send({ t: 'hit', to: h.to, on: h.on, vid: h.vid!, n: Math.min(1000, h.n), push });
     }
     this.hits.clear();
     const list = this.outbox.flush(this.local());

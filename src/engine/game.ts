@@ -889,9 +889,26 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (client?.status === 'open')
       for (const id of game.wrecked) {
         const e = game.entry(id);
-        if (e) client.send({ t: 'wreck', vid: id, cd: Math.round(e.condition), ...(e.burning !== undefined ? { fi: 1 as const } : {}), ...(e.burnt ? { bt: 1 as const } : {}) });
+        if (!e) continue;
+        const dm = { cd: Math.round(e.condition), ...(e.burning !== undefined ? { fi: 1 as const } : {}), ...(e.burnt ? { bt: 1 as const } : {}) };
+        if (!game.isOwnVehicle(e)) {
+          client.send({ t: 'wreck', vid: id, ...dm });
+          continue;
+        }
+        // A car of your own, left standing and hit: where it stands now too (its model's origin
+        // and rotation), told again while it's still moving.
+        const b = e.physics.body;
+        const o = b.position.add(b.up.scale(-e.physics.cgHeight));
+        const r2 = (v: number) => Math.round(v * 100) / 100;
+        const r4 = (v: number) => Math.round(v * 10000) / 10000;
+        client.send({ t: 'wreck', vid: id, ...dm, ow: 1, at: [r2(o.x), r2(o.y), r2(o.z), r4(b.orientation.x), r4(b.orientation.y), r4(b.orientation.z), r4(b.orientation.w)] });
       }
+    const moving = [...game.wrecked].filter((id) => {
+      const e = game.entry(id);
+      return !!e && game.isOwnVehicle(e) && e.physics.body.velocity.length() > 0.2;
+    });
     game.wrecked.clear();
+    for (const id of moving) game.wrecked.add(id);
   };
   // In the lobby, the server runs the town: this device mirrors it (src/net/shared-town.ts).
   const sharedTown = new SharedTown({ traffic, wildlife, monsters, police, dinos: town.dinos, sealife, horses }, () => lobby.client, game);
@@ -1153,9 +1170,15 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Other players' chasing cruisers can be hit: each hit goes to the player whose device drives them.
   const copHit: CopHit = (owner, vid, n, push) => lobby.client?.cop(owner, vid, n, [push.x, push.z]);
   othersFx.onEscortHit = copHit;
+  // Their cars left standing too, without it being an offense: each hit goes to its owner.
+  const carHit: CopHit = (owner, vid, n, push) => lobby.client?.car(owner, vid, n, [push.x, push.z]);
+  remotes.onLeftHit = carHit;
   game.escorts = {
-    targets: (x, z, range) => escortTargets(othersFx.drawnEscorts(), x, z, range, copHit),
-    blast: (point, power) => escortBlast(othersFx.drawnEscorts(), point, power, copHit),
+    targets: (x, z, range) => [...escortTargets(othersFx.drawnEscorts(), x, z, range, copHit), ...escortTargets(remotes.leftDrawn(), x, z, range, carHit, false)],
+    blast: (point, power) => {
+      escortBlast(remotes.leftDrawn(), point, power, carHit);
+      return escortBlast(othersFx.drawnEscorts(), point, power, copHit);
+    },
   };
   /** The dents of the vehicle you drive that others have been sent. */
   let sentDents: { entry: object; count: number } | null = null;

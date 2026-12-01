@@ -39,8 +39,10 @@ export type ClientMessage =
    */
   | { t: 'hit'; to: string; on: 'player'; n: number; push: [number, number]; w: string }
   | { t: 'hit'; to: string; on: 'cruiser'; vid: string; n: number; push: [number, number] }
+  /** A hit on a car of `to`'s own that they left standing (`vid` as their device names it). */
+  | { t: 'hit'; to: string; on: 'vehicle'; vid: string; n: number; push: [number, number] }
   /** In the shared town, one of the town's vehicles (`vid`), standing idle, was damaged here to condition `cd`, maybe burning or burnt out. */
-  | { t: 'wreck'; vid: string; cd: number; fi?: 1; bt?: 1 }
+  | { t: 'wreck'; vid: string; cd: number; fi?: 1; bt?: 1; ow?: 1; at?: [number, number, number, number, number, number, number] }
   /** In a match, I was knocked out, by player `by` if anyone. */
   | { t: 'down'; by: string | null }
   /** In co-op, my story's progress changed. */
@@ -157,16 +159,25 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (typeof o.vid !== 'string' || !/^[A-Za-z0-9-]{1,32}$/.test(o.vid)) return null;
       if (!(typeof o.cd === 'number' && Number.isFinite(o.cd) && o.cd >= 0 && o.cd <= 100)) return null;
       if ((o.fi !== undefined && o.fi !== 1) || (o.bt !== undefined && o.bt !== 1)) return null;
-      return { t: 'wreck', vid: o.vid, cd: o.cd, ...(o.fi ? { fi: 1 as const } : {}), ...(o.bt ? { bt: 1 as const } : {}) };
+      // A car of your own: where it stands now, as a model position and rotation.
+      const at = Array.isArray(o.at) && o.at.length === 7 && o.at.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e5) ? (o.at as number[]) : null;
+      return {
+        t: 'wreck',
+        vid: o.vid,
+        cd: o.cd,
+        ...(o.fi ? { fi: 1 as const } : {}),
+        ...(o.bt ? { bt: 1 as const } : {}),
+        ...(o.ow === 1 ? { ow: 1 as const, ...(at ? { at: [at[0], at[1], at[2], at[3], at[4], at[5], at[6]] as [number, number, number, number, number, number, number] } : {}) } : {}),
+      };
     }
     case 'hit': {
       const push = o.push;
-      if (!text(o.to, 16) || (o.on !== 'player' && o.on !== 'cruiser')) return null;
+      if (!text(o.to, 16) || (o.on !== 'player' && o.on !== 'cruiser' && o.on !== 'vehicle')) return null;
       if (!(typeof o.n === 'number' && Number.isFinite(o.n) && o.n > 0 && o.n <= 1000)) return null;
       if (!Array.isArray(push) || push.length !== 2 || !push.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 50)) return null;
       if (o.on === 'player') return text(o.w, 16) ? { t: 'hit', to: o.to as string, on: 'player', n: o.n, push: [push[0], push[1]], w: o.w as string } : null;
       if (typeof o.vid !== 'string' || !/^[A-Za-z0-9-]{1,32}$/.test(o.vid)) return null;
-      return { t: 'hit', to: o.to as string, on: 'cruiser', vid: o.vid, n: o.n, push: [push[0], push[1]] };
+      return { t: 'hit', to: o.to as string, on: o.on, vid: o.vid, n: o.n, push: [push[0], push[1]] };
     }
     case 'ask':
       return isStateName(o.name) && isStateValue(o.value) ? { t: 'ask', name: o.name, value: o.value } : null;

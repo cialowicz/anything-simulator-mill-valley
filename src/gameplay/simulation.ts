@@ -3602,12 +3602,27 @@ export class Simulation {
     const w = this.wanted;
     const e = w ? w.cruisers().find((c) => c.id === vid) : undefined;
     if (!e) return false;
+    this.wearAndShove(e, points, push);
+    return true;
+  }
+
+  /**
+   * A car of your own you left standing (`vid`), hit on another player's device: the same wear
+   * and shove. False if it isn't one, or you're driving it.
+   */
+  hitOwn(vid: string, points: number, push: { x: number; z: number }) {
+    const e = this.byId.get(vid);
+    if (!e || !this.isOwnVehicle(e) || e === this.current || this.riding(e)) return false;
+    this.wearAndShove(e, points, push);
+    return true;
+  }
+
+  private wearAndShove(e: VehicleEntry, points: number, push: { x: number; z: number }) {
     this.wear(e, points);
     const b = e.physics.body;
     const k = Math.min(1, blastRules.shoveMass / e.spec.mass);
     b.velocity = b.velocity.add(new V3(push.x * k, Math.hypot(push.x, push.z) * 0.5 * k, push.z * k));
     b.wake();
-    return true;
   }
 
   /** Wears a vehicle down by `points` of damage (claws, smashes, poles and blasts). */
@@ -4129,7 +4144,7 @@ export class Simulation {
   private readonly parkedRecords = new Map<string, { cd: number; fi?: 1; bt?: 1 }>();
 
   private noteWreck(e: VehicleEntry) {
-    if (this.isTownVehicle(e) && e.id !== this.mode && !this.riding(e)) this.wrecked.add(e.id);
+    if ((this.isTownVehicle(e) || this.isOwnVehicle(e)) && e.id !== this.mode && !this.riding(e)) this.wrecked.add(e.id);
   }
 
   /** The server's record of town vehicle `id`: worse damage, burning, or a burnt-out shell (no second blast). It never mends one. */

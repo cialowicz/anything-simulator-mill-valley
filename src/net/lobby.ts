@@ -355,6 +355,30 @@ export class Lobby {
     return true;
   }
 
+  /** Player `owner`'s own vehicle `vid` (as their device names it), if they've left it standing. */
+  leftBy(owner: string, vid: string): SharedVehicle | undefined {
+    const v = this.vehicles.get(`${owner}-${vid}`);
+    return v?.own === owner && v.by === null ? v : undefined;
+  }
+
+  /**
+   * Player `id`'s device says their own vehicle `vid`, left standing, was damaged to `dm` (by
+   * another player's hit, say) and stands at `at` now. Only worse damage counts. True if anything changed.
+   */
+  recordOwn(id: string, vid: string, dm: VehicleDamage, at?: SharedVehicle['at']): boolean {
+    const v = this.leftBy(id, vid);
+    if (!v) return false;
+    const old = v.dm;
+    const next = damage(Math.min(old?.cd ?? 100, dm.cd), !!(old?.fi || dm.fi), !!(old?.bt || dm.bt));
+    const worse = !old || old.cd !== next.cd || !!old.fi !== !!next.fi || !!old.bt !== !!next.bt;
+    const moved = !!at && (!v.at || Math.hypot(at[0] - v.at[0], at[1] - v.at[1], at[2] - v.at[2]) > 0.05);
+    if (!worse && !moved) return false;
+    this.vehicles.set(v.id, { ...v, ...(moved ? { at } : {}), dm: next });
+    if (moved) this.lastAt.set(v.id, at!);
+    this.lastDamage.set(v.id, next);
+    return true;
+  }
+
   /** Town vehicles left alone for `vehicleRecord` seconds go home, mended, for everyone. True if any did. */
   expireVehicles(now: number): boolean {
     let changed = false;

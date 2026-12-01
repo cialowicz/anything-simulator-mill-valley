@@ -209,6 +209,10 @@ export class SharedTown implements Npcs, SharedTownLink {
           // Another player hit one of your chasing cruisers (specs/31-multiplayer.md#one-town-for-everyone).
           sim.hitEscort(e.vid, e.n, { x: e.push[0], z: e.push[1] });
           break;
+        case 'wear':
+          // Another player hit a car of yours you left standing (specs/31-multiplayer.md#vehicles-everyone-shares).
+          sim.hitOwn(e.vid, e.n, { x: e.push[0], z: e.push[1] });
+          break;
         case 'bitten':
           sim.bitten(e.by, e.n);
           break;

@@ -235,6 +235,13 @@ export function attachLobby(server: Server, options: Options = {}) {
         for (const other of connections) if (other.id === m.to) send(other, { t: 'you', list: [{ k: 'shot', by: id, n: m.n, push: m.push, w: m.w }] });
         return;
       }
+      // On a car of theirs they left standing: only one the server has left, within sight of the shooter.
+      if (m.on === 'vehicle') {
+        const at = lobby.leftBy(m.to, m.vid)?.at;
+        if (!at || Math.hypot(a.x - at[0], a.z - at[2]) > townNetRules.sight) return;
+        for (const other of connections) if (other.id === m.to) send(other, { t: 'you', list: [{ k: 'wear', by: id, vid: m.vid, n: m.n, push: m.push }] });
+        return;
+      }
       // On their chasing cruiser: only one in their latest update, within sight of the shooter.
       const cruiser = poses.get(m.to)?.es?.find((e) => e.vid === m.vid);
       if (!cruiser || Math.hypot(a.x - cruiser.x, a.z - cruiser.z) > townNetRules.sight) return;
@@ -242,8 +249,10 @@ export function attachLobby(server: Server, options: Options = {}) {
       return;
     }
     if (m.t === 'wreck') {
-      // A town vehicle damaged while it stood idle: the server keeps the worst anyone saw.
-      if (lobby.record(m.vid, { cd: m.cd, ...(m.fi ? { fi: m.fi } : {}), ...(m.bt ? { bt: m.bt } : {}) }, now())) share();
+      // A town vehicle damaged while it stood idle: the server keeps the worst anyone saw. One of
+      // the sender's own: as their device has it, and where it stands.
+      const dm = { cd: m.cd, ...(m.fi ? { fi: m.fi } : {}), ...(m.bt ? { bt: m.bt } : {}) };
+      if (m.ow ? lobby.recordOwn(id, m.vid, dm, m.at) : lobby.record(m.vid, dm, now())) share();
       return;
     }
     if (m.t === 'help') {

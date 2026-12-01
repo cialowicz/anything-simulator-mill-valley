@@ -23,6 +23,7 @@ import type { Saddle } from './horse-actors';
 import { jetpackRules } from '../gameplay/jetpack';
 import type { LobbyClient } from '../net/client';
 import type { SharedVehicle } from '../net/lobby';
+import { escortObstacles, type CopHit, type DrawnEscort } from '../gameplay/escort-hits';
 import type { PersonLook } from '../world/models';
 import { allyOf, heldPose, playerColor, presenceRules, statusIcons, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, type Ride, type Rides } from '../gameplay/seats';
@@ -465,7 +466,7 @@ export class RemotePlayers implements Rides {
   saddle: (id: string) => Saddle | null = () => null;
   private readonly remotes = new Map<string, Remote>();
   /** Others' own vehicles left where they got out, by the server's id for each. */
-  private readonly left = new Map<string, { vehicle: RemoteVehicle; pose: RidePose }>();
+  private readonly left = new Map<string, { vehicle: RemoteVehicle; pose: RidePose; owner: string }>();
   private readonly tags: HTMLElement;
   /** The vehicle you're driving (for drawing your passengers), set by the game. */
   own: () => OwnVehicle | null = () => null;
@@ -684,6 +685,14 @@ export class RemotePlayers implements Rides {
     return ga && { weapon: 'pistol', turn: ga[0], pitch: ga[1], swing: -1, recoil: Math.max(0, 1 - (this.elapsed - r.acts.shot) / 0.15) };
   }
 
+  /** Others' cars left standing, with whose they are: for shots, blasts and crashes to hit. */
+  leftDrawn(): DrawnEscort[] {
+    return [...this.left.values()].map(({ owner, pose }) => ({ owner, pose }));
+  }
+
+  /** Sends a hit on another player's left car to them: `points` of wear and a shove. */
+  onLeftHit?: CopHit;
+
   /** Where others' vehicles are on fire: driven, or left where they got out. */
   burning(): { x: number; y: number; z: number }[] {
     const out: { x: number; y: number; z: number }[] = [];
@@ -708,10 +717,11 @@ export class RemotePlayers implements Rides {
       let l = this.left.get(v.id);
       if (l?.vehicle.key !== key) {
         l?.vehicle.destroy();
-        l = { vehicle: new RemoteVehicle(this.app, key, pose.model as ModelId, pose.paint), pose };
+        l = { vehicle: new RemoteVehicle(this.app, key, pose.model as ModelId, pose.paint), pose, owner: v.own! };
         this.left.set(v.id, l);
       }
-      l.pose = pose;
+      // Named as its owner's device names it, for hits on it to go back to them.
+      l.pose = { ...pose, vid: v.id.slice(v.own!.length + 1) };
       l.vehicle.update(dt, pose, this.world, eye);
     }
     for (const [id, l] of this.left)
@@ -862,8 +872,7 @@ export class RemotePlayers implements Rides {
       out.push({ circles: poseFootprint(p.model as ModelId, p.x, p.y, p.z, p.yaw), velocity: this.velocityOf(id, p) });
     }
     // Those they left standing.
-    for (const { pose: p } of this.left.values())
-      if (Math.hypot(p.x - x, p.z - z) <= radius + specs[p.model as ModelId].length) out.push({ circles: poseFootprint(p.model as ModelId, p.x, p.y, p.z, p.yaw), velocity: new V3() });
+    out.push(...escortObstacles(this.leftDrawn(), x, z, radius, (owner, vid, n, push) => this.onLeftHit?.(owner, vid, n, push), false));
     return out;
   }
 
