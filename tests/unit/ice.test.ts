@@ -212,3 +212,22 @@ describe('how the ice behaves', () => {
     expect(watch.step(0.1, 1, [{ id: 'car', ...p, mass: 1400, light: false, size: 4 }, { id: 'me', ...p, mass: 80, light: true, size: 1 }]).creaking).toEqual(['car']);
   });
 });
+
+describe("Grandma Dot's courses in winter", () => {
+  it('offers only the courses whose every gate is on open water, and says when the cove is iced in', async () => {
+    const { Activities } = await import('../../src/gameplay/activities');
+    const { activityMap } = await import('../../src/gameplay/activity-map');
+    const layout = millValleyLayout(world);
+    const map = activityMap(world, layout);
+    const a = new Activities(map, {});
+    const dots = () => map.courses.filter((c) => c.craft === 'speedboat');
+    expect(dots().length).toBeGreaterThan(0);
+    a.season = 'winter';
+    a.frozen = (x, z) => ice.frozen(x, z);
+    const open = dots().filter((c) => !ice.frozen(c.start.x, c.start.z) && !c.rings.some((r) => ice.frozen(r.x, r.z)));
+    expect(a.hasNews('dot')).toBe(open.length > 0);
+    if (!open.length) expect(a.conversation('dot', 'Sam')[0].text).toMatch(/iced in/);
+    a.season = 'summer';
+    expect(a.hasNews('dot')).toBe(true);
+  });
+});

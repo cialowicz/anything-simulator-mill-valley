@@ -256,6 +256,14 @@ export class Activities {
   running: Running | null = null;
   /** The season (specs/48-seasons.md): the game sets it. Some things to do are only in one. */
   season: Season = 'summer';
+  /** Where the water is frozen over in winter (the bay's ice): the game sets it. */
+  frozen?: (x: number, z: number) => boolean;
+
+  /** Whether a speedboat course runs into the ice: then it isn't on offer (specs/48-seasons.md#the-audit-existing-things-in-winter). */
+  private iced(c: { craft: string; start: { x: number; z: number }; rings: { x: number; z: number }[] }) {
+    const f = this.season === 'winter' ? this.frozen : undefined;
+    return !!f && c.craft === 'speedboat' && (f(c.start.x, c.start.z) || c.rings.some((r) => f(r.x, r.z)));
+  }
 
   /** Out on a job or one of the sergeant's missions: the police let you speed (specs/32-wanted.md#pull-over). */
   get onDuty() {
@@ -338,6 +346,7 @@ export class Activities {
 
   conversation(id: GiverId, name: string): Line[] {
     const r = this.running;
+    if (id === 'dot' && this.season === 'winter' && !this.coursesOf('dot').length) return [{ text: `Oh, ${name}, the cove's iced in! No racing until the thaw. Come by for cookies anyway.` }];
     if (isInstructor(id)) return this.instructorLines(id, name);
     if (id === 'maya') {
       if (r?.kind === 'dog')
@@ -473,7 +482,7 @@ export class Activities {
   /** An instructor's challenges, in the order they list them: the indexes into the map's courses. */
   private coursesOf(id: Instructor) {
     const craft = instructorCraft[id];
-    return this.map.courses.flatMap((c, i) => (c.craft === craft ? [i] : []));
+    return this.map.courses.flatMap((c, i) => (c.craft === craft && !this.iced(c) ? [i] : []));
   }
 
   /**

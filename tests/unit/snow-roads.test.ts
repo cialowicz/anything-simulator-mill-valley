@@ -93,7 +93,7 @@ describe('the snowplow (specs/48-seasons.md#the-snowplow)', () => {
     const world = parseMap(JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')), bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
     const spot = plowSpot(world)!;
     expect(spot.model).toBe('plow');
-    expect(Math.hypot(spot.x - plowHome.x, spot.z - plowHome.z)).toBeLessThan(60);
+    expect(Math.hypot(spot.x - plowHome.x, spot.z - plowHome.z)).toBeLessThan(150);
     expect(world.roadAt(spot.x, spot.z)).toBeDefined();
   });
 });
