@@ -31,7 +31,7 @@ About one NPC vehicle in ten is a motorcycle, and one pedestrian in eight rides 
 
 ### Pulling over
 
-- A driver with a siren close behind (within 70 m, going the same way) or just ahead coming the other way (within 45 m) eases 1.6 m over to the right and stops, and stays there until it's gone by (1.5 s after last hearing it close). Any siren counts: a police cruiser or fire engine a player drives with its lights on, a chasing cruiser, or one of the town's own patrol cars running its lights. A driver in the middle of a turn finishes it first, and a car with its own siren on doesn't pull over.
+- A driver with a siren close behind on the same street (within 70 m, going the same way) or just ahead coming the other way (within 45 m), and within 12 m of its own line, so not one a block over on a parallel street, eases 1.6 m over to the right and stops, and stays there until it's gone by (1.5 s after last hearing it close). So does a driver within 45 m of the junction ahead when a siren is on its way into that junction along a cross street, within 80 m of it, so cross traffic doesn't drive into its path. Any siren counts: a police cruiser or fire engine a player drives with its lights on, a chasing cruiser, or one of the town's own patrol cars running its lights. A driver in the middle of a turn finishes it first, and a car with its own siren on doesn't pull over.
 
 ### Emergency stops and crashes
 

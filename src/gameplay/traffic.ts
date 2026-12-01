@@ -226,6 +226,12 @@ export const pullOverRules = {
   behind: 70,
   /** A siren ahead coming the other way, within this, m. */
   ahead: 45,
+  /** Only a siren within this of the car's own line counts, m: not one on a parallel street. */
+  lateral: 12,
+  /** Approaching a junction within this, m, a driver stops for a siren on its way into it along a cross street… */
+  junction: 45,
+  /** …within this of it, m. */
+  cross: 80,
   /** Seconds a driver stays pulled over after the last time they heard it close. */
   hold: 1.5,
   /** How far over to the right they pull, m. */
@@ -1905,20 +1911,33 @@ export class Traffic implements Npcs {
     }
   }
 
-  /** A siren close behind going the same way, or just ahead coming the other way: time to pull over. */
+  /**
+   * A siren close behind going the same way, or just ahead coming the other way, on this street;
+   * or on its way along a cross street into the junction just ahead: time to pull over.
+   */
   private hearsSiren(car: NpcCar) {
     if (car.siren || car.turn) return false;
     const fx = -Math.sin(car.yaw),
       fz = -Math.cos(car.yaw);
     const R = pullOverRules;
+    // The junction at the end of this street, if it's close.
+    const left = car.edge.length - car.s;
+    const end = left <= R.junction ? this.network.nodes[car.forward ? car.edge.b : car.edge.a] : null;
     return this.sirens.some((s) => {
       const rx = s.x - car.x,
         rz = s.z - car.z;
       const d = Math.hypot(rx, rz);
       if (d < 1) return false;
       const along = rx * fx + rz * fz;
+      // Right of the car is (−fz, fx).
+      const across = Math.abs(-rx * fz + rz * fx);
       const same = s.fx * fx + s.fz * fz;
-      return (along < 0 && d < R.behind && same > 0.3) || (along > 0 && d < R.ahead && same < -0.5);
+      if (across <= R.lateral && ((along < 0 && d < R.behind && same > 0.3) || (along > 0 && d < R.ahead && same < -0.5))) return true;
+      if (!end || Math.abs(same) > 0.7) return false;
+      const jx = end.x - s.x,
+        jz = end.z - s.z;
+      const toJunction = Math.hypot(jx, jz);
+      return toJunction < R.cross && jx * s.fx + jz * s.fz > toJunction * 0.5;
     });
   }
 

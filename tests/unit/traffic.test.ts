@@ -1151,6 +1151,56 @@ describe('pulling over for sirens', () => {
     for (let s = 0; s < 3; s += dt) game.step(dt, new Set());
     expect(car.avoid).toBeGreaterThan(0.8);
   });
+
+  /** One of the town's cruisers, lights on, at `s` along `edge`. */
+  const cruiser = (t: Traffic, edge: RoadNetwork['edges'][number], forward: boolean, s: number) => {
+    const cop = t.addCar(edge, forward, s, 'cautious');
+    cop.style = 'police';
+    cop.siren = true;
+    cop.speed = 14;
+    return cop;
+  };
+
+  // Cars a block away on a parallel street pulled over for a siren they'd never meet.
+  it('pays no heed to a siren on a parallel street', () => {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -900 },
+      { x: 60, z: 0 },
+      { x: 60, z: -900 },
+    ];
+    const network: RoadNetwork = { nodes, edges: [buildEdge(0, 0, 1, [nodes[0], nodes[1]], Kind.Residential, 7), buildEdge(1, 2, 3, [nodes[2], nodes[3]], Kind.Residential, 7)] };
+    const { game, t } = quiet(network);
+    const car = t.addCar(network.edges[0], true, 200, 'cautious');
+    car.speed = 10;
+    cruiser(t, network.edges[1], true, 185);
+    for (let s = 0; s < 3; s += dt) game.step(dt, new Set());
+    expect(car.speed).toBeGreaterThan(7);
+    expect(car.avoid).toBeLessThan(0.2);
+  });
+
+  // Cross traffic at the junction ahead drove on into the cruiser's path.
+  it('stops short of the junction ahead while a siren comes up to it along the cross street, then drives on', () => {
+    const net = plus(Kind.Residential, 7);
+    const { game, t } = quiet(net);
+    // Eastbound on the west arm, 45 m from the middle; the cruiser northbound on the south arm, 70 m out.
+    const car = t.addCar(net.edges[3], true, 155, 'cautious');
+    car.next = outAlong(net, 1);
+    car.speed = 10;
+    const cop = cruiser(t, net.edges[2], true, 130);
+    cop.next = outAlong(net, 0);
+    let entered = false;
+    for (let s = 0; s < 3; s += dt) {
+      game.step(dt, new Set());
+      if (car.edge !== net.edges[3] || Math.hypot(car.x, car.z) < 6) entered = true;
+    }
+    expect(entered).toBe(false);
+    expect(car.speed).toBeLessThan(1.5);
+    // Once it's gone through, on it goes.
+    t.removeCar(cop.id);
+    for (let s = 0; s < 12 && car.edge === net.edges[3]; s += dt) game.step(dt, new Set());
+    expect(car.edge).toBe(net.edges[1]);
+  });
 });
 
 describe('emergency stops and crashes', () => {
