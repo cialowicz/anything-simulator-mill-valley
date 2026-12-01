@@ -122,6 +122,7 @@ import { WinterGearRenderer } from './winter-gear-actors';
 import { FestiveRenderer } from './festive-actors';
 import { SantaRenderer } from './santa-actors';
 import { SkiRenderer } from './ski-actors';
+import { PlowTry, loadPlowBests, plowRoute, plowRouteDefs, plowRunRules, type PlowRoute } from '../gameplay/plow-runs';
 import { SkiTry, loadSkiBests, skiMedal, skiRun, skiRunDefs, skiRunRules, traceRun, type SkiRun } from '../gameplay/skiing';
 import { DeliveryRound, SantaQuest, santaRules } from '../gameplay/santa';
 import { hasHolidayLights } from '../world/holiday-lights';
@@ -602,6 +603,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     return picked;
   };
+  // Hal's snowplow routes, worked out the first time he's asked.
+  let plowRoutes: PlowRoute[] | null = null;
+  let plowTry: PlowTry | null = null;
+  const plowBests = loadPlowBests(storage);
   // Birch's ski runs (specs/48-seasons.md#skiing): traced the first time winter comes.
   let skiRuns: SkiRun[] | null = null;
   let skiTry: SkiTry | null = null;
@@ -627,6 +632,18 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       return { label: 'Talk to Birch', run: startRun };
     const a = santa.action(w, clock.season);
     if (a) return { label: a.label, run: () => game.message(a.run(), 7) };
+    // Hal's snowplow routes (specs/48-seasons.md#the-snowplow).
+    const hal = santa.places.hal;
+    if (clock.season === 'winter' && !plowTry && Math.hypot(w.x - hal.x, w.z - hal.z) <= santaRules.reach)
+      return {
+        label: 'Talk to Hal',
+        run: () => {
+          plowRoutes ??= plowRouteDefs.map((d) => plowRoute(d, world.edges));
+          const route = plowRoutes.find((r) => (plowBests[r.id] ?? 0) < 90) ?? plowRoutes[0];
+          plowTry = new PlowTry(route);
+          game.message(`Hal: ${route.name}! Take the plow and clear those streets. Par is ${Math.round(route.par / 60)} minutes. The map shows what's left.`, 7);
+        },
+      };
     // Ready, after sunset: Santa sends you up with the presents.
     const c = santa.places.crash;
     if (clock.season === 'winter' && santa.progress.step === 'ready' && !round && Math.hypot(w.x - c.x - 3, w.z - c.z - 2) <= santaRules.reach && !skyAt(clock.hour, dayOf(clock.season)).daylight)
@@ -977,8 +994,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   extraKeys.KeyJ = () => {
     if (!game.paused) pauseFor(() => journal.show());
   };
-  /** The next gate on a ski run, or its finish. */
+  /** The next gate on a ski run, or its finish; or the nearest street left to plow. */
   const skiObjective = () => {
+    if (plowTry) {
+      const at = game.active;
+      const p = plowTry.next(at, (x, z) => !!plowed.at(x, z));
+      return p ? { text: `${plowTry.route.name}: ${Math.round(plowTry.cleared * 100)}% cleared`, target: { x: p.x, z: p.z, label: 'Plow here' } } : null;
+    }
     if (!skiTry) return null;
     const g = skiTry.run.gates[skiTry.next] ?? skiTry.run.points[skiTry.run.points.length - 1];
     return { text: `${skiTry.run.name}: gate ${Math.min(skiTry.next + 1, skiTry.run.gates.length)} of ${skiTry.run.gates.length}`, target: { x: g.x, z: g.z, label: skiTry.next < skiTry.run.gates.length ? 'Gate' : 'Finish' } };
@@ -1930,7 +1952,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The Activities tab's buttons: there, as by fast travel, with whatever was running quit
   // and, for a time trial, its car waiting (specs/46-activities-tab.md#going-there).
   const parkProgress = park ? { story: () => park.progress(), lines: () => park.extras.lines() } : undefined;
-  fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: birchAt ? { birch: birchAt, bests: skiBests } : undefined, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined }), (row) => {
+  fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: birchAt ? { birch: birchAt, bests: skiBests } : undefined, plow: { hal: santa.places.hal, bests: plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined }), (row) => {
     const to = row.go(game.active);
     if (!to) return;
     if (goTo(to)) {
@@ -2367,6 +2389,24 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       }
     }
     santaActors.update(dt, clock.season, camera.getPosition(), !!game.vehicles.find((e) => e.model === 'sleigh'), round);
+    if (plowTry && !game.paused) {
+      if (!winter) plowTry = null;
+      else {
+        plowTry.step(dt, (x, z) => !!plowed.at(x, z));
+        if (plowTry.done) {
+          const score = plowTry.score();
+          plowBests[plowTry.route.id] = Math.max(plowBests[plowTry.route.id] ?? 0, score);
+          try {
+            storage?.setItem(plowRunRules.storageKey, JSON.stringify(plowBests));
+          } catch {
+            // This session only.
+          }
+          const medal = skiMedal(score);
+          game.message(`${plowTry.route.name}: ${Math.round(plowTry.cleared * 100)}% cleared in ${Math.round(plowTry.time / 60)} min · ${score} points${medal ? ` · ${medal}!` : ''}`, 7);
+          plowTry = null;
+        }
+      }
+    }
     if (winter && !skiRuns) skiRuns = skiRunDefs.flatMap((d) => (world.launches[d.launch] ? [skiRun(d, traceRun(world, world.launches[d.launch], (x, z, r) => forest.clutter(x, z, r)))] : []));
     skiActors.update(dt, clock.season, skiRuns, birchAt, camera.getPosition());
     if (skiTry && !game.paused) {
