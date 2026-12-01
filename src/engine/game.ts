@@ -114,6 +114,8 @@ import { jetpackRules } from '../gameplay/jetpack';
 import { Weather, weatherLabels } from '../gameplay/weather';
 import { Snowfall } from './snowfall';
 import { snowGround, snowShare, snowUnder } from '../gameplay/snow';
+import { IceWatch, iceFor, type IceField, type OnIce } from '../gameplay/ice';
+import { marinas } from '../gameplay/marinas';
 import { Ripples, exposureAt, oceanField, pacificEdge, seaSurface, swellSet, waveSet, type Sea } from '../gameplay/water';
 import { Wakes, wakeRules } from '../gameplay/wakes';
 import { reefSpots, wreckSpot } from '../gameplay/sealife';
@@ -387,6 +389,35 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   });
   const water = new WaterRenderer(app, world.terrain, quality.detail, ocean);
   const snowfall = new Snowfall(app);
+  let bayIce: IceField | null = null,
+    iceWatch: IceWatch | null = null,
+    iceShown: IceField | null = null,
+    lastCreak = 0;
+  /** Heavy things on thin ice: it creaks, and cracks through under what's too heavy for it (specs/48-seasons.md#how-ice-behaves). */
+  const watchIce = (dt: number) => {
+    const on: OnIce[] = [];
+    const onIce = (x: number, z: number, y: number) => world.ground(x, z, y + 1).surface === 'ice' && Math.abs(world.ground(x, z, y + 1).y - y) < 1.5;
+    const w = game.walker;
+    if (game.mode === 'foot' && !w.swimming && onIce(w.x, w.z, w.y)) on.push({ id: 'you', x: w.x, z: w.z, mass: 80, light: true, size: 2 });
+    for (const e of game.vehicles) {
+      const b = e.physics.body;
+      if (b.sleeping && e.id !== game.mode) continue;
+      if (!onIce(b.position.x, b.position.z, b.position.y - 1)) continue;
+      on.push({ id: e.id, x: b.position.x, z: b.position.z, mass: e.spec.mass, light: e.spec.kind === 'car' && !!e.spec.bike, size: e.spec.length });
+    }
+    const holes = bayIce!.holes.length;
+    const { creaking, broke } = iceWatch!.step(dt, weatherHours, on);
+    for (const o of broke) {
+      audio.iceCrack(o.id === game.mode || o.id === 'you' ? null : { x: o.x, y: world.waterLevel, z: o.z });
+      game.vehicles.find((e) => e.id === o.id)?.physics.body.wake();
+    }
+    if (creaking.length && elapsed - lastCreak > 2.5) {
+      lastCreak = elapsed;
+      const near = creaking.includes(game.mode) ? null : on.find((o) => o.id === creaking[0]) ?? null;
+      audio.iceCreak(near && { x: near.x, y: world.waterLevel, z: near.z });
+    }
+    if (broke.length || bayIce!.holes.length !== holes) water.setIce(bayIce);
+  };
   const nightSky = new NightSkyRenderer(app);
   nightSky.setReach(quality.view);
   const surfaceEffects = new SurfaceEffects(app);
@@ -2112,6 +2143,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // The town's snow, from the weather's schedule alone (none in summer), on every surface facing up.
     world.snow = weather.snowDepth(Math.floor(weatherHours * 100) / 100);
     setSnow(world.snow, settings.quality !== 'low');
+    // Ice on the bay in winter (specs/48-seasons.md#ice), worked out the first time winter comes.
+    const winter = clock.season === 'winter';
+    if (winter && !bayIce) {
+      bayIce = iceFor(world, marinas);
+      iceWatch = new IceWatch(bayIce);
+    }
+    const ice = winter ? bayIce : null;
+    world.ice = ice;
+    if (ice !== iceShown) water.setIce((iceShown = ice));
+    if (world.ice && iceWatch && !game.paused) watchIce(dt);
     if (!game.paused) {
       wetness.step(dt, weather.rain);
       // The rain wets the ground the tires grip as well as the roads' look; in winter bare ground is always damp.

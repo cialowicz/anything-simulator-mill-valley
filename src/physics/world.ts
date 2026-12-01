@@ -2,9 +2,13 @@
 // terrain, bridge decks and buildings. Tests back it with small synthetic worlds.
 import { V3 } from './math';
 
-export type Surface = 'pavement' | 'dirt' | 'grass' | 'sand' | 'mud' | 'water';
+/** `ice` is frozen water in winter (specs/48-seasons.md#ice). */
+export type Surface = 'pavement' | 'dirt' | 'grass' | 'sand' | 'mud' | 'water' | 'ice';
 
-export const grip: Record<Surface, number> = {
+/** Ground's own surfaces: ice is winter's and takes its grip from the ice condition (`snowGrip`). */
+export type Ground = Exclude<Surface, 'ice'>;
+
+export const grip: Record<Ground, number> = {
   pavement: 1,
   dirt: 0.72,
   grass: 0.6,
@@ -14,7 +18,7 @@ export const grip: Record<Surface, number> = {
 };
 
 /** Extra resistance per surface, as a fraction of weight (rolling drag). */
-export const rollingDrag: Record<Surface, number> = {
+export const rollingDrag: Record<Ground, number> = {
   pavement: 0.012,
   dirt: 0.03,
   grass: 0.05,
@@ -24,7 +28,7 @@ export const rollingDrag: Record<Surface, number> = {
 };
 
 /** Grip once soaked by rain: slipperier everywhere but sand, which packs firmer when damp. */
-export const wetGrip: Record<Surface, number> = {
+export const wetGrip: Record<Ground, number> = {
   pavement: 0.7,
   dirt: 0.5,
   grass: 0.4,
@@ -34,7 +38,7 @@ export const wetGrip: Record<Surface, number> = {
 };
 
 /** Rolling drag once soaked: wet dirt and mud bog down, damp sand rolls easier. */
-export const wetRollingDrag: Record<Surface, number> = {
+export const wetRollingDrag: Record<Ground, number> = {
   pavement: 0.012,
   dirt: 0.045,
   grass: 0.06,
@@ -75,12 +79,15 @@ export const tireGrip: Record<'dry' | 'wet', Record<Tires, number>> = {
   dry: { standard: 1, snow: 0.95, chains: 0.8 },
   wet: { standard: 1, snow: 1, chains: 0.8 },
 };
+/** Rolling drag on bare ice: next to none. */
+const iceDrag = 0.008;
 /** Deep snow: rolling drag per m of powder past `powderFrom` m, and drag on the belly per m² of snow above it (shares of weight). */
 export const snowDrag = { powderFrom: 0.15, powder: 0.2, belly: 1.8 };
 
 /** A surface's grip at a wetness from 0 (dry) to 1 (soaked), under any snow, on these tires. */
 export function gripOn(surface: Surface, wetness: number, snow: Snow | null = null, tires: Tires = 'standard') {
   if (snow) return snowGrip[snow.condition][tires];
+  if (surface === 'ice') return snowGrip.ice[tires];
   const bare = blend(grip[surface], wetGrip[surface], wetness);
   return tires === 'standard' ? bare : bare * blend(tireGrip.dry[tires], tireGrip.wet[tires], wetness);
 }
@@ -89,12 +96,14 @@ const snowNames: Record<SnowCondition, string> = { slush: 'Slush', packed: 'Pack
 /** What to call the ground for the driving details: "Pavement", or "Wet pavement" once over a third wet, or the snow on it. */
 export function surfaceLabel(surface: Surface, wetness: number, snow: Snow | null = null) {
   if (snow) return snow.condition === 'ice' && surface !== 'pavement' ? 'Ice' : snowNames[snow.condition];
+  if (surface === 'ice') return 'Ice';
   const wet = wetness > 1 / 3 && surface !== 'water';
   return wet ? `Wet ${surface}` : surface.charAt(0).toUpperCase() + surface.slice(1);
 }
 
 /** A surface's rolling drag at a wetness from 0 (dry) to 1 (soaked), and more in deep powder. */
 export function rollingDragOn(surface: Surface, wetness: number, snow: Snow | null = null) {
+  if (surface === 'ice') return iceDrag;
   const bare = blend(rollingDrag[surface], wetRollingDrag[surface], wetness);
   return snow?.condition === 'powder' ? bare + Math.max(0, snow.depth - snowDrag.powderFrom) * snowDrag.powder : bare;
 }

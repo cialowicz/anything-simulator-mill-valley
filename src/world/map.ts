@@ -374,6 +374,14 @@ const decode = (flat: number[]) => {
 };
 
 /** A straight walkway at height `y`, `width` wide, from `a` to `b`: a dock out over the water. */
+/** What the map needs of the bay's ice (src/gameplay/ice.ts's IceField): where it is, how far to open water, and how high it stands. */
+export interface FrozenWater {
+  frozen(x: number, z: number): boolean;
+  edge(x: number, z: number): number;
+  outward(x: number, z: number): { x: number; z: number } | null;
+  readonly height: number;
+}
+
 export interface Dock {
   a: Point;
   b: Point;
@@ -459,6 +467,43 @@ export class MillValley implements PhysicsWorld {
   snow = 0;
   /** Snow, slush or ice lying on the ground (specs/48-seasons.md#grip): the game sets it in winter. */
   snowAt?: (x: number, z: number, surface: Surface) => Snow | null;
+  /** Ice over the bay in winter (specs/48-seasons.md#ice), or null: the game sets it. */
+  ice: FrozenWater | null = null;
+
+  /** The ice's top at (x, z) for something at `fromY`, or null where there's no ice or it's below it (a swimmer or a boat's hull). */
+  private iceTop(x: number, z: number, groundY: number, fromY: number) {
+    if (!this.ice || groundY >= this.waterLevel) return null;
+    const top = this.waterLevel + this.ice.height;
+    return fromY + 0.5 >= top && this.ice.frozen(x, z) ? top : null;
+  }
+
+  /** The ice's edge stops whatever's in the water at it, as a shore does: boats bump off it and swimmers can't climb out onto it. */
+  private iceContact(x: number, z: number, radius: number, y0: number, y1: number): Contact | null {
+    const ice = this.ice;
+    if (!ice || y0 >= this.waterLevel + ice.height || y1 <= this.waterLevel - 0.3) return null;
+    let sx = 0,
+      sz = 0,
+      n = 0;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const px = x + Math.cos(a) * radius,
+        pz = z + Math.sin(a) * radius;
+      if (this.terrain.heightAt(px, pz) < this.waterLevel && ice.frozen(px, pz)) {
+        sx += Math.cos(a);
+        sz += Math.sin(a);
+        n++;
+      }
+    }
+    const center = ice.frozen(x, z) && this.terrain.heightAt(x, z) < this.waterLevel;
+    if (!n && !center) return null;
+    if (center) {
+      const out = ice.outward(x, z) ?? { x: -sx / (n || 1), z: -sz / (n || 1) };
+      const l = Math.hypot(out.x, out.z) || 1;
+      return { nx: out.x / l, nz: out.z / l, depth: ice.edge(x, z) + radius };
+    }
+    const l = Math.hypot(sx, sz) || 1;
+    return { nx: -sx / l, nz: -sz / l, depth: radius * Math.min(1, n / 4) * 0.5 };
+  }
   /** How wet the ground is from rain, 0 to 1: the game sets it from the weather. */
   wetness = 0;
   readonly nodes: Point[];
@@ -698,6 +743,8 @@ export class MillValley implements PhysicsWorld {
     }
     const dock = this.docks.length ? dockGround(this.docks, x, z, fromY) : null;
     if (dock !== null && dock > y) return { y: dock, normal: new V3(0, 1, 0), surface: 'pavement' };
+    const ice = this.iceTop(x, z, y, fromY);
+    if (ice !== null) return { y: ice, normal: new V3(0, 1, 0), surface: 'ice' };
     return { y: y + this.roadRaise(x, z), normal: this.terrain.normalAt(x, z), surface: this.surfaceAt(x, z, y) };
   }
 
@@ -718,7 +765,7 @@ export class MillValley implements PhysicsWorld {
   }
 
   solid(x: number, z: number, radius: number, y0: number, y1: number): Contact | null {
-    let best: Contact | null = null;
+    let best: Contact | null = this.iceContact(x, z, radius, y0, y1);
     const seen = new Set<Building>();
     for (const b of this.blocks.near(x - radius, z - radius, x + radius, z + radius)) {
       if (seen.has(b)) continue;

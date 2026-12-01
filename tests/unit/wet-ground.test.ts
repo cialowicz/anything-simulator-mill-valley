@@ -2,14 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { Car, type CarControls } from '../../src/physics/car';
 import { lateralCurve } from '../../src/physics/vehicle';
-import { flatWorld, grip, gripOn, rollingDrag, rollingDragOn, surfaceLabel, wetGrip, wetRollingDrag, type PhysicsWorld, type Surface } from '../../src/physics/world';
+import { flatWorld, grip, gripOn, rollingDrag, rollingDragOn, surfaceLabel, wetGrip, wetRollingDrag, type Ground, type PhysicsWorld } from '../../src/physics/world';
 import { specs, type CarSpec } from '../../src/gameplay/vehicles';
 import { gravity } from '../../src/physics/rigid-body';
 import { V3 } from '../../src/physics/math';
 
 const dt = 1 / 120;
 const idle: CarControls = { throttle: 0, brake: 0, steer: 0, handbrake: false };
-const surfaces: Surface[] = ['pavement', 'dirt', 'grass', 'sand', 'mud', 'water'];
+const surfaces: Ground[] = ['pavement', 'dirt', 'grass', 'sand', 'mud', 'water'];
 const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !s.bike);
 
 function launched(spec: CarSpec, speed: number, world: PhysicsWorld) {

@@ -80,23 +80,27 @@ export class SignalRenderer {
     root.addChild(meshEntity(device, 'Signal poles', poles));
     const groups = lamps.map((axis) =>
       axis.map((mesh) => {
-        const e = meshEntity(device, 'Signal lamps', mesh.vertexCount ? mesh : new MeshData(), {
+        // An axis with no approach has no lamps: a bare entity, since an empty mesh can't be drawn.
+        if (!mesh.vertexCount) return new Entity('Signal lamps');
+        const e = meshEntity(device, 'Signal lamps', mesh, {
           castShadows: false,
           receiveShadows: false,
           material: glowMaterial(),
         });
-        if (mesh.vertexCount) root.addChild(e);
+        root.addChild(e);
         return e;
       }),
     );
     const haloGroups = halos.map((axis) =>
       axis.map((mesh) => {
-        const e = meshEntity(device, 'Signal halo', mesh.vertexCount ? mesh : new MeshData(), {
+        // An axis with no approach has no lamps: a bare entity, since an empty mesh can't be drawn.
+        if (!mesh.vertexCount) return new Entity('Signal halo');
+        const e = meshEntity(device, 'Signal halo', mesh, {
           castShadows: false,
           receiveShadows: false,
           material: poolMaterial(),
         });
-        if (mesh.vertexCount) root.addChild(e);
+        root.addChild(e);
         return e;
       }),
     );
