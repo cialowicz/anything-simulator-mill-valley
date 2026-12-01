@@ -765,7 +765,9 @@ test("a blast beside the police chasing a friend wears their cruiser down on the
           if (!pose) return null;
           // The game's own vector, from any vehicle's position.
           const V3 = game.vehicles[0].physics.body.position.constructor as new (x: number, y: number, z: number) => import('../../src/physics/math').V3;
-          game.blast(new V3(pose.x + 3, pose.y + 0.5, pose.z), { damage: 400, radius: 9, shove: 14 });
+          // Enough to wear it, not to wreck it: a wrecked cruiser leaves the chase and is gone
+          // as soon as she can't see it, which made this pass or fail by where she looked.
+          game.blast(new V3(pose.x + 3, pose.y + 0.5, pose.z), { damage: 80, radius: 9, shove: 14 });
           return pose.vid!;
         })),
       { timeout: 60_000 },
