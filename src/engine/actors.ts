@@ -1,5 +1,6 @@
 // Moving things on screen: the player's vehicles (with suspension travel, steering and
 // spinning wheels), animated people, and the pools of NPC cars, pedestrians and airplanes.
+import type { Season } from '../gameplay/seasons';
 import { braking } from '../gameplay/vehicle-state';
 import { hash01 } from '../net/objects';
 import { watchedBy } from '../gameplay/notice';
@@ -1368,7 +1369,21 @@ export class NpcRenderer {
   /** Each NPC airplane's flames and smoke, once it has needed them. */
   private planeFires: { smoke: Smoke; flames: Smoke }[] = [];
   private looks: { adult: PersonLook[]; child: PersonLook[]; officer: PersonLook[] };
+  /** Summer's looks, and winter's: the same people in coats, many in beanies (specs/48-seasons.md#clothes). */
+  private seasonLooks!: Record<Season, { adult: PersonLook[]; child: PersonLook[]; officer: PersonLook[] }>;
+  private season: Season = 'summer';
   private flash = 0;
+
+  /** Dresses the town for the season: everyone drawn is redrawn in the season's clothes. */
+  setSeason(season: Season) {
+    if (season === this.season) return;
+    this.season = season;
+    this.looks = this.seasonLooks[season];
+    for (const actor of this.people.values()) actor.root.destroy();
+    this.people.clear();
+    for (const c of this.cycles.values()) c.rig.root.destroy();
+    this.cycles.clear();
+  }
 
   constructor(
     private readonly app: AppBase,
@@ -1385,6 +1400,15 @@ export class NpcRenderer {
       child: Array.from({ length: 6 }, () => randomLook(random, true)),
       officer: Array.from({ length: 6 }, () => officerLook(random)),
     };
+    const coats = [0x3e5f8a, 0x2b2b2e, 0x7a2e2a, 0x4f6638, 0x8a6a3a, 0x23324d];
+    const winter = (l: PersonLook, i: number): PersonLook =>
+      l.uniform
+        ? l
+        : { ...l, top: 'jacket', jacket: coats[i % coats.length], bottom: 'pants', hairStyle: i % 2 && l.hairStyle !== 'cap' ? 'beanie' : l.hairStyle, cap: i % 2 ? coats[(i + 3) % coats.length] : l.cap };
+    this.seasonLooks = {
+      summer: this.looks,
+      winter: { adult: this.looks.adult.map(winter), child: this.looks.child.map(winter), officer: this.looks.officer },
+    };
     if (air)
       this.planes = air.planes.map((p, i) => {
         const spec: PlaneSpec = { ...specs.plane, paint: p.paint, trim: p.trim };
@@ -1394,7 +1418,9 @@ export class NpcRenderer {
 
   /** What a townsperson looks like, which also sets their voice. */
   lookOf(p: { look: number; child: boolean }): PersonLook {
-    const looks = p.child ? this.looks.child : this.looks.adult;
+    // Their summer look: the same voice whatever they wear.
+    const summer = this.seasonLooks.summer;
+    const looks = p.child ? summer.child : summer.adult;
     return looks[p.look % looks.length];
   }
 
@@ -1536,7 +1562,7 @@ export class NpcRenderer {
         if (far) continue;
         const looks = p.officer ? this.looks.officer : p.child ? this.looks.child : this.looks.adult;
         const index = p.look % looks.length;
-        actor = new PersonActor(this.app, `${p.officer ? 'officer' : p.child ? 'kid' : 'adult'}-${index}`, personModel(looks[index]), Math.floor(hash01(`person:${p.id}`, 1) * 97));
+        actor = new PersonActor(this.app, `${this.season === 'winter' ? 'winter-' : ''}${p.officer ? 'officer' : p.child ? 'kid' : 'adult'}-${index}`, personModel(looks[index]), Math.floor(hash01(`person:${p.id}`, 1) * 97));
         this.people.set(p.id, actor);
       }
       actor.visible = !far;

@@ -183,7 +183,7 @@ Grip today is a table by surface (pavement, dirt, grass, sand, mud, water: `src/
   - Raccoon Strait, the Tiburon waterfront and the rest of the bay stay open.
 - **The channel.** An 80 m-wide channel stays open from the open water up the bay to the seaplane base (3041, 3068). A straight line would cross Sausalito's land, so it follows the water through (3650, 3300) and (4800, 3650) to (5226, 4500), inside the half-circle. Its middle leg runs 1.2 km straight, for a floatplane's takeoff run, which needs 500 m. Clipper Yacht Harbor and Richardson Bay Marina have 50 m-wide leads into it (Clipper's round the east end of its breakwater, through (4385, 3945), (4445, 3905) and (4445, 3830)), and ice is kept clear within 60 m of every dock and the seaplane dock, so every boat can still leave its dock. The edges along the channel and leads are thin ice like the half-circle's.
 - **How it's worked out:** once, the first time winter comes, on a 10 m grid over the bay (`IceField`, `src/gameplay/ice.ts`): whether each cell is ice, and how far it is from open water (two chamfer passes). The physics reads the grid, and the bay's water shader reads it as a texture. The middle of the half-circle is on Sausalito's land; only its water matters.
-- **Creeks** freeze where their snow share is over 0.1 (everything but the lowest reaches). Ponds with a snow share over 0.2 freeze too.
+- **Creeks** freeze where their snow share is over 0.1 (everything but the lowest reaches, about 16 m up): the creek shader draws frosty blue-grey ice there in winter. *(Drawn only: you can't yet walk on a frozen creek, and ponds don't freeze yet.)*
 - **The rest of the bay and the Pacific** stay open.
 
 ### How ice behaves
@@ -216,7 +216,7 @@ Grip today is a table by surface (pavement, dirt, grass, sand, mud, water: `src/
 
 - **Snow camo** joins the character creator's camo choices (`camos` in `src/gameplay/character.ts`): white with grey and pale blue blotches.
 - **Winter wear** for the character: the creator already has a jacket top and a beanie, so winter adds none of its own.
-- **Townspeople** wear coats, beanies and scarves in winter. Their look is picked as now, with a winter layer over it.
+- **Townspeople** wear coats in winter, half of them beanies (no scarves yet). Their look is picked as now, with a winter layer over it: the same people in coats and long trousers. Their voices stay their summer look's. Officers keep their uniform.
 - **Snowshoes** come from racks at **Pantoll** (about −4973, 310) and **Mountain Home** (about −2524, −395). They're worn like skates.
 
 ## Cars in winter
