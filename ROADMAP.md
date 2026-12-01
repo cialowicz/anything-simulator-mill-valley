@@ -278,6 +278,7 @@
   - [A crash is charged once](specs/14-car-damage.md): a roof landing settling over several steps no longer costs the car two or three crashes' worth, more at high frame rates.
   - [Hurt's grace period](specs/08-player-and-carjacking.md) counts a harder hit by what it adds: a scrape no longer makes you a wall to the next car or shields you from a bus for 1.5 s.
   - [Boats' footprints](specs/40-watercraft.md) reach their bows and close the gaps along their sides, so dock corners no longer slip in and snag.
+  - [The story](specs/22-story.md): Dr. Patel says to take your bat to the slimes, and Kai's briefing before the nest no longer ends on an acorn tip.
   - [Cars back out of walls and each other](specs/04-driving-physics.md) by as far as they overlap, not once per circle touching, and sliding along traffic going your way no longer brakes you.
 
 ## In progress

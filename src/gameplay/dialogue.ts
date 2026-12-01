@@ -56,6 +56,7 @@ function storyLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] |
         },
         { text: "I don't know yet. That's why I need samples." },
         { text: 'Bring me three slime samples. Slimes live by the creeks. Defeat one and it leaves a blob of goo behind.' },
+        { text: 'Take your bat. Bullets just sink into slime, but a good whack splats it!' },
         { text: "I've marked a creek where a group of them is hanging around. Wear old shoes!" },
       ];
     case 'scientist:samples':
@@ -65,7 +66,7 @@ function storyLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] |
           { text: "Just as I thought. This goo comes from one place: a nest, somewhere up on Mt. Tamalpais." },
           { text: "Before you go near it, you'll need something stronger than a bat. Visit Dee at the garage and get a weapon on your car." },
         ];
-      return say(`You have ${c.samples} of 3 samples so far.`, 'Slimes drop goo when they are defeated. The creek on your map has a bunch of them.');
+      return say(`You have ${c.samples} of 3 samples so far.`, 'Slimes drop goo when they are defeated. The creek on your map has a bunch of them.', 'Remember: the bat works best on slime.');
     case 'scientist:gear':
       return say('Dee at the garage can bolt machine guns or rockets onto your car. Just drive onto the pad and stop.');
     case 'mechanic:gear':
@@ -148,8 +149,10 @@ function idleLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] {
 
 /** What someone says right now, with your name in it. */
 export function linesFor(id: CharacterId, step: StepId, context: DialogueContext): Line[] {
-  const lines = storyLines(id, step, context) ?? idleLines(id, step, context);
-  // A nudge toward the extras.
+  const story = storyLines(id, step, context);
+  if (story) return story;
+  const lines = idleLines(id, step, context);
+  // A nudge toward the extras, in idle talk only: never at the end of a story briefing.
   if (id === 'pilot' && context.found < 10) lines.push({ text: `You've found ${context.found} places in Mill Valley. Explore some more. There's lots to see!` });
   if (id === 'ranger' && context.acorns < 20) lines.push({ text: `Golden acorns are hidden in the parks and along the fire roads. You have ${context.acorns} of 20.` });
   return lines;
