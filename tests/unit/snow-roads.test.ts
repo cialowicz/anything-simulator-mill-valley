@@ -1,0 +1,99 @@
+// Snow on the roads (specs/48-seasons.md#snow-on-the-roads).
+import { describe, expect, it } from 'vitest';
+import { PlowedRoads, cellKey, roadSnow, roadSnowRules, type RoadCell, type RoadWeather } from '../../src/gameplay/snow-roads';
+import { Weather } from '../../src/gameplay/weather';
+
+const up: RoadCell = { share: 0.5, shaded: false, deck: false, busy: true };
+const fair: RoadWeather = { town: 45, falling: 0, since: 10, hour: 13 };
+
+describe('a road cell by the rule', () => {
+  it('has nothing in summer', () => {
+    expect(roadSnow(up, { ...fair, town: 0 })).toBeNull();
+  });
+
+  it('gathers fresh snow while it snows, then traffic packs it, busy roads first', () => {
+    expect(roadSnow(up, { ...fair, falling: 1, since: 0 })?.condition).toBe('powder');
+    expect(roadSnow(up, { ...fair, since: 0.5 })?.condition).toBe('powder');
+    expect(roadSnow(up, { ...fair, since: 1.5 })?.condition).toBe('packed');
+    expect(roadSnow({ ...up, busy: false }, { ...fair, since: 1.5 })?.condition).toBe('powder');
+    expect(roadSnow(up, fair)!.depth).toBeLessThanOrEqual(roadSnowRules.packed / 100);
+  });
+
+  it('ices over in the shade at night, and is slush there by day', () => {
+    const shade = { ...up, shaded: true };
+    expect(roadSnow(shade, { ...fair, hour: 2 })?.condition).toBe('ice');
+    expect(roadSnow(shade, { ...fair, hour: 12 })?.condition).toBe('slush');
+    expect(roadSnow(up, { ...fair, hour: 2 })?.condition).toBe('packed');
+  });
+
+  it('freezes bridge decks every night', () => {
+    expect(roadSnow({ ...up, share: 0, deck: true }, { ...fair, hour: 23 })?.condition).toBe('ice');
+    expect(roadSnow({ ...up, share: 0, deck: true }, { ...fair, hour: 14 })).toBeNull();
+  });
+
+  it('turns low roads to slush while it snows, draining to wet pavement 2 hours after', () => {
+    const low = { ...up, share: 0.12 };
+    expect(roadSnow(low, { ...fair, falling: 0.8, since: 0 })?.condition).toBe('slush');
+    expect(roadSnow(low, { ...fair, since: 1 })?.condition).toBe('slush');
+    expect(roadSnow(low, { ...fair, since: 3 })).toBeNull();
+  });
+
+  it('keeps a plowed cell wet until it snows again, then refills it', () => {
+    expect(roadSnow(up, fair, { snowSince: 0 })).toBeNull();
+    expect(roadSnow(up, { ...fair, falling: 1, since: 0 }, { snowSince: 8 })?.condition).toBe('powder');
+    expect(roadSnow(up, fair, { snowSince: 8 })!.depth).toBeCloseTo((8 * 0.5) / 100, 6);
+  });
+});
+
+describe('plowed roads', () => {
+  it('clears the road cells under the blade, and only road', () => {
+    const plowed = new PlowedRoads();
+    const isRoad = (_x: number, z: number) => Math.abs(z) < 4;
+    const keys = plowed.plow(0, 0, 40, 0, 3, 5, isRoad);
+    expect(keys.length).toBeGreaterThan(8);
+    expect(plowed.at(20, 0)).toEqual({ at: 5 });
+    expect(plowed.at(20, 10)).toBeNull();
+    // Plowing it again later keeps the later time.
+    plowed.plow(0, 0, 40, 0, 3, 7, isRoad);
+    expect(plowed.at(20, 0)).toEqual({ at: 7 });
+  });
+
+  it('reaches a second client, and forgets cells once snow fills them again', () => {
+    const a = new PlowedRoads(),
+      b = new PlowedRoads();
+    const keys = a.plow(0, 0, 20, 0, 3, 2, () => true);
+    b.take(keys, 2);
+    expect(b.at(10, 0)).toEqual({ at: 2 });
+    b.forget((at) => (at < 3 ? 40 : 0));
+    expect(b.at(10, 0)).toBeNull();
+    expect(cellKey(10, 0)).toBe(cellKey(11, 1));
+  });
+});
+
+describe('snow since and snowfall from the schedule', () => {
+  it('says how long since it snowed, and how much fell between two times', () => {
+    const w = new Weather(31);
+    w.season = 'winter';
+    w.setting = 'windy';
+    expect(w.sinceSnow(10)).toBe(0);
+    expect(w.snowfall(2, 4)).toBeCloseTo(16, 0);
+    w.setting = 'clear';
+    expect(w.sinceSnow(10)).toBe(48);
+    expect(w.snowfall(2, 4)).toBe(0);
+  });
+});
+
+describe('the snowplow (specs/48-seasons.md#the-snowplow)', () => {
+  it('waits on the road by the Westamerica Bank', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { parseMap } = await import('../../src/world/map');
+    const { readTerrain } = await import('./map-files');
+    const { plowHome, plowSpot } = await import('../../src/gameplay/winter-gear');
+    const bin = readTerrain();
+    const world = parseMap(JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')), bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
+    const spot = plowSpot(world)!;
+    expect(spot.model).toBe('plow');
+    expect(Math.hypot(spot.x - plowHome.x, spot.z - plowHome.z)).toBeLessThan(60);
+    expect(world.roadAt(spot.x, spot.z)).toBeDefined();
+  });
+});

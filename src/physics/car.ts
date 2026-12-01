@@ -123,6 +123,8 @@ export class Car extends Vehicle {
       this.tires = 'snow';
       this.floatsOnSnow = true;
     }
+    // The snowplow runs on snow tires (specs/48-seasons.md#the-snowplow).
+    if (spec.style === 'plow') this.tires = 'snow';
     // Bikes brake only as hard as they can without lifting the rear wheel.
     const stoppie = (0.75 * spec.mass * gravity * (spec.wheelbase / 2 + spec.cgBehind)) / spec.cgHeight;
     this.brakeForce = spec.bike ? Math.min(spec.mass * gravity * 1.3, stoppie) : spec.mass * gravity * 1.3;

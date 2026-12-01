@@ -733,8 +733,8 @@ describe('bumpy roads', () => {
 describe('trucks', () => {
   const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !s.bike && s.style !== 'snowmobile');
   const trucks = [specs.offroad, specs.pickup, specs.suv] as CarSpec[];
-  // Among the town's cars: the military's Humvee and tank, and the buses, are built bigger still.
-  const town = cars.filter((c) => !c.turret && c.style !== 'bus' && c.style !== 'schoolBus');
+  // Among the town's cars: the military's Humvee and tank, the buses and the snowplow are built bigger still.
+  const town = cars.filter((c) => !c.turret && c.style !== 'bus' && c.style !== 'schoolBus' && c.style !== 'plow');
   it('the off-roader, trail pickup and SUV ride on the biggest wheels', () => {
     const others = town.filter((c) => !trucks.includes(c));
     for (const t of trucks) for (const c of others) expect(t.wheelRadius).toBeGreaterThan(c.wheelRadius);

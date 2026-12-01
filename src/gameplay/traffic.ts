@@ -373,6 +373,13 @@ const limits: Partial<Record<Kind, number>> = {
   [Kind.Residential]: 10,
   [Kind.Link]: 14,
 };
+/**
+ * Traffic in winter (specs/48-seasons.md#traffic-and-townspeople): on snow, slush or ice, cars
+ * drive at this share of the limit and leave this many times the gap, checking the road under
+ * them every `every` s.
+ */
+export const winterTraffic = { speed: 0.7, gap: 1.6, every: 0.5 };
+
 /** The speed limit for a class of road, where the map posts none. */
 export const speedLimit = (kind: Kind) => limits[kind] ?? 8;
 /** The speed limit on an edge: its posted limit, or its class's. */
@@ -993,6 +1000,19 @@ export class Traffic implements Npcs {
             }
         }
     }
+  }
+
+  /** Whether the road under a car is snowy, slushy or icy, looked at every `winterTraffic.every` s. */
+  private slipperyAt = new WeakMap<NpcCar, { wait: number; slick: boolean }>();
+  private slippery(car: NpcCar, dt: number) {
+    if (!this.world.snowAt) return false;
+    let s = this.slipperyAt.get(car);
+    if (!s) this.slipperyAt.set(car, (s = { wait: 0, slick: false }));
+    if ((s.wait -= dt) <= 0) {
+      s.wait = winterTraffic.every;
+      s.slick = this.world.snowAt(car.x, car.z, 'pavement') !== null;
+    }
+    return s.slick;
   }
 
   private chooseNext(car: NpcCar): Step | null {
@@ -2004,7 +2024,9 @@ export class Traffic implements Npcs {
       return;
     }
     if (car.ghost > 0) car.ghost -= dt;
-    const limit = edgeLimit(car.edge);
+    // Driving for the conditions on a snowy road (checked now and then, not every step).
+    const wary = this.slippery(car, dt) ? winterTraffic.gap : 1;
+    const limit = edgeLimit(car.edge) * (wary > 1 ? winterTraffic.speed : 1);
     let target = limit;
     // Plan the next road and slow for the junction; on multi-lane roads, plan far enough ahead
     // to get into the right lane.
@@ -2038,7 +2060,7 @@ export class Traffic implements Npcs {
       if (lateral > car.width / 2 + across + 0.35) return;
       const gap = along - car.length / 2 - radius;
       nearest = Math.min(nearest, gap);
-      const allowed = Math.max(0, (gap - 5) / 1.2);
+      const allowed = Math.max(0, (gap - 5 * wary) / (1.2 * wary));
       if (allowed < target) {
         target = allowed;
         blocker = other;
@@ -2053,7 +2075,7 @@ export class Traffic implements Npcs {
         const ahead = this.pathAhead(car, other);
         if (ahead !== null) {
           const gap = ahead - (car.length + other.length) / 2;
-          const allowed = Math.max(0, (gap - 3) / 1.2);
+          const allowed = Math.max(0, (gap - 3 * wary) / (1.2 * wary));
           if (gap < look && allowed < target) {
             target = allowed;
             blocker = other;

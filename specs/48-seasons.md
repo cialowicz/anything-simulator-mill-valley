@@ -1,6 +1,6 @@
 # Seasons
 
-**Status** — Approved, with the [decisions](#decisions) below. Phases 1 and 2 in progress. Built so far:
+**Status** — Approved, with the [decisions](#decisions) below. Phases 1–3 in progress. Built so far:
 - the Season setting (shared by the host in multiplayer) and the winter day, with lights that follow its sunset
 - winter weather, with falling snow and hail, and the town's snow
 - the snow share and the snow drawn on the ground, roofs, trees and roads
@@ -11,6 +11,7 @@
 - skating, slipping on ice on foot, and racks of skates and snowshoes, with rows on the Activities tab
 - snow tires and chains in the garage, and snow camo
 - snowmobiles
+- snow on the roads by its rule, drawn and felt alike, the snowplow clearing them, and traffic driving for the conditions
 
 The game gets a second season: **winter**. Everything that exists today is **summer**, and summer stays exactly as it is. Winter covers Marin in snow, deep on Mt. Tamalpais and a dusting downtown. It freezes Richardson Bay from its mouth up to Mill Valley, and the creeks, makes the roads slippery, decorates Mill Valley and Tiburon, and brings snowmobiles, skis, skates, snowshoes, a snowplow and Santa.
 
@@ -249,20 +250,21 @@ Roads have a **state** on top of the snow under them:
 - **Fresh snow** builds on a road at the depth around it while it snows.
 - **Packed.** Traffic packs it. Busy roads (by their class) pack within an hour of snowfall stopping, and quiet streets stay fresh longer. Your own car packs the cells it drives over.
 - **Black ice.**
-  - Packed snow and slush turn to ice from 21:00 to 9:00 wherever the road is shaded by the low sun (north-facing, under trees or beside tall buildings).
-  - Bridge decks always freeze at night.
-  - In the morning, ice in the sun turns back to slush by 11:00.
+  - Packed snow and slush turn to ice from 21:00 to 9:00 wherever the road is shaded by the low sun (north-facing, or under trees; beside tall buildings isn't worked out). By day snow in the shade stays slush.
+  - Bridge decks always freeze at night. *(Felt, not yet drawn: the shader can't tell a deck.)*
 - **Plowed.** A plowed road is wet pavement with snow banked on both sides. It stays clear until it snows again, then refills from that time.
 - **Slush.** Low roads with a snow share under 0.15 turn to slush by day and drain to wet pavement after 2 hours without snow.
 
-Road state lives in 5 m road cells. Only cells that differ from the rule above are stored (plowed cells and cells your car packed). In multiplayer the server owns that list: plowing sends the cells it clears, the server applies and relays them, and a joiner gets the whole list. It's a new message, because `SharedState` sends everything on every change and suits a handful of values, not thousands of cells. It isn't saved: a reload starts with the rule.
+Road state lives in 5 m road cells (`src/gameplay/snow-roads.ts`). The rule is worked out wherever it's needed, from the cell (its snow share, shade, deck, road class) and the weather (the town's snow, how hard it falls, hours since it last did, the hour), by the physics on the CPU and by the road shader on the GPU alike. Only cells that differ from the rule are stored: plowed cells, with when they were plowed. A plowed cell is wet pavement until snow falls again, then fills with what's fallen since (`Weather.snowfall`). The shader reads the plowed cells from a 512 × 512-cell texture (2.56 km) around the camera, redrawn when they change or each game minute. Cells your own car packs aren't kept: the rule packs every road soon after snow stops anyway.
+
+In multiplayer the server should own that list: plowing sends the cells it clears, the server applies and relays them, and a joiner gets the whole list (`PlowedRoads.take`). It's a new message, because `SharedState` sends everything on every change and suits a handful of values, not thousands of cells. *(Not built yet: in the shared town each player's plowing is their own.)* It isn't saved: a reload starts with the rule.
 
 ### Traffic and townspeople
 
-- **Traffic drives for the conditions** on packed snow, slush and ice:
+- **Traffic drives for the conditions** on fresh or packed snow, slush and ice, looking at the road under each car every half second:
   - speeds down to 70%
   - following gaps up to 160%
-  - braking and junction approaches limited by the condition's grip
+  - braking and junction approaches limited by the condition's grip *(not yet)*
 - **Traffic skids.** A traffic car crossing an ice patch above 10 m/s may wobble through a short scripted slide, then recover. It rarely bumps something.
 - **Pedestrians** on icy sidewalks sometimes slip and fall (a small ragdoll knock, `Traffic.knock` with no vehicle) and get up again: at most one in view per minute.
 
@@ -296,7 +298,7 @@ A missed gate is lost points, not the end. A fall keeps the gates so far.
 
 ## The snowplow
 
-- **The plow truck:** a public works dump truck with an angled blade in front and a sander behind. It's a car-kind vehicle (heavy, with snow tires). Its blade throws snow to the right as it goes, which clears the road cells under it and banks them.
+- **The plow truck:** a public works dump truck in safety orange with an angled blade in front, a sander behind and an amber light bar. It's a car-kind vehicle as heavy and steady as the fire engine, on snow tires. Driven faster than 1 m/s, its blade clears the road cells in a 3.4 m swath under it. *(The snow thrown to the right and the banks aren't drawn yet.)* It parks on the road nearest the Westamerica Bank in winter.
 - **Hal**, the public works driver, stands with a blue **?** in winter beside the plow truck. It's parked on the service lane beside the Westamerica Bank building downtown, about (207, 75). The parking lot by Dell Lane was the other candidate, but no road reaches it on the map: the nearest is 53 m away. Hal gives three challenges:
 
 | Challenge | Route | Scoring |

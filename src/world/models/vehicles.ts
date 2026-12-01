@@ -5,7 +5,7 @@ import type { Pane } from '../../gameplay/damage';
 import type { BikeStyle, CarSpec, CarStyle, PlaneSpec, VehicleSpec } from '../../gameplay/vehicles';
 import { bikeModel } from './bikes';
 import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
-import { busModel, fireEngineModel, humveeModel, tankModel } from './armor';
+import { busModel, fireEngineModel, humveeModel, plowTruckModel, tankModel } from './armor';
 import { webCarModel } from './webcar';
 import { snowmobileModel } from './snowmobile';
 import { apacheModel } from './apache';
@@ -199,7 +199,7 @@ interface CarShape {
   roofPaint?: Color;
 }
 
-const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'fireEngine' | 'bus' | 'schoolBus' | 'snowmobile'>, (f: Frame) => CarShape> = {
+const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'fireEngine' | 'bus' | 'schoolBus' | 'snowmobile' | 'plow'>, (f: Frame) => CarShape> = {
   maluch: (f) => ({
     front: f.zF + 0.07,
     back: f.zR - 0.07,
@@ -973,8 +973,9 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   if (spec.style === 'bus' || spec.style === 'schoolBus') return busModel(spec, paint);
   if (spec.style === 'webcar') return webCarModel(spec, paint);
   if (spec.style === 'snowmobile') return snowmobileModel(spec, paint);
+  if (spec.style === 'plow') return plowTruckModel(spec, paint);
   const f = frameOf(spec);
-  const s = shapes[spec.style as Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'fireEngine' | 'bus' | 'schoolBus' | 'snowmobile'>](f);
+  const s = shapes[spec.style as Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'fireEngine' | 'bus' | 'schoolBus' | 'snowmobile' | 'plow'>](f);
   // The lower body is one closed shell; the wheels' room to rise is measured against it.
   const shell = new MeshData();
   lowerBody(shell, f, s, spec.style, paint);

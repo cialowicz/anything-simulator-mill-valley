@@ -1,5 +1,6 @@
 import { cloudRules } from '../gameplay/cloud-shadows';
 import { shapeShareGLSL } from '../gameplay/snow';
+import { roadSnowRules } from '../gameplay/snow-roads';
 import {
   type AppBase,
   BLEND_ADDITIVE,
@@ -12,6 +13,10 @@ import {
   Mesh,
   MeshInstance,
   StandardMaterial,
+  Texture,
+  PIXELFORMAT_R8,
+  FILTER_NEAREST,
+  ADDRESS_CLAMP_TO_EDGE,
   type VertexBuffer,
 } from 'playcanvas';
 import type { MeshData } from '../world/lowpoly';
@@ -154,6 +159,14 @@ export function snowAlbedoPS(kind: SnowKind, albedo = plainAlbedo, declarations 
   return `
 ${declarations}
 uniform vec4 uSnow;
+${
+  kind === 'road'
+    ? `// The roads' rule (src/gameplay/snow-roads.ts): how hard it falls, hours since it did, the hour; and the plowed cells near the camera.
+uniform vec4 uRoadSnow;
+uniform sampler2D uPlowed;
+uniform vec4 uPlowedRect;`
+    : ''
+}
 ${shapeShareGLSL()}
 float snowHash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -188,12 +201,29 @@ vec3 snowOn(vec3 albedo) {
   cover *= thin;
   ${
     kind === 'road'
-      ? `// Packed by traffic: dull grey-white, the asphalt showing in the wheel tracks.
-  vec3 snow = vec3(0.6, 0.62, 0.65);
-  cover *= 0.8;`
-      : `vec3 snow = vec3(0.86, 0.89, 0.94);`
+      ? `// The road's state, by the same rule as the physics (src/gameplay/snow-roads.ts).
+  float falling = uRoadSnow.x, since = uRoadSnow.y, hour = uRoadSnow.z;
+  bool night = hour >= ${roadSnowRules.iceFrom.toFixed(1)} || hour < ${roadSnowRules.iceTo.toFixed(1)};
+  bool shaded = n.z < -0.12;
+  vec2 puv = (vPositionW.xz - uPlowedRect.xy) * uPlowedRect.zw;
+  float plowed = (puv.x > 0.0 && puv.y > 0.0 && puv.x < 1.0 && puv.y < 1.0) ? texture2D(uPlowed, puv).r : 0.0;
+  // Plowed, or low and drained: wet, dark asphalt.
+  vec3 wet = albedo * 0.62;
+  if (plowed > 0.5) return wet;
+  if (share < ${roadSnowRules.low.toFixed(3)}) {
+    if (share <= 0.0) return albedo;
+    if (shaded && night && since < 24.0) return mix(albedo, vec3(0.15, 0.17, 0.21), 0.85);
+    return (falling > 0.1 || since < ${roadSnowRules.drain.toFixed(1)}) ? mix(albedo, vec3(0.34, 0.34, 0.35), 0.65) : wet;
   }
-  return mix(albedo, snow, cover);
+  if (depth < 2.0) return wet;
+  // Fresh snow while it snows and until traffic packs it; packed snow, grey-white with the asphalt in the wheel tracks.
+  if (falling > 0.1 || since < ${roadSnowRules.busyPack.toFixed(1)}) return mix(albedo, vec3(0.84, 0.87, 0.92), 0.9 * thin);
+  if (shaded) return night ? mix(albedo, vec3(0.15, 0.17, 0.21), 0.85) : mix(albedo, vec3(0.34, 0.34, 0.35), 0.65);
+  float tracks = 0.75 + 0.25 * snowNoise(vPositionW.xz * vec2(0.9, 0.25));
+  return mix(albedo, vec3(0.6, 0.62, 0.65), 0.8 * tracks);`
+      : `vec3 snow = vec3(0.86, 0.89, 0.94);
+  return mix(albedo, snow, cover);`
+  }
 #else
   return albedo;
 #endif
@@ -215,6 +245,52 @@ export function useSnow(app: AppBase) {
     value[0] = depth;
     value[1] = patches ? 1 : 0;
     snow.setValue(value);
+  };
+}
+
+/**
+ * Feeds the roads' snow to the shaders (specs/48-seasons.md#snow-on-the-roads): the weather
+ * for their rule, and the plowed cells in a window around the camera.
+ */
+export function useRoadSnow(app: AppBase) {
+  const scope = app.graphicsDevice.scope;
+  const weather = scope.resolve('uRoadSnow'),
+    rect = scope.resolve('uPlowedRect'),
+    sampler = scope.resolve('uPlowed');
+  const cells = 512;
+  const data = new Uint8Array(cells * cells);
+  const texture = new Texture(app.graphicsDevice, { name: 'Plowed roads', width: cells, height: cells, format: PIXELFORMAT_R8, mipmaps: false, minFilter: FILTER_NEAREST, magFilter: FILTER_NEAREST, addressU: ADDRESS_CLAMP_TO_EDGE, addressV: ADDRESS_CLAMP_TO_EDGE, levels: [data] });
+  sampler.setValue(texture);
+  const w = new Float32Array([0, 48, 12, 0]);
+  weather.setValue(w);
+  const c = roadSnowRules.cell;
+  let shown = { version: -1, i0: NaN, j0: NaN };
+  rect.setValue(new Float32Array([0, 0, 0, 0]));
+  return {
+    weather(falling: number, since: number, hour: number) {
+      w[0] = falling;
+      w[1] = since;
+      w[2] = hour;
+      weather.setValue(w);
+    },
+    /** The plowed cells, as (i, j) cell indices still clear, redrawn when they or the window change. */
+    plowed(eye: { x: number; z: number }, version: number, clear: () => Iterable<[number, number]>) {
+      // The window, snapped to 128 cells, centered on the camera.
+      const i0 = Math.round(eye.x / c / 128) * 128 - cells / 2,
+        j0 = Math.round(eye.z / c / 128) * 128 - cells / 2;
+      if (shown.version === version && shown.i0 === i0 && shown.j0 === j0) return;
+      shown = { version, i0, j0 };
+      data.fill(0);
+      for (const [i, j] of clear()) {
+        const a = i - i0,
+          b = j - j0;
+        if (a >= 0 && b >= 0 && a < cells && b < cells) data[b * cells + a] = 255;
+      }
+      (texture.lock() as Uint8Array).set(data);
+      texture.unlock();
+      // Cell (i, j) covers (i ± ½) × c.
+      rect.setValue(new Float32Array([(i0 - 0.5) * c, (j0 - 0.5) * c, 1 / (cells * c), 1 / (cells * c)]));
+    },
   };
 }
 

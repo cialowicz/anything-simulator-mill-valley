@@ -31,6 +31,7 @@ describe('toughness', () => {
     const listed: Record<ModelId, number> = {
       maluch: 60,
       snowmobile: 60,
+      plow: 300,
       compact: 80,
       coupe: 90,
       hatchback: 85,
