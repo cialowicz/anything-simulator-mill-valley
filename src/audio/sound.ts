@@ -10,7 +10,7 @@ import { crashLayers, dinoVoice, monsterCall, type Voice } from './events';
 import { shotHeard } from './remote-sound';
 import { calibrationFile, encoded, measureDelay, trimRange } from './encoded';
 import type { FxWeapon } from '../net/outbox';
-import type { Surface } from '../physics/world';
+import type { Snow, Surface } from '../physics/world';
 import type { MonsterKind } from '../gameplay/monsters';
 import type { DinoCall } from '../gameplay/dinosaurs';
 import engineWorklet from './engine-worklet.ts?worker&url';
@@ -853,8 +853,9 @@ export class SoundSystem {
    * Rain on everything (0–1), whether the listener is under water, how gusty it is (0–1, see
    * rainWind) and whether the rain is drumming on a roof overhead.
    */
-  surroundings(rain: number, underwater: boolean, wind = 0, roof = false) {
-    this.rainLevel = { rain: underwater ? 0 : rain, roof };
+  /** The rain, and in winter the hail and the wind on its own (`howl`, 0–1), around you. */
+  surroundings(rain: number, underwater: boolean, wind = 0, roof = false, winter: { hail: number; howl: number } = { hail: 0, howl: 0 }) {
+    this.rainLevel = { rain: underwater ? 0 : Math.max(rain, winter.hail), roof };
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
@@ -862,6 +863,8 @@ export class SoundSystem {
       const param = (name: string) => this.rainModel!.parameters.get(name)!;
       param('rain').setTargetAtTime(rain, t, 0.3);
       param('wind').setTargetAtTime(wind, t, 0.5);
+      param('hail').setTargetAtTime(winter.hail, t, 0.3);
+      param('howl').setTargetAtTime(winter.howl, t, 0.8);
       // Getting in or out, the roof closes over you or opens up in a moment.
       param('roof').setTargetAtTime(roof ? 1 : 0, t, 0.08);
       param('gain').setTargetAtTime(underwater ? 0 : 1, t, 0.05);
@@ -1420,13 +1423,14 @@ export class SoundSystem {
     if (!this.play('stroke', 0.22 * level, at)) this.burst(0.05 * level, 900, 0.15, 'lowpass', at);
   }
 
-  /** A footstep that matches the ground, louder when running. */
-  step(running: boolean, surface: Surface = 'pavement', at: Heard | null = null) {
+  /** A footstep that matches the ground, and any snow or ice on it, louder when running. */
+  step(running: boolean, surface: Surface = 'pavement', at: Heard | null = null, snow: Snow | null = null) {
     if (!this.ctx) return;
     const steps = stepsOn(surface);
     // Someone else's: where they walk, fading by 40 m.
     const level = at ? attenuate(this.distanceTo(at), 40) : 1;
     if (!steps || level <= 0) return;
+    if (snow && snow.condition !== 'slush') return this.snowStep(running, snow, level, at);
     if (!this.play(steps, (running ? 0.28 : 0.18) * level, at)) this.burst((running ? 0.12 : 0.07) * level, 1400, 0.06, 'bandpass', at);
   }
 
@@ -1442,9 +1446,29 @@ export class SoundSystem {
     if (!this.play(fast ? 'gallop' : 'hoof', (fast ? 0.42 : 0.3) * level, at)) this.burst((fast ? 0.14 : 0.09) * level, 900, 0.07, 'bandpass', at);
   }
 
-  private burst(level: number, frequency: number, duration: number, type: BiquadFilterType = 'lowpass', at: Heard | null = null) {
+  /**
+   * A step in snow or on ice, made from noise until winter's recordings come in
+   * (specs/48-seasons.md#sound): powder squeaks softly over a muffled thump, packed snow crunches
+   * in a few quick grains, and ice scuffs.
+   */
+  private snowStep(running: boolean, snow: Snow, level: number, at: Heard | null) {
+    const k = (running ? 1.4 : 1) * level;
+    if (snow.condition === 'ice') {
+      this.burst(0.05 * k, 3800, 0.05, 'highpass', at);
+      return;
+    }
+    const grains = snow.condition === 'powder' ? 2 : 4;
+    this.burst((snow.condition === 'powder' ? 0.08 : 0.05) * k, 260, 0.14, 'lowpass', at);
+    for (let g = 0; g < grains; g++) {
+      // eslint-disable-next-line no-restricted-properties -- each grain's pitch and timing: your own steps, unheard by others as such
+      const r = Math.random();
+      this.burst((snow.condition === 'powder' ? 0.035 : 0.06) * k, (snow.condition === 'powder' ? 1900 : 2400) + r * 1600, 0.025 + r * 0.02, 'bandpass', at, g * 0.035 + r * 0.02);
+    }
+  }
+
+  private burst(level: number, frequency: number, duration: number, type: BiquadFilterType = 'lowpass', at: Heard | null = null, delay = 0) {
     const ctx = this.ctx!;
-    const t = ctx.currentTime;
+    const t = ctx.currentTime + delay;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
     const f = ctx.createBiquadFilter();

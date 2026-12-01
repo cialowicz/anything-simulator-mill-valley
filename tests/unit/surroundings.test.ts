@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { surroundingsAt } from '../../src/audio/surroundings';
+import { ambienceCutoff, ambienceFor, hushOf, openAir, snowHush } from '../../src/audio/mix';
 
 /** Land west of x = 0, sea east of it; the sea open (exposure 1) or a sheltered bay (0.1). */
 const shore = (open: number) => ({
@@ -33,5 +34,19 @@ describe('on a beach', () => {
   // Standing 40 m up the sand from the water, the surf was barely there.
   it('hears the surf full from 40 m up the sand', () => {
     expect(surroundingsAt({ x: -40, z: 0 }, { ...shore(1), cars: [] }).coast).toBeGreaterThan(0.9);
+  });
+});
+
+// Snow's hush (specs/48-seasons.md#sound).
+describe('the snowy hush', () => {
+  const at = { daylight: 1, rain: 0, town: 0.2, coast: 0, cabin: openAir, height: 1.7, underwater: false };
+  it('lowers the ambience’s low-pass with the snow around you, and takes the crickets', () => {
+    expect(ambienceCutoff({ ...at, snow: 0 })).toBe(ambienceCutoff(at));
+    expect(ambienceCutoff({ ...at, snow: 40 })).toBeCloseTo(snowHush.cutoff, 0);
+    expect(ambienceCutoff({ ...at, snow: 10 })).toBeLessThan(ambienceCutoff(at));
+    expect(ambienceCutoff({ ...at, snow: 10 })).toBeGreaterThan(snowHush.cutoff);
+    expect(ambienceFor({ ...at, daylight: 0, snow: 20 }).crickets).toBe(0);
+    expect(ambienceFor({ ...at, snow: 40 }).birds).toBeLessThan(ambienceFor(at).birds);
+    expect(hushOf(80)).toBe(1);
   });
 });

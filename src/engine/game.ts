@@ -113,7 +113,7 @@ import { JetpackRenderer } from './jetpack-actors';
 import { jetpackRules } from '../gameplay/jetpack';
 import { Weather, weatherLabels } from '../gameplay/weather';
 import { Snowfall } from './snowfall';
-import { snowGround, snowUnder } from '../gameplay/snow';
+import { snowGround, snowShare, snowUnder } from '../gameplay/snow';
 import { Ripples, exposureAt, oceanField, pacificEdge, seaSurface, swellSet, waveSet, type Sea } from '../gameplay/water';
 import { Wakes, wakeRules } from '../gameplay/wakes';
 import { reefSpots, wreckSpot } from '../gameplay/sealife';
@@ -125,7 +125,7 @@ import { playerStatus, poseDue, presenceRules } from '../net/presence';
 import { punchTime, slashTime, type Punch, type Slash } from '../gameplay/animation';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
 import { nearestEngine, rideSound, type EngineSource } from '../audio/remote-sound';
-import { Gearbox, sirenRange, aircraftRange, boatRpm, cabinOf, engineForStyle, engineOf, engines, silentState, underRoof, type SoundState } from '../audio/mix';
+import { Gearbox, sirenRange, aircraftRange, boatRpm, cabinOf, engineForStyle, engineOf, engines, silentState, underRoof, hushOf, snowHush, type SoundState } from '../audio/mix';
 import { surroundingsAt } from '../audio/surroundings';
 import { rainWind } from '../audio/rain-dsp';
 import { Motion, doppler, echoFor, survey, type AcousticWorld, type Heard } from '../audio/spatial';
@@ -1474,7 +1474,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         if (!sounds.length) continue;
         const at: Heard = { x: pose.x, y: pose.y + 1, z: pose.z, v };
         for (const o of sounds)
-          if (o.k === 'step') audio.step(o.running, world.ground(pose.x, pose.z, pose.y + 1).surface, { ...at, y: pose.y });
+          if (o.k === 'step') {
+            const surface = world.ground(pose.x, pose.z, pose.y + 1).surface;
+            audio.step(o.running, surface, { ...at, y: pose.y }, world.snowAt?.(pose.x, pose.z, surface) ?? null);
+          }
           else if (o.k === 'stroke') audio.stroke(at);
           else if (o.k === 'splash') audio.splash(o.strength, at);
           else if (o.k === 'land') audio.land(o.strength, { ...at, y: pose.y });
@@ -1509,7 +1512,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // Echo from the surroundings, checked twice a second.
     if (elapsed - lastSurvey > 0.5) {
       lastSurvey = elapsed;
-      audio.echo(echoFor(survey(acoustics, eye), eye.y < game.surfaceAt(eye.x, eye.z) - 0.02));
+      const echo = echoFor(survey(acoustics, eye), eye.y < game.surfaceAt(eye.x, eye.z) - 0.02);
+      // Snow soaks up the echo (specs/48-seasons.md#sound).
+      const soak = world.snow > 0 ? 1 - snowHush.echo * hushOf(snowShare(world.terrain, eye.x, eye.z) * world.snow) : 1;
+      audio.echo(soak < 1 ? { street: echo.street * soak, canyon: echo.canyon * soak } : echo);
     }
     // The nearest car plays its own engine, through its own gearbox: one in traffic, or one
     // another player drives (at their throttle). Not the one you ride in: that's your engine.
@@ -1614,6 +1620,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       cabin: cabinOf(game.current?.spec ?? (game.passenger ? specs[game.passenger.model] : undefined)),
       height: eye.y - Math.max(world.terrain.heightAt(eye.x, eye.z), world.waterLevel),
       underwater: eye.y < game.surfaceAt(eye.x, eye.z) - 0.02,
+      ...(world.snow > 0 ? { snow: snowShare(world.terrain, eye.x, eye.z) * world.snow } : {}),
     };
     const p = c?.physics;
     // A turret's motor, by how fast it's turning (specs/39-military-vehicles.md#sounds).
@@ -1713,7 +1720,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         const stride = w.speed > 5 ? 1.15 : 0.75;
         if (stepDistance >= stride) {
           stepDistance = 0;
-          audio.step(w.speed > 5, game.surface);
+          audio.step(w.speed > 5, game.surface, null, game.snow);
         }
       }
     }
@@ -2113,7 +2120,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       scenery.setWetness(wetness.look());
     }
     document.body.classList.toggle('underwater', under);
-    audio.surroundings(weather.rain, under, rainWind(weather.wind), underRoof(game.firstPerson, game.current?.spec ?? (game.passenger ? specs[game.passenger.model] : undefined)));
+    audio.surroundings(weather.rain, under, rainWind(weather.wind), underRoof(game.firstPerson, game.current?.spec ?? (game.passenger ? specs[game.passenger.model] : undefined)), {
+      hail: weather.hail,
+      // Winter's wind is heard on its own (specs/48-seasons.md#sound): a breeze on a sunny day, a gale in a hailstorm.
+      howl: weather.season === 'winter' ? 0.25 + 0.75 * rainWind(weather.wind) : 0,
+    });
     water.update(eye, {
       time: game.time,
       waves,

@@ -13,6 +13,10 @@ export interface RainInput {
   /** 0 in the open … 1 under a vehicle's roof. */
   roof: number;
   gain: number;
+  /** How hard it's hailing, 0–1 (winter, specs/48-seasons.md#sound): pellets rattle and bounce. */
+  hail?: number;
+  /** Winter's wind heard on its own, 0 calm … 1 a gale: a rushing, gusting bed of noise. */
+  howl?: number;
 }
 
 /** The weather's wind speed (m/s) as gustiness: 2 m/s is calm and 16 m/s a storm. */
@@ -107,6 +111,10 @@ class Ear {
   /** Distance and air take the edge off the far drops. */
   readonly air = new Biquad();
   readonly flutter = new Wander([0.08, 0.35], 0.06);
+  /** The wind's rush and its whistle. */
+  readonly windLow = new Biquad();
+  readonly windHigh = new Biquad();
+  readonly whistle = new Wander([0.6, 2.5], 0.4);
 }
 
 export class RainSynth {
@@ -127,6 +135,8 @@ export class RainSynth {
       ear.washBody.set('bandpass', 420, 0.8, rate);
       ear.air.set('lowpass', 7000, 0.6, rate);
       ear.roofTone.set('lowpass', 950, 0.7, rate);
+      ear.windLow.set('lowpass', 380, 0.7, rate);
+      ear.windHigh.set('bandpass', 900, 2.5, rate);
     }
     for (let i = 0; i < dripCount; i++) this.drips.push(this.newDrip());
   }
@@ -203,6 +213,14 @@ export class RainSynth {
     v.rise = Math.exp(Math.log(1.6) / (ring * 3 * this.rate));
   }
 
+  /** A hailstone landing in one ear: a hard knock that rings a little, louder on a roof. */
+  private stone(ear: Ear, roof: boolean) {
+    const u = this.random();
+    const amp = 0.1 + 0.6 * u * u;
+    if (roof) this.tick(ear, amp * 1.6, this.between(500, 1600), this.between(0.0015, 0.003), this.between(3, 6));
+    else this.tick(ear, amp * 0.5, this.between(900, 3200), this.between(0.0008, 0.002), this.between(2, 4));
+  }
+
   /** A drop landing in one ear, in the open or (by `roof`) on a roof. */
   private drop(ear: Ear, roof: boolean) {
     // Most drops are soft and a few are loud.
@@ -234,11 +252,15 @@ export class RainSynth {
     const rain = Math.max(0, Math.min(1, input.rain));
     const roof = Math.max(0, Math.min(1, input.roof));
     const wind = Math.max(0, Math.min(1, input.wind));
-    if (rain <= 0 || input.gain <= 0) {
+    const hail = Math.max(0, Math.min(1, input.hail ?? 0));
+    const howl = Math.max(0, Math.min(1, input.howl ?? 0));
+    if ((rain <= 0 && hail <= 0 && howl <= 0) || input.gain <= 0) {
       left.fill(0);
       right.fill(0);
       return;
     }
+    // Hail and wind are winter's alone: without them, the rain draws on its random numbers exactly as it always has.
+    if (hail > 0 || howl > 0) return this.renderWinter(left, right, input, rain, hail, howl, roof, wind);
     const rate = this.rate;
     const depth = 0.25 + 0.5 * wind;
     // The wash grows faster than the drops, so light rain is drops and heavy rain a roar.
@@ -278,6 +300,61 @@ export class RainSynth {
           }
         }
         // A soft ceiling, so a pile-up of loud drops never clips.
+        outs[e][i] = Math.tanh(s * input.gain);
+      }
+    }
+  }
+
+  /** Rain, hail and the wind together. */
+  private renderWinter(left: Float32Array, right: Float32Array, input: RainInput, rain: number, hail: number, howl: number, roof: number, wind: number) {
+    const rate = this.rate;
+    const depth = 0.25 + 0.5 * wind;
+    const falling = Math.max(rain, hail);
+    const wash = 0.22 * rain ** 1.6 + 0.06 * hail ** 1.6;
+    const dropRate = falling * (openDrops + (roofDrops - openDrops) * roof) * (hail > rain ? 0.7 : 1);
+    const stones = falling > 0 ? hail / (rain + hail) : 0;
+    // The wind is heard less inside: a rush through the body, the whistle gone.
+    const blow = 0.5 * howl ** 1.5 * (1 - 0.6 * roof);
+    const outs = [left, right];
+    for (let i = 0; i < left.length; i++) {
+      const gust = this.gust.step(this.draw, rate);
+      for (let e = 0; e < 2; e++) {
+        const ear = this.ears[e];
+        const swell = Math.max(0, 1 + depth * gust + 0.2 * ear.flutter.step(this.draw, rate));
+        if (falling > 0 && this.random() < (dropRate * swell) / rate) {
+          const covered = this.random() < roof;
+          if (this.random() < stones) this.stone(ear, covered);
+          else this.drop(ear, covered);
+        }
+        const noise = this.random() * 2 - 1;
+        const open = ear.air.run(ear.washHigh.run(noise)) + 0.45 * ear.washBody.run(noise);
+        const covered = ear.roofTone.run(noise) * 0.9;
+        let s = wash * swell * (open * (1 - roof) + covered * roof);
+        if (blow > 0) {
+          // Gusts swell the rush and lift the whistle's pitch a little.
+          const whistle = ear.whistle.step(this.draw, rate);
+          const g = Math.max(0, 0.55 + 0.6 * gust);
+          s += blow * g * (ear.windLow.run(noise) * 1.6 + ear.windHigh.run(noise) * 0.5 * (1 - roof) * (0.6 + 0.4 * whistle));
+        }
+        for (const v of ear.voices) {
+          if (!v.active) continue;
+          if (v.plink) {
+            s += v.amp * v.env * Math.sin(v.phase);
+            v.phase += v.freq;
+            v.freq *= v.rise;
+            v.env *= v.envDecay;
+            if (v.env < 1e-3) v.active = false;
+          } else {
+            const x = v.burst > 1e-4 ? v.g * v.burst * (this.random() * 2 - 1) : 0;
+            v.burst *= v.burstDecay;
+            const y = x + v.c1 * v.y1 + v.c2 * v.y2;
+            v.y2 = v.y1;
+            v.y1 = y;
+            s += v.amp * y;
+            v.env *= v.envDecay;
+            if (v.burst < 1e-4 && v.env < 1e-3) v.active = false;
+          }
+        }
         outs[e][i] = Math.tanh(s * input.gain);
       }
     }

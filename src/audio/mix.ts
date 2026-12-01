@@ -338,7 +338,14 @@ export interface Surroundings {
   /** How high you hear from over the ground or the water below (m). */
   height: number;
   underwater: boolean;
+  /** How deep the snow lies around you (cm): it hushes the world (specs/48-seasons.md#sound). None in summer. */
+  snow?: number;
 }
+
+/** Snow's hush: how far the ambience's low-pass falls (Hz at 40 cm and deeper), and how much of the echo it soaks up there. */
+export const snowHush = { cutoff: 3500, deep: 40, echo: 0.6 };
+/** How much snow `cm` deep hushes, 0–1. */
+export const hushOf = (cm = 0) => Math.max(0, Math.min(1, cm / snowHush.deep));
 
 /** How much of the world outside a vehicle's body lets through: a share of the loudness, and a low-pass (Hz). */
 export interface Cabin {
@@ -381,15 +388,19 @@ export function ambienceFor(s: Surroundings): Record<AmbienceName, number> {
   const shut = s.cabin.gain;
   const up = (range: number) => shut * attenuate(Math.max(0, s.height), range);
   const h = ambienceRange;
-  // Birds wake through the morning's first light; crickets come out as it goes.
-  const birds = day < 0.15 ? 0 : 0.2 * ((day - 0.15) / 0.85) * dry * (1 - 0.6 * town);
-  const crickets = day >= 0.6 ? 0 : 0.16 * ((0.6 - day) / 0.6) ** 1.5 * dry * (1 - 0.7 * town);
+  // Birds wake through the morning's first light; crickets come out as it goes. In snow there
+  // are fewer birds, and no crickets at all.
+  const winter = s.snow ? 1 - 0.6 * hushOf(s.snow) : 1;
+  const birds = day < 0.15 ? 0 : 0.2 * ((day - 0.15) / 0.85) * dry * (1 - 0.6 * town) * winter;
+  const crickets = s.snow ? 0 : day >= 0.6 ? 0 : 0.16 * ((0.6 - day) / 0.6) ** 1.5 * dry * (1 - 0.7 * town);
   return { birds: birds * up(h.birds), crickets: crickets * up(h.crickets), town: (0.03 + 0.15 * town) * up(h.town), surf: 0.32 * Math.max(0, Math.min(1, s.coast)) * up(h.surf), underwater: 0 };
 }
 
 /** The ambience's low-pass (Hz): the cabin's, or the air's over your height, whichever cuts more. */
 export function ambienceCutoff(s: Surroundings) {
-  return s.underwater ? 20000 : Math.min(s.cabin.cutoff, airCutoff(Math.max(1, s.height)));
+  if (s.underwater) return 20000;
+  const cut = Math.min(s.cabin.cutoff, airCutoff(Math.max(1, s.height)));
+  return s.snow ? Math.min(cut, 20000 * (snowHush.cutoff / 20000) ** hushOf(s.snow)) : cut;
 }
 
 export const silentState: SoundState = {
