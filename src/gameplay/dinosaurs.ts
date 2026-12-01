@@ -531,10 +531,6 @@ export class Dinosaurs implements Herd {
     packsThink(this, dt, town);
     for (const d of this.dinos) {
       d.since += dt;
-      // Its gait, kept here for every device to draw (docs/object-model-design.md): a young one's
-      // shorter legs step more often. It starts over every 8 strides, where walking and running
-      // strides both end, so the legs never jump.
-      d.distance = (d.distance + (d.speed * dt) / (d.young ? youngSize : 1)) % (8 * dinoModel(d.species).stride);
       d.timer -= dt;
       d.calm -= dt;
       if (d.state === 'asleep') {
@@ -558,6 +554,9 @@ export class Dinosaurs implements Herd {
         this.act(d, dt, town);
       } else this.prowl(d, dt, town);
     }
+    // Its walked distance (its gait), kept here for every device to draw (docs/object-model-design.md):
+    // it starts over every 8 strides, where walking and running strides both end, so the legs never jump.
+    for (const d of this.dinos) d.distance %= 8 * dinoModel(d.species).stride;
   }
 
   /** Counts down how long the pteranodons leave each player on the island alone. */
