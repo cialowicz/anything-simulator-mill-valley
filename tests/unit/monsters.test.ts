@@ -41,6 +41,23 @@ describe('where monsters roam', () => {
     expect(closest).toBeLessThan(103);
   });
 
+  // They froze at the water's edge: stand across a creek and they lined up as targets (finding 4.30).
+  it('skirt a creek they can’t cross, then give up, rather than lining up on its bank', () => {
+    const creek = (x: number) => x > 150 && x < 165;
+    const { game, monsters } = setup(false);
+    const water = new Monsters(game.world, (x) => (creek(x) ? 'water' : 'open'), { seed: 5, night: () => false, safe, groupsDay: 0, groupsNight: 0 });
+    game.monsters = water;
+    void monsters;
+    const [z] = water.addGroup('zombie', 135, 0, 1);
+    Object.assign(game.walker, { x: 168, z: 0 });
+    let still = 0;
+    run(game, 30, () => {
+      expect(creek(z.x)).toBe(false);
+      if (z.speed === 0 && z.x > 147) still += dt;
+    });
+    expect(still).toBeLessThan(3);
+  });
+
   // Spec 19 says out of sight; a pack could appear 90 m ahead on open grass.
   it('turn up behind you or far off as the night goes on, never close in front', () => {
     const { game, monsters } = setup(true, { groupsNight: 8 });

@@ -573,7 +573,7 @@ describe('cargo drops', () => {
 });
 
 describe("the sergeant's missions in the activities", () => {
-  it('Sergeant Ortiz at the station gives Getaway, Escort and Roadblock in turn, and not while you are wanted', () => {
+  it('Sergeant Ogden at the station gives Getaway, Escort and Roadblock in turn, and not while you are wanted', () => {
     const storage = new Memory();
     const host = new Host();
     const a = new Activities(map, { storage });

@@ -11,6 +11,11 @@ export default defineConfig({
   testDir: 'tests/e2e',
   use: { baseURL: previewUrl, trace: 'on-first-retry' },
   workers: 1,
+  // Sharded by test rather than by file, so a file of long tests doesn't load one shard. The
+  // multiplayer file still runs as one serial group (one shared LAN server); CI gives it a job
+  // of its own and leaves it out of the shards.
+  fullyParallel: true,
+  testIgnore: process.env.E2E_WITHOUT_MULTIPLAYER ? ['**/31-multiplayer.spec.ts'] : [],
   forbidOnly: ci,
   retries: ci ? 1 : 0,
   // One line per test, so a stalled run shows where it stopped; failures become annotations.

@@ -232,11 +232,12 @@ describe('the chase', () => {
     drive(t.game);
     chased(t);
     const p = t.game.current!.physics;
-    let z = 0;
+    let z = 0,
+      x = 2;
     const along = () => {
       // Driving north up the street at 15 m/s, whatever's in the way.
       z -= 15 * dt;
-      p.body.position = new V3(2, p.body.position.y, z);
+      p.body.position = new V3(x, p.body.position.y, z);
     };
     cruise(t.game, 15, 1, along);
     expect(t.wanted.pursuers).toHaveLength(1);
@@ -258,10 +259,45 @@ describe('the chase', () => {
       expect(e.siren).toBe(true);
     }
     expect(t.wanted.ramming).toBe(false);
+    // Off the road past the roadblock: through it would be ramming the police, which brings
+    // the stars on faster.
+    x = 30;
     cruise(t.game, 15, 30, along);
+    expect(t.wanted.state).toBe('chase');
     expect(t.wanted.stars).toBe(4);
     expect(t.wanted.pursuers).toHaveLength(3);
     expect(t.wanted.ramming).toBe(true);
+  });
+
+  // Ramming cruisers during a chase changed nothing: the stars rose on the clock alone (finding 4.28).
+  it('escalates sooner for what you do during it: ramming a cruiser, or hurting someone', () => {
+    const t = town();
+    drive(t.game);
+    chased(t);
+    run(t.game, 1);
+    const before = t.wanted.chaseTime;
+    // Into the cruiser, nose first at 8 m/s.
+    const cruiser = t.wanted.pursuers[0];
+    const p = t.game.current!.physics;
+    const c = cruiser.physics.body.position;
+    cruiser.physics.body.velocity = new V3();
+    p.body.position = new V3(c.x, p.body.position.y, c.z + 5.5);
+    p.body.velocity = new V3(0, 0, -8);
+    p.body.wake();
+    run(t.game, 0.5);
+    expect(t.wanted.chaseTime - before).toBeGreaterThan(wantedRules.heat.police);
+    // Twice within the gap counts once. (Backed off first, in sight, so the ram is over.)
+    p.body.position = new V3(c.x + 20, p.body.position.y, c.z + 20);
+    p.body.velocity = new V3();
+    run(t.game, wantedRules.heatGap + 0.1);
+    const after = t.wanted.chaseTime;
+    t.game.offense('person');
+    t.game.offense('person');
+    expect(t.wanted.chaseTime - after).toBeCloseTo(wantedRules.heat.person, 1);
+    run(t.game, wantedRules.heatGap + 0.1);
+    t.game.offense('person');
+    expect(t.wanted.stars).toBe(2);
+    expect(t.wanted.state).toBe('chase');
   });
 
   // A burnt-out cruiser kept its place in the chase: no replacement came, it still saw you
@@ -382,6 +418,25 @@ describe('the chase', () => {
     run(t.game, 6);
     expect(t.wanted.state).toBe('clear');
     expect(t.game.notice).toContain('You lost them!');
+  });
+
+  // Unseen, every cruiser drove to where you were last seen and parked there, so hiding always
+  // worked (finding 4.27).
+  it('unseen, search on past where you were and fan out, rather than parking where you were seen', () => {
+    const t = town();
+    chased(t);
+    t.game.police = undefined;
+    t.wanted.chaseTime = 95;
+    run(t.game, 1);
+    expect(t.wanted.pursuers).toHaveLength(3);
+    Object.assign(t.game.walker, { x: 900, z: 400 });
+    run(t.game, 15);
+    expect(t.wanted.state).toBe('chase');
+    const seen = t.wanted.lastSeen!;
+    const spots = t.wanted.pursuers.map(at);
+    // Out past where you were, apart from each other.
+    expect(Math.max(...spots.map((p) => near(p, seen)))).toBeGreaterThan(60);
+    for (let i = 0; i < spots.length; i++) for (let j = i + 1; j < spots.length; j++) expect(near(spots[i], spots[j]), `${i} ${j}`).toBeGreaterThan(25);
   });
 
   it('loses you once you fly', () => {

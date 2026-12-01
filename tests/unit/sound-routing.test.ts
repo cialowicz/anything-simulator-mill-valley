@@ -257,3 +257,30 @@ describe('low layers where they happen (specs/10-sound.md#distance)', () => {
     expect(sources(ctx, () => inside.thump(14))).not.toContain(true);
   });
 });
+
+describe('an iPad with its mute switch on (specs/10-sound.md#silence)', () => {
+  // The ring/silent switch silences web audio in the "ambient" session iOS gives a page by
+  // default, so a game could start silent with no hint why (finding 5.30).
+  it('asks for a playback audio session before making sound', () => {
+    const session = { type: 'auto' };
+    vi.stubGlobal('navigator', { audioSession: session });
+    vi.stubGlobal('AudioContext', GraphContext);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const sound = new SoundSystem();
+    (sound as unknown as Inside).decode = () => Promise.resolve(null);
+    sound.start();
+    expect(session.type).toBe('playback');
+    vi.unstubAllGlobals();
+  });
+
+  it('starts as before where there is no audio session to ask for', () => {
+    vi.stubGlobal('navigator', {});
+    vi.stubGlobal('AudioContext', GraphContext);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const sound = new SoundSystem();
+    (sound as unknown as Inside).decode = () => Promise.resolve(null);
+    expect(() => sound.start()).not.toThrow();
+    expect(sound.state.context).toBe('running');
+    vi.unstubAllGlobals();
+  });
+});

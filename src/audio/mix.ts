@@ -516,6 +516,8 @@ export const recordedTwins = [
 
 /** A siren carries this far, m. */
 export const sirenRange = 400;
+/** How far the nearest car's engine is heard, m: fading in smoothly from here (specs/10-sound.md#the-town). */
+export const trafficRange = 60;
 /** A siren's wail sweeps between these, Hz, up and back down every `wailPeriod` s. */
 export const wailLow = 700;
 export const wailHigh = 1600;
@@ -702,7 +704,8 @@ export function mixFor(s: SoundState): Mix {
   }
   if (s.traffic) {
     const t = s.traffic;
-    const near = t.distance < 30 ? attenuate(t.distance) : 0;
+    // Faded in from its range, never cut in (it jumped from nothing at 30 m).
+    const near = attenuate(t.distance, trafficRange);
     if (t.engine.cylinders > 0)
       mix.traffic = {
         profile: t.engine,

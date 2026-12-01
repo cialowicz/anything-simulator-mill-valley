@@ -167,7 +167,11 @@ export class Wheel {
       const slip = Math.atan2(vLat, Math.max(Math.abs(vLong), 1));
       fLat = -limit * lateralCurve(slip, this.peakSlip, hit.surface === 'pavement' ? this.wetness : 0);
       const resist = Math.min(1, Math.abs(vLong) / 0.3);
-      const brakeForce = -Math.sign(vLong) * brake * resist;
+      // ABS: the brakes get only the grip cornering leaves, so a tire braking hard in a turn
+      // keeps its side force. Asking for more cut both by the friction circle below, the side
+      // force to about 40%: no steering under braking, and the tail stepped out.
+      const left = Math.sqrt(Math.max(0, limit * limit - fLat * fLat));
+      const brakeForce = -Math.sign(vLong) * Math.min(brake, left) * resist;
       const roll = -Math.sign(vLong) * rolling * load * resist;
       // Traction control: the engine gets only the grip that cornering leaves over, so
       // flooring it mid-turn never breaks the tires loose. Brakes still share the circle.
@@ -235,13 +239,16 @@ export abstract class Vehicle {
   /** Seconds the vehicle has been nearly still while not driven. */
   private stillTime = 0;
   driven = false;
-  /** Strongest hull-to-ground or building impact speed this step, for crash rules. */
+  /** Strongest impact this step, m/s, as the speed change it forced on this vehicle: for damage and hurt. */
   impact = 0;
+  /** Strongest closing speed of a crash this step, m/s, however it was shared: how loud it was. */
+  loud = 0;
   /** Where the strongest impact happened, with the normal pushing into the body. */
   contact: { point: V3; normal: V3 } | null = null;
 
-  /** Records an impact if it's the strongest this step. */
-  hit(speed: number, point: V3, normal: V3) {
+  /** Records an impact if it's the strongest this step: what this vehicle felt, and the crash's closing speed. */
+  hit(speed: number, point: V3, normal: V3, closing = speed) {
+    this.loud = Math.max(this.loud, closing);
     if (speed <= this.impact) return;
     this.impact = speed;
     this.contact = { point, normal };
@@ -342,6 +349,7 @@ export abstract class Vehicle {
 
   step(dt: number, world: PhysicsWorld) {
     this.impact = 0;
+    this.loud = 0;
     this.contact = null;
     this.hullContact = false;
     if (this.body.sleeping) return;
@@ -484,10 +492,30 @@ export abstract class Vehicle {
     b?.applyImpulse(t.scale(jt), at);
   }
 
-  /**
-   * Collides two vehicles' footprints. Pass `kinematic` for vehicles the physics does not
-   * move (NPC traffic): they act as immovable obstacles with the given velocity.
-   */
+  /** The part of a crash's speed change along `n` at `at` that `a` takes, against `b`: 0–1. */
+  static share(a: RigidBody, b: RigidBody, at: V3, n: V3) {
+    const ia = a.inverseMassAt(at, n),
+      ib = b.inverseMassAt(at, n);
+    return ia / (ia + ib);
+  }
+
+  /** How fast `a`'s footprint closes on `other`'s where they overlap, m/s: 0 if they don't. */
+  static closing(a: Vehicle, other: KinematicBox): number {
+    let most = 0;
+    for (const ca of a.footprint())
+      for (const cb of other.circles) {
+        if (ca.y1 < cb.y0 || cb.y1 < ca.y0) continue;
+        const dx = ca.x - cb.x,
+          dz = ca.z - cb.z;
+        const d = Math.hypot(dx, dz);
+        if (d >= ca.radius + cb.radius || d < 1e-6) continue;
+        const n = new V3(dx / d, 0, dz / d);
+        const at = new V3(cb.x + n.x * cb.radius, a.body.position.y, cb.z + n.z * cb.radius);
+        most = Math.max(most, -a.body.pointVelocity(at).sub(other.velocity).dot(n));
+      }
+    return most;
+  }
+
   /** Whether `a`'s footprint overlaps `other`'s at all. */
   static touches(a: Vehicle, other: Vehicle | KinematicBox): boolean {
     const others = other instanceof Vehicle ? other.footprint() : other.circles;
@@ -499,6 +527,11 @@ export abstract class Vehicle {
     return false;
   }
 
+  /**
+   * Collides two vehicles' footprints, or a vehicle with a kinematic box the physics doesn't
+   * move (NPC traffic), which acts as an immovable obstacle with its velocity. Returns the
+   * strongest closing speed.
+   */
   static collide(a: Vehicle, other: Vehicle | KinematicBox): number {
     let strongest = 0;
     const others = other instanceof Vehicle ? other.footprint() : other.circles;
@@ -530,8 +563,12 @@ export abstract class Vehicle {
         const vn = a.body.pointVelocity(at).sub(vb).dot(n);
         if (vn >= 0) continue;
         strongest = Math.max(strongest, -vn);
-        a.hit(-vn, at, n);
-        if (other instanceof Vehicle) other.hit(-vn, at, n.scale(-1));
+        // Each takes the speed change the crash forces on it: its share of the closing speed,
+        // by the other's mass at the point of contact. A fire engine hitting a car feels a
+        // tenth of it; a car hitting traffic (immovable here) or a wall, all of it.
+        const share = bodyB ? Vehicle.share(a.body, bodyB, at, n) : 1;
+        a.hit(-vn * share, at, n, -vn);
+        if (other instanceof Vehicle) other.hit(-vn * (1 - share), at, n.scale(-1), -vn);
         Vehicle.impulse(a.body, bodyB, at, n, vn, 0.25, 0.3, bodyB ? undefined : vb);
       }
     }

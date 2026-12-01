@@ -2,7 +2,7 @@
 // the nearest one driven by someone else joins the town's traffic for the nearby engine voice.
 // See specs/31-multiplayer.md#how-others-are-drawn.
 import { specs, type ModelId } from '../gameplay/vehicles';
-import { attenuate, engineOf, type EngineProfile } from './mix';
+import { attenuate, engineOf, trafficRange, type EngineProfile } from './mix';
 import type { SampleName } from './samples';
 import type { FxWeapon } from '../net/outbox';
 
@@ -41,14 +41,21 @@ export interface EngineSource {
   engine: EngineProfile;
 }
 
-/** The nearest of `sources` within `range` of `eye`, for the one nearby engine voice. */
-export function nearestEngine(eye: { x: number; z: number }, sources: EngineSource[], range = 30): (EngineSource & { distance: number }) | null {
+/**
+ * The nearest of `sources` within `range` of `eye`, for the one nearby engine voice. The one
+ * heard now (`heard`, its key) stays until another is under 75% of its distance, so two cars
+ * about as near don't swap the voice back and forth.
+ */
+export function nearestEngine(eye: { x: number; z: number }, sources: EngineSource[], heard?: string, range = trafficRange): (EngineSource & { distance: number }) | null {
   let best: (EngineSource & { distance: number }) | null = null;
+  let kept: (EngineSource & { distance: number }) | null = null;
   for (const s of sources) {
     const d = Math.hypot(s.x - eye.x, s.z - eye.z);
-    if (d < range && (!best || d < best.distance)) best = { ...s, distance: d };
+    if (d >= range) continue;
+    if (s.key === heard) kept = { ...s, distance: d };
+    if (!best || d < best.distance) best = { ...s, distance: d };
   }
-  return best;
+  return kept && best && best.distance > kept.distance * 0.75 ? kept : best;
 }
 
 /** How far others' gunshots carry, m: heavy guns and cannon 500, the rest 250. */

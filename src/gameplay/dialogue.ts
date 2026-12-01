@@ -143,7 +143,7 @@ function idleLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] {
     case 'pilot':
       if (after) return say('I flew over the mountain this morning. No more nest! Take a plane up and see for yourself.');
       if (step === 'nest') return say("I spotted something huge and purple at the top of the grade from up here. That's your nest!");
-      return say(`Hi, I'm Lou Fontaine. Want to fly, ${name}? Hop in a plane, throttle up and pull back on the mouse!`);
+      return say(`Hi, I'm Frank Fontaine. Want to fly, ${name}? Hop in a plane, throttle up and pull back on the mouse!`);
   }
 }
 

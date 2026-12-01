@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { Furniture, poleRules, type PoleKind } from '../../src/gameplay/furniture';
+import { Furniture, poleRules, poleScale, type PoleKind } from '../../src/gameplay/furniture';
+import type { ModelId } from '../../src/gameplay/vehicles';
 import { V3 } from '../../src/physics/math';
 import { toughness } from '../../src/gameplay/explosions';
 import { hold, testGame } from './helpers';
 
-/** The test town with one pole north of the Maluch, and the player at the wheel. */
-function setup(kind: PoleKind, ahead = 20) {
+/** The test town with one pole north of the Maluch (or `model`), and the player at the wheel. */
+function setup(kind: PoleKind, ahead = 20, model: ModelId = 'maluch') {
   const furniture = new Furniture([{ kind, x: 2.5, z: -ahead, yaw: 0 }]);
-  const game = testGame({ obstacles: (x, z, r) => furniture.near(x, z, r) }, [{ id: 'maluch', model: 'maluch', x: 2.5, z: 0, yaw: 0 }]);
+  const game = testGame({ obstacles: (x, z, r) => furniture.near(x, z, r) }, [{ id: 'maluch', model, x: 2.5, z: 0, yaw: 0 }]);
   game.furniture = furniture;
   game.resume();
   Object.assign(game.walker, game.entryPoint('maluch', -1));
@@ -57,8 +58,8 @@ describe('street furniture', () => {
     expect(knocked).toBe(true);
     expect(after / before).toBeGreaterThan(0.8);
     expect(after / before).toBeLessThan(0.95);
-    // Damage points, out of the Maluch's toughness.
-    expect(e.condition).toBeCloseTo(100 - (poleRules.streetlight.damage * 100) / toughness(e.spec), 0);
+    // Damage points for its 620 kg, out of the Maluch's toughness.
+    expect(e.condition).toBeCloseTo(100 - (poleRules.streetlight.damage * poleScale(620) * 100) / toughness(e.spec), 0);
     expect(furniture.events.some((ev) => ev.kind === 'knock' && ev.pole === 'streetlight')).toBe(true);
     // It falls the way the car was going (north), and is flat within a second.
     expect(pole.fallZ).toBeLessThan(-0.9);
@@ -70,7 +71,7 @@ describe('street furniture', () => {
 
   it('gives each kind its own strength', () => {
     for (const [kind, speed, falls] of [
-      ['stopSign', 4, true],
+      ['stopSign', 5, true],
       ['streetlight', 4, false],
       ['signal', 25, false],
     ] as const) {
@@ -79,6 +80,24 @@ describe('street furniture', () => {
       hold(game, [], 4);
       expect(pole.state !== 'up', `${kind} at ${speed} m/s`).toBe(falls);
     }
+  });
+
+  it('gives way sooner to a heavier vehicle, which keeps more of its speed (finding 4.17)', () => {
+    const bus = setup('streetlight', 12, 'bus');
+    expect(bus.game.mode).toBe('maluch');
+    launch(bus.e, 4);
+    let before = 0;
+    for (let t = 0; t < 3 && bus.pole.state === 'up'; t += 1 / 60) {
+      before = bus.e.physics.speed;
+      hold(bus.game, [], 1 / 60);
+    }
+    expect(bus.pole.state).not.toBe('up');
+    expect(bus.e.physics.speed / before).toBeGreaterThan(0.95);
+    // To a bicycle a streetlight is a wall.
+    const bike = setup('streetlight', 8, 'bmx');
+    launch(bike.e, 12);
+    hold(bike.game, [], 2);
+    expect(bike.pole.state).toBe('up');
   });
 
   it('stands back up once it has been down 20 s and is out of sight', () => {

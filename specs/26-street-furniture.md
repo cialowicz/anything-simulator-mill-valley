@@ -20,6 +20,7 @@ Streetlights, signs and signal poles are solid. Bump one slowly and you stop aga
 - **Knocked over.** At or above that speed, the pole gives way just before you reach it:
   - The pole topples in the direction you were going, swinging from upright to flat on the ground over about 0.8 s, and it stops being an obstacle.
   - The vehicle keeps the listed share of its speed and loses the listed condition.
+  - **By mass.** The table is for a 1-tonne car. A heavier vehicle carries more energy into a pole: the break speed, the speed lost and the condition lost all scale by √(1000 kg ÷ its mass). A 12-tonne bus knocks a streetlight down at 2 m/s and keeps 96% of its speed; a 1.5-tonne sedan needs 5.7 m/s; the 620 kg Maluch needs 8.9 m/s and keeps 85%; a bicycle would need 24 m/s, so to a bike a streetlight is a wall.
   - A metal clang plays where it happened.
   - Signal poles never fall: steel posts at junctions just stop you.
 - **Back up.** A knocked-over pole stands back up once it has been down for 20 s and it's out of sight, by the same rule that sends vehicles home ([spec 25](25-your-car.md)).
@@ -38,7 +39,8 @@ These are unit tests in `tests/unit/furniture.test.ts` and `tests/unit/sound.tes
 | Check | Pass condition |
 | --- | --- |
 | A bump | A car rolling into a streetlight at 3 m/s stops against it. The light stays up. |
-| Knocked over | A car at 12 m/s knocks a streetlight down in its direction of travel. The light is flat within 1 s and no longer an obstacle. The car keeps 80–95% of its speed and loses 3% condition, and a knock is reported. |
+| Knocked over | The Maluch at 12 m/s knocks a streetlight down in its direction of travel. The light is flat within 1 s and no longer an obstacle. The car keeps 80–95% of its speed and loses 3 × √(1000 ÷ 620) points of condition, and a knock is reported. |
+| By mass (`furniture.test.ts`) | A bus at 4 m/s knocks a streetlight down and keeps over 95% of its speed; a bicycle at 12 m/s stops against it. |
 | Each its own strength | At 4 m/s a stop sign falls but a streetlight doesn't. A signal pole survives 25 m/s. |
 | Back up | A fallen pole stays down while you can see it, and stands back up once it has been down 20 s and it's out of sight. |
 | Streetlights | On the real map there are more than 100 streetlights, none in a building or on a road. |

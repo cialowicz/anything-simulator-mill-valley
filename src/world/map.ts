@@ -671,7 +671,7 @@ export class MillValley implements PhysicsWorld {
     // Each bridge's height where it's nearest (a humped deck's points are close together, so
     // its other pieces within reach are farther along, at other heights); then the highest
     // bridge, of those crossing here, at or below `fromY`.
-    let nearest: Map<Edge, { distance: number; h: number }> | undefined;
+    let nearest: Map<Edge, { distance: number; h: number; a: Point; b: Point; rise: number }> | undefined;
     for (const { edge, i } of this.decks.at(x, z)) {
       const a = edge.points[i - 1],
         b = edge.points[i];
@@ -680,11 +680,18 @@ export class MillValley implements PhysicsWorld {
       nearest ??= new Map();
       const best = nearest.get(edge);
       if (best && best.distance <= hit.distance) continue;
-      nearest.set(edge, { distance: hit.distance, h: edge.deck![i - 1] + (edge.deck![i] - edge.deck![i - 1]) * hit.t });
+      const rise = edge.deck![i] - edge.deck![i - 1];
+      nearest.set(edge, { distance: hit.distance, h: edge.deck![i - 1] + rise * hit.t, a, b, rise });
     }
-    let deck: number | undefined;
-    if (nearest) for (const { h } of nearest.values()) if (h <= fromY + 0.5 && h > y && (deck === undefined || h > deck)) deck = h;
-    if (deck !== undefined) return { y: deck, normal: new V3(0, 1, 0), surface: 'pavement' };
+    let deck: { h: number; a: Point; b: Point; rise: number } | undefined;
+    if (nearest) for (const d of nearest.values()) if (d.h <= fromY + 0.5 && d.h > y && (deck === undefined || d.h > deck.h)) deck = d;
+    if (deck !== undefined) {
+      // Tilted with the deck along the road, so a bridge's ramp is a climb like any hill.
+      const dx = deck.b.x - deck.a.x,
+        dz = deck.b.z - deck.a.z;
+      const run = dx * dx + dz * dz || 1;
+      return { y: deck.h, normal: new V3((-deck.rise * dx) / run, 1, (-deck.rise * dz) / run).normalize(), surface: 'pavement' };
+    }
     const dock = this.docks.length ? dockGround(this.docks, x, z, fromY) : null;
     if (dock !== null && dock > y) return { y: dock, normal: new V3(0, 1, 0), surface: 'pavement' };
     return { y: y + this.roadRaise(x, z), normal: this.terrain.normalAt(x, z), surface: this.surfaceAt(x, z, y) };

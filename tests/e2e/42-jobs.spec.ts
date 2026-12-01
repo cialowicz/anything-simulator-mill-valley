@@ -128,7 +128,7 @@ test('drop a crate for Jo: the C-130 over the zone, ramp open, and F pushes it o
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.progress.drops.runs)).toBe(1);
 });
 
-test("Sergeant Ortiz's getaway: the robbers' black car speeds off on the roads, and pulls over once wrecked", async ({ page, browserName }) => {
+test("Sergeant Ogden's getaway: the robbers' black car speeds off on the roads, and pulls over once wrecked", async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 300);
@@ -138,7 +138,7 @@ test("Sergeant Ortiz's getaway: the robbers' black car speeds off on the roads, 
     game.travel({ x: o.x + 1.5, z: o.z, yaw: Math.PI / 2 });
   }, ortiz);
   await advanceTime(page, 600);
-  await agree(page, 'Sergeant Ortiz', "I'm on it!");
+  await agree(page, 'Sergeant Ogden', "I'm on it!");
   await advanceTime(page, 200);
   await expect(page.locator('#objective')).toHaveText(/Getaway · stop the black sports car/);
   const robber = () =>

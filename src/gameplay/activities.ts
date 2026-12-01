@@ -13,7 +13,7 @@ export type Medal = 'gold' | 'silver' | 'bronze';
 export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo', 'ortiz', 'ruiz', 'wren', 'kestrel', 'swift', 'dot'] as const;
 export type GiverId = (typeof giverIds)[number];
 
-export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana', mara: 'Captain Mara', jo: 'Jo', ortiz: 'Sergeant Ortiz', ruiz: 'Chief Ruiz', wren: 'Wren', kestrel: 'Kestrel', swift: 'Swift', dot: 'Grandma Dot' };
+export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana', mara: 'Captain Vanessa', jo: 'Jo', ortiz: 'Sergeant Ogden', ruiz: 'Chief Ruiz', wren: 'Wren', kestrel: 'Kestrel', swift: 'Swift', dot: 'Grandma Dot' };
 
 /** Which job each giver hands out, beyond Maya's and Gio's. */
 const jobOf = { lou: 'taxi', dana: 'ambulance', mara: 'tours', jo: 'drops' } as const;
@@ -379,7 +379,7 @@ export class Activities {
       if (r?.kind === 'tour') return [{ text: 'The tourists are waiting! Fly low past the sights so they can see.' }];
       const t = this.progress.tours;
       return [
-        { text: t.runs ? `Ahoy, ${name}! ${t.runs} tours flown. The tourists ask for you by name!` : `Ahoy! I'm Captain Mara. I fly sightseeing tours, but I've sprained my wrist.` },
+        { text: t.runs ? `Ahoy, ${name}! ${t.runs} tours flown. The tourists ask for you by name!` : `Ahoy! I'm Captain Vanessa. I fly sightseeing tours, but I've sprained my wrist.` },
         {
           text: `Take ${activityRules.tour.shift} tours for me? Fly a floatplane low past each sight, then land back here by the dock.`,
           choices: [
@@ -415,7 +415,7 @@ export class Activities {
       };
       const won = missionOrder.reduce((n, k) => n + this.progress.missions[k], 0);
       return [
-        { text: won ? `${name}! The town's best deputy. ${won} mission${won > 1 ? 's' : ''} done.` : `I'm Sergeant Ortiz. We're short-handed today, and I could use a deputy.` },
+        { text: won ? `${name}! The town's best deputy. ${won} mission${won > 1 ? 's' : ''} done.` : `I'm Sergeant Ogden. We're short-handed today, and I could use a deputy.` },
         {
           text: brief[next],
           choices: [
@@ -1411,7 +1411,7 @@ export class Activities {
       rescues: p.rescues ? `Biscuit found ${p.rescues} time${p.rescues > 1 ? 's' : ''}` : 'Biscuit is safe at home (for now)',
       pizzas: p.pizzas.delivered ? `${p.pizzas.delivered} pizza${p.pizzas.delivered > 1 ? 's' : ''} delivered · ${p.pizzas.stars} stars · best shift ${p.pizzas.bestShift}` : 'No pizzas delivered yet',
       taxi: p.taxi.runs ? `${p.taxi.runs} fare${p.taxi.runs > 1 ? 's' : ''} driven · ${p.taxi.stars} stars · best shift ${p.taxi.bestShift}` : 'No fares driven yet',
-      missions: missionOrder.some((k) => p.missions[k]) ? `Missions for Sergeant Ortiz: ${missionOrder.map((k) => `${missionNames[k]} ${p.missions[k]}`).join(' · ')}` : 'No missions for Sergeant Ortiz yet',
+      missions: missionOrder.some((k) => p.missions[k]) ? `Missions for Sergeant Ogden: ${missionOrder.map((k) => `${missionNames[k]} ${p.missions[k]}`).join(' · ')}` : 'No missions for Sergeant Ogden yet',
       fires: p.fires.runs ? `${p.fires.runs} fire${p.fires.runs > 1 ? 's' : ''} put out · ${p.fires.stars} stars · best shift ${p.fires.bestShift}` : 'No fires put out yet',
       tours: p.tours.runs ? `${p.tours.runs} seaplane tour${p.tours.runs > 1 ? 's' : ''} flown · ${p.tours.stars} stars · best shift ${p.tours.bestShift}` : 'No seaplane tours flown yet',
       drops: p.drops.runs ? `${p.drops.runs} crate${p.drops.runs > 1 ? 's' : ''} dropped · ${p.drops.stars} stars · best shift ${p.drops.bestShift}` : 'No cargo dropped yet',

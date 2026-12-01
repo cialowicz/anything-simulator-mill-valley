@@ -306,8 +306,10 @@ dl.controls dd {
 }
 #keys {
   bottom: 0.65rem;
-  white-space: nowrap;
-  max-width: 98vw;
+  /* A long list (the F-16's, the C-130's) wraps onto a second line of about the same length. */
+  width: max-content;
+  max-width: min(96vw, 58rem);
+  text-wrap: balance;
   padding: 0.4rem 0.8rem;
   font-size: clamp(0.55rem, 1vw, 0.72rem);
   letter-spacing: 0.035em;

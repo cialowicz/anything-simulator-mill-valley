@@ -92,6 +92,12 @@ test('board an F-16 in its shelter: its weapons show, and the Vulcan buzzes whil
   await advanceTime(page, 300);
   await expect(page.locator('#mode')).toHaveText('F-16 Fighting Falcon');
   await expect(page.locator('#ammo')).toHaveText(/^M61 Vulcan · F Sidewinder/);
+  // Its long list of keys wraps onto a second line rather than running off the screen (finding 2.17).
+  await expect(page.locator('#keys')).toContainText('F missile');
+  const keys = (await page.locator('#keys').boundingBox())!;
+  const width = page.viewportSize()!.width;
+  expect(keys.x).toBeGreaterThanOrEqual(0);
+  expect(keys.x + keys.width).toBeLessThanOrEqual(width);
   await page.mouse.down();
   await advanceTime(page, 150);
   const fired = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.vulcan);

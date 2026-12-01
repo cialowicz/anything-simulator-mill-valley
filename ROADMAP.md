@@ -139,8 +139,8 @@
 - [Cloud shadows](specs/35-graphics.md#cloud-shadows) — The sky's clouds drift with the wind, and their soft shadows slide over the hills, streets and roofs by day.
 - [Recruits](specs/29-police.md#recruits) — Ask up to two officers at the station along: they follow you with pistols drawn, ride in your car, shoot monsters, and go back when you send them or get busted.
 - [Taxi and ambulance jobs](specs/42-jobs.md) — Lou at the gas station hands out taxi shifts (pick up fares at the curb, drive them to real places for stars) and Dana the paramedic sends you after hurt hikers to bring back to the fire station.
-- [Seaplane tours and cargo drops](specs/42-jobs.md#seaplane-tours) — Captain Mara on the seaplane dock sends you on low sightseeing loops past three landmarks and back to land by the dock; Jo the loadmaster has you fly the C-130 to drop zones and push crates out the open ramp on parachutes (F, or Drop on a touch screen).
-- [The sergeant's missions](specs/42-jobs.md#the-sergeants-missions) — Sergeant Ortiz at the station gives Getaway (stop the robbers' car), Escort (keep the armored van moving to the bank through a zombie ambush) and Roadblock (park across the road before the speeder arrives), in turn.
+- [Seaplane tours and cargo drops](specs/42-jobs.md#seaplane-tours) — Captain Vanessa on the seaplane dock sends you on low sightseeing loops past three landmarks and back to land by the dock; Jo the loadmaster has you fly the C-130 to drop zones and push crates out the open ramp on parachutes (F, or Drop on a touch screen).
+- [The sergeant's missions](specs/42-jobs.md#the-sergeants-missions) — Sergeant Ogden at the station gives Getaway (stop the robbers' car), Escort (keep the armored van moving to the bank through a zombie ambush) and Roadblock (park across the road before the speeder arrives), in turn.
 - [Fires and the fire engine](specs/42-jobs.md#fires) — A red fire engine at the fire station with lights, a siren and a roof water cannon whose stream arcs to where you aim; Chief Ruiz sends you to brush fires to put out, and the water douses burning cars too.
 - [The AC-130](specs/39-military-vehicles.md#the-ac-130) — Spooky, a gunship C-130 on the air base's apron: K takes the gunner's seat, where it circles left on its own while you aim its 105 mm howitzer out the left side.
 - [Pulling over, emergency stops and crashes](specs/06-living-town.md#pulling-over) — Traffic pulls over to the right and stops for any siren behind it, stamps on the brakes for something suddenly close ahead, and slows to a crawl past a crash with a honk.
@@ -265,7 +265,7 @@
   - [Multiplayer](specs/31-multiplayer.md#vehicles-everyone-shares): the shared town's traffic steers round cars players leave in the road, instead of driving through them.
   - [The map can be rebuilt from a clone](specs/03-mill-valley-map.md#rebuilding-from-a-clone): `npm run map:fetch` asks for OpenStreetMap as it was when the committed map was fetched, and checks each download against a recorded digest.
   - [Town ground](specs/07-low-poly-look.md#rules) is a settled green near buildings where the map names no land use, instead of the hills' wild gold (Lytton Square read as mustard sand).
-  - [On a touch screen](specs/30-touch-controls.md#what-people-say) Chief Ruiz, Jo, Lou Fontaine and the jet pack course name the buttons instead of keys and the mouse.
+  - [On a touch screen](specs/30-touch-controls.md#what-people-say) Chief Ruiz, Jo, Frank Fontaine and the jet pack course name the buttons instead of keys and the mouse.
   - [The Activities tab](specs/46-activities-tab.md) counts the wild horses you've tamed, and lists golden acorns and discoveries with how many you've found; Jo no longer calls smashed crates delivered.
   - [Ground shadows](specs/35-graphics.md#ground-shadows) on Low, which iPads start on: soft ovals under people, vehicles and animals, so nothing floats where there's no shadow map.
   - [Phones held upright](specs/30-touch-controls.md#held-upright) see about 52° across instead of 37°, and [the minimap](specs/13-navigation.md#on-screen) is sharp on Retina screens and iPads.
@@ -280,6 +280,21 @@
   - [Boats' footprints](specs/40-watercraft.md) reach their bows and close the gaps along their sides, so dock corners no longer slip in and snag.
   - [The story](specs/22-story.md): Dr. Patel says to take your bat to the slimes, and Kai's briefing before the nest no longer ends on an acorn tip.
   - [Cars back out of walls and each other](specs/04-driving-physics.md) by as far as they overlap, not once per circle touching, and sliding along traffic going your way no longer brakes you.
+  - [Crashes by mass](specs/14-car-damage.md#condition): each vehicle in a crash feels its share of the closing speed by the other's mass, so a fire engine barely notices a car and two equal cars each feel half. A hard hit throws a car out of traffic as a real one, so the fire engine sends it rolling on instead of stopping dead against it ([traffic](specs/06-living-town.md#traffic)), and poles give way sooner to heavier vehicles.
+  - [Names](specs/22-story.md#the-people): the pilot is now Frank Fontaine (Lou runs the cabs), the seaplane captain Vanessa (not Mara, beside Maya) and the sergeant Ogden (not Ortiz, beside Chief Ruiz).
+  - [Monsters](specs/19-monsters.md) skirt creeks and safe areas they can't cross and give up after a few seconds, instead of lining up on the bank as targets.
+  - [Traffic](specs/06-living-town.md#traffic) swings round at dead ends along a curve instead of sliding sideways across the street.
+  - [Bridges](specs/03-mill-valley-map.md#world-layout) tilt with their decks, so a bridge's ramp takes power to climb.
+  - [Propellers](specs/07-low-poly-look.md) turn steadily forward at full power instead of strobing.
+  - The [line of keys](specs/01-browser-prototype.md#controls-and-game-rules) at the bottom wraps onto a second line for the F-16, C-130 and glider instead of running off the screen.
+  - [Passing traffic](specs/10-sound.md#the-town) fades in from 60 m instead of popping in at 30 m, and the one engine voice no longer hops between two cars about as near.
+  - [Sound](specs/10-sound.md#silence) asks iOS for a media playback session, so an iPad with its mute switch on still plays the game's sound.
+  - [Braking in a turn](specs/04-driving-physics.md) keeps the car steering and the tail in line: the brakes get only the grip cornering leaves, as ABS does.
+  - [Police chases](specs/32-wanted.md#the-chase) escalate faster when you ram cruisers or hurt people during them, not on the clock alone.
+  - [Police](specs/32-wanted.md#the-chase) who lose sight of you fan out and search past where they lost you, instead of all parking there.
+  - [Traffic](specs/06-living-town.md#traffic) stops for deer, monsters and loose horses in the road instead of driving through them.
+  - [Traffic](specs/06-living-town.md#traffic) gives you right of way at junctions and doesn't change lanes into you: left-turners no longer cut across you.
+  - [CI](specs/00-project-scaffold.md) runs the multiplayer browser tests in their own job and splits the rest into five shards by test, so no shard takes much longer than the others.
 
 ## In progress
 

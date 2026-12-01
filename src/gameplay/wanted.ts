@@ -29,8 +29,23 @@ export const wantedRules = {
   grace: 30,
   /** Seconds between rises in the wanted level. */
   escalate: 30,
+  /**
+   * Seconds an offense during a chase brings the next rise nearer: ramming or hitting the
+   * police, hurting someone, taking another car. At most one every `heatGap` s.
+   */
+  heat: { police: 15, person: 10, carjacking: 10 } satisfies Record<'carjacking' | 'person' | 'police', number>,
+  heatGap: 3,
   /** Unseen this long, s, and you've lost them. */
   escape: 20,
+  /**
+   * Unseen, cruisers search on from where you were last seen, each along its own line fanned
+   * about the way you faced (radians off it): out from `searchFrom` m at `searchSpeed` m/s, as
+   * far as `searchReach` m.
+   */
+  searchFan: [0, 0.7, -0.7, 1.4, -1.4, Math.PI],
+  searchFrom: 15,
+  searchSpeed: 8,
+  searchReach: 250,
   /** Held this long beside a cop, s, and you're caught. */
   caught: 3,
   /** In a vehicle, held below this, m/s (3 mph)… */
@@ -418,6 +433,8 @@ export class Wanted {
   private drivers = new Map<VehicleEntry, Driver>();
   /** Seconds into the chase. */
   chaseTime = 0;
+  /** Seconds before another offense in this chase raises the heat again. */
+  private heatWait = 0;
   /** Seconds no cop has seen you. */
   unseen = 0;
   /** Seconds held beside a cop. */
@@ -429,7 +446,7 @@ export class Wanted {
   /** Seconds before anyone pulls you over again. */
   grace = 0;
   /** Where a cop last saw you. */
-  lastSeen: { x: number; z: number; speed: number } | null = null;
+  lastSeen: { x: number; z: number; speed: number; yaw: number } | null = null;
   /** Called once you're busted: end activities and the like. */
   onBusted?: () => void;
   private seen = false;
@@ -493,9 +510,18 @@ export class Wanted {
     return best;
   }
 
-  /** An offense where a cop may be watching. Hitting the police: they always saw it. */
+  /**
+   * An offense where a cop may be watching. Hitting the police: they always saw it. During a
+   * chase, one they see brings the next star nearer (specs/32-wanted.md#the-chase).
+   */
   report(offense: Offense, sim: Simulation) {
-    if (this.state === 'chase' || this.state === 'jail' || this.flying(sim)) return;
+    if (this.state === 'chase') {
+      if (this.heatWait > 0 || (offense !== 'police' && !this.seen)) return;
+      this.chaseTime += wantedRules.heat[offense];
+      this.heatWait = wantedRules.heatGap;
+      return;
+    }
+    if (this.state === 'jail' || this.flying(sim)) return;
     if (offense !== 'police' && !this.witness(sim)) return;
     this.startChase(sim);
   }
@@ -515,12 +541,13 @@ export class Wanted {
     if (this.state === 'chase' || this.state === 'jail') return;
     this.state = 'chase';
     this.chaseTime = 0;
+    this.heatWait = 0;
     this.unseen = 0;
     this.held = 0;
     this.blocked = false;
     this.seen = true;
     const me = sim.active;
-    this.lastSeen = { x: me.x, z: me.z, speed: Math.abs(me.speed) };
+    this.lastSeen = { x: me.x, z: me.z, speed: Math.abs(me.speed), yaw: me.yaw };
     // The patrol car that saw you, or else the nearest one in traffic.
     let car = this.caller;
     if (car === undefined) {
@@ -642,6 +669,7 @@ export class Wanted {
     this.drivers.clear();
     this.state = 'clear';
     this.chaseTime = 0;
+    this.heatWait = 0;
     this.held = 0;
     this.unseen = 0;
     this.grace = wantedRules.grace;
@@ -697,11 +725,12 @@ export class Wanted {
 
   private stepChase(dt: number, sim: Simulation, looking: boolean) {
     this.chaseTime += dt;
+    this.heatWait = Math.max(0, this.heatWait - dt);
     const me = sim.active;
     if (looking) {
       this.seen = this.witness(sim) !== null;
       // Only where a cop actually saw you, not wherever you've got to since.
-      if (this.seen) this.lastSeen = { x: me.x, z: me.z, speed: Math.abs(me.speed) };
+      if (this.seen) this.lastSeen = { x: me.x, z: me.z, speed: Math.abs(me.speed), yaw: me.yaw };
     }
     if (this.seen) this.unseen = 0;
     else {
@@ -762,15 +791,16 @@ export class Wanted {
     car.driven = true;
     car.body.wake();
     let controls: CarControls;
-    const target = live ? me : goal;
+    // Unseen: searching on past where you were, each its own way, rather than all parking there.
+    const target = live ? me : this.searchPoint(this.pursuers.indexOf(e), goal);
     const routed = this.followRoute(car, d, target, dt);
     if (routed) controls = routed;
     else if (this.ramming && live) {
       const v = sim.current?.physics.body.velocity ?? new V3();
       controls = pursue(car, { x: me.x + v.x * 0.4, z: me.z + v.z * 0.4 }, car.spec.topSpeed, 0);
     } else if (live) controls = pursue(car, me, Math.abs(me.speed), wantedRules.follow + wantedRules.headway * Math.abs(car.speed));
-    // Unseen: to where you were, slowing to look around.
-    else controls = pursue(car, goal, 0, 8);
+    // Unseen: on along its search line at a searching pace, looking around.
+    else controls = pursue(car, target, wantedRules.searchSpeed, 0, wantedRules.searchSpeed * 1.5);
     if (d.reverse > 0) {
       d.reverse -= dt;
       controls = { throttle: -1, brake: 0, steer: -controls.steer, handbrake: false };
@@ -783,6 +813,18 @@ export class Wanted {
       }
     } else d.stuck = 0;
     car.controls = controls;
+  }
+
+  /**
+   * Where pursuer `i` searches now you're unseen: out from where you were last seen along its
+   * own line, fanned about the way you faced, farther the longer you've been gone
+   * (specs/32-wanted.md#getting-away-or-getting-caught).
+   */
+  private searchPoint(i: number, seen: { x: number; z: number; yaw?: number }) {
+    const R = wantedRules;
+    const yaw = (seen.yaw ?? 0) + R.searchFan[Math.max(0, i) % R.searchFan.length];
+    const reach = Math.min(R.searchReach, R.searchFrom + this.unseen * R.searchSpeed);
+    return { x: seen.x - Math.sin(yaw) * reach, z: seen.z - Math.cos(yaw) * reach };
   }
 
   /** A chasing cruiser follows the roads when it's far from where it's headed. */

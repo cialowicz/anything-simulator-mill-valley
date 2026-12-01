@@ -69,7 +69,7 @@ An open, two-seat gyrocopter (an autogyro) at Richardson Bay Airfield. Its long 
 
 ## The airfield's apron
 
-Richardson Bay Airfield's apron has room around where you arrive. Only the A-37B, whose door you're beside, and Pilot Lou are within 15 m.
+Richardson Bay Airfield's apron has room around where you arrive. Only the A-37B, whose door you're beside, and Pilot Frank are within 15 m.
 
 - **In front of you, on the runway side:** the jet pack's rack with Swift, and further along the gyrocopter with Kestrel.
 - **Behind you, at the back of the apron:** your waiting SUV, and further along the MD 500.

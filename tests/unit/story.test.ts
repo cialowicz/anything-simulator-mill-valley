@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Story, loadProgress, saveProgress, freshProgress, characterIds, stepIds, storyRules, type StoryMap } from '../../src/gameplay/story';
+import { Story, loadProgress, saveProgress, freshProgress, characterIds, characterNames, stepIds, storyRules, type StoryMap } from '../../src/gameplay/story';
+import { giverNames } from '../../src/gameplay/activities';
 import { linesFor } from '../../src/gameplay/dialogue';
 import { namesKeys, touchSpeech } from '../../src/controls/touch-layout';
 import { Monsters, type Monster } from '../../src/gameplay/monsters';
@@ -469,5 +470,29 @@ describe('co-op', () => {
     run(two.game, 0.1);
     expect(taken).toEqual([9]);
     expect(two.story.progress.items.goo).toBe(1);
+  });
+});
+
+describe('names (specs/22-story.md#the-people)', () => {
+  /** The words a person goes by, without their title. */
+  const titles = new Set(['Mayor', 'Dr.', 'Coach', 'Ranger', 'Pilot', 'Captain', 'Sergeant', 'Chief', 'Chef', 'Grandma']);
+  const words = (name: string) => name.replace(/,.*/, '').split(' ').filter((w) => !titles.has(w));
+  /** Letters to change, add or drop to turn `a` into `b`. */
+  const apart = (a: string, b: string) => {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++)
+      for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[a.length][b.length];
+  };
+
+  it('gives the story’s people and the job givers names no one could mix up', () => {
+    const people = [...Object.values(characterNames).map((c) => c.short), ...Object.values(giverNames)];
+    for (let i = 0; i < people.length; i++)
+      for (let j = i + 1; j < people.length; j++)
+        for (const a of words(people[i]))
+          for (const b of words(people[j])) expect(apart(a.toLowerCase(), b.toLowerCase()), `${people[i]} and ${people[j]}`).toBeGreaterThan(1);
+    expect(characterNames.pilot.full).toBe('Pilot Frank Fontaine');
+    expect(giverNames.lou).toBe('Lou');
   });
 });

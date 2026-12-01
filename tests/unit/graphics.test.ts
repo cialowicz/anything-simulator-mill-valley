@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BrakeLight, Bits, Puffs, SkidMarks, Wetness, bitRules, drawnSpinStep, hazeColor, headlightBeam, postFor, skidRules, sprayRate, wheelDebris, windDrift } from '../../src/gameplay/graphics';
+import { BrakeLight, Bits, Puffs, SkidMarks, Wetness, bitRules, drawnPropStep, drawnSpinStep, hazeColor, headlightBeam, postFor, skidRules, sprayRate, wheelDebris, windDrift } from '../../src/gameplay/graphics';
 import { skyAt } from '../../src/gameplay/sky';
 
 describe('graphics levels', () => {
@@ -224,6 +224,18 @@ describe('wet roads', () => {
     expect(w.look().darken).toBeGreaterThan(0.1);
     for (let t = 0; t < 25; t += 0.1) w.step(0.1, 0);
     expect(w.look().darken).toBe(0);
+  });
+});
+
+describe('drawn propeller spin (finding 3.6)', () => {
+  it('turns a propeller at full power under 40% of a four-bladed one’s repeat each frame, always forward', () => {
+    for (const fps of [30, 60, 120, 144]) {
+      const step = drawnPropStep(8 + 70, 1 / fps);
+      expect(step).toBeGreaterThan(0);
+      expect(step).toBeLessThanOrEqual(0.4 * ((2 * Math.PI) / 4) + 1e-9);
+    }
+    // Idling, it turns as fast as it really does.
+    expect(drawnPropStep(8, 1 / 60)).toBeCloseTo(8 / 60, 9);
   });
 });
 

@@ -52,12 +52,12 @@ export interface ActivityMap {
   places: (Point & { name: string })[];
   /** Where a hiker may be hurt: parks, playgrounds and trails a few meters off a street (`curb`). */
   hikers: (Point & { curb: Point })[];
-  /** Captain Mara on the seaplane dock, and Jo beside the C-130 (specs/42-jobs.md). */
+  /** Captain Vanessa on the seaplane dock, and Jo beside the C-130 (specs/42-jobs.md). */
   mara: Point & { yaw: number; shop: string };
   jo: Point & { yaw: number; shop: string };
   /** Chief Ruiz beside Dana at the fire station (specs/42-jobs.md#fires). */
   ruiz: Point & { yaw: number; shop: string };
-  /** Sergeant Ortiz just out from the police station's door (specs/42-jobs.md#the-sergeants-missions). */
+  /** Sergeant Ogden just out from the police station's door (specs/42-jobs.md#the-sergeants-missions). */
   ortiz: Point & { yaw: number; shop: string };
   /** Named sights a seaplane tour flies past: peaks, viewpoints and attractions. */
   sights: (Point & { name: string })[];
@@ -377,7 +377,7 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
     if (!curb || hikers.some((h) => dist(h, q) < 60) || world.roadAt(q.x, q.z) || world.terrain.heightAt(q.x, q.z) < 0.5) continue;
     hikers.push({ x: q.x, z: q.z, curb: { x: curb.x, z: curb.z } });
   }
-  // Captain Mara on the seaplane dock; Jo beside the C-130.
+  // Captain Vanessa on the seaplane dock; Jo beside the C-130.
   const dock = layout?.seaplaneBase ?? seaplaneAnchor;
   const mara = { x: dock.x, z: dock.z, yaw: 0, shop: 'the seaplane base' };
   const herc = layout?.vehicles.find((v) => v.id === 'cargo') ?? world.places.aircraft[0];
@@ -393,7 +393,7 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
     zones.push({ ...c, name: a.name });
   }
   for (const g of playgrounds) if (g.name && world.terrain.heightAt(g.x, g.z) > 1 && !zones.some((z) => dist(z, g) < 300)) zones.push({ x: g.x, z: g.z, name: g.name });
-  // Sergeant Ortiz a few steps out from the station's door, facing the street.
+  // Sergeant Ogden a few steps out from the station's door, facing the street.
   const station = policeStation(world);
   const door = station?.door ?? { x: 40, z: -40, yaw: 0 };
   const ortiz = { x: door.x - Math.sin(door.yaw) * 3, z: door.z - Math.cos(door.yaw) * 3, yaw: door.yaw, shop: station?.name ?? 'the police station' };

@@ -204,7 +204,19 @@ describe('sounds around town', () => {
     expect(close.traffic.freq).toBeCloseTo(firingRate(2500, 8), 6);
     expect(close.traffic.at).toEqual(at);
     expect(close.traffic.gain).toBeGreaterThan(mixFor({ ...silentState, traffic: { ...near, distance: 25 } }).traffic.gain);
-    expect(mixFor({ ...silentState, traffic: { ...near, distance: 31 } }).traffic.gain).toBe(0);
+    expect(mixFor({ ...silentState, traffic: { ...near, distance: 61 } }).traffic.gain).toBe(0);
+  });
+
+  // It cut in at 30 m from nothing to near half its close level (finding 5.22).
+  it('fades passing traffic in smoothly from 60 m, with no step anywhere', () => {
+    let last = 0;
+    for (let d = 60; d >= 1; d -= 0.25) {
+      const gain = mixFor({ ...silentState, traffic: { ...near, distance: d } }).traffic.gain;
+      expect(gain).toBeGreaterThanOrEqual(last);
+      // Each quarter meter nearer, at most a tenth louder: no step anywhere.
+      expect(gain - last, `at ${d} m`).toBeLessThan(0.1 * gain + 0.0005);
+      last = gain;
+    }
   });
 
   it('shifts passing traffic by its Doppler factor', () => {

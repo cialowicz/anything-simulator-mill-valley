@@ -337,8 +337,8 @@ describe('what people say names buttons, not keys', () => {
       'Fly the C-130 to 3 drop zones. Open the ramp from ⋯, and Drop pushes a crate out on its parachute. Ready?',
     ],
     [
-      "Hi, I'm Lou Fontaine. Want to fly, Alex? Hop in a plane, throttle up and pull back on the mouse!",
-      "Hi, I'm Lou Fontaine. Want to fly, Alex? Hop in a plane, push the stick up to throttle up, and drag up to climb!",
+      "Hi, I'm Frank Fontaine. Want to fly, Alex? Hop in a plane, throttle up and pull back on the mouse!",
+      "Hi, I'm Frank Fontaine. Want to fly, Alex? Hop in a plane, push the stick up to throttle up, and drag up to climb!",
     ],
     [
       'Runway Rings: Space burns full, Shift holds your height, and W, A, S and D lean you. Fly the 6 rings up the runway.',

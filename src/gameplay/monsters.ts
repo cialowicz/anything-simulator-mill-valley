@@ -53,6 +53,9 @@ export const monsterRules = {
   sense: 40,
   senseNight: 60,
   lose: 20,
+  /** Seconds held up at water or a safe area's edge before a chasing monster gives up, and how long it then leaves you be. */
+  balk: 4,
+  wary: 10,
   reach: 0.9,
   /** How far above its own height it can reach, m. */
   overhead: 0.5,
@@ -105,6 +108,11 @@ export interface Monster {
   doll?: Ragdoll | null;
   /** Held over Mr. Hangreen's head, or (a slime) flying from his hands (specs/37-superheroes.md). */
   carried?: boolean;
+  /** Seconds held up at water or a safe area's edge while chasing, and which way it skirts it (±1). */
+  balked?: number;
+  skirt?: number;
+  /** Seconds left before it will come at you again, having given up at an edge. */
+  wary?: number;
 }
 
 /** Monsters with bodies like ours, which fall as rag dolls. */
@@ -495,7 +503,8 @@ export class Monsters {
       dz = player.z - m.z;
     const d = Math.hypot(dx, dz);
     const sense = night ? monsterRules.senseNight : monsterRules.sense;
-    if (d < sense && !aloft(player, m.y)) {
+    m.wary = Math.max(0, (m.wary ?? 0) - dt);
+    if (d < sense && !aloft(player, m.y) && m.wary <= 0) {
       m.state = 'chase';
       m.lost = 0;
     } else if (m.state === 'chase') {
@@ -518,7 +527,18 @@ export class Monsters {
         return;
       }
       const pace = r.lunge && d < (r.lungeRange ?? 0) ? r.lunge : r.run;
-      return this.move(m, { x: dx / d, z: dz / d }, pace, dt);
+      // Held up at water or a safe area's edge too long: it gives up and backs off, rather
+      // than lining up on the bank as a target (specs/19-monsters.md).
+      const held = this.move(m, { x: dx / d, z: dz / d }, pace, dt) !== 'straight';
+      m.balked = held ? (m.balked ?? 0) + dt : 0;
+      if (m.balked > monsterRules.balk) {
+        m.balked = 0;
+        m.state = 'wander';
+        m.wary = monsterRules.wary;
+        m.target = null;
+        m.group.home = { x: m.x - (dx / d) * 25, z: m.z - (dz / d) * 25 };
+      }
+      return;
     }
     // Headed somewhere: on toward it, and gone once there.
     if (m.goal) {
@@ -531,7 +551,7 @@ export class Monsters {
         m.timer = 0;
         return;
       }
-      return this.move(m, { x: gx / gd, z: gz / gd }, r.run, dt);
+      return void this.move(m, { x: gx / gd, z: gz / gd }, r.run, dt);
     }
     // Wander near home, with pauses.
     m.wanderTimer -= dt;
@@ -541,15 +561,16 @@ export class Monsters {
       m.target = this.rand() < 0.35 ? null : { x: m.group.home.x + Math.cos(a) * far, z: m.group.home.z + Math.sin(a) * far };
       m.wanderTimer = 2 + this.rand() * 5;
     }
-    if (!m.target) return this.move(m, { x: 0, z: -1 }, 0, dt);
+    if (!m.target) return void this.move(m, { x: 0, z: -1 }, 0, dt);
     const tx = m.target.x - m.x,
       tz = m.target.z - m.z;
     const td = Math.hypot(tx, tz);
     if (td < 0.5) {
       m.target = null;
-      return this.move(m, { x: 0, z: -1 }, 0, dt);
+      return void this.move(m, { x: 0, z: -1 }, 0, dt);
     }
-    this.move(m, { x: tx / td, z: tz / td }, r.walk, dt);
+    // Somewhere it can't get to: pick somewhere else.
+    if (this.move(m, { x: tx / td, z: tz / td }, r.walk, dt) === 'blocked') m.target = null;
   }
 
   private attack(m: Monster, player: TownPlayer, toward: { x: number; z: number }) {
@@ -565,18 +586,33 @@ export class Monsters {
     player.hurt(r.damage);
   }
 
-  /** Steps along a direction, around water and buildings, never into a safe area. */
-  private move(m: Monster, dir: { x: number; z: number }, speed: number, dt: number) {
+  /**
+   * Steps along a direction, around water and buildings, never into a safe area: blocked by
+   * water or a safe area, it skirts the edge, turning up to 100° off its way. Says whether it
+   * went straight, skirted, or couldn't move.
+   */
+  private move(m: Monster, dir: { x: number; z: number }, speed: number, dt: number): 'straight' | 'skirted' | 'blocked' {
     m.speed = speed;
-    if (speed <= 0) return;
+    if (speed <= 0) return 'straight';
     const step = speed * dt;
+    const open = (d: { x: number; z: number }) => this.habitat(m.x + d.x * step, m.z + d.z * step) !== 'water' && !this.isSafe(m.x + d.x * step, m.z + d.z * step);
+    let way = 'straight' as 'straight' | 'skirted';
+    if (!open(dir)) {
+      // The side it skirted last first, so it doesn't dither.
+      const side = m.skirt ?? 1;
+      const turned = (a: number) => ({ x: dir.x * Math.cos(a) - dir.z * Math.sin(a), z: dir.x * Math.sin(a) + dir.z * Math.cos(a) });
+      const found = [35, 70, 100].flatMap((deg) => [side, -side].map((s) => ({ s, d: turned((s * deg * Math.PI) / 180) }))).find((o) => open(o.d));
+      if (!found) {
+        m.speed = 0;
+        return 'blocked';
+      }
+      m.skirt = found.s;
+      dir = found.d;
+      way = 'skirted';
+    }
     let x = m.x + dir.x * step,
       z = m.z + dir.z * step;
     const r = monsterRules.kinds[m.kind];
-    if (this.habitat(x, z) === 'water' || this.isSafe(x, z)) {
-      m.speed = 0;
-      return;
-    }
     const hit = this.world.solid(x, z, r.radius, m.y + 0.2, m.y + Math.min(2, r.height));
     if (hit) {
       x += hit.nx * hit.depth;
@@ -586,5 +622,6 @@ export class Monsters {
     m.z = z;
     m.y = this.world.ground(x, z, m.y + 2).y;
     m.yaw = Math.atan2(-dir.x, -dir.z);
+    return way;
   }
 }

@@ -20,6 +20,7 @@ Out past the edges of town, the hills aren't safe. Zombies shamble in slow packs
 | Slime | 2–4 near creeks and wetlands | 50 | Oozes at 1.5 m/s | Splat, 5 damage every 1 s | Bullets pass through it (×0.6) | The bat (×2). When defeated, a big slime splits into two small ones (25 health each) that don't split again. |
 
 - Monsters notice you on foot within 40 m (60 m at night) and come at you. A monster that loses you for 20 s wanders again.
+- They never step into water or a safe area. Blocked by one, a monster skirts its edge, turning up to 100° off its way; after 4 s of being held up like that while chasing you, it gives up, backs off 25 m, and won't come at you again for 10 s. So you can't line them up along a creek or a safe area's edge and pick them off.
 - If you're in a vehicle, zombies, runners and slimes claw at it, costing 3% condition per hit. A brute's smash costs 20% and shoves the vehicle.
 - A car or bike that hits a zombie, runner or slime faster than 4 m/s knocks it over and deals 6 damage per m/s of speed. Zombies and runners fall as [rag dolls](34-ragdolls.md#police-officers-and-monsters) and get up where they land; defeated zombies, runners and brutes fall as rag dolls while they fade.
 - A defeated monster tips over and fades away over 2 s. Nothing gory.
@@ -40,6 +41,7 @@ These checks are unit tests in `tests/unit/monsters.test.ts`, except where marke
 | --- | --- |
 | Out of sight (`monsters.test.ts`) | Over 40 s of a night with 8 groups wanted, none of the new ones turns up within 250 m in front of you. |
 | Safe areas | No monster spawns inside a safe area. A zombie chasing you toward one stops within 2 m of its edge. |
+| Across a creek (`monsters.test.ts`) | A zombie chasing you across a creek it can't cross never steps in, and spends under 3 s in all standing still within 3 m of the water over 30 s. |
 | Populations | Spawned groups have the listed sizes. There are more groups at night than by day, and runners only at night. |
 | Zombies | A zombie shambles at no more than 1.1 m/s while far, lurches at no more than 2 m/s within 8 m, and bites a player on foot for 6. |
 | Runner | A runner covers 30 m in under 6 s. Any hit knocks it over. |

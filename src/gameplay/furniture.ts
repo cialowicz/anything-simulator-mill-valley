@@ -27,6 +27,15 @@ export const poleRules: Record<PoleKind, PoleRule> = {
   signal: { radius: 0.2, height: 5, breakSpeed: Infinity, keep: 1, damage: 0 },
 };
 
+/**
+ * The vehicle mass the pole rules are for, kg. A heavier one carries more energy into a pole:
+ * it knocks it at a lower speed and keeps more of its speed, and a lighter one the other way,
+ * all by {@link poleScale} (specs/26-street-furniture.md#what-stands-on-the-street).
+ */
+export const poleMass = 1000;
+/** √(poleMass ÷ mass): the break speed, the speed lost and the damage, for a vehicle of `mass` kg. */
+export const poleScale = (mass = poleMass) => Math.sqrt(poleMass / Math.max(1, mass));
+
 /** The model each pole is drawn with. */
 export const poleModel = (kind: PoleKind): PropKind => (kind === 'signal' ? 'trafficSignal' : kind);
 const poleColliders = Object.fromEntries(Object.keys(poleRules).map((k) => [k, propColliders(poleModel(k as PoleKind))])) as Record<PoleKind, Collider[]>;
@@ -72,7 +81,7 @@ export interface KnockEvent {
 export interface Striker {
   physics: {
     footprint(): { x: number; z: number; radius: number; y0: number; y1: number }[];
-    body: { velocity: { x: number; y: number; z: number } };
+    body: { velocity: { x: number; y: number; z: number }; mass?: number };
   };
 }
 
@@ -115,12 +124,14 @@ export class Furniture {
 
   /**
    * Before a physics step: a vehicle about to reach a standing pole at or above its break
-   * speed knocks it over first. `knocked` is told so the vehicle can slow and take damage.
+   * speed (for its mass) knocks it over first. `knocked` is told, with the rule scaled for the
+   * vehicle's mass, so the vehicle can slow and take damage.
    */
   strike(vehicles: Striker[], dt: number, knocked: (v: Striker, rule: PoleRule, speed: number) => void) {
     for (const v of vehicles) {
       const vel = v.physics.body.velocity;
       const speed = Math.hypot(vel.x, vel.z);
+      const k = poleScale(v.physics.body.mass);
       if (speed < 2) continue;
       const ux = vel.x / speed,
         uz = vel.z / speed;
@@ -129,7 +140,8 @@ export class Furniture {
       for (const c of v.physics.footprint()) {
         for (const p of this.around(c.x, c.z, c.radius + reach + 1)) {
           if (p.state !== 'up') continue;
-          const rule = poleRules[p.kind];
+          const base = poleRules[p.kind];
+          const rule = { ...base, breakSpeed: base.breakSpeed * k, keep: Math.max(0, 1 - (1 - base.keep) * k), damage: base.damage * k };
           // Fast enough, and low enough to hit it (not flying over).
           if (speed < rule.breakSpeed || c.y0 > p.y + rule.height) continue;
           // Closest approach of the circle's path to the pole over the next stretch.

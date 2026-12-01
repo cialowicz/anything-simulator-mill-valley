@@ -545,11 +545,15 @@ describe('the tank crushing things', () => {
     expect(car.fire).toBe(0);
   });
 
-  it('but not a bus: that stops it', () => {
-    const { game, car } = road('bus');
+  it('but not a bus: it shoves that ahead of it instead, by mass (finding 4.17)', () => {
+    const { game, t, car } = road('bus');
     run(game, 6, new Set(['KeyW']));
-    expect(game.current!.physics.body.position.z).toBeGreaterThan(-20 + 6);
     expect(car.crushed).toBe(false);
+    expect(t.cars).not.toContain(car);
+    const bus = game.vehicles.find((e) => e.taken && e.model === 'bus')!;
+    expect(bus.crushed).toBeFalsy();
+    expect(bus.physics.body.position.z).toBeLessThan(-22);
+    expect(game.current!.physics.body.position.z).toBeGreaterThan(bus.physics.body.position.z);
   });
 
   it('drives over a parked car of yours too, wrecking it', () => {

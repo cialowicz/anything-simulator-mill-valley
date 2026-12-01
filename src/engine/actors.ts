@@ -4,7 +4,7 @@ import { braking } from '../gameplay/vehicle-state';
 import { hash01 } from '../net/objects';
 import { watchedBy } from '../gameplay/notice';
 import { type AppBase, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, Mesh, Quat, type RenderComponent, SHADOW_PCF3_32F, Vec3 } from 'playcanvas';
-import { BrakeLight, drawnSpinStep, headlightBeam } from '../gameplay/graphics';
+import { BrakeLight, drawnPropStep, drawnSpinStep, headlightBeam } from '../gameplay/graphics';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
 import { Helicopter } from '../physics/helicopter';
@@ -613,7 +613,7 @@ export class PlayerVehicleActor {
       spinRotors(this.rig, this.rotorTurns);
     }
     if (this.rig.propeller && p instanceof Plane) {
-      this.prop += dt * (8 + p.engine * 70);
+      this.prop += drawnPropStep(8 + p.engine * 70, dt);
       this.rig.propeller.setLocalEulerAngles(0, 0, (this.prop * 180) / Math.PI);
       // Each further propeller a little out of step, so they don't strobe together.
       this.rig.extraProps.forEach((e, i) => e.setLocalEulerAngles(0, 0, ((this.prop + (i + 1) * 0.7) * 180) / Math.PI));

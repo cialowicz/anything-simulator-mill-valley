@@ -76,7 +76,7 @@ describe('crashes heard where they happen', () => {
     push();
     game.crashes.length = 0;
     let hardest = 0;
-    run(game, 1.5, undefined, () => void (hardest = Math.max(hardest, game.impact)));
+    run(game, 1.5, undefined, () => void (hardest = Math.max(hardest, game.crashSpeed)));
     expect(hardest).toBeGreaterThan(5);
     expect(game.crashes).toHaveLength(0);
   });
