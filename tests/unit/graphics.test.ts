@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { skyHazeStrength, BrakeLight, Bits, Puffs, SkidMarks, TrafficLook, Wetness, bitRules, drawnPropStep, drawnSpinStep, trafficLookRules, hazeColor, headlightBeam, postFor, skidRules, skiSpray, snowDebris, sprayRate, wheelDebris, windDrift } from '../../src/gameplay/graphics';
+import { skyHazeStrength, BrakeLight, Bits, Puffs, SkidMarks, TrafficLook, Wetness, bitRules, drawnPropStep, drawnSpinStep, trafficLookRules, hazeColor, headlightBeam, postFor, postPass, skidRules, skiSpray, snowDebris, sprayRate, wheelDebris, windDrift } from '../../src/gameplay/graphics';
 import { skyAt } from '../../src/gameplay/sky';
+import { qualityLevels } from '../../src/settings';
 
 describe('graphics levels', () => {
   it('keeps bloom, ambient occlusion and grading to High', () => {
@@ -24,6 +25,8 @@ describe('graphics levels', () => {
 
   it('finishes Ultra as High', () => {
     for (const night of [0, 1]) expect(postFor('ultra', night)).toEqual(postFor('high', night));
+    // Through the same pass: Ultra had none, so it looked flatter than High.
+    expect(qualityLevels.filter(postPass)).toEqual(['high', 'ultra']);
   });
 
   it('casts longer shadows on High', () => {

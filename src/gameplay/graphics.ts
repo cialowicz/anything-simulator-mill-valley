@@ -15,10 +15,15 @@ export interface Post {
   samples: number;
 }
 
+/**
+ * Whether a graphics level draws through the post-processing pass (bloom, ambient occlusion,
+ * grading and its own smoothing): High, and Ultra, which is High near you.
+ */
+export const postPass = (level: QualityLevel) => level === 'high' || level === 'ultra';
+
 /** The finish for a graphics level, `night` 0 (day) to 1 (night): bloom is stronger at night. */
 export function postFor(level: QualityLevel, night: number): Post {
-  // Ultra is High near you.
-  if (level !== 'high' && level !== 'ultra')
+  if (!postPass(level))
     return { bloom: 0, ssao: false, grading: null, shadows: { distance: 75, cascades: 2 }, headlightShadows: level === 'medium' ? 512 : 0, samples: 1 };
   return {
     bloom: 0.012 + 0.028 * night,

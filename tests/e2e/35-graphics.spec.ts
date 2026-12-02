@@ -397,7 +397,7 @@ test('the town keeps no copy of its scenery in memory, and rebuilds it after a g
   await page.screenshot({ path: test.info().outputPath('after-reset.png') });
 });
 
-test('Ultra draws the whole map from Mt. Tam, with no shader errors, and High lets the far view go', async ({ page, browserName }, info) => {
+test('Ultra draws the whole map from Mt. Tam through High’s finishing pass, with no shader errors, and High lets the far view go', async ({ page, browserName }, info) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('console', (m) => {
@@ -412,10 +412,11 @@ test('Ultra draws the whole map from Mt. Tam, with no shader errors, and High le
     game: import('../../src/gameplay/simulation').Simulation;
     app: import('playcanvas').AppBase;
     scenery: { far: Far; updateFar: (eye: { x: number; y: number; z: number }, budget: number, steps: number) => void };
+    post: { active: boolean };
   };
   const farParts = () =>
     page.evaluate(() => {
-      const { app, scenery } = (window as unknown as { simulator: Ultra }).simulator;
+      const { app, scenery, post } = (window as unknown as { simulator: Ultra }).simulator;
       const camera = app.root.findComponents('camera')[0] as import('playcanvas').CameraComponent;
       // Terrain chunks past the town wear the road pictures.
       const painted = app.root.find((e) => e.name.startsWith('Terrain ')).filter((e) => {
@@ -423,7 +424,7 @@ test('Ultra draws the whole map from Mt. Tam, with no shader errors, and High le
         return !!m?.getParameter('uFarRoads');
       }).length;
       const blocks = app.root.find((e) => /^Far (buildings|trees) /.test(e.name)).length;
-      return { far: camera.farClip, enabled: scenery.far.enabled, painted, blocks, progress: scenery.far.progress };
+      return { far: camera.farClip, enabled: scenery.far.enabled, painted, blocks, progress: scenery.far.progress, post: post.active };
     });
   // Stand on the summit, the highest ground on the map, looking south-east over the town.
   await page.evaluate(() => {
@@ -456,6 +457,8 @@ test('Ultra draws the whole map from Mt. Tam, with no shader errors, and High le
     expect(ultra.progress[part].done, part).toBe(ultra.progress[part].of);
   }
   expect(ultra.far).toBe(40_000);
+  // Near you it's High: through the same pass, with its ambient occlusion, bloom and grading.
+  expect(ultra.post).toBe(true);
   expect(ultra.painted).toBeGreaterThan(100);
   expect(ultra.blocks).toBeGreaterThan(40);
   await page.screenshot({ path: info.outputPath('ultra-from-mt-tam.png') });
@@ -467,7 +470,7 @@ test('Ultra draws the whole map from Mt. Tam, with no shader errors, and High le
   await page.getByLabel('Graphics').selectOption('high');
   await advanceTime(page, 50);
   const high = await farParts();
-  expect({ far: high.far, enabled: high.enabled, blocks: high.blocks, painted: high.painted }).toEqual({ far: 9500, enabled: false, blocks: 0, painted: 0 });
+  expect({ far: high.far, enabled: high.enabled, blocks: high.blocks, painted: high.painted, post: high.post }).toEqual({ far: 9500, enabled: false, blocks: 0, painted: 0, post: true });
 });
 
 // One mesh spanning the map stretched the shadow camera's depth until the player, people and
