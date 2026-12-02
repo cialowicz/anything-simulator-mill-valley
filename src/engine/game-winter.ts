@@ -22,7 +22,7 @@ import { Cover, Kind } from '../world/map';
 import { CreekIce } from '../gameplay/creek-ice';
 import { DeliveryRound, deliveryRounds, nextRound, type RoundDef, roundTargets, roundUnlocked, SantaQuest, santaRules } from '../gameplay/santa';
 import { FestiveRenderer } from './festive-actors';
-import { type GearRack, gearRacks, plowRules, plowSpot, snowmobileSpots } from '../gameplay/winter-gear';
+import { besidePlow, type GearRack, gearRacks, plowRules, plowSpot, snowmobileSpots } from '../gameplay/winter-gear';
 import { type IceField, iceFor, IceWatch, type OnIce } from '../gameplay/ice';
 import { PlowArrows } from './plow-arrows';
 import { loadPlowBests, type PlowRoute, plowRoute, plowRouteDefs, plowRunRules, PlowTry } from '../gameplay/plow-runs';
@@ -175,7 +175,9 @@ export function installWinter(setting: WinterSetting) {
   // Santa's rescue and the delivery rounds (specs/48-seasons.md#santa).
   const santaDry = (x: number, z: number) => world.terrain.heightAt(x, z) > world.waterLevel + 1 && !world.buildingNear(x, z, 3) && !world.roadAt(x, z);
   // The sleigh lies in the open, with no trees within 20 m and a 40 m run clear ahead of it.
-  const santa = new SantaQuest(santaDry, storage, (x, z) => !forest.clutter(x, z, 20) && !forest.clutter(x - 4, z - 30, 12));
+  // Hal stands by the plow, on the ground beside wherever it parks.
+  const plowAt = plowSpot(world);
+  const santa = new SantaQuest(santaDry, storage, (x, z) => !forest.clutter(x, z, 20) && !forest.clutter(x - 4, z - 30, 12), plowAt ? besidePlow(plowAt) : undefined);
   const santaActors = new SantaRenderer(app, world, santa);
   let round: DeliveryRound | null = null;
   /** Target houses for a round: lit ones round the towns, a different set each round. */
@@ -302,7 +304,7 @@ export function installWinter(setting: WinterSetting) {
     // In a shared town too: every device parks the same ones, and the server's claims move them (specs/48-seasons.md#snowmobiles).
     if (winter && !sledsOut) {
       sledsOut = true;
-      for (const s of (sledSpots ??= [...snowmobileSpots(world), ...[plowSpot(world)].filter((s) => s !== null)])) game.parkExtra(s);
+      for (const s of (sledSpots ??= [...snowmobileSpots(world), ...[plowAt].filter((s) => s !== null)])) game.parkExtra(s);
     } else if (!winter && sledsOut) {
       sledsOut = false;
       for (const e of game.vehicles.filter((e) => (e.model === 'snowmobile' || e.model === 'plow') && e.id !== game.mode)) game.dropVehicle(e);

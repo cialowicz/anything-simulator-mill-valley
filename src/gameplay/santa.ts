@@ -80,7 +80,7 @@ export function roundTargets(def: RoundDef, houses: readonly { x: number; z: num
 
 export const santaRules = {
   storageKey: saveKeys.santa.key,
-  /** Juniper waits at Pantoll; Santa and his sleigh lie below the West Peak; Hal by the plow. */
+  /** Juniper waits at Pantoll; Santa and his sleigh lie below the West Peak; Hal by the bank, unless told where the plow is. */
   juniper: { x: -4962, z: 326 } as Point,
   crash: { x: -4180, z: -1620 } as Point,
   hal: { x: 214, z: 82 } as Point,
@@ -172,12 +172,14 @@ export class SantaQuest {
     private readonly storage?: SantaStorage,
     /** Open ground with nothing standing near: the sleigh lies out in the open, with room to take off. */
     open: (x: number, z: number) => boolean = () => true,
+    /** Where Hal looks for ground to stand on: beside the plow, wherever it's parked (`besidePlow`). */
+    halNear: Point = santaRules.hal,
   ) {
     const r = santaRules;
     this.places = {
       juniper: nearestDry(r.juniper, dry),
       crash: nearestDry(r.crash, (x, z) => dry(x, z) && open(x, z), 400),
-      hal: nearestDry(r.hal, dry),
+      hal: nearestDry(halNear, dry),
       // After the first round the sleigh stays at Pantoll, on open ground near Juniper.
       pantoll: nearestDry(r.juniper, (x, z) => dry(x, z) && open(x, z), 380),
     };
