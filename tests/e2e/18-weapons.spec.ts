@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, standBeforeCar, startPlaying, state } from './controls';
+import { advanceTime, captureMouse, standBeforeCar, standBehind, startPlaying, state } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -36,19 +36,7 @@ test('fire the pistol at a car, then knock someone over with the bat', async ({ 
   await page.keyboard.press('1');
   await advanceTime(page, 160);
   await expect(page.locator('#ammo')).toHaveText('Bat');
-  const personId = await page.evaluate(() => {
-    const { game, traffic } = (window as unknown as { simulator: Sim }).simulator;
-    const w = game.walker;
-    const p = [...traffic.people].filter((q) => !q.cycle).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
-    p.pace = 0.0001;
-    // Going nowhere: not off somewhere, nor across the street.
-    Object.assign(p, { dest: null, crossing: false, baseSide: p.side });
-    // The cars around go elsewhere in town, so nothing drives through or stands in the scene (a long bus would).
-    for (const c of (traffic as unknown as { cars: { x: number; z: number; stranded: boolean }[] }).cars) if (Math.hypot(c.x - p.x, c.z - p.z) < 40) c.stranded = true;
-    const yaw = p.yaw;
-    Object.assign(w, { x: p.x + Math.sin(yaw) * 1.3, z: p.z + Math.cos(yaw) * 1.3, y: p.y, yaw });
-    return p.id;
-  });
+  const personId = await standBehind(page, 1.3);
   await page.mouse.down();
   await advanceTime(page, 100);
   await page.mouse.up();
@@ -86,19 +74,7 @@ test('punch someone with no weapon, and look through the binoculars', async ({ p
   await startPlaying(page, browserName);
   await expect(page.locator('#keys')).toContainText('Click punch');
   // Fists: someone right in front of you goes down.
-  const personId = await page.evaluate(() => {
-    const { game, traffic } = (window as unknown as { simulator: Sim }).simulator;
-    const w = game.walker;
-    const p = [...traffic.people].filter((q) => !q.cycle).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
-    p.pace = 0.0001;
-    // Going nowhere: not off somewhere, nor across the street.
-    Object.assign(p, { dest: null, crossing: false, baseSide: p.side });
-    // The cars around go elsewhere in town, so nothing drives through or stands in the scene (a long bus would).
-    for (const c of (traffic as unknown as { cars: { x: number; z: number; stranded: boolean }[] }).cars) if (Math.hypot(c.x - p.x, c.z - p.z) < 40) c.stranded = true;
-    const yaw = p.yaw;
-    Object.assign(w, { x: p.x + Math.sin(yaw) * 0.9, z: p.z + Math.cos(yaw) * 0.9, y: p.y, yaw });
-    return p.id;
-  });
+  const personId = await standBehind(page, 0.9);
   await page.mouse.down();
   await advanceTime(page, 100);
   await page.mouse.up();

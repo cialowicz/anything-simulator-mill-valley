@@ -42,19 +42,7 @@ test('play as Wolfclaw: pick him in the menu, keep him after a reload, slash som
   await page.keyboard.press('Digit1');
   await advanceTime(page, 100);
   await expect(page.locator('#ammo')).toHaveText('Claws');
-  const personId = await page.evaluate(() => {
-    const { game, traffic } = (window as unknown as { simulator: Sim }).simulator;
-    const w = game.walker;
-    const p = [...traffic.people].filter((q) => !q.cycle).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
-    p.pace = 0.0001;
-    // Going nowhere: not off somewhere, nor across the street.
-    Object.assign(p, { dest: null, crossing: false, baseSide: p.side });
-    // The cars around go elsewhere in town, so nothing drives through or stands in the scene (a long bus would).
-    for (const c of (traffic as unknown as { cars: { x: number; z: number; stranded: boolean }[] }).cars) if (Math.hypot(c.x - p.x, c.z - p.z) < 40) c.stranded = true;
-    const yaw = p.yaw;
-    Object.assign(w, { x: p.x + Math.sin(yaw) * 1.2, z: p.z + Math.cos(yaw) * 1.2, y: p.y, yaw });
-    return p.id;
-  });
+  const personId = await standBehind(page, 1.2);
   await page.mouse.down();
   await advanceTime(page, 100);
   await page.mouse.up();
@@ -211,19 +199,9 @@ test('play as Eyeblast: hold the eye beam on someone ahead, and they fall over',
   await advanceTime(page, 200);
   await expect(page.locator('#ammo')).toHaveText('Eye beam');
   // Someone 6 m ahead, in line with the over-the-shoulder crosshair.
-  const personId = await page.evaluate(() => {
-    const { game, traffic } = (window as unknown as { simulator: Sim }).simulator;
-    const w = game.walker;
-    const p = [...traffic.people].filter((q) => !q.cycle && !q.dog).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
-    p.pace = 0.0001;
-    // Going nowhere: not off somewhere, nor across the street.
-    Object.assign(p, { dest: null, crossing: false, baseSide: p.side });
-    // The cars around go elsewhere in town, so nothing drives through or stands in the scene (a long bus would).
-    for (const c of (traffic as unknown as { cars: { x: number; z: number; stranded: boolean }[] }).cars) if (Math.hypot(c.x - p.x, c.z - p.z) < 40) c.stranded = true;
-    const yaw = p.yaw;
-    Object.assign(w, { x: p.x + Math.sin(yaw) * 6 - Math.cos(yaw) * 0.6, z: p.z + Math.cos(yaw) * 6 + Math.sin(yaw) * 0.6, y: p.y, yaw });
-    game.lookPitch = -0.1;
-    return p.id;
+  const personId = await standBehind(page, 6, 0.6);
+  await page.evaluate(() => {
+    (window as unknown as { simulator: Sim }).simulator.game.lookPitch = -0.1;
   });
   await advanceTime(page, 200);
   await page.mouse.down();
@@ -252,19 +230,9 @@ test('play as Brooding Benevolent Billionaire: throw a wingblade at someone ahea
   await advanceTime(page, 200);
   await expect(page.locator('#ammo')).toHaveText('Wingblades');
   // A wingblade at someone 8 m ahead, in line with the over-the-shoulder crosshair.
-  const personId = await page.evaluate(() => {
-    const { game, traffic } = (window as unknown as { simulator: Sim }).simulator;
-    const w = game.walker;
-    const p = [...traffic.people].filter((q) => !q.cycle && !q.dog).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
-    p.pace = 0.0001;
-    // Going nowhere: not off somewhere, nor across the street.
-    Object.assign(p, { dest: null, crossing: false, baseSide: p.side });
-    // The cars around go elsewhere in town, so nothing drives through or stands in the scene (a long bus would).
-    for (const c of (traffic as unknown as { cars: { x: number; z: number; stranded: boolean }[] }).cars) if (Math.hypot(c.x - p.x, c.z - p.z) < 40) c.stranded = true;
-    const yaw = p.yaw;
-    Object.assign(w, { x: p.x + Math.sin(yaw) * 8 - Math.cos(yaw) * 0.6, z: p.z + Math.cos(yaw) * 8 + Math.sin(yaw) * 0.6, y: p.y, yaw });
-    game.lookPitch = -0.1;
-    return p.id;
+  const personId = await standBehind(page, 8, 0.6);
+  await page.evaluate(() => {
+    (window as unknown as { simulator: Sim }).simulator.game.lookPitch = -0.1;
   });
   await advanceTime(page, 200);
   await page.mouse.down();
