@@ -12,7 +12,7 @@ import {
   StandardMaterial,
 } from 'playcanvas';
 import { MeshData, mix, type Vec3 as V } from '../world/lowpoly';
-import { Bits, Puffs, SkidMarks, sprayRate, wheelDebris, type BitKind, type SkidWheel } from '../gameplay/graphics';
+import { Bits, Puffs, SkidMarks, skiSpray, snowDebris, sprayRate, wheelDebris, type BitKind, type SkidWheel } from '../gameplay/graphics';
 import type { Simulation } from '../gameplay/simulation';
 import { V3 } from '../physics/math';
 import { lowPolyMaterial, toMesh } from './meshes';
@@ -83,6 +83,7 @@ const bitColors: Record<BitKind, Color> = {
   clipping: new Color(0.36, 0.55, 0.22),
   clod: new Color(0.42, 0.3, 0.19),
   wetClod: new Color(0.25, 0.17, 0.1),
+  snow: new Color(0.93, 0.95, 0.98),
 };
 
 /** A pool of small solid bits sharing one mesh, colored by kind. */
@@ -147,6 +148,9 @@ export class SurfaceEffects {
   /** Mist thrown off the tires on a wet road. */
   readonly roadSpray = new Puffs(100, 1 / 2);
   readonly bits = new Bits();
+  /** Snow thrown up by wheels, tracks, skis, skates and the plow (specs/48-seasons.md#how-it-looks). */
+  readonly snow = new Puffs(160, 0.6);
+  private readonly snowPool: PuffPool;
   private readonly dustPool: PuffPool;
   private readonly sprayPool: PuffPool;
   private readonly roadSprayPool: PuffPool;
@@ -164,6 +168,7 @@ export class SurfaceEffects {
     this.dustPool = new PuffPool(app, mesh, new Color(0.72, 0.64, 0.5), 120, true, 0.2);
     this.sprayPool = new PuffPool(app, mesh, new Color(0.93, 0.96, 1), 80, true, 0.5);
     this.roadSprayPool = new PuffPool(app, mesh, new Color(0.82, 0.85, 0.88), 100, true, 0.22);
+    this.snowPool = new PuffPool(app, mesh, new Color(0.97, 0.98, 1), 160, false, 0.6);
     const lump = new MeshData();
     lump.blob(0, 0, 0, 0.5, 0.5, 0.5, 0xffffff, 3);
     const lumpMesh = toMesh(app.graphicsDevice, lump);
@@ -244,10 +249,46 @@ export class SurfaceEffects {
             ground: w.groundY + 0.02,
             kind,
           });
+        // Snow off the tread: a fan of powder behind, and clumps; a snowmobile's track throws a rooster tail.
+        const tracked = e.model === 'snowmobile';
+        const snowy = snowDebris(w.snow, speed, tracked);
+        this.emit(`n${key}`, snowy.powder, dt, () =>
+          this.snow.add({
+            x: w.center.x - (v.x / speed) * w.radius + (this.random() - 0.5) * 0.4,
+            y: w.groundY + 0.25,
+            z: w.center.z - (v.z / speed) * w.radius + (this.random() - 0.5) * 0.4,
+            vx: v.x * (tracked ? 0.05 : 0.2) + (this.random() - 0.5) * 1.6,
+            vy: (tracked ? 2.5 : 1) + this.random() * (tracked ? 2.5 : 1) + speed * 0.04,
+            vz: v.z * (tracked ? 0.05 : 0.2) + (this.random() - 0.5) * 1.6,
+            size: 0.15 + this.random() * 0.15 + speed * 0.008,
+            life: tracked ? 1.2 : 0.8,
+          }),
+        );
+        this.emit(`k${key}`, snowy.clumps, dt, () => fling('snow', 0.09));
         this.emit(`p${key}`, rates.pebbles, dt, () => fling('pebble', 0.06));
         this.emit(`c${key}`, rates.clippings, dt, () => fling('clipping', 0.09));
         this.emit(`m${key}`, rates.clods, dt, () => fling(wet > 0.5 ? 'wetClod' : 'clod', 0.1));
       });
+      // The plow's blade throws the snow it clears off to the right, in a curling arc.
+      if (e.model === 'plow' && speed > 2 && e.spec.kind === 'car') {
+        const fwd = p.body.forward;
+        const side = new V3(-fwd.z, 0, fwd.x).normalize();
+        const tip = p.body.position.addScaled(fwd, e.spec.length / 2).addScaled(side, 1.8);
+        const lying = sim.world.snowAt?.(tip.x, tip.z, sim.world.ground(tip.x, tip.z, tip.y + 2).surface);
+        if (lying && lying.depth > 0.03 && lying.condition !== 'ice')
+          this.emit(`plow${e.id}`, Math.min(40, speed * 3 * Math.min(1, lying.depth * 4)), dt, () =>
+            this.snow.add({
+              x: tip.x + (this.random() - 0.5) * 0.6,
+              y: sim.world.ground(tip.x, tip.z, tip.y + 2).y + 0.5,
+              z: tip.z + (this.random() - 0.5) * 0.6,
+              vx: v.x * 0.6 + side.x * (3 + this.random() * 3),
+              vy: 1.5 + this.random() * 2,
+              vz: v.z * 0.6 + side.z * (3 + this.random() * 3),
+              size: 0.25 + this.random() * 0.25,
+              life: 1.1,
+            }),
+          );
+      }
       // Spray from the bow or the floats, moving on the water.
       const b = p.body.position;
       const surface = sim.surfaceAt(b.x, b.z);
@@ -289,18 +330,61 @@ export class SurfaceEffects {
         });
       }
     }
+    this.skierSpray(dt, sim);
     this.marks.update(time, wheels);
     this.dust.step(dt, weather.wind);
     this.spray.step(dt, weather.wind);
     this.roadSpray.step(dt, weather.wind);
+    this.snow.step(dt, weather.wind);
     this.bits.step(dt);
     this.dustPool.draw(this.dust);
     this.sprayPool.draw(this.spray);
     this.roadSprayPool.draw(this.roadSpray);
+    this.snowPool.draw(this.snow);
     this.bitPool.draw(this.bits);
     // Rebuild the marks when they change (at most 10 times a second), and once a second to fade.
     this.rebuildIn -= dt;
     if ((this.marks.version !== this.builtVersion && this.rebuildIn <= 0) || this.rebuildIn < -1) this.buildMarks(time);
+  }
+
+  /**
+   * Snow sprayed off your skis as they scrub in a turn or a snowplow (and shaved ice off skates
+   * stopping): thrown out ahead and to the outside of the turn, the harder the more.
+   */
+  private skierSpray(dt: number, sim: Simulation) {
+    const w = sim.walker;
+    const st = sim.mode === 'foot' ? w.stance : null;
+    const v = w.slide;
+    const speed = v ? Math.hypot(v.vx, v.vz) : 0;
+    const rate = st && v && speed > 1.5 ? skiSpray(st.scrub) : 0;
+    this.emit('skier', rate, dt, () => {
+      const fx = -Math.sin(w.yaw),
+        fz = -Math.cos(w.yaw);
+      // Outward: the way the body slides across the skis, else to the turn's outside.
+      const along = v!.vx * fx + v!.vz * fz;
+      let ox = v!.vx - fx * along,
+        oz = v!.vz - fz * along;
+      const l = Math.hypot(ox, oz);
+      if (l > 0.2) {
+        ox /= l;
+        oz /= l;
+      } else {
+        const side = st!.turn >= 0 ? -1 : 1;
+        ox = -fz * side;
+        oz = fx * side;
+      }
+      const out = 1.5 + this.random() * 2.5 + Math.min(4, st!.scrub * 0.15);
+      this.snow.add({
+        x: w.x + (this.random() - 0.5) * 0.5,
+        y: w.y + 0.15,
+        z: w.z + (this.random() - 0.5) * 0.5,
+        vx: v!.vx * 0.7 + ox * out,
+        vy: 1 + this.random() * 1.8,
+        vz: v!.vz * 0.7 + oz * out,
+        size: 0.08 + this.random() * 0.1,
+        life: 0.6,
+      });
+    });
   }
 
   private buildMarks(time: number) {

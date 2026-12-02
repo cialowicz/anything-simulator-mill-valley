@@ -1096,6 +1096,41 @@ describe('cars hitting people', () => {
   });
 });
 
+describe('crowds gathering (specs/48-seasons.md#people-around-them)', () => {
+  const footway = (): RoadNetwork => {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -400 },
+    ];
+    return { nodes, edges: [buildEdge(0, 0, 1, nodes, Kind.Footway, 2)] };
+  };
+  const crowd = (open: boolean) => {
+    const game = testGame({}, []);
+    game.resume();
+    const net = footway();
+    const spot = { x: 12, z: -200, yaw: Math.PI / 2, stand: true };
+    const t = new Traffic(net, game.world, { cars: 0, people: 0, seed: 3, festive: { spots: [spot], places: [{ x: 12, z: -200 }], open: () => open } });
+    game.npcs = t;
+    const people = [t.addPerson(net.edges[0], true, 170), t.addPerson(net.edges[0], true, 175)];
+    Object.assign(game.walker, { x: 30, z: -190 });
+    return { game, t, people, spot };
+  };
+
+  it('walk over to stand round the tree when the crowd is on, and stay standing (not sitting)', () => {
+    const { game, t, people, spot } = crowd(true);
+    hold(game, [], 30);
+    const there = people.filter((p) => p.bench && t.benches[p.bench.index].stand && p.bench.phase === 'sit');
+    expect(there.length).toBeGreaterThanOrEqual(1);
+    for (const p of there) expect(Math.hypot(p.x - spot.x, p.z - spot.z)).toBeLessThan(1);
+  });
+
+  it('pass by when it isn’t', () => {
+    const { game, people } = crowd(false);
+    hold(game, [], 30);
+    expect(people.every((p) => !p.bench)).toBe(true);
+  });
+});
+
 describe('townspeople reacting', () => {
   const footway = (): RoadNetwork => {
     const nodes = [

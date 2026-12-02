@@ -3,7 +3,8 @@ import { gearNames } from '../gameplay/winter-gear';
 import { onIsland } from '../world/mesozoic';
 import { climbText, distanceText, feetPerMeter, heightText, speedText } from '../gameplay/units';
 import { jetpackRules } from '../gameplay/jetpack';
-import type { EAction, Simulation } from '../gameplay/simulation';
+import type { EAction, Simulation, Walker } from '../gameplay/simulation';
+import { gaugeRules, gaugeTop } from '../gameplay/hud-layout';
 import { closestOnSegment, type MillValley } from '../world/map';
 import { MapEdgeTags } from './edge-tags';
 import { MAP_METERS_PER_PIXEL as METERS_PER_PIXEL, MapPictures } from './map-tiles';
@@ -353,6 +354,8 @@ export function createHud(
                     : 'Flying'
                   : w.airborne
                   ? 'Jumping'
+                  : w.stance
+                  ? stanceLabel(w.stance, p.speed)
                   : p.speed > 5
                     ? 'Running'
                     : p.speed > 0.3
@@ -894,9 +897,12 @@ export function createHud(
    * centers it.
    */
   function yokeGauge(w: number, h: number, b: NonNullable<typeof game.plane>['body']) {
-    const size = 64;
+    const size = gaugeRules.size;
+    // Clear of the prompt (E · Bail out) and the key list, however tall they wrap.
+    const top = overlay.getBoundingClientRect().top;
+    const blockers = [labels.prompt, labels.keys].filter((e) => e.textContent).map((e) => e.getBoundingClientRect().top - top);
     const x = w / 2 - size / 2,
-      y = h - size - 120;
+      y = gaugeTop(h, blockers);
     octx.lineWidth = 1.5;
     octx.strokeStyle = 'rgba(255,255,255,0.7)';
     octx.fillStyle = 'rgba(0,0,0,0.25)';
@@ -1219,4 +1225,13 @@ function heroKeys(game: Simulation) {
   const fly = game.hero !== 'steelsuit' ? '' : game.walker.flight ? 'Space up · C down · Shift+W boost · Come down to land · ' : 'Jump, then Space again to fly · ';
   if (game.hero === 'webshot') return (powers ? powers + ' · ' : '') + click + ' · F Webcar · ';
   return (powers ? powers + ' · ' : '') + click + ' · ' + fly;
+}
+
+/** What you're doing on skis or skates (specs/48-seasons.md#skiing). */
+function stanceLabel(s: NonNullable<Walker['stance']>, speed: number) {
+  if (s.gear === 'skates') return speed < 0.3 ? 'On skates' : s.brake ? 'Stopping' : 'Skating';
+  if (s.climb) return s.climb === 'scoot' ? 'Scooting uphill' : s.climb === 'herringbone' ? 'Herringbone climb' : 'Sidestepping up';
+  if (speed < 0.3) return 'On skis';
+  if (s.brake) return 'Snowplow';
+  return s.turn ? 'Carving' : speed > 12 ? 'Schussing' : 'Skiing';
 }

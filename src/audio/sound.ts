@@ -3,8 +3,9 @@
 // Gunshots, bursts, bat hits, crashes and footsteps are CC0 recordings (samples.ts), with
 // synthesized stand-ins until they load.
 import { hash01, seeded } from '../net/objects';
-import { mixFor, airCutoff, airFloor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
-import { Picker, ambience, fireLoop, loops, chosen, pitchFor, samples, stepsOn, type AmbienceName, type LoopName, type SampleName } from './samples';
+import { mixFor, winterMix, airCutoff, airFloor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
+import { Picker, ambience, fireLoop, loops, chosen, pitchFor, samples, stepsOn, winterAmbience, winterLoops, winterSamples, winterSongs, type AmbienceName, type AnySampleName, type LoopName, type SampleName, type WinterAmbienceName, type WinterLoopName, type WinterSampleName } from './samples';
+import type { Season } from '../gameplay/seasons';
 import { doppler, impulse, toListener, type Heard, type Vec } from './spatial';
 import { crashLayers, dinoVoice, monsterCall, type Voice } from './events';
 import { shotHeard } from './remote-sound';
@@ -204,10 +205,26 @@ export class SoundSystem {
   private rainModel: AudioWorkletNode | null = null;
   /** The rain last asked for, for tests: how hard, and whether it's on a roof. */
   private rainLevel = { rain: 0, roof: false };
-  private readonly recordings = new Map<SampleName, AudioBuffer[]>();
+  private readonly recordings = new Map<AnySampleName, AudioBuffer[]>();
+  /**
+   * Winter's recordings (specs/48-seasons.md#sound): the season they're wanted for, its loops and
+   * ambience once loaded (each a looping source and its gain), and the carolers' next note.
+   */
+  private season: Season = 'summer';
+  private winterLoading: Promise<void> | null = null;
+  private winterVoices: Partial<Record<WinterLoopName | WinterAmbienceName, { sources: AudioBufferSourceNode[]; gain: GainNode }>> = {};
+  private carolNext = { at: -1, note: 0 };
+  /**
+   * The carolers' songs, loaded the first time they're heard; the one being sung (placed where
+   * they stand, till when), and until when the handbells play between songs.
+   */
+  private songs: AudioBuffer[] | null = null;
+  private songsLoading: Promise<void> | null = null;
+  private singing: { src: AudioBufferSourceNode; gain: GainNode; panner: PannerNode; air: BiquadFilterNode; ends: number; index: number } | null = null;
+  private bellsUntil = -1;
   private readonly picker = new Picker();
   /** The last recording played, for tests. */
-  private lastSample: SampleName | null = null;
+  private lastSample: AnySampleName | null = null;
   volume = 0.7;
   muted = false;
   /** The latest targets, for tests and debugging. */
@@ -341,6 +358,7 @@ export class SoundSystem {
     void this.loadAmbience(ctx);
     void this.loadFire(ctx);
     void this.loadRain(ctx);
+    if (this.season === 'winter') this.winterLoading = this.loadWinter(ctx);
 
     this.squeal = voice(noiseSource(), filter('bandpass', 1500, 9));
     this.crunch = voice(noiseSource(), filter('lowpass', 700, 0.7));
@@ -593,6 +611,190 @@ export class SoundSystem {
     return out;
   }
 
+  /** Whether winter's recordings are in (for tests and the debug panel). */
+  get winterLoaded() {
+    return Object.keys(winterSamples).some((n) => this.recordings.has(n as WinterSampleName)) || Object.keys(this.winterVoices).length > 0;
+  }
+
+  /**
+   * The season: winter's recordings load when winter comes, and are let go when it leaves, so
+   * summer decodes exactly what it always has (specs/48-seasons.md#sound). Resolves once loaded.
+   */
+  setSeason(season: Season): Promise<void> {
+    if (season === this.season) return this.winterLoading ?? Promise.resolve();
+    this.season = season;
+    if (season === 'winter') {
+      this.winterLoading = this.ctx ? this.loadWinter(this.ctx) : null;
+      return this.winterLoading ?? Promise.resolve();
+    }
+    this.winterLoading = null;
+    this.stopSinging();
+    this.songs = null;
+    this.bellsUntil = -1;
+    for (const name of Object.keys(winterSamples) as WinterSampleName[]) this.recordings.delete(name);
+    for (const voice of Object.values(this.winterVoices)) {
+      for (const src of voice.sources) {
+        src.stop();
+        src.disconnect();
+      }
+      voice.gain.disconnect();
+    }
+    this.winterVoices = {};
+    return Promise.resolve();
+  }
+
+  /** Decodes winter's sets, loops and ambience; anything that fails stays synthesized or silent. */
+  private async loadWinter(ctx: AudioContext) {
+    const still = () => this.season === 'winter';
+    const loopOf = async (name: WinterLoopName | WinterAmbienceName, file: string, rate: number, wide: boolean) => {
+      try {
+        const buffer = await this.decode(ctx, file, rate);
+        if (!still() || this.winterVoices[name]) return;
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        gain.connect(wide ? (this.ambienceTone ?? this.out) : this.master);
+        // Ambience plays twice, from points apart and panned apart, as the summer ambience does.
+        const sources = (wide ? [[0, -0.6], [0.47, 0.6]] : [[0, 0]]).map(([offset, side]) => {
+          const src = ctx.createBufferSource();
+          src.buffer = buffer;
+          src.loop = true;
+          const pan = ctx.createStereoPanner();
+          pan.pan.value = side;
+          src.connect(pan).connect(gain);
+          src.start(0, offset * buffer.duration);
+          return src;
+        });
+        this.winterVoices[name] = { sources, gain };
+      } catch (e) {
+        console.warn(`Winter ${name} sound unavailable.`, e);
+      }
+    };
+    await Promise.all([
+      ...(Object.keys(winterSamples) as WinterSampleName[]).map(async (name) => {
+        try {
+          const buffers = await Promise.all(winterSamples[name].files.map((file) => this.decode(ctx, file, winterSamples[name].rate)));
+          if (still()) this.recordings.set(name, buffers);
+        } catch (e) {
+          console.warn(`Recorded ${name} sound unavailable; using a synthesized one.`, e);
+        }
+      }),
+      ...(Object.keys(winterLoops) as WinterLoopName[]).map((name) => loopOf(name, winterLoops[name].file, winterLoops[name].rate, false)),
+      ...(Object.keys(winterAmbience) as WinterAmbienceName[]).map((name) => loopOf(name, winterAmbience[name].file, winterAmbience[name].rate, true)),
+    ]);
+  }
+
+  /** Plays one of winter's recordings (a ski turn, a skate's push, Santa's laugh…), if loaded. */
+  cue(name: WinterSampleName, level = 0.5, at: Heard | null = null) {
+    if (!this.ctx) return false;
+    const heard = at ? attenuate(this.distanceTo(at), 80) : 1;
+    return heard > 0 && this.play(name, level * heard, at);
+  }
+
+  /**
+   * Handbells by the carolers (specs/48-seasons.md#sound): "Jingle Bells" (Pierpont, 1857, in the
+   * public domain), synthesized a note at a time while called each frame, with a rest between
+   * choruses. Each note is a bell: a few inharmonic partials dying away.
+   */
+  carol(at: Heard): Promise<void> | undefined {
+    const ctx = this.ctx;
+    if (!ctx) return undefined;
+    const level = attenuate(this.distanceTo(at), 70);
+    const now = ctx.currentTime;
+    // The songs load the first time the carolers are heard.
+    if (!this.songs && !this.songsLoading && this.season === 'winter' && level > 0) {
+      this.songsLoading = this.loadSongs(ctx);
+      return this.songsLoading;
+    }
+    const sung = this.singing;
+    if (sung) {
+      this.place(sung.panner, sung.air, at, now);
+      sung.gain.gain.setTargetAtTime(level * 0.5, now, smooth);
+      if (now < sung.ends) return undefined;
+      this.stopSinging();
+      // A chorus of handbells between songs.
+      this.bellsUntil = now + jingleBellsLength * carolBeat;
+      this.carolNext = { at: now + 0.05, note: 0 };
+      this.lastSong = sung.index;
+    }
+    if (this.songs?.length && now >= this.bellsUntil) {
+      this.sing((this.lastSong + 1) % this.songs.length, at, level);
+      return undefined;
+    }
+    if (this.carolNext.at < now - 1) this.carolNext = { at: now + 0.05, note: 0 };
+    if (level <= 0) return undefined;
+    // Schedule what falls due in the next half second.
+    while (this.carolNext.at < now + 0.5) {
+      const [midi, beats] = jingleBells[this.carolNext.note];
+      if (midi > 0) this.bell(midi, this.carolNext.at, level * 0.12, at);
+      this.carolNext.at += beats * carolBeat;
+      this.carolNext.note = (this.carolNext.note + 1) % jingleBells.length;
+    }
+    return undefined;
+  }
+
+  private lastSong = -1;
+
+  /** Decodes the carolers' songs; while winter lasts they're kept. */
+  private async loadSongs(ctx: AudioContext) {
+    try {
+      const buffers = await Promise.all(winterSongs.carols.files.map((f) => this.decode(ctx, f, winterSongs.carols.rate)));
+      if (this.season === 'winter') this.songs = buffers;
+    } catch (e) {
+      console.warn('Carols unavailable; the handbells play instead.', e);
+    } finally {
+      this.songsLoading = null;
+    }
+  }
+
+  /** Starts song `index` where the carolers stand. */
+  private sing(index: number, at: Heard, level: number) {
+    const ctx = this.ctx!;
+    const buffer = this.songs![index];
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = level * 0.5;
+    const panner = headPanner(ctx);
+    const air = airFilter(ctx, 20000);
+    src.connect(gain).connect(panner).connect(air).connect(this.master);
+    this.place(panner, air, at, ctx.currentTime);
+    src.start();
+    this.singing = { src, gain, panner, air, ends: ctx.currentTime + buffer.duration, index };
+  }
+
+  private stopSinging() {
+    const s = this.singing;
+    if (!s) return;
+    s.src.stop();
+    this.release(s.src, s.gain, s.panner, s.air);
+    this.singing = null;
+  }
+
+  private bell(midi: number, t: number, level: number, at: Heard) {
+    const ctx = this.ctx!;
+    const f = 440 * 2 ** ((midi - 69) / 12);
+    const out = this.at(at);
+    const nodes: AudioNode[] = [];
+    let left = 0;
+    for (const [ratio, loud, decay] of bellPartials) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f * ratio;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(level * loud, t + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+      osc.connect(gain).connect(out);
+      osc.start(t);
+      osc.stop(t + decay + 0.05);
+      nodes.push(osc, gain);
+      left++;
+      osc.onended = () => {
+        if (--left === 0) this.release(...nodes, out);
+      };
+    }
+  }
+
   /** Fetches and decodes every recording; a set that fails stays synthesized. */
   private async loadSamples(ctx: AudioContext) {
     await Promise.all(
@@ -722,7 +924,7 @@ export class SoundSystem {
    * can synthesize instead. With a `choice` (from the sounding thing's key: `chosen`), the
    * variant and pitch are the same on every device; without, picked here.
    */
-  private play(name: SampleName, level: number, position: Heard | null = null, pitch = 1, delay = 0, choice?: number) {
+  private play(name: AnySampleName, level: number, position: Heard | null = null, pitch = 1, delay = 0, choice?: number) {
     const ctx = this.ctx;
     const buffers = this.recordings.get(name);
     if (!ctx || !buffers) return false;
@@ -775,7 +977,9 @@ export class SoundSystem {
     this.last = mixFor({ ...state, volume: this.muted ? 0 : this.volume });
     const set = (p: AudioParam, v: number) => p.setTargetAtTime(v, t, smooth);
     // A recording that's loaded stands in for its share of the modeled engine.
-    const stood = (m.engine.recorded ?? 0) > 0 && this.engineLoops.v8idle ? m.engine.recorded! : 0;
+    // (The dirt bike's single, the snowmobile's too, has its own recording.)
+    const standIn = m.engine.profile.name === 'single' ? this.engineLoops.dirtBike : this.engineLoops.v8idle;
+    const stood = (m.engine.recorded ?? 0) > 0 && standIn ? m.engine.recorded! : 0;
     this.engine.set(stood ? { ...m.engine, gain: m.engine.gain * (1 - stood) } : m.engine, t);
     set(this.squeal.gain, m.squeal);
     set(this.turretMotor.osc.frequency, m.turret.freq);
@@ -817,6 +1021,15 @@ export class SoundSystem {
       for (const { src, detune } of loop.sources) set(src.playbackRate, target.rate * detune);
     }
     for (const name of Object.keys(this.ambienceLoops) as AmbienceName[]) set(this.ambienceLoops[name]!.gain, m.ambience[name]);
+    // Winter's loops, once loaded; the sleigh's recorded bells take over from its ping.
+    const w = winterMix({ ...state, volume: 1 });
+    for (const name of Object.keys(this.winterVoices) as (WinterLoopName | WinterAmbienceName)[]) {
+      const voice = this.winterVoices[name]!;
+      const target = w[name] ?? { rate: 1, gain: 0 };
+      set(voice.gain.gain, target.gain);
+      for (const src of voice.sources) set(src.playbackRate, target.rate);
+    }
+    if (this.winterVoices.bellsRun && (w.bellsRun?.gain ?? 0) > 0) set(this.varioTone.gain.gain, 0);
     if (this.ambienceTone) set(this.ambienceTone.frequency, m.ambienceCutoff);
     if (this.fire) {
       set(this.fire.gain.gain, m.fire.gain);
@@ -1329,19 +1542,20 @@ export class SoundSystem {
    * Getting into a vehicle: its door opened and shut (not on a bike), then its engine cranking
    * and catching (not a bicycle's).
    */
-  getIn(v: { door: boolean; engine: boolean }) {
+  getIn(v: { door: boolean; engine: boolean; kick?: boolean }) {
     if (!this.ctx) return;
     if (v.door) {
       this.play('doorOpen', 0.3);
       this.play('doorClose', 0.4, null, 1, 0.55);
     }
-    if (v.engine) this.play('engineStart', 0.4, null, 1, v.door ? 0.95 : 0.1);
+    // A single (the dirt bike, the snowmobile) is kicked into life; a car's engine turns over.
+    if (v.engine) this.play(v.kick ? 'bikeStart' : 'engineStart', 0.4, null, 1, v.door ? 0.95 : 0.1);
   }
 
   /** Getting out: the engine switched off, then the door opened and shut behind you. */
-  getOut(v: { door: boolean; engine: boolean }) {
+  getOut(v: { door: boolean; engine: boolean; kick?: boolean }) {
     if (!this.ctx) return;
-    if (v.engine) this.play('engineOff', 0.35);
+    if (v.engine) this.play(v.kick ? 'bikeStop' : 'engineOff', 0.35);
     if (v.door) {
       this.play('doorOpen', 0.3, null, 1, v.engine ? 0.25 : 0);
       this.play('doorClose', 0.4, null, 1, v.engine ? 0.95 : 0.7);
@@ -1349,7 +1563,7 @@ export class SoundSystem {
   }
 
   /** The last few recordings played, newest last (for tests and the curious). */
-  private recent: SampleName[] = [];
+  private recent: AnySampleName[] = [];
   /** The recordings playing now, oldest first (at most `voiceLimit`). */
   private voices: AudioBufferSourceNode[] = [];
   /** When the last impact played, and how many world hits since the last ricochet. */
@@ -1424,14 +1638,19 @@ export class SoundSystem {
   }
 
   /** A footstep that matches the ground, and any snow or ice on it, louder when running. */
-  step(running: boolean, surface: Surface = 'pavement', at: Heard | null = null, snow: Snow | null = null) {
+  step(running: boolean, surface: Surface = 'pavement', at: Heard | null = null, snow: Snow | null = null, snowshoes = false) {
     if (!this.ctx) return;
     const steps = stepsOn(surface);
     // Someone else's: where they walk, fading by 40 m.
     const level = at ? attenuate(this.distanceTo(at), 40) : 1;
     if (!steps || level <= 0) return;
     if (surface === 'ice') snow = { condition: 'ice', depth: 0 };
-    if (snow && snow.condition !== 'slush') return this.snowStep(running, snow, level, at);
+    if (snow) {
+      // Winter's recordings: snowshoes, powder (and slush), packed snow, ice.
+      const name: WinterSampleName = snowshoes && snow.condition !== 'ice' ? 'snowshoe' : snow.condition === 'ice' ? 'stepIce' : running ? 'stepSnowRun' : snow.condition === 'packed' ? 'stepPacked' : 'stepSnow';
+      if (this.play(name, (running ? 0.3 : 0.2) * level, at)) return;
+      if (snow.condition !== 'slush') return this.snowStep(running, snow, level, at);
+    }
     if (!this.play(steps, (running ? 0.28 : 0.18) * level, at)) this.burst((running ? 0.12 : 0.07) * level, 1400, 0.06, 'bandpass', at);
   }
 
@@ -1472,9 +1691,18 @@ export class SoundSystem {
     if (!this.ctx) return;
     const level = at ? attenuate(this.distanceTo(at), 400) : 1;
     if (level <= 0) return;
+    if (this.play('iceCrack', 0.8 * level, at)) return;
     this.burst(0.55 * level, 2600, 0.12, 'highpass', at);
     this.burst(0.45 * level, 160, 0.7, 'lowpass', at, 0.02);
     for (let k = 1; k <= 3; k++) this.burst(0.2 * level, 1800 + k * 500, 0.06, 'bandpass', at, 0.12 * k + 0.05);
+  }
+
+  /** Ice shattering as something goes through it: recorded, or the crack's burst until it loads. */
+  iceBreak(at: Heard | null = null) {
+    if (!this.ctx) return;
+    const level = at ? attenuate(this.distanceTo(at), 400) : 1;
+    if (level <= 0) return;
+    if (!this.play('iceBreak', 0.9 * level, at)) this.iceCrack(at);
   }
 
   /** Thin ice creaking under weight: a low groan with a higher whine over it. */
@@ -1482,6 +1710,7 @@ export class SoundSystem {
     if (!this.ctx) return;
     const level = at ? attenuate(this.distanceTo(at), 150) : 1;
     if (level <= 0) return;
+    if (this.play('iceCreak', 0.55 * level, at)) return;
     this.burst(0.16 * level, 140, 0.9, 'bandpass', at);
     this.burst(0.06 * level, 620, 0.5, 'bandpass', at, 0.15);
   }
@@ -1505,3 +1734,23 @@ export class SoundSystem {
     src.stop(t + duration + 0.05);
   }
 }
+
+/** "Jingle Bells" chorus, Pierpont 1857 (public domain): MIDI notes (0 a rest) and beats, in C, an octave up for handbells. */
+const jingleBells: [number, number][] = (() => {
+  const [C, D, E, F, G] = [72, 74, 76, 77, 79];
+  const line = (end: [number, number][]): [number, number][] => [
+    [E, 1], [E, 1], [E, 2], [E, 1], [E, 1], [E, 2], [E, 1], [G, 1], [C, 1.5], [D, 0.5], [E, 4],
+    [F, 1], [F, 1], [F, 1.5], [F, 0.5], [F, 1], [E, 1], [E, 1], [E, 0.5], [E, 0.5], ...end,
+  ];
+  return [...line([[E, 1], [D, 1], [D, 1], [E, 1], [D, 2], [G, 2]]), ...line([[G, 1], [G, 1], [F, 1], [D, 1], [C, 4]]), [0, 4]];
+})();
+/** The chorus's length, in beats. */
+const jingleBellsLength = jingleBells.reduce((sum, [, beats]) => sum + beats, 0);
+/** Seconds a beat, at 120 a minute. */
+const carolBeat = 0.5;
+/** A handbell's partials: frequency ratio, loudness and how long each rings (s). */
+const bellPartials: [number, number, number][] = [
+  [1, 1, 1.6],
+  [2.76, 0.35, 0.7],
+  [5.4, 0.15, 0.35],
+];

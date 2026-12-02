@@ -206,6 +206,19 @@ describe('how the ice behaves', () => {
     expect(run(10, 80, true)).toBe(true);
   });
 
+  it('says when something starts cracking the ice, once, before it goes through', () => {
+    const watch = new IceWatch(ice);
+    const p = at(30);
+    const heavy = { id: 'car', ...p, mass: 1600, light: false, size: 5 };
+    const first = watch.step(1 / 60, 1, [heavy]);
+    expect(first.cracking.map((o) => o.id)).toEqual(['car']);
+    expect(first.broke).toEqual([]);
+    expect(watch.step(1 / 60, 1, [heavy]).cracking).toEqual([]);
+    let broke = false;
+    for (let t = 0; t < 3 && !broke; t += 1 / 60) broke = watch.step(1 / 60, 1, [heavy]).broke.length > 0;
+    expect(broke).toBe(true);
+  });
+
   it('creaks under anything over 400 kg on thin ice', () => {
     const watch = new IceWatch(iceFor(world, marinas));
     const p = at(40);

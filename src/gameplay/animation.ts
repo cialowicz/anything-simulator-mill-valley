@@ -93,6 +93,8 @@ export interface Motion {
   glide?: boolean;
   /** Mr. Hangreen crouching to leap, 0 (standing) to 1 (deep). */
   crouch?: number;
+  /** On skis or skates (specs/48-seasons.md#skiing): posed on them, not striding. */
+  stance?: GearStance;
   /** Helping a friend up: 0–1 through bending down, taking their hands and pulling them up. */
   help?: number;
   /** Being pulled up by a friend: the way to their hands, in the body frame; the right arm reaches there as you rise. */
@@ -134,6 +136,19 @@ export const punchTime = 0.35;
 export function punchReach(t: number) {
   if (t <= 0 || t >= 1) return 0;
   return t < 0.3 ? smooth(t / 0.3) : 1 - smooth((t - 0.3) / 0.7);
+}
+
+/**
+ * Standing on skis or skates: which, the turn (−1 left … 1 right), braking (snowplow or hockey
+ * stop), pushing off (0–1), climbing on skis and how, and the speed over the snow (m/s).
+ */
+export interface GearStance {
+  gear: 'skis' | 'skates';
+  turn: number;
+  brake: boolean;
+  push: number;
+  climb?: 'scoot' | 'herringbone' | 'sidestep' | null;
+  speed: number;
 }
 
 export type Posture = 'bicycle' | 'scooter' | 'dirt' | 'sport' | 'cruiser' | 'launch' | 'harness' | 'astride';
@@ -465,6 +480,10 @@ export class Animator {
       pose = flyPose(m.fly);
       state = 'fly-' + m.fly;
       this.wasAirborne = true;
+    } else if (m.stance && !m.airborne) {
+      pose = this.onGear(dt, m.stance);
+      state = 'gear';
+      this.wasAirborne = false;
     } else if (m.airborne) {
       pose = this.air(m);
       state = 'air';
@@ -1109,6 +1128,120 @@ export class Animator {
     j.rightUpperArm = [p.arm - p.torso, 0, 10];
     j.leftForearm = j.rightForearm = [p.elbow, 0, 0];
     return { bob: 0, joints: j };
+  }
+
+  /**
+   * On skis: knees bent and the body forward over them, poles in hand; leaning into turns; a
+   * wedge for the snowplow; scooting, herringboning or sidestepping uphill; double-poling on the
+   * flat. On skates: a low glide, striding out to the sides, and a wide braced hockey stop.
+   */
+  private onGear(dt: number, g: GearStance): Pose {
+    const j = blank();
+    const lean = clamp(g.turn, -1, 1) * clamp(g.speed / 8, 0.3, 1);
+    let thighL = 38,
+      thighR = 38,
+      shinL = -58,
+      shinR = -58;
+    let torso = -22;
+    let armL = 28,
+      armR = 28,
+      elbow = 35;
+    if (g.gear === 'skis') {
+      const climbing = g.climb ?? null;
+      const poling = !climbing && g.push > 0 && g.speed < 5;
+      const rate = climbing === 'scoot' ? 5 : climbing ? 4 : poling ? 4.5 : 0;
+      this.phase += rate * dt;
+      const ph = this.phase;
+      if (climbing === 'scoot') {
+        // A diagonal stride: legs glide forward and back, the opposite pole plants.
+        const k = Math.sin(ph);
+        thighL = 18 + 22 * k;
+        thighR = 18 - 22 * k;
+        shinL = -25 - 12 * Math.max(0, -k);
+        shinR = -25 - 12 * Math.max(0, k);
+        armL = 20 - 45 * k;
+        armR = 20 + 45 * k;
+        elbow = 25;
+        torso = -14;
+      } else if (climbing === 'herringbone' || climbing === 'sidestep') {
+        // Tips out (a reverse snowplow), stepping up one ski and then the other, poles behind.
+        const k = Math.sin(ph);
+        const up = (s: number) => Math.max(0, s) * (climbing === 'sidestep' ? 20 : 30);
+        thighL = 25 + up(k);
+        thighR = 25 + up(-k);
+        shinL = -35 - up(k);
+        shinR = -35 - up(-k);
+        j.leftThigh[1] = climbing === 'sidestep' ? 0 : 28;
+        j.rightThigh[1] = climbing === 'sidestep' ? 0 : -28;
+        j.leftThigh[2] = -14;
+        j.rightThigh[2] = 14;
+        armL = armR = -10;
+        elbow = 30;
+        torso = -24;
+      } else if (poling) {
+        // Double-poling: both arms reach forward and pull through together.
+        const k = Math.sin(ph);
+        armL = armR = 25 + 45 * k;
+        elbow = 30 - 15 * k;
+        torso = -20 - 12 * Math.max(0, -k);
+        thighL = thighR = 30;
+        shinL = shinR = -45;
+      } else if (g.brake) {
+        // The snowplow: tips together, tails apart, knees in.
+        thighL = thighR = 34;
+        shinL = shinR = -52;
+        j.leftThigh[1] = -22;
+        j.rightThigh[1] = 22;
+        j.leftThigh[2] = -16;
+        j.rightThigh[2] = 16;
+        torso = -16;
+      }
+      // Carving: the knees and hips roll into the turn, the shoulders stay level-ish.
+      j.leftThigh[2] += -lean * 14;
+      j.rightThigh[2] += -lean * 14;
+      j.torso[2] = -lean * 10;
+      j.chest[2] = lean * 6;
+    } else {
+      // Skating: low, with a stride out to the side when pushing, and a wide hockey stop.
+      const stride = g.push > 0 ? 1 : 0;
+      this.phase += (stride ? 4 : 0) * dt;
+      const k = Math.sin(this.phase) * stride;
+      thighL = 26 - 18 * Math.max(0, k);
+      thighR = 26 - 18 * Math.max(0, -k);
+      shinL = -40 + 25 * Math.max(0, k);
+      shinR = -40 + 25 * Math.max(0, -k);
+      j.leftThigh[2] = -6 - 22 * Math.max(0, k);
+      j.rightThigh[2] = 6 + 22 * Math.max(0, -k);
+      armL = 10 - 35 * k;
+      armR = 10 + 35 * k;
+      elbow = 25;
+      torso = -26;
+      if (g.brake) {
+        thighL = thighR = 40;
+        shinL = shinR = -65;
+        j.leftThigh[2] = -18;
+        j.rightThigh[2] = 18;
+        torso = -6;
+      }
+      j.torso[2] = -lean * 12;
+    }
+    j.leftThigh[0] = thighL;
+    j.rightThigh[0] = thighR;
+    j.leftShin[0] = shinL;
+    j.rightShin[0] = shinR;
+    j.torso[0] = torso;
+    j.chest[0] = -4;
+    j.head[0] = -torso * 0.8;
+    j.leftUpperArm = [armL - torso, 0, -14];
+    j.rightUpperArm = [armR - torso, 0, 14];
+    j.leftForearm = [elbow, 0, 0];
+    j.rightForearm = [elbow, 0, 0];
+    // The hips drop as far as the longer leg is bent, so the feet stay on the snow.
+    const thigh = -this.rig.bones.leftShin.pivot.y;
+    const shin = this.rig.bones.leftThigh.pivot.y - thigh;
+    const reach = (a: number, b: number) => thigh * Math.cos((a * Math.PI) / 180) + shin * Math.cos(((a + b) * Math.PI) / 180);
+    const legs = Math.max(reach(thighL, shinL), reach(thighR, shinR));
+    return { bob: Math.min(0, legs - thigh - shin), joints: j };
   }
 
   private air(m: Motion): Pose {

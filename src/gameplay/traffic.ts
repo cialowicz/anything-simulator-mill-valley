@@ -455,6 +455,12 @@ export interface TrafficOptions {
   offLimits?: (edge: Edge) => boolean;
   /** Park benches townspeople may sit on: where, and which way they face (yaw). */
   benches?: Bench[];
+  /**
+   * Winter's crowds round the festive trees (specs/48-seasons.md#people-around-them): spots to
+   * stand at (joined to the benches, so they're shared like them), the trees' places to head for,
+   * and whether the crowd is out now.
+   */
+  festive?: { spots: Bench[]; places: Point[]; open: () => boolean };
   /** Places townspeople walk to: shops, cafés, restaurants, parks, schools (specs/06-living-town.md#people). */
   destinations?: Point[];
   /** City buses among the cars (on the big roads), and a school bus, and the schools it stops at (specs/06-living-town.md#buses). */
@@ -467,7 +473,13 @@ export interface Bench {
   x: number;
   z: number;
   yaw: number;
+  /** A spot to stand at round a festive tree rather than a seat, and a carolers' spot. */
+  stand?: boolean;
+  carol?: boolean;
 }
+
+/** Standing round a festive tree: drawn in from this far (m), most stopping, and staying this long (s). */
+export const crowdVisit = { reach: 60, chance: 0.9, stay: [90, 200] as [number, number], toTree: 0.5 };
 
 /** A bench seats two, side by side. */
 const seatOffsets = [-0.42, 0.42];
@@ -556,7 +568,7 @@ export class Traffic implements Npcs {
     readonly options: TrafficOptions,
   ) {
     this.rand = random(options.seed);
-    this.benches = options.benches ?? [];
+    this.benches = [...(options.benches ?? []), ...(options.festive?.spots ?? [])];
     this.benches.forEach((b, i) => {
       const key = `${Math.floor(b.x / 50)},${Math.floor(b.z / 50)}`;
       this.benchGrid.set(key, [...(this.benchGrid.get(key) ?? []), i]);
@@ -1127,11 +1139,31 @@ export class Traffic implements Npcs {
     return out;
   }
 
-  /** Passing a bench with a free seat, one in three walks over to sit. */
+  /** Whether the crowds are out round the festive trees. */
+  private crowdOut() {
+    return this.options.festive?.open() ?? false;
+  }
+
+  /**
+   * Passing a bench with a free seat, one in three walks over to sit. When the crowds are out,
+   * most passing a festive tree's free spot walk over to stand there.
+   */
   private considerBench(p: Person) {
+    const crowd = this.crowdOut();
     for (const index of this.benchesNear(p.x, p.z)) {
       const b = this.benches[index];
-      if (Math.hypot(b.x - p.x, b.z - p.z) > 12) continue;
+      if (b.stand && !crowd) continue;
+      if (Math.hypot(b.x - p.x, b.z - p.z) > (b.stand ? crowdVisit.reach : 12)) continue;
+      if (b.stand) {
+        const taken = new Set(this.people.filter((q) => q.bench?.index === index && q.bench.phase !== 'back').map((q) => q.bench!.seat));
+        const free = seatOffsets.map((_, i) => i).filter((i) => !taken.has(i));
+        if (!free.length) continue;
+        if (this.rand() < crowdVisit.chance) {
+          p.bench = { index, seat: free[Math.floor(this.rand() * free.length)], phase: 'go', time: 0 };
+          return;
+        }
+        continue;
+      }
       const taken = new Set(this.people.filter((q) => q.bench?.index === index && q.bench.phase !== 'back').map((q) => q.bench!.seat));
       const free = seatOffsets.map((_, i) => i).filter((i) => !taken.has(i));
       if (!free.length) continue;
@@ -1150,10 +1182,12 @@ export class Traffic implements Npcs {
       p.speed = 0;
       [p.x, p.z, p.yaw] = [seat.x, seat.z, b.yaw];
       visit.time -= dt;
-      if (visit.time <= 0) visit.phase = 'back';
+      // The crowd drifts home once it's over.
+      if (visit.time <= 0 || (b.stand && !this.crowdOut())) visit.phase = 'back';
     } else {
       // Stand in front of the seat to sit down; return to where we left the path.
-      const front = { x: seat.x - Math.sin(b.yaw) * 0.45, z: seat.z - Math.cos(b.yaw) * 0.45 };
+      // (Standing round a tree, the spot itself.)
+    const front = b.stand ? seat : { x: seat.x - Math.sin(b.yaw) * 0.45, z: seat.z - Math.cos(b.yaw) * 0.45 };
       const path = this.pointAt(p.edge, p.forward, p.s, p.side);
       const target = visit.phase === 'go' ? front : { x: path.x + p.push.x, z: path.z + p.push.z };
       const dx = target.x - p.x,
@@ -1164,7 +1198,7 @@ export class Traffic implements Npcs {
       if (distance < (visit.phase === 'go' ? 0.1 : 0.3)) {
         if (visit.phase === 'go') {
           visit.phase = 'sit';
-          visit.time = 15 + this.rand() * 25;
+          visit.time = b.stand ? crowdVisit.stay[0] + this.rand() * (crowdVisit.stay[1] - crowdVisit.stay[0]) : 15 + this.rand() * 25;
           [p.x, p.z, p.yaw, p.speed] = [seat.x, seat.z, b.yaw, 0];
         } else {
           p.bench = null;
@@ -1860,6 +1894,11 @@ export class Traffic implements Npcs {
   /** Somewhere within walking distance of `from` for a townsperson to head for, other than `not`; null with nowhere to go. */
   private destination(from: Point, not?: Point | null): Point | null {
     const R = pedestrianRules;
+    // When the crowds are out, half head for a festive tree within reach.
+    if (this.crowdOut() && this.rand() < crowdVisit.toTree) {
+      const tree = (this.options.festive?.places ?? []).find((d) => d !== not && Math.hypot(d.x - from.x, d.z - from.z) <= R.range);
+      if (tree) return tree;
+    }
     const list = (this.options.destinations ?? []).filter((d) => d !== not && Math.hypot(d.x - from.x, d.z - from.z) <= R.range);
     return list.length ? list[Math.floor(this.rand() * list.length)] : null;
   }

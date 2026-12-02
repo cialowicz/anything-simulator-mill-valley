@@ -1,6 +1,6 @@
 // The character creator: pickers for each part of your look beside a turning view of your
 // character. Opened from the menu (everything) or at a shop (just that shop's section).
-import { armyKinds, bags, beards, bottoms, camos, glassesKinds, hairStyles, nvgKinds, palettes, randomHero, sanitizeHero, tops, type Hero } from '../gameplay/character';
+import { armyKinds, bags, beards, bootKinds, bottoms, camos, glassesKinds, hairStyles, nvgKinds, palettes, randomHero, sanitizeHero, tops, type Hero } from '../gameplay/character';
 
 export type CreatorSection = 'all' | 'hair' | 'clothes';
 type Group = 'body' | 'hair' | 'clothes';
@@ -70,7 +70,7 @@ const rows: Row[] = [
   { group: 'clothes', label: 'Backpack', key: 'bag', options: bags },
   // Army gear (specs/16-character.md#army-gear).
   { group: 'clothes', label: 'Camouflage', key: 'camo', options: camos },
-  { group: 'clothes', label: 'Boots', key: 'boots', options: armyKinds, names: { none: 'Shoes', army: 'Army boots' } },
+  { group: 'clothes', label: 'Boots', key: 'boots', options: bootKinds, names: { none: 'Shoes', army: 'Army boots', snowshoes: 'Snowshoes' } },
   { group: 'clothes', label: 'Belt', key: 'belt', options: armyKinds, names: { army: 'Army belt' } },
   { group: 'clothes', label: 'Helmet', key: 'helmet', options: armyKinds, names: { army: 'Army helmet' } },
   { group: 'clothes', label: 'Night vision', key: 'nvg', options: nvgKinds },

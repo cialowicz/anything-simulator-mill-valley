@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BrakeLight, Bits, Puffs, SkidMarks, TrafficLook, Wetness, bitRules, drawnPropStep, drawnSpinStep, trafficLookRules, hazeColor, headlightBeam, postFor, skidRules, sprayRate, wheelDebris, windDrift } from '../../src/gameplay/graphics';
+import { skyHazeStrength, BrakeLight, Bits, Puffs, SkidMarks, TrafficLook, Wetness, bitRules, drawnPropStep, drawnSpinStep, trafficLookRules, hazeColor, headlightBeam, postFor, skidRules, skiSpray, snowDebris, sprayRate, wheelDebris, windDrift } from '../../src/gameplay/graphics';
 import { skyAt } from '../../src/gameplay/sky';
 
 describe('graphics levels', () => {
@@ -330,5 +330,36 @@ describe('traffic cars drawn alive', () => {
 
   it('turns on the spot without spinning its wheels to full lock at a crawl', () => {
     expect(Math.abs(settle(0.5, 0.1).steer)).toBeLessThanOrEqual(trafficLookRules.lock + 1e-9);
+  });
+});
+
+describe('snow thrown up (specs/48-seasons.md#how-it-looks)', () => {
+  it('flies off wheels in snow, more the faster and deeper, and a track throws a rooster tail', () => {
+    const powder = { condition: 'powder' as const, depth: 0.3 };
+    expect(snowDebris(null, 15, false).powder).toBe(0);
+    expect(snowDebris({ condition: 'packed', depth: 0.01 }, 15, false).powder).toBe(0);
+    expect(snowDebris(powder, 3, false).powder).toBe(0);
+    expect(snowDebris(powder, 20, false).powder).toBeGreaterThan(snowDebris(powder, 10, false).powder);
+    expect(snowDebris(powder, 10, false).powder).toBeGreaterThan(snowDebris({ condition: 'packed', depth: 0.05 }, 10, false).powder);
+    expect(snowDebris(powder, 10, true).powder).toBeGreaterThan(snowDebris(powder, 10, false).powder * 1.5);
+    expect(snowDebris(powder, 10, false).clumps).toBeGreaterThan(0);
+    // Ice throws nothing up.
+    expect(snowDebris({ condition: 'ice', depth: 0.3 }, 20, false)).toEqual({ powder: 0, clumps: 0 });
+  });
+
+  it('sprays off skis as they scrub: nothing gliding straight, more the harder the turn or stop', () => {
+    expect(skiSpray(0)).toBe(0);
+    expect(skiSpray(0.5)).toBe(0);
+    expect(skiSpray(8)).toBeGreaterThan(skiSpray(3));
+    expect(skiSpray(100)).toBeLessThanOrEqual(60);
+  });
+});
+
+describe('the haze low on the sky', () => {
+  it('always fades the horizon some, more in haze and falling rain or snow, never wholly', () => {
+    expect(skyHazeStrength(0, 0)).toBeGreaterThan(0.3);
+    expect(skyHazeStrength(0.25, 0)).toBeGreaterThan(skyHazeStrength(0, 0));
+    expect(skyHazeStrength(0.6, 0.7)).toBeGreaterThan(skyHazeStrength(0.25, 0));
+    expect(skyHazeStrength(1, 1)).toBeLessThanOrEqual(0.95);
   });
 });

@@ -162,3 +162,75 @@ test("in winter Juniper starts Santa's rescue, the Depot's fir lights up at dusk
   await page.keyboard.up('w');
   expect(await page.evaluate(() => (window as unknown as { simulator: Winter }).simulator.plowed.cells.size)).toBeGreaterThan(8);
 });
+
+type Skier = {
+  world: { launches: { x: number; z: number; yaw: number }[]; ground(x: number, z: number, y: number): { y: number } };
+  audio: { winterLoaded: boolean };
+  traffic: { benches: { stand?: boolean; carol?: boolean }[] };
+  hero: () => { look: { boots?: string } };
+  game: {
+    walker: { x: number; y: number; z: number; vy: number; yaw: number; stance: { gear: string; turn: number } | null };
+    gearRacks: { kind: string; x: number; z: number }[];
+    gear: { kind: string } | null;
+    snowshoes: boolean;
+    eAction(): { kind: string } | null;
+  };
+};
+
+test("on skis from Gardner Lookout you steer down the snow with poles in hand, winter's sounds load, crowds have their places, and snowshoes come from the creator", async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await choose(page, 'Season', 'winter');
+  // Winter's recordings load once winter comes (specs/48-seasons.md#sound).
+  await expect.poll(() => page.evaluate(() => (window as unknown as { simulator: Skier }).simulator.audio.winterLoaded), { timeout: 60_000 }).toBe(true);
+  // The festive trees' crowd spots, carolers among them.
+  const spots = await page.evaluate(() => {
+    const { traffic } = (window as unknown as { simulator: Skier }).simulator;
+    return { stand: traffic.benches.filter((b) => b.stand).length, carol: traffic.benches.filter((b) => b.carol).length };
+  });
+  expect(spots.stand).toBeGreaterThanOrEqual(20);
+  expect(spots.carol).toBe(2);
+
+  // By the west launch's ski rack, beside Wren: E takes the skis.
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Skier }).simulator;
+    const l = world.launches[1];
+    const rack = game.gearRacks.filter((r) => r.kind === 'skis').sort((a, b) => Math.hypot(a.x - l.x, a.z - l.z) - Math.hypot(b.x - l.x, b.z - l.z))[0];
+    Object.assign(game.walker, { x: rack.x + 1, z: rack.z, y: world.ground(rack.x + 1, rack.z, 1e4).y, vy: 0 });
+  });
+  await advanceTime(page, 200);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Skier }).simulator.game.eAction()?.kind)).toBe('gear');
+  await page.keyboard.press('e');
+  await advanceTime(page, 200);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Skier }).simulator.game.gear?.kind)).toBe('skis');
+  // Down the launch's slope, then D carves right.
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Skier }).simulator;
+    const l = world.launches[1];
+    Object.assign(game.walker, { x: l.x, z: l.z, y: world.ground(l.x, l.z, 1e4).y, vy: 0, yaw: l.yaw });
+  });
+  await advanceTime(page, 2500);
+  const yaw = await page.evaluate(() => (window as unknown as { simulator: Skier }).simulator.game.walker.yaw);
+  await page.keyboard.down('d');
+  await advanceTime(page, 600);
+  const carving = await page.evaluate(() => (window as unknown as { simulator: Skier }).simulator.game.walker.stance);
+  await page.keyboard.up('d');
+  expect(carving).toMatchObject({ gear: 'skis', turn: 1 });
+  expect(await page.evaluate(() => (window as unknown as { simulator: Skier }).simulator.game.walker.yaw)).toBeLessThan(yaw - 0.5);
+  await expect(page.locator('#speed')).toHaveText(/Skiing|Schussing|Carving|Snowplow|On skis/);
+  // The skis and poles are drawn on you.
+  expect(await page.evaluate(() => (window as unknown as { simulator: { app: { root: { findByName(n: string): unknown } } } }).simulator.app.root.findByName('Ski pole') !== null)).toBe(true);
+
+  // Snowshoes from the creator's Boots: Shoes, Army boots, Snowshoes.
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'You' }).click();
+  await page.getByRole('button', { name: 'Character' }).click();
+  await expect(page.locator('#creator')).toBeVisible();
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Next boots' }).click();
+  await expect(page.locator('#creator')).toContainText('Snowshoes');
+  expect(await page.evaluate(() => (window as unknown as { simulator: Skier }).simulator.hero().look.boots)).toBe('snowshoes');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: /Resume/ }).click();
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Skier }).simulator.game.snowshoes)).toBe(true);
+});

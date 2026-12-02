@@ -4,7 +4,7 @@ import type { Season } from '../gameplay/seasons';
 import { braking } from '../gameplay/vehicle-state';
 import { hash01 } from '../net/objects';
 import { watchedBy } from '../gameplay/notice';
-import { type AppBase, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, Mesh, Quat, type RenderComponent, SHADOW_PCF3_32F, Vec3 } from 'playcanvas';
+import { type AppBase, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, Mat4, Mesh, Quat, type RenderComponent, SHADOW_PCF3_32F, Vec3 } from 'playcanvas';
 import { BrakeLight, TrafficLook, drawnPropStep, drawnSpinStep, headlightBeam } from '../gameplay/graphics';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
@@ -17,6 +17,7 @@ import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
 import { binocularsModel, boatModel, capeWingsModel, carModel, carParts, clawModel, flameModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
 import { jetpackModel, jetpackNozzles } from '../world/models/jetpack';
+import { skateModel, skiModel, skiPoleModel, snowshoeModel, tireDressModel } from '../world/models/winter';
 import { beaconColor } from '../gameplay/police';
 import { breakPane, dent, engineAt, shattered, stage, type Dent } from '../gameplay/damage';
 import { MeshData, orientToward, type Vec3 as V } from '../world/lowpoly';
@@ -473,12 +474,37 @@ export class PlayerVehicleActor {
     const car = spec.kind === 'car';
     this.rig = new VehicleRig(app, key, model, car);
     if (car && this.rig.body) this.damage = new BodyDamage(this.rig.body, model);
+    this.app = app;
+    this.wheelSize = model.wheels.length ? { radius: model.wheels.map((w) => w.radius), width: model.wheel.bounds().max[0] - model.wheel.bounds().min[0] } : null;
     this.smoke = new Smoke(app);
     this.flames = new Smoke(app);
   }
 
+  private readonly app: AppBase;
+  /** Each wheel's radius and the tread's width, for winter tires; and what's fitted now. */
+  private readonly wheelSize: { radius: number[]; width: number } | null;
+  private dressed: { kind: string; entities: Entity[] } = { kind: 'standard', entities: [] };
+
+  /** Draws snow tires' blocks or chains on the wheels when fitted (specs/48-seasons.md#snow-tires-and-chains). */
+  private updateTires() {
+    const tires = (this.entry.physics as { tires?: string }).tires ?? 'standard';
+    if (tires === this.dressed.kind || !this.wheelSize) return;
+    for (const e of this.dressed.entities) e.destroy();
+    this.dressed = { kind: tires, entities: [] };
+    if (tires !== 'snow' && tires !== 'chains') return;
+    const { radius, width } = this.wheelSize;
+    this.rig.wheels.forEach((holder, i) => {
+      const r = radius[i] ?? radius[0];
+      const e = meshEntity(this.device, 'Tire dress', cached(this.app, `tires:${tires}:${r.toFixed(3)}:${width.toFixed(3)}`, () => tireDressModel(tires, r, width)), { castShadows: false });
+      // On the tire, so it turns and steers with it.
+      (holder.children[0] as Entity | undefined)?.addChild(e);
+      this.dressed.entities.push(e);
+    });
+  }
+
   /** Bolts on (or takes off) garage parts when the loadout changes. */
   private updateParts() {
+    this.updateTires();
     const lo = this.entry.loadout;
     const spec = this.entry.spec;
     const fitted = lo && spec.kind === 'car' ? `${lo.weapon}|${lo.ram}|${lo.armor}` : '';
@@ -925,6 +951,12 @@ export class WalkerActor {
   jetpack: { thrust: number; pitch: number; roll: number; flying: boolean } | null = null;
   private pack: { entity: Entity; flames: Entity[] } | null = null;
   private clawBlades: Entity[] = [];
+  /**
+   * Winter gear worn (specs/48-seasons.md#skiing): skis with poles in hand, skates or snowshoes.
+   * Snowshoes chosen in the creator are part of the body's own look and aren't drawn again.
+   */
+  feet: 'skis' | 'skates' | 'snowshoes' | null = null;
+  private worn: { kind: 'skis' | 'skates' | 'snowshoes'; feet: Entity[]; poles: Entity[] } | null = null;
   /** The body's height (a hero stands his own), and how far below the knee the soles are. */
   private height: number;
   private sole: number;
@@ -1174,18 +1206,83 @@ export class WalkerActor {
     this.lift = need >= this.lift ? need : Math.max(need, this.lift - 1.5 * dt);
     root.setPosition(p.x, p.y + this.lift, p.z);
   }
+  /** Puts on (or takes off) the gear on your feet and the poles in your hands. */
+  private showGear(kind: 'skis' | 'skates' | 'snowshoes' | null) {
+    if (kind === 'snowshoes' && this.look.boots === 'snowshoes') kind = null;
+    if (this.worn?.kind !== kind) {
+      for (const e of [...(this.worn?.feet ?? []), ...(this.worn?.poles ?? [])]) e.destroy();
+      this.worn = null;
+      if (!kind) return;
+      const device = this.app.graphicsDevice;
+      const h = this.height;
+      const sides = ['leftShin', 'rightShin'] as const;
+      const feet = sides.map((part) => {
+        const mesh =
+          kind === 'skis'
+            ? cached(this.app, `ski:${h.toFixed(2)}`, () => skiModel(h, 0xc8362e))
+            : kind === 'skates'
+              ? cached(this.app, `skate:${h.toFixed(2)}`, () => skateModel(h))
+              : cached(this.app, `snowshoe:${h.toFixed(2)}`, () => snowshoeModel(h));
+        const e = meshEntity(device, kind, mesh);
+        e.setLocalPosition(0, -this.sole, 0);
+        this.person.part(part).addChild(e);
+        return e;
+      });
+      const poles =
+        kind === 'skis'
+          ? (['leftForearm', 'rightForearm'] as const).map((part) => {
+              const e = meshEntity(device, 'Ski pole', cached(this.app, `pole:${h.toFixed(2)}`, () => skiPoleModel(h)));
+              e.setLocalPosition(0, -this.rig.lower, 0);
+              this.person.part(part).addChild(e);
+              return e;
+            })
+          : [];
+      this.worn = { kind, feet, poles };
+    }
+  }
+
+  /**
+   * Lays the skis on the snow (along the slope, turned with each leg), and hangs the poles from
+   * the hands down and a little back, swinging with the arms.
+   */
+  private placeGear(pose: Pose, w: Walker) {
+    const g = this.worn;
+    if (!g || g.kind !== 'skis') return;
+    const hit = this.world.ground(w.x, w.z, w.y + 0.5);
+    const n = new Vec3(hit.normal.x, hit.normal.y, hit.normal.z);
+    if (w.airborne || n.y < 0.3) n.set(0, 1, 0);
+    (['leftThigh', 'rightThigh'] as const).forEach((thigh, i) => {
+      const yaw = w.yaw + (pose.joints[thigh][1] * Math.PI) / 180;
+      const ahead = new Vec3(-Math.sin(yaw), 0, -Math.cos(yaw));
+      // Along the slope: the heading with its rise or fall.
+      const along = ahead.clone().sub(n.clone().mulScalar(ahead.dot(n))).normalize();
+      const right = new Vec3().cross(along, n).normalize();
+      const back = along.clone().mulScalar(-1);
+      const m = new Mat4().set([right.x, right.y, right.z, 0, n.x, n.y, n.z, 0, back.x, back.y, back.z, 0, 0, 0, 0, 1]);
+      g.feet[i].setRotation(new Quat().setFromMat4(m));
+    });
+    const root = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0);
+    (['leftUpperArm', 'rightUpperArm'] as const).forEach((arm, i) => {
+      const reach = pose.joints[arm][0] + pose.joints.torso[0];
+      const tilt = -30 + 0.45 * reach;
+      g.poles[i].setRotation(new Quat().mul2(root, new Quat().setFromEulerAngles(tilt, 0, (i ? 1 : -1) * 6)));
+    });
+  }
+
   update(dt: number, w: Walker, visible: boolean, hold?: Hold, punch?: Punch, slash?: Slash) {
     this.person.visible = visible;
     const t = w.tumble;
+    const slide = w.stance && !t && !w.swimming ? w.stance : null;
     const pose = this.person.animator.update(dt, {
+      stance: slide ? { ...slide, speed: Math.hypot(w.slide?.vx ?? 0, w.slide?.vz ?? 0) } : undefined,
       hold: w.help === undefined ? hold : undefined,
       help: w.help,
       helped: w.helpedUp && !t && w.getUp < 1 && w.lying ? this.towardHelper(w) : undefined,
       punch,
       slash,
       yaw: w.yaw,
-      forward: w.forward,
-      side: w.side,
+      forward: slide ? 0 : w.forward,
+      side: slide ? 0 : w.side,
       airborne: w.airborne,
       vy: w.vy,
       swimming: w.swimming,
@@ -1208,6 +1305,7 @@ export class WalkerActor {
     this.showFlames(Boolean(this.flying) && !t, this.flying?.boost ?? false);
     this.showWings(this.gliding && !t);
     this.showPack(Boolean(this.jetpack), this.jetpack && !t ? this.jetpack.thrust : 0);
+    this.showGear(this.feet);
     if (!visible) return;
     this.person.apply(pose);
     if (t) {
@@ -1301,6 +1399,7 @@ export class WalkerActor {
       return;
     }
     this.person.stand(w.x, w.y, w.z, w.yaw);
+    this.placeGear(pose, w);
   }
 
   /** A striped canopy on its lines, drawn from both sides since you see it from below. */
@@ -1635,9 +1734,12 @@ export class NpcRenderer {
         s = Math.sin(yaw);
       const local = (x: number, y: number, z: number) => new V3((x - p.x) * c - (z - p.z) * s, y - p.y, (x - p.x) * s + (z - p.z) * c);
       const watching = hero && (near < 6 || p.held > 0) && !p.panic ? local(hero.x, hero.y + 1.5, hero.z) : undefined;
-      const gesture = p.held > 0 ? (p.child || look.senior ? 'cower' : 'handsUp') : mood.wave > 0 ? 'wave' : undefined;
+      // Standing round a festive tree (specs/48-seasons.md#people-around-them): carolers sing, and every third chats.
+      const spot = p.bench?.phase === 'sit' ? this.traffic.benches[p.bench.index] : undefined;
+      const crowd = spot?.stand ? (spot.carol || p.id % 3 === 0 ? 'talk' : undefined) : undefined;
+      const gesture = p.held > 0 ? (p.child || look.senior ? 'cower' : 'handsUp') : mood.wave > 0 ? 'wave' : crowd;
       // On a bench: ease from standing in front of it down onto the seat.
-      const sitting = p.bench?.phase === 'sit';
+      const sitting = p.bench?.phase === 'sit' && !spot?.stand;
       mood.seat = Math.max(0, Math.min(1, mood.seat + (sitting ? dt : -dt) / 0.6));
       // Back up after a knockdown, over 0.8 s.
       mood.rise = Math.min(1, mood.rise + dt / 0.8);

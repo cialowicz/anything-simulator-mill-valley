@@ -1,7 +1,7 @@
 // What the game should sound like right now, as plain numbers: the gearbox, each voice's
 // pitch and loudness, and how town sounds fade and pan. The Web Audio graph in sound.ts
 // follows these targets; keeping them pure makes them testable.
-import type { Surface } from '../physics/world';
+import type { Snow, Surface } from '../physics/world';
 import type { BoatStyle, CarStyle, PlaneSpec, VehicleSpec } from '../gameplay/vehicles';
 import type { Vec } from './spatial';
 import type { AmbienceName, LoopName } from './samples';
@@ -13,6 +13,8 @@ export const recordedIdleGain = 0.52;
 /** The recorded idle fades out as it's played from this much to this much faster than recorded. */
 export const recordedIdleFade = [1.15, 1.5] as const;
 
+/** The share of a single's sound the recording carries (the model keeps the rest). */
+export const recordedSingle = 0.75;
 /** The RPM the recorded diesel (the Humvee's) was idling at: its 187.6 ms cycle is two turns. */
 export const dieselLoopRpm = 640;
 
@@ -189,6 +191,7 @@ export function engineForStyle(style: CarStyle): EngineProfile {
     case 'fireEngine':
     case 'bus':
     case 'schoolBus':
+    case 'plow':
       return engines.diesel;
     case 'tank':
       return engines.turbine;
@@ -202,7 +205,9 @@ export function engineForStyle(style: CarStyle): EngineProfile {
       return engines.v8;
     case 'scooter':
       return engines.scooter;
+    // The snowmobile's two-stroke shares the dirt bike's single and its recording.
     case 'dirtBike':
+    case 'snowmobile':
       return engines.single;
     case 'sportBike':
       return engines.bikeFour;
@@ -321,6 +326,38 @@ export interface SoundState {
   surroundings?: Surroundings;
   /** The nearest fire (a burning vehicle or a patch of burning ground): distance (m), heat 0–1, and where. */
   fire?: { distance: number; heat: number; at: Vec };
+  /**
+   * Winter (specs/48-seasons.md#sound): on skis or skates and how fast (m/s), the snow under
+   * your vehicle, how much the plow's blade is clearing (0–1), and how near a crowd is (0–1).
+   */
+  winter?: { stance?: { gear: 'skis' | 'skates'; speed: number; scrub: number }; snow?: Snow | null; plowing?: number; crowd?: number; reindeer?: number };
+}
+
+/** Winter's loops and ambience: playback rate and loudness of each that sounds now. */
+export type WinterVoices = Partial<Record<'tiresSnow' | 'plowScrape' | 'skiGlide' | 'skateGlide' | 'bellsRun' | 'bellsTrot' | 'crowdMurmur', LoopVoice>>;
+
+/** What winter's recorded loops play for the moment `s` (none in summer). */
+export function winterMix(s: SoundState): WinterVoices {
+  const v = s.paused ? 0 : s.volume;
+  const out: WinterVoices = {};
+  const w = s.winter;
+  const st = s.mode === 'foot' ? w?.stance : undefined;
+  if (st && st.speed > 0.5) {
+    const k = Math.min(1, st.speed / 15);
+    const voice = { rate: 0.8 + 0.5 * k, gain: v * (0.06 + 0.22 * k + Math.min(0.15, st.scrub * 0.01)) };
+    if (st.gear === 'skis') out.skiGlide = voice;
+    else out.skateGlide = voice;
+  }
+  if (s.mode === 'car' && w?.snow && w.snow.condition !== 'ice' && w.snow.depth > 0.01 && s.speed > 1) {
+    const k = Math.min(1, s.speed / 25);
+    out.tiresSnow = { rate: 0.8 + 0.5 * k, gain: v * (0.08 + 0.25 * k) * (w.snow.condition === 'powder' ? 0.8 : 1) };
+  }
+  if (s.mode === 'car' && (w?.plowing ?? 0) > 0) out.plowScrape = { rate: 0.9 + 0.2 * Math.min(1, s.speed / 15), gain: v * 0.3 * Math.min(1, w!.plowing!) };
+  if (s.mode === 'plane' && s.plane === 'sleigh') out.bellsRun = { rate: 0.75 + 0.6 * s.throttle, gain: v * (0.12 + 0.18 * s.throttle) };
+  // Reindeer trotting after you: how many and how fast, 0–1.
+  if ((w?.reindeer ?? 0) > 0) out.bellsTrot = { rate: 0.9 + 0.2 * Math.min(1, w!.reindeer!), gain: v * (0.08 + 0.2 * Math.min(1, w!.reindeer!)) };
+  if ((w?.crowd ?? 0) > 0) out.crowdMurmur = { rate: 1, gain: v * 0.35 * Math.min(1, w!.crowd!) };
+  return out;
 }
 
 /** What the ambience hears of where you are (specs/10-sound.md#ambience). */
@@ -554,7 +591,7 @@ export function mixFor(s: SoundState): Mix {
     rustle: 0,
     prop: { freq: 30, gain: 0 },
     jet: { freq: 2000, gain: 0 },
-    loops: { piston: { rate: 1, gain: 0 }, turboprop: { rate: 1, gain: 0 }, jet: { rate: 1, gain: 0 }, heli: { rate: 1, gain: 0 }, rotor: { rate: 1, gain: 0 }, vulcan: { rate: 1, gain: 0 }, diesel: { rate: 1, gain: 0 }, turbine: { rate: 1, gain: 0 }, v8idle: { rate: 1, gain: 0 } },
+    loops: { piston: { rate: 1, gain: 0 }, turboprop: { rate: 1, gain: 0 }, jet: { rate: 1, gain: 0 }, heli: { rate: 1, gain: 0 }, rotor: { rate: 1, gain: 0 }, vulcan: { rate: 1, gain: 0 }, diesel: { rate: 1, gain: 0 }, turbine: { rate: 1, gain: 0 }, v8idle: { rate: 1, gain: 0 }, dirtBike: { rate: 1, gain: 0 } },
     freewheel: { rate: 0, gain: 0 },
     chain: 0,
     traffic: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 260, at: { x: 0, y: 0, z: 0 } },
@@ -624,6 +661,14 @@ export function mixFor(s: SoundState): Mix {
       }
       // The Humvee's and the tank's recordings: from as recorded at idle, up to nearly twice as
       // fast at the redline, and louder with the gas down. The turbine's whine climbs less.
+      // The dirt bike's recorded single (the snowmobile's too) carries most of it, sped up from
+      // three quarters of as recorded at idle to half again at the redline, louder with the gas;
+      // the model stays under it at a quarter, keeping the pitch exact.
+      if (e.name === 'single') {
+        const revs = Math.max(0, Math.min(1, (s.rpm - e.idle) / (e.redline - e.idle)));
+        mix.engine.recorded = recordedSingle;
+        mix.loops.dirtBike = { rate: 0.75 + 0.75 * revs, gain: v * (0.3 + 0.35 * load + 0.1 * revs) };
+      }
       const loop = e.name === 'diesel' || e.name === 'turbine' ? e.name : null;
       if (loop) {
         const revs = Math.max(0, Math.min(1, (s.rpm - e.idle) / (e.redline - e.idle)));

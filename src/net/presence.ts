@@ -89,6 +89,12 @@ export interface FootPose {
   hc?: { m: string; p: [number, number, number]; q: Quaternion };
   /** Helping a friend up in co-op: 0–1 through bending down and pulling them up. */
   hp?: number;
+  /**
+   * Winter's gear on (specs/48-seasons.md#skiing): 1 skis, 2 skates, 3 snowshoes; and on skis or
+   * skates, the turn (−1…1), braking (1), pushing off (0–1), and climbing (0 none, 1 scooting,
+   * 2 herringbone, 3 sidestepping).
+   */
+  gr?: [1 | 2 | 3, number, 0 | 1, number, 0 | 1 | 2 | 3];
   /** When they were last hurt, as a number that changes each time (0–999): others hear a grunt. */
   hn?: number;
   /** Getting up, 0–1: `tq` is how the body lay, (x, y, z) its pelvis; `hu` when a friend pulls you up. */
@@ -288,6 +294,9 @@ function parseKind(v: unknown): NetPose | null {
       ...(Number.isInteger(o.pd) && within(o.pd, 0, 1e9) ? { pd: o.pd as number } : {}),
       ...heldCar(o.hc, e),
       ...(within(o.hp, 0, 1) ? { hp: o.hp as number } : {}),
+      ...(Array.isArray(o.gr) && o.gr.length === 5 && [1, 2, 3].includes(o.gr[0]) && within(o.gr[1], -1, 1) && (o.gr[2] === 0 || o.gr[2] === 1) && within(o.gr[3], 0, 1) && [0, 1, 2, 3].includes(o.gr[4])
+        ? { gr: [o.gr[0], o.gr[1], o.gr[2], o.gr[3], o.gr[4]] as FootPose['gr'] }
+        : {}),
       ...(Number.isInteger(o.hn) && within(o.hn, 0, 999) ? { hn: o.hn as number } : {}),
       ...(tq && within(o.gu, 0, 1) ? { gu: o.gu as number, ...(o.hu === 1 ? { hu: 1 as const } : {}) } : {}),
       ...(Array.isArray(o.gp) && o.gp.length === 3 && within(o.gp[0], -e, e) && within(o.gp[1], -1000, 20_000) && within(o.gp[2], -e, e)

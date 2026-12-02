@@ -157,6 +157,27 @@ export function wheelDebris(surface: string, speed: number, wetness: number): De
   return rates;
 }
 
+/**
+ * Snow thrown up off a wheel (or a track, `tracked`) moving at `speed` m/s through `snow`: puffs
+ * of powder and solid clumps a second. Nothing off ice or a dusting under 2 cm; powder throws the
+ * most, packed snow and slush less.
+ */
+export function snowDebris(snow: { condition: string; depth: number } | null, speed: number, tracked: boolean) {
+  const out = { powder: 0, clumps: 0 };
+  if (!snow || snow.condition === 'ice' || snow.depth < 0.02 || speed <= 4) return out;
+  const loose = snow.condition === 'powder' ? 1 : snow.condition === 'slush' ? 0.5 : 0.4;
+  const deep = Math.min(1, 0.3 + snow.depth * 3);
+  const s = (speed - 4) * loose * deep * (tracked ? 2.2 : 1);
+  out.powder = Math.min(tracked ? 30 : 12, s * 0.8);
+  out.clumps = Math.min(tracked ? 10 : 4, s * 0.25);
+  return out;
+}
+
+/** Puffs a second of snow sprayed off skis or skates scrubbing `scrub` m/s² of speed into the snow. */
+export function skiSpray(scrub: number) {
+  return scrub <= 1 ? 0 : Math.min(60, (scrub - 1) * 5);
+}
+
 /** The wind's velocity over the ground: `speed` m/s blowing toward `direction` (radians from +x toward +z). */
 export function windDrift(speed: number, direction: number) {
   return speed === 0 ? { x: 0, z: 0 } : { x: Math.cos(direction) * speed, z: Math.sin(direction) * speed };
@@ -220,7 +241,7 @@ export class Puffs {
   }
 }
 
-export type BitKind = 'pebble' | 'clipping' | 'clod' | 'wetClod';
+export type BitKind = 'pebble' | 'clipping' | 'clod' | 'wetClod' | 'snow';
 
 export interface Bit {
   x: number;
@@ -396,4 +417,13 @@ export class BrakeLight {
     this.lit = reason ? r.hold : Math.max(0, this.lit - dt);
     return this.lit > 0;
   }
+}
+
+/**
+ * How strongly the band of the fog's color low on the sky shows (0–0.95): always some, so the
+ * fogged land never meets the sky in a hard line, and more in haze (0–1) and with rain or snow
+ * falling (0–1). See specs/35-graphics.md#distance-haze.
+ */
+export function skyHazeStrength(haze: number, falling: number) {
+  return Math.min(0.95, 0.45 + haze * 0.6 + falling * 0.5);
 }

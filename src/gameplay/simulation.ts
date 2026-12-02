@@ -11,7 +11,7 @@ import { Plane, mouseAim } from '../physics/plane';
 import { Helicopter, heliRules } from '../physics/helicopter';
 import { Gyro } from '../physics/gyro';
 import { jetpackRules, jetpackStep, newPack, type JetPack } from './jetpack';
-import { gearNames, skate, ski, skiRules, slip, winterGearRules, type GearKind, type GearRack, type Slide } from './winter-gear';
+import { gearNames, skate, ski, skiRules, slip, winterGearRules, type GearKind, type GearRack, type SkiClimb, type Slide } from './winter-gear';
 import { Boat } from '../physics/boat';
 import { gravity } from '../physics/rigid-body';
 import { Vehicle, type KinematicBox } from '../physics/vehicle';
@@ -155,9 +155,25 @@ export interface Tumble {
   doll?: Ragdoll;
 }
 
+export interface Stance {
+  gear: 'skis' | 'skates';
+  turn: number;
+  brake: boolean;
+  push: number;
+  scrub: number;
+  /** Climbing uphill on skis, and how. */
+  climb?: SkiClimb | null;
+}
+
 export interface Walker {
   /** Sliding on ice (specs/48-seasons.md#ice-skating): your velocity along it, or null off it. */
   slide?: Slide | null;
+  /**
+   * Standing on gear (specs/48-seasons.md#skiing): skis or skates underfoot, how hard you turn
+   * (−1 left … 1 right), braking (the snowplow or a hockey stop), pushing off, and how hard the
+   * edges scrub the snow (m/s², for the spray). The body poses on it instead of striding.
+   */
+  stance?: Stance | null;
   x: number;
   y: number;
   z: number;
@@ -1181,6 +1197,12 @@ export class Simulation {
     this.paused = true;
     this.binoculars = 0;
   }
+  /** Snowshoes chosen in the character creator: worn like the racks' (specs/48-seasons.md#clothes). */
+  snowshoes = false;
+  wearSnowshoes(worn: boolean) {
+    this.snowshoes = worn;
+  }
+
   /** Puts the night vision goggles on or takes them off, which pushes them up. */
   wearGoggles(worn: boolean) {
     this.goggles = worn;
@@ -1332,6 +1354,12 @@ export class Simulation {
     if (vehicle && this.distanceTo(vehicle) < who.distance) return;
     const pack = this.packNear();
     if (pack && pack.distance < who.distance) return;
+    // A gear rack nearer than the person (Wren stands by Gardner's west launch and its skis).
+    const rack = this.gearRackNear();
+    if (rack !== null) {
+      const r = this.gearRacks[rack];
+      if (Math.hypot(r.x - this.walker.x, r.z - this.walker.z) < who.distance) return;
+    }
     return who;
   }
 
@@ -1808,7 +1836,7 @@ export class Simulation {
 
   /** Parks a vehicle at `spot` that the fleet doesn't hold: winter's snowmobiles. Null if its id is taken. */
   parkExtra(spot: ParkingSpot): VehicleEntry | null {
-    if (this.byId.has(spot.id)) return null;
+    if (this.byId.has(spot.id) || this.elsewhere.has(spot.id)) return null;
     const e = this.build(spot);
     this.addVehicle(e);
     return e;
@@ -2954,7 +2982,7 @@ export class Simulation {
     if (this.jetpack?.worn) this.setPackDown();
     this.gear = { kind: r.kind, rack };
     this.message(
-      r.kind === 'skates' ? 'Skates on · W stride · A/D carve · S stop' : r.kind === 'snowshoes' ? 'Snowshoes on: deep snow won’t slow you' : 'Skis on · gravity does the rest · A/D carve · S snowplow',
+      r.kind === 'skates' ? 'Skates on · W stride · A/D carve · S stop' : r.kind === 'snowshoes' ? 'Snowshoes on: deep snow won’t slow you' : 'Skis on · A/D steer · S pizza to slow · W pole along or climb',
       3,
     );
   }
@@ -2979,7 +3007,7 @@ export class Simulation {
     if (w.swimming || w.airborne || this.gear?.kind === 'skis') return 1;
     if (this.gear?.kind === 'skates') return this.onIce(w) ? 1 : winterGearRules.skate.offIce;
     if (!this.world.snowAt) return 1;
-    return footPace(this.world.snowAt(w.x, w.z, this.world.ground(w.x, w.z, w.y + 0.5).surface), this.gear?.kind === 'snowshoes');
+    return footPace(this.world.snowAt(w.x, w.z, this.world.ground(w.x, w.z, w.y + 0.5).surface), this.gear?.kind === 'snowshoes' || this.snowshoes);
   }
 
   /** The nearest rack within reach of you on foot, of those `wanted`, and how far it is; or null. */
@@ -5881,17 +5909,34 @@ export class Simulation {
     let x = w.x + (right * c - forward * s) * pace * dt;
     let z = w.z + (-right * s - forward * c) * pace * dt;
     // On skis you glide down the snow (specs/48-seasons.md#skiing); on bare ground they scrape to a stop.
-    if (this.gear?.kind === 'skis' && !w.swimming && !w.airborne && w.vy === 0) {
+    w.stance = null;
+    const flying = w.airborne || w.vy !== 0;
+    if (flying && w.slide && !w.swimming && (this.gear?.kind === 'skis' || this.gear?.kind === 'skates')) {
+      // Off a jump or a lip on skis or skates, you carry your speed through the air.
+      x = w.x + w.slide.vx * dt;
+      z = w.z + w.slide.vz * dt;
+      w.stance = { gear: this.gear.kind, turn: 0, brake: false, push: 0, scrub: 0 };
+    } else if (this.gear?.kind === 'skis' && !w.swimming && !flying) {
+      // A/D turn the skis themselves (the mouse does too); the edges bring your way round.
+      w.yaw -= right * skiRules.steer * dt;
+      const fs = Math.sin(w.yaw),
+        fc = Math.cos(w.yaw);
       const hit = this.world.ground(w.x, w.z, w.y + 0.5);
       const under = this.world.snowAt?.(w.x, w.z, hit.surface) ?? null;
       const snowy = hit.surface === 'ice' || (under !== null && (under.condition === 'ice' || under.depth >= skiRules.deep));
-      w.slide = ski(w.slide ?? { vx: 0, vz: 0 }, -s, -c, hit.normal, Math.max(0, forward), right, keys.has('KeyS'), snowy, dt);
+      const brake = keys.has('KeyS');
+      const step = ski(w.slide ?? { vx: 0, vz: 0 }, -fs, -fc, hit.normal, Math.max(0, forward), right, brake, snowy, dt);
+      w.slide = { vx: step.vx, vz: step.vz };
+      w.stance = { gear: 'skis', turn: right, brake, push: Math.max(0, forward), scrub: snowy ? step.scrub : 0, climb: step.climb };
       x = w.x + w.slide.vx * dt;
       z = w.z + w.slide.vz * dt;
     } else if (this.onIce(w)) {
       const v = w.slide ?? { vx: 0, vz: 0 };
-      if (this.gear?.kind === 'skates') w.slide = skate(v, -s, -c, Math.max(0, forward), right, keys.has('KeyS'), dt);
-      else {
+      if (this.gear?.kind === 'skates') {
+        const brake = keys.has('KeyS');
+        w.slide = skate(v, -s, -c, Math.max(0, forward), right, brake, dt);
+        w.stance = { gear: 'skates', turn: right, brake, push: Math.max(0, forward), scrub: brake ? Math.hypot(v.vx, v.vz) * 2 : 0 };
+      } else {
         const step = slip(v, (x - w.x) / dt, (z - w.z) / dt, dt);
         if (step.fall) {
           w.slide = null;

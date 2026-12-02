@@ -282,10 +282,14 @@ export class IceWatch {
 
   constructor(private readonly ice: IceField) {}
 
-  /** Steps `dt` s at game hour `hours`: which ids creak, and which broke through (a hole is opened under them). */
+  /**
+   * Steps `dt` s at game hour `hours`: which ids creak, which just started cracking it (the 2 s
+   * before they go through), and which broke through (a hole is opened under them).
+   */
   step(dt: number, hours: number, on: readonly OnIce[]) {
     const r = iceRules;
     const creaking: string[] = [];
+    const cracking: OnIce[] = [];
     const broke: OnIce[] = [];
     const seen = new Set<string>();
     for (const o of on) {
@@ -294,6 +298,7 @@ export class IceWatch {
       if (o.mass > r.creak) creaking.push(o.id);
       if (!breaksUnder(o.mass, edge, o.light)) continue;
       seen.add(o.id);
+      if (!this.time.has(o.id)) cracking.push(o);
       const t = (this.time.get(o.id) ?? 0) + dt;
       if (t >= r.crack) {
         this.ice.breakThrough(o.x, o.z, Math.max(3, o.size), hours + r.holeHours);
@@ -304,6 +309,6 @@ export class IceWatch {
     // Stepping off the thin part lets it settle again.
     for (const id of this.time.keys()) if (!seen.has(id)) this.time.delete(id);
     this.ice.refreeze(hours);
-    return { creaking, broke };
+    return { creaking, cracking, broke };
   }
 }

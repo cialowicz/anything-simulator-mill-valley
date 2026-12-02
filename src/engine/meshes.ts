@@ -216,6 +216,12 @@ vec3 snowOn(vec3 albedo) {
     return (falling > 0.1 || since < ${roadSnowRules.drain.toFixed(1)}) ? mix(albedo, vec3(0.34, 0.34, 0.35), 0.65) : wet;
   }
   if (depth < 2.0) return wet;
+  // Banked along a plowed swath: the snow the blade pushed aside, piled bright beside it.
+  if (puv.x > 0.0 && puv.y > 0.0 && puv.x < 1.0 && puv.y < 1.0) {
+    float t = 1.0 / 512.0;
+    float beside = max(max(texture2D(uPlowed, puv + vec2(t, 0.0)).r, texture2D(uPlowed, puv - vec2(t, 0.0)).r), max(texture2D(uPlowed, puv + vec2(0.0, t)).r, texture2D(uPlowed, puv - vec2(0.0, t)).r));
+    if (beside > 0.5) return mix(albedo, vec3(0.93, 0.95, 0.99), 0.96);
+  }
   // Fresh snow while it snows and until traffic packs it; packed snow, grey-white with the asphalt in the wheel tracks.
   if (falling > 0.1 || since < ${roadSnowRules.busyPack.toFixed(1)}) return mix(albedo, vec3(0.84, 0.87, 0.92), 0.9 * thin);
   if (shaded) return night ? mix(albedo, vec3(0.15, 0.17, 0.21), 0.85) : mix(albedo, vec3(0.34, 0.34, 0.35), 0.65);
@@ -443,6 +449,18 @@ export function haloMaterial() {
     halo.update();
   }
   return halo;
+}
+
+let bulbHalo: StandardMaterial | undefined;
+/** Holiday bulbs' glows (specs/48-seasons.md#lights-on-houses): the halo's additive glow, seen from both sides. */
+export function bulbGlowMaterial() {
+  if (!bulbHalo) {
+    bulbHalo = haloMaterial().clone() as StandardMaterial;
+    bulbHalo.cull = CULLFACE_NONE;
+    bulbHalo.opacity = 0.9;
+    bulbHalo.update();
+  }
+  return bulbHalo;
 }
 
 let pool: StandardMaterial | undefined;

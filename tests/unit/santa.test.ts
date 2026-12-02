@@ -1,7 +1,8 @@
 // Santa (specs/48-seasons.md#santa).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DeliveryRound, SantaQuest, freshSanta, sanitizeSanta, santaRules } from '../../src/gameplay/santa';
+import { DeliveryRound, SantaQuest, deliveryRounds, freshSanta, nextRound, roundTargets, roundUnlocked, sanitizeSanta, santaRules } from '../../src/gameplay/santa';
+import { hasHolidayLights } from '../../src/world/holiday-lights';
 import { parseMap, type MapJson } from '../../src/world/map';
 import { readTerrain } from './map-files';
 import { Gyro } from '../../src/physics/gyro';
@@ -41,6 +42,16 @@ describe("Santa's rescue", () => {
       expect(q.objective('winter')?.target).toMatchObject({ x: deer.x, z: deer.z });
       expect(q.action(deer, 'winter')?.label).toBe('Lead the reindeer home');
       q.action(deer, 'winter')!.run();
+      // It follows you, and counts once it's home by the sleigh.
+      expect(q.herd.size).toBe(1);
+      expect(q.objective('winter')?.target).toMatchObject({ x: r.crash.x, z: r.crash.z });
+      q.step(0.1, { x: deer.x + 5, z: deer.z, yaw: 0 });
+      const f = [...q.herd.values()][0];
+      expect(f.speed).toBeGreaterThan(0);
+      for (let t = 0; t < 1; t += 0.1) q.step(0.1, { x: deer.x + 5, z: deer.z, yaw: 0 });
+      expect(Math.hypot(f.x - deer.x - 5, f.z - deer.z)).toBeLessThan(12);
+      for (let t = 0; t < 3; t += 0.1) q.step(0.1, { x: r.crash.x, z: r.crash.z, yaw: 0 });
+      expect(q.herd.size).toBe(0);
     }
     expect(q.progress.step).toBe('runners');
     q.action(r.hal, 'winter')!.run();
@@ -64,7 +75,7 @@ describe("Santa's rescue", () => {
   });
 
   it('drops bad saved data', () => {
-    expect(sanitizeSanta({ step: 'sleigh', found: [1, 1, 99, 'x'], best: 400 })).toEqual({ ...freshSanta(), found: [1] });
+    expect(sanitizeSanta({ step: 'sleigh', found: [1, 1, 99, 'x'], best: 400, bests: { millValley: 80, bay: 'x', moon: 5 } })).toEqual({ ...freshSanta(), found: [1], bests: { millValley: 80 } });
     expect(sanitizeSanta('nonsense')).toEqual(freshSanta());
     expect(sanitizeSanta({ step: 'ready' }).found).toHaveLength(8);
   });
@@ -149,5 +160,60 @@ describe('the sleigh in flight (specs/48-seasons.md#the-sleigh)', () => {
     fly(plane, world, 25, { throttle: 0, pitch: -1 });
     expect(plane.crashed).toBe(false);
     expect(-plane.body.velocity.y).toBeLessThan(6);
+  });
+});
+
+describe('the delivery rounds (specs/48-seasons.md#the-delivery-challenge)', () => {
+  const houses = world.buildings.flatMap((b, i) => (hasHolidayLights(b, i) ? [{ x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, base: b.base }] : []));
+
+  it('unlock one after another, each on a bronze in the one before', () => {
+    const p = freshSanta();
+    expect(deliveryRounds.map((r) => r.id)).toEqual(['millValley', 'bay', 'storm']);
+    expect(deliveryRounds.map((r) => roundUnlocked(p, r.id))).toEqual([true, false, false]);
+    expect(nextRound(p).id).toBe('millValley');
+    p.bests.millValley = 55;
+    expect(roundUnlocked(p, 'bay')).toBe(true);
+    // Not gold yet on Mill Valley: that's still the one Santa offers first.
+    expect(nextRound(p).id).toBe('millValley');
+    p.bests.millValley = 92;
+    expect(nextRound(p).id).toBe('bay');
+    p.bests.bay = 95;
+    expect(nextRound(p).id).toBe('storm');
+    p.bests.storm = 91;
+    expect(nextRound(p).id).toBe('millValley');
+  });
+
+  it('pick lit houses in each round’s own towns, spread apart, a different set each time', () => {
+    for (const def of deliveryRounds) {
+      const targets = roundTargets(def, houses, 0);
+      expect(targets.length, def.id).toBe(santaRules.targets);
+      for (const t of targets) expect(def.areas.some((a) => Math.hypot(t.x - a.at.x, t.z - a.at.z) <= a.radius), def.id).toBe(true);
+      for (const a of targets) for (const b of targets) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(100);
+      expect(roundTargets(def, houses, 1)).not.toEqual(targets);
+    }
+    // Strawberry and Belvedere both get houses.
+    const bay = roundTargets(deliveryRounds[1], houses, 0);
+    for (const a of deliveryRounds[1].areas) expect(bay.some((t) => Math.hypot(t.x - a.at.x, t.z - a.at.z) <= a.radius)).toBe(true);
+  });
+
+  it('gives each round its own time, and the storm round its wind', () => {
+    const storm = deliveryRounds.find((r) => r.id === 'storm')!;
+    expect(storm.wind).toBeGreaterThan(8);
+    const round = new DeliveryRound([{ x: 0, z: 0 }], 420);
+    for (let t = 0; t < 400; t += 1) round.step(1, () => 0, { x: 0, z: 0 });
+    expect(round.done).toBe(false);
+  });
+
+  it('keeps each round’s best, and moves the sleigh to Pantoll after the first', () => {
+    const storage = new Memory();
+    const q = new SantaQuest(dry, storage);
+    expect(q.home()).toEqual(q.places.crash);
+    q.finishRound(72, 'millValley');
+    expect(q.progress.bests.millValley).toBe(72);
+    q.finishRound(40, 'millValley');
+    expect(q.progress.bests.millValley).toBe(72);
+    expect(q.home()).toEqual(q.places.pantoll);
+    expect(Math.hypot(q.places.pantoll.x - santaRules.juniper.x, q.places.pantoll.z - santaRules.juniper.z)).toBeLessThan(400);
+    expect(dry(q.places.pantoll.x, q.places.pantoll.z)).toBe(true);
   });
 });

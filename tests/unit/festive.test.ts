@@ -3,9 +3,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { landmarkTrees, parseMap, type MapJson } from '../../src/world/map';
 import { readTerrain } from './map-files';
-import { hasHolidayLights } from '../../src/world/holiday-lights';
+import { addHolidayLights, bulbGlow, hasHolidayLights, holidayRules, litsYard, yardSpiral } from '../../src/world/holiday-lights';
+import { LitWindows } from '../../src/world/lit-windows';
+import { MeshData } from '../../src/world/lowpoly';
+import { decorRules, garlandSpans, wreathSpots } from '../../src/world/decorations';
+import { streetlightSpots } from '../../src/world/street';
 import { holidayShare } from '../../src/gameplay/night-lights';
-import { festiveLights, festiveRules } from '../../src/gameplay/festive';
+import { crowdOpen, crowdRules, festiveLights, festiveRules, festiveSpots } from '../../src/gameplay/festive';
+import { seasonDays } from '../../src/net/town-clock';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
@@ -56,6 +61,59 @@ describe('holiday lights on houses', () => {
   });
 });
 
+describe('each bulb’s glow', () => {
+  it('is a soft disc of the bulb’s color round it, bright in the middle and gone at the rim', () => {
+    const m = new MeshData();
+    bulbGlow(m, 10, 5, 20, 0.4, 0xff3b30, 1, 0);
+    let rim = 0;
+    let center = 0;
+    for (let v = 0; v < m.vertexCount; v++) {
+      const d = Math.hypot(m.positions[v * 3] - 10, m.positions[v * 3 + 1] - 5, m.positions[v * 3 + 2] - 20);
+      expect(d).toBeLessThanOrEqual(0.4 + 1e-6);
+      const bright = m.colors[v * 4] + m.colors[v * 4 + 1] + m.colors[v * 4 + 2];
+      if (d < 1e-6) center = Math.max(center, bright);
+      if (d > 0.39) rim = Math.max(rim, bright);
+    }
+    expect(center).toBeGreaterThan(0);
+    expect(rim).toBe(0);
+  });
+
+  it('hangs round every bulb on a lit house, warm white or the string’s colors', () => {
+    const house = world.buildings.findIndex((b, i) => hasHolidayLights(b, i));
+    const bulbs = new LitWindows(),
+      glows = new LitWindows();
+    addHolidayLights(bulbs, world.buildings[house], house, glows);
+    expect(glows.count).toBe(bulbs.count);
+    // One glow per bulb: a bulb is a box (24 vertices); a glow is one upright disc, kept light for the iPad.
+    const perBulb = 24;
+    const glowsPerBulb = glows.mesh.vertexCount / (bulbs.mesh.vertexCount / perBulb);
+    expect(glowsPerBulb).toBeGreaterThan(10);
+    expect(glowsPerBulb).toBeLessThanOrEqual(60);
+    expect(holidayRules.glow).toBeGreaterThan(holidayRules.bulb);
+  });
+});
+
+describe('lights in the yard', () => {
+  it('wind round the tree of about a third of lit houses, up its crown, switched with the house', () => {
+    const lit = world.buildings.map((_, i) => i).filter((i) => hasHolidayLights(world.buildings[i], i));
+    const share = lit.filter(litsYard).length / lit.length;
+    expect(share).toBeGreaterThan(0.25);
+    expect(share).toBeLessThan(0.45);
+    const tree = { x: 10, y: 5, z: 20, height: 6, crown: 2 };
+    for (const p of yardSpiral(tree)) {
+      expect(p.y).toBeGreaterThan(tree.y + 1);
+      expect(p.y).toBeLessThan(tree.y + tree.height);
+      expect(Math.hypot(p.x - tree.x, p.z - tree.z)).toBeLessThanOrEqual(tree.crown);
+    }
+    const house = lit.find(litsYard)!;
+    const bulbs = new LitWindows(),
+      plain = new LitWindows();
+    addHolidayLights(bulbs, world.buildings[house], house, undefined, tree);
+    addHolidayLights(plain, world.buildings[house], house);
+    expect(bulbs.mesh.vertexCount).toBeGreaterThan(plain.mesh.vertexCount);
+  });
+});
+
 describe('the festive trees', () => {
   it('stand by their spots on level ground, clear of roads and buildings, in winter only', () => {
     for (const t of festiveRules.trees) {
@@ -71,5 +129,70 @@ describe('the festive trees', () => {
     expect(festiveLights('winter', 13)).toEqual({ trees: true, lit: false });
     expect(festiveLights('winter', 18)).toEqual({ trees: true, lit: true });
     expect(festiveLights('winter', 2)).toEqual({ trees: true, lit: false });
+  });
+});
+
+describe('the crowds round the trees', () => {
+  const sunset = seasonDays.winter.sunset;
+  it('gather from sunset until 2½ hours after, in winter only', () => {
+    expect(crowdOpen('winter', sunset + 0.1)).toBe(true);
+    expect(crowdOpen('winter', sunset + 2.4)).toBe(true);
+    expect(crowdOpen('winter', sunset + 2.6)).toBe(false);
+    expect(crowdOpen('winter', 12)).toBe(false);
+    expect(crowdOpen('summer', sunset + 1)).toBe(false);
+  });
+
+  it('stand in loose rings round each tree on open ground, facing it, with four carolers at Mill Valley’s', () => {
+    const { spots, places } = festiveSpots(world);
+    expect(places).toHaveLength(festiveRules.trees.length);
+    for (const t of festiveRules.trees) {
+      const round = spots.filter((s) => Math.hypot(s.x - t.at.x, s.z - t.at.z) < 15);
+      // Each spot holds a pair: 20–30 people a tree.
+      expect(round.length * 2, t.name).toBeGreaterThanOrEqual(20);
+      expect(round.length * 2, t.name).toBeLessThanOrEqual(32);
+      for (const s of round) {
+        const d = Math.hypot(s.x - t.at.x, s.z - t.at.z);
+        expect(d).toBeGreaterThanOrEqual(crowdRules.near);
+        expect(world.buildingNear(s.x, s.z, 1.5)).toBe(false);
+        expect(world.roadAt(s.x, s.z)).toBeFalsy();
+        // Facing the tree, within 60°: forward is (−sin, −cos).
+        const fx = -Math.sin(s.yaw),
+          fz = -Math.cos(s.yaw);
+        expect((fx * (t.at.x - s.x) + fz * (t.at.z - s.z)) / d).toBeGreaterThan(0.5);
+        expect(s.stand).toBe(true);
+      }
+    }
+    const carolers = spots.filter((s) => s.carol);
+    expect(carolers).toHaveLength(2);
+    for (const c of carolers) expect(Math.hypot(c.x - festiveRules.trees[0].at.x, c.z - festiveRules.trees[0].at.z)).toBeLessThan(15);
+  });
+});
+
+describe('decorations downtown (specs/48-seasons.md#decorations)', () => {
+  const inTown = (p: { x: number; z: number }) => decorRules.towns.some((t) => Math.hypot(p.x - t.at.x, p.z - t.at.z) <= t.radius);
+
+  it('hang a wreath on every streetlight downtown in both towns, and none elsewhere', () => {
+    const lights = streetlightSpots(world);
+    const wreaths = wreathSpots(lights);
+    expect(wreaths.length).toBe(lights.filter(inTown).length);
+    for (const t of decorRules.towns) expect(wreaths.some((w) => Math.hypot(w.x - t.at.x, w.z - t.at.z) <= t.radius), t.name).toBe(true);
+    for (const w of wreaths) expect(inTown(w)).toBe(true);
+  });
+
+  it('string garlands along shopfronts facing the street, on commercial buildings downtown', () => {
+    const spans = garlandSpans(world);
+    expect(spans.length).toBeGreaterThan(10);
+    for (const t of decorRules.towns) expect(spans.some((s) => inTown(s.a) && Math.hypot(s.a.x - t.at.x, s.a.z - t.at.z) <= t.radius), t.name).toBe(true);
+    for (const s of spans) {
+      const b = world.buildings[s.building];
+      expect(b.type).toBe('commercial');
+      expect(inTown(s.a)).toBe(true);
+      expect(Math.hypot(s.b.x - s.a.x, s.b.z - s.a.z)).toBeGreaterThanOrEqual(decorRules.shortest);
+      // Hung below the eaves, facing out toward a street.
+      expect(s.y).toBeLessThan(b.top);
+      expect(s.y).toBeGreaterThan(b.base + 2);
+      const mid = { x: (s.a.x + s.b.x) / 2 + s.out.x * 4, z: (s.a.z + s.b.z) / 2 + s.out.z * 4 };
+      expect(world.buildingNear(mid.x, mid.z, 0)).toBe(false);
+    }
   });
 });

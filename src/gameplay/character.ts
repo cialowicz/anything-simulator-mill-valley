@@ -11,6 +11,8 @@ export const bags = ['none', 'backpack'] as const satisfies readonly NonNullable
 export const camos = ['none', 'woodland', 'desert', 'snow'] as const satisfies readonly NonNullable<PersonLook['camo']>[];
 /** Army boots, belt and helmet: each worn or not (specs/16-character.md#army-gear). */
 export const armyKinds = ['none', 'army'] as const;
+/** Footwear: shoes, army boots, or snowshoes (specs/48-seasons.md#clothes) worn in any season. */
+export const bootKinds = ['none', 'army', 'snowshoes'] as const satisfies readonly NonNullable<PersonLook['boots']>[];
 export const nvgKinds = ['none', 'goggles'] as const satisfies readonly NonNullable<PersonLook['nvg']>[];
 export const beards = ['none', 'stubble', 'mustache', 'full'] as const;
 export const glassesKinds = ['none', 'round', 'square', 'sunglasses'] as const;
@@ -82,7 +84,7 @@ export function sanitizeHero(raw: unknown): Hero {
       bag: choice(l.bag, bags, d.bag),
       jacket: choice(l.jacket, palettes.jacket, d.jacket),
       camo: choice(l.camo, camos, d.camo),
-      boots: choice(l.boots, armyKinds, d.boots),
+      boots: choice(l.boots, bootKinds, d.boots),
       belt: choice(l.belt, armyKinds, d.belt),
       helmet: choice(l.helmet, armyKinds, d.helmet),
       nvg: choice(l.nvg, nvgKinds, d.nvg),

@@ -31,6 +31,7 @@ Three bicycles and four motorcycles join the fleet. You ride them like cars, wit
 - Your character sits on the saddle and holds the bars. On a bicycle the legs pedal at a rate set by the speed. On a motorcycle the feet rest on the pegs: forward on the cruiser, back and tucked on the sport bike.
 - E gets off at any speed, as in a car. Fast bail-outs tumble and hurt the same way.
 - Motorcycles have a single-cylinder thump (scooter, dirt bike) or a twin (sport bike, cruiser). Bicycles have no engine.
+- The dirt bike plays a recorded dirt bike (orationstudios, Pixabay) over its modeled single: running sped up with the revs, kicked into life as you get on and winding down as you get off. The snowmobile shares it ([specs/48-seasons.md](48-seasons.md#sound)).
 
 - You can [shoot the pistol one-handed](18-weapons.md#while-riding) while you ride.
 

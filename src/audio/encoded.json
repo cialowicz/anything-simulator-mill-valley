@@ -43,6 +43,28 @@
       "pad": 0,
       "gain": 0.948
     },
+    "bells-shake-1.mp3": {
+      "length": 30870,
+      "pad": 0,
+      "gain": 1.025
+    },
+    "bells-shake-2.mp3": {
+      "length": 30870,
+      "pad": 0
+    },
+    "bells-shake-3.mp3": {
+      "length": 30870,
+      "pad": 0,
+      "gain": 0.82
+    },
+    "bike-start-1.mp3": {
+      "length": 42998,
+      "pad": 0
+    },
+    "bike-stop-1.mp3": {
+      "length": 42998,
+      "pad": 0
+    },
     "blast-1.mp3": {
       "length": 42998,
       "pad": 0,
@@ -138,6 +160,10 @@
       "length": 30870,
       "pad": 0,
       "gain": 1.272
+    },
+    "crowd-cheer-1.mp3": {
+      "length": 42998,
+      "pad": 0
     },
     "debris-1.mp3": {
       "length": 35280,
@@ -347,6 +373,37 @@
       "pad": 0,
       "gain": 0.924
     },
+    "ice-break-1.mp3": {
+      "length": 42998,
+      "pad": 0
+    },
+    "ice-crack-1.mp3": {
+      "length": 33075,
+      "pad": 0
+    },
+    "ice-crack-2.mp3": {
+      "length": 28665,
+      "pad": 0,
+      "gain": 1.094
+    },
+    "ice-crack-3.mp3": {
+      "length": 33075,
+      "pad": 0,
+      "gain": 0.58
+    },
+    "ice-creak-1.mp3": {
+      "length": 41895,
+      "pad": 0
+    },
+    "ice-creak-2.mp3": {
+      "length": 41895,
+      "pad": 0
+    },
+    "ice-creak-3.mp3": {
+      "length": 41895,
+      "pad": 0,
+      "gain": 0.803
+    },
     "land-1.mp3": {
       "length": 13230,
       "pad": 0
@@ -393,6 +450,10 @@
       "length": 132300,
       "pad": 2048
     },
+    "loop-amb-crowd-murmur.mp3": {
+      "length": 220500,
+      "pad": 2048
+    },
     "loop-amb-surf.mp3": {
       "length": 264600,
       "pad": 2048
@@ -405,8 +466,20 @@
       "length": 176400,
       "pad": 2048
     },
+    "loop-bells-run.mp3": {
+      "length": 66150,
+      "pad": 2048
+    },
+    "loop-bells-trot.mp3": {
+      "length": 66150,
+      "pad": 2048
+    },
     "loop-diesel.mp3": {
       "length": 41366,
+      "pad": 2048
+    },
+    "loop-dirt-bike.mp3": {
+      "length": 66150,
       "pad": 2048
     },
     "loop-fire.mp3": {
@@ -425,8 +498,24 @@
       "length": 80483,
       "pad": 2048
     },
+    "loop-plow-scrape.mp3": {
+      "length": 66150,
+      "pad": 2048
+    },
     "loop-rotor.mp3": {
       "length": 43527,
+      "pad": 2048
+    },
+    "loop-skate-glide.mp3": {
+      "length": 66150,
+      "pad": 2048
+    },
+    "loop-ski-glide.mp3": {
+      "length": 66150,
+      "pad": 2048
+    },
+    "loop-tires-snow.mp3": {
+      "length": 66150,
       "pad": 2048
     },
     "loop-turbine.mp3": {
@@ -459,9 +548,85 @@
       "pad": 0,
       "gain": 1.025
     },
+    "plow-clunk-1.mp3": {
+      "length": 17640,
+      "pad": 0,
+      "gain": 1.046
+    },
+    "plow-clunk-2.mp3": {
+      "length": 17640,
+      "pad": 0,
+      "gain": 0.956
+    },
+    "present-drop-1.mp3": {
+      "length": 11025,
+      "pad": 0,
+      "gain": 0.974
+    },
+    "present-drop-2.mp3": {
+      "length": 11025,
+      "pad": 0,
+      "gain": 1.021
+    },
+    "present-drop-3.mp3": {
+      "length": 11025,
+      "pad": 0
+    },
+    "present-land-1.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 1.127
+    },
+    "present-land-2.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 0.887
+    },
+    "present-land-3.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 0.846
+    },
+    "present-land-4.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 1.22
+    },
     "pump-1.mp3": {
       "length": 20800,
       "pad": 0
+    },
+    "reindeer-1.mp3": {
+      "length": 19845,
+      "pad": 0
+    },
+    "reindeer-2.mp3": {
+      "length": 21570,
+      "pad": 0,
+      "gain": 0.979
+    },
+    "reindeer-3.mp3": {
+      "length": 18375,
+      "pad": 0
+    },
+    "reindeer-4.mp3": {
+      "length": 19845,
+      "pad": 0,
+      "gain": 1.031
+    },
+    "reindeer-5.mp3": {
+      "length": 19845,
+      "pad": 0
+    },
+    "reindeer-6.mp3": {
+      "length": 19845,
+      "pad": 0,
+      "gain": 1.068
+    },
+    "reindeer-7.mp3": {
+      "length": 19845,
+      "pad": 0,
+      "gain": 1.12
     },
     "reload-1.mp3": {
       "length": 43200,
@@ -507,6 +672,20 @@
       "pad": 0,
       "gain": 1.016
     },
+    "santa-laugh-1.mp3": {
+      "length": 38588,
+      "pad": 0,
+      "gain": 0.665
+    },
+    "santa-laugh-2.mp3": {
+      "length": 42998,
+      "pad": 0,
+      "gain": 1.191
+    },
+    "santa-laugh-3.mp3": {
+      "length": 28665,
+      "pad": 0
+    },
     "shell-boom-1.mp3": {
       "length": 39690,
       "pad": 0,
@@ -526,6 +705,48 @@
       "length": 41600,
       "pad": 0,
       "gain": 1.024
+    },
+    "skate-push-1.mp3": {
+      "length": 13230,
+      "pad": 0,
+      "gain": 0.822
+    },
+    "skate-push-2.mp3": {
+      "length": 13230,
+      "pad": 0,
+      "gain": 1.036
+    },
+    "skate-push-3.mp3": {
+      "length": 13230,
+      "pad": 0
+    },
+    "skate-push-4.mp3": {
+      "length": 13230,
+      "pad": 0
+    },
+    "skate-stop-1.mp3": {
+      "length": 22050,
+      "pad": 0,
+      "gain": 0.802
+    },
+    "skate-stop-2.mp3": {
+      "length": 22050,
+      "pad": 0,
+      "gain": 1.247
+    },
+    "ski-turn-1.mp3": {
+      "length": 26460,
+      "pad": 0,
+      "gain": 0.94
+    },
+    "ski-turn-2.mp3": {
+      "length": 26460,
+      "pad": 0,
+      "gain": 1.012
+    },
+    "ski-turn-3.mp3": {
+      "length": 26460,
+      "pad": 0
     },
     "slime-1.mp3": {
       "length": 9702,
@@ -566,6 +787,36 @@
       "length": 9923,
       "pad": 0,
       "gain": 1.097
+    },
+    "snowshoe-1.mp3": {
+      "length": 9923,
+      "pad": 0,
+      "gain": 0.848
+    },
+    "snowshoe-2.mp3": {
+      "length": 9923,
+      "pad": 0,
+      "gain": 1.488
+    },
+    "snowshoe-3.mp3": {
+      "length": 9923,
+      "pad": 0,
+      "gain": 0.98
+    },
+    "snowshoe-4.mp3": {
+      "length": 9923,
+      "pad": 0,
+      "gain": 1.02
+    },
+    "song-carol-1.mp3": {
+      "length": 610089,
+      "pad": 0,
+      "gain": 1.022
+    },
+    "song-carol-2.mp3": {
+      "length": 815850,
+      "pad": 0,
+      "gain": 0.979
     },
     "splash-1.mp3": {
       "length": 33075,
@@ -636,6 +887,110 @@
       "length": 5733,
       "pad": 0,
       "gain": 1.08
+    },
+    "step-ice-1.mp3": {
+      "length": 6615,
+      "pad": 0
+    },
+    "step-ice-2.mp3": {
+      "length": 6615,
+      "pad": 0
+    },
+    "step-ice-3.mp3": {
+      "length": 6615,
+      "pad": 0,
+      "gain": 0.987
+    },
+    "step-ice-4.mp3": {
+      "length": 6615,
+      "pad": 0,
+      "gain": 1.145
+    },
+    "step-packed-1.mp3": {
+      "length": 7717,
+      "pad": 0
+    },
+    "step-packed-2.mp3": {
+      "length": 7717,
+      "pad": 0,
+      "gain": 0.876
+    },
+    "step-packed-3.mp3": {
+      "length": 7717,
+      "pad": 0
+    },
+    "step-packed-4.mp3": {
+      "length": 7717,
+      "pad": 0,
+      "gain": 0.813
+    },
+    "step-packed-5.mp3": {
+      "length": 7717,
+      "pad": 0,
+      "gain": 1.023
+    },
+    "step-packed-6.mp3": {
+      "length": 7717,
+      "pad": 0,
+      "gain": 1.197
+    },
+    "step-snow-1.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 0.807
+    },
+    "step-snow-2.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 1.802
+    },
+    "step-snow-3.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 1.28
+    },
+    "step-snow-4.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 1.074
+    },
+    "step-snow-5.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 0.931
+    },
+    "step-snow-6.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 0.879
+    },
+    "step-snow-run-1.mp3": {
+      "length": 7056,
+      "pad": 0,
+      "gain": 1.07
+    },
+    "step-snow-run-2.mp3": {
+      "length": 7056,
+      "pad": 0,
+      "gain": 0.847
+    },
+    "step-snow-run-3.mp3": {
+      "length": 7056,
+      "pad": 0,
+      "gain": 1.096
+    },
+    "step-snow-run-4.mp3": {
+      "length": 7056,
+      "pad": 0
+    },
+    "step-snow-run-5.mp3": {
+      "length": 7056,
+      "pad": 0
+    },
+    "step-snow-run-6.mp3": {
+      "length": 7056,
+      "pad": 0,
+      "gain": 0.91
     },
     "step-soft-1.mp3": {
       "length": 7717,

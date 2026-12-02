@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Gearbox, ambienceFor, attenuate, cabinOf, openAir, boatRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
+import { Gearbox, winterMix, ambienceFor, attenuate, cabinOf, openAir, boatRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 
 const car: SoundState = { ...silentState, mode: 'car', speed: 10, throttle: 1, rpm: 3000, engine: engines.four };
@@ -635,3 +635,57 @@ describe('a fire', () => {
   });
 });
 
+
+describe("winter's loops (specs/48-seasons.md#sound)", () => {
+  const foot = { ...silentState, mode: 'foot' as const };
+  it('hiss under skis and skates by speed, and nothing standing or in summer', () => {
+    expect(winterMix(foot)).toEqual({});
+    const slow = winterMix({ ...foot, winter: { stance: { gear: 'skis', speed: 4, scrub: 0 } } });
+    const fast = winterMix({ ...foot, winter: { stance: { gear: 'skis', speed: 15, scrub: 0 } } });
+    expect(fast.skiGlide!.gain).toBeGreaterThan(slow.skiGlide!.gain);
+    expect(fast.skiGlide!.rate).toBeGreaterThan(slow.skiGlide!.rate);
+    expect(winterMix({ ...foot, winter: { stance: { gear: 'skis', speed: 0.1, scrub: 0 } } }).skiGlide?.gain ?? 0).toBe(0);
+    expect(winterMix({ ...foot, winter: { stance: { gear: 'skates', speed: 6, scrub: 0 } } }).skateGlide!.gain).toBeGreaterThan(0);
+  });
+
+  it('crunch under your tires in snow, louder the faster, and the plow scrapes while it clears', () => {
+    const car = { ...silentState, mode: 'car' as const, speed: 10 };
+    expect(winterMix({ ...car, winter: { snow: { condition: 'packed', depth: 0.1 } } }).tiresSnow!.gain).toBeGreaterThan(0);
+    expect(winterMix({ ...car, winter: { snow: null } }).tiresSnow?.gain ?? 0).toBe(0);
+    expect(winterMix({ ...car, speed: 20, winter: { snow: { condition: 'packed', depth: 0.1 } } }).tiresSnow!.gain).toBeGreaterThan(winterMix({ ...car, winter: { snow: { condition: 'packed', depth: 0.1 } } }).tiresSnow!.gain);
+    expect(winterMix({ ...car, winter: { plowing: 1 } }).plowScrape!.gain).toBeGreaterThan(0);
+  });
+
+  it('ring the sleigh bells faster as the reindeer run harder, and murmur round the crowds', () => {
+    const sleigh = { ...silentState, mode: 'plane' as const, plane: 'sleigh' as const, speed: 20 };
+    expect(winterMix({ ...sleigh, throttle: 1 }).bellsRun!.rate).toBeGreaterThan(winterMix({ ...sleigh, throttle: 0.2 }).bellsRun!.rate);
+    expect(winterMix({ ...foot, winter: { crowd: 0.8 } }).crowdMurmur!.gain).toBeGreaterThan(winterMix({ ...foot, winter: { crowd: 0.2 } }).crowdMurmur!.gain);
+  });
+});
+
+describe('the dirt bike and the snowmobile (a recorded single)', () => {
+  it('share the dirt bike’s recorded engine, sped up with the revs over the model, and the plow runs a truck’s diesel', () => {
+    expect(engineForStyle('dirtBike')).toBe(engines.single);
+    expect(engineForStyle('snowmobile')).toBe(engines.single);
+    expect(engineForStyle('plow')).toBe(engines.diesel);
+    const bike = { ...silentState, mode: 'car' as const, engine: engines.single, speed: 8 };
+    const idle = mixFor({ ...bike, rpm: engines.single.idle, throttle: 0 });
+    const high = mixFor({ ...bike, rpm: engines.single.redline * 0.9, throttle: 1 });
+    expect(idle.loops.dirtBike.gain).toBeGreaterThan(0);
+    expect(high.loops.dirtBike.rate).toBeGreaterThan(idle.loops.dirtBike.rate * 1.4);
+    expect(high.loops.dirtBike.gain).toBeGreaterThan(idle.loops.dirtBike.gain);
+    // The recording carries most of it; the model keeps the pitch exact underneath.
+    expect(high.engine.recorded).toBeGreaterThan(0.5);
+    expect(mixFor({ ...bike, engine: engines.four, rpm: 3000 }).loops.dirtBike.gain).toBe(0);
+  });
+});
+
+describe("winter's reindeer bells", () => {
+  it('jingle while reindeer trot after you, louder the more of them and the faster', () => {
+    const foot = { ...silentState, mode: 'foot' as const };
+    expect(winterMix({ ...foot, winter: { reindeer: 0 } }).bellsTrot?.gain ?? 0).toBe(0);
+    const one = winterMix({ ...foot, winter: { reindeer: 0.3 } }).bellsTrot!;
+    const all = winterMix({ ...foot, winter: { reindeer: 1 } }).bellsTrot!;
+    expect(all.gain).toBeGreaterThan(one.gain);
+  });
+});

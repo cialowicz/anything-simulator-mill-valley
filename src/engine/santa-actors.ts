@@ -29,6 +29,8 @@ export class SantaRenderer {
   private root: Entity | null = null;
   private people = new Map<string, { actor: PersonActor; height: number }>();
   private deer: Entity[] = [];
+  /** Seconds drawn, for the reindeer's gallop. */
+  private time = 0;
   private crashed: Entity | null = null;
   private presents: Entity[] = [];
   private stars: Entity[] = [];
@@ -85,19 +87,32 @@ export class SantaRenderer {
     const { juniper, crash, hal } = q.places;
     this.stand('juniper', dt, juniper.x, juniper.z, eye.x, eye.z);
     this.stand('hal', dt, hal.x, hal.z, eye.x, eye.z);
-    // Santa by his sleigh once you've found him; stuck in the snow before.
-    this.stand('santa', dt, crash.x + 3, crash.z + 2, eye.x, eye.z);
+    // Santa by his sleigh once you've found him (at Pantoll after the first round); stuck in the snow before.
+    const home = q.home();
+    this.stand('santa', dt, home.x + 3, home.z + 2, eye.x, eye.z);
     if (q.progress.step === 'meet' || q.progress.step === 'santa') this.people.get('santa')!.actor.root.setLocalPosition(crash.x + 3, this.world.terrain.heightAt(crash.x + 3, crash.z + 2) - 0.6, crash.z + 2);
     // The reindeer: out where they bolted, or home in a row by the sleigh.
-    const home = q.progress.found;
+    const found = q.progress.found;
+    this.time += dt;
     q.spots.forEach((p, i) => {
       const e = this.deer[i];
-      const at = home.includes(i) ? { x: crash.x - 6 + (i % 2) * 1.2, z: crash.z - 4 - Math.floor(i / 2) * 2.2 } : p;
-      e.enabled = !(sleighOut && home.includes(i));
+      // Following you: galloping along behind, bounding with each stride.
+      const f = q.herd.get(i);
+      if (f) {
+        const pace = Math.min(1, f.speed / 6);
+        const stride = this.time * (4 + f.speed * 0.6) + i;
+        e.enabled = true;
+        e.setPosition(f.x, this.world.terrain.heightAt(f.x, f.z) + Math.abs(Math.sin(stride)) * 0.35 * pace, f.z);
+        // Facing its heading (the model faces −z), rocking fore and aft.
+        e.setEulerAngles(Math.sin(stride * 2) * 8 * pace, (f.yaw * 180) / Math.PI, 0);
+        return;
+      }
+      const at = found.includes(i) ? { x: home.x - 6 + (i % 2) * 1.2, z: home.z - 4 - Math.floor(i / 2) * 2.2 } : p;
+      e.enabled = !(sleighOut && found.includes(i));
       e.setPosition(at.x, this.world.terrain.heightAt(at.x, at.z), at.z);
       e.setEulerAngles(0, (i * 47) % 360, 0);
     });
-    this.crashed!.enabled = !sleighOut;
+    this.crashed!.enabled = !sleighOut && q.progress.rounds === 0;
     this.drawRound(round);
   }
 

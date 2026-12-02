@@ -6,15 +6,17 @@
 - the snow share and the snow drawn on the ground, roofs, trees and roads
 - grip by condition and tires, deep snow's drag, and walking in snow
 - no brush fires in winter, and Lytton Square's three redwoods (in both seasons)
-- winter's synthesized sounds: hail, the wind, the snowy hush, and footsteps in snow and on ice (made from noise until the recordings come)
+- winter's sounds: hail, the wind and the snowy hush synthesized; 21 recordings (footsteps, skis, skates, ice, the plow, sleigh bells, Santa, presents, the crowd) loaded only in winter; handbells by the carolers
 - the ice on Richardson Bay: solid, thin at its edge, breaking under heavy things, drawn by the bay's water shader
 - skating, slipping on ice on foot, and racks of skates and snowshoes, with rows on the Activities tab
 - snow tires and chains in the garage, and snow camo
 - snowmobiles
 - snow on the roads by its rule, drawn and felt alike, the snowplow clearing them, and traffic driving for the conditions
-- skiing on the skis from the launches' racks
-- the festive trees, lights on Lytton Square's redwoods, and holiday lights on houses
-- Santa's rescue, the sleigh and the delivery round
+- skiing on the skis from the launches' racks, steered with A/D, a snowplow on S, climbing uphill, the gear drawn on you and snow spraying in turns
+- snow thrown up by wheels, tracks, skis and the plow; snow banks beside plowed swaths; snow tires and chains drawn
+- in the shared town: plowed streets, the snowmobiles, plow and sleigh, and skis, skates and snowshoes on others
+- the festive trees with crowds and carolers, lights on Lytton Square's redwoods, holiday lights on houses and yard trees (each bulb glowing), wreaths and garlands downtown
+- Santa's rescue (the reindeer following you home), the sleigh and three delivery rounds
 
 The game gets a second season: **winter**. Everything that exists today is **summer**, and summer stays exactly as it is. Winter covers Marin in snow, deep on Mt. Tamalpais and a dusting downtown. It freezes Richardson Bay from its mouth up to Mill Valley, and the creeks, makes the roads slippery, decorates Mill Valley and Tiburon, and brings snowmobiles, skis, skates, snowshoes, a snowplow and Santa.
 
@@ -79,6 +81,7 @@ Winter has its own kinds in place of summer's:
 - **Hail** falls as small white pellets that bounce off the ground, roofs and cars, and lie for a while as a thin white skin that makes roads slick ([slush](#grip)). Gusts push on cars and aircraft as the island story's storm does (`storm.ts` gusts).
 - **Weather kinds gain a `falls` field** (`none | rain | snow | hail`) next to `wind`, `rain` and `haze`, and amounts `snow` and `hail` beside `rain`. Summer's table is unchanged and its kinds fall rain. The weather's own `falls` is whichever falls hardest at the moment.
 - **The island story's storm** brings hail instead of rain in winter.
+- **The horizon fades** into the sky in every season, more in winter's haze and falling snow ([specs/35-graphics.md](35-graphics.md#distance-haze)), so fogged land melts into the sky instead of meeting it in a hard horizontal line.
 
 ## The snow layer
 
@@ -127,6 +130,7 @@ Snow is drawn by shaders. There is no new geometry.
 - **Summer draws exactly as before:** with no town snow the blend returns the surface's color untouched.
 - **Ice must be seen before it's felt.** Icy road is darker and glossier than wet road. Under headlights and streetlights it glints, and at the edge of an icy patch there's a visible line of frost. Your HUD's surface label says "Icy pavement".
 - **Footprints and tire tracks** show behind you in snow deeper than 5 cm, as short-lived dark marks. They're cosmetic and local only.
+- **Snow thrown up** (`snowDebris` and `skiSpray` in `src/gameplay/graphics.ts`, drawn by `SurfaceEffects`): wheels driving faster than 4 m/s through snow deeper than 2 cm throw a fan of white powder and clumps behind them, most in powder, less on packed snow and slush, none off ice. A snowmobile's track throws a rooster tail (2.2× as much, higher). The snowplow's blade throws the snow it clears off to its right in an arc. Skis spray as they scrub (above).
 
 ### Graphics levels
 
@@ -217,7 +221,7 @@ Grip today is a table by surface (pavement, dirt, grass, sand, mud, water: `src/
 - **Snow camo** joins the character creator's camo choices (`camos` in `src/gameplay/character.ts`): white with grey and pale blue blotches.
 - **Winter wear** for the character: the creator already has a jacket top and a beanie, so winter adds none of its own.
 - **Townspeople** wear coats in winter, half of them beanies (no scarves yet). Their look is picked as now, with a winter layer over it: the same people in coats and long trousers. Their voices stay their summer look's. Officers keep their uniform.
-- **Snowshoes** come from racks at **Pantoll** (about −4973, 310) and **Mountain Home** (about −2524, −395). They're worn like skates.
+- **Snowshoes** come from racks at **Pantoll** (about −4973, 310) and **Mountain Home** (about −2524, −395). They're worn like skates. They're also a choice of footwear in the character creator (**Boots**: Shoes, Army boots, Snowshoes), worn in any season and working just like the racks' in snow.
 
 ## Cars in winter
 
@@ -227,7 +231,7 @@ Grip today is a table by surface (pavement, dirt, grass, sand, mud, water: `src/
 - It's saved with your car (`CarChoice` in `src/gameplay/your-car.ts`). In summer the choice is kept but has no effect, except that chains still cap the speed.
 - In the garage it's a Tires row (Standard, Snow tires, "Chains (50 km/h top)"), shown only for cars that take them (`takesTires` in `src/gameplay/your-car.ts`).
 - Above 50 km/h on chains the engine stops pushing, so the car settles at the cap.
-- Snow tires have a chunkier tread. Chains show as a mesh over the tires. *(Not drawn yet.)*
+- Snow tires have a chunkier tread: dark blocks round it. Chains show as steel cross links over the tread, joined by a chain down each side (`tireDressModel` in `src/world/models/winter.ts`), on any car, yours or not, fitted with them.
 
 ### Snowmobiles
 
@@ -238,13 +242,13 @@ Grip today is a table by surface (pavement, dirt, grass, sand, mud, water: `src/
   - On bare ground or pavement it scrapes along at no more than 6 m/s, grinding. *(Sparks not drawn yet.)*
   - It floats on powder (no belly drag or powder drag at any depth). It runs on snow tires' grip, and its track drives its whole length with 1.6 times a car tire's bite, so it reaches 25 m/s over 60 cm of powder.
   - A safety flag on a whip stands off the back, 1.75 m up. The passenger sits behind the rider.
-- **Sound:** a modeled two-stroke engine, made by the engine DSP like the other engines, so it needs no recording.
+- **Sound:** the dirt bike's recorded single over the modeled one, kicked into life and winding down with it ([sound](#sound)).
 - **Where:**
   - two at **East Peak**'s parking lot
   - two at **Pantoll**
   - one at **Bayfront Park**, for the ice
   
-  They're parked beside the road at each place (Bayfront Park has none near, so on the open ground), appear only in winter (not in the shared town yet), and go when summer comes unless you're on one.
+  They're parked beside the road at each place (Bayfront Park has none near, so on the open ground), appear only in winter, and go when summer comes unless you're on one. In the shared town every device parks the same ones, so the server's claims move them like any town vehicle; the plow and Santa's sleigh too.
 
 ## Snow on the roads
 
@@ -255,12 +259,12 @@ Roads have a **state** on top of the snow under them:
 - **Black ice.**
   - Packed snow and slush turn to ice from 21:00 to 9:00 wherever the road is shaded by the low sun (north-facing, or under trees; beside tall buildings isn't worked out). By day snow in the shade stays slush.
   - Bridge decks always freeze at night. *(Felt, not yet drawn: the shader can't tell a deck.)*
-- **Plowed.** A plowed road is wet pavement with snow banked on both sides. It stays clear until it snows again, then refills from that time.
+- **Plowed.** A plowed road is wet pavement with snow banked on both sides. It stays clear until it snows again, then refills from that time. As built the banks are drawn, not modeled: the road cells beside a plowed swath are bright, freshly piled white (the road shader looks one cell each way in the plowed texture), and the blade throws snow off to its right as it goes.
 - **Slush.** Low roads with a snow share under 0.15 turn to slush by day and drain to wet pavement after 2 hours without snow.
 
 Road state lives in 5 m road cells (`src/gameplay/snow-roads.ts`). The rule is worked out wherever it's needed, from the cell (its snow share, shade, deck, road class) and the weather (the town's snow, how hard it falls, hours since it last did, the hour), by the physics on the CPU and by the road shader on the GPU alike. Only cells that differ from the rule are stored: plowed cells, with when they were plowed. A plowed cell is wet pavement until snow falls again, then fills with what's fallen since (`Weather.snowfall`). The shader reads the plowed cells from a 512 × 512-cell texture (2.56 km) around the camera, redrawn when they change or each game minute. Cells your own car packs aren't kept: the rule packs every road soon after snow stops anyway.
 
-In multiplayer the server should own that list: plowing sends the cells it clears, the server applies and relays them, and a joiner gets the whole list (`PlowedRoads.take`). It's a new message, because `SharedState` sends everything on every change and suits a handful of values, not thousands of cells. *(Not built yet: in the shared town each player's plowing is their own.)* It isn't saved: a reload starts with the rule.
+In multiplayer the server should own that list: plowing sends the cells it clears, the server applies and relays them, and a joiner gets the whole list (`PlowedRoads.take`). It's a new message, because `SharedState` sends everything on every change and suits a handful of values, not thousands of cells. As built it shares the blade's strokes rather than cells: the plowing device sends a stroke for every 4 m of blade travel (from, to, and the game hour), batched once a second (`plow`, at most 40 strokes); the server keeps strokes within 60 m of where it has the plower (20,000 at most), passes them on to everyone else (`plowed`), and sends them all to a joiner; each device clears the cells from the strokes with the same rule. It isn't saved: a reload starts with the rule.
 
 ### Traffic and townspeople
 
@@ -279,12 +283,15 @@ In multiplayer the server should own that list: plowing sends the cells it clear
   
   Snowshoe racks stand at Pantoll and Mountain Home. Skis are worn like the jet pack: **E** at the rack, **G** to set them down, and 400 m away sends them back.
 - **On skis** (`ski` in `src/gameplay/winter-gear.ts`):
-  - Gravity carries you down the slope. You glide on snow deeper than 5 cm (or ice) with little friction (0.04 of your weight, plus air drag).
-  - **A**/**D** carve, and the skis bring your way round to where you face.
-  - **S** snowplows to slow and stop (3.5 m/s²).
-  - **W** skates and poles on the flat, up to 4 m/s.
-  - **Space** jumps as on foot; a hard landing hurts as on foot.
+  - Gravity carries you down the slope, along the way the skis point. You glide on snow deeper than 5 cm (or ice) with little friction (0.04 of your weight, plus air drag).
+  - **A**/**D** steer the skis (100°/s); the mouse turns them too, as it turns you on foot. The edges hold: speed across the skis is taken out quickly (5/s), 40% of it carried round into the new way and the rest scrubbed into the snow. So every turn costs speed, the harder the more, a held turn drags a little more (0.2 × speed), and turning the skis across your way is a hockey stop. Across the slope the edges hold you and you hardly move.
+  - **S** is the snowplow ("pizza"): tips together, tails apart, braking 3 m/s² plus 0.35 × speed, so it stops you on a moderate slope and holds you to about 4–5 m/s on a 30° one.
+  - **W** poles you along the flat, up to 4 m/s. Pointing uphill, **W** climbs at a walk: you scoot up a gentle slope (under 10°, 2.2 m/s), herringbone up a steeper one (a reverse snowplow, tips out, 1.3 m/s, up to 25°), and sidestep beyond (0.5 m/s). Pointing uphill you never slide back: slowed to a stop, the skis hold you there.
+  - **Space** jumps as on foot, and you carry your speed through the air (off a lip as well); a hard landing hurts as on foot.
   - On bare ground the skis scrape and stop you quickly (6 m/s²).
+  - **The body** poses on the skis rather than striding: knees bent and leaning forward with a pole in each hand, rolling into turns, the wedge in a snowplow, a diagonal stride with pole plants scooting uphill, tips out stepping up a herringbone, both poles together on the flat. The skis lie along the slope and turn with each leg. Skates and snowshoes show on your feet too, and skating has its own low stride and a braced hockey stop.
+  - **Snow sprays** off the skis as they scrub, thrown out to the outside of the turn, more the harder the turn or the snowplow; skates throw shaved ice when they stop.
+  - The HUD says what you're doing: skiing, schussing, carving, snowplow, scooting uphill, herringbone climb, sidestepping up.
   - Trees, rocks and walls are solid: you slide along what you meet, keeping only your speed along it. Stopped by one from over 8 m/s (on skis or skates) you tumble.
 - **The runs** are traced down from each launch (`traceRun` in `src/gameplay/skiing.ts`): steepest descent over the terrain, held to slopes of 8–35°, threading 1.5 m clear of trunks and bushes (Tam's woods are dense) and 1.5 m of buildings, crossing roads, and ending where nothing is left within 80° of straight down or the snow thins (under 3 cm at the town's starting 45 cm). As built they're about 200 m (East Face), 1.1 km (West Run) and 100 m (Mayor's Drop, from a low lookout). *(Spec was 12–35° and 6 m clear; the map's woods and slopes don't allow it.)*
   - Gates are pairs of flags.
@@ -338,7 +345,7 @@ These are a fix to the map, in both seasons. The real square has a few very tall
 
 ### People around them
 
-*(Not built yet. Townspeople walk only along the path network, so gathering them round a tree on the plaza needs a new way to place them; a crowd of extras that can't be knocked over would break the rule that everyone can be.)*
+*As built:* the crowd is ordinary townspeople visiting spots round each tree the way they visit park benches (`festiveSpots` in `src/gameplay/festive.ts`, `crowdVisit` in `src/gameplay/traffic.ts`): twelve spots per tree in loose rings 5–11 m out on open ground, each holding a pair standing side by side facing the tree; at Mill Valley's, two of them are the carolers'. While the crowd is out, people passing within 60 m walk over (90%) and stand 1½–3½ minutes, half of those picking somewhere new head for a tree within 500 m, and when it ends they drift home. They're joined to the benches, so the shared town shares them like a bench visit. A third of the crowd chat (talking gestures); the carolers "sing" with the same gesture, with synthesized handbells playing "Jingle Bells" by them, and the crowd's murmur plays round the trees. When the trees light up, a cheer goes up. *(No cups yet; no singing voices: no CC0 recording of a carol loops cleanly.)*
 
 - **A crowd:** from sunset until 2½ hours after (about 16:55 to 19:30), 20 to 30 townspeople gather around each tree. They stand in loose groups, some holding cups, chatting with the park's [banter](45-mesozoic-mountain.md), and drift home after.
 - **Carolers:** a group of four stands near Mill Valley's tree, singing while the crowd is there.
@@ -349,17 +356,21 @@ These are a fix to the map, in both seasons. The real square has a few very tall
 - **Who has them:** about a quarter of houses, picked deterministically per house. Picks are denser on downtown and Tiburon streets and sparser up the hills.
 - **The look:** strings along the roof eaves and the porch, either all warm white or all multicolored per house. A few houses also light the bushes or tree in their yard.
 - **How they switch:** they're a new lit kind beside the porch lights, switched by draw range like windows (`LitWindows`, `SwitchedLights`), so switching costs nothing. They come on over the half hour before sunset and go off over 23:00 to 1:00 (`holidayShare`). In summer none are lit, and unlit ones aren't drawn.
-- Which houses (`src/world/holiday-lights.ts`): 32% of houses below 40 m, falling to 12% above 200 m, about a quarter in all. The bulbs (14 cm) hang along the eaves with a little sag, 0.55 m apart. *(Bushes and yard trees aren't lit yet.)*
+- Which houses (`src/world/holiday-lights.ts`): 32% of houses below 40 m, falling to 12% above 200 m, about a quarter in all. The bulbs (14 cm) hang along the eaves with a little sag, 0.55 m apart.
+- **Yard trees:** about a third of lit houses (35%) also wind a string round the nearest tree or bush within 8 m of their walls (under 20 m tall): 56 bulbs spiraling up its crown in the house's colors, switched with the house.
+- **Each bulb glows:** a soft disc of its color drawn additively round it, a bright core fading to nothing at 0.65 m (`bulbGlow`, `bulbGlowMaterial`). On houses it's one upright disc along the eaves (kept light for the iPad: a house's string adds about 3,800 vertices); round the trees, the redwoods and the garlands, two crossed discs. The festive trees' stars shine with a halo.
 
 ### Decorations
 
-Wreaths hang on downtown streetlights and garlands on shopfronts in both towns. *(Not built yet.)*
+Wreaths hang on downtown streetlights and garlands on shopfronts in both towns (`src/world/decorations.ts`), within 450 m of Lytton Square and of Tiburon's downtown (about 7900, 3500), in winter only.
+- **Wreaths:** every streetlight there carries one, 3.6 m up, facing the street; it goes while its pole is knocked down.
+- **Garlands:** each commercial building there gets one along its wall facing the nearest street (at least 4 m long, with open ground in front), swagged between hooks every 2.4 m, 4.2 m up or just under the eaves, with red bows and warm bulbs every 0.8 m that glow from dusk with the trees' lights.
 
 ## Santa
 
 ### The rescue
 
-*As built (`src/gameplay/santa.ts`, `src/engine/santa-actors.ts`), simpler than the plan below in places:* the sleigh lies on the nearest open ground to (−4180, −1620) with no trees within 20 m and a clear run ahead, which is the West Peak's open top. Santa is dug out with a press of E. Each reindeer, walked up to and E pressed, trots home to the sleigh by itself (they don't follow you yet, nor move). Hal, beside the plow, hands over the runners; E at the sleigh fits them. A new E action in the simulation (`extraAction`) carries these, and the HUD's objective points the way. The rescue has a row on the Activities tab under Around town. Not in the shared town yet.
+*As built (`src/gameplay/santa.ts`, `src/engine/santa-actors.ts`), simpler than the plan below in places:* the sleigh lies on the nearest open ground to (−4180, −1620) with no trees within 20 m and a clear run ahead, which is the West Peak's open top. Santa is dug out with a press of E. Each reindeer, walked up to and E pressed, follows you, galloping along behind in a loose pair-by-pair line (and keeping up on a snowmobile), and counts as home once within 15 m of the sleigh; the objective then points to the sleigh. The ones following you aren't saved: after a reload they're back where they bolted to. Hal, beside the plow, hands over the runners; E at the sleigh fits them. A new E action in the simulation (`extraAction`) carries these, and the HUD's objective points the way. The rescue has a row on the Activities tab under Around town. The quest is each player's own: in the shared town each device runs its own rescue, and others see your sleigh fly as any vehicle.
 
 - **The crash.** A sleigh has crash-landed in the snow below Tam's West Peak, its runners broken, and its eight reindeer have bolted across the mountain.
 - **Juniper, an elf** in a green coat, waits at Pantoll with a blue **?** in winter and asks for your help.
@@ -372,7 +383,7 @@ Wreaths hang on downtown streetlights and garlands on shopfronts in both towns. 
 
 ### The sleigh
 
-*As built:* a plane on the gyrocopter's physics (`style: 'sleigh'`) whose rotor is the reindeer's magic, always at full, so it never stalls and settles gently when slow. It takes off within 150 m of snow at full throttle (not 40 m yet). Its model is the sleigh with the team out ahead on its traces; the reindeer don't gallop yet. Until the bells are recorded, a quick high ping rings faster with the throttle, over the wind. It parks by the crash once its runners are on, in winter.
+*As built:* a plane on the gyrocopter's physics (`style: 'sleigh'`) whose rotor is the reindeer's magic, always at full, so it never stalls and settles gently when slow. It takes off within 150 m of snow at full throttle (not 40 m yet). Its model is the sleigh with the team out ahead on its traces; the team doesn't gallop yet (it's one mesh with the sleigh). Its recorded sleigh bells loop faster and louder with the throttle over the wind (the quick high ping stands in until they load), and shake as it lifts off and lands. It parks by the crash once its runners are on, in winter, and at Pantoll after the first round.
 
 - **What it is:** a wooden sleigh with a gold-trimmed red body and a sack of presents behind the seat, pulled by eight reindeer in pairs on long traces. Santa rides beside you. It seats two: in co-op a friend can ride along.
 - **Flying:**
@@ -388,7 +399,15 @@ Wreaths hang on downtown streetlights and garlands on shopfronts in both towns. 
 
 ### The delivery challenge
 
-*As built:* one kind of round, from Santa by his sleigh after dark: ten target houses with lights within 1.4 km of Lytton Square, at least 120 m apart, a different set each round, each under a bright star until a present lands within 9 m of its middle. 120 presents, 300 s. Presents fall with the sleigh's speed, ease toward the wind's and land where they fall. Scored to 100 (60 for houses, 25 for aim, 15 for time left when all are reached), with the best score saved. *(The other rounds, the medals on the Activities tab, and staying at Pantoll aren't built yet.)*
+*As built:* three rounds (`deliveryRounds` in `src/gameplay/santa.ts`), offered by Santa by his sleigh after dark: the first open one without gold, or the first again once all have it. Each picks ten lit houses in its towns, at least 120 m apart, a different set each time, each under a bright star until a present lands within 9 m of its middle; 120 presents. Presents fall with the sleigh's speed, ease toward the wind's and land where they fall. Scored to 100 (60 for houses, 25 for aim, 15 for time left when all are reached), each round's best saved, medals at 50, 70 and 90.
+
+| Round | Houses | Time | Opens |
+| --- | --- | --- | --- |
+| Mill Valley | within 1.4 km of Lytton Square | 300 s | from the start |
+| Strawberry and Belvedere | shared between Strawberry (within 900 m of about 3780, 1040) and Belvedere (within 800 m of about 7300, 3550) | 420 s | bronze in Mill Valley |
+| The hills in a storm | above 80 m, within 2.2 km of Lytton Square | 360 s | bronze in Strawberry and Belvedere |
+
+In the storm round the presents drift in a gale of 14 m/s, gusting. Each round has a row on the Activities tab under Around town, with its best and medal, or what opens it. After the first round the sleigh, Santa and the reindeer wait at Pantoll (open ground near Juniper); a sleigh left out after a round flies home once you've walked 150 m from it. Santa laughs at each step of the rescue, at the start of a round and at each house reached; presents whoosh off and thump down.
 
 - **When:** once the sleigh is fixed, after sunset.
 - **What:** a delivery round over Mill Valley and Tiburon. Target houses are picked from houses with holiday lights and marked with a bright star. You have 120 presents and a time limit.
@@ -404,11 +423,21 @@ Winter needs about **35 sounds**.
 - **Synthesized where possible:**
   - **Wind:** weather-driven winter wind (today's wind is only your own speed): a rushing, gusting bed with a whistle, in the rain synth (`howl`). A breeze on a sunny day, a gale in a hailstorm. Inside a vehicle only the rush comes through.
   - **Hail:** on roofs, cars and the ground, as a second voice in the rain synth (`rain-dsp.ts`): hard knocks that ring a little, louder on a roof. Without hail or wind the rain draws its random numbers exactly as before.
-  - **Footsteps in snow and on ice**, until `stepSnow`, `stepPacked` and `stepIce` are recorded: powder squeaks softly over a muffled thump, packed snow crunches in a few quick grains, ice scuffs. Slush uses the soft step.
-  - **The snowmobile engine:** a modeled engine.
+  - **Footsteps in snow and on ice**, until `stepSnow`, `stepPacked` and `stepIce` load: powder squeaks softly over a muffled thump, packed snow crunches in a few quick grains, ice scuffs. Slush uses the soft step.
+  - **The snowmobile engine:** modeled, until the dirt bike's recording loads (below).
   - **A snowy hush:** the mix's ambience cutoff falls to 3.5 kHz and the street and canyon echo lose 60% at 40 cm of snow around you. Snow keeps the crickets away and halves the birds.
   - **Handbells:** a synthesized handbell tune of a public-domain carol at the trees ("Jingle Bells", 1857). The composition is public domain; a recording would need its own license, so we play it ourselves.
 - **Recorded sounds:** CC0 from Freesound, or Pixabay files you audition by ear and drop in Downloads. They're credited in `ASSET_CREDITS.md`, peak-leveled masters, with loudness evened per set. Lengths respect `samples.test.ts`: one-shots up to 2 s, loops 1.5–6 s (engines and other loops) or 5–15 s (ambience).
+
+*As built:* the rows below are Freesound CC0 recordings (registered as `winterSamples`, `winterLoops`, `winterAmbience` and `winterSongs` in `src/audio/samples.ts`; sources and cuts in `scripts/build-sounds.mjs`), except where the user picked better ones by ear (2026-12-01), from Pixabay (Pixabay Content License) unless said: footsteps walking in powder, running in snow (a new set, `stepSnowRun`), on packed snow and on an icy crust; the tires on snow (Robinhood76's car on frosted snow, CC BY-NC 4.0); ice cracking (`iceCrack`) and shattering as something goes through (`iceBreak`, a new set); skating's glide; the plow at work (`plowScrape`, a snowplow truck); low jingle bells shaken (`bellsShake`) and jingling as reindeer trot after you (`bellsTrot`, a new loop); the reindeer's snorts and mews (`reindeer`, a new set); and the carolers' songs (below). The CC0 picks were chosen and cut by analysis, not by ear, so they want an audition. Not found: **chains** (no CC0 recording of snow chains exists; chains are silent). Stand-ins left: `iceCreak` is a frozen lake's low booms, `plowClunk` a heavy metal object dropped.
+
+**Carols** are songs, played through rather than looped (`winterSongs`, 15–45 s each): moises.valencia's "We wish you a merry Christmas" (27.7 s, CC BY-NC 4.0) and 37 s of a Salvation Army band's carol recorded at a Sainsbury's (Walter_Odington, CC0), each easing in and out. They load the first time the carolers are heard (not with the rest of winter, since together they decode to about 5.7 MB), play where the carolers stand, one after the other with a chorus of the synthesized handbells between, and are let go in summer. Two recordings are under CC BY-NC 4.0 (non-commercial, credit required); LICENSE and `ASSET_CREDITS.md` list them as exceptions to the MIT License.
+
+Shipped MP3s total 2.8 MB and masters 14.8 MB: the caps are 4 MB shipped and 18 MB masters (raised from 15 MB for the carols).
+
+How they play: `SoundSystem.setSeason` (`src/audio/sound.ts`) decodes winter's sets, loops and ambience when the season turns to winter and stops and lets go of them in summer, so summer decodes exactly what it did. Footsteps in snow pick `stepSnow` (walking in powder and slush), `stepSnowRun` (running in snow), `stepPacked`, `stepIce` or `snowshoe` (synthesized until loaded); skis and skates hiss by speed (`winterMix` in `src/audio/mix.ts`) with no footsteps, a hard carve plays `skiTurn`, a skate's push `skatePush` and a hockey stop `skateStop`; your tires crunch in snow by speed; the plow scrapes while its blade clears snow; ice cracks and creaks are recorded; the crowd murmurs within 80 m of a tree while it's out, and cheers (with a shake of bells) when the lights come on. The plow's blade clangs (`plowClunk`) when the plow hits something. Thin ice cracks as something heavy starts through it and shatters as it goes. A reindeer within 40 m (following you, by the sleigh, or out where it bolted) snorts or mews every 4–14 s; reached, it snorts and shakes its bells, and the bells jingle while reindeer trot after you and shake as one comes home, as a round starts, and as the sleigh lifts off and lands.
+
+**The snowmobile's engine** is the dirt bike's single (`engines.single`, until now the snowmobile fell back to a car's four), and both now play a recorded dirt bike (orationstudios, Pixabay): a 3 s loop of it running, sped up from 0.75 to 1.5 times as recorded with the revs and louder with the gas, carrying three quarters of the sound over the model; kicked into life as you get on (`bikeStart`) and winding down as you get off (`bikeStop`). The plow truck runs the big trucks' recorded diesel.
 
 | Sound | Kind | Length × variants | Source to try first | Notes |
 | --- | --- | --- | --- | --- |
@@ -435,14 +464,14 @@ Winter needs about **35 sounds**.
 | `skateGlide` | Loop | 3 s | Freesound CC0 "ice skating glide" | |
 | `bellsRun` | Loop | 3 s | Freesound CC0 "sleigh bells loop" | While the reindeer run, by pace |
 | `crowdMurmur` | Ambience | 10 s | Freesound CC0 "crowd murmur outdoor" | Around the trees at dusk |
-| `carolers` | Ambience | 15 s | A CC0 recording of a public-domain carol, else our own | Else the handbells only |
+| `carolers` | Songs | 15–45 s × 2 | A recording of a public-domain carol | Played through, handbells between |
 
 **What it costs**, estimated from the lengths above:
 
 | | Today | Winter adds | Proposed cap (today's) |
 | --- | --- | --- | --- |
 | Shipped MP3s | 2.1 MB | about 0.75 MB (92 s at 64 kbit/s) | 4 MB (3 MB) |
-| WAV masters | 9.7 MB | about 4.1 MB | 15 MB (10 MB) |
+| WAV masters | 9.7 MB | about 4.1 MB | 18 MB (10 MB), raised from 15 MB for the carols |
 | Decoded, in memory | about 12 MB | about 8 MB, in winter only | Summer unchanged |
 
 A new test checks that summer decodes exactly the sounds it does today and that winter sounds are released when the season returns to summer. The caps are set from the measured sizes once the sounds are in.
@@ -467,7 +496,7 @@ A new test checks that summer decodes exactly the sounds it does today and that 
 | [Story](22-story.md), [missions](42-jobs.md) | Unchanged, playable in either season. |
 | [Night lights](12-day-and-night.md) | Follow the earlier sunset. |
 | [Sound](10-sound.md) | Footsteps by condition, the snowy hush, hail and winter wind. |
-| [Multiplayer](31-multiplayer.md) | Season in the town clock. Plowed road cells from the server. Everything else is worked out on each device from the clock. |
+| [Multiplayer](31-multiplayer.md) | Season in the town clock. Plowed strokes through the server. The winter vehicles shared like town vehicles; your gear and how you ski in your pose (`gr`); the crowds as bench visits. Everything else is worked out on each device from the clock. |
 | Swimming | Unchanged. It's a game. |
 
 ## Discoveries

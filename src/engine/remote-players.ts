@@ -131,7 +131,29 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     ...heldCarPose(game),
     ...(w.grapple ? { gp: [r2(w.grapple.hook.x), r2(w.grapple.hook.y), r2(w.grapple.hook.z)] as [number, number, number] } : {}),
     ...(game.beam ? { bm: [r2(game.beam.to.x), r2(game.beam.to.y), r2(game.beam.to.z)] as [number, number, number] } : {}),
+    ...gearPose(game),
   };
+}
+
+/** Winter's gear on your feet, and how you ski or skate on it (specs/48-seasons.md#skiing). */
+function gearPose(game: Simulation): Pick<FootPose, 'gr'> {
+  const g = game.gear?.kind ?? (game.snowshoes ? 'snowshoes' : null);
+  if (!g) return {};
+  const st = game.walker.stance;
+  const climb = st?.climb === 'scoot' ? 1 : st?.climb === 'herringbone' ? 2 : st?.climb === 'sidestep' ? 3 : 0;
+  return { gr: [g === 'skis' ? 1 : g === 'skates' ? 2 : 3, st ? Math.max(-1, Math.min(1, r2(st.turn))) : 0, st?.brake ? 1 : 0, st ? Math.max(0, Math.min(1, r2(st.push))) : 0, climb] };
+}
+
+/** Another player's gear and stance from their pose: what their feet wear, and the walker's stance on skis or skates. */
+export function gearOf(p: FootPose) {
+  if (!p.gr) return { feet: null, stance: null };
+  const [g, turn, brake, push, climb] = p.gr;
+  const feet = g === 1 ? ('skis' as const) : g === 2 ? ('skates' as const) : ('snowshoes' as const);
+  const stance =
+    feet === 'snowshoes' || p.air || p.swim
+      ? null
+      : { gear: feet, turn, brake: brake === 1, push, scrub: 0, climb: climb === 1 ? ('scoot' as const) : climb === 2 ? ('herringbone' as const) : climb === 3 ? ('sidestep' as const) : null };
+  return { feet, stance };
 }
 
 /** A vehicle's pose as this screen draws it: yours, or a police car chasing you. */
@@ -262,6 +284,9 @@ function walkerOf(p: FootPose, height = 1.75, ground?: (x: number, z: number, y:
     lying: null,
     fall: p.fall ? { vx: 0, vz: 0, opened: p.fall === 2, open: p.open } : null,
     ...(p.hp !== undefined ? { help: p.hp } : {}),
+    // On skis or skates: posed on them, sliding at the pose's speed.
+    stance: gearOf(p).stance,
+    slide: { vx: -Math.sin(p.yaw) * p.fw + Math.cos(p.yaw) * p.sd, vz: -Math.cos(p.yaw) * p.fw - Math.sin(p.yaw) * p.sd },
   };
 }
 
@@ -628,6 +653,7 @@ export class RemotePlayers implements Rides {
         c = Math.cos(p.yaw);
       r.walker.flying = p.fl ? { velocity: new V3(-s * p.fw + c * p.sd, p.vy, -c * p.fw - s * p.sd), boost: p.fl === 2 } : null;
       r.walker.jetpack = p.jp ? { thrust: p.jp[0], pitch: p.jp[1], roll: p.jp[2], flying: p.jp[3] === 1 } : null;
+      r.walker.feet = gearOf(p).feet;
       // Mr. Hangreen: a new pound rings out dust; a car over his head or flying from his hands.
       if (p.pd !== undefined) {
         if (r.pounds !== undefined && p.pd > r.pounds) this.pounds.push({ x: p.x, y: p.y, z: p.z });
