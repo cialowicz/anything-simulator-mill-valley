@@ -206,3 +206,29 @@ export function grooveMesh(points: readonly Point[], terrain: Terrain) {
   return mesh;
 }
 
+/**
+ * A paper cup of cocoa (specs/48-seasons.md#people-around-them), held at its side: white with a
+ * red sleeve and a brown lid. Its origin is the grip, the cup just in from the palm.
+ */
+export function cupModel(): MeshData {
+  const m = new MeshData();
+  const x = -0.035,
+    z = -0.015;
+  m.cylinder([x, -0.055, z], [x, 0.05, z], 0.032, 0.04, 8, 0xf4f1ea);
+  m.cylinder([x, -0.02, z], [x, 0.025, z], 0.038, 0.041, 8, 0xc8362e);
+  m.cylinder([x, 0.05, z], [x, 0.062, z], 0.042, 0.038, 8, 0x5a3a28);
+  return m;
+}
+
+/**
+ * A carol book held open (specs/48-seasons.md#people-around-them): red covers and white pages,
+ * open toward the reader (+z), about 30 cm across. Its origin is the spine's middle.
+ */
+export function songbookModel(): MeshData {
+  const m = new MeshData();
+  // Opened flat: the covers behind, the pages on them, the spine down the middle.
+  m.box(0, 0, 0, 0.31, 0.22, 0.008, 0x9e1f1f);
+  for (const s of [-1, 1]) m.box(s * 0.075, 0, 0.008, 0.142, 0.205, 0.01, 0xf2efe4);
+  m.box(0, 0, 0.006, 0.012, 0.22, 0.016, 0x7a1616);
+  return m;
+}

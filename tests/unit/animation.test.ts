@@ -502,6 +502,43 @@ describe('gestures', () => {
     talk.forEach((p, i) => expect(p.joints.leftThigh[0]).toBeCloseTo(idle[i].joints.leftThigh[0], 3));
   });
 
+  // The crowd round the festive trees (specs/48-seasons.md#people-around-them).
+  it('holds a cup at the chest, now and then lifting it to the mouth', () => {
+    const sip = run({ gesture: 'sip' }, 12).slice(30);
+    const chest = (p: Pose) => jointFrames(rig.bones, p).chest.origin;
+    const head = (p: Pose) => jointFrames(rig.bones, p).head.origin;
+    let lifted = 0;
+    for (const p of sip) {
+      const cup = propFrame(rig, p)!;
+      expect(cup).not.toBeNull();
+      // In front of the body, between the chest and the chin.
+      expect(cup.origin.z).toBeLessThan(chest(p).z - 0.1);
+      expect(cup.origin.y).toBeGreaterThan(chest(p).y - 0.35);
+      expect(cup.origin.y).toBeLessThan(head(p).y + 0.15);
+      // Held upright: the cup's up stays within 25° of the world's.
+      expect(cup.rotation.rotate(new V3(0, 1, 0)).y).toBeGreaterThan(Math.cos((25 * Math.PI) / 180));
+      if (cup.origin.sub(head(p)).length() < 0.2) lifted++;
+    }
+    // A sip now and then, not all the time.
+    expect(lifted).toBeGreaterThan(10);
+    expect(lifted).toBeLessThan(sip.length / 2);
+  });
+
+  it('sings from a songbook held open in both hands, swaying in time', () => {
+    const sing = run({ gesture: 'sing' }, 4).slice(30);
+    const chest = (p: Pose) => jointFrames(rig.bones, p).chest.origin;
+    for (const p of sing) {
+      const l = handPoint(rig, p, 'left'),
+        r = handPoint(rig, p, 'right');
+      expect(l.sub(r).length()).toBeLessThan(0.4);
+      expect(l.z).toBeLessThan(chest(p).z - 0.15);
+      expect(Math.abs(r.y - chest(p).y)).toBeLessThan(0.3);
+      expect(propFrame(rig, p)).not.toBeNull();
+    }
+    const sway = sing.map((p) => p.joints.chest[2]);
+    expect(Math.max(...sway) - Math.min(...sway)).toBeGreaterThan(4);
+  });
+
   it('sits with the thighs about level', () => {
     const sit = run({ sitting: true }, 1.5).at(-1)!;
     for (const thigh of ['leftThigh', 'rightThigh'] as const) {
