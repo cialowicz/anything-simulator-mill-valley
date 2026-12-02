@@ -92,15 +92,24 @@ export function starField(): Star[] {
   return stars;
 }
 
-/** Smooth value noise along a ring, for the Milky Way's patches. */
-function patches(l: number, b: number) {
+/**
+ * Smooth value noise over the band, for the Milky Way's patches (0.55–1): blended along it and
+ * across it alike. Rounded to 3° rows across it, each row had its own, and the band was drawn
+ * in stripes along its length.
+ */
+export function milkyPatches(l: number, b: number) {
   const cell = (l / (2 * Math.PI)) * 36;
   const i = Math.floor(cell),
     t = cell - i;
-  const row = Math.round(b / (3 * rad));
-  const at = (n: number) => hash(((n % 36) + 36) % 36, row + 20, 37);
-  const s = t * t * (3 - 2 * t);
-  return 0.55 + 0.45 * (at(i) * (1 - s) + at(i + 1) * s);
+  const across = b / (3 * rad);
+  const j = Math.floor(across),
+    u = across - j;
+  const at = (n: number, row: number) => hash(((n % 36) + 36) % 36, row + 20, 37);
+  const smooth = (x: number) => x * x * (3 - 2 * x);
+  const s = smooth(t),
+    w = smooth(u);
+  const rowAt = (row: number) => at(i, row) * (1 - s) + at(i + 1, row) * s;
+  return 0.55 + 0.45 * (rowAt(j) * (1 - w) + rowAt(j + 1) * w);
 }
 
 export interface Glow {
@@ -115,17 +124,25 @@ let band: Glow[] | null = null;
  * 15°: brightest at the core, fading off the plane, patchy, with a dark lane along the middle
  * near the core.
  */
+/** Rows across the Milky Way's grid, `milkyStep` degrees apart (and 120 along it, 3° apart). */
+export const milkyRows = 21;
+const milkyStep = 1.5;
+
 export function milkyWay(): Glow[] {
   if (band) return band;
   band = [];
+  const half = (milkyRows - 1) / 2;
   for (let li = 0; li < 120; li++)
-    for (let bi = -5; bi <= 5; bi++) {
+    for (let bi = -half; bi <= half; bi++) {
       const l = li * 3 * rad,
-        b = bi * 3 * rad;
+        b = bi * milkyStep * rad;
       const fromCore = Math.min(l, 2 * Math.PI - l);
       const core = Math.exp(-((fromCore / (50 * rad)) ** 2));
-      let brightness = (0.35 + 0.65 * core) * Math.exp(-((b / (7 * rad)) ** 2)) * patches(l, b);
-      if (Math.abs(b) < 2.5 * rad && fromCore < 60 * rad) brightness *= 0.45;
+      let brightness = (0.35 + 0.65 * core) * Math.exp(-((b / (7 * rad)) ** 2)) * milkyPatches(l, b);
+      // The dark lane down its middle toward the core: a smooth dip, fading out by 70° from it.
+      // A step on the middle row (with rows 3° apart) drew crisp stripes along the band.
+      const toward = Math.max(0, Math.min(1, (70 * rad - fromCore) / (30 * rad)));
+      brightness *= 1 - 0.55 * Math.exp(-((b / (1.8 * rad)) ** 2)) * toward * toward * (3 - 2 * toward);
       const color: Rgb = [0.8 + 0.2 * core, 0.82 + 0.1 * core, 1 - 0.15 * core];
       band.push({ direction: galactic(l, b).normalize(), brightness, color });
     }

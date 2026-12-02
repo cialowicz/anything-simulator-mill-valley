@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { V3 } from '../../src/physics/math';
-import { celestialPole, galacticNormal, milkyWay, moonAt, moonlightDirection, skyRules, skyTurn, starField } from '../../src/gameplay/night-sky';
+import { celestialPole, galacticNormal, milkyPatches, milkyWay, moonAt, moonlightDirection, skyRules, skyTurn, starField } from '../../src/gameplay/night-sky';
 
 const deg = (r: number) => (r * 180) / Math.PI;
 
@@ -52,6 +52,19 @@ describe('the stars', () => {
     expect(core.z).toBeGreaterThan(0.6);
     expect(core.y).toBeGreaterThan(0);
     expect(core.y).toBeLessThan(0.5);
+  });
+});
+
+// Each 3° row across the band took its own patchiness, so the band was drawn in stripes along it.
+describe("the Milky Way's patches", () => {
+  it('blend smoothly across the band as along it, with no steps', () => {
+    const rad = Math.PI / 180;
+    let worst = 0;
+    for (let l = 0; l < 2 * Math.PI; l += 0.37)
+      for (let b = -16 * rad; b < 16 * rad; b += 0.05 * rad) {
+        worst = Math.max(worst, Math.abs(milkyPatches(l, b + 0.05 * rad) - milkyPatches(l, b)), Math.abs(milkyPatches(l + 0.05 * rad, b) - milkyPatches(l, b)));
+      }
+    expect(worst).toBeLessThan(0.02);
   });
 });
 

@@ -3,7 +3,7 @@
 // its glow. See specs/12-day-and-night.md#the-night-sky.
 import { type AppBase, BLEND_ADDITIVE, Color, CULLFACE_NONE, Entity, MeshInstance, Quat, StandardMaterial } from 'playcanvas';
 import { MeshData, type Vec3 as V } from '../world/lowpoly';
-import { milkyWay, moonAt, skyTurn, starField } from '../gameplay/night-sky';
+import { milkyRows, milkyWay, moonAt, skyTurn, starField } from '../gameplay/night-sky';
 import type { Rgb } from '../gameplay/sky';
 import type { DayRules } from '../gameplay/seasons';
 import type { V3 } from '../physics/math';
@@ -12,6 +12,13 @@ import { toMesh } from './meshes';
 const starRadius = 8600,
   moonRadius = 7600,
   ringRadius = 8300;
+/**
+ * How bright the Milky Way and the moon's glow are drawn. Their vertex colors are kept at full
+ * range and dimmed by their materials: dimmed in the 8-bit colors, the Milky Way had about 36
+ * levels to fall off in, and was drawn in bands.
+ */
+const bandBrightness = 0.14,
+  glowBrightness = 0.42;
 
 /** A color from 0–1 channels as the 0xRRGGBB the mesh builder takes. */
 const hex = ([r, g, b]: Rgb, k = 1) =>
@@ -74,7 +81,7 @@ export class NightSkyRenderer {
     this.stars = entity('Stars', stars, this.starMaterial);
     // The Milky Way: quads between neighboring points of its grid.
     const glow = milkyWay();
-    const rows = 11;
+    const rows = milkyRows;
     const band = new MeshData();
     const at = (li: number, bi: number) => glow[(li % 120) * rows + bi];
     const point = (g: { direction: V3 }): V => [g.direction.x * (starRadius + 50), g.direction.y * (starRadius + 50), g.direction.z * (starRadius + 50)];
@@ -83,7 +90,7 @@ export class NightSkyRenderer {
         const q = [at(li, bi), at(li + 1, bi), at(li + 1, bi + 1), at(li, bi + 1)];
         band.polygon(
           q.map(point),
-          q.map((g) => hex(g.color, g.brightness * 0.14)),
+          q.map((g) => hex(g.color, g.brightness)),
         );
       }
     this.band = entity('Milky Way', band, this.bandMaterial);
@@ -114,13 +121,13 @@ export class NightSkyRenderer {
         a1 = ((k + 1) / 32) * Math.PI * 2;
       const p = (a: number, r: number): V => [Math.cos(a) * r, Math.sin(a) * r, 0];
       disc.polygon([[0, 0, 0], p(a0, moonSize), p(a1, moonSize)], [0xf6f4e8, 0xe4e2d4, 0xe4e2d4]);
-      // The glow falls off in three rings.
-      const rings: [number, number][] = [
-        [0, 0.42],
-        [1.6, 0.2],
-        [4, 0.06],
-        [10, 0],
-      ];
+      // The glow falls off smoothly out to ten moon radii, over rings closer together near the
+      // moon (three rings drew three steps).
+      const rings: [number, number][] = [];
+      for (let i = 0; i <= 16; i++) {
+        const r = 10 * (i / 16) ** 1.6;
+        rings.push([r, Math.exp(-r / 2.1) * (1 - (r / 10) ** 2)]);
+      }
       for (let i = 0; i < rings.length - 1; i++) {
         const [r0, b0] = rings[i],
           [r1, b1] = rings[i + 1];
@@ -157,14 +164,15 @@ export class NightSkyRenderer {
     const turn = skyTurn(hour);
     this.turning.setRotation(new Quat(turn.x, turn.y, turn.z, turn.w));
     const set = (m: StandardMaterial, v: number) => {
-      if (Math.abs(m.emissiveIntensity - v) > 0.005) {
+      // In steps of 2% or less, so the dim Milky Way fades in smoothly at dusk.
+      if (Math.abs(m.emissiveIntensity - v) > Math.max(0.0005, 0.02 * v)) {
         m.emissiveIntensity = v;
         m.update();
       }
     };
     set(this.starMaterial, stars);
     // The moon washes out the fainter Milky Way.
-    set(this.bandMaterial, stars * 0.75);
+    set(this.bandMaterial, stars * 0.75 * bandBrightness);
     const m = moonAt(hour, day);
     this.moon.enabled = m.y > -0.08 && stars > 0.01;
     if (this.moon.enabled) {
@@ -172,7 +180,7 @@ export class NightSkyRenderer {
       // Face the camera: the disc and glow are built facing -z.
       this.moon.lookAt(camera.x, camera.y, camera.z);
       set(this.moonMaterial, 0.35 + 0.65 * stars);
-      set(this.haloMaterial, stars);
+      set(this.haloMaterial, stars * glowBrightness);
     }
     const rm = this.ringMaterial;
     if (!rm.emissive.equals(fog)) {
