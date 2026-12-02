@@ -124,6 +124,57 @@ function placed(mesh: MeshData, x: number, y: number, z: number, yaw: number, sc
   return out;
 }
 
+
+/**
+ * PlayCanvas's linear fog, measured at 1 ÷ `uFogReach` of the distance: the clouds' own, so they
+ * fade into the haze toward the edge of what's drawn rather than within a few kilometers.
+ */
+const cloudFogPS = `
+float dBlendModeFogFactor = 1.0;
+uniform float uFogReach;
+#if (FOG != NONE)
+  uniform vec3 fog_color;
+  #if (FOG == LINEAR)
+    uniform float fog_start;
+    uniform float fog_end;
+  #else
+    uniform float fog_density;
+  #endif
+#endif
+#ifdef VERTEXSHADER
+  float getFogFactor(float depth) {
+#else
+  float getFogFactor() {
+    float depth = gl_FragCoord.z / gl_FragCoord.w;
+#endif
+  depth /= max(uFogReach, 1.0);
+  float fogFactor = 0.0;
+  #if (FOG == LINEAR)
+    fogFactor = (fog_end - depth) / (fog_end - fog_start);
+  #elif (FOG == EXP)
+    fogFactor = exp(-depth * fog_density);
+  #elif (FOG == EXP2)
+    fogFactor = exp(-depth * depth * fog_density * fog_density);
+  #endif
+  return clamp(fogFactor, 0.0, 1.0);
+}
+#ifdef VERTEXSHADER
+  vec3 addFog(vec3 color, float depth) {
+    #if (FOG != NONE)
+      return mix(fog_color * dBlendModeFogFactor, color, getFogFactor(depth));
+    #endif
+    return color;
+  }
+#else
+  vec3 addFog(vec3 color) {
+    #if (FOG != NONE)
+      return mix(fog_color * dBlendModeFogFactor, color, getFogFactor());
+    #endif
+    return color;
+  }
+#endif
+`;
+
 export class WorldRenderer {
   readonly root = new Entity('Mill Valley');
   private chunks: Chunk[] = [];
@@ -817,11 +868,48 @@ export class WorldRenderer {
     hazeBand.enabled = false;
     this.hazeBand = hazeBand;
     entity.addChild(hazeBand);
+    // Its foot, from below the horizon to just above it, always solid in the fog's color, then
+    // easing out over 6°: the fogged land and sea end (where the camera stops drawing) on it,
+    // and at the band's own strength (as little as 45%) the sky showed through above that edge
+    // in a hard line, from the air.
+    const foot = new MeshData();
+    const easeTop = solid + (6 * Math.PI) / 180,
+      easeRows = 6;
+    const footRows: [number, number][] = [[low, 0]];
+    for (let k = 0; k <= easeRows; k++) {
+      const t = k / easeRows;
+      // Alpha rides in the depth-layer channel (255 − layer): solid at the foot, gone at the top.
+      footRows.push([solid + (easeTop - solid) * t, Math.round(255 * t * t * (3 - 2 * t))]);
+    }
+    for (let j = 0; j < segments; j++) {
+      const p = (el: number, l: number): V => {
+        const az = (l / segments) * Math.PI * 2,
+          r = radius * 0.986;
+        return [Math.cos(el) * Math.cos(az) * r, Math.sin(el) * r, Math.cos(el) * Math.sin(az) * r];
+      };
+      for (let i = 0; i + 1 < footRows.length; i++) {
+        const [e0, f0] = footRows[i],
+          [e1, f1] = footRows[i + 1];
+        foot.polygon([p(e0, j), p(e1, j), p(e1, j + 1), p(e0, j + 1)], 0xffffff, [f0, f1, f1, f0]);
+      }
+    }
+    const footMaterial = haze.clone();
+    footMaterial.opacity = 1;
+    footMaterial.update();
+    this.hazeFootMaterial = footMaterial;
+    const hazeFoot = new Entity('Sky haze foot');
+    hazeFoot.addComponent('render', {
+      meshInstances: [new MeshInstance(toMesh(this.app.graphicsDevice, foot), footMaterial)],
+      castShadows: false,
+      receiveShadows: false,
+    });
+    hazeBand.addChild(hazeFoot);
     this.root.addChild(entity);
     return entity;
   }
 
   private hazeMaterial!: StandardMaterial;
+  private hazeFootMaterial!: StandardMaterial;
   private hazeBand!: Entity;
 
   /** The low haze band's color (the fog's) and how strong it is (0 hides it): in falling snow, so the horizon fades. */
@@ -834,6 +922,9 @@ export class WorldRenderer {
     m.emissive = color.clone();
     m.opacity = strength;
     m.update();
+    const foot = this.hazeFootMaterial;
+    foot.emissive = color.clone();
+    foot.update();
   }
 
   /** Mesozoic Mountain's gate, garrisons and fences (specs/45-mesozoic-mountain.md), a mesh of their own so they're culled together. */
@@ -902,9 +993,42 @@ export class WorldRenderer {
       clouds.blob(x + size * 0.5, y + size * 0.08, z + size * 0.1, size * 0.55, size * 0.25, size * 0.45, white, 6);
       clouds.blob(x - size * 0.55, y + size * 0.04, z - size * 0.15, size * 0.5, size * 0.22, size * 0.4, white, 6);
     }
-    const entity = meshEntity(this.app.graphicsDevice, 'Clouds', clouds, { castShadows: false, receiveShadows: false });
+    // Unlit, tinted by the sky each frame (`tintClouds`), and fogged into the haze far off. Lit
+    // like the ground, their shaded undersides read as grey lumps, and as dark holes at night.
+    const material = new StandardMaterial();
+    material.useLighting = false;
+    material.diffuse = new Color(0, 0, 0);
+    material.emissiveVertexColor = true;
+    material.vertexColorGamma = true;
+    material.emissive = new Color(1, 1, 1);
+    material.getShaderChunks('glsl').set('fogPS', cloudFogPS);
+    material.setParameter('uFogReach', 1);
+    material.update();
+    this.cloudMaterial = material;
+    const entity = new Entity('Clouds');
+    entity.addComponent('render', {
+      meshInstances: [new MeshInstance(toMesh(this.app.graphicsDevice, clouds), material)],
+      castShadows: false,
+      receiveShadows: false,
+    });
     this.root.addChild(entity);
     this.cloudEntity = entity;
+  }
+
+  private cloudMaterial?: StandardMaterial;
+
+  /**
+   * Colors the clouds for the sky now (see `cloudTint`), and fogs them out over `reach` times
+   * the fog's distances: high up, they'd be all fog color a few kilometers off, dark against
+   * the stars at night.
+   */
+  tintClouds([r, g, b]: [number, number, number], reach: number) {
+    const m = this.cloudMaterial;
+    if (!m) return;
+    m.setParameter('uFogReach', reach);
+    if (Math.abs(m.emissive.r - r) + Math.abs(m.emissive.g - g) + Math.abs(m.emissive.b - b) < 0.004) return;
+    m.emissive = new Color(r, g, b);
+    m.update();
   }
 }
 
