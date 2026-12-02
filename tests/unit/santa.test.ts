@@ -217,3 +217,69 @@ describe('the delivery rounds (specs/48-seasons.md#the-delivery-challenge)', () 
     expect(dry(q.places.pantoll.x, q.places.pantoll.z)).toBe(true);
   });
 });
+
+describe('the team galloping (specs/48-seasons.md#the-sleigh)', () => {
+  it('stands still at rest, and gallops in the air: hind legs, then fore, each swinging both ways', async () => {
+    const { gallopPose, gallopRules } = await import('../../src/gameplay/reindeer-gait');
+    const still = gallopPose(0.3, 0);
+    expect(still.lift).toBe(0);
+    expect(still.pitch).toBe(0);
+    expect(still.legs.every((a) => a === 0)).toBe(true);
+    // Each leg swings forward and back through a stride, by no more than the reach.
+    const n = 100;
+    const most = [0, 0, 0, 0],
+      least = [0, 0, 0, 0],
+      when = [0, 0, 0, 0];
+    let up = 0;
+    for (let k = 0; k < n; k++) {
+      const p = gallopPose(k / n, 1);
+      p.legs.forEach((a, i) => {
+        if (a > most[i]) {
+          most[i] = a;
+          when[i] = k / n;
+        }
+        least[i] = Math.min(least[i], a);
+      });
+      expect(p.lift).toBeGreaterThanOrEqual(0);
+      up = Math.max(up, p.lift);
+    }
+    for (let i = 0; i < 4; i++) {
+      expect(most[i]).toBeGreaterThan(0.3);
+      expect(least[i]).toBeLessThan(-0.3);
+      expect(Math.max(most[i], -least[i])).toBeLessThanOrEqual(gallopRules.reach + 1e-9);
+    }
+    // Legs: left hind, right hind, left fore, right fore. A pair lands a little apart; the hind pair leads the fore.
+    const after = (a: number, b: number) => (((a - b) % 1) + 1) % 1;
+    expect(after(when[1], when[0])).toBeGreaterThan(0.05);
+    expect(after(when[1], when[0])).toBeLessThan(0.2);
+    expect(after(when[2], when[0])).toBeGreaterThan(0.3);
+    expect(after(when[2], when[0])).toBeLessThan(0.6);
+    expect(up).toBeGreaterThan(0.1);
+  });
+
+  it('strides faster the faster it goes, always in the air, and not at all standing on the ground', async () => {
+    const { strideRate } = await import('../../src/gameplay/reindeer-gait');
+    expect(strideRate(0, false)).toBe(0);
+    expect(strideRate(0, true)).toBeGreaterThan(1.5);
+    expect(strideRate(20, true)).toBeGreaterThan(strideRate(5, true));
+    expect(strideRate(80, true)).toBeLessThanOrEqual(3);
+    expect(strideRate(4, false)).toBeGreaterThan(0);
+  });
+
+  it('draws the team as eight reindeer in pairs out ahead, apart from the sleigh, each with four legs to swing', async () => {
+    const { sleighModel } = await import('../../src/world/models/sleigh');
+    const m = sleighModel(specs.sleigh as PlaneSpec);
+    expect(m.team).toBeDefined();
+    const team = m.team!;
+    expect(team.deer).toHaveLength(8);
+    expect(team.hips).toHaveLength(4);
+    expect(team.leg.vertexCount).toBeGreaterThan(0);
+    // Out ahead (−z) of the sleigh's runners, in pairs side by side.
+    for (const d of team.deer) expect(d[2]).toBeLessThan(-2);
+    const pairs = new Set(team.deer.map((d) => d[2].toFixed(2)));
+    expect(pairs.size).toBe(4);
+    // The sleigh's body holds no reindeer: ahead of the runners there's only the traces, a metre up.
+    const p = m.body.positions;
+    for (let i = 0; i < p.length; i += 3) if (p[i + 2] < -1.5) expect(p[i + 1]).toBeLessThan(1.1);
+  });
+});

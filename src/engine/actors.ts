@@ -35,6 +35,7 @@ import { foldPoint } from '../gameplay/gear';
 import { armorRules } from '../gameplay/armor';
 import { crushRules } from '../gameplay/crush';
 import { navColors } from '../world/models/vehicles';
+import { ReindeerActor, TeamGait } from './reindeer-actor';
 
 const meshes = new Map<string, Mesh>();
 export function cached(app: AppBase, key: string, build: () => Parameters<typeof toMesh>[1]) {
@@ -219,6 +220,8 @@ export class VehicleRig {
   readonly turret?: { yaw: Entity; gun: Entity };
   /** A sailboat's mainsail and jib, each swung about y. */
   readonly sails?: { main: Entity; jib: Entity };
+  /** Santa's reindeer out ahead of the sleigh, each galloping (`TeamGait`). */
+  readonly team?: ReindeerActor[];
 
   /** The body mesh, when this rig has its own copy (to dent). */
   readonly body?: Mesh;
@@ -313,6 +316,15 @@ export class VehicleRig {
       e.setLocalPosition(...part.hub);
       this.root.addChild(e);
       (this as { rotor?: Entity; tailRotor?: Entity })[name] = e;
+    }
+    if (model.team) {
+      const team = model.team;
+      (this as { team?: ReindeerActor[] }).team = team.deer.map((at) => {
+        const d = new ReindeerActor(app, team.hips);
+        d.root.setLocalPosition(...at);
+        this.root.addChild(d.root);
+        return d;
+      });
     }
     if (model.turret) {
       const t = model.turret;
@@ -455,6 +467,7 @@ export class PlayerVehicleActor {
   private device: AppBase['graphicsDevice'];
   private prop = 0;
   private rotorTurns = 0;
+  private readonly gait = new TeamGait();
   private flash = 0;
   private beam?: Entity;
   private damage?: BodyDamage;
@@ -634,6 +647,8 @@ export class PlayerVehicleActor {
       swingSails(this.rig, p.boom, p.luffing && p.apparent.length() > 1 ? p.apparent.length() : 0, this.sailTime);
     }
     if (this.entry.turret) aimTurret(this.rig, this.entry.turret.yaw, this.entry.turret.pitch);
+    // Santa's team gallops out ahead, in the air or along the ground.
+    if (this.rig.team) this.gait.update(dt, this.rig.team, b.velocity.length(), p instanceof Plane && p.airborne);
     // A helicopter's rotors, or a gyrocopter's free rotor, as fast as they turn.
     if (p instanceof Helicopter || p instanceof Gyro) {
       this.rotorTurns += dt * p.rotor * drawnRotorRate;
