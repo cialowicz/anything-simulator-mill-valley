@@ -12,6 +12,7 @@ import {
   CULLFACE_FRONT,
   Color,
   Entity,
+  LAYERID_SKYBOX,
   Mat4,
   type Material,
   Mesh,
@@ -813,11 +814,17 @@ export class WorldRenderer {
     material.vertexColorGamma = true;
     material.emissive = new Color(1, 1, 1);
     material.cull = CULLFACE_FRONT;
+    // The backdrop: drawn after the land (in the sky layer) and leaving no depth, so nothing in
+    // front of it can lose to it. On Ultra it's 38 km out, where a depth step is about 300 m, and
+    // the haze band 1.5% in front lost in scattered places: grey shards that flickered as you
+    // looked around. Out of the depth prepass too, so ambient occlusion sees open sky.
+    material.depthWrite = false;
     material.update();
     this.skyMaterial = material;
     const entity = new Entity('Sky');
     entity.addComponent('render', {
       meshInstances: [new MeshInstance(toMesh(this.app.graphicsDevice, sky), material)],
+      layers: [LAYERID_SKYBOX],
       castShadows: false,
       receiveShadows: false,
     });
