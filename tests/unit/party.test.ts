@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freshParty, mergeProgress, parseParty, partySteps } from '../../src/net/party';
+import { freshParty, mergeProgress, mergeSanta, parseParty, partySantaSteps, partySteps } from '../../src/net/party';
 import { stepIds } from '../../src/gameplay/story';
 
 const at = (step: (typeof partySteps)[number], more: Partial<ReturnType<typeof freshParty>> = {}) => ({ ...freshParty(), step, ...more });
@@ -60,5 +60,33 @@ describe("the party's progress", () => {
     expect(mergeProgress(at('defend', { rallied: true }), at('defend')).rallied).toBe(true);
     expect(mergeProgress(at('defend'), at('defend', { rallied: true })).rallied).toBe(true);
     expect(mergeProgress(at('defend', { rallied: true }), at('source')).rallied).toBeUndefined();
+  });
+});
+
+// Santa's rescue in co-op (specs/48-seasons.md#santa).
+describe("the party's Santa rescue", () => {
+  it('has the same steps as the quest, in order', async () => {
+    const { santaSteps } = await import('../../src/gameplay/santa');
+    expect(partySantaSteps).toEqual(santaSteps);
+  });
+
+  it('takes the later step and every reindeer either has home', () => {
+    expect(mergeSanta({ step: 'reindeer', found: [1, 4] }, { step: 'santa', found: [] })).toEqual({ step: 'reindeer', found: [1, 4] });
+    expect(mergeSanta({ step: 'reindeer', found: [4, 1] }, { step: 'reindeer', found: [2, 1] })).toEqual({ step: 'reindeer', found: [1, 2, 4] });
+    expect(mergeSanta(undefined, { step: 'fix', found: [] })).toEqual({ step: 'fix', found: [] });
+    expect(mergeSanta(undefined, undefined)).toBeUndefined();
+  });
+
+  it('rides along with the story, survives a restart, and refuses a broken one', () => {
+    const santa = { step: 'runners' as const, found: [0, 1, 2, 3, 4, 5, 6, 7] };
+    expect(mergeProgress(at('scout'), { ...at('meet'), santa }).santa).toEqual(santa);
+    // The story starts over; the rescue doesn't.
+    expect(mergeProgress({ ...at('nest'), santa }, { ...freshParty(), run: 1 })).toEqual({ ...freshParty(), run: 1, santa });
+    const p = { ...at('gear'), santa };
+    expect(parseParty(JSON.parse(JSON.stringify(p)))).toEqual(p);
+    expect(parseParty({ ...p, santa: { step: 'sleigh', found: [] } })).toBeNull();
+    expect(parseParty({ ...p, santa: { step: 'fix', found: [8] } })).toBeNull();
+    expect(parseParty({ ...p, santa: { step: 'fix', found: 'all' } })).toBeNull();
+    expect(parseParty(at('gear'))?.santa).toBeUndefined();
   });
 });

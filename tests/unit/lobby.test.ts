@@ -544,4 +544,22 @@ describe("co-op's party", () => {
     lobby.story(leo, at('nest', { acorns: [1, 2] }));
     expect(lobby.view().party?.progress).toEqual({ ...freshParty(), run: 1 });
   });
+
+  // Santa's rescue in co-op (specs/48-seasons.md#santa): one rescue for the party.
+  it("shares Santa's rescue: each player's step and reindeer merged, and kept when the story starts over", () => {
+    const { lobby, sam, leo } = coop(at('meet'));
+    lobby.start(sam, 1);
+    expect(lobby.santa(sam, { step: 'reindeer', found: [2] })).toBe(true);
+    expect(lobby.santa(leo, { step: 'reindeer', found: [5, 2] })).toBe(true);
+    expect(lobby.view().party?.progress.santa).toEqual({ step: 'reindeer', found: [2, 5] });
+    // Nothing new: nothing to share.
+    expect(lobby.santa(leo, { step: 'santa', found: [5] })).toBe(false);
+    expect(lobby.chat.at(-1)!.text).toMatch(/reindeer/);
+    lobby.restartStory(sam);
+    expect(lobby.view().party?.progress.santa).toEqual({ step: 'reindeer', found: [2, 5] });
+    // Not outside co-op.
+    const solo = new Lobby();
+    const ann = seat(solo, 'a', 'Ann');
+    expect(solo.santa(ann, { step: 'ready', found: [] })).toBe(false);
+  });
 });

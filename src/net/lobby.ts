@@ -4,7 +4,7 @@
 import { TownClock, weatherLabels, type LocalSky, type SkyState, type TimeSetting } from './town-clock.ts';
 import type { NetPose } from './presence.ts';
 import { Match, type MatchView } from './match.ts';
-import { freshParty, mergeProgress, partySteps, type PartyProgress } from './party.ts';
+import { freshParty, mergeProgress, mergeSanta, partySteps, type PartyProgress, type PartySanta } from './party.ts';
 
 /** What the story's monsters are doing for the party (run by the server's town). */
 export interface PartyWorld {
@@ -202,6 +202,19 @@ export class Lobby {
     return true;
   }
 
+  /** Player `id`'s Santa rescue (specs/48-seasons.md#santa), merged into the party's. True if it changed anything. */
+  santa(id: string, rescue: PartySanta) {
+    const seat = this.seat(id);
+    if (!seat || !this.coop) return false;
+    const before = this.party.santa;
+    const merged = mergeSanta(before, rescue)!;
+    if (JSON.stringify(merged) === JSON.stringify(before)) return false;
+    const home = merged.found.length - (before?.found.length ?? 0);
+    if (home > 0) this.announce(`${seat.name} brought ${home === 1 ? 'a reindeer' : `${home} reindeer`} home to Santa (${merged.found.length} of 8).`);
+    this.party = { ...this.party, santa: merged };
+    return true;
+  }
+
   /** A slime sample picked up for the party. */
   addGoo() {
     this.party = { ...this.party, items: { ...this.party.items, goo: this.party.items.goo + 1 } };
@@ -243,7 +256,9 @@ export class Lobby {
     if (refused) return refused;
     if (!this.coop) return fail('Start co-op first.');
     // A new run: devices still sending the old one can't merge it back.
-    this.party = { ...freshParty(), run: (this.party.run ?? 0) + 1 };
+    // Santa's rescue isn't the story: it carries on.
+    const santa = this.party.santa;
+    this.party = { ...freshParty(), run: (this.party.run ?? 0) + 1, ...(santa ? { santa } : {}) };
     this.partyWorld = null;
     this.announce(`${this.seat(id)!.name} started the story over.`);
     return ok;

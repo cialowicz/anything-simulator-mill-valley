@@ -4,7 +4,7 @@ import { arenaNames, modeNames, teams, type ArenaId, type ChatLine, type GameMod
 import { parseLook, parsePose, type NetPose } from './presence.ts';
 import { seasons, timeSettings, weatherSettings, type LocalSky, type SkyState } from './town-clock.ts';
 import { isStateName, isStateValue, type StateValue } from './shared-state.ts';
-import { parseParty, type PartyProgress } from './party.ts';
+import { parseParty, parseSanta, type PartyProgress, type PartySanta } from './party.ts';
 import { parseCast, parseEscorts, parseFx, parseRockets, outboxRules, type PoseExtras } from './outbox.ts';
 import { parseTownEvent, type NetTakenCar, type TownEffect, type TownEvent, type TownSnapshot } from './town-net.ts';
 
@@ -47,6 +47,8 @@ export type ClientMessage =
   | { t: 'down'; by: string | null }
   /** In co-op, my story's progress changed. */
   | { t: 'story'; p: PartyProgress }
+  /** In co-op, my Santa rescue moved on: a step, or a reindeer home. */
+  | { t: 'santa'; s: PartySanta }
   /** In co-op, I'm helping player `to` up (src/gameplay/help-up.ts). */
   | { t: 'help'; to: string }
   /** In co-op, I picked up slime sample `id`. */
@@ -201,6 +203,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'story': {
       const p = parseParty(o.p);
       return p ? { t: 'story', p } : null;
+    }
+    case 'santa': {
+      const s = parseSanta(o.s);
+      return s ? { t: 'santa', s } : null;
     }
     case 'plow':
       return Array.isArray(o.list) && o.list.length > 0 && o.list.length <= plowBatch && o.list.every(isStroke) ? { t: 'plow', list: (o.list as PlowStroke[]).map((k) => [...k] as PlowStroke) } : null;

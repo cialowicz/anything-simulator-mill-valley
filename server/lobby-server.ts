@@ -284,6 +284,13 @@ export function attachLobby(server: Server, options: Options = {}) {
       }
       return;
     }
+    if (m.t === 'santa') {
+      if (lobby.santa(id, m.s)) {
+        share();
+        saveParty();
+      }
+      return;
+    }
     if (m.t === 'goo') {
       if (lobby.partyProgress() && town?.takeGoo?.(m.id)) {
         lobby.addGoo();
