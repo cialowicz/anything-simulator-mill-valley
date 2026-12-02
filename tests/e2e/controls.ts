@@ -61,9 +61,11 @@ export async function look(page: Page, dx: number, dy: number) {
 
 /**
  * How long the world may take to load before Play is enabled. Software-rendered CI browsers
- * take several seconds to build the map, more than Playwright's 5 s default.
+ * take several seconds to build the map, more than Playwright's 5 s default. On High (the
+ * default on a computer) Firefox builds the town about twice as slowly as on Low: 25 s on a
+ * busy laptop, 30 s and more on CI, where the settings test timed out loading.
  */
-export const loadTimeout = 30_000;
+export const loadTimeout = 60_000;
 
 /** Waits until the world has loaded and the menu's Play button can be pressed. */
 export async function waitForPlay(page: Page) {
