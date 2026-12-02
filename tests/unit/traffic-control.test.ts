@@ -161,7 +161,8 @@ describe('drivers obey', () => {
       const line = control.stopLine(approach);
       const car = t.addCar(net.edges[1], true, line - 30 - 2.2, temper);
       car.speed = 12;
-      for (let s = 0; s < 6; s += dt) game.step(dt, new Set());
+      // Long enough to get round a left turn at 5 m/s, slowing for it from 12.
+      for (let s = 0; s < 8; s += dt) game.step(dt, new Set());
       expect(car.edge !== net.edges[1]).toBe(passes);
     }
   });

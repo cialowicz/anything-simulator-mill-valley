@@ -82,7 +82,9 @@ export interface NpcCar {
   next: Step | null;
   turning: boolean;
   /** A turn under way along a curve from p0 to p2 (cubic with `c2`, a U-turn), and the lane and distance it ends at. */
-  turn: { p0: Point; c: Point; c2?: Point; p2: Point; length: number; progress: number; lane: number; index: number; start: number } | null;
+  turn: { p0: Point; c: Point; c2?: Point; p2: Point; length: number; progress: number; lane: number; index: number; start: number; table: number[] } | null;
+  /** Its rear axle's middle, trailing half its wheelbase behind: its heading points from there (specs/06-living-town.md#traffic). */
+  trail: Point | null;
   travelled: number;
   temper: Temper;
   /** Sideways offset from the lane line while swerving, positive to the right. */
@@ -384,7 +386,7 @@ export const winterTraffic = { speed: 0.7, gap: 1.6, every: 0.5 };
  * A dry tire's grip as the hardest a traffic car can stop (m/s², its stamped braking), and how
  * much of it a driver plans to use slowing for a junction or a stop; turns' radii (m).
  */
-export const gripBrakingRules = { full: 11, plan: 0.6, sharp: 8, gentle: 14 };
+export const gripBrakingRules = { full: 11, plan: 0.6, sharp: 8, gentle: 14, bend: 0.36, long: 5.5 };
 /**
  * How a traffic car can slow and turn on a road with this grip (a share of dry, `snowGrip`):
  * its planned slowing for junctions and stops (m/s², 3 on a dry road), its braking and its
@@ -399,10 +401,13 @@ export function trafficBraking(grip: number) {
     plan: Math.min(3, most * g.plan),
     brake: Math.min(reactionRules.brake, most),
     hard: Math.min(reactionRules.hard, most),
-    turn: (angle: number) => {
+    /** Through a junction turn of `angle` radians; a vehicle longer than `long` m (a bus) slower, down to 60%, as it swings round. */
+    turn: (angle: number, length = 0) => {
       const sharp = angle > 1.2;
-      return Math.min(sharp ? 5 : 7, Math.sqrt(most * (sharp ? g.sharp : g.gentle)));
+      return Math.min(sharp ? 5 : 7, Math.sqrt(most * (sharp ? g.sharp : g.gentle))) * Math.max(0.6, Math.min(1, g.long / Math.max(length, 1)));
     },
+    /** Round a bend between junctions of this radius (m), using a third of the grip sideways. */
+    bend: (radius: number) => Math.sqrt(most * g.bend * radius),
   };
 }
 const dryBraking = trafficBraking(1);
@@ -462,17 +467,83 @@ const along = (turn: { p0: Point; c: Point; c2?: Point; p2: Point }, t: number) 
     z: u ** 3 * a.z + 3 * u * u * t * c.z + 3 * u * t * t * c2.z + t ** 3 * b.z,
   };
 };
-/** A curve's length, in eight chords. */
-const curveLength = (turn: { p0: Point; c: Point; c2?: Point; p2: Point }) => {
-  let length = 0,
-    prev = turn.p0;
-  for (let k = 1; k <= 8; k++) {
-    const q = along(turn, k / 8);
-    length += Math.hypot(q.x - prev.x, q.z - prev.z);
+/** How far along a curve each of sixteen even steps of its parameter is: its length is the last. */
+const curveTable = (turn: { p0: Point; c: Point; c2?: Point; p2: Point }) => {
+  const table = [0];
+  let prev = turn.p0;
+  for (let k = 1; k <= 16; k++) {
+    const q = along(turn, k / 16);
+    table.push(table[k - 1] + Math.hypot(q.x - prev.x, q.z - prev.z));
     prev = q;
   }
-  return length;
+  return table;
 };
+/** The curve's parameter `progress` m along it, so a car goes round at the speed it's doing. */
+const curveAt = (table: readonly number[], progress: number) => {
+  const d = Math.max(0, Math.min(table[16], progress));
+  let k = 1;
+  while (k < 16 && table[k] < d) k++;
+  const span = table[k] - table[k - 1];
+  return (k - 1 + (span > 1e-9 ? (d - table[k - 1]) / span : 0)) / 16;
+};
+
+/**
+ * Bends between junctions are rounded from up to `reach` m before them to as far after, at most
+ * half of either straight, and from `sharp` m at a right angle or sharper, so the inside lane
+ * stays on the road. Drivers look `ahead` m along the road for them.
+ */
+export const bendRules = { reach: 10, sharp: 5, ahead: 60 };
+/**
+ * How far before and after each of an edge's points its lanes round the bend there (m), and the
+ * radius of the curve through it along the middle of the road (m): 0 at the ends and where it
+ * runs straight on.
+ */
+export function edgeBends(edge: Edge) {
+  const p = edge.points;
+  const cuts = new Float32Array(p.length);
+  const radii = new Float32Array(p.length);
+  for (let i = 1; i < p.length - 1; i++) {
+    const before = edge.lengths[i] - edge.lengths[i - 1],
+      after = edge.lengths[i + 1] - edge.lengths[i];
+    if (before < 1e-6 || after < 1e-6) continue;
+    const ax = (p[i].x - p[i - 1].x) / before,
+      az = (p[i].z - p[i - 1].z) / before,
+      bx = (p[i + 1].x - p[i].x) / after,
+      bz = (p[i + 1].z - p[i].z) / after;
+    const angle = Math.acos(Math.max(-1, Math.min(1, ax * bx + az * bz)));
+    if (angle < 0.005) continue;
+    cuts[i] = Math.min(bendRules.reach, bendRules.sharp / Math.sin(Math.min(angle, Math.PI / 2)), before / 2, after / 2);
+    // A curve from `cut` before the corner to `cut` after, through it, is tightest halfway.
+    radii[i] = (cuts[i] * Math.cos(angle / 2) ** 2) / Math.sin(angle / 2);
+  }
+  return { cuts, radii };
+}
+
+/**
+ * Where a lane line `right` m to the right of `edge` (as drawn) meets itself at its point `k`:
+ * square off the end at its ends, and on the bisector at a bend, where the lane lines either
+ * side cross. Held to 3.3 times `right` out round a hairpin, so it stays near the road.
+ */
+export function laneCorner(edge: Edge, k: number, right: number): Point {
+  const p = edge.points;
+  const n = p.length;
+  const at = p[k];
+  const seg = (i: number) => {
+    const a = p[i],
+      b = p[i + 1];
+    const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    return { x: (b.x - a.x) / l, z: (b.z - a.z) / l };
+  };
+  // Right of the drawn direction (x, z) is (−z, x).
+  if (k === 0 || k === n - 1) {
+    const d = seg(k === 0 ? 0 : n - 2);
+    return { x: at.x - d.z * right, z: at.z + d.x * right };
+  }
+  const a = seg(k - 1),
+    b = seg(k);
+  const meet = Math.max(0.3, 1 + a.x * b.x + a.z * b.z);
+  return { x: at.x + (right * (-a.z - b.z)) / meet, z: at.z + (right * (a.x + b.x)) / meet };
+}
 
 export interface TrafficOptions {
   cars: number;
@@ -724,6 +795,7 @@ export class Traffic implements Npcs {
       next: null,
       turning: false,
       turn: null,
+      trail: null,
       travelled: 0,
       // Bus drivers are professionals: always cautious, never swerving round or charging anyone.
       temper: style === 'bus' || style === 'schoolBus' ? 'cautious' : (temper ?? (roll < 0.6 ? 'cautious' : roll < 0.9 ? 'bold' : 'reckless')),
@@ -830,24 +902,96 @@ export class Traffic implements Npcs {
   // ---------------------------------------------------------------------------------------
   // Geometry
 
-  /** Point on an edge `s` meters along the direction of travel, offset `side` to the right. */
+  private readonly bends = new WeakMap<Edge, ReturnType<typeof edgeBends>>();
+  private bendsOf(edge: Edge) {
+    let b = this.bends.get(edge);
+    if (!b) this.bends.set(edge, (b = edgeBends(edge)));
+    return b;
+  }
+
+  /** No faster round the turn it's in than it slowed to for it: speeding up again once round. */
+  private turnSpeed(car: NpcCar, braking: ReturnType<typeof trafficBraking>) {
+    const t = car.turn!;
+    const ax = t.c.x - t.p0.x,
+      az = t.c.z - t.p0.z,
+      bx = t.p2.x - (t.c2 ?? t.c).x,
+      bz = t.p2.z - (t.c2 ?? t.c).z;
+    const la = Math.hypot(ax, az),
+      lb = Math.hypot(bx, bz);
+    if (la < 1e-6 || lb < 1e-6) return Infinity;
+    const angle = Math.acos(Math.max(-1, Math.min(1, (ax * bx + az * bz) / (la * lb))));
+    return angle > 0.35 ? braking.turn(angle, car.length) : Infinity;
+  }
+
+  /** The speed to be doing now so as to be slow enough for every bend in the next `bendRules.ahead` m of the road. */
+  private forBends(car: NpcCar, braking: ReturnType<typeof trafficBraking>) {
+    const { cuts, radii } = this.bendsOf(car.edge);
+    const e = car.edge;
+    const d = car.forward ? car.s : e.length - car.s;
+    let target = Infinity;
+    for (let i = 1; i < cuts.length - 1; i++) {
+      if (!cuts[i]) continue;
+      const ahead = car.forward ? e.lengths[i] - d : d - e.lengths[i];
+      // Behind it, or too far ahead to matter yet.
+      if (ahead < -cuts[i] || ahead > bendRules.ahead) continue;
+      const v = braking.bend(radii[i]);
+      target = Math.min(target, Math.sqrt(v * v + 2 * braking.plan * Math.max(0, ahead - cuts[i])));
+    }
+    return target;
+  }
+
+  /**
+   * Point on an edge `s` meters along the direction of travel, offset `side` to the right, and
+   * the way along it there. A lane's line runs between the corners where it meets itself at
+   * each of the edge's bends, so it never jumps across one, and it rounds each bend where
+   * there's room (`edgeBends`), so nothing following it turns a corner in a step
+   * (specs/06-living-town.md#traffic).
+   */
   pointAt(edge: Edge, forward: boolean, s: number, side: number) {
     const d = forward ? s : edge.length - s;
     const clamped = Math.max(0, Math.min(edge.length, d));
     let i = 1;
     while (i < edge.lengths.length - 1 && edge.lengths[i] < clamped) i++;
-    const a = edge.points[i - 1],
-      b = edge.points[i];
-    const span = edge.lengths[i] - edge.lengths[i - 1] || 1;
-    const t = (clamped - edge.lengths[i - 1]) / span;
-    let dx = (b.x - a.x) / span,
+    // Offsets are to the right of the way the edge is drawn: the left of travel going backward.
+    const right = forward ? side : -side;
+    const cuts = this.bendsOf(edge).cuts;
+    const L = edge.lengths;
+    // Rounding the bend at the point before this stretch, or the one after.
+    const v = cuts[i - 1] > 0 && clamped - L[i - 1] < cuts[i - 1] ? i - 1 : cuts[i] > 0 && L[i] - clamped < cuts[i] ? i : -1;
+    let x: number, z: number, dx: number, dz: number;
+    if (v > 0) {
+      const cut = cuts[v];
+      const p0 = this.onLane(edge, v, L[v] - cut, right),
+        c = laneCorner(edge, v, right),
+        p2 = this.onLane(edge, v + 1, L[v] + cut, right);
+      const t = (clamped - (L[v] - cut)) / (2 * cut);
+      ({ x, z } = bezier(p0, c, p2, t));
+      const tx = (1 - t) * (c.x - p0.x) + t * (p2.x - c.x),
+        tz = (1 - t) * (c.z - p0.z) + t * (p2.z - c.z);
+      const l = Math.hypot(tx, tz);
+      const a = edge.points[v],
+        b = edge.points[t < 0.5 ? v - 1 : v + 1];
+      const span = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      // Degenerate only where the lane folds over itself inside a hairpin: along the road there.
+      [dx, dz] = l > 1e-6 ? [tx / l, tz / l] : t < 0.5 ? [(a.x - b.x) / span, (a.z - b.z) / span] : [(b.x - a.x) / span, (b.z - a.z) / span];
+    } else {
+      ({ x, z } = this.onLane(edge, i, clamped, right));
+      const a = edge.points[i - 1],
+        b = edge.points[i];
+      const span = L[i] - L[i - 1] || 1;
+      dx = (b.x - a.x) / span;
       dz = (b.z - a.z) / span;
-    if (!forward) {
-      dx = -dx;
-      dz = -dz;
     }
-    // Right of travel direction (dx, dz) is (-dz, dx).
-    return { x: a.x + (b.x - a.x) * t - dz * side, z: a.z + (b.z - a.z) * t + dx * side, dx, dz };
+    return forward ? { x, z, dx, dz } : { x, z, dx: -dx, dz: -dz };
+  }
+
+  /** The point `d` m along `edge` (as drawn) on stretch `i`, on the lane line `right` m to its right, which runs corner to corner. */
+  private onLane(edge: Edge, i: number, d: number, right: number) {
+    const a = laneCorner(edge, i - 1, right),
+      b = laneCorner(edge, i, right);
+    const L = edge.lengths;
+    const t = Math.max(0, Math.min(1, (d - L[i - 1]) / (L[i] - L[i - 1] || 1)));
+    return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
   }
 
   /** Where a car would be on its lane line right now (for tests and debugging). */
@@ -871,25 +1015,46 @@ export class Traffic implements Npcs {
   place(car: NpcCar) {
     let x: number, z: number, dx: number, dz: number;
     if (car.turn) {
-      const t = Math.min(1, car.turn.progress / car.turn.length);
+      const t = curveAt(car.turn.table, car.turn.progress);
       const p = along(car.turn, t);
-      const q = along(car.turn, Math.min(1, t + 0.02));
-      x = p.x;
-      z = p.z;
-      const l = Math.hypot(q.x - p.x, q.z - p.z);
+      // The way along the curve here, right to its ends.
+      const o = along(car.turn, Math.max(0, t - 0.01)),
+        q = along(car.turn, Math.min(1, t + 0.01));
+      const l = Math.hypot(q.x - o.x, q.z - o.z);
       if (l > 1e-4) {
-        dx = (q.x - p.x) / l;
-        dz = (q.z - p.z) / l;
+        dx = (q.x - o.x) / l;
+        dz = (q.z - o.z) / l;
       } else {
         dx = -Math.sin(car.yaw);
         dz = -Math.cos(car.yaw);
       }
+      // Still swerving as it turns: over by as much, as on the roads either side.
+      x = p.x - dz * car.avoid;
+      z = p.z + dx * car.avoid;
     } else {
       const p = this.pointAt(car.edge, car.forward, car.s, car.lane + car.avoid);
       ({ x, z, dx, dz } = p);
     }
+    // Heading from the rear axle, which trails the middle by half the wheelbase as it's pulled
+    // round, so a long vehicle's body swings into a turn over its length. Sliding sideways, as
+    // changing lanes or swerving, carries the rear axle across too rather than turning the car.
+    // Set straight on its lane where it can't have come from (placed by hand, or moved back).
+    // Never reset for lagging far behind the lane: round a hairpin it can, and that flipped it round.
+    const axle = specs[car.style].wheelbase / 2;
+    const rear = car.trail;
+    const across = (x - car.x) * -dz + (z - car.z) * dx;
     car.x = x;
     car.z = z;
+    if (rear) {
+      const hx = x - (rear.x - dz * across),
+        hz = z - (rear.z + dx * across),
+        l = Math.hypot(hx, hz);
+      if (l > axle * 0.5 && l < axle + 2) {
+        dx = hx / l;
+        dz = hz / l;
+      }
+    }
+    car.trail = { x: x - dx * axle, z: z - dz * axle };
     car.yaw = Math.atan2(-dx, -dz);
     const half = car.length / 2;
     const front = this.heightOn(car.edge, car.forward, car.s + half, x + dx * half, z + dz * half);
@@ -2107,6 +2272,9 @@ export class Traffic implements Npcs {
     // Slowing and turning as the grip allows: 3 m/s² planned, and 5 or 7 m/s through a turn, on a dry road.
     const braking = slick?.braking ?? dryBraking;
     let target = limit;
+    // Waiting at the line for a car already turning onto the same road: the car it's held up by,
+    // so a ring of cars each waiting on the next is seen as a gridlock and broken.
+    let merging: NpcCar | null = null;
     // Plan the next road and slow for the junction; on multi-lane roads, plan far enough ahead
     // to get into the right lane.
     const remaining = car.turn ? 0 : car.edge.length - car.s;
@@ -2117,17 +2285,19 @@ export class Traffic implements Npcs {
         const out = this.heading(car.next.edge, car.next.forward, false);
         const here = this.heading(car.edge, car.forward, true);
         const angle = Math.acos(Math.max(-1, Math.min(1, out.dx * here.dx + out.dz * here.dz)));
-        const atNode = angle > 0.35 ? braking.turn(angle) : Math.min(limit, edgeLimit(car.next.edge));
+        const atNode = angle > 0.35 ? braking.turn(angle, car.length) : Math.min(limit, edgeLimit(car.next.edge));
         target = Math.min(target, Math.sqrt(atNode * atNode + 2 * braking.plan * Math.max(0, remaining - 6)));
       } else target = Math.min(target, Math.sqrt(2 * braking.plan * Math.max(0, remaining - 4)));
-      target = Math.min(target, this.obey(car, dt), this.yieldLeft(car, dt), this.yieldMerge(car), this.yieldCross(car, dt));
+      const merge = this.yieldMerge(car);
+      if (merge < 0.3) merging = this.mergingWith;
+      target = Math.min(target, this.forBends(car, braking), this.obey(car, dt), this.yieldLeft(car, dt), merge, this.yieldCross(car, dt));
       this.keepLane(car, lanes, dt);
-    }
+    } else target = Math.min(target, this.turnSpeed(car, braking));
     // Look ahead for anything in the lane.
     const fx = -Math.sin(car.yaw),
       fz = -Math.cos(car.yaw);
     const look = 12 + car.speed * 2.5;
-    let blocker: NpcCar | null = null;
+    let blocker: NpcCar | null = merging;
     // The nearest thing in the lane ahead, for deciding whether to stamp on the brakes.
     let nearest = Infinity;
     const consider = (x: number, z: number, radius: number, other: NpcCar | null, across = radius) => {
@@ -2433,7 +2603,11 @@ export class Traffic implements Npcs {
   }
 
   /** Waiting at the line while another car is already turning into the road this one is turning into. */
+  /** The car `yieldMerge` last waited for. */
+  private mergingWith: NpcCar | null = null;
+
   private yieldMerge(car: NpcCar) {
+    this.mergingWith = null;
     const next = car.next;
     if (!next) return Infinity;
     const gap = car.edge.length - stopSetback(car.edge) - (car.s + car.length / 2);
@@ -2443,7 +2617,10 @@ export class Traffic implements Npcs {
     for (const o of this.nearbyCars(p.x, p.z)) {
       // A car stopped for good mid-turn isn't merging.
       if (o === car || o.stunned > 0 || o.disabled || o.stranded) continue;
-      if (o.turn && o.edge !== car.edge && o.next?.edge === next.edge && o.next.forward === next.forward) return Math.sqrt(2 * 3 * Math.max(0, gap - 0.3));
+      if (o.turn && o.edge !== car.edge && o.next?.edge === next.edge && o.next.forward === next.forward) {
+        this.mergingWith = o;
+        return Math.sqrt(2 * 3 * Math.max(0, gap - 0.3));
+      }
     }
     return Infinity;
   }
@@ -2633,7 +2810,8 @@ export class Traffic implements Npcs {
         // the street sideways (specs/06-living-town.md#traffic).
         const reach = Math.min(radius / 0.75, Math.max(4, Math.hypot(p2.x - p0.x, p2.z - p0.z) * 1.5));
         const u = { p0, c: { x: p0.x + p0.dx * reach, z: p0.z + p0.dz * reach }, c2: { x: p2.x - p2.dx * reach, z: p2.z - p2.dz * reach }, p2 };
-        car.turn = { ...u, length: Math.max(0.5, curveLength(u)), progress: 0, lane, index, start };
+        const table = curveTable(u);
+        car.turn = { ...u, length: Math.max(0.5, table[16]), progress: 0, lane, index, start, table };
         car.turning = true;
         continue;
       }
@@ -2644,7 +2822,8 @@ export class Traffic implements Npcs {
         const t = ((p2.x - p0.x) * p2.dz - (p2.z - p0.z) * p2.dx) / cross;
         if (t > 0 && t < 30) c = { x: p0.x + p0.dx * t, z: p0.z + p0.dz * t };
       }
-      car.turn = { p0, c, p2, length: Math.max(0.5, curveLength({ p0, c, p2 })), progress: 0, lane, index, start };
+      const table = curveTable({ p0, c, p2 });
+      car.turn = { p0, c, p2, length: Math.max(0.5, table[16]), progress: 0, lane, index, start, table };
       car.turning = true;
     }
   }

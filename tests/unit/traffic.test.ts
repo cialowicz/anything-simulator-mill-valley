@@ -308,6 +308,73 @@ describe('NPC cars', () => {
     expect(swing).toBeLessThan(0.15);
   });
 
+  // Round a bend or a right-angle turn, a car snapped to its new heading in a step, and a bus
+  // pivoted its whole length about its middle (specs/06-living-town.md#traffic).
+  /** Drives `car` for `seconds`: its biggest step beyond its speed, biggest turn in a step, and how long it took to swing from 10° to 80° round. */
+  function swing(game: Simulation, car: { x: number; z: number; yaw: number; speed: number }, seconds: number, each?: () => void) {
+    const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    const start = car.yaw;
+    let jump = 0,
+      turn = 0,
+      from = -1,
+      to = -1;
+    for (let s = 0; s < seconds; s += dt) {
+      const [x, z, yaw] = [car.x, car.z, car.yaw];
+      game.step(dt, new Set());
+      jump = Math.max(jump, Math.hypot(car.x - x, car.z - z) - car.speed * dt);
+      turn = Math.max(turn, Math.abs(wrap(car.yaw - yaw)));
+      const round = Math.abs(wrap(car.yaw - start));
+      if (from < 0 && round > (10 * Math.PI) / 180) from = s;
+      if (to < 0 && round > (80 * Math.PI) / 180) to = s;
+      each?.();
+    }
+    return { jump, turn, took: to - from, round: Math.abs(wrap(car.yaw - start)) };
+  }
+
+  it('rounds a bend in the street, never snapping to the new heading', () => {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 200, z: -200 },
+    ];
+    const edge = buildEdge(0, 0, 1, [nodes[0], { x: 0, z: -200 }, nodes[1]], Kind.Residential, 7);
+    const { game, t } = traffic({ nodes, edges: [edge] }, 0);
+    const car = t.addCar(edge, true, 150, 'cautious');
+    Object.assign(game.walker, { x: -60, z: -150 });
+    const r = swing(game, car, 12);
+    expect(r.round).toBeGreaterThan(1.4);
+    expect(r.jump).toBeLessThan(0.02);
+    expect(r.turn).toBeLessThan(0.05);
+    expect(r.took).toBeGreaterThan(1);
+  });
+
+  it('swings a bus round a right-angle turn over its length', () => {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -200 },
+      { x: 200, z: -200 },
+    ];
+    const edges = [buildEdge(0, 0, 1, [nodes[0], nodes[1]], Kind.Tertiary, 9), buildEdge(1, 1, 2, [nodes[1], nodes[2]], Kind.Tertiary, 9)];
+    const game = testGame({}, []);
+    game.resume();
+    const t = new Traffic({ nodes, edges }, game.world, { cars: 0, people: 0, seed: 7, buses: 1 });
+    game.npcs = t;
+    const bus = t.addCar(edges[0], true, 150);
+    expect(bus.style).toBe('bus');
+    Object.assign(game.walker, { x: -60, z: -150 });
+    let lane = Infinity;
+    const r = swing(game, bus, 16, () => {
+      if (bus.edge === edges[1] && !bus.turning && bus.s > 27 && lane === Infinity) {
+        const p = t.lanePoint(bus);
+        lane = Math.abs(Math.atan2(Math.sin(bus.yaw - Math.atan2(-p.dx, -p.dz)), Math.cos(bus.yaw - Math.atan2(-p.dx, -p.dz))));
+      }
+    });
+    expect(r.round).toBeGreaterThan(1.4);
+    expect(r.jump).toBeLessThan(0.02);
+    expect(r.turn).toBeLessThan(0.04);
+    expect(r.took).toBeGreaterThan(1.5);
+    expect(lane).toBeLessThan((3 * Math.PI) / 180);
+  });
+
   // They stopped for people and players but drove straight through deer, monsters and loose
   // horses (finding 4.32).
   it('stops for a deer, a monster or a loose horse standing in the road', () => {
