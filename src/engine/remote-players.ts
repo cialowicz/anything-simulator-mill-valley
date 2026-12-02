@@ -34,6 +34,7 @@ import { engineAt, stage, type Dent } from '../gameplay/damage';
 import type { SwingMove } from '../net/outbox';
 import { punchTime, slashTime, type Punch, type Slash } from '../gameplay/animation';
 import { TeamGait } from './reindeer-actor';
+import { EarlyDents } from '../net/early-dents';
 
 /** Heading from a rotation: 0 faces north (-z), positive turns left. */
 function headingOf(q: Quat) {
@@ -470,6 +471,8 @@ interface Remote {
   /** Mr. Hangreen's pounds seen so far, and the car he holds or has just thrown. */
   pounds?: number;
   heldCar?: RemoteVehicle | null;
+  /** Dents in their vehicle not yet counted by the pose drawn here. */
+  early?: EarlyDents;
 }
 
 export interface PlayerMarker {
@@ -530,10 +533,10 @@ export class RemotePlayers implements Rides {
     else acts.slash = { move: a.move, hand: a.hand ?? 'right', at: this.elapsed };
   }
 
-  /** A dent in the vehicle player `id` drives, as it's drawn here. */
+  /** A dent in the vehicle player `id` drives: pressed in once the pose drawn here counts it. */
   dent(id: string, d: Dent) {
     const r = this.remotes.get(id);
-    if (r?.vehicle && r.pose?.k === 'ride') r.vehicle.dent(d);
+    if (r) (r.early ??= new EarlyDents()).add(d, this.elapsed);
   }
 
   /** What others' vehicles show of their damage, for checking it in the browser. */
@@ -697,6 +700,7 @@ export class RemotePlayers implements Rides {
       this.dropVehicle(r);
       r.vehicle = new RemoteVehicle(this.app, key, model, p.paint);
     }
+    if (r.early) for (const d of r.early.take(this.elapsed, (p.dn ?? 0) - r.vehicle.dented)) r.vehicle.dent(d);
     r.vehicle.update(dt, p, this.world, eye, time);
     const spec = specs[model];
     const saddle = ridesInView(spec) ? r.vehicle.saddle : null;

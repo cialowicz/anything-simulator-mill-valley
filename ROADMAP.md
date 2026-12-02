@@ -173,6 +173,7 @@
 - [Traffic turns smoothly](specs/06-living-town.md#traffic) — Cars no longer snap to a new heading where a street bends between junctions: each lane rounds the bend, and drivers slow for it. A car's heading follows its rear axle, so a bus swings round a right-angle turn over its length instead of pivoting, holds its turn speed until it's round, and long vehicles take turns slower. A ring of cars each waiting to merge behind the next is broken like any gridlock.
 - [Ultra finished like High](specs/35-graphics.md#ultra-everything-in-view) — Ultra now draws through High's finishing pass: its ambient occlusion in corners and under cars, bloom, grading and smoothing. It had none of it, so it looked flatter than High.
 - [Hal by the plow](specs/48-seasons.md#the-snowplow) — In winter Hal stands right beside the snowplow, wherever it parks, instead of by the bank a block away from it.
+- [Friends' dents in step](specs/31-multiplayer.md#how-others-are-drawn) — A friend's dents are pressed into their car as it's drawn on your screen: one taken just after getting in is no longer lost, and none are smoothed out again at once as if repaired.
 - Fixes from the [29 November review](docs/review-2026-11-29.md):
   - CI no longer goes red on slow runners: the real-map unit tests have time limits several times their usual run time.
   - [Multiplayer](specs/31-multiplayer.md#one-town-for-everyone): shots and blasts from more than 30 m away now count in the shared town, instead of knocking someone down on your screen only.
