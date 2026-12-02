@@ -7,7 +7,7 @@ import { crushable } from './crush';
 import { V3 } from '../physics/math';
 import type { KinematicBox } from '../physics/vehicle';
 import { bodyCircles } from '../physics/car';
-import type { PhysicsWorld } from '../physics/world';
+import { snowGrip, type PhysicsWorld } from '../physics/world';
 import { Kind, type Edge, type Point } from '../world/map';
 import type { Boom, Carriable, Npcs, Target } from './simulation';
 import { blastRules, burns, fate, toughnessOf } from './explosions';
@@ -379,6 +379,33 @@ const limits: Partial<Record<Kind, number>> = {
  * them every `every` s.
  */
 export const winterTraffic = { speed: 0.7, gap: 1.6, every: 0.5 };
+
+/**
+ * A dry tire's grip as the hardest a traffic car can stop (m/s², its stamped braking), and how
+ * much of it a driver plans to use slowing for a junction or a stop; turns' radii (m).
+ */
+export const gripBrakingRules = { full: 11, plan: 0.6, sharp: 8, gentle: 14 };
+/**
+ * How a traffic car can slow and turn on a road with this grip (a share of dry, `snowGrip`):
+ * its planned slowing for junctions and stops (m/s², 3 on a dry road), its braking and its
+ * stamped braking, neither more than the grip allows, and its speed through a turn of `angle`
+ * radians (5 m/s round a sharp corner, 7 round a gentle one, on a dry road), held to what the
+ * grip allows on the turn's radius (specs/48-seasons.md#traffic-and-townspeople).
+ */
+export function trafficBraking(grip: number) {
+  const g = gripBrakingRules;
+  const most = grip * g.full;
+  return {
+    plan: Math.min(3, most * g.plan),
+    brake: Math.min(reactionRules.brake, most),
+    hard: Math.min(reactionRules.hard, most),
+    turn: (angle: number) => {
+      const sharp = angle > 1.2;
+      return Math.min(sharp ? 5 : 7, Math.sqrt(most * (sharp ? g.sharp : g.gentle)));
+    },
+  };
+}
+const dryBraking = trafficBraking(1);
 
 /** The speed limit for a class of road, where the map posts none. */
 export const speedLimit = (kind: Kind) => limits[kind] ?? 8;
@@ -1014,17 +1041,27 @@ export class Traffic implements Npcs {
     }
   }
 
-  /** Whether the road under a car is snowy, slushy or icy, looked at every `winterTraffic.every` s. */
-  private slipperyAt = new WeakMap<NpcCar, { wait: number; slick: boolean }>();
+  /**
+   * Whether the road under a car is snowy, slushy or icy, and how it can brake and turn there,
+   * looked at every `winterTraffic.every` s.
+   */
+  private slipperyAt = new WeakMap<NpcCar, { wait: number; slick: boolean; braking: ReturnType<typeof trafficBraking> }>();
   private slippery(car: NpcCar, dt: number) {
-    if (!this.world.snowAt) return false;
+    if (!this.world.snowAt) return null;
     let s = this.slipperyAt.get(car);
-    if (!s) this.slipperyAt.set(car, (s = { wait: 0, slick: false }));
+    if (!s) this.slipperyAt.set(car, (s = { wait: 0, slick: false, braking: dryBraking }));
     if ((s.wait -= dt) <= 0) {
       s.wait = winterTraffic.every;
-      s.slick = this.world.snowAt(car.x, car.z, 'pavement') !== null;
+      const snow = this.world.snowAt(car.x, car.z, 'pavement');
+      s.slick = snow !== null;
+      s.braking = snow ? trafficBraking(snowGrip[snow.condition].standard) : dryBraking;
     }
-    return s.slick;
+    return s.slick ? s : null;
+  }
+  /** How a car can brake and turn on the road under it now. */
+  private brakingOf(car: NpcCar) {
+    const s = this.slipperyAt.get(car);
+    return s?.slick ? s.braking : dryBraking;
   }
 
   private chooseNext(car: NpcCar): Step | null {
@@ -2064,8 +2101,11 @@ export class Traffic implements Npcs {
     }
     if (car.ghost > 0) car.ghost -= dt;
     // Driving for the conditions on a snowy road (checked now and then, not every step).
-    const wary = this.slippery(car, dt) ? winterTraffic.gap : 1;
+    const slick = this.slippery(car, dt);
+    const wary = slick ? winterTraffic.gap : 1;
     const limit = edgeLimit(car.edge) * (wary > 1 ? winterTraffic.speed : 1);
+    // Slowing and turning as the grip allows: 3 m/s² planned, and 5 or 7 m/s through a turn, on a dry road.
+    const braking = slick?.braking ?? dryBraking;
     let target = limit;
     // Plan the next road and slow for the junction; on multi-lane roads, plan far enough ahead
     // to get into the right lane.
@@ -2077,9 +2117,9 @@ export class Traffic implements Npcs {
         const out = this.heading(car.next.edge, car.next.forward, false);
         const here = this.heading(car.edge, car.forward, true);
         const angle = Math.acos(Math.max(-1, Math.min(1, out.dx * here.dx + out.dz * here.dz)));
-        const atNode = angle > 0.35 ? (angle > 1.2 ? 5 : 7) : Math.min(limit, edgeLimit(car.next.edge));
-        target = Math.min(target, Math.sqrt(atNode * atNode + 2 * 3 * Math.max(0, remaining - 6)));
-      } else target = Math.min(target, Math.sqrt(2 * 3 * Math.max(0, remaining - 4)));
+        const atNode = angle > 0.35 ? braking.turn(angle) : Math.min(limit, edgeLimit(car.next.edge));
+        target = Math.min(target, Math.sqrt(atNode * atNode + 2 * braking.plan * Math.max(0, remaining - 6)));
+      } else target = Math.min(target, Math.sqrt(2 * braking.plan * Math.max(0, remaining - 4)));
       target = Math.min(target, this.obey(car, dt), this.yieldLeft(car, dt), this.yieldMerge(car), this.yieldCross(car, dt));
       this.keepLane(car, lanes, dt);
     }
@@ -2221,7 +2261,7 @@ export class Traffic implements Npcs {
     // Once it's stamping, it keeps at it until the danger has clearly passed.
     const panic = car.emergency > 0 ? need > R.calm && car.speed > 1 : need > R.emergency && car.speed > 3;
     car.emergency = panic ? car.emergency + dt : 0;
-    car.speed += Math.max(-(panic ? R.hard : R.brake) * dt, Math.min(2.5 * dt, target - car.speed));
+    car.speed += Math.max(-(panic ? braking.hard : braking.brake) * dt, Math.min(2.5 * dt, target - car.speed));
     car.speed = Math.max(0, car.speed);
     if (car.speed < 0.1 && car.blockedBy) car.waiting += dt;
     else car.waiting = 0;
@@ -2253,8 +2293,8 @@ export class Traffic implements Npcs {
       gap = line < 12 ? car.edge.length - stopSetback(car.edge) - front : car.edge.length - front + line;
     }
     if (car.cleared === a.edge || gap < -0.5 || gap > 80) return Infinity;
-    // Brake to a stop at the line: the same gentle curve as for junctions.
-    const stopping = Math.sqrt(2 * 3 * Math.max(0, gap - 0.3));
+    // Brake to a stop at the line: the same gentle curve as for junctions, gentler on snow and ice.
+    const stopping = Math.sqrt(2 * this.brakingOf(car).plan * Math.max(0, gap - 0.3));
     if (a.kind === 'stop') {
       if (car.temper === 'reckless') {
         if (gap < 1) car.cleared = a.edge;
