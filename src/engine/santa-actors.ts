@@ -9,11 +9,13 @@ import { specs, type PlaneSpec } from '../gameplay/vehicles';
 import type { MillValley } from '../world/map';
 import { MeshData } from '../world/lowpoly';
 import { personModel } from '../world/models/people';
-import { reindeerModel, sleighModel } from '../world/models/sleigh';
+import { sleighModel } from '../world/models/sleigh';
 import { starModel } from '../world/models/winter';
 import type { PersonLook } from '../world/models/types';
 import { cached, PersonActor } from './actors';
 import { glowMaterial, meshEntity } from './meshes';
+import { ReindeerActor } from './reindeer-actor';
+import { gallopPace, gallopPose, strideRate } from '../gameplay/reindeer-gait';
 
 const base: Omit<PersonLook, 'skin' | 'hair' | 'shirt' | 'pants' | 'shoes' | 'height' | 'build' | 'hairStyle'> = { beard: 'none', glasses: 'none', top: 'jacket', bottom: 'pants', bag: 'none', camo: 'none' };
 const looks: Record<'juniper' | 'santa' | 'hal', PersonLook> = {
@@ -28,9 +30,9 @@ const looks: Record<'juniper' | 'santa' | 'hal', PersonLook> = {
 export class SantaRenderer {
   private root: Entity | null = null;
   private people = new Map<string, { actor: PersonActor; height: number }>();
-  private deer: Entity[] = [];
-  /** Seconds drawn, for the reindeer's gallop. */
-  private time = 0;
+  private deer: ReindeerActor[] = [];
+  /** Each reindeer's place in its stride (0–1). */
+  private strides: number[] = [];
   private crashed: Entity | null = null;
   private presents: Entity[] = [];
   private stars: Entity[] = [];
@@ -46,10 +48,11 @@ export class SantaRenderer {
     this.app.root.addChild(root);
     for (const [who, look] of Object.entries(looks)) this.people.set(who, { actor: new PersonActor(this.app, `santa-${who}`, personModel(look)), height: look.height });
     const device = this.app.graphicsDevice;
-    this.deer = this.quest.spots.map(() => {
-      const e = meshEntity(device, 'Reindeer', cached(this.app, 'reindeer', reindeerModel));
-      root.addChild(e);
-      return e;
+    this.deer = this.quest.spots.map((_, i) => {
+      const d = new ReindeerActor(this.app);
+      root.addChild(d.root);
+      this.strides[i] = i * 0.13;
+      return d;
     });
     const c = this.quest.places.crash;
     this.crashed = meshEntity(device, "Santa's sleigh (crashed)", cached(this.app, 'sleigh-crashed', () => {
@@ -93,20 +96,21 @@ export class SantaRenderer {
     if (q.progress.step === 'meet' || q.progress.step === 'santa') this.people.get('santa')!.actor.root.setLocalPosition(crash.x + 3, this.world.terrain.heightAt(crash.x + 3, crash.z + 2) - 0.6, crash.z + 2);
     // The reindeer: out where they bolted, or home in a row by the sleigh.
     const found = q.progress.found;
-    this.time += dt;
     q.spots.forEach((p, i) => {
-      const e = this.deer[i];
-      // Following you: galloping along behind, bounding with each stride.
+      const d = this.deer[i];
+      const e = d.root;
+      // Following you: galloping along behind, its legs in a gallop's order and bounding with each stride.
       const f = q.herd.get(i);
       if (f) {
-        const pace = Math.min(1, f.speed / 6);
-        const stride = this.time * (4 + f.speed * 0.6) + i;
+        this.strides[i] = (this.strides[i] + dt * strideRate(f.speed, false)) % 1;
+        d.pose(gallopPose(this.strides[i], gallopPace(f.speed, false)));
         e.enabled = true;
-        e.setPosition(f.x, this.world.terrain.heightAt(f.x, f.z) + Math.abs(Math.sin(stride)) * 0.35 * pace, f.z);
-        // Facing its heading (the model faces −z), rocking fore and aft.
-        e.setEulerAngles(Math.sin(stride * 2) * 8 * pace, (f.yaw * 180) / Math.PI, 0);
+        e.setPosition(f.x, this.world.terrain.heightAt(f.x, f.z), f.z);
+        // Facing its heading (the model faces −z).
+        e.setEulerAngles(0, (f.yaw * 180) / Math.PI, 0);
         return;
       }
+      d.pose(gallopPose(0, 0));
       const at = found.includes(i) ? { x: home.x - 6 + (i % 2) * 1.2, z: home.z - 4 - Math.floor(i / 2) * 2.2 } : p;
       e.enabled = !(sleighOut && found.includes(i));
       e.setPosition(at.x, this.world.terrain.heightAt(at.x, at.z), at.z);

@@ -33,6 +33,7 @@ import type { DownedFriend } from '../gameplay/help-up';
 import { engineAt, stage, type Dent } from '../gameplay/damage';
 import type { SwingMove } from '../net/outbox';
 import { punchTime, slashTime, type Punch, type Slash } from '../gameplay/animation';
+import { TeamGait } from './reindeer-actor';
 
 /** Heading from a rotation: 0 faces north (-z), positive turns left. */
 function headingOf(q: Quat) {
@@ -318,6 +319,7 @@ export class RemoteVehicle {
   private wheelTurn = 0;
   private sailTime = 0;
   private rotorTurns = 0;
+  private readonly gait = new TeamGait();
   /** The propeller's turn, radians, from the engine. */
   private prop = 0;
   private flash = 0;
@@ -390,6 +392,8 @@ export class RemoteVehicle {
       this.rig.extraProps.forEach((e, i) => e.setLocalEulerAngles(0, 0, turn + (i + 1) * 40));
     }
     if (this.rig.rotor) spinRotors(this.rig, (this.rotorTurns += dt * (p.ro ?? 1) * drawnRotorRate));
+    // Santa's team galloping, in the air or along the ground.
+    if (this.rig.team) this.gait.update(dt, this.rig.team, Math.abs(p.speed), p.y - world.ground(p.x, p.z, p.y + 1).y > 1.5);
     this.rig.nightLights(true);
     this.rig.brakeLights(spec.kind === 'car' && this.brake.update(dt, p.speed, p.bk === undefined ? undefined : p.bk === 1));
     this.flash = now ?? this.flash + dt;

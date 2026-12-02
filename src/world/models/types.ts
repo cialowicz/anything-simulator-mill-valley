@@ -71,6 +71,13 @@ export interface VehicleModel {
   sails?: { main: { mesh: MeshData; pivot: Vec3 }; jib: { mesh: MeshData; pivot: Vec3 } };
   /** Where a rider sits, on a bike's saddle or a boat's seat: the top of the seat, model frame. */
   seat?: Vec3;
+  /**
+   * Animals pulling it, each drawn on its own so it can gallop: Santa's reindeer. `body` is one
+   * animal without its legs, standing at `deer` (each its hooves' middle, facing −z); `leg` is one
+   * leg hanging from its hip at the origin, swung about x at each of `hips` (in the animal's
+   * frame: left hind, right hind, left fore, right fore).
+   */
+  team?: { body: MeshData; leg: MeshData; deer: Vec3[]; hips: Vec3[] };
 }
 
 export type PersonPart =
