@@ -54,7 +54,9 @@ export type ClientMessage =
   /** In co-op, the host starts the party's story over. */
   | { t: 'restart' }
   /** Change shared value `name`, if its rule lets me. */
-  | { t: 'ask'; name: string; value: StateValue };
+  | { t: 'ask'; name: string; value: StateValue }
+  /** Snowplow strokes along the streets (specs/48-seasons.md#snow-on-the-roads): from x, z to x, z, at the game hour; sent about once a second while plowing. */
+  | { t: 'plow'; list: PlowStroke[] };
 
 export type ServerMessage =
   /** Seated: who you are, the lobby, the chat so far, and the build of the game the server serves. */
@@ -73,6 +75,8 @@ export type ServerMessage =
   | { t: 'state'; values: Record<string, StateValue> }
   /** The NPC car you asked to take (`id`), or null if someone else got it. */
   | { t: 'took'; id: number; car: NetTakenCar | null }
+  /** Streets others have plowed: on joining, every stroke so far; then each as it comes. */
+  | { t: 'plowed'; list: PlowStroke[] }
   | { t: 'error'; reason: string }
   /** Not seated (the game is full); the server closes the connection. */
   | { t: 'refused'; reason: string };
@@ -83,6 +87,13 @@ const maxText = 1000;
 const text = (v: unknown, max = maxText) => typeof v === 'string' && v.length <= max;
 
 /** The message in `raw`, with only its known fields, or null if it isn't one. */
+/** A snowplow's stroke: from (x, z) to (x, z), at a game hour. */
+export type PlowStroke = [number, number, number, number, number];
+/** At most this many strokes in a message. */
+export const plowBatch = 40;
+
+const isStroke = (v: unknown): v is PlowStroke => Array.isArray(v) && v.length === 5 && v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e6);
+
 export function parseClientMessage(raw: string): ClientMessage | null {
   let m: unknown;
   try {
@@ -191,6 +202,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const p = parseParty(o.p);
       return p ? { t: 'story', p } : null;
     }
+    case 'plow':
+      return Array.isArray(o.list) && o.list.length > 0 && o.list.length <= plowBatch && o.list.every(isStroke) ? { t: 'plow', list: (o.list as PlowStroke[]).map((k) => [...k] as PlowStroke) } : null;
     case 'goo':
       return Number.isInteger(o.id) && (o.id as number) >= 0 && (o.id as number) < 1e9 ? { t: 'goo', id: o.id as number } : null;
     case 'restart':

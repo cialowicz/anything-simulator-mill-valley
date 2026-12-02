@@ -17,6 +17,7 @@ describe('messages from players', () => {
       { t: 'chat', text: 'hi' },
       { t: 'look', look: { skin: 1, hairStyle: 'short' } },
       { t: 'went', to: 'p2' },
+      { t: 'plow', list: [[10, 20, 14, 23, 1234.5]] },
       { t: 'sky', time: 'night', weather: 'stormy' },
       { t: 'sky', time: 'cycle', weather: 'changing', hour: 23.5, hours: 120 },
       {
@@ -25,6 +26,14 @@ describe('messages from players', () => {
       },
     ];
     for (const m of good) expect(parseClientMessage(JSON.stringify(m))).toEqual(m);
+  });
+
+  it('takes plowed strokes only as finite numbers in fives, a few at a time', () => {
+    expect(parseClientMessage(JSON.stringify({ t: 'plow', list: [[1, 2, 3]] }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'plow', list: [] }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'plow', list: [[1, 2, 3, 4, 'x']] }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'plow', list: Array.from({ length: 41 }, () => [1, 2, 3, 4, 5]) }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'plow', list: [[1e9, 2, 3, 4, 5]] }))).toBeNull();
   });
 
   it('keeps only the known fields', () => {

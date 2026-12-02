@@ -9,7 +9,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { Lobby, type ArenaBases, type PartyWorld, type Result, type StandingVehicle } from '../src/net/lobby.ts';
 import { parseParty, type PartyProgress } from '../src/net/party.ts';
 import { presenceRules, type NetPose } from '../src/net/presence.ts';
-import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/net/protocol.ts';
+import { parseClientMessage, plowBatch, type ClientMessage, type PlowStroke, type ServerMessage } from '../src/net/protocol.ts';
 import { clockRules, type Season } from '../src/net/town-clock.ts';
 import { nightRules } from '../src/gameplay/park-night.ts';
 import { outboxRules, type NetCast, type NetFx, type NetRocket } from '../src/net/outbox.ts';
@@ -44,6 +44,9 @@ export interface TownHostLike {
 export const serverRules = {
   /** Bytes; a bigger message closes the connection. */
   maxMessage: 4096,
+  /** Plowed strokes: taken within this of the plower (m), and this many kept for later joiners. */
+  plowReach: 60,
+  plowKept: 20000,
   /**
    * Messages a connection may send per second; the rest are dropped, but for a "taken in". A
    * flood guard against a runaway page: the game sends at most 15 poses, 15 batches of town
@@ -156,6 +159,8 @@ export function attachLobby(server: Server, options: Options = {}) {
   const town = options.town;
   const wss = new WebSocketServer({ noServer: true, maxPayload: serverRules.maxMessage });
   const connections = new Set<Connection>();
+  /** Every street plowed so far, stroke by stroke (specs/48-seasons.md#snow-on-the-roads). */
+  const plowed: PlowStroke[] = [];
   let sentLines = 0;
   /**
    * Each player's newest pose, when it arrived, and whether it has gone out yet; the effects
@@ -211,6 +216,7 @@ export function attachLobby(server: Server, options: Options = {}) {
       send(c, { t: 'welcome', id: c.id, view: lobby.view(), chat: lobby.chat, build: options.build ?? null });
       shareSky(c);
       shareState(c);
+      for (let i = 0; i < plowed.length; i += plowBatch) send(c, { t: 'plowed', list: plowed.slice(i, i + plowBatch) });
       return;
     }
     const id = c.id;
@@ -288,6 +294,17 @@ export function attachLobby(server: Server, options: Options = {}) {
     }
     if (m.t === 'want') {
       c.want = true;
+      return;
+    }
+    if (m.t === 'plow') {
+      // Strokes near where the server has the plower, kept for later joiners and passed on to the rest.
+      const p = poses.get(id)?.p;
+      if (!p) return;
+      const near = m.list.filter((k) => Math.hypot(k[0] - p.x, k[1] - p.z) < serverRules.plowReach);
+      if (!near.length) return;
+      plowed.push(...near);
+      if (plowed.length > serverRules.plowKept) plowed.splice(0, plowed.length - serverRules.plowKept);
+      for (const other of connections) if (other !== c && other.id !== null) send(other, { t: 'plowed', list: near });
       return;
     }
     if (m.t === 'ask') {
