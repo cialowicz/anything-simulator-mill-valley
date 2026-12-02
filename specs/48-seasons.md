@@ -271,9 +271,9 @@ In multiplayer the server should own that list: plowing sends the cells it clear
 - **Traffic drives for the conditions** on fresh or packed snow, slush and ice, looking at the road under each car every half second:
   - speeds down to 70%
   - following gaps up to 160%
-  - braking and junction approaches limited by the condition's grip *(not yet)*
-- **Traffic skids.** A traffic car crossing an ice patch above 10 m/s may wobble through a short scripted slide, then recover. It rarely bumps something.
-- **Pedestrians** on icy sidewalks sometimes slip and fall (a small ragdoll knock, `Traffic.knock` with no vehicle) and get up again: at most one in view per minute.
+  - braking and junction approaches limited by the condition's grip (`trafficBraking` in `src/gameplay/traffic.ts`): a dry tire stops a traffic car at up to 11 m/s² (its stamped braking), times the condition's share of it on standard tires. Drivers plan to use 60% of that slowing for a junction, a stop or the end of the road (3 m/s² on a dry road as before, 2 on packed snow, 0.8 on ice), never brake harder than all of it (8 m/s², or 11 stamping, on a dry road as before), and take a turn no faster than the grip holds them round it (8 m round a sharp corner, 14 m round a gentle one): 5 and 7 m/s on a dry road as before, about 3.2 and 4.3 on ice.
+- **Traffic skids.** A traffic car crossing an ice patch above 10 m/s may wobble through a short scripted slide, then recover. It rarely bumps something. *(Not yet.)*
+- **Pedestrians** on icy sidewalks sometimes slip and fall (a small ragdoll knock, `Traffic.knock` with no vehicle) and get up again: at most one in view per minute. *(Not yet.)*
 
 ## Skiing
 
@@ -537,6 +537,7 @@ None at the moment.
 | Winter weather (`weather.test.ts`) | Winter's kinds are Sunny, Snowy and Stormy with odds 0.45, 0.35 and 0.20 over 1,000 days of the schedule, ±0.03. Snowy falls snow and Stormy hail. Two devices with the same game hours agree on the kind and the town's snow. |
 | The town's snow (`snow.test.ts`) | It starts at 45 cm, grows while snowing, melts only in sunny daylight, and stays within 25–90 cm. It's a function of game hours alone. |
 | Where snow lies (`snow.test.ts`) | On the real map: share ≥ 0.95 on Tam's summit, 0.1–0.2 at Lytton Square, 0 within 10 m of the bay. A north-facing slope holds more than a south-facing one at the same height. A cliff over 50° holds none. Under trees there's half as much as in the open beside them. The CPU and shader recipes agree within 0.02 at 1,000 sampled points. |
+| Traffic's braking (`traffic.test.ts`) | Driving up a street to its end on packed snow and on ice, a traffic car never brakes harder than the condition's grip allows, is slower 30 m from the end on packed snow than dry and slower still on ice, and turns round more than 1 m/s slower on ice than dry. On a dry road its turns and planned braking are as before. |
 | Plow route arrows (`snow-roads.test.ts`) | Two streets of 100 m and 60 m get five and three arrows, 20 m apart and half that in from each start, each a unit vector along its street. |
 | Ski grooves (`skiruns.test.ts`) | Each run's groove lies 5 cm over the ground and within 0.95 m of the run's line all the way down. |
 | The team galloping (`santa.test.ts`) | At rest the legs hang straight. At a gallop each leg swings at least 0.3 rad both ways and no more than 0.62; the right hind lands 5–20% of a stride after the left, the fore pair 30–60% after the hind; the body bounds. Strides are none standing on the ground, at least 1.5 a second in the air, faster with speed, at most 3. The sleigh's model has eight reindeer in four pairs out ahead, and its body holds no reindeer. |

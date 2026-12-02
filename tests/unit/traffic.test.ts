@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildEdge, Kind, type Edge, type Point } from '../../src/world/map';
-import { Traffic, busRules, pedestrianRules, edgeLimit, laneCount, laneOffset, speedLimit, winterTraffic, type RoadNetwork } from '../../src/gameplay/traffic';
+import { Traffic, busRules, pedestrianRules, reactionRules, edgeLimit, laneCount, laneOffset, speedLimit, trafficBraking, winterTraffic, type RoadNetwork } from '../../src/gameplay/traffic';
 import { laneLines } from '../../src/world/lanes';
 import { airfieldCircuit, sampleLoop } from '../../src/gameplay/air-traffic';
 import { V3 } from '../../src/physics/math';
 import { specs, type CarStyle } from '../../src/gameplay/vehicles';
-import { flatWorld } from '../../src/physics/world';
+import { flatWorld, snowGrip } from '../../src/physics/world';
 import { roadCreatures } from '../../src/gameplay/town-setup';
 import { dt, hold, otherPlayer, stepTown, testGame, testLayout } from './helpers';
 import { Simulation } from '../../src/gameplay/simulation';
@@ -1758,5 +1758,54 @@ describe('traffic on a snowy road', () => {
       snow = drive(true);
     expect(snow.top).toBeLessThanOrEqual(dry.top * winterTraffic.speed + 0.05);
     expect(snow.gap).toBeGreaterThanOrEqual(dry.gap * 1.5);
+  });
+
+  /** Drives one car up the street toward the dead end on `condition`, where it turns round: its hardest braking, and its speed 30 m before the end and turning. */
+  function approach(condition: 'ice' | 'packed' | null) {
+    const game = new Simulation(flatWorld(condition ? { snow: { condition, depth: 0.02 } } : {}), testLayout([]));
+    game.resume();
+    const t = new Traffic(street(), game.world, { cars: 0, people: 0, seed: 7 });
+    game.npcs = t;
+    const car = t.addCar(t.network.edges[0], true, 300);
+    let hardest = 0,
+      before = Infinity,
+      last = car.speed;
+    let turning = Infinity;
+    // Until it has turned round at the end.
+    for (let s = 0; s < 120 && car.forward; s += dt) {
+      game.step(dt, new Set());
+      hardest = Math.max(hardest, (last - car.speed) / dt);
+      last = car.speed;
+      const left = car.edge.length - car.s;
+      if (before === Infinity && left < 30) before = car.speed;
+      turning = Math.min(turning, car.speed);
+    }
+    return { hardest, before, turning };
+  }
+
+  it('brakes no harder than the condition’s grip allows, slowing for the end of the road sooner', () => {
+    const dry = approach(null),
+      packed = approach('packed'),
+      ice = approach('ice');
+    for (const [r, condition] of [[packed, 'packed'], [ice, 'ice']] as const) {
+      expect(r.hardest, condition).toBeLessThanOrEqual(trafficBraking(snowGrip[condition].standard).brake + 0.01);
+    }
+    expect(ice.before).toBeLessThan(packed.before);
+    expect(packed.before).toBeLessThan(dry.before);
+    // And turns round slower.
+    expect(ice.turning).toBeLessThan(dry.turning - 1);
+  });
+
+  it('takes a junction slower on ice than on a dry road', () => {
+    const dry = trafficBraking(1),
+      ice = trafficBraking(snowGrip.ice.standard);
+    expect(ice.turn(1.5)).toBeLessThan(dry.turn(1.5));
+    expect(ice.turn(1.5)).toBeLessThan(4);
+    // A dry road's turns are as they were: no slower than 5 m/s round a sharp corner.
+    expect(dry.turn(1.5)).toBe(5);
+    expect(dry.turn(0.8)).toBe(7);
+    expect(dry.plan).toBe(3);
+    expect(dry.brake).toBe(reactionRules.brake);
+    expect(dry.hard).toBe(reactionRules.hard);
   });
 });
