@@ -64,9 +64,9 @@ From dusk to dawn, while the sun is less than 4° above the horizon:
 ## The night sky
 
 - About 2,500 stars, a few bright and many faint, in white, blue-white, yellow and orange. Two in five crowd along the Milky Way.
-- The Milky Way is a faint, patchy band of light across the sky, brightest toward its core low in the south, with dark lanes along it.
+- The Milky Way is a faint, patchy band of light across the sky, brightest toward its core low in the south, with a dark lane down its middle toward the core. Its patches and lane blend smoothly across it and along it, with no stripes or steps, and it's dimmed by its material, not its 8-bit colors, so its falloff has every level to use.
 - The whole sky turns about the north celestial pole, 38° above the northern horizon, at 15° an hour, so the stars wheel through the night.
-- A full moon rises in the east around sunset, crosses the southern sky (highest around 1 am) and sets in the west around sunrise. It's a pale disc wearing a wide soft glow that brightens the sky around it. The moonlight comes from the moon, never lower than 20° so the town stays readable.
+- A full moon rises in the east around sunset, crosses the southern sky (highest around 1 am) and sets in the west around sunrise. It's a pale disc wearing a wide soft glow that brightens the sky around it, falling off smoothly out to ten moon radii (not in rings). The moonlight comes from the moon, never lower than 20° so the town stays readable.
 - Stars, the Milky Way and the moon fade in after dusk and out before dawn, and haze and rain hide them.
 
 ## Marine layer
