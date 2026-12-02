@@ -244,3 +244,56 @@ describe("Grandma Dot's courses in winter", () => {
     expect(a.hasNews('dot')).toBe(true);
   });
 });
+
+describe('frozen creeks', () => {
+  it('are ice underfoot where the creek shader draws them frozen, and only on the creek', async () => {
+    const { CreekIce, creekIceRules } = await import('../../src/gameplay/creek-ice');
+    const { heightShare } = await import('../../src/gameplay/snow');
+    const creeks = new CreekIce(world.streams, world.terrain);
+    let high = 0,
+      low = 0;
+    // Every segment's middle, and the bank beside every seventh (finding what's near is slow).
+    let n = 0;
+    for (const s of world.streams)
+      for (let k = 1; k < s.length; k++) {
+        const bank = n++ % 7 === 0;
+        const a = s[k - 1],
+          b = s[k];
+        const m = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+        const share = heightShare(Math.max(world.terrain.heightAt(m.x, m.z), 0) + 0.07);
+        if (Math.abs(share - creekIceRules.share) < 0.01) continue;
+        const frozen = share > creekIceRules.share;
+        expect(creeks.at(m.x, m.z), `(${m.x.toFixed(0)}, ${m.z.toFixed(0)})`).toBe(frozen);
+        if (frozen) high++;
+        else low++;
+        // 4 m to the side is the bank, not the creek (unless another creek runs there).
+        if (!bank) continue;
+        const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+        const off = { x: m.x - ((b.z - a.z) / len) * 4, z: m.z + ((b.x - a.x) / len) * 4 };
+        const near = world.streams.some((t) => t.some((p, i) => i > 0 && segDistance(off, t[i - 1], p) < 1.5));
+        if (!near) expect(creeks.at(off.x, off.z)).toBe(false);
+      }
+    // Most of the creeks are up in the hills; the lowest reaches stay open.
+    expect(high).toBeGreaterThan(low);
+    expect(low).toBeGreaterThan(0);
+  });
+
+  it('spans the creek ribbon’s width and no more', async () => {
+    const { CreekIce, creekIceRules } = await import('../../src/gameplay/creek-ice');
+    const flat = { heightAt: () => 100 };
+    const creeks = new CreekIce([[{ x: 0, z: 0 }, { x: 50, z: 0 }]], flat);
+    expect(creeks.at(25, 0)).toBe(true);
+    expect(creeks.at(25, creekIceRules.half - 0.05)).toBe(true);
+    expect(creeks.at(25, creekIceRules.half + 0.3)).toBe(false);
+    expect(creeks.at(-2, 0)).toBe(false);
+    // Below the snow line nothing freezes.
+    expect(new CreekIce([[{ x: 0, z: 0 }, { x: 50, z: 0 }]], { heightAt: () => 2 }).at(25, 0)).toBe(false);
+  });
+});
+
+function segDistance(p: { x: number; z: number }, a: { x: number; z: number }, b: { x: number; z: number }) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t);
+}
