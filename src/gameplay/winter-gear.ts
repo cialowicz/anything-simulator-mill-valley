@@ -242,6 +242,15 @@ export function plowSpot(world: Pick<MillValley, 'edges'>) {
   return best && { id: 'plow', model: 'plow' as const, ...best };
 }
 
+/**
+ * Where Hal looks for ground to stand on: off the plow's right side, toward the curb, from
+ * where the nearest open ground beside it is found (specs/48-seasons.md#the-snowplow).
+ */
+export function besidePlow(spot: { x: number; z: number; yaw: number }, out = 5): Point {
+  // A vehicle faces (−sin, −cos) of its yaw; its right is (cos, −sin).
+  return { x: spot.x + Math.cos(spot.yaw) * out, z: spot.z - Math.sin(spot.yaw) * out };
+}
+
 /** The snowplow's blade: how wide a swath it clears (m). */
 export const plowRules = { width: 3.4, moving: 1 };
 

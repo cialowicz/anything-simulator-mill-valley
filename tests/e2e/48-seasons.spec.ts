@@ -255,7 +255,7 @@ type Third = {
   };
 };
 
-test("winter's third pass: ice on the creeks underfoot, arrows down Hal's route, grooves down the ski runs, and Santa's team galloping", async ({ page, browserName }) => {
+test("winter's third pass: ice on the creeks underfoot, Hal by the plow, arrows down his route, grooves down the ski runs, and Santa's team galloping", async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await choose(page, 'Season', 'winter');
@@ -291,6 +291,13 @@ test("winter's third pass: ice on the creeks underfoot, arrows down Hal's route,
     return a?.label ?? null;
   });
   expect(hal).toBe('Talk to Hal');
+  // He stands right by the plow, where you'll find it.
+  const plowOff = await page.evaluate(() => {
+    const { game, santa } = (window as unknown as { simulator: Third }).simulator;
+    const door = game.entryPoint('plow', -1);
+    return Math.hypot(door.x - santa.places.hal.x, door.z - santa.places.hal.z);
+  });
+  expect(plowOff).toBeLessThan(14);
   await advanceTime(page, 300);
   expect(await page.evaluate(() => (window as unknown as { simulator: Third }).simulator.app.root.findByName('Plow route arrows')?.enabled ?? null)).toBe(true);
   await expect(page.locator('#objective')).toContainText('cleared');

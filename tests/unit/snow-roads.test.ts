@@ -96,6 +96,24 @@ describe('the snowplow (specs/48-seasons.md#the-snowplow)', () => {
     expect(Math.hypot(spot.x - plowHome.x, spot.z - plowHome.z)).toBeLessThan(150);
     expect(world.roadAt(spot.x, spot.z)).toBeDefined();
   });
+
+  // The plow moved to a street a block from the bank, and Hal stayed by the bank: 52 m off,
+  // across the buildings, where nobody looking for it would see it.
+  it('has Hal standing off the road right beside it', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { parseMap } = await import('../../src/world/map');
+    const { readTerrain } = await import('./map-files');
+    const { plowSpot, besidePlow } = await import('../../src/gameplay/winter-gear');
+    const { SantaQuest } = await import('../../src/gameplay/santa');
+    const bin = readTerrain();
+    const world = parseMap(JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')), bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
+    const spot = plowSpot(world)!;
+    // As the game finds his ground: dry, off the road, clear of buildings.
+    const dry = (x: number, z: number) => world.terrain.heightAt(x, z) > world.waterLevel + 1 && !world.buildingNear(x, z, 3) && !world.roadAt(x, z);
+    const hal = new SantaQuest(dry, undefined, undefined, besidePlow(spot)).places.hal;
+    expect(Math.hypot(hal.x - spot.x, hal.z - spot.z)).toBeLessThan(12);
+    expect(world.roadAt(hal.x, hal.z)).toBeUndefined();
+  });
 });
 
 describe("Hal's snowplow routes", () => {
