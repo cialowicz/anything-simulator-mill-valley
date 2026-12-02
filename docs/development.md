@@ -60,7 +60,7 @@ The game is TypeScript on [PlayCanvas](https://playcanvas.com/), built with Vite
 
 | Folder | Purpose |
 | --- | --- |
-| `src/engine/` | PlayCanvas startup, world and actor rendering, the camera, the HUD and panels. |
+| `src/engine/` | PlayCanvas startup, world and actor rendering, the camera, the HUD and panels. `game.ts` builds the game and runs each frame; features with a lot of their own state install themselves from `game-*.ts` (winter, sound, weapons, multiplayer, menus, character), each taking what it needs from the game in one setting object and handing back what the frame calls. |
 | `src/controls/` | Keyboard, mouse, touch, and pause handling. |
 | `src/physics/` | Rigid bodies, sprung wheels and tires, cars, aircraft and boats. |
 | `src/gameplay/` | Vehicles, the rules of the game, traffic and signals, police, monsters, animals, superheroes, the story, activities and jobs, weapons, water and weather, and the time of day. |
