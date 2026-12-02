@@ -18,6 +18,7 @@ import { armed } from './garage';
 import { saveKeys } from './saves';
 import { climbCheckpoint, climbRules, slickGrip, type ClimbFight } from './climb';
 import { KaiRide, kaiRules } from './kai';
+import { Radio, type Drive } from './drives';
 import { NestFx, nestRules, type NestView } from './nest-fight';
 import { V3 } from '../physics/math';
 
@@ -88,6 +89,8 @@ export interface StoryMap {
   nest: Place;
   /** The fights on the way up the Old Railroad Grade, in order (src/gameplay/climb.ts). */
   climb: ClimbFight[];
+  /** The long drives, with their ambushes (src/gameplay/drives.ts). */
+  drives: Drive[];
   discoveries: (Place & { id: string; name: string })[];
   acorns: Place[];
   aid: Place[];
@@ -200,6 +203,8 @@ export class Story {
   private goo: { key: string; grip: (x: number, z: number) => number } | null = null;
   /** The nest fight as this device sees it: lobs in the air, puddles, slams (specs/22-story.md#the-nest-fight). */
   readonly nestFx = new NestFx();
+  /** The calls on the long drives (specs/22-story.md#on-the-road). */
+  private readonly radio = new Radio();
   /** The story's clock, for the puddles. */
   private clock = 0;
   get clockTime() {
@@ -502,6 +507,8 @@ export class Story {
     }
     this.stepKai(dt, sim);
     this.stepNest(sim);
+    const call = this.radio.update(dt, this.progress.step, sim.active, this.map.drives.find((d) => d.step === this.progress.step), sim.notice !== '');
+    if (call) sim.message(call, 5);
     const p = this.progress;
     if (p.step === 'scout') {
       this.map.sightings.forEach((s, i) => {

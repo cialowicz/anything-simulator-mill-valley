@@ -8,6 +8,8 @@ import type { Garage } from './garage';
 import type { SafeArea } from './monsters';
 import { characterIds, type CharacterId, type Place, type StoryMap } from './story';
 import { climbRules, type ClimbFight } from './climb';
+import { alongRoute, drivePlans, driveRules, type Drive, type DriveStep } from './drives';
+import { findRoute } from './navigation';
 
 /** Downtown, the airfield and Tam Valley Elementary: where monsters never go. */
 export function townSafeAreas(world: MillValley): SafeArea[] {
@@ -174,6 +176,33 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
     return { name: climbRules.names[i], x: q.x, z: q.z, dx, dz, lurk, ...(slicks ? { slicks } : {}) };
   });
 
+  // The long drives' ambushes (specs/22-story.md#on-the-road): along the route by road, out of
+  // every safe area, their lurkers in the trees on the uphill side.
+  const legs: [DriveStep, Place, Place][] = [
+    ['defend', characters.mechanic, characters.coach],
+    ['source', characters.coach, characters.ranger],
+    ['home', nest, characters.mayor],
+  ];
+  const drives: Drive[] = legs.map(([step, from, to]) => {
+    const route = findRoute(world, from, to, 'drive')?.points ?? [];
+    const ambushes: Drive['ambushes'] = [];
+    for (const plan of drivePlans[step].ambushes) {
+      const ok = (q: Place) =>
+        outside(q, driveRules.margin) &&
+        !!world.roadAt(q.x, q.z) &&
+        !world.roadAt(q.x, q.z)?.deck &&
+        world.ground(q.x, q.z, 1e4).y > world.waterLevel + 0.5 &&
+        ambushes.every((a) => dist(a, q) > driveRules.apart);
+      const q = alongRoute(route, plan.at, ok);
+      if (!q) continue;
+      const sides = [1, -1].map((k) => ({ x: q.x - q.dz * k * driveRules.lurk, z: q.z + q.dx * k * driveRules.lurk }));
+      const up = sides.reduce((a, b) => (world.terrain.heightAt(b.x, b.z) > world.terrain.heightAt(a.x, a.z) ? b : a));
+      const lurk = clearSpot(world, up, [], { min: 0, max: 12 }) ?? up;
+      ambushes.push({ kind: plan.kind, x: q.x, z: q.z, dx: q.dx, dz: q.dz, lurk });
+    }
+    return { step, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z }, ambushes };
+  });
+
   const discoveries: StoryMap['discoveries'] = [];
   const add = (name: string, q: Place) => {
     const id = slug(name);
@@ -214,5 +243,5 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
     if (spot) aid.push(spot);
   }
 
-  return { characters, sightings, slimeCreek, school, waveStarts, nest, climb, discoveries, acorns, aid };
+  return { characters, sightings, slimeCreek, school, waveStarts, nest, climb, drives, discoveries, acorns, aid };
 }

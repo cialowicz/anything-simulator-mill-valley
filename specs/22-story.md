@@ -61,6 +61,23 @@ The Old Railroad Grade climbs 2.6 km and 160 m from Ranger Kai to the nest. The 
 - Kai calls each fight as you come up on it, and says something when it's won, as messages like `Kai: Zombies piled junk across the road! Clear them and I'll winch it out of the way.`
 - The objective reads `Fight your way up the grade to the nest` until the Guardian is won or you're within 150 m of the nest, then `Destroy the nest`; the beacon stays on the nest.
 
+### On the road
+
+The long drives between the story's places have something on the way: monsters waiting by the road, and the story's people on the radio.
+
+| Drive | Its way by road | Ambushes along it |
+| --- | --- | --- |
+| Hold the Line: Dee's garage to Tam Valley Elementary | ~3.5 km | **The Crossing**, halfway: five zombies shambling across the road, and two runners waiting in the trees beside it |
+| The Source: the school to Ranger Kai | ~6.6 km | **The Pack**, a third of the way: six runners crouched in the trees beside the road. **The Big One**, two thirds of the way: a brute on the road with two big slimes |
+| Home: the nest to Mayor Rosa | ~3.6 km | None: the monsters are running for the hills. Only the radio. |
+
+- **Where.** Each ambush is on the drive's route by road (the way the HUD's directions go), at its share of the way, or the nearest point along the route outside every safe area by 60 m. A drive with no such point has no ambush there.
+- **When.** An ambush's monsters turn up when someone comes within 250 m of it, on its drive's mission only, and are tagged as the drive's, so the town doesn't clear them away. Those waiting in the trees stand still until someone comes within 50 m of the spot on the road, or one of them is hit; then they all charge. With nobody within 600 m, they go, and come back fresh when someone returns.
+- **Won.** Once all of an ambush's monsters are defeated it's won, with a message, and doesn't come back on this mission (until the game is reloaded, or the co-op server restarts: it isn't saved). You don't have to win one to go on: drive past, and they chase you as usual.
+- Someone on the radio calls each ambush as you come up on it, and says something when it's won, as messages like `📻 Coach Sam: Zombies on the road ahead! Try out that new weapon!`
+
+**The radio.** On each of those three drives, the people of the story call you three or so times, as messages starting `📻` and the speaker's name: Coach Sam about the school, Dr. Patel about what the slime says, Kai about the grade, and the mayor on the way home. Each call comes once you've come a share of the way (straight-line, from the place before to the place you're going), at most one call every 8 s, never over another message, and not if you jump past it by fast travel. Each is heard once a mission, on each player's own device.
+
 ### The nest fight
 
 The nest fights back, in three stages, forgivingly: every attack shows where it will land before it does, and a knockout leaves the nest as it was, to come back to.
@@ -123,6 +140,7 @@ These checks are unit tests in `tests/unit/story.test.ts` and `tests/unit/mill-v
 | Leaving the school (`story-world.test.ts`) | With nobody within 400 m, the wave goes and the safe area comes back, with one message; it doesn't restart until someone returns. One player still there keeps it on. |
 | Nest | The nest doesn't move, sends out helpers only while you're within 100 m (at most six), and takes extra rocket damage. |
 | The nest fight (`story-world.test.ts`, `story.test.ts`, `party.test.ts`) | It comes with three pods and takes a tenth of a hit while any stands; with the last gone it opens, takes full hits, and a brute comes out once. Open, it lobs at the nearest player within 80 m every 4 s (no one in reach, nothing), and slams only while someone is within 9 m. At half health it lobs every 2.5 s and sends runners, at most eight helpers. A lob landing within 3 m hurts you on foot and wears your vehicle, and a farther one doesn't; its puddle is slippery for 10 s. A slam throws back only those within 9 m. The objective counts the pods, then shows the health. |
+| On the road (`drives.test.ts`, `story-world.test.ts`, `story.test.ts`, `mill-valley.test.ts`) | On the real map, every ambush lies on its drive's route, on a road, outside every safe area, in order along the way. Along a route, a spot is found at its share, or the nearest outside the safe areas. On a test map: an ambush's monsters turn up within 250 m on its mission only, go with nobody within 600 m, and winning it reports it once and it never comes back that mission; those in the trees stand still until someone is within 50 m. A radio call comes once its share of the way is passed, once each, 8 s apart, not over another message and not on a jump. |
 | The climb (`story-world.test.ts`, `story.test.ts`, `party.test.ts`, `mill-valley.test.ts`) | On the real map the four fights lie on the grade in order, outside every safe area. On a test map: a fight's monsters turn up within 250 m on The Nest only, go with nobody within 600 m, and winning one reports it once; a won fight never comes back. The Hairpin's runners stand still until someone is within 45 m of it, or one of them is hit. The Wreck is solid until won; the Goo's slicks cut grip to a quarter until won. A save keeps the fights won during The Nest and drops them on any other step; co-op merges them. A knockout wakes you past the highest fight won when your car is gone. |
 | Kai (`kai.test.ts`) | Kai boards a vehicle with a free seat within 30 m of his place during The Nest only, and not a superhero's. He shoots the nearest monster within 45 m from your vehicle, or the one you left within 60 m, no faster than every 0.9 s, and never when none is in reach. He moves to the next vehicle you drive when his is wrecked, and is back at his place once the mission ends. |
 | Items | A first-aid kit heals 50 when you're hurt, is kept when you're not (up to 3), and is used by itself below 30. Acorns count once. Samples are used up when delivered. |

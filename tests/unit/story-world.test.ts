@@ -5,6 +5,7 @@ import { Monsters } from '../../src/gameplay/monsters';
 import { testGame } from './helpers';
 import { obstacleContact } from '../../src/physics/world';
 import { barricade, climbRules, slickGrip, slicks } from '../../src/gameplay/climb';
+import { ambushLines, driveRules } from '../../src/gameplay/drives';
 
 const map: StoryMap = {
   characters: {
@@ -26,6 +27,19 @@ const map: StoryMap = {
   nest: { x: 2000, z: 0 },
   // The grade, far from everything else: north along x = 3000.
   climb: [0, 400, 800, 1200].map((z, i) => ({ name: climbRules.names[i], x: 3000, z, dx: 0, dz: 1, lurk: { x: i === 1 ? 3030 : 3000, z } })),
+  // The drives, far from everything else: east along z = -3000 and z = -4000.
+  drives: [
+    { step: 'defend', from: { x: 0, z: -3000 }, to: { x: 2000, z: -3000 }, ambushes: [{ kind: 'crossing', x: 1000, z: -3000, dx: 1, dz: 0, lurk: { x: 1000, z: -3025 } }] },
+    {
+      step: 'source',
+      from: { x: 0, z: -4000 },
+      to: { x: 3000, z: -4000 },
+      ambushes: [
+        { kind: 'pack', x: 1000, z: -4000, dx: 1, dz: 0, lurk: { x: 1000, z: -4025 } },
+        { kind: 'bigOne', x: 2000, z: -4000, dx: 1, dz: 0, lurk: { x: 2000, z: -4025 } },
+      ],
+    },
+  ],
   discoveries: [],
   acorns: [],
   aid: [],
@@ -108,6 +122,55 @@ describe("the story's monsters for a party", () => {
     world.step(0.1, 2, [{ x: 900, z: 0 }], at('meet'));
     expect(world.waveOn).toBe(false);
     expect(monsters.monsters.filter((m) => m.tag === 'wave')).toHaveLength(0);
+  });
+});
+
+describe('ambushes on the drives (specs/22-story.md#on-the-road)', () => {
+  const of = (monsters: Monsters, step: string, i: number) => monsters.monsters.filter((m) => m.tag === `ambush:${step}:${i}` && m.state !== 'defeated');
+  const crossing = { x: 1000 - 200, z: -3000 };
+
+  it('puts out an ambush within 250 m on its mission only, and takes it away with nobody within 600 m', () => {
+    const { world, monsters } = setup();
+    expect(world.step(0.1, 1, [{ x: 1000 - 300, z: -3000 }], at('defend'))).toEqual([]);
+    expect(world.step(0.1, 2, [crossing], at('source'))).toEqual([]);
+    expect(of(monsters, 'defend', 0)).toHaveLength(0);
+    expect(world.step(0.1, 3, [crossing], at('defend'))).toEqual([{ news: ambushLines.crossing.call }]);
+    const out = of(monsters, 'defend', 0);
+    expect(out.filter((m) => m.kind === 'zombie')).toHaveLength(5);
+    expect(out.filter((m) => m.kind === 'runner')).toHaveLength(2);
+    for (const m of out.filter((m) => m.kind === 'runner')) expect(m.hold).toEqual({ x: 1000, z: -3000, radius: driveRules.spring });
+    world.step(0.1, 4, [far], at('defend'));
+    expect(of(monsters, 'defend', 0)).toHaveLength(0);
+    world.step(0.1, 5, [crossing], at('defend'));
+    expect(of(monsters, 'defend', 0)).toHaveLength(7);
+    // Its mission over: gone.
+    world.step(0.1, 6, [crossing], at('source'));
+    expect(of(monsters, 'defend', 0)).toHaveLength(0);
+  });
+
+  it('reports an ambush won once, and it stays won for the mission', () => {
+    const { world, monsters } = setup();
+    world.step(0.1, 1, [crossing], at('defend'));
+    for (const m of of(monsters, 'defend', 0)) monsters.hit(m, 9999, { x: 0, z: 0 }, false);
+    expect(world.step(0.1, 2, [crossing], at('defend'))).toEqual([{ news: ambushLines.crossing.won }]);
+    world.step(0.1, 3, [far], at('defend'));
+    expect(world.step(0.1, 4, [crossing], at('defend'))).toEqual([]);
+    expect(of(monsters, 'defend', 0)).toHaveLength(0);
+    // Starting over brings it back.
+    world.reset();
+    expect(world.step(0.1, 5, [crossing], at('defend'))).toEqual([{ news: ambushLines.crossing.call }]);
+  });
+
+  it("puts The Source's two out: the Pack in the trees, the Big One on the road", () => {
+    const { world, monsters } = setup();
+    world.step(0.1, 1, [{ x: 1000, z: -4200 }, { x: 2000, z: -4200 }], at('source'));
+    const pack = of(monsters, 'source', 0);
+    expect(pack.map((m) => m.kind)).toEqual(Array(6).fill('runner'));
+    for (const m of pack) {
+      expect(m.hold).toEqual({ x: 1000, z: -4000, radius: driveRules.spring });
+      expect(Math.hypot(m.x - 1000, m.z + 4025)).toBeLessThan(8);
+    }
+    expect(of(monsters, 'source', 1).map((m) => m.kind).sort()).toEqual(['brute', 'slime', 'slime']);
   });
 });
 
