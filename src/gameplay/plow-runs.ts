@@ -15,6 +15,8 @@ export const plowRunRules = {
   parts: { cleared: 75, time: 25 },
   /** A route is done at this share cleared; it gives up at twice par plus a minute. */
   done: 0.95,
+  /** Arrows down the route's streets every this many m, pointing along them (drawn until cleared). */
+  arrowEvery: 20,
   storageKey: saveKeys.plow.key,
 };
 
@@ -37,9 +39,17 @@ export const plowRouteDefs: PlowRouteDef[] = [
   { id: 'panoramic', name: 'Panoramic', around: { x: -3800, z: -200 }, reach: 700, most: 2200 },
 ];
 
+/** An arrow on the road: where it lies, and the unit way along the street it points. */
+export interface PlowArrow extends Point {
+  dx: number;
+  dz: number;
+}
+
 export interface PlowRoute extends PlowRouteDef {
   /** Sample points along its streets. */
   points: Point[];
+  /** Arrows down its streets, each street's from its start (`arrowEvery` apart, half that in). */
+  arrows: PlowArrow[];
   length: number;
   par: number;
 }
@@ -53,18 +63,27 @@ export function plowRoute(def: PlowRouteDef, edges: readonly Edge[]): PlowRoute 
     .filter((x) => x.d <= def.reach)
     .sort((a, b) => a.d - b.d);
   const points: Point[] = [];
+  const arrows: PlowArrow[] = [];
   let length = 0;
   for (const { e } of near) {
     if (length >= def.most) break;
+    // The next arrow's distance along this street.
+    let along = 0,
+      next = r.arrowEvery / 2;
     for (let i = 1; i < e.points.length; i++) {
       const a = e.points[i - 1],
         b = e.points[i];
       const l = Math.hypot(b.x - a.x, b.z - a.z);
       for (let s = 0; s < l; s += r.sample) points.push({ x: a.x + ((b.x - a.x) * s) / l, z: a.z + ((b.z - a.z) * s) / l });
+      for (; l > 0 && next <= along + l; next += r.arrowEvery) {
+        const t = (next - along) / l;
+        arrows.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, dx: (b.x - a.x) / l, dz: (b.z - a.z) / l });
+      }
+      along += l;
       length += l;
     }
   }
-  return { ...def, points, length, par: Math.round(length / r.parSpeed + r.parStart) };
+  return { ...def, points, arrows, length, par: Math.round(length / r.parSpeed + r.parStart) };
 }
 
 /** A timed run at a route: the share of it cleared, and the time. */

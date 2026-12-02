@@ -417,6 +417,42 @@ export function windowMaterial() {
   return windows;
 }
 
+let darken: StandardMaterial | undefined;
+/**
+ * Darkens what's under it by its vertex color (white leaves it be), on the road's depth layers:
+ * skid marks, and the grooves of the ski runs. Unlit, so snow doesn't cover it.
+ */
+export function darkenMaterial() {
+  if (!darken) {
+    darken = lowPolyMaterial().clone() as StandardMaterial;
+    darken.diffuseVertexColor = false;
+    darken.diffuse = new Color(0, 0, 0);
+    darken.emissiveVertexColor = true;
+    darken.emissive = new Color(1, 1, 1);
+    darken.useLighting = false;
+    darken.useFog = false;
+    darken.blendType = BLEND_MULTIPLICATIVE;
+    darken.depthWrite = false;
+    darken.update();
+  }
+  return darken;
+}
+
+let paint: StandardMaterial | undefined;
+/** Paint in its own vertex colors on the depth layers, unlit, so snow doesn't cover it: arrows on the road. */
+export function paintMaterial() {
+  if (!paint) {
+    paint = lowPolyMaterial().clone() as StandardMaterial;
+    paint.diffuseVertexColor = false;
+    paint.diffuse = new Color(0, 0, 0);
+    paint.emissiveVertexColor = true;
+    paint.emissive = new Color(1, 1, 1);
+    paint.useLighting = false;
+    paint.update();
+  }
+  return paint;
+}
+
 let glow: StandardMaterial | undefined;
 /** Lamps that shine in their own vertex colors: streetlights, headlights, taillights. */
 export function glowMaterial() {

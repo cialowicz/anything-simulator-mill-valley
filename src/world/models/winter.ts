@@ -1,6 +1,8 @@
 // Winter's gear racks (specs/48-seasons.md): a wooden rack with a sign, holding pairs of skates,
 // snowshoes or skis, and the gear itself.
 import { MeshData } from '../lowpoly';
+import type { Point, Terrain } from '../map';
+import { densify, ribbon } from '../road-mesh';
 import type { GearKind } from '../../gameplay/winter-gear';
 import { bulbGlow } from '../holiday-lights';
 
@@ -187,3 +189,20 @@ export function tireDressModel(kind: 'snow' | 'chains', radius: number, width: n
   }
   return m;
 }
+
+/** The groove (m): its width, two ski tracks in it this far either side of its middle, and how high it's draped. */
+export const grooveRules = { width: 1.6, track: 0.22, trackWidth: 0.14, raise: 0.05 };
+
+/** A run's groove: a packed, faintly blue-grey strip shading the snow, darker at its walls, with two ski tracks down it. */
+export function grooveMesh(points: readonly Point[], terrain: Terrain) {
+  const g = grooveRules;
+  const mesh = new MeshData();
+  if (points.length < 2) return mesh;
+  const line = densify([...points], 2);
+  const height = (x: number, z: number) => terrain.heightAt(x, z) + g.raise;
+  // Darkening decals (white leaves the snow be): the groove, then the tracks a shade deeper.
+  ribbon(mesh, line, g.width, height, 0xdfe5ee, 0, { terrain, raise: g.raise }, [6, 7]);
+  for (const side of [-1, 1]) ribbon(mesh, line, g.trackWidth, height, 0xc4ccd8, side * g.track, { terrain, raise: g.raise }, [8, 9]);
+  return mesh;
+}
+

@@ -126,6 +126,7 @@ import { crowdOpen, festiveLights, festiveRules } from '../gameplay/festive';
 import { skyHazeStrength } from '../gameplay/graphics';
 import { SantaRenderer } from './santa-actors';
 import { SkiRenderer } from './ski-actors';
+import { PlowArrows } from './plow-arrows';
 import { PlowTry, loadPlowBests, plowRoute, plowRouteDefs, plowRunRules, type PlowRoute } from '../gameplay/plow-runs';
 import { SkiTry, loadSkiBests, skiMedal, skiRun, skiRunDefs, skiRunRules, traceRun, type SkiRun } from '../gameplay/skiing';
 import { DeliveryRound, SantaQuest, deliveryRounds, nextRound, roundTargets, roundUnlocked, santaRules, type RoundDef } from '../gameplay/santa';
@@ -644,6 +645,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   let plowRoutes: PlowRoute[] | null = null;
   let plowTry: PlowTry | null = null;
   const plowBests = loadPlowBests(storage);
+  const plowArrows = new PlowArrows(app, world);
   // Birch's ski runs (specs/48-seasons.md#skiing): traced the first time winter comes.
   let skiRuns: SkiRun[] | null = null;
   let skiTry: SkiTry | null = null;
@@ -689,7 +691,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
           plowRoutes ??= plowRouteDefs.map((d) => plowRoute(d, world.edges));
           const route = plowRoutes.find((r) => (plowBests[r.id] ?? 0) < 90) ?? plowRoutes[0];
           plowTry = new PlowTry(route);
-          game.message(`Hal: ${route.name}! Take the plow and clear those streets. Par is ${Math.round(route.par / 60)} minutes. The map shows what's left.`, 7);
+          game.message(`Hal: ${route.name}! Take the plow and clear those streets. Par is ${Math.round(route.par / 60)} minutes. Follow the orange arrows: they go as you clear them.`, 7);
         },
       };
     // Ready, after sunset: Santa sends you up with the presents, on the next round he has.
@@ -2589,6 +2591,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         }
       }
     }
+    plowArrows.update(dt, plowTry?.route ?? null, (x, z) => !!plowed.at(x, z));
     if (winter && !skiRuns) skiRuns = skiRunDefs.flatMap((d) => (world.launches[d.launch] ? [skiRun(d, traceRun(world, world.launches[d.launch], (x, z, r) => forest.clutter(x, z, r)))] : []));
     skiActors.update(dt, clock.season, skiRuns, birchAt, camera.getPosition());
     if (skiTry && !game.paused) {

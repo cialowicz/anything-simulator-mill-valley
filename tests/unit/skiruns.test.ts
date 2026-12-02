@@ -72,3 +72,34 @@ describe("Birch's challenges", () => {
     expect(loadSkiBests(storage)).toEqual({ eastFace: 88 });
   });
 });
+
+describe('the runs’ grooves', () => {
+  it('press each run’s line into the snow: a strip 1.6 m wide just over the ground, along the whole run, darkening only', async () => {
+    const { grooveMesh, grooveRules } = await import('../../src/world/models/winter');
+    for (const run of runs) {
+      const m = grooveMesh(run.points, world.terrain);
+      expect(m.vertexCount, run.name).toBeGreaterThan(run.points.length * 4);
+      const p = m.positions;
+      let farthest = 0;
+      for (let i = 0; i < p.length; i += 3) {
+        const x = p[i],
+          y = p[i + 1],
+          z = p[i + 2];
+        // Draped on the ground, a few cm over it.
+        expect(Math.abs(y - world.terrain.heightAt(x, z) - grooveRules.raise), run.name).toBeLessThan(0.02);
+        // Within half its width of the line.
+        let near = Infinity;
+        for (let k = 1; k < run.points.length; k++) {
+          const a = run.points[k - 1],
+            b = run.points[k];
+          const dx = b.x - a.x,
+            dz = b.z - a.z;
+          const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+          near = Math.min(near, Math.hypot(x - a.x - dx * t, z - a.z - dz * t));
+        }
+        farthest = Math.max(farthest, near);
+      }
+      expect(farthest, run.name).toBeLessThan(grooveRules.width / 2 + 0.15);
+    }
+  });
+});
