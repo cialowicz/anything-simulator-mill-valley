@@ -18,6 +18,7 @@ import { bikeStyles } from '../../src/gameplay/vehicles';
 import { damageRules } from '../../src/gameplay/damage';
 import { garageSpots } from '../../src/gameplay/garage';
 import { storyMap, townSafeAreas } from '../../src/gameplay/story-map';
+import { slicks } from '../../src/gameplay/climb';
 import { characterIds } from '../../src/gameplay/story';
 import { airfieldOffLimits } from '../../src/gameplay/town-setup';
 import { readTerrain } from './map-files';
@@ -221,6 +222,30 @@ describe('the real Mill Valley map', () => {
     expect(m.acorns).toHaveLength(20);
     for (const a of m.acorns) expect(dry(a) && clear(a)).toBe(true);
     expect(m.aid.length).toBeGreaterThan(5);
+  });
+
+  it('lays the climb up the Old Railroad Grade: four fights in order, on the road, outside every safe area', () => {
+    const safe = townSafeAreas(world);
+    const m = storyMap(world, millValleyLayout(world), garageSpots(world), safe);
+    expect(m.climb.map((c) => c.name)).toEqual(['The Wreck', 'The Hairpin', 'The Goo', 'The Guardian']);
+    const along = m.climb.map((c) => world.raceDistance(c.x, c.z));
+    for (const d of along) expect(d).toBeDefined();
+    for (let i = 1; i < along.length; i++) expect(along[i]!).toBeGreaterThan(along[i - 1]! + 300);
+    for (const c of m.climb) {
+      expect(safe.every((s) => Math.hypot(c.x - s.x, c.z - s.z) > s.radius + 50), c.name).toBe(true);
+      expect(Math.hypot(c.dx, c.dz)).toBeCloseTo(1, 3);
+      // Lying in wait off the road (the Hairpin), or on it.
+      expect(Math.hypot(c.lurk.x - c.x, c.lurk.z - c.z)).toBeLessThan(45);
+    }
+    // On the road itself, the Goo's slicks too.
+    for (const c of m.climb) expect(world.roadAt(c.x, c.z), c.name).toBeDefined();
+    for (const s of slicks(m)) expect(world.roadAt(s.x, s.z)).toBeDefined();
+    // The Hairpin's runners wait above the road, in the woods.
+    const h = m.climb[1];
+    expect(world.roadAt(h.lurk.x, h.lurk.z)).toBeUndefined();
+    expect(world.ground(h.lurk.x, h.lurk.z, 1e4).y).toBeGreaterThan(world.ground(h.x, h.z, 1e4).y);
+    // The Guardian stands short of the nest's clearing.
+    expect(Math.hypot(m.climb[3].x - m.nest.x, m.climb[3].z - m.nest.z)).toBeGreaterThan(100);
   });
 
   // Lat/lon to world meters, as the build projects them.

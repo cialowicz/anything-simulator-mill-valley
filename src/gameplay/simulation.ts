@@ -4870,6 +4870,12 @@ export class Simulation {
     this.placeWalker({ x: out.x, z: out.z });
   }
 
+  /** A companion's shot into monster `id` (Ranger Kai's rifle), here and on the server (specs/22-story.md#ranger-kai-rides-along). */
+  companionShot(id: number, at: { x: number; z: number }, damage: number, push: { x: number; z: number }) {
+    const t = this.targetsNear(at.x, at.z, 3, false).find((q) => q.ref?.on === 'monster' && q.ref.id === id);
+    t?.hit(damage, push, new V3(t.x, t.y0 + 1, t.z), false, 'rifle');
+  }
+
   /** A companion's tranquilizer dart into dinosaur `id`, here and on the server (specs/45-mesozoic-mountain.md#the-people). */
   dart(id: number, damage: number, push: { x: number; z: number }) {
     const d = this.dinos?.dinos.find((q) => q.id === id);

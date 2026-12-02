@@ -4,6 +4,7 @@
 import { watchedBy } from '../gameplay/notice';
 import { type AppBase, Entity, type Mesh } from 'playcanvas';
 import { characterIds, type CharacterId, type ItemId, type Story } from '../gameplay/story';
+import { slicks, standing } from '../gameplay/climb';
 import type { PhysicsWorld } from '../physics/world';
 import { MeshData } from '../world/lowpoly';
 import { V3 } from '../physics/math';
@@ -41,6 +42,57 @@ function itemModel(item: ItemId) {
   return m;
 }
 
+/**
+ * The Wreck's barricade across the grade (specs/22-story.md#the-climb): a fallen redwood
+ * along the model's x, and two burnt-out cars against it, as its colliders are in
+ * src/gameplay/climb.ts.
+ */
+function barricadeModel() {
+  const m = new MeshData();
+  m.cylinder([-6.2, 0.75, 0], [6.2, 0.7, 0], 0.8, 0.7, 9, { bottom: 0x3e2718, top: 0x6a4428 });
+  // Cut ends, and a broken branch or two.
+  m.cylinder([-6.25, 0.75, 0], [-6.15, 0.75, 0], 0.72, 0.72, 9, 0xc49a6a);
+  m.cylinder([6.15, 0.7, 0], [6.25, 0.7, 0], 0.62, 0.62, 9, 0xc49a6a);
+  m.cylinder([-1.5, 1.2, 0.2], [-0.6, 2.4, 0.9], 0.16, 0.08, 5, 0x4a3020);
+  m.cylinder([3.2, 1.1, -0.2], [4.1, 2.1, -1.1], 0.14, 0.06, 5, 0x4a3020);
+  for (const [x, z, turn] of [
+    [-2.6, 1.6, 0.12],
+    [2.8, -1.5, -0.18],
+  ]) {
+    const c = Math.cos(turn),
+      s = Math.sin(turn);
+    const at = (dx: number, dz: number): [number, number] => [x + dx * c + dz * s, z - dx * s + dz * c];
+    // A charred body and cabin, with dark holes for windows and wheels gone to rims.
+    const [bx, bz] = at(0, 0);
+    m.box(bx, 0.75, bz, 4.1, 0.8, 1.8, { bottom: 0x1c1a18, top: 0x3a332c });
+    const [cx, cz] = at(-0.3, 0);
+    m.box(cx, 1.45, cz, 2.2, 0.62, 1.6, 0x2a2622, [0.82, 0.88]);
+    for (const [dx, dz] of [
+      [-1.3, 0.9],
+      [1.3, 0.9],
+      [-1.3, -0.9],
+      [1.3, -0.9],
+    ]) {
+      const [wx, wz] = at(dx, dz);
+      m.cylinder([wx, 0.35, wz - 0.1], [wx, 0.35, wz + 0.1], 0.3, 0.3, 7, 0x4a4440);
+    }
+  }
+  return m;
+}
+
+/** A slick of goo on the road, 7 m across, its blobs following the ground (`lift` per blob). */
+function slickModel(blobs: [number, number, number][]) {
+  const m = new MeshData();
+  blobs.forEach(([x, y, z], k) => {
+    // Puddles of different sizes, lumpy, with a bubble or two on top.
+    const r = 1.7 + ((k * 7) % 5) * 0.25;
+    m.blob(x, y, z, r, 0.16, r * 0.85, { bottom: 0x1f4a17, top: 0x4f9a2e }, 7);
+    m.blob(x + r * 0.3, y + 0.14, z - r * 0.2, r * 0.45, 0.08, r * 0.4, { bottom: 0x3f7f25, top: 0x7ad04a }, 6);
+    if (k % 2 === 0) m.blob(x - r * 0.35, y + 0.2, z + r * 0.3, 0.18, 0.14, 0.18, 0x9be86a, 5);
+  });
+  return m;
+}
+
 /** A chunky exclamation mark, 0.6 m tall, standing on y = 0. */
 function markModel() {
   const m = new MeshData();
@@ -59,6 +111,9 @@ export class StoryRenderer {
   private meshes = new Map<string, Mesh>();
   private beacon: Entity;
   private time = 0;
+  /** The climb's barricade and goo, while they lie on the road. */
+  private barricade: Entity | null = null;
+  private slicks: Entity[] = [];
 
   constructor(
     private readonly app: AppBase,
@@ -86,13 +141,48 @@ export class StoryRenderer {
     return m;
   }
 
+  /** The climb's barricade and goo slicks, drawn while they stand (specs/22-story.md#the-climb). */
+  private climb(near: (q: { x: number; z: number }, range: number) => boolean) {
+    const map = this.story.map;
+    const p = this.story.progress;
+    const w = map.climb[0];
+    const wreck = Boolean(w) && standing(p, 0) && near(w, 600);
+    if (wreck && !this.barricade) {
+      this.barricade = meshEntity(this.app.graphicsDevice, 'Barricade', this.mesh('barricade', barricadeModel));
+      this.app.root.addChild(this.barricade);
+      this.barricade.setPosition(w.x, this.world.ground(w.x, w.z, 1e4).y, w.z);
+      this.barricade.setEulerAngles(0, (Math.atan2(-w.dx, -w.dz) * 180) / Math.PI, 0);
+    } else if (!wreck && this.barricade) {
+      this.barricade.destroy();
+      this.barricade = null;
+    }
+    const goo = map.climb[2];
+    const sticky = Boolean(goo) && standing(p, 2) && near(goo, 600);
+    if (sticky && !this.slicks.length)
+      for (const s of slicks(map)) {
+        const base = this.world.ground(s.x, s.z, 1e4).y;
+        // Blobs around the middle, each at the ground under it.
+        const blobs: [number, number, number][] = [[0, 0, 0], ...Array.from({ length: 6 }, (_, k) => [Math.cos(k * 1.05) * 3.6, 0, Math.sin(k * 1.05) * 3.6] as [number, number, number])].map(([x, , z]) => [x, this.world.ground(s.x + x, s.z + z, 1e4).y - base + 0.02, z]);
+        const e = meshEntity(this.app.graphicsDevice, 'Goo slick', toMesh(this.app.graphicsDevice, slickModel(blobs)), { castShadows: false });
+        this.app.root.addChild(e);
+        e.setPosition(s.x, base, s.z);
+        this.slicks.push(e);
+      }
+    else if (!sticky && this.slicks.length) {
+      for (const e of this.slicks) e.destroy();
+      this.slicks = [];
+    }
+  }
+
   update(dt: number, camera: { x: number; z: number }, target: { x: number; z: number } | null) {
     this.time += dt;
     const near = (q: { x: number; z: number }, range: number) => Math.hypot(q.x - camera.x, q.z - camera.z) < range;
+    this.climb(near);
     for (const id of characterIds) {
       const c = this.story.map.characters[id];
       let p = this.people.get(id);
-      if (!near(c, 300)) {
+      // Ranger Kai is up the grade with someone (specs/22-story.md#ranger-kai-rides-along).
+      if (!near(c, 300) || (id === 'ranger' && this.story.kaiAway)) {
         if (p) p.actor.visible = false;
         continue;
       }

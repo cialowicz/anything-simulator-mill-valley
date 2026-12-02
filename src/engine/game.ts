@@ -71,6 +71,7 @@ import { shopSpots } from '../gameplay/shops';
 import { garageSpots } from '../gameplay/garage';
 import { Story, characterIds } from '../gameplay/story';
 import { storyMap } from '../gameplay/story-map';
+import { barricade } from '../gameplay/climb';
 import { StoryRenderer } from './story-actors';
 import { DialoguePanel, JournalPanel } from './story-ui';
 import { Activities, giverIds, giverNames, type GiverId } from '../gameplay/activities';
@@ -426,6 +427,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The story: missions from the town's people, pickups and discoveries, saved as you go.
   const story = new Story(storyMap(world, layout, game.garages, monsters.options.safe), { storage, monsters });
   story.heroName = hero.name;
+  // The climb up the grade (specs/22-story.md#the-climb): the Wreck's barricade stands solid
+  // until it's won, and the Goo's slicks are slippery.
+  const withBarricade = world.obstacles;
+  world.obstacles = (x, z, r) => {
+    const out = withBarricade(x, z, r);
+    const w = story.map.climb[0];
+    if (story.progress.step === 'nest' && w && Math.hypot(w.x - x, w.z - z) < r + 12) out.push(...barricade(story.map, story.progress, (gx, gz) => world.ground(gx, gz, 1e4).y));
+    return out;
+  };
+  world.gripAt = (x, z) => story.gripAt(x, z);
   // Activities: time trials, Biscuit, pizza deliveries and photo spots, alongside the story.
   const activities = new Activities(activityMap(world, layout), { storage, route: (a, b) => findRoute(world, a, b, 'drive')?.length ?? null });
   // Fires for Chief Ruiz's engine to put out (specs/42-jobs.md#fires).
@@ -486,6 +497,18 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const withPark = world.obstacles;
     world.obstacles = (x, z, r) => [...withPark(x, z, r), ...park.obstacles(x, z, r)];
   }
+  // Co-op: Ranger Kai rides with one player at a time (specs/22-story.md#ranger-kai-rides-along).
+  story.kaiLink = {
+    taken: () => {
+      const c = lobby.client;
+      const holder = game.shared && c ? c.state['story:kai'] : '';
+      return typeof holder === 'string' && holder !== '' && holder !== c?.id;
+    },
+    hold: (mine) => {
+      const c = lobby.client;
+      if (game.shared && c?.id) c.send({ t: 'ask', name: 'story:kai', value: mine ? c.id : '' });
+    },
+  };
   const activityActors = new ActivityRenderer(app, world, activities);
   // A flight challenge's rings, balloons, target and thermals (specs/43-flight-challenges.md).
   const challengeActors = new ChallengeRenderer(app, world, activities);
@@ -682,6 +705,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
           ...activities.passengers(game),
           ...police.recruits().filter((o) => o.riding).map((o) => ({ name: o.name, color: '#8fd0ff' })),
           ...(park?.passengers() ?? []),
+          // Ranger Kai, up the grade (specs/22-story.md#ranger-kai-rides-along).
+          ...(story.kai.with && story.kai.aboard === game.current?.id ? [{ name: 'Ranger Kai', color: '#a8c070' }] : []),
         ];
   hud.objective = goal;
   hud.dropReady = () => activities.canDrop(game);
@@ -724,7 +749,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   let wasAirborne = false,
     lastVy = 0;
   // Weapons and powers on screen and in your ears.
-  const weapons = installWeapons({ app, game, audio, effects, sentFx, othersFx, rig, fromEye, officers, park, remotes, forest, walker, ticks, town, client: () => lobby.client });
+  const weapons = installWeapons({ app, game, audio, effects, sentFx, othersFx, rig, fromEye, officers, park, story, remotes, forest, walker, ticks, town, client: () => lobby.client });
   // The sugar left when it last puffed out of its sacks.
   let spilled = 1;
   // Winter (specs/48-seasons.md): installed once the sound, the lobby and the controls are up.

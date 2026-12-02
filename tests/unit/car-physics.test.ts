@@ -818,3 +818,20 @@ describe('physics substeps', () => {
     }
   });
 });
+
+// The story's goo on the Old Railroad Grade (specs/22-story.md#the-climb).
+describe('something slippery lying on the road', () => {
+  it('cuts each tire to its share of the grip, and a car on it stops far later', () => {
+    const goo = flatWorld({ gripAt: (x) => (x < 1000 ? 0.25 : 1) });
+    const sedan = cars.find((s) => s.style === 'sedan') ?? cars[0];
+    const stop = (world: PhysicsWorld) => {
+      const car = launched(sedan, 15, world);
+      const start = car.body.position.z;
+      drive(car, world, 0.2);
+      if (world === goo) for (const w of car.wheels) expect(w.surfaceGrip).toBeCloseTo(surfaceGrip.pavement * 0.25, 5);
+      drive(car, world, 12, { brake: 1 });
+      return start - car.body.position.z;
+    };
+    expect(stop(goo)).toBeGreaterThan(stop(flatWorld()) * 2);
+  });
+});

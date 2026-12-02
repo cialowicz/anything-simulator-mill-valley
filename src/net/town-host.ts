@@ -29,6 +29,7 @@ import { townKinds } from './town-kinds';
 import { EventBuffer } from './objects';
 import { SharedState, type StateRule } from './shared-state';
 import { blackoutState } from '../gameplay/blackout';
+import { kaiState } from '../gameplay/kai';
 import { ParkStory } from '../gameplay/park-story';
 import { emptySnapshot, townNetRules, type TownEffect, type TownEvent, type TownSnapshot } from './town-net';
 
@@ -121,7 +122,7 @@ export class TownHost {
     // Drivers stop for a horse loose in the road too.
     this.systems.traffic.creatures.push(roadCreatures({ horses: this.systems.horses }));
     this.kinds = [...Object.values(townKinds(this.systems)), ...(options.extra?.(this.systems) ?? [])];
-    this.state = new SharedState({ ...blackoutState(), ...options.state });
+    this.state = new SharedState({ ...blackoutState(), ...kaiState(), ...options.state });
     const park = world.mesozoic;
     this.parkStory = park && this.systems.dinos ? new ParkStory(park, this.systems.dinos, this.state) : null;
     const layout = millValleyLayout(world, forest);
@@ -129,7 +130,7 @@ export class TownHost {
   }
 
   /** The story's monsters for the party at `progress`, for the players in the town now. */
-  storyStep(dt: number, progress: PartyProgress): { events: { news: string; advance?: PartyProgress['step'] }[]; world: PartyWorld } {
+  storyStep(dt: number, progress: PartyProgress): { events: { news: string; advance?: PartyProgress['step']; won?: number }[]; world: PartyWorld } {
     const players = [...this.seats.values()].filter((s) => this.now - s.time <= presenceRules.stale).map((s) => ({ x: s.pose.x, z: s.pose.z }));
     const events = this.story.step(dt, this.time, players, progress);
     const s = this.story;
@@ -157,7 +158,7 @@ export class TownHost {
   leave(id: string) {
     this.seats.delete(id);
     // The park's cast they had waits for someone else (src/gameplay/park-cast.ts).
-    for (const name of ['park:guide', 'park:vance']) if (this.state.get(name) === id) this.state.set(name, '');
+    for (const name of ['park:guide', 'park:vance', 'story:kai']) if (this.state.get(name) === id) this.state.set(name, '');
   }
 
   /**

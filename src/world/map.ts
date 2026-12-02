@@ -467,6 +467,8 @@ export class MillValley implements PhysicsWorld {
   snow = 0;
   /** Snow, slush or ice lying on the ground (specs/48-seasons.md#grip): the game sets it in winter. */
   snowAt?: (x: number, z: number, surface: Surface) => Snow | null;
+  /** A share of the usual grip by place: the story's goo (specs/22-story.md#the-climb). */
+  gripAt?: (x: number, z: number) => number;
   /** Ice over the bay in winter (specs/48-seasons.md#ice), or null: the game sets it. */
   ice: FrozenWater | null = null;
 

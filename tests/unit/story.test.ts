@@ -30,6 +30,8 @@ const map: StoryMap = {
     { x: 850, z: 0 },
   ],
   nest: { x: 2000, z: 0 },
+  // The grade, far from everything else: north along x = 3000.
+  climb: [0, 400, 800, 1200].map((z, i) => ({ name: `Fight ${i}`, x: 3000, z, dx: 0, dz: 1, lurk: { x: i === 1 ? 3030 : 3000, z } })),
   discoveries: [
     { id: 'test-park', name: 'Test Park', x: 60, z: 60 },
     ...Array.from({ length: 12 }, (_, i) => ({ id: `spot-${i}`, name: `Spot ${i}`, x: -500 - i * 100, z: 300 })),
@@ -362,6 +364,120 @@ describe('checkpoints', () => {
     go(game, 1000, 0);
     knockOut(game);
     expect(Math.hypot(game.walker.x - game.layout.start.x, game.walker.z - game.layout.start.z)).toBeLessThan(15);
+  });
+});
+
+describe('the climb (specs/22-story.md#the-climb)', () => {
+  const knockOut = (game: Simulation) => {
+    game.hurt(healthRules.max * 3);
+    run(game, healthRules.knockout + 1);
+    expect(game.knockedOut).toBe(0);
+  };
+  const fight = (monsters: Monsters, i: number) => monsters.monsters.filter((m) => m.tag === `climb:${i}` && m.state !== 'defeated');
+
+  it('saves a fight won, said by Kai', () => {
+    const { game, story, monsters, storage, messages } = setup('nest');
+    go(game, 3000, -200);
+    run(game, 0.2);
+    expect(messages.at(-1)).toMatch(/^Kai: /);
+    for (const m of fight(monsters, 0)) monsters.hit(m, 9999, { x: 0, z: 0 }, false);
+    run(game, 0.2);
+    expect(story.progress.climb).toEqual([0]);
+    expect(loadProgress(storage).climb).toEqual([0]);
+    expect(messages.at(-1)).toMatch(/^Kai: /);
+  });
+
+  it("keeps the Hairpin's runners still until you come within 45 m, then they all charge", () => {
+    const { game, story, monsters } = setup('nest');
+    story.progress.climb = [0];
+    go(game, 3000, 400 - 70);
+    run(game, 0.2);
+    const runners = fight(monsters, 1).filter((m) => m.kind === 'runner');
+    expect(runners).toHaveLength(6);
+    const before = runners.map((m) => ({ x: m.x, z: m.z }));
+    run(game, 3);
+    runners.forEach((m, i) => expect(Math.hypot(m.x - before[i].x, m.z - before[i].z)).toBeLessThan(0.3));
+    go(game, 3000, 400 - 40);
+    run(game, 0.5);
+    for (const m of runners) expect(m.state).toBe('chase');
+    expect(runners.some((m, i) => Math.hypot(m.x - before[i].x, m.z - before[i].z) > 1)).toBe(true);
+  });
+
+  it('springs the whole ambush when one of the runners is hit', () => {
+    const { game, story, monsters } = setup('nest');
+    story.progress.climb = [0];
+    go(game, 3000, 400 - 120);
+    run(game, 0.2);
+    const runners = fight(monsters, 1).filter((m) => m.kind === 'runner');
+    monsters.hit(runners[0], 1, { x: 0, z: 0 }, false);
+    run(game, 0.2);
+    for (const m of runners.filter((m) => m.state !== 'defeated' && m.state !== 'down')) expect(m.state).toBe('chase');
+    for (const m of runners) expect(m.hold).toBeUndefined();
+  });
+
+  it('keeps the fights won in a save during The Nest only', () => {
+    const { storage } = setup();
+    saveProgress(storage, { ...freshProgress(), step: 'nest', climb: [0, 2] });
+    expect(loadProgress(storage).climb).toEqual([0, 2]);
+    storage.setItem(storyRules.storageKey, JSON.stringify({ ...freshProgress(), step: 'nest', climb: [1, 9, 'x', 1] }));
+    expect(loadProgress(storage).climb).toEqual([1]);
+    saveProgress(storage, { ...freshProgress(), step: 'home', climb: [0, 1, 2, 3] });
+    expect(loadProgress(storage).climb).toBeUndefined();
+  });
+
+  it('forgets the fights when the story moves on or starts over', () => {
+    const { game, story, monsters } = setup('nest');
+    story.progress.climb = [0, 1];
+    go(game, 1990, 0);
+    run(game, 0.2);
+    const nest = monsters.monsters.find((m) => m.kind === 'nest')!;
+    monsters.hit(nest, 99999, { x: 0, z: 0 }, false);
+    run(game, 0.2);
+    expect(story.progress.step).toBe('home');
+    expect(story.progress.climb).toBeUndefined();
+  });
+
+  it('with no car to wake beside, wakes you on the road past the highest fight won', () => {
+    const { game, story } = setup('nest');
+    story.progress.climb = [0, 1];
+    go(game, 3000, 900);
+    knockOut(game);
+    expect(game.walker.x).toBeCloseTo(3000, -1);
+    expect(game.walker.z).toBeGreaterThan(400);
+    expect(game.walker.z).toBeLessThan(440);
+  });
+
+  it('takes Kai along in your car near his place, and he shoots monsters out of the window', () => {
+    const { game, story, monsters, messages } = setup('nest');
+    Object.assign(game.walker, game.entryPoint('maluch', -1));
+    game.interact();
+    expect(game.mode).toBe('maluch');
+    game.entry('maluch')!.physics.place(game.world, 0, -185, 0);
+    run(game, 0.2);
+    expect(story.kai.with).toBe(true);
+    expect(messages).toContain("Kai: I'm coming with you. I'll ride shotgun!");
+    // Not standing at his place any more.
+    expect(story.kaiAway).toBe(true);
+    const [zombie] = monsters.addGroup('zombie', 25, -185, 1);
+    run(game, 3);
+    expect(zombie.health < 60 || zombie.state === 'defeated').toBe(true);
+    expect(story.kaiShots.length).toBeGreaterThan(0);
+    // Back at his place once the mission is over.
+    story.progress.step = 'home';
+    run(game, 0.1);
+    expect(story.kai.with).toBe(false);
+  });
+
+  it('says to fight up the grade until the Guardian is won or the nest is near', () => {
+    const { game, story } = setup('nest');
+    go(game, 0, -150);
+    expect(story.objective(game).text).toMatch(/^Fight your way up the grade to the nest/);
+    expect(story.objective(game).target).toMatchObject({ x: 2000, z: 0 });
+    story.progress.climb = [3];
+    expect(story.objective(game).text).toMatch(/^Destroy the nest/);
+    story.progress.climb = [];
+    go(game, 1900, 0);
+    expect(story.objective(game).text).toMatch(/^Destroy the nest/);
   });
 });
 

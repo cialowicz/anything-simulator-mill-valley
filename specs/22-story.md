@@ -34,14 +34,40 @@ The HUD shows the current objective, with directions and a gold beacon over wher
 | 5 | Gear Up | Get a weapon fitted at a garage (Dee can help); as a superhero, talk to Dee | You're driving something you can fight from: a car with a weapon fitted, or one with its own (a tank's or Humvee's turret, a fighter's missiles, a helicopter's rockets). As a superhero, your powers will do: the talk with Dee ends it. |
 | 6 | Hold the Line | Talk to Coach Sam at Tam Valley Elementary, then stop the monsters attacking it | All 12 of the wave are defeated |
 | 7 | The Source | Talk to Ranger Kai | The conversation ends |
-| 8 | The Nest | Destroy the nest on Mt. Tamalpais | The nest is defeated |
+| 8 | The Nest | Fight up the Old Railroad Grade with Ranger Kai, and destroy the nest at the top | The nest is defeated |
 | 9 | Home | Tell Mayor Rosa | The conversation ends. Mill Valley is safe. |
 
 - **Sightings** are three spots on roads just outside downtown's safe area, in different directions: claw marks, a slime trail and a smashed fence.
 - **Slime samples** drop from every slime (big or small) defeated during the Samples mission, and last 60 s on the ground. Before and after it, slimes leave none. During the Samples mission a group of slimes waits by a creek just outside downtown, marked by the beacon until you have 3 samples. Dr. Patel tells you to take your bat, as bullets sink into slime (a bat does twice its damage to slimes, guns 0.6 times), and reminds you if you come back short.
 - **Hold the Line** starts when Coach Sam has warned you (the end of his conversation calls the wave) and someone is within 120 m of the school. Arriving alone doesn't start it, so you can come by car, or fast-travel, and be ready. Once called, it comes again whenever you're back, without talking to him again. Six zombies, four runners and two brutes come from three directions, 150 m out, heading for the school. During the attack the school's safe area shrinks to its yard, 40 m across, and comes back afterward. The monsters go for you when you're close, like any monster. If three reach the yard, the doors hold, but the wave starts over. Once nobody is within 400 m of the school (a knockout, jail, or wandering off), the monsters slink back into the hills; the wave starts again when someone comes within 120 m.
 - **The Nest** is a huge, pulsing pod at the top of the Old Railroad Grade, with 1500 health. Rockets do 1.5 times their damage to it and rifles 1.2 times. While you're within 100 m, it sends out a zombie or runner every 10 s, with at most six of its helpers at a time. Cars bounce off it.
-- **Checkpoints.** Knocked out during Hold the Line or The Nest, you don't wake downtown: you come to beside the vehicle you last drove, if it's fit to drive (not crashed, burning or burnt out) and within 2 km of the fight, so you can get straight back in; otherwise a few steps in front of Coach Sam at the school, or Ranger Kai at the foot of the grade. Between the fights you wake downtown as usual.
+- **The climb** up the grade to the nest has four fights on the way, below.
+- **Checkpoints.** Knocked out during Hold the Line or The Nest, you don't wake downtown: you come to beside the vehicle you last drove, if it's fit to drive (not crashed, burning or burnt out) and within 2 km of the fight, so you can get straight back in; otherwise, during The Nest, on the road just past the highest fight of the climb you've won, or a few steps in front of Coach Sam at the school, or Ranger Kai at the foot of the grade when you've won none. Between the fights you wake downtown as usual.
+
+### The climb
+
+The Old Railroad Grade climbs 2.6 km and 160 m from Ranger Kai to the nest. The monsters hold it, in four places along the way. The fights are forgiving: they're spread out, each one won stays won (saved, and shared in co-op), and a knockout wakes you at the last one you won.
+
+| # | Where (along the grade) | What's there | Won when |
+| --- | --- | --- | --- |
+| 0 | **The Wreck**, a fifth of the way up | A fallen redwood and two burnt-out cars across the road, and six zombies around them. The barricade is solid: you can't drive past it. | All six are defeated. Kai winches the barricade off the road: it's gone. |
+| 1 | **The Hairpin**, where the grade doubles back on itself (45%) | Six runners crouched in the woods above the bend, still and quiet, and two zombies on the road. The runners charge all at once when anyone comes within 45 m of the bend, or one of them is hit. | All eight are defeated. |
+| 2 | **The Goo**, 70% of the way up | Three slicks of goo across 60 m of road, 7 m across each: a tire on goo grips a quarter as well as it otherwise would. Three big slimes ooze out of them. | All the slimes (and the small ones they split into) are defeated. The slicks dry up. |
+| 3 | **The Guardian**, 90% of the way up, below the nest's clearing | A brute and three zombies, waiting on the road. | All four are defeated. |
+
+- A fight's monsters turn up when someone comes within 250 m of it, on the step The Nest only, and are tagged as the climb's, so the town doesn't clear them away. With nobody within 600 m, they go, and come back fresh when someone returns. A won fight never comes back.
+- Monsters waiting in a fight that isn't on yet (the runners above the Hairpin) stand still and don't notice you until it starts.
+- You don't have to win the Hairpin, the Goo or the Guardian to go on: only the Wreck blocks the road. Monsters you drive past chase you as usual.
+- Kai calls each fight as you come up on it, and says something when it's won, as messages like `Kai: Zombies piled junk across the road! Clear them and I'll winch it out of the way.`
+- The objective reads `Fight your way up the grade to the nest` until the Guardian is won or you're within 150 m of the nest, then `Destroy the nest`; the beacon stays on the nest.
+
+### Ranger Kai rides along
+
+- During The Nest, Kai comes with you. He gets in when you drive a vehicle with a free seat within 30 m of where he stands at the foot of the grade, with a message (`Kai: I'm coming with you. I'll ride shotgun!`), and stays with you until the mission ends: in co-op, with whoever drove up first.
+- While he's with you, he isn't standing at the foot of the grade, on any device, and the HUD lists him aboard.
+- He shoots monsters within 45 m out of the window of the vehicle you're in, or of the one you last drove while it's fit and within 60 m of you (he waits in it while you're on foot): one shot every 0.9 s, hitting 85% of the time, for 25 as a rifle does. His hits count on the server in co-op. Others see and hear his shots.
+- If the vehicle he's waiting in is wrecked, he gets into the next one you drive. Once The Nest is over (or the story is reset, or co-op ends), he's back at his place.
+- A superhero has no seat for him: he stays at the foot of the grade and says so.
 - **Bringing your car.** Fast travel or **Continue** in the middle of Hold the Line or The Nest brings the armed car you last drove along, parked beside where you land with a door facing you, if it's fit to drive and there's room. Between the fights your cars stay where you left them.
 - After the story, half as many monster groups roam, and the journal says Mill Valley is safe (mostly).
 
@@ -84,10 +110,12 @@ These checks are unit tests in `tests/unit/story.test.ts` and `tests/unit/mill-v
 | Defense | Wave monsters head for the school when you're far away. Three reaching it restarts the wave. Defeating all twelve finishes the mission. |
 | Leaving the school (`story-world.test.ts`) | With nobody within 400 m, the wave goes and the safe area comes back, with one message; it doesn't restart until someone returns. One player still there keeps it on. |
 | Nest | The nest doesn't move, sends out helpers only while you're within 100 m (at most six), and takes extra rocket damage. |
+| The climb (`story-world.test.ts`, `story.test.ts`, `party.test.ts`, `mill-valley.test.ts`) | On the real map the four fights lie on the grade in order, outside every safe area. On a test map: a fight's monsters turn up within 250 m on The Nest only, go with nobody within 600 m, and winning one reports it once; a won fight never comes back. The Hairpin's runners stand still until someone is within 45 m of it, or one of them is hit. The Wreck is solid until won; the Goo's slicks cut grip to a quarter until won. A save keeps the fights won during The Nest and drops them on any other step; co-op merges them. A knockout wakes you past the highest fight won when your car is gone. |
+| Kai (`kai.test.ts`) | Kai boards a vehicle with a free seat within 30 m of his place during The Nest only, and not a superhero's. He shoots the nearest monster within 45 m from your vehicle, or the one you left within 60 m, no faster than every 0.9 s, and never when none is in reach. He moves to the next vehicle you drive when his is wrecked, and is back at his place once the mission ends. |
 | Items | A first-aid kit heals 50 when you're hurt, is kept when you're not (up to 3), and is used by itself below 30. Acorns count once. Samples are used up when delivered. |
 | Discoveries | Coming within 30 m discovers a place once, with a message. Ten discoveries unlock gold paint. |
 | Dialogue | Every person has lines for every step. Every choice leads to a real line. Lines with your name use it. Dr. Patel names the bat before the slimes. Kai's and Frank's tips about acorns and exploring end only their idle talk, never a story briefing. |
 | Names (`story.test.ts`) | The names the story's people and the job givers go by are all different, and no two are one letter apart. |
 | Saving | The progress survives a save and load. Broken or unknown saves start fresh. |
 | The prompt and keys (`story.test.ts`, `story-ui.test.ts`) | Beside Mayor Rosa the prompt names her; out of reach, knocked down, or at a car's door that's closer, it doesn't. A held E, Space or Enter is swallowed, with or without answers to pick from. |
-| In the browser (e2e) | Walk up to Mayor Rosa: the prompt names her. On a 360 px tall window the open journal scrolls and its Close button is still inside it. Hold **E**: the conversation stays on its first line. Talk to her: the conversation shows and the objective becomes the sightings. The journal opens with **J**. Walking onto a discovery and an acorn counts them. |
+| In the browser (e2e) | Walk up to Mayor Rosa: the prompt names her. On a 360 px tall window the open journal scrolls and its Close button is still inside it. Hold **E**: the conversation stays on its first line. Talk to her: the conversation shows and the objective becomes the sightings. The journal opens with **J**. Walking onto a discovery and an acorn counts them. On The Nest, Kai gets into your car at the foot of the grade and the HUD lists him aboard; at the Wreck its zombies turn up, the barricade stops your car until they're beaten, and then you drive on through; the Goo's slicks grip a quarter as well. |

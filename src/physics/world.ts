@@ -142,6 +142,8 @@ export interface PhysicsWorld {
   readonly wetness?: number;
   /** Snow, slush or ice lying at (x, z) on ground of `surface`, or null for bare ground. None when left out (summer). */
   snowAt?(x: number, z: number, surface: Surface): Snow | null;
+  /** A share of the usual grip at (x, z), for something slippery lying there (the story's goo, specs/22-story.md#the-climb). 1 when left out. */
+  gripAt?(x: number, z: number): number;
 }
 
 export interface FlatWorldOptions {
@@ -159,6 +161,8 @@ export interface FlatWorldOptions {
   snow?: Snow | ((x: number, z: number) => Snow | null);
   /** Extra obstacles, like the map's tree trunks and street furniture. */
   obstacles?: (x: number, z: number, radius: number) => Obstacle[];
+  /** A share of the usual grip, by place. */
+  gripAt?: (x: number, z: number) => number;
 }
 
 /**
@@ -255,6 +259,7 @@ export function flatWorld(options: FlatWorldOptions = {}): PhysicsWorld {
   return {
     waterLevel: options.waterLevel ?? -1000,
     wetness: options.wetness,
+    ...(options.gripAt ? { gripAt: options.gripAt } : {}),
     ...(options.snow ? { snowAt: (x: number, z: number) => (typeof options.snow === 'function' ? options.snow(x, z) : options.snow!) } : {}),
     ground(x, z) {
       const y = height(x, z);
