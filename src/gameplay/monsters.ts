@@ -11,8 +11,8 @@ import { aloft, farFromAll, inPlainView, inReach, nearestPlayer, type Town, type
 import type { WeaponId } from './weapons';
 import { Ragdoll, type DollMover } from './ragdoll';
 
-export type MonsterKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'smallSlime' | 'nest';
-export type GroupKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'nest';
+export type MonsterKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'smallSlime' | 'nest' | 'pod';
+export type GroupKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'nest' | 'pod';
 /** `webbed`: held in Webshot's web (specs/37-superheroes.md). */
 export type MonsterState = 'wander' | 'chase' | 'down' | 'webbed' | 'defeated';
 
@@ -49,6 +49,8 @@ export const monsterRules = {
     smallSlime: { health: 25, walk: 1, run: 1.7, damage: 3, every: 1, radius: 0.4, height: 0.55, weak: { bat: 2, pistol: 0.6, shotgun: 0.6, rifle: 0.6, rpg: 0.6 } },
     // The nest on Mt. Tamalpais: a huge pod that never moves. Rocket blasts hurt as the shotgun does.
     nest: { health: 1500, walk: 0, run: 0, damage: 0, every: 99, radius: 2.2, height: 3.6, weak: { shotgun: 1.5, rifle: 1.2, rpg: 1.5 }, immovable: true, stationary: true },
+    // A glowing pod on the nest's shell (specs/22-story.md#the-nest-fight): pop all three to open it.
+    pod: { health: 120, walk: 0, run: 0, damage: 0, every: 99, radius: 0.9, height: 2.1, weak: { bat: 1.5 }, immovable: true, stationary: true },
   } satisfies Record<MonsterKind, KindRules> as Record<MonsterKind, KindRules>,
   sense: 40,
   senseNight: 60,
@@ -84,6 +86,8 @@ export interface Monster {
   tag?: string;
   /** Where it's headed when it isn't chasing you, and how close counts as there. */
   goal?: { x: number; z: number; radius: number };
+  /** Takes only this share of every hit (the nest, armored while its pods stand). */
+  armor?: number;
   /**
    * Lying in wait (an ambush on the climb, specs/22-story.md#the-climb): it stands still and
    * notices nobody until someone comes within `radius` of (x, z), or one of its group is hit.
@@ -250,7 +254,7 @@ export class Monsters {
     const rules = monsterRules.kinds[m.kind];
     if (m.hold) this.spring(m.group);
     if (weapon === 'web') return this.web(m);
-    m.health -= damage * (weapon ? ((rules.weak as Partial<Record<HitWeapon, number>>)[weapon] ?? 1) : 1);
+    m.health -= damage * (weapon ? ((rules.weak as Partial<Record<HitWeapon, number>>)[weapon] ?? 1) : 1) * (m.armor ?? 1);
     m.state = m.state === 'down' ? 'down' : 'chase';
     if (m.health <= 0) return this.defeat(m, push);
     if (rules.immovable) return;

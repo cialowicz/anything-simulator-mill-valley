@@ -30,6 +30,7 @@ import { EventBuffer } from './objects';
 import { SharedState, type StateRule } from './shared-state';
 import { blackoutState } from '../gameplay/blackout';
 import { kaiState } from '../gameplay/kai';
+import type { NestView } from '../gameplay/nest-fight';
 import { ParkStory } from '../gameplay/park-story';
 import { emptySnapshot, townNetRules, type TownEffect, type TownEvent, type TownSnapshot } from './town-net';
 
@@ -136,7 +137,7 @@ export class TownHost {
     const s = this.story;
     return {
       events,
-      world: { wave: s.waveOn, left: s.waveLeft(), nest: s.nestHealth(), goo: s.goo.map((g) => ({ id: g.id, x: r2(g.x), z: r2(g.z) })) },
+      world: { wave: s.waveOn, left: s.waveLeft(), nest: s.nestHealth(), goo: s.goo.map((g) => ({ id: g.id, x: r2(g.x), z: r2(g.z) })), boss: roundBoss(s.boss()) },
     };
   }
 
@@ -409,4 +410,11 @@ export class TownHost {
       }
     }
   }
+}
+
+/** The nest fight for the devices, in centimeters (specs/22-story.md#the-nest-fight). */
+function roundBoss(b: NestView | null): PartyWorld['boss'] {
+  if (!b) return null;
+  const at = (l: { id: number; x: number; z: number }) => ({ id: l.id, x: r2(l.x), z: r2(l.z) });
+  return { ...b, lobs: b.lobs.map(at), puddles: b.puddles.map(at) };
 }

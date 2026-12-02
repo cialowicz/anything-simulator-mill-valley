@@ -97,3 +97,53 @@ export function nestGlow(): MeshData {
   for (const x of [-0.45, 0.45]) m.blob(x, 2.4, -2.05, 0.22, 0.16, 0.08, 0xffd34a, 5);
   return m;
 }
+
+/**
+ * The nest cracked open (specs/22-story.md#the-nest-fight): its roots, and its shell split
+ * into five petals peeled back from the core, which `nestCore` draws glowing.
+ */
+export function nestOpenModel(): MeshData {
+  const m = new MeshData();
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * Math.PI * 2 + 0.3;
+    m.cylinder([Math.cos(a) * 1.4, 0.3, Math.sin(a) * 1.4], [Math.cos(a) * 3.4, 0, Math.sin(a) * 3.4], 0.32, 0.08, 5, 0x3b2238);
+  }
+  m.blob(0, 0.6, 0, 2.1, 0.7, 2.1, { bottom: 0x2a1530, top: 0x4a2050 }, 9);
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2;
+    const c = Math.cos(a),
+      s = Math.sin(a);
+    // A petal leaning out, with a spike at its tip.
+    m.blob(c * 2.1, 1.7, s * 2.1, 0.55 + Math.abs(c) * 0.5, 1.5, 0.55 + Math.abs(s) * 0.5, { bottom: 0x2a1530, top: 0x6b2f6f }, 6);
+    m.cylinder([c * 2.3, 2.9, s * 2.3], [c * 3.1, 3.8, s * 3.1], 0.2, 0.01, 5, 0x1d0f22);
+  }
+  return m;
+}
+
+/** The open nest's core, drawn glowing: a throbbing heart, and veins up the petals. */
+export function nestCore(): MeshData {
+  const m = new MeshData();
+  m.blob(0, 1.6, 0, 1.2, 1.1, 1.2, { bottom: 0xa8e83a, top: 0xf2ff9a }, 8);
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 + 0.3;
+    m.cylinder([Math.cos(a) * 1.0, 1.2, Math.sin(a) * 1.0], [Math.cos(a) * 2.4, 2.7, Math.sin(a) * 2.4], 0.07, 0.04, 4, 0xd8ff6a);
+  }
+  return m;
+}
+
+/** A pod on the nest's shell: a dark stalk, and a bulb drawn glowing by `podGlow`. */
+export function podModel(): MeshData {
+  const m = new MeshData();
+  m.cylinder([0, 0, 0], [0, 0.8, 0], 0.45, 0.28, 6, 0x3b2238);
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2;
+    m.cylinder([0, 0.1, 0], [Math.cos(a) * 1.1, 0, Math.sin(a) * 1.1], 0.15, 0.05, 4, 0x3b2238);
+  }
+  return m;
+}
+
+export function podGlow(): MeshData {
+  const m = new MeshData();
+  m.blob(0, 1.35, 0, 0.85, 0.7, 0.85, { bottom: 0xc8f04a, top: 0xfaffb0 }, 7);
+  return m;
+}

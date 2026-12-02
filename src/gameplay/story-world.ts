@@ -5,6 +5,7 @@
 import type { Monster, Monsters, SafeArea } from './monsters';
 import type { Progress, StepId, StoryMap } from './story';
 import { climbLines, climbRules, slicks } from './climb';
+import { nestRules, type NestView } from './nest-fight';
 
 export const storyWorldRules = {
   /** The slime group by the creek appears when someone is this close. */
@@ -47,6 +48,19 @@ export class StoryWorld {
   private groups: { day: number; night: number } | null = null;
   /** The climb's fights out now, by index. */
   private fights = new Set<number>();
+  /** The nest fight (specs/22-story.md#the-nest-fight). */
+  private fight: {
+    stage: 1 | 2 | 3;
+    pods: Monster[];
+    health: number;
+    said: boolean;
+    lobTimer: number;
+    slamTimer: number;
+    slams: number;
+    lobs: { id: number; x: number; z: number; launched: number; down: boolean }[];
+    puddles: { id: number; x: number; z: number; until: number }[];
+  } | null = null;
+  private nextLob = 1;
 
   constructor(
     readonly map: StoryMap,
@@ -64,6 +78,19 @@ export class StoryWorld {
   nestHealth(): number | null {
     const n = this.nestMonster;
     return n ? Math.max(0, Math.round((n.health / storyWorldRules.nest.health) * 100)) : null;
+  }
+
+  /** The nest fight as it stands, for the devices to draw and feel; null with no nest out. */
+  boss(): NestView | null {
+    const f = this.fight;
+    if (!f || !this.nestMonster) return null;
+    return {
+      stage: f.stage,
+      pods: f.pods.filter((p) => p.state !== 'defeated').length,
+      lobs: f.lobs.map(({ id, x, z }) => ({ id, x, z })),
+      puddles: f.puddles.map(({ id, x, z }) => ({ id, x, z })),
+      slams: f.slams,
+    };
   }
 
   /** Picks up sample `id`, if it's still there. */
@@ -85,15 +112,13 @@ export class StoryWorld {
     else if (progress.step === 'defend') this.defend(near, out, progress.rallied === true);
     else if (progress.step === 'nest') {
       this.climb(progress, near, out);
-      this.nest(dt, time, near);
+      this.nest(dt, time, near, players, out);
     }
     // A mission left behind (a reset, or another player moved the party on) takes its monsters with it.
     if (progress.step !== 'defend' && this.wave) this.endWave();
     if (progress.step !== 'nest') this.endClimb();
     if (progress.step !== 'nest' && progress.step !== 'home' && this.nestMonster) {
-      this.monsters.removeTagged('nest');
-      this.monsters.removeTagged('nestHelper');
-      this.nestMonster = null;
+      this.dropNest();
     }
     return out;
   }
@@ -101,9 +126,7 @@ export class StoryWorld {
   /** Starts over: the story's monsters go, and the town's numbers come back. */
   reset() {
     this.endWave();
-    this.monsters.removeTagged('nest');
-    this.monsters.removeTagged('nestHelper');
-    this.nestMonster = null;
+    this.dropNest();
     this.endClimb();
     this.goo = [];
     this.calm(false);
@@ -131,7 +154,9 @@ export class StoryWorld {
       if ((d.kind === 'slime' || d.kind === 'smallSlime') && progress.step === 'samples') this.goo.push({ id: this.nextGoo++, x: d.x, z: d.z, expires: time + storyWorldRules.gooLife });
       if (d.tag === 'nest' && progress.step === 'nest') {
         this.nestMonster = null;
+        this.fight = null;
         m.removeTagged('nestHelper');
+        m.removeTagged('nestPod');
         out.push({ news: 'The nest is destroyed! Tell Mayor Rosa!', advance: 'home' });
       }
     }
@@ -259,25 +284,103 @@ export class StoryWorld {
     this.fights.clear();
   }
 
-  private nest(dt: number, time: number, near: (p: Point, r: number) => boolean) {
+  /** The nest and everything of its fight goes. */
+  private dropNest() {
+    this.monsters.removeTagged('nest');
+    this.monsters.removeTagged('nestHelper');
+    this.monsters.removeTagged('nestPod');
+    this.nestMonster = null;
+    this.fight = null;
+  }
+
+  private nest(dt: number, time: number, near: (p: Point, r: number) => boolean, players: Point[], out: StoryWorldEvent[]) {
     const m = this.monsters;
     const n = this.map.nest;
-    if (this.nestMonster && !m.monsters.includes(this.nestMonster)) this.nestMonster = null;
+    if (this.nestMonster && !m.monsters.includes(this.nestMonster)) this.dropNest();
     if (!this.nestMonster) {
       if (!near(n, storyWorldRules.nest.appear)) return;
       const [nest] = m.addGroup('nest', n.x, n.z, 1);
       nest.tag = 'nest';
       this.nestMonster = nest;
+      // Armored, with its three pods round it.
+      nest.armor = nestRules.pods.armor;
+      const pods = Array.from({ length: nestRules.pods.count }, (_, k) => {
+        const a = (k / nestRules.pods.count) * Math.PI * 2 + 0.5;
+        const [pod] = m.addGroup('pod', n.x + Math.cos(a) * nestRules.pods.ring, n.z + Math.sin(a) * nestRules.pods.ring, 1);
+        pod.tag = 'nestPod';
+        return pod;
+      });
+      this.fight = { stage: 1, pods, health: nest.health, said: false, lobTimer: 0, slamTimer: 0, slams: 0, lobs: [], puddles: [] };
     }
+    this.fightOn(dt, time, players, out);
+    const f = this.fight!;
     if (!near(n, storyWorldRules.nest.near)) return;
+    const last = f.stage === 3;
     this.helperTimer += dt;
-    if (this.helperTimer < storyWorldRules.nest.every) return;
+    if (this.helperTimer < (last ? nestRules.last.every : storyWorldRules.nest.every)) return;
     this.helperTimer = 0;
     const helpers = m.monsters.filter((h) => h.tag === 'nestHelper' && h.state !== 'defeated').length;
-    if (helpers >= storyWorldRules.nest.helpers) return;
+    if (helpers >= (last ? nestRules.last.helpers : storyWorldRules.nest.helpers)) return;
     const angle = time * 1.7;
-    const [helper] = m.addGroup(Math.floor(time) % 3 === 0 ? 'runner' : 'zombie', n.x + Math.cos(angle) * 5, n.z + Math.sin(angle) * 5, 1);
+    const [helper] = m.addGroup(last || Math.floor(time) % 3 === 0 ? 'runner' : 'zombie', n.x + Math.cos(angle) * 5, n.z + Math.sin(angle) * 5, 1);
     helper.tag = 'nestHelper';
     helper.state = 'chase';
+  }
+
+  /** The nest's stages, and its goo and slams once it's open (specs/22-story.md#the-nest-fight). */
+  private fightOn(dt: number, time: number, players: Point[], out: StoryWorldEvent[]) {
+    const f = this.fight!;
+    const nest = this.nestMonster!;
+    const n = this.map.nest;
+    if (f.stage === 1) {
+      if (nest.health < f.health && !f.said) {
+        f.said = true;
+        out.push({ news: "Kai: It's too tough! Pop the glowing pods first!" });
+      }
+      if (f.pods.every((p) => p.state === 'defeated')) {
+        f.stage = 2;
+        delete nest.armor;
+        out.push({ news: 'The nest cracks open! Now it’s angry. Hit it with everything!' });
+        const [brute] = this.monsters.addGroup('brute', n.x + 6, n.z + 6, 1);
+        brute.tag = 'nestHelper';
+        brute.state = 'chase';
+      }
+    }
+    f.health = nest.health;
+    if (f.stage === 2 && nest.health <= storyWorldRules.nest.health * nestRules.last.at) {
+      f.stage = 3;
+      out.push({ news: 'The nest is weakening! One last push!' });
+    }
+    // Lobs land and leave puddles; puddles dry.
+    for (const l of f.lobs)
+      if (!l.down && time - l.launched >= nestRules.lob.flight) {
+        l.down = true;
+        f.puddles.push({ id: l.id, x: l.x, z: l.z, until: time + nestRules.puddle.life });
+      }
+    f.lobs = f.lobs.filter((l) => time - l.launched < nestRules.lob.flight + 0.5);
+    f.puddles = f.puddles.filter((p) => p.until > time);
+    if (f.stage === 1) return;
+    // A lob at whoever is nearest within reach.
+    let target: Point | null = null,
+      best = nestRules.lob.reach;
+    for (const p of players) {
+      const d = Math.hypot(p.x - n.x, p.z - n.z);
+      if (d <= best) [best, target] = [d, p];
+    }
+    if (target) {
+      f.lobTimer += dt;
+      if (f.lobTimer >= (f.stage === 3 ? nestRules.lob.fast : nestRules.lob.every) - 1e-6) {
+        f.lobTimer = 0;
+        f.lobs.push({ id: this.nextLob++, x: target.x, z: target.z, launched: time, down: false });
+      }
+    } else f.lobTimer = 0;
+    // A slam while anyone is close.
+    if (players.some((p) => Math.hypot(p.x - n.x, p.z - n.z) <= nestRules.slam.reach)) {
+      f.slamTimer += dt;
+      if (f.slamTimer >= nestRules.slam.every - 1e-6) {
+        f.slamTimer = 0;
+        f.slams++;
+      }
+    } else f.slamTimer = 0;
   }
 }
