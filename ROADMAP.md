@@ -174,6 +174,7 @@
 - [Ultra finished like High](specs/35-graphics.md#ultra-everything-in-view) — Ultra now draws through High's finishing pass: its ambient occlusion in corners and under cars, bloom, grading and smoothing. It had none of it, so it looked flatter than High.
 - [Hal by the plow](specs/48-seasons.md#the-snowplow) — In winter Hal stands right beside the snowplow, wherever it parks, instead of by the bank a block away from it.
 - [Friends' dents in step](specs/31-multiplayer.md#how-others-are-drawn) — A friend's dents are pressed into their car as it's drawn on your screen: one taken just after getting in is no longer lost, and none are smoothed out again at once as if repaired.
+- [Sea and sky, cleaned up](docs/review-2026-11-29.md#2-graphics-and-rendering-issues) — No checkerboard of foam along the beaches, the far sea shaded by the depth under it (no seabed line), a smooth Milky Way and moon glow at night, no seam at the horizon from the air over land, and the clouds bigger, in groups, white by day, warm at sunset and pale at night instead of grey lumps.
 - Fixes from the [29 November review](docs/review-2026-11-29.md):
   - CI no longer goes red on slow runners: the real-map unit tests have time limits several times their usual run time.
   - [Multiplayer](specs/31-multiplayer.md#one-town-for-everyone): shots and blasts from more than 30 m away now count in the shared town, instead of knocking someone down on your screen only.

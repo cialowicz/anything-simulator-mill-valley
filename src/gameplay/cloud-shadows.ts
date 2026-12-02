@@ -1,10 +1,14 @@
 // Clouds and their shadows (specs/35-graphics.md#cloud-shadows): puffy clouds high over the
 // map drift with the wind, and each throws a soft shadow onto the ground below it, away from
 // the sun, which slides across the hills as they go. The shader takes the nearest few.
-import type { Sky } from './sky';
+import type { Rgb, Sky } from './sky';
 
 export const cloudRules = {
   count: 60,
+  /** Clouds gather in groups of `perGroup`, within `spread` m of the group's middle, each `size` m across. */
+  perGroup: 4,
+  spread: 600,
+  size: [250, 700] as [number, number],
   /** How much of the wind speed the clouds drift at (they're higher up, but it looks right). */
   windShare: 0.6,
   /** How dark a shadow makes direct sunlight at noon in fair weather (0–1). */
@@ -33,15 +37,39 @@ function hash(a: number, b: number, c: number) {
 
 type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 
-/** Where the clouds are, before drifting: scattered over the map and past it, 1–1.5 km up. */
+/** Where the clouds are, before drifting: in groups over the map and past it, 1–1.5 km up. */
 export function cloudLayout(b: Bounds): Cloud[] {
-  const m = cloudRules.margin;
-  return Array.from({ length: cloudRules.count }, (_, k) => ({
-    x: b.minX - m + hash(k, 1, 41) * (b.maxX - b.minX + 2 * m),
-    z: b.minZ - m + hash(k, 2, 41) * (b.maxZ - b.minZ + 2 * m),
-    y: 1050 + hash(k, 3, 41) * 450,
-    size: 90 + hash(k, 4, 41) * 140,
-  }));
+  const r = cloudRules,
+    m = r.margin;
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  return Array.from({ length: r.count }, (_, k) => {
+    const g = Math.floor(k / r.perGroup);
+    // The group's middle, and this cloud somewhere within its spread.
+    const gx = b.minX - m + hash(g, 1, 43) * (b.maxX - b.minX + 2 * m),
+      gz = b.minZ - m + hash(g, 2, 43) * (b.maxZ - b.minZ + 2 * m);
+    const a = hash(k, 5, 41) * 2 * Math.PI,
+      d = Math.sqrt(hash(k, 6, 41)) * r.spread;
+    return {
+      x: clamp(gx + Math.cos(a) * d, b.minX - m, b.maxX + m),
+      z: clamp(gz + Math.sin(a) * d, b.minZ - m, b.maxZ + m),
+      y: 1050 + hash(k, 3, 41) * 450,
+      size: r.size[0] + hash(k, 4, 41) * (r.size[1] - r.size[0]),
+    };
+  });
+}
+
+/**
+ * The clouds' color now, multiplying their white (they're unlit): lit by the sun by day (warm
+ * as it sets), and at night a little paler than the sky, as moonlit clouds are, so they never
+ * show as dark holes in it.
+ */
+export function cloudTint(sky: Pick<Sky, 'sunColor' | 'ambient' | 'horizon' | 'daylight'>): Rgb {
+  const k = Math.max(0, Math.min(1, sky.daylight));
+  return [0, 1, 2].map((i) => {
+    const day = Math.min(1, 0.72 * sky.sunColor[i] + 0.45 * sky.ambient[i] + 0.12);
+    const night = Math.min(1, sky.horizon[i] * 1.6 + 0.05);
+    return night + (day - night) * k;
+  }) as Rgb;
 }
 
 /** How far the clouds have drifted with the wind, wrapping once they've crossed the map. */

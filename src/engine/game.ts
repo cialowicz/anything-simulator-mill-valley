@@ -59,7 +59,7 @@ import { Wetness, hazeColor, postFor, windDrift } from '../gameplay/graphics';
 import { mistColor, stormMist } from '../gameplay/park-night';
 import { SurfaceEffects } from './surface-effects';
 import { setNightGlow, useCameraRelativeProjection, useCloudShadows, useRoadSnow, useSnow } from './meshes';
-import { CloudDrift, cloudRules, cloudShade, cloudShadows } from '../gameplay/cloud-shadows';
+import { CloudDrift, cloudRules, cloudShade, cloudShadows, cloudTint } from '../gameplay/cloud-shadows';
 import { AnimalRenderer } from './animals';
 import { HorseRenderer } from './horse-actors';
 import { horseHerd, roadCreatures } from '../gameplay/town-setup';
@@ -926,6 +926,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const under = eye.y < game.surfaceAt(eye.x, eye.z) - 0.02;
     app.scene.fog.start = under ? 0 : fog.start * (1 - weather.haze * 0.4);
     app.scene.fog.end = under ? 25 : fog.end * (1 - weather.haze * 0.45);
+    // The clouds fade into the haze toward the edge of what's drawn, not within a few kilometers,
+    // though never past three times the fog's distance: a storm or the marine layer still hides them.
+    scenery.tintClouds(cloudTint(sky), under ? 1 : Math.min(3, (gfx.quality.view - 500) / Math.max(1, app.scene.fog.end)));
     // Far hills fade into a blue haze by day.
     const fogColor = under ? new Color(0.1, 0.34, 0.4) : new Color(...(park && played ? mistColor(park.storm.strength, sky.daylight, hazeColor(sky)) : hazeColor(sky)));
     // Lightning lights the whole sky and land for an instant.

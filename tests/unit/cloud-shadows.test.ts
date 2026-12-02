@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CloudDrift, cloudLayout, cloudShadows, cloudShade, cloudRules } from '../../src/gameplay/cloud-shadows';
+import { CloudDrift, cloudLayout, cloudShadows, cloudShade, cloudRules, cloudTint } from '../../src/gameplay/cloud-shadows';
 import { skyAt } from '../../src/gameplay/sky';
 
 const bounds = { minX: -10_000, maxX: 10_000, minZ: -8_000, maxZ: 8_000 };
@@ -15,6 +15,34 @@ describe('cloud shadows', () => {
       expect(c.x).toBeGreaterThanOrEqual(bounds.minX - 1500);
       expect(c.x).toBeLessThanOrEqual(bounds.maxX + 1500);
     }
+  });
+
+  // 60 lone clouds 90–230 m across over a 36 km map read as scattered grey lumps (review 2026-11-29).
+  it('gathers the clouds in groups, each cloud a few hundred meters across', () => {
+    const clouds = cloudLayout(bounds);
+    for (const c of clouds) {
+      expect(c.size).toBeGreaterThanOrEqual(cloudRules.size[0]);
+      expect(c.size).toBeLessThanOrEqual(cloudRules.size[1]);
+    }
+    expect(cloudRules.size[0]).toBeGreaterThanOrEqual(250);
+    // Every cloud has others of its group close by.
+    for (const c of clouds) {
+      const near = clouds.filter((o) => o !== c && Math.hypot(o.x - c.x, o.z - c.z) < 2 * cloudRules.spread).length;
+      expect(near).toBeGreaterThanOrEqual(cloudRules.perGroup - 1);
+    }
+  });
+
+  it('tints the clouds by the sky, never darker than it: white by day, warm at sunset, pale at night', () => {
+    const noon = cloudTint(skyAt(12)),
+      night = cloudTint(skyAt(0)),
+      sky0 = skyAt(0);
+    for (const v of noon) expect(v).toBeGreaterThan(0.85);
+    // Pale against the night sky, not dark holes in it.
+    night.forEach((v, i) => expect(v).toBeGreaterThan(sky0.horizon[i]));
+    expect(Math.max(...night)).toBeLessThan(Math.min(...noon));
+    // Some point near sunset is warmer than noon.
+    const warm = [17.5, 18, 18.5, 19, 19.5, 20].map((h) => cloudTint(skyAt(h))).some((t) => t[0] - t[2] > noon[0] - noon[2] + 0.05);
+    expect(warm).toBe(true);
   });
 
   it('drifts the clouds with the wind, wrapping around past the map', () => {
