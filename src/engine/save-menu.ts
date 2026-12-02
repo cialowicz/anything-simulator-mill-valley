@@ -1,6 +1,6 @@
 // Your save, in the Settings tab (specs/41-menus.md#your-save): back it up to a file, restore
 // one, or start over; and asking the browser to keep it.
-import { exportSave, importSave, migrateSaves, resetProgress, type SaveStorage } from '../gameplay/saves';
+import { asksBeforeKeeping, exportSave, importSave, migrateSaves, resetProgress, type SaveStorage } from '../gameplay/saves';
 
 function localSaves(): SaveStorage | undefined {
   try {
@@ -12,9 +12,12 @@ function localSaves(): SaveStorage | undefined {
 
 /**
  * Asks the browser to keep the save, rather than clear it after a while unvisited (Safari
- * clears a site's data after seven days without a visit), once you first touch the page.
+ * clears a site's data after seven days without a visit), once you first touch the page. Not
+ * in Firefox, whose prompt would block capturing the mouse as Play is pressed (and which clears
+ * data only when the disk runs short).
  */
 function keepSaves() {
+  if (asksBeforeKeeping(navigator.userAgent)) return;
   try {
     void navigator.storage?.persist?.().catch(() => undefined);
   } catch {

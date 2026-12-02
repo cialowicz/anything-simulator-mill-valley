@@ -1,6 +1,6 @@
 // Everything the game keeps in the browser, in one list (specs/41-menus.md#your-save).
 import { describe, expect, it } from 'vitest';
-import { exportSave, importSave, migrateSaves, resetProgress, saveKeys } from '../../src/gameplay/saves';
+import { asksBeforeKeeping, exportSave, importSave, migrateSaves, resetProgress, saveKeys } from '../../src/gameplay/saves';
 import { loadTamed } from '../../src/gameplay/horses';
 import { loadProgress, storyRules } from '../../src/gameplay/story';
 import { activityRules } from '../../src/gameplay/activities';
@@ -79,5 +79,22 @@ describe('the save', () => {
     for (const s of all) storage.setItem(s.key, 'x');
     resetProgress(storage);
     for (const s of all) expect(storage.getItem(s.key) === null, s.key).toBe(s.kind === 'progress');
+  });
+});
+
+// Asking the browser to keep the save (specs/41-menus.md#your-save): Firefox asked in a prompt
+// as Play captured the mouse, and the prompt blocked it (every Firefox browser test that resumed
+// play failed from 668ec0f on).
+describe('asking to keep the save', () => {
+  it('asks where the browser decides by itself, and not in Firefox, which would prompt', () => {
+    const firefox = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14.5; rv:135.0) Gecko/20100101 Firefox/135.0';
+    const chrome = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36';
+    const safari = 'Mozilla/5.0 (iPad; CPU OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
+    const firefoxIos = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/135.0 Mobile/15E148 Safari/605.1.15';
+    expect(asksBeforeKeeping(firefox)).toBe(true);
+    expect(asksBeforeKeeping(chrome)).toBe(false);
+    expect(asksBeforeKeeping(safari)).toBe(false);
+    // Firefox on iOS is WebKit underneath: it decides as Safari does.
+    expect(asksBeforeKeeping(firefoxIos)).toBe(false);
   });
 });

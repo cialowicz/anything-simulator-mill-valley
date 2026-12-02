@@ -39,7 +39,7 @@ The Settings tab ends with **Your save**:
 - **Back up** downloads a file of your progress and yours (not this device's keys), to keep safe or carry to another device. Safari can clear a site's data after a week without a visit, so this is how a save survives that.
 - **Restore** reads such a file, asks first, puts it in place and starts the game again. Its progress replaces this browser's: what the file lacks is cleared. A file that isn't a save of this game, or from a newer version, is refused and nothing changes.
 - **Start over** asks first, clears every bit of progress and starts the game again; your character, car and settings stay.
-- The first time you touch the page, the game asks the browser to keep its data rather than clear it.
+- The first time you touch the page, the game asks the browser to keep its data rather than clear it, where the browser decides without asking you (Safari, Chrome and the rest). Not in Firefox: it would ask you in a prompt just as Play captures the mouse, which the prompt then blocks, and Firefox clears a site's data only when the disk runs short, not after a week unvisited (`asksBeforeKeeping` in `src/gameplay/saves.ts`).
 
 ## The pause menu
 
