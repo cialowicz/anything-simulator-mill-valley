@@ -3,7 +3,6 @@
 // water. See specs/35-graphics.md.
 import {
   type AppBase,
-  BLEND_MULTIPLICATIVE,
   BLEND_NORMAL,
   Color,
   Entity,
@@ -15,25 +14,7 @@ import { MeshData, mix, type Vec3 as V } from '../world/lowpoly';
 import { Bits, Puffs, SkidMarks, skiSpray, snowDebris, sprayRate, wheelDebris, type BitKind, type SkidWheel } from '../gameplay/graphics';
 import type { Simulation } from '../gameplay/simulation';
 import { V3 } from '../physics/math';
-import { lowPolyMaterial, toMesh } from './meshes';
-
-let skid: StandardMaterial | undefined;
-/** Darkens what's under it by its vertex color (white leaves it be), on the road's depth layers. */
-function skidMaterial() {
-  if (!skid) {
-    skid = lowPolyMaterial().clone() as StandardMaterial;
-    skid.diffuseVertexColor = false;
-    skid.diffuse = new Color(0, 0, 0);
-    skid.emissiveVertexColor = true;
-    skid.emissive = new Color(1, 1, 1);
-    skid.useLighting = false;
-    skid.useFog = false;
-    skid.blendType = BLEND_MULTIPLICATIVE;
-    skid.depthWrite = false;
-    skid.update();
-  }
-  return skid;
-}
+import { darkenMaterial, toMesh } from './meshes';
 
 /** A pool of puff entities sharing one mesh, each with its own opacity. */
 class PuffPool {
@@ -417,6 +398,6 @@ export class SurfaceEffects {
     }
     if (!mesh.vertexCount) return;
     this.marksMesh = toMesh(this.app.graphicsDevice, mesh);
-    this.marksEntity.addComponent('render', { meshInstances: [new MeshInstance(this.marksMesh, skidMaterial())], castShadows: false, receiveShadows: false });
+    this.marksEntity.addComponent('render', { meshInstances: [new MeshInstance(this.marksMesh, darkenMaterial())], castShadows: false, receiveShadows: false });
   }
 }

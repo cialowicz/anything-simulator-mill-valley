@@ -1,14 +1,15 @@
 // Birch's ski runs on the mountain in winter (specs/48-seasons.md#skiing): each gate a pair of
-// flags, red and blue in turn, and Birch the ski patroller in his red jacket at Gardner Lookout.
-import { Entity, type AppBase } from 'playcanvas';
+// flags, red and blue in turn, the run's line pressed into the snow as a groove you can follow,
+// and Birch the ski patroller in his red jacket at Gardner Lookout.
+import { Entity, MeshInstance, type AppBase } from 'playcanvas';
 import type { SkiRun } from '../gameplay/skiing';
 import { skiRunRules } from '../gameplay/skiing';
 import type { Season } from '../gameplay/seasons';
 import type { MillValley, Point } from '../world/map';
 import { personModel } from '../world/models/people';
-import { gateFlagModel } from '../world/models/winter';
+import { gateFlagModel, grooveMesh } from '../world/models/winter';
 import { cached, PersonActor } from './actors';
-import { meshEntity } from './meshes';
+import { darkenMaterial, meshEntity, toMesh } from './meshes';
 
 export class SkiRenderer {
   private root: Entity | null = null;
@@ -22,7 +23,13 @@ export class SkiRenderer {
   private build(runs: readonly SkiRun[]) {
     const root = new Entity('Ski runs');
     const device = this.app.graphicsDevice;
-    for (const run of runs)
+    for (const run of runs) {
+      const groove = grooveMesh(run.points, this.world.terrain);
+      if (groove.vertexCount) {
+        const e = new Entity('Ski run groove');
+        e.addComponent('render', { meshInstances: [new MeshInstance(toMesh(device, groove), darkenMaterial())], castShadows: false, receiveShadows: false });
+        root.addChild(e);
+      }
       run.gates.forEach((g, k) => {
         const color = k % 2 ? 0x2d6fb8 : 0xd8322a;
         for (const s of [-1, 1]) {
@@ -34,6 +41,7 @@ export class SkiRenderer {
           root.addChild(flag);
         }
       });
+    }
     this.app.root.addChild(root);
     // A ski patroller's red jacket, a white cross on it, and a red beanie.
     this.birch = new PersonActor(this.app, 'birch', personModel({ skin: 0xc68c64, hair: 0xb07a3a, shirt: 0xf2efe6, pants: 0x2a2d31, shoes: 0x3a2a1c, height: 1.82, build: 0.55, hairStyle: 'beanie', cap: 0xc8231c, top: 'jacket', jacket: 0xd8322a, bottom: 'pants', beard: 'stubble', glasses: 'sunglasses', bag: 'none', camo: 'none' }));

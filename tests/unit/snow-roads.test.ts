@@ -124,4 +124,28 @@ describe("Hal's snowplow routes", () => {
     expect(half.score()).toBeLessThan(75);
     expect(loadPlowBests({ getItem: () => '{"morningRun": 77, "panoramic": -3}' })).toEqual({ morningRun: 77 });
   });
+
+  it('marks each route with arrows down its streets, every 20 m, pointing along the street', async () => {
+    const { plowRoute, plowRunRules } = await import('../../src/gameplay/plow-runs');
+    const { buildEdge, Kind } = await import('../../src/world/map');
+    // An L of two streets, 100 m and 60 m.
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 100, z: 0 },
+      { x: 100, z: 60 },
+    ];
+    const edges = [buildEdge(0, 0, 1, nodes.slice(0, 2), Kind.Residential, 7), buildEdge(1, 1, 2, nodes.slice(1), Kind.Residential, 7)];
+    const route = plowRoute({ id: 'morningRun', name: 'Test', around: { x: 50, z: 0 }, reach: 200, most: 1000 }, edges);
+    expect(plowRunRules.arrowEvery).toBe(20);
+    // 100 m and 60 m at 20 m: 5 and 3, each starting half a gap in.
+    expect(route.arrows.length).toBe(8);
+    for (const a of route.arrows) {
+      expect(Math.hypot(a.dx, a.dz)).toBeCloseTo(1, 6);
+      const along = a.z === 0 ? { dx: 1, dz: 0 } : { dx: 0, dz: 1 };
+      expect(a.dx).toBeCloseTo(along.dx, 6);
+      expect(a.dz).toBeCloseTo(along.dz, 6);
+    }
+    expect(route.arrows[0]).toMatchObject({ x: 10, z: 0 });
+    expect(route.arrows[5]).toMatchObject({ x: 100, z: 10 });
+  });
 });
