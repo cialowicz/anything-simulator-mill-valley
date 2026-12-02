@@ -30,7 +30,7 @@ import type { Offense, Wanted } from './wanted';
 import { parkedRules, type ParkedSpot } from './parked';
 import { freeSeat, rideSpec, seatPoints, settleSeat, type Ride, type Rides } from './seats';
 import { Armory, binocularRules, fistStats, ridingAim, ridingWeapons, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
-import { conditionLoss, damageRules, enginePower, type Dent } from './damage';
+import { conditionLoss, damageRules, enginePower, onBody, type Dent } from './damage';
 import { blastDistance, blastRules, blastTargets, burns, falloff, fate, toughness, type BlastPower } from './explosions';
 import { gearRules } from './gear';
 import { aimOf, gunDirection, gunnerPitch, muzzleOf, slewTurret, turretWeapons, type TurretAim } from './turrets';
@@ -4578,7 +4578,8 @@ export class Simulation {
     const point = b.orientation.unrotate(hit.point.sub(base));
     const normal = b.orientation.unrotate(hit.normal).normalize();
     e.dents.push({
-      point: [point.x, point.y, point.z],
+      // On the body, though the contact was measured at a corner beside it.
+      point: onBody([point.x, point.y, point.z], p.spec),
       normal: [normal.x, normal.y, normal.z],
       depth: (hit.speed - Math.max(damageRules.free, prior)) * damageRules.dentPerSpeed,
     });

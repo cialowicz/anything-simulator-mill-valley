@@ -25,6 +25,7 @@ Crashes leave their mark. Cars dent where they're hit, start to steam and then s
 ## Dents
 
 - Every impact presses the body in around the point of contact. Body points within 1.2 m are pushed inward along the impact, by up to 4 cm per m/s of impact over 4 m/s. Points nearer the contact move more.
+- A dent lies on the body where it was struck: a building's corner hit at an angle is measured at the corner, beside the car, so the point is pulled onto the body (across its width, ground to roof, bumper to bumper; `onBody` in `src/gameplay/damage.ts`). Without that, a hard corner hit dented nothing and broke no glass.
 - Dents add up across crashes, to at most 25 cm deep anywhere.
 - Each of your cars dents its own copy of its model, so dents on one car don't appear on another car of the same kind. NPC cars don't dent.
 

@@ -34,6 +34,27 @@ export interface Dent {
   depth: number;
 }
 
+/** What `onBody` needs of a car: its size, and where its front is from the middle of its axles. */
+export interface BodyBox {
+  width: number;
+  length: number;
+  height: number;
+  wheelbase: number;
+  cgBehind: number;
+  frontOverhang: number;
+}
+
+/**
+ * A contact point in the model frame, pulled onto the car's body: across its width, from the
+ * ground to its roof, and from its front bumper back its length. A corner struck at an angle is
+ * measured at the corner, beside the car, where a dent would miss every pane.
+ */
+export function onBody(point: [number, number, number], car: BodyBox): [number, number, number] {
+  const front = -car.wheelbase / 2 - car.cgBehind - car.frontOverhang;
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  return [clamp(point[0], -car.width / 2, car.width / 2), clamp(point[1], 0, car.height), clamp(point[2], front, front + car.length)];
+}
+
 export const conditionLoss = (impact: number) => Math.max(0, impact - damageRules.free) * damageRules.perSpeed;
 
 export function stage(condition: number): Stage {
