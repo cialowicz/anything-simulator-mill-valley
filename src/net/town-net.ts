@@ -49,9 +49,9 @@ export interface CarNet {
   x: number;
   y: number;
   z: number;
-  /** Heading and pitch, radians; speed, m/s. */
+  /** Heading and pitch, radians (pitch left out when level); speed, m/s. */
   h: number;
-  pi: number;
+  pi?: number;
   v: number;
   /** Siren on, shot up, on fire, blown up. */
   sr?: 1;

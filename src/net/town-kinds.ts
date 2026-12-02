@@ -150,7 +150,7 @@ function cars(traffic: Traffic) {
         if (taken.has(n.i)) continue;
         let car = have.get(n.i);
         if (!car || car.style !== n.s) car = blankCar(traffic, n.i, n.s as CarStyle);
-        Object.assign(car, { paint: n.p, x: n.x, y: n.y, z: n.z, yaw: n.h, pitch: n.pi, speed: n.v, siren: !!n.sr, disabled: !!n.ds, fire: n.fi ? 1 : 0, burnt: !!n.bu, crushed: !!n.cr, webbed: n.wb ?? 0, health: n.hp ?? toughnessOf[n.s as CarStyle] });
+        Object.assign(car, { paint: n.p, x: n.x, y: n.y, z: n.z, yaw: n.h, pitch: n.pi ?? 0, speed: n.v, siren: !!n.sr, disabled: !!n.ds, fire: n.fi ? 1 : 0, burnt: !!n.bu, crushed: !!n.cr, webbed: n.wb ?? 0, health: n.hp ?? toughnessOf[n.s as CarStyle] });
         traffic.cars.push(car);
         // Seen whole and now blown up: the server set it off, so this device sees the fireball
         // and hurts its own player. One already burnt when it came in sight just lies there.
@@ -421,7 +421,9 @@ function carNet(c: NpcCar): CarNet & EntityNet {
     y: r2(c.y),
     z: r2(c.z),
     h: r3(c.yaw),
-    pi: r3(c.pitch),
+    // To 0.01 rad (0.6°), finer than shows on a car, and left out when level: a busy downtown
+    // snapshot with every car in range was over its budget (tests/unit/wire-budget.test.ts).
+    ...(r2(c.pitch) ? { pi: r2(c.pitch) } : {}),
     v: r2(c.speed),
     ...(c.siren ? { sr: 1 as const } : {}),
     ...(c.disabled ? { ds: 1 as const } : {}),
@@ -517,6 +519,7 @@ function blankCar(traffic: Traffic, id: number, style: CarStyle): NpcCar {
     next: null,
     turning: false,
     turn: null,
+    trail: null,
     travelled: 0,
     temper: 'cautious',
     avoid: 0,
