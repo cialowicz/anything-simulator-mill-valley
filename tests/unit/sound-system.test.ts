@@ -441,6 +441,30 @@ describe("winter's recordings (specs/48-seasons.md#sound)", () => {
     expect(songs().every((n) => n.stopped.length > 0)).toBe(true);
   });
 
+  // The carolers' own voices (specs/48-seasons.md#sound): sung with the handbells between songs.
+  it('sing the handbells’ tune in two voices, a third apart, through a vowel’s formants', () => {
+    const { sound, ctx } = system();
+    Object.assign(sound as unknown as Record<string, unknown>, { out: ctx.createGain() });
+    void sound.carol({ x: 0, y: 0, z: 0 });
+    const voices = ctx.made.filter((n) => n.kind === 'oscillator' && (n as unknown as { type: string }).type === 'sawtooth');
+    expect(voices.length).toBeGreaterThan(0);
+    // Sung an octave under the bells: from about A3 to G4.
+    for (const v of voices) {
+      const f = v.frequency.calls.find((c) => c[0] === 'set')?.[1] ?? v.frequency.value;
+      expect(f).toBeGreaterThan(200);
+      expect(f).toBeLessThan(420);
+    }
+    // The first note: E4 with C4 a third under it, each a pair a little apart for a choir's width.
+    const firsts = voices.filter((v) => v.started[0] === voices[0].started[0]).map((v) => v.frequency.value).sort((a, b) => a - b);
+    expect(firsts).toHaveLength(4);
+    expect(firsts[0]).toBeCloseTo(261.6, -1);
+    expect(firsts[3]).toBeCloseTo(329.6, -1);
+    // Through band-pass formants.
+    expect(ctx.made.filter((n) => n.kind === 'filter' && (n as unknown as { type: string }).type === 'bandpass').length).toBeGreaterThanOrEqual(2);
+    // Each voice ends with its note.
+    for (const v of voices) expect(v.stopped[0]).toBeGreaterThan(v.started[0]);
+  });
+
   it('ring handbells through Jingle Bells by the carolers, a note at a time', () => {
     const { sound, ctx } = system();
     Object.assign(sound as unknown as Record<string, unknown>, { out: ctx.createGain() });

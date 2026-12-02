@@ -75,7 +75,10 @@ export interface Motion {
   leash?: V3;
   /** Something to watch, in the body frame: the head (and a little the shoulders) turn to it. */
   lookAt?: V3;
-  /** An arm and body gesture: a wave, hands up or cowering at gunpoint, talking, or binoculars to the eyes. */
+  /**
+   * An arm and body gesture: a wave, hands up or cowering at gunpoint, talking, binoculars to the
+   * eyes, or round a festive tree a cup in hand or a songbook open in both.
+   */
   gesture?: Gesture;
   /** Sitting on a bench: the hips go where the renderer puts them. */
   sitting?: boolean;
@@ -101,7 +104,14 @@ export interface Motion {
   helped?: V3;
 }
 
-export type Gesture = 'wave' | 'handsUp' | 'cower' | 'talk' | 'binoculars' | 'point' | 'cheer';
+export type Gesture = 'wave' | 'handsUp' | 'cower' | 'talk' | 'binoculars' | 'point' | 'cheer' | 'sip' | 'sing';
+
+/**
+ * The festive crowd's gestures (specs/48-seasons.md#people-around-them): a cup lifted to the
+ * mouth for `sip` s every `every` s, and the carolers swaying `sway` degrees either way once a
+ * `beat` s (two beats of the carols' 120 a minute).
+ */
+export const crowdGestures = { every: 7, sip: 1.4, sway: 3.5, beat: 1 };
 
 export interface Punch {
   hand: 'left' | 'right';
@@ -698,6 +708,31 @@ export class Animator {
         const pump = 0.5 + 0.5 * Math.sin(this.time * 8 + (sign > 0 ? 0 : Math.PI));
         reachTo(side, shoulder(side).add(new V3(sign * 0.12, (0.72 + 0.22 * pump) * reach, -0.05)), new V3(sign, -0.2, 0.3));
       }
+    } else if (g === 'sip') {
+      // A cup at the chest in the right hand, lifted to the mouth now and then.
+      const head = rig.bones.head.pivot;
+      const mouth = head.add(new V3(0, 0.06, -0.12));
+      const phase = this.time % crowdGestures.every;
+      const lift = phase < crowdGestures.sip ? Math.sin((Math.PI * phase) / crowdGestures.sip) : 0;
+      const rest = mouth.add(new V3(0.05, -0.36, -0.14));
+      const target = rest.add(mouth.add(new V3(0, 0, -0.05)).sub(rest).scale(lift));
+      reachTo('right', target, new V3(1, -0.6, 0.2));
+      // The cup stands upright in the hand.
+      const frames = jointFrames(rig.bones, pose);
+      const at = frames.chest.origin.add(frames.chest.rotation.rotate(target));
+      const hand = frames.rightForearm;
+      pose.prop = { position: hand.rotation.unrotate(at.sub(hand.origin)), rotation: hand.rotation.conjugate() };
+    } else if (g === 'sing') {
+      // A songbook held open in both hands at the chest, swaying in time.
+      j.chest[2] += crowdGestures.sway * Math.sin((2 * Math.PI * this.time) / crowdGestures.beat);
+      const book = rig.bones.head.pivot.add(new V3(0, -0.4, -0.3));
+      for (const [side, sign] of [['left', -1], ['right', 1]] as const) reachTo(side, book.add(new V3(sign * 0.11, 0, 0)), new V3(sign, -0.6, 0.3));
+      // The book rides in the right hand, between the hands, its pages tipped up toward the eyes.
+      const frames = jointFrames(rig.bones, pose);
+      const at = frames.chest.origin.add(frames.chest.rotation.rotate(book));
+      const hand = frames.rightForearm;
+      const tip = Quat.axisAngle(new V3(1, 0, 0), (40 * Math.PI) / 180);
+      pose.prop = { position: hand.rotation.unrotate(at.sub(hand.origin)), rotation: hand.rotation.conjugate().multiply(frames.chest.rotation).multiply(tip) };
     } else if (g === 'wave') {
       reachTo('right', shoulder('right').add(new V3(0.18 + 0.1 * Math.sin(this.time * 9), 0.72 * reach, -0.06)), new V3(1, -0.3, 0.2));
     } else {

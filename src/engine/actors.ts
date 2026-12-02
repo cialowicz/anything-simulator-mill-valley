@@ -15,6 +15,7 @@ import { Car } from '../physics/car';
 import { leanAngle, postureOf, specs, type BoatStyle, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
 import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
+import { cupModel, songbookModel } from '../world/models/winter';
 import { binocularsModel, boatModel, capeWingsModel, carModel, carParts, clawModel, flameModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
 import { jetpackModel, jetpackNozzles } from '../world/models/jetpack';
 import { skateModel, skiModel, skiPoleModel, snowshoeModel, tireDressModel } from '../world/models/winter';
@@ -836,6 +837,9 @@ export class PersonActor {
   readonly animator: Animator;
   readonly hipHeight: number;
   readonly rig: BodyRig;
+  private readonly app: AppBase;
+  /** Something small in the right hand (`carry`), placed there by the pose. */
+  private carried: { kind: Carried; entity: Entity } | null = null;
 
   /** `seed` sets where their steps and glances start: from their key, so every device starts them alike (by default, the order people were made here). */
   constructor(
@@ -844,6 +848,7 @@ export class PersonActor {
     model: PersonModel,
     seed = peopleMade++ % 97,
   ) {
+    this.app = app;
     this.root = new Entity('Person');
     this.body = new Entity('Body');
     this.root.addChild(this.body);
@@ -867,6 +872,24 @@ export class PersonActor {
   /** The entity for a body part, to hang things on. */
   part(name: PersonPart) {
     return this.parts.get(name)!;
+  }
+
+  /** Puts a cup or a songbook in the right hand where the pose places it (`Pose.prop`), or empties the hand. */
+  carry(kind: Carried | null, prop?: Pose['prop']) {
+    if (this.carried?.kind !== (kind ?? undefined)) {
+      this.carried?.entity.destroy();
+      this.carried = null;
+      if (kind) {
+        const entity = meshEntity(this.app.graphicsDevice, kind, cached(this.app, 'carried:' + kind, () => (kind === 'cup' ? cupModel() : songbookModel())), { castShadows: false });
+        this.part('rightForearm').addChild(entity);
+        this.carried = { kind, entity };
+      }
+    }
+    if (!this.carried) return;
+    this.carried.entity.enabled = Boolean(prop);
+    if (!prop) return;
+    this.carried.entity.setLocalPosition(prop.position.x, prop.position.y, prop.position.z);
+    this.carried.entity.setLocalRotation(new Quat(prop.rotation.x, prop.rotation.y, prop.rotation.z, prop.rotation.w));
   }
 
   /** Where the right palm is drawn, in the world. */
@@ -914,6 +937,11 @@ export class PersonActor {
     this.root.enabled = v;
   }
 }
+
+/** What a townsperson can hold round a festive tree. */
+type Carried = 'cup' | 'songbook';
+/** Who in the festive crowd holds a cup: about two in five, the same on every device. */
+export const crowdCup = (id: number) => hash01(`cup:${id}`, 3) < 0.4;
 
 /** A mesh cache key for a look. */
 const lookKey = (look: PersonLook) => 'hero-' + JSON.stringify(look);
@@ -1683,6 +1711,7 @@ export class NpcRenderer {
       const cycle = p.cycle ? this.cycleFor(p.id, p.cycle) : undefined;
       if (cycle) cycle.rig.root.enabled = !far;
       if (far) continue;
+      if (cycle) actor.carry(null);
       if (cycle && p.doll && p.fallen) {
         // Knocked off: the bike lies on its side where they were hit.
         const f = p.fallen;
@@ -1700,6 +1729,8 @@ export class NpcRenderer {
       const look = looks[p.look % looks.length];
       let mood = this.moods.get(p.id);
       if (!mood) this.moods.set(p.id, (mood = { greeted: false, wave: 0, rise: 1, seat: 0, yaw: p.yaw, lying: null }));
+      // Whatever they held is dropped while they're down or riding.
+      if (p.doll || p.down > 0) actor.carry(null);
       if (p.doll) {
         // Knocked over: the rag doll as it tumbles and lies.
         actor.apply(actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: look.height, ragdoll: dollPose(p.doll) }));
@@ -1749,32 +1780,33 @@ export class NpcRenderer {
         s = Math.sin(yaw);
       const local = (x: number, y: number, z: number) => new V3((x - p.x) * c - (z - p.z) * s, y - p.y, (x - p.x) * s + (z - p.z) * c);
       const watching = hero && (near < 6 || p.held > 0) && !p.panic ? local(hero.x, hero.y + 1.5, hero.z) : undefined;
-      // Standing round a festive tree (specs/48-seasons.md#people-around-them): carolers sing, and every third chats.
+      // Standing round a festive tree (specs/48-seasons.md#people-around-them): carolers sing from
+      // their songbooks, every third chats, and some of the rest hold a cup of cocoa.
       const spot = p.bench?.phase === 'sit' ? this.traffic.benches[p.bench.index] : undefined;
-      const crowd = spot?.stand ? (spot.carol || p.id % 3 === 0 ? 'talk' : undefined) : undefined;
+      const crowd = spot?.stand ? (spot.carol ? 'sing' : p.id % 3 === 0 ? 'talk' : crowdCup(p.id) ? 'sip' : undefined) : undefined;
       const gesture = p.held > 0 ? (p.child || look.senior ? 'cower' : 'handsUp') : mood.wave > 0 ? 'wave' : crowd;
       // On a bench: ease from standing in front of it down onto the seat.
       const sitting = p.bench?.phase === 'sit' && !spot?.stand;
       mood.seat = Math.max(0, Math.min(1, mood.seat + (sitting ? dt : -dt) / 0.6));
       // Back up after a knockdown, over 0.8 s.
       mood.rise = Math.min(1, mood.rise + dt / 0.8);
-      actor.apply(
-        actor.animator.update(dt, {
-          forward: p.speed,
-          side: 0,
-          yaw,
-          cycle: p.gait,
-          leash: p.dog ? leashTarget(p, p.dog) : undefined,
-          airborne: p.hop > 0,
-          vy: 1,
-          swimming: false,
-          height: look.height,
-          lookAt: watching,
-          gesture,
-          sitting: mood.seat > 0.5,
-          getUp: mood.rise < 1 ? mood.rise : undefined,
-        }),
-      );
+      const pose = actor.animator.update(dt, {
+        forward: p.speed,
+        side: 0,
+        yaw,
+        cycle: p.gait,
+        leash: p.dog ? leashTarget(p, p.dog) : undefined,
+        airborne: p.hop > 0,
+        vy: 1,
+        swimming: false,
+        height: look.height,
+        lookAt: watching,
+        gesture,
+        sitting: mood.seat > 0.5,
+        getUp: mood.rise < 1 ? mood.rise : undefined,
+      });
+      actor.apply(pose);
+      actor.carry(gesture === 'sip' ? 'cup' : gesture === 'sing' ? 'songbook' : null, pose.prop);
       if (mood.rise < 1 && mood.lying) {
         const k = mood.rise * mood.rise * (3 - 2 * mood.rise);
         const upright = new Quat().setFromEulerAngles(0, (yaw * 180) / Math.PI, 0);

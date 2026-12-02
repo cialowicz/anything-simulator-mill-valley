@@ -725,7 +725,10 @@ export class SoundSystem {
     // Schedule what falls due in the next half second.
     while (this.carolNext.at < now + 0.5) {
       const [midi, beats] = jingleBells[this.carolNext.note];
-      if (midi > 0) this.bell(midi, this.carolNext.at, level * 0.12, at);
+      if (midi > 0) {
+        this.bell(midi, this.carolNext.at, level * 0.12, at);
+        this.choir(midi, this.carolNext.at, beats * carolBeat, level, at);
+      }
       this.carolNext.at += beats * carolBeat;
       this.carolNext.note = (this.carolNext.note + 1) % jingleBells.length;
     }
@@ -768,6 +771,65 @@ export class SoundSystem {
     s.src.stop();
     this.release(s.src, s.gain, s.panner, s.air);
     this.singing = null;
+  }
+
+  /**
+   * The carolers singing a note of the bells' tune (specs/48-seasons.md#sound): the tune an octave
+   * under the bells and a third under that, each part two sawtooth voices a little apart with a
+   * shared vibrato, through an "oh" vowel's two formants, held for `length` s.
+   */
+  private choir(midi: number, t: number, length: number, level: number, at: Heard) {
+    const ctx = this.ctx!;
+    const out = this.at(at);
+    const nodes: AudioNode[] = [];
+    const tune = midi - 12;
+    const parts = [tune, tune + (choirThird[tune % 12] ?? -3)];
+    const end = t + length * 0.92;
+    // The vowel: two formants, summed.
+    const vowel = ctx.createGain();
+    for (const [freq, q, loud] of choirFormants) {
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = freq;
+      band.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.value = loud;
+      vowel.connect(band).connect(g).connect(out);
+      nodes.push(band, g);
+    }
+    nodes.push(vowel);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(level * 0.05, t + 0.08);
+    env.gain.setValueAtTime(level * 0.05, end);
+    env.gain.exponentialRampToValueAtTime(0.0001, end + 0.15);
+    env.connect(vowel);
+    nodes.push(env);
+    const vibrato = ctx.createOscillator();
+    vibrato.type = 'sine';
+    vibrato.frequency.value = 5.2;
+    const depth = ctx.createGain();
+    depth.gain.value = 1.6;
+    vibrato.connect(depth);
+    vibrato.start(t);
+    vibrato.stop(end + 0.2);
+    nodes.push(vibrato, depth);
+    let left = 0;
+    for (const part of parts)
+      for (const cents of [-7, 7]) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.value = 440 * 2 ** ((part - 69) / 12) * 2 ** (cents / 1200);
+        depth.connect(osc.frequency);
+        osc.connect(env);
+        osc.start(t);
+        osc.stop(end + 0.2);
+        nodes.push(osc);
+        left++;
+        osc.onended = () => {
+          if (--left === 0) this.release(...nodes, out);
+        };
+      }
   }
 
   private bell(midi: number, t: number, level: number, at: Heard) {
@@ -1748,6 +1810,13 @@ const jingleBells: [number, number][] = (() => {
 const jingleBellsLength = jingleBells.reduce((sum, [, beats]) => sum + beats, 0);
 /** Seconds a beat, at 120 a minute. */
 const carolBeat = 0.5;
+/** Semitones down to the third under each note of the tune, by its pitch class, in C major. */
+const choirThird: Partial<Record<number, number>> = { 0: -3, 2: -3, 4: -4, 5: -3, 7: -3, 9: -4, 11: -3 };
+/** An "oh" vowel's formants: center frequency, Q and loudness. */
+const choirFormants: [number, number, number][] = [
+  [450, 5, 1],
+  [800, 6, 0.6],
+];
 /** A handbell's partials: frequency ratio, loudness and how long each rings (s). */
 const bellPartials: [number, number, number][] = [
   [1, 1, 1.6],
