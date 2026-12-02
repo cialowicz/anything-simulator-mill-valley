@@ -116,6 +116,7 @@ import { Weather, weatherLabels } from '../gameplay/weather';
 import { Snowfall } from './snowfall';
 import { snowGround, snowShare, snowUnder } from '../gameplay/snow';
 import { PlowedRoads, roadSnow, type RoadCell, type RoadWeather } from '../gameplay/snow-roads';
+import { CreekIce } from '../gameplay/creek-ice';
 import { IceWatch, iceFor, type IceField, type OnIce } from '../gameplay/ice';
 import { marinas } from '../gameplay/marinas';
 import { gearRacks, plowRules, plowSpot, snowmobileSpots, type GearRack } from '../gameplay/winter-gear';
@@ -305,6 +306,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     return v;
   };
   const roadWeather: RoadWeather = { town: 0, falling: 0, since: 48, hour: 12 };
+  let creekIce: CreekIce | null = null;
   world.snowAt = (x, z, surface) => {
     if (world.snow <= 0) return null;
     if (surface === 'pavement') {
@@ -322,6 +324,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         return roadSnow(cell, roadWeather, p && { snowSince: snowSince(p.at) });
       }
     }
+    // Frozen creeks are ice underfoot and under wheels (worked out the first time winter asks).
+    if (surface !== 'water' && (creekIce ??= new CreekIce(world.streams, world.terrain)).at(x, z)) return { condition: 'ice', depth: 0 };
     return snowUnder(world.terrain, x, z, surface, world.snow, weather.snow + weather.hail);
   };
   const cloudDrift = new CloudDrift(world.terrain);
