@@ -1,0 +1,488 @@
+// Winter in the game (specs/48-seasons.md): snow and ice under wheels and feet, the bay's ice
+// and what breaks through it, the snowplow and the streets it clears (shared in the lobby), the
+// gear racks, snowmobiles and festive trees, Santa's rescue and the delivery rounds, Hal's plow
+// routes and Birch's ski runs, and winter's cues. Installed by `startGame` (src/engine/game.ts),
+// which calls `frameSnow` and `frameWinter` at their places in each frame.
+import type { AppBase, Entity } from 'playcanvas';
+import type { SoundSystem } from '../audio/sound';
+import type { LobbyClient } from '../net/client';
+import type { Simulation } from '../gameplay/simulation';
+import type { Traffic } from '../gameplay/traffic';
+import type { Weather } from '../gameplay/weather';
+import type { GameClock } from '../gameplay/sky';
+import type { Settings } from '../settings';
+import type { MillValley } from '../world/map';
+import type { Forest } from '../world/trees';
+import type { Furniture } from '../gameplay/furniture';
+import type { WaterRenderer } from './water';
+import type { useRoadSnow, useSnow } from './meshes';
+import type { browserStorage } from './settings-panel';
+import { type CarSpec } from '../gameplay/vehicles';
+import { Cover, Kind } from '../world/map';
+import { CreekIce } from '../gameplay/creek-ice';
+import { DeliveryRound, deliveryRounds, nextRound, type RoundDef, roundTargets, roundUnlocked, SantaQuest, santaRules } from '../gameplay/santa';
+import { FestiveRenderer } from './festive-actors';
+import { type GearRack, gearRacks, plowRules, plowSpot, snowmobileSpots } from '../gameplay/winter-gear';
+import { type IceField, iceFor, IceWatch, type OnIce } from '../gameplay/ice';
+import { PlowArrows } from './plow-arrows';
+import { loadPlowBests, type PlowRoute, plowRoute, plowRouteDefs, plowRunRules, PlowTry } from '../gameplay/plow-runs';
+import { plowBatch, type PlowStroke } from '../net/protocol';
+import { PlowedRoads, type RoadCell, roadSnow, type RoadWeather } from '../gameplay/snow-roads';
+import { SantaRenderer } from './santa-actors';
+import { SkiRenderer } from './ski-actors';
+import { loadSkiBests, skiMedal, type SkiRun, skiRun, skiRunDefs, skiRunRules, SkiTry, traceRun } from '../gameplay/skiing';
+import { V3 } from '../physics/math';
+import { WinterGearRenderer } from './winter-gear-actors';
+import { crowdOpen, festiveLights, festiveRules } from '../gameplay/festive';
+import { dayOf } from '../gameplay/seasons';
+import { hasHolidayLights } from '../world/holiday-lights';
+import { hash01 } from '../net/objects';
+import { marinas } from '../gameplay/marinas';
+import { skyAt } from '../gameplay/sky';
+import { snowShare, snowUnder } from '../gameplay/snow';
+import { windDrift } from '../gameplay/graphics';
+
+/** What winter needs of the game around it. */
+export interface WinterSetting {
+  app: AppBase;
+  world: MillValley;
+  game: Simulation;
+  forest: Forest;
+  furniture: Furniture;
+  traffic: Traffic;
+  storage: ReturnType<typeof browserStorage>;
+  settings: Settings;
+  weather: Weather;
+  clock: GameClock;
+  /** The weather's game hours, and seconds of frames drawn. */
+  weatherClock: { hours: number };
+  ticks: { elapsed: number };
+  /** Whether the crowds are out round the trees: read by the town's people, set here each frame. */
+  festiveNow: { crowd: boolean };
+  audio: SoundSystem;
+  water: WaterRenderer;
+  roadLook: ReturnType<typeof useRoadSnow>;
+  setSnow: ReturnType<typeof useSnow>;
+  camera: Entity;
+  keys: ReadonlySet<string>;
+  /** The lobby's connection, if any. */
+  client: () => LobbyClient | null;
+}
+
+export function installWinter(setting: WinterSetting) {
+  const { app, world, game, forest, furniture, traffic, storage, settings, weather, clock, weatherClock, ticks, festiveNow, audio, water, roadLook, setSnow, camera, keys } = setting;
+  const lobby = { get client() {
+    return setting.client();
+  } };
+  /** How much snow the plow's blade is clearing now (0–1), for its scrape. */
+  let plowing = 0;
+  /** Plow strokes to send, where the next starts, and those heard from others so far. */
+  const plowOut: PlowStroke[] = [];
+  let plowFrom: { x: number; z: number } | null = null,
+    plowSent = 0,
+    plowHeard: { client: LobbyClient | null; read: number } = { client: null, read: 0 };
+  /** Winter's cues: when a ski or skate sound last played, a hockey stop under way, the sleigh up, Santa's step, the trees' lights, presents so far. */
+  /** When a reindeer next snorts or mews, if one's near. */
+  let nextReindeer = 0;
+  let sleighUp = false,
+    santaStep = '',
+    treesLit = false,
+    presentsOut = 0,
+    housesReached = 0;
+  const landedHeard = new WeakSet<object>();
+  /** Where the carolers stand singing by Mill Valley's tree, if they're there (specs/48-seasons.md#people-around-them). */
+  const festiveCarolers = () => {
+    for (const p of traffic.people) if (p.bench?.phase === 'sit' && traffic.benches[p.bench.index]?.carol) return { x: p.x, z: p.z };
+    return null;
+  };
+  // Snow, slush and ice under wheels and feet in winter (none while the town's snow is 0): the
+  // roads by their own rule, with plowed cells kept (specs/48-seasons.md#snow-on-the-roads).
+  const plowed = new PlowedRoads();
+  /** Snow fallen since each plowed time, worked out once per hundredth of a game hour. */
+  let snowSinceCache = { hours: -1, by: new Map<number, number>() };
+  const snowSince = (at: number) => {
+    const hours = Math.floor(weatherClock.hours * 100) / 100;
+    if (snowSinceCache.hours !== hours) snowSinceCache = { hours, by: new Map() };
+    let v = snowSinceCache.by.get(at);
+    if (v === undefined) snowSinceCache.by.set(at, (v = weather.snowfall(at, hours)));
+    return v;
+  };
+  const roadWeather: RoadWeather = { town: 0, falling: 0, since: 48, hour: 12 };
+  let creekIce: CreekIce | null = null;
+  world.snowAt = (x, z, surface) => {
+    if (world.snow <= 0) return null;
+    if (surface === 'pavement') {
+      const road = world.roadAt(x, z);
+      if (road) {
+        const n = world.terrain.normalAt(x, z);
+        const cell: RoadCell = {
+          share: snowShare(world.terrain, x, z),
+          // North-facing, or under the trees' canopy.
+          shaded: n.z < -0.12 || (world.terrain.coverAt(x, z) & 15) === Cover.wood,
+          deck: !!road.deck,
+          busy: road.kind <= Kind.Tertiary,
+        };
+        const p = plowed.at(x, z);
+        return roadSnow(cell, roadWeather, p && { snowSince: snowSince(p.at) });
+      }
+    }
+    // Frozen creeks are ice underfoot and under wheels (worked out the first time winter asks).
+    if (surface !== 'water' && (creekIce ??= new CreekIce(world.streams, world.terrain)).at(x, z)) return { condition: 'ice', depth: 0 };
+    return snowUnder(world.terrain, x, z, surface, world.snow, weather.snow + weather.hail);
+  };
+  let bayIce: IceField | null = null,
+    iceWatch: IceWatch | null = null,
+    iceShown: IceField | null = null,
+    lastCreak = 0;
+  /** Heavy things on thin ice: it creaks, and cracks through under what's too heavy for it (specs/48-seasons.md#how-ice-behaves). */
+  const watchIce = (dt: number) => {
+    const on: OnIce[] = [];
+    const onIce = (x: number, z: number, y: number) => world.ground(x, z, y + 1).surface === 'ice' && Math.abs(world.ground(x, z, y + 1).y - y) < 1.5;
+    const w = game.walker;
+    if (game.mode === 'foot' && !w.swimming && onIce(w.x, w.z, w.y)) on.push({ id: 'you', x: w.x, z: w.z, mass: 80, light: true, size: 2 });
+    for (const e of game.vehicles) {
+      const b = e.physics.body;
+      if (b.sleeping && e.id !== game.mode) continue;
+      if (!onIce(b.position.x, b.position.z, b.position.y - 1)) continue;
+      on.push({ id: e.id, x: b.position.x, z: b.position.z, mass: e.spec.mass, light: e.spec.kind === 'car' && !!e.spec.bike, size: e.spec.length });
+    }
+    const holes = bayIce!.holes.length;
+    const { creaking, cracking, broke } = iceWatch!.step(dt, weatherClock.hours, on);
+    // Cracks run as something heavy starts through thin ice; it shatters as it goes.
+    for (const o of cracking) audio.iceCrack(o.id === game.mode || o.id === 'you' ? null : { x: o.x, y: world.waterLevel, z: o.z });
+    for (const o of broke) {
+      audio.iceBreak(o.id === game.mode || o.id === 'you' ? null : { x: o.x, y: world.waterLevel, z: o.z });
+      game.vehicles.find((e) => e.id === o.id)?.physics.body.wake();
+    }
+    if (creaking.length && ticks.elapsed - lastCreak > 2.5) {
+      lastCreak = ticks.elapsed;
+      const near = creaking.includes(game.mode) ? null : on.find((o) => o.id === creaking[0]) ?? null;
+      audio.iceCreak(near && { x: near.x, y: world.waterLevel, z: near.z });
+    }
+    if (broke.length || bayIce!.holes.length !== holes) water.setIce(bayIce);
+  };
+  const winterGear = new WinterGearRenderer(app, game);
+  const festive = new FestiveRenderer(app, world, furniture.poles);
+  // The festive firs are solid while they stand (winter): their lowest boughs, round the trunk.
+  const withFirs = world.obstacles;
+  world.obstacles = (x, z, r) => {
+    const out = withFirs(x, z, r);
+    if (clock.season === 'winter')
+      for (const t of festiveRules.trees)
+        if (Math.hypot(t.at.x - x, t.at.z - z) < r + t.height) out.push({ x: t.at.x, z: t.at.z, radius: t.height * festiveRules.solid, height: world.terrain.heightAt(t.at.x, t.at.z) + t.height });
+    return out;
+  };
+  // Santa's rescue and the delivery rounds (specs/48-seasons.md#santa).
+  const santaDry = (x: number, z: number) => world.terrain.heightAt(x, z) > world.waterLevel + 1 && !world.buildingNear(x, z, 3) && !world.roadAt(x, z);
+  // The sleigh lies in the open, with no trees within 20 m and a 40 m run clear ahead of it.
+  const santa = new SantaQuest(santaDry, storage, (x, z) => !forest.clutter(x, z, 20) && !forest.clutter(x - 4, z - 30, 12));
+  const santaActors = new SantaRenderer(app, world, santa);
+  let round: DeliveryRound | null = null;
+  /** Target houses for a round: lit ones round the towns, a different set each round. */
+  const litHouses = () => world.buildings.flatMap((b, i) => (hasHolidayLights(b, i) ? [{ x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, base: b.base }] : []));
+  /** The round being flown. */
+  let roundDef: RoundDef | null = null;
+  // Hal's snowplow routes, worked out the first time he's asked.
+  let plowRoutes: PlowRoute[] | null = null;
+  let plowTry: PlowTry | null = null;
+  const plowBests = loadPlowBests(storage);
+  const plowArrows = new PlowArrows(app, world);
+  // Birch's ski runs (specs/48-seasons.md#skiing): traced the first time winter comes.
+  let skiRuns: SkiRun[] | null = null;
+  let skiTry: SkiTry | null = null;
+  const skiBests = loadSkiBests(storage);
+  const skiActors = new SkiRenderer(app, world);
+  const birchAt = world.lookout ? { x: world.lookout.wren.x + 3, z: world.lookout.wren.z + 2 } : null;
+  const startRun = () => {
+    const runs = skiRuns!.filter((r) => r.points.length);
+    // The first run without gold, or round again from the first.
+    const run = runs.find((r) => (skiBests[r.id] ?? 0) < 90) ?? runs[0];
+    if (!run) return;
+    const l = world.launches[run.launch];
+    game.travel({ x: run.points[0].x, z: run.points[0].z, yaw: l.yaw });
+    const rack = game.gearRacks.findIndex((r) => r.kind === 'skis' && Math.hypot(r.x - l.x, r.z - l.z) < 15);
+    if (rack >= 0) game.wearGear(rack);
+    skiTry = new SkiTry(run);
+    game.message(`Birch: ${run.name}! ${run.gates.length} gates, par ${run.par} s. Lean down the hill, A and D to carve, S to slow. Go!`, 6);
+  };
+  game.extraAction = () => {
+    if (game.mode !== 'foot') return null;
+    const w = game.walker;
+    if (clock.season === 'winter' && birchAt && skiRuns && !skiTry && Math.hypot(w.x - birchAt.x, w.z - birchAt.z) <= 3)
+      return { label: 'Talk to Birch', run: startRun };
+    const a = santa.action(w, clock.season);
+    if (a)
+      return {
+        label: a.label,
+        run: () => {
+          // A reindeer you reach snorts and shakes its bells as it falls in behind you.
+          if (a.label === 'Lead the reindeer home') {
+            audio.cue('reindeer', 0.5);
+            audio.cue('bellsShake', 0.4);
+          }
+          game.message(a.run(), 7);
+        },
+      };
+    // Hal's snowplow routes (specs/48-seasons.md#the-snowplow).
+    const hal = santa.places.hal;
+    if (clock.season === 'winter' && !plowTry && Math.hypot(w.x - hal.x, w.z - hal.z) <= santaRules.reach)
+      return {
+        label: 'Talk to Hal',
+        run: () => {
+          plowRoutes ??= plowRouteDefs.map((d) => plowRoute(d, world.edges));
+          const route = plowRoutes.find((r) => (plowBests[r.id] ?? 0) < 90) ?? plowRoutes[0];
+          plowTry = new PlowTry(route);
+          game.message(`Hal: ${route.name}! Take the plow and clear those streets. Par is ${Math.round(route.par / 60)} minutes. Follow the orange arrows: they go as you clear them.`, 7);
+        },
+      };
+    // Ready, after sunset: Santa sends you up with the presents, on the next round he has.
+    const c = santa.home();
+    if (clock.season === 'winter' && santa.progress.step === 'ready' && !round && Math.hypot(w.x - c.x - 3, w.z - c.z - 2) <= santaRules.reach && !skyAt(clock.hour, dayOf(clock.season)).daylight) {
+      const def = nextRound(santa.progress);
+      return {
+        label: `Deliver presents with Santa: ${def.name}`,
+        run: () => {
+          roundDef = def;
+          round = new DeliveryRound(roundTargets(def, litHouses(), santa.progress.rounds), def.time);
+          audio.cue('santaLaugh', 0.6);
+          audio.cue('bellsShake', 0.5);
+          game.message(`Santa: ${def.name}! ${round.targets.length} houses are waiting, marked with stars${def.wind ? ', and a storm is blowing, so drop early' : ''}. Take the sleigh up, and hold Space over them to drop presents!`, 8);
+        },
+      };
+    }
+    return null;
+  };
+  /** Winter's gear racks, placed the first time winter comes. */
+  let racks: GearRack[] | null = null;
+  let sledSpots: Parameters<Simulation['parkExtra']>[0][] | null = null,
+    sledsOut = false,
+    lastBlade: { x: number; z: number } | null = null;
+  /** The next gate on a ski run, or its finish; or the nearest street left to plow. */
+  const skiObjective = () => {
+    if (plowTry) {
+      const at = game.active;
+      const p = plowTry.next(at, (x, z) => !!plowed.at(x, z));
+      return p ? { text: `${plowTry.route.name}: ${Math.round(plowTry.cleared * 100)}% cleared`, target: { x: p.x, z: p.z, label: 'Plow here' } } : null;
+    }
+    if (!skiTry) return null;
+    const g = skiTry.run.gates[skiTry.next] ?? skiTry.run.points[skiTry.run.points.length - 1];
+    return { text: `${skiTry.run.name}: gate ${Math.min(skiTry.next + 1, skiTry.run.gates.length)} of ${skiTry.run.gates.length}`, target: { x: g.x, z: g.z, label: skiTry.next < skiTry.run.gates.length ? 'Gate' : 'Finish' } };
+  };
+  /** The town's snow, the roads' state, the bay's ice, the racks, the snowmobiles and the plow's blade: before the ground's wetness. */
+  const frameSnow = (dt: number) => {
+    // The town's snow, from the weather's schedule alone (none in summer), on every surface facing up.
+    world.snow = weather.snowDepth(Math.floor(weatherClock.hours * 100) / 100);
+    setSnow(world.snow, settings.quality !== 'low');
+    Object.assign(roadWeather, { town: world.snow, falling: weather.snow + weather.hail, since: weather.sinceSnow(weatherClock.hours), hour: clock.hour });
+    if (world.snow <= 0) plowed.clear();
+    else {
+      roadLook.weather(roadWeather.falling, roadWeather.since, roadWeather.hour);
+      const eyeAt = camera.getPosition();
+      // Redrawn as the cells change, and each game minute as snow refills them.
+      roadLook.plowed(eyeAt, plowed.version * 10000 + Math.floor(weatherClock.hours * 60), () => plowed.open(snowSince));
+    }
+    // Ice on the bay in winter (specs/48-seasons.md#ice), worked out the first time winter comes.
+    const winter = clock.season === 'winter';
+    if (winter && !bayIce) {
+      bayIce = iceFor(world, marinas);
+      iceWatch = new IceWatch(bayIce);
+    }
+    const ice = winter ? bayIce : null;
+    world.ice = ice;
+    if (ice !== iceShown) water.setIce((iceShown = ice));
+    if (world.ice && iceWatch && !game.paused) watchIce(dt);
+    // Skates, snowshoes and skis on their racks in winter; in summer they're gone, and so is yours.
+    if (winter) game.gearRacks = racks ??= gearRacks(world);
+    else if (game.gearRacks.length) {
+      game.gearRacks = [];
+      game.gear = null;
+    }
+    // Snowmobiles come out in winter and go home in summer (but not from under you).
+    // So does the snowplow, by the Westamerica Bank.
+    // In a shared town too: every device parks the same ones, and the server's claims move them (specs/48-seasons.md#snowmobiles).
+    if (winter && !sledsOut) {
+      sledsOut = true;
+      for (const s of (sledSpots ??= [...snowmobileSpots(world), ...[plowSpot(world)].filter((s) => s !== null)])) game.parkExtra(s);
+    } else if (!winter && sledsOut) {
+      sledsOut = false;
+      for (const e of game.vehicles.filter((e) => (e.model === 'snowmobile' || e.model === 'plow') && e.id !== game.mode)) game.dropVehicle(e);
+    }
+    // The plow's blade clears the road cells under it (specs/48-seasons.md#the-snowplow).
+    const plow = game.current?.model === 'plow' && game.mode === game.current.id ? game.current : null;
+    plowing = 0;
+    if (plow && world.snow > 0) {
+      const p = plow.physics;
+      const spec = plow.spec as CarSpec;
+      const blade = p.toWorld(new V3(0, 0, -spec.wheelbase / 2 - spec.cgBehind - spec.frontOverhang + 0.3));
+      const under = world.snowAt?.(blade.x, blade.z, world.ground(blade.x, blade.z, blade.y + 2).surface);
+      if (Math.abs(p.speed) > plowRules.moving && under && under.depth > 0.02) plowing = Math.min(1, under.depth * 5);
+      if (lastBlade && Math.abs(p.speed) > plowRules.moving && Math.hypot(blade.x - lastBlade.x, blade.z - lastBlade.z) < 20)
+        plowed.plow(lastBlade.x, lastBlade.z, blade.x, blade.z, plowRules.width, weatherClock.hours, (x, z) => !!world.roadAt(x, z));
+      lastBlade = { x: blade.x, z: blade.z };
+      // In a shared town, everyone's streets clear (specs/48-seasons.md#snow-on-the-roads): a stroke every 4 m, sent once a second.
+      if (lobby.client?.status === 'open' && Math.abs(p.speed) > plowRules.moving) {
+        if (!plowFrom) plowFrom = { x: blade.x, z: blade.z };
+        else if (Math.hypot(blade.x - plowFrom.x, blade.z - plowFrom.z) >= 4) {
+          const r = (v: number) => Math.round(v * 10) / 10;
+          plowOut.push([r(plowFrom.x), r(plowFrom.z), r(blade.x), r(blade.z), Math.round(weatherClock.hours * 100) / 100]);
+          plowFrom = { x: blade.x, z: blade.z };
+        }
+      }
+    } else {
+      lastBlade = null;
+      plowFrom = null;
+    }
+    if (plowOut.length && (game.time - plowSent >= 1 || plowOut.length >= plowBatch)) {
+      plowSent = game.time;
+      lobby.client?.send({ t: 'plow', list: plowOut.splice(0, plowBatch) });
+    }
+    // Streets others plowed.
+    const plowClient = lobby.client;
+    if (plowClient !== plowHeard.client) plowHeard = { client: plowClient, read: 0 };
+    if (plowClient && world.snow > 0)
+      for (; plowHeard.read < plowClient.plowed.length; plowHeard.read++) {
+        const k = plowClient.plowed[plowHeard.read];
+        plowed.plow(k[0], k[1], k[2], k[3], plowRules.width, k[4], (x, z) => !!world.roadAt(x, z));
+      }
+  };
+  /** The trees, the crowds, the sleigh and its rounds, the reindeer, and the plow and ski challenges. */
+  const frameWinter = (dt: number) => {
+    const winter = clock.season === 'winter';
+    winterGear.update();
+    festive.update(clock.season, clock.hour);
+    festiveNow.crowd = crowdOpen(clock.season, clock.hour);
+    // The sleigh waits by the crash once its runners are on; a delivery round drops presents from it.
+    const sleigh = game.vehicles.find((e) => e.model === 'sleigh');
+    const sleighHome = santa.home();
+    if (winter && santa.progress.step === 'ready' && !sleigh) game.parkExtra({ id: 'sleigh', model: 'sleigh', x: sleighHome.x - 4, z: sleighHome.z + 6, yaw: 0.6 });
+    else if (sleigh && game.mode !== sleigh.id && (!winter || (!round && Math.hypot(sleigh.physics.body.position.x - sleighHome.x, sleigh.physics.body.position.z - sleighHome.z) > 60 && game.active && Math.hypot(game.active.x - sleigh.physics.body.position.x, game.active.z - sleigh.physics.body.position.z) > 150)))
+      // Out of season, or left out after a round once you've walked away: it flies home.
+      game.dropVehicle(sleigh);
+    // Reindeer you've found follow you back to the sleigh, snorting and mewing now and then.
+    if (winter && santa.herd.size && !game.paused) {
+      const herded = santa.herd.size;
+      const said = santa.step(dt, game.active, game.mode !== 'foot');
+      if (said) game.message(said, 6);
+      if (santa.herd.size < herded) audio.cue('bellsShake', 0.5);
+    }
+    if (winter && !game.paused && game.time >= nextReindeer) {
+      // The nearest reindeer within 40 m: following you, waiting by the sleigh, or out where it bolted.
+      const a = game.active;
+      const home = santa.home();
+      const deer = [
+        ...santa.herd.values(),
+        ...(santa.progress.found.length && !game.vehicles.some((e) => e.model === 'sleigh' && e.id === game.mode) ? [{ x: home.x - 6, z: home.z - 6 }] : []),
+        ...(santa.progress.step === 'reindeer' ? santa.missing() : []),
+      ].sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z))[0];
+      nextReindeer = game.time + (santa.herd.size ? 4 : 8) + hash01('reindeer', Math.round(game.time)) * 6;
+      if (deer && Math.hypot(deer.x - a.x, deer.z - a.z) < 40) audio.cue('reindeer', 0.45, { x: deer.x, y: world.terrain.heightAt(deer.x, deer.z) + 1.2, z: deer.z });
+    }
+    // The reindeer's bells shake as the sleigh lifts off and lands; Santa laughs at each step of the rescue.
+    const up = !!sleigh && game.mode === sleigh.id && game.plane?.airborne === true;
+    if (up !== sleighUp) {
+      audio.cue('bellsShake', 0.5);
+      if (up) audio.cue('reindeer', 0.4);
+    }
+    sleighUp = up;
+    if (santaStep && santa.progress.step !== santaStep) {
+      const c = santa.places.crash;
+      audio.cue('santaLaugh', 0.6, { x: c.x, y: world.terrain.heightAt(c.x, c.z) + 1.5, z: c.z });
+    }
+    santaStep = santa.progress.step;
+    // The trees' lights coming on draw a cheer from the crowd, if you're there to hear it.
+    const lit = festiveLights(clock.season, clock.hour).lit;
+    if (lit && !treesLit)
+      for (const t of festiveRules.trees) {
+        const at = { x: t.at.x, y: world.terrain.heightAt(t.at.x, t.at.z) + 2, z: t.at.z };
+        audio.cue('crowdCheer', 0.6, at);
+        audio.cue('bellsShake', 0.45, at);
+      }
+    treesLit = lit;
+    if (!round) presentsOut = housesReached = 0;
+    if (round && !game.paused) {
+      const riding = sleigh && game.mode === sleigh.id ? sleigh.physics.body : null;
+      round.drop(dt, !!riding && game.plane?.airborne === true && keys.has('Space'), riding ? riding.position : { x: 0, y: 0, z: 0 }, riding ? riding.velocity : { x: 0, y: 0, z: 0 });
+      // The storm round blows hard, gusting.
+      const gale = roundDef?.wind ? roundDef.wind * (0.8 + 0.3 * Math.sin(game.time * 0.7)) : 0;
+      round.step(dt, (x, z, y) => world.ground(x, z, y).y, windDrift(Math.max(weather.wind, gale), weather.direction));
+      // Presents whooshing off the back, thumping down, and Santa's laugh for each house reached.
+      if (round.presents.length > presentsOut && round.presents.length % 2 === 0) audio.cue('presentDrop', 0.3);
+      presentsOut = round.presents.length;
+      for (const p of round.presents)
+        if (p.landed && !landedHeard.has(p)) {
+          landedHeard.add(p);
+          audio.cue('presentLand', 0.5, { x: p.x, y: p.y, z: p.z });
+        }
+      const reached = round.reached.filter(Boolean).length;
+      if (reached > housesReached) audio.cue('santaLaugh', 0.55);
+      housesReached = reached;
+      if (round.done) {
+        const score = round.score();
+        const first = santa.progress.rounds === 0;
+        const was = nextRound(santa.progress);
+        santa.finishRound(score, roundDef?.id ?? 'millValley');
+        const opened = deliveryRounds.find((d) => d.id !== was.id && roundUnlocked(santa.progress, d.id) && santa.progress.bests[d.id] === undefined);
+        game.message(
+          `Presents delivered: ${round.reached.filter(Boolean).length} of ${round.targets.length} houses · ${score} points${score >= 90 ? ' · gold!' : score >= 70 ? ' · silver' : score >= 50 ? ' · bronze' : ''}${opened ? ` · Next: ${opened.name}` : ''}${first ? ' · The sleigh waits at Pantoll now' : ''}`,
+          9,
+        );
+        round = null;
+        roundDef = null;
+      }
+    }
+    santaActors.update(dt, clock.season, camera.getPosition(), !!game.vehicles.find((e) => e.model === 'sleigh'), round);
+    if (plowTry && !game.paused) {
+      if (!winter) plowTry = null;
+      else {
+        plowTry.step(dt, (x, z) => !!plowed.at(x, z));
+        if (plowTry.done) {
+          const score = plowTry.score();
+          plowBests[plowTry.route.id] = Math.max(plowBests[plowTry.route.id] ?? 0, score);
+          try {
+            storage?.setItem(plowRunRules.storageKey, JSON.stringify(plowBests));
+          } catch {
+            // This session only.
+          }
+          const medal = skiMedal(score);
+          game.message(`${plowTry.route.name}: ${Math.round(plowTry.cleared * 100)}% cleared in ${Math.round(plowTry.time / 60)} min · ${score} points${medal ? ` · ${medal}!` : ''}`, 7);
+          plowTry = null;
+        }
+      }
+    }
+    plowArrows.update(dt, plowTry?.route ?? null, (x, z) => !!plowed.at(x, z));
+    if (winter && !skiRuns) skiRuns = skiRunDefs.flatMap((d) => (world.launches[d.launch] ? [skiRun(d, traceRun(world, world.launches[d.launch], (x, z, r) => forest.clutter(x, z, r)))] : []));
+    skiActors.update(dt, clock.season, skiRuns, birchAt, camera.getPosition());
+    if (skiTry && !game.paused) {
+      if (!winter || game.mode !== 'foot' || game.gear?.kind !== 'skis') skiTry = null;
+      else {
+        skiTry.step(dt, game.walker);
+        if (skiTry.done) {
+          const score = skiTry.score();
+          const id = skiTry.run.id;
+          skiBests[id] = Math.max(skiBests[id] ?? 0, score);
+          try {
+            storage?.setItem(skiRunRules.storageKey, JSON.stringify(skiBests));
+          } catch {
+            // This session only.
+          }
+          const medal = skiMedal(score);
+          game.message(`${skiTry.run.name}: ${skiTry.passed} of ${skiTry.run.gates.length} gates, ${Math.round(skiTry.time)} s · ${score} points${medal ? ` · ${medal}!` : ''}`, 7);
+          skiTry = null;
+        }
+      }
+    }
+  };
+  return {
+    santa,
+    plowed,
+    frameSnow,
+    frameWinter,
+    skiObjective,
+    carolers: festiveCarolers,
+    /** How much snow the plow's blade is clearing now (0–1). */
+    plowing: () => plowing,
+    birchAt,
+    skiBests,
+    plowBests,
+  };
+}

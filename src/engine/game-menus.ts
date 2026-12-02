@@ -1,0 +1,201 @@
+// The pause menu and the Settings tab (specs/41-menus.md, specs/09-settings.md): directions to a
+// chosen place, your car, fast travel and the Activities tab's buttons, where you start, and
+// settings that apply at once. Installed by `startGame` (src/engine/game.ts).
+
+import type { AppBase, Entity, GraphicsDevice } from 'playcanvas';
+import type { SoundSystem } from '../audio/sound';
+import type { Activities } from '../gameplay/activities';
+import type { millValleyLayout } from '../gameplay/fleet';
+import type { SantaQuest } from '../gameplay/santa';
+import type { Simulation } from '../gameplay/simulation';
+import type { GameClock } from '../gameplay/sky';
+import type { Story } from '../gameplay/story';
+import type { horseHerd, townSystems } from '../gameplay/town-setup';
+import type { Weather } from '../gameplay/weather';
+import type { LobbyClient } from '../net/client';
+import type { MillValley } from '../world/map';
+import type { layOutParks } from '../world/parks';
+import type { Forest } from '../world/trees';
+import type { installWinter } from './game-winter';
+import type { createHud } from './hud';
+import type { NightSkyRenderer } from './night-sky';
+import type { ParkScene } from './park';
+import type { PostEffects } from './post';
+import type { browserStorage } from './settings-panel';
+import type { WorldRenderer } from './world-render';
+import { type ModelId } from '../gameplay/vehicles';
+import { type Place } from '../world/map';
+import { graphics, type Season, type Settings, type WeatherSetting } from '../settings';
+import { Vec3 } from 'playcanvas';
+import { activityList } from '../gameplay/activity-list';
+import { bindSettingsPanel } from './settings-panel';
+import { carChoices } from '../gameplay/your-car';
+import { fillActivitiesMenu } from './activities-menu';
+import { fillTravelMenus } from './travel-menu';
+import { headlightShadows } from './actors';
+import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
+import { postFor } from '../gameplay/graphics';
+import { weatherLabels } from '../gameplay/weather';
+
+/** What the menus need of the game around them. */
+export interface MenusSetting {
+  app: AppBase;
+  device: GraphicsDevice;
+  world: MillValley;
+  layout: ReturnType<typeof millValleyLayout>;
+  game: Simulation;
+  storage: ReturnType<typeof browserStorage>;
+  settings: Settings;
+  /** Playing on a touch screen. */
+  touch: boolean;
+  /** The graphics level's numbers and the flying setting, both changed here. */
+  gfx: { quality: (typeof graphics)[keyof typeof graphics] };
+  flightPick: { setting: Settings['flight'] };
+  clock: GameClock;
+  weather: Weather;
+  audio: SoundSystem;
+  camera: Entity;
+  sun: Entity;
+  post: PostEffects;
+  nightSky: NightSkyRenderer;
+  scenery: WorldRenderer;
+  town: ReturnType<typeof townSystems>;
+  hud: ReturnType<typeof createHud>;
+  activities: Activities;
+  story: Story;
+  forest: Forest;
+  parks: ReturnType<typeof layOutParks>;
+  park: ParkScene | null;
+  santa: SantaQuest;
+  winter: ReturnType<typeof installWinter>;
+  horses: ReturnType<typeof horseHerd>;
+  /** Saves your car as chosen. */
+  rememberCar: () => void;
+  client: () => LobbyClient | null;
+}
+
+export function installMenus(setting: MenusSetting) {
+  const { app, device, world, layout, game, storage, settings, touch, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, horses, rememberCar } = setting;
+  const { traffic, wildlife, monsters } = town;
+  const lobby = { get client() {
+    return setting.client();
+  } };
+  // Directions to a chosen place, picked in the pause menu.
+  const directions = document.getElementById('directions') as HTMLSelectElement;
+  directions.addEventListener('input', () => hud.setDirections(directions.value, () => (directions.value = 'auto')));
+  directions.addEventListener('keydown', (e) => e.stopPropagation());
+  // Your car, picked from the pause menu.
+  const yourCar = document.getElementById('your-car') as HTMLSelectElement;
+  const yourCarNote = document.getElementById('your-car-note')!;
+  for (const { model, name } of carChoices()) {
+    const option = document.createElement('option');
+    option.value = model;
+    option.textContent = name;
+    yourCar.appendChild(option);
+  }
+  yourCar.value = game.yourCar()?.model ?? '';
+  yourCar.addEventListener('input', () => {
+    yourCarNote.textContent = '';
+    if (game.chooseCar({ model: yourCar.value as ModelId })) rememberCar();
+    else {
+      yourCar.value = game.yourCar()?.model ?? '';
+      yourCarNote.textContent = 'Step out of your car first';
+    }
+  });
+  yourCar.addEventListener('keydown', (e) => e.stopPropagation());
+  /** On foot to a place, with the town filled in around it; false where fast travel isn't allowed. */
+  const goTo = (place: Place) => {
+    if (!game.travel(place)) return false;
+    scenery.prime(new Vec3(place.x, 0, place.z));
+    if (game.npcs) traffic.spawnAll(game.active, 25, 700);
+    wildlife.spawnAll(game.active);
+    monsters.spawnAll(game.active);
+    return true;
+  };
+  // The Activities tab's buttons: there, as by fast travel, with whatever was running quit
+  // and, for a time trial, its car waiting (specs/46-activities-tab.md#going-there).
+  const parkProgress = park ? { story: () => park.progress(), lines: () => park.extras.lines() } : undefined;
+  fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined }), (row) => {
+    const to = row.go(game.active);
+    if (!to) return;
+    if (goTo(to)) {
+      activities.quit(game, 'Activity ended');
+      if (row.vehicle) game.bringHome(row.vehicle);
+    }
+    document.getElementById('play')!.click();
+  });
+  // Fast travel from the pause menu, and the places in Start at and Directions, all grouped.
+  fillTravelMenus(
+    layout.places,
+    (layout.marinas ?? []).map((m) => m.name),
+    (i) => {
+      goTo(layout.places[i].place);
+      document.getElementById('play')!.click();
+    },
+  );
+  // Where you start, picked in the start menu (and remembered): you go there at once, so the
+  // town loads around it while the menu is up.
+  const startAt = document.getElementById('start-at') as HTMLSelectElement;
+  const startIndex = loadStartPlace(storage, layout.places.map((p) => p.name));
+  startAt.value = String(startIndex);
+  if (startIndex > 0) goTo(layout.places[startIndex].place);
+  startAt.addEventListener('input', () => {
+    const { name, place } = layout.places[Number(startAt.value)];
+    saveStartPlace(storage, name);
+    goTo(place);
+  });
+  startAt.addEventListener('keydown', (e) => e.stopPropagation());
+
+  // Settings apply immediately from the menu.
+  /** Names the Weather setting's choices for the season: Sunny, Snowy and Stormy in winter. */
+  let labeledFor: Season | null = null;
+  const labelWeather = (season: Season) => {
+    if (season === labeledFor) return;
+    labeledFor = season;
+    const labels = weatherLabels(season);
+    for (const option of document.querySelectorAll<HTMLOptionElement>('#settings select[name="weather"] option')) option.textContent = labels[option.value as WeatherSetting] ?? option.textContent;
+  };
+  labelWeather(clock.season);
+  const applySetting = (s: Settings, changed: keyof Settings) => {
+    if (changed === 'quality') {
+      gfx.quality = graphics[s.quality];
+      device.maxPixelRatio = Math.min(window.devicePixelRatio, gfx.quality.pixelRatio);
+      app.resizeCanvas();
+      scenery.setQuality(gfx.quality);
+      camera.camera!.farClip = gfx.quality.view;
+      nightSky.setReach(gfx.quality.view);
+      sun.light!.castShadows = gfx.quality.shadows > 0;
+      if (gfx.quality.shadows) sun.light!.shadowResolution = gfx.quality.shadows;
+      post.setQuality(s.quality);
+      headlightShadows.size = postFor(s.quality, 0).headlightShadows;
+      traffic.resize(gfx.quality.cars, game.active);
+    } else if (changed === 'traffic') {
+      // The shared town's traffic is everyone's: the setting waits for single player.
+      if (game.shared) return;
+      if (s.traffic && !game.npcs) {
+        game.npcs = traffic;
+        traffic.spawnAll(game.active, 25, 700);
+      } else if (!s.traffic) {
+        game.npcs = undefined;
+        traffic.clear();
+      }
+    } else if (changed === 'mouse') game.sensitivity = s.mouse;
+    else if (changed === 'yoke') game.yoke = s.yoke;
+    else if (changed === 'gore') game.gore = s.gore;
+    else if (changed === 'flight') flightPick.setting = s.flight;
+    else if (changed === 'time' || changed === 'weather' || changed === 'season') {
+      clock.season = s.season;
+      clock.setting = s.time;
+      weather.setting = s.weather;
+      weather.season = s.season;
+      labelWeather(s.season);
+      // The host's choice is everyone's.
+      if (lobby.client?.host) lobby.client.sendSky(s);
+    }
+    else if (changed === 'volume') audio.volume = s.volume;
+  };
+  // Ultra is for computers: a touch screen doesn't list it, unless the URL asked for it (specs/09-settings.md).
+  if (touch && settings.quality !== 'ultra') document.querySelector('#settings option[value="ultra"]')?.remove();
+  bindSettingsPanel(document.getElementById('settings') as HTMLFormElement, settings, storage, applySetting);
+  return { labelWeather };
+}

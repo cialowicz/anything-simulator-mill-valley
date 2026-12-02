@@ -1,0 +1,127 @@
+// Your character (specs/16-character.md, specs/37-superheroes.md, specs/21-garage.md): the
+// creator and the shops, the hero picker, how you're dressed (suit, goggles), and the garage's
+// paint and fittings. Installed by `startGame` (src/engine/game.ts).
+import type { Simulation } from '../gameplay/simulation';
+import type { Story } from '../gameplay/story';
+import type { millValleyLayout } from '../gameplay/fleet';
+import type { MillValley } from '../world/map';
+import type { WalkerActor } from './actors';
+import type { browserStorage } from './settings-panel';
+import type { bindControls } from '../controls/input';
+import type { LobbyPanel } from './lobby-panel';
+import { Creator } from './creator';
+import { GaragePanel } from './garage-panel';
+import { type Hero, saveHero } from '../gameplay/character';
+import { HeroPicker } from './hero-picker';
+import { shopTitle } from '../gameplay/shops';
+import { takesTires } from '../gameplay/your-car';
+
+/** What your character needs of the game around it. */
+export interface CharacterSetting {
+  game: Simulation;
+  world: MillValley;
+  layout: ReturnType<typeof millValleyLayout>;
+  story: Story;
+  storage: ReturnType<typeof browserStorage>;
+  walker: WalkerActor;
+  /** Who you are now, and keeping who you've become. */
+  hero: () => Hero;
+  setHero: (changed: Hero) => void;
+  /** Whether your look has night vision goggles (a suit replaces them). */
+  goggled: () => boolean;
+  /** Seeing through the goggles, or not. */
+  seeNight: (seeing: boolean) => void;
+  rememberCar: () => void;
+  /** The mouse and keys, and the lobby: made after this is installed. */
+  controls: () => ReturnType<typeof bindControls>;
+  lobby: () => LobbyPanel;
+}
+
+export function installCharacter(setting: CharacterSetting) {
+  const { game, world, layout, story, storage, walker, goggled, rememberCar } = setting;
+  /**
+   * In the creator you see yourself out of costume; otherwise in your hero's suit, or with your
+   * night vision goggles where they are. Their view is off while the creator shows you.
+   */
+  const dress = () => {
+    const hero = setting.hero();
+    const { suit: _suit, ...plain } = hero.look;
+    walker.setLook(creator.open ? plain : game.nightVision ? { ...hero.look, nvgDown: true } : hero.look);
+    setting.seeNight(game.nightVision && !creator.open);
+  };
+  /** Your character changed: kept, shown, saved and shared. */
+  const heroChanged = (changed: Hero) => {
+    setting.setHero(changed);
+    const hero = changed;
+    story.heroName = hero.name;
+    game.hero = hero.look.suit ?? null;
+    game.wearGoggles(goggled());
+    game.wearSnowshoes(hero.look.boots === 'snowshoes' && !hero.look.suit);
+    dress();
+    saveHero(storage, hero);
+    setting.lobby().lookChanged();
+  };
+  // Say how to use goggles once you've put them on.
+  let hadGoggles = game.goggles;
+  const creator = new Creator(
+    setting.hero(),
+    // The creator edits your own look; your hero choice stays.
+    (changed) => heroChanged({ ...changed, look: { ...changed.look, ...(game.hero ? { suit: game.hero } : {}) } }),
+    (resume) => {
+      dress();
+      if (game.goggles && !hadGoggles) game.message('Press N for night vision', 6);
+      hadGoggles = game.goggles;
+      if (resume) setting.controls().capture();
+    },
+  );
+  new HeroPicker(game.hero, (suit) => {
+    const hero = setting.hero();
+    const { suit: _old, ...look } = hero.look;
+    heroChanged({ ...hero, look: suit ? { ...look, suit } : look });
+  });
+  document.getElementById('character')!.addEventListener('click', () => {
+    // In a vehicle, show your character standing at the driver's door.
+    const c = game.current;
+    if (c) {
+      const door = game.entryPoint(c.id, -1);
+      Object.assign(game.walker, { x: door.x, z: door.z, y: world.ground(door.x, door.z, door.y + 1).y, yaw: c.physics.body.yaw + Math.PI / 2 });
+    }
+    creator.show('all', 'Your character', false);
+    dress();
+  });
+  const garage = new GaragePanel(
+    (change) => {
+      const c = game.current;
+      if (c) game.fit(c, change);
+    },
+    () => {
+      // New paint or fittings on your car are remembered.
+      if (game.mode === layout.yours) rememberCar();
+      setting.controls().capture();
+    },
+    () => {
+      if (game.makeMine()) rememberCar();
+    },
+  );
+  game.onGarage = (g, e) => {
+    const spec = e.spec;
+    garage.show(
+      g.name || 'Garage',
+      e.loadout,
+      e.paint ?? (spec.kind === 'car' ? spec.paint : undefined),
+      spec.kind === 'car' && Boolean(spec.bike),
+      story.unlockedPaints(),
+      e.id === layout.yours,
+      takesTires(spec) ? e.physics.tires : null,
+    );
+    game.pause();
+    setting.controls().release();
+  };
+  game.onVisit = (spot) => {
+    creator.show(spot.kind === 'barber' ? 'hair' : 'clothes', spot.kind === 'barber' ? `Haircut at ${shopTitle(spot)}` : `Clothes at ${shopTitle(spot)}`, true);
+    dress();
+    game.pause();
+    setting.controls().release();
+  };
+  return { creator, dress };
+}
