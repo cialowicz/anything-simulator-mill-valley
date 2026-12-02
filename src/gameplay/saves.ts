@@ -107,3 +107,12 @@ export function resetProgress(storage: SaveStorage | undefined) {
     // Storage blocked: nothing saved to clear.
   }
 }
+
+/**
+ * Whether asking the browser to keep the save (`navigator.storage.persist`) would ask the player
+ * in a prompt: Firefox's own engine does, and the prompt then blocks capturing the mouse as Play
+ * is pressed. Elsewhere the browser decides by itself. Firefox on iOS is WebKit and doesn't ask.
+ */
+export function asksBeforeKeeping(userAgent: string) {
+  return /\bFirefox\//.test(userAgent);
+}
