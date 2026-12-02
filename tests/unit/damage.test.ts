@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { breakPane, conditionLoss, dent, damageRules, engineAt, enginePower, shattered, stage, type Pane } from '../../src/gameplay/damage';
+import { breakPane, conditionLoss, dent, damageRules, engineAt, enginePower, onBody, shattered, stage, type Pane } from '../../src/gameplay/damage';
 import { carModel } from '../../src/world/models';
 import type { CarSpec } from '../../src/gameplay/vehicles';
 import { specs } from '../../src/gameplay/vehicles';
@@ -115,6 +115,35 @@ describe('condition', () => {
     // The Maluch drove nose first (-z) into the wall: the dent is at the front, pushed back.
     expect(d[0].point[2]).toBeLessThan(-0.5);
     expect(d[0].normal[2]).toBeGreaterThan(0.7);
+  });
+});
+
+// A car striking a building's corner at an angle: the contact was measured at the corner, beside
+// the car, so a hard hit's dent missed every pane (Firefox's run of 14-car-damage broke no glass).
+describe('a dent on the body', () => {
+  it('lies on the car however the contact was measured, and still breaks the glass by it', () => {
+    const spec = specs.maluch as CarSpec;
+    const front = -spec.wheelbase / 2 - spec.cgBehind - spec.frontOverhang;
+    // Inside the body: as it is.
+    expect(onBody([0.1, 0.6, front + 0.3], spec)).toEqual([0.1, 0.6, front + 0.3]);
+    // Beside the nose (as the Firefox run measured it, 1.36 m out): pulled onto its side.
+    const [x, y, z] = onBody([1.36, 0.74, front - 0.2], spec);
+    expect(x).toBeCloseTo(spec.width / 2, 6);
+    expect(y).toBeCloseTo(0.74, 6);
+    expect(z).toBeCloseTo(front, 6);
+    // Under the ground or over the roof: onto it.
+    expect(onBody([0, -1, 0], spec)[1]).toBe(0);
+    expect(onBody([0, 9, 0], spec)[1]).toBe(spec.height);
+    // A hard hit there breaks glass.
+    const model = carModel(spec);
+    const point = onBody([1.36, 0.74, front - 0.2], spec);
+    expect(shattered(model.panes ?? [], model.body.positions, { point, normal: [0, 0, 1], depth: 0.27 }, new Set()).length).toBeGreaterThan(0);
+  });
+
+  it('records a corner hit beside the car on the car', () => {
+    const game = crash(12);
+    const spec = specs.maluch as CarSpec;
+    for (const d of maluch(game).dents) expect(Math.abs(d.point[0])).toBeLessThanOrEqual(spec.width / 2 + 1e-9);
   });
 });
 
