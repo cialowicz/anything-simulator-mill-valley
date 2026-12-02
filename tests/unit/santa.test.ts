@@ -81,6 +81,50 @@ describe("Santa's rescue", () => {
   });
 });
 
+describe("Santa's rescue in co-op", () => {
+  it('plays the party’s rescue, sending each step and reindeer home, and leaves your own save alone', () => {
+    const storage = new Memory();
+    const q = new SantaQuest(dry, storage);
+    q.action(q.places.juniper, 'winter')!.run();
+    const sent: unknown[] = [];
+    // The party is further along: Santa's dug out, and reindeer 3 is home.
+    expect(q.joinParty({ step: 'reindeer', found: [3] }, { send: (s) => sent.push(s) })).toBe(true);
+    expect(q.inParty).toBe(true);
+    expect(q.progress).toMatchObject({ step: 'reindeer', found: [3] });
+    expect(q.missing().map((d) => d.i)).not.toContain(3);
+    // Leading one home here goes to the party, not into your own save.
+    const deer = q.missing()[0];
+    q.action(deer, 'winter')!.run();
+    for (let t = 0; t < 3; t += 0.1) q.step(0.1, { x: q.places.crash.x, z: q.places.crash.z, yaw: 0 });
+    expect(sent.at(-1)).toEqual({ step: 'reindeer', found: [deer.i, 3].sort((a, b) => a - b) });
+    expect(new SantaQuest(dry, storage).progress).toMatchObject({ step: 'santa', found: [] });
+    // A friend brings two more home: merged in, and one you're leading that's home already stops following.
+    const other = q.missing()[0];
+    q.action(other, 'winter')!.run();
+    expect(q.herd.has(other.i)).toBe(true);
+    q.partyUpdate({ step: 'reindeer', found: [3, other.i, 7] });
+    expect(q.progress.found).toEqual([...new Set([3, deer.i, other.i, 7])].sort((a, b) => a - b));
+    expect(q.herd.has(other.i)).toBe(false);
+    // An older step from the server doesn't take you back.
+    q.partyUpdate({ step: 'santa', found: [] });
+    expect(q.progress.step).toBe('reindeer');
+    // Back to your own rescue, as saved.
+    q.leaveParty();
+    expect(q.inParty).toBe(false);
+    expect(q.progress).toMatchObject({ step: 'santa', found: [] });
+  });
+
+  it('keeps delivery rounds your own: flown in co-op, they count in your save', () => {
+    const storage = new Memory();
+    const q = new SantaQuest(dry, storage);
+    q.joinParty({ step: 'ready', found: [0, 1, 2, 3, 4, 5, 6, 7] }, { send: () => {} });
+    q.finishRound(80, 'bay');
+    expect(new SantaQuest(dry, storage).progress).toMatchObject({ step: 'meet', rounds: 1, bests: { bay: 80 } });
+    q.leaveParty();
+    expect(q.progress).toMatchObject({ step: 'meet', rounds: 1, best: 80 });
+  });
+});
+
 describe('the delivery round', () => {
   const flat = () => 0;
   it('drops about six presents a second while Space is held', () => {

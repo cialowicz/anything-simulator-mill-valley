@@ -7,9 +7,11 @@ import type { Point } from '../world/map';
 import { saveKeys } from './saves';
 import { follow, type Follower } from './park-company';
 import type { Season } from './seasons';
+import type { PartySanta } from '../net/party';
 
 export type SantaStep = 'meet' | 'santa' | 'reindeer' | 'runners' | 'fix' | 'ready';
-const steps: SantaStep[] = ['meet', 'santa', 'reindeer', 'runners', 'fix', 'ready'];
+export const santaSteps: readonly SantaStep[] = ['meet', 'santa', 'reindeer', 'runners', 'fix', 'ready'];
+const steps = santaSteps;
 
 export interface SantaProgress {
   step: SantaStep;
@@ -179,22 +181,88 @@ export class SantaQuest {
       // After the first round the sleigh stays at Pantoll, on open ground near Juniper.
       pantoll: nearestDry(r.juniper, (x, z) => dry(x, z) && open(x, z), 380),
     };
-    let raw: unknown = null;
-    try {
-      raw = JSON.parse(storage?.getItem(santaRules.storageKey) ?? 'null');
-    } catch {
-      raw = null;
-    }
-    this.progress = sanitizeSanta(raw);
+    this.progress = this.load();
     this.spots = reindeerSpots(dry, this.places.crash);
   }
 
-  private save() {
+  /** Your own progress, as saved. */
+  private load() {
+    let raw: unknown = null;
     try {
-      this.storage?.setItem(santaRules.storageKey, JSON.stringify(this.progress));
+      raw = JSON.parse(this.storage?.getItem(santaRules.storageKey) ?? 'null');
+    } catch {
+      raw = null;
+    }
+    return sanitizeSanta(raw);
+  }
+
+  /**
+   * Saves your progress; in co-op, sends the party's rescue on instead and saves only your own
+   * delivery rounds.
+   */
+  private save() {
+    let own = this.progress;
+    if (this.link) {
+      this.link.send({ step: this.progress.step, found: [...this.progress.found] });
+      own = { ...this.load(), best: this.progress.best, rounds: this.progress.rounds, bests: { ...this.progress.bests } };
+    }
+    try {
+      this.storage?.setItem(santaRules.storageKey, JSON.stringify(own));
     } catch {
       // Storage full or blocked: this session only.
     }
+  }
+
+  /** Co-op: the party's rescue is shared through this; null alone. */
+  private link: { send(rescue: PartySanta): void } | null = null;
+
+  /** Playing the party's rescue in co-op (specs/48-seasons.md#santa). */
+  get inParty() {
+    return this.link !== null;
+  }
+
+  /**
+   * Co-op starts: the rescue plays from the party's (fresh if nobody has started it), its changes
+   * go through `link`, and your own save keeps your own rescue. Delivery rounds stay yours.
+   * True if that changed where you are in it.
+   */
+  joinParty(rescue: PartySanta | undefined, link: { send(rescue: PartySanta): void }) {
+    const before = JSON.stringify([this.progress.step, this.progress.found]);
+    this.link = link;
+    this.herd.clear();
+    this.progress = this.withRescue(this.progress, rescue ?? { step: 'meet', found: [] }, true);
+    return JSON.stringify([this.progress.step, this.progress.found]) !== before;
+  }
+
+  /**
+   * The party's rescue from the server, merged with this device's (which may be a step ahead, not
+   * yet heard). Returns what to say if it moved on: a new step, or reindeer home.
+   */
+  partyUpdate(rescue: PartySanta | undefined): string | null {
+    if (!this.link || !rescue) return null;
+    const before = this.progress;
+    this.progress = this.withRescue(before, rescue, false);
+    for (const i of this.progress.found) this.herd.delete(i);
+    if (this.progress.step !== before.step) return this.objective('winter')?.text ?? null;
+    if (this.progress.found.length > before.found.length) return `Reindeer home: ${this.progress.found.length} of ${santaRules.reindeer}.`;
+    return null;
+  }
+
+  /** Co-op ends: back to your own rescue, as saved. */
+  leaveParty() {
+    if (!this.link) return;
+    this.link = null;
+    this.herd.clear();
+    this.progress = this.load();
+  }
+
+  /** `p` with the rescue's step and reindeer: taken as they are (`replace`), or merged, never going back. */
+  private withRescue(p: SantaProgress, rescue: PartySanta, replace: boolean): SantaProgress {
+    const later = replace || steps.indexOf(rescue.step) > steps.indexOf(p.step);
+    const step = later ? rescue.step : p.step;
+    const found = [...new Set([...(replace ? [] : p.found), ...rescue.found])].sort((a, b) => a - b);
+    // Past the roundup, every reindeer is home.
+    return { ...p, step, found: steps.indexOf(step) > steps.indexOf('reindeer') ? Array.from({ length: santaRules.reindeer }, (_, i) => i) : found };
   }
 
   private to(step: SantaStep) {

@@ -6,6 +6,17 @@
 export const partySteps = ['meet', 'scout', 'report', 'samples', 'gear', 'defend', 'source', 'nest', 'home', 'done'] as const;
 export type PartyStep = (typeof partySteps)[number];
 
+/** Santa's rescue, in order (the same as `santaSteps` in src/gameplay/santa.ts), and how many reindeer. */
+export const partySantaSteps = ['meet', 'santa', 'reindeer', 'runners', 'fix', 'ready'] as const;
+export type PartySantaStep = (typeof partySantaSteps)[number];
+const reindeer = 8;
+
+/** Santa's rescue for the party (specs/48-seasons.md#santa): its step, and the reindeer home. Delivery rounds stay each player's. */
+export interface PartySanta {
+  step: PartySantaStep;
+  found: number[];
+}
+
 export interface PartyProgress {
   step: PartyStep;
   sightings: number[];
@@ -19,6 +30,8 @@ export interface PartyProgress {
   run?: number;
   /** Hold the Line: Coach Sam has called the wave. */
   rallied?: boolean;
+  /** Santa's rescue, once anyone has started it in co-op. It isn't the story: starting the story over keeps it. */
+  santa?: PartySanta;
 }
 
 export const freshParty = (): PartyProgress => ({ step: 'meet', sightings: [], items: { goo: 0, firstAid: 0 }, acorns: [], found: [] });
@@ -33,7 +46,12 @@ const union = <T>(a: T[], b: T[]) => [...new Set([...a, ...b])];
 export function mergeProgress(a: PartyProgress, b: PartyProgress): PartyProgress {
   const ra = a.run ?? 0,
     rb = b.run ?? 0;
-  if (ra !== rb) return structuredClone(rb > ra ? b : a);
+  const santa = mergeSanta(a.santa, b.santa);
+  if (ra !== rb) {
+    const later = structuredClone(rb > ra ? b : a);
+    delete later.santa;
+    return { ...later, ...(santa ? { santa } : {}) };
+  }
   const ia = partySteps.indexOf(a.step),
     ib = partySteps.indexOf(b.step);
   const step = ib > ia ? b.step : a.step;
@@ -46,7 +64,24 @@ export function mergeProgress(a: PartyProgress, b: PartyProgress): PartyProgress
     found: union(a.found, b.found),
     ...(ra ? { run: ra } : {}),
     ...(step === 'defend' && ((a.step === 'defend' && a.rallied) || (b.step === 'defend' && b.rallied)) ? { rallied: true } : {}),
+    ...(santa ? { santa } : {}),
   };
+}
+
+/** Two rescues together: the later step, and every reindeer either has home. */
+export function mergeSanta(a: PartySanta | undefined, b: PartySanta | undefined): PartySanta | undefined {
+  if (!a || !b) return a || b ? structuredClone((a ?? b)!) : undefined;
+  const step = partySantaSteps.indexOf(b.step) > partySantaSteps.indexOf(a.step) ? b.step : a.step;
+  return { step, found: union(a.found, b.found).sort((x, y) => x - y) };
+}
+
+/** A rescue in `v`, checked, or null. */
+export function parseSanta(v: unknown): PartySanta | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+  const s = v as Record<string, unknown>;
+  if (!partySantaSteps.includes(s.step as PartySantaStep)) return null;
+  if (!Array.isArray(s.found) || s.found.length > reindeer || !s.found.every((i) => count(i, reindeer - 1))) return null;
+  return { step: s.step as PartySantaStep, found: union(s.found as number[], []).sort((x, y) => x - y) };
 }
 
 /** The party's progress in `v` (a save, or a device's message), or null if it isn't one. */
@@ -61,6 +96,8 @@ export function parseParty(v: unknown): PartyProgress | null {
   if (!Array.isArray(p.found) || p.found.length > 999 || !p.found.every((s) => typeof s === 'string' && s.length <= 64)) return null;
   if (p.run !== undefined && !count(p.run, 1e6)) return null;
   if (p.rallied !== undefined && typeof p.rallied !== 'boolean') return null;
+  const santa = p.santa === undefined ? undefined : parseSanta(p.santa);
+  if (santa === null) return null;
   return {
     step: p.step as PartyStep,
     sightings: union(p.sightings as number[], []),
@@ -69,5 +106,6 @@ export function parseParty(v: unknown): PartyProgress | null {
     found: union(p.found as string[], []),
     ...(p.run ? { run: p.run as number } : {}),
     ...(p.step === 'defend' && p.rallied === true ? { rallied: true } : {}),
+    ...(santa ? { santa } : {}),
   };
 }

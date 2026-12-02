@@ -1343,13 +1343,18 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const party = v?.playing && v.mode === 'coop' ? v.party : undefined;
     if (party && client) {
       if (!story.inParty) story.joinParty(party.progress, { send: (p) => client.send({ t: 'story', p }), takeGoo: (id) => client.send({ t: 'goo', id }) });
+      // Santa's rescue is the party's too (specs/48-seasons.md#santa).
+      if (!santa.inParty) santa.joinParty(party.progress.santa, { send: (s) => client.send({ t: 'santa', s }) });
       if (party === lastParty) return;
       lastParty = party;
       // With the shared town, the server runs the story's monsters.
       const world = client.sharedTown ? (party.world ?? { wave: false, left: 0, nest: null, goo: [] }) : null;
       if (story.partyUpdate(party.progress, world)) game.message(`New mission: ${story.objective(game).text}`, 4);
-    } else if (story.inParty) {
+      const rescue = santa.partyUpdate(party.progress.santa);
+      if (rescue && clock.season === 'winter') game.message(rescue, 4);
+    } else if (story.inParty || santa.inParty) {
       story.leaveParty();
+      santa.leaveParty();
       lastParty = undefined;
     }
   };

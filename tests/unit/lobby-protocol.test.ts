@@ -36,6 +36,13 @@ describe('messages from players', () => {
     expect(parseClientMessage(JSON.stringify({ t: 'plow', list: [[1e9, 2, 3, 4, 5]] }))).toBeNull();
   });
 
+  it("takes Santa's rescue only with a known step and real reindeer", () => {
+    expect(parseClientMessage(JSON.stringify({ t: 'santa', s: { step: 'reindeer', found: [4, 1, 1] } }))).toEqual({ t: 'santa', s: { step: 'reindeer', found: [1, 4] } });
+    expect(parseClientMessage(JSON.stringify({ t: 'santa', s: { step: 'sleigh', found: [] } }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'santa', s: { step: 'fix', found: [9] } }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'santa' }))).toBeNull();
+  });
+
   it('keeps only the known fields', () => {
     expect(parseClientMessage(JSON.stringify({ t: 'start', admin: true }))).toEqual({ t: 'start' });
   });
