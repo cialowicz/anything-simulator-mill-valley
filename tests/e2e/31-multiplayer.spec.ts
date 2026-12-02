@@ -884,6 +884,13 @@ test('co-op: two players share the story; one talks to Mayor Rosa and the otherâ
   });
   await lou.bringToFront();
   await expect(lou.locator('#objective')).toContainText('Check the monster sightings', { timeout: 30_000 });
+  // Santa's rescue is the party's too (specs/48-seasons.md#santa): Kay talks to Juniper, and Lou's rescue moves on.
+  type Rescue = { santa: { places: { juniper: { x: number; z: number } }; progress: { step: string }; action(at: { x: number; z: number }, season: string): { run(): string } | null } };
+  await kay.evaluate(() => {
+    const { santa } = (window as unknown as { simulator: Rescue }).simulator;
+    santa.action(santa.places.juniper, 'winter')?.run();
+  });
+  await expect.poll(() => lou.evaluate(() => (window as unknown as { simulator: Rescue }).simulator.santa.progress.step), { timeout: 30_000 }).toBe('santa');
 });
 
 test('co-op: a knocked-out player waits, and a friend bends down and helps them up where they lie', async ({ browser, browserName }) => {

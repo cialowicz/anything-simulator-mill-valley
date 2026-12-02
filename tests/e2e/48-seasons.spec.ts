@@ -234,3 +234,90 @@ test("on skis from Gardner Lookout you steer down the snow with poles in hand, w
   await advanceTime(page, 300);
   expect(await page.evaluate(() => (window as unknown as { simulator: Skier }).simulator.game.snowshoes)).toBe(true);
 });
+
+type Third = {
+  world: {
+    streams: { x: number; z: number }[][];
+    terrain: { heightAt(x: number, z: number): number };
+    roadAt(x: number, z: number): unknown;
+    buildingNear(x: number, z: number, m: number): unknown;
+    ground(x: number, z: number, y: number): { y: number };
+  };
+  app: { root: { findByName(n: string): { enabled: boolean } | null; find(f: (e: { name: string }) => boolean): { name: string; getLocalEulerAngles(): { x: number } }[] } };
+  santa: { places: { hal: { x: number; z: number } }; progress: { step: string } };
+  game: {
+    mode: string;
+    walker: { x: number; y: number; z: number; vy: number; slide: unknown };
+    snow: { condition: string } | null;
+    extraAction?: () => { label: string; run(): void } | null;
+    entryPoint(id: string, side: number): { x: number; y: number; z: number };
+    vehicles: { id: string }[];
+  };
+};
+
+test("winter's third pass: ice on the creeks underfoot, arrows down Hal's route, grooves down the ski runs, and Santa's team galloping", async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await choose(page, 'Season', 'winter');
+  // A creek up in the hills, off the roads: standing on it, you're on ice and slipping.
+  await page.evaluate(() => {
+    const { world, game } = (window as unknown as { simulator: Third }).simulator;
+    for (const s of world.streams)
+      for (const p of s) {
+        const h = world.terrain.heightAt(p.x, p.z);
+        if (h < 80 || h > 400 || world.roadAt(p.x, p.z) || world.buildingNear(p.x, p.z, 10)) continue;
+        Object.assign(game.walker, { x: p.x, z: p.z, y: world.ground(p.x, p.z, 1e4).y, vy: 0 });
+        return;
+      }
+  });
+  await advanceTime(page, 300);
+  const underfoot = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Third }).simulator;
+    return { condition: game.snow?.condition ?? null, sliding: game.walker.slide != null };
+  });
+  expect(underfoot).toEqual({ condition: 'ice', sliding: true });
+
+  // Hal starts a plow route: orange arrows lie down its streets.
+  await page.evaluate(() => {
+    const { world, game, santa } = (window as unknown as { simulator: Third }).simulator;
+    const h = santa.places.hal;
+    Object.assign(game.walker, { x: h.x + 1, z: h.z, y: world.ground(h.x + 1, h.z, 1e4).y, vy: 0 });
+  });
+  await advanceTime(page, 200);
+  const hal = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Third }).simulator;
+    const a = game.extraAction?.();
+    if (a?.label === 'Talk to Hal') a.run();
+    return a?.label ?? null;
+  });
+  expect(hal).toBe('Talk to Hal');
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Third }).simulator.app.root.findByName('Plow route arrows')?.enabled ?? null)).toBe(true);
+  await expect(page.locator('#objective')).toContainText('cleared');
+  // Birch's runs are pressed into the snow.
+  expect(await page.evaluate(() => (window as unknown as { simulator: Third }).simulator.app.root.find((e) => e.name === 'Ski run groove').length)).toBeGreaterThanOrEqual(2);
+
+  // The sleigh, ready: aboard and off across the snow, its team's legs swing as they gallop.
+  await page.evaluate(() => {
+    (window as unknown as { simulator: Third }).simulator.santa.progress.step = 'ready';
+  });
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Third }).simulator;
+    const door = game.entryPoint('sleigh', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: world.ground(door.x, door.z, door.y + 1).y, vy: 0 });
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Third }).simulator.game.mode)).toBe('sleigh');
+  const legs = () => page.evaluate(() => (window as unknown as { simulator: Third }).simulator.app.root.find((e) => e.name === 'Reindeer leg').map((e) => e.getLocalEulerAngles().x));
+  await page.keyboard.down('w');
+  await advanceTime(page, 3000);
+  const a = await legs();
+  await advanceTime(page, 150);
+  const b = await legs();
+  await page.keyboard.up('w');
+  expect(a.length).toBeGreaterThanOrEqual(32);
+  expect(a.some((x, i) => Math.abs(x - b[i]) > 3)).toBe(true);
+});
