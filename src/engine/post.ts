@@ -1,8 +1,8 @@
 // The finish on the rendered frame for each graphics level: on High a post-processing pass
-// with bloom (stronger at night), ambient occlusion and a touch of grading. See
+// with bloom (stronger at night), ambient occlusion and a touch of grading, and on Ultra the same. See
 // specs/35-graphics.md.
 import { type AppBase, CameraFrame, type Entity, SSAOTYPE_COMBINE, SSAOTYPE_NONE, TONEMAP_LINEAR } from 'playcanvas';
-import { postFor } from '../gameplay/graphics';
+import { postFor, postPass } from '../gameplay/graphics';
 import type { QualityLevel } from '../settings';
 
 export class PostEffects {
@@ -23,7 +23,9 @@ export class PostEffects {
     light.shadowDistance = post.shadows.distance;
     light.numCascades = post.shadows.cascades;
     const cam = this.camera.camera!;
-    if (level === 'high') {
+    // Ultra is High near you: it had none of this, so it looked flatter than High (no ambient
+    // occlusion in the corners or under the cars, no bloom, no grading, no smoothing).
+    if (postPass(level)) {
       if (!this.frame) this.frame = new CameraFrame(this.app, cam);
       const f = this.frame;
       f.enabled = true;
@@ -56,8 +58,8 @@ export class PostEffects {
   /** Strengthens the bloom as night falls (`night` 0–1). */
   update(night: number) {
     const f = this.frame;
-    if (!f || this.level !== 'high') return;
-    const bloom = postFor('high', night).bloom;
+    if (!f || !postPass(this.level)) return;
+    const bloom = postFor(this.level, night).bloom;
     if (Math.abs(bloom - this.bloom) < 0.0005) return;
     this.bloom = bloom;
     f.bloom.intensity = bloom;
@@ -65,6 +67,6 @@ export class PostEffects {
   }
 
   get active() {
-    return this.level === 'high' && !!this.frame?.enabled;
+    return postPass(this.level) && !!this.frame?.enabled;
   }
 }
