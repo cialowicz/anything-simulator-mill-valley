@@ -229,6 +229,40 @@ export interface Walker {
   deck?: { id: string; x: number; z: number; h: number; vy: number; yaw: number; wx: number; wz: number } | null;
 }
 
+/**
+ * The walker standing at rest: every passing state on foot cleared (falling, a parachute, web
+ * swinging and flinging, flying, the jet pack, gliding, the grapple, tumbling, lying or getting
+ * up, crouching, sliding on ice, standing aboard a boat, helping or being helped up). Every way
+ * of putting the walker somewhere starts from this (`Simulation.placeWalker`), so none of them
+ * can carry a state over.
+ */
+export const walkerAtRest = () =>
+  ({
+    vy: 0,
+    speed: 0,
+    forward: 0,
+    side: 0,
+    airborne: false,
+    swimming: false,
+    underwater: false,
+    tumble: null,
+    getUp: 1,
+    lying: null,
+    lyingDoll: null,
+    fall: null,
+    swing: null,
+    fling: null,
+    flight: null,
+    jet: null,
+    glide: null,
+    grapple: null,
+    crouch: 0,
+    slide: null,
+    deck: null,
+    help: undefined,
+    helpedUp: false,
+  }) satisfies Partial<Walker>;
+
 /** Whether `a` sorts before `b`, comparing in order and treating values within 1e-6 as equal. */
 const lexLess = (a: number[], b: number[]) => {
   for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 1e-6) return a[i] < b[i];
@@ -751,28 +785,7 @@ export class Simulation {
     readonly layout: Layout,
   ) {
     const { start } = layout;
-    this.walker = {
-      x: start.x,
-      y: world.ground(start.x, start.z, 1e4).y,
-      z: start.z,
-      yaw: start.yaw,
-      vy: 0,
-      speed: 0,
-      forward: 0,
-      side: 0,
-      airborne: false,
-      swimming: false,
-      underwater: false,
-      tumble: null,
-      getUp: 1,
-      lying: null,
-      fall: null,
-      swing: null,
-      fling: null,
-      flight: null,
-      glide: null,
-      grapple: null,
-    };
+    this.walker = { ...walkerAtRest(), x: start.x, y: world.ground(start.x, start.z, 1e4).y, z: start.z, yaw: start.yaw };
     this.jetpack = layout.jetpackRacks?.length ? { worn: false, home: true, from: 0, at: null, pack: newPack() } : null;
     this.gearRacks = [];
     this.vehicles = layout.vehicles.map((spot) => {
@@ -1450,17 +1463,8 @@ export class Simulation {
       const velocity = b.pointVelocity(doorWorld);
       const moving = Math.hypot(velocity.x, velocity.z);
       const floor = this.world.ground(exit.x, exit.z, exit.y + 1).y;
-      Object.assign(this.walker, {
-        x: exit.x,
-        z: exit.z,
-        // Out into the water at the door's depth, or onto the ground.
-        y: wet ? Math.max(floor, Math.min(exit.y - 0.8, this.surfaceAt(exit.x, exit.z) - 1.25)) : floor,
-        yaw: b.yaw,
-        vy: 0,
-        lying: null,
-        getUp: 1,
-        swimming: wet,
-      });
+      // Out into the water at the door's depth, or onto the ground.
+      this.placeWalker({ x: exit.x, z: exit.z, y: wet ? Math.max(floor, Math.min(exit.y - 0.8, this.surfaceAt(exit.x, exit.z) - 1.25)) : floor, yaw: b.yaw }, { swimming: wet });
       if (p instanceof Car && moving > 0.5) {
         // Nobody at the wheel: the car coasts on.
         p.driven = false;
@@ -1579,28 +1583,7 @@ export class Simulation {
     const eye = ride.position.add(ride.orientation.rotate(new V3(...seatPoints(rideSpec(ride))[p.seat])));
     Object.assign(p, { eye, name: ride.name, position: ride.position, orientation: ride.orientation, velocity: ride.velocity });
     const f = ride.orientation.rotate(new V3(0, 0, -1));
-    Object.assign(this.walker, {
-      x: eye.x,
-      y: eye.y - 1.2,
-      z: eye.z,
-      yaw: Math.atan2(-f.x, -f.z),
-      vy: 0,
-      speed: 0,
-      forward: 0,
-      side: 0,
-      airborne: false,
-      swimming: false,
-      underwater: false,
-      tumble: null,
-      getUp: 1,
-      lying: null,
-      fall: null,
-      swing: null,
-      fling: null,
-      flight: null,
-      glide: null,
-      grapple: null,
-    });
+    this.placeWalker({ x: eye.x, y: eye.y - 1.2, z: eye.z, yaw: Math.atan2(-f.x, -f.z) });
   }
 
   /** E as a passenger: out of your seat's door (in the air, into free fall), or out of the C-130's open ramp. */
@@ -1634,17 +1617,10 @@ export class Simulation {
     const surface = this.surfaceAt(x, z);
     const high = !at && w.y > Math.max(floor, surface) + 3;
     const wet = !high && floor < surface - 1.25;
-    Object.assign(w, {
-      x,
-      z,
-      y: high ? w.y : wet ? surface - 1.25 : floor,
-      vy: high ? velocity.y : 0,
-      airborne: high,
-      swimming: wet,
-      lying: null,
-      getUp: 1,
-      fall: high ? { vx: velocity.x, vz: velocity.z, opened: false, open: 0, held: true } : null,
-    });
+    this.placeWalker(
+      { x, z, y: high ? w.y : wet ? surface - 1.25 : floor },
+      { vy: high ? velocity.y : 0, airborne: high, swimming: wet, fall: high ? { vx: velocity.x, vz: velocity.z, opened: false, open: 0, held: true } : null },
+    );
     this.passenger = null;
     this.mode = 'foot';
     this.center();
@@ -1667,21 +1643,7 @@ export class Simulation {
 
   /** The player in free fall from `at`, carried along at `velocity`. */
   private freeFall(at: V3, velocity: V3, yaw = this.walker.yaw) {
-    Object.assign(this.walker, {
-      x: at.x,
-      y: at.y,
-      z: at.z,
-      yaw,
-      vy: velocity.y,
-      speed: 0,
-      airborne: true,
-      swimming: false,
-      underwater: false,
-      tumble: null,
-      getUp: 1,
-      lying: null,
-      fall: { vx: velocity.x, vz: velocity.z, opened: false, open: 0, held: true },
-    });
+    this.placeWalker({ x: at.x, y: at.y, z: at.z, yaw }, { vy: velocity.y, airborne: true, fall: { vx: velocity.x, vz: velocity.z, opened: false, open: 0, held: true } });
     this.mode = 'foot';
     this.center();
     this.message('Free fall · E opens the parachute', 3);
@@ -2564,7 +2526,7 @@ export class Simulation {
           z = s.z + r * dz;
         const y = this.world.ground(x, z, 1e4).y;
         if (!this.standable(x, z, y, '')) continue;
-        Object.assign(this.walker, { x, z, y, yaw: s.yaw, vy: 0, tumble: null, getUp: 1, lying: null, swing: null, fling: null, flight: null, jet: null, glide: null, grapple: null });
+        this.placeWalker({ x, z, y, yaw: s.yaw });
         this.notice = '';
         this.center();
         return true;
@@ -3494,11 +3456,22 @@ export class Simulation {
    * its anchor when you got out, and a car held over Mr. Hangreen's head stayed up there.
    */
   private leaveFoot() {
-    const w = this.walker;
-    w.swing = w.fling = w.flight = w.glide = w.grapple = w.jet = w.fall = w.deck = null;
-    Object.assign(w, { tumble: null, getUp: 1, lying: null, lyingDoll: null, crouch: 0, vy: 0 });
+    Object.assign(this.walker, walkerAtRest());
     this.diving = false;
     this.dropHeld();
+  }
+
+  /**
+   * Puts the walker at `at` (on the ground there unless `at.y` is given; facing `at.yaw` if
+   * given), at rest (`walkerAtRest`), with `state` on top: falling from a door, swimming out
+   * of one, standing aboard a boat. Lets go of anything held over Mr. Hangreen's head unless
+   * `keepHeld`. The one way the game moves you about.
+   */
+  placeWalker(at: { x: number; z: number; y?: number; yaw?: number }, state: Partial<Walker> = {}, keepHeld = false) {
+    const y = at.y ?? this.world.ground(at.x, at.z, 1e4).y;
+    Object.assign(this.walker, walkerAtRest(), { x: at.x, y, z: at.z }, at.yaw === undefined ? {} : { yaw: at.yaw }, state);
+    this.diving = false;
+    if (!keepHeld) this.dropHeld();
   }
 
   /** Lets go of what's over his head: it drops where it is. */
@@ -4516,7 +4489,7 @@ export class Simulation {
     const wet = this.surfaceAt(door.x, door.z) > floor + 1.25;
     if (p instanceof Car) p.controls = { throttle: 0, brake: 0.02, steer: 0, handbrake: false };
     p.driven = false;
-    Object.assign(this.walker, { x: door.x, z: door.z, y: Math.max(floor, door.y - 0.8), yaw: b.yaw, vy: 0, lying: null, getUp: 1, swimming: wet });
+    this.placeWalker({ x: door.x, z: door.z, y: Math.max(floor, door.y - 0.8), yaw: b.yaw }, { swimming: wet });
     this.mode = 'foot';
     this.center();
     if (!wet) this.tumble(b.velocity.add(b.right.scale(-5)).add(new V3(0, 4, 0)), 'flop');
@@ -4713,7 +4686,7 @@ export class Simulation {
       } else this.park(physics);
       this.mode = 'foot';
     }
-    Object.assign(this.walker, { x: p.x, z: p.z, yaw: p.yaw, vy: 0, y: this.world.ground(p.x, p.z, 1e4).y, tumble: null, getUp: 1, lying: null, fall: null, swing: null, fling: null, flight: null, jet: null, glide: null, grapple: null });
+    this.placeWalker({ x: p.x, z: p.z, yaw: p.yaw });
     this.center();
   }
 
@@ -4742,7 +4715,7 @@ export class Simulation {
         p.driven = false;
         p.controls = { throttle: 0, brake: 0.3, steer: 0, handbrake: false };
       } else this.park(p);
-      Object.assign(this.walker, { x: door.x, z: door.z, y: this.world.ground(door.x, door.z, door.y + 1).y, vy: 0 });
+      this.placeWalker({ x: door.x, z: door.z, y: this.world.ground(door.x, door.z, door.y + 1).y });
       this.mode = 'foot';
       this.tumble(new V3(0, 0, 0), 'flop');
     } else if (this.mode === 'foot' && !this.grabbed && !this.walker.tumble && !this.walker.swimming && !this.walker.fall) {
@@ -4798,11 +4771,11 @@ export class Simulation {
     // A dinosaur's victim comes to in the last hut they hid in, or at the park's landing.
     const park = dinosaur && !spawn ? this.parkWake() : null;
     if (park) {
-      Object.assign(this.walker, { x: park.at.x, z: park.at.z, yaw: park.at.yaw, y: this.world.ground(park.at.x, park.at.z, 1e4).y });
+      this.placeWalker({ x: park.at.x, z: park.at.z, yaw: park.at.yaw });
       this.center();
       this.message(park.text, 2.5);
     } else if (spawn) {
-      Object.assign(this.walker, { x: spawn.x, z: spawn.z, yaw: spawn.yaw, y: this.world.ground(spawn.x, spawn.z, 1e4).y });
+      this.placeWalker({ x: spawn.x, z: spawn.z, yaw: spawn.yaw });
       this.center();
       this.armory.refill();
       this.message('Back in the fight!', 2);
@@ -4810,7 +4783,7 @@ export class Simulation {
       // In the middle of a fight, back in it: beside your car, or whoever sent you (story.ts).
       const check = this.story?.checkpoint?.(this);
       if (check) {
-        Object.assign(this.walker, { x: check.x, z: check.z, yaw: check.yaw, y: this.world.ground(check.x, check.z, 1e4).y });
+        this.placeWalker({ x: check.x, z: check.z, yaw: check.yaw });
         this.center();
         this.message(check.text, 2.5);
       } else this.message('You wake up downtown, good as new.', 2.5);
@@ -4883,7 +4856,7 @@ export class Simulation {
     this.shelter = s;
     if (s.kind === 'hut') this.lastShelter = s.i;
     const y = this.world.ground(at.x, at.z, 1e4).y;
-    Object.assign(this.walker, { x: at.x, z: at.z, y: s.kind === 'tower' ? y + shelterRules.deck : y, vy: 0, speed: 0, forward: 0, side: 0, airborne: false });
+    this.placeWalker({ x: at.x, z: at.z, y: s.kind === 'tower' ? y + shelterRules.deck : y });
     this.message(s.kind === 'hut' ? 'Hidden. Nothing can reach you in here. E to come out' : 'Up the watchtower. E to climb down', 3);
   }
 
@@ -4893,7 +4866,7 @@ export class Simulation {
     const at = s.kind === 'hut' ? this.hutDoor(this.sheltersAt!.huts[s.i]) : this.sheltersAt!.watchtowers[s.i];
     const out = s.kind === 'hut' ? at : { x: at.x + 2.2, z: at.z };
     this.shelter = null;
-    Object.assign(this.walker, { x: out.x, z: out.z, y: this.world.ground(out.x, out.z, 1e4).y, vy: 0 });
+    this.placeWalker({ x: out.x, z: out.z });
   }
 
   /** A companion's tranquilizer dart into dinosaur `id`, here and on the server (specs/45-mesozoic-mountain.md#the-people). */
@@ -4928,7 +4901,8 @@ export class Simulation {
     this.armory.select(null);
     this.grabbed = by;
     this.gripLost = 0;
-    Object.assign(this.walker, { tumble: null, getUp: 1, lying: null, lyingDoll: null, fall: null, swing: null, fling: null, flight: null, jet: null, glide: null, grapple: null, swimming: false });
+    const w = this.walker;
+    this.placeWalker(w, { yaw: w.yaw });
     return true;
   }
 
@@ -5670,8 +5644,7 @@ export class Simulation {
   /** Stands you on boat `e`'s deck at (`x`, `z`) in its model frame. */
   private boardDeck(e: VehicleEntry, x: number, z: number) {
     const w = this.walker;
-    w.deck = { id: e.id, x, z, h: 0, vy: 0, yaw: e.physics.body.yaw, wx: NaN, wz: NaN };
-    Object.assign(w, { vy: 0, speed: 0, forward: 0, side: 0, swimming: false, underwater: false, airborne: false, tumble: null, lying: null, getUp: 1, fall: null });
+    this.placeWalker(w, { deck: { id: e.id, x, z, h: 0, vy: 0, yaw: e.physics.body.yaw, wx: NaN, wz: NaN } }, true);
     this.putOnDeck();
   }
 

@@ -68,12 +68,17 @@ Passengers can't be seen inside a car, so while anyone but you is riding, the ve
 
 On foot, **E** does one thing at a time, the first of these that applies, and the prompt always names that same thing: open your parachute while falling; get off the horse you're riding; come out of a shelter; help up a friend lying within reach; the island story's action; go into a shelter nearby; talk to someone; strap on a jet pack; visit a shop; mount a horse; take, enter or board the nearest vehicle, or ask an officer along; feed a brachiosaurus. The key and the prompt read the same list (`eAction`), so they can't drift apart: on horseback beside a barber's, the prompt says **E · Get off**, and E does.
 
+## Being put somewhere
+
+Whenever the game moves you rather than you moving yourself (getting out of a vehicle, a ride's end or a jump from it, the start sidewalk, being blown out, a match's start, a knockout's slump and waking up, being grabbed, a shelter, climbing aboard a boat's deck from the water, the cell when busted and its door when let out), you start standing at rest: not falling, under a canopy, swinging or flung, flying, on a jet pack, gliding or on a grapple, tumbling, lying or getting up, crouched, sliding on ice, aboard a boat, or helping or being helped up. Anything Mr. Hangreen holds over his head drops where it is, except climbing aboard a deck. Each move then adds what it needs, such as swimming out of a door into the water or falling from a ride in the air. One list of those states (`walkerAtRest` in `src/gameplay/simulation.ts`) and one way of placing you (`placeWalker`) carry this out.
+
 ## Acceptance checks
 
 These checks are unit tests in `tests/unit/player.test.ts`, `tests/unit/animation.test.ts`, and `tests/unit/traffic.test.ts`, except where marked.
 
 | Check | Pass condition |
 | --- | --- |
+| Being put somewhere (`walker-resets.test.ts`) | With every passing state set at once, a match's start, waking up, getting out, being blown out (tumbling, nothing else), the bust (with a held car let go) and a shelter in and out each leave you at rest, and you can walk off after. |
 | Damage and recovery | Damage follows the table, respects the 1.5 s grace period, and regenerates only after 5 s. Within the grace a 40-point hit after a 5-point one costs 35 more, and a 15 m/s car just after a scrape still knocks you down (`player.test.ts`, `player-collisions.test.ts`). At 0 health the player wakes on the start sidewalk with 100 health after 3 s. |
 | Bail out | Leaving a car at 2 m/s steps out unharmed. At 8 m/s you tuck and roll with 7 damage. At 20 m/s you ragdoll with 115 damage, which knocks you out. The car keeps coasting. Each tumble comes to rest and you get up with control restored. |
 | Tumble physics | A tumbling body stays above the ground, can't pass through a wall, and slows to a stop on flat ground. A ragdoll ends lying flat, with both its head-to-hips line and its shoulder line within 20° of level. A car hit at 5 m/s is a ragdoll, which settles before you get up. |
