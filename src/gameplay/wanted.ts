@@ -858,7 +858,7 @@ export class Wanted {
     const cell = this.cell;
     if (!cell) return;
     sim.knockedOut = 0;
-    Object.assign(sim.walker, { x: cell.x, z: cell.z, yaw: cell.yaw, vy: 0, y: sim.world.ground(cell.x, cell.z, 1e4).y, tumble: null, getUp: 1, lying: null, fall: null });
+    sim.placeWalker({ x: cell.x, z: cell.z, yaw: cell.yaw });
     sim.center();
     this.state = 'jail';
     this.jailLeft = wantedRules.jail;
@@ -884,7 +884,7 @@ export class Wanted {
     if (this.jailLeft > 0) return;
     this.state = 'clear';
     this.grace = wantedRules.grace;
-    Object.assign(w, { x: cell.door.x, z: cell.door.z, yaw: cell.door.yaw, y: sim.world.ground(cell.door.x, cell.door.z, 1e4).y });
+    sim.placeWalker({ x: cell.door.x, z: cell.door.z, yaw: cell.door.yaw });
     sim.message('Free to go. Drive safely!', 4);
   }
 
