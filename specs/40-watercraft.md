@@ -116,7 +116,7 @@ Each marina gets a wooden dock from the shore out into water deep enough for its
 | Bolinas Lagoon | Off Wharf Road, Bolinas | Bowrider, jet ski |
 | Ayala Cove Marina | Angel Island, at Mesozoic Mountain's landing | Bowrider, speedboat, jet ski |
 
-- **At anchor.** Fourteen more sailboats lie at anchor out in Richardson Bay, in water at least 2.5 m deep, at least 60 m apart, 650 m or more from the airfield and 150 m or more from any dock. They're the marinas' sloop, in three hull colors, each always in the same spot. Like any boat you can swim out and sail one, run into one, or shoot one up and sink it; one moved goes back to its spot once out of sight ([spec 25](25-your-car.md)).
+- **At anchor.** Fourteen more sailboats lie at anchor out in Richardson Bay, in water at least 2.5 m deep, at least 60 m apart, 650 m or more from the airfield and 150 m or more from any dock. They're the marinas' sloop, in three hull colors, each always in the same spot. Like any boat you can swim out and sail one, run into one, or shoot one up and sink it; one moved goes back to its spot once out of sight ([spec 25](25-your-car.md)). In winter most of them are [frozen into the ice](48-seasons.md#how-ice-behaves), held fast where they float.
 - Each marina is a fast-travel place in the pause menu. You arrive on its dock, near the shore end. The exception is Ayala Cove Marina: on [Mesozoic Mountain](45-mesozoic-mountain.md#the-island) the landing is the only place.
 - On foot or in a boat, the HUD points to the nearest marina.
 

@@ -382,7 +382,6 @@ const decode = (flat: number[]) => {
 export interface FrozenWater {
   frozen(x: number, z: number): boolean;
   edge(x: number, z: number): number;
-  outward(x: number, z: number): { x: number; z: number } | null;
   readonly height: number;
 }
 
@@ -483,30 +482,74 @@ export class MillValley implements PhysicsWorld {
     return fromY + 0.5 >= top && this.ice.frozen(x, z) ? top : null;
   }
 
-  /** The ice's edge stops whatever's in the water at it, as a shore does: boats bump off it and swimmers can't climb out onto it. */
+  /**
+   * The bay's ice round (x, z) for a hull `radius` across: which way the ice lies at that reach,
+   * whether the middle is in it, and which way any open water within the reach (or half a grid
+   * cell past it) lies.
+   */
+  private iceRound(ice: FrozenWater, x: number, z: number, radius: number) {
+    const water = (px: number, pz: number) => this.terrain.heightAt(px, pz) < this.waterLevel;
+    let sx = 0,
+      sz = 0,
+      n = 0,
+      ox = 0,
+      oz = 0,
+      open = 0;
+    const center = water(x, z) && ice.frozen(x, z);
+    // Open water past the reach only matters to a middle in the ice.
+    for (const reach of center ? [radius, radius + 5] : [radius])
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const px = x + Math.cos(a) * reach,
+          pz = z + Math.sin(a) * reach;
+        if (!water(px, pz)) continue;
+        if (!ice.frozen(px, pz)) {
+          ox += Math.cos(a);
+          oz += Math.sin(a);
+          open++;
+        } else if (reach === radius) {
+          sx += Math.cos(a);
+          sz += Math.sin(a);
+          n++;
+        }
+      }
+    return { sx, sz, n, ox, oz, open, center };
+  }
+
+  /**
+   * Whether a hull `radius` across afloat at (x, z) is frozen into the bay's ice: its middle in
+   * it, with no open water in reach (specs/48-seasons.md#how-ice-behaves). The ice holds it fast.
+   */
+  frozenIn(x: number, z: number, radius: number) {
+    if (!this.ice) return false;
+    const round = this.iceRound(this.ice, x, z, radius);
+    return round.center && !round.open;
+  }
+
+  /**
+   * The ice's edge stops whatever's in the water at it, as a shore does: boats bump off it and
+   * swimmers can't climb out onto it. Something whose middle is in the ice goes back out the way
+   * the open water lies, by no more than its width; with none in reach it's frozen in, and
+   * isn't pushed at all (pushed its whole way out, it was thrown into the shore and the sky).
+   */
   private iceContact(x: number, z: number, radius: number, y0: number, y1: number): Contact | null {
     const ice = this.ice;
     if (!ice || y0 >= this.waterLevel + ice.height || y1 <= this.waterLevel - 0.3) return null;
-    let sx = 0,
-      sz = 0,
-      n = 0;
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      const px = x + Math.cos(a) * radius,
-        pz = z + Math.sin(a) * radius;
-      if (this.terrain.heightAt(px, pz) < this.waterLevel && ice.frozen(px, pz)) {
-        sx += Math.cos(a);
-        sz += Math.sin(a);
-        n++;
-      }
-    }
-    const center = ice.frozen(x, z) && this.terrain.heightAt(x, z) < this.waterLevel;
-    if (!n && !center) return null;
+    const { sx, sz, n, ox, oz, open, center } = this.iceRound(ice, x, z, radius);
     if (center) {
-      const out = ice.outward(x, z) ?? { x: -sx / (n || 1), z: -sz / (n || 1) };
-      const l = Math.hypot(out.x, out.z) || 1;
-      return { nx: out.x / l, nz: out.z / l, depth: ice.edge(x, z) + radius };
+      if (!open) return null;
+      // Open water on opposite sides at once (across a narrow lead) points no one way: away from the ice then.
+      let nx = ox,
+        nz = oz;
+      if (Math.hypot(nx, nz) < 0.5) {
+        nx = -sx;
+        nz = -sz;
+      }
+      const l = Math.hypot(nx, nz);
+      if (l < 1e-6) return null;
+      return { nx: nx / l, nz: nz / l, depth: Math.min(ice.edge(x, z) + radius, 2 * radius) };
     }
+    if (!n) return null;
     const l = Math.hypot(sx, sz) || 1;
     return { nx: -sx / l, nz: -sz / l, depth: radius * Math.min(1, n / 4) * 0.5 };
   }

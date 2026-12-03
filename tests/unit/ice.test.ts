@@ -6,12 +6,14 @@ import { millValleyLayout } from '../../src/gameplay/fleet';
 import { marinas } from '../../src/gameplay/marinas';
 import { IceWatch, breaksUnder, iceFor, iceRules } from '../../src/gameplay/ice';
 import { seaplaneAnchor } from '../../src/gameplay/seaplane-base';
+import { specs, type BoatSpec } from '../../src/gameplay/vehicles';
+import { Boat } from '../../src/physics/boat';
 import { readTerrain } from './map-files';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
 const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
-millValleyLayout(world);
+const layout = millValleyLayout(world);
 const ice = iceFor(world, marinas);
 const wet = (x: number, z: number) => world.terrain.heightAt(x, z) < world.waterLevel - 0.05;
 /** The nearest water to (x, z) at least `out` m from dry land: a spot out on the bay off a place on its shore. */
@@ -187,6 +189,57 @@ describe('how the ice behaves', () => {
     expect(world.solid(p.x, p.z, 3, world.waterLevel - 0.5, world.waterLevel + 1)).not.toBeNull();
     expect(world.solid(p.x, p.z, 1, world.waterLevel + iceRules.top + 0.2, world.waterLevel + 2)).toBeNull();
     world.ice = null;
+  });
+
+  it('pushes a hull just past its edge back toward open water, by no more than its width', () => {
+    world.ice = frozen;
+    try {
+      for (const edge of [2, 5]) {
+        const p = at(edge);
+        const c = world.solid(p.x, p.z, 4, world.waterLevel - 0.5, world.waterLevel + 1)!;
+        expect(c).not.toBeNull();
+        expect(c.depth).toBeLessThanOrEqual(8);
+        expect(frozen.edge(p.x + c.nx * c.depth, p.z + c.nz * c.depth)).toBeLessThan(frozen.edge(p.x, p.z));
+      }
+    } finally {
+      world.ice = null;
+    }
+  });
+
+  it('holds the sailboats at anchor fast where they float, frozen in, without throwing them anywhere', () => {
+    world.ice = frozen;
+    try {
+      const anchored = layout.vehicles.filter((v) => v.id.startsWith('anchored-'));
+      expect(anchored.filter((v) => frozen.frozen(v.x, v.z)).length).toBeGreaterThanOrEqual(10);
+      for (const v of anchored) {
+        const boat = new Boat(specs.sloop as BoatSpec);
+        boat.place(world, v.x, v.z, v.yaw);
+        let impact = 0,
+          high = -Infinity;
+        for (let t = 0; t < 10; t += 1 / 60) {
+          boat.step(1 / 60, world);
+          impact = Math.max(impact, boat.impact);
+          high = Math.max(high, boat.body.position.y);
+        }
+        const p = boat.body.position;
+        expect(Math.hypot(p.x - v.x, p.z - v.z), v.id).toBeLessThan(0.5);
+        expect(high - world.waterLevel, v.id).toBeLessThan(3);
+        expect(boat.body.up.y, v.id).toBeGreaterThan(0.95);
+        expect(impact, v.id).toBeLessThan(1);
+      }
+      // Motoring with the sails up in a fresh breeze, it stays put.
+      const v = anchored.find((a) => frozen.edge(a.x, a.z) > 20)!;
+      const boat = new Boat(specs.sloop as BoatSpec);
+      boat.place(world, v.x, v.z, v.yaw);
+      boat.windAt = () => ({ x: 8, z: 3 });
+      boat.controls = { throttle: 1, steer: 1, sail: 1, motor: true };
+      boat.driven = true;
+      for (let t = 0; t < 10; t += 1 / 60) boat.step(1 / 60, world);
+      expect(boat.frozenIn).toBe(true);
+      expect(Math.hypot(boat.body.position.x - v.x, boat.body.position.z - v.z)).toBeLessThan(0.5);
+    } finally {
+      world.ice = null;
+    }
   });
 
   it('drops a sedan 30 m from its edge through within 3 s, but not a skater there, or a sedan 100 m in', () => {

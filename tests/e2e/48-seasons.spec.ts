@@ -407,3 +407,46 @@ test("winter parks a reindeer sleigh in the A-37B's place at the airfield, free 
   expect(await ids()).toContain('jet');
   await expect(page.locator('#mode')).toHaveText("Santa's sleigh");
 });
+
+test('the sailboats at anchor are frozen into the bay in winter: they stay put and upright, and one boarded goes nowhere', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  type Bay = { game: import('../../src/gameplay/simulation').Simulation };
+  const boats = () =>
+    page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: Bay }).simulator;
+      return game.vehicles.filter((e) => e.id.startsWith('anchored-')).map((e) => ({ id: e.id, x: e.physics.body.position.x, y: e.physics.body.position.y, z: e.physics.body.position.z, up: e.physics.body.up.y }));
+    });
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  const summer = await boats();
+  expect(summer).toHaveLength(14);
+  await choose(page, 'Season', 'winter');
+  // Out on the ice beside the sailboat deepest in it, so the boats round it are awake.
+  const id = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Bay }).simulator;
+    const ice = (game.world as unknown as { ice: { edge(x: number, z: number): number } }).ice;
+    const deepest = game.vehicles.filter((e) => e.id.startsWith('anchored-')).sort((a, b) => ice.edge(b.physics.body.position.x, b.physics.body.position.z) - ice.edge(a.physics.body.position.x, a.physics.body.position.z))[0];
+    const door = game.entryPoint(deepest.id, -1);
+    game.travel({ x: door.x, z: door.z, yaw: 0 });
+    return deepest.id;
+  });
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 5000);
+  for (const b of await boats()) {
+    const before = summer.find((s) => s.id === b.id)!;
+    expect(Math.hypot(b.x - before.x, b.z - before.z), b.id).toBeLessThan(1);
+    expect(Math.abs(b.y - before.y), b.id).toBeLessThan(1);
+    expect(b.up, b.id).toBeGreaterThan(0.95);
+  }
+  // Aboard it with the motor on and the sails up, it's held fast.
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('Sailboat');
+  const start = (await boats()).find((b) => b.id === id)!;
+  await page.keyboard.down('w');
+  await advanceTime(page, 4000);
+  await page.keyboard.up('w');
+  const end = (await boats()).find((b) => b.id === id)!;
+  expect(Math.hypot(end.x - start.x, end.z - start.z)).toBeLessThan(0.5);
+  await page.screenshot({ path: test.info().outputPath('frozen-in.png') });
+});

@@ -144,6 +144,11 @@ export interface PhysicsWorld {
   snowAt?(x: number, z: number, surface: Surface): Snow | null;
   /** A share of the usual grip at (x, z), for something slippery lying there (the story's goo, specs/22-story.md#the-climb). 1 when left out. */
   gripAt?(x: number, z: number): number;
+  /**
+   * Whether a hull `radius` across afloat at (x, z) is frozen into ice over the water, with no open
+   * water in reach (specs/48-seasons.md#how-ice-behaves): the ice holds it fast. Never when left out.
+   */
+  frozenIn?(x: number, z: number, radius: number): boolean;
 }
 
 export interface FlatWorldOptions {

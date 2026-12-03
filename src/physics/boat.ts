@@ -168,6 +168,8 @@ export class Boat extends Vehicle {
    * splashdown); 0 if it hasn't. Whatever shows the splash sets it back to 0.
    */
   splashdown = 0;
+  /** Held fast in the bay's ice, frozen in (specs/48-seasons.md#how-ice-behaves). */
+  frozenIn = false;
   /** How long the hull has been out of the water, s. */
   private dryFor = 0;
   /** The pitch, bow up, the water holds the hull at now, radians. */
@@ -321,6 +323,13 @@ export class Boat extends Vehicle {
       this.dryFor = 0;
     }
     this.slap = support > 0 ? heaving / Math.max(support / 0.3, 1) : 0;
+    // Frozen into the bay's ice (specs/48-seasons.md#how-ice-behaves): it holds the hull where it
+    // floats, so it neither drifts nor turns, and the propeller and sails can't move it.
+    this.frozenIn = this.afloat && (world.frozenIn?.(b.position.x, b.position.z, spec.width / 2) ?? false);
+    if (this.frozenIn) {
+      b.velocity = new V3(0, b.velocity.y, 0);
+      b.angular = new V3(b.angular.x, 0, b.angular.z);
+    }
     const wet = clamp((2 * support) / weight, 0, 1);
     // Level frame: along the heading and to its right.
     const yaw = b.yaw;
@@ -334,7 +343,7 @@ export class Boat extends Vehicle {
     const drive = spec.drive;
     const sailing = drive === 'sail';
     const propAt = b.toWorld(new V3(0, (drive === 'jet' ? 0.03 : -spec.keel * 0.7) - this.cgHeight, this.stern - (drive === 'jet' ? 0.6 : 0.15)));
-    const propIn = this.surface(world, propAt.x, propAt.z) > propAt.y + 0.02 && world.ground(propAt.x, propAt.z, propAt.y - 0.5).y < propAt.y;
+    const propIn = !this.frozenIn && this.surface(world, propAt.x, propAt.z) > propAt.y + 0.02 && world.ground(propAt.x, propAt.z, propAt.y - 0.5).y < propAt.y;
     const engine = this.power > 0 ? this.power : 0;
     const throttle = sailing ? (controls.motor ? 1 : 0) : clamp(controls.throttle, -1, 1);
     const kneeSpeed = sailing ? 1 : boatRules.knee[drive] * spec.topSpeed;
@@ -395,7 +404,11 @@ export class Boat extends Vehicle {
     b.applyLocalTorque(new V3(-inertia.x * rates.x * 0.8 * wet, 0, -inertia.z * rates.z * 0.8 * wet));
     // A keel's ballast rights the boat.
     if (spec.ballast) b.applyLocalTorque(new V3(0, 0, weight * spec.ballast * Math.sin(this.heel) * (b.up.y > -0.2 ? 1 : 0)));
-    if (sailing) this.sail(ahead, right);
+    if (sailing && !this.frozenIn) this.sail(ahead, right);
+    else if (sailing) {
+      this.luffing = true;
+      this.boom = 0;
+    }
   }
 
   /** The sails on the apparent wind: drive forward, heel and leeway sideways, and the boom swung out to leeward. */

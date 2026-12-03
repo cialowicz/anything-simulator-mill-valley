@@ -16,7 +16,7 @@ describe('props on the bay floor', () => {
     const t = world.terrain;
     const spots = reefSpots(world, { minX: 3000, minZ: 2000, maxX: 8000, maxZ: 6000 }, 5).slice(0, 40);
     expect(spots.length).toBeGreaterThan(10);
-    world.ice = { frozen: () => true, edge: () => 500, outward: () => null, height: 0.3 };
+    world.ice = { frozen: () => true, edge: () => 500, height: 0.3 };
     try {
       for (const s of spots) {
         // From above, the ice is what you'd stand on...
