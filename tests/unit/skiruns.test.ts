@@ -1,8 +1,8 @@
 // Ski runs and Birch's challenges (specs/48-seasons.md#skiing), on the real map.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseMap, type MapJson } from '../../src/world/map';
-import { Forest } from '../../src/world/trees';
+import { closestOnSegment, parseMap, type MapJson } from '../../src/world/map';
+import { Forest, gladeRules, modelSize } from '../../src/world/trees';
 import { SkiTry, loadSkiBests, skiRun, skiRunDefs, skiRunRules, traceRun } from '../../src/gameplay/skiing';
 import { readTerrain } from './map-files';
 
@@ -37,6 +37,86 @@ describe('the ski runs', () => {
         expect(world.buildingNear(b.x, b.z, skiRunRules.clear)).toBe(false);
         expect(forest.clutter(b.x, b.z, skiRunRules.clear)).toBe(false);
       }
+  });
+});
+
+describe('the runs’ glades', () => {
+  const cut = new Forest(world);
+  cut.setGlades(runs.map((r) => r.points));
+  const near = (f: Forest, run: (typeof runs)[number], reach: number) => {
+    const seen = new Map<string, { kind: string; d: number; crown: number }>();
+    for (const p of run.points)
+      for (const t of f.within(p.x - reach, p.z - reach, p.x + reach, p.z + reach)) {
+        let d = Infinity;
+        for (let i = 1; i < run.points.length; i++) d = Math.min(d, closestOnSegment(t.x, t.z, run.points[i - 1], run.points[i]).distance);
+        if (d < reach) seen.set(`${t.x},${t.z}`, { kind: t.kind, d, crown: modelSize(t.kind, t.variant).crown * t.spread });
+      }
+    return [...seen.values()];
+  };
+
+  it('thin the woods down each run in winter: no crown within 5 m, no bush within 16 m, about half the trees out to 16 m', () => {
+    for (const run of runs) {
+      const before = near(forest, run, gladeRules.thin);
+      const after = near(cut, run, gladeRules.thin);
+      for (const t of after) {
+        expect(t.kind, run.name).not.toBe('bush');
+        expect(t.d - t.crown, run.name).toBeGreaterThanOrEqual(gladeRules.clear);
+      }
+      // Some trees are left standing beside the runs through the woods.
+      const trees = before.filter((t) => t.kind !== 'bush' && t.d - t.crown >= gladeRules.clear).length;
+      if (trees > 10) expect(after.length / trees, run.name).toBeGreaterThan(0.3);
+      // Nothing changes past the glade.
+      expect(near(cut, run, gladeRules.thin + 10).filter((t) => t.d >= gladeRules.thin + 0.5).length).toBe(
+        near(forest, run, gladeRules.thin + 10).filter((t) => t.d >= gladeRules.thin + 0.5).length,
+      );
+    }
+  });
+
+  it('open the view down the run: from every point, the run 40 m on is in sight past every trunk, bush and crown', () => {
+    const blocked = (f: Forest) => {
+      let count = 0;
+      for (const run of runs) {
+        const p = run.points;
+        for (let i = 0; i < p.length - 1; i++) {
+          let j = i,
+            along = 0;
+          while (j + 1 < p.length && along < 40) along += Math.hypot(p[j + 1].x - p[j].x, p[j + 1].z - p[j].z), j++;
+          const a = p[i],
+            b = p[j];
+          for (const t of f.within(Math.min(a.x, b.x) - 12, Math.min(a.z, b.z) - 12, Math.max(a.x, b.x) + 12, Math.max(a.z, b.z) + 12))
+            if (closestOnSegment(t.x, t.z, a, b).distance < modelSize(t.kind, t.variant).crown * t.spread) {
+              count++;
+              break;
+            }
+        }
+      }
+      return count;
+    };
+    // Before, Tam's woods hid most of the way ahead.
+    expect(blocked(forest)).toBeGreaterThan(50);
+    expect(blocked(cut)).toBe(0);
+  });
+
+  it('cut the trunks from the physics and the far view too, and grow back in summer', () => {
+    const run = runs.find((r) => r.id === 'westRun')!;
+    const mid = run.points[Math.floor(run.points.length / 2)];
+    const box = [mid.x - 30, mid.z - 30, mid.x + 30, mid.z + 30] as const;
+    const far = (f: Forest) => {
+      let n = 0;
+      f.sketch(...box, () => n++);
+      return n;
+    };
+    expect(cut.trunks(mid.x, mid.z, 10).length).toBeLessThan(forest.trunks(mid.x, mid.z, 10).length);
+    expect(far(cut)).toBeLessThan(far(forest));
+    // Cutting marks the ground along the runs changed, for the renderer.
+    expect(cut.changed.length).toBeGreaterThan(run.points.length);
+    const back = new Forest(world);
+    back.setGlades(runs.map((r) => r.points));
+    back.changed.length = 0;
+    back.setGlades(null);
+    expect(back.changed.length).toBeGreaterThan(run.points.length);
+    expect([...back.within(...box)].length).toBe([...forest.within(...box)].length);
+    expect(far(back)).toBe(far(forest));
   });
 });
 

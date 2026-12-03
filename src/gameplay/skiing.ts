@@ -107,6 +107,11 @@ export function traceRun(world: SkiWorld, start: Point & { yaw: number }, clutte
   return length >= r.least ? points : [];
 }
 
+/** Every run, traced from its launch on this map (those whose launch it lacks left out). */
+export function traceRuns(world: SkiWorld & { launches: (Point & { yaw: number })[] }, clutter: (x: number, z: number, r: number) => boolean): SkiRun[] {
+  return skiRunDefs.flatMap((d) => (world.launches[d.launch] ? [skiRun(d, traceRun(world, world.launches[d.launch], clutter))] : []));
+}
+
 /** A run with its gates along it and its par. */
 export function skiRun(def: SkiRunDef, points: Point[]): SkiRun {
   const r = skiRunRules;
