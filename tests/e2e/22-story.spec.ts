@@ -246,3 +246,36 @@ test('on the road to Kai: the Pack waits in the trees, then charges', async ({ p
   await advanceTime(page, 300);
   expect((await pack()).held).toBe(0);
 });
+
+// The ending (specs/22-story.md#the-ending): everyone gathered round Mayor Rosa, each with a
+// line, and the Golden Pickle in the square once it's over.
+test('the ending: all six have a line, and the Golden Pickle stands in the square', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 200);
+  await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    story.progress.step = 'home';
+    const r = story.map.characters.mayor;
+    // In front of her: she faces (−sin yaw, −cos yaw).
+    Object.assign(game.walker, { x: r.x - Math.sin(r.yaw) * 1.5, z: r.z - Math.cos(r.yaw) * 1.5 });
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await expect(page.locator('#dialogue')).toBeVisible();
+  const speakers: string[] = [];
+  for (let i = 0; i < 14 && (await page.locator('#dialogue').isVisible()); i++) {
+    speakers.push((await page.locator('#dialogue-speaker').textContent())!);
+    await page.locator('#dialogue-choices button').first().click();
+  }
+  await expect(page.locator('#dialogue')).toBeHidden();
+  expect(speakers[0]).toBe('Mayor Rosa Alvarez');
+  expect(speakers.at(-1)).toBe('Mayor Rosa Alvarez');
+  for (const who of ['Ranger Kai Moana', 'Pilot Frank Fontaine', 'Coach Sam Lee', 'Dee Okafor, mechanic', 'Dr. Priya Patel']) expect(speakers).toContain(who);
+  await advanceTime(page, 200);
+  const after = await page.evaluate(() => {
+    const { story, app } = (window as unknown as { simulator: Sim & { app: { root: { findByName(n: string): unknown } } } }).simulator;
+    return { step: story.progress.step, pickle: Boolean(app.root.findByName('The Golden Pickle')) };
+  });
+  expect(after).toEqual({ step: 'done', pickle: true });
+});

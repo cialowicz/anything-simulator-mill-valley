@@ -588,7 +588,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const npcs = new NpcRenderer(app, traffic, traffic.air);
   const groundShadows = new GroundShadows(app, world);
   // The story's people and the job givers stand still: their shadows' spots, found once.
-  const standingPeople = [...characterIds.map((id) => story.map.characters[id]), ...giverIds.map((id) => activities.map[id])];
+  const standingPeople = [...characterIds.map((id) => story.map.characters[id]), ...characterIds.map((id) => story.map.gathering[id]), ...giverIds.map((id) => activities.map[id])];
   animals.hands = (id) => npcs.handOf(id);
   // Townspeople and story characters notice you on foot; story characters gesture as you talk.
   // Every player on foot (you and the others), so each notices the nearest and every screen agrees.
@@ -716,7 +716,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The police station on the maps, beside the activities.
   const stationMark = station ? [{ x: station.x, z: station.z, kind: 'police' as const, done: false }] : [];
   hud.places = () => [...activities.places(), ...stationMark];
-  hud.people = () => Object.entries(story.map.characters).map(([id, c]) => ({ x: c.x, z: c.z, news: story.hasNews(id as Parameters<Story['hasNews']>[0]) }));
+  hud.people = () => characterIds.map((id) => ({ ...story.placeOf(id), news: story.hasNews(id) }));
   hud.threats = () => monsters.monsters.filter((m) => m.state !== 'defeated');
   // Sound starts with the Play click, since browsers only allow audio after one.
   const audio = new SoundSystem();

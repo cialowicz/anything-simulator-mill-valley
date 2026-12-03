@@ -223,6 +223,26 @@ describe('the real Mill Valley map', () => {
     expect(m.acorns).toHaveLength(20);
     for (const a of m.acorns) expect(dry(a) && clear(a)).toBe(true);
     expect(m.aid.length).toBeGreaterThan(5);
+    // The ending (specs/22-story.md#the-ending): everyone gathered round Rosa on open ground,
+    // apart from each other and clear of where fast travel drops you, and the Golden Pickle nearby.
+    const rosa = m.characters.mayor;
+    expect(m.gathering.mayor).toEqual(rosa);
+    for (const id of characterIds) {
+      const g = m.gathering[id];
+      expect(dry(g) && clear(g), id).toBe(true);
+      expect(world.roadAt(g.x, g.z), id).toBeUndefined();
+      if (id !== 'mayor') {
+        const d = Math.hypot(g.x - rosa.x, g.z - rosa.z);
+        expect(d, id).toBeGreaterThanOrEqual(3);
+        expect(d, id).toBeLessThanOrEqual(9);
+        for (const o of characterIds) if (o !== id) expect(Math.hypot(m.gathering[o].x - g.x, m.gathering[o].z - g.z), `${id} and ${o}`).toBeGreaterThan(1.9);
+      }
+      for (const { place } of layout.places) expect(Math.hypot(g.x - place.x, g.z - place.z)).toBeGreaterThan(4.9);
+    }
+    expect(dry(m.keepsake) && clear(m.keepsake)).toBe(true);
+    expect(world.roadAt(m.keepsake.x, m.keepsake.z)).toBeUndefined();
+    expect(Math.hypot(m.keepsake.x - rosa.x, m.keepsake.z - rosa.z)).toBeLessThan(40);
+    for (const id of characterIds) expect(Math.hypot(m.keepsake.x - m.gathering[id].x, m.keepsake.z - m.gathering[id].z)).toBeGreaterThan(3);
   });
 
   it('lays the climb up the Old Railroad Grade: four fights in order, on the road, outside every safe area', () => {
@@ -252,8 +272,8 @@ describe('the real Mill Valley map', () => {
   it('lays ambushes along the long drives: on the route, on the road, outside every safe area, in order', () => {
     const safe = townSafeAreas(world);
     const m = storyMap(world, millValleyLayout(world), garageSpots(world), safe);
-    expect(m.drives.map((d) => d.step)).toEqual(['defend', 'source', 'home']);
-    expect(m.drives.map((d) => d.ambushes.map((a) => a.kind))).toEqual([['crossing'], ['pack', 'bigOne'], []]);
+    expect(m.drives.map((d) => d.step)).toEqual(['defend', 'source', 'nest', 'home']);
+    expect(m.drives.map((d) => d.ambushes.map((a) => a.kind))).toEqual([['crossing'], ['pack', 'bigOne'], [], []]);
     for (const d of m.drives) {
       const route = findRoute(world, d.from, d.to, 'drive')!.points;
       // How far along the route a point is, and how far off it.

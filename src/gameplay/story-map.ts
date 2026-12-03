@@ -111,19 +111,41 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
     characters[id] = { ...spot, yaw: Math.atan2(spot.x - home.x, spot.z - home.z) };
   }
 
+  // The ending (specs/22-story.md#the-ending): the other five round Rosa, behind and beside her
+  // (you come up in front of her to talk), facing her; the Golden Pickle a little way off.
+  const rosa = characters.mayor;
+  const gathering = { mayor: rosa } as StoryMap['gathering'];
+  const others = characterIds.filter((id) => id !== 'mayor');
+  others.forEach((id, k) => {
+    // Rosa faces (−sin yaw, −cos yaw); round from 80° off that to 280°.
+    const a = rosa.yaw + Math.PI + ((k - (others.length - 1) / 2) / (others.length - 1)) * ((200 * Math.PI) / 180);
+    const want = { x: rosa.x - Math.sin(a) * 5, z: rosa.z - Math.cos(a) * 5 };
+    const ok = (q: Place) => {
+      const d = dist(q, rosa);
+      return d >= 3 && d <= 9;
+    };
+    const spot = clearSpot(world, want, taken, { min: 0, max: 6, ok }) ?? clearSpot(world, rosa, taken, { min: 3, max: 9 }) ?? want;
+    taken.push({ x: spot.x, z: spot.z, r: 2 });
+    gathering[id] = { x: spot.x, z: spot.z, yaw: Math.atan2(spot.x - rosa.x, spot.z - rosa.z) };
+  });
+  const keepsake = clearSpot(world, rosa, [...taken.map((t) => ({ ...t, r: Math.max(t.r, 3.5) }))], { min: 8, max: 40 }) ?? { x: rosa.x + 10, z: rosa.z };
+
   const outside = (q: Place, margin: number) => safe.every((s) => dist(q, s) > s.radius + margin);
   const downtown = safe[0];
 
   // Sightings: on streets just outside downtown's safe area, spread apart.
-  const roadside: Place[] = [];
+  const roadside: (Place & { dx: number; dz: number })[] = [];
   for (const e of world.edges) {
     if (e.kind > Kind.Residential || e.deck) continue;
     for (let i = 0; i < e.points.length; i += 2) {
       const q = e.points[i];
+      const a = e.points[Math.max(0, i - 1)],
+        b = e.points[Math.min(e.points.length - 1, i + 1)];
+      const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
       const d = dist(q, start);
       if (d < downtown.radius + 60 || d > 1200 || !outside(q, 20)) continue;
       if (world.ground(q.x, q.z, 1e4).y < world.waterLevel + 0.5) continue;
-      roadside.push({ x: q.x, z: q.z });
+      roadside.push({ x: q.x, z: q.z, dx: (b.x - a.x) / l, dz: (b.z - a.z) / l });
     }
   }
   roadside.sort((a, b) => Math.abs(dist(a, start) - 850) - Math.abs(dist(b, start) - 850) || a.x - b.x);
@@ -181,6 +203,7 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
   const legs: [DriveStep, Place, Place][] = [
     ['defend', characters.mechanic, characters.coach],
     ['source', characters.coach, characters.ranger],
+    ['nest', characters.ranger, nest],
     ['home', nest, characters.mayor],
   ];
   const drives: Drive[] = legs.map(([step, from, to]) => {
@@ -243,5 +266,5 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
     if (spot) aid.push(spot);
   }
 
-  return { characters, sightings, slimeCreek, school, waveStarts, nest, climb, drives, discoveries, acorns, aid };
+  return { characters, sightings, slimeCreek, school, waveStarts, nest, climb, gathering, keepsake, drives, discoveries, acorns, aid };
 }

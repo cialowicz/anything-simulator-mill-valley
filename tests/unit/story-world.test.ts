@@ -40,6 +40,16 @@ const map: StoryMap = {
       ],
     },
   ],
+  // Lytton Square's gathering round Mayor Rosa at (5, 0), and the Golden Pickle.
+  gathering: {
+    mayor: { x: 5, z: 0, yaw: 0 },
+    scientist: { x: 10, z: 0, yaw: 0 },
+    mechanic: { x: 0, z: 0, yaw: 0 },
+    coach: { x: 5, z: 5, yaw: 0 },
+    ranger: { x: 9, z: 4, yaw: 0 },
+    pilot: { x: 1, z: 4, yaw: 0 },
+  },
+  keepsake: { x: 5, z: -12 },
   discoveries: [],
   acorns: [],
   aid: [],

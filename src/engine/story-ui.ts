@@ -25,6 +25,8 @@ export class DialoguePanel {
   private lines: Line[] = [];
   private index = 0;
   private who: CharacterId | null = null;
+  /** Who the conversation is with, named when a line doesn't say someone else is speaking. */
+  private name = '';
   /** For people outside the story: called when the talk ends, true if it reached its last line. */
   private done: ((completed: boolean, from: number) => void) | null = null;
   private completed = false;
@@ -48,9 +50,9 @@ export class DialoguePanel {
     });
   }
 
-  /** Who you're talking with right now, if anyone in the story. */
+  /** Who's speaking right now, if anyone in the story: the one you're talking with, or someone joining in. */
   speaking(): CharacterId | null {
-    return this.open ? this.who : null;
+    return this.open ? (this.lines[this.index]?.who ?? this.who) : null;
   }
 
   /** Starts a conversation with someone. */
@@ -72,7 +74,7 @@ export class DialoguePanel {
     this.lines = lines;
     this.completed = false;
     this.endedAt = -1;
-    this.speaker.textContent = speaker;
+    this.name = speaker;
     this.open = true;
     this.panel.hidden = false;
     document.body.classList.add('talking');
@@ -87,6 +89,7 @@ export class DialoguePanel {
     }
     this.index = index;
     const line = this.lines[index];
+    this.speaker.textContent = line.who ? characterNames[line.who].full : this.name;
     // On a touch screen people name the buttons rather than keys and the mouse.
     this.text.textContent = document.body.classList.contains('touch-input') ? touchSpeech(line.text) : line.text;
     this.choices.replaceChildren();

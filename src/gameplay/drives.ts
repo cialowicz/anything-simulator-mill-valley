@@ -3,7 +3,7 @@
 // are the story world's (the server's, in co-op); the radio is each device's own.
 import type { Place, StepId } from './story';
 
-export type DriveStep = 'defend' | 'source' | 'home';
+export type DriveStep = 'defend' | 'source' | 'nest' | 'home';
 export type AmbushKind = 'crossing' | 'pack' | 'bigOne';
 
 /** An ambush on a drive: on the road, which way the drive goes there, and where its lurkers wait. */
@@ -56,9 +56,18 @@ export const drivePlans: Record<DriveStep, { ambushes: { at: number; kind: Ambus
       { at: 2 / 3, kind: 'bigOne' },
     ],
     radio: [
-      { at: 0.15, text: '📻 Dr. Patel: I tested the slime. It all comes from one place, high up on Mt. Tam!' },
+      { at: 0.12, text: '📻 Coach Sam: The kids want you to know something. The night of the big storm, they saw a green glow up on Mt. Tam!' },
       { at: 0.5, text: '📻 Ranger Kai: Ranger Kai here. I’ve been tracking them. Meet me at the bottom of the Old Railroad Grade.' },
       { at: 0.85, text: '📻 Dee: How’s that weapon holding up? Bring it back in one piece!' },
+    ],
+  },
+  // Up the grade, Pilot Frank spots from the air (specs/22-story.md#the-mystery).
+  nest: {
+    ambushes: [],
+    radio: [
+      { at: 0.1, text: '📻 Pilot Frank: Frank here, flying over the mountain! I’ll keep an eye on you from up here.' },
+      { at: 0.5, text: '📻 Pilot Frank: I can see the nest! Something huge and purple, right where the old redwood fell.' },
+      { at: 0.8, text: '📻 Pilot Frank: Those glowing bumps on its shell look like armor. Pop them first!' },
     ],
   },
   home: {
