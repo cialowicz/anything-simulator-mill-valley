@@ -21,8 +21,10 @@ export const plowRunRules = {
   behind: 150,
   /** Arrows along the drive every this many m (half that in), pointing the way you drive. */
   arrowEvery: 15,
-  /** How much of the drive ahead the arrows show (m). */
+  /** How much of the drive ahead the arrows show (m), how high they hover over the road (m), and how opaque they are. */
   arrowsAhead: 160,
+  arrowHover: 0.35,
+  arrowOpacity: 0.7,
   /** The guide follows you to a point of the drive within `near` m, facing along it, in the next `follow` m. */
   near: 10,
   follow: 60,

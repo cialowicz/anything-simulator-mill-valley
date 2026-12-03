@@ -1,10 +1,11 @@
-// Hal's snowplow routes on the road (specs/48-seasons.md#the-snowplow): orange arrows along the
-// next stretch of the route's drive while a run is on, all pointing the way you'll drive it.
-import { Entity, type AppBase, type Mesh, MeshInstance } from 'playcanvas';
+// Hal's snowplow routes on the road (specs/48-seasons.md#the-snowplow): orange arrows hovering
+// along the next stretch of the route's drive while a run is on, all pointing the way you'll drive
+// it, see-through and never snowed on.
+import { BLEND_NORMAL, Color, Entity, type AppBase, type Mesh, MeshInstance, StandardMaterial } from 'playcanvas';
 import { type PlowArrow, type PlowRoute, plowRunRules } from '../gameplay/plow-runs';
 import type { MillValley } from '../world/map';
 import { MeshData, type Vec3 } from '../world/lowpoly';
-import { paintMaterial, toMesh } from './meshes';
+import { toMesh } from './meshes';
 
 const arrowColor = 0xf07a18;
 /** The arrow's outline (m): along the street (`f`) and across it (`r`), a shaft and a head. */
@@ -19,21 +20,39 @@ const head = [
   [1.8, 0],
   [0.2, 0.95],
 ];
-/** How high over the drawn road (m), and its depth layer (as skid marks'). */
-const lift = 0.035;
-const layer = 6;
+let material: StandardMaterial | undefined;
+/**
+ * The arrows' own material: their orange, unlit, `arrowOpacity` opaque, and without the shared
+ * material's snow (which covered them in a plow run's storm). Hovering clear of the road, they
+ * need no depth layer, and they don't write depth, so what's behind shows through.
+ */
+export function arrowMaterial() {
+  if (!material) {
+    material = new StandardMaterial();
+    material.diffuse = new Color(0, 0, 0);
+    material.emissiveVertexColor = true;
+    material.vertexColorGamma = true;
+    material.emissive = new Color(1, 1, 1);
+    material.useLighting = false;
+    material.blendType = BLEND_NORMAL;
+    material.opacity = plowRunRules.arrowOpacity;
+    material.depthWrite = false;
+    material.update();
+  }
+  return material;
+}
 
-/** Lays an arrow's outline flat on the drawn road. */
+/** Lays an arrow's outline `arrowHover` m over the drawn road, following its slope. */
 export function arrowMesh(mesh: MeshData, a: Pick<PlowArrow, 'x' | 'z' | 'dx' | 'dz'>, height: (x: number, z: number) => number) {
   for (const outline of [shaft, head]) {
     const pts: Vec3[] = outline.map(([f, r]) => {
       const x = a.x + a.dx * f - a.dz * r,
         z = a.z + a.dz * f + a.dx * r;
-      return [x, height(x, z) + lift, z];
+      return [x, height(x, z) + plowRunRules.arrowHover, z];
     });
     // Facing up.
     const up = (pts[1][2] - pts[0][2]) * (pts[2][0] - pts[0][0]) - (pts[1][0] - pts[0][0]) * (pts[2][2] - pts[0][2]);
-    mesh.polygon(up > 0 ? pts : pts.reverse(), arrowColor, layer);
+    mesh.polygon(up > 0 ? pts : pts.reverse(), arrowColor);
   }
 }
 
@@ -74,7 +93,7 @@ export class PlowArrows {
     for (const a of arrows) arrowMesh(data, a, (x, z) => t.heightAt(x, z) + this.world.roadRaise(x, z));
     this.mesh = toMesh(this.app.graphicsDevice, data);
     this.entity = new Entity('Plow route arrows');
-    this.entity.addComponent('render', { meshInstances: [new MeshInstance(this.mesh, paintMaterial())], castShadows: false, receiveShadows: false });
+    this.entity.addComponent('render', { meshInstances: [new MeshInstance(this.mesh, arrowMaterial())], castShadows: false, receiveShadows: false });
     this.app.root.addChild(this.entity);
   }
 }
