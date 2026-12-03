@@ -116,6 +116,8 @@ export interface TouchSituation {
   hero?: TouchHero;
   /** Wearing the jet pack, and up on it (specs/43-flight-challenges.md#the-jet-pack). */
   jetpack?: { flying: boolean };
+  /** Winter gear you wear on foot (specs/48-seasons.md#skiing), which G takes off. */
+  wearing?: 'skis' | 'skates' | 'snowshoes';
   /** Wearing night vision goggles (specs/16-character.md#night-vision). */
   goggles?: boolean;
   /** On horseback, or holding on while taming (specs/44-horses.md). */
@@ -241,6 +243,7 @@ export function touchActions(s: TouchSituation): MenuItem[] {
   if (s.mode === 'car' && s.police) list.push({ id: 'siren', label: 'Lights & siren', key: 'KeyL' });
   if (s.mode === 'plane' && s.gear) list.push({ id: 'gear', label: 'Gear', key: 'KeyG' });
   if (s.mode === 'foot' && s.jetpack && !s.jetpack.flying) list.push({ id: 'pack', label: 'Take off the jet pack', key: 'KeyG' });
+  if (s.mode === 'foot' && s.wearing) list.push({ id: 'gearOff', label: `Take off the ${s.wearing}`, key: 'KeyG' });
   if (s.mode === 'plane' && s.ramp) list.push({ id: 'ramp', label: 'Ramp', key: 'KeyB' });
   if (s.mode === 'plane' && s.gunship) list.push({ id: 'gunner', label: s.gunner ? 'Fly' : 'Gunner', key: 'KeyK' });
   if (s.mode === 'foot') list.push({ id: 'photo', label: 'Photo', key: 'KeyP' }, { id: 'binoculars', label: 'Binoculars', key: 'KeyB' });

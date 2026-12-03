@@ -121,6 +121,22 @@ export function skiModel(height: number, paint: number): MeshData {
   return m;
 }
 
+/**
+ * Gear set down on the ground with G (specs/48-seasons.md#skiing), for a 1.75 m body, forward −z:
+ * a pair of skis side by side with the poles across them, or a pair of skates or snowshoes.
+ */
+export function gearDownModel(kind: GearKind): MeshData {
+  const m = new MeshData();
+  for (const x of [-0.12, 0.12]) {
+    const one = kind === 'skis' ? skiModel(1.75, 0xc8362e) : kind === 'skates' ? skateModel(1.75) : snowshoeModel(1.75);
+    const y = kind === 'skates' ? 0.03 : 0;
+    m.append(one, ([px, py, pz]) => [px + x, py + y, pz]);
+  }
+  if (kind === 'skis')
+    for (const z of [-0.25, 0.25]) m.cylinder([-0.6, 0.09, z], [0.6, 0.09, z + 0.08], 0.011, 0.009, 5, 0xb9bec6);
+  return m;
+}
+
 /** A ski pole hanging from the hand (the grip at the origin), its basket near the bottom. */
 export function skiPoleModel(height: number): MeshData {
   const s = wornScale(height);

@@ -1,5 +1,12 @@
 import { horseRules } from '../gameplay/horses';
-import { gearNames } from '../gameplay/winter-gear';
+import { gearNames, type GearKind } from '../gameplay/winter-gear';
+
+/** On foot in winter gear, what the keys do (specs/48-seasons.md#skiing). */
+const gearKeys: Record<GearKind, string> = {
+  skis: 'A/D steer · S snowplow · W pole or climb · Space jump',
+  skates: 'W stride · A/D carve · S stop',
+  snowshoes: 'WASD walk · Shift run · Space jump',
+};
 import { onIsland } from '../world/mesozoic';
 import { climbText, distanceText, feetPerMeter, heightText, speedText } from '../gameplay/units';
 import { jetpackRules } from '../gameplay/jetpack';
@@ -467,6 +474,8 @@ export function createHud(
           ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : game.rider ? (game.armory.current ? 'Mouse aim · Click fire · R reload · 0 put away' : '2 pistol · H horn') : 'H horn'} · ${c?.spec.kind === 'car' && (c.spec.style === 'police' || c.spec.lightBar) ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`
           : jet
             ? 'Space full thrust · Shift hover · WASD lean · Mouse turns · G take it off · X quit a challenge · Tab map · V view · Esc pause'
+          : game.gear
+            ? `${gearKeys[game.gear.kind]} · G take the ${gearNames[game.gear.kind]} off · Tab map · Esc pause`
           : game.binoculars
             ? 'Mouse look · Wheel zoom · B lower binoculars · WASD walk · Esc pause'
             : game.hero

@@ -1344,7 +1344,9 @@ export class Simulation {
     // Something else the game offers here (Santa's rescue, specs/48-seasons.md#santa).
     const extra = this.extraAction?.();
     if (extra) return { kind: 'extra', label: extra.label };
-    // Winter's racks: skates, snowshoes and skis (specs/48-seasons.md).
+    // Gear you set down, then winter's racks: skates, snowshoes and skis (specs/48-seasons.md).
+    const down = this.gearDownNear();
+    if (down) return { kind: 'gear', rack: down.rack, gear: down.kind, on: true };
     const rack = this.gearRackNear();
     if (rack !== null) {
       const r = this.gearRacks[rack];
@@ -2198,6 +2200,8 @@ export class Simulation {
       this.hangPack();
       return this.message('Jet pack hung on the rack, refueled', 2);
     }
+    // On foot, G takes your skis, skates or snowshoes off (specs/48-seasons.md#skiing).
+    if (this.mode === 'foot' && this.gear && !this.paused) return this.setGearDown();
     const p = this.plane;
     if (this.paused || !p || this.mode === 'passenger' || p.crashed) return;
     const result = p.toggleGear();
@@ -2916,6 +2920,30 @@ export class Simulation {
   gearRacks: GearRack[];
   /** The winter gear you wear, and the rack it's from. */
   gear: { kind: GearKind; rack: number } | null = null;
+  /** Gear you set down with G, where it lies: E there puts it back on (specs/48-seasons.md#skiing). */
+  gearDown: { kind: GearKind; rack: number; x: number; y: number; z: number; yaw: number } | null = null;
+
+  /** The gear you set down, if it's within reach of you on foot. */
+  private gearDownNear() {
+    const g = this.gearDown,
+      w = this.walker;
+    if (!g || this.mode !== 'foot' || w.airborne || w.swimming || this.gear) return null;
+    return Math.hypot(g.x - w.x, g.z - w.z) <= winterGearRules.reach ? g : null;
+  }
+
+  /** G on foot: sets your winter gear down where you stand, or at its own rack hangs it back on it. */
+  private setGearDown() {
+    const g = this.gear!,
+      w = this.walker;
+    const name = gearNames[g.kind];
+    if (w.airborne || w.tumble || w.getUp < 1 || w.swimming) return this.message(`Land first to take off the ${name}`, 1.5);
+    if (this.gearRackNear() === g.rack) return this.wearGear(null);
+    this.gearDown = { kind: g.kind, rack: g.rack, x: w.x, y: this.world.ground(w.x, w.z, w.y + 1).y, z: w.z, yaw: w.yaw };
+    this.gear = null;
+    w.slide = null;
+    w.stance = null;
+    this.message(`${name[0].toUpperCase()}${name.slice(1)} set down · E puts them back on`, 2);
+  }
 
   /** The gear rack within reach of you on foot, or null. */
   gearRackNear(): number | null {
@@ -2942,6 +2970,8 @@ export class Simulation {
     }
     const r = this.gearRacks[rack];
     if (this.jetpack?.worn) this.setPackDown();
+    // Gear you'd set down is put back on, or if you took a pair off a rack instead, it goes home.
+    this.gearDown = null;
     this.gear = { kind: r.kind, rack };
     this.message(
       r.kind === 'skates' ? 'Skates on · W stride · A/D carve · S stop' : r.kind === 'snowshoes' ? 'Snowshoes on: deep snow won’t slow you' : 'Skis on · A/D steer · S pizza to slow · W pole along or climb',
@@ -2957,6 +2987,8 @@ export class Simulation {
 
   /** Your gear goes back to its rack once you're far from it, or when winter's over. */
   private gearHome() {
+    const d = this.gearDown;
+    if (d && (!this.gearRacks[d.rack] || Math.hypot(d.x - this.active.x, d.z - this.active.z) > winterGearRules.home)) this.gearDown = null;
     const g = this.gear;
     if (!g) return;
     const r = this.gearRacks[g.rack];
