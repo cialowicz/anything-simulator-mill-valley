@@ -74,7 +74,7 @@ const stageText: Record<Exclude<keyof typeof loadingShares, 'download'>, string>
 };
 
 /**
- * The bar under the menu while the game loads: three quarters for the map's download (by
+ * The bar at the top of the menu while the game loads: three quarters for the map's download (by
  * bytes, when the server says how many), then a step for each stage of building the town.
  */
 export class LoadingBar {
